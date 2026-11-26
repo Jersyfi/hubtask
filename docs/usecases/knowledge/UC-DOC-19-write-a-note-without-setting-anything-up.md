@@ -50,8 +50,8 @@ the Wiki, every note is a page in its tree where it stood, and nothing was lost.
 * A note and an entry point at each other; neither turns into the other.
 * A note is written online; writing one offline is a following concept, and until then the note
   says that it waits for a connection.
-* The page tree, templates, page comments, sharing outside and drafts stay the Wiki's options; a
-  note without the Wiki has none of them.
+* The page tree and templates are the Wiki's core, and page comments, sharing outside and drafts
+  its options; a note without the Wiki has none of them.
 * Writing together at the same time, covers and pictures on a page are the Wiki's use cases
   ([UC-DOC-02](./UC-DOC-02-write-a-page-together-at-the-same-time.md),
   [UC-DOC-14](./UC-DOC-14-put-pictures-and-files-on-a-page.md)).
