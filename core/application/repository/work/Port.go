@@ -174,7 +174,9 @@ type Move struct {
 	// rather than kept from the row: a move to another collection takes the item away from the
 	// board it was on, and a reference to a column of the collection it left would be one nothing
 	// renders (I-W6).
-	BucketID  shared.ID
+	BucketID shared.ID
+	// Level is the level the moved item stands on where it arrives; its descendants keep theirs.
+	Level     string
 	UpdatedAt time.Time
 	// ExpectedVersion locks the moved item's own row. Zero means the caller read no version.
 	ExpectedVersion int
@@ -514,6 +516,19 @@ type EntryWalk interface {
 	// IDsAfter answers up to limit live entries after the cursor (zero for the first), of the
 	// collection or, for a zero collection, of every collection.
 	IDsAfter(ctx context.Context, collectionID, after shared.ID, limit int) ([]shared.ID, error)
+}
+
+// ItemLevels writes an entry's level and reads the levels below it, each an effective level key
+// (WorkItem.EffectiveLevel): what changeEntryLevel and a move to another place judge (D-7). Its
+// own interface for ItemBatch's reason: only those two need it. Like Items, it judges nothing,
+// and an entry of another tenant is not there (row level security).
+type ItemLevels interface {
+	// SetLevel writes item.Level alone, or reports a version conflict.
+	SetLevel(ctx context.Context, item work.WorkItem, expectedVersion int) error
+	// ChildLevels answers the levels of the entry's children, trashed ones included, each once.
+	ChildLevels(ctx context.Context, parentID shared.ID) ([]string, error)
+	// SubtreeLevels answers the levels of every entry below item, each once.
+	SubtreeLevels(ctx context.Context, item work.WorkItem) ([]string, error)
 }
 
 // ItemTypes answers the type of each entry among ids: the levels above an entry, which decide

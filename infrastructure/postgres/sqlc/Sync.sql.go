@@ -3611,7 +3611,7 @@ SELECT
   rt.pending_until AS retention_pending_until, rt.rule_id AS retention_rule_id,
   rt.action AS retention_action, rt.blocked_by AS retention_blocked_by,
   wi.archived_at, wi.deleted_at, wi.trash_batch_id, wi.created_by, wi.created_at, wi.updated_at,
-  wi.version, wi.number, wi.entry_type, wi.status
+  wi.version, wi.number, wi.entry_type, wi.status, wi.level, wi.part_of_id
 FROM work_item wi
 LEFT JOIN work_item_retention rt ON rt.tenant_id = wi.tenant_id AND rt.item_id = wi.id
 WHERE wi.tenant_id = current_tenant_id() AND wi.deleted_at IS NULL AND wi.id > $1
@@ -3669,6 +3669,8 @@ type SnapshotWorkItemsRow struct {
 	Number                *int64
 	EntryType             *string
 	Status                *string
+	Level                 *string
+	PartOfID              pgtype.UUID
 }
 
 func (q *Queries) SnapshotWorkItems(ctx context.Context, arg SnapshotWorkItemsParams) ([]SnapshotWorkItemsRow, error) {
@@ -3725,6 +3727,8 @@ func (q *Queries) SnapshotWorkItems(ctx context.Context, arg SnapshotWorkItemsPa
 			&i.Number,
 			&i.EntryType,
 			&i.Status,
+			&i.Level,
+			&i.PartOfID,
 		); err != nil {
 			return nil, err
 		}

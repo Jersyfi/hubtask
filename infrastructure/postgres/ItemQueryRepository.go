@@ -297,7 +297,7 @@ func readItems(ctx context.Context, tx pgx.Tx, statement query.Statement) ([]wor
 			&row.RetentionBlockedBy,
 			&row.ArchivedAt, &row.DeletedAt,
 			&row.TrashBatchID, &row.CreatedBy, &row.CreatedAt, &row.UpdatedAt, &row.Version,
-			&row.Number, &row.EntryType, &row.Status,
+			&row.Number, &row.EntryType, &row.Status, &row.Level, &row.PartOfID,
 		); err != nil {
 			return nil, queryFailed("reading a queried item", err)
 		}
@@ -542,7 +542,7 @@ func readHits(
 			&row.RetentionBlockedBy,
 			&row.ArchivedAt, &row.DeletedAt,
 			&row.TrashBatchID, &row.CreatedBy, &row.CreatedAt, &row.UpdatedAt, &row.Version,
-			&row.Number, &row.EntryType, &row.Status,
+			&row.Number, &row.EntryType, &row.Status, &row.Level, &row.PartOfID,
 			&hub, &rank, &byMeaning,
 		); err != nil {
 			return nil, queryFailed("reading a search hit", err)

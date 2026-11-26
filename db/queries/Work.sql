@@ -373,7 +373,7 @@ SELECT
   rt.pending_until AS retention_pending_until, rt.rule_id AS retention_rule_id,
   rt.action AS retention_action, rt.blocked_by AS retention_blocked_by,
   wi.archived_at, wi.deleted_at, wi.trash_batch_id, wi.created_by, wi.created_at, wi.updated_at,
-  wi.version, wi.number, wi.entry_type, wi.status
+  wi.version, wi.number, wi.entry_type, wi.status, wi.level, wi.part_of_id
 FROM work_item wi
 LEFT JOIN work_item_retention rt ON rt.tenant_id = wi.tenant_id AND rt.item_id = wi.id
 WHERE wi.id = $1;
@@ -403,7 +403,7 @@ SELECT
   rt.pending_until AS retention_pending_until, rt.rule_id AS retention_rule_id,
   rt.action AS retention_action, rt.blocked_by AS retention_blocked_by,
   wi.archived_at, wi.deleted_at, wi.trash_batch_id, wi.created_by, wi.created_at, wi.updated_at,
-  wi.version, wi.number, wi.entry_type, wi.status
+  wi.version, wi.number, wi.entry_type, wi.status, wi.level, wi.part_of_id
 FROM work_item wi
 LEFT JOIN work_item_retention rt ON rt.tenant_id = wi.tenant_id AND rt.item_id = wi.id
 WHERE wi.id = ANY(sqlc.arg('ids')::uuid[]);
@@ -539,7 +539,7 @@ LIMIT 1;
 INSERT INTO work_item (
   id, tenant_id, collection_id, type, parent_id, path, depth, title, amount, notes,
   bucket_id, order_key, start_at, content_language, calendar_uid, created_by, created_at,
-  updated_at, version, entry_type, status
+  updated_at, version, entry_type, status, level
 ) VALUES (
   sqlc.arg('id'), current_tenant_id(), sqlc.arg('collection_id'), sqlc.arg('type'),
   sqlc.narg('parent_id'), sqlc.arg('path'), sqlc.arg('depth'),
@@ -550,7 +550,9 @@ INSERT INTO work_item (
   -- The entry's type, null for its level's system type (migration 0216).
   sqlc.narg('entry_type')::text,
   -- Its status in the workflow in force where it is created, null where none runs (0223).
-  sqlc.narg('status')::text
+  sqlc.narg('status')::text,
+  -- Its level, null for its shape's system level (data.md §4.2: one spelling per level).
+  sqlc.narg('level')::text
 )
 -- The number the store drew in the collection (migration 0204), so the create answers it.
 RETURNING number;
@@ -580,7 +582,7 @@ SELECT
   rt.pending_until AS retention_pending_until, rt.rule_id AS retention_rule_id,
   rt.action AS retention_action, rt.blocked_by AS retention_blocked_by,
   wi.archived_at, wi.deleted_at, wi.trash_batch_id, wi.created_by, wi.created_at, wi.updated_at,
-  wi.version, wi.number, wi.entry_type, wi.status
+  wi.version, wi.number, wi.entry_type, wi.status, wi.level, wi.part_of_id
 FROM work_item wi
 LEFT JOIN work_item_retention rt ON rt.tenant_id = wi.tenant_id AND rt.item_id = wi.id
 WHERE wi.tenant_id = current_tenant_id() AND wi.calendar_uid = sqlc.arg('calendar_uid')::text;
@@ -628,7 +630,7 @@ SELECT
   rt.pending_until AS retention_pending_until, rt.rule_id AS retention_rule_id,
   rt.action AS retention_action, rt.blocked_by AS retention_blocked_by,
   wi.archived_at, wi.deleted_at, wi.trash_batch_id, wi.created_by, wi.created_at, wi.updated_at,
-  wi.version, wi.number, wi.entry_type, wi.status
+  wi.version, wi.number, wi.entry_type, wi.status, wi.level, wi.part_of_id
 FROM work_item wi
 LEFT JOIN work_item_retention rt ON rt.tenant_id = wi.tenant_id AND rt.item_id = wi.id
 WHERE wi.path LIKE sqlc.arg('path_prefix')::text || '%'
@@ -679,7 +681,7 @@ INSERT INTO work_item (
   bucket_id, order_key, assignee_id,
   start_at, due_at, due_date_only, due_time_zone,
   cover_kind, cover_color_token, cover_media_id, custom_fields, custom_field_refs,
-  content_language, archived_at, entry_type, status, created_by, created_at, updated_at, version
+  content_language, archived_at, entry_type, status, level, created_by, created_at, updated_at, version
 ) VALUES (
   sqlc.arg('id'), current_tenant_id(), sqlc.arg('collection_id'), sqlc.arg('type'),
   sqlc.narg('parent_id'), sqlc.arg('path'), sqlc.arg('depth'),
@@ -691,7 +693,7 @@ INSERT INTO work_item (
   sqlc.narg('cover_kind'), sqlc.narg('cover_color_token'), sqlc.narg('cover_media_id'),
   sqlc.arg('custom_fields')::jsonb, sqlc.arg('custom_field_refs')::jsonb,
   sqlc.narg('content_language'), sqlc.narg('archived_at'), sqlc.narg('entry_type'),
-  sqlc.narg('status'), sqlc.arg('created_by'),
+  sqlc.narg('status'), sqlc.narg('level')::text, sqlc.arg('created_by'),
   sqlc.arg('created_at'), sqlc.arg('created_at'), 1
 );
 
@@ -728,7 +730,7 @@ SELECT
   rt.pending_until AS retention_pending_until, rt.rule_id AS retention_rule_id,
   rt.action AS retention_action, rt.blocked_by AS retention_blocked_by,
   wi.archived_at, wi.deleted_at, wi.trash_batch_id, wi.created_by, wi.created_at, wi.updated_at,
-  wi.version, wi.number, wi.entry_type, wi.status
+  wi.version, wi.number, wi.entry_type, wi.status, wi.level, wi.part_of_id
 FROM work_item wi
 LEFT JOIN work_item_retention rt ON rt.tenant_id = wi.tenant_id AND rt.item_id = wi.id
 WHERE wi.collection_id = sqlc.arg('collection_id')::uuid
@@ -942,9 +944,35 @@ UPDATE work_item SET
   depth         = sqlc.arg('depth'),
   order_key     = sqlc.arg('order_key'),
   bucket_id     = sqlc.narg('bucket_id')::uuid,
+  -- The level the moved root stands on where it arrives (moveWorkItem.target_level).
+  level         = sqlc.narg('level')::text,
   updated_at    = sqlc.arg('updated_at'),
   version       = version + 1
 WHERE id = sqlc.arg('id')::uuid AND version = sqlc.arg('expected_version');
+
+-- name: SetWorkItemLevel :execrows
+-- An entry's level and nothing else (changeEntryLevel); null is its shape's system level.
+UPDATE work_item SET
+  level      = sqlc.narg('level')::text,
+  updated_at = sqlc.arg('updated_at'),
+  version    = version + 1
+WHERE id = sqlc.arg('id')::uuid AND version = sqlc.arg('expected_version');
+
+-- name: ChildLevels :many
+-- The levels an entry's children stand on, trashed ones included (a restore brings them back
+-- under it), each once: what a change of the entry's level is judged against (D-7). The empty
+-- text is a child on its shape's system level.
+SELECT DISTINCT wi.type, coalesce(wi.level, '')::text AS level
+FROM work_item wi
+WHERE wi.parent_id = sqlc.arg('parent_id')::uuid;
+
+-- name: SubtreeLevels :many
+-- The levels the entries below one entry stand on, each once: what a move to another collection
+-- checks against the target's ladder (items.level_not_offered, never hidden).
+SELECT DISTINCT wi.type, coalesce(wi.level, '')::text AS level
+FROM work_item wi
+WHERE wi.path LIKE sqlc.arg('path_prefix')::text || '%'
+  AND wi.id <> sqlc.arg('item_id')::uuid;
 
 -- name: SetWorkItemOrderKey :execrows
 -- A reorder within one level: the rank and the column, which is the whole of what drag and drop

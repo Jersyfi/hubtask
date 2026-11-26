@@ -65,6 +65,40 @@ func (q *Queries) ChildCompletion(ctx context.Context, parentID pgtype.UUID) (Ch
 	return i, err
 }
 
+const childLevels = `-- name: ChildLevels :many
+SELECT DISTINCT wi.type, coalesce(wi.level, '')::text AS level
+FROM work_item wi
+WHERE wi.parent_id = $1::uuid
+`
+
+type ChildLevelsRow struct {
+	Type  ItemType
+	Level string
+}
+
+// The levels an entry's children stand on, trashed ones included (a restore brings them back
+// under it), each once: what a change of the entry's level is judged against (D-7). The empty
+// text is a child on its shape's system level.
+func (q *Queries) ChildLevels(ctx context.Context, parentID pgtype.UUID) ([]ChildLevelsRow, error) {
+	rows, err := q.db.Query(ctx, childLevels, parentID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ChildLevelsRow{}
+	for rows.Next() {
+		var i ChildLevelsRow
+		if err := rows.Scan(&i.Type, &i.Level); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const claimDueSoonItems = `-- name: ClaimDueSoonItems :many
 WITH due AS (
   SELECT wi.id, wi.tenant_id, wi.collection_id, wi.due_at, wi.due_date_only, wi.due_time_zone
@@ -720,7 +754,7 @@ SELECT
   rt.pending_until AS retention_pending_until, rt.rule_id AS retention_rule_id,
   rt.action AS retention_action, rt.blocked_by AS retention_blocked_by,
   wi.archived_at, wi.deleted_at, wi.trash_batch_id, wi.created_by, wi.created_at, wi.updated_at,
-  wi.version, wi.number, wi.entry_type, wi.status
+  wi.version, wi.number, wi.entry_type, wi.status, wi.level, wi.part_of_id
 FROM work_item wi
 LEFT JOIN work_item_retention rt ON rt.tenant_id = wi.tenant_id AND rt.item_id = wi.id
 WHERE wi.id = $1
@@ -771,6 +805,8 @@ type FindWorkItemRow struct {
 	Number                *int64
 	EntryType             *string
 	Status                *string
+	Level                 *string
+	PartOfID              pgtype.UUID
 }
 
 // Trashed and archived items are returned rather than filtered out, for the reason FindContainer
@@ -823,6 +859,8 @@ func (q *Queries) FindWorkItem(ctx context.Context, id pgtype.UUID) (FindWorkIte
 		&i.Number,
 		&i.EntryType,
 		&i.Status,
+		&i.Level,
+		&i.PartOfID,
 	)
 	return i, err
 }
@@ -848,7 +886,7 @@ SELECT
   rt.pending_until AS retention_pending_until, rt.rule_id AS retention_rule_id,
   rt.action AS retention_action, rt.blocked_by AS retention_blocked_by,
   wi.archived_at, wi.deleted_at, wi.trash_batch_id, wi.created_by, wi.created_at, wi.updated_at,
-  wi.version, wi.number, wi.entry_type, wi.status
+  wi.version, wi.number, wi.entry_type, wi.status, wi.level, wi.part_of_id
 FROM work_item wi
 LEFT JOIN work_item_retention rt ON rt.tenant_id = wi.tenant_id AND rt.item_id = wi.id
 WHERE wi.tenant_id = current_tenant_id() AND wi.calendar_uid = $1::text
@@ -899,6 +937,8 @@ type FindWorkItemByCalendarUIDRow struct {
 	Number                *int64
 	EntryType             *string
 	Status                *string
+	Level                 *string
+	PartOfID              pgtype.UUID
 }
 
 // The entry a calendar client's UID names. The same columns as FindWorkItem,
@@ -953,6 +993,8 @@ func (q *Queries) FindWorkItemByCalendarUID(ctx context.Context, calendarUid str
 		&i.Number,
 		&i.EntryType,
 		&i.Status,
+		&i.Level,
+		&i.PartOfID,
 	)
 	return i, err
 }
@@ -978,7 +1020,7 @@ SELECT
   rt.pending_until AS retention_pending_until, rt.rule_id AS retention_rule_id,
   rt.action AS retention_action, rt.blocked_by AS retention_blocked_by,
   wi.archived_at, wi.deleted_at, wi.trash_batch_id, wi.created_by, wi.created_at, wi.updated_at,
-  wi.version, wi.number, wi.entry_type, wi.status
+  wi.version, wi.number, wi.entry_type, wi.status, wi.level, wi.part_of_id
 FROM work_item wi
 LEFT JOIN work_item_retention rt ON rt.tenant_id = wi.tenant_id AND rt.item_id = wi.id
 WHERE wi.id = ANY($1::uuid[])
@@ -1029,6 +1071,8 @@ type FindWorkItemsRow struct {
 	Number                *int64
 	EntryType             *string
 	Status                *string
+	Level                 *string
+	PartOfID              pgtype.UUID
 }
 
 // FindWorkItem for many entries in one statement: the retention sweep reads a page's entries at
@@ -1089,6 +1133,8 @@ func (q *Queries) FindWorkItems(ctx context.Context, ids []pgtype.UUID) ([]FindW
 			&i.Number,
 			&i.EntryType,
 			&i.Status,
+			&i.Level,
+			&i.PartOfID,
 		); err != nil {
 			return nil, err
 		}
@@ -1286,7 +1332,7 @@ const insertWorkItem = `-- name: InsertWorkItem :one
 INSERT INTO work_item (
   id, tenant_id, collection_id, type, parent_id, path, depth, title, amount, notes,
   bucket_id, order_key, start_at, content_language, calendar_uid, created_by, created_at,
-  updated_at, version, entry_type, status
+  updated_at, version, entry_type, status, level
 ) VALUES (
   $1, current_tenant_id(), $2, $3,
   $4, $5, $6,
@@ -1297,7 +1343,9 @@ INSERT INTO work_item (
   -- The entry's type, null for its level's system type (migration 0216).
   $17::text,
   -- Its status in the workflow in force where it is created, null where none runs (0223).
-  $18::text
+  $18::text,
+  -- Its level, null for its shape's system level (data.md §4.2: one spelling per level).
+  $19::text
 )
 RETURNING number
 `
@@ -1321,6 +1369,7 @@ type InsertWorkItemParams struct {
 	CreatedAt       pgtype.Timestamptz
 	EntryType       *string
 	Status          *string
+	Level           *string
 }
 
 // The title arrives in Unicode normal form C: the constructor brings it there, behind the
@@ -1358,6 +1407,7 @@ func (q *Queries) InsertWorkItem(ctx context.Context, arg InsertWorkItemParams) 
 		arg.CreatedAt,
 		arg.EntryType,
 		arg.Status,
+		arg.Level,
 	)
 	var number *int64
 	err := row.Scan(&number)
@@ -1370,7 +1420,7 @@ INSERT INTO work_item (
   bucket_id, order_key, assignee_id,
   start_at, due_at, due_date_only, due_time_zone,
   cover_kind, cover_color_token, cover_media_id, custom_fields, custom_field_refs,
-  content_language, archived_at, entry_type, status, created_by, created_at, updated_at, version
+  content_language, archived_at, entry_type, status, level, created_by, created_at, updated_at, version
 ) VALUES (
   $1, current_tenant_id(), $2, $3,
   $4, $5, $6,
@@ -1382,8 +1432,8 @@ INSERT INTO work_item (
   $17, $18, $19,
   $20::jsonb, $21::jsonb,
   $22, $23, $24,
-  $25, $26,
-  $27, $27, 1
+  $25, $26::text, $27,
+  $28, $28, 1
 )
 `
 
@@ -1413,6 +1463,7 @@ type InsertWorkItemCopyParams struct {
 	ArchivedAt      pgtype.Timestamptz
 	EntryType       *string
 	Status          *string
+	Level           *string
 	CreatedBy       pgtype.UUID
 	CreatedAt       pgtype.Timestamptz
 }
@@ -1480,6 +1531,7 @@ func (q *Queries) InsertWorkItemCopy(ctx context.Context, arg InsertWorkItemCopy
 		arg.ArchivedAt,
 		arg.EntryType,
 		arg.Status,
+		arg.Level,
 		arg.CreatedBy,
 		arg.CreatedAt,
 	)
@@ -2076,7 +2128,7 @@ SELECT
   rt.pending_until AS retention_pending_until, rt.rule_id AS retention_rule_id,
   rt.action AS retention_action, rt.blocked_by AS retention_blocked_by,
   wi.archived_at, wi.deleted_at, wi.trash_batch_id, wi.created_by, wi.created_at, wi.updated_at,
-  wi.version, wi.number, wi.entry_type, wi.status
+  wi.version, wi.number, wi.entry_type, wi.status, wi.level, wi.part_of_id
 FROM work_item wi
 LEFT JOIN work_item_retention rt ON rt.tenant_id = wi.tenant_id AND rt.item_id = wi.id
 WHERE wi.collection_id = $1::uuid
@@ -2156,6 +2208,8 @@ type ListWorkItemsRow struct {
 	Number                *int64
 	EntryType             *string
 	Status                *string
+	Level                 *string
+	PartOfID              pgtype.UUID
 }
 
 // One level of one collection, in its manual order: the items directly in the collection when no
@@ -2231,6 +2285,8 @@ func (q *Queries) ListWorkItems(ctx context.Context, arg ListWorkItemsParams) ([
 			&i.Number,
 			&i.EntryType,
 			&i.Status,
+			&i.Level,
+			&i.PartOfID,
 		); err != nil {
 			return nil, err
 		}
@@ -3132,6 +3188,35 @@ func (q *Queries) SetWorkItemDueDate(ctx context.Context, arg SetWorkItemDueDate
 	return count, err
 }
 
+const setWorkItemLevel = `-- name: SetWorkItemLevel :execrows
+UPDATE work_item SET
+  level      = $1::text,
+  updated_at = $2,
+  version    = version + 1
+WHERE id = $3::uuid AND version = $4
+`
+
+type SetWorkItemLevelParams struct {
+	Level           *string
+	UpdatedAt       pgtype.Timestamptz
+	ID              pgtype.UUID
+	ExpectedVersion int32
+}
+
+// An entry's level and nothing else (changeEntryLevel); null is its shape's system level.
+func (q *Queries) SetWorkItemLevel(ctx context.Context, arg SetWorkItemLevelParams) (int64, error) {
+	result, err := q.db.Exec(ctx, setWorkItemLevel,
+		arg.Level,
+		arg.UpdatedAt,
+		arg.ID,
+		arg.ExpectedVersion,
+	)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
 const setWorkItemOrderKey = `-- name: SetWorkItemOrderKey :execrows
 UPDATE work_item SET
   order_key  = $1,
@@ -3197,9 +3282,11 @@ UPDATE work_item SET
   depth         = $4,
   order_key     = $5,
   bucket_id     = $6::uuid,
-  updated_at    = $7,
+  -- The level the moved root stands on where it arrives (moveWorkItem.target_level).
+  level         = $7::text,
+  updated_at    = $8,
   version       = version + 1
-WHERE id = $8::uuid AND version = $9
+WHERE id = $9::uuid AND version = $10
 `
 
 type SetWorkItemPlacementParams struct {
@@ -3209,6 +3296,7 @@ type SetWorkItemPlacementParams struct {
 	Depth           int32
 	OrderKey        string
 	BucketID        pgtype.UUID
+	Level           *string
 	UpdatedAt       pgtype.Timestamptz
 	ID              pgtype.UUID
 	ExpectedVersion int32
@@ -3227,6 +3315,7 @@ func (q *Queries) SetWorkItemPlacement(ctx context.Context, arg SetWorkItemPlace
 		arg.Depth,
 		arg.OrderKey,
 		arg.BucketID,
+		arg.Level,
 		arg.UpdatedAt,
 		arg.ID,
 		arg.ExpectedVersion,
@@ -3235,6 +3324,45 @@ func (q *Queries) SetWorkItemPlacement(ctx context.Context, arg SetWorkItemPlace
 		return 0, err
 	}
 	return result.RowsAffected(), nil
+}
+
+const subtreeLevels = `-- name: SubtreeLevels :many
+SELECT DISTINCT wi.type, coalesce(wi.level, '')::text AS level
+FROM work_item wi
+WHERE wi.path LIKE $1::text || '%'
+  AND wi.id <> $2::uuid
+`
+
+type SubtreeLevelsParams struct {
+	PathPrefix string
+	ItemID     pgtype.UUID
+}
+
+type SubtreeLevelsRow struct {
+	Type  ItemType
+	Level string
+}
+
+// The levels the entries below one entry stand on, each once: what a move to another collection
+// checks against the target's ladder (items.level_not_offered, never hidden).
+func (q *Queries) SubtreeLevels(ctx context.Context, arg SubtreeLevelsParams) ([]SubtreeLevelsRow, error) {
+	rows, err := q.db.Query(ctx, subtreeLevels, arg.PathPrefix, arg.ItemID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []SubtreeLevelsRow{}
+	for rows.Next() {
+		var i SubtreeLevelsRow
+		if err := rows.Scan(&i.Type, &i.Level); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const subtreeOfWorkItem = `-- name: SubtreeOfWorkItem :many
@@ -3259,7 +3387,7 @@ SELECT
   rt.pending_until AS retention_pending_until, rt.rule_id AS retention_rule_id,
   rt.action AS retention_action, rt.blocked_by AS retention_blocked_by,
   wi.archived_at, wi.deleted_at, wi.trash_batch_id, wi.created_by, wi.created_at, wi.updated_at,
-  wi.version, wi.number, wi.entry_type, wi.status
+  wi.version, wi.number, wi.entry_type, wi.status, wi.level, wi.part_of_id
 FROM work_item wi
 LEFT JOIN work_item_retention rt ON rt.tenant_id = wi.tenant_id AND rt.item_id = wi.id
 WHERE wi.path LIKE $1::text || '%'
@@ -3320,6 +3448,8 @@ type SubtreeOfWorkItemRow struct {
 	Number                *int64
 	EntryType             *string
 	Status                *string
+	Level                 *string
+	PartOfID              pgtype.UUID
 }
 
 // Everything below one entry, the entry itself excluded: what a copy of a subtree reads before it
@@ -3397,6 +3527,8 @@ func (q *Queries) SubtreeOfWorkItem(ctx context.Context, arg SubtreeOfWorkItemPa
 			&i.Number,
 			&i.EntryType,
 			&i.Status,
+			&i.Level,
+			&i.PartOfID,
 		); err != nil {
 			return nil, err
 		}
