@@ -294,6 +294,7 @@ use case's state is its file's `state:` and nowhere else.
 | [UC-DOC-16](./knowledge/UC-DOC-16-give-a-page-a-cover.md) | Give a page a cover | knowledge |
 | [UC-DOC-17](./knowledge/UC-DOC-17-announce-news-to-a-hub-as-a-post.md) | Announce news to a hub as a post | knowledge |
 | [UC-DOC-18](./knowledge/UC-DOC-18-read-a-post-discuss-it-and-confirm-it.md) | Read a post, discuss it and confirm it | knowledge |
+| [UC-DOC-19](./knowledge/UC-DOC-19-write-a-note-without-setting-anything-up.md) | Write a note without setting anything up | knowledge |
 | [UC-CNV-01](./whiteboard/UC-CNV-01-draw-on-a-whiteboard-together.md) | Draw on a whiteboard together | whiteboard |
 | [UC-CNV-02](./whiteboard/UC-CNV-02-turn-a-sticky-note-into-a-task-and-keep-it-on-the-board.md) | Turn a sticky note into a task and keep it on the board | whiteboard |
 | [UC-CNV-03](./whiteboard/UC-CNV-03-take-a-whiteboard-out-again.md) | Take a whiteboard out again | whiteboard |
@@ -366,6 +367,10 @@ use case's state is its file's `state:` and nowhere else.
 | [UC-WRK-44](./work/UC-WRK-44-read-and-move-an-object-the-same-way-in-every-product.md) | Read and move an object the same way in every product | work |
 | [UC-WRK-45](./work/UC-WRK-45-overview-a-queue-and-a-list.md) | Overview a queue and a list | work |
 | [UC-WRK-46](./work/UC-WRK-46-create-anything-from-one-button.md) | Create anything from one button | work |
+| [UC-WRK-47](./work/UC-WRK-47-break-our-work-down-in-our-own-levels.md) | Break our work down in our own levels | work |
+| [UC-WRK-48](./work/UC-WRK-48-give-an-entry-a-parent-in-another-place.md) | Give an entry a parent in another place | work |
+| [UC-WRK-49](./work/UC-WRK-49-see-our-work-by-level-and-by-parent.md) | See our work by level and by parent | work |
+| [UC-WRK-50](./work/UC-WRK-50-start-with-lists-and-notes-and-add-the-products-we-need.md) | Start with lists and notes, and add the products we need | work |
 | [UC-JUM-01](./jumble/UC-JUM-01-jot-something-down-before-deciding-what-it-is.md) | Jot something down before deciding what it is | jumble |
 | [UC-JUM-02](./jumble/UC-JUM-02-give-the-jumble-an-address-and-replace-it.md) | Give the jumble an address, and replace it when it leaks | jumble |
 | [UC-JUM-03](./jumble/UC-JUM-03-forward-mail-into-the-jumble.md) | Forward mail into the jumble | jumble |
