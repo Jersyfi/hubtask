@@ -275,11 +275,13 @@ func (h CreateLevel) Descriptor() usecase.Descriptor {
 		Summary: "Adds a level of the workspace's own, or with hub_id of that hub's own, of one shape " +
 			"(TASK, WORK_PACKAGE or ACTIVITY), at a position of the workspace's one rank order. The key is " +
 			"free among the workspace's levels and entry types and is not a system level's. Waits for " +
-			"the release gate: levels.release_incomplete until every server runs this release.",
+			"the release gate: levels.release_incomplete until every server runs this release. Needs the " +
+			"option Own levels of Workflows in use at the hub, or allowed at the workspace.",
 		SideEffects: "Writes the level (the workspace's first also writes the three system levels), " +
 			"records a change for offline clients, and writes an audit entry.",
 		TokenScope: levelsWrite,
 		Module:     module.Workflows,
+		Option:     module.OwnLevels,
 		Input: append([]usecase.Field{
 			{Name: "key", Kind: usecase.KindString, Required: true, Description: "Small letters, digits and underscores, starting with a letter, at most 50."},
 			{Name: "shape", Kind: usecase.KindString, Required: true, Enum: []string{string(domain.ItemTask), string(domain.ItemWorkPackage), string(domain.ItemActivity)}, Description: "What its entries carry."},
@@ -341,6 +343,10 @@ func (h ChangeLevel) Execute(ctx context.Context, actor appshared.ActorContext, 
 		return domain.LevelDefinition{}, err
 	}
 	if !domain.IsSystemLevelKey(cmd.Key) {
+		// A system level's names, icon and position are the base's; an own level is Own levels'.
+		if err := h.Registry.requireOwnLevels(ctx, actor, hub); err != nil {
+			return domain.LevelDefinition{}, err
+		}
 		if err := h.Registry.requireRelease(ctx); err != nil {
 			return domain.LevelDefinition{}, err
 		}
@@ -454,7 +460,8 @@ func (h ChangeLevel) Descriptor() usecase.Descriptor {
 		Summary: "Changes a level: its names, icon and position for every level; its children, " +
 			"standalone, nests and board for a level of the workspace's own, or archives one. A system " +
 			"level moves only among the levels of its shape and is never archived. The key, shape and hub " +
-			"stay as they were made.",
+			"stay as they were made. A level of the workspace's own needs the option Own levels of Workflows " +
+			"in use where it is defined; a system level needs none.",
 		SideEffects: "Writes the level (a move in the rank writes only it), records a change for offline " +
 			"clients, and writes an audit entry.",
 		TokenScope: levelsWrite,
@@ -523,6 +530,9 @@ func (h DeleteLevel) Execute(ctx context.Context, actor appshared.ActorContext, 
 	if err := h.Registry.authorizeAt(ctx, actor, DeletedAction, hub); err != nil {
 		return err
 	}
+	if err := h.Registry.requireOwnLevels(ctx, actor, hub); err != nil {
+		return err
+	}
 	return h.Registry.UnitOfWork.Within(ctx, actor.PersistenceScope(), func(ctx context.Context) error {
 		if err := h.Registry.Levels.LockVocabulary(ctx); err != nil {
 			return err
@@ -550,7 +560,7 @@ func (h DeleteLevel) Descriptor() usecase.Descriptor {
 	return usecase.Descriptor{
 		Permission:        service.PermissionStructure,
 		Name:              DeleteLevelName,
-		JudgedAtWorkspace: "names a level by its key, which the gate does not locate: judged at the workspace.",
+		JudgedAtWorkspace: "names a level by its key; the use case asks for Own levels at the level's own hub.",
 		Summary: "Deletes a level of the workspace's own that no entry (trashed ones included), entry " +
 			"type, ladder or saved view names; one in use is refused levels.in_use and is archived " +
 			"instead. The system levels are never deleted.",
@@ -558,6 +568,7 @@ func (h DeleteLevel) Descriptor() usecase.Descriptor {
 		TokenScope:  levelsWrite,
 		Destructive: true,
 		Module:      module.Workflows,
+		Option:      module.OwnLevels,
 		Input: []usecase.Field{
 			{Name: "key", Kind: usecase.KindString, Required: true, Description: "The level to delete."},
 		},

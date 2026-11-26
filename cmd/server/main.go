@@ -2056,7 +2056,7 @@ func run() error {
 	levelRegistry := levelservice.Registry{
 		Levels: postgres.NewLevelRepository(), Authorizer: authorizer, Visibility: authorizer, Hubs: containers,
 		Changes: changes, Audit: auditSink, UnitOfWork: unitOfWork, Clock: clockadapter.System{}, IDs: ids,
-		HLC: hybrid, Text: forms, Floor: schemaLedger, GateMigration: levelsMigration,
+		HLC: hybrid, Text: forms, Floor: schemaLedger, GateMigration: levelsMigration, Options: modules,
 	}
 	// The workflows' designer, publish and scheme (UC-FLW-02, UC-FLW-04 check 5, UC-FLW-05).
 	workflowDesk := workflowservice.Desk{

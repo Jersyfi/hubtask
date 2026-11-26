@@ -17,6 +17,7 @@ import (
 
 	levelservice "github.com/Jersyfi/hubtask/core/application/service/level"
 	appshared "github.com/Jersyfi/hubtask/core/application/shared"
+	"github.com/Jersyfi/hubtask/core/domain/model/module"
 	"github.com/Jersyfi/hubtask/core/domain/model/shared"
 	domain "github.com/Jersyfi/hubtask/core/domain/model/work"
 	portclock "github.com/Jersyfi/hubtask/core/port/clock"
@@ -37,6 +38,13 @@ var (
 	lvTenantB = shared.MustParseID("01936f2a-7c1e-7000-8000-00000000ab02")
 )
 
+// ownLevelsOn answers Own levels in use everywhere: the gate's own tests decide where it is not.
+type ownLevelsOn struct{}
+
+func (ownLevelsOn) RequireOption(context.Context, appshared.ActorContext, shared.ID, shared.ID, module.OptionRef) error {
+	return nil
+}
+
 type floorAt bool
 
 func (f floorAt) Reached(context.Context, int64) (bool, error) { return bool(f), nil }
@@ -52,7 +60,7 @@ func levelRegistry(t *testing.T, floor persistence.CompatibilityFloor) levelserv
 	return levelservice.Registry{
 		Levels: postgres.NewLevelRepository(), Authorizer: allowAll{}, Changes: postgres.NewChangeLog(),
 		Audit: discardAudit{}, UnitOfWork: postgres.NewUnitOfWork(appPool(ctx, t)), Clock: clockadapter.System{},
-		IDs: ids, HLC: hybrid, Text: text.Composing{}, Floor: floor, GateMigration: 451,
+		IDs: ids, HLC: hybrid, Text: text.Composing{}, Floor: floor, GateMigration: 451, Options: ownLevelsOn{},
 	}
 }
 

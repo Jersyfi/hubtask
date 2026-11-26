@@ -18,6 +18,7 @@ import (
 	"github.com/Jersyfi/hubtask/core/application/service/access"
 	appshared "github.com/Jersyfi/hubtask/core/application/shared"
 	"github.com/Jersyfi/hubtask/core/domain/model/identity"
+	"github.com/Jersyfi/hubtask/core/domain/model/module"
 	"github.com/Jersyfi/hubtask/core/domain/model/shared"
 	domain "github.com/Jersyfi/hubtask/core/domain/model/work"
 	"github.com/Jersyfi/hubtask/core/domain/service"
@@ -59,6 +60,12 @@ type Visibility interface {
 	Permitted(ctx context.Context, actor appshared.ActorContext, request access.Request, paths [][]identity.Scope) ([]bool, error)
 }
 
+// Options asks whether an option is in use where a level is defined, which the gate cannot read
+// from an input naming the level by its key.
+type Options interface {
+	RequireOption(ctx context.Context, actor appshared.ActorContext, hubID, collectionID shared.ID, ref module.OptionRef) error
+}
+
 // HubFinder reads a container.
 type HubFinder interface {
 	Find(ctx context.Context, id shared.ID) (domain.Container, error)
@@ -77,6 +84,8 @@ type Registry struct {
 	IDs        clock.IDGenerator
 	HLC        clock.HLCSource
 	Text       text.Normalizer
+	// Options answers Own levels at a level's hub; nil refuses every level of the workspace's own.
+	Options Options
 	// Floor and GateMigration are the release gate: a level of the workspace's own is written
 	// only once the compatibility floor has reached GateMigration (db.LevelsMigration). A nil
 	// Floor keeps the gate closed.
@@ -102,6 +111,15 @@ func (r Registry) requireRelease(ctx context.Context) error {
 		return incomplete
 	}
 	return nil
+}
+
+// requireOwnLevels refuses a write of an own level where Own levels is out of use at the level's
+// hub, or at the workspace for one of the workspace's own.
+func (r Registry) requireOwnLevels(ctx context.Context, actor appshared.ActorContext, hub shared.ID) error {
+	if r.Options == nil {
+		return module.OptionRefusal(module.OwnLevels, module.OptionOffCode)
+	}
+	return r.Options.RequireOption(ctx, actor, hub, "", module.OwnLevels)
 }
 
 // authorizeAt asks for STRUCTURE where the level is defined, before any transaction, so that a

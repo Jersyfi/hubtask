@@ -58,3 +58,20 @@ func TestEveryOptionOfACollectionIsLocatedAtACollection(t *testing.T) {
 		}
 	}
 }
+
+// Every option of the catalogue gates something; an option nothing asks for is a switch that does
+// nothing.
+func TestEveryOptionGatesAnOperationOrAField(t *testing.T) {
+	gating := map[modulemodel.OptionRef]bool{}
+	for _, descriptor := range usecases.Descriptors() {
+		gating[descriptor.Option] = true
+		for _, field := range descriptor.Input {
+			gating[field.Option] = true
+		}
+	}
+	for _, option := range modulemodel.Options() {
+		if !gating[option.Ref()] {
+			t.Errorf("%s gates no operation and no field", option.Ref())
+		}
+	}
+}
