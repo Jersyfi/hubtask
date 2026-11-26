@@ -21175,6 +21175,93 @@ type LegalPolicySettings struct {
 	TermsVersion SignInPolicyText `json:"terms_version"`
 }
 
+// Level A level of the workspace: a rung entries stand on, of one shape, at one place of the workspace's rank order.
+type Level struct {
+	Archived bool `json:"archived"`
+
+	// Board The workspace's answer whether its entries stand in columns; only a TASK level.
+	Board bool `json:"board"`
+
+	// Children Level keys allowed directly under it - the workspace's answer; a ladder may decide differently for its place.
+	Children []string            `json:"children"`
+	HubId    *openapi_types.UUID `json:"hub_id"`
+	Icon     string              `json:"icon"`
+	Key      string              `json:"key"`
+
+	// Name Null on a system level nobody named; the client then shows its own word.
+	Name *string `json:"name"`
+
+	// Nests How many times it may stand under its own level; 0 is not at all.
+	Nests      int     `json:"nests"`
+	PluralName *string `json:"plural_name"`
+
+	// Rank Position in the workspace's rank order among the levels the caller may read, 0 highest; on a list.
+	Rank *int `json:"rank,omitempty"`
+
+	// Shape Extensible; /meta/capabilities returns the valid values.
+	Shape      ItemType `json:"shape"`
+	Standalone bool     `json:"standalone"`
+
+	// System task, work_package or activity: never deleted, shape fixed.
+	System bool `json:"system"`
+
+	// Translations The name and plural in further languages by BCP 47 tag.
+	Translations LevelTranslations `json:"translations"`
+
+	// Version 0 for a system level of a workspace that has no level of its own yet.
+	Version int `json:"version"`
+}
+
+// LevelChange JSON Merge Patch. `key`, `shape` and `hub_id` are fixed once made.
+type LevelChange struct {
+	Archived   *bool     `json:"archived,omitempty"`
+	Board      *bool     `json:"board,omitempty"`
+	Children   *[]string `json:"children,omitempty"`
+	Icon       *string   `json:"icon,omitempty"`
+	Name       *string   `json:"name,omitempty"`
+	Nests      *int      `json:"nests,omitempty"`
+	PluralName *string   `json:"plural_name,omitempty"`
+	Position   *int      `json:"position,omitempty"`
+	Standalone *bool     `json:"standalone,omitempty"`
+
+	// Translations The name and plural in further languages by BCP 47 tag.
+	Translations *LevelTranslations `json:"translations,omitempty"`
+}
+
+// LevelCreate defines model for LevelCreate.
+type LevelCreate struct {
+	Board      *bool               `json:"board,omitempty"`
+	Children   *[]string           `json:"children,omitempty"`
+	HubId      *openapi_types.UUID `json:"hub_id,omitempty"`
+	Icon       string              `json:"icon"`
+	Key        string              `json:"key"`
+	Name       string              `json:"name"`
+	Nests      *int                `json:"nests,omitempty"`
+	PluralName *string             `json:"plural_name,omitempty"`
+
+	// Position The rank to insert at among the levels in use: above, between or below.
+	Position *int `json:"position,omitempty"`
+
+	// Shape Extensible; /meta/capabilities returns the valid values.
+	Shape      ItemType `json:"shape"`
+	Standalone *bool    `json:"standalone,omitempty"`
+
+	// Translations The name and plural in further languages by BCP 47 tag.
+	Translations *LevelTranslations `json:"translations,omitempty"`
+}
+
+// LevelList defines model for LevelList.
+type LevelList struct {
+	// Data At most 30 levels in use; archived ones follow when asked.
+	Data []Level `json:"data"`
+}
+
+// LevelTranslations The name and plural in further languages by BCP 47 tag.
+type LevelTranslations map[string]struct {
+	Name       *string `json:"name,omitempty"`
+	PluralName *string `json:"plural_name,omitempty"`
+}
+
 // LimitExceeded defines model for LimitExceeded.
 type LimitExceeded struct {
 	// Limit The limit in force.
@@ -31383,6 +31470,18 @@ type ListLegalHoldsParams struct {
 	IncludeReleased *bool `form:"include_released,omitempty" json:"include_released,omitempty"`
 }
 
+// ListLevelsParams defines parameters for ListLevels.
+type ListLevelsParams struct {
+	HubId           *openapi_types.UUID `form:"hub_id,omitempty" json:"hub_id,omitempty"`
+	IncludeArchived *bool               `form:"include_archived,omitempty" json:"include_archived,omitempty"`
+}
+
+// ChangeLevelParams defines parameters for ChangeLevel.
+type ChangeLevelParams struct {
+	// IfMatch The ETag of the state last read (optimistic locking).
+	IfMatch *IfMatch `json:"If-Match,omitempty"`
+}
+
 // ChangeLinkTypeParams defines parameters for ChangeLinkType.
 type ChangeLinkTypeParams struct {
 	// IfMatch The ETag of the state last read (optimistic locking).
@@ -33294,6 +33393,12 @@ type PlaceLegalHoldJSONRequestBody = LegalHoldCreate
 
 // ReleaseLegalHoldJSONRequestBody defines body for ReleaseLegalHold for application/json ContentType.
 type ReleaseLegalHoldJSONRequestBody = LegalHoldRelease
+
+// CreateLevelJSONRequestBody defines body for CreateLevel for application/json ContentType.
+type CreateLevelJSONRequestBody = LevelCreate
+
+// ChangeLevelApplicationMergePatchPlusJSONRequestBody defines body for ChangeLevel for application/merge-patch+json ContentType.
+type ChangeLevelApplicationMergePatchPlusJSONRequestBody = LevelChange
 
 // CreateLinkTypeJSONRequestBody defines body for CreateLinkType for application/json ContentType.
 type CreateLinkTypeJSONRequestBody = LinkTypeCreate
@@ -41877,6 +41982,56 @@ type ClientInterface interface {
 	//
 	// Corresponds with POST /legal-holds/{holdId}:release (the `ReleaseLegalHold` operationId).
 	ReleaseLegalHold(ctx context.Context, holdId openapi_types.UUID, body ReleaseLegalHoldJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ListLevels The workspace's levels in rank order
+	//
+	// Every level of the workspace in its rank order: the three system levels (`task`, `work_package`, `activity`) whether or not the workspace changed them, its own levels, and with `hub_id` that hub's own levels where the caller may read the hub. `rank` is the position among the levels the caller may read, 0 highest. With `include_archived` the archived levels follow. Any member of the workspace reads it.
+	//
+	// Corresponds with GET /levels (the `ListLevels` operationId).
+	ListLevels(ctx context.Context, params *ListLevelsParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// CreateLevelWithBody Add a level of the workspace's own, or of a hub's own
+	//
+	// Adds a level of one shape at a position of the workspace's one rank order: above, between or below the levels in use. The key is free among the workspace's levels and entry types and is not a system level's. A level below carries no more than the one above (`levels.shape_order`), and its children rank below it (`levels.rank_order`). At most 30 levels in use per workspace (`levels.workspace_full`; archived ones do not count) and 10 of a hub's own (`levels.hub_full`). The workspace's first level of its own also writes the three system levels. Part of the workflows module. Answers `levels.release_incomplete` until every server of the installation runs this release. Needs STRUCTURE at the workspace; with `hub_id`, at that hub.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /levels (the `CreateLevel` operationId).
+	CreateLevelWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// CreateLevel Add a level of the workspace's own, or of a hub's own
+	//
+	// Adds a level of one shape at a position of the workspace's one rank order: above, between or below the levels in use. The key is free among the workspace's levels and entry types and is not a system level's. A level below carries no more than the one above (`levels.shape_order`), and its children rank below it (`levels.rank_order`). At most 30 levels in use per workspace (`levels.workspace_full`; archived ones do not count) and 10 of a hub's own (`levels.hub_full`). The workspace's first level of its own also writes the three system levels. Part of the workflows module. Answers `levels.release_incomplete` until every server of the installation runs this release. Needs STRUCTURE at the workspace; with `hub_id`, at that hub.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /levels (the `CreateLevel` operationId).
+	CreateLevel(ctx context.Context, body CreateLevelJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// DeleteLevel Delete a level nothing names
+	//
+	// Deletes a level of the workspace's own that no entry (trashed ones included), entry type, ladder or saved view names; otherwise `levels.in_use`, and the level is archived instead. The system levels are never deleted (`levels.system_not_deletable`). A repeated delete answers `levels.not_found`. Part of the workflows module. Needs STRUCTURE where the level is defined.
+	//
+	// Corresponds with DELETE /levels/{key} (the `DeleteLevel` operationId).
+	DeleteLevel(ctx context.Context, key string, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ChangeLevelWithBody Change a level
+	//
+	// Changes what is sent. Every level takes a new name, plural, translations, icon and position; a system level moves only among the levels of its shape (`levels.system_rank`), keeps its placement (`levels.fixed`) and is never archived (`levels.system_not_archivable`). A level of the workspace's own also takes its children, standalone, nests and board, and is archived while no ladder names it (`levels.in_ladder`). A move in the rank changes no other level. Needs STRUCTURE where the level is defined.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with PATCH /levels/{key} (the `ChangeLevel` operationId).
+	ChangeLevelWithBody(ctx context.Context, key string, params *ChangeLevelParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ChangeLevelWithApplicationMergePatchPlusJSONBody Change a level
+	//
+	// Changes what is sent. Every level takes a new name, plural, translations, icon and position; a system level moves only among the levels of its shape (`levels.system_rank`), keeps its placement (`levels.fixed`) and is never archived (`levels.system_not_archivable`). A level of the workspace's own also takes its children, standalone, nests and board, and is archived while no ladder names it (`levels.in_ladder`). A move in the rank changes no other level. Needs STRUCTURE where the level is defined.
+	//
+	// Takes a body of the `application/merge-patch+json` content type.
+	//
+	// Corresponds with PATCH /levels/{key} (the `ChangeLevel` operationId).
+	ChangeLevelWithApplicationMergePatchPlusJSONBody(ctx context.Context, key string, params *ChangeLevelParams, body ChangeLevelApplicationMergePatchPlusJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// ListLinkTypes The workspace's link types
 	//
@@ -62351,6 +62506,116 @@ func (c *Client) ReleaseLegalHoldWithBody(ctx context.Context, holdId openapi_ty
 // Corresponds with POST /legal-holds/{holdId}:release (the `ReleaseLegalHold` operationId).
 func (c *Client) ReleaseLegalHold(ctx context.Context, holdId openapi_types.UUID, body ReleaseLegalHoldJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewReleaseLegalHoldRequest(c.Server, holdId, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ListLevels The workspace's levels in rank order
+//
+// Every level of the workspace in its rank order: the three system levels (`task`, `work_package`, `activity`) whether or not the workspace changed them, its own levels, and with `hub_id` that hub's own levels where the caller may read the hub. `rank` is the position among the levels the caller may read, 0 highest. With `include_archived` the archived levels follow. Any member of the workspace reads it.
+//
+// Corresponds with GET /levels (the `ListLevels` operationId).
+func (c *Client) ListLevels(ctx context.Context, params *ListLevelsParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewListLevelsRequest(c.Server, params)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// CreateLevelWithBody Add a level of the workspace's own, or of a hub's own
+//
+// Adds a level of one shape at a position of the workspace's one rank order: above, between or below the levels in use. The key is free among the workspace's levels and entry types and is not a system level's. A level below carries no more than the one above (`levels.shape_order`), and its children rank below it (`levels.rank_order`). At most 30 levels in use per workspace (`levels.workspace_full`; archived ones do not count) and 10 of a hub's own (`levels.hub_full`). The workspace's first level of its own also writes the three system levels. Part of the workflows module. Answers `levels.release_incomplete` until every server of the installation runs this release. Needs STRUCTURE at the workspace; with `hub_id`, at that hub.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /levels (the `CreateLevel` operationId).
+func (c *Client) CreateLevelWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewCreateLevelRequestWithBody(c.Server, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// CreateLevel Add a level of the workspace's own, or of a hub's own
+//
+// Adds a level of one shape at a position of the workspace's one rank order: above, between or below the levels in use. The key is free among the workspace's levels and entry types and is not a system level's. A level below carries no more than the one above (`levels.shape_order`), and its children rank below it (`levels.rank_order`). At most 30 levels in use per workspace (`levels.workspace_full`; archived ones do not count) and 10 of a hub's own (`levels.hub_full`). The workspace's first level of its own also writes the three system levels. Part of the workflows module. Answers `levels.release_incomplete` until every server of the installation runs this release. Needs STRUCTURE at the workspace; with `hub_id`, at that hub.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /levels (the `CreateLevel` operationId).
+func (c *Client) CreateLevel(ctx context.Context, body CreateLevelJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewCreateLevelRequest(c.Server, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// DeleteLevel Delete a level nothing names
+//
+// Deletes a level of the workspace's own that no entry (trashed ones included), entry type, ladder or saved view names; otherwise `levels.in_use`, and the level is archived instead. The system levels are never deleted (`levels.system_not_deletable`). A repeated delete answers `levels.not_found`. Part of the workflows module. Needs STRUCTURE where the level is defined.
+//
+// Corresponds with DELETE /levels/{key} (the `DeleteLevel` operationId).
+func (c *Client) DeleteLevel(ctx context.Context, key string, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewDeleteLevelRequest(c.Server, key)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ChangeLevelWithBody Change a level
+//
+// Changes what is sent. Every level takes a new name, plural, translations, icon and position; a system level moves only among the levels of its shape (`levels.system_rank`), keeps its placement (`levels.fixed`) and is never archived (`levels.system_not_archivable`). A level of the workspace's own also takes its children, standalone, nests and board, and is archived while no ladder names it (`levels.in_ladder`). A move in the rank changes no other level. Needs STRUCTURE where the level is defined.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with PATCH /levels/{key} (the `ChangeLevel` operationId).
+func (c *Client) ChangeLevelWithBody(ctx context.Context, key string, params *ChangeLevelParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewChangeLevelRequestWithBody(c.Server, key, params, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ChangeLevelWithApplicationMergePatchPlusJSONBody Change a level
+//
+// Changes what is sent. Every level takes a new name, plural, translations, icon and position; a system level moves only among the levels of its shape (`levels.system_rank`), keeps its placement (`levels.fixed`) and is never archived (`levels.system_not_archivable`). A level of the workspace's own also takes its children, standalone, nests and board, and is archived while no ladder names it (`levels.in_ladder`). A move in the rank changes no other level. Needs STRUCTURE where the level is defined.
+//
+// Takes a body of the `application/merge-patch+json` content type.
+//
+// Corresponds with PATCH /levels/{key} (the `ChangeLevel` operationId).
+func (c *Client) ChangeLevelWithApplicationMergePatchPlusJSONBody(ctx context.Context, key string, params *ChangeLevelParams, body ChangeLevelApplicationMergePatchPlusJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewChangeLevelRequestWithApplicationMergePatchPlusJSONBody(c.Server, key, params, body)
 	if err != nil {
 		return nil, err
 	}
@@ -98933,6 +99198,208 @@ func NewReleaseLegalHoldRequestWithBody(server string, holdId openapi_types.UUID
 	return req, nil
 }
 
+// NewListLevelsRequest constructs an http.Request for the ListLevels method
+func NewListLevelsRequest(server string, params *ListLevelsParams) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/levels")
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if params.HubId != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "hub_id", *params.HubId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: "uuid"}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.IncludeArchived != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "include_archived", *params.IncludeArchived, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "boolean", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewCreateLevelRequest calls the generic CreateLevel builder with application/json body
+func NewCreateLevelRequest(server string, body CreateLevelJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := json.Marshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewCreateLevelRequestWithBody(server, "application/json", bodyReader)
+}
+
+// NewCreateLevelRequestWithBody constructs an http.Request for the CreateLevel method, with any body, and a specified content type
+func NewCreateLevelRequestWithBody(server string, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/levels")
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewDeleteLevelRequest constructs an http.Request for the DeleteLevel method
+func NewDeleteLevelRequest(server string, key string) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "key", key, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/levels/%s", pathParam0)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodDelete, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewChangeLevelRequestWithApplicationMergePatchPlusJSONBody calls the generic ChangeLevel builder with application/merge-patch+json body
+func NewChangeLevelRequestWithApplicationMergePatchPlusJSONBody(server string, key string, params *ChangeLevelParams, body ChangeLevelApplicationMergePatchPlusJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := json.Marshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewChangeLevelRequestWithBody(server, key, params, "application/merge-patch+json", bodyReader)
+}
+
+// NewChangeLevelRequestWithBody constructs an http.Request for the ChangeLevel method, with any body, and a specified content type
+func NewChangeLevelRequestWithBody(server string, key string, params *ChangeLevelParams, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "key", key, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/levels/%s", pathParam0)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPatch, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	if params != nil {
+
+		if params.IfMatch != nil {
+			var headerParam0 string
+
+			headerParam0, err = runtime.StyleParamWithOptions("simple", false, "If-Match", *params.IfMatch, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return nil, err
+			}
+
+			req.Header.Set("If-Match", headerParam0)
+		}
+
+	}
+
+	return req, nil
+}
+
 // NewListLinkTypesRequest constructs an http.Request for the ListLinkTypes method
 func NewListLinkTypesRequest(server string) (*http.Request, error) {
 	var err error
@@ -122685,6 +123152,60 @@ type ClientWithResponsesInterface interface {
 	//
 	// Corresponds with POST /legal-holds/{holdId}:release (the `ReleaseLegalHold` operationId).
 	ReleaseLegalHoldWithResponse(ctx context.Context, holdId openapi_types.UUID, body ReleaseLegalHoldJSONRequestBody, reqEditors ...RequestEditorFn) (*ReleaseLegalHoldResult, error)
+
+	// ListLevelsWithResponse The workspace's levels in rank order
+	//
+	// Every level of the workspace in its rank order: the three system levels (`task`, `work_package`, `activity`) whether or not the workspace changed them, its own levels, and with `hub_id` that hub's own levels where the caller may read the hub. `rank` is the position among the levels the caller may read, 0 highest. With `include_archived` the archived levels follow. Any member of the workspace reads it.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /levels (the `ListLevels` operationId).
+	ListLevelsWithResponse(ctx context.Context, params *ListLevelsParams, reqEditors ...RequestEditorFn) (*ListLevelsResult, error)
+
+	// CreateLevelWithBodyWithResponse Add a level of the workspace's own, or of a hub's own
+	//
+	// Adds a level of one shape at a position of the workspace's one rank order: above, between or below the levels in use. The key is free among the workspace's levels and entry types and is not a system level's. A level below carries no more than the one above (`levels.shape_order`), and its children rank below it (`levels.rank_order`). At most 30 levels in use per workspace (`levels.workspace_full`; archived ones do not count) and 10 of a hub's own (`levels.hub_full`). The workspace's first level of its own also writes the three system levels. Part of the workflows module. Answers `levels.release_incomplete` until every server of the installation runs this release. Needs STRUCTURE at the workspace; with `hub_id`, at that hub.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /levels (the `CreateLevel` operationId).
+	CreateLevelWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*CreateLevelResult, error)
+
+	// CreateLevelWithResponse Add a level of the workspace's own, or of a hub's own
+	//
+	// Adds a level of one shape at a position of the workspace's one rank order: above, between or below the levels in use. The key is free among the workspace's levels and entry types and is not a system level's. A level below carries no more than the one above (`levels.shape_order`), and its children rank below it (`levels.rank_order`). At most 30 levels in use per workspace (`levels.workspace_full`; archived ones do not count) and 10 of a hub's own (`levels.hub_full`). The workspace's first level of its own also writes the three system levels. Part of the workflows module. Answers `levels.release_incomplete` until every server of the installation runs this release. Needs STRUCTURE at the workspace; with `hub_id`, at that hub.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /levels (the `CreateLevel` operationId).
+	CreateLevelWithResponse(ctx context.Context, body CreateLevelJSONRequestBody, reqEditors ...RequestEditorFn) (*CreateLevelResult, error)
+
+	// DeleteLevelWithResponse Delete a level nothing names
+	//
+	// Deletes a level of the workspace's own that no entry (trashed ones included), entry type, ladder or saved view names; otherwise `levels.in_use`, and the level is archived instead. The system levels are never deleted (`levels.system_not_deletable`). A repeated delete answers `levels.not_found`. Part of the workflows module. Needs STRUCTURE where the level is defined.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with DELETE /levels/{key} (the `DeleteLevel` operationId).
+	DeleteLevelWithResponse(ctx context.Context, key string, reqEditors ...RequestEditorFn) (*DeleteLevelResult, error)
+
+	// ChangeLevelWithBodyWithResponse Change a level
+	//
+	// Changes what is sent. Every level takes a new name, plural, translations, icon and position; a system level moves only among the levels of its shape (`levels.system_rank`), keeps its placement (`levels.fixed`) and is never archived (`levels.system_not_archivable`). A level of the workspace's own also takes its children, standalone, nests and board, and is archived while no ladder names it (`levels.in_ladder`). A move in the rank changes no other level. Needs STRUCTURE where the level is defined.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PATCH /levels/{key} (the `ChangeLevel` operationId).
+	ChangeLevelWithBodyWithResponse(ctx context.Context, key string, params *ChangeLevelParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*ChangeLevelResult, error)
+
+	// ChangeLevelWithApplicationMergePatchPlusJSONBodyWithResponse Change a level
+	//
+	// Changes what is sent. Every level takes a new name, plural, translations, icon and position; a system level moves only among the levels of its shape (`levels.system_rank`), keeps its placement (`levels.fixed`) and is never archived (`levels.system_not_archivable`). A level of the workspace's own also takes its children, standalone, nests and board, and is archived while no ladder names it (`levels.in_ladder`). A move in the rank changes no other level. Needs STRUCTURE where the level is defined.
+	//
+	// Takes a body of the `application/merge-patch+json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PATCH /levels/{key} (the `ChangeLevel` operationId).
+	ChangeLevelWithApplicationMergePatchPlusJSONBodyWithResponse(ctx context.Context, key string, params *ChangeLevelParams, body ChangeLevelApplicationMergePatchPlusJSONRequestBody, reqEditors ...RequestEditorFn) (*ChangeLevelResult, error)
 
 	// ListLinkTypesWithResponse The workspace's link types
 	//
@@ -155548,6 +156069,198 @@ func (r ReleaseLegalHoldResult) ContentType() string {
 	return ""
 }
 
+type ListLevelsResult struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *LevelList
+	// ApplicationproblemJSON4XX the response for an HTTP 4XX `application/problem+json` response
+	ApplicationproblemJSON4XX *Problem
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r ListLevelsResult) GetJSON200() *LevelList {
+	return r.JSON200
+}
+
+// GetApplicationproblemJSON4XX returns the response for an HTTP 4XX `application/problem+json` response
+func (r ListLevelsResult) GetApplicationproblemJSON4XX() *Problem {
+	return r.ApplicationproblemJSON4XX
+}
+
+// GetBody returns the raw response body bytes
+func (r ListLevelsResult) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ListLevelsResult) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ListLevelsResult) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ListLevelsResult) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type CreateLevelResult struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON201 the response for an HTTP 201 `application/json` response
+	JSON201 *Level
+	// ApplicationproblemJSON4XX the response for an HTTP 4XX `application/problem+json` response
+	ApplicationproblemJSON4XX *Problem
+}
+
+// GetJSON201 returns the response for an HTTP 201 `application/json` response
+func (r CreateLevelResult) GetJSON201() *Level {
+	return r.JSON201
+}
+
+// GetApplicationproblemJSON4XX returns the response for an HTTP 4XX `application/problem+json` response
+func (r CreateLevelResult) GetApplicationproblemJSON4XX() *Problem {
+	return r.ApplicationproblemJSON4XX
+}
+
+// GetBody returns the raw response body bytes
+func (r CreateLevelResult) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r CreateLevelResult) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r CreateLevelResult) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r CreateLevelResult) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type DeleteLevelResult struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// ApplicationproblemJSON4XX the response for an HTTP 4XX `application/problem+json` response
+	ApplicationproblemJSON4XX *Problem
+}
+
+// GetApplicationproblemJSON4XX returns the response for an HTTP 4XX `application/problem+json` response
+func (r DeleteLevelResult) GetApplicationproblemJSON4XX() *Problem {
+	return r.ApplicationproblemJSON4XX
+}
+
+// GetBody returns the raw response body bytes
+func (r DeleteLevelResult) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r DeleteLevelResult) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r DeleteLevelResult) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r DeleteLevelResult) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+// ChangeLevelResult200Headers the declared response headers of an HTTP 200 response for ChangeLevel
+type ChangeLevelResult200Headers struct {
+	ETag *string
+}
+
+type ChangeLevelResult struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *Level
+	// ApplicationproblemJSON4XX the response for an HTTP 4XX `application/problem+json` response
+	ApplicationproblemJSON4XX *Problem
+	// Headers200 the parsed response headers for an HTTP 200 response
+	Headers200 *ChangeLevelResult200Headers
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r ChangeLevelResult) GetJSON200() *Level {
+	return r.JSON200
+}
+
+// GetApplicationproblemJSON4XX returns the response for an HTTP 4XX `application/problem+json` response
+func (r ChangeLevelResult) GetApplicationproblemJSON4XX() *Problem {
+	return r.ApplicationproblemJSON4XX
+}
+
+// GetBody returns the raw response body bytes
+func (r ChangeLevelResult) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ChangeLevelResult) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ChangeLevelResult) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ChangeLevelResult) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
 type ListLinkTypesResult struct {
 	Body         []byte
 	HTTPResponse *http.Response
@@ -185179,6 +185892,96 @@ func (c *ClientWithResponses) ReleaseLegalHoldWithResponse(ctx context.Context, 
 	return ParseReleaseLegalHoldResult(rsp)
 }
 
+// ListLevelsWithResponse The workspace's levels in rank order
+//
+// Every level of the workspace in its rank order: the three system levels (`task`, `work_package`, `activity`) whether or not the workspace changed them, its own levels, and with `hub_id` that hub's own levels where the caller may read the hub. `rank` is the position among the levels the caller may read, 0 highest. With `include_archived` the archived levels follow. Any member of the workspace reads it.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /levels (the `ListLevels` operationId).
+func (c *ClientWithResponses) ListLevelsWithResponse(ctx context.Context, params *ListLevelsParams, reqEditors ...RequestEditorFn) (*ListLevelsResult, error) {
+	rsp, err := c.ListLevels(ctx, params, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseListLevelsResult(rsp)
+}
+
+// CreateLevelWithBodyWithResponse Add a level of the workspace's own, or of a hub's own
+//
+// Adds a level of one shape at a position of the workspace's one rank order: above, between or below the levels in use. The key is free among the workspace's levels and entry types and is not a system level's. A level below carries no more than the one above (`levels.shape_order`), and its children rank below it (`levels.rank_order`). At most 30 levels in use per workspace (`levels.workspace_full`; archived ones do not count) and 10 of a hub's own (`levels.hub_full`). The workspace's first level of its own also writes the three system levels. Part of the workflows module. Answers `levels.release_incomplete` until every server of the installation runs this release. Needs STRUCTURE at the workspace; with `hub_id`, at that hub.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /levels (the `CreateLevel` operationId).
+func (c *ClientWithResponses) CreateLevelWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*CreateLevelResult, error) {
+	rsp, err := c.CreateLevelWithBody(ctx, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseCreateLevelResult(rsp)
+}
+
+// CreateLevelWithResponse Add a level of the workspace's own, or of a hub's own
+//
+// Adds a level of one shape at a position of the workspace's one rank order: above, between or below the levels in use. The key is free among the workspace's levels and entry types and is not a system level's. A level below carries no more than the one above (`levels.shape_order`), and its children rank below it (`levels.rank_order`). At most 30 levels in use per workspace (`levels.workspace_full`; archived ones do not count) and 10 of a hub's own (`levels.hub_full`). The workspace's first level of its own also writes the three system levels. Part of the workflows module. Answers `levels.release_incomplete` until every server of the installation runs this release. Needs STRUCTURE at the workspace; with `hub_id`, at that hub.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /levels (the `CreateLevel` operationId).
+func (c *ClientWithResponses) CreateLevelWithResponse(ctx context.Context, body CreateLevelJSONRequestBody, reqEditors ...RequestEditorFn) (*CreateLevelResult, error) {
+	rsp, err := c.CreateLevel(ctx, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseCreateLevelResult(rsp)
+}
+
+// DeleteLevelWithResponse Delete a level nothing names
+//
+// Deletes a level of the workspace's own that no entry (trashed ones included), entry type, ladder or saved view names; otherwise `levels.in_use`, and the level is archived instead. The system levels are never deleted (`levels.system_not_deletable`). A repeated delete answers `levels.not_found`. Part of the workflows module. Needs STRUCTURE where the level is defined.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with DELETE /levels/{key} (the `DeleteLevel` operationId).
+func (c *ClientWithResponses) DeleteLevelWithResponse(ctx context.Context, key string, reqEditors ...RequestEditorFn) (*DeleteLevelResult, error) {
+	rsp, err := c.DeleteLevel(ctx, key, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseDeleteLevelResult(rsp)
+}
+
+// ChangeLevelWithBodyWithResponse Change a level
+//
+// Changes what is sent. Every level takes a new name, plural, translations, icon and position; a system level moves only among the levels of its shape (`levels.system_rank`), keeps its placement (`levels.fixed`) and is never archived (`levels.system_not_archivable`). A level of the workspace's own also takes its children, standalone, nests and board, and is archived while no ladder names it (`levels.in_ladder`). A move in the rank changes no other level. Needs STRUCTURE where the level is defined.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PATCH /levels/{key} (the `ChangeLevel` operationId).
+func (c *ClientWithResponses) ChangeLevelWithBodyWithResponse(ctx context.Context, key string, params *ChangeLevelParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*ChangeLevelResult, error) {
+	rsp, err := c.ChangeLevelWithBody(ctx, key, params, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseChangeLevelResult(rsp)
+}
+
+// ChangeLevelWithApplicationMergePatchPlusJSONBodyWithResponse Change a level
+//
+// Changes what is sent. Every level takes a new name, plural, translations, icon and position; a system level moves only among the levels of its shape (`levels.system_rank`), keeps its placement (`levels.fixed`) and is never archived (`levels.system_not_archivable`). A level of the workspace's own also takes its children, standalone, nests and board, and is archived while no ladder names it (`levels.in_ladder`). A move in the rank changes no other level. Needs STRUCTURE where the level is defined.
+//
+// Takes a body of the `application/merge-patch+json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PATCH /levels/{key} (the `ChangeLevel` operationId).
+func (c *ClientWithResponses) ChangeLevelWithApplicationMergePatchPlusJSONBodyWithResponse(ctx context.Context, key string, params *ChangeLevelParams, body ChangeLevelApplicationMergePatchPlusJSONRequestBody, reqEditors ...RequestEditorFn) (*ChangeLevelResult, error) {
+	rsp, err := c.ChangeLevelWithApplicationMergePatchPlusJSONBody(ctx, key, params, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseChangeLevelResult(rsp)
+}
+
 // ListLinkTypesWithResponse The workspace's link types
 //
 // Every link type of the workspace: the six every workspace has (`blocks`, `depends_on`, `duplicates`, `runs_on`, `affects`, `implements`) and its own, each with its direction, cardinality, cycle rule and which end waits for the other. A shipped type answers null names, which a client fills with its own words for the key. Archived types are included and marked. Needs a signed-in member of the workspace.
@@ -212942,6 +213745,147 @@ func ParseReleaseLegalHoldResult(rsp *http.Response) (*ReleaseLegalHoldResult, e
 		}
 		response.ApplicationproblemJSON4XX = &dest
 
+	}
+
+	return response, nil
+}
+
+// ParseListLevelsResult parses an HTTP response from a ListLevelsWithResponse call
+func ParseListLevelsResult(rsp *http.Response) (*ListLevelsResult, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ListLevelsResult{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest LevelList
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode/100 == 4:
+		var dest Problem
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON4XX = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseCreateLevelResult parses an HTTP response from a CreateLevelWithResponse call
+func ParseCreateLevelResult(rsp *http.Response) (*CreateLevelResult, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &CreateLevelResult{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 201:
+		var dest Level
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON201 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode/100 == 4:
+		var dest Problem
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON4XX = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseDeleteLevelResult parses an HTTP response from a DeleteLevelWithResponse call
+func ParseDeleteLevelResult(rsp *http.Response) (*DeleteLevelResult, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &DeleteLevelResult{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case rsp.StatusCode == 204:
+		break // No content-type
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode/100 == 4:
+		var dest Problem
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON4XX = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseChangeLevelResult parses an HTTP response from a ChangeLevelWithResponse call
+func ParseChangeLevelResult(rsp *http.Response) (*ChangeLevelResult, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ChangeLevelResult{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest Level
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode/100 == 4:
+		var dest Problem
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON4XX = &dest
+
+	}
+
+	switch {
+	case rsp.StatusCode == 200:
+		var headers ChangeLevelResult200Headers
+		if values := rsp.Header.Values("ETag"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "ETag", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.ETag = &value
+		}
+		response.Headers200 = &headers
 	}
 
 	return response, nil

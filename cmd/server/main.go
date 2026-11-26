@@ -59,6 +59,7 @@ import (
 	jobservice "github.com/Jersyfi/hubtask/core/application/service/job"
 	jumbleservice "github.com/Jersyfi/hubtask/core/application/service/jumble"
 	knowledgeservice "github.com/Jersyfi/hubtask/core/application/service/knowledge"
+	levelservice "github.com/Jersyfi/hubtask/core/application/service/level"
 	"github.com/Jersyfi/hubtask/core/application/service/lifecycle"
 	mailservice "github.com/Jersyfi/hubtask/core/application/service/mail"
 	mediaservice "github.com/Jersyfi/hubtask/core/application/service/media"
@@ -2046,6 +2047,17 @@ func run() error {
 		UnitOfWork: unitOfWork, Clock: clockadapter.System{}, IDs: ids, HLC: hybrid, Text: forms,
 		Hubs: containers, Visibility: authorizer,
 	}
+	// The workspace's levels (UC-WRK-47), shared by their use cases. The release gate is the
+	// migration that brought them, read from the embedded files once.
+	levelsMigration, err := dbfiles.LevelsMigration()
+	if err != nil {
+		return err
+	}
+	levelRegistry := levelservice.Registry{
+		Levels: postgres.NewLevelRepository(), Authorizer: authorizer, Visibility: authorizer, Hubs: containers,
+		Changes: changes, Audit: auditSink, UnitOfWork: unitOfWork, Clock: clockadapter.System{}, IDs: ids,
+		HLC: hybrid, Text: forms, Floor: schemaLedger, GateMigration: levelsMigration,
+	}
 	// The workflows' designer, publish and scheme (UC-FLW-02, UC-FLW-04 check 5, UC-FLW-05).
 	workflowDesk := workflowservice.Desk{
 		Workflows: workflows, Containers: containers, Items: items,
@@ -2957,6 +2969,10 @@ func run() error {
 		configservice.ListConfigDrafts{Desk: configDesk}.Descriptor(),
 		configservice.SaveConfigDraft{Desk: configDesk}.Descriptor(),
 		configservice.DiscardConfigDraft{Desk: configDesk}.Descriptor(),
+		levelservice.ListLevels{Registry: levelRegistry}.Descriptor(),
+		levelservice.CreateLevel{Registry: levelRegistry}.Descriptor(),
+		levelservice.ChangeLevel{Registry: levelRegistry}.Descriptor(),
+		levelservice.DeleteLevel{Registry: levelRegistry}.Descriptor(),
 		workflowservice.ListEntryTypes{Registry: entryTypeRegistry}.Descriptor(),
 		workflowservice.CreateEntryType{Registry: entryTypeRegistry}.Descriptor(),
 		workflowservice.ChangeEntryType{Registry: entryTypeRegistry}.Descriptor(),

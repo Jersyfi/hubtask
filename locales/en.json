@@ -16701,5 +16701,6 @@
   "levels.release_incomplete": "This works once every server of this installation runs the new release.",
   "levels.move_refuses_children": "{level} does not allow the entries below them. Hide them instead, or choose another level.",
   "levels.in_ladder": "A place still works with {level}. Take it out of that place first.",
-  "levels.in_use": "Entries, types or views still use {level}. Archive it instead."
+  "levels.in_use": "Entries, types or views still use {level}. Archive it instead.",
+  "levels.version_conflict": "Somebody changed this level in the meantime. Read it again and retry."
 }

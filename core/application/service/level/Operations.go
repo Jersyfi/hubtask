@@ -1,0 +1,569 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright (c) 2026 Jérôme Bastian Winkel
+
+package level
+
+import (
+	"context"
+
+	changelog "github.com/Jersyfi/hubtask/core/application/repository/sync"
+	"github.com/Jersyfi/hubtask/core/application/service/access"
+	appshared "github.com/Jersyfi/hubtask/core/application/shared"
+	"github.com/Jersyfi/hubtask/core/application/usecase"
+	"github.com/Jersyfi/hubtask/core/domain/model/module"
+	"github.com/Jersyfi/hubtask/core/domain/model/shared"
+	domain "github.com/Jersyfi/hubtask/core/domain/model/work"
+	"github.com/Jersyfi/hubtask/core/domain/service"
+	"github.com/Jersyfi/hubtask/core/port/audit"
+)
+
+// Output is the shape every door returns: the field names of the contract (schema Level). rank is
+// the position among the levels the reader may read; -1 leaves it out. A system level nobody named
+// answers a null name, which a client fills with its own word (rule 8).
+func Output(l domain.LevelDefinition, rank int) usecase.Output {
+	children := l.Children
+	if children == nil {
+		children = []string{}
+	}
+	out := usecase.Output{
+		"key": l.Key, "system": l.System, "shape": string(l.Shape), "name": nil, "plural_name": nil,
+		"icon": l.Icon, "children": children, "standalone": l.Standalone, "nests": l.Nests,
+		"board": l.Board, "hub_id": nil, "archived": l.Archived(), "version": l.Version,
+	}
+	if rank >= 0 {
+		out["rank"] = rank
+	}
+	if l.Name != "" {
+		out["name"] = l.Name
+	}
+	if l.PluralName != "" {
+		out["plural_name"] = l.PluralName
+	}
+	if !l.HubID.IsZero() {
+		out["hub_id"] = l.HubID.String()
+	}
+	translations := map[string]any{}
+	for tag, words := range l.Translations {
+		member := map[string]any{}
+		if words.Name != "" {
+			member["name"] = words.Name
+		}
+		if words.PluralName != "" {
+			member["plural_name"] = words.PluralName
+		}
+		translations[tag] = member
+	}
+	out["translations"] = translations
+	return out
+}
+
+func translationsFrom(raw any) (map[string]domain.LevelText, error) {
+	if raw == nil {
+		return map[string]domain.LevelText{}, nil
+	}
+	malformed := shared.ErrValidation.WithDetail("levels.name_malformed").
+		WithFields(shared.FieldError{Path: "/translations", Code: "levels.name_malformed"})
+	document, ok := raw.(map[string]any)
+	if !ok {
+		return nil, malformed
+	}
+	out := make(map[string]domain.LevelText, len(document))
+	for tag, entry := range document {
+		member, ok := entry.(map[string]any)
+		if !ok {
+			return nil, malformed
+		}
+		name, _ := member["name"].(string)
+		plural, _ := member["plural_name"].(string)
+		out[tag] = domain.LevelText{Name: name, PluralName: plural}
+	}
+	return out, nil
+}
+
+// ListLevels reads the workspace's levels in rank order.
+type ListLevels struct{ Registry Registry }
+
+// ListLevelsQuery says what to read.
+type ListLevelsQuery struct {
+	// Hub adds that hub's own levels where the caller may read it.
+	Hub             shared.ID
+	IncludeArchived bool
+}
+
+// Listed is one level and its position among the levels the reader may read.
+type Listed struct {
+	Level domain.LevelDefinition
+	Rank  int
+}
+
+// Execute answers the system levels, the workspace's own and, with a hub the caller may read,
+// that hub's own. Any member of the workspace reads it (T-33): every create offers from it.
+func (h ListLevels) Execute(ctx context.Context, actor appshared.ActorContext, query ListLevelsQuery) ([]Listed, error) {
+	if err := actor.RequireScope(levelsRead); err != nil {
+		return nil, err
+	}
+	if err := h.Registry.Authorizer.Authorize(ctx, actor, access.Request{
+		AnyMember: true, Action: ReadAction, TokenScope: levelsRead, TargetType: Target,
+	}); err != nil {
+		return nil, err
+	}
+	var out []Listed
+	err := h.Registry.UnitOfWork.WithinReadOnly(ctx, actor.PersistenceScope(), func(ctx context.Context) error {
+		order, _, err := h.Registry.order(ctx)
+		if err != nil {
+			return err
+		}
+		readable, err := h.Registry.readable(ctx, actor, order.Levels())
+		if err != nil {
+			return err
+		}
+		shown := func(l domain.LevelDefinition) bool {
+			return l.HubID.IsZero() || (l.HubID == query.Hub && readable[l.HubID])
+		}
+		inUse := func(l domain.LevelDefinition) bool { return shown(l) && !l.Archived() }
+		for _, l := range order.Levels() {
+			if !shown(l) || (l.Archived() && !query.IncludeArchived) {
+				continue
+			}
+			rank := order.Position(l.Key, inUse)
+			if l.Archived() {
+				rank = order.Position(l.Key, shown)
+			}
+			out = append(out, Listed{Level: l, Rank: rank})
+		}
+		return nil
+	})
+	return out, err
+}
+
+// Descriptor is the catalogue entry.
+func (h ListLevels) Descriptor() usecase.Descriptor {
+	return usecase.Descriptor{
+		Name: ListLevelsName,
+		Summary: "Lists the workspace's levels in rank order: the three system levels (task, " +
+			"work_package, activity) and its own, and with hub_id that hub's own where the caller may " +
+			"read it. rank is the position among the levels the caller may read, 0 highest. Archived " +
+			"levels only with include_archived.",
+		SideEffects: "None. Reads only.",
+		TokenScope:  levelsRead,
+		ReadOnly:    true,
+		Input: []usecase.Field{
+			{Name: "hub_id", Kind: usecase.KindID, Description: "Adds that hub's own levels where the caller may read the hub."},
+			{Name: "include_archived", Kind: usecase.KindBool, Description: "Lists the archived levels as well."},
+		},
+		Audit:    usecase.AuditDeclaration{Action: ReadAction, TargetType: Target, Severity: audit.SeverityInfo},
+		Activity: usecase.ActivityDeclaration{Exempt: "a read changes nothing."},
+		Handler: usecase.HandlerFunc(func(ctx context.Context, actor appshared.ActorContext, in usecase.Input) (usecase.Output, error) {
+			hub, err := in.ID("hub_id")
+			if err != nil {
+				return nil, err
+			}
+			listed, err := h.Execute(ctx, actor, ListLevelsQuery{Hub: hub, IncludeArchived: in.Bool("include_archived")})
+			if err != nil {
+				return nil, err
+			}
+			data := make([]usecase.Output, 0, len(listed))
+			for _, l := range listed {
+				data = append(data, Output(l.Level, l.Rank))
+			}
+			return usecase.Output{"data": data}, nil
+		}),
+	}
+}
+
+// CreateLevelCommand is the input, typed.
+type CreateLevelCommand struct {
+	Key, Name, PluralName string
+	Shape                 domain.ItemType
+	Translations          map[string]domain.LevelText
+	Icon                  string
+	Position              int
+	Children              []string
+	Standalone            bool
+	Nests                 int
+	Board                 bool
+	Hub                   shared.ID
+}
+
+// CreateLevel adds a level of the workspace's own, or of a hub's own (UC-WRK-47 check 2).
+type CreateLevel struct{ Registry Registry }
+
+// Execute creates the level. The workspace's first also writes the three system rows.
+func (h CreateLevel) Execute(ctx context.Context, actor appshared.ActorContext, cmd CreateLevelCommand) (domain.LevelDefinition, error) {
+	if err := h.Registry.authorizeAt(ctx, actor, CreatedAction, cmd.Hub); err != nil {
+		return domain.LevelDefinition{}, err
+	}
+	now := h.Registry.Clock.Now()
+	made, err := domain.NewLevelDefinition(domain.NewLevelInput{
+		ID: h.Registry.IDs.NewID(), TenantID: actor.TenantID, HubID: cmd.Hub, Key: cmd.Key, Shape: cmd.Shape,
+		Name: cmd.Name, PluralName: cmd.PluralName, Translations: cmd.Translations, Icon: cmd.Icon,
+		Children: cmd.Children, Standalone: cmd.Standalone, Nests: cmd.Nests, Board: cmd.Board,
+		Now: now, Text: h.Registry.Text,
+	})
+	if err != nil {
+		return domain.LevelDefinition{}, err
+	}
+	if err := h.Registry.requireRelease(ctx); err != nil {
+		return domain.LevelDefinition{}, err
+	}
+	err = h.Registry.UnitOfWork.Within(ctx, actor.PersistenceScope(), func(ctx context.Context) error {
+		if err := h.Registry.Levels.LockVocabulary(ctx); err != nil {
+			return err
+		}
+		if !cmd.Hub.IsZero() {
+			if err := h.Registry.requireHub(ctx, cmd.Hub); err != nil {
+				return err
+			}
+		}
+		taken, err := h.Registry.Levels.KeyTaken(ctx, made.Key)
+		if err != nil {
+			return err
+		}
+		if taken {
+			return shared.ErrConflict.WithDetail("levels.key_taken").WithParams(map[string]string{"key": made.Key})
+		}
+		order, stored, err := h.Registry.order(ctx)
+		if err != nil {
+			return err
+		}
+		placed, err := order.Insert(made, cmd.Position, h.Registry.Bound, service.OrderKeyBetween)
+		if err != nil {
+			return err
+		}
+		if !stored {
+			system, err := h.Registry.writeSystemRows(ctx, actor, now)
+			if err != nil {
+				return err
+			}
+			for _, row := range system {
+				if err := h.Registry.record(ctx, actor, row, changelog.Upsert, "", nil, now); err != nil {
+					return err
+				}
+			}
+		}
+		if err := h.Registry.Levels.Insert(ctx, placed); err != nil {
+			return err
+		}
+		made = placed
+		return h.Registry.record(ctx, actor, placed, changelog.Upsert, CreatedAction, []domain.FieldChange{
+			{Field: "name"}, {Field: "shape", To: string(placed.Shape)},
+		}, now)
+	})
+	if err != nil {
+		return domain.LevelDefinition{}, err
+	}
+	return made, nil
+}
+
+func placementFields() []usecase.Field {
+	return []usecase.Field{
+		{Name: "plural_name", Kind: usecase.KindString, Description: "Up to 60 characters, on one line."},
+		{Name: "translations", Kind: usecase.KindObject, Description: "The name and plural in further languages by BCP 47 tag, at most 20; replaces the ones before."},
+		{Name: "position", Kind: usecase.KindInt, Description: "The rank to insert at among the levels in use, 0 highest: above, between or below."},
+		{Name: "children", Kind: usecase.KindList, Description: "The keys of the levels allowed directly under it, each of an equal or smaller shape and ranked below."},
+		{Name: "standalone", Kind: usecase.KindBool, Description: "Its entries may stand without a parent."},
+		{Name: "nests", Kind: usecase.KindInt, Description: "How many times it may stand under its own level, 0 to 11."},
+		{Name: "board", Kind: usecase.KindBool, Description: "Its entries stand in columns; only a TASK level."},
+	}
+}
+
+// Descriptor is the catalogue entry.
+func (h CreateLevel) Descriptor() usecase.Descriptor {
+	return usecase.Descriptor{
+		Permission: service.PermissionStructure,
+		Name:       CreateLevelName,
+		Summary: "Adds a level of the workspace's own, or with hub_id of that hub's own, of one shape " +
+			"(TASK, WORK_PACKAGE or ACTIVITY), at a position of the workspace's one rank order. The key is " +
+			"free among the workspace's levels and entry types and is not a system level's. Waits for " +
+			"the release gate: levels.release_incomplete until every server runs this release.",
+		SideEffects: "Writes the level (the workspace's first also writes the three system levels), " +
+			"records a change for offline clients, and writes an audit entry.",
+		TokenScope: levelsWrite,
+		Module:     module.Workflows,
+		Input: append([]usecase.Field{
+			{Name: "key", Kind: usecase.KindString, Required: true, Description: "Small letters, digits and underscores, starting with a letter, at most 50."},
+			{Name: "shape", Kind: usecase.KindString, Required: true, Enum: []string{string(domain.ItemTask), string(domain.ItemWorkPackage), string(domain.ItemActivity)}, Description: "What its entries carry."},
+			{Name: "name", Kind: usecase.KindString, Required: true, Description: "Up to 60 characters, on one line."},
+			{Name: "icon", Kind: usecase.KindString, Required: true, Description: "The name of an icon of the design system's set."},
+			{Name: "hub_id", Kind: usecase.KindID, Description: "Makes it that hub's own level; unset is the whole workspace's."},
+		}, placementFields()...),
+		Audit:    usecase.AuditDeclaration{Action: CreatedAction, TargetType: Target, Severity: audit.SeverityInfo, Required: true},
+		Activity: usecase.ActivityDeclaration{Exempt: "a level is the workspace's configuration, not an entry."},
+		Handler: usecase.HandlerFunc(func(ctx context.Context, actor appshared.ActorContext, in usecase.Input) (usecase.Output, error) {
+			children, err := in.StringList("children")
+			if err != nil {
+				return nil, err
+			}
+			translations, err := translationsFrom(in["translations"])
+			if err != nil {
+				return nil, err
+			}
+			hub, err := in.ID("hub_id")
+			if err != nil {
+				return nil, err
+			}
+			made, err := h.Execute(ctx, actor, CreateLevelCommand{
+				Key: in.String("key"), Shape: domain.ItemType(in.String("shape")), Name: in.String("name"),
+				PluralName: in.String("plural_name"), Translations: translations, Icon: in.String("icon"),
+				Position: in.Int("position"), Children: children, Standalone: in.Bool("standalone"),
+				Nests: in.Int("nests"), Board: in.Bool("board"), Hub: hub,
+			})
+			if err != nil {
+				return nil, err
+			}
+			return Output(made, -1), nil
+		}),
+	}
+}
+
+// ChangeLevelCommand is the input, typed.
+type ChangeLevelCommand struct {
+	Key             string
+	Change          domain.LevelChange
+	ExpectedVersion int
+}
+
+// ChangeLevel changes a level: a system level's names, icon and position, an own level's
+// placement as well, or archives one (UC-WRK-47 checks 2 and 15).
+type ChangeLevel struct{ Registry Registry }
+
+// Execute changes the level. A move in the rank writes only the level that moved.
+func (h ChangeLevel) Execute(ctx context.Context, actor appshared.ActorContext, cmd ChangeLevelCommand) (domain.LevelDefinition, error) {
+	hub, err := h.Registry.placeOf(ctx, actor, cmd.Key)
+	if err != nil {
+		return domain.LevelDefinition{}, err
+	}
+	action := ChangedAction
+	if cmd.Change.Archived != nil && *cmd.Change.Archived {
+		action = ArchivedAction
+	}
+	if err := h.Registry.authorizeAt(ctx, actor, action, hub); err != nil {
+		return domain.LevelDefinition{}, err
+	}
+	if !domain.IsSystemLevelKey(cmd.Key) {
+		if err := h.Registry.requireRelease(ctx); err != nil {
+			return domain.LevelDefinition{}, err
+		}
+	}
+	var changed domain.LevelDefinition
+	err = h.Registry.UnitOfWork.Within(ctx, actor.PersistenceScope(), func(ctx context.Context) error {
+		if err := h.Registry.Levels.LockVocabulary(ctx); err != nil {
+			return err
+		}
+		order, stored, err := h.Registry.order(ctx)
+		if err != nil {
+			return err
+		}
+		current, found := order.Find(cmd.Key)
+		if !found {
+			return shared.ErrNotFound.WithDetail("levels.not_found")
+		}
+		if cmd.ExpectedVersion != 0 && cmd.ExpectedVersion != current.Version {
+			return shared.ErrVersionConflict.WithDetail("levels.version_conflict")
+		}
+		now := h.Registry.Clock.Now()
+		next, changes, err := current.Changed(cmd.Change, now, h.Registry.Text)
+		if err != nil {
+			return err
+		}
+		if cmd.Change.Position != nil {
+			moved, err := order.Move(cmd.Key, *cmd.Change.Position, service.OrderKeyBetween)
+			if err != nil {
+				return err
+			}
+			if moved.Rank != current.Rank {
+				next.Rank = moved.Rank
+				changes = append(changes, domain.FieldChange{Field: "rank"})
+			}
+		}
+		if err := h.checkPlacement(ctx, order, current, next, cmd.Change); err != nil {
+			return err
+		}
+		changed = next
+		if len(changes) == 0 {
+			return nil
+		}
+		if !stored {
+			// A system level's first change gives the workspace its three rows.
+			system, err := h.Registry.writeSystemRows(ctx, actor, now)
+			if err != nil {
+				return err
+			}
+			for _, row := range system {
+				if row.Key == cmd.Key {
+					current, next.ID, next.TenantID, next.CreatedAt, next.Version = row, row.ID, row.TenantID, now, 1
+					continue
+				}
+				if err := h.Registry.record(ctx, actor, row, changelog.Upsert, "", nil, now); err != nil {
+					return err
+				}
+			}
+		}
+		if err := h.Registry.Levels.Update(ctx, next, current.Version); err != nil {
+			return err
+		}
+		next.Version = current.Version + 1
+		next.UpdatedAt = now
+		changed = next
+		return h.Registry.record(ctx, actor, next, changelog.Upsert, action, changes, now)
+	})
+	if err != nil {
+		return domain.LevelDefinition{}, err
+	}
+	return changed, nil
+}
+
+// checkPlacement holds the rank and the bounds after a change: children that exist and rank
+// below, an archive no ladder blocks, an unarchive that fits.
+func (h ChangeLevel) checkPlacement(ctx context.Context, order domain.RankOrder, current, next domain.LevelDefinition, change domain.LevelChange) error {
+	levels := order.Levels()
+	for i := range levels {
+		if levels[i].Key == next.Key {
+			levels[i] = next
+		}
+	}
+	after := domain.NewRankOrder(levels)
+	if change.Children != nil {
+		if err := after.CheckChildren(next); err != nil {
+			return err
+		}
+	}
+	if change.Archived == nil {
+		return nil
+	}
+	switch {
+	case *change.Archived && !current.Archived():
+		inLadder, err := h.Registry.Levels.InLadder(ctx, next.Key)
+		if err != nil {
+			return err
+		}
+		if inLadder {
+			return shared.ErrConflict.WithDetail("levels.in_ladder").WithParams(map[string]string{"level": next.Key})
+		}
+	case !*change.Archived && current.Archived():
+		return order.Unarchive(next, h.Registry.Bound)
+	}
+	return nil
+}
+
+// Descriptor is the catalogue entry.
+func (h ChangeLevel) Descriptor() usecase.Descriptor {
+	return usecase.Descriptor{
+		Permission: service.PermissionStructure,
+		Name:       ChangeLevelName,
+		Summary: "Changes a level: its names, icon and position for every level; its children, " +
+			"standalone, nests and board for a level of the workspace's own, or archives one. A system " +
+			"level moves only among the levels of its shape and is never archived. The key, shape and hub " +
+			"stay as they were made.",
+		SideEffects: "Writes the level (a move in the rank writes only it), records a change for offline " +
+			"clients, and writes an audit entry.",
+		TokenScope: levelsWrite,
+		Input: append([]usecase.Field{
+			{Name: "key", Kind: usecase.KindString, Required: true, Description: "The level to change."},
+			{Name: "name", Kind: usecase.KindString, Description: "Up to 60 characters; empty gives a system level back the client's own word."},
+			{Name: "icon", Kind: usecase.KindString, Description: "The name of an icon of the design system's set."},
+			{Name: "archived", Kind: usecase.KindBool, Description: "true archives it, false brings it back."},
+			{Name: "expected_version", Kind: usecase.KindInt, CallerOnly: true, Description: "The version last read, for optimistic locking."},
+		}, placementFields()...),
+		Audit:    usecase.AuditDeclaration{Action: ChangedAction, TargetType: Target, Severity: audit.SeverityInfo, Required: true},
+		Activity: usecase.ActivityDeclaration{Exempt: "a level is the workspace's configuration, not an entry."},
+		Handler: usecase.HandlerFunc(func(ctx context.Context, actor appshared.ActorContext, in usecase.Input) (usecase.Output, error) {
+			var change domain.LevelChange
+			change.Name, change.PluralName, change.Icon = in.OptionalString("name"), in.OptionalString("plural_name"), in.OptionalString("icon")
+			if in.Present("translations") {
+				translations, err := translationsFrom(in["translations"])
+				if err != nil {
+					return nil, err
+				}
+				change.Translations = &translations
+			}
+			if in.Present("children") {
+				children, err := in.StringList("children")
+				if err != nil {
+					return nil, err
+				}
+				change.Children = &children
+			}
+			for field, target := range map[string]**int{"position": &change.Position, "nests": &change.Nests} {
+				if in.Present(field) {
+					value := in.Int(field)
+					*target = &value
+				}
+			}
+			for field, target := range map[string]**bool{"standalone": &change.Standalone, "board": &change.Board, "archived": &change.Archived} {
+				if in.Present(field) {
+					value := in.Bool(field)
+					*target = &value
+				}
+			}
+			changed, err := h.Execute(ctx, actor, ChangeLevelCommand{
+				Key: in.String("key"), Change: change, ExpectedVersion: in.Int("expected_version"),
+			})
+			if err != nil {
+				return nil, err
+			}
+			return Output(changed, -1), nil
+		}),
+	}
+}
+
+// DeleteLevel deletes a level of the workspace's own that nothing names; one in use is archived
+// instead (P-03).
+type DeleteLevel struct{ Registry Registry }
+
+// Execute deletes the level.
+func (h DeleteLevel) Execute(ctx context.Context, actor appshared.ActorContext, key string) error {
+	if domain.IsSystemLevelKey(key) {
+		return shared.ErrValidation.WithDetail("levels.system_not_deletable")
+	}
+	hub, err := h.Registry.placeOf(ctx, actor, key)
+	if err != nil {
+		return err
+	}
+	if err := h.Registry.authorizeAt(ctx, actor, DeletedAction, hub); err != nil {
+		return err
+	}
+	return h.Registry.UnitOfWork.Within(ctx, actor.PersistenceScope(), func(ctx context.Context) error {
+		if err := h.Registry.Levels.LockVocabulary(ctx); err != nil {
+			return err
+		}
+		current, err := h.Registry.Levels.Find(ctx, key)
+		if err != nil {
+			return err
+		}
+		inUse, err := h.Registry.Levels.InUse(ctx, key)
+		if err != nil {
+			return err
+		}
+		if inUse {
+			return shared.ErrConflict.WithDetail("levels.in_use").WithParams(map[string]string{"level": key})
+		}
+		if err := h.Registry.Levels.Delete(ctx, key); err != nil {
+			return err
+		}
+		return h.Registry.record(ctx, actor, current, changelog.Delete, DeletedAction, nil, h.Registry.Clock.Now())
+	})
+}
+
+// Descriptor is the catalogue entry.
+func (h DeleteLevel) Descriptor() usecase.Descriptor {
+	return usecase.Descriptor{
+		Permission: service.PermissionStructure,
+		Name:       DeleteLevelName,
+		Summary: "Deletes a level of the workspace's own that no entry (trashed ones included), entry " +
+			"type, ladder or saved view names; one in use is refused levels.in_use and is archived " +
+			"instead. The system levels are never deleted.",
+		SideEffects: "Deletes the level, records a change for offline clients, and writes an audit entry.",
+		TokenScope:  levelsWrite,
+		Destructive: true,
+		Module:      module.Workflows,
+		Input: []usecase.Field{
+			{Name: "key", Kind: usecase.KindString, Required: true, Description: "The level to delete."},
+		},
+		Audit:    usecase.AuditDeclaration{Action: DeletedAction, TargetType: Target, Severity: audit.SeverityInfo, Required: true},
+		Activity: usecase.ActivityDeclaration{Exempt: "a level is the workspace's configuration, not an entry."},
+		Handler: usecase.HandlerFunc(func(ctx context.Context, actor appshared.ActorContext, in usecase.Input) (usecase.Output, error) {
+			return nil, h.Execute(ctx, actor, in.String("key"))
+		}),
+	}
+}

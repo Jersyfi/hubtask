@@ -2657,6 +2657,22 @@ class Client:
         """What a change of the workspace's structure would stop showing"""
         return self._call("POST", "/tenant/structure:preview", {}, None, {}, body, "json", "application/json", "json")
 
+    def list_levels(self, *, query: dict[str, Any] | None = None) -> "LevelList":
+        """The workspace's levels in rank order"""
+        return self._call("GET", "/levels", {}, query, {}, None, "none", None, "json")
+
+    def create_level(self, body: "LevelCreate") -> "Level":
+        """Add a level of the workspace's own, or of a hub's own"""
+        return self._call("POST", "/levels", {}, None, {}, body, "json", "application/json", "json")
+
+    def change_level(self, key: str, body: "LevelChange", *, if_match: str | None = None) -> "Level":
+        """Change a level"""
+        return self._call("PATCH", "/levels/{key}", {"key": key}, None, {"If-Match": if_match}, body, "json", "application/merge-patch+json", "json")
+
+    def delete_level(self, key: str) -> None:
+        """Delete a level nothing names"""
+        return self._call("DELETE", "/levels/{key}", {"key": key}, None, {}, None, "none", None, "void")
+
     def list_entry_types(self) -> "EntryTypeList":
         """The workspace's entry types"""
         return self._call("GET", "/entry-types", {}, None, {}, None, "none", None, "json")

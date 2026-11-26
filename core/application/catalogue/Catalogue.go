@@ -43,6 +43,7 @@ import (
 	jobservice "github.com/Jersyfi/hubtask/core/application/service/job"
 	jumbleservice "github.com/Jersyfi/hubtask/core/application/service/jumble"
 	knowledgeservice "github.com/Jersyfi/hubtask/core/application/service/knowledge"
+	levelservice "github.com/Jersyfi/hubtask/core/application/service/level"
 	"github.com/Jersyfi/hubtask/core/application/service/lifecycle"
 	mailservice "github.com/Jersyfi/hubtask/core/application/service/mail"
 	mediaservice "github.com/Jersyfi/hubtask/core/application/service/media"
@@ -105,6 +106,10 @@ func Descriptors() []usecase.Descriptor {
 		configservice.ListConfigDrafts{}.Descriptor(),
 		configservice.SaveConfigDraft{}.Descriptor(),
 		configservice.DiscardConfigDraft{}.Descriptor(),
+		levelservice.ListLevels{}.Descriptor(),
+		levelservice.CreateLevel{}.Descriptor(),
+		levelservice.ChangeLevel{}.Descriptor(),
+		levelservice.DeleteLevel{}.Descriptor(),
 		workflowservice.ListEntryTypes{}.Descriptor(),
 		workflowservice.CreateEntryType{}.Descriptor(),
 		workflowservice.ChangeEntryType{}.Descriptor(),

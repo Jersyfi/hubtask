@@ -1892,7 +1892,15 @@ func (pending) SplitWorkItem(w http.ResponseWriter, r *http.Request, _ openapi.I
 	notAvailable(w, r)
 }
 
-func (pending) ListEntryTypes(w http.ResponseWriter, r *http.Request) { notAvailable(w, r) }
+func (pending) ListLevels(w http.ResponseWriter, r *http.Request, _ openapi.ListLevelsParams) {
+	notAvailable(w, r)
+}
+func (pending) CreateLevel(w http.ResponseWriter, r *http.Request) { notAvailable(w, r) }
+func (pending) ChangeLevel(w http.ResponseWriter, r *http.Request, _ string, _ openapi.ChangeLevelParams) {
+	notAvailable(w, r)
+}
+func (pending) DeleteLevel(w http.ResponseWriter, r *http.Request, _ string) { notAvailable(w, r) }
+func (pending) ListEntryTypes(w http.ResponseWriter, r *http.Request)        { notAvailable(w, r) }
 
 func (pending) CreateEntryType(w http.ResponseWriter, r *http.Request) { notAvailable(w, r) }
 

@@ -3347,6 +3347,26 @@ export class HubtaskClient {
     return this.call("POST", "/tenant/structure:preview", {  }, undefined, {  }, body, "json", "application/json", "json", options.signal);
   }
 
+  /** The workspace's levels in rank order */
+  listLevels(options: CallOptions & { readonly query?: NonNullable<operations["listLevels"]['parameters']['query']> } = {}): Promise<operations["listLevels"]['responses'][200]['content']["application/json"]> {
+    return this.call("GET", "/levels", {  }, options.query, {  }, undefined, "none", undefined, "json", options.signal);
+  }
+
+  /** Add a level of the workspace's own, or of a hub's own */
+  createLevel(body: NonNullable<operations["createLevel"]['requestBody']>['content']["application/json"], options: CallOptions = {}): Promise<operations["createLevel"]['responses'][201]['content']["application/json"]> {
+    return this.call("POST", "/levels", {  }, undefined, {  }, body, "json", "application/json", "json", options.signal);
+  }
+
+  /** Change a level */
+  changeLevel(key: string, body: NonNullable<operations["changeLevel"]['requestBody']>['content']["application/merge-patch+json"], options: CallOptions & { readonly ifMatch?: string } = {}): Promise<operations["changeLevel"]['responses'][200]['content']["application/json"]> {
+    return this.call("PATCH", "/levels/{key}", { "key": key }, undefined, { "If-Match": options.ifMatch }, body, "json", "application/merge-patch+json", "json", options.signal);
+  }
+
+  /** Delete a level nothing names */
+  deleteLevel(key: string, options: CallOptions = {}): Promise<void> {
+    return this.call("DELETE", "/levels/{key}", { "key": key }, undefined, {  }, undefined, "none", undefined, "void", options.signal);
+  }
+
   /** The workspace's entry types */
   listEntryTypes(options: CallOptions = {}): Promise<operations["listEntryTypes"]['responses'][200]['content']["application/json"]> {
     return this.call("GET", "/entry-types", {  }, undefined, {  }, undefined, "none", undefined, "json", options.signal);

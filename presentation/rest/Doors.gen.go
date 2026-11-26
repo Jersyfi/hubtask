@@ -72,6 +72,7 @@ var restDoors = map[string]restDoor{
 	"changeEntryType":                   {UseCase: "ChangeEntryType", Status: 200, Query: []string(nil), IfMatch: true, IfMatchAs: "", StepUp: false, BodyRequired: true, ETag: "version", BodyAs: "", Location: "", NullClears: false, Integers: []string{"position"}},
 	"changeGoalPeriod":                  {UseCase: "DefineGoalPeriod", Status: 200, Query: []string(nil), IfMatch: true, IfMatchAs: "", StepUp: false, BodyRequired: true, ETag: "version", BodyAs: "", Location: "", NullClears: false, Integers: []string(nil)},
 	"changeInstallationPreset":          {UseCase: "ChangeInstallationPreset", Status: 200, Query: []string(nil), IfMatch: true, IfMatchAs: "", StepUp: false, BodyRequired: true, ETag: "version", BodyAs: "", Location: "", NullClears: false, Integers: []string(nil)},
+	"changeLevel":                       {UseCase: "ChangeLevel", Status: 200, Query: []string(nil), IfMatch: true, IfMatchAs: "", StepUp: false, BodyRequired: true, ETag: "version", BodyAs: "", Location: "", NullClears: false, Integers: []string{"nests", "position"}},
 	"changeLinkType":                    {UseCase: "ChangeLinkType", Status: 200, Query: []string(nil), IfMatch: true, IfMatchAs: "", StepUp: false, BodyRequired: true, ETag: "version", BodyAs: "", Location: "", NullClears: false, Integers: []string{"position"}},
 	"changePageComment":                 {UseCase: "ChangePageComment", Status: 200, Query: []string(nil), IfMatch: true, IfMatchAs: "", StepUp: false, BodyRequired: true, ETag: "version", BodyAs: "", Location: "", NullClears: false, Integers: []string(nil)},
 	"changePassword":                    {UseCase: "ChangePassword", Status: 204, Query: []string(nil), IfMatch: false, IfMatchAs: "", StepUp: true, BodyRequired: true, ETag: "", BodyAs: "", Location: "", NullClears: false, Integers: []string(nil)},
@@ -153,6 +154,7 @@ var restDoors = map[string]restDoor{
 	"createInstanceBackupTarget":        {UseCase: "CreateInstanceBackupTarget", Status: 201, Query: []string(nil), IfMatch: false, IfMatchAs: "", StepUp: true, BodyRequired: true, ETag: "", BodyAs: "", Location: "", NullClears: false, Integers: []string(nil)},
 	"createInstanceIdentityProvider":    {UseCase: "ConfigureInstanceIdentityProvider", Status: 201, Query: []string(nil), IfMatch: false, IfMatchAs: "", StepUp: true, BodyRequired: true, ETag: "version", BodyAs: "", Location: "", NullClears: false, Integers: []string{"position"}},
 	"createLabel":                       {UseCase: "CreateLabel", Status: 201, Query: []string(nil), IfMatch: false, IfMatchAs: "", StepUp: false, BodyRequired: true, ETag: "version", BodyAs: "", Location: "/containers/{collection_id}/labels/{id}", NullClears: false, Integers: []string(nil)},
+	"createLevel":                       {UseCase: "CreateLevel", Status: 201, Query: []string(nil), IfMatch: false, IfMatchAs: "", StepUp: false, BodyRequired: true, ETag: "version", BodyAs: "", Location: "", NullClears: false, Integers: []string{"nests", "position"}},
 	"createLinkType":                    {UseCase: "CreateLinkType", Status: 201, Query: []string(nil), IfMatch: false, IfMatchAs: "", StepUp: false, BodyRequired: true, ETag: "version", BodyAs: "", Location: "", NullClears: false, Integers: []string{"position"}},
 	"createManagedAccount":              {UseCase: "CreateManagedAccount", Status: 201, Query: []string(nil), IfMatch: false, IfMatchAs: "", StepUp: true, BodyRequired: true, ETag: "", BodyAs: "", Location: "/accounts/{account.id}", NullClears: false, Integers: []string(nil), ShownOnce: "start_password"},
 	"createPage":                        {UseCase: "CreatePage", Status: 201, Query: []string(nil), IfMatch: false, IfMatchAs: "", StepUp: false, BodyRequired: true, ETag: "version", BodyAs: "", Location: "/pages/{id}", NullClears: false, Integers: []string(nil)},
@@ -210,6 +212,7 @@ var restDoors = map[string]restDoor{
 	"deleteHubCalendar":                 {UseCase: "DeleteHubCalendar", Status: 204, Query: []string(nil), IfMatch: false, IfMatchAs: "", StepUp: false, BodyRequired: false, ETag: "", BodyAs: "", Location: "", NullClears: false, Integers: []string(nil)},
 	"deleteInstanceBackupTarget":        {UseCase: "DeleteInstanceBackupTarget", Status: 204, Query: []string(nil), IfMatch: false, IfMatchAs: "", StepUp: true, BodyRequired: false, ETag: "", BodyAs: "", Location: "", NullClears: false, Integers: []string(nil)},
 	"deleteLabel":                       {UseCase: "DeleteLabel", Status: 204, Query: []string(nil), IfMatch: true, IfMatchAs: "", StepUp: false, BodyRequired: false, ETag: "", BodyAs: "", Location: "", NullClears: false, Integers: []string(nil)},
+	"deleteLevel":                       {UseCase: "DeleteLevel", Status: 204, Query: []string(nil), IfMatch: false, IfMatchAs: "", StepUp: false, BodyRequired: false, ETag: "", BodyAs: "", Location: "", NullClears: false, Integers: []string(nil)},
 	"deleteLinkType":                    {UseCase: "DeleteLinkType", Status: 204, Query: []string(nil), IfMatch: false, IfMatchAs: "", StepUp: false, BodyRequired: false, ETag: "", BodyAs: "", Location: "", NullClears: false, Integers: []string(nil)},
 	"deleteMedia":                       {UseCase: "DeleteMedia", Status: 204, Query: []string(nil), IfMatch: false, IfMatchAs: "", StepUp: false, BodyRequired: false, ETag: "", BodyAs: "", Location: "", NullClears: false, Integers: []string(nil)},
 	"deleteOauthClient":                 {UseCase: "DeleteOauthClient", Status: 204, Query: []string(nil), IfMatch: false, IfMatchAs: "", StepUp: false, BodyRequired: false, ETag: "", BodyAs: "", Location: "", NullClears: false, Integers: []string(nil)},
@@ -397,6 +400,7 @@ var restDoors = map[string]restDoor{
 	"listJumbleEntries":                 {UseCase: "ListJumbleEntries", Status: 200, Query: []string{"channel", "cursor", "size", "status"}, IfMatch: false, IfMatchAs: "", StepUp: false, BodyRequired: false, ETag: "", BodyAs: "", Location: "", NullClears: false, Integers: []string{"size"}},
 	"listLabels":                        {UseCase: "ListLabels", Status: 200, Query: []string{"include_deleted"}, IfMatch: false, IfMatchAs: "", StepUp: false, BodyRequired: false, ETag: "", BodyAs: "", Location: "", NullClears: false, Integers: []string(nil)},
 	"listLegalHolds":                    {UseCase: "ListLegalHolds", Status: 200, Query: []string{"include_released"}, IfMatch: false, IfMatchAs: "", StepUp: false, BodyRequired: false, ETag: "", BodyAs: "", Location: "", NullClears: false, Integers: []string(nil)},
+	"listLevels":                        {UseCase: "ListLevels", Status: 200, Query: []string{"hub_id", "include_archived"}, IfMatch: false, IfMatchAs: "", StepUp: false, BodyRequired: false, ETag: "", BodyAs: "", Location: "", NullClears: false, Integers: []string(nil)},
 	"listLinkTypes":                     {UseCase: "ListLinkTypes", Status: 200, Query: []string(nil), IfMatch: false, IfMatchAs: "", StepUp: false, BodyRequired: false, ETag: "", BodyAs: "", Location: "", NullClears: false, Integers: []string(nil)},
 	"listLinksAmong":                    {UseCase: "ListLinksAmong", Status: 200, Query: []string(nil), IfMatch: false, IfMatchAs: "", StepUp: false, BodyRequired: true, ETag: "", BodyAs: "", Location: "", NullClears: false, Integers: []string(nil)},
 	"listMailReceipts":                  {UseCase: "ListMailReceipts", Status: 200, Query: []string(nil), IfMatch: false, IfMatchAs: "", StepUp: false, BodyRequired: false, ETag: "", BodyAs: "", Location: "", NullClears: false, Integers: []string(nil)},
@@ -1250,6 +1254,13 @@ func (c *RestController) ChangeInstallationPreset(w http.ResponseWriter, r *http
 	c.door(w, r, restDoors["changeInstallationPreset"], usecase.Input{"preset_id": presetId.String()}, params, &body, &answer)
 }
 
+// ChangeLevel answers PATCH /levels/{key} by the generated mapping.
+func (c *RestController) ChangeLevel(w http.ResponseWriter, r *http.Request, key string, params openapi.ChangeLevelParams) {
+	var body openapi.ChangeLevelApplicationMergePatchPlusJSONRequestBody
+	var answer openapi.Level
+	c.door(w, r, restDoors["changeLevel"], usecase.Input{"key": key}, params, &body, &answer)
+}
+
 // ChangeLinkType answers PATCH /link-types/{key} by the generated mapping.
 func (c *RestController) ChangeLinkType(w http.ResponseWriter, r *http.Request, key string, params openapi.ChangeLinkTypeParams) {
 	var body openapi.ChangeLinkTypeApplicationMergePatchPlusJSONRequestBody
@@ -1777,6 +1788,13 @@ func (c *RestController) CreateLabel(w http.ResponseWriter, r *http.Request, con
 	c.door(w, r, restDoors["createLabel"], usecase.Input{"collection_id": containerId.String()}, nil, &body, answerBy(labelResponse))
 }
 
+// CreateLevel answers POST /levels by the generated mapping.
+func (c *RestController) CreateLevel(w http.ResponseWriter, r *http.Request) {
+	var body openapi.CreateLevelJSONRequestBody
+	var answer openapi.Level
+	c.door(w, r, restDoors["createLevel"], usecase.Input{}, nil, &body, &answer)
+}
+
 // CreateLinkType answers POST /link-types by the generated mapping.
 func (c *RestController) CreateLinkType(w http.ResponseWriter, r *http.Request) {
 	var body openapi.CreateLinkTypeJSONRequestBody
@@ -2145,6 +2163,11 @@ func (c *RestController) DeleteInstanceBackupTarget(w http.ResponseWriter, r *ht
 // DeleteLabel answers DELETE /containers/{containerId}/labels/{labelId} by the generated mapping.
 func (c *RestController) DeleteLabel(w http.ResponseWriter, r *http.Request, containerId openapi.ContainerId, labelId openapi.LabelId, params openapi.DeleteLabelParams) {
 	c.door(w, r, restDoors["deleteLabel"], usecase.Input{"label_id": labelId.String()}, params, nil, nil)
+}
+
+// DeleteLevel answers DELETE /levels/{key} by the generated mapping.
+func (c *RestController) DeleteLevel(w http.ResponseWriter, r *http.Request, key string) {
+	c.door(w, r, restDoors["deleteLevel"], usecase.Input{"key": key}, nil, nil, nil)
 }
 
 // DeleteLinkType answers DELETE /link-types/{key} by the generated mapping.
@@ -3438,6 +3461,12 @@ func (c *RestController) ListLabels(w http.ResponseWriter, r *http.Request, cont
 // ListLegalHolds answers GET /legal-holds by the generated mapping.
 func (c *RestController) ListLegalHolds(w http.ResponseWriter, r *http.Request, params openapi.ListLegalHoldsParams) {
 	c.door(w, r, restDoors["listLegalHolds"], usecase.Input{}, params, nil, answerRows(legalHoldResponse))
+}
+
+// ListLevels answers GET /levels by the generated mapping.
+func (c *RestController) ListLevels(w http.ResponseWriter, r *http.Request, params openapi.ListLevelsParams) {
+	var answer openapi.LevelList
+	c.door(w, r, restDoors["listLevels"], usecase.Input{}, params, nil, &answer)
 }
 
 // ListLinkTypes answers GET /link-types by the generated mapping.

@@ -728,6 +728,15 @@ prompts and responses. The `changes` of an entry are masked per field classifica
 | `kudos.read` | ReadKudos | `item` | INFO | When refused |
 | `kudos.taken_back` | TakeBackKudos | `item` | INFO | When refused |
 
+## Level
+
+| Action | Use case | Target | Severity | Recorded |
+|---|---|---|---|---|
+| `level.changed` | ChangeLevel | `level` | INFO | Every time |
+| `level.created` | CreateLevel | `level` | INFO | Every time |
+| `level.deleted` | DeleteLevel | `level` | INFO | Every time |
+| `level.read` | ListLevels | `level` | INFO | When refused |
+
 ## Link_type
 
 | Action | Use case | Target | Severity | Recorded |

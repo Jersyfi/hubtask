@@ -21169,6 +21169,93 @@ type LegalPolicySettings struct {
 	TermsVersion SignInPolicyText `json:"terms_version"`
 }
 
+// Level A level of the workspace: a rung entries stand on, of one shape, at one place of the workspace's rank order.
+type Level struct {
+	Archived bool `json:"archived"`
+
+	// Board The workspace's answer whether its entries stand in columns; only a TASK level.
+	Board bool `json:"board"`
+
+	// Children Level keys allowed directly under it - the workspace's answer; a ladder may decide differently for its place.
+	Children []string            `json:"children"`
+	HubId    *openapi_types.UUID `json:"hub_id"`
+	Icon     string              `json:"icon"`
+	Key      string              `json:"key"`
+
+	// Name Null on a system level nobody named; the client then shows its own word.
+	Name *string `json:"name"`
+
+	// Nests How many times it may stand under its own level; 0 is not at all.
+	Nests      int     `json:"nests"`
+	PluralName *string `json:"plural_name"`
+
+	// Rank Position in the workspace's rank order among the levels the caller may read, 0 highest; on a list.
+	Rank *int `json:"rank,omitempty"`
+
+	// Shape Extensible; /meta/capabilities returns the valid values.
+	Shape      ItemType `json:"shape"`
+	Standalone bool     `json:"standalone"`
+
+	// System task, work_package or activity: never deleted, shape fixed.
+	System bool `json:"system"`
+
+	// Translations The name and plural in further languages by BCP 47 tag.
+	Translations LevelTranslations `json:"translations"`
+
+	// Version 0 for a system level of a workspace that has no level of its own yet.
+	Version int `json:"version"`
+}
+
+// LevelChange JSON Merge Patch. `key`, `shape` and `hub_id` are fixed once made.
+type LevelChange struct {
+	Archived   *bool     `json:"archived,omitempty"`
+	Board      *bool     `json:"board,omitempty"`
+	Children   *[]string `json:"children,omitempty"`
+	Icon       *string   `json:"icon,omitempty"`
+	Name       *string   `json:"name,omitempty"`
+	Nests      *int      `json:"nests,omitempty"`
+	PluralName *string   `json:"plural_name,omitempty"`
+	Position   *int      `json:"position,omitempty"`
+	Standalone *bool     `json:"standalone,omitempty"`
+
+	// Translations The name and plural in further languages by BCP 47 tag.
+	Translations *LevelTranslations `json:"translations,omitempty"`
+}
+
+// LevelCreate defines model for LevelCreate.
+type LevelCreate struct {
+	Board      *bool               `json:"board,omitempty"`
+	Children   *[]string           `json:"children,omitempty"`
+	HubId      *openapi_types.UUID `json:"hub_id,omitempty"`
+	Icon       string              `json:"icon"`
+	Key        string              `json:"key"`
+	Name       string              `json:"name"`
+	Nests      *int                `json:"nests,omitempty"`
+	PluralName *string             `json:"plural_name,omitempty"`
+
+	// Position The rank to insert at among the levels in use: above, between or below.
+	Position *int `json:"position,omitempty"`
+
+	// Shape Extensible; /meta/capabilities returns the valid values.
+	Shape      ItemType `json:"shape"`
+	Standalone *bool    `json:"standalone,omitempty"`
+
+	// Translations The name and plural in further languages by BCP 47 tag.
+	Translations *LevelTranslations `json:"translations,omitempty"`
+}
+
+// LevelList defines model for LevelList.
+type LevelList struct {
+	// Data At most 30 levels in use; archived ones follow when asked.
+	Data []Level `json:"data"`
+}
+
+// LevelTranslations The name and plural in further languages by BCP 47 tag.
+type LevelTranslations map[string]struct {
+	Name       *string `json:"name,omitempty"`
+	PluralName *string `json:"plural_name,omitempty"`
+}
+
 // LimitExceeded defines model for LimitExceeded.
 type LimitExceeded struct {
 	// Limit The limit in force.
@@ -31377,6 +31464,18 @@ type ListLegalHoldsParams struct {
 	IncludeReleased *bool `form:"include_released,omitempty" json:"include_released,omitempty"`
 }
 
+// ListLevelsParams defines parameters for ListLevels.
+type ListLevelsParams struct {
+	HubId           *openapi_types.UUID `form:"hub_id,omitempty" json:"hub_id,omitempty"`
+	IncludeArchived *bool               `form:"include_archived,omitempty" json:"include_archived,omitempty"`
+}
+
+// ChangeLevelParams defines parameters for ChangeLevel.
+type ChangeLevelParams struct {
+	// IfMatch The ETag of the state last read (optimistic locking).
+	IfMatch *IfMatch `json:"If-Match,omitempty"`
+}
+
 // ChangeLinkTypeParams defines parameters for ChangeLinkType.
 type ChangeLinkTypeParams struct {
 	// IfMatch The ETag of the state last read (optimistic locking).
@@ -33288,6 +33387,12 @@ type PlaceLegalHoldJSONRequestBody = LegalHoldCreate
 
 // ReleaseLegalHoldJSONRequestBody defines body for ReleaseLegalHold for application/json ContentType.
 type ReleaseLegalHoldJSONRequestBody = LegalHoldRelease
+
+// CreateLevelJSONRequestBody defines body for CreateLevel for application/json ContentType.
+type CreateLevelJSONRequestBody = LevelCreate
+
+// ChangeLevelApplicationMergePatchPlusJSONRequestBody defines body for ChangeLevel for application/merge-patch+json ContentType.
+type ChangeLevelApplicationMergePatchPlusJSONRequestBody = LevelChange
 
 // CreateLinkTypeJSONRequestBody defines body for CreateLinkType for application/json ContentType.
 type CreateLinkTypeJSONRequestBody = LinkTypeCreate
@@ -35873,6 +35978,18 @@ type ServerInterface interface {
 	// ReleaseLegalHold Lift a legal hold
 	// (POST /legal-holds/{holdId}:release)
 	ReleaseLegalHold(w http.ResponseWriter, r *http.Request, holdId openapi_types.UUID)
+	// ListLevels The workspace's levels in rank order
+	// (GET /levels)
+	ListLevels(w http.ResponseWriter, r *http.Request, params ListLevelsParams)
+	// CreateLevel Add a level of the workspace's own, or of a hub's own
+	// (POST /levels)
+	CreateLevel(w http.ResponseWriter, r *http.Request)
+	// DeleteLevel Delete a level nothing names
+	// (DELETE /levels/{key})
+	DeleteLevel(w http.ResponseWriter, r *http.Request, key string)
+	// ChangeLevel Change a level
+	// (PATCH /levels/{key})
+	ChangeLevel(w http.ResponseWriter, r *http.Request, key string, params ChangeLevelParams)
 	// ListLinkTypes The workspace's link types
 	// (GET /link-types)
 	ListLinkTypes(w http.ResponseWriter, r *http.Request)
@@ -56504,6 +56621,142 @@ func (siw *ServerInterfaceWrapper) ReleaseLegalHold(w http.ResponseWriter, r *ht
 	handler.ServeHTTP(w, r)
 }
 
+// ListLevels operation middleware
+func (siw *ServerInterfaceWrapper) ListLevels(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ListLevelsParams
+
+	// ------------- Optional query parameter "hub_id" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "hub_id", r.URL.Query(), &params.HubId, runtime.BindQueryParameterOptions{Type: "string", Format: "uuid"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "hub_id"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "hub_id", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "include_archived" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "include_archived", r.URL.Query(), &params.IncludeArchived, runtime.BindQueryParameterOptions{Type: "boolean", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "include_archived"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "include_archived", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListLevels(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// CreateLevel operation middleware
+func (siw *ServerInterfaceWrapper) CreateLevel(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.CreateLevel(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// DeleteLevel operation middleware
+func (siw *ServerInterfaceWrapper) DeleteLevel(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "key" -------------
+	var key string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "key", r.PathValue("key"), &key, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "key", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.DeleteLevel(w, r, key)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ChangeLevel operation middleware
+func (siw *ServerInterfaceWrapper) ChangeLevel(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "key" -------------
+	var key string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "key", r.PathValue("key"), &key, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "key", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ChangeLevelParams
+
+	headers := r.Header
+
+	// ------------- Optional header parameter "If-Match" -------------
+	if valueList, found := headers[http.CanonicalHeaderKey("If-Match")]; found {
+		var IfMatch IfMatch
+		n := len(valueList)
+		if n != 1 {
+			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "If-Match", Count: n})
+			return
+		}
+
+		err = runtime.BindStyledParameterWithOptions("simple", "If-Match", valueList[0], &IfMatch, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""})
+		if err != nil {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "If-Match", Err: err})
+			return
+		}
+
+		params.IfMatch = &IfMatch
+
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ChangeLevel(w, r, key, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // ListLinkTypes operation middleware
 func (siw *ServerInterfaceWrapper) ListLinkTypes(w http.ResponseWriter, r *http.Request) {
 
@@ -67722,6 +67975,10 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/tenant/samples:remove", wrapper.RemoveWorkspaceSamples)
 	m.HandleFunc(http.MethodPatch+" "+options.BaseURL+"/tenant/structure", wrapper.SetWorkspaceStructure)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/tenant/structure:preview", wrapper.PreviewWorkspaceStructure)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/levels", wrapper.ListLevels)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/levels", wrapper.CreateLevel)
+	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/levels/{key}", wrapper.DeleteLevel)
+	m.HandleFunc(http.MethodPatch+" "+options.BaseURL+"/levels/{key}", wrapper.ChangeLevel)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/entry-types", wrapper.ListEntryTypes)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/entry-types", wrapper.CreateEntryType)
 	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/entry-types/{key}", wrapper.DeleteEntryType)

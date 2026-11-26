@@ -103,6 +103,7 @@ x-hubtask-cli-groups:
   dashboard: "dashboards: widgets over summary views, summary documents and goals, and their figures for the caller"
   agent-model: "the models the workspace's agents may call: source, region, retention and the consent"
   agent: "the workspace's governed agents: registered, approved, live, stopped; their ledger, held acts and evaluation"
+  level: "the workspace's levels: the rungs entries stand on, of one shape each, in one rank order"
 
 paths:
   /plans/{planId}/schedule:
@@ -18323,6 +18324,121 @@ paths:
         "4XX":
           $ref: "#/components/responses/Problem"
 
+  /levels:
+    get:
+      tags: [structure]
+      operationId: listLevels
+      x-hubtask-rest: generated
+      x-hubtask-cli: "level ls"
+      summary: The workspace's levels in rank order
+      description: >
+        Every level of the workspace in its rank order: the three system levels (`task`,
+        `work_package`, `activity`) whether or not the workspace changed them, its own levels, and
+        with `hub_id` that hub's own levels where the caller may read the hub. `rank` is the
+        position among the levels the caller may read, 0 highest. With `include_archived` the
+        archived levels follow. Any member of the workspace reads it.
+      parameters:
+        - { name: hub_id, in: query, schema: { type: string, format: uuid } }
+        - { name: include_archived, in: query, schema: { type: boolean, default: false } }
+      responses:
+        "200":
+          description: The levels
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LevelList"
+        "4XX":
+          $ref: "#/components/responses/Problem"
+    post:
+      tags: [structure]
+      operationId: createLevel
+      x-hubtask-rest: generated
+      x-hubtask-cli: "level create"
+      summary: Add a level of the workspace's own, or of a hub's own
+      description: >
+        Adds a level of one shape at a position of the workspace's one rank order: above,
+        between or below the levels in use. The key is free among the workspace's levels and
+        entry types and is not a system level's. A level below carries no more than the one above
+        (`levels.shape_order`), and its children rank below it (`levels.rank_order`). At most 30
+        levels in use per workspace (`levels.workspace_full`; archived ones do not count) and 10
+        of a hub's own (`levels.hub_full`). The workspace's first level of its own also writes the
+        three system levels. Part of the workflows module. Answers `levels.release_incomplete`
+        until every server of the installation runs this release. Needs STRUCTURE at the
+        workspace; with `hub_id`, at that hub.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/LevelCreate"
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Level"
+        "4XX":
+          $ref: "#/components/responses/Problem"
+
+  /levels/{key}:
+    parameters:
+      - name: key
+        in: path
+        required: true
+        schema: { type: string, pattern: "^[a-z][a-z0-9_]{0,49}$" }
+    patch:
+      tags: [structure]
+      operationId: changeLevel
+      x-hubtask-rest: generated
+      x-hubtask-cli: "level set"
+      summary: Change a level
+      description: >
+        Changes what is sent. Every level takes a new name, plural, translations, icon and
+        position; a system level moves only among the levels of its shape
+        (`levels.system_rank`), keeps its placement (`levels.fixed`) and is never archived
+        (`levels.system_not_archivable`). A level of the workspace's own also takes its children,
+        standalone, nests and board, and is archived while no ladder names it
+        (`levels.in_ladder`). A move in the rank changes no other level. Needs STRUCTURE where the
+        level is defined.
+      parameters:
+        - $ref: "#/components/parameters/IfMatch"
+      requestBody:
+        required: true
+        content:
+          application/merge-patch+json:
+            schema:
+              $ref: "#/components/schemas/LevelChange"
+      responses:
+        "200":
+          description: Changed
+          headers:
+            ETag:
+              schema: { type: string }
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Level"
+        "4XX":
+          $ref: "#/components/responses/Problem"
+    delete:
+      tags: [structure]
+      operationId: deleteLevel
+      x-hubtask-rest: generated
+      x-hubtask-cli: "level rm"
+      summary: Delete a level nothing names
+      description: >
+        Deletes a level of the workspace's own that no entry (trashed ones included), entry type,
+        ladder or saved view names; otherwise `levels.in_use`, and the level is archived instead.
+        The system levels are never deleted (`levels.system_not_deletable`). A repeated delete
+        answers `levels.not_found`. Part of the workflows module. Needs STRUCTURE where the level
+        is defined.
+      responses:
+        "204":
+          description: Deleted
+        "4XX":
+          $ref: "#/components/responses/Problem"
+
   /entry-types:
     get:
       tags: [structure]
@@ -34384,6 +34500,81 @@ components:
               to: { type: string }
               limited: { type: boolean, description: "Whether only some people may take it." }
               approval: { type: boolean, description: "Whether taking it waits for an approval." }
+
+    Level:
+      type: object
+      description: >
+        A level of the workspace: a rung entries stand on, of one shape, at one place of the
+        workspace's rank order.
+      required: [key, system, shape, name, plural_name, translations, icon, children, standalone, nests, board, hub_id, archived, version]
+      properties:
+        key: { type: string, pattern: "^[a-z][a-z0-9_]{0,49}$" }
+        system: { type: boolean, description: "task, work_package or activity: never deleted, shape fixed." }
+        shape: { $ref: "#/components/schemas/ItemType" }
+        name: { type: [string, "null"], maxLength: 60, description: "Null on a system level nobody named; the client then shows its own word." }
+        plural_name: { type: [string, "null"], maxLength: 60 }
+        translations: { $ref: "#/components/schemas/LevelTranslations" }
+        icon: { type: string, pattern: "^[a-z][a-z0-9-]{0,39}$" }
+        rank: { type: integer, minimum: 0, description: "Position in the workspace's rank order among the levels the caller may read, 0 highest; on a list." }
+        children: { type: array, maxItems: 30, items: { type: string }, description: "Level keys allowed directly under it - the workspace's answer; a ladder may decide differently for its place." }
+        standalone: { type: boolean }
+        nests: { type: integer, minimum: 0, maximum: 11, description: "How many times it may stand under its own level; 0 is not at all." }
+        board: { type: boolean, description: "The workspace's answer whether its entries stand in columns; only a TASK level." }
+        hub_id: { type: [string, "null"], format: uuid }
+        archived: { type: boolean }
+        version: { type: integer, description: "0 for a system level of a workspace that has no level of its own yet." }
+
+    LevelTranslations:
+      type: object
+      description: The name and plural in further languages by BCP 47 tag.
+      maxProperties: 20
+      additionalProperties:
+        type: object
+        properties:
+          name: { type: string, maxLength: 60 }
+          plural_name: { type: string, maxLength: 60 }
+
+    LevelCreate:
+      type: object
+      required: [key, shape, name, icon]
+      properties:
+        key: { type: string, pattern: "^[a-z][a-z0-9_]{0,49}$" }
+        shape: { $ref: "#/components/schemas/ItemType" }
+        name: { type: string, minLength: 1, maxLength: 60 }
+        plural_name: { type: string, minLength: 1, maxLength: 60 }
+        translations: { $ref: "#/components/schemas/LevelTranslations" }
+        icon: { type: string, pattern: "^[a-z][a-z0-9-]{0,39}$" }
+        position: { type: integer, minimum: 0, description: "The rank to insert at among the levels in use: above, between or below." }
+        children: { type: array, maxItems: 30, items: { type: string } }
+        standalone: { type: boolean, default: false }
+        nests: { type: integer, minimum: 0, maximum: 11, default: 0 }
+        board: { type: boolean, default: false }
+        hub_id: { type: string, format: uuid }
+
+    LevelChange:
+      type: object
+      description: JSON Merge Patch. `key`, `shape` and `hub_id` are fixed once made.
+      properties:
+        name: { type: [string, "null"], maxLength: 60 }
+        plural_name: { type: [string, "null"], maxLength: 60 }
+        translations: { $ref: "#/components/schemas/LevelTranslations" }
+        icon: { type: string, pattern: "^[a-z][a-z0-9-]{0,39}$" }
+        position: { type: integer, minimum: 0 }
+        children: { type: array, maxItems: 30, items: { type: string } }
+        standalone: { type: boolean }
+        nests: { type: integer, minimum: 0, maximum: 11 }
+        board: { type: boolean }
+        archived: { type: boolean }
+
+    LevelList:
+      type: object
+      required: [data]
+      properties:
+        data:
+          type: array
+          maxItems: 100
+          items: { $ref: "#/components/schemas/Level" }
+          description: "At most 30 levels in use; archived ones follow when asked."
 
     EntryType:
       type: object

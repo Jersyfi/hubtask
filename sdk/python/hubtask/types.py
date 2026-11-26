@@ -2907,6 +2907,56 @@ class WorkflowPicture(TypedDict, total=False):
     initial: Required[str]
     steps: Required[list[dict[str, Any]]]
 
+class Level(TypedDict, total=False):
+    """A level of the workspace: a rung entries stand on, of one shape, at one place of the workspace's rank order."""
+    key: Required[str]
+    system: Required[bool]
+    shape: Required["ItemType"]
+    name: Required[str | None]
+    plural_name: Required[str | None]
+    translations: Required["LevelTranslations"]
+    icon: Required[str]
+    rank: int
+    children: Required[list[str]]
+    standalone: Required[bool]
+    nests: Required[int]
+    board: Required[bool]
+    hub_id: Required[str | None]
+    archived: Required[bool]
+    version: Required[int]
+
+LevelTranslations = dict[str, Any]
+
+class LevelCreate(TypedDict, total=False):
+    key: Required[str]
+    shape: Required["ItemType"]
+    name: Required[str]
+    plural_name: str
+    translations: "LevelTranslations"
+    icon: Required[str]
+    position: int
+    children: list[str]
+    standalone: bool
+    nests: int
+    board: bool
+    hub_id: str
+
+class LevelChange(TypedDict, total=False):
+    """JSON Merge Patch. `key`, `shape` and `hub_id` are fixed once made."""
+    name: str | None
+    plural_name: str | None
+    translations: "LevelTranslations"
+    icon: str
+    position: int
+    children: list[str]
+    standalone: bool
+    nests: int
+    board: bool
+    archived: bool
+
+class LevelList(TypedDict, total=False):
+    data: Required[list["Level"]]
+
 class EntryType(TypedDict, total=False):
     """A kind of entry a workspace names on one level - a bug, a feature, a purchase, an inventory object - with its icon, its colour and the behaviours of its entries."""
     key: Required[str]

@@ -1,0 +1,253 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright (c) 2026 Jérôme Bastian Winkel
+
+// Package level holds the use cases of a workspace's levels (UC-WRK-47): reading them in their
+// rank order, and making, changing and deleting the workspace's and its hubs' own. A level of the
+// workspace's own is a write an older binary cannot read right, so it waits for the release gate
+// (levels.release_incomplete).
+package level
+
+import (
+	"context"
+	"errors"
+	"slices"
+	"time"
+
+	changelog "github.com/Jersyfi/hubtask/core/application/repository/sync"
+	repository "github.com/Jersyfi/hubtask/core/application/repository/work"
+	"github.com/Jersyfi/hubtask/core/application/service/access"
+	appshared "github.com/Jersyfi/hubtask/core/application/shared"
+	"github.com/Jersyfi/hubtask/core/domain/model/identity"
+	"github.com/Jersyfi/hubtask/core/domain/model/shared"
+	domain "github.com/Jersyfi/hubtask/core/domain/model/work"
+	"github.com/Jersyfi/hubtask/core/domain/service"
+	"github.com/Jersyfi/hubtask/core/port/audit"
+	"github.com/Jersyfi/hubtask/core/port/clock"
+	"github.com/Jersyfi/hubtask/core/port/persistence"
+	"github.com/Jersyfi/hubtask/core/port/text"
+	"github.com/Jersyfi/hubtask/core/shared/correlation"
+)
+
+const (
+	ListLevelsName  = "ListLevels"
+	CreateLevelName = "CreateLevel"
+	ChangeLevelName = "ChangeLevel"
+	DeleteLevelName = "DeleteLevel"
+
+	// Target is the entity name of the audit trail and the change log.
+	Target = "level"
+
+	// Stable audit codes: an auditor filters on them (audit.md §2).
+	CreatedAction  audit.Action = "level.created"
+	ChangedAction  audit.Action = "level.changed"
+	ArchivedAction audit.Action = "level.archived"
+	DeletedAction  audit.Action = "level.deleted"
+	ReadAction     audit.Action = "level.read"
+
+	// A level is the workspace's shape, as an entry type is: the same scopes.
+	levelsWrite = "workspace:manage"
+	levelsRead  = "items:read"
+)
+
+// Authorizer is the one authorisation question this package asks.
+type Authorizer interface {
+	Authorize(ctx context.Context, actor appshared.ActorContext, request access.Request) error
+}
+
+// Visibility answers, per path, whether the caller may read it, without auditing a row left out.
+type Visibility interface {
+	Permitted(ctx context.Context, actor appshared.ActorContext, request access.Request, paths [][]identity.Scope) ([]bool, error)
+}
+
+// HubFinder reads a container.
+type HubFinder interface {
+	Find(ctx context.Context, id shared.ID) (domain.Container, error)
+}
+
+// Registry is what every level use case shares.
+type Registry struct {
+	Levels     repository.Levels
+	Authorizer Authorizer
+	Visibility Visibility
+	Hubs       HubFinder
+	Changes    changelog.ChangeLog
+	Audit      audit.Sink
+	UnitOfWork persistence.UnitOfWork
+	Clock      clock.Clock
+	IDs        clock.IDGenerator
+	HLC        clock.HLCSource
+	Text       text.Normalizer
+	// Floor and GateMigration are the release gate: a level of the workspace's own is written
+	// only once the compatibility floor has reached GateMigration (db.LevelsMigration). A nil
+	// Floor keeps the gate closed.
+	Floor         persistence.CompatibilityFloor
+	GateMigration int64
+	// Bound is the installation's bound on levels in use (structure.max_levels); zero is none
+	// tighter than MaxWorkspaceLevels.
+	Bound int
+}
+
+// requireRelease refuses a write an older binary cannot read right while the floor has not
+// reached the levels' migration.
+func (r Registry) requireRelease(ctx context.Context) error {
+	incomplete := shared.ErrConflict.WithDetail("levels.release_incomplete")
+	if r.Floor == nil || r.GateMigration == 0 {
+		return incomplete
+	}
+	reached, err := r.Floor.Reached(ctx, r.GateMigration)
+	if err != nil {
+		return err
+	}
+	if !reached {
+		return incomplete
+	}
+	return nil
+}
+
+// authorizeAt asks for STRUCTURE where the level is defined, before any transaction, so that a
+// refusal's audit entry is not rolled back with it (audit.md §7).
+func (r Registry) authorizeAt(ctx context.Context, actor appshared.ActorContext, action audit.Action, hub shared.ID) error {
+	path := []identity.Scope{identity.TenantScope()}
+	if !hub.IsZero() {
+		path = append(path, identity.HubScope(hub))
+	}
+	return r.Authorizer.Authorize(ctx, actor, access.Request{
+		Permission: service.PermissionStructure, Path: path,
+		Action: action, TokenScope: levelsWrite, TargetType: Target, TargetID: actor.TenantID,
+	})
+}
+
+// order reads the workspace's rank order: its rows, or the system levels where it has none.
+func (r Registry) order(ctx context.Context) (domain.RankOrder, bool, error) {
+	rows, err := r.Levels.List(ctx)
+	if err != nil {
+		return domain.RankOrder{}, false, err
+	}
+	return domain.NewRankOrder(rows), len(rows) > 0, nil
+}
+
+// placeOf answers the hub a level is defined at, read before the write's transaction: a level's
+// hub never changes.
+func (r Registry) placeOf(ctx context.Context, actor appshared.ActorContext, key string) (shared.ID, error) {
+	var hub shared.ID
+	err := r.UnitOfWork.WithinReadOnly(ctx, actor.PersistenceScope(), func(ctx context.Context) error {
+		current, err := r.Levels.Find(ctx, key)
+		if errors.Is(err, shared.ErrNotFound) {
+			return nil
+		}
+		hub = current.HubID
+		return err
+	})
+	return hub, err
+}
+
+// requireHub refuses a hub that is not one of the workspace's living hubs.
+func (r Registry) requireHub(ctx context.Context, hub shared.ID) error {
+	unknown := shared.ErrValidation.WithDetail("levels.hub_unknown").
+		WithFields(shared.FieldError{Path: "/hub_id", Code: "levels.hub_unknown"})
+	if r.Hubs == nil {
+		return unknown
+	}
+	container, err := r.Hubs.Find(ctx, hub)
+	if errors.Is(err, shared.ErrNotFound) {
+		return unknown
+	}
+	if err != nil {
+		return err
+	}
+	if container.Type != domain.ContainerHub || container.IsTrashed() {
+		return unknown
+	}
+	return nil
+}
+
+// writeSystemRows gives a workspace without rows its three system rows, so the rank is never half
+// implicit (specification "levels", data §4.1). Answers the rows written.
+func (r Registry) writeSystemRows(ctx context.Context, actor appshared.ActorContext, now time.Time) ([]domain.LevelDefinition, error) {
+	rows := domain.SystemLevels()
+	for i := range rows {
+		rows[i].ID, rows[i].TenantID, rows[i].CreatedAt, rows[i].UpdatedAt, rows[i].Version =
+			r.IDs.NewID(), actor.TenantID, now, now, 1
+	}
+	if err := r.Levels.InsertSystemLevels(ctx, rows, now); err != nil {
+		return nil, err
+	}
+	return rows, nil
+}
+
+// readable answers which hubs' own levels the caller may read.
+func (r Registry) readable(ctx context.Context, actor appshared.ActorContext, levels []domain.LevelDefinition) (map[shared.ID]bool, error) {
+	var hubs []shared.ID
+	for _, l := range levels {
+		if !l.HubID.IsZero() && !slices.Contains(hubs, l.HubID) {
+			hubs = append(hubs, l.HubID)
+		}
+	}
+	readable := map[shared.ID]bool{}
+	if len(hubs) == 0 || r.Visibility == nil {
+		return readable, nil
+	}
+	paths := make([][]identity.Scope, 0, len(hubs))
+	for _, hub := range hubs {
+		paths = append(paths, []identity.Scope{identity.TenantScope(), identity.HubScope(hub)})
+	}
+	allowed, err := r.Visibility.Permitted(ctx, actor, access.Request{
+		Permission: service.PermissionRead, Action: ReadAction, TokenScope: levelsRead, TargetType: Target,
+	}, paths)
+	if err != nil {
+		return nil, err
+	}
+	for i, hub := range hubs {
+		readable[hub] = i < len(allowed) && allowed[i]
+	}
+	return readable, nil
+}
+
+// record writes the change for offline clients and the evidence, in the write's transaction. A
+// workspace's level is vocabulary and names no container; a hub's own names its hub, so only the
+// hub's readers receive it (contract §16). Names go to the trail as fingerprints (rule 10).
+func (r Registry) record(
+	ctx context.Context, actor appshared.ActorContext, level domain.LevelDefinition, op changelog.Operation,
+	action audit.Action, changes []domain.FieldChange, now time.Time,
+) error {
+	var payload map[string]any
+	if op != changelog.Delete {
+		payload = SyncRecord(level)
+	}
+	if err := r.Changes.Record(ctx, changelog.Change{
+		TenantID: actor.TenantID, Entity: Target, EntityID: level.ID, Op: op,
+		ContainerID: level.HubID, ActorID: actor.AccountID, HLC: r.HLC.Next(), Payload: payload,
+	}); err != nil {
+		return err
+	}
+	if action == "" {
+		return nil
+	}
+	trail := make([]audit.Change, 0, len(changes)+1)
+	trail = append(trail, audit.Change{Field: "key", Classification: audit.Open, To: level.Key})
+	for _, change := range changes {
+		classification := audit.Open
+		switch change.Field {
+		case "name", "plural_name", "translations":
+			classification = audit.Sensitive
+		}
+		trail = append(trail, audit.Change{Field: change.Field, Classification: classification, To: change.To})
+	}
+	return r.Audit.Append(ctx, audit.Entry{
+		TenantID: actor.TenantID, OccurredAt: now, Action: action,
+		Outcome: audit.OutcomeSuccess, Severity: audit.SeverityInfo,
+		ActorKind: actor.Kind, ActorID: actor.AccountID, ActorLabel: actor.AccountName,
+		TargetType: Target, TargetID: level.ID,
+		Context: audit.Context{RequestID: correlation.RequestIDFrom(ctx)},
+		Changes: audit.Changes(trail...),
+	})
+}
+
+// SyncRecord is the level's change record (contract §16): the device orders by rank_key as the
+// server does.
+func SyncRecord(l domain.LevelDefinition) map[string]any {
+	record := map[string]any(Output(l, -1))
+	delete(record, "rank")
+	record["rank_key"] = l.Rank
+	return record
+}

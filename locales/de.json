@@ -16701,5 +16701,6 @@
   "levels.release_incomplete": "Das geht, sobald jeder Server dieser Installation die neue Version ausführt.",
   "levels.move_refuses_children": "{level} erlaubt die Einträge darunter nicht. Blende sie stattdessen aus oder wähle eine andere Ebene.",
   "levels.in_ladder": "Ein Ort arbeitet noch mit {level}. Nimm sie dort zuerst heraus.",
-  "levels.in_use": "Einträge, Typen oder Ansichten verwenden {level} noch. Archiviere sie stattdessen."
+  "levels.in_use": "Einträge, Typen oder Ansichten verwenden {level} noch. Archiviere sie stattdessen.",
+  "levels.version_conflict": "Jemand hat diese Ebene inzwischen geändert. Lies sie neu und versuche es noch einmal."
 }
