@@ -28,8 +28,9 @@ an epic through the API by its key.
 
 ## How to check
 
-1. A workspace that changes nothing has task, work package and activity, and every entry made
-   before stands where it stood.
+1. A workspace that changes nothing has task, work package and activity as its levels - named
+   rows, each with its key, its shape and its rank, which every door lists (`GET /levels`) - and
+   every entry made before stands on the level of its type, where it stood.
 2. Where Workflows' option *Own levels* is in use, a person with the right to shape adds a level
    with a name, an icon and a shape, above, between or below the existing ones - for the workspace
    with `STRUCTURE` at the workspace, for a hub with `STRUCTURE` at the hub. Where it is not in
@@ -92,7 +93,7 @@ an epic through the API by its key.
 
 ## Today
 
-* Check 1: not met — the levels as rows over three shapes are built by the levels concept, stage S1.
+* Check 1: not met — no door lists levels as rows today; they are built by the levels concept, stage S1.
 * Check 2: not met — the level editor and *Own levels*, stages S1 (server) and S6 (web app).
 * Check 3: not met — the ladder's rules, stages S1 and S6.
 * Check 4: not met — the ladder decides placement and the refusals carry the level, stages S1 and S6.
