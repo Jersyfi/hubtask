@@ -21228,6 +21228,15 @@ type LevelChange struct {
 	Translations *LevelTranslations `json:"translations,omitempty"`
 }
 
+// LevelChangePreview defines model for LevelChangePreview.
+type LevelChangePreview struct {
+	// LaddersBroken Stored ladders whose levels would no longer stand in rank order.
+	LaddersBroken int `json:"ladders_broken"`
+
+	// ParentsBroken Entries whose parent in another place would no longer rank higher.
+	ParentsBroken int `json:"parents_broken"`
+}
+
 // LevelCreate defines model for LevelCreate.
 type LevelCreate struct {
 	Board      *bool               `json:"board,omitempty"`
@@ -21253,7 +21262,8 @@ type LevelCreate struct {
 // LevelList defines model for LevelList.
 type LevelList struct {
 	// Data At most 30 levels in use; archived ones follow when asked.
-	Data []Level `json:"data"`
+	Data []Level   `json:"data"`
+	Page *PageInfo `json:"page,omitempty"`
 }
 
 // LevelTranslations The name and plural in further languages by BCP 47 tag.
@@ -31474,6 +31484,8 @@ type ListLegalHoldsParams struct {
 type ListLevelsParams struct {
 	HubId           *openapi_types.UUID `form:"hub_id,omitempty" json:"hub_id,omitempty"`
 	IncludeArchived *bool               `form:"include_archived,omitempty" json:"include_archived,omitempty"`
+	Cursor          *Cursor             `form:"cursor,omitempty" json:"cursor,omitempty"`
+	Limit           *int                `form:"limit,omitempty" json:"limit,omitempty"`
 }
 
 // ChangeLevelParams defines parameters for ChangeLevel.
@@ -33399,6 +33411,9 @@ type CreateLevelJSONRequestBody = LevelCreate
 
 // ChangeLevelApplicationMergePatchPlusJSONRequestBody defines body for ChangeLevel for application/merge-patch+json ContentType.
 type ChangeLevelApplicationMergePatchPlusJSONRequestBody = LevelChange
+
+// PreviewLevelChangeJSONRequestBody defines body for PreviewLevelChange for application/json ContentType.
+type PreviewLevelChangeJSONRequestBody = LevelChange
 
 // CreateLinkTypeJSONRequestBody defines body for CreateLinkType for application/json ContentType.
 type CreateLinkTypeJSONRequestBody = LinkTypeCreate
@@ -41985,14 +42000,14 @@ type ClientInterface interface {
 
 	// ListLevels The workspace's levels in rank order
 	//
-	// Every level of the workspace in its rank order: the three system levels (`task`, `work_package`, `activity`) whether or not the workspace changed them, its own levels, and with `hub_id` that hub's own levels where the caller may read the hub. `rank` is the position among the levels the caller may read, 0 highest. With `include_archived` the archived levels follow. Any member of the workspace reads it.
+	// Every level of the workspace in its rank order: the three system levels (`task`, `work_package`, `activity`) whether or not the workspace changed them, its own levels, and with `hub_id` that hub's own levels where the caller may read the hub. `rank` is the position among the levels the caller may read, 0 highest. With `include_archived` the archived levels follow, a page at a time: a page holds at most `limit` (50 by default), and `page.next_cursor` continues it. The `ETag` is strong and changes with any level the page shows. Any member of the workspace reads it.
 	//
 	// Corresponds with GET /levels (the `ListLevels` operationId).
 	ListLevels(ctx context.Context, params *ListLevelsParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// CreateLevelWithBody Add a level of the workspace's own, or of a hub's own
 	//
-	// Adds a level of one shape at a position of the workspace's one rank order: above, between or below the levels in use. The key is free among the workspace's levels and entry types and is not a system level's. A level below carries no more than the one above (`levels.shape_order`), and its children rank below it (`levels.rank_order`). At most 30 levels in use per workspace (`levels.workspace_full`; archived ones do not count) and 10 of a hub's own (`levels.hub_full`). The workspace's first level of its own also writes the three system levels. Part of the workflows module. Answers `levels.release_incomplete` until every server of the installation runs this release. Needs STRUCTURE at the workspace; with `hub_id`, at that hub.
+	// Adds a level of one shape at a position of the workspace's one rank order: above, between or below the levels in use. The key is free among the workspace's levels and entry types and is not a system level's. A level below carries no more than the one above (`levels.shape_order`), and its children rank below it (`levels.rank_order`). At most 30 levels in use per workspace (`levels.workspace_full`; archived ones do not count) and 10 of a hub's own (`levels.hub_full`). The workspace's first level of its own also writes the three system levels. Part of the workflows module, and needs its option *Own levels* in use at the hub named, or allowed at the workspace (`module.option_off`). The installation or a plan may allow fewer levels in use (`structure.max_levels`, `levels.bound`). Answers `levels.release_incomplete` until every server of the installation runs this release. Needs STRUCTURE at the workspace; with `hub_id`, at that hub.
 	//
 	// Takes any type of body and a specified content type.
 	//
@@ -42001,7 +42016,7 @@ type ClientInterface interface {
 
 	// CreateLevel Add a level of the workspace's own, or of a hub's own
 	//
-	// Adds a level of one shape at a position of the workspace's one rank order: above, between or below the levels in use. The key is free among the workspace's levels and entry types and is not a system level's. A level below carries no more than the one above (`levels.shape_order`), and its children rank below it (`levels.rank_order`). At most 30 levels in use per workspace (`levels.workspace_full`; archived ones do not count) and 10 of a hub's own (`levels.hub_full`). The workspace's first level of its own also writes the three system levels. Part of the workflows module. Answers `levels.release_incomplete` until every server of the installation runs this release. Needs STRUCTURE at the workspace; with `hub_id`, at that hub.
+	// Adds a level of one shape at a position of the workspace's one rank order: above, between or below the levels in use. The key is free among the workspace's levels and entry types and is not a system level's. A level below carries no more than the one above (`levels.shape_order`), and its children rank below it (`levels.rank_order`). At most 30 levels in use per workspace (`levels.workspace_full`; archived ones do not count) and 10 of a hub's own (`levels.hub_full`). The workspace's first level of its own also writes the three system levels. Part of the workflows module, and needs its option *Own levels* in use at the hub named, or allowed at the workspace (`module.option_off`). The installation or a plan may allow fewer levels in use (`structure.max_levels`, `levels.bound`). Answers `levels.release_incomplete` until every server of the installation runs this release. Needs STRUCTURE at the workspace; with `hub_id`, at that hub.
 	//
 	// Takes a body of the `application/json` content type.
 	//
@@ -42010,14 +42025,14 @@ type ClientInterface interface {
 
 	// DeleteLevel Delete a level nothing names
 	//
-	// Deletes a level of the workspace's own that no entry (trashed ones included), entry type, ladder or saved view names; otherwise `levels.in_use`, and the level is archived instead. The system levels are never deleted (`levels.system_not_deletable`). A repeated delete answers `levels.not_found`. Part of the workflows module. Needs STRUCTURE where the level is defined.
+	// Deletes a level of the workspace's own that no entry (trashed ones included), entry type, ladder or saved view names; otherwise `levels.in_use`, and the level is archived instead. The system levels are never deleted (`levels.system_not_deletable`). A repeated delete answers `levels.not_found`. Part of the workflows module, and needs its option *Own levels* in use where the level is defined (`module.option_off`). Needs STRUCTURE where the level is defined.
 	//
 	// Corresponds with DELETE /levels/{key} (the `DeleteLevel` operationId).
 	DeleteLevel(ctx context.Context, key string, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// ChangeLevelWithBody Change a level
 	//
-	// Changes what is sent. Every level takes a new name, plural, translations, icon and position; a system level moves only among the levels of its shape (`levels.system_rank`), keeps its placement (`levels.fixed`) and is never archived (`levels.system_not_archivable`). A level of the workspace's own also takes its children, standalone, nests and board, and is archived while no ladder names it (`levels.in_ladder`). A move in the rank changes no other level. Needs STRUCTURE where the level is defined.
+	// Changes what is sent. Every level takes a new name, plural, translations, icon and position; a system level moves only among the levels of its shape (`levels.system_rank`), keeps its placement (`levels.fixed`) and is never archived (`levels.system_not_archivable`). A level of the workspace's own also takes its children, standalone, nests and board, and is archived while no ladder names it (`levels.in_ladder`). A move in the rank changes no other level, and is refused `levels.rank_breaks_parents` where an entry's parent in another place would no longer rank higher. A level of the workspace's own needs the workflows option *Own levels* in use where it is defined (`module.option_off`); a system level needs none. Needs STRUCTURE where the level is defined.
 	//
 	// Takes any type of body and a specified content type.
 	//
@@ -42026,12 +42041,30 @@ type ClientInterface interface {
 
 	// ChangeLevelWithApplicationMergePatchPlusJSONBody Change a level
 	//
-	// Changes what is sent. Every level takes a new name, plural, translations, icon and position; a system level moves only among the levels of its shape (`levels.system_rank`), keeps its placement (`levels.fixed`) and is never archived (`levels.system_not_archivable`). A level of the workspace's own also takes its children, standalone, nests and board, and is archived while no ladder names it (`levels.in_ladder`). A move in the rank changes no other level. Needs STRUCTURE where the level is defined.
+	// Changes what is sent. Every level takes a new name, plural, translations, icon and position; a system level moves only among the levels of its shape (`levels.system_rank`), keeps its placement (`levels.fixed`) and is never archived (`levels.system_not_archivable`). A level of the workspace's own also takes its children, standalone, nests and board, and is archived while no ladder names it (`levels.in_ladder`). A move in the rank changes no other level, and is refused `levels.rank_breaks_parents` where an entry's parent in another place would no longer rank higher. A level of the workspace's own needs the workflows option *Own levels* in use where it is defined (`module.option_off`); a system level needs none. Needs STRUCTURE where the level is defined.
 	//
 	// Takes a body of the `application/merge-patch+json` content type.
 	//
 	// Corresponds with PATCH /levels/{key} (the `ChangeLevel` operationId).
 	ChangeLevelWithApplicationMergePatchPlusJSONBody(ctx context.Context, key string, params *ChangeLevelParams, body ChangeLevelApplicationMergePatchPlusJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// PreviewLevelChangeWithBody What a change of rank would break, without writing
+	//
+	// Answers, changing nothing, what the change would break: how many entries' parent in another place would no longer rank higher than they do, and how many stored ladders would hold a level above one it lists over it. Refused as `changeLevel` refuses the same change, except for its version and `levels.rank_breaks_parents`. Needs STRUCTURE where the level is defined.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /levels/{key}:change-preview (the `PreviewLevelChange` operationId).
+	PreviewLevelChangeWithBody(ctx context.Context, key string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// PreviewLevelChange What a change of rank would break, without writing
+	//
+	// Answers, changing nothing, what the change would break: how many entries' parent in another place would no longer rank higher than they do, and how many stored ladders would hold a level above one it lists over it. Refused as `changeLevel` refuses the same change, except for its version and `levels.rank_breaks_parents`. Needs STRUCTURE where the level is defined.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /levels/{key}:change-preview (the `PreviewLevelChange` operationId).
+	PreviewLevelChange(ctx context.Context, key string, body PreviewLevelChangeJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// ListLinkTypes The workspace's link types
 	//
@@ -62518,7 +62551,7 @@ func (c *Client) ReleaseLegalHold(ctx context.Context, holdId openapi_types.UUID
 
 // ListLevels The workspace's levels in rank order
 //
-// Every level of the workspace in its rank order: the three system levels (`task`, `work_package`, `activity`) whether or not the workspace changed them, its own levels, and with `hub_id` that hub's own levels where the caller may read the hub. `rank` is the position among the levels the caller may read, 0 highest. With `include_archived` the archived levels follow. Any member of the workspace reads it.
+// Every level of the workspace in its rank order: the three system levels (`task`, `work_package`, `activity`) whether or not the workspace changed them, its own levels, and with `hub_id` that hub's own levels where the caller may read the hub. `rank` is the position among the levels the caller may read, 0 highest. With `include_archived` the archived levels follow, a page at a time: a page holds at most `limit` (50 by default), and `page.next_cursor` continues it. The `ETag` is strong and changes with any level the page shows. Any member of the workspace reads it.
 //
 // Corresponds with GET /levels (the `ListLevels` operationId).
 func (c *Client) ListLevels(ctx context.Context, params *ListLevelsParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -62535,7 +62568,7 @@ func (c *Client) ListLevels(ctx context.Context, params *ListLevelsParams, reqEd
 
 // CreateLevelWithBody Add a level of the workspace's own, or of a hub's own
 //
-// Adds a level of one shape at a position of the workspace's one rank order: above, between or below the levels in use. The key is free among the workspace's levels and entry types and is not a system level's. A level below carries no more than the one above (`levels.shape_order`), and its children rank below it (`levels.rank_order`). At most 30 levels in use per workspace (`levels.workspace_full`; archived ones do not count) and 10 of a hub's own (`levels.hub_full`). The workspace's first level of its own also writes the three system levels. Part of the workflows module. Answers `levels.release_incomplete` until every server of the installation runs this release. Needs STRUCTURE at the workspace; with `hub_id`, at that hub.
+// Adds a level of one shape at a position of the workspace's one rank order: above, between or below the levels in use. The key is free among the workspace's levels and entry types and is not a system level's. A level below carries no more than the one above (`levels.shape_order`), and its children rank below it (`levels.rank_order`). At most 30 levels in use per workspace (`levels.workspace_full`; archived ones do not count) and 10 of a hub's own (`levels.hub_full`). The workspace's first level of its own also writes the three system levels. Part of the workflows module, and needs its option *Own levels* in use at the hub named, or allowed at the workspace (`module.option_off`). The installation or a plan may allow fewer levels in use (`structure.max_levels`, `levels.bound`). Answers `levels.release_incomplete` until every server of the installation runs this release. Needs STRUCTURE at the workspace; with `hub_id`, at that hub.
 //
 // Takes any type of body and a specified content type.
 //
@@ -62554,7 +62587,7 @@ func (c *Client) CreateLevelWithBody(ctx context.Context, contentType string, bo
 
 // CreateLevel Add a level of the workspace's own, or of a hub's own
 //
-// Adds a level of one shape at a position of the workspace's one rank order: above, between or below the levels in use. The key is free among the workspace's levels and entry types and is not a system level's. A level below carries no more than the one above (`levels.shape_order`), and its children rank below it (`levels.rank_order`). At most 30 levels in use per workspace (`levels.workspace_full`; archived ones do not count) and 10 of a hub's own (`levels.hub_full`). The workspace's first level of its own also writes the three system levels. Part of the workflows module. Answers `levels.release_incomplete` until every server of the installation runs this release. Needs STRUCTURE at the workspace; with `hub_id`, at that hub.
+// Adds a level of one shape at a position of the workspace's one rank order: above, between or below the levels in use. The key is free among the workspace's levels and entry types and is not a system level's. A level below carries no more than the one above (`levels.shape_order`), and its children rank below it (`levels.rank_order`). At most 30 levels in use per workspace (`levels.workspace_full`; archived ones do not count) and 10 of a hub's own (`levels.hub_full`). The workspace's first level of its own also writes the three system levels. Part of the workflows module, and needs its option *Own levels* in use at the hub named, or allowed at the workspace (`module.option_off`). The installation or a plan may allow fewer levels in use (`structure.max_levels`, `levels.bound`). Answers `levels.release_incomplete` until every server of the installation runs this release. Needs STRUCTURE at the workspace; with `hub_id`, at that hub.
 //
 // Takes a body of the `application/json` content type.
 //
@@ -62573,7 +62606,7 @@ func (c *Client) CreateLevel(ctx context.Context, body CreateLevelJSONRequestBod
 
 // DeleteLevel Delete a level nothing names
 //
-// Deletes a level of the workspace's own that no entry (trashed ones included), entry type, ladder or saved view names; otherwise `levels.in_use`, and the level is archived instead. The system levels are never deleted (`levels.system_not_deletable`). A repeated delete answers `levels.not_found`. Part of the workflows module. Needs STRUCTURE where the level is defined.
+// Deletes a level of the workspace's own that no entry (trashed ones included), entry type, ladder or saved view names; otherwise `levels.in_use`, and the level is archived instead. The system levels are never deleted (`levels.system_not_deletable`). A repeated delete answers `levels.not_found`. Part of the workflows module, and needs its option *Own levels* in use where the level is defined (`module.option_off`). Needs STRUCTURE where the level is defined.
 //
 // Corresponds with DELETE /levels/{key} (the `DeleteLevel` operationId).
 func (c *Client) DeleteLevel(ctx context.Context, key string, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -62590,7 +62623,7 @@ func (c *Client) DeleteLevel(ctx context.Context, key string, reqEditors ...Requ
 
 // ChangeLevelWithBody Change a level
 //
-// Changes what is sent. Every level takes a new name, plural, translations, icon and position; a system level moves only among the levels of its shape (`levels.system_rank`), keeps its placement (`levels.fixed`) and is never archived (`levels.system_not_archivable`). A level of the workspace's own also takes its children, standalone, nests and board, and is archived while no ladder names it (`levels.in_ladder`). A move in the rank changes no other level. Needs STRUCTURE where the level is defined.
+// Changes what is sent. Every level takes a new name, plural, translations, icon and position; a system level moves only among the levels of its shape (`levels.system_rank`), keeps its placement (`levels.fixed`) and is never archived (`levels.system_not_archivable`). A level of the workspace's own also takes its children, standalone, nests and board, and is archived while no ladder names it (`levels.in_ladder`). A move in the rank changes no other level, and is refused `levels.rank_breaks_parents` where an entry's parent in another place would no longer rank higher. A level of the workspace's own needs the workflows option *Own levels* in use where it is defined (`module.option_off`); a system level needs none. Needs STRUCTURE where the level is defined.
 //
 // Takes any type of body and a specified content type.
 //
@@ -62609,13 +62642,51 @@ func (c *Client) ChangeLevelWithBody(ctx context.Context, key string, params *Ch
 
 // ChangeLevelWithApplicationMergePatchPlusJSONBody Change a level
 //
-// Changes what is sent. Every level takes a new name, plural, translations, icon and position; a system level moves only among the levels of its shape (`levels.system_rank`), keeps its placement (`levels.fixed`) and is never archived (`levels.system_not_archivable`). A level of the workspace's own also takes its children, standalone, nests and board, and is archived while no ladder names it (`levels.in_ladder`). A move in the rank changes no other level. Needs STRUCTURE where the level is defined.
+// Changes what is sent. Every level takes a new name, plural, translations, icon and position; a system level moves only among the levels of its shape (`levels.system_rank`), keeps its placement (`levels.fixed`) and is never archived (`levels.system_not_archivable`). A level of the workspace's own also takes its children, standalone, nests and board, and is archived while no ladder names it (`levels.in_ladder`). A move in the rank changes no other level, and is refused `levels.rank_breaks_parents` where an entry's parent in another place would no longer rank higher. A level of the workspace's own needs the workflows option *Own levels* in use where it is defined (`module.option_off`); a system level needs none. Needs STRUCTURE where the level is defined.
 //
 // Takes a body of the `application/merge-patch+json` content type.
 //
 // Corresponds with PATCH /levels/{key} (the `ChangeLevel` operationId).
 func (c *Client) ChangeLevelWithApplicationMergePatchPlusJSONBody(ctx context.Context, key string, params *ChangeLevelParams, body ChangeLevelApplicationMergePatchPlusJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewChangeLevelRequestWithApplicationMergePatchPlusJSONBody(c.Server, key, params, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// PreviewLevelChangeWithBody What a change of rank would break, without writing
+//
+// Answers, changing nothing, what the change would break: how many entries' parent in another place would no longer rank higher than they do, and how many stored ladders would hold a level above one it lists over it. Refused as `changeLevel` refuses the same change, except for its version and `levels.rank_breaks_parents`. Needs STRUCTURE where the level is defined.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /levels/{key}:change-preview (the `PreviewLevelChange` operationId).
+func (c *Client) PreviewLevelChangeWithBody(ctx context.Context, key string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewPreviewLevelChangeRequestWithBody(c.Server, key, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// PreviewLevelChange What a change of rank would break, without writing
+//
+// Answers, changing nothing, what the change would break: how many entries' parent in another place would no longer rank higher than they do, and how many stored ladders would hold a level above one it lists over it. Refused as `changeLevel` refuses the same change, except for its version and `levels.rank_breaks_parents`. Needs STRUCTURE where the level is defined.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /levels/{key}:change-preview (the `PreviewLevelChange` operationId).
+func (c *Client) PreviewLevelChange(ctx context.Context, key string, body PreviewLevelChangeJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewPreviewLevelChangeRequest(c.Server, key, body)
 	if err != nil {
 		return nil, err
 	}
@@ -99250,6 +99321,30 @@ func NewListLevelsRequest(server string, params *ListLevelsParams) (*http.Reques
 
 		}
 
+		if params.Cursor != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "cursor", *params.Cursor, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Limit != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "limit", *params.Limit, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
 		if encoded := queryValues.Encode(); encoded != "" {
 			rawQueryFragments = append(rawQueryFragments, encoded)
 		}
@@ -99396,6 +99491,53 @@ func NewChangeLevelRequestWithBody(server string, key string, params *ChangeLeve
 		}
 
 	}
+
+	return req, nil
+}
+
+// NewPreviewLevelChangeRequest calls the generic PreviewLevelChange builder with application/json body
+func NewPreviewLevelChangeRequest(server string, key string, body PreviewLevelChangeJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := json.Marshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewPreviewLevelChangeRequestWithBody(server, key, "application/json", bodyReader)
+}
+
+// NewPreviewLevelChangeRequestWithBody constructs an http.Request for the PreviewLevelChange method, with any body, and a specified content type
+func NewPreviewLevelChangeRequestWithBody(server string, key string, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "key", key, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/levels/%s:change-preview", pathParam0)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
 
 	return req, nil
 }
@@ -123155,7 +123297,7 @@ type ClientWithResponsesInterface interface {
 
 	// ListLevelsWithResponse The workspace's levels in rank order
 	//
-	// Every level of the workspace in its rank order: the three system levels (`task`, `work_package`, `activity`) whether or not the workspace changed them, its own levels, and with `hub_id` that hub's own levels where the caller may read the hub. `rank` is the position among the levels the caller may read, 0 highest. With `include_archived` the archived levels follow. Any member of the workspace reads it.
+	// Every level of the workspace in its rank order: the three system levels (`task`, `work_package`, `activity`) whether or not the workspace changed them, its own levels, and with `hub_id` that hub's own levels where the caller may read the hub. `rank` is the position among the levels the caller may read, 0 highest. With `include_archived` the archived levels follow, a page at a time: a page holds at most `limit` (50 by default), and `page.next_cursor` continues it. The `ETag` is strong and changes with any level the page shows. Any member of the workspace reads it.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -123164,7 +123306,7 @@ type ClientWithResponsesInterface interface {
 
 	// CreateLevelWithBodyWithResponse Add a level of the workspace's own, or of a hub's own
 	//
-	// Adds a level of one shape at a position of the workspace's one rank order: above, between or below the levels in use. The key is free among the workspace's levels and entry types and is not a system level's. A level below carries no more than the one above (`levels.shape_order`), and its children rank below it (`levels.rank_order`). At most 30 levels in use per workspace (`levels.workspace_full`; archived ones do not count) and 10 of a hub's own (`levels.hub_full`). The workspace's first level of its own also writes the three system levels. Part of the workflows module. Answers `levels.release_incomplete` until every server of the installation runs this release. Needs STRUCTURE at the workspace; with `hub_id`, at that hub.
+	// Adds a level of one shape at a position of the workspace's one rank order: above, between or below the levels in use. The key is free among the workspace's levels and entry types and is not a system level's. A level below carries no more than the one above (`levels.shape_order`), and its children rank below it (`levels.rank_order`). At most 30 levels in use per workspace (`levels.workspace_full`; archived ones do not count) and 10 of a hub's own (`levels.hub_full`). The workspace's first level of its own also writes the three system levels. Part of the workflows module, and needs its option *Own levels* in use at the hub named, or allowed at the workspace (`module.option_off`). The installation or a plan may allow fewer levels in use (`structure.max_levels`, `levels.bound`). Answers `levels.release_incomplete` until every server of the installation runs this release. Needs STRUCTURE at the workspace; with `hub_id`, at that hub.
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -123173,7 +123315,7 @@ type ClientWithResponsesInterface interface {
 
 	// CreateLevelWithResponse Add a level of the workspace's own, or of a hub's own
 	//
-	// Adds a level of one shape at a position of the workspace's one rank order: above, between or below the levels in use. The key is free among the workspace's levels and entry types and is not a system level's. A level below carries no more than the one above (`levels.shape_order`), and its children rank below it (`levels.rank_order`). At most 30 levels in use per workspace (`levels.workspace_full`; archived ones do not count) and 10 of a hub's own (`levels.hub_full`). The workspace's first level of its own also writes the three system levels. Part of the workflows module. Answers `levels.release_incomplete` until every server of the installation runs this release. Needs STRUCTURE at the workspace; with `hub_id`, at that hub.
+	// Adds a level of one shape at a position of the workspace's one rank order: above, between or below the levels in use. The key is free among the workspace's levels and entry types and is not a system level's. A level below carries no more than the one above (`levels.shape_order`), and its children rank below it (`levels.rank_order`). At most 30 levels in use per workspace (`levels.workspace_full`; archived ones do not count) and 10 of a hub's own (`levels.hub_full`). The workspace's first level of its own also writes the three system levels. Part of the workflows module, and needs its option *Own levels* in use at the hub named, or allowed at the workspace (`module.option_off`). The installation or a plan may allow fewer levels in use (`structure.max_levels`, `levels.bound`). Answers `levels.release_incomplete` until every server of the installation runs this release. Needs STRUCTURE at the workspace; with `hub_id`, at that hub.
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -123182,7 +123324,7 @@ type ClientWithResponsesInterface interface {
 
 	// DeleteLevelWithResponse Delete a level nothing names
 	//
-	// Deletes a level of the workspace's own that no entry (trashed ones included), entry type, ladder or saved view names; otherwise `levels.in_use`, and the level is archived instead. The system levels are never deleted (`levels.system_not_deletable`). A repeated delete answers `levels.not_found`. Part of the workflows module. Needs STRUCTURE where the level is defined.
+	// Deletes a level of the workspace's own that no entry (trashed ones included), entry type, ladder or saved view names; otherwise `levels.in_use`, and the level is archived instead. The system levels are never deleted (`levels.system_not_deletable`). A repeated delete answers `levels.not_found`. Part of the workflows module, and needs its option *Own levels* in use where the level is defined (`module.option_off`). Needs STRUCTURE where the level is defined.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -123191,7 +123333,7 @@ type ClientWithResponsesInterface interface {
 
 	// ChangeLevelWithBodyWithResponse Change a level
 	//
-	// Changes what is sent. Every level takes a new name, plural, translations, icon and position; a system level moves only among the levels of its shape (`levels.system_rank`), keeps its placement (`levels.fixed`) and is never archived (`levels.system_not_archivable`). A level of the workspace's own also takes its children, standalone, nests and board, and is archived while no ladder names it (`levels.in_ladder`). A move in the rank changes no other level. Needs STRUCTURE where the level is defined.
+	// Changes what is sent. Every level takes a new name, plural, translations, icon and position; a system level moves only among the levels of its shape (`levels.system_rank`), keeps its placement (`levels.fixed`) and is never archived (`levels.system_not_archivable`). A level of the workspace's own also takes its children, standalone, nests and board, and is archived while no ladder names it (`levels.in_ladder`). A move in the rank changes no other level, and is refused `levels.rank_breaks_parents` where an entry's parent in another place would no longer rank higher. A level of the workspace's own needs the workflows option *Own levels* in use where it is defined (`module.option_off`); a system level needs none. Needs STRUCTURE where the level is defined.
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -123200,12 +123342,30 @@ type ClientWithResponsesInterface interface {
 
 	// ChangeLevelWithApplicationMergePatchPlusJSONBodyWithResponse Change a level
 	//
-	// Changes what is sent. Every level takes a new name, plural, translations, icon and position; a system level moves only among the levels of its shape (`levels.system_rank`), keeps its placement (`levels.fixed`) and is never archived (`levels.system_not_archivable`). A level of the workspace's own also takes its children, standalone, nests and board, and is archived while no ladder names it (`levels.in_ladder`). A move in the rank changes no other level. Needs STRUCTURE where the level is defined.
+	// Changes what is sent. Every level takes a new name, plural, translations, icon and position; a system level moves only among the levels of its shape (`levels.system_rank`), keeps its placement (`levels.fixed`) and is never archived (`levels.system_not_archivable`). A level of the workspace's own also takes its children, standalone, nests and board, and is archived while no ladder names it (`levels.in_ladder`). A move in the rank changes no other level, and is refused `levels.rank_breaks_parents` where an entry's parent in another place would no longer rank higher. A level of the workspace's own needs the workflows option *Own levels* in use where it is defined (`module.option_off`); a system level needs none. Needs STRUCTURE where the level is defined.
 	//
 	// Takes a body of the `application/merge-patch+json` content type, and returns a wrapper object for the known response body format(s).
 	//
 	// Corresponds with PATCH /levels/{key} (the `ChangeLevel` operationId).
 	ChangeLevelWithApplicationMergePatchPlusJSONBodyWithResponse(ctx context.Context, key string, params *ChangeLevelParams, body ChangeLevelApplicationMergePatchPlusJSONRequestBody, reqEditors ...RequestEditorFn) (*ChangeLevelResult, error)
+
+	// PreviewLevelChangeWithBodyWithResponse What a change of rank would break, without writing
+	//
+	// Answers, changing nothing, what the change would break: how many entries' parent in another place would no longer rank higher than they do, and how many stored ladders would hold a level above one it lists over it. Refused as `changeLevel` refuses the same change, except for its version and `levels.rank_breaks_parents`. Needs STRUCTURE where the level is defined.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /levels/{key}:change-preview (the `PreviewLevelChange` operationId).
+	PreviewLevelChangeWithBodyWithResponse(ctx context.Context, key string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*PreviewLevelChangeResult, error)
+
+	// PreviewLevelChangeWithResponse What a change of rank would break, without writing
+	//
+	// Answers, changing nothing, what the change would break: how many entries' parent in another place would no longer rank higher than they do, and how many stored ladders would hold a level above one it lists over it. Refused as `changeLevel` refuses the same change, except for its version and `levels.rank_breaks_parents`. Needs STRUCTURE where the level is defined.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /levels/{key}:change-preview (the `PreviewLevelChange` operationId).
+	PreviewLevelChangeWithResponse(ctx context.Context, key string, body PreviewLevelChangeJSONRequestBody, reqEditors ...RequestEditorFn) (*PreviewLevelChangeResult, error)
 
 	// ListLinkTypesWithResponse The workspace's link types
 	//
@@ -156069,6 +156229,11 @@ func (r ReleaseLegalHoldResult) ContentType() string {
 	return ""
 }
 
+// ListLevelsResult200Headers the declared response headers of an HTTP 200 response for ListLevels
+type ListLevelsResult200Headers struct {
+	ETag *string
+}
+
 type ListLevelsResult struct {
 	Body         []byte
 	HTTPResponse *http.Response
@@ -156076,6 +156241,8 @@ type ListLevelsResult struct {
 	JSON200 *LevelList
 	// ApplicationproblemJSON4XX the response for an HTTP 4XX `application/problem+json` response
 	ApplicationproblemJSON4XX *Problem
+	// Headers200 the parsed response headers for an HTTP 200 response
+	Headers200 *ListLevelsResult200Headers
 }
 
 // GetJSON200 returns the response for an HTTP 200 `application/json` response
@@ -156255,6 +156422,54 @@ func (r ChangeLevelResult) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r ChangeLevelResult) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type PreviewLevelChangeResult struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *LevelChangePreview
+	// ApplicationproblemJSON4XX the response for an HTTP 4XX `application/problem+json` response
+	ApplicationproblemJSON4XX *Problem
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r PreviewLevelChangeResult) GetJSON200() *LevelChangePreview {
+	return r.JSON200
+}
+
+// GetApplicationproblemJSON4XX returns the response for an HTTP 4XX `application/problem+json` response
+func (r PreviewLevelChangeResult) GetApplicationproblemJSON4XX() *Problem {
+	return r.ApplicationproblemJSON4XX
+}
+
+// GetBody returns the raw response body bytes
+func (r PreviewLevelChangeResult) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r PreviewLevelChangeResult) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r PreviewLevelChangeResult) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r PreviewLevelChangeResult) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -185894,7 +186109,7 @@ func (c *ClientWithResponses) ReleaseLegalHoldWithResponse(ctx context.Context, 
 
 // ListLevelsWithResponse The workspace's levels in rank order
 //
-// Every level of the workspace in its rank order: the three system levels (`task`, `work_package`, `activity`) whether or not the workspace changed them, its own levels, and with `hub_id` that hub's own levels where the caller may read the hub. `rank` is the position among the levels the caller may read, 0 highest. With `include_archived` the archived levels follow. Any member of the workspace reads it.
+// Every level of the workspace in its rank order: the three system levels (`task`, `work_package`, `activity`) whether or not the workspace changed them, its own levels, and with `hub_id` that hub's own levels where the caller may read the hub. `rank` is the position among the levels the caller may read, 0 highest. With `include_archived` the archived levels follow, a page at a time: a page holds at most `limit` (50 by default), and `page.next_cursor` continues it. The `ETag` is strong and changes with any level the page shows. Any member of the workspace reads it.
 //
 // Returns a wrapper object for the known response body format(s).
 //
@@ -185909,7 +186124,7 @@ func (c *ClientWithResponses) ListLevelsWithResponse(ctx context.Context, params
 
 // CreateLevelWithBodyWithResponse Add a level of the workspace's own, or of a hub's own
 //
-// Adds a level of one shape at a position of the workspace's one rank order: above, between or below the levels in use. The key is free among the workspace's levels and entry types and is not a system level's. A level below carries no more than the one above (`levels.shape_order`), and its children rank below it (`levels.rank_order`). At most 30 levels in use per workspace (`levels.workspace_full`; archived ones do not count) and 10 of a hub's own (`levels.hub_full`). The workspace's first level of its own also writes the three system levels. Part of the workflows module. Answers `levels.release_incomplete` until every server of the installation runs this release. Needs STRUCTURE at the workspace; with `hub_id`, at that hub.
+// Adds a level of one shape at a position of the workspace's one rank order: above, between or below the levels in use. The key is free among the workspace's levels and entry types and is not a system level's. A level below carries no more than the one above (`levels.shape_order`), and its children rank below it (`levels.rank_order`). At most 30 levels in use per workspace (`levels.workspace_full`; archived ones do not count) and 10 of a hub's own (`levels.hub_full`). The workspace's first level of its own also writes the three system levels. Part of the workflows module, and needs its option *Own levels* in use at the hub named, or allowed at the workspace (`module.option_off`). The installation or a plan may allow fewer levels in use (`structure.max_levels`, `levels.bound`). Answers `levels.release_incomplete` until every server of the installation runs this release. Needs STRUCTURE at the workspace; with `hub_id`, at that hub.
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
@@ -185924,7 +186139,7 @@ func (c *ClientWithResponses) CreateLevelWithBodyWithResponse(ctx context.Contex
 
 // CreateLevelWithResponse Add a level of the workspace's own, or of a hub's own
 //
-// Adds a level of one shape at a position of the workspace's one rank order: above, between or below the levels in use. The key is free among the workspace's levels and entry types and is not a system level's. A level below carries no more than the one above (`levels.shape_order`), and its children rank below it (`levels.rank_order`). At most 30 levels in use per workspace (`levels.workspace_full`; archived ones do not count) and 10 of a hub's own (`levels.hub_full`). The workspace's first level of its own also writes the three system levels. Part of the workflows module. Answers `levels.release_incomplete` until every server of the installation runs this release. Needs STRUCTURE at the workspace; with `hub_id`, at that hub.
+// Adds a level of one shape at a position of the workspace's one rank order: above, between or below the levels in use. The key is free among the workspace's levels and entry types and is not a system level's. A level below carries no more than the one above (`levels.shape_order`), and its children rank below it (`levels.rank_order`). At most 30 levels in use per workspace (`levels.workspace_full`; archived ones do not count) and 10 of a hub's own (`levels.hub_full`). The workspace's first level of its own also writes the three system levels. Part of the workflows module, and needs its option *Own levels* in use at the hub named, or allowed at the workspace (`module.option_off`). The installation or a plan may allow fewer levels in use (`structure.max_levels`, `levels.bound`). Answers `levels.release_incomplete` until every server of the installation runs this release. Needs STRUCTURE at the workspace; with `hub_id`, at that hub.
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //
@@ -185939,7 +186154,7 @@ func (c *ClientWithResponses) CreateLevelWithResponse(ctx context.Context, body 
 
 // DeleteLevelWithResponse Delete a level nothing names
 //
-// Deletes a level of the workspace's own that no entry (trashed ones included), entry type, ladder or saved view names; otherwise `levels.in_use`, and the level is archived instead. The system levels are never deleted (`levels.system_not_deletable`). A repeated delete answers `levels.not_found`. Part of the workflows module. Needs STRUCTURE where the level is defined.
+// Deletes a level of the workspace's own that no entry (trashed ones included), entry type, ladder or saved view names; otherwise `levels.in_use`, and the level is archived instead. The system levels are never deleted (`levels.system_not_deletable`). A repeated delete answers `levels.not_found`. Part of the workflows module, and needs its option *Own levels* in use where the level is defined (`module.option_off`). Needs STRUCTURE where the level is defined.
 //
 // Returns a wrapper object for the known response body format(s).
 //
@@ -185954,7 +186169,7 @@ func (c *ClientWithResponses) DeleteLevelWithResponse(ctx context.Context, key s
 
 // ChangeLevelWithBodyWithResponse Change a level
 //
-// Changes what is sent. Every level takes a new name, plural, translations, icon and position; a system level moves only among the levels of its shape (`levels.system_rank`), keeps its placement (`levels.fixed`) and is never archived (`levels.system_not_archivable`). A level of the workspace's own also takes its children, standalone, nests and board, and is archived while no ladder names it (`levels.in_ladder`). A move in the rank changes no other level. Needs STRUCTURE where the level is defined.
+// Changes what is sent. Every level takes a new name, plural, translations, icon and position; a system level moves only among the levels of its shape (`levels.system_rank`), keeps its placement (`levels.fixed`) and is never archived (`levels.system_not_archivable`). A level of the workspace's own also takes its children, standalone, nests and board, and is archived while no ladder names it (`levels.in_ladder`). A move in the rank changes no other level, and is refused `levels.rank_breaks_parents` where an entry's parent in another place would no longer rank higher. A level of the workspace's own needs the workflows option *Own levels* in use where it is defined (`module.option_off`); a system level needs none. Needs STRUCTURE where the level is defined.
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
@@ -185969,7 +186184,7 @@ func (c *ClientWithResponses) ChangeLevelWithBodyWithResponse(ctx context.Contex
 
 // ChangeLevelWithApplicationMergePatchPlusJSONBodyWithResponse Change a level
 //
-// Changes what is sent. Every level takes a new name, plural, translations, icon and position; a system level moves only among the levels of its shape (`levels.system_rank`), keeps its placement (`levels.fixed`) and is never archived (`levels.system_not_archivable`). A level of the workspace's own also takes its children, standalone, nests and board, and is archived while no ladder names it (`levels.in_ladder`). A move in the rank changes no other level. Needs STRUCTURE where the level is defined.
+// Changes what is sent. Every level takes a new name, plural, translations, icon and position; a system level moves only among the levels of its shape (`levels.system_rank`), keeps its placement (`levels.fixed`) and is never archived (`levels.system_not_archivable`). A level of the workspace's own also takes its children, standalone, nests and board, and is archived while no ladder names it (`levels.in_ladder`). A move in the rank changes no other level, and is refused `levels.rank_breaks_parents` where an entry's parent in another place would no longer rank higher. A level of the workspace's own needs the workflows option *Own levels* in use where it is defined (`module.option_off`); a system level needs none. Needs STRUCTURE where the level is defined.
 //
 // Takes a body of the `application/merge-patch+json` content type, and returns a wrapper object for the known response body format(s).
 //
@@ -185980,6 +186195,36 @@ func (c *ClientWithResponses) ChangeLevelWithApplicationMergePatchPlusJSONBodyWi
 		return nil, err
 	}
 	return ParseChangeLevelResult(rsp)
+}
+
+// PreviewLevelChangeWithBodyWithResponse What a change of rank would break, without writing
+//
+// Answers, changing nothing, what the change would break: how many entries' parent in another place would no longer rank higher than they do, and how many stored ladders would hold a level above one it lists over it. Refused as `changeLevel` refuses the same change, except for its version and `levels.rank_breaks_parents`. Needs STRUCTURE where the level is defined.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /levels/{key}:change-preview (the `PreviewLevelChange` operationId).
+func (c *ClientWithResponses) PreviewLevelChangeWithBodyWithResponse(ctx context.Context, key string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*PreviewLevelChangeResult, error) {
+	rsp, err := c.PreviewLevelChangeWithBody(ctx, key, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParsePreviewLevelChangeResult(rsp)
+}
+
+// PreviewLevelChangeWithResponse What a change of rank would break, without writing
+//
+// Answers, changing nothing, what the change would break: how many entries' parent in another place would no longer rank higher than they do, and how many stored ladders would hold a level above one it lists over it. Refused as `changeLevel` refuses the same change, except for its version and `levels.rank_breaks_parents`. Needs STRUCTURE where the level is defined.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /levels/{key}:change-preview (the `PreviewLevelChange` operationId).
+func (c *ClientWithResponses) PreviewLevelChangeWithResponse(ctx context.Context, key string, body PreviewLevelChangeJSONRequestBody, reqEditors ...RequestEditorFn) (*PreviewLevelChangeResult, error) {
+	rsp, err := c.PreviewLevelChange(ctx, key, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParsePreviewLevelChangeResult(rsp)
 }
 
 // ListLinkTypesWithResponse The workspace's link types
@@ -213780,6 +214025,19 @@ func ParseListLevelsResult(rsp *http.Response) (*ListLevelsResult, error) {
 
 	}
 
+	switch {
+	case rsp.StatusCode == 200:
+		var headers ListLevelsResult200Headers
+		if values := rsp.Header.Values("ETag"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "ETag", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.ETag = &value
+		}
+		response.Headers200 = &headers
+	}
+
 	return response, nil
 }
 
@@ -213886,6 +214144,39 @@ func ParseChangeLevelResult(rsp *http.Response) (*ChangeLevelResult, error) {
 			headers.ETag = &value
 		}
 		response.Headers200 = &headers
+	}
+
+	return response, nil
+}
+
+// ParsePreviewLevelChangeResult parses an HTTP response from a PreviewLevelChangeWithResponse call
+func ParsePreviewLevelChangeResult(rsp *http.Response) (*PreviewLevelChangeResult, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &PreviewLevelChangeResult{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest LevelChangePreview
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode/100 == 4:
+		var dest Problem
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON4XX = &dest
+
 	}
 
 	return response, nil

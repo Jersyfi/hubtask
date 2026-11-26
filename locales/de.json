@@ -4989,6 +4989,7 @@
   "app.presets.locks_saved": "Sperren gespeichert.",
   "app.presets.field_locks": "{count, plural, one {Ein Feld einer Ebene ist ebenfalls gesperrt.} other {# Felder von Ebenen sind ebenfalls gesperrt.}}",
   "app.structure.setting.levels": "Ebenen",
+  "app.structure.setting.max_levels": "Höchstens verwendete Ebenen",
   "app.structure.setting.fields": "Felder",
   "app.structure.setting.views": "Ansichten",
   "app.structure.setting.counts": "Was zählt",

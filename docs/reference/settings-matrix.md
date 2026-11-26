@@ -171,6 +171,8 @@ one workspace, by person and place.
 | `structure.entry_types` | WORKSPACE | `STRUCTURE` | OWNER, ADMIN |
 | `structure.entry_types` | HUB | `STRUCTURE` | OWNER, ADMIN |
 | `structure.entry_types` | COLLECTION | `STRUCTURE` | OWNER, ADMIN |
+| `structure.max_levels` | INSTANCE | `admin:instance` | the installation's operators |
+| `structure.max_levels` | PLAN | `admin:instance` | the installation's operators |
 | `module.workflows` | INSTANCE | `admin:instance` | the installation's operators |
 | `module.workflows` | PLAN | `admin:instance` | the installation's operators |
 | `module.workflows` | WORKSPACE | `STRUCTURE` | OWNER, ADMIN |

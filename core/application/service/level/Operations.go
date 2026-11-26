@@ -5,6 +5,11 @@ package level
 
 import (
 	"context"
+	"crypto/sha256"
+	"encoding/base64"
+	"encoding/hex"
+	"strconv"
+	"strings"
 
 	changelog "github.com/Jersyfi/hubtask/core/application/repository/sync"
 	"github.com/Jersyfi/hubtask/core/application/service/access"
@@ -88,7 +93,18 @@ type ListLevelsQuery struct {
 	// Hub adds that hub's own levels where the caller may read it.
 	Hub             shared.ID
 	IncludeArchived bool
+	// Cursor continues after a page's last level; empty starts at the top.
+	Cursor string
+	// Limit is the page's size, DefaultLevelPage where zero, at most MaxLevelPage.
+	Limit int
 }
+
+// The page of the levels list (contract §2): the levels in use fit on the first page at any size
+// a caller leaves to the default; archived ones follow a page at a time.
+const (
+	DefaultLevelPage = 50
+	MaxLevelPage     = 100
+)
 
 // Listed is one level and its position among the levels the reader may read.
 type Listed struct {
@@ -96,19 +112,76 @@ type Listed struct {
 	Rank  int
 }
 
+// LevelPage is one page of the list: its levels, the cursor of the next page (empty on the last)
+// and a strong tag that changes with any level it shows.
+type LevelPage struct {
+	Levels []Listed
+	Next   string
+	ETag   string
+}
+
+// cursorOf is the opaque position after a level: its rank key and its identifier.
+func cursorOf(l domain.LevelDefinition) string {
+	return base64.RawURLEncoding.EncodeToString([]byte(l.Rank + "\n" + l.ID.String()))
+}
+
+func cursorInvalid() error {
+	return shared.ErrValidation.WithDetail("shared.cursor_invalid").
+		WithFields(shared.FieldError{Path: "/cursor", Code: "shared.cursor_invalid"})
+}
+
+// after reports whether a level stands after the cursor's position.
+func after(cursor string) (func(domain.LevelDefinition) bool, error) {
+	if cursor == "" {
+		return func(domain.LevelDefinition) bool { return true }, nil
+	}
+	raw, err := base64.RawURLEncoding.DecodeString(cursor)
+	if err != nil {
+		return nil, cursorInvalid()
+	}
+	rank, id, held := strings.Cut(string(raw), "\n")
+	if !held || rank == "" {
+		return nil, cursorInvalid()
+	}
+	return func(l domain.LevelDefinition) bool {
+		return l.Rank > rank || (l.Rank == rank && l.ID.String() > id)
+	}, nil
+}
+
+// tagOf is the page's strong tag: every level it shows by identity, version, position and archive,
+// and where the next page starts.
+func tagOf(listed []Listed, next string) string {
+	digest := sha256.New()
+	for _, l := range listed {
+		digest.Write([]byte(l.Level.ID.String() + ":" + l.Level.Key + ":" + strconv.Itoa(l.Level.Version) + ":" +
+			strconv.Itoa(l.Rank) + ":" + strconv.FormatBool(l.Level.Archived()) + ";"))
+	}
+	digest.Write([]byte(next))
+	return hex.EncodeToString(digest.Sum(nil))
+}
+
 // Execute answers the system levels, the workspace's own and, with a hub the caller may read,
 // that hub's own. Any member of the workspace reads it (T-33): every create offers from it.
-func (h ListLevels) Execute(ctx context.Context, actor appshared.ActorContext, query ListLevelsQuery) ([]Listed, error) {
+func (h ListLevels) Execute(ctx context.Context, actor appshared.ActorContext, query ListLevelsQuery) (LevelPage, error) {
 	if err := actor.RequireScope(levelsRead); err != nil {
-		return nil, err
+		return LevelPage{}, err
 	}
 	if err := h.Registry.Authorizer.Authorize(ctx, actor, access.Request{
 		AnyMember: true, Action: ReadAction, TokenScope: levelsRead, TargetType: Target,
 	}); err != nil {
-		return nil, err
+		return LevelPage{}, err
+	}
+	limit := query.Limit
+	if limit <= 0 {
+		limit = DefaultLevelPage
+	}
+	limit = min(limit, MaxLevelPage)
+	follows, err := after(query.Cursor)
+	if err != nil {
+		return LevelPage{}, err
 	}
 	var out []Listed
-	err := h.Registry.UnitOfWork.WithinReadOnly(ctx, actor.PersistenceScope(), func(ctx context.Context) error {
+	err = h.Registry.UnitOfWork.WithinReadOnly(ctx, actor.PersistenceScope(), func(ctx context.Context) error {
 		order, _, err := h.Registry.order(ctx)
 		if err != nil {
 			return err
@@ -133,7 +206,22 @@ func (h ListLevels) Execute(ctx context.Context, actor appshared.ActorContext, q
 		}
 		return nil
 	})
-	return out, err
+	if err != nil {
+		return LevelPage{}, err
+	}
+	var page LevelPage
+	for _, listed := range out {
+		if !follows(listed.Level) {
+			continue
+		}
+		if len(page.Levels) == limit {
+			page.Next = cursorOf(page.Levels[len(page.Levels)-1].Level)
+			break
+		}
+		page.Levels = append(page.Levels, listed)
+	}
+	page.ETag = tagOf(page.Levels, page.Next)
+	return page, nil
 }
 
 // Descriptor is the catalogue entry.
@@ -150,6 +238,8 @@ func (h ListLevels) Descriptor() usecase.Descriptor {
 		Input: []usecase.Field{
 			{Name: "hub_id", Kind: usecase.KindID, Description: "Adds that hub's own levels where the caller may read the hub."},
 			{Name: "include_archived", Kind: usecase.KindBool, Description: "Lists the archived levels as well."},
+			{Name: "cursor", Kind: usecase.KindString, CallerOnly: true, Description: "The page's next_cursor of the previous page."},
+			{Name: "limit", Kind: usecase.KindInt, CallerOnly: true, Description: "How many levels a page holds, 1 to 100, 50 by default."},
 		},
 		Audit:    usecase.AuditDeclaration{Action: ReadAction, TargetType: Target, Severity: audit.SeverityInfo},
 		Activity: usecase.ActivityDeclaration{Exempt: "a read changes nothing."},
@@ -158,15 +248,24 @@ func (h ListLevels) Descriptor() usecase.Descriptor {
 			if err != nil {
 				return nil, err
 			}
-			listed, err := h.Execute(ctx, actor, ListLevelsQuery{Hub: hub, IncludeArchived: in.Bool("include_archived")})
+			page, err := h.Execute(ctx, actor, ListLevelsQuery{
+				Hub: hub, IncludeArchived: in.Bool("include_archived"), Cursor: in.String("cursor"), Limit: in.Int("limit"),
+			})
 			if err != nil {
 				return nil, err
 			}
-			data := make([]usecase.Output, 0, len(listed))
-			for _, l := range listed {
+			data := make([]usecase.Output, 0, len(page.Levels))
+			for _, l := range page.Levels {
 				data = append(data, Output(l.Level, l.Rank))
 			}
-			return usecase.Output{"data": data}, nil
+			var next any
+			if page.Next != "" {
+				next = page.Next
+			}
+			// etag is the answer's ETag header and no member of the body (contract §2).
+			return usecase.Output{
+				"data": data, "page": map[string]any{"next_cursor": next, "has_more": page.Next != ""}, "etag": page.ETag,
+			}, nil
 		}),
 	}
 }
@@ -226,7 +325,11 @@ func (h CreateLevel) Execute(ctx context.Context, actor appshared.ActorContext, 
 		if err != nil {
 			return err
 		}
-		placed, err := order.Insert(made, cmd.Position, h.Registry.Bound, service.OrderKeyBetween)
+		bound, err := h.Registry.bound(ctx)
+		if err != nil {
+			return err
+		}
+		placed, err := order.Insert(made, cmd.Position, bound, service.OrderKeyBetween)
 		if err != nil {
 			return err
 		}
@@ -368,22 +471,17 @@ func (h ChangeLevel) Execute(ctx context.Context, actor appshared.ActorContext, 
 			return shared.ErrVersionConflict.WithDetail("levels.version_conflict")
 		}
 		now := h.Registry.Clock.Now()
-		next, changes, err := current.Changed(cmd.Change, now, h.Registry.Text)
+		next, changes, after, err := h.Registry.proposed(ctx, order, current, cmd.Change, now)
 		if err != nil {
 			return err
 		}
-		if cmd.Change.Position != nil {
-			moved, err := order.Move(cmd.Key, *cmd.Change.Position, service.OrderKeyBetween)
-			if err != nil {
-				return err
-			}
-			if moved.Rank != current.Rank {
-				next.Rank = moved.Rank
-				changes = append(changes, domain.FieldChange{Field: "rank"})
-			}
-		}
-		if err := h.checkPlacement(ctx, order, current, next, cmd.Change); err != nil {
+		broken, err := h.Registry.partsBroken(ctx, order, after)
+		if err != nil {
 			return err
+		}
+		if broken > 0 {
+			return shared.ErrConflict.WithDetail("levels.rank_breaks_parents").
+				WithParams(map[string]string{"count": strconv.Itoa(broken)})
 		}
 		changed = next
 		if len(changes) == 0 {
@@ -419,39 +517,6 @@ func (h ChangeLevel) Execute(ctx context.Context, actor appshared.ActorContext, 
 	return changed, nil
 }
 
-// checkPlacement holds the rank and the bounds after a change: children that exist and rank
-// below, an archive no ladder blocks, an unarchive that fits.
-func (h ChangeLevel) checkPlacement(ctx context.Context, order domain.RankOrder, current, next domain.LevelDefinition, change domain.LevelChange) error {
-	levels := order.Levels()
-	for i := range levels {
-		if levels[i].Key == next.Key {
-			levels[i] = next
-		}
-	}
-	after := domain.NewRankOrder(levels)
-	if change.Children != nil {
-		if err := after.CheckChildren(next); err != nil {
-			return err
-		}
-	}
-	if change.Archived == nil {
-		return nil
-	}
-	switch {
-	case *change.Archived && !current.Archived():
-		inLadder, err := h.Registry.Levels.InLadder(ctx, next.Key)
-		if err != nil {
-			return err
-		}
-		if inLadder {
-			return shared.ErrConflict.WithDetail("levels.in_ladder").WithParams(map[string]string{"level": next.Key})
-		}
-	case !*change.Archived && current.Archived():
-		return order.Unarchive(next, h.Registry.Bound)
-	}
-	return nil
-}
-
 // Descriptor is the catalogue entry.
 func (h ChangeLevel) Descriptor() usecase.Descriptor {
 	return usecase.Descriptor{
@@ -465,43 +530,14 @@ func (h ChangeLevel) Descriptor() usecase.Descriptor {
 		SideEffects: "Writes the level (a move in the rank writes only it), records a change for offline " +
 			"clients, and writes an audit entry.",
 		TokenScope: levelsWrite,
-		Input: append([]usecase.Field{
-			{Name: "key", Kind: usecase.KindString, Required: true, Description: "The level to change."},
-			{Name: "name", Kind: usecase.KindString, Description: "Up to 60 characters; empty gives a system level back the client's own word."},
-			{Name: "icon", Kind: usecase.KindString, Description: "The name of an icon of the design system's set."},
-			{Name: "archived", Kind: usecase.KindBool, Description: "true archives it, false brings it back."},
-			{Name: "expected_version", Kind: usecase.KindInt, CallerOnly: true, Description: "The version last read, for optimistic locking."},
-		}, placementFields()...),
+		Input: append(changeFields(),
+			usecase.Field{Name: "expected_version", Kind: usecase.KindInt, CallerOnly: true, Description: "The version last read, for optimistic locking."}),
 		Audit:    usecase.AuditDeclaration{Action: ChangedAction, TargetType: Target, Severity: audit.SeverityInfo, Required: true},
 		Activity: usecase.ActivityDeclaration{Exempt: "a level is the workspace's configuration, not an entry."},
 		Handler: usecase.HandlerFunc(func(ctx context.Context, actor appshared.ActorContext, in usecase.Input) (usecase.Output, error) {
-			var change domain.LevelChange
-			change.Name, change.PluralName, change.Icon = in.OptionalString("name"), in.OptionalString("plural_name"), in.OptionalString("icon")
-			if in.Present("translations") {
-				translations, err := translationsFrom(in["translations"])
-				if err != nil {
-					return nil, err
-				}
-				change.Translations = &translations
-			}
-			if in.Present("children") {
-				children, err := in.StringList("children")
-				if err != nil {
-					return nil, err
-				}
-				change.Children = &children
-			}
-			for field, target := range map[string]**int{"position": &change.Position, "nests": &change.Nests} {
-				if in.Present(field) {
-					value := in.Int(field)
-					*target = &value
-				}
-			}
-			for field, target := range map[string]**bool{"standalone": &change.Standalone, "board": &change.Board, "archived": &change.Archived} {
-				if in.Present(field) {
-					value := in.Bool(field)
-					*target = &value
-				}
+			change, err := changeOf(in)
+			if err != nil {
+				return nil, err
 			}
 			changed, err := h.Execute(ctx, actor, ChangeLevelCommand{
 				Key: in.String("key"), Change: change, ExpectedVersion: in.Int("expected_version"),
@@ -510,6 +546,136 @@ func (h ChangeLevel) Descriptor() usecase.Descriptor {
 				return nil, err
 			}
 			return Output(changed, -1), nil
+		}),
+	}
+}
+
+// changeOf reads a change of a level from the input: what is sent, and nothing else.
+func changeOf(in usecase.Input) (domain.LevelChange, error) {
+	var change domain.LevelChange
+	change.Name, change.PluralName, change.Icon = in.OptionalString("name"), in.OptionalString("plural_name"), in.OptionalString("icon")
+	if in.Present("translations") {
+		translations, err := translationsFrom(in["translations"])
+		if err != nil {
+			return domain.LevelChange{}, err
+		}
+		change.Translations = &translations
+	}
+	if in.Present("children") {
+		children, err := in.StringList("children")
+		if err != nil {
+			return domain.LevelChange{}, err
+		}
+		change.Children = &children
+	}
+	for field, target := range map[string]**int{"position": &change.Position, "nests": &change.Nests} {
+		if in.Present(field) {
+			value := in.Int(field)
+			*target = &value
+		}
+	}
+	for field, target := range map[string]**bool{"standalone": &change.Standalone, "board": &change.Board, "archived": &change.Archived} {
+		if in.Present(field) {
+			value := in.Bool(field)
+			*target = &value
+		}
+	}
+	return change, nil
+}
+
+// changeFields are the inputs of a change of a level, its preview's as well.
+func changeFields() []usecase.Field {
+	return append([]usecase.Field{
+		{Name: "key", Kind: usecase.KindString, Required: true, Description: "The level to change."},
+		{Name: "name", Kind: usecase.KindString, Description: "Up to 60 characters; empty gives a system level back the client's own word."},
+		{Name: "icon", Kind: usecase.KindString, Description: "The name of an icon of the design system's set."},
+		{Name: "archived", Kind: usecase.KindBool, Description: "true archives it, false brings it back."},
+	}, placementFields()...)
+}
+
+// PreviewLevelChange answers what a change of a level would break, writing nothing (UC-WRK-47
+// check 16): the entries whose parent in another place would no longer rank higher, and the stored
+// ladders that would no longer stand in rank order.
+type PreviewLevelChange struct{ Registry Registry }
+
+// LevelChangePreview is the answer.
+type LevelChangePreview struct {
+	PartsBroken, LaddersBroken int
+}
+
+// Execute checks the change as ChangeLevel would and counts what it breaks.
+func (h PreviewLevelChange) Execute(ctx context.Context, actor appshared.ActorContext, key string, change domain.LevelChange) (LevelChangePreview, error) {
+	hub, err := h.Registry.placeOf(ctx, actor, key)
+	if err != nil {
+		return LevelChangePreview{}, err
+	}
+	if err := h.Registry.authorizeAt(ctx, actor, ReadAction, hub); err != nil {
+		return LevelChangePreview{}, err
+	}
+	if !domain.IsSystemLevelKey(key) {
+		if err := h.Registry.requireOwnLevels(ctx, actor, hub); err != nil {
+			return LevelChangePreview{}, err
+		}
+		if err := h.Registry.requireRelease(ctx); err != nil {
+			return LevelChangePreview{}, err
+		}
+	}
+	var preview LevelChangePreview
+	err = h.Registry.UnitOfWork.WithinReadOnly(ctx, actor.PersistenceScope(), func(ctx context.Context) error {
+		order, _, err := h.Registry.order(ctx)
+		if err != nil {
+			return err
+		}
+		current, found := order.Find(key)
+		if !found {
+			return shared.ErrNotFound.WithDetail("levels.not_found")
+		}
+		_, _, after, err := h.Registry.proposed(ctx, order, current, change, h.Registry.Clock.Now())
+		if err != nil {
+			return err
+		}
+		if preview.PartsBroken, err = h.Registry.partsBroken(ctx, order, after); err != nil {
+			return err
+		}
+		ladders, err := h.Registry.Levels.Ladders(ctx)
+		if err != nil {
+			return err
+		}
+		for _, ladder := range ladders {
+			if after.Breaks(ladder) && !order.Breaks(ladder) {
+				preview.LaddersBroken++
+			}
+		}
+		return nil
+	})
+	return preview, err
+}
+
+// Descriptor is the catalogue entry.
+func (h PreviewLevelChange) Descriptor() usecase.Descriptor {
+	return usecase.Descriptor{
+		Permission: service.PermissionStructure,
+		Name:       PreviewLevelChangeName,
+		Summary: "Answers, writing nothing, what a change of a level would break: parents_broken, the " +
+			"entries whose parent in another place would no longer rank higher, and ladders_broken, the " +
+			"stored ladders whose levels would no longer stand in rank order. Refused as ChangeLevel " +
+			"refuses the same change, except for its version and levels.rank_breaks_parents.",
+		SideEffects: "None. Reads only.",
+		TokenScope:  levelsWrite,
+		ReadOnly:    true,
+		Input:       changeFields(),
+		Audit:       usecase.AuditDeclaration{Action: ReadAction, TargetType: Target, Severity: audit.SeverityInfo},
+		Activity:    usecase.ActivityDeclaration{Exempt: "a preview changes nothing."},
+		Handler: usecase.HandlerFunc(func(ctx context.Context, actor appshared.ActorContext, in usecase.Input) (usecase.Output, error) {
+			change, err := changeOf(in)
+			if err != nil {
+				return nil, err
+			}
+			preview, err := h.Execute(ctx, actor, in.String("key"), change)
+			if err != nil {
+				return nil, err
+			}
+			return usecase.Output{"parents_broken": preview.PartsBroken, "ladders_broken": preview.LaddersBroken}, nil
 		}),
 	}
 }

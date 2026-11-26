@@ -13,6 +13,7 @@ import (
 	"slices"
 	"time"
 
+	settingrepo "github.com/Jersyfi/hubtask/core/application/repository/setting"
 	changelog "github.com/Jersyfi/hubtask/core/application/repository/sync"
 	repository "github.com/Jersyfi/hubtask/core/application/repository/work"
 	"github.com/Jersyfi/hubtask/core/application/service/access"
@@ -34,6 +35,8 @@ const (
 	CreateLevelName = "CreateLevel"
 	ChangeLevelName = "ChangeLevel"
 	DeleteLevelName = "DeleteLevel"
+
+	PreviewLevelChangeName = "PreviewLevelChange"
 
 	// Target is the entity name of the audit trail and the change log.
 	Target = "level"
@@ -91,9 +94,95 @@ type Registry struct {
 	// Floor keeps the gate closed.
 	Floor         persistence.CompatibilityFloor
 	GateMigration int64
-	// Bound is the installation's bound on levels in use (structure.max_levels); zero is none
-	// tighter than MaxWorkspaceLevels.
-	Bound int
+	// Settings answers the installation's and the plan's bound on levels in use
+	// (structure.max_levels); nil leaves MaxWorkspaceLevels.
+	Settings settingrepo.Settings
+}
+
+// bound reads the bound on levels in use in the caller's transaction.
+func (r Registry) bound(ctx context.Context) (int, error) {
+	if r.Settings == nil {
+		return domain.MaxWorkspaceLevels, nil
+	}
+	instance, plan, err := r.Settings.Above(ctx, string(domain.MaxLevelsKey))
+	if err != nil {
+		return 0, err
+	}
+	return domain.MaxLevels(instance, plan), nil
+}
+
+// proposed applies a change to a level and the rank order it stands in, checked as a write would
+// be, writing nothing: the level after, what changed, and the order after.
+func (r Registry) proposed(
+	ctx context.Context, order domain.RankOrder, current domain.LevelDefinition, change domain.LevelChange, now time.Time,
+) (domain.LevelDefinition, []domain.FieldChange, domain.RankOrder, error) {
+	next, changes, err := current.Changed(change, now, r.Text)
+	if err != nil {
+		return domain.LevelDefinition{}, nil, domain.RankOrder{}, err
+	}
+	if change.Position != nil {
+		moved, err := order.Move(current.Key, *change.Position, service.OrderKeyBetween)
+		if err != nil {
+			return domain.LevelDefinition{}, nil, domain.RankOrder{}, err
+		}
+		if moved.Rank != current.Rank {
+			next.Rank = moved.Rank
+			changes = append(changes, domain.FieldChange{Field: "rank"})
+		}
+	}
+	levels := order.Levels()
+	for i := range levels {
+		if levels[i].Key == next.Key {
+			levels[i] = next
+		}
+	}
+	after := domain.NewRankOrder(levels)
+	if err := r.checkPlacement(ctx, order, after, current, next, change); err != nil {
+		return domain.LevelDefinition{}, nil, domain.RankOrder{}, err
+	}
+	return next, changes, after, nil
+}
+
+// checkPlacement holds the rank and the bounds after a change: children that exist and rank
+// below, an archive no ladder blocks, an unarchive that fits.
+func (r Registry) checkPlacement(
+	ctx context.Context, order, after domain.RankOrder, current, next domain.LevelDefinition, change domain.LevelChange,
+) error {
+	if change.Children != nil {
+		if err := after.CheckChildren(next); err != nil {
+			return err
+		}
+	}
+	if change.Archived == nil {
+		return nil
+	}
+	switch {
+	case *change.Archived && !current.Archived():
+		inLadder, err := r.Levels.InLadder(ctx, next.Key)
+		if err != nil {
+			return err
+		}
+		if inLadder {
+			return shared.ErrConflict.WithDetail("levels.in_ladder").WithParams(map[string]string{"level": next.Key})
+		}
+	case !*change.Archived && current.Archived():
+		bound, err := r.bound(ctx)
+		if err != nil {
+			return err
+		}
+		return order.Unarchive(next, bound)
+	}
+	return nil
+}
+
+// partsBroken counts the entries whose parent in another place a change of rank would put at or
+// below them (L-8).
+func (r Registry) partsBroken(ctx context.Context, before, after domain.RankOrder) (int, error) {
+	pairs := before.Inverted(after)
+	if len(pairs) == 0 {
+		return 0, nil
+	}
+	return r.Levels.CountPartsBrokenByRank(ctx, pairs)
 }
 
 // requireRelease refuses a write an older binary cannot read right while the floor has not

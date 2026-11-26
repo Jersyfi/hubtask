@@ -5813,6 +5813,7 @@
   "app.presets.locks_saved": "Locks saved.",
   "app.presets.field_locks": "{count, plural, one {One field of a level is locked as well.} other {# fields of levels are locked as well.}}",
   "app.structure.setting.levels": "Levels",
+  "app.structure.setting.max_levels": "Levels in use at most",
   "app.structure.setting.fields": "Fields",
   "app.structure.setting.views": "Views",
   "app.structure.setting.counts": "What counts",

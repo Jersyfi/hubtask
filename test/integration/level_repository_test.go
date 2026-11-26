@@ -84,7 +84,7 @@ func TestTheFirstOwnLevelWritesTheSystemRowsAndAMoveWritesOneKey(t *testing.T) {
 	actor := appshared.ActorContext{Kind: appshared.ActorUser, TenantID: lvTenantA, AccountID: lvTenantA, Scopes: []string{"items:read", "workspace:manage"}}
 
 	before, err := levelservice.ListLevels{Registry: registry}.Execute(ctx, actor, levelservice.ListLevelsQuery{})
-	if err != nil || len(before) != 3 || before[0].Level.Version != 0 {
+	if err != nil || len(before.Levels) != 3 || before.Levels[0].Level.Version != 0 {
 		t.Fatalf("a workspace without levels of its own reads %+v, %v", before, err)
 	}
 

@@ -46,6 +46,7 @@ func Catalogue() (domain.Catalogue, error) {
 	for _, name := range work.StructureSettingNames() {
 		definitions = append(definitions, work.StructureDefinition(name))
 	}
+	definitions = append(definitions, work.MaxLevelsDefinition())
 	definitions = append(definitions, module.Definitions()...)
 	definitions = append(definitions, module.OptionDefinitions()...)
 	definitions = append(definitions, config.AgentApplyDefinition())

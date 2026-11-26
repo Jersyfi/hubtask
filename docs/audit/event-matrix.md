@@ -736,6 +736,7 @@ prompts and responses. The `changes` of an entry are masked per field classifica
 | `level.created` | CreateLevel | `level` | INFO | Every time |
 | `level.deleted` | DeleteLevel | `level` | INFO | Every time |
 | `level.read` | ListLevels | `level` | INFO | When refused |
+| `level.read` | PreviewLevelChange | `level` | INFO | When refused |
 
 ## Link_type
 

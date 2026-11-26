@@ -1900,7 +1900,10 @@ func (pending) ChangeLevel(w http.ResponseWriter, r *http.Request, _ string, _ o
 	notAvailable(w, r)
 }
 func (pending) DeleteLevel(w http.ResponseWriter, r *http.Request, _ string) { notAvailable(w, r) }
-func (pending) ListEntryTypes(w http.ResponseWriter, r *http.Request)        { notAvailable(w, r) }
+func (pending) PreviewLevelChange(w http.ResponseWriter, r *http.Request, _ string) {
+	notAvailable(w, r)
+}
+func (pending) ListEntryTypes(w http.ResponseWriter, r *http.Request) { notAvailable(w, r) }
 
 func (pending) CreateEntryType(w http.ResponseWriter, r *http.Request) { notAvailable(w, r) }
 

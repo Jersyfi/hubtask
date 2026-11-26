@@ -3367,6 +3367,11 @@ export class HubtaskClient {
     return this.call("DELETE", "/levels/{key}", { "key": key }, undefined, {  }, undefined, "none", undefined, "void", options.signal);
   }
 
+  /** What a change of rank would break, without writing */
+  previewLevelChange(key: string, body: NonNullable<operations["previewLevelChange"]['requestBody']>['content']["application/json"], options: CallOptions = {}): Promise<operations["previewLevelChange"]['responses'][200]['content']["application/json"]> {
+    return this.call("POST", "/levels/{key}:change-preview", { "key": key }, undefined, {  }, body, "json", "application/json", "json", options.signal);
+  }
+
   /** The workspace's entry types */
   listEntryTypes(options: CallOptions = {}): Promise<operations["listEntryTypes"]['responses'][200]['content']["application/json"]> {
     return this.call("GET", "/entry-types", {  }, undefined, {  }, undefined, "none", undefined, "json", options.signal);

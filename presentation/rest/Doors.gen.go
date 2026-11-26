@@ -400,7 +400,7 @@ var restDoors = map[string]restDoor{
 	"listJumbleEntries":                 {UseCase: "ListJumbleEntries", Status: 200, Query: []string{"channel", "cursor", "size", "status"}, IfMatch: false, IfMatchAs: "", StepUp: false, BodyRequired: false, ETag: "", BodyAs: "", Location: "", NullClears: false, Integers: []string{"size"}},
 	"listLabels":                        {UseCase: "ListLabels", Status: 200, Query: []string{"include_deleted"}, IfMatch: false, IfMatchAs: "", StepUp: false, BodyRequired: false, ETag: "", BodyAs: "", Location: "", NullClears: false, Integers: []string(nil)},
 	"listLegalHolds":                    {UseCase: "ListLegalHolds", Status: 200, Query: []string{"include_released"}, IfMatch: false, IfMatchAs: "", StepUp: false, BodyRequired: false, ETag: "", BodyAs: "", Location: "", NullClears: false, Integers: []string(nil)},
-	"listLevels":                        {UseCase: "ListLevels", Status: 200, Query: []string{"hub_id", "include_archived"}, IfMatch: false, IfMatchAs: "", StepUp: false, BodyRequired: false, ETag: "", BodyAs: "", Location: "", NullClears: false, Integers: []string(nil)},
+	"listLevels":                        {UseCase: "ListLevels", Status: 200, Query: []string{"cursor", "hub_id", "include_archived", "limit"}, IfMatch: false, IfMatchAs: "", StepUp: false, BodyRequired: false, ETag: "etag", BodyAs: "", Location: "", NullClears: false, Integers: []string{"limit"}},
 	"listLinkTypes":                     {UseCase: "ListLinkTypes", Status: 200, Query: []string(nil), IfMatch: false, IfMatchAs: "", StepUp: false, BodyRequired: false, ETag: "", BodyAs: "", Location: "", NullClears: false, Integers: []string(nil)},
 	"listLinksAmong":                    {UseCase: "ListLinksAmong", Status: 200, Query: []string(nil), IfMatch: false, IfMatchAs: "", StepUp: false, BodyRequired: true, ETag: "", BodyAs: "", Location: "", NullClears: false, Integers: []string(nil)},
 	"listMailReceipts":                  {UseCase: "ListMailReceipts", Status: 200, Query: []string(nil), IfMatch: false, IfMatchAs: "", StepUp: false, BodyRequired: false, ETag: "", BodyAs: "", Location: "", NullClears: false, Integers: []string(nil)},
@@ -507,6 +507,7 @@ var restDoors = map[string]restDoor{
 	"previewContainerStructure":         {UseCase: "PreviewContainerStructure", Status: 200, Query: []string(nil), IfMatch: false, IfMatchAs: "", StepUp: false, BodyRequired: true, ETag: "", BodyAs: "", Location: "", NullClears: false, Integers: []string(nil)},
 	"previewCustomFieldReach":           {UseCase: "PreviewCustomFieldReach", Status: 200, Query: []string(nil), IfMatch: false, IfMatchAs: "", StepUp: false, BodyRequired: false, ETag: "", BodyAs: "", Location: "", NullClears: false, Integers: []string(nil)},
 	"previewErasure":                    {UseCase: "PreviewErasure", Status: 200, Query: []string{"mode"}, IfMatch: false, IfMatchAs: "", StepUp: false, BodyRequired: false, ETag: "", BodyAs: "", Location: "", NullClears: false, Integers: []string(nil)},
+	"previewLevelChange":                {UseCase: "PreviewLevelChange", Status: 200, Query: []string(nil), IfMatch: false, IfMatchAs: "", StepUp: false, BodyRequired: true, ETag: "", BodyAs: "", Location: "", NullClears: false, Integers: []string{"nests", "position"}},
 	"previewModuleReach":                {UseCase: "PreviewModuleReach", Status: 200, Query: []string{"hub_id", "switch"}, IfMatch: false, IfMatchAs: "", StepUp: false, BodyRequired: false, ETag: "", BodyAs: "", Location: "", NullClears: false, Integers: []string(nil)},
 	"previewRetentionPolicy":            {UseCase: "PreviewRetentionPolicy", Status: 200, Query: []string(nil), IfMatch: false, IfMatchAs: "", StepUp: false, BodyRequired: false, ETag: "", BodyAs: "", Location: "", NullClears: false, Integers: []string(nil)},
 	"previewWorkflowPublish":            {UseCase: "PreviewWorkflowPublish", Status: 200, Query: []string(nil), IfMatch: false, IfMatchAs: "", StepUp: false, BodyRequired: false, ETag: "", BodyAs: "", Location: "", NullClears: false, Integers: []string(nil)},
@@ -4163,6 +4164,13 @@ func (c *RestController) PreviewCustomFieldReach(w http.ResponseWriter, r *http.
 // PreviewErasure answers GET /privacy/requests/{requestId}/erasure-preview by the generated mapping.
 func (c *RestController) PreviewErasure(w http.ResponseWriter, r *http.Request, requestId openapi_types.UUID, params openapi.PreviewErasureParams) {
 	c.door(w, r, restDoors["previewErasure"], usecase.Input{"request_id": requestId.String()}, params, nil, answerBy(erasurePreviewResponse))
+}
+
+// PreviewLevelChange answers POST /levels/{key}:change-preview by the generated mapping.
+func (c *RestController) PreviewLevelChange(w http.ResponseWriter, r *http.Request, key string) {
+	var body openapi.PreviewLevelChangeJSONRequestBody
+	var answer openapi.LevelChangePreview
+	c.door(w, r, restDoors["previewLevelChange"], usecase.Input{"key": key}, nil, &body, &answer)
 }
 
 // PreviewModuleReach answers GET /tenant/modules/{module}/reach by the generated mapping.

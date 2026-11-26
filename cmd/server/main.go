@@ -2057,6 +2057,7 @@ func run() error {
 		Levels: postgres.NewLevelRepository(), Authorizer: authorizer, Visibility: authorizer, Hubs: containers,
 		Changes: changes, Audit: auditSink, UnitOfWork: unitOfWork, Clock: clockadapter.System{}, IDs: ids,
 		HLC: hybrid, Text: forms, Floor: schemaLedger, GateMigration: levelsMigration, Options: modules,
+		Settings: postgres.SettingRepository{},
 	}
 	// The workflows' designer, publish and scheme (UC-FLW-02, UC-FLW-04 check 5, UC-FLW-05).
 	workflowDesk := workflowservice.Desk{
@@ -2973,6 +2974,7 @@ func run() error {
 		levelservice.CreateLevel{Registry: levelRegistry}.Descriptor(),
 		levelservice.ChangeLevel{Registry: levelRegistry}.Descriptor(),
 		levelservice.DeleteLevel{Registry: levelRegistry}.Descriptor(),
+		levelservice.PreviewLevelChange{Registry: levelRegistry}.Descriptor(),
 		workflowservice.ListEntryTypes{Registry: entryTypeRegistry}.Descriptor(),
 		workflowservice.CreateEntryType{Registry: entryTypeRegistry}.Descriptor(),
 		workflowservice.ChangeEntryType{Registry: entryTypeRegistry}.Descriptor(),

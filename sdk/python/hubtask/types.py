@@ -2956,6 +2956,11 @@ class LevelChange(TypedDict, total=False):
 
 class LevelList(TypedDict, total=False):
     data: Required[list["Level"]]
+    page: "PageInfo"
+
+class LevelChangePreview(TypedDict, total=False):
+    parents_broken: Required[int]
+    ladders_broken: Required[int]
 
 class EntryType(TypedDict, total=False):
     """A kind of entry a workspace names on one level - a bug, a feature, a purchase, an inventory object - with its icon, its colour and the behaviours of its entries."""

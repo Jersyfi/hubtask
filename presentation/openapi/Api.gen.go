@@ -21222,6 +21222,15 @@ type LevelChange struct {
 	Translations *LevelTranslations `json:"translations,omitempty"`
 }
 
+// LevelChangePreview defines model for LevelChangePreview.
+type LevelChangePreview struct {
+	// LaddersBroken Stored ladders whose levels would no longer stand in rank order.
+	LaddersBroken int `json:"ladders_broken"`
+
+	// ParentsBroken Entries whose parent in another place would no longer rank higher.
+	ParentsBroken int `json:"parents_broken"`
+}
+
 // LevelCreate defines model for LevelCreate.
 type LevelCreate struct {
 	Board      *bool               `json:"board,omitempty"`
@@ -21247,7 +21256,8 @@ type LevelCreate struct {
 // LevelList defines model for LevelList.
 type LevelList struct {
 	// Data At most 30 levels in use; archived ones follow when asked.
-	Data []Level `json:"data"`
+	Data []Level   `json:"data"`
+	Page *PageInfo `json:"page,omitempty"`
 }
 
 // LevelTranslations The name and plural in further languages by BCP 47 tag.
@@ -31468,6 +31478,8 @@ type ListLegalHoldsParams struct {
 type ListLevelsParams struct {
 	HubId           *openapi_types.UUID `form:"hub_id,omitempty" json:"hub_id,omitempty"`
 	IncludeArchived *bool               `form:"include_archived,omitempty" json:"include_archived,omitempty"`
+	Cursor          *Cursor             `form:"cursor,omitempty" json:"cursor,omitempty"`
+	Limit           *int                `form:"limit,omitempty" json:"limit,omitempty"`
 }
 
 // ChangeLevelParams defines parameters for ChangeLevel.
@@ -33393,6 +33405,9 @@ type CreateLevelJSONRequestBody = LevelCreate
 
 // ChangeLevelApplicationMergePatchPlusJSONRequestBody defines body for ChangeLevel for application/merge-patch+json ContentType.
 type ChangeLevelApplicationMergePatchPlusJSONRequestBody = LevelChange
+
+// PreviewLevelChangeJSONRequestBody defines body for PreviewLevelChange for application/json ContentType.
+type PreviewLevelChangeJSONRequestBody = LevelChange
 
 // CreateLinkTypeJSONRequestBody defines body for CreateLinkType for application/json ContentType.
 type CreateLinkTypeJSONRequestBody = LinkTypeCreate
@@ -35990,6 +36005,9 @@ type ServerInterface interface {
 	// ChangeLevel Change a level
 	// (PATCH /levels/{key})
 	ChangeLevel(w http.ResponseWriter, r *http.Request, key string, params ChangeLevelParams)
+	// PreviewLevelChange What a change of rank would break, without writing
+	// (POST /levels/{key}:change-preview)
+	PreviewLevelChange(w http.ResponseWriter, r *http.Request, key string)
 	// ListLinkTypes The workspace's link types
 	// (GET /link-types)
 	ListLinkTypes(w http.ResponseWriter, r *http.Request)
@@ -56656,6 +56674,32 @@ func (siw *ServerInterfaceWrapper) ListLevels(w http.ResponseWriter, r *http.Req
 		return
 	}
 
+	// ------------- Optional query parameter "cursor" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "cursor", r.URL.Query(), &params.Cursor, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "cursor"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "cursor", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "limit" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "limit", r.URL.Query(), &params.Limit, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "limit"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "limit", Err: err})
+		}
+		return
+	}
+
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.ListLevels(w, r, params)
 	}))
@@ -56748,6 +56792,32 @@ func (siw *ServerInterfaceWrapper) ChangeLevel(w http.ResponseWriter, r *http.Re
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.ChangeLevel(w, r, key, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// PreviewLevelChange operation middleware
+func (siw *ServerInterfaceWrapper) PreviewLevelChange(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "key" -------------
+	var key string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "key", r.PathValue("key"), &key, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "key", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.PreviewLevelChange(w, r, key)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -67979,6 +68049,7 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/levels", wrapper.CreateLevel)
 	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/levels/{key}", wrapper.DeleteLevel)
 	m.HandleFunc(http.MethodPatch+" "+options.BaseURL+"/levels/{key}", wrapper.ChangeLevel)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/levels/{key}:change-preview", wrapper.PreviewLevelChange)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/entry-types", wrapper.ListEntryTypes)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/entry-types", wrapper.CreateEntryType)
 	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/entry-types/{key}", wrapper.DeleteEntryType)

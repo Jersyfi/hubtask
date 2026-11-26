@@ -2673,6 +2673,10 @@ class Client:
         """Delete a level nothing names"""
         return self._call("DELETE", "/levels/{key}", {"key": key}, None, {}, None, "none", None, "void")
 
+    def preview_level_change(self, key: str, body: "LevelChange") -> "LevelChangePreview":
+        """What a change of rank would break, without writing"""
+        return self._call("POST", "/levels/{key}:change-preview", {"key": key}, None, {}, body, "json", "application/json", "json")
+
     def list_entry_types(self) -> "EntryTypeList":
         """The workspace's entry types"""
         return self._call("GET", "/entry-types", {}, None, {}, None, "none", None, "json")

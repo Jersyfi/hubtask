@@ -26740,7 +26740,8 @@
         "x-hubtask-rest": "generated",
         "x-hubtask-cli": "level ls",
         "summary": "The workspace's levels in rank order",
-        "description": "Every level of the workspace in its rank order: the three system levels (`task`, `work_package`, `activity`) whether or not the workspace changed them, its own levels, and with `hub_id` that hub's own levels where the caller may read the hub. `rank` is the position among the levels the caller may read, 0 highest. With `include_archived` the archived levels follow. Any member of the workspace reads it.\n",
+        "description": "Every level of the workspace in its rank order: the three system levels (`task`, `work_package`, `activity`) whether or not the workspace changed them, its own levels, and with `hub_id` that hub's own levels where the caller may read the hub. `rank` is the position among the levels the caller may read, 0 highest. With `include_archived` the archived levels follow, a page at a time: a page holds at most `limit` (50 by default), and `page.next_cursor` continues it. The `ETag` is strong and changes with any level the page shows. Any member of the workspace reads it.\n",
+        "x-hubtask-rest-etag": "etag",
         "parameters": [
           {
             "name": "hub_id",
@@ -26757,11 +26758,30 @@
               "type": "boolean",
               "default": false
             }
+          },
+          {
+            "$ref": "#/components/parameters/Cursor"
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100
+            }
           }
         ],
         "responses": {
           "200": {
             "description": "The levels",
+            "headers": {
+              "ETag": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
             "content": {
               "application/json": {
                 "schema": {
@@ -26783,7 +26803,7 @@
         "x-hubtask-rest": "generated",
         "x-hubtask-cli": "level create",
         "summary": "Add a level of the workspace's own, or of a hub's own",
-        "description": "Adds a level of one shape at a position of the workspace's one rank order: above, between or below the levels in use. The key is free among the workspace's levels and entry types and is not a system level's. A level below carries no more than the one above (`levels.shape_order`), and its children rank below it (`levels.rank_order`). At most 30 levels in use per workspace (`levels.workspace_full`; archived ones do not count) and 10 of a hub's own (`levels.hub_full`). The workspace's first level of its own also writes the three system levels. Part of the workflows module. Answers `levels.release_incomplete` until every server of the installation runs this release. Needs STRUCTURE at the workspace; with `hub_id`, at that hub.\n",
+        "description": "Adds a level of one shape at a position of the workspace's one rank order: above, between or below the levels in use. The key is free among the workspace's levels and entry types and is not a system level's. A level below carries no more than the one above (`levels.shape_order`), and its children rank below it (`levels.rank_order`). At most 30 levels in use per workspace (`levels.workspace_full`; archived ones do not count) and 10 of a hub's own (`levels.hub_full`). The workspace's first level of its own also writes the three system levels. Part of the workflows module, and needs its option *Own levels* in use at the hub named, or allowed at the workspace (`module.option_off`). The installation or a plan may allow fewer levels in use (`structure.max_levels`, `levels.bound`). Answers `levels.release_incomplete` until every server of the installation runs this release. Needs STRUCTURE at the workspace; with `hub_id`, at that hub.\n",
         "requestBody": {
           "required": true,
           "content": {
@@ -26831,7 +26851,7 @@
         "x-hubtask-rest": "generated",
         "x-hubtask-cli": "level set",
         "summary": "Change a level",
-        "description": "Changes what is sent. Every level takes a new name, plural, translations, icon and position; a system level moves only among the levels of its shape (`levels.system_rank`), keeps its placement (`levels.fixed`) and is never archived (`levels.system_not_archivable`). A level of the workspace's own also takes its children, standalone, nests and board, and is archived while no ladder names it (`levels.in_ladder`). A move in the rank changes no other level. Needs STRUCTURE where the level is defined.\n",
+        "description": "Changes what is sent. Every level takes a new name, plural, translations, icon and position; a system level moves only among the levels of its shape (`levels.system_rank`), keeps its placement (`levels.fixed`) and is never archived (`levels.system_not_archivable`). A level of the workspace's own also takes its children, standalone, nests and board, and is archived while no ladder names it (`levels.in_ladder`). A move in the rank changes no other level, and is refused `levels.rank_breaks_parents` where an entry's parent in another place would no longer rank higher. A level of the workspace's own needs the workflows option *Own levels* in use where it is defined (`module.option_off`); a system level needs none. Needs STRUCTURE where the level is defined.\n",
         "parameters": [
           {
             "$ref": "#/components/parameters/IfMatch"
@@ -26878,10 +26898,58 @@
         "x-hubtask-rest": "generated",
         "x-hubtask-cli": "level rm",
         "summary": "Delete a level nothing names",
-        "description": "Deletes a level of the workspace's own that no entry (trashed ones included), entry type, ladder or saved view names; otherwise `levels.in_use`, and the level is archived instead. The system levels are never deleted (`levels.system_not_deletable`). A repeated delete answers `levels.not_found`. Part of the workflows module. Needs STRUCTURE where the level is defined.\n",
+        "description": "Deletes a level of the workspace's own that no entry (trashed ones included), entry type, ladder or saved view names; otherwise `levels.in_use`, and the level is archived instead. The system levels are never deleted (`levels.system_not_deletable`). A repeated delete answers `levels.not_found`. Part of the workflows module, and needs its option *Own levels* in use where the level is defined (`module.option_off`). Needs STRUCTURE where the level is defined.\n",
         "responses": {
           "204": {
             "description": "Deleted"
+          },
+          "4XX": {
+            "$ref": "#/components/responses/Problem"
+          }
+        }
+      }
+    },
+    "/levels/{key}:change-preview": {
+      "parameters": [
+        {
+          "name": "key",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9_]{0,49}$"
+          }
+        }
+      ],
+      "post": {
+        "tags": [
+          "structure"
+        ],
+        "operationId": "previewLevelChange",
+        "x-hubtask-rest": "generated",
+        "x-hubtask-cli": "level preview",
+        "summary": "What a change of rank would break, without writing",
+        "description": "Answers, changing nothing, what the change would break: how many entries' parent in another place would no longer rank higher than they do, and how many stored ladders would hold a level above one it lists over it. Refused as `changeLevel` refuses the same change, except for its version and `levels.rank_breaks_parents`. Needs STRUCTURE where the level is defined.\n",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LevelChange"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "What the change would break",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LevelChangePreview"
+                }
+              }
+            }
           },
           "4XX": {
             "$ref": "#/components/responses/Problem"
@@ -55449,6 +55517,28 @@
               "$ref": "#/components/schemas/Level"
             },
             "description": "At most 30 levels in use; archived ones follow when asked."
+          },
+          "page": {
+            "$ref": "#/components/schemas/PageInfo"
+          }
+        }
+      },
+      "LevelChangePreview": {
+        "type": "object",
+        "required": [
+          "parents_broken",
+          "ladders_broken"
+        ],
+        "properties": {
+          "parents_broken": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "Entries whose parent in another place would no longer rank higher."
+          },
+          "ladders_broken": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "Stored ladders whose levels would no longer stand in rank order."
           }
         }
       },

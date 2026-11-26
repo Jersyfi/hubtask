@@ -110,6 +110,7 @@ func Descriptors() []usecase.Descriptor {
 		levelservice.CreateLevel{}.Descriptor(),
 		levelservice.ChangeLevel{}.Descriptor(),
 		levelservice.DeleteLevel{}.Descriptor(),
+		levelservice.PreviewLevelChange{}.Descriptor(),
 		workflowservice.ListEntryTypes{}.Descriptor(),
 		workflowservice.CreateEntryType{}.Descriptor(),
 		workflowservice.ChangeEntryType{}.Descriptor(),
