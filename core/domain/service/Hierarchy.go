@@ -26,6 +26,10 @@ type Hierarchy struct {
 	// accepts as a child. Derived rather than declared, so that inserting a level above the
 	// current root is a change to the data alone.
 	roots map[work.ItemType]bool
+	// ladder and rank are the place's ladder and the workspace's rank (WithLadder); a hierarchy
+	// without them answers by the profiles' topology alone.
+	ladder []work.Level
+	rank   work.RankOrder
 }
 
 // Placement is where an item will sit, once the hierarchy has agreed to it. It carries the derived
@@ -136,18 +140,8 @@ func (h Hierarchy) Place(parent *work.WorkItem, childType work.ItemType) (Placem
 		return Placement{parentPath: work.PathSeparator, Depth: 1}, nil
 	}
 
-	// A trashed or archived parent is a conflict rather than a validation error: the request is
-	// well formed and the state is what makes it impossible, which is the distinction that tells
-	// a client whether changing its own request would help (api-guidelines.md §6, I-W4).
-	if parent.IsTrashed() {
-		return Placement{}, shared.ErrConflict.
-			WithDetail("items.parent_trashed").
-			WithParams(map[string]string{"parent_id": parent.ID.String()})
-	}
-	if parent.IsArchived() {
-		return Placement{}, shared.ErrConflict.
-			WithDetail("items.parent_archived").
-			WithParams(map[string]string{"parent_id": parent.ID.String()})
+	if err := standable(*parent); err != nil {
+		return Placement{}, err
 	}
 
 	above, err := h.Profile(parent.Type)
@@ -197,27 +191,48 @@ func (h Hierarchy) Place(parent *work.WorkItem, childType work.ItemType) (Placem
 // move is the moment that becomes visible.
 func (h Hierarchy) Move(item work.WorkItem, parent *work.WorkItem) (Placement, error) {
 	if parent != nil {
-		if item.ID == parent.ID {
-			return Placement{}, shared.ErrValidation.
-				WithDetail("items.parent_is_self").
-				WithParams(map[string]string{"item_id": item.ID.String()}).
-				WithFields(shared.FieldError{Path: "/target_parent_id", Code: "items.parent_is_self"})
-		}
-		if item.Contains(*parent) {
-			// The move would put the item under one of its own descendants. Refused before anything else
-			// is considered, because every other answer about the result would be about a tree that cannot
-			// exist.
-			return Placement{}, shared.ErrValidation.
-				WithDetail("items.parent_in_own_subtree").
-				WithParams(map[string]string{
-					"item_id": item.ID.String(), "parent_id": parent.ID.String(),
-				}).
-				WithFields(shared.FieldError{
-					Path: "/target_parent_id", Code: "items.parent_in_own_subtree",
-				})
+		if err := intoOwnSubtree(item, *parent); err != nil {
+			return Placement{}, err
 		}
 	}
 	return h.Place(parent, item.Type)
+}
+
+// standable refuses a parent nothing may be placed under. A trashed or archived parent is a
+// conflict rather than a validation error: the request is well formed and the state is what makes
+// it impossible, which tells a client whether changing its own request would help
+// (api-guidelines.md §6, I-W4).
+func standable(parent work.WorkItem) error {
+	if parent.IsTrashed() {
+		return shared.ErrConflict.
+			WithDetail("items.parent_trashed").
+			WithParams(map[string]string{"parent_id": parent.ID.String()})
+	}
+	if parent.IsArchived() {
+		return shared.ErrConflict.
+			WithDetail("items.parent_archived").
+			WithParams(map[string]string{"parent_id": parent.ID.String()})
+	}
+	return nil
+}
+
+// intoOwnSubtree refuses a move under the item itself or one of its descendants, before anything
+// else is considered: a subtree that contains its own ancestor has no path, no depth, and no query
+// that terminates (I-W2).
+func intoOwnSubtree(item, parent work.WorkItem) error {
+	if item.ID == parent.ID {
+		return shared.ErrValidation.
+			WithDetail("items.parent_is_self").
+			WithParams(map[string]string{"item_id": item.ID.String()}).
+			WithFields(shared.FieldError{Path: "/target_parent_id", Code: "items.parent_is_self"})
+	}
+	if item.Contains(parent) {
+		return shared.ErrValidation.
+			WithDetail("items.parent_in_own_subtree").
+			WithParams(map[string]string{"item_id": item.ID.String(), "parent_id": parent.ID.String()}).
+			WithFields(shared.FieldError{Path: "/target_parent_id", Code: "items.parent_in_own_subtree"})
+	}
+	return nil
 }
 
 // ParentPath is the path an item placed here sits under: the separator alone at the top of a collection.

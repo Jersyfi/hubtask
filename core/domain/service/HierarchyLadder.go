@@ -1,0 +1,216 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright (c) 2026 Jérôme Bastian Winkel
+
+package service
+
+import (
+	"slices"
+	"strconv"
+
+	"github.com/Jersyfi/hubtask/core/domain/model/shared"
+	"github.com/Jersyfi/hubtask/core/domain/model/work"
+)
+
+// MaxDepth is how deep an entry may stand in its collection (L-3), the page tree's bound.
+const MaxDepth = 12
+
+// WithLadder answers the hierarchy of one place: where an entry may stand comes from the place's
+// ladder (D-6) and the workspace's rank, what it may carry still from the profiles. The ladder is
+// read whole (work.ReadLadder), so an old value works as the three system levels did.
+func (h Hierarchy) WithLadder(ladder []work.Level, rank work.RankOrder) Hierarchy {
+	h.ladder = work.ReadLadder(ladder)
+	h.rank = rank
+	return h
+}
+
+// Ladder answers the place's ladder, every rung complete.
+func (h Hierarchy) Ladder() []work.Level { return slices.Clone(h.ladder) }
+
+// Rung answers the ladder's rung of a level.
+func (h Hierarchy) Rung(level string) (work.Level, bool) {
+	i := slices.IndexFunc(h.ladder, func(l work.Level) bool { return l.Key == level })
+	if i < 0 {
+		return work.Level{}, false
+	}
+	return h.ladder[i], true
+}
+
+// Standalone reports whether an entry of level may stand without a parent (L-5).
+func (h Hierarchy) Standalone(level string) bool {
+	rung, offered := h.Rung(level)
+	return offered && rung.Standalone
+}
+
+// BoardLevel answers the ladder's level whose entries stand in the columns (L-6).
+func (h Hierarchy) BoardLevel() string {
+	for _, rung := range h.ladder {
+		if rung.Board {
+			return rung.Key
+		}
+	}
+	return work.SystemLevelKey(work.ItemTask)
+}
+
+// DefaultLevel answers the level an entry of shape gets where its door names none (concept §4.2):
+// under a parent the first level the ladder allows there for that shape, without one the
+// ladder's first standalone level of that shape - so an old client's type=TASK lands there.
+func (h Hierarchy) DefaultLevel(parent *work.WorkItem, shape work.ItemType) (string, error) {
+	for _, rung := range h.ladder {
+		if rung.Type != shape {
+			continue
+		}
+		if parent == nil && rung.Standalone {
+			return rung.Key, nil
+		}
+		if parent != nil {
+			if above, offered := h.Rung(parent.EffectiveLevel()); offered &&
+				(slices.Contains(above.Children, rung.Key) || (above.Key == rung.Key && rung.Nests > 0)) {
+				return rung.Key, nil
+			}
+		}
+	}
+	return "", shared.ErrValidation.WithDetail("items.level_required").
+		WithFields(shared.FieldError{Path: "/level", Code: "items.level_required"})
+}
+
+// PlaceOn validates a placement on a level of the place's ladder and derives it (D-6). An empty
+// level takes DefaultLevel. run is how many consecutive ancestors, the parent first, stand on the
+// level already (L-5's nesting). It answers the level the entry stands on.
+func (h Hierarchy) PlaceOn(parent *work.WorkItem, level string, shape work.ItemType, run int) (Placement, string, error) {
+	if _, err := h.Profile(shape); err != nil {
+		return Placement{}, "", err
+	}
+	if level == "" {
+		chosen, err := h.DefaultLevel(parent, shape)
+		if err != nil {
+			return Placement{}, "", err
+		}
+		level = chosen
+	}
+	rung, offered := h.Rung(level)
+	if !offered {
+		return Placement{}, "", levelRefusal("items.level_not_offered", "/level", level)
+	}
+	if rung.Type != shape {
+		return Placement{}, "", levelRefusal("items.level_shape_differs", "/level", level)
+	}
+	if parent == nil {
+		if !rung.Standalone {
+			return Placement{}, "", shared.ErrValidation.WithDetail("items.parent_item_required").
+				WithParams(map[string]string{"item_type": string(shape), "level": level}).
+				WithFields(shared.FieldError{Path: "/parent_id", Code: "items.parent_item_required"})
+		}
+		return Placement{parentPath: work.PathSeparator, Depth: 1}, level, nil
+	}
+	if err := standable(*parent); err != nil {
+		return Placement{}, "", err
+	}
+	if err := h.allowsUnder(parent.EffectiveLevel(), rung, run); err != nil {
+		return Placement{}, "", err
+	}
+	if parent.Depth+1 > MaxDepth {
+		return Placement{}, "", depthExceeded(shape, MaxDepth)
+	}
+	return Placement{ParentID: parent.ID, Depth: parent.Depth + 1, parentPath: parent.Path}, level, nil
+}
+
+// MoveOn re-answers where an existing entry may stand: PlaceOn under the new parent, after the
+// questions only a move asks - not under itself, not into its own subtree, and not under a tree
+// parent while it has a parent in another place (items.parent_has_part_of).
+func (h Hierarchy) MoveOn(item work.WorkItem, parent *work.WorkItem, level string, run int) (Placement, string, error) {
+	if parent != nil {
+		if err := intoOwnSubtree(item, *parent); err != nil {
+			return Placement{}, "", err
+		}
+		if !item.PartOf.IsZero() {
+			return Placement{}, "", shared.ErrConflict.WithDetail("items.parent_has_part_of").
+				WithFields(shared.FieldError{Path: "/target_parent_id", Code: "items.parent_has_part_of"})
+		}
+	}
+	if level == "" {
+		level = item.EffectiveLevel()
+	}
+	return h.PlaceOn(parent, level, item.Type, run)
+}
+
+// LevelChange is what a change of an entry's level is judged against besides the ladder: the
+// levels of its children, and of its parent in another place and its parts for the rank.
+type LevelChange struct {
+	Parent *work.WorkItem
+	// Run is how many consecutive ancestors, the parent first, stand on the level asked for.
+	Run         int
+	ChildLevels []string
+	PartOf      string
+	PartLevels  []string
+}
+
+// ChangeLevel judges moving an entry to another level of the same shape (D-7): the parent allows
+// it, it allows every child's level, it stands alone where it has no parent, and the rank holds
+// both ways against its parent in another place and its parts (links.part_of_level).
+func (h Hierarchy) ChangeLevel(item work.WorkItem, to string, change LevelChange) error {
+	rung, offered := h.Rung(to)
+	if !offered {
+		return levelRefusal("items.level_not_offered", "/level", to)
+	}
+	if rung.Type != item.Type {
+		return levelRefusal("items.level_shape_differs", "/level", to)
+	}
+	if change.Parent == nil {
+		if !rung.Standalone {
+			return shared.ErrValidation.WithDetail("items.parent_item_required").
+				WithParams(map[string]string{"item_type": string(item.Type), "level": to}).
+				WithFields(shared.FieldError{Path: "/level", Code: "items.parent_item_required"})
+		}
+	} else if err := h.allowsUnder(change.Parent.EffectiveLevel(), rung, change.Run); err != nil {
+		return err
+	}
+	for _, child := range change.ChildLevels {
+		if child == to && rung.Nests > 0 {
+			continue
+		}
+		if !slices.Contains(rung.Children, child) {
+			return shared.ErrValidation.WithDetail("items.level_refuses_children").
+				WithParams(map[string]string{"level": to, "child_level": child}).
+				WithFields(shared.FieldError{Path: "/level", Code: "items.level_refuses_children"})
+		}
+	}
+	return work.RankHolds(to, change.PartOf, change.PartLevels, h.rankOrder())
+}
+
+func (h Hierarchy) rankOrder() work.RankOrder {
+	if len(h.rank.Levels()) == 0 {
+		return work.NewRankOrder(nil)
+	}
+	return h.rank
+}
+
+// allowsUnder answers whether an entry on rung may stand directly under an entry on parentLevel:
+// a child the parent's rung names (L-4), or its own level where the rung nests deep enough (L-5).
+func (h Hierarchy) allowsUnder(parentLevel string, rung work.Level, run int) error {
+	above, offered := h.Rung(parentLevel)
+	if !offered {
+		return levelRefusal("items.level_hidden", "/parent_id", parentLevel)
+	}
+	if above.Key == rung.Key {
+		if run >= rung.Nests || rung.Nests == 0 {
+			return shared.ErrValidation.WithDetail("items.nesting_too_deep").
+				WithParams(map[string]string{"level": rung.Key, "maximum": strconv.Itoa(rung.Nests)}).
+				WithFields(shared.FieldError{Path: "/parent_id", Code: "items.nesting_too_deep"})
+		}
+		return nil
+	}
+	if !slices.Contains(above.Children, rung.Key) {
+		return shared.ErrValidation.WithDetail("items.parent_type_invalid").
+			WithParams(map[string]string{
+				"item_type": string(rung.Type), "parent_type": string(above.Type),
+				"level": rung.Key, "parent_level": above.Key,
+			}).
+			WithFields(shared.FieldError{Path: "/parent_id", Code: "items.parent_type_invalid"})
+	}
+	return nil
+}
+
+func levelRefusal(code, path, level string) error {
+	return shared.ErrValidation.WithDetail(code).WithParams(map[string]string{"level": level}).
+		WithFields(shared.FieldError{Path: path, Code: code, Params: map[string]string{"level": level}})
+}

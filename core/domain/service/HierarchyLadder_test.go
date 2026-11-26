@@ -1,0 +1,171 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright (c) 2026 Jérôme Bastian Winkel
+
+package service
+
+import (
+	"testing"
+
+	"github.com/Jersyfi/hubtask/core/domain/model/shared"
+	"github.com/Jersyfi/hubtask/core/domain/model/work"
+)
+
+// ladderRank is a workspace with an epic and a feature of its own above the system task, and a
+// phase of its own between the task and the work package.
+func ladderRank() work.RankOrder {
+	return work.NewRankOrder(append(work.SystemLevels(),
+		work.LevelDefinition{Key: "epic", Shape: work.ItemTask, Rank: "Z0"},
+		work.LevelDefinition{Key: "feature", Shape: work.ItemTask, Rank: "Z5"},
+		work.LevelDefinition{Key: "phase", Shape: work.ItemWorkPackage, Rank: "a2"},
+	))
+}
+
+// agileLadder: epic → feature → story (the task) → activity; a story may stand alone (decision
+// #1627's skipping: an activity directly under a story).
+func agileLadder(t *testing.T) Hierarchy {
+	t.Helper()
+	return hierarchyOf(t, systemProfiles()).WithLadder([]work.Level{
+		{Type: work.ItemTask, Key: "epic", Children: []string{"feature"}, Standalone: true},
+		{Type: work.ItemTask, Key: "feature", Children: []string{"task"}},
+		{Type: work.ItemTask, Key: "task", Children: []string{"activity"}, Standalone: true, Board: true},
+		{Type: work.ItemActivity, Key: "activity"},
+	}, ladderRank())
+}
+
+// classicLadder: a task, a phase that nests twice and may stand alone, and the work package.
+func classicLadder(t *testing.T) Hierarchy {
+	t.Helper()
+	return hierarchyOf(t, systemProfiles()).WithLadder([]work.Level{
+		{Type: work.ItemTask, Key: "task", Children: []string{"phase", "work_package"}, Standalone: true, Board: true},
+		{Type: work.ItemWorkPackage, Key: "phase", Children: []string{"work_package"}, Nests: 2, Standalone: true},
+		{Type: work.ItemWorkPackage, Key: "work_package"},
+	}, ladderRank())
+}
+
+func on(id string, shape work.ItemType, level string, depth int) *work.WorkItem {
+	itemID := shared.MustParseID("0192f000-0000-7000-8000-" + id)
+	return &work.WorkItem{ID: itemID, Type: shape, Level: level, Path: work.RootPath(itemID), Depth: depth}
+}
+
+// D-6: where an entry may stand on a ladder, each refusal with its code.
+func TestALadderDecidesWhereAnEntryStands(t *testing.T) {
+	epic := on("000000000201", work.ItemTask, "epic", 1)
+	feature := on("000000000202", work.ItemTask, "feature", 2)
+	story := on("000000000203", work.ItemTask, "", 3)
+	phase := on("000000000204", work.ItemWorkPackage, "phase", 2)
+	deep := on("000000000205", work.ItemTask, "", MaxDepth)
+	cases := []struct {
+		name   string
+		h      Hierarchy
+		parent *work.WorkItem
+		level  string
+		shape  work.ItemType
+		run    int
+		want   string
+		landed string
+	}{
+		{"an epic alone", agileLadder(t), nil, "epic", work.ItemTask, 0, "", "epic"},
+		{"a feature under an epic", agileLadder(t), epic, "feature", work.ItemTask, 0, "", "feature"},
+		{"a story under a feature", agileLadder(t), feature, "task", work.ItemTask, 0, "", "task"},
+		{"a story without a feature", agileLadder(t), nil, "task", work.ItemTask, 0, "", "task"},
+		{"an activity directly under a story", agileLadder(t), story, "activity", work.ItemActivity, 0, "", "activity"},
+		{"a feature alone", agileLadder(t), nil, "feature", work.ItemTask, 0, "items.parent_item_required", ""},
+		{"a story under an epic, skipping what the epic does not allow", agileLadder(t), epic, "task", work.ItemTask, 0, "items.parent_type_invalid", ""},
+		{"a level the ladder does not offer", agileLadder(t), nil, "phase", work.ItemWorkPackage, 0, "items.level_not_offered", ""},
+		{"a level of another shape", agileLadder(t), nil, "epic", work.ItemActivity, 0, "items.level_shape_differs", ""},
+		{"an epic under an epic", agileLadder(t), epic, "epic", work.ItemTask, 1, "items.nesting_too_deep", ""},
+		{"depth twelve allowed", agileLadder(t), on("000000000206", work.ItemTask, "", MaxDepth-1), "activity", work.ItemActivity, 0, "", "activity"},
+		{"depth thirteen refused", agileLadder(t), deep, "activity", work.ItemActivity, 0, "items.depth_exceeded", ""},
+		{"a standalone part", classicLadder(t), nil, "phase", work.ItemWorkPackage, 0, "", "phase"},
+		{"a phase one deep in a phase", classicLadder(t), phase, "phase", work.ItemWorkPackage, 1, "", "phase"},
+		{"a phase two deep in phases", classicLadder(t), phase, "phase", work.ItemWorkPackage, 2, "items.nesting_too_deep", ""},
+		{"an old client's type=TASK lands on the first standalone TASK level", agileLadder(t), nil, "", work.ItemTask, 0, "", "epic"},
+		{"under a parent, the first level allowed there", agileLadder(t), feature, "", work.ItemTask, 0, "", "task"},
+		{"no level takes the shape", agileLadder(t), nil, "", work.ItemWorkPackage, 0, "items.level_required", ""},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			placed, landed, err := tc.h.PlaceOn(tc.parent, tc.level, tc.shape, tc.run)
+			if tc.want != "" {
+				if got := shared.AsError(err); got == nil || got.DetailCode != tc.want {
+					t.Fatalf("answered %v, want %s", err, tc.want)
+				}
+				return
+			}
+			if err != nil {
+				t.Fatalf("refused: %v", err)
+			}
+			if landed != tc.landed {
+				t.Errorf("landed on %s, want %s", landed, tc.landed)
+			}
+			if tc.parent != nil && placed.Depth != tc.parent.Depth+1 {
+				t.Errorf("depth %d under a parent at %d", placed.Depth, tc.parent.Depth)
+			}
+		})
+	}
+}
+
+// A ladder read from an old value keeps today's placement: a work package needs a task, an activity
+// may stand under either.
+func TestAnOldValueKeepsTodaysPlacement(t *testing.T) {
+	h := hierarchyOf(t, systemProfiles()).WithLadder([]work.Level{
+		{Type: work.ItemTask}, {Type: work.ItemWorkPackage}, {Type: work.ItemActivity},
+	}, work.NewRankOrder(nil))
+	if _, _, err := h.PlaceOn(nil, "", work.ItemWorkPackage, 0); err == nil {
+		t.Error("a work package stood alone")
+	}
+	if _, landed, err := h.PlaceOn(taskItem(), "", work.ItemActivity, 0); err != nil || landed != "activity" {
+		t.Errorf("an activity under a task: %s, %v", landed, err)
+	}
+	if h.BoardLevel() != "task" || !h.Standalone("task") {
+		t.Errorf("the board stands on %s", h.BoardLevel())
+	}
+}
+
+// A move under a tree parent is refused while the entry has a parent in another place.
+func TestAnEntryWithAParentInAnotherPlaceTakesNoTreeParent(t *testing.T) {
+	item := *on("000000000207", work.ItemTask, "", 1)
+	item.PartOf = shared.MustParseID("0192f000-0000-7000-8000-000000000299")
+	_, _, err := agileLadder(t).MoveOn(item, on("000000000202", work.ItemTask, "feature", 2), "", 0)
+	if got := shared.AsError(err); got == nil || got.DetailCode != "items.parent_has_part_of" {
+		t.Errorf("answered %v", err)
+	}
+}
+
+// D-7: a change of level, each refusal with its code; parent, children and type are the caller's
+// and stay.
+func TestAChangeOfLevelHoldsTheLadderAndTheRank(t *testing.T) {
+	story := *on("000000000208", work.ItemTask, "", 3)
+	epic := on("000000000201", work.ItemTask, "epic", 1)
+	feature := on("000000000202", work.ItemTask, "feature", 2)
+	cases := []struct {
+		name   string
+		to     string
+		change LevelChange
+		want   string
+	}{
+		{"a story becomes a feature under an epic", "feature", LevelChange{Parent: epic}, ""},
+		{"to a level of another shape", "activity", LevelChange{}, "items.level_shape_differs"},
+		{"to a level the ladder does not offer", "phase", LevelChange{}, "items.level_not_offered"},
+		{"the parent does not allow it", "epic", LevelChange{Parent: feature}, "items.parent_type_invalid"},
+		{"a feature cannot stand alone", "feature", LevelChange{}, "items.parent_item_required"},
+		{"its children are not allowed below", "epic", LevelChange{ChildLevels: []string{"activity"}}, "items.level_refuses_children"},
+		{"the parent in another place must rank above", "epic", LevelChange{PartOf: "feature"}, "links.part_of_level"},
+		{"every part must rank below", "task", LevelChange{PartLevels: []string{"feature"}}, "links.part_of_level"},
+		{"the rank holds both ways", "feature", LevelChange{Parent: epic, PartOf: "epic", PartLevels: []string{"task"}}, ""},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			err := agileLadder(t).ChangeLevel(story, tc.to, tc.change)
+			if tc.want == "" {
+				if err != nil {
+					t.Fatalf("refused: %v", err)
+				}
+				return
+			}
+			if got := shared.AsError(err); got == nil || got.DetailCode != tc.want {
+				t.Errorf("answered %v, want %s", err, tc.want)
+			}
+		})
+	}
+}
