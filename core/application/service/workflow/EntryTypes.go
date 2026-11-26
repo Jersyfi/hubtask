@@ -186,8 +186,9 @@ func (r Registry) visible(ctx context.Context, actor appshared.ActorContext, reg
 }
 
 // record writes the change for offline clients and the evidence, in the write's transaction. A
-// type is workspace-wide, so its change names no container (offline-sync.md §3.1). The name is a
-// person's words and goes to the trail as a fingerprint (rule 10).
+// workspace's type names no container (offline-sync.md §3.1); a hub's own type names its hub, so
+// only the hub's readers receive it. The name is a person's words and goes to the trail as a
+// fingerprint (rule 10).
 func (r Registry) record(
 	ctx context.Context, actor appshared.ActorContext, entryType domain.EntryType, op changelog.Operation,
 	action audit.Action, changes []domain.FieldChange, now time.Time,
