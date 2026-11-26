@@ -53,7 +53,7 @@ Never two full verification runs at once; nothing runs beside `make gate-selftes
 | Stage | State | Commits | Notes |
 |---|---|---|---|
 | S0 Inventory and specification | closed (checkpoint green, review fixed) | `3dc702dc9`, `9dd947db1`, `3f5595f74`, `8bc7ddb8c`, `fb32d5a88`, `0fc0a2249`, `bcd9d57dc`; the review's fixes `99f4b5c24` to `e6fe6bc9b` and this row's commit | "Before" captures skipped by the steering session, because the mockups and the e2e walks carry the comparison; `make gate-docs` and `make check` green; three findings F-1 to F-3 |
-| S1 Server: levels and hierarchy | in progress (handed over) | `3167abadf`, `a1c2b7649`, `3b1ccbf92`, `bc0284822`, `d2d5f1225`, `b7de71c51`, `421998b4e`, `e592ba9ec`, `b1dce10a1`, `4d82eb9b6` and the two notes commits | **Done:** migrations 0451-0457 with `db/schema.sql` (and `wi_due_open_idx`) and their migration test; level, `work_item.level`/`part_of_id`, `entry_type.level_key` in backup export/import and the archive record; the release gate (port `CompatibilityFloor`, `db.LevelsMigration`, the migrator's floor for a new installation, `dbtest.Migrate` = `cmd/migrate up` alone, `versioning-release.md` §4); domain D-1, D-2, D-8, D-10, D-11 with table tests; the level repository and `ListLevels`, `CreateLevel`, `ChangeLevel`, `DeleteLevel` through REST, MCP and `hubctl` (contract `/levels`, `/levels/{key}`); the S1 codes of contract §14 in both locales; the walk kind `level` and `case 'level':` in `live.ts`. **Next step, in this order:** (1) the option gate (application §3.2): `module.Option` with *Own levels* (D-13, D-14), `Descriptor.Option`, `usecase.Field.Option`, `placeOf`, closed lookups, the architecture test; then attach `workflows.own_levels` to `CreateLevel`, `DeleteLevel` and to `ChangeLevel` of an own level (today `CreateLevel` and `DeleteLevel` carry only `Module: WORKFLOWS`, `ChangeLevel` no gate); (2) `previewLevelChange` and `levels.rank_breaks_parents` (`CountPartsBrokenByRank`, `ListLadders`); the list's `Cursor`/`Limit` over archived levels; the ETag of the list; `levels.bound` from `structure.max_levels` (the `Registry.Bound` field is wired to nothing yet); (3) D-3, D-4, D-5 (the ladder in `StructureSettings`, C-3), D-6, D-7 (`Hierarchy` with `Ladders.For`, replacing the six `hierarchy()` copies), D-9 (board level), D-12 (roll-up); (4) `changeEntryLevel`, `setEntryPartOf`/`clearEntryPartOf`/`listEntryParts`, `createWorkItem.level`/`part_of_id`, `moveWorkItem.target_level`, bulk, progress, `ClearPartsOfPurged`, the board level in two steps, `moveContainer` `levels.hub_bound`; `createEntryType` refusing a level's key and `level_key`; (5) OData `LevelKey`/`PartOfId`, the configuration document's `levels` section, the doors test, the load seed and the measurements, the documents of the S1 row, the end gates. |
+| S1 Server: levels and hierarchy | in progress (handed over) | `3167abadf`, `a1c2b7649`, `3b1ccbf92`, `bc0284822`, `d2d5f1225`, `b7de71c51`, `421998b4e`, `e592ba9ec`, `b1dce10a1`, `4d82eb9b6`, `2fa0c6ece`, `75e9999ad`, `5e6964ec2`, `7e6e3d59a`, `b84cb93ba`, `a30face1e`, `45720e3fa` and the notes commits | **Done:** migrations 0451-0457 with `db/schema.sql` (and `wi_due_open_idx`) and their migration test; level, `work_item.level`/`part_of_id`, `entry_type.level_key` in backup export/import and the archive record; the release gate (port `CompatibilityFloor`, `db.LevelsMigration`, the migrator's floor for a new installation, `dbtest.Migrate` = `cmd/migrate up` alone, `versioning-release.md` §4); domain D-1, D-2, D-8, D-10, D-11 with table tests; the level repository and `ListLevels`, `CreateLevel`, `ChangeLevel`, `DeleteLevel` through REST, MCP and `hubctl` (contract `/levels`, `/levels/{key}`); the S1 codes of contract §14 in both locales; the walk kind `level` and `case 'level':` in `live.ts`. the option gate (application §3.2): `module.Option` with *Own levels* alone in the catalogue, `ResolveOption` (D-13, D-14 for that option), `Descriptor.Option`, `Descriptor.JudgedAtWorkspace`, `usecase.Field.Option`, the gate's `placeOf` to hub and collection with every option lookup that cannot resolve closed, the object map with `sprint_id`, `approval_id` (to their collection), `release_id`, `dashboard_id`, the architecture test `test/architecture/optiongate_test.go`, `setting/ModuleGate_test.go`; *Own levels* on `CreateLevel` (gate), `DeleteLevel` and `ChangeLevel` of an own level (use case, at the level's hub); `previewLevelChange`, `levels.rank_breaks_parents` (`CountPartsBrokenByRank`, `ListLadders`), the list's cursor, limit and ETag, `levels.bound` from `structure.max_levels`. **Next step, in this order:** (1) D-3, D-4, D-5 (the ladder in `StructureSettings`, C-3), D-6, D-7 (`Hierarchy` with `Ladders.For`, replacing the six `hierarchy()` copies), D-9 (board level), D-12 (roll-up); `structure.max_ladder` with the ladder it bounds; *Own levels* on a ladder naming an own level (`SetWorkspaceStructure`, `SetContainerStructure`); (2) `changeEntryLevel`, `setEntryPartOf`/`clearEntryPartOf`/`listEntryParts`, `createWorkItem.level`/`part_of_id`, `moveWorkItem.target_level`, bulk, progress, `ClearPartsOfPurged`, the board level in two steps, `moveContainer` `levels.hub_bound`; `createEntryType` refusing a level's key and `level_key`; (3) OData `LevelKey`/`PartOfId`, the configuration document's `levels` section, the doors test, the load seed and the measurements (`gated_call`, `parts_broken_by_rank`, `level_in_use` among them), the documents of the S1 row, the end gates. |
 | S2 Server: views and grouping | open | | |
 | S3 Server: products and options | open | | |
 | S4 Server: the base | open | | also closes F-2 and F-3 (choice 8): a trash with restore for goals, dashboards, sprints, releases and time records by an additive, rolling-safe migration; their history shown from the audit trail of the object where no versions exist |
@@ -150,6 +150,19 @@ Premises of the concept or specification the code proved false, and how the buil
     migrator raises to its newest migration, so it asserts at least 442, and
     `TestAnUpgradeKeepsTheFloorItsMigrationsSet` asserts exactly 442 after an upgrade from 0450.
 
+18. *`#/components/parameters/Limit`* (contract §2) does not exist: `listLevels` declares `limit` inline,
+    1 to 100, as the other lists do.
+19. *Every gated operation declares an input the gate resolves, or says why not* (application §3.2): 134
+    of 347 gated descriptors declared neither. Each now carries `JudgedAtWorkspace` with its reason; most
+    are the workspace's own or a person's own, and some name an object the gate does not locate (a
+    comment, a time record, a link, a baseline, a portfolio, an asset relation, run, hold, campaign,
+    group or connector, an entry type or workflow by its key), judged at the workspace as before. When
+    S3 attaches an option to one of them, its object joins the map.
+20. *The installation's document has fixed areas* (`admin/InstanceValues.go`): `structure.max_levels` is
+    resolved from the installation's and the plan's stored rows, and nothing writes it through
+    `PUT /admin/settings` or a plan's settings yet; that write joins S3's change of the same document
+    (`InstanceSettings.module` taking option keys).
+
 ## Choices made
 
 **Stage S0:**
@@ -204,6 +217,32 @@ Premises of the concept or specification the code proved false, and how the buil
     reason beside the others.
 13. *`ListLevels` without `hub_id` answers the workspace's levels only*; with `hub_id`, that
     hub's own as well where the caller may read it (contract §2 read so).
+
+14. *The option catalogue holds *Own levels* alone in S1*, in the form S3 extends: `module.Option{Module,
+    Key, Standard, Collection}`, `Definition()` (CHOICE `ON`/`AVAILABLE`/`OFF` at installation, plan,
+    workspace and hub, the collection where marked), `ResolveOption`, the gate judging an option at a
+    hub or a collection. S3 adds the other options, `Needs`, the flag options' levels, `setModuleOption`
+    and its screens, the backfill. Its words: the name `app.products.workflows.own_levels` (the
+    `app.products.*` family of `clients.md` §4), the choices `app.instance.choice.module.workflows.own_levels.*`.
+15. *`ChangeLevel` and `DeleteLevel` ask for *Own levels* in the use case* (port `level.Options`, served by
+    `setting.Modules.RequireOption`) at the level's own hub, since their input names the level by its key,
+    which the gate does not locate. `CreateLevel` and `DeleteLevel` carry `Descriptor.Option`; `ChangeLevel`
+    carries none, as a system level's names, icon and position need no option.
+16. *The gate's object map answers the container an object is in*: a sprint and an approval their
+    collection, a release and a dashboard their hub. `view_id` and `timesheet_id` are not in it: no gated
+    operation names a view, and a timesheet is named by its week.
+17. *The levels list pages in memory* over the workspace's rows, which every write reads whole already
+    (at most 30 in use plus the archived): an opaque cursor of rank key and id, unsigned as
+    `listMyApprovals`'s; 50 a page by default, at most 100; the ETag a SHA-256 over the page's levels (id,
+    key, version, position, archived) and the next cursor, carried to the header as the output member
+    `etag` (`x-hubtask-rest-etag: etag`) and absent from the body.
+18. *`structure.max_levels` alone*: at least the three system levels, at most and by default 30, a plan
+    only lowering. `structure.max_ladder` comes with the ladder it bounds (next step 1).
+19. *`previewLevelChange` counts the ladders the change breaks*, not those broken before it; a stored
+    rung without a key reads as its shape's system level. `changeLevel` refuses
+    `levels.rank_breaks_parents` only, as the contract says, never a ladder.
+20. *`CountPartsBrokenByRank` binds each pair as one text* `type:level>type:level` (premise 14's
+    analyser), a system level under both spellings, empty and its key.
 
 ## Reviews
 
