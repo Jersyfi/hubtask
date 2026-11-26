@@ -52,8 +52,8 @@ Never two full verification runs at once; nothing runs beside `make gate-selftes
 
 | Stage | State | Commits | Notes |
 |---|---|---|---|
-| S0 Inventory and specification | done (worker) | `3dc702dc9`, `9dd947db1`, `3f5595f74`, `8bc7ddb8c`, `fb32d5a88`, `0fc0a2249`, `bcd9d57dc`; the review's fixes `99f4b5c24` to `e6fe6bc9b` and this row's commit | "Before" captures skipped by the steering session, because the mockups and the e2e walks carry the comparison; `make gate-docs` and `make check` green; three findings F-1 to F-3 |
-| S1 Server: levels and hierarchy | open | | |
+| S0 Inventory and specification | closed (checkpoint green, review fixed) | `3dc702dc9`, `9dd947db1`, `3f5595f74`, `8bc7ddb8c`, `fb32d5a88`, `0fc0a2249`, `bcd9d57dc`; the review's fixes `99f4b5c24` to `e6fe6bc9b` and this row's commit | "Before" captures skipped by the steering session, because the mockups and the e2e walks carry the comparison; `make gate-docs` and `make check` green; three findings F-1 to F-3 |
+| S1 Server: levels and hierarchy | in progress | | |
 | S2 Server: views and grouping | open | | |
 | S3 Server: products and options | open | | |
 | S4 Server: the base | open | | also closes F-2 and F-3 (choice 8): a trash with restore for goals, dashboards, sprints, releases and time records by an additive, rolling-safe migration; their history shown from the audit trail of the object where no versions exist |
