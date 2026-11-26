@@ -161,3 +161,35 @@ func TestAHubsLevelStaysInItsHub(t *testing.T) {
 		t.Errorf("the hub's own ladder was refused: %v", err)
 	}
 }
+
+// The hierarchy factory reads the collection's ladder in force and the workspace's rank: an epic
+// of the workspace's own carries the board and takes an old client's type=TASK (UC-WRK-47 check 10,
+// the domain half); without a collection it answers the profiles alone.
+func TestTheFactoryReadsTheCollectionsLadder(t *testing.T) {
+	h, _ := ladderHarness(t, LadderGate{})
+	resolver := h.set.Structure
+	resolver.Levels = levelRows{rows: append(domain.SystemLevels(),
+		domain.LevelDefinition{Key: "epic", Shape: domain.ItemTask, Rank: "Z0", Children: []string{"task"}, Standalone: true, Board: true})}
+	collection := h.containers.stored[collectionID]
+	collection.Structure.Values.Levels = []domain.Level{
+		{Type: domain.ItemTask, Key: "epic", Children: []string{"task"}, Standalone: true, Board: true},
+		{Type: domain.ItemTask, Key: "task", Children: []string{}},
+	}
+	h.containers.stored[collectionID] = collection
+
+	ladders := Ladders{Profiles: &profiles{rows: seededProfiles()}, Structure: resolver}
+	hierarchy, err := ladders.For(context.Background(), collection)
+	if err != nil {
+		t.Fatalf("the factory failed: %v", err)
+	}
+	if hierarchy.BoardLevel() != "epic" {
+		t.Errorf("the board stands on %s", hierarchy.BoardLevel())
+	}
+	if _, level, err := hierarchy.PlaceOn(nil, "", domain.ItemTask, 0); err != nil || level != "epic" {
+		t.Errorf("type=TASK landed on %s: %v", level, err)
+	}
+	plain, err := ladders.For(context.Background(), domain.Container{})
+	if err != nil || len(plain.Ladder()) != 0 {
+		t.Errorf("without a collection the factory read a ladder %v: %v", plain.Ladder(), err)
+	}
+}

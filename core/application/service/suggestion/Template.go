@@ -7,6 +7,7 @@ import (
 	"context"
 	"strings"
 
+	workservice "github.com/Jersyfi/hubtask/core/application/service/work"
 	appshared "github.com/Jersyfi/hubtask/core/application/shared"
 	"github.com/Jersyfi/hubtask/core/application/usecase"
 	"github.com/Jersyfi/hubtask/core/domain/model/integration"
@@ -177,15 +178,7 @@ func (s CatalogueSources) templateMaterial(
 // system defaults, as everywhere the hierarchy is built - a narrowing that took a task's children
 // away must not thereby promote the work package.
 func (s CatalogueSources) hierarchy(ctx context.Context) (service.Hierarchy, error) {
-	rows, err := s.Profiles.List(ctx)
-	if err != nil {
-		return service.Hierarchy{}, err
-	}
-	system, err := s.Profiles.ListSystem(ctx)
-	if err != nil {
-		return service.Hierarchy{}, err
-	}
-	return service.NewHierarchy(rows, system)
+	return workservice.Ladders{Profiles: s.Profiles}.For(ctx, work.Container{})
 }
 
 // maxProposedTemplateNodes bounds a draft. The prompt asks for twenty at most; this is what

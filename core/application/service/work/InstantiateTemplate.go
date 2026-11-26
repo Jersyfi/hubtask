@@ -173,15 +173,7 @@ func (h InstantiateTemplate) stamp(
 ) (InstantiationResult, error) {
 	w := h.Writer
 
-	rows, err := w.Profiles.List(ctx)
-	if err != nil {
-		return InstantiationResult{}, err
-	}
-	system, err := w.Profiles.ListSystem(ctx)
-	if err != nil {
-		return InstantiationResult{}, err
-	}
-	hierarchy, err := service.NewHierarchy(rows, system)
+	hierarchy, err := Ladders{Profiles: w.Profiles}.For(ctx, domain.Container{})
 	if err != nil {
 		return InstantiationResult{}, err
 	}

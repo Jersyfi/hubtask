@@ -1135,15 +1135,7 @@ func (h DuplicateWorkItem) recordAudit(
 // hierarchy builds the rules in force, the same way CreateWorkItem and MoveWorkItem do and for the
 // same reason: read off a narrowed set alone, the topology comes out wrong (NewHierarchy).
 func (h DuplicateWorkItem) hierarchy(ctx context.Context) (service.Hierarchy, error) {
-	inForce, err := h.Profiles.List(ctx)
-	if err != nil {
-		return service.Hierarchy{}, err
-	}
-	system, err := h.Profiles.ListSystem(ctx)
-	if err != nil {
-		return service.Hierarchy{}, err
-	}
-	return service.NewHierarchy(inForce, system)
+	return Ladders{Profiles: h.Profiles}.For(ctx, domain.Container{})
 }
 
 // Descriptor is the catalogue entry. Registering it is what makes the use case reachable through

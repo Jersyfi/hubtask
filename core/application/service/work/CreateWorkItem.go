@@ -765,15 +765,7 @@ func languageOr(stated, fallback string) string {
 // sit directly under a collection" comes out wrong, and a tenant that took a task's children away
 // would find work packages allowed at the top level.
 func (h CreateWorkItem) hierarchy(ctx context.Context) (service.Hierarchy, error) {
-	inForce, err := h.Profiles.List(ctx)
-	if err != nil {
-		return service.Hierarchy{}, err
-	}
-	system, err := h.Profiles.ListSystem(ctx)
-	if err != nil {
-		return service.Hierarchy{}, err
-	}
-	return service.NewHierarchy(inForce, system)
+	return Ladders{Profiles: h.Profiles}.For(ctx, domain.Container{})
 }
 
 // parentOf reads the item the new one will sit under, or nil when it will sit under the

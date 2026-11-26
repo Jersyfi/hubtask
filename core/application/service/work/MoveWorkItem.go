@@ -788,15 +788,7 @@ func (w PlacementWriter) recordActivity(
 // hierarchy builds the rules in force, the same way CreateWorkItem does and for the same reason: read off a
 // narrowed set alone, the topology comes out wrong (NewHierarchy).
 func (w PlacementWriter) hierarchy(ctx context.Context) (service.Hierarchy, error) {
-	inForce, err := w.Profiles.List(ctx)
-	if err != nil {
-		return service.Hierarchy{}, err
-	}
-	system, err := w.Profiles.ListSystem(ctx)
-	if err != nil {
-		return service.Hierarchy{}, err
-	}
-	return service.NewHierarchy(inForce, system)
+	return Ladders{Profiles: w.Profiles}.For(ctx, domain.Container{})
 }
 
 func (w PlacementWriter) findItem(ctx context.Context, id shared.ID) (domain.WorkItem, error) {
