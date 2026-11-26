@@ -72,10 +72,9 @@ func TestTheMigrationRunsAgainstAnExistingDatabase(t *testing.T) {
 	}
 }
 
-// The migrator the image ships is a different program from the goose binary this harness uses to
-// prepare the database, and it is the one a self-hoster and every Kubernetes rollout run. It has
-// to agree with the harness about what "migrated" means - and it has to be safe to run against a
-// database that is already there, because a pre-upgrade hook runs on every deploy.
+// The migrator the image ships is the program the harness prepares the shared database with, as a
+// self-hoster's first run and every Kubernetes rollout do. Run again, it has to apply nothing - a
+// pre-upgrade hook runs on every deploy against a database that is already there.
 func TestTheShippedMigratorAppliesNothingToAMigratedDatabase(t *testing.T) {
 	ctx := context.Background()
 	db := dbtest.Start(t)

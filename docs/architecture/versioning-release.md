@@ -174,6 +174,22 @@ a step that moves its writers lands one release before the drop:
   so the two releases side by side still number in commit order. No schema object changed, so the
   floor stayed.
 
+* *The levels' release gate* (UC-WRK-47, UC-WRK-48; due in the release after the levels). The
+  levels' release (migrations 0451-0457, the file `*_level.sql` naming the gate) writes a level of
+  the workspace's own, a `TASK` level under a `TASK` level, a standalone `WORK_PACKAGE` level and a
+  parent in another place only once the floor has reached 0451; until then those writes are refused
+  `levels.release_incomplete`, because a binary of the release before reads such a row wrongly. The
+  following release's first migration runs the levels release's backfills again - each
+  idempotent - and replaces the floor with 0451; from then on no binary below the levels release
+  starts. A later release drops `wi_board_bucket_idx` and `wi_board_status_idx` once no binary
+  reads the board by `parent_id IS NULL`.
+
+**A new installation starts at its newest migration.** On a database with no migration before the
+run, no older binary can exist, so `cmd/migrate up` replaces the floor with the newest migration it
+applied, with 0344's statement, never lowering it (`TestANewInstallationStartsAtItsNewestMigration`).
+A gate like the levels' is open there from the first start. An existing installation keeps the floor
+its migrations set (`TestAnUpgradeKeepsTheFloorItsMigrationsSet`).
+
 **A contract step raises the compatibility floor.** The migration that drops what an older binary
 names also replaces `schema_compatibility_floor()` (migration 0344) with the number of the first
 migration of the release that stopped naming it — never with a lower one. A binary whose newest

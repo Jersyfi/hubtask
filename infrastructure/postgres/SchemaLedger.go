@@ -77,3 +77,14 @@ func (l SchemaLedger) Floor(ctx context.Context) (int64, error) {
 	}
 	return floor, nil
 }
+
+// Reached answers whether the compatibility floor is at or above migration (the release gate).
+func (l SchemaLedger) Reached(ctx context.Context, migration int64) (bool, error) {
+	floor, err := l.Floor(ctx)
+	if err != nil {
+		return false, err
+	}
+	return floor >= migration, nil
+}
+
+var _ persistence.CompatibilityFloor = SchemaLedger{}

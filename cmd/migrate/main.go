@@ -259,6 +259,11 @@ func up(ctx context.Context, pool, guarded *sql.DB, files fs.FS, pause time.Dura
 	if err != nil {
 		return fmt.Errorf("reading the ledger: %w", err)
 	}
+	if before == 0 {
+		if err := raiseFloorOfANewInstallation(ctx, pool, after); err != nil {
+			return err
+		}
+	}
 
 	// The unchanged case is not a warning: during a rolling update the hook runs again against a
 	// database that is already there, and that is what forward-only migrations are for.
@@ -522,4 +527,35 @@ func dataSource() (string, error) {
 		return string(content), nil
 	}
 	return "", errors.New("HUBTASK_DB_DSN is not set")
+}
+
+// raiseFloorOfANewInstallation sets the compatibility floor of a database that had no migration
+// before this run to the newest migration applied: no older binary can exist there, so the writes
+// the release gate holds for a rolling update are open from the first start (specification
+// "levels", data §7). It never lowers the floor, and an existing installation keeps the floor its
+// migrations set. The statement is 0344's, so the function keeps its grants.
+func raiseFloorOfANewInstallation(ctx context.Context, pool *sql.DB, newest int64) error {
+	var floor int64
+	err := pool.QueryRowContext(ctx, `SELECT schema_compatibility_floor()`).Scan(&floor)
+	var pgErr *pgconn.PgError
+	if errors.As(err, &pgErr) && pgErr.Code == "42883" {
+		// A set of migrations without 0344 has no floor to raise.
+		return nil
+	}
+	if err != nil {
+		return fmt.Errorf("reading the compatibility floor: %w", err)
+	}
+	if newest <= floor {
+		return nil
+	}
+	// A function body takes no parameter. The number is the ledger's int64, formatted here; no
+	// input reaches the text (rule 9).
+	const head = `CREATE OR REPLACE FUNCTION schema_compatibility_floor() RETURNS bigint
+		LANGUAGE sql IMMUTABLE SET search_path = pg_catalog, pg_temp AS $$ SELECT `
+	statement := head + strconv.FormatInt(newest, 10) + `::bigint $$` //nolint:gosec // G202: an int64 from the ledger, see above
+	if _, err := pool.ExecContext(ctx, statement); err != nil {
+		return fmt.Errorf("raising the compatibility floor of a new installation: %w", err)
+	}
+	slog.Info("compatibility floor of a new installation", slog.Int64("floor", newest))
+	return nil
 }
