@@ -49,8 +49,9 @@ Ana's update "late, at risk" makes the programme at risk.
     reader may read in its hub's lane with the dates the portfolio plans it for and its health; a
     project or a lane the reader may not read is not shown, and a hub the reader may not read names
     no lane.
-11. Each project carries a bar per entry of the level the roadmap is drawn at - chosen per
-    portfolio, by default each project's first standalone level - with the start and finish its own plan schedules
+11. Each project carries a bar per entry of the level the roadmap is drawn at - chosen in the
+    roadmap's view settings by a person who may edit that view; until one is chosen, a bar per
+    entry without a parent, as before - with the start and finish its own plan schedules
     for the reader, marked milestone, done and critical, so the roadmap shows no entry or date the
     project's *Plan* screen would not.
 12. The roadmap is read only: it needs `READ` at the workspace, moves no bar, and a press on a lane,

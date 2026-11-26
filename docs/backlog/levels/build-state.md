@@ -158,8 +158,9 @@ Premises of the concept or specification the code proved false, and how the buil
 5. *ADR-0117 is drafted as `proposed` now.* The specification cites it and `make gate-docs`
    refuses a citation of an ADR that does not exist; `build.md` §4 has it drafted in S0. Its rule
    lands in `domain-model.md` §2 in S12, where it is named to the owner.
-6. *The roadmap's level* (UC-GOL-03 check 11) is chosen per portfolio and defaults to each
-   project's first standalone level, which is what "entries without a parent" draws today.
+6. *The roadmap's level* (UC-GOL-03 check 11) is chosen in the roadmap's view settings by a
+   person who may edit that view; until one is chosen, the roadmap draws what it draws today, the
+   entries without a parent (decided by the steering session after the review of S0).
 7. *The design brief* is concept §15, which already carries the specification's corrections
    (`specification/README.md` §3); it goes into the pull request's description from there.
 
