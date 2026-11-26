@@ -17,13 +17,16 @@ func structureValuesOutput(values domain.StructureValues) map[string]any {
 		out[string(setting)] = structureSettingOutput(setting, values)
 	}
 	if values.Levels != nil {
-		out[ladderMember] = ladderOutput(domain.ReadLadder(values.Levels))
+		out[ladderMember] = ladderOutput(values)
+		out[boardPlacingMember] = values.BoardPlacing
 	}
 	return out
 }
 
-// ladderOutput is the LadderLevel items of a ladder (contract.md §4).
-func ladderOutput(ladder []domain.Level) []any {
+// ladderOutput is the LadderLevel items of a value's ladder (contract.md §4), each with what it
+// carries where the value decides the fields, and the types it offers where it narrows them.
+func ladderOutput(values domain.StructureValues) []any {
+	ladder := domain.ReadLadder(values.Levels)
 	rungs := make([]any, 0, len(ladder))
 	for _, rung := range ladder {
 		children := make([]any, 0, len(rung.Children))
@@ -39,6 +42,12 @@ func ladderOutput(ladder []domain.Level) []any {
 		}
 		if rung.DoneName != "" {
 			entry["done_name"] = rung.DoneName
+		}
+		if fields, held := values.FieldsOf(rung); held {
+			entry["fields"] = levelFieldsOutput(fields)
+		}
+		if keys, held := values.EntryTypesOf(rung); held {
+			entry["entry_types"] = textsOutput(keys)
 		}
 		rungs = append(rungs, entry)
 	}
@@ -66,17 +75,13 @@ func structureSettingOutput(setting domain.StructureSetting, values domain.Struc
 		}
 		return levels
 	case domain.SettingFields:
+		// The old members show the system levels only, keyed by their shapes (C-3); a level of the
+		// workspace's own is in its rung of the ladder.
 		fields := make(map[string]any, len(values.Fields))
 		for itemType, level := range values.Fields {
-			capabilities := make([]any, 0, len(level.Capabilities))
-			for _, capability := range level.Capabilities {
-				capabilities = append(capabilities, string(capability))
+			if itemType.Valid() {
+				fields[string(itemType)] = levelFieldsOutput(level)
 			}
-			categories := make([]any, 0, len(level.Categories))
-			for _, category := range level.Categories {
-				categories = append(categories, category.String())
-			}
-			fields[string(itemType)] = map[string]any{"capabilities": capabilities, "categories": categories}
 		}
 		return fields
 	case domain.SettingViews:
@@ -116,11 +121,9 @@ func structureSettingOutput(setting domain.StructureSetting, values domain.Struc
 	case domain.SettingEntryTypes:
 		offered := make(map[string]any, len(values.EntryTypes))
 		for level, keys := range values.EntryTypes {
-			listed := make([]any, 0, len(keys))
-			for _, key := range keys {
-				listed = append(listed, key)
+			if level.Valid() {
+				offered[string(level)] = textsOutput(keys)
 			}
-			offered[string(level)] = listed
 		}
 		return offered
 	}
@@ -181,4 +184,24 @@ func workspaceStructureOutput(effective domain.EffectiveStructure, workspace dom
 	out := effectiveStructureOutput(effective)
 	out["default_preset"], out["default_preset_id"] = keySplit(workspace.DefaultPreset)
 	return out
+}
+
+func levelFieldsOutput(level domain.LevelFields) map[string]any {
+	capabilities := make([]any, 0, len(level.Capabilities))
+	for _, capability := range level.Capabilities {
+		capabilities = append(capabilities, string(capability))
+	}
+	categories := make([]any, 0, len(level.Categories))
+	for _, category := range level.Categories {
+		categories = append(categories, category.String())
+	}
+	return map[string]any{"capabilities": capabilities, "categories": categories}
+}
+
+func textsOutput(texts []string) []any {
+	listed := make([]any, 0, len(texts))
+	for _, text := range texts {
+		listed = append(listed, text)
+	}
+	return listed
 }

@@ -189,7 +189,7 @@ func (h SetWorkspaceStructure) decide(
 			return domain.WorkspaceStructure{}, err
 		}
 		inForce := domain.ResolveStructure(bound, current).Values.Levels
-		if err := h.Ladders.check(ctx, actor, bound, cmd.Settings.Levels, validated.Levels, inForce, "", ""); err != nil {
+		if err := h.Ladders.check(ctx, actor, bound, cmd.Settings, validated, inForce, "", ""); err != nil {
 			return domain.WorkspaceStructure{}, err
 		}
 		if broken := domain.LockedAgainst(bound, installation, validated); len(broken) > 0 {

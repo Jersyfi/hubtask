@@ -193,3 +193,68 @@ func TestTheFactoryReadsTheCollectionsLadder(t *testing.T) {
 		t.Errorf("without a collection the factory read a ladder %v: %v", plain.Ladder(), err)
 	}
 }
+
+// D-4 through the door: each rung carries its level's fields and entry types, keyed by its level;
+// the old members show the system levels alone, and once the place works with an own level they
+// are refused there.
+func TestALaddersRungsCarryTheirFieldsAndTypes(t *testing.T) {
+	gate := LadderGate{Options: &ladderOptions{}, Floor: ladderFloor{reached: true}, GateMigration: 451}
+	h, registry := ladderHarness(t, gate)
+	out, err := registry.Invoke(context.Background(), SetContainerStructureName, actor(), usecase.Input{
+		"container_id": collectionID.String(),
+		"settings": map[string]any{"ladder": []any{
+			map[string]any{"key": "epic", "shape": "TASK", "children": []any{"task"}, "board": true,
+				"fields": map[string]any{"capabilities": []any{"COMPLETION", "DUE_DATE"}}, "entry_types": []any{"initiative"}},
+			map[string]any{"key": "task", "shape": "TASK", "fields": map[string]any{"capabilities": []any{"COMPLETION"}}},
+		}, "board_placing": true},
+	})
+	if err != nil {
+		t.Fatalf("refused: %v", err)
+	}
+	stored := h.containers.stored[collectionID].Structure.Values
+	if len(stored.Fields["epic"].Capabilities) != 2 || len(stored.Fields[domain.ItemTask].Capabilities) != 1 ||
+		len(stored.EntryTypes["epic"]) != 1 || stored.BoardPlacing {
+		t.Fatalf("stored fields %v, types %v, placing %v", stored.Fields, stored.EntryTypes, stored.BoardPlacing)
+	}
+	structure, _ := out["structure"].(map[string]any)
+	settings, _ := structure["settings"].(map[string]any)
+	if settings == nil {
+		settings, _ = out["settings"].(map[string]any)
+	}
+	if fields, _ := settings["fields"].(map[string]any); fields["epic"] != nil {
+		t.Errorf("the old member shows an own level: %v", fields)
+	}
+	ladder, _ := settings["ladder"].([]any)
+	if len(ladder) != 2 {
+		t.Fatalf("answered the ladder %v", ladder)
+	}
+	epic, _ := ladder[0].(map[string]any)
+	epicFields, _ := epic["fields"].(map[string]any)
+	if capabilities, _ := epicFields["capabilities"].([]any); len(capabilities) != 2 || epic["entry_types"] == nil {
+		t.Errorf("the epic's rung reads %v", epic)
+	}
+
+	_, err = registry.Invoke(context.Background(), SetContainerStructureName, actor(), usecase.Input{
+		"container_id": collectionID.String(),
+		"settings":     map[string]any{"fields": map[string]any{"TASK": map[string]any{"capabilities": []any{"COMPLETION"}}}},
+	})
+	ladderRefused(t, err, "structure.ladder_required")
+}
+
+// D-4: the old members name the three shapes only; a level of the workspace's own is written in
+// its rung, and a hub's level only in its hub.
+func TestTheOldMembersNameShapesOnly(t *testing.T) {
+	gate := LadderGate{Options: &ladderOptions{}, Floor: ladderFloor{reached: true}, GateMigration: 451}
+	_, registry := ladderHarness(t, gate)
+	_, err := registry.Invoke(context.Background(), SetWorkspaceStructureName, actor(), usecase.Input{
+		"settings": map[string]any{"fields": map[string]any{"epic": map[string]any{"capabilities": []any{"COMPLETION"}}}},
+	})
+	ladderRefused(t, err, "structure.setting_invalid")
+	_, err = registry.Invoke(context.Background(), SetWorkspaceStructureName, actor(), usecase.Input{
+		"settings": map[string]any{"ladder": []any{
+			map[string]any{"key": "task", "shape": "TASK", "board": true, "children": []any{"phase"}},
+			map[string]any{"key": "phase", "shape": "WORK_PACKAGE", "entry_types": []any{"milestone"}},
+		}},
+	})
+	ladderRefused(t, err, "levels.unknown")
+}

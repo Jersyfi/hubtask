@@ -34,22 +34,19 @@ type LadderGate struct {
 // of it, inForce the place's ladder before the write.
 func (g LadderGate) check(
 	ctx context.Context, actor appshared.ActorContext, bound domain.StructureBound,
-	sent, validated, inForce []domain.Level, hub, collection shared.ID,
+	sent, validated domain.StructureValues, inForce []domain.Level, hub, collection shared.ID,
 ) error {
-	if sent == nil {
-		return nil
-	}
-	if !domain.IsLadder(sent) {
-		// The old member is accepted while the place works with the system levels alone (C-3).
-		if domain.OwnLevels(inForce) {
+	if !domain.IsLadder(sent.Levels) {
+		// The old members are accepted while the place works with the system levels alone (C-3).
+		if (sent.Levels != nil || sent.Fields != nil || sent.EntryTypes != nil) && domain.OwnLevels(inForce) {
 			return ladderRequired()
 		}
 		return nil
 	}
-	if err := bound.LadderAt(validated, hub); err != nil {
+	if err := bound.LevelsAt(validated, hub); err != nil {
 		return err
 	}
-	if domain.OwnLevels(validated) {
+	if domain.OwnLevels(validated.Levels) {
 		if g.Options == nil {
 			return module.OptionRefusal(module.OwnLevels, module.OptionOffCode)
 		}
@@ -57,7 +54,7 @@ func (g LadderGate) check(
 			return err
 		}
 	}
-	if needsRelease(validated) {
+	if needsRelease(validated.Levels) {
 		return g.requireRelease(ctx)
 	}
 	return nil

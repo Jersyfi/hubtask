@@ -39,6 +39,8 @@ type structureSettingsDocument struct {
 	CaptureSet bool `json:"capture_set,omitempty"`
 	// EntryTypes is a pointer, because the empty map ("every type") is a decision.
 	EntryTypes *map[string][]string `json:"entry_types,omitempty"`
+	// BoardPlacing is the ladder's mark while a new board level is placed (contract.md §4).
+	BoardPlacing bool `json:"board_placing,omitempty"`
 }
 
 // levelDocument is one rung. An old rung names its shape alone; a ladder's rung names its level by
@@ -128,6 +130,7 @@ func valuesDocument(values work.StructureValues) *structureSettingsDocument {
 		}
 		document.EntryTypes = &offered
 	}
+	document.BoardPlacing = values.BoardPlacing && values.Levels != nil
 	return document
 }
 
@@ -142,6 +145,7 @@ func valuesFrom(document *structureSettingsDocument) work.StructureValues {
 		Celebration: work.CelebrationStyle(document.Celebration),
 	}
 	if document.Levels != nil {
+		values.BoardPlacing = document.BoardPlacing
 		values.Levels = make([]work.Level, 0, len(document.Levels))
 		for _, level := range document.Levels {
 			rung := work.Level{

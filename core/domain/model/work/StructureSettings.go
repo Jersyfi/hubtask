@@ -231,6 +231,10 @@ type StructureValues struct {
 	// EntryTypes is set when not nil: per level, the type keys offered, in order. A level absent
 	// from a set map offers every type of its level, so the empty map is "every type".
 	EntryTypes map[ItemType][]string
+	// BoardPlacing marks a ladder whose new board level's entries are still being placed in the
+	// columns (contract.md §4). It rides the levels setting: the layer whose ladder is in force
+	// carries it, and a new ladder written clears it.
+	BoardPlacing bool
 }
 
 // MaxOfferedEntryTypes bounds how many types one level of a collection offers.
@@ -276,7 +280,7 @@ func (v StructureValues) Decided() []StructureSetting {
 func (v StructureValues) Without(setting StructureSetting) StructureValues {
 	switch setting {
 	case SettingLevels:
-		v.Levels = nil
+		v.Levels, v.BoardPlacing = nil, false
 	case SettingFields:
 		v.Fields = nil
 	case SettingViews:
@@ -301,7 +305,7 @@ func (v StructureValues) Without(setting StructureSetting) StructureValues {
 func (v StructureValues) Take(setting StructureSetting, from StructureValues) StructureValues {
 	switch setting {
 	case SettingLevels:
-		v.Levels = slices.Clone(from.Levels)
+		v.Levels, v.BoardPlacing = slices.Clone(from.Levels), from.BoardPlacing
 	case SettingFields:
 		v.Fields = cloneFields(from.Fields)
 	case SettingViews:

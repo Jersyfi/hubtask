@@ -5,6 +5,7 @@ package work
 
 import (
 	"encoding/json"
+	"strings"
 
 	"github.com/Jersyfi/hubtask/core/application/usecase"
 	"github.com/Jersyfi/hubtask/core/domain/model/shared"
@@ -26,12 +27,13 @@ func structureValuesFrom(raw map[string]any) (domain.StructureValues, error) {
 			}
 		}
 		var err error
-		if values.Levels, err = ladderFrom(ladder); err != nil {
+		if values.Levels, values.Fields, values.EntryTypes, err = ladderFrom(ladder); err != nil {
 			return domain.StructureValues{}, err
 		}
 	}
 	for key, value := range raw {
-		if key == ladderMember {
+		if key == ladderMember || key == boardPlacingMember {
+			// board_placing is read-only: a client sending back what it read changes nothing.
 			continue
 		}
 		setting, err := domain.ParseStructureSetting(key)
@@ -43,6 +45,9 @@ func structureValuesFrom(raw map[string]any) (domain.StructureValues, error) {
 			values.Levels, err = levelsFrom(value)
 		case domain.SettingFields:
 			values.Fields, err = fieldsFrom(value)
+			if err == nil {
+				err = oldMemberKeys(key, values.Fields)
+			}
 		case domain.SettingViews:
 			values.Views, err = viewsFrom(value)
 		case domain.SettingCounts:
@@ -71,6 +76,9 @@ func structureValuesFrom(raw map[string]any) (domain.StructureValues, error) {
 			}
 		case domain.SettingEntryTypes:
 			values.EntryTypes, err = entryTypesFrom(value)
+			if err == nil {
+				err = oldMemberKeys(key, values.EntryTypes)
+			}
 		}
 		if err != nil {
 			return domain.StructureValues{}, err
@@ -276,20 +284,39 @@ func ladderRequired() error {
 		WithFields(shared.FieldError{Path: "/settings/levels", Code: "structure.ladder_required"})
 }
 
-// ladderFrom reads LadderLevel items. A rung without children leaves them unsaid (nil): the
-// domain gives it its level's.
-func ladderFrom(value any) ([]domain.Level, error) {
+// boardPlacingMember is the ladder's read-only mark while a new board level is placed.
+const boardPlacingMember = "board_placing"
+
+// oldMemberKeys holds the old fields and entry_types members to the three shapes they were keyed
+// by (contract.md §4): a level of the workspace's own is written in its rung of the ladder.
+func oldMemberKeys[V any](member string, keyed map[domain.ItemType]V) error {
+	for key := range keyed {
+		if strings.ToUpper(string(key)) != string(key) {
+			return shapeInvalid(member)
+		}
+	}
+	return nil
+}
+
+// ladderFrom reads LadderLevel items, with what each rung carries and offers keyed by its level
+// (D-4). A rung without children leaves them unsaid (nil): the domain gives it its level's. The
+// fields and entry types are set where any rung names them, and then only for those rungs.
+func ladderFrom(value any) ([]domain.Level, map[domain.ItemType]domain.LevelFields, map[domain.ItemType][]string, error) {
 	items, held := value.([]any)
 	if !held {
-		return nil, shapeInvalid(ladderMember)
+		return nil, nil, nil, shapeInvalid(ladderMember)
 	}
 	rungs := make([]domain.Level, 0, len(items))
+	var fields map[domain.ItemType]domain.LevelFields
+	var offered map[domain.ItemType][]string
 	for _, item := range items {
 		entry, held := item.(map[string]any)
 		if !held {
-			return nil, shapeInvalid(ladderMember)
+			return nil, nil, nil, shapeInvalid(ladderMember)
 		}
 		var rung domain.Level
+		var carried *domain.LevelFields
+		var types []string
 		var err error
 		for key, field := range entry {
 			switch key {
@@ -315,7 +342,7 @@ func ladderFrom(value any) ([]domain.Level, error) {
 			case "standalone", "board":
 				flag, isFlag := field.(bool)
 				if !isFlag {
-					return nil, shapeInvalid(ladderMember)
+					return nil, nil, nil, shapeInvalid(ladderMember)
 				}
 				if key == "board" {
 					rung.Board = flag
@@ -324,19 +351,41 @@ func ladderFrom(value any) ([]domain.Level, error) {
 				}
 			case "nests":
 				rung.Nests, err = countFrom(field)
+			case "fields":
+				var one map[domain.ItemType]domain.LevelFields
+				if one, err = fieldsFrom(map[string]any{"": field}); err == nil {
+					level := one[""]
+					carried = &level
+				}
+			case "entry_types":
+				if types, err = textsFrom(field, ladderMember); err == nil && types == nil {
+					types = []string{}
+				}
 			default:
-				return nil, shapeInvalid(ladderMember)
+				return nil, nil, nil, shapeInvalid(ladderMember)
 			}
 			if err != nil {
-				return nil, err
+				return nil, nil, nil, err
 			}
 		}
 		if rung.Key == "" || rung.Type == "" {
-			return nil, shapeInvalid(ladderMember)
+			return nil, nil, nil, shapeInvalid(ladderMember)
+		}
+		if carried != nil {
+			if fields == nil {
+				fields = map[domain.ItemType]domain.LevelFields{}
+			}
+			fields[rung.SettingKey()] = *carried
+		}
+		if types != nil {
+			if offered == nil {
+				offered = map[domain.ItemType][]string{}
+			}
+			offered[rung.SettingKey()] = types
 		}
 		rungs = append(rungs, rung)
 	}
-	return rungs, nil
+	return rungs, fields, offered, nil
 }
 
 func countFrom(value any) (int, error) {

@@ -253,7 +253,7 @@ func (h SetContainerStructure) decide(
 		if container.Type == domain.ContainerCollection {
 			hub, collection = hubOf(container), container.ID
 		}
-		if err := h.Ladders.check(ctx, actor, bound, cmd.Settings.Levels, validated.Levels,
+		if err := h.Ladders.check(ctx, actor, bound, cmd.Settings, validated,
 			inForce.Values.Levels, hub, collection); err != nil {
 			return domain.StructureLayer{}, nil, err
 		}

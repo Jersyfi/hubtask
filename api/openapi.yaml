@@ -37279,11 +37279,19 @@ components:
           minItems: 1
           maxItems: 8
           items: { $ref: "#/components/schemas/LadderLevel" }
+        board_placing:
+          type: boolean
+          readOnly: true
+          description: >
+            True while the entries of a new board level are being placed in the columns; until then
+            the board shows them in Without column. Answered beside `ladder`; a write that sends it
+            changes nothing.
         fields:
           type: object
           description: >
-            What each item type carries, keyed by type. A type left out carries everything this
-            installation offers it. Completion cannot be left out.
+            What each item type carries, keyed by type: the system levels' fields. A type left out
+            carries everything this installation offers it. Completion cannot be left out. What a
+            level of the workspace's own carries is in its rung of `ladder`.
           additionalProperties: { $ref: "#/components/schemas/StructureLevelFields" }
         views: { $ref: "#/components/schemas/StructureViews" }
         counts: { $ref: "#/components/schemas/StructureCounts" }
@@ -37322,8 +37330,9 @@ components:
         entry_types:
           type: object
           description: >
-            The entry types offered on each level, keyed by item type: type keys, in the order a
-            client offers them. A level left out offers every type of its level. An entry written
+            The entry types offered on each system level, keyed by item type: type keys, in the
+            order a client offers them; a level of the workspace's own offers its types in its rung
+            of `ladder`. A level left out offers every type of its level. An entry written
             without a type gets its level's system type where the list names it, and the first
             listed type of the workspace's otherwise; creating an entry with a type not offered, or
             changing one to it, is refused with `validation_failed` and the detail
@@ -37391,6 +37400,22 @@ components:
           maximum: 11
           description: How many times an entry of it may stand under its own level.
         board: { type: boolean, description: "Its entries stand in the columns. Exactly one level of a ladder; of shape TASK." }
+        fields:
+          allOf: [{ $ref: "#/components/schemas/StructureLevelFields" }]
+          description: >
+            What the level's entries carry here, never more than its shape carries
+            (`structure.widens`). Answered wherever the structure decides the fields; a level of
+            the workspace's own that a write leaves out carries what its shape's system level
+            carries. A write naming it on any rung decides the fields for the rungs that name it.
+        entry_types:
+          type: array
+          description: >
+            The entry types the level offers here, in order, as `entry_types` describes; absent
+            where it offers every type of its level.
+          minItems: 1
+          maxItems: 50
+          uniqueItems: true
+          items: { type: string, pattern: "^[a-z][a-z0-9_]{0,49}$" }
 
     StructureLevelFields:
       type: object

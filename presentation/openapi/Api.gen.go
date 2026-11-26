@@ -20892,7 +20892,13 @@ type LadderLevel struct {
 
 	// DoneName What the level's done entries are shown under in this place.
 	DoneName *string `json:"done_name,omitempty"`
-	Key      string  `json:"key"`
+
+	// EntryTypes The entry types the level offers here, in order, as `entry_types` describes; absent where it offers every type of its level.
+	EntryTypes *[]string `json:"entry_types,omitempty"`
+
+	// Fields What the level's entries carry here, never more than its shape carries (`structure.widens`). Answered wherever the structure decides the fields; a level of the workspace's own that a write leaves out carries what its shape's system level carries. A write naming it on any rung decides the fields for the rungs that name it.
+	Fields *StructureLevelFields `json:"fields,omitempty"`
+	Key    string                `json:"key"`
 
 	// Name The level's name for this place, counted in code points after trimming.
 	Name *string `json:"name,omitempty"`
@@ -26868,6 +26874,9 @@ type StructureSettings struct {
 	// Automation What the collection applies by itself, a closed set. REQUIRED_BEYOND_FIRST_COLUMN: an entry enters a column of the board after the first only with every required custom field of its type set; a move, a creation or an edit that would place it there without one is refused with `validation_failed` and the detail `items.required_fields_missing`, naming the fields. The first column, no column and moves within a column are never refused, and a value is never cleared by it. NEW_INTO_FIRST_COLUMN: a top-level task created without a column, on any door, starts in the board's first column; one created into a column, and a collection without columns, are left as they are.
 	Automation *[]StructureSettingsAutomation `json:"automation,omitempty"`
 
+	// BoardPlacing True while the entries of a new board level are being placed in the columns; until then the board shows them in Without column. Answered beside `ladder`; a write that sends it changes nothing.
+	BoardPlacing *bool `json:"board_placing,omitempty"`
+
 	// Capture What a capture field recognises when it adds to this collection: several lines as several entries, a leading amount, a date, a person, a label. Applied by clients.
 	Capture *[]StructureSettingsCapture `json:"capture,omitempty"`
 
@@ -26880,10 +26889,10 @@ type StructureSettings struct {
 	// Counts What counts in the collection: open entries, the sum of a number field (named by `field_key`), what is due, the week's rhythm, progress, flow, or nothing. The server counts the figure and answers it on the collection's read (`figure`); a client draws it. `PROGRESS` is offered only where more than one level is in force: a write that sets it where one is answers `structure.figure_not_offered`, and where layers bring the two together the structure in force says `OPEN` and `counts_clipped` says why.
 	Counts *StructureCounts `json:"counts,omitempty"`
 
-	// EntryTypes The entry types offered on each level, keyed by item type: type keys, in the order a client offers them. A level left out offers every type of its level. An entry written without a type gets its level's system type where the list names it, and the first listed type of the workspace's otherwise; creating an entry with a type not offered, or changing one to it, is refused with `validation_failed` and the detail `entry_types.not_offered`. A key the workspace does not have on that level, or has archived, is passed over, and a list of which none is left offers every type. Entries that already have a type keep it when the list narrows.
+	// EntryTypes The entry types offered on each system level, keyed by item type: type keys, in the order a client offers them; a level of the workspace's own offers its types in its rung of `ladder`. A level left out offers every type of its level. An entry written without a type gets its level's system type where the list names it, and the first listed type of the workspace's otherwise; creating an entry with a type not offered, or changing one to it, is refused with `validation_failed` and the detail `entry_types.not_offered`. A key the workspace does not have on that level, or has archived, is passed over, and a list of which none is left offers every type. Entries that already have a type keep it when the list narrows.
 	EntryTypes *map[string][]string `json:"entry_types,omitempty"`
 
-	// Fields What each item type carries, keyed by type. A type left out carries everything this installation offers it. Completion cannot be left out.
+	// Fields What each item type carries, keyed by type: the system levels' fields. A type left out carries everything this installation offers it. Completion cannot be left out. What a level of the workspace's own carries is in its rung of `ladder`.
 	Fields *map[string]StructureLevelFields `json:"fields,omitempty"`
 
 	// Ladder The place's ladder in the workspace's rank order: every level it works with and what it says there - the full truth, of which `levels` shows the system levels only. A write sends either `ladder` or the old members `levels`, `fields` and `entry_types`, never both (`structure.ladder_required`); the old members are accepted only while the place works with the system levels alone. A ladder naming a level of the workspace's own needs the option Own levels where it is used (`module.option_off`).

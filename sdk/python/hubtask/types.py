@@ -3985,6 +3985,7 @@ class StructureSettings(TypedDict, total=False):
     """How much structure a hub or collection has: nine settings. Answered whole wherever a structure is in force; a write sends only the settings it changes. Every value is held inside what this installation offers (`/meta/capabilities`, `item_types`): a value that would widen it is refused with `capability_not_supported`. `completion` and `automation` are applied by the server; `levels` and `fields` say what a client offers; `counts` the server counts and a client draws; `entry_types` the server holds every write to and a client offers; `views`, `capture` and `celebration` are applied by clients, and the server stores and answers them."""
     levels: list["StructureLevel"]
     ladder: list["LadderLevel"]
+    board_placing: bool
     fields: dict[str, Any]
     views: "StructureViews"
     counts: "StructureCounts"
@@ -4009,6 +4010,8 @@ class LadderLevel(TypedDict, total=False):
     standalone: bool
     nests: int
     board: bool
+    fields: "StructureLevelFields"
+    entry_types: list[str]
 
 class StructureLevelFields(TypedDict, total=False):
     capabilities: Required[list[str]]

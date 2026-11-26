@@ -39,3 +39,38 @@ func TestTheOfferedEntryTypesSurviveTheDocument(t *testing.T) {
 		t.Error("a document without the key decides the offer")
 	}
 }
+
+// D-4: a level of the workspace's own keeps its fields and entry types under its key beside the
+// shapes, and the ladder's board mark travels with the ladder alone.
+func TestALevelsFieldsAndTheBoardMarkSurviveTheDocument(t *testing.T) {
+	values := work.StructureValues{
+		Levels: []work.Level{{Type: work.ItemTask, Key: "task", Board: true, Standalone: true}},
+		Fields: map[work.ItemType]work.LevelFields{
+			work.ItemTask: {Capabilities: []work.Capability{work.CapabilityCompletion}},
+			"story":       {Capabilities: []work.Capability{work.CapabilityCompletion, work.CapabilityDueDate}},
+		},
+		EntryTypes:   map[work.ItemType][]string{"story": {"bug"}},
+		BoardPlacing: true,
+	}
+	encoded, err := json.Marshal(valuesDocument(values))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var document structureSettingsDocument
+	if err := json.Unmarshal(encoded, &document); err != nil {
+		t.Fatal(err)
+	}
+	read := valuesFrom(&document)
+	if !slices.Equal(read.Fields["story"].Capabilities, values.Fields["story"].Capabilities) ||
+		!slices.Equal(read.EntryTypes["story"], []string{"bug"}) || !read.BoardPlacing {
+		t.Fatalf("read back %+v from %s", read, encoded)
+	}
+	values.Levels = nil
+	if encoded, err = json.Marshal(valuesDocument(values)); err != nil {
+		t.Fatal(err)
+	}
+	var without structureSettingsDocument
+	if err := json.Unmarshal(encoded, &without); err != nil || valuesFrom(&without).BoardPlacing {
+		t.Errorf("a layer without a ladder carries the board mark: %s", encoded)
+	}
+}
