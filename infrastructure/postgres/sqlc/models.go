@@ -1840,9 +1840,10 @@ type EntryStatusChange struct {
 }
 
 type EntryType struct {
-	ID              pgtype.UUID
-	TenantID        pgtype.UUID
-	Key             string
+	ID       pgtype.UUID
+	TenantID pgtype.UUID
+	Key      string
+	// The shape of the type's entries (item_type), not a level of the table level.
 	Level           string
 	System          bool
 	Name            string
@@ -1864,6 +1865,7 @@ type EntryType struct {
 	Translations    []byte
 	HubID           pgtype.UUID
 	CopiedFrom      *string
+	LevelKey        *string
 }
 
 type ErasureKept struct {
@@ -2231,6 +2233,28 @@ type LegalHold struct {
 	ReleasedBy     pgtype.UUID
 	ReleasedAt     pgtype.Timestamptz
 	ReleasedReason *string
+}
+
+type Level struct {
+	ID           pgtype.UUID
+	TenantID     pgtype.UUID
+	HubID        pgtype.UUID
+	Key          string
+	System       bool
+	Shape        string
+	Name         string
+	PluralName   string
+	Translations []byte
+	Icon         string
+	RankKey      string
+	Children     []string
+	Standalone   bool
+	Nests        int16
+	Board        bool
+	ArchivedAt   pgtype.Timestamptz
+	CreatedAt    pgtype.Timestamptz
+	UpdatedAt    pgtype.Timestamptz
+	Version      int32
 }
 
 type LinkType struct {
@@ -3222,8 +3246,9 @@ type SetElement struct {
 }
 
 type SettingValue struct {
-	ID        pgtype.UUID
-	TenantID  pgtype.UUID
+	ID       pgtype.UUID
+	TenantID pgtype.UUID
+	// The settings layer (WORKSPACE, HUB, COLLECTION, PERSON), not a level of the table level.
 	Level     string
 	ScopeID   pgtype.UUID
 	Key       string
@@ -3719,6 +3744,8 @@ type WorkItem struct {
 	Number              *int64
 	EntryType           *string
 	Status              *string
+	Level               *string
+	PartOfID            pgtype.UUID
 }
 
 type WorkItemAnnouncement struct {

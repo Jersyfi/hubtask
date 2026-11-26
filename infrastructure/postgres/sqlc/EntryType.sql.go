@@ -93,7 +93,7 @@ func (q *Queries) EntryTypeOfHubUnder(ctx context.Context, arg EntryTypeOfHubUnd
 const findEntryType = `-- name: FindEntryType :one
 SELECT id, tenant_id, key, level, system, name, icon, color_token, completable, workflow, record,
   schedulable, estimable, allowed_children, position, archived_at, created_at, updated_at, version, form,
-  description, translations, hub_id, copied_from
+  description, translations, hub_id, copied_from, level_key
 FROM entry_type
 WHERE tenant_id = current_tenant_id() AND key = $1::text
 `
@@ -126,6 +126,7 @@ func (q *Queries) FindEntryType(ctx context.Context, key string) (EntryType, err
 		&i.Translations,
 		&i.HubID,
 		&i.CopiedFrom,
+		&i.LevelKey,
 	)
 	return i, err
 }
@@ -201,7 +202,7 @@ const listEntryTypes = `-- name: ListEntryTypes :many
 
 SELECT id, tenant_id, key, level, system, name, icon, color_token, completable, workflow, record,
   schedulable, estimable, allowed_children, position, archived_at, created_at, updated_at, version, form,
-  description, translations, hub_id, copied_from
+  description, translations, hub_id, copied_from, level_key
 FROM entry_type
 WHERE tenant_id = current_tenant_id()
 ORDER BY level, position, key
@@ -243,6 +244,7 @@ func (q *Queries) ListEntryTypes(ctx context.Context) ([]EntryType, error) {
 			&i.Translations,
 			&i.HubID,
 			&i.CopiedFrom,
+			&i.LevelKey,
 		); err != nil {
 			return nil, err
 		}

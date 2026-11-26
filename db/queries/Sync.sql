@@ -263,7 +263,7 @@ LIMIT sqlc.arg('batch');
 -- The workspace's type rows (migration 0216); the system types it never changed are the domain's.
 SELECT id, tenant_id, key, level, system, name, icon, color_token, completable, workflow, record,
   schedulable, estimable, allowed_children, position, archived_at, created_at, updated_at, version, form,
-  description, translations, hub_id, copied_from
+  description, translations, hub_id, copied_from, level_key
 FROM entry_type
 WHERE tenant_id = current_tenant_id() AND id > sqlc.arg('after')
 ORDER BY id
