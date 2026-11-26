@@ -56,7 +56,7 @@ Never two full verification runs at once; nothing runs beside `make gate-selftes
 | S1 Server: levels and hierarchy | open | | |
 | S2 Server: views and grouping | open | | |
 | S3 Server: products and options | open | | |
-| S4 Server: the base | open | | |
+| S4 Server: the base | open | | also closes F-2 and F-3 (choice 8): a trash with restore for goals, dashboards, sprints, releases and time records by an additive, rolling-safe migration; their history shown from the audit trail of the object where no versions exist |
 | S5 Design-system foundation | open | | |
 | S6 Family: structure | open | | |
 | S7 Family: views | open | | |
@@ -163,6 +163,12 @@ Premises of the concept or specification the code proved false, and how the buil
    entries without a parent (decided by the steering session after the review of S0).
 7. *The design brief* is concept §15, which already carries the specification's corrections
    (`specification/README.md` §3); it goes into the pull request's description from there.
+8. *F-2 and F-3 are closed in this build, in stage S4* (decided by the steering session after the
+   review of S0): concept §7.3 makes trash and restore and history base functions of every object.
+   S4 adds a trash - a soft delete with restore, by an additive migration safe for a rolling
+   update - for goals, dashboards, sprints, releases and time records, and shows their history
+   from the audit trail of the object where no versions exist. F-1 stays a finding, opened as an
+   issue when the branch is pushed.
 
 ## Reviews
 
@@ -262,8 +268,9 @@ named `#sN` is a scene of [`mockups.html`](./mockups.html).
 
 ## Findings
 
-Gaps found in S0 that are bigger than one step and outside this concept. Kept here instead of
-issues while the build is local; they become `finding` issues when the branch is pushed.
+Gaps found in S0 that are bigger than one step. Kept here instead of issues while the build is
+local. F-1 is outside this concept and becomes a `finding` issue when the branch is pushed; F-2 and
+F-3 are closed in stage S4 (choice 8).
 
 * **F-1 Migration 0336 did nothing on a managed database.** Where the migrator is neither
   superuser nor `BYPASSRLS` and hubs, saved views or rules existed before 0293, those rows still
@@ -272,7 +279,8 @@ issues while the build is local; they become `finding` issues when the branch is
   before 0293 - a data migration, so not a step of this build.
 * **F-2 Goals, dashboards, sprints, releases and time records are deleted for good.** No trash and
   no restore (premise 11), against "trash and restore" as a base function of every object
-  (concept §7.3). Each kind needs its own trash column and migration.
+  (concept §7.3). Closed in this build, stage S4 (choice 8): a trash with restore per kind.
 * **F-3 Goals, dashboards, sprints, releases, time records and a post's own settings keep no
   history of their own** (premise 11), against "history" as a base function of every object
-  (concept §7.3); their changes are in the audit trail only.
+  (concept §7.3); their changes are in the audit trail only. Closed in this build, stage S4
+  (choice 8): their history shown from the audit trail of the object.
