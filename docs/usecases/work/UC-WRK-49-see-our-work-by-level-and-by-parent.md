@@ -35,9 +35,13 @@ for scaled agile brought these views with the hub; she set nothing up.
 6. The sprint backlog offers the board's level grouped by parent.
 7. A view's columns show the sum of a number field and the earliest and latest date of what is
    below.
-8. The shipped Scrum, scaled agile, portfolio and classic project templates each bring their
-   ladder and the views of the levels concept §6 ([`../../backlog/levels/README.md`](../../backlog/levels/README.md)),
-   and a hub made from one shows them without a setting touched. Where the
+8. The shipped templates bring their ladder and their views, and a hub made from one shows them
+   without a setting touched: *Scrum team* Epic → Story → Sub-task with *Board by epic*, *Backlog
+   by epic*, *Epics as a roadmap* and *Sprint board*; *Scaled agile* Epic → Capability → Feature →
+   Story → Sub-task with *Programme board by feature*, *Features by epic* and *Roadmap*;
+   *Portfolio* Initiative, with the teams' epics as parts, with *Initiatives with progress* and
+   *Roadmap by initiative*; *Classic project* Phase, nesting, → Work package → Activity with *Tree
+   with numbers*, *Timeline* and *By phase*. Where the
    levels of [UC-WRK-47](./UC-WRK-47-break-our-work-down-in-our-own-levels.md) check 16 still wait
    for the next update, the gallery offers each template's previous version and says *The new
    version arrives with the next update*.

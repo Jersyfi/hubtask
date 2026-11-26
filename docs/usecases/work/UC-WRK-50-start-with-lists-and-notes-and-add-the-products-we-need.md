@@ -65,7 +65,8 @@ are there.
 13. A hub or a workspace that had a module on before this release works afterwards as before: every
     option of that product is on - *Help articles* only where the desk is on -, except that agents
     keep deciding by their policy, as *Every act approved* is available there and not on; the
-    screens of the levels concept's inventory keep every control; a hub that used Goals also uses
+    screens of the levels build's inventory
+    ([`build-state.md`](../../backlog/levels/build-state.md#inventory)) keep every control; a hub that used Goals also uses
     Insight.
 14. No shipped bundle switches on a product or option it does not use.
 15. Approvals work in a hub without the Service desk; dashboards in a hub without Goals.
