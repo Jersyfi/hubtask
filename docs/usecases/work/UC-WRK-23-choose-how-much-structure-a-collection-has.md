@@ -32,7 +32,7 @@ In `D1` the person creates the collection "Groceries" and picks the preset *List
 8. The effective settings of a collection are readable and writable through the API, MCP and `hubctl` with the same refusals as in the web app.
 9. A member without the right to change the shape sees the collection as its settings make it and is not offered the collection's settings.
 10. When a collection's settings were changed elsewhere while a person has unsaved changes there, the save bar counts only that person's changes, says that the settings were changed meanwhile and offers to apply the person's changes to the current settings or to show the current settings; nothing the person did not change is saved.
-11. The view bar's ＋ adds every other layout to a *List* collection - a board, a timeline, a calendar, the tree - for the person or, with the right to shape, for everyone ([UC-WRK-50](./UC-WRK-50-start-with-lists-and-notes-and-add-the-products-we-need.md) check 2).
+11. The view bar's ＋ adds every other layout to a *List* collection - a board, a timeline, a calendar, the tree - for the person or, with the right to shape, for everyone, unless the workspace or the hub has taken that layout out ([UC-WRK-50](./UC-WRK-50-start-with-lists-and-notes-and-add-the-products-we-need.md) check 2).
 
 ## Where it ends
 

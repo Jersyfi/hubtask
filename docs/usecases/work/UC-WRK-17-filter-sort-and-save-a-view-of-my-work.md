@@ -36,8 +36,9 @@ before saving a new one. At the end of the month the lead exports the view as CS
    dropped in another group writes that field through the entry's own operation
    ([UC-WRK-50](./UC-WRK-50-start-with-lists-and-notes-and-add-the-products-we-need.md) check 3).
 3. The layout switch offers the list (collapsed or expanded), the board, the timeline, the calendar
-   and the tree on every collection; a layout added from the view bar's ＋ is a saved view, for the
-   person or, with the right to shape, for everyone.
+   and the tree on every collection, unless the workspace or the hub has taken that layout out; a
+   layout added from the view bar's ＋ is a saved view, for the person or, with the right to
+   shape, for everyone.
 4. A view is saved with a name, its conditions, its order, its layout and its grouping — for the
    person alone, or for the collection, the hub or the workspace; anything wider than the person
    needs the right to change that scope's shape.
@@ -93,6 +94,6 @@ before saving a new one. At the end of the month the lead exports the view as CS
 
 ## Today
 
-* Check 6: partly met — a saved filter of conditions joined by AND is spelled on the *View* panel's query line, where it is changed; a filter the line cannot spell (an OR, a NOT) is kept whole and counted as one condition, honoured but not shown condition by condition.
 * Check 2: not met — a drop on a group of a field only ranks the card; the writing drop is built by the levels concept, stages S2 and S7.
 * Check 3: not met — a collection offers the layouts its structure allows; every layout on every collection is built by the levels concept, stages S2 and S7.
+* Check 6: partly met — a saved filter of conditions joined by AND is spelled on the *View* panel's query line, where it is changed; a filter the line cannot spell (an OR, a NOT) is kept whole and counted as one condition, honoured but not shown condition by condition.
