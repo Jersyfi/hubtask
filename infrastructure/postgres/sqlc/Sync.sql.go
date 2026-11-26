@@ -2375,6 +2375,62 @@ func (q *Queries) SnapshotLabels(ctx context.Context, arg SnapshotLabelsParams) 
 	return items, nil
 }
 
+const snapshotLevels = `-- name: SnapshotLevels :many
+SELECT id, tenant_id, hub_id, key, system, shape, name, plural_name, translations, icon, rank_key,
+  children, standalone, nests, board, archived_at, created_at, updated_at, version
+FROM level
+WHERE tenant_id = current_tenant_id() AND id > $1
+ORDER BY id
+LIMIT $2
+`
+
+type SnapshotLevelsParams struct {
+	After pgtype.UUID
+	Batch int32
+}
+
+// The workspace's level rows (migration 0451); a workspace without a level of its own has none,
+// and its system levels are the domain's.
+func (q *Queries) SnapshotLevels(ctx context.Context, arg SnapshotLevelsParams) ([]Level, error) {
+	rows, err := q.db.Query(ctx, snapshotLevels, arg.After, arg.Batch)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []Level{}
+	for rows.Next() {
+		var i Level
+		if err := rows.Scan(
+			&i.ID,
+			&i.TenantID,
+			&i.HubID,
+			&i.Key,
+			&i.System,
+			&i.Shape,
+			&i.Name,
+			&i.PluralName,
+			&i.Translations,
+			&i.Icon,
+			&i.RankKey,
+			&i.Children,
+			&i.Standalone,
+			&i.Nests,
+			&i.Board,
+			&i.ArchivedAt,
+			&i.CreatedAt,
+			&i.UpdatedAt,
+			&i.Version,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const snapshotLinkTypes = `-- name: SnapshotLinkTypes :many
 SELECT id, tenant_id, key, name, inverse_name, direction, cardinality, cycles, waits, position,
   archived_at, created_at, updated_at, version

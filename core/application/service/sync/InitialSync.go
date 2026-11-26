@@ -17,6 +17,7 @@ import (
 	goalservice "github.com/Jersyfi/hubtask/core/application/service/goal"
 	identityservice "github.com/Jersyfi/hubtask/core/application/service/identity"
 	knowledgeservice "github.com/Jersyfi/hubtask/core/application/service/knowledge"
+	levelservice "github.com/Jersyfi/hubtask/core/application/service/level"
 	planningservice "github.com/Jersyfi/hubtask/core/application/service/planning"
 	servicedeskservice "github.com/Jersyfi/hubtask/core/application/service/servicedesk"
 	settingservice "github.com/Jersyfi/hubtask/core/application/service/setting"
@@ -44,7 +45,7 @@ import (
 // they belong to, exactly as a delta's set change does.
 var walkKinds = []string{
 	entityContainer, entityBucket, entityLabel, entityItem, kindSet,
-	entityComment, entityReminder, entityRecurrence, entityTemplate, entityEntryType,
+	entityComment, entityReminder, entityRecurrence, entityTemplate, entityEntryType, entityLevel,
 	entityLinkType, entityWorkflow, entityCustomRole, entityEntryLink, entityRoleGrant, entityPage, entityWhiteboard,
 	entityWhiteboardComment,
 	entityCI, entityCIRelation, entityCIAffected, entityCIGroup, entityCIAsset, entityCICatalogue, entityEntrySchedule,
@@ -75,6 +76,9 @@ const (
 	entityTemplate   = "template"
 	// entityEntryType is workspace-wide: its records name no container (UC-FLW-01).
 	entityEntryType = "entry_type"
+	// entityLevel is vocabulary as entry_type is: a workspace's level reaches every member, a
+	// hub's own is filed under its hub (UC-WRK-47, contract §16).
+	entityLevel = "level"
 	// entityLinkType, entityWorkflow and entityCustomRole are workspace-wide too: the vocabulary a
 	// device draws links, boards and a form's `actor.roles` with.
 	entityLinkType = "link_type"
@@ -807,6 +811,19 @@ func (p PullChanges) pageOf(ctx context.Context, kind, after string, batch int) 
 				// A hub's own type is filed under its hub, so its words reach only who reads it.
 				entity: entityEntryType, entityID: entryType.ID, containerID: entryType.HubID,
 				payload: workflowservice.EntryTypeOutput(entryType), key: entryType.ID.String(),
+			})
+		}
+		return rows, nil
+	case entityLevel:
+		levels, err := p.Snapshot.Levels(ctx, afterID, batch)
+		if err != nil {
+			return nil, err
+		}
+		rows := make([]walkRow, 0, len(levels))
+		for _, level := range levels {
+			rows = append(rows, walkRow{
+				entity: entityLevel, entityID: level.ID, containerID: level.HubID,
+				payload: levelservice.SyncRecord(level), key: level.ID.String(),
 			})
 		}
 		return rows, nil

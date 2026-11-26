@@ -307,6 +307,29 @@ func (SnapshotRepository) Templates(
 	return out, nil
 }
 
+// Levels pages the workspace's level rows.
+func (SnapshotRepository) Levels(ctx context.Context, after shared.ID, batch int) ([]work.LevelDefinition, error) {
+	queries, key, err := snapshotPage(ctx, after)
+	if err != nil {
+		return nil, err
+	}
+	rows, err := queries.SnapshotLevels(ctx, sqlc.SnapshotLevelsParams{
+		After: key, Batch: int32(batch), //nolint:gosec // bounded by the contract's page maximum
+	})
+	if err != nil {
+		return nil, snapshotFailed("levels", err)
+	}
+	out := make([]work.LevelDefinition, 0, len(rows))
+	for _, row := range rows {
+		level, err := levelFrom(sqlc.Level(row))
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, level)
+	}
+	return out, nil
+}
+
 // EntryTypes pages the workspace's type rows.
 func (SnapshotRepository) EntryTypes(ctx context.Context, after shared.ID, batch int) ([]work.EntryType, error) {
 	queries, key, err := snapshotPage(ctx, after)

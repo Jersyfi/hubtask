@@ -159,6 +159,8 @@ type Snapshot interface {
 	Templates(ctx context.Context, after shared.ID, batch int) ([]work.Template, error)
 	// EntryTypes pages the workspace's type rows (UC-FLW-01).
 	EntryTypes(ctx context.Context, after shared.ID, batch int) ([]work.EntryType, error)
+	// Levels pages the workspace's level rows (UC-WRK-47).
+	Levels(ctx context.Context, after shared.ID, batch int) ([]work.LevelDefinition, error)
 	// Workflows pages the workspace's workflow rows (UC-FLW-02).
 	Workflows(ctx context.Context, after shared.ID, batch int) ([]work.Workflow, error)
 	// WorkflowSchemes reads the workspace's whole scheme: which container runs which workflow.

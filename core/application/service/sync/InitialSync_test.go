@@ -43,6 +43,7 @@ type snapshotStore struct {
 	templates   []work.Template
 	workflows   []work.Workflow
 	entryTypes  []work.EntryType
+	levels      []work.LevelDefinition
 	schemes     []work.WorkflowScheme
 	linkTypes   []work.LinkType
 	links       []repository.LinkBetween
@@ -167,6 +168,10 @@ func (s *snapshotStore) Recurrences(
 	return pageAfter(s.recurrences,
 		func(r repository.InCollection[work.RecurrenceRule]) string { return r.Value.ID.String() },
 		after.String(), batch), nil
+}
+
+func (s *snapshotStore) Levels(_ context.Context, after shared.ID, batch int) ([]work.LevelDefinition, error) {
+	return pageAfter(s.levels, func(l work.LevelDefinition) string { return l.ID.String() }, after.String(), batch), nil
 }
 
 func (s *snapshotStore) EntryTypes(_ context.Context, after shared.ID, batch int) ([]work.EntryType, error) {

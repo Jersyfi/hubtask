@@ -259,6 +259,16 @@ WHERE tenant_id = current_tenant_id() AND deleted_at IS NULL AND id > sqlc.arg('
 ORDER BY id
 LIMIT sqlc.arg('batch');
 
+-- name: SnapshotLevels :many
+-- The workspace's level rows (migration 0451); a workspace without a level of its own has none,
+-- and its system levels are the domain's.
+SELECT id, tenant_id, hub_id, key, system, shape, name, plural_name, translations, icon, rank_key,
+  children, standalone, nests, board, archived_at, created_at, updated_at, version
+FROM level
+WHERE tenant_id = current_tenant_id() AND id > sqlc.arg('after')
+ORDER BY id
+LIMIT sqlc.arg('batch');
+
 -- name: SnapshotEntryTypes :many
 -- The workspace's type rows (migration 0216); the system types it never changed are the domain's.
 SELECT id, tenant_id, key, level, system, name, icon, color_token, completable, workflow, record,
