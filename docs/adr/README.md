@@ -163,3 +163,4 @@ Status: `proposed` · `accepted` · `rejected` · `deprecated` · `superseded`
 | [0114](./ADR-0114-icons-carry-our-own-names.md) | Icons carry our own names, with the source's name beside them | accepted | Design system, supply chain |
 | [0115](./ADR-0115-help-text-in-five-tiers.md) | Help text in five tiers, the why on demand | accepted | Design system, clients |
 | [0116](./ADR-0116-a-surface-with-a-tip-is-placed-by-measurement.md) | A surface with a tip is placed by measurement | accepted | Design system, clients |
+| [0117](./ADR-0117-levels-over-three-shapes-and-products-with-options.md) | Levels over three shapes, and products with options | proposed | Domain model, API, products |
