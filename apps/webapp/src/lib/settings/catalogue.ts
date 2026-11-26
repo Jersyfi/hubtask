@@ -34,6 +34,7 @@ const OWN_CODES: Readonly<Record<string, string>> = {
   'servicedesk.public_forms': 'app.admin.public_forms',
   'time.locked_through': 'app.time_settings.locked_through',
   'time.visibility': 'app.time_settings.visibility',
+  'module.workflows.own_levels': 'app.products.workflows.own_levels',
 };
 
 /** The message code of a setting's name, from the codes its own screen already draws it with. */

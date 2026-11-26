@@ -47,6 +47,7 @@ func Catalogue() (domain.Catalogue, error) {
 		definitions = append(definitions, work.StructureDefinition(name))
 	}
 	definitions = append(definitions, module.Definitions()...)
+	definitions = append(definitions, module.OptionDefinitions()...)
 	definitions = append(definitions, config.AgentApplyDefinition())
 	definitions = append(definitions, agent.RegisteredOnlyDefinition())
 	definitions = append(definitions, knowledge.PublicLinksDefinition(), knowledge.CoverImagesDefinition())
