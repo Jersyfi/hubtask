@@ -52,7 +52,7 @@ Never two full verification runs at once; nothing runs beside `make gate-selftes
 
 | Stage | State | Commits | Notes |
 |---|---|---|---|
-| S0 Inventory and specification | open | | |
+| S0 Inventory and specification | done (worker) | `3dc702dc9`, `9dd947db1`, `3f5595f74`, `8bc7ddb8c`, `fb32d5a88`, `0fc0a2249` and this row's commit | "Before" captures not made (not needed, the steering session's word); `make gate-docs` and `make check` green; three findings F-1 to F-3 |
 | S1 Server: levels and hierarchy | open | | |
 | S2 Server: views and grouping | open | | |
 | S3 Server: products and options | open | | |
