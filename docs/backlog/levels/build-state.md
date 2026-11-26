@@ -99,11 +99,11 @@ Premises of the concept or specification the code proved false, and how the buil
 8. *The intake doors* (`security-performance.md` §2, "each reaches a use case through the
    registry"): false for four of five. The mail intake (`IntakeMail`, `jumble/InboundMail.go:85`)
    and the webhook intake (`IntakeJumbleEntry`, `jumble/Intake.go:186`) write a jumble entry, which
-   becomes work through `ConvertJumbleEntry` → `CreateWorkItem` in the registry
-   (`jumble/Settlements.go:119-126`); the code intake (`forge/Forge.go:572`) and the inventory
+   becomes work through `ConvertJumbleEntry` → `CreateWorkItem` in the registry with the type the
+   person chose, `TASK` where none was sent (`jumble/Settlements.go:119-126`); the code intake (`forge/Forge.go:572`) and the inventory
    intake (`cmdb/InventoryIntake.go:36`) create no entry. Only addressed mail (`ReceiveMail`,
    `jumble/MailDelivery.go:124, 372-416`) creates through the registry. Voice creates through the
-   catalogue (`voice/Assistant.go:29-45, 158`). Every door that creates sends `type: TASK`.
+   catalogue (`voice/Assistant.go:29-45, 158`). Every other door that creates sends `type: TASK`.
    `security-performance.md` §2 corrected, one row per door.
 9. *Migration 0336 on a managed database* (`specification/README.md` §5): read, not run - it did
    nothing there. `container`, `saved_view` and `automation_rule` carry `FORCE ROW LEVEL SECURITY`
