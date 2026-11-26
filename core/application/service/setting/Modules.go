@@ -770,26 +770,28 @@ func optionalID(in usecase.Input, field string) (shared.ID, error) {
 	return in.ID(field)
 }
 
-// ModuleGate refuses an operation whose module is off where it acts (UC-INS-21 checks 3 and 5):
-// one place, on the registry every door comes through - REST, MCP, `hubctl` and a rule's action -
-// with one message code, the way the plan's EntitlementGate refuses a feature.
+// ModuleGate refuses an operation whose module or option is out of use where it acts (UC-INS-21
+// checks 3 and 5; specification "levels", application §3.2): one place, on the registry every
+// door comes through - REST, MCP, `hubctl` and a rule's action - with one message code each, the
+// way the plan's EntitlementGate refuses a feature.
 //
-// Where it acts is the hub the operation's input names, directly or through a collection or an
-// entry in it (placeFields); an operation that names none is judged at the workspace. A place
-// that cannot be found is judged at the workspace too, and the handler answers for it - the gate
-// is no second way to learn whether something exists.
+// Where it acts is the hub or collection the operation's input names, directly or through an entry
+// or a module's own object (GateFields); an operation that names none is judged at the workspace.
+// A module whose place cannot be found is judged at the workspace too, and the handler answers for
+// it - the gate is no second way to learn whether something exists. An option is not: a lookup
+// that fails refuses it (T-35).
 type ModuleGate struct {
 	Modules Modules
-	// Items finds the collection an entry is in. Nil judges an operation that names only an entry
-	// at the workspace.
+	// Items finds the collection an entry is in. Nil leaves an operation that names only an entry
+	// unlocated.
 	Items GateItems
-	// Objects finds the hub of a module's own object by the input field naming it (a page, a
-	// board), read after the places: an operation that names only its object is judged at that
-	// object's hub, not the workspace.
+	// Objects finds the container a module's own object is in by the input field naming it, read
+	// after the places: one entry per name of GateObjectFields.
 	Objects map[string]GateObject
 }
 
-// GateObject answers the hub an object is in.
+// GateObject answers the container an object is in: its hub, or its collection where it belongs
+// to one. Empty with no error is an object of the workspace itself.
 type GateObject func(ctx context.Context, id shared.ID) (shared.ID, error)
 
 // GateItems is the one read of the item store the gate needs.
@@ -797,18 +799,64 @@ type GateItems interface {
 	Find(ctx context.Context, id shared.ID) (work.WorkItem, error)
 }
 
+// GatePlace is where an operation acts: the workspace with both empty, a hub, or a collection and
+// its hub.
+type GatePlace struct {
+	Hub, Collection shared.ID
+}
+
 // placeFields are the input fields that locate an operation's place, in the order they are read:
 // a hub, a container (a collection, or a plan that is a hub or a collection), an entry.
 var placeFields = []struct {
-	name string
-	kind string
+	name       string
+	kind       string
+	collection bool
 }{
-	{"hub_id", "container"}, {"collection_id", "container"}, {"container_id", "container"},
-	{"plan_id", "container"}, {"item_id", "item"}, {"entry_id", "item"},
+	{"hub_id", "container", false}, {"collection_id", "container", true}, {"container_id", "container", false},
+	{"plan_id", "container", false}, {"item_id", "item", true}, {"entry_id", "item", true},
 }
 
-// hubOf answers the hub an operation's input locates, or empty for the workspace.
-func (g ModuleGate) hubOf(ctx context.Context, descriptor usecase.Descriptor, in usecase.Input) shared.ID {
+// objectFields are the module objects the composition root's Objects resolves; collection marks
+// those always in a collection.
+var objectFields = []struct {
+	name       string
+	collection bool
+}{
+	{"page_id", false}, {"source_page_id", false}, {"whiteboard_id", false}, {"ci_id", false},
+	{"goal_id", false}, {"release_id", false}, {"dashboard_id", false},
+	{"sprint_id", true}, {"approval_id", true},
+}
+
+// GateObjectFields is the input fields Objects must answer.
+func GateObjectFields() []string {
+	out := make([]string, 0, len(objectFields))
+	for _, field := range objectFields {
+		out = append(out, field.name)
+	}
+	return out
+}
+
+// GateFields answers the input fields the gate locates a place by, and of them those that always
+// locate a collection - what an option a collection may leave out needs.
+func GateFields() (place, collection []string) {
+	for _, field := range placeFields {
+		place = append(place, field.name)
+		if field.collection {
+			collection = append(collection, field.name)
+		}
+	}
+	for _, field := range objectFields {
+		place = append(place, field.name)
+		if field.collection {
+			collection = append(collection, field.name)
+		}
+	}
+	return place, collection
+}
+
+// placeOf answers the place an operation's input locates, and false where it names one the gate
+// cannot find.
+func (g ModuleGate) placeOf(ctx context.Context, descriptor usecase.Descriptor, in usecase.Input) (GatePlace, bool) {
 	declared := map[string]bool{}
 	for _, field := range descriptor.Input {
 		declared[field.Name] = true
@@ -819,26 +867,19 @@ func (g ModuleGate) hubOf(ctx context.Context, descriptor usecase.Descriptor, in
 		}
 		id, err := in.ID(field.name)
 		if err != nil {
-			return ""
+			return GatePlace{}, false
 		}
 		if field.kind == "item" {
 			if g.Items == nil {
-				return ""
+				return GatePlace{}, false
 			}
 			item, err := g.Items.Find(ctx, id)
 			if err != nil {
-				return ""
+				return GatePlace{}, false
 			}
 			id = item.CollectionID
 		}
-		container, err := g.Modules.Containers.Find(ctx, id)
-		if err != nil {
-			return ""
-		}
-		if container.Type == work.ContainerHub {
-			return container.ID
-		}
-		return container.ParentID
+		return g.containerPlace(ctx, id)
 	}
 	for _, field := range descriptor.Input {
 		find, ok := g.Objects[field.Name]
@@ -847,52 +888,154 @@ func (g ModuleGate) hubOf(ctx context.Context, descriptor usecase.Descriptor, in
 		}
 		id, err := in.ID(field.Name)
 		if err != nil {
-			return ""
+			return GatePlace{}, false
 		}
-		hubID, err := find(ctx, id)
+		container, err := find(ctx, id)
 		if err != nil {
-			return ""
+			return GatePlace{}, false
 		}
-		return hubID
+		if container.IsZero() {
+			return GatePlace{}, true
+		}
+		return g.containerPlace(ctx, container)
 	}
-	return ""
+	return GatePlace{}, true
 }
 
-// answer reads the place the operation acts at and the modules on there in one transaction: On
-// joins it, so a gated call costs one pool acquisition before the handler's own, not two.
-func (g ModuleGate) answer(
-	ctx context.Context, actor appshared.ActorContext, descriptor usecase.Descriptor, in usecase.Input,
-) (module.Set, error) {
-	if g.Modules.UnitOfWork == nil || actor.TenantID.IsZero() {
-		return g.Modules.On(ctx, actor, "")
+func (g ModuleGate) containerPlace(ctx context.Context, id shared.ID) (GatePlace, bool) {
+	container, err := g.Modules.Containers.Find(ctx, id)
+	if err != nil {
+		return GatePlace{}, false
 	}
-	var on module.Set
-	err := g.Modules.UnitOfWork.WithinReadOnly(ctx, actor.PersistenceScope(), func(ctx context.Context) error {
-		var hubID shared.ID
-		if g.Modules.Containers != nil {
-			hubID = g.hubOf(ctx, descriptor, in)
+	if container.Type == work.ContainerHub {
+		return GatePlace{Hub: container.ID}, true
+	}
+	return GatePlace{Hub: container.ParentID, Collection: container.ID}, true
+}
+
+// at reads the modules on at a place and the layers its options resolve through, in the caller's
+// transaction: modules and options are one prefix read.
+func (m Modules) at(ctx context.Context, actor appshared.ActorContext, where GatePlace) (module.Set, []domain.Layer, error) {
+	walk := []settingrepo.Place{{Level: domain.LevelWorkspace, ScopeID: actor.TenantID}}
+	if !where.Hub.IsZero() {
+		walk = append(walk, settingrepo.Place{Level: domain.LevelHub, ScopeID: where.Hub})
+	}
+	if !where.Collection.IsZero() {
+		walk = append(walk, settingrepo.Place{Level: domain.LevelCollection, ScopeID: where.Collection})
+	}
+	layers, err := m.layers(ctx, walk)
+	if err != nil {
+		return nil, nil, err
+	}
+	return module.SetOf(module.Resolve(layers...)), layers, nil
+}
+
+// optionAt refuses an option out of use at a place; found false is a place nobody could find.
+func optionAt(ref module.OptionRef, on module.Set, layers []domain.Layer, where GatePlace, found bool) error {
+	option, known := module.LookupOption(ref)
+	if !known {
+		return module.OptionRefusal(ref, module.OptionOffCode)
+	}
+	return optionIn(option, on, layers, where, found)
+}
+
+// optionIn is optionAt for an option already looked up; an option a collection may leave out is
+// judged only where the input names its collection.
+func optionIn(option module.Option, on module.Set, layers []domain.Layer, where GatePlace, found bool) error {
+	if !found || (option.Collection && where.Collection.IsZero()) {
+		return module.OptionRefusal(option.Ref(), module.OptionOffCode)
+	}
+	return module.ResolveOption(option, on.Has(option.Module), layers...).Require()
+}
+
+// RequireOption refuses an option out of use at a hub or a collection of it, or at the workspace
+// with both empty: the question of a use case whose place the gate cannot read from its input.
+func (m Modules) RequireOption(ctx context.Context, actor appshared.ActorContext, hubID, collectionID shared.ID, ref module.OptionRef) error {
+	if m.Settings == nil || m.UnitOfWork == nil || actor.TenantID.IsZero() {
+		return module.OptionRefusal(ref, module.OptionOffCode)
+	}
+	where := GatePlace{Hub: hubID, Collection: collectionID}
+	return m.UnitOfWork.WithinReadOnly(ctx, actor.PersistenceScope(), func(ctx context.Context) error {
+		on, layers, err := m.at(ctx, actor, where)
+		if err != nil {
+			return err
 		}
-		var err error
-		on, err = g.Modules.On(ctx, actor, hubID)
-		return err
+		return optionAt(ref, on, layers, where, true)
 	})
-	return on, err
+}
+
+// admit reads the place the operation acts at and what is in use there in one transaction, so a
+// gated call costs one pool acquisition before the handler's own, not two.
+func (g ModuleGate) admit(
+	ctx context.Context, actor appshared.ActorContext, descriptor usecase.Descriptor, in usecase.Input,
+	fields []usecase.Field,
+) error {
+	if g.Modules.Settings == nil || g.Modules.UnitOfWork == nil || actor.TenantID.IsZero() {
+		return g.judge(descriptor, fields, module.Set{}, nil, GatePlace{}, false)
+	}
+	return g.Modules.UnitOfWork.WithinReadOnly(ctx, actor.PersistenceScope(), func(ctx context.Context) error {
+		where, found := GatePlace{}, true
+		if g.Modules.Containers != nil {
+			where, found = g.placeOf(ctx, descriptor, in)
+		}
+		judged := where
+		if !found {
+			judged = GatePlace{}
+		}
+		on, layers, err := g.Modules.at(ctx, actor, judged)
+		if err != nil {
+			return err
+		}
+		return g.judge(descriptor, fields, on, layers, where, found)
+	})
+}
+
+func (g ModuleGate) judge(
+	descriptor usecase.Descriptor, fields []usecase.Field, on module.Set, layers []domain.Layer, where GatePlace, found bool,
+) error {
+	if descriptor.Module != "" {
+		if err := on.Require(descriptor.Module); err != nil {
+			return err
+		}
+	}
+	if !descriptor.Option.IsZero() {
+		if err := optionAt(descriptor.Option, on, layers, where, found); err != nil {
+			return err
+		}
+	}
+	for _, field := range fields {
+		if err := optionAt(field.Option, on, layers, where, found); err != nil {
+			var refusal *shared.Error
+			if errors.As(err, &refusal) {
+				return refusal.WithFields(shared.FieldError{Path: "/" + field.Name, Code: refusal.DetailCode})
+			}
+			return err
+		}
+	}
+	return nil
 }
 
 // Wrap puts the gate inside the composition root's middleware.
 func (g ModuleGate) Wrap(observe usecase.Middleware) usecase.Middleware {
 	return func(descriptor usecase.Descriptor, next usecase.Handler) usecase.Handler {
 		handler := next
-		if descriptor.Module != "" {
-			key := descriptor.Module
+		var optioned []usecase.Field
+		for _, field := range descriptor.Input {
+			if !field.Option.IsZero() {
+				optioned = append(optioned, field)
+			}
+		}
+		if descriptor.Module != "" || !descriptor.Option.IsZero() || len(optioned) > 0 {
 			handler = usecase.HandlerFunc(func(
 				ctx context.Context, actor appshared.ActorContext, in usecase.Input,
 			) (usecase.Output, error) {
-				on, err := g.answer(ctx, actor, descriptor, in)
-				if err != nil && !errors.Is(err, shared.ErrNotFound) {
-					return nil, err
+				var present []usecase.Field
+				for _, field := range optioned {
+					if in.Present(field.Name) {
+						present = append(present, field)
+					}
 				}
-				if err := on.Require(key); err != nil {
+				if err := g.admit(ctx, actor, descriptor, in, present); err != nil {
 					return nil, err
 				}
 				return next.Invoke(ctx, actor, in)

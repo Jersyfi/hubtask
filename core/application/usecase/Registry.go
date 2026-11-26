@@ -121,6 +121,15 @@ type Descriptor struct {
 	// (a hub, a collection or an entry in it) or, naming none, at the workspace, through every
 	// door alike. Empty for every operation of the base product.
 	Module module.Key
+	// Option is the option of Module the whole operation is, refused with `module.option_off`
+	// where it is out of use at the place the input names (specification "levels", application
+	// §3.2). Unlike a module, a place the gate cannot find refuses: an option is never judged at
+	// the workspace for want of a lookup.
+	Option module.OptionRef
+	// JudgedAtWorkspace is why a gated operation declares no input the gate resolves, so that its
+	// module is judged at the workspace; empty where an input locates it. The architecture test
+	// holds every descriptor with a Module or an Option to one of the two.
+	JudgedAtWorkspace string
 	// Permission is the catalogue's permission the use case asks for at the place it acts on
 	// (F-7): what *who may do what* and *view as* read (A6, A11). The handler still asks it, at
 	// the path the input names - an answer that depends on the entry or the place stays there.
@@ -217,6 +226,8 @@ func check(d Descriptor) error {
 		return incomplete("entitlement " + string(d.Entitlement))
 	case d.Module != "" && !d.Module.Valid():
 		return incomplete("module " + string(d.Module))
+	case !d.Option.IsZero() && (d.Option.Module != d.Module || !knownOption(d.Option)):
+		return incomplete("option " + d.Option.String())
 	case d.Permission != "" && !declarable(d.Permission):
 		return incomplete("permission " + string(d.Permission))
 	}
@@ -227,8 +238,16 @@ func check(d Descriptor) error {
 			return incomplete("input field " + field.Name)
 		}
 		seen[field.Name] = true
+		if !field.Option.IsZero() && !knownOption(field.Option) {
+			return incomplete("option " + field.Option.String() + " of " + field.Name)
+		}
 	}
 	return nil
+}
+
+func knownOption(ref module.OptionRef) bool {
+	_, known := module.LookupOption(ref)
+	return known
 }
 
 // All returns every entry, in a stable order.

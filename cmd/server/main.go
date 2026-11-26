@@ -2530,7 +2530,7 @@ func run() error {
 	useCases, err := usecase.NewRegistry(
 		// Every act of a registered agent passes its governance first (UC-AGT-02).
 		agentservice.Gate{Desk: agentDesk}.Wrap(
-			settingservice.ModuleGate{Modules: modules, Items: items, Objects: moduleObjects()}.Wrap(entitlementGate.Wrap(observer.Registry()))),
+			settingservice.ModuleGate{Modules: modules, Items: items, Objects: moduleObjects(items)}.Wrap(entitlementGate.Wrap(observer.Registry()))),
 		agentservice.RegisterAgentModel{Desk: agentDesk}.Descriptor(),
 		agentservice.ListAgentModels{Desk: agentDesk}.Descriptor(),
 		agentservice.ChangeAgentModel{Desk: agentDesk}.Descriptor(),
@@ -6213,7 +6213,7 @@ func (m mailboxAddresses) MailboxAddress(ctx context.Context, id shared.ID) (str
 
 // moduleObjects finds the hub of a page, a board, a configuration item or a goal, so that an operation naming only one is
 // judged where its hub narrowed the module (UC-INS-21 check 3).
-func moduleObjects() map[string]settingservice.GateObject {
+func moduleObjects(items settingservice.GateItems) map[string]settingservice.GateObject {
 	pages, boards := postgres.NewPageRepository(), postgres.NewWhiteboardRepository()
 	page := func(ctx context.Context, id shared.ID) (shared.ID, error) {
 		found, err := pages.Find(ctx, id)
@@ -6229,10 +6229,32 @@ func moduleObjects() map[string]settingservice.GateObject {
 			found, err := postgres.NewCmdbRepository().FindCI(ctx, id, false)
 			return found.HubID, err
 		},
-		// A workspace's goal has no hub, and is judged at the workspace.
+		// A workspace's goal or dashboard has no hub, and is judged at the workspace.
 		"goal_id": func(ctx context.Context, id shared.ID) (shared.ID, error) {
 			found, err := postgres.NewGoalRepository().Goal(ctx, id)
 			return found.HubID, err
+		},
+		"dashboard_id": func(ctx context.Context, id shared.ID) (shared.ID, error) {
+			found, err := postgres.NewGoalRepository().Dashboard(ctx, id)
+			return found.HubID, err
+		},
+		"release_id": func(ctx context.Context, id shared.ID) (shared.ID, error) {
+			found, err := postgres.NewPlanningRepository().Releases().Find(ctx, id)
+			return found.HubID, err
+		},
+		// A sprint and an approval are judged at their collection, an option a collection may
+		// leave out included.
+		"sprint_id": func(ctx context.Context, id shared.ID) (shared.ID, error) {
+			found, err := postgres.NewPlanningRepository().Sprints().Find(ctx, id)
+			return found.CollectionID, err
+		},
+		"approval_id": func(ctx context.Context, id shared.ID) (shared.ID, error) {
+			found, err := postgres.NewServiceDeskRepository().Approvals().Find(ctx, id)
+			if err != nil {
+				return "", err
+			}
+			item, err := items.Find(ctx, found.ItemID)
+			return item.CollectionID, err
 		},
 	}
 }
