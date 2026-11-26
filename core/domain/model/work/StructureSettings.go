@@ -217,7 +217,9 @@ type Counts struct {
 // StructureValues is a layer's say about the nine settings: a nil or empty value is a setting
 // this layer leaves to the one above. Resolved, every one of them is set.
 type StructureValues struct {
-	Levels      []Level
+	Levels []Level
+	// Fields is keyed by level: a system level by its shape, a level of the workspace's own by its
+	// key (LadderFields.go). EntryTypes likewise.
 	Fields      map[ItemType]LevelFields
 	Views       *Views
 	Counts      *Counts
@@ -337,7 +339,9 @@ func (v StructureValues) Overlay(other StructureValues) StructureValues {
 func (v StructureValues) SameSetting(setting StructureSetting, other StructureValues) bool {
 	switch setting {
 	case SettingLevels:
-		return slices.EqualFunc(v.Levels, other.Levels, Level.Equal) && (v.Levels == nil) == (other.Levels == nil)
+		// An old value and the ladder it reads as say the same (D-3).
+		return slices.EqualFunc(ReadLadder(v.Levels), ReadLadder(other.Levels), Level.Equal) &&
+			(v.Levels == nil) == (other.Levels == nil)
 	case SettingFields:
 		if (v.Fields == nil) != (other.Fields == nil) || len(v.Fields) != len(other.Fields) {
 			return false
@@ -614,13 +618,12 @@ func (b StructureBound) Clip(values StructureValues) StructureValues {
 				clipped[itemType] = LevelFields{Capabilities: withoutOptIn(profile.Capabilities)}
 				continue
 			}
-			kept := make([]Capability, 0, len(level.Capabilities))
-			for _, capability := range profile.Capabilities {
-				if slices.Contains(level.Capabilities, capability) || capability == CapabilityCompletion {
-					kept = append(kept, capability)
-				}
+			clipped[itemType] = clipLevelFields(profile, level)
+		}
+		for key, level := range values.Fields {
+			if profile, own := b.ownLevelProfile(key); own {
+				clipped[key] = clipLevelFields(profile, level)
 			}
-			clipped[itemType] = LevelFields{Capabilities: kept, Categories: categoriesBeside(kept, level.Categories)}
 		}
 		values.Fields = clipped
 	}
@@ -638,7 +641,8 @@ func (b StructureBound) Clip(values StructureValues) StructureValues {
 	if values.EntryTypes != nil {
 		kept := make(map[ItemType][]string, len(values.EntryTypes))
 		for level, keys := range values.EntryTypes {
-			if _, held := b.profiles[level]; held && len(keys) > 0 {
+			_, shape := b.profiles[level]
+			if _, own := b.ownLevelProfile(level); (shape || own) && len(keys) > 0 {
 				kept[level] = slices.Clone(keys)
 			}
 		}
@@ -658,6 +662,15 @@ func (b StructureBound) closeLevels(levels []Level) []Level {
 			return !held
 		})
 		if len(kept) > 0 {
+			keys := make(map[string]bool, len(kept))
+			for _, rung := range kept {
+				keys[rung.LevelKey()] = true
+			}
+			for i := range kept {
+				if kept[i].Children != nil {
+					kept[i].Children = within(kept[i].Children, keys)
+				}
+			}
 			return kept
 		}
 		levels = nil
@@ -781,8 +794,8 @@ func (b StructureBound) Validate(values StructureValues, form text.Normalizer) (
 func (b StructureBound) validateEntryTypes(offered map[ItemType][]string) (map[ItemType][]string, error) {
 	validated := make(map[ItemType][]string, len(offered))
 	for level, keys := range offered {
-		if _, held := b.profiles[level]; !held {
-			return nil, widens(SettingEntryTypes, level, "")
+		if _, err := b.settingLevel(SettingEntryTypes, level); err != nil {
+			return nil, err
 		}
 		if len(keys) == 0 || len(keys) > MaxOfferedEntryTypes {
 			return nil, settingInvalid(string(SettingEntryTypes), level)
@@ -870,9 +883,9 @@ func levelName(itemType ItemType, raw string, form text.Normalizer) (string, err
 func (b StructureBound) validateFields(fields map[ItemType]LevelFields) (map[ItemType]LevelFields, error) {
 	validated := make(map[ItemType]LevelFields, len(fields))
 	for itemType, level := range fields {
-		profile, held := b.profiles[itemType]
-		if !held {
-			return nil, widens(SettingFields, itemType, "")
+		profile, err := b.settingLevel(SettingFields, itemType)
+		if err != nil {
+			return nil, err
 		}
 		seen := map[Capability]bool{}
 		for _, capability := range level.Capabilities {
