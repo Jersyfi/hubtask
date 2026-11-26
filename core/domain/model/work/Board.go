@@ -49,6 +49,19 @@ type ColumnStatus struct {
 type Board struct {
 	Columns []Bucket
 	Mapping []ColumnStatus
+	// Level is the ladder's board level (L-6), empty for the system task: only its entries stand
+	// in the columns, same-level children among them.
+	Level string
+}
+
+// Carries reports whether an entry stands in the columns: an entry on the board level, which is
+// of shape TASK, so the column stored on it keeps the stored CHECK (D-9).
+func (b Board) Carries(item WorkItem) bool {
+	level := b.Level
+	if level == "" {
+		level = SystemLevelKey(ItemTask)
+	}
+	return item.Type == ItemTask && item.EffectiveLevel() == level
 }
 
 // Column answers a live column by identifier.
@@ -119,7 +132,7 @@ func (b Board) EnsureOneDone() error {
 // completes, leaving it reopens. Otherwise a change of completion moves the column: a completed
 // entry into the done column, a reopened one out of it into the first column.
 func (b Board) Coupled(before, after WorkItem, by shared.ID, at time.Time) WorkItem {
-	if after.Type != ItemTask || len(b.Columns) == 0 {
+	if !b.Carries(after) || len(b.Columns) == 0 {
 		return after
 	}
 	done, hasDone := b.DoneColumn()
@@ -156,7 +169,7 @@ func (b Board) Coupled(before, after WorkItem, by shared.ID, at time.Time) WorkI
 // L1 a column it was put in decides its completion, and a completed one without a column goes
 // into the done column.
 func (b Board) Arrived(item WorkItem, by shared.ID, at time.Time) WorkItem {
-	if item.Type != ItemTask || len(b.Columns) == 0 {
+	if !b.Carries(item) || len(b.Columns) == 0 {
 		return item
 	}
 	if item.Status != "" {
@@ -181,7 +194,7 @@ func (b Board) Arrived(item WorkItem, by shared.ID, at time.Time) WorkItem {
 // that agrees: under a workflow the one showing its status, else out of the done column into the
 // first.
 func (b Board) Copied(item WorkItem) WorkItem {
-	if item.Type != ItemTask || len(b.Columns) == 0 {
+	if !b.Carries(item) || len(b.Columns) == 0 {
 		return item
 	}
 	if item.Status != "" {
