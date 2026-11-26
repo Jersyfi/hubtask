@@ -1,0 +1,1725 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Levels — concept mockups</title>
+<style>
+/* Every colour, radius and space below is a value of packages/design-system/tokens/tokens.json, copied
+   into custom properties. The product fonts are not embedded; the stack falls back to the system font. */
+:root{
+  --canvas:#E9ECF4; --surface:#FFFFFF; --sunken:#E2E6EF; --recess:#DDE1EB; --hover:#F3F5FB; --emphasis:#221F6D;
+  --text:#121624; --text-2:#384056; --text-3:#5B6478; --text-inv:#FFFFFF; --text-brand:#3B2BC4;
+  --line:#CDD3E1; --line-2:#687287; --accent:#4B3CF0; --accent-subtle:#E3E1FF; --signature:#D6204E; --core:#F2A100; --focus:#6968F8;
+  --info-bg:#DDF0FF; --info-fg:#044877; --ok-bg:#D9F7EA; --ok-fg:#045F42; --ok-ac:#007A55; --warn-bg:#FFF1CC; --warn-fg:#7A4E00;
+  --dng-bg:#FFE4DF; --dng-fg:#8D1D0A; --dng-bd:#D02F14; --neu-bg:#E2E6EF; --neu-fg:#384056;
+  --slate-bg:#DEE3EE; --slate-fg:#475062; --blue-bg:#D1E5FF; --blue-fg:#0F4F95; --teal-bg:#B0F1F4; --teal-fg:#045B5F;
+  --green-bg:#C4F0CE; --green-fg:#02602F; --lime-bg:#D6ECBE; --lime-fg:#3E5A01; --amber-bg:#FDDEB3; --amber-fg:#6C4701;
+  --orange-bg:#FEDBC8; --orange-fg:#7F3800; --red-bg:#FFD9D4; --red-fg:#892A25; --magenta-bg:#FED5EB; --magenta-fg:#7E2B60; --violet-bg:#E7DDFE; --violet-fg:#5C3A8B;
+  --scrim:rgba(10,13,22,0.36); --glass:rgba(255,255,255,0.78);
+  --sh-raised:0 1px 2px rgba(18,22,36,0.06),0 8px 24px -8px rgba(18,22,36,0.14);
+  --sh-overlay:0 8px 16px rgba(13,29,53,0.10),0 24px 48px rgba(13,29,53,0.14);
+  --r-xs:4px; --r-sm:6px; --r-md:8px; --r-lg:12px; --r-xl:16px; --r-full:9999px;
+  --sp-025:2px; --sp-050:4px; --sp-100:8px; --sp-150:12px; --sp-200:16px; --sp-250:20px; --sp-300:24px; --sp-400:32px; --sp-600:48px;
+  --f-ui:'IBM Plex Sans',system-ui,-apple-system,'Segoe UI',sans-serif;
+  --f-display:'IBM Plex Sans Condensed','IBM Plex Sans',system-ui,-apple-system,'Segoe UI',sans-serif;
+  --f-mono:'IBM Plex Mono',ui-monospace,'SF Mono',Menlo,monospace;
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
+  --canvas:#0A0D16; --surface:#1A1F2E; --sunken:#05070D; --recess:#1A1F2E; --hover:#2D3549; --emphasis:#CCCBFE;
+  --text:#EEF1F8; --text-2:#C3CAD9; --text-3:#A3ACC0; --text-inv:#0A0D16; --text-brand:#B4B5FF;
+  --line:#2D3549; --line-2:#858FA5; --accent:#8B8CFF; --accent-subtle:#24224F; --signature:#FF5C7A; --core:#FFB938; --focus:#B4B5FF;
+  --info-bg:#0D2638; --info-fg:#7CC8FF; --ok-bg:#0E2E24; --ok-fg:#5EE6B0; --ok-ac:#34D399; --warn-bg:#33250A; --warn-fg:#FFCB66;
+  --dng-bg:#3B1611; --dng-fg:#FF9C89; --dng-bd:#FA6B52; --neu-bg:#2D3549; --neu-fg:#C3CAD9;
+  --slate-bg:#383D47; --slate-fg:#D1D8E5; --blue-bg:#203E64; --blue-fg:#BEDAFE; --teal-bg:#00464A; --teal-fg:#96E8EC;
+  --green-bg:#184829; --green-fg:#B0E7BE; --lime-bg:#324415; --lime-fg:#C8E2AA; --amber-bg:#543601; --amber-fg:#F7D19C;
+  --orange-bg:#5C3015; --orange-fg:#FECBAF; --red-bg:#5E2C27; --red-fg:#FEC9C2; --magenta-bg:#582C46; --magenta-fg:#FFC3E4; --violet-bg:#43335E; --violet-fg:#DECEFE;
+  --scrim:rgba(5,7,13,0.64); --glass:rgba(26,31,46,0.72);
+  --sh-raised:inset 0 1px 0 rgba(255,255,255,0.04),0 12px 28px rgba(0,0,0,0.70);
+  --sh-overlay:0 8px 20px rgba(0,0,0,0.45),0 28px 64px rgba(0,0,0,0.55); color-scheme:dark}}
+:root[data-theme="dark"]{
+  --canvas:#0A0D16; --surface:#1A1F2E; --sunken:#05070D; --recess:#1A1F2E; --hover:#2D3549; --emphasis:#CCCBFE;
+  --text:#EEF1F8; --text-2:#C3CAD9; --text-3:#A3ACC0; --text-inv:#0A0D16; --text-brand:#B4B5FF;
+  --line:#2D3549; --line-2:#858FA5; --accent:#8B8CFF; --accent-subtle:#24224F; --signature:#FF5C7A; --core:#FFB938; --focus:#B4B5FF;
+  --info-bg:#0D2638; --info-fg:#7CC8FF; --ok-bg:#0E2E24; --ok-fg:#5EE6B0; --ok-ac:#34D399; --warn-bg:#33250A; --warn-fg:#FFCB66;
+  --dng-bg:#3B1611; --dng-fg:#FF9C89; --dng-bd:#FA6B52; --neu-bg:#2D3549; --neu-fg:#C3CAD9;
+  --slate-bg:#383D47; --slate-fg:#D1D8E5; --blue-bg:#203E64; --blue-fg:#BEDAFE; --teal-bg:#00464A; --teal-fg:#96E8EC;
+  --green-bg:#184829; --green-fg:#B0E7BE; --lime-bg:#324415; --lime-fg:#C8E2AA; --amber-bg:#543601; --amber-fg:#F7D19C;
+  --orange-bg:#5C3015; --orange-fg:#FECBAF; --red-bg:#5E2C27; --red-fg:#FEC9C2; --magenta-bg:#582C46; --magenta-fg:#FFC3E4; --violet-bg:#43335E; --violet-fg:#DECEFE;
+  --scrim:rgba(5,7,13,0.64); --glass:rgba(26,31,46,0.72);
+  --sh-raised:inset 0 1px 0 rgba(255,255,255,0.04),0 12px 28px rgba(0,0,0,0.70);
+  --sh-overlay:0 8px 20px rgba(0,0,0,0.45),0 28px 64px rgba(0,0,0,0.55); color-scheme:dark}
+
+/* ---------- the page around the screens ---------- */
+*,*::before,*::after{box-sizing:border-box}
+html{scroll-behavior:smooth;scroll-padding-top:64px}
+body{margin:0;background:var(--canvas);color:var(--text);font:450 14px/1.5 var(--f-ui);-webkit-font-smoothing:antialiased}
+.page{max-width:1360px;margin:0 auto;padding:0 var(--sp-200) 96px}
+.hd{display:flex;flex-wrap:wrap;gap:var(--sp-200);justify-content:space-between;align-items:flex-start;padding:var(--sp-600) 0 var(--sp-200)}
+.hd h1{font:700 clamp(30px,5vw,42px)/1.1 var(--f-display);margin:var(--sp-100) 0;text-wrap:balance}
+.hd p{margin:0;color:var(--text-2);max-width:72ch}
+.eyebrow{font:500 11px/1 var(--f-mono);letter-spacing:.08em;text-transform:uppercase;color:var(--text-brand)}
+.theme{display:inline-flex;align-items:center;gap:var(--sp-100);border:1px solid var(--line);background:var(--surface);color:var(--text);border-radius:var(--r-full);padding:var(--sp-100) var(--sp-150);font:500 13px var(--f-ui);cursor:pointer}
+.theme:focus-visible,.toc a:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
+.toc{position:sticky;top:0;z-index:30;display:flex;gap:var(--sp-050);overflow-x:auto;margin:0 calc(-1*var(--sp-200));padding:var(--sp-100) var(--sp-200);background:var(--glass);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border-bottom:1px solid var(--line);scrollbar-width:none}
+.toc::-webkit-scrollbar{display:none}
+.toc a{flex:none;display:inline-flex;gap:var(--sp-050);align-items:center;text-decoration:none;color:var(--text-2);font-size:12px;font-weight:500;padding:var(--sp-050) var(--sp-150) var(--sp-050) var(--sp-100);border-radius:var(--r-full);border:1px solid transparent}
+.toc a:hover{background:var(--surface);border-color:var(--line);color:var(--text)}
+.toc a b{font:500 10px var(--f-mono);color:var(--text-brand)}
+.scene{padding-top:var(--sp-600)}
+.scn-h{display:flex;gap:var(--sp-200);align-items:flex-start;margin-bottom:var(--sp-200)}
+.scn-h .no{font:700 30px/1 var(--f-display);color:var(--text-brand);background:var(--accent-subtle);border-radius:var(--r-lg);padding:var(--sp-100) var(--sp-150);flex:none}
+.scn-h h2{font:700 26px/1.15 var(--f-display);margin:0 0 var(--sp-050)}
+.scn-h p{margin:0;color:var(--text-2);max-width:96ch}
+.frame{overflow-x:auto;border-radius:var(--r-xl);border:1px solid var(--line);background:var(--sunken);box-shadow:var(--sh-raised)}
+.frame+.frame{margin-top:var(--sp-200)}
+.stage{padding:var(--sp-300);min-width:var(--w,960px)}
+.duo{display:grid;grid-template-columns:repeat(var(--n,2),minmax(0,1fr));gap:var(--sp-200);align-items:start}
+.lbl{font:600 11px/1.2 var(--f-ui);letter-spacing:.08em;text-transform:uppercase;color:var(--text-3);margin:0 0 var(--sp-100)}
+.sub{color:var(--text-2)} .dim{color:var(--text-3)} .mono{font:500 11px var(--f-mono);font-variant-numeric:tabular-nums}
+.sp{margin-left:auto} .row{display:flex;align-items:center;gap:var(--sp-100);min-width:0} .wrapf{flex-wrap:wrap}
+.ell{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+
+/* ---------- atoms shared by every screen ---------- */
+svg.i{width:16px;height:16px;flex:none;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;display:block}
+svg.i.s{width:12px;height:12px} svg.i.l{width:20px;height:20px}
+.c-slate{--cb:var(--slate-bg);--cf:var(--slate-fg)} .c-blue{--cb:var(--blue-bg);--cf:var(--blue-fg)} .c-teal{--cb:var(--teal-bg);--cf:var(--teal-fg)}
+.c-green{--cb:var(--green-bg);--cf:var(--green-fg)} .c-lime{--cb:var(--lime-bg);--cf:var(--lime-fg)} .c-amber{--cb:var(--amber-bg);--cf:var(--amber-fg)}
+.c-orange{--cb:var(--orange-bg);--cf:var(--orange-fg)} .c-red{--cb:var(--red-bg);--cf:var(--red-fg)} .c-magenta{--cb:var(--magenta-bg);--cf:var(--magenta-fg)} .c-violet{--cb:var(--violet-bg);--cf:var(--violet-fg)}
+.c-brand{--cb:var(--accent-subtle);--cf:var(--text-brand)}
+/* the shape mark: Work a filled square, Part a half-filled square, Step a ring */
+.sh{display:inline-block;flex:none;width:10px;height:10px;border:1.5px solid currentColor;border-radius:3px}
+.sh.w{background:currentColor} .sh.p{background:linear-gradient(to top,currentColor 50%,transparent 50%)} .sh.s{border-radius:50%}
+/* the level chip */
+.lv{display:inline-flex;align-items:center;gap:6px;background:var(--cb);color:var(--cf);font-weight:600;font-size:12px;line-height:20px;padding:1px 10px 1px 7px;border-radius:var(--r-full);white-space:nowrap}
+.lvt{display:inline-flex;align-items:center;gap:4px;border:1px solid var(--line);border-radius:var(--r-full);padding-right:7px;background:var(--surface);white-space:nowrap}
+.lvt .ti{width:16px;height:16px;border-radius:var(--r-xs)} .lvt .ti svg.i{width:11px;height:11px} .lvt small{font-size:11px;color:var(--text-2)}
+.cv{display:flex;flex-direction:column;align-items:flex-start;gap:3px;min-width:0} .src{font:500 10px/1.3 var(--f-mono);color:var(--text-3)} .src.here{color:var(--text-brand)}
+.tbl.tall .tr{height:auto;min-height:58px;padding-block:var(--sp-100)}
+/* the type tile */
+.ti{display:inline-grid;place-items:center;flex:none;width:20px;height:20px;border-radius:var(--r-sm);background:var(--cb);color:var(--cf);font:700 11px var(--f-ui)}
+.ti svg.i{width:13px;height:13px} .ti.m{width:28px;height:28px;border-radius:var(--r-md);font-size:13px} .ti.m svg.i{width:16px;height:16px}
+/* the parent chip; .ref when the parent lives in another place */
+.pc{display:inline-flex;align-items:center;gap:6px;max-width:100%;border:1px solid var(--line);background:var(--surface);border-radius:var(--r-sm);padding:1px 8px 1px 2px;font-size:12px;line-height:20px;color:var(--text);white-space:nowrap}
+.pc .ti{width:16px;height:16px;border-radius:var(--r-xs)} .pc .ti svg.i{width:11px;height:11px}
+.pc .pl{color:var(--text-3);border-left:1px solid var(--line);padding-left:6px;display:inline-flex;gap:4px;align-items:center}
+.pc.na{border-style:dashed;color:var(--text-3);padding-left:6px;background:transparent}
+.place{display:inline-flex;align-items:center;gap:5px;font-size:12px;color:var(--text-2);white-space:nowrap}
+.place .ti{width:16px;height:16px;border-radius:var(--r-xs);font-size:9px}
+/* progress */
+.pb{display:inline-block;flex:none;width:var(--pw,72px);height:6px;border-radius:var(--r-full);background:var(--recess);overflow:hidden;vertical-align:middle}
+.pb i{display:block;height:100%;width:var(--p);background:var(--accent);border-radius:var(--r-full)} .pb.full i{background:var(--ok-ac)}
+.pn{font:500 11px var(--f-mono);color:var(--text-3);white-space:nowrap;font-variant-numeric:tabular-nums}
+/* status, avatar, small tags */
+.st{display:inline-flex;align-items:center;gap:5px;font-size:12px;font-weight:500;line-height:20px;padding:0 8px;border-radius:var(--r-full);background:var(--neu-bg);color:var(--neu-fg);white-space:nowrap}
+.st::before{content:"";width:6px;height:6px;border-radius:50%;background:currentColor}
+.st.prog{background:var(--info-bg);color:var(--info-fg)} .st.rev{background:var(--warn-bg);color:var(--warn-fg)} .st.done{background:var(--ok-bg);color:var(--ok-fg)}
+.av{display:inline-grid;place-items:center;flex:none;width:22px;height:22px;border-radius:50%;background:var(--accent-subtle);color:var(--text-brand);font:600 10px var(--f-ui)}
+.tag{display:inline-flex;align-items:center;gap:4px;font:500 10px/16px var(--f-mono);letter-spacing:.04em;text-transform:uppercase;padding:0 6px;border-radius:var(--r-xs);background:var(--neu-bg);color:var(--neu-fg);white-space:nowrap}
+.tag.new{background:var(--accent-subtle);color:var(--text-brand)} .tag.ex{background:var(--ok-bg);color:var(--ok-fg)} .tag.part{background:var(--warn-bg);color:var(--warn-fg)}
+.btn{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--line);background:var(--surface);color:var(--text);border-radius:var(--r-md);padding:5px 10px;font-size:13px;font-weight:500;white-space:nowrap}
+.btn.pri{background:var(--accent);border-color:var(--accent);color:var(--text-inv);font-weight:600} .btn.dng{color:var(--dng-fg);border-color:var(--dng-bd)}
+.btn.off{color:var(--text-3);background:var(--recess)} .btn.on{background:var(--accent-subtle);border-color:var(--accent);color:var(--text-brand)}
+.inp{display:flex;align-items:center;gap:6px;border:1px solid var(--line-2);border-radius:var(--r-md);background:var(--surface);padding:5px 10px;font-size:13px;min-height:32px}
+.inp.focus{border-color:var(--accent);box-shadow:0 0 0 3px var(--accent-subtle)}
+.sw{display:inline-block;flex:none;width:32px;height:18px;border-radius:var(--r-full);background:var(--line-2);position:relative}
+.sw::after{content:"";position:absolute;top:2px;left:2px;width:14px;height:14px;border-radius:50%;background:var(--surface)}
+.sw.on{background:var(--accent)} .sw.on::after{left:16px}
+.rd,.cb{display:inline-grid;place-items:center;flex:none;width:16px;height:16px;border:1.5px solid var(--line-2);background:var(--surface);color:var(--text-inv)}
+.rd{border-radius:50%} .rd.on{border:5px solid var(--accent)} .rd.off{opacity:.4}
+.cb{border-radius:var(--r-xs)} .cb.on{background:var(--accent);border-color:var(--accent)} .cb svg.i{width:11px;height:11px;stroke-width:3}
+.cb.round{border-radius:50%} .cb.round.on{background:var(--ok-ac);border-color:var(--ok-ac)}
+.msg{display:flex;gap:var(--sp-100);align-items:flex-start;border-radius:var(--r-md);padding:var(--sp-100) var(--sp-150);font-size:13px;background:var(--info-bg);color:var(--info-fg)}
+.msg svg.i{margin-top:2px} .msg.dng{background:var(--dng-bg);color:var(--dng-fg)} .msg.ok{background:var(--ok-bg);color:var(--ok-fg)} .msg.neu{background:var(--neu-bg);color:var(--neu-fg)} .msg.warn{background:var(--warn-bg);color:var(--warn-fg)}
+/* a section message: a titled message at the top of a section (ADS Section message) */
+.msg.sec{padding:var(--sp-150) var(--sp-200)} .msg.sec b.t{display:block;font-size:14px;margin-bottom:2px} .msg.sec span{line-height:1.45}
+.panel{background:var(--surface);border:1px solid var(--line);border-radius:var(--r-lg);box-shadow:var(--sh-raised);position:relative;min-width:0}
+.panel>.ph{display:flex;align-items:center;gap:var(--sp-100);padding:var(--sp-150) var(--sp-200);border-bottom:1px solid var(--line);font-weight:600}
+.pad{padding:var(--sp-200)}
+.menu{background:var(--surface);border:1px solid var(--line);border-radius:var(--r-lg);box-shadow:var(--sh-overlay);padding:var(--sp-050);font-size:13px}
+.menu .mi{display:flex;align-items:center;gap:var(--sp-100);padding:6px var(--sp-100);border-radius:var(--r-sm)} .menu .mi.on{background:var(--hover)}
+.menu .ml{font:600 10px var(--f-ui);letter-spacing:.08em;text-transform:uppercase;color:var(--text-3);padding:var(--sp-100) var(--sp-100) var(--sp-050)}
+.menu hr{border:0;border-top:1px solid var(--line);margin:var(--sp-050) 0}
+.crumbs{display:flex;align-items:center;gap:6px;flex-wrap:wrap;font-size:12px;color:var(--text-2)}
+.crumbs .ti{width:16px;height:16px;border-radius:var(--r-xs);font-size:9px} .crumbs .ti svg.i{width:11px;height:11px} .crumbs>svg.i{width:12px;height:12px;color:var(--text-3)}
+.crumbs b{color:var(--text);font-weight:600}
+.arrow{color:var(--text-3);display:inline-grid;place-items:center}
+
+/* ---------- the app shell ---------- */
+.app{width:var(--w,1200px);background:var(--canvas);font-size:13px;display:grid;grid-template-rows:48px auto}
+.bar{display:flex;align-items:center;gap:var(--sp-150);padding:0 var(--sp-150);background:var(--surface);border-bottom:1px solid var(--line);position:relative;z-index:3}
+.logo{display:flex;align-items:center;gap:var(--sp-100);font:700 16px var(--f-display)}
+.logo i{width:22px;height:22px;border-radius:var(--r-sm);background:var(--accent);display:grid;place-items:center}
+.logo i::after{content:"";width:8px;height:8px;border-radius:50%;background:var(--core)}
+.srch{margin:0 auto;width:340px;display:flex;align-items:center;gap:var(--sp-100);height:32px;padding:0 var(--sp-150);border:1px solid var(--line);border-radius:var(--r-md);background:var(--canvas);color:var(--text-3)}
+.capture{display:inline-flex;align-items:center;gap:6px;padding:6px var(--sp-150);border-radius:var(--r-md);background:var(--accent);color:var(--text-inv);font-weight:600;position:relative}
+.capture .menu{position:absolute;top:38px;right:0;width:220px;color:var(--text);font-weight:450}
+.body{display:grid;grid-template-columns:260px minmax(0,1fr)}
+.side{background:var(--surface);border-right:1px solid var(--line);padding:var(--sp-100);display:flex;flex-direction:column;gap:2px;min-height:var(--h,520px)}
+.side hr{border:0;border-top:1px solid var(--line);margin:var(--sp-100) calc(-1*var(--sp-100))}
+.nh{font:600 10.5px var(--f-ui);letter-spacing:.08em;text-transform:uppercase;color:var(--text-3);padding:var(--sp-150) var(--sp-100) var(--sp-050)}
+.nr{display:flex;align-items:center;gap:var(--sp-100);height:32px;padding:0 var(--sp-100);border-radius:var(--r-md);white-space:nowrap;color:var(--text)}
+.nr>svg.i{color:var(--text-2)} .nr em{margin-left:auto;font:500 11px var(--f-mono);font-style:normal;color:var(--text-3)}
+.nr.cur{background:var(--accent-subtle);font-weight:600;box-shadow:inset 3px 0 0 var(--accent)} .nr.d1{padding-left:var(--sp-300)} .nr.d2{padding-left:44px} .nr.back{color:var(--text-2);font-size:12px}
+.hubname{display:flex;align-items:center;gap:var(--sp-100);padding:var(--sp-100);font-weight:600;font-size:14px}
+.main{min-width:0;padding:var(--sp-250) var(--sp-300) var(--sp-400);position:relative}
+.h1{font:700 24px/1.2 var(--f-display);margin:var(--sp-050) 0 var(--sp-150);display:flex;align-items:center;gap:var(--sp-100)}
+.vbar{display:flex;align-items:center;gap:2px;border-bottom:1px solid var(--line);margin-bottom:var(--sp-200)}
+.vbar>span{display:flex;gap:6px;align-items:center;padding:var(--sp-100) var(--sp-150);color:var(--text-2);border-bottom:2px solid transparent;margin-bottom:-1px;white-space:nowrap}
+.vbar>span.on{color:var(--text-brand);border-color:var(--accent);font-weight:600}
+.vbar .tools{margin-left:auto;padding:0 0 6px;gap:6px;border:0}
+
+/* ---------- rows, group heads, the tree ---------- */
+.tbl{border:1px solid var(--line);border-radius:var(--r-lg);background:var(--surface);overflow:hidden}
+.th,.tr,.gh{display:grid;grid-template-columns:var(--cols);align-items:center;gap:var(--sp-150);padding:0 var(--sp-150);border-bottom:1px solid var(--line)}
+.th{height:32px;font:600 10.5px var(--f-ui);letter-spacing:.08em;text-transform:uppercase;color:var(--text-3);background:var(--hover)}
+.tr{height:38px} .tbl>:last-child{border-bottom:0}
+.tr.sel{background:var(--accent-subtle)} .tr.anc{color:var(--text-3)} .tr.anc .ti,.tr.anc .pb{opacity:.55}
+.tt{display:flex;align-items:center;gap:var(--sp-100);min-width:0;padding-left:calc(var(--d,0)*22px)}
+.tt>svg.i{color:var(--text-3);width:14px;height:14px} .tt .gap{width:14px;flex:none}
+.gh{display:flex;height:40px;background:var(--hover);font-weight:600}
+.gh>svg.i{color:var(--text-3);width:14px;height:14px} .gh .sum{margin-left:auto;display:flex;gap:var(--sp-150);align-items:center;font-weight:450;color:var(--text-2);font-size:12px;white-space:nowrap}
+.done-t{text-decoration:line-through;color:var(--text-3)}
+.num{font:600 11px var(--f-mono);color:var(--text-3);font-variant-numeric:tabular-nums}
+
+/* ---------- the board ---------- */
+.bd{display:grid;grid-template-columns:repeat(var(--bc,4),minmax(0,1fr));gap:var(--sp-100)}
+.bd .ch{display:flex;align-items:center;gap:6px;font-weight:600;font-size:12px;color:var(--text-2);padding:0 var(--sp-050) var(--sp-050)}
+.bd .lh{grid-column:1/-1;border:1px solid var(--line);border-radius:var(--r-md);margin-top:var(--sp-100)}
+.bd .cell{background:var(--sunken);border-radius:var(--r-md);padding:6px;display:flex;flex-direction:column;gap:6px;min-height:56px}
+.kc{background:var(--surface);border:1px solid var(--line);border-radius:var(--r-md);padding:var(--sp-100);box-shadow:0 1px 2px rgba(18,22,36,0.06);display:flex;flex-direction:column;gap:6px}
+.kc .t{display:flex;gap:6px;align-items:flex-start;font-weight:500;line-height:1.3} .kc .t .ti{margin-top:-1px}
+.kc .m{display:flex;flex-wrap:wrap;align-items:center;gap:6px;min-width:0} .kc .pb{--pw:36px} .kc .pc{flex:0 1 auto} .kc .m .sp{margin-left:0}
+
+/* ---------- dialogs and overlays ---------- */
+.ovl{position:absolute;inset:0;background:var(--scrim);display:grid;place-items:center;border-radius:inherit;z-index:5}
+.dlg{width:min(480px,92%);background:var(--surface);border:1px solid var(--line);border-radius:var(--r-xl);box-shadow:var(--sh-overlay);padding:var(--sp-250)}
+.dlg h3{font:700 19px/1.2 var(--f-display);margin:0 0 var(--sp-100)} .dlg .acts{display:flex;justify-content:flex-end;gap:var(--sp-100);margin-top:var(--sp-200)}
+.opt{display:flex;gap:var(--sp-150);align-items:flex-start;border:1px solid var(--line);border-radius:var(--r-md);padding:var(--sp-150);margin-top:var(--sp-100)}
+.opt.on{border-color:var(--accent);background:var(--accent-subtle)} .opt .rd,.opt .cb{margin-top:2px} .opt small{display:block;color:var(--text-2);font-size:12px}
+.fld{display:grid;grid-template-columns:var(--fl,120px) minmax(0,1fr);gap:var(--sp-100) var(--sp-150);align-items:center}
+.fld>span:nth-child(odd){color:var(--text-3);font-size:12px}
+
+/* ---------- diagrams ---------- */
+.band{display:grid;grid-template-columns:132px minmax(0,1fr);gap:var(--sp-200);padding:var(--sp-200) 0;border-top:1px solid var(--line)}
+.band:first-child{border-top:0;padding-top:0}
+.band h3{font:700 15px/1.2 var(--f-display);letter-spacing:.06em;text-transform:uppercase;margin:0} .band h3+small{color:var(--text-3);display:block;margin-top:var(--sp-050)}
+.box{display:inline-flex;align-items:center;gap:var(--sp-100);background:var(--surface);border:1px solid var(--line);border-radius:var(--r-md);padding:var(--sp-100) var(--sp-150);font-weight:600;box-shadow:0 1px 2px rgba(18,22,36,0.06)}
+.box small{font-weight:450;color:var(--text-3)} .box.soft{border-style:dashed;box-shadow:none;font-weight:450;color:var(--text-2)}
+.ladder{background:var(--surface);border:1px solid var(--line);border-radius:var(--r-lg);padding:var(--sp-200);box-shadow:var(--sh-raised)}
+.ladder h4{font:700 16px/1.2 var(--f-display);margin:0} .ladder h4+small{display:block;color:var(--text-3);margin-bottom:var(--sp-150)}
+.rung{display:flex;align-items:center;gap:var(--sp-100);height:34px;margin-left:calc(var(--d,0)*20px);position:relative}
+.rung[style]::before{content:"";position:absolute;left:-12px;top:-8px;width:9px;height:25px;border-left:1.5px solid var(--line-2);border-bottom:1.5px solid var(--line-2);border-bottom-left-radius:6px}
+.rung .nest{color:var(--text-3);display:inline-flex;gap:3px;align-items:center;font-size:11px}
+.else{border:1.5px dashed var(--line-2);border-radius:var(--r-md);padding:2px var(--sp-100) 2px 6px;margin:0 0 6px -7px;display:flex;align-items:center;gap:var(--sp-100)}
+.else small{color:var(--text-3);font-size:11px}
+.legend{display:flex;flex-wrap:wrap;gap:var(--sp-200);margin-top:var(--sp-200);color:var(--text-2);font-size:12px}
+.legend span{display:inline-flex;gap:6px;align-items:center} .legend b{color:var(--text)}
+table.t{border-collapse:collapse;width:100%;font-size:13px}
+table.t th,table.t td{text-align:left;vertical-align:top;padding:var(--sp-100) var(--sp-150);border-bottom:1px solid var(--line)}
+table.t th{font:600 10.5px var(--f-ui);letter-spacing:.08em;text-transform:uppercase;color:var(--text-3);background:var(--hover)}
+table.t tr:last-child td{border-bottom:0} table.t code{font:500 11px var(--f-mono);background:var(--neu-bg);border-radius:var(--r-xs);padding:1px 5px}
+.chips{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.vp{display:inline-flex;align-items:center;gap:4px;font-size:11px;color:var(--text-2);border:1px solid var(--line);border-radius:var(--r-full);padding:0 8px;line-height:18px;white-space:nowrap}
+
+/* ---------- timeline ---------- */
+.trk{position:relative;height:100%;align-self:stretch;background:repeating-linear-gradient(to right,var(--line) 0 1px,transparent 1px calc(100%/var(--m,6)))}
+.mh{display:grid;grid-template-columns:repeat(var(--m,6),1fr);align-self:stretch;align-items:center} .mh span{padding-left:var(--sp-100);border-left:1px solid var(--line);height:100%;display:flex;align-items:center}
+.b{position:absolute;left:var(--l);width:var(--bw);top:10px;height:18px;border-radius:var(--r-sm);background:var(--cf);opacity:.92}
+.b.span{background:repeating-linear-gradient(135deg,var(--cb) 0 5px,transparent 5px 9px);border:1.5px dashed var(--cf);opacity:1}
+.b em{position:absolute;left:calc(100% + 6px);top:0;font:500 10px/18px var(--f-mono);font-style:normal;color:var(--text-3);white-space:nowrap}
+.pt{position:absolute;left:var(--l);top:13px;width:12px;height:12px;border-radius:50%;border:2px solid var(--cf);background:var(--surface)} .pt.on{background:var(--cf)}
+
+/* ---------- the note ---------- */
+.note{max-width:560px} .note h3{font:700 24px/1.2 var(--f-display);margin:0 0 var(--sp-150)} .note h4{font:600 15px var(--f-ui);margin:var(--sp-200) 0 var(--sp-050)}
+.note p{margin:var(--sp-050) 0;color:var(--text-2)} .note .ln{display:flex;align-items:center;gap:var(--sp-100);min-height:30px;border-radius:var(--r-sm);padding:0 var(--sp-050);margin:0 calc(-1*var(--sp-050))}
+.note .ln.hov{background:var(--hover)} .note .ln .mk{margin-left:auto;display:inline-flex;gap:4px;align-items:center;color:var(--text-brand);font-weight:600;font-size:12px;white-space:nowrap}
+
+/* ---------- lists, notes and products ---------- */
+.grp{margin-top:var(--sp-600);padding-top:var(--sp-300);border-top:2px solid var(--line)} .grp h2{font:700 34px/1.1 var(--f-display);margin:var(--sp-100) 0 var(--sp-050)} .grp p{margin:0;color:var(--text-2);max-width:84ch}
+.toc .tg{flex:none;align-self:center;font:600 10px var(--f-ui);letter-spacing:.08em;text-transform:uppercase;color:var(--text-3);padding:0 var(--sp-100) 0 var(--sp-150);border-left:1px solid var(--line-2);margin-left:var(--sp-100)}
+.need{display:inline-flex;align-items:center;gap:3px;font-size:11px;font-weight:450;color:var(--warn-fg);background:var(--warn-bg);border-radius:var(--r-full);padding:0 7px;line-height:16px;white-space:nowrap}
+.kit{border:1.5px dashed var(--line-2);border-radius:var(--r-xl);padding:var(--sp-200)}
+.dl{display:grid;grid-template-columns:92px minmax(0,1fr);gap:6px var(--sp-150);font-size:13px;margin:var(--sp-150) 0 0} .dl dt{color:var(--text-3);font-size:12px} .dl dd{margin:0}
+.kc.drag{transform:rotate(-2deg);box-shadow:var(--sh-overlay);border-color:var(--accent)}
+.drop{border:1.5px dashed var(--accent);border-radius:var(--r-md);padding:6px;background:var(--accent-subtle);display:flex;flex-direction:column;gap:6px;align-items:stretch}
+.vplus{display:inline-grid;place-items:center;flex:none;width:28px;height:28px;border-radius:var(--r-md);color:var(--text-2);border:1px dashed var(--line-2);margin:0 var(--sp-050) 4px}
+.vplus.on{border-style:solid;border-color:var(--accent);background:var(--accent-subtle);color:var(--text-brand)}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:var(--r-md);overflow:hidden;font-size:12px} .seg span{padding:3px 10px} .seg .on{background:var(--accent-subtle);color:var(--text-brand);font-weight:600}
+.offg{opacity:.5}
+.arow{display:flex;align-items:center;gap:var(--sp-100);min-height:36px;padding:var(--sp-050) 0;border-bottom:1px solid var(--line)} .arow:last-child{border-bottom:0} .arow small{color:var(--text-2);font-size:12px}
+.pgrid{display:grid;grid-template-columns:repeat(var(--n,3),minmax(0,1fr));gap:var(--sp-150);align-items:start}
+.pcard{background:var(--surface);border:1px solid var(--line);border-radius:var(--r-lg);box-shadow:0 1px 2px rgba(18,22,36,0.06);display:flex;flex-direction:column;min-width:0}
+.pk-h{display:flex;align-items:flex-start;gap:var(--sp-100);padding:var(--sp-150) var(--sp-150) var(--sp-100)} .pk-h b{font:700 15px/1.25 var(--f-display)} .pk-h small{display:block;color:var(--text-2);font-size:12px;line-height:1.4;margin-top:2px}
+.pk-b{padding:0 var(--sp-150) var(--sp-150);display:flex;flex-direction:column;gap:var(--sp-100);min-width:0}
+.pk-f{display:flex;align-items:center;flex-wrap:wrap;gap:var(--sp-100);padding:var(--sp-100) var(--sp-150);border-top:1px solid var(--line);font-size:12px;color:var(--text-2)}
+.swr{display:flex;gap:var(--sp-100);align-items:flex-start} .swr .sw{margin-top:1px} .swr small{display:block;color:var(--text-2);font-size:12px;line-height:1.4}
+.sw.focus{box-shadow:0 0 0 2px var(--surface),0 0 0 4px var(--focus)}
+.why{display:block;color:var(--text-2);font-size:12px;line-height:1.4} .chg{color:var(--warn-fg)}
+.mk{display:inline-block;width:14px;flex:none;font-size:11px;color:var(--text-brand)}
+.cmk{display:inline-block;margin-left:6px;font:500 10px/14px var(--f-mono);color:var(--text-3);border:1px dashed var(--line-2);border-radius:var(--r-xs);padding:0 4px;white-space:nowrap}
+.pchip{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--line);background:var(--surface);border-radius:var(--r-full);padding:2px 10px 2px 3px;font-size:12px;font-weight:600;line-height:20px;white-space:nowrap}
+.ol{display:flex;flex-direction:column;gap:6px;font-size:12px;color:var(--text-2)} .ol b{color:var(--text);font-weight:600} .ol .need{margin-left:6px} .ol small{display:block;color:var(--text-3)}
+.dl.cat{grid-template-columns:64px minmax(0,1fr);margin:0;font-size:12px}
+
+/* ---------- the website hero ---------- */
+.web{background:var(--surface);border-radius:var(--r-lg);border:1px solid var(--line);overflow:hidden;box-shadow:var(--sh-raised)}
+.web .chrome{display:flex;align-items:center;gap:6px;padding:var(--sp-100) var(--sp-150);background:var(--hover);border-bottom:1px solid var(--line)}
+.web .chrome i{width:10px;height:10px;border-radius:50%;background:var(--line)} .web .chrome span{margin-left:var(--sp-150);font:500 11px var(--f-mono);color:var(--text-3)}
+.hero{padding:var(--sp-600) var(--sp-400);text-align:center;background:radial-gradient(60% 80% at 50% 0%,var(--accent-subtle),transparent 70%)}
+.hero h3{font:700 clamp(32px,4.6vw,56px)/1.05 var(--f-display);margin:var(--sp-150) auto;max-width:16ch;text-wrap:balance}
+.hero p{font-size:18px;line-height:1.5;color:var(--text-2);max-width:62ch;margin:0 auto}
+.hero .ladders{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:var(--sp-200);text-align:left;margin:var(--sp-400) auto 0;max-width:880px}
+.strike{text-decoration:line-through;text-decoration-color:var(--signature);text-decoration-thickness:2px;color:var(--text-3)}
+blockquote{margin:var(--sp-100) 0 0;font-size:16px;line-height:1.5} blockquote b{font-weight:700}
+
+@media (max-width:720px){.scn-h .no{font-size:22px} .scn-h h2{font-size:21px} .hd{padding-top:var(--sp-300)}}
+</style>
+</head>
+<body>
+<div class="page">
+
+<header class="hd">
+  <div>
+    <span class="eyebrow">Concept · Levels · the look before the build</span>
+    <h1>Levels — concept mockups</h1>
+    <p>Twenty-five scenes drawn from <code>docs/backlog/levels/README.md</code>. Every screen shows only what the concept describes; the caption under each title names the section and the use case check it draws. Wide screens scroll inside their own frame.</p>
+  </div>
+  <button class="theme" id="theme" type="button" aria-label="Switch between light and dark"><i data-i="moon"></i><span>Theme</span></button>
+</header>
+
+<nav class="toc" aria-label="Scenes">
+  <a href="#s1"><b>01</b>Model</a><a href="#s2"><b>02</b>Before / after</a><a href="#s3"><b>03</b>Level editor</a><a href="#s4"><b>04</b>A hub's ladder</a><a href="#s5"><b>05</b>Board by epic</a><a href="#s6"><b>06</b>List and tree</a><a href="#s6c"><b>07</b>Sub-tasks by epic</a><a href="#s6d"><b>08</b>Sprint backlog</a><a href="#s6e"><b>09</b>Epics as a board</a><a href="#s7"><b>10</b>Entry opened</a><a href="#s8"><b>11</b>Portfolio</a><a href="#s9"><b>12</b>Classic project</a><span class="tg">Lists, notes and products</span><a href="#s10"><b>13</b>The start</a><a href="#s10b"><b>14</b>The model</a><a href="#s10c"><b>15</b>Board beside a list</a><a href="#s10d"><b>16</b>Columns</a><a href="#s10e"><b>17</b>Posts without the Wiki</a><a href="#s10f"><b>18</b>A hub's products</a><a href="#s10g"><b>19</b>Catalogue</a><a href="#s10h"><b>20</b>Administration</a><a href="#s10i"><b>21</b>A bundle</a><a href="#s10j"><b>22</b>Customise</a><a href="#s12"><b>23</b>A note grows</a><span class="tg">Words</span><a href="#s13"><b>24</b>Templates</a><a href="#s14"><b>25</b>What Hubtask says</a>
+</nav>
+
+<!-- ================================================================== 1 -->
+<section class="scene" id="s1">
+  <div class="scn-h"><span class="no">01</span><div><h2>The model in one picture</h2>
+    <p>§3 and §4.1: places are three and fixed, things live in them, and an entry breaks down along a ladder of one to eight named levels; each level has one of three shapes (UC-WRK-47 checks 1 and 2).</p></div></div>
+  <div class="frame"><div class="stage" style="--w:1080px">
+    <div class="band">
+      <div><h3>Places</h3><small>where things live and who may see them — unchanged</small></div>
+      <div class="row wrapf">
+        <span class="box"><i data-i="layers"></i>Workspace</span><span class="arrow"><i data-i="minus"></i></span>
+        <span class="box"><span class="ti c-orange">H</span>Hub</span><span class="arrow"><i data-i="minus"></i></span>
+        <span class="box"><i data-i="list"></i>Collection</span>
+        <span class="tag"><i data-i="lock" class="s"></i>three, fixed — they carry access</span>
+      </div>
+    </div>
+    <div class="band">
+      <div><h3>Things</h3><small>what lives there</small></div>
+      <div class="row wrapf">
+        <span class="box"><i data-i="task"></i>Entry <small>work</small></span>
+        <span class="box"><i data-i="note"></i>Note / Page <small>writing</small></span>
+        <span class="box soft">Board, Object, Goal, … <small>the products</small></span>
+      </div>
+    </div>
+    <div class="band">
+      <div><h3>Breakdown</h3><small>how an entry is taken apart — new: configuration, chosen per workspace, hub or collection</small></div>
+      <div>
+        <div class="duo" style="--n:4">
+          <div class="ladder"><h4>List</h4><small>one level</small>
+            <div class="rung"><i data-l="item"></i></div></div>
+          <div class="ladder"><h4>Hubtask's default</h4><small>three out of the box</small>
+            <div class="rung"><i data-l="task"></i></div>
+            <div class="rung" style="--d:1"><i data-l="wp"></i></div>
+            <div class="rung" style="--d:2"><i data-l="activity"></i></div></div>
+          <div class="ladder"><h4>Agile</h4><small>your own names</small>
+            <div class="else"><i data-l="initiative"></i><small>in another place</small></div>
+            <div class="rung"><i data-l="epic"></i></div>
+            <div class="rung" style="--d:1"><i data-l="story"></i></div>
+            <div class="rung" style="--d:2"><i data-l="subtask"></i></div></div>
+          <div class="ladder"><h4>Classic project</h4><small>a level that nests in itself</small>
+            <div class="rung"><i data-l="phase"></i><span class="nest"><i data-i="repeat" class="s"></i>nests</span></div>
+            <div class="rung" style="--d:1"><i data-l="wp"></i></div>
+            <div class="rung" style="--d:2"><i data-l="activity"></i></div></div>
+        </div>
+        <div class="legend">
+          <span><b class="sh w"></b><b>Work</b> carries everything</span>
+          <span><b class="sh p"></b><b>Part</b> the same without column, cover and series</span>
+          <span><b class="sh s"></b><b>Step</b> done, a date, a reminder, one person</span>
+          <span><i data-i="repeat" class="s"></i>may stand under its own level</span>
+        </div>
+      </div>
+    </div>
+  </div></div>
+</section>
+
+<!-- ================================================================== 2 -->
+<section class="scene" id="s2">
+  <div class="scn-h"><span class="no">02</span><div><h2>Before / after</h2>
+    <p>§1.1 against §4.1: today one closed set of three levels; after, named levels over three shapes, the stored type untouched (UC-WRK-47 check 1).</p></div></div>
+  <div class="frame"><div class="stage" style="--w:1000px">
+    <div class="duo">
+      <div class="panel pad">
+        <p class="lbl">Today</p>
+        <div class="row wrapf" style="margin-bottom:var(--sp-150)">
+          <span class="box"><i data-i="lock"></i>Task</span><i data-i="arrow"></i><span class="box"><i data-i="lock"></i>Work package</span><i data-i="arrow"></i><span class="box"><i data-i="lock"></i>Activity</span>
+        </div>
+        <p class="sub" style="margin:0 0 var(--sp-050)">One closed set of three that no workspace configures.</p>
+        <p class="sub" style="margin:0 0 var(--sp-050)">A root is a task, and only a root is a task.</p>
+        <p class="sub" style="margin:0 0 var(--sp-050)">A level can never stand under itself.</p>
+        <p class="sub" style="margin:0">Every entry type of every shipped template sits on the top level.</p>
+      </div>
+      <div class="panel pad">
+        <p class="lbl">After</p>
+        <div class="duo" style="--n:3;gap:var(--sp-100)">
+          <div><p class="row" style="margin:0 0 var(--sp-100);font-weight:600"><b class="sh w"></b>Work</p>
+            <div class="chips" style="flex-direction:column;align-items:flex-start"><i data-l="initiative"></i><i data-l="epic"></i><i data-l="story"></i><i data-l="phase"></i><i data-l="task"></i></div></div>
+          <div><p class="row" style="margin:0 0 var(--sp-100);font-weight:600"><b class="sh p"></b>Part</p>
+            <div class="chips" style="flex-direction:column;align-items:flex-start"><i data-l="wp"></i><i data-l="subtask"></i></div></div>
+          <div><p class="row" style="margin:0 0 var(--sp-100);font-weight:600"><b class="sh s"></b>Step</p>
+            <div class="chips" style="flex-direction:column;align-items:flex-start"><i data-l="activity"></i></div></div>
+        </div>
+        <p class="sub" style="margin:var(--sp-150) 0 0">Several levels may share one shape. A level narrows its shape and never widens it. Task, Work package and Activity stay as Hubtask's own levels; a workspace that changes nothing has exactly today's model.</p>
+      </div>
+    </div>
+    <div class="tbl" style="margin-top:var(--sp-200)">
+      <table class="t">
+        <tr><th>Shape</th><th>Stored as</th><th>Carries at most</th><th>Today's level</th></tr>
+        <tr><td><span class="row"><b class="sh w"></b><b>Work</b></span></td><td><code>TASK</code></td><td>everything: notes, comments, people, labels, files, fields, a column, a cover, a series</td><td>Task</td></tr>
+        <tr><td><span class="row"><b class="sh p"></b><b>Part</b></span></td><td><code>WORK_PACKAGE</code></td><td>the same without column, cover and series</td><td>Work package</td></tr>
+        <tr><td><span class="row"><b class="sh s"></b><b>Step</b></span></td><td><code>ACTIVITY</code></td><td>done, a date, a reminder, one person</td><td>Activity</td></tr>
+      </table>
+    </div>
+  </div></div>
+</section>
+
+<!-- ================================================================== 3 -->
+<section class="scene" id="s3">
+  <div class="scn-h"><span class="no">03</span><div><h2>The level editor</h2>
+    <p>§4.1 and §4.2, rules L-2 and L-9: Administration → How we work → Levels — up to thirty in use, in a rank order that runs Work, then Part, then Step — with a level being inserted between two others (UC-WRK-47 check 2) and the two shape refusals that name their rule (UC-WRK-47 check 3). What the panel sets is the workspace's answer; a ladder may decide differently. Below it, the same page on an installation that existed before this release, until the next update opens the release gate (UC-WRK-47 check 16).</p></div></div>
+  <div class="frame"><div class="app" style="--w:1280px">
+    <div class="bar"><span class="logo"><i></i>Hubtask</span><span class="srch"><i data-i="search"></i>Search</span><span class="capture"><i data-i="plus"></i>Capture</span><span class="av">MK</span></div>
+    <div class="body">
+      <aside class="side" style="--h:640px">
+        <span class="nr back"><i data-i="chev-l"></i>Juniper Works</span>
+        <div class="hubname"><i data-i="sliders"></i>Administration</div>
+        <div class="nh">How we work</div>
+        <span class="nr"><i data-i="layers"></i>Products</span>
+        <span class="nr"><i data-i="bookmark"></i>Entry types</span>
+        <span class="nr"><i data-i="board"></i>Workflows</span>
+        <span class="nr cur"><i data-i="tree"></i>Levels</span>
+      </aside>
+      <main class="main">
+        <div class="crumbs"><span>Administration</span><i data-i="chev-r"></i><span>How we work</span><i data-i="chev-r"></i><b>Levels</b></div>
+        <div class="h1">Levels</div>
+        <p class="sub" style="margin:-6px 0 var(--sp-200);max-width:70ch">The levels work breaks down into in this workspace, in rank order. A hub or a collection chooses its ladder from them.</p>
+        <div class="duo" style="grid-template-columns:minmax(0,1fr) 348px">
+          <div>
+            <div class="tbl" style="--cols:16px 30px minmax(0,1.3fr) 96px minmax(0,1fr) 16px">
+              <div class="th"><span></span><span>#</span><span>Level</span><span>Shape</span><span>Types on it</span><span></span></div>
+              <div class="tr"><i data-i="grip" class="dim"></i><span class="num">1</span><span class="tt"><i data-t="initiative"></i><b>Initiative</b></span><span class="row"><b class="sh w"></b>Work</span><span class="chips"><span class="pc"><i data-t="initiative"></i>Initiative</span></span><i data-i="chev-r" class="dim"></i></div>
+              <div class="tr"><i data-i="grip" class="dim"></i><span class="num">2</span><span class="tt"><i data-t="epic"></i><b>Epic</b></span><span class="row"><b class="sh w"></b>Work</span><span class="chips"><span class="pc"><i data-t="epic"></i>Epic</span></span><i data-i="chev-r" class="dim"></i></div>
+              <div class="tr" style="height:52px;background:var(--accent-subtle);box-shadow:inset 0 2px 0 var(--accent)"><i data-i="plus"></i><span class="tag new">new</span><span class="row"><span class="ti c-slate"><i data-i="flag"></i></span><span class="inp focus" style="flex:1">Capability</span></span><span class="inp" style="padding:5px 6px"><b class="sh w"></b>Work<i data-i="chev-d" class="s"></i></span><span class="row"><span class="btn pri">Add here</span><span class="btn">Cancel</span></span><span></span></div>
+              <div class="tr"><i data-i="grip" class="dim"></i><span class="num">3</span><span class="tt"><i data-t="feature"></i><b>Feature</b></span><span class="row"><b class="sh w"></b>Work</span><span class="dim">—</span><i data-i="chev-r" class="dim"></i></div>
+              <div class="tr"><i data-i="grip" class="dim"></i><span class="num">4</span><span class="tt"><i data-t="phase"></i><b>Phase</b></span><span class="row"><b class="sh w"></b>Work</span><span class="dim">—</span><i data-i="chev-r" class="dim"></i></div>
+              <div class="tr sel"><i data-i="grip" class="dim"></i><span class="num">5</span><span class="tt"><i data-t="story"></i><b>Story</b></span><span class="row"><b class="sh w"></b>Work</span><span class="chips"><span class="pc"><i data-t="story"></i>Story</span><span class="pc"><i data-t="bug"></i>Bug</span></span><i data-i="chev-r"></i></div>
+              <div class="tr"><i data-i="grip" class="dim"></i><span class="num">6</span><span class="tt"><i data-t="task"></i><b>Task</b><span class="tag"><i data-i="lock" class="s"></i>Hubtask's own</span></span><span class="row"><b class="sh w"></b>Work</span><span class="chips"><span class="pc"><i data-t="task"></i>Task</span></span><i data-i="chev-r" class="dim"></i></div>
+              <div class="tr"><i data-i="grip" class="dim"></i><span class="num">7</span><span class="tt"><i data-t="wp"></i><b>Work package</b><span class="tag"><i data-i="lock" class="s"></i>Hubtask's own</span></span><span class="row"><b class="sh p"></b>Part</span><span class="dim">—</span><i data-i="chev-r" class="dim"></i></div>
+              <div class="tr"><i data-i="grip" class="dim"></i><span class="num">8</span><span class="tt"><i data-t="subtask"></i><b>Sub-task</b></span><span class="row"><b class="sh p"></b>Part</span><span class="dim">—</span><i data-i="chev-r" class="dim"></i></div>
+              <div class="tr"><i data-i="grip" class="dim"></i><span class="num">9</span><span class="tt"><i data-t="activity"></i><b>Activity</b><span class="tag"><i data-i="lock" class="s"></i>Hubtask's own</span></span><span class="row"><b class="sh s"></b>Step</span><span class="dim">—</span><i data-i="chev-r" class="dim"></i></div>
+            </div>
+            <div class="row" style="margin-top:var(--sp-150)"><span class="btn"><i data-i="plus"></i>Add level</span><span class="dim">9 of 30 levels in use · archived ones do not count · ranked Work, then Part, then Step · a new level goes above, between or below</span></div>
+            <p class="lbl" style="margin-top:var(--sp-300)">What is refused, and how it is said</p>
+            <div class="duo" style="gap:var(--sp-100)">
+              <div><div class="row wrapf" style="margin-bottom:6px;min-height:32px;border-top:2px solid var(--dng-bd);padding-top:4px"><i data-i="grip" class="dim"></i><i data-t="story"></i><b>Story</b><span class="dim">dropped below Work package</span></div>
+                <div class="msg dng"><i data-i="x"></i><span>Story is a Work level and cannot stand under Work package, a Part level. Shapes only get smaller downwards: Work, Part, Step.</span></div></div>
+              <div><div class="row wrapf" style="margin-bottom:6px;min-height:32px"><i data-t="activity"></i><b>Activity</b><span class="dim">allowed below:</span><span class="cb"></span><span class="dim">any level</span></div>
+                <div class="msg dng"><i data-i="x"></i><span>Activity is a Step level. A Step level has nothing below it.</span></div></div>
+            </div>
+          </div>
+          <div class="panel">
+            <div class="ph"><i data-t="story"></i>Story<span class="sp dim"><i data-i="x"></i></span></div>
+            <div class="pad" style="display:grid;gap:var(--sp-200)">
+              <div class="fld" style="--fl:92px"><span>Name, one</span><span class="inp">Story</span><span>Name, many</span><span class="inp">Stories</span><span>Icon</span><span class="row"><span class="ti m c-green"><i data-i="bookmark"></i></span><span class="btn">Change</span></span></div>
+              <div><p class="lbl">Shape — what an entry of this level carries at most</p>
+                <div class="opt on" style="margin-top:0"><span class="rd on"></span><span><b class="row"><b class="sh w"></b>Work</b><small>Everything: notes, comments, people, labels, files, fields, a column, a cover, a series.</small></span></div>
+                <div class="opt"><span class="rd"></span><span><b class="row"><b class="sh p"></b>Part</b><small>The same without column, cover and series.</small></span></div>
+                <div class="opt"><span class="rd"></span><span><b class="row"><b class="sh s"></b>Step</b><small>Done, a date, a reminder, one person.</small></span></div></div>
+              <p class="lbl" style="margin:0">The workspace's answer — a ladder may decide differently for its place</p>
+              <div class="row"><span><b>May stand without a parent</b><br><span class="sub" style="font-size:12px">A story without an epic is allowed.</span></span><span class="sw on sp"></span></div>
+              <div class="row"><span><b>May stand under its own level</b><br><span class="sub" style="font-size:12px">A story under a story. Depth: —</span></span><span class="sw sp"></span></div>
+              <div><p class="lbl">Allowed below</p>
+                <div class="chips"><span class="row"><span class="cb"></span><i data-l="task"></i></span><span class="row"><span class="cb"></span><i data-l="wp"></i></span><span class="row"><span class="cb on"><i data-i="check"></i></span><i data-l="subtask"></i></span><span class="row"><span class="cb"></span><i data-l="activity"></i></span></div>
+                <p class="sub" style="font-size:12px;margin:var(--sp-100) 0 0">Skipping is a choice: every level allowed directly below is named here.</p></div>
+            </div>
+          </div>
+        </div>
+      </main>
+    </div>
+  </div></div>
+  <div class="frame"><div class="app" style="--w:1040px">
+    <div class="bar"><span class="logo"><i></i>Hubtask</span><span class="srch"><i data-i="search"></i>Search</span><span class="capture"><i data-i="plus"></i>Capture</span><span class="av">MK</span></div>
+    <div class="body">
+      <aside class="side" style="--h:420px">
+        <span class="nr back"><i data-i="chev-l"></i>Juniper Works</span>
+        <div class="hubname"><i data-i="sliders"></i>Administration</div>
+        <div class="nh">How we work</div>
+        <span class="nr"><i data-i="layers"></i>Products</span>
+        <span class="nr"><i data-i="bookmark"></i>Entry types</span>
+        <span class="nr"><i data-i="board"></i>Workflows</span>
+        <span class="nr cur"><i data-i="tree"></i>Levels</span>
+      </aside>
+      <main class="main">
+        <p class="lbl">Before the next update — an installation that existed before this release</p>
+        <div class="crumbs"><span>Administration</span><i data-i="chev-r"></i><span>How we work</span><i data-i="chev-r"></i><b>Levels</b></div>
+        <div class="h1">Levels</div>
+        <div class="msg sec" style="margin-bottom:var(--sp-200)"><i data-i="info"></i><span><b class="t">Own levels arrive with the next update</b>Some servers of this installation still run the release before. Until every one runs this release or a later one, this workspace works with the three levels Hubtask ships and the presets' ladders. Nothing has to be done here; the update itself opens it.</span></div>
+        <div class="tbl" style="--cols:30px minmax(0,1.3fr) 96px minmax(0,1fr)">
+          <div class="th"><span>#</span><span>Level</span><span>Shape</span><span>Types on it</span></div>
+          <div class="tr"><span class="num">1</span><span class="tt"><i data-t="task"></i><b>Task</b><span class="tag"><i data-i="lock" class="s"></i>Hubtask's own</span></span><span class="row"><b class="sh w"></b>Work</span><span class="chips"><span class="pc"><i data-t="task"></i>Task</span></span></div>
+          <div class="tr"><span class="num">2</span><span class="tt"><i data-t="wp"></i><b>Work package</b><span class="tag"><i data-i="lock" class="s"></i>Hubtask's own</span></span><span class="row"><b class="sh p"></b>Part</span><span class="dim">—</span></div>
+          <div class="tr"><span class="num">3</span><span class="tt"><i data-t="activity"></i><b>Activity</b><span class="tag"><i data-i="lock" class="s"></i>Hubtask's own</span></span><span class="row"><b class="sh s"></b>Step</span><span class="dim">—</span></div>
+        </div>
+        <div class="row wrapf" style="margin-top:var(--sp-150);align-items:flex-start"><span class="btn off" aria-disabled="true"><i data-i="plus"></i>Add level</span><span class="why" style="flex:1 1 260px;margin-top:5px">Adding a level waits for the next update of this installation. Until then a hub or a collection can still name these three for its place, in its Structure.</span></div>
+      </main>
+    </div>
+  </div></div>
+</section>
+
+<!-- ================================================================== 4 -->
+<section class="scene" id="s4">
+  <div class="scn-h"><span class="no">04</span><div><h2>A hub's ladder</h2>
+    <p>§4.2, rules L-1, L-4 to L-6 and L-8: hub settings → Structure — the ladder from a preset, a template or the workspace's levels, each value with its source, the lock, the board level (UC-WRK-47 checks 5 and 9), the refusal of a ninth level in a ladder (UC-WRK-47 check 3), and the preview before a level is removed (UC-WRK-47 check 6).</p></div></div>
+  <div class="frame"><div class="stage" style="--w:1040px">
+    <div class="panel">
+      <div class="ph"><span class="crumbs"><span class="ti c-orange">M</span><span>Mobile app</span><i data-i="chev-r"></i><span>Settings</span><i data-i="chev-r"></i><b>Structure</b></span></div>
+      <div class="pad" style="display:grid;gap:var(--sp-250)">
+        <div><p class="lbl">Where this ladder comes from</p>
+          <div class="row wrapf">
+            <span class="box soft">Installation <small>presets · up to 30 levels in a workspace</small></span><i data-i="arrow" class="dim"></i>
+            <span class="box soft">Workspace · Juniper Works <small>9 levels</small><span class="tag"><i data-i="unlock" class="s"></i>not locked</span></span><i data-i="arrow" class="dim"></i>
+            <span class="box"><span class="ti c-orange">M</span>This hub <small>chooses its ladder here</small></span><i data-i="arrow" class="dim"></i>
+            <span class="box soft">Its collections <small>inherit</small></span>
+          </div>
+          <p class="sub" style="margin:var(--sp-100) 0 0;font-size:12px">The levels are inherited from the workspace Juniper Works. Another hub's ladder does not change.</p></div>
+        <div><p class="lbl">Ladder</p>
+          <div class="duo" style="--n:3;gap:var(--sp-100)">
+            <div class="opt" style="margin:0"><span class="rd"></span><span><b>A preset</b><small style="margin-top:6px"><span class="chips"><span class="vp">List</span><span class="vp">Tasks</span><span class="vp">Project</span><span class="vp">Flow</span></span></small></span></div>
+            <div class="opt on" style="margin:0"><span class="rd on"></span><span><b>From a template</b><small style="margin-top:6px"><span class="inp" style="display:inline-flex">Scrum team<i data-i="chev-d" class="s"></i></span></small></span></div>
+            <div class="opt" style="margin:0"><span class="rd"></span><span><b>From the workspace's levels</b><small>Pick and order up to eight of them.</small></span></div>
+          </div></div>
+        <div class="tbl tall" style="--cols:16px minmax(0,1.3fr) minmax(0,1fr) 130px 130px 150px 24px">
+          <div class="th"><span></span><span>Level</span><span>Allowed below</span><span>Stands alone</span><span>Under itself</span><span>In the columns</span><span></span></div>
+          <div class="tr"><i data-i="grip" class="dim"></i><span class="tt"><i data-l="epic"></i></span><span class="cv"><i data-l="story"></i><span class="src here">decided here</span></span><span class="cv"><span class="sw on"></span><span class="src">from the workspace</span></span><span class="cv"><span class="sw"></span><span class="src">from the workspace</span></span><span class="rd"></span><i data-i="x" class="dim"></i></div>
+          <div class="tr sel"><i data-i="grip" class="dim"></i><span class="tt"><span class="lvt"><i data-l="story"></i><i data-t="story"></i><i data-t="bug"></i></span></span><span class="cv"><i data-l="subtask"></i><span class="src">from the workspace</span></span><span class="cv"><span class="sw on"></span><span class="src">from the workspace</span></span><span class="cv"><span class="sw"></span><span class="src">from the workspace</span></span><span class="cv"><span class="row"><span class="rd on"></span><b>Board level</b></span><span class="src here">decided here</span></span><i data-i="x"></i></div>
+          <div class="tr"><i data-i="grip" class="dim"></i><span class="tt"><i data-l="subtask"></i></span><span class="cv"><span class="dim">nothing</span><span class="src here">decided here</span></span><span class="cv"><span class="sw"></span><span class="src">from the workspace</span></span><span class="cv"><span class="sw"></span><span class="src">from the workspace</span></span><span class="row dim"><span class="rd off"></span>Work levels only</span><i data-i="x" class="dim"></i></div>
+        </div>
+        <div class="row"><span class="btn"><i data-i="plus"></i>Add a level from the workspace</span><span class="dim">3 of 8 levels in this ladder</span><span class="sp row"><i data-i="lock"></i><span>Lock this ladder for the hub's collections</span><span class="sw"></span></span></div>
+        <div><p class="lbl">What is refused, and how it is said</p>
+          <div class="row wrapf"><span class="btn off"><i data-i="plus"></i>Add a level from the workspace</span><span class="dim">8 of 8 levels in this ladder</span>
+            <span class="msg dng" style="flex:1 1 320px"><i data-i="x"></i><span>A ninth level cannot be added to this ladder. A breakdown has one to eight levels.</span></span></div>
+          <div class="msg dng" style="margin-top:var(--sp-100)"><i data-i="x"></i><span><b>This place works with levels of its own. Change its levels in the ladder.</b> What a client from before this release sees when it saves the three old fields of a hub whose ladder holds Epic (<span class="mono">structure.ladder_required</span>).</span></div></div>
+        <div><p class="lbl">After the level in the columns changed</p>
+          <div class="msg neu"><i data-i="board"></i><span><b>Placing 1 240 stories in the columns — 500 done.</b> The board shows the stories not yet placed in Without column. Epics have left the columns and keep whether they are done.</span></div></div>
+      </div>
+    </div>
+  </div></div>
+  <div class="frame"><div class="stage" style="--w:560px;background:var(--scrim);display:grid;place-items:center">
+    <div class="dlg">
+        <h3>Take the level Story out of this hub?</h3>
+        <div class="msg neu"><i data-i="tree"></i><span><b>42 stories and 118 sub-tasks are reached.</b> Choose what happens to them.</span></div>
+        <div class="opt on"><span class="rd on"></span><span><b>Hide</b><small>The stories and their sub-tasks stay where they are, marked. Put the level back and they reappear.</small></span></div>
+        <div class="opt"><span class="rd"></span><span><b>Move to …</b><small style="margin-top:6px"><span class="inp" style="display:inline-flex"><i data-l="task"></i><i data-i="chev-d" class="s"></i></span></small><small style="margin-top:6px">Offered only to a level that allows the children these entries have. Where there is none, the choice is Hide.</small></span></div>
+        <div class="msg ok" style="margin-top:var(--sp-150)"><i data-i="check"></i><span>Nothing is deleted.</span></div>
+        <div class="acts"><span class="btn">Cancel</span><span class="btn pri">Hide the level</span></div>
+    </div>
+  </div></div>
+</section>
+
+<!-- ================================================================== 5 -->
+<section class="scene" id="s5">
+  <div class="scn-h"><span class="no">05</span><div><h2>Board by epic</h2>
+    <p>§5 "a view lists a level", "group and lane by parent" and "on a card": a Scrum hub's collection showing Stories, laned by their parent epic (UC-WRK-49 checks 1, 2 and 4).</p></div></div>
+  <div class="frame"><div class="app" style="--w:1340px">
+    <div class="bar"><span class="logo"><i></i>Hubtask</span><span class="srch"><i data-i="search"></i>Search</span><span class="capture"><i data-i="plus"></i>Capture</span><span class="av">MK</span></div>
+    <div class="body">
+      <aside class="side">
+        <span class="nr back"><i data-i="chev-l"></i>All hubs</span>
+        <div class="hubname"><span class="ti m c-orange">M</span>Mobile app</div>
+        <span class="nr cur"><i data-i="board"></i>App development</span>
+        <span class="nr"><i data-i="list"></i>Release checklist</span>
+      </aside>
+      <main class="main">
+        <div class="crumbs"><span class="ti c-orange">M</span><span>Mobile app</span><i data-i="chev-r"></i><b>App development</b></div>
+        <div class="h1">App development</div>
+        <div class="vbar"><span class="on"><i data-i="board"></i>Board by epic</span><span><i data-i="list"></i>Backlog by epic</span><span><i data-i="gantt"></i>Epics as a roadmap</span><span><i data-i="board"></i>Sprint board</span>
+          <span class="tools"><span class="btn"><i data-i="filter"></i>Filter</span><span class="btn on"><i data-i="sliders"></i>View</span></span></div>
+        <div class="duo" style="grid-template-columns:minmax(0,1fr) 256px">
+          <div class="bd">
+            <div class="ch">To do <span class="pn">4</span></div><div class="ch">In progress <span class="pn">3</span></div><div class="ch">In review <span class="pn">2</span></div><div class="ch">Done <span class="pn">7</span></div>
+
+            <div class="gh lh"><i data-i="chev-d"></i><i data-t="epic"></i><span class="ell">Checkout redesign</span><span class="st prog">In progress</span><span class="sum"><span class="pb" style="--p:62.5%"><i></i></span><span class="pn">5 of 8</span></span></div>
+            <div class="cell">
+              <div class="kc"><div class="t"><i data-t="story"></i>Split payment between two cards</div><div class="m"><span class="pc ell"><i data-t="epic"></i>Checkout redesign</span><span class="sp pn">0 of 2</span><span class="pb" style="--p:0%"><i></i></span></div></div>
+            </div>
+            <div class="cell">
+              <div class="kc"><div class="t"><i data-t="story"></i>Pay with a saved card</div><div class="m"><span class="pc ell"><i data-t="epic"></i>Checkout redesign</span><span class="sp pn">2 of 3</span><span class="pb" style="--p:66%"><i></i></span><span class="av">MK</span></div></div>
+            </div>
+            <div class="cell">
+              <div class="kc"><div class="t"><i data-t="bug"></i>Total is wrong after a coupon is removed</div><div class="m"><span class="pc ell"><i data-t="epic"></i>Checkout redesign</span><span class="sp pn">1 of 1</span><span class="pb full" style="--p:100%"><i></i></span><span class="av">TB</span></div></div>
+            </div>
+            <div class="cell">
+              <div class="kc"><div class="t"><i data-t="story"></i>Address autocomplete</div><div class="m"><span class="pc ell"><i data-t="epic"></i>Checkout redesign</span><span class="sp pn">4 of 4</span><span class="pb full" style="--p:100%"><i></i></span></div></div>
+              <div class="kc"><div class="t"><i data-t="story"></i>Order summary sheet</div><div class="m"><span class="pc ell"><i data-t="epic"></i>Checkout redesign</span><span class="sp pn">2 of 2</span><span class="pb full" style="--p:100%"><i></i></span></div></div>
+              <div class="kc"><div class="t"><i data-t="story"></i>Guest checkout</div><div class="m"><span class="pc ell"><i data-t="epic"></i>Checkout redesign</span><span class="sp pn">3 of 3</span><span class="pb full" style="--p:100%"><i></i></span></div></div>
+              <div class="kc"><div class="t"><i data-t="bug"></i>Keyboard covers the pay button</div><div class="m"><span class="pc ell"><i data-t="epic"></i>Checkout redesign</span></div></div>
+              <div class="kc"><div class="t"><i data-t="story"></i>Show delivery estimate</div><div class="m"><span class="pc ell"><i data-t="epic"></i>Checkout redesign</span><span class="sp pn">1 of 1</span><span class="pb full" style="--p:100%"><i></i></span></div></div>
+            </div>
+
+            <div class="gh lh"><i data-i="chev-d"></i><i data-t="epic"></i><span class="ell">Offline mode</span><span class="st prog">In progress</span><span class="sum"><span class="pb" style="--p:33%"><i></i></span><span class="pn">2 of 6</span></span></div>
+            <div class="cell">
+              <div class="kc"><div class="t"><i data-t="story"></i>Show what is waiting to sync</div><div class="m"><span class="pc ell"><i data-t="epic"></i>Offline mode</span><span class="sp pn">0 of 3</span><span class="pb" style="--p:0%"><i></i></span></div></div>
+              <div class="kc"><div class="t"><i data-t="story"></i>Download a list for the trip</div><div class="m"><span class="pc ell"><i data-t="epic"></i>Offline mode</span></div></div>
+            </div>
+            <div class="cell">
+              <div class="kc"><div class="t"><i data-t="story"></i>Queue changes while offline</div><div class="m"><span class="pc ell"><i data-t="epic"></i>Offline mode</span><span class="sp pn">1 of 4</span><span class="pb" style="--p:25%"><i></i></span><span class="av">IN</span></div></div>
+            </div>
+            <div class="cell">
+              <div class="kc"><div class="t"><i data-t="story"></i>Resolve an edit made twice</div><div class="m"><span class="pc ell"><i data-t="epic"></i>Offline mode</span><span class="sp pn">2 of 2</span><span class="pb full" style="--p:100%"><i></i></span><span class="av">KO</span></div></div>
+            </div>
+            <div class="cell">
+              <div class="kc"><div class="t"><i data-t="story"></i>Read lists without a connection</div><div class="m"><span class="pc ell"><i data-t="epic"></i>Offline mode</span><span class="sp pn">3 of 3</span><span class="pb full" style="--p:100%"><i></i></span></div></div>
+              <div class="kc"><div class="t"><i data-t="bug"></i>Blank screen after flight mode</div><div class="m"><span class="pc ell"><i data-t="epic"></i>Offline mode</span></div></div>
+            </div>
+
+            <div class="gh lh"><i data-i="chev-d"></i><span class="ell sub">Without Epic</span><span class="sum"><span class="pn">2 stories</span></span></div>
+            <div class="cell">
+              <div class="kc"><div class="t"><i data-t="bug"></i>App icon is blurry on tablets</div><div class="m"><span class="pc na">No parent</span></div></div>
+            </div>
+            <div class="cell">
+              <div class="kc"><div class="t"><i data-t="story"></i>Update the store screenshots</div><div class="m"><span class="pc na">No parent</span><span class="sp pn">1 of 2</span><span class="pb" style="--p:50%"><i></i></span><span class="av">TB</span></div></div>
+            </div>
+            <div class="cell"></div><div class="cell"></div>
+          </div>
+          <div class="menu" style="box-shadow:var(--sh-raised);padding:var(--sp-100)">
+            <div class="ml">Show</div>
+            <div class="mi"><span class="rd"></span>Epics</div>
+            <div class="mi on"><span class="rd on"></span><b>Stories</b></div>
+            <div class="mi"><span class="rd"></span>Sub-tasks</div>
+            <div class="mi"><span class="rd"></span><i data-i="tree"></i>Everything as a tree</div>
+            <hr>
+            <div class="ml">Lanes</div>
+            <div class="mi"><span class="inp" style="flex:1"><i data-t="epic"></i>Parent (Epic)<i data-i="chev-d" class="s sp"></i></span></div>
+            <div class="ml">Columns</div>
+            <div class="mi"><span class="inp" style="flex:1">Status<i data-i="chev-d" class="s sp"></i></span></div>
+          </div>
+        </div>
+      </main>
+    </div>
+  </div></div>
+</section>
+
+<!-- ================================================================== 6 -->
+<section class="scene" id="s6">
+  <div class="scn-h"><span class="no">06</span><div><h2>Backlog grouped by epic, and the tree</h2>
+    <p>§5 "group by parent" and "the tree", §4.4 "sums and dates": (a) stories grouped by epic, the group's head carrying progress, the sum of points and the dates of what is below (UC-WRK-49 checks 2 and 7); (b) everything as a tree with a filter, the ancestors of the matches kept (UC-WRK-49 check 3).</p></div></div>
+  <div class="frame"><div class="stage" style="--w:1280px">
+    <div class="duo">
+      <div>
+        <p class="lbl">a · Backlog by epic — Show: Stories · Group: Parent (Epic)</p>
+        <div class="tbl" style="--cols:minmax(0,1fr) 104px 52px 64px 28px">
+          <div class="th"><span>Story</span><span>Status</span><span>Points</span><span>Due</span><span></span></div>
+          <div class="gh"><i data-i="chev-d"></i><i data-t="epic"></i><span class="ell">Checkout redesign</span><span class="st prog">In progress</span><span class="sum"><span class="pb" style="--p:62.5%"><i></i></span><span class="pn">5 of 8</span><span><b>34</b> points</span><span>12 Jan – 27 Feb</span></span></div>
+          <div class="tr"><span class="tt"><i data-t="story"></i><span class="ell">Pay with a saved card</span></span><span class="st prog">In progress</span><span class="mono">5</span><span class="dim">13 Feb</span><span class="av">MK</span></div>
+          <div class="tr"><span class="tt"><i data-t="bug"></i><span class="ell">Total is wrong after a coupon is removed</span></span><span class="st rev">In review</span><span class="mono">2</span><span class="dim">6 Feb</span><span class="av">TB</span></div>
+          <div class="tr"><span class="tt"><i data-t="story"></i><span class="ell">Split payment between two cards</span></span><span class="st">To do</span><span class="mono">8</span><span class="dim">27 Feb</span><span></span></div>
+          <div class="tr"><span class="tt"><i data-t="story"></i><span class="ell done-t">Address autocomplete</span></span><span class="st done">Done</span><span class="mono">5</span><span class="dim">23 Jan</span><span class="av">IN</span></div>
+          <div class="tr"><span class="tt"><i data-t="story"></i><span class="ell done-t">Order summary sheet</span></span><span class="st done">Done</span><span class="mono">3</span><span class="dim">30 Jan</span><span class="av">TB</span></div>
+          <div class="tr"><span class="tt"><i data-t="story"></i><span class="ell done-t">Guest checkout</span></span><span class="st done">Done</span><span class="mono">5</span><span class="dim">6 Feb</span><span class="av">TB</span></div>
+          <div class="tr"><span class="tt"><i data-t="bug"></i><span class="ell done-t">Keyboard covers the pay button</span></span><span class="st done">Done</span><span class="mono">1</span><span class="dim">16 Jan</span><span class="av">KO</span></div>
+          <div class="tr"><span class="tt"><i data-t="story"></i><span class="ell done-t">Show delivery estimate</span></span><span class="st done">Done</span><span class="mono">5</span><span class="dim">12 Feb</span><span class="av">IN</span></div>
+          <div class="gh"><i data-i="chev-d"></i><i data-t="epic"></i><span class="ell">Offline mode</span><span class="st prog">In progress</span><span class="sum"><span class="pb" style="--p:33%"><i></i></span><span class="pn">2 of 6</span><span><b>29</b> points</span><span>2 Feb – 20 Mar</span></span></div>
+          <div class="tr"><span class="tt"><i data-t="story"></i><span class="ell">Queue changes while offline</span></span><span class="st prog">In progress</span><span class="mono">8</span><span class="dim">20 Feb</span><span class="av">IN</span></div>
+          <div class="tr"><span class="tt"><i data-t="story"></i><span class="ell">Show what is waiting to sync</span></span><span class="st">To do</span><span class="mono">5</span><span class="dim">6 Mar</span><span></span></div>
+          <div class="tr"><span class="tt"><i data-t="story"></i><span class="ell">Download a list for the trip</span></span><span class="st">To do</span><span class="mono">5</span><span class="dim">20 Mar</span><span></span></div>
+          <div class="tr"><span class="tt"><i data-t="story"></i><span class="ell">Resolve an edit made twice</span></span><span class="st rev">In review</span><span class="mono">3</span><span class="dim">13 Feb</span><span class="av">KO</span></div>
+          <div class="tr"><span class="tt"><i data-t="story"></i><span class="ell done-t">Read lists without a connection</span></span><span class="st done">Done</span><span class="mono">5</span><span class="dim">6 Feb</span><span class="av">IN</span></div>
+          <div class="tr"><span class="tt"><i data-t="bug"></i><span class="ell done-t">Blank screen after flight mode</span></span><span class="st done">Done</span><span class="mono">3</span><span class="dim">9 Feb</span><span class="av">KO</span></div>
+          <div class="gh"><i data-i="chev-r"></i><span class="ell sub">Without Epic</span><span class="sum"><span class="pn">2 stories</span><span><b>4</b> points</span></span></div>
+        </div>
+      </div>
+      <div>
+        <p class="lbl">b · Show: Everything as a tree · a filter active</p>
+        <div class="row" style="margin-bottom:var(--sp-100)"><span class="btn on"><i data-i="filter"></i>Assignee: Mara<i data-i="x" class="s"></i></span><span class="btn">Group: none<i data-i="chev-d" class="s"></i></span></div>
+        <div class="tbl" style="--cols:minmax(0,1fr) 104px 100px 28px">
+          <div class="th"><span>Entry</span><span>Status</span><span>Below</span><span></span></div>
+          <div class="tr anc"><span class="tt"><i data-i="chev-d"></i><i data-t="epic"></i><span class="ell">Checkout redesign</span></span><span class="st prog">In progress</span><span class="row"><span class="pb" style="--p:62.5%;--pw:44px"><i></i></span><span class="pn">5 of 8</span></span><span></span></div>
+          <div class="tr anc"><span class="tt" style="--d:1"><i data-i="chev-d"></i><i data-t="story"></i><span class="ell">Guest checkout</span></span><span class="st done">Done</span><span class="row"><span class="pb full" style="--p:100%;--pw:44px"><i></i></span><span class="pn">3 of 3</span></span><span class="av" style="opacity:.55">TB</span></div>
+          <div class="tr"><span class="tt" style="--d:2"><span class="gap"></span><span class="cb round on"><i data-i="check"></i></span><i data-t="subtask"></i><span class="ell done-t">Remember the address for next time</span></span><span></span><span></span><span class="av">MK</span></div>
+          <div class="tr"><span class="tt" style="--d:1"><i data-i="chev-d"></i><i data-t="story"></i><span class="ell">Pay with a saved card</span></span><span class="st prog">In progress</span><span class="row"><span class="pb" style="--p:66%;--pw:44px"><i></i></span><span class="pn">2 of 3</span></span><span class="av">MK</span></div>
+          <div class="tr"><span class="tt" style="--d:2"><span class="gap"></span><span class="cb round on"><i data-i="check"></i></span><i data-t="subtask"></i><span class="ell done-t">Card picker sheet</span></span><span></span><span></span><span class="av">MK</span></div>
+          <div class="tr"><span class="tt" style="--d:2"><span class="gap"></span><span class="cb round"></span><i data-t="subtask"></i><span class="ell">Store the card token safely</span></span><span></span><span></span><span class="av">MK</span></div>
+          <div class="tr anc"><span class="tt"><i data-i="chev-d"></i><i data-t="epic"></i><span class="ell">Offline mode</span></span><span class="st prog">In progress</span><span class="row"><span class="pb" style="--p:33%;--pw:44px"><i></i></span><span class="pn">2 of 6</span></span><span></span></div>
+          <div class="tr anc"><span class="tt" style="--d:1"><i data-i="chev-d"></i><i data-t="story"></i><span class="ell">Queue changes while offline</span></span><span class="st prog">In progress</span><span class="row"><span class="pb" style="--p:25%;--pw:44px"><i></i></span><span class="pn">1 of 4</span></span><span class="av" style="opacity:.55">IN</span></div>
+          <div class="tr"><span class="tt" style="--d:2"><span class="gap"></span><span class="cb round"></span><i data-t="subtask"></i><span class="ell">Wording of the conflict banner</span></span><span></span><span></span><span class="av">MK</span></div>
+        </div>
+        <div class="msg neu" style="margin-top:var(--sp-100)"><i data-i="tree"></i><span>5 entries match. The ancestors of the matches are kept, shown dimmed.</span></div>
+      </div>
+    </div>
+  </div></div>
+</section>
+
+<section class="scene" id="s6c">
+  <div class="scn-h"><span class="no">07</span><div><h2>Sub-tasks grouped by epic</h2>
+    <p>§5 "group by any level above": a view of Sub-tasks grouped by the epic two levels up, read from the path each entry carries; the group's head is the epic with its progress (UC-WRK-49 check 2).</p></div></div>
+  <div class="frame"><div class="stage" style="--w:1040px">
+    <div class="row" style="margin-bottom:var(--sp-100)"><span class="btn">Show: Sub-tasks<i data-i="chev-d" class="s"></i></span><span class="btn on">Group: Epic (a level above)<i data-i="chev-d" class="s"></i></span></div>
+    <div class="duo" style="grid-template-columns:minmax(0,1fr) 248px">
+      <div class="tbl" style="--cols:minmax(0,1fr) minmax(0,240px) 104px 28px">
+          <div class="th"><span>Sub-task</span><span>Story</span><span>Status</span><span></span></div>
+          <div class="gh"><i data-i="chev-d"></i><i data-t="epic"></i><span class="ell">Checkout redesign</span><span class="st prog">In progress</span><span class="sum"><span class="pb" style="--p:62.5%"><i></i></span><span class="pn">5 of 8</span><span>4 sub-tasks</span></span></div>
+          <div class="tr"><span class="tt"><span class="cb round on"><i data-i="check"></i></span><i data-t="subtask"></i><span class="ell done-t">Card picker sheet</span></span><span class="ell"><span class="pc"><i data-t="story"></i>Pay with a saved card</span></span><span class="st done">Done</span><span class="av">MK</span></div>
+          <div class="tr"><span class="tt"><span class="cb round on"><i data-i="check"></i></span><i data-t="subtask"></i><span class="ell done-t">Ask for the security code again</span></span><span class="ell"><span class="pc"><i data-t="story"></i>Pay with a saved card</span></span><span class="st done">Done</span><span class="av">KO</span></div>
+          <div class="tr"><span class="tt"><span class="cb round"></span><i data-t="subtask"></i><span class="ell">Store the card token safely</span></span><span class="ell"><span class="pc"><i data-t="story"></i>Pay with a saved card</span></span><span class="st prog">In progress</span><span class="av">MK</span></div>
+          <div class="tr"><span class="tt"><span class="cb round"></span><i data-t="subtask"></i><span class="ell">Form for the second card</span></span><span class="ell"><span class="pc"><i data-t="story"></i>Split payment between two cards</span></span><span class="st">To do</span><span></span></div>
+          <div class="gh"><i data-i="chev-d"></i><i data-t="epic"></i><span class="ell">Offline mode</span><span class="st prog">In progress</span><span class="sum"><span class="pb" style="--p:33%"><i></i></span><span class="pn">2 of 6</span><span>2 sub-tasks</span></span></div>
+          <div class="tr"><span class="tt"><span class="cb round"></span><i data-t="subtask"></i><span class="ell">Retry with a growing pause</span></span><span class="ell"><span class="pc"><i data-t="story"></i>Queue changes while offline</span></span><span class="st prog">In progress</span><span class="av">IN</span></div>
+          <div class="tr"><span class="tt"><span class="cb round"></span><i data-t="subtask"></i><span class="ell">Wording of the conflict banner</span></span><span class="ell"><span class="pc"><i data-t="story"></i>Queue changes while offline</span></span><span class="st">To do</span><span class="av">MK</span></div>
+          <div class="gh"><i data-i="chev-d"></i><span class="ell sub">Without Epic</span><span class="sum"><span>1 sub-task</span></span></div>
+          <div class="tr"><span class="tt"><span class="cb round"></span><i data-t="subtask"></i><span class="ell">Retake the tablet screenshots</span></span><span class="ell"><span class="pc"><i data-t="story"></i>Update the store screenshots</span></span><span class="st">To do</span><span class="av">TB</span></div>
+      </div>
+      <div class="menu" style="box-shadow:var(--sh-raised);padding:var(--sp-100)">
+        <div class="ml">Group by</div>
+        <div class="mi"><span class="rd"></span>Nothing</div>
+        <div class="mi"><span class="rd"></span><i data-t="story"></i>Parent (Story)</div>
+        <div class="mi on"><span class="rd on"></span><i data-t="epic"></i><span><b>Epic</b><br><span class="dim">a level above</span></span></div>
+      </div>
+    </div>
+  </div></div>
+</section>
+
+<section class="scene" id="s6d">
+  <div class="scn-h"><span class="no">08</span><div><h2>Sprint backlog by parent</h2>
+    <p>§5 "sprint backlog": the backlog offers the collection's board level — the stories — grouped by their parent, not the roots; the sprint stands on the right (UC-WRK-49 check 6).</p></div></div>
+  <div class="frame"><div class="stage" style="--w:1180px">
+    <div class="panel">
+      <div class="ph"><span class="crumbs"><span class="ti c-orange">M</span><span>Mobile app</span><i data-i="chev-r"></i><span>App development</span><i data-i="chev-r"></i><b>Sprint backlog</b></span></div>
+      <div class="pad duo" style="grid-template-columns:minmax(0,1fr) minmax(0,1.25fr)">
+        <div>
+          <p class="lbl">Backlog · Stories, grouped by parent</p>
+          <div class="tbl" style="--cols:minmax(0,1fr) 40px 28px">
+          <div class="th"><span>Story</span><span>Points</span><span></span></div>
+          <div class="gh"><i data-i="chev-d"></i><i data-t="epic"></i><span class="ell">Checkout redesign</span><span class="sum"><span class="pb" style="--p:62.5%"><i></i></span><span class="pn">5 of 8</span><span>1 story · <b>8</b> points</span></span></div>
+          <div class="tr"><span class="tt"><i data-t="story"></i><span class="ell">Split payment between two cards</span></span><span class="mono">8</span><span></span></div>
+          <div class="gh"><i data-i="chev-d"></i><i data-t="epic"></i><span class="ell">Offline mode</span><span class="sum"><span class="pb" style="--p:33%"><i></i></span><span class="pn">2 of 6</span><span>2 stories · <b>10</b> points</span></span></div>
+          <div class="tr"><span class="tt"><i data-t="story"></i><span class="ell">Show what is waiting to sync</span></span><span class="mono">5</span><span></span></div>
+          <div class="tr"><span class="tt"><i data-t="story"></i><span class="ell">Download a list for the trip</span></span><span class="mono">5</span><span></span></div>
+          <div class="gh"><i data-i="chev-d"></i><span class="ell sub">Without Epic</span><span class="sum"><span>2 stories · <b>4</b> points</span></span></div>
+          <div class="tr"><span class="tt"><i data-t="bug"></i><span class="ell">App icon is blurry on tablets</span></span><span class="mono">1</span><span></span></div>
+          <div class="tr"><span class="tt"><i data-t="story"></i><span class="ell">Update the store screenshots</span></span><span class="mono">3</span><span class="av">TB</span></div>
+          </div>
+        </div>
+        <div>
+          <p class="lbl">Sprint 14 · 2 – 13 Feb</p>
+          <div class="tbl" style="--cols:minmax(0,1fr) minmax(0,170px) 104px 40px 28px">
+          <div class="th"><span>Story</span><span>Parent</span><span>Status</span><span>Points</span><span></span></div>
+          <div class="tr"><span class="tt"><i data-t="story"></i><span class="ell">Pay with a saved card</span></span><span class="ell"><span class="pc"><i data-t="epic"></i>Checkout redesign</span></span><span class="st prog">In progress</span><span class="mono">5</span><span class="av">MK</span></div>
+          <div class="tr"><span class="tt"><i data-t="bug"></i><span class="ell">Total is wrong after a coupon is removed</span></span><span class="ell"><span class="pc"><i data-t="epic"></i>Checkout redesign</span></span><span class="st rev">In review</span><span class="mono">2</span><span class="av">TB</span></div>
+          <div class="tr"><span class="tt"><i data-t="story"></i><span class="ell">Queue changes while offline</span></span><span class="ell"><span class="pc"><i data-t="epic"></i>Offline mode</span></span><span class="st prog">In progress</span><span class="mono">8</span><span class="av">IN</span></div>
+          <div class="tr"><span class="tt"><i data-t="story"></i><span class="ell">Resolve an edit made twice</span></span><span class="ell"><span class="pc"><i data-t="epic"></i>Offline mode</span></span><span class="st rev">In review</span><span class="mono">3</span><span class="av">KO</span></div>
+          <div class="gh"><span class="dim" style="font-weight:450">4 stories in the sprint</span><span class="sum"><span><b>18</b> points</span></span></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div></div>
+</section>
+
+<section class="scene" id="s6e">
+  <div class="scn-h"><span class="no">09</span><div><h2>Epics as a board</h2>
+    <p>§5 "board of another level" and rule L-6: a view of Epics laid out as a board groups them by status; it has no columns of its own — the collection's columns carry the stories (UC-WRK-49 check 1).</p></div></div>
+  <div class="frame"><div class="stage" style="--w:900px">
+    <div class="row" style="margin-bottom:var(--sp-150)"><span class="btn">Show: Epics<i data-i="chev-d" class="s"></i></span><span class="btn"><i data-i="board"></i>Board</span><span class="btn on">Group: Status<i data-i="chev-d" class="s"></i></span></div>
+    <div class="bd" style="--bc:3">
+      <div class="ch"><span class="st">To do</span><span class="pn">1</span></div><div class="ch"><span class="st prog">In progress</span><span class="pn">2</span></div><div class="ch"><span class="st done">Done</span><span class="pn">1</span></div>
+      <div class="cell"><div class="kc"><div class="t"><i data-t="epic"></i>Onboarding in three screens</div><div class="m"><span class="pc na">No parent</span></div><div class="m"><span class="pb" style="--p:0%;--pw:72px"><i></i></span><span class="pn">0 of 5</span></div></div></div>
+      <div class="cell"><div class="kc"><div class="t"><i data-t="epic"></i>Checkout redesign</div><div class="m"><span class="pc"><i data-t="initiative"></i>Faster checkout everywhere</span></div><div class="m"><span class="pb" style="--p:62.5%;--pw:72px"><i></i></span><span class="pn">5 of 8</span></div></div><div class="kc"><div class="t"><i data-t="epic"></i>Offline mode</div><div class="m"><span class="pc"><i data-t="initiative"></i>Works without a connection</span></div><div class="m"><span class="pb" style="--p:33%;--pw:72px"><i></i></span><span class="pn">2 of 6</span></div></div></div>
+      <div class="cell"><div class="kc"><div class="t"><i data-t="epic"></i>Dark appearance</div><div class="m"><span class="pc na">No parent</span></div><div class="m"><span class="pb full" style="--p:100%;--pw:72px"><i></i></span><span class="pn">7 of 7</span></div></div></div>
+    </div>
+    <div class="msg neu" style="margin-top:var(--sp-150)"><i data-i="board"></i><span>Grouped by status. This board has no columns of its own: the collection's columns carry the stories.</span></div>
+  </div></div>
+</section>
+
+<!-- ================================================================== 7 -->
+<section class="scene" id="s7">
+  <div class="scn-h"><span class="no">10</span><div><h2>An entry opened</h2>
+    <p>§5 "opened, the children as a checklist that can be ticked" (UC-WRK-49 check 4) and §4.3 "for a person it is one field, Parent": a story under its epic with its level and Change level (UC-WRK-47 check 11), an epic whose parent is an initiative in another hub (UC-WRK-48 check 1), a parent the reader may not see — no link, no id (UC-WRK-48 check 2) — and Change level while offline: disabled, the reason beside it.</p></div></div>
+  <div class="frame"><div class="stage" style="--w:1180px">
+    <div class="duo" style="grid-template-columns:minmax(0,1.25fr) minmax(0,1fr)">
+      <div class="panel">
+        <div class="ph"><span class="crumbs"><span class="ti c-orange">M</span><span>Mobile app</span><i data-i="chev-r"></i><span>App development</span><i data-i="chev-r"></i><i data-t="epic"></i><span>Checkout redesign</span><i data-i="chev-r"></i><b>Pay with a saved card</b></span><span class="sp dim"><i data-i="x"></i></span></div>
+        <div class="pad">
+          <div class="h1" style="margin-top:0"><i data-t="story"></i>Pay with a saved card</div>
+          <div class="fld" style="margin-bottom:var(--sp-250)">
+            <span>Status</span><span><span class="st prog">In progress</span></span>
+            <span>Parent</span><span><span class="pc"><i data-t="epic"></i>Checkout redesign</span></span>
+            <span>Level</span><span class="row"><i data-l="story"></i><span class="btn">Change level</span></span>
+            <span>Assignee</span><span class="row"><span class="av">MK</span>Mara</span>
+            <span>Due</span><span>13 Feb</span>
+            <span>Points</span><span>5</span>
+          </div>
+          <div class="row" style="margin-bottom:var(--sp-100)"><b>Sub-tasks</b><span class="pb" style="--p:66%"><i></i></span><span class="pn">2 of 3</span></div>
+          <div class="tbl" style="--cols:minmax(0,1fr) 64px 28px">
+            <div class="tr"><span class="tt"><span class="cb round on"><i data-i="check"></i></span><i data-t="subtask"></i><span class="ell done-t">Card picker sheet</span></span><span class="dim">2 Feb</span><span class="av">MK</span></div>
+            <div class="tr"><span class="tt"><span class="cb round on"><i data-i="check"></i></span><i data-t="subtask"></i><span class="ell done-t">Ask for the security code again</span></span><span class="dim">5 Feb</span><span class="av">KO</span></div>
+            <div class="tr"><span class="tt"><span class="cb round"></span><i data-t="subtask"></i><span class="ell">Store the card token safely</span></span><span class="dim">11 Feb</span><span class="av">MK</span></div>
+            <div class="tr dim"><span class="tt"><i data-i="plus"></i>Add sub-task</span><span></span><span></span></div>
+          </div>
+        </div>
+      </div>
+      <div style="display:grid;gap:var(--sp-200)">
+        <div class="panel">
+          <div class="ph"><span class="crumbs"><span class="ti c-orange">M</span><span>Mobile app</span><i data-i="chev-r"></i><span>App development</span><i data-i="chev-r"></i><b>Checkout redesign</b></span></div>
+          <div class="pad">
+            <div class="h1" style="margin-top:0;font-size:20px"><i data-t="epic"></i>Checkout redesign</div>
+            <div class="fld">
+              <span>Status</span><span><span class="st prog">In progress</span></span>
+              <span>Parent</span><span><span class="pc"><i data-t="initiative"></i>Faster checkout everywhere<span class="pl"><i data-i="link" class="s"></i>Portfolio › Initiatives 2027</span></span></span>
+              <span>Stories</span><span class="row"><span class="pb" style="--p:62.5%"><i></i></span><span class="pn">5 of 8</span></span>
+            </div>
+            <p class="sub" style="font-size:12px;margin:var(--sp-150) 0 0">This parent lives in another place. Trashed, it reads as trashed here; moved, it stays this epic's parent. Only if it is deleted for good does this epic stay here without a parent and say so in its history.</p>
+          </div>
+        </div>
+        <div class="panel">
+          <div class="ph"><span class="crumbs"><span class="ti c-teal">P</span><span>Platform</span><i data-i="chev-r"></i><span>Services</span><i data-i="chev-r"></i><b>Payment service v2</b></span></div>
+          <div class="pad">
+            <div class="h1" style="margin-top:0;font-size:20px"><i data-t="epic"></i>Payment service v2</div>
+            <div class="fld">
+              <span>Status</span><span><span class="st prog">In progress</span></span>
+              <span>Parent</span><span><span class="pc na"><i data-i="eyeoff" class="s"></i>Not available</span></span>
+            </div>
+            <p class="sub" style="font-size:12px;margin:var(--sp-150) 0 0">What a reader sees who may not see the parent: nothing but these two words — no link, and the server sends no id.</p>
+          </div>
+        </div>
+        <div class="panel">
+          <div class="ph"><span class="crumbs"><i data-t="story"></i><b>Pay with a saved card</b></span><span class="sp tag"><i data-i="cloudoff" class="s"></i>Offline</span></div>
+          <div class="pad">
+            <div class="fld">
+              <span>Level</span><span class="row wrapf" style="align-items:flex-start"><i data-l="story"></i><span class="btn off" aria-disabled="true">Change level</span><span class="why" style="flex:1 1 180px;margin-top:5px">Changing a level needs a connection. Nothing changed — try again once you are back online.</span></span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div></div>
+</section>
+
+<!-- ================================================================== 8 -->
+<section class="scene" id="s8">
+  <div class="scn-h"><span class="no">11</span><div><h2>Portfolio</h2>
+    <p>§4.3 and §4.4 "progress is counted over the tree and over the entries linked part_of", §5 "timeline and roadmap": initiatives whose progress counts parts in three team hubs (UC-WRK-48 check 3), and the roadmap drawing a chosen level with nested bars (UC-WRK-49 check 5).</p></div></div>
+  <div class="frame"><div class="app" style="--w:1280px">
+    <div class="bar"><span class="logo"><i></i>Hubtask</span><span class="srch"><i data-i="search"></i>Search</span><span class="capture"><i data-i="plus"></i>Capture</span><span class="av">MK</span></div>
+    <div class="body">
+      <aside class="side">
+        <span class="nr back"><i data-i="chev-l"></i>All hubs</span>
+        <div class="hubname"><span class="ti m c-magenta">P</span>Portfolio</div>
+        <span class="nr cur"><i data-i="flag"></i>Initiatives 2027</span>
+      </aside>
+      <main class="main">
+        <div class="crumbs"><span class="ti c-magenta">P</span><span>Portfolio</span><i data-i="chev-r"></i><b>Initiatives 2027</b></div>
+        <div class="h1">Initiatives 2027</div>
+        <div class="vbar"><span class="on"><i data-i="list"></i>Initiatives with progress</span><span><i data-i="gantt"></i>Roadmap by initiative</span></div>
+        <div class="tbl" style="--cols:minmax(0,1.5fr) 110px 190px minmax(0,1fr)">
+          <div class="th"><span>Initiative</span><span>Status</span><span>Progress, from its parts</span><span>Parts in</span></div>
+          <div class="tr"><span class="tt"><i data-i="chev-d"></i><i data-t="initiative"></i><b class="ell">Faster checkout everywhere</b></span><span class="st prog">In progress</span><span class="row"><span class="pb" style="--p:0%;--pw:96px"><i></i></span><span class="pn">0 of 3</span></span><span class="row"><span class="place"><span class="ti c-orange">M</span>Mobile app</span><span class="place"><span class="ti c-blue">W</span>Web shop</span><span class="place"><span class="ti c-teal">P</span>Platform</span></span></div>
+          <div class="tr"><span class="tt" style="--d:1"><span class="gap"></span><i data-t="epic"></i><span class="ell">Checkout redesign</span></span><span class="st prog">In progress</span><span class="row"><span class="pb" style="--p:62.5%;--pw:96px"><i></i></span><span class="pn">5 of 8</span></span><span class="place"><span class="ti c-orange">M</span>Mobile app › App development</span></div>
+          <div class="tr"><span class="tt" style="--d:1"><span class="gap"></span><i data-t="epic"></i><span class="ell">One-page checkout</span></span><span class="st prog">In progress</span><span class="row"><span class="pb" style="--p:63%;--pw:96px"><i></i></span><span class="pn">12 of 19</span></span><span class="place"><span class="ti c-blue">W</span>Web shop › Storefront</span></div>
+          <div class="tr"><span class="tt" style="--d:1"><span class="gap"></span><i data-t="epic"></i><span class="ell">Payment service v2</span></span><span class="st prog">In progress</span><span class="row"><span class="pb" style="--p:43%;--pw:96px"><i></i></span><span class="pn">6 of 14</span></span><span class="place"><span class="ti c-teal">P</span>Platform › Services</span></div>
+          <div class="tr"><span class="tt"><i data-i="chev-r"></i><i data-t="initiative"></i><b class="ell">Works without a connection</b></span><span class="st prog">In progress</span><span class="row"><span class="pb" style="--p:25%;--pw:96px"><i></i></span><span class="pn">1 of 4</span></span><span class="row"><span class="place"><span class="ti c-orange">M</span>Mobile app</span><span class="place"><span class="ti c-teal">P</span>Platform</span></span></div>
+          <div class="tr"><span class="tt"><i data-i="chev-r"></i><i data-t="initiative"></i><b class="ell">Readable for everyone</b></span><span class="st">To do</span><span class="row"><span class="pb" style="--p:0%;--pw:96px"><i></i></span><span class="pn">0 of 3</span></span><span class="row"><span class="place"><span class="ti c-orange">M</span>Mobile app</span><span class="place"><span class="ti c-blue">W</span>Web shop</span></span></div>
+        </div>
+
+        <p class="lbl" style="margin-top:var(--sp-400)">The view "Roadmap by initiative"</p>
+        <div class="row" style="margin-bottom:var(--sp-100)"><span class="btn on"><i data-i="gantt"></i>Bars: Initiatives<i data-i="chev-d" class="s"></i></span><span class="dim">the roadmap draws the level a person picks</span></div>
+        <div class="tbl" style="--cols:300px minmax(0,1fr)">
+          <div class="th"><span>2027</span><span class="mh"><span>Jan</span><span>Feb</span><span>Mar</span><span>Apr</span><span>May</span><span>Jun</span></span></div>
+          <div class="tr c-magenta"><span class="tt"><i data-i="chev-d"></i><i data-t="initiative"></i><b class="ell">Faster checkout everywhere</b></span><span class="trk"><span class="b span" style="--l:4%;--bw:70%"><em>from its parts</em></span></span></div>
+          <div class="tr c-violet"><span class="tt" style="--d:1"><span class="gap"></span><i data-t="epic"></i><span class="ell">Checkout redesign</span><span class="place"><span class="ti c-orange">M</span></span></span><span class="trk"><span class="b" style="--l:4%;--bw:30%"></span></span></div>
+          <div class="tr c-violet"><span class="tt" style="--d:1"><span class="gap"></span><i data-t="epic"></i><span class="ell">One-page checkout</span><span class="place"><span class="ti c-blue">W</span></span></span><span class="trk"><span class="b" style="--l:20%;--bw:38%"></span></span></div>
+          <div class="tr c-violet"><span class="tt" style="--d:1"><span class="gap"></span><i data-t="epic"></i><span class="ell">Payment service v2</span><span class="place"><span class="ti c-teal">P</span></span></span><span class="trk"><span class="b" style="--l:36%;--bw:38%"></span></span></div>
+          <div class="tr c-magenta"><span class="tt"><i data-i="chev-r"></i><i data-t="initiative"></i><b class="ell">Works without a connection</b></span><span class="trk"><span class="b" style="--l:30%;--bw:48%"></span></span></div>
+          <div class="tr c-magenta"><span class="tt"><i data-i="chev-r"></i><i data-t="initiative"></i><b class="ell">Readable for everyone</b></span><span class="trk"><span class="b span" style="--l:46%;--bw:32%"><em>from its parts</em></span></span></div>
+        </div>
+      </main>
+    </div>
+  </div></div>
+</section>
+
+<!-- ================================================================== 9 -->
+<section class="scene" id="s9">
+  <div class="scn-h"><span class="no">12</span><div><h2>Classic project tree</h2>
+    <p>§3 and §6 "Classic project: Phase (nests) → Work package → Activity; Tree with numbers · Timeline · By phase": a phase under a phase, outline numbers, and bars nested by level where a phase without dates spans its parts (UC-WRK-47 check 4, UC-WRK-49 checks 5 and 8).</p></div></div>
+  <div class="frame"><div class="stage" style="--w:1180px">
+    <div class="panel">
+      <div class="ph"><span class="crumbs"><span class="ti c-amber">O</span><span>Office move</span><i data-i="chev-r"></i><b>Move plan</b></span><span class="sp chips"><i data-l="phase"></i><i data-i="repeat" class="s dim"></i><i data-i="arrow" class="dim"></i><i data-l="wp"></i><i data-i="arrow" class="dim"></i><i data-l="activity"></i></span></div>
+      <div class="pad">
+        <div class="vbar"><span><i data-i="tree"></i>Tree with numbers</span><span class="on"><i data-i="gantt"></i>Timeline</span><span><i data-i="list"></i>By phase</span></div>
+        <div class="tbl" style="--cols:56px minmax(0,360px) minmax(0,1fr);--m:4">
+          <div class="th"><span>No.</span><span>Entry</span><span class="mh"><span>Dec 2026</span><span>Jan 2027</span><span>Feb</span><span>Mar</span></span></div>
+          <div class="tr c-amber"><span class="num">1</span><span class="tt"><i data-i="chev-d"></i><i data-t="phase"></i><b class="ell">Preparation</b></span><span class="trk"><span class="b span" style="--l:2%;--bw:46%"><em>from its parts</em></span></span></div>
+          <div class="tr c-amber"><span class="num">1.1</span><span class="tt" style="--d:1"><i data-i="chev-d"></i><i data-t="phase"></i><b class="ell">Lease and layout</b><span class="tag">phase in a phase</span></span><span class="trk"><span class="b span" style="--l:2%;--bw:30%"></span></span></div>
+          <div class="tr c-teal"><span class="num">1.1.1</span><span class="tt" style="--d:2"><i data-i="chev-d"></i><i data-t="wp"></i><span class="ell">Sign the lease</span></span><span class="trk"><span class="b" style="--l:2%;--bw:14%"></span></span></div>
+          <div class="tr c-slate"><span class="num">1.1.1.1</span><span class="tt" style="--d:3"><span class="gap"></span><span class="cb round on"><i data-i="check"></i></span><span class="ell done-t">Read the draft contract</span></span><span class="trk"><span class="pt on" style="--l:6%"></span></span></div>
+          <div class="tr c-slate"><span class="num">1.1.1.2</span><span class="tt" style="--d:3"><span class="gap"></span><span class="cb round"></span><span class="ell">Collect the signatures</span></span><span class="trk"><span class="pt" style="--l:15%"></span></span></div>
+          <div class="tr c-teal"><span class="num">1.1.2</span><span class="tt" style="--d:2"><i data-i="chev-r"></i><i data-t="wp"></i><span class="ell">Agree the floor plan</span></span><span class="trk"><span class="b" style="--l:14%;--bw:18%"></span></span></div>
+          <div class="tr c-teal"><span class="num">1.2</span><span class="tt" style="--d:1"><i data-i="chev-r"></i><i data-t="wp"></i><span class="ell">Order the furniture</span></span><span class="trk"><span class="b" style="--l:26%;--bw:22%"></span></span></div>
+          <div class="tr c-amber"><span class="num">2</span><span class="tt"><i data-i="chev-d"></i><i data-t="phase"></i><b class="ell">The move</b></span><span class="trk"><span class="b span" style="--l:50%;--bw:26%"><em>from its parts</em></span></span></div>
+          <div class="tr c-teal"><span class="num">2.1</span><span class="tt" style="--d:1"><i data-i="chev-d"></i><i data-t="wp"></i><span class="ell">Pack the old office</span></span><span class="trk"><span class="b" style="--l:50%;--bw:12%"></span></span></div>
+          <div class="tr c-slate"><span class="num">2.1.1</span><span class="tt" style="--d:2"><span class="gap"></span><span class="cb round"></span><span class="ell">Label the crates by room</span></span><span class="trk"><span class="pt" style="--l:54%"></span></span></div>
+          <div class="tr c-teal"><span class="num">2.2</span><span class="tt" style="--d:1"><i data-i="chev-r"></i><i data-t="wp"></i><span class="ell">Set up network and desks</span></span><span class="trk"><span class="b" style="--l:62%;--bw:14%"></span></span></div>
+          <div class="tr c-amber"><span class="num">3</span><span class="tt"><i data-i="chev-r"></i><i data-t="phase"></i><b class="ell">Settling in</b></span><span class="trk"><span class="b" style="--l:78%;--bw:18%"></span></span></div>
+        </div>
+        <div class="legend"><span><span class="b span c-amber" style="position:static;display:inline-block;width:28px;height:12px"></span>no dates of its own — spans what is below</span><span><span class="b c-teal" style="position:static;display:inline-block;width:28px;height:12px"></span>its own dates</span><span><span class="pt c-slate" style="position:static;display:inline-block"></span>an activity's date</span></div>
+      </div>
+    </div>
+  </div></div>
+</section>
+
+<!-- ================================================================== lists, notes and products -->
+<div class="grp" id="blocks"><span class="eyebrow">§7 · reworked after the owner's second review</span><h2>Lists, notes and products</h2>
+  <p>Every hub has lists and notes. A hub adds the products its work needs, each with the options it wants, in any order, and loses nothing by leaving one out; views are free everywhere. Nothing is a stage of another. The eleven scenes below show it.</p></div>
+
+<section class="scene" id="s10">
+  <div class="scn-h"><span class="no">13</span><div><h2>The start</h2>
+    <p>§7.9 "the seed" and §7.8 "a newcomer meets one list, one note and one ＋": a new workspace holds one hub with one list without columns and one note, and ＋ Add as the hub's last row; the one button offers Entry and Note; nothing to decide before the first entry (UC-WRK-50 check 1, UC-DOC-19 checks 1 and 4).</p></div></div>
+  <div class="frame"><div class="app" style="--w:1200px">
+    <div class="bar"><span class="logo"><i></i>Hubtask</span><span class="srch"><i data-i="search"></i>Search</span>
+      <span class="capture"><i data-i="plus"></i>Capture
+        <span class="menu"><span class="mi on"><i data-i="task"></i><span><b>Entry</b><br><span class="dim">Something to do</span></span></span><span class="mi"><i data-i="note"></i><span><b>Note</b><br><span class="dim">Something to write down</span></span></span></span>
+      </span><span class="av">LS</span></div>
+    <div class="body">
+      <aside class="side" style="--h:520px">
+        <div class="nh">For you</div>
+        <span class="nr"><i data-i="sun"></i>Today<em>2</em></span>
+        <span class="nr"><i data-i="inbox"></i>Inbox</span>
+        <span class="nr"><i data-i="note"></i>My notes</span>
+        <div class="nh">Hubs</div>
+        <span class="nr"><i data-i="chev-d" class="s"></i><span class="ti c-blue">G</span>General</span>
+        <span class="nr d2 cur"><i data-i="list"></i>My list<em>5</em></span>
+        <span class="nr d2"><i data-i="note"></i>Weekend at the lake</span>
+        <span class="nr d2 dim"><i data-i="plus"></i>Add</span>
+      </aside>
+      <main class="main">
+        <div style="max-width:600px">
+          <div class="crumbs"><span class="ti c-blue">G</span><span>General</span><i data-i="chev-r"></i><b>My list</b></div>
+          <div class="h1">My list</div>
+          <div class="row" style="margin:-4px 0 var(--sp-150)"><b class="vplus" style="margin:0"><i data-i="plus"></i></b></div>
+          <div class="tbl" style="--cols:minmax(0,1fr) 84px">
+              <div class="tr"><span class="tt"><span class="cb round"></span><span class="ell">Call the plumber about the kitchen tap</span></span><span class="dim">Tomorrow</span></div>
+              <div class="tr"><span class="tt"><span class="cb round"></span><span class="ell">Plan Lena's birthday</span><span class="pb" style="--p:50%;--pw:36px"><i></i></span><span class="pn">2 of 4</span></span><span class="dim">Sat 5 Dec</span></div>
+              <div class="tr"><span class="tt" style="--d:1"><span class="cb round on"><i data-i="check"></i></span><span class="ell done-t">Book the trampoline hall</span></span><span class="dim"></span></div>
+              <div class="tr"><span class="tt" style="--d:1"><span class="cb round on"><i data-i="check"></i></span><span class="ell done-t">Send the invitations</span></span><span class="dim"></span></div>
+              <div class="tr"><span class="tt" style="--d:1"><span class="cb round"></span><span class="ell">Order the cake</span></span><span class="dim">Mon 30 Nov</span></div>
+              <div class="tr"><span class="tt" style="--d:1"><span class="cb round"></span><span class="ell">Buy candles</span></span><span class="dim"></span></div>
+              <div class="tr"><span class="tt"><span class="cb round"></span><span class="ell">Renew the parking permit</span></span><span class="dim">Fri 27 Nov</span></div>
+              <div class="tr"><span class="tt"><span class="cb round"></span><span class="ell">Return the library books</span></span><span class="dim">Thu 26 Nov</span></div>
+              <div class="tr"><span class="tt"><span class="cb round on"><i data-i="check"></i></span><span class="ell done-t">Buy oat milk</span></span><span class="dim"></span></div>
+              <div class="tr dim"><span class="tt"><i data-i="plus"></i>Add an entry</span><span></span></div>
+          </div>
+        </div>
+      </main>
+    </div>
+  </div></div>
+</section>
+
+<section class="scene" id="s10b">
+  <div class="scn-h"><span class="no">14</span><div><h2>The model: a base, products, options, and free views</h2>
+    <p>§7.2: views on top, free everywhere; eleven products, switched on per hub and allowed per workspace, each with its options; Lists and Notes as the base of every hub, never switched off. The four rules hold for every layer above the base. A kit, not a sequence (UC-WRK-50 checks 2, 6 and 8).</p></div></div>
+  <div class="frame"><div class="stage" style="--w:1120px">
+    <div class="band">
+      <div><h3>Views</h3><small>free, everywhere, for me or for all — the view bar's ＋; for everyone with the right to shape</small></div>
+      <div class="chips"><span class="vp"><i data-i="list" class="s"></i>List</span><span class="vp"><i data-i="board" class="s"></i>Board</span><span class="vp"><i data-i="gantt" class="s"></i>Timeline</span><span class="vp"><i data-i="cal" class="s"></i>Calendar</span><span class="vp"><i data-i="tree" class="s"></i>Tree</span></div>
+    </div>
+    <div class="band">
+      <div><h3>Products</h3><small>switched on per hub — ＋ Add, Settings → Products; allowed per workspace</small></div>
+      <div>
+        <div class="chips"><i data-p="workflows" data-k="chip"></i><i data-p="planning" data-k="chip"></i><i data-p="wiki" data-k="chip"></i><i data-p="posts" data-k="chip"></i><i data-p="whiteboards" data-k="chip"></i><i data-p="desk" data-k="chip"></i><i data-p="assets" data-k="chip"></i><i data-p="time" data-k="chip"></i><i data-p="goals" data-k="chip"></i><i data-p="insight" data-k="chip"></i><i data-p="agents" data-k="chip"></i></div>
+        <div class="kit" style="margin-top:var(--sp-150);padding:var(--sp-150) var(--sp-200)">
+          <p class="lbl">Core and options — for example Planning's</p>
+          <p class="dim" style="font-size:12px;margin:0 0 var(--sp-100)"><b style="color:var(--text)">Core:</b> Schedule — Gantt, critical path, milestones; plan import. Always with the product, no switch.</p>
+          <div class="chips"><span class="vp"><span class="mk">○</span>Estimates<span class="cmk">collection</span></span><span class="vp"><span class="mk">○</span>Sprints<span class="cmk">collection</span></span><span class="vp"><span class="mk">○</span>Releases</span><span class="vp"><span class="mk">○</span>Baselines and tolerances</span></div>
+          <p class="dim" style="font-size:12px;margin:var(--sp-100) 0 0">● on in the standard set when the product is switched on · ○ added per hub · <span class="cmk">collection</span> a collection may leave it out — on the product's card, and in a collection's Customise</p>
+        </div>
+      </div>
+    </div>
+    <div class="band">
+      <div><h3>Base</h3><small>in every hub, always on; a list's own structure in Customise</small></div>
+      <div><div class="row wrapf"><span class="box"><i data-i="list"></i>Lists <small>entries, steps, levels, dates, people, fields, columns, every view</small></span><span class="box"><i data-i="note"></i>Notes <small>a note in a hub, its history, My notes</small></span></div>
+        <p class="dim" style="font-size:12px;margin:var(--sp-100) 0 0">Every object can be exported, moved, copied, trashed and restored, and has its history, search, references, files, the audit trail and the hub's access — never an option.</p></div>
+    </div>
+    <div class="duo" style="--n:4;margin-top:var(--sp-200);gap:var(--sp-150)">
+      <div class="panel pad"><span class="num" style="color:var(--text-brand)">B-1</span><div style="font-weight:600;margin:2px 0">A switch adds; it never converts.</div><span class="sub" style="font-size:12px">Adding a board view does not give the list columns. Adding columns does not take the list away.</span></div>
+      <div class="panel pad"><span class="num" style="color:var(--text-brand)">B-2</span><div style="font-weight:600;margin:2px 0">Any order.</div><span class="sub" style="font-size:12px">Posts without the Wiki, a board without columns, Sprints without Workflows, Time without Planning.</span></div>
+      <div class="panel pad"><span class="num" style="color:var(--text-brand)">B-3</span><div style="font-weight:600;margin:2px 0">A product or option needs data, never another product.</div><span class="sub" style="font-size:12px">Where it truly reads another's data, adding it adds that one and says so — Sprints adds Estimates; the needed one stays while it is used.</span></div>
+      <div class="panel pad"><span class="num" style="color:var(--text-brand)">B-4</span><div style="font-weight:600;margin:2px 0">Off hides, never deletes.</div><span class="sub" style="font-size:12px">Switched off, what it held sleeps and comes back when it is switched on again.</span></div>
+    </div>
+  </div></div>
+</section>
+
+<section class="scene" id="s10c">
+  <div class="scn-h"><span class="no">15</span><div><h2>A board beside the plain list</h2>
+    <p>§7.4 "a lens, never a mode": the view bar's ＋ adds a board to a plain list; the board groups by what is there and a drop writes the field. Nothing about the list changed — it has no columns (rule B-1, UC-WRK-50 checks 2 and 3). Grouped by date, This week ends on the week's last working day by the hub's own calendar where it has one, else by the workspace's working hours.</p></div></div>
+  <div class="frame"><div class="stage" style="--w:1280px">
+    <div class="duo" style="grid-template-columns:minmax(0,1fr) minmax(0,1.35fr)">
+      <div>
+        <p class="lbl">1 · The plain list, the ＋ open</p>
+        <div class="panel pad">
+          <div class="h1" style="margin-top:0">My list</div>
+          <div class="row" style="margin:-4px 0 var(--sp-150)"><b class="vplus on" style="margin:0"><i data-i="plus"></i></b></div>
+          <div class="duo" style="grid-template-columns:minmax(0,1fr) 200px;gap:var(--sp-150)">
+            <div class="tbl" style="--cols:minmax(0,1fr) 76px">
+              <div class="tr"><span class="tt"><span class="cb round"></span><span class="ell">Call the plumber about the kitchen tap</span></span><span class="dim">Tomorrow</span></div>
+              <div class="tr"><span class="tt"><span class="cb round"></span><span class="ell">Plan Lena's birthday</span><span class="pb" style="--p:50%;--pw:36px"><i></i></span><span class="pn">2 of 4</span></span><span class="dim">Sat 5 Dec</span></div>
+              <div class="tr"><span class="tt"><span class="cb round"></span><span class="ell">Renew the parking permit</span></span><span class="dim">Fri 27 Nov</span></div>
+              <div class="tr"><span class="tt"><span class="cb round"></span><span class="ell">Return the library books</span></span><span class="dim">Thu 26 Nov</span></div>
+              <div class="tr"><span class="tt"><span class="cb round on"><i data-i="check"></i></span><span class="ell done-t">Buy oat milk</span></span><span class="dim"></span></div>
+            </div>
+            <div class="menu">
+              <div class="ml">Add a view</div>
+              <div class="mi"><i data-i="list"></i>List</div>
+              <div class="mi on"><i data-i="board"></i><b>Board</b></div>
+              <div class="mi"><i data-i="gantt"></i>Timeline</div>
+              <div class="mi"><i data-i="cal"></i>Calendar</div>
+              <div class="mi"><i data-i="tree"></i>Tree</div>
+              <hr>
+              <div class="mi"><span class="seg"><span class="on">For me</span><span>For everyone</span></span></div>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div>
+        <p class="lbl">2 · The same list with a board beside it — grouped by Open / Done</p>
+        <div class="panel pad">
+          <div class="h1" style="margin-top:0">My list</div>
+          <div class="vbar"><span><i data-i="list"></i>List</span><span class="on"><i data-i="board"></i>Board</span><b class="vplus"><i data-i="plus"></i></b><span class="tools"><span class="btn on"><i data-i="sliders"></i>View</span></span></div>
+          <div class="duo" style="grid-template-columns:minmax(0,1fr) 216px;gap:var(--sp-150)">
+            <div>
+              <div class="bd" style="--bc:2">
+                <div class="ch">Open <span class="pn">3</span></div><div class="ch">Done <span class="pn">1</span></div>
+                <div class="cell"><div class="kc"><div class="t"><span class="cb round"></span><span>Call the plumber about the kitchen tap</span></div><div class="m"><span class="dim">Tomorrow</span><span class="av sp">SA</span></div></div><div class="kc"><div class="t"><span class="cb round"></span><span>Plan Lena's birthday</span></div><div class="m"><span class="dim">Sat 5 Dec</span><span class="av sp">LS</span></div></div><div class="kc"><div class="t"><span class="cb round"></span><span>Renew the parking permit</span></div><div class="m"><span class="dim">Fri 27 Nov</span></div></div></div>
+                <div class="cell"><div class="kc"><div class="t"><span class="cb round on"><i data-i="check"></i></span><span class="done-t">Buy oat milk</span></div><div class="m"><span class="dim"></span></div></div><div class="drop"><div class="kc drag"><div class="t"><span class="cb round"></span><span>Return the library books</span></div><div class="m"><span class="dim">Thu 26 Nov</span><span class="av sp">LS</span></div></div><span class="tag new" style="align-self:flex-start">completes the entry</span></div></div>
+              </div>
+              <p class="dim" style="font-size:12px;margin:var(--sp-100) 0 0">This list has no columns of its own. The board shows whether an entry is done.</p>
+            </div>
+            <div class="menu" style="box-shadow:var(--sh-raised);align-self:start">
+              <div class="ml">Group by</div>
+              <div class="mi"><span class="inp" style="flex:1">Done<i data-i="chev-d" class="s sp"></i></span></div>
+              <div class="mi on"><span class="rd on"></span><b>Done</b></div>
+              <div class="mi"><span class="rd"></span>Person</div>
+              <div class="mi"><span class="rd"></span>Date</div>
+              <div class="mi"><span class="rd"></span>Label</div>
+              <div class="mi"><span class="rd"></span>A choice field</div>
+              <div class="mi"><span class="rd"></span>Parent</div>
+              <hr>
+              <div class="mi dim"><i data-i="board"></i><span><span style="color:var(--text-2)">Give this list columns</span><br>stages of your own</span></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+    <p class="lbl" style="margin-top:var(--sp-250)">3 · Grouped by person — a drop assigns</p>
+    <div class="panel pad">
+      <div class="vbar"><span><i data-i="list"></i>List</span><span class="on"><i data-i="board"></i>Board</span><b class="vplus"><i data-i="plus"></i></b><span class="tools"><span class="btn on">Group: Person<i data-i="chev-d" class="s"></i></span></span></div>
+      <div class="bd" style="--bc:3">
+        <div class="ch"><span class="av">LS</span>Lou <span class="pn">1</span></div><div class="ch"><span class="av">SA</span>Sam <span class="pn">2</span></div><div class="ch">No one <span class="pn">2</span></div>
+        <div class="cell"><div class="kc"><div class="t"><span class="cb round"></span><span>Plan Lena's birthday</span></div><div class="m"><span class="dim">Sat 5 Dec</span><span class="av sp">LS</span></div></div></div>
+        <div class="cell"><div class="kc"><div class="t"><span class="cb round"></span><span>Call the plumber about the kitchen tap</span></div><div class="m"><span class="dim">Tomorrow</span><span class="av sp">SA</span></div></div><div class="drop"><div class="kc drag"><div class="t"><span class="cb round"></span><span>Renew the parking permit</span></div><div class="m"><span class="dim">Fri 27 Nov</span></div></div><span class="tag new" style="align-self:flex-start">assigns it to Sam</span></div></div>
+        <div class="cell"><div class="kc"><div class="t"><span class="cb round"></span><span>Return the library books</span></div><div class="m"><span class="dim">Thu 26 Nov</span></div></div><div class="kc"><div class="t"><span class="cb round on"><i data-i="check"></i></span><span class="done-t">Buy oat milk</span></div><div class="m"><span class="dim"></span></div></div></div>
+      </div>
+    </div>
+    <p class="lbl" style="margin-top:var(--sp-250)">4 · Grouped by date — a drop on This week sets the week's last working day</p>
+    <div class="panel pad">
+      <div class="vbar"><span><i data-i="list"></i>List</span><span class="on"><i data-i="board"></i>Board</span><b class="vplus"><i data-i="plus"></i></b><span class="tools"><span class="btn on">Group: Date<i data-i="chev-d" class="s"></i></span></span></div>
+      <div class="bd" style="--bc:5">
+        <div class="ch">Overdue <span class="pn">0</span></div><div class="ch">Today <span class="pn">0</span></div><div class="ch">This week <span class="pn">3</span></div><div class="ch">Later <span class="pn">1</span></div><div class="ch">No date <span class="pn">1</span></div>
+        <div class="cell"><span class="dim" style="font-size:12px">Takes no drop</span></div>
+        <div class="cell"></div>
+        <div class="cell"><div class="kc"><div class="t"><span class="cb round"></span><span>Call the plumber about the kitchen tap</span></div><div class="m"><span class="dim">Tomorrow</span><span class="av sp">SA</span></div></div><div class="kc"><div class="t"><span class="cb round"></span><span>Return the library books</span></div><div class="m"><span class="dim">Thu 26 Nov</span></div></div><div class="kc"><div class="t"><span class="cb round"></span><span>Renew the parking permit</span></div><div class="m"><span class="dim">Fri 27 Nov</span></div></div><div class="drop"><div class="kc drag"><div class="t"><span class="cb round"></span><span>Plan Lena's birthday</span></div><div class="m"><span class="dim">Sat 5 Dec</span><span class="av sp">LS</span></div></div><span class="tag new" style="align-self:flex-start">sets Fri 27 Nov</span></div></div>
+        <div class="cell"></div>
+        <div class="cell"><div class="kc"><div class="t"><span class="cb round on"><i data-i="check"></i></span><span class="done-t">Buy oat milk</span></div></div></div>
+      </div>
+      <p class="dim" style="font-size:12px;margin:var(--sp-100) 0 0">This week ends on Friday 27 November: this hub keeps no calendar of its own, so the workspace's working hours decide. A hub with its own calendar ends the week on its own last working day.</p>
+    </div>
+  </div></div>
+</section>
+
+<section class="scene" id="s10d">
+  <div class="scn-h"><span class="no">16</span><div><h2>Columns are the list's own structure, not a view</h2>
+    <p>§7.4 "columns are the list's own structure, not a view": Give this list columns adds stages of the team's own with one of them meaning done; the list and every view stay, and the columns can be taken away again (rules B-1 and B-4, UC-WRK-50 check 4).</p></div></div>
+  <div class="frame"><div class="stage" style="--w:1160px">
+    <div class="duo" style="grid-template-columns:440px minmax(0,1fr);align-items:start">
+      <div class="dlg" style="width:auto">
+        <h3>Give this list columns?</h3>
+        <p class="sub" style="margin:0 0 var(--sp-150)">Stages of your own. One of them means done.</p>
+        <div class="tbl" style="--cols:16px minmax(0,1fr) 110px">
+          <div class="tr"><i data-i="grip" class="dim"></i><span class="inp">To do</span><span class="row dim"><span class="rd"></span>means done</span></div>
+          <div class="tr"><i data-i="grip" class="dim"></i><span class="inp">Waiting for someone</span><span class="row dim"><span class="rd"></span>means done</span></div>
+          <div class="tr"><i data-i="grip" class="dim"></i><span class="inp">Done</span><span class="row"><span class="rd on"></span><b>means done</b></span></div>
+        </div>
+        <div class="msg ok" style="margin-top:var(--sp-150)"><i data-i="check"></i><span>The list and every view stay as they are.</span></div>
+        <div class="msg neu" style="margin-top:var(--sp-100)"><i data-i="repeat"></i><span>The columns can be taken away again. Every entry keeps whether it is done or open.</span></div>
+        <div class="acts"><span class="btn">Cancel</span><span class="btn pri">Add columns</span></div>
+      </div>
+      <div>
+        <p class="lbl">Afterwards — the view bar is the same, the board has the columns</p>
+        <div class="panel pad">
+          <div class="h1" style="margin-top:0">My list</div>
+          <div class="vbar"><span><i data-i="list"></i>List</span><span class="on"><i data-i="board"></i>Board</span><b class="vplus"><i data-i="plus"></i></b></div>
+          <div class="bd" style="--bc:3">
+            <div class="ch">To do <span class="pn">3</span></div><div class="ch">Waiting for someone <span class="pn">1</span></div><div class="ch">Done <span class="tag ex">means done</span><span class="pn">1</span></div>
+            <div class="cell"><div class="kc"><div class="t"><span class="cb round"></span><span>Plan Lena's birthday</span></div><div class="m"><span class="dim">Sat 5 Dec</span><span class="av sp">LS</span></div></div><div class="kc"><div class="t"><span class="cb round"></span><span>Renew the parking permit</span></div><div class="m"><span class="dim">Fri 27 Nov</span></div></div><div class="kc"><div class="t"><span class="cb round"></span><span>Return the library books</span></div><div class="m"><span class="dim">Thu 26 Nov</span></div></div></div>
+            <div class="cell"><div class="kc"><div class="t"><span class="cb round"></span><span>Call the plumber about the kitchen tap</span></div><div class="m"><span class="dim">Tomorrow</span><span class="av sp">SA</span></div></div></div>
+            <div class="cell"><div class="kc"><div class="t"><span class="cb round on"><i data-i="check"></i></span><span class="done-t">Buy oat milk</span></div><div class="m"><span class="dim"></span></div></div></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div></div>
+</section>
+
+<section class="scene" id="s10e">
+  <div class="scn-h"><span class="no">17</span><div><h2>Posts in a hub without the Wiki</h2>
+    <p>§7.5 Posts "needs nothing but the base's notes", §7.7 "the hub's ＋ Add" and §7.8 "eleven products, not forty parts": the sheet of the products not yet in use as tiles — symbol, name, one line, what it adds to the sidebar, an explicit Add —, a search above them; Most used is Hubtask's fixed order — Posts, Whiteboards, Planning —, not a measurement; the hub adds Posts and nothing else, and its sidebar gains Posts with no page tree (rule B-2, UC-WRK-50 check 5, UC-DOC-19 check 4).</p></div></div>
+  <div class="frame"><div class="app" style="--w:1240px">
+    <div class="bar"><span class="logo"><i></i>Hubtask</span><span class="srch"><i data-i="search"></i>Search</span><span class="capture"><i data-i="plus"></i>Capture</span><span class="av">NV</span></div>
+    <div class="body">
+      <aside class="side" style="--h:760px">
+        <span class="nr back"><i data-i="chev-l"></i>All hubs</span>
+        <div class="hubname"><span class="ti m c-teal">R</span>Rowing club</div>
+        <span class="nr"><i data-i="home"></i>Overview</span>
+        <span class="nr"><i data-i="list"></i>Boat bookings</span>
+        <span class="nr"><i data-i="list"></i>Regatta 2027</span>
+        <span class="nr"><i data-i="note"></i>House rules</span>
+        <span class="nr cur"><i data-i="plus"></i>Add</span>
+      </aside>
+      <main class="main">
+        <div class="panel" style="box-shadow:var(--sh-overlay)">
+          <div class="ph">Add to Rowing club<span class="sp dim"><i data-i="x"></i></span></div>
+          <div class="pad" style="display:grid;gap:var(--sp-150)">
+            <span class="inp focus"><i data-i="search"></i><span class="dim">Search products</span></span>
+            <p class="dim" style="font-size:12px;margin:0">Lists and Notes are already in every hub.</p>
+            <p class="lbl" style="margin:0">Most used</p>
+            <div class="pgrid">
+              <div class="pcard" style="border-color:var(--accent)"><div class="pk-h"><i data-p="posts"></i><span><b>Posts</b><small>Announcements people confirm they read.</small></span></div>
+                <div class="pk-b"><span class="tag ex" style="align-self:flex-start">Needs nothing more</span></div>
+                <div class="pk-f"><span>Adds to the sidebar: <b style="color:var(--text)">Posts</b></span><span class="btn sp">Add</span></div></div>
+              <div class="pcard"><div class="pk-h"><i data-p="whiteboards"></i><span><b>Whiteboards</b><small>Drawing, retrospectives, workshops.</small></span></div>
+                <div class="pk-f"><span>Adds to the sidebar: <b style="color:var(--text)">Whiteboards</b></span><span class="btn sp">Add</span></div></div>
+              <div class="pcard"><div class="pk-h"><i data-p="planning"></i><span><b>Planning</b><small>Projects with dates, sprints or both.</small></span></div>
+                <div class="pk-f"><span>Adds to the sidebar: <b style="color:var(--text)">Planning</b></span><span class="btn sp">Add</span></div></div>
+            </div>
+            <p class="lbl" style="margin:var(--sp-050) 0 0">More products</p>
+            <div class="pgrid" style="--n:4">
+              <div class="pcard"><div class="pk-h"><i data-p="workflows"></i><span><b>Workflows</b><small>Your own kinds of work and the rules of moving it.</small></span></div>
+                <div class="pk-f"><span>Adds to the sidebar: <b style="color:var(--text)">Workflows</b></span><span class="btn sp">Add</span></div></div>
+              <div class="pcard"><div class="pk-h"><i data-p="wiki"></i><span><b>Wiki</b><small>Pages below pages for what a team keeps.</small></span></div>
+                <div class="pk-f"><span>Adds to the sidebar: <b style="color:var(--text)">Wiki</b></span><span class="btn sp">Add</span></div></div>
+              <div class="pcard"><div class="pk-h"><i data-p="desk"></i><span><b>Service desk</b><small>Answering requests through a portal and queues.</small></span></div>
+                <div class="pk-b"><span class="tag ex" style="align-self:flex-start">Also adds Workflows</span></div>
+                <div class="pk-f"><span>Adds to the sidebar: <b style="color:var(--text)">Service desk</b></span><span class="btn sp">Add</span></div></div>
+              <div class="pcard"><div class="pk-h"><i data-p="assets"></i><span><b>Assets</b><small>An inventory of what you keep.</small></span></div>
+                <div class="pk-f"><span>Adds to the sidebar: <b style="color:var(--text)">Assets</b></span><span class="btn sp">Add</span></div></div>
+              <div class="pcard"><div class="pk-h"><i data-p="time"></i><span><b>Time</b><small>Recording time on work.</small></span></div>
+                <div class="pk-f"><span>Adds to the sidebar: <b style="color:var(--text)">Time</b></span><span class="btn sp">Add</span></div></div>
+              <div class="pcard"><div class="pk-h"><i data-p="goals"></i><span><b>Goals</b><small>Goals, key results, portfolios and a roadmap.</small></span></div>
+                <div class="pk-f"><span>Adds to the sidebar: <b style="color:var(--text)">Goals</b></span><span class="btn sp">Add</span></div></div>
+              <div class="pcard"><div class="pk-h"><i data-p="insight"></i><span><b>Insight</b><small>Dashboards, digests and figures over saved views.</small></span></div>
+                <div class="pk-f"><span>Adds to the sidebar: <b style="color:var(--text)">Insight</b></span><span class="btn sp">Add</span></div></div>
+              <div class="pcard"><div class="pk-h"><i data-p="agents"></i><span><b>Agents</b><small>An agent proposes; a person decides.</small></span></div>
+                <div class="pk-f"><span>Adds to the sidebar: <b style="color:var(--text)">Agents</b></span><span class="btn sp">Add</span></div></div>
+            </div>
+          </div>
+        </div>
+      </main>
+    </div>
+  </div></div>
+  <div class="frame"><div class="stage" style="--w:900px">
+    <p class="lbl">Afterwards — Posts and nothing else</p>
+    <div class="msg ok" style="margin-bottom:var(--sp-150)"><i data-i="check"></i><span><b>Posts is in Rowing club.</b> Find it here: Posts in the sidebar. Start with the first post.</span></div>
+    <div class="panel" style="display:grid;grid-template-columns:210px minmax(0,1fr)">
+      <div style="border-right:1px solid var(--line);padding:var(--sp-100);display:flex;flex-direction:column;gap:2px">
+        <div class="hubname"><span class="ti m c-teal">R</span>Rowing club</div>
+        <span class="nr"><i data-i="home"></i>Overview</span>
+        <span class="nr cur"><i data-i="post"></i>Posts<em>1</em></span>
+        <span class="nr"><i data-i="list"></i>Boat bookings</span>
+        <span class="nr"><i data-i="list"></i>Regatta 2027</span>
+        <span class="nr"><i data-i="note"></i>House rules</span>
+        <span class="nr dim"><i data-i="plus"></i>Add</span>
+      </div>
+      <div class="pad"><div class="note">
+        <div class="row" style="margin-bottom:var(--sp-100)"><span class="av">NV</span><span class="sub" style="font-size:12px"><b>Nika</b> · Fri 20 Nov</span></div>
+        <h3>The boathouse reopens on 1 March</h3>
+        <p>The new pontoon is in and the roof is tight again. From 1 March all boats are back on their racks and the winter plan ends.</p>
+        <p>Please book through Boat bookings as before. Keys are handed out on the first Saturday, ten to twelve.</p>
+        <div class="row wrapf" style="margin:var(--sp-150) 0"><span class="btn"><i data-i="heart"></i>12</span><span class="btn"><i data-i="check"></i>Read and understood · 14 of 32</span><span class="btn"><i data-i="msg"></i>2 replies</span></div>
+        <div class="msg neu" style="margin-bottom:6px"><span class="av">TB</span><span><b>Tomas</b> · Can juniors come on the Saturday too?</span></div>
+        <div class="msg neu"><span class="av">NV</span><span><b>Nika</b> · Yes, with a parent for the key.</span></div>
+      </div></div>
+    </div>
+  </div></div>
+</section>
+
+<section class="scene" id="s10f">
+  <div class="scn-h"><span class="no">18</span><div><h2>A hub's Settings → Products</h2>
+    <p>§7.7 "a hub's Settings → Products" and §7.6 "in use at the hub": Lists and Notes first, always on, without a switch; each product in use is a card with the switch On in this hub, its core in one line and its options as switches. Planning's Sprints says what it also adds before it acts; the Wiki shows its two changes from the standard set and the way back; an option the workspace does not allow stays visible, greyed, with its reason. Switching Sprints off where sprints exist asks first and says nothing is deleted (rules B-3 and B-4, UC-WRK-50 checks 6, 8 and 9). Started from names the template applied to the hub, read from its applied-template record; the changes since are counted against that template.</p></div></div>
+  <div class="frame"><div class="app" style="--w:1320px">
+    <div class="bar"><span class="logo"><i></i>Hubtask</span><span class="srch"><i data-i="search"></i>Search</span><span class="capture"><i data-i="plus"></i>Capture</span><span class="av">MK</span></div>
+    <div class="body" style="grid-template-columns:220px minmax(0,1fr)">
+      <aside class="side" style="--h:700px">
+        <span class="nr back"><i data-i="chev-l"></i>App team</span>
+        <div class="hubname"><i data-i="sliders"></i>Settings</div>
+        <span class="nr cur"><i data-i="layers"></i>Products</span>
+      </aside>
+      <main class="main">
+        <div class="crumbs"><span class="ti c-violet">A</span><span>App team</span><i data-i="chev-r"></i><span>Settings</span><i data-i="chev-r"></i><b>Products</b></div>
+        <div class="h1">Products</div>
+        <div class="msg neu" style="margin-bottom:var(--sp-200)"><i data-i="layers"></i><span>Started from: <b>Kanban team</b> · 2 changes since</span></div>
+        <div class="pgrid" style="margin-bottom:var(--sp-150)">
+          <div class="pcard"><div class="pk-h"><i data-p="lists"></i><span><b>Lists</b><small>Entries, levels, dates, people, fields, columns, every view.</small></span><span class="tag sp">Always on</span></div></div>
+          <div class="pcard"><div class="pk-h"><i data-p="notes"></i><span><b>Notes</b><small>Notes with their history, My notes, a line into an entry.</small></span><span class="tag sp">Always on</span></div></div>
+        </div>
+        <div class="pgrid">
+          <div class="pcard">
+            <div class="pk-h"><i data-p="workflows"></i><span><b>Workflows</b><small>Your own kinds of work and the rules of moving it.</small></span><span class="tag ex sp">Standard set</span></div>
+            <div class="pk-b">
+              <div class="swr"><span class="sw on"></span><span><b>On in this hub</b><small>Switched off, its things are hidden, never deleted.</small></span></div>
+              <p class="dim" style="font-size:12px;margin:0"><b style="color:var(--text)">Core:</b> statuses and steps</p>
+              <div>
+                <div class="arow"><span><b>Types and forms</b><br><small>Kinds of entries and their forms.</small></span><span class="sw on sp"></span></div>
+                <div class="arow"><span><b>Approvals</b><br><small>A step waits for a person's yes.</small></span><span class="sw sp"></span></div>
+                <div class="arow"><span><b>Own levels</b><br><small>The level editor.</small></span><span class="sw sp"></span></div>
+              </div>
+            </div>
+          </div>
+          <div class="pcard">
+            <div class="pk-h"><i data-p="planning"></i><span><b>Planning</b><small>Projects with dates, sprints or both.</small></span><span class="tag ex sp">Standard set</span></div>
+            <div class="pk-b">
+              <div class="swr"><span class="sw on"></span><span><b>On in this hub</b><small>Switched off, its things are hidden, never deleted.</small></span></div>
+              <p class="dim" style="font-size:12px;margin:0"><b style="color:var(--text)">Core:</b> Schedule — Gantt, critical path, milestones; plan import</p>
+              <div>
+                <div class="arow"><span><b>Estimates</b></span><span class="sw sp"></span></div>
+                <div class="arow" style="border-bottom:0"><span><b>Sprints</b><br><small>Needs Estimates.</small></span><span class="sw focus sp"></span></div>
+                <div class="msg" style="margin:var(--sp-050) 0 var(--sp-100)"><i data-i="plus"></i><span><b>Sprints also adds Estimates.</b><br><span class="row" style="margin-top:6px"><span class="btn pri">Add both</span><span class="btn">Cancel</span></span></span></div>
+                <div class="arow"><span><b>Releases</b></span><span class="sw sp"></span></div>
+                <div class="arow"><span><b>Baselines and tolerances</b></span><span class="sw sp"></span></div>
+              </div>
+            </div>
+          </div>
+          <div class="pcard">
+            <div class="pk-h"><i data-p="wiki"></i><span><b>Wiki</b><small>Pages below pages for what a team keeps.</small></span><span class="tag part sp">2 changes</span></div>
+            <div class="pk-b">
+              <div class="swr"><span class="sw on"></span><span><b>On in this hub</b><small>Switched off, its things are hidden, never deleted.</small></span></div>
+              <p class="dim" style="font-size:12px;margin:0"><b style="color:var(--text)">Core:</b> page tree and templates</p>
+              <div>
+                <div class="arow"><span><b>Comments</b><br><small class="chg">Changed: off here</small></span><span class="sw sp"></span></div>
+                <div class="arow"><span><b>Drafts and verification</b><br><small class="chg">Changed: on here</small></span><span class="sw on sp"></span></div>
+                <div class="arow" style="align-items:flex-start"><span style="flex:1"><span class="row"><b class="offg">Sharing outside</b><span class="tag"><i data-i="lock" class="s"></i>Not allowed</span></span><small class="why">Not allowed in this workspace — the administrator decided.</small></span><span class="sw offg sp" style="margin-top:4px"></span></div>
+                <div class="arow"><span><b>Translations</b></span><span class="sw sp"></span></div>
+                <div class="arow"><span><b>Help articles</b><br><small>Needs the Service desk.</small></span><span class="sw sp"></span></div>
+              </div>
+            </div>
+            <div class="pk-f"><span class="btn"><i data-i="repeat" class="s"></i>Back to the standard set</span></div>
+          </div>
+        </div>
+      </main>
+    </div>
+  </div></div>
+  <div class="frame"><div class="stage" style="--w:760px;position:relative;min-height:340px">
+    <p class="lbl">Later — Sprints switched off where sprints are used</p>
+    <div class="pcard" style="max-width:340px">
+      <div class="pk-h"><i data-p="planning"></i><span><b>Planning</b></span><span class="tag part sp">2 changes</span></div>
+      <div class="pk-b"><div class="arow"><span><b>Estimates</b></span><span class="sw on sp"></span></div><div class="arow"><span><b>Sprints</b></span><span class="sw on focus sp"></span></div></div>
+    </div>
+    <div class="ovl"><div class="dlg">
+      <h3>Hide Sprints?</h3>
+      <p class="sub" style="margin:0">3 sprints and their entries stay; switch it on again to see them.</p>
+      <div class="acts"><span class="btn">Cancel</span><span class="btn pri">Hide Sprints</span></div>
+    </div></div>
+  </div></div>
+</section>
+
+<section class="scene" id="s10g">
+  <div class="scn-h"><span class="no">19</span><div><h2>The catalogue</h2>
+    <p>§7.5: first the base — Lists and Notes, always on, shown so a person sees what the others build on; then what every object can, never an option; then eleven products, each with its core, always with it, and its options — ● in the standard set, on when the product is switched on; ○ off until somebody adds it; <i>collection</i> where a collection may leave the option out. Beside them what the situations needed and Hubtask does not have, and the three moves (UC-WRK-50 checks 6, 7, 15 and 18).</p></div></div>
+  <div class="frame"><div class="stage" style="--w:1280px">
+    <p class="lbl">The base — in every hub, never switched off</p>
+    <div class="pgrid" style="--n:2">
+      <div class="pcard"><div class="pk-h"><i data-p="lists"></i><span><b>Lists</b><small>Entries and their steps, as plain or as structured as the work.</small></span><span class="tag sp">Always on</span></div><div class="pk-b">
+        <dl class="dl cat"><dt>Holds</dt><dd>entries and their levels, dates, reminders, repeats, people, labels, own fields, comments, columns, every view, capture and the inbox, routine templates, rules, notifications, import, offline, links and dependencies, working hours</dd></dl></div></div>
+      <div class="pcard"><div class="pk-h"><i data-p="notes"></i><span><b>Notes</b><small>Writing beside the lists, in the hub or for oneself.</small></span><span class="tag sp">Always on</span></div><div class="pk-b">
+        <dl class="dl cat"><dt>Holds</dt><dd>a note with its body, its history, labels, files and backlinks; My notes and today's note; a line into an entry; an entry made from a note, a note written about an entry</dd></dl></div></div>
+    </div>
+    <div class="band" style="margin-top:var(--sp-200)">
+      <div><h3>Every object can</h3><small>an entry, a note, a post, a board, an object, a goal, a dashboard, a sprint, a time record — never an option</small></div>
+      <div>
+        <div class="chips"><span class="vp">Export</span><span class="vp">Move</span><span class="vp">Copy</span><span class="vp">Trash and restore</span><span class="vp">History</span><span class="vp">Search</span><span class="vp">References and backlinks</span><span class="vp">Files</span><span class="vp">Audit trail</span><span class="vp">Access as the hub's</span></div>
+        <p class="dim" style="font-size:12px;margin:var(--sp-100) 0 0">Export works while a product is off. Added by this build: the export of objects; notes and boards moved to another hub after a pre-check; a copy of boards, objects and goals. Comments are the one exception — a place may leave them out: on entries by the list's Comments field, in the Wiki and Whiteboards by their option.</p>
+      </div>
+    </div>
+    <p class="lbl" style="margin-top:var(--sp-200)">The products — a hub adds any of these</p>
+    <div class="pgrid" style="--n:4">
+      <div class="pcard"><div class="pk-h"><i data-p="workflows"></i><span><b>Workflows</b></span></div><div class="pk-b">
+        <dl class="dl cat"><dt>For</dt><dd>teams with their own kinds of work and rules of moving it <span class="mono dim">S5–S9</span></dd><dt>Answers</dt><dd>Kanban's explicit policies; ITIL request models</dd><dt>Core</dt><dd><b>Statuses and steps</b> — what a step needs, where an entry can go</dd></dl>
+        <div class="ol"><span><span class="mk">●</span><b>Types and forms</b><span class="cmk">collection</span></span><span><span class="mk">○</span><b>Approvals</b> — <i>moved from the desk</i><span class="cmk">collection</span></span><span><span class="mk">○</span><b>Own levels</b> — the level editor</span></div></div></div>
+      <div class="pcard"><div class="pk-h"><i data-p="planning"></i><span><b>Planning</b></span></div><div class="pk-b">
+        <dl class="dl cat"><dt>For</dt><dd>projects with dates, sprints or both <span class="mono dim">S4–S6</span></dd><dt>Answers</dt><dd>PMBOK schedule management; ISO 21502; Scrum's sprint</dd><dt>Core</dt><dd><b>Schedule</b> — Gantt, critical path, milestones, the timing of dependencies; plan import</dd></dl>
+        <div class="ol"><span><span class="mk">○</span><b>Estimates</b><span class="cmk">collection</span></span><span><span class="mk">○</span><b>Sprints</b><span class="need">needs Estimates</span><span class="cmk">collection</span></span><span><span class="mk">○</span><b>Releases</b></span><span><span class="mk">○</span><b>Baselines and tolerances</b></span></div></div></div>
+      <div class="pcard"><div class="pk-h"><i data-p="wiki"></i><span><b>Wiki</b></span></div><div class="pk-b">
+        <dl class="dl cat"><dt>For</dt><dd>teams that keep knowledge, statutes, documentation <span class="mono dim">S3, S5–S9</span></dd><dt>Answers</dt><dd>ISO 9001 §7.5 document control; ISO 30401</dd><dt>Core</dt><dd><b>Page tree and templates</b> — pages below pages, page templates, sharing a page with a person, covers</dd></dl>
+        <div class="ol"><span><span class="mk">●</span><b>Comments</b> — on a whole page and on a passage</span><span><span class="mk">○</span><b>Drafts and verification</b> — an owner and a review date</span><span><span class="mk">○</span><b>Sharing outside</b> — public read-only links</span><span><span class="mk">○</span><b>Translations</b></span><span><span class="mk">○</span><b>Help articles</b><span class="need">needs the Service desk</span></span></div></div></div>
+      <div class="pcard"><div class="pk-h"><i data-p="posts"></i><span><b>Posts</b></span></div><div class="pk-b">
+        <dl class="dl cat"><dt>For</dt><dd>announcements people confirm they read <span class="mono dim">S2, S3, S9</span></dd><dt>Answers</dt><dd>policy acknowledgement</dd><dt>Core</dt><dd><b>The product whole</b> — posts, replies, reactions, read confirmations, scheduling; discussion and confirmation chosen per post</dd></dl>
+        <div class="ol"><span><span class="need">needs nothing but the base's notes</span></span></div></div></div>
+      <div class="pcard"><div class="pk-h"><i data-p="whiteboards"></i><span><b>Whiteboards</b></span></div><div class="pk-b">
+        <dl class="dl cat"><dt>For</dt><dd>drawing, retrospectives, workshops <span class="mono dim">S1, S2, S5</span></dd><dt>Answers</dt><dd>—</dd><dt>Core</dt><dd><b>Boards</b> — the live canvas, drawing together, templates, entry cards; history, export, files, backlinks</dd></dl>
+        <div class="ol"><span><span class="mk">●</span><b>Comments</b> — where it is drawn</span><span><span class="mk">○</span><b>Sessions</b> — votes and a timer</span></div></div></div>
+      <div class="pcard"><div class="pk-h"><i data-p="desk"></i><span><b>Service desk</b></span></div><div class="pk-b">
+        <dl class="dl cat"><dt>For</dt><dd>anyone answering requests <span class="mono dim">S4, S7, S8</span></dd><dt>Answers</dt><dd>ITIL 4, ISO/IEC 20000-1</dd><dt>Needs</dt><dd>Workflows with Types and forms — added with it</dd><dt>Core</dt><dd><b>Portal and catalogue</b>, every department in one place; <b>queues</b></dd></dl>
+        <div class="ol"><span><span class="mk">●</span><b>Promises</b> — on the working hours</span><span><span class="mk">●</span><b>Reply templates</b></span><span><span class="mk">●</span><b>Satisfaction</b></span><span><span class="mk">○</span><b>Public forms</b></span><span><span class="mk">○</span><b>Requester organisations</b></span></div></div></div>
+      <div class="pcard"><div class="pk-h"><i data-p="assets"></i><span><b>Assets</b></span></div><div class="pk-b">
+        <dl class="dl cat"><dt>For</dt><dd>IT, facilities, anyone keeping an inventory <span class="mono dim">S7, S9</span></dd><dt>Answers</dt><dd>ISO/IEC 27001 A.5.9; ISO/IEC 19770</dd><dt>Core</dt><dd><b>Inventory</b> — types, objects, relations, groups, service map, impact, health; file import</dd></dl>
+        <div class="ol"><span><span class="mk">○</span><b>Discovery</b> — sources, connectors, alerts, reconciling, duplicates</span><span><span class="mk">○</span><b>Attestation</b></span><span><span class="mk">○</span><b>Device and licence register</b></span><span><span class="mk">○</span><b>Software</b></span></div></div></div>
+      <div class="pcard"><div class="pk-h"><i data-p="time"></i><span><b>Time</b></span></div><div class="pk-b">
+        <dl class="dl cat"><dt>For</dt><dd>anyone recording time on work <span class="mono dim">S4, S6</span></dd><dt>Answers</dt><dd>GoBD's locked periods</dd><dt>Core</dt><dd><b>Time on work</b> — timer, records, reports, work types</dd></dl>
+        <div class="ol"><span><span class="mk">○</span><b>Timesheets and approval</b></span><span><span class="mk">○</span><b>Capacity and absences</b></span><span><span class="mk">○</span><b>Rates and budgets</b></span></div></div></div>
+      <div class="pcard"><div class="pk-h"><i data-p="goals"></i><span><b>Goals</b></span></div><div class="pk-b">
+        <dl class="dl cat"><dt>For</dt><dd>management, teams with outcomes <span class="mono dim">S6, S10</span></dd><dt>Answers</dt><dd>OKR; portfolio management</dd><dt>Core</dt><dd><b>Goals and key results</b>, check-ins</dd></dl>
+        <div class="ol"><span><span class="mk">●</span><b>Portfolios and roadmap</b></span><span><span class="mk">○</span><b>Public roadmaps</b><span class="need">needs Portfolios</span></span></div></div></div>
+      <div class="pcard"><div class="pk-h"><i data-p="insight"></i><span><b>Insight</b></span></div><div class="pk-b">
+        <dl class="dl cat"><dt>For</dt><dd>anyone who reports <span class="mono dim">S5–S10</span></dd><dt>Answers</dt><dd>—</dd><dt>Core</dt><dd><b>The product whole</b> — dashboards, digests, figures over saved views — <i>moved from Goals</i></dd></dl></div></div>
+      <div class="pcard"><div class="pk-h"><i data-p="agents"></i><span><b>Agents</b></span></div><div class="pk-b">
+        <dl class="dl cat"><dt>For</dt><dd>workspaces that let AI act <span class="mono dim">S5, S7, S11</span></dd><dt>Answers</dt><dd>EU AI Act Art. 26, 50; ISO/IEC 42001</dd><dt>Core</dt><dd>registry, policy, budget, halt, models, evaluation, ledger</dd></dl>
+        <div class="ol"><span><span class="mk">●</span><b>Every act approved</b> — an agent proposes, a person decides</span><span><small>Which agents a hub lets act is a list in the hub's agent settings, not an option.</small></span></div></div></div>
+      <div style="display:grid;gap:var(--sp-150);align-content:start">
+        <div class="kit" style="padding:var(--sp-150)"><p class="lbl">Three moves</p>
+          <div class="ol"><span><b>Approvals</b> from the desk into Workflows <small>a club approves an expense without a desk</small></span><span><b>Dashboards</b> from Goals into Insight <small>a software team reports without goals</small></span><span><b>Posts</b> stop needing the Wiki <small>a household posts without a page tree</small></span></div></div>
+      </div>
+    </div>
+    <div class="msg neu" style="margin-top:var(--sp-200);display:block">
+      <p class="lbl" style="margin:0 0 var(--sp-050)">Not yet in Hubtask</p>
+      <span>What the situations needed and Hubtask does not have — each a concept of its own, none built here; the first candidates for new options of the products above:</span>
+      <ul style="margin:var(--sp-100) 0 0;padding-left:var(--sp-250)"><li>ITIL practices beyond the four types — major incident, change calendar, freeze windows</li><li>legal working time apart from time on work</li><li>test management</li><li>a public site of pages</li><li>an approval step for a page</li></ul>
+    </div>
+    <div class="legend"><span><span class="tag">Always on</span>the base, no switch</span><span><b>Core</b>always with the product, no switch</span><span><span class="mk">●</span>in the standard set — on when the product is switched on</span><span><span class="mk">○</span>off until somebody adds it</span><span><span class="cmk">collection</span>a collection may leave it out</span><span><span class="need">needs …</span>adding it adds that one and says so</span></div>
+  </div></div>
+</section>
+
+<section class="scene" id="s10h">
+  <div class="scn-h"><span class="no">20</span><div><h2>Administration → Products</h2>
+    <p>§7.7 "Administration → Products" and §7.6 "allowed" and "the standard set": Lists and Notes first, always on, without a switch; then one card per product with the switch Allowed, acting at once, and the number of hubs using it; Whiteboards locked off by a provider's plan, its lozenge and the reason beside it; the number of hubs using a product is the server's count (hubs_using); Planning unfolded — each option with its own Allowed switch, acting at once, and below them the block Standard set for new hubs: checkboxes with their own Save, no switch inside it. Beside it a hub's ＋ Add, which does not offer what is locked (UC-WRK-50 checks 9 and 10).</p></div></div>
+  <div class="frame"><div class="app" style="--w:1400px">
+    <div class="bar"><span class="logo"><i></i>Hubtask</span><span class="srch"><i data-i="search"></i>Search</span><span class="capture"><i data-i="plus"></i>Capture</span><span class="av">MK</span></div>
+    <div class="body" style="grid-template-columns:220px minmax(0,1fr)">
+      <aside class="side" style="--h:900px">
+        <span class="nr back"><i data-i="chev-l"></i>Juniper Works</span>
+        <div class="hubname"><i data-i="sliders"></i>Administration</div>
+        <div class="nh">How we work</div>
+        <span class="nr cur"><i data-i="layers"></i>Products</span>
+        <span class="nr"><i data-i="bookmark"></i>Entry types</span>
+        <span class="nr"><i data-i="board"></i>Workflows</span>
+        <span class="nr"><i data-i="tree"></i>Levels</span>
+      </aside>
+      <main class="main">
+        <div class="crumbs"><span>Administration</span><i data-i="chev-r"></i><span>How we work</span><i data-i="chev-r"></i><b>Products</b></div>
+        <div class="h1">Products</div>
+        <p class="sub" style="margin:-6px 0 var(--sp-200);max-width:70ch">What hubs in this workspace may switch on, and which options a product brings when a hub switches it on.</p>
+        <div class="duo" style="grid-template-columns:minmax(0,1fr) 280px">
+          <div>
+          <div class="pgrid" style="--n:2">
+            <div class="pcard"><div class="pk-h"><i data-p="lists"></i><span><b>Lists</b><small>Entries, levels, dates, people, fields, columns, every view.</small></span><span class="tag sp">Always on</span></div>
+              <div class="pk-f"><span>In every hub</span></div></div>
+            <div class="pcard"><div class="pk-h"><i data-p="notes"></i><span><b>Notes</b><small>Notes with their history, My notes, a line into an entry.</small></span><span class="tag sp">Always on</span></div>
+              <div class="pk-f"><span>In every hub</span></div></div>
+          </div>
+          <div class="pgrid" style="margin-top:var(--sp-150)">
+            <div class="pcard"><div class="pk-h"><i data-p="workflows"></i><span><b>Workflows</b><small>Your own kinds of work and the rules of moving it.</small></span></div>
+              <div class="pk-b"><div class="swr"><span class="sw on"></span><span><b>Allowed</b><small>Hubs may switch it on.</small></span></div></div>
+              <div class="pk-f"><span>In use in 6 hubs</span><span class="btn sp">Options<i data-i="chev-d" class="s"></i></span></div></div>
+            <div class="pcard"><div class="pk-h"><i data-p="wiki"></i><span><b>Wiki</b><small>Pages below pages for what a team keeps.</small></span></div>
+              <div class="pk-b"><div class="swr"><span class="sw on"></span><span><b>Allowed</b><small>Hubs may switch it on.</small></span></div></div>
+              <div class="pk-f"><span>In use in 4 hubs</span><span class="btn sp">Options<i data-i="chev-d" class="s"></i></span></div></div>
+            <div class="pcard"><div class="pk-h"><i data-p="posts"></i><span><b>Posts</b><small>Announcements people confirm they read.</small></span></div>
+              <div class="pk-b"><div class="swr"><span class="sw on"></span><span><b>Allowed</b><small>Hubs may switch it on.</small></span></div></div>
+              <div class="pk-f"><span>In use in 2 hubs</span></div></div>
+            <div class="pcard" style="grid-column:1/-1;border-color:var(--accent)">
+              <div class="pk-h"><i data-p="planning"></i><span><b>Planning</b><small>Projects with dates, sprints or both.</small></span></div>
+              <div class="pk-b">
+                <div class="swr"><span class="sw on"></span><span><b>Allowed</b><small>Hubs may switch it on.</small></span></div>
+                <p class="dim" style="font-size:12px;margin:0"><b style="color:var(--text)">Core:</b> Schedule — Gantt, critical path, milestones, the timing of dependencies; plan import</p>
+                <div class="tbl" style="--cols:minmax(0,1fr) 150px;margin-top:var(--sp-050)">
+                  <div class="th"><span>Option</span><span>Allowed</span></div>
+                  <div class="tr"><span><b>Estimates</b></span><span class="row"><span class="sw on"></span>Allowed</span></div>
+                  <div class="tr"><span><b>Sprints</b> <span class="dim">— needs Estimates</span></span><span class="row"><span class="sw on"></span>Allowed</span></div>
+                  <div class="tr"><span><b>Releases</b></span><span class="row"><span class="sw on"></span>Allowed</span></div>
+                  <div class="tr"><span><b>Baselines and tolerances</b></span><span class="row"><span class="sw"></span>Allowed</span></div>
+                </div>
+                <p class="dim" style="font-size:12px;margin:6px 0 0">Each switch acts at once.</p>
+                <div class="kit" style="margin-top:var(--sp-150);padding:var(--sp-150)">
+                  <p class="lbl" style="margin:0 0 var(--sp-100)">Standard set for new hubs</p>
+                  <div class="ol">
+                    <span class="row"><span class="cb on"><i data-i="check"></i></span>Estimates<span class="tag part">changed</span></span>
+                    <span class="row"><span class="cb"></span>Sprints</span>
+                    <span class="row"><span class="cb"></span>Releases</span>
+                    <span class="row dim"><span class="cb" style="opacity:.4"></span>Baselines and tolerances — not allowed</span>
+                  </div>
+                  <div class="row" style="margin-top:var(--sp-150)"><span class="dim" style="font-size:12px">A hub switching Planning on afterwards gets the changed set; no hub using it changes.</span><span class="sp row"><span class="btn">Cancel</span><span class="btn pri">Save</span></span></div>
+                </div>
+              </div>
+              <div class="pk-f"><span>In use in 3 hubs</span></div>
+            </div>
+            <div class="pcard"><div class="pk-h"><i data-p="whiteboards"></i><span><b class="offg">Whiteboards</b><small>Drawing, retrospectives, workshops.</small></span><span class="tag sp"><i data-i="lock" class="s"></i>Locked by the plan</span></div>
+              <div class="pk-b"><div class="swr"><span class="sw offg"></span><span><b class="offg">Allowed</b><small class="why">Your provider's plan does not include Whiteboards. To use it, ask the provider for a plan that does.</small></span></div></div>
+              <div class="pk-f"><span>In use in no hub</span></div></div>
+            <div class="pcard"><div class="pk-h"><i data-p="desk"></i><span><b>Service desk</b><small>Answering requests through a portal and queues.</small></span></div>
+              <div class="pk-b"><div class="swr"><span class="sw on"></span><span><b>Allowed</b><small>Hubs may switch it on.</small></span></div></div>
+              <div class="pk-f"><span>In use in 1 hub</span><span class="btn sp">Options<i data-i="chev-d" class="s"></i></span></div></div>
+            <div class="pcard"><div class="pk-h"><i data-p="assets"></i><span><b>Assets</b><small>An inventory of what you keep.</small></span></div>
+              <div class="pk-b"><div class="swr"><span class="sw"></span><span><b>Allowed</b><small>Hubs may switch it on.</small></span></div></div>
+              <div class="pk-f"><span>In use in no hub</span><span class="btn sp">Options<i data-i="chev-d" class="s"></i></span></div></div>
+            <div class="pcard"><div class="pk-h"><i data-p="time"></i><span><b>Time</b><small>Recording time on work.</small></span></div>
+              <div class="pk-b"><div class="swr"><span class="sw on"></span><span><b>Allowed</b><small>Hubs may switch it on.</small></span></div></div>
+              <div class="pk-f"><span>In use in 2 hubs</span><span class="btn sp">Options<i data-i="chev-d" class="s"></i></span></div></div>
+            <div class="pcard"><div class="pk-h"><i data-p="goals"></i><span><b>Goals</b><small>Goals, key results, portfolios and a roadmap.</small></span></div>
+              <div class="pk-b"><div class="swr"><span class="sw on"></span><span><b>Allowed</b><small>Hubs may switch it on.</small></span></div></div>
+              <div class="pk-f"><span>In use in 1 hub</span><span class="btn sp">Options<i data-i="chev-d" class="s"></i></span></div></div>
+            <div class="pcard"><div class="pk-h"><i data-p="insight"></i><span><b>Insight</b><small>Dashboards, digests and figures over saved views.</small></span></div>
+              <div class="pk-b"><div class="swr"><span class="sw on"></span><span><b>Allowed</b><small>Hubs may switch it on.</small></span></div></div>
+              <div class="pk-f"><span>In use in 1 hub</span></div></div>
+            <div class="pcard"><div class="pk-h"><i data-p="agents"></i><span><b>Agents</b><small>An agent proposes; a person decides.</small></span></div>
+              <div class="pk-b"><div class="swr"><span class="sw"></span><span><b>Allowed</b><small>Hubs may switch it on.</small></span></div></div>
+              <div class="pk-f"><span>In use in no hub</span><span class="btn sp">Options<i data-i="chev-d" class="s"></i></span></div></div>
+          </div>
+          </div>
+          <div>
+            <p class="lbl">Beside it — a new hub's ＋ Add</p>
+            <div class="panel">
+              <div class="pad" style="display:grid;gap:var(--sp-100)">
+                <span class="inp"><i data-i="search"></i><span class="dim">Search products</span></span>
+                <p class="lbl" style="margin:var(--sp-050) 0 0">Most used</p>
+                <div class="arow"><i data-p="posts" data-k="s"></i><span><b>Posts</b><br><small>Announcements people confirm they read.</small></span><span class="btn sp">Add</span></div>
+                <div class="arow"><i data-p="planning" data-k="s"></i><span><b>Planning</b><br><small>Projects with dates, sprints or both.</small></span><span class="btn sp">Add</span></div>
+                <p class="lbl" style="margin:var(--sp-050) 0 0">More products</p>
+                <div class="arow"><i data-p="workflows" data-k="s"></i><span><b>Workflows</b></span><span class="btn sp">Add</span></div>
+                <div class="arow"><i data-p="wiki" data-k="s"></i><span><b>Wiki</b></span><span class="btn sp">Add</span></div>
+                <div class="arow"><i data-p="desk" data-k="s"></i><span><b>Service desk</b></span><span class="btn sp">Add</span></div>
+                <div class="arow"><i data-p="time" data-k="s"></i><span><b>Time</b></span><span class="btn sp">Add</span></div>
+                <div class="arow"><i data-p="goals" data-k="s"></i><span><b>Goals</b></span><span class="btn sp">Add</span></div>
+                <div class="arow"><i data-p="insight" data-k="s"></i><span><b>Insight</b></span><span class="btn sp">Add</span></div>
+              </div>
+            </div>
+            <p class="dim" style="font-size:12px;margin:var(--sp-100) 0 0">Whiteboards is locked by the plan, and Assets and Agents are not allowed here, so a hub does not offer them at all. Lists and Notes are in every hub and are not offered either.</p>
+          </div>
+        </div>
+      </main>
+    </div>
+  </div></div>
+</section>
+
+<section class="scene" id="s10i">
+  <div class="scn-h"><span class="no">21</span><div><h2>A bundle added to an existing hub</h2>
+    <p>§7.8 "every hub differs": a bundle — a named set of products and options with their settings — shows what it adds as a checkbox list of its parts, adds only what is missing and overwrites nothing; afterwards Settings → Products names the bundle each product came from, and each product is switched off on its own (UC-WRK-50 check 12).</p></div></div>
+  <div class="frame"><div class="stage" style="--w:640px;background:var(--scrim);display:grid;place-items:center">
+    <div class="dlg" style="width:min(560px,96%)">
+      <h3>Add a bundle to this hub</h3>
+      <div class="row" style="margin-bottom:var(--sp-150)"><span class="ti c-orange">M</span><span class="sub">Mobile app</span><span class="inp sp" style="min-width:220px"><b>Scrum team</b><i data-i="chev-d" class="s sp"></i></span></div>
+      <p class="lbl">Adds</p>
+        <div class="arow"><span class="cb on"><i data-i="check"></i></span><i data-p="planning" data-k="s"></i><span><b>Planning</b> <small>Estimates, Sprints</small></span></div>
+        <div class="arow"><span class="cb on"><i data-i="check"></i></span><i data-p="workflows" data-k="s"></i><span><b>Workflows</b> <small>Types and forms, Own levels</small></span></div>
+        <div class="arow"><span class="cb on"><i data-i="check"></i></span><span class="row wrapf"><b>Levels</b><i data-l="epic"></i><i data-i="arrow" class="s dim"></i><i data-l="story"></i><i data-i="arrow" class="s dim"></i><i data-l="subtask"></i></span></div>
+        <div class="arow"><span class="cb on"><i data-i="check"></i></span><span><b>4 views</b> <small>Board by epic · Backlog by epic · Epics as a roadmap · Sprint board</small></span></div>
+      <p class="lbl" style="margin-top:var(--sp-200)">Already here</p>
+      <div class="chips"><span class="vp"><i data-i="check" class="s"></i>Lists</span><span class="vp"><i data-i="check" class="s"></i>Notes</span></div>
+      <div class="msg ok" style="margin-top:var(--sp-200)"><i data-i="check"></i><span>Overwrites nothing.</span></div>
+      <div class="acts"><span class="dim" style="margin-right:auto;font-size:12px">Settings → Products will name Scrum team as where each came from.</span><span class="btn">Cancel</span><span class="btn pri">Add</span></div>
+    </div>
+  </div></div>
+</section>
+
+<section class="scene" id="s10j">
+  <div class="scn-h"><span class="no">22</span><div><h2>A collection's Customise</h2>
+    <p>§7.7 "a collection's Customise" and §7.6 "in use at a collection": one panel with the same sections on every collection — Fields, Levels, Columns, Views, and From this hub's products, the hub's options marked <i>collection</i> as switches. The support list leaves Sprints out while the hub keeps it; an option the hub does not use is not shown; a dependency is announced before the switch acts (rule B-3, UC-WRK-50 checks 6 and 7).</p></div></div>
+  <div class="frame"><div class="stage" style="--w:1180px">
+    <div class="duo" style="grid-template-columns:minmax(0,1.5fr) minmax(0,1fr)">
+      <div class="panel">
+        <div class="ph"><i data-i="sliders"></i>Customise · Support requests<span class="sp dim"><i data-i="x"></i></span></div>
+        <div class="pad" style="display:grid;gap:var(--sp-250)">
+          <div><p class="lbl">Fields</p>
+            <div class="chips"><span class="btn on"><i data-i="check" class="s"></i>Dates</span><span class="btn on"><i data-i="check" class="s"></i>Reminders</span><span class="btn on"><i data-i="check" class="s"></i>People</span><span class="btn on"><i data-i="check" class="s"></i>Labels</span><span class="btn on"><i data-i="check" class="s"></i>Notes</span><span class="btn on"><i data-i="check" class="s"></i>Comments</span><span class="btn on"><i data-i="check" class="s"></i>Files</span><span class="btn off">Cover</span><span class="btn off">Repeat</span><span class="btn on"><i data-i="check" class="s"></i>Own fields</span></div></div>
+          <div><p class="lbl">Levels</p>
+            <div class="row wrapf"><i data-l="task"></i><i data-i="arrow" class="s dim"></i><i data-l="wp"></i><span class="btn sp">Change the ladder</span></div>
+            <p class="dim" style="font-size:12px;margin:6px 0 0">The ladder of §4 — scene 04, A hub's ladder.</p></div>
+          <div><p class="lbl">Columns</p>
+            <div class="arow"><span><b>Columns</b><br><small>To do · Waiting for the customer · Done, which means done</small></span><span class="sw on sp"></span></div></div>
+          <div><p class="lbl">Views</p>
+            <div class="row wrapf"><span class="vp"><i data-i="list" class="s"></i>List</span><span class="vp"><i data-i="board" class="s"></i>Board</span><span class="dim" style="font-size:12px">More from the view bar's ＋</span></div></div>
+          <div><p class="lbl">From this hub's products</p>
+            <div class="arow"><span><b>Workflow</b><br><small>Workflows · Support flow — statuses and steps</small></span><span class="btn sp">Change</span></div>
+            <div class="arow"><span><b>Types and forms</b><br><small>Workflows · kinds of entries and their forms</small></span><span class="sw on sp"></span></div>
+            <div class="arow"><span><b>Estimates</b><br><small>Planning</small></span><span class="sw on sp"></span></div>
+            <div class="arow"><span><b>Sprints</b><br><small>Planning · this list leaves it out; the hub keeps it</small></span><span class="sw sp"></span></div>
+            <p class="dim" style="font-size:12px;margin:6px 0 0">Only the options Mobile app uses are listed here.</p>
+          </div>
+        </div>
+      </div>
+      <div style="display:grid;gap:var(--sp-200)">
+        <div><p class="lbl">On another list — Sprints switched on where Estimates is off</p>
+          <div class="panel pad">
+            <div class="arow"><span><b>Estimates</b><br><small>Planning</small></span><span class="sw sp"></span></div>
+            <div class="arow" style="border-bottom:0"><span><b>Sprints</b><br><small>Planning · needs Estimates</small></span><span class="sw focus sp"></span></div>
+            <div class="msg" style="margin-top:var(--sp-050)"><i data-i="plus"></i><span><b>Sprints also adds Estimates.</b><br><span class="row" style="margin-top:6px"><span class="btn pri">Add both</span><span class="btn">Cancel</span></span></span></div>
+          </div></div>
+        <div class="msg neu"><i data-i="repeat"></i><span>Switched off here, what an option held in this list is hidden and nothing is deleted. Switched on again, it is all there.</span></div>
+      </div>
+    </div>
+  </div></div>
+</section>
+
+<section class="scene" id="s12">
+  <div class="scn-h"><span class="no">23</span><div><h2>A note grows</h2>
+    <p>§7.3 "Notes", §7.9 "what a note is" and §7.8 "a note offers Add a page below — adds the Wiki": the same note before and after. Its history, move, copy and export are base and there before; the Wiki brings its core, the page tree and templates, and Comments from its standard set, where the note stands; switched off, the pages read as a flat list of notes and keep their history (rules B-2 and B-4, UC-DOC-19 checks 3, 4 and 5).</p></div></div>
+  <div class="frame"><div class="stage" style="--w:1360px">
+    <div class="duo" style="grid-template-columns:minmax(0,1fr) minmax(0,1fr) 250px">
+      <div>
+        <p class="lbl">Before — the base's notes</p>
+        <div class="panel" style="display:grid;grid-template-columns:170px minmax(0,1fr)">
+          <div class="pad" style="border-right:1px solid var(--line);padding:var(--sp-100)">
+            <div class="nh">Notes</div>
+            <span class="nr cur"><i data-i="note"></i><span class="ell">Team handbook</span></span>
+            <span class="nr"><i data-i="note"></i><span class="ell">How we release</span></span>
+            <span class="nr"><i data-i="note"></i><span class="ell">First week for newcomers</span></span>
+            <span class="nr"><i data-i="note"></i><span class="ell">Retro, November</span></span>
+          </div>
+          <div class="pad">
+            <div class="row wrapf" style="margin-bottom:var(--sp-150)"><span class="btn"><i data-i="history"></i>History · 4 versions</span><span class="btn"><i data-i="arrow"></i>Move to another hub</span><span class="btn">Export</span><span class="btn">Copy</span></div>
+            <div class="note">
+            <h3>Team handbook</h3>
+            <p>How we work together in the app team. Short on purpose.</p>
+            <h4>Working hours</h4>
+            <p>Core time is ten to three. Everything else is yours to arrange.</p>
+            <h4>Before a release</h4>
+            <div class="ln"><span class="cb"></span>Walk the checklist with a second person</div>
+            <div class="ln"><span class="cb"></span>Tell support what changes</div>
+            <div class="opt" style="margin-top:var(--sp-250);align-items:center"><i data-i="plus"></i><span><b>Add a page below</b><small>Adds the Wiki to this hub.</small></span><span class="btn sp">Add</span></div>
+          </div></div>
+        </div>
+      </div>
+      <div>
+        <p class="lbl">After — the Wiki in use, the same note where it stood</p>
+        <div class="panel" style="display:grid;grid-template-columns:170px minmax(0,1fr)">
+          <div class="pad" style="border-right:1px solid var(--line);padding:var(--sp-100)">
+            <div class="nh">Wiki</div>
+            <span class="nr cur"><i data-i="chev-d" class="s"></i><i data-i="note"></i><span class="ell">Team handbook</span></span>
+            <span class="nr d1"><i data-i="chev-d" class="s"></i><i data-i="note"></i><span class="ell">How we release</span></span>
+            <span class="nr d2"><i data-i="note"></i><span class="ell">Hotfix steps</span></span>
+            <span class="nr d1"><i data-i="note"></i><span class="ell">First week for newcomers</span></span>
+            <span class="nr"><i data-i="note"></i><span class="ell">Retro, November</span></span>
+          </div>
+          <div class="pad">
+            <div class="row wrapf" style="margin-bottom:var(--sp-150)"><span class="btn"><i data-i="history"></i>History · 4 versions</span><span class="btn"><i data-i="msg"></i>Comments · 2</span><span class="btn"><i data-i="plus"></i>Page below</span></div>
+            <div class="note">
+              <h3>Team handbook</h3>
+              <p>How we work together in the app team. Short on purpose.</p>
+              <h4>Working hours</h4>
+              <p><span style="background:var(--warn-bg);color:var(--warn-fg);border-radius:var(--r-xs);padding:0 2px">Core time is ten to three.</span> Everything else is yours to arrange.</p>
+              <div class="msg neu" style="margin:var(--sp-100) 0"><span class="av">TB</span><span><b>Tobi</b> · Does this hold on release days too?</span></div>
+              <h4>Before a release</h4>
+              <div class="ln"><span class="cb"></span>Walk the checklist with a second person</div>
+              <div class="ln"><span class="cb"></span>Tell support what changes</div>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div>
+        <p class="lbl">The Wiki's standard set, as added</p>
+        <div class="pcard">
+          <div class="pk-h"><i data-p="wiki"></i><span><b>Wiki</b></span><span class="tag ex sp">Standard set</span></div>
+          <div class="pk-b">
+            <p class="dim" style="font-size:12px;margin:0"><b style="color:var(--text)">Core:</b> page tree and templates</p>
+            <div class="arow"><span><b>Comments</b><br><small>On a whole page and on a passage.</small></span><span class="sw on sp"></span></div>
+            <div class="arow"><span><b>Drafts and verification</b></span><span class="sw sp"></span></div>
+            <div class="arow"><span><b>Sharing outside</b></span><span class="sw sp"></span></div>
+            <div class="arow"><span><b>Translations</b></span><span class="sw sp"></span></div>
+            <div class="arow"><span><b>Help articles</b><br><small>Needs the Service desk.</small></span><span class="sw sp"></span></div>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="msg" style="margin-top:var(--sp-200)"><i data-i="repeat"></i><span><b>And back.</b> Switch the Wiki off and the hub's pages read as a flat list of notes, each with its history. The tree sleeps and comes back when the Wiki is switched on again; nothing is deleted.</span></div>
+  </div></div>
+</section>
+
+<!-- ================================================================== 13 -->
+<section class="scene" id="s13">
+  <div class="scn-h"><span class="no">24</span><div><h2>Templates</h2>
+    <p>§6 and §7.6: the template picker with the reworked method templates, each bringing its ladder and its views (UC-WRK-49 check 8), the same picker before the next update opens the release gate, and the table of §6 in full. Every template is a bundle, so it can also be added to an existing hub (scene 21). Every level chip carries its shape; the types on a level sit on its chip.</p></div></div>
+  <div class="frame"><div class="stage" style="--w:1180px">
+    <div class="panel">
+      <div class="ph">New hub — choose a template<span class="sp dim"><i data-i="x"></i></span></div>
+      <div class="pad duo" style="--n:3;gap:var(--sp-150)">
+        <div class="opt on" style="margin:0;display:block"><b>Scrum team</b> <span class="dim">as commonly run</span>
+          <div class="chips" style="margin:var(--sp-100) 0"><i data-l="epic"></i><i data-i="arrow" class="s dim"></i><span class="lvt"><i data-l="story"></i><i data-t="story"></i><i data-t="bug"></i></span><i data-i="arrow" class="s dim"></i><i data-l="subtask"></i></div>
+          <div class="chips"><span class="vp">Board by epic</span><span class="vp">Backlog by epic</span><span class="vp">Epics as a roadmap</span><span class="vp">Sprint board</span></div></div>
+        <div class="opt" style="margin:0;display:block"><b>Scrum by the guide</b>
+          <div class="chips" style="margin:var(--sp-100) 0"><i data-l="x" data-c="green" data-n="Backlog item" data-s="w"></i><i data-i="arrow" class="s dim"></i><i data-l="subtask"></i></div>
+          <div class="chips"><span class="vp">Backlog</span><span class="vp">Sprint board</span></div></div>
+        <div class="opt" style="margin:0;display:block"><b>Kanban team</b>
+          <div class="chips" style="margin:var(--sp-100) 0"><i data-l="x" data-c="blue" data-n="Card" data-s="w"></i><span class="dim" style="font-size:12px">typed · optional parent</span></div>
+          <div class="chips"><span class="vp">Board by type</span><span class="vp">Board by parent</span></div></div>
+        <div class="opt" style="margin:0;display:block"><b>Scaled agile</b>
+          <div class="chips" style="margin:var(--sp-100) 0"><i data-l="epic"></i><i data-i="arrow" class="s dim"></i><i data-l="x" data-c="amber" data-n="Capability" data-s="w"></i><span class="dim" style="font-size:12px">may be skipped</span><i data-i="arrow" class="s dim"></i><i data-l="feature"></i><i data-i="arrow" class="s dim"></i><i data-l="story"></i><i data-i="arrow" class="s dim"></i><i data-l="subtask"></i></div>
+          <div class="chips"><span class="vp">Programme board by feature</span><span class="vp">Features by epic</span><span class="vp">Roadmap</span></div></div>
+        <div class="opt" style="margin:0;display:block"><b>Portfolio</b>
+          <div class="chips" style="margin:var(--sp-100) 0"><i data-l="initiative"></i><span class="dim" style="font-size:12px">with the teams' epics as parts</span></div>
+          <div class="chips"><span class="vp">Initiatives with progress</span><span class="vp">Roadmap by initiative</span></div></div>
+        <div class="opt" style="margin:0;display:block"><b>Classic project</b>
+          <div class="chips" style="margin:var(--sp-100) 0"><i data-l="phase"></i><span class="dim row" style="font-size:11px"><i data-i="repeat" class="s"></i>nests</span><i data-i="arrow" class="s dim"></i><i data-l="wp"></i><i data-i="arrow" class="s dim"></i><i data-l="activity"></i></div>
+          <div class="chips"><span class="vp">Tree with numbers</span><span class="vp">Timeline</span><span class="vp">By phase</span></div></div>
+        <div class="opt" style="margin:0;display:block"><b>Projektstrukturplan</b> <span class="dim">de</span>
+          <div class="chips" style="margin:var(--sp-100) 0"><i data-l="x" data-c="amber" data-n="Teilprojekt" data-s="w"></i><i data-i="arrow" class="s dim"></i><i data-l="x" data-c="orange" data-n="Teilaufgabe" data-s="w"></i><span class="dim row" style="font-size:11px"><i data-i="repeat" class="s"></i>nests</span><i data-i="arrow" class="s dim"></i><i data-l="x" data-c="teal" data-n="Arbeitspaket" data-s="p"></i><i data-i="arrow" class="s dim"></i><i data-l="x" data-c="slate" data-n="Vorgang" data-s="s"></i></div>
+          <div class="chips"><span class="vp">as classic project</span></div></div>
+        <div class="opt" style="margin:0;display:block"><b>Stage-gate project</b>
+          <div class="chips" style="margin:var(--sp-100) 0"><i data-l="x" data-c="amber" data-n="Deliverable" data-s="w"></i><i data-i="arrow" class="s dim"></i><i data-l="wp"></i><i data-i="arrow" class="s dim"></i><i data-l="activity"></i><span class="dim" style="font-size:12px">stages stay milestones</span></div>
+          <div class="chips"><span class="vp">Timeline</span><span class="vp">By milestone</span></div></div>
+        <div class="opt" style="margin:0;display:block"><b>Shaped work</b>
+          <div class="chips" style="margin:var(--sp-100) 0"><i data-l="x" data-c="violet" data-n="Project" data-s="w"></i><i data-i="arrow" class="s dim"></i><i data-l="x" data-c="green" data-n="Scope" data-s="w"></i><i data-i="arrow" class="s dim"></i><i data-l="subtask"></i></div>
+          <div class="chips"><span class="vp">By scope</span></div></div>
+        <div class="opt" style="margin:0;display:block"><b>Service desk</b>
+          <div class="chips" style="margin:var(--sp-100) 0"><span class="lvt"><i data-l="x" data-c="magenta" data-n="Ticket" data-s="w"></i><small>incident · request · problem · change</small></span><i data-i="arrow" class="s dim"></i><i data-l="subtask"></i><span class="dim" style="font-size:12px">an incident under an incident</span></div>
+          <div class="chips"><span class="vp">Queues</span><span class="vp">Children of a major incident</span></div></div>
+        <div class="opt" style="margin:0;display:block"><b>OKR</b>
+          <div class="chips" style="margin:var(--sp-100) 0"><span class="dim" style="font-size:12px">Objective and key results stay goals; initiatives link to them</span></div>
+          <div class="chips"><span class="vp">unchanged</span><span class="vp">By goal</span></div></div>
+        <div class="opt" style="margin:0;display:block"><b>Household, shopping, travel, habits</b>
+          <div class="chips" style="margin:var(--sp-100) 0"><i data-l="item"></i><span class="dim" style="font-size:12px">one level; no workflow where none runs</span></div></div>
+      </div>
+    </div>
+    <p class="lbl" style="margin-top:var(--sp-250)">Before the next update — an installation that existed before this release</p>
+    <div class="panel">
+      <div class="ph">New hub — choose a template<span class="sp dim"><i data-i="x"></i></span></div>
+      <div class="pad duo" style="--n:3;gap:var(--sp-150)">
+        <div class="opt on" style="margin:0;display:block"><b>Scrum team</b> <span class="dim">as commonly run</span>
+          <p class="dim" style="font-size:12px;margin:var(--sp-100) 0 0">The version this installation had before: Hubtask's three levels, its own types and views.</p>
+          <div class="msg" style="margin-top:var(--sp-100)"><i data-i="info"></i><span>The new version arrives with the next update.</span></div></div>
+        <div class="opt" style="margin:0;display:block"><b>Scaled agile</b>
+          <p class="dim" style="font-size:12px;margin:var(--sp-100) 0 0">The version this installation had before.</p>
+          <div class="msg" style="margin-top:var(--sp-100)"><i data-i="info"></i><span>The new version arrives with the next update.</span></div></div>
+        <div class="opt" style="margin:0;display:block"><b>Household, shopping, travel, habits</b>
+          <div class="chips" style="margin:var(--sp-100) 0"><i data-l="item"></i><span class="dim" style="font-size:12px">one level; nothing waits</span></div></div>
+      </div>
+    </div>
+    <p class="sub" style="margin:var(--sp-200) 0 var(--sp-100);font-size:12px">A level in the table is of the shape Work unless marked: ᴾ is Part, ˢ is Step. Words in brackets are the entry types on a level.</p>
+    <div class="tbl">
+      <table class="t">
+        <tr><th>Template</th><th>Ladder</th><th>Views it ships</th></tr>
+        <tr><td>Scrum team (as commonly run)</td><td>Epic → Story (story, bug) → Sub-task ᴾ</td><td>Board by epic · Backlog by epic · Epics as a roadmap · Sprint board</td></tr>
+        <tr><td>Scrum by the guide</td><td>Backlog item → Sub-task ᴾ</td><td>Backlog · Sprint board</td></tr>
+        <tr><td>Kanban team</td><td>Card (typed), optional parent</td><td>Board by type · Board by parent</td></tr>
+        <tr><td>Scaled agile</td><td>Epic → Capability (may be skipped) → Feature → Story → Sub-task ᴾ</td><td>Programme board by feature · Features by epic · Roadmap</td></tr>
+        <tr><td>Portfolio</td><td>Initiative, with the teams' epics as parts</td><td>Initiatives with progress · Roadmap by initiative</td></tr>
+        <tr><td>Classic project</td><td>Phase (nests) → Work package ᴾ → Activity ˢ</td><td>Tree with numbers · Timeline · By phase</td></tr>
+        <tr><td>Projektstrukturplan (de)</td><td>Teilprojekt → Teilaufgabe (nests) → Arbeitspaket ᴾ → Vorgang ˢ</td><td>as classic project</td></tr>
+        <tr><td>Stage-gate project</td><td>Deliverable → Work package ᴾ → Activity ˢ; stages stay milestones</td><td>Timeline · By milestone</td></tr>
+        <tr><td>Shaped work</td><td>Project → Scope → Sub-task ᴾ</td><td>By scope</td></tr>
+        <tr><td>OKR</td><td>Objective and key results stay goals; initiatives link to them</td><td>unchanged, plus by goal</td></tr>
+        <tr><td>Service desk</td><td>Ticket (incident, request, problem, change) → Sub-task ᴾ; an incident under an incident</td><td>Queues, unchanged · Children of a major incident</td></tr>
+        <tr><td>Hybrid, client project, bug tracking, content, event</td><td>each its two or three levels</td><td>by parent</td></tr>
+      </table>
+    </div>
+  </div></div>
+</section>
+
+<!-- ================================================================== 14 -->
+<section class="scene" id="s14">
+  <div class="scn-h"><span class="no">25</span><div><h2>What Hubtask says it is</h2>
+    <p>§8: the sentence and the model line as proposed (owner's decision O-8), and the website's hero with the three ladders where the five level chips stood.</p></div></div>
+  <div class="frame"><div class="stage" style="--w:1040px">
+    <div class="duo" style="margin-bottom:var(--sp-200)">
+      <div class="panel pad"><p class="lbl">Today</p>
+        <blockquote class="strike"><b>A task manager that is genuinely yours.</b></blockquote>
+        <blockquote class="strike" style="font-size:14px">A task manager with five levels: Hub → Collection → Task → Work Package → Activity.</blockquote>
+        <div class="chips" style="margin-top:var(--sp-150);opacity:.6"><span class="vp">Hub</span><span class="vp">Collection</span><span class="vp">Task</span><span class="vp">Work package</span><span class="vp">Activity</span></div></div>
+      <div class="panel pad"><p class="lbl">Proposed</p>
+        <blockquote><b>Hubtask is the work suite that is genuinely yours.</b> It starts as a list and a note. Add what you need, where you need it — boards, plans, a wiki, a service desk — in one product, for one person, a household, a team, or a provider running it for thousands.</blockquote>
+        <blockquote style="font-size:14px;color:var(--text-2);margin-top:var(--sp-150)">Hubs and collections hold your things. Inside them, work breaks down into as many levels as it needs — one for a shopping list, three out of the box, your own names for an initiative, an epic and a story.</blockquote></div>
+    </div>
+    <div class="web">
+      <div class="chrome"><i></i><i></i><i></i><span>hubtask.eu</span></div>
+      <div class="bar" style="height:52px;border-bottom:0"><span class="logo"><i></i>Hubtask</span><span class="sp sub">Product</span></div>
+      <div class="hero">
+        <span class="eyebrow">Open source · Apache-2.0</span>
+        <h3>The work suite that is genuinely yours.</h3>
+        <p>It starts as a list and a note. Add what you need, where you need it — boards, plans, a wiki, a service desk — in one product, for one person, a household, a team, or a provider running it for thousands.</p>
+        <div class="ladders">
+          <div class="ladder"><h4>One</h4><small>for a shopping list</small>
+            <div class="rung"><i data-l="item"></i></div></div>
+          <div class="ladder"><h4>Three</h4><small>out of the box</small>
+            <div class="rung"><i data-l="task"></i></div><div class="rung" style="--d:1"><i data-l="wp"></i></div><div class="rung" style="--d:2"><i data-l="activity"></i></div></div>
+          <div class="ladder"><h4>Your own names</h4><small>for an initiative, an epic and a story</small>
+            <div class="rung"><i data-l="initiative"></i></div><div class="rung" style="--d:1"><i data-l="epic"></i></div><div class="rung" style="--d:2"><i data-l="story"></i></div></div>
+        </div>
+        <p style="font-size:14px;margin-top:var(--sp-300)">Hubs and collections hold your things. Inside them, work breaks down into as many levels as it needs.</p>
+      </div>
+    </div>
+  </div></div>
+</section>
+
+</div>
+<script>
+(function(){
+  var P={
+    'chev-r':'<path d="M9 6l6 6-6 6"/>','chev-l':'<path d="M15 6l-6 6 6 6"/>','chev-d':'<path d="M6 9l6 6 6-6"/>',
+    plus:'<path d="M12 5v14M5 12h14"/>',minus:'<path d="M5 12h14"/>',x:'<path d="M6 6l12 12M18 6L6 18"/>',check:'<path d="M5 12.5l4.5 4.5L19 7.5"/>',
+    arrow:'<path d="M5 12h14M13 6l6 6-6 6"/>',search:'<circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/>',
+    grip:'<path d="M9 6h.01M15 6h.01M9 12h.01M15 12h.01M9 18h.01M15 18h.01" stroke-width="2.6"/>',
+    lock:'<rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>',unlock:'<rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 7.5-2"/>',
+    list:'<path d="M9 6h11M9 12h11M9 18h11M4.5 6h.01M4.5 12h.01M4.5 18h.01"/>',board:'<rect x="3.5" y="4" width="4.6" height="16" rx="1.2"/><rect x="9.7" y="4" width="4.6" height="10" rx="1.2"/><rect x="15.9" y="4" width="4.6" height="13" rx="1.2"/>',
+    tree:'<path d="M4 5h8M6 5v13h5M6 11.5h5M14 11.5h6M14 18h6"/>',gantt:'<path d="M4 6h8M9 12h11M6 18h7" stroke-width="2.6"/>',
+    note:'<path d="M6 3h9l4 4v14H6z"/><path d="M15 3v4h4M9 12h7M9 16h5"/>',inbox:'<path d="M4 13l3-8h10l3 8v6H4z"/><path d="M4 13h5l1 3h4l1-3h5"/>',
+    sun:'<circle cx="12" cy="12" r="4"/><path d="M12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6l1.4 1.4M17 17l1.4 1.4M5.6 18.4L7 17M17 7l1.4-1.4"/>',moon:'<path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"/>',
+    layers:'<path d="M12 3l9 5-9 5-9-5z"/><path d="M3 13l9 5 9-5"/>',sliders:'<path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/>',
+    filter:'<path d="M4 5h16l-6 8v6l-4-2v-4z"/>',repeat:'<path d="M17 3l3 3-3 3M4 11V9a3 3 0 0 1 3-3h13M7 21l-3-3 3-3M20 13v2a3 3 0 0 1-3 3H4"/>',
+    link:'<path d="M10 14a4 4 0 0 0 5.7 0l3-3A4 4 0 0 0 13 5.3l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3A4 4 0 0 0 11 18.7l1-1"/>',
+    eyeoff:'<path d="M3 3l18 18M10.6 6.1A9 9 0 0 1 12 6c5 0 8.5 4 9.5 6a13 13 0 0 1-2.6 3.4M6.5 7.6A13 13 0 0 0 2.5 12c1 2 4.5 6 9.5 6a9 9 0 0 0 3.6-.8"/>',
+    history:'<path d="M4 12a8 8 0 1 0 2.5-5.8L4 8M4 4v4h4M12 8v4l3 2"/>',msg:'<path d="M5 5h14v10H10l-5 4z"/>',
+    flag:'<path d="M6 21V4M6 4h11l-2 4 2 4H6"/>',info:'<circle cx="12" cy="12" r="8.5"/><path d="M12 11v5M12 8h.01" stroke-width="2.4"/>',
+    cloudoff:'<path d="M3 3l18 18M7.5 18H17a4 4 0 0 0 1.6-.3M20.5 15a4 4 0 0 0-3-5.9A6 6 0 0 0 9.4 6.4M6.2 8.6A4.5 4.5 0 0 0 7.5 18"/>',zap:'<path d="M13 3L5 14h6l-1 7 8-11h-6z"/>',bookmark:'<path d="M7 4h10v16l-5-4-5 4z"/>',
+    bug:'<rect x="8" y="8" width="8" height="11" rx="4"/><path d="M12 8V5M9 5l1.5 2M15 5l-1.5 2M8 12H4M20 12h-4M8 16l-3 2M16 16l3 2"/>',
+    subtask:'<rect x="4" y="4" width="16" height="16" rx="3"/><path d="M8.5 12.5l2.5 2.5 4.5-5"/>',task:'<circle cx="12" cy="12" r="8.5"/><path d="M8.5 12.5l2.5 2.5 4.5-5"/>',
+    box:'<path d="M12 3l8 4.5v9L12 21l-8-4.5v-9z"/><path d="M4 7.5l8 4.5 8-4.5M12 12v9"/>',dot:'<circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="2" fill="currentColor"/>',
+    sign:'<path d="M4 5h11l4 3.5-4 3.5H4zM9 12v9"/>',cal:'<rect x="4" y="5" width="16" height="15" rx="2"/><path d="M4 10h16M8 3v4M16 3v4"/>',
+    post:'<path d="M4 10v4h3l7 4V6l-7 4zM17.5 9a4 4 0 0 1 0 6"/>',heart:'<path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.5A4 4 0 0 1 19 10c0 5.6-7 10-7 10z"/>',
+    home:'<path d="M4 11l8-7 8 7v9H4z"/>',pen:'<rect x="3.5" y="5" width="17" height="13" rx="2"/><path d="M7 14c2-5 3 2 5-2s3 1 5-2"/>',
+    flow:'<circle cx="6" cy="6" r="2.5"/><circle cx="18" cy="18" r="2.5"/><path d="M8.5 6H14a3 3 0 0 1 3 3v6.5"/>',
+    book:'<path d="M6 3h13v15H6.5a2.5 2.5 0 0 0 0 5H19"/><path d="M4 20.5V5.5A2.5 2.5 0 0 1 6.5 3"/>',
+    headset:'<path d="M4 14v-2a8 8 0 0 1 16 0v2"/><rect x="3.5" y="13" width="4" height="6" rx="1.5"/><rect x="16.5" y="13" width="4" height="6" rx="1.5"/>',
+    clock:'<circle cx="12" cy="12" r="8.5"/><path d="M12 7v5l3 2"/>',chart:'<path d="M4 20V11M10 20V5M16 20v-7M3 20h18"/>',
+    bot:'<rect x="5" y="8" width="14" height="11" rx="3"/><path d="M12 8V4M9.5 13.5h.01M14.5 13.5h.01" stroke-width="2.6"/>'
+  };
+  /* level: colour, shape, icon, name */
+  var L={initiative:['magenta','w','flag','Initiative'],epic:['violet','w','zap','Epic'],story:['green','w','bookmark','Story'],bug:['red','w','bug','Bug'],
+    subtask:['lime','p','subtask','Sub-task'],task:['blue','w','task','Task'],item:['blue','w','task','Item'],wp:['teal','p','box','Work package'],
+    activity:['slate','s','dot','Activity'],phase:['amber','w','sign','Phase'],feature:['orange','w','layers','Feature']};
+  /* product: colour, icon, name */
+  var PR={workflows:['violet','flow','Workflows'],planning:['amber','gantt','Planning'],wiki:['teal','book','Wiki'],posts:['magenta','post','Posts'],
+    whiteboards:['orange','pen','Whiteboards'],desk:['red','headset','Service desk'],assets:['slate','box','Assets'],time:['blue','clock','Time'],
+    goals:['green','flag','Goals'],insight:['lime','chart','Insight'],agents:['brand','bot','Agents'],
+    lists:['slate','list','Lists'],notes:['slate','note','Notes']};
+  function svg(n,c){return '<svg class="i'+(c?' '+c:'')+'" viewBox="0 0 24 24" aria-hidden="true">'+(P[n]||'')+'</svg>';}
+  document.querySelectorAll('[data-l]').forEach(function(e){
+    var d=e.dataset,l=L[d.l]||[d.c,'w','',d.n];
+    e.outerHTML='<span class="lv c-'+l[0]+'"><b class="sh '+(d.s||l[1])+'"></b>'+(d.n||l[3])+'</span>';});
+  document.querySelectorAll('[data-t]').forEach(function(e){var l=L[e.dataset.t];e.outerHTML='<span class="ti c-'+l[0]+'" title="'+l[3]+'">'+svg(l[2])+'</span>';});
+  document.querySelectorAll('[data-p]').forEach(function(e){var p=PR[e.dataset.p],k=e.dataset.k,t='<span class="ti'+(k?'':' m')+' c-'+p[0]+'">'+svg(p[1])+'</span>';
+    e.outerHTML=k==='chip'?'<span class="pchip">'+t+p[2]+'</span>':t;});
+  document.querySelectorAll('[data-i]').forEach(function(e){e.outerHTML=svg(e.dataset.i,e.className);});
+  var root=document.documentElement;
+  document.getElementById('theme').addEventListener('click',function(){
+    var dark=root.dataset.theme?root.dataset.theme==='dark':matchMedia('(prefers-color-scheme: dark)').matches;
+    root.dataset.theme=dark?'light':'dark';});
+})();
+</script>
+</body>
+</html>
