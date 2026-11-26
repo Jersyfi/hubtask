@@ -1,0 +1,107 @@
+-- A workspace's levels (migration 0451, UC-WRK-47). Every statement runs inside the transaction
+-- the unit of work opened, so row level security decides the tenant (rule 3).
+
+-- name: ListLevels :many
+-- Every level row of the workspace in rank order, byte by byte; at most thirty in use plus the
+-- archived ones, which the use case pages.
+SELECT id, tenant_id, hub_id, key, system, shape, name, plural_name, translations, icon, rank_key,
+  children, standalone, nests, board, archived_at, created_at, updated_at, version
+FROM level
+WHERE tenant_id = current_tenant_id()
+ORDER BY rank_key COLLATE "C", id;
+
+-- name: FindLevel :one
+SELECT id, tenant_id, hub_id, key, system, shape, name, plural_name, translations, icon, rank_key,
+  children, standalone, nests, board, archived_at, created_at, updated_at, version
+FROM level
+WHERE tenant_id = current_tenant_id() AND key = sqlc.arg('key')::text;
+
+-- name: LockWorkspaceVocabulary :exec
+-- The vocabulary lock (specification "levels", data §4.1): a key unique across levels and entry
+-- types and the bounds on levels are rules over rows no constraint holds, so every write of a
+-- level or a type takes the workspace's row first.
+SELECT 1 FROM tenant WHERE id = current_tenant_id() FOR UPDATE;
+
+-- name: VocabularyKeyTaken :one
+-- Whether a level or an entry type of the workspace holds the key, a hub's own included.
+SELECT (EXISTS (SELECT 1 FROM level l WHERE l.tenant_id = current_tenant_id() AND l.key = sqlc.arg('key')::text)
+     OR EXISTS (SELECT 1 FROM entry_type t WHERE t.tenant_id = current_tenant_id() AND t.key = sqlc.arg('key')::text)
+)::boolean AS taken;
+
+-- name: InsertLevel :exec
+INSERT INTO level (
+  id, tenant_id, hub_id, key, system, shape, name, plural_name, translations, icon, rank_key,
+  children, standalone, nests, board, archived_at, created_at, updated_at, version
+) VALUES (
+  sqlc.arg('id'), current_tenant_id(), sqlc.narg('hub_id')::uuid, sqlc.arg('key'), sqlc.arg('system'),
+  sqlc.arg('shape'), normalize(sqlc.arg('name')::text, NFC), normalize(sqlc.arg('plural_name')::text, NFC),
+  sqlc.arg('translations')::jsonb, sqlc.arg('icon'), sqlc.arg('rank_key'), sqlc.arg('children')::text[],
+  sqlc.arg('standalone'), sqlc.arg('nests'), sqlc.arg('board'), sqlc.narg('archived_at'),
+  sqlc.arg('created_at'), sqlc.arg('created_at'), 1
+);
+
+-- name: InsertSystemLevel :exec
+-- A system row, written with the two others by a workspace's first level of its own in that
+-- create's transaction; a row already there stays as it is.
+INSERT INTO level (
+  id, tenant_id, key, system, shape, name, icon, rank_key, children, standalone, board,
+  created_at, updated_at, version
+) VALUES (
+  sqlc.arg('id'), current_tenant_id(), sqlc.arg('key'), true, sqlc.arg('shape'), '', sqlc.arg('icon'),
+  sqlc.arg('rank_key'), sqlc.arg('children')::text[], sqlc.arg('standalone'), sqlc.arg('board'),
+  sqlc.arg('created_at'), sqlc.arg('created_at'), 1
+)
+ON CONFLICT (tenant_id, key) DO NOTHING;
+
+-- name: UpdateLevel :execrows
+-- The whole row as the application decided it, under the optimistic lock (api-guidelines.md §5).
+-- The key, the shape, the hub and whether it is a system level never change.
+UPDATE level SET
+  name         = normalize(sqlc.arg('name')::text, NFC),
+  plural_name  = normalize(sqlc.arg('plural_name')::text, NFC),
+  translations = sqlc.arg('translations')::jsonb,
+  icon         = sqlc.arg('icon'),
+  rank_key     = sqlc.arg('rank_key'),
+  children     = sqlc.arg('children')::text[],
+  standalone   = sqlc.arg('standalone'),
+  nests        = sqlc.arg('nests'),
+  board        = sqlc.arg('board'),
+  archived_at  = sqlc.narg('archived_at'),
+  updated_at   = sqlc.arg('updated_at'),
+  version      = version + 1
+WHERE tenant_id = current_tenant_id() AND key = sqlc.arg('key')::text
+  AND version = sqlc.arg('expected_version');
+
+-- name: DeleteLevel :execrows
+-- Only a level of the workspace's own that nothing names; LevelInUse answers why not first.
+DELETE FROM level
+WHERE tenant_id = current_tenant_id() AND key = sqlc.arg('key')::text AND NOT system;
+
+-- name: LevelInUse :one
+-- Whether an entry (trashed ones included), an entry type, a stored ladder or a saved view names
+-- the level (levels.in_use). The key is bound, never spliced (rule 9).
+SELECT (
+  EXISTS (SELECT 1 FROM work_item wi WHERE wi.tenant_id = current_tenant_id() AND wi.level = sqlc.arg('key')::text)
+  OR EXISTS (SELECT 1 FROM entry_type t WHERE t.tenant_id = current_tenant_id() AND t.level_key = sqlc.arg('key')::text)
+  OR EXISTS (SELECT 1 FROM tenant tn WHERE tn.id = current_tenant_id()
+               AND tn.settings #> '{structure,settings,levels}' @> jsonb_build_array(jsonb_build_object('key', sqlc.arg('key')::text)))
+  OR EXISTS (SELECT 1 FROM container c WHERE c.tenant_id = current_tenant_id()
+               AND c.policies #> '{structure,settings,levels}' @> jsonb_build_array(jsonb_build_object('key', sqlc.arg('key')::text)))
+  OR EXISTS (SELECT 1 FROM structure_preset p WHERE p.tenant_id = current_tenant_id()
+               AND p.settings #> '{levels}' @> jsonb_build_array(jsonb_build_object('key', sqlc.arg('key')::text)))
+  OR EXISTS (SELECT 1 FROM saved_view v WHERE v.tenant_id = current_tenant_id()
+               AND (jsonb_path_exists(v.query, 'lax $.** ? (@.field == "level" && (@.value == $k || @.values[*] == $k))', jsonb_build_object('k', sqlc.arg('key')::text), true)
+                    OR jsonb_path_exists(v.grouping, 'lax $.** ? (@ == $f)', jsonb_build_object('f', 'ancestor.' || sqlc.arg('key')::text), true)))
+)::boolean AS in_use;
+
+-- name: LevelInLadder :one
+-- Whether a stored ladder names the level (levels.in_ladder): the workspace's structure, a
+-- container's and a preset's.
+SELECT (
+  EXISTS (SELECT 1 FROM tenant tn WHERE tn.id = current_tenant_id()
+            AND tn.settings #> '{structure,settings,levels}' @> jsonb_build_array(jsonb_build_object('key', sqlc.arg('key')::text)))
+  OR EXISTS (SELECT 1 FROM container c WHERE c.tenant_id = current_tenant_id()
+            AND c.policies #> '{structure,settings,levels}' @> jsonb_build_array(jsonb_build_object('key', sqlc.arg('key')::text)))
+  OR EXISTS (SELECT 1 FROM structure_preset p WHERE p.tenant_id = current_tenant_id()
+            AND p.settings #> '{levels}' @> jsonb_build_array(jsonb_build_object('key', sqlc.arg('key')::text)))
+)::boolean AS in_ladder;
