@@ -72,10 +72,206 @@ Never two full verification runs at once; nothing runs beside `make gate-selftes
 
 Premises of the concept or specification the code proved false, and how the build went on.
 
+**Stage S0** (read on `main` at `2bd6184fd`):
+
+1. *84 wording places* (concept §8): recounted, 96 in the concept's areas and ten more beside them,
+   each with file and line in [`wording-places.md`](./wording-places.md). The study of 2026-11-21
+   was not kept, so the difference cannot be traced place by place.
+2. *17 AI prompt files* (concept §8, `build.md` S12): 18 files say "a task manager"; twelve prompts
+   are in use at their newest version, and S12 writes a new version of those twelve.
+3. *The selects over the three shapes, 18 or 19* (`specification/README.md` §5): 18 keys hold 20
+   selects per language (`items.parent_type_invalid` and `templates.node_not_permitted` two each),
+   and `entry_types.level_unknown` names the three in prose - 19 keys, as `clients.md` §4 lists
+   them; `items.type_unknown` names the shape keys of `type`, which stays the shape, and keeps its
+   words. `clients.md` §4 corrected.
+4. *Three event descriptions* in `api/openapi.yaml` (concept §8, `contract.md` §11): no event
+   description carries the claim; four schema descriptions name the three levels as all there is
+   (lines 20941, 33573, 42641, 43953) and are listed instead.
+5. *Line numbers*: `design-system.md:337` is now line 402; the domain model's closed set stands at
+   `domain-model.md:30-32, 85-89, 345-349`; `UC-FLW-01:31` is check 1 at lines 30-31.
+6. *The 58 web app files containing `'TASK'`* (`build.md` S0): 58 holds, of which 35 are tests and
+   the golden sentences file; 23 are source files, each in the inventory below.
+7. *The chat bot door* (`security-performance.md` §2, "no `presentation/` folder for it"): the door
+   is `presentation/rest/ChatIntakeController.go` → `chatbot/ChatBot.go:804` (`Bots.Receive`) for
+   Slack, Teams and Mattermost, and the bot's job `Bots.Run` (`ChatBot.go:507`) for Matrix; both
+   create through `CreateWorkItem` in the registry (`ChatBot.go:612-617`,
+   `cmd/server/main.go:2341, 4158`). `security-performance.md` §2 corrected.
+8. *The intake doors* (`security-performance.md` §2, "each reaches a use case through the
+   registry"): false for four of five. The mail intake (`IntakeMail`, `jumble/InboundMail.go:85`)
+   and the webhook intake (`IntakeJumbleEntry`, `jumble/Intake.go:186`) write a jumble entry, which
+   becomes work through `ConvertJumbleEntry` → `CreateWorkItem` in the registry
+   (`jumble/Settlements.go:119-126`); the code intake (`forge/Forge.go:572`) and the inventory
+   intake (`cmdb/InventoryIntake.go:36`) create no entry. Only addressed mail (`ReceiveMail`,
+   `jumble/MailDelivery.go:124, 372-416`) creates through the registry. Voice creates through the
+   catalogue (`voice/Assistant.go:29-45, 158`). Every door that creates sends `type: TASK`.
+   `security-performance.md` §2 corrected, one row per door.
+9. *Migration 0336 on a managed database* (`specification/README.md` §5): read, not run - it did
+   nothing there. `container`, `saved_view` and `automation_rule` carry `FORCE ROW LEVEL SECURITY`
+   (`0001_init.sql:986-992`); 0336 reads and updates them without a `_backfill` policy
+   (`0336_stable_keys_backfill.sql:36-59`), and under an owner that is neither superuser nor
+   `BYPASSRLS` the policy `tenant_id = current_tenant_id()` with no tenant set hides every row, so
+   the walk ends at once and reports success. `test/integration/managed_postgres_test.go` migrates
+   an empty database and cannot see it. Finding F-1.
+10. *A hub's own entry types reach every member* (`specification/README.md` §5): no. `ListEntryTypes`
+    leaves out the types of hubs the reader may not read (`workflow/EntryTypes.go:151-184`), the
+    initial sync files a hub's type under its hub (`sync/InitialSync.go:806-808`) and its change
+    record names the hub (`EntryTypes.go:199-202`), so the stream decides it by the hub
+    (`sync/StreamChanges.go:424-431`). No finding; the comment that said a type's change names no
+    container was wrong and is corrected (`8bc7ddb8c`).
+11. *Deleted for good, and without history* (`specification/README.md` §5): goals, dashboards,
+    sprints, releases and time records are deleted by `DELETE` without a trash
+    (`db/queries/Goal.sql:94, 221`, `Sprint.sql:64`, `Release.sql:47`, `Time.sql:35`); a sprint
+    and a release only while planned (`sprints.not_planned`). None of them keeps a history of its
+    own: their use cases are exempt from the activity (`goal/Steward.go:338-342`,
+    `planning/Sprints.go`, `planning/Releases.go`, `timekeeping/Keeper.go:447-451`), and their
+    changes are in the audit trail only. A post is a page (`post.page_id`, `schema.sql:8237`): its
+    body has the page's trash and versions; its own settings (audience, moment, confirmation) keep
+    no history. Findings F-2 and F-3.
+
 ## Choices made
+
+**Stage S0:**
+
+1. *The state of the five new use cases* is `specified`, not "drafted": `docs/usecases/README.md`
+   knows no state "drafted", and `docs/usecases/AGENTS.md` admits a new use case only as
+   `specified`.
+2. *The changed use cases*, each by the owner's word of 2026-11-26 releasing this concept (concept
+   release): UC-WRK-03 (the ladder in the Goal, checks 1-2, *Where it ends*), UC-WRK-05 (checks 11,
+   13, *Where it ends*), UC-WRK-17 (checks 2, 3), UC-WRK-23 (check 2, check 4, new check 11, *Where
+   it ends*), UC-WRK-24 (checks 1, 2, *Where it ends*), UC-FLW-01 (check 1, *Where it ends* line
+   51), UC-TIM-01 (Goal, line 18), UC-PLN-06 (check 2), UC-GOL-03 (checks 11, 15), UC-GOL-04 (Goal,
+   new check 24), UC-DOC-06 (Goal, *Where it ends*), UC-DOC-07 (new check 6), UC-DOC-17 (new check
+   8), UC-DOC-18 (new check 7), UC-INS-21 (title, Goal, checks 2-14 say *product*, *Where it
+   ends*), UC-SVC-08 (new check 7), UC-SVC-09 (new check 7), UC-SVC-10 (new check 3), UC-CNV-05
+   (new check 5), UC-CNV-09 (new check 7). Each change not yet built is a line in its *Today*, and a
+   `verified` use case with one moved to `partial`.
+3. *A check of the closed milestone UX stays true.* `make gate-docs` refuses a *Today* line for a
+   check a closed milestone delivered (UC-WRK-03 check 1, UC-WRK-23 checks 1-9, UC-WRK-24 checks
+   1-8). Those checks are reworded so they hold today and after the build - a ladder over the
+   three system levels is today's levels setting -, and the new behaviour is a new check
+   (UC-WRK-23 check 11) or stays in the new use cases (the depth of twelve and
+   `items.nesting_too_deep` in UC-WRK-47 checks 4 and 8).
+4. *UC-WRK-03 and UC-DOC-06 stay `built`.* A new check there would move a built use case to
+   `partial`, which lowers the count `uncitedBuiltAtMost` holds and asks for the bound in
+   `tools/checkdocs/usecases.go` to be lowered. Their new behaviour stands in UC-WRK-47 and in
+   UC-DOC-19 check 3, which they name.
+5. *ADR-0117 is drafted as `proposed` now.* The specification cites it and `make gate-docs`
+   refuses a citation of an ADR that does not exist; `build.md` §4 has it drafted in S0. Its rule
+   lands in `domain-model.md` §2 in S12, where it is named to the owner.
+6. *The roadmap's level* (UC-GOL-03 check 11) is chosen per portfolio and defaults to each
+   project's first standalone level, which is what "entries without a parent" draws today.
+7. *The design brief* is concept §15, which already carries the specification's corrections
+   (`specification/README.md` §3); it goes into the pull request's description from there.
 
 ## Reviews
 
 ## Inventory
 
-(S0 writes the inventory table here.)
+Every view, menu, dialog, deeper page and message of `apps/webapp/src` that names or assumes a
+level, a module or the five-level claim, read at `2bd6184fd`, with the scene of
+[`specification/clients.md`](./specification/clients.md) §1 or the rule it is held to. A scene
+named `#sN` is a scene of [`mockups.html`](./mockups.html).
+
+**The 23 source files containing `'TASK'`:**
+
+| File | What | Scene or rule |
+|---|---|---|
+| `lib/entries/EntryList.svelte:284, 299` | the state mark only on `TASK` rows; `rootTypes` at 423-429 | `#s6`, `#s9`; the board's level, not `TASK` |
+| `lib/entries/Board.svelte:1102` | the column chip only on `TASK` cards | `#s5`, `#s6e`; the board's level |
+| `lib/entries/EntryStatus.svelte:93` | `isTask` decides the status control | `#s7`; the board's level |
+| `lib/entries/BulkBar.svelte:183` | bulk create with `type: 'TASK'` | WRK-47/12: no level, the default level |
+| `lib/entries/TemplatesSection.svelte:114, 126-127` | a template's root `'TASK'` or `rootTypes()[0]` | `#s13`; the ladder's standalone levels |
+| `lib/entries/TemplatesDialog.svelte:82, 120, 158` | the same in the dialog | `#s13` |
+| `lib/pages/PageEditor.svelte:203` | a line of a page becomes a `TASK` | `#s12`; WRK-47/12 |
+| `lib/whiteboards/BoardCanvas.svelte:923` | a sticky note's types at `TASK` | WRK-47/12; rule: the default level |
+| `lib/data/whiteboards.ts:142, 146` | a note made an entry with `type: 'TASK'` | WRK-47/12 |
+| `lib/portal/portal.ts:164, 174` | the portal offers `TASK` types | rule: a portal channel's type, WRK-50/16 |
+| `lib/workspace/PlaceViews.svelte:61` | `actsAsDesk` from `TASK` types | `#s10j`; *Types and forms* |
+| `lib/frame/WorkspaceNav.svelte:262` | the same in the navigation | `#s10e`; *Types and forms* |
+| `views/ContainerView.svelte:934` | the same on a collection | `#s10`; *Types and forms* |
+| `views/PlaceSettingsView.svelte:90` | the same in settings | `#s4`, `#s10f` |
+| `views/ItemView.svelte:401` | the same on an entry | `#s7` |
+| `views/ServiceDeskView.svelte:265` | the desk's types are `level === 'TASK'` | rule: a type's `level_key`, contract §3.2 |
+| `lib/automation/RuleEditor.svelte:584` | a new condition `item.type == 'TASK'` | rule: `level` as a condition (concept §15, 2.8) |
+| `lib/automation/model.ts:708` | the default sentence "type is TASK" | as above |
+| `lib/automation/SentenceRow.svelte:33` | a type sentence falls back to `TASK` | as above |
+| `lib/data/figureOffer.ts:50, 52` | number fields of `TASK` for a figure | WRK-49/7; fields apply by shape (concept §12) |
+| `lib/data/entrytypes.ts:101, 109-110, 176` | `TYPE_LEVELS`, the level below, the order of types | `#s3`; type ↔ `level_key` |
+| `lib/data/replica.ts:855` | the three levels offline | `#s4`; the replica's levels (`clients.md` §5) |
+| `lib/data/searchquery.ts:174-175` | `task:`, `work_package:` in the search grammar | rule: `level:` in the query language (S2) |
+
+**Levels, the ladder and the five-level claim:**
+
+| File | What | Scene or rule |
+|---|---|---|
+| `lib/data/levels.ts:10-94` | level names, `app.level.*`, refusals naming a level | P-12; refusals carry the level's key (contract F-1) |
+| `lib/data/capability.ts`, `capability.svelte.ts:31, 94` | `rootTypes`, `childTypes`, level words | the ladder's standalone levels and `children` |
+| `lib/data/offer.ts`, `templates.ts`, `buckets.svelte.ts` | what a collection offers per level | `#s4` |
+| `lib/workspace/StructurePanel.svelte:36, 282-308, 640, 766-784` | the levels of a place, their names, fields per level | `#s4`, `#s10j` |
+| `lib/workspace/structureDraft.ts` | the structure draft by the three levels | `#s4` |
+| `lib/workspace/NarrowingDialog.svelte:43-50` | the preview naming levels and counts | `#s4`, *Hide* / *Move to* |
+| `lib/workspace/UnusedColumnsHint.svelte` | columns where no board is offered | `#s10d`; WRK-05/13 |
+| `lib/entries/BoardLevelDialog.svelte`, `boardlevel.ts` | the board's level change | `#s4`, `#s10d` |
+| `lib/entrytypes/NewTypeDialog.svelte:14, 29, 85` | the level select over `TYPE_LEVELS` | `#s3`; a type on any level |
+| `lib/entrytypes/TypeDialog.svelte:70-71, 157, 165` | a type's level name | `#s3` |
+| `views/EntryTypesView.svelte:27, 50-55, 182` | types grouped by the three levels | `#s3` |
+| `views/EntryTypeView.svelte:51-60` | a type's level | `#s3` |
+| `lib/entries/TemplateEditor.svelte`, `capture/CaptureDialog.svelte` | `rootTypes()` callers | `#s13`; WRK-47/12 |
+| `lib/palette/sources.ts:22, 156` | "New <level> in <place>" | P-12; the level's name |
+| `views/InstanceTemplatesView.svelte`, `views/WorkspaceSettingsView.svelte` | levels in templates and the workspace's structure | `#s13`, `#s3` |
+| `lib/tour.ts:49-99` | the step `levels` (73-81), "one level deeper" (`app.tour.hubs_browse.body`) | rule: the level step only where levels exist (concept §7.8) |
+| `views/ItemView.svelte`, `lib/entries/DetailRow.svelte`, `MoveDialog.svelte`, `LinksSection.svelte` | an entry's children, parent, move | `#s7` |
+| `views/BacklogView.svelte`, `lib/workspace/placeViews.ts` (`backlog`) | the sprint backlog over the top level | `#s6d` |
+| `views/PortfolioView.svelte` | initiatives with progress | `#s8` |
+| `views/CollectionTimeline.svelte` | bars of the top level | WRK-49/5 |
+| `lib/data/items.svelte.ts:60-122` | loads roots, children per opened row | `#s6`; a level instead of roots |
+| `locales/*.json`, 19 keys | the selects over three shapes ([`wording-places.md`](./wording-places.md) 78-96) | P-12; stage S12 |
+
+**Modules (products) in menus, navigation and views:**
+
+| File | What | Scene or rule |
+|---|---|---|
+| `lib/navigation.ts:99, 186-195, 280-297, 503, 726-730` | product rows, `pages` behind `KNOWLEDGE`, `approvals` behind `SERVICE_DESK`, admin `modules`, `entry-types` | `#s10e`, `#s10h`; `clients.md` §2 |
+| `lib/frame/moduleroute.ts:15-45` | route → module (`approvals`, `notes`, `hub-goals-dashboards`) | `clients.md` §2; options in `routeOff` |
+| `lib/frame/ModuleOff.svelte` | "this product is off" page | WRK-50/8; options |
+| `lib/frame/WorkspaceNav.svelte` | the sidebar's product rows | `#s10e` |
+| `lib/create/kinds.ts:46-58`, `CreateMenu.svelte` | the create menu; `page` behind `KNOWLEDGE`, `dashboard` behind `GOALS` | `#s10`; DOC-19/1 |
+| `lib/workspace/ModuleSwitches.svelte` | a hub's module switches | `#s10f` |
+| `views/ModulesView.svelte` | *Administration → Modules* | `#s10h` |
+| `lib/workspace/ModuleOnQuestion.svelte`, `workflowsoff.ts` | the needs and the switch-off question | `#s10f`, `#s10j` |
+| `lib/workspace/HubProductLines.svelte`, `HubActivity.svelte` | a hub's products and activity | `#s10f`; P-05 |
+| `lib/workspace/PlaceViews.svelte`, `placeViews.ts:89-115` | the layouts a collection offers, product views | `#s10c` |
+| `lib/product/home.ts`, `guide.ts`, `switchedon.ts`, `templates.ts`, `frame.svelte.ts`; `views/ProductHomeView.svelte` | product homes, the guide, what a product switched on brings | `#s10e`; the product's card |
+| `lib/today.ts`, `views/TodayView.svelte` | Today's sections by module; *More in Hubtask* | rule: concept §7.8 |
+| `lib/search/everything.ts`, `HitRow.svelte`, `palette/Palette.svelte` | search sources by module | rule: the search's offer (concept §7.8) |
+| `lib/data/modulereads.svelte.ts`, `modules.ts`, `modules.svelte.ts` | module states read | `clients.md` §2; option states |
+| `views/NotesView.svelte`, `PagesView.svelte`, `lib/pages/PageEditor.svelte`, `data/reviews.svelte.ts`, `views/ContentsView.svelte`, `App.svelte` | notes and pages behind `KNOWLEDGE` | `#s12`; DOC-19 |
+| `views/PostsView.svelte`, `PostView.svelte` | posts (Knowledge needed) | `#s10e` |
+| `views/ApprovalsView.svelte`, `PortalApprovalsView.svelte`, `lib/servicedesk/DeskHome.svelte`, `views/ProfileView.svelte` | approvals and delegations under the desk | rule: approvals under Workflows, WRK-50/15 |
+| `views/DashboardView.svelte`, `GoalsView.svelte`, `lib/goals/WidgetEditor.svelte`, `data/goals.ts` | dashboards under Goals | rule: Insight, WRK-50/15 |
+| `views/GoalView.svelte`, `GoalResultsView.svelte` | a goal | rule: copy of a goal (base functions) |
+| `views/WhiteboardsView.svelte`, `TrashView.svelte`, `lib/phone.ts`, `data/lifecycle.ts`, `data/links.ts`, `pages/LiveEmbed.svelte` | boards as objects | rule: copy and move of a board; *Sessions*, *Comments* |
+| `views/CmdbView.svelte`, `AssetClassesView.svelte`, `AssetSourcesView.svelte`, `lib/assets/Inventory.svelte`, `CiDetail.svelte`, `entries/MentionDialog.svelte` | objects | rule: export and copy of an object |
+| `views/SprintView.svelte`, `BacklogView.svelte` | sprints (Planning) | `#s6d`; *Sprints* option |
+| `views/TimeView.svelte`, `TimeSettingsView.svelte` | time | rule: export of time records while off |
+| `views/AgentsView.svelte`, `AgentsSettingsView.svelte` | agents | *Every act approved* (WRK-50/13) |
+| `views/ChangesView.svelte`, `data/workflows.svelte.ts`, `entries/entrysteps.ts`, `data/entrytypes.svelte.ts` | workflows and types behind `WORKFLOWS` | `#s10j`; *Types and forms* |
+| `views/AdministrationOverviewView.svelte`, `WorkspaceSettingsView.svelte` | the overview's module lines; working hours under the desk | `#s10h`; working hours base (concept §7.3) |
+| `views/ServiceDeskView.svelte`, `PlaceSettingsView.svelte`, `ItemView.svelte` | desk parts of a hub and an entry | `#s10f`, `#s7` |
+
+## Findings
+
+Gaps found in S0 that are bigger than one step and outside this concept. Kept here instead of
+issues while the build is local; they become `finding` issues when the branch is pushed.
+
+* **F-1 Migration 0336 did nothing on a managed database.** Where the migrator is neither
+  superuser nor `BYPASSRLS` and hubs, saved views or rules existed before 0293, those rows still
+  have no handle or key (premise 9). The fix is a new batched migration with the `_backfill`
+  policy (`specification/data.md` §1) and a test in `managed_postgres_test.go` that seeds rows
+  before 0293 - a data migration, so not a step of this build.
+* **F-2 Goals, dashboards, sprints, releases and time records are deleted for good.** No trash and
+  no restore (premise 11), against "trash and restore" as a base function of every object
+  (concept §7.3). Each kind needs its own trash column and migration.
+* **F-3 Goals, dashboards, sprints, releases, time records and a post's own settings keep no
+  history of their own** (premise 11), against "history" as a base function of every object
+  (concept §7.3); their changes are in the audit trail only.
