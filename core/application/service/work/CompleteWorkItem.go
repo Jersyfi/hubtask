@@ -383,17 +383,16 @@ func (w CompletionWriter) rollUp(
 			return err
 		}
 
-		// The parent's event is caused by the child's - the same correlation, one level deeper. That chain
-		// is how a consumer tells a roll-up from a click without a second event type, and it is what the
-		// loop protection reads: a tree deeper than the causation limit stops here rather than emitting an
-		// event nobody may deliver (automation.md §2).
-		written, announcement, err := w.write(
-			ctx, actor, parent, wanted, parent.Version, directionOf(wanted), now, because.CausedBy())
+		// Every parent's event is caused by the first event - the same correlation, one level deeper,
+		// however many ancestors the walk reaches (D-12). That is how a consumer tells a roll-up from a
+		// click without a second event type, and a tree twelve deep stays inside the causation limit.
+		written, _, err := w.write(
+			ctx, actor, parent, wanted, parent.Version, directionOf(wanted), now, because.RolledUp())
 		if err != nil {
 			return err
 		}
 
-		parentID, because = written.ParentID, announcement
+		parentID = written.ParentID
 	}
 	return nil
 }

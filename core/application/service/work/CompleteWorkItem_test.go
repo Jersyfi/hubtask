@@ -5,6 +5,7 @@ package work
 
 import (
 	"errors"
+	"fmt"
 	"testing"
 
 	"github.com/Jersyfi/hubtask/core/application/usecase"
@@ -262,16 +263,54 @@ func TestEveryItemTheRollUpChangesIsAnnouncedInAChain(t *testing.T) {
 	if !root.CausationID.IsZero() {
 		t.Error("the first event claims a cause")
 	}
-	if first.CausationID != root.ID || second.CausationID != first.ID {
-		t.Errorf("the chain is %s <- %s <- %s", root.ID, first.CausationID, second.CausationID)
+	// Every completion above is caused by the first event, not by the one below it (D-12).
+	if first.CausationID != root.ID || second.CausationID != root.ID {
+		t.Errorf("the causes are %s and %s, want %s", first.CausationID, second.CausationID, root.ID)
 	}
 	// One correlation for the whole consequence of one action, which is what ties a roll-up together in a
 	// trace and in the automation trail.
 	if first.CorrelationID != root.CorrelationID || second.CorrelationID != root.CorrelationID {
 		t.Error("the roll-up left the correlation of the original action")
 	}
-	if first.CausationDepth != 1 || second.CausationDepth != 2 {
+	if first.CausationDepth != 1 || second.CausationDepth != 1 {
 		t.Errorf("the depths are %d and %d", first.CausationDepth, second.CausationDepth)
+	}
+}
+
+// A leaf twelve deep completes every ancestor (UC-WRK-47 check 4, the roll-up at depth + 1): every
+// roll-up completion stays at the first event's depth + 1, so the causation limit of five is never
+// reached however deep the tree.
+func TestALeafTwelveDeepCompletesEveryAncestor(t *testing.T) {
+	h := newCompletionHarness(domain.CompletionRollup)
+	chain := make([]shared.ID, 12)
+	for i := range chain {
+		chain[i] = shared.MustParseID(fmt.Sprintf("0192f000-0000-7000-8000-%012d", 900+i))
+		parent := shared.ID("")
+		if i > 0 {
+			parent = chain[i-1]
+		}
+		h.items.stored[chain[i]] = completionItem(chain[i], domain.ItemTask, parent)
+		h.summarise(chain[i], 1, 1)
+	}
+
+	if _, err := (CompleteWorkItem{Completion: h.writer}).
+		Execute(t.Context(), actorFixture(), CompletionCommand{ItemID: chain[11]}); err != nil {
+		t.Fatalf("completing the leaf: %v", err)
+	}
+
+	for _, id := range chain {
+		if !h.completed(id) {
+			t.Errorf("%s was not completed", id)
+		}
+	}
+	if len(h.events.appended) != 12 {
+		t.Fatalf("%d events for twelve completed entries", len(h.events.appended))
+	}
+	root := h.events.appended[0]
+	for _, envelope := range h.events.appended[1:] {
+		if envelope.CausationDepth > 1 || envelope.CausationID != root.ID {
+			t.Errorf("a roll-up completion at depth %d caused by %s", envelope.CausationDepth, envelope.CausationID)
+		}
 	}
 }
 
