@@ -4,6 +4,8 @@
 package work
 
 import (
+	"encoding/json"
+
 	"github.com/Jersyfi/hubtask/core/application/usecase"
 	"github.com/Jersyfi/hubtask/core/domain/model/shared"
 	domain "github.com/Jersyfi/hubtask/core/domain/model/work"
@@ -16,7 +18,22 @@ import (
 // asked for by name, in `reset`.
 func structureValuesFrom(raw map[string]any) (domain.StructureValues, error) {
 	var values domain.StructureValues
+	if ladder, sent := raw[ladderMember]; sent {
+		// The ladder is the levels setting whole; the old members beside it would say it twice.
+		for _, old := range []domain.StructureSetting{domain.SettingLevels, domain.SettingFields, domain.SettingEntryTypes} {
+			if _, both := raw[string(old)]; both {
+				return domain.StructureValues{}, ladderRequired()
+			}
+		}
+		var err error
+		if values.Levels, err = ladderFrom(ladder); err != nil {
+			return domain.StructureValues{}, err
+		}
+	}
 	for key, value := range raw {
+		if key == ladderMember {
+			continue
+		}
 		setting, err := domain.ParseStructureSetting(key)
 		if err != nil {
 			return domain.StructureValues{}, shapeInvalid(key)
@@ -248,4 +265,94 @@ func shapeInvalid(setting string) error {
 		WithDetail("structure.setting_invalid").
 		WithParams(map[string]string{"setting": setting}).
 		WithFields(shared.FieldError{Path: "/settings/" + setting, Code: "structure.setting_invalid"})
+}
+
+// ladderMember is the contract's member for the levels setting as a ladder (contract.md §4).
+const ladderMember = "ladder"
+
+// ladderRequired refuses the old members where the ladder has to be written (C-3).
+func ladderRequired() error {
+	return shared.ErrConflict.WithDetail("structure.ladder_required").
+		WithFields(shared.FieldError{Path: "/settings/levels", Code: "structure.ladder_required"})
+}
+
+// ladderFrom reads LadderLevel items. A rung without children leaves them unsaid (nil): the
+// domain gives it its level's.
+func ladderFrom(value any) ([]domain.Level, error) {
+	items, held := value.([]any)
+	if !held {
+		return nil, shapeInvalid(ladderMember)
+	}
+	rungs := make([]domain.Level, 0, len(items))
+	for _, item := range items {
+		entry, held := item.(map[string]any)
+		if !held {
+			return nil, shapeInvalid(ladderMember)
+		}
+		var rung domain.Level
+		var err error
+		for key, field := range entry {
+			switch key {
+			case "key":
+				rung.Key, err = textFrom(field, ladderMember)
+			case "shape":
+				var shape string
+				shape, err = textFrom(field, ladderMember)
+				rung.Type = domain.ItemType(shape)
+			case "name":
+				if field != nil {
+					rung.Name, err = textFrom(field, ladderMember)
+				}
+			case "done_name":
+				if field != nil {
+					rung.DoneName, err = textFrom(field, ladderMember)
+				}
+			case "children":
+				rung.Children, err = textsFrom(field, ladderMember)
+				if rung.Children == nil {
+					rung.Children = []string{}
+				}
+			case "standalone", "board":
+				flag, isFlag := field.(bool)
+				if !isFlag {
+					return nil, shapeInvalid(ladderMember)
+				}
+				if key == "board" {
+					rung.Board = flag
+				} else {
+					rung.Standalone = flag
+				}
+			case "nests":
+				rung.Nests, err = countFrom(field)
+			default:
+				return nil, shapeInvalid(ladderMember)
+			}
+			if err != nil {
+				return nil, err
+			}
+		}
+		if rung.Key == "" || rung.Type == "" {
+			return nil, shapeInvalid(ladderMember)
+		}
+		rungs = append(rungs, rung)
+	}
+	return rungs, nil
+}
+
+func countFrom(value any) (int, error) {
+	switch number := value.(type) {
+	case int:
+		return number, nil
+	case int64:
+		return int(number), nil
+	case float64:
+		if number == float64(int(number)) {
+			return int(number), nil
+		}
+	case json.Number:
+		if count, err := number.Int64(); err == nil {
+			return int(count), nil
+		}
+	}
+	return 0, shapeInvalid(ladderMember)
 }

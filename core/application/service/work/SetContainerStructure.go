@@ -52,6 +52,8 @@ type SetContainerStructure struct {
 	Labels repository.Labels
 	// Flatten moves what a change hides by level to the top level, where the caller asks for it.
 	Flatten StructureFlattener
+	// Ladders holds a ladder to what the container may use.
+	Ladders LadderGate
 }
 
 // SetContainerStructureCommand is the input, typed.
@@ -241,6 +243,18 @@ func (h SetContainerStructure) decide(
 		}
 		above, err := reading.Above(ctx, container)
 		if err != nil {
+			return domain.StructureLayer{}, nil, err
+		}
+		inForce, err := reading.Of(ctx, container)
+		if err != nil {
+			return domain.StructureLayer{}, nil, err
+		}
+		hub, collection := container.ID, shared.ID("")
+		if container.Type == domain.ContainerCollection {
+			hub, collection = hubOf(container), container.ID
+		}
+		if err := h.Ladders.check(ctx, actor, bound, cmd.Settings.Levels, validated.Levels,
+			inForce.Values.Levels, hub, collection); err != nil {
 			return domain.StructureLayer{}, nil, err
 		}
 		if broken := domain.LockedAgainst(bound, above, validated); len(broken) > 0 {

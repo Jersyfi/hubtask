@@ -302,7 +302,8 @@ func TestAContainerReadAnswersItsStructure(t *testing.T) {
 	}
 	structure, _ := out["structure"].(map[string]any)
 	settings, _ := structure["settings"].(map[string]any)
-	if len(settings) != len(domain.StructureSettingNames()) || structure["preset"] != nil {
+	// Every setting, and the levels setting a second time as the ladder (C-3).
+	if _, ladder := settings["ladder"]; !ladder || len(settings) != len(domain.StructureSettingNames())+1 || structure["preset"] != nil {
 		t.Fatalf("structure %v", structure)
 	}
 	for _, setting := range domain.StructureSettingNames() {

@@ -3984,6 +3984,7 @@ CompletionPolicy = Literal["MANUAL", "ROLLUP"]
 class StructureSettings(TypedDict, total=False):
     """How much structure a hub or collection has: nine settings. Answered whole wherever a structure is in force; a write sends only the settings it changes. Every value is held inside what this installation offers (`/meta/capabilities`, `item_types`): a value that would widen it is refused with `capability_not_supported`. `completion` and `automation` are applied by the server; `levels` and `fields` say what a client offers; `counts` the server counts and a client draws; `entry_types` the server holds every write to and a client offers; `views`, `capture` and `celebration` are applied by clients, and the server stores and answers them."""
     levels: list["StructureLevel"]
+    ladder: list["LadderLevel"]
     fields: dict[str, Any]
     views: "StructureViews"
     counts: "StructureCounts"
@@ -3997,6 +3998,17 @@ class StructureLevel(TypedDict, total=False):
     type: Required["ItemType"]
     name: str | None
     done_name: str | None
+
+class LadderLevel(TypedDict, total=False):
+    """One level of a place's ladder: a level of the workspace (`GET /levels`) and what the ladder says of it here. A write that leaves `children` out takes the level's own children among the ladder's levels; where no level stands alone, the first does."""
+    key: Required[str]
+    shape: Required["ItemType"]
+    name: str | None
+    done_name: str | None
+    children: list[str]
+    standalone: bool
+    nests: int
+    board: bool
 
 class StructureLevelFields(TypedDict, total=False):
     capabilities: Required[list[str]]

@@ -16,15 +16,45 @@ func structureValuesOutput(values domain.StructureValues) map[string]any {
 	for _, setting := range values.Decided() {
 		out[string(setting)] = structureSettingOutput(setting, values)
 	}
+	if values.Levels != nil {
+		out[ladderMember] = ladderOutput(domain.ReadLadder(values.Levels))
+	}
 	return out
+}
+
+// ladderOutput is the LadderLevel items of a ladder (contract.md §4).
+func ladderOutput(ladder []domain.Level) []any {
+	rungs := make([]any, 0, len(ladder))
+	for _, rung := range ladder {
+		children := make([]any, 0, len(rung.Children))
+		for _, child := range rung.Children {
+			children = append(children, child)
+		}
+		entry := map[string]any{
+			"key": rung.Key, "shape": string(rung.Type), "name": nil, "done_name": nil,
+			"children": children, "standalone": rung.Standalone, "nests": rung.Nests, "board": rung.Board,
+		}
+		if rung.Name != "" {
+			entry["name"] = rung.Name
+		}
+		if rung.DoneName != "" {
+			entry["done_name"] = rung.DoneName
+		}
+		rungs = append(rungs, entry)
+	}
+	return rungs
 }
 
 // structureSettingOutput is one setting's value as the contract spells it.
 func structureSettingOutput(setting domain.StructureSetting, values domain.StructureValues) any {
 	switch setting {
 	case domain.SettingLevels:
+		// The old member shows the ladder's system levels only, keyed and shaped as before (C-3).
 		levels := make([]any, 0, len(values.Levels))
 		for _, level := range values.Levels {
+			if !domain.IsSystemLevelKey(level.LevelKey()) || level.LevelKey() != domain.SystemLevelKey(level.Type) {
+				continue
+			}
 			entry := map[string]any{"type": string(level.Type), "name": nil, "done_name": nil}
 			if level.Name != "" {
 				entry["name"] = level.Name

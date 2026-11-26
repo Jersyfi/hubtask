@@ -1,0 +1,163 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright (c) 2026 Jérôme Bastian Winkel
+
+package work
+
+import (
+	"context"
+	"testing"
+
+	repository "github.com/Jersyfi/hubtask/core/application/repository/work"
+	appshared "github.com/Jersyfi/hubtask/core/application/shared"
+	"github.com/Jersyfi/hubtask/core/application/usecase"
+	"github.com/Jersyfi/hubtask/core/domain/model/module"
+	"github.com/Jersyfi/hubtask/core/domain/model/shared"
+	domain "github.com/Jersyfi/hubtask/core/domain/model/work"
+	"github.com/Jersyfi/hubtask/core/port/clock"
+)
+
+// levelRows answers the workspace's levels; nothing else of the port is read here.
+type levelRows struct {
+	repository.Levels
+	rows []domain.LevelDefinition
+}
+
+func (l levelRows) List(context.Context) ([]domain.LevelDefinition, error) { return l.rows, nil }
+
+type ladderOptions struct {
+	off   bool
+	asked []shared.ID
+}
+
+func (o *ladderOptions) RequireOption(_ context.Context, _ appshared.ActorContext, hub, _ shared.ID, ref module.OptionRef) error {
+	o.asked = append(o.asked, hub)
+	if o.off {
+		return module.OptionRefusal(ref, module.OptionOffCode)
+	}
+	return nil
+}
+
+type ladderFloor struct{ reached bool }
+
+func (f ladderFloor) Reached(context.Context, int64) (bool, error) { return f.reached, nil }
+
+// ladderHarness is the structure harness with a workspace holding an epic of its own above the task
+// and a hub's own phase.
+func ladderHarness(t *testing.T, gate LadderGate) (*structureHarness, *usecase.Registry) {
+	t.Helper()
+	h := newStructureHarness(t)
+	levels := append(domain.SystemLevels(),
+		domain.LevelDefinition{Key: "epic", Shape: domain.ItemTask, Rank: "Z0", Children: []string{"task"}, Standalone: true, Board: true},
+		domain.LevelDefinition{Key: "phase", Shape: domain.ItemWorkPackage, HubID: hubID, Rank: "a2"},
+	)
+	resolver := h.set.Structure
+	resolver.Levels = levelRows{rows: levels}
+	container := h.set
+	container.Structure, container.Ladders = resolver, gate
+	workspace := SetWorkspaceStructure{
+		Structure: resolver, Authorizer: h.authorizer, Changes: h.changes, Epochs: h.epochs,
+		Audit: h.audit, UnitOfWork: h.uow, Clock: clock.Fixed(now), HLC: &hlcSource{}, Ladders: gate,
+	}
+	registry, err := usecase.NewRegistry(nil, workspace.Descriptor(), container.Descriptor())
+	if err != nil {
+		t.Fatalf("the catalogue refused the entries: %v", err)
+	}
+	return h, registry
+}
+
+var epicLadder = []any{
+	map[string]any{"key": "epic", "shape": "TASK", "children": []any{"task"}, "board": true},
+	map[string]any{"key": "task", "shape": "TASK"},
+}
+
+func ladderRefused(t *testing.T, err error, code string) {
+	t.Helper()
+	refusal := shared.AsError(err)
+	if refusal == nil || refusal.DetailCode != code {
+		t.Fatalf("answered %v, want %s", err, code)
+	}
+}
+
+// UC-WRK-47 check 2 (server half): a ladder over the system levels needs neither the option nor the
+// release, and is answered as the ladder and in the old member alike (C-3).
+func TestALadderOfSystemLevelsIsUngated(t *testing.T) {
+	_, registry := ladderHarness(t, LadderGate{})
+	out, err := registry.Invoke(context.Background(), SetWorkspaceStructureName, actor(), usecase.Input{
+		"settings": map[string]any{"ladder": []any{
+			map[string]any{"key": "task", "shape": "TASK", "board": true, "children": []any{"activity"}},
+			map[string]any{"key": "activity", "shape": "ACTIVITY"},
+		}},
+	})
+	if err != nil {
+		t.Fatalf("refused: %v", err)
+	}
+	settings, _ := out["settings"].(map[string]any)
+	ladder, _ := settings["ladder"].([]any)
+	levels, _ := settings["levels"].([]any)
+	if len(ladder) != 2 || len(levels) != 2 {
+		t.Fatalf("answered ladder %v and levels %v", ladder, levels)
+	}
+	if first, _ := ladder[0].(map[string]any); first["key"] != "task" || first["standalone"] != true {
+		t.Errorf("the first rung reads %v", first)
+	}
+}
+
+// C-3: the ladder and an old member together say the levels twice.
+func TestALadderBesideTheOldMembersIsRefused(t *testing.T) {
+	_, registry := ladderHarness(t, LadderGate{})
+	_, err := registry.Invoke(context.Background(), SetWorkspaceStructureName, actor(), usecase.Input{
+		"settings": map[string]any{"ladder": epicLadder, "levels": []any{map[string]any{"type": "TASK"}}},
+	})
+	ladderRefused(t, err, "structure.ladder_required")
+}
+
+// UC-WRK-47 check 1 (server half): a ladder naming a level of the workspace's own needs Own levels
+// where it is used and the release gate open; once written, the old member is refused there.
+func TestALadderWithAnOwnLevelNeedsTheOptionAndTheRelease(t *testing.T) {
+	ladderAt := usecase.Input{"container_id": collectionID.String(), "settings": map[string]any{"ladder": epicLadder}}
+
+	off := &ladderOptions{off: true}
+	_, registry := ladderHarness(t, LadderGate{Options: off, Floor: ladderFloor{reached: true}, GateMigration: 451})
+	_, err := registry.Invoke(context.Background(), SetContainerStructureName, actor(), ladderAt)
+	ladderRefused(t, err, module.OptionOffCode)
+	if len(off.asked) != 1 || off.asked[0] != hubID {
+		t.Errorf("the option was asked at %v, want the collection's hub", off.asked)
+	}
+
+	_, registry = ladderHarness(t, LadderGate{Options: &ladderOptions{}, Floor: ladderFloor{}, GateMigration: 451})
+	_, err = registry.Invoke(context.Background(), SetContainerStructureName, actor(), ladderAt)
+	ladderRefused(t, err, "levels.release_incomplete")
+
+	h, registry := ladderHarness(t, LadderGate{Options: &ladderOptions{}, Floor: ladderFloor{reached: true}, GateMigration: 451})
+	if _, err := registry.Invoke(context.Background(), SetContainerStructureName, actor(), ladderAt); err != nil {
+		t.Fatalf("refused: %v", err)
+	}
+	stored := h.containers.stored[collectionID].Structure.Values.Levels
+	if len(stored) != 2 || stored[0].Key != "epic" || !stored[0].Board {
+		t.Fatalf("stored %+v", stored)
+	}
+	_, err = registry.Invoke(context.Background(), SetContainerStructureName, actor(), usecase.Input{
+		"container_id": collectionID.String(),
+		"settings":     map[string]any{"levels": []any{map[string]any{"type": "TASK", "name": "Story"}}},
+	})
+	ladderRefused(t, err, "structure.ladder_required")
+}
+
+// A hub's own level belongs to that hub: the workspace's ladder cannot name it, the hub's can.
+func TestAHubsLevelStaysInItsHub(t *testing.T) {
+	phase := []any{
+		map[string]any{"key": "task", "shape": "TASK", "board": true, "children": []any{"phase"}},
+		map[string]any{"key": "phase", "shape": "WORK_PACKAGE"},
+	}
+	gate := LadderGate{Options: &ladderOptions{}, Floor: ladderFloor{reached: true}, GateMigration: 451}
+	_, registry := ladderHarness(t, gate)
+	_, err := registry.Invoke(context.Background(), SetWorkspaceStructureName, actor(), usecase.Input{
+		"settings": map[string]any{"ladder": phase},
+	})
+	ladderRefused(t, err, "levels.unknown")
+	if _, err := registry.Invoke(context.Background(), SetContainerStructureName, actor(), usecase.Input{
+		"container_id": hubID.String(), "settings": map[string]any{"ladder": phase},
+	}); err != nil {
+		t.Errorf("the hub's own ladder was refused: %v", err)
+	}
+}

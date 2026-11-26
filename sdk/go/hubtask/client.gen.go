@@ -20888,6 +20888,31 @@ type LabelUpdate struct {
 	Name        *string `json:"name,omitempty"`
 }
 
+// LadderLevel One level of a place's ladder: a level of the workspace (`GET /levels`) and what the ladder says of it here. A write that leaves `children` out takes the level's own children among the ladder's levels; where no level stands alone, the first does.
+type LadderLevel struct {
+	// Board Its entries stand in the columns. Exactly one level of a ladder; of shape TASK.
+	Board *bool `json:"board,omitempty"`
+
+	// Children Level keys of this ladder allowed directly under it; each ranks below it.
+	Children *[]string `json:"children,omitempty"`
+
+	// DoneName What the level's done entries are shown under in this place.
+	DoneName *string `json:"done_name,omitempty"`
+	Key      string  `json:"key"`
+
+	// Name The level's name for this place, counted in code points after trimming.
+	Name *string `json:"name,omitempty"`
+
+	// Nests How many times an entry of it may stand under its own level.
+	Nests *int `json:"nests,omitempty"`
+
+	// Shape Extensible; /meta/capabilities returns the valid values.
+	Shape ItemType `json:"shape"`
+
+	// Standalone An entry of it may stand without a parent.
+	Standalone *bool `json:"standalone,omitempty"`
+}
+
 // LdapDirectory defines model for LdapDirectory.
 type LdapDirectory struct {
 	BindDn       string    `json:"bind_dn"`
@@ -26866,6 +26891,9 @@ type StructureSettings struct {
 
 	// Fields What each item type carries, keyed by type. A type left out carries everything this installation offers it. Completion cannot be left out.
 	Fields *map[string]StructureLevelFields `json:"fields,omitempty"`
+
+	// Ladder The place's ladder in the workspace's rank order: every level it works with and what it says there - the full truth, of which `levels` shows the system levels only. A write sends either `ladder` or the old members `levels`, `fields` and `entry_types`, never both (`structure.ladder_required`); the old members are accepted only while the place works with the system levels alone. A ladder naming a level of the workspace's own needs the option Own levels where it is used (`module.option_off`).
+	Ladder *[]LadderLevel `json:"ladder,omitempty"`
 
 	// Levels The item types offered, top-down. The top level is always among them, and a type only beneath one of its parent types. A name is what a person chose to call the level; it is their content. Without one, a client shows its translated name for the type.
 	Levels *[]StructureLevel `json:"levels,omitempty"`

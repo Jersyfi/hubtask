@@ -43,7 +43,8 @@ func TestThePresetsAnswerEightSettingsEach(t *testing.T) {
 	for _, row := range rows {
 		keys = append(keys, row["key"].(string))
 		settings, _ := row["settings"].(map[string]any)
-		if len(settings) != 8 {
+		// Eight settings, and the levels setting answered a second time as the ladder (C-3).
+		if _, ladder := settings["ladder"]; !ladder || len(settings) != 9 {
 			t.Errorf("%s answers %d settings: %v", row["key"], len(settings), settings)
 		}
 	}

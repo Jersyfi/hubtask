@@ -831,6 +831,7 @@ func run() error {
 	structures := work.StructureResolver{
 		Containers: containers, Structures: postgres.NewStructureRepository(), Profiles: profiles,
 		Presets: presets, Installation: installationPresets,
+		Levels: postgres.NewLevelRepository(), Settings: postgres.SettingRepository{},
 	}
 	starter := work.Starter{
 		Starts: postgres.NewStarterRepository(), Permits: authorizer, Authorizer: authorizer,
@@ -2059,6 +2060,8 @@ func run() error {
 		HLC: hybrid, Text: forms, Floor: schemaLedger, GateMigration: levelsMigration, Options: modules,
 		Settings: postgres.SettingRepository{},
 	}
+	// A structure write's ladder: Own levels and the release gate, as for the levels themselves.
+	ladderGate := work.LadderGate{Options: modules, Floor: schemaLedger, GateMigration: levelsMigration}
 	// The workflows' designer, publish and scheme (UC-FLW-02, UC-FLW-04 check 5, UC-FLW-05).
 	workflowDesk := workflowservice.Desk{
 		Workflows: workflows, Containers: containers, Items: items,
@@ -3523,25 +3526,25 @@ func run() error {
 		work.UpdateContainerPolicies{Writer: containerWriter}.Descriptor(),
 		work.SetContainerStructure{
 			Writer: containerWriter, Structure: structures, Epochs: postgres.NewEpochRepository(),
-			Labels: labels,
+			Labels: labels, Ladders: ladderGate,
 			Flatten: work.StructureFlattener{
 				Placement: placement, Labels: itemLabelWriter, NewLabels: createLabel, Shapes: items, Flat: items,
 			},
 		}.Descriptor(),
 		work.PreviewContainerStructure{
 			Set: work.SetContainerStructure{
-				Writer: containerWriter, Structure: structures, Labels: labels,
+				Writer: containerWriter, Structure: structures, Labels: labels, Ladders: ladderGate,
 			},
 			Shapes: items,
 		}.Descriptor(),
 		work.SetWorkspaceStructure{
 			Structure: structures, Authorizer: authorizer, Changes: changes,
 			Epochs: postgres.NewEpochRepository(), Audit: auditSink, UnitOfWork: unitOfWork,
-			Clock: clockadapter.System{}, HLC: hybrid, Text: forms,
+			Clock: clockadapter.System{}, HLC: hybrid, Text: forms, Ladders: ladderGate,
 		}.Descriptor(),
 		work.PreviewWorkspaceStructure{
 			Set: work.SetWorkspaceStructure{
-				Structure: structures, Authorizer: authorizer, UnitOfWork: unitOfWork, Text: forms,
+				Structure: structures, Authorizer: authorizer, UnitOfWork: unitOfWork, Text: forms, Ladders: ladderGate,
 			},
 			Shapes: items, Reader: authorizer,
 		}.Descriptor(),

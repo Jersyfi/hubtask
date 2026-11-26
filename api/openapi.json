@@ -60633,6 +60633,15 @@
               "$ref": "#/components/schemas/StructureLevel"
             }
           },
+          "ladder": {
+            "type": "array",
+            "description": "The place's ladder in the workspace's rank order: every level it works with and what it says there - the full truth, of which `levels` shows the system levels only. A write sends either `ladder` or the old members `levels`, `fields` and `entry_types`, never both (`structure.ladder_required`); the old members are accepted only while the place works with the system levels alone. A ladder naming a level of the workspace's own needs the option Own levels where it is used (`module.option_off`).\n",
+            "minItems": 1,
+            "maxItems": 8,
+            "items": {
+              "$ref": "#/components/schemas/LadderLevel"
+            }
+          },
           "fields": {
             "type": "object",
             "description": "What each item type carries, keyed by type. A type left out carries everything this installation offers it. Completion cannot be left out.\n",
@@ -60727,6 +60736,65 @@
             "minLength": 1,
             "maxLength": 60,
             "description": "What the level's done entries are shown under, such as \"In the trolley\" - a name a person chose, under the same rule as the level's own. Without one, a client shows its translated name for done entries.\n"
+          }
+        }
+      },
+      "LadderLevel": {
+        "type": "object",
+        "description": "One level of a place's ladder: a level of the workspace (`GET /levels`) and what the ladder says of it here. A write that leaves `children` out takes the level's own children among the ladder's levels; where no level stands alone, the first does.\n",
+        "required": [
+          "key",
+          "shape"
+        ],
+        "properties": {
+          "key": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9_]{0,49}$"
+          },
+          "shape": {
+            "$ref": "#/components/schemas/ItemType"
+          },
+          "name": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "minLength": 1,
+            "maxLength": 60,
+            "description": "The level's name for this place, counted in code points after trimming."
+          },
+          "done_name": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "minLength": 1,
+            "maxLength": 60,
+            "description": "What the level's done entries are shown under in this place."
+          },
+          "children": {
+            "type": "array",
+            "description": "Level keys of this ladder allowed directly under it; each ranks below it.",
+            "maxItems": 8,
+            "uniqueItems": true,
+            "items": {
+              "type": "string",
+              "pattern": "^[a-z][a-z0-9_]{0,49}$"
+            }
+          },
+          "standalone": {
+            "type": "boolean",
+            "description": "An entry of it may stand without a parent."
+          },
+          "nests": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 11,
+            "description": "How many times an entry of it may stand under its own level."
+          },
+          "board": {
+            "type": "boolean",
+            "description": "Its entries stand in the columns. Exactly one level of a ladder; of shape TASK."
           }
         }
       },
