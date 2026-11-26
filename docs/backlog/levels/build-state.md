@@ -53,7 +53,7 @@ Never two full verification runs at once; nothing runs beside `make gate-selftes
 | Stage | State | Commits | Notes |
 |---|---|---|---|
 | S0 Inventory and specification | closed (checkpoint green, review fixed) | `3dc702dc9`, `9dd947db1`, `3f5595f74`, `8bc7ddb8c`, `fb32d5a88`, `0fc0a2249`, `bcd9d57dc`; the review's fixes `99f4b5c24` to `e6fe6bc9b` and this row's commit | "Before" captures skipped by the steering session, because the mockups and the e2e walks carry the comparison; `make gate-docs` and `make check` green; three findings F-1 to F-3 |
-| S1 Server: levels and hierarchy | in progress | | |
+| S1 Server: levels and hierarchy | in progress (handed over) | `3167abadf`, `a1c2b7649`, `3b1ccbf92`, `bc0284822`, `d2d5f1225`, `b7de71c51`, `421998b4e`, `e592ba9ec` and this row's commit | **Done:** migrations 0451-0457 with `db/schema.sql` (and `wi_due_open_idx`) and their migration test; level, `work_item.level`/`part_of_id`, `entry_type.level_key` in backup export/import and the archive record; the release gate (port `CompatibilityFloor`, `db.LevelsMigration`, the migrator's floor for a new installation, `dbtest.Migrate` = `cmd/migrate up` alone, `versioning-release.md` §4); domain D-1, D-2, D-8, D-10, D-11 with table tests; the level repository and `ListLevels`, `CreateLevel`, `ChangeLevel`, `DeleteLevel` through REST, MCP and `hubctl` (contract `/levels`, `/levels/{key}`); the S1 codes of contract §14 in both locales; the walk kind `level` and `case 'level':` in `live.ts`. **Next step, in this order:** (1) the option gate (application §3.2): `module.Option` with *Own levels* (D-13, D-14), `Descriptor.Option`, `usecase.Field.Option`, `placeOf`, closed lookups, the architecture test; then attach `workflows.own_levels` to `CreateLevel`, `DeleteLevel` and to `ChangeLevel` of an own level (today `CreateLevel` and `DeleteLevel` carry only `Module: WORKFLOWS`, `ChangeLevel` no gate); (2) `previewLevelChange` and `levels.rank_breaks_parents` (`CountPartsBrokenByRank`, `ListLadders`); the list's `Cursor`/`Limit` over archived levels; the ETag of the list; `levels.bound` from `structure.max_levels` (the `Registry.Bound` field is wired to nothing yet); (3) D-3, D-4, D-5 (the ladder in `StructureSettings`, C-3), D-6, D-7 (`Hierarchy` with `Ladders.For`, replacing the six `hierarchy()` copies), D-9 (board level), D-12 (roll-up); (4) `changeEntryLevel`, `setEntryPartOf`/`clearEntryPartOf`/`listEntryParts`, `createWorkItem.level`/`part_of_id`, `moveWorkItem.target_level`, bulk, progress, `ClearPartsOfPurged`, the board level in two steps, `moveContainer` `levels.hub_bound`; `createEntryType` refusing a level's key and `level_key`; (5) OData `LevelKey`/`PartOfId`, the configuration document's `levels` section, the doors test, the load seed and the measurements, the documents of the S1 row, the end gates. |
 | S2 Server: views and grouping | open | | |
 | S3 Server: products and options | open | | |
 | S4 Server: the base | open | | also closes F-2 and F-3 (choice 8): a trash with restore for goals, dashboards, sprints, releases and time records by an additive, rolling-safe migration; their history shown from the audit trail of the object where no versions exist |
@@ -128,6 +128,24 @@ Premises of the concept or specification the code proved false, and how the buil
     body has the page's trash and versions; its own settings (audience, moment, confirmation) keep
     no history. Findings F-2 and F-3.
 
+**Stage S1:**
+
+12. *`entry_type_level_fkey` names the level by key alone* (`data.md` §4.4 had
+    `(tenant_id, level_key, level) → level (tenant_id, key, shape)`): the archive's by-key rule
+    (`TestAReferenceByKeyNamesOneRowOfAnEarlierEntity`) admits only a column that picks one row,
+    and `level.shape` alone picks none. The reference is `(tenant_id, level_key) → level
+    (tenant_id, key)`; the type's shape is held by the application, as `work_item.level`'s is.
+    `level_key_shape_uq` is not built.
+13. *The unnamed CHECK `bucket_id IS NULL OR type = 'TASK'` is `work_item_check2`* in the
+    migrated schema, its sibling `work_item_check1` being the dropped root CHECK;
+    `db/schema.sql` names it so, or `TestSchemaReferenceMatchesTheMigrations` fails.
+14. *`InsertSystemLevels` is one statement per row* (`InsertSystemLevel`, three calls in the one
+    transaction): sqlc's analyser refuses the multi-array `unnest` the batch form needs.
+15. *`core/domain/model/work` cannot call `service.OrderKeyBetween`* (`service` imports `work`):
+    `RankOrder.Insert` and `Move` take the key minting as a function (`work.KeyBetween`).
+16. *`cmd/migrate`'s floor step tolerates a migration set without 0344* (the lock-wait test runs a
+    set of its own); it then raises nothing.
+
 ## Choices made
 
 **Stage S0:**
@@ -169,6 +187,19 @@ Premises of the concept or specification the code proved false, and how the buil
    update - for goals, dashboards, sprints, releases and time records, and shows their history
    from the audit trail of the object where no versions exist. F-1 stays a finding, opened as an
    issue when the branch is pushed.
+
+**Stage S1:**
+
+9. *The level use cases live in `core/application/service/level`*, a package of their own: no
+   gate for the read, `WORKFLOWS` for the writes, so neither the workflow package nor `work`.
+10. *A system level's first change writes the workspace's three system rows*, as the first own
+    level does, so the rank is never half implicit.
+11. *`levels.version_conflict`* is the conflict's detail code (the catalogue test wants a
+    namespaced code; contract §2 says `version_conflict`).
+12. *`ListLevels` is any member's* and raises `undeclaredPermissionsAtMost` to 222, with its
+    reason beside the others.
+13. *`ListLevels` without `hub_id` answers the workspace's levels only*; with `hub_id`, that
+    hub's own as well where the caller may read it (contract §2 read so).
 
 ## Reviews
 
