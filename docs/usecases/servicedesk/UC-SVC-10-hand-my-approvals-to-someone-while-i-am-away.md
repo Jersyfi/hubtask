@@ -24,7 +24,6 @@ Mehmet is on leave for two weeks and hands his approvals to Lena from Monday to 
 
 1. A person sets a delegation to somebody from one moment to another of at most a year; to themselves is `approvals.delegate_self`, an end before the start `approvals.delegation_empty`; a new one replaces the earlier one, and they read and end it.
 2. While it is in force the delegate lists and decides the approvals counting the person away; the decision names both, and the person away cannot answer the same level again.
-
 3. A person whose approvals come from a hub that uses Workflows' option *Approvals* and not the Service desk hands them to a delegate as above.
 
 ## Where it ends

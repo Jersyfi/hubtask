@@ -26,7 +26,6 @@ Bert opens the retro board; the cursors of Anna and Carla move across it with th
 2. Whoever may write the board starts a timer every participant sees count down; it pauses, goes on and stops for everyone, and says when the time is up.
 3. Everyone on the board - a reader as well - sees the others' cursors with their names and the list of who is there, and may follow one person's view until they move the board themselves.
 4. A running timer stands as one bar at the top centre of the board, where whoever may write the board adds a minute.
-
 5. Votes and the timer are Whiteboards' option *Sessions*, not in the standard set: where a hub does not use it, the board offers no vote and no timer, and cursors and the list of who is there (check 3) stay.
 
 ## Where it ends

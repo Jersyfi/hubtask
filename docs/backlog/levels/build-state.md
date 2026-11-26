@@ -52,7 +52,7 @@ Never two full verification runs at once; nothing runs beside `make gate-selftes
 
 | Stage | State | Commits | Notes |
 |---|---|---|---|
-| S0 Inventory and specification | done (worker) | `3dc702dc9`, `9dd947db1`, `3f5595f74`, `8bc7ddb8c`, `fb32d5a88`, `0fc0a2249` and this row's commit | "Before" captures not made (not needed, the steering session's word); `make gate-docs` and `make check` green; three findings F-1 to F-3 |
+| S0 Inventory and specification | done (worker) | `3dc702dc9`, `9dd947db1`, `3f5595f74`, `8bc7ddb8c`, `fb32d5a88`, `0fc0a2249`, `bcd9d57dc`; the review's fixes `99f4b5c24` to `e6fe6bc9b` and this row's commit | "Before" captures skipped by the steering session, because the mockups and the e2e walks carry the comparison; `make gate-docs` and `make check` green; three findings F-1 to F-3 |
 | S1 Server: levels and hierarchy | open | | |
 | S2 Server: views and grouping | open | | |
 | S3 Server: products and options | open | | |
@@ -88,7 +88,7 @@ Premises of the concept or specification the code proved false, and how the buil
    description carries the claim; four schema descriptions name the three levels as all there is
    (lines 20941, 33573, 42641, 43953) and are listed instead.
 5. *Line numbers*: `design-system.md:337` is now line 402; the domain model's closed set stands at
-   `domain-model.md:30-32, 85-89, 345-349`; `UC-FLW-01:31` is check 1 at lines 30-31.
+   `domain-model.md:30-32, 85-89, 345-349`.
 6. *The 58 web app files containing `'TASK'`* (`build.md` S0): 58 holds, of which 35 are tests and
    the golden sentences file; 23 are source files, each in the inventory below.
 7. *The chat bot door* (`security-performance.md` §2, "no `presentation/` folder for it"): the door

@@ -37,8 +37,8 @@ instead.
 | 17 | `docs/architecture/user-experience.md:47` | UX-8 "the plain task manager stays whole" | "lists and notes stay whole" |
 | 18 | `docs/design/voice-and-tone.md:72` | "could be about any of five levels" | "any level" |
 | 19 | `docs/design/design-system.md:402` | Breadcrumb "*(five levels, …)*" (the concept read line 337) | the breadcrumb's collapse rule beyond five (S5) |
-| 20 | `docs/usecases/workflow/UC-FLW-01-give-our-work-its-own-types.md:30-31` | check 1 "(task, work package, activity)" | rewritten in S0 |
-| 21 | `docs/usecases/workflow/UC-FLW-01-give-our-work-its-own-types.md:51` | "Types sit on the existing five levels" | rewritten in S0 |
+| 20 | `docs/usecases/workflow/UC-FLW-01-give-our-work-its-own-types.md:31` | check 1 "(task, work package, activity)" | rewritten in S0 |
+| 21 | `docs/usecases/workflow/UC-FLW-01-give-our-work-its-own-types.md:51` | "Types sit on the existing five levels" | rewritten in S0; after it, lines 30-33 and 53-54 |
 | 22 | `docs/usecases/timekeeping/UC-TIM-01-track-my-time-on-what-i-work-on.md:18` | "beside the task manager" | rewritten in S0 |
 | 23 | `docs/adr/ADR-0006-generalized-workitem.md:8-14, 29` | the four levels; "a new level is" configuration | stays as history; superseded in part by ADR-0117 |
 | 24 | `docs/adr/ADR-0027-monorepo-structure.md:14, 74` | "the to-do application" | stays as history |

@@ -28,7 +28,6 @@ After the retro, Emil pins a comment to the sticky note "Deploys take too long" 
 4. Another workspace neither finds nor changes a board's comments, and the comments travel with the board in the workspace's archive and a person's copy of their data.
 5. The whiteboards' home lists the open threads in which someone else names the reader, each with the object it is pinned to, and opens its board at the thread.
 6. A comment written, resolved or taken back appears on every other open client that may read the board without a reload, and is in a device's copy after its next synchronisation.
-
 7. Comments on a board are Whiteboards' option *Comments*, in the standard set: where a hub leaves it out, no pin, thread or comment is offered and a comment written through any door is refused `module.option_off`; the comments are kept and are there again when the option is back.
 
 ## Where it ends
