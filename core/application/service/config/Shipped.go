@@ -146,6 +146,11 @@ func presetTemplate(row map[string]any) (domain.Template, bool) {
 	structure := domain.Section{}
 	settings, _ := row["settings"].(map[string]any)
 	for setting, value := range settings {
+		// The ladder answered beside the levels and the board's mark are no settings: a block of
+		// either is refused when the template is taken (config.key_unknown).
+		if _, err := workmodel.ParseStructureSetting(setting); err != nil {
+			continue
+		}
 		structure[setting] = domain.Block{settingValueField: value}
 	}
 	template := domain.Template{Version: 1, Document: domain.Document{sectionStructure: structure}, CreatedAt: shippedAt}

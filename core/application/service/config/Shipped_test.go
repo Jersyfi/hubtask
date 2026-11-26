@@ -72,3 +72,23 @@ func hasField(err error, code string) bool {
 	}
 	return false
 }
+
+// A preset's template carries a block per setting alone: the ladder answered beside the levels and
+// the board's read-only mark are no settings, and a block of either would be refused
+// config.key_unknown when the template is taken.
+func TestAPresetsTemplateCarriesTheSettingsAlone(t *testing.T) {
+	template, ok := presetTemplate(map[string]any{
+		"origin": "HUBTASK", "key": "LIST",
+		"settings": map[string]any{
+			"completion": "MANUAL", "levels": []any{map[string]any{"type": "TASK"}},
+			"ladder": []any{map[string]any{"key": "task", "shape": "TASK", "board": true}}, "board_placing": false,
+		},
+	})
+	if !ok {
+		t.Fatal("no template")
+	}
+	structure := template.Document[sectionStructure]
+	if len(structure) != 2 || structure["ladder"] != nil || structure["board_placing"] != nil {
+		t.Errorf("the template's structure is %v", structure)
+	}
+}
