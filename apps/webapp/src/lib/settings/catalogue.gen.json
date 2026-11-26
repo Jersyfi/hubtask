@@ -1476,6 +1476,29 @@
       ]
     },
     {
+      "key": "structure.max_ladder",
+      "kind": "COUNT",
+      "levels": [
+        "INSTANCE",
+        "PLAN"
+      ],
+      "lockable": true,
+      "maximum": 8,
+      "may": "TIGHTEN",
+      "minimum": 1,
+      "restrictable": false,
+      "writers": [
+        {
+          "level": "INSTANCE",
+          "permission": "admin:instance"
+        },
+        {
+          "level": "PLAN",
+          "permission": "admin:instance"
+        }
+      ]
+    },
+    {
       "key": "module.workflows",
       "kind": "FLAG",
       "levels": [
