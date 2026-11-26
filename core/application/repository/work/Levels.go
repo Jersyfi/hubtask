@@ -45,4 +45,12 @@ type Levels interface {
 
 	// InLadder reports whether a stored ladder names the level.
 	InLadder(ctx context.Context, key string) (bool, error)
+
+	// Ladders answers every stored ladder of the workspace: its structure's, its containers' and
+	// its presets'.
+	Ladders(ctx context.Context) ([]work.StoredLadder, error)
+
+	// CountPartsBrokenByRank counts the living entries whose parent in another place stands on one
+	// of the pairs of levels.
+	CountPartsBrokenByRank(ctx context.Context, pairs []work.LevelPair) (int, error)
 }

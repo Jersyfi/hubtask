@@ -11,6 +11,25 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+const countPartsBrokenByRank = `-- name: CountPartsBrokenByRank :one
+SELECT count(*)::integer AS broken
+FROM work_item c
+JOIN work_item p ON p.tenant_id = c.tenant_id AND p.id = c.part_of_id
+WHERE c.tenant_id = current_tenant_id() AND c.part_of_id IS NOT NULL AND c.deleted_at IS NULL
+  AND (c.type::text || ':' || coalesce(c.level, '') || '>' || p.type::text || ':' || coalesce(p.level, ''))
+      = ANY($1::text[])
+`
+
+// How many living entries have a parent in another place on a pair of levels a change of rank
+// inverts (levels.rank_breaks_parents). Each pair is bound as `type:level>type:level`, the child's
+// first, an empty level being the shape's system level; never spliced (rule 9).
+func (q *Queries) CountPartsBrokenByRank(ctx context.Context, pairs []string) (int32, error) {
+	row := q.db.QueryRow(ctx, countPartsBrokenByRank, pairs)
+	var broken int32
+	err := row.Scan(&broken)
+	return broken, err
+}
+
 const deleteLevel = `-- name: DeleteLevel :execrows
 DELETE FROM level
 WHERE tenant_id = current_tenant_id() AND key = $1::text AND NOT system
@@ -197,6 +216,42 @@ func (q *Queries) LevelInUse(ctx context.Context, key string) (bool, error) {
 	var in_use bool
 	err := row.Scan(&in_use)
 	return in_use, err
+}
+
+const listLadders = `-- name: ListLadders :many
+SELECT (tn.settings #> '{structure,settings,levels}')::jsonb AS ladder
+FROM tenant tn
+WHERE tn.id = current_tenant_id() AND jsonb_typeof(tn.settings #> '{structure,settings,levels}') = 'array'
+UNION ALL
+SELECT (c.policies #> '{structure,settings,levels}')::jsonb
+FROM container c
+WHERE c.tenant_id = current_tenant_id() AND jsonb_typeof(c.policies #> '{structure,settings,levels}') = 'array'
+UNION ALL
+SELECT (p.settings #> '{levels}')::jsonb
+FROM structure_preset p
+WHERE p.tenant_id = current_tenant_id() AND jsonb_typeof(p.settings #> '{levels}') = 'array'
+`
+
+// Every stored ladder of the workspace - its structure's, each container's and each preset's - for
+// the check of a change of rank (previewLevelChange). Bound by the workspace's containers.
+func (q *Queries) ListLadders(ctx context.Context) ([][]byte, error) {
+	rows, err := q.db.Query(ctx, listLadders)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := [][]byte{}
+	for rows.Next() {
+		var ladder []byte
+		if err := rows.Scan(&ladder); err != nil {
+			return nil, err
+		}
+		items = append(items, ladder)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const listLevels = `-- name: ListLevels :many

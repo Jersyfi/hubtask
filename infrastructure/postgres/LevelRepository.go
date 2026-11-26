@@ -222,6 +222,64 @@ func (r LevelRepository) InLadder(ctx context.Context, key string) (bool, error)
 	return inLadder, nil
 }
 
+// ladderRungDocument is a stored rung as the check of a rank reads it: an old rung names only its
+// shape and stands for the shape's system level.
+type ladderRungDocument struct {
+	Type     string   `json:"type"`
+	Key      string   `json:"key,omitempty"`
+	Children []string `json:"children,omitempty"`
+}
+
+// Ladders answers every stored ladder of the workspace.
+func (r LevelRepository) Ladders(ctx context.Context) ([]work.StoredLadder, error) {
+	queries, err := queriesFrom(ctx)
+	if err != nil {
+		return nil, err
+	}
+	rows, err := queries.ListLadders(ctx)
+	if err != nil {
+		return nil, levelError(err, "reading the stored ladders")
+	}
+	ladders := make([]work.StoredLadder, 0, len(rows))
+	for _, raw := range rows {
+		var rungs []ladderRungDocument
+		if err := json.Unmarshal(raw, &rungs); err != nil {
+			return nil, fmt.Errorf("reading a stored ladder: %w", err)
+		}
+		ladder := work.StoredLadder{Rungs: make([]work.LadderRung, 0, len(rungs))}
+		for _, rung := range rungs {
+			key := rung.Key
+			if key == "" {
+				key = work.SystemLevelKey(work.ItemType(rung.Type))
+			}
+			ladder.Rungs = append(ladder.Rungs, work.LadderRung{Level: key, Children: rung.Children})
+		}
+		ladders = append(ladders, ladder)
+	}
+	return ladders, nil
+}
+
+// CountPartsBrokenByRank counts the living entries whose parent in another place stands on one of
+// the pairs.
+func (r LevelRepository) CountPartsBrokenByRank(ctx context.Context, pairs []work.LevelPair) (int, error) {
+	if len(pairs) == 0 {
+		return 0, nil
+	}
+	queries, err := queriesFrom(ctx)
+	if err != nil {
+		return 0, err
+	}
+	bound := make([]string, 0, len(pairs))
+	for _, pair := range pairs {
+		bound = append(bound, string(pair.ChildShape)+":"+pair.ChildLevel+">"+string(pair.ParentShape)+":"+pair.ParentLevel)
+	}
+	broken, err := queries.CountPartsBrokenByRank(ctx, bound)
+	if err != nil {
+		return 0, levelError(err, "counting the parents a rank would break")
+	}
+	return int(broken), nil
+}
+
 type levelTextColumn struct {
 	Name       string `json:"name,omitempty"`
 	PluralName string `json:"plural_name,omitempty"`

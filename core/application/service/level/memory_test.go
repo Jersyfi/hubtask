@@ -28,10 +28,14 @@ var (
 	lena   = shared.MustParseID("018f0000-0000-7000-8000-0000000000a1")
 )
 
-// memoryLevels is the level store in memory.
+// memoryLevels is the level store in memory, with the ladders and the parents in another place a
+// preview reads.
 type memoryLevels struct {
-	rows  []domain.LevelDefinition
-	inUse map[string]bool
+	rows    []domain.LevelDefinition
+	inUse   map[string]bool
+	ladders []domain.StoredLadder
+	// parts is one pair of levels per entry with a parent in another place.
+	parts []domain.LevelPair
 }
 
 func (m *memoryLevels) List(context.Context) ([]domain.LevelDefinition, error) {
@@ -86,6 +90,20 @@ func (m *memoryLevels) Delete(_ context.Context, key string) error {
 func (m *memoryLevels) InUse(_ context.Context, key string) (bool, error) { return m.inUse[key], nil }
 
 func (m *memoryLevels) InLadder(context.Context, string) (bool, error) { return false, nil }
+
+func (m *memoryLevels) Ladders(context.Context) ([]domain.StoredLadder, error) {
+	return slices.Clone(m.ladders), nil
+}
+
+func (m *memoryLevels) CountPartsBrokenByRank(_ context.Context, pairs []domain.LevelPair) (int, error) {
+	count := 0
+	for _, part := range m.parts {
+		if slices.Contains(pairs, part) {
+			count++
+		}
+	}
+	return count, nil
+}
 
 type allow struct{}
 

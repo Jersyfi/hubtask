@@ -105,3 +105,29 @@ SELECT (
   OR EXISTS (SELECT 1 FROM structure_preset p WHERE p.tenant_id = current_tenant_id()
             AND p.settings #> '{levels}' @> jsonb_build_array(jsonb_build_object('key', sqlc.arg('key')::text)))
 )::boolean AS in_ladder;
+
+-- name: ListLadders :many
+-- Every stored ladder of the workspace - its structure's, each container's and each preset's - for
+-- the check of a change of rank (previewLevelChange). Bound by the workspace's containers.
+SELECT (tn.settings #> '{structure,settings,levels}')::jsonb AS ladder
+FROM tenant tn
+WHERE tn.id = current_tenant_id() AND jsonb_typeof(tn.settings #> '{structure,settings,levels}') = 'array'
+UNION ALL
+SELECT (c.policies #> '{structure,settings,levels}')::jsonb
+FROM container c
+WHERE c.tenant_id = current_tenant_id() AND jsonb_typeof(c.policies #> '{structure,settings,levels}') = 'array'
+UNION ALL
+SELECT (p.settings #> '{levels}')::jsonb
+FROM structure_preset p
+WHERE p.tenant_id = current_tenant_id() AND jsonb_typeof(p.settings #> '{levels}') = 'array';
+
+-- name: CountPartsBrokenByRank :one
+-- How many living entries have a parent in another place on a pair of levels a change of rank
+-- inverts (levels.rank_breaks_parents). Each pair is bound as `type:level>type:level`, the child's
+-- first, an empty level being the shape's system level; never spliced (rule 9).
+SELECT count(*)::integer AS broken
+FROM work_item c
+JOIN work_item p ON p.tenant_id = c.tenant_id AND p.id = c.part_of_id
+WHERE c.tenant_id = current_tenant_id() AND c.part_of_id IS NOT NULL AND c.deleted_at IS NULL
+  AND (c.type::text || ':' || coalesce(c.level, '') || '>' || p.type::text || ':' || coalesce(p.level, ''))
+      = ANY(sqlc.arg('pairs')::text[]);

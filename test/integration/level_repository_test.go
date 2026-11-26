@@ -306,3 +306,80 @@ func hasDetail(err error, code string) bool {
 	refusal := shared.AsError(err)
 	return refusal != nil && refusal.DetailCode == code
 }
+
+// previewLevelChange's two reads against the real boundary (data §8.2): the stored ladders, and
+// the entries whose parent in another place stands on a pair a change of rank inverts - and the
+// workspace next door reads and counts none of them.
+func TestTheLaddersAndThePartsARankBreaksAreTheWorkspacesOwn(t *testing.T) {
+	ctx := context.Background()
+	admin := adminPool(ctx, t)
+	tenantC := shared.MustParseID("01936f2a-7c1e-7000-8000-00000000ab03")
+	hub := shared.MustParseID("01936f2a-7c1e-7000-8000-00000000ac01")
+	epics := shared.MustParseID("01936f2a-7c1e-7000-8000-00000000ac02")
+	stories := shared.MustParseID("01936f2a-7c1e-7000-8000-00000000ac03")
+	epic := shared.MustParseID("01936f2a-7c1e-7000-8000-00000000ac04")
+	story := shared.MustParseID("01936f2a-7c1e-7000-8000-00000000ac05")
+	for _, statement := range []string{
+		`INSERT INTO tenant (id, slug, display_name) VALUES ('` + tenantC.String() + `', 'lv-c', 'Levels C') ON CONFLICT (id) DO NOTHING`,
+		`DELETE FROM work_item WHERE tenant_id = '` + tenantC.String() + `'`,
+		`DELETE FROM container WHERE tenant_id = '` + tenantC.String() + `'`,
+		`DELETE FROM level WHERE tenant_id = '` + tenantC.String() + `'`,
+	} {
+		if _, err := admin.Exec(ctx, statement); err != nil {
+			t.Fatalf("seeding: %v", err)
+		}
+	}
+	registry := levelRegistry(t, floorAt(true))
+	actor := appshared.ActorContext{Kind: appshared.ActorUser, TenantID: tenantC, AccountID: tenantC, Scopes: []string{"items:read", "workspace:manage"}}
+	for i, key := range []string{"epic", "story"} {
+		if _, err := (levelservice.CreateLevel{Registry: registry}).Execute(ctx, actor, levelservice.CreateLevelCommand{
+			Key: key, Shape: domain.ItemTask, Name: key, Icon: "layers", Position: i,
+		}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	ladder := `{"structure": {"settings": {"levels": [{"type": "TASK", "key": "epic", "children": ["story"]}, {"type": "TASK"}]}}}`
+	for i, step := range []struct {
+		sql  string
+		args []any
+	}{
+		{`INSERT INTO container (id, tenant_id, type, parent_id, name, order_key, created_by, policies)
+		    VALUES ($2, $1, 'HUB', NULL, 'Hub', 'a', $1, $5::jsonb), ($3, $1, 'COLLECTION', $2, 'Epics', 'a', $1, '{}'::jsonb),
+		           ($4, $1, 'COLLECTION', $2, 'Stories', 'b', $1, '{}'::jsonb)`, []any{tenantC, hub, epics, stories, ladder}},
+		{`INSERT INTO work_item (id, tenant_id, collection_id, type, level, parent_id, path, depth, title, order_key, created_by)
+		    VALUES ($3, $1, $2, 'TASK', 'epic', NULL, $4, 0, 'An epic', 'a', $1)`, []any{tenantC, epics, epic, "/" + epic.String() + "/"}},
+		{`INSERT INTO work_item (id, tenant_id, collection_id, type, level, parent_id, part_of_id, path, depth, title, order_key, created_by)
+		    VALUES ($3, $1, $2, 'TASK', 'story', NULL, $4, $5, 0, 'A story', 'a', $1)`, []any{tenantC, stories, story, epic, "/" + story.String() + "/"}},
+	} {
+		if _, err := admin.Exec(ctx, step.sql, step.args...); err != nil {
+			t.Fatalf("seeding step %d: %v", i, err)
+		}
+	}
+	storyUnderEpic := domain.LevelPair{ChildShape: domain.ItemTask, ChildLevel: "story", ParentShape: domain.ItemTask, ParentLevel: "epic"}
+	taskUnderEpic := domain.LevelPair{ChildShape: domain.ItemTask, ChildLevel: "", ParentShape: domain.ItemTask, ParentLevel: "epic"}
+	levels := registry.Levels
+	inTenant(t, registry.UnitOfWork, tenantC, func(ctx context.Context) error {
+		ladders, err := levels.Ladders(ctx)
+		if err != nil || len(ladders) != 1 || len(ladders[0].Rungs) != 2 ||
+			ladders[0].Rungs[0].Level != "epic" || ladders[0].Rungs[0].Children[0] != "story" || ladders[0].Rungs[1].Level != "task" {
+			t.Errorf("ListLadders: %+v, %v", ladders, err)
+		}
+		if broken, err := levels.CountPartsBrokenByRank(ctx, []domain.LevelPair{storyUnderEpic}); err != nil || broken != 1 {
+			t.Errorf("CountPartsBrokenByRank, the story under the epic: %d, %v", broken, err)
+		}
+		if broken, err := levels.CountPartsBrokenByRank(ctx, []domain.LevelPair{taskUnderEpic}); err != nil || broken != 0 {
+			t.Errorf("CountPartsBrokenByRank, another pair: %d, %v", broken, err)
+		}
+		return nil
+	})
+	seedLevelTenants(ctx, t, admin)
+	inTenant(t, registry.UnitOfWork, lvTenantB, func(ctx context.Context) error {
+		if ladders, err := levels.Ladders(ctx); err != nil || len(ladders) != 0 {
+			t.Errorf("ListLadders: B reads C's ladders %+v, %v", ladders, err)
+		}
+		if broken, err := levels.CountPartsBrokenByRank(ctx, []domain.LevelPair{storyUnderEpic}); err != nil || broken != 0 {
+			t.Errorf("CountPartsBrokenByRank: B counts C's parts: %d, %v", broken, err)
+		}
+		return nil
+	})
+}
