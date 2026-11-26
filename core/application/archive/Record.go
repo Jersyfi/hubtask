@@ -439,6 +439,14 @@ var entities = []Entity{
 		Unique:     []UniqueField{{Field: "key", Rule: UniqueSkip, Within: []string{"collection_id"}}},
 		References: []Reference{{Field: "collection_id", Table: "container"}},
 	},
+	// The workspace's levels (migration 0451), before the entry types and entries that name them by
+	// key. Whole, as entry types: a level in use is archived, never deleted. A duplicate skips a key
+	// the workspace already holds - the system rows among them - and its entries then name that one.
+	{
+		Name: "levels", Table: "level", Whole: true, Later: true, Unmarked: true, Keys: []string{"id"}, Duplicable: true,
+		Unique:     []UniqueField{{Field: "key", Rule: UniqueSkip}},
+		References: []Reference{{Field: "hub_id", Table: "container"}},
+	},
 	// The workspace's own entry types (migration 0216), before the entries that name them by key.
 	// Whole: a type is deleted only while no entry carries it, and leaves no marker. A duplicate
 	// skips a key the workspace already holds, and its entries then name that type.
@@ -450,14 +458,21 @@ var entities = []Entity{
 		// A hub's own type (migration 0324) follows its hub; `copied_from` is a key kept as a
 		// word, not a reference (it outlives its source).
 		References: []Reference{{Field: "hub_id", Table: "container"}},
+		ByKey:      []KeyReference{{Field: "level_key", Table: "level", Key: "key"}},
 	},
 	{
 		Name: "work_items", Table: "work_item", Keys: []string{"id"}, Duplicable: true,
 		Unique: []UniqueField{{Field: "calendar_uid", Rule: UniqueClear}},
-		ByKey:  []KeyReference{{Field: "entry_type", Table: "entry_type", Key: "key"}},
+		ByKey: []KeyReference{
+			{Field: "entry_type", Table: "entry_type", Key: "key"},
+			{Field: "level", Table: "level", Key: "key"},
+		},
 		References: []Reference{
 			{Field: "collection_id", Table: "container"},
 			{Field: "parent_id", Table: "work_item"},
+			// The parent in another place (UC-WRK-48): a duplicate whose parent did not come along
+			// clears it.
+			{Field: "part_of_id", Table: "work_item", Clearable: true},
 			{Field: "bucket_id", Table: "bucket"},
 			{Field: "assignee_id", Table: "account"},
 			{Field: "cover_media_id", Table: "media_object", Clearable: true},

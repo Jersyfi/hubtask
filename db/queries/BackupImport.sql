@@ -629,7 +629,9 @@ INSERT INTO work_item (
   completion_count,
   number,
   entry_type,
-  status
+  status,
+  level,
+  part_of_id
 )
 SELECT
   r.id,
@@ -680,7 +682,11 @@ SELECT
   -- An archive written before migration 0216 carries none: the level's system type.
   r.entry_type,
   -- An archive written before migration 0223 carries none: no workflow ran.
-  r.status
+  r.status,
+  -- An archive written before migration 0451 carries neither: the system level of the shape, and
+  -- no parent in another place.
+  r.level,
+  r.part_of_id
 FROM jsonb_populate_record(
   NULL::work_item,
   sqlc.arg('payload')::jsonb || jsonb_build_object('tenant_id', current_tenant_id())
@@ -728,7 +734,9 @@ ON CONFLICT (id) DO UPDATE SET
   completion_count = EXCLUDED.completion_count,
   number = EXCLUDED.number,
   entry_type = EXCLUDED.entry_type,
-  status = EXCLUDED.status
+  status = EXCLUDED.status,
+  level = EXCLUDED.level,
+  part_of_id = EXCLUDED.part_of_id
 WHERE sqlc.arg('overwrite')::boolean;
 
 -- name: ImportWorkItemSideRows :exec
@@ -2005,11 +2013,45 @@ SELECT EXISTS (SELECT 1 FROM setting_value WHERE id = (sqlc.arg('payload')::json
 -- name: ClearSettingValue :execrows
 DELETE FROM setting_value;
 
+-- name: ImportLevel :execrows
+INSERT INTO level (
+  id, tenant_id, hub_id, key, system, shape, name, plural_name, translations, icon, rank_key,
+  children, standalone, nests, board, archived_at, created_at, updated_at, version
+)
+SELECT
+  r.id, r.tenant_id, r.hub_id, r.key, r.system, r.shape, r.name, r.plural_name, r.translations,
+  r.icon, r.rank_key, r.children, r.standalone, r.nests, r.board, r.archived_at, r.created_at,
+  r.updated_at, r.version
+FROM jsonb_populate_record(
+  NULL::level,
+  sqlc.arg('payload')::jsonb || jsonb_build_object('tenant_id', current_tenant_id())
+) r
+ON CONFLICT (id) DO UPDATE SET
+  name = EXCLUDED.name,
+  plural_name = EXCLUDED.plural_name,
+  translations = EXCLUDED.translations,
+  icon = EXCLUDED.icon,
+  rank_key = EXCLUDED.rank_key,
+  children = EXCLUDED.children,
+  standalone = EXCLUDED.standalone,
+  nests = EXCLUDED.nests,
+  board = EXCLUDED.board,
+  archived_at = EXCLUDED.archived_at,
+  updated_at = EXCLUDED.updated_at,
+  version = EXCLUDED.version
+WHERE sqlc.arg('overwrite')::boolean;
+
+-- name: HoldsLevel :one
+SELECT EXISTS (SELECT 1 FROM level WHERE id = (sqlc.arg('payload')::jsonb->>'id')::uuid) AS held;
+
+-- name: ClearLevel :execrows
+DELETE FROM level;
+
 -- name: ImportEntryType :execrows
 INSERT INTO entry_type (
   id, tenant_id, key, level, system, name, icon, color_token, completable, workflow, record,
   schedulable, estimable, allowed_children, form, position, archived_at, created_at, updated_at, version,
-  description, translations, hub_id, copied_from
+  description, translations, hub_id, copied_from, level_key
 )
 SELECT
   -- An archive from before 0221 carries no form, one from before 0318 no texts, one from before
@@ -2018,7 +2060,9 @@ SELECT
   r.workflow, r.record, r.schedulable, r.estimable, r.allowed_children, COALESCE(r.form, '{}'::jsonb),
   r.position, r.archived_at,
   r.created_at, r.updated_at, r.version,
-  COALESCE(r.description, ''), COALESCE(r.translations, '{}'::jsonb), r.hub_id, r.copied_from
+  COALESCE(r.description, ''), COALESCE(r.translations, '{}'::jsonb), r.hub_id, r.copied_from,
+  -- An archive from before 0452 carries no level: every level of the type's shape.
+  r.level_key
 FROM jsonb_populate_record(
   NULL::entry_type,
   sqlc.arg('payload')::jsonb || jsonb_build_object('tenant_id', current_tenant_id())
@@ -2041,7 +2085,8 @@ ON CONFLICT (id) DO UPDATE SET
   updated_at = EXCLUDED.updated_at,
   version = EXCLUDED.version,
   hub_id = EXCLUDED.hub_id,
-  copied_from = EXCLUDED.copied_from
+  copied_from = EXCLUDED.copied_from,
+  level_key = EXCLUDED.level_key
 WHERE sqlc.arg('overwrite')::boolean;
 
 -- name: HoldsEntryType :one
