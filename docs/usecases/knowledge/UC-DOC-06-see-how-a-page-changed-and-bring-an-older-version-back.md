@@ -14,7 +14,7 @@ checked_by: [core/domain/model/knowledge/Page_test.go, core/application/service/
 
 ## Goal
 
-Every page keeps its history - a note in a hub without the Wiki as well -, a person compares two of its versions and brings an older one back without losing anything written since.
+Every page keeps its history, a person compares two of its versions and brings an older one back without losing anything written since.
 
 ## Story
 
