@@ -644,7 +644,8 @@ func (h ListMyRunningSprints) Execute(ctx context.Context, actor appshared.Actor
 // Descriptor is the catalogue entry.
 func (h ListMyRunningSprints) Descriptor() usecase.Descriptor {
 	return descriptor(usecase.Descriptor{
-		Name: ListMyRunningSprintsName,
+		Name:              ListMyRunningSprintsName,
+		JudgedAtWorkspace: "a person's own running sprints, across hubs.",
 		Summary: "Lists the running sprints anywhere in the workspace that hold an entry assigned to the caller, the " +
 			"soonest to end first, at most 20, each with its hub and how many of the caller's entries it holds.",
 		SideEffects: "None. Reads only.",

@@ -270,7 +270,8 @@ func (h ChangePageComment) Execute(ctx context.Context, actor appshared.ActorCon
 // Descriptor is the catalogue entry.
 func (h ChangePageComment) Descriptor() usecase.Descriptor {
 	return descriptor(usecase.Descriptor{
-		Name: ChangePageCommentName, Permission: service.PermissionWriteItems,
+		Name:              ChangePageCommentName,
+		JudgedAtWorkspace: "names a comment, which the gate does not locate: judged at the workspace.", Permission: service.PermissionWriteItems,
 		Summary: "Rewrites a page comment's words - its author only (pages.comment_not_own) - or resolves " +
 			"or reopens its thread, which whoever may write the page may do. Only a thread's first " +
 			"comment resolves.",
@@ -307,7 +308,8 @@ type DeletePageComment struct{ Space Space }
 func (h DeletePageComment) Descriptor() usecase.Descriptor {
 	change := ChangePageComment(h)
 	return descriptor(usecase.Descriptor{
-		Name: DeletePageCommentName, Permission: service.PermissionWriteItems,
+		Name:              DeletePageCommentName,
+		JudgedAtWorkspace: "names a comment, which the gate does not locate: judged at the workspace.", Permission: service.PermissionWriteItems,
 		Summary:     "Takes one's own page comment back. Its place in the thread stays, its words go.",
 		SideEffects: "Clears the comment's words and writes an audit entry.",
 		TokenScope:  pagesWrite,

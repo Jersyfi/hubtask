@@ -548,8 +548,9 @@ func (h DeleteLevel) Execute(ctx context.Context, actor appshared.ActorContext, 
 // Descriptor is the catalogue entry.
 func (h DeleteLevel) Descriptor() usecase.Descriptor {
 	return usecase.Descriptor{
-		Permission: service.PermissionStructure,
-		Name:       DeleteLevelName,
+		Permission:        service.PermissionStructure,
+		Name:              DeleteLevelName,
+		JudgedAtWorkspace: "names a level by its key, which the gate does not locate: judged at the workspace.",
 		Summary: "Deletes a level of the workspace's own that no entry (trashed ones included), entry " +
 			"type, ladder or saved view names; one in use is refused levels.in_use and is archived " +
 			"instead. The system levels are never deleted.",

@@ -52,7 +52,8 @@ type ListGoalPeriods struct{ Steward Steward }
 // Descriptor is the catalogue entry.
 func (h ListGoalPeriods) Descriptor() usecase.Descriptor {
 	return descriptor(usecase.Descriptor{
-		Name: ListGoalPeriodsName, Permission: service.PermissionRead, ReadOnly: true,
+		Name:              ListGoalPeriodsName,
+		JudgedAtWorkspace: "the workspace's goal periods.", Permission: service.PermissionRead, ReadOnly: true,
 		Summary:     "The workspace's goal periods - quarters, years - the latest first, open and closed.",
 		SideEffects: "None. Reads only.", TokenScope: itemsRead,
 		Audit: usecase.AuditDeclaration{Action: PeriodsReadAction},
@@ -85,7 +86,8 @@ type DefineGoalPeriod struct{ Steward Steward }
 // Descriptor is the catalogue entry.
 func (h DefineGoalPeriod) Descriptor() usecase.Descriptor {
 	return descriptor(usecase.Descriptor{
-		Name: DefineGoalPeriodName, Permission: service.PermissionStructure,
+		Name:              DefineGoalPeriodName,
+		JudgedAtWorkspace: "the workspace's goal periods.", Permission: service.PermissionStructure,
 		Summary: "Creates a goal period with a name and its first and last day, or - with period_id and " +
 			"the version read - changes an open one. At most two years long. Needs STRUCTURE at the workspace.",
 		SideEffects: "Writes the period and an audit entry.", TokenScope: itemsWrite,
@@ -166,7 +168,8 @@ type CloseGoalPeriod struct{ Steward Steward }
 // Descriptor is the catalogue entry.
 func (h CloseGoalPeriod) Descriptor() usecase.Descriptor {
 	return descriptor(usecase.Descriptor{
-		Name: CloseGoalPeriodName, Permission: service.PermissionStructure,
+		Name:              CloseGoalPeriodName,
+		JudgedAtWorkspace: "the workspace's goal periods.", Permission: service.PermissionStructure,
 		Summary: "Closes an open goal period and grades each of its goals 0 to 1: the grade given per " +
 			"goal, else the goal's progress. Needs STRUCTURE at the workspace.",
 		SideEffects: "Closes the period, grades its goals and writes an audit entry.", TokenScope: itemsWrite,

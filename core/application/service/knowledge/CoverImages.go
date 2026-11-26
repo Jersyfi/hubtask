@@ -77,7 +77,8 @@ type ReadCoverImagesPolicy struct{ Space Space }
 // Descriptor is the catalogue entry.
 func (h ReadCoverImagesPolicy) Descriptor() usecase.Descriptor {
 	return descriptor(usecase.Descriptor{
-		Name: ReadCoverImagesPolicyName, Permission: service.PermissionManageMembers,
+		Name:              ReadCoverImagesPolicyName,
+		JudgedAtWorkspace: "the workspace's policy.", Permission: service.PermissionManageMembers,
 		Summary: "Answers which image library the workspace offers as a page cover's fourth " +
 			"source, the level that decided it and the level that locked it.",
 		SideEffects: "None. Reads only.",
@@ -145,7 +146,8 @@ func (h SetCoverImagesPolicy) Execute(ctx context.Context, actor appshared.Actor
 // Descriptor is the catalogue entry.
 func (h SetCoverImagesPolicy) Descriptor() usecase.Descriptor {
 	return descriptor(usecase.Descriptor{
-		Name: SetCoverImagesPolicyName, Permission: service.PermissionManageMembers,
+		Name:              SetCoverImagesPolicyName,
+		JudgedAtWorkspace: "the workspace's policy.", Permission: service.PermissionManageMembers,
 		Summary: "Chooses the image library a page's cover may take a picture from, or none. Off " +
 			"by default, since every search leaves the installation; the installation or the plan " +
 			"may lock it.",

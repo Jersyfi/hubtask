@@ -142,7 +142,8 @@ func (d FormDesk) check(ctx context.Context, form domain.Form) error {
 // Descriptor is the catalogue entry.
 func (h SetEntryTypeForm) Descriptor() usecase.Descriptor {
 	return usecase.Descriptor{
-		Name: SetEntryTypeFormName,
+		Name:              SetEntryTypeFormName,
+		JudgedAtWorkspace: "names an entry type by its key, which the gate does not locate: judged at the workspace.",
 		// What authorizeWrite asks, as every write of the registry does.
 		Permission: service.PermissionStructure,
 		Summary: "Sets an entry type's form: its sections, its fields in order with required, read-only " +

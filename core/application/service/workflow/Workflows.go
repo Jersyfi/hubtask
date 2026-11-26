@@ -635,9 +635,16 @@ func workflowDescriptor(name, summary, sideEffects, scope string, readOnly bool,
 	if name == ListWorkflowsName {
 		permission = ""
 	}
+	judged := ""
+	switch name {
+	case ListWorkflowsName:
+		judged = "the workspace's workflows, read across its hubs."
+	case SaveWorkflowDraftName, PreviewWorkflowPublishName, PublishWorkflowName, DeleteWorkflowName:
+		judged = "names a workflow by its key, which the gate does not locate: judged at the workspace."
+	}
 	return usecase.Descriptor{
 		Name: name, Summary: summary, SideEffects: sideEffects, TokenScope: scope, ReadOnly: readOnly,
-		Module: module.Workflows, Input: input, Permission: permission,
+		Module: module.Workflows, Input: input, Permission: permission, JudgedAtWorkspace: judged,
 		Audit: usecase.AuditDeclaration{
 			Action: action, TargetType: WorkflowTarget, Severity: audit.SeverityInfo, Required: !readOnly,
 		},

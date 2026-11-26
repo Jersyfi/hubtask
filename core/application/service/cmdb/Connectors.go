@@ -338,7 +338,8 @@ type SetCiConnectorCredential struct{ Connectors Connectors }
 // Descriptor is the catalogue entry.
 func (h SetCiConnectorCredential) Descriptor() usecase.Descriptor {
 	return descriptor(usecase.Descriptor{
-		Name: SetCiConnectorCredentialName, Permission: service.PermissionStructure,
+		Name:              SetCiConnectorCredentialName,
+		JudgedAtWorkspace: "names a connector, which the gate does not locate: judged at the workspace.", Permission: service.PermissionStructure,
 		Summary: "Sets a connector's credential, sealed at rest and never answered again: for a pull, the secret " +
 			"the program gave (a GLPI or Graph client secret, a NetBox or Hetzner token, an OpenStack application " +
 			"credential's secret). For an alert intake Hubtask draws the secret itself and answers it once: the " +
@@ -417,7 +418,8 @@ type RunCiConnector struct{ Connectors Connectors }
 // Descriptor is the catalogue entry.
 func (h RunCiConnector) Descriptor() usecase.Descriptor {
 	return descriptor(usecase.Descriptor{
-		Name: RunCiConnectorName, Permission: service.PermissionWriteItems,
+		Name:              RunCiConnectorName,
+		JudgedAtWorkspace: "names a connector, which the gate does not locate: judged at the workspace.", Permission: service.PermissionWriteItems,
 		Summary: "Pulls a connector's source now: page by page from where its last run ended - or from the " +
 			"beginning when a full walk is asked - each page through the one reconciliation as the connector's " +
 			"source, up to 50 pages, the rest at its next run. A dry run fetches the first page and answers what " +

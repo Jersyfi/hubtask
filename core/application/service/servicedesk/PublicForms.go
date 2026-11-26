@@ -144,7 +144,8 @@ type ReadPublicFormsPolicy struct{ Forms PublicForms }
 // Descriptor is the catalogue entry.
 func (h ReadPublicFormsPolicy) Descriptor() usecase.Descriptor {
 	return descriptor(usecase.Descriptor{
-		Name: ReadPublicFormsPolicyName, Permission: service.PermissionManageMembers,
+		Name:              ReadPublicFormsPolicyName,
+		JudgedAtWorkspace: "the workspace's policy.", Permission: service.PermissionManageMembers,
 		Summary: "Answers whether the workspace lets a collection take requests through a public " +
 			"form without signing in, the level that decided it and the level that locked it.",
 		SideEffects: "None. Reads only.",
@@ -213,7 +214,8 @@ func (h SetPublicFormsPolicy) Execute(ctx context.Context, actor appshared.Actor
 // Descriptor is the catalogue entry.
 func (h SetPublicFormsPolicy) Descriptor() usecase.Descriptor {
 	return descriptor(usecase.Descriptor{
-		Name: SetPublicFormsPolicyName, Permission: service.PermissionManageMembers,
+		Name:              SetPublicFormsPolicyName,
+		JudgedAtWorkspace: "the workspace's policy.", Permission: service.PermissionManageMembers,
 		Summary: "Switches whether a collection of the workspace may take requests through a public " +
 			"form without signing in. Off by default; the installation or the plan may lock it. " +
 			"Switched off, every public form stops answering until it is switched on again.",

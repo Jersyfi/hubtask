@@ -241,7 +241,8 @@ type ReadCiRun struct{ Inventory Inventory }
 // Descriptor is the catalogue entry.
 func (h ReadCiRun) Descriptor() usecase.Descriptor {
 	return descriptor(usecase.Descriptor{
-		Name: ReadCiRunName, Permission: service.PermissionRead,
+		Name:              ReadCiRunName,
+		JudgedAtWorkspace: "names a discovery run, which the gate does not locate: judged at the workspace.", Permission: service.PermissionRead,
 		Summary: "Reads one reconciliation run with its explanation: for every item, the outcome, the object, the " +
 			"identifier rule that matched, the attributes taken and those kept and by which source, the " +
 			"candidates of a duplicate and the reason of a hold or refusal - by attribute name, never value.",
@@ -324,7 +325,8 @@ type DismissCiHold struct{ Inventory Inventory }
 // Descriptor is the catalogue entry.
 func (h DismissCiHold) Descriptor() usecase.Descriptor {
 	return descriptor(usecase.Descriptor{
-		Name: DismissCiHoldName, Permission: service.PermissionWriteItems,
+		Name:              DismissCiHoldName,
+		JudgedAtWorkspace: "names a hold, which the gate does not locate: judged at the workspace.", Permission: service.PermissionWriteItems,
 		Summary: "Closes an item the reconciliation held - after a person made its object by hand, or because it " +
 			"is not one. The hold stays on record with who closed it.",
 		SideEffects: "Closes the hold and writes an audit entry.", TokenScope: cisWrite,
@@ -411,7 +413,8 @@ type ResolveCiDuplicate struct{ Inventory Inventory }
 // Descriptor is the catalogue entry.
 func (h ResolveCiDuplicate) Descriptor() usecase.Descriptor {
 	return descriptor(usecase.Descriptor{
-		Name: ResolveCiDuplicateName, Permission: service.PermissionWriteItems,
+		Name:              ResolveCiDuplicateName,
+		JudgedAtWorkspace: "names a duplicate, which the gate does not locate: judged at the workspace.", Permission: service.PermissionWriteItems,
 		Summary: "Resolves an open duplicate. With a survivor, every other object of it is merged in: the survivor " +
 			"keeps its identity and values and takes the attributes it lacks, the others' source keys and " +
 			"relations; each other object is retired as merged into it and kept, never deleted. Without one, the " +

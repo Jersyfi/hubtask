@@ -103,7 +103,8 @@ type ReadPublicRoadmapsPolicy struct{ Steward Steward }
 // Descriptor is the catalogue entry.
 func (h ReadPublicRoadmapsPolicy) Descriptor() usecase.Descriptor {
 	return descriptor(usecase.Descriptor{
-		Name: ReadPublicRoadmapsPolicyName, Permission: service.PermissionManageMembers, ReadOnly: true,
+		Name:              ReadPublicRoadmapsPolicyName,
+		JudgedAtWorkspace: "the workspace's policy.", Permission: service.PermissionManageMembers, ReadOnly: true,
 		Summary: "Answers whether the workspace lets a portfolio's roadmap be opened by a public link " +
 			"without signing in, the level that decided it and the level that locked it.",
 		SideEffects: "None. Reads only.", TokenScope: itemsRead,
@@ -169,7 +170,8 @@ func (h SetPublicRoadmapsPolicy) Execute(ctx context.Context, actor appshared.Ac
 // Descriptor is the catalogue entry.
 func (h SetPublicRoadmapsPolicy) Descriptor() usecase.Descriptor {
 	return descriptor(usecase.Descriptor{
-		Name: SetPublicRoadmapsPolicyName, Permission: service.PermissionManageMembers,
+		Name:              SetPublicRoadmapsPolicyName,
+		JudgedAtWorkspace: "the workspace's policy.", Permission: service.PermissionManageMembers,
 		Summary: "Switches whether a portfolio's roadmap may be opened by a public link without signing " +
 			"in. Off by default; the installation or the plan may lock it. Switched off, every roadmap " +
 			"link stops answering until it is switched on again.",
@@ -201,7 +203,8 @@ type ReadPortfolioPublicLink struct{ Steward Steward }
 // Descriptor is the catalogue entry.
 func (h ReadPortfolioPublicLink) Descriptor() usecase.Descriptor {
 	return descriptor(usecase.Descriptor{
-		Name: ReadPortfolioPublicLinkName, Permission: service.PermissionManageMembers, ReadOnly: true,
+		Name:              ReadPortfolioPublicLinkName,
+		JudgedAtWorkspace: "names a portfolio, which the gate does not locate: judged at the workspace.", Permission: service.PermissionManageMembers, ReadOnly: true,
 		Summary:     "Answers a portfolio roadmap's public link - who made it and when, never its token - or none.",
 		SideEffects: "None. Reads only.", TokenScope: itemsRead,
 		Input: []usecase.Field{{Name: "portfolio_id", Kind: usecase.KindID, Required: true, Description: "The portfolio."}},
@@ -291,7 +294,8 @@ func (h CreatePortfolioPublicLink) Execute(ctx context.Context, actor appshared.
 // Descriptor is the catalogue entry.
 func (h CreatePortfolioPublicLink) Descriptor() usecase.Descriptor {
 	return descriptor(usecase.Descriptor{
-		Name: CreatePortfolioPublicLinkName, Permission: service.PermissionManageMembers,
+		Name:              CreatePortfolioPublicLinkName,
+		JudgedAtWorkspace: "names a portfolio, which the gate does not locate: judged at the workspace.", Permission: service.PermissionManageMembers,
 		Summary: "Makes a portfolio roadmap's public link and answers its token, once: whoever holds it " +
 			"reads the roadmap without signing in, read-only. A new link replaces the previous one. Only " +
 			"where the workspace allows public roadmaps. The link reads as the person who made it: it " +
@@ -343,7 +347,8 @@ func (h DeletePortfolioPublicLink) Execute(ctx context.Context, actor appshared.
 // Descriptor is the catalogue entry.
 func (h DeletePortfolioPublicLink) Descriptor() usecase.Descriptor {
 	return descriptor(usecase.Descriptor{
-		Name: DeletePortfolioPublicLinkName, Permission: service.PermissionManageMembers,
+		Name:              DeletePortfolioPublicLinkName,
+		JudgedAtWorkspace: "names a portfolio, which the gate does not locate: judged at the workspace.", Permission: service.PermissionManageMembers,
 		Summary:     "Takes a portfolio roadmap's public link away; it answers nothing from then on.",
 		SideEffects: "Removes the link and writes an audit entry.", TokenScope: itemsWrite, Destructive: true,
 		Input: []usecase.Field{{Name: "portfolio_id", Kind: usecase.KindID, Required: true, Description: "The portfolio."}},

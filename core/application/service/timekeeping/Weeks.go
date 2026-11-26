@@ -158,7 +158,8 @@ func weekInput() []usecase.Field {
 // Descriptor is the catalogue entry.
 func (h ReadTimesheet) Descriptor() usecase.Descriptor {
 	return descriptor(usecase.Descriptor{
-		Name: ReadTimesheetName,
+		Name:              ReadTimesheetName,
+		JudgedAtWorkspace: "a person's week of time, across hubs.",
 		Summary: "Answers a week from Monday: its state, its records, each day's minutes and whether the day is " +
 			"locked. The caller's own, or another person's for whoever approves time at every place the week's " +
 			"entries lie in; where the workspace shows only sums, another person's week only while it is handed in.",
@@ -239,7 +240,8 @@ func (h CopyTimesheetWeek) Execute(ctx context.Context, actor appshared.ActorCon
 // Descriptor is the catalogue entry.
 func (h CopyTimesheetWeek) Descriptor() usecase.Descriptor {
 	return descriptor(usecase.Descriptor{
-		Name: CopyTimesheetWeekName,
+		Name:              CopyTimesheetWeekName,
+		JudgedAtWorkspace: "a person's week of time, across hubs.",
 		Summary: "Copies the caller's records of the week before into an open week, each to the same weekday, " +
 			"leaving out corrections and days in the locked period. Answers how many were copied.",
 		SideEffects: "Writes the copies and an audit entry.",
@@ -314,7 +316,8 @@ func (h SubmitTimesheet) Execute(ctx context.Context, actor appshared.ActorConte
 // Descriptor is the catalogue entry.
 func (h SubmitTimesheet) Descriptor() usecase.Descriptor {
 	return descriptor(usecase.Descriptor{
-		Name: SubmitTimesheetName,
+		Name:              SubmitTimesheetName,
+		JudgedAtWorkspace: "a person's week of time, across hubs.",
 		Summary: "Hands the caller's week in for approval with its total; an empty week is refused " +
 			"(timesheets.empty). Its records then no longer change until it is sent back or taken back.",
 		SideEffects: "Writes the week's state and an audit entry.",
@@ -365,12 +368,13 @@ func (h WithdrawTimesheet) Execute(ctx context.Context, actor appshared.ActorCon
 // Descriptor is the catalogue entry.
 func (h WithdrawTimesheet) Descriptor() usecase.Descriptor {
 	return descriptor(usecase.Descriptor{
-		Name:        WithdrawTimesheetName,
-		Summary:     "Takes the caller's handed-in week back before anybody decided; it is open again.",
-		SideEffects: "Writes the week's state and an audit entry.",
-		TokenScope:  itemsWrite,
-		Input:       weekInput(),
-		Audit:       usecase.AuditDeclaration{Action: SheetWithdrawnAction},
+		Name:              WithdrawTimesheetName,
+		JudgedAtWorkspace: "a person's week of time, across hubs.",
+		Summary:           "Takes the caller's handed-in week back before anybody decided; it is open again.",
+		SideEffects:       "Writes the week's state and an audit entry.",
+		TokenScope:        itemsWrite,
+		Input:             weekInput(),
+		Audit:             usecase.AuditDeclaration{Action: SheetWithdrawnAction},
 		Handler: usecase.HandlerFunc(func(ctx context.Context, actor appshared.ActorContext, in usecase.Input) (usecase.Output, error) {
 			day, err := dayField(in, "week", true)
 			if err != nil {
@@ -462,7 +466,8 @@ func (h ApproveTimesheet) Execute(ctx context.Context, actor appshared.ActorCont
 // Descriptor is the catalogue entry.
 func (h ApproveTimesheet) Descriptor() usecase.Descriptor {
 	return descriptor(usecase.Descriptor{
-		Name: ApproveTimesheetName, Permission: service.PermissionApproveTime,
+		Name:              ApproveTimesheetName,
+		JudgedAtWorkspace: "a person's week of time, across hubs.", Permission: service.PermissionApproveTime,
 		Summary: "Approves another person's handed-in week. Needs APPROVE_TIME or MANAGE_MEMBERS at the workspace " +
 			"or at every hub or collection the week's entries lie in; nobody approves their own (timesheets.own_week). " +
 			"Its records never change again; a correction goes into an open week.",
@@ -501,7 +506,8 @@ func (h RejectTimesheet) Execute(ctx context.Context, actor appshared.ActorConte
 // Descriptor is the catalogue entry.
 func (h RejectTimesheet) Descriptor() usecase.Descriptor {
 	return descriptor(usecase.Descriptor{
-		Name: RejectTimesheetName, Permission: service.PermissionApproveTime,
+		Name:              RejectTimesheetName,
+		JudgedAtWorkspace: "a person's week of time, across hubs.", Permission: service.PermissionApproveTime,
 		Summary: "Sends another person's handed-in week back with a reason they read; they change it and hand it in " +
 			"again. Needs what approving needs.",
 		SideEffects: "Writes the week's state and an audit entry without the reason.",
@@ -584,7 +590,8 @@ func (h ListTimesheets) Execute(
 // Descriptor is the catalogue entry.
 func (h ListTimesheets) Descriptor() usecase.Descriptor {
 	return descriptor(usecase.Descriptor{
-		Name: ListTimesheetsName,
+		Name:              ListTimesheetsName,
+		JudgedAtWorkspace: "a person's week of time, across hubs.",
 		Summary: "Lists weeks from a first to a last day, at most 100, the oldest first: the caller's own in any " +
 			"state with `mine`, else other people's weeks in a state - SUBMITTED without - that the caller may decide.",
 		SideEffects: "None. Reads only.",

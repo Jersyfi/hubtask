@@ -218,7 +218,8 @@ func (d Desk) policyHub(ctx context.Context, actor appshared.ActorContext, key s
 // Descriptor is the catalogue entry.
 func (h ListSlaPolicies) Descriptor() usecase.Descriptor {
 	return descriptor(usecase.Descriptor{
-		Name: ListSLAPoliciesName, Permission: service.PermissionRead,
+		Name:              ListSLAPoliciesName,
+		JudgedAtWorkspace: "the workspace's promises.", Permission: service.PermissionRead,
 		Summary: "Lists the workspace's SLA policies: the types each measures, its goals with targets per " +
 			"priority, the statuses that pause them and the share at which they are at risk, and its calendar.",
 		SideEffects: "None. Reads only.",
@@ -435,10 +436,11 @@ func (h DeleteSlaPolicy) Execute(ctx context.Context, actor appshared.ActorConte
 // Descriptor is the catalogue entry.
 func (h DeleteSlaPolicy) Descriptor() usecase.Descriptor {
 	return descriptor(usecase.Descriptor{
-		Name:        DeleteSLAPolicyName,
-		Summary:     "Deletes an SLA policy. The entries it measured keep the record of how their goals stood.",
-		SideEffects: "Deletes the policy and writes an audit entry.",
-		TokenScope:  deskWrite,
+		Name:              DeleteSLAPolicyName,
+		JudgedAtWorkspace: "the workspace's promises.",
+		Summary:           "Deletes an SLA policy. The entries it measured keep the record of how their goals stood.",
+		SideEffects:       "Deletes the policy and writes an audit entry.",
+		TokenScope:        deskWrite,
 		Input: []usecase.Field{
 			{Name: "key", Kind: usecase.KindString, Required: true, Description: "The policy's key."},
 		},

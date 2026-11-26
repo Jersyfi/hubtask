@@ -655,7 +655,8 @@ func (h ListMyApprovals) rows(ctx context.Context, reader *standing, pending []d
 // Descriptor is the catalogue entry.
 func (h ListMyApprovals) Descriptor() usecase.Descriptor {
 	d := descriptor(usecase.Descriptor{
-		Name: ListMyApprovalsName,
+		Name:              ListMyApprovalsName,
+		JudgedAtWorkspace: "a person's own approvals waiting, across hubs.",
 		Summary: "The approvals waiting for the reader, oldest first: those whose current level counts them or names a " +
 			"role they hold there, and those of a person away whose approvals they decide - each with the entry's title.",
 		SideEffects: "None. Reads only.", TokenScope: deskRead, ReadOnly: true,

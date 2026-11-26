@@ -52,7 +52,8 @@ func (h ListReplyTemplates) Execute(ctx context.Context, actor appshared.ActorCo
 // Descriptor is the catalogue entry.
 func (h ListReplyTemplates) Descriptor() usecase.Descriptor {
 	return descriptor(usecase.Descriptor{
-		Name: ListReplyTemplatesName, Permission: service.PermissionRead,
+		Name:              ListReplyTemplatesName,
+		JudgedAtWorkspace: "the workspace's reply templates.", Permission: service.PermissionRead,
 		Summary:     "Lists the workspace's canned replies: each one's key, name and text with its placeholders.",
 		SideEffects: "None. Reads only.",
 		TokenScope:  deskRead, ReadOnly: true,
@@ -127,7 +128,8 @@ func (h DefineReplyTemplate) Execute(ctx context.Context, actor appshared.ActorC
 // Descriptor is the catalogue entry.
 func (h DefineReplyTemplate) Descriptor() usecase.Descriptor {
 	return descriptor(usecase.Descriptor{
-		Name: DefineReplyTemplateName,
+		Name:              DefineReplyTemplateName,
+		JudgedAtWorkspace: "the workspace's reply templates.",
 		Summary: "Creates a canned reply under a key, or replaces the one there. Its text may name the " +
 			"placeholders {{entry.title}}, {{entry.id}}, {{requester.name}} and {{agent.name}}; any other is " +
 			"refused with reply_templates.variable_unknown.",
@@ -178,10 +180,11 @@ func (h DeleteReplyTemplate) Execute(ctx context.Context, actor appshared.ActorC
 // Descriptor is the catalogue entry.
 func (h DeleteReplyTemplate) Descriptor() usecase.Descriptor {
 	return descriptor(usecase.Descriptor{
-		Name:        DeleteReplyTemplateName,
-		Summary:     "Deletes a canned reply. Replies already sent with it stay as they were written.",
-		SideEffects: "Deletes the template and writes an audit entry.",
-		TokenScope:  deskWrite,
+		Name:              DeleteReplyTemplateName,
+		JudgedAtWorkspace: "the workspace's reply templates.",
+		Summary:           "Deletes a canned reply. Replies already sent with it stay as they were written.",
+		SideEffects:       "Deletes the template and writes an audit entry.",
+		TokenScope:        deskWrite,
 		Input: []usecase.Field{
 			{Name: "key", Kind: usecase.KindString, Required: true, Description: "The template's key."},
 		},

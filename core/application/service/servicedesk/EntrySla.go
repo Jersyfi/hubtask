@@ -164,7 +164,8 @@ func (h ReportSla) Execute(ctx context.Context, actor appshared.ActorContext, fr
 // Descriptor is the catalogue entry.
 func (h ReportSla) Descriptor() usecase.Descriptor {
 	return descriptor(usecase.Descriptor{
-		Name: ReportSLAName, Permission: service.PermissionStructure,
+		Name:              ReportSLAName,
+		JudgedAtWorkspace: "a report over the workspace's requests, across hubs.", Permission: service.PermissionStructure,
 		Summary: "Counts the SLA goals armed in a period - at most a year - per policy, goal and standing: met, " +
 			"breached, running, standing still; the OLAs' beside the requester's. Names no entry.",
 		SideEffects: "None. Reads only.",

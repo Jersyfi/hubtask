@@ -92,7 +92,8 @@ func RateOutput(r domain.CostRate) usecase.Output {
 // Descriptor is the catalogue entry.
 func (h ListCostRates) Descriptor() usecase.Descriptor {
 	return descriptor(usecase.Descriptor{
-		Name: ListCostRatesName, Permission: service.PermissionManageCosts,
+		Name:              ListCostRatesName,
+		JudgedAtWorkspace: "the workspace's cost rates.", Permission: service.PermissionManageCosts,
 		Summary: "Lists the workspace's hourly cost rates - of a person or of a role, in a currency's minor unit, " +
 			"from a day to a day or on. Needs MANAGE_COSTS or MANAGE_MEMBERS at the workspace.",
 		SideEffects: "None. Reads only.",
@@ -169,7 +170,8 @@ func (h SetCostRate) Execute(ctx context.Context, actor appshared.ActorContext, 
 // Descriptor is the catalogue entry.
 func (h SetCostRate) Descriptor() usecase.Descriptor {
 	return descriptor(usecase.Descriptor{
-		Name: SetCostRateName, Permission: service.PermissionManageCosts,
+		Name:              SetCostRateName,
+		JudgedAtWorkspace: "the workspace's cost rates.", Permission: service.PermissionManageCosts,
 		Summary: "Writes an hourly cost rate of a person or of a role - an amount in a currency's minor unit and an " +
 			"ISO 4217 code - from a day to a day or on; a person's rate comes before their role's, and days never " +
 			"share a rate of the same subject. Without a rate_id it adds one; with one it changes its amount and " +
@@ -250,7 +252,8 @@ func (h RemoveCostRate) Execute(ctx context.Context, actor appshared.ActorContex
 // Descriptor is the catalogue entry.
 func (h RemoveCostRate) Descriptor() usecase.Descriptor {
 	return descriptor(usecase.Descriptor{
-		Name: RemoveCostRateName, Permission: service.PermissionManageCosts,
+		Name:              RemoveCostRateName,
+		JudgedAtWorkspace: "the workspace's cost rates.", Permission: service.PermissionManageCosts,
 		Summary:     "Removes an hourly cost rate, held to the version read. Needs MANAGE_COSTS or MANAGE_MEMBERS at the workspace.",
 		SideEffects: "Removes the rate and writes an audit entry.",
 		TokenScope:  workspaceManage,

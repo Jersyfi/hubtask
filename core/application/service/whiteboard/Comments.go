@@ -409,7 +409,8 @@ func (h ChangeWhiteboardComment) Execute(ctx context.Context, actor appshared.Ac
 // Descriptor is the catalogue entry.
 func (h ChangeWhiteboardComment) Descriptor() usecase.Descriptor {
 	return descriptor(usecase.Descriptor{
-		Name: ChangeWhiteboardCommentName, Permission: service.PermissionWriteItems,
+		Name:              ChangeWhiteboardCommentName,
+		JudgedAtWorkspace: "names a comment, which the gate does not locate: judged at the workspace.", Permission: service.PermissionWriteItems,
 		Summary: "Rewrites a whiteboard comment's words - its author only (whiteboards.comment_not_own), " +
 			"telling the people the new words name - or resolves or reopens its thread, which whoever " +
 			"may draw on the board may do. Only a thread's first comment resolves.",
@@ -450,7 +451,8 @@ type DeleteWhiteboardComment struct{ Studio Studio }
 func (h DeleteWhiteboardComment) Descriptor() usecase.Descriptor {
 	change := ChangeWhiteboardComment(h)
 	return descriptor(usecase.Descriptor{
-		Name: DeleteWhiteboardCommentName, Permission: service.PermissionWriteItems,
+		Name:              DeleteWhiteboardCommentName,
+		JudgedAtWorkspace: "names a comment, which the gate does not locate: judged at the workspace.", Permission: service.PermissionWriteItems,
 		Summary:     "Takes one's own whiteboard comment back. Its place in the thread stays, its words go.",
 		SideEffects: "Clears the comment's words and writes an audit entry.",
 		TokenScope:  boardsWrite,

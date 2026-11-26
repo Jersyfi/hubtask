@@ -1,0 +1,60 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright (c) 2026 Jérôme Bastian Winkel
+
+package architecture
+
+import (
+	"slices"
+	"testing"
+
+	usecases "github.com/Jersyfi/hubtask/core/application/catalogue"
+	settingservice "github.com/Jersyfi/hubtask/core/application/service/setting"
+	"github.com/Jersyfi/hubtask/core/application/usecase"
+	modulemodel "github.com/Jersyfi/hubtask/core/domain/model/module"
+)
+
+func declares(descriptor usecase.Descriptor, fields []string) bool {
+	for _, field := range descriptor.Input {
+		if slices.Contains(fields, field.Name) {
+			return true
+		}
+	}
+	return false
+}
+
+// T-35 (specification "levels", application §3.2): the gate judges a module or an option where the
+// input locates the call, so every gated operation declares an input the gate resolves, or says why
+// it is the workspace's - never neither, never both.
+func TestEveryGatedOperationIsLocatedOrJudgedAtTheWorkspace(t *testing.T) {
+	place, _ := settingservice.GateFields()
+	for _, descriptor := range usecases.Descriptors() {
+		gated := descriptor.Module != "" || !descriptor.Option.IsZero()
+		located := declares(descriptor, place)
+		switch {
+		case gated && !located && descriptor.JudgedAtWorkspace == "":
+			t.Errorf("%s is gated by %s and declares no input the gate resolves, and no JudgedAtWorkspace", descriptor.Name, descriptor.Module)
+		case located && descriptor.JudgedAtWorkspace != "":
+			t.Errorf("%s declares an input the gate resolves and says it is judged at the workspace", descriptor.Name)
+		case !gated && descriptor.JudgedAtWorkspace != "":
+			t.Errorf("%s is judged at the workspace and gated by nothing", descriptor.Name)
+		}
+	}
+}
+
+// An option a collection may leave out is judged at a collection, so whatever carries it names one -
+// never a hub alone.
+func TestEveryOptionOfACollectionIsLocatedAtACollection(t *testing.T) {
+	_, collection := settingservice.GateFields()
+	for _, descriptor := range usecases.Descriptors() {
+		refs := []modulemodel.OptionRef{descriptor.Option}
+		for _, field := range descriptor.Input {
+			refs = append(refs, field.Option)
+		}
+		for _, ref := range refs {
+			option, known := modulemodel.LookupOption(ref)
+			if known && option.Collection && !declares(descriptor, collection) {
+				t.Errorf("%s carries %s, which a collection may leave out, and names no collection", descriptor.Name, ref)
+			}
+		}
+	}
+}

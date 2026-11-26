@@ -500,7 +500,8 @@ type RelateCis struct{ Inventory Inventory }
 // Descriptor is the catalogue entry.
 func (h RelateCis) Descriptor() usecase.Descriptor {
 	return descriptor(usecase.Descriptor{
-		Name: RelateCisName, Permission: service.PermissionWriteItems,
+		Name:              RelateCisName,
+		JudgedAtWorkspace: "names two objects, which may lie in different hubs: judged at the workspace.", Permission: service.PermissionWriteItems,
 		Summary: "Joins two objects of one hub by a relation type, read from the source (\"the " +
 			"shop runs on web1\"); the type's object type pairs decide whether it may join them. A relation that " +
 			"exists is seen again.",
@@ -587,7 +588,8 @@ type UnrelateCis struct{ Inventory Inventory }
 // Descriptor is the catalogue entry.
 func (h UnrelateCis) Descriptor() usecase.Descriptor {
 	return descriptor(usecase.Descriptor{
-		Name: UnrelateCisName, Permission: service.PermissionWriteItems,
+		Name:              UnrelateCisName,
+		JudgedAtWorkspace: "names a relation, which the gate does not locate: judged at the workspace.", Permission: service.PermissionWriteItems,
 		Summary:     "Removes a relation between two objects. A source that reports it again makes it again.",
 		SideEffects: "Removes the relation and writes an audit entry.", TokenScope: cisWrite, Destructive: true,
 		Input: []usecase.Field{{Name: "relation_id", Kind: usecase.KindID, Required: true, Description: "The relation."}},

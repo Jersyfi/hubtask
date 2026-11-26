@@ -393,7 +393,8 @@ type ReadWorkspaceTolerance struct{ Planner Planner }
 // Descriptor is the catalogue entry.
 func (h ReadWorkspaceTolerance) Descriptor() usecase.Descriptor {
 	return descriptor(usecase.Descriptor{
-		Name: ReadWorkspaceToleranceName, Permission: service.PermissionRead, ReadOnly: true,
+		Name:              ReadWorkspaceToleranceName,
+		JudgedAtWorkspace: "the workspace's tolerance.", Permission: service.PermissionRead, ReadOnly: true,
 		Summary: "Answers the time tolerance the workspace decides for every plan in it - the days a plan's forecast " +
 			"end may slip past its latest baseline's - with the level it comes from and the level that locked it.",
 		SideEffects: "None. Reads only.",
@@ -424,7 +425,8 @@ type SetWorkspaceTolerance struct{ Planner Planner }
 // Descriptor is the catalogue entry.
 func (h SetWorkspaceTolerance) Descriptor() usecase.Descriptor {
 	return descriptor(usecase.Descriptor{
-		Name: SetWorkspaceToleranceName, Permission: service.PermissionStructure,
+		Name:              SetWorkspaceToleranceName,
+		JudgedAtWorkspace: "the workspace's tolerance.", Permission: service.PermissionStructure,
 		Summary: "Sets the time tolerance in calendar days, 0 to 365, that every hub and collection of the workspace " +
 			"inherits, locked for them when asked, or - without days - leaves it to the level above. A level above " +
 			"that locked it refuses (settings.locked).",

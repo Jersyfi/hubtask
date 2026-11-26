@@ -531,7 +531,8 @@ func (h ListSharedPages) Execute(ctx context.Context, actor appshared.ActorConte
 // Descriptor is the catalogue entry.
 func (h ListSharedPages) Descriptor() usecase.Descriptor {
 	return descriptor(usecase.Descriptor{
-		Name: ListSharedPagesName,
+		Name:              ListSharedPagesName,
+		JudgedAtWorkspace: "a person's own list of the pages shared with them, across hubs.",
 		Summary: "Answers the pages shared with the caller, newest share first: each one's identifier, " +
 			"title and icon.",
 		SideEffects: "None. Reads only.",
@@ -594,7 +595,8 @@ type ReadPersonalSpace struct{ Space Space }
 // Descriptor is the catalogue entry.
 func (h ReadPersonalSpace) Descriptor() usecase.Descriptor {
 	return descriptor(usecase.Descriptor{
-		Name: ReadPersonalSpaceName,
+		Name:              ReadPersonalSpaceName,
+		JudgedAtWorkspace: "a person's own space, in no hub.",
 		Summary: "Answers the private hub that is the caller's own notes, or none when it has not been " +
 			"made yet; it is made with the first daily note.",
 		SideEffects: "None. Reads only.",
@@ -695,7 +697,8 @@ func (h OpenDailyNote) open(ctx context.Context, actor appshared.ActorContext, h
 // Descriptor is the catalogue entry.
 func (h OpenDailyNote) Descriptor() usecase.Descriptor {
 	return descriptor(usecase.Descriptor{
-		Name: OpenDailyNoteName,
+		Name:              OpenDailyNoteName,
+		JudgedAtWorkspace: "a person's own space, in no hub.",
 		Summary: "Opens the caller's note of a day in their personal space - a private hub only they " +
 			"read - today in their time zone unless a day is named. The space and the note are made on " +
 			"first use; the note is titled with its date.",

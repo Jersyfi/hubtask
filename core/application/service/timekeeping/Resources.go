@@ -102,7 +102,8 @@ func CapacityOutput(c domain.Capacity) usecase.Output {
 // Descriptor is the catalogue entry.
 func (h ListCapacities) Descriptor() usecase.Descriptor {
 	return descriptor(usecase.Descriptor{
-		Name: ListCapacitiesName,
+		Name:              ListCapacitiesName,
+		JudgedAtWorkspace: "a person's capacity and absences, in no hub.",
 		Summary: "Lists a person's capacities - the minutes of each weekday from a day on - the earliest first. " +
 			"One's own to everybody; another person's needs APPROVE_TIME or MANAGE_MEMBERS at the workspace.",
 		SideEffects: "None. Reads only.",
@@ -199,7 +200,8 @@ func weekMinutesOf(in usecase.Input) ([7]int, error) {
 // Descriptor is the catalogue entry.
 func (h SetCapacity) Descriptor() usecase.Descriptor {
 	return descriptor(usecase.Descriptor{
-		Name: SetCapacityName,
+		Name:              SetCapacityName,
+		JudgedAtWorkspace: "a person's capacity and absences, in no hub.",
 		Summary: "Writes the minutes a person can work on each weekday, Monday to Sunday, from a day on until their " +
 			"next capacity begins - a part-time person's four days of six hours. One's own needs nothing more; " +
 			"another person's needs MANAGE_MEMBERS at the workspace.",
@@ -264,7 +266,8 @@ func (h RemoveCapacity) Execute(ctx context.Context, actor appshared.ActorContex
 // Descriptor is the catalogue entry.
 func (h RemoveCapacity) Descriptor() usecase.Descriptor {
 	return descriptor(usecase.Descriptor{
-		Name: RemoveCapacityName,
+		Name:              RemoveCapacityName,
+		JudgedAtWorkspace: "a person's capacity and absences, in no hub.",
 		Summary: "Removes the capacity a person has from a day; the one before it holds on. One's own needs nothing " +
 			"more; another person's needs MANAGE_MEMBERS at the workspace.",
 		SideEffects: "Removes the capacity and writes an audit entry.",
@@ -320,7 +323,8 @@ func AbsenceOutput(a domain.Absence) usecase.Output {
 // Descriptor is the catalogue entry.
 func (h ListAbsences) Descriptor() usecase.Descriptor {
 	return descriptor(usecase.Descriptor{
-		Name: ListAbsencesName,
+		Name:              ListAbsencesName,
+		JudgedAtWorkspace: "a person's capacity and absences, in no hub.",
 		Summary: "Lists the absences that share a day with a range of at most a year - the shared calendar: who is " +
 			"away, from when to when, wholly or half of each day, and only the kind (LEAVE, TRAINING, OTHER), never a reason.",
 		SideEffects: "None. Reads only.",
@@ -442,7 +446,8 @@ var absenceInput = []usecase.Field{
 // Descriptor is the catalogue entry.
 func (h RecordAbsence) Descriptor() usecase.Descriptor {
 	return descriptor(usecase.Descriptor{
-		Name: RecordAbsenceName,
+		Name:              RecordAbsenceName,
+		JudgedAtWorkspace: "a person's capacity and absences, in no hub.",
 		Summary: "Records a span a person is away - leave, training or other, wholly or half of each day - once, for " +
 			"every plan and the workload. A span sharing a day with another of the person's is refused. One's own " +
 			"needs nothing more; another person's needs MANAGE_MEMBERS at the workspace.",
@@ -509,7 +514,8 @@ func (h UpdateAbsence) Execute(ctx context.Context, actor appshared.ActorContext
 // Descriptor is the catalogue entry.
 func (h UpdateAbsence) Descriptor() usecase.Descriptor {
 	return descriptor(usecase.Descriptor{
-		Name: UpdateAbsenceName,
+		Name:              UpdateAbsenceName,
+		JudgedAtWorkspace: "a person's capacity and absences, in no hub.",
 		Summary: "Changes an absence's days, kind or half days, held to the version read. One's own needs nothing " +
 			"more; another person's needs MANAGE_MEMBERS at the workspace.",
 		SideEffects: "Writes the absence and an audit entry.",
@@ -577,7 +583,8 @@ func (h RemoveAbsence) Execute(ctx context.Context, actor appshared.ActorContext
 // Descriptor is the catalogue entry.
 func (h RemoveAbsence) Descriptor() usecase.Descriptor {
 	return descriptor(usecase.Descriptor{
-		Name: RemoveAbsenceName,
+		Name:              RemoveAbsenceName,
+		JudgedAtWorkspace: "a person's capacity and absences, in no hub.",
 		Summary: "Removes an absence, held to the version read. One's own needs nothing more; another person's " +
 			"needs MANAGE_MEMBERS at the workspace.",
 		SideEffects: "Removes the absence and writes an audit entry.",

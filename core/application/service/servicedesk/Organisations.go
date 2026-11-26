@@ -63,7 +63,8 @@ func (h ListRequesterOrganisations) Execute(ctx context.Context, actor appshared
 // Descriptor is the catalogue entry.
 func (h ListRequesterOrganisations) Descriptor() usecase.Descriptor {
 	return descriptor(usecase.Descriptor{
-		Name: ListRequesterOrganisationsName, Permission: service.PermissionRead,
+		Name:              ListRequesterOrganisationsName,
+		JudgedAtWorkspace: "the workspace's requester organisations.", Permission: service.PermissionRead,
 		Summary: "Lists the portal's organisations: each one's key, name, the mail domains its people are " +
 			"assigned by, and whether they see each other's requests.",
 		SideEffects: "None. Reads only.", TokenScope: deskRead, ReadOnly: true,
@@ -157,7 +158,8 @@ func boolText(b bool) string {
 // Descriptor is the catalogue entry.
 func (h DefineRequesterOrganisation) Descriptor() usecase.Descriptor {
 	return descriptor(usecase.Descriptor{
-		Name: DefineRequesterOrganisationName,
+		Name:              DefineRequesterOrganisationName,
+		JudgedAtWorkspace: "the workspace's requester organisations.",
 		Summary: "Creates a portal organisation under a key, or replaces the one there: every person whose " +
 			"address is at one of its mail domains belongs to it, and with shares_requests they see each " +
 			"other's requests in the portal. A domain is in at most one organisation.",
@@ -253,10 +255,11 @@ func (d Desk) organisationStillNamed(ctx context.Context, key string) error {
 // Descriptor is the catalogue entry.
 func (h DeleteRequesterOrganisation) Descriptor() usecase.Descriptor {
 	return descriptor(usecase.Descriptor{
-		Name:        DeleteRequesterOrganisationName,
-		Summary:     "Deletes a portal organisation. Its people keep their own requests and see only those again. One an SLA policy names is refused with organisations.in_use.",
-		SideEffects: "Deletes the organisation and writes an audit entry.",
-		TokenScope:  deskWrite,
+		Name:              DeleteRequesterOrganisationName,
+		JudgedAtWorkspace: "the workspace's requester organisations.",
+		Summary:           "Deletes a portal organisation. Its people keep their own requests and see only those again. One an SLA policy names is refused with organisations.in_use.",
+		SideEffects:       "Deletes the organisation and writes an audit entry.",
+		TokenScope:        deskWrite,
 		Input: []usecase.Field{
 			{Name: "key", Kind: usecase.KindString, Required: true, Description: "The organisation's key."},
 		},

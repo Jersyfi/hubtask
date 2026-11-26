@@ -565,7 +565,8 @@ func (h ListUnreadPosts) Execute(ctx context.Context, actor appshared.ActorConte
 // Descriptor is the catalogue entry.
 func (h ListUnreadPosts) Descriptor() usecase.Descriptor {
 	return postDescriptor(usecase.Descriptor{
-		Name: ListUnreadPostsName, Permission: service.PermissionRead,
+		Name:              ListUnreadPostsName,
+		JudgedAtWorkspace: "a person's own unread posts, across hubs.", Permission: service.PermissionRead,
 		Summary: "Reads the published posts the caller has not seen yet, across every hub they read, " +
 			"featured ones first, then newest first.",
 		SideEffects: "None. Reads only.",

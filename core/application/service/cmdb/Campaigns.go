@@ -233,7 +233,8 @@ type ReadCiCampaign struct{ Inventory Inventory }
 // Descriptor is the catalogue entry.
 func (h ReadCiCampaign) Descriptor() usecase.Descriptor {
 	return descriptor(usecase.Descriptor{
-		Name: ReadCiCampaignName, Permission: service.PermissionRead,
+		Name:              ReadCiCampaignName,
+		JudgedAtWorkspace: "names a campaign, which the gate does not locate: judged at the workspace.", Permission: service.PermissionRead,
 		Summary: "Reads a certification campaign with its score and every object asked: its name and object type, the person " +
 			"asked, the verdict, who gave it and when.",
 		SideEffects: "None. Reads only.", TokenScope: cisRead, ReadOnly: true,
@@ -513,7 +514,8 @@ type RemindCiCampaign struct{ Inventory Inventory }
 // Descriptor is the catalogue entry.
 func (h RemindCiCampaign) Descriptor() usecase.Descriptor {
 	return descriptor(usecase.Descriptor{
-		Name: RemindCiCampaignName, Permission: service.PermissionWriteItems,
+		Name:              RemindCiCampaignName,
+		JudgedAtWorkspace: "names a campaign, which the gate does not locate: judged at the workspace.", Permission: service.PermissionWriteItems,
 		Summary: "Reminds each owning person of an object a certification campaign still waits for, once per call, " +
 			"naming how many of their objects wait. Refused when no pending object has an owning person, and on a " +
 			"closed campaign.",
@@ -581,7 +583,8 @@ type CloseCiCampaign struct{ Inventory Inventory }
 // Descriptor is the catalogue entry.
 func (h CloseCiCampaign) Descriptor() usecase.Descriptor {
 	return descriptor(usecase.Descriptor{
-		Name: CloseCiCampaignName, Permission: service.PermissionWriteItems,
+		Name:              CloseCiCampaignName,
+		JudgedAtWorkspace: "names a campaign, which the gate does not locate: judged at the workspace.", Permission: service.PermissionWriteItems,
 		Summary: "Closes a certification campaign: it takes no more answers and its score stays as it stood, the " +
 			"unanswered ones counted as pending.",
 		SideEffects: "Writes the campaign and an audit entry.", TokenScope: cisWrite,

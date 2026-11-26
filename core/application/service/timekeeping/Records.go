@@ -354,10 +354,11 @@ func (h DeleteTimeRecord) Execute(ctx context.Context, actor appshared.ActorCont
 // Descriptor is the catalogue entry.
 func (h DeleteTimeRecord) Descriptor() usecase.Descriptor {
 	return descriptor(usecase.Descriptor{
-		Name:        DeleteTimeRecordName,
-		Summary:     "Removes one of the caller's records while its day lies outside the locked period and in an open or a sent-back week.",
-		SideEffects: "Deletes the record and writes an audit entry.",
-		TokenScope:  itemsWrite, Destructive: true,
+		Name:              DeleteTimeRecordName,
+		JudgedAtWorkspace: "names a time record, which the gate does not locate: judged at the workspace.",
+		Summary:           "Removes one of the caller's records while its day lies outside the locked period and in an open or a sent-back week.",
+		SideEffects:       "Deletes the record and writes an audit entry.",
+		TokenScope:        itemsWrite, Destructive: true,
 		Input: []usecase.Field{
 			{Name: "record_id", Kind: usecase.KindID, Required: true, Description: "The record."},
 			{Name: "expected_version", Kind: usecase.KindAny, Required: true, CallerOnly: true, Description: "The version read."},
@@ -440,7 +441,8 @@ func (h CorrectTimeRecord) Execute(
 // Descriptor is the catalogue entry.
 func (h CorrectTimeRecord) Descriptor() usecase.Descriptor {
 	return descriptor(usecase.Descriptor{
-		Name: CorrectTimeRecordName,
+		Name:              CorrectTimeRecordName,
+		JudgedAtWorkspace: "names a time record, which the gate does not locate: judged at the workspace.",
 		Summary: "Corrects one of the caller's approved records, or one in the locked period, by a new record of " +
 			"signed minutes (-1440 to 1440, not 0) on a day of an open week; the approved record never changes. " +
 			"It takes away at most what the record and its corrections still hold (time.correction_below_zero).",

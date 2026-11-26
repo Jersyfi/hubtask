@@ -269,7 +269,8 @@ func (c Comparison) Output() usecase.Output {
 // Descriptor is the catalogue entry.
 func (h CompareBaseline) Descriptor() usecase.Descriptor {
 	return descriptor(usecase.Descriptor{
-		Name: CompareBaselineName, Permission: service.PermissionRead,
+		Name:              CompareBaselineName,
+		JudgedAtWorkspace: "names a baseline, which the gate does not locate: judged at the workspace.", Permission: service.PermissionRead,
 		Summary: "Compares a baseline with today's plan entry by entry: the start and due it holds, today's, " +
 			"and how many calendar days each slipped (positive is later); entries added since and gone " +
 			"since are marked. An entry the caller may not see is left out.",
@@ -318,7 +319,8 @@ func (h DeleteBaseline) Execute(ctx context.Context, actor appshared.ActorContex
 // Descriptor is the catalogue entry.
 func (h DeleteBaseline) Descriptor() usecase.Descriptor {
 	return descriptor(usecase.Descriptor{
-		Name: DeleteBaselineName, Permission: service.PermissionWriteItems,
+		Name:              DeleteBaselineName,
+		JudgedAtWorkspace: "names a baseline, which the gate does not locate: judged at the workspace.", Permission: service.PermissionWriteItems,
 		Summary:     "Deletes a baseline and the dates it holds; the plan's entries are not touched.",
 		SideEffects: "Deletes the baseline and writes an audit entry.",
 		TokenScope:  itemsWrite,

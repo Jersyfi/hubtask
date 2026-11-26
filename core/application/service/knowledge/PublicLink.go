@@ -105,7 +105,8 @@ type ReadPublicLinksPolicy struct{ Space Space }
 // Descriptor is the catalogue entry.
 func (h ReadPublicLinksPolicy) Descriptor() usecase.Descriptor {
 	return descriptor(usecase.Descriptor{
-		Name: ReadPublicLinksPolicyName, Permission: service.PermissionManageMembers,
+		Name:              ReadPublicLinksPolicyName,
+		JudgedAtWorkspace: "the workspace's policy.", Permission: service.PermissionManageMembers,
 		Summary: "Answers whether the workspace lets a page be opened by a public link without " +
 			"signing in, the level that decided it and the level that locked it.",
 		SideEffects: "None. Reads only.",
@@ -174,7 +175,8 @@ func (h SetPublicLinksPolicy) Execute(ctx context.Context, actor appshared.Actor
 // Descriptor is the catalogue entry.
 func (h SetPublicLinksPolicy) Descriptor() usecase.Descriptor {
 	return descriptor(usecase.Descriptor{
-		Name: SetPublicLinksPolicyName, Permission: service.PermissionManageMembers,
+		Name:              SetPublicLinksPolicyName,
+		JudgedAtWorkspace: "the workspace's policy.", Permission: service.PermissionManageMembers,
 		Summary: "Switches whether a page of the workspace may be opened by a public link without " +
 			"signing in. Off by default; the installation or the plan may lock it. Switched off, " +
 			"every public link stops answering until it is switched on again.",

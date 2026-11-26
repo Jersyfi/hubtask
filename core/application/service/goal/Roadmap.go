@@ -28,7 +28,8 @@ type ReadPortfolioRoadmap struct{ Steward Steward }
 // Descriptor is the catalogue entry.
 func (h ReadPortfolioRoadmap) Descriptor() usecase.Descriptor {
 	return descriptor(usecase.Descriptor{
-		Name: ReadPortfolioRoadmapName, Permission: service.PermissionRead, ReadOnly: true,
+		Name:              ReadPortfolioRoadmapName,
+		JudgedAtWorkspace: "names a portfolio, which the gate does not locate: judged at the workspace.", Permission: service.PermissionRead, ReadOnly: true,
 		Summary: "One portfolio as a roadmap: a lane per hub, each project the caller may read with the dates " +
 			"the portfolio plans it for and its health, and a bar per top-level entry with its start and finish " +
 			"as the project's plan schedules them, marked milestone, done and critical. Needs READ at the workspace.",

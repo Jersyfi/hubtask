@@ -350,7 +350,8 @@ func (h ListEntryTypes) Execute(ctx context.Context, actor appshared.ActorContex
 // Descriptor is the catalogue entry.
 func (h ListEntryTypes) Descriptor() usecase.Descriptor {
 	return usecase.Descriptor{
-		Name: ListEntryTypesName,
+		Name:              ListEntryTypesName,
+		JudgedAtWorkspace: "the workspace's entry types, read across its hubs.",
 		Summary: "Lists the workspace's entry types - the three every workspace has, one per level, " +
 			"and its own - by level and order, archived ones included and marked. An entry names its " +
 			"type by key; a type of the level the entry is on is what a create may choose.",
@@ -605,8 +606,9 @@ func (h ChangeEntryType) Descriptor() usecase.Descriptor {
 		{Name: "expected_version", Kind: usecase.KindInt, CallerOnly: true, Description: "The version last read, for optimistic locking."},
 	}, append(textFields(), behaviourFields()...)...)
 	return usecase.Descriptor{
-		Permission: service.PermissionStructure,
-		Name:       ChangeEntryTypeName,
+		Permission:        service.PermissionStructure,
+		Name:              ChangeEntryTypeName,
+		JudgedAtWorkspace: "names an entry type by its key, which the gate does not locate: judged at the workspace.",
 		Summary: "Changes an entry type: its name, description, texts per language, icon, colour, " +
 			"behaviours, allowed children or place, " +
 			"or archives it or brings it back. Only what is sent changes. A record is never " +
@@ -732,8 +734,9 @@ func (h DeleteEntryType) Execute(ctx context.Context, actor appshared.ActorConte
 // Descriptor is the catalogue entry.
 func (h DeleteEntryType) Descriptor() usecase.Descriptor {
 	return usecase.Descriptor{
-		Permission: service.PermissionStructure,
-		Name:       DeleteEntryTypeName,
+		Permission:        service.PermissionStructure,
+		Name:              DeleteEntryTypeName,
+		JudgedAtWorkspace: "names an entry type by its key, which the gate does not locate: judged at the workspace.",
 		Summary: "Deletes an entry type of the workspace's own that no entry carries, trashed ones " +
 			"included. A type in use is refused with entry_types.in_use and can only be archived; a " +
 			"system type is never deleted.",
