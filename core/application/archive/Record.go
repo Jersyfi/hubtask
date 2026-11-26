@@ -444,7 +444,8 @@ var entities = []Entity{
 	// the workspace already holds - the system rows among them - and its entries then name that one.
 	{
 		Name: "levels", Table: "level", Whole: true, Later: true, Unmarked: true, Keys: []string{"id"}, Duplicable: true,
-		Unique:     []UniqueField{{Field: "key", Rule: UniqueSkip}},
+		// `shape` is the system level's own uniqueness (one per shape), as an entry type's level.
+		Unique:     []UniqueField{{Field: "key", Rule: UniqueSkip}, {Field: "shape", Rule: UniqueSkip}},
 		References: []Reference{{Field: "hub_id", Table: "container"}},
 	},
 	// The workspace's own entry types (migration 0216), before the entries that name them by key.
