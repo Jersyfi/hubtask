@@ -58,24 +58,30 @@ column at a time.
     and the phone sheet: one round mark in the same place on every level - one press completes, an
     arrow where the next step of a workflow does not complete the entry -, alone without columns,
     followed by the column chip on a board without a workflow and by the status chip where a
-    workflow runs (owner's decision of 2026-11-22). A person who may change the collection's shape
-    shows a list as a board and a board without a workflow as a list again from the collection's
-    ⋯ menu, after a preview: a board starts with an open and a done column, completed cards in the
-    done one; back to a list the columns go and every entry keeps its completion. Neither is
-    offered while a workflow runs for the tasks (owner's decision of 2026-11-12).
+    workflow runs (owner's decision of 2026-11-22). A board beside a list is a view added from the
+    view bar's ＋ ([UC-WRK-50](./UC-WRK-50-start-with-lists-and-notes-and-add-the-products-we-need.md)
+    check 2): it makes no columns and opens grouped by *Open / Done*. A person who may change the
+    collection's shape gives the list columns with *Give this list columns*, after a preview: an
+    open and a done column, completed cards in the done one; the list and every view stay. Columns
+    are not given while a workflow runs for the board's level (levels concept release,
+    2026-11-26).
 12. A board may be drawn in lanes by a second field - a person, a label's or a custom field's
     value -, each lane a row of the same columns with its count, the cards without a value in the
     last lane; the lanes are saved with the view as `grouping.lanes_by`, held to the grouping's
     rule (E-21).
-13. A collection that has columns but offers no board says so in its settings with the number of
-    columns and offers *Remove columns*; the confirmation says how many columns go, that every
-    entry keeps whether it is done, and that it cannot be undone; after confirming the collection
-    has no columns and no entry changed its completion (owner's decision of 2026-11-22).
+13. A collection that has columns offers *Remove columns* in the board's panel and in
+    *Customise*, while no workflow runs for the board's level; the confirmation says how many
+    columns go, that every entry keeps whether it is done, and that it cannot be undone; after
+    confirming the collection has no columns, no entry changed its completion, and the list and
+    every view stay (levels concept release, 2026-11-26).
 
 ## Where it ends
 
-* The board shows tasks only; work packages and activities live under their task
-  ([domain model §2](../../architecture/domain-model.md), capability `BUCKET`).
+* The columns hold the entries of one level of the collection's ladder, the board's level
+  ([UC-WRK-47](./UC-WRK-47-break-our-work-down-in-our-own-levels.md) check 13); the other levels
+  live under their parent ([domain model §2](../../architecture/domain-model.md), capability
+  `BUCKET`). A board of another level, grouped by a field instead of columns, is a view
+  ([UC-WRK-49](./UC-WRK-49-see-our-work-by-level-and-by-parent.md)).
 * A limit is advice, not a lock — by design (`core/domain/model/work/Bucket.go`).
 * Column and completion are one fact on a board without a workflow: taking a card out of the done
   column reopens it, and the server couples them through every door
@@ -87,3 +93,5 @@ column at a time.
 
 * Check 2: not met in the web app — the board never reorders columns; they stay in creation order unless reordered through the API.
 * Check 9: partly met — each column names its statuses and *Ohne Spalte* stands folded and takes drops; the mapping is changed per status in the scheme change's preview, not yet walked on screen, and not on the board itself.
+* Check 11: not met — a list is shown as a board from the ⋯ menu, which makes columns; the board view without columns and *Give this list columns* are built by the levels concept, stages S2 and S7.
+* Check 13: not met — *Remove columns* is offered only where no board is offered; built by the levels concept, stages S2 and S7.

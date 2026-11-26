@@ -5,7 +5,7 @@ context: whiteboard
 actors: [PE-member]
 deployments: [D1, D2, D3, D4, D5, D6, D7]
 serves: [P-01, P-05, P-18]
-state: verified
+state: partial
 tasks: []
 checked_by: [packages/whiteboard/test/tools.test.ts, apps/webapp/src/lib/data/whiteboards.test.ts, apps/webapp/src/lib/whiteboards/peers.test.ts, presentation/realtime/Handler_test.go, apps/webapp/e2e/whiteboardpeers.test.mjs, apps/webapp/e2e/whiteboardwork.test.mjs]
 ---
@@ -27,7 +27,13 @@ Bert opens the retro board; the cursors of Anna and Carla move across it with th
 3. Everyone on the board - a reader as well - sees the others' cursors with their names and the list of who is there, and may follow one person's view until they move the board themselves.
 4. A running timer stands as one bar at the top centre of the board, where whoever may write the board adds a minute.
 
+5. Votes and the timer are Whiteboards' option *Sessions*, not in the standard set: where a hub does not use it, the board offers no vote and no timer, and cursors and the list of who is there (check 3) stay.
+
 ## Where it ends
 
 * No private mode (notes hidden until revealed), presentation mode, visitors by link, reactions or polls - the research's *Should* and *Later* rows.
 * Votes and the timer live with the board's live drawing, not in its saved objects or its history.
+
+## Today
+
+* Check 5: not met — votes and the timer come with every board today; the option *Sessions* is built by the levels concept, stages S3 and S9.

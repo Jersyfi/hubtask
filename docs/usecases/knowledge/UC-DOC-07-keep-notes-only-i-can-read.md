@@ -5,7 +5,7 @@ context: knowledge
 actors: [PE-person, PE-member]
 deployments: [D1, D2, D3, D4, D5, D6, D7]
 serves: [P-01, P-18]
-state: verified
+state: partial
 tasks: []
 checked_by: [core/domain/model/knowledge/Access_test.go, core/application/service/knowledge/Access_test.go, core/application/service/knowledge/AccessDoors_test.go, core/application/service/work/Links_test.go]
 ---
@@ -27,9 +27,14 @@ Anna opens *My notes* and writes in today's note what she wants to raise with he
 3. A writer of a page restricts it to people they name, themselves always among them; then only those people read, list, find, open live and reference the page and the pages under it, a page restricted below is read only by the people both name, and the page leaves every other reader's offline copy.
 4. A page that restricts its own writers out is lifted - never read - by somebody who manages the hub's members, and lifted, the hub decides again.
 5. The personal hub is named in the language of the person's account, or the workspace's default where the account sets none, whatever language the browser asked for.
+6. The personal space, today's note and a page's restriction work in a workspace that has no product switched on: the personal notes need no Wiki, and where private hubs are not allowed the web app offers no personal notes and nothing fails.
 
 ## Where it ends
 
 * A restriction names people, not groups; the hub's roles decide whether a person named may write.
 * A restricted page is read from the server only; it is not kept on a device for reading offline.
 * A summary of a hub's pages counts a restricted page without naming it.
+
+## Today
+
+* Check 6: not met — the personal space is refused while Knowledge is off; built by the levels concept, stages S4 and S10.

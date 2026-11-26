@@ -5,7 +5,7 @@ context: knowledge
 actors: [PE-member, PE-admin]
 deployments: [D1, D2, D3, D4, D5, D6, D7]
 serves: [P-05, P-08]
-state: verified
+state: partial
 tasks: []
 checked_by: [core/domain/model/knowledge/Post_test.go, core/application/service/knowledge/Posts_test.go, core/application/service/knowledge/FoundPosts_test.go, core/application/service/notification/RecordPost_test.go, test/integration/post_repository_test.go, test/integration/notification_test.go, apps/webapp/e2e/posts.test.mjs]
 ---
@@ -29,6 +29,7 @@ Before the release on Monday, the product lead writes the release note from its 
 5. A person follows a hub's posts or stops (an agent or a service account is refused, `posts.person_follows`); when a post asks for it, those of its audience who follow the hub's posts are told once it is published - nobody beyond the audience, and not the writer who published it.
 6. Every door does the same (REST, MCP, `hubctl`): a requester who only raises requests and a person without READ on the hub are refused; a service account sees a post for the hub's readers but is in no audience; an agent sees no more than the person it acts for.
 7. In the hub column a section *Posts* stands at its foot, newest first, the unread ones with a dot, three and then *N more*, the way to all posts where *Contents* has its own - *All posts* in ⋯ beside the count, *All* at the head on a phone - and *Write the first post* where there is none and the person may write; the hub's posts list narrows to unread, mine and - for writers - scheduled ones.
+8. A hub that uses Posts and not the Wiki writes, schedules, publishes and lists its posts as above; Posts need the base's notes, not the Wiki.
 
 ## Where it ends
 
@@ -36,3 +37,7 @@ Before the release on Monday, the product lead writes the release note from its 
 * A post belongs to one hub and is not moved to another; its page stays off the hub's page tree, the page search and the devices' offline copy, because its audience and moment are judged on the server.
 * A published post keeps its publishing moment; a later change of its settings does not publish it again.
 * Blog posts stay out of a wiki import (UC-IMP-06).
+
+## Today
+
+* Check 8: not met — Posts need Knowledge today; Posts on the base's notes are built by the levels concept, stages S3 and S10.

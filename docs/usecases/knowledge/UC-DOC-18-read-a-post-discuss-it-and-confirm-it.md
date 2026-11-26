@@ -5,7 +5,7 @@ context: knowledge
 actors: [PE-member, PE-admin]
 deployments: [D1, D2, D3, D4, D5, D6, D7]
 serves: [P-05, P-08]
-state: verified
+state: partial
 tasks: []
 checked_by: [core/domain/model/knowledge/Post_test.go, core/application/service/knowledge/Posts_test.go, core/application/service/notification/RecordPost_test.go, test/integration/post_repository_test.go, apps/webapp/src/lib/data/posts.test.ts, apps/webapp/e2e/posts.test.mjs]
 ---
@@ -28,9 +28,14 @@ The new security rule goes out as a post asking the forty-five people of the ope
 4. Only a person confirms or reacts: an agent or a service account is refused (`posts.person_confirms`, `posts.person_reacts`), and their reading is not counted as seen.
 5. Today shows *New for you* with the published posts the person has not read yet.
 6. Who has seen and who confirmed a post is kept with the post, erased with the person, and never written to the audit trail or a log.
+7. In a hub that uses Posts and not the Wiki, a post is read, discussed, reacted to and confirmed as above.
 
 ## Where it ends
 
 * Seen and confirmed are counted among the post's audience as it stands; somebody who confirmed and has since left it is not counted against it.
 * A reminder goes to the audience who have not confirmed, at a writer's request; nothing reminds by itself.
 * A post's discussion has one level of replies and only the fixed reactions; a page has only comments.
+
+## Today
+
+* Check 7: not met — Posts need Knowledge today; Posts on the base's notes are built by the levels concept, stages S3 and S10.
