@@ -4380,6 +4380,9 @@ func run() error {
 			UnitOfWork: unitOfWork, Cursors: streamCursors,
 			// A group's grant of a custom role reaches its members' devices only.
 			Groups: postgres.NewSnapshotRepository(),
+			// A parent in another place is judged where it stands now, not where it stood
+			// when the record was written.
+			Parents: postgres.NewSnapshotRepository(),
 			// The workspace's synchronisation epoch: a restore advances it, and a cursor
 			// minted before is refused.
 			Epochs: postgres.NewEpochRepository(),

@@ -2773,8 +2773,9 @@ type SnapshotPartOfCollectionsRow struct {
 	CollectionID pgtype.UUID
 }
 
-// The collection of each parent in another place a page of entries names, trashed ones included:
-// the walk sends `part_of_id` only to a reader of that collection (contract §16).
+// The collection of each parent in another place a page of entries or of changes names, trashed
+// ones included: the walk and the stream send `part_of_id` only to a reader of the collection the
+// parent stands in now (contract §16).
 func (q *Queries) SnapshotPartOfCollections(ctx context.Context, ids []pgtype.UUID) ([]SnapshotPartOfCollectionsRow, error) {
 	rows, err := q.db.Query(ctx, snapshotPartOfCollections, ids)
 	if err != nil {

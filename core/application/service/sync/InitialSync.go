@@ -255,7 +255,8 @@ func (p PullChanges) walk(
 				}
 				continue
 			}
-			if row.payload, err = p.Stream.narrowed(ctx, actor, &lens, row.entity, seen, row.payload, resolved); err != nil {
+			// The walk read each parent's collection as it stands, so no second read (nil).
+			if row.payload, err = p.Stream.narrowed(ctx, actor, &lens, row.entity, seen, row.payload, resolved, nil); err != nil {
 				return Batch{}, err
 			}
 			records = append(records, Record{

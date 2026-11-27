@@ -145,6 +145,16 @@ type StreamChanges struct {
 	// Batch is how many entries one round reads. A bound rather than a tuning knob: a round is a
 	// read inside one transaction, and an unbounded one would hold it open across a backlog.
 	Batch int
+	// Parents answers where each parent in another place a page names stands now: a record
+	// names the parent's collection when it was set, and the parent may have moved since. Nil
+	// judges by the collection the record names.
+	Parents PartOfReader
+}
+
+// PartOfReader reads the collection of each named parent in another place; one absent is not
+// there any more.
+type PartOfReader interface {
+	PartOfCollections(ctx context.Context, parents []shared.ID) (map[shared.ID]shared.ID, error)
 }
 
 // ModulesOn answers the modules on at the workspace, or at a hub when one is named.
@@ -273,10 +283,16 @@ func (s StreamChanges) page(
 	ctx context.Context, actor appshared.ActorContext, from Position, batch int,
 	keep func(work.Container) bool,
 ) (Batch, error) {
-	var entries []repository.Recorded
+	var (
+		entries []repository.Recorded
+		parents map[shared.ID]shared.ID
+	)
 	err := s.UnitOfWork.WithinReadOnly(ctx, actor.PersistenceScope(), func(ctx context.Context) error {
 		var err error
-		entries, err = s.Changes.After(ctx, from.Seq, batch)
+		if entries, err = s.Changes.After(ctx, from.Seq, batch); err != nil {
+			return err
+		}
+		parents, err = s.parentsNow(ctx, entries)
 		return err
 	})
 	if err != nil {
@@ -340,7 +356,7 @@ func (s StreamChanges) page(
 		if !beyond {
 			continue
 		}
-		if entry.Payload, err = s.narrowed(ctx, actor, &lens, entry.Entity, seen, entry.Payload, resolved); err != nil {
+		if entry.Payload, err = s.narrowed(ctx, actor, &lens, entry.Entity, seen, entry.Payload, resolved, parents); err != nil {
 			return Batch{}, err
 		}
 		records = append(records, Record{Recorded: entry, Cursor: s.at(entry.Seq, from)})
@@ -362,14 +378,14 @@ func (s StreamChanges) page(
 // asks so: what passes here lands in a replica.
 func (s StreamChanges) narrowed(
 	ctx context.Context, actor appshared.ActorContext, lens **workservice.FieldLens, entity string,
-	seen visibility, payload map[string]any, resolved map[shared.ID]visibility,
+	seen visibility, payload map[string]any, resolved map[shared.ID]visibility, parents map[shared.ID]shared.ID,
 ) (map[string]any, error) {
 	if entity == entityPortfolio && payload != nil {
 		return s.portfolioNarrowed(ctx, actor, payload, resolved)
 	}
 	if entity == entityItem && payload != nil {
 		var err error
-		if payload, err = s.partOfNarrowed(ctx, actor, payload, resolved); err != nil {
+		if payload, err = s.partOfNarrowed(ctx, actor, payload, resolved, parents); err != nil {
 			return nil, err
 		}
 	}
@@ -390,16 +406,42 @@ func (s StreamChanges) narrowed(
 	return workservice.PayloadWithout(payload, keys), nil
 }
 
+// parentsNow reads, in one statement, where each parent in another place the page's entries name
+// stands now; nil where Parents is unwired.
+func (s StreamChanges) parentsNow(ctx context.Context, entries []repository.Recorded) (map[shared.ID]shared.ID, error) {
+	if s.Parents == nil {
+		return nil, nil
+	}
+	var ids []shared.ID
+	for _, entry := range entries {
+		if id, named := entry.Payload[work.FieldPartOfID].(string); named && id != "" && entry.Entity == entityItem {
+			ids = append(ids, shared.ID(id))
+		}
+	}
+	if len(ids) == 0 {
+		return map[shared.ID]shared.ID{}, nil
+	}
+	return s.Parents.PartOfCollections(ctx, ids)
+}
+
 // partOfNarrowed sends an entry's parent in another place only to a device whose account may read
-// the parent's collection, named beside it by the record that set it (contract §16); any other
-// device gets `part_of: {available: false}` and no id. A record naming the id without that
+// the parent's collection (contract §16); any other device gets `part_of: {available: false}` and
+// no id. The collection is where the parent stands now (parents), so a parent moved since the
+// record was written is judged where it went, and one no longer there sends no id; without
+// parents, the collection the record names beside the id. A record naming the id without that
 // collection - an event's snapshot - loses the id, so it reaches no device unjudged. A cleared
 // parent tells nothing and passes.
 func (s StreamChanges) partOfNarrowed(
 	ctx context.Context, actor appshared.ActorContext, payload map[string]any, resolved map[shared.ID]visibility,
+	parents map[shared.ID]shared.ID,
 ) (map[string]any, error) {
 	id, named := payload[work.FieldPartOfID].(string)
 	collection, placed := payload[workservice.PartOfCollectionKey].(string)
+	if parents != nil && placed && named && id != "" {
+		now, there := parents[shared.ID(id)]
+		collection = now.String()
+		placed = there
+	}
 	if (!named || id == "") && !placed {
 		return payload, nil
 	}
