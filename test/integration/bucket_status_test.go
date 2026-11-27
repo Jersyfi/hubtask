@@ -256,6 +256,18 @@ func TestABoardsCellsAndLevelWritesAreInvisibleFromAnotherTenant(t *testing.T) {
 		if err != nil || len(moved) != 0 {
 			return errors.Join(err, errors.New("tenant B completed tenant A's entries"))
 		}
+		moved, err = bucketStatusRepo().ClearBoardColumns(ctx, collection, "elsewhere", 10, at)
+		if err != nil || len(moved) != 0 {
+			return errors.Join(err, errors.New("tenant B cleared tenant A's columns"))
+		}
+		moved, err = bucketStatusRepo().PlaceByStatusBatch(ctx, collection, "", "open", column.ID, 10, at)
+		if err != nil || len(moved) != 0 {
+			return errors.Join(err, errors.New("tenant B placed a batch of tenant A's entries by status"))
+		}
+		moved, err = bucketStatusRepo().PlaceUnplacedBatch(ctx, collection, "", false, column.ID, 10, at)
+		if err != nil || len(moved) != 0 {
+			return errors.Join(err, errors.New("tenant B placed a batch of tenant A's entries"))
+		}
 		return nil
 	}); err != nil {
 		t.Fatal(err)
@@ -379,5 +391,102 @@ func TestABoardsWritesReachOnlyItsLevel(t *testing.T) {
 	}
 	if got := readEntry(ctx, t, tenantA, systemStatused.ID); !got.BucketID.IsZero() {
 		t.Errorf("the own level's status placed a system task in %s", got.BucketID)
+	}
+}
+
+// The batches of a change of the board level (contract.md §4): each writes at most its bound and
+// answers the column each entry left; a batch after the last finds nothing, so the walk ends, and
+// the board level's own entries keep their columns.
+func TestABoardLevelChangeMovesItsEntriesInBatches(t *testing.T) {
+	ctx := context.Background()
+	seedContainerTenants(ctx, t)
+	_, collection := hubWithCollection(ctx, t, tenantA, authorA)
+	open := seedBoardColumn(ctx, t, tenantA, collection, "a0", false)
+	done := seedBoardColumn(ctx, t, tenantA, collection, "a1", true)
+	own := ownLevelIn(ctx, t, tenantA)
+	at := created.Add(time.Hour)
+
+	onLevel := func(level string, column shared.ID, completed bool, status string) shared.ID {
+		t.Helper()
+		item := taskIn(tenantA, authorA, collection, freshID(t), freshName(t), "a0")
+		item.Level, item.BucketID, item.Status = level, column, status
+		if completed {
+			item = item.Completed(authorA, created)
+		}
+		if err := write(ctx, t, tenantA, func(ctx context.Context) error {
+			if _, err := itemRepo().Insert(ctx, item); err != nil || !completed {
+				return err
+			}
+			return itemRepo().SetCompletion(ctx, item, item.Version)
+		}); err != nil {
+			t.Fatalf("seeding the entry: %v", err)
+		}
+		return item.ID
+	}
+	formerOpen := onLevel("", open.ID, false, "")
+	formerDone := onLevel("", done.ID, true, "")
+	formerThird := onLevel("", open.ID, false, "")
+	staying := onLevel(own, open.ID, false, "")
+	unplacedOpen := onLevel(own, "", false, "")
+	unplacedDone := onLevel(own, "", true, "")
+	statused := onLevel(own, "", false, "doing")
+
+	batch := func(run func(ctx context.Context) ([]repository.MovedEntry, error)) []repository.MovedEntry {
+		t.Helper()
+		var moved []repository.MovedEntry
+		if err := write(ctx, t, tenantA, func(ctx context.Context) error {
+			var err error
+			moved, err = run(ctx)
+			return err
+		}); err != nil {
+			t.Fatalf("a batch: %v", err)
+		}
+		return moved
+	}
+	clearing := func(ctx context.Context) ([]repository.MovedEntry, error) {
+		return bucketStatusRepo().ClearBoardColumns(ctx, collection, own, 2, at)
+	}
+	first, second, third := batch(clearing), batch(clearing), batch(clearing)
+	if len(first) != 2 || len(second) != 1 || len(third) != 0 {
+		t.Fatalf("the clearing batches moved %d, %d and %d, want 2, 1 and 0", len(first), len(second), len(third))
+	}
+	left := map[shared.ID]shared.ID{}
+	for _, entry := range append(first, second...) {
+		left[entry.ID] = entry.From
+	}
+	if left[formerOpen] != open.ID || left[formerDone] != done.ID || left[formerThird] != open.ID {
+		t.Errorf("the columns left are %v", left)
+	}
+	for _, id := range []shared.ID{formerOpen, formerDone, formerThird} {
+		if got := readEntry(ctx, t, tenantA, id); !got.BucketID.IsZero() {
+			t.Errorf("the former board level's entry %s stands in %s", id, got.BucketID)
+		}
+	}
+	if got := readEntry(ctx, t, tenantA, staying); got.BucketID != open.ID {
+		t.Errorf("the board level's own entry left its column: %s", got.BucketID)
+	}
+
+	placed := batch(func(ctx context.Context) ([]repository.MovedEntry, error) {
+		return bucketStatusRepo().PlaceUnplacedBatch(ctx, collection, own, true, done.ID, 1, at)
+	})
+	if len(placed) != 1 || placed[0].ID != unplacedDone {
+		t.Errorf("the completed batch placed %+v, want %s", placed, unplacedDone)
+	}
+	placed = batch(func(ctx context.Context) ([]repository.MovedEntry, error) {
+		return bucketStatusRepo().PlaceUnplacedBatch(ctx, collection, own, false, open.ID, 1, at)
+	})
+	if len(placed) != 1 || placed[0].ID != unplacedOpen {
+		t.Errorf("the open batch placed %+v, want %s", placed, unplacedOpen)
+	}
+	placed = batch(func(ctx context.Context) ([]repository.MovedEntry, error) {
+		return bucketStatusRepo().PlaceByStatusBatch(ctx, collection, own, "doing", open.ID, 5, at)
+	})
+	if len(placed) != 1 || placed[0].ID != statused || !placed[0].From.IsZero() {
+		t.Errorf("the status batch placed %+v, want %s from no column", placed, statused)
+	}
+	if again := batch(func(ctx context.Context) ([]repository.MovedEntry, error) {
+		return bucketStatusRepo().PlaceByStatusBatch(ctx, collection, own, "doing", open.ID, 5, at)
+	}); len(again) != 0 {
+		t.Errorf("a second status batch moved %d entries", len(again))
 	}
 }

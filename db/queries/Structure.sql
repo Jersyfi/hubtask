@@ -424,6 +424,67 @@ WHERE wi.tenant_id = current_tenant_id() AND wi.collection_id = sqlc.arg('collec
   AND wi.is_completed = sqlc.arg('is_completed')::boolean
 RETURNING wi.id, wi.version;
 
+-- name: ClearBoardColumnsBatch :many
+-- A change of a board's level (contract.md §4): at most batch_size of the collection's tasks that
+-- stand in a column on a level other than the board's lose it, answered with the column each left.
+-- What a batch moved no longer matches, so the next batch - or a batch retried after a failure -
+-- takes up where the last committed one ended.
+WITH batch AS (
+  SELECT wi.id, wi.bucket_id FROM work_item wi
+  WHERE wi.tenant_id = current_tenant_id() AND wi.collection_id = sqlc.arg('collection_id')::uuid
+    AND wi.type = 'TASK' AND coalesce(wi.level, '') <> sqlc.arg('board_level')::text
+    AND wi.bucket_id IS NOT NULL
+  LIMIT sqlc.arg('batch_size')::int
+  FOR UPDATE
+)
+UPDATE work_item wi SET
+  bucket_id  = NULL,
+  updated_at = sqlc.arg('updated_at'),
+  version    = wi.version + 1
+FROM batch
+WHERE wi.tenant_id = current_tenant_id() AND wi.id = batch.id
+RETURNING wi.id, wi.version, batch.bucket_id AS from_bucket;
+
+-- name: PlaceBoardLevelByStatusBatch :many
+-- PlaceWorkItemsByStatus in batches, for a change of the board's level: at most batch_size of the
+-- board level's entries in one status whose column differs go into the column showing it.
+WITH batch AS (
+  SELECT wi.id, wi.bucket_id FROM work_item wi
+  WHERE wi.tenant_id = current_tenant_id() AND wi.collection_id = sqlc.arg('collection_id')::uuid
+    AND wi.type = 'TASK' AND coalesce(wi.level, '') = sqlc.arg('board_level')::text
+    AND wi.status = sqlc.arg('status')::text
+    AND wi.bucket_id IS DISTINCT FROM sqlc.narg('bucket_id')::uuid
+  LIMIT sqlc.arg('batch_size')::int
+  FOR UPDATE
+)
+UPDATE work_item wi SET
+  bucket_id  = sqlc.narg('bucket_id')::uuid,
+  updated_at = sqlc.arg('updated_at'),
+  version    = wi.version + 1
+FROM batch
+WHERE wi.tenant_id = current_tenant_id() AND wi.id = batch.id
+RETURNING wi.id, wi.version, batch.bucket_id AS from_bucket;
+
+-- name: PlaceUnplacedBoardLevelBatch :many
+-- PlaceUnplacedWorkItems in batches, for a change of the board's level: at most batch_size of the
+-- board level's entries without a status and without a column, of one completion, go into a column.
+WITH batch AS (
+  SELECT wi.id FROM work_item wi
+  WHERE wi.tenant_id = current_tenant_id() AND wi.collection_id = sqlc.arg('collection_id')::uuid
+    AND wi.type = 'TASK' AND coalesce(wi.level, '') = sqlc.arg('board_level')::text
+    AND wi.status IS NULL AND wi.bucket_id IS NULL
+    AND wi.is_completed = sqlc.arg('is_completed')::boolean
+  LIMIT sqlc.arg('batch_size')::int
+  FOR UPDATE
+)
+UPDATE work_item wi SET
+  bucket_id  = sqlc.arg('bucket_id')::uuid,
+  updated_at = sqlc.arg('updated_at'),
+  version    = wi.version + 1
+FROM batch
+WHERE wi.tenant_id = current_tenant_id() AND wi.id = batch.id
+RETURNING wi.id, wi.version;
+
 -- name: CountBoardCells :many
 -- A board level's entries counted by status, column and completion: what a change of its
 -- workflow moves (work.PlanBoardChange). Trashed entries count, as they move.

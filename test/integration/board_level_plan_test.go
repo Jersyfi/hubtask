@@ -13,8 +13,8 @@ import (
 	"testing"
 )
 
-// The six board statements against the board's level indexes (data.md §5, measurement
-// board_on_level): each statement, as sqlc sends it, is planned with sequential scans off, and
+// The six board statements and the three batches of a change of the board level against the
+// board's level indexes (data.md §5, measurement board_on_level): each statement, as sqlc sends it, is planned with sequential scans off, and
 // its plan reads one of wi_board_on_level_bucket_idx and wi_board_on_level_status_idx (or, by
 // status, wi_status_idx) and scans nothing whole. The
 // statements move and count trashed entries too, so the indexes carry no `deleted_at IS NULL`.
@@ -28,6 +28,7 @@ func TestTheBoardStatementsReadTheBoardLevelIndexes(t *testing.T) {
 	for _, name := range []string{
 		"placeWorkItemsByStatus", "placeWorkItemsByCompletion", "placeUnplacedWorkItems",
 		"countBoardCells", "setWorkItemStatusInColumn", "completeWorkItemsInColumn",
+		"clearBoardColumnsBatch", "placeBoardLevelByStatusBatch", "placeUnplacedBoardLevelBatch",
 	} {
 		t.Run(name, func(t *testing.T) {
 			found := regexp.MustCompile("(?s)const " + name + " = `(.*?)`").FindSubmatch(generated)

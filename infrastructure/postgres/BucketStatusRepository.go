@@ -203,6 +203,109 @@ func (r BucketStatusRepository) PlaceUnplaced(
 	return placedEntries(len(rows), func(i int) (pgtype.UUID, int32) { return rows[i].ID, rows[i].Version })
 }
 
+// ClearBoardColumns takes the column off at most limit of the collection's tasks on a level
+// other than the board level.
+func (r BucketStatusRepository) ClearBoardColumns(
+	ctx context.Context, collectionID shared.ID, level string, limit int, at time.Time,
+) ([]repository.MovedEntry, error) {
+	queries, err := queriesFrom(ctx)
+	if err != nil {
+		return nil, err
+	}
+	collection, err := uuidOf(collectionID)
+	if err != nil {
+		return nil, err
+	}
+	rows, err := queries.ClearBoardColumnsBatch(ctx, sqlc.ClearBoardColumnsBatchParams{
+		UpdatedAt: timestampOf(at), CollectionID: collection, BoardLevel: level, BatchSize: batchSize(limit),
+	})
+	if err != nil {
+		return nil, shared.ErrUnavailable.WithDetail("postgres.query_failed").
+			WithCause(fmt.Errorf("clearing the columns of a former board level: %w", err))
+	}
+	return leftEntries(len(rows), func(i int) (pgtype.UUID, int32, pgtype.UUID) {
+		return rows[i].ID, rows[i].Version, rows[i].FromBucket
+	})
+}
+
+// PlaceByStatusBatch puts at most limit of the board level's entries in one status into a column.
+func (r BucketStatusRepository) PlaceByStatusBatch(
+	ctx context.Context, collectionID shared.ID, level, status string, column shared.ID, limit int, at time.Time,
+) ([]repository.MovedEntry, error) {
+	queries, err := queriesFrom(ctx)
+	if err != nil {
+		return nil, err
+	}
+	collection, err := uuidOf(collectionID)
+	if err != nil {
+		return nil, err
+	}
+	bucket, err := optionalUUID(column)
+	if err != nil {
+		return nil, err
+	}
+	rows, err := queries.PlaceBoardLevelByStatusBatch(ctx, sqlc.PlaceBoardLevelByStatusBatchParams{
+		BucketID: bucket, UpdatedAt: timestampOf(at), CollectionID: collection, BoardLevel: level,
+		Status: status, BatchSize: batchSize(limit),
+	})
+	if err != nil {
+		return nil, shared.ErrUnavailable.WithDetail("postgres.query_failed").
+			WithCause(fmt.Errorf("placing a batch of entries by status: %w", err))
+	}
+	return leftEntries(len(rows), func(i int) (pgtype.UUID, int32, pgtype.UUID) {
+		return rows[i].ID, rows[i].Version, rows[i].FromBucket
+	})
+}
+
+// PlaceUnplacedBatch puts at most limit of the board level's entries without a status and without
+// a column, of one completion, into a column.
+func (r BucketStatusRepository) PlaceUnplacedBatch(
+	ctx context.Context, collectionID shared.ID, level string, completed bool, column shared.ID, limit int, at time.Time,
+) ([]repository.MovedEntry, error) {
+	queries, err := queriesFrom(ctx)
+	if err != nil {
+		return nil, err
+	}
+	ids, err := uuidsOf([]shared.ID{collectionID, column})
+	if err != nil {
+		return nil, err
+	}
+	rows, err := queries.PlaceUnplacedBoardLevelBatch(ctx, sqlc.PlaceUnplacedBoardLevelBatchParams{
+		BucketID: ids[1], UpdatedAt: timestampOf(at), CollectionID: ids[0], BoardLevel: level,
+		IsCompleted: completed, BatchSize: batchSize(limit),
+	})
+	if err != nil {
+		return nil, shared.ErrUnavailable.WithDetail("postgres.query_failed").
+			WithCause(fmt.Errorf("placing a batch of entries without a column: %w", err))
+	}
+	return placedEntries(len(rows), func(i int) (pgtype.UUID, int32) { return rows[i].ID, rows[i].Version })
+}
+
+// batchSize is a batch's bound as the statement takes it; the caller's bound is a few hundred.
+func batchSize(limit int) int32 {
+	if limit <= 0 {
+		return 0
+	}
+	return int32(min(limit, 1<<30))
+}
+
+func leftEntries(n int, row func(int) (pgtype.UUID, int32, pgtype.UUID)) ([]repository.MovedEntry, error) {
+	out := make([]repository.MovedEntry, 0, n)
+	for i := range n {
+		raw, version, left := row(i)
+		id, err := idFrom(raw)
+		if err != nil {
+			return nil, err
+		}
+		from, err := optionalID(left)
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, repository.MovedEntry{ID: id, Version: int(version), From: from})
+	}
+	return out, nil
+}
+
 // Cells counts the entries of a board level by status, column and completion.
 func (r BucketStatusRepository) Cells(ctx context.Context, collectionID shared.ID, level string) ([]work.BoardCell, error) {
 	queries, err := queriesFrom(ctx)

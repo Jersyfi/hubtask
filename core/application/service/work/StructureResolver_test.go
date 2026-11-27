@@ -72,6 +72,11 @@ func (s *structureStore) Heirs(_ context.Context, hubID shared.ID, ceiling int) 
 	return heirs, nil
 }
 
+// Boards answers none: a test of a change of the board level wires the database.
+func (s *structureStore) Boards(context.Context, shared.ID) ([]domain.Container, error) {
+	return nil, nil
+}
+
 func (s *structureStore) Workspace(_ context.Context, hold repository.LayerHold) (domain.WorkspaceStructure, int, error) {
 	s.holds = append(s.holds, hold)
 	return s.workspace, s.version, nil

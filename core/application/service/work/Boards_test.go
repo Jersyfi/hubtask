@@ -109,6 +109,19 @@ func (m *mapping) PlaceByStatus(_ context.Context, _ shared.ID, level, status st
 	return []repository.MovedEntry{{ID: taskID, Version: 3}}, nil
 }
 
+// The batches of a change of the board level move nothing here; the database test proves them.
+func (m *mapping) ClearBoardColumns(context.Context, shared.ID, string, int, time.Time) ([]repository.MovedEntry, error) {
+	return nil, nil
+}
+
+func (m *mapping) PlaceByStatusBatch(context.Context, shared.ID, string, string, shared.ID, int, time.Time) ([]repository.MovedEntry, error) {
+	return nil, nil
+}
+
+func (m *mapping) PlaceUnplacedBatch(context.Context, shared.ID, string, bool, shared.ID, int, time.Time) ([]repository.MovedEntry, error) {
+	return nil, nil
+}
+
 func (m *mapping) List(context.Context, shared.ID) ([]domain.ColumnStatus, error) { return m.rows, nil }
 func (m *mapping) Replace(_ context.Context, _ shared.ID, rows []domain.ColumnStatus) error {
 	m.rows = rows

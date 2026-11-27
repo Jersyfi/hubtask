@@ -66,6 +66,107 @@ func (q *Queries) FindWorkspaceStructureForUpdate(ctx context.Context) (FindWork
 	return i, err
 }
 
+const listStructureBoards = `-- name: ListStructureBoards :many
+SELECT
+  c.id, c.tenant_id, c.type, c.parent_id, c.name, c.description, c.icon, c.color_token, c.order_key,
+  coalesce(c.policies->>'completion_policy', '')::text AS completion_policy,
+  coalesce(c.policies->'structure', '{}'::jsonb)::text AS structure,
+  aap.strategy AS auto_assign_strategy,
+  aap.candidates AS auto_assign_candidates,
+  aap.enabled AS auto_assign_enabled,
+  c.archived_at, parent.archived_at AS parent_archived_at,
+  c.deleted_at, c.trash_batch_id, c.created_by, c.created_at, c.updated_at, c.version,
+  c.private, c.handle, c.key_prefix
+FROM container c
+LEFT JOIN container parent ON parent.id = c.parent_id
+LEFT JOIN auto_assign_policy aap ON aap.scope_type = 'COLLECTION' AND aap.scope_id = c.id
+WHERE c.tenant_id = current_tenant_id()
+  AND c.deleted_at IS NULL AND c.type = 'COLLECTION'
+  AND ($1::uuid IS NULL OR c.parent_id = $1::uuid)
+  AND EXISTS (
+    SELECT 1 FROM bucket b
+    WHERE b.tenant_id = c.tenant_id AND b.collection_id = c.id AND b.deleted_at IS NULL
+  )
+ORDER BY c.id
+`
+
+type ListStructureBoardsRow struct {
+	ID                   pgtype.UUID
+	TenantID             pgtype.UUID
+	Type                 ContainerType
+	ParentID             pgtype.UUID
+	Name                 string
+	Description          *string
+	Icon                 *string
+	ColorToken           *string
+	OrderKey             string
+	CompletionPolicy     string
+	Structure            string
+	AutoAssignStrategy   *string
+	AutoAssignCandidates []byte
+	AutoAssignEnabled    *bool
+	ArchivedAt           pgtype.Timestamptz
+	ParentArchivedAt     pgtype.Timestamptz
+	DeletedAt            pgtype.Timestamptz
+	TrashBatchID         pgtype.UUID
+	CreatedBy            pgtype.UUID
+	CreatedAt            pgtype.Timestamptz
+	UpdatedAt            pgtype.Timestamptz
+	Version              int32
+	Private              bool
+	Handle               *string
+	KeyPrefix            *string
+}
+
+// The live collections with a board that inherit a layer: a hub's, or with no hub the workspace's.
+// What a change of the board level reaches (contract.md §4); unbounded, since a board left out
+// would keep its old level's entries in its columns. The column list is FindContainer's.
+func (q *Queries) ListStructureBoards(ctx context.Context, hubID pgtype.UUID) ([]ListStructureBoardsRow, error) {
+	rows, err := q.db.Query(ctx, listStructureBoards, hubID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListStructureBoardsRow{}
+	for rows.Next() {
+		var i ListStructureBoardsRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.TenantID,
+			&i.Type,
+			&i.ParentID,
+			&i.Name,
+			&i.Description,
+			&i.Icon,
+			&i.ColorToken,
+			&i.OrderKey,
+			&i.CompletionPolicy,
+			&i.Structure,
+			&i.AutoAssignStrategy,
+			&i.AutoAssignCandidates,
+			&i.AutoAssignEnabled,
+			&i.ArchivedAt,
+			&i.ParentArchivedAt,
+			&i.DeletedAt,
+			&i.TrashBatchID,
+			&i.CreatedBy,
+			&i.CreatedAt,
+			&i.UpdatedAt,
+			&i.Version,
+			&i.Private,
+			&i.Handle,
+			&i.KeyPrefix,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listStructureHeirs = `-- name: ListStructureHeirs :many
 SELECT
   c.id, c.tenant_id, c.type, c.parent_id, c.name, c.description, c.icon, c.color_token, c.order_key,

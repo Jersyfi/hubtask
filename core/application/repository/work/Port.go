@@ -917,6 +917,18 @@ type BucketStatuses interface {
 	// SetStatusInColumn gives a status to the board level's entries without one standing in a
 	// column - or, with no column, to those of one completion standing in none - and answers them.
 	SetStatusInColumn(ctx context.Context, collectionID shared.ID, level string, column shared.ID, completed bool, status string, at time.Time) ([]MovedEntry, error)
+
+	// The batches of a change of the board's level (contract.md §4): each writes at most limit
+	// entries and answers them with the column each left. What a batch moved no longer matches,
+	// so the next batch, or one retried after a failure, starts where the last committed one ended.
+
+	// ClearBoardColumns takes the column off the collection's tasks on a level other than the
+	// board level.
+	ClearBoardColumns(ctx context.Context, collectionID shared.ID, level string, limit int, at time.Time) ([]MovedEntry, error)
+	// PlaceByStatusBatch is PlaceByStatus in batches.
+	PlaceByStatusBatch(ctx context.Context, collectionID shared.ID, level, status string, column shared.ID, limit int, at time.Time) ([]MovedEntry, error)
+	// PlaceUnplacedBatch is PlaceUnplaced in batches.
+	PlaceUnplacedBatch(ctx context.Context, collectionID shared.ID, level string, completed bool, column shared.ID, limit int, at time.Time) ([]MovedEntry, error)
 }
 
 // Labels stores a collection's vocabulary.
@@ -1536,6 +1548,10 @@ type Structures interface {
 	// and collection when hubID is empty. At most ceiling rows; a caller asks for one more than it
 	// will write to learn that the fan-out is too large.
 	Heirs(ctx context.Context, hubID shared.ID, ceiling int) ([]work.Container, error)
+
+	// Boards answers the live collections with a board that inherit a layer: a hub's, or with no
+	// hub the workspace's. Unbounded: what a change of the board level reaches.
+	Boards(ctx context.Context, hubID shared.ID) ([]work.Container, error)
 
 	// Workspace answers the workspace's layer and the tenant row's version.
 	Workspace(ctx context.Context, hold LayerHold) (work.WorkspaceStructure, int, error)
