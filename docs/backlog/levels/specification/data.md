@@ -333,8 +333,8 @@ indexes are built only if the measurement of stage S2 shows the read over its bu
 |---|---|---|
 | `wi_level_key_idx` | `(tenant_id, level) WHERE level IS NOT NULL` | the reference check when a level row is deleted; `LevelInUse`; `LevelOfHubInCollection` (as `EntryTypeOfHubInCollection`, `EntryType.sql:81-100`) |
 | `wi_by_level_idx` | `(tenant_id, collection_id, type, (coalesce(level, '')), order_key COLLATE "C", id) WHERE deleted_at IS NULL` | a view listing one level in manual order (keyset over `order_key, id`, `api-guidelines.md` §4); the counts per level of the ladder previews |
-| `wi_board_level_bucket_idx` | `(tenant_id, collection_id, (coalesce(level, '')), bucket_id, order_key COLLATE "C", id) WHERE deleted_at IS NULL AND type = 'TASK'` | the board's columns on its level, children of the same level included (L-6) |
-| `wi_board_level_status_idx` | as above with `status` in place of `bucket_id` | the board by status under a workflow |
+| `wi_board_on_level_bucket_idx` | `(tenant_id, collection_id, (coalesce(level, '')), bucket_id, order_key COLLATE "C", id) WHERE type = 'TASK'` (0458, in place of 0453's `wi_board_level_bucket_idx` partial on `deleted_at IS NULL`) | the board's columns on its level, children of the same level included (L-6); the six board statements, which move and count trashed entries too |
+| `wi_board_on_level_status_idx` | as above with `status` in place of `bucket_id` | the board by status under a workflow |
 | `wi_part_of_idx` | `(tenant_id, part_of_id) WHERE part_of_id IS NOT NULL` | the parts of a parent; progress; the index `ON DELETE SET NULL` needs |
 
 Measured first, built only on need: a covering progress index

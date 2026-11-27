@@ -1,0 +1,47 @@
+-- The board's level indexes take in the trash (specification "levels", data §5). The six board
+-- statements move and count trashed entries with the board, so they carry no `deleted_at IS NULL`
+-- and could not use 0453's indexes, partial on it; these, partial on the shape alone, serve them.
+--
+-- Built CONCURRENTLY without a transaction, so writes pass; a leftover invalid index from a killed
+-- run is dropped first. The new indexes stand before the old ones go.
+
+-- +goose NO TRANSACTION
+
+-- +goose Up
+
+-- +goose StatementBegin
+DO $leftover$
+DECLARE leftover text;
+BEGIN
+  SET LOCAL lock_timeout = '5s';
+  FOR leftover IN
+    SELECT c.relname FROM pg_index i JOIN pg_class c ON c.oid = i.indexrelid
+     WHERE NOT i.indisvalid
+       AND c.relname IN ('wi_board_on_level_bucket_idx', 'wi_board_on_level_status_idx')
+  LOOP
+    EXECUTE format('DROP INDEX IF EXISTS %I', leftover);
+  END LOOP;
+END
+$leftover$;
+-- +goose StatementEnd
+
+CREATE INDEX CONCURRENTLY IF NOT EXISTS wi_board_on_level_bucket_idx
+  ON work_item (tenant_id, collection_id, (coalesce(level, '')), bucket_id, order_key COLLATE "C", id)
+  WHERE type = 'TASK';
+
+CREATE INDEX CONCURRENTLY IF NOT EXISTS wi_board_on_level_status_idx
+  ON work_item (tenant_id, collection_id, (coalesce(level, '')), status, order_key COLLATE "C", id)
+  WHERE type = 'TASK';
+
+DROP INDEX CONCURRENTLY IF EXISTS wi_board_level_bucket_idx;
+
+DROP INDEX CONCURRENTLY IF EXISTS wi_board_level_status_idx;
+
+-- +goose Down
+-- +goose StatementBegin
+DO $forward_only$
+BEGIN
+  RAISE EXCEPTION 'migrations are forward-only (rule 12); recovery is a restore, not a down migration'
+    USING ERRCODE = 'feature_not_supported';
+END $forward_only$;
+-- +goose StatementEnd

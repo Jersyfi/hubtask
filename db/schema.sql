@@ -1395,12 +1395,14 @@ CREATE INDEX wi_level_key_idx ON work_item (tenant_id, level) WHERE level IS NOT
 CREATE INDEX wi_by_level_idx
   ON work_item (tenant_id, collection_id, type, (coalesce(level, '')), order_key COLLATE "C", id)
   WHERE deleted_at IS NULL;
-CREATE INDEX wi_board_level_bucket_idx
+-- The board's level, trashed entries included: the board statements move and count them too
+-- (migration 0458).
+CREATE INDEX wi_board_on_level_bucket_idx
   ON work_item (tenant_id, collection_id, (coalesce(level, '')), bucket_id, order_key COLLATE "C", id)
-  WHERE deleted_at IS NULL AND type = 'TASK';
-CREATE INDEX wi_board_level_status_idx
+  WHERE type = 'TASK';
+CREATE INDEX wi_board_on_level_status_idx
   ON work_item (tenant_id, collection_id, (coalesce(level, '')), status, order_key COLLATE "C", id)
-  WHERE deleted_at IS NULL AND type = 'TASK';
+  WHERE type = 'TASK';
 CREATE INDEX wi_board_idx    ON work_item (tenant_id, collection_id, bucket_id, order_key)
   WHERE deleted_at IS NULL AND archived_at IS NULL;
 -- A board's columns, by column or by status, archived entries included (migration 0371).
