@@ -433,6 +433,53 @@ func (q *Queries) ContainerOrderKeyNeighbours(ctx context.Context, arg Container
 	return i, err
 }
 
+const countLevelInCollection = `-- name: CountLevelInCollection :many
+SELECT wi.type, coalesce(wi.level, '')::text AS level, count(*)::bigint AS entries,
+  count(*) FILTER (WHERE EXISTS (
+    SELECT 1 FROM work_item c
+    WHERE c.tenant_id = wi.tenant_id AND c.parent_id = wi.id AND c.deleted_at IS NULL
+  ))::bigint AS with_children
+FROM work_item wi
+WHERE wi.tenant_id = current_tenant_id() AND wi.collection_id = $1::uuid
+  AND wi.deleted_at IS NULL
+GROUP BY 1, 2
+`
+
+type CountLevelInCollectionRow struct {
+	Type         ItemType
+	Level        string
+	Entries      int64
+	WithChildren int64
+}
+
+// Per shape and stored level, the live entries of one collection and how many of them have a live
+// entry below: what a ladder change that leaves a level out reaches (L-8). The empty text is the
+// shape's system level.
+func (q *Queries) CountLevelInCollection(ctx context.Context, collectionID pgtype.UUID) ([]CountLevelInCollectionRow, error) {
+	rows, err := q.db.Query(ctx, countLevelInCollection, collectionID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []CountLevelInCollectionRow{}
+	for rows.Next() {
+		var i CountLevelInCollectionRow
+		if err := rows.Scan(
+			&i.Type,
+			&i.Level,
+			&i.Entries,
+			&i.WithChildren,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const countOpenItemsByAssignee = `-- name: CountOpenItemsByAssignee :many
 SELECT assignee_id, COUNT(*) AS open_items
 FROM work_item
@@ -1658,6 +1705,64 @@ func (q *Queries) LastWorkItemOrderKey(ctx context.Context, arg LastWorkItemOrde
 	return order_key, err
 }
 
+const levelLinksInCollection = `-- name: LevelLinksInCollection :many
+WITH moved AS (
+  SELECT wi.id, wi.type, wi.parent_id, wi.part_of_id FROM work_item wi
+  WHERE wi.tenant_id = current_tenant_id() AND wi.collection_id = $1::uuid
+    AND wi.type = $2::item_type AND coalesce(wi.level, '') = $3::text
+    AND wi.deleted_at IS NULL
+)
+SELECT 'CHILD'::text AS kind, c.type, coalesce(c.level, '')::text AS level
+FROM moved m JOIN work_item c ON c.tenant_id = current_tenant_id() AND c.parent_id = m.id AND c.deleted_at IS NULL
+UNION
+SELECT 'PARENT'::text, p.type, coalesce(p.level, '')::text
+FROM moved m JOIN work_item p ON p.tenant_id = current_tenant_id() AND p.id = m.parent_id
+UNION
+SELECT 'ROOT'::text, m.type, ''::text FROM moved m WHERE m.parent_id IS NULL
+UNION
+SELECT 'PART_OF'::text, p.type, coalesce(p.level, '')::text
+FROM moved m JOIN work_item p ON p.tenant_id = current_tenant_id() AND p.id = m.part_of_id
+UNION
+SELECT 'PART'::text, c.type, coalesce(c.level, '')::text
+FROM moved m JOIN work_item c ON c.tenant_id = current_tenant_id() AND c.part_of_id = m.id AND c.deleted_at IS NULL
+`
+
+type LevelLinksInCollectionParams struct {
+	CollectionID pgtype.UUID
+	Shape        ItemType
+	FromLevel    string
+}
+
+type LevelLinksInCollectionRow struct {
+	Kind  string
+	Type  ItemType
+	Level string
+}
+
+// What the live entries of one level in one collection are linked to, each kind and level once:
+// their children (CHILD), their tree parents (PARENT), themselves where one stands without a
+// parent (ROOT), their parents in other places (PART_OF) and the parts naming them (PART). What
+// Move to of L-8 is judged against before an entry moves.
+func (q *Queries) LevelLinksInCollection(ctx context.Context, arg LevelLinksInCollectionParams) ([]LevelLinksInCollectionRow, error) {
+	rows, err := q.db.Query(ctx, levelLinksInCollection, arg.CollectionID, arg.Shape, arg.FromLevel)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []LevelLinksInCollectionRow{}
+	for rows.Next() {
+		var i LevelLinksInCollectionRow
+		if err := rows.Scan(&i.Kind, &i.Type, &i.Level); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listCollectionsInOrder = `-- name: ListCollectionsInOrder :many
 SELECT
   c.id, c.tenant_id, c.type, c.parent_id, c.name, c.description, c.icon, c.color_token, c.order_key,
@@ -2537,6 +2642,67 @@ func (q *Queries) LockWorkItem(ctx context.Context, id pgtype.UUID) (pgtype.UUID
 	var id_2 pgtype.UUID
 	err := row.Scan(&id_2)
 	return id_2, err
+}
+
+const moveLevelEntries = `-- name: MoveLevelEntries :many
+UPDATE work_item SET level = $1::text, version = version + 1,
+  updated_at = $2::timestamptz
+WHERE tenant_id = current_tenant_id() AND collection_id = $3::uuid
+  AND type = $4::item_type AND coalesce(level, '') = $5::text
+  AND deleted_at IS NULL
+  AND id IN (
+    SELECT id FROM work_item
+    WHERE tenant_id = current_tenant_id() AND collection_id = $3::uuid
+      AND type = $4::item_type AND coalesce(level, '') = $5::text
+      AND deleted_at IS NULL
+    ORDER BY id LIMIT $6::int
+  )
+RETURNING id, version
+`
+
+type MoveLevelEntriesParams struct {
+	ToLevel      *string
+	UpdatedAt    pgtype.Timestamptz
+	CollectionID pgtype.UUID
+	Shape        ItemType
+	FromLevel    string
+	BatchSize    int32
+}
+
+type MoveLevelEntriesRow struct {
+	ID      pgtype.UUID
+	Version int32
+}
+
+// Move to of L-8, one batch: at most batch_size live entries of one level in one collection take
+// another level of their shape (null is the shape's system level). What a batch moved no longer
+// matches, so the next batch - or one retried after a failure - takes up where the last committed
+// one ended. Trashed entries keep their level and come back hidden.
+func (q *Queries) MoveLevelEntries(ctx context.Context, arg MoveLevelEntriesParams) ([]MoveLevelEntriesRow, error) {
+	rows, err := q.db.Query(ctx, moveLevelEntries,
+		arg.ToLevel,
+		arg.UpdatedAt,
+		arg.CollectionID,
+		arg.Shape,
+		arg.FromLevel,
+		arg.BatchSize,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []MoveLevelEntriesRow{}
+	for rows.Next() {
+		var i MoveLevelEntriesRow
+		if err := rows.Scan(&i.ID, &i.Version); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const moveWorkItemSubtree = `-- name: MoveWorkItemSubtree :execrows

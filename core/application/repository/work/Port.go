@@ -535,6 +535,30 @@ type ItemLevels interface {
 	PartLevels(ctx context.Context, itemID shared.ID) (partOf string, parts []string, err error)
 }
 
+// LevelEntries counts, judges and moves the live entries of one level in one collection: what a
+// ladder change that leaves the level out does with them (L-8, Hide or Move to). Levels are
+// effective keys (WorkItem.EffectiveLevel). Its own interface for ItemBatch's reason: only the
+// structure write needs it. Like Items, it judges nothing, and an entry of another tenant is not
+// there (row level security).
+type LevelEntries interface {
+	// CountLevelInCollection answers, per level, the collection's live entries and how many of
+	// them have a live entry below.
+	CountLevelInCollection(ctx context.Context, collectionID shared.ID) ([]LevelCount, error)
+	// LevelLinksInCollection answers what the live entries of level, of shape, are linked to.
+	LevelLinksInCollection(ctx context.Context, collectionID shared.ID, shape work.ItemType, level string) (work.LevelLinks, error)
+	// MoveLevelEntries moves at most limit of those entries to level to and answers which moved;
+	// fewer than limit means none is left.
+	MoveLevelEntries(ctx context.Context, collectionID shared.ID, shape work.ItemType, from, to string, limit int, at time.Time) ([]shared.ID, error)
+}
+
+// LevelCount is one level's live entries in a collection.
+type LevelCount struct {
+	Shape        work.ItemType
+	Level        string
+	Entries      int
+	WithChildren int
+}
+
 // ItemParts writes and reads an entry's parent in another place (work_item.part_of_id, UC-WRK-48)
 // and counts an entry's progress. Its own interface for ItemBatch's reason. Like Items, it judges
 // nothing, and an entry of another tenant is not there (row level security).

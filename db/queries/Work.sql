@@ -1005,6 +1005,64 @@ SELECT false AS parent, wi.type, coalesce(wi.level, '')::text AS level
 FROM work_item wi
 WHERE wi.part_of_id = sqlc.arg('item_id')::uuid;
 
+-- name: CountLevelInCollection :many
+-- Per shape and stored level, the live entries of one collection and how many of them have a live
+-- entry below: what a ladder change that leaves a level out reaches (L-8). The empty text is the
+-- shape's system level.
+SELECT wi.type, coalesce(wi.level, '')::text AS level, count(*)::bigint AS entries,
+  count(*) FILTER (WHERE EXISTS (
+    SELECT 1 FROM work_item c
+    WHERE c.tenant_id = wi.tenant_id AND c.parent_id = wi.id AND c.deleted_at IS NULL
+  ))::bigint AS with_children
+FROM work_item wi
+WHERE wi.tenant_id = current_tenant_id() AND wi.collection_id = sqlc.arg('collection_id')::uuid
+  AND wi.deleted_at IS NULL
+GROUP BY 1, 2;
+
+-- name: LevelLinksInCollection :many
+-- What the live entries of one level in one collection are linked to, each kind and level once:
+-- their children (CHILD), their tree parents (PARENT), themselves where one stands without a
+-- parent (ROOT), their parents in other places (PART_OF) and the parts naming them (PART). What
+-- Move to of L-8 is judged against before an entry moves.
+WITH moved AS (
+  SELECT wi.id, wi.type, wi.parent_id, wi.part_of_id FROM work_item wi
+  WHERE wi.tenant_id = current_tenant_id() AND wi.collection_id = sqlc.arg('collection_id')::uuid
+    AND wi.type = sqlc.arg('shape')::item_type AND coalesce(wi.level, '') = sqlc.arg('from_level')::text
+    AND wi.deleted_at IS NULL
+)
+SELECT 'CHILD'::text AS kind, c.type, coalesce(c.level, '')::text AS level
+FROM moved m JOIN work_item c ON c.tenant_id = current_tenant_id() AND c.parent_id = m.id AND c.deleted_at IS NULL
+UNION
+SELECT 'PARENT'::text, p.type, coalesce(p.level, '')::text
+FROM moved m JOIN work_item p ON p.tenant_id = current_tenant_id() AND p.id = m.parent_id
+UNION
+SELECT 'ROOT'::text, m.type, ''::text FROM moved m WHERE m.parent_id IS NULL
+UNION
+SELECT 'PART_OF'::text, p.type, coalesce(p.level, '')::text
+FROM moved m JOIN work_item p ON p.tenant_id = current_tenant_id() AND p.id = m.part_of_id
+UNION
+SELECT 'PART'::text, c.type, coalesce(c.level, '')::text
+FROM moved m JOIN work_item c ON c.tenant_id = current_tenant_id() AND c.part_of_id = m.id AND c.deleted_at IS NULL;
+
+-- name: MoveLevelEntries :many
+-- Move to of L-8, one batch: at most batch_size live entries of one level in one collection take
+-- another level of their shape (null is the shape's system level). What a batch moved no longer
+-- matches, so the next batch - or one retried after a failure - takes up where the last committed
+-- one ended. Trashed entries keep their level and come back hidden.
+UPDATE work_item SET level = sqlc.narg('to_level')::text, version = version + 1,
+  updated_at = sqlc.arg('updated_at')::timestamptz
+WHERE tenant_id = current_tenant_id() AND collection_id = sqlc.arg('collection_id')::uuid
+  AND type = sqlc.arg('shape')::item_type AND coalesce(level, '') = sqlc.arg('from_level')::text
+  AND deleted_at IS NULL
+  AND id IN (
+    SELECT id FROM work_item
+    WHERE tenant_id = current_tenant_id() AND collection_id = sqlc.arg('collection_id')::uuid
+      AND type = sqlc.arg('shape')::item_type AND coalesce(level, '') = sqlc.arg('from_level')::text
+      AND deleted_at IS NULL
+    ORDER BY id LIMIT sqlc.arg('batch_size')::int
+  )
+RETURNING id, version;
+
 -- name: LockWorkItem :one
 -- Holds one entry's row until the transaction ends: a parent in another place is judged against the
 -- walk upwards (PartOfChain) under this lock, so two writes cannot close a loop between them.
