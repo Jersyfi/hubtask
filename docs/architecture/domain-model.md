@@ -28,15 +28,20 @@ graph TD
 ```
 
 The consequence: one table, one repository, one set of use cases, one API resource (`/items`). A
-new feature of an existing type is configuration, not a new schema, and so is a new *entry type* on a
-level (§2, "Entry types"); a new level is not.
+new feature of an existing type is configuration, not a new schema, and so are a new *entry type*
+(§2, "Entry types") and a new *level* (§2, "Shapes, levels and ladders"). The `ItemType` of an
+entry is its **shape** - what it may carry at most -, and there are three: `TASK` (*Work*),
+`WORK_PACKAGE` (*Part*) and `ACTIVITY` (*Step*). The **levels** a workspace works with - *Epic*,
+*Story*, *Phase* - are its own rows, each of one shape, and several levels may share a shape
+(UC-WRK-47).
 
 ---
 
 ## 2. The capability matrix
 
-`ItemCapabilityProfile` is a domain policy. System-defined profiles are defaults; a tenant may
-narrow them, never widen them beyond the system boundary.
+`ItemCapabilityProfile` is a domain policy, one per shape. System-defined profiles are defaults; a
+tenant may narrow them, never widen them beyond the system boundary. A level narrows its shape's
+capabilities and never widens them; where a level may stand is its ladder's (below).
 
 | Capability | TASK | WORK_PACKAGE | ACTIVITY | Note |
 |---|:--:|:--:|:--:|:--:|
@@ -55,19 +60,21 @@ narrow them, never widen them beyond the system boundary.
 | `RECURRENCE` | ✔ | ✘ | ✘ | A series applies to the whole subtree |
 | `CUSTOM_FIELDS` | ✔ | ✔ | ✘ | |
 | `AMOUNT` | ✔ | ✘ | ✘ | Opt-in: carried only where a layer's fields name it (UC-WRK-25) |
-| `CHILDREN` | `WORK_PACKAGE`, `ACTIVITY` | `ACTIVITY` | — | The permitted child types; a task may hold both at once (decision #1627) |
-| `MAX_DEPTH` | 3 | 2 | 1 | Relative to the collection |
+| `CHILDREN` | `WORK_PACKAGE`, `ACTIVITY` | `ACTIVITY` | — | The permitted child shapes the three system levels start from; a task may hold both at once (decision #1627). A ladder's `children` decide placement (L-4) |
+| `MAX_DEPTH` | 3 | 2 | 1 | Stored and not read for placement: an entry stands at most twelve deep (L-3) |
 
 **Entry types** (F-1, UC-FLW-01, migration 0216). A workspace names the kinds of its work as rows of
-`entry_type`: a stable `key`, the *level* it sits on (one of the three above, which a type never
-changes), a name, a description, the name and description in further languages by BCP 47 tag
+`entry_type`: a stable `key`, the *shape* it sits on (`entry_type.level`, one of the three
+above, which a type never changes), the level of the workspace's own it sits on where it sits on one
+(`level_key`, migration 0452: a level of its shape, never a system level's key -
+`entry_types.level_key_shape`, `levels.unknown`), a name, a description, the name and description in further languages by BCP 47 tag
 (`translations`, migration 0318: a reader reads the exact tag's words, then its language's, then the
 default text, field by field - `EntryType.TextIn`, UC-SVC-05 check 7), an icon of the design
 system's set, a label colour token, and the behaviours of its entries - *completable*, *workflow*, *record*, *schedulable*, *estimable* - with the keys of the
-types allowed directly underneath. Each level has a **system type** keyed after it (`task`,
-`work_package`, `activity`), declared in the domain (`work.SystemEntryTypes`) and stored only once a
+types allowed directly underneath. Each shape has a **system type** keyed after its system level
+(`task`, `work_package`, `activity`), declared in the domain (`work.SystemEntryTypes`) and stored only once a
 workspace changes it; it is never archived, deleted or made a record. An entry names its type by key
-in `work_item.entry_type`, null for its level's system type. A type **narrows** its level's profile
+in `work_item.entry_type`, null for its shape's system type. A type **narrows** its shape's profile
 and never widens it: a *record* has no `COMPLETION` (D-07), a type that is not *schedulable* no
 `DUE_DATE`, `REMINDER` or `RECURRENCE` (`EntryType.Narrow`). A type in use is archived - no longer
 offered, still readable - and only an unused one is deleted. Which types a collection offers on a
@@ -82,11 +89,10 @@ entry or collection carrying it is refused leaving the hub (`entry_types.hub_bou
 with the hub. Keys stay unique in the workspace, so an entry's key names one type wherever it sits;
 a shared type is never changed from a hub. The registry belongs to the workflows
 module: its operations are refused with `module.off` where the module is off. The `item_type` enum
-and the level CHECKs on `work_item` stay as the level's domain: the levels are a closed set of
-three that no workspace configures, and dropping the enum would change `work_item.type`'s column
-type - a rewrite of the largest table under an exclusive lock, which no upgrade without downtime
-may do. What a workspace configures is the type, `entry_type` with its `level` naming one of
-them.
+stays as the shape's domain: the shapes are a closed set of three that no workspace configures,
+and dropping the enum would change `work_item.type`'s column type - a rewrite of the largest table
+under an exclusive lock, which no upgrade without downtime may do. What a workspace configures is
+its levels (below) and its types, `entry_type` with its `level` naming a shape.
 
 **Forms** (F-4, D-13, P-18, UC-FLW-01 check 2, migration 0221). A type carries its **form**, the one
 layout and logic of every door that creates or edits an entry of it (`work.Form`, stored whole in
@@ -164,9 +170,106 @@ on a collection's move out of the hub while its own row runs it), it is listed a
 who reads the hub, and it goes with the hub. Keys stay unique in the workspace, as for types. The
 operations belong to the workflows module.
 
-**Levels and presets** (decisions #1619–#1622). A collection's *level* is a preset — *List*,
+**Shapes, levels and ladders** (UC-WRK-47, UC-WRK-48; migrations 0451-0458; package
+`core/domain/model/work`, `Level.go`, `LevelRank.go`, `Ladder.go`; `core/domain/service`,
+`HierarchyLadder.go`).
+
+* **A level** is a row of `level` (`work.LevelDefinition`): a stable key
+  (`^[a-z][a-z0-9_]{0,49}$`, `levels.key_malformed`), a name and a plural name of at most 60
+  characters on one line with translations by language tag, an icon, one shape, a rank key, and
+  what it says where a ladder says nothing else - `children`, `standalone`, `nests` (0 to 11) and
+  `board`. Its names are a person's content (rule 10). A level is the workspace's, or a hub's own
+  (`hub_id`) as an entry type may be, offered only inside that hub. Keys are unique across the
+  workspace and its hubs (`level_key_uq`), and a key an entry type holds is refused to a level and
+  the other way round (`levels.key_taken`, `entry_types.key_taken`).
+* **The system levels** are keyed `task`, `work_package` and `activity`, one per shape. The keys
+  are reserved (`levels.key_reserved`); a system level is never deleted
+  (`levels.system_not_deletable`) or archived (`levels.system_not_archivable`), and its
+  `children`, `standalone`, `nests` and `board` are fixed (`levels.fixed`); no level changes its
+  shape. It has no row until the workspace makes its first level of its own or
+  first changes a system level; that write stores the three system rows with it
+  (`work.SystemLevels`). An entry on a level of the workspace's own names it in `work_item.level`;
+  an entry whose column is null stands on the system level of its shape
+  (`WorkItem.EffectiveLevel`), so a workspace that makes no level keeps every entry as it was.
+* **The rank order** is one list per workspace that holds every level, the system levels among
+  them - by default *task*, *work package*, *activity*. It is kept as fractional keys: inserting or
+  moving a level writes the moving level's key alone (`RankOrder.Insert`, `Move`). A system level
+  moves only within the group of its shape (`levels.system_rank`). The position a reader is
+  answered counts only the levels that reader may read. Because the rank is the workspace's,
+  "higher" means the same in every hub.
+* **A ladder** is the structure setting `levels` (below): the ordered choice of levels a place
+  works with. Each rung (`work.Level`) names its level's key and may give the level a name for its
+  place - *task* reads "Story" in one collection - and its own `children`, `standalone`, `nests`
+  and `board`; what a rung leaves out its level's row says. It resolves through the layers as
+  every structure setting does, with the locks, the presets and the preview. The contract carries
+  it as `ladder` (`LadderLevel`) beside the old members `levels`, `fields` and `entry_types`, which
+  take and show the three shapes alone; where a place works with levels of the workspace's own, a
+  write of an old member is refused `structure.ladder_required`. A value stored without keys reads
+  as the three system levels. A rung's fields and entry types are keyed by its level: a system
+  level by its shape (`TASK`), a level of the workspace's own by its key; a system level spelled by
+  its key is `levels.unknown`, and an own level's fields stay inside its shape's
+  (`structure.widens`).
+* **Who writes them.** Any member reads the workspace's levels, and a hub's own with `READ` on the
+  hub (`ListLevels`). A level of the workspace is written with `STRUCTURE` at the workspace, a
+  hub's own with `STRUCTURE` at the hub. Making a level of one's own needs the Workflows option
+  *Own levels* (`workflows.own_levels`, `module.option_off`), and so do changing and deleting one
+  and a ladder that names one; a system level's names, icon and position need no option. Every
+  write of a level takes the workspace's vocabulary lock first.
+
+The rules, each enforced by the server through every door, each with the code its refusal carries:
+
+* **L-1 One to eight levels.** A ladder holds at least one level and at most eight
+  (`levels.ladder_too_long`). A workspace keeps at most thirty levels that are not archived, the
+  system levels and every hub's own included (`levels.workspace_full`); a hub keeps at most ten of
+  its own (`levels.hub_full`). An installation or a plan may set lower bounds
+  (`structure.max_ladder`, `structure.max_levels`), never higher ones (`levels.bound`).
+* **L-2 Shapes only get smaller downwards.** *Work* above *Part* above *Step*, in the rank and in a
+  ladder; a *Step* level has no children (`levels.shape_order`). A level's children rank below it
+  (`levels.rank_order`).
+* **L-3 The depth is real.** An entry stands at most twelve deep in its collection
+  (`service.MaxDepth`, the page tree's bound; `items.depth_exceeded`).
+* **L-4 Skipping is a choice.** A level names every level allowed directly under it
+  (`items.parent_type_invalid`); an activity directly under a task (decision #1627) is one case.
+* **L-5 Standing alone is a choice.** Only a level marked `standalone` stands without a parent
+  (`items.parent_item_required`); where no rung of a ladder is marked, its first stands alone. A level that `nests` stands under its
+  own level as many times as it names, counted over the consecutive ancestors of that level
+  (`items.nesting_too_deep`).
+* **L-6 The board carries one level.** Exactly one level of a ladder carries `board`, of the shape
+  *Work* (`structure.board_level_invalid`); §3.5a.
+* **L-7 A type sits on a level.** An entry changes its type only within its level; a change of
+  level keeps the type only where the type sits on the target (`entry_types.not_offered`).
+* **L-8 Changing a ladder never breaks a link.** Adding, inserting, renaming and reordering take
+  effect at once. A level the ladder leaves out hides its entries as narrowing does (below), and
+  putting it back shows them again. A level a ladder names is not archived (`levels.in_ladder`); a
+  level is deleted only while no entry, type, ladder or saved view names it (`levels.in_use`). A
+  change of rank that would put a parent in another place at or below its part is refused
+  (`levels.rank_breaks_parents`); `PreviewLevelChange` counts the parents and ladders a change
+  would break.
+* **L-9 A level can be inserted anywhere** - above, between and below - because a parent names an
+  entry, not a level.
+
+**The level a door does not name** (`Hierarchy.DefaultLevel`). With a parent, an entry takes the
+first level the ladder allows under the parent for the shape sent; without one, the ladder's first
+standalone level of that shape, so an old client's `type=TASK` lands there. Where the ladder holds no
+level of the shape, the create is refused `items.level_required`. A level the workspace holds and
+the ladder does not offer is `items.level_not_offered`, a key no level holds `items.level_unknown`.
+
+**An entry's change of level** (`ChangeEntryLevel`, `PUT /items/{id}/level`) writes
+`work_item.level` and nothing else: the same shape only (`items.level_shape_differs`), a level the
+parent allows, a level that allows every child's level (`items.level_refuses_children`), the
+standalone rule, and the rank both ways against a parent in another place (§3.4,
+`links.part_of_level`). A move with `target_level` is judged the same way. A collection whose
+entries or ladder name a level of its hub's own does not move to another hub (`levels.hub_bound`).
+
+**The release gate.** A level of the workspace's own, a *Work* level under a *Work* level (as a
+child or by `nests`), a standalone *Part* level and a parent in another place are rows an older
+binary reads wrongly. Until the schema's compatibility floor reaches the levels' first migration
+(0451), every write that would store one - a level, a ladder, an entry naming such a level - is
+refused `levels.release_incomplete` ([versioning-release.md](./versioning-release.md) §4).
+
+**Levels and presets** (decisions #1619–#1622). A collection's *structure* follows a preset — *List*,
 *Tasks*, *Project*, *Flow*, or one a workspace or installation defines — that sets eight things:
-the levels and their names, the fields (capabilities), the views, what counts, what completion
+the ladder (the levels it works with and their names), the fields (capabilities), the views, what counts, what completion
 does, what capture recognises, how success is shown, and what runs by itself. A ninth setting,
 `entry_types`, says which entry types each level offers; Hubtask's presets leave it to the layer
 above, because the types are a workspace's own, and an installation preset loses it like the
@@ -216,8 +319,9 @@ How the settings resolve (`core/domain/model/work`, `StructureSettings.go`, `Str
   `capability_not_supported` (`structure.widens`); a value stored before the installation narrowed
   is clipped on read, never refused. A layer's value is a default for the layers below, not a bound
   on them: a collection may switch dates on under a hub without them.
-* **Levels and fields.** *Levels* are the offered types, top-down: a root always, any other type only
-  beneath one of its system parents (an activity has two). *Fields* are a capability set per type,
+* **Levels and fields.** *Levels* is the ladder: the levels offered top-down and where each may
+  stand (above). A value stored without keys offers the system levels: a root always, any other
+  only beneath one of its system parents (an activity has two). *Fields* are a capability set per level,
   completion always in it. An **opt-in** capability (`AMOUNT`) is carried only where a layer names
   it: Hubtask's default and a type a layer leaves out keep the behaviour from before it existed,
   and of Hubtask's presets only *List* names it. A level may carry a name for its done entries
@@ -312,8 +416,8 @@ history.
   Values it holds stay stored, marked where the collection hides them. Trashed entries stay where
   they are. Switching back does not undo a flatten, and the preview says so (`flatten.entries`).
 
-* **What is hidden.** An entry's *level* is hidden when its type, or the type of any entry above it,
-  is not in the collection's `levels`: an activity under a work package is hidden where work
+* **What is hidden.** An entry's *level* is hidden when its level, or the level of any entry above
+  it, is not in the collection's ladder: an activity under a work package is hidden where work
   packages are not offered, one directly under a task is not. A *capability* is hidden when the
   installation carries it for the type and the collection's `fields` do not. The mark depends on the
   type and the collection, never on whether the entry holds a value.
@@ -342,11 +446,11 @@ history.
 
 **The rule:** setting a field whose capability is not active for the type produces
 `ErrCapabilityNotSupported` (HTTP 422, code `capability_not_supported`) — never silent ignoring. The
-capabilities belong to the level, not to the type: the levels are the Postgres enum `item_type`,
-`work_item` ties the root level and buckets to `TASK` in two CHECKs, and the contract's `ItemType`
-lists the three values. A new type such as `MILESTONE` is configuration - an `entry_type` row on
-one of the levels (F-1, *Types* above) - and has that level's capabilities; a new level would need
-a migration and a contract change.
+capabilities belong to the shape, not to the type: the shapes are the Postgres enum `item_type`,
+`work_item` ties buckets to `TASK` in a CHECK (`bucket_id IS NULL OR type = 'TASK'`), and the
+contract's `ItemType` lists the three values. A new type such as `MILESTONE` is configuration - an
+`entry_type` row on one of the shapes (F-1, *Types* above) - and has that shape's capabilities; a
+new level is configuration too, a `level` row of one shape.
 
 **The settings catalogue** (F-5, principle P-17; package `core/domain/model/setting`). Every setting
 of every level is one `Definition`: a dotted key (`sign_in.min_length`, `structure.views`,
@@ -380,8 +484,14 @@ hub, a collection and a person (migration 0215).
 
 **The configuration document** (F-6, D-15 … D-17; packages `core/domain/model/config` and
 `core/application/service/config`). A workspace's configuration as one document of sections -
-`modules`, `roles`, `fields`, `link_types`, `types` (with their forms), `structure` (one block per
-structure setting the workspace decides itself, set and reset through `SetWorkspaceStructure`, plus
+`modules`, `roles`, `fields`, `levels` (the levels in use, by key - the workspace's own and the
+system levels it changed, never removed; a level's `shape` is fixed, its rank its `position`; a
+hub's document holds the hub's own levels), `link_types`, `types` (with their forms; a type's
+`level_key`, fixed, where it sits on a level of the workspace's own), `structure` (one block per
+structure setting the workspace decides itself, set and reset through `SetWorkspaceStructure` - the
+ladder as `structure.ladder` in place of the `levels`, `fields` and `entry_types` blocks wherever it
+says more than they can, so the document of a workspace that changed nothing stays as it was; the
+same at a hub and in a collection's structure -, plus
 `locks` - the workspace's whole set of locks - and `default_preset`, a Hubtask preset's key or a
 workspace preset's `preset_id`, which a published template leaves out), `workflows`,
 `business_calendars`, `requester_organisations`, `sla_policies` and `reply_templates` (the service
@@ -700,15 +810,17 @@ Invariants:
 |---|---|---|
 | `id`, `tenantId` | UUIDv7 | |
 | `collectionId` | UUIDv7 | Denormalised for queries and RLS performance |
-| `type` | `TASK` \| `WORK_PACKAGE` \| `ACTIVITY` | Extensible |
-| `parentId` | UUIDv7? | `TASK` → `null` (the parent is the collection) |
+| `type` | `TASK` \| `WORK_PACKAGE` \| `ACTIVITY` | The shape (§1); what the entry may carry at most |
+| `level` | string? | The key of a level of the workspace's own, of the entry's shape; `null` stands on the shape's system level and answers its key (`task`, `work_package`, `activity`) on every read. Changed only by `ChangeEntryLevel` or a move with `target_level` (§2); a change of `type` empties it |
+| `parentId` | UUIDv7? | `null` where the entry stands alone, which its level allows (L-5); never set beside `partOfId` |
+| `partOfId` | UUIDv7? | The parent in another place: an entry of a higher-ranked level in another collection (I-W8); never set beside `parentId` |
 | `path` | string | A materialised path (`/<taskId>/<wpId>/…`) for subtree queries |
-| `depth` | int | Derived, ≤ the type's `MAX_DEPTH` |
+| `depth` | int | Derived, ≤ 12 (L-3) |
 | `title` | string(1..500) | Required, trimmed, non-empty |
 | `amount` | string(1..40)? | Capability `AMOUNT`; how much of it ("2", "1 kg"), the person's content; trimmed, NFC, empty is none |
 | `notes` | text? | Markdown (not rendered server-side), capability-dependent |
 | `completion` | `{isCompleted, completedAt, completedBy}` | |
-| `bucketId` | UUIDv7? | `TASK` only; the bucket must belong to the collection |
+| `bucketId` | UUIDv7? | Only on an entry of the board's level (L-6, §3.5a), which is of shape `TASK`; the bucket must belong to the collection |
 | `orderKey` | string | Rank within the bucket or the parent item |
 | `dueAt` | timestamptz? | Plus `dueDateOnly bool` (all day) and `dueTimeZone`, which exist only beside a `dueAt`; clearing the due date clears all three |
 | `startAt` | timestamptz? | For the timeline view |
@@ -723,13 +835,18 @@ Invariants:
 | `createdBy`, `createdAt`, `updatedAt`, `version` | | Audit + locking |
 
 Invariants:
-* I-W1: the `type` must be permitted under the `parent` by the capability profile (`Hierarchy.Validate`).
-* I-W2: no cycles; `path` and `depth` stay consistent — changes go only through `Hierarchy.Move`, which updates the subtree in one transaction.
+* I-W1: the entry's level must be allowed under the `parent` by the collection's ladder, and its capabilities come from its shape's profile (`Hierarchy.PlaceOn`, L-3 to L-5; the ladder from `work.Ladders.For`).
+* I-W2: no cycles; `path` and `depth` stay consistent — changes go only through `Hierarchy.MoveOn`, which updates the subtree in one transaction.
 * I-W3: all references (bucket, label, assignee, member, media) live in the same tenant and — for buckets and labels — in the same collection.
 * I-W4: a trashed or archived item is not editable except through `Restore`/`Unarchive`.
 * I-W5: with `completionPolicy = ROLLUP`, a parent item is completed or reopened automatically when its children's completion changes (idempotent, event-driven).
 * I-W6: carrying an item into another collection, by move or copy, keeps only references that resolve there; the rest is removed and reported in the result (`LABEL`, `BUCKET`, `MEMBER`, `ASSIGNEE`, `ATTACHMENT`, `CUSTOM_FIELD`, each with a stable message code), never silently. A move resolves labels and the board column; a copy also members, assignee and custom field values. An account is reported when it cannot see the destination, a reference the type's profile no longer carries by its kind. The profile here is the installation's: what the destination collection's structure hides is kept and marked hidden (§2), because dropping it would delete what a switch back is meant to restore.
 * I-W7: `title` and text fields are Unicode NFC normalised; length limits count code points, not bytes.
+* I-W8: a parent in another place (`partOfId`, UC-WRK-48) is an entry of a level that ranks strictly higher in the workspace's rank (`links.part_of_level`), in another collection (`links.part_of_same_collection`), set only on an entry without a tree parent (`links.part_of_has_parent`; the other way round `items.parent_has_part_of`, and the CHECK `work_item_part_of_or_parent_check` holds both). An entry has at most one (`links.cardinality`, never replaced silently), and no loop runs over tree parents and parents in other places together, walked at most 30 steps up under a row lock on the child (`links.cycle`). Every change of an entry's level keeps the rank both ways: below its parent in another place and above every part that names it.
+
+**The parent in another place.** `SetEntryPartOf` and `ClearEntryPartOf` (`PUT` and `DELETE /items/{id}/part-of`) set and clear it, and `CreateWorkItem` takes `part_of_id`; `ListEntryParts` answers the parts that name an entry. Setting one needs `WRITE_ITEMS` on the child's collection and `READ` on the parent; a parent the writer may not read answers `items.not_found` before any other question about it, and a trashed one `items.parent_trashed`. The read of one entry, the parts `ListEntryParts` answers and the answer of `SetEntryPartOf` carry it as `part_of`. A reader who may read the parent's collection gets its id, title, place, level and state; any other reader gets `available: false` and no id, the same answer for a parent that is missing and one that is out of reach (T-36). It survives the parent's trash and comes back with it, and the parent moving to another collection or hub keeps it. A hard delete or a retention purge of the parent clears it, and each part's history says `item.parent_removed`. It is written online only ([offline-sync.md](./offline-sync.md) §4.2).
+
+**Progress** (`progress`, "5 of 8") counts an entry's children in the tree and its parts in other places, one level down. It is computed when it is read, never stored, and counts only what the reader may read: a part only where the reader may read its collection, a tree child of a guest's entry only where it is shared with that guest; archived and trashed children and parts are left out (`work.Progress`, `PartsReading`). It is answered on the read of one entry and on the parts `ListEntryParts` answers.
 
 The lifecycle state machine:
 
@@ -754,6 +871,7 @@ stateDiagram-v2
 | `ActivityEntry` | `itemId`, `actor{type,id}`, `verb`, `changeSet` (JSONB), `occurredAt`, `causationId` | Append-only, the source of the history; `verb` is a message code (below) |
 | `MediaObject` | `tenantId`, `storageKey`, `fileName?`, `mimeType`, `size`, `checksum?`, `usage`, `status` (`PENDING`\|`READY`) | Presigned upload, reference counting, deletion on hard delete. Nothing uses an object before the confirmation has read its bytes back and judged them ([security.md](./security.md) T-11). `usage` is `COVER`, `ATTACHMENT`, `IMPORT` or `AVATAR` (a person's picture: at most 5 MB, an image delivered inline, read by every member) |
 | `CustomFieldDefinition` | `scope(collection\|hub\|tenant)`, `copiedFrom?`, `key`, `name?` (what a person reads for it, at most 100 characters, renamed freely; a client shows the key where none is set, migration 0362), `kind` (`TEXT`,`NUMBER`,`DATE`,`SELECT`,`MULTI_SELECT`,`BOOL`,`USER`,`URL`; the suite's `MONEY`,`DURATION`,`REFERENCE`,`USER_SET`,`RICH_TEXT`,`CALCULATED`; the registers' `DATE_TIME`,`GROUP`,`CASCADING_SELECT`,`IP_ADDRESS`,`FILE`,`LABEL`,`STATUS`, migration 0305), `options` (SELECT, MULTI_SELECT, STATUS in the order a record passes through them, CASCADING_SELECT as paths `Parent` and `Parent/Child`, each child under a parent listed), `currency` (MONEY only, ISO 4217, fixed once defined), `formula` (CALCULATED only, CEL, fixed once defined, migration 0222), `required` | Extension without a migration. Under a key the nearest scope wins - a collection's over its hub's over the workspace's (migration 0332, UC-WRK-12 check 9); a hub's is stored in the container column a collection's is, and a hub copies a workspace-wide one under the same key with *Make a copy here* (`copiedFrom` the source's identifier, no reference). A value records the definition it was written under, and reads and filters answer only values whose definition still lives, so a key recreated after deletion starts empty. MONEY holds at most four decimal places, DURATION whole minutes, REFERENCE an entry the writer can see, USER_SET accounts that can see the entry; RICH_TEXT is Markdown and is never compared (F-2). DATE_TIME holds an RFC 3339 moment stored in UTC to the second and ranges by its instant, never beside a DATE under one key; GROUP a group of the workspace; FILE the media of an attachment the entry carries (a value left behind by a detached file reads as out of reach, nothing deletes it); IP_ADDRESS one address without a prefix or zone in its canonical spelling, ranged and sorted as an address through `entry_field_value.addr` (`inet`); LABEL a set of lower-case words of letters, digits, `-`, `_` and `.`, at most 40 characters and 20 a value, nobody defines first; STATUS one state from the options, which drives nothing (a status that moves work is a workflow's). A CALCULATED value is the server's alone: its formula reads `entry.custom_fields` - the scope's NUMBER, MONEY, DURATION and BOOL fields, never another CALCULATED one, so no formula waits on another - is compiled against them when defined (`fields.formula_invalid`) with its whole numbers read as decimals (`hours * 2`), and is evaluated after every write of a value (`SetCustomField`, and so every creation and sync push through it), each moved result a key written with its own records; a formula that cannot answer leaves no value. A person's write of one is `fields.calculated`, and a new definition is filled on the entries defined before it by the `fields.fill` job (`FillCalculatedFields`, a page per job, the system's act), an entry that may not change then filling on its next write of an input |
+| `Level` | `key`, `system`, `hubId?`, `shape` (`TASK`,`WORK_PACKAGE`,`ACTIVITY`), `name`, `pluralName`, `translations`, `icon`, `rankKey`, `children[]`, `standalone`, `nests`, `board`, `archivedAt`, `version` (table `level`, migration 0451) | A step of the workspace's breakdown, of one shape (§2, "Shapes, levels and ladders"; `work.LevelDefinition`). The key is unique in the workspace (`level_key_uq`); a system row is keyed after its shape, has no hub and is never archived (`level_system_check`), one per shape (`level_system_uq`); `board` only on shape `TASK`, no `children` on `ACTIVITY`. A hub's own goes with its hub. An entry (`work_item.level`) and an entry type (`entry_type.level_key`) name it by key, never a system level's key; one in use is archived, not deleted |
 | `LinkType` | `key`, `system`, `name`, `inverseName`, `direction` (`DIRECTED`\|`SYMMETRIC`), `cardinality` (`MANY`\|`ONE`), `cycles` (`FORBIDDEN`\|`ALLOWED`), `waits` (`NONE`\|`SOURCE`\|`TARGET`), `archivedAt` | A kind of relation between entries (F-3). Six ship and have no row - `blocks` (target waits), `depends_on` (source waits), `duplicates` (one per entry), `runs_on`, `affects` (loops allowed), `implements` - and a workspace adds its own. What a type means is fixed once made; one in use is archived, never deleted. A waiting type forbids loops, judged over every waiting type at once, so `depends_on` and `blocks` cannot loop between them |
 | `EntryLink` | `type`, `sourceId`, `targetId`, `createdBy`, `createdAt` | A link of a type from one entry to another, drawn and removed, never changed (UC-PLN-01). Drawn by whoever may change the source and sees the target; removed by whoever may change either end. A symmetric link is stored in one order. Written under the workspace's link lock, so the cardinality and the cycle rule hold against concurrent writers |
 | `Reference` | `kind` (`ENTRY`,`HUB`,`COLLECTION`,`VIEW`; the later modules' `PAGE`,`WHITEBOARD`,`CI`,`DASHBOARD`,`GOAL`,`SPRINT`), `id`, `anchor?`; drawn as `MENTION`, `CARD` or `EMBED` | The one way anything points at anything (P-19). Text writes it as a Markdown link to `hubtask:<kind>/<id>#<anchor>` - an image of the link is a card, or a live view for a viewable kind. It carries no copy: `ResolveReferences` answers what the reader may see, and an object out of reach, missing or of a module not built yet answers only its address and `available: false` - one answer, so a reference never tells whether something exists. What an entry's notes and comments point at is a projection (`entry_reference`) the database keeps in the writing transaction; it is what backlinks read |
@@ -773,7 +891,9 @@ stateDiagram-v2
 (`item.completed` stored, `activity.item_completed` rendered — [i18n-l10n.md](./i18n-l10n.md) §1).
 The closed vocabulary, with each verb's change set and the event it publishes, is
 `core/domain/model/activity/Entry.go`: one verb per lifecycle act and edit, one per direction for
-each set beside the entry. A link drawn or removed (`item.linked`, `item.unlinked`) is in the
+each set beside the entry. A change of level (`item.level_changed`) names both levels; a parent in
+another place set, cleared or removed by its purge (`item.part_of_set`, `item.part_of_cleared`,
+`item.parent_removed`) names no entry. A link drawn or removed (`item.linked`, `item.unlinked`) is in the
 history of both its ends and names only its type, because the other end may be out of a reader's
 reach; a change of type (`item.entry_type_changed`) names both types.
 
@@ -797,8 +917,30 @@ three levels, **derived from what the collection has and never stored** (`work.S
 | Level | `StateMode` | What decides where an entry stands |
 |---|---|---|
 | L0 | `NONE` | Completion alone: open or done. |
-| L1 | `COLUMNS` | The board's columns (tasks only, I-W6). **Exactly one done column**, and the server keeps column and completion together through every door: entering the done column completes, leaving it reopens; completing moves into it, reopening out of it into the first column (`Board.Coupled`). An entry without a column reads as the first column when open and the done column when completed. Deleting the done column names its successor. |
+| L1 | `COLUMNS` | The board's columns (the entries of the board's level only, below). **Exactly one done column**, and the server keeps column and completion together through every door: entering the done column completes, leaving it reopens; completing moves into it, reopening out of it into the first column (`Board.Coupled`). An entry without a column reads as the first column when open and the done column when completed. Deleting the done column names its successor. |
 | L2 | `WORKFLOW` | The status (D-02). Each column shows one or more statuses (`bucket_status`), a status at most one column per board; a column is done iff all its statuses are DONE. A status no column shows stands in the virtual column *Ohne Spalte*. The column follows the status on every step and is never set by hand (`board.step_required`). |
+
+**The board's level** (L-6, UC-WRK-47 check 13). The columns carry the entries of one level, the
+one the collection's ladder marks `board` - by default the system level *task* -, and the entries
+of that level that stand under another entry of the same level. Every board statement reads that
+level (`Board.Level`, `Boards.Of`); an entry of any other level stands in no column and is shown
+by its completion or status. A structure write that moves the board to another level
+(`SetWorkspaceStructure`, `SetContainerStructure`) clears the column of the former level's entries
+- their completion and status stay - and places the new level's entries by completion, or by
+status under a workflow (`ClearBoardColumns`, `PlaceUnplacedBatch`, `PlaceByStatusBatch`), on
+every board the layer reaches (`Structures.Boards`). It works in batches of 500: a batch takes only
+entries that still need their change, so the next batch, and a retried one, starts where the last
+committed batch ended. Up to `limits.max_relevel_sync` entries (5 000, counted over the former
+level's entries in a column and all of the new level's, trashed ones included) the batches run in
+the write's own transaction, and the write answers with the boards placed. Above it the write stores
+the ladder with `board_placing` on its layer and answers `202` with a job
+(`structure.board_placement`); the job places one batch per run in the runner's transaction until
+every board is placed, and its last run clears the mark and records the structure for offline
+clients. Until then the board shows the entries not yet placed in the virtual column *Ohne Spalte*. One job runs
+per layer: a second change there joins the running walk, which reads each board's level as it
+stands. Each moved entry announces `item.updated` with `change_set.bucket_id`; the trail records
+the change on the structure write's own entry (`boards_moved`, `board_placement` `INLINE` or
+`QUEUED`), and no entry's history gains a line, as for the board's other placements.
 
 **A board whose entry types run their own workflows** - a hub running one workflow for stories and
 another for bugs - shows the statuses of all of them: the board's shape is the workflows in force
@@ -1362,7 +1504,7 @@ otherwise.
 | `item.created` | An item snapshot, `parentRef` | Automation, search, the change stream |
 | `item.updated` | `changeSet` (old/new per field) | Automation (field change triggers), history |
 | `item.completed` / `item.reopened` | `completedBy`, `completedAt` | Automation, roll-up, `ON_COMPLETION` recurrence |
-| `item.moved` | `fromParent`, `toParent`, `fromBucket`, `toBucket`, `orderKey` | Kanban automation |
+| `item.moved` | `fromParent`, `toParent`, `fromBucket`, `toBucket`, `orderKey`; `fromLevel`, `toLevel` where the move changed the level | Kanban automation |
 | `item.assigned` / `item.unassigned` | `assigneeId`, `strategy?` | Notification |
 | `item.member_added` / `.member_removed` | `accountId` | Notification |
 | `item.label_added` / `.label_removed` | `labelId` | Automation |
@@ -1390,6 +1532,12 @@ Rules:
   device has already merged differently.
 * **An entry created already assigned publishes `item.created`, then `item.assigned`**, because
   notifications subscribe to the latter.
+* **Every item event carries the entry's `level` and `part_of_id`** (UC-WRK-47, UC-WRK-48): the
+  level's key, a system level's included, and the parent in another place or null. A change of
+  level and a parent in another place set or cleared announce `item.updated` with
+  `change_set.level` or `change_set.part_of_id`; no parent reads as the empty string there. A change
+  stream to devices narrows `part_of_id` to the readers of the parent's collection
+  ([offline-sync.md](./offline-sync.md) §4.2).
 * **`item.overdue` is announced once per due date**, never for a completed, trashed or archived
   entry; `item.due_soon` uses one fixed lead, carried in `thresholdSpec`, so it means the same to
   every rule.
@@ -1439,6 +1587,7 @@ choice is not the obvious one:
 | Lifecycle | Writing a retention rule asks for `DELETE_CONTAINER` (a standing instruction to destroy work), as does placing a legal hold, which overrides retention, an emptied trash and an erasure ([data-protection.md](./data-protection.md) §4.1); reading and previewing either asks for `STRUCTURE`. `:retain` is a write on the entry, narrowed like any other |
 | Privacy & compliance | Data subject requests: [data-protection.md](./data-protection.md) §4 (an `INSTALLATION` case is the one operation that legitimately crosses the tenant boundary). `ExtendDataSubjectRequest` asks for `MANAGE_MEMBERS`, and `admin:tenants` for an `INSTALLATION` case; it is not destructive, so an agent extends without `agent:destructive`, which the update - it can start an erasure - demands. `PreviewErasure` reads what the legal holds in force would keep of an erasure under the list's right (`MANAGE_MEMBERS`, `privacy:read`), and `admin:tenants` for an `INSTALLATION` case; it never carries a hold's reason. `RestrictProcessing` asks for `MANAGE_MEMBERS`; Lifting a restriction is refused while a legal hold keeps the account from an erasure. `WithdrawConsent` is self-service for one's own consent, `MANAGE_MEMBERS` for somebody else's |
 | Integration | Creating, listing and revoking a calendar feed ask only for the view's read permission: a feed grants exactly what its owner may already read, and revoking is never harder than minting |
+| Levels | `ListLevels` is any member's (`AnyMember`), a hub's own levels answered with `READ` on the hub. `CreateLevel`, `ChangeLevel`, `DeleteLevel` and `PreviewLevelChange` ask for `STRUCTURE` at the workspace, or at the hub for a hub's own level; a level of the workspace's own also needs the option *Own levels* at its place, which the gate judges for `CreateLevel` and the use case for a change or deletion, since their input names the level by key alone. `SetWorkspaceStructure` and `SetContainerStructure` take the `ladder` under their existing `STRUCTURE`, and a ladder naming an own level needs *Own levels* at the place. `ChangeEntryLevel` asks for `WRITE_ITEMS` on the entry's collection. `SetEntryPartOf` asks for `WRITE_ITEMS` on the child's collection and, unaudited, `READ` on the parent; `ClearEntryPartOf` for `WRITE_ITEMS` on the child's; `ListEntryParts` for `READ` on the parent, each part narrowed by its collection (§2, "Shapes, levels and ladders"; §3.4) |
 | Links & references | `LinkEntries` asks for `WRITE_ITEMS` on the source and, unaudited, `READ` on the target - a target out of reach is not found (T-04); `UnlinkEntries` for `WRITE_ITEMS` on either end; `ListEntryLinks` for `READ` on the entry, its far ends and backlinks narrowed by the reader's own `READ` without a refusal; `ListLinksAmong` and `ResolveReferences` narrow the same way and refuse nothing but the token scope. The link types are the workspace's shape: `STRUCTURE` at the workspace to write, any member to read |
 | Kudos | `ReadKudos`, `GiveKudos` and `TakeBackKudos` ask for `READ` on the entry: kudos change nothing of it, so a viewer, and a guest on a shared entry, may acknowledge a colleague. An auditor, without `READ`, reads none |
 | Identity & tenancy | `ReadEncryptionStatus` and `ResealSecrets` are the control plane's, behind `admin:tenants` ([security.md](./security.md) §8.1). `GetOwnAccount` checks only the token scope — the actor is the identifier, a service account included. **`GetAccount` is open to any member** and answers `AccountSummary` (id, kind, display name, status), a separate schema, never `Account` with fields cleared; another tenant's identifier fails to resolve, an erased account answers `status: ANONYMIZED`. `ListMemberships` answers what is granted **at** one scope, asking for `READ` there; a scope the caller holds nothing on is not found (T-04), except the workspace, refused and audited. `ListGroups` and `GetGroup` are open to any member (`members:read`). Notification preferences: one row per category and channel, the default filled in and marked; a write sets `enabled` and `include_title` together, audited with the previous value; one's own needs only the token scope, somebody else's `MANAGE_MEMBERS`; the invitation category is never off |
