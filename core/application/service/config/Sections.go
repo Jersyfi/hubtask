@@ -42,8 +42,10 @@ type section struct {
 	// scope is what every operation of the section carries besides its block: a hub's section
 	// names the hub in each.
 	scope usecase.Input
-	rows  string
-	key   string
+	// createScope is what the create alone carries besides its block.
+	createScope usecase.Input
+	rows        string
+	key         string
 	// rowsOf replaces rows where the answer is one object rather than a list of rows.
 	rowsOf func(answer map[string]any) []any
 	// attributes is what the document keeps of a row; fixed are those set at creation only.
@@ -136,6 +138,7 @@ func sections() []section {
 		},
 		roleGroupsSection(),
 		workspaceFieldsSection(),
+		levelsSection(""),
 		{
 			name: sectionLinkTypes, list: "ListLinkTypes", rows: "data", key: "key", system: "system",
 			attributes: []string{"name", "inverse_name", "direction", "cardinality", "cycles", "waits", "position", "archived"},
@@ -152,8 +155,10 @@ func sections() []section {
 				"estimable", "allowed_children", "position", "archived", "form", "description", "translations",
 				// A hub's own type (UC-FLW-01 check 10) names its hub, set when it is made.
 				"hub_id",
+				// The level of the workspace's own it sits on (UC-FLW-01), set when it is made.
+				"level_key",
 			},
-			fixed:  []string{"level", "hub_id"},
+			fixed:  []string{"level", "hub_id", "level_key"},
 			create: "CreateEntryType", change: "ChangeEntryType", remove: "DeleteEntryType", locate: "key", locateFrom: "key",
 			changeable: []string{
 				"name", "icon", "color_token", "archived", "completable", "workflow", "record", "schedulable",
@@ -306,6 +311,7 @@ func structureRows(answer map[string]any) []any {
 			"setting": string(name), "source": sources[string(name)], settingValueField: values[string(name)],
 		})
 	}
+	rows = withLadder(rows, values)
 	locks, _ := structure["locks"].(map[string]any)
 	var own []any
 	for _, key := range sortedKeysOf(locks) {
@@ -364,6 +370,9 @@ func structureOps(change domain.BlockChange, _ map[string]any) ([]operation, err
 	if _, has := change.After[presetIDAttribute]; has {
 		return nil, refused("config.attribute_unknown", path+"."+presetIDAttribute, nil)
 	}
+	if change.Key == structureLadder {
+		return []operation{{UseCase: "SetWorkspaceStructure", Path: path, Input: ladderInput(change)}}, nil
+	}
 	if _, err := work.ParseStructureSetting(change.Key); err != nil {
 		return nil, refused("config.key_unknown", change.Path(), nil)
 	}
@@ -395,6 +404,9 @@ func (s section) blockOperations(change domain.BlockChange, row map[string]any) 
 	switch change.Op {
 	case domain.OpAdd:
 		in := usecase.Input{s.key: change.Key}
+		for name, value := range s.createScope {
+			in[name] = value
+		}
 		var later []operation
 		for _, attribute := range change.Fields {
 			if useCase, held := s.separate[attribute]; held {

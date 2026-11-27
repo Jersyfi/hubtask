@@ -15046,6 +15046,7 @@
   "app.consent.scope.config_apply_sla_policies": "Apply the configuration's service level policies without their own permission scope",
   "app.consent.scope.config_apply_views": "Apply the configuration's shared views without their own permission scope",
   "app.consent.scope.config_apply_rules": "Apply the configuration's automation rules without their own permission scope",
+  "app.consent.scope.config_apply_levels": "Apply the configuration's levels without their own permission scope",
   "app.consent.scope.config_apply_link_types": "Apply the configuration's link types without their own permission scope",
   "app.consent.scope.config_apply_types": "Apply the configuration's types without their own permission scope",
   "app.consent.scope.config_apply_workflows": "Apply the configuration's workflows without their own permission scope",

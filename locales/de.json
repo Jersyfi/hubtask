@@ -15046,6 +15046,7 @@
   "app.consent.scope.config_apply_sla_policies": "Service-Level-Regeln der Konfiguration anwenden, ohne deren eigenen Bereich",
   "app.consent.scope.config_apply_views": "Geteilte Ansichten der Konfiguration anwenden, ohne deren eigenen Bereich",
   "app.consent.scope.config_apply_rules": "Automatisierungsregeln der Konfiguration anwenden, ohne deren eigenen Bereich",
+  "app.consent.scope.config_apply_levels": "Ebenen der Konfiguration anwenden, ohne deren eigenen Bereich",
   "app.consent.scope.config_apply_link_types": "Verknüpfungsarten der Konfiguration anwenden, ohne deren eigenen Bereich",
   "app.consent.scope.config_apply_types": "Typen der Konfiguration anwenden, ohne deren eigenen Bereich",
   "app.consent.scope.config_apply_workflows": "Workflows der Konfiguration anwenden, ohne deren eigenen Bereich",

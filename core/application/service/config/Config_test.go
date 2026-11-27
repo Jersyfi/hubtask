@@ -79,13 +79,15 @@ type world struct {
 	offered             []string
 	// mailboxes, nil withholding them, are what ListMailboxes answers.
 	mailboxes []any
+	// levels, nil withholding the section, are what ListLevels answers, in rank order.
+	levels []map[string]any
 }
 
 func (w *world) clone() *world {
 	out := &world{types: map[string]map[string]any{}, roles: map[string]map[string]any{}, failOn: w.failOn,
 		workspace: w.workspace, ai: w.ai, timePolicy: w.timePolicy, inputs: maps.Clone(w.inputs), workflows: w.workflows, workflowsOff: w.workflowsOff, preview: w.preview, previewWithheld: w.previewWithheld, grants: w.grants, mailboxes: w.mailboxes,
 		hub: w.hub, hubStructure: maps.Clone(w.hubStructure), scheme: w.scheme, hubCalendars: w.hubCalendars, fields: w.fields, fieldReach: w.fieldReach, containers: w.containers,
-		calendars: w.calendars, policies: w.policies, offered: w.offered}
+		calendars: w.calendars, policies: w.policies, offered: w.offered, levels: slices.Clone(w.levels)}
 	if w.views != nil {
 		out.views = map[string]map[string]any{}
 		for k, v := range w.views {
@@ -227,6 +229,8 @@ func (c catalogue) Invoke(_ context.Context, name string, _ appshared.ActorConte
 		}
 		w.inputs[name] = append(w.inputs[name], in)
 		return w.preview, nil
+	case "ListLevels", "CreateLevel", "ChangeLevel", "DeleteLevel":
+		return levelsAnswer(w, name, in)
 	case "ListModules":
 		return usecase.Output{"modules": []any{map[string]any{"module": "WORKFLOWS", "on": !w.workflowsOff, "source": "WORKSPACE"}}}, nil
 	case "CreateWorkflow":

@@ -35067,7 +35067,7 @@ components:
     ConfigDocument:
       type: object
       description: >
-        Sections of building blocks by stable key (`types`, `workflows`, `roles`, `fields`,
+        Sections of building blocks by stable key (`levels`, `types`, `workflows`, `roles`, `fields`,
         `link_types`, `modules`, `structure`, `settings`); a null block removes it. The JSON Schema at
         `/meta/config-schema` says what each block holds.
       additionalProperties:

@@ -1,0 +1,262 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright (c) 2026 Jérôme Bastian Winkel
+
+package config
+
+import (
+	"maps"
+	"slices"
+	"testing"
+
+	"github.com/Jersyfi/hubtask/core/application/usecase"
+	"github.com/Jersyfi/hubtask/core/domain/model/shared"
+)
+
+// levelsAnswer is the level use cases as the fake catalogue answers them: ListLevels the rows of
+// the place asked (the workspace's alone without hub_id), the writes recorded and kept.
+func levelsAnswer(w *world, name string, in usecase.Input) (usecase.Output, error) {
+	if w.levels == nil {
+		return nil, shared.ErrValidation.WithDetail("module.off")
+	}
+	if w.inputs == nil {
+		w.inputs = map[string][]usecase.Input{}
+	}
+	if name != "ListLevels" {
+		w.inputs[name] = append(w.inputs[name], in)
+	}
+	key := in.String("key")
+	switch name {
+	case "ListLevels":
+		hub := in.String("hub_id")
+		rows := []any{}
+		for rank, row := range w.levels {
+			if own := text(row["hub_id"]); own == "" || own == hub {
+				shown := maps.Clone(row)
+				shown["rank"] = rank
+				rows = append(rows, shown)
+			}
+		}
+		return usecase.Output{"data": rows, "page": map[string]any{"has_more": false}}, nil
+	case "CreateLevel":
+		row := map[string]any{"system": false}
+		maps.Copy(row, in)
+		w.levels = append(w.levels, row)
+	case "ChangeLevel":
+		for _, row := range w.levels {
+			if row["key"] == key {
+				maps.Copy(row, in)
+			}
+		}
+	case "DeleteLevel":
+		w.levels = slices.DeleteFunc(w.levels, func(row map[string]any) bool { return row["key"] == key })
+	}
+	return usecase.Output{}, nil
+}
+
+func systemLevelRows() []map[string]any {
+	return []map[string]any{
+		{"key": "task", "system": true, "shape": "TASK", "name": nil, "icon": "task", "children": []any{"work_package", "activity"},
+			"standalone": true, "nests": 0, "board": true, "hub_id": nil, "translations": map[string]any{}},
+		{"key": "work_package", "system": true, "shape": "WORK_PACKAGE", "name": nil, "icon": "package", "children": []any{"activity"},
+			"standalone": false, "nests": 0, "board": false, "hub_id": nil, "translations": map[string]any{}},
+		{"key": "activity", "system": true, "shape": "ACTIVITY", "name": nil, "icon": "check", "children": []any{},
+			"standalone": false, "nests": 0, "board": false, "hub_id": nil, "translations": map[string]any{}},
+	}
+}
+
+// UC-WRK-47 check 10 at the configuration document: the workspace's levels are a section of the
+// document, the system levels changed and never removed, an own level added, changed and removed
+// through the level use cases, its shape fixed (configuration document, contract §13).
+func TestTheWorkspacesLevelsTravelInItsDocument(t *testing.T) {
+	f := newFixture()
+	f.world.levels = append([]map[string]any{{"key": "epic", "system": false, "shape": "TASK", "name": "Epic",
+		"plural_name": "Epics", "icon": "flag", "children": []any{"task"}, "standalone": true, "nests": 0,
+		"board": false, "hub_id": nil, "translations": map[string]any{}}}, systemLevelRows()...)
+	f.world.levels = append(f.world.levels, map[string]any{"key": "squad_item", "shape": "TASK", "hub_id": "0190a8f0-0000-7000-8000-0000000000e1"})
+	document := invoke(t, ExportConfig{f.desk}.Descriptor(), person, nil)["document"].(map[string]any)
+	levels := document["levels"].(map[string]any)
+	if len(levels) != 4 {
+		t.Fatalf("the levels section holds %d blocks, want the workspace's four: %v", len(levels), levels)
+	}
+	epic := levels["epic"].(map[string]any)
+	if epic["name"] != "Epic" || epic["position"] != float64(0) || epic["shape"] != "TASK" {
+		t.Errorf("the epic's block is %v", epic)
+	}
+	if _, held := levels["task"].(map[string]any)["name"]; held {
+		t.Error("a system level nobody named carries a name")
+	}
+
+	desired := map[string]any{"levels": map[string]any{
+		"epic": nil,
+		"task": map[string]any{"shape": "TASK", "name": "Story", "icon": "task", "position": 1,
+			"children": []any{"work_package", "activity"}, "standalone": true, "nests": 0, "board": true, "translations": map[string]any{}},
+		"feature": map[string]any{"shape": "TASK", "name": "Feature", "icon": "flag", "position": 0,
+			"children": []any{"task"}, "standalone": true},
+	}}
+	plan := invoke(t, PlanConfig{f.desk}.Descriptor(), person, usecase.Input{"document": desired})
+	invoke(t, ApplyConfig{f.desk}.Descriptor(), person, usecase.Input{"document": desired, "plan_hash": plan["plan_hash"], "acknowledge": true})
+	created := f.world.inputs["CreateLevel"]
+	if len(created) != 1 || created[0]["key"] != "feature" || created[0]["shape"] != "TASK" || created[0]["hub_id"] != nil {
+		t.Errorf("CreateLevel ran with %v", created)
+	}
+	changed := f.world.inputs["ChangeLevel"]
+	if len(changed) != 1 || changed[0]["key"] != "task" || changed[0]["name"] != "Story" {
+		t.Errorf("ChangeLevel ran with %v", changed)
+	}
+	if removed := f.world.inputs["DeleteLevel"]; len(removed) != 1 || removed[0]["key"] != "epic" {
+		t.Errorf("DeleteLevel ran with %v", removed)
+	}
+
+	for name, block := range map[string]map[string]any{
+		"/levels/task/shape config.attribute_fixed": {"shape": "ACTIVITY"},
+		"/levels/task config.not_removable":         nil,
+	} {
+		desired := map[string]any{"levels": map[string]any{"task": block}}
+		if block != nil {
+			current := maps.Clone(document["levels"].(map[string]any)["task"].(map[string]any))
+			maps.Copy(current, block)
+			desired["levels"] = map[string]any{"task": current}
+		}
+		out := invoke(t, ValidateConfig{f.desk}.Descriptor(), person, usecase.Input{"document": desired})
+		if out["valid"] != false || !refusedAt(out, name) {
+			t.Errorf("%s: %v", name, out)
+		}
+	}
+}
+
+// A hub's own levels are its document's section, and only a create names the hub: a level's key
+// is the workspace's.
+func TestAHubsOwnLevelsTravelInTheHubsDocument(t *testing.T) {
+	f := newFixture()
+	f.world.hub = supportHub
+	f.world.hubStructure = map[string]any{}
+	f.world.levels = append(systemLevelRows(), map[string]any{"key": "squad_item", "system": false, "shape": "TASK",
+		"name": "Squad item", "icon": "task", "children": []any{}, "standalone": true, "nests": 0, "board": false,
+		"hub_id": supportHub, "translations": map[string]any{}})
+	document := invoke(t, ExportConfig{f.desk}.Descriptor(), person, usecase.Input{"hub_id": supportHub})["document"].(map[string]any)
+	levels := document["levels"].(map[string]any)
+	if len(levels) != 1 || levels["squad_item"] == nil {
+		t.Fatalf("the hub's levels section is %v, want its own level alone", levels)
+	}
+	desired := map[string]any{"levels": map[string]any{
+		"squad_item": levels["squad_item"],
+		"crew_item":  map[string]any{"shape": "TASK", "name": "Crew item", "icon": "task", "standalone": true},
+	}}
+	plan := invoke(t, PlanConfig{f.desk}.Descriptor(), person, usecase.Input{"document": desired, "hub_id": supportHub})
+	invoke(t, ApplyConfig{f.desk}.Descriptor(), person, usecase.Input{"document": desired, "plan_hash": plan["plan_hash"], "hub_id": supportHub})
+	if created := f.world.inputs["CreateLevel"]; len(created) != 1 || created[0]["hub_id"] != supportHub {
+		t.Errorf("CreateLevel ran with %v", created)
+	}
+}
+
+// A ladder that says more than the old members stands in the structure as one ladder block in
+// place of levels, fields and entry_types, and is written and reset whole; one the old members say
+// whole keeps its old blocks (contract §4, C-3).
+func TestALadderWithOwnLevelsIsOneBlockOfTheStructure(t *testing.T) {
+	oldLevels := []any{map[string]any{"type": "TASK", "name": nil, "done_name": nil}}
+	systemRung := map[string]any{"key": "task", "shape": "TASK", "name": nil, "done_name": nil, "children": []any{},
+		"standalone": true, "nests": 0, "board": true}
+	f := newFixture()
+	f.world.structure = map[string]any{"levels": oldLevels, "ladder": []any{systemRung}, "fields": map[string]any{}}
+	structure := invoke(t, ExportConfig{f.desk}.Descriptor(), person, nil)["document"].(map[string]any)["structure"].(map[string]any)
+	if _, held := structure["ladder"]; held || structure["levels"] == nil || structure["fields"] == nil {
+		t.Errorf("a ladder the old members say whole changed the document: %v", structure)
+	}
+
+	epicRung := map[string]any{"key": "epic", "shape": "TASK", "name": nil, "done_name": nil, "children": []any{"task"},
+		"standalone": true, "nests": 0, "board": false}
+	f.world.structure = map[string]any{"levels": oldLevels, "ladder": []any{epicRung, systemRung}, "fields": map[string]any{}}
+	structure = invoke(t, ExportConfig{f.desk}.Descriptor(), person, nil)["document"].(map[string]any)["structure"].(map[string]any)
+	ladder, _ := structure["ladder"].(map[string]any)["value"].([]any)
+	if len(ladder) != 2 || structure["levels"] != nil || structure["fields"] != nil {
+		t.Fatalf("the ladder's structure is %v", structure)
+	}
+
+	desired := map[string]any{"structure": map[string]any{"ladder": map[string]any{"value": []any{systemRung}}}}
+	plan := invoke(t, PlanConfig{f.desk}.Descriptor(), person, usecase.Input{"document": desired})
+	invoke(t, ApplyConfig{f.desk}.Descriptor(), person, usecase.Input{"document": desired, "plan_hash": plan["plan_hash"]})
+	calls := f.world.inputs["SetWorkspaceStructure"]
+	if len(calls) != 1 || calls[0]["settings"].(map[string]any)["ladder"] == nil {
+		t.Fatalf("SetWorkspaceStructure ran with %v", calls)
+	}
+
+	f.world.structure = map[string]any{"levels": oldLevels, "ladder": []any{epicRung, systemRung}}
+	f.world.inputs = nil
+	desired = map[string]any{"structure": map[string]any{"ladder": nil}}
+	plan = invoke(t, PlanConfig{f.desk}.Descriptor(), person, usecase.Input{"document": desired})
+	invoke(t, ApplyConfig{f.desk}.Descriptor(), person, usecase.Input{"document": desired, "plan_hash": plan["plan_hash"]})
+	calls = f.world.inputs["SetWorkspaceStructure"]
+	if len(calls) != 1 || len(calls[0]["reset"].([]any)) != 3 {
+		t.Errorf("removing the ladder ran %v, want a reset of levels, fields and entry_types", calls)
+	}
+}
+
+// refusedAt reports whether a validation refused "<path> <code>".
+func refusedAt(out usecase.Output, want string) bool {
+	refusals, _ := out["refusals"].([]usecase.Output)
+	for _, refusal := range refusals {
+		if text(refusal["path"])+" "+text(refusal["code"]) == want {
+			return true
+		}
+	}
+	return false
+}
+
+// An entry type names the level it sits on by level_key, set when it is made (choice 57).
+func TestAnEntryTypesLevelKeyTravelsAndStaysFixed(t *testing.T) {
+	f := newFixture()
+	f.world.types["story"] = map[string]any{"key": "story", "system": false, "level": "TASK", "name": "Story", "level_key": "epic"}
+	types := invoke(t, ExportConfig{f.desk}.Descriptor(), person, nil)["document"].(map[string]any)["types"].(map[string]any)
+	if types["story"].(map[string]any)["level_key"] != "epic" {
+		t.Fatalf("the type's block is %v", types["story"])
+	}
+	out := invoke(t, ValidateConfig{f.desk}.Descriptor(), person, usecase.Input{"document": map[string]any{
+		"types": map[string]any{"story": map[string]any{"level": "TASK", "name": "Story", "level_key": "feature"}},
+	}})
+	if out["valid"] != false || !refusedAt(out, "/types/story/level_key config.attribute_fixed") {
+		t.Errorf("a changed level_key: %v", out)
+	}
+}
+
+// A template's hub part carries the hub's own level and a ladder naming it, and a hub taking the
+// template creates the level at the hub and writes the ladder through the hub's structure.
+func TestATemplatesHubPartCarriesALadderWithAnOwnLevel(t *testing.T) {
+	f := hubFixture()
+	f.world.levels = systemLevelRows()
+	rungs := []any{
+		map[string]any{"key": "squad_item", "shape": "TASK", "children": []any{"task"}, "standalone": true},
+		map[string]any{"key": "task", "shape": "TASK", "children": []any{}, "board": true},
+	}
+	invoke(t, PublishConfigTemplate{f.desk}.Descriptor(), person, usecase.Input{
+		"key": "squads", "name": "Squads", "document": map[string]any{},
+		"hub_document": map[string]any{
+			"levels":    map[string]any{"squad_item": map[string]any{"shape": "TASK", "name": "Squad item", "icon": "flag", "standalone": true}},
+			"structure": map[string]any{"ladder": map[string]any{"value": rungs}},
+		},
+	})
+	take := invoke(t, PlanConfigTemplate{f.desk}.Descriptor(), person, usecase.Input{"key": "squads"})
+	invoke(t, ApplyConfig{f.desk}.Descriptor(), person, usecase.Input{
+		"document": take["document"], "plan_hash": take["plan_hash"], "template": take["template"],
+	})
+	f.world.preview = usecase.Output{"entries": 0, "moves": []usecase.Output{}, "removed": []usecase.Output{}}
+	hubPlan := invoke(t, PlanConfigTemplate{f.desk}.Descriptor(), person, usecase.Input{"key": "squads", "hub_id": supportHub})
+	applied := invoke(t, ApplyConfig{f.desk}.Descriptor(), person, usecase.Input{
+		"document": hubPlan["document"], "plan_hash": hubPlan["plan_hash"], "template": hubPlan["template"],
+		"mode": hubPlan["mode"], "hub_id": supportHub, "acknowledge": true,
+	})
+	if applied["state"] != "APPLIED" {
+		t.Fatalf("not applied: %v", applied)
+	}
+	if created := f.world.inputs["CreateLevel"]; len(created) != 1 || created[0]["hub_id"] != supportHub || created[0]["key"] != "squad_item" {
+		t.Errorf("CreateLevel ran with %v", created)
+	}
+	var ladder []any
+	for _, in := range f.world.inputs["SetContainerStructure"] {
+		if settings, _ := in["settings"].(map[string]any); settings["ladder"] != nil && in["container_id"] == supportHub {
+			ladder, _ = settings["ladder"].([]any)
+		}
+	}
+	if len(ladder) != 2 {
+		t.Errorf("the hub's ladder was not written: %v", f.world.inputs["SetContainerStructure"])
+	}
+}

@@ -16679,7 +16679,7 @@ type ConfigApplyRequest struct {
 	// CollectionId A collection taking a template's collection part; its document is its hub's, which `hub_id` names or the collection implies.
 	CollectionId *openapi_types.UUID `json:"collection_id,omitempty"`
 
-	// Document Sections of building blocks by stable key (`types`, `workflows`, `roles`, `fields`, `link_types`, `modules`, `structure`, `settings`); a null block removes it. The JSON Schema at `/meta/config-schema` says what each block holds.
+	// Document Sections of building blocks by stable key (`levels`, `types`, `workflows`, `roles`, `fields`, `link_types`, `modules`, `structure`, `settings`); a null block removes it. The JSON Schema at `/meta/config-schema` says what each block holds.
 	Document *ConfigDocument `json:"document,omitempty"`
 
 	// FromSandbox Promotes the sandbox - what it changed since its copy - instead of a document.
@@ -16746,12 +16746,12 @@ type ConfigDecision struct {
 // ConfigDecisionDecision defines model for ConfigDecision.Decision.
 type ConfigDecisionDecision string
 
-// ConfigDocument Sections of building blocks by stable key (`types`, `workflows`, `roles`, `fields`, `link_types`, `modules`, `structure`, `settings`); a null block removes it. The JSON Schema at `/meta/config-schema` says what each block holds.
+// ConfigDocument Sections of building blocks by stable key (`levels`, `types`, `workflows`, `roles`, `fields`, `link_types`, `modules`, `structure`, `settings`); a null block removes it. The JSON Schema at `/meta/config-schema` says what each block holds.
 type ConfigDocument map[string]map[string]*map[string]interface{}
 
 // ConfigDocumentRequest defines model for ConfigDocumentRequest.
 type ConfigDocumentRequest struct {
-	// Document Sections of building blocks by stable key (`types`, `workflows`, `roles`, `fields`, `link_types`, `modules`, `structure`, `settings`); a null block removes it. The JSON Schema at `/meta/config-schema` says what each block holds.
+	// Document Sections of building blocks by stable key (`levels`, `types`, `workflows`, `roles`, `fields`, `link_types`, `modules`, `structure`, `settings`); a null block removes it. The JSON Schema at `/meta/config-schema` says what each block holds.
 	Document ConfigDocument `json:"document"`
 
 	// HubId A hub, for the hub's own document (its modules, structure and workflow scheme); omitted is the workspace's.
@@ -16795,7 +16795,7 @@ type ConfigExplanation struct {
 
 // ConfigExport defines model for ConfigExport.
 type ConfigExport struct {
-	// Document Sections of building blocks by stable key (`types`, `workflows`, `roles`, `fields`, `link_types`, `modules`, `structure`, `settings`); a null block removes it. The JSON Schema at `/meta/config-schema` says what each block holds.
+	// Document Sections of building blocks by stable key (`levels`, `types`, `workflows`, `roles`, `fields`, `link_types`, `modules`, `structure`, `settings`); a null block removes it. The JSON Schema at `/meta/config-schema` says what each block holds.
 	Document ConfigDocument `json:"document"`
 	Hash     string         `json:"hash"`
 
@@ -16847,7 +16847,7 @@ type ConfigPlan struct {
 
 // ConfigPlanRequest defines model for ConfigPlanRequest.
 type ConfigPlanRequest struct {
-	// Document Sections of building blocks by stable key (`types`, `workflows`, `roles`, `fields`, `link_types`, `modules`, `structure`, `settings`); a null block removes it. The JSON Schema at `/meta/config-schema` says what each block holds.
+	// Document Sections of building blocks by stable key (`levels`, `types`, `workflows`, `roles`, `fields`, `link_types`, `modules`, `structure`, `settings`); a null block removes it. The JSON Schema at `/meta/config-schema` says what each block holds.
 	Document *ConfigDocument `json:"document,omitempty"`
 
 	// FromSandbox Promotes the sandbox - what it changed since its copy - instead of a document.
@@ -16883,7 +16883,7 @@ type ConfigProposal struct {
 	DecidedAt    *time.Time          `json:"decided_at,omitempty"`
 	DecidedBy    *openapi_types.UUID `json:"decided_by,omitempty"`
 
-	// Document Sections of building blocks by stable key (`types`, `workflows`, `roles`, `fields`, `link_types`, `modules`, `structure`, `settings`); a null block removes it. The JSON Schema at `/meta/config-schema` says what each block holds.
+	// Document Sections of building blocks by stable key (`levels`, `types`, `workflows`, `roles`, `fields`, `link_types`, `modules`, `structure`, `settings`); a null block removes it. The JSON Schema at `/meta/config-schema` says what each block holds.
 	Document  ConfigDocument `json:"document"`
 	HidesData bool           `json:"hides_data"`
 
@@ -16973,7 +16973,7 @@ type ConfigSandbox struct {
 	BaseHash    *string `json:"base_hash,omitempty"`
 	BaseVersion *int    `json:"base_version,omitempty"`
 
-	// Document Sections of building blocks by stable key (`types`, `workflows`, `roles`, `fields`, `link_types`, `modules`, `structure`, `settings`); a null block removes it. The JSON Schema at `/meta/config-schema` says what each block holds.
+	// Document Sections of building blocks by stable key (`levels`, `types`, `workflows`, `roles`, `fields`, `link_types`, `modules`, `structure`, `settings`); a null block removes it. The JSON Schema at `/meta/config-schema` says what each block holds.
 	Document  *ConfigDocument `json:"document,omitempty"`
 	Exists    bool            `json:"exists"`
 	Hash      *string         `json:"hash,omitempty"`
@@ -16988,7 +16988,7 @@ type ConfigSandbox struct {
 type ConfigSandboxRequest struct {
 	Discard *bool `json:"discard,omitempty"`
 
-	// Document Sections of building blocks by stable key (`types`, `workflows`, `roles`, `fields`, `link_types`, `modules`, `structure`, `settings`); a null block removes it. The JSON Schema at `/meta/config-schema` says what each block holds.
+	// Document Sections of building blocks by stable key (`levels`, `types`, `workflows`, `roles`, `fields`, `link_types`, `modules`, `structure`, `settings`); a null block removes it. The JSON Schema at `/meta/config-schema` says what each block holds.
 	Document *ConfigDocument           `json:"document,omitempty"`
 	Mode     *ConfigSandboxRequestMode `json:"mode,omitempty"`
 	Reset    *bool                     `json:"reset,omitempty"`
@@ -17008,7 +17008,7 @@ type ConfigTemplate struct {
 	CollectionDocument *ConfigDocument `json:"collection_document,omitempty"`
 	CreatedAt          time.Time       `json:"created_at"`
 
-	// Document Sections of building blocks by stable key (`types`, `workflows`, `roles`, `fields`, `link_types`, `modules`, `structure`, `settings`); a null block removes it. The JSON Schema at `/meta/config-schema` says what each block holds.
+	// Document Sections of building blocks by stable key (`levels`, `types`, `workflows`, `roles`, `fields`, `link_types`, `modules`, `structure`, `settings`); a null block removes it. The JSON Schema at `/meta/config-schema` says what each block holds.
 	Document ConfigDocument `json:"document"`
 
 	// HubDocument The part a hub takes - a hub's own document; null for a template of the workspace only.
@@ -17049,7 +17049,7 @@ type ConfigTemplatePlan struct {
 	CollectionId *openapi_types.UUID `json:"collection_id,omitempty"`
 	Counts       ConfigCounts        `json:"counts"`
 
-	// Document Sections of building blocks by stable key (`types`, `workflows`, `roles`, `fields`, `link_types`, `modules`, `structure`, `settings`); a null block removes it. The JSON Schema at `/meta/config-schema` says what each block holds.
+	// Document Sections of building blocks by stable key (`levels`, `types`, `workflows`, `roles`, `fields`, `link_types`, `modules`, `structure`, `settings`); a null block removes it. The JSON Schema at `/meta/config-schema` says what each block holds.
 	Document ConfigDocument `json:"document"`
 	Flags    struct {
 		ChangesPermissions bool `json:"changes_permissions"`
@@ -17100,13 +17100,13 @@ type ConfigTemplatePlanRequest struct {
 
 // ConfigTemplatePublish defines model for ConfigTemplatePublish.
 type ConfigTemplatePublish struct {
-	// CollectionDocument Sections of building blocks by stable key (`types`, `workflows`, `roles`, `fields`, `link_types`, `modules`, `structure`, `settings`); a null block removes it. The JSON Schema at `/meta/config-schema` says what each block holds.
+	// CollectionDocument Sections of building blocks by stable key (`levels`, `types`, `workflows`, `roles`, `fields`, `link_types`, `modules`, `structure`, `settings`); a null block removes it. The JSON Schema at `/meta/config-schema` says what each block holds.
 	CollectionDocument *ConfigDocument `json:"collection_document,omitempty"`
 
-	// Document Sections of building blocks by stable key (`types`, `workflows`, `roles`, `fields`, `link_types`, `modules`, `structure`, `settings`); a null block removes it. The JSON Schema at `/meta/config-schema` says what each block holds.
+	// Document Sections of building blocks by stable key (`levels`, `types`, `workflows`, `roles`, `fields`, `link_types`, `modules`, `structure`, `settings`); a null block removes it. The JSON Schema at `/meta/config-schema` says what each block holds.
 	Document *ConfigDocument `json:"document,omitempty"`
 
-	// HubDocument Sections of building blocks by stable key (`types`, `workflows`, `roles`, `fields`, `link_types`, `modules`, `structure`, `settings`); a null block removes it. The JSON Schema at `/meta/config-schema` says what each block holds.
+	// HubDocument Sections of building blocks by stable key (`levels`, `types`, `workflows`, `roles`, `fields`, `link_types`, `modules`, `structure`, `settings`); a null block removes it. The JSON Schema at `/meta/config-schema` says what each block holds.
 	HubDocument *ConfigDocument `json:"hub_document,omitempty"`
 
 	// HubId A hub whose own document in force is the template's hub part, unless `hub_document` names it.
@@ -17158,7 +17158,7 @@ type ConfigVersion struct {
 	Changed   int       `json:"changed"`
 	CreatedAt time.Time `json:"created_at"`
 
-	// Document Sections of building blocks by stable key (`types`, `workflows`, `roles`, `fields`, `link_types`, `modules`, `structure`, `settings`); a null block removes it. The JSON Schema at `/meta/config-schema` says what each block holds.
+	// Document Sections of building blocks by stable key (`levels`, `types`, `workflows`, `roles`, `fields`, `link_types`, `modules`, `structure`, `settings`); a null block removes it. The JSON Schema at `/meta/config-schema` says what each block holds.
 	Document *ConfigDocument `json:"document,omitempty"`
 	Hash     string          `json:"hash"`
 

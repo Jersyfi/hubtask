@@ -60,6 +60,7 @@ func hubSections(hub shared.ID) []section {
 				}}}, nil
 			},
 		},
+		levelsSection(hub),
 		{
 			// One block per structure setting the hub decides itself; one left to the workspace has
 			// no block, as in the workspace's own structure section.
@@ -73,6 +74,11 @@ func hubSections(hub shared.ID) []section {
 				return text(row["setting"]), domain.Block{settingValueField: row[settingValueField]}
 			},
 			ops: func(change domain.BlockChange, _ map[string]any) ([]operation, error) {
+				if change.Key == structureLadder {
+					in := ladderInput(change)
+					in["container_id"] = id
+					return []operation{{UseCase: "SetContainerStructure", Path: change.Path(), Input: in}}, nil
+				}
 				if _, err := work.ParseStructureSetting(change.Key); err != nil {
 					return nil, refused("config.key_unknown", change.Path(), nil)
 				}
@@ -176,7 +182,7 @@ func hubStructureRows(answer map[string]any) []any {
 			"setting": string(name), "source": sources[string(name)], settingValueField: values[string(name)],
 		})
 	}
-	return rows
+	return withLadder(rows, values)
 }
 
 // isHub reads the place a hub document is asked for: a hub of the workspace, or not found - a

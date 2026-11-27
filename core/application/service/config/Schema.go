@@ -63,6 +63,7 @@ func (d Desk) sectionsSchema(list []section) map[string]any {
 			for _, key := range work.StructureSettingNames() {
 				keys = append(keys, string(key))
 			}
+			keys = append(keys, structureLadder)
 			if s.list == ReadWorkspaceName {
 				keys = append(keys, structureLocks, structureDefaultPreset)
 			}

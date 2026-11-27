@@ -79,6 +79,11 @@ func collectionSections() []section {
 			},
 			opsAt: func(now current, change domain.BlockChange, _ map[string]any) ([]operation, error) {
 				collection, inner := now.Places.collection(change.Key)
+				if inner == structureLadder {
+					in := ladderInput(change)
+					in["container_id"] = collection
+					return []operation{{UseCase: "SetContainerStructure", Path: change.Path(), Input: in}}, nil
+				}
 				if _, err := work.ParseStructureSetting(inner); err != nil {
 					return nil, refused("config.key_unknown", change.Path(), nil)
 				}
