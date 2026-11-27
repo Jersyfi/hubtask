@@ -187,6 +187,10 @@ a step that moves its writers lands one release before the drop:
 **A new installation starts at its newest migration.** On a database with no migration before the
 run, no older binary can exist, so `cmd/migrate up` replaces the floor with the newest migration it
 applied, with 0344's statement, never lowering it (`TestANewInstallationStartsAtItsNewestMigration`).
+Its first run marks it, with the table `hubtask_new_installation`, before the first migration and
+drops the mark once the floor is raised, so a run repeated after a failed first one still raises it
+(`TestANewInstallationInterruptedOnItsFirstRunStillStartsAtItsNewest`). A tenant row cannot tell a
+new installation: row level security hides it from a migrator without `BYPASSRLS`.
 A gate like the levels' is open there from the first start. An existing installation keeps the floor
 its migrations set (`TestAnUpgradeKeepsTheFloorItsMigrationsSet`).
 

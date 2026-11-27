@@ -491,7 +491,9 @@ run, no older binary can exist. So the migrator, not a migration file, raises it
   IMMUTABLE SET search_path = pg_catalog, pg_temp AS $$ SELECT <after>::bigint $$` as 0344, which
   keeps the function's grants. The number is formatted from the ledger's `int64`, never from input
   (rule 9). It never lowers the floor: it replaces only where `after` is above what the function
-  answers. An existing database (`before > 0`) keeps the floor its migrations set.
+  answers. An existing database (`before > 0`) keeps the floor its migrations set. A first run
+  marks the new installation (`hubtask_new_installation`) before its first migration and drops the
+  mark after raising the floor, so a run repeated after a failed first one still raises it.
 - `test/dbtest/Postgres.go:156-165` `Migrate` runs `goose up` and then `cmd/migrate up`, so the
   migrator sees `before > 0` on every test database. It changes to run `cmd/migrate up` alone on the
   fresh database: the harness then starts as production's first run does, and the comment of

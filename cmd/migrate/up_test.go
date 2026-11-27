@@ -273,6 +273,58 @@ func TestANewInstallationStartsAtItsNewestMigration(t *testing.T) {
 	}
 }
 
+// A new installation whose first run fails part-way is still new when the run is repeated: no
+// older binary has served against it, so the repeated run raises the floor to the newest
+// migration as the first would have.
+func TestANewInstallationInterruptedOnItsFirstRunStillStartsAtItsNewest(t *testing.T) {
+	if testing.Short() {
+		t.Skip("this test starts a database")
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 6*time.Minute)
+	defer cancel()
+	pool, err := sql.Open("pgx", startDatabase(ctx, t))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = pool.Close() }()
+	broken := fstest.MapFS{}
+	entries, err := fs.ReadDir(migrationFiles(), ".")
+	if err != nil {
+		t.Fatal(err)
+	}
+	last := entries[len(entries)-1].Name()
+	for _, entry := range entries {
+		data, err := fs.ReadFile(migrationFiles(), entry.Name())
+		if err != nil {
+			t.Fatal(err)
+		}
+		if entry.Name() == last {
+			data = []byte("-- +goose Up\nSELECT 1 / 0;\n")
+		}
+		broken[entry.Name()] = &fstest.MapFile{Data: data}
+	}
+	if err := up(ctx, pool, pool, broken, time.Millisecond); err == nil {
+		t.Fatal("the interrupted first run succeeded")
+	}
+	if err := up(ctx, pool, pool, migrationFiles(), time.Millisecond); err != nil {
+		t.Fatalf("the repeated run: %v", err)
+	}
+	var floor, newest int64
+	if err := pool.QueryRowContext(ctx, `SELECT schema_compatibility_floor(), (SELECT max(version_id) FROM goose_db_version)`).Scan(&floor, &newest); err != nil {
+		t.Fatal(err)
+	}
+	if floor != newest {
+		t.Errorf("the repeated run left the floor at %d; the newest migration is %d", floor, newest)
+	}
+	var marked bool
+	if err := pool.QueryRowContext(ctx, `SELECT to_regclass('public.`+newInstallationMarker+`') IS NOT NULL`).Scan(&marked); err != nil {
+		t.Fatal(err)
+	}
+	if marked {
+		t.Error("the mark of a new installation outlived the run that raised its floor")
+	}
+}
+
 // An existing installation keeps the floor its migrations set: an older binary may still serve
 // during the rollout, so the release gate stays closed until a migration raises the floor.
 func TestAnUpgradeKeepsTheFloorItsMigrationsSet(t *testing.T) {
