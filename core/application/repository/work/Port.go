@@ -534,6 +534,46 @@ type ItemLevels interface {
 	PartLevels(ctx context.Context, itemID shared.ID) (partOf string, parts []string, err error)
 }
 
+// ItemParts writes and reads an entry's parent in another place (work_item.part_of_id, UC-WRK-48)
+// and counts an entry's progress. Its own interface for ItemBatch's reason. Like Items, it judges
+// nothing, and an entry of another tenant is not there (row level security).
+type ItemParts interface {
+	// Lock holds the entry's row until the transaction ends.
+	Lock(ctx context.Context, itemID shared.ID) error
+	// Chain walks upwards from an entry, itself first, each step to its tree parent or else its
+	// parent in another place, at most work.MaxPartOfChain entries; ended reports that the walk
+	// reached the top.
+	Chain(ctx context.Context, from shared.ID) (chain []shared.ID, ended bool, err error)
+	// SetPartOf writes item.PartOf alone (zero clears it), or reports a version conflict - also
+	// where the entry has a tree parent and PartOf is set.
+	SetPartOf(ctx context.Context, item work.WorkItem, expectedVersion int) error
+	// ChildProgress counts each entry's children, neither archived nor trashed; readable, where not
+	// nil, bounds the children counted. An entry without children is absent.
+	ChildProgress(ctx context.Context, ids, readable []shared.ID) (map[shared.ID]work.Progress, error)
+	// PartProgress counts the parts naming each entry, neither archived nor trashed, per
+	// collection they live in.
+	PartProgress(ctx context.Context, ids []shared.ID) ([]PartCount, error)
+	// ListParts answers a page of the parts naming parentID in the collections named, neither
+	// archived nor trashed, in their order.
+	ListParts(ctx context.Context, parentID shared.ID, collections []shared.ID, page Page) (ItemPage, error)
+}
+
+// PartsOfPurged clears the parent in another place of every part naming an entry about to be
+// removed for good, before the removal and in its transaction (data.md §4.3). Its own interface:
+// only the purge needs it.
+type PartsOfPurged interface {
+	// ClearPartsOfPurged clears it on the parts naming any of ids, the ids themselves left out,
+	// and answers the parts cleared.
+	ClearPartsOfPurged(ctx context.Context, ids []shared.ID, at time.Time) ([]shared.ID, error)
+}
+
+// PartCount is how many parts of one entry live in one collection, and how many are done.
+type PartCount struct {
+	PartOf       shared.ID
+	CollectionID shared.ID
+	Progress     work.Progress
+}
+
 // ItemTypes answers the type of each entry among ids: the levels above an entry, which decide
 // whether its collection hides it (domain-model.md §2). An identifier this tenant does not hold,
 // another tenant's included, is absent from the answer rather than an error.

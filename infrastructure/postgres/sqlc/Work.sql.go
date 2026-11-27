@@ -99,6 +99,50 @@ func (q *Queries) ChildLevels(ctx context.Context, parentID pgtype.UUID) ([]Chil
 	return items, nil
 }
 
+const childProgress = `-- name: ChildProgress :many
+SELECT wi.parent_id::uuid AS parent_id, count(*)::int AS total,
+       (count(*) FILTER (WHERE wi.is_completed))::int AS done
+FROM work_item wi
+WHERE wi.parent_id = ANY($1::uuid[])
+  AND wi.deleted_at IS NULL AND wi.archived_at IS NULL
+  AND ($2::uuid[] IS NULL OR wi.id = ANY($2::uuid[]))
+GROUP BY wi.parent_id
+`
+
+type ChildProgressParams struct {
+	Ids      []pgtype.UUID
+	Readable []pgtype.UUID
+}
+
+type ChildProgressRow struct {
+	ParentID pgtype.UUID
+	Total    int32
+	Done     int32
+}
+
+// How many of each entry's children are, and how many are done, neither archived nor trashed: the
+// tree half of an entry's progress. readable bounds the children for a reader who sees only entries
+// shared with them; null is every child.
+func (q *Queries) ChildProgress(ctx context.Context, arg ChildProgressParams) ([]ChildProgressRow, error) {
+	rows, err := q.db.Query(ctx, childProgress, arg.Ids, arg.Readable)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ChildProgressRow{}
+	for rows.Next() {
+		var i ChildProgressRow
+		if err := rows.Scan(&i.ParentID, &i.Total, &i.Done); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const claimDueSoonItems = `-- name: ClaimDueSoonItems :many
 WITH due AS (
   SELECT wi.id, wi.tenant_id, wi.collection_id, wi.due_at, wi.due_date_only, wi.due_time_zone
@@ -2109,6 +2153,175 @@ func (q *Queries) ListPrivateHubs(ctx context.Context) ([]ListPrivateHubsRow, er
 	return items, nil
 }
 
+const listWorkItemParts = `-- name: ListWorkItemParts :many
+SELECT
+  wi.id, wi.tenant_id, wi.collection_id, wi.type, wi.parent_id, wi.path, wi.depth, wi.title,
+  wi.amount, wi.notes, wi.is_completed, wi.completed_at, wi.completed_by, wi.completion_count,
+  wi.bucket_id, wi.order_key,
+  wi.assignee_id, wi.start_at, wi.due_at, wi.due_date_only, wi.due_time_zone,
+  wi.cover_kind, wi.cover_color_token, wi.cover_media_id,
+  -- The visible custom fields, exactly as FindWorkItem computes them and for the same reason.
+  (SELECT coalesce(jsonb_object_agg(kv.key, kv.value), '{}'::jsonb)
+     FROM jsonb_each(wi.custom_fields) AS kv
+    WHERE EXISTS (
+      SELECT 1 FROM custom_field_definition cfd
+       WHERE cfd.deleted_at IS NULL
+         AND cfd.id = (wi.custom_field_refs ->> kv.key)::uuid
+         AND (cfd.collection_id IS NULL OR cfd.collection_id = wi.collection_id
+              OR cfd.collection_id = (SELECT hub.parent_id FROM container hub WHERE hub.id = wi.collection_id))
+    ))::jsonb AS custom_fields,
+  wi.content_language, wi.calendar_uid, wi.recurrence_rule_id, wi.recurrence_source_id,
+  wi.origin_jumble_id,
+  rt.pending_until AS retention_pending_until, rt.rule_id AS retention_rule_id,
+  rt.action AS retention_action, rt.blocked_by AS retention_blocked_by,
+  wi.archived_at, wi.deleted_at, wi.trash_batch_id, wi.created_by, wi.created_at, wi.updated_at,
+  wi.version, wi.number, wi.entry_type, wi.status, wi.level, wi.part_of_id
+FROM work_item wi
+LEFT JOIN work_item_retention rt ON rt.tenant_id = wi.tenant_id AND rt.item_id = wi.id
+WHERE wi.part_of_id = $1::uuid
+  AND wi.collection_id = ANY($2::uuid[])
+  AND wi.deleted_at IS NULL AND wi.archived_at IS NULL
+  AND (
+    $3::text IS NULL
+    OR (wi.order_key COLLATE "C", wi.id)
+       > ($3::text COLLATE "C", $4::uuid)
+  )
+ORDER BY wi.order_key COLLATE "C", wi.id
+LIMIT $5
+`
+
+type ListWorkItemPartsParams struct {
+	PartOfID       pgtype.UUID
+	Collections    []pgtype.UUID
+	CursorOrderKey *string
+	CursorID       pgtype.UUID
+	PageSize       int32
+}
+
+type ListWorkItemPartsRow struct {
+	ID                    pgtype.UUID
+	TenantID              pgtype.UUID
+	CollectionID          pgtype.UUID
+	Type                  ItemType
+	ParentID              pgtype.UUID
+	Path                  string
+	Depth                 int32
+	Title                 string
+	Amount                *string
+	Notes                 *string
+	IsCompleted           bool
+	CompletedAt           pgtype.Timestamptz
+	CompletedBy           pgtype.UUID
+	CompletionCount       int32
+	BucketID              pgtype.UUID
+	OrderKey              string
+	AssigneeID            pgtype.UUID
+	StartAt               pgtype.Timestamptz
+	DueAt                 pgtype.Timestamptz
+	DueDateOnly           bool
+	DueTimeZone           *string
+	CoverKind             *string
+	CoverColorToken       *string
+	CoverMediaID          pgtype.UUID
+	CustomFields          []byte
+	ContentLanguage       *string
+	CalendarUid           *string
+	RecurrenceRuleID      pgtype.UUID
+	RecurrenceSourceID    pgtype.UUID
+	OriginJumbleID        pgtype.UUID
+	RetentionPendingUntil pgtype.Timestamptz
+	RetentionRuleID       pgtype.UUID
+	RetentionAction       *string
+	RetentionBlockedBy    *string
+	ArchivedAt            pgtype.Timestamptz
+	DeletedAt             pgtype.Timestamptz
+	TrashBatchID          pgtype.UUID
+	CreatedBy             pgtype.UUID
+	CreatedAt             pgtype.Timestamptz
+	UpdatedAt             pgtype.Timestamptz
+	Version               int32
+	Number                *int64
+	EntryType             *string
+	Status                *string
+	Level                 *string
+	PartOfID              pgtype.UUID
+}
+
+// The parts naming one entry in the collections the reader may read, neither archived nor trashed,
+// in their order: the same keyset as ListWorkItems.
+func (q *Queries) ListWorkItemParts(ctx context.Context, arg ListWorkItemPartsParams) ([]ListWorkItemPartsRow, error) {
+	rows, err := q.db.Query(ctx, listWorkItemParts,
+		arg.PartOfID,
+		arg.Collections,
+		arg.CursorOrderKey,
+		arg.CursorID,
+		arg.PageSize,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListWorkItemPartsRow{}
+	for rows.Next() {
+		var i ListWorkItemPartsRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.TenantID,
+			&i.CollectionID,
+			&i.Type,
+			&i.ParentID,
+			&i.Path,
+			&i.Depth,
+			&i.Title,
+			&i.Amount,
+			&i.Notes,
+			&i.IsCompleted,
+			&i.CompletedAt,
+			&i.CompletedBy,
+			&i.CompletionCount,
+			&i.BucketID,
+			&i.OrderKey,
+			&i.AssigneeID,
+			&i.StartAt,
+			&i.DueAt,
+			&i.DueDateOnly,
+			&i.DueTimeZone,
+			&i.CoverKind,
+			&i.CoverColorToken,
+			&i.CoverMediaID,
+			&i.CustomFields,
+			&i.ContentLanguage,
+			&i.CalendarUid,
+			&i.RecurrenceRuleID,
+			&i.RecurrenceSourceID,
+			&i.OriginJumbleID,
+			&i.RetentionPendingUntil,
+			&i.RetentionRuleID,
+			&i.RetentionAction,
+			&i.RetentionBlockedBy,
+			&i.ArchivedAt,
+			&i.DeletedAt,
+			&i.TrashBatchID,
+			&i.CreatedBy,
+			&i.CreatedAt,
+			&i.UpdatedAt,
+			&i.Version,
+			&i.Number,
+			&i.EntryType,
+			&i.Status,
+			&i.Level,
+			&i.PartOfID,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listWorkItems = `-- name: ListWorkItems :many
 SELECT
   wi.id, wi.tenant_id, wi.collection_id, wi.type, wi.parent_id, wi.path, wi.depth, wi.title,
@@ -2311,6 +2524,19 @@ SELECT id FROM container WHERE id = ANY($1::uuid[]) ORDER BY id FOR UPDATE
 func (q *Queries) LockContainers(ctx context.Context, ids []pgtype.UUID) error {
 	_, err := q.db.Exec(ctx, lockContainers, ids)
 	return err
+}
+
+const lockWorkItem = `-- name: LockWorkItem :one
+SELECT wi.id FROM work_item wi WHERE wi.id = $1::uuid FOR UPDATE
+`
+
+// Holds one entry's row until the transaction ends: a parent in another place is judged against the
+// walk upwards (PartOfChain) under this lock, so two writes cannot close a loop between them.
+func (q *Queries) LockWorkItem(ctx context.Context, id pgtype.UUID) (pgtype.UUID, error) {
+	row := q.db.QueryRow(ctx, lockWorkItem, id)
+	var id_2 pgtype.UUID
+	err := row.Scan(&id_2)
+	return id_2, err
 }
 
 const moveWorkItemSubtree = `-- name: MoveWorkItemSubtree :execrows
@@ -2554,6 +2780,90 @@ func (q *Queries) PartLevels(ctx context.Context, itemID pgtype.UUID) ([]PartLev
 	for rows.Next() {
 		var i PartLevelsRow
 		if err := rows.Scan(&i.Parent, &i.Type, &i.Level); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const partOfChain = `-- name: PartOfChain :many
+WITH RECURSIVE chain (id, up, step) AS (
+  SELECT wi.id, coalesce(wi.parent_id, wi.part_of_id), 1
+  FROM work_item wi WHERE wi.id = $1::uuid
+  UNION ALL
+  SELECT wi.id, coalesce(wi.parent_id, wi.part_of_id), c.step + 1
+  FROM chain c JOIN work_item wi ON wi.id = c.up
+  WHERE c.step < 30
+)
+SELECT chain.id, (chain.up IS NULL)::boolean AS top FROM chain ORDER BY chain.step
+`
+
+type PartOfChainRow struct {
+	ID  pgtype.UUID
+	Top bool
+}
+
+// The walk upwards from one entry, each step to its tree parent or else its parent in another place,
+// the entry itself first: a loop can run through both kinds (links.cycle). At most 30 rows; a last
+// row that is not the top tells the caller the walk did not end.
+func (q *Queries) PartOfChain(ctx context.Context, startID pgtype.UUID) ([]PartOfChainRow, error) {
+	rows, err := q.db.Query(ctx, partOfChain, startID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []PartOfChainRow{}
+	for rows.Next() {
+		var i PartOfChainRow
+		if err := rows.Scan(&i.ID, &i.Top); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const partProgress = `-- name: PartProgress :many
+SELECT wi.part_of_id::uuid AS part_of_id, wi.collection_id, count(*)::int AS total,
+       (count(*) FILTER (WHERE wi.is_completed))::int AS done
+FROM work_item wi
+WHERE wi.part_of_id = ANY($1::uuid[])
+  AND wi.deleted_at IS NULL AND wi.archived_at IS NULL
+GROUP BY wi.part_of_id, wi.collection_id
+`
+
+type PartProgressRow struct {
+	PartOfID     pgtype.UUID
+	CollectionID pgtype.UUID
+	Total        int32
+	Done         int32
+}
+
+// The parts naming each entry, by the collection they live in, neither archived nor trashed: the
+// other half of an entry's progress. Per collection, so that the caller drops what the reader may
+// not read before it sums.
+func (q *Queries) PartProgress(ctx context.Context, ids []pgtype.UUID) ([]PartProgressRow, error) {
+	rows, err := q.db.Query(ctx, partProgress, ids)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []PartProgressRow{}
+	for rows.Next() {
+		var i PartProgressRow
+		if err := rows.Scan(
+			&i.PartOfID,
+			&i.CollectionID,
+			&i.Total,
+			&i.Done,
+		); err != nil {
 			return nil, err
 		}
 		items = append(items, i)
@@ -3310,6 +3620,37 @@ type SetWorkItemOriginParams struct {
 // an item came from does not stop being true.
 func (q *Queries) SetWorkItemOrigin(ctx context.Context, arg SetWorkItemOriginParams) (int64, error) {
 	result, err := q.db.Exec(ctx, setWorkItemOrigin, arg.OriginJumbleID, arg.ID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const setWorkItemPartOf = `-- name: SetWorkItemPartOf :execrows
+UPDATE work_item SET
+  part_of_id = $1::uuid,
+  updated_at = $2,
+  version    = version + 1
+WHERE id = $3::uuid AND version = $4
+  AND (parent_id IS NULL OR $1::uuid IS NULL)
+`
+
+type SetWorkItemPartOfParams struct {
+	PartOfID        pgtype.UUID
+	UpdatedAt       pgtype.Timestamptz
+	ID              pgtype.UUID
+	ExpectedVersion int32
+}
+
+// An entry's parent in another place and nothing else; null clears it. An entry with a tree parent
+// is not written (the CHECK would refuse it), so the caller reads that as a conflict.
+func (q *Queries) SetWorkItemPartOf(ctx context.Context, arg SetWorkItemPartOfParams) (int64, error) {
+	result, err := q.db.Exec(ctx, setWorkItemPartOf,
+		arg.PartOfID,
+		arg.UpdatedAt,
+		arg.ID,
+		arg.ExpectedVersion,
+	)
 	if err != nil {
 		return 0, err
 	}

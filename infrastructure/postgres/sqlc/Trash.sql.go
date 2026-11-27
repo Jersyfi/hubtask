@@ -11,6 +11,44 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+const clearPartsOfPurged = `-- name: ClearPartsOfPurged :many
+UPDATE work_item SET
+  part_of_id = NULL,
+  updated_at = $1,
+  version    = version + 1
+WHERE tenant_id = current_tenant_id() AND part_of_id = ANY($2::uuid[])
+  AND NOT (id = ANY($2::uuid[]))
+RETURNING id
+`
+
+type ClearPartsOfPurgedParams struct {
+	UpdatedAt pgtype.Timestamptz
+	Ids       []pgtype.UUID
+}
+
+// The parts naming entries about to be removed for good lose that parent first, in the same
+// transaction, so each part's history and change record can say so (data.md §4.3); the reference's
+// ON DELETE SET NULL is only the net for a path that forgets.
+func (q *Queries) ClearPartsOfPurged(ctx context.Context, arg ClearPartsOfPurgedParams) ([]pgtype.UUID, error) {
+	rows, err := q.db.Query(ctx, clearPartsOfPurged, arg.UpdatedAt, arg.Ids)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []pgtype.UUID{}
+	for rows.Next() {
+		var id pgtype.UUID
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		items = append(items, id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listTrash = `-- name: ListTrash :many
 SELECT kind, id, trash_batch_id, deleted_at, deleted_by_type, deleted_by_id, title, subtype,
        hub_id, collection_id, parent_id, version

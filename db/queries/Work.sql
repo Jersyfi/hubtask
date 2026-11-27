@@ -987,6 +987,96 @@ SELECT false AS parent, wi.type, coalesce(wi.level, '')::text AS level
 FROM work_item wi
 WHERE wi.part_of_id = sqlc.arg('item_id')::uuid;
 
+-- name: LockWorkItem :one
+-- Holds one entry's row until the transaction ends: a parent in another place is judged against the
+-- walk upwards (PartOfChain) under this lock, so two writes cannot close a loop between them.
+SELECT wi.id FROM work_item wi WHERE wi.id = sqlc.arg('id')::uuid FOR UPDATE;
+
+-- name: PartOfChain :many
+-- The walk upwards from one entry, each step to its tree parent or else its parent in another place,
+-- the entry itself first: a loop can run through both kinds (links.cycle). At most 30 rows; a last
+-- row that is not the top tells the caller the walk did not end.
+WITH RECURSIVE chain (id, up, step) AS (
+  SELECT wi.id, coalesce(wi.parent_id, wi.part_of_id), 1
+  FROM work_item wi WHERE wi.id = sqlc.arg('start_id')::uuid
+  UNION ALL
+  SELECT wi.id, coalesce(wi.parent_id, wi.part_of_id), c.step + 1
+  FROM chain c JOIN work_item wi ON wi.id = c.up
+  WHERE c.step < 30
+)
+SELECT chain.id, (chain.up IS NULL)::boolean AS top FROM chain ORDER BY chain.step;
+
+-- name: SetWorkItemPartOf :execrows
+-- An entry's parent in another place and nothing else; null clears it. An entry with a tree parent
+-- is not written (the CHECK would refuse it), so the caller reads that as a conflict.
+UPDATE work_item SET
+  part_of_id = sqlc.narg('part_of_id')::uuid,
+  updated_at = sqlc.arg('updated_at'),
+  version    = version + 1
+WHERE id = sqlc.arg('id')::uuid AND version = sqlc.arg('expected_version')
+  AND (parent_id IS NULL OR sqlc.narg('part_of_id')::uuid IS NULL);
+
+-- name: ChildProgress :many
+-- How many of each entry's children are, and how many are done, neither archived nor trashed: the
+-- tree half of an entry's progress. readable bounds the children for a reader who sees only entries
+-- shared with them; null is every child.
+SELECT wi.parent_id::uuid AS parent_id, count(*)::int AS total,
+       (count(*) FILTER (WHERE wi.is_completed))::int AS done
+FROM work_item wi
+WHERE wi.parent_id = ANY(sqlc.arg('ids')::uuid[])
+  AND wi.deleted_at IS NULL AND wi.archived_at IS NULL
+  AND (sqlc.narg('readable')::uuid[] IS NULL OR wi.id = ANY(sqlc.narg('readable')::uuid[]))
+GROUP BY wi.parent_id;
+
+-- name: PartProgress :many
+-- The parts naming each entry, by the collection they live in, neither archived nor trashed: the
+-- other half of an entry's progress. Per collection, so that the caller drops what the reader may
+-- not read before it sums.
+SELECT wi.part_of_id::uuid AS part_of_id, wi.collection_id, count(*)::int AS total,
+       (count(*) FILTER (WHERE wi.is_completed))::int AS done
+FROM work_item wi
+WHERE wi.part_of_id = ANY(sqlc.arg('ids')::uuid[])
+  AND wi.deleted_at IS NULL AND wi.archived_at IS NULL
+GROUP BY wi.part_of_id, wi.collection_id;
+
+-- name: ListWorkItemParts :many
+-- The parts naming one entry in the collections the reader may read, neither archived nor trashed,
+-- in their order: the same keyset as ListWorkItems.
+SELECT
+  wi.id, wi.tenant_id, wi.collection_id, wi.type, wi.parent_id, wi.path, wi.depth, wi.title,
+  wi.amount, wi.notes, wi.is_completed, wi.completed_at, wi.completed_by, wi.completion_count,
+  wi.bucket_id, wi.order_key,
+  wi.assignee_id, wi.start_at, wi.due_at, wi.due_date_only, wi.due_time_zone,
+  wi.cover_kind, wi.cover_color_token, wi.cover_media_id,
+  -- The visible custom fields, exactly as FindWorkItem computes them and for the same reason.
+  (SELECT coalesce(jsonb_object_agg(kv.key, kv.value), '{}'::jsonb)
+     FROM jsonb_each(wi.custom_fields) AS kv
+    WHERE EXISTS (
+      SELECT 1 FROM custom_field_definition cfd
+       WHERE cfd.deleted_at IS NULL
+         AND cfd.id = (wi.custom_field_refs ->> kv.key)::uuid
+         AND (cfd.collection_id IS NULL OR cfd.collection_id = wi.collection_id
+              OR cfd.collection_id = (SELECT hub.parent_id FROM container hub WHERE hub.id = wi.collection_id))
+    ))::jsonb AS custom_fields,
+  wi.content_language, wi.calendar_uid, wi.recurrence_rule_id, wi.recurrence_source_id,
+  wi.origin_jumble_id,
+  rt.pending_until AS retention_pending_until, rt.rule_id AS retention_rule_id,
+  rt.action AS retention_action, rt.blocked_by AS retention_blocked_by,
+  wi.archived_at, wi.deleted_at, wi.trash_batch_id, wi.created_by, wi.created_at, wi.updated_at,
+  wi.version, wi.number, wi.entry_type, wi.status, wi.level, wi.part_of_id
+FROM work_item wi
+LEFT JOIN work_item_retention rt ON rt.tenant_id = wi.tenant_id AND rt.item_id = wi.id
+WHERE wi.part_of_id = sqlc.arg('part_of_id')::uuid
+  AND wi.collection_id = ANY(sqlc.arg('collections')::uuid[])
+  AND wi.deleted_at IS NULL AND wi.archived_at IS NULL
+  AND (
+    sqlc.narg('cursor_order_key')::text IS NULL
+    OR (wi.order_key COLLATE "C", wi.id)
+       > (sqlc.narg('cursor_order_key')::text COLLATE "C", sqlc.narg('cursor_id')::uuid)
+  )
+ORDER BY wi.order_key COLLATE "C", wi.id
+LIMIT sqlc.arg('page_size');
+
 -- name: SetWorkItemOrderKey :execrows
 -- A reorder within one level: the rank and the column, which is the whole of what drag and drop
 -- changes. The column is written although a plain reorder keeps it: a card dragged to another column

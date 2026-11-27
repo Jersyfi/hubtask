@@ -262,6 +262,18 @@ ORDER BY path;
 DELETE FROM field_clock
 WHERE tenant_id = current_tenant_id() AND entity_id = ANY(sqlc.arg('ids')::uuid[]);
 
+-- name: ClearPartsOfPurged :many
+-- The parts naming entries about to be removed for good lose that parent first, in the same
+-- transaction, so each part's history and change record can say so (data.md §4.3); the reference's
+-- ON DELETE SET NULL is only the net for a path that forgets.
+UPDATE work_item SET
+  part_of_id = NULL,
+  updated_at = sqlc.arg('updated_at'),
+  version    = version + 1
+WHERE tenant_id = current_tenant_id() AND part_of_id = ANY(sqlc.arg('ids')::uuid[])
+  AND NOT (id = ANY(sqlc.arg('ids')::uuid[]))
+RETURNING id;
+
 -- name: PurgeWorkItems :execrows
 -- The hard delete, by identifier.
 --
