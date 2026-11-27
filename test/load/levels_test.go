@@ -379,11 +379,11 @@ func levelsStatements(large, board levelsPlace) []levelsStatement {
 			UPDATE work_item wi SET bucket_id = '` + derivedBucket(board.collection, 3) + `', updated_at = now(),
 			  version = wi.version + 1 FROM batch
 			WHERE wi.tenant_id = current_tenant_id() AND wi.id = batch.id RETURNING wi.id, wi.version`},
-		// MoveLevelEntries as data.md §8.2 states it; the query is not yet in db/queries.
+		// MoveLevelEntries as db/queries/Work.sql holds it, one batch of 500.
 		{name: "move_level_batch", tenant: large.tenant, callers: levelsWriters, sql: `
-			UPDATE work_item SET level = 'epic', version = version + 1
+			UPDATE work_item SET level = 'epic', version = version + 1, updated_at = now()
 			WHERE tenant_id = current_tenant_id() AND collection_id = '` + large.collection + `' AND type = 'TASK'
-			  AND coalesce(level, '') = 'story'
+			  AND coalesce(level, '') = 'story' AND deleted_at IS NULL
 			  AND id IN (SELECT id FROM work_item WHERE tenant_id = current_tenant_id()
 			    AND collection_id = '` + large.collection + `' AND type = 'TASK' AND coalesce(level, '') = 'story'
 			    AND deleted_at IS NULL ORDER BY id LIMIT 500)
