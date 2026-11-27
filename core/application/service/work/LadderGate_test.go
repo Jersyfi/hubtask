@@ -5,6 +5,7 @@ package work
 
 import (
 	"context"
+	"slices"
 	"testing"
 
 	repository "github.com/Jersyfi/hubtask/core/application/repository/work"
@@ -191,6 +192,51 @@ func TestTheFactoryReadsTheCollectionsLadder(t *testing.T) {
 	plain, err := ladders.For(context.Background(), domain.Container{})
 	if err != nil || len(plain.Ladder()) != 3 || plain.BoardLevel() != "task" {
 		t.Errorf("without a collection the factory read %v, not the system levels: %v", plain.Ladder(), err)
+	}
+}
+
+// D-9: a board stands on the level its collection's ladder puts in the columns, and the statements
+// that count and place its entries are asked for that level; a board without columns reads no
+// ladder, and a build without ladders stands on the system task.
+func TestABoardStandsOnItsLaddersBoardLevel(t *testing.T) {
+	h, _ := ladderHarness(t, LadderGate{})
+	collection := h.containers.stored[collectionID]
+	collection.Structure.Values.Levels = []domain.Level{
+		{Type: domain.ItemTask, Key: "epic", Children: []string{"task"}, Standalone: true, Board: true},
+		{Type: domain.ItemTask, Key: "task", Children: []string{}},
+	}
+	h.containers.stored[collectionID] = collection
+	columns := &buckets{stored: map[shared.ID]domain.Bucket{}}
+	statuses := &mapping{}
+	boards := Boards{
+		Buckets: columns, Statuses: statuses, Containers: h.containers,
+		Ladders: Ladders{Profiles: &profiles{rows: seededProfiles()}, Structure: h.set.Structure},
+	}
+	boards.Ladders.Structure.Levels = levelRows{rows: append(domain.SystemLevels(),
+		domain.LevelDefinition{Key: "epic", Shape: domain.ItemTask, Rank: "Z0", Children: []string{"task"}, Standalone: true, Board: true})}
+
+	if board, err := boards.Of(context.Background(), collectionID); err != nil || board.Level != "" {
+		t.Errorf("a board without columns stands on %q: %v", board.Level, err)
+	}
+	threeColumnBoard(columns)
+	board, err := boards.Of(context.Background(), collectionID)
+	if err != nil || board.Level != "epic" {
+		t.Fatalf("the board stands on %q, not the ladder's epic: %v", board.Level, err)
+	}
+	if !board.Carries(domain.WorkItem{Type: domain.ItemTask, Level: "epic"}) || board.Carries(domain.WorkItem{Type: domain.ItemTask}) {
+		t.Error("the columns carry another level than the board's")
+	}
+	schemes := SchemeBoards{Columns: BucketWriter{Boards: boards}}
+	if _, err := schemes.Plan(context.Background(), collectionID, nil, nil, nil); err != nil {
+		t.Fatalf("planning the board: %v", err)
+	}
+	if !slices.Equal(statuses.levels, []string{"epic"}) {
+		t.Errorf("the board's entries were counted on %v, not the epic", statuses.levels)
+	}
+
+	boards.Ladders = Ladders{}
+	if board, err := boards.Of(context.Background(), collectionID); err != nil || board.Level != "" {
+		t.Errorf("without ladders the board stands on %q: %v", board.Level, err)
 	}
 }
 

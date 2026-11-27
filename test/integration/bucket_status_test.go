@@ -12,6 +12,7 @@ import (
 	"testing"
 	"time"
 
+	repository "github.com/Jersyfi/hubtask/core/application/repository/work"
 	"github.com/Jersyfi/hubtask/core/domain/model/shared"
 	"github.com/Jersyfi/hubtask/core/domain/model/work"
 	"github.com/Jersyfi/hubtask/infrastructure/postgres"
@@ -162,7 +163,7 @@ func TestABoardsCellsAndLevelWrites(t *testing.T) {
 	var cells []work.BoardCell
 	if err := read(ctx, t, tenantA, func(ctx context.Context) error {
 		var err error
-		cells, err = bucketStatusRepo().Cells(ctx, collection)
+		cells, err = bucketStatusRepo().Cells(ctx, collection, "")
 		return err
 	}); err != nil {
 		t.Fatalf("counting the cells: %v", err)
@@ -177,7 +178,7 @@ func TestABoardsCellsAndLevelWrites(t *testing.T) {
 
 	var placed []shared.ID
 	if err := write(ctx, t, tenantA, func(ctx context.Context) error {
-		moved, err := bucketStatusRepo().PlaceUnplaced(ctx, collection, false, open.ID, at)
+		moved, err := bucketStatusRepo().PlaceUnplaced(ctx, collection, "", false, open.ID, at)
 		for _, entry := range moved {
 			placed = append(placed, entry.ID)
 		}
@@ -194,14 +195,14 @@ func TestABoardsCellsAndLevelWrites(t *testing.T) {
 
 	var statused []shared.ID
 	if err := write(ctx, t, tenantA, func(ctx context.Context) error {
-		moved, err := bucketStatusRepo().SetStatusInColumn(ctx, collection, open.ID, false, "open", at)
+		moved, err := bucketStatusRepo().SetStatusInColumn(ctx, collection, "", open.ID, false, "open", at)
 		for _, entry := range moved {
 			statused = append(statused, entry.ID)
 		}
 		if err != nil {
 			return err
 		}
-		moved, err = bucketStatusRepo().SetStatusInColumn(ctx, collection, "", true, "done", at)
+		moved, err = bucketStatusRepo().SetStatusInColumn(ctx, collection, "", "", true, "done", at)
 		for _, entry := range moved {
 			statused = append(statused, entry.ID)
 		}
@@ -223,25 +224,160 @@ func TestABoardsCellsAndLevelWritesAreInvisibleFromAnotherTenant(t *testing.T) {
 	_, collection := hubWithCollection(ctx, t, tenantA, authorA)
 	column := seedBoardColumn(ctx, t, tenantA, collection, "a0", false)
 	entry := seedOnBoard(ctx, t, tenantA, authorA, collection, "", false, "")
+	inColumn := seedOnBoard(ctx, t, tenantA, authorA, collection, column.ID, false, "")
+	withStatus := seedOnBoard(ctx, t, tenantA, authorA, collection, "", false, "open")
+	versions := map[shared.ID]int{}
+	for _, id := range []shared.ID{entry, inColumn, withStatus} {
+		versions[id] = readEntry(ctx, t, tenantA, id).Version
+	}
 	at := created.Add(time.Hour)
 	if err := write(ctx, t, tenantB, func(ctx context.Context) error {
-		cells, err := bucketStatusRepo().Cells(ctx, collection)
+		cells, err := bucketStatusRepo().Cells(ctx, collection, "")
 		if err != nil || len(cells) != 0 {
 			return errors.Join(err, errors.New("tenant B counted tenant A's board"))
 		}
-		moved, err := bucketStatusRepo().PlaceUnplaced(ctx, collection, false, column.ID, at)
+		moved, err := bucketStatusRepo().PlaceUnplaced(ctx, collection, "", false, column.ID, at)
 		if err != nil || len(moved) != 0 {
 			return errors.Join(err, errors.New("tenant B placed tenant A's entries"))
 		}
-		moved, err = bucketStatusRepo().SetStatusInColumn(ctx, collection, "", false, "open", at)
+		moved, err = bucketStatusRepo().SetStatusInColumn(ctx, collection, "", "", false, "open", at)
 		if err != nil || len(moved) != 0 {
 			return errors.Join(err, errors.New("tenant B gave tenant A's entries a status"))
+		}
+		moved, err = bucketStatusRepo().PlaceByCompletion(ctx, collection, "", false, "", column.ID, at)
+		if err != nil || len(moved) != 0 {
+			return errors.Join(err, errors.New("tenant B placed tenant A's entries by completion"))
+		}
+		moved, err = bucketStatusRepo().PlaceByStatus(ctx, collection, "", "open", column.ID, at)
+		if err != nil || len(moved) != 0 {
+			return errors.Join(err, errors.New("tenant B placed tenant A's entries by status"))
+		}
+		moved, err = bucketStatusRepo().CompleteInColumn(ctx, collection, "", column.ID, authorB, at)
+		if err != nil || len(moved) != 0 {
+			return errors.Join(err, errors.New("tenant B completed tenant A's entries"))
 		}
 		return nil
 	}); err != nil {
 		t.Fatal(err)
 	}
-	if got := readEntry(ctx, t, tenantA, entry); !got.BucketID.IsZero() || got.Status != "" {
-		t.Errorf("tenant A's entry changed: %+v", got)
+	for _, id := range []shared.ID{entry, inColumn, withStatus} {
+		if got := readEntry(ctx, t, tenantA, id); got.Version != versions[id] {
+			t.Errorf("tenant A's entry changed: %+v", got)
+		}
+	}
+}
+
+// The six statements stand on the board level the caller names (D-9): an own level's entries,
+// same-level children among them, are counted and written, the system tasks beside them are not -
+// and on the system task the reverse.
+func TestABoardsWritesReachOnlyItsLevel(t *testing.T) {
+	ctx := context.Background()
+	seedContainerTenants(ctx, t)
+	_, collection := hubWithCollection(ctx, t, tenantA, authorA)
+	open := seedBoardColumn(ctx, t, tenantA, collection, "a0", false)
+	done := seedBoardColumn(ctx, t, tenantA, collection, "a1", true)
+	own := ownLevelIn(ctx, t, tenantA)
+	at := created.Add(time.Hour)
+
+	onLevel := func(level string, parent *work.WorkItem, column shared.ID, status string) work.WorkItem {
+		t.Helper()
+		item := taskIn(tenantA, authorA, collection, freshID(t), freshName(t), "a0")
+		item.Level, item.BucketID, item.Status = level, column, status
+		if parent != nil {
+			item.ParentID, item.Path, item.Depth = parent.ID, parent.ChildPath(item.ID), parent.Depth+1
+		}
+		if err := write(ctx, t, tenantA, func(ctx context.Context) error {
+			_, err := itemRepo().Insert(ctx, item)
+			return err
+		}); err != nil {
+			t.Fatalf("seeding the entry: %v", err)
+		}
+		return item
+	}
+	root := onLevel(own, nil, "", "")
+	child := onLevel(own, &root, "", "")
+	system := onLevel("", nil, "", "")
+	ownInDone := onLevel(own, nil, done.ID, "")
+	systemInDone := onLevel("", nil, done.ID, "")
+	ownStatused := onLevel(own, nil, "", "doing")
+	systemStatused := onLevel("", nil, "", "doing")
+
+	count := func(level string) int {
+		t.Helper()
+		var cells []work.BoardCell
+		if err := read(ctx, t, tenantA, func(ctx context.Context) error {
+			var err error
+			cells, err = bucketStatusRepo().Cells(ctx, collection, level)
+			return err
+		}); err != nil {
+			t.Fatalf("counting the cells: %v", err)
+		}
+		total := 0
+		for _, cell := range cells {
+			total += cell.Count
+		}
+		return total
+	}
+	if got := count(own); got != 4 {
+		t.Errorf("the own level counts %d entries, want 4", got)
+	}
+	if got := count(""); got != 3 {
+		t.Errorf("the system task counts %d entries, want 3", got)
+	}
+
+	ids := func(moved []repository.MovedEntry) []shared.ID {
+		out := make([]shared.ID, 0, len(moved))
+		for _, entry := range moved {
+			out = append(out, entry.ID)
+		}
+		slices.Sort(out)
+		return out
+	}
+	want := func(items ...work.WorkItem) []shared.ID {
+		out := make([]shared.ID, 0, len(items))
+		for _, item := range items {
+			out = append(out, item.ID)
+		}
+		slices.Sort(out)
+		return out
+	}
+	for _, step := range []struct {
+		name string
+		run  func(ctx context.Context) ([]repository.MovedEntry, error)
+		want []shared.ID
+	}{
+		{"place by status", func(ctx context.Context) ([]repository.MovedEntry, error) {
+			return bucketStatusRepo().PlaceByStatus(ctx, collection, own, "doing", open.ID, at)
+		}, want(ownStatused)},
+		{"complete in the done column", func(ctx context.Context) ([]repository.MovedEntry, error) {
+			return bucketStatusRepo().CompleteInColumn(ctx, collection, own, done.ID, authorA, at)
+		}, want(ownInDone)},
+		{"place by completion", func(ctx context.Context) ([]repository.MovedEntry, error) {
+			return bucketStatusRepo().PlaceByCompletion(ctx, collection, own, false, "", open.ID, at)
+		}, want(root, child)},
+		{"set the status in a column", func(ctx context.Context) ([]repository.MovedEntry, error) {
+			return bucketStatusRepo().SetStatusInColumn(ctx, collection, own, open.ID, false, "open", at)
+		}, want(root, child)},
+		{"place the unplaced on the system task", func(ctx context.Context) ([]repository.MovedEntry, error) {
+			return bucketStatusRepo().PlaceUnplaced(ctx, collection, "", false, open.ID, at)
+		}, want(system)},
+	} {
+		var moved []repository.MovedEntry
+		if err := write(ctx, t, tenantA, func(ctx context.Context) error {
+			var err error
+			moved, err = step.run(ctx)
+			return err
+		}); err != nil {
+			t.Fatalf("%s: %v", step.name, err)
+		}
+		if got := ids(moved); !slices.Equal(got, step.want) {
+			t.Errorf("%s moved %v, want %v", step.name, got, step.want)
+		}
+	}
+	if got := readEntry(ctx, t, tenantA, systemInDone.ID); got.Completion.IsCompleted {
+		t.Error("the own level's done column completed a system task")
+	}
+	if got := readEntry(ctx, t, tenantA, systemStatused.ID); !got.BucketID.IsZero() {
+		t.Errorf("the own level's status placed a system task in %s", got.BucketID)
 	}
 }

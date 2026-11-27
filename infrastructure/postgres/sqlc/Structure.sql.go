@@ -207,7 +207,8 @@ UPDATE work_item wi SET
   version      = wi.version + 1
 WHERE wi.tenant_id = current_tenant_id() AND wi.collection_id = $3::uuid
   AND wi.bucket_id = $4::uuid
-  AND wi.type = 'TASK' AND wi.parent_id IS NULL AND wi.status IS NULL AND NOT wi.is_completed
+  AND wi.type = 'TASK' AND coalesce(wi.level, '') = $5::text
+  AND wi.status IS NULL AND NOT wi.is_completed
 RETURNING wi.id, wi.version
 `
 
@@ -216,6 +217,7 @@ type CompleteWorkItemsInColumnParams struct {
 	CompletedBy  pgtype.UUID
 	CollectionID pgtype.UUID
 	BucketID     pgtype.UUID
+	BoardLevel   string
 }
 
 type CompleteWorkItemsInColumnRow struct {
@@ -223,14 +225,15 @@ type CompleteWorkItemsInColumnRow struct {
 	Version int32
 }
 
-// Open top-level tasks without a status standing in a board's done column are completed - the
-// done mark moved onto their column (domain-model.md §3.5a).
+// Open entries of the board level without a status standing in a board's done column are
+// completed - the done mark moved onto their column (domain-model.md §3.5a).
 func (q *Queries) CompleteWorkItemsInColumn(ctx context.Context, arg CompleteWorkItemsInColumnParams) ([]CompleteWorkItemsInColumnRow, error) {
 	rows, err := q.db.Query(ctx, completeWorkItemsInColumn,
 		arg.At,
 		arg.CompletedBy,
 		arg.CollectionID,
 		arg.BucketID,
+		arg.BoardLevel,
 	)
 	if err != nil {
 		return nil, err
@@ -254,10 +257,15 @@ const countBoardCells = `-- name: CountBoardCells :many
 SELECT coalesce(wi.status, '')::text AS status, wi.bucket_id, wi.is_completed, count(*)::int AS count
 FROM work_item wi
 WHERE wi.tenant_id = current_tenant_id() AND wi.collection_id = $1::uuid
-  AND wi.type = 'TASK' AND wi.parent_id IS NULL
+  AND wi.type = 'TASK' AND coalesce(wi.level, '') = $2::text
 GROUP BY 1, 2, 3
 ORDER BY 1, 2, 3
 `
+
+type CountBoardCellsParams struct {
+	CollectionID pgtype.UUID
+	BoardLevel   string
+}
 
 type CountBoardCellsRow struct {
 	Status      string
@@ -266,10 +274,10 @@ type CountBoardCellsRow struct {
 	Count       int32
 }
 
-// A board's top-level tasks counted by status, column and completion: what a change of its
+// A board level's entries counted by status, column and completion: what a change of its
 // workflow moves (work.PlanBoardChange). Trashed entries count, as they move.
-func (q *Queries) CountBoardCells(ctx context.Context, collectionID pgtype.UUID) ([]CountBoardCellsRow, error) {
-	rows, err := q.db.Query(ctx, countBoardCells, collectionID)
+func (q *Queries) CountBoardCells(ctx context.Context, arg CountBoardCellsParams) ([]CountBoardCellsRow, error) {
+	rows, err := q.db.Query(ctx, countBoardCells, arg.CollectionID, arg.BoardLevel)
 	if err != nil {
 		return nil, err
 	}
@@ -824,8 +832,9 @@ UPDATE work_item wi SET
   updated_at = $2,
   version    = wi.version + 1
 WHERE wi.tenant_id = current_tenant_id() AND wi.collection_id = $3::uuid
-  AND wi.type = 'TASK' AND wi.parent_id IS NULL AND wi.status IS NULL AND wi.bucket_id IS NULL
-  AND wi.is_completed = $4::boolean
+  AND wi.type = 'TASK' AND coalesce(wi.level, '') = $4::text
+  AND wi.status IS NULL AND wi.bucket_id IS NULL
+  AND wi.is_completed = $5::boolean
 RETURNING wi.id, wi.version
 `
 
@@ -833,6 +842,7 @@ type PlaceUnplacedWorkItemsParams struct {
 	BucketID     pgtype.UUID
 	UpdatedAt    pgtype.Timestamptz
 	CollectionID pgtype.UUID
+	BoardLevel   string
 	IsCompleted  bool
 }
 
@@ -841,13 +851,15 @@ type PlaceUnplacedWorkItemsRow struct {
 	Version int32
 }
 
-// A board's tasks without a status and without a column, of one completion, go into a column:
-// open ones into the first when a workflow leaves or a list becomes a board (domain-model.md §3.5a).
+// A board level's entries without a status and without a column, of one completion, go into a
+// column: open ones into the first when a workflow leaves or a list becomes a board
+// (domain-model.md §3.5a).
 func (q *Queries) PlaceUnplacedWorkItems(ctx context.Context, arg PlaceUnplacedWorkItemsParams) ([]PlaceUnplacedWorkItemsRow, error) {
 	rows, err := q.db.Query(ctx, placeUnplacedWorkItems,
 		arg.BucketID,
 		arg.UpdatedAt,
 		arg.CollectionID,
+		arg.BoardLevel,
 		arg.IsCompleted,
 	)
 	if err != nil {
@@ -874,9 +886,10 @@ UPDATE work_item wi SET
   updated_at = $2,
   version    = wi.version + 1
 WHERE wi.tenant_id = current_tenant_id() AND wi.collection_id = $3::uuid
-  AND wi.type = 'TASK' AND wi.parent_id IS NULL AND wi.status IS NULL
-  AND wi.is_completed = $4::boolean
-  AND ($5::uuid IS NULL OR wi.bucket_id = $5::uuid)
+  AND wi.type = 'TASK' AND coalesce(wi.level, '') = $4::text
+  AND wi.status IS NULL
+  AND wi.is_completed = $5::boolean
+  AND ($6::uuid IS NULL OR wi.bucket_id = $6::uuid)
   AND wi.bucket_id IS DISTINCT FROM $1::uuid
 RETURNING wi.id, wi.version
 `
@@ -885,6 +898,7 @@ type PlaceWorkItemsByCompletionParams struct {
 	BucketID     pgtype.UUID
 	UpdatedAt    pgtype.Timestamptz
 	CollectionID pgtype.UUID
+	BoardLevel   string
 	IsCompleted  bool
 	FromBucket   pgtype.UUID
 }
@@ -894,14 +908,15 @@ type PlaceWorkItemsByCompletionRow struct {
 	Version int32
 }
 
-// Without a workflow the column follows completion (domain-model.md §3.5a): the top-level tasks of
-// a collection that carry no status, of one completion and - where from_bucket is given - in that
-// column, go into a column. Only rows whose column changes are written.
+// Without a workflow the column follows completion (domain-model.md §3.5a): the board level's
+// entries of a collection that carry no status, of one completion and - where from_bucket is
+// given - in that column, go into a column. Only rows whose column changes are written.
 func (q *Queries) PlaceWorkItemsByCompletion(ctx context.Context, arg PlaceWorkItemsByCompletionParams) ([]PlaceWorkItemsByCompletionRow, error) {
 	rows, err := q.db.Query(ctx, placeWorkItemsByCompletion,
 		arg.BucketID,
 		arg.UpdatedAt,
 		arg.CollectionID,
+		arg.BoardLevel,
 		arg.IsCompleted,
 		arg.FromBucket,
 	)
@@ -929,8 +944,8 @@ UPDATE work_item wi SET
   updated_at = $2,
   version    = wi.version + 1
 WHERE wi.tenant_id = current_tenant_id() AND wi.collection_id = $3::uuid
-  AND wi.type = 'TASK' AND wi.parent_id IS NULL
-  AND wi.status = $4::text
+  AND wi.type = 'TASK' AND coalesce(wi.level, '') = $4::text
+  AND wi.status = $5::text
   AND wi.bucket_id IS DISTINCT FROM $1::uuid
 RETURNING wi.id, wi.version
 `
@@ -939,6 +954,7 @@ type PlaceWorkItemsByStatusParams struct {
 	BucketID     pgtype.UUID
 	UpdatedAt    pgtype.Timestamptz
 	CollectionID pgtype.UUID
+	BoardLevel   string
 	Status       string
 }
 
@@ -947,14 +963,16 @@ type PlaceWorkItemsByStatusRow struct {
 	Version int32
 }
 
-// The column follows the status under a workflow (domain-model.md §3.5a): the top-level tasks of a
-// collection in one status go into the column showing it - null for *Ohne Spalte*. Only rows whose
-// column changes are written, so a second pass spends no version.
+// The column follows the status under a workflow (domain-model.md §3.5a): the entries of a
+// collection's board level (empty for the system task, D-9) in one status go into the column
+// showing it - null for *Ohne Spalte*. Only rows whose column changes are written, so a second pass
+// spends no version.
 func (q *Queries) PlaceWorkItemsByStatus(ctx context.Context, arg PlaceWorkItemsByStatusParams) ([]PlaceWorkItemsByStatusRow, error) {
 	rows, err := q.db.Query(ctx, placeWorkItemsByStatus,
 		arg.BucketID,
 		arg.UpdatedAt,
 		arg.CollectionID,
+		arg.BoardLevel,
 		arg.Status,
 	)
 	if err != nil {
@@ -1225,10 +1243,11 @@ UPDATE work_item wi SET
   updated_at = $2,
   version    = wi.version + 1
 WHERE wi.tenant_id = current_tenant_id() AND wi.collection_id = $3::uuid
-  AND wi.type = 'TASK' AND wi.parent_id IS NULL AND wi.status IS NULL
-  AND (($4::uuid IS NOT NULL AND wi.bucket_id = $4::uuid)
-    OR ($4::uuid IS NULL AND wi.bucket_id IS NULL
-        AND wi.is_completed = $5::boolean))
+  AND wi.type = 'TASK' AND coalesce(wi.level, '') = $4::text
+  AND wi.status IS NULL
+  AND (($5::uuid IS NOT NULL AND wi.bucket_id = $5::uuid)
+    OR ($5::uuid IS NULL AND wi.bucket_id IS NULL
+        AND wi.is_completed = $6::boolean))
 RETURNING wi.id, wi.version
 `
 
@@ -1236,6 +1255,7 @@ type SetWorkItemStatusInColumnParams struct {
 	Status       string
 	UpdatedAt    pgtype.Timestamptz
 	CollectionID pgtype.UUID
+	BoardLevel   string
 	BucketID     pgtype.UUID
 	IsCompleted  bool
 }
@@ -1245,13 +1265,14 @@ type SetWorkItemStatusInColumnRow struct {
 	Version int32
 }
 
-// A workflow made from a board's columns: the top-level tasks without a status standing in a
+// A workflow made from a board's columns: the board level's entries without a status standing in a
 // column - or, with no column given, of one completion standing in none - take a status.
 func (q *Queries) SetWorkItemStatusInColumn(ctx context.Context, arg SetWorkItemStatusInColumnParams) ([]SetWorkItemStatusInColumnRow, error) {
 	rows, err := q.db.Query(ctx, setWorkItemStatusInColumn,
 		arg.Status,
 		arg.UpdatedAt,
 		arg.CollectionID,
+		arg.BoardLevel,
 		arg.BucketID,
 		arg.IsCompleted,
 	)

@@ -78,8 +78,12 @@ func (w BucketWriter) settleDone(
 	if w.Boards.Statuses == nil || to.IsZero() {
 		return nil
 	}
+	level, err := w.Boards.Level(ctx, collectionID)
+	if err != nil {
+		return err
+	}
 	if !from.IsZero() {
-		moved, err := w.Boards.Statuses.PlaceByCompletion(ctx, collectionID, true, from, to, now)
+		moved, err := w.Boards.Statuses.PlaceByCompletion(ctx, collectionID, level, true, from, to, now)
 		if err != nil {
 			return err
 		}
@@ -87,7 +91,7 @@ func (w BucketWriter) settleDone(
 			return err
 		}
 	}
-	completed, err := w.Boards.Statuses.CompleteInColumn(ctx, collectionID, to, actor.AccountID, now)
+	completed, err := w.Boards.Statuses.CompleteInColumn(ctx, collectionID, level, to, actor.AccountID, now)
 	if err != nil {
 		return err
 	}

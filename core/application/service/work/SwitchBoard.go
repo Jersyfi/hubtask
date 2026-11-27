@@ -161,11 +161,15 @@ func (h SwitchBoard) toBoard(ctx context.Context, actor appshared.ActorContext, 
 		report.Created++
 	}
 	open, done := columns[0].ID, columns[1].ID
-	completed, err := w.Boards.Statuses.PlaceUnplaced(ctx, collection.ID, true, done, now)
+	level, err := w.Boards.Level(ctx, collection.ID)
 	if err != nil {
 		return err
 	}
-	opened, err := w.Boards.Statuses.PlaceUnplaced(ctx, collection.ID, false, open, now)
+	completed, err := w.Boards.Statuses.PlaceUnplaced(ctx, collection.ID, level, true, done, now)
+	if err != nil {
+		return err
+	}
+	opened, err := w.Boards.Statuses.PlaceUnplaced(ctx, collection.ID, level, false, open, now)
 	if err != nil {
 		return err
 	}

@@ -1019,8 +1019,11 @@ func run() error {
 	workflows := postgres.NewWorkflowRepository()
 	workflowGate := work.WorkflowGate{Workflows: workflows, Compiler: celexpression.New(), Roles: authorizer, Groups: groups}
 	// One reading of a board for every door that moves a column, a completion or a status
-	// (domain-model.md §3.5a).
-	boards := work.Boards{Buckets: buckets, Statuses: postgres.NewBucketStatusRepository()}
+	// (domain-model.md §3.5a), on the level the collection's ladder puts in the columns.
+	boards := work.Boards{
+		Buckets: buckets, Statuses: postgres.NewBucketStatusRepository(),
+		Containers: containers, Ladders: work.Ladders{Profiles: profiles, Structure: structures},
+	}
 	completion := work.CompletionWriter{
 		Workflow: workflowGate,
 		Boards:   boards,

@@ -28,9 +28,9 @@ type unplacedTasks struct {
 }
 
 func (u unplacedTasks) PlaceUnplaced(
-	ctx context.Context, collection shared.ID, completed bool, column shared.ID, at time.Time,
+	ctx context.Context, collection shared.ID, level string, completed bool, column shared.ID, at time.Time,
 ) ([]repository.MovedEntry, error) {
-	if _, err := u.mapping.PlaceUnplaced(ctx, collection, completed, column, at); err != nil {
+	if _, err := u.mapping.PlaceUnplaced(ctx, collection, level, completed, column, at); err != nil {
 		return nil, err
 	}
 	count := u.open

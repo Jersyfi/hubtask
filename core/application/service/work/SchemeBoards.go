@@ -39,7 +39,7 @@ func (s SchemeBoards) Plan(
 	if err != nil {
 		return domain.BoardChange{}, err
 	}
-	after := domain.Board{Columns: board.Columns}
+	after := domain.Board{Columns: board.Columns, Level: board.Level}
 	if will != nil && len(board.Columns) > 0 {
 		mine, named := rowsOn(board, given)
 		switch {
@@ -55,7 +55,7 @@ func (s SchemeBoards) Plan(
 	}
 	var cells []domain.BoardCell
 	if len(board.Columns) > 0 {
-		if cells, err = s.Columns.Boards.Statuses.Cells(ctx, collectionID); err != nil {
+		if cells, err = s.Columns.Boards.Statuses.Cells(ctx, collectionID, board.Level); err != nil {
 			return domain.BoardChange{}, err
 		}
 	}
@@ -120,7 +120,7 @@ func (s SchemeBoards) Settle(
 	if will != nil {
 		for _, status := range will.Statuses {
 			column, _ := board.ColumnOfStatus(status.Key)
-			placed, err := w.Boards.Statuses.PlaceByStatus(ctx, collectionID, status.Key, column, now)
+			placed, err := w.Boards.Statuses.PlaceByStatus(ctx, collectionID, board.Level, status.Key, column, now)
 			if err != nil {
 				return err
 			}
@@ -159,7 +159,7 @@ func (s SchemeBoards) Settle(
 		completed    bool
 		from, column shared.ID
 	}{{true, "", done}, {false, done, first.ID}} {
-		placed, err := w.Boards.Statuses.PlaceByCompletion(ctx, collectionID, put.completed, put.from, put.column, now)
+		placed, err := w.Boards.Statuses.PlaceByCompletion(ctx, collectionID, board.Level, put.completed, put.from, put.column, now)
 		if err != nil {
 			return err
 		}
@@ -167,7 +167,7 @@ func (s SchemeBoards) Settle(
 			return err
 		}
 	}
-	placed, err := w.Boards.Statuses.PlaceUnplaced(ctx, collectionID, false, first.ID, now)
+	placed, err := w.Boards.Statuses.PlaceUnplaced(ctx, collectionID, board.Level, false, first.ID, now)
 	if err != nil {
 		return err
 	}

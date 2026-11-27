@@ -57,13 +57,13 @@ func (s *columnStatuses) Replace(_ context.Context, _ shared.ID, mapping []work.
 	return nil
 }
 
-func (s *columnStatuses) Cells(context.Context, shared.ID) ([]work.BoardCell, error) {
+func (s *columnStatuses) Cells(context.Context, shared.ID, string) ([]work.BoardCell, error) {
 	return s.cells, nil
 }
 
 // SetStatusInColumn answers the open entries counted in the cell it names.
 func (s *columnStatuses) SetStatusInColumn(
-	_ context.Context, _, column shared.ID, completed bool, status string, _ time.Time,
+	_ context.Context, _ shared.ID, _ string, column shared.ID, completed bool, status string, _ time.Time,
 ) ([]repository.MovedEntry, error) {
 	s.given = append(s.given, placed{column, completed, status})
 	var out []repository.MovedEntry
@@ -78,7 +78,7 @@ func (s *columnStatuses) SetStatusInColumn(
 }
 
 func (s *columnStatuses) PlaceByStatus(
-	_ context.Context, _ shared.ID, status string, column shared.ID, _ time.Time,
+	_ context.Context, _ shared.ID, _, status string, column shared.ID, _ time.Time,
 ) ([]repository.MovedEntry, error) {
 	s.placed = append(s.placed, placed{column: column, status: status})
 	return []repository.MovedEntry{{ID: entry, Version: 4}}, nil
