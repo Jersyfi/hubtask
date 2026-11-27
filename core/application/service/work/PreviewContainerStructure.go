@@ -44,6 +44,9 @@ type StructurePreview struct {
 	Keeping   []KeptOwnValue
 	// Flatten is how many entries narrowing FLATTEN would move to the top level.
 	Flatten int
+	// Relevel is, per level the new ladder leaves out where entries stand, what they reach and
+	// where removed_levels takes them (L-8).
+	Relevel []Relevel
 }
 
 // KeptOwnValue is a collection that follows a hub and keeps its own value of these settings.
@@ -155,6 +158,16 @@ func (h PreviewContainerStructure) count(ctx context.Context, actor appshared.Ac
 		}
 	}
 
+	steps := make([]ladderStep, 0, len(changes))
+	for id, moved := range changes {
+		steps = append(steps, ladderStep{collection: id, before: moved.before.Values.Levels, after: moved.after.Values.Levels})
+	}
+	plan, err := h.Set.Apply.plan(ctx, bound.Rank(), steps, cmd.RemovedLevels)
+	if err != nil {
+		return StructurePreview{}, err
+	}
+	preview.Relevel = plan.relevel
+
 	shapes, err := h.Shapes.ShapesIn(ctx, collections, previewEntryCeiling)
 	if err != nil {
 		return StructurePreview{}, err
@@ -208,8 +221,9 @@ func (h PreviewContainerStructure) Descriptor() usecase.Descriptor {
 		Summary: "Answers what a change of a hub's or a collection's own structure would stop " +
 			"showing, before it is made: the levels whose entries would be hidden with how many, " +
 			"the fields whose values would be hidden with on how many entries, the views no longer " +
-			"offered, what would no longer run by itself, and for a hub the collections that keep " +
-			"their own value. Takes what SetContainerStructure takes and refuses what it would " +
+			"offered, what would no longer run by itself, for a hub the collections that keep " +
+			"their own value, and per level the ladder leaves out its entries and where " +
+			"removed_levels takes them. Takes what SetContainerStructure takes and refuses what it would " +
 			"refuse. Writes nothing; nothing a change hides is deleted.",
 		SideEffects: "None.",
 		ReadOnly:    true,
@@ -240,6 +254,9 @@ func (h PreviewContainerStructure) invoke(
 		}
 	}
 	if cmd.Reset, err = settingsResetFrom(in); err != nil {
+		return nil, err
+	}
+	if cmd.RemovedLevels, err = removedLevelsFrom(in); err != nil {
 		return nil, err
 	}
 	preview, err := h.Execute(ctx, actor, cmd)
@@ -280,9 +297,19 @@ func structurePreviewOutput(preview StructurePreview) usecase.Output {
 			"container_id": kept.Container.ID.String(), "name": kept.Container.Name, "settings": settings,
 		})
 	}
+	relevel := make([]any, 0, len(preview.Relevel))
+	for _, line := range preview.Relevel {
+		var to any
+		if line.To != "" {
+			to = line.To
+		}
+		relevel = append(relevel, map[string]any{
+			"from": line.From, "to": to, "entries": line.Entries, "children": line.Children,
+		})
+	}
 	return usecase.Output{
 		"narrows": n.Narrows(), "levels": levels, "fields": fields, "views": views,
 		"automation": automation, "keeping": keeping,
-		"flatten": map[string]any{"entries": preview.Flatten},
+		"flatten": map[string]any{"entries": preview.Flatten}, "relevel": relevel,
 	}
 }

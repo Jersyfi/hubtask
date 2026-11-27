@@ -942,6 +942,27 @@ stands. Each moved entry announces `item.updated` with `change_set.bucket_id`; t
 the change on the structure write's own entry (`boards_moved`, `board_placement` `INLINE` or
 `QUEUED`), and no entry's history gains a line, as for the board's other placements.
 
+**A level a ladder leaves out** (L-8, UC-WRK-47 check 6). A write of a hub's or a collection's
+structure whose ladder leaves out a level live entries stand on - in the collection, or in a hub's
+collections that follow it - does with them what `removed_levels` names for that level: `HIDE`, the
+default, keeps them where they are, stored on their level and marked hidden, and putting the level
+back shows them again; the key of a level of the new ladder moves them to it (`ApplyLadderChange`,
+`MoveLevelEntries`). A move is judged before anything is written, over what the level's entries are
+linked to (`LevelLinksInCollection`, `Hierarchy.MoveLevel`): the target has the same shape, allows
+every child's level, stands under every parent's and alone where one of them stands alone, nests
+where an entry of the level stands under another, and keeps the rank against their parents in other
+places and their parts. Otherwise the write is refused (`levels.move_refuses_children`,
+`links.part_of_level`) and the choice is *Hide*. Trashed entries keep their level and come back
+hidden. The moves run in batches of 500 inline up to `limits.max_relevel_sync` entries; above it the
+write answers `202` with a job (`structure.level_move`), one batch per run in the runner's
+transaction, and until it ends the entries not yet moved stay hidden. Each moved entry announces
+`item.updated` with `change_set.level`, is recorded for offline clients and gains the history line
+`item.level_changed`; the trail records counts on the structure write's own entry
+(`ladder_applied.moved`, `ladder_applied.hidden`, `ladder_applied.placing`). A move into or out of
+the board's level places that board after the inline move. The preview names, per level left out,
+its live entries, how many of them have entries below and where `removed_levels` takes them
+(`relevel`).
+
 **A board whose entry types run their own workflows** - a hub running one workflow for stories and
 another for bugs - shows the statuses of all of them: the board's shape is the workflows in force
 for every task-level type on it, joined by status key (`work.BoardShape`, `Workflows.OnBoard`), so

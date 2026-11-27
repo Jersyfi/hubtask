@@ -30020,7 +30020,7 @@
           "when": "board_placement_queued",
           "answer": "boardPlacementResponse"
         },
-        "description": "Changes how much structure a hub or collection has: `preset` copies a preset's eight settings into it, replacing its own; `settings` sets settings one by one on top; `reset` names settings that go back to what the hub or the workspace says. A value beyond what the installation offers is refused with `capability_not_supported` (`structure.widens`); a setting the workspace locked is refused with `structure.setting_locked` - except that a preset chosen under a lock is accepted with the locked setting kept, named in `kept_by_lock`. Setting `counts` to `PROGRESS` where the levels in force after the change are one is refused with `structure.figure_not_offered`; a preset, a reset or a narrowing that brings the two together is accepted, `counts` shown as `OPEN` and named in `clipped_by_levels`. Nothing an entry holds is changed or removed; `narrowing: FLATTEN` moves the entries the change hides by level to the top level instead. A ladder that puts another level in the columns of a board takes the former level's entries out of them and places the new level's in the column of their status, or of their completion: up to `limits.max_relevel_sync` entries in the request, more by a job, answered `202` with it, while the structure answers `board_placing: true` and the board shows the new level's entries without a column. Needs the right to change the workspace's shape where the container sits. Writing what is stored changes nothing.\n",
+        "description": "Changes how much structure a hub or collection has: `preset` copies a preset's eight settings into it, replacing its own; `settings` sets settings one by one on top; `reset` names settings that go back to what the hub or the workspace says. A value beyond what the installation offers is refused with `capability_not_supported` (`structure.widens`); a setting the workspace locked is refused with `structure.setting_locked` - except that a preset chosen under a lock is accepted with the locked setting kept, named in `kept_by_lock`. Setting `counts` to `PROGRESS` where the levels in force after the change are one is refused with `structure.figure_not_offered`; a preset, a reset or a narrowing that brings the two together is accepted, `counts` shown as `OPEN` and named in `clipped_by_levels`. Nothing an entry holds is changed or removed; `narrowing: FLATTEN` moves the entries the change hides by level to the top level instead. A ladder that puts another level in the columns of a board takes the former level's entries out of them and places the new level's in the column of their status, or of their completion: up to `limits.max_relevel_sync` entries in the request, more by a job, answered `202` with it, while the structure answers `board_placing: true` and the board shows the new level's entries without a column. A ladder that leaves out a level entries stand on hides them, or moves them to the level `removed_levels` names, in the request up to `limits.max_relevel_sync` entries, more by a job answered `202` with it; each moved entry is announced as changed. Needs the right to change the workspace's shape where the container sits. Writing what is stored changes nothing.\n",
         "parameters": [
           {
             "$ref": "#/components/parameters/IfMatch"
@@ -61175,6 +61175,14 @@
               "FLATTEN"
             ],
             "description": "What happens to the entries the change hides by their level; absent is `HIDE`. `HIDE` keeps them where they are, stored and marked hidden, and switching back shows them again. `FLATTEN` moves each of them, deepest first, to the top level of its collection as an entry of the top level's type, puts a label named after its former parent's title on it (a label of the collection, created where none has that name), and records the move in its history; switching back does not undo it. For a hub, it applies to every collection that follows it.\n"
+          },
+          "removed_levels": {
+            "type": "object",
+            "description": "Per level the new ladder leaves out where entries stand on it, `HIDE` or the key of a level of the new ladder to move them to; a level not named is hidden. Hidden entries stay where they are, stored and marked, and come back when the level is put back. Moved entries take the named level, which must be of the same shape, allow the levels of their children and parents and keep the rank against their parents in other places and their parts; otherwise the change is refused with `levels.move_refuses_children` or `links.part_of_level` and writes nothing. A key that names no level the change leaves out, or a target outside the new ladder, is refused with `levels.unknown`. For a hub, it applies to every collection that follows it.\n",
+            "additionalProperties": {
+              "type": "string",
+              "pattern": "^[a-z][a-z0-9_]{0,49}$|^HIDE$"
+            }
           }
         }
       },
@@ -61188,9 +61196,43 @@
           "views",
           "automation",
           "keeping",
-          "flatten"
+          "flatten",
+          "relevel"
         ],
         "properties": {
+          "relevel": {
+            "type": "array",
+            "description": "Per level the new ladder leaves out where entries stand on it, how many live entries stand on it and how many of them have entries below, and what `removed_levels` does with them: the level they move to, or null where they are hidden. For a hub, counted over every collection that follows it.\n",
+            "items": {
+              "type": "object",
+              "required": [
+                "from",
+                "to",
+                "entries",
+                "children"
+              ],
+              "properties": {
+                "from": {
+                  "type": "string"
+                },
+                "to": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "description": "Null for HIDE."
+                },
+                "entries": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "children": {
+                  "type": "integer",
+                  "minimum": 0
+                }
+              }
+            }
+          },
           "flatten": {
             "type": "object",
             "description": "What `narrowing: FLATTEN` would do: how many entries it would move to the top level. It cannot be undone by switching back.\n",

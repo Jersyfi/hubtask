@@ -1143,6 +1143,12 @@ func run() error {
 		Boards: boards, Structure: structures, Items: items, Events: outbox, Changes: changes,
 		HLC: hybrid, IDs: ids, Jobs: jobs,
 	}
+	// A structure write whose ladder leaves a level out hides its entries or moves them to the level
+	// named (L-8), inline up to limits.max_relevel_sync, above by a job.
+	applyLadderChange := work.ApplyLadderChange{
+		Ladders: work.Ladders{Profiles: profiles, Structure: structures}, Levels: items, Items: items,
+		Events: outbox, Changes: changes, HLC: hybrid, IDs: ids, Activity: journal, Jobs: jobs,
+	}
 	// Every verb that changes an existing column shares one dependency set: they read the same
 	// bucket, ask the same permission question of the same collection, and owe the same four writes
 	// (work.BucketWriter).
@@ -3563,7 +3569,7 @@ func run() error {
 		work.UpdateContainerPolicies{Writer: containerWriter}.Descriptor(),
 		work.SetContainerStructure{
 			Writer: containerWriter, Structure: structures, Epochs: postgres.NewEpochRepository(),
-			Labels: labels, Ladders: ladderGate, Placement: boardPlacement,
+			Labels: labels, Ladders: ladderGate, Placement: boardPlacement, Apply: applyLadderChange,
 			Flatten: work.StructureFlattener{
 				Placement: placement, Labels: itemLabelWriter, NewLabels: createLabel, Shapes: items, Flat: items,
 			},
@@ -3571,6 +3577,7 @@ func run() error {
 		work.PreviewContainerStructure{
 			Set: work.SetContainerStructure{
 				Writer: containerWriter, Structure: structures, Labels: labels, Ladders: ladderGate,
+				Apply: applyLadderChange,
 			},
 			Shapes: items,
 		}.Descriptor(),
@@ -5590,6 +5597,7 @@ func run() error {
 		// each batch commits on its own; unlike it, the walk finishes.
 		// A board's new level placed a batch per run, in the runner's transaction (contract.md §4).
 		queueport.KindBoardPlacement: worker.BoardPlacing{Placement: boardPlacement, Clock: clockadapter.System{}},
+		queueport.KindLevelMove:      worker.LevelMoving{Apply: applyLadderChange, Clock: clockadapter.System{}},
 		queueport.KindSearchReindex: worker.SearchReindex{
 			Rebuild: work.RebuildSearchIndex{
 				Index: postgres.NewSearchIndexRepository(), UnitOfWork: unitOfWork,

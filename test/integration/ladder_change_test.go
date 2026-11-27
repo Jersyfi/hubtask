@@ -1,0 +1,295 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright (c) 2026 Jérôme Bastian Winkel
+
+//go:build integration
+
+package integration
+
+import (
+	"context"
+	"encoding/json"
+	"net/http"
+	"strconv"
+	"strings"
+	"testing"
+
+	"github.com/Jersyfi/hubtask/core/application/service/access"
+	"github.com/Jersyfi/hubtask/core/application/service/work"
+	"github.com/Jersyfi/hubtask/core/application/usecase"
+	"github.com/Jersyfi/hubtask/core/domain/model/shared"
+	portclock "github.com/Jersyfi/hubtask/core/port/clock"
+	"github.com/Jersyfi/hubtask/core/port/queue"
+	clockadapter "github.com/Jersyfi/hubtask/infrastructure/clock"
+	"github.com/Jersyfi/hubtask/infrastructure/postgres"
+	textadapter "github.com/Jersyfi/hubtask/infrastructure/text"
+	"github.com/Jersyfi/hubtask/presentation/worker"
+)
+
+// ladderChangeCatalogue wires a collection's structure write and its preview to the real
+// adapters, with Move to moving up to inline entries in the write and batch per run of its job.
+func ladderChangeCatalogue(ctx context.Context, t *testing.T, inline, batch int) (*usecase.Registry, work.ApplyLadderChange) {
+	t.Helper()
+	unitOfWork := postgres.NewUnitOfWork(appPool(ctx, t))
+	fixed := portclock.Fixed(created)
+	ids := clockadapter.NewUUIDv7(clockadapter.System{})
+	hybrid, err := clockadapter.NewHybridClock(fixed, "server-integration")
+	if err != nil {
+		t.Fatalf("building the clock: %v", err)
+	}
+	sink := postgres.NewAuditSink(ids)
+	authorizer := access.Service{
+		Memberships: postgres.NewMembershipRepository(), UnitOfWork: unitOfWork, Audit: sink, Clock: fixed,
+	}
+	profiles := postgres.NewCapabilityProfileRepository()
+	resolver := work.StructureResolver{
+		Containers: containerRepo(), Structures: postgres.NewStructureRepository(), Profiles: profiles,
+		Levels: postgres.NewLevelRepository(),
+	}
+	outbox, changes := postgres.NewOutbox(jobQueue(t)), postgres.NewChangeLog()
+	apply := work.ApplyLadderChange{
+		Ladders: work.Ladders{Profiles: profiles, Structure: resolver}, Levels: itemRepo(), Items: itemRepo(),
+		Events: outbox, Changes: changes, HLC: hybrid, IDs: ids,
+		Activity: work.ActivityJournal{Entries: historyRepo(), IDs: ids}, Jobs: jobQueue(t),
+		InlineUpTo: inline, Batch: batch,
+	}
+	writer := work.ContainerWriter{
+		Containers: containerRepo(), Authorizer: authorizer, Events: outbox, Changes: changes, Audit: sink,
+		UnitOfWork: unitOfWork, Clock: fixed, IDs: ids, HLC: hybrid, Text: textadapter.Forms{},
+	}
+	set := work.SetContainerStructure{
+		Writer: writer, Structure: resolver, Epochs: postgres.NewEpochRepository(), Labels: labelRepo(),
+		Ladders: work.LadderGate{Options: ownLevelsInUse{}, Floor: floorAt(true), GateMigration: 451},
+		Apply:   apply,
+	}
+	registry, err := usecase.NewRegistry(nil, set.Descriptor(),
+		work.PreviewContainerStructure{Set: set, Shapes: itemRepo()}.Descriptor())
+	if err != nil {
+		t.Fatalf("building the catalogue: %v", err)
+	}
+	return registry, apply
+}
+
+// withoutTheEpic is the body of a ladder that leaves the epic out, the task nesting nests deep,
+// with removed_levels as given (empty for none).
+func withoutTheEpic(nests int, removed string) string {
+	body := `{"settings":{"ladder":[` +
+		`{"key":"task","shape":"TASK","children":["work_package","activity"],"standalone":true,"board":true,"nests":` +
+		strconv.Itoa(nests) + `},` +
+		`{"key":"work_package","shape":"WORK_PACKAGE","children":["activity"]},` +
+		`{"key":"activity","shape":"ACTIVITY","children":[]}]}`
+	if removed != "" {
+		body += `,"removed_levels":` + removed
+	}
+	return body + `}`
+}
+
+func (f ladderChangeFixture) levelOf(ctx context.Context, t *testing.T, id shared.ID) string {
+	t.Helper()
+	return readEntry(ctx, t, tenantB, id).EffectiveLevel()
+}
+
+func (f ladderChangeFixture) structurePath() string {
+	return "/containers/" + f.collection.String() + "/structure"
+}
+
+// UC-WRK-47 check 6, the preview: a ladder that leaves the epic out reaches its two live epics,
+// one of them with an entry below, and says where removed_levels takes them.
+func TestALadderChangePreviewsWhatARemovedLevelReaches(t *testing.T) {
+	ctx := context.Background()
+	f := seedLadderChangeFixture(ctx, t)
+	registry, _ := ladderChangeCatalogue(ctx, t, 0, 0)
+
+	for removed, to := range map[string]any{"": nil, `{"` + f.epic + `":"HIDE"}`: nil, `{"` + f.epic + `":"task"}`: "task"} {
+		answer := overRESTAs(ctx, t, registry, structureActor(tenantB, authorB), http.MethodPost,
+			f.structurePath()+":preview", withoutTheEpic(1, removed))
+		if answer.Code != http.StatusOK {
+			t.Fatalf("the preview with %q answered %d: %s", removed, answer.Code, answer.Body)
+		}
+		var preview struct {
+			Relevel []struct {
+				From     string `json:"from"`
+				To       any    `json:"to"`
+				Entries  int    `json:"entries"`
+				Children int    `json:"children"`
+			} `json:"relevel"`
+		}
+		if err := json.Unmarshal(answer.Body.Bytes(), &preview); err != nil {
+			t.Fatalf("reading the preview: %v", err)
+		}
+		if len(preview.Relevel) != 1 || preview.Relevel[0].From != f.epic || preview.Relevel[0].To != to ||
+			preview.Relevel[0].Entries != 2 || preview.Relevel[0].Children != 1 {
+			t.Errorf("with %q the preview says %+v, want the epic's 2 entries, 1 with children, to %v", removed, preview.Relevel, to)
+		}
+	}
+	if got := f.levelOf(ctx, t, f.epicA); got != f.epic {
+		t.Errorf("the preview moved the epic to %q", got)
+	}
+}
+
+// UC-WRK-47 check 6, Hide: the change keeps the epics where they are, on their level; put back,
+// the level is offered again and they stand on it as before.
+func TestAHiddenLevelsEntriesStayAndComeBackWhenItIsPutBack(t *testing.T) {
+	ctx := context.Background()
+	f := seedLadderChangeFixture(ctx, t)
+	registry, _ := ladderChangeCatalogue(ctx, t, 0, 0)
+
+	answer := overRESTAs(ctx, t, registry, structureActor(tenantB, authorB), http.MethodPatch,
+		f.structurePath(), withoutTheEpic(0, `{"`+f.epic+`":"HIDE"}`))
+	if answer.Code != http.StatusOK {
+		t.Fatalf("the change answered %d: %s", answer.Code, answer.Body)
+	}
+	for _, id := range []shared.ID{f.epicA, f.epicB} {
+		if got := readEntry(ctx, t, tenantB, id); got.EffectiveLevel() != f.epic || got.Version != 1 {
+			t.Errorf("the hidden epic %s now stands on %q at version %d", id, got.EffectiveLevel(), got.Version)
+		}
+	}
+	if n := countIn(ctx, t, `SELECT count(*) FROM outbox_event WHERE subject = $1 AND payload #> '{change_set,level}' IS NOT NULL`,
+		"item/"+f.epicA.String()); n != 0 {
+		t.Errorf("hiding announced %d changes of level", n)
+	}
+
+	answer = overRESTAs(ctx, t, registry, structureActor(tenantB, authorB), http.MethodPatch,
+		f.structurePath(), boardOnEpic(f.epic))
+	if answer.Code != http.StatusOK {
+		t.Fatalf("putting the epic back answered %d: %s", answer.Code, answer.Body)
+	}
+	ladder := findIn(ctx, t, tenantB, f.collection).Structure.Values.Levels
+	if len(ladder) == 0 || ladder[0].Key != f.epic {
+		t.Errorf("the ladder put back is %+v", ladder)
+	}
+	if got := f.levelOf(ctx, t, f.epicB); got != f.epic {
+		t.Errorf("the epic put back stands on %q", got)
+	}
+}
+
+// UC-WRK-47 check 6, the refusal: the task does not nest, so the epic's task below it cannot
+// stand under an epic become a task - levels.move_refuses_children, and nothing is written: the
+// ladder keeps the epic and the epics their level.
+func TestAMoveToALevelThatRefusesTheChildrenWritesNothing(t *testing.T) {
+	ctx := context.Background()
+	f := seedLadderChangeFixture(ctx, t)
+	registry, _ := ladderChangeCatalogue(ctx, t, 0, 0)
+	before := findIn(ctx, t, tenantB, f.collection)
+
+	for _, method := range []string{http.MethodPost, http.MethodPatch} {
+		path := f.structurePath()
+		if method == http.MethodPost {
+			path += ":preview"
+		}
+		answer := overRESTAs(ctx, t, registry, structureActor(tenantB, authorB), method, path,
+			withoutTheEpic(0, `{"`+f.epic+`":"task"}`))
+		if answer.Code != http.StatusUnprocessableEntity || !strings.Contains(answer.Body.String(), "levels.move_refuses_children") {
+			t.Fatalf("%s answered %d: %s", method, answer.Code, answer.Body)
+		}
+	}
+	answer := overRESTAs(ctx, t, registry, structureActor(tenantB, authorB), http.MethodPatch, f.structurePath(),
+		withoutTheEpic(1, `{"`+f.epic+`":"activity"}`))
+	if answer.Code != http.StatusUnprocessableEntity || !strings.Contains(answer.Body.String(), "levels.move_refuses_children") {
+		t.Errorf("a move to another shape answered %d: %s", answer.Code, answer.Body)
+	}
+	answer = overRESTAs(ctx, t, registry, structureActor(tenantB, authorB), http.MethodPatch, f.structurePath(),
+		withoutTheEpic(1, `{"saga":"task"}`))
+	if answer.Code != http.StatusUnprocessableEntity || !strings.Contains(answer.Body.String(), "levels.unknown") {
+		t.Errorf("a level the change does not leave out answered %d: %s", answer.Code, answer.Body)
+	}
+	if after := findIn(ctx, t, tenantB, f.collection); after.Version != before.Version {
+		t.Errorf("the refused change wrote the ladder: version %d, was %d", after.Version, before.Version)
+	}
+	for _, id := range []shared.ID{f.epicA, f.epicB} {
+		if got := readEntry(ctx, t, tenantB, id); got.EffectiveLevel() != f.epic || got.Version != 1 {
+			t.Errorf("the refused change moved %s to %q", id, got.EffectiveLevel())
+		}
+	}
+}
+
+// UC-WRK-47 check 6, Move to inline: with the task nesting once, both epics become tasks in the
+// write; each moved entry is announced with change_set.level, recorded for offline clients and
+// written into its history; the entry below and the task of its own are left alone.
+func TestMoveToMovesARemovedLevelsEntriesInTheWrite(t *testing.T) {
+	ctx := context.Background()
+	f := seedLadderChangeFixture(ctx, t)
+	registry, _ := ladderChangeCatalogue(ctx, t, 0, 0)
+
+	answer := overRESTAs(ctx, t, registry, structureActor(tenantB, authorB), http.MethodPatch,
+		f.structurePath(), withoutTheEpic(1, `{"`+f.epic+`":"task"}`))
+	if answer.Code != http.StatusOK {
+		t.Fatalf("the change answered %d: %s", answer.Code, answer.Body)
+	}
+	f.movedToTask(ctx, t)
+}
+
+func (f ladderChangeFixture) movedToTask(ctx context.Context, t *testing.T) {
+	t.Helper()
+	for _, id := range []shared.ID{f.epicA, f.epicB} {
+		got := readEntry(ctx, t, tenantB, id)
+		if got.Level != "" || got.EffectiveLevel() != "task" || got.Version != 2 {
+			t.Errorf("the epic %s stands on %q at version %d, want the task at 2", id, got.EffectiveLevel(), got.Version)
+		}
+		if n := countIn(ctx, t, `SELECT count(*) FROM outbox_event WHERE subject = $1 AND event_type = 'de.hubtask.work.item.updated.v1'
+			AND payload #>> '{change_set,level,to}' = 'task'`, "item/"+id.String()); n != 1 {
+			t.Errorf("%s announced %d changes of its level, want 1", id, n)
+		}
+		if n := countIn(ctx, t, `SELECT count(*) FROM change_log WHERE entity_id = $1 AND entity = 'item'`, id); n != 1 {
+			t.Errorf("%s recorded %d changes for offline clients, want 1", id, n)
+		}
+		if n := countIn(ctx, t, `SELECT count(*) FROM activity_entry WHERE item_id = $1 AND verb = 'item.level_changed'`, id); n != 1 {
+			t.Errorf("%s wrote %d steps of its history, want 1", id, n)
+		}
+	}
+	for _, id := range []shared.ID{f.task, f.taskUnderA} {
+		if got := readEntry(ctx, t, tenantB, id); got.Version != 1 {
+			t.Errorf("the task %s was written: version %d", id, got.Version)
+		}
+	}
+}
+
+// UC-WRK-47 check 6, Move to by the job (contract.md §4): above the bound the write answers 202
+// with the job; until it runs the epics stay on their level, hidden; each run moves one batch
+// and the last ends the job.
+func TestMoveToAboveTheBoundIsDoneByItsJob(t *testing.T) {
+	ctx := context.Background()
+	f := seedLadderChangeFixture(ctx, t)
+	registry, apply := ladderChangeCatalogue(ctx, t, 1, 1)
+
+	answer := overRESTAs(ctx, t, registry, structureActor(tenantB, authorB), http.MethodPatch,
+		f.structurePath(), withoutTheEpic(1, `{"`+f.epic+`":"task"}`))
+	if answer.Code != http.StatusAccepted {
+		t.Fatalf("the change answered %d: %s", answer.Code, answer.Body)
+	}
+	var ref struct {
+		JobID string `json:"job_id"`
+	}
+	if err := json.Unmarshal(answer.Body.Bytes(), &ref); err != nil || ref.JobID == "" {
+		t.Fatalf("the job: %v %s", err, answer.Body)
+	}
+	if got := f.levelOf(ctx, t, f.epicA); got != f.epic {
+		t.Errorf("the epic moved to %q before the job ran", got)
+	}
+	var kind, payload string
+	if err := adminPool(ctx, t).QueryRow(ctx, `SELECT kind, payload::text FROM job WHERE id = $1`, ref.JobID).
+		Scan(&kind, &payload); err != nil {
+		t.Fatalf("reading the job: %v", err)
+	}
+	job := queue.Job{ID: shared.ID(ref.JobID), TenantID: tenantB, Kind: queue.Kind(kind)}
+	if err := json.Unmarshal([]byte(payload), &job.Payload); err != nil || job.Kind != queue.KindLevelMove {
+		t.Fatalf("the job is %s: %v", kind, err)
+	}
+	handler := worker.LevelMoving{Apply: apply, Clock: portclock.Fixed(created)}
+	runs := 0
+	for repeat := true; repeat; runs++ {
+		if runs > 5 {
+			t.Fatal("the job did not end")
+		}
+		if err := write(ctx, t, tenantB, func(ctx context.Context) error {
+			result, err := handler.Run(ctx, job)
+			repeat = result.Repeat
+			return err
+		}); err != nil {
+			t.Fatalf("run %d: %v", runs+1, err)
+		}
+	}
+	if runs != 3 {
+		t.Errorf("the job ran %d times, want one per epic and one that finds none left", runs)
+	}
+	f.movedToTask(ctx, t)
+}

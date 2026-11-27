@@ -26804,8 +26804,11 @@ type StructureChange struct {
 	Preset    *StructureChangePreset    `json:"preset,omitempty"`
 
 	// PresetId A saved preset to copy instead - the workspace's, the installation's or the caller's own; any other is refused with `presets.unknown`. Naming it beside `preset` is refused with `presets.both_named`.
-	PresetId *openapi_types.UUID     `json:"preset_id,omitempty"`
-	Reset    *[]StructureSettingName `json:"reset,omitempty"`
+	PresetId *openapi_types.UUID `json:"preset_id,omitempty"`
+
+	// RemovedLevels Per level the new ladder leaves out where entries stand on it, `HIDE` or the key of a level of the new ladder to move them to; a level not named is hidden. Hidden entries stay where they are, stored and marked, and come back when the level is put back. Moved entries take the named level, which must be of the same shape, allow the levels of their children and parents and keep the rank against their parents in other places and their parts; otherwise the change is refused with `levels.move_refuses_children` or `links.part_of_level` and writes nothing. A key that names no level the change leaves out, or a target outside the new ladder, is refused with `levels.unknown`. For a hub, it applies to every collection that follows it.
+	RemovedLevels *map[string]string      `json:"removed_levels,omitempty"`
+	Reset         *[]StructureSettingName `json:"reset,omitempty"`
 
 	// Settings How much structure a hub or collection has: nine settings. Answered whole wherever a structure is in force; a write sends only the settings it changes. Every value is held inside what this installation offers (`/meta/capabilities`, `item_types`): a value that would widen it is refused with `capability_not_supported`. `completion` and `automation` are applied by the server; `levels` and `fields` say what a client offers; `counts` the server counts and a client draws; `entry_types` the server holds every write to and a client offers; `views`, `capture` and `celebration` are applied by clients, and the server stores and answers them.
 	Settings *StructureSettings `json:"settings,omitempty"`
@@ -26903,6 +26906,16 @@ type StructurePreview struct {
 
 	// Narrows Whether anything shown now would no longer be shown.
 	Narrows bool `json:"narrows"`
+
+	// Relevel Per level the new ladder leaves out where entries stand on it, how many live entries stand on it and how many of them have entries below, and what `removed_levels` does with them: the level they move to, or null where they are hidden. For a hub, counted over every collection that follows it.
+	Relevel []struct {
+		Children int    `json:"children"`
+		Entries  int    `json:"entries"`
+		From     string `json:"from"`
+
+		// To Null for HIDE.
+		To *string `json:"to"`
+	} `json:"relevel"`
 
 	// Views The views no longer offered.
 	Views []StructurePreviewViews `json:"views"`

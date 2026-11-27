@@ -1332,6 +1332,7 @@ var generatedCommands = []door{
 			{Name: "narrowing", Kind: "string", Help: "What happens to the entries the change hides by their level; absent is `HIDE`", Required: false},
 			{Name: "preset", Kind: "string", Help: "", Required: false},
 			{Name: "preset_id", Kind: "uuid", Help: "A saved preset to copy instead - the workspace's, the installation's or the caller's own; any other …", Required: false},
+			{Name: "removed_levels", Kind: "json", Help: "Per level the new ladder leaves out where entries stand on it, `HIDE` or the key of a level of the …", Required: false},
 			{Name: "reset", Kind: "strings", Help: "", Required: false},
 			{Name: "settings", Kind: "json", Help: "How much structure a hub or collection has: nine settings", Required: false},
 		},

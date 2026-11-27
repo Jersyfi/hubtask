@@ -4036,9 +4036,11 @@ class StructureChange(TypedDict, total=False):
     settings: "StructureSettings"
     reset: list["StructureSettingName"]
     narrowing: Literal["HIDE", "FLATTEN"]
+    removed_levels: dict[str, Any]
 
 class StructurePreview(TypedDict, total=False):
     """What a change of structure would stop showing. Nothing it names is deleted by the change: hidden entries and values stay stored and come back when the structure offers them again. Trashed entries are not counted."""
+    relevel: Required[list[dict[str, Any]]]
     flatten: Required[dict[str, Any]]
     narrows: Required[bool]
     levels: Required[list[dict[str, Any]]]

@@ -509,6 +509,13 @@ const (
 	// which reads each board's level as it stands.
 	KindBoardPlacement Kind = "structure.board_placement"
 
+	// KindLevelMove moves the entries of the levels a structure write left out to the levels its
+	// removed_levels named, once they were more than the write moves itself (L-8, contract.md §4):
+	// a batch per run, in the runner's transaction, repeating until every move is done. What a run
+	// moved no longer matches its statement, so the payload keeps no cursor. Deduplicated per layer
+	// and levels moved, so the same change asked twice joins the running walk.
+	KindLevelMove Kind = "structure.level_move"
+
 	// KindPlatformSweep removes what the installation keeps for a purchase platform past its 30
 	// days (UC-INS-14): its events and their deliveries. One installation job, without a tenant, seeded when a worker
 	// starts and repeating; the dedupe key keeps it one however many workers start.
@@ -629,6 +636,44 @@ func BoardPlacement(tenant, layer shared.ID, collections []shared.ID) Request {
 		Payload:   map[string]any{"layer": layer.String(), "collections": boards},
 		DedupeKey: tenant.String() + "/" + key,
 	}
+}
+
+// LevelMoveStep is one collection's entries of one level taking another, as a job carries it.
+type LevelMoveStep struct {
+	Collection shared.ID
+	Shape      string
+	From, To   string
+}
+
+// LevelMove is the request for moving the entries of the levels a structure write at layer - zero
+// for the workspace - left out.
+func LevelMove(tenant, layer shared.ID, steps []LevelMoveStep) Request {
+	moves := make([]any, 0, len(steps))
+	key := tenant.String() + "/" + layer.String()
+	for _, step := range steps {
+		moves = append(moves, map[string]any{
+			"collection": step.Collection.String(), "shape": step.Shape, "from": step.From, "to": step.To,
+		})
+		key += "/" + step.Collection.String() + ":" + step.From
+	}
+	return Request{Kind: KindLevelMove, TenantID: tenant, Payload: map[string]any{"moves": moves}, DedupeKey: key}
+}
+
+// LevelMoveSteps reads the moves back out of a job's payload.
+func LevelMoveSteps(payload map[string]any) []LevelMoveStep {
+	raw, _ := payload["moves"].([]any)
+	steps := make([]LevelMoveStep, 0, len(raw))
+	for _, entry := range raw {
+		move, ok := entry.(map[string]any)
+		if !ok {
+			continue
+		}
+		text := func(name string) string { value, _ := move[name].(string); return value }
+		steps = append(steps, LevelMoveStep{
+			Collection: shared.ID(text("collection")), Shape: text("shape"), From: text("from"), To: text("to"),
+		})
+	}
+	return steps
 }
 
 // RetentionSweep is the request every write that seeds a tenant's sweep makes: a deletion that

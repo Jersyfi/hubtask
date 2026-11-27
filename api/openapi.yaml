@@ -20650,7 +20650,10 @@ paths:
         places the new level's in the column of their status, or of their completion: up to
         `limits.max_relevel_sync` entries in the request, more by a job, answered `202` with it,
         while the structure answers `board_placing: true` and the board shows the new level's
-        entries without a column. Needs the right to change
+        entries without a column. A ladder that leaves out a level entries stand on hides them, or
+        moves them to the level `removed_levels` names, in the request up to
+        `limits.max_relevel_sync` entries, more by a job answered `202` with it; each moved entry
+        is announced as changed. Needs the right to change
         the workspace's shape where the container sits. Writing what is stored changes nothing.
       parameters:
         - $ref: "#/components/parameters/IfMatch"
@@ -37662,6 +37665,19 @@ components:
             label of the collection, created where none has that name), and records the move in
             its history; switching back does not undo it. For a hub, it applies to every
             collection that follows it.
+        removed_levels:
+          type: object
+          description: >
+            Per level the new ladder leaves out where entries stand on it, `HIDE` or the key of a
+            level of the new ladder to move them to; a level not named is hidden. Hidden entries
+            stay where they are, stored and marked, and come back when the level is put back.
+            Moved entries take the named level, which must be of the same shape, allow the levels
+            of their children and parents and keep the rank against their parents in other places
+            and their parts; otherwise the change is refused with `levels.move_refuses_children`
+            or `links.part_of_level` and writes nothing. A key that names no level the change
+            leaves out, or a target outside the new ladder, is refused with `levels.unknown`. For
+            a hub, it applies to every collection that follows it.
+          additionalProperties: { type: string, pattern: "^[a-z][a-z0-9_]{0,49}$|^HIDE$" }
 
     StructurePreview:
       type: object
@@ -37669,8 +37685,23 @@ components:
         What a change of structure would stop showing. Nothing it names is deleted by the change:
         hidden entries and values stay stored and come back when the structure offers them again.
         Trashed entries are not counted.
-      required: [narrows, levels, fields, views, automation, keeping, flatten]
+      required: [narrows, levels, fields, views, automation, keeping, flatten, relevel]
       properties:
+        relevel:
+          type: array
+          description: >
+            Per level the new ladder leaves out where entries stand on it, how many live entries
+            stand on it and how many of them have entries below, and what `removed_levels` does
+            with them: the level they move to, or null where they are hidden. For a hub, counted
+            over every collection that follows it.
+          items:
+            type: object
+            required: [from, to, entries, children]
+            properties:
+              from: { type: string }
+              to: { type: [string, "null"], description: "Null for HIDE." }
+              entries: { type: integer, minimum: 0 }
+              children: { type: integer, minimum: 0 }
         flatten:
           type: object
           description: >
