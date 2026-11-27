@@ -52,6 +52,8 @@ type SetWorkspaceStructure struct {
 	HLC        clock.HLCSource
 	Text       text.Normalizer
 	Ladders    LadderGate
+	// Placement places the entries of the boards whose level the write moves.
+	Placement BoardPlacement
 }
 
 // SetWorkspaceStructureCommand is the input, typed.
@@ -73,6 +75,8 @@ type WorkspaceStructureResult struct {
 	Workspace domain.WorkspaceStructure
 	Structure domain.EffectiveStructure
 	Version   int
+	// BoardJob is the job placing the boards whose level the write moved, as StructureResult's.
+	BoardJob shared.ID
 }
 
 // Execute changes the workspace's structure.
@@ -144,6 +148,19 @@ func (h SetWorkspaceStructure) write(
 		return WorkspaceStructureResult{Workspace: current, Structure: before, Version: version}, nil
 	}
 
+	boardsFrom, boards, err := h.Placement.boardsBefore(ctx, reading, domain.Container{}, moved)
+	if err != nil {
+		return WorkspaceStructureResult{}, err
+	}
+	reading.workspace = &next
+	boardMove, err := h.Placement.changed(ctx, reading, boards, boardsFrom, domain.Container{})
+	if err != nil {
+		return WorkspaceStructureResult{}, err
+	}
+	if boardMove.queued && next.Layer.Values.Levels != nil {
+		next.Layer.Values.BoardPlacing = true
+		after = domain.ResolveStructure(bound, next)
+	}
 	if err := h.Structure.Structures.SetWorkspace(ctx, next, version, now); err != nil {
 		return WorkspaceStructureResult{}, err
 	}
@@ -155,10 +172,14 @@ func (h SetWorkspaceStructure) write(
 			return WorkspaceStructureResult{}, err
 		}
 	}
-	if err := h.recordAudit(ctx, actor, current, next, moved, now); err != nil {
+	job, err := h.Placement.settle(ctx, actor, "", boardMove, now)
+	if err != nil {
 		return WorkspaceStructureResult{}, err
 	}
-	return WorkspaceStructureResult{Workspace: next, Structure: after, Version: version + 1}, nil
+	if err := h.recordAudit(ctx, actor, current, next, moved, now, boardMoveAudit(boardMove)...); err != nil {
+		return WorkspaceStructureResult{}, err
+	}
+	return WorkspaceStructureResult{Workspace: next, Structure: after, Version: version + 1, BoardJob: job}, nil
 }
 
 // decide is the workspace's next layer. A lock already there keeps its author; a new one is the
@@ -263,9 +284,9 @@ func sameLocks(a, b map[domain.LockKey]shared.ID) bool {
 // default preset.
 func (h SetWorkspaceStructure) recordAudit(
 	ctx context.Context, actor appshared.ActorContext, from, to domain.WorkspaceStructure,
-	moved []domain.StructureSetting, now time.Time,
+	moved []domain.StructureSetting, now time.Time, extra ...audit.Change,
 ) error {
-	changes := make([]audit.Change, 0, len(moved)+3)
+	changes := make([]audit.Change, 0, len(moved)+3+len(extra))
 	for _, setting := range moved {
 		classification := audit.Open
 		if setting == domain.SettingLevels {
@@ -305,7 +326,7 @@ func (h SetWorkspaceStructure) recordAudit(
 		TargetType: workspaceStructureTarget,
 		TargetID:   actor.TenantID,
 		Context:    audit.Context{RequestID: correlation.RequestIDFrom(ctx)},
-		Changes:    audit.Changes(changes...),
+		Changes:    audit.Changes(append(changes, extra...)...),
 	})
 }
 
@@ -334,7 +355,12 @@ func (h SetWorkspaceStructure) Descriptor() usecase.Descriptor {
 			"value beyond what the installation offers is refused as capability_not_supported.",
 		SideEffects: "Writes the workspace's structure, records the structure in force of every hub " +
 			"and collection for offline clients (past a thousand, advances the workspace's " +
-			"synchronisation epoch instead), and writes an audit entry.",
+			"synchronisation epoch instead), and writes an audit entry." +
+			" A ladder that puts another level in a board's columns takes the former level's " +
+			"entries out of them and places the new level's by status or completion, each " +
+			"announced as item.updated: in the write up to max_relevel_sync entries, else by a " +
+			"job, answered as board_placement_queued with its job_id while the structure says " +
+			"board_placing.",
 		TokenScope: workspaceManageScope,
 		Input: []usecase.Field{
 			{Name: "preset", Kind: usecase.KindString, Enum: presets,
@@ -382,6 +408,7 @@ func (h SetWorkspaceStructure) invoke(
 	}
 	out := usecase.Output(workspaceStructureOutput(result.Structure, result.Workspace))
 	out["version"] = result.Version
+	boardJobOutput(out, result.BoardJob)
 	return out, nil
 }
 

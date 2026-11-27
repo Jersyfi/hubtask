@@ -725,6 +725,7 @@
   "structure.figure_not_offered": "Progress needs more than one level: a list never shows a percentage.",
   "structure.flatten_too_large": "More than {maximum} entries would move. Choose Hide, or flatten a smaller collection.",
   "structure.board_level_invalid": "Exactly one level stands in the columns, and it has to carry everything an entry can carry.",
+  "structure.board_placement_without_tenant": "This installation is misconfigured and could not place the entries of the board's new level.",
   "structure.ladder_required": "This place works with levels of its own. Change its levels in the ladder.",
   "containers.auto_assign_strategy_unknown": "{value} is not an assignment strategy this installation knows.",
   "containers.auto_assign_candidates_required": "An assignment policy needs at least one candidate.",

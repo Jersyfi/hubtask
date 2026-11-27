@@ -1525,6 +1525,7 @@
   "structure.figure_not_offered": "Fortschritt braucht mehr als eine Ebene: Eine Liste zeigt nie einen Prozentsatz.",
   "structure.flatten_too_large": "Mehr als {maximum} Einträge würden wandern. Wähle Ausblenden oder flache eine kleinere Sammlung ab.",
   "structure.board_level_invalid": "Genau eine Ebene steht in den Spalten, und sie muss alles tragen können, was ein Eintrag trägt.",
+  "structure.board_placement_without_tenant": "Diese Installation ist falsch eingerichtet und konnte die Einträge der neuen Ebene des Boards nicht einordnen.",
   "structure.ladder_required": "Dieser Ort arbeitet mit eigenen Ebenen. Ändere seine Ebenen in der Leiter.",
   "containers.auto_assign_strategy_unknown": "{value} ist keine Zuweisungsstrategie, die diese Installation kennt.",
   "containers.auto_assign_candidates_required": "Eine Zuweisungsregel braucht mindestens einen Kandidaten.",

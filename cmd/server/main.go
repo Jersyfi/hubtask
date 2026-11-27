@@ -1137,6 +1137,12 @@ func run() error {
 		},
 	}
 
+	// A structure write that moves a board's level places its entries, inline up to
+	// limits.max_relevel_sync, above by a job (contract.md §4).
+	boardPlacement := work.BoardPlacement{
+		Boards: boards, Structure: structures, Items: items, Events: outbox, Changes: changes,
+		HLC: hybrid, IDs: ids, Jobs: jobs,
+	}
 	// Every verb that changes an existing column shares one dependency set: they read the same
 	// bucket, ask the same permission question of the same collection, and owe the same four writes
 	// (work.BucketWriter).
@@ -3557,7 +3563,7 @@ func run() error {
 		work.UpdateContainerPolicies{Writer: containerWriter}.Descriptor(),
 		work.SetContainerStructure{
 			Writer: containerWriter, Structure: structures, Epochs: postgres.NewEpochRepository(),
-			Labels: labels, Ladders: ladderGate,
+			Labels: labels, Ladders: ladderGate, Placement: boardPlacement,
 			Flatten: work.StructureFlattener{
 				Placement: placement, Labels: itemLabelWriter, NewLabels: createLabel, Shapes: items, Flat: items,
 			},
@@ -3572,6 +3578,7 @@ func run() error {
 			Structure: structures, Authorizer: authorizer, Changes: changes,
 			Epochs: postgres.NewEpochRepository(), Audit: auditSink, UnitOfWork: unitOfWork,
 			Clock: clockadapter.System{}, HLC: hybrid, Text: forms, Ladders: ladderGate,
+			Placement: boardPlacement,
 		}.Descriptor(),
 		work.PreviewWorkspaceStructure{
 			Set: work.SetWorkspaceStructure{
@@ -5577,6 +5584,8 @@ func run() error {
 		// One workspace's search documents brought current, batch by batch, at an
 		// administrator's request (ADR-0034). Detached like the embedding pass, so that
 		// each batch commits on its own; unlike it, the walk finishes.
+		// A board's new level placed a batch per run, in the runner's transaction (contract.md §4).
+		queueport.KindBoardPlacement: worker.BoardPlacing{Placement: boardPlacement, Clock: clockadapter.System{}},
 		queueport.KindSearchReindex: worker.SearchReindex{
 			Rebuild: work.RebuildSearchIndex{
 				Index: postgres.NewSearchIndexRepository(), UnitOfWork: unitOfWork,

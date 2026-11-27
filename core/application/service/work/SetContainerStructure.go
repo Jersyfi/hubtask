@@ -54,6 +54,8 @@ type SetContainerStructure struct {
 	Flatten StructureFlattener
 	// Ladders holds a ladder to what the container may use.
 	Ladders LadderGate
+	// Placement places the entries of a board whose level the write moves.
+	Placement BoardPlacement
 }
 
 // SetContainerStructureCommand is the input, typed.
@@ -78,6 +80,9 @@ type StructureResult struct {
 	Container  domain.Container
 	Structure  domain.EffectiveStructure
 	KeptByLock []domain.LockKey
+	// BoardJob is the job placing the boards whose level the write moved; zero where none
+	// was needed or the write placed them itself.
+	BoardJob shared.ID
 }
 
 // clippedByLevels names the settings whose value in force differs from what the layers say because
@@ -165,11 +170,28 @@ func (h SetContainerStructure) write(
 		return StructureResult{Container: container, Structure: before, KeptByLock: kept}, nil
 	}
 
+	boardsFrom, boards, err := h.Placement.boardsBefore(ctx, reading, container, ownMoved)
+	if err != nil {
+		return StructureResult{}, err
+	}
+
 	updated := container
 	updated.Structure = layer
 	updated.UpdatedAt = now
 	if updated.Type == domain.ContainerCollection {
 		updated.CompletionPolicy = layer.Values.Completion.OrDefault()
+	}
+	if updated.Type == domain.ContainerHub {
+		reading.hubs[updated.ID] = updated
+	}
+	boardMove, err := h.Placement.changed(ctx, reading, boards, boardsFrom, updated)
+	if err != nil {
+		return StructureResult{}, err
+	}
+	// The mark rides the ladder of the layer written; a layer that leaves its ladder to the one
+	// above is placed without it.
+	if boardMove.queued && updated.Structure.Values.Levels != nil {
+		updated.Structure.Values.BoardPlacing = true
 	}
 	if err := h.Structure.Structures.SetContainerStructure(ctx, updated, container.Version); err != nil {
 		return StructureResult{}, err
@@ -210,11 +232,16 @@ func (h SetContainerStructure) write(
 			Field: "flattened", Classification: audit.Open, From: 0, To: flattened,
 		})
 	}
+	job, err := h.Placement.settle(ctx, actor, updated.ID, boardMove, now)
+	if err != nil {
+		return StructureResult{}, err
+	}
+	extra = append(extra, boardMoveAudit(boardMove)...)
 	if err := recordStructureAudit(ctx, w.Audit, ContainerStructureUpdatedAction, actor, updated.ID,
 		container.Structure, layer, ownMoved, now, extra...); err != nil {
 		return StructureResult{}, err
 	}
-	return StructureResult{Container: updated, Structure: after, KeptByLock: kept}, nil
+	return StructureResult{Container: updated, Structure: after, KeptByLock: kept, BoardJob: job}, nil
 }
 
 // decide is the container's new own layer: a preset chosen replaces it, held to the locks; the
@@ -456,7 +483,11 @@ func (h SetContainerStructure) Descriptor() usecase.Descriptor {
 			"structure in force for offline clients - for a hub, for each collection that follows " +
 			"it too - and writes an audit entry. With narrowing FLATTEN, also moves every entry the " +
 			"new structure hides by level to the top level, as a move does, with a label named " +
-			"after its former parent.",
+			"after its former parent. A ladder that puts another level in a board's columns takes " +
+			"the former level's entries out of them and places the new level's by status or " +
+			"completion, each announced as item.updated: in the write up to max_relevel_sync " +
+			"entries, else by a job, answered as board_placement_queued with its job_id while the " +
+			"structure says board_placing.",
 		TokenScope: containersWrite,
 		Input: []usecase.Field{
 			{
@@ -555,5 +586,6 @@ func structureResultOutput(result StructureResult) usecase.Output {
 		clipped = append(clipped, string(setting))
 	}
 	out["clipped_by_levels"] = clipped
+	boardJobOutput(out, result.BoardJob)
 	return out
 }

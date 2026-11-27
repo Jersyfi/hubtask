@@ -501,6 +501,14 @@ const (
 	// so asking twice before the walk has finished queues nothing new.
 	KindSearchReindex Kind = "search.reindex"
 
+	// KindBoardPlacement places the entries of a board's new level once a structure write moved
+	// it and they were more than the write places itself (contract.md §4): a batch per run, in the
+	// runner's transaction, repeating until the boards are placed, the last run clearing the
+	// layer's `board_placing`. What a run moved no longer matches its statements, so the payload
+	// keeps no cursor; deduplicated per layer, so a second change there joins the running walk,
+	// which reads each board's level as it stands.
+	KindBoardPlacement Kind = "structure.board_placement"
+
 	// KindPlatformSweep removes what the installation keeps for a purchase platform past its 30
 	// days (UC-INS-14): its events and their deliveries. One installation job, without a tenant, seeded when a worker
 	// starts and repeating; the dedupe key keeps it one however many workers start.
@@ -602,6 +610,24 @@ func FieldFill(tenant, definition, collection shared.ID, after string) Request {
 	return Request{
 		Kind: KindFieldFill, TenantID: tenant, Payload: payload,
 		DedupeKey: definition.String() + "/" + after,
+	}
+}
+
+// BoardPlacement is the request for placing the boards a structure write moved: the layer whose
+// ladder carries the mark - zero for the workspace - and the boards.
+func BoardPlacement(tenant, layer shared.ID, collections []shared.ID) Request {
+	boards := make([]any, 0, len(collections))
+	for _, id := range collections {
+		boards = append(boards, id.String())
+	}
+	key := "workspace"
+	if !layer.IsZero() {
+		key = layer.String()
+	}
+	return Request{
+		Kind: KindBoardPlacement, TenantID: tenant,
+		Payload:   map[string]any{"layer": layer.String(), "collections": boards},
+		DedupeKey: tenant.String() + "/" + key,
 	}
 }
 
