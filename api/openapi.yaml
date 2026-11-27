@@ -40060,11 +40060,12 @@ components:
 
     DataFeedEntry:
       type: object
-      required: [Id, Number, Level, Title, Completed, CollectionId, CreatedAt, UpdatedAt]
+      required: [Id, Number, Level, LevelKey, Title, Completed, CollectionId, CreatedAt, UpdatedAt]
       properties:
         Id: { type: string, format: uuid }
         Number: { type: integer, format: int64, description: "The entry's number in its workspace, the end of its key." }
-        Level: { type: string, enum: [TASK, WORK_PACKAGE, ACTIVITY] }
+        Level: { type: string, enum: [TASK, WORK_PACKAGE, ACTIVITY], description: "The entry's shape." }
+        LevelKey: { type: string, description: "The key of the level the entry stands on (GET /levels)." }
         EntryType: { type: [string, "null"] }
         Title: { type: string }
         Status: { type: [string, "null"] }
@@ -40075,6 +40076,12 @@ components:
         AssigneeId: { type: [string, "null"], format: uuid }
         CollectionId: { type: string, format: uuid }
         ParentId: { type: [string, "null"], format: uuid }
+        PartOfId:
+          type: [string, "null"]
+          format: uuid
+          description: >
+            The entry's parent in another collection or hub, where the feed's owner may read it;
+            null for none and for a parent out of the owner's reach.
         CreatedAt: { type: string, format: date-time }
         UpdatedAt: { type: string, format: date-time }
 

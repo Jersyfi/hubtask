@@ -17958,18 +17958,26 @@ type DataFeedEntry struct {
 	DueAt        *time.Time          `json:"DueAt,omitempty"`
 	EntryType    *string             `json:"EntryType,omitempty"`
 	Id           openapi_types.UUID  `json:"Id"`
-	Level        DataFeedEntryLevel  `json:"Level"`
+
+	// Level The entry's shape.
+	Level DataFeedEntryLevel `json:"Level"`
+
+	// LevelKey The key of the level the entry stands on (GET /levels).
+	LevelKey string `json:"LevelKey"`
 
 	// Number The entry's number in its workspace, the end of its key.
-	Number    int64               `json:"Number"`
-	ParentId  *openapi_types.UUID `json:"ParentId,omitempty"`
+	Number   int64               `json:"Number"`
+	ParentId *openapi_types.UUID `json:"ParentId,omitempty"`
+
+	// PartOfId The entry's parent in another collection or hub, where the feed's owner may read it; null for none and for a parent out of the owner's reach.
+	PartOfId  *openapi_types.UUID `json:"PartOfId,omitempty"`
 	StartAt   *time.Time          `json:"StartAt,omitempty"`
 	Status    *string             `json:"Status,omitempty"`
 	Title     string              `json:"Title"`
 	UpdatedAt time.Time           `json:"UpdatedAt"`
 }
 
-// DataFeedEntryLevel defines model for DataFeedEntry.Level.
+// DataFeedEntryLevel The entry's shape.
 type DataFeedEntryLevel string
 
 // DataFeedService defines model for DataFeedService.

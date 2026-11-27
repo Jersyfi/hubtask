@@ -26,9 +26,11 @@ const PageSize = 1000
 
 // Entry is one row as the feed carries it: never its notes.
 type Entry struct {
-	ID           string
-	Number       int64
+	ID     string
+	Number int64
+	// Level is the entry's shape; LevelKey the level it stands on.
 	Level        string
+	LevelKey     string
 	EntryType    string
 	Title        string
 	Status       string
@@ -39,8 +41,11 @@ type Entry struct {
 	AssigneeID   string
 	CollectionID string
 	ParentID     string
-	CreatedAt    time.Time
-	UpdatedAt    time.Time
+	// PartOfID is the parent in another place, empty where there is none or the reader may not
+	// read it: which it is was decided inwards.
+	PartOfID  string
+	CreatedAt time.Time
+	UpdatedAt time.Time
 }
 
 // property is one column of the entity type.
@@ -53,6 +58,7 @@ var properties = []property{
 	{"Id", "Edm.Guid", false},
 	{"Number", "Edm.Int64", false},
 	{"Level", "Edm.String", false},
+	{"LevelKey", "Edm.String", false},
 	{"EntryType", "Edm.String", true},
 	{"Title", "Edm.String", false},
 	{"Status", "Edm.String", true},
@@ -63,6 +69,7 @@ var properties = []property{
 	{"AssigneeId", "Edm.Guid", true},
 	{"CollectionId", "Edm.Guid", false},
 	{"ParentId", "Edm.Guid", true},
+	{"PartOfId", "Edm.Guid", true},
 	{"CreatedAt", "Edm.DateTimeOffset", false},
 	{"UpdatedAt", "Edm.DateTimeOffset", false},
 }
@@ -116,10 +123,11 @@ func orNull(s string) any {
 
 func row(e Entry) map[string]any {
 	return map[string]any{
-		"Id": e.ID, "Number": e.Number, "Level": e.Level, "EntryType": orNull(e.EntryType), "Title": e.Title,
+		"Id": e.ID, "Number": e.Number, "Level": e.Level, "LevelKey": e.LevelKey, "EntryType": orNull(e.EntryType), "Title": e.Title,
 		"Status": orNull(e.Status), "Completed": e.Completed, "CompletedAt": optional(e.CompletedAt),
 		"StartAt": optional(e.StartAt), "DueAt": optional(e.DueAt), "AssigneeId": orNull(e.AssigneeID),
 		"CollectionId": e.CollectionID, "ParentId": orNull(e.ParentID),
+		"PartOfId":  orNull(e.PartOfID),
 		"CreatedAt": e.CreatedAt.UTC().Format(time.RFC3339), "UpdatedAt": e.UpdatedAt.UTC().Format(time.RFC3339),
 	}
 }

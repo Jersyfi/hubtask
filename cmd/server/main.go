@@ -4321,6 +4321,7 @@ func run() error {
 				ItemLabels: itemLabels, Audit: auditSink, UnitOfWork: unitOfWork,
 				Clock: clockadapter.System{},
 			},
+			Parts:      partsReading,
 			UnitOfWork: unitOfWork,
 		}
 		// The public inbound-webhook route, for the same reason and with the same discipline: it

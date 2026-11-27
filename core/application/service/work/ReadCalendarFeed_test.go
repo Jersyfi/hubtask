@@ -406,3 +406,44 @@ func TestADataFeedsFilterNarrowsTheViewWithAQuery(t *testing.T) {
 		}
 	}
 }
+
+// UC-WRK-48 check 2 at the data feed (contract §11): a row names its parent in another place only
+// where the feed's owner may read that parent; a parent in a collection the owner cannot read, or
+// one that is gone, leaves the row without one.
+func TestADataFeedNamesAParentInAnotherPlaceOnlyToItsReaders(t *testing.T) {
+	h := newFeedReadHarness(t)
+	token := h.subscribe(t, accountID, feed.DataKind)
+	for _, id := range []shared.ID{awayID, hiddenID} {
+		c := h.containers.stored[collectionID]
+		c.ID = id
+		h.containers.stored[id] = c
+	}
+	parentIn := func(id, collection shared.ID) {
+		h.items.stored[id] = domain.WorkItem{ID: id, TenantID: tenantID, CollectionID: collection,
+			Type: domain.ItemTask, Level: "epic", Title: "Epic", OrderKey: "a0", Version: 1}
+	}
+	parentIn(otherEpicID, awayID)
+	parentIn(hiddenEpicID, hiddenID)
+	rows := exportedItems(4)
+	rows[0].PartOf, rows[1].PartOf, rows[2].PartOf = otherEpicID, hiddenEpicID, trashedEpicID
+	h.items.result = repository.ItemQueryResult{Items: rows}
+	data := h.read
+	data.Kind = feed.DataKind
+	data.Parts = PartsReading{
+		Items: h.items, Parts: partStore{items: h.items}, Containers: h.containers, Anchored: h.authorizer,
+		Reader: placeSight{hidden: hiddenID}, UnitOfWork: &unitOfWork{},
+	}
+
+	exported, err := data.Execute(t.Context(), token)
+	if err != nil {
+		t.Fatalf("the fetch failed: %v", err)
+	}
+	if got := exported.PartOf[rows[0].ID]; got != otherEpicID {
+		t.Errorf("the readable parent is %q", got)
+	}
+	for _, row := range rows[1:] {
+		if got, ok := exported.PartOf[row.ID]; ok {
+			t.Errorf("row %s names the parent %q", row.ID, got)
+		}
+	}
+}

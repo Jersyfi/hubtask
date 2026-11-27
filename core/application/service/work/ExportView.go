@@ -64,6 +64,9 @@ type ExportedView struct {
 	Labels map[shared.ID][]shared.ID
 	// Truncated says the result reached view.MaxExportRows and there was more behind it.
 	Truncated bool
+	// PartOf is, per entry, its parent in another place where the reader may read that parent; an
+	// entry whose parent is out of reach is absent (UC-WRK-48 check 2). Filled by a feed alone.
+	PartOf map[shared.ID]shared.ID
 	// TimeZone is the zone the selection ran under - the caller's own, or the feed owner's. It
 	// decides nothing about which rows came back and everything about which day an all-day entry
 	// falls on when one is rendered (i18n-l10n.md §4).

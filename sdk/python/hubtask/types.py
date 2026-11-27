@@ -4854,6 +4854,7 @@ class DataFeedEntry(TypedDict, total=False):
     Id: Required[str]
     Number: Required[int]
     Level: Required[Literal["TASK", "WORK_PACKAGE", "ACTIVITY"]]
+    LevelKey: Required[str]
     EntryType: str | None
     Title: Required[str]
     Status: str | None
@@ -4864,6 +4865,7 @@ class DataFeedEntry(TypedDict, total=False):
     AssigneeId: str | None
     CollectionId: Required[str]
     ParentId: str | None
+    PartOfId: str | None
     CreatedAt: Required[str]
     UpdatedAt: Required[str]
 

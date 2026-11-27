@@ -65151,6 +65151,7 @@
           "Id",
           "Number",
           "Level",
+          "LevelKey",
           "Title",
           "Completed",
           "CollectionId",
@@ -65173,7 +65174,12 @@
               "TASK",
               "WORK_PACKAGE",
               "ACTIVITY"
-            ]
+            ],
+            "description": "The entry's shape."
+          },
+          "LevelKey": {
+            "type": "string",
+            "description": "The key of the level the entry stands on (GET /levels)."
           },
           "EntryType": {
             "type": [
@@ -65231,6 +65237,14 @@
               "null"
             ],
             "format": "uuid"
+          },
+          "PartOfId": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid",
+            "description": "The entry's parent in another collection or hub, where the feed's owner may read it; null for none and for a parent out of the owner's reach.\n"
           },
           "CreatedAt": {
             "type": "string",
