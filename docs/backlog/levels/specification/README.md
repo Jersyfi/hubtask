@@ -139,7 +139,8 @@ and no decision settled it, the option that changes no rule, gate or use case wa
     installation does ([`data.md`](./data.md) §7); and the replica stays in the client stages
     except the one `case 'level':` in `live.ts`, which an architecture test requires with the walk
     kind ([`build.md`](./build.md) §2). The migrations were renumbered by area: the backfills the
-    decision named 0456 and 0457 are 0459 (options) and 0458 (views), the root CHECK's drop is 0454.
+    decision named 0456 and 0457 are 0460 (options) and 0459 (views), the root CHECK's drop is 0454; 0458 rebuilds the board's
+    level indexes (S1).
 
 ## 5. Open items, each with the stage that resolves it
 

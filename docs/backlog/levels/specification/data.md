@@ -85,7 +85,7 @@ therefore the column `work_item.part_of_id` (§4.3). Nothing a person sees chang
 ## 3. The migrations, in order
 
 Each server stage of [`build.md`](./build.md) lands its own files: S1 (levels and hierarchy) 0451
-to 0457, S2 (views and grouping) 0458, S3 (products and options) 0459. A migration merged to `main`
+to 0457, S2 (views and grouping) 0459, S3 (products and options) 0460; 0458 is S1's rebuild of the board's level indexes (§5). A migration merged to `main`
 first moves the numbers up; the release gate reads its number from the file name (§7).
 
 | File | Stage | Kind | Content | Lock, and why it is safe (rule 12) |
@@ -97,8 +97,8 @@ first moves the numbers up; the release gate reads its number from the file name
 | `0455_work_item_level_constraints.sql` | S1 | transaction, `lock_timeout` | one `ALTER TABLE work_item` with the five `ADD CONSTRAINT … NOT VALID` of §4.2 and §4.3 | One brief `ACCESS EXCLUSIVE`; `NOT VALID` scans nothing |
 | `0456_level_validate.sql` | S1 | `NO TRANSACTION` | `VALIDATE CONSTRAINT` for `work_item_level_own_check`, `work_item_level_fkey`, `work_item_part_of_fkey`, `work_item_part_of_not_self_check`, `entry_type_level_key_check`, `entry_type_level_fkey` | `SHARE UPDATE EXCLUSIVE`; the `work_item` validations scan once (measured in S1; estimate 12 GB at 10⁷) |
 | `0457_work_item_part_of_validate.sql` | S1 | `NO TRANSACTION` | `VALIDATE CONSTRAINT work_item_part_of_or_parent_check` — in its own file, as decided | as above |
-| `0458_structure_views_backfill.sql` | S2 | `NO TRANSACTION`, batched, `migration_cursor` | the views rewrite in four places (§6.3) | row locks per batch of 500; no table lock |
-| `0459_module_options_backfill.sql` | S3 | transaction, one idempotent statement per table | the options `ON` where a module is on; *Types and forms* where a structure layer names entry types; `module.insight` from `module.goals` (§6.1, §6.2) | `INSERT … ON CONFLICT DO NOTHING`: `ROW EXCLUSIVE` only, alters nothing |
+| `0459_structure_views_backfill.sql` | S2 | `NO TRANSACTION`, batched, `migration_cursor` | the views rewrite in four places (§6.3) | row locks per batch of 500; no table lock |
+| `0460_module_options_backfill.sql` | S3 | transaction, one idempotent statement per table | the options `ON` where a module is on; *Types and forms* where a structure layer names entry types; `module.insight` from `module.goals` (§6.1, §6.2) | `INSERT … ON CONFLICT DO NOTHING`: `ROW EXCLUSIVE` only, alters nothing |
 
 `db/schema.sql` is changed in the same commit as each file and held to the migrations by
 `test/integration/schema_reference_test.go`. It gains `wi_due_open_idx`, which 0442 creates and the
@@ -106,8 +106,8 @@ reference file lacks (`grep -c wi_due_open_idx db/schema.sql` = 0;
 `0442_work_item_due_open_index.sql:30-32`) — a finding fixed on the branch.
 
 **No contract step in this release.** The **following** release opens the release gate on an
-existing installation (§7): its first migration (numbered then) runs the statements of 0459 and the
-walk of 0458 again — both idempotent, the walk under cursor names of its own — so that whatever a
+existing installation (§7): its first migration (numbered then) runs the statements of 0460 and the
+walk of 0459 again — both idempotent, the walk under cursor names of its own — so that whatever a
 binary of this release's predecessor wrote during the rollout (a module switched on at a hub without
 its options, a structure stored with the old *List* views) is carried over, and then replaces
 `schema_compatibility_floor()` with 451, as `0445_work_item_slim_entry_drop.sql:114-120` raised it
@@ -360,7 +360,7 @@ and read by a plain index scan.
 
 ## 6. Backfills
 
-### 6.1 Options `ON` where a module is on (`0459`)
+### 6.1 Options `ON` where a module is on (`0460`)
 
 - **Rule** (concept §10.1; UC-WRK-50 check 13): every option of a product is written `"ON"` where
   its module is stored on, so nothing a hub has today disappears — except Agents' *Every act
@@ -424,14 +424,14 @@ and read by a plain index scan.
   (`admin/InstanceValues.go`) ignore the new keys is proven in S3 by `make gate-upgrade` with the
   rows present.
 
-### 6.2 `module.insight` where `module.goals` is stored (`0459`)
+### 6.2 `module.insight` where `module.goals` is stored (`0460`)
 
 Exactly 0444 with `module.goals` → `module.insight`: every stored row at every level, with
 `value`, `hold`, `allowed`, `set_by`, `updated_at` (and `locked`, `lock_origin`, `updated_by`)
 copied, `ON CONFLICT DO NOTHING`. An old binary does not know `INSIGHT`
 (`Module.go:37`).
 
-### 6.3 The views rewrite (`0458`)
+### 6.3 The views rewrite (`0459`)
 
 - **The match is jsonb equality.** Key order does not matter in jsonb; **array order does**, which
   is what "exactly" means.
@@ -446,8 +446,8 @@ copied, `ON CONFLICT DO NOTHING`. An old binary does not know `INSIGHT`
 
 | Place | Path | Row security | Batch |
 |---|---|---|---|
-| `container.policies` | `{structure,settings,views}` | FORCE → backfill policy `views_backfill` | 500 rows by `(created_at, id)`, cursor `0458_views_containers` |
-| `tenant.settings` | `{structure,settings,views}` | FORCE (`tenant_self`) → backfill policy | 500 by `id`, cursor `0458_views_workspaces` |
+| `container.policies` | `{structure,settings,views}` | FORCE → backfill policy `views_backfill` | 500 rows by `(created_at, id)`, cursor `0459_views_containers` |
+| `tenant.settings` | `{structure,settings,views}` | FORCE (`tenant_self`) → backfill policy | 500 by `id`, cursor `0459_views_workspaces` |
 | `structure_preset.settings` | `{views}` | FORCE → backfill policy | one statement |
 | `installation_preset.settings` | `{views}` | none | one statement |
 
@@ -689,8 +689,8 @@ and dates — **before stage S5 builds and S7 draws the group heads** (concept �
   `move_level_batch`, `complete_twelve_deep`, `level_in_use`, `parts_broken_by_rank`,
   `hubs_using`, `option_reach`, `gated_call`, each with its EXPLAIN. The figures go under
   `docs/evidence/` and into `observability-reliability.md` §13.2.
-- Migrations on the 10⁶ database: in S1 the duration of `0453`, `0456` and `0457`; in S2 of `0458`
-  over all containers; in S3 of `0459`.
+- Migrations on the 10⁶ database: in S1 the duration of `0453`, `0456` and `0457`; in S2 of `0459`
+  over all containers; in S3 of `0460`.
 - Rolling update: `make gate-upgrade` (`versioning-release.md` §4) — the last release's binary on
   this schema — in each server stage, in S3 with option and Insight rows present.
 

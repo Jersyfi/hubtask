@@ -221,6 +221,12 @@ Premises of the concept or specification the code proved false, and how the buil
 39. *`core/application/service/level` and `…/work` were under the 75 % coverage bound* (60.0 and
     74.5 %): `make check` does not hold it, `make verify` does; tests lifted them to 89.4 and 76.4 %.
 
+**Stage S2:**
+
+40. *The views backfill is 0459, not 0458* (premise 32): `data.md` §3 and §6.3, `security-performance.md`,
+    `build.md` and the specification's README named it 0458 and S3's options backfill 0459. Renumbered
+    there (choice 107); `domain-model.md` and `versioning-release.md` name 0451-0458 as S1's, which holds.
+
 **Stage S0:**
 
 1. *The state of the five new use cases* is `specified`, not "drafted": `docs/usecases/README.md`
@@ -732,6 +738,12 @@ Premises of the concept or specification the code proved false, and how the buil
     budget met. In this dataset a level is most of its collection, so the index condition saves
     little; a level that is a small part of its collection is not measured. The trap is in
     `known-traps.md`.
+
+**Stage S2:**
+
+107. *The views backfill is `0459_structure_views_backfill.sql`, S3's options backfill `0460`*
+     (premise 40): 0458 is S1's rebuild of the board's level indexes, which is not merged and keeps
+     its number. The cursors are `0459_views_containers` and `0459_views_workspaces`.
 
 ## Reviews
 

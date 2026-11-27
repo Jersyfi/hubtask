@@ -128,7 +128,7 @@ names the paths and where each is measured.
 | Twelve-deep completion | five ancestors at most today | up to 48 statements in the write | ≤ 150 ms | S1, `complete_twelve_deep` |
 | Module and option gate | one read-only transaction (`Modules.go:860-879`) | + options, + the collection layer, still one read | ≤ 2 ms added | S1, `gated_call` |
 | Sync snapshot | entry types are vocabulary | + `level` rows (≤ 30 plus hubs'), `work_item.level`, `part_of_id` | no measurable change | S1, `InitialSync` test |
-| Backfills | — | `0458` (views), `0459` (options) | `0459` under five seconds a statement, else batched | S2, S3 on the 10⁶ and 10⁷ databases |
+| Backfills | — | `0459` (views), `0460` (options) | `0460` under five seconds a statement, else batched | S2, S3 on the 10⁶ and 10⁷ databases |
 | Web app board with group heads | the board of 47 ms (`observability-reliability.md:404`) | `GroupHead` per group, `ParentChip` per card; the data arrive in one response with heads and progress | no client budget is written down today; the S7 walk records the time from request to the last group drawn for 200 groups × 20 cards, at 390×844 and on desktop, into `docs/evidence/` | S7, measured, not yet bounded |
 
 If progress on the largest board does not fit, it is read in one batched query per page of the
