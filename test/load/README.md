@@ -93,6 +93,17 @@ writes the slowest plan per sqlc query to `plans-<items>.json`. Such a run diagn
 measures, since every statement is instrumented. A PostgreSQL error row is named by the query its
 statement ran, as `(in ListWorkItems)`.
 
+The levels' run (`TestLevelsAtScale`, in `make capacity` too) brings up its own container at
+migration 0450, seeds the same dataset, and times each later migration over its rows, as an upgrade
+meets them. It then writes a ladder into the largest workspace and into the collection nearest below
+5 000 entries of another workspace, through SQL after the seed, so the nightly's rows stay as they
+are: the root tasks one in a hundred `epic`, the rest `story` (the board's level), the work packages
+`subtask`, the second collection's root tasks `initiative` with a third of the epics under them,
+two stories in three in one of four columns. pgbench inside the container holds each statement of
+the levels as the application's role inside its workspace for 15 s - eight callers on a read, one
+on a write, which ends in a rollback - and the board on its level is read through the real binary as
+the capacity run reads the web app's board. It writes `levels-<items>.json`.
+
 ## The live runs
 
 Run L1 of [PLAN.md](./PLAN.md), live updates in one workspace, skips unless `HUBTASK_LOAD_LIVE`
@@ -162,6 +173,7 @@ user count appears anywhere, the model appears beside it.
 | `storm_test.go` | The automation storm, and the fairness of multi-tenancy §4 asserted rather than eyeballed |
 | `guard_test.go` | The relative regression guard |
 | `capacity_test.go` | The capacity run at 10⁶ / 10⁷ entries (`make capacity`) |
+| `levels_test.go` | The levels' run: the migrations 0451 on over the seeded rows, the levels' statements by pgbench, the board on its level (`make capacity`) |
 | `cmdb_test.go` | Run C1, the CMDB views of one hub at its ceiling of 20 000 CIs (`make capacity`, after the capacity run) |
 | `live_test.go` | Run L1, live updates in one workspace (`HUBTASK_LOAD_LIVE=1`), and S5, live documents with many writers (`HUBTASK_LOAD_DOCUMENTS=1`) |
 | `sync_test.go` | S3, the sync walk of the largest workspace (`HUBTASK_LOAD_SYNC=1`) |
