@@ -15,7 +15,8 @@ import (
 
 // The six board statements against the board's level indexes (data.md §5, measurement
 // board_on_level): each statement, as sqlc sends it, is planned with sequential scans off, and
-// its plan reads one of wi_board_on_level_bucket_idx and wi_board_on_level_status_idx. The
+// its plan reads one of wi_board_on_level_bucket_idx and wi_board_on_level_status_idx (or, by
+// status, wi_status_idx) and scans nothing whole. The
 // statements move and count trashed entries too, so the indexes carry no `deleted_at IS NULL`.
 func TestTheBoardStatementsReadTheBoardLevelIndexes(t *testing.T) {
 	ctx := context.Background()
@@ -55,8 +56,11 @@ func TestTheBoardStatementsReadTheBoardLevelIndexes(t *testing.T) {
 					plan.WriteString("\n")
 				}
 			}
-			if !strings.Contains(plan.String(), "wi_board_on_level_") {
-				t.Errorf("%s reads no board level index:\n%s", name, plan.String())
+			// With sequential scans off a scan remains only where no index can serve the statement;
+			// by status the planner may as well take wi_status_idx, keyed on the collection too.
+			if strings.Contains(plan.String(), "Seq Scan") ||
+				!regexp.MustCompile(`wi_board_on_level_|wi_status_idx`).MatchString(plan.String()) {
+				t.Errorf("%s reads no index of the board's level:\n%s", name, plan.String())
 			}
 		})
 	}

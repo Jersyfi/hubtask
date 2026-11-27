@@ -184,7 +184,7 @@ Premises of the concept or specification the code proved false, and how the buil
     **Settled:** the statements keep the trash (it moves with the board), so migration 0458 replaces
     both indexes with `wi_board_on_level_bucket_idx`/`_status_idx`, partial on `type = 'TASK'` alone;
     `TestTheBoardStatementsReadTheBoardLevelIndexes` plans each of the six with `EXPLAIN (GENERIC_PLAN)`
-    and finds the index. Nothing else read 0453's two. `data.md` §5 corrected.
+    and finds no whole scan (by status the planner may take `wi_status_idx`, not partial on `deleted_at`, as in the full run). Nothing else read 0453's two. `data.md` §5 corrected.
 28. *`InsertWorkItem` does not write `part_of_id`*, and `ItemSnapshot` (the initial sync and a create's
     change record) carries no `part_of_id`: before `c1def82ef` no device ever received it. A create's
     `part_of_id` is written after the insert in the same transaction (choice 47).
