@@ -5,6 +5,7 @@ package work
 
 import (
 	"context"
+	"errors"
 
 	metarepo "github.com/Jersyfi/hubtask/core/application/repository/meta"
 	"github.com/Jersyfi/hubtask/core/application/repository/outbox"
@@ -152,9 +153,33 @@ func (h ChangeEntryLevel) judge(
 	if err := hierarchy.ChangeLevel(current, level, change); err != nil {
 		return domain.WorkItem{}, err
 	}
+	if err := h.typeSitsOn(ctx, current, level); err != nil {
+		return domain.WorkItem{}, err
+	}
 	next := current
 	next.Level = domain.StoredLevel(level)
 	return next, nil
+}
+
+// typeSitsOn refuses a level the entry's type does not sit on: a type naming a level sits on that
+// one alone, and the caller changes the type first (contract §3.3).
+func (h ChangeEntryLevel) typeSitsOn(ctx context.Context, current domain.WorkItem, level string) error {
+	if current.EntryType == "" || h.Gate.EntryTypes == nil {
+		return nil
+	}
+	kind, err := h.Gate.EntryTypes.Find(ctx, current.EntryType)
+	if errors.Is(err, shared.ErrNotFound) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	if kind.LevelKey == "" || kind.LevelKey == level {
+		return nil
+	}
+	return shared.ErrValidation.WithDetail("entry_types.not_offered").
+		WithParams(map[string]string{"entry_type": current.EntryType}).
+		WithFields(shared.FieldError{Path: "/level", Code: "entry_types.not_offered"})
 }
 
 // write stores the level and records what the change owes: the event outwards, the change log

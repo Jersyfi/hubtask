@@ -271,3 +271,37 @@ func TestAChangedLevelStillRanksBelowItsParentInAnotherPlace(t *testing.T) {
 		t.Errorf("a level still below the parent was refused: %v", err)
 	}
 }
+
+// Contract §3.3: an entry keeps its type on a change of level where the type sits on every level of
+// its shape or on the target; a type sitting on another level is refused entry_types.not_offered
+// and nothing is written, so the caller changes the type first (premise 25).
+func TestAChangeOfLevelKeepsOnlyATypeThatSitsOnTheTarget(t *testing.T) {
+	for _, tc := range []struct {
+		name, levelKey, code string
+	}{
+		{"a type of every level of the shape", "", ""},
+		{"a type of the target level", "story", ""},
+		{"a type of the level it leaves", "task", "entry_types.not_offered"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			h := newLevelHarness()
+			item := h.items.stored[targetTaskID]
+			item.EntryType = "feature"
+			h.items.stored[targetTaskID] = item
+			h.handler.Gate.EntryTypes = &entryTypes{rows: []domain.EntryType{
+				{Key: "feature", Level: domain.ItemTask, LevelKey: tc.levelKey},
+			}}
+			_, err := h.change(targetTaskID, "story")
+			if tc.code == "" {
+				if err != nil {
+					t.Fatalf("refused: %v", err)
+				}
+				return
+			}
+			ladderRefused(t, err, tc.code)
+			if len(h.levels.set) != 0 {
+				t.Error("the refused change wrote the level")
+			}
+		})
+	}
+}
