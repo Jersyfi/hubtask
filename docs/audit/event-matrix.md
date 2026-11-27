@@ -430,12 +430,15 @@ prompts and responses. The `changes` of an entry are masked per field classifica
 | `item.merged` | MergeWorkItems | `item` | INFO | Every time |
 | `item.moved` | MoveWorkItem | `item` | INFO | Every time |
 | `item.moved` | ReorderWorkItem | `item` | INFO | Every time |
+| `item.part_of_cleared` | ClearEntryPartOf | `item` | INFO | Every time |
+| `item.part_of_set` | SetEntryPartOf | `item` | INFO | Every time |
 | `item.purged` | PurgeWorkItem | `item` | WARNING | Every time |
 | `item.read` | AggregateItems | `item` | INFO | When refused |
 | `item.read` | AggregateView | `item` | INFO | When refused |
 | `item.read` | EvaluateEntryForm | `item` | INFO | When refused |
 | `item.read` | GetWorkItem | `item` | INFO | When refused |
 | `item.read` | ListEntryLinks | `item` | INFO | When refused |
+| `item.read` | ListEntryParts | `item` | INFO | When refused |
 | `item.read` | ListLinksAmong | `item` | INFO | When refused |
 | `item.read` | ListWorkItems | `item` | INFO | When refused |
 | `item.read` | QueryItems | `item` | INFO | When refused |

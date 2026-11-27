@@ -1906,6 +1906,15 @@ func (pending) ChangeEntryLevel(w http.ResponseWriter, r *http.Request, _ openap
 func (pending) PreviewLevelChange(w http.ResponseWriter, r *http.Request, _ string) {
 	notAvailable(w, r)
 }
+func (pending) SetEntryPartOf(w http.ResponseWriter, r *http.Request, _ openapi.ItemId, _ openapi.SetEntryPartOfParams) {
+	notAvailable(w, r)
+}
+func (pending) ClearEntryPartOf(w http.ResponseWriter, r *http.Request, _ openapi.ItemId, _ openapi.ClearEntryPartOfParams) {
+	notAvailable(w, r)
+}
+func (pending) ListEntryParts(w http.ResponseWriter, r *http.Request, _ openapi.ItemId, _ openapi.ListEntryPartsParams) {
+	notAvailable(w, r)
+}
 func (pending) ListEntryTypes(w http.ResponseWriter, r *http.Request) { notAvailable(w, r) }
 
 func (pending) CreateEntryType(w http.ResponseWriter, r *http.Request) { notAvailable(w, r) }

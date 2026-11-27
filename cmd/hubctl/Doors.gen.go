@@ -1704,6 +1704,28 @@ var generatedCommands = []door{
 			{Name: "into_id", Kind: "uuid", Help: "The entry this one is taken into; it stays open", Required: true},
 		},
 		HasBody: true, BodyRequired: true, IfMatch: false, StepUp: false, List: false, Columns: []string{"into_id", "link_id", "merged_id"}},
+	{Group: "item", Verb: "part-of", OperationID: "setEntryPartOf", Method: "PUT", Path: "/items/{itemId}/part-of", Summary: "Give an entry a parent in another place",
+		PathParams: []doorParam{
+			{Name: "itemId", Kind: "uuid", Help: "", Required: true},
+		},
+		Body: []doorParam{
+			{Name: "parent_id", Kind: "uuid", Help: "", Required: true},
+		},
+		HasBody: true, BodyRequired: true, IfMatch: true, StepUp: false, List: false, Columns: []string{"id", "title", "level", "status", "version"}},
+	{Group: "item", Verb: "part-of-clear", OperationID: "clearEntryPartOf", Method: "DELETE", Path: "/items/{itemId}/part-of", Summary: "Remove an entry's parent in another place",
+		PathParams: []doorParam{
+			{Name: "itemId", Kind: "uuid", Help: "", Required: true},
+		},
+		HasBody: false, BodyRequired: false, IfMatch: true, StepUp: false, List: false, Columns: []string{"id", "title", "level", "status", "version"}},
+	{Group: "item", Verb: "parts", OperationID: "listEntryParts", Method: "GET", Path: "/items/{itemId}/parts", Summary: "The parts of an entry in other places, as the reader may see them",
+		PathParams: []doorParam{
+			{Name: "itemId", Kind: "uuid", Help: "", Required: true},
+		},
+		Query: []doorParam{
+			{Name: "cursor", Kind: "string", Help: "", Required: false},
+			{Name: "size", Kind: "integer", Help: "", Required: false},
+		},
+		HasBody: false, BodyRequired: false, IfMatch: false, StepUp: false, List: true, Columns: []string{"id", "title", "level", "status", "version"}},
 	{Group: "item", Verb: "provenance", OperationID: "listValueProvenance", Method: "GET", Path: "/items/{itemId}/provenance", Summary: "Where an entry's AI-originated values came from",
 		PathParams: []doorParam{
 			{Name: "itemId", Kind: "uuid", Help: "", Required: true},

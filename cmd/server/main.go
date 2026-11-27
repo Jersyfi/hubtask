@@ -1010,6 +1010,17 @@ func run() error {
 	// value rather than two fields per writer, so that what the history says about a change cannot
 	// depend on which use case made it (work.ActivityJournal).
 	journal := work.ActivityJournal{Entries: history, IDs: ids}
+	// The parent in another place and progress, per reader (UC-WRK-48).
+	partsReading := work.PartsReading{
+		Items: items, Parts: items, Containers: containers, Anchored: authorizer, Reader: authorizer,
+		UnitOfWork: unitOfWork,
+	}
+	partOfWriter := work.PartOfWriter{
+		Items: items, Parts: items, Containers: containers, Profiles: profiles, Gate: entryGate,
+		Authorizer: authorizer, Permits: authorizer, Reading: partsReading, Events: outbox,
+		Changes: changes, Audit: auditSink, Activity: journal, UnitOfWork: unitOfWork,
+		Clock: clockadapter.System{}, IDs: ids, HLC: hybrid,
+	}
 
 	// Both directions of completion share one dependency set. The two operations are the same walk in
 	// opposite directions, and wiring them separately would be two places to get one of eleven fields
@@ -3023,6 +3034,12 @@ func run() error {
 			Authorizer: authorizer, Events: outbox, Changes: changes, Audit: auditSink, Activity: journal,
 			UnitOfWork: unitOfWork, Clock: clockadapter.System{}, IDs: ids, HLC: hybrid,
 		}.Descriptor(),
+		work.SetEntryPartOf{Writer: partOfWriter}.Descriptor(),
+		work.ClearEntryPartOf{Writer: partOfWriter}.Descriptor(),
+		work.ListEntryParts{
+			Items: items, Containers: containers, Authorizer: authorizer, Reading: partsReading,
+			UnitOfWork: unitOfWork,
+		}.Descriptor(),
 		identity.InviteAccount{
 			Accounts: accounts, Authorizer: authorizer, Notifier: jobs, Audit: auditSink,
 			UnitOfWork: unitOfWork, Clock: clockadapter.System{}, IDs: ids, Domains: domains,
@@ -3501,6 +3518,7 @@ func run() error {
 		}.Descriptor(),
 		createContainer.Descriptor(),
 		work.CreateWorkItem{
+			PartOf:       partOfWriter,
 			Workflow:     workflowGate,
 			Gate:         entryGate,
 			Items:        items,
@@ -3672,7 +3690,7 @@ func run() error {
 		work.GetWorkItem{
 			Gate:  entryGate,
 			Items: items, ItemLabels: itemLabels, Containers: containers,
-			Authorizer: authorizer, UnitOfWork: unitOfWork,
+			Authorizer: authorizer, UnitOfWork: unitOfWork, Parts: partsReading,
 		}.Descriptor(),
 		// The entry in another language: a read through the entry's own read, then the
 		// budgeted provider - so a workspace without consent, without a provider or without

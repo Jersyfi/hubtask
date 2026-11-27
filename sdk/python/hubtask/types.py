@@ -5040,6 +5040,26 @@ class WorkItem(TypedDict, total=False):
     version: Required[int]
     children: list["WorkItem"]
     hidden: "EntryHidden"
+    part_of: "EntryParentRef" | Any
+    progress: "EntryProgress"
+
+class EntryParentRef(TypedDict, total=False):
+    """An entry's parent in another place, as the reader may see it. A parent that is not there or out of reach reads alike: `available: false` and nothing else."""
+    id: str
+    available: Required[bool]
+    title: str
+    collection_id: str
+    hub_id: str
+    type: "ItemType"
+    level: str
+    status: str | None
+    is_completed: bool
+    trashed: bool
+
+class EntryProgress(TypedDict, total=False):
+    """How many of the entry's children in the tree and its parts in other places, one level down, neither archived nor trashed, are done - counting only those the reader may read. Computed at the read, never stored or synchronised. On a read of one entry and on the parts `listEntryParts` answers."""
+    done: Required[int]
+    total: Required[int]
 
 class EntryHidden(TypedDict, total=False):
     """What the entry's collection does not show of it. A collection's structure (its levels and fields) may offer less than the entry holds; nothing is deleted when it does. The entry and every value stay stored, are answered here as they are, and writing them is refused with `capability_not_supported` until the collection offers them again."""
@@ -5053,6 +5073,7 @@ class WorkItemCreate(TypedDict, total=False):
     entry_type: str
     collection_id: str
     parent_id: str | None
+    part_of_id: str | None
     title: Required[str]
     amount: str | None
     notes: str | None

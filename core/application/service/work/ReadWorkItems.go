@@ -30,7 +30,10 @@ const (
 
 // GetWorkItem reads one task, work package or activity.
 type GetWorkItem struct {
-	Items      repository.Items
+	Items repository.Items
+	// Parts answers the entry's parent in another place and its progress, for this reader; unwired,
+	// the answer carries neither.
+	Parts      PartsReading
 	ItemLabels repository.ItemLabels
 	Containers repository.Containers
 	Authorizer Authorizer
@@ -227,7 +230,7 @@ func (h GetWorkItem) invoke(
 	if err != nil {
 		return nil, err
 	}
-	return withHidden(withLabels(ItemOutput(item), item, carried), marks, item.ID), nil
+	return h.Parts.decorate(ctx, actor, withHidden(withLabels(ItemOutput(item), item, carried), marks, item.ID), item)
 }
 
 // ListWorkItems reads one level of one collection.

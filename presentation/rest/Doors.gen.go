@@ -91,6 +91,7 @@ var restDoors = map[string]restDoor{
 	"clearCover":                        {UseCase: "ClearCover", Status: 200, Query: []string(nil), IfMatch: true, IfMatchAs: "", StepUp: false, BodyRequired: false, ETag: "version", BodyAs: "", Location: "", NullClears: false, Integers: []string(nil)},
 	"clearDueDate":                      {UseCase: "ClearDueDate", Status: 200, Query: []string(nil), IfMatch: true, IfMatchAs: "", StepUp: false, BodyRequired: false, ETag: "version", BodyAs: "", Location: "", NullClears: false, Integers: []string(nil)},
 	"clearEntryEstimate":                {UseCase: "ClearEntryEstimate", Status: 204, Query: []string(nil), IfMatch: false, IfMatchAs: "", StepUp: false, BodyRequired: false, ETag: "", BodyAs: "", Location: "", NullClears: false, Integers: []string(nil)},
+	"clearEntryPartOf":                  {UseCase: "ClearEntryPartOf", Status: 200, Query: []string(nil), IfMatch: true, IfMatchAs: "", StepUp: false, BodyRequired: false, ETag: "version", BodyAs: "", Location: "", NullClears: false, Integers: []string(nil)},
 	"clearOwnMailUndeliverable":         {UseCase: "ClearOwnMailUndeliverable", Status: 204, Query: []string(nil), IfMatch: false, IfMatchAs: "", StepUp: false, BodyRequired: false, ETag: "", BodyAs: "", Location: "", NullClears: false, Integers: []string(nil)},
 	"closeCiCampaign":                   {UseCase: "CloseCiCampaign", Status: 200, Query: []string(nil), IfMatch: true, IfMatchAs: "", StepUp: false, BodyRequired: false, ETag: "version", BodyAs: "", Location: "", NullClears: false, Integers: []string(nil)},
 	"closeGoalPeriod":                   {UseCase: "CloseGoalPeriod", Status: 200, Query: []string(nil), IfMatch: true, IfMatchAs: "", StepUp: false, BodyRequired: false, ETag: "version", BodyAs: "", Location: "", NullClears: false, Integers: []string(nil)},
@@ -377,6 +378,7 @@ var restDoors = map[string]restDoor{
 	"listEntryFileLinks":                {UseCase: "ListEntryFileLinks", Status: 200, Query: []string(nil), IfMatch: false, IfMatchAs: "", StepUp: false, BodyRequired: false, ETag: "", BodyAs: "", Location: "", NullClears: false, Integers: []string(nil)},
 	"listEntryGoals":                    {UseCase: "ListEntryGoals", Status: 200, Query: []string(nil), IfMatch: false, IfMatchAs: "", StepUp: false, BodyRequired: false, ETag: "", BodyAs: "", Location: "", NullClears: false, Integers: []string(nil)},
 	"listEntryLinks":                    {UseCase: "ListEntryLinks", Status: 200, Query: []string(nil), IfMatch: false, IfMatchAs: "", StepUp: false, BodyRequired: false, ETag: "", BodyAs: "", Location: "", NullClears: false, Integers: []string(nil)},
+	"listEntryParts":                    {UseCase: "ListEntryParts", Status: 200, Query: []string{"cursor", "size"}, IfMatch: false, IfMatchAs: "", StepUp: false, BodyRequired: false, ETag: "", BodyAs: "", Location: "", NullClears: false, Integers: []string{"size"}},
 	"listEntrySteps":                    {UseCase: "ListEntrySteps", Status: 200, Query: []string(nil), IfMatch: false, IfMatchAs: "", StepUp: false, BodyRequired: false, ETag: "", BodyAs: "", Location: "", NullClears: false, Integers: []string(nil)},
 	"listEntryTypes":                    {UseCase: "ListEntryTypes", Status: 200, Query: []string(nil), IfMatch: false, IfMatchAs: "", StepUp: false, BodyRequired: false, ETag: "", BodyAs: "", Location: "", NullClears: false, Integers: []string(nil)},
 	"listFileStoreConnections":          {UseCase: "ListFileStoreConnections", Status: 200, Query: []string(nil), IfMatch: false, IfMatchAs: "", StepUp: false, BodyRequired: false, ETag: "", BodyAs: "", Location: "", NullClears: false, Integers: []string(nil)},
@@ -735,6 +737,7 @@ var restDoors = map[string]restDoor{
 	"setDocumentServer":                 {UseCase: "SetDocumentServer", Status: 200, Query: []string(nil), IfMatch: false, IfMatchAs: "", StepUp: false, BodyRequired: true, ETag: "", BodyAs: "", Location: "", NullClears: false, Integers: []string(nil)},
 	"setDueDate":                        {UseCase: "SetDueDate", Status: 200, Query: []string(nil), IfMatch: true, IfMatchAs: "", StepUp: false, BodyRequired: true, ETag: "version", BodyAs: "", Location: "", NullClears: false, Integers: []string(nil)},
 	"setEntryEstimate":                  {UseCase: "SetEntryEstimate", Status: 200, Query: []string(nil), IfMatch: false, IfMatchAs: "", StepUp: false, BodyRequired: true, ETag: "", BodyAs: "", Location: "", NullClears: false, Integers: []string(nil)},
+	"setEntryPartOf":                    {UseCase: "SetEntryPartOf", Status: 200, Query: []string(nil), IfMatch: true, IfMatchAs: "", StepUp: false, BodyRequired: true, ETag: "version", BodyAs: "", Location: "", NullClears: false, Integers: []string(nil)},
 	"setEntryScheduling":                {UseCase: "SetEntryScheduling", Status: 200, Query: []string(nil), IfMatch: false, IfMatchAs: "", StepUp: false, BodyRequired: true, ETag: "", BodyAs: "", Location: "", NullClears: false, Integers: []string(nil)},
 	"setEntryTypeForm":                  {UseCase: "SetEntryTypeForm", Status: 200, Query: []string(nil), IfMatch: true, IfMatchAs: "", StepUp: false, BodyRequired: true, ETag: "version", BodyAs: "form", Location: "", NullClears: false, Integers: []string(nil)},
 	"setHubPrivacy":                     {UseCase: "SetHubPrivacy", Status: 200, Query: []string(nil), IfMatch: true, IfMatchAs: "", StepUp: false, BodyRequired: true, ETag: "version", BodyAs: "", Location: "", NullClears: false, Integers: []string(nil)},
@@ -1381,6 +1384,11 @@ func (c *RestController) ClearDueDate(w http.ResponseWriter, r *http.Request, it
 // ClearEntryEstimate answers DELETE /items/{itemId}/estimate by the generated mapping.
 func (c *RestController) ClearEntryEstimate(w http.ResponseWriter, r *http.Request, itemId openapi.ItemId) {
 	c.door(w, r, restDoors["clearEntryEstimate"], usecase.Input{"item_id": itemId.String()}, nil, nil, nil)
+}
+
+// ClearEntryPartOf answers DELETE /items/{itemId}/part-of by the generated mapping.
+func (c *RestController) ClearEntryPartOf(w http.ResponseWriter, r *http.Request, itemId openapi.ItemId, params openapi.ClearEntryPartOfParams) {
+	c.door(w, r, restDoors["clearEntryPartOf"], usecase.Input{"item_id": itemId.String()}, params, nil, answerBy(workItemResponse))
 }
 
 // ClearOwnMailUndeliverable answers POST /accounts/me:clear-undeliverable by the generated mapping.
@@ -3337,6 +3345,11 @@ func (c *RestController) ListEntryGoals(w http.ResponseWriter, r *http.Request, 
 func (c *RestController) ListEntryLinks(w http.ResponseWriter, r *http.Request, itemId openapi.ItemId) {
 	var answer openapi.EntryLinks
 	c.door(w, r, restDoors["listEntryLinks"], usecase.Input{"item_id": itemId.String()}, nil, nil, &answer)
+}
+
+// ListEntryParts answers GET /items/{itemId}/parts by the generated mapping.
+func (c *RestController) ListEntryParts(w http.ResponseWriter, r *http.Request, itemId openapi.ItemId, params openapi.ListEntryPartsParams) {
+	c.door(w, r, restDoors["listEntryParts"], usecase.Input{"item_id": itemId.String()}, params, nil, answerPage(workItemResponse))
 }
 
 // ListEntrySteps answers GET /items/{itemId}/steps by the generated mapping.
@@ -5578,6 +5591,12 @@ func (c *RestController) SetEntryEstimate(w http.ResponseWriter, r *http.Request
 	var body openapi.SetEntryEstimateJSONRequestBody
 	var answer openapi.EntryEstimate
 	c.door(w, r, restDoors["setEntryEstimate"], usecase.Input{"item_id": itemId.String()}, nil, &body, &answer)
+}
+
+// SetEntryPartOf answers PUT /items/{itemId}/part-of by the generated mapping.
+func (c *RestController) SetEntryPartOf(w http.ResponseWriter, r *http.Request, itemId openapi.ItemId, params openapi.SetEntryPartOfParams) {
+	var body openapi.SetEntryPartOfJSONRequestBody
+	c.door(w, r, restDoors["setEntryPartOf"], usecase.Input{"item_id": itemId.String()}, params, &body, answerBy(workItemResponse))
 }
 
 // SetEntryScheduling answers PUT /items/{itemId}/scheduling by the generated mapping.

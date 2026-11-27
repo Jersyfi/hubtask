@@ -19195,6 +19195,92 @@ paths:
         "4XX":
           $ref: "#/components/responses/Problem"
 
+  /items/{itemId}/part-of:
+    parameters:
+      - $ref: "#/components/parameters/ItemId"
+    put:
+      tags: [items]
+      operationId: setEntryPartOf
+      x-hubtask-rest: generated
+      x-hubtask-rest-answer: workItemResponse
+      x-hubtask-cli: "item part-of"
+      summary: Give an entry a parent in another place
+      description: >
+        Sets the entry's parent in another collection. The parent ranks strictly above the entry's
+        level (`links.part_of_level`), lives in another collection (`links.part_of_same_collection`),
+        and the entry has no parent in its own list (`links.part_of_has_parent`) and no other parent
+        in another place (`links.cardinality`: clear that one first). The same parent again answers
+        the entry unchanged. A parent the caller may not read is not found, before any other check.
+        Needs WRITE_ITEMS on the entry's collection and READ on the parent.
+      parameters:
+        - $ref: "#/components/parameters/IfMatch"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [parent_id]
+              properties:
+                parent_id: { type: string, format: uuid }
+      responses:
+        "200":
+          description: The entry with its parent in another place
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkItem"
+        "4XX":
+          $ref: "#/components/responses/Problem"
+    delete:
+      tags: [items]
+      operationId: clearEntryPartOf
+      x-hubtask-rest: generated
+      x-hubtask-rest-answer: workItemResponse
+      x-hubtask-cli: "item part-of-clear"
+      summary: Remove an entry's parent in another place
+      description: >
+        Clears the entry's parent in another place. An entry without one answers unchanged. Needs
+        WRITE_ITEMS on the entry's collection.
+      parameters:
+        - $ref: "#/components/parameters/IfMatch"
+      responses:
+        "200":
+          description: The entry without a parent in another place
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkItem"
+        "4XX":
+          $ref: "#/components/responses/Problem"
+
+  /items/{itemId}/parts:
+    parameters:
+      - $ref: "#/components/parameters/ItemId"
+    get:
+      tags: [items]
+      operationId: listEntryParts
+      x-hubtask-rest: generated
+      x-hubtask-rest-answer: workItemResponse
+      x-hubtask-cli: "item parts"
+      summary: The parts of an entry in other places, as the reader may see them
+      description: >
+        The entries that name this one as their parent in another place, in their collections'
+        order; a part answers only where the caller may read its collection. Needs READ on the
+        entry.
+      parameters:
+        - $ref: "#/components/parameters/Cursor"
+        - $ref: "#/components/parameters/PageSize"
+      responses:
+        "200":
+          description: A page of parts
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkItemPage"
+        "4XX":
+          $ref: "#/components/responses/Problem"
+
   /link-types:
     get:
       tags: [items]
@@ -40555,6 +40641,51 @@ components:
           items: { $ref: "#/components/schemas/WorkItem" }
         hidden:
           $ref: "#/components/schemas/EntryHidden"
+        part_of:
+          oneOf:
+            - $ref: "#/components/schemas/EntryParentRef"
+            - type: "null"
+          readOnly: true
+          description: >
+            The parent in another place, as the reader may see it. Out of reach it carries
+            `available: false` and nothing else - no id. Null where there is none. On a read of one
+            entry, on the answer of `setEntryPartOf` and `clearEntryPartOf`, and on the parts
+            `listEntryParts` answers.
+        progress:
+          $ref: "#/components/schemas/EntryProgress"
+
+    EntryParentRef:
+      type: object
+      required: [available]
+      description: >
+        An entry's parent in another place, as the reader may see it. A parent that is not there or
+        out of reach reads alike: `available: false` and nothing else.
+      properties:
+        id: { type: string, format: uuid, description: "Only where available." }
+        available:
+          type: boolean
+          description: False for a parent that is not there or out of reach - the two read alike.
+        title: { type: string }
+        collection_id: { type: string, format: uuid }
+        hub_id: { type: string, format: uuid }
+        type: { $ref: "#/components/schemas/ItemType" }
+        level: { type: string }
+        status: { type: [string, "null"] }
+        is_completed: { type: boolean }
+        trashed: { type: boolean }
+
+    EntryProgress:
+      type: object
+      readOnly: true
+      required: [done, total]
+      description: >
+        How many of the entry's children in the tree and its parts in other places, one level down,
+        neither archived nor trashed, are done - counting only those the reader may read. Computed
+        at the read, never stored or synchronised. On a read of one entry and on the parts
+        `listEntryParts` answers.
+      properties:
+        done: { type: integer, minimum: 0 }
+        total: { type: integer, minimum: 0 }
 
     EntryHidden:
       type: object
@@ -40615,6 +40746,12 @@ components:
             refused.
         collection_id: { type: string, format: uuid }
         parent_id: { type: [string, "null"], format: uuid }
+        part_of_id:
+          type: [string, "null"]
+          format: uuid
+          description: >
+            A parent in another place, set in the same transaction. Not together with `parent_id`
+            (`items.parent_has_part_of`); refused as `setEntryPartOf` refuses it.
         title: { type: string, minLength: 1, maxLength: 500 }
         amount:
           type: [string, "null"]

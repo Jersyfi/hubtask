@@ -1,0 +1,277 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright (c) 2026 Jérôme Bastian Winkel
+
+package work
+
+import (
+	"context"
+	"errors"
+
+	repository "github.com/Jersyfi/hubtask/core/application/repository/work"
+	"github.com/Jersyfi/hubtask/core/application/service/access"
+	appshared "github.com/Jersyfi/hubtask/core/application/shared"
+	"github.com/Jersyfi/hubtask/core/application/usecase"
+	"github.com/Jersyfi/hubtask/core/domain/model/identity"
+	"github.com/Jersyfi/hubtask/core/domain/model/shared"
+	domain "github.com/Jersyfi/hubtask/core/domain/model/work"
+	"github.com/Jersyfi/hubtask/core/domain/service"
+	"github.com/Jersyfi/hubtask/core/port/persistence"
+)
+
+// PartsReading answers, per reader, an entry's parent in another place and its progress (UC-WRK-48
+// checks 2 and 3, security-performance.md §3): a parent out of reach shows without its id, and a
+// child or part the reader may not read is not counted. Computed at the read, never stored.
+type PartsReading struct {
+	Items      repository.Items
+	Parts      repository.ItemParts
+	Containers repository.Containers
+	// Anchored answers how far the reader reaches into an entry's collection: a reader of shared
+	// entries alone counts only the children their list shows.
+	Anchored Anchored
+	// Reader asks a batch of places at once, without writing a refusal.
+	Reader     Reader
+	UnitOfWork persistence.UnitOfWork
+}
+
+// Wired reports whether the reading has what it needs; unwired, an answer carries neither member.
+func (r PartsReading) Wired() bool {
+	return r.Parts != nil && r.Anchored != nil && r.Reader != nil
+}
+
+// decorate gives one entry's answer its parent in another place and its progress.
+func (r PartsReading) decorate(ctx context.Context, actor appshared.ActorContext, out usecase.Output, item domain.WorkItem) (usecase.Output, error) {
+	if !r.Wired() {
+		return out, nil
+	}
+	refs, err := r.parentsOf(ctx, actor, []domain.WorkItem{item})
+	if err != nil {
+		return nil, err
+	}
+	if ref, ok := refs[item.ID]; ok {
+		out["part_of"] = ref
+	}
+	progress, err := r.progressOf(ctx, actor, []domain.WorkItem{item})
+	if err != nil {
+		return nil, err
+	}
+	out["progress"] = progressOutput(progress[item.ID])
+	return out, nil
+}
+
+// parentsOf answers, for each entry among items with a parent in another place, that parent as the
+// reader may see it.
+func (r PartsReading) parentsOf(ctx context.Context, actor appshared.ActorContext, items []domain.WorkItem) (map[shared.ID]usecase.Output, error) {
+	refs := map[shared.ID]usecase.Output{}
+	type held struct {
+		parent     domain.WorkItem
+		collection domain.Container
+	}
+	parents := map[shared.ID]held{}
+	if err := r.UnitOfWork.WithinReadOnly(ctx, actor.PersistenceScope(), func(ctx context.Context) error {
+		for _, item := range items {
+			if item.PartOf.IsZero() {
+				continue
+			}
+			if _, read := parents[item.PartOf]; read {
+				continue
+			}
+			parent, err := r.Items.Find(ctx, item.PartOf)
+			if errors.Is(err, shared.ErrNotFound) {
+				continue
+			}
+			if err != nil {
+				return err
+			}
+			collection, err := r.Containers.Find(ctx, parent.CollectionID)
+			if errors.Is(err, shared.ErrNotFound) {
+				continue
+			}
+			if err != nil {
+				return err
+			}
+			parents[parent.ID] = held{parent: parent, collection: collection}
+		}
+		return nil
+	}); err != nil {
+		return nil, err
+	}
+	ids := make([]shared.ID, 0, len(parents))
+	paths := make([][]identity.Scope, 0, len(parents))
+	for id, h := range parents {
+		ids = append(ids, id)
+		paths = append(paths, append(containerPath(h.collection), identity.ItemScope(id)))
+	}
+	allowed := []bool{}
+	if len(paths) > 0 {
+		var err error
+		if allowed, err = r.Reader.Permitted(ctx, actor, access.Request{
+			Permission: service.PermissionRead, Action: ItemReadAction, TokenScope: itemsRead,
+			TargetType: itemTarget, On: access.ItemSubject{Does: service.ItemRead},
+		}, paths); err != nil {
+			return nil, err
+		}
+	}
+	seen := map[shared.ID]usecase.Output{}
+	for i, id := range ids {
+		if i < len(allowed) && allowed[i] {
+			seen[id] = parentRef(parents[id].parent, parents[id].collection.ParentID)
+		}
+	}
+	for _, item := range items {
+		if item.PartOf.IsZero() {
+			continue
+		}
+		if ref, ok := seen[item.PartOf]; ok {
+			refs[item.ID] = ref
+			continue
+		}
+		// Missing, trashed beyond reach and forbidden read alike: no id (T-36).
+		refs[item.ID] = usecase.Output{"available": false}
+	}
+	return refs, nil
+}
+
+// progressOf counts, for each entry among items, its children and its parts one level down,
+// neither archived nor trashed, that the reader may read.
+func (r PartsReading) progressOf(ctx context.Context, actor appshared.ActorContext, items []domain.WorkItem) (map[shared.ID]domain.Progress, error) {
+	progress := map[shared.ID]domain.Progress{}
+	if !r.Wired() || len(items) == 0 {
+		return progress, nil
+	}
+	byCollection := map[shared.ID][]shared.ID{}
+	all := make([]shared.ID, 0, len(items))
+	for _, item := range items {
+		byCollection[item.CollectionID] = append(byCollection[item.CollectionID], item.ID)
+		all = append(all, item.ID)
+	}
+	for collectionID, ids := range byCollection {
+		readable, err := r.readableChildren(ctx, actor, collectionID)
+		if err != nil {
+			return nil, err
+		}
+		var tree map[shared.ID]domain.Progress
+		if err := r.UnitOfWork.WithinReadOnly(ctx, actor.PersistenceScope(), func(ctx context.Context) error {
+			tree, err = r.Parts.ChildProgress(ctx, ids, readable)
+			return err
+		}); err != nil {
+			return nil, err
+		}
+		for id, p := range tree {
+			progress[id] = domain.Combine(progress[id], p)
+		}
+	}
+	var counts []repository.PartCount
+	if err := r.UnitOfWork.WithinReadOnly(ctx, actor.PersistenceScope(), func(ctx context.Context) error {
+		var err error
+		counts, err = r.Parts.PartProgress(ctx, all)
+		return err
+	}); err != nil {
+		return nil, err
+	}
+	collections := make([]shared.ID, 0, len(counts))
+	for _, c := range counts {
+		collections = append(collections, c.CollectionID)
+	}
+	readable, err := r.readableCollections(ctx, actor, collections)
+	if err != nil {
+		return nil, err
+	}
+	for _, c := range counts {
+		if readable[c.CollectionID] {
+			progress[c.PartOf] = domain.Combine(progress[c.PartOf], c.Progress)
+		}
+	}
+	return progress, nil
+}
+
+// readableChildren bounds the children counted in one collection: nil where the reader reaches the
+// whole of it, else the entries shared with them - what their list of children shows.
+func (r PartsReading) readableChildren(ctx context.Context, actor appshared.ActorContext, collectionID shared.ID) ([]shared.ID, error) {
+	var collection domain.Container
+	if err := r.UnitOfWork.WithinReadOnly(ctx, actor.PersistenceScope(), func(ctx context.Context) error {
+		var err error
+		collection, err = r.Containers.Find(ctx, collectionID)
+		return err
+	}); err != nil {
+		return nil, err
+	}
+	reach, err := r.Anchored.ReachInto(ctx, actor, access.Request{
+		Permission: service.PermissionRead, Path: containerPath(collection),
+		Action: ItemReadAction, TokenScope: itemsRead, TargetType: containerTarget, TargetID: collection.ID,
+	}, collection.ID)
+	if err != nil {
+		return nil, err
+	}
+	if reach.All {
+		return nil, nil
+	}
+	return append([]shared.ID{}, reach.Shared...), nil
+}
+
+// readableCollections answers which of the collections the reader may read, asked as one batch.
+func (r PartsReading) readableCollections(ctx context.Context, actor appshared.ActorContext, ids []shared.ID) (map[shared.ID]bool, error) {
+	readable := map[shared.ID]bool{}
+	distinct := []shared.ID{}
+	seen := map[shared.ID]bool{}
+	for _, id := range ids {
+		if !seen[id] {
+			seen[id] = true
+			distinct = append(distinct, id)
+		}
+	}
+	if len(distinct) == 0 {
+		return readable, nil
+	}
+	found := make([]domain.Container, 0, len(distinct))
+	if err := r.UnitOfWork.WithinReadOnly(ctx, actor.PersistenceScope(), func(ctx context.Context) error {
+		for _, id := range distinct {
+			collection, err := r.Containers.Find(ctx, id)
+			if errors.Is(err, shared.ErrNotFound) {
+				continue
+			}
+			if err != nil {
+				return err
+			}
+			found = append(found, collection)
+		}
+		return nil
+	}); err != nil {
+		return nil, err
+	}
+	paths := make([][]identity.Scope, 0, len(found))
+	for _, c := range found {
+		paths = append(paths, containerPath(c))
+	}
+	if len(paths) == 0 {
+		return readable, nil
+	}
+	allowed, err := r.Reader.Permitted(ctx, actor, access.Request{
+		Permission: service.PermissionRead, Action: ItemReadAction, TokenScope: itemsRead, TargetType: containerTarget,
+	}, paths)
+	if err != nil {
+		return nil, err
+	}
+	for i, c := range found {
+		readable[c.ID] = i < len(allowed) && allowed[i]
+	}
+	return readable, nil
+}
+
+// parentRef is a parent in another place as a reader who may read it sees it (EntryParentRef).
+func parentRef(parent domain.WorkItem, hubID shared.ID) usecase.Output {
+	out := usecase.Output{
+		"available": true, "id": parent.ID.String(), "title": parent.Title,
+		"collection_id": parent.CollectionID.String(), "type": string(parent.Type),
+		"level": parent.EffectiveLevel(), "status": stringOrNil(parent.Status),
+		"is_completed": parent.Completion.IsCompleted, "trashed": parent.DeletedAt != nil,
+	}
+	if !hubID.IsZero() {
+		out["hub_id"] = hubID.String()
+	}
+	return out
+}
+
+// progressOutput is the progress as the contract spells it (EntryProgress).
+func progressOutput(p domain.Progress) map[string]any {
+	return map[string]any{"done": p.Done, "total": p.Total}
+}

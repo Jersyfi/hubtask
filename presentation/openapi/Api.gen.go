@@ -18729,6 +18729,31 @@ type EntryOnCi struct {
 	Title     string     `json:"title"`
 }
 
+// EntryParentRef An entry's parent in another place, as the reader may see it. A parent that is not there or out of reach reads alike: `available: false` and nothing else.
+type EntryParentRef struct {
+	// Available False for a parent that is not there or out of reach - the two read alike.
+	Available    bool                `json:"available"`
+	CollectionId *openapi_types.UUID `json:"collection_id,omitempty"`
+	HubId        *openapi_types.UUID `json:"hub_id,omitempty"`
+
+	// Id Only where available.
+	Id          *openapi_types.UUID `json:"id,omitempty"`
+	IsCompleted *bool               `json:"is_completed,omitempty"`
+	Level       *string             `json:"level,omitempty"`
+	Status      *string             `json:"status,omitempty"`
+	Title       *string             `json:"title,omitempty"`
+	Trashed     *bool               `json:"trashed,omitempty"`
+
+	// Type Extensible; /meta/capabilities returns the valid values.
+	Type *ItemType `json:"type,omitempty"`
+}
+
+// EntryProgress How many of the entry's children in the tree and its parts in other places, one level down, neither archived nor trashed, are done - counting only those the reader may read. Computed at the read, never stored or synchronised. On a read of one entry and on the parts `listEntryParts` answers.
+type EntryProgress struct {
+	Done  int `json:"done"`
+	Total int `json:"total"`
+}
+
 // EntryRequester defines model for EntryRequester.
 type EntryRequester struct {
 	AccountId openapi_types.UUID `json:"account_id"`
@@ -28602,7 +28627,13 @@ type WorkItem struct {
 	// OriginJumbleId The jumble entry this item was converted out of. Provenance, set once at the conversion and never cleared; absent for an item that was never in the jumble.
 	OriginJumbleId *openapi_types.UUID `json:"origin_jumble_id,omitempty"`
 	ParentId       *openapi_types.UUID `json:"parent_id,omitempty"`
-	Path           *string             `json:"path,omitempty"`
+
+	// PartOf The parent in another place, as the reader may see it. Out of reach it carries `available: false` and nothing else - no id. Null where there is none. On a read of one entry, on the answer of `setEntryPartOf` and `clearEntryPartOf`, and on the parts `listEntryParts` answers.
+	PartOf *EntryParentRef `json:"part_of,omitempty"`
+	Path   *string         `json:"path,omitempty"`
+
+	// Progress How many of the entry's children in the tree and its parts in other places, one level down, neither archived nor trashed, are done - counting only those the reader may read. Computed at the read, never stored or synchronised. On a read of one entry and on the parts `listEntryParts` answers.
+	Progress *EntryProgress `json:"progress,omitempty"`
 
 	// RecurrenceRuleId The series this entry belongs to, and null for an entry that repeats never. It is set on the template *and* on every occurrence, so it says that a series is involved rather than which end of one this is - `recurrence_source_id` says that.
 	RecurrenceRuleId *openapi_types.UUID `json:"recurrence_rule_id,omitempty"`
@@ -28658,8 +28689,11 @@ type WorkItemCreate struct {
 	MemberIds *[]openapi_types.UUID `json:"member_ids,omitempty"`
 	Notes     *string               `json:"notes,omitempty"`
 	ParentId  *openapi_types.UUID   `json:"parent_id,omitempty"`
-	StartAt   *time.Time            `json:"start_at,omitempty"`
-	Title     string                `json:"title"`
+
+	// PartOfId A parent in another place, set in the same transaction. Not together with `parent_id` (`items.parent_has_part_of`); refused as `setEntryPartOf` refuses it.
+	PartOfId *openapi_types.UUID `json:"part_of_id,omitempty"`
+	StartAt  *time.Time          `json:"start_at,omitempty"`
+	Title    string              `json:"title"`
 
 	// Type Extensible; /meta/capabilities returns the valid values.
 	Type ItemType `json:"type"`
@@ -31205,6 +31239,29 @@ type ChangeEntryLevelParams struct {
 	IfMatch *IfMatch `json:"If-Match,omitempty"`
 }
 
+// ClearEntryPartOfParams defines parameters for ClearEntryPartOf.
+type ClearEntryPartOfParams struct {
+	// IfMatch The ETag of the state last read (optimistic locking).
+	IfMatch *IfMatch `json:"If-Match,omitempty"`
+}
+
+// SetEntryPartOfJSONBody defines parameters for SetEntryPartOf.
+type SetEntryPartOfJSONBody struct {
+	ParentId openapi_types.UUID `json:"parent_id"`
+}
+
+// SetEntryPartOfParams defines parameters for SetEntryPartOf.
+type SetEntryPartOfParams struct {
+	// IfMatch The ETag of the state last read (optimistic locking).
+	IfMatch *IfMatch `json:"If-Match,omitempty"`
+}
+
+// ListEntryPartsParams defines parameters for ListEntryParts.
+type ListEntryPartsParams struct {
+	Cursor *Cursor   `form:"cursor,omitempty" json:"cursor,omitempty"`
+	Size   *PageSize `form:"size,omitempty" json:"size,omitempty"`
+}
+
 // RemoveRecurrenceParams defines parameters for RemoveRecurrence.
 type RemoveRecurrenceParams struct {
 	// IfMatch The ETag of the state last read (optimistic locking).
@@ -33363,6 +33420,9 @@ type ChangeEntryLevelJSONRequestBody ChangeEntryLevelJSONBody
 
 // LinkEntriesJSONRequestBody defines body for LinkEntries for application/json ContentType.
 type LinkEntriesJSONRequestBody = EntryLinkCreate
+
+// SetEntryPartOfJSONRequestBody defines body for SetEntryPartOf for application/json ContentType.
+type SetEntryPartOfJSONRequestBody SetEntryPartOfJSONBody
 
 // SetRecurrenceJSONRequestBody defines body for SetRecurrence for application/json ContentType.
 type SetRecurrenceJSONRequestBody = RecurrenceInput
@@ -35870,6 +35930,15 @@ type ServerInterface interface {
 
 	// (PUT /items/{itemId}/members/{accountId})
 	AddMember(w http.ResponseWriter, r *http.Request, itemId ItemId, accountId AccountId)
+	// ClearEntryPartOf Remove an entry's parent in another place
+	// (DELETE /items/{itemId}/part-of)
+	ClearEntryPartOf(w http.ResponseWriter, r *http.Request, itemId ItemId, params ClearEntryPartOfParams)
+	// SetEntryPartOf Give an entry a parent in another place
+	// (PUT /items/{itemId}/part-of)
+	SetEntryPartOf(w http.ResponseWriter, r *http.Request, itemId ItemId, params SetEntryPartOfParams)
+	// ListEntryParts The parts of an entry in other places, as the reader may see them
+	// (GET /items/{itemId}/parts)
+	ListEntryParts(w http.ResponseWriter, r *http.Request, itemId ItemId, params ListEntryPartsParams)
 	// ListValueProvenance Where an entry's AI-originated values came from
 	// (GET /items/{itemId}/provenance)
 	ListValueProvenance(w http.ResponseWriter, r *http.Request, itemId ItemId)
@@ -54247,6 +54316,161 @@ func (siw *ServerInterfaceWrapper) AddMember(w http.ResponseWriter, r *http.Requ
 	handler.ServeHTTP(w, r)
 }
 
+// ClearEntryPartOf operation middleware
+func (siw *ServerInterfaceWrapper) ClearEntryPartOf(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "itemId" -------------
+	var itemId ItemId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "itemId", r.PathValue("itemId"), &itemId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "itemId", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ClearEntryPartOfParams
+
+	headers := r.Header
+
+	// ------------- Optional header parameter "If-Match" -------------
+	if valueList, found := headers[http.CanonicalHeaderKey("If-Match")]; found {
+		var IfMatch IfMatch
+		n := len(valueList)
+		if n != 1 {
+			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "If-Match", Count: n})
+			return
+		}
+
+		err = runtime.BindStyledParameterWithOptions("simple", "If-Match", valueList[0], &IfMatch, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""})
+		if err != nil {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "If-Match", Err: err})
+			return
+		}
+
+		params.IfMatch = &IfMatch
+
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ClearEntryPartOf(w, r, itemId, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// SetEntryPartOf operation middleware
+func (siw *ServerInterfaceWrapper) SetEntryPartOf(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "itemId" -------------
+	var itemId ItemId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "itemId", r.PathValue("itemId"), &itemId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "itemId", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params SetEntryPartOfParams
+
+	headers := r.Header
+
+	// ------------- Optional header parameter "If-Match" -------------
+	if valueList, found := headers[http.CanonicalHeaderKey("If-Match")]; found {
+		var IfMatch IfMatch
+		n := len(valueList)
+		if n != 1 {
+			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "If-Match", Count: n})
+			return
+		}
+
+		err = runtime.BindStyledParameterWithOptions("simple", "If-Match", valueList[0], &IfMatch, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""})
+		if err != nil {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "If-Match", Err: err})
+			return
+		}
+
+		params.IfMatch = &IfMatch
+
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.SetEntryPartOf(w, r, itemId, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListEntryParts operation middleware
+func (siw *ServerInterfaceWrapper) ListEntryParts(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "itemId" -------------
+	var itemId ItemId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "itemId", r.PathValue("itemId"), &itemId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "itemId", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ListEntryPartsParams
+
+	// ------------- Optional query parameter "cursor" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "cursor", r.URL.Query(), &params.Cursor, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "cursor"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "cursor", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "size" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "size", r.URL.Query(), &params.Size, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "size"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "size", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListEntryParts(w, r, itemId, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // ListValueProvenance operation middleware
 func (siw *ServerInterfaceWrapper) ListValueProvenance(w http.ResponseWriter, r *http.Request) {
 
@@ -68185,6 +68409,9 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/items/{itemId}:drop", wrapper.DropItemOnColumn)
 	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/items/{itemId}/entry-type", wrapper.SetItemEntryType)
 	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/items/{itemId}/level", wrapper.ChangeEntryLevel)
+	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/items/{itemId}/part-of", wrapper.ClearEntryPartOf)
+	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/items/{itemId}/part-of", wrapper.SetEntryPartOf)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/items/{itemId}/parts", wrapper.ListEntryParts)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/link-types", wrapper.ListLinkTypes)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/link-types", wrapper.CreateLinkType)
 	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/link-types/{key}", wrapper.DeleteLinkType)

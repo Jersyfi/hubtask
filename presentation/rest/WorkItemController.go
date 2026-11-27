@@ -100,6 +100,15 @@ func workItemResponse(out usecase.Output) openapi.WorkItem {
 		below, _ := mark["below"].(int)
 		item.Hidden = &openapi.EntryHidden{Level: level, Capabilities: capabilities, Below: below}
 	}
+	// The parent in another place and the progress, where the read answered them for this reader.
+	if ref, held := out["part_of"].(usecase.Output); held {
+		item.PartOf = entryParentRefResponse(ref)
+	}
+	if progress, held := out["progress"].(map[string]any); held {
+		done, _ := progress["done"].(int)
+		total, _ := progress["total"].(int)
+		item.Progress = &openapi.EntryProgress{Done: done, Total: total}
+	}
 	// Present exactly when automatic assignment ran: the outcome of an :auto-assign call,
 	// or of a create a policy applied to. Absent means it did not run, which is a different
 	// answer from "it ran and assigned nobody".
@@ -247,4 +256,29 @@ func retentionStateResponse(value any) *openapi.RetentionState {
 		state.BlockedBy = &reason
 	}
 	return state
+}
+
+// entryParentRefResponse draws a parent in another place: an unavailable one carries nothing but
+// that it is unavailable.
+func entryParentRefResponse(ref usecase.Output) *openapi.EntryParentRef {
+	available, _ := ref["available"].(bool)
+	out := &openapi.EntryParentRef{Available: available}
+	if !available {
+		return out
+	}
+	id, collection := uuidValue(ref.String("id")), uuidValue(ref.String("collection_id"))
+	title, level := ref.String("title"), ref.String("level")
+	itemType := openapi.ItemType(ref.String("type"))
+	completed, _ := ref["is_completed"].(bool)
+	trashed, _ := ref["trashed"].(bool)
+	out.Id, out.CollectionId, out.Title, out.Level, out.Type = &id, &collection, &title, &level, &itemType
+	out.IsCompleted, out.Trashed = &completed, &trashed
+	if hub := ref.String("hub_id"); hub != "" {
+		hubID := uuidValue(hub)
+		out.HubId = &hubID
+	}
+	if status := ref.String("status"); status != "" {
+		out.Status = &status
+	}
+	return out
 }

@@ -2765,6 +2765,18 @@ class Client:
         """Move an entry to another level of the same shape"""
         return self._call("PUT", "/items/{itemId}/level", {"itemId": item_id}, None, {"If-Match": if_match}, body, "json", "application/json", "json")
 
+    def set_entry_part_of(self, item_id: str, body: dict[str, Any], *, if_match: str | None = None) -> "WorkItem":
+        """Give an entry a parent in another place"""
+        return self._call("PUT", "/items/{itemId}/part-of", {"itemId": item_id}, None, {"If-Match": if_match}, body, "json", "application/json", "json")
+
+    def clear_entry_part_of(self, item_id: str, *, if_match: str | None = None) -> "WorkItem":
+        """Remove an entry's parent in another place"""
+        return self._call("DELETE", "/items/{itemId}/part-of", {"itemId": item_id}, None, {"If-Match": if_match}, None, "none", None, "json")
+
+    def list_entry_parts(self, item_id: str, *, query: dict[str, Any] | None = None) -> "WorkItemPage":
+        """The parts of an entry in other places, as the reader may see them"""
+        return self._call("GET", "/items/{itemId}/parts", {"itemId": item_id}, query, {}, None, "none", None, "json")
+
     def list_link_types(self) -> "LinkTypeList":
         """The workspace's link types"""
         return self._call("GET", "/link-types", {}, None, {}, None, "none", None, "json")

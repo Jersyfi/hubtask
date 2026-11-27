@@ -18735,6 +18735,31 @@ type EntryOnCi struct {
 	Title     string     `json:"title"`
 }
 
+// EntryParentRef An entry's parent in another place, as the reader may see it. A parent that is not there or out of reach reads alike: `available: false` and nothing else.
+type EntryParentRef struct {
+	// Available False for a parent that is not there or out of reach - the two read alike.
+	Available    bool                `json:"available"`
+	CollectionId *openapi_types.UUID `json:"collection_id,omitempty"`
+	HubId        *openapi_types.UUID `json:"hub_id,omitempty"`
+
+	// Id Only where available.
+	Id          *openapi_types.UUID `json:"id,omitempty"`
+	IsCompleted *bool               `json:"is_completed,omitempty"`
+	Level       *string             `json:"level,omitempty"`
+	Status      *string             `json:"status,omitempty"`
+	Title       *string             `json:"title,omitempty"`
+	Trashed     *bool               `json:"trashed,omitempty"`
+
+	// Type Extensible; /meta/capabilities returns the valid values.
+	Type *ItemType `json:"type,omitempty"`
+}
+
+// EntryProgress How many of the entry's children in the tree and its parts in other places, one level down, neither archived nor trashed, are done - counting only those the reader may read. Computed at the read, never stored or synchronised. On a read of one entry and on the parts `listEntryParts` answers.
+type EntryProgress struct {
+	Done  int `json:"done"`
+	Total int `json:"total"`
+}
+
 // EntryRequester defines model for EntryRequester.
 type EntryRequester struct {
 	AccountId openapi_types.UUID `json:"account_id"`
@@ -28608,7 +28633,13 @@ type WorkItem struct {
 	// OriginJumbleId The jumble entry this item was converted out of. Provenance, set once at the conversion and never cleared; absent for an item that was never in the jumble.
 	OriginJumbleId *openapi_types.UUID `json:"origin_jumble_id,omitempty"`
 	ParentId       *openapi_types.UUID `json:"parent_id,omitempty"`
-	Path           *string             `json:"path,omitempty"`
+
+	// PartOf The parent in another place, as the reader may see it. Out of reach it carries `available: false` and nothing else - no id. Null where there is none. On a read of one entry, on the answer of `setEntryPartOf` and `clearEntryPartOf`, and on the parts `listEntryParts` answers.
+	PartOf *EntryParentRef `json:"part_of,omitempty"`
+	Path   *string         `json:"path,omitempty"`
+
+	// Progress How many of the entry's children in the tree and its parts in other places, one level down, neither archived nor trashed, are done - counting only those the reader may read. Computed at the read, never stored or synchronised. On a read of one entry and on the parts `listEntryParts` answers.
+	Progress *EntryProgress `json:"progress,omitempty"`
 
 	// RecurrenceRuleId The series this entry belongs to, and null for an entry that repeats never. It is set on the template *and* on every occurrence, so it says that a series is involved rather than which end of one this is - `recurrence_source_id` says that.
 	RecurrenceRuleId *openapi_types.UUID `json:"recurrence_rule_id,omitempty"`
@@ -28664,8 +28695,11 @@ type WorkItemCreate struct {
 	MemberIds *[]openapi_types.UUID `json:"member_ids,omitempty"`
 	Notes     *string               `json:"notes,omitempty"`
 	ParentId  *openapi_types.UUID   `json:"parent_id,omitempty"`
-	StartAt   *time.Time            `json:"start_at,omitempty"`
-	Title     string                `json:"title"`
+
+	// PartOfId A parent in another place, set in the same transaction. Not together with `parent_id` (`items.parent_has_part_of`); refused as `setEntryPartOf` refuses it.
+	PartOfId *openapi_types.UUID `json:"part_of_id,omitempty"`
+	StartAt  *time.Time          `json:"start_at,omitempty"`
+	Title    string              `json:"title"`
 
 	// Type Extensible; /meta/capabilities returns the valid values.
 	Type ItemType `json:"type"`
@@ -31211,6 +31245,29 @@ type ChangeEntryLevelParams struct {
 	IfMatch *IfMatch `json:"If-Match,omitempty"`
 }
 
+// ClearEntryPartOfParams defines parameters for ClearEntryPartOf.
+type ClearEntryPartOfParams struct {
+	// IfMatch The ETag of the state last read (optimistic locking).
+	IfMatch *IfMatch `json:"If-Match,omitempty"`
+}
+
+// SetEntryPartOfJSONBody defines parameters for SetEntryPartOf.
+type SetEntryPartOfJSONBody struct {
+	ParentId openapi_types.UUID `json:"parent_id"`
+}
+
+// SetEntryPartOfParams defines parameters for SetEntryPartOf.
+type SetEntryPartOfParams struct {
+	// IfMatch The ETag of the state last read (optimistic locking).
+	IfMatch *IfMatch `json:"If-Match,omitempty"`
+}
+
+// ListEntryPartsParams defines parameters for ListEntryParts.
+type ListEntryPartsParams struct {
+	Cursor *Cursor   `form:"cursor,omitempty" json:"cursor,omitempty"`
+	Size   *PageSize `form:"size,omitempty" json:"size,omitempty"`
+}
+
 // RemoveRecurrenceParams defines parameters for RemoveRecurrence.
 type RemoveRecurrenceParams struct {
 	// IfMatch The ETag of the state last read (optimistic locking).
@@ -33369,6 +33426,9 @@ type ChangeEntryLevelJSONRequestBody ChangeEntryLevelJSONBody
 
 // LinkEntriesJSONRequestBody defines body for LinkEntries for application/json ContentType.
 type LinkEntriesJSONRequestBody = EntryLinkCreate
+
+// SetEntryPartOfJSONRequestBody defines body for SetEntryPartOf for application/json ContentType.
+type SetEntryPartOfJSONRequestBody SetEntryPartOfJSONBody
 
 // SetRecurrenceJSONRequestBody defines body for SetRecurrence for application/json ContentType.
 type SetRecurrenceJSONRequestBody = RecurrenceInput
@@ -41252,6 +41312,38 @@ type ClientInterface interface {
 	//
 	// Puts an account on an entry's member list. Idempotent: an entry that already carries it succeeds. The account has to be able to see the entry - it has to hold a membership somewhere on the path above it - and the entry's type has to carry the MEMBERS capability, which an activity does not: an activity has one assignee and no member list.
 	AddMember(ctx context.Context, itemId ItemId, accountId AccountId, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ClearEntryPartOf Remove an entry's parent in another place
+	//
+	// Clears the entry's parent in another place. An entry without one answers unchanged. Needs WRITE_ITEMS on the entry's collection.
+	//
+	// Corresponds with DELETE /items/{itemId}/part-of (the `ClearEntryPartOf` operationId).
+	ClearEntryPartOf(ctx context.Context, itemId ItemId, params *ClearEntryPartOfParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// SetEntryPartOfWithBody Give an entry a parent in another place
+	//
+	// Sets the entry's parent in another collection. The parent ranks strictly above the entry's level (`links.part_of_level`), lives in another collection (`links.part_of_same_collection`), and the entry has no parent in its own list (`links.part_of_has_parent`) and no other parent in another place (`links.cardinality`: clear that one first). The same parent again answers the entry unchanged. A parent the caller may not read is not found, before any other check. Needs WRITE_ITEMS on the entry's collection and READ on the parent.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with PUT /items/{itemId}/part-of (the `SetEntryPartOf` operationId).
+	SetEntryPartOfWithBody(ctx context.Context, itemId ItemId, params *SetEntryPartOfParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// SetEntryPartOf Give an entry a parent in another place
+	//
+	// Sets the entry's parent in another collection. The parent ranks strictly above the entry's level (`links.part_of_level`), lives in another collection (`links.part_of_same_collection`), and the entry has no parent in its own list (`links.part_of_has_parent`) and no other parent in another place (`links.cardinality`: clear that one first). The same parent again answers the entry unchanged. A parent the caller may not read is not found, before any other check. Needs WRITE_ITEMS on the entry's collection and READ on the parent.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with PUT /items/{itemId}/part-of (the `SetEntryPartOf` operationId).
+	SetEntryPartOf(ctx context.Context, itemId ItemId, params *SetEntryPartOfParams, body SetEntryPartOfJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ListEntryParts The parts of an entry in other places, as the reader may see them
+	//
+	// The entries that name this one as their parent in another place, in their collections' order; a part answers only where the caller may read its collection. Needs READ on the entry.
+	//
+	// Corresponds with GET /items/{itemId}/parts (the `ListEntryParts` operationId).
+	ListEntryParts(ctx context.Context, itemId ItemId, params *ListEntryPartsParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// ListValueProvenance Where an entry's AI-originated values came from
 	//
@@ -60892,6 +60984,78 @@ func (c *Client) RemoveMember(ctx context.Context, itemId ItemId, accountId Acco
 // Puts an account on an entry's member list. Idempotent: an entry that already carries it succeeds. The account has to be able to see the entry - it has to hold a membership somewhere on the path above it - and the entry's type has to carry the MEMBERS capability, which an activity does not: an activity has one assignee and no member list.
 func (c *Client) AddMember(ctx context.Context, itemId ItemId, accountId AccountId, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewAddMemberRequest(c.Server, itemId, accountId)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ClearEntryPartOf Remove an entry's parent in another place
+//
+// Clears the entry's parent in another place. An entry without one answers unchanged. Needs WRITE_ITEMS on the entry's collection.
+//
+// Corresponds with DELETE /items/{itemId}/part-of (the `ClearEntryPartOf` operationId).
+func (c *Client) ClearEntryPartOf(ctx context.Context, itemId ItemId, params *ClearEntryPartOfParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewClearEntryPartOfRequest(c.Server, itemId, params)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// SetEntryPartOfWithBody Give an entry a parent in another place
+//
+// Sets the entry's parent in another collection. The parent ranks strictly above the entry's level (`links.part_of_level`), lives in another collection (`links.part_of_same_collection`), and the entry has no parent in its own list (`links.part_of_has_parent`) and no other parent in another place (`links.cardinality`: clear that one first). The same parent again answers the entry unchanged. A parent the caller may not read is not found, before any other check. Needs WRITE_ITEMS on the entry's collection and READ on the parent.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with PUT /items/{itemId}/part-of (the `SetEntryPartOf` operationId).
+func (c *Client) SetEntryPartOfWithBody(ctx context.Context, itemId ItemId, params *SetEntryPartOfParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewSetEntryPartOfRequestWithBody(c.Server, itemId, params, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// SetEntryPartOf Give an entry a parent in another place
+//
+// Sets the entry's parent in another collection. The parent ranks strictly above the entry's level (`links.part_of_level`), lives in another collection (`links.part_of_same_collection`), and the entry has no parent in its own list (`links.part_of_has_parent`) and no other parent in another place (`links.cardinality`: clear that one first). The same parent again answers the entry unchanged. A parent the caller may not read is not found, before any other check. Needs WRITE_ITEMS on the entry's collection and READ on the parent.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with PUT /items/{itemId}/part-of (the `SetEntryPartOf` operationId).
+func (c *Client) SetEntryPartOf(ctx context.Context, itemId ItemId, params *SetEntryPartOfParams, body SetEntryPartOfJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewSetEntryPartOfRequest(c.Server, itemId, params, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ListEntryParts The parts of an entry in other places, as the reader may see them
+//
+// The entries that name this one as their parent in another place, in their collections' order; a part answers only where the caller may read its collection. Needs READ on the entry.
+//
+// Corresponds with GET /items/{itemId}/parts (the `ListEntryParts` operationId).
+func (c *Client) ListEntryParts(ctx context.Context, itemId ItemId, params *ListEntryPartsParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewListEntryPartsRequest(c.Server, itemId, params)
 	if err != nil {
 		return nil, err
 	}
@@ -96306,6 +96470,190 @@ func NewAddMemberRequest(server string, itemId ItemId, accountId AccountId) (*ht
 	return req, nil
 }
 
+// NewClearEntryPartOfRequest constructs an http.Request for the ClearEntryPartOf method
+func NewClearEntryPartOfRequest(server string, itemId ItemId, params *ClearEntryPartOfParams) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "itemId", itemId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/items/%s/part-of", pathParam0)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodDelete, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+
+		if params.IfMatch != nil {
+			var headerParam0 string
+
+			headerParam0, err = runtime.StyleParamWithOptions("simple", false, "If-Match", *params.IfMatch, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return nil, err
+			}
+
+			req.Header.Set("If-Match", headerParam0)
+		}
+
+	}
+
+	return req, nil
+}
+
+// NewSetEntryPartOfRequest calls the generic SetEntryPartOf builder with application/json body
+func NewSetEntryPartOfRequest(server string, itemId ItemId, params *SetEntryPartOfParams, body SetEntryPartOfJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := json.Marshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewSetEntryPartOfRequestWithBody(server, itemId, params, "application/json", bodyReader)
+}
+
+// NewSetEntryPartOfRequestWithBody constructs an http.Request for the SetEntryPartOf method, with any body, and a specified content type
+func NewSetEntryPartOfRequestWithBody(server string, itemId ItemId, params *SetEntryPartOfParams, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "itemId", itemId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/items/%s/part-of", pathParam0)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPut, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	if params != nil {
+
+		if params.IfMatch != nil {
+			var headerParam0 string
+
+			headerParam0, err = runtime.StyleParamWithOptions("simple", false, "If-Match", *params.IfMatch, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return nil, err
+			}
+
+			req.Header.Set("If-Match", headerParam0)
+		}
+
+	}
+
+	return req, nil
+}
+
+// NewListEntryPartsRequest constructs an http.Request for the ListEntryParts method
+func NewListEntryPartsRequest(server string, itemId ItemId, params *ListEntryPartsParams) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "itemId", itemId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/items/%s/parts", pathParam0)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if params.Cursor != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "cursor", *params.Cursor, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Size != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "size", *params.Size, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
 // NewListValueProvenanceRequest constructs an http.Request for the ListValueProvenance method
 func NewListValueProvenanceRequest(server string, itemId ItemId) (*http.Request, error) {
 	var err error
@@ -122591,6 +122939,42 @@ type ClientWithResponsesInterface interface {
 	//
 	// Returns a wrapper object for the known response body format(s).
 	AddMemberWithResponse(ctx context.Context, itemId ItemId, accountId AccountId, reqEditors ...RequestEditorFn) (*AddMemberResult, error)
+
+	// ClearEntryPartOfWithResponse Remove an entry's parent in another place
+	//
+	// Clears the entry's parent in another place. An entry without one answers unchanged. Needs WRITE_ITEMS on the entry's collection.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with DELETE /items/{itemId}/part-of (the `ClearEntryPartOf` operationId).
+	ClearEntryPartOfWithResponse(ctx context.Context, itemId ItemId, params *ClearEntryPartOfParams, reqEditors ...RequestEditorFn) (*ClearEntryPartOfResult, error)
+
+	// SetEntryPartOfWithBodyWithResponse Give an entry a parent in another place
+	//
+	// Sets the entry's parent in another collection. The parent ranks strictly above the entry's level (`links.part_of_level`), lives in another collection (`links.part_of_same_collection`), and the entry has no parent in its own list (`links.part_of_has_parent`) and no other parent in another place (`links.cardinality`: clear that one first). The same parent again answers the entry unchanged. A parent the caller may not read is not found, before any other check. Needs WRITE_ITEMS on the entry's collection and READ on the parent.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PUT /items/{itemId}/part-of (the `SetEntryPartOf` operationId).
+	SetEntryPartOfWithBodyWithResponse(ctx context.Context, itemId ItemId, params *SetEntryPartOfParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*SetEntryPartOfResult, error)
+
+	// SetEntryPartOfWithResponse Give an entry a parent in another place
+	//
+	// Sets the entry's parent in another collection. The parent ranks strictly above the entry's level (`links.part_of_level`), lives in another collection (`links.part_of_same_collection`), and the entry has no parent in its own list (`links.part_of_has_parent`) and no other parent in another place (`links.cardinality`: clear that one first). The same parent again answers the entry unchanged. A parent the caller may not read is not found, before any other check. Needs WRITE_ITEMS on the entry's collection and READ on the parent.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PUT /items/{itemId}/part-of (the `SetEntryPartOf` operationId).
+	SetEntryPartOfWithResponse(ctx context.Context, itemId ItemId, params *SetEntryPartOfParams, body SetEntryPartOfJSONRequestBody, reqEditors ...RequestEditorFn) (*SetEntryPartOfResult, error)
+
+	// ListEntryPartsWithResponse The parts of an entry in other places, as the reader may see them
+	//
+	// The entries that name this one as their parent in another place, in their collections' order; a part answers only where the caller may read its collection. Needs READ on the entry.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /items/{itemId}/parts (the `ListEntryParts` operationId).
+	ListEntryPartsWithResponse(ctx context.Context, itemId ItemId, params *ListEntryPartsParams, reqEditors ...RequestEditorFn) (*ListEntryPartsResult, error)
 
 	// ListValueProvenanceWithResponse Where an entry's AI-originated values came from
 	//
@@ -153240,6 +153624,150 @@ func (r AddMemberResult) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r AddMemberResult) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type ClearEntryPartOfResult struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *WorkItem
+	// ApplicationproblemJSON4XX the response for an HTTP 4XX `application/problem+json` response
+	ApplicationproblemJSON4XX *Problem
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r ClearEntryPartOfResult) GetJSON200() *WorkItem {
+	return r.JSON200
+}
+
+// GetApplicationproblemJSON4XX returns the response for an HTTP 4XX `application/problem+json` response
+func (r ClearEntryPartOfResult) GetApplicationproblemJSON4XX() *Problem {
+	return r.ApplicationproblemJSON4XX
+}
+
+// GetBody returns the raw response body bytes
+func (r ClearEntryPartOfResult) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ClearEntryPartOfResult) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ClearEntryPartOfResult) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ClearEntryPartOfResult) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type SetEntryPartOfResult struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *WorkItem
+	// ApplicationproblemJSON4XX the response for an HTTP 4XX `application/problem+json` response
+	ApplicationproblemJSON4XX *Problem
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r SetEntryPartOfResult) GetJSON200() *WorkItem {
+	return r.JSON200
+}
+
+// GetApplicationproblemJSON4XX returns the response for an HTTP 4XX `application/problem+json` response
+func (r SetEntryPartOfResult) GetApplicationproblemJSON4XX() *Problem {
+	return r.ApplicationproblemJSON4XX
+}
+
+// GetBody returns the raw response body bytes
+func (r SetEntryPartOfResult) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r SetEntryPartOfResult) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r SetEntryPartOfResult) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r SetEntryPartOfResult) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type ListEntryPartsResult struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *WorkItemPage
+	// ApplicationproblemJSON4XX the response for an HTTP 4XX `application/problem+json` response
+	ApplicationproblemJSON4XX *Problem
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r ListEntryPartsResult) GetJSON200() *WorkItemPage {
+	return r.JSON200
+}
+
+// GetApplicationproblemJSON4XX returns the response for an HTTP 4XX `application/problem+json` response
+func (r ListEntryPartsResult) GetApplicationproblemJSON4XX() *Problem {
+	return r.ApplicationproblemJSON4XX
+}
+
+// GetBody returns the raw response body bytes
+func (r ListEntryPartsResult) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ListEntryPartsResult) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ListEntryPartsResult) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ListEntryPartsResult) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -184918,6 +185446,66 @@ func (c *ClientWithResponses) AddMemberWithResponse(ctx context.Context, itemId 
 	return ParseAddMemberResult(rsp)
 }
 
+// ClearEntryPartOfWithResponse Remove an entry's parent in another place
+//
+// Clears the entry's parent in another place. An entry without one answers unchanged. Needs WRITE_ITEMS on the entry's collection.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with DELETE /items/{itemId}/part-of (the `ClearEntryPartOf` operationId).
+func (c *ClientWithResponses) ClearEntryPartOfWithResponse(ctx context.Context, itemId ItemId, params *ClearEntryPartOfParams, reqEditors ...RequestEditorFn) (*ClearEntryPartOfResult, error) {
+	rsp, err := c.ClearEntryPartOf(ctx, itemId, params, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseClearEntryPartOfResult(rsp)
+}
+
+// SetEntryPartOfWithBodyWithResponse Give an entry a parent in another place
+//
+// Sets the entry's parent in another collection. The parent ranks strictly above the entry's level (`links.part_of_level`), lives in another collection (`links.part_of_same_collection`), and the entry has no parent in its own list (`links.part_of_has_parent`) and no other parent in another place (`links.cardinality`: clear that one first). The same parent again answers the entry unchanged. A parent the caller may not read is not found, before any other check. Needs WRITE_ITEMS on the entry's collection and READ on the parent.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PUT /items/{itemId}/part-of (the `SetEntryPartOf` operationId).
+func (c *ClientWithResponses) SetEntryPartOfWithBodyWithResponse(ctx context.Context, itemId ItemId, params *SetEntryPartOfParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*SetEntryPartOfResult, error) {
+	rsp, err := c.SetEntryPartOfWithBody(ctx, itemId, params, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseSetEntryPartOfResult(rsp)
+}
+
+// SetEntryPartOfWithResponse Give an entry a parent in another place
+//
+// Sets the entry's parent in another collection. The parent ranks strictly above the entry's level (`links.part_of_level`), lives in another collection (`links.part_of_same_collection`), and the entry has no parent in its own list (`links.part_of_has_parent`) and no other parent in another place (`links.cardinality`: clear that one first). The same parent again answers the entry unchanged. A parent the caller may not read is not found, before any other check. Needs WRITE_ITEMS on the entry's collection and READ on the parent.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PUT /items/{itemId}/part-of (the `SetEntryPartOf` operationId).
+func (c *ClientWithResponses) SetEntryPartOfWithResponse(ctx context.Context, itemId ItemId, params *SetEntryPartOfParams, body SetEntryPartOfJSONRequestBody, reqEditors ...RequestEditorFn) (*SetEntryPartOfResult, error) {
+	rsp, err := c.SetEntryPartOf(ctx, itemId, params, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseSetEntryPartOfResult(rsp)
+}
+
+// ListEntryPartsWithResponse The parts of an entry in other places, as the reader may see them
+//
+// The entries that name this one as their parent in another place, in their collections' order; a part answers only where the caller may read its collection. Needs READ on the entry.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /items/{itemId}/parts (the `ListEntryParts` operationId).
+func (c *ClientWithResponses) ListEntryPartsWithResponse(ctx context.Context, itemId ItemId, params *ListEntryPartsParams, reqEditors ...RequestEditorFn) (*ListEntryPartsResult, error) {
+	rsp, err := c.ListEntryParts(ctx, itemId, params, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseListEntryPartsResult(rsp)
+}
+
 // ListValueProvenanceWithResponse Where an entry's AI-originated values came from
 //
 // Per acceptance, the names of the fields it wrote, the suggestion, the model and prompt version, and who accepted it when - kept beyond the suggestion and in the archive. Never a value. Whoever may read the entry reads it.
@@ -211843,6 +212431,105 @@ func ParseAddMemberResult(rsp *http.Response) (*AddMemberResult, error) {
 	switch {
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
 		var dest ItemMembers
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode/100 == 4:
+		var dest Problem
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON4XX = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseClearEntryPartOfResult parses an HTTP response from a ClearEntryPartOfWithResponse call
+func ParseClearEntryPartOfResult(rsp *http.Response) (*ClearEntryPartOfResult, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ClearEntryPartOfResult{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest WorkItem
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode/100 == 4:
+		var dest Problem
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON4XX = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseSetEntryPartOfResult parses an HTTP response from a SetEntryPartOfWithResponse call
+func ParseSetEntryPartOfResult(rsp *http.Response) (*SetEntryPartOfResult, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &SetEntryPartOfResult{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest WorkItem
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode/100 == 4:
+		var dest Problem
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON4XX = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseListEntryPartsResult parses an HTTP response from a ListEntryPartsWithResponse call
+func ParseListEntryPartsResult(rsp *http.Response) (*ListEntryPartsResult, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ListEntryPartsResult{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest WorkItemPage
 		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}

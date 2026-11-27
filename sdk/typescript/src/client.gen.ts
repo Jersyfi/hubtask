@@ -3482,6 +3482,21 @@ export class HubtaskClient {
     return this.call("PUT", "/items/{itemId}/level", { "itemId": itemId }, undefined, { "If-Match": options.ifMatch }, body, "json", "application/json", "json", options.signal);
   }
 
+  /** Give an entry a parent in another place */
+  setEntryPartOf(itemId: string, body: NonNullable<operations["setEntryPartOf"]['requestBody']>['content']["application/json"], options: CallOptions & { readonly ifMatch?: string } = {}): Promise<operations["setEntryPartOf"]['responses'][200]['content']["application/json"]> {
+    return this.call("PUT", "/items/{itemId}/part-of", { "itemId": itemId }, undefined, { "If-Match": options.ifMatch }, body, "json", "application/json", "json", options.signal);
+  }
+
+  /** Remove an entry's parent in another place */
+  clearEntryPartOf(itemId: string, options: CallOptions & { readonly ifMatch?: string } = {}): Promise<operations["clearEntryPartOf"]['responses'][200]['content']["application/json"]> {
+    return this.call("DELETE", "/items/{itemId}/part-of", { "itemId": itemId }, undefined, { "If-Match": options.ifMatch }, undefined, "none", undefined, "json", options.signal);
+  }
+
+  /** The parts of an entry in other places, as the reader may see them */
+  listEntryParts(itemId: string, options: CallOptions & { readonly query?: NonNullable<operations["listEntryParts"]['parameters']['query']> } = {}): Promise<operations["listEntryParts"]['responses'][200]['content']["application/json"]> {
+    return this.call("GET", "/items/{itemId}/parts", { "itemId": itemId }, options.query, {  }, undefined, "none", undefined, "json", options.signal);
+  }
+
   /** The workspace's link types */
   listLinkTypes(options: CallOptions = {}): Promise<operations["listLinkTypes"]['responses'][200]['content']["application/json"]> {
     return this.call("GET", "/link-types", {  }, undefined, {  }, undefined, "none", undefined, "json", options.signal);

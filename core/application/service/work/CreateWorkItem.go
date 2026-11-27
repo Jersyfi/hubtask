@@ -6,6 +6,7 @@ package work
 import (
 	"context"
 	"errors"
+	"maps"
 	"slices"
 	"sort"
 	"strconv"
@@ -72,8 +73,10 @@ type CreateWorkItemCommand struct {
 	// parent is in, and making a client repeat it is making it possible to contradict.
 	CollectionID shared.ID
 	ParentID     shared.ID
-	Title        string
-	Notes        string
+	// PartOfID is a parent in another place, set in the same transaction; never with ParentID.
+	PartOfID shared.ID
+	Title    string
+	Notes    string
 	// Amount is how much of it, empty for none: only where the collection's structure in force
 	// carries AMOUNT for the type (ensureAmountOffered).
 	Amount string
@@ -165,6 +168,9 @@ type CreateWorkItem struct {
 	Clock      clock.Clock
 	IDs        clock.IDGenerator
 	HLC        clock.HLCSource
+	// PartOf judges and writes a parent in another place the create names (part_of_id), as
+	// setEntryPartOf does.
+	PartOf PartOfWriter
 	// AutoAssign is the machinery behind :auto-assign, reused whole: the create path is
 	// its second caller - the policy that applies itself to what a collection creates, and the
 	// explicit `auto_assign` ask - and its Assignment writer is also how an explicit assignee is
@@ -246,6 +252,10 @@ func (h CreateWorkItem) Execute(
 	if err := h.Gate.levelReleased(ctx, cmd.Level); err != nil {
 		return domain.WorkItem{}, nil, err
 	}
+	partOf, err := h.partOfOf(ctx, actor, cmd)
+	if err != nil {
+		return domain.WorkItem{}, nil, err
+	}
 
 	// Whose the new entry has to be. A role narrowed to what is assigned to it creates on itself,
 	// or the entry would be out of its reach the moment it existed - which is what keeps "assigned
@@ -316,6 +326,11 @@ func (h CreateWorkItem) Execute(
 			done.Version = item.Version + 1
 			item = done
 		}
+		if partOf != nil {
+			if item, err = h.placePartOf(ctx, collection, item, partOf.parent, now); err != nil {
+				return err
+			}
+		}
 
 		// One snapshot, two recipients - the event outwards as a public contract, the change log
 		// to synchronising clients (offline-sync.md §10). They describe the same state, and
@@ -329,7 +344,12 @@ func (h CreateWorkItem) Execute(
 		if err := h.Events.Append(ctx, announcement); err != nil {
 			return err
 		}
-		if err := h.recordChange(ctx, item, actor, announcement.Payload); err != nil {
+		snapshot := announcement.Payload
+		if partOf != nil {
+			snapshot = maps.Clone(snapshot)
+			snapshot[PartOfCollectionKey] = partOf.collection.String()
+		}
+		if err := h.recordChange(ctx, item, actor, snapshot); err != nil {
 			return err
 		}
 		if err := h.recordAudit(ctx, item, actor, now); err != nil {
@@ -908,6 +928,66 @@ func (h CreateWorkItem) recordChange(
 	})
 }
 
+// namedPartOf is the parent in another place a create names, read and judged readable before the
+// transaction.
+type namedPartOf struct {
+	parent     domain.WorkItem
+	collection shared.ID
+}
+
+// partOfOf reads the parent in another place the create names, nil where it names none: never
+// with a tree parent, readable or not found, not in the trash, and only once the release is
+// complete.
+func (h CreateWorkItem) partOfOf(ctx context.Context, actor appshared.ActorContext, cmd CreateWorkItemCommand) (*namedPartOf, error) {
+	if cmd.PartOfID.IsZero() {
+		return nil, nil
+	}
+	if !cmd.ParentID.IsZero() {
+		return nil, shared.ErrConflict.WithDetail("items.parent_has_part_of").
+			WithFields(shared.FieldError{Path: "/part_of_id", Code: "items.parent_has_part_of"})
+	}
+	if h.PartOf.Parts == nil || h.PartOf.Permits == nil {
+		return nil, shared.ErrInternal.WithCause(errors.New("a parent in another place is not wired"))
+	}
+	parent, collection, err := h.PartOf.readableParent(ctx, actor, cmd.PartOfID)
+	if err != nil {
+		return nil, err
+	}
+	if parent.DeletedAt != nil {
+		return nil, shared.ErrConflict.WithDetail("items.parent_trashed").
+			WithFields(shared.FieldError{Path: "/part_of_id", Code: "items.parent_trashed"})
+	}
+	if err := h.PartOf.Gate.Release.requireRelease(ctx); err != nil {
+		return nil, err
+	}
+	return &namedPartOf{parent: parent, collection: collection.ID}, nil
+}
+
+// placePartOf judges the parent against the new entry (D-10) and writes it, in the create's
+// transaction; the entry answers its version after the write.
+func (h CreateWorkItem) placePartOf(
+	ctx context.Context, collection domain.Container, item, parent domain.WorkItem, now time.Time,
+) (domain.WorkItem, error) {
+	chain, ended, err := h.PartOf.Parts.Chain(ctx, parent.ID)
+	if err != nil {
+		return domain.WorkItem{}, err
+	}
+	hierarchy, err := Ladders{Profiles: h.Profiles, Structure: h.Gate.Structure}.For(ctx, collection)
+	if err != nil {
+		return domain.WorkItem{}, err
+	}
+	if err := hierarchy.PartOfAllowed(item, parent, chain, ended); err != nil {
+		return domain.WorkItem{}, err
+	}
+	next := item
+	next.PartOf, next.UpdatedAt = parent.ID, now
+	if err := h.PartOf.Parts.SetPartOf(ctx, next, item.Version); err != nil {
+		return domain.WorkItem{}, err
+	}
+	next.Version = item.Version + 1
+	return next, nil
+}
+
 // recordAudit writes the evidence, inside the same transaction as the change (test AT-5).
 //
 // The title is user content, so it is recorded as a fingerprint rather than as itself (rule 10,
@@ -1135,6 +1215,11 @@ func (h CreateWorkItem) Descriptor() usecase.Descriptor {
 					"AMOUNT for the type; elsewhere it is refused rather than ignored.",
 			},
 			{
+				Name: "part_of_id", Kind: usecase.KindID,
+				Description: "A parent in another collection, set in the same transaction. Not " +
+					"together with parent_id; refused as setEntryPartOf refuses it.",
+			},
+			{
 				Name: "level", Kind: usecase.KindString,
 				Description: "The key of a level of the collection's ladder, of the shape type names. " +
 					"Omitted: under a parent the first level the ladder allows there for that shape, " +
@@ -1274,6 +1359,10 @@ func (h CreateWorkItem) invoke(
 	if err != nil {
 		return nil, err
 	}
+	partOfID, err := in.ID("part_of_id")
+	if err != nil {
+		return nil, err
+	}
 	assigneeID, err := in.ID("assignee_id")
 	if err != nil {
 		return nil, err
@@ -1304,6 +1393,7 @@ func (h CreateWorkItem) invoke(
 		Type:            domain.ItemType(in.String("type")),
 		CollectionID:    collectionID,
 		ParentID:        parentID,
+		PartOfID:        partOfID,
 		Title:           in.String("title"),
 		Notes:           in.String("notes"),
 		Amount:          in.String("amount"),
