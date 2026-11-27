@@ -284,11 +284,11 @@ func TestEveryForbiddenPlacementIsRefusedAgainstTheDatabase(t *testing.T) {
 		wantDetail string
 	}{
 		{
-			name: "a work package in a work package",
+			name: "a work package in a work package, whose level does not nest (L-5)",
 			input: usecase.Input{
 				"type": "WORK_PACKAGE", "parent_id": pkg.String("id"), "title": "Dairy",
 			},
-			wantDetail: "items.parent_type_invalid",
+			wantDetail: "items.nesting_too_deep",
 		},
 		{
 			name: "a work package with no parent",
