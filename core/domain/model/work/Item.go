@@ -632,6 +632,11 @@ const (
 	// FieldCalendarUID is the address a calendar client knows the entry by. Not something an
 	// update may set - it is written once by the create - but a field the projections spell.
 	FieldCalendarUID = "calendar_uid"
+	// FieldLevel is the level the entry stands on: set by a create, changed online by a change of
+	// level (contract.md §16), never merged from a device's value.
+	FieldLevel = "level"
+	// FieldPartOfID is the entry's parent in another place: written online only, never by a push.
+	FieldPartOfID = "part_of_id"
 	// FieldCollectionID is not something an update may set - an item changes collection by being
 	// moved - but it is a field that moves, and the records of a move name it.
 	FieldCollectionID = "collection_id"

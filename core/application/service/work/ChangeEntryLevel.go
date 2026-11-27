@@ -170,7 +170,7 @@ func (h ChangeEntryLevel) write(
 	next.Version = current.Version + 1
 	from, to := current.EffectiveLevel(), next.EffectiveLevel()
 	announcement, err := event.NewItemUpdated(h.IDs.NewID(), next,
-		[]domain.FieldChange{{Field: "level", From: from, To: to}},
+		[]domain.FieldChange{{Field: domain.FieldLevel, From: from, To: to}},
 		event.Actor{Kind: actor.Kind, ID: actor.AccountID}, now, event.Cause{})
 	if err != nil {
 		return domain.WorkItem{}, err
@@ -181,7 +181,7 @@ func (h ChangeEntryLevel) write(
 	if err := h.Changes.Record(ctx, changelog.Change{
 		TenantID: actor.TenantID, Entity: "item", EntityID: next.ID, Op: changelog.Upsert,
 		ContainerID: next.CollectionID, ActorID: actor.AccountID, HLC: h.HLC.Next(),
-		Field: "level", Payload: map[string]any{"level": to},
+		Field: domain.FieldLevel, Payload: map[string]any{domain.FieldLevel: to},
 	}); err != nil {
 		return domain.WorkItem{}, err
 	}
