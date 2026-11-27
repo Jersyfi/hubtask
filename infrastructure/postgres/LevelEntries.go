@@ -80,6 +80,35 @@ func (r ItemRepository) LevelLinksInCollection(
 	return links, nil
 }
 
+// LevelRunInCollection answers the longest run on the landing levels that holds a moving entry.
+func (r ItemRepository) LevelRunInCollection(
+	ctx context.Context, collectionID shared.ID, shape work.ItemType, landing, moving []string,
+) (int, error) {
+	queries, err := queriesFrom(ctx)
+	if err != nil {
+		return 0, err
+	}
+	collection, err := uuidOf(collectionID)
+	if err != nil {
+		return 0, err
+	}
+	stored := func(levels []string) []string {
+		out := make([]string, 0, len(levels))
+		for _, level := range levels {
+			out = append(out, work.StoredLevel(level))
+		}
+		return out
+	}
+	run, err := queries.LevelRunInCollection(ctx, sqlc.LevelRunInCollectionParams{
+		CollectionID: collection, Shape: sqlc.ItemType(shape), Landing: stored(landing), Moving: stored(moving),
+	})
+	if err != nil {
+		return 0, shared.ErrUnavailable.WithDetail("postgres.query_failed").
+			WithCause(fmt.Errorf("reading the runs of a level in %s: %w", collectionID, err))
+	}
+	return int(run), nil
+}
+
 // MoveLevelEntries moves one batch of a level's live entries in the collection to another level.
 func (r ItemRepository) MoveLevelEntries(
 	ctx context.Context, collectionID shared.ID, shape work.ItemType, from, to string, limit int, at time.Time,

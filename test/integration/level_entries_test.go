@@ -49,7 +49,7 @@ func seedLadderChangeFixture(ctx context.Context, t *testing.T) ladderChangeFixt
 	return f
 }
 
-// The repository test and the cross-tenant negative test for LevelEntries: B's counts, links and
+// The repository test and the cross-tenant negative test for LevelEntries: B's counts, links, run and
 // move against the database; tenant A, naming B's collection, counts nothing, reads no link and
 // moves nothing.
 func TestLevelEntriesAnswerOnlyTheCallersEntries(t *testing.T) {
@@ -64,6 +64,9 @@ func TestLevelEntriesAnswerOnlyTheCallersEntries(t *testing.T) {
 		if links, err := repo.LevelLinksInCollection(ctx, f.collection, domain.ItemTask, f.epic); err != nil ||
 			len(links.Children)+len(links.Parents)+len(links.PartOf)+len(links.Parts) != 0 || links.Standalone {
 			t.Errorf("LevelLinksInCollection: A read B's links: %+v %v", links, err)
+		}
+		if run, err := repo.LevelRunInCollection(ctx, f.collection, domain.ItemTask, []string{"task", f.epic}, []string{f.epic}); err != nil || run != 0 {
+			t.Errorf("LevelRunInCollection: A read B's run: %d %v", run, err)
 		}
 		if moved, err := repo.MoveLevelEntries(ctx, f.collection, domain.ItemTask, f.epic, "task", 500, time.Now().UTC()); err != nil || len(moved) != 0 {
 			t.Errorf("MoveLevelEntries: A moved B's entries: %v %v", moved, err)
@@ -91,6 +94,11 @@ func TestLevelEntriesAnswerOnlyTheCallersEntries(t *testing.T) {
 		}
 		if len(links.Children) != 1 || links.Children[0] != "task" || len(links.Parents) != 0 || !links.Standalone {
 			t.Errorf("LevelLinksInCollection: %+v", links)
+		}
+		// The epic with its task below is a run of two once the epics are tasks; the task of its
+		// own holds no epic and is not counted.
+		if run, err := repo.LevelRunInCollection(ctx, f.collection, domain.ItemTask, []string{"task", f.epic}, []string{f.epic}); err != nil || run != 2 {
+			t.Errorf("LevelRunInCollection: %d %v, want 2", run, err)
 		}
 		first, err := repo.MoveLevelEntries(ctx, f.collection, domain.ItemTask, f.epic, "task", 1, time.Now().UTC())
 		if err != nil {

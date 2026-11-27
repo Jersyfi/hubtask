@@ -1763,6 +1763,46 @@ func (q *Queries) LevelLinksInCollection(ctx context.Context, arg LevelLinksInCo
 	return items, nil
 }
 
+const levelRunInCollection = `-- name: LevelRunInCollection :one
+WITH RECURSIVE landing AS (
+  SELECT wi.id, wi.parent_id, coalesce(wi.level, '') = ANY($1::text[]) AS moved
+  FROM work_item wi
+  WHERE wi.tenant_id = current_tenant_id() AND wi.collection_id = $2::uuid
+    AND wi.type = $3::item_type AND coalesce(wi.level, '') = ANY($4::text[])
+    AND wi.deleted_at IS NULL
+), run (id, length, moved) AS (
+  SELECT l.id, 1, l.moved FROM landing l
+  WHERE NOT EXISTS (SELECT 1 FROM landing p WHERE p.id = l.parent_id)
+  UNION ALL
+  SELECT l.id, r.length + 1, r.moved OR l.moved
+  FROM run r JOIN landing l ON l.parent_id = r.id
+)
+SELECT coalesce(max(length) FILTER (WHERE moved), 0)::int AS run FROM run
+`
+
+type LevelRunInCollectionParams struct {
+	Moving       []string
+	CollectionID pgtype.UUID
+	Shape        ItemType
+	Landing      []string
+}
+
+// L-5 for Move to of L-8: the longest chain of live entries of one shape in one collection, parent
+// to child, that stands on the target level once the change moved them (stored levels in landing),
+// counting only chains that hold a moved entry (stored levels in moving). The walk starts at each
+// chain's top and is at most twelve steps deep (L-3).
+func (q *Queries) LevelRunInCollection(ctx context.Context, arg LevelRunInCollectionParams) (int32, error) {
+	row := q.db.QueryRow(ctx, levelRunInCollection,
+		arg.Moving,
+		arg.CollectionID,
+		arg.Shape,
+		arg.Landing,
+	)
+	var run int32
+	err := row.Scan(&run)
+	return run, err
+}
+
 const listCollectionsInOrder = `-- name: ListCollectionsInOrder :many
 SELECT
   c.id, c.tenant_id, c.type, c.parent_id, c.name, c.description, c.icon, c.color_token, c.order_key,

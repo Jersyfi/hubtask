@@ -37674,7 +37674,8 @@ components:
             level of the new ladder to move them to; a level not named is hidden. Hidden entries
             stay where they are, stored and marked, and come back when the level is put back.
             Moved entries take the named level, which must be of the same shape, allow the levels
-            of their children and parents and keep the rank against their parents in other places
+            of their children and parents, nest as often as a run of its entries does once they
+            moved, and keep the rank against their parents in other places
             and their parts; otherwise the change is refused with `levels.move_refuses_children`
             or `links.part_of_level` and writes nothing. A key that names no level the change
             leaves out, or a target outside the new ladder, is refused with `levels.unknown`. For

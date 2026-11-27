@@ -286,7 +286,8 @@ func levelRefusal(code, path, level string) error {
 
 // MoveLevel judges Move to of L-8 on the new ladder: the entries of level from, of shape, take
 // level to. The target is of the same shape, allows every child's level, stands under every
-// parent's and alone where one stands alone, and keeps the rank both ways; otherwise
+// parent's and alone where one stands alone, nests as deep as the longest run of entries on it
+// afterwards (L-5), and keeps the rank both ways; otherwise
 // levels.move_refuses_children (the choice is Hide) or links.part_of_level. moved maps the other
 // levels this change moves in the same collection, so a link is judged where it lands; a link to
 // a level the new ladder hides is not judged - it stays hidden itself.
@@ -298,6 +299,9 @@ func (h Hierarchy) MoveLevel(from, to string, shape work.ItemType, links work.Le
 	}
 	refused := levelRefusal("levels.move_refuses_children", path, to)
 	if rung.Type != shape || (links.Standalone && !rung.Standalone) {
+		return refused
+	}
+	if links.Run-1 > rung.Nests {
 		return refused
 	}
 	landed := func(level string) string {

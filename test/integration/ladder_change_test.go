@@ -394,3 +394,38 @@ func TestEntriesMovedOntoTheBoardsLevelArePlacedAlikeInlineAndByTheJob(t *testin
 		}
 	}
 }
+
+// L-5 through the whole run: a task below the epic's task makes a run of three once the epic is a
+// task - refused where the task nests once, though each link alone allows it, and moved where it
+// nests twice.
+func TestMoveToHoldsTheTargetsNestingThroughARunOfThree(t *testing.T) {
+	ctx := context.Background()
+	f := seedLadderChangeFixture(ctx, t)
+	registry, _ := ladderChangeCatalogue(ctx, t, 0, 0)
+	under := readEntry(ctx, t, tenantB, f.taskUnderA)
+	deepest := taskIn(tenantB, authorB, f.collection, freshID(t), freshName(t), "a0")
+	deepest.ParentID, deepest.Path, deepest.Depth = under.ID, under.ChildPath(deepest.ID), 3
+	if err := write(ctx, t, tenantB, func(ctx context.Context) error {
+		_, err := itemRepo().Insert(ctx, deepest)
+		return err
+	}); err != nil {
+		t.Fatalf("seeding the third task: %v", err)
+	}
+
+	answer := overRESTAs(ctx, t, registry, structureActor(tenantB, authorB), http.MethodPatch,
+		f.structurePath(), withoutTheEpic(1, `{"`+f.epic+`":"task"}`))
+	if answer.Code != http.StatusUnprocessableEntity || !strings.Contains(answer.Body.String(), "levels.move_refuses_children") {
+		t.Fatalf("a run of three where the task nests once answered %d: %s", answer.Code, answer.Body)
+	}
+	if got := f.levelOf(ctx, t, f.epicA); got != f.epic {
+		t.Errorf("the refused change moved the epic to %q", got)
+	}
+	answer = overRESTAs(ctx, t, registry, structureActor(tenantB, authorB), http.MethodPatch,
+		f.structurePath(), withoutTheEpic(2, `{"`+f.epic+`":"task"}`))
+	if answer.Code != http.StatusOK {
+		t.Fatalf("a run of three where the task nests twice answered %d: %s", answer.Code, answer.Body)
+	}
+	if got := f.levelOf(ctx, t, f.epicA); got != "task" {
+		t.Errorf("the epic stands on %q, want the task", got)
+	}
+}

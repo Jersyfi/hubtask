@@ -166,6 +166,15 @@ func (a ApplyLadderChange) plan(
 			if err != nil {
 				return plan, err
 			}
+			landing, landed := []string{to}, []string{}
+			for level, target := range moves {
+				if target == to {
+					landing, landed = append(landing, level), append(landed, level)
+				}
+			}
+			if links.Run, err = a.Levels.LevelRunInCollection(ctx, step.collection, rung.Type, landing, landed); err != nil {
+				return plan, err
+			}
 			if err := after.MoveLevel(rung.Key, to, rung.Type, links, moves); err != nil {
 				return plan, err
 			}

@@ -1044,6 +1044,26 @@ UNION
 SELECT 'PART'::text, c.type, coalesce(c.level, '')::text
 FROM moved m JOIN work_item c ON c.tenant_id = current_tenant_id() AND c.part_of_id = m.id AND c.deleted_at IS NULL;
 
+-- name: LevelRunInCollection :one
+-- L-5 for Move to of L-8: the longest chain of live entries of one shape in one collection, parent
+-- to child, that stands on the target level once the change moved them (stored levels in landing),
+-- counting only chains that hold a moved entry (stored levels in moving). The walk starts at each
+-- chain's top and is at most twelve steps deep (L-3).
+WITH RECURSIVE landing AS (
+  SELECT wi.id, wi.parent_id, coalesce(wi.level, '') = ANY(sqlc.arg('moving')::text[]) AS moved
+  FROM work_item wi
+  WHERE wi.tenant_id = current_tenant_id() AND wi.collection_id = sqlc.arg('collection_id')::uuid
+    AND wi.type = sqlc.arg('shape')::item_type AND coalesce(wi.level, '') = ANY(sqlc.arg('landing')::text[])
+    AND wi.deleted_at IS NULL
+), run (id, length, moved) AS (
+  SELECT l.id, 1, l.moved FROM landing l
+  WHERE NOT EXISTS (SELECT 1 FROM landing p WHERE p.id = l.parent_id)
+  UNION ALL
+  SELECT l.id, r.length + 1, r.moved OR l.moved
+  FROM run r JOIN landing l ON l.parent_id = r.id
+)
+SELECT coalesce(max(length) FILTER (WHERE moved), 0)::int AS run FROM run;
+
 -- name: MoveLevelEntries :many
 -- Move to of L-8, one batch: at most batch_size live entries of one level in one collection take
 -- another level of their shape (null is the shape's system level). What a batch moved no longer

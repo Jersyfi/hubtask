@@ -11,4 +11,7 @@ type LevelLinks struct {
 	Standalone bool
 	// PartOf are the levels of their parents in other places, Parts of the parts naming them.
 	PartOf, Parts []string
+	// Run is the longest chain of entries, parent to child, that stands on the target level once
+	// the change moved them, counting only chains that hold a moved entry (L-5); zero is unread.
+	Run int
 }

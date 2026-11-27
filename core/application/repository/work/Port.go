@@ -546,6 +546,9 @@ type LevelEntries interface {
 	CountLevelInCollection(ctx context.Context, collectionID shared.ID) ([]LevelCount, error)
 	// LevelLinksInCollection answers what the live entries of level, of shape, are linked to.
 	LevelLinksInCollection(ctx context.Context, collectionID shared.ID, shape work.ItemType, level string) (work.LevelLinks, error)
+	// LevelRunInCollection answers the longest chain of live entries of shape, parent to child,
+	// standing on one of the landing levels, among the chains holding an entry of a moving level.
+	LevelRunInCollection(ctx context.Context, collectionID shared.ID, shape work.ItemType, landing, moving []string) (int, error)
 	// MoveLevelEntries moves at most limit of those entries to level to and answers which moved;
 	// fewer than limit means none is left.
 	MoveLevelEntries(ctx context.Context, collectionID shared.ID, shape work.ItemType, from, to string, limit int, at time.Time) ([]shared.ID, error)

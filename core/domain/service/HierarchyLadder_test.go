@@ -341,3 +341,36 @@ func TestMoveToTakesALevelsEntriesOnlyWhereTheTargetHoldsTheirLinks(t *testing.T
 		})
 	}
 }
+
+// L-5 through the whole run: a story left out moves to a task that nests as given; the longest
+// run of entries standing on the task afterwards - the stories among them - stays within it.
+func TestMoveToHoldsTheTargetsNestingThroughTheWholeRun(t *testing.T) {
+	cases := []struct {
+		name       string
+		nests, run int
+		want       string
+	}{
+		{"a run of two where the task nests once", 1, 2, ""},
+		{"a run of three where the task nests once", 1, 3, "levels.move_refuses_children"},
+		{"a run of three where the task nests twice", 2, 3, ""},
+		{"no run reported", 0, 0, ""},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			ladder := hierarchyOf(t, systemProfiles()).WithLadder([]work.Level{
+				{Type: work.ItemTask, Key: "task", Children: []string{"activity"}, Standalone: true, Nests: tc.nests, Board: true},
+				{Type: work.ItemActivity, Key: "activity"},
+			}, ladderRank())
+			err := ladder.MoveLevel("story", "task", work.ItemTask, work.LevelLinks{Standalone: true, Run: tc.run}, nil)
+			if tc.want == "" {
+				if err != nil {
+					t.Fatalf("refused: %v", err)
+				}
+				return
+			}
+			if got := shared.AsError(err); got == nil || got.DetailCode != tc.want {
+				t.Errorf("answered %v, want %s", err, tc.want)
+			}
+		})
+	}
+}
