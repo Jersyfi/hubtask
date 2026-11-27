@@ -179,6 +179,10 @@ func (l Level) LevelKey() string {
 	return SystemLevelKey(l.Type)
 }
 
+// NestsUnder is L-5's one rule: whether an entry of the rung may stand times under its own level,
+// times counting its consecutive ancestors on it. Every path that judges nesting asks it.
+func (l Level) NestsUnder(times int) bool { return times <= l.Nests }
+
 // Equal reports whether two rungs say the same.
 func (l Level) Equal(other Level) bool {
 	return l.Type == other.Type && l.Key == other.Key && l.Name == other.Name && l.DoneName == other.DoneName &&

@@ -447,3 +447,18 @@ func TestTheEntryTypesALevelOffers(t *testing.T) {
 		t.Errorf("a level the installation dropped kept its offer: %v", clipped.EntryTypes)
 	}
 }
+
+// L-5 has one meaning everywhere: Nests is how many times an entry may stand under its own level,
+// so a rung that nests once takes one same-level ancestor and refuses a second, and zero refuses any.
+func TestARungNestsAsOftenAsItsNestsSay(t *testing.T) {
+	for _, tc := range []struct {
+		nests, times int
+		want         bool
+	}{
+		{0, 0, true}, {0, 1, false}, {1, 1, true}, {1, 2, false}, {2, 2, true}, {2, 3, false}, {MaxLevelNests, MaxLevelNests, true},
+	} {
+		if got := (Level{Nests: tc.nests}).NestsUnder(tc.times); got != tc.want {
+			t.Errorf("nests %d, %d times under its own level: %v, want %v", tc.nests, tc.times, got, tc.want)
+		}
+	}
+}

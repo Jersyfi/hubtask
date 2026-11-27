@@ -70,7 +70,7 @@ func (h Hierarchy) DefaultLevel(parent *work.WorkItem, shape work.ItemType) (str
 		}
 		if parent != nil {
 			if above, offered := h.Rung(parent.EffectiveLevel()); offered &&
-				(slices.Contains(above.Children, rung.Key) || (above.Key == rung.Key && rung.Nests > 0)) {
+				(slices.Contains(above.Children, rung.Key) || (above.Key == rung.Key && rung.NestsUnder(1))) {
 				return rung.Key, nil
 			}
 		}
@@ -213,7 +213,7 @@ func (h Hierarchy) ChangeLevel(item work.WorkItem, to string, change LevelChange
 		return err
 	}
 	for _, child := range change.ChildLevels {
-		if child == to && rung.Nests > 0 {
+		if child == to && rung.NestsUnder(1) {
 			continue
 		}
 		if !slices.Contains(rung.Children, child) {
@@ -261,7 +261,8 @@ func (h Hierarchy) allowsUnder(parentLevel string, rung work.Level, run int) err
 		return levelRefusal("items.level_hidden", "/parent_id", parentLevel)
 	}
 	if above.Key == rung.Key {
-		if run >= rung.Nests || rung.Nests == 0 {
+		// A parent on the level is one time under it, whatever run the caller counted.
+		if !rung.NestsUnder(max(run, 1)) {
 			return shared.ErrValidation.WithDetail("items.nesting_too_deep").
 				WithParams(map[string]string{"level": rung.Key, "maximum": strconv.Itoa(rung.Nests)}).
 				WithFields(shared.FieldError{Path: "/parent_id", Code: "items.nesting_too_deep"})
@@ -301,7 +302,8 @@ func (h Hierarchy) MoveLevel(from, to string, shape work.ItemType, links work.Le
 	if rung.Type != shape || (links.Standalone && !rung.Standalone) {
 		return refused
 	}
-	if links.Run-1 > rung.Nests {
+	// A chain of Run entries puts its last one Run-1 times under the level.
+	if !rung.NestsUnder(links.Run - 1) {
 		return refused
 	}
 	landed := func(level string) string {
@@ -316,7 +318,7 @@ func (h Hierarchy) MoveLevel(from, to string, shape work.ItemType, links work.Le
 	for _, child := range links.Children {
 		child = landed(child)
 		if child == to {
-			if rung.Nests == 0 {
+			if !rung.NestsUnder(1) {
 				return refused
 			}
 			continue
@@ -328,7 +330,7 @@ func (h Hierarchy) MoveLevel(from, to string, shape work.ItemType, links work.Le
 	for _, parent := range links.Parents {
 		parent = landed(parent)
 		if parent == to {
-			if rung.Nests == 0 {
+			if !rung.NestsUnder(1) {
 				return refused
 			}
 			continue

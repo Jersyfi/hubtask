@@ -18,17 +18,17 @@ var (
 	outerPhaseID = shared.MustParseID("0192f000-0000-7000-8000-000000000714")
 )
 
-// withPhases puts the level harness's collection on a ladder whose phase nests twice (L-5): a
+// withPhases puts the level harness's collection on a ladder whose phase nests once (L-5): a
 // task holds phases and work packages, a phase holds work packages.
 func withPhases(h *levelHarness) {
 	ladder := []domain.Level{
 		{Type: domain.ItemTask, Key: "task", Children: []string{"phase", "work_package"}, Standalone: true, Board: true},
-		{Type: domain.ItemWorkPackage, Key: "phase", Children: []string{"work_package"}, Nests: 2},
+		{Type: domain.ItemWorkPackage, Key: "phase", Children: []string{"work_package"}, Nests: 1},
 		{Type: domain.ItemWorkPackage, Key: "work_package", Children: []string{"activity"}},
 		{Type: domain.ItemActivity, Key: "activity", Children: []string{}},
 	}
 	definitions := append(domain.SystemLevels(),
-		domain.LevelDefinition{Key: "phase", Shape: domain.ItemWorkPackage, Rank: "a2", Children: []string{"work_package"}, Nests: 2})
+		domain.LevelDefinition{Key: "phase", Shape: domain.ItemWorkPackage, Rank: "a2", Children: []string{"work_package"}, Nests: 1})
 	collection := h.containers.stored[collectionID]
 	collection.Structure.Values.Levels = ladder
 	h.containers.stored[collectionID] = collection
@@ -93,9 +93,9 @@ func TestAMoveToAnotherLevelKeepsItsChildrenAllowed(t *testing.T) {
 	}
 }
 
-// L-5 by the subtree: a phase holding a phase moved under a phase makes the inner one the third
-// phase in a row, past the rung's nests - refused items.nesting_too_deep; moved under the task,
-// both stand as before.
+// L-5 by the subtree: a phase holding a phase moved under a phase makes the inner one stand twice
+// under its own level where the rung nests once - refused items.nesting_too_deep; moved under the
+// task, the inner phase stands once under a phase, as the rung allows.
 func TestAMovedSubtreeKeepsItsNestingWithinTheRung(t *testing.T) {
 	h := newLevelHarness()
 	withPhases(h)
