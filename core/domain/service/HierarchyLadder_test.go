@@ -229,3 +229,76 @@ func TestAParentInAnotherPlaceRanksOnTheWorkspacesRank(t *testing.T) {
 		})
 	}
 }
+
+// L-3 to L-5 by the subtree (D-6): what moves with an entry is judged by what its new place
+// changes - the depth always, the children where the level changed, a run of its level reaching
+// down from it, and every link on another ladder.
+func TestWhatMovesWithAnEntryIsJudged(t *testing.T) {
+	task := *on("000000000301", work.ItemTask, "", 1)
+	phase := *on("000000000302", work.ItemWorkPackage, "phase", 2)
+	feature := *on("000000000303", work.ItemTask, "feature", 2)
+	toActivity := work.SubtreeLink{Parent: "task", Child: "activity", Direct: true}
+	phaseInPhase := work.SubtreeLink{Parent: "phase", Child: "phase", Direct: true, Run: 1, FromRoot: true}
+	cases := []struct {
+		name    string
+		h       Hierarchy
+		item    work.WorkItem
+		depth   int
+		level   string
+		run     int
+		below   work.Subtree
+		another bool
+		want    string
+	}{
+		{"the deepest entry at twelve", agileLadder(t), task, 10, "task", 0, work.Subtree{Height: 3}, false, ""},
+		{"the deepest entry at thirteen", agileLadder(t), task, 11, "task", 0, work.Subtree{Height: 3}, false, "items.depth_exceeded"},
+		{"a new level that refuses a child", agileLadder(t), task, 1, "epic",
+			0, work.Subtree{Height: 2, Links: []work.SubtreeLink{{Parent: "epic", Child: "activity", Direct: true}}}, false, "items.level_refuses_children"},
+		{"the same level keeps its children unasked", agileLadder(t), task, 1, "task", 0, work.Subtree{Height: 2, Links: []work.SubtreeLink{toActivity}}, false, ""},
+		{"a phase in a phase under no phase", classicLadder(t), phase, 2, "phase", 0, work.Subtree{Height: 2, Links: []work.SubtreeLink{phaseInPhase}}, false, ""},
+		{"a phase in a phase under a phase", classicLadder(t), phase, 3, "phase", 1, work.Subtree{Height: 2, Links: []work.SubtreeLink{phaseInPhase}}, false, "items.nesting_too_deep"},
+		{"another ladder without a level below", agileLadder(t), task, 1, "task", 0,
+			work.Subtree{Height: 2, Links: []work.SubtreeLink{{Parent: "task", Child: "work_package", Direct: true}}}, true, "items.level_not_offered"},
+		{"another ladder that does not allow a link below", agileLadder(t), feature, 2, "feature", 0,
+			work.Subtree{Height: 3, Links: []work.SubtreeLink{{Parent: "task", Child: "feature"}, {Parent: "feature", Child: "task", Direct: true}}}, true, "items.parent_type_invalid"},
+		{"the same ladder keeps a link below unasked", agileLadder(t), feature, 2, "feature", 0,
+			work.Subtree{Height: 3, Links: []work.SubtreeLink{{Parent: "task", Child: "feature"}, {Parent: "feature", Child: "task", Direct: true}}}, false, ""},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			err := tc.h.Carries(tc.item, Placement{Depth: tc.depth}, tc.level, tc.run, tc.below, tc.another)
+			if tc.want == "" {
+				if err != nil {
+					t.Fatalf("refused: %v", err)
+				}
+				return
+			}
+			if got := shared.AsError(err); got == nil || got.DetailCode != tc.want {
+				t.Fatalf("answered %v, want %s", err, tc.want)
+			}
+		})
+	}
+}
+
+// The shape below an entry read from its descendants: a phase holding a phase holding a work
+// package spans three levels, the inner phase a run of one reaching the entry.
+func TestTheShapeBelowAnEntryIsReadFromItsDescendants(t *testing.T) {
+	root := *on("000000000311", work.ItemWorkPackage, "phase", 2)
+	inner := *on("000000000312", work.ItemWorkPackage, "phase", 3)
+	inner.ParentID = root.ID
+	pack := *on("000000000313", work.ItemWorkPackage, "", 4)
+	pack.ParentID = inner.ID
+	shape := work.SubtreeOf(root, "phase", []work.WorkItem{inner, pack})
+	if shape.Height != 3 || len(shape.Links) != 2 {
+		t.Fatalf("read %+v", shape)
+	}
+	for _, link := range shape.Links {
+		want := work.SubtreeLink{Parent: "phase", Child: "phase", Direct: true, Run: 1, FromRoot: true}
+		if link.Child == "work_package" {
+			want = work.SubtreeLink{Parent: "phase", Child: "work_package"}
+		}
+		if link != want {
+			t.Errorf("link %+v, want %+v", link, want)
+		}
+	}
+}

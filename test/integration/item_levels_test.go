@@ -9,6 +9,7 @@ import (
 	"context"
 	"errors"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -37,23 +38,26 @@ func ownLevelIn(ctx context.Context, t *testing.T, tenant shared.ID) string {
 
 // The repository test and the cross-tenant negative test for ItemLevels and the level an entry
 // carries (data.md §4.2): B's entry is written on a level of B's own and read back on it; its
-// children's and its subtree's levels come back each once; SetLevel back to the system level stores
-// NULL. Tenant A, naming B's entry, writes nothing and reads no level.
+// children's levels come back each once and its subtree's shape by its links - an activity under an
+// activity a run of one, which reaches the root where the walk starts at the first activity; SetLevel
+// back to the system level stores NULL. Tenant A, naming B's entry, writes nothing and reads no level.
 func TestItemLevelsAnswerOnlyTheCallersEntries(t *testing.T) {
 	ctx := context.Background()
 	collectionB := collectionFor(ctx, t, tenantB, authorB)
 	own := ownLevelIn(ctx, t, tenantB)
 	repo := itemRepo()
 
-	taskID, packID, stepID := freshID(t), freshID(t), freshID(t)
+	taskID, packID, stepID, innerID := freshID(t), freshID(t), freshID(t), freshID(t)
 	task := taskIn(tenantB, authorB, collectionB, taskID, "B's", "a0")
 	task.Level = own
 	pack := taskIn(tenantB, authorB, collectionB, packID, "Pack", "a0")
 	pack.Type, pack.ParentID, pack.Path, pack.Depth = work.ItemWorkPackage, taskID, task.ChildPath(packID), 2
 	step := taskIn(tenantB, authorB, collectionB, stepID, "Step", "a0")
 	step.Type, step.ParentID, step.Path, step.Depth = work.ItemActivity, packID, pack.ChildPath(stepID), 3
+	inner := taskIn(tenantB, authorB, collectionB, innerID, "Inner", "a0")
+	inner.Type, inner.ParentID, inner.Path, inner.Depth = work.ItemActivity, stepID, step.ChildPath(innerID), 4
 	if err := write(ctx, t, tenantB, func(ctx context.Context) error {
-		for _, item := range []work.WorkItem{task, pack, step} {
+		for _, item := range []work.WorkItem{task, pack, step, inner} {
 			if _, err := repo.Insert(ctx, item); err != nil {
 				return err
 			}
@@ -72,8 +76,8 @@ func TestItemLevelsAnswerOnlyTheCallersEntries(t *testing.T) {
 		if levels, err := repo.ChildLevels(ctx, taskID); err != nil || len(levels) != 0 {
 			t.Errorf("ChildLevels: A read under B's entry: %v %v", levels, err)
 		}
-		if levels, err := repo.SubtreeLevels(ctx, task); err != nil || len(levels) != 0 {
-			t.Errorf("SubtreeLevels: A read below B's entry: %v %v", levels, err)
+		if shape, err := repo.SubtreeShape(ctx, task, own); err != nil || shape.Height != 1 || len(shape.Links) != 0 {
+			t.Errorf("SubtreeShape: A read below B's entry: %+v %v", shape, err)
 		}
 		return nil
 	}); err != nil {
@@ -95,13 +99,23 @@ func TestItemLevelsAnswerOnlyTheCallersEntries(t *testing.T) {
 		if !slices.Equal(children, []string{"work_package"}) {
 			t.Errorf("ChildLevels: %v", children)
 		}
-		below, err := repo.SubtreeLevels(ctx, task)
+		below, err := repo.SubtreeShape(ctx, task, own)
 		if err != nil {
 			return err
 		}
-		slices.Sort(below)
-		if !slices.Equal(below, []string{"activity", "work_package"}) {
-			t.Errorf("SubtreeLevels: %v", below)
+		if want := []work.SubtreeLink{
+			{Parent: "activity", Child: "activity", Run: 1},
+			{Parent: own, Child: "work_package", Direct: true},
+			{Parent: "work_package", Child: "activity"},
+		}; below.Height != 4 || !sameLinks(below.Links, want) {
+			t.Errorf("SubtreeShape: %+v", below)
+		}
+		fromStep, err := repo.SubtreeShape(ctx, step, "activity")
+		if err != nil {
+			return err
+		}
+		if want := []work.SubtreeLink{{Parent: "activity", Child: "activity", Direct: true, Run: 1, FromRoot: true}}; fromStep.Height != 2 || !sameLinks(fromStep.Links, want) {
+			t.Errorf("SubtreeShape from the activity: %+v", fromStep)
 		}
 		found.Level, found.UpdatedAt = "task", time.Now().UTC()
 		if err := repo.SetLevel(ctx, found, 1); err != nil {
@@ -221,4 +235,15 @@ func TestEntryShapesCarryTheirLevelAndStayInTheirTenant(t *testing.T) {
 	if stolen := shapesAs(tenantA); len(stolen) != 0 {
 		t.Errorf("tenant A read B's shapes: %v", stolen)
 	}
+}
+
+// sameLinks compares two sets of subtree links whatever their order.
+func sameLinks(got, want []work.SubtreeLink) bool {
+	order := func(a, b work.SubtreeLink) int {
+		return strings.Compare(a.Parent+"/"+a.Child+"/"+strconv.FormatBool(a.Direct), b.Parent+"/"+b.Child+"/"+strconv.FormatBool(b.Direct))
+	}
+	got, want = slices.Clone(got), slices.Clone(want)
+	slices.SortFunc(got, order)
+	slices.SortFunc(want, order)
+	return slices.Equal(got, want)
 }

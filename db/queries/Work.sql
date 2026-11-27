@@ -967,13 +967,31 @@ SELECT DISTINCT wi.type, coalesce(wi.level, '')::text AS level
 FROM work_item wi
 WHERE wi.parent_id = sqlc.arg('parent_id')::uuid;
 
--- name: SubtreeLevels :many
--- The levels the entries below one entry stand on, each once: what a move to another collection
--- checks against the target's ladder (items.level_not_offered, never hidden).
-SELECT DISTINCT wi.type, coalesce(wi.level, '')::text AS level
-FROM work_item wi
-WHERE wi.path LIKE sqlc.arg('path_prefix')::text || '%'
-  AND wi.id <> sqlc.arg('item_id')::uuid;
+-- name: SubtreeShape :many
+-- The shape below one entry, trashed entries included, the entry standing on root_level: per kind
+-- of parent-child link (the effective levels, whether the parent is the entry, whether a run of
+-- one level reaches up to the entry) the longest run of that level and the deepest depth. What a
+-- move judges the subtree by (L-3 to L-5); the walk is at most twelve steps deep (L-3), the rows
+-- at most the ladder's links.
+WITH RECURSIVE below (id, level, parent_level, direct, run, from_root, depth) AS (
+  SELECT c.id, e.level, sqlc.arg('root_level')::text, true,
+         CASE WHEN e.level = sqlc.arg('root_level')::text THEN 1 ELSE 0 END,
+         e.level = sqlc.arg('root_level')::text, c.depth
+  FROM work_item c
+  CROSS JOIN LATERAL (SELECT coalesce(nullif(c.level, ''), lower(c.type::text)) AS level) e
+  WHERE c.parent_id = sqlc.arg('item_id')::uuid
+  UNION ALL
+  SELECT c.id, e.level, b.level, false,
+         CASE WHEN e.level = b.level THEN b.run + 1 ELSE 0 END,
+         b.from_root AND e.level = b.level, c.depth
+  FROM below b
+  JOIN work_item c ON c.parent_id = b.id
+  CROSS JOIN LATERAL (SELECT coalesce(nullif(c.level, ''), lower(c.type::text)) AS level) e
+)
+SELECT b.parent_level::text AS parent_level, b.level::text AS level, b.direct::boolean AS direct,
+       b.from_root::boolean AS from_root, max(b.run)::int AS run, max(b.depth)::int AS depth
+FROM below b
+GROUP BY b.parent_level, b.level, b.direct, b.from_root;
 
 -- name: PartLevels :many
 -- The levels a change of an entry's level is ranked against, both ways (links.part_of_level): its

@@ -6,6 +6,7 @@ package work
 import (
 	"context"
 	"errors"
+	"strings"
 	"testing"
 
 	"github.com/Jersyfi/hubtask/core/domain/event"
@@ -63,14 +64,14 @@ func (l *itemLevels) PartLevels(_ context.Context, id shared.ID) (string, []stri
 	return partOf, parts, nil
 }
 
-func (l *itemLevels) SubtreeLevels(_ context.Context, item domain.WorkItem) ([]string, error) {
-	var levels []string
-	for _, below := range l.items.stored {
-		if below.ID != item.ID && len(below.Path) > len(item.Path) && below.Path[:len(item.Path)] == item.Path {
-			levels = append(levels, below.EffectiveLevel())
+func (l *itemLevels) SubtreeShape(_ context.Context, item domain.WorkItem, level string) (domain.Subtree, error) {
+	var below []domain.WorkItem
+	for _, entry := range l.items.stored {
+		if entry.ID != item.ID && strings.HasPrefix(entry.Path, item.Path) {
+			below = append(below, entry)
 		}
 	}
-	return levels, nil
+	return domain.SubtreeOf(item, level, below), nil
 }
 
 // levelLadder is the collection's ladder of the level tests: an epic of the workspace's own above

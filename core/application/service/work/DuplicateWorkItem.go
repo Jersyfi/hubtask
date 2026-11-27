@@ -409,12 +409,8 @@ func (h DuplicateWorkItem) copyInto(
 		// place: the profiles may have been narrowed since the entry was created, and the copy is a
 		// new entry that has to be permitted where it is going.
 		//
-		// The question is asked once, about the root. The shape below it is carried whole, exactly
-		// as a move carries it: it is a tree that already exists, and re-deciding each level of it
-		// would mean refusing to copy a structure the workspace is still living with. What the root
-		// answers covers the reach - the depth budget is per type - and what it deliberately does
-		// not cover is a child type a narrowed profile no longer permits under its parent, which is
-		// the same thing a move of the same subtree does not re-decide either.
+		// The question is asked of the root; the shape below it is carried whole, judged only by
+		// what the root's new place changes (Carries, below): it is a tree that already exists.
 		// The copy lands on a level the destination offers; what it carries is copied whole and
 		// marked where the destination hides it (domain-model.md §2) - dropped only where the
 		// installation no longer carries it (I-W6), which no switch would bring back.
@@ -444,6 +440,17 @@ func (h DuplicateWorkItem) copyInto(
 
 		entries, err := h.entriesToCopy(ctx, fresh)
 		if err != nil {
+			return err
+		}
+		// The copies below keep their levels and their shape, so the shape is judged as a move's
+		// within one ladder is (Carries): its depth, the children of a changed level, the runs
+		// reaching down. A level the destination hides below is carried, marked (UC-WRK-24/3).
+		run, err := sameLevelRun(ctx, h.Items, fresh.parent, landed)
+		if err != nil {
+			return err
+		}
+		below := domain.SubtreeOf(fresh.source, landed, entries[1:])
+		if err := hierarchy.Carries(fresh.source, spot, landed, run, below, false); err != nil {
 			return err
 		}
 

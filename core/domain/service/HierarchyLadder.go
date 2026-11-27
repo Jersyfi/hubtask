@@ -139,6 +139,48 @@ func (h Hierarchy) MoveOn(item work.WorkItem, parent *work.WorkItem, level strin
 	return h.PlaceOn(parent, level, item.Type, run)
 }
 
+// Carries judges what moves with an entry placed at spot on level (L-3 to L-5): the deepest entry
+// below stays within MaxDepth; where the level changed, the level allows each child's (D-7); a
+// run of its level reaching down from it stays within the rung's nests, the destination's run
+// above added; on another ladder every link below is judged as a create would be.
+func (h Hierarchy) Carries(item work.WorkItem, spot Placement, level string, run int, below work.Subtree, otherLadder bool) error {
+	if spot.Depth+max(below.Height, 1)-1 > MaxDepth {
+		return depthExceeded(item.Type, MaxDepth)
+	}
+	if otherLadder {
+		for _, link := range below.Links {
+			if _, held := h.Rung(link.Child); !held {
+				return levelRefusal("items.level_not_offered", "/target_collection_id", link.Child)
+			}
+		}
+	}
+	relevelled := level != item.EffectiveLevel()
+	for _, link := range below.Links {
+		sameLevel := link.Parent == link.Child
+		judged := otherLadder || (link.Direct && relevelled) || (sameLevel && link.FromRoot)
+		if !judged {
+			continue
+		}
+		rung, _ := h.Rung(link.Child)
+		if link.Direct && relevelled && !sameLevel {
+			if parent, _ := h.Rung(link.Parent); !slices.Contains(parent.Children, link.Child) {
+				return shared.ErrValidation.WithDetail("items.level_refuses_children").
+					WithParams(map[string]string{"level": link.Parent, "child_level": link.Child}).
+					WithFields(shared.FieldError{Path: "/target_level", Code: "items.level_refuses_children"})
+			}
+			continue
+		}
+		total := link.Run
+		if link.FromRoot {
+			total += run
+		}
+		if err := h.allowsUnder(link.Parent, rung, total); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
 // LevelChange is what a change of an entry's level is judged against besides the ladder: the
 // levels of its children, and of its parent in another place and its parts for the rank.
 type LevelChange struct {

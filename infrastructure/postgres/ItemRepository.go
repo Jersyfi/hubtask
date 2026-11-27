@@ -655,27 +655,30 @@ func (r ItemRepository) ChildLevels(ctx context.Context, parentID shared.ID) ([]
 	return levels, nil
 }
 
-// SubtreeLevels answers the levels every entry below item stands on, each once.
-func (r ItemRepository) SubtreeLevels(ctx context.Context, item work.WorkItem) ([]string, error) {
+// SubtreeShape answers the shape below item, item standing on level.
+func (r ItemRepository) SubtreeShape(ctx context.Context, item work.WorkItem, level string) (work.Subtree, error) {
 	queries, err := queriesFrom(ctx)
 	if err != nil {
-		return nil, err
+		return work.Subtree{}, err
 	}
 	id, err := uuidOf(item.ID)
 	if err != nil {
-		return nil, err
+		return work.Subtree{}, err
 	}
-	rows, err := queries.SubtreeLevels(ctx, sqlc.SubtreeLevelsParams{PathPrefix: item.Path, ItemID: id})
+	rows, err := queries.SubtreeShape(ctx, sqlc.SubtreeShapeParams{ItemID: id, RootLevel: level})
 	if err != nil {
-		return nil, shared.ErrUnavailable.
+		return work.Subtree{}, shared.ErrUnavailable.
 			WithDetail("postgres.query_failed").
-			WithCause(fmt.Errorf("reading the levels below %s: %w", item.ID, err))
+			WithCause(fmt.Errorf("reading the shape below %s: %w", item.ID, err))
 	}
-	levels := make([]string, 0, len(rows))
+	shape := work.Subtree{Height: 1}
 	for _, row := range rows {
-		levels = append(levels, work.WorkItem{Type: work.ItemType(row.Type), Level: row.Level}.EffectiveLevel())
+		shape.Height = max(shape.Height, int(row.Depth)-item.Depth+1)
+		shape.Links = append(shape.Links, work.SubtreeLink{
+			Parent: row.ParentLevel, Child: row.Level, Direct: row.Direct, Run: int(row.Run), FromRoot: row.FromRoot,
+		})
 	}
-	return levels, nil
+	return shape, nil
 }
 
 // PartLevels answers the level of the entry's parent in another place and the parts' levels.

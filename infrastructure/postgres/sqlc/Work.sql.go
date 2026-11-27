@@ -3709,45 +3709,6 @@ func (q *Queries) SetWorkItemPlacement(ctx context.Context, arg SetWorkItemPlace
 	return result.RowsAffected(), nil
 }
 
-const subtreeLevels = `-- name: SubtreeLevels :many
-SELECT DISTINCT wi.type, coalesce(wi.level, '')::text AS level
-FROM work_item wi
-WHERE wi.path LIKE $1::text || '%'
-  AND wi.id <> $2::uuid
-`
-
-type SubtreeLevelsParams struct {
-	PathPrefix string
-	ItemID     pgtype.UUID
-}
-
-type SubtreeLevelsRow struct {
-	Type  ItemType
-	Level string
-}
-
-// The levels the entries below one entry stand on, each once: what a move to another collection
-// checks against the target's ladder (items.level_not_offered, never hidden).
-func (q *Queries) SubtreeLevels(ctx context.Context, arg SubtreeLevelsParams) ([]SubtreeLevelsRow, error) {
-	rows, err := q.db.Query(ctx, subtreeLevels, arg.PathPrefix, arg.ItemID)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	items := []SubtreeLevelsRow{}
-	for rows.Next() {
-		var i SubtreeLevelsRow
-		if err := rows.Scan(&i.Type, &i.Level); err != nil {
-			return nil, err
-		}
-		items = append(items, i)
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
-}
-
 const subtreeOfWorkItem = `-- name: SubtreeOfWorkItem :many
 SELECT
   wi.id, wi.tenant_id, wi.collection_id, wi.type, wi.parent_id, wi.path, wi.depth, wi.title,
@@ -3912,6 +3873,74 @@ func (q *Queries) SubtreeOfWorkItem(ctx context.Context, arg SubtreeOfWorkItemPa
 			&i.Status,
 			&i.Level,
 			&i.PartOfID,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const subtreeShape = `-- name: SubtreeShape :many
+WITH RECURSIVE below (id, level, parent_level, direct, run, from_root, depth) AS (
+  SELECT c.id, e.level, $1::text, true,
+         CASE WHEN e.level = $1::text THEN 1 ELSE 0 END,
+         e.level = $1::text, c.depth
+  FROM work_item c
+  CROSS JOIN LATERAL (SELECT coalesce(nullif(c.level, ''), lower(c.type::text)) AS level) e
+  WHERE c.parent_id = $2::uuid
+  UNION ALL
+  SELECT c.id, e.level, b.level, false,
+         CASE WHEN e.level = b.level THEN b.run + 1 ELSE 0 END,
+         b.from_root AND e.level = b.level, c.depth
+  FROM below b
+  JOIN work_item c ON c.parent_id = b.id
+  CROSS JOIN LATERAL (SELECT coalesce(nullif(c.level, ''), lower(c.type::text)) AS level) e
+)
+SELECT b.parent_level::text AS parent_level, b.level::text AS level, b.direct::boolean AS direct,
+       b.from_root::boolean AS from_root, max(b.run)::int AS run, max(b.depth)::int AS depth
+FROM below b
+GROUP BY b.parent_level, b.level, b.direct, b.from_root
+`
+
+type SubtreeShapeParams struct {
+	RootLevel string
+	ItemID    pgtype.UUID
+}
+
+type SubtreeShapeRow struct {
+	ParentLevel string
+	Level       string
+	Direct      bool
+	FromRoot    bool
+	Run         int32
+	Depth       int32
+}
+
+// The shape below one entry, trashed entries included, the entry standing on root_level: per kind
+// of parent-child link (the effective levels, whether the parent is the entry, whether a run of
+// one level reaches up to the entry) the longest run of that level and the deepest depth. What a
+// move judges the subtree by (L-3 to L-5); the walk is at most twelve steps deep (L-3), the rows
+// at most the ladder's links.
+func (q *Queries) SubtreeShape(ctx context.Context, arg SubtreeShapeParams) ([]SubtreeShapeRow, error) {
+	rows, err := q.db.Query(ctx, subtreeShape, arg.RootLevel, arg.ItemID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []SubtreeShapeRow{}
+	for rows.Next() {
+		var i SubtreeShapeRow
+		if err := rows.Scan(
+			&i.ParentLevel,
+			&i.Level,
+			&i.Direct,
+			&i.FromRoot,
+			&i.Run,
+			&i.Depth,
 		); err != nil {
 			return nil, err
 		}
