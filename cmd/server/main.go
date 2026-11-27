@@ -868,9 +868,15 @@ func run() error {
 	// What a reader may not see of an entry's fields (UC-ID-27 check 3): every read and every
 	// answer, the change stream included, narrows through it.
 	fieldSight := work.FieldSight{Hidings: customFields, Containers: containers, Roles: authorizer, Compiler: celexpression.New()}
+	// The release gate of the levels (data.md §7) is the migration that brought them, read from
+	// the embedded files once; an entry's own level waits for it as a level and a ladder do.
+	levelsMigration, err := dbfiles.LevelsMigration()
+	if err != nil {
+		return err
+	}
 	entryGate := work.EntryGate{Structure: structures, Types: items, EntryTypes: entryTypes, Forms: work.FormGate{
 		Types: entryTypes, Fields: customFields, Compiler: celexpression.New(), Roles: authorizer,
-	}, Sight: fieldSight}
+	}, Sight: fieldSight, Release: work.LadderGate{Floor: schemaLedger, GateMigration: levelsMigration}}
 	// The bookmark shelf: stored queries, interpreted by nobody on this side of a client.
 	savedViews := postgres.NewSavedViewRepository()
 	// The subscriptions over those bookmarks. Its own hasher, derived from the
@@ -2049,12 +2055,7 @@ func run() error {
 		UnitOfWork: unitOfWork, Clock: clockadapter.System{}, IDs: ids, HLC: hybrid, Text: forms,
 		Hubs: containers, Visibility: authorizer,
 	}
-	// The workspace's levels (UC-WRK-47), shared by their use cases. The release gate is the
-	// migration that brought them, read from the embedded files once.
-	levelsMigration, err := dbfiles.LevelsMigration()
-	if err != nil {
-		return err
-	}
+	// The workspace's levels (UC-WRK-47), shared by their use cases.
 	levelRegistry := levelservice.Registry{
 		Levels: postgres.NewLevelRepository(), Authorizer: authorizer, Visibility: authorizer, Hubs: containers,
 		Changes: changes, Audit: auditSink, UnitOfWork: unitOfWork, Clock: clockadapter.System{}, IDs: ids,

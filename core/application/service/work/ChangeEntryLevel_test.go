@@ -95,6 +95,7 @@ func newLevelHarness() *levelHarness {
 		Profiles: &profiles{rows: seededProfiles()}, Levels: levelRows{rows: definitions},
 	}
 	h.writer.Gate.Structure = resolver
+	h.writer.Gate.Release = LadderGate{Floor: ladderFloor{reached: true}, GateMigration: 451}
 
 	epic := placedItem(epicID, domain.ItemTask, "", domain.RootPath(epicID), 1)
 	epic.Level = "epic"
@@ -127,6 +128,7 @@ func TestAChangeOfLevelIsRefusedWithItsReason(t *testing.T) {
 	}{
 		{"another shape", movedPackID, "task", "items.level_shape_differs"},
 		{"a level the ladder leaves out", targetTaskID, "chore", "items.level_not_offered"},
+		{"a level the workspace does not hold", targetTaskID, "saga", "items.level_unknown"},
 		{"a level the parent does not allow", storyTaskID, "story", "items.parent_type_invalid"},
 		{"its parent's level, which does not nest", storyTaskID, "epic", "items.nesting_too_deep"},
 		{"a level that refuses the children", sourceTaskID, "story", "items.level_refuses_children"},
@@ -200,5 +202,35 @@ func TestAChangeOfLevelAsksAndHoldsTheVersion(t *testing.T) {
 	h.authorizer.err = shared.ErrForbidden
 	if _, err := h.change(targetTaskID, "epic"); !errors.Is(err, shared.ErrForbidden) || len(h.levels.set) != 0 {
 		t.Errorf("a refused permission answered %v and wrote %d", err, len(h.levels.set))
+	}
+}
+
+// UC-WRK-47 check 16: before every server runs this release, a change or a move to a level of the
+// workspace's own is refused levels.release_incomplete and writes nothing; to a system level and
+// a move that keeps the level work.
+func TestALevelOfTheWorkspacesOwnWaitsForTheRelease(t *testing.T) {
+	h := newLevelHarness()
+	closed := LadderGate{Floor: ladderFloor{reached: false}, GateMigration: 451}
+	h.handler.Gate.Release, h.writer.Gate.Release = closed, closed
+
+	_, err := h.change(targetTaskID, "epic")
+	ladderRefused(t, err, "levels.release_incomplete")
+	move := MoveWorkItem{Placement: h.writer}
+	_, err = move.Execute(context.Background(), placementActor(), MoveWorkItemCommand{
+		ItemID: targetTaskID, TargetCollectionID: collectionID, ParentGiven: true, TargetLevel: "epic",
+	})
+	ladderRefused(t, err, "levels.release_incomplete")
+	if len(h.levels.set)+len(h.events.appended) != 0 || h.items.stored[targetTaskID].Level != "" {
+		t.Error("a refused write wrote")
+	}
+
+	delete(h.items.stored, storyTaskID)
+	if _, err := h.change(epicID, "task"); err != nil {
+		t.Errorf("a change to the system level was refused: %v", err)
+	}
+	if _, err := move.Execute(context.Background(), placementActor(), MoveWorkItemCommand{
+		ItemID: epicID, TargetCollectionID: collectionID, ParentGiven: true, TargetLevel: "task",
+	}); err != nil {
+		t.Errorf("a move keeping the level was refused: %v", err)
 	}
 }

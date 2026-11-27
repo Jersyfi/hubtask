@@ -29,7 +29,7 @@ import (
 
 // entryLevelCatalogueFor wires create, move and the change of level to the real adapters, with
 // the collection's ladder read through the structure resolver and the workspace's levels.
-func entryLevelCatalogueFor(ctx context.Context, t *testing.T) *usecase.Registry {
+func entryLevelCatalogueFor(ctx context.Context, t *testing.T, released bool) *usecase.Registry {
 	t.Helper()
 	unitOfWork := postgres.NewUnitOfWork(appPool(ctx, t))
 	fixed := portclock.Fixed(created)
@@ -50,7 +50,8 @@ func entryLevelCatalogueFor(ctx context.Context, t *testing.T) *usecase.Registry
 		Containers: containerRepo(), Structures: postgres.NewStructureRepository(), Profiles: profiles,
 		Levels: postgres.NewLevelRepository(),
 	}
-	gate := work.EntryGate{Structure: resolver, Types: itemRepo()}
+	gate := work.EntryGate{Structure: resolver, Types: itemRepo(),
+		Release: work.LadderGate{Floor: floorAt(released), GateMigration: 451}}
 	registry, err := usecase.NewRegistry(nil,
 		work.CreateWorkItem{
 			Structure: resolver, Gate: gate, Items: itemRepo(), Containers: containerRepo(), Profiles: profiles,
@@ -133,7 +134,7 @@ func TestAnEntryIsCreatedOnItsLevelThroughEveryDoor(t *testing.T) {
 	seedMemberships(ctx, t)
 	collection := collectionFor(ctx, t, tenantB, authorB)
 	own, phase := laddered(ctx, t, collection)
-	registry := entryLevelCatalogueFor(ctx, t)
+	registry := entryLevelCatalogueFor(ctx, t, true)
 
 	viaREST := overREST(ctx, t, registry, http.MethodPost, "/items",
 		`{"type":"TASK","collection_id":"`+collection.String()+`","level":"task","title":"Plain"}`)
@@ -169,22 +170,25 @@ func TestAnEntryIsCreatedOnItsLevelThroughEveryDoor(t *testing.T) {
 	}
 }
 
-// Check 4: a placement the ladder does not allow is refused with its reason and the level's key.
+// Check 4: a placement the ladder does not allow is refused with its reason and the level's key; a
+// level the workspace does not hold is unknown, one it holds that the ladder leaves out not offered.
 func TestAPlacementOffTheLadderIsRefusedWithTheLevel(t *testing.T) {
 	ctx := context.Background()
 	seedMemberships(ctx, t)
 	collection := collectionFor(ctx, t, tenantB, authorB)
 	own, phase := laddered(ctx, t, collection)
-	registry := entryLevelCatalogueFor(ctx, t)
+	registry := entryLevelCatalogueFor(ctx, t, true)
+	elsewhere := ownLevelIn(ctx, t, tenantB)
 	epic := toolCall(ctx, t, registry, "create_work_item", map[string]any{
 		"type": "TASK", "collection_id": collection.String(), "level": own, "title": "Epic",
 	})["id"].(string)
 
 	for name, tc := range map[string]struct{ body, code, level string }{
-		"a phase under the epic":   {`{"type":"WORK_PACKAGE","parent_id":"` + epic + `","level":"` + phase + `","title":"x"}`, "items.parent_type_invalid", phase},
-		"a phase at the top":       {`{"type":"WORK_PACKAGE","collection_id":"` + collection.String() + `","level":"` + phase + `","title":"x"}`, "items.parent_item_required", phase},
-		"a level of another shape": {`{"type":"ACTIVITY","parent_id":"` + epic + `","level":"` + phase + `","title":"x"}`, "items.level_shape_differs", phase},
-		"a level the ladder lacks": {`{"type":"TASK","collection_id":"` + collection.String() + `","level":"story_none","title":"x"}`, "items.level_not_offered", "story_none"},
+		"a phase under the epic":      {`{"type":"WORK_PACKAGE","parent_id":"` + epic + `","level":"` + phase + `","title":"x"}`, "items.parent_type_invalid", phase},
+		"a phase at the top":          {`{"type":"WORK_PACKAGE","collection_id":"` + collection.String() + `","level":"` + phase + `","title":"x"}`, "items.parent_item_required", phase},
+		"a level of another shape":    {`{"type":"ACTIVITY","parent_id":"` + epic + `","level":"` + phase + `","title":"x"}`, "items.level_shape_differs", phase},
+		"a level the workspace lacks": {`{"type":"TASK","collection_id":"` + collection.String() + `","level":"story_none","title":"x"}`, "items.level_unknown", "story_none"},
+		"a level the ladder lacks":    {`{"type":"TASK","collection_id":"` + collection.String() + `","level":"` + elsewhere + `","title":"x"}`, "items.level_not_offered", elsewhere},
 	} {
 		refused := overREST(ctx, t, registry, http.MethodPost, "/items", tc.body)
 		problem := problemOf(t, refused)
@@ -202,7 +206,7 @@ func TestAMoveNamesTheLevelAndHoldsTheDescendants(t *testing.T) {
 	seedMemberships(ctx, t)
 	collection := collectionFor(ctx, t, tenantB, authorB)
 	own, phase := laddered(ctx, t, collection)
-	registry := entryLevelCatalogueFor(ctx, t)
+	registry := entryLevelCatalogueFor(ctx, t, true)
 	create := func(in map[string]any) string {
 		t.Helper()
 		return toolCall(ctx, t, registry, "create_work_item", in)["id"].(string)
@@ -246,7 +250,7 @@ func TestTheLevelChangesThroughEveryDoor(t *testing.T) {
 	seedMemberships(ctx, t)
 	collection := collectionFor(ctx, t, tenantB, authorB)
 	own, phase := laddered(ctx, t, collection)
-	registry := entryLevelCatalogueFor(ctx, t)
+	registry := entryLevelCatalogueFor(ctx, t, true)
 	task := toolCall(ctx, t, registry, "create_work_item", map[string]any{
 		"type": "TASK", "collection_id": collection.String(), "level": "task", "title": "Task",
 	})["id"].(string)
@@ -281,5 +285,32 @@ func TestTheLevelChangesThroughEveryDoor(t *testing.T) {
 	again := overREST(ctx, t, registry, http.MethodPut, "/items/"+task+"/level", `{"level":"`+own+`"}`)
 	if again.Code != http.StatusOK || placed(ctx, t, task).Version != 2 {
 		t.Errorf("the same level again answered %d and wrote", again.Code)
+	}
+}
+
+// Check 16: before every server runs this release, a create, a move and a change of level naming
+// a level of the workspace's own are refused levels.release_incomplete (409); the system levels work.
+func TestALevelOfTheWorkspacesOwnWaitsForTheReleaseAtEveryWrite(t *testing.T) {
+	ctx := context.Background()
+	seedMemberships(ctx, t)
+	collection := collectionFor(ctx, t, tenantB, authorB)
+	own, _ := laddered(ctx, t, collection)
+	registry := entryLevelCatalogueFor(ctx, t, false)
+	task := toolCall(ctx, t, registry, "create_work_item", map[string]any{
+		"type": "TASK", "collection_id": collection.String(), "level": "task", "title": "Task",
+	})["id"].(string)
+
+	for name, call := range map[string][3]string{
+		"create": {http.MethodPost, "/items", `{"type":"TASK","collection_id":"` + collection.String() + `","level":"` + own + `","title":"x"}`},
+		"move":   {http.MethodPost, "/items/" + task + ":move", `{"target_collection_id":"` + collection.String() + `","target_parent_id":null,"target_level":"` + own + `"}`},
+		"change": {http.MethodPut, "/items/" + task + "/level", `{"level":"` + own + `"}`},
+	} {
+		refused := overREST(ctx, t, registry, call[0], call[1], call[2])
+		if refused.Code != http.StatusConflict || problemOf(t, refused).DetailCode != "levels.release_incomplete" {
+			t.Errorf("the %s answered %d: %s", name, refused.Code, refused.Body)
+		}
+	}
+	if item := placed(ctx, t, task); item.Level != "" || item.Version != 1 {
+		t.Errorf("a refused write wrote: level %q version %d", item.Level, item.Version)
 	}
 }

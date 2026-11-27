@@ -88,6 +88,11 @@ func (h ChangeEntryLevel) Execute(ctx context.Context, actor appshared.ActorCont
 	}); err != nil {
 		return domain.WorkItem{}, err
 	}
+	if cmd.Level != item.EffectiveLevel() {
+		if err := h.Gate.levelReleased(ctx, cmd.Level); err != nil {
+			return domain.WorkItem{}, err
+		}
+	}
 
 	var changed domain.WorkItem
 	err = h.UnitOfWork.Within(ctx, actor.PersistenceScope(), func(ctx context.Context) error {

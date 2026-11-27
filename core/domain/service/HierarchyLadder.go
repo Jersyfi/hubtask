@@ -95,7 +95,7 @@ func (h Hierarchy) PlaceOn(parent *work.WorkItem, level string, shape work.ItemT
 	}
 	rung, offered := h.Rung(level)
 	if !offered {
-		return Placement{}, "", levelRefusal("items.level_not_offered", "/level", level)
+		return Placement{}, "", h.notOffered(level)
 	}
 	if rung.Type != shape {
 		return Placement{}, "", levelRefusal("items.level_shape_differs", "/level", level)
@@ -156,7 +156,7 @@ type LevelChange struct {
 func (h Hierarchy) ChangeLevel(item work.WorkItem, to string, change LevelChange) error {
 	rung, offered := h.Rung(to)
 	if !offered {
-		return levelRefusal("items.level_not_offered", "/level", to)
+		return h.notOffered(to)
 	}
 	if rung.Type != item.Type {
 		return levelRefusal("items.level_shape_differs", "/level", to)
@@ -181,6 +181,15 @@ func (h Hierarchy) ChangeLevel(item work.WorkItem, to string, change LevelChange
 		}
 	}
 	return work.RankHolds(to, change.PartOf, change.PartLevels, h.rankOrder())
+}
+
+// notOffered refuses a level the ladder leaves out: items.level_unknown where the workspace holds
+// no such level at all, items.level_not_offered where it does but this place does not use it.
+func (h Hierarchy) notOffered(level string) error {
+	if _, known := h.rankOrder().Find(level); !known && !work.IsSystemLevelKey(level) {
+		return levelRefusal("items.level_unknown", "/level", level)
+	}
+	return levelRefusal("items.level_not_offered", "/level", level)
 }
 
 func (h Hierarchy) rankOrder() work.RankOrder {

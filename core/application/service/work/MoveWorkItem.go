@@ -276,6 +276,11 @@ func (w PlacementWriter) plan(
 			return placement{}, err
 		}
 	}
+	if cmd.TargetLevel != plan.item.EffectiveLevel() {
+		if err := w.Gate.levelReleased(ctx, cmd.TargetLevel); err != nil {
+			return placement{}, err
+		}
+	}
 	return plan, nil
 }
 

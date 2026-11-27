@@ -243,6 +243,9 @@ func (h CreateWorkItem) Execute(
 	if err := h.Authorizer.Authorize(ctx, actor, request); err != nil {
 		return domain.WorkItem{}, nil, err
 	}
+	if err := h.Gate.levelReleased(ctx, cmd.Level); err != nil {
+		return domain.WorkItem{}, nil, err
+	}
 
 	// Whose the new entry has to be. A role narrowed to what is assigned to it creates on itself,
 	// or the entry would be out of its reach the moment it existed - which is what keeps "assigned
