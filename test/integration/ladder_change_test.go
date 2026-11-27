@@ -76,7 +76,7 @@ func ladderChangeCatalogue(ctx context.Context, t *testing.T, inline, batch int)
 		Ladders: set.Ladders, Apply: apply, Placement: placement,
 	}
 	registry, err := usecase.NewRegistry(nil, set.Descriptor(),
-		work.PreviewContainerStructure{Set: set, Shapes: itemRepo()}.Descriptor(),
+		work.PreviewContainerStructure{Set: set, Shapes: itemRepo(), Reader: authorizer}.Descriptor(),
 		workspace.Descriptor(),
 		work.PreviewWorkspaceStructure{Set: workspace, Shapes: itemRepo(), Reader: authorizer}.Descriptor())
 	if err != nil {

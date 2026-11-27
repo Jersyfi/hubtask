@@ -71,6 +71,9 @@ func (a ApplyLadderChange) movesWired() bool {
 type ladderStep struct {
 	collection    shared.ID
 	before, after []domain.Level
+	// uncounted is a collection a preview's caller does not read: judged, but kept out of the
+	// counts the preview answers (T-36).
+	uncounted bool
 }
 
 // Relevel is one removed level's line of the preview: its live entries over the collections
@@ -149,13 +152,15 @@ func (a ApplyLadderChange) plan(
 			if i < 0 || counts[i].Entries == 0 {
 				continue
 			}
-			line, held := lines[rung.Key]
-			if !held {
-				line = &Relevel{From: rung.Key, To: moves[rung.Key]}
-				lines[rung.Key] = line
+			if !step.uncounted {
+				line, held := lines[rung.Key]
+				if !held {
+					line = &Relevel{From: rung.Key, To: moves[rung.Key]}
+					lines[rung.Key] = line
+				}
+				line.Entries += counts[i].Entries
+				line.Children += counts[i].WithChildren
 			}
-			line.Entries += counts[i].Entries
-			line.Children += counts[i].WithChildren
 			to, moving := moves[rung.Key]
 			if !moving {
 				plan.hidden += counts[i].Entries

@@ -35,6 +35,8 @@ const ContainerStructurePreviewedAction audit.Action = "container.structure_prev
 type PreviewContainerStructure struct {
 	Set    SetContainerStructure
 	Shapes repository.EntryShapes
+	// Reader keeps a collection the actor does not read out of the counts and the names (T-36).
+	Reader Reader
 }
 
 // StructurePreview is the answer: what would no longer be shown, and for a hub the collections
@@ -77,7 +79,7 @@ func (h PreviewContainerStructure) Execute(
 	}); err != nil {
 		return StructurePreview{}, err
 	}
-	if !h.Set.Structure.Wired() || h.Shapes == nil {
+	if !h.Set.Structure.Wired() || h.Shapes == nil || h.Reader == nil {
 		return StructurePreview{}, shared.ErrInternal.WithDetail("containers.structure_unwired")
 	}
 
@@ -113,6 +115,7 @@ func (h PreviewContainerStructure) count(ctx context.Context, actor appshared.Ac
 	changes := map[shared.ID]change{}
 	preview := StructurePreview{Keeping: []KeptOwnValue{}}
 	collections := []shared.ID{}
+	reached := []domain.Container{container}
 	if container.Type == domain.ContainerCollection {
 		before, err := reading.Of(ctx, container)
 		if err != nil {
@@ -129,6 +132,7 @@ func (h PreviewContainerStructure) count(ctx context.Context, actor appshared.Ac
 		if err != nil {
 			return StructurePreview{}, err
 		}
+		reached = heirs
 		befores := make(map[shared.ID]domain.EffectiveStructure, len(heirs))
 		for _, heir := range heirs {
 			if befores[heir.ID], err = reading.Of(ctx, heir); err != nil {
@@ -158,9 +162,16 @@ func (h PreviewContainerStructure) count(ctx context.Context, actor appshared.Ac
 		}
 	}
 
+	readable, err := readableContainers(ctx, h.Reader, actor, ContainerStructurePreviewedAction, reached)
+	if err != nil {
+		return StructurePreview{}, err
+	}
+	preview.Keeping = readableKept(preview.Keeping, readable)
 	steps := make([]ladderStep, 0, len(changes))
 	for id, moved := range changes {
-		steps = append(steps, ladderStep{collection: id, before: moved.before.Values.Levels, after: moved.after.Values.Levels})
+		steps = append(steps, ladderStep{
+			collection: id, before: moved.before.Values.Levels, after: moved.after.Values.Levels, uncounted: !readable[id],
+		})
 	}
 	plan, err := h.Set.Apply.plan(ctx, bound.Rank(), steps, cmd.RemovedLevels)
 	if err != nil {
@@ -168,6 +179,7 @@ func (h PreviewContainerStructure) count(ctx context.Context, actor appshared.Ac
 	}
 	preview.Relevel = plan.relevel
 
+	collections = readableIDs(collections, readable)
 	shapes, err := h.Shapes.ShapesIn(ctx, collections, previewEntryCeiling)
 	if err != nil {
 		return StructurePreview{}, err

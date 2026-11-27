@@ -3580,7 +3580,7 @@ func run() error {
 				Writer: containerWriter, Structure: structures, Labels: labels, Ladders: ladderGate,
 				Apply: applyLadderChange,
 			},
-			Shapes: items,
+			Shapes: items, Reader: authorizer,
 		}.Descriptor(),
 		work.SetWorkspaceStructure{
 			Structure: structures, Authorizer: authorizer, Changes: changes,

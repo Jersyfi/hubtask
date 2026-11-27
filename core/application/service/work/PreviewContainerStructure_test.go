@@ -39,7 +39,7 @@ func newPreviewHarness(t *testing.T) (*structureHarness, *usecase.Registry) {
 	hub.Structure = domain.StructureLayer{Preset: domain.PresetProject, Values: project.Values}
 	h.containers.stored[hubID] = hub
 
-	preview := PreviewContainerStructure{Set: h.set, Shapes: summerPartyShapes()}
+	preview := PreviewContainerStructure{Set: h.set, Shapes: summerPartyShapes(), Reader: &reader{}}
 	registry, err := usecase.NewRegistry(nil, preview.Descriptor())
 	if err != nil {
 		t.Fatalf("the catalogue refused the entry: %v", err)
