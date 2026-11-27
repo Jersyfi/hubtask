@@ -279,7 +279,7 @@ func (h InstantiateTemplate) write(
 	if err := offer.requireLevel(node.Type, "/template_id"); err != nil {
 		return domain.WorkItem{}, err
 	}
-	profile := offer.narrow(installed)
+	profile := offer.narrow(installed, level)
 	notes := node.Notes
 	if notes != "" && slices.Contains(profile.Hidden, domain.CapabilityNotes) {
 		notes = ""

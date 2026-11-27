@@ -41,7 +41,7 @@ func (g FlowGate) ensureMayEnter(
 		return err
 	}
 	if !slices.Contains(effective.Values.Automation, domain.AutomationRequiredBeyondFirstColumn) ||
-		!slices.Contains(effective.Values.Fields[item.Type].Capabilities, domain.CapabilityCustomFields) {
+		!slices.Contains(levelCarries(effective.Values, item), domain.CapabilityCustomFields) {
 		return nil
 	}
 	if g.Buckets == nil || g.Fields == nil {
@@ -87,4 +87,10 @@ func landingColumn(
 		return "", err
 	}
 	return domain.LandingColumn(board), nil
+}
+
+// levelCarries answers what an entry's level carries in a structure (D-4).
+func levelCarries(values domain.StructureValues, item domain.WorkItem) []domain.Capability {
+	fields, _ := values.FieldsOf(domain.Level{Type: item.Type, Key: item.EffectiveLevel()})
+	return fields.Capabilities
 }

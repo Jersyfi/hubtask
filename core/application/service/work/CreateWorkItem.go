@@ -684,16 +684,16 @@ func (h CreateWorkItem) build(
 	if err := offer.requireLevel(cmd.Type, "/type"); err != nil {
 		return domain.WorkItem{}, err
 	}
-	profile = offer.narrow(profile)
+	profile = offer.narrow(profile, level)
 	entryType, profile, err := chooseEntryType(
-		ctx, h.EntryTypes, cmd.Type, cmd.EntryType, parent, profile, offer.entryTypesOn(cmd.Type), hubOf(collection),
+		ctx, h.EntryTypes, cmd.Type, cmd.EntryType, parent, profile, offer.entryTypesOn(cmd.Type, level), hubOf(collection),
 	)
 	if err != nil {
 		return domain.WorkItem{}, err
 	}
 
 	if strings.TrimSpace(cmd.Amount) != "" {
-		if err := ensureAmountOffered(ctx, h.Structure, collection, cmd.Type); err != nil {
+		if err := ensureAmountOffered(ctx, h.Structure, collection, cmd.Type, level); err != nil {
 			return domain.WorkItem{}, err
 		}
 	}

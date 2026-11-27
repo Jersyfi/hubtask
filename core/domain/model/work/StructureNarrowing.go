@@ -102,8 +102,8 @@ func NarrowingOf(
 			levels[entry.Type]++
 			continue
 		}
-		hiddenBefore := was.hiddenCapabilities(entry.Type)
-		hiddenAfter := will.hiddenCapabilities(entry.Type)
+		hiddenBefore := was.hiddenCapabilities(entry.Type, "")
+		hiddenAfter := will.hiddenCapabilities(entry.Type, "")
 		for _, capability := range entry.Holds {
 			if !slices.Contains(hiddenAfter, capability) || slices.Contains(hiddenBefore, capability) {
 				continue

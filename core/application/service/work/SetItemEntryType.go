@@ -132,7 +132,7 @@ func (h SetItemEntryType) Execute(ctx context.Context, actor appshared.ActorCont
 		if err != nil {
 			return err
 		}
-		offered := offer.entryTypesOn(current.Type)
+		offered := offer.entryTypesOn(current.Type, current.EffectiveLevel())
 		if cmd.EntryType != "" && cmd.EntryType == current.EntryType {
 			// Keeping the type an entry has is no choice: a narrowed offer never takes it away.
 			offered = nil

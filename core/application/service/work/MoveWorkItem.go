@@ -227,6 +227,14 @@ func (p placement) reparents() bool {
 		(p.level != "" && p.level != p.item.EffectiveLevel())
 }
 
+// landedLevel is the level the moved entry stands on where it arrives, its own until decided.
+func (p placement) landedLevel() string {
+	if p.level != "" {
+		return p.level
+	}
+	return p.item.EffectiveLevel()
+}
+
 // plan reads everything the move depends on and asks the permission questions.
 //
 // Read-only and outside the write transaction, because the answers are needed before the permission check and
@@ -467,7 +475,7 @@ func (w PlacementWriter) ensureBucketAt(
 	if err != nil {
 		return err
 	}
-	if err := offer.narrow(profile).Require(domain.CapabilityBucket, "/target_bucket_id"); err != nil {
+	if err := offer.narrow(profile, plan.landedLevel()).Require(domain.CapabilityBucket, "/target_bucket_id"); err != nil {
 		return err
 	}
 	if spot.Depth != 1 {

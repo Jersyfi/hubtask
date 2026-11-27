@@ -72,7 +72,7 @@ func flatteningOrder(offered domain.Offered, shapes []repository.EntryShape) []r
 				ancestors = append(ancestors, itemType)
 			}
 		}
-		if offered.Hidden(shape.Type, ancestors).Level {
+		if offered.Hidden(shape.Type, "", ancestors).Level {
 			hidden = append(hidden, shape)
 		}
 	}

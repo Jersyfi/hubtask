@@ -143,7 +143,7 @@ func (g EntryGate) marksIn(ctx context.Context, items []domain.WorkItem) (map[sh
 	shown := []shared.ID{}
 	for _, item := range items {
 		offered := offers[item.CollectionID]
-		marks[item.ID] = offered.Hidden(item.Type, chains[item.ID])
+		marks[item.ID] = offered.Hidden(item.Type, item.EffectiveLevel(), chains[item.ID])
 		if offered.HidesALevel() && !marks[item.ID].Level {
 			shown = append(shown, item.ID)
 		}
