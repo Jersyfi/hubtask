@@ -1,6 +1,9 @@
 -- The board's level indexes take in the trash (specification "levels", data §5). The six board
 -- statements move and count trashed entries with the board, so they carry no `deleted_at IS NULL`
 -- and could not use 0453's indexes, partial on it; these, partial on the shape alone, serve them.
+-- The level is keyed as a CASE, not a COALESCE: under row-level security PostgreSQL counts a
+-- COALESCE as leaky and filters it behind the tenant policy, so it never narrows the index
+-- (known-traps.md, "A COALESCE under row-level security").
 --
 -- Built CONCURRENTLY without a transaction, so writes pass; a leftover invalid index from a killed
 -- run is dropped first. The new indexes stand before the old ones go.
@@ -26,11 +29,11 @@ $leftover$;
 -- +goose StatementEnd
 
 CREATE INDEX CONCURRENTLY IF NOT EXISTS wi_board_on_level_bucket_idx
-  ON work_item (tenant_id, collection_id, (coalesce(level, '')), bucket_id, order_key COLLATE "C", id)
+  ON work_item (tenant_id, collection_id, (CASE WHEN level IS NULL THEN '' ELSE level END), bucket_id, order_key COLLATE "C", id)
   WHERE type = 'TASK';
 
 CREATE INDEX CONCURRENTLY IF NOT EXISTS wi_board_on_level_status_idx
-  ON work_item (tenant_id, collection_id, (coalesce(level, '')), status, order_key COLLATE "C", id)
+  ON work_item (tenant_id, collection_id, (CASE WHEN level IS NULL THEN '' ELSE level END), status, order_key COLLATE "C", id)
   WHERE type = 'TASK';
 
 DROP INDEX CONCURRENTLY IF EXISTS wi_board_level_bucket_idx;

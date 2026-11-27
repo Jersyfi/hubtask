@@ -19,12 +19,12 @@ import (
 
 // The six board statements and the three batches of a change of the board level against the
 // board's level indexes (data.md §5, measurement board_on_level): each statement, as sqlc sends it,
-// is planned as the application's role with sequential scans off over a board of its own, and its
-// plan reads wi_board_on_level_bucket_idx, wi_board_on_level_status_idx or, by status,
-// wi_status_idx, and scans no work_item whole. Under row-level security the planner takes the
-// level's COALESCE as a filter, not as an index condition: the indexes serve by tenant, collection
-// and, where given, status or column. The statements move and count trashed entries too, so
-// the indexes carry no `deleted_at IS NULL`.
+// is planned as the application's role with sequential scans off over a board of its own. Its plan
+// scans no work_item whole and reads wi_board_on_level_bucket_idx or wi_board_on_level_status_idx
+// with the level in the Index Cond - under row-level security a COALESCE of the level would be a
+// Filter behind the tenant policy (known-traps.md, "A COALESCE under row-level security").
+// ClearBoardColumnsBatch alone asks for every other level: `<>` is no B-tree condition. The
+// statements move and count trashed entries too, so the indexes carry no `deleted_at IS NULL`.
 func TestTheBoardStatementsReadTheBoardLevelIndexes(t *testing.T) {
 	ctx := context.Background()
 	generated, err := os.ReadFile("../../infrastructure/postgres/sqlc/Structure.sql.go")
@@ -66,15 +66,28 @@ func TestTheBoardStatementsReadTheBoardLevelIndexes(t *testing.T) {
 				}
 			}
 			// With sequential scans off a scan of work_item remains only where no index can serve
-			// the statement; by status the planner may as well take wi_status_idx, keyed on the
-			// collection too. A small table such as bucket may be scanned whole.
-			if strings.Contains(plan.String(), "Seq Scan on work_item") ||
-				!regexp.MustCompile(`wi_board_on_level_|wi_status_idx`).MatchString(plan.String()) {
-				t.Errorf("%s reads no index of the board's level:\n%s", name, plan.String())
+			// the statement. A small table such as bucket may be scanned whole.
+			if strings.Contains(plan.String(), "Seq Scan on work_item") {
+				t.Errorf("%s scans work_item whole:\n%s", name, plan.String())
+			}
+			reads := boardLevelRead
+			if name == "clearBoardColumnsBatch" {
+				reads = boardLevelScan
+			}
+			if !reads.MatchString(plan.String()) {
+				t.Errorf("%s reads no board-level index by its level:\n%s", name, plan.String())
 			}
 		})
 	}
 }
+
+// boardLevelRead is a scan of a board-level index whose Index Cond, the line after it, holds the
+// level; boardLevelScan any scan of one.
+var (
+	boardLevelRead = regexp.MustCompile(`(?m)(Index Scan using|Index Only Scan using|Bitmap Index Scan on) ` +
+		`wi_board_on_level_\w+.*\n\s+Index Cond: .*\blevel\b`)
+	boardLevelScan = regexp.MustCompile(`(Index Scan using|Index Only Scan using|Bitmap Index Scan on) wi_board_on_level_`)
+)
 
 // seedBoardOnLevels writes two workspaces, each with one collection of 4 000 tasks spread evenly over
 // the system level and four own levels, three statuses and none, four columns and none, analyses

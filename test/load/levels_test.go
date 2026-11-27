@@ -377,18 +377,18 @@ func levelsStatements(large, board levelsPlace) []levelsStatement {
 		// new level are cleared, the new level's entries without a status go into the first column.
 		{name: "board_level_change", tenant: board.tenant, callers: levelsWriters, sql: `
 			WITH batch AS (SELECT wi.id FROM work_item wi WHERE wi.tenant_id = current_tenant_id()
-			  AND wi.collection_id = '` + board.collection + `' AND wi.type = 'TASK' AND coalesce(wi.level, '') <> 'epic'
+			  AND wi.collection_id = '` + board.collection + `' AND wi.type = 'TASK' AND CASE WHEN wi.level IS NULL THEN '' ELSE wi.level END <> 'epic'
 			  AND wi.bucket_id IS NOT NULL LIMIT ` + strconv.Itoa(work.MaxRelevelSync) + ` FOR UPDATE)
 			UPDATE work_item wi SET bucket_id = NULL, updated_at = now(), version = wi.version + 1 FROM batch
 			WHERE wi.tenant_id = current_tenant_id() AND wi.id = batch.id RETURNING wi.id, wi.version;
 			WITH batch AS (SELECT wi.id FROM work_item wi WHERE wi.tenant_id = current_tenant_id()
-			  AND wi.collection_id = '` + board.collection + `' AND wi.type = 'TASK' AND coalesce(wi.level, '') = 'epic'
+			  AND wi.collection_id = '` + board.collection + `' AND wi.type = 'TASK' AND CASE WHEN wi.level IS NULL THEN '' ELSE wi.level END = 'epic'
 			  AND wi.status IS NULL AND wi.bucket_id IS NULL AND wi.is_completed = false LIMIT ` + strconv.Itoa(work.MaxRelevelSync) + ` FOR UPDATE)
 			UPDATE work_item wi SET bucket_id = '` + derivedBucket(board.collection, 0) + `', updated_at = now(),
 			  version = wi.version + 1 FROM batch
 			WHERE wi.tenant_id = current_tenant_id() AND wi.id = batch.id RETURNING wi.id, wi.version;
 			WITH batch AS (SELECT wi.id FROM work_item wi WHERE wi.tenant_id = current_tenant_id()
-			  AND wi.collection_id = '` + board.collection + `' AND wi.type = 'TASK' AND coalesce(wi.level, '') = 'epic'
+			  AND wi.collection_id = '` + board.collection + `' AND wi.type = 'TASK' AND CASE WHEN wi.level IS NULL THEN '' ELSE wi.level END = 'epic'
 			  AND wi.status IS NULL AND wi.bucket_id IS NULL AND wi.is_completed = true LIMIT ` + strconv.Itoa(work.MaxRelevelSync) + ` FOR UPDATE)
 			UPDATE work_item wi SET bucket_id = '` + derivedBucket(board.collection, 3) + `', updated_at = now(),
 			  version = wi.version + 1 FROM batch

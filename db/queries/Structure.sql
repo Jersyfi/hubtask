@@ -383,13 +383,14 @@ WHERE b.id = sqlc.arg('bucket_id')::uuid AND b.collection_id = sqlc.arg('collect
 -- The column follows the status under a workflow (domain-model.md §3.5a): the entries of a
 -- collection's board level (empty for the system task, D-9) in one status go into the column
 -- showing it - null for *Ohne Spalte*. Only rows whose column changes are written, so a second pass
--- spends no version.
+-- spends no version. The board statements key the level as the board-level indexes do, by a CASE:
+-- a COALESCE is no index condition under row-level security (known-traps.md).
 UPDATE work_item wi SET
   bucket_id  = sqlc.narg('bucket_id')::uuid,
   updated_at = sqlc.arg('updated_at'),
   version    = wi.version + 1
 WHERE wi.tenant_id = current_tenant_id() AND wi.collection_id = sqlc.arg('collection_id')::uuid
-  AND wi.type = 'TASK' AND coalesce(wi.level, '') = sqlc.arg('board_level')::text
+  AND wi.type = 'TASK' AND CASE WHEN wi.level IS NULL THEN '' ELSE wi.level END = sqlc.arg('board_level')::text
   AND wi.status = sqlc.arg('status')::text
   AND wi.bucket_id IS DISTINCT FROM sqlc.narg('bucket_id')::uuid
 RETURNING wi.id, wi.version;
@@ -403,7 +404,7 @@ UPDATE work_item wi SET
   updated_at = sqlc.arg('updated_at'),
   version    = wi.version + 1
 WHERE wi.tenant_id = current_tenant_id() AND wi.collection_id = sqlc.arg('collection_id')::uuid
-  AND wi.type = 'TASK' AND coalesce(wi.level, '') = sqlc.arg('board_level')::text
+  AND wi.type = 'TASK' AND CASE WHEN wi.level IS NULL THEN '' ELSE wi.level END = sqlc.arg('board_level')::text
   AND wi.status IS NULL
   AND wi.is_completed = sqlc.arg('is_completed')::boolean
   AND (sqlc.narg('from_bucket')::uuid IS NULL OR wi.bucket_id = sqlc.narg('from_bucket')::uuid)
@@ -419,7 +420,7 @@ UPDATE work_item wi SET
   updated_at = sqlc.arg('updated_at'),
   version    = wi.version + 1
 WHERE wi.tenant_id = current_tenant_id() AND wi.collection_id = sqlc.arg('collection_id')::uuid
-  AND wi.type = 'TASK' AND coalesce(wi.level, '') = sqlc.arg('board_level')::text
+  AND wi.type = 'TASK' AND CASE WHEN wi.level IS NULL THEN '' ELSE wi.level END = sqlc.arg('board_level')::text
   AND wi.status IS NULL AND wi.bucket_id IS NULL
   AND wi.is_completed = sqlc.arg('is_completed')::boolean
 RETURNING wi.id, wi.version;
@@ -432,7 +433,7 @@ RETURNING wi.id, wi.version;
 WITH batch AS (
   SELECT wi.id, wi.bucket_id FROM work_item wi
   WHERE wi.tenant_id = current_tenant_id() AND wi.collection_id = sqlc.arg('collection_id')::uuid
-    AND wi.type = 'TASK' AND coalesce(wi.level, '') <> sqlc.arg('board_level')::text
+    AND wi.type = 'TASK' AND CASE WHEN wi.level IS NULL THEN '' ELSE wi.level END <> sqlc.arg('board_level')::text
     AND wi.bucket_id IS NOT NULL
   LIMIT sqlc.arg('batch_size')::int
   FOR UPDATE
@@ -451,7 +452,7 @@ RETURNING wi.id, wi.version, batch.bucket_id AS from_bucket;
 WITH batch AS (
   SELECT wi.id, wi.bucket_id FROM work_item wi
   WHERE wi.tenant_id = current_tenant_id() AND wi.collection_id = sqlc.arg('collection_id')::uuid
-    AND wi.type = 'TASK' AND coalesce(wi.level, '') = sqlc.arg('board_level')::text
+    AND wi.type = 'TASK' AND CASE WHEN wi.level IS NULL THEN '' ELSE wi.level END = sqlc.arg('board_level')::text
     AND wi.status = sqlc.arg('status')::text
     AND wi.bucket_id IS DISTINCT FROM sqlc.narg('bucket_id')::uuid
   LIMIT sqlc.arg('batch_size')::int
@@ -471,7 +472,7 @@ RETURNING wi.id, wi.version, batch.bucket_id AS from_bucket;
 WITH batch AS (
   SELECT wi.id FROM work_item wi
   WHERE wi.tenant_id = current_tenant_id() AND wi.collection_id = sqlc.arg('collection_id')::uuid
-    AND wi.type = 'TASK' AND coalesce(wi.level, '') = sqlc.arg('board_level')::text
+    AND wi.type = 'TASK' AND CASE WHEN wi.level IS NULL THEN '' ELSE wi.level END = sqlc.arg('board_level')::text
     AND wi.status IS NULL AND wi.bucket_id IS NULL
     AND wi.is_completed = sqlc.arg('is_completed')::boolean
   LIMIT sqlc.arg('batch_size')::int
@@ -491,7 +492,7 @@ RETURNING wi.id, wi.version;
 SELECT coalesce(wi.status, '')::text AS status, wi.bucket_id, wi.is_completed, count(*)::int AS count
 FROM work_item wi
 WHERE wi.tenant_id = current_tenant_id() AND wi.collection_id = sqlc.arg('collection_id')::uuid
-  AND wi.type = 'TASK' AND coalesce(wi.level, '') = sqlc.arg('board_level')::text
+  AND wi.type = 'TASK' AND CASE WHEN wi.level IS NULL THEN '' ELSE wi.level END = sqlc.arg('board_level')::text
 GROUP BY 1, 2, 3
 ORDER BY 1, 2, 3;
 
@@ -503,7 +504,7 @@ UPDATE work_item wi SET
   updated_at = sqlc.arg('updated_at'),
   version    = wi.version + 1
 WHERE wi.tenant_id = current_tenant_id() AND wi.collection_id = sqlc.arg('collection_id')::uuid
-  AND wi.type = 'TASK' AND coalesce(wi.level, '') = sqlc.arg('board_level')::text
+  AND wi.type = 'TASK' AND CASE WHEN wi.level IS NULL THEN '' ELSE wi.level END = sqlc.arg('board_level')::text
   AND wi.status IS NULL
   AND ((sqlc.narg('bucket_id')::uuid IS NOT NULL AND wi.bucket_id = sqlc.narg('bucket_id')::uuid)
     OR (sqlc.narg('bucket_id')::uuid IS NULL AND wi.bucket_id IS NULL
@@ -522,6 +523,6 @@ UPDATE work_item wi SET
   version      = wi.version + 1
 WHERE wi.tenant_id = current_tenant_id() AND wi.collection_id = sqlc.arg('collection_id')::uuid
   AND wi.bucket_id = sqlc.arg('bucket_id')::uuid
-  AND wi.type = 'TASK' AND coalesce(wi.level, '') = sqlc.arg('board_level')::text
+  AND wi.type = 'TASK' AND CASE WHEN wi.level IS NULL THEN '' ELSE wi.level END = sqlc.arg('board_level')::text
   AND wi.status IS NULL AND NOT wi.is_completed
 RETURNING wi.id, wi.version;

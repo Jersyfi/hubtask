@@ -85,7 +85,7 @@ const clearBoardColumnsBatch = `-- name: ClearBoardColumnsBatch :many
 WITH batch AS (
   SELECT wi.id, wi.bucket_id FROM work_item wi
   WHERE wi.tenant_id = current_tenant_id() AND wi.collection_id = $2::uuid
-    AND wi.type = 'TASK' AND coalesce(wi.level, '') <> $3::text
+    AND wi.type = 'TASK' AND CASE WHEN wi.level IS NULL THEN '' ELSE wi.level END <> $3::text
     AND wi.bucket_id IS NOT NULL
   LIMIT $4::int
   FOR UPDATE
@@ -267,7 +267,7 @@ UPDATE work_item wi SET
   version      = wi.version + 1
 WHERE wi.tenant_id = current_tenant_id() AND wi.collection_id = $3::uuid
   AND wi.bucket_id = $4::uuid
-  AND wi.type = 'TASK' AND coalesce(wi.level, '') = $5::text
+  AND wi.type = 'TASK' AND CASE WHEN wi.level IS NULL THEN '' ELSE wi.level END = $5::text
   AND wi.status IS NULL AND NOT wi.is_completed
 RETURNING wi.id, wi.version
 `
@@ -317,7 +317,7 @@ const countBoardCells = `-- name: CountBoardCells :many
 SELECT coalesce(wi.status, '')::text AS status, wi.bucket_id, wi.is_completed, count(*)::int AS count
 FROM work_item wi
 WHERE wi.tenant_id = current_tenant_id() AND wi.collection_id = $1::uuid
-  AND wi.type = 'TASK' AND coalesce(wi.level, '') = $2::text
+  AND wi.type = 'TASK' AND CASE WHEN wi.level IS NULL THEN '' ELSE wi.level END = $2::text
 GROUP BY 1, 2, 3
 ORDER BY 1, 2, 3
 `
@@ -890,7 +890,7 @@ const placeBoardLevelByStatusBatch = `-- name: PlaceBoardLevelByStatusBatch :man
 WITH batch AS (
   SELECT wi.id, wi.bucket_id FROM work_item wi
   WHERE wi.tenant_id = current_tenant_id() AND wi.collection_id = $3::uuid
-    AND wi.type = 'TASK' AND coalesce(wi.level, '') = $4::text
+    AND wi.type = 'TASK' AND CASE WHEN wi.level IS NULL THEN '' ELSE wi.level END = $4::text
     AND wi.status = $5::text
     AND wi.bucket_id IS DISTINCT FROM $1::uuid
   LIMIT $6::int
@@ -953,7 +953,7 @@ const placeUnplacedBoardLevelBatch = `-- name: PlaceUnplacedBoardLevelBatch :man
 WITH batch AS (
   SELECT wi.id FROM work_item wi
   WHERE wi.tenant_id = current_tenant_id() AND wi.collection_id = $3::uuid
-    AND wi.type = 'TASK' AND coalesce(wi.level, '') = $4::text
+    AND wi.type = 'TASK' AND CASE WHEN wi.level IS NULL THEN '' ELSE wi.level END = $4::text
     AND wi.status IS NULL AND wi.bucket_id IS NULL
     AND wi.is_completed = $5::boolean
   LIMIT $6::int
@@ -1017,7 +1017,7 @@ UPDATE work_item wi SET
   updated_at = $2,
   version    = wi.version + 1
 WHERE wi.tenant_id = current_tenant_id() AND wi.collection_id = $3::uuid
-  AND wi.type = 'TASK' AND coalesce(wi.level, '') = $4::text
+  AND wi.type = 'TASK' AND CASE WHEN wi.level IS NULL THEN '' ELSE wi.level END = $4::text
   AND wi.status IS NULL AND wi.bucket_id IS NULL
   AND wi.is_completed = $5::boolean
 RETURNING wi.id, wi.version
@@ -1071,7 +1071,7 @@ UPDATE work_item wi SET
   updated_at = $2,
   version    = wi.version + 1
 WHERE wi.tenant_id = current_tenant_id() AND wi.collection_id = $3::uuid
-  AND wi.type = 'TASK' AND coalesce(wi.level, '') = $4::text
+  AND wi.type = 'TASK' AND CASE WHEN wi.level IS NULL THEN '' ELSE wi.level END = $4::text
   AND wi.status IS NULL
   AND wi.is_completed = $5::boolean
   AND ($6::uuid IS NULL OR wi.bucket_id = $6::uuid)
@@ -1129,7 +1129,7 @@ UPDATE work_item wi SET
   updated_at = $2,
   version    = wi.version + 1
 WHERE wi.tenant_id = current_tenant_id() AND wi.collection_id = $3::uuid
-  AND wi.type = 'TASK' AND coalesce(wi.level, '') = $4::text
+  AND wi.type = 'TASK' AND CASE WHEN wi.level IS NULL THEN '' ELSE wi.level END = $4::text
   AND wi.status = $5::text
   AND wi.bucket_id IS DISTINCT FROM $1::uuid
 RETURNING wi.id, wi.version
@@ -1151,7 +1151,8 @@ type PlaceWorkItemsByStatusRow struct {
 // The column follows the status under a workflow (domain-model.md §3.5a): the entries of a
 // collection's board level (empty for the system task, D-9) in one status go into the column
 // showing it - null for *Ohne Spalte*. Only rows whose column changes are written, so a second pass
-// spends no version.
+// spends no version. The board statements key the level as the board-level indexes do, by a CASE:
+// a COALESCE is no index condition under row-level security (known-traps.md).
 func (q *Queries) PlaceWorkItemsByStatus(ctx context.Context, arg PlaceWorkItemsByStatusParams) ([]PlaceWorkItemsByStatusRow, error) {
 	rows, err := q.db.Query(ctx, placeWorkItemsByStatus,
 		arg.BucketID,
@@ -1428,7 +1429,7 @@ UPDATE work_item wi SET
   updated_at = $2,
   version    = wi.version + 1
 WHERE wi.tenant_id = current_tenant_id() AND wi.collection_id = $3::uuid
-  AND wi.type = 'TASK' AND coalesce(wi.level, '') = $4::text
+  AND wi.type = 'TASK' AND CASE WHEN wi.level IS NULL THEN '' ELSE wi.level END = $4::text
   AND wi.status IS NULL
   AND (($5::uuid IS NOT NULL AND wi.bucket_id = $5::uuid)
     OR ($5::uuid IS NULL AND wi.bucket_id IS NULL
