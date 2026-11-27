@@ -218,6 +218,37 @@ func (q *Queries) LevelInUse(ctx context.Context, key string) (bool, error) {
 	return in_use, err
 }
 
+const levelOfHubInCollection = `-- name: LevelOfHubInCollection :one
+SELECT (
+  EXISTS (SELECT 1 FROM work_item wi
+           JOIN level l ON l.tenant_id = wi.tenant_id AND l.key = wi.level
+          WHERE wi.tenant_id = current_tenant_id() AND wi.collection_id = $1::uuid
+            AND l.hub_id = $2::uuid)
+  OR EXISTS (SELECT 1 FROM container c
+           CROSS JOIN LATERAL jsonb_array_elements(
+             CASE WHEN jsonb_typeof(c.policies #> '{structure,settings,levels}') = 'array'
+                  THEN c.policies #> '{structure,settings,levels}' ELSE '[]'::jsonb END) AS rung
+           JOIN level l ON l.tenant_id = c.tenant_id AND l.key = rung ->> 'key'
+          WHERE c.tenant_id = current_tenant_id() AND c.id = $1::uuid
+            AND l.hub_id = $2::uuid)
+)::boolean AS bound
+`
+
+type LevelOfHubInCollectionParams struct {
+	CollectionID pgtype.UUID
+	HubID        pgtype.UUID
+}
+
+// Whether an entry of the collection, trashed ones included, or the collection's own ladder names
+// a level of the hub's own: a collection moving out of the hub would take a level the other hub
+// does not have (levels.hub_bound).
+func (q *Queries) LevelOfHubInCollection(ctx context.Context, arg LevelOfHubInCollectionParams) (bool, error) {
+	row := q.db.QueryRow(ctx, levelOfHubInCollection, arg.CollectionID, arg.HubID)
+	var bound bool
+	err := row.Scan(&bound)
+	return bound, err
+}
+
 const listLadders = `-- name: ListLadders :many
 SELECT (tn.settings #> '{structure,settings,levels}')::jsonb AS ladder
 FROM tenant tn

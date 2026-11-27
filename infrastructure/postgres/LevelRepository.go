@@ -209,6 +209,30 @@ func (r LevelRepository) InUse(ctx context.Context, key string) (bool, error) {
 	return inUse, nil
 }
 
+// OfHubInCollection reports whether the collection's entries or its own ladder name a level of
+// the hub's own.
+func (r LevelRepository) OfHubInCollection(ctx context.Context, collection, hub shared.ID) (bool, error) {
+	queries, err := queriesFrom(ctx)
+	if err != nil {
+		return false, err
+	}
+	collectionKey, err := uuidOf(collection)
+	if err != nil {
+		return false, err
+	}
+	hubKey, err := uuidOf(hub)
+	if err != nil {
+		return false, err
+	}
+	bound, err := queries.LevelOfHubInCollection(ctx, sqlc.LevelOfHubInCollectionParams{
+		CollectionID: collectionKey, HubID: hubKey,
+	})
+	if err != nil {
+		return false, levelError(err, "asking whether the collection names a level of its hub")
+	}
+	return bound, nil
+}
+
 // InLadder reports whether a stored ladder names the level.
 func (r LevelRepository) InLadder(ctx context.Context, key string) (bool, error) {
 	queries, err := queriesFrom(ctx)

@@ -7,6 +7,7 @@ import (
 	"context"
 	"time"
 
+	"github.com/Jersyfi/hubtask/core/domain/model/shared"
 	"github.com/Jersyfi/hubtask/core/domain/model/work"
 )
 
@@ -45,6 +46,10 @@ type Levels interface {
 
 	// InLadder reports whether a stored ladder names the level.
 	InLadder(ctx context.Context, key string) (bool, error)
+
+	// OfHubInCollection reports whether an entry of the collection, trashed ones included, or the
+	// collection's own ladder names a level of the hub's own.
+	OfHubInCollection(ctx context.Context, collection, hub shared.ID) (bool, error)
 
 	// Ladders answers every stored ladder of the workspace: its structure's, its containers' and
 	// its presets'.

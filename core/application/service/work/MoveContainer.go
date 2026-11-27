@@ -52,6 +52,14 @@ type MoveContainer struct {
 	// Workflows refuses a move out of a hub while the collection's own scheme row runs a workflow
 	// defined at that hub (UC-FLW-02 check 9). Nil asks nothing.
 	Workflows repository.Workflows
+	// Levels refuses a move out of a hub while an entry of the collection or its own ladder names a
+	// level of that hub's own (levels.hub_bound). Nil asks nothing.
+	Levels HubLevels
+}
+
+// HubLevels is the slice of the level store a collection's move asks.
+type HubLevels interface {
+	OfHubInCollection(ctx context.Context, collection, hub shared.ID) (bool, error)
 }
 
 // MoveRevoker is the slice of access.Revocations a move needs: who may have lost the collection,
@@ -141,6 +149,16 @@ func (h MoveContainer) Execute(
 		}
 		if err := keepsHubWorkflows(ctx, h.Workflows, fresh.ID, fresh.ParentID, destination.ID); err != nil {
 			return err
+		}
+		if h.Levels != nil && fresh.ParentID != destination.ID {
+			bound, err := h.Levels.OfHubInCollection(ctx, fresh.ID, fresh.ParentID)
+			if err != nil {
+				return err
+			}
+			if bound {
+				return shared.ErrConflict.WithDetail("levels.hub_bound").
+					WithFields(shared.FieldError{Path: "/target_parent_id", Code: "levels.hub_bound"})
+			}
 		}
 		if len(changes) == 0 {
 			// It already sits where the caller asked for, at the rank it asked for. Nothing is

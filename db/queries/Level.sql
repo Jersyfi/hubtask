@@ -106,6 +106,24 @@ SELECT (
             AND p.settings #> '{levels}' @> jsonb_build_array(jsonb_build_object('key', sqlc.arg('key')::text)))
 )::boolean AS in_ladder;
 
+-- name: LevelOfHubInCollection :one
+-- Whether an entry of the collection, trashed ones included, or the collection's own ladder names
+-- a level of the hub's own: a collection moving out of the hub would take a level the other hub
+-- does not have (levels.hub_bound).
+SELECT (
+  EXISTS (SELECT 1 FROM work_item wi
+           JOIN level l ON l.tenant_id = wi.tenant_id AND l.key = wi.level
+          WHERE wi.tenant_id = current_tenant_id() AND wi.collection_id = sqlc.arg('collection_id')::uuid
+            AND l.hub_id = sqlc.arg('hub_id')::uuid)
+  OR EXISTS (SELECT 1 FROM container c
+           CROSS JOIN LATERAL jsonb_array_elements(
+             CASE WHEN jsonb_typeof(c.policies #> '{structure,settings,levels}') = 'array'
+                  THEN c.policies #> '{structure,settings,levels}' ELSE '[]'::jsonb END) AS rung
+           JOIN level l ON l.tenant_id = c.tenant_id AND l.key = rung ->> 'key'
+          WHERE c.tenant_id = current_tenant_id() AND c.id = sqlc.arg('collection_id')::uuid
+            AND l.hub_id = sqlc.arg('hub_id')::uuid)
+)::boolean AS bound;
+
 -- name: ListLadders :many
 -- Every stored ladder of the workspace - its structure's, each container's and each preset's - for
 -- the check of a change of rank (previewLevelChange). Bound by the workspace's containers.

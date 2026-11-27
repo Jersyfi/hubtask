@@ -3621,9 +3621,9 @@ func run() error {
 		}.Descriptor(),
 		work.ArchiveContainer{Writer: containerWriter}.Descriptor(),
 		work.UnarchiveContainer{Writer: containerWriter}.Descriptor(),
-		work.MoveContainer{Writer: containerWriter, Revocations: revocations, Structure: structures, EntryTypes: entryTypes, Workflows: workflows}.Descriptor(),
+		work.MoveContainer{Writer: containerWriter, Revocations: revocations, Structure: structures, EntryTypes: entryTypes, Workflows: workflows, Levels: postgres.NewLevelRepository()}.Descriptor(),
 		work.PreviewContainerMove{
-			Move:    work.MoveContainer{Writer: containerWriter, Revocations: revocations, Structure: structures, EntryTypes: entryTypes, Workflows: workflows},
+			Move:    work.MoveContainer{Writer: containerWriter, Revocations: revocations, Structure: structures, EntryTypes: entryTypes, Workflows: workflows, Levels: postgres.NewLevelRepository()},
 			Permits: authorizer, Leftovers: postgres.MovePreviewRepository{},
 		}.Descriptor(),
 		work.ReorderContainer{Writer: containerWriter}.Descriptor(),

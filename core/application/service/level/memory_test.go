@@ -90,6 +90,9 @@ func (m *memoryLevels) Delete(_ context.Context, key string) error {
 func (m *memoryLevels) InUse(_ context.Context, key string) (bool, error) { return m.inUse[key], nil }
 
 func (m *memoryLevels) InLadder(context.Context, string) (bool, error) { return false, nil }
+func (m *memoryLevels) OfHubInCollection(context.Context, shared.ID, shared.ID) (bool, error) {
+	return false, nil
+}
 
 func (m *memoryLevels) Ladders(context.Context) ([]domain.StoredLadder, error) {
 	return slices.Clone(m.ladders), nil
