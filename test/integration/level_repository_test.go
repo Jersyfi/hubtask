@@ -241,14 +241,25 @@ func TestAWorkspacesLevelsAreOutOfReachNextDoor(t *testing.T) {
 	})
 }
 
-// The release gate (specification "levels", data §7): a new installation has it open; an
-// existing one, migrated from 0450 by the migrator, keeps it closed - a level of its own is
+// The release gate (specification "levels", data §7): a new installation has it open, an own
+// level made there through the database's own floor; an existing one, migrated from 0450 by the migrator, keeps it closed - a level of its own is
 // refused levels.release_incomplete, and the system levels' words still change.
 func TestTheReleaseGateIsClosedOnAnUpgradedInstallation(t *testing.T) {
 	ctx := context.Background()
-	open, err := postgres.SchemaLedger{UnitOfWork: postgres.NewUnitOfWork(appPool(ctx, t))}.Reached(ctx, 451)
+	fresh := postgres.SchemaLedger{UnitOfWork: postgres.NewUnitOfWork(appPool(ctx, t))}
+	open, err := fresh.Reached(ctx, 451)
 	if err != nil || !open {
 		t.Fatalf("on a new installation the gate is not open: %v %v", open, err)
+	}
+	newcomer := freshID(t)
+	if _, err := adminPool(ctx, t).Exec(ctx, `INSERT INTO tenant (id, slug, display_name) VALUES ($1, $2, 'Newcomer')`,
+		newcomer.String(), "gate-"+newcomer.String()[24:]); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := (levelservice.CreateLevel{Registry: levelRegistry(t, fresh)}).Execute(ctx, appshared.ActorContext{
+		Kind: appshared.ActorUser, TenantID: newcomer, AccountID: newcomer, Scopes: []string{"items:read", "workspace:manage"},
+	}, levelservice.CreateLevelCommand{Key: "epic", Shape: domain.ItemTask, Name: "Epic", Icon: "layers"}); err != nil {
+		t.Errorf("an own level on a new installation: %v", err)
 	}
 
 	const name = "release_gate"

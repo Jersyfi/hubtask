@@ -68,6 +68,7 @@ func levelsDoorsCatalogueFor(ctx context.Context, t *testing.T) *usecase.Registr
 		levelservice.CreateLevel{Registry: levels}.Descriptor(),
 		work.CreateWorkItem{
 			Structure: resolver, Gate: gate, Items: itemRepo(), Containers: containerRepo(), Profiles: profiles,
+			EntryTypes: postgres.NewEntryTypeRepository(),
 			Authorizer: authorizer, Ownership: authorizer, Events: outbox, Changes: changes,
 			Audit: sink, Activity: journal, UnitOfWork: unitOfWork, Clock: fixed, IDs: ids, HLC: hybrid,
 		}.Descriptor(),
@@ -161,7 +162,10 @@ func levelKeysOf(t *testing.T, data any) []string {
 // where Own levels is not in use a hub's level is refused module.option_off through both doors
 // and nothing is written, the system levels listed alike; once it is, the level both doors make
 // is listed alike by both, an entry made on it answers its level through both, and a create
-// naming no level lands on the ladder's first standalone level. Another workspace neither lists
+// naming no level lands on the ladder's first standalone level. Check 14: the entry on the level
+// of the workspace's own is made and kept without a type, as one on the system task is - neither
+// stores a type, and both answer their shape's system type key, as every door answers an entry
+// without a type of its own (premise 77). Another workspace neither lists
 // the level nor places an entry on it.
 func TestLevelsAnswerTheSameThroughEveryDoor(t *testing.T) {
 	ctx := context.Background()
@@ -246,6 +250,18 @@ func TestLevelsAnswerTheSameThroughEveryDoor(t *testing.T) {
 	failed, item, body := mcpCall(ctx, t, registry, owner, "get_work_item", map[string]any{"item_id": id})
 	if failed || !strings.Contains(read.Body.String(), `"level":"`+epic+`"`) || item["level"] != epic {
 		t.Errorf("the entry's level over REST %s and over MCP %s", read.Body, body)
+	}
+	onTask := overRESTAs(ctx, t, registry, owner, http.MethodPost, "/items",
+		`{"type":"TASK","collection_id":"`+collection.String()+`","level":"task","title":"On the task"}`)
+	taskID := createdID(t, onTask.Body.String())
+	for _, made := range []struct{ id, body string }{{id, read.Body.String()}, {taskID, onTask.Body.String()}} {
+		var stored *string
+		if err := adminPool(ctx, t).QueryRow(ctx, `SELECT entry_type FROM work_item WHERE id = $1`, made.id).Scan(&stored); err != nil {
+			t.Fatal(err)
+		}
+		if stored != nil || !strings.Contains(made.body, `"entry_type":"task"`) {
+			t.Errorf("an entry made without a type stores %v and answers %s", stored, made.body)
+		}
 	}
 	failed, plain, body := mcpCall(ctx, t, registry, owner, "create_work_item",
 		map[string]any{"type": "TASK", "collection_id": collection.String(), "title": "No level named"})
