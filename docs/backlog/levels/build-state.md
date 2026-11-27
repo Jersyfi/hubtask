@@ -812,10 +812,8 @@ Premises of the concept or specification the code proved false, and how the buil
      last group's rows and answers `groups_page.next_cursor`; the entries without a parent are read
      only when at most `MaxGroups` heads remain (`(SELECT count(*) FROM k) <= $n`), so they come once,
      on the page whose `next` is null.
-116. *Only `parent_id` groups so far* (`GroupBy.Paged`): `parent` is a filter alone until `UNAVAILABLE`
-     stands, because its key is a parent in another place the reader may not read; `labels`,
-     `MULTI_SELECT`, `ancestor.<key>` and `due_bucket` stay refused as before. The groups of `parent_id`
-     answer no `head` yet.
+116. *`parent_id` and `parent` group in pages* (`GroupBy.Paged`); `labels`, `MULTI_SELECT`,
+     `ancestor.<key>` and `due_bucket` stay refused as before. Both answer `head` (choice 119).
 117. *`parent` compares both columns*: `(wi.parent_id = $a OR (wi.parent_id IS NULL AND wi.part_of_id = $b
      AND EXISTS (SELECT 1 FROM work_item p WHERE ... p.id = wi.part_of_id AND p.collection_id = ANY($c))))`,
      never their coalesce, so each keeps its index. `$c` are the workspace's collections the reader
@@ -837,6 +835,18 @@ Premises of the concept or specification the code proved false, and how the buil
      A paged grouping answers `head` on every group, null for the entries without a parent, for a head
      out of reach and where `QueryItems.Parts` is unwired; `EntryParentRef.progress` is drawn by REST
      (`TestAGroupByParentAnswersItsHeadWithTheReadersProgress`).
+120. *`parent` as a grouping* keys a row by its tree parent, else its parent in another place - the
+     coalesce of data §8.3, computed from the row (`groupKeyOf`), never written into a condition. The
+     heads are `h.id IN (tree parents) OR (h.collection_id = ANY($readable) AND h.id IN (parents in
+     another place))`, `$readable` the use case's readable collections (`GroupBy.Readable`, choice 117's
+     read, unanswered none); a group's rows `wi.parent_id = k.g OR (wi.parent_id IS NULL AND
+     wi.part_of_id = k.g)`. The parts whose parent is out of reach form one group at position
+     `MaxGroups + 2`, keyed `UNAVAILABLE` (`view.GroupUnavailable`) by the repository, which reads
+     `group_position` for a paged grouping; the entries with neither parent follow at `MaxGroups + 3`.
+     Both come only on the page whose `next` is null, and `UNAVAILABLE` counts as no keyed group for
+     the page's bound (`TestAGroupByTheParentAcrossPlacesHidesAnUnreadableParent`). The heads keep
+     data §8.3's order by `(collection_id, order_key, id)` without first placing the scope's own
+     collection; P9 measures the statement.
 
 ## Reviews
 

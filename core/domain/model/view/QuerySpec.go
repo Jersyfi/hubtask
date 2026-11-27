@@ -101,12 +101,19 @@ type GroupBy struct {
 	// Cursor continues the groups of a paged grouping after the last one answered (Paged);
 	// opaque here, signed and read by the adapter.
 	Cursor string
+	// Readable are the collections the reader reads, answered by the use case for a grouping by
+	// parent: a parent in another place outside them is no head (GroupUnavailable). Nil reads none.
+	Readable []shared.ID
 }
+
+// GroupUnavailable is the key of the one group of entries whose parent is out of the reader's
+// reach (contract §5): no head, after the keyed groups and before the entries without a parent.
+const GroupUnavailable = "UNAVAILABLE"
 
 // Paged reports whether the groups themselves come in pages of at most MaxGroups: a grouping
 // whose groups are data without a bound, one per parent (data.md §8.3). A grouping by level keeps
 // its branch per level and no page.
-func (g GroupBy) Paged() bool { return g.Field.Name == FieldParentID }
+func (g GroupBy) Paged() bool { return g.Field.Name == FieldParentID || g.Field.Name == FieldParent }
 
 // IsZero reports whether the query is ungrouped.
 func (g GroupBy) IsZero() bool { return g.Field.Name == "" }

@@ -168,6 +168,18 @@ func FuzzCompile(f *testing.F) {
 		}
 		assertParameters(t, parentGroups)
 		assertAlphabet(t, parentGroups, document)
+		acrossPlaces, err := view.ParseGroupBy(map[string]any{"field": view.FieldParent}, "/group_by")
+		if err != nil {
+			t.Fatalf("a grouping by the parent across places does not parse: %v", err)
+		}
+		acrossPlaces.Readable = []shared.ID{search.Anchor.CollectionID}
+		acrossGroups, err := PagedGroups(repository.ItemSearch{Anchor: search.Anchor,
+			Spec: view.Spec{Filter: node, Sort: sort, GroupBy: acrossPlaces}}, search.Anchor.CollectionID, 51)
+		if err != nil {
+			t.Fatalf("a grouping by the parent across places did not compile: %v", err)
+		}
+		assertParameters(t, acrossGroups)
+		assertAlphabet(t, acrossGroups, document)
 
 		// The same filter under an aggregation (S-11): a count per status and week, a lead time
 		// per Sunday week, and across a set of collections.

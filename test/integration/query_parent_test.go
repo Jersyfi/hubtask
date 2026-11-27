@@ -7,7 +7,9 @@ package integration
 
 import (
 	"context"
+	"fmt"
 	"strconv"
+	"strings"
 	"testing"
 
 	repository "github.com/Jersyfi/hubtask/core/application/repository/work"
@@ -204,4 +206,48 @@ func TestAGroupByParentAnswersItsHeadWithTheReadersProgress(t *testing.T) {
 	}); err == nil {
 		t.Errorf("tenant A read B's heads")
 	}
+}
+
+// Contract §5, data.md §8.3 against the database: grouped by the parent across places, the owner
+// reads the part under its parent's group with the head; a reader of the part's collection alone
+// reads it in the one UNAVAILABLE group, without a head, before the entries without a parent - and
+// no id, title or progress of that parent reaches them.
+func TestAGroupByTheParentAcrossPlacesHidesAnUnreadableParent(t *testing.T) {
+	ctx := context.Background()
+	registry := partOfCatalogueFor(ctx, t)
+	seeded := seedReadersOfAParent(ctx, t, registry)
+	if err := write(ctx, t, tenantB, func(ctx context.Context) error {
+		_, err := itemRepo().Insert(ctx, taskIn(tenantB, authorB, seeded.away, freshID(t), freshName(t), "z0"))
+		return err
+	}); err != nil {
+		t.Fatalf("seeding an entry without a parent: %v", err)
+	}
+	queries := parentQueries(ctx, t)
+
+	owner := groupsAs(ctx, t, queries, levelWriter(tenantB, authorB), seeded.away, "parent")
+	if group, head := headOf(owner, seeded.epic); group == nil || head == nil || head["title"] != "Secret epic" {
+		t.Fatalf("the owner reads no group of the epic with its head among %d groups", len(owner))
+	}
+
+	second := groupsAs(ctx, t, queries, levelWriter(tenantB, seeded.reader), seeded.away, "parent")
+	if len(second) != 2 || second[0]["key"] != view.GroupUnavailable || second[1]["key"] != nil {
+		t.Fatalf("the second reader reads the keys %v", keysOfGroups(second))
+	}
+	if second[0]["head"] != nil {
+		t.Errorf("the unavailable group answers head %v", second[0]["head"])
+	}
+	if rows, _ := second[0]["data"].([]usecase.Output); len(rows) != 1 || rows[0]["id"] != seeded.task {
+		t.Errorf("the unavailable group holds %v", rows)
+	}
+	if text := fmt.Sprint(second); strings.Contains(text, seeded.epic) || strings.Contains(text, "Secret epic") {
+		t.Errorf("the parent reached the second reader")
+	}
+}
+
+func keysOfGroups(groups []usecase.Output) []any {
+	keys := make([]any, 0, len(groups))
+	for _, group := range groups {
+		keys = append(keys, group["key"])
+	}
+	return keys
 }

@@ -35,8 +35,8 @@ func TestTheParentGroupsAndPagesItsGroups(t *testing.T) {
 		{name: "a cursor that is no text is refused",
 			raw:  map[string]any{"field": "parent_id", "groups_cursor": 7.0},
 			code: "query.value_type_invalid"},
-		{name: "the parent across places is no grouping",
-			raw: map[string]any{"field": "parent"}, code: "query.field_not_groupable"},
+		{name: "the parent across places groups, in pages",
+			raw: map[string]any{"field": "parent"}, field: FieldParent, paged: true},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

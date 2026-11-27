@@ -259,7 +259,7 @@ var catalogue = []Field{
 	{
 		Name: FieldParent, Kind: KindID,
 		Operators: []Operator{OpEq, OpIn, OpIsNull},
-		Nullable:  true,
+		Nullable:  true, Groupable: true,
 	},
 	{
 		Name: FieldCollection, Kind: KindID,

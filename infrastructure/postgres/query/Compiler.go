@@ -207,17 +207,34 @@ func (b *builder) sortAliases(sort []view.SortTerm) {
 // page holds is read so that the caller knows another page follows; its rows are dropped there.
 func PagedGroups(search repository.ItemSearch, after shared.ID, probe int) (Statement, error) {
 	groupField := search.Spec.GroupBy.Field
-	if groupField.Name != view.FieldParentID {
+	if groupField.Name != view.FieldParentID && groupField.Name != view.FieldParent {
 		return Statement{}, errFieldNotCompilable(groupField)
 	}
+	// Grouped by the parent across places, a parent in another place heads a group only in a
+	// collection the reader reads; its parts outside them stand in the unavailable group.
+	across := groupField.Name == view.FieldParent
 
 	b := newBuilder(search)
+	readable := func() {
+		b.param(identifiers(search.Spec.GroupBy.Readable))
+		b.write(`::uuid[])`)
+	}
 	headPosition := `h.collection_id, h.order_key COLLATE "C", h.id`
 	b.write(`WITH k AS MATERIALIZED (SELECT h.id AS g, row_number() OVER (ORDER BY `, headPosition,
-		`) AS pos FROM work_item h WHERE h.tenant_id = current_tenant_id() AND h.id IN (`,
-		`SELECT wi.parent_id FROM work_item wi WHERE `)
+		`) AS pos FROM work_item h WHERE h.tenant_id = current_tenant_id() AND `)
+	if across {
+		b.write(`(`)
+	}
+	b.write(`h.id IN (SELECT wi.parent_id FROM work_item wi WHERE `)
 	b.predicates(search)
 	b.write(` AND wi.parent_id IS NOT NULL)`)
+	if across {
+		b.write(` OR (h.collection_id = ANY(`)
+		readable()
+		b.write(` AND h.id IN (SELECT wi.part_of_id FROM work_item wi WHERE `)
+		b.predicates(search)
+		b.write(` AND wi.parent_id IS NULL AND wi.part_of_id IS NOT NULL)))`)
+	}
 	if !after.IsZero() {
 		b.write(` AND (`, headPosition, `) > (SELECT c.collection_id, c.order_key COLLATE "C", c.id `,
 			`FROM work_item c WHERE c.tenant_id = current_tenant_id() AND c.id = `)
@@ -226,18 +243,38 @@ func PagedGroups(search repository.ItemSearch, after shared.ID, probe int) (Stat
 	}
 	b.write(` ORDER BY `, headPosition, ` LIMIT `)
 	b.param(int64(view.MaxGroups + 1))
-	b.write(`) SELECT `, groupedColumns, ` FROM (SELECT `, itemColumns)
+	b.write(`) SELECT `, groupedColumns, `, group_position FROM (SELECT `, itemColumns)
 	b.sortAliases(search.Spec.Sort)
 	b.write(`, c.pos AS group_position FROM (SELECT x.id, k.pos FROM k CROSS JOIN LATERAL `,
 		`(SELECT wi.id FROM work_item wi WHERE `)
 	b.predicates(search)
-	b.write(` AND wi.parent_id = k.g`)
+	if across {
+		b.write(` AND (wi.parent_id = k.g OR (wi.parent_id IS NULL AND wi.part_of_id = k.g))`)
+	} else {
+		b.write(` AND wi.parent_id = k.g`)
+	}
 	b.groupPage(search, probe)
-	b.write(`) x UNION ALL SELECT y.id, `)
-	b.param(int64(view.MaxGroups + 2))
+	b.write(`) x UNION ALL `)
+	without, withoutPosition := ` AND wi.parent_id IS NULL`, 2
+	if across {
+		b.write(`SELECT u.id, `)
+		b.param(int64(view.MaxGroups + 2))
+		b.write(`::bigint FROM (SELECT wi.id FROM work_item wi WHERE `)
+		b.predicates(search)
+		b.write(` AND wi.parent_id IS NULL AND wi.part_of_id IS NOT NULL AND NOT EXISTS (SELECT 1 FROM `,
+			`work_item p WHERE p.tenant_id = current_tenant_id() AND p.id = wi.part_of_id AND p.collection_id = ANY(`)
+		readable()
+		b.write(`) AND (SELECT count(*) FROM k) <= `)
+		b.param(int64(view.MaxGroups))
+		b.groupPage(search, probe)
+		b.write(`) u UNION ALL `)
+		without, withoutPosition = ` AND wi.parent_id IS NULL AND wi.part_of_id IS NULL`, 3
+	}
+	b.write(`SELECT y.id, `)
+	b.param(int64(view.MaxGroups + withoutPosition))
 	b.write(`::bigint FROM (SELECT wi.id FROM work_item wi WHERE `)
 	b.predicates(search)
-	b.write(` AND wi.parent_id IS NULL AND (SELECT count(*) FROM k) <= `)
+	b.write(without, ` AND (SELECT count(*) FROM k) <= `)
 	b.param(int64(view.MaxGroups))
 	b.groupPage(search, probe)
 	b.write(`) y) c JOIN work_item wi ON wi.tenant_id = current_tenant_id() AND wi.id = c.id`,

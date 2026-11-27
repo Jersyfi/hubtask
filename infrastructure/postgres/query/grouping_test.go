@@ -159,3 +159,39 @@ func boundIDs(statement Statement, ids ...shared.ID) bool {
 	}
 	return false
 }
+
+// Grouped by the parent across places, the heads are the tree parents and the parents in another
+// place in a collection the reader reads; a part whose parent is out of reach stands in one group
+// after the keyed ones, and the entries with neither parent last (contract §5, data.md §8.3).
+func TestAGroupingByTheParentAcrossPlacesKeepsAnUnreadableParentOut(t *testing.T) {
+	group, err := view.ParseGroupBy(map[string]any{"field": "parent"}, "/group_by")
+	if err != nil {
+		t.Fatalf("the grammar refused the grouping: %v", err)
+	}
+	readable := shared.ID("22222222-2222-4222-8222-222222222222")
+	group.Readable = []shared.ID{readable}
+	statement, err := PagedGroups(searchOf(t, nil, view.Spec{GroupBy: group}), shared.ID(""), 51)
+	if err != nil {
+		t.Fatalf("compilation failed: %v", err)
+	}
+	for _, want := range []string{
+		`AND (h.id IN (SELECT wi.parent_id FROM work_item wi WHERE `,
+		` AND wi.parent_id IS NOT NULL) OR (h.collection_id = ANY($`,
+		`::uuid[]) AND h.id IN (SELECT wi.part_of_id FROM work_item wi WHERE `,
+		` AND wi.parent_id IS NULL AND wi.part_of_id IS NOT NULL)))`,
+		` AND (wi.parent_id = k.g OR (wi.parent_id IS NULL AND wi.part_of_id = k.g)) ORDER BY `,
+		` AND wi.parent_id IS NULL AND wi.part_of_id IS NOT NULL AND NOT EXISTS (SELECT 1 FROM work_item p WHERE p.tenant_id = current_tenant_id() AND p.id = wi.part_of_id AND p.collection_id = ANY($`,
+		` AND wi.parent_id IS NULL AND wi.part_of_id IS NULL AND (SELECT count(*) FROM k) <= $`,
+		`, group_position FROM (SELECT `,
+	} {
+		if !strings.Contains(statement.SQL, want) {
+			t.Errorf("compiled to\n  %s\nand should contain\n  %s", statement.SQL, want)
+		}
+	}
+	if strings.Contains(statement.SQL, readable.String()) || !boundIDs(statement, readable) {
+		t.Errorf("the readable collections are not bound apart from the text: %v", statement.Args)
+	}
+	if strings.Contains(statement.SQL, "coalesce(wi.parent_id") {
+		t.Errorf("a coalesce stands where an index condition should:\n  %s", statement.SQL)
+	}
+}

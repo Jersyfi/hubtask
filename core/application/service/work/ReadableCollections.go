@@ -16,19 +16,26 @@ import (
 	"github.com/Jersyfi/hubtask/core/domain/service"
 )
 
-// answerReadable answers a query's parent leaves with the collections the reader reads, so that a
-// parent in another place matches only where S1 would show its id (UC-WRK-48, choices 55 and 66).
+// answerReadable answers a query's parent leaves and its grouping by parent with the collections
+// the reader reads, so that a parent in another place matches, or heads a group, only where S1
+// would show its id (UC-WRK-48, choices 55 and 66).
 // A door without the reading refuses the key rather than answering it unbounded.
 func (h QueryItems) answerReadable(ctx context.Context, actor appshared.ActorContext, spec view.Spec) (view.Spec, error) {
-	if !view.NeedsOf(spec.Filter).Readable {
+	leaf, grouped := view.NeedsOf(spec.Filter).Readable, spec.GroupBy.Field.Name == view.FieldParent
+	if !leaf && !grouped {
 		return spec, nil
 	}
 	readable, err := h.readableCollections(ctx, actor)
 	if err != nil {
 		return view.Spec{}, err
 	}
-	answered := spec.Filter.AnswerReadable(readable)
-	spec.Filter = &answered
+	if leaf {
+		answered := spec.Filter.AnswerReadable(readable)
+		spec.Filter = &answered
+	}
+	if grouped {
+		spec.GroupBy.Readable = readable
+	}
 	return spec, nil
 }
 
