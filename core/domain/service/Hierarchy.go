@@ -97,9 +97,9 @@ func NewHierarchy(inForce, system []work.CapabilityProfile) (Hierarchy, error) {
 }
 
 // systemLadder is the ladder of a place that names none (WithLadder not called): a system level
-// per shape the installation holds, read off the profiles as Place reads them - the children from
-// the profiles in force, standing alone where the system's topology makes a root - so an old
-// client's placement answers as it did before the ladder.
+// per shape the installation holds, read off the profiles - the children from the profiles in
+// force, standing alone where the system's topology makes a root - so an old client's placement
+// answers as it did before the ladder.
 func (h Hierarchy) systemLadder(system []work.CapabilityProfile) []work.Level {
 	rungs := make([]work.Level, 0, len(system))
 	for _, level := range work.SystemLevels() {
@@ -135,93 +135,6 @@ func (h Hierarchy) Profile(itemType work.ItemType) (work.CapabilityProfile, erro
 			WithFields(shared.FieldError{Path: "/type", Code: "items.type_unsupported"})
 	}
 	return profile, nil
-}
-
-// IsRoot reports whether a type sits directly under the collection rather than under an item.
-func (h Hierarchy) IsRoot(itemType work.ItemType) bool { return h.roots[itemType] }
-
-// Place validates a placement and derives it. A nil parent means directly under the collection.
-//
-// Every refusal is explicit and none is silent - which is the rule of ADR-0006: a client that asked
-// for something impossible learns which of the three reasons it was, because each has a different
-// fix.
-func (h Hierarchy) Place(parent *work.WorkItem, childType work.ItemType) (Placement, error) {
-	child, err := h.Profile(childType)
-	if err != nil {
-		return Placement{}, err
-	}
-	if child.MaxDepth < 1 {
-		// A type with no room for itself cannot be created anywhere. A profile narrowed to
-		// nothing rather than removed produces exactly this.
-		return Placement{}, depthExceeded(childType, child.MaxDepth)
-	}
-
-	if parent == nil {
-		if !h.IsRoot(childType) {
-			return Placement{}, shared.ErrValidation.
-				WithDetail("items.parent_item_required").
-				WithParams(map[string]string{"item_type": string(childType)}).
-				WithFields(shared.FieldError{Path: "/parent_id", Code: "items.parent_item_required"})
-		}
-		return Placement{parentPath: work.PathSeparator, Depth: 1}, nil
-	}
-
-	if err := standable(*parent); err != nil {
-		return Placement{}, err
-	}
-
-	above, err := h.Profile(parent.Type)
-	if err != nil {
-		// The parent is stored and its type has no profile any more. The client cannot act on
-		// that, and it is not what it asked about.
-		return Placement{}, shared.ErrInternal.
-			WithDetail("items.profiles_incoherent").
-			WithParams(map[string]string{"item_type": string(parent.Type)})
-	}
-	if !above.AllowsChild(childType) {
-		return Placement{}, shared.ErrValidation.
-			WithDetail("items.parent_type_invalid").
-			WithParams(map[string]string{
-				"item_type":   string(childType),
-				"parent_type": string(parent.Type),
-			}).
-			WithFields(shared.FieldError{Path: "/parent_id", Code: "items.parent_type_invalid"})
-	}
-
-	// The depth budget, and the reason it is a second check rather than a restatement of the
-	// first: the permitted children say what may sit *directly* under a type, and MaxDepth says
-	// how far the subtree may reach. A type that accepted itself as a child would pass the first
-	// and be caught here - which is what stops an unbounded chain the day a profile is widened
-	// (domain-model.md §2, the MAX_DEPTH row).
-	if 1+child.MaxDepth > above.MaxDepth {
-		return Placement{}, depthExceeded(childType, above.MaxDepth)
-	}
-
-	return Placement{
-		ParentID:   parent.ID,
-		Depth:      parent.Depth + 1,
-		parentPath: parent.Path,
-	}, nil
-}
-
-// Move re-answers where an item may sit, for an item that already exists.
-//
-// It is Place plus the one question a create never has to ask: an item cannot move into its own subtree.
-// That is invariant I-W2's second half, and the reason it is checked here rather than trusted is that a
-// cycle is not a wrong answer, it is an unrecoverable one - a subtree that contains its own ancestor has no
-// path, no depth, and no query that terminates.
-//
-// Everything Place refuses, this refuses too, and for the same reasons: the type must be permitted under
-// the new parent, the depth budget must hold, and a trashed or archived parent is a conflict. Re-checking
-// rather than assuming is the point - the profiles may have been narrowed since the item was created, and a
-// move is the moment that becomes visible.
-func (h Hierarchy) Move(item work.WorkItem, parent *work.WorkItem) (Placement, error) {
-	if parent != nil {
-		if err := intoOwnSubtree(item, *parent); err != nil {
-			return Placement{}, err
-		}
-	}
-	return h.Place(parent, item.Type)
 }
 
 // standable refuses a parent nothing may be placed under. A trashed or archived parent is a
