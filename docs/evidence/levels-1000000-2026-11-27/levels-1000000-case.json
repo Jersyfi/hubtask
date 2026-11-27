@@ -1,0 +1,176 @@
+{
+  "test": "levels",
+  "ran_at": "2026-11-27T22:03:00.8572Z",
+  "hardware": "unnamed-darwin-arm64",
+  "vcpus": 14,
+  "dataset": {
+    "tenants": 200,
+    "items": 1000000
+  },
+  "ladder": {
+    "board_collection_entries": 2466,
+    "board_collection_in_a_column": 1299,
+    "epics": 591,
+    "in_a_column": 31185,
+    "largest_collection_entries": 56745,
+    "parts_in_another_place": 197,
+    "stories": 46778,
+    "subtasks": 11842
+  },
+  "migrations": [
+    {
+      "version": 451,
+      "seconds": 0.094380208
+    },
+    {
+      "version": 452,
+      "seconds": 0.023446333
+    },
+    {
+      "version": 453,
+      "seconds": 2.344712792
+    },
+    {
+      "version": 454,
+      "seconds": 0.029402084
+    },
+    {
+      "version": 455,
+      "seconds": 0.026525958
+    },
+    {
+      "version": 456,
+      "seconds": 0.275373917
+    },
+    {
+      "version": 457,
+      "seconds": 0.158200791
+    },
+    {
+      "version": 458,
+      "seconds": 1.251032208
+    }
+  ],
+  "statements": [
+    {
+      "name": "transaction_floor",
+      "callers": 8,
+      "count": 79444,
+      "p50_ms": 1.331,
+      "p95_ms": 2.393,
+      "p99_ms": 2.939
+    },
+    {
+      "name": "level_in_use",
+      "callers": 8,
+      "count": 77390,
+      "p50_ms": 1.424,
+      "p95_ms": 2.339,
+      "p99_ms": 2.825
+    },
+    {
+      "name": "level_in_use_unused",
+      "callers": 8,
+      "count": 77018,
+      "p50_ms": 1.432,
+      "p95_ms": 2.326,
+      "p99_ms": 2.785
+    },
+    {
+      "name": "level_in_ladder",
+      "callers": 8,
+      "count": 78977,
+      "p50_ms": 1.368,
+      "p95_ms": 2.344,
+      "p99_ms": 2.843
+    },
+    {
+      "name": "list_ladders",
+      "callers": 8,
+      "count": 78740,
+      "p50_ms": 1.376,
+      "p95_ms": 2.355,
+      "p99_ms": 2.843
+    },
+    {
+      "name": "parts_broken_by_rank",
+      "callers": 8,
+      "count": 69024,
+      "p50_ms": 1.61,
+      "p95_ms": 2.536,
+      "p99_ms": 3.063
+    },
+    {
+      "name": "gated_call",
+      "callers": 8,
+      "count": 49801,
+      "p50_ms": 2.268,
+      "p95_ms": 3.481,
+      "p99_ms": 4.091
+    },
+    {
+      "name": "board_level_change",
+      "callers": 1,
+      "count": 133,
+      "p50_ms": 111.862,
+      "p95_ms": 144.624,
+      "p99_ms": 155.04
+    },
+    {
+      "name": "subtree_shape",
+      "callers": 8,
+      "count": 77954,
+      "p50_ms": 1.409,
+      "p95_ms": 2.32,
+      "p99_ms": 2.811
+    },
+    {
+      "name": "level_run_in_collection",
+      "callers": 8,
+      "count": 4509,
+      "p50_ms": 26.514,
+      "p95_ms": 28.757,
+      "p99_ms": 30.942
+    },
+    {
+      "name": "move_level_batch",
+      "callers": 1,
+      "count": 320,
+      "p50_ms": 45.129,
+      "p95_ms": 64.213,
+      "p99_ms": 72.755
+    }
+  ],
+  "paths": [
+    {
+      "name": "board_on_level",
+      "per_second": 164.1,
+      "per_second_per_vcpu": 11.721428571428572,
+      "latency": {
+        "count": 4923,
+        "p50": 44,
+        "p95": 53,
+        "p95_low": 53,
+        "p95_high": 53,
+        "p99": 55,
+        "max": 58
+      },
+      "server_errors": 0,
+      "refused": 0
+    }
+  ],
+  "not_run": {
+    "complete_twelve_deep": "the roll-up of a completion runs through an automation rule after the write commits; neither pgbench nor a read path of this harness holds a twelve-deep chain with an armed rule"
+  },
+  "budgets_ms": {
+    "board_level_change": 300,
+    "board_on_level": 60,
+    "complete_twelve_deep": 150,
+    "gated_call": 2,
+    "level_in_ladder": 50,
+    "level_in_use": 50,
+    "list_ladders": 80,
+    "move_level_batch": 250,
+    "parts_broken_by_rank": 100
+  }
+}
