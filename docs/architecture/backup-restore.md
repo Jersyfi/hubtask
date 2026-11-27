@@ -561,6 +561,13 @@ needs; the stack starts, `migrate` bringing the schema up to the release `.env` 
 `hubtask_app` its login again; and once `/readyz` answers, the drill record A-20 reads is written.
 Afterwards read `/meta/health` on the operations port, sign in and open one attachment.
 
+A restore by hand, without `restore.sh`, goes into a database created empty as well. A database
+that still holds the table `hubtask_new_installation` - left by a first run of `migrate` that
+failed - has it dropped first (`DROP TABLE IF EXISTS hubtask_new_installation`): the migrator takes
+that mark for a new installation and raises the compatibility floor to its newest migration
+(`versioning-release.md` §4), which would close the restored installation to the binaries of the
+release before. `restore.sh` creates the database empty, so no mark is left there.
+
 A backup of a later release than `.env` names does not start: the older binary refuses a schema
 past its compatibility floor (`config.binary_older_than_schema`, deployment.md §5). Set
 `HUBTASK_VERSION` to the backup's `release` or later.
