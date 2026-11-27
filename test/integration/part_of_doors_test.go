@@ -15,6 +15,7 @@ import (
 
 	"github.com/Jersyfi/hubtask/core/application/service/access"
 	"github.com/Jersyfi/hubtask/core/application/service/work"
+	appshared "github.com/Jersyfi/hubtask/core/application/shared"
 	"github.com/Jersyfi/hubtask/core/application/usecase"
 	"github.com/Jersyfi/hubtask/core/domain/model/shared"
 	domain "github.com/Jersyfi/hubtask/core/domain/model/work"
@@ -184,5 +185,104 @@ func TestAParentInAnotherPlaceThroughEveryDoor(t *testing.T) {
 		`{"type":"WORK_PACKAGE","parent_id":"`+task+`","part_of_id":"`+epic+`","title":"x"}`)
 	if both.Code != http.StatusConflict || problemOf(t, both).DetailCode != "items.parent_has_part_of" {
 		t.Errorf("a create with both parents answered %d: %s", both.Code, both.Body)
+	}
+}
+
+// UC-WRK-48 check 4 at the server, through REST against the database: a reader of the part's
+// collection alone, without the parent's, reads `part_of` as `{available: false}` with no id or
+// title, and the parent itself is not found for them; a reader of the parent's collection alone
+// reads its progress without the part they may not read.
+func TestAParentInAnotherPlaceIsWithheldFromAReaderWithoutItsCollection(t *testing.T) {
+	ctx := context.Background()
+	seedMemberships(ctx, t)
+	home := collectionFor(ctx, t, tenantB, authorB)
+	away := collectionFor(ctx, t, tenantB, authorB)
+	own := epicLadder(ctx, t, home)
+	registry := partOfCatalogueFor(ctx, t)
+
+	epic := createdID(t, overREST(ctx, t, registry, http.MethodPost, "/items",
+		`{"type":"TASK","collection_id":"`+home.String()+`","level":"`+own+`","title":"Secret epic"}`).Body.String())
+	task := createdID(t, overREST(ctx, t, registry, http.MethodPost, "/items",
+		`{"type":"TASK","collection_id":"`+away.String()+`","part_of_id":"`+epic+`","title":"Task"}`).Body.String())
+
+	reader, grant, homeReader, homeGrant := freshID(t), freshID(t), freshID(t), freshID(t)
+	var awayHub, homeHub shared.ID
+	if err := read(ctx, t, tenantB, func(ctx context.Context) error {
+		found, err := containerRepo().Find(ctx, away)
+		if err != nil {
+			return err
+		}
+		awayHub = found.ParentID
+		found, err = containerRepo().Find(ctx, home)
+		homeHub = found.ParentID
+		return err
+	}); err != nil {
+		t.Fatalf("reading the hub: %v", err)
+	}
+	admin := adminPool(ctx, t)
+	for _, statement := range []struct {
+		sql  string
+		args []any
+	}{
+		{`INSERT INTO account (id, tenant_id, display_name) VALUES ($1, $2, 'Second reader')`,
+			[]any{reader.String(), tenantB.String()}},
+		{`INSERT INTO membership (id, tenant_id, account_id, scope_type, scope_id, role)
+		  VALUES ($1, $2, $3, 'HUB', $4, 'VIEWER')`,
+			[]any{grant.String(), tenantB.String(), reader.String(), awayHub.String()}},
+		{`INSERT INTO account (id, tenant_id, display_name) VALUES ($1, $2, 'Home reader')`,
+			[]any{homeReader.String(), tenantB.String()}},
+		{`INSERT INTO membership (id, tenant_id, account_id, scope_type, scope_id, role)
+		  VALUES ($1, $2, $3, 'HUB', $4, 'VIEWER')`,
+			[]any{homeGrant.String(), tenantB.String(), homeReader.String(), homeHub.String()}},
+	} {
+		if _, err := admin.Exec(ctx, statement.sql, statement.args...); err != nil {
+			t.Fatalf("seeding the second reader: %v", err)
+		}
+	}
+	second := levelWriter(tenantB, reader)
+
+	read := overRESTAs(ctx, t, registry, second, http.MethodGet, "/items/"+task, "")
+	if read.Code != http.StatusOK {
+		t.Fatalf("the second reader's read answered %d: %s", read.Code, read.Body)
+	}
+	var answered struct {
+		PartOf map[string]any `json:"part_of"`
+	}
+	if err := json.Unmarshal(read.Body.Bytes(), &answered); err != nil {
+		t.Fatalf("decoding: %v", err)
+	}
+	if answered.PartOf["available"] != false || answered.PartOf["id"] != nil || answered.PartOf["title"] != nil {
+		t.Errorf("the second reader read part_of %v", answered.PartOf)
+	}
+	if strings.Contains(read.Body.String(), epic) || strings.Contains(read.Body.String(), "Secret epic") {
+		t.Errorf("the parent's id or title reached the second reader: %s", read.Body)
+	}
+	if parent := overRESTAs(ctx, t, registry, second, http.MethodGet, "/items/"+epic, ""); parent.Code != http.StatusNotFound {
+		t.Errorf("the parent answered the second reader %d: %s", parent.Code, parent.Body)
+	}
+	owner := overREST(ctx, t, registry, http.MethodGet, "/items/"+task, "")
+	if !strings.Contains(owner.Body.String(), `"id":"`+epic+`"`) {
+		t.Errorf("the owner does not read the parent: %s", owner.Body)
+	}
+
+	progressOf := func(actor appshared.ActorContext) int {
+		t.Helper()
+		answer := overRESTAs(ctx, t, registry, actor, http.MethodGet, "/items/"+epic, "")
+		var epicRead struct {
+			Progress *struct{ Total int } `json:"progress"`
+		}
+		if err := json.Unmarshal(answer.Body.Bytes(), &epicRead); err != nil || answer.Code != http.StatusOK {
+			t.Fatalf("reading the epic answered %d: %s", answer.Code, answer.Body)
+		}
+		if epicRead.Progress == nil {
+			return 0
+		}
+		return epicRead.Progress.Total
+	}
+	if total := progressOf(levelWriter(tenantB, authorB)); total != 1 {
+		t.Errorf("the owner's progress counts %d, want the one part", total)
+	}
+	if total := progressOf(levelWriter(tenantB, homeReader)); total != 0 {
+		t.Errorf("the home reader's progress counts %d, want none of the part they may not read", total)
 	}
 }
