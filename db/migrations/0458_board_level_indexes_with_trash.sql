@@ -36,6 +36,12 @@ CREATE INDEX CONCURRENTLY IF NOT EXISTS wi_board_on_level_status_idx
   ON work_item (tenant_id, collection_id, (CASE WHEN level IS NULL THEN '' ELSE level END), status, order_key COLLATE "C", id)
   WHERE type = 'TASK';
 
+-- The planner takes an expression's statistics only from a non-partial index, and every index on
+-- the level is partial: without these it reckons any level at 0.5 % of a collection and reads a
+-- level of thousands by a plain index scan. ANALYZE (autovacuum) fills them.
+CREATE STATISTICS IF NOT EXISTS wi_level_key_stat
+  ON (CASE WHEN level IS NULL THEN '' ELSE level END) FROM work_item;
+
 DROP INDEX CONCURRENTLY IF EXISTS wi_board_level_bucket_idx;
 
 DROP INDEX CONCURRENTLY IF EXISTS wi_board_level_status_idx;

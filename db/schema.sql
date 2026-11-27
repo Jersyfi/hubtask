@@ -1403,6 +1403,9 @@ CREATE INDEX wi_board_on_level_bucket_idx
 CREATE INDEX wi_board_on_level_status_idx
   ON work_item (tenant_id, collection_id, (CASE WHEN level IS NULL THEN '' ELSE level END), status, order_key COLLATE "C", id)
   WHERE type = 'TASK';
+-- The level's statistics: every index on it is partial, and the planner takes an expression's
+-- statistics only from a non-partial one (migration 0458).
+CREATE STATISTICS wi_level_key_stat ON (CASE WHEN level IS NULL THEN '' ELSE level END) FROM work_item;
 CREATE INDEX wi_board_idx    ON work_item (tenant_id, collection_id, bucket_id, order_key)
   WHERE deleted_at IS NULL AND archived_at IS NULL;
 -- A board's columns, by column or by status, archived entries included (migration 0371).

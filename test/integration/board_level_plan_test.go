@@ -56,12 +56,13 @@ func TestTheBoardStatementsReadTheBoardLevelIndexes(t *testing.T) {
 	}
 }
 
-// The statements of a level's Move to (L-8) against wi_by_level_idx: each, as sqlc sends it, is
-// planned as the application's role with sequential scans off and reads the index with the level
-// in the Index Cond, as the board statements do. The workspace holds nine more collections, so that
-// the collection narrows a scan as it does in a real workspace. LevelRunInCollection is not held to
-// it: its `= ANY` over an array of unknown length narrows nothing in a generic plan's estimate, so
-// the planner rightly reads the collection by its smallest index.
+// The statements of a level's Move to (L-8) against wi_by_level_idx: LevelLinksInCollection, as
+// sqlc sends it, is planned as the application's role with sequential scans off and reads the index
+// with the level in the Index Cond, as the board statements do. The workspace holds nine more
+// collections, so that the collection narrows a scan as it does in a real workspace. Not held to it
+// by a generic plan, where the planner rightly chooses by cost: MoveLevelEntries, whose
+// `ORDER BY id LIMIT $n` may walk the tenant in id order, and LevelRunInCollection, whose `= ANY`
+// over an array of unknown length narrows nothing in the estimate.
 func TestTheLevelStatementsReadTheLevelIndexByTheLevel(t *testing.T) {
 	ctx := context.Background()
 	generated, err := os.ReadFile("../../infrastructure/postgres/sqlc/Work.sql.go")
@@ -73,7 +74,7 @@ func TestTheLevelStatementsReadTheLevelIndexByTheLevel(t *testing.T) {
 	pool := appPool(ctx, t)
 	read := regexp.MustCompile(`(?m)(Index Scan using|Index Only Scan using|Bitmap Index Scan on) ` +
 		`wi_by_level_idx.*\n\s+Index Cond: .*\blevel\b`)
-	for _, name := range []string{"moveLevelEntries", "levelLinksInCollection"} {
+	for _, name := range []string{"levelLinksInCollection"} {
 		t.Run(name, func(t *testing.T) {
 			plan := genericPlan(ctx, t, pool, tenant, generated, name)
 			if strings.Contains(plan, "Seq Scan on work_item") || !read.MatchString(plan) {

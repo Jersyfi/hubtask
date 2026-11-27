@@ -353,7 +353,10 @@ row-level security"). `lower(type::text)`, which `Builder.go:200-202` uses for `
 through the enum's text output and is not used in an index. The use case turns a level key into the
 pair (shape, stored key or `''`) before the statement is built; the compiler emits
 `wi.type = $s AND CASE WHEN wi.level IS NULL THEN '' ELSE wi.level END = $k`, which matches the
-index exactly.
+index exactly. Every index on the level is partial, and the planner takes an expression's statistics
+only from a non-partial index, so `wi_level_key_stat` (0458, `CREATE STATISTICS` on the CASE) gives
+it the levels' frequencies; without it a level of thousands is reckoned at 0.5 % of its collection
+and read by a plain index scan.
 
 ## 6. Backfills
 
