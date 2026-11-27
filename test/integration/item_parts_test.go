@@ -154,3 +154,40 @@ func TestItemPartsAnswerOnlyTheCallersEntries(t *testing.T) {
 		t.Fatalf("B's own: %v", err)
 	}
 }
+
+// The repository test and the cross-tenant negative test for SnapshotRepository.PartOfCollections:
+// B reads the collection of its parent in another place, trashed or not; A, naming B's parent,
+// reads nothing.
+func TestTheSnapshotReadsAParentsCollectionOnlyInItsTenant(t *testing.T) {
+	ctx := context.Background()
+	away := collectionFor(ctx, t, tenantB, authorB)
+	parentID := freshID(t)
+	if err := write(ctx, t, tenantB, func(ctx context.Context) error {
+		_, err := itemRepo().Insert(ctx, taskIn(tenantB, authorB, away, parentID, "Parent", "a0"))
+		return err
+	}); err != nil {
+		t.Fatalf("writing B's parent: %v", err)
+	}
+
+	if err := read(ctx, t, tenantB, func(ctx context.Context) error {
+		got, err := snapshotRepo().PartOfCollections(ctx, []shared.ID{parentID, freshID(t)})
+		if err != nil {
+			return err
+		}
+		if len(got) != 1 || got[parentID] != away {
+			t.Errorf("B read %v, want its parent in %s alone", got, away)
+		}
+		return nil
+	}); err != nil {
+		t.Fatalf("B reading: %v", err)
+	}
+	if err := read(ctx, t, tenantA, func(ctx context.Context) error {
+		got, err := snapshotRepo().PartOfCollections(ctx, []shared.ID{parentID})
+		if err != nil || len(got) != 0 {
+			t.Errorf("A read B's parent: %v %v", got, err)
+		}
+		return nil
+	}); err != nil {
+		t.Fatalf("A reading: %v", err)
+	}
+}

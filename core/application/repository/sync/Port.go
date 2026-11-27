@@ -146,6 +146,9 @@ type Snapshot interface {
 	// Items pages every live entry - archived ones included, because an archive is an UPSERT
 	// carrying `archived_at` and not a deletion.
 	Items(ctx context.Context, after shared.ID, batch int) ([]work.WorkItem, error)
+	// PartOfCollections reads the collection of each parent in another place a page of entries
+	// names, trashed ones included, by parent; an identifier of no entry is absent.
+	PartOfCollections(ctx context.Context, parents []shared.ID) (map[shared.ID]shared.ID, error)
 	// SetElements pages every tag of every set on every live entry, in the order of the set
 	// element's key: entry, set, element. The key is what a page resumes after.
 	SetElements(ctx context.Context, after SetElementKey, batch int) ([]ItemSetElement, error)

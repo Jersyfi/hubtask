@@ -2762,6 +2762,39 @@ func (q *Queries) SnapshotPages(ctx context.Context, arg SnapshotPagesParams) ([
 	return items, nil
 }
 
+const snapshotPartOfCollections = `-- name: SnapshotPartOfCollections :many
+SELECT wi.id, wi.collection_id
+FROM work_item wi
+WHERE wi.tenant_id = current_tenant_id() AND wi.id = ANY($1::uuid[])
+`
+
+type SnapshotPartOfCollectionsRow struct {
+	ID           pgtype.UUID
+	CollectionID pgtype.UUID
+}
+
+// The collection of each parent in another place a page of entries names, trashed ones included:
+// the walk sends `part_of_id` only to a reader of that collection (contract §16).
+func (q *Queries) SnapshotPartOfCollections(ctx context.Context, ids []pgtype.UUID) ([]SnapshotPartOfCollectionsRow, error) {
+	rows, err := q.db.Query(ctx, snapshotPartOfCollections, ids)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []SnapshotPartOfCollectionsRow{}
+	for rows.Next() {
+		var i SnapshotPartOfCollectionsRow
+		if err := rows.Scan(&i.ID, &i.CollectionID); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const snapshotPortfolios = `-- name: SnapshotPortfolios :many
 SELECT id, parent_id, name, description, owner_id, status, version
 FROM portfolio

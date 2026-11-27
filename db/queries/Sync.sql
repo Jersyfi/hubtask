@@ -208,6 +208,13 @@ WHERE wi.tenant_id = current_tenant_id() AND wi.deleted_at IS NULL AND wi.id > s
 ORDER BY wi.id
 LIMIT sqlc.arg('batch');
 
+-- name: SnapshotPartOfCollections :many
+-- The collection of each parent in another place a page of entries names, trashed ones included:
+-- the walk sends `part_of_id` only to a reader of that collection (contract §16).
+SELECT wi.id, wi.collection_id
+FROM work_item wi
+WHERE wi.tenant_id = current_tenant_id() AND wi.id = ANY(sqlc.arg('ids')::uuid[]);
+
 -- name: SnapshotSetElements :many
 -- Every tag row of every live entry, keyed the way the table is. Both tags travel: a removed
 -- element with its removal tag is what lets a device merge a later re-add correctly

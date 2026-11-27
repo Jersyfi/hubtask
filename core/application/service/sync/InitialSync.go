@@ -674,6 +674,21 @@ func (p PullChanges) registry(ctx context.Context, kind string, after shared.ID,
 	}
 }
 
+// partOfCollections reads the collection of every parent in another place a page names, so the
+// walk judges `part_of_id` as the stream does: only a reader of that collection gets it.
+func (p PullChanges) partOfCollections(ctx context.Context, items []work.WorkItem) (map[shared.ID]shared.ID, error) {
+	var parents []shared.ID
+	for _, item := range items {
+		if !item.PartOf.IsZero() {
+			parents = append(parents, item.PartOf)
+		}
+	}
+	if len(parents) == 0 {
+		return nil, nil
+	}
+	return p.Snapshot.PartOfCollections(ctx, parents)
+}
+
 // pageOf is the table of kinds: what each one reads, and how its rows become records.
 func (p PullChanges) pageOf(ctx context.Context, kind, after string, batch int) ([]walkRow, error) {
 	afterID := shared.ID(after)
@@ -726,11 +741,22 @@ func (p PullChanges) pageOf(ctx context.Context, kind, after string, batch int) 
 		if err != nil {
 			return nil, err
 		}
+		parents, err := p.partOfCollections(ctx, items)
+		if err != nil {
+			return nil, err
+		}
 		rows := make([]walkRow, 0, len(items))
 		for _, item := range items {
+			payload := workservice.ItemSnapshot(item)
+			if !item.PartOf.IsZero() {
+				payload[work.FieldPartOfID] = item.PartOf.String()
+				if collection, found := parents[item.PartOf]; found {
+					payload[workservice.PartOfCollectionKey] = collection.String()
+				}
+			}
 			rows = append(rows, walkRow{
 				entity: entityItem, entityID: item.ID, containerID: item.CollectionID,
-				payload: workservice.ItemSnapshot(item), key: item.ID.String(),
+				payload: payload, key: item.ID.String(),
 			})
 		}
 		return rows, nil
