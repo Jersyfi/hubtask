@@ -33,7 +33,8 @@ const levelMoveBatch = 500
 // out (L-8, application.md §2.2), inside that write and under its STRUCTURE check: Hide keeps them
 // where they are, marked, and they reappear when the level is put back; Move to gives them the
 // named level, judged first (service.Hierarchy.MoveLevel), so a refusal writes nothing. The moves
-// run in batches inline up to InlineUpTo entries, above by a job of queue.KindLevelMove. Unwired,
+// run in batches inline up to InlineUpTo entries, above by a job of queue.KindLevelMove, which
+// then places the boards the moves reach by their columns' rules. Unwired,
 // every removed level is hidden and a Move to is refused as unwired.
 type ApplyLadderChange struct {
 	Ladders  Ladders
@@ -45,6 +46,9 @@ type ApplyLadderChange struct {
 	IDs      clock.IDGenerator
 	Activity ActivityJournal
 	Jobs     queue.Queue
+	// Placement places the boards a move by the job reaches, as the write places them after an
+	// inline move.
+	Placement BoardPlacement
 	// InlineUpTo is how many entries the write moves itself; zero is domain.MaxRelevelSync.
 	InlineUpTo int
 	// Batch is how many entries one batch moves; zero is levelMoveBatch.
@@ -225,7 +229,7 @@ func (a ApplyLadderChange) apply(
 	moves := make([]queue.LevelMoveStep, 0, len(plan.moves))
 	for _, move := range plan.moves {
 		moves = append(moves, queue.LevelMoveStep{
-			Collection: move.Collection, Shape: string(move.Shape), From: move.From, To: move.To,
+			Collection: move.Collection, Shape: string(move.Shape), From: move.From, To: move.To, Board: move.board,
 		})
 	}
 	return a.Jobs.Enqueue(ctx, queue.LevelMove(actor.TenantID, layer, moves))
@@ -236,16 +240,28 @@ type LevelMoveCommand struct {
 	Moves []queue.LevelMoveStep
 }
 
-// Run moves one batch and answers whether every move is done. Inside the job runner's
-// transaction: what a run moved no longer matches, so the next one goes on where it ended.
+// Run moves one batch and answers whether every move is done; once they are, the runs place the
+// boards the moves reach, as BoardPlacement places a write's. Inside the job runner's transaction:
+// what a run moved or placed no longer matches, so the next one goes on where it ended.
 func (a ApplyLadderChange) Run(ctx context.Context, actor appshared.ActorContext, cmd LevelMoveCommand, now time.Time) (bool, error) {
 	moves := make([]levelMove, 0, len(cmd.Moves))
+	var boards []shared.ID
 	for _, step := range cmd.Moves {
 		moves = append(moves, levelMove{Collection: step.Collection, Shape: domain.ItemType(step.Shape), From: step.From, To: step.To})
+		if step.Board && !slices.Contains(boards, step.Collection) {
+			boards = append(boards, step.Collection)
+		}
 	}
 	size := a.batch()
 	used, err := a.move(ctx, actor, moves, size, now)
-	return err == nil && used < size, err
+	if err != nil || used >= size {
+		return false, err
+	}
+	if len(boards) == 0 || !a.Placement.Wired() {
+		return true, nil
+	}
+	placed, err := a.Placement.place(ctx, actor, boards, size-used, now)
+	return err == nil && placed < size-used, err
 }
 
 func (a ApplyLadderChange) batch() int {

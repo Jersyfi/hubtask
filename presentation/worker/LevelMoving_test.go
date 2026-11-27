@@ -21,7 +21,7 @@ func TestALevelMoveWithoutATenantIsRefused(t *testing.T) {
 // The moves a write queues come back out of the payload as they went in.
 func TestALevelMovesStepsSurviveItsPayload(t *testing.T) {
 	collection := shared.MustParseID("0192f000-0000-7000-8000-000000000901")
-	steps := []queue.LevelMoveStep{{Collection: collection, Shape: "TASK", From: "story", To: "task"}}
+	steps := []queue.LevelMoveStep{{Collection: collection, Shape: "TASK", From: "story", To: "task", Board: true}}
 	request := queue.LevelMove(shared.MustParseID("0192f000-0000-7000-8000-000000000900"), collection, steps)
 	got := queue.LevelMoveSteps(request.Payload)
 	if len(got) != 1 || got[0] != steps[0] {

@@ -643,6 +643,8 @@ type LevelMoveStep struct {
 	Collection shared.ID
 	Shape      string
 	From, To   string
+	// Board is a move into or out of the collection's board level, whose columns follow it.
+	Board bool
 }
 
 // LevelMove is the request for moving the entries of the levels a structure write at layer - zero
@@ -653,6 +655,7 @@ func LevelMove(tenant, layer shared.ID, steps []LevelMoveStep) Request {
 	for _, step := range steps {
 		moves = append(moves, map[string]any{
 			"collection": step.Collection.String(), "shape": step.Shape, "from": step.From, "to": step.To,
+			"board": step.Board,
 		})
 		key += "/" + step.Collection.String() + ":" + step.From
 	}
@@ -669,8 +672,10 @@ func LevelMoveSteps(payload map[string]any) []LevelMoveStep {
 			continue
 		}
 		text := func(name string) string { value, _ := move[name].(string); return value }
+		board, _ := move["board"].(bool)
 		steps = append(steps, LevelMoveStep{
 			Collection: shared.ID(text("collection")), Shape: text("shape"), From: text("from"), To: text("to"),
+			Board: board,
 		})
 	}
 	return steps

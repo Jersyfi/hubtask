@@ -1148,6 +1148,7 @@ func run() error {
 	applyLadderChange := work.ApplyLadderChange{
 		Ladders: work.Ladders{Profiles: profiles, Structure: structures}, Levels: items, Items: items,
 		Events: outbox, Changes: changes, HLC: hybrid, IDs: ids, Activity: journal, Jobs: jobs,
+		Placement: boardPlacement,
 	}
 	// Every verb that changes an existing column shares one dependency set: they read the same
 	// bucket, ask the same permission question of the same collection, and owe the same four writes

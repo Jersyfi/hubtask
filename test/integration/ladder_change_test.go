@@ -46,11 +46,19 @@ func ladderChangeCatalogue(ctx context.Context, t *testing.T, inline, batch int)
 		Levels: postgres.NewLevelRepository(),
 	}
 	outbox, changes := postgres.NewOutbox(jobQueue(t)), postgres.NewChangeLog()
+	placement := work.BoardPlacement{
+		Boards: work.Boards{
+			Buckets: postgres.NewBucketRepository(), Statuses: postgres.NewBucketStatusRepository(),
+			Containers: containerRepo(), Ladders: work.Ladders{Profiles: profiles, Structure: resolver},
+		},
+		Structure: resolver, Items: itemRepo(), Events: outbox, Changes: changes, HLC: hybrid, IDs: ids,
+		Jobs: jobQueue(t), Batch: batch,
+	}
 	apply := work.ApplyLadderChange{
 		Ladders: work.Ladders{Profiles: profiles, Structure: resolver}, Levels: itemRepo(), Items: itemRepo(),
 		Events: outbox, Changes: changes, HLC: hybrid, IDs: ids,
 		Activity: work.ActivityJournal{Entries: historyRepo(), IDs: ids}, Jobs: jobQueue(t),
-		InlineUpTo: inline, Batch: batch,
+		Placement: placement, InlineUpTo: inline, Batch: batch,
 	}
 	writer := work.ContainerWriter{
 		Containers: containerRepo(), Authorizer: authorizer, Events: outbox, Changes: changes, Audit: sink,
@@ -58,13 +66,14 @@ func ladderChangeCatalogue(ctx context.Context, t *testing.T, inline, batch int)
 	}
 	set := work.SetContainerStructure{
 		Writer: writer, Structure: resolver, Epochs: postgres.NewEpochRepository(), Labels: labelRepo(),
-		Ladders: work.LadderGate{Options: ownLevelsInUse{}, Floor: floorAt(true), GateMigration: 451},
-		Apply:   apply,
+		Ladders:   work.LadderGate{Options: ownLevelsInUse{}, Floor: floorAt(true), GateMigration: 451},
+		Apply:     apply,
+		Placement: placement,
 	}
 	workspace := work.SetWorkspaceStructure{
 		Structure: resolver, Authorizer: authorizer, Changes: changes, Epochs: postgres.NewEpochRepository(),
 		Audit: sink, UnitOfWork: unitOfWork, Clock: fixed, HLC: hybrid, Text: textadapter.Forms{},
-		Ladders: set.Ladders, Apply: apply,
+		Ladders: set.Ladders, Apply: apply, Placement: placement,
 	}
 	registry, err := usecase.NewRegistry(nil, set.Descriptor(),
 		work.PreviewContainerStructure{Set: set, Shapes: itemRepo()}.Descriptor(),
@@ -299,4 +308,89 @@ func TestMoveToAboveTheBoundIsDoneByItsJob(t *testing.T) {
 		t.Errorf("the job ran %d times, want one per epic and one that finds none left", runs)
 	}
 	f.movedToTask(ctx, t)
+}
+
+// runLevelMove runs the level move job a write answered 202 with until it ends, and answers how
+// many runs it took.
+func runLevelMove(ctx context.Context, t *testing.T, apply work.ApplyLadderChange, body []byte) int {
+	t.Helper()
+	var ref struct {
+		JobID string `json:"job_id"`
+	}
+	if err := json.Unmarshal(body, &ref); err != nil || ref.JobID == "" {
+		t.Fatalf("the job: %v %s", err, body)
+	}
+	var kind, payload string
+	if err := adminPool(ctx, t).QueryRow(ctx, `SELECT kind, payload::text FROM job WHERE id = $1`, ref.JobID).
+		Scan(&kind, &payload); err != nil {
+		t.Fatalf("reading the job: %v", err)
+	}
+	job := queue.Job{ID: shared.ID(ref.JobID), TenantID: tenantB, Kind: queue.Kind(kind)}
+	if err := json.Unmarshal([]byte(payload), &job.Payload); err != nil || job.Kind != queue.KindLevelMove {
+		t.Fatalf("the job is %s: %v", kind, err)
+	}
+	handler := worker.LevelMoving{Apply: apply, Clock: portclock.Fixed(created)}
+	runs := 0
+	for repeat := true; repeat; runs++ {
+		if runs > 12 {
+			t.Fatal("the job did not end")
+		}
+		if err := write(ctx, t, tenantB, func(ctx context.Context) error {
+			result, err := handler.Run(ctx, job)
+			repeat = result.Repeat
+			return err
+		}); err != nil {
+			t.Fatalf("run %d: %v", runs+1, err)
+		}
+	}
+	return runs
+}
+
+// UC-WRK-47 checks 6 and 13: epics moved to the task, the board's level, stand in the column of
+// their status or completion, whether the write moved them or its job did - the same board.
+func TestEntriesMovedOntoTheBoardsLevelArePlacedAlikeInlineAndByTheJob(t *testing.T) {
+	ctx := context.Background()
+	board := func(f boardLevelFixture) map[shared.ID]shared.ID {
+		t.Helper()
+		got := map[shared.ID]shared.ID{}
+		for _, id := range []shared.ID{f.taskOpen, f.taskDone, f.epicOpen, f.epicDone, f.epicDoing} {
+			got[id] = readEntry(ctx, t, tenantB, id).BucketID
+		}
+		return got
+	}
+	want := func(f boardLevelFixture) map[shared.ID]shared.ID {
+		return map[shared.ID]shared.ID{
+			f.taskOpen: f.open.ID, f.taskDone: f.done.ID, f.epicOpen: f.open.ID, f.epicDone: f.done.ID, f.epicDoing: f.open.ID,
+		}
+	}
+	body := func(f boardLevelFixture) string { return withoutTheEpic(1, `{"`+f.epic+`":"task"}`) }
+
+	inline := seedBoardLevelFixture(ctx, t)
+	registry, _ := ladderChangeCatalogue(ctx, t, 0, 0)
+	answer := overRESTAs(ctx, t, registry, structureActor(tenantB, authorB), http.MethodPatch,
+		"/containers/"+inline.collection.String()+"/structure", body(inline))
+	if answer.Code != http.StatusOK {
+		t.Fatalf("the inline change answered %d: %s", answer.Code, answer.Body)
+	}
+
+	queued := seedBoardLevelFixture(ctx, t)
+	registry, apply := ladderChangeCatalogue(ctx, t, 1, 1)
+	answer = overRESTAs(ctx, t, registry, structureActor(tenantB, authorB), http.MethodPatch,
+		"/containers/"+queued.collection.String()+"/structure", body(queued))
+	if answer.Code != http.StatusAccepted {
+		t.Fatalf("the queued change answered %d: %s", answer.Code, answer.Body)
+	}
+	runLevelMove(ctx, t, apply, answer.Body.Bytes())
+
+	for name, f := range map[string]boardLevelFixture{"inline": inline, "by the job": queued} {
+		got, expected := board(f), want(f)
+		for id, column := range expected {
+			if got[id] != column {
+				t.Errorf("moved %s, %s stands in %q, want %q", name, id, got[id], column)
+			}
+		}
+		if readEntry(ctx, t, tenantB, f.epicDoing).EffectiveLevel() != "task" {
+			t.Errorf("moved %s, the epic is not a task", name)
+		}
+	}
 }
