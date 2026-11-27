@@ -173,7 +173,7 @@ func (h InstantiateTemplate) stamp(
 ) (InstantiationResult, error) {
 	w := h.Writer
 
-	hierarchy, err := Ladders{Profiles: w.Profiles}.For(ctx, domain.Container{})
+	hierarchy, err := Ladders{Profiles: w.Profiles, Structure: w.Gate.Structure}.For(ctx, destination)
 	if err != nil {
 		return InstantiationResult{}, err
 	}
@@ -182,7 +182,8 @@ func (h InstantiateTemplate) stamp(
 	if err != nil {
 		return InstantiationResult{}, err
 	}
-	spot, err := hierarchy.Place(parent, template.RootType)
+	// Each node takes the ladder's default level for its shape where it stands (concept §4.2).
+	spot, level, err := placeOn(ctx, h.Items, hierarchy, parent, "", template.RootType)
 	if err != nil {
 		return InstantiationResult{}, err
 	}
@@ -220,7 +221,7 @@ func (h InstantiateTemplate) stamp(
 		offer:       offer,
 	}
 
-	root, err := h.write(ctx, actor, stamp, hierarchy, spot, template.Root, cmd.Title, now)
+	root, err := h.write(ctx, actor, stamp, hierarchy, spot, level, template.Root, cmd.Title, now)
 	if err != nil {
 		return InstantiationResult{}, err
 	}
@@ -264,7 +265,7 @@ type instantiation struct {
 // parent it hangs from.
 func (h InstantiateTemplate) write(
 	ctx context.Context, actor appshared.ActorContext, stamp *instantiation,
-	hierarchy service.Hierarchy, spot service.Placement, node domain.TemplateNode,
+	hierarchy service.Hierarchy, spot service.Placement, level string, node domain.TemplateNode,
 	titleOverride string, now time.Time, above ...domain.ItemType,
 ) (domain.WorkItem, error) {
 	w := h.Writer
@@ -343,6 +344,7 @@ func (h InstantiateTemplate) write(
 	// already carries, all at once, because there is nothing to decide about them a second time
 	// and writing them through three more statements would spend three versions on an entry that
 	// was born a moment ago (db/queries/Work.sql, CopyWorkItem).
+	item.Level = domain.StoredLevel(level)
 	if item.Status, err = h.Workflow.initialStatus(ctx, stamp.destination, item); err != nil {
 		return domain.WorkItem{}, err
 	}
@@ -356,12 +358,19 @@ func (h InstantiateTemplate) write(
 	}
 
 	for _, child := range node.Children {
-		childSpot, err := hierarchy.Place(&item, child.Type)
+		// A hidden level refuses the stamp as hidden, before the ladder is asked for one.
+		childAbove := append([]domain.ItemType{item.Type}, above...)
+		childOffer := stamp.offer
+		childOffer.ancestors = append(slices.Clone(childAbove), childOffer.ancestors...)
+		if err := childOffer.requireLevel(child.Type, "/template_id"); err != nil {
+			return domain.WorkItem{}, err
+		}
+		childSpot, childLevel, err := placeOn(ctx, h.Items, hierarchy, &item, "", child.Type)
 		if err != nil {
 			return domain.WorkItem{}, err
 		}
 		if _, err := h.write(
-			ctx, actor, stamp, hierarchy, childSpot, child, "", now,
+			ctx, actor, stamp, hierarchy, childSpot, childLevel, child, "", now,
 			append([]domain.ItemType{item.Type}, above...)...,
 		); err != nil {
 			return domain.WorkItem{}, err

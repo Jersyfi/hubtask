@@ -41,6 +41,12 @@ func (h Hierarchy) Standalone(level string) bool {
 	return offered && rung.Standalone
 }
 
+// StandsAlone reports whether some level of shape on the ladder may stand without a parent: where
+// a template's root or a draft's may be of that shape.
+func (h Hierarchy) StandsAlone(shape work.ItemType) bool {
+	return slices.ContainsFunc(h.ladder, func(l work.Level) bool { return l.Type == shape && l.Standalone })
+}
+
 // BoardLevel answers the ladder's level whose entries stand in the columns (L-6).
 func (h Hierarchy) BoardLevel() string {
 	for _, rung := range h.ladder {

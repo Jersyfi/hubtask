@@ -167,7 +167,7 @@ func (w TemplateWriter) ensureTreeIsPossible(
 		return err
 	}
 
-	if !hierarchy.IsRoot(template.RootType) {
+	if !hierarchy.StandsAlone(template.RootType) {
 		// A template's root is what lands directly in a collection. A type that only sits under
 		// another one cannot be one, whatever the tree under it says.
 		return shared.ErrValidation.

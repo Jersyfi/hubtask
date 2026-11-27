@@ -1900,6 +1900,9 @@ func (pending) ChangeLevel(w http.ResponseWriter, r *http.Request, _ string, _ o
 	notAvailable(w, r)
 }
 func (pending) DeleteLevel(w http.ResponseWriter, r *http.Request, _ string) { notAvailable(w, r) }
+func (pending) ChangeEntryLevel(w http.ResponseWriter, r *http.Request, _ openapi.ItemId, _ openapi.ChangeEntryLevelParams) {
+	notAvailable(w, r)
+}
 func (pending) PreviewLevelChange(w http.ResponseWriter, r *http.Request, _ string) {
 	notAvailable(w, r)
 }

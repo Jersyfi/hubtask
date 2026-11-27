@@ -8,6 +8,7 @@ import (
 
 	metarepo "github.com/Jersyfi/hubtask/core/application/repository/meta"
 	repository "github.com/Jersyfi/hubtask/core/application/repository/work"
+	"github.com/Jersyfi/hubtask/core/domain/model/shared"
 	domain "github.com/Jersyfi/hubtask/core/domain/model/work"
 	"github.com/Jersyfi/hubtask/core/domain/service"
 )
@@ -48,4 +49,67 @@ func (l Ladders) For(ctx context.Context, collection domain.Container) (service.
 		return service.Hierarchy{}, err
 	}
 	return hierarchy.WithLadder(effective.Values.Levels, bound.Rank()), nil
+}
+
+// ancestorFinder is the one read sameLevelRun needs.
+type ancestorFinder interface {
+	Find(ctx context.Context, id shared.ID) (domain.WorkItem, error)
+}
+
+// sameLevelRun answers how many consecutive ancestors, the parent first, stand on level: the run
+// service.Hierarchy.PlaceOn holds to the rung's nests (L-5). It reads up the tree only while the
+// level repeats, so at most MaxLevelNests rows, and none where the parent's level differs.
+func sameLevelRun(ctx context.Context, items ancestorFinder, parent *domain.WorkItem, level string) (int, error) {
+	run := 0
+	for at := parent; at != nil && at.EffectiveLevel() == level; {
+		run++
+		if at.ParentID.IsZero() || run > domain.MaxLevelNests {
+			break
+		}
+		above, err := items.Find(ctx, at.ParentID)
+		if err != nil {
+			return 0, err
+		}
+		at = &above
+	}
+	return run, nil
+}
+
+// placeOn places an entry of shape on level (empty takes the default) under parent, the run of
+// same-level ancestors read first. It answers the placement and the level the entry stands on.
+func placeOn(
+	ctx context.Context, items ancestorFinder, hierarchy service.Hierarchy,
+	parent *domain.WorkItem, level string, shape domain.ItemType,
+) (service.Placement, string, error) {
+	if _, err := hierarchy.Profile(shape); err != nil {
+		return service.Placement{}, "", err
+	}
+	if level == "" {
+		chosen, err := defaultLevel(hierarchy, parent, shape)
+		if err != nil {
+			return service.Placement{}, "", err
+		}
+		level = chosen
+	}
+	run, err := sameLevelRun(ctx, items, parent, level)
+	if err != nil {
+		return service.Placement{}, "", err
+	}
+	return hierarchy.PlaceOn(parent, level, shape, run)
+}
+
+// defaultLevel is the ladder's default (DefaultLevel); where none fits but the ladder holds the
+// shape, its first level of the shape, so PlaceOn names why it cannot stand there - a work package
+// without a task is items.parent_item_required, as it was before the ladder.
+func defaultLevel(hierarchy service.Hierarchy, parent *domain.WorkItem, shape domain.ItemType) (string, error) {
+	chosen, err := hierarchy.DefaultLevel(parent, shape)
+	if err == nil {
+		return chosen, nil
+	}
+	for _, rung := range hierarchy.Ladder() {
+		if rung.Type == shape {
+			return rung.Key, nil
+		}
+	}
+	return "", err
 }

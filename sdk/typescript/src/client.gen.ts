@@ -3477,6 +3477,11 @@ export class HubtaskClient {
     return this.call("PUT", "/items/{itemId}/entry-type", { "itemId": itemId }, undefined, { "If-Match": options.ifMatch }, body, "json", "application/json", "json", options.signal);
   }
 
+  /** Move an entry to another level of the same shape */
+  changeEntryLevel(itemId: string, body: NonNullable<operations["changeEntryLevel"]['requestBody']>['content']["application/json"], options: CallOptions & { readonly ifMatch?: string } = {}): Promise<operations["changeEntryLevel"]['responses'][200]['content']["application/json"]> {
+    return this.call("PUT", "/items/{itemId}/level", { "itemId": itemId }, undefined, { "If-Match": options.ifMatch }, body, "json", "application/json", "json", options.signal);
+  }
+
   /** The workspace's link types */
   listLinkTypes(options: CallOptions = {}): Promise<operations["listLinkTypes"]['responses'][200]['content']["application/json"]> {
     return this.call("GET", "/link-types", {  }, undefined, {  }, undefined, "none", undefined, "json", options.signal);

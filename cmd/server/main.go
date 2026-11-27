@@ -1038,6 +1038,7 @@ func run() error {
 	flowGate := work.FlowGate{Buckets: buckets, Fields: customFields}
 	placement := work.PlacementWriter{
 		Gate:       entryGate,
+		Levels:     items,
 		Flow:       flowGate,
 		Workflow:   workflowGate,
 		Statuses:   work.StatusMover{Workflows: workflows, Activity: journal, Changes: changes, HLC: hybrid, Boards: boards},
@@ -3009,6 +3010,11 @@ func run() error {
 			Clock: clockadapter.System{}, HLC: hybrid, Forms: entryGate.Forms, Recurrences: recurrences,
 			Workflow: workflowGate, Activity: journal,
 			Statuses: work.StatusMover{Workflows: workflows, Activity: journal, Changes: changes, HLC: hybrid, Boards: boards},
+		}.Descriptor(),
+		work.ChangeEntryLevel{
+			Gate: entryGate, Items: items, Levels: items, Containers: containers, Profiles: profiles,
+			Authorizer: authorizer, Events: outbox, Changes: changes, Audit: auditSink, Activity: journal,
+			UnitOfWork: unitOfWork, Clock: clockadapter.System{}, IDs: ids, HLC: hybrid,
 		}.Descriptor(),
 		identity.InviteAccount{
 			Accounts: accounts, Authorizer: authorizer, Notifier: jobs, Audit: auditSink,

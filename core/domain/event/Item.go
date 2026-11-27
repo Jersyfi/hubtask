@@ -70,6 +70,7 @@ func NewItemUpdated(id shared.ID, item work.WorkItem, changes []work.FieldChange
 		"updated_at":    item.UpdatedAt.UTC(),
 		"version":       item.Version,
 		"change_set":    changeSet,
+		"level":         item.EffectiveLevel(),
 	}
 	if item.EntryType != "" {
 		payload["entry_type"] = item.EntryType
@@ -131,6 +132,9 @@ type Movement struct {
 	// collection it is reported even when unchanged: a kanban rule reacts to the pair, and a field
 	// that went null on a move within one column would read as "taken off the board".
 	FromBucketID shared.ID
+	// FromLevel is the level the item stood on before the move; from_level and to_level are sent
+	// only where the move changed it.
+	FromLevel string
 }
 
 // NewItemMoved announces that an item sits somewhere else.
@@ -167,6 +171,9 @@ func NewItemMoved(id shared.ID, item work.WorkItem, from Movement, actor Actor,
 	}
 	if !item.BucketID.IsZero() {
 		payload["to_bucket_id"] = item.BucketID.String()
+	}
+	if from.FromLevel != "" && from.FromLevel != item.EffectiveLevel() {
+		payload["from_level"], payload["to_level"] = from.FromLevel, item.EffectiveLevel()
 	}
 
 	return NewEnvelope(id, ItemMoved, item.TenantID,
@@ -215,6 +222,7 @@ func itemPayload(item work.WorkItem) map[string]any {
 	if item.EntryType != "" {
 		payload["entry_type"] = item.EntryType
 	}
+	payload["level"] = item.EffectiveLevel()
 	return payload
 }
 

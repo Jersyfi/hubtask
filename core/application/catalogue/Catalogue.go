@@ -493,6 +493,7 @@ func Descriptors() []usecase.Descriptor {
 		work.ListEntrySteps{}.Descriptor(),
 		work.DropItemOnColumn{}.Descriptor(),
 		work.SetItemEntryType{}.Descriptor(),
+		work.ChangeEntryLevel{}.Descriptor(),
 		work.CreateContainer{}.Descriptor(),
 		work.CreateWorkItem{}.Descriptor(),
 		work.UpdateWorkItem{}.Descriptor(),

@@ -423,6 +423,7 @@ prompts and responses. The `changes` of an entry are masked per field classifica
 | `item.estimated` | SetEntryEstimate | `item` | INFO | Every time |
 | `item.label_added` | AddLabel | `item` | INFO | Every time |
 | `item.label_removed` | RemoveLabel | `item` | INFO | Every time |
+| `item.level_changed` | ChangeEntryLevel | `item` | INFO | Every time |
 | `item.linked` | LinkEntries | `entry_link` | INFO | Every time |
 | `item.member_added` | AddMember | `item` | INFO | Every time |
 | `item.member_removed` | RemoveMember | `item` | INFO | Every time |

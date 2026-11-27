@@ -189,8 +189,8 @@ func TestTheFactoryReadsTheCollectionsLadder(t *testing.T) {
 		t.Errorf("type=TASK landed on %s: %v", level, err)
 	}
 	plain, err := ladders.For(context.Background(), domain.Container{})
-	if err != nil || len(plain.Ladder()) != 0 {
-		t.Errorf("without a collection the factory read a ladder %v: %v", plain.Ladder(), err)
+	if err != nil || len(plain.Ladder()) != 3 || plain.BoardLevel() != "task" {
+		t.Errorf("without a collection the factory read %v, not the system levels: %v", plain.Ladder(), err)
 	}
 }
 

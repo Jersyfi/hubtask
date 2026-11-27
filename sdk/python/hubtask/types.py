@@ -4999,6 +4999,7 @@ class ItemAttachments(TypedDict, total=False):
 class WorkItem(TypedDict, total=False):
     id: Required[str]
     type: Required["ItemType"]
+    level: str
     entry_type: str
     status: str | None
     collection_id: Required[str]
@@ -5048,6 +5049,7 @@ class EntryHidden(TypedDict, total=False):
 
 class WorkItemCreate(TypedDict, total=False):
     type: Required["ItemType"]
+    level: str
     entry_type: str
     collection_id: str
     parent_id: str | None

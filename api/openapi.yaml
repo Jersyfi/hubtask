@@ -19157,6 +19157,44 @@ paths:
         "4XX":
           $ref: "#/components/responses/Problem"
 
+  /items/{itemId}/level:
+    parameters:
+      - $ref: "#/components/parameters/ItemId"
+    put:
+      tags: [items]
+      operationId: changeEntryLevel
+      x-hubtask-rest: generated
+      x-hubtask-rest-answer: workItemResponse
+      x-hubtask-cli: "item level"
+      summary: Move an entry to another level of the same shape
+      description: >
+        Writes the entry's level and nothing else; its parent, children and type stay. The level is
+        one of the collection's ladder, of the entry's shape (`items.level_shape_differs`), allowed
+        under its parent and allowing every child's level (`items.level_refuses_children`). The
+        same level answers the entry unchanged. A type that sits on another level is refused
+        `entry_types.not_offered`; the type is changed first. Online only; needs WRITE_ITEMS on the
+        entry's collection.
+      parameters:
+        - $ref: "#/components/parameters/IfMatch"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [level]
+              properties:
+                level: { type: string, pattern: "^[a-z][a-z0-9_]{0,49}$" }
+      responses:
+        "200":
+          description: The entry on its level
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkItem"
+        "4XX":
+          $ref: "#/components/responses/Problem"
+
   /link-types:
     get:
       tags: [items]
@@ -21795,6 +21833,14 @@ paths:
                   format: uuid
                   description: >
                     The sibling to place this item before at the destination. Null or omitted appends.
+                target_level:
+                  type: string
+                  pattern: "^[a-z][a-z0-9_]{0,49}$"
+                  description: >
+                    The level of the destination's ladder the moved entry stands on, of its shape.
+                    Omitted: its own level where the destination's ladder holds it there, else the
+                    ladder's default. Each entry below keeps its level and is checked against the
+                    destination's ladder.
       responses:
         "200":
           description: Moved
@@ -40359,6 +40405,12 @@ components:
       properties:
         id: { type: string, format: uuid }
         type: { $ref: "#/components/schemas/ItemType" }
+        level:
+          type: string
+          readOnly: true
+          description: >
+            The key of the entry's level (`GET /levels`); the system level of its shape (`task`,
+            `work_package`, `activity`) where it was stored without one. Always present.
         entry_type:
           type: string
           description: >
@@ -40547,6 +40599,13 @@ components:
       required: [type, title]
       properties:
         type: { $ref: "#/components/schemas/ItemType" }
+        level:
+          type: string
+          pattern: "^[a-z][a-z0-9_]{0,49}$"
+          description: >
+            A level of the collection's ladder, of the shape `type` names. Omitted: under a parent the
+            first level the ladder allows there for that shape; without one the ladder's first
+            standalone level of that shape. An old client's `type: TASK` lands there.
         entry_type:
           type: string
           pattern: "^[a-z][a-z0-9_]{0,49}$"

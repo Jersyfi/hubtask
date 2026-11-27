@@ -4,6 +4,7 @@
 package service
 
 import (
+	"slices"
 	"strconv"
 
 	"github.com/Jersyfi/hubtask/core/domain/model/shared"
@@ -91,7 +92,32 @@ func NewHierarchy(inForce, system []work.CapabilityProfile) (Hierarchy, error) {
 	if len(system) > 0 && len(h.roots) == 0 {
 		return Hierarchy{}, shared.ErrInternal.WithDetail("items.profiles_incoherent")
 	}
+	h.ladder = h.systemLadder(system)
 	return h, nil
+}
+
+// systemLadder is the ladder of a place that names none (WithLadder not called): a system level
+// per shape the installation holds, read off the profiles as Place reads them - the children from
+// the profiles in force, standing alone where the system's topology makes a root - so an old
+// client's placement answers as it did before the ladder.
+func (h Hierarchy) systemLadder(system []work.CapabilityProfile) []work.Level {
+	rungs := make([]work.Level, 0, len(system))
+	for _, level := range work.SystemLevels() {
+		if !slices.ContainsFunc(system, func(p work.CapabilityProfile) bool { return p.Type == level.Shape }) {
+			continue
+		}
+		children := []string{}
+		for _, child := range h.profiles[level.Shape].AllowedChildTypes {
+			if child != level.Shape {
+				children = append(children, work.SystemLevelKey(child))
+			}
+		}
+		rungs = append(rungs, work.Level{
+			Type: level.Shape, Key: level.Key, Children: children,
+			Standalone: h.roots[level.Shape], Board: level.Board,
+		})
+	}
+	return work.ReadLadder(rungs)
 }
 
 // Profile returns the profile in force for a type, or a refusal naming the type.

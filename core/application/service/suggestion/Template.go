@@ -147,7 +147,7 @@ func (s CatalogueSources) templateMaterial(
 	written.WriteString("\nThe shape a template may take here. A root node is one of: ")
 	var roots []string
 	for _, row := range rows {
-		if hierarchy.IsRoot(row.Type) && shape.Offers(row.Type) {
+		if hierarchy.StandsAlone(row.Type) && shape.Offers(row.Type) {
 			roots = append(roots, string(row.Type))
 		}
 	}
@@ -218,7 +218,7 @@ func templateFrom(
 		return nil, 0, false
 	}
 	rootType := work.ItemType(textOf(root["type"]))
-	if !hierarchy.IsRoot(rootType) || !shape.Offers(rootType) {
+	if !hierarchy.StandsAlone(rootType) || !shape.Offers(rootType) {
 		return nil, 0, false
 	}
 	kept, count, dropped, ok := keptTemplateNode(root, hierarchy, shape)

@@ -126,6 +126,9 @@ type CreateWorkItemCommand struct {
 	// EntryType is the key of the entry's type, empty for its level's system type (UC-FLW-01
 	// check 3).
 	EntryType string
+	// Level is the key of a level of the collection's ladder of the shape Type names; empty takes
+	// the ladder's default there (concept §4.2), where an old client's type=TASK lands.
+	Level string
 }
 
 // CreateWorkItem creates a task, a work package, or an activity.
@@ -656,7 +659,7 @@ func (h CreateWorkItem) build(
 		return domain.WorkItem{}, err
 	}
 
-	hierarchy, err := h.hierarchy(ctx)
+	hierarchy, err := h.hierarchy(ctx, collection)
 	if err != nil {
 		return domain.WorkItem{}, err
 	}
@@ -664,7 +667,7 @@ func (h CreateWorkItem) build(
 	if err != nil {
 		return domain.WorkItem{}, err
 	}
-	placement, err := hierarchy.Place(parent, cmd.Type)
+	placement, level, err := placeOn(ctx, h.Items, hierarchy, parent, cmd.Level, cmd.Type)
 	if err != nil {
 		return domain.WorkItem{}, err
 	}
@@ -692,7 +695,7 @@ func (h CreateWorkItem) build(
 		}
 	}
 
-	if cmd.BucketID.IsZero() && placement.ParentID.IsZero() && cmd.Type == domain.ItemTask && profile.Allows(domain.CapabilityBucket) {
+	if cmd.BucketID.IsZero() && placement.ParentID.IsZero() && level == hierarchy.BoardLevel() && profile.Allows(domain.CapabilityBucket) {
 		landed, err := landingColumn(ctx, h.Structure, h.Buckets, collection)
 		if err != nil {
 			return domain.WorkItem{}, err
@@ -747,6 +750,7 @@ func (h CreateWorkItem) build(
 		Text:            h.Text,
 	})
 	item.EntryType = entryType
+	item.Level = domain.StoredLevel(level)
 	return item, err
 }
 
@@ -764,8 +768,8 @@ func languageOr(stated, fallback string) string {
 // Both are needed rather than one. See NewHierarchy: read off a narrowed set alone, "which types
 // sit directly under a collection" comes out wrong, and a tenant that took a task's children away
 // would find work packages allowed at the top level.
-func (h CreateWorkItem) hierarchy(ctx context.Context) (service.Hierarchy, error) {
-	return Ladders{Profiles: h.Profiles}.For(ctx, domain.Container{})
+func (h CreateWorkItem) hierarchy(ctx context.Context, collection domain.Container) (service.Hierarchy, error) {
+	return Ladders{Profiles: h.Profiles, Structure: h.Structure}.For(ctx, collection)
 }
 
 // parentOf reads the item the new one will sit under, or nil when it will sit under the
@@ -1008,6 +1012,8 @@ func ItemOutput(item domain.WorkItem) usecase.Output {
 		"number": int64OrNil(item.Number),
 		// The key of the entry's type, its level's own where it has none (UC-FLW-01).
 		"entry_type": entryTypeKeyOf(item),
+		// The key of the level it stands on, its shape's system level where it has none.
+		"level": item.EffectiveLevel(),
 		// Its status in the workflow its collection runs for its type, null where none runs
 		// (UC-FLW-02).
 		"status": stringOrNil(item.Status),
@@ -1124,6 +1130,12 @@ func (h CreateWorkItem) Descriptor() usecase.Descriptor {
 				Description: "How much of it - \"2\", \"1 kg\" - beside the title: one line, at most " +
 					"40 characters, empty for none. Only where the collection's structure carries " +
 					"AMOUNT for the type; elsewhere it is refused rather than ignored.",
+			},
+			{
+				Name: "level", Kind: usecase.KindString,
+				Description: "The key of a level of the collection's ladder, of the shape type names. " +
+					"Omitted: under a parent the first level the ladder allows there for that shape, " +
+					"without one its first standalone level of that shape.",
 			},
 			{
 				Name: "entry_type", Kind: usecase.KindString,
@@ -1293,6 +1305,7 @@ func (h CreateWorkItem) invoke(
 		Notes:           in.String("notes"),
 		Amount:          in.String("amount"),
 		EntryType:       in.String("entry_type"),
+		Level:           in.String("level"),
 		BucketID:        bucketID,
 		AssigneeID:      assigneeID,
 		AutoAssign:      in.Bool("auto_assign"),

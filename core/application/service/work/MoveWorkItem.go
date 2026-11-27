@@ -45,6 +45,9 @@ type PlacementWriter struct {
 	Buckets    repository.Buckets
 	Containers repository.Containers
 	Profiles   metarepo.CapabilityProfiles
+	// Levels reads the levels of the entries below a moved one; unwired, a move to another place
+	// does not check them.
+	Levels repository.ItemLevels
 	// Gate is what the entry's collection offers it: the refusal before a write of what it
 	// hides, and the mark on the answer (domain-model.md §2).
 	Gate EntryGate
@@ -100,8 +103,11 @@ type MoveWorkItemCommand struct {
 	OrderKey string
 	// TargetBucketID is the column of the destination's board to land in, meaningful only together
 	// with BucketGiven: the zero value is both "no column" and "not asked for".
-	TargetBucketID  shared.ID
-	BucketGiven     bool
+	TargetBucketID shared.ID
+	BucketGiven    bool
+	// TargetLevel is the level of the destination's ladder the moved entry stands on; empty keeps
+	// its own where the destination holds it there, and takes the ladder's default otherwise.
+	TargetLevel     string
 	ExpectedVersion int
 }
 
@@ -210,12 +216,15 @@ type placement struct {
 	source      domain.Container
 	destination domain.Container
 	command     MoveWorkItemCommand
+	// level is the level the moved entry stands on where it arrives, decided in the transaction.
+	level string
 }
 
 // reparents reports whether the tree changes shape, as opposed to only the order changing. It is what decides
 // whether the subtree's paths have to be rewritten at all.
 func (p placement) reparents() bool {
-	return p.item.ParentID != p.command.TargetParentID || p.source.ID != p.destination.ID
+	return p.item.ParentID != p.command.TargetParentID || p.source.ID != p.destination.ID ||
+		(p.level != "" && p.level != p.item.EffectiveLevel())
 }
 
 // plan reads everything the move depends on and asks the permission questions.
@@ -373,23 +382,24 @@ func (w PlacementWriter) perform(
 			return notEditable(fresh.item)
 		}
 
-		hierarchy, err := w.hierarchy(ctx)
-		if err != nil {
-			return err
-		}
-		spot, err := hierarchy.Move(fresh.item, fresh.parent)
+		hierarchy, err := w.hierarchy(ctx, fresh.destination)
 		if err != nil {
 			return err
 		}
 		// The destination decides: the entry has to land on a level it offers - which is also what
 		// refuses reordering an entry of a hidden level - while what it carries is kept, marked
 		// where the destination hides it (domain-model.md §2). An entry hidden where it is may be
-		// moved to a place that shows it: that is the way out without flattening.
+		// moved to a place that shows it: that is the way out without flattening. Asked before the
+		// ladder, so a hidden shape is answered as hidden rather than as a level none takes.
 		offer, err := w.Gate.placing(ctx, fresh.destination, fresh.parent)
 		if err != nil {
 			return err
 		}
 		if err := offer.requireLevel(fresh.item.Type, "/target_parent_id"); err != nil {
+			return err
+		}
+		spot, err := w.moveOn(ctx, hierarchy, &fresh)
+		if err != nil {
 			return err
 		}
 		if fresh.item.ParentID != fresh.command.TargetParentID {
@@ -538,6 +548,9 @@ func (w PlacementWriter) write(
 	after.Depth = spot.Depth
 	after.OrderKey = orderKey
 	after.UpdatedAt = now
+	if plan.level != "" {
+		after.Level = domain.StoredLevel(plan.level)
+	}
 	// The column the item lands in. A named one wins; otherwise it keeps the one it had inside its
 	// own collection and loses it on the way out, because a reference to a column of the collection
 	// it left is one nothing renders (I-W6). The repository reports the loss, so nothing here has
@@ -561,6 +574,7 @@ func (w PlacementWriter) write(
 			DepthDelta:      after.Depth - before.Depth,
 			OrderKey:        orderKey,
 			BucketID:        after.BucketID,
+			Level:           after.Level,
 			UpdatedAt:       now,
 			ExpectedVersion: expected,
 		})
@@ -583,6 +597,7 @@ func (w PlacementWriter) write(
 		FromPath:         before.Path,
 		FromCollectionID: before.CollectionID,
 		FromBucketID:     before.BucketID,
+		FromLevel:        before.EffectiveLevel(),
 	}, event.Actor{Kind: actor.Kind, ID: actor.AccountID}, now, event.Cause{})
 	if err != nil {
 		return MoveResult{}, err
@@ -787,8 +802,51 @@ func (w PlacementWriter) recordActivity(
 
 // hierarchy builds the rules in force, the same way CreateWorkItem does and for the same reason: read off a
 // narrowed set alone, the topology comes out wrong (NewHierarchy).
-func (w PlacementWriter) hierarchy(ctx context.Context) (service.Hierarchy, error) {
-	return Ladders{Profiles: w.Profiles}.For(ctx, domain.Container{})
+func (w PlacementWriter) hierarchy(ctx context.Context, destination domain.Container) (service.Hierarchy, error) {
+	return Ladders{Profiles: w.Profiles, Structure: w.Gate.Structure}.For(ctx, destination)
+}
+
+// moveOn places the moved entry on the destination's ladder (MoveOn) and decides its level: the
+// one asked for, else its own where the ladder holds it there, else the ladder's default. Every
+// entry below keeps its level, so where the ladder changes each must be one the destination's
+// ladder offers - refused items.level_not_offered, never hidden.
+func (w PlacementWriter) moveOn(ctx context.Context, hierarchy service.Hierarchy, plan *placement) (service.Placement, error) {
+	item := plan.item
+	level := plan.command.TargetLevel
+	if level == "" {
+		level = item.EffectiveLevel()
+		if _, held := hierarchy.Rung(level); !held {
+			chosen, err := defaultLevel(hierarchy, plan.parent, item.Type)
+			if err != nil {
+				return service.Placement{}, err
+			}
+			level = chosen
+		}
+	}
+	run, err := sameLevelRun(ctx, w.Items, plan.parent, level)
+	if err != nil {
+		return service.Placement{}, err
+	}
+	spot, landed, err := hierarchy.MoveOn(item, plan.parent, level, run)
+	if err != nil {
+		return service.Placement{}, err
+	}
+	plan.level = landed
+	if plan.source.ID != plan.destination.ID && w.Levels != nil {
+		below, err := w.Levels.SubtreeLevels(ctx, item)
+		if err != nil {
+			return service.Placement{}, err
+		}
+		for _, key := range below {
+			if _, held := hierarchy.Rung(key); !held {
+				return service.Placement{}, shared.ErrValidation.WithDetail("items.level_not_offered").
+					WithParams(map[string]string{"level": key}).
+					WithFields(shared.FieldError{Path: "/target_collection_id", Code: "items.level_not_offered",
+						Params: map[string]string{"level": key}})
+			}
+		}
+	}
+	return spot, nil
 }
 
 func (w PlacementWriter) findItem(ctx context.Context, id shared.ID) (domain.WorkItem, error) {
@@ -855,6 +913,12 @@ func (h MoveWorkItem) Descriptor() usecase.Descriptor {
 					"takes the entry off any board; omitted keeps the column it was in when the " +
 					"collection does not change, and drops it when it does - a column belongs to " +
 					"the collection whose board it is on.",
+			},
+			{
+				Name: "target_level", Kind: usecase.KindString,
+				Description: "The level of the destination's ladder the entry stands on, of its shape. " +
+					"Omitted keeps its own where the destination holds it there, else the ladder's " +
+					"default. Each entry below keeps its level and must be one the destination offers.",
 			},
 		},
 		Audit: usecase.AuditDeclaration{
@@ -943,6 +1007,7 @@ func (h MoveWorkItem) invoke(
 		TargetCollectionID: collectionID,
 		BeforeItemID:       beforeID,
 		OrderKey:           in.String("order_key"),
+		TargetLevel:        in.String("target_level"),
 		ExpectedVersion:    in.Int("expected_version"),
 	})
 	if err != nil {

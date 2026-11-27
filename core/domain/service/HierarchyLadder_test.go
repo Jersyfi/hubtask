@@ -122,6 +122,24 @@ func TestAnOldValueKeepsTodaysPlacement(t *testing.T) {
 	}
 }
 
+// A place that names no ladder stands on the system levels of the installation's shapes: an old
+// client's type=TASK lands on the task, a work package needs a task above it.
+func TestAPlaceWithoutALadderStandsOnTheSystemLevels(t *testing.T) {
+	h := hierarchyOf(t, systemProfiles())
+	if _, landed, err := h.PlaceOn(nil, "", work.ItemTask, 0); err != nil || landed != "task" {
+		t.Errorf("a task without a parent: %s, %v", landed, err)
+	}
+	if _, _, err := h.PlaceOn(nil, "", work.ItemWorkPackage, 0); err == nil {
+		t.Error("a work package stood alone")
+	}
+	if _, landed, err := h.PlaceOn(taskItem(), "", work.ItemWorkPackage, 0); err != nil || landed != "work_package" {
+		t.Errorf("a work package under a task: %s, %v", landed, err)
+	}
+	if h.BoardLevel() != "task" || len(h.Ladder()) != 3 {
+		t.Errorf("the ladder %v, the board on %s", h.Ladder(), h.BoardLevel())
+	}
+}
+
 // A move under a tree parent is refused while the entry has a parent in another place.
 func TestAnEntryWithAParentInAnotherPlaceTakesNoTreeParent(t *testing.T) {
 	item := *on("000000000207", work.ItemTask, "", 1)

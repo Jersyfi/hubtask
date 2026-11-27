@@ -256,6 +256,10 @@
         "subtree_size": {
           "type": "integer",
           "description": "How many rows the act touched, this entry included. A consumer cannot derive it - nothing below the entry gets an event of its own - and it is what tells a client how much of its own copy of the subtree to rewrite."
+        },
+        "level": {
+          "type": "string",
+          "description": "The key of the entry's level (GET /levels); the system level of its shape where it has none of the workspace's. A consumer must tolerate a key it does not know."
         }
       }
     }

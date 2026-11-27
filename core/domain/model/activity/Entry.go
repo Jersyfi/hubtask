@@ -126,6 +126,9 @@ const (
 	// ItemEntryTypeChanged is an entry given another type, from which to which.
 	ItemEntryTypeChanged Verb = "item.entry_type_changed"
 
+	// ItemLevelChanged is an entry moved to another level of its shape, from which to which.
+	ItemLevelChanged Verb = "item.level_changed"
+
 	// ItemHistoryImported is a change another system recorded before the entry was imported
 	// (D-10): the change set names the fields with both sides and, as `changed_by`, the name the
 	// source gave its author - who is no account here.
@@ -140,7 +143,7 @@ var verbs = [...]Verb{
 	ItemAttachmentAdded, ItemAttachmentRemoved, ItemCoverSet, ItemCoverCleared,
 	ItemCustomFieldSet, ItemDueSet, ItemDueCleared, ItemCommented, ItemDuplicated,
 	ItemMerged, ItemChangeLost, ItemStepTaken, ItemWorkflowChanged,
-	ItemLinked, ItemUnlinked, ItemEntryTypeChanged, ItemHistoryImported,
+	ItemLinked, ItemUnlinked, ItemEntryTypeChanged, ItemLevelChanged, ItemHistoryImported,
 }
 
 // Verbs returns every verb the history knows, in a stable order.

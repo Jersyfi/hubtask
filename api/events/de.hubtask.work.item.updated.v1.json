@@ -221,6 +221,10 @@
               }
             }
           }
+        },
+        "level": {
+          "type": "string",
+          "description": "The key of the entry's level (GET /levels); the system level of its shape where it has none of the workspace's. A consumer must tolerate a key it does not know."
         }
       }
     }

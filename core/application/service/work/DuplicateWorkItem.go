@@ -162,6 +162,8 @@ type duplication struct {
 	parent      *domain.WorkItem
 	destination domain.Container
 	command     DuplicateWorkItemCommand
+	// level is the level the root copy stands on, decided in the transaction.
+	level string
 	// ownEntriesOnly says the role the actor holds at the destination writes only what is assigned
 	// to them, so every entry the copy produces has to land on them.
 	ownEntriesOnly bool
@@ -399,7 +401,7 @@ func (h DuplicateWorkItem) copyInto(
 			return notEditable(fresh.source)
 		}
 
-		hierarchy, err := h.hierarchy(ctx)
+		hierarchy, err := h.hierarchy(ctx, fresh.destination)
 		if err != nil {
 			return err
 		}
@@ -413,10 +415,6 @@ func (h DuplicateWorkItem) copyInto(
 		// answers covers the reach - the depth budget is per type - and what it deliberately does
 		// not cover is a child type a narrowed profile no longer permits under its parent, which is
 		// the same thing a move of the same subtree does not re-decide either.
-		spot, err := hierarchy.Place(fresh.parent, fresh.source.Type)
-		if err != nil {
-			return err
-		}
 		// The copy lands on a level the destination offers; what it carries is copied whole and
 		// marked where the destination hides it (domain-model.md §2) - dropped only where the
 		// installation no longer carries it (I-W6), which no switch would bring back.
@@ -427,6 +425,17 @@ func (h DuplicateWorkItem) copyInto(
 		if err := offer.requireLevel(fresh.source.Type, "/target_parent_id"); err != nil {
 			return err
 		}
+		// The root keeps its level where the destination's ladder holds it, and takes the ladder's
+		// default otherwise; the entries below keep theirs, as a move carries them.
+		level := fresh.source.EffectiveLevel()
+		if _, held := hierarchy.Rung(level); !held {
+			level = ""
+		}
+		spot, landed, err := placeOn(ctx, h.Items, hierarchy, fresh.parent, level, fresh.source.Type)
+		if err != nil {
+			return err
+		}
+		fresh.level = landed
 		// The root's copy is held to its new parent's allowed children; below it, each copy sits
 		// under a copy of the type its original sat under, which the list already answered.
 		if err := h.Gate.admitsUnder(ctx, fresh.parent, fresh.source); err != nil {
@@ -706,6 +715,9 @@ func (h DuplicateWorkItem) copyOf(
 		copied.ParentID = spot.ParentID
 		copied.Path = spot.PathOf(copied.ID)
 		copied.Depth = spot.Depth
+		if plan.level != "" {
+			copied.Level = domain.StoredLevel(plan.level)
+		}
 		if plan.command.Title != "" {
 			copied.Title = plan.command.Title
 		}
@@ -1134,8 +1146,8 @@ func (h DuplicateWorkItem) recordAudit(
 
 // hierarchy builds the rules in force, the same way CreateWorkItem and MoveWorkItem do and for the
 // same reason: read off a narrowed set alone, the topology comes out wrong (NewHierarchy).
-func (h DuplicateWorkItem) hierarchy(ctx context.Context) (service.Hierarchy, error) {
-	return Ladders{Profiles: h.Profiles}.For(ctx, domain.Container{})
+func (h DuplicateWorkItem) hierarchy(ctx context.Context, destination domain.Container) (service.Hierarchy, error) {
+	return Ladders{Profiles: h.Profiles, Structure: h.Gate.Structure}.For(ctx, destination)
 }
 
 // Descriptor is the catalogue entry. Registering it is what makes the use case reachable through

@@ -1441,7 +1441,7 @@ var generatedCommands = []door{
 		PathParams: []doorParam{
 			{Name: "itemId", Kind: "uuid", Help: "", Required: true},
 		},
-		HasBody: false, BodyRequired: false, IfMatch: true, StepUp: false, List: false, Columns: []string{"id", "title", "status", "version"}},
+		HasBody: false, BodyRequired: false, IfMatch: true, StepUp: false, List: false, Columns: []string{"id", "title", "level", "status", "version"}},
 	{Group: "field", Verb: "copy-here", OperationID: "copyCustomFieldHere", Method: "POST", Path: "/custom-fields/{fieldId}:copy-here", Summary: "Make a copy of a shared custom field at a hub",
 		PathParams: []doorParam{
 			{Name: "fieldId", Kind: "uuid", Help: "", Required: true},
@@ -1650,7 +1650,7 @@ var generatedCommands = []door{
 		Body: []doorParam{
 			{Name: "account_id", Kind: "uuid", Help: "The account to assign", Required: true},
 		},
-		HasBody: true, BodyRequired: true, IfMatch: true, StepUp: false, List: false, Columns: []string{"id", "title", "status", "version"}},
+		HasBody: true, BodyRequired: true, IfMatch: true, StepUp: false, List: false, Columns: []string{"id", "title", "level", "status", "version"}},
 	{Group: "item", Verb: "cis", OperationID: "listEntryCis", Method: "GET", Path: "/items/{itemId}/cis", Summary: "The objects an entry names as affected",
 		PathParams: []doorParam{
 			{Name: "itemId", Kind: "uuid", Help: "", Required: true},
@@ -1663,7 +1663,7 @@ var generatedCommands = []door{
 		Body: []doorParam{
 			{Name: "cascade_children", Kind: "boolean", Help: "", Required: false},
 		},
-		HasBody: true, BodyRequired: false, IfMatch: false, StepUp: false, List: false, Columns: []string{"id", "title", "status", "version"}},
+		HasBody: true, BodyRequired: false, IfMatch: false, StepUp: false, List: false, Columns: []string{"id", "title", "level", "status", "version"}},
 	{Group: "item", Verb: "drop", OperationID: "dropItemOnColumn", Method: "POST", Path: "/items/{itemId}:drop", Summary: "Drop an entry onto a board's column",
 		PathParams: []doorParam{
 			{Name: "itemId", Kind: "uuid", Help: "", Required: true},
@@ -1688,6 +1688,14 @@ var generatedCommands = []door{
 			{Name: "itemId", Kind: "uuid", Help: "", Required: true},
 		},
 		HasBody: false, BodyRequired: false, IfMatch: false, StepUp: false, List: true, Columns: []string{"id", "title", "status", "version"}},
+	{Group: "item", Verb: "level", OperationID: "changeEntryLevel", Method: "PUT", Path: "/items/{itemId}/level", Summary: "Move an entry to another level of the same shape",
+		PathParams: []doorParam{
+			{Name: "itemId", Kind: "uuid", Help: "", Required: true},
+		},
+		Body: []doorParam{
+			{Name: "level", Kind: "string", Help: "", Required: true},
+		},
+		HasBody: true, BodyRequired: true, IfMatch: true, StepUp: false, List: false, Columns: []string{"id", "title", "level", "status", "version"}},
 	{Group: "item", Verb: "merge", OperationID: "mergeWorkItems", Method: "POST", Path: "/items/{itemId}:merge", Summary: "Merge the entry into another",
 		PathParams: []doorParam{
 			{Name: "itemId", Kind: "uuid", Help: "", Required: true},
@@ -1729,7 +1737,7 @@ var generatedCommands = []door{
 			{Name: "step", Kind: "string", Help: "", Required: false},
 			{Name: "to_status", Kind: "string", Help: "", Required: false},
 		},
-		HasBody: true, BodyRequired: true, IfMatch: true, StepUp: false, List: false, Columns: []string{"id", "title", "status", "version"}},
+		HasBody: true, BodyRequired: true, IfMatch: true, StepUp: false, List: false, Columns: []string{"id", "title", "level", "status", "version"}},
 	{Group: "item", Verb: "steps", OperationID: "listEntrySteps", Method: "GET", Path: "/items/{itemId}/steps", Summary: "The entry's status and the steps the person may take",
 		PathParams: []doorParam{
 			{Name: "itemId", Kind: "uuid", Help: "", Required: true},
@@ -1745,7 +1753,7 @@ var generatedCommands = []door{
 		PathParams: []doorParam{
 			{Name: "itemId", Kind: "uuid", Help: "", Required: true},
 		},
-		HasBody: false, BodyRequired: false, IfMatch: true, StepUp: false, List: false, Columns: []string{"id", "title", "status", "version"}},
+		HasBody: false, BodyRequired: false, IfMatch: true, StepUp: false, List: false, Columns: []string{"id", "title", "level", "status", "version"}},
 	{Group: "item", Verb: "unestimate", OperationID: "clearEntryEstimate", Method: "DELETE", Path: "/items/{itemId}/estimate", Summary: "Remove an entry's estimate",
 		PathParams: []doorParam{
 			{Name: "itemId", Kind: "uuid", Help: "", Required: true},
@@ -2864,7 +2872,7 @@ var generatedCommands = []door{
 		PathParams: []doorParam{
 			{Name: "itemId", Kind: "uuid", Help: "", Required: true},
 		},
-		HasBody: false, BodyRequired: false, IfMatch: false, StepUp: false, List: false, Columns: []string{"id", "title", "status", "version"}},
+		HasBody: false, BodyRequired: false, IfMatch: false, StepUp: false, List: false, Columns: []string{"id", "title", "level", "status", "version"}},
 	{Group: "retention", Verb: "rm", OperationID: "deleteRetentionPolicy", Method: "DELETE", Path: "/retention-policies/{policyId}", Summary: "Withdraw a retention rule",
 		PathParams: []doorParam{
 			{Name: "policyId", Kind: "uuid", Help: "", Required: true},

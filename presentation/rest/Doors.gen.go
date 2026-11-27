@@ -69,6 +69,7 @@ var restDoors = map[string]restDoor{
 	"changeAgentModel":                  {UseCase: "ChangeAgentModel", Status: 200, Query: []string(nil), IfMatch: true, IfMatchAs: "", StepUp: false, BodyRequired: true, ETag: "version", BodyAs: "", Location: "", NullClears: false, Integers: []string{"retention_days"}},
 	"changeBillingRate":                 {UseCase: "SetBillingRate", Status: 200, Query: []string(nil), IfMatch: true, IfMatchAs: "", StepUp: false, BodyRequired: true, ETag: "version", BodyAs: "", Location: "", NullClears: false, Integers: []string{"expected_version", "hour_minor"}},
 	"changeCostRate":                    {UseCase: "SetCostRate", Status: 200, Query: []string(nil), IfMatch: true, IfMatchAs: "", StepUp: false, BodyRequired: true, ETag: "version", BodyAs: "", Location: "", NullClears: false, Integers: []string{"expected_version", "hour_minor"}},
+	"changeEntryLevel":                  {UseCase: "ChangeEntryLevel", Status: 200, Query: []string(nil), IfMatch: true, IfMatchAs: "", StepUp: false, BodyRequired: true, ETag: "version", BodyAs: "", Location: "", NullClears: false, Integers: []string(nil)},
 	"changeEntryType":                   {UseCase: "ChangeEntryType", Status: 200, Query: []string(nil), IfMatch: true, IfMatchAs: "", StepUp: false, BodyRequired: true, ETag: "version", BodyAs: "", Location: "", NullClears: false, Integers: []string{"position"}},
 	"changeGoalPeriod":                  {UseCase: "DefineGoalPeriod", Status: 200, Query: []string(nil), IfMatch: true, IfMatchAs: "", StepUp: false, BodyRequired: true, ETag: "version", BodyAs: "", Location: "", NullClears: false, Integers: []string(nil)},
 	"changeInstallationPreset":          {UseCase: "ChangeInstallationPreset", Status: 200, Query: []string(nil), IfMatch: true, IfMatchAs: "", StepUp: false, BodyRequired: true, ETag: "version", BodyAs: "", Location: "", NullClears: false, Integers: []string(nil)},
@@ -1232,6 +1233,12 @@ func (c *RestController) ChangeCostRate(w http.ResponseWriter, r *http.Request, 
 	var body openapi.ChangeCostRateJSONRequestBody
 	var answer openapi.CostRate
 	c.door(w, r, restDoors["changeCostRate"], usecase.Input{"rate_id": rateId.String()}, params, &body, &answer)
+}
+
+// ChangeEntryLevel answers PUT /items/{itemId}/level by the generated mapping.
+func (c *RestController) ChangeEntryLevel(w http.ResponseWriter, r *http.Request, itemId openapi.ItemId, params openapi.ChangeEntryLevelParams) {
+	var body openapi.ChangeEntryLevelJSONRequestBody
+	c.door(w, r, restDoors["changeEntryLevel"], usecase.Input{"item_id": itemId.String()}, params, &body, answerBy(workItemResponse))
 }
 
 // ChangeEntryType answers PATCH /entry-types/{key} by the generated mapping.

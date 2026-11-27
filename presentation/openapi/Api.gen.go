@@ -28586,9 +28586,12 @@ type WorkItem struct {
 	Hidden *EntryHidden `json:"hidden,omitempty"`
 
 	// Hlc The hybrid logical clock of the last change; the basis of offline merging.
-	Hlc       *string               `json:"hlc,omitempty"`
-	Id        openapi_types.UUID    `json:"id"`
-	LabelIds  *[]openapi_types.UUID `json:"label_ids,omitempty"`
+	Hlc      *string               `json:"hlc,omitempty"`
+	Id       openapi_types.UUID    `json:"id"`
+	LabelIds *[]openapi_types.UUID `json:"label_ids,omitempty"`
+
+	// Level The key of the entry's level (`GET /levels`); the system level of its shape (`task`, `work_package`, `activity`) where it was stored without one. Always present.
+	Level     *string               `json:"level,omitempty"`
 	MemberIds *[]openapi_types.UUID `json:"member_ids,omitempty"`
 	Notes     *string               `json:"notes,omitempty"`
 
@@ -28649,6 +28652,9 @@ type WorkItemCreate struct {
 	// EntryType The key of a type of the entry's level the workspace offers; omitted is the level's own. An archived type, another level's, or one the parent's type does not allow underneath is refused.
 	EntryType *string               `json:"entry_type,omitempty"`
 	LabelIds  *[]openapi_types.UUID `json:"label_ids,omitempty"`
+
+	// Level A level of the collection's ladder, of the shape `type` names. Omitted: under a parent the first level the ladder allows there for that shape; without one the ladder's first standalone level of that shape. An old client's `type: TASK` lands there.
+	Level     *string               `json:"level,omitempty"`
 	MemberIds *[]openapi_types.UUID `json:"member_ids,omitempty"`
 	Notes     *string               `json:"notes,omitempty"`
 	ParentId  *openapi_types.UUID   `json:"parent_id,omitempty"`
@@ -31188,6 +31194,17 @@ type SetEntryEstimateJSONBodySize string
 // SetEntryEstimateJSONBodyUnit defines parameters for SetEntryEstimate.
 type SetEntryEstimateJSONBodyUnit string
 
+// ChangeEntryLevelJSONBody defines parameters for ChangeEntryLevel.
+type ChangeEntryLevelJSONBody struct {
+	Level string `json:"level"`
+}
+
+// ChangeEntryLevelParams defines parameters for ChangeEntryLevel.
+type ChangeEntryLevelParams struct {
+	// IfMatch The ETag of the state last read (optimistic locking).
+	IfMatch *IfMatch `json:"If-Match,omitempty"`
+}
+
 // RemoveRecurrenceParams defines parameters for RemoveRecurrence.
 type RemoveRecurrenceParams struct {
 	// IfMatch The ETag of the state last read (optimistic locking).
@@ -31324,6 +31341,9 @@ type MoveWorkItemJSONBody struct {
 
 	// TargetCollectionId The destination collection. May be omitted when target_parent_id is given: an item's collection is the one its parent is in.
 	TargetCollectionId *openapi_types.UUID `json:"target_collection_id,omitempty"`
+
+	// TargetLevel The level of the destination's ladder the moved entry stands on, of its shape. Omitted: its own level where the destination's ladder holds it there, else the ladder's default. Each entry below keeps its level and is checked against the destination's ladder.
+	TargetLevel *string `json:"target_level,omitempty"`
 
 	// TargetParentId The item to move this one under. Null moves it to the top level of a collection, which then has to be named by target_collection_id.
 	TargetParentId *openapi_types.UUID `json:"target_parent_id,omitempty"`
@@ -33337,6 +33357,9 @@ type SetEntryEstimateJSONRequestBody SetEntryEstimateJSONBody
 
 // LinkEntryFileJSONRequestBody defines body for LinkEntryFile for application/json ContentType.
 type LinkEntryFileJSONRequestBody = FileLinkCreate
+
+// ChangeEntryLevelJSONRequestBody defines body for ChangeEntryLevel for application/json ContentType.
+type ChangeEntryLevelJSONRequestBody ChangeEntryLevelJSONBody
 
 // LinkEntriesJSONRequestBody defines body for LinkEntries for application/json ContentType.
 type LinkEntriesJSONRequestBody = EntryLinkCreate
@@ -35832,6 +35855,9 @@ type ServerInterface interface {
 
 	// (PUT /items/{itemId}/labels/{labelId})
 	AddLabel(w http.ResponseWriter, r *http.Request, itemId ItemId, labelId LabelId)
+	// ChangeEntryLevel Move an entry to another level of the same shape
+	// (PUT /items/{itemId}/level)
+	ChangeEntryLevel(w http.ResponseWriter, r *http.Request, itemId ItemId, params ChangeEntryLevelParams)
 	// ListEntryLinks An entry's links and backlinks
 	// (GET /items/{itemId}/links)
 	ListEntryLinks(w http.ResponseWriter, r *http.Request, itemId ItemId)
@@ -54049,6 +54075,56 @@ func (siw *ServerInterfaceWrapper) AddLabel(w http.ResponseWriter, r *http.Reque
 	handler.ServeHTTP(w, r)
 }
 
+// ChangeEntryLevel operation middleware
+func (siw *ServerInterfaceWrapper) ChangeEntryLevel(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "itemId" -------------
+	var itemId ItemId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "itemId", r.PathValue("itemId"), &itemId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "itemId", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ChangeEntryLevelParams
+
+	headers := r.Header
+
+	// ------------- Optional header parameter "If-Match" -------------
+	if valueList, found := headers[http.CanonicalHeaderKey("If-Match")]; found {
+		var IfMatch IfMatch
+		n := len(valueList)
+		if n != 1 {
+			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "If-Match", Count: n})
+			return
+		}
+
+		err = runtime.BindStyledParameterWithOptions("simple", "If-Match", valueList[0], &IfMatch, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""})
+		if err != nil {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "If-Match", Err: err})
+			return
+		}
+
+		params.IfMatch = &IfMatch
+
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ChangeEntryLevel(w, r, itemId, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // ListEntryLinks operation middleware
 func (siw *ServerInterfaceWrapper) ListEntryLinks(w http.ResponseWriter, r *http.Request) {
 
@@ -68108,6 +68184,7 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/items/{itemId}:step", wrapper.TakeStep)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/items/{itemId}:drop", wrapper.DropItemOnColumn)
 	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/items/{itemId}/entry-type", wrapper.SetItemEntryType)
+	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/items/{itemId}/level", wrapper.ChangeEntryLevel)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/link-types", wrapper.ListLinkTypes)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/link-types", wrapper.CreateLinkType)
 	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/link-types/{key}", wrapper.DeleteLinkType)

@@ -722,7 +722,7 @@ var draftableActions = map[string]draftable{
 	"CLEAR_DUE_DATE":     {},
 	"MOVE_WORK_ITEM": {
 		Fields: map[string]fieldUse{"target_collection_id": useCollection},
-		Never:  []string{"target_parent_id", "target_bucket_id", "before_item_id", "order_key"},
+		Never:  []string{"target_parent_id", "target_bucket_id", "before_item_id", "order_key", "target_level"},
 	},
 	"CREATE_WORK_ITEM": {
 		Fields: map[string]fieldUse{
@@ -732,7 +732,7 @@ var draftableActions = map[string]draftable{
 		Never: []string{
 			"parent_id", "bucket_id", "content_language", "auto_assign", "start_at", "due_at",
 			"due_date_only", "due_time_zone", "calendar_uid", "label_ids", "custom_fields", "cover",
-			"before_item_id", "member_ids", "amount", "entry_type",
+			"before_item_id", "member_ids", "amount", "entry_type", "level",
 		},
 	},
 	"ADD_COMMENT": {

@@ -28592,9 +28592,12 @@ type WorkItem struct {
 	Hidden *EntryHidden `json:"hidden,omitempty"`
 
 	// Hlc The hybrid logical clock of the last change; the basis of offline merging.
-	Hlc       *string               `json:"hlc,omitempty"`
-	Id        openapi_types.UUID    `json:"id"`
-	LabelIds  *[]openapi_types.UUID `json:"label_ids,omitempty"`
+	Hlc      *string               `json:"hlc,omitempty"`
+	Id       openapi_types.UUID    `json:"id"`
+	LabelIds *[]openapi_types.UUID `json:"label_ids,omitempty"`
+
+	// Level The key of the entry's level (`GET /levels`); the system level of its shape (`task`, `work_package`, `activity`) where it was stored without one. Always present.
+	Level     *string               `json:"level,omitempty"`
 	MemberIds *[]openapi_types.UUID `json:"member_ids,omitempty"`
 	Notes     *string               `json:"notes,omitempty"`
 
@@ -28655,6 +28658,9 @@ type WorkItemCreate struct {
 	// EntryType The key of a type of the entry's level the workspace offers; omitted is the level's own. An archived type, another level's, or one the parent's type does not allow underneath is refused.
 	EntryType *string               `json:"entry_type,omitempty"`
 	LabelIds  *[]openapi_types.UUID `json:"label_ids,omitempty"`
+
+	// Level A level of the collection's ladder, of the shape `type` names. Omitted: under a parent the first level the ladder allows there for that shape; without one the ladder's first standalone level of that shape. An old client's `type: TASK` lands there.
+	Level     *string               `json:"level,omitempty"`
 	MemberIds *[]openapi_types.UUID `json:"member_ids,omitempty"`
 	Notes     *string               `json:"notes,omitempty"`
 	ParentId  *openapi_types.UUID   `json:"parent_id,omitempty"`
@@ -31194,6 +31200,17 @@ type SetEntryEstimateJSONBodySize string
 // SetEntryEstimateJSONBodyUnit defines parameters for SetEntryEstimate.
 type SetEntryEstimateJSONBodyUnit string
 
+// ChangeEntryLevelJSONBody defines parameters for ChangeEntryLevel.
+type ChangeEntryLevelJSONBody struct {
+	Level string `json:"level"`
+}
+
+// ChangeEntryLevelParams defines parameters for ChangeEntryLevel.
+type ChangeEntryLevelParams struct {
+	// IfMatch The ETag of the state last read (optimistic locking).
+	IfMatch *IfMatch `json:"If-Match,omitempty"`
+}
+
 // RemoveRecurrenceParams defines parameters for RemoveRecurrence.
 type RemoveRecurrenceParams struct {
 	// IfMatch The ETag of the state last read (optimistic locking).
@@ -31330,6 +31347,9 @@ type MoveWorkItemJSONBody struct {
 
 	// TargetCollectionId The destination collection. May be omitted when target_parent_id is given: an item's collection is the one its parent is in.
 	TargetCollectionId *openapi_types.UUID `json:"target_collection_id,omitempty"`
+
+	// TargetLevel The level of the destination's ladder the moved entry stands on, of its shape. Omitted: its own level where the destination's ladder holds it there, else the ladder's default. Each entry below keeps its level and is checked against the destination's ladder.
+	TargetLevel *string `json:"target_level,omitempty"`
 
 	// TargetParentId The item to move this one under. Null moves it to the top level of a collection, which then has to be named by target_collection_id.
 	TargetParentId *openapi_types.UUID `json:"target_parent_id,omitempty"`
@@ -33343,6 +33363,9 @@ type SetEntryEstimateJSONRequestBody SetEntryEstimateJSONBody
 
 // LinkEntryFileJSONRequestBody defines body for LinkEntryFile for application/json ContentType.
 type LinkEntryFileJSONRequestBody = FileLinkCreate
+
+// ChangeEntryLevelJSONRequestBody defines body for ChangeEntryLevel for application/json ContentType.
+type ChangeEntryLevelJSONRequestBody ChangeEntryLevelJSONBody
 
 // LinkEntriesJSONRequestBody defines body for LinkEntries for application/json ContentType.
 type LinkEntriesJSONRequestBody = EntryLinkCreate
@@ -41176,6 +41199,24 @@ type ClientInterface interface {
 	//
 	// Puts a label on an entry. Idempotent: an entry that already carries it succeeds. The label has to belong to the entry's own collection - a label is a vocabulary one collection agreed on - and the entry's type has to carry the LABELS capability.
 	AddLabel(ctx context.Context, itemId ItemId, labelId LabelId, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ChangeEntryLevelWithBody Move an entry to another level of the same shape
+	//
+	// Writes the entry's level and nothing else; its parent, children and type stay. The level is one of the collection's ladder, of the entry's shape (`items.level_shape_differs`), allowed under its parent and allowing every child's level (`items.level_refuses_children`). The same level answers the entry unchanged. A type that sits on another level is refused `entry_types.not_offered`; the type is changed first. Online only; needs WRITE_ITEMS on the entry's collection.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with PUT /items/{itemId}/level (the `ChangeEntryLevel` operationId).
+	ChangeEntryLevelWithBody(ctx context.Context, itemId ItemId, params *ChangeEntryLevelParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ChangeEntryLevel Move an entry to another level of the same shape
+	//
+	// Writes the entry's level and nothing else; its parent, children and type stay. The level is one of the collection's ladder, of the entry's shape (`items.level_shape_differs`), allowed under its parent and allowing every child's level (`items.level_refuses_children`). The same level answers the entry unchanged. A type that sits on another level is refused `entry_types.not_offered`; the type is changed first. Online only; needs WRITE_ITEMS on the entry's collection.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with PUT /items/{itemId}/level (the `ChangeEntryLevel` operationId).
+	ChangeEntryLevel(ctx context.Context, itemId ItemId, params *ChangeEntryLevelParams, body ChangeEntryLevelJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// ListEntryLinks An entry's links and backlinks
 	//
@@ -60728,6 +60769,44 @@ func (c *Client) RemoveLabel(ctx context.Context, itemId ItemId, labelId LabelId
 // Puts a label on an entry. Idempotent: an entry that already carries it succeeds. The label has to belong to the entry's own collection - a label is a vocabulary one collection agreed on - and the entry's type has to carry the LABELS capability.
 func (c *Client) AddLabel(ctx context.Context, itemId ItemId, labelId LabelId, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewAddLabelRequest(c.Server, itemId, labelId)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ChangeEntryLevelWithBody Move an entry to another level of the same shape
+//
+// Writes the entry's level and nothing else; its parent, children and type stay. The level is one of the collection's ladder, of the entry's shape (`items.level_shape_differs`), allowed under its parent and allowing every child's level (`items.level_refuses_children`). The same level answers the entry unchanged. A type that sits on another level is refused `entry_types.not_offered`; the type is changed first. Online only; needs WRITE_ITEMS on the entry's collection.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with PUT /items/{itemId}/level (the `ChangeEntryLevel` operationId).
+func (c *Client) ChangeEntryLevelWithBody(ctx context.Context, itemId ItemId, params *ChangeEntryLevelParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewChangeEntryLevelRequestWithBody(c.Server, itemId, params, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ChangeEntryLevel Move an entry to another level of the same shape
+//
+// Writes the entry's level and nothing else; its parent, children and type stay. The level is one of the collection's ladder, of the entry's shape (`items.level_shape_differs`), allowed under its parent and allowing every child's level (`items.level_refuses_children`). The same level answers the entry unchanged. A type that sits on another level is refused `entry_types.not_offered`; the type is changed first. Online only; needs WRITE_ITEMS on the entry's collection.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with PUT /items/{itemId}/level (the `ChangeEntryLevel` operationId).
+func (c *Client) ChangeEntryLevel(ctx context.Context, itemId ItemId, params *ChangeEntryLevelParams, body ChangeEntryLevelJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewChangeEntryLevelRequest(c.Server, itemId, params, body)
 	if err != nil {
 		return nil, err
 	}
@@ -96002,6 +96081,68 @@ func NewAddLabelRequest(server string, itemId ItemId, labelId LabelId) (*http.Re
 	return req, nil
 }
 
+// NewChangeEntryLevelRequest calls the generic ChangeEntryLevel builder with application/json body
+func NewChangeEntryLevelRequest(server string, itemId ItemId, params *ChangeEntryLevelParams, body ChangeEntryLevelJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := json.Marshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewChangeEntryLevelRequestWithBody(server, itemId, params, "application/json", bodyReader)
+}
+
+// NewChangeEntryLevelRequestWithBody constructs an http.Request for the ChangeEntryLevel method, with any body, and a specified content type
+func NewChangeEntryLevelRequestWithBody(server string, itemId ItemId, params *ChangeEntryLevelParams, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "itemId", itemId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/items/%s/level", pathParam0)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPut, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	if params != nil {
+
+		if params.IfMatch != nil {
+			var headerParam0 string
+
+			headerParam0, err = runtime.StyleParamWithOptions("simple", false, "If-Match", *params.IfMatch, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return nil, err
+			}
+
+			req.Header.Set("If-Match", headerParam0)
+		}
+
+	}
+
+	return req, nil
+}
+
 // NewListEntryLinksRequest constructs an http.Request for the ListEntryLinks method
 func NewListEntryLinksRequest(server string, itemId ItemId) (*http.Request, error) {
 	var err error
@@ -122391,6 +122532,24 @@ type ClientWithResponsesInterface interface {
 	//
 	// Returns a wrapper object for the known response body format(s).
 	AddLabelWithResponse(ctx context.Context, itemId ItemId, labelId LabelId, reqEditors ...RequestEditorFn) (*AddLabelResult, error)
+
+	// ChangeEntryLevelWithBodyWithResponse Move an entry to another level of the same shape
+	//
+	// Writes the entry's level and nothing else; its parent, children and type stay. The level is one of the collection's ladder, of the entry's shape (`items.level_shape_differs`), allowed under its parent and allowing every child's level (`items.level_refuses_children`). The same level answers the entry unchanged. A type that sits on another level is refused `entry_types.not_offered`; the type is changed first. Online only; needs WRITE_ITEMS on the entry's collection.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PUT /items/{itemId}/level (the `ChangeEntryLevel` operationId).
+	ChangeEntryLevelWithBodyWithResponse(ctx context.Context, itemId ItemId, params *ChangeEntryLevelParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*ChangeEntryLevelResult, error)
+
+	// ChangeEntryLevelWithResponse Move an entry to another level of the same shape
+	//
+	// Writes the entry's level and nothing else; its parent, children and type stay. The level is one of the collection's ladder, of the entry's shape (`items.level_shape_differs`), allowed under its parent and allowing every child's level (`items.level_refuses_children`). The same level answers the entry unchanged. A type that sits on another level is refused `entry_types.not_offered`; the type is changed first. Online only; needs WRITE_ITEMS on the entry's collection.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PUT /items/{itemId}/level (the `ChangeEntryLevel` operationId).
+	ChangeEntryLevelWithResponse(ctx context.Context, itemId ItemId, params *ChangeEntryLevelParams, body ChangeEntryLevelJSONRequestBody, reqEditors ...RequestEditorFn) (*ChangeEntryLevelResult, error)
 
 	// ListEntryLinksWithResponse An entry's links and backlinks
 	//
@@ -152841,6 +153000,54 @@ func (r AddLabelResult) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r AddLabelResult) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type ChangeEntryLevelResult struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *WorkItem
+	// ApplicationproblemJSON4XX the response for an HTTP 4XX `application/problem+json` response
+	ApplicationproblemJSON4XX *Problem
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r ChangeEntryLevelResult) GetJSON200() *WorkItem {
+	return r.JSON200
+}
+
+// GetApplicationproblemJSON4XX returns the response for an HTTP 4XX `application/problem+json` response
+func (r ChangeEntryLevelResult) GetApplicationproblemJSON4XX() *Problem {
+	return r.ApplicationproblemJSON4XX
+}
+
+// GetBody returns the raw response body bytes
+func (r ChangeEntryLevelResult) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ChangeEntryLevelResult) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ChangeEntryLevelResult) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ChangeEntryLevelResult) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -184610,6 +184817,36 @@ func (c *ClientWithResponses) AddLabelWithResponse(ctx context.Context, itemId I
 	return ParseAddLabelResult(rsp)
 }
 
+// ChangeEntryLevelWithBodyWithResponse Move an entry to another level of the same shape
+//
+// Writes the entry's level and nothing else; its parent, children and type stay. The level is one of the collection's ladder, of the entry's shape (`items.level_shape_differs`), allowed under its parent and allowing every child's level (`items.level_refuses_children`). The same level answers the entry unchanged. A type that sits on another level is refused `entry_types.not_offered`; the type is changed first. Online only; needs WRITE_ITEMS on the entry's collection.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PUT /items/{itemId}/level (the `ChangeEntryLevel` operationId).
+func (c *ClientWithResponses) ChangeEntryLevelWithBodyWithResponse(ctx context.Context, itemId ItemId, params *ChangeEntryLevelParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*ChangeEntryLevelResult, error) {
+	rsp, err := c.ChangeEntryLevelWithBody(ctx, itemId, params, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseChangeEntryLevelResult(rsp)
+}
+
+// ChangeEntryLevelWithResponse Move an entry to another level of the same shape
+//
+// Writes the entry's level and nothing else; its parent, children and type stay. The level is one of the collection's ladder, of the entry's shape (`items.level_shape_differs`), allowed under its parent and allowing every child's level (`items.level_refuses_children`). The same level answers the entry unchanged. A type that sits on another level is refused `entry_types.not_offered`; the type is changed first. Online only; needs WRITE_ITEMS on the entry's collection.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PUT /items/{itemId}/level (the `ChangeEntryLevel` operationId).
+func (c *ClientWithResponses) ChangeEntryLevelWithResponse(ctx context.Context, itemId ItemId, params *ChangeEntryLevelParams, body ChangeEntryLevelJSONRequestBody, reqEditors ...RequestEditorFn) (*ChangeEntryLevelResult, error) {
+	rsp, err := c.ChangeEntryLevel(ctx, itemId, params, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseChangeEntryLevelResult(rsp)
+}
+
 // ListEntryLinksWithResponse An entry's links and backlinks
 //
 // The entry's links from both ends, each with the far end as the reader may see it - its title, key and state, or only its identifier and `available: false` - and its backlinks: the notes and comments that point at it, from entries the reader may see. Needs READ on the entry.
@@ -211441,6 +211678,39 @@ func ParseAddLabelResult(rsp *http.Response) (*AddLabelResult, error) {
 	switch {
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
 		var dest ItemLabels
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode/100 == 4:
+		var dest Problem
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON4XX = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseChangeEntryLevelResult parses an HTTP response from a ChangeEntryLevelWithResponse call
+func ParseChangeEntryLevelResult(rsp *http.Response) (*ChangeEntryLevelResult, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ChangeEntryLevelResult{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest WorkItem
 		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}

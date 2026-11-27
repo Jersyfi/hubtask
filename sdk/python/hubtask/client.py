@@ -2761,6 +2761,10 @@ class Client:
         """Change an entry's type"""
         return self._call("PUT", "/items/{itemId}/entry-type", {"itemId": item_id}, None, {"If-Match": if_match}, body, "json", "application/json", "json")
 
+    def change_entry_level(self, item_id: str, body: dict[str, Any], *, if_match: str | None = None) -> "WorkItem":
+        """Move an entry to another level of the same shape"""
+        return self._call("PUT", "/items/{itemId}/level", {"itemId": item_id}, None, {"If-Match": if_match}, body, "json", "application/json", "json")
+
     def list_link_types(self) -> "LinkTypeList":
         """The workspace's link types"""
         return self._call("GET", "/link-types", {}, None, {}, None, "none", None, "json")
