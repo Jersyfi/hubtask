@@ -30,7 +30,9 @@ func (h LevelMoving) Run(ctx context.Context, job queue.Job) (queue.Result, erro
 	// The system acting for the workspace, as BoardPlacing does: the change of the ladder was a
 	// person's, the moves it owes are nobody's in particular.
 	actor := appshared.ActorContext{Kind: appshared.ActorSystem, TenantID: job.TenantID}
-	done, err := h.Apply.Run(ctx, actor, work.LevelMoveCommand{Moves: queue.LevelMoveSteps(job.Payload)}, h.Clock.Now())
+	layer, boards := queue.LevelMoveBoards(job.Payload)
+	cmd := work.LevelMoveCommand{Moves: queue.LevelMoveSteps(job.Payload), Layer: layer, Boards: boards}
+	done, err := h.Apply.Run(ctx, actor, cmd, h.Clock.Now())
 	if err != nil {
 		return queue.Result{}, err
 	}

@@ -649,9 +649,14 @@ type LevelMoveStep struct {
 }
 
 // LevelMove is the request for moving the entries of the levels a structure write at layer - zero
-// for the workspace - left out.
-func LevelMove(tenant, layer shared.ID, steps []LevelMoveStep) Request {
+// for the workspace - left out. boards are the boards the same write moved to another level, placed
+// once the moves are done, so one job answers the write.
+func LevelMove(tenant, layer shared.ID, steps []LevelMoveStep, boards []shared.ID) Request {
 	moves := make([]any, 0, len(steps))
+	placing := make([]any, 0, len(boards))
+	for _, id := range boards {
+		placing = append(placing, id.String())
+	}
 	key := tenant.String() + "/" + layer.String()
 	for _, step := range steps {
 		moves = append(moves, map[string]any{
@@ -660,7 +665,24 @@ func LevelMove(tenant, layer shared.ID, steps []LevelMoveStep) Request {
 		})
 		key += "/" + step.Collection.String() + ":" + step.Shape + ":" + step.From + ">" + step.To
 	}
-	return Request{Kind: KindLevelMove, TenantID: tenant, Payload: map[string]any{"moves": moves}, DedupeKey: key}
+	return Request{
+		Kind: KindLevelMove, TenantID: tenant,
+		Payload:   map[string]any{"layer": layer.String(), "moves": moves, "boards": placing},
+		DedupeKey: key,
+	}
+}
+
+// LevelMoveBoards reads the layer and the boards a level move places back out of its payload.
+func LevelMoveBoards(payload map[string]any) (shared.ID, []shared.ID) {
+	layer, _ := payload["layer"].(string)
+	raw, _ := payload["boards"].([]any)
+	boards := make([]shared.ID, 0, len(raw))
+	for _, entry := range raw {
+		if id, ok := entry.(string); ok {
+			boards = append(boards, shared.ID(id))
+		}
+	}
+	return shared.ID(layer), boards
 }
 
 // LevelMoveSteps reads the moves back out of a job's payload.

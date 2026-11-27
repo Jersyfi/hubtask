@@ -52,7 +52,7 @@ func ladderChangeCatalogue(ctx context.Context, t *testing.T, inline, batch int)
 			Containers: containerRepo(), Ladders: work.Ladders{Profiles: profiles, Structure: resolver},
 		},
 		Structure: resolver, Items: itemRepo(), Events: outbox, Changes: changes, HLC: hybrid, IDs: ids,
-		Jobs: jobQueue(t), Batch: batch,
+		Jobs: jobQueue(t), InlineUpTo: inline, Batch: batch,
 	}
 	apply := work.ApplyLadderChange{
 		Ladders: work.Ladders{Profiles: profiles, Structure: resolver}, Levels: itemRepo(), Items: itemRepo(),
@@ -431,6 +431,43 @@ func TestEntriesMovedOntoTheBoardsLevelArePlacedAlikeInlineAndByTheJob(t *testin
 		if readEntry(ctx, t, tenantB, f.epicDoing).EffectiveLevel() != "task" {
 			t.Errorf("moved %s, the epic is not a task", name)
 		}
+	}
+}
+
+// A write that moves the board's level and a removed level's entries, both above the bound,
+// answers one job, which does both: the tasks become epics, the board's new level, and every epic
+// stands in the column of its status or completion; board_placing holds until the job ends.
+func TestABoardLevelChangeAndAMoveToAboveTheBoundAreOneJob(t *testing.T) {
+	ctx := context.Background()
+	f := seedBoardLevelFixture(ctx, t)
+	registry, apply := ladderChangeCatalogue(ctx, t, 1, 1)
+	body := `{"settings":{"ladder":[` +
+		`{"key":"` + f.epic + `","shape":"TASK","children":["work_package","activity"],"standalone":true,"board":true},` +
+		`{"key":"work_package","shape":"WORK_PACKAGE","children":["activity"]},` +
+		`{"key":"activity","shape":"ACTIVITY","children":[]}]},"removed_levels":{"task":"` + f.epic + `"}}`
+	answer := overRESTAs(ctx, t, registry, structureActor(tenantB, authorB), http.MethodPatch,
+		"/containers/"+f.collection.String()+"/structure", body)
+	if answer.Code != http.StatusAccepted {
+		t.Fatalf("the change answered %d: %s", answer.Code, answer.Body)
+	}
+	if n := countIn(ctx, t, `SELECT count(*) FROM job WHERE tenant_id = $1 AND state = 'PENDING'
+		AND kind IN ('structure.board_placement', 'structure.level_move') AND payload::text LIKE '%' || $2 || '%'`,
+		tenantB, f.collection.String()); n != 1 {
+		t.Errorf("the write queued %d jobs, want one", n)
+	}
+	if !f.placing(ctx, t) {
+		t.Error("the ladder is not marked placing while the job runs")
+	}
+	runLevelMove(ctx, t, apply, answer.Body.Bytes())
+	for id, column := range map[shared.ID]shared.ID{
+		f.taskOpen: f.open.ID, f.taskDone: f.done.ID, f.epicOpen: f.open.ID, f.epicDone: f.done.ID, f.epicDoing: f.open.ID,
+	} {
+		if got := readEntry(ctx, t, tenantB, id); got.EffectiveLevel() != f.epic || got.BucketID != column {
+			t.Errorf("%s stands on %q in %q, want the epic in %q", id, got.EffectiveLevel(), got.BucketID, column)
+		}
+	}
+	if f.placing(ctx, t) {
+		t.Error("the ladder is still marked placing")
 	}
 }
 

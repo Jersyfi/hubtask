@@ -226,9 +226,31 @@ func levelsUnknown(path, key string) error {
 		WithFields(shared.FieldError{Path: path, Code: "levels.unknown", Params: map[string]string{"key": key}})
 }
 
-// apply moves the plan's entries inline, or queues the job that does; it answers the job queued.
+// settle does what a structure write owes the removed levels and the boards it moved, and answers
+// the one job queued: where both are above the bound, the level move's job places the boards
+// once its moves are done, so the answer's job reference names all the work left.
+func (a ApplyLadderChange) settle(
+	ctx context.Context, actor appshared.ActorContext, layer shared.ID, plan ladderPlan,
+	move boardMove, placement BoardPlacement, now time.Time,
+) (shared.ID, error) {
+	if plan.queued && move.queued {
+		return a.apply(ctx, actor, layer, plan, move.collections, now)
+	}
+	levelJob, err := a.apply(ctx, actor, layer, plan, nil, now)
+	if err != nil {
+		return "", err
+	}
+	boardJob, err := placement.settle(ctx, actor, layer, move, now)
+	if err != nil || !boardJob.IsZero() {
+		return boardJob, err
+	}
+	return levelJob, nil
+}
+
+// apply moves the plan's entries inline, or queues the job that does, with the boards it places
+// afterwards; it answers the job queued.
 func (a ApplyLadderChange) apply(
-	ctx context.Context, actor appshared.ActorContext, layer shared.ID, plan ladderPlan, now time.Time,
+	ctx context.Context, actor appshared.ActorContext, layer shared.ID, plan ladderPlan, boards []shared.ID, now time.Time,
 ) (shared.ID, error) {
 	if len(plan.moves) == 0 {
 		return "", nil
@@ -243,20 +265,24 @@ func (a ApplyLadderChange) apply(
 			Collection: move.Collection, Shape: string(move.Shape), From: move.From, To: move.To, Board: move.board,
 		})
 	}
-	return a.Jobs.Enqueue(ctx, queue.LevelMove(actor.TenantID, layer, moves))
+	return a.Jobs.Enqueue(ctx, queue.LevelMove(actor.TenantID, layer, moves, boards))
 }
 
-// LevelMoveCommand is one run of the job: the moves it goes on with.
+// LevelMoveCommand is one run of the job: the moves it goes on with, and the boards the write
+// moved to another level, placed after them, with the layer whose board_placing the last run clears.
 type LevelMoveCommand struct {
-	Moves []queue.LevelMoveStep
+	Moves  []queue.LevelMoveStep
+	Layer  shared.ID
+	Boards []shared.ID
 }
 
 // Run moves one batch and answers whether every move is done; once they are, the runs place the
-// boards the moves reach, as BoardPlacement places a write's. Inside the job runner's transaction:
+// boards the moves reach and those the write moved, as BoardPlacement places a write's, the last
+// clearing the layer's board_placing. Inside the job runner's transaction:
 // what a run moved or placed no longer matches, so the next one goes on where it ended.
 func (a ApplyLadderChange) Run(ctx context.Context, actor appshared.ActorContext, cmd LevelMoveCommand, now time.Time) (bool, error) {
 	moves := make([]levelMove, 0, len(cmd.Moves))
-	var boards []shared.ID
+	boards := slices.Clone(cmd.Boards)
 	ladders := map[shared.ID]service.Hierarchy{}
 	for _, step := range cmd.Moves {
 		asked, err := a.stillAsked(ctx, ladders, step)
@@ -280,7 +306,10 @@ func (a ApplyLadderChange) Run(ctx context.Context, actor appshared.ActorContext
 		return true, nil
 	}
 	placed, err := a.Placement.place(ctx, actor, boards, size-used, now)
-	return err == nil && placed < size-used, err
+	if err != nil || placed >= size-used {
+		return false, err
+	}
+	return true, a.Placement.unmark(ctx, actor, cmd.Layer, boards, now)
 }
 
 // stillAsked reads the collection's ladder as it stands now, once per run: a level put back since

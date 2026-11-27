@@ -81,10 +81,8 @@ type WorkspaceStructureResult struct {
 	Workspace domain.WorkspaceStructure
 	Structure domain.EffectiveStructure
 	Version   int
-	// BoardJob is the job placing the boards whose level the write moved, as StructureResult's.
-	BoardJob shared.ID
-	// LevelJob is the job moving the entries of the levels the write left out, likewise.
-	LevelJob shared.ID
+	// Job is the job doing what the write left to one, as StructureResult's.
+	Job shared.ID
 }
 
 // Execute changes the workspace's structure.
@@ -190,12 +188,8 @@ func (h SetWorkspaceStructure) write(
 			return WorkspaceStructureResult{}, err
 		}
 	}
-	levelJob, err := h.Apply.apply(ctx, actor, "", plan, now)
-	if err != nil {
-		return WorkspaceStructureResult{}, err
-	}
 	boardMove = plan.placeInline(boardMove, h.Placement)
-	job, err := h.Placement.settle(ctx, actor, "", boardMove, now)
+	job, err := h.Apply.settle(ctx, actor, "", plan, boardMove, h.Placement, now)
 	if err != nil {
 		return WorkspaceStructureResult{}, err
 	}
@@ -204,7 +198,7 @@ func (h SetWorkspaceStructure) write(
 		return WorkspaceStructureResult{}, err
 	}
 	return WorkspaceStructureResult{
-		Workspace: next, Structure: after, Version: version + 1, BoardJob: job, LevelJob: levelJob,
+		Workspace: next, Structure: after, Version: version + 1, Job: job,
 	}, nil
 }
 
@@ -479,11 +473,7 @@ func (h SetWorkspaceStructure) invoke(
 	}
 	out := usecase.Output(workspaceStructureOutput(result.Structure, result.Workspace))
 	out["version"] = result.Version
-	job := result.BoardJob
-	if job.IsZero() {
-		job = result.LevelJob
-	}
-	boardJobOutput(out, job)
+	boardJobOutput(out, result.Job)
 	return out, nil
 }
 

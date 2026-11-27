@@ -85,11 +85,9 @@ type StructureResult struct {
 	Container  domain.Container
 	Structure  domain.EffectiveStructure
 	KeptByLock []domain.LockKey
-	// BoardJob is the job placing the boards whose level the write moved; zero where none
-	// was needed or the write placed them itself.
-	BoardJob shared.ID
-	// LevelJob is the job moving the entries of the levels the write left out, likewise.
-	LevelJob shared.ID
+	// Job is the job placing the boards whose level the write moved, or moving the entries of the
+	// levels it left out and then placing those boards; zero where the write did it all itself.
+	Job shared.ID
 }
 
 // clippedByLevels names the settings whose value in force differs from what the layers say because
@@ -249,12 +247,8 @@ func (h SetContainerStructure) write(
 			Field: "flattened", Classification: audit.Open, From: 0, To: flattened,
 		})
 	}
-	levelJob, err := h.Apply.apply(ctx, actor, updated.ID, plan, now)
-	if err != nil {
-		return StructureResult{}, err
-	}
 	boardMove = plan.placeInline(boardMove, h.Placement)
-	job, err := h.Placement.settle(ctx, actor, updated.ID, boardMove, now)
+	job, err := h.Apply.settle(ctx, actor, updated.ID, plan, boardMove, h.Placement, now)
 	if err != nil {
 		return StructureResult{}, err
 	}
@@ -265,7 +259,7 @@ func (h SetContainerStructure) write(
 		return StructureResult{}, err
 	}
 	return StructureResult{
-		Container: updated, Structure: after, KeptByLock: kept, BoardJob: job, LevelJob: levelJob,
+		Container: updated, Structure: after, KeptByLock: kept, Job: job,
 	}, nil
 }
 
@@ -642,11 +636,7 @@ func structureResultOutput(result StructureResult) usecase.Output {
 		clipped = append(clipped, string(setting))
 	}
 	out["clipped_by_levels"] = clipped
-	job := result.BoardJob
-	if job.IsZero() {
-		job = result.LevelJob
-	}
-	boardJobOutput(out, job)
+	boardJobOutput(out, result.Job)
 	return out
 }
 
