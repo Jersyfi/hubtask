@@ -689,6 +689,15 @@ Premises of the concept or specification the code proved false, and how the buil
     `board_level_change` at 159.3, 150.5 and 158.5 ms P95 (the section in
     `docs/evidence/levels-1000000-2026-11-27.md`); the budget stays < 300 ms. *Move to* (L-8)
     takes the same bound. The harness reads the bound from the constant.
+105. *The board index test seeds its own board*: `TestTheBoardStatementsReadTheBoardLevelIndexes`
+    failed alone - on a near-empty table the planner took `work_item_number_idx` for the
+    statements - and passed in the suite only on what the tests before had written. It now seeds two
+    workspaces of 4 000 tasks each over five levels, four columns and three statuses, runs
+    `ANALYZE work_item, bucket`, plans as the application's role and fails on a whole scan of
+    `work_item` or a plan without a board-level index or `wi_status_idx`. Found doing so: under
+    row-level security `coalesce(level, '') = $n` is not an index condition (a COALESCE counts as
+    leaky, so it waits behind the tenant policy); each plan reads its index by tenant, collection
+    and, where given, status or column, and filters the level. Open, for the steering session.
 
 ## Reviews
 
