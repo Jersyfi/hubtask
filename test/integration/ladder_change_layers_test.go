@@ -156,3 +156,10 @@ func TestAWorkspacesLadderChangeHidesOrMovesARemovedLevelsEntries(t *testing.T) 
 	ctx := context.Background()
 	ladderChangeAtLayer(ctx, t, seedLayerLadderFixture(ctx, t), "/tenant/structure")
 }
+
+// UC-WRK-47 check 6 at a hub: its ladder reaches the collection that follows it.
+func TestAHubsLadderChangeHidesOrMovesARemovedLevelsEntries(t *testing.T) {
+	ctx := context.Background()
+	f := seedLayerLadderFixture(ctx, t)
+	ladderChangeAtLayer(ctx, t, f, "/containers/"+f.hub.String()+"/structure")
+}
