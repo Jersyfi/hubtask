@@ -189,6 +189,12 @@ func (h Hierarchy) RankHolds(level, partOf string, parts []string) error {
 	return work.RankHolds(level, partOf, parts, h.rankOrder())
 }
 
+// PartOfAllowed decides whether parent may become child's parent in another place against the
+// workspace's rank (D-10); chain and ended are the walk upwards from parent.
+func (h Hierarchy) PartOfAllowed(child, parent work.WorkItem, chain []shared.ID, ended bool) error {
+	return work.PartOfAllowed(child, parent, h.rankOrder(), chain, ended)
+}
+
 // notOffered refuses a level the ladder leaves out: items.level_unknown where the workspace holds
 // no such level at all, items.level_not_offered where it does but this place does not use it.
 func (h Hierarchy) notOffered(level string) error {

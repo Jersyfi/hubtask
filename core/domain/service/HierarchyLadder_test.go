@@ -190,3 +190,42 @@ func TestAChangeOfLevelHoldsTheLadderAndTheRank(t *testing.T) {
 		})
 	}
 }
+
+// D-10 on the workspace's rank: an epic may hold a story of another collection, a story no epic,
+// and the rank of a place without levels of its own is the system levels'.
+func TestAParentInAnotherPlaceRanksOnTheWorkspacesRank(t *testing.T) {
+	collection := shared.MustParseID("0192f000-0000-7000-8000-000000000301")
+	other := shared.MustParseID("0192f000-0000-7000-8000-000000000302")
+	epic := *on("000000000311", work.ItemTask, "epic", 1)
+	epic.CollectionID = other
+	story := *on("000000000312", work.ItemTask, "", 1)
+	story.CollectionID = collection
+	cases := []struct {
+		name          string
+		h             Hierarchy
+		child, parent work.WorkItem
+		want          string
+	}{
+		{"an epic holds a story", agileLadder(t), story, epic, ""},
+		{"a story holds no epic", agileLadder(t), epic, story, "links.part_of_level"},
+		{"two tasks on the system levels", hierarchyOf(t, systemProfiles()), story, func() work.WorkItem {
+			task := *on("000000000313", work.ItemTask, "", 1)
+			task.CollectionID = other
+			return task
+		}(), "links.part_of_level"},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			err := c.h.PartOfAllowed(c.child, c.parent, []shared.ID{c.parent.ID}, true)
+			if c.want == "" {
+				if err != nil {
+					t.Fatalf("refused: %v", err)
+				}
+				return
+			}
+			if got := shared.AsError(err); got == nil || got.DetailCode != c.want {
+				t.Fatalf("answered %v, want %s", err, c.want)
+			}
+		})
+	}
+}
