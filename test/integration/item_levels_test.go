@@ -175,3 +175,50 @@ func TestPartLevelsAnswerOnlyTheCallersEntries(t *testing.T) {
 		t.Fatalf("B's own: %v", err)
 	}
 }
+
+// The repository test and the cross-tenant negative test for ShapesIn: each entry comes back with
+// its level, empty for its shape's system level, and its path and type; tenant A, naming B's
+// collection, reads none.
+func TestEntryShapesCarryTheirLevelAndStayInTheirTenant(t *testing.T) {
+	ctx := context.Background()
+	collectionB := collectionFor(ctx, t, tenantB, authorB)
+	own := ownLevelIn(ctx, t, tenantB)
+	story := taskIn(tenantB, authorB, collectionB, freshID(t), "Story", "a0")
+	story.Level = own
+	plain := taskIn(tenantB, authorB, collectionB, freshID(t), "Plain", "a1")
+	if err := write(ctx, t, tenantB, func(ctx context.Context) error {
+		for _, item := range []work.WorkItem{story, plain} {
+			if _, err := itemRepo().Insert(ctx, item); err != nil {
+				return err
+			}
+		}
+		return nil
+	}); err != nil {
+		t.Fatalf("writing B's entries: %v", err)
+	}
+
+	shapesAs := func(tenant shared.ID) map[shared.ID]string {
+		t.Helper()
+		levels := map[shared.ID]string{}
+		if err := read(ctx, t, tenant, func(ctx context.Context) error {
+			shapes, err := itemRepo().ShapesIn(ctx, []shared.ID{collectionB}, 10)
+			for _, shape := range shapes {
+				if shape.Type != work.ItemTask || shape.Path == "" {
+					t.Errorf("shape %+v", shape)
+				}
+				levels[shape.ID] = shape.Level
+			}
+			return err
+		}); err != nil {
+			t.Fatalf("reading the shapes: %v", err)
+		}
+		return levels
+	}
+	got := shapesAs(tenantB)
+	if len(got) != 2 || got[story.ID] != own || got[plain.ID] != "" {
+		t.Errorf("B's shapes carry the levels %v, want %s on the story and none on the plain task", got, own)
+	}
+	if stolen := shapesAs(tenantA); len(stolen) != 0 {
+		t.Errorf("tenant A read B's shapes: %v", stolen)
+	}
+}

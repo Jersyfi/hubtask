@@ -556,11 +556,13 @@ type EntriesBelow struct {
 }
 
 // EntryShape is one live entry as a preview of a structure change counts it: where it sits, its
-// type, and the capabilities it holds a value for - never a value.
+// type and level (empty for the shape's system level), and the capabilities it holds a value
+// for - never a value.
 type EntryShape struct {
 	ID           shared.ID
 	CollectionID shared.ID
 	Type         work.ItemType
+	Level        string
 	Path         string
 	Holds        []work.Capability
 }

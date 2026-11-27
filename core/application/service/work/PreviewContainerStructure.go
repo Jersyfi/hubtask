@@ -194,7 +194,7 @@ func entryShapesByCollection(shapes []repository.EntryShape) map[shared.ID][]dom
 			}
 		}
 		grouped[shape.CollectionID] = append(grouped[shape.CollectionID], domain.EntryShape{
-			Type: shape.Type, Ancestors: ancestors, Holds: shape.Holds,
+			Type: shape.Type, Level: shape.Level, Ancestors: ancestors, Holds: shape.Holds,
 		})
 	}
 	return grouped

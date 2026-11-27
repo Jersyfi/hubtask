@@ -316,7 +316,8 @@ func (r ItemRepository) ShapesIn(
 		}
 		slices.Sort(holds)
 		shapes = append(shapes, repository.EntryShape{
-			ID: id, CollectionID: collectionID, Type: work.ItemType(row.Type), Path: row.Path, Holds: holds,
+			ID: id, CollectionID: collectionID, Type: work.ItemType(row.Type), Level: row.Level,
+			Path: row.Path, Holds: holds,
 		})
 	}
 	return shapes, nil

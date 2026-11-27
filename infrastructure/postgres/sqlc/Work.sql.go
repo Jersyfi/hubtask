@@ -248,7 +248,7 @@ func (q *Queries) ClaimOverdueItems(ctx context.Context, arg ClaimOverdueItemsPa
 
 const collectionEntryShapes = `-- name: CollectionEntryShapes :many
 SELECT
-  wi.id, wi.collection_id, wi.type, wi.path,
+  wi.id, wi.collection_id, wi.type, coalesce(wi.level, '')::text AS level, wi.path,
   (wi.due_at IS NOT NULL OR wi.start_at IS NOT NULL)::boolean AS has_due_date,
   (wi.assignee_id IS NOT NULL)::boolean AS has_assignment,
   (wi.bucket_id IS NOT NULL)::boolean AS has_bucket,
@@ -279,6 +279,7 @@ type CollectionEntryShapesRow struct {
 	ID              pgtype.UUID
 	CollectionID    pgtype.UUID
 	Type            ItemType
+	Level           string
 	Path            string
 	HasDueDate      bool
 	HasAssignment   bool
@@ -296,8 +297,9 @@ type CollectionEntryShapesRow struct {
 }
 
 // What a preview of a structure change counts (UC-WRK-24 check 2): every live entry of the
-// collections, its type and path, and whether it holds a value of each capability - never the
-// value. Bounded by the caller; ordered so that a bound cuts the same entries every time.
+// collections, its type, level (empty for its shape's system level) and path, and whether it
+// holds a value of each capability - never the value. Bounded by the caller; ordered so that a
+// bound cuts the same entries every time.
 func (q *Queries) CollectionEntryShapes(ctx context.Context, arg CollectionEntryShapesParams) ([]CollectionEntryShapesRow, error) {
 	rows, err := q.db.Query(ctx, collectionEntryShapes, arg.CollectionIds, arg.MaxRows)
 	if err != nil {
@@ -311,6 +313,7 @@ func (q *Queries) CollectionEntryShapes(ctx context.Context, arg CollectionEntry
 			&i.ID,
 			&i.CollectionID,
 			&i.Type,
+			&i.Level,
 			&i.Path,
 			&i.HasDueDate,
 			&i.HasAssignment,
