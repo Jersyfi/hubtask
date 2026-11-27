@@ -1027,7 +1027,7 @@ GROUP BY 1, 2;
 WITH moved AS (
   SELECT wi.id, wi.type, wi.parent_id, wi.part_of_id FROM work_item wi
   WHERE wi.tenant_id = current_tenant_id() AND wi.collection_id = sqlc.arg('collection_id')::uuid
-    AND wi.type = sqlc.arg('shape')::item_type AND coalesce(wi.level, '') = sqlc.arg('from_level')::text
+    AND wi.type = sqlc.arg('shape')::item_type AND CASE WHEN wi.level IS NULL THEN '' ELSE wi.level END = sqlc.arg('from_level')::text
     AND wi.deleted_at IS NULL
 )
 SELECT 'CHILD'::text AS kind, c.type, coalesce(c.level, '')::text AS level
@@ -1053,7 +1053,8 @@ WITH RECURSIVE landing AS (
   SELECT wi.id, wi.parent_id, coalesce(wi.level, '') = ANY(sqlc.arg('moving')::text[]) AS moved
   FROM work_item wi
   WHERE wi.tenant_id = current_tenant_id() AND wi.collection_id = sqlc.arg('collection_id')::uuid
-    AND wi.type = sqlc.arg('shape')::item_type AND coalesce(wi.level, '') = ANY(sqlc.arg('landing')::text[])
+    AND wi.type = sqlc.arg('shape')::item_type
+    AND CASE WHEN wi.level IS NULL THEN '' ELSE wi.level END = ANY(sqlc.arg('landing')::text[])
     AND wi.deleted_at IS NULL
 ), run (id, length, moved) AS (
   SELECT l.id, 1, l.moved FROM landing l
@@ -1068,16 +1069,17 @@ SELECT coalesce(max(length) FILTER (WHERE moved), 0)::int AS run FROM run;
 -- Move to of L-8, one batch: at most batch_size live entries of one level in one collection take
 -- another level of their shape (null is the shape's system level). What a batch moved no longer
 -- matches, so the next batch - or one retried after a failure - takes up where the last committed
--- one ended. Trashed entries keep their level and come back hidden.
+-- one ended. Trashed entries keep their level and come back hidden. The level is a CASE, as
+-- wi_by_level_idx keys it: a COALESCE is no index condition under row-level security.
 UPDATE work_item SET level = sqlc.narg('to_level')::text, version = version + 1,
   updated_at = sqlc.arg('updated_at')::timestamptz
 WHERE tenant_id = current_tenant_id() AND collection_id = sqlc.arg('collection_id')::uuid
-  AND type = sqlc.arg('shape')::item_type AND coalesce(level, '') = sqlc.arg('from_level')::text
+  AND type = sqlc.arg('shape')::item_type AND CASE WHEN level IS NULL THEN '' ELSE level END = sqlc.arg('from_level')::text
   AND deleted_at IS NULL
   AND id IN (
     SELECT id FROM work_item
     WHERE tenant_id = current_tenant_id() AND collection_id = sqlc.arg('collection_id')::uuid
-      AND type = sqlc.arg('shape')::item_type AND coalesce(level, '') = sqlc.arg('from_level')::text
+      AND type = sqlc.arg('shape')::item_type AND CASE WHEN level IS NULL THEN '' ELSE level END = sqlc.arg('from_level')::text
       AND deleted_at IS NULL
     ORDER BY id LIMIT sqlc.arg('batch_size')::int
   )

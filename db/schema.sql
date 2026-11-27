@@ -1393,7 +1393,7 @@ ALTER TABLE work_item ADD CONSTRAINT work_item_part_of_fkey
 CREATE INDEX wi_part_of_idx ON work_item (tenant_id, part_of_id) WHERE part_of_id IS NOT NULL;
 CREATE INDEX wi_level_key_idx ON work_item (tenant_id, level) WHERE level IS NOT NULL;
 CREATE INDEX wi_by_level_idx
-  ON work_item (tenant_id, collection_id, type, (coalesce(level, '')), order_key COLLATE "C", id)
+  ON work_item (tenant_id, collection_id, type, (CASE WHEN level IS NULL THEN '' ELSE level END), order_key COLLATE "C", id)
   WHERE deleted_at IS NULL;
 -- The board's level, trashed entries included: the board statements move and count them too
 -- (migration 0458). A CASE, not a COALESCE, so the level is an index condition under RLS.

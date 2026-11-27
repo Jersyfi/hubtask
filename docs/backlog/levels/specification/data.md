@@ -332,7 +332,7 @@ indexes are built only if the measurement of stage S2 shows the read over its bu
 | Index | Definition | Serves |
 |---|---|---|
 | `wi_level_key_idx` | `(tenant_id, level) WHERE level IS NOT NULL` | the reference check when a level row is deleted; `LevelInUse`; `LevelOfHubInCollection` (as `EntryTypeOfHubInCollection`, `EntryType.sql:81-100`) |
-| `wi_by_level_idx` | `(tenant_id, collection_id, type, (coalesce(level, '')), order_key COLLATE "C", id) WHERE deleted_at IS NULL` | a view listing one level in manual order (keyset over `order_key, id`, `api-guidelines.md` §4); the counts per level of the ladder previews |
+| `wi_by_level_idx` | `(tenant_id, collection_id, type, (CASE WHEN level IS NULL THEN '' ELSE level END), order_key COLLATE "C", id) WHERE deleted_at IS NULL` | a view listing one level in manual order (keyset over `order_key, id`, `api-guidelines.md` §4); the counts per level of the ladder previews |
 | `wi_board_on_level_bucket_idx` | `(tenant_id, collection_id, (CASE WHEN level IS NULL THEN '' ELSE level END), bucket_id, order_key COLLATE "C", id) WHERE type = 'TASK'` (0458, in place of 0453's `wi_board_level_bucket_idx` partial on `deleted_at IS NULL`) | the board's columns on its level, children of the same level included (L-6); the six board statements, which move and count trashed entries too |
 | `wi_board_on_level_status_idx` | as above with `status` in place of `bucket_id` | the board by status under a workflow |
 | `wi_part_of_idx` | `(tenant_id, part_of_id) WHERE part_of_id IS NOT NULL` | the parts of a parent; progress; the index `ON DELETE SET NULL` needs |
@@ -346,10 +346,14 @@ Measured first, built only on need: a covering progress index
 The names avoid the prefix `wi_level_` for the new meaning: `wi_level_order_idx` already means
 "one rung of the tree" (`schema.sql:1352-1356`).
 
-`coalesce(level, '')` is immutable and indexable. `lower(type::text)`, which `Builder.go:200-202`
-uses for `entry_type`, goes through the enum's text output and is not used in an index. The use
-case turns a level key into the pair (shape, stored key or `''`) before the statement is built; the
-compiler emits `wi.type = $s AND coalesce(wi.level, '') = $k`, which matches the index exactly.
+The level is keyed as `CASE WHEN level IS NULL THEN '' ELSE level END`, immutable and indexable. Not as
+`coalesce(level, '')`: under row-level security PostgreSQL counts a COALESCE as leaky and filters it
+behind the tenant policy, so it is never an index condition (`known-traps.md`, "A COALESCE under
+row-level security"). `lower(type::text)`, which `Builder.go:200-202` uses for `entry_type`, goes
+through the enum's text output and is not used in an index. The use case turns a level key into the
+pair (shape, stored key or `''`) before the statement is built; the compiler emits
+`wi.type = $s AND CASE WHEN wi.level IS NULL THEN '' ELSE wi.level END = $k`, which matches the
+index exactly.
 
 ## 6. Backfills
 
@@ -542,7 +546,7 @@ does not import `fmt`; every value is a parameter; `FuzzCompile` proves it
   fragment
   `coalesce(wi.level, CASE wi.type WHEN 'TASK' THEN 'task' WHEN 'WORK_PACKAGE' THEN 'work_package' ELSE 'activity' END)`.
   For a filter, the use case resolves each key against the reader's workspace's levels into
-  (shape, stored key or `''`); the compiler emits `(wi.type = $n AND coalesce(wi.level, '') = $m)`,
+  (shape, stored key or `''`); the compiler emits `(wi.type = $n AND CASE WHEN wi.level IS NULL THEN '' ELSE wi.level END = $m)`,
   which matches `wi_by_level_idx`. A key no level has compiles to `false`: it matches nothing
   (concept §5).
 - `ancestor.<key>` is recognised by the shape `ancestor\.[a-z][a-z0-9_]{0,49}`; the key is bound,
@@ -569,7 +573,7 @@ All run through the transaction wrapper that sets `app.tenant_id` (rule 3).
 | `LevelOfHubInCollection`, `LevelOfHubUnder` | as `EntryType.sql:81-100` with `level` | `wi_level_key_idx`, `level_key_uq` |
 | `SetWorkItemLevel` | `UPDATE work_item SET level = $l, updated_at = $now, version = version + 1 WHERE id = $id AND version = $v RETURNING …` | PK |
 | `CountLevelInCollection` | `SELECT type, coalesce(level,''), count(*), count(*) FILTER (WHERE EXISTS child) … GROUP BY 1,2` over one collection | `wi_by_level_idx`; plan read with `HUBTASK_LOAD_EXPLAIN=1` in S1 |
-| `MoveLevelEntries` | `UPDATE … SET level = $to, version = version + 1 WHERE tenant_id = current_tenant_id() AND collection_id = $c AND type = $s AND coalesce(level,'') = $from AND id IN (SELECT id … ORDER BY id LIMIT 500) RETURNING id, version` | `wi_by_level_idx`; batches of 500, each its own transaction, change records per batch |
+| `MoveLevelEntries` | `UPDATE … SET level = $to, version = version + 1 WHERE tenant_id = current_tenant_id() AND collection_id = $c AND type = $s AND CASE WHEN level IS NULL THEN '' ELSE level END = $from AND id IN (SELECT id … ORDER BY id LIMIT 500) RETURNING id, version` | `wi_by_level_idx`; batches of 500, each its own transaction, change records per batch |
 | The six board statements of `Structure.sql:382-459` | `wi.type = 'TASK' AND wi.parent_id IS NULL` becomes `wi.type = 'TASK' AND CASE WHEN wi.level IS NULL THEN '' ELSE wi.level END = $board_level` | `wi_board_on_level_bucket_idx` / `_status_idx`, the level in the index condition |
 | `ClearBoardColumns` | `UPDATE … SET bucket_id = NULL … WHERE collection_id = $c AND type = 'TASK' AND CASE WHEN level IS NULL THEN '' ELSE level END <> $board_level AND bucket_id IS NOT NULL … LIMIT 500 RETURNING id, version, the column left`, batched; what a batch moved drops out of the predicate, so the next batch and a retried one start where the last committed one ended. `PlaceByStatusBatch` and `PlaceUnplacedBatch` are the two placements bounded the same way | `wi_board_on_level_bucket_idx` |
 | `ChildProgress` | `SELECT parent_id, count(*), count(*) FILTER (WHERE is_completed) FROM work_item WHERE tenant_id = current_tenant_id() AND parent_id = ANY($ids) AND deleted_at IS NULL AND archived_at IS NULL [AND id = ANY($readable)] GROUP BY 1` | `wi_parent_idx`; ≤ 200 ids |
@@ -590,7 +594,7 @@ All run through the transaction wrapper that sets `app.tenant_id` (rule 3).
 |---|---|---|
 | `level` | the constant fragment of §8.1 | `columns` with the ladder's levels bound as known values (≤ 8); `wi_by_level_idx` reads one ordered page per level |
 | `parent` | `coalesce(wi.parent_id, wi.part_of_id)` | `numbered`; `skipped` through `wi_level_order_idx` for a tree parent alone. Bounded by `MaxGroups` |
-| `ancestor.<key>` | the nearest ancestor on that level (decided: with a nesting level, the nearest decides) | two phases: (1) the ancestors `A` = the entries on that level in the scope (`wi_by_level_idx`), bounded by `MaxGroups`; (2) one `LATERAL` page per ancestor over its subtree (the `path` range of `DescendantFigures`), `ORDER BY order_key, id LIMIT probe`, the nearest ancestor chosen by the longest path prefix; *Without <level>* = rows with **no ancestor on that level at all** (decided), not rows outside this page's `A`: `NOT EXISTS (SELECT 1 FROM work_item a WHERE a.tenant_id = current_tenant_id() AND a.id = ANY(work_item_path_ids(wi.path)) AND a.id <> wi.id AND a.type = $s AND coalesce(a.level, '') = $k AND a.deleted_at IS NULL)`, the level's predicate that of `wi_by_level_idx`, the plan read in S2; for a part, the same probe over its parent's path. A part follows its `part_of_id` one hop: its ancestor is the parent's ancestor on that level, or the parent itself when the parent is on it |
+| `ancestor.<key>` | the nearest ancestor on that level (decided: with a nesting level, the nearest decides) | two phases: (1) the ancestors `A` = the entries on that level in the scope (`wi_by_level_idx`), bounded by `MaxGroups`; (2) one `LATERAL` page per ancestor over its subtree (the `path` range of `DescendantFigures`), `ORDER BY order_key, id LIMIT probe`, the nearest ancestor chosen by the longest path prefix; *Without <level>* = rows with **no ancestor on that level at all** (decided), not rows outside this page's `A`: `NOT EXISTS (SELECT 1 FROM work_item a WHERE a.tenant_id = current_tenant_id() AND a.id = ANY(work_item_path_ids(wi.path)) AND a.id <> wi.id AND a.type = $s AND CASE WHEN a.level IS NULL THEN '' ELSE a.level END = $k AND a.deleted_at IS NULL)`, the level's predicate that of `wi_by_level_idx`, the plan read in S2; for a part, the same probe over its parent's path. A part follows its `part_of_id` one hop: its ancestor is the parent's ancestor on that level, or the parent itself when the parent is on it |
 | `labels` | multi-valued | `columns` over the collection's labels bound by the use case: each branch `wi.id IN (SELECT item_id FROM item_label WHERE tenant_id = current_tenant_id() AND label_id = $l)`, ordered and limited; *No label* is `NOT EXISTS`. A hub scope groups by label id. `Groups` today assumes one value per row (window `PARTITION BY`), so this is a new strategy |
 | due buckets | `CASE WHEN due_at IS NULL THEN 'NONE' WHEN due_at < $today AND NOT is_completed THEN 'OVERDUE' WHEN due_at < $tomorrow THEN 'TODAY' WHEN due_at < $week_end THEN 'THIS_WEEK' ELSE 'LATER' END`, the moments bound as parameters in the reader's zone | `columns` with five known values, each a `due_at` range; `wi_due_idx` or `wi_query_order_idx` |
 | `SELECT`, `MULTI_SELECT` fields | `entry_field_value.text` | as `custom_fields.<key>` today; `MULTI_SELECT` as labels; `efv_text_idx` |

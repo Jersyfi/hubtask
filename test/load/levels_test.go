@@ -415,7 +415,7 @@ func levelsStatements(large, board levelsPlace) []levelsStatement {
 			  SELECT wi.id, wi.parent_id, coalesce(wi.level, '') = ANY(ARRAY['story']::text[]) AS moved
 			  FROM work_item wi
 			  WHERE wi.tenant_id = current_tenant_id() AND wi.collection_id = '` + large.collection + `'
-			    AND wi.type = 'TASK' AND coalesce(wi.level, '') = ANY(ARRAY['epic','story']::text[]) AND wi.deleted_at IS NULL
+			    AND wi.type = 'TASK' AND CASE WHEN wi.level IS NULL THEN '' ELSE wi.level END = ANY(ARRAY['epic','story']::text[]) AND wi.deleted_at IS NULL
 			), run (id, length, moved) AS (
 			  SELECT l.id, 1, l.moved FROM landing l WHERE NOT EXISTS (SELECT 1 FROM landing p WHERE p.id = l.parent_id)
 			  UNION ALL
@@ -425,9 +425,9 @@ func levelsStatements(large, board levelsPlace) []levelsStatement {
 		{name: "move_level_batch", tenant: large.tenant, callers: levelsWriters, sql: `
 			UPDATE work_item SET level = 'epic', version = version + 1, updated_at = now()
 			WHERE tenant_id = current_tenant_id() AND collection_id = '` + large.collection + `' AND type = 'TASK'
-			  AND coalesce(level, '') = 'story' AND deleted_at IS NULL
+			  AND CASE WHEN level IS NULL THEN '' ELSE level END = 'story' AND deleted_at IS NULL
 			  AND id IN (SELECT id FROM work_item WHERE tenant_id = current_tenant_id()
-			    AND collection_id = '` + large.collection + `' AND type = 'TASK' AND coalesce(level, '') = 'story'
+			    AND collection_id = '` + large.collection + `' AND type = 'TASK' AND CASE WHEN level IS NULL THEN '' ELSE level END = 'story'
 			    AND deleted_at IS NULL ORDER BY id LIMIT 500)
 			RETURNING id, version`},
 	}

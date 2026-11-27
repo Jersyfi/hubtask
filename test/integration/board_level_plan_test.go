@@ -39,46 +39,111 @@ func TestTheBoardStatementsReadTheBoardLevelIndexes(t *testing.T) {
 		"clearBoardColumnsBatch", "placeBoardLevelByStatusBatch", "placeUnplacedBoardLevelBatch",
 	} {
 		t.Run(name, func(t *testing.T) {
-			found := regexp.MustCompile("(?s)const " + name + " = `(.*?)`").FindSubmatch(generated)
-			if found == nil {
-				t.Fatalf("no statement %s", name)
-			}
-			tx, err := pool.Begin(ctx)
-			if err != nil {
-				t.Fatal(err)
-			}
-			defer func() { _ = tx.Rollback(ctx) }()
-			if _, err := tx.Exec(ctx, `SET LOCAL enable_seqscan = off`); err != nil {
-				t.Fatal(err)
-			}
-			if _, err := tx.Exec(ctx, `SELECT set_config('app.tenant_id', $1, true)`, tenant.String()); err != nil {
-				t.Fatal(err)
-			}
-			results, err := tx.Conn().PgConn().Exec(ctx, "EXPLAIN (GENERIC_PLAN) "+string(found[1])).ReadAll()
-			if err != nil {
-				t.Fatalf("planning: %v", err)
-			}
-			var plan strings.Builder
-			for _, result := range results {
-				for _, row := range result.Rows {
-					plan.Write(row[0])
-					plan.WriteString("\n")
-				}
-			}
+			plan := genericPlan(ctx, t, pool, tenant, generated, name)
 			// With sequential scans off a scan of work_item remains only where no index can serve
 			// the statement. A small table such as bucket may be scanned whole.
-			if strings.Contains(plan.String(), "Seq Scan on work_item") {
-				t.Errorf("%s scans work_item whole:\n%s", name, plan.String())
+			if strings.Contains(plan, "Seq Scan on work_item") {
+				t.Errorf("%s scans work_item whole:\n%s", name, plan)
 			}
 			reads := boardLevelRead
 			if name == "clearBoardColumnsBatch" {
 				reads = boardLevelScan
 			}
-			if !reads.MatchString(plan.String()) {
-				t.Errorf("%s reads no board-level index by its level:\n%s", name, plan.String())
+			if !reads.MatchString(plan) {
+				t.Errorf("%s reads no board-level index by its level:\n%s", name, plan)
 			}
 		})
 	}
+}
+
+// The statements of a level's Move to (L-8) against wi_by_level_idx: each, as sqlc sends it, is
+// planned as the application's role with sequential scans off and reads the index with the level
+// in the Index Cond, as the board statements do. The workspace holds nine more collections, so that
+// the collection narrows a scan as it does in a real workspace. LevelRunInCollection is not held to
+// it: its `= ANY` over an array of unknown length narrows nothing in a generic plan's estimate, so
+// the planner rightly reads the collection by its smallest index.
+func TestTheLevelStatementsReadTheLevelIndexByTheLevel(t *testing.T) {
+	ctx := context.Background()
+	generated, err := os.ReadFile("../../infrastructure/postgres/sqlc/Work.sql.go")
+	if err != nil {
+		t.Fatalf("reading the generated statements: %v", err)
+	}
+	tenant := seedBoardOnLevels(ctx, t)
+	seedOtherCollections(ctx, t, tenant, 9)
+	pool := appPool(ctx, t)
+	read := regexp.MustCompile(`(?m)(Index Scan using|Index Only Scan using|Bitmap Index Scan on) ` +
+		`wi_by_level_idx.*\n\s+Index Cond: .*\blevel\b`)
+	for _, name := range []string{"moveLevelEntries", "levelLinksInCollection"} {
+		t.Run(name, func(t *testing.T) {
+			plan := genericPlan(ctx, t, pool, tenant, generated, name)
+			if strings.Contains(plan, "Seq Scan on work_item") || !read.MatchString(plan) {
+				t.Errorf("%s reads wi_by_level_idx by no level:\n%s", name, plan)
+			}
+		})
+	}
+}
+
+// seedOtherCollections writes count more collections of 1 000 tasks each over the five levels into
+// the tenant's hub and analyses work_item.
+func seedOtherCollections(ctx context.Context, t *testing.T, tenant shared.ID, count int) {
+	t.Helper()
+	pool := adminPool(ctx, t)
+	for n := 0; n < count; n++ {
+		collection := freshID(t)
+		if _, err := pool.Exec(ctx, `
+			INSERT INTO container (id, tenant_id, type, parent_id, name, order_key, created_by)
+			SELECT $2, $1, 'COLLECTION', h.id, 'Other ' || $3::int, 'b' || $3::int, h.created_by
+			FROM container h WHERE h.tenant_id = $1 AND h.type = 'HUB'`,
+			tenant.String(), collection.String(), n); err != nil {
+			t.Fatalf("seeding a collection: %v", err)
+		}
+		if _, err := pool.Exec(ctx, `
+			INSERT INTO work_item (id, tenant_id, collection_id, type, path, depth, title, notes, order_key,
+			                       content_language, created_by, level)
+			SELECT e.id, $1, $2, 'TASK', '/' || e.id || '/', 1, 'Entry ' || e.g, '', 'a' || e.g, 'en', h.created_by,
+			       (ARRAY[NULL, 'epic', 'story', 'feature', 'bug'])[e.g % 5 + 1]
+			FROM (SELECT gen_random_uuid() AS id, g FROM generate_series(0, 999) g) e,
+			     container h WHERE h.tenant_id = $1 AND h.type = 'HUB'`,
+			tenant.String(), collection.String()); err != nil {
+			t.Fatalf("seeding a collection's entries: %v", err)
+		}
+	}
+	if _, err := pool.Exec(ctx, `ANALYZE work_item`); err != nil {
+		t.Fatalf("analysing: %v", err)
+	}
+}
+
+// genericPlan answers the generic plan of the generated statement name, planned as the application's
+// role in tenant with sequential scans off.
+func genericPlan(ctx context.Context, t *testing.T, pool *pgxpool.Pool, tenant shared.ID, generated []byte, name string) string {
+	t.Helper()
+	found := regexp.MustCompile("(?s)const " + name + " = `(.*?)`").FindSubmatch(generated)
+	if found == nil {
+		t.Fatalf("no statement %s", name)
+	}
+	tx, err := pool.Begin(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = tx.Rollback(ctx) }()
+	if _, err := tx.Exec(ctx, `SET LOCAL enable_seqscan = off`); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := tx.Exec(ctx, `SELECT set_config('app.tenant_id', $1, true)`, tenant.String()); err != nil {
+		t.Fatal(err)
+	}
+	results, err := tx.Conn().PgConn().Exec(ctx, "EXPLAIN (GENERIC_PLAN) "+string(found[1])).ReadAll()
+	if err != nil {
+		t.Fatalf("planning: %v", err)
+	}
+	var plan strings.Builder
+	for _, result := range results {
+		for _, row := range result.Rows {
+			plan.Write(row[0])
+			plan.WriteString("\n")
+		}
+	}
+	return plan.String()
 }
 
 // boardLevelRead is a scan of a board-level index whose Index Cond, the line after it, holds the

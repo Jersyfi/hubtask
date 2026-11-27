@@ -1709,7 +1709,7 @@ const levelLinksInCollection = `-- name: LevelLinksInCollection :many
 WITH moved AS (
   SELECT wi.id, wi.type, wi.parent_id, wi.part_of_id FROM work_item wi
   WHERE wi.tenant_id = current_tenant_id() AND wi.collection_id = $1::uuid
-    AND wi.type = $2::item_type AND coalesce(wi.level, '') = $3::text
+    AND wi.type = $2::item_type AND CASE WHEN wi.level IS NULL THEN '' ELSE wi.level END = $3::text
     AND wi.deleted_at IS NULL
 )
 SELECT 'CHILD'::text AS kind, c.type, coalesce(c.level, '')::text AS level
@@ -1768,7 +1768,8 @@ WITH RECURSIVE landing AS (
   SELECT wi.id, wi.parent_id, coalesce(wi.level, '') = ANY($1::text[]) AS moved
   FROM work_item wi
   WHERE wi.tenant_id = current_tenant_id() AND wi.collection_id = $2::uuid
-    AND wi.type = $3::item_type AND coalesce(wi.level, '') = ANY($4::text[])
+    AND wi.type = $3::item_type
+    AND CASE WHEN wi.level IS NULL THEN '' ELSE wi.level END = ANY($4::text[])
     AND wi.deleted_at IS NULL
 ), run (id, length, moved) AS (
   SELECT l.id, 1, l.moved FROM landing l
@@ -2688,12 +2689,12 @@ const moveLevelEntries = `-- name: MoveLevelEntries :many
 UPDATE work_item SET level = $1::text, version = version + 1,
   updated_at = $2::timestamptz
 WHERE tenant_id = current_tenant_id() AND collection_id = $3::uuid
-  AND type = $4::item_type AND coalesce(level, '') = $5::text
+  AND type = $4::item_type AND CASE WHEN level IS NULL THEN '' ELSE level END = $5::text
   AND deleted_at IS NULL
   AND id IN (
     SELECT id FROM work_item
     WHERE tenant_id = current_tenant_id() AND collection_id = $3::uuid
-      AND type = $4::item_type AND coalesce(level, '') = $5::text
+      AND type = $4::item_type AND CASE WHEN level IS NULL THEN '' ELSE level END = $5::text
       AND deleted_at IS NULL
     ORDER BY id LIMIT $6::int
   )
@@ -2717,7 +2718,8 @@ type MoveLevelEntriesRow struct {
 // Move to of L-8, one batch: at most batch_size live entries of one level in one collection take
 // another level of their shape (null is the shape's system level). What a batch moved no longer
 // matches, so the next batch - or one retried after a failure - takes up where the last committed
-// one ended. Trashed entries keep their level and come back hidden.
+// one ended. Trashed entries keep their level and come back hidden. The level is a CASE, as
+// wi_by_level_idx keys it: a COALESCE is no index condition under row-level security.
 func (q *Queries) MoveLevelEntries(ctx context.Context, arg MoveLevelEntriesParams) ([]MoveLevelEntriesRow, error) {
 	rows, err := q.db.Query(ctx, moveLevelEntries,
 		arg.ToLevel,

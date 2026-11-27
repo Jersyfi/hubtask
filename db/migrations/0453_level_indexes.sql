@@ -4,7 +4,9 @@
 --
 -- Built CONCURRENTLY without a transaction, so writes pass; a leftover invalid index from a killed
 -- run is dropped first. The names avoid the prefix wi_level_: wi_level_order_idx already means one
--- rung of the tree.
+-- rung of the tree. wi_by_level_idx keys the level as a CASE, not a COALESCE: under row-level
+-- security a COALESCE is filtered behind the tenant policy and never narrows the index
+-- (known-traps.md, "A COALESCE under row-level security").
 
 -- +goose NO TRANSACTION
 
@@ -34,7 +36,7 @@ CREATE INDEX CONCURRENTLY IF NOT EXISTS wi_level_key_idx
   ON work_item (tenant_id, level) WHERE level IS NOT NULL;
 
 CREATE INDEX CONCURRENTLY IF NOT EXISTS wi_by_level_idx
-  ON work_item (tenant_id, collection_id, type, (coalesce(level, '')), order_key COLLATE "C", id)
+  ON work_item (tenant_id, collection_id, type, (CASE WHEN level IS NULL THEN '' ELSE level END), order_key COLLATE "C", id)
   WHERE deleted_at IS NULL;
 
 CREATE INDEX CONCURRENTLY IF NOT EXISTS wi_board_level_bucket_idx
