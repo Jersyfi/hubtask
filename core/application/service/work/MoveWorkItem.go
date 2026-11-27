@@ -848,7 +848,7 @@ func (w PlacementWriter) moveOn(ctx context.Context, hierarchy service.Hierarchy
 		return service.Placement{}, err
 	}
 	plan.level = landed
-	if w.Levels == nil {
+	if w.Levels == nil || carriesUnchanged(plan, spot, landed, run) {
 		return spot, nil
 	}
 	below, err := w.Levels.SubtreeShape(ctx, item, landed)
@@ -868,6 +868,16 @@ func (w PlacementWriter) moveOn(ctx context.Context, hierarchy service.Hierarchy
 		}
 	}
 	return spot, nil
+}
+
+// carriesUnchanged reports a move that changes nothing Carries judges: the same collection's ladder,
+// the same level, no deeper, and either the same parent or one off the level, so no run of the
+// level above reaches the subtree. What stood there before still stands; a reorder reads no subtree.
+func carriesUnchanged(plan *placement, spot service.Placement, landed string, run int) bool {
+	item := plan.item
+	sameParent := (plan.parent == nil && item.ParentID.IsZero()) || (plan.parent != nil && plan.parent.ID == item.ParentID)
+	return plan.source.ID == plan.destination.ID && landed == item.EffectiveLevel() &&
+		spot.Depth <= item.Depth && (sameParent || run == 0)
 }
 
 func (w PlacementWriter) findItem(ctx context.Context, id shared.ID) (domain.WorkItem, error) {

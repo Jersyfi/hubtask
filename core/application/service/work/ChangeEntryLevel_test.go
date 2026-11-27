@@ -26,6 +26,8 @@ var (
 type itemLevels struct {
 	items *items
 	set   []domain.WorkItem
+	// shapesRead counts the walks below an entry.
+	shapesRead int
 }
 
 func (l *itemLevels) SetLevel(_ context.Context, item domain.WorkItem, expectedVersion int) error {
@@ -65,6 +67,7 @@ func (l *itemLevels) PartLevels(_ context.Context, id shared.ID) (string, []stri
 }
 
 func (l *itemLevels) SubtreeShape(_ context.Context, item domain.WorkItem, level string) (domain.Subtree, error) {
+	l.shapesRead++
 	var below []domain.WorkItem
 	for _, entry := range l.items.stored {
 		if entry.ID != item.ID && strings.HasPrefix(entry.Path, item.Path) {

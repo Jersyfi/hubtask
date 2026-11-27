@@ -118,3 +118,22 @@ func TestAMovedSubtreeKeepsItsNestingWithinTheRung(t *testing.T) {
 		t.Errorf("the phases under the task were refused: %v", err)
 	}
 }
+
+// A move that changes nothing the subtree is judged by - the same collection's ladder, the same
+// parent, the same level - does not walk below the entry: a reorder among its siblings reads no
+// subtree. Under another parent it does.
+func TestAReorderDoesNotReadTheSubtree(t *testing.T) {
+	h := newLevelHarness()
+	if err := h.move(MoveWorkItemCommand{ItemID: sourceTaskID, TargetCollectionID: collectionID, ParentGiven: true}); err != nil {
+		t.Fatalf("the reorder was refused: %v", err)
+	}
+	if h.levels.shapesRead != 0 {
+		t.Errorf("the reorder read the subtree %d times", h.levels.shapesRead)
+	}
+	if err := h.move(MoveWorkItemCommand{ItemID: sourceTaskID, TargetParentID: epicID, ParentGiven: true}); err != nil {
+		t.Fatalf("the move under the epic was refused: %v", err)
+	}
+	if h.levels.shapesRead != 1 {
+		t.Errorf("the move under another parent read the subtree %d times, want once", h.levels.shapesRead)
+	}
+}
