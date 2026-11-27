@@ -65982,7 +65982,7 @@
           },
           "entry_type": {
             "type": "string",
-            "description": "The key of the entry's type (`GET /entry-types`); its level's own - `task`, `work_package`, `activity` - where it has none of the workspace's.\n"
+            "description": "The key of the entry's type (`GET /entry-types`); where it has none of the workspace's, the system type of its shape - `task`, `work_package`, `activity` -, on a level of the workspace's own as well.\n"
           },
           "status": {
             "type": [
