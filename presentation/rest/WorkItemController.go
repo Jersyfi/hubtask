@@ -49,6 +49,9 @@ func workItemResponse(out usecase.Output) openapi.WorkItem {
 	if entryType := out.String("entry_type"); entryType != "" {
 		item.EntryType = &entryType
 	}
+	if level := out.String("level"); level != "" {
+		item.Level = &level
+	}
 	if status := out.String("status"); status != "" {
 		item.Status = &status
 	}
