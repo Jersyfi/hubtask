@@ -337,4 +337,11 @@ func TestAReaderSeesOnlyWhatTheyMayReadOfTheParentAndTheProgress(t *testing.T) {
 	if got := guest[epicID]; got != (domain.Progress{Done: 1, Total: 2}) {
 		t.Errorf("a guest of the entry reads %+v, want 1 of 2", got)
 	}
+
+	// A requester holds REQUEST without READ (service.IsRequester): their reach into the
+	// collection is refused, so progress fails closed instead of counting what they may not read.
+	h.authorizer.shares, h.authorizer.err = nil, shared.ErrForbidden.WithDetail("access.not_permitted")
+	if requester, err := h.reading.progressOf(ctx, actor(), []domain.WorkItem{h.items.stored[epicID]}); err == nil {
+		t.Errorf("a requester reads %+v", requester[epicID])
+	}
 }
