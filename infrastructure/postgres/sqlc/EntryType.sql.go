@@ -135,7 +135,7 @@ const insertEntryType = `-- name: InsertEntryType :exec
 INSERT INTO entry_type (
   id, tenant_id, key, level, system, name, icon, color_token, completable, workflow, record,
   schedulable, estimable, allowed_children, form, position, archived_at, created_at, updated_at, version,
-  description, translations, hub_id, copied_from
+  description, translations, hub_id, copied_from, level_key
 ) VALUES (
   $1, current_tenant_id(), $2, $3, $4,
   normalize($5::text, NFC), $6, $7,
@@ -143,7 +143,7 @@ INSERT INTO entry_type (
   $12, $13::text[], $14::jsonb, $15,
   $16, $17, $17, 1,
   normalize($18::text, NFC), $19::jsonb,
-  $20::uuid, $21::text
+  $20::uuid, $21::text, $22::text
 )
 `
 
@@ -169,6 +169,7 @@ type InsertEntryTypeParams struct {
 	Translations    []byte
 	HubID           pgtype.UUID
 	CopiedFrom      *string
+	LevelKey        *string
 }
 
 func (q *Queries) InsertEntryType(ctx context.Context, arg InsertEntryTypeParams) error {
@@ -194,6 +195,7 @@ func (q *Queries) InsertEntryType(ctx context.Context, arg InsertEntryTypeParams
 		arg.Translations,
 		arg.HubID,
 		arg.CopiedFrom,
+		arg.LevelKey,
 	)
 	return err
 }

@@ -74,6 +74,19 @@ type Registry struct {
 	// Visibility narrows the list to the hubs the caller may read. Nil lists the workspace's
 	// types alone, so a build without it never shows a private hub's words.
 	Visibility Visibility
+	// Levels holds a type's key apart from every level's and reads the level a type sits on. Nil
+	// refuses a type naming a level, and leaves a key a level holds to the level's own refusal.
+	Levels LevelKeys
+}
+
+// LevelKeys is what a type's create reads of the workspace's levels (contract §2, §3.2).
+type LevelKeys interface {
+	// LockVocabulary takes the lock every write of a level or a type takes before it checks a key.
+	LockVocabulary(ctx context.Context) error
+	// KeyTaken reports whether a level or a type of the workspace holds the key.
+	KeyTaken(ctx context.Context, key string) (bool, error)
+	// Find returns the level of a key, or ErrNotFound.
+	Find(ctx context.Context, key string) (domain.LevelDefinition, error)
 }
 
 // HubFinder reads a container.
@@ -251,6 +264,10 @@ func EntryTypeOutput(t domain.EntryType) usecase.Output {
 	if t.CopiedFrom != "" {
 		out["copied_from"] = t.CopiedFrom
 	}
+	// Left out for a type of every level of its shape, so its configuration document stays as it was.
+	if t.LevelKey != "" {
+		out["level_key"] = t.LevelKey
+	}
 	if t.Name != "" {
 		out["name"] = t.Name
 	}
@@ -391,6 +408,8 @@ type CreateEntryTypeCommand struct {
 	Position        int
 	// HubID defines the type at that hub; zero is the whole workspace.
 	HubID shared.ID
+	// LevelKey names the level the type sits on alone; empty is every level of its shape.
+	LevelKey string
 }
 
 // CreateEntryType adds a type of the workspace's own (UC-FLW-01 check 1).
@@ -407,6 +426,7 @@ func (h CreateEntryType) Execute(ctx context.Context, actor appshared.ActorConte
 		Name: cmd.Name, Icon: cmd.Icon, ColorToken: cmd.ColorToken, Behaviours: cmd.Behaviours,
 		Description: cmd.Description, Translations: cmd.Translations, HubID: cmd.HubID,
 		AllowedChildren: cmd.AllowedChildren, Position: cmd.Position, Now: now, Text: h.Registry.Text,
+		LevelKey: cmd.LevelKey,
 	})
 	if err != nil {
 		return domain.EntryType{}, err
@@ -416,6 +436,9 @@ func (h CreateEntryType) Execute(ctx context.Context, actor appshared.ActorConte
 			if err := h.Registry.requireHub(ctx, cmd.HubID); err != nil {
 				return err
 			}
+		}
+		if err := h.Registry.requireLevelKeys(ctx, created); err != nil {
+			return err
 		}
 		read, err := h.Registry.Read(ctx)
 		if err != nil {
@@ -437,6 +460,46 @@ func (h CreateEntryType) Execute(ctx context.Context, actor appshared.ActorConte
 		return domain.EntryType{}, err
 	}
 	return created, nil
+}
+
+// requireLevelKeys holds a new type's key apart from every level's, under the vocabulary lock a
+// level's create takes too, and judges the level it names: one of the workspace's, or of the
+// type's own hub, of the type's shape. A key a level holds answers entry_types.key_taken even
+// where the caller cannot read the level's hub, as a type's key does (security-performance §3).
+func (r Registry) requireLevelKeys(ctx context.Context, t domain.EntryType) error {
+	if r.Levels == nil {
+		if t.LevelKey != "" {
+			return shared.ErrInternal.WithDetail("entry_types.levels_unwired")
+		}
+		return nil
+	}
+	if err := r.Levels.LockVocabulary(ctx); err != nil {
+		return err
+	}
+	taken, err := r.Levels.KeyTaken(ctx, t.Key)
+	if err != nil {
+		return err
+	}
+	if taken {
+		return shared.ErrConflict.WithDetail("entry_types.key_taken").WithParams(map[string]string{"key": t.Key})
+	}
+	if t.LevelKey == "" {
+		return nil
+	}
+	level, err := r.Levels.Find(ctx, t.LevelKey)
+	if errors.Is(err, shared.ErrNotFound) || (err == nil && !level.HubID.IsZero() && level.HubID != t.HubID) {
+		return shared.ErrValidation.WithDetail("levels.unknown").WithParams(map[string]string{"key": t.LevelKey}).
+			WithFields(shared.FieldError{Path: "/level_key", Code: "levels.unknown"})
+	}
+	if err != nil {
+		return err
+	}
+	if level.Shape != t.Level {
+		return shared.ErrValidation.WithDetail("entry_types.level_key_shape").
+			WithParams(map[string]string{"level": t.LevelKey}).
+			WithFields(shared.FieldError{Path: "/level_key", Code: "entry_types.level_key_shape"})
+	}
+	return nil
 }
 
 // requireChildren refuses allowed children that are not types of the level below.
@@ -484,6 +547,7 @@ func (h CreateEntryType) Descriptor() usecase.Descriptor {
 			{Name: "icon", Kind: usecase.KindString, Required: true, Description: "The name of an icon of the design system's set."},
 			{Name: "color_token", Kind: usecase.KindString, Required: true, Description: "One of the ten label colour tokens."},
 			{Name: "hub_id", Kind: usecase.KindID, Description: "Defines the type at this hub, offered only inside it; unset is the whole workspace."},
+			{Name: "level_key", Kind: usecase.KindString, Description: "The key of a level of the workspace's own, or of the hub's, of the type's shape; the type then sits on that level alone. Unset is every level of the shape."},
 		}, append(textFields(), behaviourFields()...)...),
 		Audit: usecase.AuditDeclaration{
 			Action: EntryTypeCreatedAction, TargetType: EntryTypeTarget, Severity: audit.SeverityInfo, Required: true,
@@ -521,6 +585,7 @@ func (h CreateEntryType) Descriptor() usecase.Descriptor {
 					Schedulable: schedulable, Estimable: in.Bool("estimable"),
 				},
 				AllowedChildren: children, Position: in.Int("position"), HubID: hub,
+				LevelKey: in.String("level_key"),
 			})
 			if err != nil {
 				return nil, err

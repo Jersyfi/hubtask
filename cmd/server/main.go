@@ -2070,7 +2070,7 @@ func run() error {
 	entryTypeRegistry := workflowservice.Registry{
 		Types: entryTypes, Authorizer: authorizer, Changes: changes, Audit: auditSink,
 		UnitOfWork: unitOfWork, Clock: clockadapter.System{}, IDs: ids, HLC: hybrid, Text: forms,
-		Hubs: containers, Visibility: authorizer,
+		Hubs: containers, Visibility: authorizer, Levels: postgres.NewLevelRepository(),
 	}
 	// The workspace's levels (UC-WRK-47), shared by their use cases.
 	levelRegistry := levelservice.Registry{

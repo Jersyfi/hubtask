@@ -18901,6 +18901,9 @@ type EntryType struct {
 	// Level Extensible; /meta/capabilities returns the valid values.
 	Level ItemType `json:"level"`
 
+	// LevelKey The level the type sits on; absent or null for a type usable on every level of `level`'s shape. Fixed after create.
+	LevelKey *string `json:"level_key,omitempty"`
+
 	// Name Null on a system type nobody named; a client shows its own word for the level.
 	Name     *string `json:"name"`
 	Position int     `json:"position"`
@@ -18967,11 +18970,14 @@ type EntryTypeCreate struct {
 	Key   string              `json:"key"`
 
 	// Level Extensible; /meta/capabilities returns the valid values.
-	Level       ItemType `json:"level"`
-	Name        string   `json:"name"`
-	Position    *int     `json:"position,omitempty"`
-	Record      *bool    `json:"record,omitempty"`
-	Schedulable *bool    `json:"schedulable,omitempty"`
+	Level ItemType `json:"level"`
+
+	// LevelKey The key of a level of the workspace's own, or of the hub's, whose shape is `level`; the type then sits on that level alone. Unset is every level of the shape. A level's key is never a type's key.
+	LevelKey    *string `json:"level_key,omitempty"`
+	Name        string  `json:"name"`
+	Position    *int    `json:"position,omitempty"`
+	Record      *bool   `json:"record,omitempty"`
+	Schedulable *bool   `json:"schedulable,omitempty"`
 
 	// Translations The type's name and description in further languages, by BCP 47 tag (`de`, `pt-BR`). A reader in a language named here reads its words; a member left empty, or a language not named, reads the default text. At most 20 languages.
 	Translations *EntryTypeTranslations `json:"translations,omitempty"`

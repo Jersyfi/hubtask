@@ -66,6 +66,9 @@ func (h CopyEntryTypeHere) Execute(ctx context.Context, actor appshared.ActorCon
 		if err := requireChildren(registry, copied); err != nil {
 			return err
 		}
+		if err := h.Registry.requireLevelKeys(ctx, copied); err != nil {
+			return err
+		}
 		if err := h.Registry.Types.Insert(ctx, copied); err != nil {
 			return err
 		}
