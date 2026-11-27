@@ -46,7 +46,7 @@ var readerKeys = map[string]string{
 	"by": FieldCreatedBy, "in": FieldCollection, "label": FieldLabels, "created": FieldCreatedAt,
 	"updated": FieldUpdatedAt, "due": FieldDueAt, "start": FieldStartAt, "done": FieldCompletedAt,
 	"title": FieldTitle, "text": FieldText, "note": FieldNotes, "linked": FieldLinkedTo,
-	"parent": FieldParentID, "desk.sla": FieldSLADue, "desk.standing": FieldSLAStanding,
+	"parent": FieldParentID, "parent.any": FieldParent, "desk.sla": FieldSLADue, "desk.standing": FieldSLAStanding,
 	"desk.satisfaction": FieldSatisfaction, "hub": FieldHub, "under": FieldUnder, "blocks": FieldBlocks,
 	"affects": FieldAffects, "plan.sprint": FieldSprint, "plan.release": FieldRelease, "plan.slip": FieldSlip,
 	"plan.critical": FieldCritical, "time.logged": FieldTimeLogged,

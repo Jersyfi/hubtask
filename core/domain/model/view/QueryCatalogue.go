@@ -45,6 +45,7 @@ func QueryKeys() []QueryKey {
 		{Key: "by", Field: FieldCreatedBy, Value: "person", Objects: entryObjects, Values: []string{"me", "my-groups"}, Examples: []string{"by: me"}},
 		{Key: "in", Field: FieldCollection, Value: "place", Objects: entryObjects, Examples: []string{"in: here"}},
 		{Key: "parent", Field: FieldParentID, Value: "relation", Objects: entryObjects, Values: []string{"none"}, Examples: []string{"parent: none"}},
+		{Key: "parent.any", Field: FieldParent, Value: "relation", Objects: entryObjects, Values: []string{"none"}, Examples: []string{"parent.any: none"}},
 		{Key: "linked", Field: FieldLinkedTo, Value: "relation", Objects: entryObjects},
 		{Key: "label", Field: FieldLabels, Value: "label", Objects: entryObjects, Examples: []string{"-label: intern"}},
 		{Key: "title", Field: FieldTitle, Value: "text", Objects: entryObjects, Examples: []string{"title: angebot", "title: =Angebot", "title: Ange*"}},

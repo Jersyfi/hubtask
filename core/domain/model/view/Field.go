@@ -89,8 +89,11 @@ const (
 	// FieldLevel is the key of the level the entry stands on (UC-WRK-47): a workspace's or a
 	// hub's own, or its shape's system level where it stands on none. The use case resolves each
 	// key into the shape and the stored key (Asked.Levels), so the statement binds both.
-	FieldLevel      = "level"
-	FieldParentID   = "parent_id"
+	FieldLevel    = "level"
+	FieldParentID = "parent_id"
+	// FieldParent is the entry's parent: the tree parent, else the parent in another place
+	// (UC-WRK-48) - `parent.any:`.
+	FieldParent     = "parent"
 	FieldCollection = "collection_id"
 	FieldBucketID   = "bucket_id"
 	// FieldStatus is the key of the entry's status in its workflow (UC-FLW-03); absent where no
@@ -252,6 +255,11 @@ var catalogue = []Field{
 		Name: FieldParentID, Kind: KindID,
 		Operators: []Operator{OpEq, OpNeq, OpIn, OpNotIn, OpIsNull},
 		Nullable:  true, Groupable: true,
+	},
+	{
+		Name: FieldParent, Kind: KindID,
+		Operators: []Operator{OpEq, OpIn, OpIsNull},
+		Nullable:  true,
 	},
 	{
 		Name: FieldCollection, Kind: KindID,

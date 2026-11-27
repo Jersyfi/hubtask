@@ -50,6 +50,9 @@ func FuzzCompile(f *testing.F) {
 		`{"field":"level","op":"NOT_IN","value":["$1",""]}`,
 		`{"op":"AND","nodes":[{"field":"level","op":"EQ","value":"story"},{"field":"title","op":"EQ","value":"x"}]}`,
 		`{"field":"notes","op":"IS_NULL"}`,
+		// The parent across places, both columns bound.
+		`{"field":"parent","op":"IN","value":["0190a4c2-7b1e-7000-8000-000000000001"]}`,
+		`{"field":"parent","op":"IS_NULL"}`,
 		`{"field":"blocked","op":"EQ","value":true}`,
 		`{"field":"blocked","op":"NEQ","value":false}`,
 		`{"field":"blocking","op":"EQ","value":true}`,

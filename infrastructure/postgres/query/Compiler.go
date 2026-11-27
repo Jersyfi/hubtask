@@ -1010,6 +1010,9 @@ func (b *builder) leaf(node view.Node) {
 	case view.FieldLevel:
 		b.level(node)
 		return
+	case view.FieldParent:
+		b.parent(node)
+		return
 	}
 
 	if key, isCustom := view.CustomField(node.Field.Name); isCustom {
@@ -1202,6 +1205,33 @@ func (b *builder) timeLogged(node view.Node) {
 		return
 	}
 	b.value(node.Field, node.Values[0])
+}
+
+// parent compares the tree parent, else the parent in another place (view.FieldParent). Spelled
+// as the two columns rather than their coalesce, so that each keeps its own index.
+func (b *builder) parent(node view.Node) {
+	switch node.Op {
+	case view.OpIsNull:
+		b.write(`(wi.parent_id IS NULL AND wi.part_of_id IS NULL)`)
+	case view.OpEq, view.OpIn:
+		compare := func() {
+			if node.Op == view.OpEq {
+				b.write(` = `)
+				b.value(node.Field, node.Values[0])
+				return
+			}
+			b.write(` = ANY(`)
+			b.array(node.Field, node.Values)
+			b.write(`)`)
+		}
+		b.write(`(wi.parent_id`)
+		compare()
+		b.write(` OR (wi.parent_id IS NULL AND wi.part_of_id`)
+		compare()
+		b.write(`))`)
+	default:
+		b.fail(errOperatorNotCompilable(node.Op))
+	}
 }
 
 // levelStored is the entry's stored level, the empty text for a system level, spelled as the

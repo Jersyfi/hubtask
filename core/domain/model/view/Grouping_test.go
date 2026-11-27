@@ -31,6 +31,8 @@ func TestTheParentGroupsAndPagesItsGroups(t *testing.T) {
 		{name: "a cursor that is no text is refused",
 			raw:  map[string]any{"field": "parent_id", "groups_cursor": 7.0},
 			code: "query.value_type_invalid"},
+		{name: "the parent across places is no grouping",
+			raw: map[string]any{"field": "parent"}, code: "query.field_not_groupable"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -51,5 +53,31 @@ func TestTheParentGroupsAndPagesItsGroups(t *testing.T) {
 	}
 	if MaxGroups != 200 {
 		t.Errorf("MaxGroups is %d, the contract says 200", MaxGroups)
+	}
+}
+
+func TestTheParentAcrossPlacesIsAField(t *testing.T) {
+	parent, known := FieldByName(FieldParent)
+	if !known {
+		t.Fatal("parent is not in the catalogue")
+	}
+	for _, op := range []Operator{OpEq, OpIn, OpIsNull} {
+		if !parent.Permits(op) {
+			t.Errorf("parent refuses %s", op)
+		}
+	}
+	if parent.Permits(OpNeq) || parent.Sortable {
+		t.Errorf("parent permits more than the contract: %+v", parent)
+	}
+	query, err := ParseQuery("parent.any: none", "/q")
+	if err != nil {
+		t.Fatalf("parent.any: refused: %v", err)
+	}
+	raw, err := query.EntryFilter("/q")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if node := parsed(t, raw); !node.IsLeaf() || node.Field.Name != FieldParent || node.Op != OpIsNull {
+		t.Errorf("parent.any: read as %+v", node)
 	}
 }

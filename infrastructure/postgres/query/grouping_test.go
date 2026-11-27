@@ -85,3 +85,34 @@ func TestAPagedGroupingIsNoPlainGrouping(t *testing.T) {
 		t.Fatal("PagedGroups compiled a grouping without pages")
 	}
 }
+
+// The parent across places is the tree parent, else the parent in another place, each column
+// compared on its own so that its index serves it.
+func TestTheParentAcrossPlacesComparesBothColumns(t *testing.T) {
+	id := "11111111-1111-4111-8111-111111111111"
+	tests := map[string]struct {
+		filter map[string]any
+		want   string
+	}{
+		"EQ": {map[string]any{"field": "parent", "op": "EQ", "value": id},
+			`(wi.parent_id = $2::uuid OR (wi.parent_id IS NULL AND wi.part_of_id = $3::uuid))`},
+		"IN": {map[string]any{"field": "parent", "op": "IN", "value": []any{id}},
+			`(wi.parent_id = ANY($2::uuid[]) OR (wi.parent_id IS NULL AND wi.part_of_id = ANY($3::uuid[])))`},
+		"IS_NULL": {map[string]any{"field": "parent", "op": "IS_NULL"},
+			`(wi.parent_id IS NULL AND wi.part_of_id IS NULL)`},
+	}
+	for name, test := range tests {
+		t.Run(name, func(t *testing.T) {
+			statement, err := Rows(searchOf(t, test.filter, view.Spec{}), Boundary{}, 51)
+			if err != nil {
+				t.Fatalf("compilation failed: %v", err)
+			}
+			if !strings.Contains(statement.SQL, test.want) {
+				t.Errorf("compiled to\n  %s\nand should contain\n  %s", statement.SQL, test.want)
+			}
+			if strings.Contains(statement.SQL, id) {
+				t.Errorf("the id is in the text:\n  %s", statement.SQL)
+			}
+		})
+	}
+}
