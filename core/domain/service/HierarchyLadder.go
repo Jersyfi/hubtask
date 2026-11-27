@@ -283,3 +283,60 @@ func levelRefusal(code, path, level string) error {
 	return shared.ErrValidation.WithDetail(code).WithParams(map[string]string{"level": level}).
 		WithFields(shared.FieldError{Path: path, Code: code, Params: map[string]string{"level": level}})
 }
+
+// MoveLevel judges Move to of L-8 on the new ladder: the entries of level from, of shape, take
+// level to. The target is of the same shape, allows every child's level, stands under every
+// parent's and alone where one stands alone, and keeps the rank both ways; otherwise
+// levels.move_refuses_children (the choice is Hide) or links.part_of_level. moved maps the other
+// levels this change moves in the same collection, so a link is judged where it lands; a link to
+// a level the new ladder hides is not judged - it stays hidden itself.
+func (h Hierarchy) MoveLevel(from, to string, shape work.ItemType, links work.LevelLinks, moved map[string]string) error {
+	path := "/removed_levels/" + from
+	rung, offered := h.Rung(to)
+	if !offered {
+		return levelRefusal("levels.unknown", path, to)
+	}
+	refused := levelRefusal("levels.move_refuses_children", path, to)
+	if rung.Type != shape || (links.Standalone && !rung.Standalone) {
+		return refused
+	}
+	landed := func(level string) string {
+		if level == from {
+			return to
+		}
+		if target, held := moved[level]; held {
+			return target
+		}
+		return level
+	}
+	for _, child := range links.Children {
+		child = landed(child)
+		if child == to {
+			if rung.Nests == 0 {
+				return refused
+			}
+			continue
+		}
+		if _, shown := h.Rung(child); shown && !slices.Contains(rung.Children, child) {
+			return refused
+		}
+	}
+	for _, parent := range links.Parents {
+		parent = landed(parent)
+		if parent == to {
+			if rung.Nests == 0 {
+				return refused
+			}
+			continue
+		}
+		if above, shown := h.Rung(parent); shown && !slices.Contains(above.Children, to) {
+			return refused
+		}
+	}
+	for _, partOf := range links.PartOf {
+		if err := h.RankHolds(to, partOf, nil); err != nil {
+			return err
+		}
+	}
+	return h.RankHolds(to, "", links.Parts)
+}

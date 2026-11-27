@@ -302,3 +302,42 @@ func TestTheShapeBelowAnEntryIsReadFromItsDescendants(t *testing.T) {
 		}
 	}
 }
+
+// L-8's Move to on the agile ladder after a level "story" of the task's shape left it: the target
+// takes the entries only where it holds their links, each refusal with its code.
+func TestMoveToTakesALevelsEntriesOnlyWhereTheTargetHoldsTheirLinks(t *testing.T) {
+	cases := []struct {
+		name  string
+		to    string
+		links work.LevelLinks
+		moved map[string]string
+		want  string
+	}{
+		{"under an epic, with tasks below, to the feature", "feature", work.LevelLinks{Parents: []string{"epic"}, Children: []string{"task"}}, nil, ""},
+		{"standing alone, to the task", "task", work.LevelLinks{Standalone: true, Children: []string{"activity"}}, nil, ""},
+		{"to a level of another shape", "activity", work.LevelLinks{}, nil, "levels.move_refuses_children"},
+		{"to a level the new ladder leaves out", "phase", work.LevelLinks{}, nil, "levels.unknown"},
+		{"the target does not allow a child's level", "feature", work.LevelLinks{Children: []string{"activity"}}, nil, "levels.move_refuses_children"},
+		{"the target cannot stand alone", "feature", work.LevelLinks{Standalone: true}, nil, "levels.move_refuses_children"},
+		{"a parent does not allow the target", "epic", work.LevelLinks{Parents: []string{"feature"}}, nil, "levels.move_refuses_children"},
+		{"a story under a story lands under its own level, which does not nest", "feature", work.LevelLinks{Parents: []string{"story"}}, nil, "levels.move_refuses_children"},
+		{"a child on another moved level is judged where it lands", "feature", work.LevelLinks{Children: []string{"subtask"}}, map[string]string{"subtask": "task"}, ""},
+		{"a child on a hidden level stays hidden", "feature", work.LevelLinks{Children: []string{"subtask"}}, nil, ""},
+		{"the parent in another place must rank above", "epic", work.LevelLinks{Standalone: true, PartOf: []string{"feature"}}, nil, "links.part_of_level"},
+		{"every part must rank below", "task", work.LevelLinks{Standalone: true, Parts: []string{"epic"}}, nil, "links.part_of_level"},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			err := agileLadder(t).MoveLevel("story", tc.to, work.ItemTask, tc.links, tc.moved)
+			if tc.want == "" {
+				if err != nil {
+					t.Fatalf("refused: %v", err)
+				}
+				return
+			}
+			if got := shared.AsError(err); got == nil || got.DetailCode != tc.want {
+				t.Errorf("answered %v, want %s", err, tc.want)
+			}
+		})
+	}
+}
