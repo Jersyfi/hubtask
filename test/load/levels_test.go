@@ -141,6 +141,15 @@ func TestLevelsAtScale(t *testing.T) {
 		finding.Ladder[count.name], _ = strconv.Atoi(value)
 	}
 
+	picked, err := psqlValue(ctx, container, oneLine(`SELECT p.id || ' ' || coalesce(nullif(p.level, ''), lower(p.type::text))
+		FROM work_item p JOIN work_item c ON c.parent_id = p.id
+		WHERE p.collection_id = '`+large.collection+`' AND p.parent_id IS NULL
+		GROUP BY p.id ORDER BY count(*) DESC LIMIT 1`))
+	if fields := strings.Fields(picked); err != nil || len(fields) != 2 {
+		t.Fatalf("finding the largest subtree: %q %v", picked, err)
+	} else {
+		large.root, large.rootLevel = fields[0], fields[1]
+	}
 	for _, statement := range levelsStatements(large, board) {
 		measured, err := pgbench(ctx, container, statement)
 		if err != nil {
@@ -222,6 +231,9 @@ func timeMigrations(ctx context.Context, container *tcpostgres.PostgresContainer
 // parents in another place, a second collection of the same hub.
 type levelsPlace struct {
 	tenant, hub, collection, other string
+	// root is the root entry of the collection with the most children, and rootLevel its level:
+	// the subtree a move of it walks (SubtreeShape).
+	root, rootLevel string
 }
 
 // boardPlace is the collection whose entries are nearest below 5 000 - the most a change of a
@@ -379,6 +391,34 @@ func levelsStatements(large, board levelsPlace) []levelsStatement {
 			UPDATE work_item wi SET bucket_id = '` + derivedBucket(board.collection, 3) + `', updated_at = now(),
 			  version = wi.version + 1 FROM batch
 			WHERE wi.tenant_id = current_tenant_id() AND wi.id = batch.id RETURNING wi.id, wi.version`},
+		// SubtreeShape as db/queries/Work.sql holds it, below the root with the most children: what
+		// a move that changes the subtree's place reads once.
+		{name: "subtree_shape", tenant: large.tenant, callers: levelsReaders, sql: `
+			WITH RECURSIVE below (id, level, parent_level, direct, run, from_root, depth) AS (
+			  SELECT c.id, e.level, '` + large.rootLevel + `'::text, true,
+			         CASE WHEN e.level = '` + large.rootLevel + `' THEN 1 ELSE 0 END, e.level = '` + large.rootLevel + `', c.depth
+			  FROM work_item c CROSS JOIN LATERAL (SELECT coalesce(nullif(c.level, ''), lower(c.type::text)) AS level) e
+			  WHERE c.tenant_id = current_tenant_id() AND c.parent_id = '` + large.root + `'
+			  UNION ALL
+			  SELECT c.id, e.level, b.level, false, CASE WHEN e.level = b.level THEN b.run + 1 ELSE 0 END,
+			         b.from_root AND e.level = b.level, c.depth
+			  FROM below b JOIN work_item c ON c.tenant_id = current_tenant_id() AND c.parent_id = b.id
+			  CROSS JOIN LATERAL (SELECT coalesce(nullif(c.level, ''), lower(c.type::text)) AS level) e)
+			SELECT b.parent_level, b.level, b.direct, b.from_root, max(b.run)::int, max(b.depth)::int
+			FROM below b GROUP BY b.parent_level, b.level, b.direct, b.from_root`},
+		// LevelRunInCollection as db/queries/Work.sql holds it: the stories moved onto the epic, every
+		// story and epic of the largest collection read.
+		{name: "level_run_in_collection", tenant: large.tenant, callers: levelsReaders, sql: `
+			WITH RECURSIVE landing AS (
+			  SELECT wi.id, wi.parent_id, coalesce(wi.level, '') = ANY(ARRAY['story']::text[]) AS moved
+			  FROM work_item wi
+			  WHERE wi.tenant_id = current_tenant_id() AND wi.collection_id = '` + large.collection + `'
+			    AND wi.type = 'TASK' AND coalesce(wi.level, '') = ANY(ARRAY['epic','story']::text[]) AND wi.deleted_at IS NULL
+			), run (id, length, moved) AS (
+			  SELECT l.id, 1, l.moved FROM landing l WHERE NOT EXISTS (SELECT 1 FROM landing p WHERE p.id = l.parent_id)
+			  UNION ALL
+			  SELECT l.id, r.length + 1, r.moved OR l.moved FROM run r JOIN landing l ON l.parent_id = r.id)
+			SELECT coalesce(max(length) FILTER (WHERE moved), 0)::int AS run FROM run`},
 		// MoveLevelEntries as db/queries/Work.sql holds it, one batch of 500.
 		{name: "move_level_batch", tenant: large.tenant, callers: levelsWriters, sql: `
 			UPDATE work_item SET level = 'epic', version = version + 1, updated_at = now()
