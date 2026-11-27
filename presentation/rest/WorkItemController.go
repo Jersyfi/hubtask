@@ -258,8 +258,8 @@ func retentionStateResponse(value any) *openapi.RetentionState {
 	return state
 }
 
-// entryParentRefResponse draws a parent in another place: an unavailable one carries nothing but
-// that it is unavailable.
+// entryParentRefResponse draws a parent in another place or a group's head: an unavailable one
+// carries nothing but that it is unavailable.
 func entryParentRefResponse(ref usecase.Output) *openapi.EntryParentRef {
 	available, _ := ref["available"].(bool)
 	out := &openapi.EntryParentRef{Available: available}
@@ -279,6 +279,11 @@ func entryParentRefResponse(ref usecase.Output) *openapi.EntryParentRef {
 	}
 	if status := ref.String("status"); status != "" {
 		out.Status = &status
+	}
+	if progress, held := ref["progress"].(map[string]any); held {
+		done, _ := progress["done"].(int)
+		total, _ := progress["total"].(int)
+		out.Progress = &openapi.EntryProgress{Done: done, Total: total}
 	}
 	return out
 }

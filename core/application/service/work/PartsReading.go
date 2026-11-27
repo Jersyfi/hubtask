@@ -22,8 +22,10 @@ import (
 // checks 2 and 3, security-performance.md §3): a parent out of reach shows without its id, and a
 // child or part the reader may not read is not counted. Computed at the read, never stored.
 type PartsReading struct {
-	Items      repository.Items
-	Parts      repository.ItemParts
+	Items repository.Items
+	Parts repository.ItemParts
+	// Batch reads a page's group heads in one statement; unwired, a group answers no head.
+	Batch      repository.ItemBatch
 	Containers repository.Containers
 	// Anchored answers how far the reader reaches into an entry's collection: a reader of shared
 	// entries alone counts only the children their list shows.
@@ -274,4 +276,74 @@ func parentRef(parent domain.WorkItem, hubID shared.ID) usecase.Output {
 // progressOutput is the progress as the contract spells it (EntryProgress).
 func progressOutput(p domain.Progress) map[string]any {
 	return map[string]any{"done": p.Done, "total": p.Total}
+}
+
+// Heads answers the heads of a page's groups as the reader may see them, each with its progress
+// (contract §5, data.md §8.4): one batched read of the heads, one Reader.Permitted batch, and the
+// progress of the permitted ones together. A head out of reach, or not found, is absent.
+func (r PartsReading) Heads(ctx context.Context, actor appshared.ActorContext, ids []shared.ID) (map[shared.ID]usecase.Output, error) {
+	heads := map[shared.ID]usecase.Output{}
+	if !r.Wired() || r.Batch == nil || len(ids) == 0 {
+		return heads, nil
+	}
+	var (
+		found       []domain.WorkItem
+		collections = map[shared.ID]domain.Container{}
+	)
+	if err := r.UnitOfWork.WithinReadOnly(ctx, actor.PersistenceScope(), func(ctx context.Context) error {
+		var err error
+		if found, err = r.Batch.FindMany(ctx, ids); err != nil {
+			return err
+		}
+		for _, head := range found {
+			if _, read := collections[head.CollectionID]; read {
+				continue
+			}
+			collection, err := r.Containers.Find(ctx, head.CollectionID)
+			if errors.Is(err, shared.ErrNotFound) {
+				continue
+			}
+			if err != nil {
+				return err
+			}
+			collections[collection.ID] = collection
+		}
+		return nil
+	}); err != nil {
+		return nil, err
+	}
+	held := make([]domain.WorkItem, 0, len(found))
+	paths := make([][]identity.Scope, 0, len(found))
+	for _, head := range found {
+		if collection, ok := collections[head.CollectionID]; ok {
+			held = append(held, head)
+			paths = append(paths, append(containerPath(collection), identity.ItemScope(head.ID)))
+		}
+	}
+	if len(paths) == 0 {
+		return heads, nil
+	}
+	allowed, err := r.Reader.Permitted(ctx, actor, access.Request{
+		Permission: service.PermissionRead, Action: ItemReadAction, TokenScope: itemsRead,
+		TargetType: itemTarget, On: access.ItemSubject{Does: service.ItemRead},
+	}, paths)
+	if err != nil {
+		return nil, err
+	}
+	seen := make([]domain.WorkItem, 0, len(held))
+	for i, head := range held {
+		if i < len(allowed) && allowed[i] {
+			seen = append(seen, head)
+		}
+	}
+	progress, err := r.progressOf(ctx, actor, seen)
+	if err != nil {
+		return nil, err
+	}
+	for _, head := range seen {
+		ref := parentRef(head, collections[head.CollectionID].ParentID)
+		ref["progress"] = progressOutput(progress[head.ID])
+		heads[head.ID] = ref
+	}
+	return heads, nil
 }

@@ -58,3 +58,27 @@ func TestAParentLeafIsRefusedWhereTheReadableCollectionsAreUnwired(t *testing.T)
 		t.Errorf("the statement ran")
 	}
 }
+
+// Grouped by parent, every group answers a head member; without the parts reading it is null.
+func TestAGroupByParentAnswersANullHeadWhereThePartsReadingIsUnwired(t *testing.T) {
+	store, containerStore, uow := queryFixture()
+	store.result = repository.ItemQueryResult{Groups: []repository.ItemGroup{
+		{Key: readItemID.String()}, {Absent: true},
+	}}
+	handler := queryHandler(store, containerStore, uow, &authorizer{})
+	out, err := handler.invoke(t.Context(), actorFixture(), usecase.Input{
+		"scope_container_id": readCollectionID.String(), "group_by": map[string]any{"field": "parent_id"},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	groups, _ := out["groups"].([]usecase.Output)
+	if len(groups) != 2 {
+		t.Fatalf("groups: %v", groups)
+	}
+	for _, group := range groups {
+		if head, present := group["head"]; !present || head != nil {
+			t.Errorf("group %v answers head %v", group["key"], head)
+		}
+	}
+}

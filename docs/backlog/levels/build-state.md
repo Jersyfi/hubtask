@@ -829,6 +829,14 @@ Premises of the concept or specification the code proved false, and how the buil
 118. *The heads are a semi-join over the scope* (`h.id IN (SELECT wi.parent_id ...)`); data §8.3's skip
      through `wi_level_order_idx` is not built. P9's `group_by_parent` measures it and adds the skip
      if the budget is missed.
+119. *The group heads are read by `ItemBatch.FindMany`* (premise 47: data §8.4's `ParentSummaries` is
+     that method, which exists with its cross-tenant test `TestFindManyAnswersOnlyTheCallersEntries`),
+     so no repository method is added: `PartsReading.Heads` reads a page's heads in one statement,
+     their collections, asks one `Reader.Permitted` batch over the heads' item paths and counts the
+     permitted heads' progress with `progressOf` (`ChildProgress` per collection, one `PartProgress`).
+     A paged grouping answers `head` on every group, null for the entries without a parent, for a head
+     out of reach and where `QueryItems.Parts` is unwired; `EntryParentRef.progress` is drawn by REST
+     (`TestAGroupByParentAnswersItsHeadWithTheReadersProgress`).
 
 ## Reviews
 

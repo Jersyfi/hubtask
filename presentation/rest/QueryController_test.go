@@ -281,3 +281,41 @@ func TestAQueryWithoutCountsLeavesThemOut(t *testing.T) {
 		t.Errorf("counts were rendered unasked: %s", response.Body)
 	}
 }
+
+// Contract §5: grouped by parent, a group answers its head as the reader may see it, with its
+// progress; a group without one answers no head.
+func TestAGroupByParentAnswersItsHeadWithProgress(t *testing.T) {
+	head := "0192f000-0000-7000-8000-000000000401"
+	groups := []usecase.Output{
+		{
+			"key": head, "data": []usecase.Output{readItem()},
+			"page": map[string]any{"next_cursor": nil, "has_more": false},
+			"head": usecase.Output{
+				"available": true, "id": head, "title": "Epic", "collection_id": sampleContainerID,
+				"type": "TASK", "level": "task", "is_completed": false, "trashed": false,
+				"progress": map[string]any{"done": 1, "total": 3},
+			},
+		},
+		{"key": nil, "data": []usecase.Output{}, "head": nil,
+			"page": map[string]any{"next_cursor": nil, "has_more": false}},
+	}
+	registry := &catalogue{out: queryResult(nil, groups, nil)}
+	body := decodeQueryResult(t, query(t, registry, `{
+		"scope": {"container_id": "`+sampleContainerID+`"},
+		"group_by": {"field": "parent_id"}
+	}`))
+	rendered, _ := body["groups"].([]any)
+	if len(rendered) != 2 {
+		t.Fatalf("groups reads %v", body["groups"])
+	}
+	first, _ := rendered[0].(map[string]any)
+	ref, _ := first["head"].(map[string]any)
+	progress, _ := ref["progress"].(map[string]any)
+	if ref["id"] != head || ref["title"] != "Epic" || progress["done"] != float64(1) || progress["total"] != float64(3) {
+		t.Errorf("the head reads %v", first["head"])
+	}
+	second, _ := rendered[1].(map[string]any)
+	if second["head"] != nil {
+		t.Errorf("the group without a parent reads head %v", second["head"])
+	}
+}

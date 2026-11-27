@@ -61,6 +61,9 @@ type QueryItems struct {
 	// answers (UC-WRK-48); unwired, it is refused.
 	Collections repository.Collections
 	Reader      Reader
+	// Parts answers the head of each group of a grouping by parent, with its progress; unwired,
+	// a group answers no head.
+	Parts PartsReading
 }
 
 // Execute answers the query.
@@ -497,11 +500,42 @@ func (h QueryItems) invoke(
 	if err != nil {
 		return nil, err
 	}
-	return withCounts(queryOutput(result, spec, carried, marks), tallies), nil
+	heads, err := h.headsOf(ctx, actor, spec, result)
+	if err != nil {
+		return nil, err
+	}
+	out := queryOutput(result, spec, carried, marks)
+	if groups, grouped := out["groups"].([]usecase.Output); grouped && spec.GroupBy.Paged() {
+		for _, group := range groups {
+			group["head"] = nil
+			if key, keyed := group["key"].(string); keyed {
+				if head, seen := heads[shared.ID(key)]; seen {
+					group["head"] = head
+				}
+			}
+		}
+	}
+	return withCounts(out, tallies), nil
 }
 
 // tallyOf counts what a page of entries holds, or nothing when the caller did not ask - read after
 // the permission check, as the labels are, so a refusal pays for no second query.
+// headsOf reads the heads of a grouping by parent, every group of the page at once.
+func (h QueryItems) headsOf(
+	ctx context.Context, actor appshared.ActorContext, spec view.Spec, result repository.ItemQueryResult,
+) (map[shared.ID]usecase.Output, error) {
+	if !spec.GroupBy.Paged() {
+		return nil, nil
+	}
+	ids := make([]shared.ID, 0, len(result.Groups))
+	for _, group := range result.Groups {
+		if id, err := shared.ParseID(group.Key); err == nil && !group.Absent {
+			ids = append(ids, id)
+		}
+	}
+	return h.Parts.Heads(ctx, actor, ids)
+}
+
 func tallyOf(
 	ctx context.Context, uow persistence.UnitOfWork, tallies repository.ItemTallies,
 	actor appshared.ActorContext, expand bool, items []domain.WorkItem,

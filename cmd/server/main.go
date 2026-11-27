@@ -1012,7 +1012,7 @@ func run() error {
 	journal := work.ActivityJournal{Entries: history, IDs: ids}
 	// The parent in another place and progress, per reader (UC-WRK-48).
 	partsReading := work.PartsReading{
-		Items: items, Parts: items, Containers: containers, Anchored: authorizer, Reader: authorizer,
+		Items: items, Parts: items, Batch: items, Containers: containers, Anchored: authorizer, Reader: authorizer,
 		UnitOfWork: unitOfWork,
 	}
 	partOfWriter := work.PartOfWriter{
@@ -2274,7 +2274,7 @@ func run() error {
 	goalSummaries := work.AggregateItems{
 		Query: work.QueryItems{
 			Groups: queryGroups, Time: queryTime, Critical: queryCritical, Levels: queryLevels,
-			Collections: containers, Reader: authorizer,
+			Collections: containers, Reader: authorizer, Parts: partsReading,
 			Gate:  entryGate,
 			Items: items, Containers: containers, Fields: customFields,
 			Authorizer: authorizer, UnitOfWork: unitOfWork, Clock: clockadapter.System{},
@@ -2371,7 +2371,7 @@ func run() error {
 				Views: savedViews, Containers: containers, Permits: authorizer,
 				Query: work.QueryItems{
 					Groups: queryGroups, Time: queryTime, Critical: queryCritical, Levels: queryLevels,
-					Collections: containers, Reader: authorizer,
+					Collections: containers, Reader: authorizer, Parts: partsReading,
 					Gate:  entryGate,
 					Items: items, ItemLabels: itemLabels, Containers: containers, Fields: customFields,
 					Authorizer: authorizer, UnitOfWork: unitOfWork, Clock: clockadapter.System{},
@@ -2692,7 +2692,7 @@ func run() error {
 			Desk: serviceDesk, Views: savedViews, EntryTypes: entryTypes, Gate: entryGate,
 			Query: work.QueryItems{
 				Groups: queryGroups, Time: queryTime, Critical: queryCritical, Levels: queryLevels,
-				Collections: containers, Reader: authorizer,
+				Collections: containers, Reader: authorizer, Parts: partsReading,
 				Gate: entryGate, Items: items, Containers: containers, Fields: customFields, Counter: items,
 				Authorizer: authorizer, UnitOfWork: unitOfWork, Clock: clockadapter.System{},
 			},
@@ -3735,7 +3735,7 @@ func run() error {
 		}.Descriptor(),
 		work.QueryItems{
 			Groups: queryGroups, Time: queryTime, Critical: queryCritical, Levels: queryLevels,
-			Collections: containers, Reader: authorizer,
+			Collections: containers, Reader: authorizer, Parts: partsReading,
 			Gate:  entryGate,
 			Items: items, ItemLabels: itemLabels, Tallies: postgres.NewItemTallyRepository(), Containers: containers, Fields: customFields,
 			Authorizer: authorizer, UnitOfWork: unitOfWork, Clock: clockadapter.System{},
@@ -3743,7 +3743,7 @@ func run() error {
 		work.AggregateItems{
 			Query: work.QueryItems{
 				Groups: queryGroups, Time: queryTime, Critical: queryCritical, Levels: queryLevels,
-				Collections: containers, Reader: authorizer,
+				Collections: containers, Reader: authorizer, Parts: partsReading,
 				Gate:  entryGate,
 				Items: items, Containers: containers, Fields: customFields,
 				Authorizer: authorizer, UnitOfWork: unitOfWork, Clock: clockadapter.System{},
@@ -3757,7 +3757,7 @@ func run() error {
 			Aggregate: work.AggregateItems{
 				Query: work.QueryItems{
 					Groups: queryGroups, Time: queryTime, Critical: queryCritical, Levels: queryLevels,
-					Collections: containers, Reader: authorizer,
+					Collections: containers, Reader: authorizer, Parts: partsReading,
 					Gate:  entryGate,
 					Items: items, Containers: containers, Fields: customFields,
 					Authorizer: authorizer, UnitOfWork: unitOfWork, Clock: clockadapter.System{},
@@ -3983,7 +3983,7 @@ func run() error {
 			Views: savedViews, Containers: containers, Permits: authorizer,
 			Query: work.QueryItems{
 				Groups: queryGroups, Time: queryTime, Critical: queryCritical, Levels: queryLevels,
-				Collections: containers, Reader: authorizer,
+				Collections: containers, Reader: authorizer, Parts: partsReading,
 				Gate:  entryGate,
 				Items: items, ItemLabels: itemLabels, Containers: containers, Fields: customFields,
 				Authorizer: authorizer, UnitOfWork: unitOfWork, Clock: clockadapter.System{},
@@ -3994,7 +3994,7 @@ func run() error {
 		work.ExportItems{
 			Query: work.QueryItems{
 				Groups: queryGroups, Time: queryTime, Critical: queryCritical, Levels: queryLevels,
-				Collections: containers, Reader: authorizer,
+				Collections: containers, Reader: authorizer, Parts: partsReading,
 				Gate:  entryGate,
 				Items: items, ItemLabels: itemLabels, Containers: containers, Fields: customFields,
 				Authorizer: authorizer, UnitOfWork: unitOfWork, Clock: clockadapter.System{},
@@ -4315,7 +4315,7 @@ func run() error {
 				Views: savedViews, Containers: containers, Permits: authorizer,
 				Query: work.QueryItems{
 					Groups: queryGroups, Time: queryTime, Critical: queryCritical, Levels: queryLevels,
-					Collections: containers, Reader: authorizer,
+					Collections: containers, Reader: authorizer, Parts: partsReading,
 					Gate:  entryGate,
 					Items: items, ItemLabels: itemLabels, Containers: containers, Fields: customFields,
 					Authorizer: authorizer, UnitOfWork: unitOfWork, Clock: clockadapter.System{},
@@ -4333,7 +4333,7 @@ func run() error {
 				Views: savedViews, Containers: containers, Permits: authorizer,
 				Query: work.QueryItems{
 					Groups: queryGroups, Time: queryTime, Critical: queryCritical, Levels: queryLevels,
-					Collections: containers, Reader: authorizer,
+					Collections: containers, Reader: authorizer, Parts: partsReading,
 					Gate:  entryGate,
 					Items: items, ItemLabels: itemLabels, Containers: containers, Fields: customFields,
 					Authorizer: authorizer, UnitOfWork: unitOfWork, Clock: clockadapter.System{},
@@ -4559,7 +4559,7 @@ func run() error {
 					Views: savedViews, Containers: containers, Permits: authorizer,
 					Query: work.QueryItems{
 						Groups: queryGroups, Time: queryTime, Critical: queryCritical, Levels: queryLevels,
-						Collections: containers, Reader: authorizer,
+						Collections: containers, Reader: authorizer, Parts: partsReading,
 						Gate:  entryGate,
 						Items: items, ItemLabels: itemLabels, Containers: containers, Fields: customFields,
 						Authorizer: authorizer, UnitOfWork: unitOfWork, Clock: clockadapter.System{},

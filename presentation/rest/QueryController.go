@@ -38,6 +38,9 @@ func queryResponse(out usecase.Output) openapi.ItemQueryResult {
 		if key, ok := group["key"].(string); ok {
 			rendered.Key = &key
 		}
+		if head, ok := group["head"].(usecase.Output); ok {
+			rendered.Head = entryParentRefResponse(head)
+		}
 		for _, row := range rowsOf(group) {
 			rendered.Data = append(rendered.Data, workItemResponse(row))
 		}
