@@ -217,6 +217,10 @@ func LinkOutput(link domain.EntryLink) usecase.Output {
 // second place a reader must reach to be told of the link.
 const LinkTargetCollectionKey = "target_collection_id"
 
+// PartOfCollectionKey names, in the change record of a parent in another place, the parent's
+// collection: the stream sends the parent's id only to a device that may read it.
+const PartOfCollectionKey = "part_of_collection_id"
+
 // LinkRecord is a link as the change log and the replica carry it: the link and the collection of
 // each end.
 func LinkRecord(link domain.EntryLink, sourceCollection, targetCollection shared.ID) map[string]any {

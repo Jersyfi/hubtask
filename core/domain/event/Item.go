@@ -71,6 +71,7 @@ func NewItemUpdated(id shared.ID, item work.WorkItem, changes []work.FieldChange
 		"version":       item.Version,
 		"change_set":    changeSet,
 		"level":         item.EffectiveLevel(),
+		"part_of_id":    partOfOrNil(item),
 	}
 	if item.EntryType != "" {
 		payload["entry_type"] = item.EntryType
@@ -223,7 +224,16 @@ func itemPayload(item work.WorkItem) map[string]any {
 		payload["entry_type"] = item.EntryType
 	}
 	payload["level"] = item.EffectiveLevel()
+	payload["part_of_id"] = partOfOrNil(item)
 	return payload
+}
+
+// partOfOrNil is the entry's parent in another place, null where it has none.
+func partOfOrNil(item work.WorkItem) any {
+	if item.PartOf.IsZero() {
+		return nil
+	}
+	return item.PartOf.String()
 }
 
 // completionPayload is the done/open state as the API spells it (schema Completion).

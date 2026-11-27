@@ -6,6 +6,7 @@ package sync
 import (
 	"context"
 	"errors"
+	"reflect"
 	"strconv"
 	"strings"
 	"testing"
@@ -13,6 +14,7 @@ import (
 
 	repository "github.com/Jersyfi/hubtask/core/application/repository/sync"
 	"github.com/Jersyfi/hubtask/core/application/service/access"
+	workservice "github.com/Jersyfi/hubtask/core/application/service/work"
 	appshared "github.com/Jersyfi/hubtask/core/application/shared"
 	"github.com/Jersyfi/hubtask/core/domain/model/identity"
 	"github.com/Jersyfi/hubtask/core/domain/model/shared"
@@ -657,5 +659,40 @@ func TestARevocationReachesTheAccountItNamesAndNobodyElse(t *testing.T) {
 	}
 	if f.auth.questions != 0 {
 		t.Error("a revocation was put to the authorizer, which would withhold the one record it exists to deliver")
+	}
+}
+
+// UC-WRK-48 check 2 (server half), T-36 over the stream: a record setting a parent in another
+// place carries its id only to a device that may read the parent's collection; any other gets
+// `part_of: {available: false}`. An event's snapshot naming the id without its collection loses it,
+// a clearing passes, and the routing key never reaches a device.
+func TestAParentInAnotherPlaceTravelsOnlyToItsReaders(t *testing.T) {
+	reads := shared.MustParseID("0192f000-0000-7000-8000-000000000901")
+	unreadable := shared.MustParseID("0192f000-0000-7000-8000-000000000902")
+	parent := "0192f000-0000-7000-8000-000000000903"
+	resolved := map[shared.ID]visibility{reads: {allowed: true}, unreadable: {allowed: false}}
+	cases := []struct {
+		name    string
+		payload map[string]any
+		want    map[string]any
+	}{
+		{"a reader of the parent", map[string]any{"part_of_id": parent, workservice.PartOfCollectionKey: reads.String()},
+			map[string]any{"part_of_id": parent}},
+		{"a reader without it", map[string]any{"part_of_id": parent, workservice.PartOfCollectionKey: unreadable.String()},
+			map[string]any{"part_of": map[string]any{"available": false}}},
+		{"a snapshot without the collection", map[string]any{"part_of_id": parent, "title": "x"},
+			map[string]any{"title": "x"}},
+		{"a clearing", map[string]any{"part_of_id": nil}, map[string]any{"part_of_id": nil}},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			got, err := StreamChanges{}.partOfNarrowed(context.Background(), appshared.ActorContext{}, c.payload, resolved)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if !reflect.DeepEqual(got, c.want) {
+				t.Errorf("sent %v, want %v", got, c.want)
+			}
+		})
 	}
 }

@@ -14,6 +14,7 @@ package sync
 import (
 	"context"
 	"errors"
+	"maps"
 	"strconv"
 	"time"
 
@@ -366,6 +367,12 @@ func (s StreamChanges) narrowed(
 	if entity == entityPortfolio && payload != nil {
 		return s.portfolioNarrowed(ctx, actor, payload, resolved)
 	}
+	if entity == entityItem && payload != nil {
+		var err error
+		if payload, err = s.partOfNarrowed(ctx, actor, payload, resolved); err != nil {
+			return nil, err
+		}
+	}
 	if entity != entityItem || payload == nil || !s.Fields.Wired() || seen.container.ID.IsZero() {
 		return payload, nil
 	}
@@ -381,6 +388,39 @@ func (s StreamChanges) narrowed(
 		return nil, err
 	}
 	return workservice.PayloadWithout(payload, keys), nil
+}
+
+// partOfNarrowed sends an entry's parent in another place only to a device whose account may read
+// the parent's collection, named beside it by the record that set it (contract §16); any other
+// device gets `part_of: {available: false}` and no id. A record naming the id without that
+// collection - an event's snapshot - loses the id, so it reaches no device unjudged. A cleared
+// parent tells nothing and passes.
+func (s StreamChanges) partOfNarrowed(
+	ctx context.Context, actor appshared.ActorContext, payload map[string]any, resolved map[shared.ID]visibility,
+) (map[string]any, error) {
+	id, named := payload[work.FieldPartOfID].(string)
+	collection, placed := payload[workservice.PartOfCollectionKey].(string)
+	if (!named || id == "") && !placed {
+		return payload, nil
+	}
+	out := maps.Clone(payload)
+	delete(out, workservice.PartOfCollectionKey)
+	if !named || id == "" {
+		return out, nil
+	}
+	if !placed || collection == "" {
+		delete(out, work.FieldPartOfID)
+		return out, nil
+	}
+	seen, err := s.mayRead(ctx, actor, entityItem, shared.ID(collection), resolved)
+	if err != nil {
+		return nil, err
+	}
+	if !seen.allowed {
+		delete(out, work.FieldPartOfID)
+		out["part_of"] = map[string]any{"available": false}
+	}
+	return out, nil
 }
 
 // portfolioNarrowed keeps of a portfolio's projects those the reader may read, as ReadPortfolio
