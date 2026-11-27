@@ -199,9 +199,18 @@ func (h SetContainerStructure) write(
 	if err != nil {
 		return StructureResult{}, err
 	}
+	// Judged before the write, so the mark can ride it and a refusal writes nothing.
+	planned, err := reading.Of(ctx, updated)
+	if err != nil {
+		return StructureResult{}, err
+	}
+	plan, err := h.ladderPlan(ctx, reading, updated, laddersBefore, planned, cmd.RemovedLevels)
+	if err != nil {
+		return StructureResult{}, err
+	}
 	// The mark rides the ladder of the layer written; a layer that leaves its ladder to the one
 	// above is placed without it.
-	if boardMove.queued && updated.Structure.Values.Levels != nil {
+	if (boardMove.queued || plan.placesBoards()) && updated.Structure.Values.Levels != nil {
 		updated.Structure.Values.BoardPlacing = true
 	}
 	if err := h.Structure.Structures.SetContainerStructure(ctx, updated, container.Version); err != nil {
@@ -213,10 +222,6 @@ func (h SetContainerStructure) write(
 	}
 
 	after, err := reading.Of(ctx, updated)
-	if err != nil {
-		return StructureResult{}, err
-	}
-	plan, err := h.ladderPlan(ctx, reading, updated, laddersBefore, after, cmd.RemovedLevels)
 	if err != nil {
 		return StructureResult{}, err
 	}

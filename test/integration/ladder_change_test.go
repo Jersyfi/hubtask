@@ -419,7 +419,13 @@ func TestEntriesMovedOntoTheBoardsLevelArePlacedAlikeInlineAndByTheJob(t *testin
 	if answer.Code != http.StatusAccepted {
 		t.Fatalf("the queued change answered %d: %s", answer.Code, answer.Body)
 	}
+	if !queued.placing(ctx, t) {
+		t.Error("the ladder is not marked placing while the job moves entries onto the board's level")
+	}
 	runLevelMove(ctx, t, apply, answer.Body.Bytes())
+	if queued.placing(ctx, t) {
+		t.Error("the ladder is still marked placing after the job")
+	}
 
 	for name, f := range map[string]boardLevelFixture{"inline": inline, "by the job": queued} {
 		got, expected := board(f), want(f)

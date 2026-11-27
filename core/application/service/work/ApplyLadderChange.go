@@ -207,6 +207,12 @@ func (a ApplyLadderChange) plan(
 	return plan, nil
 }
 
+// placesBoards reports whether the plan's job moves entries into or out of a board's level, so the
+// boards stand without their columns until it ends: the write marks its ladder board_placing.
+func (plan ladderPlan) placesBoards() bool {
+	return plan.queued && slices.ContainsFunc(plan.moves, func(move levelMove) bool { return move.board })
+}
+
 // placeInline adds the boards an inline move reaches to what the write places itself; a queued
 // move's job places them.
 func (plan ladderPlan) placeInline(move boardMove, placement BoardPlacement) boardMove {

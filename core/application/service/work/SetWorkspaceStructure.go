@@ -173,7 +173,7 @@ func (h SetWorkspaceStructure) write(
 	if err != nil {
 		return WorkspaceStructureResult{}, err
 	}
-	if boardMove.queued && next.Layer.Values.Levels != nil {
+	if (boardMove.queued || plan.placesBoards()) && next.Layer.Values.Levels != nil {
 		next.Layer.Values.BoardPlacing = true
 		after = domain.ResolveStructure(bound, next)
 	}
