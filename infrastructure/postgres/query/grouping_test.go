@@ -87,32 +87,75 @@ func TestAPagedGroupingIsNoPlainGrouping(t *testing.T) {
 }
 
 // The parent across places is the tree parent, else the parent in another place, each column
-// compared on its own so that its index serves it.
+// compared on its own so that its index serves it; a parent in another place matches only in a
+// collection the reader reads, bound as the use case answered them (choice 117).
 func TestTheParentAcrossPlacesComparesBothColumns(t *testing.T) {
 	id := "11111111-1111-4111-8111-111111111111"
+	readable := shared.ID("22222222-2222-4222-8222-222222222222")
+	within := ` AND EXISTS (SELECT 1 FROM work_item p WHERE p.tenant_id = current_tenant_id() AND p.id = wi.part_of_id AND p.collection_id = ANY($4::uuid[]))`
 	tests := map[string]struct {
 		filter map[string]any
 		want   string
 	}{
 		"EQ": {map[string]any{"field": "parent", "op": "EQ", "value": id},
-			`(wi.parent_id = $2::uuid OR (wi.parent_id IS NULL AND wi.part_of_id = $3::uuid))`},
+			`(wi.parent_id = $2::uuid OR (wi.parent_id IS NULL AND wi.part_of_id = $3::uuid` + within + `))`},
 		"IN": {map[string]any{"field": "parent", "op": "IN", "value": []any{id}},
-			`(wi.parent_id = ANY($2::uuid[]) OR (wi.parent_id IS NULL AND wi.part_of_id = ANY($3::uuid[])))`},
+			`(wi.parent_id = ANY($2::uuid[]) OR (wi.parent_id IS NULL AND wi.part_of_id = ANY($3::uuid[])` + within + `))`},
 		"IS_NULL": {map[string]any{"field": "parent", "op": "IS_NULL"},
 			`(wi.parent_id IS NULL AND wi.part_of_id IS NULL)`},
 	}
 	for name, test := range tests {
 		t.Run(name, func(t *testing.T) {
-			statement, err := Rows(searchOf(t, test.filter, view.Spec{}), Boundary{}, 51)
+			search := searchOf(t, test.filter, view.Spec{})
+			answered := search.Spec.Filter.AnswerReadable([]shared.ID{readable})
+			search.Spec.Filter = &answered
+			statement, err := Rows(search, Boundary{}, 51)
 			if err != nil {
 				t.Fatalf("compilation failed: %v", err)
 			}
 			if !strings.Contains(statement.SQL, test.want) {
 				t.Errorf("compiled to\n  %s\nand should contain\n  %s", statement.SQL, test.want)
 			}
-			if strings.Contains(statement.SQL, id) {
-				t.Errorf("the id is in the text:\n  %s", statement.SQL)
+			if strings.Contains(statement.SQL, id) || strings.Contains(statement.SQL, readable.String()) {
+				t.Errorf("an id is in the text:\n  %s", statement.SQL)
+			}
+			if name != "IS_NULL" && !boundIDs(statement, readable) {
+				t.Errorf("the readable collections are not bound: %v", statement.Args)
 			}
 		})
 	}
+}
+
+// An unanswered parent leaf binds no collection, so a parent in another place matches nothing.
+func TestAnUnansweredParentLeafReadsNoParentInAnotherPlace(t *testing.T) {
+	statement, err := Rows(searchOf(t, map[string]any{
+		"field": "parent", "op": "EQ", "value": "11111111-1111-4111-8111-111111111111",
+	}, view.Spec{}), Boundary{}, 51)
+	if err != nil {
+		t.Fatalf("compilation failed: %v", err)
+	}
+	if !strings.Contains(statement.SQL, `p.collection_id = ANY($4::uuid[])`) {
+		t.Fatalf("compiled to\n  %s", statement.SQL)
+	}
+	if bound, ok := statement.Args[3].([]string); !ok || len(bound) != 0 {
+		t.Errorf("an unanswered leaf bound %#v", statement.Args[3])
+	}
+}
+
+// boundIDs reports whether a statement binds exactly the ids as one array.
+func boundIDs(statement Statement, ids ...shared.ID) bool {
+	for _, arg := range statement.Args {
+		bound, ok := arg.([]string)
+		if !ok || len(bound) != len(ids) {
+			continue
+		}
+		same := true
+		for i, id := range ids {
+			same = same && bound[i] == id.String()
+		}
+		if same {
+			return true
+		}
+	}
+	return false
 }

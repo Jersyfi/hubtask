@@ -188,17 +188,21 @@ func TestAParentInAnotherPlaceThroughEveryDoor(t *testing.T) {
 	}
 }
 
-// UC-WRK-48 check 4 at the server, through REST against the database: a reader of the part's
-// collection alone, without the parent's, reads `part_of` as `{available: false}` with no id or
-// title, and the parent itself is not found for them; a reader of the parent's collection alone
-// reads its progress without the part they may not read.
-func TestAParentInAnotherPlaceIsWithheldFromAReaderWithoutItsCollection(t *testing.T) {
-	ctx := context.Background()
+// readersOfAParent creates in B a parent ("Secret epic") in one hub's collection, home, and a part
+// naming it in another hub's, away, and seeds two VIEWERs: reader of away's hub alone and
+// homeReader of home's hub alone.
+type readersOfAParent struct {
+	home, away         shared.ID
+	epic, task         string
+	reader, homeReader shared.ID
+}
+
+func seedReadersOfAParent(ctx context.Context, t *testing.T, registry *usecase.Registry) readersOfAParent {
+	t.Helper()
 	seedMemberships(ctx, t)
 	home := collectionFor(ctx, t, tenantB, authorB)
 	away := collectionFor(ctx, t, tenantB, authorB)
 	own := epicLadder(ctx, t, home)
-	registry := partOfCatalogueFor(ctx, t)
 
 	epic := createdID(t, overREST(ctx, t, registry, http.MethodPost, "/items",
 		`{"type":"TASK","collection_id":"`+home.String()+`","level":"`+own+`","title":"Secret epic"}`).Body.String())
@@ -239,6 +243,19 @@ func TestAParentInAnotherPlaceIsWithheldFromAReaderWithoutItsCollection(t *testi
 			t.Fatalf("seeding the second reader: %v", err)
 		}
 	}
+	return readersOfAParent{home: home, away: away, epic: epic, task: task, reader: reader, homeReader: homeReader}
+}
+
+// UC-WRK-48 check 4 at the server, through REST against the database: a reader of the part's
+// collection alone, without the parent's, reads `part_of` as `{available: false}` with no id or
+// title, and the parent itself is not found for them; a reader of the parent's collection alone
+// reads its progress without the part they may not read.
+func TestAParentInAnotherPlaceIsWithheldFromAReaderWithoutItsCollection(t *testing.T) {
+	ctx := context.Background()
+	registry := partOfCatalogueFor(ctx, t)
+	seeded := seedReadersOfAParent(ctx, t, registry)
+	epic, task, homeReader := seeded.epic, seeded.task, seeded.homeReader
+	reader := seeded.reader
 	second := levelWriter(tenantB, reader)
 
 	read := overRESTAs(ctx, t, registry, second, http.MethodGet, "/items/"+task, "")

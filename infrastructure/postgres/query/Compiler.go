@@ -1208,7 +1208,9 @@ func (b *builder) timeLogged(node view.Node) {
 }
 
 // parent compares the tree parent, else the parent in another place (view.FieldParent). Spelled
-// as the two columns rather than their coalesce, so that each keeps its own index.
+// as the two columns rather than their coalesce, so that each keeps its own index. A parent in
+// another place matches only in a collection the reader reads, as the use case answered them:
+// S1 withholds its id from anyone else (UC-WRK-48), and an unanswered leaf binds none.
 func (b *builder) parent(node view.Node) {
 	switch node.Op {
 	case view.OpIsNull:
@@ -1228,7 +1230,14 @@ func (b *builder) parent(node view.Node) {
 		compare()
 		b.write(` OR (wi.parent_id IS NULL AND wi.part_of_id`)
 		compare()
-		b.write(`))`)
+		b.write(` AND EXISTS (SELECT 1 FROM work_item p WHERE p.tenant_id = current_tenant_id()` +
+			` AND p.id = wi.part_of_id AND p.collection_id = ANY(`)
+		var readable []shared.ID
+		if node.Asked != nil {
+			readable = node.Asked.Readable
+		}
+		b.param(identifiers(readable))
+		b.write(`::uuid[]))))`)
 	default:
 		b.fail(errOperatorNotCompilable(node.Op))
 	}

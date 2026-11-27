@@ -816,10 +816,16 @@ Premises of the concept or specification the code proved false, and how the buil
      stands, because its key is a parent in another place the reader may not read; `labels`,
      `MULTI_SELECT`, `ancestor.<key>` and `due_bucket` stay refused as before. The groups of `parent_id`
      answer no `head` yet.
-117. *`parent` compares both columns*: `(wi.parent_id = $a OR (wi.parent_id IS NULL AND wi.part_of_id = $b))`,
-     never their coalesce, so each keeps its index. Open for the review: `parent.any: <id>` tells a
-     reader which of the entries they read name that id as their parent in another place, also where
-     they cannot read the parent's collection.
+117. *`parent` compares both columns*: `(wi.parent_id = $a OR (wi.parent_id IS NULL AND wi.part_of_id = $b
+     AND EXISTS (SELECT 1 FROM work_item p WHERE ... p.id = wi.part_of_id AND p.collection_id = ANY($c))))`,
+     never their coalesce, so each keeps its index. `$c` are the workspace's collections the reader
+     reads (`QueryItems.readableCollections`: `Collections.InOrder` with private and archived ones, one
+     `Reader.Permitted` batch, at most `MaxSummaryCollections`, above it `query.workspace_too_large`),
+     bound by `Node.AnswerReadable`; an unanswered leaf binds none, and a `QueryItems` without
+     `Collections` and `Reader` refuses `parent` `query.key_not_here`. So `parent.any: <id>` matches a
+     part only for a reader of the parent's collection, as S1 shows its id (choices 55 and 66;
+     `TestTheParentAcrossPlacesMatchesAPartOnlyForAReaderOfItsParent`). The search and a summary do
+     not answer the leaf, so a part matches nothing there.
 118. *The heads are a semi-join over the scope* (`h.id IN (SELECT wi.parent_id ...)`); data §8.3's skip
      through `wi_level_order_idx` is not built. P9's `group_by_parent` measures it and adds the skip
      if the budget is missed.

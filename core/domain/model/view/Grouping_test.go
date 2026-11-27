@@ -3,7 +3,11 @@
 
 package view
 
-import "testing"
+import (
+	"testing"
+
+	"github.com/Jersyfi/hubtask/core/domain/model/shared"
+)
 
 // The groupable fields of the levels concept (contract §5, data.md §8.3).
 func TestTheParentGroupsAndPagesItsGroups(t *testing.T) {
@@ -79,5 +83,28 @@ func TestTheParentAcrossPlacesIsAField(t *testing.T) {
 	}
 	if node := parsed(t, raw); !node.IsLeaf() || node.Field.Name != FieldParent || node.Op != OpIsNull {
 		t.Errorf("parent.any: read as %+v", node)
+	}
+}
+
+// A parent in another place reaches a reader only where they may read its collection (UC-WRK-48,
+// choices 55 and 66), so a parent leaf asks the use case for the collections the reader reads.
+func TestTheParentAcrossPlacesAsksForTheReadableCollections(t *testing.T) {
+	leaf := parsed(t, map[string]any{"field": "parent", "op": "EQ", "value": "11111111-1111-4111-8111-111111111111"})
+	other := parsed(t, map[string]any{"field": "parent_id", "op": "IS_NULL"})
+	tree := Node{Op: OpAnd, Nodes: []Node{leaf, other}}
+	if !NeedsOf(&tree).Readable || NeedsOf(&other).Readable {
+		t.Fatalf("needs: %+v, %+v", NeedsOf(&tree), NeedsOf(&other))
+	}
+	readable := []shared.ID{"22222222-2222-4222-8222-222222222222"}
+	answered := tree.AnswerReadable(readable)
+	if got := answered.Nodes[0].Asked; got == nil || len(got.Readable) != 1 || got.Readable[0] != readable[0] {
+		t.Errorf("the parent leaf is answered %+v", got)
+	}
+	if answered.Nodes[1].Asked != nil {
+		t.Errorf("another leaf is answered %+v", answered.Nodes[1].Asked)
+	}
+	none := leaf.AnswerReadable(nil)
+	if none.Asked == nil || none.Asked.Readable == nil {
+		t.Errorf("no readable collection is no answer: %+v", none.Asked)
 	}
 }

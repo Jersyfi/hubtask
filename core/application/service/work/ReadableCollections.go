@@ -1,0 +1,86 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright (c) 2026 Jérôme Bastian Winkel
+
+package work
+
+import (
+	"context"
+	"strconv"
+
+	repository "github.com/Jersyfi/hubtask/core/application/repository/work"
+	"github.com/Jersyfi/hubtask/core/application/service/access"
+	appshared "github.com/Jersyfi/hubtask/core/application/shared"
+	"github.com/Jersyfi/hubtask/core/domain/model/identity"
+	"github.com/Jersyfi/hubtask/core/domain/model/shared"
+	"github.com/Jersyfi/hubtask/core/domain/model/view"
+	"github.com/Jersyfi/hubtask/core/domain/service"
+)
+
+// answerReadable answers a query's parent leaves with the collections the reader reads, so that a
+// parent in another place matches only where S1 would show its id (UC-WRK-48, choices 55 and 66).
+// A door without the reading refuses the key rather than answering it unbounded.
+func (h QueryItems) answerReadable(ctx context.Context, actor appshared.ActorContext, spec view.Spec) (view.Spec, error) {
+	if !view.NeedsOf(spec.Filter).Readable {
+		return spec, nil
+	}
+	readable, err := h.readableCollections(ctx, actor)
+	if err != nil {
+		return view.Spec{}, err
+	}
+	answered := spec.Filter.AnswerReadable(readable)
+	spec.Filter = &answered
+	return spec, nil
+}
+
+// readableCollections are the workspace's collections, archived ones included, that the reader
+// may read, asked as one batch. At most MaxSummaryCollections: the list is one bound parameter.
+func (h QueryItems) readableCollections(ctx context.Context, actor appshared.ActorContext) ([]shared.ID, error) {
+	if h.Collections == nil || h.Reader == nil {
+		return nil, shared.ErrValidation.WithDetail("query.key_not_here").
+			WithParams(map[string]string{"field": view.FieldParent})
+	}
+	var rows []repository.CollectionInHub
+	err := h.UnitOfWork.WithinReadOnly(ctx, actor.PersistenceScope(), func(ctx context.Context) error {
+		page := repository.Page{Size: 200}
+		for {
+			read, err := h.Collections.InOrder(ctx, repository.CollectionQuery{
+				IncludePrivate: true, IncludeArchived: true, Page: page,
+			})
+			if err != nil {
+				return err
+			}
+			rows = append(rows, read.Collections...)
+			if len(rows) > MaxSummaryCollections {
+				return shared.ErrValidation.WithDetail("query.workspace_too_large").
+					WithParams(map[string]string{"maximum": strconv.Itoa(MaxSummaryCollections)})
+			}
+			if !read.Info.HasMore {
+				return nil
+			}
+			page.Cursor = read.Info.NextCursor
+		}
+	})
+	if err != nil {
+		return nil, err
+	}
+	readable := []shared.ID{}
+	if len(rows) == 0 {
+		return readable, nil
+	}
+	paths := make([][]identity.Scope, 0, len(rows))
+	for _, row := range rows {
+		paths = append(paths, containerPath(row.Collection))
+	}
+	allowed, err := h.Reader.Permitted(ctx, actor, access.Request{
+		Permission: service.PermissionRead, Action: ItemReadAction, TokenScope: itemsRead, TargetType: containerTarget,
+	}, paths)
+	if err != nil {
+		return nil, err
+	}
+	for i, row := range rows {
+		if i < len(allowed) && allowed[i] {
+			readable = append(readable, row.Collection.ID)
+		}
+	}
+	return readable, nil
+}

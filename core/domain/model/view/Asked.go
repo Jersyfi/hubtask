@@ -19,6 +19,9 @@ type Asked struct {
 	Critical []shared.ID
 	// Levels are the workspace's levels in rank order, which a level leaf looks its keys up in.
 	Levels []LevelRef
+	// Readable are the collections the reader may read: a parent leaf matches a parent in another
+	// place only in one of them (UC-WRK-48). Nil on a parent leaf is no answer; empty reads none.
+	Readable []shared.ID
 }
 
 // LevelRef is a level as a statement compares it: an entry stands on it when its shape is Shape
@@ -54,12 +57,14 @@ type Needs struct {
 	Critical bool
 	// Levels is whether a level leaf needs the workspace's levels.
 	Levels bool
+	// Readable is whether a parent leaf needs the collections the reader reads.
+	Readable bool
 	// Groups are the group placeholders the tree names, each once.
 	Groups []Placeholder
 }
 
 // Any reports whether the tree needs anything.
-func (n Needs) Any() bool { return n.Time || n.Critical || n.Levels || len(n.Groups) > 0 }
+func (n Needs) Any() bool { return n.Time || n.Critical || n.Levels || n.Readable || len(n.Groups) > 0 }
 
 // NeedsOf walks a tree, resolved or not, for what it asks.
 func NeedsOf(node *Node) Needs {
@@ -83,6 +88,8 @@ func NeedsOf(node *Node) Needs {
 			needs.Critical = true
 		case FieldLevel:
 			needs.Levels = true
+		case FieldParent:
+			needs.Readable = true
 		}
 		for _, value := range n.Values {
 			kind := value.Placeholder.Kind
@@ -111,6 +118,21 @@ func (n Node) Answer(asked Asked) Node {
 	case FieldTimeLogged, FieldCritical, FieldLevel:
 		answer := asked
 		n.Asked = &answer
+	}
+	return n
+}
+
+// AnswerReadable fills every parent leaf with the collections the reader reads, and nothing else.
+func (n Node) AnswerReadable(readable []shared.ID) Node {
+	if !n.IsLeaf() {
+		answered := Node{Op: n.Op, Nodes: make([]Node, 0, len(n.Nodes))}
+		for _, child := range n.Nodes {
+			answered.Nodes = append(answered.Nodes, child.AnswerReadable(readable))
+		}
+		return answered
+	}
+	if n.Field.Name == FieldParent {
+		n.Asked = &Asked{Readable: append([]shared.ID{}, readable...)}
 	}
 	return n
 }

@@ -57,6 +57,10 @@ type QueryItems struct {
 	Critical CriticalPath
 	// Levels answers `level`, as a leaf and as a grouping; unwired, it is refused.
 	Levels repository.Levels
+	// Collections and Reader decide the collections whose parents in another place `parent`
+	// answers (UC-WRK-48); unwired, it is refused.
+	Collections repository.Collections
+	Reader      Reader
 }
 
 // Execute answers the query.
@@ -144,6 +148,9 @@ func (h QueryItems) admitted(
 		return view.Spec{}, repository.Anchor{}, nil, err
 	}
 	if resolved, err = answerLevels(ctx, actor, h.UnitOfWork, h.Levels, resolved, hubOfAnchor(container)); err != nil {
+		return view.Spec{}, repository.Anchor{}, nil, err
+	}
+	if resolved, err = h.answerReadable(ctx, actor, resolved); err != nil {
 		return view.Spec{}, repository.Anchor{}, nil, err
 	}
 	lens, err := h.lens(ctx, actor, container, resolved)
