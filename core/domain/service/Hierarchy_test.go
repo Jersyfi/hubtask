@@ -5,6 +5,7 @@ package service
 
 import (
 	"errors"
+	"strconv"
 	"testing"
 	"time"
 
@@ -57,8 +58,8 @@ func packageItem() *work.WorkItem {
 		taskItem().ChildPath(hierarchyPackage), 2)
 }
 
-// The placement rule read forwards: the four permitted placements all succeed, and each lands at
-// the depth and on the path the level implies.
+// The placement rule read forwards on the system levels: the four permitted placements all
+// succeed, and each lands at the depth and on the path the level implies.
 func TestTheFourPermittedPlacementsSucceed(t *testing.T) {
 	h := hierarchyOf(t, systemProfiles())
 
@@ -96,7 +97,7 @@ func TestTheFourPermittedPlacementsSucceed(t *testing.T) {
 
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
-			placement, err := h.Place(c.parent, c.childType)
+			placement, _, err := h.PlaceOn(c.parent, "", c.childType, 0)
 			if err != nil {
 				t.Fatalf("error = %v", err)
 			}
@@ -118,8 +119,9 @@ func TestTheFourPermittedPlacementsSucceed(t *testing.T) {
 
 // The placement rule read backwards: every forbidden placement is refused, and each with the code
 // that says which of the reasons it was. Never silently ignored, and never the same answer for
-// three different problems - the fix differs per reason.
-// UC-WRK-06 check 3: a move inside or out is refused where the profile does not permit the type.
+// three different problems - the fix differs per reason. An entry under an entry of its own level
+// is the nesting the level does not allow (L-5), the system levels nesting none.
+// UC-WRK-06 check 3: a move inside or out is refused where the ladder does not permit the level.
 func TestEveryForbiddenPlacementIsRefusedWithItsOwnReason(t *testing.T) {
 	h := hierarchyOf(t, systemProfiles())
 
@@ -127,31 +129,40 @@ func TestEveryForbiddenPlacementIsRefusedWithItsOwnReason(t *testing.T) {
 		name       string
 		parent     *work.WorkItem
 		childType  work.ItemType
+		level      string
 		wantDetail string
 		wantIs     error
 	}{
 		{
 			name: "a work package under a work package", parent: packageItem(), childType: work.ItemWorkPackage,
-			wantDetail: "items.parent_type_invalid", wantIs: shared.ErrValidation,
+			level: "work_package", wantDetail: "items.nesting_too_deep", wantIs: shared.ErrValidation,
 		},
 		{
 			name: "a task under a task", parent: taskItem(), childType: work.ItemTask,
-			wantDetail: "items.parent_type_invalid", wantIs: shared.ErrValidation,
+			level: "task", wantDetail: "items.nesting_too_deep", wantIs: shared.ErrValidation,
 		},
 		{
-			name:       "anything under an activity, which ends the hierarchy",
+			name:       "an activity under an activity, which ends the hierarchy",
 			parent:     itemAt(hierarchyActivity, work.ItemActivity, work.RootPath(hierarchyActivity), 3),
 			childType:  work.ItemActivity,
+			level:      "activity",
+			wantDetail: "items.nesting_too_deep", wantIs: shared.ErrValidation,
+		},
+		{
+			name:       "a work package under an activity",
+			parent:     itemAt(hierarchyActivity, work.ItemActivity, work.RootPath(hierarchyActivity), 3),
+			childType:  work.ItemWorkPackage,
+			level:      "work_package",
 			wantDetail: "items.parent_type_invalid", wantIs: shared.ErrValidation,
 		},
 		{
 			name:   "a work package with no parent item at all",
-			parent: nil, childType: work.ItemWorkPackage,
+			parent: nil, childType: work.ItemWorkPackage, level: "work_package",
 			wantDetail: "items.parent_item_required", wantIs: shared.ErrValidation,
 		},
 		{
 			name:   "an activity with no parent item at all",
-			parent: nil, childType: work.ItemActivity,
+			parent: nil, childType: work.ItemActivity, level: "activity",
 			wantDetail: "items.parent_item_required", wantIs: shared.ErrValidation,
 		},
 		{
@@ -163,7 +174,7 @@ func TestEveryForbiddenPlacementIsRefusedWithItsOwnReason(t *testing.T) {
 
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
-			placement, err := h.Place(c.parent, c.childType)
+			placement, _, err := h.PlaceOn(c.parent, c.level, c.childType, 0)
 			if err == nil {
 				t.Fatalf("no error, and the placement was accepted: %+v", placement)
 			}
@@ -177,11 +188,11 @@ func TestEveryForbiddenPlacementIsRefusedWithItsOwnReason(t *testing.T) {
 	}
 }
 
-// The depth budget is the guard the permitted children cannot be: they say what may sit directly
-// under a type, this says how far the subtree may reach. A profile widened to accept its own type
-// passes the first check and is caught here - which is the day the check earns its keep.
+// The depth is bounded twice: a level nests in itself only as far as its rung allows (L-5) - a
+// profile widened to accept its own type no longer makes a chain -, and no entry stands deeper
+// than MaxDepth, whatever the ladder (L-3).
 // UC-WRK-03 check 2.
-// UC-WRK-06 check 3: the depth budget refuses with items.depth_exceeded.
+// UC-WRK-06 check 3: the depth bound refuses with items.depth_exceeded.
 func TestTheDepthBudgetCatchesWhatThePermittedChildrenCannot(t *testing.T) {
 	selfNesting := []work.CapabilityProfile{
 		{
@@ -194,33 +205,28 @@ func TestTheDepthBudgetCatchesWhatThePermittedChildrenCannot(t *testing.T) {
 	}
 	h := hierarchyOf(t, selfNesting)
 
-	_, err := h.Place(taskItem(), work.ItemTask)
+	_, _, err := h.PlaceOn(taskItem(), "task", work.ItemTask, 0)
+	if got := shared.AsError(err).DetailCode; got != "items.nesting_too_deep" {
+		t.Fatalf("detail code = %v, want items.nesting_too_deep", err)
+	}
+	if _, _, err := h.PlaceOn(taskItem(), "", work.ItemWorkPackage, 0); err != nil {
+		t.Errorf("a work package under a task was refused: %v", err)
+	}
+
+	deepest := itemAt(hierarchyPackage, work.ItemWorkPackage, taskItem().ChildPath(hierarchyPackage), MaxDepth)
+	_, _, err = h.PlaceOn(deepest, "", work.ItemActivity, 0)
 	if got := shared.AsError(err).DetailCode; got != "items.depth_exceeded" {
 		t.Fatalf("detail code = %v, want items.depth_exceeded", err)
 	}
 	// The refusal has to say what the limit was, or a client can only guess how far to climb.
-	if params := shared.AsError(err).Params; params["maximum"] != "3" {
-		t.Errorf("maximum = %q, want 3", params["maximum"])
+	if params := shared.AsError(err).Params; params["maximum"] != strconv.Itoa(MaxDepth) {
+		t.Errorf("maximum = %q, want %d", params["maximum"], MaxDepth)
 	}
-
-	// The permitted placement in the same set still works: the budget refuses the level too far,
-	// not the level below.
-	if _, err := h.Place(taskItem(), work.ItemWorkPackage); err != nil {
-		t.Errorf("a work package under a task was refused: %v", err)
-	}
-}
-
-// A profile narrowed to nothing leaves a type that cannot exist anywhere. Refused explicitly
-// rather than by arithmetic that happens to come out wrong.
-func TestATypeWithNoRoomForItselfCannotBePlaced(t *testing.T) {
-	h := hierarchyOf(t, []work.CapabilityProfile{
-		{Type: work.ItemTask, AllowedChildTypes: []work.ItemType{work.ItemWorkPackage}, MaxDepth: 3},
-		{Type: work.ItemWorkPackage, MaxDepth: 0},
-	})
-
-	_, err := h.Place(taskItem(), work.ItemWorkPackage)
-	if got := shared.AsError(err).DetailCode; got != "items.depth_exceeded" {
-		t.Errorf("detail code = %v, want items.depth_exceeded", err)
+	// One level up the same placement still works: the bound refuses the level too far, not the
+	// level below.
+	deepest.Depth = MaxDepth - 1
+	if _, _, err := h.PlaceOn(deepest, "", work.ItemActivity, 0); err != nil {
+		t.Errorf("an activity at the deepest depth was refused: %v", err)
 	}
 }
 
@@ -244,7 +250,7 @@ func TestAParentThatIsNotAcceptingWorkIsAConflict(t *testing.T) {
 				parent := taskItem()
 				c.adjust(parent)
 
-				_, err := h.Place(parent, childType)
+				_, _, err := h.PlaceOn(parent, "", childType, 0)
 				if !errors.Is(err, shared.ErrConflict) {
 					t.Fatalf("%s: error = %v, want a conflict", childType, err)
 				}
@@ -256,36 +262,28 @@ func TestAParentThatIsNotAcceptingWorkIsAConflict(t *testing.T) {
 	}
 }
 
-// Which types are roots is derived from the set, never named here. A level inserted above the
-// current root is then a change to the data and to nothing else.
+// Which system levels stand alone is derived from the set, never named here: a type no profile
+// accepts as a child stands alone, and a profile that accepts the task takes that from it. A
+// level above the task is an own level of the ladder (TestALadderDecidesWhereAnEntryStands).
 func TestTheRootTypesAreDerivedFromTheProfilesRatherThanNamed(t *testing.T) {
 	h := hierarchyOf(t, systemProfiles())
 
-	if !h.IsRoot(work.ItemTask) {
-		t.Error("a task is not a root, though nothing accepts it as a child")
+	if !h.StandsAlone(work.ItemTask) {
+		t.Error("a task does not stand alone, though nothing accepts it as a child")
 	}
 	for _, itemType := range []work.ItemType{work.ItemWorkPackage, work.ItemActivity} {
-		if h.IsRoot(itemType) {
-			t.Errorf("%s is a root, though something accepts it as a child", itemType)
+		if h.StandsAlone(itemType) {
+			t.Errorf("%s stands alone, though something accepts it as a child", itemType)
 		}
 	}
 
-	// A level above the task: the task stops being the root without a line of this file changing.
 	withEpic := append(systemProfiles(), work.CapabilityProfile{
 		Type:              work.ItemType("EPIC"),
 		AllowedChildTypes: []work.ItemType{work.ItemTask},
 		MaxDepth:          4,
 	})
-	deeper := hierarchyOf(t, withEpic)
-
-	if deeper.IsRoot(work.ItemTask) {
-		t.Error("a task is still a root although an epic accepts it")
-	}
-	if !deeper.IsRoot(work.ItemType("EPIC")) {
-		t.Error("the epic is not a root")
-	}
-	if _, err := deeper.Place(nil, work.ItemType("EPIC")); err != nil {
-		t.Errorf("the new root could not be placed: %v", err)
+	if hierarchyOf(t, withEpic).StandsAlone(work.ItemTask) {
+		t.Error("a task still stands alone although an epic accepts it")
 	}
 }
 
@@ -310,12 +308,12 @@ func TestAProfileSetWithoutARootIsRefused(t *testing.T) {
 	}
 
 	// No profiles at all is not a broken set - it is an installation whose migrations have not
-	// run, and every Place then refuses with the type it was asked about.
+	// run, and every placement then refuses with the type it was asked about.
 	empty, err := NewHierarchy(nil, nil)
 	if err != nil {
 		t.Fatalf("an empty set was refused: %v", err)
 	}
-	if _, err := empty.Place(nil, work.ItemTask); shared.AsError(err).DetailCode != "items.type_unsupported" {
+	if _, _, err := empty.PlaceOn(nil, "", work.ItemTask, 0); shared.AsError(err).DetailCode != "items.type_unsupported" {
 		t.Errorf("error = %v, want items.type_unsupported", err)
 	}
 }
@@ -340,23 +338,23 @@ func TestANarrowedProfileCannotPromoteATypeToTheTopLevel(t *testing.T) {
 		t.Fatalf("the narrowed set is not usable: %v", err)
 	}
 
-	if h.IsRoot(work.ItemWorkPackage) {
+	if h.StandsAlone(work.ItemWorkPackage) {
 		t.Error("the narrowing promoted the work package to the top level")
 	}
-	if _, err := h.Place(nil, work.ItemWorkPackage); shared.AsError(err).DetailCode !=
+	if _, _, err := h.PlaceOn(nil, "work_package", work.ItemWorkPackage, 0); shared.AsError(err).DetailCode !=
 		"items.parent_item_required" {
 		t.Errorf("error = %v, want items.parent_item_required", err)
 	}
 
 	// And under the task it is refused too, by the narrowed profile this time - so the tenant got
 	// what it asked for: no work packages at all, rather than work packages in the wrong place.
-	if _, err := h.Place(taskItem(), work.ItemWorkPackage); shared.AsError(err).DetailCode !=
+	if _, _, err := h.PlaceOn(taskItem(), "work_package", work.ItemWorkPackage, 0); shared.AsError(err).DetailCode !=
 		"items.parent_type_invalid" {
 		t.Errorf("error = %v, want items.parent_type_invalid", err)
 	}
 
 	// What the tenant did keep still works.
-	if _, err := h.Place(nil, work.ItemTask); err != nil {
+	if _, _, err := h.PlaceOn(nil, "", work.ItemTask, 0); err != nil {
 		t.Errorf("a task was refused in the tenant that kept it: %v", err)
 	}
 }
