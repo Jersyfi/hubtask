@@ -67085,7 +67085,7 @@
         "properties": {
           "op": {
             "type": "string",
-            "description": "The operation. Each one is the same operation the route of the same name performs - CREATE_ITEM is POST /items, MOVE_ITEM is POST /items/{itemId}:move, ADD_LABEL is PUT /items/{itemId}/labels/{labelId}, and so on - so what a bulk may do is what a caller may do one entry at a time, never more. TAKE_STEP is POST /items/{itemId}:step, so each entry moves through its own workflow's rules.\n",
+            "description": "The operation. Each one is the same operation the route of the same name performs - CREATE_ITEM is POST /items, MOVE_ITEM is POST /items/{itemId}:move, ADD_LABEL is PUT /items/{itemId}/labels/{labelId}, and so on - so what a bulk may do is what a caller may do one entry at a time, never more. TAKE_STEP is POST /items/{itemId}:step, so each entry moves through its own workflow's rules. CHANGE_LEVEL is PUT /items/{itemId}/level and SET_PART_OF is PUT /items/{itemId}/part-of, each with that operation's body.\n",
             "enum": [
               "CREATE_ITEM",
               "UPDATE_ITEM",
@@ -67097,7 +67097,9 @@
               "ADD_LABEL",
               "REMOVE_LABEL",
               "ASSIGN",
-              "TAKE_STEP"
+              "TAKE_STEP",
+              "CHANGE_LEVEL",
+              "SET_PART_OF"
             ]
           },
           "item_id": {

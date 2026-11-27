@@ -2066,12 +2066,14 @@ func (e BoardWorkflowStatusesCategory) Valid() bool {
 const (
 	ADDLABEL     BulkOperationOp = "ADD_LABEL"
 	ASSIGN       BulkOperationOp = "ASSIGN"
+	CHANGELEVEL  BulkOperationOp = "CHANGE_LEVEL"
 	COMPLETEITEM BulkOperationOp = "COMPLETE_ITEM"
 	CREATEITEM   BulkOperationOp = "CREATE_ITEM"
 	MOVEITEM     BulkOperationOp = "MOVE_ITEM"
 	REMOVELABEL  BulkOperationOp = "REMOVE_LABEL"
 	REOPENITEM   BulkOperationOp = "REOPEN_ITEM"
 	RESTOREITEM  BulkOperationOp = "RESTORE_ITEM"
+	SETPARTOF    BulkOperationOp = "SET_PART_OF"
 	TAKESTEP     BulkOperationOp = "TAKE_STEP"
 	TRASHITEM    BulkOperationOp = "TRASH_ITEM"
 	UPDATEITEM   BulkOperationOp = "UPDATE_ITEM"
@@ -2084,6 +2086,8 @@ func (e BulkOperationOp) Valid() bool {
 		return true
 	case ASSIGN:
 		return true
+	case CHANGELEVEL:
+		return true
 	case COMPLETEITEM:
 		return true
 	case CREATEITEM:
@@ -2095,6 +2099,8 @@ func (e BulkOperationOp) Valid() bool {
 	case REOPENITEM:
 		return true
 	case RESTOREITEM:
+		return true
+	case SETPARTOF:
 		return true
 	case TAKESTEP:
 		return true
@@ -15007,14 +15013,14 @@ type BulkOperation struct {
 	// ItemId The entry the operation is about. Required by every operation except CREATE_ITEM, which has no entry yet.
 	ItemId *openapi_types.UUID `json:"item_id,omitempty"`
 
-	// Op The operation. Each one is the same operation the route of the same name performs - CREATE_ITEM is POST /items, MOVE_ITEM is POST /items/{itemId}:move, ADD_LABEL is PUT /items/{itemId}/labels/{labelId}, and so on - so what a bulk may do is what a caller may do one entry at a time, never more. TAKE_STEP is POST /items/{itemId}:step, so each entry moves through its own workflow's rules.
+	// Op The operation. Each one is the same operation the route of the same name performs - CREATE_ITEM is POST /items, MOVE_ITEM is POST /items/{itemId}:move, ADD_LABEL is PUT /items/{itemId}/labels/{labelId}, and so on - so what a bulk may do is what a caller may do one entry at a time, never more. TAKE_STEP is POST /items/{itemId}:step, so each entry moves through its own workflow's rules. CHANGE_LEVEL is PUT /items/{itemId}/level and SET_PART_OF is PUT /items/{itemId}/part-of, each with that operation's body.
 	Op BulkOperationOp `json:"op"`
 
 	// Payload What the single-entry operation takes in its body, by the field names it takes there. A field the operation does not know is refused by name rather than ignored.
 	Payload *map[string]interface{} `json:"payload,omitempty"`
 }
 
-// BulkOperationOp The operation. Each one is the same operation the route of the same name performs - CREATE_ITEM is POST /items, MOVE_ITEM is POST /items/{itemId}:move, ADD_LABEL is PUT /items/{itemId}/labels/{labelId}, and so on - so what a bulk may do is what a caller may do one entry at a time, never more. TAKE_STEP is POST /items/{itemId}:step, so each entry moves through its own workflow's rules.
+// BulkOperationOp The operation. Each one is the same operation the route of the same name performs - CREATE_ITEM is POST /items, MOVE_ITEM is POST /items/{itemId}:move, ADD_LABEL is PUT /items/{itemId}/labels/{labelId}, and so on - so what a bulk may do is what a caller may do one entry at a time, never more. TAKE_STEP is POST /items/{itemId}:step, so each entry moves through its own workflow's rules. CHANGE_LEVEL is PUT /items/{itemId}/level and SET_PART_OF is PUT /items/{itemId}/part-of, each with that operation's body.
 type BulkOperationOp string
 
 // BulkResult What one operation of a bulk did. Exactly one of `item` and `problem` is present, except for an operation that never ran because an atomic bulk was rolled back - which carries neither and says so by its status.
