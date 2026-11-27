@@ -40753,6 +40753,9 @@ components:
         status: { type: [string, "null"] }
         is_completed: { type: boolean }
         trashed: { type: boolean }
+        progress:
+          $ref: "#/components/schemas/EntryProgress"
+          description: On a group's head only, and only where available.
 
     EntryProgress:
       type: object
@@ -41192,6 +41195,12 @@ components:
           properties:
             field: { type: string }
             limit_per_group: { type: integer, minimum: 1, maximum: 200, default: 50 }
+            groups_cursor:
+              type: [string, "null"]
+              description: >
+                Continues the groups after the last one answered. Grouped by `parent`, `parent_id`,
+                `ancestor.<key>` or `labels`, a response holds at most 200 groups and
+                `groups_page.next_cursor` is this cursor for the next ones.
         expand:
           type: array
           description: >
@@ -41312,7 +41321,18 @@ components:
       properties:
         key:
           type: [string, "null"]
-          description: The grouping value, null for the entries that have none.
+          description: >
+            The grouping value, null for the entries that have none. `UNAVAILABLE` for the one
+            group of entries whose parent the reader may not see.
+        head:
+          oneOf:
+            - $ref: "#/components/schemas/EntryParentRef"
+            - type: "null"
+          description: >
+            Grouped by `parent`, `parent_id` or `ancestor.<key>`: the parent as the reader may see
+            it, with `progress`. A parent out of reach is not a group of its own: all such entries
+            stand in one group with key `UNAVAILABLE` and no head, last before the group of entries
+            without one. Null for every other grouping.
         count:
           type: [integer, "null"]
           description: >
@@ -41341,6 +41361,13 @@ components:
             One entry per distinct value of the grouping field, in the field's own order with the
             group of entries that have no value last. Empty without `group_by`.
           items: { $ref: "#/components/schemas/ItemQueryGroup" }
+        groups_page:
+          $ref: "#/components/schemas/PageInfo"
+          description: >
+            The walk over the groups themselves. Grouped by `parent`, `parent_id`,
+            `ancestor.<key>` or `labels`, its `next_cursor` is sent as `group_by.groups_cursor` for
+            the next groups; the groups without a parent or a label come on the page whose
+            `next_cursor` is null. No snapshot is promised between two pages.
         page: { $ref: "#/components/schemas/PageInfo" }
         total:
           type: [integer, "null"]

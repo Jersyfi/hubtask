@@ -5062,6 +5062,7 @@ class EntryParentRef(TypedDict, total=False):
     status: str | None
     is_completed: bool
     trashed: bool
+    progress: "EntryProgress"
 
 class EntryProgress(TypedDict, total=False):
     """How many of the entry's children in the tree and its parts in other places, one level down, neither archived nor trashed, are done - counting only those the reader may read. Computed at the read, never stored or synchronised. On a read of one entry and on the parts `listEntryParts` answers."""
@@ -5186,6 +5187,7 @@ class ItemExportDocument(TypedDict, total=False):
 class ItemQueryGroup(TypedDict, total=False):
     """One column of a grouped result. Its `page` continues this group and nothing else: a client pages a column by asking again for that column - the key as a filter, this cursor as the cursor."""
     key: Required[str | None]
+    head: "EntryParentRef" | Any
     count: Required[int | None]
     data: Required[list["WorkItem"]]
     page: Required["PageInfo"]
@@ -5194,6 +5196,7 @@ class ItemQueryResult(TypedDict, total=False):
     """`data` carries the rows of an ungrouped query and `groups` those of a grouped one. Both are always present, so that a client reads them unconditionally; the one that does not apply is empty. `page` is the walk of an ungrouped query - a grouped one has no single walk, so it then reports no successor and each group carries its own."""
     data: Required[list["WorkItem"]]
     groups: Required[list["ItemQueryGroup"]]
+    groups_page: "PageInfo"
     page: Required["PageInfo"]
     total: Required[int | None]
 

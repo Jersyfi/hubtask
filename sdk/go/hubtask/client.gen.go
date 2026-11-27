@@ -18760,9 +18760,12 @@ type EntryParentRef struct {
 	Id          *openapi_types.UUID `json:"id,omitempty"`
 	IsCompleted *bool               `json:"is_completed,omitempty"`
 	Level       *string             `json:"level,omitempty"`
-	Status      *string             `json:"status,omitempty"`
-	Title       *string             `json:"title,omitempty"`
-	Trashed     *bool               `json:"trashed,omitempty"`
+
+	// Progress On a group's head only, and only where available.
+	Progress *EntryProgress `json:"progress,omitempty"`
+	Status   *string        `json:"status,omitempty"`
+	Title    *string        `json:"title,omitempty"`
+	Trashed  *bool          `json:"trashed,omitempty"`
 
 	// Type Extensible; /meta/capabilities returns the valid values.
 	Type *ItemType `json:"type,omitempty"`
@@ -20563,8 +20566,11 @@ type ItemQuery struct {
 
 	// GroupBy The board projection: one group per distinct value, each with its own rows and its own cursor. A group's cursor continues that group and is sent back with the group's key as a filter. A custom field with one value per entry groups by that value.
 	GroupBy *struct {
-		Field         string `json:"field"`
-		LimitPerGroup *int   `json:"limit_per_group,omitempty"`
+		Field string `json:"field"`
+
+		// GroupsCursor Continues the groups after the last one answered. Grouped by `parent`, `parent_id`, `ancestor.<key>` or `labels`, a response holds at most 200 groups and `groups_page.next_cursor` is this cursor for the next ones.
+		GroupsCursor  *string `json:"groups_cursor,omitempty"`
+		LimitPerGroup *int    `json:"limit_per_group,omitempty"`
 	} `json:"group_by,omitempty"`
 	IncludeArchived *bool `json:"include_archived,omitempty"`
 	IncludeTrashed  *bool `json:"include_trashed,omitempty"`
@@ -20601,7 +20607,10 @@ type ItemQueryGroup struct {
 	Count *int       `json:"count"`
 	Data  []WorkItem `json:"data"`
 
-	// Key The grouping value, null for the entries that have none.
+	// Head Grouped by `parent`, `parent_id` or `ancestor.<key>`: the parent as the reader may see it, with `progress`. A parent out of reach is not a group of its own: all such entries stand in one group with key `UNAVAILABLE` and no head, last before the group of entries without one. Null for every other grouping.
+	Head *EntryParentRef `json:"head,omitempty"`
+
+	// Key The grouping value, null for the entries that have none. `UNAVAILABLE` for the one group of entries whose parent the reader may not see.
 	Key  *string  `json:"key"`
 	Page PageInfo `json:"page"`
 }
@@ -20612,7 +20621,10 @@ type ItemQueryResult struct {
 
 	// Groups One entry per distinct value of the grouping field, in the field's own order with the group of entries that have no value last. Empty without `group_by`.
 	Groups []ItemQueryGroup `json:"groups"`
-	Page   PageInfo         `json:"page"`
+
+	// GroupsPage The walk over the groups themselves. Grouped by `parent`, `parent_id`, `ancestor.<key>` or `labels`, its `next_cursor` is sent as `group_by.groups_cursor` for the next groups; the groups without a parent or a label come on the page whose `next_cursor` is null. No snapshot is promised between two pages.
+	GroupsPage *PageInfo `json:"groups_page,omitempty"`
+	Page       PageInfo  `json:"page"`
 
 	// Total The size of the whole result with `count=exact`, null otherwise. Also null when counting took longer than its bound (two seconds): the rows are answered without it rather than the read failing.
 	Total *int `json:"total"`
