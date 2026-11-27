@@ -68,7 +68,7 @@ func (q *Queries) ChildCompletion(ctx context.Context, parentID pgtype.UUID) (Ch
 const childLevels = `-- name: ChildLevels :many
 SELECT DISTINCT wi.type, coalesce(wi.level, '')::text AS level
 FROM work_item wi
-WHERE wi.parent_id = $1::uuid
+WHERE wi.tenant_id = current_tenant_id() AND wi.parent_id = $1::uuid
 `
 
 type ChildLevelsRow struct {
@@ -4097,13 +4097,13 @@ WITH RECURSIVE below (id, level, parent_level, direct, run, from_root, depth) AS
          e.level = $1::text, c.depth
   FROM work_item c
   CROSS JOIN LATERAL (SELECT coalesce(nullif(c.level, ''), lower(c.type::text)) AS level) e
-  WHERE c.parent_id = $2::uuid
+  WHERE c.tenant_id = current_tenant_id() AND c.parent_id = $2::uuid
   UNION ALL
   SELECT c.id, e.level, b.level, false,
          CASE WHEN e.level = b.level THEN b.run + 1 ELSE 0 END,
          b.from_root AND e.level = b.level, c.depth
   FROM below b
-  JOIN work_item c ON c.parent_id = b.id
+  JOIN work_item c ON c.tenant_id = current_tenant_id() AND c.parent_id = b.id
   CROSS JOIN LATERAL (SELECT coalesce(nullif(c.level, ''), lower(c.type::text)) AS level) e
 )
 SELECT b.parent_level::text AS parent_level, b.level::text AS level, b.direct::boolean AS direct,

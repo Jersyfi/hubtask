@@ -965,7 +965,7 @@ WHERE id = sqlc.arg('id')::uuid AND version = sqlc.arg('expected_version');
 -- text is a child on its shape's system level.
 SELECT DISTINCT wi.type, coalesce(wi.level, '')::text AS level
 FROM work_item wi
-WHERE wi.parent_id = sqlc.arg('parent_id')::uuid;
+WHERE wi.tenant_id = current_tenant_id() AND wi.parent_id = sqlc.arg('parent_id')::uuid;
 
 -- name: SubtreeShape :many
 -- The shape below one entry, trashed entries included, the entry standing on root_level: per kind
@@ -979,13 +979,13 @@ WITH RECURSIVE below (id, level, parent_level, direct, run, from_root, depth) AS
          e.level = sqlc.arg('root_level')::text, c.depth
   FROM work_item c
   CROSS JOIN LATERAL (SELECT coalesce(nullif(c.level, ''), lower(c.type::text)) AS level) e
-  WHERE c.parent_id = sqlc.arg('item_id')::uuid
+  WHERE c.tenant_id = current_tenant_id() AND c.parent_id = sqlc.arg('item_id')::uuid
   UNION ALL
   SELECT c.id, e.level, b.level, false,
          CASE WHEN e.level = b.level THEN b.run + 1 ELSE 0 END,
          b.from_root AND e.level = b.level, c.depth
   FROM below b
-  JOIN work_item c ON c.parent_id = b.id
+  JOIN work_item c ON c.tenant_id = current_tenant_id() AND c.parent_id = b.id
   CROSS JOIN LATERAL (SELECT coalesce(nullif(c.level, ''), lower(c.type::text)) AS level) e
 )
 SELECT b.parent_level::text AS parent_level, b.level::text AS level, b.direct::boolean AS direct,
