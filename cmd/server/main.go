@@ -1066,6 +1066,9 @@ func run() error {
 		Restrictions: privacyStore,
 		Events:       outbox, Audit: auditSink, Clock: clockadapter.System{}, IDs: ids,
 		TombstoneWindow: cfg.Retention.TombstoneWindow, BatchSize: cfg.Retention.BatchSize,
+		PartsCleared: lifecycle.PartsCleared{
+			Parts: trash, Items: items, History: history, Changes: changes, HLC: hybrid,
+		},
 	}
 
 	// The rule model of data-retention.md §2. One set for the three use cases, so that the

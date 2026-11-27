@@ -563,8 +563,14 @@ type ItemParts interface {
 // only the purge needs it.
 type PartsOfPurged interface {
 	// ClearPartsOfPurged clears it on the parts naming any of ids, the ids themselves left out,
-	// and answers the parts cleared.
-	ClearPartsOfPurged(ctx context.Context, ids []shared.ID, at time.Time) ([]shared.ID, error)
+	// and answers each part cleared with the parent it had.
+	ClearPartsOfPurged(ctx context.Context, ids []shared.ID, at time.Time) ([]ClearedPart, error)
+}
+
+// ClearedPart is a part whose parent in another place was cleared before that parent went.
+type ClearedPart struct {
+	ID  shared.ID
+	Was shared.ID
 }
 
 // PartCount is how many parts of one entry live in one collection, and how many are done.

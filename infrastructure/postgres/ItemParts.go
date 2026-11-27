@@ -215,7 +215,7 @@ func (r ItemRepository) ListParts(
 }
 
 // ClearPartsOfPurged clears the parent in another place of the parts naming entries about to go.
-func (r TrashRepository) ClearPartsOfPurged(ctx context.Context, ids []shared.ID, at time.Time) ([]shared.ID, error) {
+func (r TrashRepository) ClearPartsOfPurged(ctx context.Context, ids []shared.ID, at time.Time) ([]repository.ClearedPart, error) {
 	if len(ids) == 0 {
 		return nil, nil
 	}
@@ -233,5 +233,17 @@ func (r TrashRepository) ClearPartsOfPurged(ctx context.Context, ids []shared.ID
 			WithDetail("postgres.query_failed").
 			WithCause(fmt.Errorf("clearing the parts of %d entries: %w", len(ids), err))
 	}
-	return idsFrom(rows)
+	cleared := make([]repository.ClearedPart, 0, len(rows))
+	for _, row := range rows {
+		id, err := idFrom(row.ID)
+		if err != nil {
+			return nil, err
+		}
+		was, err := idFrom(row.WasPartOfID)
+		if err != nil {
+			return nil, err
+		}
+		cleared = append(cleared, repository.ClearedPart{ID: id, Was: was})
+	}
+	return cleared, nil
 }

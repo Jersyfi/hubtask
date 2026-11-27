@@ -9,6 +9,7 @@ import (
 	"context"
 	"errors"
 	"slices"
+	"strings"
 	"testing"
 	"time"
 
@@ -137,8 +138,8 @@ func TestItemPartsAnswerOnlyTheCallersEntries(t *testing.T) {
 		if err != nil {
 			return err
 		}
-		slices.Sort(cleared)
-		if !slices.Equal(cleared, []shared.ID{partID, donePartID}) {
+		slices.SortFunc(cleared, func(a, b repository.ClearedPart) int { return strings.Compare(a.ID.String(), b.ID.String()) })
+		if !slices.Equal(cleared, []repository.ClearedPart{{ID: partID, Was: epicID}, {ID: donePartID, Was: epicID}}) {
 			t.Errorf("ClearPartsOfPurged: %v", cleared)
 		}
 		after, err := repo.Find(ctx, partID)

@@ -69,6 +69,8 @@ type Purger struct {
 	// TombstoneWindow is the maximum offline window: how long the marker of a removal has to
 	// survive it, and the lower bound an automatic run observes before removing at all.
 	TombstoneWindow time.Duration
+	// PartsCleared clears the parent in another place of the parts of what goes, before it goes.
+	PartsCleared PartsCleared
 	// BatchSize is how many rows one sweep reads. A deletion run works in batches so that a large
 	// one does not hold a single transaction open across the whole of it (data-retention.md §5).
 	BatchSize int
@@ -169,6 +171,9 @@ func (p Purger) Subtree(
 		return 0, err
 	}
 
+	if err := p.clearParts(ctx, actor, ids, now); err != nil {
+		return 0, err
+	}
 	removed, err := p.Trash.PurgeItems(ctx, ids)
 	if err != nil {
 		return 0, err
@@ -287,6 +292,9 @@ func (p Purger) Sweep(
 	// entry first, collections before the hubs that hold them. The database insists on the second
 	// through ON DELETE RESTRICT; the first is what keeps a cascade from removing rows this run has
 	// not journalled.
+	if err := p.clearParts(ctx, actor, removableItems, now); err != nil {
+		return outcome, err
+	}
 	removedItems, err := p.Trash.PurgeItems(ctx, removableItems)
 	if err != nil {
 		return outcome, err

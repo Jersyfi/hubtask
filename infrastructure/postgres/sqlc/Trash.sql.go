@@ -12,13 +12,15 @@ import (
 )
 
 const clearPartsOfPurged = `-- name: ClearPartsOfPurged :many
-UPDATE work_item SET
+UPDATE work_item w SET
   part_of_id = NULL,
   updated_at = $1,
-  version    = version + 1
-WHERE tenant_id = current_tenant_id() AND part_of_id = ANY($2::uuid[])
-  AND NOT (id = ANY($2::uuid[]))
-RETURNING id
+  version    = w.version + 1
+FROM work_item was
+WHERE was.tenant_id = w.tenant_id AND was.id = w.id
+  AND w.tenant_id = current_tenant_id() AND w.part_of_id = ANY($2::uuid[])
+  AND NOT (w.id = ANY($2::uuid[]))
+RETURNING w.id, was.part_of_id::uuid AS was_part_of_id
 `
 
 type ClearPartsOfPurgedParams struct {
@@ -26,22 +28,28 @@ type ClearPartsOfPurgedParams struct {
 	Ids       []pgtype.UUID
 }
 
+type ClearPartsOfPurgedRow struct {
+	ID          pgtype.UUID
+	WasPartOfID pgtype.UUID
+}
+
 // The parts naming entries about to be removed for good lose that parent first, in the same
 // transaction, so each part's history and change record can say so (data.md §4.3); the reference's
-// ON DELETE SET NULL is only the net for a path that forgets.
-func (q *Queries) ClearPartsOfPurged(ctx context.Context, arg ClearPartsOfPurgedParams) ([]pgtype.UUID, error) {
+// ON DELETE SET NULL is only the net for a path that forgets. The self-join answers the parent each
+// part had: it reads the row as it was before this statement.
+func (q *Queries) ClearPartsOfPurged(ctx context.Context, arg ClearPartsOfPurgedParams) ([]ClearPartsOfPurgedRow, error) {
 	rows, err := q.db.Query(ctx, clearPartsOfPurged, arg.UpdatedAt, arg.Ids)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	items := []pgtype.UUID{}
+	items := []ClearPartsOfPurgedRow{}
 	for rows.Next() {
-		var id pgtype.UUID
-		if err := rows.Scan(&id); err != nil {
+		var i ClearPartsOfPurgedRow
+		if err := rows.Scan(&i.ID, &i.WasPartOfID); err != nil {
 			return nil, err
 		}
-		items = append(items, id)
+		items = append(items, i)
 	}
 	if err := rows.Err(); err != nil {
 		return nil, err
