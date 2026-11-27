@@ -408,7 +408,15 @@ budget without a cursor, as §3.1 of offline-sync.md intends. Live delivery to 6
 P95 302 ms; 30 writers on one live document ended equal once two faults were fixed (a socket cut
 at the request timeout, a ping that stalled a busy connection). The CMDB views at the hub's ceiling
 peaked at 796 MiB resident, over the 768 MiB `GOMEMLIMIT` of the run, and health and the service
-map at P95 248 and 390 ms, over SLO-2. A connector's reconciliation at volume is *not measured*. Every
+map at P95 248 and 390 ms, over SLO-2. **The levels ran at 10⁶ on 2026-11-27**
+([evidence](../evidence/levels-1000000-2026-11-27.md)): upgraded from migration 0450 over the
+seeded rows, 0453 built its five indexes in 2.2 s, 0456 and 0457 validated in 0.3 and 0.2 s. In the
+170 124-entry workspace a level's checks (`LevelInUse`, `LevelInLadder`, `ListLadders`,
+`CountPartsBrokenByRank`) held P95 2.4 ms of database time with eight callers, within a millisecond of
+an empty transaction; the option gate's read added 1.1 ms; a board's level changed inline over
+4 726 entries in 279 ms P95, 21 ms inside SLO-3; one batch of 500 moved to another level in 60 ms;
+the board on its level held P95 44 ms through the binary. A twelve-deep completion's roll-up and
+the levels at 10⁷ are *not measured*. A connector's reconciliation at volume is *not measured*. Every
 ceiling the code enforces stands beside the largest size measured in
 [support-matrix.md](./support-matrix.md) §9.
 
