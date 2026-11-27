@@ -253,13 +253,7 @@ func (h SetContainerStructure) write(
 	if err != nil {
 		return StructureResult{}, err
 	}
-	if !plan.queued && h.Placement.Wired() {
-		for _, move := range plan.moves {
-			if move.board && !slices.Contains(boardMove.collections, move.Collection) {
-				boardMove.collections = append(boardMove.collections, move.Collection)
-			}
-		}
-	}
+	boardMove = plan.placeInline(boardMove, h.Placement)
 	job, err := h.Placement.settle(ctx, actor, updated.ID, boardMove, now)
 	if err != nil {
 		return StructureResult{}, err
@@ -579,13 +573,7 @@ func (h SetContainerStructure) Descriptor() usecase.Descriptor {
 					"top level's type, labelled with its former parent's title. FLATTEN is not undone " +
 					"by switching back.",
 			},
-			{
-				Name: "removed_levels", Kind: usecase.KindObject,
-				Description: "Per level the new ladder leaves out where entries stand, HIDE or the key " +
-					"of a level of the new ladder to move them to; a level not named is hidden. A move " +
-					"to a level of another shape, or one that does not hold their children's and " +
-					"parents' levels, is refused as levels.move_refuses_children.",
-			},
+			removedLevelsField(),
 			{
 				Name: "expected_version", Kind: usecase.KindInt, CallerOnly: true,
 				Description: "The version last read, from the If-Match header over REST.",
@@ -660,6 +648,17 @@ func structureResultOutput(result StructureResult) usecase.Output {
 	}
 	boardJobOutput(out, job)
 	return out
+}
+
+// removedLevelsField is the input both structure writes and their previews take.
+func removedLevelsField() usecase.Field {
+	return usecase.Field{
+		Name: "removed_levels", Kind: usecase.KindObject,
+		Description: "Per level the new ladder leaves out where entries stand, HIDE or the key " +
+			"of a level of the new ladder to move them to; a level not named is hidden. A move " +
+			"to a level of another shape, or one that does not hold their children's and " +
+			"parents' levels, is refused as levels.move_refuses_children.",
+	}
 }
 
 // removedLevelsFrom reads removed_levels: each level's choice, HIDE or a level's key.

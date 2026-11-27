@@ -4057,6 +4057,7 @@ class WorkspaceStructureChange(TypedDict, total=False):
     reset: list["StructureSettingName"]
     locks: list[str]
     default_preset: Literal["LIST", "TASKS", "PROJECT", "FLOW"] | None
+    removed_levels: dict[str, Any]
     default_preset_id: str | None
 
 StructureSettingName = Literal["levels", "fields", "views", "counts", "completion", "capture", "celebration", "automation", "entry_types"]

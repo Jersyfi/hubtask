@@ -192,6 +192,20 @@ func (a ApplyLadderChange) plan(
 	return plan, nil
 }
 
+// placeInline adds the boards an inline move reaches to what the write places itself; a queued
+// move's job places them.
+func (plan ladderPlan) placeInline(move boardMove, placement BoardPlacement) boardMove {
+	if plan.queued || !placement.Wired() {
+		return move
+	}
+	for _, step := range plan.moves {
+		if step.board && !slices.Contains(move.collections, step.Collection) {
+			move.collections = append(move.collections, step.Collection)
+		}
+	}
+	return move
+}
+
 func levelsUnknown(path, key string) error {
 	return shared.ErrValidation.WithDetail("levels.unknown").WithParams(map[string]string{"key": key}).
 		WithFields(shared.FieldError{Path: path, Code: "levels.unknown", Params: map[string]string{"key": key}})

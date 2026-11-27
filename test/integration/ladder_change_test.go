@@ -25,7 +25,7 @@ import (
 	"github.com/Jersyfi/hubtask/presentation/worker"
 )
 
-// ladderChangeCatalogue wires a collection's structure write and its preview to the real
+// ladderChangeCatalogue wires the collection's and the workspace's structure writes and their previews to the real
 // adapters, with Move to moving up to inline entries in the write and batch per run of its job.
 func ladderChangeCatalogue(ctx context.Context, t *testing.T, inline, batch int) (*usecase.Registry, work.ApplyLadderChange) {
 	t.Helper()
@@ -61,8 +61,15 @@ func ladderChangeCatalogue(ctx context.Context, t *testing.T, inline, batch int)
 		Ladders: work.LadderGate{Options: ownLevelsInUse{}, Floor: floorAt(true), GateMigration: 451},
 		Apply:   apply,
 	}
+	workspace := work.SetWorkspaceStructure{
+		Structure: resolver, Authorizer: authorizer, Changes: changes, Epochs: postgres.NewEpochRepository(),
+		Audit: sink, UnitOfWork: unitOfWork, Clock: fixed, HLC: hybrid, Text: textadapter.Forms{},
+		Ladders: set.Ladders, Apply: apply,
+	}
 	registry, err := usecase.NewRegistry(nil, set.Descriptor(),
-		work.PreviewContainerStructure{Set: set, Shapes: itemRepo()}.Descriptor())
+		work.PreviewContainerStructure{Set: set, Shapes: itemRepo()}.Descriptor(),
+		workspace.Descriptor(),
+		work.PreviewWorkspaceStructure{Set: workspace, Shapes: itemRepo(), Reader: authorizer}.Descriptor())
 	if err != nil {
 		t.Fatalf("building the catalogue: %v", err)
 	}

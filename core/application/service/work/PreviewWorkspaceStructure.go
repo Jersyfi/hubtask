@@ -148,6 +148,16 @@ func (h PreviewWorkspaceStructure) count(
 		}
 	}
 
+	steps := make([]ladderStep, 0, len(collections))
+	for _, id := range collections {
+		steps = append(steps, ladderStep{collection: id, before: befores[id].Values.Levels, after: afters[id].Values.Levels})
+	}
+	plan, err := h.Set.Apply.plan(ctx, bound.Rank(), steps, cmd.RemovedLevels)
+	if err != nil {
+		return StructurePreview{}, err
+	}
+	preview.Relevel = plan.relevel
+
 	shapes, err := h.Shapes.ShapesIn(ctx, collections, previewEntryCeiling)
 	if err != nil {
 		return StructurePreview{}, err
@@ -170,7 +180,8 @@ func (h PreviewWorkspaceStructure) Descriptor() usecase.Descriptor {
 			"every hub and collection that follows it, before it is made: the levels whose entries " +
 			"would be hidden with how many, the fields whose values would be hidden with on how " +
 			"many entries, the views no longer offered, what would no longer run by itself, and " +
-			"the hubs and collections that keep their own value. Takes what SetWorkspaceStructure " +
+			"the hubs and collections that keep their own value, and per level the ladder leaves out " +
+			"its entries and where removed_levels takes them. Takes what SetWorkspaceStructure " +
 			"takes and refuses what it would refuse. Writes nothing; nothing a change hides is deleted.",
 		SideEffects: "None.",
 		ReadOnly:    true,

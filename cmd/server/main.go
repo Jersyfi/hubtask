@@ -3585,11 +3585,12 @@ func run() error {
 			Structure: structures, Authorizer: authorizer, Changes: changes,
 			Epochs: postgres.NewEpochRepository(), Audit: auditSink, UnitOfWork: unitOfWork,
 			Clock: clockadapter.System{}, HLC: hybrid, Text: forms, Ladders: ladderGate,
-			Placement: boardPlacement,
+			Placement: boardPlacement, Apply: applyLadderChange,
 		}.Descriptor(),
 		work.PreviewWorkspaceStructure{
 			Set: work.SetWorkspaceStructure{
 				Structure: structures, Authorizer: authorizer, UnitOfWork: unitOfWork, Text: forms, Ladders: ladderGate,
+				Apply: applyLadderChange,
 			},
 			Shapes: items, Reader: authorizer,
 		}.Descriptor(),

@@ -5,6 +5,7 @@ package work
 
 import (
 	"context"
+	"math"
 	"slices"
 	"strconv"
 	"time"
@@ -54,6 +55,8 @@ type SetWorkspaceStructure struct {
 	Ladders    LadderGate
 	// Placement places the entries of the boards whose level the write moves.
 	Placement BoardPlacement
+	// Apply hides or moves the entries of a level the write's ladder leaves out.
+	Apply ApplyLadderChange
 }
 
 // SetWorkspaceStructureCommand is the input, typed.
@@ -67,6 +70,9 @@ type SetWorkspaceStructureCommand struct {
 	DefaultPreset      domain.PresetKey
 	ClearDefaultPreset bool
 	ExpectedVersion    int
+	// RemovedLevels is, per level the new ladder leaves out, HIDE or the level its entries move to;
+	// a level not named is hidden (L-8).
+	RemovedLevels map[string]string
 }
 
 // WorkspaceStructureResult is the workspace's structure after the change, with the tenant row's
@@ -77,6 +83,8 @@ type WorkspaceStructureResult struct {
 	Version   int
 	// BoardJob is the job placing the boards whose level the write moved, as StructureResult's.
 	BoardJob shared.ID
+	// LevelJob is the job moving the entries of the levels the write left out, likewise.
+	LevelJob shared.ID
 }
 
 // Execute changes the workspace's structure.
@@ -152,8 +160,18 @@ func (h SetWorkspaceStructure) write(
 	if err != nil {
 		return WorkspaceStructureResult{}, err
 	}
+	var laddersBefore map[shared.ID][]domain.Level
+	if slices.Contains(moved, domain.SettingLevels) || len(cmd.RemovedLevels) > 0 {
+		if laddersBefore, err = collectionLadders(ctx, h.Structure, reading); err != nil {
+			return WorkspaceStructureResult{}, err
+		}
+	}
 	reading.workspace = &next
 	boardMove, err := h.Placement.changed(ctx, reading, boards, boardsFrom, domain.Container{})
+	if err != nil {
+		return WorkspaceStructureResult{}, err
+	}
+	plan, err := workspaceLadderPlan(ctx, h.Structure, h.Apply, reading, bound, laddersBefore, cmd.RemovedLevels)
 	if err != nil {
 		return WorkspaceStructureResult{}, err
 	}
@@ -172,14 +190,64 @@ func (h SetWorkspaceStructure) write(
 			return WorkspaceStructureResult{}, err
 		}
 	}
+	levelJob, err := h.Apply.apply(ctx, actor, "", plan, now)
+	if err != nil {
+		return WorkspaceStructureResult{}, err
+	}
+	boardMove = plan.placeInline(boardMove, h.Placement)
 	job, err := h.Placement.settle(ctx, actor, "", boardMove, now)
 	if err != nil {
 		return WorkspaceStructureResult{}, err
 	}
-	if err := h.recordAudit(ctx, actor, current, next, moved, now, boardMoveAudit(boardMove)...); err != nil {
+	extra := append(boardMoveAudit(boardMove), ladderAudit(plan)...)
+	if err := h.recordAudit(ctx, actor, current, next, moved, now, extra...); err != nil {
 		return WorkspaceStructureResult{}, err
 	}
-	return WorkspaceStructureResult{Workspace: next, Structure: after, Version: version + 1, BoardJob: job}, nil
+	return WorkspaceStructureResult{
+		Workspace: next, Structure: after, Version: version + 1, BoardJob: job, LevelJob: levelJob,
+	}, nil
+}
+
+// collectionLadders reads the ladder in force of every collection that follows the workspace, under
+// the layers the reading holds. Unbounded, unlike the fan-out: a collection past the ceiling would
+// keep a removed level's entries where Move to was asked.
+func collectionLadders(ctx context.Context, resolver StructureResolver, reading *layerReading) (map[shared.ID][]domain.Level, error) {
+	heirs, err := resolver.Structures.Heirs(ctx, shared.ID(""), math.MaxInt32)
+	if err != nil {
+		return nil, err
+	}
+	ladders := map[shared.ID][]domain.Level{}
+	for _, heir := range heirs {
+		if heir.Type != domain.ContainerCollection {
+			continue
+		}
+		effective, err := reading.Of(ctx, heir)
+		if err != nil {
+			return nil, err
+		}
+		ladders[heir.ID] = effective.Values.Levels
+	}
+	return ladders, nil
+}
+
+// workspaceLadderPlan judges what a workspace's write owes the levels its ladder leaves out, over
+// every collection that follows it, each ladder before as given and after as the reading holds.
+func workspaceLadderPlan(
+	ctx context.Context, resolver StructureResolver, apply ApplyLadderChange, reading *layerReading,
+	bound domain.StructureBound, before map[shared.ID][]domain.Level, removed map[string]string,
+) (ladderPlan, error) {
+	if before == nil {
+		return ladderPlan{}, nil
+	}
+	after, err := collectionLadders(ctx, resolver, reading)
+	if err != nil {
+		return ladderPlan{}, err
+	}
+	steps := make([]ladderStep, 0, len(after))
+	for id, ladder := range after {
+		steps = append(steps, ladderStep{collection: id, before: before[id], after: ladder})
+	}
+	return apply.plan(ctx, bound.Rank(), steps, removed)
 }
 
 // decide is the workspace's next layer. A lock already there keeps its author; a new one is the
@@ -360,7 +428,9 @@ func (h SetWorkspaceStructure) Descriptor() usecase.Descriptor {
 			"entries out of them and places the new level's by status or completion, each " +
 			"announced as item.updated: in the write up to max_relevel_sync entries, else by a " +
 			"job, answered as board_placement_queued with its job_id while the structure says " +
-			"board_placing.",
+			"board_placing. A ladder that leaves out a level entries stand on hides them, or " +
+			"moves them to the level removed_levels names, each announced as item.updated and " +
+			"written into its history, by a job above max_relevel_sync entries.",
 		TokenScope: workspaceManageScope,
 		Input: []usecase.Field{
 			{Name: "preset", Kind: usecase.KindString, Enum: presets,
@@ -380,6 +450,7 @@ func (h SetWorkspaceStructure) Descriptor() usecase.Descriptor {
 					"instead of default_preset."},
 			{Name: "clear_default_preset", Kind: usecase.KindBool,
 				Description: "Removes the default preset: new hubs then start from the workspace's values."},
+			removedLevelsField(),
 			{Name: "expected_version", Kind: usecase.KindInt, CallerOnly: true,
 				Description: "The workspace's version last read, from the If-Match header over REST."},
 		},
@@ -408,7 +479,11 @@ func (h SetWorkspaceStructure) invoke(
 	}
 	out := usecase.Output(workspaceStructureOutput(result.Structure, result.Workspace))
 	out["version"] = result.Version
-	boardJobOutput(out, result.BoardJob)
+	job := result.BoardJob
+	if job.IsZero() {
+		job = result.LevelJob
+	}
+	boardJobOutput(out, job)
 	return out, nil
 }
 
@@ -434,6 +509,9 @@ func workspaceStructureCommandFrom(in usecase.Input) (SetWorkspaceStructureComma
 		}
 	}
 	if cmd.Reset, err = settingsResetFrom(in); err != nil {
+		return SetWorkspaceStructureCommand{}, err
+	}
+	if cmd.RemovedLevels, err = removedLevelsFrom(in); err != nil {
 		return SetWorkspaceStructureCommand{}, err
 	}
 	if in.Present("locks") {
