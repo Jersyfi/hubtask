@@ -55,7 +55,7 @@ type Levels interface {
 	// its presets'.
 	Ladders(ctx context.Context) ([]work.StoredLadder, error)
 
-	// CountPartsBrokenByRank counts the living entries whose parent in another place stands on one
-	// of the pairs of levels.
-	CountPartsBrokenByRank(ctx context.Context, pairs []work.LevelPair) (int, error)
+	// CountPartsBrokenByRank counts, per collection, the living entries whose parent in another
+	// place stands on one of the pairs of levels.
+	CountPartsBrokenByRank(ctx context.Context, pairs []work.LevelPair) ([]work.PartsBroken, error)
 }

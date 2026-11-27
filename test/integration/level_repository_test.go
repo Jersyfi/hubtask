@@ -364,11 +364,12 @@ func TestTheLaddersAndThePartsARankBreaksAreTheWorkspacesOwn(t *testing.T) {
 			ladders[0].Rungs[0].Level != "epic" || ladders[0].Rungs[0].Children[0] != "story" || ladders[0].Rungs[1].Level != "task" {
 			t.Errorf("ListLadders: %+v, %v", ladders, err)
 		}
-		if broken, err := levels.CountPartsBrokenByRank(ctx, []domain.LevelPair{storyUnderEpic}); err != nil || broken != 1 {
-			t.Errorf("CountPartsBrokenByRank, the story under the epic: %d, %v", broken, err)
+		if broken, err := levels.CountPartsBrokenByRank(ctx, []domain.LevelPair{storyUnderEpic}); err != nil || len(broken) != 1 ||
+			broken[0] != (domain.PartsBroken{HubID: hub, CollectionID: stories, Count: 1}) {
+			t.Errorf("CountPartsBrokenByRank, the story under the epic: %+v, %v", broken, err)
 		}
-		if broken, err := levels.CountPartsBrokenByRank(ctx, []domain.LevelPair{taskUnderEpic}); err != nil || broken != 0 {
-			t.Errorf("CountPartsBrokenByRank, another pair: %d, %v", broken, err)
+		if broken, err := levels.CountPartsBrokenByRank(ctx, []domain.LevelPair{taskUnderEpic}); err != nil || len(broken) != 0 {
+			t.Errorf("CountPartsBrokenByRank, another pair: %+v, %v", broken, err)
 		}
 		return nil
 	})
@@ -377,8 +378,8 @@ func TestTheLaddersAndThePartsARankBreaksAreTheWorkspacesOwn(t *testing.T) {
 		if ladders, err := levels.Ladders(ctx); err != nil || len(ladders) != 0 {
 			t.Errorf("ListLadders: B reads C's ladders %+v, %v", ladders, err)
 		}
-		if broken, err := levels.CountPartsBrokenByRank(ctx, []domain.LevelPair{storyUnderEpic}); err != nil || broken != 0 {
-			t.Errorf("CountPartsBrokenByRank: B counts C's parts: %d, %v", broken, err)
+		if broken, err := levels.CountPartsBrokenByRank(ctx, []domain.LevelPair{storyUnderEpic}); err != nil || len(broken) != 0 {
+			t.Errorf("CountPartsBrokenByRank: B counts C's parts: %+v, %v", broken, err)
 		}
 		return nil
 	})

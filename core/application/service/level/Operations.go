@@ -475,13 +475,13 @@ func (h ChangeLevel) Execute(ctx context.Context, actor appshared.ActorContext, 
 		if err != nil {
 			return err
 		}
-		broken, err := h.Registry.partsBroken(ctx, order, after)
+		broken, readable, err := h.Registry.partsBroken(ctx, actor, order, after)
 		if err != nil {
 			return err
 		}
-		if broken > 0 {
+		if broken {
 			return shared.ErrConflict.WithDetail("levels.rank_breaks_parents").
-				WithParams(map[string]string{"count": strconv.Itoa(broken)})
+				WithParams(map[string]string{"count": strconv.Itoa(readable)})
 		}
 		changed = next
 		if len(changes) == 0 {
@@ -634,7 +634,7 @@ func (h PreviewLevelChange) Execute(ctx context.Context, actor appshared.ActorCo
 		if err != nil {
 			return err
 		}
-		if preview.PartsBroken, err = h.Registry.partsBroken(ctx, order, after); err != nil {
+		if _, preview.PartsBroken, err = h.Registry.partsBroken(ctx, actor, order, after); err != nil {
 			return err
 		}
 		ladders, err := h.Registry.Levels.Ladders(ctx)

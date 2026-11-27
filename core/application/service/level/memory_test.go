@@ -34,9 +34,13 @@ type memoryLevels struct {
 	rows    []domain.LevelDefinition
 	inUse   map[string]bool
 	ladders []domain.StoredLadder
-	// parts is one pair of levels per entry with a parent in another place.
-	parts []domain.LevelPair
+	// parts is one pair of levels per entry with a parent in another place; partIn the
+	// collection of the entry at the same index, storiesIn where it names none.
+	parts  []domain.LevelPair
+	partIn []shared.ID
 }
+
+var storiesIn = shared.MustParseID("018f0000-0000-7000-8000-000000000c01")
 
 func (m *memoryLevels) List(context.Context) ([]domain.LevelDefinition, error) {
 	return slices.Clone(m.rows), nil
@@ -98,14 +102,24 @@ func (m *memoryLevels) Ladders(context.Context) ([]domain.StoredLadder, error) {
 	return slices.Clone(m.ladders), nil
 }
 
-func (m *memoryLevels) CountPartsBrokenByRank(_ context.Context, pairs []domain.LevelPair) (int, error) {
-	count := 0
-	for _, part := range m.parts {
-		if slices.Contains(pairs, part) {
-			count++
+func (m *memoryLevels) CountPartsBrokenByRank(_ context.Context, pairs []domain.LevelPair) ([]domain.PartsBroken, error) {
+	var counts []domain.PartsBroken
+	for i, part := range m.parts {
+		if !slices.Contains(pairs, part) {
+			continue
 		}
+		in := storiesIn
+		if i < len(m.partIn) {
+			in = m.partIn[i]
+		}
+		at := slices.IndexFunc(counts, func(c domain.PartsBroken) bool { return c.CollectionID == in })
+		if at < 0 {
+			counts = append(counts, domain.PartsBroken{HubID: hubA, CollectionID: in})
+			at = len(counts) - 1
+		}
+		counts[at].Count++
 	}
-	return count, nil
+	return counts, nil
 }
 
 type allow struct{}

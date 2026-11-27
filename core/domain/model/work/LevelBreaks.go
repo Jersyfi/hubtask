@@ -5,6 +5,7 @@ package work
 
 import (
 	"github.com/Jersyfi/hubtask/core/domain/model/setting"
+	"github.com/Jersyfi/hubtask/core/domain/model/shared"
 )
 
 // LevelPair is a parent's level over a child's as two entries name them: a shape and a level key,
@@ -14,6 +15,14 @@ type LevelPair struct {
 	ChildLevel  string
 	ParentShape ItemType
 	ParentLevel string
+}
+
+// PartsBroken is how many entries of one collection a change of rank would put above their
+// parent in another place: counted by the child's collection, so a reader counts only the
+// entries they may read (T-36).
+type PartsBroken struct {
+	HubID, CollectionID shared.ID
+	Count               int
 }
 
 // names answers the spellings an entry on the level carries: a system level is its key, or none.

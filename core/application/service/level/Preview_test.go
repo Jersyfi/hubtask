@@ -9,7 +9,10 @@ import (
 	"testing"
 
 	settingrepo "github.com/Jersyfi/hubtask/core/application/repository/setting"
+	"github.com/Jersyfi/hubtask/core/application/service/access"
 	levelservice "github.com/Jersyfi/hubtask/core/application/service/level"
+	appshared "github.com/Jersyfi/hubtask/core/application/shared"
+	"github.com/Jersyfi/hubtask/core/domain/model/identity"
 	"github.com/Jersyfi/hubtask/core/domain/model/setting"
 	"github.com/Jersyfi/hubtask/core/domain/model/shared"
 	domain "github.com/Jersyfi/hubtask/core/domain/model/work"
@@ -165,5 +168,54 @@ func TestTheInstallationsBoundOnLevelsIsHeld(t *testing.T) {
 		Key: "theme", Shape: domain.ItemTask, Name: "Theme", Icon: "layers",
 	}); err != nil {
 		t.Fatalf("under a bound of six: %v", err)
+	}
+}
+
+// readsOnly lets the caller read one collection alone.
+type readsOnly struct {
+	allow
+	collection shared.ID
+}
+
+func (r readsOnly) Permitted(_ context.Context, _ appshared.ActorContext, _ access.Request, paths [][]identity.Scope) ([]bool, error) {
+	out := make([]bool, len(paths))
+	for i, path := range paths {
+		out[i] = path[len(path)-1] == identity.CollectionScope(r.collection)
+	}
+	return out, nil
+}
+
+// T-36: the parents a change of rank would break are counted only where the caller may read the
+// entry, in the preview and in the refusal; one the caller may not read still refuses the change,
+// and is named by no number.
+func TestAChangeOfRankCountsOnlyTheEntriesItsWriterMayRead(t *testing.T) {
+	ctx := context.Background()
+	store, r := epicOverStory(t)
+	elsewhere := shared.MustParseID("018f0000-0000-7000-8000-000000000c02")
+	store.parts = append(store.parts, store.parts[0])
+	store.partIn = []shared.ID{storiesIn, elsewhere}
+	r.Visibility = readsOnly{collection: storiesIn}
+	down := 1
+	preview, err := levelservice.PreviewLevelChange{Registry: r}.Execute(ctx, member(), "epic", domain.LevelChange{Position: &down})
+	if err != nil || preview.PartsBroken != 1 {
+		t.Fatalf("preview %+v, %v; want the one entry the caller reads", preview, err)
+	}
+	_, err = levelservice.ChangeLevel{Registry: r}.Execute(ctx, member(), levelservice.ChangeLevelCommand{
+		Key: "epic", Change: domain.LevelChange{Position: &down},
+	})
+	var refusal *shared.Error
+	if !errors.As(err, &refusal) || refusal.DetailCode != "levels.rank_breaks_parents" || refusal.Params["count"] != "1" {
+		t.Fatalf("the change: %v", err)
+	}
+
+	r.Visibility = readsOnly{collection: shared.MustParseID("018f0000-0000-7000-8000-000000000c03")}
+	if preview, err := (levelservice.PreviewLevelChange{Registry: r}).Execute(ctx, member(), "epic", domain.LevelChange{Position: &down}); err != nil || preview.PartsBroken != 0 {
+		t.Fatalf("a caller reading neither: %+v, %v", preview, err)
+	}
+	_, err = levelservice.ChangeLevel{Registry: r}.Execute(ctx, member(), levelservice.ChangeLevelCommand{
+		Key: "epic", Change: domain.LevelChange{Position: &down},
+	})
+	if !errors.As(err, &refusal) || refusal.DetailCode != "levels.rank_breaks_parents" || refusal.Params["count"] != "0" {
+		t.Fatalf("a change breaking only what the caller cannot read: %v", err)
 	}
 }

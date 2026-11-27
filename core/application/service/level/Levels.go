@@ -176,13 +176,38 @@ func (r Registry) checkPlacement(
 }
 
 // partsBroken counts the entries whose parent in another place a change of rank would put at or
-// below them (L-8).
-func (r Registry) partsBroken(ctx context.Context, before, after domain.RankOrder) (int, error) {
+// below them (L-8): any at all, and those in collections the caller may read - the only number
+// an answer names, so a change scoped to a hub counts no entry of a place its writer cannot read
+// (T-36).
+func (r Registry) partsBroken(ctx context.Context, actor appshared.ActorContext, before, after domain.RankOrder) (broken bool, readable int, err error) {
 	pairs := before.Inverted(after)
 	if len(pairs) == 0 {
-		return 0, nil
+		return false, 0, nil
 	}
-	return r.Levels.CountPartsBrokenByRank(ctx, pairs)
+	counts, err := r.Levels.CountPartsBrokenByRank(ctx, pairs)
+	if err != nil || len(counts) == 0 {
+		return false, 0, err
+	}
+	paths := make([][]identity.Scope, 0, len(counts))
+	for _, c := range counts {
+		paths = append(paths, service.ContainerScopes(domain.Container{
+			ID: c.CollectionID, ParentID: c.HubID, Type: domain.ContainerCollection,
+		}))
+	}
+	allowed := make([]bool, len(paths))
+	if r.Visibility != nil {
+		if allowed, err = r.Visibility.Permitted(ctx, actor, access.Request{
+			Permission: service.PermissionRead, Action: ReadAction, TokenScope: levelsRead, TargetType: Target,
+		}, paths); err != nil {
+			return false, 0, err
+		}
+	}
+	for i, c := range counts {
+		if i < len(allowed) && allowed[i] {
+			readable += c.Count
+		}
+	}
+	return true, readable, nil
 }
 
 // requireRelease refuses a write an older binary cannot read right while the floor has not

@@ -283,25 +283,37 @@ func (r LevelRepository) Ladders(ctx context.Context) ([]work.StoredLadder, erro
 	return ladders, nil
 }
 
-// CountPartsBrokenByRank counts the living entries whose parent in another place stands on one of
-// the pairs.
-func (r LevelRepository) CountPartsBrokenByRank(ctx context.Context, pairs []work.LevelPair) (int, error) {
+// CountPartsBrokenByRank counts, per collection, the living entries whose parent in another place
+// stands on one of the pairs.
+func (r LevelRepository) CountPartsBrokenByRank(ctx context.Context, pairs []work.LevelPair) ([]work.PartsBroken, error) {
 	if len(pairs) == 0 {
-		return 0, nil
+		return nil, nil
 	}
 	queries, err := queriesFrom(ctx)
 	if err != nil {
-		return 0, err
+		return nil, err
 	}
 	bound := make([]string, 0, len(pairs))
 	for _, pair := range pairs {
 		bound = append(bound, string(pair.ChildShape)+":"+pair.ChildLevel+">"+string(pair.ParentShape)+":"+pair.ParentLevel)
 	}
-	broken, err := queries.CountPartsBrokenByRank(ctx, bound)
+	rows, err := queries.CountPartsBrokenByRank(ctx, bound)
 	if err != nil {
-		return 0, levelError(err, "counting the parents a rank would break")
+		return nil, levelError(err, "counting the parents a rank would break")
 	}
-	return int(broken), nil
+	counts := make([]work.PartsBroken, 0, len(rows))
+	for _, row := range rows {
+		collection, err := idFrom(row.CollectionID)
+		if err != nil {
+			return nil, err
+		}
+		hub, err := optionalID(row.HubID)
+		if err != nil {
+			return nil, err
+		}
+		counts = append(counts, work.PartsBroken{CollectionID: collection, HubID: hub, Count: int(row.Broken)})
+	}
+	return counts, nil
 }
 
 type levelTextColumn struct {

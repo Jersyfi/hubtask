@@ -343,10 +343,13 @@ func levelsStatements(large, board levelsPlace) []levelsStatement {
 			UNION ALL SELECT (p.settings #> '{levels}')::jsonb FROM structure_preset p
 			WHERE p.tenant_id = current_tenant_id() AND jsonb_typeof(p.settings #> '{levels}') = 'array'`},
 		{name: "parts_broken_by_rank", tenant: large.tenant, callers: levelsReaders, sql: `
-			SELECT count(*)::integer FROM work_item c JOIN work_item p ON p.tenant_id = c.tenant_id AND p.id = c.part_of_id
+			SELECT c.collection_id, col.parent_id, count(*)::integer FROM work_item c
+			JOIN work_item p ON p.tenant_id = c.tenant_id AND p.id = c.part_of_id
+			JOIN container col ON col.tenant_id = c.tenant_id AND col.id = c.collection_id
 			WHERE c.tenant_id = current_tenant_id() AND c.part_of_id IS NOT NULL AND c.deleted_at IS NULL
 			  AND (c.type::text || ':' || coalesce(c.level, '') || '>' || p.type::text || ':' || coalesce(p.level, ''))
-			      = ANY(` + pairs + `)`},
+			      = ANY(` + pairs + `)
+			GROUP BY c.collection_id, col.parent_id`},
 		{name: "gated_call", tenant: large.tenant, callers: levelsReaders, sql: `
 			SELECT id, type, parent_id FROM container WHERE tenant_id = current_tenant_id() AND id = '` + large.hub + `';
 			SELECT key, value, lock_origin FROM instance_setting WHERE key LIKE 'module.%' ORDER BY key;

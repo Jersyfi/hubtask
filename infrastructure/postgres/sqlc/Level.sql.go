@@ -11,23 +11,45 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
-const countPartsBrokenByRank = `-- name: CountPartsBrokenByRank :one
-SELECT count(*)::integer AS broken
+const countPartsBrokenByRank = `-- name: CountPartsBrokenByRank :many
+SELECT c.collection_id, col.parent_id AS hub_id, count(*)::integer AS broken
 FROM work_item c
 JOIN work_item p ON p.tenant_id = c.tenant_id AND p.id = c.part_of_id
+JOIN container col ON col.tenant_id = c.tenant_id AND col.id = c.collection_id
 WHERE c.tenant_id = current_tenant_id() AND c.part_of_id IS NOT NULL AND c.deleted_at IS NULL
   AND (c.type::text || ':' || coalesce(c.level, '') || '>' || p.type::text || ':' || coalesce(p.level, ''))
       = ANY($1::text[])
+GROUP BY c.collection_id, col.parent_id
 `
 
-// How many living entries have a parent in another place on a pair of levels a change of rank
-// inverts (levels.rank_breaks_parents). Each pair is bound as `type:level>type:level`, the child's
+type CountPartsBrokenByRankRow struct {
+	CollectionID pgtype.UUID
+	HubID        pgtype.UUID
+	Broken       int32
+}
+
+// How many living entries, per collection and its hub, have a parent in another place on a pair
+// of levels a change of rank inverts (levels.rank_breaks_parents), so the use case counts only the
+// collections the caller may read. Each pair is bound as `type:level>type:level`, the child's
 // first, an empty level being the shape's system level; never spliced (rule 9).
-func (q *Queries) CountPartsBrokenByRank(ctx context.Context, pairs []string) (int32, error) {
-	row := q.db.QueryRow(ctx, countPartsBrokenByRank, pairs)
-	var broken int32
-	err := row.Scan(&broken)
-	return broken, err
+func (q *Queries) CountPartsBrokenByRank(ctx context.Context, pairs []string) ([]CountPartsBrokenByRankRow, error) {
+	rows, err := q.db.Query(ctx, countPartsBrokenByRank, pairs)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []CountPartsBrokenByRankRow{}
+	for rows.Next() {
+		var i CountPartsBrokenByRankRow
+		if err := rows.Scan(&i.CollectionID, &i.HubID, &i.Broken); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const deleteLevel = `-- name: DeleteLevel :execrows
