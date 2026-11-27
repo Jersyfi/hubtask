@@ -308,6 +308,7 @@ logged.
 | Maps | Custom field values (`custom_fields`) | **LWW per key**, via the HLC: one change log entry per key, carrying only that key, one key written per call. A cleared key travels as an explicit null; an absent key means "not touched" |
 | Ordering / position | Order in lists and boards | **Fractional indexing**: a lexicographic key between the neighbours, so devices insert without renumbering; collisions resolve through the device ID |
 | Hierarchy | `parent_id`, moving | LWW with server-side cycle detection; a cycle is rejected (`sync.cycle_detected`) and shown to the user |
+| An entry's level and its parent in another place | `level`, `part_of_id` on an entry ([domain-model.md](./domain-model.md) §2, §3.4) | **Server-side, never merged.** `ITEM_CREATE` takes `level`, judged as `CreateWorkItem` judges it (a door that names none gets the default level), and refuses `part_of_id`; `ITEM_PATCH` refuses both (`sync.field_not_mergeable`). A change of an entry's level (`ChangeEntryLevel`) and a parent in another place set or cleared are written online only. Every entry record carries `level`, a system level's key included. `part_of_id` reaches only a device whose account may read the parent's collection, named beside it in the record; any other device gets `part_of: {available: false}` and no id, and a record that names the id without that collection loses it. The initial sync judges the same way (`StreamChanges.partOfNarrowed`) |
 | Appending lists | Comments, activities | Append-only, no conflicts |
 | Child entities with an identity | Reminders | **Whole** for creation and deletion (an `UPSERT` with the whole reminder, a payload-less `DELETE`), then **LWW per field**, one entry per field that moved. `channels` and `recipients` merge as scalars. `fire_at` (derived from the offset and the due date) and `state` are the server's and never merge; `state` reaches a device as its own entry when a reminder fires or is cancelled, for reconciling local notifications (§8) |
 | Series definitions | The recurrence rule | Like a reminder: whole on creation and deletion, **LWW per field** between. `last_materialized_at` never merges; the occurrences are the server's (§4.3) |
@@ -359,8 +360,8 @@ server.
 
 ### 4.3 What the server always decides itself
 
-Permissions, the tenant boundary, the capability matrix's invariants (which type under which, the
-maximum depth), uniqueness, quotas, recurring follow-up instances, automatic assignment. A client may
+Permissions, the tenant boundary, the capability matrix's invariants, the ladder's rules (which
+level under which, the depth, the default level), uniqueness, quotas, recurring follow-up instances, automatic assignment. A client may
 predict them to show something at once, but adopts the server's result.
 
 To predict, a device holds **its own person's grants of custom roles** and nobody else's. A grant
@@ -401,9 +402,11 @@ travels as one record (`workflow_scheme`, under the workspace's identifier and n
 every member as `ListWorkflows` does), recorded whenever a hub or collection takes or drops a workflow
 and carrying the shipped workflow as the domain defines it, so a device that holds no row of it still
 knows its statuses; the shipped workflow's first row, stored when it is first used, is recorded as a
-`workflow` too. Custom field definitions are in
-the replica but have no entity mutation; they, grants of a role, the configuration document and
-settings are written online.
+`workflow` too. The workspace's **levels** travel as the entity `level` (walk kind `level`, the
+record `ListLevels` answers): a workspace's level reaches every member, as an entry type does, and
+a hub's own is filed under its hub, so the stream decides it by the hub. Custom field definitions and the
+levels are in the replica but have no entity mutation (`sync.entity_unknown`); they, grants of a
+role, the configuration document and settings - a ladder among them - are written online.
 
 A client queues them like an entry's: the web app maps a type's, link type's, workflow's or role's
 creation, change and deletion and a link drawn or removed to the entity mutation
