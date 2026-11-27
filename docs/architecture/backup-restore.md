@@ -378,6 +378,10 @@ read `restore_run` for the result instead.
   live hash chain is a rewrite, not a restore ([audit.md](./audit.md) §3).
 * **Retention rules are not in the archive**: `EXPORT_THEN_DELETE` names an egress a restore does not
   recreate.
+* **No restore runs during a rollout.** An import lists the columns its binary knows, so a restore
+  run by a pod of the release before drops what that release does not know - an entry's `level`
+  and `part_of_id`, an entry type's `level_key`, the `level` rows. Nothing refuses such a restore:
+  the operator waits until every pod runs the new release, then restores.
 
 ### 8.5 The operator procedure: point-in-time recovery
 
