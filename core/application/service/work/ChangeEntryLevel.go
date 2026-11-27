@@ -123,8 +123,8 @@ func (h ChangeEntryLevel) Execute(ctx context.Context, actor appshared.ActorCont
 	return changed, nil
 }
 
-// judge holds the change to the collection's ladder: the parent, the children and the rank (D-7).
-// The parent in another place and the parts join it with the part-of writes.
+// judge holds the change to the collection's ladder: the parent, the children, and the rank both
+// ways against the parent in another place and the parts (D-7).
 func (h ChangeEntryLevel) judge(
 	ctx context.Context, collection domain.Container, current domain.WorkItem, level string,
 ) (domain.WorkItem, error) {
@@ -144,6 +144,9 @@ func (h ChangeEntryLevel) judge(
 		}
 	}
 	if change.ChildLevels, err = h.Levels.ChildLevels(ctx, current.ID); err != nil {
+		return domain.WorkItem{}, err
+	}
+	if change.PartOf, change.PartLevels, err = h.Levels.PartLevels(ctx, current.ID); err != nil {
 		return domain.WorkItem{}, err
 	}
 	if err := hierarchy.ChangeLevel(current, level, change); err != nil {

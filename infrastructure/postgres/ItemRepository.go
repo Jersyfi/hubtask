@@ -677,6 +677,37 @@ func (r ItemRepository) SubtreeLevels(ctx context.Context, item work.WorkItem) (
 	return levels, nil
 }
 
+// PartLevels answers the level of the entry's parent in another place and the parts' levels.
+func (r ItemRepository) PartLevels(ctx context.Context, itemID shared.ID) (string, []string, error) {
+	queries, err := queriesFrom(ctx)
+	if err != nil {
+		return "", nil, err
+	}
+	id, err := uuidOf(itemID)
+	if err != nil {
+		return "", nil, err
+	}
+	rows, err := queries.PartLevels(ctx, id)
+	if err != nil {
+		return "", nil, shared.ErrUnavailable.
+			WithDetail("postgres.query_failed").
+			WithCause(fmt.Errorf("reading the part-of levels of %s: %w", itemID, err))
+	}
+	var (
+		partOf string
+		parts  []string
+	)
+	for _, row := range rows {
+		level := work.WorkItem{Type: work.ItemType(row.Type), Level: row.Level}.EffectiveLevel()
+		if row.Parent {
+			partOf = level
+			continue
+		}
+		parts = append(parts, level)
+	}
+	return partOf, parts, nil
+}
+
 // SetAssignee writes the one person the entry is on, set or cleared, or reports a version conflict.
 //
 // The whole item is passed and the identifier read off it, as everywhere else in this adapter: the

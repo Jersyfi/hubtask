@@ -180,7 +180,13 @@ func (h Hierarchy) ChangeLevel(item work.WorkItem, to string, change LevelChange
 				WithFields(shared.FieldError{Path: "/level", Code: "items.level_refuses_children"})
 		}
 	}
-	return work.RankHolds(to, change.PartOf, change.PartLevels, h.rankOrder())
+	return h.RankHolds(to, change.PartOf, change.PartLevels)
+}
+
+// RankHolds checks an entry about to stand on level against the workspace's rank, both ways: below
+// its parent in another place (partOf, empty for none), above every part naming it.
+func (h Hierarchy) RankHolds(level, partOf string, parts []string) error {
+	return work.RankHolds(level, partOf, parts, h.rankOrder())
 }
 
 // notOffered refuses a level the ladder leaves out: items.level_unknown where the workspace holds

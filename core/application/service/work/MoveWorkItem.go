@@ -814,7 +814,8 @@ func (w PlacementWriter) hierarchy(ctx context.Context, destination domain.Conta
 // moveOn places the moved entry on the destination's ladder (MoveOn) and decides its level: the
 // one asked for, else its own where the ladder holds it there, else the ladder's default. Every
 // entry below keeps its level, so where the ladder changes each must be one the destination's
-// ladder offers - refused items.level_not_offered, never hidden.
+// ladder offers - refused items.level_not_offered, never hidden. A changed level still ranks below
+// the entry's parent in another place and above its parts (links.part_of_level).
 func (w PlacementWriter) moveOn(ctx context.Context, hierarchy service.Hierarchy, plan *placement) (service.Placement, error) {
 	item := plan.item
 	level := plan.command.TargetLevel
@@ -837,6 +838,15 @@ func (w PlacementWriter) moveOn(ctx context.Context, hierarchy service.Hierarchy
 		return service.Placement{}, err
 	}
 	plan.level = landed
+	if landed != item.EffectiveLevel() && w.Levels != nil {
+		partOf, parts, err := w.Levels.PartLevels(ctx, item.ID)
+		if err != nil {
+			return service.Placement{}, err
+		}
+		if err := hierarchy.RankHolds(landed, partOf, parts); err != nil {
+			return service.Placement{}, err
+		}
+	}
 	if plan.source.ID != plan.destination.ID && w.Levels != nil {
 		below, err := w.Levels.SubtreeLevels(ctx, item)
 		if err != nil {

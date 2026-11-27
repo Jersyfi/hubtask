@@ -529,6 +529,9 @@ type ItemLevels interface {
 	ChildLevels(ctx context.Context, parentID shared.ID) ([]string, error)
 	// SubtreeLevels answers the levels of every entry below item, each once.
 	SubtreeLevels(ctx context.Context, item work.WorkItem) ([]string, error)
+	// PartLevels answers the level of the entry's parent in another place, empty for none, and
+	// the levels of the parts naming it, each once: what a change of its level is ranked against.
+	PartLevels(ctx context.Context, itemID shared.ID) (partOf string, parts []string, err error)
 }
 
 // ItemTypes answers the type of each entry among ids: the levels above an entry, which decide

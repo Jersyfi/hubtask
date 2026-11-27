@@ -2522,6 +2522,45 @@ func (q *Queries) OrphanedPrivateHubs(ctx context.Context, named []pgtype.UUID) 
 	return items, nil
 }
 
+const partLevels = `-- name: PartLevels :many
+SELECT true AS parent, p.type, coalesce(p.level, '')::text AS level
+FROM work_item c
+JOIN work_item p ON p.id = c.part_of_id
+WHERE c.id = $1::uuid
+UNION
+SELECT false AS parent, wi.type, coalesce(wi.level, '')::text AS level
+FROM work_item wi
+WHERE wi.part_of_id = $1::uuid
+`
+
+type PartLevelsRow struct {
+	Parent bool
+	Type   ItemType
+	Level  string
+}
+
+// The levels a change of an entry's level is ranked against, both ways (links.part_of_level): its
+// parent in another place's, marked parent, and the levels of the parts naming it, each once.
+func (q *Queries) PartLevels(ctx context.Context, itemID pgtype.UUID) ([]PartLevelsRow, error) {
+	rows, err := q.db.Query(ctx, partLevels, itemID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []PartLevelsRow{}
+	for rows.Next() {
+		var i PartLevelsRow
+		if err := rows.Scan(&i.Parent, &i.Type, &i.Level); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const privateHubMembers = `-- name: PrivateHubMembers :many
 SELECT DISTINCT a.id
 FROM membership m

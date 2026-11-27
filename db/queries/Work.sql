@@ -974,6 +974,18 @@ FROM work_item wi
 WHERE wi.path LIKE sqlc.arg('path_prefix')::text || '%'
   AND wi.id <> sqlc.arg('item_id')::uuid;
 
+-- name: PartLevels :many
+-- The levels a change of an entry's level is ranked against, both ways (links.part_of_level): its
+-- parent in another place's, marked parent, and the levels of the parts naming it, each once.
+SELECT true AS parent, p.type, coalesce(p.level, '')::text AS level
+FROM work_item c
+JOIN work_item p ON p.id = c.part_of_id
+WHERE c.id = sqlc.arg('item_id')::uuid
+UNION
+SELECT false AS parent, wi.type, coalesce(wi.level, '')::text AS level
+FROM work_item wi
+WHERE wi.part_of_id = sqlc.arg('item_id')::uuid;
+
 -- name: SetWorkItemOrderKey :execrows
 -- A reorder within one level: the rank and the column, which is the whole of what drag and drop
 -- changes. The column is written although a plain reorder keeps it: a card dragged to another column

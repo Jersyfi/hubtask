@@ -119,3 +119,59 @@ func TestItemLevelsAnswerOnlyTheCallersEntries(t *testing.T) {
 		t.Fatalf("B's own: %v", err)
 	}
 }
+
+// The repository test and the cross-tenant negative test for PartLevels (links.part_of_level):
+// B's story in one collection has a parent in another place on B's own level and a part on the
+// work package's level below it; both come back, the parent marked apart. Tenant A, naming B's
+// story, reads neither.
+func TestPartLevelsAnswerOnlyTheCallersEntries(t *testing.T) {
+	ctx := context.Background()
+	home, away := collectionFor(ctx, t, tenantB, authorB), collectionFor(ctx, t, tenantB, authorB)
+	own := ownLevelIn(ctx, t, tenantB)
+	repo := itemRepo()
+	epicID, storyID, partID := freshID(t), freshID(t), freshID(t)
+	epic := taskIn(tenantB, authorB, away, epicID, "Epic", "a0")
+	epic.Level = own
+	story := taskIn(tenantB, authorB, home, storyID, "Story", "a0")
+	part := taskIn(tenantB, authorB, away, partID, "Part", "a1")
+	if err := write(ctx, t, tenantB, func(ctx context.Context) error {
+		for _, item := range []work.WorkItem{epic, story, part} {
+			if _, err := repo.Insert(ctx, item); err != nil {
+				return err
+			}
+		}
+		return nil
+	}); err != nil {
+		t.Fatalf("writing B's entries: %v", err)
+	}
+	if _, err := adminPool(ctx, t).Exec(ctx,
+		`UPDATE work_item SET part_of_id = CASE id WHEN $1::uuid THEN $2::uuid ELSE $1::uuid END WHERE id IN ($1::uuid, $3::uuid)`,
+		storyID.String(), epicID.String(), partID.String()); err != nil {
+		t.Fatalf("setting the parents in another place: %v", err)
+	}
+
+	if err := write(ctx, t, tenantA, func(ctx context.Context) error {
+		if partOf, parts, err := repo.PartLevels(ctx, storyID); err != nil || partOf != "" || len(parts) != 0 {
+			t.Errorf("PartLevels: A read B's levels: %q %v %v", partOf, parts, err)
+		}
+		return nil
+	}); err != nil {
+		t.Fatalf("A's attempt: %v", err)
+	}
+	if err := write(ctx, t, tenantB, func(ctx context.Context) error {
+		partOf, parts, err := repo.PartLevels(ctx, storyID)
+		if err != nil {
+			return err
+		}
+		if partOf != own || !slices.Equal(parts, []string{"task"}) {
+			t.Errorf("PartLevels: parent %q, parts %v", partOf, parts)
+		}
+		none, nothing, err := repo.PartLevels(ctx, partID)
+		if err != nil || none != "task" || len(nothing) != 0 {
+			t.Errorf("PartLevels of the part: %q %v %v", none, nothing, err)
+		}
+		return nil
+	}); err != nil {
+		t.Fatalf("B's own: %v", err)
+	}
+}

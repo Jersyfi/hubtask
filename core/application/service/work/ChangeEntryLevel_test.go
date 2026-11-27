@@ -47,6 +47,22 @@ func (l *itemLevels) ChildLevels(_ context.Context, parentID shared.ID) ([]strin
 	return levels, nil
 }
 
+func (l *itemLevels) PartLevels(_ context.Context, id shared.ID) (string, []string, error) {
+	var (
+		partOf string
+		parts  []string
+	)
+	if item := l.items.stored[id]; !item.PartOf.IsZero() {
+		partOf = l.items.stored[item.PartOf].EffectiveLevel()
+	}
+	for _, item := range l.items.stored {
+		if item.PartOf == id {
+			parts = append(parts, item.EffectiveLevel())
+		}
+	}
+	return partOf, parts, nil
+}
+
 func (l *itemLevels) SubtreeLevels(_ context.Context, item domain.WorkItem) ([]string, error) {
 	var levels []string
 	for _, below := range l.items.stored {
@@ -232,5 +248,26 @@ func TestALevelOfTheWorkspacesOwnWaitsForTheRelease(t *testing.T) {
 		ItemID: epicID, TargetCollectionID: collectionID, ParentGiven: true, TargetLevel: "task",
 	}); err != nil {
 		t.Errorf("a move keeping the level was refused: %v", err)
+	}
+}
+
+// UC-WRK-48 check 1 on every path that changes a level: a change or a move to a level that no
+// longer ranks below the entry's parent in another place is refused links.part_of_level; one that
+// still does is written.
+func TestAChangedLevelStillRanksBelowItsParentInAnotherPlace(t *testing.T) {
+	h := newLevelHarness()
+	part := h.items.stored[targetTaskID]
+	part.PartOf = epicID
+	h.items.stored[targetTaskID] = part
+
+	_, err := h.change(targetTaskID, "epic")
+	ladderRefused(t, err, "links.part_of_level")
+	move := MoveWorkItem{Placement: h.writer}
+	_, err = move.Execute(context.Background(), placementActor(), MoveWorkItemCommand{
+		ItemID: targetTaskID, TargetCollectionID: collectionID, ParentGiven: true, TargetLevel: "epic",
+	})
+	ladderRefused(t, err, "links.part_of_level")
+	if _, err := h.change(targetTaskID, "story"); err != nil {
+		t.Errorf("a level still below the parent was refused: %v", err)
 	}
 }
