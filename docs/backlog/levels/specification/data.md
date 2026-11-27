@@ -653,7 +653,7 @@ a workspace, depth twelve; 200 entries a group, 200 groups a response; 500 opera
 | `ChangeEntryLevel`, `SetPartOf` | ≤ 30 ms | writes 21-24 ms |
 | Twelve-deep completion roll-up | ≤ 150 ms | SLO-3 |
 | `MoveLevelEntries`, one batch of 500 | ≤ 250 ms | — |
-| A board level change of up to 5 000 entries, run inline (decided) | within SLO-3, < 300 ms | — |
+| A board level change of up to 2 500 entries, run inline (decided; 2 500 by measurement) | within SLO-3, < 300 ms | — |
 | Sums and dates over a parent with more than 10 000 descendants | the first 10 000, `truncated: true` | — |
 | `LevelInUse`, `LevelInLadder`, `ListLadders`, `CountPartsBrokenByRank` | ≤ 50, 50, 80, 100 ms | read on a level's change or delete only |
 | `CountHubsUsingModules`, `CountOptionReach` | ≤ 20, 100 ms | — |

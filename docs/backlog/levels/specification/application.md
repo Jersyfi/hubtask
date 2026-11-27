@@ -120,7 +120,7 @@ board marked placing (`board_placing`, [`contract.md`](./contract.md) §4) and a
 `structure.board_placement`: over a cursor in batches of 500, `ClearBoardColumns` on the old
 level, then `PlaceUnplaced` or `PlaceByStatus` on the new one, each batch its own transaction,
 retried on failure from the cursor; the last batch clears the mark. Until then the board shows the
-new level's unplaced entries in *Without column*. A change that reaches at most 5 000 entries runs
+new level's unplaced entries in *Without column*. A change that reaches at most 2 500 entries runs
 the same batches inline in the request and answers with the mark already cleared, within SLO-3 —
 measured in stage S1 (`board_level_change`); above that the request answers `202` with the job.
 

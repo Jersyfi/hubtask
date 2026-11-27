@@ -13,7 +13,7 @@ import (
 
 // MaxRelevelSync bounds the entries a change of a board's level places inside the structure write
 // (contract.md §4, limits.max_relevel_sync); above it a job places them.
-const MaxRelevelSync = 5000
+const MaxRelevelSync = 2500
 
 // StateMode is how an entry type in a collection says where an entry stands (domain-model.md
 // §3.5a). Derived from what the collection has - a workflow in force, board columns - and never

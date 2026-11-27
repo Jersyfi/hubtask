@@ -498,10 +498,10 @@ placement — `ClearBoardColumns` on the old level, then `PlaceUnplaced` or `Pla
 batches of 500, each batch its own transaction, retried from the cursor on failure, and the last
 batch sets `board_placing` back to false (decided; [`application.md`](./application.md) §2.2).
 Until then the board shows the new level's unplaced entries in *Without column*. Under a workflow
-the new level is placed by status. A change that reaches at most 5 000 entries runs the batches
+the new level is placed by status. A change that reaches at most 2 500 entries runs the batches
 inline and answers `200` with `board_placing: false`, within SLO-3 (measured in stage S1); a larger
 one answers `202` with `/jobs/{id}`, as `narrowing: FLATTEN` does. *Move to* of L-8 takes the same
-bound. `GET /meta/capabilities` names it in `limits.max_relevel_sync` (5000).
+bound. `GET /meta/capabilities` names it in `limits.max_relevel_sync` (2500).
 
 **Presets** (`/presets`, `openapi.yaml:19928-20000`): `Preset.key` unchanged. *List* and *Tasks*
 offer every layout with `default: LIST_COLLAPSED` (concept §7.4); every preset names `key`,
@@ -843,7 +843,7 @@ template that switched a product on.
 | `ReferenceTarget.level` | unchanged (shape); add `level_key`, `progress` |
 | `SearchResult` (`openapi.yaml:33573, 42641`) | add `level_key` |
 | `Capabilities.item_types[].allowed_child_types`, `max_depth` | values unchanged; the description says "the installation's bound, no longer the placement rule — see GET /levels and the ladder in force" (C-5) |
-| `Capabilities.limits` | add `max_levels` (30), `max_ladder` (8), `max_entry_depth` (12), `max_relevel_sync` (5000), `max_groups` (200) |
+| `Capabilities.limits` | add `max_levels` (30), `max_ladder` (8), `max_entry_depth` (12), `max_relevel_sync` (2500), `max_groups` (200) |
 | `Capabilities.features` | add `levels: true`, `module_options: true` |
 | `ItemType` (`openapi.yaml:26791-26794`) | described as the shape |
 | `api/openapi.yaml:10` summary, three event descriptions | the sentence of concept §8 (stage S12) |

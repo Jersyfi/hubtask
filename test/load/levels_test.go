@@ -21,6 +21,8 @@ import (
 	"github.com/testcontainers/testcontainers-go"
 	tcexec "github.com/testcontainers/testcontainers-go/exec"
 	tcpostgres "github.com/testcontainers/testcontainers-go/modules/postgres"
+
+	"github.com/Jersyfi/hubtask/core/domain/model/work"
 )
 
 // levelsFrom is the last migration before the levels (migrations 0451 to 0457): the run seeds an
@@ -236,17 +238,17 @@ type levelsPlace struct {
 	root, rootLevel string
 }
 
-// boardPlace is the collection whose entries are nearest below 5 000 - the most a change of a
+// boardPlace is the collection whose entries are nearest below work.MaxRelevelSync - the most a change of a
 // board's level moves inline (data.md §9) - with its workspace.
 func boardPlace(ctx context.Context, container *tcpostgres.PostgresContainer, besides string) (levelsPlace, error) {
 	row, err := psqlValue(ctx, container, oneLine(`SELECT tenant_id || ' ' || collection_id FROM work_item WHERE tenant_id <> '`+besides+`'
-		GROUP BY tenant_id, collection_id HAVING count(*) <= 5000 ORDER BY count(*) DESC LIMIT 1`))
+		GROUP BY tenant_id, collection_id HAVING count(*) <= `+strconv.Itoa(work.MaxRelevelSync)+` ORDER BY count(*) DESC LIMIT 1`))
 	if err != nil {
 		return levelsPlace{}, err
 	}
 	ids := strings.Fields(row)
 	if len(ids) != 2 {
-		return levelsPlace{}, fmt.Errorf("no collection of at most 5 000 entries: %q", row)
+		return levelsPlace{}, fmt.Errorf("no collection of at most %d entries: %q", work.MaxRelevelSync, row)
 	}
 	other, err := psqlValue(ctx, container, `SELECT c.id FROM container c JOIN container mine ON mine.id = '`+ids[1]+
 		`' WHERE c.tenant_id = mine.tenant_id AND c.parent_id = mine.parent_id AND c.id <> mine.id AND c.type = 'COLLECTION' LIMIT 1`)
@@ -376,18 +378,18 @@ func levelsStatements(large, board levelsPlace) []levelsStatement {
 		{name: "board_level_change", tenant: board.tenant, callers: levelsWriters, sql: `
 			WITH batch AS (SELECT wi.id FROM work_item wi WHERE wi.tenant_id = current_tenant_id()
 			  AND wi.collection_id = '` + board.collection + `' AND wi.type = 'TASK' AND coalesce(wi.level, '') <> 'epic'
-			  AND wi.bucket_id IS NOT NULL LIMIT 5000 FOR UPDATE)
+			  AND wi.bucket_id IS NOT NULL LIMIT ` + strconv.Itoa(work.MaxRelevelSync) + ` FOR UPDATE)
 			UPDATE work_item wi SET bucket_id = NULL, updated_at = now(), version = wi.version + 1 FROM batch
 			WHERE wi.tenant_id = current_tenant_id() AND wi.id = batch.id RETURNING wi.id, wi.version;
 			WITH batch AS (SELECT wi.id FROM work_item wi WHERE wi.tenant_id = current_tenant_id()
 			  AND wi.collection_id = '` + board.collection + `' AND wi.type = 'TASK' AND coalesce(wi.level, '') = 'epic'
-			  AND wi.status IS NULL AND wi.bucket_id IS NULL AND wi.is_completed = false LIMIT 5000 FOR UPDATE)
+			  AND wi.status IS NULL AND wi.bucket_id IS NULL AND wi.is_completed = false LIMIT ` + strconv.Itoa(work.MaxRelevelSync) + ` FOR UPDATE)
 			UPDATE work_item wi SET bucket_id = '` + derivedBucket(board.collection, 0) + `', updated_at = now(),
 			  version = wi.version + 1 FROM batch
 			WHERE wi.tenant_id = current_tenant_id() AND wi.id = batch.id RETURNING wi.id, wi.version;
 			WITH batch AS (SELECT wi.id FROM work_item wi WHERE wi.tenant_id = current_tenant_id()
 			  AND wi.collection_id = '` + board.collection + `' AND wi.type = 'TASK' AND coalesce(wi.level, '') = 'epic'
-			  AND wi.status IS NULL AND wi.bucket_id IS NULL AND wi.is_completed = true LIMIT 5000 FOR UPDATE)
+			  AND wi.status IS NULL AND wi.bucket_id IS NULL AND wi.is_completed = true LIMIT ` + strconv.Itoa(work.MaxRelevelSync) + ` FOR UPDATE)
 			UPDATE work_item wi SET bucket_id = '` + derivedBucket(board.collection, 3) + `', updated_at = now(),
 			  version = wi.version + 1 FROM batch
 			WHERE wi.tenant_id = current_tenant_id() AND wi.id = batch.id RETURNING wi.id, wi.version`},

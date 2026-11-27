@@ -683,6 +683,12 @@ Premises of the concept or specification the code proved false, and how the buil
     34.0 ms P95 over 48 563 stories (the second rerun in `docs/evidence/levels-1000000-2026-11-27.md`);
     no budget names either. The same run measured `board_level_change` at 315.5 ms P95, over its
     300 ms budget (279.0 and 280.9 before, the statement unchanged): open, for the steering session.
+104. *The inline bound is 2 500* (choice 103's open point): `work.MaxRelevelSync`, and with it
+    `limits.max_relevel_sync`, goes from 5 000 to 2 500; the statement scales with the entries it
+    moves, and no measured cause showed a cheaper statement. Three runs at 10⁶ measured
+    `board_level_change` at 159.3, 150.5 and 158.5 ms P95 (the section in
+    `docs/evidence/levels-1000000-2026-11-27.md`); the budget stays < 300 ms. *Move to* (L-8)
+    takes the same bound. The harness reads the bound from the constant.
 
 ## Reviews
 

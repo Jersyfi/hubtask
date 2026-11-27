@@ -123,7 +123,7 @@ names the paths and where each is measured.
 | Progress and parent chips | none for entries | +2 queries and +1 authorisation batch per page | ≤ 15 ms added | S2, `progress_page` — **before stage S5 builds and S7 draws group heads** (concept §15 point 5) |
 | Grouping by `parent`, `ancestor.<key>`, labels, due | not groupable | §8.3 of [`data.md`](./data.md); at most 200 groups | ≤ 120 / 150 ms | S2 |
 | Sums and dates | `Aggregate.go` | subtree by path range, the reader's anchor rule, at most 10 000 below an entry | ≤ 40 ms added | S2, `rollup_page` |
-| A board level change | `SwitchBoard` places inline | a job over a cursor, batches of 500; inline up to 5 000 entries | within SLO-3 inline | S1, `board_level_change` |
+| A board level change | `SwitchBoard` places inline | a job over a cursor, batches of 500; inline up to 2 500 entries | within SLO-3 inline | S1, `board_level_change` |
 | Create, move | one `hierarchy()` read | + ladder and level rows, cached per transaction | within SLO-3 | S1 |
 | Twelve-deep completion | five ancestors at most today | up to 48 statements in the write | ≤ 150 ms | S1, `complete_twelve_deep` |
 | Module and option gate | one read-only transaction (`Modules.go:860-879`) | + options, + the collection layer, still one read | ≤ 2 ms added | S1, `gated_call` |

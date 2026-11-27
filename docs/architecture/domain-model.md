@@ -930,7 +930,7 @@ by its completion or status. A structure write that moves the board to another l
 status under a workflow (`ClearBoardColumns`, `PlaceUnplacedBatch`, `PlaceByStatusBatch`), on
 every board the layer reaches (`Structures.Boards`). It works in batches of 500: a batch takes only
 entries that still need their change, so the next batch, and a retried one, starts where the last
-committed batch ended. Up to `limits.max_relevel_sync` entries (5 000, counted over the former
+committed batch ended. Up to `limits.max_relevel_sync` entries (2 500, counted over the former
 level's entries in a column and all of the new level's, trashed ones included) the batches run in
 the write's own transaction, and the write answers with the boards placed. Above it the write stores
 the ladder with `board_placing` on its layer and answers `202` with a job
