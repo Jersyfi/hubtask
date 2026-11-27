@@ -200,6 +200,11 @@ func column(field view.Field, prefix string) (string, bool) {
 	case view.FieldEntryType:
 		// The stored key, or the level's system key when there is none (work.SystemEntryTypeKey).
 		return `coalesce(` + prefix + `entry_type, lower(` + prefix + `type::text))`, true
+	case view.FieldLevel:
+		// The stored key, or the shape's system key when there is none (work.SystemLevelKey). A
+		// CASE, not a COALESCE, as every level expression in this package (levelStored).
+		return `(CASE WHEN ` + prefix + `level IS NULL THEN lower(` + prefix + `type::text) ELSE ` +
+			prefix + `level END)`, true
 	case view.FieldParentID:
 		return prefix + `parent_id`, true
 	case view.FieldCollection:

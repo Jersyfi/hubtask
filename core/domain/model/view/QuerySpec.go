@@ -95,6 +95,9 @@ type GroupBy struct {
 	// LimitPerGroup is how many entries a group carries. A board column shows a screenful and
 	// pages for the rest, which is why this is per group rather than per query.
 	LimitPerGroup int
+	// Levels are the levels a grouping by level shows, in rank order, answered by the use case
+	// (Spec.AnswerLevels); empty for every other field.
+	Levels []LevelRef
 }
 
 // IsZero reports whether the query is ungrouped.

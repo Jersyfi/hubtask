@@ -55,6 +55,8 @@ type QueryItems struct {
 	Time TimeReach
 	// Critical answers `plan.critical`; unwired, it is refused.
 	Critical CriticalPath
+	// Levels answers `level`, as a leaf and as a grouping; unwired, it is refused.
+	Levels repository.Levels
 }
 
 // Execute answers the query.
@@ -139,6 +141,9 @@ func (h QueryItems) admitted(
 	}
 	// Asked only once READ is granted: the time module and the scheduler are asked as the reader.
 	if resolved.Filter, err = h.askedKeys(ctx, actor, resolved.Filter, anchor, container); err != nil {
+		return view.Spec{}, repository.Anchor{}, nil, err
+	}
+	if resolved, err = answerLevels(ctx, actor, h.UnitOfWork, h.Levels, resolved, hubOfAnchor(container)); err != nil {
 		return view.Spec{}, repository.Anchor{}, nil, err
 	}
 	lens, err := h.lens(ctx, actor, container, resolved)

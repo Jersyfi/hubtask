@@ -85,7 +85,11 @@ const (
 	FieldType = "type"
 	// FieldEntryType is the key of the entry's type (UC-FLW-01): a workspace's own, or its level's
 	// system type when it has none, so the field is never absent.
-	FieldEntryType  = "entry_type"
+	FieldEntryType = "entry_type"
+	// FieldLevel is the key of the level the entry stands on (UC-WRK-47): a workspace's or a
+	// hub's own, or its shape's system level where it stands on none. The use case resolves each
+	// key into the shape and the stored key (Asked.Levels), so the statement binds both.
+	FieldLevel      = "level"
 	FieldParentID   = "parent_id"
 	FieldCollection = "collection_id"
 	FieldBucketID   = "bucket_id"
@@ -233,6 +237,13 @@ var catalogue = []Field{
 		// A string rather than an enum: the keys are the workspace's, so the catalogue cannot list
 		// them. `/entry-types` does, and a key nothing names matches nothing.
 		Name: FieldEntryType, Kind: KindString,
+		Operators: []Operator{OpEq, OpNeq, OpIn, OpNotIn},
+		Groupable: true,
+	},
+	{
+		// A string for the reason entry_type is one; a key no level has matches nothing. Not
+		// sortable: a level's order is its rank, which is data, and a group comes in it.
+		Name: FieldLevel, Kind: KindString,
 		Operators: []Operator{OpEq, OpNeq, OpIn, OpNotIn},
 		Groupable: true,
 	},

@@ -38,6 +38,7 @@ func QueryKeys() []QueryKey {
 	keys := []QueryKey{
 		{Key: "is", Value: "state", Objects: entryObjects, Values: isValues, Examples: []string{"is: open", "-is: done"}},
 		{Key: "type", Value: "kind", Objects: ObjectKinds, Values: ObjectKinds, Examples: []string{"type: task, workpackage", "type: page"}},
+		{Key: "level", Field: FieldLevel, Value: "choice", Objects: entryObjects, Examples: []string{"level: story", "level: epic, story"}},
 		{Key: "status", Field: FieldStatus, Value: "choice", Objects: entryObjects, Examples: []string{"status: in_progress, review"}},
 		{Key: "who", Field: FieldAssigneeID, Value: "person", Objects: entryObjects, Values: []string{"me", "none", "my-groups"}, Examples: []string{"who: me, none", "who: my-groups", `who: members("Support")`}},
 		{Key: "with", Field: FieldMembers, Value: "person", Objects: entryObjects, Values: []string{"me", "my-groups"}, Examples: []string{"with: me"}},

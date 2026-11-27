@@ -403,6 +403,11 @@ func groupKeyOf(field view.Field, item work.WorkItem) (string, bool) {
 			return work.SystemEntryTypeKey(item.Type), true
 		}
 		return item.EntryType, true
+	case view.FieldLevel:
+		if item.Level == "" {
+			return work.SystemLevelKey(item.Type), true
+		}
+		return item.Level, true
 	case view.FieldAssigneeID:
 		return item.AssigneeID.String(), !item.AssigneeID.IsZero()
 	case view.FieldIsCompleted:

@@ -130,6 +130,10 @@ func (h AggregateItems) Execute(
 			return repository.ItemAggregateResult{}, err
 		}
 	}
+	// The filter's levels: a summary grouped by level reads its keys off the rows.
+	if resolved, err = answerLevels(ctx, actor, q.UnitOfWork, q.Levels, resolved, ""); err != nil {
+		return repository.ItemAggregateResult{}, err
+	}
 	// A field hidden from the reader is no more summed than it is filtered by (UC-ID-27 check 3).
 	if q.Gate.Sight.Wired() {
 		lens, err := q.Gate.Sight.Lens(ctx, q.UnitOfWork, actor)

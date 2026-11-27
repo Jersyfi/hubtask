@@ -42,6 +42,13 @@ func FuzzCompile(f *testing.F) {
 		`{"field":"type","op":"IN","value":["TASK","ACTIVITY"]}`,
 		`{"field":"entry_type","op":"NOT_IN","value":["bug","'; DROP TABLE work_item; --"]}`,
 		`{"field":"depth","op":"BETWEEN","value":[0,3]}`,
+		// The level (data §8.1): each key bound, a known one as its shape and stored key, an
+		// unknown one false - whether a key is known is the use case's answer, never the text.
+		`{"field":"level","op":"EQ","value":"story"}`,
+		`{"field":"level","op":"IN","value":["story","'; DROP TABLE work_item; --","task"]}`,
+		`{"field":"level","op":"NEQ","value":"work_package"}`,
+		`{"field":"level","op":"NOT_IN","value":["$1",""]}`,
+		`{"op":"AND","nodes":[{"field":"level","op":"EQ","value":"story"},{"field":"title","op":"EQ","value":"x"}]}`,
 		`{"field":"notes","op":"IS_NULL"}`,
 		`{"field":"blocked","op":"EQ","value":true}`,
 		`{"field":"blocked","op":"NEQ","value":false}`,
@@ -113,7 +120,8 @@ func FuzzCompile(f *testing.F) {
 		if err != nil {
 			return
 		}
-		node = shaped.Filter
+		// The use case answers every level leaf with the workspace's levels (Spec.AnswerLevels).
+		node = shaped.AnswerLevels(fuzzLevels, fuzzLevels).Filter
 		search := searchFor(node, sort)
 
 		statement, err := Rows(search, Boundary{}, 51)
@@ -131,6 +139,19 @@ func FuzzCompile(f *testing.F) {
 		assertParameters(t, statement)
 		assertShapeOnly(t, node, sort, statement)
 		assertAlphabet(t, statement, document)
+
+		// The same filter grouped by level, a column per level in their rank.
+		byLevel, err := view.ParseGroupBy(map[string]any{"field": view.FieldLevel}, "/group_by")
+		if err != nil {
+			t.Fatalf("a grouping by level does not parse: %v", err)
+		}
+		levelSpec := view.Spec{Filter: node, Sort: sort, GroupBy: byLevel}.AnswerLevels(fuzzLevels, fuzzLevels)
+		levelGroups, err := Groups(repository.ItemSearch{Anchor: search.Anchor, Spec: levelSpec}, 51)
+		if err != nil {
+			t.Fatalf("a grouping by level did not compile: %v", err)
+		}
+		assertParameters(t, levelGroups)
+		assertAlphabet(t, levelGroups, document)
 
 		// The same filter under an aggregation (S-11): a count per status and week, a lead time
 		// per Sunday week, and across a set of collections.
@@ -250,6 +271,13 @@ func fuzzShapes(node *view.Node) map[string]view.CustomShape {
 	return shapes
 }
 
+// fuzzLevels are the levels the fuzzed query is answered with: the system levels and one of the
+// workspace's own.
+var fuzzLevels = []view.LevelRef{
+	{Key: "task", Shape: "TASK"}, {Key: "story", Shape: "TASK", Stored: "story"},
+	{Key: "work_package", Shape: "WORK_PACKAGE"}, {Key: "activity", Shape: "ACTIVITY"},
+}
+
 func searchFor(node *view.Node, sort []view.SortTerm) repository.ItemSearch {
 	return repository.ItemSearch{
 		Anchor: repository.Anchor{
@@ -324,9 +352,17 @@ func scrub(node view.Node) view.Node {
 
 	values := make([]view.Value, 0, len(node.Values))
 	for _, value := range node.Values {
-		values = append(values, fixedValue(value))
+		fixed := fixedValue(value)
+		if node.Asked != nil && node.Field.Name == view.FieldLevel {
+			// A level key keeps whether a level has it, which the use case answered: a known key
+			// becomes another known one, an unknown one stays unknown.
+			if _, known := node.Asked.Level(value.Text); known {
+				fixed.Text = "task"
+			}
+		}
+		values = append(values, fixed)
 	}
-	return view.Node{Op: node.Op, Field: node.Field, Values: values}
+	return view.Node{Op: node.Op, Field: node.Field, Values: values, Asked: node.Asked}
 }
 
 func fixedValue(value view.Value) view.Value {

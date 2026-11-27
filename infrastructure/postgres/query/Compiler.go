@@ -157,6 +157,8 @@ func Groups(search repository.ItemSearch, probe int) (Statement, error) {
 	// Only the chosen rows are read whole; the choosing reads identifiers.
 	b.write(` FROM work_item wi`, retentionJoin, ` WHERE wi.id = ANY (ARRAY(`)
 	switch known := knownValues(groupField); {
+	case groupField.Name == view.FieldLevel:
+		b.levelColumns(search, probe)
 	case known != nil:
 		b.columns(search, group, known, probe)
 	case !customGroup && skipsThrough(search):
@@ -170,10 +172,17 @@ func Groups(search repository.ItemSearch, probe int) (Statement, error) {
 	// come last: a board draws that column at the end, and a client that reads the groups in order
 	// gets the same layout every time.
 	outer, _ := column(groupField, groupPrefix)
-	if customGroup {
-		outer = groupAlias
+	switch {
+	case customGroup:
+		b.write(groupAlias, ` ASC NULLS LAST, `)
+	case groupField.Name == view.FieldLevel:
+		// A level's groups come in its rank, which is data: the position of its key in the list.
+		b.write(`array_position(`)
+		b.param(levelKeys(search.Spec.GroupBy.Levels))
+		b.write(`::text[], `, outer, `) ASC NULLS LAST, `)
+	default:
+		b.write(outer, ` ASC NULLS LAST, `)
 	}
-	b.write(outer, ` ASC NULLS LAST, `)
 	b.ordering(search.Spec.Sort, groupPrefix)
 	b.write(`, id`)
 
@@ -226,7 +235,7 @@ func skipsThrough(search repository.ItemSearch) bool {
 	name := search.Spec.GroupBy.Field.Name
 	return (name == view.FieldBucketID || name == view.FieldStatus) &&
 		search.Anchor.Kind == repository.AnchorCollection && !search.Anchor.IncludeDescendants &&
-		!search.Spec.IncludeTrashed
+		!view.ChoosesLevel(search.Spec.Filter) && !search.Spec.IncludeTrashed
 }
 
 // skipped chooses each group's first rows one column at a time where the values are data: the
@@ -385,7 +394,7 @@ func SearchRows(search repository.TextSearch, boundary Boundary, probe int) (Sta
 
 	b.write(`SELECT `, itemColumns, `, c.parent_id, 0::real AS rank, false AS by_meaning`)
 	b.write(` FROM work_item wi JOIN container c ON c.id = wi.collection_id`, retentionJoin, ` WHERE `)
-	b.scope(search.Anchor)
+	b.scope(search.Anchor, search.Request.Filter)
 	b.restriction(search.RestrictTo)
 	b.lifecycle(view.Spec{
 		IncludeArchived: search.Request.IncludeArchived,
@@ -479,7 +488,7 @@ func (b *builder) meaningJoin(meaning string) {
 // searchPredicates writes what the search matches: the scope, the lifecycle, the narrowing, and the
 // match itself.
 func (b *builder) searchPredicates(search repository.TextSearch, meaning string) {
-	b.scope(search.Anchor)
+	b.scope(search.Anchor, search.Request.Filter)
 	b.restriction(search.RestrictTo)
 	b.lifecycle(view.Spec{
 		IncludeArchived: search.Request.IncludeArchived,
@@ -703,7 +712,7 @@ func (b *builder) prefixQuery(head, prefix string) {
 
 // predicates writes what every shape of the query shares: the scope, the lifecycle, the filter.
 func (b *builder) predicates(search repository.ItemSearch) {
-	b.scope(search.Anchor)
+	b.scope(search.Anchor, search.Spec.Filter)
 	b.restriction(search.RestrictTo)
 	b.raisedFrom(search.RaisedFrom)
 	b.lifecycle(search.Spec)
@@ -786,13 +795,15 @@ func identifiers(ids []shared.ID) []string {
 	return values
 }
 
-// scope is the anchor the use case resolved, as a predicate.
-func (b *builder) scope(anchor repository.Anchor) {
+// scope is the anchor the use case resolved, as a predicate. A collection's list that chooses a
+// level reads that level at every depth rather than the top entries: a second statement text, not
+// a branch a parameter switches, because a generic plan keeps every branch (known-traps.md).
+func (b *builder) scope(anchor repository.Anchor, filter *view.Node) {
 	switch anchor.Kind {
 	case repository.AnchorCollection:
 		b.write(`wi.collection_id = `)
 		b.uuid(anchor.CollectionID)
-		if !anchor.IncludeDescendants {
+		if !anchor.IncludeDescendants && !view.ChoosesLevel(filter) {
 			b.write(` AND wi.parent_id IS NULL`)
 		}
 
@@ -928,6 +939,9 @@ func (b *builder) leaf(node view.Node) {
 		return
 	case view.FieldCritical:
 		b.critical(node)
+		return
+	case view.FieldLevel:
+		b.level(node)
 		return
 	}
 
@@ -1121,6 +1135,83 @@ func (b *builder) timeLogged(node view.Node) {
 		return
 	}
 	b.value(node.Field, node.Values[0])
+}
+
+// levelStored is the entry's stored level, the empty text for a system level, spelled as the
+// level indexes key it: a CASE, because under row-level security a COALESCE is never an index
+// condition (known-traps.md).
+const levelStored = `CASE WHEN wi.level IS NULL THEN '' ELSE wi.level END`
+
+// level writes whether the entry stands on one of the leaf's levels, each as its shape and its
+// stored key, so wi_by_level_idx serves it. A key no level has is false: it matches nothing.
+func (b *builder) level(node view.Node) {
+	if node.Asked == nil {
+		b.fail(errNotAnswered(node.Field))
+		return
+	}
+	switch node.Op {
+	case view.OpEq, view.OpIn:
+		b.write(`(`)
+	case view.OpNeq, view.OpNotIn:
+		b.write(`NOT (`)
+	default:
+		b.fail(errOperatorNotCompilable(node.Op))
+		return
+	}
+	for index, value := range node.Values {
+		if index > 0 {
+			b.write(` OR `)
+		}
+		ref, known := node.Asked.Level(value.Text)
+		if !known {
+			b.write(`false`)
+			continue
+		}
+		b.levelIs(ref)
+	}
+	b.write(`)`)
+}
+
+// levelIs writes whether the entry stands on one level.
+func (b *builder) levelIs(ref view.LevelRef) {
+	b.write(`(wi.type = `)
+	b.param(string(ref.Shape))
+	b.write(`::item_type AND `, levelStored, ` = `)
+	b.param(ref.Stored)
+	b.write(`::text)`)
+}
+
+// levelColumns chooses each level's first rows one level at a time, as columns does for a field
+// whose type names its values: here the use case named them (GroupBy.Levels), in rank order.
+func (b *builder) levelColumns(search repository.ItemSearch, probe int) {
+	levels := search.Spec.GroupBy.Levels
+	if len(levels) == 0 {
+		b.fail(errNotAnswered(search.Spec.GroupBy.Field))
+		return
+	}
+	for index, ref := range levels {
+		if index > 0 {
+			b.write(` UNION ALL `)
+		}
+		b.write(`(SELECT wi.id FROM work_item wi WHERE `)
+		b.predicates(search)
+		b.write(` AND `)
+		b.levelIs(ref)
+		b.write(` ORDER BY `)
+		b.ordering(search.Spec.Sort, itemPrefix)
+		b.write(`, wi.id LIMIT `)
+		b.param(int64(probe))
+		b.write(`)`)
+	}
+}
+
+// levelKeys are the levels' keys, in their order.
+func levelKeys(levels []view.LevelRef) []string {
+	keys := make([]string, 0, len(levels))
+	for _, ref := range levels {
+		keys = append(keys, ref.Key)
+	}
+	return keys
 }
 
 // critical writes whether the entry is among those the use case found on the critical path.

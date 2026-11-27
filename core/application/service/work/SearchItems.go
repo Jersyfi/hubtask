@@ -68,6 +68,8 @@ type SearchItems struct {
 	Groups   GroupPeople
 	Time     TimeReach
 	Critical CriticalPath
+	// Levels answers `level`; unwired, it is refused.
+	Levels repository.Levels
 }
 
 // QueryMeaning turns what somebody typed into a vector, or says it cannot.
@@ -169,6 +171,13 @@ func (h SearchItems) Execute(
 		if request.Filter, err = asker.askedKeys(ctx, actor, request.Filter, reach.anchor, reach.container); err != nil {
 			return repository.ItemHitPage{}, err
 		}
+	}
+	if view.NeedsOf(request.Filter).Levels {
+		answered, err := answerLevels(ctx, actor, h.UnitOfWork, h.Levels, view.Spec{Filter: request.Filter}, "")
+		if err != nil {
+			return repository.ItemHitPage{}, err
+		}
+		request.Filter = answered.Filter
 	}
 
 	// The query is embedded before the transaction opens, for the reason every provider call in
