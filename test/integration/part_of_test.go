@@ -13,11 +13,22 @@ import (
 	"github.com/Jersyfi/hubtask/core/application/service/lifecycle"
 	appshared "github.com/Jersyfi/hubtask/core/application/shared"
 	domain "github.com/Jersyfi/hubtask/core/domain/model/lifecycle"
+	"github.com/Jersyfi/hubtask/core/domain/model/shared"
 	"github.com/Jersyfi/hubtask/core/domain/model/work"
 	portclock "github.com/Jersyfi/hubtask/core/port/clock"
 	clockadapter "github.com/Jersyfi/hubtask/infrastructure/clock"
 	"github.com/Jersyfi/hubtask/infrastructure/postgres"
 )
+
+// noHolds answers no legal hold: tenant B is shared with the hold tests, whose tenant-wide hold
+// would refuse this purge; the holds have their own tests.
+type noHolds struct{}
+
+func (noHolds) Active(context.Context) (domain.Holds, error) { return domain.Holds{}, nil }
+
+func (noHolds) Contributors(context.Context, []shared.ID) (map[shared.ID][]shared.ID, error) {
+	return nil, nil
+}
 
 // UC-WRK-48 check 4 against the database (data.md §4.3): a parent in another place removed for
 // good clears the parent of its part in the purge's own transaction, and the part's history says
@@ -50,7 +61,7 @@ func TestAPurgedParentLeavesItsPartAHistoryLine(t *testing.T) {
 		t.Fatalf("building the clock: %v", err)
 	}
 	purger := lifecycle.Purger{
-		Trash: trashRepo(), Expired: lifecycleRepo(), Holds: lifecycleRepo(), Restrictions: privacyRepo(),
+		Trash: trashRepo(), Expired: lifecycleRepo(), Holds: noHolds{}, Restrictions: privacyRepo(),
 		Removals: lifecycleRepo(), Events: postgres.NewOutbox(jobQueue(t)), Audit: postgres.NewAuditSink(ids),
 		Clock: clock, IDs: ids, BatchSize: 100,
 		PartsCleared: lifecycle.PartsCleared{
