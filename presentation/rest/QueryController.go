@@ -24,6 +24,10 @@ func queryResponse(out usecase.Output) openapi.ItemQueryResult {
 		result.Data = append(result.Data, workItemResponse(row))
 	}
 
+	if walk, paged := out["groups_page"]; paged {
+		info := pageResponse(usecase.Output{"page": walk})
+		result.GroupsPage = &info
+	}
 	groups, _ := out["groups"].([]usecase.Output)
 	for _, group := range groups {
 		rendered := openapi.ItemQueryGroup{

@@ -248,9 +248,10 @@ var catalogue = []Field{
 		Groupable: true,
 	},
 	{
+		// Groupable: one group per parent, at most MaxGroups a response.
 		Name: FieldParentID, Kind: KindID,
 		Operators: []Operator{OpEq, OpNeq, OpIn, OpNotIn, OpIsNull},
-		Nullable:  true,
+		Nullable:  true, Groupable: true,
 	},
 	{
 		Name: FieldCollection, Kind: KindID,

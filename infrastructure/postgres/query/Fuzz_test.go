@@ -153,6 +153,19 @@ func FuzzCompile(f *testing.F) {
 		assertParameters(t, levelGroups)
 		assertAlphabet(t, levelGroups, document)
 
+		// The same filter grouped by parent, its groups in pages after a head.
+		byParent, err := view.ParseGroupBy(map[string]any{"field": view.FieldParentID}, "/group_by")
+		if err != nil {
+			t.Fatalf("a grouping by parent does not parse: %v", err)
+		}
+		parentGroups, err := PagedGroups(repository.ItemSearch{Anchor: search.Anchor,
+			Spec: view.Spec{Filter: node, Sort: sort, GroupBy: byParent}}, search.Anchor.CollectionID, 51)
+		if err != nil {
+			t.Fatalf("a grouping by parent did not compile: %v", err)
+		}
+		assertParameters(t, parentGroups)
+		assertAlphabet(t, parentGroups, document)
+
 		// The same filter under an aggregation (S-11): a count per status and week, a lead time
 		// per Sunday week, and across a set of collections.
 		for _, raw := range []map[string]any{

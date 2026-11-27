@@ -450,6 +450,9 @@ type ItemQueryResult struct {
 	Items  []work.WorkItem
 	Info   PageInfo
 	Groups []ItemGroup
+	// GroupsInfo is the walk over the groups themselves where they come in pages
+	// (view.GroupBy.Paged); zero for every other result.
+	GroupsInfo PageInfo
 	// Total is the size of the whole result, and is meaningful only when the query asked for an
 	// exact count.
 	Total int

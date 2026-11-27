@@ -98,7 +98,15 @@ type GroupBy struct {
 	// Levels are the levels a grouping by level shows, in rank order, answered by the use case
 	// (Spec.AnswerLevels); empty for every other field.
 	Levels []LevelRef
+	// Cursor continues the groups of a paged grouping after the last one answered (Paged);
+	// opaque here, signed and read by the adapter.
+	Cursor string
 }
+
+// Paged reports whether the groups themselves come in pages of at most MaxGroups: a grouping
+// whose groups are data without a bound, one per parent (data.md §8.3). A grouping by level keeps
+// its branch per level and no page.
+func (g GroupBy) Paged() bool { return g.Field.Name == FieldParentID }
 
 // IsZero reports whether the query is ungrouped.
 func (g GroupBy) IsZero() bool { return g.Field.Name == "" }
@@ -125,6 +133,9 @@ const (
 	// DefaultGroupSize and MaxGroupSize bound a board column, as the contract states them.
 	DefaultGroupSize = 50
 	MaxGroupSize     = 200
+	// MaxGroups bounds the groups of one response where they are pages (GroupBy.Paged): a
+	// collection of 400 000 entries holds up to 10^5 parents (data.md §8.3).
+	MaxGroups = 200
 )
 
 // ParseScope reads the anchor and refuses a query that names none or names two.
@@ -277,7 +288,18 @@ func ParseGroupBy(raw any, path string) (GroupBy, error) {
 		}
 		limit = GroupSize(int(number))
 	}
-	return GroupBy{Field: target, LimitPerGroup: limit}, nil
+	group := GroupBy{Field: target, LimitPerGroup: limit}
+	if raw, present := document["groups_cursor"]; present && raw != nil {
+		cursor, ok := raw.(string)
+		if !ok {
+			return GroupBy{}, fieldError(path+"/groups_cursor", "query.value_type_invalid", nil)
+		}
+		// A grouping without pages has nothing to continue, so the cursor is not kept.
+		if group.Paged() {
+			group.Cursor = cursor
+		}
+	}
+	return group, nil
 }
 
 // GroupSize clamps a column's size into the contract's range, for the reason the page size is

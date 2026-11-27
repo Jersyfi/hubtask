@@ -415,9 +415,11 @@ func (h QueryItems) Descriptor() usecase.Descriptor {
 			},
 			{
 				Name: "group_by", Kind: usecase.KindObject,
-				Description: "The board projection: field, and limit_per_group. Each group " +
-					"carries its own rows and its own cursor. A grouped query takes no cursor of " +
-					"its own - a column is paged by asking for that column.",
+				Description: "The board projection: field, limit_per_group and groups_cursor. Each " +
+					"group carries its own rows and its own cursor. A grouped query takes no cursor of " +
+					"its own - a column is paged by asking for that column. Grouped by parent_id, a " +
+					"response holds at most 200 groups and groups_page.next_cursor, sent as " +
+					"groups_cursor, continues them.",
 			},
 			{
 				Name: "include_archived", Kind: usecase.KindBool,
@@ -681,6 +683,9 @@ func queryOutput(
 ) usecase.Output {
 	out := pageOutput(rowsOf(result.Items, carried, marks), result.Info)
 	out["groups"] = groupsOf(result, spec, carried, marks)
+	if spec.GroupBy.Paged() {
+		out["groups_page"] = pageOutput(nil, result.GroupsInfo)["page"]
+	}
 	out["total"] = nil
 	if spec.Count == view.CountExact && !result.Uncounted {
 		out["total"] = result.Total

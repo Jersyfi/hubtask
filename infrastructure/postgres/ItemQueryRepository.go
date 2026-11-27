@@ -98,7 +98,7 @@ func (r ItemRepository) groups(
 	ctx context.Context, tx pgx.Tx, search repository.ItemSearch,
 ) (repository.ItemQueryResult, error) {
 	size := search.Spec.GroupBy.LimitPerGroup
-	statement, err := query.Groups(search, int(pageProbe(size)))
+	statement, err := r.groupsStatement(search, int(pageProbe(size)))
 	if err != nil {
 		return repository.ItemQueryResult{}, err
 	}
@@ -127,12 +127,59 @@ func (r ItemRepository) groups(
 		result.Groups[last].Items = append(result.Groups[last].Items, item)
 	}
 
+	if search.Spec.GroupBy.Paged() {
+		result.Groups, result.GroupsInfo = r.groupsPage(result.Groups)
+	}
 	for index, group := range result.Groups {
 		result.Groups[index].Items, result.Groups[index].Info = pageOf(
 			group.Items, size, r.cursors, boundary)
 	}
 	return result, nil
 }
+
+// groupsStatement compiles the grouping, continuing its groups after the cursor's head where they
+// come in pages.
+func (r ItemRepository) groupsStatement(search repository.ItemSearch, probe int) (query.Statement, error) {
+	if !search.Spec.GroupBy.Paged() {
+		return query.Groups(search, probe)
+	}
+	var after shared.ID
+	if cursor := search.Spec.GroupBy.Cursor; cursor != "" {
+		position, err := r.cursors.Decode(cursor)
+		if err != nil {
+			return query.Statement{}, errGroupsCursorInvalid
+		}
+		after = position.ID
+	}
+	return query.PagedGroups(search, after, probe)
+}
+
+// groupsPage keeps at most view.MaxGroups keyed groups; the statement read one more, whose rows are
+// dropped here, so that the page knows another follows. The cursor names the last head answered.
+func (r ItemRepository) groupsPage(groups []repository.ItemGroup) ([]repository.ItemGroup, repository.PageInfo) {
+	keyed := 0
+	for _, group := range groups {
+		if !group.Absent {
+			keyed++
+		}
+	}
+	if keyed <= view.MaxGroups {
+		return groups, repository.PageInfo{}
+	}
+	kept := groups[:view.MaxGroups]
+	last, err := shared.ParseID(kept[len(kept)-1].Key)
+	if err != nil {
+		return kept, repository.PageInfo{}
+	}
+	return kept, repository.PageInfo{
+		HasMore: true, NextCursor: r.cursors.Encode(security.Position{ID: last}),
+	}
+}
+
+// errGroupsCursorInvalid refuses a groups' cursor this server did not sign, as a page's.
+var errGroupsCursorInvalid = shared.ErrValidation.
+	WithDetail("shared.cursor_invalid").
+	WithFields(shared.FieldError{Path: "/group_by/groups_cursor", Code: "shared.cursor_invalid"})
 
 // counted runs the second pass an exact count costs, and hands the numbers to whichever shape the
 // answer took.
@@ -390,6 +437,8 @@ func groupKeyOf(field view.Field, item work.WorkItem) (string, bool) {
 	switch field.Name {
 	case view.FieldBucketID:
 		return item.BucketID.String(), !item.BucketID.IsZero()
+	case view.FieldParentID:
+		return item.ParentID.String(), !item.ParentID.IsZero()
 	case view.FieldCollection:
 		return item.CollectionID.String(), true
 	case view.FieldStatus:

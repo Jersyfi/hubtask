@@ -134,21 +134,14 @@ func Groups(search repository.ItemSearch, probe int) (Statement, error) {
 		return Statement{}, errFieldNotCompilable(groupField)
 	}
 
+	if search.Spec.GroupBy.Paged() {
+		// Its groups come in pages, which this statement has no cursor for (PagedGroups).
+		return Statement{}, errFieldNotCompilable(groupField)
+	}
+
 	b := newBuilder(search)
 	b.write(`SELECT `, groupedColumns, ` FROM (SELECT `, itemColumns)
-	// A custom field has no column the outer select could name, so the inner one carries its
-	// value under an alias (sortAlias, groupAlias).
-	for index, term := range search.Spec.Sort {
-		if _, custom := view.CustomField(term.Field.Name); custom {
-			b.write(`, `)
-			b.customValue(term.Field)
-			b.write(` AS `, sortAlias[index])
-		}
-		if Derived(term.Field) {
-			name, _ := column(term.Field, itemPrefix)
-			b.write(`, `, name, ` AS `, sortAlias[index])
-		}
-	}
+	b.sortAliases(search.Spec.Sort)
 	if customGroup {
 		b.write(`, `)
 		b.customValue(groupField)
@@ -187,6 +180,80 @@ func Groups(search repository.ItemSearch, probe int) (Statement, error) {
 	b.write(`, id`)
 
 	return b.statement()
+}
+
+// sortAliases carries what the outer select of a grouped statement orders by and cannot name: a
+// custom field has no column, a derived one reads other rows (sortAlias).
+func (b *builder) sortAliases(sort []view.SortTerm) {
+	for index, term := range sort {
+		if _, custom := view.CustomField(term.Field.Name); custom {
+			b.write(`, `)
+			b.customValue(term.Field)
+			b.write(` AS `, sortAlias[index])
+		}
+		if Derived(term.Field) {
+			name, _ := column(term.Field, itemPrefix)
+			b.write(`, `, name, ` AS `, sortAlias[index])
+		}
+	}
+}
+
+// PagedGroups compiles a grouping whose groups come in pages (view.GroupBy.Paged): at most
+// view.MaxGroups groups after the head after names, each with its first probe rows, and the
+// entries without a parent once, on the page that holds the last group (data.md §8.3).
+//
+// The groups come in their head's position - its collection, then its manual order - which is the
+// order a parent stands in its own list; a head is read once, by its key. One more group than the
+// page holds is read so that the caller knows another page follows; its rows are dropped there.
+func PagedGroups(search repository.ItemSearch, after shared.ID, probe int) (Statement, error) {
+	groupField := search.Spec.GroupBy.Field
+	if groupField.Name != view.FieldParentID {
+		return Statement{}, errFieldNotCompilable(groupField)
+	}
+
+	b := newBuilder(search)
+	headPosition := `h.collection_id, h.order_key COLLATE "C", h.id`
+	b.write(`WITH k AS MATERIALIZED (SELECT h.id AS g, row_number() OVER (ORDER BY `, headPosition,
+		`) AS pos FROM work_item h WHERE h.tenant_id = current_tenant_id() AND h.id IN (`,
+		`SELECT wi.parent_id FROM work_item wi WHERE `)
+	b.predicates(search)
+	b.write(` AND wi.parent_id IS NOT NULL)`)
+	if !after.IsZero() {
+		b.write(` AND (`, headPosition, `) > (SELECT c.collection_id, c.order_key COLLATE "C", c.id `,
+			`FROM work_item c WHERE c.tenant_id = current_tenant_id() AND c.id = `)
+		b.uuid(after)
+		b.write(`)`)
+	}
+	b.write(` ORDER BY `, headPosition, ` LIMIT `)
+	b.param(int64(view.MaxGroups + 1))
+	b.write(`) SELECT `, groupedColumns, ` FROM (SELECT `, itemColumns)
+	b.sortAliases(search.Spec.Sort)
+	b.write(`, c.pos AS group_position FROM (SELECT x.id, k.pos FROM k CROSS JOIN LATERAL `,
+		`(SELECT wi.id FROM work_item wi WHERE `)
+	b.predicates(search)
+	b.write(` AND wi.parent_id = k.g`)
+	b.groupPage(search, probe)
+	b.write(`) x UNION ALL SELECT y.id, `)
+	b.param(int64(view.MaxGroups + 2))
+	b.write(`::bigint FROM (SELECT wi.id FROM work_item wi WHERE `)
+	b.predicates(search)
+	b.write(` AND wi.parent_id IS NULL AND (SELECT count(*) FROM k) <= `)
+	b.param(int64(view.MaxGroups))
+	b.groupPage(search, probe)
+	b.write(`) y) c JOIN work_item wi ON wi.tenant_id = current_tenant_id() AND wi.id = c.id`,
+		retentionJoin, `) g ORDER BY group_position, `)
+	b.ordering(search.Spec.Sort, groupPrefix)
+	b.write(`, id`)
+
+	return b.statement()
+}
+
+// groupPage closes one group's choosing: its order and its probe.
+func (b *builder) groupPage(search repository.ItemSearch, probe int) {
+	b.write(` ORDER BY `)
+	b.ordering(search.Spec.Sort, itemPrefix)
+	b.write(`, wi.id LIMIT `)
+	b.param(int64(probe))
 }
 
 // numbered chooses each group's first rows by numbering every row the filter keeps. Numbering the
