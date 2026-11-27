@@ -175,7 +175,7 @@ a step that moves its writers lands one release before the drop:
   floor stayed.
 
 * *The levels' release gate* (UC-WRK-47, UC-WRK-48; due in the release after the levels). The
-  levels' release (migrations 0451-0457, the file `*_level.sql` naming the gate) writes a level of
+  levels' release (migrations 0451-0458, the file `*_level.sql` naming the gate) writes a level of
   the workspace's own, a `TASK` level under a `TASK` level, a standalone `WORK_PACKAGE` level and a
   parent in another place only once the floor has reached 0451; until then those writes are refused
   `levels.release_incomplete`, because a binary of the release before reads such a row wrongly. The

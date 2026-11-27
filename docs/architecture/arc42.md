@@ -247,7 +247,7 @@ graph LR
 | Context | Aggregates / key terms | Note |
 |---|---|---|
 | **Identity & Access** | `Tenant`, `Account`, `Membership`, `Group`, `Role`, `AccessToken`, `Session`, `IdentityProvider` | The tenant is the topmost isolation boundary, above the hub |
-| **Work Management** | `Container`, `WorkItem`, `Bucket`, `Board` with its column ↔ status mapping (`bucket_status`), `Label`, `Comment`, `Cover`, `CustomFieldDefinition`, `AutoAssignPolicy` | The business core ([domain-model.md](./domain-model.md)); a list, a board and a workflow are three derived levels, and the server keeps column and completion together through every door (§3.5a there, [ADR-0103](../adr/ADR-0103-a-board-keeps-one-source-of-done.md)) |
+| **Work Management** | `Container`, `WorkItem`, `Level`, the ladder, `Bucket`, `Board` with its column ↔ status mapping (`bucket_status`), `Label`, `Comment`, `Cover`, `CustomFieldDefinition`, `AutoAssignPolicy` | The business core ([domain-model.md](./domain-model.md)); an entry has one of three shapes and stands on a level of the workspace's own or a system level, placed by its collection's ladder (§2 there); a list, a board and a workflow are three derived levels, and the server keeps column and completion together through every door (§3.5a there, [ADR-0103](../adr/ADR-0103-a-board-keeps-one-source-of-done.md)) |
 | **Scheduling** | `DueDate`, `Reminder`, `RecurrenceRule` | An occurrence *is* a `WorkItem`; no occurrence table (§6.3) |
 | **Templates** | `Template`, its node tree | Produces item trees |
 | **Views & Query** | `SavedView`, `QuerySpec`, the query field catalogue, the Hubtask query | List, kanban, timeline, calendar; one parser reads both spellings of a query onto the filter tree ([api-guidelines.md](./api-guidelines.md) §3.1, [ADR-0102](../adr/ADR-0102-one-query-language.md)) |
@@ -287,8 +287,10 @@ The rules behind each element are in [domain-model.md](./domain-model.md).
 | Element | Type | Responsibility |
 |---|---|---|
 | `WorkItem` | Aggregate root | The item, with `version` for optimistic locking |
-| `ItemCapabilityProfile` | Domain policy | An `ItemType`'s features, maximum depth and permitted child types |
-| `Hierarchy` | Domain service | Parent-child rules, depth, no cycles, moving subtrees |
+| `ItemCapabilityProfile` | Domain policy | A shape's (`ItemType`'s) features and the child shapes the system levels start from |
+| `LevelDefinition`, `RankOrder` | Entity, value object | A workspace's level of one shape, and the one rank order of every level of the workspace (`levels.*`) |
+| `Ladder` (`work.Level` rungs) | Value object | The levels a place works with and where each may stand, resolved through the structure layers (L-1 to L-9) |
+| `Hierarchy` | Domain service | Placement on the place's ladder (`PlaceOn`, `MoveOn`, `DefaultLevel`, `ChangeLevel`), depth at most twelve, no cycles, moving subtrees, the rank of a parent in another place |
 | `LinkType`, `EntryLink` | Entities | Typed relations between entries; cardinality and cycle rule decided under the workspace's link lock |
 | `Reference` | Value object | A pointer to any object (P-19), resolved for the reader by `ResolveReferences` |
 | `Ordering` | Value object | The sort key, a fractional index |
@@ -306,8 +308,10 @@ The rules behind each element are in [domain-model.md](./domain-model.md).
 1. The client sends `POST /api/v1/items` with an `Idempotency-Key`.
 2. The REST adapter decodes and validates against the use case descriptor.
 3. The application service checks idempotency and permission, opens the transaction with
-   `SET LOCAL app.tenant_id`, lets the domain create the `WorkItem` and its event, writes the item,
-   the activity entry and the outbox event, and commits.
+   `SET LOCAL app.tenant_id`, reads the collection's ladder (`work.Ladders.For`), lets the domain
+   place the `WorkItem` on the level the request names - or, where it names none, the ladder's
+   default level for the shape sent - and create its event, writes the item, the activity entry
+   and the outbox event, and commits.
 4. The client receives `201 Created` with an `ETag`.
 5. The outbox dispatcher fans the event out to automation, webhooks, the change stream and the
    search index.
@@ -320,7 +324,9 @@ the dispatcher ([domain-model.md](./domain-model.md) §4).
 The dispatcher hands an event to the automation engine, which loads the matching rules, evaluates
 their CEL conditions, checks the run's guards and executes each action as a use case under the
 rule's runner, or as an HTTP call. A chain of rules triggering each other ends at causation depth 5
-with `ABORTED_LOOP` ([automation.md](./automation.md) §2).
+with `ABORTED_LOOP` ([automation.md](./automation.md) §2). A completion's roll-up is one consequence
+of one act: every ancestor it completes, however many, is caused by the first event at its depth
++ 1 (`Envelope.RolledUp`), and a rule reacting to one of them counts its own depth from there.
 
 ### 6.3 A recurring task
 
@@ -396,6 +402,10 @@ have no other home.
 ### 8.1 Domain model and generalisation
 [domain-model.md](./domain-model.md): one `WorkItem` with an `ItemType` and a capability profile,
 containers generalised the same way, extension through configuration and typed custom fields.
+The `ItemType` is the entry's shape - *Work*, *Part*, *Step* -; the levels a workspace works with
+are its own rows of one shape each, in one rank order, and each place chooses its ladder from them
+under the rules L-1 to L-9 (domain-model.md §2). An entry may have one parent of either kind: in
+its own collection's tree, or a parent in another place of a higher-ranked level (§3.4 there).
 A field's values live in the entry's `custom_fields` document, which every read answers, and in
 its typed projection `entry_field_value`, which a trigger keeps in the same transaction and which
 the query language ranges, sorts and groups over (domain-model.md §6, F-2).
@@ -506,7 +516,9 @@ and restriction of processing take precedence.
 
 ### 8.18 Offline capability and synchronisation
 [offline-sync.md](./offline-sync.md): server-authoritative delta sync, merged per field; the change
-log is separate from the event outbox.
+log is separate from the event outbox. The levels travel to devices as vocabulary and are written
+online; an entry's level is set by its creation and changed online only, and its parent in another
+place reaches only the devices whose person may read the parent's collection (§4 there).
 
 ### 8.19 Clients and their capability matrix
 **Parity is the default:** every feature ships in every first-party client unless the matrix below
