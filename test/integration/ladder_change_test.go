@@ -310,6 +310,45 @@ func TestMoveToAboveTheBoundIsDoneByItsJob(t *testing.T) {
 	f.movedToTask(ctx, t)
 }
 
+// A queued Move to re-reads the ladder each run: put back before the job runs, the epic is offered
+// again and the job moves nothing; removed again with Move to, the new job moves the epics.
+func TestALevelMoveJobSkipsALevelPutBackAndMovesItOnceRemovedAgain(t *testing.T) {
+	ctx := context.Background()
+	f := seedLadderChangeFixture(ctx, t)
+	registry, apply := ladderChangeCatalogue(ctx, t, 1, 1)
+	remove := func() []byte {
+		t.Helper()
+		answer := overRESTAs(ctx, t, registry, structureActor(tenantB, authorB), http.MethodPatch,
+			f.structurePath(), withoutTheEpic(1, `{"`+f.epic+`":"task"}`))
+		if answer.Code != http.StatusAccepted {
+			t.Fatalf("the change answered %d: %s", answer.Code, answer.Body)
+		}
+		return answer.Body.Bytes()
+	}
+
+	first := remove()
+	answer := overRESTAs(ctx, t, registry, structureActor(tenantB, authorB), http.MethodPatch,
+		f.structurePath(), boardOnEpic(f.epic))
+	if answer.Code != http.StatusOK && answer.Code != http.StatusAccepted {
+		t.Fatalf("putting the epic back answered %d: %s", answer.Code, answer.Body)
+	}
+	if runs := runLevelMove(ctx, t, apply, first); runs != 1 {
+		t.Errorf("the job of the level put back ran %d times, want one that finds nothing to move", runs)
+	}
+	for _, id := range []shared.ID{f.epicA, f.epicB} {
+		if got := readEntry(ctx, t, tenantB, id); got.EffectiveLevel() != f.epic || got.Version != 1 {
+			t.Errorf("the epic put back %s was moved to %q at version %d", id, got.EffectiveLevel(), got.Version)
+		}
+	}
+	if _, err := adminPool(ctx, t).Exec(ctx, `UPDATE job SET state = 'SUCCEEDED', finished_at = now() WHERE tenant_id = $1 AND kind = $2 AND state = 'PENDING'`,
+		tenantB, string(queue.KindLevelMove)); err != nil {
+		t.Fatalf("ending the first job: %v", err)
+	}
+
+	runLevelMove(ctx, t, apply, remove())
+	f.movedToTask(ctx, t)
+}
+
 // runLevelMove runs the level move job a write answered 202 with until it ends, and answers how
 // many runs it took.
 func runLevelMove(ctx context.Context, t *testing.T, apply work.ApplyLadderChange, body []byte) int {

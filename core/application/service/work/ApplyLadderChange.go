@@ -5,6 +5,7 @@ package work
 
 import (
 	"context"
+	"errors"
 	"math"
 	"slices"
 	"strings"
@@ -18,6 +19,7 @@ import (
 	"github.com/Jersyfi/hubtask/core/domain/model/activity"
 	"github.com/Jersyfi/hubtask/core/domain/model/shared"
 	domain "github.com/Jersyfi/hubtask/core/domain/model/work"
+	"github.com/Jersyfi/hubtask/core/domain/service"
 	"github.com/Jersyfi/hubtask/core/port/audit"
 	"github.com/Jersyfi/hubtask/core/port/clock"
 	"github.com/Jersyfi/hubtask/core/port/queue"
@@ -255,7 +257,15 @@ type LevelMoveCommand struct {
 func (a ApplyLadderChange) Run(ctx context.Context, actor appshared.ActorContext, cmd LevelMoveCommand, now time.Time) (bool, error) {
 	moves := make([]levelMove, 0, len(cmd.Moves))
 	var boards []shared.ID
+	ladders := map[shared.ID]service.Hierarchy{}
 	for _, step := range cmd.Moves {
+		asked, err := a.stillAsked(ctx, ladders, step)
+		if err != nil {
+			return false, err
+		}
+		if !asked {
+			continue
+		}
 		moves = append(moves, levelMove{Collection: step.Collection, Shape: domain.ItemType(step.Shape), From: step.From, To: step.To})
 		if step.Board && !slices.Contains(boards, step.Collection) {
 			boards = append(boards, step.Collection)
@@ -271,6 +281,32 @@ func (a ApplyLadderChange) Run(ctx context.Context, actor appshared.ActorContext
 	}
 	placed, err := a.Placement.place(ctx, actor, boards, size-used, now)
 	return err == nil && placed < size-used, err
+}
+
+// stillAsked reads the collection's ladder as it stands now, once per run: a level put back since
+// the write keeps its entries, and a target the ladder no longer offers takes none - a later
+// change asks again with its own job. A collection gone since moves nothing.
+func (a ApplyLadderChange) stillAsked(ctx context.Context, ladders map[shared.ID]service.Hierarchy, step queue.LevelMoveStep) (bool, error) {
+	hierarchy, read := ladders[step.Collection]
+	if !read {
+		if !a.Ladders.Structure.Wired() {
+			return true, nil
+		}
+		collection, err := a.Ladders.Structure.Containers.Find(ctx, step.Collection)
+		if errors.Is(err, shared.ErrNotFound) {
+			return false, nil
+		}
+		if err != nil {
+			return false, err
+		}
+		if hierarchy, err = a.Ladders.For(ctx, collection); err != nil {
+			return false, err
+		}
+		ladders[step.Collection] = hierarchy
+	}
+	_, putBack := hierarchy.Rung(step.From)
+	to, offered := hierarchy.Rung(step.To)
+	return !putBack && offered && string(to.Type) == step.Shape, nil
 }
 
 func (a ApplyLadderChange) batch() int {

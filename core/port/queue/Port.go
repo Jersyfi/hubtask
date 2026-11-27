@@ -513,7 +513,8 @@ const (
 	// removed_levels named, once they were more than the write moves itself (L-8, contract.md §4):
 	// a batch per run, in the runner's transaction, repeating until every move is done. What a run
 	// moved no longer matches its statement, so the payload keeps no cursor. Deduplicated per layer
-	// and levels moved, so the same change asked twice joins the running walk.
+	// and moves (each level and its target), so the same change asked twice joins the running walk.
+	// Each run reads the collections' ladders again and skips a move the ladder no longer asks for.
 	KindLevelMove Kind = "structure.level_move"
 
 	// KindPlatformSweep removes what the installation keeps for a purchase platform past its 30
@@ -657,7 +658,7 @@ func LevelMove(tenant, layer shared.ID, steps []LevelMoveStep) Request {
 			"collection": step.Collection.String(), "shape": step.Shape, "from": step.From, "to": step.To,
 			"board": step.Board,
 		})
-		key += "/" + step.Collection.String() + ":" + step.From
+		key += "/" + step.Collection.String() + ":" + step.Shape + ":" + step.From + ">" + step.To
 	}
 	return Request{Kind: KindLevelMove, TenantID: tenant, Payload: map[string]any{"moves": moves}, DedupeKey: key}
 }

@@ -31,3 +31,16 @@ func TestALevelMovesStepsSurviveItsPayload(t *testing.T) {
 		t.Errorf("request %+v", request)
 	}
 }
+
+// A level removed again with another target is another job: the dedupe key names where the
+// entries go, so the second change does not join the walk of the first.
+func TestALevelMoveToAnotherTargetIsAnotherJob(t *testing.T) {
+	tenant := shared.MustParseID("0192f000-0000-7000-8000-000000000900")
+	collection := shared.MustParseID("0192f000-0000-7000-8000-000000000901")
+	step := queue.LevelMoveStep{Collection: collection, Shape: "TASK", From: "story", To: "task"}
+	first := queue.LevelMove(tenant, collection, []queue.LevelMoveStep{step})
+	step.To = "feature"
+	if again := queue.LevelMove(tenant, collection, []queue.LevelMoveStep{step}); again.DedupeKey == first.DedupeKey {
+		t.Errorf("both moves share the key %q", first.DedupeKey)
+	}
+}
