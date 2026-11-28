@@ -1032,3 +1032,47 @@ func TestCountOptionReachCountsOnlyTheCallersOwnSoftwareAliases(t *testing.T) {
 		t.Errorf("another workspace, naming A's hub, counts %v, want its own alone", got)
 	}
 }
+
+// CountOptionReach for Time's Timesheets and approval (UC-WRK-50 check 8), with its cross-tenant
+// negative test (gate SG-3): the workspace's timesheets, at the workspace and at a hub alike, as a
+// week's records lie in several hubs; B's never A's.
+func TestCountOptionReachCountsOnlyTheCallersOwnTimesheets(t *testing.T) {
+	ctx := context.Background()
+	seedContainerTenants(ctx, t)
+	tenant, author := seedOwnTenant(ctx, t)
+	admin := adminPool(ctx, t)
+
+	hub, _ := hubWithCollection(ctx, t, tenant, author)
+	foreign, stranger := seedOwnTenant(ctx, t)
+	for _, week := range []struct {
+		tenant, person shared.ID
+		start, state   string
+	}{{tenant, author, "2026-11-16", "APPROVED"}, {tenant, author, "2026-11-23", "SUBMITTED"}, {foreign, stranger, "2026-11-23", "OPEN"}} {
+		if _, err := admin.Exec(ctx, `INSERT INTO timesheet (id, tenant_id, account_id, week_start, state, updated_at)
+			VALUES ($1, $2, $3, $4, $5, now())`, freshID(t).String(), week.tenant.String(), week.person.String(), week.start, week.state); err != nil {
+			t.Fatalf("writing a timesheet: %v", err)
+		}
+	}
+
+	count := func(tenant, hub shared.ID) map[string]int {
+		var counts map[string]int
+		if err := read(ctx, t, tenant, func(ctx context.Context) error {
+			var err error
+			counts, err = postgres.OptionReachRepository{}.CountOptionReach(ctx, module.Timesheets, hub, "")
+			return err
+		}); err != nil {
+			t.Fatalf("counting what timesheets hold: %v", err)
+		}
+		return counts
+	}
+	two := map[string]int{"timesheets": 2}
+	if got := count(tenant, ""); !maps.Equal(got, two) {
+		t.Errorf("the workspace counts %v, want %v", got, two)
+	}
+	if got := count(tenant, hub); !maps.Equal(got, two) {
+		t.Errorf("the hub counts %v, want %v", got, two)
+	}
+	if got, want := count(foreign, hub), map[string]int{"timesheets": 1}; !maps.Equal(got, want) {
+		t.Errorf("another workspace, naming A's hub, counts %v, want its own alone", got)
+	}
+}

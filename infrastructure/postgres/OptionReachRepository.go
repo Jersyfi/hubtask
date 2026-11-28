@@ -123,6 +123,12 @@ func (OptionReachRepository) CountOptionReach(
 			return nil, queryFailed("counting what software holds", err)
 		}
 		return map[string]int{"aliases": int(aliases)}, nil
+	case module.Timesheets:
+		timesheets, err := queries.CountTimesheetsReach(ctx)
+		if err != nil {
+			return nil, queryFailed("counting what timesheets hold", err)
+		}
+		return map[string]int{"timesheets": int(timesheets)}, nil
 	case module.Baselines:
 		baselines, err := queries.CountBaselinesReach(ctx, hub)
 		if err != nil {

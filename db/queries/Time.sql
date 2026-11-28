@@ -169,3 +169,8 @@ UPDATE time_policy SET
   locked_through = sqlc.narg('locked_through'), visibility = sqlc.arg('visibility'),
   updated_at = sqlc.arg('updated_at'), updated_by = sqlc.narg('updated_by'), version = version + 1
 WHERE tenant_id = current_tenant_id() AND version = sqlc.arg('expected_version')::int;
+
+-- name: CountTimesheetsReach :one
+-- What leaving Time's Timesheets and approval out hides: the workspace's timesheets, at the
+-- workspace and at a hub alike, as a week's records lie in several hubs.
+SELECT count(*)::int AS timesheets FROM timesheet s WHERE s.tenant_id = current_tenant_id();

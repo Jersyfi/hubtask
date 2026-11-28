@@ -11,6 +11,19 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+const countTimesheetsReach = `-- name: CountTimesheetsReach :one
+SELECT count(*)::int AS timesheets FROM timesheet s WHERE s.tenant_id = current_tenant_id()
+`
+
+// What leaving Time's Timesheets and approval out hides: the workspace's timesheets, at the
+// workspace and at a hub alike, as a week's records lie in several hubs.
+func (q *Queries) CountTimesheetsReach(ctx context.Context) (int32, error) {
+	row := q.db.QueryRow(ctx, countTimesheetsReach)
+	var timesheets int32
+	err := row.Scan(&timesheets)
+	return timesheets, err
+}
+
 const deleteTimeRecord = `-- name: DeleteTimeRecord :execrows
 DELETE FROM time_record
 WHERE tenant_id = current_tenant_id() AND id = $1::uuid
