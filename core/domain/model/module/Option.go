@@ -127,6 +127,10 @@ var RatesBudgets = OptionRef{Module: Time, Option: "rates_budgets"}
 // (UC-GOL-03).
 var Portfolios = OptionRef{Module: Goals, Option: "portfolios"}
 
+// PublicRoadmaps lets a portfolio's roadmap be opened by a link without signing in (UC-GOL-03
+// check 15): the workspace's switch, which a hub only narrows.
+var PublicRoadmaps = OptionRef{Module: Goals, Option: "public_roadmaps"}
+
 // options is the catalogue of options, per module in Keys' order.
 var options = []Option{
 	{Module: Workflows, Key: TypesForms.Option, Standard: true},
@@ -149,6 +153,7 @@ var options = []Option{
 	{Module: Time, Key: Capacity.Option},
 	{Module: Time, Key: RatesBudgets.Option},
 	{Module: Goals, Key: Portfolios.Option, Standard: true},
+	{Module: Goals, Key: PublicRoadmaps.Option, FlagKey: "goals.public_roadmaps", Needs: []OptionRef{Portfolios}},
 }
 
 // Options is every option of the catalogue.

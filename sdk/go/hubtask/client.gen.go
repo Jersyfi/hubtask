@@ -44015,21 +44015,21 @@ type ClientInterface interface {
 
 	// DeletePortfolioPublicLink Take a portfolio roadmap's public link away
 	//
-	// The link answers nothing from then on. Needs MANAGE_MEMBERS at the workspace.
+	// The link answers nothing from then on. Needs MANAGE_MEMBERS at the workspace. Needs Goals' option *Public roadmaps* allowed at the workspace (`module.option_off`).
 	//
 	// Corresponds with DELETE /portfolios/{portfolioId}/public-link (the `DeletePortfolioPublicLink` operationId).
 	DeletePortfolioPublicLink(ctx context.Context, portfolioId PortfolioId, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// ReadPortfolioPublicLink Whether a portfolio's roadmap has a public link
 	//
-	// Who made the roadmap's public link and when, never its token; `link` is null where it has none. Needs MANAGE_MEMBERS at the workspace.
+	// Who made the roadmap's public link and when, never its token; `link` is null where it has none. Needs MANAGE_MEMBERS at the workspace. Needs Goals' option *Public roadmaps* allowed at the workspace (`module.option_off`).
 	//
 	// Corresponds with GET /portfolios/{portfolioId}/public-link (the `ReadPortfolioPublicLink` operationId).
 	ReadPortfolioPublicLink(ctx context.Context, portfolioId PortfolioId, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// CreatePortfolioPublicLink Make a portfolio roadmap's public link
 	//
-	// Makes the roadmap's public link and answers its token - once; only a hash of it is kept. Whoever holds the link reads the roadmap read-only without signing in, as the person who made it reads it at that moment. A new link replaces the previous one, which stops answering. Refused with `portfolios.public_links_off` unless the workspace allows public roadmaps. Needs MANAGE_MEMBERS at the workspace.
+	// Makes the roadmap's public link and answers its token - once; only a hash of it is kept. Whoever holds the link reads the roadmap read-only without signing in, as the person who made it reads it at that moment. A new link replaces the previous one, which stops answering. Refused with `portfolios.public_links_off` unless the workspace allows public roadmaps. Needs MANAGE_MEMBERS at the workspace. Needs Goals' option *Public roadmaps* allowed at the workspace (`module.option_off`).
 	//
 	// Corresponds with POST /portfolios/{portfolioId}/public-link (the `CreatePortfolioPublicLink` operationId).
 	CreatePortfolioPublicLink(ctx context.Context, portfolioId PortfolioId, reqEditors ...RequestEditorFn) (*http.Response, error)
@@ -44075,7 +44075,7 @@ type ClientInterface interface {
 
 	// SetPublicRoadmapsPolicyWithBody Allow public links to roadmaps, or not
 	//
-	// Off by default; the installation or the plan may lock it (`setting.locked`). Switched off, every roadmap link stops answering until it is switched on again. Needs MANAGE_MEMBERS at the workspace; an agent never decides it.
+	// Off by default; the installation or the plan may lock it (`setting.locked`). Switched off, every roadmap link stops answering until it is switched on again. Needs MANAGE_MEMBERS at the workspace; an agent never decides it. A hub may leave public roadmaps out where the workspace allows them, never allow them where it does not (Goals' option *Public roadmaps*).
 	//
 	// Takes any type of body and a specified content type.
 	//
@@ -44084,7 +44084,7 @@ type ClientInterface interface {
 
 	// SetPublicRoadmapsPolicy Allow public links to roadmaps, or not
 	//
-	// Off by default; the installation or the plan may lock it (`setting.locked`). Switched off, every roadmap link stops answering until it is switched on again. Needs MANAGE_MEMBERS at the workspace; an agent never decides it.
+	// Off by default; the installation or the plan may lock it (`setting.locked`). Switched off, every roadmap link stops answering until it is switched on again. Needs MANAGE_MEMBERS at the workspace; an agent never decides it. A hub may leave public roadmaps out where the workspace allows them, never allow them where it does not (Goals' option *Public roadmaps*).
 	//
 	// Takes a body of the `application/json` content type.
 	//
@@ -44575,7 +44575,7 @@ type ClientInterface interface {
 
 	// GetPublicRoadmap A portfolio's roadmap opened by its public link
 	//
-	// The roadmap as readPortfolioRoadmap answers it, read as the person who made the link, now. An unknown token, a replaced or removed link, a workspace that no longer allows public roadmaps or has the goals module off, a deleted portfolio, and a link whose maker may no longer read the workspace all answer the same 404.
+	// The roadmap as readPortfolioRoadmap answers it, read as the person who made the link, now. An unknown token, a replaced or removed link, a workspace that no longer allows public roadmaps or has the goals module or its option *Portfolios and roadmap* off, a deleted portfolio, and a link whose maker may no longer read the workspace all answer the same 404.
 	//
 	// Corresponds with GET /public/roadmaps/{token} (the `GetPublicRoadmap` operationId).
 	GetPublicRoadmap(ctx context.Context, token string, params *GetPublicRoadmapParams, reqEditors ...RequestEditorFn) (*http.Response, error)
@@ -66436,7 +66436,7 @@ func (c *Client) UpdatePortfolio(ctx context.Context, portfolioId PortfolioId, p
 
 // DeletePortfolioPublicLink Take a portfolio roadmap's public link away
 //
-// The link answers nothing from then on. Needs MANAGE_MEMBERS at the workspace.
+// The link answers nothing from then on. Needs MANAGE_MEMBERS at the workspace. Needs Goals' option *Public roadmaps* allowed at the workspace (`module.option_off`).
 //
 // Corresponds with DELETE /portfolios/{portfolioId}/public-link (the `DeletePortfolioPublicLink` operationId).
 func (c *Client) DeletePortfolioPublicLink(ctx context.Context, portfolioId PortfolioId, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -66453,7 +66453,7 @@ func (c *Client) DeletePortfolioPublicLink(ctx context.Context, portfolioId Port
 
 // ReadPortfolioPublicLink Whether a portfolio's roadmap has a public link
 //
-// Who made the roadmap's public link and when, never its token; `link` is null where it has none. Needs MANAGE_MEMBERS at the workspace.
+// Who made the roadmap's public link and when, never its token; `link` is null where it has none. Needs MANAGE_MEMBERS at the workspace. Needs Goals' option *Public roadmaps* allowed at the workspace (`module.option_off`).
 //
 // Corresponds with GET /portfolios/{portfolioId}/public-link (the `ReadPortfolioPublicLink` operationId).
 func (c *Client) ReadPortfolioPublicLink(ctx context.Context, portfolioId PortfolioId, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -66470,7 +66470,7 @@ func (c *Client) ReadPortfolioPublicLink(ctx context.Context, portfolioId Portfo
 
 // CreatePortfolioPublicLink Make a portfolio roadmap's public link
 //
-// Makes the roadmap's public link and answers its token - once; only a hash of it is kept. Whoever holds the link reads the roadmap read-only without signing in, as the person who made it reads it at that moment. A new link replaces the previous one, which stops answering. Refused with `portfolios.public_links_off` unless the workspace allows public roadmaps. Needs MANAGE_MEMBERS at the workspace.
+// Makes the roadmap's public link and answers its token - once; only a hash of it is kept. Whoever holds the link reads the roadmap read-only without signing in, as the person who made it reads it at that moment. A new link replaces the previous one, which stops answering. Refused with `portfolios.public_links_off` unless the workspace allows public roadmaps. Needs MANAGE_MEMBERS at the workspace. Needs Goals' option *Public roadmaps* allowed at the workspace (`module.option_off`).
 //
 // Corresponds with POST /portfolios/{portfolioId}/public-link (the `CreatePortfolioPublicLink` operationId).
 func (c *Client) CreatePortfolioPublicLink(ctx context.Context, portfolioId PortfolioId, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -66576,7 +66576,7 @@ func (c *Client) ReadPublicRoadmapsPolicy(ctx context.Context, reqEditors ...Req
 
 // SetPublicRoadmapsPolicyWithBody Allow public links to roadmaps, or not
 //
-// Off by default; the installation or the plan may lock it (`setting.locked`). Switched off, every roadmap link stops answering until it is switched on again. Needs MANAGE_MEMBERS at the workspace; an agent never decides it.
+// Off by default; the installation or the plan may lock it (`setting.locked`). Switched off, every roadmap link stops answering until it is switched on again. Needs MANAGE_MEMBERS at the workspace; an agent never decides it. A hub may leave public roadmaps out where the workspace allows them, never allow them where it does not (Goals' option *Public roadmaps*).
 //
 // Takes any type of body and a specified content type.
 //
@@ -66595,7 +66595,7 @@ func (c *Client) SetPublicRoadmapsPolicyWithBody(ctx context.Context, contentTyp
 
 // SetPublicRoadmapsPolicy Allow public links to roadmaps, or not
 //
-// Off by default; the installation or the plan may lock it (`setting.locked`). Switched off, every roadmap link stops answering until it is switched on again. Needs MANAGE_MEMBERS at the workspace; an agent never decides it.
+// Off by default; the installation or the plan may lock it (`setting.locked`). Switched off, every roadmap link stops answering until it is switched on again. Needs MANAGE_MEMBERS at the workspace; an agent never decides it. A hub may leave public roadmaps out where the workspace allows them, never allow them where it does not (Goals' option *Public roadmaps*).
 //
 // Takes a body of the `application/json` content type.
 //
@@ -67576,7 +67576,7 @@ func (c *Client) GetPublicPageMedia(ctx context.Context, token string, mediaId M
 
 // GetPublicRoadmap A portfolio's roadmap opened by its public link
 //
-// The roadmap as readPortfolioRoadmap answers it, read as the person who made the link, now. An unknown token, a replaced or removed link, a workspace that no longer allows public roadmaps or has the goals module off, a deleted portfolio, and a link whose maker may no longer read the workspace all answer the same 404.
+// The roadmap as readPortfolioRoadmap answers it, read as the person who made the link, now. An unknown token, a replaced or removed link, a workspace that no longer allows public roadmaps or has the goals module or its option *Portfolios and roadmap* off, a deleted portfolio, and a link whose maker may no longer read the workspace all answer the same 404.
 //
 // Corresponds with GET /public/roadmaps/{token} (the `GetPublicRoadmap` operationId).
 func (c *Client) GetPublicRoadmap(ctx context.Context, token string, params *GetPublicRoadmapParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -126600,7 +126600,7 @@ type ClientWithResponsesInterface interface {
 
 	// DeletePortfolioPublicLinkWithResponse Take a portfolio roadmap's public link away
 	//
-	// The link answers nothing from then on. Needs MANAGE_MEMBERS at the workspace.
+	// The link answers nothing from then on. Needs MANAGE_MEMBERS at the workspace. Needs Goals' option *Public roadmaps* allowed at the workspace (`module.option_off`).
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -126609,7 +126609,7 @@ type ClientWithResponsesInterface interface {
 
 	// ReadPortfolioPublicLinkWithResponse Whether a portfolio's roadmap has a public link
 	//
-	// Who made the roadmap's public link and when, never its token; `link` is null where it has none. Needs MANAGE_MEMBERS at the workspace.
+	// Who made the roadmap's public link and when, never its token; `link` is null where it has none. Needs MANAGE_MEMBERS at the workspace. Needs Goals' option *Public roadmaps* allowed at the workspace (`module.option_off`).
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -126618,7 +126618,7 @@ type ClientWithResponsesInterface interface {
 
 	// CreatePortfolioPublicLinkWithResponse Make a portfolio roadmap's public link
 	//
-	// Makes the roadmap's public link and answers its token - once; only a hash of it is kept. Whoever holds the link reads the roadmap read-only without signing in, as the person who made it reads it at that moment. A new link replaces the previous one, which stops answering. Refused with `portfolios.public_links_off` unless the workspace allows public roadmaps. Needs MANAGE_MEMBERS at the workspace.
+	// Makes the roadmap's public link and answers its token - once; only a hash of it is kept. Whoever holds the link reads the roadmap read-only without signing in, as the person who made it reads it at that moment. A new link replaces the previous one, which stops answering. Refused with `portfolios.public_links_off` unless the workspace allows public roadmaps. Needs MANAGE_MEMBERS at the workspace. Needs Goals' option *Public roadmaps* allowed at the workspace (`module.option_off`).
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -126672,7 +126672,7 @@ type ClientWithResponsesInterface interface {
 
 	// SetPublicRoadmapsPolicyWithBodyWithResponse Allow public links to roadmaps, or not
 	//
-	// Off by default; the installation or the plan may lock it (`setting.locked`). Switched off, every roadmap link stops answering until it is switched on again. Needs MANAGE_MEMBERS at the workspace; an agent never decides it.
+	// Off by default; the installation or the plan may lock it (`setting.locked`). Switched off, every roadmap link stops answering until it is switched on again. Needs MANAGE_MEMBERS at the workspace; an agent never decides it. A hub may leave public roadmaps out where the workspace allows them, never allow them where it does not (Goals' option *Public roadmaps*).
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -126681,7 +126681,7 @@ type ClientWithResponsesInterface interface {
 
 	// SetPublicRoadmapsPolicyWithResponse Allow public links to roadmaps, or not
 	//
-	// Off by default; the installation or the plan may lock it (`setting.locked`). Switched off, every roadmap link stops answering until it is switched on again. Needs MANAGE_MEMBERS at the workspace; an agent never decides it.
+	// Off by default; the installation or the plan may lock it (`setting.locked`). Switched off, every roadmap link stops answering until it is switched on again. Needs MANAGE_MEMBERS at the workspace; an agent never decides it. A hub may leave public roadmaps out where the workspace allows them, never allow them where it does not (Goals' option *Public roadmaps*).
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -127220,7 +127220,7 @@ type ClientWithResponsesInterface interface {
 
 	// GetPublicRoadmapWithResponse A portfolio's roadmap opened by its public link
 	//
-	// The roadmap as readPortfolioRoadmap answers it, read as the person who made the link, now. An unknown token, a replaced or removed link, a workspace that no longer allows public roadmaps or has the goals module off, a deleted portfolio, and a link whose maker may no longer read the workspace all answer the same 404.
+	// The roadmap as readPortfolioRoadmap answers it, read as the person who made the link, now. An unknown token, a replaced or removed link, a workspace that no longer allows public roadmaps or has the goals module or its option *Portfolios and roadmap* off, a deleted portfolio, and a link whose maker may no longer read the workspace all answer the same 404.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -191172,7 +191172,7 @@ func (c *ClientWithResponses) UpdatePortfolioWithResponse(ctx context.Context, p
 
 // DeletePortfolioPublicLinkWithResponse Take a portfolio roadmap's public link away
 //
-// The link answers nothing from then on. Needs MANAGE_MEMBERS at the workspace.
+// The link answers nothing from then on. Needs MANAGE_MEMBERS at the workspace. Needs Goals' option *Public roadmaps* allowed at the workspace (`module.option_off`).
 //
 // Returns a wrapper object for the known response body format(s).
 //
@@ -191187,7 +191187,7 @@ func (c *ClientWithResponses) DeletePortfolioPublicLinkWithResponse(ctx context.
 
 // ReadPortfolioPublicLinkWithResponse Whether a portfolio's roadmap has a public link
 //
-// Who made the roadmap's public link and when, never its token; `link` is null where it has none. Needs MANAGE_MEMBERS at the workspace.
+// Who made the roadmap's public link and when, never its token; `link` is null where it has none. Needs MANAGE_MEMBERS at the workspace. Needs Goals' option *Public roadmaps* allowed at the workspace (`module.option_off`).
 //
 // Returns a wrapper object for the known response body format(s).
 //
@@ -191202,7 +191202,7 @@ func (c *ClientWithResponses) ReadPortfolioPublicLinkWithResponse(ctx context.Co
 
 // CreatePortfolioPublicLinkWithResponse Make a portfolio roadmap's public link
 //
-// Makes the roadmap's public link and answers its token - once; only a hash of it is kept. Whoever holds the link reads the roadmap read-only without signing in, as the person who made it reads it at that moment. A new link replaces the previous one, which stops answering. Refused with `portfolios.public_links_off` unless the workspace allows public roadmaps. Needs MANAGE_MEMBERS at the workspace.
+// Makes the roadmap's public link and answers its token - once; only a hash of it is kept. Whoever holds the link reads the roadmap read-only without signing in, as the person who made it reads it at that moment. A new link replaces the previous one, which stops answering. Refused with `portfolios.public_links_off` unless the workspace allows public roadmaps. Needs MANAGE_MEMBERS at the workspace. Needs Goals' option *Public roadmaps* allowed at the workspace (`module.option_off`).
 //
 // Returns a wrapper object for the known response body format(s).
 //
@@ -191292,7 +191292,7 @@ func (c *ClientWithResponses) ReadPublicRoadmapsPolicyWithResponse(ctx context.C
 
 // SetPublicRoadmapsPolicyWithBodyWithResponse Allow public links to roadmaps, or not
 //
-// Off by default; the installation or the plan may lock it (`setting.locked`). Switched off, every roadmap link stops answering until it is switched on again. Needs MANAGE_MEMBERS at the workspace; an agent never decides it.
+// Off by default; the installation or the plan may lock it (`setting.locked`). Switched off, every roadmap link stops answering until it is switched on again. Needs MANAGE_MEMBERS at the workspace; an agent never decides it. A hub may leave public roadmaps out where the workspace allows them, never allow them where it does not (Goals' option *Public roadmaps*).
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
@@ -191307,7 +191307,7 @@ func (c *ClientWithResponses) SetPublicRoadmapsPolicyWithBodyWithResponse(ctx co
 
 // SetPublicRoadmapsPolicyWithResponse Allow public links to roadmaps, or not
 //
-// Off by default; the installation or the plan may lock it (`setting.locked`). Switched off, every roadmap link stops answering until it is switched on again. Needs MANAGE_MEMBERS at the workspace; an agent never decides it.
+// Off by default; the installation or the plan may lock it (`setting.locked`). Switched off, every roadmap link stops answering until it is switched on again. Needs MANAGE_MEMBERS at the workspace; an agent never decides it. A hub may leave public roadmaps out where the workspace allows them, never allow them where it does not (Goals' option *Public roadmaps*).
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //
@@ -192140,7 +192140,7 @@ func (c *ClientWithResponses) GetPublicPageMediaWithResponse(ctx context.Context
 
 // GetPublicRoadmapWithResponse A portfolio's roadmap opened by its public link
 //
-// The roadmap as readPortfolioRoadmap answers it, read as the person who made the link, now. An unknown token, a replaced or removed link, a workspace that no longer allows public roadmaps or has the goals module off, a deleted portfolio, and a link whose maker may no longer read the workspace all answer the same 404.
+// The roadmap as readPortfolioRoadmap answers it, read as the person who made the link, now. An unknown token, a replaced or removed link, a workspace that no longer allows public roadmaps or has the goals module or its option *Portfolios and roadmap* off, a deleted portfolio, and a link whose maker may no longer read the workspace all answer the same 404.
 //
 // Returns a wrapper object for the known response body format(s).
 //

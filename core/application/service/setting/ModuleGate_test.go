@@ -258,6 +258,7 @@ var optionRows = map[module.OptionRef][]string{
 		"ListPortfolios", "ReadPortfolio", "CreatePortfolio", "UpdatePortfolio", "DeletePortfolio",
 		"ReportPortfolioStatus", "ListPortfolioUpdates", "ReadPortfolioRoadmap",
 	},
+	module.PublicRoadmaps: {"ReadPortfolioPublicLink", "CreatePortfolioPublicLink", "DeletePortfolioPublicLink"},
 	module.RatesBudgets: {
 		"ListBillingRates", "SetBillingRate", "RemoveBillingRate", "ListCostRates", "SetCostRate", "RemoveCostRate",
 		"ReadBudget", "SetBudget", "RemoveBudget", "ExportTimeRecords.costs",

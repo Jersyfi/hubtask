@@ -91,6 +91,8 @@ const PLACE: Readonly<Record<string, Screen>> = {
   module: { path: 'settings/modules', code: 'app.modules.title' },
   // The desk's public forms, a flag option, are chosen at a hub with its products' options.
   servicedesk: { path: 'settings/modules', code: 'app.modules.title' },
+  // So are Goals' public roadmaps, a flag option a hub only narrows.
+  goals: { path: 'settings/modules', code: 'app.modules.title' },
   planning: { path: 'plan', code: 'app.planning.title' },
   // A space's drafts are switched beside its tree (UC-DOC-15).
   knowledge: { path: 'pages', code: 'app.pages.title' },

@@ -49,14 +49,15 @@ type RoadmapLinking struct {
 	Settings settingrepo.Settings
 	Entropy  clock.Entropy
 	Accounts identityrepo.Accounts
-	// Modules answers whether the goals module is on at the workspace: the unauthenticated route
-	// passes no catalogue gate, so it asks itself.
-	Modules ModuleStates
+	// Modules answers whether Portfolios, and with it Goals, is in use at the workspace: the
+	// unauthenticated route passes no catalogue gate, so it asks itself.
+	Modules OptionsInUse
 }
 
-// ModuleStates answers the modules on at a place (setting.Modules); a zero hub is the workspace.
-type ModuleStates interface {
-	On(ctx context.Context, actor appshared.ActorContext, hubID shared.ID) (module.Set, error)
+// OptionsInUse refuses an option out of use at a hub or a collection of it, or at the workspace
+// with both empty (setting.Modules).
+type OptionsInUse interface {
+	RequireOption(ctx context.Context, actor appshared.ActorContext, hubID, collectionID shared.ID, ref module.OptionRef) error
 }
 
 // publicRoadmapsAllowed resolves the workspace's switch inside the caller's transaction; without a
@@ -204,6 +205,7 @@ type ReadPortfolioPublicLink struct{ Steward Steward }
 func (h ReadPortfolioPublicLink) Descriptor() usecase.Descriptor {
 	return descriptor(usecase.Descriptor{
 		Name:              ReadPortfolioPublicLinkName,
+		Option:            module.PublicRoadmaps,
 		JudgedAtWorkspace: "names a portfolio, which the gate does not locate: judged at the workspace.", Permission: service.PermissionManageMembers, ReadOnly: true,
 		Summary:     "Answers a portfolio roadmap's public link - who made it and when, never its token - or none.",
 		SideEffects: "None. Reads only.", TokenScope: itemsRead,
@@ -295,6 +297,7 @@ func (h CreatePortfolioPublicLink) Execute(ctx context.Context, actor appshared.
 func (h CreatePortfolioPublicLink) Descriptor() usecase.Descriptor {
 	return descriptor(usecase.Descriptor{
 		Name:              CreatePortfolioPublicLinkName,
+		Option:            module.PublicRoadmaps,
 		JudgedAtWorkspace: "names a portfolio, which the gate does not locate: judged at the workspace.", Permission: service.PermissionManageMembers,
 		Summary: "Makes a portfolio roadmap's public link and answers its token, once: whoever holds it " +
 			"reads the roadmap without signing in, read-only. A new link replaces the previous one. Only " +
@@ -348,6 +351,7 @@ func (h DeletePortfolioPublicLink) Execute(ctx context.Context, actor appshared.
 func (h DeletePortfolioPublicLink) Descriptor() usecase.Descriptor {
 	return descriptor(usecase.Descriptor{
 		Name:              DeletePortfolioPublicLinkName,
+		Option:            module.PublicRoadmaps,
 		JudgedAtWorkspace: "names a portfolio, which the gate does not locate: judged at the workspace.", Permission: service.PermissionManageMembers,
 		Summary:     "Takes a portfolio roadmap's public link away; it answers nothing from then on.",
 		SideEffects: "Removes the link and writes an audit entry.", TokenScope: itemsWrite, Destructive: true,
@@ -367,9 +371,9 @@ func (h DeletePortfolioPublicLink) Descriptor() usecase.Descriptor {
 // catalogue, for the calendar feed's reason: it answers a credential nobody in the system holds.
 // The tenant comes from the token alone, and every question is asked here (ADR-0005).
 //
-// The roadmap is read as the link's maker, now: a link whose workspace switched public roadmaps or
-// the goals module off, whose maker is gone or no longer reads the workspace, or whose portfolio
-// was deleted answers what an unknown token answers.
+// The roadmap is read as the link's maker, now: a link whose workspace switched public roadmaps,
+// Portfolios or the goals module off, whose maker is gone or no longer reads the workspace, or
+// whose portfolio was deleted answers what an unknown token answers.
 type ReadPublicRoadmap struct{ Steward Steward }
 
 // Execute answers the roadmap, or that there is none.
@@ -416,12 +420,12 @@ func (h ReadPublicRoadmap) Execute(ctx context.Context, token integration.Roadma
 		return nil, err
 	}
 	if s.Public.Modules != nil {
-		on, err := s.Public.Modules.On(ctx, maker, "")
-		if err != nil {
+		// Public roadmaps needs Portfolios (premise 83); its refusal is the unknown token's answer.
+		if err := s.Public.Modules.RequireOption(ctx, maker, "", "", module.Portfolios); err != nil {
+			if errors.Is(err, shared.ErrForbidden) {
+				return nil, roadmapLinkGone()
+			}
 			return nil, err
-		}
-		if !on.Has(module.Goals) {
-			return nil, roadmapLinkGone()
 		}
 	}
 	out, err := s.roadmap(ctx, maker, link.PortfolioID, zone, "")

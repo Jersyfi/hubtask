@@ -1509,7 +1509,8 @@ paths:
       summary: Whether a portfolio's roadmap has a public link
       description: >
         Who made the roadmap's public link and when, never its token; `link` is null where it has
-        none. Needs MANAGE_MEMBERS at the workspace.
+        none. Needs MANAGE_MEMBERS at the workspace. Needs Goals' option *Public roadmaps* allowed
+        at the workspace (`module.option_off`).
       responses:
         "200":
           description: The link
@@ -1529,7 +1530,8 @@ paths:
         Whoever holds the link reads the roadmap read-only without signing in, as the person who
         made it reads it at that moment. A new link replaces the previous one, which stops
         answering. Refused with `portfolios.public_links_off` unless the workspace allows public
-        roadmaps. Needs MANAGE_MEMBERS at the workspace.
+        roadmaps. Needs MANAGE_MEMBERS at the workspace. Needs Goals' option *Public roadmaps*
+        allowed at the workspace (`module.option_off`).
       responses:
         "201":
           description: Made
@@ -1544,7 +1546,9 @@ paths:
       x-hubtask-rest: generated
       x-hubtask-cli: "portfolio unlink"
       summary: Take a portfolio roadmap's public link away
-      description: The link answers nothing from then on. Needs MANAGE_MEMBERS at the workspace.
+      description: >
+        The link answers nothing from then on. Needs MANAGE_MEMBERS at the workspace. Needs Goals'
+        option *Public roadmaps* allowed at the workspace (`module.option_off`).
       responses:
         "204":
           description: Taken away
@@ -1578,7 +1582,9 @@ paths:
       description: >
         Off by default; the installation or the plan may lock it (`setting.locked`). Switched off,
         every roadmap link stops answering until it is switched on again. Needs MANAGE_MEMBERS at
-        the workspace; an agent never decides it.
+        the workspace; an agent never decides it. A hub may leave public roadmaps out where the
+        workspace allows them, never allow them where it does not (Goals' option *Public
+        roadmaps*).
       requestBody:
         required: true
         content:
@@ -26378,8 +26384,8 @@ paths:
       description: >
         The roadmap as readPortfolioRoadmap answers it, read as the person who made the link, now.
         An unknown token, a replaced or removed link, a workspace that no longer allows public
-        roadmaps or has the goals module off, a deleted portfolio, and a link whose maker may no
-        longer read the workspace all answer the same 404.
+        roadmaps or has the goals module or its option *Portfolios and roadmap* off, a deleted
+        portfolio, and a link whose maker may no longer read the workspace all answer the same 404.
       parameters:
         - { name: zone, in: query, schema: { type: string }, description: "An IANA time zone the days are local to; UTC without." }
       responses:

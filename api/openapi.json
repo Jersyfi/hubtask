@@ -2619,7 +2619,7 @@
         "x-hubtask-rest": "generated",
         "x-hubtask-cli": "portfolio link-state",
         "summary": "Whether a portfolio's roadmap has a public link",
-        "description": "Who made the roadmap's public link and when, never its token; `link` is null where it has none. Needs MANAGE_MEMBERS at the workspace.\n",
+        "description": "Who made the roadmap's public link and when, never its token; `link` is null where it has none. Needs MANAGE_MEMBERS at the workspace. Needs Goals' option *Public roadmaps* allowed at the workspace (`module.option_off`).\n",
         "responses": {
           "200": {
             "description": "The link",
@@ -2644,7 +2644,7 @@
         "x-hubtask-rest": "generated",
         "x-hubtask-cli": "portfolio link",
         "summary": "Make a portfolio roadmap's public link",
-        "description": "Makes the roadmap's public link and answers its token - once; only a hash of it is kept. Whoever holds the link reads the roadmap read-only without signing in, as the person who made it reads it at that moment. A new link replaces the previous one, which stops answering. Refused with `portfolios.public_links_off` unless the workspace allows public roadmaps. Needs MANAGE_MEMBERS at the workspace.\n",
+        "description": "Makes the roadmap's public link and answers its token - once; only a hash of it is kept. Whoever holds the link reads the roadmap read-only without signing in, as the person who made it reads it at that moment. A new link replaces the previous one, which stops answering. Refused with `portfolios.public_links_off` unless the workspace allows public roadmaps. Needs MANAGE_MEMBERS at the workspace. Needs Goals' option *Public roadmaps* allowed at the workspace (`module.option_off`).\n",
         "responses": {
           "201": {
             "description": "Made",
@@ -2669,7 +2669,7 @@
         "x-hubtask-rest": "generated",
         "x-hubtask-cli": "portfolio unlink",
         "summary": "Take a portfolio roadmap's public link away",
-        "description": "The link answers nothing from then on. Needs MANAGE_MEMBERS at the workspace.",
+        "description": "The link answers nothing from then on. Needs MANAGE_MEMBERS at the workspace. Needs Goals' option *Public roadmaps* allowed at the workspace (`module.option_off`).\n",
         "responses": {
           "204": {
             "description": "Taken away"
@@ -2714,7 +2714,7 @@
         "x-hubtask-rest": "generated",
         "x-hubtask-cli": "portfolio links-policy set",
         "summary": "Allow public links to roadmaps, or not",
-        "description": "Off by default; the installation or the plan may lock it (`setting.locked`). Switched off, every roadmap link stops answering until it is switched on again. Needs MANAGE_MEMBERS at the workspace; an agent never decides it.\n",
+        "description": "Off by default; the installation or the plan may lock it (`setting.locked`). Switched off, every roadmap link stops answering until it is switched on again. Needs MANAGE_MEMBERS at the workspace; an agent never decides it. A hub may leave public roadmaps out where the workspace allows them, never allow them where it does not (Goals' option *Public roadmaps*).\n",
         "requestBody": {
           "required": true,
           "content": {
@@ -38080,7 +38080,7 @@
         "x-hubtask-rest-to": "Feeds",
         "security": [],
         "summary": "A portfolio's roadmap opened by its public link",
-        "description": "The roadmap as readPortfolioRoadmap answers it, read as the person who made the link, now. An unknown token, a replaced or removed link, a workspace that no longer allows public roadmaps or has the goals module off, a deleted portfolio, and a link whose maker may no longer read the workspace all answer the same 404.\n",
+        "description": "The roadmap as readPortfolioRoadmap answers it, read as the person who made the link, now. An unknown token, a replaced or removed link, a workspace that no longer allows public roadmaps or has the goals module or its option *Portfolios and roadmap* off, a deleted portfolio, and a link whose maker may no longer read the workspace all answer the same 404.\n",
         "parameters": [
           {
             "name": "zone",
