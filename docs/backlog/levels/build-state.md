@@ -917,7 +917,7 @@ Premises of the concept or specification the code proved false, and how the buil
      refuses every paged grouping but `parent_id` `query.field_not_groupable`; before, `parent` and
      `ancestor.<key>` reached the compiler and failed as an internal error. Contract §5 says
      `aggregateItems` takes the new groupable fields: `due_bucket`, `parent` and `ancestor.<key>`
-     since choice 132.
+     since choice 132, `labels` since choice 133.
 126. *The readable collections' refusal names its asker*: `Spec.CollectionsAskedBy` answers the
      grouping's field where it asks, else the first `ancestor.<key>` leaf (`Needs.CollectionsFor`).
 127. *`ancestor.<key>:` is a query line key*: `resolveKey` recognises the family by
@@ -979,6 +979,11 @@ Premises of the concept or specification the code proved false, and how the buil
      them. Past `MaxGroups` such parents, the rest count under `UNAVAILABLE` - closed, never leaking;
      the query, too, moves only the parts of one page. Rows keep `ORDER BY 1`: the bucket keys
      and `UNAVAILABLE` sort as text, not in a board's order.
+133. *A summary groups by `labels`, an entry in each of its labels' rows*: the statement `LEFT JOIN`s
+     `item_label` to the live labels and keys a row by `il.label_id`; an entry wearing none, or only
+     deleted labels, counts once under the null key (*No label*), and a label no kept entry wears is
+     no row. The labels are data without a bound, so the rows are held by `MaxAggregateRows` and
+     `Truncated`, not by `MaxGroups`. A sum counts an entry's measure in each of its labels' rows.
 
 ## Reviews
 

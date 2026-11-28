@@ -157,3 +157,59 @@ func TestASummaryByParentCountsAnUnreadableParentAsUnavailable(t *testing.T) {
 		t.Errorf("tenant A read B's parents: %v", parents)
 	}
 }
+
+// Contract §5 against the database: a summary by labels counts an entry in each of its live
+// labels and an entry with none - a deleted label is none - under the null key; a label no entry
+// wears is no row. Tenant A, naming B's collection, counts nothing.
+func TestASummaryByLabelsCountsAnEntryInEachLabel(t *testing.T) {
+	ctx := context.Background()
+	collection := collectionFor(ctx, t, tenantB, authorB)
+	both, one, bare, onlyGone := freshID(t), freshID(t), freshID(t), freshID(t)
+	red, blue := labelIn(tenantB, collection, freshID(t), "Red"), labelIn(tenantB, collection, freshID(t), "Blue")
+	unworn, gone := labelIn(tenantB, collection, freshID(t), "Unworn"), labelIn(tenantB, collection, freshID(t), "Gone")
+	tag, err := shared.NewHLC(time.Date(2026, 11, 1, 9, 0, 0, 0, time.UTC), 1, "server")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := write(ctx, t, tenantB, func(ctx context.Context) error {
+		for _, id := range []shared.ID{both, one, bare, onlyGone} {
+			if _, err := itemRepo().Insert(ctx, taskIn(tenantB, authorB, collection, id, freshName(t), "a0")); err != nil {
+				return err
+			}
+		}
+		for _, label := range []domain.Label{red, blue, unworn, gone} {
+			if err := labelRepo().Insert(ctx, label); err != nil {
+				return err
+			}
+		}
+		for _, worn := range []struct{ item, label shared.ID }{
+			{both, red.ID}, {both, blue.ID}, {one, red.ID}, {onlyGone, gone.ID},
+		} {
+			if err := itemLabelRepo().Add(ctx, worn.item, worn.label, tag); err != nil {
+				return err
+			}
+		}
+		deleted, _, err := gone.Deleted(time.Date(2026, 11, 2, 9, 0, 0, 0, time.UTC))
+		if err != nil {
+			return err
+		}
+		return labelRepo().SetDeleted(ctx, deleted, 1)
+	}); err != nil {
+		t.Fatalf("seeding: %v", err)
+	}
+
+	none := func(a view.Aggregation) view.Aggregation { return a }
+	counts := summaryBy(ctx, t, tenantB, collection, "labels", none)
+	want := map[string]int64{red.ID.String(): 2, blue.ID.String(): 1, "": 2}
+	if len(counts) != len(want) {
+		t.Fatalf("got %v, want %v", counts, want)
+	}
+	for key, count := range want {
+		if counts[key] != count {
+			t.Errorf("%q counts %d, want %d (all %v)", key, counts[key], count, counts)
+		}
+	}
+	if stranger := summaryBy(ctx, t, tenantA, collection, "labels", none); len(stranger) > 1 || stranger[""] != 0 {
+		t.Errorf("tenant A counted B's entries: %v", stranger)
+	}
+}

@@ -325,9 +325,7 @@ func ParseAggregation(raw any, path string) (Aggregation, error) {
 		if err != nil {
 			return Aggregation{}, err
 		}
-		// A summary keys a row by one value: labels, where an entry stands in each of its
-		// groups, have none.
-		if !target.Groupable || target.Name == FieldLabels {
+		if !target.Groupable {
 			return Aggregation{}, fieldError(path+"/group_by", "query.field_not_groupable",
 				map[string]string{"field": target.Name})
 		}

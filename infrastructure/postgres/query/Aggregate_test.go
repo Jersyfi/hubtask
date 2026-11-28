@@ -403,3 +403,23 @@ func TestASummaryReadsTheUnavailableParentsBounded(t *testing.T) {
 		t.Errorf("the bound is %v, want %d", last, view.MaxGroups)
 	}
 }
+
+// Contract §5: a summary by labels counts an entry in the row of each of its live labels, and the
+// entries without one under the null key; a deleted label is none.
+func TestASummaryByLabelsCountsAnEntryInEachOfItsLabels(t *testing.T) {
+	aggregation := aggregationOf(t, map[string]any{"function": "COUNT", "group_by": "labels"}, nil)
+	statement, err := Aggregate(searchOf(t, nil, view.Spec{}), aggregation, "UTC", 5001)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{
+		`SELECT il.label_id::text, NULL::text, count(*)::bigint, NULL::numeric FROM work_item wi`,
+		` LEFT JOIN (item_label il JOIN label l ON l.tenant_id = il.tenant_id AND l.id = il.label_id `,
+		`AND l.deleted_at IS NULL) ON il.tenant_id = wi.tenant_id AND il.item_id = wi.id WHERE `,
+		` GROUP BY 1, 2`,
+	} {
+		if !strings.Contains(statement.SQL, want) {
+			t.Errorf("want %s in\n%s", want, statement.SQL)
+		}
+	}
+}

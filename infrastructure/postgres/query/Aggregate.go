@@ -36,6 +36,12 @@ func Aggregate(
 	b.write(`, count(*)::bigint, `)
 	b.aggregateValue(aggregation)
 	b.write(` FROM work_item wi`)
+	if aggregation.GroupBy.Name == view.FieldLabels {
+		// An entry counts in the row of each live label it wears, and once under the null key
+		// where it wears none (contract §5).
+		b.write(` LEFT JOIN (item_label il JOIN label l ON l.tenant_id = il.tenant_id AND l.id = il.label_id `,
+			`AND l.deleted_at IS NULL) ON il.tenant_id = wi.tenant_id AND il.item_id = wi.id`)
+	}
 	if aggregation.CountsLinks() {
 		b.write(` JOIN entry_link lk ON lk.tenant_id = wi.tenant_id AND lk.source_id = wi.id`)
 	}
@@ -160,14 +166,16 @@ func (b *builder) aggregateGroupKey(aggregation view.Aggregation) {
 	b.write(group, `::text`)
 }
 
-// answeredGroupKey writes the key of a grouping the use case answered, and reports whether it
-// was one: the due bucket, the parent across places, the ancestor on a level. A part whose parent
+// answeredGroupKey writes the key of a grouping by a field no column holds, and reports whether
+// it was one: the labels, the due bucket, the parent across places, the ancestor on a level. A part whose parent
 // is out of reach is keyed UNAVAILABLE, so no unreadable parent's id reaches a row; a CASE here is
 // fine, as SELECT and GROUP BY read no index (known-traps.md). Unanswered, it is refused.
 func (b *builder) answeredGroupKey(aggregation view.Aggregation) bool {
 	field := aggregation.GroupBy
 	_, byAncestor := view.AncestorField(field.Name)
 	switch {
+	case field.Name == view.FieldLabels:
+		b.write(`il.label_id::text`)
 	case field.Name == view.FieldDueBucket:
 		if aggregation.Due.IsZero() {
 			b.fail(errNotAnswered(field))
