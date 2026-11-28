@@ -68,29 +68,24 @@ Never two full verification runs at once; nothing runs beside `make gate-selftes
 | S13 Coherence pass | open | | |
 | S14 Presentation | open | | |
 
-**Next step (S3):** P4 of the [S3 record](#s3-server-products-and-options), Assets' *Attestation*
-(`module.assets.attestation`, ○, chosen per hub): `Option` on its seven operations
-(`ListCiCampaigns`, `StartCiCampaign`, `ReadCiCampaign`, `AttestCi`, `ConfirmCi`,
-`RemindCiCampaign`, `CloseCiCampaign`); `campaign_id` into the object map for Assets alone
-(`cmdb_campaign.hub_id`, `CmdbAssuranceRepository.FindCampaign`; choice 224), so `ReadCiCampaign`,
-`RemindCiCampaign` and `CloseCiCampaign` are judged at the campaign's hub and lose
-`JudgedAtWorkspace`; the contract's sentences, its name `app.products.assets.attestation` in both
-locales, its row in `optionRows` (failing first), and its reach statement (the campaigns of the
-workspace or the hub) with its cross-tenant test, failing first - each as *Discovery* did in
-`0d78f59a2` and `c5f7f834a`. Then *Device and licence register* (`ListCiAssets`,
-`ReadCiAsset`, `RegisterCiAsset`, `MoveCiAsset`, all located) and *Software* (the three alias
-operations judged at the workspace, `ListSoftwareProducts` at the hub); Time (*Timesheets*, the
-seven judged at the workspace, no `timesheet_id`, premise 76; *Capacity*, `ReadWorkload` at its
-plan; *Rates and budgets*, the billing rates and budgets at their plan, the cost rates at the
-workspace); Goals (*Portfolios*, every operation judged at the workspace, premise 75, then *Public
-roadmaps*, a flag: its own definition becomes `setting.PublicFlag`, choice 215, needing
-Portfolios). Then the proposals of choices 211 and 225, test first. The Wiki's options and
-Approvals move with P5; *Sessions* and *Every act approved* with P6. An option marked *collection*
-joins without its mark until P8 (choice 195), and the gate's rule for such an option on an
-operation above a collection waits for the owner (choice 196). The table test of the whole
-catalogue and 0460's list held to it land with the last row (choice 172). `ModuleState.bundle`
-goes with P7. Open for the owner from S2: choice 170, with the choices the S2 record names for the
-owner or the reviewer; from S3, choices 196, 211, 213 (built, open to overrule) and 225.
+**Next step (S3):** P4's last row of the [S3 record](#s3-server-products-and-options), Goals'
+*Public roadmaps* (`goals.public_roadmaps`, a flag, ○, needing Portfolios): its own definition
+`goal.PublicRoadmapsDefinition` becomes `setting.PublicFlag` (choice 215), so a hub only narrows
+it; the option `{Goals, "public_roadmaps", FlagKey: "goals.public_roadmaps", Needs: Portfolios}`
+gates `ReadPortfolioPublicLink`, `CreatePortfolioPublicLink` and `DeletePortfolioPublicLink`
+(judged at the workspace), while `ReadPublicRoadmapsPolicy` and `SetPublicRoadmapsPolicy` carry no
+`Option`, being the flag's own reading and writing (choice 213); the public read asks Portfolios
+allowed at the workspace beside the flag (premise 83), failing first; the contract's sentences,
+its row in `optionRows` (failing first), and its reach statement (the portfolios' public links)
+with its cross-tenant test, failing first - as *Public forms* did in `d0236cf32` and `d2ae79187`.
+With it, the table test of the whole catalogue and 0460's option list held to it (choice 172),
+and P4 is done. Then the proposals of choices 211 and 225, test first, and a portfolio's budget
+through the gate (choice 232). The Wiki's options and Approvals move with P5; *Sessions* and
+*Every act approved* with P6. An option marked *collection* joins without its mark until P8
+(choice 195), and the gate's rule for such an option on an operation above a collection waits for
+the owner (choice 196). `ModuleState.bundle` goes with P7. Open for the owner from S2: choice 170,
+with the choices the S2 record names for the owner or the reviewer; from S3, choices 196, 211, 213
+(built, open to overrule), 225 and 230.
 
 ## Stage records
 
@@ -765,8 +760,9 @@ gate-integration` (423.5 s) and `make gate-data` green on `5da720923`.
 `1b8c5623a`, `2ef2ca15b`, `bb4a972d0`, `a9fd35772`, `7efb3a044`, `c7e2df7f9`, `dd9592e7a`,
 `4315eef3c`, `cb8b8ef9b`, `c6fc9ebb8`, `c0a22500f`, `23707f923`, `fb4759e98`, `7f4af5d37`,
 `af1bcf233`, `13e1129bd`, `29f37bc54`, `68729df4f`, `f4d380a37`, `d0236cf32`, `d2ae79187`,
-`c91e10ed8`, `88b04e65e`, `c7a878664`, `0d78f59a2`, `c5f7f834a`; the
-notes commits `75ca0fed0`,
+`c91e10ed8`, `88b04e65e`, `c7a878664`, `0d78f59a2`, `c5f7f834a`, `ad5682c88`, `0a6a7603a`,
+`2514cf4fd`, `ca3fee4b0`, `daef7a8ea`, `29d4da2ab`, `2fc3581d5`, `46612c1d3`, `30dfd5a4c`,
+`b7313c975`, `d81f8d8fb`, `bc801968f`, `f4a0cdf84`, `7eef707e6`; the notes commits `75ca0fed0`,
 `a6f3d16be`, `61f6eb0de`, `f337cc5e1`, `f684a843d` and
 this record's
 
@@ -897,15 +893,30 @@ the gate, the contract's sentences, its name in both locales, its row in `option
 judged at their hub; the contract's sentences, its name in both locales, its row in `optionRows`,
 and `CountDiscoveryReach` with its cross-tenant test (failing first).
 
+Then (choices 226-233, premises 79-83), each row with its operations through the gate, the
+contract's sentences, its name in both locales, its row in `optionRows`, and its reach statement
+with its cross-tenant test in `option_reach_test.go`, failing first: Assets' *Attestation* (the
+seven campaign operations, `campaign_id` in the object map for Assets alone;
+`CountAttestationReach`), *Device and licence register* (the four register operations;
+`CountRegisterReach`) and *Software* (the three alias operations and `ListSoftwareProducts`;
+`CountSoftwareReach`); Time's *Timesheets and approval* (the seven timesheet operations, no
+`timesheet_id`; `CountTimesheetsReach`), *Capacity and absences* (the eight capacity and absence
+operations; `CountCapacityReach`) and *Rates and budgets* (the nine rate and budget operations and
+`ExportTimeRecords.costs`; `CountRatesBudgetsReach`); Goals' *Portfolios and roadmap* (the eight
+portfolio operations, judged at the workspace; `CountPortfoliosReach`).
+
 **Not done:** P2's catalogue rows of application §3.1 (with P4, choice 172), Posts' need (P5,
 choice 177); of P3 `ModuleState.bundle` (P7), `collection_options_test.go` and the *collection*
 marks (with P8's section, choice 195), the preview's hubs and collections reached (S9, choice 190)
 and each option's own statement in `CountOptionReach` (with its row, P4); the plans of
 `CountHubsUsingModules`, `CountOwnLevelReach` and `CountTypesFormsReach` read as `hubtask_app`
-(P10); of P4 every row after *Discovery*, from *Attestation* on (premise 75); Discovery's scheduled
-pull and pushed inventory (choice 225); the
-hub level of `knowledge.public_links` and `goals.public_roadmaps` (with their rows, choice 215);
-the satisfaction question by mail and its link (choice 211); P5-P11.
+(P10); of P4 Goals' *Public roadmaps* and the table test of the whole catalogue with 0460's list
+(choice 172); Discovery's scheduled pull and pushed inventory (choice 225); the hub level of
+`knowledge.public_links` and `goals.public_roadmaps` (with their rows, choice 215); the
+satisfaction question by mail and its link (choice 211); a portfolio's budget through the bare
+`Steward.Budgets` and the public roadmap's read without Portfolios (choices 232, 233); a handed-in
+week once Timesheets leaves use (choice 230); the replica's and the search's reads of Assets' and
+Time's records (premise 80, with P9); P5-P11.
 
 **Measured:** nothing yet.
 
@@ -955,6 +966,14 @@ generate` on each reach commit; `TestTheOrganisationIsReadOnlyWhereItsOptionIsIn
 asking taken out, green with it; each new `CountOptionReach` test red without its statement, green
 alone with it; `make gate-integration` green on `c5f7f834a` (`test/integration` 431.8 s). Not run:
 `make verify`, `make gate-data`, the client and e2e suites beyond `make check`.
+After P4's rows from *Attestation* to *Portfolios*: `make check` green on the exact tree of each of
+`ad5682c88`, `0a6a7603a`, `2514cf4fd`, `ca3fee4b0`, `daef7a8ea`, `29d4da2ab`, `2fc3581d5`,
+`46612c1d3`, `30dfd5a4c`, `b7313c975`, `d81f8d8fb`, `bc801968f`, `f4a0cdf84` and `7eef707e6`;
+`make generate` and `make api-client` leave `git status --short` empty on each row's commit, `make
+generate` on each reach commit; `TestEveryOptionGatesTheOperationsOfItsRow` red with each row
+before its operations carried the option; each new `CountOptionReach` test red without its
+statement, green alone with it; `make gate-integration` green on `7eef707e6` (`test/integration`
+435.9 s). Not run: `make verify`, `make gate-data`, the client and e2e suites beyond `make check`.
 
 ## Premises
 
@@ -1267,6 +1286,27 @@ Premises of the concept or specification the code proved false, and how the buil
     `Connectors.DeliverInventory` (an agent's pushed inventory) are service methods the worker and
     the intake call directly, so the gate never meets them; like `DeliverAlerts` (premise 57) they
     go on where a hub leaves Discovery out.
+79. *The campaign operations as they stand* (the next step's brief): `cmdb_campaign.hub_id` and
+    `CmdbAssuranceRepository.FindCampaign` hold, so the gate locates a campaign. `ConfirmCi` names
+    no campaign: it confirms an object and answers its pending question, so it is judged at the
+    object's hub (`ci_id`); `AttestCi` names both, and the gate reads the first declared input, the
+    campaign.
+80. *Assets' and Time's records outside the registry*: the sync's `moduleOf` narrows Goals' kinds
+    alone, so register records, campaigns, timesheets, capacities, absences, cost rates and
+    budgets reach a replica whatever Assets, Time or their options (`SnapshotCmdbAssets`,
+    `InitialSync.go:55`); the search of names reads a register record's tag (`SearchCiNames`).
+81. *A handed-in week stays locked* (`Policy.MayWrite`, `time.week_not_open`): a week SUBMITTED or
+    APPROVED refuses changes to its records whether or not Timesheets is in use, so once the
+    option leaves use a week handed in can be neither taken back nor decided.
+82. *Rates read beyond the nine operations*: `ExportTimeRecords` with `costs` answers each
+    record's cost rate and billing rate (`Reports.go`), and `ReadPortfolio` answers a project's
+    budget and burn to who manages costs there, through `ReadBudget`'s bare handler
+    (`Steward.Budgets`, `cmd/server/main.go`), which the gate never wraps. The roadmap reads the
+    plan schedule the same way (`Steward.Schedules`).
+83. *The public roadmap asks Goals and its flag, not Portfolios* (`ReadPublicRoadmap.Execute`,
+    `RoadmapLink.go`): with Portfolios out of use at the workspace, a link made before still
+    answers its roadmap. *Public roadmaps* needs Portfolios (application §3.1), which its row
+    brings.
 
 **Stage S0:**
 
@@ -2509,6 +2549,42 @@ Premises of the concept or specification the code proved false, and how the buil
 225. *For the owner: Discovery outside the registry* (premise 78). Proposal: `RunScheduled` and
      `DeliverInventory` ask Discovery at the connector's hub (the port `Modules.RequireOption`) and
      skip or refuse where it is out of use, test first, with the alert intake in P6. Not built.
+226. *Attestation's campaigns are judged at their hub* (premise 79, choice 224): `campaign_id`
+     enters the object map as `GateObjectKey(ASSETS, "campaign_id")`, resolved through
+     `FindCampaign`, so `ReadCiCampaign`, `RemindCiCampaign` and `CloseCiCampaign` lose
+     `JudgedAtWorkspace`; `ConfirmCi` is in the row, as application §3.1 counts seven, at its
+     object's hub. What its reach counts (`CountAttestationReach`): `campaigns` and of them `open`,
+     at a hub the hub's.
+227. *What the register's reach counts* (`CountRegisterReach`): `records`, at a hub the hub's. The
+     sync's streams and the search's tag (premise 80) wait for P9, which brings the options to the
+     change record and the replica; nothing is built there now.
+228. *Software's aliases are the workspace's*: the three alias operations keep
+     `JudgedAtWorkspace` (the option allowed there), `ListSoftwareProducts` is judged at its hub.
+     What its reach counts (`CountSoftwareReach`): `aliases`, the workspace's at the workspace and
+     at a hub alike, as choice 210 does.
+229. *Timesheets are judged at the workspace* (premise 76): the seven operations keep
+     `JudgedAtWorkspace`, and the object map gains no `timesheet_id`. What its reach counts
+     (`CountTimesheetsReach`): `timesheets`, the workspace's at both levels.
+230. *For the owner: a week handed in when Timesheets leaves use* (premise 81). Proposal: kept as
+     built - the week's records stay as handed in until the option is in use again and the week is
+     decided or taken back; no record changes and nothing is deleted. The other reading, lifting
+     the lock while the option is out of use, would let an approved week's records change.
+231. *Capacity's operations*: the seven over a person's capacity and absences keep
+     `JudgedAtWorkspace`, `ReadWorkload` is judged at its plan. What its reach counts
+     (`CountCapacityReach`): `capacities` and `absences`, the workspace's at both levels.
+232. *Rates and budgets*: the billing rates and budgets are judged at their plan, the cost rates at
+     the workspace; `ExportTimeRecords.costs` carries the option as a field (premise 82), since the
+     export answers a person's rate with it, and a field is asked only where present: the web app
+     sends `costs` only when true (`exportBody`), so no export asked without costs is refused. What
+     its reach counts (`CountRatesBudgetsReach`): `cost_rates` at the workspace, `billing_rates` and
+     `budgets` of the plans, at a hub the hub's and its collections'. A portfolio's budget through
+     `Steward.Budgets` (premise 82) is not narrowed yet: the bare handler would need the gate's
+     wrap in the composition root with a wiring test, named under *Not done*.
+233. *Portfolios are judged at the workspace* (premise 75): the eight operations keep
+     `JudgedAtWorkspace`, the option allowed there; it is in the standard set (●), so a workspace
+     storing nothing keeps its portfolios. What its reach counts (`CountPortfoliosReach`):
+     `portfolios`, the workspace's at both levels. The public read (premise 83) is asked with
+     *Public roadmaps*' row.
 
 ## Reviews
 
