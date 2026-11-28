@@ -1424,3 +1424,74 @@ func TestCountOptionReachCountsOnlyTheCallersOwnPageComments(t *testing.T) {
 		t.Errorf("another workspace, naming A's hub, counts %v, want nothing", got)
 	}
 }
+
+// CountOptionReach for the Wiki's Drafts and verification (UC-WRK-50 check 8), with its
+// cross-tenant negative test (gate SG-3): the drafts waiting and the pages verified, on pages
+// outside the trash, at a hub those of its pages; B's never A's.
+func TestCountOptionReachCountsOnlyTheCallersOwnDraftsAndVerifications(t *testing.T) {
+	ctx := context.Background()
+	seedContainerTenants(ctx, t)
+	tenant, author := seedOwnTenant(ctx, t)
+	admin := adminPool(ctx, t)
+
+	hub, _ := hubWithCollection(ctx, t, tenant, author)
+	other, _ := hubWithCollection(ctx, t, tenant, author)
+	foreign, stranger := seedOwnTenant(ctx, t)
+	theirs, _ := hubWithCollection(ctx, t, foreign, stranger)
+	page := func(of, at, by shared.ID, trashed, verified bool) shared.ID {
+		t.Helper()
+		id := freshID(t)
+		var deleted, until any
+		if trashed {
+			deleted = time.Now()
+		}
+		if verified {
+			until = time.Now().Add(24 * time.Hour)
+		}
+		if _, err := admin.Exec(ctx, `INSERT INTO page (id, tenant_id, hub_id, title, order_key, created_by, created_at,
+			updated_by, updated_at, deleted_at, verified_until) VALUES ($1, $2, $3, 'P', $6, $4, now(), $4, now(), $5, $7)`,
+			id.String(), of.String(), at.String(), by.String(), deleted, id.String(), until); err != nil {
+			t.Fatalf("writing a page: %v", err)
+		}
+		return id
+	}
+	draft := func(of, on, by shared.ID, unpublished bool) {
+		t.Helper()
+		var title, body any = "T", "B"
+		if unpublished {
+			title, body = nil, nil
+		}
+		if _, err := admin.Exec(ctx, `INSERT INTO page_draft (tenant_id, page_id, unpublished, title, body, updated_by,
+			updated_at) VALUES ($1, $2, $3, $4, $5, $6, now())`,
+			of.String(), on.String(), unpublished, title, body, by.String()); err != nil {
+			t.Fatalf("writing a draft: %v", err)
+		}
+	}
+	draft(tenant, page(tenant, hub, author, false, true), author, false)
+	draft(tenant, page(tenant, hub, author, false, false), author, true)
+	page(tenant, hub, author, false, false)
+	draft(tenant, page(tenant, hub, author, true, true), author, false)
+	draft(tenant, page(tenant, other, author, false, true), author, false)
+	draft(foreign, page(foreign, theirs, stranger, false, true), stranger, false)
+
+	count := func(tenant, hub shared.ID) map[string]int {
+		var counts map[string]int
+		if err := read(ctx, t, tenant, func(ctx context.Context) error {
+			var err error
+			counts, err = postgres.OptionReachRepository{}.CountOptionReach(ctx, module.Drafts, hub, "")
+			return err
+		}); err != nil {
+			t.Fatalf("counting what drafts and verification hold: %v", err)
+		}
+		return counts
+	}
+	if got, want := count(tenant, ""), map[string]int{"drafts": 3, "verified": 2}; !maps.Equal(got, want) {
+		t.Errorf("the workspace counts %v, want %v", got, want)
+	}
+	if got, want := count(tenant, hub), map[string]int{"drafts": 2, "verified": 1}; !maps.Equal(got, want) {
+		t.Errorf("the hub counts %v, want %v", got, want)
+	}
+	if got, want := count(foreign, hub), map[string]int{"drafts": 0, "verified": 0}; !maps.Equal(got, want) {
+		t.Errorf("another workspace, naming A's hub, counts %v, want nothing", got)
+	}
+}

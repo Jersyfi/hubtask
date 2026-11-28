@@ -86,6 +86,30 @@ func (q *Queries) ClearPageLabels(ctx context.Context, pageID pgtype.UUID) (int6
 	return result.RowsAffected(), nil
 }
 
+const countDraftsReach = `-- name: CountDraftsReach :one
+SELECT (SELECT count(*) FROM page_draft d
+        JOIN page p ON p.tenant_id = d.tenant_id AND p.id = d.page_id AND p.deleted_at IS NULL
+        WHERE d.tenant_id = current_tenant_id()
+          AND ($1::uuid IS NULL OR p.hub_id = $1::uuid))::int AS drafts,
+       (SELECT count(*) FROM page p
+        WHERE p.tenant_id = current_tenant_id() AND p.verified_until IS NOT NULL AND p.deleted_at IS NULL
+          AND ($1::uuid IS NULL OR p.hub_id = $1::uuid))::int AS verified
+`
+
+type CountDraftsReachRow struct {
+	Drafts   int32
+	Verified int32
+}
+
+// What leaving the Wiki's Drafts and verification out hides at the workspace, or at one hub: the
+// drafts waiting, a page never published among them, and the pages verified, outside the trash.
+func (q *Queries) CountDraftsReach(ctx context.Context, hubID pgtype.UUID) (CountDraftsReachRow, error) {
+	row := q.db.QueryRow(ctx, countDraftsReach, hubID)
+	var i CountDraftsReachRow
+	err := row.Scan(&i.Drafts, &i.Verified)
+	return i, err
+}
+
 const countHubPages = `-- name: CountHubPages :one
 SELECT count(*) FROM page WHERE tenant_id = current_tenant_id() AND hub_id = $1
 `

@@ -117,6 +117,12 @@ func (OptionReachRepository) CountOptionReach(
 			return nil, queryFailed("counting what page comments hold", err)
 		}
 		return map[string]int{"comments": int(row.Comments), "open": int(row.Open)}, nil
+	case module.Drafts:
+		row, err := queries.CountDraftsReach(ctx, hub)
+		if err != nil {
+			return nil, queryFailed("counting what drafts and verification hold", err)
+		}
+		return map[string]int{"drafts": int(row.Drafts), "verified": int(row.Verified)}, nil
 	case module.Translations:
 		variants, err := queries.CountTranslationsReach(ctx, hub)
 		if err != nil {
