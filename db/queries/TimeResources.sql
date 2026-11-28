@@ -147,3 +147,22 @@ WHERE tenant_id = current_tenant_id() AND plan_id = sqlc.arg('plan_id')::uuid
 SELECT
   (SELECT count(*) FROM time_capacity c WHERE c.tenant_id = current_tenant_id())::int AS capacities,
   (SELECT count(*) FROM time_absence a WHERE a.tenant_id = current_tenant_id())::int AS absences;
+
+-- name: CountRatesBudgetsReach :one
+-- What leaving Time's Rates and budgets out hides at the workspace: every cost rate, billing rate
+-- and budget; at one hub the billing rates and budgets of its plans, the hub's own and its
+-- collections', the cost rates being the workspace's.
+SELECT
+  (SELECT count(*) FROM time_cost_rate r
+    WHERE r.tenant_id = current_tenant_id() AND r.plan_id IS NULL
+      AND sqlc.narg('hub_id')::uuid IS NULL)::int AS cost_rates,
+  (SELECT count(*) FROM time_cost_rate r
+    WHERE r.tenant_id = current_tenant_id() AND r.plan_id IS NOT NULL
+      AND (sqlc.narg('hub_id')::uuid IS NULL OR r.plan_id = sqlc.narg('hub_id')::uuid OR r.plan_id IN (
+        SELECT c.id FROM container c
+        WHERE c.tenant_id = current_tenant_id() AND c.parent_id = sqlc.narg('hub_id')::uuid)))::int AS billing_rates,
+  (SELECT count(*) FROM time_budget b
+    WHERE b.tenant_id = current_tenant_id()
+      AND (sqlc.narg('hub_id')::uuid IS NULL OR b.plan_id = sqlc.narg('hub_id')::uuid OR b.plan_id IN (
+        SELECT c.id FROM container c
+        WHERE c.tenant_id = current_tenant_id() AND c.parent_id = sqlc.narg('hub_id')::uuid)))::int AS budgets;

@@ -1127,3 +1127,70 @@ func TestCountOptionReachCountsOnlyTheCallersOwnCapacitiesAndAbsences(t *testing
 		t.Errorf("another workspace, naming A's hub, counts %v, want its own alone", got)
 	}
 }
+
+// ratesIn writes a cost rate of the person and, at the hub and at its collection, a billing rate
+// and a budget each.
+func ratesIn(ctx context.Context, t *testing.T, admin *pgxpool.Pool, tenant, hub, collection, person shared.ID) {
+	t.Helper()
+	statements := []struct {
+		sql  string
+		args []any
+	}{{`INSERT INTO time_cost_rate (id, tenant_id, account_id, hour_minor, currency, from_day, updated_at)
+		VALUES ($1, $2, $3, 5000, 'EUR', '2026-01-01', now())`, []any{freshID(t).String(), tenant.String(), person.String()}}}
+	for _, plan := range []shared.ID{hub, collection} {
+		statements = append(statements, struct {
+			sql  string
+			args []any
+		}{`INSERT INTO time_cost_rate (id, tenant_id, plan_id, hour_minor, currency, from_day, updated_at)
+			VALUES ($1, $2, $3, 9000, 'EUR', '2026-01-01', now())`, []any{freshID(t).String(), tenant.String(), plan.String()}}, struct {
+			sql  string
+			args []any
+		}{`INSERT INTO time_budget (id, tenant_id, plan_id, minutes, updated_at)
+			VALUES ($1, $2, $3, 6000, now())`, []any{freshID(t).String(), tenant.String(), plan.String()}})
+	}
+	for _, statement := range statements {
+		if _, err := admin.Exec(ctx, statement.sql, statement.args...); err != nil {
+			t.Fatalf("writing a rate or a budget: %v", err)
+		}
+	}
+}
+
+// CountOptionReach for Time's Rates and budgets (UC-WRK-50 check 8), with its cross-tenant negative
+// test (gate SG-3): at the workspace every cost rate, billing rate and budget; at a hub the billing
+// rates and budgets of the hub and its collections, the cost rates being the workspace's; B's never
+// A's.
+func TestCountOptionReachCountsOnlyTheCallersOwnRatesAndBudgets(t *testing.T) {
+	ctx := context.Background()
+	seedContainerTenants(ctx, t)
+	tenant, author := seedOwnTenant(ctx, t)
+	admin := adminPool(ctx, t)
+
+	hub, list := hubWithCollection(ctx, t, tenant, author)
+	other, otherList := hubWithCollection(ctx, t, tenant, author)
+	ratesIn(ctx, t, admin, tenant, hub, list, author)
+	ratesIn(ctx, t, admin, tenant, other, otherList, author)
+	foreign, stranger := seedOwnTenant(ctx, t)
+	foreignHub, foreignList := hubWithCollection(ctx, t, foreign, stranger)
+	ratesIn(ctx, t, admin, foreign, foreignHub, foreignList, stranger)
+
+	count := func(tenant, hub shared.ID) map[string]int {
+		var counts map[string]int
+		if err := read(ctx, t, tenant, func(ctx context.Context) error {
+			var err error
+			counts, err = postgres.OptionReachRepository{}.CountOptionReach(ctx, module.RatesBudgets, hub, "")
+			return err
+		}); err != nil {
+			t.Fatalf("counting what rates and budgets hold: %v", err)
+		}
+		return counts
+	}
+	if got, want := count(tenant, ""), map[string]int{"cost_rates": 2, "billing_rates": 4, "budgets": 4}; !maps.Equal(got, want) {
+		t.Errorf("the workspace counts %v, want %v", got, want)
+	}
+	if got, want := count(tenant, hub), map[string]int{"cost_rates": 0, "billing_rates": 2, "budgets": 2}; !maps.Equal(got, want) {
+		t.Errorf("the hub counts %v, want %v", got, want)
+	}
+	if got, want := count(foreign, hub), map[string]int{"cost_rates": 0, "billing_rates": 0, "budgets": 0}; !maps.Equal(got, want) {
+		t.Errorf("another workspace, naming A's hub, counts %v, want nothing", got)
+	}
+}

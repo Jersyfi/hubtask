@@ -135,6 +135,14 @@ func (OptionReachRepository) CountOptionReach(
 			return nil, queryFailed("counting what capacity holds", err)
 		}
 		return map[string]int{"capacities": int(row.Capacities), "absences": int(row.Absences)}, nil
+	case module.RatesBudgets:
+		row, err := queries.CountRatesBudgetsReach(ctx, hub)
+		if err != nil {
+			return nil, queryFailed("counting what rates and budgets hold", err)
+		}
+		return map[string]int{
+			"cost_rates": int(row.CostRates), "billing_rates": int(row.BillingRates), "budgets": int(row.Budgets),
+		}, nil
 	case module.Baselines:
 		baselines, err := queries.CountBaselinesReach(ctx, hub)
 		if err != nil {

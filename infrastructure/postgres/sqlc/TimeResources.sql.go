@@ -31,6 +31,39 @@ func (q *Queries) CountCapacityReach(ctx context.Context) (CountCapacityReachRow
 	return i, err
 }
 
+const countRatesBudgetsReach = `-- name: CountRatesBudgetsReach :one
+SELECT
+  (SELECT count(*) FROM time_cost_rate r
+    WHERE r.tenant_id = current_tenant_id() AND r.plan_id IS NULL
+      AND $1::uuid IS NULL)::int AS cost_rates,
+  (SELECT count(*) FROM time_cost_rate r
+    WHERE r.tenant_id = current_tenant_id() AND r.plan_id IS NOT NULL
+      AND ($1::uuid IS NULL OR r.plan_id = $1::uuid OR r.plan_id IN (
+        SELECT c.id FROM container c
+        WHERE c.tenant_id = current_tenant_id() AND c.parent_id = $1::uuid)))::int AS billing_rates,
+  (SELECT count(*) FROM time_budget b
+    WHERE b.tenant_id = current_tenant_id()
+      AND ($1::uuid IS NULL OR b.plan_id = $1::uuid OR b.plan_id IN (
+        SELECT c.id FROM container c
+        WHERE c.tenant_id = current_tenant_id() AND c.parent_id = $1::uuid)))::int AS budgets
+`
+
+type CountRatesBudgetsReachRow struct {
+	CostRates    int32
+	BillingRates int32
+	Budgets      int32
+}
+
+// What leaving Time's Rates and budgets out hides at the workspace: every cost rate, billing rate
+// and budget; at one hub the billing rates and budgets of its plans, the hub's own and its
+// collections', the cost rates being the workspace's.
+func (q *Queries) CountRatesBudgetsReach(ctx context.Context, hubID pgtype.UUID) (CountRatesBudgetsReachRow, error) {
+	row := q.db.QueryRow(ctx, countRatesBudgetsReach, hubID)
+	var i CountRatesBudgetsReachRow
+	err := row.Scan(&i.CostRates, &i.BillingRates, &i.Budgets)
+	return i, err
+}
+
 const deleteTimeAbsence = `-- name: DeleteTimeAbsence :execrows
 DELETE FROM time_absence
 WHERE tenant_id = current_tenant_id() AND id = $1::uuid
