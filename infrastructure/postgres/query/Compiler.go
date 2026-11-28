@@ -251,13 +251,16 @@ func PagedGroups(search repository.ItemSearch, after shared.ID, probe int) (Stat
 		b.write(`)`)
 	case byAncestor:
 	case across:
-		b.write(`(h.id IN (SELECT wi.parent_id FROM work_item wi WHERE `)
+		// One set of heads read by key, not an OR of two semi-joins: the OR was planned as a scan
+		// of the whole collection in its manual order, each entry probed against both.
+		b.write(`h.id IN (SELECT wi.parent_id FROM work_item wi WHERE `)
 		b.predicates(search)
-		b.write(` AND wi.parent_id IS NOT NULL) OR (h.collection_id = ANY(`)
+		b.write(` AND wi.parent_id IS NOT NULL UNION ALL SELECT p.id FROM work_item p WHERE `,
+			`p.tenant_id = current_tenant_id() AND p.collection_id = ANY(`)
 		b.param(identifiers(readable))
-		b.write(`::uuid[]) AND h.id IN (SELECT wi.part_of_id FROM work_item wi WHERE `)
+		b.write(`::uuid[]) AND p.id IN (SELECT wi.part_of_id FROM work_item wi WHERE `)
 		b.predicates(search)
-		b.write(` AND wi.parent_id IS NULL AND wi.part_of_id IS NOT NULL)))`)
+		b.write(` AND wi.parent_id IS NULL AND wi.part_of_id IS NOT NULL))`)
 	default:
 		b.write(`h.id IN (SELECT wi.parent_id FROM work_item wi WHERE `)
 		b.predicates(search)

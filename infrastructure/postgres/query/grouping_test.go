@@ -175,10 +175,12 @@ func TestAGroupingByTheParentAcrossPlacesKeepsAnUnreadableParentOut(t *testing.T
 		t.Fatalf("compilation failed: %v", err)
 	}
 	for _, want := range []string{
-		`AND (h.id IN (SELECT wi.parent_id FROM work_item wi WHERE `,
-		` AND wi.parent_id IS NOT NULL) OR (h.collection_id = ANY($`,
-		`::uuid[]) AND h.id IN (SELECT wi.part_of_id FROM work_item wi WHERE `,
-		` AND wi.parent_id IS NULL AND wi.part_of_id IS NOT NULL)))`,
+		// One set of heads, no OR: an OR over two semi-joins was read as a scan of the whole
+		// collection in its manual order.
+		`AND h.id IN (SELECT wi.parent_id FROM work_item wi WHERE `,
+		` AND wi.parent_id IS NOT NULL UNION ALL SELECT p.id FROM work_item p WHERE p.tenant_id = current_tenant_id() AND p.collection_id = ANY($`,
+		`::uuid[]) AND p.id IN (SELECT wi.part_of_id FROM work_item wi WHERE `,
+		` AND wi.parent_id IS NULL AND wi.part_of_id IS NOT NULL))`,
 		` AND (wi.parent_id = k.g OR (wi.parent_id IS NULL AND wi.part_of_id = k.g)) ORDER BY `,
 		` AND (wi.parent_id IS NULL AND wi.part_of_id IS NOT NULL AND NOT EXISTS (SELECT 1 FROM work_item p WHERE p.tenant_id = current_tenant_id() AND p.id = wi.part_of_id AND p.collection_id = ANY($`,
 		` AND wi.parent_id IS NULL AND wi.part_of_id IS NULL AND (SELECT count(*) FROM k) <= $`,

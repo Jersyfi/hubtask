@@ -64,6 +64,27 @@ func TestAGroupingByAncestorReadsEachHeadsSubtree(t *testing.T) {
 	}
 }
 
+// Grouped by the parent across places, the heads are read by their keys from the parents the
+// scope's entries name, not by a scan of the collection in its manual order.
+func TestAGroupingByTheParentReadsItsHeadsByKey(t *testing.T) {
+	ctx := context.Background()
+	tenant, collection, _ := seedViewsLadder(ctx, t)
+	group, err := view.ParseGroupBy(map[string]any{"field": "parent", "limit_per_group": 20}, "/group_by")
+	if err != nil {
+		t.Fatalf("the grammar refused the grouping: %v", err)
+	}
+	group.Readable = []shared.ID{collection}
+	statement, err := query.PagedGroups(viewsSearch(t, collection, nil, view.Spec{GroupBy: group}), shared.ID(""), 21)
+	if err != nil {
+		t.Fatalf("compiling: %v", err)
+	}
+	plan := explainAsApp(ctx, t, appPool(ctx, t), tenant, statement)
+	heads := regexp.MustCompile(`(?m)Index (Only )?Scan using work_item_pkey on work_item h\b`)
+	if !heads.MatchString(plan) {
+		t.Errorf("the heads are not read by their keys:\n%s", plan)
+	}
+}
+
 // pathFilter is the path's identifiers compared behind the tenant policy, row by row.
 var pathFilter = regexp.MustCompile(`Filter: .*work_item_path_ids`)
 
