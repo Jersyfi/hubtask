@@ -89,7 +89,7 @@ type ReadDashboardDigest struct{ Steward Steward }
 
 // Descriptor is the catalogue entry.
 func (h ReadDashboardDigest) Descriptor() usecase.Descriptor {
-	return descriptor(usecase.Descriptor{
+	return descriptorInsight(usecase.Descriptor{
 		Name: ReadDashboardDigestName, Permission: service.PermissionRead, ReadOnly: true,
 		Summary: "The caller's own digest of a dashboard by mail: cadence, weekday, hour, zone and the next " +
 			"moment it is sent. Not found where the caller has none.",
@@ -125,7 +125,7 @@ type SetDashboardDigest struct{ Steward Steward }
 
 // Descriptor is the catalogue entry.
 func (h SetDashboardDigest) Descriptor() usecase.Descriptor {
-	return descriptor(usecase.Descriptor{
+	return descriptorInsight(usecase.Descriptor{
 		Name: SetDashboardDigestName, Permission: service.PermissionRead,
 		Summary: "Sends the caller a dashboard they see by mail, daily or on one weekday at an hour of their " +
 			"zone: a link and the totals of its NUMBER widgets, computed as the caller when it is sent. " +
@@ -192,7 +192,7 @@ type DeleteDashboardDigest struct{ Steward Steward }
 
 // Descriptor is the catalogue entry.
 func (h DeleteDashboardDigest) Descriptor() usecase.Descriptor {
-	return descriptor(usecase.Descriptor{
+	return descriptorInsight(usecase.Descriptor{
 		Name: DeleteDashboardDigestName, Permission: service.PermissionRead, Destructive: true,
 		Summary:     "Ends the caller's digest of a dashboard; its scheduled mail finds nothing and stops.",
 		SideEffects: "Deletes the digest and writes an audit entry.", TokenScope: containersWrite,

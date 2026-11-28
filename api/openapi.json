@@ -3019,7 +3019,7 @@
         "x-hubtask-rest": "generated",
         "x-hubtask-cli": "dashboard figures",
         "summary": "A dashboard's numbers, for the caller",
-        "description": "Every widget computed now: a VIEW or QUERY widget's rows exactly as POST /views/{viewId}:aggregate or POST /items:aggregate answers the caller, a GOALS widget's goals with their progress. A widget the caller cannot run carries its error code, and the others still draw.\n",
+        "description": "Every widget computed now: a VIEW or QUERY widget's rows exactly as POST /views/{viewId}:aggregate or POST /items:aggregate answers the caller, a GOALS widget's goals with their progress. A widget the caller cannot run carries its error code, and the others still draw; a GOALS widget carries `module.off` where Goals is off at the dashboard's place. A dashboard is Insight's: with Insight off at its place, `module.off`.\n",
         "responses": {
           "200": {
             "description": "The figures",
@@ -3051,7 +3051,7 @@
         "x-hubtask-rest": "generated",
         "x-hubtask-cli": "dashboard figures-draft",
         "summary": "A dashboard's numbers for a definition not saved yet",
-        "description": "Computes widgets and a filter as they are being edited, exactly as GET /dashboards/{dashboardId}/figures computes the saved ones, as the caller: the same checks as a save, nothing stored. Only a dashboard the caller sees; its name and sharing stay as they are.\n",
+        "description": "Computes widgets and a filter as they are being edited, exactly as GET /dashboards/{dashboardId}/figures computes the saved ones, as the caller: the same checks as a save, nothing stored, a GOALS widget carrying `module.off` where Goals is off at the dashboard's place. Only a dashboard the caller sees; its name and sharing stay as they are.\n",
         "requestBody": {
           "required": true,
           "content": {

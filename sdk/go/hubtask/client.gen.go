@@ -39975,14 +39975,14 @@ type ClientInterface interface {
 
 	// ReadDashboardFigures A dashboard's numbers, for the caller
 	//
-	// Every widget computed now: a VIEW or QUERY widget's rows exactly as POST /views/{viewId}:aggregate or POST /items:aggregate answers the caller, a GOALS widget's goals with their progress. A widget the caller cannot run carries its error code, and the others still draw.
+	// Every widget computed now: a VIEW or QUERY widget's rows exactly as POST /views/{viewId}:aggregate or POST /items:aggregate answers the caller, a GOALS widget's goals with their progress. A widget the caller cannot run carries its error code, and the others still draw; a GOALS widget carries `module.off` where Goals is off at the dashboard's place. A dashboard is Insight's: with Insight off at its place, `module.off`.
 	//
 	// Corresponds with GET /dashboards/{dashboardId}/figures (the `ReadDashboardFigures` operationId).
 	ReadDashboardFigures(ctx context.Context, dashboardId DashboardId, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// DraftDashboardFiguresWithBody A dashboard's numbers for a definition not saved yet
 	//
-	// Computes widgets and a filter as they are being edited, exactly as GET /dashboards/{dashboardId}/figures computes the saved ones, as the caller: the same checks as a save, nothing stored. Only a dashboard the caller sees; its name and sharing stay as they are.
+	// Computes widgets and a filter as they are being edited, exactly as GET /dashboards/{dashboardId}/figures computes the saved ones, as the caller: the same checks as a save, nothing stored, a GOALS widget carrying `module.off` where Goals is off at the dashboard's place. Only a dashboard the caller sees; its name and sharing stay as they are.
 	//
 	// Takes any type of body and a specified content type.
 	//
@@ -39991,7 +39991,7 @@ type ClientInterface interface {
 
 	// DraftDashboardFigures A dashboard's numbers for a definition not saved yet
 	//
-	// Computes widgets and a filter as they are being edited, exactly as GET /dashboards/{dashboardId}/figures computes the saved ones, as the caller: the same checks as a save, nothing stored. Only a dashboard the caller sees; its name and sharing stay as they are.
+	// Computes widgets and a filter as they are being edited, exactly as GET /dashboards/{dashboardId}/figures computes the saved ones, as the caller: the same checks as a save, nothing stored, a GOALS widget carrying `module.off` where Goals is off at the dashboard's place. Only a dashboard the caller sees; its name and sharing stay as they are.
 	//
 	// Takes a body of the `application/json` content type.
 	//
@@ -57571,7 +57571,7 @@ func (c *Client) SetDashboardDigest(ctx context.Context, dashboardId DashboardId
 
 // ReadDashboardFigures A dashboard's numbers, for the caller
 //
-// Every widget computed now: a VIEW or QUERY widget's rows exactly as POST /views/{viewId}:aggregate or POST /items:aggregate answers the caller, a GOALS widget's goals with their progress. A widget the caller cannot run carries its error code, and the others still draw.
+// Every widget computed now: a VIEW or QUERY widget's rows exactly as POST /views/{viewId}:aggregate or POST /items:aggregate answers the caller, a GOALS widget's goals with their progress. A widget the caller cannot run carries its error code, and the others still draw; a GOALS widget carries `module.off` where Goals is off at the dashboard's place. A dashboard is Insight's: with Insight off at its place, `module.off`.
 //
 // Corresponds with GET /dashboards/{dashboardId}/figures (the `ReadDashboardFigures` operationId).
 func (c *Client) ReadDashboardFigures(ctx context.Context, dashboardId DashboardId, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -57588,7 +57588,7 @@ func (c *Client) ReadDashboardFigures(ctx context.Context, dashboardId Dashboard
 
 // DraftDashboardFiguresWithBody A dashboard's numbers for a definition not saved yet
 //
-// Computes widgets and a filter as they are being edited, exactly as GET /dashboards/{dashboardId}/figures computes the saved ones, as the caller: the same checks as a save, nothing stored. Only a dashboard the caller sees; its name and sharing stay as they are.
+// Computes widgets and a filter as they are being edited, exactly as GET /dashboards/{dashboardId}/figures computes the saved ones, as the caller: the same checks as a save, nothing stored, a GOALS widget carrying `module.off` where Goals is off at the dashboard's place. Only a dashboard the caller sees; its name and sharing stay as they are.
 //
 // Takes any type of body and a specified content type.
 //
@@ -57607,7 +57607,7 @@ func (c *Client) DraftDashboardFiguresWithBody(ctx context.Context, dashboardId 
 
 // DraftDashboardFigures A dashboard's numbers for a definition not saved yet
 //
-// Computes widgets and a filter as they are being edited, exactly as GET /dashboards/{dashboardId}/figures computes the saved ones, as the caller: the same checks as a save, nothing stored. Only a dashboard the caller sees; its name and sharing stay as they are.
+// Computes widgets and a filter as they are being edited, exactly as GET /dashboards/{dashboardId}/figures computes the saved ones, as the caller: the same checks as a save, nothing stored, a GOALS widget carrying `module.off` where Goals is off at the dashboard's place. Only a dashboard the caller sees; its name and sharing stay as they are.
 //
 // Takes a body of the `application/json` content type.
 //
@@ -122146,7 +122146,7 @@ type ClientWithResponsesInterface interface {
 
 	// ReadDashboardFiguresWithResponse A dashboard's numbers, for the caller
 	//
-	// Every widget computed now: a VIEW or QUERY widget's rows exactly as POST /views/{viewId}:aggregate or POST /items:aggregate answers the caller, a GOALS widget's goals with their progress. A widget the caller cannot run carries its error code, and the others still draw.
+	// Every widget computed now: a VIEW or QUERY widget's rows exactly as POST /views/{viewId}:aggregate or POST /items:aggregate answers the caller, a GOALS widget's goals with their progress. A widget the caller cannot run carries its error code, and the others still draw; a GOALS widget carries `module.off` where Goals is off at the dashboard's place. A dashboard is Insight's: with Insight off at its place, `module.off`.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -122155,7 +122155,7 @@ type ClientWithResponsesInterface interface {
 
 	// DraftDashboardFiguresWithBodyWithResponse A dashboard's numbers for a definition not saved yet
 	//
-	// Computes widgets and a filter as they are being edited, exactly as GET /dashboards/{dashboardId}/figures computes the saved ones, as the caller: the same checks as a save, nothing stored. Only a dashboard the caller sees; its name and sharing stay as they are.
+	// Computes widgets and a filter as they are being edited, exactly as GET /dashboards/{dashboardId}/figures computes the saved ones, as the caller: the same checks as a save, nothing stored, a GOALS widget carrying `module.off` where Goals is off at the dashboard's place. Only a dashboard the caller sees; its name and sharing stay as they are.
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -122164,7 +122164,7 @@ type ClientWithResponsesInterface interface {
 
 	// DraftDashboardFiguresWithResponse A dashboard's numbers for a definition not saved yet
 	//
-	// Computes widgets and a filter as they are being edited, exactly as GET /dashboards/{dashboardId}/figures computes the saved ones, as the caller: the same checks as a save, nothing stored. Only a dashboard the caller sees; its name and sharing stay as they are.
+	// Computes widgets and a filter as they are being edited, exactly as GET /dashboards/{dashboardId}/figures computes the saved ones, as the caller: the same checks as a save, nothing stored, a GOALS widget carrying `module.off` where Goals is off at the dashboard's place. Only a dashboard the caller sees; its name and sharing stay as they are.
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -183824,7 +183824,7 @@ func (c *ClientWithResponses) SetDashboardDigestWithResponse(ctx context.Context
 
 // ReadDashboardFiguresWithResponse A dashboard's numbers, for the caller
 //
-// Every widget computed now: a VIEW or QUERY widget's rows exactly as POST /views/{viewId}:aggregate or POST /items:aggregate answers the caller, a GOALS widget's goals with their progress. A widget the caller cannot run carries its error code, and the others still draw.
+// Every widget computed now: a VIEW or QUERY widget's rows exactly as POST /views/{viewId}:aggregate or POST /items:aggregate answers the caller, a GOALS widget's goals with their progress. A widget the caller cannot run carries its error code, and the others still draw; a GOALS widget carries `module.off` where Goals is off at the dashboard's place. A dashboard is Insight's: with Insight off at its place, `module.off`.
 //
 // Returns a wrapper object for the known response body format(s).
 //
@@ -183839,7 +183839,7 @@ func (c *ClientWithResponses) ReadDashboardFiguresWithResponse(ctx context.Conte
 
 // DraftDashboardFiguresWithBodyWithResponse A dashboard's numbers for a definition not saved yet
 //
-// Computes widgets and a filter as they are being edited, exactly as GET /dashboards/{dashboardId}/figures computes the saved ones, as the caller: the same checks as a save, nothing stored. Only a dashboard the caller sees; its name and sharing stay as they are.
+// Computes widgets and a filter as they are being edited, exactly as GET /dashboards/{dashboardId}/figures computes the saved ones, as the caller: the same checks as a save, nothing stored, a GOALS widget carrying `module.off` where Goals is off at the dashboard's place. Only a dashboard the caller sees; its name and sharing stay as they are.
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
@@ -183854,7 +183854,7 @@ func (c *ClientWithResponses) DraftDashboardFiguresWithBodyWithResponse(ctx cont
 
 // DraftDashboardFiguresWithResponse A dashboard's numbers for a definition not saved yet
 //
-// Computes widgets and a filter as they are being edited, exactly as GET /dashboards/{dashboardId}/figures computes the saved ones, as the caller: the same checks as a save, nothing stored. Only a dashboard the caller sees; its name and sharing stay as they are.
+// Computes widgets and a filter as they are being edited, exactly as GET /dashboards/{dashboardId}/figures computes the saved ones, as the caller: the same checks as a save, nothing stored, a GOALS widget carrying `module.off` where Goals is off at the dashboard's place. Only a dashboard the caller sees; its name and sharing stay as they are.
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //

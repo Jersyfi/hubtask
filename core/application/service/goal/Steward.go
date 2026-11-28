@@ -124,6 +124,9 @@ type Steward struct {
 	Heads EntryHeads
 	// Public is a portfolio roadmap's public link (UC-GOL-03 check 15); its nil Links offers none.
 	Public RoadmapLinking
+	// Products answers whether Goals is on at a dashboard's place: a goals widget reads Goals'
+	// data inside Insight's dashboard. Nil answers it off.
+	Products OptionsInUse
 	// Jobs schedules a dashboard digest's mail; nil schedules none.
 	Jobs Enqueuer
 	// Changes and HLC tell offline devices of periods, goals, check-ins and dashboards; a nil
@@ -345,6 +348,13 @@ func descriptor(d usecase.Descriptor, target string) usecase.Descriptor {
 			d.Activity.Exempt = "goals, portfolios and dashboards are not entries; their changes are in the audit trail."
 		}
 	}
+	return d
+}
+
+// descriptorInsight is the shape of Insight's dashboards and digests, which live beside the goals.
+func descriptorInsight(d usecase.Descriptor, target string) usecase.Descriptor {
+	d = descriptor(d, target)
+	d.Module = module.Insight
 	return d
 }
 

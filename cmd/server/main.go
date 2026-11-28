@@ -2313,6 +2313,7 @@ func run() error {
 		// A dashboard shared with groups reaches their members only.
 		Groups: postgres.NewSnapshotRepository(),
 		// A portfolio roadmap's public link (UC-GOL-03 check 15), a page link's way.
+		Products: modules,
 		Public: goalservice.RoadmapLinking{
 			Links:    postgres.NewPortfolioPublicLinkRepository(security.NewRoadmapLinkHasher(cfg.SecretKey)),
 			Settings: postgres.SettingRepository{}, Entropy: clockadapter.CryptoRandom{},

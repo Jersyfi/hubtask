@@ -11,6 +11,7 @@ import (
 	appshared "github.com/Jersyfi/hubtask/core/application/shared"
 	"github.com/Jersyfi/hubtask/core/application/usecase"
 	domain "github.com/Jersyfi/hubtask/core/domain/model/goal"
+	"github.com/Jersyfi/hubtask/core/domain/model/module"
 	"github.com/Jersyfi/hubtask/core/domain/model/shared"
 	"github.com/Jersyfi/hubtask/core/domain/model/view"
 	"github.com/Jersyfi/hubtask/core/domain/service"
@@ -302,7 +303,7 @@ type ListDashboards struct{ Steward Steward }
 
 // Descriptor is the catalogue entry.
 func (h ListDashboards) Descriptor() usecase.Descriptor {
-	return descriptor(usecase.Descriptor{
+	return descriptorInsight(usecase.Descriptor{
 		Name: ListDashboardsName, Permission: service.PermissionRead, ReadOnly: true,
 		Summary: "The dashboards the caller sees - their own, and the shared ones of the workspace and of the " +
 			"hubs they read -, by name, optionally of one hub.",
@@ -349,7 +350,7 @@ type ReadDashboard struct{ Steward Steward }
 
 // Descriptor is the catalogue entry.
 func (h ReadDashboard) Descriptor() usecase.Descriptor {
-	return descriptor(usecase.Descriptor{
+	return descriptorInsight(usecase.Descriptor{
 		Name: ReadDashboardName, Permission: service.PermissionRead, ReadOnly: true,
 		Summary:     "One dashboard: its name, sharing and widgets as their queries. One the caller does not see answers not found.",
 		SideEffects: "None. Reads only.", TokenScope: containersRead,
@@ -375,7 +376,7 @@ type CreateDashboard struct{ Steward Steward }
 // Descriptor is the catalogue entry.
 func (h CreateDashboard) Descriptor() usecase.Descriptor {
 	input := append([]usecase.Field{{Name: "hub_id", Kind: usecase.KindID, Description: "The hub it belongs to; the workspace's without."}}, dashboardInput...)
-	return descriptor(usecase.Descriptor{
+	return descriptorInsight(usecase.Descriptor{
 		Name: CreateDashboardName, Permission: service.PermissionRead,
 		Summary: "Creates a dashboard at the workspace or in a hub, owned by the caller. A private one needs " +
 			"READ there, a shared one STRUCTURE, as a shared saved view does.",
@@ -426,7 +427,7 @@ func (h UpdateDashboard) Descriptor() usecase.Descriptor {
 		{Name: "dashboard_id", Kind: usecase.KindID, Required: true, Description: "The dashboard."},
 		{Name: "expected_version", Kind: usecase.KindAny, Required: true, CallerOnly: true, Description: "The version read."},
 	}, dashboardInput...)
-	return descriptor(usecase.Descriptor{
+	return descriptorInsight(usecase.Descriptor{
 		Name: UpdateDashboardName, Permission: service.PermissionRead,
 		Summary: "Replaces a dashboard's name, sharing and widgets, held to the version read. Its owner changes " +
 			"a private one with READ at its place; a shared one, or somebody else's, needs STRUCTURE there.",
@@ -484,7 +485,7 @@ type DeleteDashboard struct{ Steward Steward }
 
 // Descriptor is the catalogue entry.
 func (h DeleteDashboard) Descriptor() usecase.Descriptor {
-	return descriptor(usecase.Descriptor{
+	return descriptorInsight(usecase.Descriptor{
 		Name: DeleteDashboardName, Permission: service.PermissionRead, Destructive: true,
 		Summary: "Deletes a dashboard, held to the version read; the saved views its widgets run stay. As " +
 			"changing it, its owner deletes a private one, STRUCTURE a shared one.",
@@ -536,7 +537,7 @@ type ReadDashboardFigures struct{ Steward Steward }
 
 // Descriptor is the catalogue entry.
 func (h ReadDashboardFigures) Descriptor() usecase.Descriptor {
-	return descriptor(usecase.Descriptor{
+	return descriptorInsight(usecase.Descriptor{
 		Name: ReadDashboardFiguresName, Permission: service.PermissionRead, ReadOnly: true,
 		Summary: "Every widget's numbers for the caller, computed now: a VIEW or QUERY widget's rows exactly as " +
 			"POST /views/{viewId}:aggregate or POST /items:aggregate answers the caller, a GOALS widget's goals " +
@@ -567,7 +568,7 @@ type DraftDashboardFigures struct{ Steward Steward }
 func (h DraftDashboardFigures) Descriptor() usecase.Descriptor {
 	input := append([]usecase.Field{{Name: "dashboard_id", Kind: usecase.KindID, Required: true, Description: "The dashboard."}},
 		dashboardInput[3:]...)
-	return descriptor(usecase.Descriptor{
+	return descriptorInsight(usecase.Descriptor{
 		Name: DraftDashboardFiguresName, Permission: service.PermissionRead, ReadOnly: true,
 		Summary: "The numbers of widgets and a filter not saved yet, computed for the caller exactly as the saved " +
 			"ones are, with a save's checks; only on a dashboard the caller sees, and nothing is stored.",
@@ -600,8 +601,17 @@ func (s Steward) figures(ctx context.Context, actor appshared.ActorContext, d do
 	for _, w := range d.Widgets {
 		goals = append(goals, w.GoalIDs...)
 	}
-	var sight Sight
+	var (
+		sight    Sight
+		goalsOff string
+	)
 	if len(goals) > 0 {
+		var err error
+		if goalsOff, err = s.goalsOff(ctx, actor, d.HubID); err != nil {
+			return nil, err
+		}
+	}
+	if len(goals) > 0 && goalsOff == "" {
 		var err error
 		if sight, err = s.sight(ctx, actor, goals); err != nil {
 			return nil, err
@@ -630,6 +640,11 @@ func (s Steward) figures(ctx context.Context, actor appshared.ActorContext, d do
 		case domain.WidgetText:
 			out = usecase.Output{"data": []usecase.Output{}, "truncated": false}
 		case domain.WidgetGoals:
+			if goalsOff != "" {
+				row["error"] = goalsOff
+				widgets = append(widgets, row)
+				continue
+			}
 			data := []usecase.Output{}
 			for _, g := range w.GoalIDs {
 				if goal, ok := sight.Goals[g]; ok {
@@ -730,6 +745,15 @@ func nullable(text string) any {
 
 // refusedCode answers the code of a widget the reader cannot run, which draws in place; an error
 // that is not the reader's - unavailable, internal - fails the whole read.
+// goalsOff answers the code a goals widget carries where Goals is off at the dashboard's place,
+// empty where it is on.
+func (s Steward) goalsOff(ctx context.Context, actor appshared.ActorContext, hub shared.ID) (string, error) {
+	if s.Products == nil {
+		return module.OffCode, nil
+	}
+	return refusedCode(s.Products.RequireOption(ctx, actor, hub, "", module.OptionRef{Module: module.Goals}))
+}
+
 func refusedCode(err error) (string, error) {
 	if err == nil {
 		return "", nil

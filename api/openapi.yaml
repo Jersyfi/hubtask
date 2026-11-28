@@ -1759,7 +1759,9 @@ paths:
       description: >
         Every widget computed now: a VIEW or QUERY widget's rows exactly as POST /views/{viewId}:aggregate
         or POST /items:aggregate answers the caller, a GOALS widget's goals with their progress. A widget
-        the caller cannot run carries its error code, and the others still draw.
+        the caller cannot run carries its error code, and the others still draw; a GOALS widget carries
+        `module.off` where Goals is off at the dashboard's place. A dashboard is Insight's: with
+        Insight off at its place, `module.off`.
       responses:
         "200":
           description: The figures
@@ -1780,7 +1782,8 @@ paths:
       description: >
         Computes widgets and a filter as they are being edited, exactly as GET
         /dashboards/{dashboardId}/figures computes the saved ones, as the caller: the same checks as a
-        save, nothing stored. Only a dashboard the caller sees; its name and sharing stay as they are.
+        save, nothing stored, a GOALS widget carrying `module.off` where Goals is off at the dashboard's
+        place. Only a dashboard the caller sees; its name and sharing stay as they are.
       requestBody:
         required: true
         content:
