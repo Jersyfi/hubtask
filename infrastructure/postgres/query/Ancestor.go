@@ -51,12 +51,11 @@ func (b *builder) ancestorKey(ref view.LevelRef, known bool, readable []shared.I
 		b.write(`NULL::uuid`)
 		return
 	}
-	b.write(`CASE WHEN `, partHop, ` THEN (SELECT a.id FROM work_item p JOIN work_item a ON `,
-		`a.tenant_id = current_tenant_id() AND a.id = ANY(work_item_path_ids(p.path)) AND `)
+	b.write(`CASE WHEN `, partHop, ` THEN (SELECT a.id FROM work_item p CROSS JOIN LATERAL `, pathAncestors(`p`), ` AND `)
 	b.ancestorLevel(ref)
 	b.write(` WHERE p.tenant_id = current_tenant_id() AND p.id = wi.part_of_id AND p.collection_id = ANY(`)
 	b.param(identifiers(readable))
-	b.write(`::uuid[]) ORDER BY a.depth DESC LIMIT 1) ELSE (SELECT a.id FROM work_item a WHERE `)
+	b.write(`::uuid[]) ORDER BY a.depth DESC LIMIT 1) ELSE (SELECT a.id FROM `)
 	b.treeAncestor(ref)
 	b.write(` ORDER BY a.depth DESC LIMIT 1) END`)
 }
@@ -69,13 +68,12 @@ func (b *builder) withoutAncestor(ref view.LevelRef, known bool, readable []shar
 		b.unavailable(readable)
 		return
 	}
-	b.write(`(NOT EXISTS (SELECT 1 FROM work_item a WHERE `)
+	b.write(`(NOT EXISTS (SELECT 1 FROM `)
 	b.treeAncestor(ref)
 	b.write(`) AND (NOT (`, partHop, `) OR (EXISTS (SELECT 1 FROM work_item p WHERE `,
 		`p.tenant_id = current_tenant_id() AND p.id = wi.part_of_id AND p.collection_id = ANY(`)
 	b.param(identifiers(readable))
-	b.write(`::uuid[])) AND NOT EXISTS (SELECT 1 FROM work_item p JOIN work_item a ON `,
-		`a.tenant_id = current_tenant_id() AND a.id = ANY(work_item_path_ids(p.path)) AND `)
+	b.write(`::uuid[])) AND NOT EXISTS (SELECT 1 FROM work_item p CROSS JOIN LATERAL `, pathAncestors(`p`), ` AND `)
 	b.ancestorLevel(ref)
 	b.write(` WHERE p.tenant_id = current_tenant_id() AND p.id = wi.part_of_id))))`)
 }
@@ -88,10 +86,20 @@ func (b *builder) unavailable(readable []shared.ID) {
 	b.write(`::uuid[])))`)
 }
 
-// treeAncestor is an ancestor a on the entry's own path, the entry itself excluded.
+// treeAncestor is an ancestor a on the entry's own path, the entry itself excluded: the FROM
+// clause and its condition.
 func (b *builder) treeAncestor(ref view.LevelRef) {
-	b.write(`a.tenant_id = current_tenant_id() AND a.id = ANY(work_item_path_ids(wi.path)) AND a.id <> wi.id AND `)
+	b.write(pathAncestors(`wi`), ` WHERE a.id <> wi.id AND `)
 	b.ancestorLevel(ref)
+}
+
+// pathAncestors joins the entries a on the path of the entry of alias, itself included, each by
+// its key. Not `a.id = ANY(work_item_path_ids(path))`: under row-level security a function that is
+// not leakproof over another row's column is no index condition, so each entry asked read every
+// entry on the level (known-traps.md, "A function under row-level security").
+func pathAncestors(alias string) string {
+	return `unnest(work_item_path_ids(` + alias + `.path)) AS pa(id) JOIN work_item a ON ` +
+		`a.tenant_id = current_tenant_id() AND a.id = pa.id`
 }
 
 // ancestorLevel is a stands on ref, spelled as wi_by_level_idx keys it (known-traps.md: a CASE,

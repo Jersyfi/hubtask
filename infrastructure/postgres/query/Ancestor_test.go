@@ -28,18 +28,18 @@ func TestAnAncestorLeafComparesTheNearestAncestorOnTheLevel(t *testing.T) {
 		want   []string
 	}{
 		"EQ": {map[string]any{"field": "ancestor.epic", "op": "EQ", "value": id}, []string{
-			`(CASE WHEN wi.parent_id IS NULL AND wi.part_of_id IS NOT NULL THEN (SELECT a.id FROM work_item p JOIN work_item a ON a.tenant_id = current_tenant_id() AND a.id = ANY(work_item_path_ids(p.path)) AND a.type = $`,
+			`(CASE WHEN wi.parent_id IS NULL AND wi.part_of_id IS NOT NULL THEN (SELECT a.id FROM work_item p CROSS JOIN LATERAL unnest(work_item_path_ids(p.path)) AS pa(id) JOIN work_item a ON a.tenant_id = current_tenant_id() AND a.id = pa.id AND a.type = $`,
 			`p.id = wi.part_of_id AND p.collection_id = ANY($`,
-			`ORDER BY a.depth DESC LIMIT 1) ELSE (SELECT a.id FROM work_item a WHERE a.tenant_id = current_tenant_id() AND a.id = ANY(work_item_path_ids(wi.path)) AND a.id <> wi.id AND a.type = $`,
+			`ORDER BY a.depth DESC LIMIT 1) ELSE (SELECT a.id FROM unnest(work_item_path_ids(wi.path)) AS pa(id) JOIN work_item a ON a.tenant_id = current_tenant_id() AND a.id = pa.id WHERE a.id <> wi.id AND a.type = $`,
 			`ORDER BY a.depth DESC LIMIT 1) END) = $`, ancestorOnLevel,
 		}},
 		"IN": {map[string]any{"field": "ancestor.epic", "op": "IN", "value": []any{id}}, []string{
 			`LIMIT 1) END) = ANY($`,
 		}},
 		"IS_NULL": {map[string]any{"field": "ancestor.epic", "op": "IS_NULL"}, []string{
-			`(NOT EXISTS (SELECT 1 FROM work_item a WHERE a.tenant_id = current_tenant_id() AND a.id = ANY(work_item_path_ids(wi.path)) AND a.id <> wi.id AND a.type = $`,
+			`(NOT EXISTS (SELECT 1 FROM unnest(work_item_path_ids(wi.path)) AS pa(id) JOIN work_item a ON a.tenant_id = current_tenant_id() AND a.id = pa.id WHERE a.id <> wi.id AND a.type = $`,
 			`AND (NOT (wi.parent_id IS NULL AND wi.part_of_id IS NOT NULL) OR (EXISTS (SELECT 1 FROM work_item p WHERE p.tenant_id = current_tenant_id() AND p.id = wi.part_of_id AND p.collection_id = ANY($`,
-			`AND NOT EXISTS (SELECT 1 FROM work_item p JOIN work_item a ON`, ancestorOnLevel,
+			`AND NOT EXISTS (SELECT 1 FROM work_item p CROSS JOIN LATERAL unnest(work_item_path_ids(p.path)) AS pa(id) JOIN work_item a ON`, ancestorOnLevel,
 		}},
 	} {
 		t.Run(name, func(t *testing.T) {
@@ -102,11 +102,11 @@ func TestAGroupingByAncestorPagesItsHeads(t *testing.T) {
 		t.Fatalf("compilation failed: %v", err)
 	}
 	for _, want := range []string{
-		`AND h.id IN (SELECT CASE WHEN wi.parent_id IS NULL AND wi.part_of_id IS NOT NULL THEN (SELECT a.id FROM`,
+		`AND h.id IN (SELECT CASE WHEN wi.parent_id IS NULL AND wi.part_of_id IS NOT NULL THEN (SELECT a.id FROM work_item p CROSS JOIN LATERAL unnest(`,
 		`LIMIT 1) END) = k.g ORDER BY `,
 		`::bigint, NULL::uuid FROM (SELECT wi.id FROM work_item wi WHERE `,
 		` AND (wi.parent_id IS NULL AND wi.part_of_id IS NOT NULL AND NOT EXISTS (SELECT 1 FROM work_item p WHERE`,
-		` AND (NOT EXISTS (SELECT 1 FROM work_item a WHERE`,
+		` AND (NOT EXISTS (SELECT 1 FROM unnest(work_item_path_ids(wi.path)) AS pa(id) JOIN work_item a ON`,
 		`, group_position, group_key FROM (SELECT `,
 		`c.g::text AS group_key`,
 	} {
