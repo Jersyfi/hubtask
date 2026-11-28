@@ -65,6 +65,7 @@ test('a name is the code its own screen draws it with', () => {
   assert.equal(labelCode('sign_in.min_length'), 'app.instance.setting.sign_in.min_length');
   assert.equal(labelCode('structure.views'), 'app.structure.setting.views');
   assert.equal(labelCode('module.service_desk'), 'app.modules.name_service_desk');
+  assert.equal(labelCode('module.workflows.approvals'), 'app.products.workflows.approvals');
   assert.equal(labelCode('notifications.request_reply'), 'app.profile.category_REQUEST_REPLY');
 });
 

@@ -34,7 +34,6 @@ const OWN_CODES: Readonly<Record<string, string>> = {
   'servicedesk.public_forms': 'app.admin.public_forms',
   'time.locked_through': 'app.time_settings.locked_through',
   'time.visibility': 'app.time_settings.visibility',
-  'module.workflows.own_levels': 'app.products.workflows.own_levels',
 };
 
 /** The message code of a setting's name, from the codes its own screen already draws it with. */
@@ -43,7 +42,7 @@ export function labelCode(key: string): string {
   if (own) return own;
   const area = areaOf(key);
   if (area === 'structure') return `app.structure.setting.${nameOf(key)}`;
-  if (area === 'module') return `app.modules.name_${nameOf(key)}`;
+  if (area === 'module') return nameOf(key).includes('.') ? `app.products.${nameOf(key)}` : `app.modules.name_${nameOf(key)}`;
   if (area === 'notifications') return `app.profile.category_${nameOf(key).toUpperCase()}`;
   return `app.instance.setting.${key}`;
 }

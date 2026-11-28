@@ -32,6 +32,12 @@ type Option struct {
 	Standard bool
 	// Collection marks an option a collection may leave out; the others are chosen per hub.
 	Collection bool
+	// Needs is what the option cannot be in use without: another option, or a product (a reference
+	// with no option).
+	Needs []OptionRef
+	// FlagKey is the existing flag that is the option, true or false at its levels; such an option
+	// is never in a standard set, and its catalogue entry is the flag's own.
+	FlagKey setting.Key
 }
 
 // The values of an option at the installation, a plan and the workspace; a hub and a collection
@@ -54,6 +60,17 @@ var options = []Option{
 // Options is every option of the catalogue.
 func Options() []Option { return slices.Clone(options) }
 
+// Options answers the module's options, in the catalogue's order.
+func (k Key) Options() []Option {
+	var out []Option
+	for _, option := range options {
+		if option.Module == k {
+			out = append(out, option)
+		}
+	}
+	return out
+}
+
 // LookupOption answers the option a reference names.
 func LookupOption(ref OptionRef) (Option, bool) {
 	for _, option := range options {
@@ -67,10 +84,16 @@ func LookupOption(ref OptionRef) (Option, bool) {
 // Ref is the option's reference.
 func (o Option) Ref() OptionRef { return OptionRef{Module: o.Module, Option: o.Key} }
 
-// SettingKey is the option's catalogue key: `module.workflows.own_levels`.
+// SettingKey is the option's catalogue key: `module.workflows.own_levels`, or a flag's own key.
 func (o Option) SettingKey() setting.Key {
+	if o.IsFlag() {
+		return o.FlagKey
+	}
 	return setting.Key(string(o.Module.SettingKey()) + "." + o.Key)
 }
+
+// IsFlag reports whether the option is an existing flag, its entry the flag's own.
+func (o Option) IsFlag() bool { return o.FlagKey != "" }
 
 // Definition is the option's catalogue entry. ON, AVAILABLE and OFF at the installation, a plan and
 // the workspace, loosest first; a hub and, for an option marked Collection, a collection only
@@ -101,19 +124,71 @@ func (o Option) Definition() setting.Definition {
 	}
 }
 
-// OptionDefinitions is every option's entry, in the catalogue's order.
+// OptionDefinitions is the entry of every option that is not a flag, in the catalogue's order; a
+// flag's entry is defined beside what it switches.
 func OptionDefinitions() []setting.Definition {
 	out := make([]setting.Definition, 0, len(options))
 	for _, option := range options {
-		out = append(out, option.Definition())
+		if !option.IsFlag() {
+			out = append(out, option.Definition())
+		}
 	}
 	return out
 }
 
-// The refusals of an option out of use.
+// The refusals of an option out of use, and of a write no option takes.
 const (
-	OptionOffCode = "module.option_off"
+	OptionOffCode          = "module.option_off"
+	OptionUnknownCode      = "module.option_unknown"
+	OptionValueInvalidCode = "module.option_value_invalid"
+	OptionHubOnlyCode      = "module.option_hub_only"
+	OptionNotInHubCode     = "module.option_not_in_hub"
 )
+
+// CheckOptionWrite refuses a value a place may not store for an option (contract §7.2): a hub and
+// a collection store only ON and OFF, a flag only its own true or false (written as ON or OFF), a
+// collection only an option marked Collection, and ON only where the hub has the option in use.
+func CheckOptionWrite(option Option, level setting.Level, value string, inUseAtHub bool) error {
+	invalid := shared.ErrValidation.WithDetail(OptionValueInvalidCode).
+		WithFields(shared.FieldError{Path: "/value", Code: OptionValueInvalidCode})
+	switch value {
+	case ValueOn, ValueOff:
+	case ValueAvailable:
+		if option.IsFlag() || level == setting.LevelHub || level == setting.LevelCollection {
+			return invalid
+		}
+	default:
+		return invalid
+	}
+	if level != setting.LevelCollection {
+		return nil
+	}
+	if !option.Collection {
+		return shared.ErrValidation.WithDetail(OptionHubOnlyCode).
+			WithFields(shared.FieldError{Path: "/collection_id", Code: OptionHubOnlyCode})
+	}
+	if value == ValueOn && !inUseAtHub {
+		return shared.ErrConflict.WithDetail(OptionNotInHubCode).
+			WithParams(map[string]string{"module": string(option.Module), "option": option.Key})
+	}
+	return nil
+}
+
+// UnmetOption answers the first option of the catalogue in use whose need is not: an option it needs out of use,
+// or a product it needs off. A switch may not leave that behind (`module.needed`).
+func UnmetOption(catalogue []Option, on Set, inUse func(OptionRef) bool) (option, needed OptionRef, unmet bool) {
+	for _, candidate := range catalogue {
+		if !on.Has(candidate.Module) || !inUse(candidate.Ref()) {
+			continue
+		}
+		for _, need := range candidate.Needs {
+			if need.Option == "" && !on.Has(need.Module) || need.Option != "" && !inUse(need) {
+				return candidate.Ref(), need, true
+			}
+		}
+	}
+	return OptionRef{}, OptionRef{}, false
+}
 
 // OptionState is an option as a place resolves it.
 type OptionState struct {
@@ -149,6 +224,9 @@ func ResolveOption(option Option, productOn bool, layers ...setting.Layer) Optio
 	if !productOn {
 		off.Code = OffCode
 		return off
+	}
+	if option.IsFlag() {
+		return resolveFlag(option, layers)
 	}
 	key := option.SettingKey()
 	value := func(layer setting.Layer) (string, setting.Hold, bool) {
@@ -202,6 +280,27 @@ func ResolveOption(option Option, productOn bool, layers ...setting.Layer) Optio
 	}
 	if !inUse {
 		return off
+	}
+	return OptionState{Option: option, InUse: true}
+}
+
+// resolveFlag answers a flag option: the nearest layer that stores it decides, unless a layer above
+// the hubs locks it; false where none stores it. Its product is on.
+func resolveFlag(option Option, layers []setting.Layer) OptionState {
+	inUse := false
+	for _, layer := range layers {
+		entry, held := layer.Entries[option.FlagKey]
+		stored, isBool := entry.Value.(bool)
+		if !held || !isBool {
+			continue
+		}
+		inUse = stored
+		if entry.Hold == setting.HoldLock && layer.Level != setting.LevelHub && layer.Level != setting.LevelCollection {
+			break
+		}
+	}
+	if !inUse {
+		return OptionState{Option: option, Code: OptionOffCode}
 	}
 	return OptionState{Option: option, InUse: true}
 }
