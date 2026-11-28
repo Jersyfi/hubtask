@@ -260,3 +260,56 @@ func TestCountOptionReachCountsOnlyTheCallersOwnReleases(t *testing.T) {
 		t.Errorf("B, naming A's hub, counts %v, want nothing", got)
 	}
 }
+
+// baselineIn takes a baseline of the plan, a hub or a collection.
+func baselineIn(ctx context.Context, t *testing.T, tenant, plan shared.ID) {
+	t.Helper()
+	if err := write(ctx, t, tenant, func(ctx context.Context) error {
+		_, err := postgres.NewPlanningRepository().Baselines().Take(ctx, planning.Baseline{
+			ID: freshID(t), TenantID: tenant, PlanID: plan, Name: "Agreed", TakenAt: time.Now().UTC(),
+		}, 20)
+		return err
+	}); err != nil {
+		t.Fatalf("taking a baseline: %v", err)
+	}
+}
+
+func countBaselinesReach(ctx context.Context, t *testing.T, tenant, hub shared.ID) map[string]int {
+	t.Helper()
+	var counts map[string]int
+	if err := read(ctx, t, tenant, func(ctx context.Context) error {
+		var err error
+		counts, err = postgres.OptionReachRepository{}.CountOptionReach(ctx, module.Baselines, hub, "")
+		return err
+	}); err != nil {
+		t.Fatalf("counting what baselines hold: %v", err)
+	}
+	return counts
+}
+
+// CountOptionReach for Baselines and tolerances (UC-WRK-50 check 8), with its cross-tenant
+// negative test (gate SG-3): at the workspace every baseline; at a hub those of the hub's plan and
+// of its collections'; B's never, and B, naming A's hub, counts nothing.
+func TestCountOptionReachCountsOnlyTheCallersOwnBaselines(t *testing.T) {
+	ctx := context.Background()
+	seedContainerTenants(ctx, t)
+	tenant, author := seedOwnTenant(ctx, t)
+
+	first, firstList := hubWithCollection(ctx, t, tenant, author)
+	second, _ := hubWithCollection(ctx, t, tenant, author)
+	baselineIn(ctx, t, tenant, first)
+	baselineIn(ctx, t, tenant, firstList)
+	baselineIn(ctx, t, tenant, second)
+	foreignHub, _ := hubWithCollection(ctx, t, tenantB, authorB)
+	baselineIn(ctx, t, tenantB, foreignHub)
+
+	if got, want := countBaselinesReach(ctx, t, tenant, ""), map[string]int{"baselines": 3}; !maps.Equal(got, want) {
+		t.Errorf("the workspace counts %v, want %v", got, want)
+	}
+	if got, want := countBaselinesReach(ctx, t, tenant, first), map[string]int{"baselines": 2}; !maps.Equal(got, want) {
+		t.Errorf("the hub counts %v, want %v", got, want)
+	}
+	if got, want := countBaselinesReach(ctx, t, tenantB, first), map[string]int{"baselines": 0}; !maps.Equal(got, want) {
+		t.Errorf("B, naming A's hub, counts %v, want nothing", got)
+	}
+}

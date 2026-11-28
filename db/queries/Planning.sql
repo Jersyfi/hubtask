@@ -95,3 +95,12 @@ WHERE tenant_id = current_tenant_id() AND id = sqlc.arg('id')::uuid AND exceptio
 
 -- name: DeletePlanBaseline :execrows
 DELETE FROM plan_baseline WHERE tenant_id = current_tenant_id() AND id = sqlc.arg('id')::uuid;
+
+-- name: CountBaselinesReach :one
+-- What leaving Baselines and tolerances out hides at the workspace, or at one hub: the baselines
+-- of its plans, the hub's own and its collections'. A tolerance is a setting and is not counted.
+SELECT count(*)::int AS baselines FROM plan_baseline b
+WHERE b.tenant_id = current_tenant_id()
+  AND (sqlc.narg('hub_id')::uuid IS NULL OR b.plan_id = sqlc.narg('hub_id')::uuid OR b.plan_id IN (
+    SELECT c.id FROM container c
+    WHERE c.tenant_id = current_tenant_id() AND c.parent_id = sqlc.narg('hub_id')::uuid));

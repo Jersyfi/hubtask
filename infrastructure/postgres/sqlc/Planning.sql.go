@@ -38,6 +38,23 @@ func (q *Queries) CopyPlanIntoBaseline(ctx context.Context, arg CopyPlanIntoBase
 	return result.RowsAffected(), nil
 }
 
+const countBaselinesReach = `-- name: CountBaselinesReach :one
+SELECT count(*)::int AS baselines FROM plan_baseline b
+WHERE b.tenant_id = current_tenant_id()
+  AND ($1::uuid IS NULL OR b.plan_id = $1::uuid OR b.plan_id IN (
+    SELECT c.id FROM container c
+    WHERE c.tenant_id = current_tenant_id() AND c.parent_id = $1::uuid))
+`
+
+// What leaving Baselines and tolerances out hides at the workspace, or at one hub: the baselines
+// of its plans, the hub's own and its collections'. A tolerance is a setting and is not counted.
+func (q *Queries) CountBaselinesReach(ctx context.Context, hubID pgtype.UUID) (int32, error) {
+	row := q.db.QueryRow(ctx, countBaselinesReach, hubID)
+	var baselines int32
+	err := row.Scan(&baselines)
+	return baselines, err
+}
+
 const countPlanBaselines = `-- name: CountPlanBaselines :one
 SELECT count(*)::int AS baselines
 FROM plan_baseline
