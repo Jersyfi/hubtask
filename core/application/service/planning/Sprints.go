@@ -1363,6 +1363,40 @@ func (h ReadSprintBacklog) Execute(ctx context.Context, actor appshared.ActorCon
 	return out, nil
 }
 
+// groups answers the backlog's groups in its order, each parent's with its head and progress read
+// in one batch; UNAVAILABLE has no head (application.md §2.5, §2.6).
+func (h ReadSprintBacklog) groups(ctx context.Context, actor appshared.ActorContext, backlog []BacklogEntry) ([]usecase.Output, error) {
+	var keys []string
+	var parents []shared.ID
+	for _, b := range backlog {
+		if b.Group == "" || slices.Contains(keys, b.Group) {
+			continue
+		}
+		keys = append(keys, b.Group)
+		if b.Group != unavailableGroup {
+			parents = append(parents, shared.MustParseID(b.Group))
+		}
+	}
+	heads := map[shared.ID]usecase.Output{}
+	if h.Planner.Heads != nil && len(parents) > 0 {
+		var err error
+		if heads, err = h.Planner.Heads.Heads(ctx, actor, parents); err != nil {
+			return nil, err
+		}
+	}
+	groups := make([]usecase.Output, 0, len(keys))
+	for _, key := range keys {
+		group := usecase.Output{"key": key}
+		if key != unavailableGroup {
+			if head, ok := heads[shared.MustParseID(key)]; ok {
+				group["head"] = head
+			}
+		}
+		groups = append(groups, group)
+	}
+	return groups, nil
+}
+
 // byParent orders the board level's entries by their parent, the parents in the collection's order
 // and the entries in theirs; a parent the reader cannot read, or one outside the read, is the one
 // UNAVAILABLE group, and the entries without a parent come last (application.md §2.6).
@@ -1401,7 +1435,8 @@ func (h ReadSprintBacklog) Descriptor() usecase.Descriptor {
 		Name: ReadSprintBacklogName, Permission: service.PermissionRead,
 		Summary: "Reads a collection's backlog for planning a sprint: its open entries the caller may see that no " +
 			"planned or running sprint holds, at most 500, each with its estimate - the board's level grouped by parent " +
-			"(group: the parent, UNAVAILABLE, or null last), else the top level in the collection's order.",
+			"(group: the parent, UNAVAILABLE, or null last; groups: each parent's head with its progress), else the top level " +
+			"in the collection's order.",
 		SideEffects: "None. Reads only.",
 		TokenScope:  itemsRead, ReadOnly: true,
 		Input: []usecase.Field{
@@ -1425,7 +1460,11 @@ func (h ReadSprintBacklog) Descriptor() usecase.Descriptor {
 				}
 				data = append(data, usecase.Output{"item_id": b.ID.String(), "title": b.Title, "estimate": EstimateOutput(b.Estimate, b.Has), "group": group})
 			}
-			return usecase.Output{"data": data}, nil
+			groups, err := h.groups(ctx, actor, backlog)
+			if err != nil {
+				return nil, err
+			}
+			return usecase.Output{"data": data, "groups": groups}, nil
 		}),
 	}, sprintTarget)
 }

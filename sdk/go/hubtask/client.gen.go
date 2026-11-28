@@ -24150,8 +24150,11 @@ type PortfolioRoadmap struct {
 				Finish       openapi_types.Date `json:"finish"`
 				ItemId       openapi_types.UUID `json:"item_id"`
 				Milestone    bool               `json:"milestone"`
-				Start        openapi_types.Date `json:"start"`
-				Title        string             `json:"title"`
+
+				// Progress How many of the entry's children and parts are done, counted as the caller may read them; absent where it is not answered.
+				Progress *EntryProgress     `json:"progress,omitempty"`
+				Start    openapi_types.Date `json:"start"`
+				Title    string             `json:"title"`
 			} `json:"bars"`
 			ContainerId openapi_types.UUID  `json:"container_id"`
 			EndOn       *openapi_types.Date `json:"end_on"`
@@ -26660,6 +26663,15 @@ type SprintBacklog struct {
 		ItemId openapi_types.UUID `json:"item_id"`
 		Title  string             `json:"title"`
 	} `json:"data"`
+
+	// Groups The backlog's groups in its order, on the board's level only: each parent the entries are grouped under with its head and the head's progress as the caller may read it, then UNAVAILABLE without a head. The entries without a parent form no group.
+	Groups *[]struct {
+		// Head An entry's parent in another place, as the reader may see it. A parent that is not there or out of reach reads alike: `available: false` and nothing else.
+		Head *EntryParentRef `json:"head,omitempty"`
+
+		// Key The parent's id, or UNAVAILABLE.
+		Key string `json:"key"`
+	} `json:"groups,omitempty"`
 }
 
 // SprintClosure defines model for SprintClosure.

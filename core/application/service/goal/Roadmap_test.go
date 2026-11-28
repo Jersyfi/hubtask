@@ -73,6 +73,55 @@ func TestARoadmapDrawsTheEntriesOfAChosenLevel(t *testing.T) {
 	}
 }
 
+// headsRead answers the group heads PartsReading would: each readable id with its progress, and
+// counts the calls.
+type headsRead struct {
+	asked [][]shared.ID
+	hide  map[shared.ID]bool
+}
+
+func (h *headsRead) Heads(_ context.Context, _ appshared.ActorContext, ids []shared.ID) (map[shared.ID]usecase.Output, error) {
+	h.asked = append(h.asked, slices.Clone(ids))
+	out := map[shared.ID]usecase.Output{}
+	for _, id := range ids {
+		if h.hide[id] {
+			continue
+		}
+		out[id] = usecase.Output{"id": id.String(), "available": true, "progress": map[string]any{"done": 1, "total": 2}}
+	}
+	return out, nil
+}
+
+// application.md §2.5: each bar is an entry and answers its progress, read for every project's bars
+// in one batch for the reader; a bar whose entry the batch does not answer has none.
+func TestARoadmapsBarsCarryTheirProgress(t *testing.T) {
+	s, _, _, _ := newSteward(t)
+	s.Schedules = plans{}
+	heads := &headsRead{hide: map[shared.ID]bool{entryS: true}}
+	s.Heads = heads
+	created := ok(t, CreatePortfolio{s}.Descriptor(), ana, usecase.Input{
+		"name": "Programme", "items": []any{
+			map[string]any{"container_id": listA.String()},
+			map[string]any{"container_id": listS.String()},
+		},
+	})
+	road := ok(t, ReadPortfolioRoadmap{s}.Descriptor(), ana, usecase.Input{"portfolio_id": created.String("id")})
+	if len(heads.asked) != 1 || !slices.Equal(heads.asked[0], []shared.ID{entry1, entryS}) {
+		t.Fatalf("progress asked %v, want every bar in one batch", heads.asked)
+	}
+	var progress []any
+	for _, lane := range road["lanes"].([]usecase.Output) {
+		for _, project := range lane["projects"].([]usecase.Output) {
+			for _, bar := range project["bars"].([]usecase.Output) {
+				progress = append(progress, bar["progress"])
+			}
+		}
+	}
+	if len(progress) != 2 || progress[0] == nil || progress[1] != nil {
+		t.Errorf("progress %v, want the epic's and none for the bar not answered", progress)
+	}
+}
+
 // UC-GOL-03 checks 10-12 (planning.md §2): a lane per hub, a bar per top-level entry, a reader
 // sees only the projects and the lanes they may read, and nothing is written.
 func TestARoadmapDrawsALanePerHubAndABarPerTopLevelEntry(t *testing.T) {

@@ -119,6 +119,9 @@ type Steward struct {
 	// Schedules is the planning module's ReadPlanSchedule, run as the reader for a roadmap's bars;
 	// nil draws lanes without bars.
 	Schedules usecase.Handler
+	// Heads answers each bar's entry with its progress as the reader may count it (application.md
+	// §2.5), one batch per roadmap; nil draws the bars without.
+	Heads EntryHeads
 	// Public is a portfolio roadmap's public link (UC-GOL-03 check 15); its nil Links offers none.
 	Public RoadmapLinking
 	// Jobs schedules a dashboard digest's mail; nil schedules none.

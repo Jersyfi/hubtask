@@ -2242,7 +2242,7 @@ func run() error {
 		LinkTypes: linkTypeRegistry.Types, Links: entryLinks, References: entryLinks, Workflows: workflows,
 		Calendars: servicedeskservice.WithInstallation{Calendars: serviceDeskStore.Calendars(), Installation: installationCalendars},
 		Templates: configservice.TakenTemplates{Store: postgres.NewConfigRepository()},
-		Catalogue: planMoves, Authorizer: authorizer, Reader: authorizer, Boards: boards,
+		Catalogue: planMoves, Authorizer: authorizer, Reader: authorizer, Boards: boards, Heads: partsReading,
 		Audit: auditSink, UnitOfWork: unitOfWork, Clock: clockadapter.System{}, IDs: ids, Text: forms,
 		Changes: changes, HLC: hybrid,
 		Exceptions: notification.RecordPlanException{
@@ -2300,6 +2300,7 @@ func run() error {
 		}.Descriptor().Handler,
 		Budgets:    timeservice.ReadBudget{Keeper: keeper}.Descriptor().Handler,
 		Schedules:  planningservice.ReadPlanSchedule{Planner: planner}.Descriptor().Handler,
+		Heads:      partsReading,
 		Authorizer: authorizer, Reader: authorizer, Audit: auditSink, UnitOfWork: unitOfWork,
 		Clock: clockadapter.System{}, IDs: ids, Text: forms, Jobs: jobs, Changes: changes, HLC: hybrid,
 		// A dashboard shared with groups reaches their members only.

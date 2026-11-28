@@ -101,6 +101,13 @@ type BoardLevels interface {
 	Level(ctx context.Context, collectionID shared.ID) (string, error)
 }
 
+// GroupHeads answers the heads of a read's groups as the reader may see them, each with its
+// progress (application.md §2.5): one batch for the ids, an id out of reach absent. The work
+// module's PartsReading answers it.
+type GroupHeads interface {
+	Heads(ctx context.Context, actor appshared.ActorContext, ids []shared.ID) (map[shared.ID]usecase.Output, error)
+}
+
 type Planner struct {
 	Plans     planrepo.Plans
 	Baselines planrepo.Baselines
@@ -126,7 +133,9 @@ type Planner struct {
 	// before its first one; nil names none, and only a planned sprint says so.
 	Templates TemplatesTaken
 	// Boards answers a collection's board level as stored; nil offers the backlog's top level.
-	Boards     BoardLevels
+	Boards BoardLevels
+	// Heads answers the backlog's group heads with their progress; nil answers the groups without.
+	Heads      GroupHeads
 	Catalogue  Catalogue
 	Authorizer Authorizer
 	Reader     Reader

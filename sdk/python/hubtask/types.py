@@ -2322,6 +2322,7 @@ class SprintClosure(TypedDict, total=False):
 
 class SprintBacklog(TypedDict, total=False):
     data: Required[list[dict[str, Any]]]
+    groups: list[dict[str, Any]]
 
 class Velocity(TypedDict, total=False):
     unit: Required[Literal["POINTS", "HOURS"]]

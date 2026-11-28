@@ -78,12 +78,7 @@ func (s Steward) roadmap(ctx context.Context, actor appshared.ActorContext, id s
 	if err != nil {
 		return nil, err
 	}
-	type lane struct {
-		hub      shared.ID
-		name     string
-		projects []usecase.Output
-	}
-	lanes := map[shared.ID]*lane{}
+	lanes := map[shared.ID]*roadmapLane{}
 	var order []shared.ID
 	var first, last string
 	widen := func(start, finish any) {
@@ -111,7 +106,7 @@ func (s Steward) roadmap(ctx context.Context, actor appshared.ActorContext, id s
 			} else if h, ok := names[hub]; ok {
 				name = h.Name
 			}
-			l = &lane{hub: hub, name: name}
+			l = &roadmapLane{hub: hub, name: name}
 			lanes[hub] = l
 			order = append(order, hub)
 		}
@@ -128,6 +123,9 @@ func (s Steward) roadmap(ctx context.Context, actor appshared.ActorContext, id s
 			"start_on": dayText(item.StartOn), "end_on": dayText(item.EndOn), "status": string(item.Status),
 			"finish": finish, "bars": bars,
 		})
+	}
+	if err := s.progressOfBars(ctx, actor, lanes, order); err != nil {
+		return nil, err
 	}
 	out := make([]usecase.Output, 0, len(order))
 	for _, hub := range order {
@@ -178,6 +176,53 @@ func (s Steward) bars(ctx context.Context, actor appshared.ActorContext, project
 		return a < b
 	})
 	return bars, plan["finish"], nil
+}
+
+// roadmapLane is a hub's row of the roadmap: its projects in the portfolio's order.
+type roadmapLane struct {
+	hub      shared.ID
+	name     string
+	projects []usecase.Output
+}
+
+// EntryHeads answers entries as the reader may see them, each with its progress, in one batch; an
+// entry out of reach is absent. The work module's PartsReading answers it.
+type EntryHeads interface {
+	Heads(ctx context.Context, actor appshared.ActorContext, ids []shared.ID) (map[shared.ID]usecase.Output, error)
+}
+
+// progressOfBars gives every bar of the roadmap its entry's progress, read once for all of them.
+func (s Steward) progressOfBars(ctx context.Context, actor appshared.ActorContext, lanes map[shared.ID]*roadmapLane, order []shared.ID) error {
+	if s.Heads == nil {
+		return nil
+	}
+	var bars []usecase.Output
+	var ids []shared.ID
+	for _, hub := range order {
+		for _, project := range lanes[hub].projects {
+			drawn, _ := project["bars"].([]usecase.Output)
+			for _, bar := range drawn {
+				id, err := shared.ParseID(bar.String("item_id"))
+				if err != nil {
+					continue
+				}
+				bars, ids = append(bars, bar), append(ids, id)
+			}
+		}
+	}
+	if len(ids) == 0 {
+		return nil
+	}
+	heads, err := s.Heads.Heads(ctx, actor, ids)
+	if err != nil {
+		return err
+	}
+	for i, bar := range bars {
+		if head, ok := heads[ids[i]]; ok && head["progress"] != nil {
+			bar["progress"] = head["progress"]
+		}
+	}
+	return nil
 }
 
 func textOrNil(s string) any {

@@ -50223,6 +50223,10 @@
                             },
                             "critical": {
                               "type": "boolean"
+                            },
+                            "progress": {
+                              "$ref": "#/components/schemas/EntryProgress",
+                              "description": "How many of the entry's children and parts are done, counted as the caller may read them; absent where it is not answered."
                             }
                           }
                         }
@@ -51881,6 +51885,25 @@
                     "null"
                   ],
                   "description": "The parent the entry is grouped under, UNAVAILABLE, or null for none."
+                }
+              }
+            }
+          },
+          "groups": {
+            "type": "array",
+            "description": "The backlog's groups in its order, on the board's level only: each parent the entries are grouped under with its head and the head's progress as the caller may read it, then UNAVAILABLE without a head. The entries without a parent form no group.\n",
+            "items": {
+              "type": "object",
+              "required": [
+                "key"
+              ],
+              "properties": {
+                "key": {
+                  "type": "string",
+                  "description": "The parent's id, or UNAVAILABLE."
+                },
+                "head": {
+                  "$ref": "#/components/schemas/EntryParentRef"
                 }
               }
             }

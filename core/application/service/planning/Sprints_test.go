@@ -13,6 +13,7 @@ import (
 
 	planrepo "github.com/Jersyfi/hubtask/core/application/repository/planning"
 	workrepo "github.com/Jersyfi/hubtask/core/application/repository/work"
+	appshared "github.com/Jersyfi/hubtask/core/application/shared"
 	"github.com/Jersyfi/hubtask/core/application/usecase"
 	domain "github.com/Jersyfi/hubtask/core/domain/model/planning"
 	"github.com/Jersyfi/hubtask/core/domain/model/shared"
@@ -465,6 +466,70 @@ func TestTheBacklogOffersTheBoardsLevelGroupedByParent(t *testing.T) {
 	}
 	if data[len(data)-1]["group"] != nil {
 		t.Errorf("an entry without a parent answered group %v, want null", data[len(data)-1]["group"])
+	}
+}
+
+// headsRead answers the group heads PartsReading would: each readable id with its progress, and
+// counts the calls.
+type headsRead struct {
+	asked [][]shared.ID
+	hide  map[shared.ID]bool
+}
+
+func (h *headsRead) Heads(_ context.Context, _ appshared.ActorContext, ids []shared.ID) (map[shared.ID]usecase.Output, error) {
+	h.asked = append(h.asked, slices.Clone(ids))
+	out := map[shared.ID]usecase.Output{}
+	for _, id := range ids {
+		if h.hide[id] {
+			continue
+		}
+		out[id] = usecase.Output{"id": id.String(), "available": true, "progress": map[string]any{"done": 1, "total": 2}}
+	}
+	return out, nil
+}
+
+// application.md §2.5: the backlog's groups come with their heads and each head's progress, read
+// in one batch for the reader; the UNAVAILABLE group has no head, and the entries without a parent
+// no group.
+func TestTheBacklogsGroupsCarryTheirHeadsWithProgress(t *testing.T) {
+	f, _ := sprintFixture()
+	f.planner.Boards = boardOn("story")
+	heads := &headsRead{}
+	f.planner.Heads = heads
+	id := func(n int) shared.ID { return shared.MustParseID(fmt.Sprintf("01936f2a-7c1e-7000-8000-%012d", 320+n)) }
+	epicA, epicB, storyA, storyB, storyHidden, storyLoose := id(1), id(2), id(3), id(4), id(5), id(6)
+	story := func(entry, parent shared.ID) planrepo.PlanEntry {
+		return planrepo.PlanEntry{ID: entry, ParentID: parent, CollectionID: collection, HubID: hubID, Title: "Story",
+			Type: work.ItemTask, Level: "story"}
+	}
+	f.plans.entries = []planrepo.PlanEntry{
+		{ID: epicA, CollectionID: collection, HubID: hubID, Title: "Epic A", Type: work.ItemTask, Level: "epic"},
+		{ID: epicB, CollectionID: collection, HubID: hubID, Title: "Epic B", Type: work.ItemTask, Level: "epic"},
+		{ID: secret, CollectionID: collection, HubID: hubID, Title: "Secret", Type: work.ItemTask, Level: "epic"},
+		story(storyB, epicB), story(storyA, epicA), story(storyHidden, secret), story(storyLoose, ""),
+	}
+	out, err := ReadSprintBacklog{Planner: f.planner}.Descriptor().Handler.Invoke(context.Background(), actor(),
+		usecase.Input{"collection_id": collection.String()})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(heads.asked) != 1 || !slices.Equal(heads.asked[0], []shared.ID{epicA, epicB}) {
+		t.Fatalf("heads asked %v, want the two readable parents in one batch", heads.asked)
+	}
+	groups, _ := out["groups"].([]usecase.Output)
+	var keys []string
+	for _, g := range groups {
+		keys = append(keys, g["key"].(string))
+	}
+	if !slices.Equal(keys, []string{epicA.String(), epicB.String(), "UNAVAILABLE"}) {
+		t.Fatalf("groups %v, want both epics and UNAVAILABLE, none for the entries without a parent", keys)
+	}
+	head, _ := groups[0]["head"].(usecase.Output)
+	if head["id"] != epicA.String() || head["progress"] == nil {
+		t.Errorf("epic A's head %v, want it with its progress", groups[0]["head"])
+	}
+	if groups[2]["head"] != nil {
+		t.Errorf("the UNAVAILABLE group answered the head %v", groups[2]["head"])
 	}
 }
 
