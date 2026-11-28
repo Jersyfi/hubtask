@@ -10,10 +10,14 @@ import (
 	"errors"
 	"testing"
 
+	servicedeskservice "github.com/Jersyfi/hubtask/core/application/service/servicedesk"
 	settingservice "github.com/Jersyfi/hubtask/core/application/service/setting"
 	appshared "github.com/Jersyfi/hubtask/core/application/shared"
 	"github.com/Jersyfi/hubtask/core/application/usecase"
 	"github.com/Jersyfi/hubtask/core/domain/model/shared"
+	"github.com/Jersyfi/hubtask/core/domain/model/work"
+	"github.com/Jersyfi/hubtask/core/port/text"
+	"github.com/Jersyfi/hubtask/infrastructure/postgres"
 )
 
 // approvalsAt answers whether Approvals is in use at a hub or a collection, read through the
@@ -98,5 +102,64 @@ func TestACollectionLeavesOutAnOptionItsHubUses(t *testing.T) {
 	}
 	if !approvalsAt(ctx, t, registry, actor, atCollection()) {
 		t.Error("another workspace's write reached the collection")
+	}
+}
+
+// UC-WRK-50 check 16 through the registry against PostgreSQL: with the desk on, a collection
+// leaves out Types and forms while none of its types reaches the portal, and may not once one
+// does (module.needed). Another workspace's portal type changes nothing here.
+func TestACollectionLeavesOutTypesAndFormsUntilATypeReachesThePortal(t *testing.T) {
+	ctx := context.Background()
+	registry := optionsRegistry(t, func(modules *settingservice.Modules) {
+		modules.PortalTypes = servicedeskservice.PortalOffer{EntryTypes: postgres.NewEntryTypeRepository()}
+	})
+	deskWith := func() (shared.ID, func(string) error) {
+		tenant, author := seedOwnTenant(ctx, t)
+		actor := withScopes(appshared.ActorContext{Kind: appshared.ActorUser, TenantID: tenant, AccountID: author})
+		invokeOption(ctx, t, registry, actor, settingservice.SetModuleName, usecase.Input{"module": "WORKFLOWS", "switch": "ON"})
+		invokeOption(ctx, t, registry, actor, settingservice.SetModuleName, usecase.Input{"module": "SERVICE_DESK", "switch": "ON"})
+		_, collection := hubWithCollection(ctx, t, tenant, author)
+		leave := func(value string) error {
+			_, err := registry.Invoke(ctx, settingservice.SetModuleOptionName, actor, usecase.Input{
+				"module": "WORKFLOWS", "option": "types_forms", "value": value, "collection_id": collection.String(),
+			})
+			return err
+		}
+		return tenant, leave
+	}
+	tenant, leave := deskWith()
+	if err := leave("OFF"); err != nil {
+		t.Fatalf("leaving Types and forms out where no type reaches the portal: %v", err)
+	}
+	if err := leave(settingservice.OptionInherit); err != nil {
+		t.Fatalf("leaving Types and forms to the hub: %v", err)
+	}
+
+	incident, err := work.NewEntryType(work.NewEntryTypeInput{
+		ID: freshID(t), TenantID: tenant, Key: "incident", Level: work.ItemTask, Name: "Incident",
+		Icon: "bug", ColorToken: "red", Behaviours: work.EntryBehaviours{Completable: true},
+		Now: created, Text: text.Composing{},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	form, err := work.NewForm(work.Form{Channels: []work.FormChannelRule{{Channel: work.ChannelPortal}}}, text.Composing{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	incident, _ = incident.WithForm(form, created)
+	if err := write(ctx, t, tenant, func(ctx context.Context) error {
+		return postgres.NewEntryTypeRepository().Insert(ctx, incident)
+	}); err != nil {
+		t.Fatalf("storing a type the portal offers: %v", err)
+	}
+	var refusal *shared.Error
+	if err := leave("OFF"); !errors.As(err, &refusal) || refusal.DetailCode != "module.needed" {
+		t.Errorf("leaving Types and forms out where a type reaches the portal: %v, want module.needed", err)
+	}
+
+	_, strangers := deskWith()
+	if err := strangers("OFF"); err != nil {
+		t.Errorf("another workspace's portal type refused this collection's Types and forms: %v", err)
 	}
 }

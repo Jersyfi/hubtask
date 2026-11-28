@@ -16,6 +16,7 @@ import (
 	"github.com/Jersyfi/hubtask/core/domain/model/module"
 	domain "github.com/Jersyfi/hubtask/core/domain/model/setting"
 	"github.com/Jersyfi/hubtask/core/domain/model/shared"
+	"github.com/Jersyfi/hubtask/core/domain/model/work"
 )
 
 var (
@@ -452,5 +453,44 @@ func TestDraftsLeaveAHubOnlyOnceNoDraftWaits(t *testing.T) {
 	}
 	if got := store.rows[hubAt]["knowledge.drafts"].Value; got != false {
 		t.Errorf("the hub stores %v, want false", got)
+	}
+}
+
+// portalTypes answers whether a collection's types carry a portal channel.
+type portalTypes map[shared.ID]bool
+
+func (p portalTypes) OffersThroughPortal(_ context.Context, collection work.Container) (bool, error) {
+	return p[collection.ID], nil
+}
+
+// UC-WRK-50 check 16: with the desk on, a collection leaves out Types and forms unless its types
+// carry a portal channel; there leaving it out is refused (module.needed), as at the hub.
+func TestACollectionLeavesOutTypesAndFormsUnlessItsTypesReachThePortal(t *testing.T) {
+	ctx := context.Background()
+	typesKey := domain.Key("module.workflows.types_forms")
+	leaveOut := settingservice.SetModuleOptionCommand{Option: module.TypesForms, Value: module.ValueOff, CollectionID: list}
+	for _, c := range []struct {
+		name   string
+		portal bool
+		want   string
+	}{
+		{"no type of the collection reaches the portal", false, ""},
+		{"a type of the collection reaches the portal", true, "module.needed"},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			modules, store, _ := fixture()
+			workflowsOn(store)
+			store.rows[workspaceAt][module.ServiceDesk.SettingKey()] = domain.Entry{Value: true, Hold: domain.HoldSet}
+			store.rows[hubAt] = map[domain.Key]domain.Entry{typesKey: {Value: module.ValueOn, Hold: domain.HoldSet}}
+			modules.PortalTypes = portalTypes{list: c.portal}
+
+			_, err := (settingservice.SetModuleOption{Modules: modules}).Execute(ctx, actor(), leaveOut)
+			if c.want == "" && err != nil {
+				t.Errorf("leaving types and forms out = %v, want it left out", err)
+			}
+			if c.want != "" && !refusedWith(err, c.want) {
+				t.Errorf("leaving types and forms out = %v, want %s", err, c.want)
+			}
+		})
 	}
 }

@@ -329,6 +329,15 @@ func CheckOptionWrite(option Option, level setting.Level, value string, inUseAtH
 // out of use, named by a reference without an option. A switch may not leave that behind
 // (`module.needed`).
 func UnmetOption(catalogue []Option, on Set, inUse func(OptionRef) bool) (option, needed OptionRef, unmet bool) {
+	return UnmetOptionWaiving(catalogue, on, inUse, nil)
+}
+
+// UnmetOptionWaiving is UnmetOption without the products' needs that waived answers true for: a
+// collection whose types reach no portal does not need Types and forms for the desk
+// (UC-WRK-50 check 16). A nil waived waives nothing.
+func UnmetOptionWaiving(
+	catalogue []Option, on Set, inUse func(OptionRef) bool, waived func(product Key, need OptionRef) bool,
+) (option, needed OptionRef, unmet bool) {
 	for _, candidate := range catalogue {
 		if !on.Has(candidate.Module) || !inUse(candidate.Ref()) {
 			continue
@@ -341,7 +350,7 @@ func UnmetOption(catalogue []Option, on Set, inUse func(OptionRef) bool) (option
 	}
 	for _, product := range on {
 		for _, need := range product.NeedsOptions() {
-			if !inUse(need) {
+			if !inUse(need) && (waived == nil || !waived(product, need)) {
 				return OptionRef{Module: product}, need, true
 			}
 		}

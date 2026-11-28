@@ -19,7 +19,7 @@ import (
 )
 
 // optionsRegistry is the module and option operations on one registry against the database.
-func optionsRegistry(t *testing.T) *usecase.Registry {
+func optionsRegistry(t *testing.T, wire ...func(*settingservice.Modules)) *usecase.Registry {
 	t.Helper()
 	ctx := context.Background()
 	fixed := portclock.Fixed(created)
@@ -33,6 +33,9 @@ func optionsRegistry(t *testing.T) *usecase.Registry {
 		Audit: postgres.NewAuditSink(ids), UnitOfWork: postgres.NewUnitOfWork(appPool(ctx, t)), Clock: fixed, IDs: ids,
 		Epochs: postgres.NewEpochRepository(), Hold: postgres.NewConfigRepository(),
 		Changes: postgres.NewChangeLog(), HLC: hybrid, Hubs: postgres.SettingRepository{},
+	}
+	for _, w := range wire {
+		w(&modules)
 	}
 	registry, err := usecase.NewRegistry(nil,
 		settingservice.ListModules{Modules: modules}.Descriptor(),

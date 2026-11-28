@@ -90,6 +90,16 @@ type Modules struct {
 	// Bundles names the template that switched each product on at a place (ModuleState.bundle).
 	// Nil names none.
 	Bundles AppliedBundles
+	// PortalTypes answers whether a collection's types carry a portal channel: only there does the
+	// desk need Types and forms at the collection (UC-WRK-50 check 16). Nil counts every
+	// collection's types as reaching the portal.
+	PortalTypes PortalTypes
+}
+
+// PortalTypes answers whether a requester can raise one of a collection's types through the
+// portal. It reads inside the caller's unit of work and authorises nothing.
+type PortalTypes interface {
+	OffersThroughPortal(ctx context.Context, collection work.Container) (bool, error)
 }
 
 // AppliedBundles names, per product, the template@version whose applied part switched it on at a
@@ -120,6 +130,8 @@ type place struct {
 	walk   []settingrepo.Place
 	path   []identity.Scope
 	target shared.ID
+	// collection is the collection the place is, where it is one.
+	collection work.Container
 }
 
 func (m Modules) placeOf(ctx context.Context, actor appshared.ActorContext, hubID shared.ID) (place, error) {

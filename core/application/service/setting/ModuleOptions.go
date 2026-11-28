@@ -63,7 +63,7 @@ func (m Modules) optionPlaceOf(ctx context.Context, actor appshared.ActorContext
 	at := settingrepo.Place{Level: domain.LevelCollection, ScopeID: collectionID}
 	return place{
 		at: at, walk: []settingrepo.Place{workspace, hub, at},
-		path: service.ContainerScopes(collection), target: collectionID,
+		path: service.ContainerScopes(collection), target: collectionID, collection: collection,
 	}, nil
 }
 
@@ -257,7 +257,11 @@ func (m Modules) writeOption(
 			return err
 		}
 	}
-	if err := refuseUnmetOption(layers, on, key, value, entry); err != nil {
+	deskForms, err := m.deskNeedsForms(ctx, where)
+	if err != nil {
+		return err
+	}
+	if err := refuseUnmetOption(layers, on, key, value, entry, deskForms); err != nil {
 		return err
 	}
 	if option.Ref() == module.Drafts && level == domain.LevelHub && value != module.ValueOn {
@@ -297,9 +301,21 @@ func optionValue(option module.Option, value string) any {
 	return value
 }
 
+// deskNeedsForms answers whether the desk needs Types and forms at the place: everywhere but at a
+// collection none of whose types reaches the portal (UC-WRK-50 check 16).
+func (m Modules) deskNeedsForms(ctx context.Context, where place) (bool, error) {
+	if where.at.Level != domain.LevelCollection || m.PortalTypes == nil {
+		return true, nil
+	}
+	return m.PortalTypes.OffersThroughPortal(ctx, where.collection)
+}
+
 // refuseUnmetOption refuses a write that would leave an option in use without what it needs - or
-// use one whose need is not met - before anything is written.
-func refuseUnmetOption(layers []domain.Layer, on module.Set, key domain.Key, value string, entry domain.Entry) error {
+// use one whose need is not met - before anything is written. Without deskForms the desk's need
+// of Types and forms is not asked.
+func refuseUnmetOption(
+	layers []domain.Layer, on module.Set, key domain.Key, value string, entry domain.Entry, deskForms bool,
+) error {
 	prospect := slices.Clone(layers)
 	last := prospect[len(prospect)-1]
 	entries := maps.Clone(last.Entries)
@@ -316,7 +332,10 @@ func refuseUnmetOption(layers []domain.Layer, on module.Set, key domain.Key, val
 		option, known := module.LookupOption(ref)
 		return known && module.ResolveOption(option, on.Has(ref.Module), prospect...).InUse
 	}
-	option, needed, unmet := module.UnmetOption(module.Options(), on, inUse)
+	waived := func(product module.Key, need module.OptionRef) bool {
+		return !deskForms && product == module.ServiceDesk && need == module.TypesForms
+	}
+	option, needed, unmet := module.UnmetOptionWaiving(module.Options(), on, inUse, waived)
 	if !unmet {
 		return nil
 	}
