@@ -432,3 +432,8 @@ WHERE f.tenant_id = current_tenant_id()
   AND (sqlc.narg('hub_id')::uuid IS NULL OR f.collection_id IN (
     SELECT c.id FROM container c
     WHERE c.tenant_id = current_tenant_id() AND c.parent_id = sqlc.narg('hub_id')::uuid));
+
+-- name: CountRequesterOrganisationsReach :one
+-- What leaving the desk's Requester organisations out hides at the workspace or at a hub: the
+-- workspace's organisations, as no hub has organisations of its own.
+SELECT count(*)::int AS organisations FROM requester_organisation WHERE tenant_id = current_tenant_id();

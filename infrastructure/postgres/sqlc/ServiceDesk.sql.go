@@ -80,6 +80,19 @@ func (q *Queries) CountRequesterOrganisations(ctx context.Context) (int32, error
 	return held, err
 }
 
+const countRequesterOrganisationsReach = `-- name: CountRequesterOrganisationsReach :one
+SELECT count(*)::int AS organisations FROM requester_organisation WHERE tenant_id = current_tenant_id()
+`
+
+// What leaving the desk's Requester organisations out hides at the workspace or at a hub: the
+// workspace's organisations, as no hub has organisations of its own.
+func (q *Queries) CountRequesterOrganisationsReach(ctx context.Context) (int32, error) {
+	row := q.db.QueryRow(ctx, countRequesterOrganisationsReach)
+	var organisations int32
+	err := row.Scan(&organisations)
+	return organisations, err
+}
+
 const countSatisfactionReach = `-- name: CountSatisfactionReach :one
 SELECT count(*)::int AS ratings FROM satisfaction_rating r
 JOIN work_item wi ON wi.tenant_id = r.tenant_id AND wi.id = r.item_id

@@ -759,3 +759,53 @@ func TestCountOptionReachCountsOnlyTheCallersOwnPublicForms(t *testing.T) {
 		t.Errorf("another workspace, naming A's hub, counts %v, want nothing", got)
 	}
 }
+
+// organisationIn writes a requester organisation of the workspace under a key and a domain of its
+// own.
+func organisationIn(ctx context.Context, t *testing.T, admin *pgxpool.Pool, tenant shared.ID) {
+	t.Helper()
+	key := "o" + strings.ReplaceAll(freshID(t).String(), "-", "")
+	if _, err := admin.Exec(ctx, `INSERT INTO requester_organisation (id, tenant_id, key, name, domains, created_at, updated_at)
+		VALUES ($1, $2, $3, 'Acme', ARRAY[$3 || '.example'], now(), now())`, freshID(t).String(), tenant.String(), key); err != nil {
+		t.Fatalf("writing a requester organisation: %v", err)
+	}
+}
+
+func countOrganisationsReach(ctx context.Context, t *testing.T, tenant, hub shared.ID) map[string]int {
+	t.Helper()
+	var counts map[string]int
+	if err := read(ctx, t, tenant, func(ctx context.Context) error {
+		var err error
+		counts, err = postgres.OptionReachRepository{}.CountOptionReach(ctx, module.RequesterOrganisations, hub, "")
+		return err
+	}); err != nil {
+		t.Fatalf("counting what requester organisations hold: %v", err)
+	}
+	return counts
+}
+
+// CountOptionReach for the desk's Requester organisations (UC-WRK-50 check 8), with its
+// cross-tenant negative test (gate SG-3): the workspace's organisations, at the workspace and at a
+// hub alike, since a hub has none of its own; B's never A's.
+func TestCountOptionReachCountsOnlyTheCallersOwnRequesterOrganisations(t *testing.T) {
+	ctx := context.Background()
+	seedContainerTenants(ctx, t)
+	tenant, author := seedOwnTenant(ctx, t)
+	admin := adminPool(ctx, t)
+
+	hub, _ := hubWithCollection(ctx, t, tenant, author)
+	organisationIn(ctx, t, admin, tenant)
+	organisationIn(ctx, t, admin, tenant)
+	foreign, _ := seedOwnTenant(ctx, t)
+	organisationIn(ctx, t, admin, foreign)
+
+	if got, want := countOrganisationsReach(ctx, t, tenant, ""), map[string]int{"organisations": 2}; !maps.Equal(got, want) {
+		t.Errorf("the workspace counts %v, want %v", got, want)
+	}
+	if got, want := countOrganisationsReach(ctx, t, tenant, hub), map[string]int{"organisations": 2}; !maps.Equal(got, want) {
+		t.Errorf("the hub counts %v, want %v", got, want)
+	}
+	if got, want := countOrganisationsReach(ctx, t, foreign, hub), map[string]int{"organisations": 1}; !maps.Equal(got, want) {
+		t.Errorf("another workspace, naming A's hub, counts %v, want its own alone", got)
+	}
+}
