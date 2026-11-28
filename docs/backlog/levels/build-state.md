@@ -68,27 +68,28 @@ Never two full verification runs at once; nothing runs beside `make gate-selftes
 | S13 Coherence pass | open | | |
 | S14 Presentation | open | | |
 
-**Next step (S3):** P4 of the [S3 record](#s3-server-products-and-options), the desk's *Public
-forms* (`servicedesk.public_forms`, a flag, ○, chosen per hub), the first flag row: build choice
-213's proposal unless the owner decides otherwise - the flag option in `options` with `FlagKey`,
-`Option.Definition()` answering the flag's own definition with the hub added (choice 184), the
-flag's key added to the gate's read for an operation whose option is a flag (choice 178),
-`resolveFlag` with the hub only narrowing, `Create/Read/DeletePublicForm` carrying `Option`, the
-contract's sentences, its name `app.products.service_desk.public_forms` in both locales, its row
-in `optionRows`, and its reach statement (the collections' public forms). Then *Requester
-organisations* (`module.service_desk.organisations`: `List/Define/DeleteRequesterOrganisation`
-through the gate, `ListMyRequests.scope=ORGANISATION` asked in the use case, premise 71), Assets
-(*Discovery*, *Attestation*, *Register*, *Software*), Time (*Timesheets*, *Capacity*, *Rates and
-budgets*), Goals (*Portfolios*, *Public roadmaps*, a flag) - each as *Releases* did in `2ef2ca15b`
-and `bb4a972d0`. The Wiki's options and Approvals move with P5; *Sessions* and *Every act
-approved* with P6. An option marked *collection* (Estimates, Sprints, Approvals) joins without its
-mark until P8 (choice 195), and the gate's rule for such an option on an operation above a
-collection waits for the owner (choice 196). The object map gains `timesheet_id` and `view_id`
-with the rows that need them (premise 56). The table test of the whole catalogue and 0460's list
-held to it land with the last row (choice 172). `ModuleState.bundle` goes with P7. Open for the
-owner from S2: choice 170 (SLO-2 end to end for the ancestor grouping, and the proposed index),
-with the choices the S2 record names for the owner or the reviewer; from S3, choices 196, 211 and
-213.
+**Next step (S3):** P4 of the [S3 record](#s3-server-products-and-options), the desk's *Requester
+organisations* (`module.service_desk.organisations`, ○, chosen per hub): `Option` on
+`ListRequesterOrganisations`, `DefineRequesterOrganisation` and `DeleteRequesterOrganisation`
+(judged at the workspace); `ListMyRequests` asking the option at the collection's hub in the use
+case where `scope=ORGANISATION` (premise 71; a port served by `Modules.RequireOption`, refusing
+without it, as choice 197), test first; then, safest for a person's data, the reads premise 75
+names - a colleague's request read only where the option is in use at its hub (`Portal.colleague`),
+and the caller's organisation left out of `ListMyRequests`' answer where it is not -, each test
+first; the contract's sentences, its name `app.products.service_desk.organisations` in both
+locales, its row in `optionRows`, and its reach statement (the organisations). Then Assets
+(*Discovery*, *Attestation*, *Register*, *Software*; the operations premise 75 names judged at the
+workspace unless the object map locates their object, as `baseline_id` in choice 202), Time
+(*Timesheets*, *Capacity*, *Rates and budgets*; `timesheet_id` in the object map where an
+operation names one, premise 56), Goals (*Portfolios*, then *Public roadmaps*, a flag: its own
+definition becomes `setting.PublicFlag`, choice 215, needing Portfolios) - each as *Public forms*
+did in `d0236cf32` and `d2ae79187`. Then choice 211's proposal, test first. The Wiki's options and
+Approvals move with P5; *Sessions* and *Every act approved* with P6. An option marked *collection*
+joins without its mark until P8 (choice 195), and the gate's rule for such an option on an
+operation above a collection waits for the owner (choice 196). The table test of the whole
+catalogue and 0460's list held to it land with the last row (choice 172). `ModuleState.bundle`
+goes with P7. Open for the owner from S2: choice 170, with the choices the S2 record names for the
+owner or the reviewer; from S3, choices 196, 211 and 213 (built, open to overrule).
 
 ## Stage records
 
@@ -762,7 +763,8 @@ gate-integration` (423.5 s) and `make gate-data` green on `5da720923`.
 `372e8a1aa`, `0b2ae985f`, `50bfe1cee`, `7a3c8551e`, `082082775`, `c5221ffae`, `0c4720816`,
 `1b8c5623a`, `2ef2ca15b`, `bb4a972d0`, `a9fd35772`, `7efb3a044`, `c7e2df7f9`, `dd9592e7a`,
 `4315eef3c`, `cb8b8ef9b`, `c6fc9ebb8`, `c0a22500f`, `23707f923`, `fb4759e98`, `7f4af5d37`,
-`af1bcf233`, `13e1129bd`, `29f37bc54`, `68729df4f`, `f4d380a37`; the notes commits `75ca0fed0`,
+`af1bcf233`, `13e1129bd`, `29f37bc54`, `68729df4f`, `f4d380a37`, `d0236cf32`, `d2ae79187`; the
+notes commits `75ca0fed0`,
 `a6f3d16be`, `61f6eb0de`, `f337cc5e1`, `f684a843d` and
 this record's
 
@@ -870,12 +872,24 @@ operations; `CountReplyTemplatesReach`) and *Satisfaction* (`RateMyRequest`;
 `CountSatisfactionReach`), each with its operations through the gate, the contract's descriptions,
 its name in both locales and its row in `optionRows`.
 
+Then (choices 215-220, premises 72-75): the desk's *Public forms*, the first flag row, built on
+choice 213's proposal: `setting.PublicFlag`, the flag's definition with the hub only narrowing
+(`TestAHubOnlyNarrowsAFlagOption` for the three flags that open something to the world, failing
+first); the gate reading a flag option's own key
+(`TestTheGateReadsAFlagOptionByItsFlagAndAHubOnlyNarrowsIt`); the three public form operations
+through the gate; a link closed where its hub leaves the option out
+(`TestAPublicFormAnswersOnlyWhileEverythingBehindItHolds`, failing first); `setModuleOption`
+asking MANAGE_MEMBERS for a flag at the workspace and refusing an agent
+(`TestAFlagOptionIsSwitchedByWhoMayOpenIt`, failing first); the contract's sentences, its row in
+`optionRows`, and `CountPublicFormsReach` with its cross-tenant test (failing first).
+
 **Not done:** P2's catalogue rows of application §3.1 (with P4, choice 172), Posts' need (P5,
 choice 177); of P3 `ModuleState.bundle` (P7), `collection_options_test.go` and the *collection*
 marks (with P8's section, choice 195), the preview's hubs and collections reached (S9, choice 190)
 and each option's own statement in `CountOptionReach` (with its row, P4); the plans of
 `CountHubsUsingModules`, `CountOwnLevelReach` and `CountTypesFormsReach` read as `hubtask_app`
-(P10); of P4 every row after *Satisfaction*, from *Public forms* on (premise 70, choice 213);
+(P10); of P4 every row after *Public forms*, from *Requester organisations* on (premise 75); the
+hub level of `knowledge.public_links` and `goals.public_roadmaps` (with their rows, choice 215);
 the satisfaction question by mail and its link (choice 211); P5-P11.
 
 **Measured:** nothing yet.
@@ -913,6 +927,12 @@ red first for *Promises*; red for *Reply templates* and *Satisfaction*); `make g
 on `68729df4f` (`TestServiceDeskBlocksStayInTheirWorkspace`: Promises' reach test had written an SLA
 policy into the shared tenant B), fixed in `f4d380a37`, green on `f4d380a37` (`test/integration`
 433.1 s). Not run: `make verify`, `make gate-data`, the client and e2e suites beyond `make check`.
+After P4's *Public forms*: `make check` green on the exact tree of each of `d0236cf32` and
+`d2ae79187`; `make generate` and `make api-client` leave `git status --short` empty on
+`d0236cf32`, `make generate` on `d2ae79187`; `CountPublicFormsReach`'s test red without the
+statement, green alone with it; `make gate-integration` green on `d2ae79187` (`test/integration`
+432.4 s). Not run: `make verify`, `make gate-data`, the client and e2e suites beyond
+`make check`.
 
 ## Premises
 
@@ -1192,6 +1212,27 @@ Premises of the concept or specification the code proved false, and how the buil
     `usecase.Field.Option` is asked where the field is present, whatever its value
     (`ModuleGate.Wrap`), so `scope=MINE` would be refused as well. The value is asked in the use
     case, as choice 197 does for an entry type.
+72. *Public forms' name `app.products.service_desk.public_forms`* (the next step's brief): the
+    client names an option by its setting key (`labelCode`), and a flag's key draws under the
+    flag's own code (`OWN_CODES`: `app.admin.public_forms`), so that name would be read by
+    nothing; it is not added. The hub's screen of the flag is its products' screen
+    (`PLACE.servicedesk` in `settings/catalogue.ts`), since `catalogue.test.ts` holds every level of
+    a setting to a screen.
+73. *`setModuleOption` asked STRUCTURE alone*: once a flag is an option, a holder of STRUCTURE or
+    an agent could open public forms at the workspace through it, where `SetPublicFormsPolicy`
+    asks MANAGE_MEMBERS and refuses an agent (choice 216).
+74. *An open public form asked the workspace alone* (`PublicForms.open`, `allowed`), so a hub's
+    narrowing would not have closed its links; it now resolves at the collection's hub (choice
+    218).
+75. *What the next rows meet* (read in the descriptors, not built): the organisations are read
+    beyond the three operations - `Portal.colleague` lets a requester read a colleague's request
+    (`ReadMyRequest` through `request`), `ListMyRequests` names the caller's organisation in every
+    answer, `EntryRequester` names it to the team, and an SLA policy may be for organisations
+    (`Clocks.go`). Discovery's `SetCiConnectorCredential`, `RunCiConnector`, `ReadCiRun`,
+    `DismissCiHold`, `ResolveCiDuplicate` and Attestation's `ReadCiCampaign`, `RemindCiCampaign`,
+    `CloseCiCampaign` are `JudgedAtWorkspace`, as the gate does not locate their object. Every
+    portfolio operation is judged at the workspace: a portfolio is the workspace's
+    (`CreatePortfolio` names no hub).
 
 **Stage S0:**
 
@@ -2384,13 +2425,36 @@ Premises of the concept or specification the code proved false, and how the buil
      a layer above the hub resolves false whatever the hub stores - the same for
      `knowledge.public_links` and `goals.public_roadmaps`. `Option.Definition()` answers a flag's
      own definition (choice 184), and the gate's read adds the flag's key (choice 178) only for an
-     operation whose option is a flag, so the other gated calls keep their one prefix read. Not
-     built: the next row starts here.
+     operation whose option is a flag, so the other gated calls keep their one prefix read. Built
+     in `d0236cf32` and `d2ae79187` (choices 215-220); still open for the owner to overrule.
 214. *An object field of one module* (choice 206): `objectFields` names a module where the field's
      name is shared with another module's objects; its key in the object map is
      `GateObjectKey(module, field)`, read before the bare name, and `GateFields(module)` answers
      the fields that locate an operation of that module, which the architecture tests ask per
      descriptor.
+215. *A flag that opens something to the world is `setting.PublicFlag`*: off by default; the
+     installation and a plan set and lock it, the workspace switches it inside that
+     (MANAGE_MEMBERS), a hub only narrows it (STRUCTURE; `MayTighten` from the hub, a hub's true
+     admitted only over true). `servicedesk.PublicFormsDefinition` is it, and `Option.Definition()`
+     answers it for every flag option, so `resolveFlag` and `optionResolution` resolve through
+     `setting.Resolve`: a workspace off and a hub on resolves off. `TestAHubOnlyNarrowsAFlagOption`
+     holds `knowledge.public_links` and `goals.public_roadmaps` to it as well; their own
+     definitions gain the hub with their rows (P5, Goals), so no hub can store them before then.
+216. *A flag option written through `setModuleOption`* asks MANAGE_MEMBERS at the workspace beside
+     STRUCTURE, and refuses an agent or a call on someone's behalf at every level with
+     `module.agent_decides_flag_not` (both locales), as the flags' policy operations do.
+217. *The gate reads a flag's key only where it is asked*: `Modules.layers` reads the module area
+     and each flag named, two statements more per flag - `flagsAsked` for a gated call whose
+     option or field is a flag, `flagsOf` for the option reads, `ListModules` and
+     `listContainerModules`. Every other gated call keeps its one prefix read.
+218. *A public form answers nothing where its hub leaves Public forms out*: `PublicForms.allowed`
+     resolves at the collection's hub for `open` and `CreatePublicForm`; the policy operations stay
+     the workspace's, without `Option` (choice 213).
+219. *What Public forms' reach counts* (`CountPublicFormsReach`): `forms`, the collections' public
+     forms, at a hub those of its collections.
+220. *The hub's document holds a flag option in its modules section*
+     (`TestEveryHubAndCollectionSettingIsInTheHubsDocument` maps a flag option's key to `modules`),
+     as it holds the other options until P8 writes `modules.options`.
 
 ## Reviews
 
