@@ -437,3 +437,16 @@ WHERE f.tenant_id = current_tenant_id()
 -- What leaving the desk's Requester organisations out hides at the workspace or at a hub: the
 -- workspace's organisations, as no hub has organisations of its own.
 SELECT count(*)::int AS organisations FROM requester_organisation WHERE tenant_id = current_tenant_id();
+
+-- name: CountApprovalsReach :one
+-- What leaving Workflows' Approvals out hides at the workspace, or at one hub: the approvals of
+-- entries outside the trash, and those among them still waiting, at a hub those in its
+-- collections.
+SELECT count(*)::int AS approvals,
+       count(*) FILTER (WHERE a.state = 'PENDING')::int AS pending
+FROM approval a
+JOIN work_item wi ON wi.tenant_id = a.tenant_id AND wi.id = a.item_id AND wi.deleted_at IS NULL
+WHERE a.tenant_id = current_tenant_id()
+  AND (sqlc.narg('hub_id')::uuid IS NULL OR wi.collection_id IN (
+    SELECT c.id FROM container c
+    WHERE c.tenant_id = current_tenant_id() AND c.parent_id = sqlc.narg('hub_id')::uuid));

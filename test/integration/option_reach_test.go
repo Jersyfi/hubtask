@@ -1625,3 +1625,58 @@ func TestCountOptionReachCountsOnlyTheCallersOwnHelpArticles(t *testing.T) {
 		t.Errorf("another workspace, naming A's hub, counts %v, want nothing", got)
 	}
 }
+
+// CountOptionReach for Workflows' Approvals (UC-WRK-50 check 8), with its cross-tenant negative
+// test (gate SG-3): the approvals of entries outside the trash and those still waiting, at a hub
+// those of entries in its collections; B's never A's.
+func TestCountOptionReachCountsOnlyTheCallersOwnApprovals(t *testing.T) {
+	ctx := context.Background()
+	seedContainerTenants(ctx, t)
+	tenant, author := seedOwnTenant(ctx, t)
+	admin := adminPool(ctx, t)
+
+	hub, list := hubWithCollection(ctx, t, tenant, author)
+	_, otherList := hubWithCollection(ctx, t, tenant, author)
+	foreign, stranger := seedOwnTenant(ctx, t)
+	_, theirList := hubWithCollection(ctx, t, foreign, stranger)
+	approval := func(of, on, by shared.ID, state string) {
+		t.Helper()
+		if _, err := admin.Exec(ctx, `INSERT INTO approval (id, tenant_id, item_id, workflow_key, step_key, item_version,
+			levels, state, requested_by, requested_at, level_since) VALUES ($1, $2, $3, 'review', 'approve', 1, '[]', $4, $5,
+			now(), now())`, freshID(t).String(), of.String(), on.String(), state, by.String()); err != nil {
+			t.Fatalf("writing an approval: %v", err)
+		}
+	}
+	waiting := typedEntryIn(ctx, t, tenant, author, list, "")
+	approval(tenant, waiting, author, "PENDING")
+	approval(tenant, waiting, author, "DECLINED")
+	approval(tenant, typedEntryIn(ctx, t, tenant, author, list, ""), author, "APPROVED")
+	trashed := typedEntryIn(ctx, t, tenant, author, list, "")
+	approval(tenant, trashed, author, "PENDING")
+	if _, err := admin.Exec(ctx, `UPDATE work_item SET deleted_at = now() WHERE id = $1`, trashed.String()); err != nil {
+		t.Fatal(err)
+	}
+	approval(tenant, typedEntryIn(ctx, t, tenant, author, otherList, ""), author, "PENDING")
+	approval(foreign, typedEntryIn(ctx, t, foreign, stranger, theirList, ""), stranger, "PENDING")
+
+	count := func(tenant, hub shared.ID) map[string]int {
+		var counts map[string]int
+		if err := read(ctx, t, tenant, func(ctx context.Context) error {
+			var err error
+			counts, err = postgres.OptionReachRepository{}.CountOptionReach(ctx, module.Approvals, hub, "")
+			return err
+		}); err != nil {
+			t.Fatalf("counting what approvals hold: %v", err)
+		}
+		return counts
+	}
+	if got, want := count(tenant, ""), map[string]int{"approvals": 4, "pending": 2}; !maps.Equal(got, want) {
+		t.Errorf("the workspace counts %v, want %v", got, want)
+	}
+	if got, want := count(tenant, hub), map[string]int{"approvals": 3, "pending": 1}; !maps.Equal(got, want) {
+		t.Errorf("the hub counts %v, want %v", got, want)
+	}
+	if got, want := count(foreign, hub), map[string]int{"approvals": 0, "pending": 0}; !maps.Equal(got, want) {
+		t.Errorf("another workspace, naming A's hub, counts %v, want nothing", got)
+	}
+}

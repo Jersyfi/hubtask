@@ -11,6 +11,32 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+const countApprovalsReach = `-- name: CountApprovalsReach :one
+SELECT count(*)::int AS approvals,
+       count(*) FILTER (WHERE a.state = 'PENDING')::int AS pending
+FROM approval a
+JOIN work_item wi ON wi.tenant_id = a.tenant_id AND wi.id = a.item_id AND wi.deleted_at IS NULL
+WHERE a.tenant_id = current_tenant_id()
+  AND ($1::uuid IS NULL OR wi.collection_id IN (
+    SELECT c.id FROM container c
+    WHERE c.tenant_id = current_tenant_id() AND c.parent_id = $1::uuid))
+`
+
+type CountApprovalsReachRow struct {
+	Approvals int32
+	Pending   int32
+}
+
+// What leaving Workflows' Approvals out hides at the workspace, or at one hub: the approvals of
+// entries outside the trash, and those among them still waiting, at a hub those in its
+// collections.
+func (q *Queries) CountApprovalsReach(ctx context.Context, hubID pgtype.UUID) (CountApprovalsReachRow, error) {
+	row := q.db.QueryRow(ctx, countApprovalsReach, hubID)
+	var i CountApprovalsReachRow
+	err := row.Scan(&i.Approvals, &i.Pending)
+	return i, err
+}
+
 const countPromisesReach = `-- name: CountPromisesReach :one
 SELECT
   (SELECT count(*) FROM sla_policy p
