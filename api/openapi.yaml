@@ -716,8 +716,12 @@ paths:
       summary: The backlog to plan a sprint from
       description: >
         The collection's open entries the caller may see that no planned or running sprint holds,
-        at its top level - a work package travels with its parent -, in the collection's order, at
-        most 500, each with its estimate. Needs READ at the collection.
+        at most 500, each with its estimate. Where the collection's board stands on a level, the
+        entries of that level grouped by parent: each group in its parent's order and the entries in
+        the collection's order, `group` naming the parent, `UNAVAILABLE` for a parent the caller
+        cannot read, and null for the entries without a parent, which come last. Otherwise its top
+        level - a work package travels with its parent -, in the collection's order. Needs READ at
+        the collection.
       responses:
         "200":
           description: The backlog
@@ -33468,6 +33472,9 @@ components:
                 oneOf:
                   - $ref: "#/components/schemas/Estimate"
                   - type: "null"
+              group:
+                type: [string, "null"]
+                description: The parent the entry is grouped under, UNAVAILABLE, or null for none.
 
     Velocity:
       type: object

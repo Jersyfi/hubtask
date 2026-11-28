@@ -2242,7 +2242,7 @@ func run() error {
 		LinkTypes: linkTypeRegistry.Types, Links: entryLinks, References: entryLinks, Workflows: workflows,
 		Calendars: servicedeskservice.WithInstallation{Calendars: serviceDeskStore.Calendars(), Installation: installationCalendars},
 		Templates: configservice.TakenTemplates{Store: postgres.NewConfigRepository()},
-		Catalogue: planMoves, Authorizer: authorizer, Reader: authorizer,
+		Catalogue: planMoves, Authorizer: authorizer, Reader: authorizer, Boards: boards,
 		Audit: auditSink, UnitOfWork: unitOfWork, Clock: clockadapter.System{}, IDs: ids, Text: forms,
 		Changes: changes, HLC: hybrid,
 		Exceptions: notification.RecordPlanException{

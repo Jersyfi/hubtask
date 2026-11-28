@@ -95,6 +95,12 @@ type TemplatesTaken interface {
 	TemplatesTaken(ctx context.Context, place shared.ID) ([]string, error)
 }
 
+// BoardLevels answers the level a collection's board stands on, as stored: empty for the system
+// task (D-9).
+type BoardLevels interface {
+	Level(ctx context.Context, collectionID shared.ID) (string, error)
+}
+
 type Planner struct {
 	Plans     planrepo.Plans
 	Baselines planrepo.Baselines
@@ -118,7 +124,9 @@ type Planner struct {
 	Calendars deskrepo.Calendars
 	// Templates names the templates a place took, so a collection of a Scrum hub runs sprints
 	// before its first one; nil names none, and only a planned sprint says so.
-	Templates  TemplatesTaken
+	Templates TemplatesTaken
+	// Boards answers a collection's board level as stored; nil offers the backlog's top level.
+	Boards     BoardLevels
 	Catalogue  Catalogue
 	Authorizer Authorizer
 	Reader     Reader

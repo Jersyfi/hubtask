@@ -1260,7 +1260,13 @@ type BacklogEntry struct {
 	Title    string
 	Estimate domain.Estimate
 	Has      bool
+	// Group is the parent the entry is grouped under on the board's level, UNAVAILABLE for one the
+	// reader cannot read, empty for none or a backlog without a board level.
+	Group string
 }
+
+// unavailableGroup is the group of the entries whose parent the reader cannot read (view.GroupUnavailable).
+const unavailableGroup = "UNAVAILABLE"
 
 // ReadSprintBacklog reads a collection's backlog for planning a sprint: its open entries the
 // reader may see that no open sprint holds and no entry of the collection is the parent of, in the
@@ -1288,18 +1294,42 @@ func (h ReadSprintBacklog) Execute(ctx context.Context, actor appshared.ActorCon
 	if err != nil {
 		return nil, err
 	}
-	// A work package travels with its parent: the backlog offers the top level of the collection.
+	level, onLevel := "", false
+	if h.Planner.Boards != nil {
+		if err := h.Planner.UnitOfWork.WithinReadOnly(ctx, actor.PersistenceScope(), func(ctx context.Context) error {
+			var err error
+			level, err = h.Planner.Boards.Level(ctx, collectionID)
+			return err
+		}); err != nil {
+			return nil, err
+		}
+		onLevel = true
+	}
+	// Without a board level a work package travels with its parent: the backlog offers the top
+	// level of the collection.
 	inCollection := make(map[shared.ID]bool, len(entries))
-	for _, e := range entries {
+	readable := make(map[shared.ID]bool, len(entries))
+	for i, e := range entries {
 		inCollection[e.ID] = true
+		readable[e.ID] = visible[i]
 	}
 	open := make([]planrepo.PlanEntry, 0, len(entries))
-	ids := make([]shared.ID, 0, len(entries))
 	for i, e := range entries {
-		if visible[i] && !e.Done && !inCollection[e.ParentID] {
-			open = append(open, e)
-			ids = append(ids, e.ID)
+		if !visible[i] || e.Done {
+			continue
 		}
+		if onLevel && (e.Type != work.ItemTask || e.Level != level) || !onLevel && inCollection[e.ParentID] {
+			continue
+		}
+		open = append(open, e)
+	}
+	groups := map[shared.ID]string{}
+	if onLevel {
+		open, groups = byParent(open, entries, readable)
+	}
+	ids := make([]shared.ID, 0, len(open))
+	for _, e := range open {
+		ids = append(ids, e.ID)
 	}
 	var (
 		held      []planrepo.OpenMembership
@@ -1328,17 +1358,50 @@ func (h ReadSprintBacklog) Execute(ctx context.Context, actor appshared.ActorCon
 			break
 		}
 		estimate, ok := estimates[e.ID]
-		out = append(out, BacklogEntry{ID: e.ID, Title: e.Title, Estimate: estimate, Has: ok})
+		out = append(out, BacklogEntry{ID: e.ID, Title: e.Title, Estimate: estimate, Has: ok, Group: groups[e.ID]})
 	}
 	return out, nil
+}
+
+// byParent orders the board level's entries by their parent, the parents in the collection's order
+// and the entries in theirs; a parent the reader cannot read, or one outside the read, is the one
+// UNAVAILABLE group, and the entries without a parent come last (application.md §2.6).
+func byParent(open, entries []planrepo.PlanEntry, readable map[shared.ID]bool) ([]planrepo.PlanEntry, map[shared.ID]string) {
+	rank := make(map[shared.ID]int, len(entries))
+	for i, e := range entries {
+		rank[e.ID] = i
+	}
+	groups := make(map[shared.ID]string, len(open))
+	position := func(e planrepo.PlanEntry) int {
+		switch {
+		case e.ParentID.IsZero():
+			return len(entries) + 1
+		case !readable[e.ParentID]:
+			return len(entries)
+		}
+		return rank[e.ParentID]
+	}
+	for _, e := range open {
+		switch {
+		case e.ParentID.IsZero():
+		case readable[e.ParentID]:
+			groups[e.ID] = e.ParentID.String()
+		default:
+			groups[e.ID] = unavailableGroup
+		}
+	}
+	sorted := slices.Clone(open)
+	slices.SortStableFunc(sorted, func(a, b planrepo.PlanEntry) int { return position(a) - position(b) })
+	return sorted, groups
 }
 
 // Descriptor is the catalogue entry.
 func (h ReadSprintBacklog) Descriptor() usecase.Descriptor {
 	return descriptor(usecase.Descriptor{
 		Name: ReadSprintBacklogName, Permission: service.PermissionRead,
-		Summary: "Reads a collection's backlog for planning a sprint: its open top-level entries the caller may see that no " +
-			"planned or running sprint holds, in the collection's order, at most 500, each with its estimate.",
+		Summary: "Reads a collection's backlog for planning a sprint: its open entries the caller may see that no " +
+			"planned or running sprint holds, at most 500, each with its estimate - the board's level grouped by parent " +
+			"(group: the parent, UNAVAILABLE, or null last), else the top level in the collection's order.",
 		SideEffects: "None. Reads only.",
 		TokenScope:  itemsRead, ReadOnly: true,
 		Input: []usecase.Field{
@@ -1356,7 +1419,11 @@ func (h ReadSprintBacklog) Descriptor() usecase.Descriptor {
 			}
 			data := make([]usecase.Output, 0, len(backlog))
 			for _, b := range backlog {
-				data = append(data, usecase.Output{"item_id": b.ID.String(), "title": b.Title, "estimate": EstimateOutput(b.Estimate, b.Has)})
+				var group any
+				if b.Group != "" {
+					group = b.Group
+				}
+				data = append(data, usecase.Output{"item_id": b.ID.String(), "title": b.Title, "estimate": EstimateOutput(b.Estimate, b.Has), "group": group})
 			}
 			return usecase.Output{"data": data}, nil
 		}),

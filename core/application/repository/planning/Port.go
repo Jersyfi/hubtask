@@ -12,6 +12,7 @@ import (
 
 	"github.com/Jersyfi/hubtask/core/domain/model/planning"
 	"github.com/Jersyfi/hubtask/core/domain/model/shared"
+	"github.com/Jersyfi/hubtask/core/domain/model/work"
 )
 
 // PlanEntry is one entry of a plan: its dates, its place in the tree, and its mode.
@@ -30,6 +31,9 @@ type PlanEntry struct {
 	Version      int
 	Mode         planning.Mode
 	Milestone    bool
+	// Type and Level are the entry's shape and its stored level, empty for a system level (D-9).
+	Type  work.ItemType
+	Level string
 }
 
 // EntrySchedule is an entry's mode and milestone mark; no row is MANUAL and no milestone.

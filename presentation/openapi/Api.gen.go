@@ -26644,9 +26644,12 @@ type SprintUnit string
 // SprintBacklog defines model for SprintBacklog.
 type SprintBacklog struct {
 	Data []struct {
-		Estimate *Estimate          `json:"estimate"`
-		ItemId   openapi_types.UUID `json:"item_id"`
-		Title    string             `json:"title"`
+		Estimate *Estimate `json:"estimate"`
+
+		// Group The parent the entry is grouped under, UNAVAILABLE, or null for none.
+		Group  *string            `json:"group,omitempty"`
+		ItemId openapi_types.UUID `json:"item_id"`
+		Title  string             `json:"title"`
 	} `json:"data"`
 }
 

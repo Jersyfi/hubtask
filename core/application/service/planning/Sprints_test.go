@@ -6,6 +6,7 @@ package planning
 import (
 	"context"
 	"errors"
+	"fmt"
 	"slices"
 	"testing"
 	"time"
@@ -409,6 +410,61 @@ func TestTheBacklogListsTopLevelEntries(t *testing.T) {
 	}
 	if slices.Contains(ids, child) || !slices.Contains(ids, build) {
 		t.Errorf("backlog = %v, want the build without its work package", ids)
+	}
+}
+
+// boardOn answers every collection's board level as the one stored level given.
+type boardOn string
+
+func (b boardOn) Level(context.Context, shared.ID) (string, error) { return string(b), nil }
+
+// UC-WRK-49 check 6: where the collection's board stands on a level, the backlog offers that
+// level's open entries grouped by parent - each group in its parent's order, a parent the reader
+// cannot read as the one UNAVAILABLE group, the entries without a parent last.
+func TestTheBacklogOffersTheBoardsLevelGroupedByParent(t *testing.T) {
+	f, _ := sprintFixture()
+	f.planner.Boards = boardOn("story")
+	id := func(n int) shared.ID { return shared.MustParseID(fmt.Sprintf("01936f2a-7c1e-7000-8000-%012d", 300+n)) }
+	epicA, epicB, storyLoose, storyHidden, storyA1, storyB1, storyA2, storyDone, taskUnder :=
+		id(1), id(2), id(3), id(4), id(5), id(6), id(7), id(8), id(9)
+	story := func(entry, parent shared.ID, done bool) planrepo.PlanEntry {
+		return planrepo.PlanEntry{ID: entry, ParentID: parent, CollectionID: collection, HubID: hubID, Title: "Story",
+			Type: work.ItemTask, Level: "story", Done: done}
+	}
+	f.plans.entries = []planrepo.PlanEntry{
+		{ID: epicA, CollectionID: collection, HubID: hubID, Title: "Epic A", Type: work.ItemTask, Level: "epic"},
+		{ID: epicB, CollectionID: collection, HubID: hubID, Title: "Epic B", Type: work.ItemTask, Level: "epic"},
+		{ID: secret, CollectionID: collection, HubID: hubID, Title: "Secret", Type: work.ItemTask, Level: "epic"},
+		story(storyLoose, "", false),
+		story(storyHidden, secret, false),
+		story(storyB1, epicB, false),
+		story(storyA1, epicA, false),
+		story(storyA2, epicA, false),
+		story(storyDone, epicA, true),
+		{ID: taskUnder, ParentID: storyA1, CollectionID: collection, HubID: hubID, Title: "Task", Type: work.ItemTask},
+	}
+	out, err := ReadSprintBacklog{Planner: f.planner}.Descriptor().Handler.Invoke(context.Background(), actor(),
+		usecase.Input{"collection_id": collection.String()})
+	if err != nil {
+		t.Fatal(err)
+	}
+	data, _ := out["data"].([]usecase.Output)
+	var got []string
+	for _, entry := range data {
+		group, _ := entry["group"].(string)
+		got = append(got, entry["item_id"].(string)+"@"+group)
+	}
+	want := []string{
+		storyA1.String() + "@" + epicA.String(), storyA2.String() + "@" + epicA.String(),
+		storyB1.String() + "@" + epicB.String(),
+		storyHidden.String() + "@UNAVAILABLE",
+		storyLoose.String() + "@",
+	}
+	if !slices.Equal(got, want) {
+		t.Errorf("backlog = %v, want %v", got, want)
+	}
+	if data[len(data)-1]["group"] != nil {
+		t.Errorf("an entry without a parent answered group %v, want null", data[len(data)-1]["group"])
 	}
 }
 

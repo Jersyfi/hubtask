@@ -269,7 +269,8 @@ const listPlanEntries = `-- name: ListPlanEntries :many
 
 SELECT wi.id, wi.parent_id, wi.collection_id, c.parent_id AS hub_id, wi.assignee_id, wi.title,
   wi.start_at, wi.due_at, wi.due_date_only, wi.due_time_zone, wi.is_completed, wi.version,
-  coalesce(es.mode, 'MANUAL')::text AS mode, coalesce(es.milestone, false)::boolean AS milestone
+  coalesce(es.mode, 'MANUAL')::text AS mode, coalesce(es.milestone, false)::boolean AS milestone,
+  wi.type, CASE WHEN wi.level IS NULL THEN '' ELSE wi.level END::text AS level
 FROM work_item wi
 JOIN container c ON c.tenant_id = wi.tenant_id AND c.id = wi.collection_id
 LEFT JOIN entry_schedule es ON es.tenant_id = wi.tenant_id AND es.entry_id = wi.id
@@ -300,6 +301,8 @@ type ListPlanEntriesRow struct {
 	Version      int32
 	Mode         string
 	Milestone    bool
+	Type         ItemType
+	Level        string
 }
 
 // Planning (migration 0251, M2): a plan's entries as the scheduler reads them, a dependency's
@@ -331,6 +334,8 @@ func (q *Queries) ListPlanEntries(ctx context.Context, arg ListPlanEntriesParams
 			&i.Version,
 			&i.Mode,
 			&i.Milestone,
+			&i.Type,
+			&i.Level,
 		); err != nil {
 			return nil, err
 		}
