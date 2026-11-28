@@ -1902,6 +1902,30 @@ Premises of the concept or specification the code proved false, and how the buil
      ancestor grouping's 310 ms P95 at 10⁶ against its 122-135 ms statement is that statement held by
      eight callers at once; its next lever is the statement, not the call. `AggregateItems` reads its
      collections 200 at a time as before: it is not on a measured path.
+170. *A group's rows by ancestor come whole from their statement, and the ancestor grouping stays over
+     SLO-2 end to end - for the owner* (the S2 review, finding 2; `f9b2e048e`). The page of each
+     group matched the rows' ids back to `work_item` and read each candidate again by its key
+     (15 879 reads a call at 10⁶); the rows' statement now answers the rows and the page orders
+     them (`ancestorRows`' `columns`, `TestAGroupingByAncestorPagesItsHeads` changed on purpose for
+     it). One 10⁶ run (`docs/evidence/levels-s2-1000000-2026-11-28.md`, "After the review"):
+     `group_by_ancestor` 228 ms P95 end to end where it was 310, its statement 104.5 ms where it
+     was 135.1, 177 251 buffers where 240 767; `group_by_ancestor_wide` 406 ms P95, its statement
+     107.7. SLO-2 asks under 200 ms for `:query`; data §9's 150 ms of database time is met. Not
+     met end to end, and no budget or SLO changed. The rest of the statement is two reads:
+     whether a head's subtree holds another entry on the level (67 368 buffers, 100 heap rows a
+     head, asked of 567 heads in the first phase and 201 in the second) and the parts below the
+     subtree's entries (40 200, one `wi_part_of_idx` probe for each of 20 100 entries). The
+     proposal, for the owner's word as it adds an index beyond data §5's two: migration
+     `CREATE INDEX CONCURRENTLY wi_on_level_path_idx ON work_item (tenant_id, type, (CASE WHEN
+     level IS NULL THEN '' ELSE level END), path text_pattern_ops) INCLUDE (id) WHERE deleted_at IS
+     NULL`, which answers the first read from the index by the level and the path range in a few
+     pages a head instead of 100 heap rows. What it would save end to end is not measured; the
+     buffers say at most about a third of the statement. What it costs: one more index on the
+     largest table, kept by every insert and every change of an entry's path, level, type or
+     trash (its size at 10⁶ not measured), and its number: goose refuses a database that holds
+     0461 when 0460 arrives later, so it lands with S3's 0460 or after it. The other levers change
+     what a client sees and are the owner's too: fewer groups a page for an ancestor grouping than
+     `MaxGroups` (200).
 
 ## Reviews
 
