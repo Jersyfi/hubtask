@@ -3357,6 +3357,7 @@ class ModuleState(TypedDict, total=False):
     source: Required["SettingSource"]
     locked_by: "SettingSource"
     locked_by_person: str
+    options: list["ModuleOption"]
 
 class ModuleList(TypedDict, total=False):
     modules: Required[list["ModuleState"]]

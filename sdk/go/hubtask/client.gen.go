@@ -22181,6 +22181,9 @@ type ModuleState struct {
 	Module Module `json:"module"`
 	On     bool   `json:"on"`
 
+	// Options Every option of the product at the place, as `listModuleOptions` answers them; a product without options has none.
+	Options *[]ModuleOption `json:"options,omitempty"`
+
 	// Source The level a value in force comes from; `DEFAULT` is Hubtask's own.
 	Source SettingSource `json:"source"`
 }
@@ -46037,7 +46040,7 @@ type ClientInterface interface {
 
 	// ListModules The modules of the suite at the workspace or one hub
 	//
-	// Every module with whether it is on at the workspace - or at one hub, with `hub_id` - which level decided it (`source`: `DEFAULT`, `INSTANCE`, `PLAN`, `WORKSPACE`, `HUB`) and which level locked it, if one did. A new workspace has every module off. Needs the right to change the workspace's shape, or to read its configuration.
+	// Every module with whether it is on at the workspace - or at one hub, with `hub_id` - which level decided it (`source`: `DEFAULT`, `INSTANCE`, `PLAN`, `WORKSPACE`, `HUB`) and which level locked it, if one did, with its options at the place (`options`). A new workspace has every module off. Needs the right to change the workspace's shape, or to read its configuration.
 	//
 	// Corresponds with GET /tenant/modules (the `ListModules` operationId).
 	ListModules(ctx context.Context, params *ListModulesParams, reqEditors ...RequestEditorFn) (*http.Response, error)
@@ -70501,7 +70504,7 @@ func (c *Client) ReadWorkspaceLook(ctx context.Context, reqEditors ...RequestEdi
 
 // ListModules The modules of the suite at the workspace or one hub
 //
-// Every module with whether it is on at the workspace - or at one hub, with `hub_id` - which level decided it (`source`: `DEFAULT`, `INSTANCE`, `PLAN`, `WORKSPACE`, `HUB`) and which level locked it, if one did. A new workspace has every module off. Needs the right to change the workspace's shape, or to read its configuration.
+// Every module with whether it is on at the workspace - or at one hub, with `hub_id` - which level decided it (`source`: `DEFAULT`, `INSTANCE`, `PLAN`, `WORKSPACE`, `HUB`) and which level locked it, if one did, with its options at the place (`options`). A new workspace has every module off. Needs the right to change the workspace's shape, or to read its configuration.
 //
 // Corresponds with GET /tenant/modules (the `ListModules` operationId).
 func (c *Client) ListModules(ctx context.Context, params *ListModulesParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -128690,7 +128693,7 @@ type ClientWithResponsesInterface interface {
 
 	// ListModulesWithResponse The modules of the suite at the workspace or one hub
 	//
-	// Every module with whether it is on at the workspace - or at one hub, with `hub_id` - which level decided it (`source`: `DEFAULT`, `INSTANCE`, `PLAN`, `WORKSPACE`, `HUB`) and which level locked it, if one did. A new workspace has every module off. Needs the right to change the workspace's shape, or to read its configuration.
+	// Every module with whether it is on at the workspace - or at one hub, with `hub_id` - which level decided it (`source`: `DEFAULT`, `INSTANCE`, `PLAN`, `WORKSPACE`, `HUB`) and which level locked it, if one did, with its options at the place (`options`). A new workspace has every module off. Needs the right to change the workspace's shape, or to read its configuration.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -194435,7 +194438,7 @@ func (c *ClientWithResponses) ReadWorkspaceLookWithResponse(ctx context.Context,
 
 // ListModulesWithResponse The modules of the suite at the workspace or one hub
 //
-// Every module with whether it is on at the workspace - or at one hub, with `hub_id` - which level decided it (`source`: `DEFAULT`, `INSTANCE`, `PLAN`, `WORKSPACE`, `HUB`) and which level locked it, if one did. A new workspace has every module off. Needs the right to change the workspace's shape, or to read its configuration.
+// Every module with whether it is on at the workspace - or at one hub, with `hub_id` - which level decided it (`source`: `DEFAULT`, `INSTANCE`, `PLAN`, `WORKSPACE`, `HUB`) and which level locked it, if one did, with its options at the place (`options`). A new workspace has every module off. Needs the right to change the workspace's shape, or to read its configuration.
 //
 // Returns a wrapper object for the known response body format(s).
 //

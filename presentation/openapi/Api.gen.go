@@ -22175,6 +22175,9 @@ type ModuleState struct {
 	Module Module `json:"module"`
 	On     bool   `json:"on"`
 
+	// Options Every option of the product at the place, as `listModuleOptions` answers them; a product without options has none.
+	Options *[]ModuleOption `json:"options,omitempty"`
+
 	// Source The level a value in force comes from; `DEFAULT` is Hubtask's own.
 	Source SettingSource `json:"source"`
 }

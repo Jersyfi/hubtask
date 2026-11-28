@@ -250,3 +250,31 @@ func TestAHubAddingAProductKeepsTheStandardSetItGot(t *testing.T) {
 		t.Errorf("a chosen hub stores %v for own levels, want ON", got)
 	}
 }
+
+// A module's read lists its options at the place (contract §7.1, ModuleState.options): a hub that
+// stores own levels on answers it in use there, and a product without options an empty list.
+func TestAModulesReadListsItsOptions(t *testing.T) {
+	ctx := context.Background()
+	modules, store, _ := fixture()
+	workflowsOn(store)
+	store.rows[hubAt] = map[domain.Key]domain.Entry{ownLevelsKey: {Value: module.ValueOn, Hold: domain.HoldSet}}
+
+	out, err := settingservice.ListModules{Modules: modules}.Descriptor().Handler.Invoke(ctx, actor(), usecase.Input{"hub_id": hub.String()})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, row := range out["modules"].([]usecase.Output) {
+		options := row["options"].([]usecase.Output)
+		switch row["module"] {
+		case string(module.Workflows):
+			if len(options) != 1 || options[0]["option"] != module.OwnLevels.Option || options[0]["on"] != true ||
+				options[0]["source"] != string(domain.LevelHub) {
+				t.Errorf("Workflows' options at the hub read %v", options)
+			}
+		case string(module.Planning):
+			if len(options) != 0 {
+				t.Errorf("Planning lists options %v", options)
+			}
+		}
+	}
+}

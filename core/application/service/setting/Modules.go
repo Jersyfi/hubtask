@@ -178,8 +178,24 @@ func (m Modules) On(ctx context.Context, actor appshared.ActorContext, hubID sha
 // is left to the place below (patterns A1, A2).
 type ListModules struct{ Modules Modules }
 
+// ModuleRow is one module at a place with its options there.
+type ModuleRow struct {
+	State   module.State
+	Options []OptionRow
+}
+
 // Execute reads the modules at the place.
 func (h ListModules) Execute(ctx context.Context, actor appshared.ActorContext, hubID shared.ID) ([]module.State, error) {
+	rows, err := h.Rows(ctx, actor, hubID)
+	states := make([]module.State, 0, len(rows))
+	for _, row := range rows {
+		states = append(states, row.State)
+	}
+	return states, err
+}
+
+// Rows reads the modules at the place, each with its options there, from one read of the layers.
+func (h ListModules) Rows(ctx context.Context, actor appshared.ActorContext, hubID shared.ID) ([]ModuleRow, error) {
 	where, err := h.Modules.read(ctx, actor, hubID)
 	if err != nil {
 		return nil, err
@@ -191,13 +207,18 @@ func (h ListModules) Execute(ctx context.Context, actor appshared.ActorContext, 
 	}); err != nil {
 		return nil, err
 	}
-	var states []module.State
+	var rows []ModuleRow
 	err = h.Modules.UnitOfWork.WithinReadOnly(ctx, actor.PersistenceScope(), func(ctx context.Context) error {
 		layers, err := h.Modules.layers(ctx, where.walk)
-		states = module.Resolve(layers...)
-		return err
+		if err != nil {
+			return err
+		}
+		for _, state := range module.Resolve(layers...) {
+			rows = append(rows, ModuleRow{State: state, Options: optionRows(state.Module, layers)})
+		}
+		return nil
 	})
-	return states, err
+	return rows, err
 }
 
 // Switch is what a place says about one module: on, off, or left to the level above.
@@ -709,7 +730,7 @@ func (h ListModules) Descriptor() usecase.Descriptor {
 		Name:       ListModulesName,
 		Permission: service.PermissionStructure,
 		Summary: "Lists every module of the suite at the workspace, or at one hub, with whether it " +
-			"is on, which level decided it, and which level locked it.",
+			"is on, which level decided it, which level locked it, and its options there.",
 		ReadOnly:   true,
 		TokenScope: workspaceReadScope,
 		Input: []usecase.Field{
@@ -724,13 +745,27 @@ func (h ListModules) Descriptor() usecase.Descriptor {
 			if err != nil {
 				return nil, err
 			}
-			states, err := h.Execute(ctx, actor, hubID)
+			rows, err := h.Rows(ctx, actor, hubID)
 			if err != nil {
 				return nil, err
 			}
-			return StatesOutput(states), nil
+			return RowsOutput(rows), nil
 		}),
 	}
+}
+
+// RowsOutput is ListModules' answer: StatesOutput's rows, each with its options.
+func RowsOutput(rows []ModuleRow) usecase.Output {
+	states := make([]module.State, 0, len(rows))
+	for _, row := range rows {
+		states = append(states, row.State)
+	}
+	out := StatesOutput(states)
+	modules, _ := out["modules"].([]usecase.Output)
+	for i, row := range modules {
+		row["options"] = OptionsOutput(rows[i].Options)["data"]
+	}
+	return out
 }
 
 // Descriptor is SetModule's catalogue entry.
