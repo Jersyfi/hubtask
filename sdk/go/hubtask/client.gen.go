@@ -37023,21 +37023,21 @@ type ClientInterface interface {
 
 	// SuggestArticles The articles a service's portal offers for what a requester types
 	//
-	// At most ten articles published to the service's portal that the words find, best first - or, without words, the most read: offered while a request is typed, so that a question answered already need not be asked. Each in the reader's language where a variant of its page is written in it, and found by that variant's words, where the page's hub uses the Wiki's option *Translations*; elsewhere the page itself. Only live pages, never one behind a restriction. Needs REQUEST at the collection.
+	// At most ten articles published to the service's portal that the words find, best first - or, without words, the most read: offered while a request is typed, so that a question answered already need not be asked. Each in the reader's language where a variant of its page is written in it, and found by that variant's words, where the page's hub uses the Wiki's option *Translations*; elsewhere the page itself. Only live pages, never one behind a restriction. Needs REQUEST at the collection. Needs the Wiki's option *Help articles* in use at the service's hub (`module.option_off`), with the Service desk on there (`module.off`).
 	//
 	// Corresponds with GET /articles (the `SuggestArticles` operationId).
 	SuggestArticles(ctx context.Context, params *SuggestArticlesParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// ReadArticle Open an article of a service's portal
 	//
-	// The article's page alone with its Markdown body, as it stands now, in the reader's language where a variant of the page is written in it - the exact tag first, then the language alone, then the page itself - where the page's hub uses the Wiki's option *Translations*, elsewhere the page itself; the opening is counted on the article. Unpublished, trashed, archived or restricted since, it is not found. Needs REQUEST at the collection.
+	// The article's page alone with its Markdown body, as it stands now, in the reader's language where a variant of the page is written in it - the exact tag first, then the language alone, then the page itself - where the page's hub uses the Wiki's option *Translations*, elsewhere the page itself; the opening is counted on the article. Unpublished, trashed, archived or restricted since, it is not found. Needs REQUEST at the collection. Needs the Wiki's option *Help articles* in use at the service's hub (`module.option_off`), with the Service desk on there (`module.off`).
 	//
 	// Corresponds with GET /articles/{pageId} (the `ReadArticle` operationId).
 	ReadArticle(ctx context.Context, pageId PageId, params *ReadArticleParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// RateArticleWithBody Say whether an article helped
 	//
-	// One answer per person and service; a second replaces the first. The publisher sees the counts, never who said what. Needs REQUEST at the collection.
+	// One answer per person and service; a second replaces the first. The publisher sees the counts, never who said what. Needs REQUEST at the collection. Needs the Wiki's option *Help articles* in use at the service's hub (`module.option_off`), with the Service desk on there (`module.off`).
 	//
 	// Takes any type of body and a specified content type.
 	//
@@ -37046,7 +37046,7 @@ type ClientInterface interface {
 
 	// RateArticle Say whether an article helped
 	//
-	// One answer per person and service; a second replaces the first. The publisher sees the counts, never who said what. Needs REQUEST at the collection.
+	// One answer per person and service; a second replaces the first. The publisher sees the counts, never who said what. Needs REQUEST at the collection. Needs the Wiki's option *Help articles* in use at the service's hub (`module.option_off`), with the Service desk on there (`module.off`).
 	//
 	// Takes a body of the `application/json` content type.
 	//
@@ -43322,7 +43322,7 @@ type ClientInterface interface {
 
 	// PublishPageToPortalWithBody Publish a page to a service's portal
 	//
-	// Publishes the page as an article of one service's portal: the requesters of that collection read it and are offered it while they type a request. With `with_subpages`, the page is shared as a space: every page under it reaches the same requesters, as it stands at each reading, except a page behind a restriction and everything under that. Never a page behind a restriction (`pages.article_restricted`); publishing twice the same way changes nothing, publishing again the other way changes only `with_subpages`. Needs MANAGE_MEMBERS on the page's hub and READ at the collection.
+	// Publishes the page as an article of one service's portal: the requesters of that collection read it and are offered it while they type a request. With `with_subpages`, the page is shared as a space: every page under it reaches the same requesters, as it stands at each reading, except a page behind a restriction and everything under that. Never a page behind a restriction (`pages.article_restricted`); publishing twice the same way changes nothing, publishing again the other way changes only `with_subpages`. Needs MANAGE_MEMBERS on the page's hub and READ at the collection. Needs the Wiki's option *Help articles* in use at the service's hub (`module.option_off`), with the Service desk on there (`module.off`).
 	//
 	// Takes any type of body and a specified content type.
 	//
@@ -43331,7 +43331,7 @@ type ClientInterface interface {
 
 	// PublishPageToPortal Publish a page to a service's portal
 	//
-	// Publishes the page as an article of one service's portal: the requesters of that collection read it and are offered it while they type a request. With `with_subpages`, the page is shared as a space: every page under it reaches the same requesters, as it stands at each reading, except a page behind a restriction and everything under that. Never a page behind a restriction (`pages.article_restricted`); publishing twice the same way changes nothing, publishing again the other way changes only `with_subpages`. Needs MANAGE_MEMBERS on the page's hub and READ at the collection.
+	// Publishes the page as an article of one service's portal: the requesters of that collection read it and are offered it while they type a request. With `with_subpages`, the page is shared as a space: every page under it reaches the same requesters, as it stands at each reading, except a page behind a restriction and everything under that. Never a page behind a restriction (`pages.article_restricted`); publishing twice the same way changes nothing, publishing again the other way changes only `with_subpages`. Needs MANAGE_MEMBERS on the page's hub and READ at the collection. Needs the Wiki's option *Help articles* in use at the service's hub (`module.option_off`), with the Service desk on there (`module.off`).
 	//
 	// Takes a body of the `application/json` content type.
 	//
@@ -43340,7 +43340,7 @@ type ClientInterface interface {
 
 	// UnpublishPageFromPortal Take a page back from a service's portal
 	//
-	// Its openings and ratings go with it. Needs MANAGE_MEMBERS on the page's hub.
+	// Its openings and ratings go with it. Needs MANAGE_MEMBERS on the page's hub. Needs the Wiki's option *Help articles* in use at the service's hub (`module.option_off`), with the Service desk on there (`module.off`).
 	//
 	// Corresponds with DELETE /pages/{pageId}/articles/{collectionId} (the `UnpublishPageFromPortal` operationId).
 	UnpublishPageFromPortal(ctx context.Context, pageId PageId, collectionId openapi_types.UUID, reqEditors ...RequestEditorFn) (*http.Response, error)
@@ -43953,7 +43953,7 @@ type ClientInterface interface {
 
 	// ListPortalKnowledge What a service's portal shares of the knowledge base
 	//
-	// Every article and every space published to the service's portal, each space with the pages under it a requester reads: live, never behind a restriction nor under one, never a language variant (opening a page answers it in the reader's language). At most 500 pages per space. Needs REQUEST at the collection.
+	// Every article and every space published to the service's portal, each space with the pages under it a requester reads: live, never behind a restriction nor under one, never a language variant (opening a page answers it in the reader's language). At most 500 pages per space. Needs REQUEST at the collection. Needs the Wiki's option *Help articles* in use at the service's hub (`module.option_off`), with the Service desk on there (`module.off`).
 	//
 	// Corresponds with GET /portal-knowledge (the `ListPortalKnowledge` operationId).
 	ListPortalKnowledge(ctx context.Context, params *ListPortalKnowledgeParams, reqEditors ...RequestEditorFn) (*http.Response, error)
@@ -51355,7 +51355,7 @@ func (c *Client) DecideApproval(ctx context.Context, approvalId openapi_types.UU
 
 // SuggestArticles The articles a service's portal offers for what a requester types
 //
-// At most ten articles published to the service's portal that the words find, best first - or, without words, the most read: offered while a request is typed, so that a question answered already need not be asked. Each in the reader's language where a variant of its page is written in it, and found by that variant's words, where the page's hub uses the Wiki's option *Translations*; elsewhere the page itself. Only live pages, never one behind a restriction. Needs REQUEST at the collection.
+// At most ten articles published to the service's portal that the words find, best first - or, without words, the most read: offered while a request is typed, so that a question answered already need not be asked. Each in the reader's language where a variant of its page is written in it, and found by that variant's words, where the page's hub uses the Wiki's option *Translations*; elsewhere the page itself. Only live pages, never one behind a restriction. Needs REQUEST at the collection. Needs the Wiki's option *Help articles* in use at the service's hub (`module.option_off`), with the Service desk on there (`module.off`).
 //
 // Corresponds with GET /articles (the `SuggestArticles` operationId).
 func (c *Client) SuggestArticles(ctx context.Context, params *SuggestArticlesParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -51372,7 +51372,7 @@ func (c *Client) SuggestArticles(ctx context.Context, params *SuggestArticlesPar
 
 // ReadArticle Open an article of a service's portal
 //
-// The article's page alone with its Markdown body, as it stands now, in the reader's language where a variant of the page is written in it - the exact tag first, then the language alone, then the page itself - where the page's hub uses the Wiki's option *Translations*, elsewhere the page itself; the opening is counted on the article. Unpublished, trashed, archived or restricted since, it is not found. Needs REQUEST at the collection.
+// The article's page alone with its Markdown body, as it stands now, in the reader's language where a variant of the page is written in it - the exact tag first, then the language alone, then the page itself - where the page's hub uses the Wiki's option *Translations*, elsewhere the page itself; the opening is counted on the article. Unpublished, trashed, archived or restricted since, it is not found. Needs REQUEST at the collection. Needs the Wiki's option *Help articles* in use at the service's hub (`module.option_off`), with the Service desk on there (`module.off`).
 //
 // Corresponds with GET /articles/{pageId} (the `ReadArticle` operationId).
 func (c *Client) ReadArticle(ctx context.Context, pageId PageId, params *ReadArticleParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -51389,7 +51389,7 @@ func (c *Client) ReadArticle(ctx context.Context, pageId PageId, params *ReadArt
 
 // RateArticleWithBody Say whether an article helped
 //
-// One answer per person and service; a second replaces the first. The publisher sees the counts, never who said what. Needs REQUEST at the collection.
+// One answer per person and service; a second replaces the first. The publisher sees the counts, never who said what. Needs REQUEST at the collection. Needs the Wiki's option *Help articles* in use at the service's hub (`module.option_off`), with the Service desk on there (`module.off`).
 //
 // Takes any type of body and a specified content type.
 //
@@ -51408,7 +51408,7 @@ func (c *Client) RateArticleWithBody(ctx context.Context, pageId PageId, content
 
 // RateArticle Say whether an article helped
 //
-// One answer per person and service; a second replaces the first. The publisher sees the counts, never who said what. Needs REQUEST at the collection.
+// One answer per person and service; a second replaces the first. The publisher sees the counts, never who said what. Needs REQUEST at the collection. Needs the Wiki's option *Help articles* in use at the service's hub (`module.option_off`), with the Service desk on there (`module.off`).
 //
 // Takes a body of the `application/json` content type.
 //
@@ -64893,7 +64893,7 @@ func (c *Client) ReadPageAccess(ctx context.Context, pageId PageId, reqEditors .
 
 // PublishPageToPortalWithBody Publish a page to a service's portal
 //
-// Publishes the page as an article of one service's portal: the requesters of that collection read it and are offered it while they type a request. With `with_subpages`, the page is shared as a space: every page under it reaches the same requesters, as it stands at each reading, except a page behind a restriction and everything under that. Never a page behind a restriction (`pages.article_restricted`); publishing twice the same way changes nothing, publishing again the other way changes only `with_subpages`. Needs MANAGE_MEMBERS on the page's hub and READ at the collection.
+// Publishes the page as an article of one service's portal: the requesters of that collection read it and are offered it while they type a request. With `with_subpages`, the page is shared as a space: every page under it reaches the same requesters, as it stands at each reading, except a page behind a restriction and everything under that. Never a page behind a restriction (`pages.article_restricted`); publishing twice the same way changes nothing, publishing again the other way changes only `with_subpages`. Needs MANAGE_MEMBERS on the page's hub and READ at the collection. Needs the Wiki's option *Help articles* in use at the service's hub (`module.option_off`), with the Service desk on there (`module.off`).
 //
 // Takes any type of body and a specified content type.
 //
@@ -64912,7 +64912,7 @@ func (c *Client) PublishPageToPortalWithBody(ctx context.Context, pageId PageId,
 
 // PublishPageToPortal Publish a page to a service's portal
 //
-// Publishes the page as an article of one service's portal: the requesters of that collection read it and are offered it while they type a request. With `with_subpages`, the page is shared as a space: every page under it reaches the same requesters, as it stands at each reading, except a page behind a restriction and everything under that. Never a page behind a restriction (`pages.article_restricted`); publishing twice the same way changes nothing, publishing again the other way changes only `with_subpages`. Needs MANAGE_MEMBERS on the page's hub and READ at the collection.
+// Publishes the page as an article of one service's portal: the requesters of that collection read it and are offered it while they type a request. With `with_subpages`, the page is shared as a space: every page under it reaches the same requesters, as it stands at each reading, except a page behind a restriction and everything under that. Never a page behind a restriction (`pages.article_restricted`); publishing twice the same way changes nothing, publishing again the other way changes only `with_subpages`. Needs MANAGE_MEMBERS on the page's hub and READ at the collection. Needs the Wiki's option *Help articles* in use at the service's hub (`module.option_off`), with the Service desk on there (`module.off`).
 //
 // Takes a body of the `application/json` content type.
 //
@@ -64931,7 +64931,7 @@ func (c *Client) PublishPageToPortal(ctx context.Context, pageId PageId, body Pu
 
 // UnpublishPageFromPortal Take a page back from a service's portal
 //
-// Its openings and ratings go with it. Needs MANAGE_MEMBERS on the page's hub.
+// Its openings and ratings go with it. Needs MANAGE_MEMBERS on the page's hub. Needs the Wiki's option *Help articles* in use at the service's hub (`module.option_off`), with the Service desk on there (`module.off`).
 //
 // Corresponds with DELETE /pages/{pageId}/articles/{collectionId} (the `UnpublishPageFromPortal` operationId).
 func (c *Client) UnpublishPageFromPortal(ctx context.Context, pageId PageId, collectionId openapi_types.UUID, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -66294,7 +66294,7 @@ func (c *Client) SetWorkspaceTolerance(ctx context.Context, body SetWorkspaceTol
 
 // ListPortalKnowledge What a service's portal shares of the knowledge base
 //
-// Every article and every space published to the service's portal, each space with the pages under it a requester reads: live, never behind a restriction nor under one, never a language variant (opening a page answers it in the reader's language). At most 500 pages per space. Needs REQUEST at the collection.
+// Every article and every space published to the service's portal, each space with the pages under it a requester reads: live, never behind a restriction nor under one, never a language variant (opening a page answers it in the reader's language). At most 500 pages per space. Needs REQUEST at the collection. Needs the Wiki's option *Help articles* in use at the service's hub (`module.option_off`), with the Service desk on there (`module.off`).
 //
 // Corresponds with GET /portal-knowledge (the `ListPortalKnowledge` operationId).
 func (c *Client) ListPortalKnowledge(ctx context.Context, params *ListPortalKnowledgeParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -118938,7 +118938,7 @@ type ClientWithResponsesInterface interface {
 
 	// SuggestArticlesWithResponse The articles a service's portal offers for what a requester types
 	//
-	// At most ten articles published to the service's portal that the words find, best first - or, without words, the most read: offered while a request is typed, so that a question answered already need not be asked. Each in the reader's language where a variant of its page is written in it, and found by that variant's words, where the page's hub uses the Wiki's option *Translations*; elsewhere the page itself. Only live pages, never one behind a restriction. Needs REQUEST at the collection.
+	// At most ten articles published to the service's portal that the words find, best first - or, without words, the most read: offered while a request is typed, so that a question answered already need not be asked. Each in the reader's language where a variant of its page is written in it, and found by that variant's words, where the page's hub uses the Wiki's option *Translations*; elsewhere the page itself. Only live pages, never one behind a restriction. Needs REQUEST at the collection. Needs the Wiki's option *Help articles* in use at the service's hub (`module.option_off`), with the Service desk on there (`module.off`).
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -118947,7 +118947,7 @@ type ClientWithResponsesInterface interface {
 
 	// ReadArticleWithResponse Open an article of a service's portal
 	//
-	// The article's page alone with its Markdown body, as it stands now, in the reader's language where a variant of the page is written in it - the exact tag first, then the language alone, then the page itself - where the page's hub uses the Wiki's option *Translations*, elsewhere the page itself; the opening is counted on the article. Unpublished, trashed, archived or restricted since, it is not found. Needs REQUEST at the collection.
+	// The article's page alone with its Markdown body, as it stands now, in the reader's language where a variant of the page is written in it - the exact tag first, then the language alone, then the page itself - where the page's hub uses the Wiki's option *Translations*, elsewhere the page itself; the opening is counted on the article. Unpublished, trashed, archived or restricted since, it is not found. Needs REQUEST at the collection. Needs the Wiki's option *Help articles* in use at the service's hub (`module.option_off`), with the Service desk on there (`module.off`).
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -118956,7 +118956,7 @@ type ClientWithResponsesInterface interface {
 
 	// RateArticleWithBodyWithResponse Say whether an article helped
 	//
-	// One answer per person and service; a second replaces the first. The publisher sees the counts, never who said what. Needs REQUEST at the collection.
+	// One answer per person and service; a second replaces the first. The publisher sees the counts, never who said what. Needs REQUEST at the collection. Needs the Wiki's option *Help articles* in use at the service's hub (`module.option_off`), with the Service desk on there (`module.off`).
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -118965,7 +118965,7 @@ type ClientWithResponsesInterface interface {
 
 	// RateArticleWithResponse Say whether an article helped
 	//
-	// One answer per person and service; a second replaces the first. The publisher sees the counts, never who said what. Needs REQUEST at the collection.
+	// One answer per person and service; a second replaces the first. The publisher sees the counts, never who said what. Needs REQUEST at the collection. Needs the Wiki's option *Help articles* in use at the service's hub (`module.option_off`), with the Service desk on there (`module.off`).
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -125837,7 +125837,7 @@ type ClientWithResponsesInterface interface {
 
 	// PublishPageToPortalWithBodyWithResponse Publish a page to a service's portal
 	//
-	// Publishes the page as an article of one service's portal: the requesters of that collection read it and are offered it while they type a request. With `with_subpages`, the page is shared as a space: every page under it reaches the same requesters, as it stands at each reading, except a page behind a restriction and everything under that. Never a page behind a restriction (`pages.article_restricted`); publishing twice the same way changes nothing, publishing again the other way changes only `with_subpages`. Needs MANAGE_MEMBERS on the page's hub and READ at the collection.
+	// Publishes the page as an article of one service's portal: the requesters of that collection read it and are offered it while they type a request. With `with_subpages`, the page is shared as a space: every page under it reaches the same requesters, as it stands at each reading, except a page behind a restriction and everything under that. Never a page behind a restriction (`pages.article_restricted`); publishing twice the same way changes nothing, publishing again the other way changes only `with_subpages`. Needs MANAGE_MEMBERS on the page's hub and READ at the collection. Needs the Wiki's option *Help articles* in use at the service's hub (`module.option_off`), with the Service desk on there (`module.off`).
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -125846,7 +125846,7 @@ type ClientWithResponsesInterface interface {
 
 	// PublishPageToPortalWithResponse Publish a page to a service's portal
 	//
-	// Publishes the page as an article of one service's portal: the requesters of that collection read it and are offered it while they type a request. With `with_subpages`, the page is shared as a space: every page under it reaches the same requesters, as it stands at each reading, except a page behind a restriction and everything under that. Never a page behind a restriction (`pages.article_restricted`); publishing twice the same way changes nothing, publishing again the other way changes only `with_subpages`. Needs MANAGE_MEMBERS on the page's hub and READ at the collection.
+	// Publishes the page as an article of one service's portal: the requesters of that collection read it and are offered it while they type a request. With `with_subpages`, the page is shared as a space: every page under it reaches the same requesters, as it stands at each reading, except a page behind a restriction and everything under that. Never a page behind a restriction (`pages.article_restricted`); publishing twice the same way changes nothing, publishing again the other way changes only `with_subpages`. Needs MANAGE_MEMBERS on the page's hub and READ at the collection. Needs the Wiki's option *Help articles* in use at the service's hub (`module.option_off`), with the Service desk on there (`module.off`).
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -125855,7 +125855,7 @@ type ClientWithResponsesInterface interface {
 
 	// UnpublishPageFromPortalWithResponse Take a page back from a service's portal
 	//
-	// Its openings and ratings go with it. Needs MANAGE_MEMBERS on the page's hub.
+	// Its openings and ratings go with it. Needs MANAGE_MEMBERS on the page's hub. Needs the Wiki's option *Help articles* in use at the service's hub (`module.option_off`), with the Service desk on there (`module.off`).
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -126530,7 +126530,7 @@ type ClientWithResponsesInterface interface {
 
 	// ListPortalKnowledgeWithResponse What a service's portal shares of the knowledge base
 	//
-	// Every article and every space published to the service's portal, each space with the pages under it a requester reads: live, never behind a restriction nor under one, never a language variant (opening a page answers it in the reader's language). At most 500 pages per space. Needs REQUEST at the collection.
+	// Every article and every space published to the service's portal, each space with the pages under it a requester reads: live, never behind a restriction nor under one, never a language variant (opening a page answers it in the reader's language). At most 500 pages per space. Needs REQUEST at the collection. Needs the Wiki's option *Help articles* in use at the service's hub (`module.option_off`), with the Service desk on there (`module.off`).
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -178656,7 +178656,7 @@ func (c *ClientWithResponses) DecideApprovalWithResponse(ctx context.Context, ap
 
 // SuggestArticlesWithResponse The articles a service's portal offers for what a requester types
 //
-// At most ten articles published to the service's portal that the words find, best first - or, without words, the most read: offered while a request is typed, so that a question answered already need not be asked. Each in the reader's language where a variant of its page is written in it, and found by that variant's words, where the page's hub uses the Wiki's option *Translations*; elsewhere the page itself. Only live pages, never one behind a restriction. Needs REQUEST at the collection.
+// At most ten articles published to the service's portal that the words find, best first - or, without words, the most read: offered while a request is typed, so that a question answered already need not be asked. Each in the reader's language where a variant of its page is written in it, and found by that variant's words, where the page's hub uses the Wiki's option *Translations*; elsewhere the page itself. Only live pages, never one behind a restriction. Needs REQUEST at the collection. Needs the Wiki's option *Help articles* in use at the service's hub (`module.option_off`), with the Service desk on there (`module.off`).
 //
 // Returns a wrapper object for the known response body format(s).
 //
@@ -178671,7 +178671,7 @@ func (c *ClientWithResponses) SuggestArticlesWithResponse(ctx context.Context, p
 
 // ReadArticleWithResponse Open an article of a service's portal
 //
-// The article's page alone with its Markdown body, as it stands now, in the reader's language where a variant of the page is written in it - the exact tag first, then the language alone, then the page itself - where the page's hub uses the Wiki's option *Translations*, elsewhere the page itself; the opening is counted on the article. Unpublished, trashed, archived or restricted since, it is not found. Needs REQUEST at the collection.
+// The article's page alone with its Markdown body, as it stands now, in the reader's language where a variant of the page is written in it - the exact tag first, then the language alone, then the page itself - where the page's hub uses the Wiki's option *Translations*, elsewhere the page itself; the opening is counted on the article. Unpublished, trashed, archived or restricted since, it is not found. Needs REQUEST at the collection. Needs the Wiki's option *Help articles* in use at the service's hub (`module.option_off`), with the Service desk on there (`module.off`).
 //
 // Returns a wrapper object for the known response body format(s).
 //
@@ -178686,7 +178686,7 @@ func (c *ClientWithResponses) ReadArticleWithResponse(ctx context.Context, pageI
 
 // RateArticleWithBodyWithResponse Say whether an article helped
 //
-// One answer per person and service; a second replaces the first. The publisher sees the counts, never who said what. Needs REQUEST at the collection.
+// One answer per person and service; a second replaces the first. The publisher sees the counts, never who said what. Needs REQUEST at the collection. Needs the Wiki's option *Help articles* in use at the service's hub (`module.option_off`), with the Service desk on there (`module.off`).
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
@@ -178701,7 +178701,7 @@ func (c *ClientWithResponses) RateArticleWithBodyWithResponse(ctx context.Contex
 
 // RateArticleWithResponse Say whether an article helped
 //
-// One answer per person and service; a second replaces the first. The publisher sees the counts, never who said what. Needs REQUEST at the collection.
+// One answer per person and service; a second replaces the first. The publisher sees the counts, never who said what. Needs REQUEST at the collection. Needs the Wiki's option *Help articles* in use at the service's hub (`module.option_off`), with the Service desk on there (`module.off`).
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //
@@ -189899,7 +189899,7 @@ func (c *ClientWithResponses) ReadPageAccessWithResponse(ctx context.Context, pa
 
 // PublishPageToPortalWithBodyWithResponse Publish a page to a service's portal
 //
-// Publishes the page as an article of one service's portal: the requesters of that collection read it and are offered it while they type a request. With `with_subpages`, the page is shared as a space: every page under it reaches the same requesters, as it stands at each reading, except a page behind a restriction and everything under that. Never a page behind a restriction (`pages.article_restricted`); publishing twice the same way changes nothing, publishing again the other way changes only `with_subpages`. Needs MANAGE_MEMBERS on the page's hub and READ at the collection.
+// Publishes the page as an article of one service's portal: the requesters of that collection read it and are offered it while they type a request. With `with_subpages`, the page is shared as a space: every page under it reaches the same requesters, as it stands at each reading, except a page behind a restriction and everything under that. Never a page behind a restriction (`pages.article_restricted`); publishing twice the same way changes nothing, publishing again the other way changes only `with_subpages`. Needs MANAGE_MEMBERS on the page's hub and READ at the collection. Needs the Wiki's option *Help articles* in use at the service's hub (`module.option_off`), with the Service desk on there (`module.off`).
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
@@ -189914,7 +189914,7 @@ func (c *ClientWithResponses) PublishPageToPortalWithBodyWithResponse(ctx contex
 
 // PublishPageToPortalWithResponse Publish a page to a service's portal
 //
-// Publishes the page as an article of one service's portal: the requesters of that collection read it and are offered it while they type a request. With `with_subpages`, the page is shared as a space: every page under it reaches the same requesters, as it stands at each reading, except a page behind a restriction and everything under that. Never a page behind a restriction (`pages.article_restricted`); publishing twice the same way changes nothing, publishing again the other way changes only `with_subpages`. Needs MANAGE_MEMBERS on the page's hub and READ at the collection.
+// Publishes the page as an article of one service's portal: the requesters of that collection read it and are offered it while they type a request. With `with_subpages`, the page is shared as a space: every page under it reaches the same requesters, as it stands at each reading, except a page behind a restriction and everything under that. Never a page behind a restriction (`pages.article_restricted`); publishing twice the same way changes nothing, publishing again the other way changes only `with_subpages`. Needs MANAGE_MEMBERS on the page's hub and READ at the collection. Needs the Wiki's option *Help articles* in use at the service's hub (`module.option_off`), with the Service desk on there (`module.off`).
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //
@@ -189929,7 +189929,7 @@ func (c *ClientWithResponses) PublishPageToPortalWithResponse(ctx context.Contex
 
 // UnpublishPageFromPortalWithResponse Take a page back from a service's portal
 //
-// Its openings and ratings go with it. Needs MANAGE_MEMBERS on the page's hub.
+// Its openings and ratings go with it. Needs MANAGE_MEMBERS on the page's hub. Needs the Wiki's option *Help articles* in use at the service's hub (`module.option_off`), with the Service desk on there (`module.off`).
 //
 // Returns a wrapper object for the known response body format(s).
 //
@@ -191054,7 +191054,7 @@ func (c *ClientWithResponses) SetWorkspaceToleranceWithResponse(ctx context.Cont
 
 // ListPortalKnowledgeWithResponse What a service's portal shares of the knowledge base
 //
-// Every article and every space published to the service's portal, each space with the pages under it a requester reads: live, never behind a restriction nor under one, never a language variant (opening a page answers it in the reader's language). At most 500 pages per space. Needs REQUEST at the collection.
+// Every article and every space published to the service's portal, each space with the pages under it a requester reads: live, never behind a restriction nor under one, never a language variant (opening a page answers it in the reader's language). At most 500 pages per space. Needs REQUEST at the collection. Needs the Wiki's option *Help articles* in use at the service's hub (`module.option_off`), with the Service desk on there (`module.off`).
 //
 // Returns a wrapper object for the known response body format(s).
 //

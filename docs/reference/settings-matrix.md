@@ -251,6 +251,10 @@ one workspace, by person and place.
 | `module.knowledge.translations` | PLAN | `admin:instance` | the installation's operators |
 | `module.knowledge.translations` | WORKSPACE | `STRUCTURE` | OWNER, ADMIN |
 | `module.knowledge.translations` | HUB | `STRUCTURE` | OWNER, ADMIN |
+| `module.knowledge.help_articles` | INSTANCE | `admin:instance` | the installation's operators |
+| `module.knowledge.help_articles` | PLAN | `admin:instance` | the installation's operators |
+| `module.knowledge.help_articles` | WORKSPACE | `STRUCTURE` | OWNER, ADMIN |
+| `module.knowledge.help_articles` | HUB | `STRUCTURE` | OWNER, ADMIN |
 | `module.whiteboard.comments` | INSTANCE | `admin:instance` | the installation's operators |
 | `module.whiteboard.comments` | PLAN | `admin:instance` | the installation's operators |
 | `module.whiteboard.comments` | WORKSPACE | `STRUCTURE` | OWNER, ADMIN |

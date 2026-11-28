@@ -4735,6 +4735,7 @@
   "app.products.planning.baselines": "Baselines and tolerances",
   "app.products.knowledge.comments": "Comments",
   "app.products.knowledge.translations": "Translations",
+  "app.products.knowledge.help_articles": "Help articles",
   "app.products.whiteboard.comments": "Comments",
   "app.products.service_desk.promises": "Promises",
   "app.products.service_desk.reply_templates": "Reply templates",

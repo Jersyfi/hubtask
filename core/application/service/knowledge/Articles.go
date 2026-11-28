@@ -156,7 +156,7 @@ func (h PublishPageToPortal) Descriptor() usecase.Descriptor {
 			}
 			return ArticleOutput(article), nil
 		}),
-	}, wiki)
+	}, module.HelpArticles)
 }
 
 func twoIDs(in usecase.Input, first, second string) ([2]shared.ID, error) {
@@ -225,7 +225,7 @@ func (h UnpublishPageFromPortal) Descriptor() usecase.Descriptor {
 			}
 			return nil, h.Execute(ctx, actor, ids[0], ids[1])
 		}),
-	}, wiki)
+	}, module.HelpArticles)
 }
 
 // SuggestArticles answers the articles of a service a requester's words find, while they type a
@@ -343,7 +343,7 @@ func (h SuggestArticles) Descriptor() usecase.Descriptor {
 			}
 			return usecase.Output{"data": hits}, nil
 		}),
-	}, wiki)
+	}, module.HelpArticles)
 }
 
 // article reads a page a service's portal shares - published itself or under a space - inside a
@@ -451,7 +451,7 @@ func (h ReadArticle) Descriptor() usecase.Descriptor {
 				"content_language": nilIfEmpty(read.Language), "updated_at": read.Page.UpdatedAt,
 			}, nil
 		}),
-	}, wiki)
+	}, module.HelpArticles)
 }
 
 // RateArticle keeps a requester's "was this helpful?" of an article, replacing what they said
@@ -509,7 +509,7 @@ func (h RateArticle) Descriptor() usecase.Descriptor {
 			}
 			return usecase.Output{"page_id": ids[1].String(), "collection_id": ids[0].String(), "helpful": helpful}, nil
 		}),
-	}, wiki)
+	}, module.HelpArticles)
 }
 
 // ListPortalKnowledge answers what a service's portal shares of the knowledge base: each article
@@ -573,5 +573,5 @@ func (h ListPortalKnowledge) Descriptor() usecase.Descriptor {
 			}
 			return usecase.Output{"data": data}, nil
 		}),
-	}, wiki)
+	}, module.HelpArticles)
 }

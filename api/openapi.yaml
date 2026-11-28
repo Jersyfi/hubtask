@@ -4316,7 +4316,9 @@ paths:
         answered already need not be asked. Each in the reader's language where a variant of its
         page is written in it, and found by that variant's words, where the page's hub uses the
         Wiki's option *Translations*; elsewhere the page itself. Only live pages, never one behind
-        a restriction. Needs REQUEST at the collection.
+        a restriction. Needs REQUEST at the collection. Needs the Wiki's option *Help articles* in
+        use at the service's hub (`module.option_off`), with the Service desk on there
+        (`module.off`).
       parameters:
         - $ref: "#/components/parameters/CollectionId"
         - name: text
@@ -4341,7 +4343,9 @@ paths:
       description: >
         Every article and every space published to the service's portal, each space with the pages
         under it a requester reads: live, never behind a restriction nor under one, never a language
-        variant (opening a page answers it in the reader's language). At most 500 pages per space. Needs REQUEST at the collection.
+        variant (opening a page answers it in the reader's language). At most 500 pages per space.
+        Needs REQUEST at the collection. Needs the Wiki's option *Help articles* in use at the
+        service's hub (`module.option_off`), with the Service desk on there (`module.off`).
       parameters:
         - $ref: "#/components/parameters/CollectionId"
       responses:
@@ -4367,7 +4371,8 @@ paths:
         language alone, then the page itself - where the page's hub uses the Wiki's option
         *Translations*, elsewhere the page itself; the opening is counted on the article.
         Unpublished, trashed, archived or restricted since, it is not found. Needs REQUEST at the
-        collection.
+        collection. Needs the Wiki's option *Help articles* in use at the service's hub
+        (`module.option_off`), with the Service desk on there (`module.off`).
       parameters:
         - $ref: "#/components/parameters/CollectionId"
       responses:
@@ -4389,7 +4394,9 @@ paths:
       summary: Say whether an article helped
       description: >
         One answer per person and service; a second replaces the first. The publisher sees the
-        counts, never who said what. Needs REQUEST at the collection.
+        counts, never who said what. Needs REQUEST at the collection. Needs the Wiki's option
+        *Help articles* in use at the service's hub (`module.option_off`), with the Service desk
+        on there (`module.off`).
       requestBody:
         required: true
         content:
@@ -26028,7 +26035,9 @@ paths:
         stands at each reading, except a page behind a restriction and everything under that.
         Never a page behind a restriction (`pages.article_restricted`); publishing twice the same
         way changes nothing, publishing again the other way changes only `with_subpages`. Needs
-        MANAGE_MEMBERS on the page's hub and READ at the collection.
+        MANAGE_MEMBERS on the page's hub and READ at the collection. Needs the Wiki's option
+        *Help articles* in use at the service's hub (`module.option_off`), with the Service desk
+        on there (`module.off`).
       requestBody:
         required: true
         content:
@@ -26064,7 +26073,10 @@ paths:
       x-hubtask-rest: generated
       x-hubtask-cli: "page unpublish"
       summary: Take a page back from a service's portal
-      description: Its openings and ratings go with it. Needs MANAGE_MEMBERS on the page's hub.
+      description: >
+        Its openings and ratings go with it. Needs MANAGE_MEMBERS on the page's hub. Needs the
+        Wiki's option *Help articles* in use at the service's hub (`module.option_off`), with the
+        Service desk on there (`module.off`).
       responses:
         "204":
           description: Taken back

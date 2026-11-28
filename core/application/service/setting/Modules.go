@@ -1180,7 +1180,19 @@ func optionIn(option module.Option, on module.Set, layers []domain.Layer, where 
 	if !found || (option.Collection && where.Collection.IsZero()) {
 		return module.OptionRefusal(option.Ref(), module.OptionOffCode)
 	}
-	return module.ResolveOption(option, on.Has(option.Module), layers...).Require()
+	if err := module.ResolveOption(option, on.Has(option.Module), layers...).Require(); err != nil {
+		return err
+	}
+	// A product it needs may be switched off after the option was chosen; no switch refuses that,
+	// so the gate does (choice 255).
+	for _, need := range option.Needs {
+		if need.Option == "" {
+			if err := on.Require(need.Module); err != nil {
+				return err
+			}
+		}
+	}
+	return nil
 }
 
 // RequireOption refuses an option out of use at a hub or a collection of it, or at the workspace

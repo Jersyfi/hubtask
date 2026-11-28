@@ -263,6 +263,10 @@ var optionRows = map[module.OptionRef][]string{
 	module.PageComments:   {"AddPageComment", "ListPageComments", "ChangePageComment", "DeletePageComment"},
 	module.Drafts:         {"PublishPage", "DiscardPageDraft", "VerifyPage"},
 	module.PublicLinks:    {"CreatePagePublicLink", "DeletePagePublicLink"},
+	module.HelpArticles: {
+		"PublishPageToPortal", "UnpublishPageFromPortal", "SuggestArticles", "ReadArticle", "RateArticle",
+		"ListPortalKnowledge",
+	},
 	module.RatesBudgets: {
 		"ListBillingRates", "SetBillingRate", "RemoveBillingRate", "ListCostRates", "SetCostRate", "RemoveCostRate",
 		"ReadBudget", "SetBudget", "RemoveBudget", "ExportTimeRecords.costs",
@@ -423,6 +427,34 @@ func TestTheWikisInputsOfANoteAreRefusedWhereTheWikiIsOff(t *testing.T) {
 		}
 		if _, err := wrap(descriptor, usecase.HandlerFunc(passes)).Invoke(context.Background(), actor(), usecase.Input{}); err != nil {
 			t.Errorf("%s without its Wiki input, the Wiki off = %v, want it through", operation, err)
+		}
+	}
+}
+
+// An option needing a product is out of use where that product is off, whatever the option's own
+// value: help articles in use at the workspace with the desk off are refused module.off with the
+// desk's name, and admitted once the desk is on (choice 255).
+func TestAnOptionNeedingAProductIsRefusedWhereThatProductIsOff(t *testing.T) {
+	descriptor := usecase.Descriptor{Name: "ReadAnArticle", Summary: "test", Module: module.Knowledge, Option: module.HelpArticles}
+	for _, desk := range []bool{false, true} {
+		modules, store, _ := fixture()
+		store.rows[workspaceAt] = map[domain.Key]domain.Entry{
+			module.Knowledge.SettingKey():    {Value: true, Hold: domain.HoldSet},
+			module.ServiceDesk.SettingKey():  {Value: desk, Hold: domain.HoldSet},
+			module.Workflows.SettingKey():    {Value: true, Hold: domain.HoldSet},
+			"module.knowledge.help_articles": {Value: module.ValueOn, Hold: domain.HoldSet},
+		}
+		wrap := settingservice.ModuleGate{Modules: modules}.Wrap(nil)
+		_, err := wrap(descriptor, usecase.HandlerFunc(passes)).Invoke(context.Background(), actor(), usecase.Input{})
+		if desk {
+			if err != nil {
+				t.Errorf("with the desk on: %v", err)
+			}
+			continue
+		}
+		var refusal *shared.Error
+		if !refusedWith(err, module.OffCode) || !errors.As(err, &refusal) || refusal.Params["module"] != string(module.ServiceDesk) {
+			t.Errorf("with the desk off: %v, want module.off naming the desk", err)
 		}
 	}
 }

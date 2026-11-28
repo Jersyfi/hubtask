@@ -94,6 +94,10 @@ var PublicLinks = OptionRef{Module: Knowledge, Option: "public_links"}
 // language (UC-DOC-13).
 var Translations = OptionRef{Module: Knowledge, Option: "translations"}
 
+// HelpArticles lets a hub's pages be published to a service's portal, where its requesters read,
+// find and rate them (UC-DOC-13); it needs the Service desk.
+var HelpArticles = OptionRef{Module: Knowledge, Option: "help_articles"}
+
 // WhiteboardComments lets a hub discuss a board in threads on it (UC-CNV-09).
 var WhiteboardComments = OptionRef{Module: Whiteboard, Option: "comments"}
 
@@ -162,6 +166,7 @@ var options = []Option{
 	{Module: Knowledge, Key: Drafts.Option, FlagKey: "knowledge.drafts", HubAlone: true},
 	{Module: Knowledge, Key: PublicLinks.Option, FlagKey: "knowledge.public_links"},
 	{Module: Knowledge, Key: Translations.Option},
+	{Module: Knowledge, Key: HelpArticles.Option, Needs: []OptionRef{{Module: ServiceDesk}}},
 	{Module: Whiteboard, Key: WhiteboardComments.Option, Standard: true},
 	{Module: ServiceDesk, Key: Promises.Option, Standard: true},
 	{Module: ServiceDesk, Key: ReplyTemplates.Option, Standard: true},

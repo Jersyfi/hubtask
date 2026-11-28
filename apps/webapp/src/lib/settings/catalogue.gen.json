@@ -2128,6 +2128,42 @@
       ]
     },
     {
+      "key": "module.knowledge.help_articles",
+      "kind": "CHOICE",
+      "levels": [
+        "INSTANCE",
+        "PLAN",
+        "WORKSPACE",
+        "HUB"
+      ],
+      "lockable": true,
+      "may": "TIGHTEN",
+      "options": [
+        "ON",
+        "AVAILABLE",
+        "OFF"
+      ],
+      "restrictable": false,
+      "writers": [
+        {
+          "level": "INSTANCE",
+          "permission": "admin:instance"
+        },
+        {
+          "level": "PLAN",
+          "permission": "admin:instance"
+        },
+        {
+          "level": "WORKSPACE",
+          "permission": "STRUCTURE"
+        },
+        {
+          "level": "HUB",
+          "permission": "STRUCTURE"
+        }
+      ]
+    },
+    {
       "key": "module.whiteboard.comments",
       "kind": "CHOICE",
       "levels": [
