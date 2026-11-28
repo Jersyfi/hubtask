@@ -809,3 +809,74 @@ func TestCountOptionReachCountsOnlyTheCallersOwnRequesterOrganisations(t *testin
 		t.Errorf("another workspace, naming A's hub, counts %v, want its own alone", got)
 	}
 }
+
+// discoveryIn writes, at the hub, a connector, a run with an open hold and a resolved one, and an
+// open duplicate and a resolved one.
+func discoveryIn(ctx context.Context, t *testing.T, admin *pgxpool.Pool, tenant, hub, author shared.ID) {
+	t.Helper()
+	run := freshID(t).String()
+	key := "c" + strings.ReplaceAll(freshID(t).String(), "-", "")
+	for _, statement := range []struct {
+		sql  string
+		args []any
+	}{
+		{`INSERT INTO cmdb_connector (id, tenant_id, hub_id, key, kind, source_key, run_as, created_at, updated_at)
+			VALUES ($1, $2, $3, $4, 'GLPI', 'glpi', $5, now(), now())`, []any{freshID(t).String(), tenant.String(), hub.String(), key, author.String()}},
+		{`INSERT INTO cmdb_run (id, tenant_id, hub_id, source_key, actor_id, started_at)
+			VALUES ($1, $2, $3, 'glpi', $4, now())`, []any{run, tenant.String(), hub.String(), author.String()}},
+		{`INSERT INTO cmdb_hold (id, tenant_id, hub_id, run_id, source_key, item, reason, created_at)
+			VALUES ($1, $2, $3, $4, 'glpi', '{}', 'AMBIGUOUS', now())`, []any{freshID(t).String(), tenant.String(), hub.String(), run}},
+		{`INSERT INTO cmdb_hold (id, tenant_id, hub_id, run_id, source_key, item, reason, created_at, resolved_at)
+			VALUES ($1, $2, $3, $4, 'glpi', '{}', 'AMBIGUOUS', now(), now())`, []any{freshID(t).String(), tenant.String(), hub.String(), run}},
+		{`INSERT INTO cmdb_duplicate (id, tenant_id, hub_id, ci_ids, rule, created_at)
+			VALUES ($1, $2, $3, ARRAY[$4::uuid, $5::uuid], 'serial', now())`, []any{freshID(t).String(), tenant.String(), hub.String(), freshID(t).String(), freshID(t).String()}},
+		{`INSERT INTO cmdb_duplicate (id, tenant_id, hub_id, ci_ids, rule, created_at, resolved_at)
+			VALUES ($1, $2, $3, ARRAY[$4::uuid, $5::uuid], 'serial', now(), now())`, []any{freshID(t).String(), tenant.String(), hub.String(), freshID(t).String(), freshID(t).String()}},
+	} {
+		if _, err := admin.Exec(ctx, statement.sql, statement.args...); err != nil {
+			t.Fatalf("writing what discovery holds: %v", err)
+		}
+	}
+}
+
+func countDiscoveryReach(ctx context.Context, t *testing.T, tenant, hub shared.ID) map[string]int {
+	t.Helper()
+	var counts map[string]int
+	if err := read(ctx, t, tenant, func(ctx context.Context) error {
+		var err error
+		counts, err = postgres.OptionReachRepository{}.CountOptionReach(ctx, module.Discovery, hub, "")
+		return err
+	}); err != nil {
+		t.Fatalf("counting what discovery holds: %v", err)
+	}
+	return counts
+}
+
+// CountOptionReach for Assets' Discovery (UC-WRK-50 check 8), with its cross-tenant negative test
+// (gate SG-3): the connectors, runs, open holds and open duplicates of the workspace, or of one
+// hub; B's never A's.
+func TestCountOptionReachCountsOnlyTheCallersOwnDiscovery(t *testing.T) {
+	ctx := context.Background()
+	seedContainerTenants(ctx, t)
+	tenant, author := seedOwnTenant(ctx, t)
+	admin := adminPool(ctx, t)
+
+	hub, _ := hubWithCollection(ctx, t, tenant, author)
+	other, _ := hubWithCollection(ctx, t, tenant, author)
+	discoveryIn(ctx, t, admin, tenant, hub, author)
+	discoveryIn(ctx, t, admin, tenant, other, author)
+	foreign, stranger := seedOwnTenant(ctx, t)
+	foreignHub, _ := hubWithCollection(ctx, t, foreign, stranger)
+	discoveryIn(ctx, t, admin, foreign, foreignHub, stranger)
+
+	one := map[string]int{"connectors": 1, "runs": 1, "holds": 1, "duplicates": 1}
+	if got, want := countDiscoveryReach(ctx, t, tenant, ""), map[string]int{"connectors": 2, "runs": 2, "holds": 2, "duplicates": 2}; !maps.Equal(got, want) {
+		t.Errorf("the workspace counts %v, want %v", got, want)
+	}
+	if got := countDiscoveryReach(ctx, t, tenant, hub); !maps.Equal(got, one) {
+		t.Errorf("the hub counts %v, want %v", got, one)
+	}
+	if got, want := countDiscoveryReach(ctx, t, foreign, hub), map[string]int{"connectors": 0, "runs": 0, "holds": 0, "duplicates": 0}; !maps.Equal(got, want) {
+		t.Errorf("another workspace, naming A's hub, counts %v, want nothing", got)
+	}
+}

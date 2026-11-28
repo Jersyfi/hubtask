@@ -97,6 +97,14 @@ func (OptionReachRepository) CountOptionReach(
 			return nil, queryFailed("counting what requester organisations hold", err)
 		}
 		return map[string]int{"organisations": int(organisations)}, nil
+	case module.Discovery:
+		row, err := queries.CountDiscoveryReach(ctx, hub)
+		if err != nil {
+			return nil, queryFailed("counting what discovery holds", err)
+		}
+		return map[string]int{
+			"connectors": int(row.Connectors), "runs": int(row.Runs), "holds": int(row.Holds), "duplicates": int(row.Duplicates),
+		}, nil
 	case module.Baselines:
 		baselines, err := queries.CountBaselinesReach(ctx, hub)
 		if err != nil {

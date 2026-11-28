@@ -33,6 +33,43 @@ func (q *Queries) CountCmdbConnectors(ctx context.Context, hubID pgtype.UUID) (i
 	return count, err
 }
 
+const countDiscoveryReach = `-- name: CountDiscoveryReach :one
+SELECT
+  (SELECT count(*) FROM cmdb_connector c
+    WHERE c.tenant_id = current_tenant_id()
+      AND ($1::uuid IS NULL OR c.hub_id = $1::uuid))::int AS connectors,
+  (SELECT count(*) FROM cmdb_run r
+    WHERE r.tenant_id = current_tenant_id()
+      AND ($1::uuid IS NULL OR r.hub_id = $1::uuid))::int AS runs,
+  (SELECT count(*) FROM cmdb_hold h
+    WHERE h.tenant_id = current_tenant_id() AND h.resolved_at IS NULL
+      AND ($1::uuid IS NULL OR h.hub_id = $1::uuid))::int AS holds,
+  (SELECT count(*) FROM cmdb_duplicate d
+    WHERE d.tenant_id = current_tenant_id() AND d.resolved_at IS NULL
+      AND ($1::uuid IS NULL OR d.hub_id = $1::uuid))::int AS duplicates
+`
+
+type CountDiscoveryReachRow struct {
+	Connectors int32
+	Runs       int32
+	Holds      int32
+	Duplicates int32
+}
+
+// What leaving Assets' Discovery out hides at the workspace, or at one hub: its connectors, its
+// reconciliation runs, and the holds and duplicates still open.
+func (q *Queries) CountDiscoveryReach(ctx context.Context, hubID pgtype.UUID) (CountDiscoveryReachRow, error) {
+	row := q.db.QueryRow(ctx, countDiscoveryReach, hubID)
+	var i CountDiscoveryReachRow
+	err := row.Scan(
+		&i.Connectors,
+		&i.Runs,
+		&i.Holds,
+		&i.Duplicates,
+	)
+	return i, err
+}
+
 const countExpiredConnectorRuns = `-- name: CountExpiredConnectorRuns :one
 SELECT count(*) FROM (
   SELECT 1 FROM cmdb_run AS due

@@ -457,3 +457,20 @@ SELECT count(*) FROM (
     )
   LIMIT sqlc.arg('ceiling')
 ) AS due;
+
+-- name: CountDiscoveryReach :one
+-- What leaving Assets' Discovery out hides at the workspace, or at one hub: its connectors, its
+-- reconciliation runs, and the holds and duplicates still open.
+SELECT
+  (SELECT count(*) FROM cmdb_connector c
+    WHERE c.tenant_id = current_tenant_id()
+      AND (sqlc.narg('hub_id')::uuid IS NULL OR c.hub_id = sqlc.narg('hub_id')::uuid))::int AS connectors,
+  (SELECT count(*) FROM cmdb_run r
+    WHERE r.tenant_id = current_tenant_id()
+      AND (sqlc.narg('hub_id')::uuid IS NULL OR r.hub_id = sqlc.narg('hub_id')::uuid))::int AS runs,
+  (SELECT count(*) FROM cmdb_hold h
+    WHERE h.tenant_id = current_tenant_id() AND h.resolved_at IS NULL
+      AND (sqlc.narg('hub_id')::uuid IS NULL OR h.hub_id = sqlc.narg('hub_id')::uuid))::int AS holds,
+  (SELECT count(*) FROM cmdb_duplicate d
+    WHERE d.tenant_id = current_tenant_id() AND d.resolved_at IS NULL
+      AND (sqlc.narg('hub_id')::uuid IS NULL OR d.hub_id = sqlc.narg('hub_id')::uuid))::int AS duplicates;
