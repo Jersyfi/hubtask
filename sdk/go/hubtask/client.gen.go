@@ -7588,6 +7588,24 @@ func (e ModuleOptionValue) Valid() bool {
 	}
 }
 
+// Defines values for ModuleStandardSetOptions.
+const (
+	ModuleStandardSetOptionsAVAILABLE ModuleStandardSetOptions = "AVAILABLE"
+	ModuleStandardSetOptionsON        ModuleStandardSetOptions = "ON"
+)
+
+// Valid indicates whether the value is a known member of the ModuleStandardSetOptions enum.
+func (e ModuleStandardSetOptions) Valid() bool {
+	switch e {
+	case ModuleStandardSetOptionsAVAILABLE:
+		return true
+	case ModuleStandardSetOptionsON:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for ModuleSwitchSwitch.
 const (
 	ModuleSwitchSwitchINHERIT ModuleSwitchSwitch = "INHERIT"
@@ -22142,6 +22160,15 @@ type ModuleReach struct {
 	Rules *int `json:"rules,omitempty"`
 }
 
+// ModuleStandardSet defines model for ModuleStandardSet.
+type ModuleStandardSet struct {
+	// Options Each option's key and whether it is in the standard set.
+	Options map[string]ModuleStandardSetOptions `json:"options"`
+}
+
+// ModuleStandardSetOptions defines model for ModuleStandardSet.Options.
+type ModuleStandardSetOptions string
+
 // ModuleState defines model for ModuleState.
 type ModuleState struct {
 	// LockedBy The level a value in force comes from; `DEFAULT` is Hubtask's own.
@@ -34170,6 +34197,9 @@ type SetModuleJSONRequestBody = ModuleSwitch
 // SetModuleOptionJSONRequestBody defines body for SetModuleOption for application/json ContentType.
 type SetModuleOptionJSONRequestBody = ModuleOptionSwitch
 
+// SetModuleStandardSetJSONRequestBody defines body for SetModuleStandardSet for application/json ContentType.
+type SetModuleStandardSetJSONRequestBody = ModuleStandardSet
+
 // SetUpOwnDomainJSONRequestBody defines body for SetUpOwnDomain for application/json ContentType.
 type SetUpOwnDomainJSONRequestBody = OwnDomainSetUp
 
@@ -46061,6 +46091,24 @@ type ClientInterface interface {
 	//
 	// Corresponds with GET /tenant/modules/{module}/reach (the `PreviewModuleReach` operationId).
 	PreviewModuleReach(ctx context.Context, module Module, params *PreviewModuleReachParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// SetModuleStandardSetWithBody Save which options a hub gets when it adds a product
+	//
+	// Saves the product's standard set at the workspace in one write: each option named is `ON`, in the set a hub gets when it adds the product, or `AVAILABLE`, allowed outside it. An option the workspace does not allow is refused with `setting.not_allowed`, `OFF` and an option that is a flag with `module.option_value_invalid`, a lock above with `setting.locked`. No hub using the product changes: each storing nothing for an option keeps the value it had as its own. Needs the right to change the shape of the workspace. The save is in the audit trail. The answer is every option of the product at the workspace.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with PUT /tenant/modules/{module}/standard-set (the `SetModuleStandardSet` operationId).
+	SetModuleStandardSetWithBody(ctx context.Context, module Module, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// SetModuleStandardSet Save which options a hub gets when it adds a product
+	//
+	// Saves the product's standard set at the workspace in one write: each option named is `ON`, in the set a hub gets when it adds the product, or `AVAILABLE`, allowed outside it. An option the workspace does not allow is refused with `setting.not_allowed`, `OFF` and an option that is a flag with `module.option_value_invalid`, a lock above with `setting.locked`. No hub using the product changes: each storing nothing for an option keeps the value it had as its own. Needs the right to change the shape of the workspace. The save is in the audit trail. The answer is every option of the product at the workspace.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with PUT /tenant/modules/{module}/standard-set (the `SetModuleStandardSet` operationId).
+	SetModuleStandardSet(ctx context.Context, module Module, body SetModuleStandardSetJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// RemoveOwnDomain The workspace's owner removes its own domain
 	//
@@ -70568,6 +70616,44 @@ func (c *Client) SetModuleOption(ctx context.Context, module Module, option stri
 // Corresponds with GET /tenant/modules/{module}/reach (the `PreviewModuleReach` operationId).
 func (c *Client) PreviewModuleReach(ctx context.Context, module Module, params *PreviewModuleReachParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewPreviewModuleReachRequest(c.Server, module, params)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// SetModuleStandardSetWithBody Save which options a hub gets when it adds a product
+//
+// Saves the product's standard set at the workspace in one write: each option named is `ON`, in the set a hub gets when it adds the product, or `AVAILABLE`, allowed outside it. An option the workspace does not allow is refused with `setting.not_allowed`, `OFF` and an option that is a flag with `module.option_value_invalid`, a lock above with `setting.locked`. No hub using the product changes: each storing nothing for an option keeps the value it had as its own. Needs the right to change the shape of the workspace. The save is in the audit trail. The answer is every option of the product at the workspace.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with PUT /tenant/modules/{module}/standard-set (the `SetModuleStandardSet` operationId).
+func (c *Client) SetModuleStandardSetWithBody(ctx context.Context, module Module, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewSetModuleStandardSetRequestWithBody(c.Server, module, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// SetModuleStandardSet Save which options a hub gets when it adds a product
+//
+// Saves the product's standard set at the workspace in one write: each option named is `ON`, in the set a hub gets when it adds the product, or `AVAILABLE`, allowed outside it. An option the workspace does not allow is refused with `setting.not_allowed`, `OFF` and an option that is a flag with `module.option_value_invalid`, a lock above with `setting.locked`. No hub using the product changes: each storing nothing for an option keeps the value it had as its own. Needs the right to change the shape of the workspace. The save is in the audit trail. The answer is every option of the product at the workspace.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with PUT /tenant/modules/{module}/standard-set (the `SetModuleStandardSet` operationId).
+func (c *Client) SetModuleStandardSet(ctx context.Context, module Module, body SetModuleStandardSetJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewSetModuleStandardSetRequest(c.Server, module, body)
 	if err != nil {
 		return nil, err
 	}
@@ -112282,6 +112368,53 @@ func NewPreviewModuleReachRequest(server string, module Module, params *PreviewM
 	return req, nil
 }
 
+// NewSetModuleStandardSetRequest calls the generic SetModuleStandardSet builder with application/json body
+func NewSetModuleStandardSetRequest(server string, module Module, body SetModuleStandardSetJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := json.Marshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewSetModuleStandardSetRequestWithBody(server, module, "application/json", bodyReader)
+}
+
+// NewSetModuleStandardSetRequestWithBody constructs an http.Request for the SetModuleStandardSet method, with any body, and a specified content type
+func NewSetModuleStandardSetRequestWithBody(server string, module Module, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "module", module, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/tenant/modules/%s/standard-set", pathParam0)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPut, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
 // NewRemoveOwnDomainRequest constructs an http.Request for the RemoveOwnDomain method
 func NewRemoveOwnDomainRequest(server string) (*http.Request, error) {
 	var err error
@@ -128617,6 +128750,24 @@ type ClientWithResponsesInterface interface {
 	//
 	// Corresponds with GET /tenant/modules/{module}/reach (the `PreviewModuleReach` operationId).
 	PreviewModuleReachWithResponse(ctx context.Context, module Module, params *PreviewModuleReachParams, reqEditors ...RequestEditorFn) (*PreviewModuleReachResult, error)
+
+	// SetModuleStandardSetWithBodyWithResponse Save which options a hub gets when it adds a product
+	//
+	// Saves the product's standard set at the workspace in one write: each option named is `ON`, in the set a hub gets when it adds the product, or `AVAILABLE`, allowed outside it. An option the workspace does not allow is refused with `setting.not_allowed`, `OFF` and an option that is a flag with `module.option_value_invalid`, a lock above with `setting.locked`. No hub using the product changes: each storing nothing for an option keeps the value it had as its own. Needs the right to change the shape of the workspace. The save is in the audit trail. The answer is every option of the product at the workspace.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PUT /tenant/modules/{module}/standard-set (the `SetModuleStandardSet` operationId).
+	SetModuleStandardSetWithBodyWithResponse(ctx context.Context, module Module, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*SetModuleStandardSetResult, error)
+
+	// SetModuleStandardSetWithResponse Save which options a hub gets when it adds a product
+	//
+	// Saves the product's standard set at the workspace in one write: each option named is `ON`, in the set a hub gets when it adds the product, or `AVAILABLE`, allowed outside it. An option the workspace does not allow is refused with `setting.not_allowed`, `OFF` and an option that is a flag with `module.option_value_invalid`, a lock above with `setting.locked`. No hub using the product changes: each storing nothing for an option keeps the value it had as its own. Needs the right to change the shape of the workspace. The save is in the audit trail. The answer is every option of the product at the workspace.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PUT /tenant/modules/{module}/standard-set (the `SetModuleStandardSet` operationId).
+	SetModuleStandardSetWithResponse(ctx context.Context, module Module, body SetModuleStandardSetJSONRequestBody, reqEditors ...RequestEditorFn) (*SetModuleStandardSetResult, error)
 
 	// RemoveOwnDomainWithResponse The workspace's owner removes its own domain
 	//
@@ -170666,6 +170817,54 @@ func (r PreviewModuleReachResult) ContentType() string {
 	return ""
 }
 
+type SetModuleStandardSetResult struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *ModuleOptionList
+	// ApplicationproblemJSON4XX the response for an HTTP 4XX `application/problem+json` response
+	ApplicationproblemJSON4XX *Problem
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r SetModuleStandardSetResult) GetJSON200() *ModuleOptionList {
+	return r.JSON200
+}
+
+// GetApplicationproblemJSON4XX returns the response for an HTTP 4XX `application/problem+json` response
+func (r SetModuleStandardSetResult) GetApplicationproblemJSON4XX() *Problem {
+	return r.ApplicationproblemJSON4XX
+}
+
+// GetBody returns the raw response body bytes
+func (r SetModuleStandardSetResult) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r SetModuleStandardSetResult) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r SetModuleStandardSetResult) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r SetModuleStandardSetResult) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
 type RemoveOwnDomainResult struct {
 	Body         []byte
 	HTTPResponse *http.Response
@@ -194337,6 +194536,36 @@ func (c *ClientWithResponses) PreviewModuleReachWithResponse(ctx context.Context
 		return nil, err
 	}
 	return ParsePreviewModuleReachResult(rsp)
+}
+
+// SetModuleStandardSetWithBodyWithResponse Save which options a hub gets when it adds a product
+//
+// Saves the product's standard set at the workspace in one write: each option named is `ON`, in the set a hub gets when it adds the product, or `AVAILABLE`, allowed outside it. An option the workspace does not allow is refused with `setting.not_allowed`, `OFF` and an option that is a flag with `module.option_value_invalid`, a lock above with `setting.locked`. No hub using the product changes: each storing nothing for an option keeps the value it had as its own. Needs the right to change the shape of the workspace. The save is in the audit trail. The answer is every option of the product at the workspace.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PUT /tenant/modules/{module}/standard-set (the `SetModuleStandardSet` operationId).
+func (c *ClientWithResponses) SetModuleStandardSetWithBodyWithResponse(ctx context.Context, module Module, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*SetModuleStandardSetResult, error) {
+	rsp, err := c.SetModuleStandardSetWithBody(ctx, module, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseSetModuleStandardSetResult(rsp)
+}
+
+// SetModuleStandardSetWithResponse Save which options a hub gets when it adds a product
+//
+// Saves the product's standard set at the workspace in one write: each option named is `ON`, in the set a hub gets when it adds the product, or `AVAILABLE`, allowed outside it. An option the workspace does not allow is refused with `setting.not_allowed`, `OFF` and an option that is a flag with `module.option_value_invalid`, a lock above with `setting.locked`. No hub using the product changes: each storing nothing for an option keeps the value it had as its own. Needs the right to change the shape of the workspace. The save is in the audit trail. The answer is every option of the product at the workspace.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PUT /tenant/modules/{module}/standard-set (the `SetModuleStandardSet` operationId).
+func (c *ClientWithResponses) SetModuleStandardSetWithResponse(ctx context.Context, module Module, body SetModuleStandardSetJSONRequestBody, reqEditors ...RequestEditorFn) (*SetModuleStandardSetResult, error) {
+	rsp, err := c.SetModuleStandardSet(ctx, module, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseSetModuleStandardSetResult(rsp)
 }
 
 // RemoveOwnDomainWithResponse The workspace's owner removes its own domain
@@ -225236,6 +225465,39 @@ func ParsePreviewModuleReachResult(rsp *http.Response) (*PreviewModuleReachResul
 	switch {
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
 		var dest ModuleReach
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode/100 == 4:
+		var dest Problem
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON4XX = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseSetModuleStandardSetResult parses an HTTP response from a SetModuleStandardSetWithResponse call
+func ParseSetModuleStandardSetResult(rsp *http.Response) (*SetModuleStandardSetResult, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &SetModuleStandardSetResult{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest ModuleOptionList
 		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}

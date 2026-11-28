@@ -2032,6 +2032,14 @@ var generatedCommands = []door{
 			{Name: "switch", Kind: "string", Help: "OFF, the default, or INHERIT to leave the module to the level above", Required: false},
 		},
 		HasBody: false, BodyRequired: false, IfMatch: false, StepUp: false, List: false, Columns: []string{"hub_id", "module", "on", "people", "rules"}},
+	{Group: "module", Verb: "standard-set", OperationID: "setModuleStandardSet", Method: "PUT", Path: "/tenant/modules/{module}/standard-set", Summary: "Save which options a hub gets when it adds a product",
+		PathParams: []doorParam{
+			{Name: "module", Kind: "string", Help: "", Required: true},
+		},
+		Body: []doorParam{
+			{Name: "options", Kind: "json", Help: "Each option's key and whether it is in the standard set", Required: true},
+		},
+		HasBody: true, BodyRequired: true, IfMatch: false, StepUp: false, List: true, Columns: []string{"kind"}},
 	{Group: "oauth", Verb: "client ls", OperationID: "listOauthClients", Method: "GET", Path: "/oauth/clients", Summary: "The workspace's registered third-party apps",
 		HasBody: false, BodyRequired: false, IfMatch: false, StepUp: false, List: true, Columns: []string{"id", "name"}},
 	{Group: "oauth", Verb: "client rm", OperationID: "deleteOauthClient", Method: "DELETE", Path: "/oauth/clients/{clientId}", Summary: "Remove a third-party app",

@@ -778,6 +778,7 @@ prompts and responses. The `changes` of an entry are masked per field classifica
 | `module.read` | ListContainerModules | `container` | INFO | When refused |
 | `module.read` | ListModuleOptions | `module` | INFO | When refused |
 | `module.read` | ListModules | `module` | INFO | When refused |
+| `module.standard_set_changed` | SetModuleStandardSet | `module` | INFO | Every time |
 | `module.switched` | SetModule | `module` | INFO | Every time |
 
 ## Notifications

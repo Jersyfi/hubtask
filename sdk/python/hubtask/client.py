@@ -2925,6 +2925,10 @@ class Client:
         """Add an option of a product, leave it out, or leave it to the level above"""
         return self._call("PUT", "/tenant/modules/{module}/options/{option}", {"module": module, "option": option}, None, {"Idempotency-Key": idempotency_key}, body, "json", "application/json", "json")
 
+    def set_module_standard_set(self, module: str, body: "ModuleStandardSet") -> "ModuleOptionList":
+        """Save which options a hub gets when it adds a product"""
+        return self._call("PUT", "/tenant/modules/{module}/standard-set", {"module": module}, None, {}, body, "json", "application/json", "json")
+
     def list_presets(self) -> dict[str, Any]:
         """The presets a hub or collection can start from"""
         return self._call("GET", "/presets", {}, None, {}, None, "none", None, "json")

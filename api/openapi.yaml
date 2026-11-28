@@ -20378,6 +20378,42 @@ paths:
         "4XX":
           $ref: "#/components/responses/Problem"
 
+  /tenant/modules/{module}/standard-set:
+    put:
+      tags: [meta]
+      operationId: setModuleStandardSet
+      x-hubtask-rest: generated
+      x-hubtask-cli: "module standard-set"
+      summary: Save which options a hub gets when it adds a product
+      description: >
+        Saves the product's standard set at the workspace in one write: each option named is `ON`,
+        in the set a hub gets when it adds the product, or `AVAILABLE`, allowed outside it. An option
+        the workspace does not allow is refused with `setting.not_allowed`, `OFF` and an option that
+        is a flag with `module.option_value_invalid`, a lock above with `setting.locked`. No hub
+        using the product changes: each storing nothing for an option keeps the value it had as its
+        own. Needs the right to change the shape of the workspace. The save is in the audit trail.
+        The answer is every option of the product at the workspace.
+      parameters:
+        - name: module
+          in: path
+          required: true
+          schema: { $ref: "#/components/schemas/Module" }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ModuleStandardSet"
+      responses:
+        "200":
+          description: Saved
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ModuleOptionList"
+        "4XX":
+          $ref: "#/components/responses/Problem"
+
   /presets:
     get:
       tags: [containers]
@@ -36037,6 +36073,16 @@ components:
           description: >
             With `ON` or `AVAILABLE` at the workspace: the existing hubs the option is added in as
             well. More than 200 are refused as `module.hubs_too_many`.
+    ModuleStandardSet:
+      type: object
+      required: [options]
+      properties:
+        options:
+          type: object
+          description: Each option's key and whether it is in the standard set.
+          additionalProperties:
+            type: string
+            enum: ["ON", AVAILABLE]
     PlanFeature:
       type: string
       enum: [AUTOMATION_RULES, WEBHOOKS, OWN_SIGN_IN_PROVIDERS]

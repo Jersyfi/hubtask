@@ -3682,6 +3682,11 @@ export class HubtaskClient {
     return this.call("PUT", "/tenant/modules/{module}/options/{option}", { "module": module, "option": option }, undefined, { "Idempotency-Key": options.idempotencyKey }, body, "json", "application/json", "json", options.signal);
   }
 
+  /** Save which options a hub gets when it adds a product */
+  setModuleStandardSet(module: string, body: NonNullable<operations["setModuleStandardSet"]['requestBody']>['content']["application/json"], options: CallOptions = {}): Promise<operations["setModuleStandardSet"]['responses'][200]['content']["application/json"]> {
+    return this.call("PUT", "/tenant/modules/{module}/standard-set", { "module": module }, undefined, {  }, body, "json", "application/json", "json", options.signal);
+  }
+
   /** The presets a hub or collection can start from */
   listPresets(options: CallOptions = {}): Promise<operations["listPresets"]['responses'][200]['content']["application/json"]> {
     return this.call("GET", "/presets", {  }, undefined, {  }, undefined, "none", undefined, "json", options.signal);

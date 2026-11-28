@@ -748,6 +748,7 @@ var restDoors = map[string]restDoor{
 	"setItemEntryType":                  {UseCase: "SetItemEntryType", Status: 200, Query: []string(nil), IfMatch: true, IfMatchAs: "", StepUp: false, BodyRequired: true, ETag: "version", BodyAs: "", Location: "", NullClears: false, Integers: []string(nil)},
 	"setModule":                         {UseCase: "SetModule", Status: 200, Query: []string(nil), IfMatch: false, IfMatchAs: "", StepUp: false, BodyRequired: true, ETag: "", BodyAs: "", Location: "", NullClears: false, Integers: []string(nil)},
 	"setModuleOption":                   {UseCase: "SetModuleOption", Status: 200, Query: []string(nil), IfMatch: false, IfMatchAs: "", StepUp: false, BodyRequired: true, ETag: "", BodyAs: "", Location: "", NullClears: false, Integers: []string(nil)},
+	"setModuleStandardSet":              {UseCase: "SetModuleStandardSet", Status: 200, Query: []string(nil), IfMatch: false, IfMatchAs: "", StepUp: false, BodyRequired: true, ETag: "", BodyAs: "", Location: "", NullClears: false, Integers: []string(nil)},
 	"setNotificationPreference":         {UseCase: "SetNotificationPreference", Status: 200, Query: []string(nil), IfMatch: false, IfMatchAs: "", StepUp: false, BodyRequired: true, ETag: "", BodyAs: "", Location: "", NullClears: false, Integers: []string(nil)},
 	"setOwnAiBudget":                    {UseCase: "SetOwnAiBudget", Status: 200, Query: []string(nil), IfMatch: false, IfMatchAs: "", StepUp: false, BodyRequired: true, ETag: "", BodyAs: "", Location: "", NullClears: false, Integers: []string{"own_tokens_per_day"}},
 	"setOwnAvatar":                      {UseCase: "SetOwnAvatar", Status: 200, Query: []string(nil), IfMatch: false, IfMatchAs: "", StepUp: false, BodyRequired: true, ETag: "", BodyAs: "", Location: "", NullClears: false, Integers: []string(nil)},
@@ -5664,6 +5665,13 @@ func (c *RestController) SetModuleOption(w http.ResponseWriter, r *http.Request,
 	var body openapi.SetModuleOptionJSONRequestBody
 	var answer openapi.ModuleOptionList
 	c.door(w, r, restDoors["setModuleOption"], usecase.Input{"module": string(module), "option": option}, params, &body, &answer)
+}
+
+// SetModuleStandardSet answers PUT /tenant/modules/{module}/standard-set by the generated mapping.
+func (c *RestController) SetModuleStandardSet(w http.ResponseWriter, r *http.Request, module openapi.Module) {
+	var body openapi.SetModuleStandardSetJSONRequestBody
+	var answer openapi.ModuleOptionList
+	c.door(w, r, restDoors["setModuleStandardSet"], usecase.Input{"module": string(module)}, nil, &body, &answer)
 }
 
 // SetNotificationPreference answers PUT /accounts/{accountId}/notification-preferences/{category}/{channel} by the generated mapping.

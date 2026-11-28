@@ -7582,6 +7582,24 @@ func (e ModuleOptionValue) Valid() bool {
 	}
 }
 
+// Defines values for ModuleStandardSetOptions.
+const (
+	ModuleStandardSetOptionsAVAILABLE ModuleStandardSetOptions = "AVAILABLE"
+	ModuleStandardSetOptionsON        ModuleStandardSetOptions = "ON"
+)
+
+// Valid indicates whether the value is a known member of the ModuleStandardSetOptions enum.
+func (e ModuleStandardSetOptions) Valid() bool {
+	switch e {
+	case ModuleStandardSetOptionsAVAILABLE:
+		return true
+	case ModuleStandardSetOptionsON:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for ModuleSwitchSwitch.
 const (
 	ModuleSwitchSwitchINHERIT ModuleSwitchSwitch = "INHERIT"
@@ -22136,6 +22154,15 @@ type ModuleReach struct {
 	Rules *int `json:"rules,omitempty"`
 }
 
+// ModuleStandardSet defines model for ModuleStandardSet.
+type ModuleStandardSet struct {
+	// Options Each option's key and whether it is in the standard set.
+	Options map[string]ModuleStandardSetOptions `json:"options"`
+}
+
+// ModuleStandardSetOptions defines model for ModuleStandardSet.Options.
+type ModuleStandardSetOptions string
+
 // ModuleState defines model for ModuleState.
 type ModuleState struct {
 	// LockedBy The level a value in force comes from; `DEFAULT` is Hubtask's own.
@@ -34164,6 +34191,9 @@ type SetModuleJSONRequestBody = ModuleSwitch
 // SetModuleOptionJSONRequestBody defines body for SetModuleOption for application/json ContentType.
 type SetModuleOptionJSONRequestBody = ModuleOptionSwitch
 
+// SetModuleStandardSetJSONRequestBody defines body for SetModuleStandardSet for application/json ContentType.
+type SetModuleStandardSetJSONRequestBody = ModuleStandardSet
+
 // SetUpOwnDomainJSONRequestBody defines body for SetUpOwnDomain for application/json ContentType.
 type SetUpOwnDomainJSONRequestBody = OwnDomainSetUp
 
@@ -37287,6 +37317,9 @@ type ServerInterface interface {
 	// PreviewModuleReach How many people switching a module off would leave without it
 	// (GET /tenant/modules/{module}/reach)
 	PreviewModuleReach(w http.ResponseWriter, r *http.Request, module Module, params PreviewModuleReachParams)
+	// SetModuleStandardSet Save which options a hub gets when it adds a product
+	// (PUT /tenant/modules/{module}/standard-set)
+	SetModuleStandardSet(w http.ResponseWriter, r *http.Request, module Module)
 	// RemoveOwnDomain The workspace's owner removes its own domain
 	// (DELETE /tenant/own-domain)
 	RemoveOwnDomain(w http.ResponseWriter, r *http.Request)
@@ -65545,6 +65578,32 @@ func (siw *ServerInterfaceWrapper) PreviewModuleReach(w http.ResponseWriter, r *
 	handler.ServeHTTP(w, r)
 }
 
+// SetModuleStandardSet operation middleware
+func (siw *ServerInterfaceWrapper) SetModuleStandardSet(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "module" -------------
+	var module Module
+
+	err = runtime.BindStyledParameterWithOptions("simple", "module", r.PathValue("module"), &module, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "module", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.SetModuleStandardSet(w, r, module)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // RemoveOwnDomain operation middleware
 func (siw *ServerInterfaceWrapper) RemoveOwnDomain(w http.ResponseWriter, r *http.Request) {
 
@@ -69127,6 +69186,7 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/tenant/modules/{module}/reach", wrapper.PreviewModuleReach)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/tenant/modules/{module}/options", wrapper.ListModuleOptions)
 	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/tenant/modules/{module}/options/{option}", wrapper.SetModuleOption)
+	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/tenant/modules/{module}/standard-set", wrapper.SetModuleStandardSet)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/presets", wrapper.ListPresets)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/presets", wrapper.SavePreset)
 	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/presets/{presetId}", wrapper.WithdrawPreset)

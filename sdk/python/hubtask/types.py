@@ -3394,6 +3394,9 @@ class ModuleOptionSwitch(TypedDict, total=False):
     collection_id: str
     hub_ids: list[str]
 
+class ModuleStandardSet(TypedDict, total=False):
+    options: Required[dict[str, Any]]
+
 PlanFeature = Literal["AUTOMATION_RULES", "WEBHOOKS", "OWN_SIGN_IN_PROVIDERS"]
 
 class PlanChange(TypedDict, total=False):
