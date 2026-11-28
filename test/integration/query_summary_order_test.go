@@ -101,4 +101,39 @@ func TestASummaryByLevelComesInTheLaddersRank(t *testing.T) {
 	}
 }
 
+// A summary by the parent across places answers the keyed rows first, then UNAVAILABLE, then the
+// entries without a parent - whatever the parent's id sorts as: this one begins with f.
+func TestASummaryByParentAnswersUnavailableAndNoneLast(t *testing.T) {
+	ctx := context.Background()
+	home, hidden := collectionFor(ctx, t, tenantB, authorB), collectionFor(ctx, t, tenantB, authorB)
+	epicID := shared.MustParseID("ff" + freshID(t).String()[2:])
+	childID, partID, closedID, aloneID := freshID(t), freshID(t), freshID(t), freshID(t)
+	epic := taskIn(tenantB, authorB, home, epicID, freshName(t), "a0")
+	child := taskIn(tenantB, authorB, home, childID, freshName(t), "a1")
+	child.Type, child.ParentID, child.Path, child.Depth = domain.ItemWorkPackage, epicID, epic.ChildPath(childID), 2
+	if err := write(ctx, t, tenantB, func(ctx context.Context) error {
+		for _, item := range []domain.WorkItem{
+			epic, child, taskIn(tenantB, authorB, home, partID, freshName(t), "a2"),
+			taskIn(tenantB, authorB, home, aloneID, freshName(t), "a3"),
+			taskIn(tenantB, authorB, hidden, closedID, freshName(t), "a0"),
+		} {
+			if _, err := itemRepo().Insert(ctx, item); err != nil {
+				return err
+			}
+		}
+		part := taskIn(tenantB, authorB, home, partID, freshName(t), "a2")
+		part.PartOf = closedID
+		return itemRepo().SetPartOf(ctx, part, 1)
+	}); err != nil {
+		t.Fatalf("seeding: %v", err)
+	}
+	keys := summaryKeys(ctx, t, tenantB, home, "parent", func(a view.Aggregation) view.Aggregation {
+		a.Readable = []shared.ID{home}
+		return a
+	})
+	if want := []string{epicID.String(), view.GroupUnavailable, ""}; !slices.Equal(keys, want) {
+		t.Errorf("the rows %v, want %v", keys, want)
+	}
+}
+
 func ptrTime(at time.Time) *time.Time { return &at }

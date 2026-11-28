@@ -507,3 +507,20 @@ func TestASummaryByLevelOrdersItsRowsByTheLadder(t *testing.T) {
 		t.Errorf("the levels are not bound in their rank: %v", statement.Args)
 	}
 }
+
+// A summary by the parent across places or by an ancestor answers UNAVAILABLE after every keyed
+// row and the rows without one last, as the query's groups stand (contract §5).
+func TestASummaryAnswersUnavailableAndNoneLast(t *testing.T) {
+	readable := []shared.ID{shared.MustParseID("0192f000-0000-7000-8000-0000000000c1")}
+	for _, field := range []string{"parent", "ancestor.story"} {
+		aggregation := aggregationOf(t, map[string]any{"function": "COUNT", "group_by": field}, nil)
+		aggregation.Readable, aggregation.Levels = readable, levelRefs[1:2]
+		statement, err := Aggregate(searchOf(t, nil, view.Spec{}), aggregation, "UTC", 5001)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if want := `) s(g, p, n, v) ORDER BY s.g = 'UNAVAILABLE' ASC NULLS LAST, s.g ASC NULLS LAST, s.p ASC NULLS LAST LIMIT $`; !strings.Contains(statement.SQL, want) {
+			t.Errorf("%s: want %s in\n%s", field, want, statement.SQL)
+		}
+	}
+}
