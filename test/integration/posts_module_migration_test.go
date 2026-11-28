@@ -65,7 +65,7 @@ func TestTheMigrationSwitchesPostsWhereKnowledgeIs(t *testing.T) {
 		}
 	}
 
-	if err := dbtest.Migrate(ctx, ownerDSN); err != nil {
+	if err := dbtest.MigrateTo(ctx, ownerDSN, beforeThePostsModule+1); err != nil {
 		t.Fatalf("migrating: %v", err)
 	}
 
