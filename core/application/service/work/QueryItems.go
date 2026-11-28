@@ -804,7 +804,7 @@ func groupsOf(
 			out["key"] = group.Key
 		}
 		out["count"] = nil
-		if spec.Count == view.CountExact && !result.Uncounted {
+		if spec.Count == view.CountExact && !result.Uncounted && spec.GroupBy.CountsGroups() {
 			out["count"] = group.Total
 		}
 		groups = append(groups, out)

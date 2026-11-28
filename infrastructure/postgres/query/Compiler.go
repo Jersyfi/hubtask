@@ -493,6 +493,11 @@ func knownValues(field view.Field) []view.Value {
 func Count(search repository.ItemSearch) (Statement, error) {
 	b := newBuilder(search)
 
+	if !search.Spec.GroupBy.CountsGroups() {
+		b.write(`SELECT count(*)::bigint FROM work_item wi WHERE `)
+		b.predicates(search)
+		return b.statement()
+	}
 	if _, custom := view.CustomField(search.Spec.GroupBy.Field.Name); custom {
 		b.write(`SELECT `)
 		b.customGroupKey(search.Spec.GroupBy.Field)

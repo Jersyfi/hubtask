@@ -148,6 +148,15 @@ func (g GroupBy) Listed() bool {
 // value: the paged groupings and the options of a MULTI_SELECT field.
 func (g GroupBy) Keyed() bool { return g.Paged() || g.Listed() }
 
+// CountsGroups reports whether an exact count counts each group: where each entry stands in one
+// group by a value of its own row. Grouped by labels, by several choices, by the parent across
+// places or by ancestor, the count answers the total alone.
+func (g GroupBy) CountsGroups() bool {
+	_, ancestor := AncestorField(g.Field.Name)
+	return !g.IsZero() && !g.Listed() && !ancestor &&
+		g.Field.Name != FieldLabels && g.Field.Name != FieldParent
+}
+
 // Ancestor is the level a grouping by ancestor groups on, answered by the use case; a key no level
 // has is none, and every entry then stands without an ancestor on it.
 func (g GroupBy) Ancestor() (LevelRef, bool) {

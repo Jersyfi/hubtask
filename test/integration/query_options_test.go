@@ -19,7 +19,7 @@ import (
 // optionsQuery groups one collection's entries by a MULTI_SELECT key, its groups the options the
 // repository answers for the key, as the use case reads them.
 func optionsQuery(
-	ctx context.Context, t *testing.T, tenant, collection shared.ID, key string,
+	ctx context.Context, t *testing.T, tenant, collection shared.ID, key string, count view.CountMode,
 ) ([][]string, repository.ItemQueryResult) {
 	t.Helper()
 	terms, err := view.ParseSort(nil, "/sort")
@@ -40,7 +40,7 @@ func optionsQuery(
 		if err != nil {
 			return err
 		}
-		spec, err := view.Spec{Sort: terms, GroupBy: grouping, Size: 50}.Shaped(
+		spec, err := view.Spec{Sort: terms, GroupBy: grouping, Size: 50, Count: count}.Shaped(
 			map[string]view.CustomShape{key: view.ShapeOf(kinds[key])})
 		if err != nil {
 			return err
@@ -84,7 +84,7 @@ func TestAGroupingBySeveralChoicesShowsAGroupPerOption(t *testing.T) {
 	setKey(ctx, t, tenantB, onlyLater, key, []any{"later"})
 	setKey(ctx, t, tenantB, stale, key, []any{"withdrawn"})
 
-	lists, result := optionsQuery(ctx, t, tenantB, collection, key)
+	lists, result := optionsQuery(ctx, t, tenantB, collection, key, view.CountNone)
 	if len(lists) != 1 || !slices.Equal(lists[0], []string{"urgent", "later", "never"}) {
 		t.Fatalf("the options are %v", lists)
 	}
@@ -101,8 +101,31 @@ func TestAGroupingBySeveralChoicesShowsAGroupPerOption(t *testing.T) {
 		t.Errorf("none: absent %v, key %q, holding %v", without.Absent, without.Key, entryIDs(without.Items))
 	}
 
-	strangerLists, stranger := optionsQuery(ctx, t, tenantA, collection, key)
+	strangerLists, stranger := optionsQuery(ctx, t, tenantA, collection, key, view.CountNone)
 	if len(strangerLists) != 0 || len(stranger.Groups) != 0 {
 		t.Errorf("tenant A read B's options %v or groups %+v", strangerLists, stranger.Groups)
+	}
+}
+
+// An exact count beside a grouping whose entries stand in several groups counts the entries once:
+// the total, and no group's count, as the groups key no one value per entry.
+func TestAnExactCountBesideSeveralChoicesCountsEachEntryOnce(t *testing.T) {
+	ctx := context.Background()
+	seedContainerTenants(ctx, t)
+	collection := collectionFor(ctx, t, tenantB, authorB)
+	key := "tags_" + shortSuffix(t)
+	definedField(ctx, t, tenantB, collection, key, domain.CustomFieldMultiSelect, "urgent", "later")
+	both := seedTask(ctx, t, tenantB, authorB, collection)
+	seedTask(ctx, t, tenantB, authorB, collection)
+	setKey(ctx, t, tenantB, both, key, []any{"later", "urgent"})
+
+	_, result := optionsQuery(ctx, t, tenantB, collection, key, view.CountExact)
+	if result.Total != 2 || len(result.Groups) != 3 {
+		t.Fatalf("total %d over %d groups", result.Total, len(result.Groups))
+	}
+	for _, group := range result.Groups {
+		if group.Total != 0 {
+			t.Errorf("group %q counts %d", group.Key, group.Total)
+		}
 	}
 }

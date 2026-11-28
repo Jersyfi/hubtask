@@ -270,3 +270,36 @@ func TestAGroupingBySeveralChoicesReadsAGroupPerOption(t *testing.T) {
 		t.Error("the plain grouping compiled a grouping by several choices")
 	}
 }
+
+// An exact count beside a grouping that keys no one value per entry - by labels, by the parent
+// across places, by ancestor, by several choices - counts the entries once and no group.
+func TestAnExactCountBesideAGroupingWithoutOneKeyCountsTheTotal(t *testing.T) {
+	for _, name := range []string{"labels", "parent", "ancestor.epic"} {
+		group, err := view.ParseGroupBy(map[string]any{"field": name}, "/group_by")
+		if err != nil {
+			t.Fatal(err)
+		}
+		statement, err := Count(searchOf(t, nil, view.Spec{GroupBy: group}))
+		if err != nil {
+			t.Fatalf("%s: %v", name, err)
+		}
+		if !strings.HasPrefix(statement.SQL, `SELECT count(*)::bigint FROM work_item wi WHERE `) {
+			t.Errorf("%s counted as\n  %s", name, statement.SQL)
+		}
+	}
+	group, err := view.ParseGroupBy(map[string]any{"field": "custom_fields.tags"}, "/group_by")
+	if err != nil {
+		t.Fatal(err)
+	}
+	options := shapedSearch(t, nil, view.Spec{GroupBy: group}, map[string]view.CustomShape{
+		"tags": view.ShapeOf([]work.CustomFieldKind{work.CustomFieldMultiSelect}),
+	})
+	statement, err := Count(searchOf(t, nil, options))
+	if err != nil || !strings.HasPrefix(statement.SQL, `SELECT count(*)::bigint FROM work_item wi WHERE `) {
+		t.Errorf("several choices counted as %v\n  %s", err, statement.SQL)
+	}
+	statement, err = Count(searchOf(t, nil, parentGrouping(t)))
+	if err != nil || !strings.HasPrefix(statement.SQL, `SELECT wi.parent_id::text, count(*)::bigint`) {
+		t.Errorf("parent_id counted as %v\n  %s", err, statement.SQL)
+	}
+}

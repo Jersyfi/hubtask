@@ -284,7 +284,7 @@ func (r ItemRepository) count(
 	}
 	defer rows.Close()
 
-	grouped := !search.Spec.GroupBy.IsZero()
+	grouped := search.Spec.GroupBy.CountsGroups()
 	for rows.Next() {
 		var count int64
 		if !grouped {
