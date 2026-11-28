@@ -482,3 +482,11 @@ SELECT count(*)::int AS campaigns, count(*) FILTER (WHERE c.closed_at IS NULL)::
 FROM cmdb_campaign c
 WHERE c.tenant_id = current_tenant_id()
   AND (sqlc.narg('hub_id')::uuid IS NULL OR c.hub_id = sqlc.narg('hub_id')::uuid);
+
+-- name: CountRegisterReach :one
+-- What leaving Assets' Device and licence register out hides at the workspace, or at one hub: its
+-- register records.
+SELECT count(*)::int AS records
+FROM cmdb_asset a
+WHERE a.tenant_id = current_tenant_id()
+  AND (sqlc.narg('hub_id')::uuid IS NULL OR a.hub_id = sqlc.narg('hub_id')::uuid);

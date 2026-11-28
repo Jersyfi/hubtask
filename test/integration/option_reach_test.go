@@ -932,3 +932,58 @@ func TestCountOptionReachCountsOnlyTheCallersOwnCampaigns(t *testing.T) {
 		t.Errorf("another workspace, naming A's hub, counts %v, want nothing", got)
 	}
 }
+
+// registerIn writes, at the hub, an object with a register record and one without.
+func registerIn(ctx context.Context, t *testing.T, admin *pgxpool.Pool, tenant, hub, author shared.ID) {
+	t.Helper()
+	recorded, bare := freshID(t).String(), freshID(t).String()
+	for _, id := range []string{recorded, bare} {
+		if _, err := admin.Exec(ctx, `INSERT INTO cmdb_ci (id, tenant_id, hub_id, class_key, name, stage, status, created_by, created_at, updated_by, updated_at)
+			VALUES ($1, $2, $3, 'server', 'Host', 'IN_USE', 'OK', $4, now(), $4, now())`, id, tenant.String(), hub.String(), author.String()); err != nil {
+			t.Fatalf("writing an object: %v", err)
+		}
+	}
+	if _, err := admin.Exec(ctx, `INSERT INTO cmdb_asset (ci_id, tenant_id, hub_id, state, updated_by, updated_at)
+		VALUES ($1, $2, $3, 'IN_STOCK', $4, now())`, recorded, tenant.String(), hub.String(), author.String()); err != nil {
+		t.Fatalf("writing a register record: %v", err)
+	}
+}
+
+// CountOptionReach for Assets' Device and licence register (UC-WRK-50 check 8), with its
+// cross-tenant negative test (gate SG-3): the register records of the workspace, or of one hub;
+// B's never A's.
+func TestCountOptionReachCountsOnlyTheCallersOwnRegisterRecords(t *testing.T) {
+	ctx := context.Background()
+	seedContainerTenants(ctx, t)
+	tenant, author := seedOwnTenant(ctx, t)
+	admin := adminPool(ctx, t)
+
+	hub, _ := hubWithCollection(ctx, t, tenant, author)
+	other, _ := hubWithCollection(ctx, t, tenant, author)
+	registerIn(ctx, t, admin, tenant, hub, author)
+	registerIn(ctx, t, admin, tenant, other, author)
+	foreign, stranger := seedOwnTenant(ctx, t)
+	foreignHub, _ := hubWithCollection(ctx, t, foreign, stranger)
+	registerIn(ctx, t, admin, foreign, foreignHub, stranger)
+
+	count := func(tenant, hub shared.ID) map[string]int {
+		var counts map[string]int
+		if err := read(ctx, t, tenant, func(ctx context.Context) error {
+			var err error
+			counts, err = postgres.OptionReachRepository{}.CountOptionReach(ctx, module.Register, hub, "")
+			return err
+		}); err != nil {
+			t.Fatalf("counting what the register holds: %v", err)
+		}
+		return counts
+	}
+	if got, want := count(tenant, ""), map[string]int{"records": 2}; !maps.Equal(got, want) {
+		t.Errorf("the workspace counts %v, want %v", got, want)
+	}
+	if got, want := count(tenant, hub), map[string]int{"records": 1}; !maps.Equal(got, want) {
+		t.Errorf("the hub counts %v, want %v", got, want)
+	}
+	if got, want := count(foreign, hub), map[string]int{"records": 0}; !maps.Equal(got, want) {
+		t.Errorf("another workspace, naming A's hub, counts %v, want nothing", got)
+	}
+}

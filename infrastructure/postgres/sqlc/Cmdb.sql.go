@@ -120,6 +120,22 @@ func (q *Queries) CountExpiredConnectorRuns(ctx context.Context, arg CountExpire
 	return count, err
 }
 
+const countRegisterReach = `-- name: CountRegisterReach :one
+SELECT count(*)::int AS records
+FROM cmdb_asset a
+WHERE a.tenant_id = current_tenant_id()
+  AND ($1::uuid IS NULL OR a.hub_id = $1::uuid)
+`
+
+// What leaving Assets' Device and licence register out hides at the workspace, or at one hub: its
+// register records.
+func (q *Queries) CountRegisterReach(ctx context.Context, hubID pgtype.UUID) (int32, error) {
+	row := q.db.QueryRow(ctx, countRegisterReach, hubID)
+	var records int32
+	err := row.Scan(&records)
+	return records, err
+}
+
 const deleteCmdbCiIdentifiers = `-- name: DeleteCmdbCiIdentifiers :exec
 DELETE FROM cmdb_ci_identifier
 WHERE tenant_id = current_tenant_id() AND ci_id = $1 AND name NOT LIKE 'source:%'
