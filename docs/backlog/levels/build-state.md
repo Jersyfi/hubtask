@@ -68,24 +68,27 @@ Never two full verification runs at once; nothing runs beside `make gate-selftes
 | S13 Coherence pass | open | | |
 | S14 Presentation | open | | |
 
-**Next step (S3):** P4 of the [S3 record](#s3-server-products-and-options), first the service
-desk's *Promises* statement in `CountOptionReach` (the SLA policies of the workspace's own or the
-hub's, and the entries outside the trash with an SLA goal armed, with a cross-tenant test in
-`option_reach_test.go`), then its next row: the desk's *Reply templates*
-(`module.service_desk.reply_templates`, ●, chosen per hub):
-`List/Define/Delete/RenderReplyTemplate` carry `Option`, its row in `optionRows`, its name `app.products.service_desk.reply_templates` in
-both locales, the contract's descriptions, and its reach statement - as *Releases* did in
-`2ef2ca15b` and `bb4a972d0`. Then *Satisfaction*, *Public forms* (the first flag row: its flag's
-own definition, choice 184, and the flag's key added to the gate's read, choice 178),
-*Requester organisations* (with `ListMyRequests.scope=ORGANISATION` as a field), Assets, Time,
-Goals. The Wiki's options and Approvals move with P5 and are not rows of P4; an option marked
-*collection* (Estimates, Sprints, Approvals) joins without its mark until P8 (choice 195), and the
-gate's rule for such an option on an operation above a collection waits for the owner (choice
-196). The object map gains `timesheet_id` and `view_id` with the rows that need them (premise 56).
-The table test of the whole catalogue and 0460's list held to it land with the last row (choice
-172). `ModuleState.bundle` goes with P7. Open for the owner from S2: choice 170 (SLO-2 end to end
-for the ancestor grouping, and the proposed index), with the choices the S2 record names for the
-owner or the reviewer; from S3, choice 196.
+**Next step (S3):** P4 of the [S3 record](#s3-server-products-and-options), the desk's *Public
+forms* (`servicedesk.public_forms`, a flag, ○, chosen per hub), the first flag row: build choice
+213's proposal unless the owner decides otherwise - the flag option in `options` with `FlagKey`,
+`Option.Definition()` answering the flag's own definition with the hub added (choice 184), the
+flag's key added to the gate's read for an operation whose option is a flag (choice 178),
+`resolveFlag` with the hub only narrowing, `Create/Read/DeletePublicForm` carrying `Option`, the
+contract's sentences, its name `app.products.service_desk.public_forms` in both locales, its row
+in `optionRows`, and its reach statement (the collections' public forms). Then *Requester
+organisations* (`module.service_desk.organisations`: `List/Define/DeleteRequesterOrganisation`
+through the gate, `ListMyRequests.scope=ORGANISATION` asked in the use case, premise 71), Assets
+(*Discovery*, *Attestation*, *Register*, *Software*), Time (*Timesheets*, *Capacity*, *Rates and
+budgets*), Goals (*Portfolios*, *Public roadmaps*, a flag) - each as *Releases* did in `2ef2ca15b`
+and `bb4a972d0`. The Wiki's options and Approvals move with P5; *Sessions* and *Every act
+approved* with P6. An option marked *collection* (Estimates, Sprints, Approvals) joins without its
+mark until P8 (choice 195), and the gate's rule for such an option on an operation above a
+collection waits for the owner (choice 196). The object map gains `timesheet_id` and `view_id`
+with the rows that need them (premise 56). The table test of the whole catalogue and 0460's list
+held to it land with the last row (choice 172). `ModuleState.bundle` goes with P7. Open for the
+owner from S2: choice 170 (SLO-2 end to end for the ancestor grouping, and the proposed index),
+with the choices the S2 record names for the owner or the reviewer; from S3, choices 196, 211 and
+213.
 
 ## Stage records
 
@@ -758,7 +761,8 @@ gate-integration` (423.5 s) and `make gate-data` green on `5da720923`.
 **Commits:** `3fff01d6a`, `f2c83e96c`, `fbb654ea8`, `3b43fb44f`, `b3860e3a5`, `07366834c`,
 `372e8a1aa`, `0b2ae985f`, `50bfe1cee`, `7a3c8551e`, `082082775`, `c5221ffae`, `0c4720816`,
 `1b8c5623a`, `2ef2ca15b`, `bb4a972d0`, `a9fd35772`, `7efb3a044`, `c7e2df7f9`, `dd9592e7a`,
-`4315eef3c`, `cb8b8ef9b`, `c6fc9ebb8`, `c0a22500f`, `23707f923`; the notes commits `75ca0fed0`,
+`4315eef3c`, `cb8b8ef9b`, `c6fc9ebb8`, `c0a22500f`, `23707f923`, `fb4759e98`, `7f4af5d37`,
+`af1bcf233`, `13e1129bd`, `29f37bc54`, `68729df4f`, `f4d380a37`; the notes commits `75ca0fed0`,
 `a6f3d16be`, `61f6eb0de`, `f337cc5e1`, `f684a843d` and
 this record's
 
@@ -859,12 +863,20 @@ and tolerance operations, `baseline_id` in the object map; `CountBaselinesReach`
 `CountWhiteboardCommentsReach`) and the desk's *Promises* (the seven SLA operations, no reach
 statement yet). Each reach statement has its cross-tenant test in `option_reach_test.go`.
 
+Then (choices 209-214, premises 69-71): *Promises*' statement `CountPromisesReach`; a board
+comment's change and deletion judged at its board's hub (`comment_id` in the object map for
+Whiteboards' operations alone, choice 206); the desk's *Reply templates* (the four reply template
+operations; `CountReplyTemplatesReach`) and *Satisfaction* (`RateMyRequest`;
+`CountSatisfactionReach`), each with its operations through the gate, the contract's descriptions,
+its name in both locales and its row in `optionRows`.
+
 **Not done:** P2's catalogue rows of application §3.1 (with P4, choice 172), Posts' need (P5,
 choice 177); of P3 `ModuleState.bundle` (P7), `collection_options_test.go` and the *collection*
 marks (with P8's section, choice 195), the preview's hubs and collections reached (S9, choice 190)
 and each option's own statement in `CountOptionReach` (with its row, P4); the plans of
 `CountHubsUsingModules`, `CountOwnLevelReach` and `CountTypesFormsReach` read as `hubtask_app`
-(P10); of P4 *Promises*' statement in `CountOptionReach` and every row after it; P5-P11.
+(P10); of P4 every row after *Satisfaction*, from *Public forms* on (premise 70, choice 213);
+the satisfaction question by mail and its link (choice 211); P5-P11.
 
 **Measured:** nothing yet.
 
@@ -893,6 +905,14 @@ After P4's next rows: `make check` green on the exact tree of each of `2ef2ca15b
 empty on each row's commit, `make generate` on each reach commit; each new `CountOptionReach` test
 green alone on its commit; `make gate-integration` green on `23707f923` (`test/integration`
 433.5 s). Not run: `make verify`, `make gate-data`, the client and e2e suites beyond `make check`.
+After P4's rows to *Satisfaction*: `make check` green on the exact tree of each of `fb4759e98`,
+`7f4af5d37`, `af1bcf233`, `13e1129bd`, `29f37bc54`, `68729df4f` and `f4d380a37`; `make generate` and
+`make api-client` leave `git status --short` empty on each row's commit and on `7f4af5d37`, `make
+generate` on each reach commit; each new `CountOptionReach` test green alone on its commit (not run
+red first for *Promises*; red for *Reply templates* and *Satisfaction*); `make gate-integration` red
+on `68729df4f` (`TestServiceDeskBlocksStayInTheirWorkspace`: Promises' reach test had written an SLA
+policy into the shared tenant B), fixed in `f4d380a37`, green on `f4d380a37` (`test/integration`
+433.1 s). Not run: `make verify`, `make gate-data`, the client and e2e suites beyond `make check`.
 
 ## Premises
 
@@ -1156,6 +1176,22 @@ Premises of the concept or specification the code proved false, and how the buil
 68. *The SLA operations' names* in application §3.1 (`ListSLAPolicies` ... `ReportSLA`): the
     catalogue spells them `ListSlaPolicies`, `DefineSlaPolicy`, `DeleteSlaPolicy`,
     `CopySlaPolicyHere`, `ReadEntrySla`, `ReportSla`. Corrected in `application.md`.
+69. *"A `whiteboard_comment_id` lookup"* (choice 206 as it stood): the operations name the comment
+    `comment_id`, a field the Wiki's page comments (`ChangePageComment`, `DeletePageComment`) and an
+    entry's comments (`ChangeComment`) name as well, so the object map, keyed by the field's name
+    alone, could not hold it without looking a page comment up as a board's.
+70. *Public forms as the concept gates it*: `ReadPublicFormsPolicy` and `SetPublicFormsPolicy` are
+    the flag's own reader and writer at the workspace; carrying the flag as their `Option`, the
+    gate refuses `SetPublicFormsPolicy` while the flag is false, so it could never switch it on.
+    The flag's definition (`servicedesk.PublicFormsDefinition`) has the installation, the plan and
+    the workspace, `MayReplace`, written with MANAGE_MEMBERS; contract §7.2 gives it the hub. Under
+    `MayReplace` and `resolveFlag` (the nearest layer storing it wins, choice 178), a hub storing
+    true would open public forms where the workspace keeps them closed, against "public only where
+    the workspace allows it" (`PublicForm.go`). Not built (choice 213).
+71. *`ListMyRequests.scope=ORGANISATION` as a field* (the next step's brief): a
+    `usecase.Field.Option` is asked where the field is present, whatever its value
+    (`ModuleGate.Wrap`), so `scope=MINE` would be refused as well. The value is asked in the use
+    case, as choice 197 does for an entry type.
 
 **Stage S0:**
 
@@ -2324,6 +2360,37 @@ Premises of the concept or specification the code proved false, and how the buil
      Estimates, as `UnmetOption` decides for every option.
 208. *Estimates and Sprints are chosen per hub until P8* (choice 195): the collection mark, and
      `AddSprintEntries` asking the option per distinct collection (§3.2), come with it.
+209. *What Promises' reach counts* (`CountPromisesReach`): `policies`, every SLA policy at the
+     workspace and the hub's own at a hub, and `entries`, those outside the trash with a goal armed,
+     each once, at a hub those in its collections. A workspace's policy measuring a hub's entries
+     is counted at the workspace only.
+210. *Reply templates' reach at a hub counts the workspace's templates*
+     (`CountReplyTemplatesReach`): no hub has templates of its own, and leaving the option out at
+     a hub takes all of them from its desk. Another workspace naming the hub counts its own.
+211. *For the owner: the satisfaction question by mail and its link are not gated.* Satisfaction
+     gates `RateMyRequest`, the one operation application §3.1 names; `SatisfactionQuestions`
+     (the resolution's mail to a requester without an account) and `AnswerSatisfactionLink` are
+     not registry operations, so a hub that leaves Satisfaction out still mails the question and
+     records a score given by its link. Proposal: both ask the option at the entry's hub (the port
+     `Modules.RequireOption`), as premise 57 does for the alert intake, test first.
+212. *What Satisfaction's reach counts* (`CountSatisfactionReach`): `ratings` of entries outside
+     the trash, at a hub those in its collections.
+213. *For the owner: Public forms* (premise 70). Proposal: the flag option
+     `{ServiceDesk, "public_forms", FlagKey: servicedesk.PublicFormsKey}` gates
+     `CreatePublicForm`, `ReadPublicForm` and `DeletePublicForm`, judged at the collection's hub;
+     the two policy operations carry no `Option`, being the flag's own reading and writing; the
+     flag gains the hub with STRUCTURE, a hub only narrowing (`MayTighten` from the hub: false
+     always, true only where the layers above resolve true), and `resolveFlag` answers false where
+     a layer above the hub resolves false whatever the hub stores - the same for
+     `knowledge.public_links` and `goals.public_roadmaps`. `Option.Definition()` answers a flag's
+     own definition (choice 184), and the gate's read adds the flag's key (choice 178) only for an
+     operation whose option is a flag, so the other gated calls keep their one prefix read. Not
+     built: the next row starts here.
+214. *An object field of one module* (choice 206): `objectFields` names a module where the field's
+     name is shared with another module's objects; its key in the object map is
+     `GateObjectKey(module, field)`, read before the bare name, and `GateFields(module)` answers
+     the fields that locate an operation of that module, which the architecture tests ask per
+     descriptor.
 
 ## Reviews
 
