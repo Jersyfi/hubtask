@@ -7479,6 +7479,7 @@ const (
 	ModuleAGENTS      Module = "AGENTS"
 	ModuleASSETS      Module = "ASSETS"
 	ModuleGOALS       Module = "GOALS"
+	ModuleINSIGHT     Module = "INSIGHT"
 	ModuleKNOWLEDGE   Module = "KNOWLEDGE"
 	ModulePLANNING    Module = "PLANNING"
 	ModulePOSTS       Module = "POSTS"
@@ -7496,6 +7497,8 @@ func (e Module) Valid() bool {
 	case ModuleASSETS:
 		return true
 	case ModuleGOALS:
+		return true
+	case ModuleINSIGHT:
 		return true
 	case ModuleKNOWLEDGE:
 		return true

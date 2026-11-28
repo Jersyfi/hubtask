@@ -13,6 +13,13 @@ import (
 	"github.com/Jersyfi/hubtask/core/domain/model/shared"
 )
 
+// Insight is a whole product, without options.
+func TestInsightIsAProductWithoutOptions(t *testing.T) {
+	if !module.Insight.Valid() || len(module.Insight.Options()) != 0 {
+		t.Fatalf("Insight: valid %v, options %v", module.Insight.Valid(), module.Insight.Options())
+	}
+}
+
 // A flag option is in use where the nearest layer that stores the flag says true, unless a layer
 // above the hubs locks it; false where nothing stores it; never with its product off.
 func TestAFlagOptionResolvesByItsFlag(t *testing.T) {

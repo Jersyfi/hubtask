@@ -32,10 +32,12 @@ const (
 	Assets      Key = "ASSETS"
 	Time        Key = "TIME"
 	Goals       Key = "GOALS"
-	Agents      Key = "AGENTS"
+	// Insight is dashboards, digests and figures over saved views, whole, without options.
+	Insight Key = "INSIGHT"
+	Agents  Key = "AGENTS"
 )
 
-var keys = [...]Key{Workflows, Planning, Knowledge, Posts, Whiteboard, ServiceDesk, Assets, Time, Goals, Agents}
+var keys = [...]Key{Workflows, Planning, Knowledge, Posts, Whiteboard, ServiceDesk, Assets, Time, Goals, Insight, Agents}
 
 // Keys is every module, in the order a screen draws them.
 func Keys() []Key { return keys[:] }

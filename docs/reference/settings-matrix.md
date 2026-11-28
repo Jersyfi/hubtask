@@ -211,6 +211,10 @@ one workspace, by person and place.
 | `module.goals` | PLAN | `admin:instance` | the installation's operators |
 | `module.goals` | WORKSPACE | `STRUCTURE` | OWNER, ADMIN |
 | `module.goals` | HUB | `STRUCTURE` | OWNER, ADMIN |
+| `module.insight` | INSTANCE | `admin:instance` | the installation's operators |
+| `module.insight` | PLAN | `admin:instance` | the installation's operators |
+| `module.insight` | WORKSPACE | `STRUCTURE` | OWNER, ADMIN |
+| `module.insight` | HUB | `STRUCTURE` | OWNER, ADMIN |
 | `module.agents` | INSTANCE | `admin:instance` | the installation's operators |
 | `module.agents` | PLAN | `admin:instance` | the installation's operators |
 | `module.agents` | WORKSPACE | `STRUCTURE` | OWNER, ADMIN |
