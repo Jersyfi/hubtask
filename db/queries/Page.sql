@@ -604,3 +604,11 @@ SELECT (SELECT count(*) FROM page_draft d
        (SELECT count(*) FROM page p
         WHERE p.tenant_id = current_tenant_id() AND p.verified_until IS NOT NULL AND p.deleted_at IS NULL
           AND (sqlc.narg('hub_id')::uuid IS NULL OR p.hub_id = sqlc.narg('hub_id')::uuid))::int AS verified;
+
+-- name: CountPublicLinksReach :one
+-- What leaving the Wiki's Sharing outside out hides at the workspace, or at one hub: the public
+-- links of pages outside the trash.
+SELECT count(*)::int AS links FROM page_public_link l
+JOIN page p ON p.tenant_id = l.tenant_id AND p.id = l.page_id AND p.deleted_at IS NULL
+WHERE l.tenant_id = current_tenant_id()
+  AND (sqlc.narg('hub_id')::uuid IS NULL OR p.hub_id = sqlc.narg('hub_id')::uuid);

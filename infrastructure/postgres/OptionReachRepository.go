@@ -123,6 +123,12 @@ func (OptionReachRepository) CountOptionReach(
 			return nil, queryFailed("counting what drafts and verification hold", err)
 		}
 		return map[string]int{"drafts": int(row.Drafts), "verified": int(row.Verified)}, nil
+	case module.PublicLinks:
+		links, err := queries.CountPublicLinksReach(ctx, hub)
+		if err != nil {
+			return nil, queryFailed("counting what sharing outside holds", err)
+		}
+		return map[string]int{"links": int(links)}, nil
 	case module.Translations:
 		variants, err := queries.CountTranslationsReach(ctx, hub)
 		if err != nil {

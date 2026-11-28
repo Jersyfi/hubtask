@@ -189,6 +189,22 @@ func (q *Queries) CountPendingPageDrafts(ctx context.Context, hubID pgtype.UUID)
 	return column_1, err
 }
 
+const countPublicLinksReach = `-- name: CountPublicLinksReach :one
+SELECT count(*)::int AS links FROM page_public_link l
+JOIN page p ON p.tenant_id = l.tenant_id AND p.id = l.page_id AND p.deleted_at IS NULL
+WHERE l.tenant_id = current_tenant_id()
+  AND ($1::uuid IS NULL OR p.hub_id = $1::uuid)
+`
+
+// What leaving the Wiki's Sharing outside out hides at the workspace, or at one hub: the public
+// links of pages outside the trash.
+func (q *Queries) CountPublicLinksReach(ctx context.Context, hubID pgtype.UUID) (int32, error) {
+	row := q.db.QueryRow(ctx, countPublicLinksReach, hubID)
+	var links int32
+	err := row.Scan(&links)
+	return links, err
+}
+
 const countTranslationsReach = `-- name: CountTranslationsReach :one
 SELECT count(*)::int AS variants FROM page p
 WHERE p.tenant_id = current_tenant_id() AND p.language_source_id IS NOT NULL AND p.deleted_at IS NULL

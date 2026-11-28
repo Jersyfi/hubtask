@@ -1495,3 +1495,65 @@ func TestCountOptionReachCountsOnlyTheCallersOwnDraftsAndVerifications(t *testin
 		t.Errorf("another workspace, naming A's hub, counts %v, want nothing", got)
 	}
 }
+
+// CountOptionReach for the Wiki's Sharing outside (UC-WRK-50 check 8), with its cross-tenant
+// negative test (gate SG-3): the public links of pages outside the trash, at a hub those of its
+// pages; B's never A's.
+func TestCountOptionReachCountsOnlyTheCallersOwnPagePublicLinks(t *testing.T) {
+	ctx := context.Background()
+	seedContainerTenants(ctx, t)
+	tenant, author := seedOwnTenant(ctx, t)
+	admin := adminPool(ctx, t)
+
+	hub, _ := hubWithCollection(ctx, t, tenant, author)
+	other, _ := hubWithCollection(ctx, t, tenant, author)
+	foreign, stranger := seedOwnTenant(ctx, t)
+	theirs, _ := hubWithCollection(ctx, t, foreign, stranger)
+	linked := func(of, at, by shared.ID, trashed, link bool) {
+		t.Helper()
+		id := freshID(t)
+		var deleted any
+		if trashed {
+			deleted = time.Now()
+		}
+		if _, err := admin.Exec(ctx, `INSERT INTO page (id, tenant_id, hub_id, title, order_key, created_by, created_at,
+			updated_by, updated_at, deleted_at) VALUES ($1, $2, $3, 'P', $5, $4, now(), $4, now(), $6)`,
+			id.String(), of.String(), at.String(), by.String(), id.String(), deleted); err != nil {
+			t.Fatalf("writing a page: %v", err)
+		}
+		if !link {
+			return
+		}
+		if _, err := admin.Exec(ctx, `INSERT INTO page_public_link (tenant_id, page_id, token_hash, created_by, created_at)
+			VALUES ($1, $2, $3, $4, now())`, of.String(), id.String(), []byte(id.String()), by.String()); err != nil {
+			t.Fatalf("writing a public link: %v", err)
+		}
+	}
+	linked(tenant, hub, author, false, true)
+	linked(tenant, hub, author, false, true)
+	linked(tenant, hub, author, false, false)
+	linked(tenant, hub, author, true, true)
+	linked(tenant, other, author, false, true)
+	linked(foreign, theirs, stranger, false, true)
+
+	count := func(tenant, hub shared.ID) map[string]int {
+		var counts map[string]int
+		if err := read(ctx, t, tenant, func(ctx context.Context) error {
+			var err error
+			counts, err = postgres.OptionReachRepository{}.CountOptionReach(ctx, module.PublicLinks, hub, "")
+			return err
+		}); err != nil {
+			t.Fatalf("counting what sharing outside holds: %v", err)
+		}
+		return counts
+	}
+	if got, want := count(tenant, ""), map[string]int{"links": 3}; !maps.Equal(got, want) {
+		t.Errorf("the workspace counts %v, want %v", got, want)
+	}
+	if got, want := count(tenant, hub), map[string]int{"links": 2}; !maps.Equal(got, want) {
+		t.Errorf("the hub counts %v, want %v", got, want)
+	}
+	if got, want := count(foreign, hub), map[string]int{"links": 0}; !maps.Equal(got, want) {
+		t.Errorf("another workspace, naming A's hub, counts %v, want nothing", got)
+	}
+}
