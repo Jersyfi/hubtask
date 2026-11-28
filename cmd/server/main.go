@@ -4998,6 +4998,7 @@ func run() error {
 				Timers:     calendarservice.Clocks{Timers: postgres.NewTimerRepository(), Jobs: jobs, IDs: ids},
 				Requesters: postgres.RequesterRepository{IDs: ids},
 				Accounts:   accounts, Organisations: serviceDeskStore.Organisations(),
+				Options: modules,
 			},
 			// The teams' promises beside the requester's (UC-SVC-02 checks 10 to 12).
 			servicedeskservice.OLAClocks{
@@ -5005,7 +5006,7 @@ func run() error {
 				Policies:     serviceDeskStore.Policies(),
 				HubCalendars: serviceDeskStore.HubCalendars(), Containers: containers,
 				Records: serviceDeskStore.Records(), Groups: servicedeskservice.HeldGroups{Groups: groups},
-				Items: items, IDs: ids,
+				Items: items, IDs: ids, Options: modules,
 				Timers: calendarservice.Clocks{Timers: postgres.NewTimerRepository(), Jobs: jobs, IDs: ids},
 			},
 			// A public reply mailed to the requesters an entry was filed for by mail (UC-SVC-12):
@@ -5563,9 +5564,11 @@ func run() error {
 			Elapsed: map[calendardomain.Purpose]calendarservice.TimerElapsed{
 				calendardomain.PurposeSLA: servicedeskservice.SLAElapsed{
 					Records: slaRecords, Items: items, Events: outbox, IDs: ids,
+					Containers: containers, Options: modules,
 				},
 				calendardomain.PurposeOLA: servicedeskservice.OLAElapsed{
 					Records: serviceDeskStore.Records(), Items: items, Events: outbox, IDs: ids,
+					Containers: containers, Options: modules,
 				},
 				calendardomain.PurposeApproval: servicedeskservice.ApprovalElapsed{
 					Store: deskApprovals, Notify: approvalNotice,

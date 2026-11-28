@@ -86,7 +86,7 @@ func TestARestoredGoalIsReArmedFromItsRecord(t *testing.T) {
 	fire := calendarservice.FireTimers{
 		Timers: f.timers, Clock: at(restoredAt),
 		Elapsed: map[calendar.Purpose]calendarservice.TimerElapsed{
-			calendar.PurposeSLA: SLAElapsed{Records: f.records, Items: f.items, Events: f.events, IDs: f.ids},
+			calendar.PurposeSLA: f.elapsed(),
 		},
 	}
 	if _, err := fire.Execute(context.Background(), appshared.ActorContext{TenantID: tenantID, Kind: appshared.ActorSystem}); err != nil {
