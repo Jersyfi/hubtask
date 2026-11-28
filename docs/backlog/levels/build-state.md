@@ -68,11 +68,16 @@ Never two full verification runs at once; nothing runs beside `make gate-selftes
 | S13 Coherence pass | open | | |
 | S14 Presentation | open | | |
 
-**Next step (S3):** P3 of the [S3 record](#s3-server-products-and-options), the option operations
-(contract §7.1, §7.2) over the catalogue as it stands (choice 172), then P4 attaching the rows of
-application §3.1 one by one. Open for the owner from S2: choice 170 (SLO-2 end to end for the
-ancestor grouping, and the proposed index), with the choices the S2 record names for the owner or
-the reviewer.
+**Next step (S3):** the rest of P3 of the [S3 record](#s3-server-products-and-options):
+`ModuleState.options` and `hubs_using` (`CountHubsUsingModules`, data §8.2, Testcontainers and a
+cross-tenant test), `ModulesOn.options_on` (premise 60), `previewModuleOptionReach`
+(`CountOptionReach`; for *Own levels* the hub's own levels), and
+`test/integration/standard_set_test.go` through the registry against PostgreSQL;
+`ModuleState.bundle` goes with P7. Then P4, attaching the rows of application §3.1 one by one,
+with `collection_options_test.go` once the first option marked *collection* (*Types and forms*) is
+in the catalogue, and a flag option's own definition (choice 184). Open for the owner from S2:
+choice 170 (SLO-2 end to end for the ancestor grouping, and the proposed index), with the choices
+the S2 record names for the owner or the reviewer.
 
 ## Stage records
 
@@ -742,7 +747,8 @@ gate-integration` (423.5 s) and `make gate-data` green on `5da720923`.
 
 ### S3 Server: products and options
 
-**Commits:** `3fff01d6a`, `f2c83e96c`, `fbb654ea8`; the notes commits `75ca0fed0`, `a6f3d16be` and this record's
+**Commits:** `3fff01d6a`, `f2c83e96c`, `fbb654ea8`, `3b43fb44f`, `b3860e3a5`, `07366834c`,
+`372e8a1aa`; the notes commits `75ca0fed0`, `a6f3d16be`, `61f6eb0de` and this record's
 
 **The cut** (inside out, as S2's; each package runs `make check`, and `make generate` with an empty
 `git status --short` where it touches `api/` or `db/queries/`, `make gate-integration` where it adds
@@ -808,8 +814,18 @@ resolved by its flag, `CheckOptionWrite` with `module.option_value_invalid`,
 catalogue, one set of words for every option's values (`OptionRules_test.go`, `catalogue.test.ts`);
 `INSIGHT` in the contract's `Module` and the domain, with its names in both locales.
 
+P3 in part (choices 179-186, premises 59, 60): one pin statement for flags and options
+(`PinHubSettingValues`, with its cross-tenant test); `listModuleOptions` and `setModuleOption`
+with the schemas of contract §7.1 (`ModuleOptions_test.go`: UC-WRK-50 checks 6, 9 and 10 on the
+server); `setModuleStandardSet` (`StandardSet_test.go`, check 10); `SetModule` pinning every
+option's value at a hub it switches on and at each chosen hub (check 6); `module.option_unknown`
+in both locales and `module.needed` naming what is switched on.
+
 **Not done:** P2's catalogue rows of application §3.1 (with P4, choice 172), the desk's need of
-*Types and forms* (`Key.NeedsOptions`, with its row), Posts' need (P5, choice 177); P3-P11.
+*Types and forms* (`Key.NeedsOptions`, with its row), Posts' need (P5, choice 177); of P3
+`ModuleState.options`, `bundle` (P7) and `hubs_using`, `ModulesOn.options_on`,
+`previewModuleOptionReach`, the queries `CountHubsUsingModules` and `CountOptionReach`,
+`standard_set_test.go` and `collection_options_test.go` against PostgreSQL; P4-P11.
 
 **Measured:** nothing yet.
 
@@ -817,7 +833,11 @@ catalogue, one set of words for every option's values (`OptionRules_test.go`, `c
 gate-integration` green on `3fff01d6a` (`test/integration` 427.8 s). After P2's part: `make
 check` green on the exact tree of each of `f2c83e96c` and `fbb654ea8`; `make generate` and `make
 api-client` leave `git status --short` empty on both. Not run: `make gate-integration` after P2
-(no query or migration changed), `make verify`, `make gate-data`.
+(no query or migration changed), `make verify`, `make gate-data`. After P3's part: `make check`
+green on the exact tree of each of `3b43fb44f`, `b3860e3a5`, `07366834c` and `372e8a1aa`; `make
+generate` and `make api-client` leave `git status --short` empty on each; `make gate-integration`
+green on `3b43fb44f` (`test/integration` 431.7 s), the one commit that changed a query. Not run:
+`make verify`, `make gate-data`.
 
 ## Premises
 
@@ -1043,6 +1063,13 @@ Premises of the concept or specification the code proved false, and how the buil
     is opaque bytes (`domain.CheckUpdate`, `core/domain/model/realtime/Document.go:85`, checks only
     emptiness and size), so the server cannot tell an update of `facilitation` or `votes` from the
     rest. §3.7's second branch holds: `known-traps.md` records it (P6, P11).
+59. *`setModuleStandardSet`'s `If-Match`, "the module area's version"* (contract §7.2): the module
+    area has no version. `setting_value` keeps one row per key with its `updated_at`, and of the
+    operations over settings only the installation's `writeInstanceSettings` takes `If-Match`. The
+    operation is built without it (choice 186).
+60. *`listContainerModules` answers `options_on` "for a collection with `collection_id`"* (contract
+    §7.2): the operation names its place by the path's `containerId`, a hub or a collection, so a
+    collection is named there and no `collection_id` is needed.
 
 **Stage S0:**
 
@@ -2089,6 +2116,32 @@ Premises of the concept or specification the code proved false, and how the buil
      lock above the hubs winning, false where none stores it, its product on. The gate reads only
      `module.%` (`Modules.layers`), so P4 adds the flag's key to that read where it attaches a flag
      option.
+179. *One pin statement for flags and options*: `PinHubSettingFlags` becomes
+     `PinHubSettingValues`, writing the jsonb value it is handed (`HubPin.Value`), so an option's
+     `ON` or `OFF` is kept at the hubs by the statement that keeps a module's flag; a hub storing
+     true under `on_where` still gets true.
+180. *An option's pin follows every turn, as `keepHubs`*: a workspace's write pins wherever what a
+     hub storing nothing resolves to turns - `ON` ↔ `AVAILABLE`, and `OFF` ↔ allowed - with the
+     value such a hub had, at the hubs that use the product (`HubsWithout` and one `At` read,
+     resolved in Go: two statements whatever the number of hubs). A hub without the product gets
+     nothing: switching the product on pins its options then (`pinOptions`).
+181. *No `module.off` at the workspace*: `setModuleOption` and `setModuleStandardSet` write at the
+     workspace whether or not the product is on there, since the administration sets the allowance
+     and the standard set before a product is added; at a hub and a collection the product off
+     refuses `module.off`.
+182. *`hub_ids` with `ON` or `AVAILABLE`*: a workspace's write adds the option `ON` in each hub
+     named with either value (allowed, in the standard set or not); otherwise
+     `module.hubs_with_on_only`.
+183. *A collection naming a hub, or a hub that is not its own*, is refused `usecase.input_invalid`
+     at `/collection_id`; the code exists and says the request is malformed.
+184. *A flag option's write* goes through the option's own entry today: no flag option is in the
+     catalogue (choice 172), so P4 gives a flag option its flag's own definition when it attaches
+     the first. Pins and the standard set skip flags, which are never in a standard set.
+185. *No change record from the option operations yet*: the `setting` record carries modules only
+     until P9 adds options and `collection_id` (contract §16).
+186. *`setModuleStandardSet` takes no `If-Match`* (premise 59): one save writes every option named,
+     under the workspace's configuration hold, so two saves are ordered, and each names the whole
+     set.
 
 ## Reviews
 
