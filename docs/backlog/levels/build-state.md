@@ -68,13 +68,10 @@ Never two full verification runs at once; nothing runs beside `make gate-selftes
 | S13 Coherence pass | open | | |
 | S14 Presentation | open | | |
 
-**Next step (S3):** P5's next row of the [S3 record](#s3-server-products-and-options): first
-premise 86 closed test first - `Space.inLanguageOf` answers the source page where its hub leaves
-*Translations* out (the port `OptionsInUse`, as choice 238 does) - then the Knowledge split of
-application §3.3 (`descriptor(d, option)`, an empty option meaning base; `ListPages` flat with the
-Wiki off; `PageReach.Readable` without Knowledge), followed by the Wiki's options one row at a time
-as P4's rows were (*Comments*, *Drafts and verification* and *Sharing outside* as flags built on
-choice 234's pattern, *Help articles* needing `SERVICE_DESK`), each with its operations through the
+**Next step (S3):** P5's next row of the [S3 record](#s3-server-products-and-options): the Wiki's
+*Drafts and verification* as choice 248 proposes (premises 92, 93), then *Sharing outside* as a
+flag built on choice 234's pattern (the public read `PublicLink.go` asking the option) and *Help
+articles* needing `SERVICE_DESK`, each with its operations through the
 gate, the contract's sentences, its name in both locales, its row in `optionRows` and in
 `catalogueRows` (dropping its `joins`), and its reach statement with its cross-tenant test, failing
 first; then Approvals under Workflows with `TakeStep` failing closed. The roadmap's bars through
@@ -762,7 +759,8 @@ gate-integration` (423.5 s) and `make gate-data` green on `5da720923`.
 `c91e10ed8`, `88b04e65e`, `c7a878664`, `0d78f59a2`, `c5f7f834a`, `ad5682c88`, `0a6a7603a`,
 `2514cf4fd`, `ca3fee4b0`, `daef7a8ea`, `29d4da2ab`, `2fc3581d5`, `46612c1d3`, `30dfd5a4c`,
 `b7313c975`, `d81f8d8fb`, `bc801968f`, `f4a0cdf84`, `7eef707e6`, `5fcc5f452`, `5029af1f2`,
-`28c6fcf8d`, `45d029a2d`, `4553e0a95`, `f2a674875`, `0fe80395c`, `85e100ef7`; the notes commits
+`28c6fcf8d`, `45d029a2d`, `4553e0a95`, `f2a674875`, `0fe80395c`, `85e100ef7`, `de230e2bf`,
+`a468af356`, `1a6f43600`, `12b57e792`; the notes commits
 `75ca0fed0`, `a6f3d16be`, `61f6eb0de`, `f337cc5e1`, `f684a843d` and this record's
 
 **The cut** (inside out, as S2's; each package runs `make check`, and `make generate` with an empty
@@ -924,6 +922,19 @@ row: the Wiki's *Translations* (the three language-variant operations at the pag
 in both locales, its row in `optionRows`, failing first; `CountTranslationsReach` with its
 cross-tenant test, failing first).
 
+Then (choices 242-248, premises 87-93): premise 86 closed test first - `ReadArticle` and
+`SuggestArticles` answer a language variant only where the page's hub uses *Translations*, asked
+through the space's `OptionsInUse` as the system
+(`TestAnArticleIsReadInItsOwnLanguageWhereItsHubLeavesTranslationsOut`, failing first); the
+Knowledge split of application §3.3 - `descriptor(d, option)`, the base operations without a
+module, the Wiki's core keeping `KNOWLEDGE`, the Wiki's inputs of a note as fields naming the
+product (`TestTheWikisInputsOfANoteAreRefusedWhereTheWikiIsOff`), `ListPages` flat with the Wiki
+off (`TestWithTheWikiOffAHubsPagesAreAFlatList`, failing first;
+`TestAFlatListOfPagesLeavesTheWikisOut` against PostgreSQL), `PageReach` without the Wiki; then
+the Wiki's *Comments* (the four page comment operations at the page's hub, `comment_id` in the
+object map for the Wiki's operations; its name in both locales, its row in `optionRows`, failing
+first; `CountPageCommentsReach` with its cross-tenant test, failing first).
+
 **Not done:** P2's catalogue rows of application §3.1 (with P4, choice 172), Posts' need (P5,
 choice 177); of P3 `ModuleState.bundle` (P7), `collection_options_test.go` and the *collection*
 marks (with P8's section, choice 195), the preview's hubs and collections reached (S9, choice 190)
@@ -931,11 +942,10 @@ and each option's own statement in `CountOptionReach` (with its row, P4); the pl
 `CountHubsUsingModules`, `CountOwnLevelReach` and `CountTypesFormsReach` read as `hubtask_app`
 (P10); the hub level of `knowledge.public_links` (with its row, choice 215); a handed-in week
 once Timesheets leaves use (choice 230); the roadmap's bars through the bare `Steward.Schedules`
-(choice 241); the portal's article read in a reader's language without Translations (premise
-86); the replica's and the search's reads of Assets' and
-Time's records (premise 80, with P9); of P5 the Knowledge split (application §3.3), the Wiki's
-options *Comments*, *Drafts and verification*, *Sharing outside* and *Help articles*, Approvals
-under Workflows and the other moves; P6-P11.
+(choice 241); the replica's and the search's reads of Assets' and
+Time's records (premise 80, with P9); of P5 the Wiki's options *Drafts and verification* (premises 92, 93,
+choice 248), *Sharing outside* and *Help articles*, Approvals under Workflows and the other moves;
+P6-P11.
 
 **Measured:** nothing yet.
 
@@ -1001,6 +1011,14 @@ generate` on each reach commit; each new `CountOptionReach` test red without its
 alone with it; `make gate-integration` green on `85e100ef7` (`test/integration` 428.1 s). Not
 run: `make verify`, `make gate-data`, the client and e2e suites beyond `make check` (the one web
 app test file `catalogue.test.ts` run alone, red then green).
+After premise 86, the Knowledge split and the Wiki's *Comments*: `make check` green on the exact
+tree of each of `de230e2bf`, `a468af356`, `1a6f43600` and `12b57e792` (the web app's node suite,
+`catalogue.test.ts` with it, inside `make check` on `1a6f43600`); `make generate` and `make
+api-client` leave `git status --short` empty on each commit that changed the contract, `make
+generate` on `12b57e792`; `TestAFlatListOfPagesLeavesTheWikisOut` and
+`CountPageCommentsReach`'s test green alone, the latter red without its statement; `make
+gate-integration` green on `12b57e792` (`test/integration` 436.4 s). Not run: `make verify`,
+`make gate-data`, the e2e suites, `TestAFlatListOfPagesLeavesTheWikisOut` red without `flat`.
 
 ## Premises
 
@@ -1346,7 +1364,27 @@ Premises of the concept or specification the code proved false, and how the buil
     entry's hub.
 86. *The portal reads a language variant beyond Translations' operations*
     (`Space.inLanguageOf`, `LanguageVariants.go`): `ReadArticle` answers a reader the variant in
-    their language whether or not the page's hub uses Translations.
+    their language whether or not the page's hub uses Translations. Closed in `de230e2bf`.
+87. *The suggestions read variants as well* (`SuggestArticles`, `Articles.go`): beyond
+    `inLanguageOf`, the search offered each article in the reader's language through
+    `languagesOf`; closed with premise 86.
+88. *A field could name only an option*: `Registry` refused a field reference without an option
+    and `optionAt` looked every reference up in the catalogue, so a part of a base operation could
+    not be the Wiki's core; the gate now refuses such a field `module.off` (choice 243).
+89. *The space's list already left posts' pages out* (`ListHubPages`); templates and language
+    variants needed the argument `flat`, as `knowledge.Page` carries no language source.
+90. *Two base reads were judged at the workspace*: `ReadPersonalSpace` and `OpenDailyNote`
+    declared `JudgedAtWorkspace` for the Wiki; as the base they declare none.
+91. *A page comment's change and deletion were judged at the workspace*: `comment_id` resolved
+    for Whiteboards alone (choice 206), so the two declared `JudgedAtWorkspace`; the Comments row
+    locates them at the page's hub.
+92. *Every flag option resolves as a public flag* (`Option.Definition`, `setting.PublicFlag`):
+    the workspace is false by default and a hub only narrows; `knowledge.drafts` is stored at the
+    hub alone (`DraftsDefinition`, `MayReplace`), so attaching *Drafts* as the other three flags
+    would turn drafts off in every hub that stores true, against data §6.2 ("a value stored
+    before this release is in force").
+93. *A hub switches drafts on by `SetSpaceDrafts`*: gated by the drafts flag itself, it could
+    never be switched on.
 
 **Stage S0:**
 
@@ -2659,6 +2697,29 @@ Premises of the concept or specification the code proved false, and how the buil
 241. *The roadmap's bars stay bare*: `Steward.Schedules` (`ReadPlanSchedule`, Planning's core,
      no option) is not wrapped by this row, so a project whose hub has Planning off still draws
      its bars (premise 82); named under *Not done*.
+242. *The Wiki's inputs of a note*: `CreatePage.parent_id`, `.template`, `.template_id`,
+     `.with_subpages`, `.subpages`, `UpdatePage.template`, `.cover`, `MovePage.parent_id` and
+     `ListPages.templates`; beyond contract §7.3's list the template mark and `with_subpages`, as
+     page templates are the Wiki's core. A present `parent_id`, even empty, is refused with the
+     Wiki off, so a client then sends none (S6).
+243. *A field naming a product alone* (`OptionRef{Module}`): the registry admits it for a known
+     product, and the gate refuses it `module.off` at its path where the product is off, as a
+     module and not as an option.
+244. *The flat list*: `ListHubPages`' `flat` leaves out templates and language variants, the use
+     case clears each parent and keeps the tree's order; the Wiki is asked at the hub as the
+     system, and without the port the list is flat.
+245. *The portal without Translations*: asked as the system, as choice 238; without the port the
+     page itself. A suggestion only the variant's words found is dropped: a second, plain search
+     runs only where a hub leaves the option out.
+246. *`PageReach` asks nothing*: its `Modules` and the interface `ModulesOn` are removed, unused.
+     Its test reads the reach with the Wiki off everywhere.
+247. *What Comments' reach counts* (`CountPageCommentsReach`): `comments`, those not taken back on
+     pages outside the trash, and `open`, the threads among them unresolved.
+248. *The Drafts row, proposed* (premises 92, 93; not built): the option carries a hub-alone flag
+     definition equal to `knowledge.DraftsDefinition` (held so by a test), so a stored true stays
+     in force; `ReadSpaceDrafts` and `SetSpaceDrafts` carry no option, as choice 213 does for a
+     policy; `PublishPage`, `DiscardPageDraft` and `VerifyPage` carry it, and the review reminders
+     ask it through `OptionsInUse` when their timer fires.
 
 ## Reviews
 
