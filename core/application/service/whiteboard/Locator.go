@@ -8,12 +8,14 @@ import (
 
 	"github.com/Jersyfi/hubtask/core/application/service/realtime"
 	appshared "github.com/Jersyfi/hubtask/core/application/shared"
+	"github.com/Jersyfi/hubtask/core/domain/model/module"
 	"github.com/Jersyfi/hubtask/core/domain/model/shared"
 	"github.com/Jersyfi/hubtask/core/domain/service"
 )
 
 // Locator says where a board's live document sits for the realtime service (kind `whiteboard`):
-// at the board's hub, read with READ and drawn with WRITE_ITEMS, as the board itself (UC-CNV-01).
+// at the board's hub, read with READ and drawn with WRITE_ITEMS, as the board itself (UC-CNV-01),
+// and only where Whiteboards is on there.
 // A board in the trash has no live document to open.
 type Locator struct{ Studio Studio }
 
@@ -23,5 +25,8 @@ func (l Locator) Locate(ctx context.Context, _ appshared.ActorContext, id shared
 	if err != nil {
 		return realtime.Place{}, err
 	}
-	return realtime.Place{Path: hubPath(board.HubID), Read: service.PermissionRead, Write: service.PermissionWriteItems}, nil
+	return realtime.Place{
+		Path: hubPath(board.HubID), Product: module.Whiteboard, HubID: board.HubID,
+		Read: service.PermissionRead, Write: service.PermissionWriteItems,
+	}, nil
 }

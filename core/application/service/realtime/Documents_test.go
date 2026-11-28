@@ -14,6 +14,7 @@ import (
 	"github.com/Jersyfi/hubtask/core/application/service/access"
 	appshared "github.com/Jersyfi/hubtask/core/application/shared"
 	"github.com/Jersyfi/hubtask/core/domain/model/identity"
+	"github.com/Jersyfi/hubtask/core/domain/model/module"
 	domain "github.com/Jersyfi/hubtask/core/domain/model/realtime"
 	"github.com/Jersyfi/hubtask/core/domain/model/shared"
 	"github.com/Jersyfi/hubtask/core/domain/service"
@@ -418,5 +419,68 @@ func TestAnUpdateTheEditorsCouldNotReadIsNotStored(t *testing.T) {
 	store.updates = append(store.updates, domain.Update{Seq: 1, Data: []byte{1}})
 	if err := docs.Compact(t.Context(), reader(), page, 1, state(0)); err != nil {
 		t.Fatalf("an unreadable row asked something of the snapshot: %v", err)
+	}
+}
+
+// boardLocator places a whiteboard's live document at its hub, as the Whiteboards product's.
+type boardLocator struct{ hub shared.ID }
+
+func (l boardLocator) Locate(context.Context, appshared.ActorContext, shared.ID) (Place, error) {
+	return Place{
+		Path: []identity.Scope{identity.TenantScope()}, Product: module.Whiteboard, HubID: l.hub,
+		Read: service.PermissionRead, Write: service.PermissionWriteItems,
+	}, nil
+}
+
+// switchedOff answers every product off and records the hub it was asked at.
+type switchedOff struct{ asked []shared.ID }
+
+func (s *switchedOff) RequireOption(_ context.Context, _ appshared.ActorContext, hubID, _ shared.ID, ref module.OptionRef) error {
+	s.asked = append(s.asked, hubID)
+	return module.Set{}.Require(ref.Module)
+}
+
+// Application §6: a whiteboard's live document is opened and written only where Whiteboards is on
+// at the board's hub; a note's document is the base and asks no product.
+func TestAWhiteboardsLiveDocumentIsRefusedWhereWhiteboardsIsOff(t *testing.T) {
+	board := shared.MustParseID("01936f2a-7c1e-7000-8000-00000000a005")
+	docs, store, _ := documents(service.PermissionRead, service.PermissionWriteItems)
+	off := &switchedOff{}
+	docs.Modules = off
+	docs.Kinds["whiteboard"] = boardLocator{hub: board}
+	ref := domain.Ref{Kind: "whiteboard", ID: document}
+
+	var refusal *shared.Error
+	if _, err := docs.Open(t.Context(), reader(), ref); !errors.As(err, &refusal) || refusal.DetailCode != module.OffCode {
+		t.Fatalf("opening a board with Whiteboards off answered %v, want module.off", err)
+	}
+	if refusal.Params["module"] != string(module.Whiteboard) {
+		t.Errorf("the refusal names %v, want WHITEBOARD", refusal.Params)
+	}
+	if _, err := docs.Append(t.Context(), reader(), ref, edit(0)); !errors.As(err, &refusal) || refusal.DetailCode != module.OffCode {
+		t.Fatalf("an update to a board with Whiteboards off answered %v, want module.off", err)
+	}
+	if len(store.updates) != 0 {
+		t.Fatalf("a refused update was stored: %d", len(store.updates))
+	}
+	for _, at := range off.asked {
+		if at != board {
+			t.Fatalf("Whiteboards was asked at %v, want the board's hub", off.asked)
+		}
+	}
+
+	if _, err := docs.Open(t.Context(), reader(), page); err != nil {
+		t.Fatalf("a note's document with every product off: %v", err)
+	}
+	if _, err := docs.Append(t.Context(), reader(), page, edit(0)); err != nil {
+		t.Fatalf("an update to a note's document with every product off: %v", err)
+	}
+	if len(off.asked) != 2 {
+		t.Errorf("a product was asked %d times, want once for each act on the board", len(off.asked))
+	}
+
+	docs.Modules = nil
+	if _, err := docs.Open(t.Context(), reader(), ref); !errors.Is(err, shared.ErrForbidden) {
+		t.Errorf("a board with nobody to ask answered %v, want refused", err)
 	}
 }

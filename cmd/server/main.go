@@ -4467,7 +4467,7 @@ func run() error {
 						whiteboarddomain.DocumentKind: whiteboardservice.Locator{Studio: boardStudio},
 						domainwork.PresenceKind:       work.PresenceLocator{Items: items, Containers: containers},
 					},
-					Authorizer: authorizer, UnitOfWork: unitOfWork, Clock: clockadapter.System{},
+					Authorizer: authorizer, Modules: modules, UnitOfWork: unitOfWork, Clock: clockadapter.System{},
 				},
 				Wakeups:         changeListener,
 				DocumentWakeups: changeListener,

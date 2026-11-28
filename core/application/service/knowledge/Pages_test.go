@@ -486,6 +486,10 @@ func TestAPagesLiveDocumentSitsAtItsHub(t *testing.T) {
 		place.Read != service.PermissionRead || place.Write != service.PermissionWriteItems {
 		t.Fatalf("place %+v, %v", place, err)
 	}
+	// A note's document is the base (application §6): it names its hub and no product.
+	if place.Product != "" || place.HubID != private {
+		t.Fatalf("the live document sits at %q of %v, want the base at the page's hub", place.Product, place.HubID)
+	}
 }
 
 func ptr(s string) *string { return &s }

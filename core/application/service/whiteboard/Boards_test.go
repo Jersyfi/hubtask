@@ -17,6 +17,7 @@ import (
 	"github.com/Jersyfi/hubtask/core/application/service/access"
 	appshared "github.com/Jersyfi/hubtask/core/application/shared"
 	"github.com/Jersyfi/hubtask/core/application/usecase"
+	"github.com/Jersyfi/hubtask/core/domain/model/module"
 	"github.com/Jersyfi/hubtask/core/domain/model/reference"
 	"github.com/Jersyfi/hubtask/core/domain/model/shared"
 	domain "github.com/Jersyfi/hubtask/core/domain/model/whiteboard"
@@ -310,8 +311,13 @@ func TestABoardKeepsItsHubsMemberships(t *testing.T) {
 	if _, _, err := (ReadWhiteboard{Studio: s}).Execute(context.Background(), actor(bert), secret.ID); err == nil {
 		t.Fatal("a private hub's board was read by another person")
 	}
-	if _, err := (Locator{Studio: s}).Locate(context.Background(), actor(anna), secret.ID); err != nil {
+	place, err := (Locator{Studio: s}).Locate(context.Background(), actor(anna), secret.ID)
+	if err != nil {
 		t.Fatalf("the live document is not located: %v", err)
+	}
+	// Application §6: the realtime door asks Whiteboards at the board's hub.
+	if place.Product != module.Whiteboard || place.HubID != private {
+		t.Fatalf("the live document sits at %q of %v, want Whiteboards at the board's hub", place.Product, place.HubID)
 	}
 }
 

@@ -41,5 +41,5 @@ func (l Locator) Locate(ctx context.Context, actor appshared.ActorContext, id sh
 	if drafts {
 		read = service.PermissionWriteItems
 	}
-	return realtime.Place{Path: hubPath(page.HubID), Read: read, Write: service.PermissionWriteItems}, nil
+	return realtime.Place{Path: hubPath(page.HubID), HubID: page.HubID, Read: read, Write: service.PermissionWriteItems}, nil
 }
