@@ -5565,6 +5565,7 @@ func run() error {
 				},
 				calendardomain.PurposeApproval: servicedeskservice.ApprovalElapsed{
 					Store: deskApprovals, Notify: approvalNotice,
+					Items: items, Containers: containers, Options: modules,
 				},
 				calendardomain.PurposePostPublish: knowledgeservice.PostPublishElapsed{
 					Pages: postgres.NewPageRepository(), Posts: postgres.NewPostRepository(),
