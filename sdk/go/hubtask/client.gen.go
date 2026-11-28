@@ -31460,6 +31460,27 @@ type DropItemOnColumnParams struct {
 	IfMatch *IfMatch `json:"If-Match,omitempty"`
 }
 
+// DropItemOnGroupJSONBody defines parameters for DropItemOnGroup.
+type DropItemOnGroupJSONBody struct {
+	// Field is_completed, assignee_id, labels, due_bucket, custom_fields.<key>, parent, entry_type.
+	Field string `json:"field"`
+
+	// From The group it came from; labels and several choices remove it.
+	From *string `json:"from,omitempty"`
+
+	// To The group it lands in; null for the group without a value.
+	To *string `json:"to"`
+}
+
+// DropItemOnGroupParams defines parameters for DropItemOnGroup.
+type DropItemOnGroupParams struct {
+	// IfMatch The ETag of the state last read (optimistic locking).
+	IfMatch *IfMatch `json:"If-Match,omitempty"`
+
+	// IdempotencyKey A UUID; identical requests return the same result for 24 h. Two answers are not kept: a `5xx`, and `403 auth.step_up_required` - neither is an outcome of the request, so the repeat reaches the operation again. A client that is asked for a proof retries with the proof under the same key.
+	IdempotencyKey *IdempotencyKey `json:"Idempotency-Key,omitempty"`
+}
+
 // DuplicateWorkItemJSONBody defines parameters for DuplicateWorkItem.
 type DuplicateWorkItemJSONBody struct {
 	// IncludeSubtree Whether everything below the entry is copied with it. Omitted copies the entry alone, and its children stay where they are.
@@ -33544,6 +33565,9 @@ type CompleteWorkItemJSONRequestBody CompleteWorkItemJSONBody
 
 // DropItemOnColumnJSONRequestBody defines body for DropItemOnColumn for application/json ContentType.
 type DropItemOnColumnJSONRequestBody DropItemOnColumnJSONBody
+
+// DropItemOnGroupJSONRequestBody defines body for DropItemOnGroup for application/json ContentType.
+type DropItemOnGroupJSONRequestBody DropItemOnGroupJSONBody
 
 // DuplicateWorkItemJSONRequestBody defines body for DuplicateWorkItem for application/json ContentType.
 type DuplicateWorkItemJSONRequestBody DuplicateWorkItemJSONBody
@@ -41633,6 +41657,24 @@ type ClientInterface interface {
 	//
 	// Corresponds with POST /items/{itemId}:drop (the `DropItemOnColumn` operationId).
 	DropItemOnColumn(ctx context.Context, itemId ItemId, params *DropItemOnColumnParams, body DropItemOnColumnJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// DropItemOnGroupWithBody Drop an entry onto a group of a board
+	//
+	// Writes the field a board groups by, through the entry's own operation, which asks its own permission and refuses with its own code; this operation asks READ on the entry. Done completes or reopens; a person assigns, none unassigns; a label or an option of several choices adds the target's and removes the source's; `TODAY` sets today in the reader's zone, `THIS_WEEK` the week's last working day by the hub's own business calendar where it has one, else by the workspace's, `NONE` clears; a choice sets the value; a parent in the collection moves the entry under it, one in another collection sets the parent in another place, none clears the parent; a type sets the entry's type. A drop on the group it came from writes nothing. `OVERDUE`, `LATER`, `UNAVAILABLE`, `THIS_WEEK` once the week's last working day is today or past, and a field no drop writes are refused with `board.drop_not_writable`.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /items/{itemId}:drop-on-group (the `DropItemOnGroup` operationId).
+	DropItemOnGroupWithBody(ctx context.Context, itemId ItemId, params *DropItemOnGroupParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// DropItemOnGroup Drop an entry onto a group of a board
+	//
+	// Writes the field a board groups by, through the entry's own operation, which asks its own permission and refuses with its own code; this operation asks READ on the entry. Done completes or reopens; a person assigns, none unassigns; a label or an option of several choices adds the target's and removes the source's; `TODAY` sets today in the reader's zone, `THIS_WEEK` the week's last working day by the hub's own business calendar where it has one, else by the workspace's, `NONE` clears; a choice sets the value; a parent in the collection moves the entry under it, one in another collection sets the parent in another place, none clears the parent; a type sets the entry's type. A drop on the group it came from writes nothing. `OVERDUE`, `LATER`, `UNAVAILABLE`, `THIS_WEEK` once the week's last working day is today or past, and a field no drop writes are refused with `board.drop_not_writable`.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /items/{itemId}:drop-on-group (the `DropItemOnGroup` operationId).
+	DropItemOnGroup(ctx context.Context, itemId ItemId, params *DropItemOnGroupParams, body DropItemOnGroupJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// DuplicateWorkItemWithBody performs a POST /items/{itemId}:duplicate (the `DuplicateWorkItem` operationId) request,
 	// with any type of body and a specified content type.
@@ -61637,6 +61679,44 @@ func (c *Client) DropItemOnColumnWithBody(ctx context.Context, itemId ItemId, pa
 // Corresponds with POST /items/{itemId}:drop (the `DropItemOnColumn` operationId).
 func (c *Client) DropItemOnColumn(ctx context.Context, itemId ItemId, params *DropItemOnColumnParams, body DropItemOnColumnJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewDropItemOnColumnRequest(c.Server, itemId, params, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// DropItemOnGroupWithBody Drop an entry onto a group of a board
+//
+// Writes the field a board groups by, through the entry's own operation, which asks its own permission and refuses with its own code; this operation asks READ on the entry. Done completes or reopens; a person assigns, none unassigns; a label or an option of several choices adds the target's and removes the source's; `TODAY` sets today in the reader's zone, `THIS_WEEK` the week's last working day by the hub's own business calendar where it has one, else by the workspace's, `NONE` clears; a choice sets the value; a parent in the collection moves the entry under it, one in another collection sets the parent in another place, none clears the parent; a type sets the entry's type. A drop on the group it came from writes nothing. `OVERDUE`, `LATER`, `UNAVAILABLE`, `THIS_WEEK` once the week's last working day is today or past, and a field no drop writes are refused with `board.drop_not_writable`.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /items/{itemId}:drop-on-group (the `DropItemOnGroup` operationId).
+func (c *Client) DropItemOnGroupWithBody(ctx context.Context, itemId ItemId, params *DropItemOnGroupParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewDropItemOnGroupRequestWithBody(c.Server, itemId, params, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// DropItemOnGroup Drop an entry onto a group of a board
+//
+// Writes the field a board groups by, through the entry's own operation, which asks its own permission and refuses with its own code; this operation asks READ on the entry. Done completes or reopens; a person assigns, none unassigns; a label or an option of several choices adds the target's and removes the source's; `TODAY` sets today in the reader's zone, `THIS_WEEK` the week's last working day by the hub's own business calendar where it has one, else by the workspace's, `NONE` clears; a choice sets the value; a parent in the collection moves the entry under it, one in another collection sets the parent in another place, none clears the parent; a type sets the entry's type. A drop on the group it came from writes nothing. `OVERDUE`, `LATER`, `UNAVAILABLE`, `THIS_WEEK` once the week's last working day is today or past, and a field no drop writes are refused with `board.drop_not_writable`.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /items/{itemId}:drop-on-group (the `DropItemOnGroup` operationId).
+func (c *Client) DropItemOnGroup(ctx context.Context, itemId ItemId, params *DropItemOnGroupParams, body DropItemOnGroupJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewDropItemOnGroupRequest(c.Server, itemId, params, body)
 	if err != nil {
 		return nil, err
 	}
@@ -97801,6 +97881,79 @@ func NewDropItemOnColumnRequestWithBody(server string, itemId ItemId, params *Dr
 	return req, nil
 }
 
+// NewDropItemOnGroupRequest calls the generic DropItemOnGroup builder with application/json body
+func NewDropItemOnGroupRequest(server string, itemId ItemId, params *DropItemOnGroupParams, body DropItemOnGroupJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := json.Marshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewDropItemOnGroupRequestWithBody(server, itemId, params, "application/json", bodyReader)
+}
+
+// NewDropItemOnGroupRequestWithBody constructs an http.Request for the DropItemOnGroup method, with any body, and a specified content type
+func NewDropItemOnGroupRequestWithBody(server string, itemId ItemId, params *DropItemOnGroupParams, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "itemId", itemId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/items/%s:drop-on-group", pathParam0)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	if params != nil {
+
+		if params.IfMatch != nil {
+			var headerParam0 string
+
+			headerParam0, err = runtime.StyleParamWithOptions("simple", false, "If-Match", *params.IfMatch, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return nil, err
+			}
+
+			req.Header.Set("If-Match", headerParam0)
+		}
+
+		if params.IdempotencyKey != nil {
+			var headerParam1 string
+
+			headerParam1, err = runtime.StyleParamWithOptions("simple", false, "Idempotency-Key", *params.IdempotencyKey, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: "uuid"})
+			if err != nil {
+				return nil, err
+			}
+
+			req.Header.Set("Idempotency-Key", headerParam1)
+		}
+
+	}
+
+	return req, nil
+}
+
 // NewDuplicateWorkItemRequest calls the generic DuplicateWorkItem builder with application/json body
 func NewDuplicateWorkItemRequest(server string, itemId ItemId, params *DuplicateWorkItemParams, body DuplicateWorkItemJSONRequestBody) (*http.Request, error) {
 	var bodyReader io.Reader
@@ -123304,6 +123457,24 @@ type ClientWithResponsesInterface interface {
 	//
 	// Corresponds with POST /items/{itemId}:drop (the `DropItemOnColumn` operationId).
 	DropItemOnColumnWithResponse(ctx context.Context, itemId ItemId, params *DropItemOnColumnParams, body DropItemOnColumnJSONRequestBody, reqEditors ...RequestEditorFn) (*DropItemOnColumnResult, error)
+
+	// DropItemOnGroupWithBodyWithResponse Drop an entry onto a group of a board
+	//
+	// Writes the field a board groups by, through the entry's own operation, which asks its own permission and refuses with its own code; this operation asks READ on the entry. Done completes or reopens; a person assigns, none unassigns; a label or an option of several choices adds the target's and removes the source's; `TODAY` sets today in the reader's zone, `THIS_WEEK` the week's last working day by the hub's own business calendar where it has one, else by the workspace's, `NONE` clears; a choice sets the value; a parent in the collection moves the entry under it, one in another collection sets the parent in another place, none clears the parent; a type sets the entry's type. A drop on the group it came from writes nothing. `OVERDUE`, `LATER`, `UNAVAILABLE`, `THIS_WEEK` once the week's last working day is today or past, and a field no drop writes are refused with `board.drop_not_writable`.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /items/{itemId}:drop-on-group (the `DropItemOnGroup` operationId).
+	DropItemOnGroupWithBodyWithResponse(ctx context.Context, itemId ItemId, params *DropItemOnGroupParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*DropItemOnGroupResult, error)
+
+	// DropItemOnGroupWithResponse Drop an entry onto a group of a board
+	//
+	// Writes the field a board groups by, through the entry's own operation, which asks its own permission and refuses with its own code; this operation asks READ on the entry. Done completes or reopens; a person assigns, none unassigns; a label or an option of several choices adds the target's and removes the source's; `TODAY` sets today in the reader's zone, `THIS_WEEK` the week's last working day by the hub's own business calendar where it has one, else by the workspace's, `NONE` clears; a choice sets the value; a parent in the collection moves the entry under it, one in another collection sets the parent in another place, none clears the parent; a type sets the entry's type. A drop on the group it came from writes nothing. `OVERDUE`, `LATER`, `UNAVAILABLE`, `THIS_WEEK` once the week's last working day is today or past, and a field no drop writes are refused with `board.drop_not_writable`.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /items/{itemId}:drop-on-group (the `DropItemOnGroup` operationId).
+	DropItemOnGroupWithResponse(ctx context.Context, itemId ItemId, params *DropItemOnGroupParams, body DropItemOnGroupJSONRequestBody, reqEditors ...RequestEditorFn) (*DropItemOnGroupResult, error)
 
 	// DuplicateWorkItemWithBodyWithResponse performs a POST /items/{itemId}:duplicate (the `DuplicateWorkItem` operationId) request,
 	// with any type of body and a specified content type.
@@ -154949,6 +155120,61 @@ func (r DropItemOnColumnResult) ContentType() string {
 	return ""
 }
 
+// DropItemOnGroupResult200Headers the declared response headers of an HTTP 200 response for DropItemOnGroup
+type DropItemOnGroupResult200Headers struct {
+	ETag *string
+}
+
+type DropItemOnGroupResult struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *WorkItem
+	// ApplicationproblemJSON4XX the response for an HTTP 4XX `application/problem+json` response
+	ApplicationproblemJSON4XX *Problem
+	// Headers200 the parsed response headers for an HTTP 200 response
+	Headers200 *DropItemOnGroupResult200Headers
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r DropItemOnGroupResult) GetJSON200() *WorkItem {
+	return r.JSON200
+}
+
+// GetApplicationproblemJSON4XX returns the response for an HTTP 4XX `application/problem+json` response
+func (r DropItemOnGroupResult) GetApplicationproblemJSON4XX() *Problem {
+	return r.ApplicationproblemJSON4XX
+}
+
+// GetBody returns the raw response body bytes
+func (r DropItemOnGroupResult) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r DropItemOnGroupResult) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r DropItemOnGroupResult) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r DropItemOnGroupResult) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
 // DuplicateWorkItemResult201Headers the declared response headers of an HTTP 201 response for DuplicateWorkItem
 type DuplicateWorkItemResult201Headers struct {
 	ETag     *string
@@ -186025,6 +186251,36 @@ func (c *ClientWithResponses) DropItemOnColumnWithResponse(ctx context.Context, 
 	return ParseDropItemOnColumnResult(rsp)
 }
 
+// DropItemOnGroupWithBodyWithResponse Drop an entry onto a group of a board
+//
+// Writes the field a board groups by, through the entry's own operation, which asks its own permission and refuses with its own code; this operation asks READ on the entry. Done completes or reopens; a person assigns, none unassigns; a label or an option of several choices adds the target's and removes the source's; `TODAY` sets today in the reader's zone, `THIS_WEEK` the week's last working day by the hub's own business calendar where it has one, else by the workspace's, `NONE` clears; a choice sets the value; a parent in the collection moves the entry under it, one in another collection sets the parent in another place, none clears the parent; a type sets the entry's type. A drop on the group it came from writes nothing. `OVERDUE`, `LATER`, `UNAVAILABLE`, `THIS_WEEK` once the week's last working day is today or past, and a field no drop writes are refused with `board.drop_not_writable`.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /items/{itemId}:drop-on-group (the `DropItemOnGroup` operationId).
+func (c *ClientWithResponses) DropItemOnGroupWithBodyWithResponse(ctx context.Context, itemId ItemId, params *DropItemOnGroupParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*DropItemOnGroupResult, error) {
+	rsp, err := c.DropItemOnGroupWithBody(ctx, itemId, params, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseDropItemOnGroupResult(rsp)
+}
+
+// DropItemOnGroupWithResponse Drop an entry onto a group of a board
+//
+// Writes the field a board groups by, through the entry's own operation, which asks its own permission and refuses with its own code; this operation asks READ on the entry. Done completes or reopens; a person assigns, none unassigns; a label or an option of several choices adds the target's and removes the source's; `TODAY` sets today in the reader's zone, `THIS_WEEK` the week's last working day by the hub's own business calendar where it has one, else by the workspace's, `NONE` clears; a choice sets the value; a parent in the collection moves the entry under it, one in another collection sets the parent in another place, none clears the parent; a type sets the entry's type. A drop on the group it came from writes nothing. `OVERDUE`, `LATER`, `UNAVAILABLE`, `THIS_WEEK` once the week's last working day is today or past, and a field no drop writes are refused with `board.drop_not_writable`.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /items/{itemId}:drop-on-group (the `DropItemOnGroup` operationId).
+func (c *ClientWithResponses) DropItemOnGroupWithResponse(ctx context.Context, itemId ItemId, params *DropItemOnGroupParams, body DropItemOnGroupJSONRequestBody, reqEditors ...RequestEditorFn) (*DropItemOnGroupResult, error) {
+	rsp, err := c.DropItemOnGroup(ctx, itemId, params, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseDropItemOnGroupResult(rsp)
+}
+
 // DuplicateWorkItemWithBodyWithResponse performs a POST /items/{itemId}:duplicate (the `DuplicateWorkItem` operationId) request,
 // with any type of body and a specified content type.
 //
@@ -213478,6 +213734,52 @@ func ParseDropItemOnColumnResult(rsp *http.Response) (*DropItemOnColumnResult, e
 		}
 		response.ApplicationproblemJSON4XX = &dest
 
+	}
+
+	return response, nil
+}
+
+// ParseDropItemOnGroupResult parses an HTTP response from a DropItemOnGroupWithResponse call
+func ParseDropItemOnGroupResult(rsp *http.Response) (*DropItemOnGroupResult, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &DropItemOnGroupResult{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest WorkItem
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode/100 == 4:
+		var dest Problem
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON4XX = &dest
+
+	}
+
+	switch {
+	case rsp.StatusCode == 200:
+		var headers DropItemOnGroupResult200Headers
+		if values := rsp.Header.Values("ETag"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "ETag", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.ETag = &value
+		}
+		response.Headers200 = &headers
 	}
 
 	return response, nil

@@ -19128,6 +19128,64 @@ paths:
         "4XX":
           $ref: "#/components/responses/Problem"
 
+  /items/{itemId}:drop-on-group:
+    parameters:
+      - $ref: "#/components/parameters/ItemId"
+    post:
+      tags: [items]
+      operationId: dropItemOnGroup
+      x-hubtask-cli: "item drop-group"
+      x-hubtask-rest: generated
+      x-hubtask-rest-answer: workItemResponse
+      summary: Drop an entry onto a group of a board
+      description: >
+        Writes the field a board groups by, through the entry's own operation, which asks its own
+        permission and refuses with its own code; this operation asks READ on the entry. Done
+        completes or reopens; a person assigns, none unassigns; a label or an option of several
+        choices adds the target's and removes the source's; `TODAY` sets today in the reader's zone,
+        `THIS_WEEK` the week's last working day by the hub's own business calendar where it has
+        one, else by the workspace's, `NONE` clears; a choice sets the value; a parent in the
+        collection moves the entry under it, one in another collection sets the parent in another
+        place, none clears the parent; a type sets the entry's type. A drop on the group it came
+        from writes nothing. `OVERDUE`, `LATER`, `UNAVAILABLE`, `THIS_WEEK` once the week's last
+        working day is today or past, and a field no drop writes are refused with
+        `board.drop_not_writable`.
+      parameters:
+        - $ref: "#/components/parameters/IfMatch"
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [field, to]
+              properties:
+                field:
+                  type: string
+                  maxLength: 100
+                  description: is_completed, assignee_id, labels, due_bucket, custom_fields.<key>, parent, entry_type.
+                from:
+                  type: [string, "null"]
+                  maxLength: 200
+                  description: The group it came from; labels and several choices remove it.
+                to:
+                  type: [string, "null"]
+                  maxLength: 200
+                  description: The group it lands in; null for the group without a value.
+      responses:
+        "200":
+          description: The entry as it now stands
+          headers:
+            ETag:
+              schema: { type: string }
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkItem"
+        "4XX":
+          $ref: "#/components/responses/Problem"
+
   /items/{itemId}/entry-type:
     parameters:
       - $ref: "#/components/parameters/ItemId"

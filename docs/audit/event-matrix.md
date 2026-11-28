@@ -421,6 +421,7 @@ prompts and responses. The `changes` of an entry are masked per field classifica
 | `item.entry_type_set` | SetItemEntryType | `item` | INFO | Every time |
 | `item.estimated` | ClearEntryEstimate | `item` | INFO | Every time |
 | `item.estimated` | SetEntryEstimate | `item` | INFO | Every time |
+| `item.group_drop` | DropItemOnGroup | `item` | INFO | Every time |
 | `item.label_added` | AddLabel | `item` | INFO | Every time |
 | `item.label_removed` | RemoveLabel | `item` | INFO | Every time |
 | `item.level_changed` | ChangeEntryLevel | `item` | INFO | Every time |

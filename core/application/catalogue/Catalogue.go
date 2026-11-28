@@ -492,6 +492,7 @@ func Descriptors() []usecase.Descriptor {
 		work.TakeStep{}.Descriptor(),
 		work.ListEntrySteps{}.Descriptor(),
 		work.DropItemOnColumn{}.Descriptor(),
+		work.DropItemOnGroup{}.Descriptor(),
 		work.SetItemEntryType{}.Descriptor(),
 		work.ChangeEntryLevel{}.Descriptor(),
 		work.SetEntryPartOf{}.Descriptor(),

@@ -1674,6 +1674,16 @@ var generatedCommands = []door{
 			{Name: "step", Kind: "string", Help: "", Required: false},
 		},
 		HasBody: true, BodyRequired: true, IfMatch: true, StepUp: false, List: false, Columns: []string{"outcome"}},
+	{Group: "item", Verb: "drop-group", OperationID: "dropItemOnGroup", Method: "POST", Path: "/items/{itemId}:drop-on-group", Summary: "Drop an entry onto a group of a board",
+		PathParams: []doorParam{
+			{Name: "itemId", Kind: "uuid", Help: "", Required: true},
+		},
+		Body: []doorParam{
+			{Name: "field", Kind: "string", Help: "is_completed, assignee_id, labels, due_bucket, custom_fields.<key>, parent, entry_type", Required: true},
+			{Name: "from", Kind: "string", Help: "The group it came from; labels and several choices remove it", Required: false},
+			{Name: "to", Kind: "string", Help: "The group it lands in; null for the group without a value", Required: true},
+		},
+		HasBody: true, BodyRequired: true, IfMatch: true, StepUp: false, List: false, Columns: []string{"id", "title", "level", "status", "version"}},
 	{Group: "item", Verb: "estimate", OperationID: "setEntryEstimate", Method: "PUT", Path: "/items/{itemId}/estimate", Summary: "Say how big an entry is",
 		PathParams: []doorParam{
 			{Name: "itemId", Kind: "uuid", Help: "", Required: true},

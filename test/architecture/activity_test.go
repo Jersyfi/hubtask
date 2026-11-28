@@ -37,7 +37,7 @@ var workManagementTargets = map[string]bool{
 var exemptUseCases = []string{
 	"AcknowledgeEmergencyNotice", "ArchiveContainer", "AutoAssignWorkItem", "BulkUpdateWorkItems", "ClearEntryEstimate", "CreateBucket",
 	"CreateContainer", "CreateHubFromTemplate", "CreateLabel",
-	"DeleteBucket", "DeleteComment", "DeleteLabel", "DropItemOnColumn", "EditComment", "EmptyTrash", "GiveKudos",
+	"DeleteBucket", "DeleteComment", "DeleteLabel", "DropItemOnColumn", "DropItemOnGroup", "EditComment", "EmptyTrash", "GiveKudos",
 	"MergeWorkItems",
 	"MoveContainer", "NotifyAccount", "NotifyGroup", "NotifyRole",
 	"OpenPrivateHub",

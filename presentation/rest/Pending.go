@@ -1999,6 +1999,10 @@ func (pending) DropItemOnColumn(w http.ResponseWriter, r *http.Request, _ openap
 	notAvailable(w, r)
 }
 
+func (pending) DropItemOnGroup(w http.ResponseWriter, r *http.Request, _ openapi.ItemId, _ openapi.DropItemOnGroupParams) {
+	notAvailable(w, r)
+}
+
 func (pending) TakeStep(w http.ResponseWriter, r *http.Request, _ openapi.ItemId, _ openapi.TakeStepParams) {
 	notAvailable(w, r)
 }

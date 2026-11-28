@@ -3472,6 +3472,11 @@ export class HubtaskClient {
     return this.call("POST", "/items/{itemId}:drop", { "itemId": itemId }, undefined, { "If-Match": options.ifMatch }, body, "json", "application/json", "json", options.signal);
   }
 
+  /** Drop an entry onto a group of a board */
+  dropItemOnGroup(itemId: string, body: NonNullable<operations["dropItemOnGroup"]['requestBody']>['content']["application/json"], options: CallOptions & { readonly ifMatch?: string; readonly idempotencyKey?: string } = {}): Promise<operations["dropItemOnGroup"]['responses'][200]['content']["application/json"]> {
+    return this.call("POST", "/items/{itemId}:drop-on-group", { "itemId": itemId }, undefined, { "If-Match": options.ifMatch, "Idempotency-Key": options.idempotencyKey }, body, "json", "application/json", "json", options.signal);
+  }
+
   /** Change an entry's type */
   setItemEntryType(itemId: string, body: NonNullable<operations["setItemEntryType"]['requestBody']>['content']["application/json"], options: CallOptions & { readonly ifMatch?: string } = {}): Promise<operations["setItemEntryType"]['responses'][200]['content']["application/json"]> {
     return this.call("PUT", "/items/{itemId}/entry-type", { "itemId": itemId }, undefined, { "If-Match": options.ifMatch }, body, "json", "application/json", "json", options.signal);

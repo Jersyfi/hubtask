@@ -2757,6 +2757,10 @@ class Client:
         """Drop an entry onto a board's column"""
         return self._call("POST", "/items/{itemId}:drop", {"itemId": item_id}, None, {"If-Match": if_match}, body, "json", "application/json", "json")
 
+    def drop_item_on_group(self, item_id: str, body: dict[str, Any], *, if_match: str | None = None, idempotency_key: str | None = None) -> "WorkItem":
+        """Drop an entry onto a group of a board"""
+        return self._call("POST", "/items/{itemId}:drop-on-group", {"itemId": item_id}, None, {"If-Match": if_match, "Idempotency-Key": idempotency_key}, body, "json", "application/json", "json")
+
     def set_item_entry_type(self, item_id: str, body: dict[str, Any], *, if_match: str | None = None) -> "WorkItem":
         """Change an entry's type"""
         return self._call("PUT", "/items/{itemId}/entry-type", {"itemId": item_id}, None, {"If-Match": if_match}, body, "json", "application/json", "json")

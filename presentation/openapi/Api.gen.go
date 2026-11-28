@@ -31454,6 +31454,27 @@ type DropItemOnColumnParams struct {
 	IfMatch *IfMatch `json:"If-Match,omitempty"`
 }
 
+// DropItemOnGroupJSONBody defines parameters for DropItemOnGroup.
+type DropItemOnGroupJSONBody struct {
+	// Field is_completed, assignee_id, labels, due_bucket, custom_fields.<key>, parent, entry_type.
+	Field string `json:"field"`
+
+	// From The group it came from; labels and several choices remove it.
+	From *string `json:"from,omitempty"`
+
+	// To The group it lands in; null for the group without a value.
+	To *string `json:"to"`
+}
+
+// DropItemOnGroupParams defines parameters for DropItemOnGroup.
+type DropItemOnGroupParams struct {
+	// IfMatch The ETag of the state last read (optimistic locking).
+	IfMatch *IfMatch `json:"If-Match,omitempty"`
+
+	// IdempotencyKey A UUID; identical requests return the same result for 24 h. Two answers are not kept: a `5xx`, and `403 auth.step_up_required` - neither is an outcome of the request, so the repeat reaches the operation again. A client that is asked for a proof retries with the proof under the same key.
+	IdempotencyKey *IdempotencyKey `json:"Idempotency-Key,omitempty"`
+}
+
 // DuplicateWorkItemJSONBody defines parameters for DuplicateWorkItem.
 type DuplicateWorkItemJSONBody struct {
 	// IncludeSubtree Whether everything below the entry is copied with it. Omitted copies the entry alone, and its children stay where they are.
@@ -33538,6 +33559,9 @@ type CompleteWorkItemJSONRequestBody CompleteWorkItemJSONBody
 
 // DropItemOnColumnJSONRequestBody defines body for DropItemOnColumn for application/json ContentType.
 type DropItemOnColumnJSONRequestBody DropItemOnColumnJSONBody
+
+// DropItemOnGroupJSONRequestBody defines body for DropItemOnGroup for application/json ContentType.
+type DropItemOnGroupJSONRequestBody DropItemOnGroupJSONBody
 
 // DuplicateWorkItemJSONRequestBody defines body for DuplicateWorkItem for application/json ContentType.
 type DuplicateWorkItemJSONRequestBody DuplicateWorkItemJSONBody
@@ -36093,6 +36117,9 @@ type ServerInterface interface {
 	// DropItemOnColumn Drop an entry onto a board's column
 	// (POST /items/{itemId}:drop)
 	DropItemOnColumn(w http.ResponseWriter, r *http.Request, itemId ItemId, params DropItemOnColumnParams)
+	// DropItemOnGroup Drop an entry onto a group of a board
+	// (POST /items/{itemId}:drop-on-group)
+	DropItemOnGroup(w http.ResponseWriter, r *http.Request, itemId ItemId, params DropItemOnGroupParams)
 
 	// (POST /items/{itemId}:duplicate)
 	DuplicateWorkItem(w http.ResponseWriter, r *http.Request, itemId ItemId, params DuplicateWorkItemParams)
@@ -55480,6 +55507,75 @@ func (siw *ServerInterfaceWrapper) DropItemOnColumn(w http.ResponseWriter, r *ht
 	handler.ServeHTTP(w, r)
 }
 
+// DropItemOnGroup operation middleware
+func (siw *ServerInterfaceWrapper) DropItemOnGroup(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "itemId" -------------
+	var itemId ItemId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "itemId", r.PathValue("itemId"), &itemId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "itemId", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params DropItemOnGroupParams
+
+	headers := r.Header
+
+	// ------------- Optional header parameter "If-Match" -------------
+	if valueList, found := headers[http.CanonicalHeaderKey("If-Match")]; found {
+		var IfMatch IfMatch
+		n := len(valueList)
+		if n != 1 {
+			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "If-Match", Count: n})
+			return
+		}
+
+		err = runtime.BindStyledParameterWithOptions("simple", "If-Match", valueList[0], &IfMatch, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""})
+		if err != nil {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "If-Match", Err: err})
+			return
+		}
+
+		params.IfMatch = &IfMatch
+
+	}
+
+	// ------------- Optional header parameter "Idempotency-Key" -------------
+	if valueList, found := headers[http.CanonicalHeaderKey("Idempotency-Key")]; found {
+		var IdempotencyKey IdempotencyKey
+		n := len(valueList)
+		if n != 1 {
+			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "Idempotency-Key", Count: n})
+			return
+		}
+
+		err = runtime.BindStyledParameterWithOptions("simple", "Idempotency-Key", valueList[0], &IdempotencyKey, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: "uuid"})
+		if err != nil {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "Idempotency-Key", Err: err})
+			return
+		}
+
+		params.IdempotencyKey = &IdempotencyKey
+
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.DropItemOnGroup(w, r, itemId, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // DuplicateWorkItem operation middleware
 func (siw *ServerInterfaceWrapper) DuplicateWorkItem(w http.ResponseWriter, r *http.Request) {
 
@@ -68498,6 +68594,7 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/items/{itemId}/steps", wrapper.ListEntrySteps)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/items/{itemId}:step", wrapper.TakeStep)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/items/{itemId}:drop", wrapper.DropItemOnColumn)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/items/{itemId}:drop-on-group", wrapper.DropItemOnGroup)
 	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/items/{itemId}/entry-type", wrapper.SetItemEntryType)
 	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/items/{itemId}/level", wrapper.ChangeEntryLevel)
 	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/items/{itemId}/part-of", wrapper.ClearEntryPartOf)

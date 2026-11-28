@@ -2274,6 +2274,8 @@ func run() error {
 		Policies: serviceDeskStore.Policies(), Calendars: serviceDeskStore.Calendars(),
 		HubCalendars: serviceDeskStore.HubCalendars(),
 	}
+	// A drop on a group hands its write to the entry's own operation in the registry (D-15).
+	groupDrops := &deferredCatalogue{}
 	// The goals and insight module (M8): every number it shows is POST /items:aggregate's or a
 	// saved view's summary, run as the reader.
 	goalSummaries := work.AggregateItems{
@@ -3575,6 +3577,11 @@ func run() error {
 			Update: updateWorkItem,
 			Step:   work.TakeStep{Completion: completion, Rules: stepRules, Approvals: stepApprovals},
 		}.Descriptor(),
+		work.DropItemOnGroup{
+			Items: items, Containers: containers, Fields: customFields, Weeks: queryWeeks,
+			Operations: groupDrops, Authorizer: authorizer, Audit: auditSink, UnitOfWork: unitOfWork,
+			Clock: clockadapter.System{},
+		}.Descriptor(),
 		work.RenameContainer{Writer: containerWriter}.Descriptor(),
 		work.UpdateContainerPolicies{Writer: containerWriter}.Descriptor(),
 		work.SetContainerStructure{
@@ -4243,6 +4250,7 @@ func run() error {
 	agentCatalogue.catalogue = useCases
 	portalEntries.catalogue = useCases
 	approvalSteps.catalogue = useCases
+	groupDrops.catalogue = useCases
 	personalHubs.catalogue = useCases
 	planMoves.catalogue = useCases
 	suggestionCatalogue.catalogue = useCases
