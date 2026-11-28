@@ -206,3 +206,47 @@ func TestAStandardSetReachesOnlyTheHubsThatAddTheProductLater(t *testing.T) {
 		t.Errorf("the hub named stores %v, want ON", got)
 	}
 }
+
+// UC-WRK-50 check 6: a hub adding a product gets the workspace's standard set of its options as its
+// own, so a later change of the set leaves it as it was.
+func TestAHubAddingAProductKeepsTheStandardSetItGot(t *testing.T) {
+	ctx := context.Background()
+	modules, store, _ := fixture()
+	workflowsOn(store)
+	store.rows[workspaceAt][ownLevelsKey] = domain.Entry{Value: module.ValueOn, Hold: domain.HoldSet}
+	store.hubs = []shared.ID{hub}
+	switchModule := settingservice.SetModule{Modules: modules}
+
+	if _, err := switchModule.Execute(ctx, actor(), settingservice.SetModuleCommand{
+		Module: module.Workflows, Switch: settingservice.SwitchOn, HubID: hub,
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if got := store.rows[hubAt][ownLevelsKey].Value; got != module.ValueOn {
+		t.Fatalf("the hub stores %v for own levels, want the standard set's ON", got)
+	}
+	if _, err := (settingservice.SetModuleOption{Modules: modules}).Execute(ctx, actor(), switchOption(module.ValueAvailable, "", "")); err != nil {
+		t.Fatal(err)
+	}
+	rows, err := settingservice.ListModuleOptions{Modules: modules}.Execute(ctx, actor(), module.Workflows, hub, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !optionRow(t, rows, module.OwnLevels).InUse {
+		t.Error("a change of the standard set reached a hub that had added the product")
+	}
+
+	// The chosen hubs of a workspace's switch get the set as well.
+	chosen := shared.MustParseID("018f0000-0000-7000-8000-000000000021")
+	store.rows[workspaceAt] = map[domain.Key]domain.Entry{ownLevelsKey: {Value: module.ValueOn, Hold: domain.HoldSet}}
+	store.hubs = append(store.hubs, chosen)
+	modules.Containers = everyHub{}
+	if _, err := (settingservice.SetModule{Modules: modules}).Execute(ctx, actor(), settingservice.SetModuleCommand{
+		Module: module.Workflows, Switch: settingservice.SwitchOn, HubIDs: []shared.ID{chosen},
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if got := store.rows[settingrepo.Place{Level: domain.LevelHub, ScopeID: chosen}][ownLevelsKey].Value; got != module.ValueOn {
+		t.Errorf("a chosen hub stores %v for own levels, want ON", got)
+	}
+}

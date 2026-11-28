@@ -20229,8 +20229,9 @@ paths:
         `setting.locked`, its `origin` as the parameter. The service desk needs Workflows:
         switching the desk on switches Workflows on with it, and switching Workflows off - or to
         `INHERIT` - where the desk is on is refused with `module.needed`. Needs the right to change
-        the shape of the place. Every switch is in the audit trail. The answer is every module at
-        the place.
+        the shape of the place. A hub switching a module on, there or through `hub_ids`, keeps
+        the workspace's standard set of its options as its own, so a later change of the set leaves
+        it. Every switch is in the audit trail. The answer is every module at the place.
       parameters:
         - name: module
           in: path

@@ -311,6 +311,9 @@ func (h SetModule) Execute(ctx context.Context, actor appshared.ActorContext, cm
 		if err := m.switchOnChosen(ctx, actor, chosen, cmd.Module, after, now); err != nil {
 			return err
 		}
+		if err := m.pinAddedOptions(ctx, cmd, where, layers, chosen, now); err != nil {
+			return err
+		}
 		if err := m.resynchronise(ctx, cmd, before, after); err != nil {
 			return err
 		}
@@ -421,6 +424,52 @@ func (m Modules) switchOnChosen(
 	for _, hub := range chosen {
 		at := settingrepo.Place{Level: domain.LevelHub, ScopeID: hub}
 		if err := m.Settings.Put(ctx, m.IDs.NewID(), at, definition.Key, entry, now); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// pinAddedOptions pins the options of the module a switch turns on, and of each it needs, at the
+// hub the switch is for and at each chosen hub; layers are the place's after the switch.
+func (m Modules) pinAddedOptions(
+	ctx context.Context, cmd SetModuleCommand, where place, layers []domain.Layer, chosen []shared.ID, now time.Time,
+) error {
+	if cmd.Switch != SwitchOn {
+		return nil
+	}
+	hubs := slices.Clone(chosen)
+	if where.at.Level == domain.LevelHub {
+		hubs = append(hubs, where.at.ScopeID)
+	}
+	for _, key := range append([]module.Key{cmd.Module}, cmd.Module.Needs()...) {
+		if err := m.pinOptions(ctx, key, layers[:3], hubs, now); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// pinOptions writes, at each hub the product is switched on in, every option's value in force
+// there as the hub's own where it stores none (application §3.2, *Pinning*): a hub gets the
+// standard set as it stands when it adds the product, and a later change of the set leaves it.
+func (m Modules) pinOptions(ctx context.Context, key module.Key, workspace []domain.Layer, hubs []shared.ID, now time.Time) error {
+	if len(hubs) == 0 {
+		return nil
+	}
+	for _, option := range key.Options() {
+		if option.IsFlag() {
+			continue
+		}
+		value := module.ValueOff
+		if module.ResolveOption(option, true, append(slices.Clone(workspace), emptyHub)...).InUse {
+			value = module.ValueOn
+		}
+		pin := settingrepo.HubPin{Key: option.SettingKey(), Value: value, Hubs: make([]settingrepo.PinnedHub, 0, len(hubs))}
+		for _, hub := range hubs {
+			pin.Hubs = append(pin.Hubs, settingrepo.PinnedHub{RowID: m.IDs.NewID(), HubID: hub})
+		}
+		if _, err := m.Settings.PinHubs(ctx, pin, now); err != nil {
 			return err
 		}
 	}
@@ -701,7 +750,8 @@ func (h SetModule) Descriptor() usecase.Descriptor {
 			"installation locks is refused as setting.locked.",
 		SideEffects: "Stores the switch and writes an audit entry. Where the workspace's switch " +
 			"turns the module on or off, stores each hub's state as the hub's own value where it " +
-			"has none. Switching off hides the module and deletes none of its data.",
+			"has none. A hub it switches on stores the standard set of the module's options as its own. " +
+			"Switching off hides the module and deletes none of its data.",
 		TokenScope: workspaceWriteScope,
 		Input: []usecase.Field{
 			{Name: "module", Kind: usecase.KindString, Required: true, Enum: modules,
