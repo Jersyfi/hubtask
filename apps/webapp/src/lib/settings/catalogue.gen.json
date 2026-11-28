@@ -2236,6 +2236,42 @@
       ]
     },
     {
+      "key": "module.whiteboard.sessions",
+      "kind": "CHOICE",
+      "levels": [
+        "INSTANCE",
+        "PLAN",
+        "WORKSPACE",
+        "HUB"
+      ],
+      "lockable": true,
+      "may": "TIGHTEN",
+      "options": [
+        "ON",
+        "AVAILABLE",
+        "OFF"
+      ],
+      "restrictable": false,
+      "writers": [
+        {
+          "level": "INSTANCE",
+          "permission": "admin:instance"
+        },
+        {
+          "level": "PLAN",
+          "permission": "admin:instance"
+        },
+        {
+          "level": "WORKSPACE",
+          "permission": "STRUCTURE"
+        },
+        {
+          "level": "HUB",
+          "permission": "STRUCTURE"
+        }
+      ]
+    },
+    {
       "key": "module.service_desk.promises",
       "kind": "CHOICE",
       "levels": [

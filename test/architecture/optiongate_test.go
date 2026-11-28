@@ -60,9 +60,10 @@ func TestEveryOptionOfACollectionIsLocatedAtACollection(t *testing.T) {
 }
 
 // Every option of the catalogue gates something; an option nothing asks for is a switch that does
-// nothing. Every act approved is asked by admission (application §3.6).
+// nothing. Every act approved is asked by admission (application §3.6); Sessions is held by the
+// client alone, as known-traps.md records (§3.7).
 func TestEveryOptionGatesAnOperationOrAField(t *testing.T) {
-	gating := map[modulemodel.OptionRef]bool{modulemodel.ApproveEveryAct: true}
+	gating := map[modulemodel.OptionRef]bool{modulemodel.ApproveEveryAct: true, modulemodel.WhiteboardSessions: true}
 	for _, descriptor := range usecases.Descriptors() {
 		gating[descriptor.Option] = true
 		for _, field := range descriptor.Input {

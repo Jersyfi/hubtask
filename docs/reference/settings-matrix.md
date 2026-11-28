@@ -263,6 +263,10 @@ one workspace, by person and place.
 | `module.whiteboard.comments` | PLAN | `admin:instance` | the installation's operators |
 | `module.whiteboard.comments` | WORKSPACE | `STRUCTURE` | OWNER, ADMIN |
 | `module.whiteboard.comments` | HUB | `STRUCTURE` | OWNER, ADMIN |
+| `module.whiteboard.sessions` | INSTANCE | `admin:instance` | the installation's operators |
+| `module.whiteboard.sessions` | PLAN | `admin:instance` | the installation's operators |
+| `module.whiteboard.sessions` | WORKSPACE | `STRUCTURE` | OWNER, ADMIN |
+| `module.whiteboard.sessions` | HUB | `STRUCTURE` | OWNER, ADMIN |
 | `module.service_desk.promises` | INSTANCE | `admin:instance` | the installation's operators |
 | `module.service_desk.promises` | PLAN | `admin:instance` | the installation's operators |
 | `module.service_desk.promises` | WORKSPACE | `STRUCTURE` | OWNER, ADMIN |

@@ -4738,6 +4738,7 @@
   "app.products.knowledge.translations": "Translations",
   "app.products.knowledge.help_articles": "Help articles",
   "app.products.whiteboard.comments": "Comments",
+  "app.products.whiteboard.sessions": "Sessions - votes and a timer",
   "app.products.service_desk.promises": "Promises",
   "app.products.service_desk.reply_templates": "Reply templates",
   "app.products.service_desk.organisations": "Requester organisations",

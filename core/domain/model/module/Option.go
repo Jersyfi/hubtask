@@ -105,6 +105,11 @@ var HelpArticles = OptionRef{Module: Knowledge, Option: "help_articles"}
 // WhiteboardComments lets a hub discuss a board in threads on it (UC-CNV-09).
 var WhiteboardComments = OptionRef{Module: Whiteboard, Option: "comments"}
 
+// WhiteboardSessions lets a hub run a session on a live board, with votes and a timer (UC-CNV-05).
+// Both live in the board's live document alone, which the server cannot read apart, so the client
+// holds it (known-traps.md, "an option the server cannot hold").
+var WhiteboardSessions = OptionRef{Module: Whiteboard, Option: "sessions"}
+
 // Promises lets a hub's desk hold its requests to SLA policies and report how they were kept
 // (UC-SVC-02).
 var Promises = OptionRef{Module: ServiceDesk, Option: "promises"}
@@ -177,6 +182,7 @@ var options = []Option{
 	{Module: Knowledge, Key: Translations.Option},
 	{Module: Knowledge, Key: HelpArticles.Option, Needs: []OptionRef{{Module: ServiceDesk}}},
 	{Module: Whiteboard, Key: WhiteboardComments.Option, Standard: true},
+	{Module: Whiteboard, Key: WhiteboardSessions.Option},
 	{Module: ServiceDesk, Key: Promises.Option, Standard: true},
 	{Module: ServiceDesk, Key: ReplyTemplates.Option, Standard: true},
 	{Module: ServiceDesk, Key: Satisfaction.Option, Standard: true},

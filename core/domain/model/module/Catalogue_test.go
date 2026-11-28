@@ -44,7 +44,7 @@ var catalogueRows = []catalogueRow{
 	{module: module.Knowledge, key: "translations"},
 	{module: module.Knowledge, key: "help_articles", needs: []module.OptionRef{{Module: module.ServiceDesk}}},
 	{module: module.Whiteboard, key: "comments", standard: true},
-	{module: module.Whiteboard, key: "sessions", joins: "P6"},
+	{module: module.Whiteboard, key: "sessions"},
 	{module: module.ServiceDesk, key: "promises", standard: true},
 	{module: module.ServiceDesk, key: "reply_templates", standard: true},
 	{module: module.ServiceDesk, key: "satisfaction", standard: true},
