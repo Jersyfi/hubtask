@@ -229,6 +229,9 @@ var optionRows = map[module.OptionRef][]string{
 		"ReadWorkspaceTolerance", "SetWorkspaceTolerance",
 	},
 	module.Estimates: {"SetEntryEstimate", "ClearEntryEstimate", "ReadEstimatesVsActuals.plan_id"},
+	module.WhiteboardComments: {
+		"AddWhiteboardComment", "ListWhiteboardComments", "ChangeWhiteboardComment", "DeleteWhiteboardComment",
+	},
 	module.Sprints: {
 		"CreateSprint", "UpdateSprint", "ListSprints", "ReadSprint", "ListMyRunningSprints", "DeleteSprint",
 		"AddSprintEntries", "RemoveSprintEntries", "StartSprint", "CloseSprint", "ReadSprintBacklog", "ReadVelocity",

@@ -46836,14 +46836,14 @@ type ClientInterface interface {
 
 	// DeleteWhiteboardComment Take a whiteboard comment back
 	//
-	// The caller's own comment; its place in the thread stays, its words go.
+	// The caller's own comment; its place in the thread stays, its words go. Needs Whiteboards' option *Comments* allowed at the workspace (`module.option_off`).
 	//
 	// Corresponds with DELETE /whiteboard-comments/{commentId} (the `DeleteWhiteboardComment` operationId).
 	DeleteWhiteboardComment(ctx context.Context, commentId openapi_types.UUID, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// ChangeWhiteboardCommentWithBody Change a whiteboard comment
 	//
-	// Rewrites the comment's words - its author only (`whiteboards.comment_not_own`), telling the people the new words name - or resolves or reopens its thread, which whoever may draw on the board may do. Only a thread's first comment resolves. Needs WRITE_ITEMS on the hub.
+	// Rewrites the comment's words - its author only (`whiteboards.comment_not_own`), telling the people the new words name - or resolves or reopens its thread, which whoever may draw on the board may do. Only a thread's first comment resolves. Needs WRITE_ITEMS on the hub. Needs Whiteboards' option *Comments* allowed at the workspace (`module.option_off`).
 	//
 	// Takes any type of body and a specified content type.
 	//
@@ -46852,7 +46852,7 @@ type ClientInterface interface {
 
 	// ChangeWhiteboardCommentWithApplicationMergePatchPlusJSONBody Change a whiteboard comment
 	//
-	// Rewrites the comment's words - its author only (`whiteboards.comment_not_own`), telling the people the new words name - or resolves or reopens its thread, which whoever may draw on the board may do. Only a thread's first comment resolves. Needs WRITE_ITEMS on the hub.
+	// Rewrites the comment's words - its author only (`whiteboards.comment_not_own`), telling the people the new words name - or resolves or reopens its thread, which whoever may draw on the board may do. Only a thread's first comment resolves. Needs WRITE_ITEMS on the hub. Needs Whiteboards' option *Comments* allowed at the workspace (`module.option_off`).
 	//
 	// Takes a body of the `application/merge-patch+json` content type.
 	//
@@ -46900,14 +46900,14 @@ type ClientInterface interface {
 
 	// ListWhiteboardComments A whiteboard's comments
 	//
-	// The board's comments oldest first: threads with the object and the place they are pinned to, their replies, resolved threads marked. A comment taken back answers no words. Needs READ on the hub.
+	// The board's comments oldest first: threads with the object and the place they are pinned to, their replies, resolved threads marked. A comment taken back answers no words. Needs READ on the hub. Needs Whiteboards' option *Comments* in use at the board's hub (`module.option_off`).
 	//
 	// Corresponds with GET /whiteboards/{whiteboardId}/comments (the `ListWhiteboardComments` operationId).
 	ListWhiteboardComments(ctx context.Context, whiteboardId WhiteboardId, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// AddWhiteboardCommentWithBody Comment on a whiteboard
 	//
-	// A thread pinned at a place on the board (`x`, `y`) and, when it is about an object, at that object (`element_id`); or a reply to a thread's first comment, one level deep. A person the words name as `[@Name](hubtask:person/<id>)` who reads the board is told. Needs WRITE_ITEMS on the hub.
+	// A thread pinned at a place on the board (`x`, `y`) and, when it is about an object, at that object (`element_id`); or a reply to a thread's first comment, one level deep. A person the words name as `[@Name](hubtask:person/<id>)` who reads the board is told. Needs WRITE_ITEMS on the hub. Needs Whiteboards' option *Comments* in use at the board's hub (`module.option_off`).
 	//
 	// Takes any type of body and a specified content type.
 	//
@@ -46916,7 +46916,7 @@ type ClientInterface interface {
 
 	// AddWhiteboardComment Comment on a whiteboard
 	//
-	// A thread pinned at a place on the board (`x`, `y`) and, when it is about an object, at that object (`element_id`); or a reply to a thread's first comment, one level deep. A person the words name as `[@Name](hubtask:person/<id>)` who reads the board is told. Needs WRITE_ITEMS on the hub.
+	// A thread pinned at a place on the board (`x`, `y`) and, when it is about an object, at that object (`element_id`); or a reply to a thread's first comment, one level deep. A person the words name as `[@Name](hubtask:person/<id>)` who reads the board is told. Needs WRITE_ITEMS on the hub. Needs Whiteboards' option *Comments* in use at the board's hub (`module.option_off`).
 	//
 	// Takes a body of the `application/json` content type.
 	//
@@ -72257,7 +72257,7 @@ func (c *Client) TryVoiceSentence(ctx context.Context, body TryVoiceSentenceJSON
 
 // DeleteWhiteboardComment Take a whiteboard comment back
 //
-// The caller's own comment; its place in the thread stays, its words go.
+// The caller's own comment; its place in the thread stays, its words go. Needs Whiteboards' option *Comments* allowed at the workspace (`module.option_off`).
 //
 // Corresponds with DELETE /whiteboard-comments/{commentId} (the `DeleteWhiteboardComment` operationId).
 func (c *Client) DeleteWhiteboardComment(ctx context.Context, commentId openapi_types.UUID, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -72274,7 +72274,7 @@ func (c *Client) DeleteWhiteboardComment(ctx context.Context, commentId openapi_
 
 // ChangeWhiteboardCommentWithBody Change a whiteboard comment
 //
-// Rewrites the comment's words - its author only (`whiteboards.comment_not_own`), telling the people the new words name - or resolves or reopens its thread, which whoever may draw on the board may do. Only a thread's first comment resolves. Needs WRITE_ITEMS on the hub.
+// Rewrites the comment's words - its author only (`whiteboards.comment_not_own`), telling the people the new words name - or resolves or reopens its thread, which whoever may draw on the board may do. Only a thread's first comment resolves. Needs WRITE_ITEMS on the hub. Needs Whiteboards' option *Comments* allowed at the workspace (`module.option_off`).
 //
 // Takes any type of body and a specified content type.
 //
@@ -72293,7 +72293,7 @@ func (c *Client) ChangeWhiteboardCommentWithBody(ctx context.Context, commentId 
 
 // ChangeWhiteboardCommentWithApplicationMergePatchPlusJSONBody Change a whiteboard comment
 //
-// Rewrites the comment's words - its author only (`whiteboards.comment_not_own`), telling the people the new words name - or resolves or reopens its thread, which whoever may draw on the board may do. Only a thread's first comment resolves. Needs WRITE_ITEMS on the hub.
+// Rewrites the comment's words - its author only (`whiteboards.comment_not_own`), telling the people the new words name - or resolves or reopens its thread, which whoever may draw on the board may do. Only a thread's first comment resolves. Needs WRITE_ITEMS on the hub. Needs Whiteboards' option *Comments* allowed at the workspace (`module.option_off`).
 //
 // Takes a body of the `application/merge-patch+json` content type.
 //
@@ -72401,7 +72401,7 @@ func (c *Client) ListWhiteboardBacklinks(ctx context.Context, whiteboardId White
 
 // ListWhiteboardComments A whiteboard's comments
 //
-// The board's comments oldest first: threads with the object and the place they are pinned to, their replies, resolved threads marked. A comment taken back answers no words. Needs READ on the hub.
+// The board's comments oldest first: threads with the object and the place they are pinned to, their replies, resolved threads marked. A comment taken back answers no words. Needs READ on the hub. Needs Whiteboards' option *Comments* in use at the board's hub (`module.option_off`).
 //
 // Corresponds with GET /whiteboards/{whiteboardId}/comments (the `ListWhiteboardComments` operationId).
 func (c *Client) ListWhiteboardComments(ctx context.Context, whiteboardId WhiteboardId, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -72418,7 +72418,7 @@ func (c *Client) ListWhiteboardComments(ctx context.Context, whiteboardId Whiteb
 
 // AddWhiteboardCommentWithBody Comment on a whiteboard
 //
-// A thread pinned at a place on the board (`x`, `y`) and, when it is about an object, at that object (`element_id`); or a reply to a thread's first comment, one level deep. A person the words name as `[@Name](hubtask:person/<id>)` who reads the board is told. Needs WRITE_ITEMS on the hub.
+// A thread pinned at a place on the board (`x`, `y`) and, when it is about an object, at that object (`element_id`); or a reply to a thread's first comment, one level deep. A person the words name as `[@Name](hubtask:person/<id>)` who reads the board is told. Needs WRITE_ITEMS on the hub. Needs Whiteboards' option *Comments* in use at the board's hub (`module.option_off`).
 //
 // Takes any type of body and a specified content type.
 //
@@ -72437,7 +72437,7 @@ func (c *Client) AddWhiteboardCommentWithBody(ctx context.Context, whiteboardId 
 
 // AddWhiteboardComment Comment on a whiteboard
 //
-// A thread pinned at a place on the board (`x`, `y`) and, when it is about an object, at that object (`element_id`); or a reply to a thread's first comment, one level deep. A person the words name as `[@Name](hubtask:person/<id>)` who reads the board is told. Needs WRITE_ITEMS on the hub.
+// A thread pinned at a place on the board (`x`, `y`) and, when it is about an object, at that object (`element_id`); or a reply to a thread's first comment, one level deep. A person the words name as `[@Name](hubtask:person/<id>)` who reads the board is told. Needs WRITE_ITEMS on the hub. Needs Whiteboards' option *Comments* in use at the board's hub (`module.option_off`).
 //
 // Takes a body of the `application/json` content type.
 //
@@ -129665,7 +129665,7 @@ type ClientWithResponsesInterface interface {
 
 	// DeleteWhiteboardCommentWithResponse Take a whiteboard comment back
 	//
-	// The caller's own comment; its place in the thread stays, its words go.
+	// The caller's own comment; its place in the thread stays, its words go. Needs Whiteboards' option *Comments* allowed at the workspace (`module.option_off`).
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -129674,7 +129674,7 @@ type ClientWithResponsesInterface interface {
 
 	// ChangeWhiteboardCommentWithBodyWithResponse Change a whiteboard comment
 	//
-	// Rewrites the comment's words - its author only (`whiteboards.comment_not_own`), telling the people the new words name - or resolves or reopens its thread, which whoever may draw on the board may do. Only a thread's first comment resolves. Needs WRITE_ITEMS on the hub.
+	// Rewrites the comment's words - its author only (`whiteboards.comment_not_own`), telling the people the new words name - or resolves or reopens its thread, which whoever may draw on the board may do. Only a thread's first comment resolves. Needs WRITE_ITEMS on the hub. Needs Whiteboards' option *Comments* allowed at the workspace (`module.option_off`).
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -129683,7 +129683,7 @@ type ClientWithResponsesInterface interface {
 
 	// ChangeWhiteboardCommentWithApplicationMergePatchPlusJSONBodyWithResponse Change a whiteboard comment
 	//
-	// Rewrites the comment's words - its author only (`whiteboards.comment_not_own`), telling the people the new words name - or resolves or reopens its thread, which whoever may draw on the board may do. Only a thread's first comment resolves. Needs WRITE_ITEMS on the hub.
+	// Rewrites the comment's words - its author only (`whiteboards.comment_not_own`), telling the people the new words name - or resolves or reopens its thread, which whoever may draw on the board may do. Only a thread's first comment resolves. Needs WRITE_ITEMS on the hub. Needs Whiteboards' option *Comments* allowed at the workspace (`module.option_off`).
 	//
 	// Takes a body of the `application/merge-patch+json` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -129737,7 +129737,7 @@ type ClientWithResponsesInterface interface {
 
 	// ListWhiteboardCommentsWithResponse A whiteboard's comments
 	//
-	// The board's comments oldest first: threads with the object and the place they are pinned to, their replies, resolved threads marked. A comment taken back answers no words. Needs READ on the hub.
+	// The board's comments oldest first: threads with the object and the place they are pinned to, their replies, resolved threads marked. A comment taken back answers no words. Needs READ on the hub. Needs Whiteboards' option *Comments* in use at the board's hub (`module.option_off`).
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -129746,7 +129746,7 @@ type ClientWithResponsesInterface interface {
 
 	// AddWhiteboardCommentWithBodyWithResponse Comment on a whiteboard
 	//
-	// A thread pinned at a place on the board (`x`, `y`) and, when it is about an object, at that object (`element_id`); or a reply to a thread's first comment, one level deep. A person the words name as `[@Name](hubtask:person/<id>)` who reads the board is told. Needs WRITE_ITEMS on the hub.
+	// A thread pinned at a place on the board (`x`, `y`) and, when it is about an object, at that object (`element_id`); or a reply to a thread's first comment, one level deep. A person the words name as `[@Name](hubtask:person/<id>)` who reads the board is told. Needs WRITE_ITEMS on the hub. Needs Whiteboards' option *Comments* in use at the board's hub (`module.option_off`).
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -129755,7 +129755,7 @@ type ClientWithResponsesInterface interface {
 
 	// AddWhiteboardCommentWithResponse Comment on a whiteboard
 	//
-	// A thread pinned at a place on the board (`x`, `y`) and, when it is about an object, at that object (`element_id`); or a reply to a thread's first comment, one level deep. A person the words name as `[@Name](hubtask:person/<id>)` who reads the board is told. Needs WRITE_ITEMS on the hub.
+	// A thread pinned at a place on the board (`x`, `y`) and, when it is about an object, at that object (`element_id`); or a reply to a thread's first comment, one level deep. A person the words name as `[@Name](hubtask:person/<id>)` who reads the board is told. Needs WRITE_ITEMS on the hub. Needs Whiteboards' option *Comments* in use at the board's hub (`module.option_off`).
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -196037,7 +196037,7 @@ func (c *ClientWithResponses) TryVoiceSentenceWithResponse(ctx context.Context, 
 
 // DeleteWhiteboardCommentWithResponse Take a whiteboard comment back
 //
-// The caller's own comment; its place in the thread stays, its words go.
+// The caller's own comment; its place in the thread stays, its words go. Needs Whiteboards' option *Comments* allowed at the workspace (`module.option_off`).
 //
 // Returns a wrapper object for the known response body format(s).
 //
@@ -196052,7 +196052,7 @@ func (c *ClientWithResponses) DeleteWhiteboardCommentWithResponse(ctx context.Co
 
 // ChangeWhiteboardCommentWithBodyWithResponse Change a whiteboard comment
 //
-// Rewrites the comment's words - its author only (`whiteboards.comment_not_own`), telling the people the new words name - or resolves or reopens its thread, which whoever may draw on the board may do. Only a thread's first comment resolves. Needs WRITE_ITEMS on the hub.
+// Rewrites the comment's words - its author only (`whiteboards.comment_not_own`), telling the people the new words name - or resolves or reopens its thread, which whoever may draw on the board may do. Only a thread's first comment resolves. Needs WRITE_ITEMS on the hub. Needs Whiteboards' option *Comments* allowed at the workspace (`module.option_off`).
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
@@ -196067,7 +196067,7 @@ func (c *ClientWithResponses) ChangeWhiteboardCommentWithBodyWithResponse(ctx co
 
 // ChangeWhiteboardCommentWithApplicationMergePatchPlusJSONBodyWithResponse Change a whiteboard comment
 //
-// Rewrites the comment's words - its author only (`whiteboards.comment_not_own`), telling the people the new words name - or resolves or reopens its thread, which whoever may draw on the board may do. Only a thread's first comment resolves. Needs WRITE_ITEMS on the hub.
+// Rewrites the comment's words - its author only (`whiteboards.comment_not_own`), telling the people the new words name - or resolves or reopens its thread, which whoever may draw on the board may do. Only a thread's first comment resolves. Needs WRITE_ITEMS on the hub. Needs Whiteboards' option *Comments* allowed at the workspace (`module.option_off`).
 //
 // Takes a body of the `application/merge-patch+json` content type, and returns a wrapper object for the known response body format(s).
 //
@@ -196157,7 +196157,7 @@ func (c *ClientWithResponses) ListWhiteboardBacklinksWithResponse(ctx context.Co
 
 // ListWhiteboardCommentsWithResponse A whiteboard's comments
 //
-// The board's comments oldest first: threads with the object and the place they are pinned to, their replies, resolved threads marked. A comment taken back answers no words. Needs READ on the hub.
+// The board's comments oldest first: threads with the object and the place they are pinned to, their replies, resolved threads marked. A comment taken back answers no words. Needs READ on the hub. Needs Whiteboards' option *Comments* in use at the board's hub (`module.option_off`).
 //
 // Returns a wrapper object for the known response body format(s).
 //
@@ -196172,7 +196172,7 @@ func (c *ClientWithResponses) ListWhiteboardCommentsWithResponse(ctx context.Con
 
 // AddWhiteboardCommentWithBodyWithResponse Comment on a whiteboard
 //
-// A thread pinned at a place on the board (`x`, `y`) and, when it is about an object, at that object (`element_id`); or a reply to a thread's first comment, one level deep. A person the words name as `[@Name](hubtask:person/<id>)` who reads the board is told. Needs WRITE_ITEMS on the hub.
+// A thread pinned at a place on the board (`x`, `y`) and, when it is about an object, at that object (`element_id`); or a reply to a thread's first comment, one level deep. A person the words name as `[@Name](hubtask:person/<id>)` who reads the board is told. Needs WRITE_ITEMS on the hub. Needs Whiteboards' option *Comments* in use at the board's hub (`module.option_off`).
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
@@ -196187,7 +196187,7 @@ func (c *ClientWithResponses) AddWhiteboardCommentWithBodyWithResponse(ctx conte
 
 // AddWhiteboardCommentWithResponse Comment on a whiteboard
 //
-// A thread pinned at a place on the board (`x`, `y`) and, when it is about an object, at that object (`element_id`); or a reply to a thread's first comment, one level deep. A person the words name as `[@Name](hubtask:person/<id>)` who reads the board is told. Needs WRITE_ITEMS on the hub.
+// A thread pinned at a place on the board (`x`, `y`) and, when it is about an object, at that object (`element_id`); or a reply to a thread's first comment, one level deep. A person the words name as `[@Name](hubtask:person/<id>)` who reads the board is told. Needs WRITE_ITEMS on the hub. Needs Whiteboards' option *Comments* in use at the board's hub (`module.option_off`).
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //

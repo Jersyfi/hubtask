@@ -4733,6 +4733,7 @@
   "app.products.planning.sprints": "Sprints",
   "app.products.planning.releases": "Releases",
   "app.products.planning.baselines": "Baselines and tolerances",
+  "app.products.whiteboard.comments": "Comments",
   "app.modules.name_insight": "Insight",
   "app.modules.hint_insight": "Dashboards, digests and figures over saved views.",
   "app.instance.setting.module.insight": "Insight",

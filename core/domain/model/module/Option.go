@@ -75,6 +75,9 @@ var Releases = OptionRef{Module: Planning, Option: "releases"}
 // (UC-PLN-04).
 var Baselines = OptionRef{Module: Planning, Option: "baselines"}
 
+// WhiteboardComments lets a hub discuss a board in threads on it (UC-CNV-09).
+var WhiteboardComments = OptionRef{Module: Whiteboard, Option: "comments"}
+
 // options is the catalogue of options, per module in Keys' order.
 var options = []Option{
 	{Module: Workflows, Key: TypesForms.Option, Standard: true},
@@ -83,6 +86,7 @@ var options = []Option{
 	{Module: Planning, Key: Sprints.Option, Needs: []OptionRef{Estimates}},
 	{Module: Planning, Key: Releases.Option},
 	{Module: Planning, Key: Baselines.Option},
+	{Module: Whiteboard, Key: WhiteboardComments.Option, Standard: true},
 }
 
 // Options is every option of the catalogue.
