@@ -70,13 +70,11 @@ Never two full verification runs at once; nothing runs beside `make gate-selftes
 | S13 Coherence pass | open | | |
 | S14 Presentation | open | | |
 
-**Next step (S3):** the rest of P8 in the [S3 record](./stages/s3.md):
-`option_off_keeps_data_test.go` (UC-WRK-50 check 8) with an option whose reads the gate refuses,
-not Own levels (premise 122), test first against PostgreSQL; then the doors of
-`option_lock_doors_test.go` beyond REST, MCP and automation - the sync push, the configuration
-apply, template pages (choice 294); then mark P8 done and start P9 (sync: the `setting` record's
-options and `collection_id`, dashboards out of the Goals case of `moduleOf`, contract §16;
-premise 80's kinds stay in the copy, as `offline-sync.md` says every module but Goals does). The
+**Next step (S3):** P9 in the [S3 record](./stages/s3.md), test first: dashboards out of the Goals
+case of `moduleOf` (contract §16); the `setting` record's options and `collection_id`, written by
+`SetModuleOption` and `SetModuleStandardSet` (premise 123), a collection's record filed under the
+collection with its collection-marked options; premise 80's kinds stay in the copy, as
+`offline-sync.md` says every module but Goals does; then P10. The
 client's half of *Sessions*, of the moves (premise 103) and the *Started from* line go with the
 client stage. The roadmap's bars through `Steward.Schedules` (choice 241) wait for the Planning
 rows' owner reading. Open for the owner from S2: choice 170, with the choices the S2 record names
