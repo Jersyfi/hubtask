@@ -60,7 +60,10 @@ func TestAGroupingByAncestorReadsEachHeadsSubtree(t *testing.T) {
 	}
 	plan := explainAsApp(ctx, t, appPool(ctx, t), tenant, statement)
 	subtree := regexp.MustCompile(`(?m)(Index Scan using|Bitmap Index Scan on) wi_path_idx.*\n\s+Index Cond: .*path ~>=~ k\.p\) AND \(path ~<~ k\.e\)`)
-	if !subtree.MatchString(plan) || pathFilter.MatchString(plan) || strings.Contains(plan, "BitmapAnd") {
+	// A BitmapAnd elsewhere - the entries without an ancestor read by the scope - is the planner's
+	// choice; ANDed to the path range it is the read of the whole collection.
+	rangeAnded := regexp.MustCompile(`(?m)BitmapAnd.*\n(.*\n){0,3}?.*Bitmap Index Scan on wi_path_idx`)
+	if !subtree.MatchString(plan) || pathFilter.MatchString(plan) || rangeAnded.MatchString(plan) {
 		t.Errorf("a group reads no subtree by its path range alone:\n%s", plan)
 	}
 }
@@ -169,17 +172,21 @@ func seedViewsLadder(ctx context.Context, t *testing.T) (shared.ID, shared.ID, s
 		         'en', $3, 'epic'
 		  FROM (SELECT gen_random_uuid() AS id, g FROM generate_series(0, 199) g) e`,
 			[]any{tenant.String(), collection.String(), author.String()}},
-		{`INSERT INTO work_item (id, tenant_id, collection_id, type, parent_id, path, depth, title, notes, order_key,
+		// The identifiers are drawn per row in a CTE: an uncorrelated LATERAL is read once, and its
+		// identifiers would repeat under every parent.
+		{`WITH s AS (SELECT gen_random_uuid() AS id, p.id AS parent, p.path, g FROM work_item p, generate_series(0, 3) g
+		           WHERE p.collection_id = $2 AND p.depth = 1)
+		  INSERT INTO work_item (id, tenant_id, collection_id, type, parent_id, path, depth, title, notes, order_key,
 		                         content_language, created_by, level)
-		  SELECT s.id, $1, $2, 'TASK', p.id, p.path || s.id || '/', 2, 'Story ' || s.g, '', 'b' || s.g, 'en', $3, 'story'
-		  FROM work_item p CROSS JOIN LATERAL (SELECT gen_random_uuid() AS id, g FROM generate_series(0, 3) g) s
-		  WHERE p.collection_id = $2 AND p.depth = 1`,
+		  SELECT s.id, $1, $2, 'TASK', s.parent, s.path || s.id || '/', 2, 'Story ' || s.g, '', 'b' || s.g, 'en', $3, 'story'
+		  FROM s`,
 			[]any{tenant.String(), collection.String(), author.String()}},
-		{`INSERT INTO work_item (id, tenant_id, collection_id, type, parent_id, path, depth, title, notes, order_key,
+		{`WITH s AS (SELECT gen_random_uuid() AS id, p.id AS parent, p.path, g FROM work_item p, generate_series(0, 9) g
+		           WHERE p.collection_id = $2 AND p.depth = 2)
+		  INSERT INTO work_item (id, tenant_id, collection_id, type, parent_id, path, depth, title, notes, order_key,
 		                         content_language, created_by)
-		  SELECT s.id, $1, $2, 'WORK_PACKAGE', p.id, p.path || s.id || '/', 3, 'Sub-task ' || s.g, '', 'c' || s.g, 'en', $3
-		  FROM work_item p CROSS JOIN LATERAL (SELECT gen_random_uuid() AS id, g FROM generate_series(0, 9) g) s
-		  WHERE p.collection_id = $2 AND p.depth = 2`,
+		  SELECT s.id, $1, $2, 'WORK_PACKAGE', s.parent, s.path || s.id || '/', 3, 'Sub-task ' || s.g, '', 'c' || s.g, 'en', $3
+		  FROM s`,
 			[]any{tenant.String(), collection.String(), author.String()}},
 	} {
 		if _, err := pool.Exec(ctx, statement.sql, statement.args...); err != nil {
