@@ -431,3 +431,30 @@ func TestASummaryByParentCountsASharedParentAsItsGroup(t *testing.T) {
 		t.Errorf("the shared parents %v", adapter.aggregation.Shared)
 	}
 }
+
+// A summary by a MULTI_SELECT field hands the adapter the options of the definitions under the
+// key, each once, in the definitions' order, as a query's grouping by it.
+func TestASummaryBySeveralChoicesAsksForTheOptions(t *testing.T) {
+	_, open, _ := destinationsFixture()
+	h, adapter, _ := aggregateFixture(&reader{permit: map[shared.ID]bool{open: true}})
+	fields := newCustomFieldStore()
+	first, second := shared.MustParseID("0192f000-0000-7000-8000-0000000000a1"),
+		shared.MustParseID("0192f000-0000-7000-8000-0000000000a2")
+	fields.stored[first] = domain.CustomFieldDefinition{ID: first, Key: "tags",
+		Kind: domain.CustomFieldMultiSelect, Options: []string{"red", "green"}}
+	fields.stored[second] = domain.CustomFieldDefinition{ID: second, Key: "tags", CollectionID: open,
+		Kind: domain.CustomFieldMultiSelect, Options: []string{"blue", "red"}}
+	h.Query.Fields = fields
+	registry, err := usecase.NewRegistry(nil, h.Descriptor())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := registry.Invoke(t.Context(), AggregateItemsName, summaryActor(), usecase.Input{
+		"scope_workspace": true, "aggregate": map[string]any{"function": "COUNT", "group_by": "custom_fields.tags"},
+	}); err != nil {
+		t.Fatalf("summarising: %v", err)
+	}
+	if got := adapter.aggregation; !got.Grouping().Listed() || !slices.Equal(got.Options, []string{"red", "green", "blue"}) {
+		t.Errorf("listed %v, options %v", got.Grouping().Listed(), got.Options)
+	}
+}

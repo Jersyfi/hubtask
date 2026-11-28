@@ -143,9 +143,8 @@ func TestAnAggregationIsShapedByItsDefinitions(t *testing.T) {
 			map[string]CustomShape{"k": number}, "query.field_not_bucketable"},
 		{"a set does not group", map[string]any{"function": "COUNT", "group_by": "custom_fields.k"},
 			map[string]CustomShape{"k": set}, "query.field_not_groupable"},
-		{"several choices do not group a summary", map[string]any{"function": "COUNT", "group_by": "custom_fields.k"},
-			map[string]CustomShape{"k": ShapeOf([]work.CustomFieldKind{work.CustomFieldMultiSelect})},
-			"query.field_not_groupable"},
+		{"several choices group a summary", map[string]any{"function": "COUNT", "group_by": "custom_fields.k"},
+			map[string]CustomShape{"k": ShapeOf([]work.CustomFieldKind{work.CustomFieldMultiSelect})}, ""},
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {

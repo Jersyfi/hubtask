@@ -213,3 +213,40 @@ func TestASummaryByLabelsCountsAnEntryInEachLabel(t *testing.T) {
 		t.Errorf("tenant A counted B's entries: %v", stranger)
 	}
 }
+
+// Contract §5 against the database: a summary by a MULTI_SELECT field counts an entry in each
+// option it holds; an option no entry holds is no row, and an entry holding none of the options -
+// nothing, or a value no option offers - counts under the null key. Tenant A counts nothing.
+func TestASummaryBySeveralChoicesCountsAnEntryInEachOption(t *testing.T) {
+	ctx := context.Background()
+	seedContainerTenants(ctx, t)
+	collection := collectionFor(ctx, t, tenantB, authorB)
+	key := "tags_" + shortSuffix(t)
+	definedField(ctx, t, tenantB, collection, key, domain.CustomFieldMultiSelect, "urgent", "later", "never")
+	both := seedTask(ctx, t, tenantB, authorB, collection)
+	onlyLater := seedTask(ctx, t, tenantB, authorB, collection)
+	seedTask(ctx, t, tenantB, authorB, collection)
+	stale := seedTask(ctx, t, tenantB, authorB, collection)
+	setKey(ctx, t, tenantB, both, key, []any{"later", "urgent"})
+	setKey(ctx, t, tenantB, onlyLater, key, []any{"later"})
+	setKey(ctx, t, tenantB, stale, key, []any{"withdrawn"})
+
+	options := func(a view.Aggregation) view.Aggregation {
+		a.GroupBy.Custom = view.ShapeOf([]domain.CustomFieldKind{domain.CustomFieldMultiSelect})
+		a.Options = []string{"urgent", "later", "never"}
+		return a
+	}
+	counts := summaryBy(ctx, t, tenantB, collection, "custom_fields."+key, options)
+	want := map[string]int64{"urgent": 1, "later": 2, "": 2}
+	if len(counts) != len(want) {
+		t.Fatalf("got %v, want %v", counts, want)
+	}
+	for group, count := range want {
+		if counts[group] != count {
+			t.Errorf("%q counts %d, want %d (all %v)", group, counts[group], count, counts)
+		}
+	}
+	if stranger := summaryBy(ctx, t, tenantA, collection, "custom_fields."+key, options); len(stranger) > 1 || stranger[""] != 0 {
+		t.Errorf("tenant A counted B's entries: %v", stranger)
+	}
+}

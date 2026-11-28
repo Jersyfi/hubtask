@@ -203,11 +203,13 @@ type Aggregation struct {
 	// asking, from its clock (rule 4).
 	Started []string
 	Now     time.Time
-	// Levels, Readable and Due answer a grouping by ancestor, by the parent across places or by
-	// due_bucket as GroupBy's members of those names do; set by the use case (Grouping, Answered).
+	// Levels, Readable, Due and Options answer a grouping by ancestor, by the parent across
+	// places, by due_bucket or by a MULTI_SELECT field as GroupBy's members of those names do; set
+	// by the use case (Grouping, Answered).
 	Levels   []LevelRef
 	Readable []shared.ID
 	Due      DueMoments
+	Options  []string
 	// Shared are the parents outside Readable that the reader may read by a share of their own,
 	// asked by the use case: grouped by parent, their parts count under them (choice 122).
 	Shared []shared.ID
@@ -216,12 +218,12 @@ type Aggregation struct {
 // Grouping is the summary's grouping as a query's GroupBy, for the use case to answer as it
 // answers a query's.
 func (a Aggregation) Grouping() GroupBy {
-	return GroupBy{Field: a.GroupBy, Levels: a.Levels, Readable: a.Readable, Due: a.Due}
+	return GroupBy{Field: a.GroupBy, Levels: a.Levels, Readable: a.Readable, Due: a.Due, Options: a.Options}
 }
 
 // Answered takes what the use case answered on the grouping.
 func (a Aggregation) Answered(group GroupBy) Aggregation {
-	a.Levels, a.Readable, a.Due = group.Levels, group.Readable, group.Due
+	a.Levels, a.Readable, a.Due, a.Options = group.Levels, group.Readable, group.Due, group.Options
 	return a
 }
 
@@ -409,9 +411,9 @@ func (a Aggregation) Shaped(shapes map[string]CustomShape) (Aggregation, error) 
 	}
 	if _, custom := CustomField(a.GroupBy.Name); custom {
 		a.GroupBy = shape(a.GroupBy)
-		// A summary keys an entry by one value, so the options of several choices, where an entry
-		// stands in each group it holds, do not group one (choice 125).
-		if !a.GroupBy.Custom.groups() || a.GroupBy.Custom.Set {
+		// Of the sets, only the options of several choices group a summary: an entry counts in
+		// the row of each option it holds (choice 134).
+		if !a.GroupBy.Custom.groups() || a.GroupBy.Custom.Set && !a.Grouping().Listed() {
 			return Aggregation{}, fieldError("/aggregate/group_by", "query.field_not_groupable",
 				map[string]string{"field": a.GroupBy.Name})
 		}

@@ -917,7 +917,7 @@ Premises of the concept or specification the code proved false, and how the buil
      refuses every paged grouping but `parent_id` `query.field_not_groupable`; before, `parent` and
      `ancestor.<key>` reached the compiler and failed as an internal error. Contract §5 says
      `aggregateItems` takes the new groupable fields: `due_bucket`, `parent` and `ancestor.<key>`
-     since choice 132, `labels` since choice 133.
+     since choice 132, `labels` since choice 133, a `MULTI_SELECT` field since choice 134.
 126. *The readable collections' refusal names its asker*: `Spec.CollectionsAskedBy` answers the
      grouping's field where it asks, else the first `ancestor.<key>` leaf (`Needs.CollectionsFor`).
 127. *`ancestor.<key>:` is a query line key*: `resolveKey` recognises the family by
@@ -935,8 +935,7 @@ Premises of the concept or specification the code proved false, and how the buil
      holds is no group. *None* is `NOT EXISTS (... efv.text = ANY($options))`: an entry holding only
      a value an option no longer offers stands there, so every kept entry stands in a group. A key
      whose definitions mix MULTI_SELECT and another set kind (`LABEL`) is no option list
-     (`CustomShape.Listed` false) and stays refused. A summary keeps refusing the grouping (choice
-     125).
+     (`CustomShape.Listed` false) and stays refused. A summary groups by it since choice 134.
 129. *An exact count beside a grouping without one key per entry answers the total*: grouped by
      labels, several choices, `parent` or `ancestor.<key>`, the count is one `count(*)` and no group
      answers `count` (`GroupBy.CountsGroups`); before, the repository read that statement as keyed
@@ -984,6 +983,13 @@ Premises of the concept or specification the code proved false, and how the buil
      deleted labels, counts once under the null key (*No label*), and a label no kept entry wears is
      no row. The labels are data without a bound, so the rows are held by `MaxAggregateRows` and
      `Truncated`, not by `MaxGroups`. A sum counts an entry's measure in each of its labels' rows.
+134. *A summary groups by a `MULTI_SELECT` field, an entry in each option's row*: `Aggregation.Shaped`
+     keeps a set refused unless it is an option list (`GroupBy.Listed`); `shapeAggregation` reads
+     the options as the query does (`CustomFields.OptionsByKey`, `Spec.AnswerOptions`, at most
+     `MaxGroups`, more refused `query.field_not_groupable`) into `Aggregation.Options`. The statement
+     binds them as one array, `LEFT JOIN LATERAL` over `unnest` with `EXISTS (... efv.text = k.g)`,
+     and keys a row by the option; an entry holding none of the options - nothing, or a value no
+     option offers - counts once under the null key, as *none* stands last in the query.
 
 ## Reviews
 

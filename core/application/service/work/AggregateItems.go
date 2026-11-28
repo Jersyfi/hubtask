@@ -458,8 +458,8 @@ func (h AggregateItems) pages(
 	return result, err
 }
 
-// shapeAggregation puts the definitions' shapes on the custom fields the aggregation names, as
-// shapeCustomFields does for the query.
+// shapeAggregation puts the definitions' shapes on the custom fields the aggregation names, and
+// the options on a grouping by a MULTI_SELECT key, as shapeCustomFields does for the query.
 func shapeAggregation(
 	ctx context.Context, fields repository.CustomFields, aggregation view.Aggregation, scope shared.ID,
 ) (view.Aggregation, error) {
@@ -477,7 +477,20 @@ func shapeAggregation(
 			shapes[key] = view.ShapeOf(kinds[key])
 		}
 	}
-	return aggregation.Shaped(shapes)
+	shaped, err := aggregation.Shaped(shapes)
+	if err != nil || !shaped.Grouping().Listed() {
+		return shaped, err
+	}
+	key, _ := view.CustomField(shaped.GroupBy.Name)
+	lists, err := fields.OptionsByKey(ctx, key, scope)
+	if err != nil {
+		return view.Aggregation{}, err
+	}
+	answered, err := view.Spec{GroupBy: shaped.Grouping()}.AnswerOptions(lists)
+	if err != nil {
+		return view.Aggregation{}, err
+	}
+	return shaped.Answered(answered.GroupBy), nil
 }
 
 // Descriptor is the catalogue entry: the query's scope and filter, and the aggregation.

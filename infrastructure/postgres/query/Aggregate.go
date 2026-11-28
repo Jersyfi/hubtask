@@ -42,6 +42,15 @@ func Aggregate(
 		b.write(` LEFT JOIN (item_label il JOIN label l ON l.tenant_id = il.tenant_id AND l.id = il.label_id `,
 			`AND l.deleted_at IS NULL) ON il.tenant_id = wi.tenant_id AND il.item_id = wi.id`)
 	}
+	if key, _ := view.CustomField(aggregation.GroupBy.Name); aggregation.Grouping().Listed() {
+		// An entry counts in the row of each option it holds, the options bound as one array, and
+		// once under the null key where it holds none of them (choice 134).
+		b.write(` LEFT JOIN LATERAL (SELECT k.g FROM unnest(`)
+		b.param(aggregation.Options)
+		b.write(`::text[]) AS k(g) WHERE EXISTS (SELECT 1 FROM `, customDefinitionJoin)
+		b.param(key)
+		b.write(`::text AND efv.text = k.g)) o ON true`)
+	}
 	if aggregation.CountsLinks() {
 		b.write(` JOIN entry_link lk ON lk.tenant_id = wi.tenant_id AND lk.source_id = wi.id`)
 	}
@@ -149,6 +158,14 @@ func (b *builder) aggregateGroupKey(aggregation view.Aggregation) {
 		return
 	case view.TimeByPerson:
 		b.write(`tr.account_id::text`)
+		return
+	}
+	if aggregation.Grouping().Listed() {
+		if aggregation.Options == nil {
+			b.fail(errNotAnswered(aggregation.GroupBy))
+			return
+		}
+		b.write(`o.g`)
 		return
 	}
 	if _, custom := view.CustomField(aggregation.GroupBy.Name); custom {

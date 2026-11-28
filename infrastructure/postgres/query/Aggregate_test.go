@@ -12,6 +12,7 @@ import (
 	repository "github.com/Jersyfi/hubtask/core/application/repository/work"
 	"github.com/Jersyfi/hubtask/core/domain/model/shared"
 	"github.com/Jersyfi/hubtask/core/domain/model/view"
+	"github.com/Jersyfi/hubtask/core/domain/model/work"
 )
 
 func aggregationOf(t *testing.T, raw map[string]any, shapes map[string]view.CustomShape) view.Aggregation {
@@ -416,6 +417,35 @@ func TestASummaryByLabelsCountsAnEntryInEachOfItsLabels(t *testing.T) {
 		`SELECT il.label_id::text, NULL::text, count(*)::bigint, NULL::numeric FROM work_item wi`,
 		` LEFT JOIN (item_label il JOIN label l ON l.tenant_id = il.tenant_id AND l.id = il.label_id `,
 		`AND l.deleted_at IS NULL) ON il.tenant_id = wi.tenant_id AND il.item_id = wi.id WHERE `,
+		` GROUP BY 1, 2`,
+	} {
+		if !strings.Contains(statement.SQL, want) {
+			t.Errorf("want %s in\n%s", want, statement.SQL)
+		}
+	}
+}
+
+// Contract §5: a summary by a MULTI_SELECT field counts an entry in the row of each option it
+// holds, the options bound as one array; the entries holding none count under the null key.
+// Unanswered, it is refused.
+func TestASummaryBySeveralChoicesCountsAnEntryInEachOption(t *testing.T) {
+	shape := view.ShapeOf([]work.CustomFieldKind{work.CustomFieldMultiSelect})
+	aggregation := aggregationOf(t, map[string]any{"function": "COUNT", "group_by": "custom_fields.tags"},
+		map[string]view.CustomShape{"tags": shape})
+	search := searchOf(t, nil, view.Spec{})
+	if _, err := Aggregate(search, aggregation, "UTC", 5001); !errors.Is(err, shared.ErrValidation) {
+		t.Fatalf("an unanswered summary: got %v", err)
+	}
+	aggregation.Options = []string{"red", "green"}
+	statement, err := Aggregate(search, aggregation, "UTC", 5001)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{
+		`SELECT o.g, NULL::text, count(*)::bigint, NULL::numeric FROM work_item wi`,
+		` LEFT JOIN LATERAL (SELECT k.g FROM unnest($`,
+		`::text[]) AS k(g) WHERE EXISTS (SELECT 1 FROM entry_field_value efv JOIN custom_field_definition cfd `,
+		`::text AND efv.text = k.g)) o ON true WHERE `,
 		` GROUP BY 1, 2`,
 	} {
 		if !strings.Contains(statement.SQL, want) {
