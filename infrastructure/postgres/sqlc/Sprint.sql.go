@@ -79,6 +79,36 @@ func (q *Queries) CountSprintEntries(ctx context.Context, sprintID pgtype.UUID) 
 	return column_1, err
 }
 
+const countSprintsReach = `-- name: CountSprintsReach :one
+WITH sprints AS MATERIALIZED (
+  SELECT sp.id FROM sprint sp
+  WHERE sp.tenant_id = current_tenant_id()
+    AND ($1::uuid IS NULL OR sp.collection_id IN (
+      SELECT c.id FROM container c
+      WHERE c.tenant_id = current_tenant_id() AND c.parent_id = $1::uuid))
+)
+SELECT
+  (SELECT count(*) FROM sprints)::int AS sprints,
+  (SELECT count(*) FROM sprint_entry e
+    JOIN work_item wi ON wi.tenant_id = e.tenant_id AND wi.id = e.entry_id
+    WHERE e.tenant_id = current_tenant_id() AND e.removed_at IS NULL AND wi.deleted_at IS NULL
+      AND e.sprint_id IN (SELECT s.id FROM sprints s))::int AS entries
+`
+
+type CountSprintsReachRow struct {
+	Sprints int32
+	Entries int32
+}
+
+// What leaving Sprints out hides at the workspace, or at one hub: the sprints of its collections,
+// and the entries outside the trash in them now.
+func (q *Queries) CountSprintsReach(ctx context.Context, hubID pgtype.UUID) (CountSprintsReachRow, error) {
+	row := q.db.QueryRow(ctx, countSprintsReach, hubID)
+	var i CountSprintsReachRow
+	err := row.Scan(&i.Sprints, &i.Entries)
+	return i, err
+}
+
 const deleteEntryEstimate = `-- name: DeleteEntryEstimate :execrows
 DELETE FROM entry_estimate WHERE tenant_id = current_tenant_id() AND entry_id = $1::uuid
 `

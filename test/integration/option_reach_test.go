@@ -371,3 +371,72 @@ func TestCountOptionReachCountsOnlyTheCallersOwnEstimates(t *testing.T) {
 		t.Errorf("B, naming A's hub, counts %v, want nothing", got)
 	}
 }
+
+// sprintIn plans a sprint of the collection with the entries in it.
+func sprintIn(ctx context.Context, t *testing.T, tenant, collection shared.ID, entries ...shared.ID) {
+	t.Helper()
+	now := time.Now().UTC()
+	id := freshID(t)
+	sprints := postgres.NewPlanningRepository().Sprints()
+	if err := write(ctx, t, tenant, func(ctx context.Context) error {
+		day := planning.DayOf(now, time.UTC)
+		if err := sprints.Insert(ctx, planning.Sprint{
+			ID: id, TenantID: tenant, CollectionID: collection, Name: "One", StartOn: day, EndOn: day + 13,
+			State: planning.SprintPlanned, Unit: planning.Points, CreatedAt: now, UpdatedAt: now, Version: 1,
+		}); err != nil {
+			return err
+		}
+		for _, entry := range entries {
+			if err := sprints.Add(ctx, id, entry, now, false); err != nil {
+				return err
+			}
+		}
+		return nil
+	}); err != nil {
+		t.Fatalf("planning a sprint: %v", err)
+	}
+}
+
+func countSprintsReach(ctx context.Context, t *testing.T, tenant, hub shared.ID) map[string]int {
+	t.Helper()
+	var counts map[string]int
+	if err := read(ctx, t, tenant, func(ctx context.Context) error {
+		var err error
+		counts, err = postgres.OptionReachRepository{}.CountOptionReach(ctx, module.Sprints, hub, "")
+		return err
+	}); err != nil {
+		t.Fatalf("counting what sprints hold: %v", err)
+	}
+	return counts
+}
+
+// CountOptionReach for Sprints (UC-WRK-50 check 8), with its cross-tenant negative test (gate
+// SG-3): at the workspace every sprint and every entry outside the trash in one; at a hub those of
+// its collections; B's never, and B, naming A's hub, counts nothing.
+func TestCountOptionReachCountsOnlyTheCallersOwnSprints(t *testing.T) {
+	ctx := context.Background()
+	seedContainerTenants(ctx, t)
+	tenant, author := seedOwnTenant(ctx, t)
+	admin := adminPool(ctx, t)
+
+	first, firstList := hubWithCollection(ctx, t, tenant, author)
+	_, secondList := hubWithCollection(ctx, t, tenant, author)
+	trashed := typedEntryIn(ctx, t, tenant, author, firstList, "")
+	sprintIn(ctx, t, tenant, firstList, typedEntryIn(ctx, t, tenant, author, firstList, ""), trashed)
+	sprintIn(ctx, t, tenant, secondList, typedEntryIn(ctx, t, tenant, author, secondList, ""))
+	if _, err := admin.Exec(ctx, `UPDATE work_item SET deleted_at = now() WHERE id = $1`, trashed.String()); err != nil {
+		t.Fatal(err)
+	}
+	_, foreignList := hubWithCollection(ctx, t, tenantB, authorB)
+	sprintIn(ctx, t, tenantB, foreignList, typedEntryIn(ctx, t, tenantB, authorB, foreignList, ""))
+
+	if got, want := countSprintsReach(ctx, t, tenant, ""), map[string]int{"sprints": 2, "entries": 2}; !maps.Equal(got, want) {
+		t.Errorf("the workspace counts %v, want %v", got, want)
+	}
+	if got, want := countSprintsReach(ctx, t, tenant, first), map[string]int{"sprints": 1, "entries": 1}; !maps.Equal(got, want) {
+		t.Errorf("the hub counts %v, want %v", got, want)
+	}
+	if got, want := countSprintsReach(ctx, t, tenantB, first), map[string]int{"sprints": 0, "entries": 0}; !maps.Equal(got, want) {
+		t.Errorf("B, naming A's hub, counts %v, want nothing", got)
+	}
+}

@@ -154,3 +154,20 @@ WHERE x.tenant_id = current_tenant_id() AND wi.deleted_at IS NULL
   AND (sqlc.narg('hub_id')::uuid IS NULL OR wi.collection_id IN (
     SELECT c.id FROM container c
     WHERE c.tenant_id = current_tenant_id() AND c.parent_id = sqlc.narg('hub_id')::uuid));
+
+-- name: CountSprintsReach :one
+-- What leaving Sprints out hides at the workspace, or at one hub: the sprints of its collections,
+-- and the entries outside the trash in them now.
+WITH sprints AS MATERIALIZED (
+  SELECT sp.id FROM sprint sp
+  WHERE sp.tenant_id = current_tenant_id()
+    AND (sqlc.narg('hub_id')::uuid IS NULL OR sp.collection_id IN (
+      SELECT c.id FROM container c
+      WHERE c.tenant_id = current_tenant_id() AND c.parent_id = sqlc.narg('hub_id')::uuid))
+)
+SELECT
+  (SELECT count(*) FROM sprints)::int AS sprints,
+  (SELECT count(*) FROM sprint_entry e
+    JOIN work_item wi ON wi.tenant_id = e.tenant_id AND wi.id = e.entry_id
+    WHERE e.tenant_id = current_tenant_id() AND e.removed_at IS NULL AND wi.deleted_at IS NULL
+      AND e.sprint_id IN (SELECT s.id FROM sprints s))::int AS entries;
