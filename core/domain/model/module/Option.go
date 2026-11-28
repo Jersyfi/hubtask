@@ -101,6 +101,10 @@ var RequesterOrganisations = OptionRef{Module: ServiceDesk, Option: "organisatio
 // what a run held back (UC-AST-02, UC-AST-07).
 var Discovery = OptionRef{Module: Assets, Option: "discovery"}
 
+// Attestation lets a hub ask the owners of its objects to confirm them, campaign by campaign
+// (UC-AST-10).
+var Attestation = OptionRef{Module: Assets, Option: "attestation"}
+
 // options is the catalogue of options, per module in Keys' order.
 var options = []Option{
 	{Module: Workflows, Key: TypesForms.Option, Standard: true},
@@ -116,6 +120,7 @@ var options = []Option{
 	{Module: ServiceDesk, Key: PublicForms.Option, FlagKey: "servicedesk.public_forms"},
 	{Module: ServiceDesk, Key: RequesterOrganisations.Option},
 	{Module: Assets, Key: Discovery.Option},
+	{Module: Assets, Key: Attestation.Option},
 }
 
 // Options is every option of the catalogue.

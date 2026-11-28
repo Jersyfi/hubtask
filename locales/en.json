@@ -4738,6 +4738,7 @@
   "app.products.service_desk.reply_templates": "Reply templates",
   "app.products.service_desk.organisations": "Requester organisations",
   "app.products.assets.discovery": "Discovery",
+  "app.products.assets.attestation": "Attestation",
   "app.products.service_desk.satisfaction": "Satisfaction",
   "app.modules.name_insight": "Insight",
   "app.modules.hint_insight": "Dashboards, digests and figures over saved views.",

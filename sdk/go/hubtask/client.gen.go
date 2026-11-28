@@ -38557,14 +38557,14 @@ type ClientInterface interface {
 
 	// ReadCiCampaign A certification campaign with every object asked
 	//
-	// Its score and each object's verdict, who gave it and when. Needs READ on the hub.
+	// Its score and each object's verdict, who gave it and when. Needs READ on the hub. Needs Assets' option *Attestation* in use at the campaign's hub (`module.option_off`).
 	//
 	// Corresponds with GET /ci-campaigns/{campaignId} (the `ReadCiCampaign` operationId).
 	ReadCiCampaign(ctx context.Context, campaignId openapi_types.UUID, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// AttestCiWithBody Answer a campaign's question about an object
 	//
-	// CONFIRMED moves the object's next review by the campaign's period; DISPUTED makes it fall due today. The person asked answers with READ on the hub, anybody else with WRITE_ITEMS.
+	// CONFIRMED moves the object's next review by the campaign's period; DISPUTED makes it fall due today. The person asked answers with READ on the hub, anybody else with WRITE_ITEMS. Needs Assets' option *Attestation* in use at the campaign's hub (`module.option_off`).
 	//
 	// Takes any type of body and a specified content type.
 	//
@@ -38573,7 +38573,7 @@ type ClientInterface interface {
 
 	// AttestCi Answer a campaign's question about an object
 	//
-	// CONFIRMED moves the object's next review by the campaign's period; DISPUTED makes it fall due today. The person asked answers with READ on the hub, anybody else with WRITE_ITEMS.
+	// CONFIRMED moves the object's next review by the campaign's period; DISPUTED makes it fall due today. The person asked answers with READ on the hub, anybody else with WRITE_ITEMS. Needs Assets' option *Attestation* in use at the campaign's hub (`module.option_off`).
 	//
 	// Takes a body of the `application/json` content type.
 	//
@@ -38582,14 +38582,14 @@ type ClientInterface interface {
 
 	// CloseCiCampaign Stop a campaign taking answers
 	//
-	// Its score stays as it stood. Needs WRITE_ITEMS on the hub.
+	// Its score stays as it stood. Needs WRITE_ITEMS on the hub. Needs Assets' option *Attestation* in use at the campaign's hub (`module.option_off`).
 	//
 	// Corresponds with POST /ci-campaigns/{campaignId}:close (the `CloseCiCampaign` operationId).
 	CloseCiCampaign(ctx context.Context, campaignId openapi_types.UUID, params *CloseCiCampaignParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// RemindCiCampaign Remind the owners who have not answered yet
 	//
-	// Tells each owning person of a still pending object once per call, naming how many of their objects wait. Refused `cmdb.nobody_to_remind` when no pending object has an owning person, and `cmdb.campaign_closed` on a closed campaign. Needs WRITE_ITEMS on the hub.
+	// Tells each owning person of a still pending object once per call, naming how many of their objects wait. Refused `cmdb.nobody_to_remind` when no pending object has an owning person, and `cmdb.campaign_closed` on a closed campaign. Needs WRITE_ITEMS on the hub. Needs Assets' option *Attestation* in use at the campaign's hub (`module.option_off`).
 	//
 	// Corresponds with POST /ci-campaigns/{campaignId}:remind (the `RemindCiCampaign` operationId).
 	RemindCiCampaign(ctx context.Context, campaignId openapi_types.UUID, reqEditors ...RequestEditorFn) (*http.Response, error)
@@ -38795,7 +38795,7 @@ type ClientInterface interface {
 
 	// ConfirmCiWithBody Confirm an object is as recorded
 	//
-	// Its next review moves review_months on from today (12 when not given), and the object records who confirmed it and when. A pending question of an open campaign about it is answered CONFIRMED at the same time. The owning person confirms with READ on the hub, anybody else with WRITE_ITEMS.
+	// Its next review moves review_months on from today (12 when not given), and the object records who confirmed it and when. A pending question of an open campaign about it is answered CONFIRMED at the same time. The owning person confirms with READ on the hub, anybody else with WRITE_ITEMS. Needs Assets' option *Attestation* in use at the object's hub (`module.option_off`).
 	//
 	// Takes any type of body and a specified content type.
 	//
@@ -38804,7 +38804,7 @@ type ClientInterface interface {
 
 	// ConfirmCi Confirm an object is as recorded
 	//
-	// Its next review moves review_months on from today (12 when not given), and the object records who confirmed it and when. A pending question of an open campaign about it is answered CONFIRMED at the same time. The owning person confirms with READ on the hub, anybody else with WRITE_ITEMS.
+	// Its next review moves review_months on from today (12 when not given), and the object records who confirmed it and when. A pending question of an open campaign about it is answered CONFIRMED at the same time. The owning person confirms with READ on the hub, anybody else with WRITE_ITEMS. Needs Assets' option *Attestation* in use at the object's hub (`module.option_off`).
 	//
 	// Takes a body of the `application/json` content type.
 	//
@@ -40522,14 +40522,14 @@ type ClientInterface interface {
 
 	// ListCiCampaigns A hub's certification campaigns
 	//
-	// The latest first, each with its score. Needs READ on the hub.
+	// The latest first, each with its score. Needs READ on the hub. Needs Assets' option *Attestation* in use at the hub (`module.option_off`).
 	//
 	// Corresponds with GET /hubs/{hubId}/ci-campaigns (the `ListCiCampaigns` operationId).
 	ListCiCampaigns(ctx context.Context, hubId openapi_types.UUID, params *ListCiCampaignsParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// StartCiCampaignWithBody Ask the owners of a hub's objects to attest them
 	//
-	// Every active object of the object types named (all when none) - with due_by, only those whose review falls due by then or was never set - is asked once, of its owning person when it has one. The set is fixed when it starts. Needs WRITE_ITEMS on the hub.
+	// Every active object of the object types named (all when none) - with due_by, only those whose review falls due by then or was never set - is asked once, of its owning person when it has one. The set is fixed when it starts. Needs WRITE_ITEMS on the hub. Needs Assets' option *Attestation* in use at the hub (`module.option_off`).
 	//
 	// Takes any type of body and a specified content type.
 	//
@@ -40538,7 +40538,7 @@ type ClientInterface interface {
 
 	// StartCiCampaign Ask the owners of a hub's objects to attest them
 	//
-	// Every active object of the object types named (all when none) - with due_by, only those whose review falls due by then or was never set - is asked once, of its owning person when it has one. The set is fixed when it starts. Needs WRITE_ITEMS on the hub.
+	// Every active object of the object types named (all when none) - with due_by, only those whose review falls due by then or was never set - is asked once, of its owning person when it has one. The set is fixed when it starts. Needs WRITE_ITEMS on the hub. Needs Assets' option *Attestation* in use at the hub (`module.option_off`).
 	//
 	// Takes a body of the `application/json` content type.
 	//
@@ -54369,7 +54369,7 @@ func (c *Client) DeliverChatWithFormdataBody(ctx context.Context, tenantId opena
 
 // ReadCiCampaign A certification campaign with every object asked
 //
-// Its score and each object's verdict, who gave it and when. Needs READ on the hub.
+// Its score and each object's verdict, who gave it and when. Needs READ on the hub. Needs Assets' option *Attestation* in use at the campaign's hub (`module.option_off`).
 //
 // Corresponds with GET /ci-campaigns/{campaignId} (the `ReadCiCampaign` operationId).
 func (c *Client) ReadCiCampaign(ctx context.Context, campaignId openapi_types.UUID, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -54386,7 +54386,7 @@ func (c *Client) ReadCiCampaign(ctx context.Context, campaignId openapi_types.UU
 
 // AttestCiWithBody Answer a campaign's question about an object
 //
-// CONFIRMED moves the object's next review by the campaign's period; DISPUTED makes it fall due today. The person asked answers with READ on the hub, anybody else with WRITE_ITEMS.
+// CONFIRMED moves the object's next review by the campaign's period; DISPUTED makes it fall due today. The person asked answers with READ on the hub, anybody else with WRITE_ITEMS. Needs Assets' option *Attestation* in use at the campaign's hub (`module.option_off`).
 //
 // Takes any type of body and a specified content type.
 //
@@ -54405,7 +54405,7 @@ func (c *Client) AttestCiWithBody(ctx context.Context, campaignId openapi_types.
 
 // AttestCi Answer a campaign's question about an object
 //
-// CONFIRMED moves the object's next review by the campaign's period; DISPUTED makes it fall due today. The person asked answers with READ on the hub, anybody else with WRITE_ITEMS.
+// CONFIRMED moves the object's next review by the campaign's period; DISPUTED makes it fall due today. The person asked answers with READ on the hub, anybody else with WRITE_ITEMS. Needs Assets' option *Attestation* in use at the campaign's hub (`module.option_off`).
 //
 // Takes a body of the `application/json` content type.
 //
@@ -54424,7 +54424,7 @@ func (c *Client) AttestCi(ctx context.Context, campaignId openapi_types.UUID, ci
 
 // CloseCiCampaign Stop a campaign taking answers
 //
-// Its score stays as it stood. Needs WRITE_ITEMS on the hub.
+// Its score stays as it stood. Needs WRITE_ITEMS on the hub. Needs Assets' option *Attestation* in use at the campaign's hub (`module.option_off`).
 //
 // Corresponds with POST /ci-campaigns/{campaignId}:close (the `CloseCiCampaign` operationId).
 func (c *Client) CloseCiCampaign(ctx context.Context, campaignId openapi_types.UUID, params *CloseCiCampaignParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -54441,7 +54441,7 @@ func (c *Client) CloseCiCampaign(ctx context.Context, campaignId openapi_types.U
 
 // RemindCiCampaign Remind the owners who have not answered yet
 //
-// Tells each owning person of a still pending object once per call, naming how many of their objects wait. Refused `cmdb.nobody_to_remind` when no pending object has an owning person, and `cmdb.campaign_closed` on a closed campaign. Needs WRITE_ITEMS on the hub.
+// Tells each owning person of a still pending object once per call, naming how many of their objects wait. Refused `cmdb.nobody_to_remind` when no pending object has an owning person, and `cmdb.campaign_closed` on a closed campaign. Needs WRITE_ITEMS on the hub. Needs Assets' option *Attestation* in use at the campaign's hub (`module.option_off`).
 //
 // Corresponds with POST /ci-campaigns/{campaignId}:remind (the `RemindCiCampaign` operationId).
 func (c *Client) RemindCiCampaign(ctx context.Context, campaignId openapi_types.UUID, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -54907,7 +54907,7 @@ func (c *Client) ListCiWork(ctx context.Context, ciId openapi_types.UUID, reqEdi
 
 // ConfirmCiWithBody Confirm an object is as recorded
 //
-// Its next review moves review_months on from today (12 when not given), and the object records who confirmed it and when. A pending question of an open campaign about it is answered CONFIRMED at the same time. The owning person confirms with READ on the hub, anybody else with WRITE_ITEMS.
+// Its next review moves review_months on from today (12 when not given), and the object records who confirmed it and when. A pending question of an open campaign about it is answered CONFIRMED at the same time. The owning person confirms with READ on the hub, anybody else with WRITE_ITEMS. Needs Assets' option *Attestation* in use at the object's hub (`module.option_off`).
 //
 // Takes any type of body and a specified content type.
 //
@@ -54926,7 +54926,7 @@ func (c *Client) ConfirmCiWithBody(ctx context.Context, ciId openapi_types.UUID,
 
 // ConfirmCi Confirm an object is as recorded
 //
-// Its next review moves review_months on from today (12 when not given), and the object records who confirmed it and when. A pending question of an open campaign about it is answered CONFIRMED at the same time. The owning person confirms with READ on the hub, anybody else with WRITE_ITEMS.
+// Its next review moves review_months on from today (12 when not given), and the object records who confirmed it and when. A pending question of an open campaign about it is answered CONFIRMED at the same time. The owning person confirms with READ on the hub, anybody else with WRITE_ITEMS. Needs Assets' option *Attestation* in use at the object's hub (`module.option_off`).
 //
 // Takes a body of the `application/json` content type.
 //
@@ -58764,7 +58764,7 @@ func (c *Client) ListCiAlerts(ctx context.Context, hubId openapi_types.UUID, par
 
 // ListCiCampaigns A hub's certification campaigns
 //
-// The latest first, each with its score. Needs READ on the hub.
+// The latest first, each with its score. Needs READ on the hub. Needs Assets' option *Attestation* in use at the hub (`module.option_off`).
 //
 // Corresponds with GET /hubs/{hubId}/ci-campaigns (the `ListCiCampaigns` operationId).
 func (c *Client) ListCiCampaigns(ctx context.Context, hubId openapi_types.UUID, params *ListCiCampaignsParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -58781,7 +58781,7 @@ func (c *Client) ListCiCampaigns(ctx context.Context, hubId openapi_types.UUID, 
 
 // StartCiCampaignWithBody Ask the owners of a hub's objects to attest them
 //
-// Every active object of the object types named (all when none) - with due_by, only those whose review falls due by then or was never set - is asked once, of its owning person when it has one. The set is fixed when it starts. Needs WRITE_ITEMS on the hub.
+// Every active object of the object types named (all when none) - with due_by, only those whose review falls due by then or was never set - is asked once, of its owning person when it has one. The set is fixed when it starts. Needs WRITE_ITEMS on the hub. Needs Assets' option *Attestation* in use at the hub (`module.option_off`).
 //
 // Takes any type of body and a specified content type.
 //
@@ -58800,7 +58800,7 @@ func (c *Client) StartCiCampaignWithBody(ctx context.Context, hubId openapi_type
 
 // StartCiCampaign Ask the owners of a hub's objects to attest them
 //
-// Every active object of the object types named (all when none) - with due_by, only those whose review falls due by then or was never set - is asked once, of its owning person when it has one. The set is fixed when it starts. Needs WRITE_ITEMS on the hub.
+// Every active object of the object types named (all when none) - with due_by, only those whose review falls due by then or was never set - is asked once, of its owning person when it has one. The set is fixed when it starts. Needs WRITE_ITEMS on the hub. Needs Assets' option *Attestation* in use at the hub (`module.option_off`).
 //
 // Takes a body of the `application/json` content type.
 //
@@ -120566,7 +120566,7 @@ type ClientWithResponsesInterface interface {
 
 	// ReadCiCampaignWithResponse A certification campaign with every object asked
 	//
-	// Its score and each object's verdict, who gave it and when. Needs READ on the hub.
+	// Its score and each object's verdict, who gave it and when. Needs READ on the hub. Needs Assets' option *Attestation* in use at the campaign's hub (`module.option_off`).
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -120575,7 +120575,7 @@ type ClientWithResponsesInterface interface {
 
 	// AttestCiWithBodyWithResponse Answer a campaign's question about an object
 	//
-	// CONFIRMED moves the object's next review by the campaign's period; DISPUTED makes it fall due today. The person asked answers with READ on the hub, anybody else with WRITE_ITEMS.
+	// CONFIRMED moves the object's next review by the campaign's period; DISPUTED makes it fall due today. The person asked answers with READ on the hub, anybody else with WRITE_ITEMS. Needs Assets' option *Attestation* in use at the campaign's hub (`module.option_off`).
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -120584,7 +120584,7 @@ type ClientWithResponsesInterface interface {
 
 	// AttestCiWithResponse Answer a campaign's question about an object
 	//
-	// CONFIRMED moves the object's next review by the campaign's period; DISPUTED makes it fall due today. The person asked answers with READ on the hub, anybody else with WRITE_ITEMS.
+	// CONFIRMED moves the object's next review by the campaign's period; DISPUTED makes it fall due today. The person asked answers with READ on the hub, anybody else with WRITE_ITEMS. Needs Assets' option *Attestation* in use at the campaign's hub (`module.option_off`).
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -120593,7 +120593,7 @@ type ClientWithResponsesInterface interface {
 
 	// CloseCiCampaignWithResponse Stop a campaign taking answers
 	//
-	// Its score stays as it stood. Needs WRITE_ITEMS on the hub.
+	// Its score stays as it stood. Needs WRITE_ITEMS on the hub. Needs Assets' option *Attestation* in use at the campaign's hub (`module.option_off`).
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -120602,7 +120602,7 @@ type ClientWithResponsesInterface interface {
 
 	// RemindCiCampaignWithResponse Remind the owners who have not answered yet
 	//
-	// Tells each owning person of a still pending object once per call, naming how many of their objects wait. Refused `cmdb.nobody_to_remind` when no pending object has an owning person, and `cmdb.campaign_closed` on a closed campaign. Needs WRITE_ITEMS on the hub.
+	// Tells each owning person of a still pending object once per call, naming how many of their objects wait. Refused `cmdb.nobody_to_remind` when no pending object has an owning person, and `cmdb.campaign_closed` on a closed campaign. Needs WRITE_ITEMS on the hub. Needs Assets' option *Attestation* in use at the campaign's hub (`module.option_off`).
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -120836,7 +120836,7 @@ type ClientWithResponsesInterface interface {
 
 	// ConfirmCiWithBodyWithResponse Confirm an object is as recorded
 	//
-	// Its next review moves review_months on from today (12 when not given), and the object records who confirmed it and when. A pending question of an open campaign about it is answered CONFIRMED at the same time. The owning person confirms with READ on the hub, anybody else with WRITE_ITEMS.
+	// Its next review moves review_months on from today (12 when not given), and the object records who confirmed it and when. A pending question of an open campaign about it is answered CONFIRMED at the same time. The owning person confirms with READ on the hub, anybody else with WRITE_ITEMS. Needs Assets' option *Attestation* in use at the object's hub (`module.option_off`).
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -120845,7 +120845,7 @@ type ClientWithResponsesInterface interface {
 
 	// ConfirmCiWithResponse Confirm an object is as recorded
 	//
-	// Its next review moves review_months on from today (12 when not given), and the object records who confirmed it and when. A pending question of an open campaign about it is answered CONFIRMED at the same time. The owning person confirms with READ on the hub, anybody else with WRITE_ITEMS.
+	// Its next review moves review_months on from today (12 when not given), and the object records who confirmed it and when. A pending question of an open campaign about it is answered CONFIRMED at the same time. The owning person confirms with READ on the hub, anybody else with WRITE_ITEMS. Needs Assets' option *Attestation* in use at the object's hub (`module.option_off`).
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -122731,7 +122731,7 @@ type ClientWithResponsesInterface interface {
 
 	// ListCiCampaignsWithResponse A hub's certification campaigns
 	//
-	// The latest first, each with its score. Needs READ on the hub.
+	// The latest first, each with its score. Needs READ on the hub. Needs Assets' option *Attestation* in use at the hub (`module.option_off`).
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -122740,7 +122740,7 @@ type ClientWithResponsesInterface interface {
 
 	// StartCiCampaignWithBodyWithResponse Ask the owners of a hub's objects to attest them
 	//
-	// Every active object of the object types named (all when none) - with due_by, only those whose review falls due by then or was never set - is asked once, of its owning person when it has one. The set is fixed when it starts. Needs WRITE_ITEMS on the hub.
+	// Every active object of the object types named (all when none) - with due_by, only those whose review falls due by then or was never set - is asked once, of its owning person when it has one. The set is fixed when it starts. Needs WRITE_ITEMS on the hub. Needs Assets' option *Attestation* in use at the hub (`module.option_off`).
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -122749,7 +122749,7 @@ type ClientWithResponsesInterface interface {
 
 	// StartCiCampaignWithResponse Ask the owners of a hub's objects to attest them
 	//
-	// Every active object of the object types named (all when none) - with due_by, only those whose review falls due by then or was never set - is asked once, of its owning person when it has one. The set is fixed when it starts. Needs WRITE_ITEMS on the hub.
+	// Every active object of the object types named (all when none) - with due_by, only those whose review falls due by then or was never set - is asked once, of its owning person when it has one. The set is fixed when it starts. Needs WRITE_ITEMS on the hub. Needs Assets' option *Attestation* in use at the hub (`module.option_off`).
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -181172,7 +181172,7 @@ func (c *ClientWithResponses) DeliverChatWithFormdataBodyWithResponse(ctx contex
 
 // ReadCiCampaignWithResponse A certification campaign with every object asked
 //
-// Its score and each object's verdict, who gave it and when. Needs READ on the hub.
+// Its score and each object's verdict, who gave it and when. Needs READ on the hub. Needs Assets' option *Attestation* in use at the campaign's hub (`module.option_off`).
 //
 // Returns a wrapper object for the known response body format(s).
 //
@@ -181187,7 +181187,7 @@ func (c *ClientWithResponses) ReadCiCampaignWithResponse(ctx context.Context, ca
 
 // AttestCiWithBodyWithResponse Answer a campaign's question about an object
 //
-// CONFIRMED moves the object's next review by the campaign's period; DISPUTED makes it fall due today. The person asked answers with READ on the hub, anybody else with WRITE_ITEMS.
+// CONFIRMED moves the object's next review by the campaign's period; DISPUTED makes it fall due today. The person asked answers with READ on the hub, anybody else with WRITE_ITEMS. Needs Assets' option *Attestation* in use at the campaign's hub (`module.option_off`).
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
@@ -181202,7 +181202,7 @@ func (c *ClientWithResponses) AttestCiWithBodyWithResponse(ctx context.Context, 
 
 // AttestCiWithResponse Answer a campaign's question about an object
 //
-// CONFIRMED moves the object's next review by the campaign's period; DISPUTED makes it fall due today. The person asked answers with READ on the hub, anybody else with WRITE_ITEMS.
+// CONFIRMED moves the object's next review by the campaign's period; DISPUTED makes it fall due today. The person asked answers with READ on the hub, anybody else with WRITE_ITEMS. Needs Assets' option *Attestation* in use at the campaign's hub (`module.option_off`).
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //
@@ -181217,7 +181217,7 @@ func (c *ClientWithResponses) AttestCiWithResponse(ctx context.Context, campaign
 
 // CloseCiCampaignWithResponse Stop a campaign taking answers
 //
-// Its score stays as it stood. Needs WRITE_ITEMS on the hub.
+// Its score stays as it stood. Needs WRITE_ITEMS on the hub. Needs Assets' option *Attestation* in use at the campaign's hub (`module.option_off`).
 //
 // Returns a wrapper object for the known response body format(s).
 //
@@ -181232,7 +181232,7 @@ func (c *ClientWithResponses) CloseCiCampaignWithResponse(ctx context.Context, c
 
 // RemindCiCampaignWithResponse Remind the owners who have not answered yet
 //
-// Tells each owning person of a still pending object once per call, naming how many of their objects wait. Refused `cmdb.nobody_to_remind` when no pending object has an owning person, and `cmdb.campaign_closed` on a closed campaign. Needs WRITE_ITEMS on the hub.
+// Tells each owning person of a still pending object once per call, naming how many of their objects wait. Refused `cmdb.nobody_to_remind` when no pending object has an owning person, and `cmdb.campaign_closed` on a closed campaign. Needs WRITE_ITEMS on the hub. Needs Assets' option *Attestation* in use at the campaign's hub (`module.option_off`).
 //
 // Returns a wrapper object for the known response body format(s).
 //
@@ -181622,7 +181622,7 @@ func (c *ClientWithResponses) ListCiWorkWithResponse(ctx context.Context, ciId o
 
 // ConfirmCiWithBodyWithResponse Confirm an object is as recorded
 //
-// Its next review moves review_months on from today (12 when not given), and the object records who confirmed it and when. A pending question of an open campaign about it is answered CONFIRMED at the same time. The owning person confirms with READ on the hub, anybody else with WRITE_ITEMS.
+// Its next review moves review_months on from today (12 when not given), and the object records who confirmed it and when. A pending question of an open campaign about it is answered CONFIRMED at the same time. The owning person confirms with READ on the hub, anybody else with WRITE_ITEMS. Needs Assets' option *Attestation* in use at the object's hub (`module.option_off`).
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
@@ -181637,7 +181637,7 @@ func (c *ClientWithResponses) ConfirmCiWithBodyWithResponse(ctx context.Context,
 
 // ConfirmCiWithResponse Confirm an object is as recorded
 //
-// Its next review moves review_months on from today (12 when not given), and the object records who confirmed it and when. A pending question of an open campaign about it is answered CONFIRMED at the same time. The owning person confirms with READ on the hub, anybody else with WRITE_ITEMS.
+// Its next review moves review_months on from today (12 when not given), and the object records who confirmed it and when. A pending question of an open campaign about it is answered CONFIRMED at the same time. The owning person confirms with READ on the hub, anybody else with WRITE_ITEMS. Needs Assets' option *Attestation* in use at the object's hub (`module.option_off`).
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //
@@ -184795,7 +184795,7 @@ func (c *ClientWithResponses) ListCiAlertsWithResponse(ctx context.Context, hubI
 
 // ListCiCampaignsWithResponse A hub's certification campaigns
 //
-// The latest first, each with its score. Needs READ on the hub.
+// The latest first, each with its score. Needs READ on the hub. Needs Assets' option *Attestation* in use at the hub (`module.option_off`).
 //
 // Returns a wrapper object for the known response body format(s).
 //
@@ -184810,7 +184810,7 @@ func (c *ClientWithResponses) ListCiCampaignsWithResponse(ctx context.Context, h
 
 // StartCiCampaignWithBodyWithResponse Ask the owners of a hub's objects to attest them
 //
-// Every active object of the object types named (all when none) - with due_by, only those whose review falls due by then or was never set - is asked once, of its owning person when it has one. The set is fixed when it starts. Needs WRITE_ITEMS on the hub.
+// Every active object of the object types named (all when none) - with due_by, only those whose review falls due by then or was never set - is asked once, of its owning person when it has one. The set is fixed when it starts. Needs WRITE_ITEMS on the hub. Needs Assets' option *Attestation* in use at the hub (`module.option_off`).
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
@@ -184825,7 +184825,7 @@ func (c *ClientWithResponses) StartCiCampaignWithBodyWithResponse(ctx context.Co
 
 // StartCiCampaignWithResponse Ask the owners of a hub's objects to attest them
 //
-// Every active object of the object types named (all when none) - with due_by, only those whose review falls due by then or was never set - is asked once, of its owning person when it has one. The set is fixed when it starts. Needs WRITE_ITEMS on the hub.
+// Every active object of the object types named (all when none) - with due_by, only those whose review falls due by then or was never set - is asked once, of its owning person when it has one. The set is fixed when it starts. Needs WRITE_ITEMS on the hub. Needs Assets' option *Attestation* in use at the hub (`module.option_off`).
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //

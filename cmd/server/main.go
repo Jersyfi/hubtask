@@ -6355,6 +6355,10 @@ func moduleObjects(items settingservice.GateItems) map[string]settingservice.Gat
 			found, err := postgres.NewCmdbRepository().FindDuplicate(ctx, id)
 			return found.HubID, err
 		},
+		settingservice.GateObjectKey(moduledomain.Assets, "campaign_id"): func(ctx context.Context, id shared.ID) (shared.ID, error) {
+			found, err := postgres.NewCmdbAssuranceRepository().FindCampaign(ctx, id)
+			return found.HubID, err
+		},
 		// A workspace's goal or dashboard has no hub, and is judged at the workspace.
 		"goal_id": func(ctx context.Context, id shared.ID) (shared.ID, error) {
 			found, err := postgres.NewGoalRepository().Goal(ctx, id)

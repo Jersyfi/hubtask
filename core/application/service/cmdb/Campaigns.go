@@ -12,6 +12,7 @@ import (
 	appshared "github.com/Jersyfi/hubtask/core/application/shared"
 	"github.com/Jersyfi/hubtask/core/application/usecase"
 	domain "github.com/Jersyfi/hubtask/core/domain/model/cmdb"
+	"github.com/Jersyfi/hubtask/core/domain/model/module"
 	"github.com/Jersyfi/hubtask/core/domain/model/shared"
 	"github.com/Jersyfi/hubtask/core/domain/service"
 	"github.com/Jersyfi/hubtask/core/port/audit"
@@ -92,6 +93,7 @@ type ListCiCampaigns struct{ Inventory Inventory }
 func (h ListCiCampaigns) Descriptor() usecase.Descriptor {
 	return descriptor(usecase.Descriptor{
 		Name: ListCiCampaignsName, Permission: service.PermissionRead,
+		Option: module.Attestation,
 		Summary: "Lists a hub's certification campaigns, the latest first, each with its score: how many objects were " +
 			"asked, confirmed, disputed, pending and overdue, and the share answered.",
 		SideEffects: "None. Reads only.", TokenScope: cisRead, ReadOnly: true,
@@ -143,6 +145,7 @@ type StartCiCampaign struct{ Inventory Inventory }
 func (h StartCiCampaign) Descriptor() usecase.Descriptor {
 	return descriptor(usecase.Descriptor{
 		Name: StartCiCampaignName, Permission: service.PermissionWriteItems,
+		Option: module.Attestation,
 		Summary: "Starts a certification campaign in a hub: every active object of the object types named (all when none) " +
 			"- and, with due_by, only those whose review falls due by then or was never set - is asked once, of " +
 			"its owning person when it has one. Answers are due on due_on; a confirmed object's next review moves " +
@@ -233,8 +236,9 @@ type ReadCiCampaign struct{ Inventory Inventory }
 // Descriptor is the catalogue entry.
 func (h ReadCiCampaign) Descriptor() usecase.Descriptor {
 	return descriptor(usecase.Descriptor{
-		Name:              ReadCiCampaignName,
-		JudgedAtWorkspace: "names a campaign, which the gate does not locate: judged at the workspace.", Permission: service.PermissionRead,
+		Name:       ReadCiCampaignName,
+		Option:     module.Attestation,
+		Permission: service.PermissionRead,
 		Summary: "Reads a certification campaign with its score and every object asked: its name and object type, the person " +
 			"asked, the verdict, who gave it and when.",
 		SideEffects: "None. Reads only.", TokenScope: cisRead, ReadOnly: true,
@@ -309,6 +313,7 @@ type AttestCi struct{ Inventory Inventory }
 func (h AttestCi) Descriptor() usecase.Descriptor {
 	return descriptor(usecase.Descriptor{
 		Name: AttestCiName, Permission: service.PermissionRead,
+		Option: module.Attestation,
 		Summary: "Answers a campaign's question about an object: CONFIRMED - it is as recorded, and its next review " +
 			"moves the campaign's period on -, or DISPUTED - the record is wrong or the object gone, and its review " +
 			"falls due today. The person asked answers with READ on the hub; anybody else needs WRITE_ITEMS. A " +
@@ -413,6 +418,7 @@ type ConfirmCi struct{ Inventory Inventory }
 func (h ConfirmCi) Descriptor() usecase.Descriptor {
 	return descriptor(usecase.Descriptor{
 		Name: ConfirmCiName, Permission: service.PermissionRead,
+		Option: module.Attestation,
 		Summary: "Confirms an object is as recorded: its next review moves review_months on from today (12 when not " +
 			"given) and it keeps who confirmed it and when. A pending question of an open campaign about it is " +
 			"answered CONFIRMED at the same time. The owning person confirms with READ on the hub; anybody else " +
@@ -514,8 +520,9 @@ type RemindCiCampaign struct{ Inventory Inventory }
 // Descriptor is the catalogue entry.
 func (h RemindCiCampaign) Descriptor() usecase.Descriptor {
 	return descriptor(usecase.Descriptor{
-		Name:              RemindCiCampaignName,
-		JudgedAtWorkspace: "names a campaign, which the gate does not locate: judged at the workspace.", Permission: service.PermissionWriteItems,
+		Name:       RemindCiCampaignName,
+		Option:     module.Attestation,
+		Permission: service.PermissionWriteItems,
 		Summary: "Reminds each owning person of an object a certification campaign still waits for, once per call, " +
 			"naming how many of their objects wait. Refused when no pending object has an owning person, and on a " +
 			"closed campaign.",
@@ -583,8 +590,9 @@ type CloseCiCampaign struct{ Inventory Inventory }
 // Descriptor is the catalogue entry.
 func (h CloseCiCampaign) Descriptor() usecase.Descriptor {
 	return descriptor(usecase.Descriptor{
-		Name:              CloseCiCampaignName,
-		JudgedAtWorkspace: "names a campaign, which the gate does not locate: judged at the workspace.", Permission: service.PermissionWriteItems,
+		Name:       CloseCiCampaignName,
+		Option:     module.Attestation,
+		Permission: service.PermissionWriteItems,
 		Summary: "Closes a certification campaign: it takes no more answers and its score stays as it stood, the " +
 			"unanswered ones counted as pending.",
 		SideEffects: "Writes the campaign and an audit entry.", TokenScope: cisWrite,

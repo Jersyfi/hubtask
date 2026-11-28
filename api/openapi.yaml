@@ -5671,7 +5671,8 @@ paths:
         Its next review moves review_months on from today (12 when not given), and the object
         records who confirmed it and when. A pending question of an open campaign about it is
         answered CONFIRMED at the same time. The owning person confirms with READ on the hub,
-        anybody else with WRITE_ITEMS.
+        anybody else with WRITE_ITEMS. Needs Assets' option *Attestation* in use at the object's hub
+        (`module.option_off`).
       requestBody:
         required: false
         content:
@@ -5967,7 +5968,9 @@ paths:
       x-hubtask-rest: generated
       x-hubtask-cli: "cmdb campaign ls"
       summary: A hub's certification campaigns
-      description: The latest first, each with its score. Needs READ on the hub.
+      description: >
+        The latest first, each with its score. Needs READ on the hub. Needs Assets' option
+        *Attestation* in use at the hub (`module.option_off`).
       parameters:
         - { name: limit, in: query, schema: { type: integer, minimum: 1, maximum: 100 } }
       responses:
@@ -5987,7 +5990,8 @@ paths:
       description: >
         Every active object of the object types named (all when none) - with due_by, only those whose review
         falls due by then or was never set - is asked once, of its owning person when it has one. The
-        set is fixed when it starts. Needs WRITE_ITEMS on the hub.
+        set is fixed when it starts. Needs WRITE_ITEMS on the hub. Needs Assets' option *Attestation*
+        in use at the hub (`module.option_off`).
       requestBody:
         required: true
         content:
@@ -6013,7 +6017,9 @@ paths:
       x-hubtask-rest: generated
       x-hubtask-cli: "cmdb campaign show"
       summary: A certification campaign with every object asked
-      description: Its score and each object's verdict, who gave it and when. Needs READ on the hub.
+      description: >
+        Its score and each object's verdict, who gave it and when. Needs READ on the hub. Needs
+        Assets' option *Attestation* in use at the campaign's hub (`module.option_off`).
       responses:
         "200":
           description: The campaign
@@ -6034,7 +6040,9 @@ paths:
       x-hubtask-rest: generated
       x-hubtask-cli: "cmdb campaign close"
       summary: Stop a campaign taking answers
-      description: Its score stays as it stood. Needs WRITE_ITEMS on the hub.
+      description: >
+        Its score stays as it stood. Needs WRITE_ITEMS on the hub. Needs Assets' option
+        *Attestation* in use at the campaign's hub (`module.option_off`).
       parameters:
         - $ref: "#/components/parameters/IfMatch"
       responses:
@@ -6060,7 +6068,8 @@ paths:
       description: >
         Tells each owning person of a still pending object once per call, naming how many of their
         objects wait. Refused `cmdb.nobody_to_remind` when no pending object has an owning person,
-        and `cmdb.campaign_closed` on a closed campaign. Needs WRITE_ITEMS on the hub.
+        and `cmdb.campaign_closed` on a closed campaign. Needs WRITE_ITEMS on the hub. Needs Assets'
+        option *Attestation* in use at the campaign's hub (`module.option_off`).
       responses:
         "200":
           description: Reminded
@@ -6087,7 +6096,8 @@ paths:
       summary: Answer a campaign's question about an object
       description: >
         CONFIRMED moves the object's next review by the campaign's period; DISPUTED makes it fall due
-        today. The person asked answers with READ on the hub, anybody else with WRITE_ITEMS.
+        today. The person asked answers with READ on the hub, anybody else with WRITE_ITEMS. Needs
+        Assets' option *Attestation* in use at the campaign's hub (`module.option_off`).
       requestBody:
         required: true
         content:

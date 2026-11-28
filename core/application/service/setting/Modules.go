@@ -1029,7 +1029,7 @@ var objectFields = []struct {
 	{"goal_id", false, ""}, {"release_id", false, ""}, {"dashboard_id", false, ""}, {"baseline_id", false, ""},
 	{"sprint_id", true, ""}, {"approval_id", true, ""}, {"comment_id", false, module.Whiteboard},
 	{"connector_id", false, module.Assets}, {"run_id", false, module.Assets}, {"hold_id", false, module.Assets},
-	{"duplicate_id", false, module.Assets},
+	{"duplicate_id", false, module.Assets}, {"campaign_id", false, module.Assets},
 }
 
 // GateObjectKey is the key of Objects that resolves the field for an operation of the module: the
