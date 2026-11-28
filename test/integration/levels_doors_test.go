@@ -577,13 +577,15 @@ func TestTheLevelsQueryAnswersTheSameThroughRESTAndMCP(t *testing.T) {
 // a groups_cursor, and the second page asked with it through either door holds the same groups.
 func TestTheGroupsPageAlikeThroughRESTAndMCP(t *testing.T) {
 	ctx := context.Background()
-	seedMemberships(ctx, t)
-	collection := collectionFor(ctx, t, tenantB, authorB)
-	if err := write(ctx, t, tenantB, func(ctx context.Context) error {
+	// A workspace of its own: 402 entries in the shared tenants would push other tests' walks
+	// past their bounds.
+	tenant, owner, _, collection := levelsWorkspace(ctx, t)
+	author := owner.AccountID
+	if err := write(ctx, t, tenant, func(ctx context.Context) error {
 		for i := range view.MaxGroups + 1 {
 			parentID, childID := freshID(t), freshID(t)
-			parent := taskIn(tenantB, authorB, collection, parentID, freshName(t), fmt.Sprintf("a%03d", i))
-			child := taskIn(tenantB, authorB, collection, childID, freshName(t), "a0")
+			parent := taskIn(tenant, author, collection, parentID, freshName(t), fmt.Sprintf("a%03d", i))
+			child := taskIn(tenant, author, collection, childID, freshName(t), "a0")
 			child.ParentID, child.Path, child.Depth = parentID, parent.ChildPath(childID), 2
 			for _, item := range []domain.WorkItem{parent, child} {
 				if _, err := itemRepo().Insert(ctx, item); err != nil {
@@ -596,7 +598,6 @@ func TestTheGroupsPageAlikeThroughRESTAndMCP(t *testing.T) {
 		t.Fatalf("seeding: %v", err)
 	}
 	registry := levelsQueryCatalogueFor(ctx, t)
-	owner := levelWriter(tenantB, authorB)
 	scope := `{"container_id":"` + collection.String() + `"}`
 	first, rest, viaMCP := sameQuery(ctx, t, registry, owner, "first page",
 		`{"scope":`+scope+`,"group_by":{"field":"parent","limit_per_group":5}}`)
