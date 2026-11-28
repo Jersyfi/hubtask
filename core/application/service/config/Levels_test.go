@@ -260,3 +260,37 @@ func TestATemplatesHubPartCarriesALadderWithAnOwnLevel(t *testing.T) {
 		t.Errorf("the hub's ladder was not written: %v", f.world.inputs["SetContainerStructure"])
 	}
 }
+
+// Premise 116: a document that creates a level and names it in the ladder asks the structure
+// preview with that ladder, which refuses a level the workspace does not hold yet
+// (TestAStructurePreviewRefusesALevelTheWorkspaceDoesNotHoldYet); the plan carries the refusal and
+// no hash, so such a document is applied in two steps.
+func TestALadderNamingALevelTheSameDocumentCreatesIsRefusedInThePlan(t *testing.T) {
+	f := newFixture()
+	f.world.levels = systemLevelRows()
+	f.world.structure = map[string]any{"levels": []any{map[string]any{"type": "TASK", "name": nil, "done_name": nil}}}
+	f.world.structureRefusal = shared.ErrValidation.WithDetail("levels.unknown").
+		WithFields(shared.FieldError{Path: "/settings/ladder", Code: "levels.unknown", Params: map[string]string{"key": "story"}})
+	storyRung := map[string]any{"key": "story", "shape": "TASK", "name": nil, "done_name": nil, "children": []any{"task"},
+		"standalone": true, "nests": 0, "board": false}
+	taskRung := map[string]any{"key": "task", "shape": "TASK", "name": nil, "done_name": nil, "children": []any{},
+		"standalone": false, "nests": 0, "board": true}
+	desired := map[string]any{
+		"levels": map[string]any{"story": map[string]any{"shape": "TASK", "name": "Story", "icon": "flag", "position": 0,
+			"children": []any{"task"}, "standalone": true}},
+		"structure": map[string]any{"ladder": map[string]any{"value": []any{storyRung, taskRung}}},
+	}
+	plan := invoke(t, PlanConfig{f.desk}.Descriptor(), person, usecase.Input{"document": desired, "mode": "MERGE"})
+	asked := f.world.inputs["PreviewWorkspaceStructure"]
+	if len(asked) != 1 {
+		t.Fatalf("the preview was asked %v", asked)
+	}
+	ladder, _ := asked[0]["settings"].(map[string]any)["ladder"].([]any)
+	if len(ladder) != 2 || ladder[0].(map[string]any)["key"] != "story" {
+		t.Errorf("the preview was asked with the ladder %v, want the new level in it", ladder)
+	}
+	refusals, _ := plan["refusals"].([]usecase.Output)
+	if len(refusals) != 1 || refusals[0]["code"] != "levels.unknown" || plan["plan_hash"] != nil {
+		t.Errorf("the plan answers %v (hash %v), want levels.unknown and no hash", refusals, plan["plan_hash"])
+	}
+}

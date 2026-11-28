@@ -8,6 +8,7 @@ package integration
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"net/http"
 	"strconv"
 	"strings"
@@ -509,5 +510,32 @@ func TestMoveToHoldsTheTargetsNestingThroughARunOfThree(t *testing.T) {
 	}
 	if got := f.levelOf(ctx, t, f.epicA); got != "task" {
 		t.Errorf("the epic stands on %q, want the task", got)
+	}
+}
+
+// Premise 116 against PostgreSQL: the structure preview judges a ladder by the levels the
+// workspace holds, so a rung naming a level not yet created - one a configuration document creates
+// in the same plan - is refused levels.unknown before anything is read.
+func TestAStructurePreviewRefusesALevelTheWorkspaceDoesNotHoldYet(t *testing.T) {
+	ctx := context.Background()
+	tenant, author := seedOwnTenant(ctx, t)
+	if _, err := adminPool(ctx, t).Exec(ctx, `INSERT INTO membership (id, tenant_id, account_id, scope_type, role)
+		VALUES ($1, $2, $3, 'TENANT', 'OWNER')`, freshID(t).String(), tenant.String(), author.String()); err != nil {
+		t.Fatalf("seeding the owner: %v", err)
+	}
+	registry, _ := ladderChangeCatalogue(ctx, t, 0, 0)
+	ladder := []any{
+		map[string]any{"key": "story", "shape": "TASK", "children": []any{"task"}, "standalone": true},
+		map[string]any{"key": "task", "shape": "TASK", "children": []any{"work_package", "activity"}, "board": true},
+		map[string]any{"key": "work_package", "shape": "WORK_PACKAGE", "children": []any{"activity"}},
+		map[string]any{"key": "activity", "shape": "ACTIVITY", "children": []any{}},
+	}
+	actor := structureActor(tenant, author)
+	actor.Scopes = append(actor.Scopes, "workspace:manage")
+	_, err := registry.Invoke(ctx, work.PreviewWorkspaceStructureName, actor,
+		usecase.Input{"settings": map[string]any{"ladder": ladder}})
+	var refusal *shared.Error
+	if !errors.As(err, &refusal) || refusal.DetailCode != "levels.unknown" || refusal.Params["key"] != "story" {
+		t.Errorf("the preview of a ladder naming a level not yet created = %v, want levels.unknown for story", err)
 	}
 }
