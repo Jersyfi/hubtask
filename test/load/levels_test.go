@@ -107,7 +107,7 @@ func TestLevelsAtScale(t *testing.T) {
 	if err := seed(ctx, container, tenants, items); err != nil {
 		t.Fatalf("seeding: %v", err)
 	}
-	finding.Migrations, err = timeMigrations(ctx, container)
+	finding.Migrations, err = timeMigrations(ctx, container, levelsFrom, 0)
 	if err != nil {
 		t.Fatalf("migrating: %v", err)
 	}
@@ -196,9 +196,9 @@ func startDatabaseAt(ctx context.Context, version string) (*tcpostgres.PostgresC
 	return startDatabase(ctx)
 }
 
-// timeMigrations applies every migration after levelsFrom one at a time and answers each one's
-// duration.
-func timeMigrations(ctx context.Context, container *tcpostgres.PostgresContainer) ([]LevelsMigration, error) {
+// timeMigrations applies every migration after after, up to through (every one where through is 0),
+// one at a time and answers each one's duration.
+func timeMigrations(ctx context.Context, container *tcpostgres.PostgresContainer, after, through int) ([]LevelsMigration, error) {
 	dsn, err := container.ConnectionString(ctx, "sslmode=disable")
 	if err != nil {
 		return nil, err
@@ -210,7 +210,7 @@ func timeMigrations(ctx context.Context, container *tcpostgres.PostgresContainer
 	var versions []int
 	for _, file := range files {
 		version, err := strconv.Atoi(strings.SplitN(filepath.Base(file), "_", 2)[0])
-		if err == nil && version > levelsFrom {
+		if err == nil && version > after && (through == 0 || version <= through) {
 			versions = append(versions, version)
 		}
 	}
