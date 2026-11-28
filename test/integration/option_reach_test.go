@@ -102,3 +102,90 @@ func TestCountOptionReachCountsOnlyTheCallersOwnLevels(t *testing.T) {
 		t.Errorf("B, naming A's hub, counts %v, want nothing", got)
 	}
 }
+
+// entryTypeIn writes a TASK type of the workspace's own, or of the hub's with hub set, and
+// answers its key.
+func entryTypeIn(ctx context.Context, t *testing.T, tenant, hub shared.ID) string {
+	t.Helper()
+	id := freshID(t)
+	key := "ty_" + strings.ReplaceAll(id.String(), "-", "")[20:]
+	now := time.Now().UTC()
+	if err := write(ctx, t, tenant, func(ctx context.Context) error {
+		return postgres.NewEntryTypeRepository().Insert(ctx, work.EntryType{
+			ID: id, TenantID: tenant, HubID: hub, Key: key, Level: work.ItemTask, Name: "Change", Icon: "bug",
+			ColorToken: "red", Behaviours: work.EntryBehaviours{Completable: true}, CreatedAt: now, UpdatedAt: now, Version: 1,
+		})
+	}); err != nil {
+		t.Fatalf("writing the type %s: %v", key, err)
+	}
+	return key
+}
+
+// typedEntryIn writes a task of the type in the collection and answers its id.
+func typedEntryIn(ctx context.Context, t *testing.T, tenant, author, collection shared.ID, entryType string) shared.ID {
+	t.Helper()
+	id := freshID(t)
+	task := taskIn(tenant, author, collection, id, "Entry", "a0")
+	task.EntryType = entryType
+	if err := write(ctx, t, tenant, func(ctx context.Context) error {
+		_, err := itemRepo().Insert(ctx, task)
+		return err
+	}); err != nil {
+		t.Fatalf("writing an entry of %s: %v", entryType, err)
+	}
+	return id
+}
+
+func countTypesReach(ctx context.Context, t *testing.T, tenant, hub shared.ID) map[string]int {
+	t.Helper()
+	var counts map[string]int
+	if err := read(ctx, t, tenant, func(ctx context.Context) error {
+		var err error
+		counts, err = postgres.OptionReachRepository{}.CountOptionReach(ctx, module.TypesForms, hub, "")
+		return err
+	}); err != nil {
+		t.Fatalf("counting what types and forms hold: %v", err)
+	}
+	return counts
+}
+
+// CountOptionReach for Types and forms (UC-WRK-50 check 8), with its cross-tenant negative test
+// (gate SG-3): at the workspace every type of its own that is not archived and every entry of
+// such a type outside the trash; at a hub its own types and the entries in its collections of a
+// type in force there; B's types and entries never, and B, naming A's hub, counts nothing.
+func TestCountOptionReachCountsOnlyTheCallersOwnTypes(t *testing.T) {
+	ctx := context.Background()
+	seedContainerTenants(ctx, t)
+	tenant, author := seedOwnTenant(ctx, t)
+	admin := adminPool(ctx, t)
+
+	first, firstList := hubWithCollection(ctx, t, tenant, author)
+	second, secondList := hubWithCollection(ctx, t, tenant, author)
+	workspaceType := entryTypeIn(ctx, t, tenant, "")
+	hubType := entryTypeIn(ctx, t, tenant, first)
+	entryTypeIn(ctx, t, tenant, second)
+	archived := entryTypeIn(ctx, t, tenant, first)
+	if _, err := admin.Exec(ctx, `UPDATE entry_type SET archived_at = now() WHERE tenant_id = $1 AND key = $2`, tenant.String(), archived); err != nil {
+		t.Fatal(err)
+	}
+	typedEntryIn(ctx, t, tenant, author, firstList, workspaceType)
+	typedEntryIn(ctx, t, tenant, author, firstList, hubType)
+	typedEntryIn(ctx, t, tenant, author, firstList, "")
+	typedEntryIn(ctx, t, tenant, author, secondList, workspaceType)
+	trashed := typedEntryIn(ctx, t, tenant, author, firstList, hubType)
+	if _, err := admin.Exec(ctx, `UPDATE work_item SET deleted_at = now() WHERE id = $1`, trashed.String()); err != nil {
+		t.Fatal(err)
+	}
+	foreignHub, foreignList := hubWithCollection(ctx, t, tenantB, authorB)
+	typedEntryIn(ctx, t, tenantB, authorB, foreignList, entryTypeIn(ctx, t, tenantB, foreignHub))
+
+	if got, want := countTypesReach(ctx, t, tenant, ""), map[string]int{"types": 3, "entries": 3}; !maps.Equal(got, want) {
+		t.Errorf("the workspace counts %v, want %v", got, want)
+	}
+	if got, want := countTypesReach(ctx, t, tenant, first), map[string]int{"types": 1, "entries": 2}; !maps.Equal(got, want) {
+		t.Errorf("the hub counts %v, want %v", got, want)
+	}
+	if got, want := countTypesReach(ctx, t, tenantB, first), map[string]int{"types": 0, "entries": 0}; !maps.Equal(got, want) {
+		t.Errorf("B, naming A's hub, counts %v, want nothing", got)
+	}
+}

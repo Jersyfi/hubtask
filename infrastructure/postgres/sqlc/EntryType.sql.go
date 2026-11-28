@@ -11,6 +11,40 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+const countTypesFormsReach = `-- name: CountTypesFormsReach :one
+WITH own AS MATERIALIZED (
+  SELECT t.key, t.hub_id, t.archived_at FROM entry_type t
+  WHERE t.tenant_id = current_tenant_id() AND NOT t.system
+    AND ($1::uuid IS NULL OR t.hub_id IS NULL OR t.hub_id = $1::uuid)
+)
+SELECT
+  (SELECT count(*) FROM own o
+    WHERE o.archived_at IS NULL
+      AND ($1::uuid IS NULL OR o.hub_id = $1::uuid))::int AS types,
+  (SELECT count(*) FROM work_item wi
+    WHERE wi.tenant_id = current_tenant_id() AND wi.entry_type IN (SELECT o.key FROM own o)
+      AND wi.deleted_at IS NULL
+      AND ($1::uuid IS NULL OR wi.collection_id IN (
+        SELECT c.id FROM container c
+        WHERE c.tenant_id = current_tenant_id() AND c.parent_id = $1::uuid)))::int AS entries
+`
+
+type CountTypesFormsReachRow struct {
+	Types   int32
+	Entries int32
+}
+
+// What leaving Types and forms out hides at the workspace, or at one hub: the types of the place's
+// own that are not archived - at a hub, the hub's own - and the entries outside the trash of a type
+// of the workspace's own or, at a hub, the hub's, in the hub's collections. The entries are read by
+// wi_entry_type_idx over the plain column.
+func (q *Queries) CountTypesFormsReach(ctx context.Context, hubID pgtype.UUID) (CountTypesFormsReachRow, error) {
+	row := q.db.QueryRow(ctx, countTypesFormsReach, hubID)
+	var i CountTypesFormsReachRow
+	err := row.Scan(&i.Types, &i.Entries)
+	return i, err
+}
+
 const deleteEntryType = `-- name: DeleteEntryType :execrows
 DELETE FROM entry_type
 WHERE tenant_id = current_tenant_id() AND key = $1::text AND NOT system

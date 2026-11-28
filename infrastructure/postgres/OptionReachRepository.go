@@ -37,6 +37,12 @@ func (OptionReachRepository) CountOptionReach(
 			return nil, queryFailed("counting what own levels hold", err)
 		}
 		return map[string]int{"levels": int(row.Levels), "entries": int(row.Entries)}, nil
+	case module.TypesForms:
+		row, err := queries.CountTypesFormsReach(ctx, hub)
+		if err != nil {
+			return nil, queryFailed("counting what types and forms hold", err)
+		}
+		return map[string]int{"types": int(row.Types), "entries": int(row.Entries)}, nil
 	}
 	return map[string]int{}, nil
 }

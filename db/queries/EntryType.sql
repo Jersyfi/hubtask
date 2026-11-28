@@ -98,3 +98,24 @@ SELECT EXISTS (
   WHERE wi.tenant_id = current_tenant_id() AND wi.path LIKE sqlc.arg('path')::text || '%'
     AND t.hub_id = sqlc.arg('hub_id')::uuid
 )::boolean AS bound;
+
+-- name: CountTypesFormsReach :one
+-- What leaving Types and forms out hides at the workspace, or at one hub: the types of the place's
+-- own that are not archived - at a hub, the hub's own - and the entries outside the trash of a type
+-- of the workspace's own or, at a hub, the hub's, in the hub's collections. The entries are read by
+-- wi_entry_type_idx over the plain column.
+WITH own AS MATERIALIZED (
+  SELECT t.key, t.hub_id, t.archived_at FROM entry_type t
+  WHERE t.tenant_id = current_tenant_id() AND NOT t.system
+    AND (sqlc.narg('hub_id')::uuid IS NULL OR t.hub_id IS NULL OR t.hub_id = sqlc.narg('hub_id')::uuid)
+)
+SELECT
+  (SELECT count(*) FROM own o
+    WHERE o.archived_at IS NULL
+      AND (sqlc.narg('hub_id')::uuid IS NULL OR o.hub_id = sqlc.narg('hub_id')::uuid))::int AS types,
+  (SELECT count(*) FROM work_item wi
+    WHERE wi.tenant_id = current_tenant_id() AND wi.entry_type IN (SELECT o.key FROM own o)
+      AND wi.deleted_at IS NULL
+      AND (sqlc.narg('hub_id')::uuid IS NULL OR wi.collection_id IN (
+        SELECT c.id FROM container c
+        WHERE c.tenant_id = current_tenant_id() AND c.parent_id = sqlc.narg('hub_id')::uuid)))::int AS entries;
