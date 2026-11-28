@@ -17,9 +17,10 @@ import (
 )
 
 // answerReadable answers a query's parent leaves with the parents they name that the reader may
-// read, and its grouping by parent with the collections the reader reads, so that a parent in
-// another place matches, or heads a group, only where S1 would show its id (UC-WRK-48, choices 55,
-// 66 and 122). A door without the reading refuses the key rather than answering it unbounded.
+// read, and its ancestor leaves and grouping by parent or ancestor with the collections the reader
+// reads, so that a parent in another place matches, or heads a group, only where S1 would show its
+// id (UC-WRK-48, choices 55, 66, 122 and 123). A door without the reading refuses the key rather
+// than answering it unbounded.
 func (h QueryItems) answerReadable(ctx context.Context, actor appshared.ActorContext, spec view.Spec) (view.Spec, error) {
 	if view.NeedsOf(spec.Filter).Readable {
 		if !h.Parts.Reads() {
@@ -33,12 +34,12 @@ func (h QueryItems) answerReadable(ctx context.Context, actor appshared.ActorCon
 		answered := spec.Filter.AnswerReadable(permitted)
 		spec.Filter = &answered
 	}
-	if spec.GroupBy.Field.Name == view.FieldParent {
+	if spec.NeedsCollections() {
 		readable, err := h.readableCollections(ctx, actor)
 		if err != nil {
 			return view.Spec{}, err
 		}
-		spec.GroupBy.Readable = readable
+		spec = spec.AnswerCollections(readable)
 	}
 	return spec, nil
 }

@@ -23,6 +23,9 @@ type Asked struct {
 	// entry as S1 asks it: a part matches its parent in another place only then (UC-WRK-48).
 	// Nil on a parent leaf is no answer; empty reads none.
 	Readable []shared.ID
+	// Collections are the collections the reader reads: an ancestor leaf follows a part to its
+	// parent in another place only in one of them. Nil reads none.
+	Collections []shared.ID
 }
 
 // LevelRef is a level as a statement compares it: an entry stands on it when its shape is Shape
@@ -60,12 +63,16 @@ type Needs struct {
 	Levels bool
 	// Readable is whether a parent leaf needs the parents the reader may read.
 	Readable bool
+	// Collections is whether an ancestor leaf needs the collections the reader reads.
+	Collections bool
 	// Groups are the group placeholders the tree names, each once.
 	Groups []Placeholder
 }
 
 // Any reports whether the tree needs anything.
-func (n Needs) Any() bool { return n.Time || n.Critical || n.Levels || n.Readable || len(n.Groups) > 0 }
+func (n Needs) Any() bool {
+	return n.Time || n.Critical || n.Levels || n.Readable || n.Collections || len(n.Groups) > 0
+}
 
 // NeedsOf walks a tree, resolved or not, for what it asks.
 func NeedsOf(node *Node) Needs {
@@ -92,6 +99,9 @@ func NeedsOf(node *Node) Needs {
 		case FieldParent:
 			needs.Readable = true
 		}
+		if _, ancestor := AncestorField(n.Field.Name); ancestor {
+			needs.Levels, needs.Collections = true, true
+		}
 		for _, value := range n.Values {
 			kind := value.Placeholder.Kind
 			if (kind == PlaceholderMyGroups || kind == PlaceholderGroup) && !seen[value.Placeholder.GroupKey()] {
@@ -115,12 +125,54 @@ func (n Node) Answer(asked Asked) Node {
 		}
 		return answered
 	}
-	switch n.Field.Name {
-	case FieldTimeLogged, FieldCritical, FieldLevel:
+	_, ancestor := AncestorField(n.Field.Name)
+	switch {
+	case n.Field.Name == FieldTimeLogged, n.Field.Name == FieldCritical, n.Field.Name == FieldLevel, ancestor:
 		answer := asked
 		n.Asked = &answer
 	}
 	return n
+}
+
+// answerCollections fills every ancestor leaf with the collections the reader reads, keeping what
+// the leaf was answered before.
+func (n Node) answerCollections(readable []shared.ID) Node {
+	if !n.IsLeaf() {
+		answered := Node{Op: n.Op, Nodes: make([]Node, 0, len(n.Nodes))}
+		for _, child := range n.Nodes {
+			answered.Nodes = append(answered.Nodes, child.answerCollections(readable))
+		}
+		return answered
+	}
+	if _, ancestor := AncestorField(n.Field.Name); ancestor {
+		answer := Asked{}
+		if n.Asked != nil {
+			answer = *n.Asked
+		}
+		answer.Collections = append([]shared.ID{}, readable...)
+		n.Asked = &answer
+	}
+	return n
+}
+
+// NeedsCollections reports whether the query follows a part to its parent in another place: an
+// ancestor leaf, or a grouping by parent or by ancestor.
+func (s Spec) NeedsCollections() bool {
+	_, ancestor := AncestorField(s.GroupBy.Field.Name)
+	return NeedsOf(s.Filter).Collections || ancestor || s.GroupBy.Field.Name == FieldParent
+}
+
+// AnswerCollections fills every ancestor leaf and a grouping by parent or by ancestor with the
+// collections the reader reads.
+func (s Spec) AnswerCollections(readable []shared.ID) Spec {
+	if NeedsOf(s.Filter).Collections {
+		answered := s.Filter.answerCollections(readable)
+		s.Filter = &answered
+	}
+	if _, ancestor := AncestorField(s.GroupBy.Field.Name); ancestor || s.GroupBy.Field.Name == FieldParent {
+		s.GroupBy.Readable = append([]shared.ID{}, readable...)
+	}
+	return s
 }
 
 // ParentsNamed are the parents the tree's parent leaves name, each once.
@@ -175,7 +227,8 @@ func (n Node) CriticalWanted() bool {
 
 // NeedsLevels reports whether the query names a level, as a leaf or as its grouping.
 func (s Spec) NeedsLevels() bool {
-	return NeedsOf(s.Filter).Levels || s.GroupBy.Field.Name == FieldLevel
+	_, ancestor := AncestorField(s.GroupBy.Field.Name)
+	return NeedsOf(s.Filter).Levels || s.GroupBy.Field.Name == FieldLevel || ancestor
 }
 
 // AnswerLevels fills every level leaf of the filter with all the workspace's levels and a grouping
@@ -187,6 +240,12 @@ func (s Spec) AnswerLevels(all, grouped []LevelRef) Spec {
 	}
 	if s.GroupBy.Field.Name == FieldLevel {
 		s.GroupBy.Levels = grouped
+	}
+	if key, ancestor := AncestorField(s.GroupBy.Field.Name); ancestor {
+		s.GroupBy.Levels = nil
+		if ref, found := (Asked{Levels: all}).Level(key); found {
+			s.GroupBy.Levels = []LevelRef{ref}
+		}
 	}
 	return s
 }

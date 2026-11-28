@@ -216,6 +216,37 @@ func CustomField(name string) (string, bool) {
 	return key, true
 }
 
+// AncestorPrefix names the family of fields that compare an entry's nearest ancestor on one level
+// (data.md §8.1): `ancestor.<key>`, the key a level's.
+const AncestorPrefix = "ancestor."
+
+// AncestorField reports whether the name belongs to the family, and answers with the level key:
+// `[a-z][a-z0-9_]{0,49}`, recognised by shape and bound, never spliced.
+func AncestorField(name string) (string, bool) {
+	key, found := strings.CutPrefix(name, AncestorPrefix)
+	if !found || key == "" || len(key) > MaxCustomFieldKeyLength {
+		return "", false
+	}
+	for i, r := range key {
+		switch {
+		case r >= 'a' && r <= 'z':
+		case i > 0 && (r >= '0' && r <= '9' || r == '_'):
+		default:
+			return "", false
+		}
+	}
+	return key, true
+}
+
+// ancestorFieldEntry is the synthetic field one `ancestor.<key>` name resolves to: the nearest
+// ancestor's id, absent where the entry has no ancestor on that level.
+func ancestorFieldEntry(name string) Field {
+	return Field{
+		Name: name, Kind: KindID, Operators: []Operator{OpEq, OpIn, OpIsNull}, Nullable: true,
+		Groupable: true,
+	}
+}
+
 // customFieldEntry is the synthetic field one `custom_fields.<key>` name resolves to.
 func customFieldEntry(name string) Field {
 	return Field{
@@ -486,6 +517,9 @@ func field(name, path string) (Field, error) {
 		// that matches nothing, which is the honest result rather than a refusal.
 		_ = key
 		return customFieldEntry(name), nil
+	}
+	if _, isAncestor := AncestorField(name); isAncestor {
+		return ancestorFieldEntry(name), nil
 	}
 	found, known := FieldByName(name)
 	if !known {

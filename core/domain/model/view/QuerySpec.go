@@ -96,13 +96,15 @@ type GroupBy struct {
 	// pages for the rest, which is why this is per group rather than per query.
 	LimitPerGroup int
 	// Levels are the levels a grouping by level shows, in rank order, answered by the use case
-	// (Spec.AnswerLevels); empty for every other field.
+	// (Spec.AnswerLevels); for a grouping by ancestor the one level of its key (Ancestor); empty
+	// for every other field.
 	Levels []LevelRef
 	// Cursor continues the groups of a paged grouping after the last one answered (Paged);
 	// opaque here, signed and read by the adapter.
 	Cursor string
 	// Readable are the collections the reader reads, answered by the use case for a grouping by
-	// parent: a parent in another place outside them is no head (GroupUnavailable). Nil reads none.
+	// parent or by ancestor: a part follows its parent in another place only into one of them, and
+	// otherwise stands in GroupUnavailable. Nil reads none.
 	Readable []shared.ID
 }
 
@@ -113,7 +115,19 @@ const GroupUnavailable = "UNAVAILABLE"
 // Paged reports whether the groups themselves come in pages of at most MaxGroups: a grouping
 // whose groups are data without a bound, one per parent (data.md §8.3). A grouping by level keeps
 // its branch per level and no page.
-func (g GroupBy) Paged() bool { return g.Field.Name == FieldParentID || g.Field.Name == FieldParent }
+func (g GroupBy) Paged() bool {
+	_, ancestor := AncestorField(g.Field.Name)
+	return g.Field.Name == FieldParentID || g.Field.Name == FieldParent || ancestor
+}
+
+// Ancestor is the level a grouping by ancestor groups on, answered by the use case; a key no level
+// has is none, and every entry then stands without an ancestor on it.
+func (g GroupBy) Ancestor() (LevelRef, bool) {
+	if _, ancestor := AncestorField(g.Field.Name); !ancestor || len(g.Levels) != 1 {
+		return LevelRef{}, false
+	}
+	return g.Levels[0], true
+}
 
 // IsZero reports whether the query is ungrouped.
 func (g GroupBy) IsZero() bool { return g.Field.Name == "" }

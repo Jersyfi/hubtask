@@ -91,6 +91,13 @@ func FuzzCompile(f *testing.F) {
 		`{"field":"custom_fields.release_tags","op":"CONTAINS_ALL","value":["a","b"]}`,
 		`{"field":"custom_fields.colours","op":"STARTS_WITH","value":"%_\\"}`,
 		`{"field":"custom_fields.tags","op":"CONTAINS_ALL","value":["x"]}`,
+		// The ancestor family (data.md §8.1): the key is a value, bound and never in the text.
+		`{"field":"ancestor.story","op":"EQ","value":"0192f000-0000-7000-8000-00000000000f"}`,
+		`{"field":"ancestor.story","op":"IN","value":["0192f000-0000-7000-8000-00000000000f"]}`,
+		`{"field":"ancestor.story","op":"IS_NULL"}`,
+		`{"field":"ancestor.no_level_has_it","op":"IS_NULL"}`,
+		`{"field":"ancestor.x'; DROP TABLE work_item; --","op":"IS_NULL"}`,
+		`{"op":"OR","nodes":[{"field":"ancestor.story","op":"IS_NULL"},{"field":"level","op":"EQ","value":"story"}]}`,
 		`not json at all`,
 		`{}`,
 		`[]`,
@@ -124,7 +131,7 @@ func FuzzCompile(f *testing.F) {
 			return
 		}
 		// The use case answers every level leaf with the workspace's levels (Spec.AnswerLevels).
-		node = shaped.AnswerLevels(fuzzLevels, fuzzLevels).Filter
+		node = shaped.AnswerLevels(fuzzLevels, fuzzLevels).AnswerCollections([]shared.ID{collection}).Filter
 		search := searchFor(node, sort)
 
 		statement, err := Rows(search, Boundary{}, 51)
@@ -180,6 +187,19 @@ func FuzzCompile(f *testing.F) {
 		}
 		assertParameters(t, acrossGroups)
 		assertAlphabet(t, acrossGroups, document)
+		byAncestor, err := view.ParseGroupBy(map[string]any{"field": "ancestor.story"}, "/group_by")
+		if err != nil {
+			t.Fatalf("a grouping by ancestor does not parse: %v", err)
+		}
+		ancestorSpec := view.Spec{Filter: node, Sort: sort, GroupBy: byAncestor}.
+			AnswerLevels(fuzzLevels, fuzzLevels).AnswerCollections([]shared.ID{search.Anchor.CollectionID})
+		ancestorGroups, err := PagedGroups(repository.ItemSearch{Anchor: search.Anchor, Spec: ancestorSpec},
+			search.Anchor.CollectionID, 51)
+		if err != nil {
+			t.Fatalf("a grouping by ancestor did not compile: %v", err)
+		}
+		assertParameters(t, ancestorGroups)
+		assertAlphabet(t, ancestorGroups, document)
 
 		// The same filter under an aggregation (S-11): a count per status and week, a lead time
 		// per Sunday week, and across a set of collections.

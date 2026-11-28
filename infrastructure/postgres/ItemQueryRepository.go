@@ -104,7 +104,7 @@ func (r ItemRepository) groups(
 	}
 
 	paged := search.Spec.GroupBy.Paged()
-	items, positions, err := readPositioned(ctx, tx, statement, paged)
+	items, positions, keys, err := readPositioned(ctx, tx, statement, paged)
 	if err != nil {
 		return repository.ItemQueryResult{}, err
 	}
@@ -119,8 +119,12 @@ func (r ItemRepository) groups(
 	for index, item := range items {
 		key, present := groupKeyOf(search.Spec.GroupBy.Field, item)
 		absent := !present
-		if paged && positions[index] == view.MaxGroups+2 && search.Spec.GroupBy.Field.Name == view.FieldParent {
-			key, absent = view.GroupUnavailable, false
+		if paged {
+			// A paged grouping's key is the statement's (group_key): an ancestor is not on the row.
+			key, absent = keys[index], keys[index] == ""
+			if absent && positions[index] == view.MaxGroups+2 && search.Spec.GroupBy.Field.Name != view.FieldParentID {
+				key, absent = view.GroupUnavailable, false
+			}
 		}
 
 		last := len(result.Groups) - 1
@@ -327,27 +331,31 @@ func scanGroupKey(rows pgx.Rows, count *int64) (string, error) {
 // the mapping is the same itemFrom every other read in this adapter uses. A column added to one
 // and not the other fails on the first row rather than producing a wrong answer.
 func readItems(ctx context.Context, tx pgx.Tx, statement query.Statement) ([]work.WorkItem, error) {
-	items, _, err := readPositioned(ctx, tx, statement, false)
+	items, _, _, err := readPositioned(ctx, tx, statement, false)
 	return items, err
 }
 
-// readPositioned is readItems that, where positioned, also reads each row's group_position: the
-// one column a paged grouping answers beyond the entry's own.
+// readPositioned is readItems that, where positioned, also reads each row's group_position and
+// group_key: the two columns a paged grouping answers beyond the entry's own.
 func readPositioned(
 	ctx context.Context, tx pgx.Tx, statement query.Statement, positioned bool,
-) ([]work.WorkItem, []int64, error) {
+) ([]work.WorkItem, []int64, []string, error) {
 	rows, err := tx.Query(ctx, statement.SQL, statement.Args...)
 	if err != nil {
-		return nil, nil, queryFailed("running the item query", err)
+		return nil, nil, nil, queryFailed("running the item query", err)
 	}
 	defer rows.Close()
 
 	items := make([]work.WorkItem, 0, 64)
-	var positions []int64
+	var (
+		positions []int64
+		keys      []string
+	)
 	for rows.Next() {
 		var (
 			row      sqlc.FindWorkItemRow
 			position int64
+			key      *string
 		)
 		destinations := []any{
 			&row.ID, &row.TenantID, &row.CollectionID, &row.Type, &row.ParentID, &row.Path,
@@ -364,22 +372,27 @@ func readPositioned(
 			&row.Number, &row.EntryType, &row.Status, &row.Level, &row.PartOfID,
 		}
 		if positioned {
-			destinations = append(destinations, &position)
+			destinations = append(destinations, &position, &key)
 		}
 		if err := rows.Scan(destinations...); err != nil {
-			return nil, nil, queryFailed("reading a queried item", err)
+			return nil, nil, nil, queryFailed("reading a queried item", err)
 		}
 		item, err := itemFrom(row)
 		if err != nil {
-			return nil, nil, err
+			return nil, nil, nil, err
 		}
 		items = append(items, item)
 		positions = append(positions, position)
+		if key != nil {
+			keys = append(keys, *key)
+		} else {
+			keys = append(keys, "")
+		}
 	}
 	if err := rows.Err(); err != nil {
-		return nil, nil, queryFailed("running the item query", err)
+		return nil, nil, nil, queryFailed("running the item query", err)
 	}
-	return items, positions, nil
+	return items, positions, keys, nil
 }
 
 // boundary decodes the cursor the caller is continuing from.

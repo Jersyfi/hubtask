@@ -179,9 +179,9 @@ func TestAGroupingByTheParentAcrossPlacesKeepsAnUnreadableParentOut(t *testing.T
 		`::uuid[]) AND h.id IN (SELECT wi.part_of_id FROM work_item wi WHERE `,
 		` AND wi.parent_id IS NULL AND wi.part_of_id IS NOT NULL)))`,
 		` AND (wi.parent_id = k.g OR (wi.parent_id IS NULL AND wi.part_of_id = k.g)) ORDER BY `,
-		` AND wi.parent_id IS NULL AND wi.part_of_id IS NOT NULL AND NOT EXISTS (SELECT 1 FROM work_item p WHERE p.tenant_id = current_tenant_id() AND p.id = wi.part_of_id AND p.collection_id = ANY($`,
+		` AND (wi.parent_id IS NULL AND wi.part_of_id IS NOT NULL AND NOT EXISTS (SELECT 1 FROM work_item p WHERE p.tenant_id = current_tenant_id() AND p.id = wi.part_of_id AND p.collection_id = ANY($`,
 		` AND wi.parent_id IS NULL AND wi.part_of_id IS NULL AND (SELECT count(*) FROM k) <= $`,
-		`, group_position FROM (SELECT `,
+		`, group_position, group_key FROM (SELECT `,
 	} {
 		if !strings.Contains(statement.SQL, want) {
 			t.Errorf("compiled to\n  %s\nand should contain\n  %s", statement.SQL, want)

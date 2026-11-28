@@ -504,7 +504,9 @@ func (h QueryItems) invoke(
 	if err != nil {
 		return nil, err
 	}
-	result = sharedParents(result, heads)
+	if spec.GroupBy.Field.Name == view.FieldParent {
+		result = sharedParents(result, heads)
+	}
 	out := queryOutput(result, spec, carried, marks)
 	if groups, grouped := out["groups"].([]usecase.Output); grouped && spec.GroupBy.Paged() {
 		for _, group := range groups {
@@ -532,7 +534,7 @@ func (h QueryItems) headsOf(
 	}
 	ids := make([]shared.ID, 0, len(result.Groups))
 	for _, group := range result.Groups {
-		if group.Key == view.GroupUnavailable {
+		if group.Key == view.GroupUnavailable && spec.GroupBy.Field.Name == view.FieldParent {
 			for _, item := range group.Items {
 				ids = append(ids, item.PartOf)
 			}

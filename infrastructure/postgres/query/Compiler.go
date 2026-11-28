@@ -200,40 +200,49 @@ func (b *builder) sortAliases(sort []view.SortTerm) {
 
 // PagedGroups compiles a grouping whose groups come in pages (view.GroupBy.Paged): at most
 // view.MaxGroups groups after the head after names, each with its first probe rows, and the
-// entries without a parent once, on the page that holds the last group (data.md §8.3).
+// entries without a parent - or without an ancestor on the level - once, on the page that holds
+// the last group (data.md §8.3).
 //
 // The groups come in their head's position - its collection, then its manual order - which is the
 // order a parent stands in its own list; a head is read once, by its key. One more group than the
 // page holds is read so that the caller knows another page follows; its rows are dropped there.
+// Each row carries its group's key (group_key), null outside the keyed groups.
 func PagedGroups(search repository.ItemSearch, after shared.ID, probe int) (Statement, error) {
 	groupField := search.Spec.GroupBy.Field
-	if groupField.Name != view.FieldParentID && groupField.Name != view.FieldParent {
+	_, byAncestor := view.AncestorField(groupField.Name)
+	if groupField.Name != view.FieldParentID && groupField.Name != view.FieldParent && !byAncestor {
 		return Statement{}, errFieldNotCompilable(groupField)
 	}
 	// Grouped by the parent across places, a parent in another place heads a group only in a
-	// collection the reader reads; its parts outside them stand in the unavailable group.
+	// collection the reader reads; its parts outside them stand in the unavailable group. Grouped
+	// by ancestor, a part follows its parent there only, as well.
 	across := groupField.Name == view.FieldParent
+	readable := search.Spec.GroupBy.Readable
+	ref, known := search.Spec.GroupBy.Ancestor()
 
 	b := newBuilder(search)
-	readable := func() {
-		b.param(identifiers(search.Spec.GroupBy.Readable))
-		b.write(`::uuid[])`)
-	}
 	headPosition := `h.collection_id, h.order_key COLLATE "C", h.id`
 	b.write(`WITH k AS MATERIALIZED (SELECT h.id AS g, row_number() OVER (ORDER BY `, headPosition,
 		`) AS pos FROM work_item h WHERE h.tenant_id = current_tenant_id() AND `)
-	if across {
-		b.write(`(`)
-	}
-	b.write(`h.id IN (SELECT wi.parent_id FROM work_item wi WHERE `)
-	b.predicates(search)
-	b.write(` AND wi.parent_id IS NOT NULL)`)
-	if across {
-		b.write(` OR (h.collection_id = ANY(`)
-		readable()
-		b.write(` AND h.id IN (SELECT wi.part_of_id FROM work_item wi WHERE `)
+	switch {
+	case byAncestor:
+		b.write(`h.id IN (SELECT `)
+		b.ancestorKey(ref, known, readable)
+		b.write(` FROM work_item wi WHERE `)
+		b.predicates(search)
+		b.write(`)`)
+	case across:
+		b.write(`(h.id IN (SELECT wi.parent_id FROM work_item wi WHERE `)
+		b.predicates(search)
+		b.write(` AND wi.parent_id IS NOT NULL) OR (h.collection_id = ANY(`)
+		b.param(identifiers(readable))
+		b.write(`::uuid[]) AND h.id IN (SELECT wi.part_of_id FROM work_item wi WHERE `)
 		b.predicates(search)
 		b.write(` AND wi.parent_id IS NULL AND wi.part_of_id IS NOT NULL)))`)
+	default:
+		b.write(`h.id IN (SELECT wi.parent_id FROM work_item wi WHERE `)
+		b.predicates(search)
+		b.write(` AND wi.parent_id IS NOT NULL)`)
 	}
 	if !after.IsZero() {
 		b.write(` AND (`, headPosition, `) > (SELECT c.collection_id, c.order_key COLLATE "C", c.id `,
@@ -243,38 +252,51 @@ func PagedGroups(search repository.ItemSearch, after shared.ID, probe int) (Stat
 	}
 	b.write(` ORDER BY `, headPosition, ` LIMIT `)
 	b.param(int64(view.MaxGroups + 1))
-	b.write(`) SELECT `, groupedColumns, `, group_position FROM (SELECT `, itemColumns)
+	b.write(`) SELECT `, groupedColumns, `, group_position, group_key FROM (SELECT `, itemColumns)
 	b.sortAliases(search.Spec.Sort)
-	b.write(`, c.pos AS group_position FROM (SELECT x.id, k.pos FROM k CROSS JOIN LATERAL `,
-		`(SELECT wi.id FROM work_item wi WHERE `)
+	b.write(`, c.pos AS group_position, c.g::text AS group_key FROM (SELECT x.id, k.pos, k.g FROM k `,
+		`CROSS JOIN LATERAL (SELECT wi.id FROM work_item wi WHERE `)
 	b.predicates(search)
-	if across {
+	switch {
+	case byAncestor:
+		b.write(` AND (`)
+		b.ancestorKey(ref, known, readable)
+		b.write(`) = k.g`)
+	case across:
 		b.write(` AND (wi.parent_id = k.g OR (wi.parent_id IS NULL AND wi.part_of_id = k.g))`)
-	} else {
+	default:
 		b.write(` AND wi.parent_id = k.g`)
 	}
 	b.groupPage(search, probe)
 	b.write(`) x UNION ALL `)
-	without, withoutPosition := ` AND wi.parent_id IS NULL`, 2
-	if across {
+	withoutPosition := 2
+	if across || byAncestor {
 		b.write(`SELECT u.id, `)
 		b.param(int64(view.MaxGroups + 2))
-		b.write(`::bigint FROM (SELECT wi.id FROM work_item wi WHERE `)
+		b.write(`::bigint, NULL::uuid FROM (SELECT wi.id FROM work_item wi WHERE `)
 		b.predicates(search)
-		b.write(` AND wi.parent_id IS NULL AND wi.part_of_id IS NOT NULL AND NOT EXISTS (SELECT 1 FROM `,
-			`work_item p WHERE p.tenant_id = current_tenant_id() AND p.id = wi.part_of_id AND p.collection_id = ANY(`)
-		readable()
-		b.write(`) AND (SELECT count(*) FROM k) <= `)
+		b.write(` AND `)
+		b.unavailable(readable)
+		b.write(` AND (SELECT count(*) FROM k) <= `)
 		b.param(int64(view.MaxGroups))
 		b.groupPage(search, probe)
 		b.write(`) u UNION ALL `)
-		without, withoutPosition = ` AND wi.parent_id IS NULL AND wi.part_of_id IS NULL`, 3
+		withoutPosition = 3
 	}
 	b.write(`SELECT y.id, `)
 	b.param(int64(view.MaxGroups + withoutPosition))
-	b.write(`::bigint FROM (SELECT wi.id FROM work_item wi WHERE `)
+	b.write(`::bigint, NULL::uuid FROM (SELECT wi.id FROM work_item wi WHERE `)
 	b.predicates(search)
-	b.write(without, ` AND (SELECT count(*) FROM k) <= `)
+	b.write(` AND `)
+	switch {
+	case byAncestor:
+		b.withoutAncestor(ref, known, readable)
+	case across:
+		b.write(`wi.parent_id IS NULL AND wi.part_of_id IS NULL`)
+	default:
+		b.write(`wi.parent_id IS NULL`)
+	}
+	b.write(` AND (SELECT count(*) FROM k) <= `)
 	b.param(int64(view.MaxGroups))
 	b.groupPage(search, probe)
 	b.write(`) y) c JOIN work_item wi ON wi.tenant_id = current_tenant_id() AND wi.id = c.id`,
@@ -1007,6 +1029,10 @@ func (b *builder) combination(node view.Node) {
 // leaf writes one comparison. The fields with no column of their own are answered first, then the
 // ordinary ones by operator.
 func (b *builder) leaf(node view.Node) {
+	if _, ancestor := view.AncestorField(node.Field.Name); ancestor {
+		b.ancestor(node)
+		return
+	}
 	switch node.Field.Name {
 	case view.FieldLabels:
 		b.labels(node)
