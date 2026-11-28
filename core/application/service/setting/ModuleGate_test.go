@@ -236,6 +236,7 @@ var optionRows = map[module.OptionRef][]string{
 		"ListSlaPolicies", "DefineSlaPolicy", "DeleteSlaPolicy", "CopySlaPolicyHere", "ReadEntrySla", "ReportSla",
 		"ReadMyDeadlinesKept",
 	},
+	module.ReplyTemplates: {"ListReplyTemplates", "DefineReplyTemplate", "DeleteReplyTemplate", "RenderReplyTemplate"},
 	module.Sprints: {
 		"CreateSprint", "UpdateSprint", "ListSprints", "ReadSprint", "ListMyRunningSprints", "DeleteSprint",
 		"AddSprintEntries", "RemoveSprintEntries", "StartSprint", "CloseSprint", "ReadSprintBacklog", "ReadVelocity",

@@ -4735,6 +4735,7 @@
   "app.products.planning.baselines": "Baselines and tolerances",
   "app.products.whiteboard.comments": "Comments",
   "app.products.service_desk.promises": "Promises",
+  "app.products.service_desk.reply_templates": "Reply templates",
   "app.modules.name_insight": "Insight",
   "app.modules.hint_insight": "Dashboards, digests and figures over saved views.",
   "app.instance.setting.module.insight": "Insight",

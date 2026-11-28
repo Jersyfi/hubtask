@@ -7027,7 +7027,7 @@
         "x-hubtask-rest": "generated",
         "x-hubtask-cli": "reply ls",
         "summary": "The workspace's canned replies",
-        "description": "Every canned reply of the workspace, by key: its name and its text with the placeholders an entry fills. Needs READ at the workspace and the service desk switched on.\n",
+        "description": "Every canned reply of the workspace, by key: its name and its text with the placeholders an entry fills. Needs READ at the workspace and the service desk switched on. Needs the service desk's option *Reply templates* allowed at the workspace (`module.option_off`).\n",
         "responses": {
           "200": {
             "description": "The templates",
@@ -7068,7 +7068,7 @@
         },
         "x-hubtask-cli": "reply define",
         "summary": "Add or replace a canned reply",
-        "description": "Creates the canned reply under the key, or replaces the one there. Its text may name the placeholders `{{entry.title}}`, `{{entry.id}}`, `{{requester.name}}` and `{{agent.name}}`; any other is refused with `reply_templates.variable_unknown`. Needs STRUCTURE at the workspace.\n",
+        "description": "Creates the canned reply under the key, or replaces the one there. Its text may name the placeholders `{{entry.title}}`, `{{entry.id}}`, `{{requester.name}}` and `{{agent.name}}`; any other is refused with `reply_templates.variable_unknown`. Needs STRUCTURE at the workspace. Needs the service desk's option *Reply templates* allowed at the workspace (`module.option_off`).\n",
         "parameters": [
           {
             "$ref": "#/components/parameters/IfMatch"
@@ -7111,7 +7111,7 @@
         },
         "x-hubtask-cli": "reply rm",
         "summary": "Delete a canned reply",
-        "description": "Deletes the canned reply; replies already sent with it stay as they were written. Needs STRUCTURE at the workspace.\n",
+        "description": "Deletes the canned reply; replies already sent with it stay as they were written. Needs STRUCTURE at the workspace. Needs the service desk's option *Reply templates* allowed at the workspace (`module.option_off`).\n",
         "responses": {
           "204": {
             "description": "Deleted"
@@ -7148,7 +7148,7 @@
         },
         "x-hubtask-cli": "reply render",
         "summary": "A canned reply filled for an entry",
-        "description": "The canned reply's text with the entry's title and identifier, the name of who raised it and of who asks in its placeholders; a value nobody has is left empty. Sends nothing - the text becomes a comment once it is added. Needs READ on the entry.\n",
+        "description": "The canned reply's text with the entry's title and identifier, the name of who raised it and of who asks in its placeholders; a value nobody has is left empty. Sends nothing - the text becomes a comment once it is added. Needs READ on the entry. Needs the service desk's option *Reply templates* in use at the entry's hub (`module.option_off`).\n",
         "responses": {
           "200": {
             "description": "The filled text",

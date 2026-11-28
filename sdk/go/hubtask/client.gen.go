@@ -41868,7 +41868,7 @@ type ClientInterface interface {
 
 	// RenderReplyTemplate A canned reply filled for an entry
 	//
-	// The canned reply's text with the entry's title and identifier, the name of who raised it and of who asks in its placeholders; a value nobody has is left empty. Sends nothing - the text becomes a comment once it is added. Needs READ on the entry.
+	// The canned reply's text with the entry's title and identifier, the name of who raised it and of who asks in its placeholders; a value nobody has is left empty. Sends nothing - the text becomes a comment once it is added. Needs READ on the entry. Needs the service desk's option *Reply templates* in use at the entry's hub (`module.option_off`).
 	//
 	// Corresponds with GET /items/{itemId}/reply-templates/{templateKey} (the `RenderReplyTemplate` operationId).
 	RenderReplyTemplate(ctx context.Context, itemId ItemId, templateKey string, reqEditors ...RequestEditorFn) (*http.Response, error)
@@ -44766,21 +44766,21 @@ type ClientInterface interface {
 
 	// ListReplyTemplates The workspace's canned replies
 	//
-	// Every canned reply of the workspace, by key: its name and its text with the placeholders an entry fills. Needs READ at the workspace and the service desk switched on.
+	// Every canned reply of the workspace, by key: its name and its text with the placeholders an entry fills. Needs READ at the workspace and the service desk switched on. Needs the service desk's option *Reply templates* allowed at the workspace (`module.option_off`).
 	//
 	// Corresponds with GET /reply-templates (the `ListReplyTemplates` operationId).
 	ListReplyTemplates(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// DeleteReplyTemplate Delete a canned reply
 	//
-	// Deletes the canned reply; replies already sent with it stay as they were written. Needs STRUCTURE at the workspace.
+	// Deletes the canned reply; replies already sent with it stay as they were written. Needs STRUCTURE at the workspace. Needs the service desk's option *Reply templates* allowed at the workspace (`module.option_off`).
 	//
 	// Corresponds with DELETE /reply-templates/{templateKey} (the `DeleteReplyTemplate` operationId).
 	DeleteReplyTemplate(ctx context.Context, templateKey string, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// DefineReplyTemplateWithBody Add or replace a canned reply
 	//
-	// Creates the canned reply under the key, or replaces the one there. Its text may name the placeholders `{{entry.title}}`, `{{entry.id}}`, `{{requester.name}}` and `{{agent.name}}`; any other is refused with `reply_templates.variable_unknown`. Needs STRUCTURE at the workspace.
+	// Creates the canned reply under the key, or replaces the one there. Its text may name the placeholders `{{entry.title}}`, `{{entry.id}}`, `{{requester.name}}` and `{{agent.name}}`; any other is refused with `reply_templates.variable_unknown`. Needs STRUCTURE at the workspace. Needs the service desk's option *Reply templates* allowed at the workspace (`module.option_off`).
 	//
 	// Takes any type of body and a specified content type.
 	//
@@ -44789,7 +44789,7 @@ type ClientInterface interface {
 
 	// DefineReplyTemplate Add or replace a canned reply
 	//
-	// Creates the canned reply under the key, or replaces the one there. Its text may name the placeholders `{{entry.title}}`, `{{entry.id}}`, `{{requester.name}}` and `{{agent.name}}`; any other is refused with `reply_templates.variable_unknown`. Needs STRUCTURE at the workspace.
+	// Creates the canned reply under the key, or replaces the one there. Its text may name the placeholders `{{entry.title}}`, `{{entry.id}}`, `{{requester.name}}` and `{{agent.name}}`; any other is refused with `reply_templates.variable_unknown`. Needs STRUCTURE at the workspace. Needs the service desk's option *Reply templates* allowed at the workspace (`module.option_off`).
 	//
 	// Takes a body of the `application/json` content type.
 	//
@@ -61819,7 +61819,7 @@ func (c *Client) UpdateReminderWithApplicationMergePatchPlusJSONBody(ctx context
 
 // RenderReplyTemplate A canned reply filled for an entry
 //
-// The canned reply's text with the entry's title and identifier, the name of who raised it and of who asks in its placeholders; a value nobody has is left empty. Sends nothing - the text becomes a comment once it is added. Needs READ on the entry.
+// The canned reply's text with the entry's title and identifier, the name of who raised it and of who asks in its placeholders; a value nobody has is left empty. Sends nothing - the text becomes a comment once it is added. Needs READ on the entry. Needs the service desk's option *Reply templates* in use at the entry's hub (`module.option_off`).
 //
 // Corresponds with GET /items/{itemId}/reply-templates/{templateKey} (the `RenderReplyTemplate` operationId).
 func (c *Client) RenderReplyTemplate(ctx context.Context, itemId ItemId, templateKey string, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -67967,7 +67967,7 @@ func (c *Client) PublishRelease(ctx context.Context, releaseId ReleaseId, body P
 
 // ListReplyTemplates The workspace's canned replies
 //
-// Every canned reply of the workspace, by key: its name and its text with the placeholders an entry fills. Needs READ at the workspace and the service desk switched on.
+// Every canned reply of the workspace, by key: its name and its text with the placeholders an entry fills. Needs READ at the workspace and the service desk switched on. Needs the service desk's option *Reply templates* allowed at the workspace (`module.option_off`).
 //
 // Corresponds with GET /reply-templates (the `ListReplyTemplates` operationId).
 func (c *Client) ListReplyTemplates(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -67984,7 +67984,7 @@ func (c *Client) ListReplyTemplates(ctx context.Context, reqEditors ...RequestEd
 
 // DeleteReplyTemplate Delete a canned reply
 //
-// Deletes the canned reply; replies already sent with it stay as they were written. Needs STRUCTURE at the workspace.
+// Deletes the canned reply; replies already sent with it stay as they were written. Needs STRUCTURE at the workspace. Needs the service desk's option *Reply templates* allowed at the workspace (`module.option_off`).
 //
 // Corresponds with DELETE /reply-templates/{templateKey} (the `DeleteReplyTemplate` operationId).
 func (c *Client) DeleteReplyTemplate(ctx context.Context, templateKey string, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -68001,7 +68001,7 @@ func (c *Client) DeleteReplyTemplate(ctx context.Context, templateKey string, re
 
 // DefineReplyTemplateWithBody Add or replace a canned reply
 //
-// Creates the canned reply under the key, or replaces the one there. Its text may name the placeholders `{{entry.title}}`, `{{entry.id}}`, `{{requester.name}}` and `{{agent.name}}`; any other is refused with `reply_templates.variable_unknown`. Needs STRUCTURE at the workspace.
+// Creates the canned reply under the key, or replaces the one there. Its text may name the placeholders `{{entry.title}}`, `{{entry.id}}`, `{{requester.name}}` and `{{agent.name}}`; any other is refused with `reply_templates.variable_unknown`. Needs STRUCTURE at the workspace. Needs the service desk's option *Reply templates* allowed at the workspace (`module.option_off`).
 //
 // Takes any type of body and a specified content type.
 //
@@ -68020,7 +68020,7 @@ func (c *Client) DefineReplyTemplateWithBody(ctx context.Context, templateKey st
 
 // DefineReplyTemplate Add or replace a canned reply
 //
-// Creates the canned reply under the key, or replaces the one there. Its text may name the placeholders `{{entry.title}}`, `{{entry.id}}`, `{{requester.name}}` and `{{agent.name}}`; any other is refused with `reply_templates.variable_unknown`. Needs STRUCTURE at the workspace.
+// Creates the canned reply under the key, or replaces the one there. Its text may name the placeholders `{{entry.title}}`, `{{entry.id}}`, `{{requester.name}}` and `{{agent.name}}`; any other is refused with `reply_templates.variable_unknown`. Needs STRUCTURE at the workspace. Needs the service desk's option *Reply templates* allowed at the workspace (`module.option_off`).
 //
 // Takes a body of the `application/json` content type.
 //
@@ -124253,7 +124253,7 @@ type ClientWithResponsesInterface interface {
 
 	// RenderReplyTemplateWithResponse A canned reply filled for an entry
 	//
-	// The canned reply's text with the entry's title and identifier, the name of who raised it and of who asks in its placeholders; a value nobody has is left empty. Sends nothing - the text becomes a comment once it is added. Needs READ on the entry.
+	// The canned reply's text with the entry's title and identifier, the name of who raised it and of who asks in its placeholders; a value nobody has is left empty. Sends nothing - the text becomes a comment once it is added. Needs READ on the entry. Needs the service desk's option *Reply templates* in use at the entry's hub (`module.option_off`).
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -127423,7 +127423,7 @@ type ClientWithResponsesInterface interface {
 
 	// ListReplyTemplatesWithResponse The workspace's canned replies
 	//
-	// Every canned reply of the workspace, by key: its name and its text with the placeholders an entry fills. Needs READ at the workspace and the service desk switched on.
+	// Every canned reply of the workspace, by key: its name and its text with the placeholders an entry fills. Needs READ at the workspace and the service desk switched on. Needs the service desk's option *Reply templates* allowed at the workspace (`module.option_off`).
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -127432,7 +127432,7 @@ type ClientWithResponsesInterface interface {
 
 	// DeleteReplyTemplateWithResponse Delete a canned reply
 	//
-	// Deletes the canned reply; replies already sent with it stay as they were written. Needs STRUCTURE at the workspace.
+	// Deletes the canned reply; replies already sent with it stay as they were written. Needs STRUCTURE at the workspace. Needs the service desk's option *Reply templates* allowed at the workspace (`module.option_off`).
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -127441,7 +127441,7 @@ type ClientWithResponsesInterface interface {
 
 	// DefineReplyTemplateWithBodyWithResponse Add or replace a canned reply
 	//
-	// Creates the canned reply under the key, or replaces the one there. Its text may name the placeholders `{{entry.title}}`, `{{entry.id}}`, `{{requester.name}}` and `{{agent.name}}`; any other is refused with `reply_templates.variable_unknown`. Needs STRUCTURE at the workspace.
+	// Creates the canned reply under the key, or replaces the one there. Its text may name the placeholders `{{entry.title}}`, `{{entry.id}}`, `{{requester.name}}` and `{{agent.name}}`; any other is refused with `reply_templates.variable_unknown`. Needs STRUCTURE at the workspace. Needs the service desk's option *Reply templates* allowed at the workspace (`module.option_off`).
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -127450,7 +127450,7 @@ type ClientWithResponsesInterface interface {
 
 	// DefineReplyTemplateWithResponse Add or replace a canned reply
 	//
-	// Creates the canned reply under the key, or replaces the one there. Its text may name the placeholders `{{entry.title}}`, `{{entry.id}}`, `{{requester.name}}` and `{{agent.name}}`; any other is refused with `reply_templates.variable_unknown`. Needs STRUCTURE at the workspace.
+	// Creates the canned reply under the key, or replaces the one there. Its text may name the placeholders `{{entry.title}}`, `{{entry.id}}`, `{{requester.name}}` and `{{agent.name}}`; any other is refused with `reply_templates.variable_unknown`. Needs STRUCTURE at the workspace. Needs the service desk's option *Reply templates* allowed at the workspace (`module.option_off`).
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -187343,7 +187343,7 @@ func (c *ClientWithResponses) UpdateReminderWithApplicationMergePatchPlusJSONBod
 
 // RenderReplyTemplateWithResponse A canned reply filled for an entry
 //
-// The canned reply's text with the entry's title and identifier, the name of who raised it and of who asks in its placeholders; a value nobody has is left empty. Sends nothing - the text becomes a comment once it is added. Needs READ on the entry.
+// The canned reply's text with the entry's title and identifier, the name of who raised it and of who asks in its placeholders; a value nobody has is left empty. Sends nothing - the text becomes a comment once it is added. Needs READ on the entry. Needs the service desk's option *Reply templates* in use at the entry's hub (`module.option_off`).
 //
 // Returns a wrapper object for the known response body format(s).
 //
@@ -192463,7 +192463,7 @@ func (c *ClientWithResponses) PublishReleaseWithResponse(ctx context.Context, re
 
 // ListReplyTemplatesWithResponse The workspace's canned replies
 //
-// Every canned reply of the workspace, by key: its name and its text with the placeholders an entry fills. Needs READ at the workspace and the service desk switched on.
+// Every canned reply of the workspace, by key: its name and its text with the placeholders an entry fills. Needs READ at the workspace and the service desk switched on. Needs the service desk's option *Reply templates* allowed at the workspace (`module.option_off`).
 //
 // Returns a wrapper object for the known response body format(s).
 //
@@ -192478,7 +192478,7 @@ func (c *ClientWithResponses) ListReplyTemplatesWithResponse(ctx context.Context
 
 // DeleteReplyTemplateWithResponse Delete a canned reply
 //
-// Deletes the canned reply; replies already sent with it stay as they were written. Needs STRUCTURE at the workspace.
+// Deletes the canned reply; replies already sent with it stay as they were written. Needs STRUCTURE at the workspace. Needs the service desk's option *Reply templates* allowed at the workspace (`module.option_off`).
 //
 // Returns a wrapper object for the known response body format(s).
 //
@@ -192493,7 +192493,7 @@ func (c *ClientWithResponses) DeleteReplyTemplateWithResponse(ctx context.Contex
 
 // DefineReplyTemplateWithBodyWithResponse Add or replace a canned reply
 //
-// Creates the canned reply under the key, or replaces the one there. Its text may name the placeholders `{{entry.title}}`, `{{entry.id}}`, `{{requester.name}}` and `{{agent.name}}`; any other is refused with `reply_templates.variable_unknown`. Needs STRUCTURE at the workspace.
+// Creates the canned reply under the key, or replaces the one there. Its text may name the placeholders `{{entry.title}}`, `{{entry.id}}`, `{{requester.name}}` and `{{agent.name}}`; any other is refused with `reply_templates.variable_unknown`. Needs STRUCTURE at the workspace. Needs the service desk's option *Reply templates* allowed at the workspace (`module.option_off`).
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
@@ -192508,7 +192508,7 @@ func (c *ClientWithResponses) DefineReplyTemplateWithBodyWithResponse(ctx contex
 
 // DefineReplyTemplateWithResponse Add or replace a canned reply
 //
-// Creates the canned reply under the key, or replaces the one there. Its text may name the placeholders `{{entry.title}}`, `{{entry.id}}`, `{{requester.name}}` and `{{agent.name}}`; any other is refused with `reply_templates.variable_unknown`. Needs STRUCTURE at the workspace.
+// Creates the canned reply under the key, or replaces the one there. Its text may name the placeholders `{{entry.title}}`, `{{entry.id}}`, `{{requester.name}}` and `{{agent.name}}`; any other is refused with `reply_templates.variable_unknown`. Needs STRUCTURE at the workspace. Needs the service desk's option *Reply templates* allowed at the workspace (`module.option_off`).
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //
