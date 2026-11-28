@@ -15,6 +15,7 @@ import (
 	workrepo "github.com/Jersyfi/hubtask/core/application/repository/work"
 	appshared "github.com/Jersyfi/hubtask/core/application/shared"
 	"github.com/Jersyfi/hubtask/core/application/usecase"
+	"github.com/Jersyfi/hubtask/core/domain/model/module"
 	domain "github.com/Jersyfi/hubtask/core/domain/model/planning"
 	"github.com/Jersyfi/hubtask/core/domain/model/shared"
 	"github.com/Jersyfi/hubtask/core/domain/model/work"
@@ -203,6 +204,7 @@ func sprintFixture() (fixture, *sprintStore) {
 	f := newFixture()
 	store := newSprintStore()
 	f.planner.Sprints = store
+	f.planner.Options = &sprintsAt{}
 	f.planner.References = references{summaries: []workrepo.EntrySummary{
 		{ID: design, CollectionID: collection, HubID: hubID, Title: "Approve the design"},
 		{ID: build, CollectionID: collection, HubID: hubID, Title: "Build"},
@@ -770,5 +772,57 @@ func TestTheRunningSprintsIAmInAreThoseICanRead(t *testing.T) {
 	}
 	if rows, _ := out["data"].([]usecase.Output); rows == nil || len(rows) != 0 {
 		t.Errorf("no sprint answered %+v, want an empty list", out["data"])
+	}
+}
+
+// sprintsAt answers Planning's Sprints off at the hubs it names and on elsewhere.
+type sprintsAt struct {
+	off   map[shared.ID]bool
+	asked [][2]shared.ID
+}
+
+func (o *sprintsAt) RequireOption(_ context.Context, _ appshared.ActorContext, hub, collection shared.ID, ref module.OptionRef) error {
+	o.asked = append(o.asked, [2]shared.ID{hub, collection})
+	if ref != module.Sprints || o.off[hub] {
+		return module.OptionRefusal(ref, module.OptionOffCode)
+	}
+	return nil
+}
+
+// Judged at the workspace (§3.2 step 7), *Today*'s Sprint band still leaves out the sprints of a
+// hub that leaves Sprints out, asked at each sprint's collection and hub; without the port it lists
+// none.
+func TestTheRunningSprintsIAmInLeaveOutAHubWithoutSprints(t *testing.T) {
+	f, store := sprintFixture()
+	ctx := context.Background()
+	other := shared.MustParseID("01936f2a-7c1e-7000-8000-000000000203")
+	running := domain.Sprint{ID: shared.MustParseID("01936f2a-7c1e-7000-8000-000000000201"), CollectionID: collection,
+		Name: "Sprint 7", State: domain.SprintActive, StartOn: 1, EndOn: 12}
+	away := domain.Sprint{ID: shared.MustParseID("01936f2a-7c1e-7000-8000-000000000204"), CollectionID: other,
+		Name: "Away", State: domain.SprintActive, StartOn: 1, EndOn: 14}
+	store.mine = map[shared.ID][]planrepo.MySprint{accountID: {
+		{Sprint: running, HubID: hubID, EntryID: design, Entries: 1},
+		{Sprint: away, HubID: otherHubID, EntryID: build, Entries: 1},
+	}}
+	options := &sprintsAt{off: map[shared.ID]bool{otherHubID: true}}
+	f.planner.Options = options
+	out, err := ListMyRunningSprints{Planner: f.planner}.Descriptor().Handler.Invoke(ctx, actor(), usecase.Input{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	rows, _ := out["data"].([]usecase.Output)
+	if len(rows) != 1 || rows[0]["hub_id"] != hubID.String() {
+		t.Fatalf("rows = %+v, want the sprint of the hub using Sprints alone", rows)
+	}
+	if !slices.Contains(options.asked, [2]shared.ID{otherHubID, other}) {
+		t.Errorf("asked at %v, want the sprint's collection and hub", options.asked)
+	}
+	f.planner.Options = nil
+	out, err = ListMyRunningSprints{Planner: f.planner}.Descriptor().Handler.Invoke(ctx, actor(), usecase.Input{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if rows, _ := out["data"].([]usecase.Output); len(rows) != 0 {
+		t.Errorf("without the port rows = %+v, want none", rows)
 	}
 }

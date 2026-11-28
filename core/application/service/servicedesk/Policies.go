@@ -163,6 +163,16 @@ func (d Desk) visiblePolicies(ctx context.Context, actor appshared.ActorContext,
 			readable[hub] = i < len(allowed) && allowed[i]
 		}
 	}
+	for _, hub := range hubs {
+		if !readable[hub] {
+			continue
+		}
+		inUse, err := d.promisesAtHub(ctx, actor, hub)
+		if err != nil {
+			return nil, err
+		}
+		readable[hub] = inUse
+	}
 	out := make([]domain.SLAPolicy, 0, len(all))
 	for _, p := range all {
 		if p.HubID.IsZero() || readable[p.HubID] {
@@ -170,6 +180,20 @@ func (d Desk) visiblePolicies(ctx context.Context, actor appshared.ActorContext,
 		}
 	}
 	return out, nil
+}
+
+// promisesAtHub answers whether the desk's Promises is in use at a hub: a hub that leaves them
+// out shows none of its own policies, though the list is judged at the workspace. A refusal is no
+// failure; without the port nothing is in use.
+func (d Desk) promisesAtHub(ctx context.Context, actor appshared.ActorContext, hub shared.ID) (bool, error) {
+	if d.Options == nil {
+		return false, nil
+	}
+	err := d.Options.RequireOption(ctx, actor, hub, "", module.Promises)
+	if errors.Is(err, shared.ErrForbidden) {
+		return false, nil
+	}
+	return err == nil, err
 }
 
 // authorizePolicyAt asks STRUCTURE where the policy is defined: the workspace, or a living hub

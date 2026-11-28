@@ -2198,7 +2198,8 @@ func run() error {
 		Organisations: serviceDeskStore.Organisations(),
 		HubCalendars:  serviceDeskStore.HubCalendars(), Containers: containers, Authorizer: authorizer, Audit: auditSink,
 		UnitOfWork: unitOfWork, Clock: clockadapter.System{}, IDs: ids, Text: forms, Visibility: authorizer, Domains: domains,
-		Rules: automationservice.RulesNaming{Rules: postgres.NewAutomationRuleRepository(cursors)},
+		Rules:   automationservice.RulesNaming{Rules: postgres.NewAutomationRuleRepository(cursors)},
+		Options: modules,
 	}
 	// The requester portal (UC-SVC-05): it raises and answers through the entry use cases in the
 	// registry, on the PORTAL door.
@@ -2246,7 +2247,7 @@ func run() error {
 	planMoves := &deferredCatalogue{}
 	planningStore := postgres.NewPlanningRepository()
 	planner := planningservice.Planner{
-		Plans: planningStore, Baselines: planningStore.Baselines(), Sprints: planningStore.Sprints(), Releases: planningStore.Releases(), Settings: postgres.SettingRepository{}, Items: items, Containers: containers,
+		Plans: planningStore, Baselines: planningStore.Baselines(), Sprints: planningStore.Sprints(), Releases: planningStore.Releases(), Settings: postgres.SettingRepository{}, Items: items, Containers: containers, Options: modules,
 		LinkTypes: linkTypeRegistry.Types, Links: entryLinks, References: entryLinks, Workflows: workflows,
 		Calendars: servicedeskservice.WithInstallation{Calendars: serviceDeskStore.Calendars(), Installation: installationCalendars},
 		Templates: configservice.TakenTemplates{Store: postgres.NewConfigRepository()},

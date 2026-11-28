@@ -92,6 +92,9 @@ type Desk struct {
 	// Visibility narrows the policies listed to the hubs the caller may read (UC-SVC-02 check
 	// 13). Nil lists the workspace's alone, so a build without it never shows a private hub's.
 	Visibility Visibility
+	// Options leaves out of the list the own policies of a hub that leaves Promises out; nil lists
+	// the workspace's alone.
+	Options    OptionsInUse
 	Authorizer Authorizer
 	Audit      audit.Sink
 	UnitOfWork persistence.UnitOfWork

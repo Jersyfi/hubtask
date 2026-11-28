@@ -5,6 +5,7 @@ package planning
 
 import (
 	"context"
+	"errors"
 	"slices"
 	"strconv"
 	"time"
@@ -639,12 +640,37 @@ func (h ListMyRunningSprints) Execute(ctx context.Context, actor appshared.Actor
 		return nil, err
 	}
 	out := make([]planrepo.MySprint, 0, len(mine))
+	inUse := map[shared.ID]bool{}
 	for i, m := range mine {
-		if visible[i] {
+		if !visible[i] {
+			continue
+		}
+		on, asked := inUse[m.Sprint.CollectionID]
+		if !asked {
+			if on, err = h.Planner.sprintsAt(ctx, actor, m.HubID, m.Sprint.CollectionID); err != nil {
+				return nil, err
+			}
+			inUse[m.Sprint.CollectionID] = on
+		}
+		if on {
 			out = append(out, m)
 		}
 	}
 	return out, nil
+}
+
+// sprintsAt answers whether Sprints is in use at a sprint's collection: an operation judged at
+// the workspace still leaves out what a hub that leaves Sprints out holds. A refusal is no
+// failure; without the port nothing is in use.
+func (p Planner) sprintsAt(ctx context.Context, actor appshared.ActorContext, hub, collection shared.ID) (bool, error) {
+	if p.Options == nil {
+		return false, nil
+	}
+	err := p.Options.RequireOption(ctx, actor, hub, collection, module.Sprints)
+	if errors.Is(err, shared.ErrForbidden) {
+		return false, nil
+	}
+	return err == nil, err
 }
 
 // Descriptor is the catalogue entry.

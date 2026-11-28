@@ -95,6 +95,11 @@ type TemplatesTaken interface {
 	TemplatesTaken(ctx context.Context, place shared.ID) ([]string, error)
 }
 
+// OptionsInUse answers whether an option is in use at a hub or a collection of it.
+type OptionsInUse interface {
+	RequireOption(ctx context.Context, actor appshared.ActorContext, hubID, collectionID shared.ID, ref module.OptionRef) error
+}
+
 // BoardLevels answers the level a collection's board stands on, as stored: empty for the system
 // task (D-9).
 type BoardLevels interface {
@@ -135,7 +140,10 @@ type Planner struct {
 	// Boards answers a collection's board level as stored; nil offers the backlog's top level.
 	Boards BoardLevels
 	// Heads answers the backlog's group heads with their progress; nil answers the groups without.
-	Heads      GroupHeads
+	Heads GroupHeads
+	// Options answers whether Sprints is in use at a sprint's place, for the operations judged at
+	// the workspace; nil answers it out of use.
+	Options    OptionsInUse
 	Catalogue  Catalogue
 	Authorizer Authorizer
 	Reader     Reader
