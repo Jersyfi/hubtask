@@ -118,3 +118,68 @@ func TestASectionWhoseModuleStaysOffIsRefused(t *testing.T) {
 		t.Fatalf("refusals %v, want %s", refusals, module.OffCode)
 	}
 }
+
+// Contract §13: a module's block carries the options the place decides itself beside its switch,
+// written through setModuleOption - a removed one left to the level above (INHERIT) -, while a
+// flag option travels as its setting and a key the product does not have is refused at
+// modules.<module>.options.<option>.
+func TestAModulesBlockCarriesTheOptionsThePlaceDecides(t *testing.T) {
+	f := newFixture()
+	f.world.moduleOptions = []any{
+		map[string]any{"module": "WORKFLOWS", "option": "approvals", "kind": "CHOICE", "value": "AVAILABLE", "source": "WORKSPACE"},
+		map[string]any{"module": "WORKFLOWS", "option": "own_levels", "kind": "CHOICE", "value": "ON", "source": "WORKSPACE"},
+		map[string]any{"module": "WORKFLOWS", "option": "types_forms", "kind": "CHOICE", "value": "ON", "source": "DEFAULT"},
+	}
+	document := invoke(t, ExportConfig{f.desk}.Descriptor(), person, nil)["document"].(map[string]any)
+	block, _ := document["modules"].(map[string]any)["workflows"].(map[string]any)
+	options, _ := block["options"].(map[string]any)
+	if block["switch"] != "ON" || len(options) != 2 || options["approvals"] != "AVAILABLE" || options["own_levels"] != "ON" {
+		t.Fatalf("the module's block is %v, want its switch and the two options the workspace decides", block)
+	}
+
+	desired := map[string]any{"modules": map[string]any{"workflows": map[string]any{
+		"switch": "ON", "options": map[string]any{"approvals": "ON", "types_forms": "AVAILABLE"},
+	}}}
+	plan := invoke(t, PlanConfig{f.desk}.Descriptor(), person, usecase.Input{"document": desired, "mode": "MERGE"})
+	if refusals, _ := plan["refusals"].([]usecase.Output); len(refusals) != 0 {
+		t.Fatalf("refused %v", refusals)
+	}
+	invoke(t, ApplyConfig{f.desk}.Descriptor(), person, usecase.Input{
+		"document": desired, "mode": "MERGE", "plan_hash": plan["plan_hash"], "acknowledge": true,
+	})
+	written := map[string]string{}
+	for _, in := range f.world.inputs["SetModuleOption"] {
+		if in.String("module") != "WORKFLOWS" || in.String("hub_id") != "" {
+			t.Errorf("an option was written with %v", in)
+		}
+		written[in.String("option")] = in.String("value")
+	}
+	if len(written) != 3 || written["approvals"] != "ON" || written["types_forms"] != "AVAILABLE" ||
+		written["own_levels"] != "INHERIT" {
+		t.Errorf("the options were written %v, want approvals ON, types_forms AVAILABLE, own_levels INHERIT", written)
+	}
+	if f.world.inputs["SetModule"] != nil {
+		t.Errorf("an unchanged switch was written: %v", f.world.inputs["SetModule"])
+	}
+	if flags, _ := plan["flags"].(usecase.Output); flags["hides_data"] != false {
+		t.Errorf("a plan putting options in use hides data: %v", plan["flags"])
+	}
+	leaving := map[string]any{"modules": map[string]any{"workflows": map[string]any{
+		"switch": "ON", "options": map[string]any{"approvals": "OFF", "own_levels": "ON"},
+	}}}
+	plan = invoke(t, PlanConfig{f.desk}.Descriptor(), person, usecase.Input{"document": leaving, "mode": "MERGE"})
+	if flags, _ := plan["flags"].(usecase.Output); flags["hides_data"] != true {
+		t.Errorf("a plan leaving an option out does not say it hides data: %v", plan["flags"])
+	}
+
+	for path, options := range map[string]map[string]any{
+		"/modules/workflows/options/lanes module.option_unknown":           {"lanes": "ON"},
+		"/modules/workflows/options/approvals module.option_value_invalid": {"approvals": "MAYBE"},
+	} {
+		desired := map[string]any{"modules": map[string]any{"workflows": map[string]any{"switch": "ON", "options": options}}}
+		out := invoke(t, ValidateConfig{f.desk}.Descriptor(), person, usecase.Input{"document": desired, "mode": "MERGE"})
+		if out["valid"] != false || !refusedAt(out, path) {
+			t.Errorf("%s: %v", path, out)
+		}
+	}
+}

@@ -92,6 +92,16 @@ func (d Desk) sectionsSchema(list []section) map[string]any {
 // attributeSchema reads an attribute's declaration from the first operation of its section that
 // takes it.
 func (d Desk) attributeSchema(s section, attribute string) map[string]any {
+	if s.name == sectionModules && attribute == optionsAttribute {
+		values := []string{"ON", "AVAILABLE", "OFF", "INHERIT"}
+		if s.listInput["hub_id"] != nil {
+			values = []string{"ON", "OFF", "INHERIT"}
+		}
+		return map[string]any{"type": "object", "propertyNames": map[string]any{"pattern": keyPattern},
+			"additionalProperties": map[string]any{"type": "string", "enum": values},
+			"description": "The options this place decides itself, by their key; one left out is left to the level above. " +
+				"An option that is a setting travels in the settings section."}
+	}
 	if s.name == sectionModules {
 		return map[string]any{"type": "string", "enum": []string{"ON", "OFF", "INHERIT"},
 			"description": "ON or OFF here, or INHERIT to leave the module to the level above."}

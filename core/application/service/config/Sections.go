@@ -112,25 +112,10 @@ const (
 func sections() []section {
 	return append([]section{
 		{
-			name: sectionModules, list: "ListModules", rows: "modules", attributes: []string{switchAttribute},
-			block: func(row map[string]any) (string, domain.Block) {
-				state := "INHERIT"
-				if text(row["source"]) == "WORKSPACE" {
-					state = "OFF"
-					if on, _ := row["on"].(bool); on {
-						state = "ON"
-					}
-				}
-				return strings.ToLower(text(row["module"])), domain.Block{switchAttribute: state}
-			},
-			ops: func(change domain.BlockChange, _ map[string]any) ([]operation, error) {
-				if change.Op != domain.OpChange {
-					return nil, refused("config.not_removable", change.Path(), nil)
-				}
-				return []operation{{UseCase: "SetModule", Path: change.Path(), Input: usecase.Input{
-					"module": strings.ToUpper(change.Key), "switch": text(change.After[switchAttribute]),
-				}}}, nil
-			},
+			name: sectionModules, list: "ListModules", rows: "modules", attributes: []string{switchAttribute, optionsAttribute},
+			block: func(row map[string]any) (string, domain.Block) { return moduleBlock(row, "WORKSPACE") },
+			ops:   func(change domain.BlockChange, _ map[string]any) ([]operation, error) { return moduleOps(change, "") },
+			hides: leavesOptionOut,
 		},
 		{
 			name: sectionRoles, list: "ListRoles", rows: "custom", key: "key",

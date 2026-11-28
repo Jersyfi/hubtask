@@ -5,7 +5,6 @@ package config
 
 import (
 	"context"
-	"strings"
 
 	appshared "github.com/Jersyfi/hubtask/core/application/shared"
 	"github.com/Jersyfi/hubtask/core/application/usecase"
@@ -40,25 +39,10 @@ func hubSections(hub shared.ID) []section {
 	return append([]section{
 		{
 			name: sectionModules, list: "ListModules", listInput: usecase.Input{"hub_id": id}, rows: "modules",
-			attributes: []string{switchAttribute},
-			block: func(row map[string]any) (string, domain.Block) {
-				state := "INHERIT"
-				if text(row["source"]) == sourceHub {
-					state = "OFF"
-					if on, _ := row["on"].(bool); on {
-						state = "ON"
-					}
-				}
-				return strings.ToLower(text(row["module"])), domain.Block{switchAttribute: state}
-			},
-			ops: func(change domain.BlockChange, _ map[string]any) ([]operation, error) {
-				if change.Op != domain.OpChange {
-					return nil, refused("config.not_removable", change.Path(), nil)
-				}
-				return []operation{{UseCase: "SetModule", Path: change.Path(), Input: usecase.Input{
-					"module": strings.ToUpper(change.Key), "switch": text(change.After[switchAttribute]), "hub_id": id,
-				}}}, nil
-			},
+			attributes: []string{switchAttribute, optionsAttribute},
+			block:      func(row map[string]any) (string, domain.Block) { return moduleBlock(row, sourceHub) },
+			ops:        func(change domain.BlockChange, _ map[string]any) ([]operation, error) { return moduleOps(change, id) },
+			hides:      leavesOptionOut,
 		},
 		levelsSection(hub),
 		{
