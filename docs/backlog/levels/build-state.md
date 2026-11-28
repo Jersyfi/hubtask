@@ -68,24 +68,26 @@ Never two full verification runs at once; nothing runs beside `make gate-selftes
 | S13 Coherence pass | open | | |
 | S14 Presentation | open | | |
 
-**Next step (S3):** P6's next row of the [S3 record](#s3-server-products-and-options): the
-finding of application §6 on the realtime door, test first - `realtime.Place` gains the product and
-the hub a document sits in, the whiteboard's `Locator` answers Whiteboards at the board's hub, and
-`Documents.Open` and `Append` refuse `module.off {WHITEBOARD}` where Whiteboards is off there (a
-note's document is base), one realtime test per kind with the module off; then the alert intake
-(`Connectors.DeliverAlerts`, `cmdb/Alerts.go`, asks Assets and *Discovery* at `Connector.HubID`
-before it writes anything; an alert into a hub with Assets off, and with Discovery out of use, is
-refused and nothing is written), test first; then P6 is done and P7 begins (bundles, contract §10).
-The client's half of *Sessions* (no session offered where the option is out of use) and of the
-moves (dashboards under Insight, Posts without the Wiki in `moduleroute.ts`) goes with the client
-stage (premise 103). The roadmap's bars through `Steward.Schedules` (choice 241) wait for the
-Planning rows' owner reading. An option marked *collection* joins without its mark until P8
-(choice 195), and the gate's rule for such an option on an operation above a collection waits for
-the owner (choice 196). `ModuleState.bundle` goes with P7. Open for the owner from S2: choice 170,
-with the choices the S2 record names for the owner or the reviewer; from S3, choices 196, 211
-(built, open to overrule), 213 (built, open to overrule), 225 (built, open to overrule, with
-choice 239's question), 230 and 251 (built as the table states, open to overrule) and 262 (built,
-open to overrule).
+**Next step (S3):** P7's next row of the [S3 record](#s3-server-products-and-options): a
+template version that waits for the release gate (contract §10, data §7), test first in
+`config/Plan_test.go` - `domain.Template` gains `RequiresFloor` (a shipped file's
+`requires_floor`; the loader of `config/Shipped.go` reads `shipped/previous/` beside
+`shipped/`), `ConfigTemplate` gains the read-only `requires_floor` and `update_waiting`,
+`ListConfigTemplates` answers per key the newest version `persistence.CompatibilityFloor` reaches
+(the port `work.LadderGate` asks) with `update_waiting: true` while a newer one waits, and
+`PlanConfigTemplate` and `ApplyConfig` refuse a version above the floor by its key and version
+`levels.release_incomplete`; then `relevel` (`[{from, to, entries}]`, each re-levelled entry
+checking `links.part_of_level` both ways through `work.RankHolds`, application §2.4); then P8
+(`collection_options`, the collection marks, `collection_options_test.go`). The client's half of
+*Sessions*, of the moves (premise 103) and the *Started from* line go with the client stage. The
+roadmap's bars through `Steward.Schedules` (choice 241) wait for the Planning rows' owner reading.
+An option marked *collection* joins without its mark until P8 (choice 195), and the gate's rule for
+such an option on an operation above a collection waits for the owner (choice 196). Open for the
+owner from S2: choice 170, with the choices the S2 record names for the owner or the reviewer;
+from S3, choices 196, 211 (built, open to overrule), 213 (built, open to overrule), 225 (built,
+open to overrule, with choice 239's question), 230 and 251 (built as the table states, open to
+overrule), 262 (built, open to overrule) and 273 (built as the specification reads, with a
+proposal).
 
 ## Stage records
 
@@ -766,7 +768,8 @@ gate-integration` (423.5 s) and `make gate-data` green on `5da720923`.
 `28c6fcf8d`, `45d029a2d`, `4553e0a95`, `f2a674875`, `0fe80395c`, `85e100ef7`, `de230e2bf`,
 `a468af356`, `1a6f43600`, `12b57e792`, `4eff1aac4`, `56c71486f`, `216d842df`, `099a9c2b5`,
 `73273238f`, `fb3bd07c3`, `ec5ef8171`, `205d163fc`, `91915ff96`, `e30bbe64e`, `6d03d09c4`,
-`27c73753b`, `c392d211a`, `b74a77d94`, `842ee69ef`; the notes commits
+`27c73753b`, `c392d211a`, `b74a77d94`, `842ee69ef`, `9a4a46ab9`, `d26d75f92`, `209be830e`,
+`b12127c37`, `0a66e35d4`; the notes commits
 `75ca0fed0`, `a6f3d16be`, `61f6eb0de`, `f337cc5e1`, `f684a843d` and this record's
 
 **The cut** (inside out, as S2's; each package runs `make check`, and `make generate` with an empty
@@ -987,6 +990,21 @@ locales, the contract's sentence on `AgentPolicy`; and *Sessions*: the option in
 its name in both locales, and `known-traps.md`'s "an option the server cannot hold" (§3.7, premise
 104's reading of `Coverage.go`).
 
+Then (choices 271-277, premises 105-109) P6's last two rows, so P6 is done, and P7's first two:
+the realtime door's product check - `realtime.Place` names its product and its hub, the
+whiteboard's `Locator` answers Whiteboards at the board's hub, a page's names its hub and no
+product, and `Open`, `Append` and `Compact` refuse `module.off {WHITEBOARD}` where Whiteboards is
+off there (`TestAWhiteboardsLiveDocumentIsRefusedWhereWhiteboardsIsOff`, the two locator tests'
+new assertions, failing first); the alert intake - `DeliverAlerts` asks Discovery at the
+connector's hub before it reads the delivery
+(`TestAnAlertIsRefusedWhereItsHubHasAssetsOffOrLeavesDiscoveryOut`, failing first). P7:
+`ModuleState.bundle` through `config.TakenTemplates.Bundles` (`config/Plan_test.go`'s
+`TestABundleNamesTheTemplateThatSwitchedAProductOnHere`,
+`TestAModulesStateNamesTheBundleThatSwitchedItOnThere`, failing first) and `add_only` with
+`state: KEPT` and `adds` (`TestABundleAddedOnlyAddsWhatThePlaceLacksAndKeepsTheRest`, failing
+first; `TestABundleAddedOnlySwitchesOnTheProductsThePlaceLacks`, which holds what the plan did
+before and so could not fail first).
+
 **Not done:** P2's catalogue rows of application §3.1 (with P4, choice 172); of P3
 `ModuleState.bundle` (P7), `collection_options_test.go` and the *collection*
 marks (with P8's section, choice 195), the preview's hubs and collections reached (S9, choice 190)
@@ -996,8 +1014,10 @@ and each option's own statement in `CountOptionReach` (with its row, P4); the pl
 once Timesheets leaves use (choice 230); the roadmap's bars through the bare `Steward.Schedules`
 (choice 241); the replica's and the search's reads of Assets' and
 Time's records (premise 80, with P9); the reads premise 96 names; a hub's own screen for
-*Sharing outside* (S9, choice 253); of P6 the realtime door's module check and the alert intake
-(application §6), and the client's half of *Sessions* (with the client stage); P7-P11.
+*Sharing outside* (S9, choice 253); of P6 the client's half of *Sessions* (with the client
+stage); of P7 `relevel`, `requires_floor`, `update_waiting` with `levels.release_incomplete` on an
+apply above the floor, and the *Started from* line (the client stage reads `ModuleState.bundle`
+and the hub's template uses); a post's live document (choice 273, for the owner); P8-P11.
 
 **Measured:** nothing yet.
 
@@ -1094,6 +1114,17 @@ each commit that changed the contract or the catalogue; every new test red befor
 behaviour once it stood); no query changed, so no `CountOptionReach` statement and no
 integration test was added; `make gate-integration` green on `842ee69ef` (`test/integration` 433.3 s). Not run: `make verify`, `make gate-data`, the e2e
 suites.
+After P6's last rows, `ModuleState.bundle` and `add_only`: `make check` green on the exact tree of
+each of `9a4a46ab9`, `d26d75f92`, `209be830e` and `b12127c37`, but the last left the web app's
+typecheck red: `KEPT` reached the generated client, which the check of that tree did not
+typecheck, and `takenFirst` knew two states; the fix is `0a66e35d4`, its test red first by the
+typecheck, `make check` green on its tree with this record's edit beside it. `make generate` and `make
+api-client` leave `git status --short` empty on `209be830e` and `b12127c37`; every new test red
+before its change but the one named above (the realtime, locator, bundle and module state tests
+first red by a missing field or method, then the realtime test by behaviour once the field stood;
+the alert and `add_only` tests by behaviour); no query or migration changed; `make
+gate-integration` green on `b12127c37` (`test/integration` 428.8 s). Not run: `make verify`, `make
+gate-data`, the e2e suites.
 
 ## Premises
 
@@ -1505,6 +1536,22 @@ Premises of the concept or specification the code proved false, and how the buil
     only identifiers, so which of the live document's maps an update touches needs the merged
     document. §3.7's second branch applies: `known-traps.md` records the option the server cannot
     hold.
+105. *The realtime door checked no product*, as application §6 says: `realtime.Documents` held no
+     module reference and `Place` only the path, the two permissions, `On` and `PresenceOnly`;
+     `Compact` goes through the same `authorizeWrite` as `Append`.
+106. *A pushed inventory asked Discovery already, an alert did not*: `DeliverInventory` calls
+     `discoveryAt` (choice 225) after the intake is trusted; `DeliverAlerts` wrote its alerts, its
+     entries and its record without asking anything.
+107. *One question answers both of §6's refusals*: `Modules.RequireOption` with `Discovery`
+     resolves the option with its product's state (`optionIn`, `module.ResolveOption`), so Assets
+     off answers `module.off`, Discovery out of use `module.option_off`; a reference naming a
+     product alone answers `module.off` where it is off (`optionAt`).
+108. *A recorded template use holds the products it switches*: `config_hub_template_use` and the
+     workspace's use keep the taken document, whose `modules` section is keyed by the product's
+     key in lower case with its `switch` (`Sections.go`, `HubScope.go`); `TemplateUses` answers a
+     hub's with its identifier and the workspace's with none.
+109. *A hub's product it stores nothing for reads INHERIT* in its document (`HubScope.go`), so a
+     bundle switching a product on there is a `CHANGE`, never an `ADD`.
 
 **Stage S0:**
 
@@ -2936,6 +2983,31 @@ Premises of the concept or specification the code proved false, and how the buil
      tests.
 270. *Names of the two options*: "Every act approved" / "Jede Handlung freigegeben" and "Sessions -
      votes and a timer" / "Sitzungen - Abstimmungen und ein Timer", the specification's names.
+271. *The realtime door asks the product before the permission*, as the module gate runs before a
+     handler's own check; `Compact` is refused with `Append`. `Since` asks no product: a
+     connection open while Whiteboards is switched off reads on until it reconnects, and no
+     update can land meanwhile.
+272. *Without the port a product's document is refused* (`module.off`), as `discoveryAt` refuses
+     without its port; a note's document asks nothing.
+273. *A post's live document asks no product* (for the owner): §6 names whiteboards alone and a
+     post is a page of the base's notes. `ReadPost` and the other post operations ask Posts at
+     the post's hub, so with Posts off there the post's words stay open through its live
+     document. Proposal: the page `Locator` names `POSTS` where the page is a post (it reads the
+     post already, `hidePosts`), one more realtime test; built is the specification's reading.
+274. *A refused alert answers `cmdb.intake_not_found`*, as a refused inventory does (choice 225):
+     a sender learns nothing of the hub's products. The question comes after the intake is
+     trusted and before the body is read; a signed delivery's digest is recorded before it, as
+     replay protection, which is no alert.
+275. *`ModuleState.bundle` is the latest applied use that switches the product `ON`*, by its
+     applied time, answered only while the product is on at the place read; at the workspace it
+     reads the workspace's uses. A switch `OFF` or `INHERIT` in a use names nothing.
+276. *`add_only` works per attribute*: an attribute the place has with another value goes back to
+     the place's own and its block is answered `KEPT` (`base` null, `ours` the place's block,
+     `theirs` the template's); an attribute the place lacks is added; a removal is left out and
+     answered `KEPT` with `removed: true`; a product switched `ON` stays, since the place lacks it
+     (concept §7.8, "adds only what is missing"), and a switch to `OFF` or `INHERIT` is `KEPT`.
+277. *`adds` names whole blocks*, the plan's `ADD` changes, on every template plan, with or
+     without `add_only`; an attribute added to a block the place has is a `CHANGE` in `changes`.
 
 ## Reviews
 
