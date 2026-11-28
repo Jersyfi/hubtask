@@ -179,3 +179,31 @@ func TestAStartersSampleEntriesAreMarkedInTheirCollection(t *testing.T) {
 		t.Error("a collection of another hub took a sample")
 	}
 }
+
+// Data §7: the first start takes the newest version of a template the release gate lets it take,
+// as a plan without a version does, so a version that needs a newer release is not started from
+// before the gate opens.
+func TestAStarterTakesTheNewestVersionTheReleaseGateReaches(t *testing.T) {
+	f := newFixture()
+	types := domain.Document{"types": domain.Section{"story": domain.Block{"name": "Story", "level": "TASK"}}}
+	f.store.templates = append(f.store.templates,
+		domain.Template{Key: "tracker", Version: 1, Name: "Tracker", Origin: domain.OriginWorkspace, Document: types},
+		domain.Template{Key: "tracker", Version: 2, Name: "Tracker", Origin: domain.OriginWorkspace, Document: types, Hub: domain.Document{}, RequiresFloor: 451},
+	)
+	floor := &floorAt{}
+	f.desk.Floor = floor
+	starter := StarterTemplates{Desk: f.desk}
+
+	found, err := starter.newest(t.Context(), person, "tracker")
+	if err != nil || found.Version != 1 {
+		t.Fatalf("before the gate the starter took %+v (%v), want version 1", found, err)
+	}
+	if forHubs, err := starter.forHubs(t.Context(), person, "tracker"); err != nil || forHubs {
+		t.Errorf("before the gate the starter reads a hub part (%v), want version 1's none", err)
+	}
+
+	floor.reached = true
+	if found, err := starter.newest(t.Context(), person, "tracker"); err != nil || found.Version != 2 {
+		t.Errorf("after the gate the starter took %+v (%v), want version 2", found, err)
+	}
+}
