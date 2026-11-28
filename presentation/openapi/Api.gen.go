@@ -22165,6 +22165,9 @@ type ModuleStandardSetOptions string
 
 // ModuleState defines model for ModuleState.
 type ModuleState struct {
+	// HubsUsing At the workspace, how many of its hubs use the product; archived and trashed hubs use none.
+	HubsUsing *int `json:"hubs_using,omitempty"`
+
 	// LockedBy The level a value in force comes from; `DEFAULT` is Hubtask's own.
 	LockedBy *SettingSource `json:"locked_by,omitempty"`
 

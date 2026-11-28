@@ -85,6 +85,24 @@ func (m *memorySettings) HubsWithout(_ context.Context, key domain.Key) ([]share
 	return without, nil
 }
 
+// CountHubs counts the hubs the store was told exist by what they store under each key.
+func (m *memorySettings) CountHubs(_ context.Context, keys []domain.Key) (map[domain.Key]settingrepo.HubCount, error) {
+	counts := map[domain.Key]settingrepo.HubCount{}
+	for _, key := range keys {
+		count := settingrepo.HubCount{Hubs: len(m.hubs)}
+		for _, each := range m.hubs {
+			switch m.rows[settingrepo.Place{Level: domain.LevelHub, ScopeID: each}][key].Value {
+			case true:
+				count.StoredOn++
+			case false:
+				count.StoredOff++
+			}
+		}
+		counts[key] = count
+	}
+	return counts, nil
+}
+
 // PinHubs writes as the adapter's statement does, and keeps the row ids it was handed.
 func (m *memorySettings) PinHubs(ctx context.Context, pin settingrepo.HubPin, at time.Time) ([]shared.ID, error) {
 	var written []shared.ID

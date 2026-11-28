@@ -34,6 +34,23 @@ WHERE c.tenant_id = current_tenant_id() AND c.type = 'HUB'
   )
 ORDER BY c.id;
 
+-- name: CountHubsUsingModules :many
+-- Per key, how many of the workspace's live hubs store true, how many false, and how many hubs
+-- there are; the caller resolves a hub storing nothing through the levels above. Archived and
+-- trashed hubs use nothing.
+SELECT k.key::text AS key,
+  count(sv.scope_id) FILTER (WHERE sv.value = 'true'::jsonb) AS stored_on,
+  count(sv.scope_id) FILTER (WHERE sv.value = 'false'::jsonb) AS stored_off,
+  count(*) AS hubs
+FROM container c
+CROSS JOIN unnest(sqlc.arg('keys')::text[]) AS k(key)
+LEFT JOIN setting_value sv
+  ON sv.tenant_id = current_tenant_id() AND sv.level = 'HUB' AND sv.scope_id = c.id AND sv.key = k.key
+WHERE c.tenant_id = current_tenant_id() AND c.type = 'HUB'
+  AND c.deleted_at IS NULL AND c.archived_at IS NULL
+GROUP BY k.key
+ORDER BY k.key;
+
 -- name: PinHubSettingValues :many
 -- A value written at each hub named that stores none under the key, `ids[i]` being the new row's
 -- id for `hubs[i]`, answering the hubs written: a module's flag, or an option's ON or OFF. A hub

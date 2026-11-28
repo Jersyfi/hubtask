@@ -20192,8 +20192,8 @@ paths:
       description: >
         Every module with whether it is on at the workspace - or at one hub, with `hub_id` - which
         level decided it (`source`: `DEFAULT`, `INSTANCE`, `PLAN`, `WORKSPACE`, `HUB`) and which
-        level locked it, if one did, with its options at the place (`options`). A new workspace has
-        every module off. Needs the right to change the workspace's shape, or to read its
+        level locked it, if one did, with its options at the place (`options`) and, at the
+        workspace, how many hubs use it (`hubs_using`). A new workspace has every module off. Needs the right to change the workspace's shape, or to read its
         configuration.
       parameters:
         - name: hub_id
@@ -35967,6 +35967,11 @@ components:
             Every option of the product at the place, as `listModuleOptions` answers them; a product
             without options has none.
           items: { $ref: "#/components/schemas/ModuleOption" }
+        hubs_using:
+          type: integer
+          minimum: 0
+          readOnly: true
+          description: At the workspace, how many of its hubs use the product; archived and trashed hubs use none.
 
     ModuleList:
       type: object

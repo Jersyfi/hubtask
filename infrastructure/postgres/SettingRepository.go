@@ -21,7 +21,10 @@ import (
 // above it in the same shape: instance_setting and plan_setting.
 type SettingRepository struct{}
 
-var _ settingrepo.Settings = SettingRepository{}
+var (
+	_ settingrepo.Settings  = SettingRepository{}
+	_ settingrepo.HubCounts = SettingRepository{}
+)
 
 // Above answers the installation's and the workspace's plan's entries under a key prefix.
 func (SettingRepository) Above(ctx context.Context, prefix string) (domain.Layer, domain.Layer, error) {
@@ -183,6 +186,29 @@ func (SettingRepository) HubsWithout(ctx context.Context, key domain.Key) ([]sha
 		return nil, queryFailed("reading the hubs without a setting", err)
 	}
 	return hubIDs(rows)
+}
+
+// CountHubs counts the workspace's live hubs by what they store under each key, in one statement.
+func (SettingRepository) CountHubs(ctx context.Context, keys []domain.Key) (map[domain.Key]settingrepo.HubCount, error) {
+	queries, err := queriesFrom(ctx)
+	if err != nil {
+		return nil, err
+	}
+	names := make([]string, 0, len(keys))
+	for _, key := range keys {
+		names = append(names, string(key))
+	}
+	rows, err := queries.CountHubsUsingModules(ctx, names)
+	if err != nil {
+		return nil, queryFailed("counting the hubs by a setting", err)
+	}
+	counts := make(map[domain.Key]settingrepo.HubCount, len(rows))
+	for _, row := range rows {
+		counts[domain.Key(row.Key)] = settingrepo.HubCount{
+			StoredOn: int(row.StoredOn), StoredOff: int(row.StoredOff), Hubs: int(row.Hubs),
+		}
+	}
+	return counts, nil
 }
 
 // PinHubs writes the value at each hub named that stores none under the key, in one statement.

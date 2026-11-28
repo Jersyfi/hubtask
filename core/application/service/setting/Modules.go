@@ -81,6 +81,9 @@ type Modules struct {
 	// them without a reload (UC-INS-21 check 12). A nil Changes records nothing.
 	Changes changelog.ChangeLog
 	HLC     clock.HLCSource
+	// Hubs counts the hubs using each module for the workspace's read (ModuleState.hubs_using).
+	// Nil counts nothing.
+	Hubs settingrepo.HubCounts
 }
 
 // Holder holds the workspace's configuration until the transaction ends.
@@ -182,6 +185,8 @@ type ListModules struct{ Modules Modules }
 type ModuleRow struct {
 	State   module.State
 	Options []OptionRow
+	// HubsUsing is how many live hubs use the module, counted at the workspace only.
+	HubsUsing *int
 }
 
 // Execute reads the modules at the place.
@@ -216,9 +221,47 @@ func (h ListModules) Rows(ctx context.Context, actor appshared.ActorContext, hub
 		for _, state := range module.Resolve(layers...) {
 			rows = append(rows, ModuleRow{State: state, Options: optionRows(state.Module, layers)})
 		}
-		return nil
+		if !hubID.IsZero() || h.Modules.Hubs == nil {
+			return nil
+		}
+		return h.Modules.countHubsUsing(ctx, layers, rows)
 	})
 	return rows, err
+}
+
+// countHubsUsing counts, per module, the live hubs it is on in: one statement counts what the hubs
+// store, and each of a stored true, a stored false and nothing resolves through the layers above,
+// so a lock above the hubs decides as it does for one hub.
+func (m Modules) countHubsUsing(ctx context.Context, workspace []domain.Layer, rows []ModuleRow) error {
+	keys := make([]domain.Key, 0, len(rows))
+	for _, row := range rows {
+		keys = append(keys, row.State.Module.SettingKey())
+	}
+	counts, err := m.Hubs.CountHubs(ctx, keys)
+	if err != nil {
+		return err
+	}
+	onWith := func(key module.Key, stored map[domain.Key]domain.Entry) bool {
+		hub := domain.Layer{Level: domain.LevelHub, Entries: stored}
+		on, _ := domain.Resolve(key.Definition(), append(slices.Clone(workspace), hub)...).Effective.(bool)
+		return on
+	}
+	for i, row := range rows {
+		key := row.State.Module
+		count := counts[key.SettingKey()]
+		using := 0
+		if onWith(key, map[domain.Key]domain.Entry{key.SettingKey(): {Value: true, Hold: domain.HoldSet}}) {
+			using += count.StoredOn
+		}
+		if onWith(key, map[domain.Key]domain.Entry{key.SettingKey(): {Value: false, Hold: domain.HoldSet}}) {
+			using += count.StoredOff
+		}
+		if onWith(key, map[domain.Key]domain.Entry{}) {
+			using += count.Hubs - count.StoredOn - count.StoredOff
+		}
+		rows[i].HubsUsing = &using
+	}
+	return nil
 }
 
 // Switch is what a place says about one module: on, off, or left to the level above.
@@ -764,6 +807,9 @@ func RowsOutput(rows []ModuleRow) usecase.Output {
 	modules, _ := out["modules"].([]usecase.Output)
 	for i, row := range modules {
 		row["options"] = OptionsOutput(rows[i].Options)["data"]
+		if rows[i].HubsUsing != nil {
+			row["hubs_using"] = *rows[i].HubsUsing
+		}
 	}
 	return out
 }

@@ -11,6 +11,56 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+const countHubsUsingModules = `-- name: CountHubsUsingModules :many
+SELECT k.key::text AS key,
+  count(sv.scope_id) FILTER (WHERE sv.value = 'true'::jsonb) AS stored_on,
+  count(sv.scope_id) FILTER (WHERE sv.value = 'false'::jsonb) AS stored_off,
+  count(*) AS hubs
+FROM container c
+CROSS JOIN unnest($1::text[]) AS k(key)
+LEFT JOIN setting_value sv
+  ON sv.tenant_id = current_tenant_id() AND sv.level = 'HUB' AND sv.scope_id = c.id AND sv.key = k.key
+WHERE c.tenant_id = current_tenant_id() AND c.type = 'HUB'
+  AND c.deleted_at IS NULL AND c.archived_at IS NULL
+GROUP BY k.key
+ORDER BY k.key
+`
+
+type CountHubsUsingModulesRow struct {
+	Key       string
+	StoredOn  int64
+	StoredOff int64
+	Hubs      int64
+}
+
+// Per key, how many of the workspace's live hubs store true, how many false, and how many hubs
+// there are; the caller resolves a hub storing nothing through the levels above. Archived and
+// trashed hubs use nothing.
+func (q *Queries) CountHubsUsingModules(ctx context.Context, keys []string) ([]CountHubsUsingModulesRow, error) {
+	rows, err := q.db.Query(ctx, countHubsUsingModules, keys)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []CountHubsUsingModulesRow{}
+	for rows.Next() {
+		var i CountHubsUsingModulesRow
+		if err := rows.Scan(
+			&i.Key,
+			&i.StoredOn,
+			&i.StoredOff,
+			&i.Hubs,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const deleteSettingValue = `-- name: DeleteSettingValue :execrows
 DELETE FROM setting_value
 WHERE level = $1 AND scope_id = $2 AND key = $3

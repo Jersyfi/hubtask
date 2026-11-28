@@ -49,6 +49,18 @@ type Settings interface {
 	PinHubs(ctx context.Context, pin HubPin, at time.Time) ([]shared.ID, error)
 }
 
+// HubCounts counts the workspace's hubs by what they store under keys.
+type HubCounts interface {
+	// CountHubs answers, per key, how many live hubs store true, how many false, and how many live
+	// hubs the workspace has - archived and trashed hubs left out.
+	CountHubs(ctx context.Context, keys []domain.Key) (map[domain.Key]HubCount, error)
+}
+
+// HubCount is the live hubs of a workspace by what they store under one key.
+type HubCount struct {
+	StoredOn, StoredOff, Hubs int
+}
+
 // HubPin is the value PinHubs writes at Hubs - a module's flag, an option's ON or OFF - except at
 // a hub that stores true under one of OnWhere, which gets true.
 type HubPin struct {

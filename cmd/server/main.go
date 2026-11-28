@@ -2056,6 +2056,7 @@ func run() error {
 		Hold:   postgres.NewConfigRepository(),
 		// A switch reaches the other devices as a change record (offline-sync.md §3.1).
 		Changes: changes, HLC: hybrid,
+		Hubs: postgres.SettingRepository{},
 	}
 	// A change of the workspace's name or look reaches the other devices as the same record
 	// (ADR-0112).

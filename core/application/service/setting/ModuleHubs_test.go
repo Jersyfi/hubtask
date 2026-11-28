@@ -13,6 +13,7 @@ import (
 	"github.com/Jersyfi/hubtask/core/application/service/access"
 	settingservice "github.com/Jersyfi/hubtask/core/application/service/setting"
 	appshared "github.com/Jersyfi/hubtask/core/application/shared"
+	"github.com/Jersyfi/hubtask/core/application/usecase"
 	"github.com/Jersyfi/hubtask/core/domain/model/module"
 	domain "github.com/Jersyfi/hubtask/core/domain/model/setting"
 	"github.com/Jersyfi/hubtask/core/domain/model/shared"
@@ -380,5 +381,51 @@ func TestTheTrailNamesAModuleBroughtAlongIntoAChosenHub(t *testing.T) {
 		if !slices.Equal(named[key], []string{office.String()}) {
 			t.Errorf("the trail names %v as the hubs %s was switched on in, want the chosen hub", named[key], key)
 		}
+	}
+}
+
+// ModuleState.hubs_using (contract §7.1): at the workspace, a hub storing on and one storing
+// nothing use a module the workspace has on, a hub storing off does not; with the workspace off
+// none does, and a plan's lock on counts every hub. A hub's read counts nothing.
+func TestTheWorkspacesReadCountsTheHubsUsingAModule(t *testing.T) {
+	ctx := context.Background()
+	modules, store, _ := fixture()
+	modules.Hubs = store
+	first, second, third := shared.MustParseID("018f0000-0000-7000-8000-0000000000c1"),
+		shared.MustParseID("018f0000-0000-7000-8000-0000000000c2"), shared.MustParseID("018f0000-0000-7000-8000-0000000000c3")
+	store.hubs = []shared.ID{first, second, third}
+	key := module.Planning.SettingKey()
+	store.rows[settingrepo.Place{Level: domain.LevelHub, ScopeID: first}] = map[domain.Key]domain.Entry{key: {Value: true, Hold: domain.HoldSet}}
+	store.rows[settingrepo.Place{Level: domain.LevelHub, ScopeID: second}] = map[domain.Key]domain.Entry{key: {Value: false, Hold: domain.HoldSet}}
+	read := settingservice.ListModules{Modules: modules}
+	using := func(hubID shared.ID) any {
+		t.Helper()
+		out, err := read.Descriptor().Handler.Invoke(ctx, actor(), usecase.Input{"hub_id": hubID.String()})
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, row := range out["modules"].([]usecase.Output) {
+			if row["module"] == string(module.Planning) {
+				return row["hubs_using"]
+			}
+		}
+		t.Fatal("Planning missing")
+		return nil
+	}
+	workspace := settingrepo.Place{Level: domain.LevelWorkspace, ScopeID: tenant}
+
+	if got := using(""); got != 0 {
+		t.Errorf("with the workspace off, %v hubs use Planning, want 0", got)
+	}
+	store.rows[workspace] = map[domain.Key]domain.Entry{key: {Value: true, Hold: domain.HoldSet}}
+	if got := using(""); got != 2 {
+		t.Errorf("with the workspace on, %v hubs use Planning, want the one storing on and the one storing nothing", got)
+	}
+	store.plan.Entries[key] = domain.Entry{Value: true, Hold: domain.HoldLock}
+	if got := using(""); got != 3 {
+		t.Errorf("with the plan locking it on, %v hubs use Planning, want every hub", got)
+	}
+	if got := using(hub); got != nil {
+		t.Errorf("a hub's read counts %v hubs", got)
 	}
 }
