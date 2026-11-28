@@ -43457,14 +43457,14 @@ type ClientInterface interface {
 
 	// DeletePagePublicLink Take a page's public link away
 	//
-	// The link answers nothing from then on. Needs MANAGE_MEMBERS on the hub.
+	// The link answers nothing from then on. Needs MANAGE_MEMBERS on the hub. Needs the Wiki's option *Sharing outside* in use at the page's hub (`module.option_off`).
 	//
 	// Corresponds with DELETE /pages/{pageId}/public-link (the `DeletePagePublicLink` operationId).
 	DeletePagePublicLink(ctx context.Context, pageId PageId, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// CreatePagePublicLink Make a page's public link
 	//
-	// Makes the page's public link and answers its token - once; only a hash of it is kept. Whoever holds the link reads the page alone without signing in, never the pages under it, its comments or its history. A new link replaces the previous one, which stops answering. Refused with `pages.public_links_off` unless the workspace allows public links, and with `pages.public_link_restricted` for a page behind a restriction. The link reads as the person who made it: once they no longer read the page, it answers nothing. Needs MANAGE_MEMBERS on the hub.
+	// Makes the page's public link and answers its token - once; only a hash of it is kept. Whoever holds the link reads the page alone without signing in, never the pages under it, its comments or its history. A new link replaces the previous one, which stops answering. Refused with `pages.public_links_off` unless the workspace allows public links, and with `pages.public_link_restricted` for a page behind a restriction. The link reads as the person who made it: once they no longer read the page, it answers nothing. Needs MANAGE_MEMBERS on the hub. Needs the Wiki's option *Sharing outside* in use at the page's hub (`module.option_off`), a flag the hub only narrows.
 	//
 	// Corresponds with POST /pages/{pageId}/public-link (the `CreatePagePublicLink` operationId).
 	CreatePagePublicLink(ctx context.Context, pageId PageId, reqEditors ...RequestEditorFn) (*http.Response, error)
@@ -44563,7 +44563,7 @@ type ClientInterface interface {
 
 	// GetPublicPage A page opened by its public link
 	//
-	// The page as a standalone HTML document - no script, no style sheet from elsewhere, every word escaped - as it stands now. An unknown token, a replaced or removed link, a workspace that no longer allows public links, a page trashed or restricted since, and a link whose maker no longer reads the page all answer the same 404. The page's pictures are drawn from the link's own media route; a mention of another page shows that page's title only where that page has a public link of its own, and every other mention and every file is left out.
+	// The page as a standalone HTML document - no script, no style sheet from elsewhere, every word escaped - as it stands now. An unknown token, a replaced or removed link, a workspace that no longer allows public links, a page whose hub leaves the Wiki or its option *Sharing outside* out, a page trashed or restricted since, and a link whose maker no longer reads the page all answer the same 404. The page's pictures are drawn from the link's own media route; a mention of another page shows that page's title only where that page has a public link of its own, and every other mention and every file is left out.
 	//
 	// Corresponds with GET /public/pages/{token} (the `GetPublicPage` operationId).
 	GetPublicPage(ctx context.Context, token string, reqEditors ...RequestEditorFn) (*http.Response, error)
@@ -65198,7 +65198,7 @@ func (c *Client) AttachPageMedia(ctx context.Context, pageId PageId, body Attach
 
 // DeletePagePublicLink Take a page's public link away
 //
-// The link answers nothing from then on. Needs MANAGE_MEMBERS on the hub.
+// The link answers nothing from then on. Needs MANAGE_MEMBERS on the hub. Needs the Wiki's option *Sharing outside* in use at the page's hub (`module.option_off`).
 //
 // Corresponds with DELETE /pages/{pageId}/public-link (the `DeletePagePublicLink` operationId).
 func (c *Client) DeletePagePublicLink(ctx context.Context, pageId PageId, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -65215,7 +65215,7 @@ func (c *Client) DeletePagePublicLink(ctx context.Context, pageId PageId, reqEdi
 
 // CreatePagePublicLink Make a page's public link
 //
-// Makes the page's public link and answers its token - once; only a hash of it is kept. Whoever holds the link reads the page alone without signing in, never the pages under it, its comments or its history. A new link replaces the previous one, which stops answering. Refused with `pages.public_links_off` unless the workspace allows public links, and with `pages.public_link_restricted` for a page behind a restriction. The link reads as the person who made it: once they no longer read the page, it answers nothing. Needs MANAGE_MEMBERS on the hub.
+// Makes the page's public link and answers its token - once; only a hash of it is kept. Whoever holds the link reads the page alone without signing in, never the pages under it, its comments or its history. A new link replaces the previous one, which stops answering. Refused with `pages.public_links_off` unless the workspace allows public links, and with `pages.public_link_restricted` for a page behind a restriction. The link reads as the person who made it: once they no longer read the page, it answers nothing. Needs MANAGE_MEMBERS on the hub. Needs the Wiki's option *Sharing outside* in use at the page's hub (`module.option_off`), a flag the hub only narrows.
 //
 // Corresponds with POST /pages/{pageId}/public-link (the `CreatePagePublicLink` operationId).
 func (c *Client) CreatePagePublicLink(ctx context.Context, pageId PageId, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -67544,7 +67544,7 @@ func (c *Client) SubmitPublicForm(ctx context.Context, token string, body Submit
 
 // GetPublicPage A page opened by its public link
 //
-// The page as a standalone HTML document - no script, no style sheet from elsewhere, every word escaped - as it stands now. An unknown token, a replaced or removed link, a workspace that no longer allows public links, a page trashed or restricted since, and a link whose maker no longer reads the page all answer the same 404. The page's pictures are drawn from the link's own media route; a mention of another page shows that page's title only where that page has a public link of its own, and every other mention and every file is left out.
+// The page as a standalone HTML document - no script, no style sheet from elsewhere, every word escaped - as it stands now. An unknown token, a replaced or removed link, a workspace that no longer allows public links, a page whose hub leaves the Wiki or its option *Sharing outside* out, a page trashed or restricted since, and a link whose maker no longer reads the page all answer the same 404. The page's pictures are drawn from the link's own media route; a mention of another page shows that page's title only where that page has a public link of its own, and every other mention and every file is left out.
 //
 // Corresponds with GET /public/pages/{token} (the `GetPublicPage` operationId).
 func (c *Client) GetPublicPage(ctx context.Context, token string, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -125990,7 +125990,7 @@ type ClientWithResponsesInterface interface {
 
 	// DeletePagePublicLinkWithResponse Take a page's public link away
 	//
-	// The link answers nothing from then on. Needs MANAGE_MEMBERS on the hub.
+	// The link answers nothing from then on. Needs MANAGE_MEMBERS on the hub. Needs the Wiki's option *Sharing outside* in use at the page's hub (`module.option_off`).
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -125999,7 +125999,7 @@ type ClientWithResponsesInterface interface {
 
 	// CreatePagePublicLinkWithResponse Make a page's public link
 	//
-	// Makes the page's public link and answers its token - once; only a hash of it is kept. Whoever holds the link reads the page alone without signing in, never the pages under it, its comments or its history. A new link replaces the previous one, which stops answering. Refused with `pages.public_links_off` unless the workspace allows public links, and with `pages.public_link_restricted` for a page behind a restriction. The link reads as the person who made it: once they no longer read the page, it answers nothing. Needs MANAGE_MEMBERS on the hub.
+	// Makes the page's public link and answers its token - once; only a hash of it is kept. Whoever holds the link reads the page alone without signing in, never the pages under it, its comments or its history. A new link replaces the previous one, which stops answering. Refused with `pages.public_links_off` unless the workspace allows public links, and with `pages.public_link_restricted` for a page behind a restriction. The link reads as the person who made it: once they no longer read the page, it answers nothing. Needs MANAGE_MEMBERS on the hub. Needs the Wiki's option *Sharing outside* in use at the page's hub (`module.option_off`), a flag the hub only narrows.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -127204,7 +127204,7 @@ type ClientWithResponsesInterface interface {
 
 	// GetPublicPageWithResponse A page opened by its public link
 	//
-	// The page as a standalone HTML document - no script, no style sheet from elsewhere, every word escaped - as it stands now. An unknown token, a replaced or removed link, a workspace that no longer allows public links, a page trashed or restricted since, and a link whose maker no longer reads the page all answer the same 404. The page's pictures are drawn from the link's own media route; a mention of another page shows that page's title only where that page has a public link of its own, and every other mention and every file is left out.
+	// The page as a standalone HTML document - no script, no style sheet from elsewhere, every word escaped - as it stands now. An unknown token, a replaced or removed link, a workspace that no longer allows public links, a page whose hub leaves the Wiki or its option *Sharing outside* out, a page trashed or restricted since, and a link whose maker no longer reads the page all answer the same 404. The page's pictures are drawn from the link's own media route; a mention of another page shows that page's title only where that page has a public link of its own, and every other mention and every file is left out.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -190154,7 +190154,7 @@ func (c *ClientWithResponses) AttachPageMediaWithResponse(ctx context.Context, p
 
 // DeletePagePublicLinkWithResponse Take a page's public link away
 //
-// The link answers nothing from then on. Needs MANAGE_MEMBERS on the hub.
+// The link answers nothing from then on. Needs MANAGE_MEMBERS on the hub. Needs the Wiki's option *Sharing outside* in use at the page's hub (`module.option_off`).
 //
 // Returns a wrapper object for the known response body format(s).
 //
@@ -190169,7 +190169,7 @@ func (c *ClientWithResponses) DeletePagePublicLinkWithResponse(ctx context.Conte
 
 // CreatePagePublicLinkWithResponse Make a page's public link
 //
-// Makes the page's public link and answers its token - once; only a hash of it is kept. Whoever holds the link reads the page alone without signing in, never the pages under it, its comments or its history. A new link replaces the previous one, which stops answering. Refused with `pages.public_links_off` unless the workspace allows public links, and with `pages.public_link_restricted` for a page behind a restriction. The link reads as the person who made it: once they no longer read the page, it answers nothing. Needs MANAGE_MEMBERS on the hub.
+// Makes the page's public link and answers its token - once; only a hash of it is kept. Whoever holds the link reads the page alone without signing in, never the pages under it, its comments or its history. A new link replaces the previous one, which stops answering. Refused with `pages.public_links_off` unless the workspace allows public links, and with `pages.public_link_restricted` for a page behind a restriction. The link reads as the person who made it: once they no longer read the page, it answers nothing. Needs MANAGE_MEMBERS on the hub. Needs the Wiki's option *Sharing outside* in use at the page's hub (`module.option_off`), a flag the hub only narrows.
 //
 // Returns a wrapper object for the known response body format(s).
 //
@@ -192112,7 +192112,7 @@ func (c *ClientWithResponses) SubmitPublicFormWithResponse(ctx context.Context, 
 
 // GetPublicPageWithResponse A page opened by its public link
 //
-// The page as a standalone HTML document - no script, no style sheet from elsewhere, every word escaped - as it stands now. An unknown token, a replaced or removed link, a workspace that no longer allows public links, a page trashed or restricted since, and a link whose maker no longer reads the page all answer the same 404. The page's pictures are drawn from the link's own media route; a mention of another page shows that page's title only where that page has a public link of its own, and every other mention and every file is left out.
+// The page as a standalone HTML document - no script, no style sheet from elsewhere, every word escaped - as it stands now. An unknown token, a replaced or removed link, a workspace that no longer allows public links, a page whose hub leaves the Wiki or its option *Sharing outside* out, a page trashed or restricted since, and a link whose maker no longer reads the page all answer the same 404. The page's pictures are drawn from the link's own media route; a mention of another page shows that page's title only where that page has a public link of its own, and every other mention and every file is left out.
 //
 // Returns a wrapper object for the known response body format(s).
 //

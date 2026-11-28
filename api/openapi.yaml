@@ -25854,7 +25854,8 @@ paths:
         Refused with `pages.public_links_off` unless the workspace allows public links, and with
         `pages.public_link_restricted` for a page behind a restriction. The link reads as the
         person who made it: once they no longer read the page, it answers nothing. Needs
-        MANAGE_MEMBERS on the hub.
+        MANAGE_MEMBERS on the hub. Needs the Wiki's option *Sharing outside* in use at the page's
+        hub (`module.option_off`), a flag the hub only narrows.
       responses:
         "201":
           description: Made
@@ -25870,7 +25871,9 @@ paths:
       x-hubtask-rest: generated
       x-hubtask-cli: "page unlink"
       summary: Take a page's public link away
-      description: The link answers nothing from then on. Needs MANAGE_MEMBERS on the hub.
+      description: >
+        The link answers nothing from then on. Needs MANAGE_MEMBERS on the hub. Needs the Wiki's
+        option *Sharing outside* in use at the page's hub (`module.option_off`).
       responses:
         "204":
           description: Taken away
@@ -26445,11 +26448,11 @@ paths:
       description: >
         The page as a standalone HTML document - no script, no style sheet from elsewhere, every
         word escaped - as it stands now. An unknown token, a replaced or removed link, a workspace
-        that no longer allows public links, a page trashed or restricted since, and a link whose
-        maker no longer reads the page all answer the same 404. The page's pictures are drawn from
-        the link's own media route; a mention of another page shows that page's title only where
-        that page has a public link of its own, and every other mention and every file is left
-        out.
+        that no longer allows public links, a page whose hub leaves the Wiki or its option *Sharing
+        outside* out, a page trashed or restricted since, and a link whose maker no longer reads
+        the page all answer the same 404. The page's pictures are drawn from the link's own media
+        route; a mention of another page shows that page's title only where that page has a public
+        link of its own, and every other mention and every file is left out.
       responses:
         "200":
           description: The page

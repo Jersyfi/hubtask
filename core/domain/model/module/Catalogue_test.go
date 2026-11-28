@@ -40,7 +40,7 @@ var catalogueRows = []catalogueRow{
 	{module: module.Planning, key: "baselines"},
 	{module: module.Knowledge, key: "comments", standard: true},
 	{module: module.Knowledge, key: "drafts", flag: "knowledge.drafts", hubAlone: true},
-	{module: module.Knowledge, key: "public_links", flag: "knowledge.public_links", joins: "P5"},
+	{module: module.Knowledge, key: "public_links", flag: "knowledge.public_links"},
 	{module: module.Knowledge, key: "translations"},
 	{module: module.Knowledge, key: "help_articles", needs: []module.OptionRef{{Module: module.ServiceDesk}}, joins: "P5"},
 	{module: module.Whiteboard, key: "comments", standard: true},

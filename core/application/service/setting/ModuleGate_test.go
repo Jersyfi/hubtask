@@ -262,6 +262,7 @@ var optionRows = map[module.OptionRef][]string{
 	module.Translations:   {"ListPageLanguageVariants", "LinkPageLanguageVariant", "UnlinkPageLanguageVariant"},
 	module.PageComments:   {"AddPageComment", "ListPageComments", "ChangePageComment", "DeletePageComment"},
 	module.Drafts:         {"PublishPage", "DiscardPageDraft", "VerifyPage"},
+	module.PublicLinks:    {"CreatePagePublicLink", "DeletePagePublicLink"},
 	module.RatesBudgets: {
 		"ListBillingRates", "SetBillingRate", "RemoveBillingRate", "ListCostRates", "SetCostRate", "RemoveCostRate",
 		"ReadBudget", "SetBudget", "RemoveBudget", "ExportTimeRecords.costs",

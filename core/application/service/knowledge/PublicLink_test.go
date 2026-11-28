@@ -97,13 +97,19 @@ func (e *fixedEntropy) Bytes(n int) ([]byte, error) {
 	return bytes.Repeat([]byte{e.fill}, n), nil
 }
 
-type knowledgeOn struct{ off bool }
+// knowledgeOn answers the Wiki and its option Sharing outside at each hub.
+type knowledgeOn struct{ off, sharingOff bool }
 
-func (k knowledgeOn) On(context.Context, appshared.ActorContext, shared.ID) (module.Set, error) {
-	if k.off {
-		return module.Set{}, nil
+func (k knowledgeOn) RequireOption(_ context.Context, _ appshared.ActorContext, _, _ shared.ID, ref module.OptionRef) error {
+	switch {
+	case ref != module.PublicLinks:
+		return module.OptionRefusal(ref, module.OptionOffCode)
+	case k.off:
+		return module.OptionRefusal(ref, module.OffCode)
+	case k.sharingOff:
+		return module.OptionRefusal(ref, module.OptionOffCode)
 	}
-	return module.Set{module.Knowledge}, nil
+	return nil
 }
 
 // UC-DOC-08 check 4: a page's public link is made only where the workspace allows it and never
@@ -152,6 +158,11 @@ func TestAPublicLinkOpensThePageAloneWhileTheWorkspaceAllowsIt(t *testing.T) {
 	modules.off = true
 	gone("the module off")
 	modules.off = false
+
+	// Sharing outside is a flag a hub only narrows: the page's hub leaving it out closes the link.
+	modules.sharingOff = true
+	gone("the page's hub leaves Sharing outside out")
+	modules.sharingOff = false
 
 	if _, err := (SetPublicLinksPolicy{Space: f.space}).Execute(ctx, as(anna), false); err != nil {
 		t.Fatal(err)

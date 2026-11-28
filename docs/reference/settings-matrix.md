@@ -312,6 +312,7 @@ one workspace, by person and place.
 | `knowledge.public_links` | INSTANCE | `admin:instance` | the installation's operators |
 | `knowledge.public_links` | PLAN | `admin:instance` | the installation's operators |
 | `knowledge.public_links` | WORKSPACE | `MANAGE_MEMBERS` | OWNER, ADMIN |
+| `knowledge.public_links` | HUB | `STRUCTURE` | OWNER, ADMIN |
 | `knowledge.cover_images` | INSTANCE | `admin:instance` | the installation's operators |
 | `knowledge.cover_images` | PLAN | `admin:instance` | the installation's operators |
 | `knowledge.cover_images` | WORKSPACE | `MANAGE_MEMBERS` | OWNER, ADMIN |

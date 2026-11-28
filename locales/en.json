@@ -4692,7 +4692,7 @@
   "app.instance.section_set": "{count} set here",
   "app.instance.section_set_locked": "{count} set here · {locked} locked",
   "app.instance.setting.knowledge.drafts": "Drafts and verification",
-  "app.instance.setting.knowledge.public_links": "Public links to pages",
+  "app.instance.setting.knowledge.public_links": "Sharing outside",
   "app.instance.setting.knowledge.cover_images": "Image library for covers",
   "app.instance.setting.sign_in.min_length": "Minimum length",
   "app.instance.setting.sign_in.min_classes": "At least this many of the four kinds",

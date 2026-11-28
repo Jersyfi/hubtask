@@ -53,14 +53,9 @@ type PublicLinking struct {
 	Settings settingrepo.Settings
 	Entropy  clock.Entropy
 	Accounts identityrepo.Accounts
-	// Modules answers whether the knowledge module is on at the page's hub: the unauthenticated
-	// route passes no catalogue gate, so it asks itself.
-	Modules ModuleStates
-}
-
-// ModuleStates answers the modules on at a place (setting.Modules).
-type ModuleStates interface {
-	On(ctx context.Context, actor appshared.ActorContext, hubID shared.ID) (module.Set, error)
+	// Modules answers whether Sharing outside, and with it the Wiki, is in use at the page's hub:
+	// the unauthenticated route passes no catalogue gate, so it asks itself.
+	Modules OptionsInUse
 }
 
 // publicLinksAllowed resolves the workspace's switch inside the caller's transaction; without a
@@ -289,7 +284,7 @@ func (h CreatePagePublicLink) Descriptor() usecase.Descriptor {
 			out["token"] = minted.Token.Secret()
 			return out, nil
 		}),
-	}, wiki)
+	}, module.PublicLinks)
 }
 
 // LinkOutput is a link without its token (api/openapi.yaml, schema PagePublicLink).
@@ -348,7 +343,7 @@ func (h DeletePagePublicLink) Descriptor() usecase.Descriptor {
 			}
 			return nil, h.Execute(ctx, actor, id)
 		}),
-	}, wiki)
+	}, module.PublicLinks)
 }
 
 // PublicPage is a page as its public link shows it: the page alone, as it stands now, with the
@@ -561,12 +556,13 @@ func (h ReadPublicPage) opened(ctx context.Context, tenant shared.ID, link domai
 		return domain.Page{}, err
 	}
 	if h.Space.Public.Modules != nil {
-		on, err := h.Space.Public.Modules.On(ctx, maker, page.HubID)
-		if err != nil && !errors.Is(err, shared.ErrNotFound) {
-			return domain.Page{}, err
-		}
-		if !on.Has(module.Knowledge) {
+		// A hub only narrows Sharing outside; any refusal is the unknown token's answer (T-21).
+		err := h.Space.Public.Modules.RequireOption(ctx, maker, page.HubID, "", module.PublicLinks)
+		if errors.Is(err, shared.ErrForbidden) || errors.Is(err, shared.ErrNotFound) {
 			return domain.Page{}, linkGone()
+		}
+		if err != nil {
+			return domain.Page{}, err
 		}
 	}
 	reads, err := h.Space.Authorizer.Permits(ctx, maker, h.Space.request(page.HubID, service.PermissionRead,

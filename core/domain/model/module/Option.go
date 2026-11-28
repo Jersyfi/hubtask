@@ -86,6 +86,10 @@ var PageComments = OptionRef{Module: Knowledge, Option: "comments"}
 // switch.
 var Drafts = OptionRef{Module: Knowledge, Option: "drafts"}
 
+// PublicLinks lets a page be opened read-only by a link without signing in (UC-DOC-08): the
+// workspace's switch, which a hub only narrows - the Wiki's *Sharing outside*.
+var PublicLinks = OptionRef{Module: Knowledge, Option: "public_links"}
+
 // Translations lets a hub's pages carry language variants, which a portal answers in their
 // language (UC-DOC-13).
 var Translations = OptionRef{Module: Knowledge, Option: "translations"}
@@ -156,6 +160,7 @@ var options = []Option{
 	{Module: Planning, Key: Baselines.Option},
 	{Module: Knowledge, Key: PageComments.Option, Standard: true},
 	{Module: Knowledge, Key: Drafts.Option, FlagKey: "knowledge.drafts", HubAlone: true},
+	{Module: Knowledge, Key: PublicLinks.Option, FlagKey: "knowledge.public_links"},
 	{Module: Knowledge, Key: Translations.Option},
 	{Module: Whiteboard, Key: WhiteboardComments.Option, Standard: true},
 	{Module: ServiceDesk, Key: Promises.Option, Standard: true},
