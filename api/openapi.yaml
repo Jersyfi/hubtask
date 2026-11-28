@@ -2769,7 +2769,8 @@ paths:
       summary: Weeks to decide, or one's own
       description: >
         At most 100, the oldest first: the caller's own weeks in any state with `mine`, else other
-        people's weeks in a state - SUBMITTED without - that the caller may decide.
+        people's weeks in a state - SUBMITTED without - that the caller may decide. Needs Time's
+        option *Timesheets and approval* allowed at the workspace (`module.option_off`).
       parameters:
         - $ref: "#/components/parameters/TimeFrom"
         - $ref: "#/components/parameters/TimeTo"
@@ -2795,7 +2796,8 @@ paths:
       description: >
         Its state, records, each day's minutes and whether the day is locked. The caller's own, or
         another person's for whoever approves time at every place the week's entries lie in; where
-        the workspace shows only sums, another person's week only while it is handed in.
+        the workspace shows only sums, another person's week only while it is handed in. Needs Time's
+        option *Timesheets and approval* allowed at the workspace (`module.option_off`).
       parameters:
         - { name: account_id, in: query, schema: { type: string, format: uuid }, description: "The person; the caller without." }
       responses:
@@ -2815,7 +2817,10 @@ paths:
       x-hubtask-rest: generated
       x-hubtask-cli: "timesheet copy"
       summary: Copy last week into this one
-      description: The caller's records of the week before, each to the same weekday, leaving out corrections and locked days.
+      description: >
+        The caller's records of the week before, each to the same weekday, leaving out corrections
+        and locked days. Needs Time's option *Timesheets and approval* allowed at the workspace
+        (`module.option_off`).
       responses:
         "200":
           description: Copied
@@ -2838,7 +2843,10 @@ paths:
       x-hubtask-rest: generated
       x-hubtask-cli: "timesheet submit"
       summary: Hand one's week in
-      description: With its total; an empty week is refused (`timesheets.empty`). Its records then no longer change until it is sent back or taken back.
+      description: >
+        With its total; an empty week is refused (`timesheets.empty`). Its records then no longer
+        change until it is sent back or taken back. Needs Time's option *Timesheets and approval*
+        allowed at the workspace (`module.option_off`).
       responses:
         "200":
           description: Handed in
@@ -2856,7 +2864,9 @@ paths:
       x-hubtask-rest: generated
       x-hubtask-cli: "timesheet withdraw"
       summary: Take one's week back
-      description: Before anybody decided; it is open again.
+      description: >
+        Before anybody decided; it is open again. Needs Time's option *Timesheets and approval*
+        allowed at the workspace (`module.option_off`).
       responses:
         "200":
           description: Open again
@@ -2877,7 +2887,8 @@ paths:
       description: >
         Needs APPROVE_TIME or MANAGE_MEMBERS at the workspace or at every hub or collection the
         week's entries lie in; nobody approves their own (`timesheets.own_week`). Its records never
-        change again.
+        change again. Needs Time's option *Timesheets and approval* allowed at the workspace
+        (`module.option_off`).
       requestBody:
         required: true
         content:

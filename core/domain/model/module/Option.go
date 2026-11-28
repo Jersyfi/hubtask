@@ -112,6 +112,9 @@ var Register = OptionRef{Module: Assets, Option: "register"}
 // Software lets a hub count its installed software by product, under the workspace's aliases.
 var Software = OptionRef{Module: Assets, Option: "software"}
 
+// Timesheets lets people hand in their weeks of time and have them approved (UC-TIM-02, UC-TIM-03).
+var Timesheets = OptionRef{Module: Time, Option: "timesheets"}
+
 // options is the catalogue of options, per module in Keys' order.
 var options = []Option{
 	{Module: Workflows, Key: TypesForms.Option, Standard: true},
@@ -130,6 +133,7 @@ var options = []Option{
 	{Module: Assets, Key: Attestation.Option},
 	{Module: Assets, Key: Register.Option},
 	{Module: Assets, Key: Software.Option},
+	{Module: Time, Key: Timesheets.Option},
 }
 
 // Options is every option of the catalogue.

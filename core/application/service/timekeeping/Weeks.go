@@ -11,6 +11,7 @@ import (
 	timerepo "github.com/Jersyfi/hubtask/core/application/repository/timekeeping"
 	appshared "github.com/Jersyfi/hubtask/core/application/shared"
 	"github.com/Jersyfi/hubtask/core/application/usecase"
+	"github.com/Jersyfi/hubtask/core/domain/model/module"
 	"github.com/Jersyfi/hubtask/core/domain/model/shared"
 	domain "github.com/Jersyfi/hubtask/core/domain/model/timekeeping"
 	"github.com/Jersyfi/hubtask/core/domain/service"
@@ -159,6 +160,7 @@ func weekInput() []usecase.Field {
 func (h ReadTimesheet) Descriptor() usecase.Descriptor {
 	return descriptor(usecase.Descriptor{
 		Name:              ReadTimesheetName,
+		Option:            module.Timesheets,
 		JudgedAtWorkspace: "a person's week of time, across hubs.",
 		Summary: "Answers a week from Monday: its state, its records, each day's minutes and whether the day is " +
 			"locked. The caller's own, or another person's for whoever approves time at every place the week's " +
@@ -241,6 +243,7 @@ func (h CopyTimesheetWeek) Execute(ctx context.Context, actor appshared.ActorCon
 func (h CopyTimesheetWeek) Descriptor() usecase.Descriptor {
 	return descriptor(usecase.Descriptor{
 		Name:              CopyTimesheetWeekName,
+		Option:            module.Timesheets,
 		JudgedAtWorkspace: "a person's week of time, across hubs.",
 		Summary: "Copies the caller's records of the week before into an open week, each to the same weekday, " +
 			"leaving out corrections and days in the locked period. Answers how many were copied.",
@@ -317,6 +320,7 @@ func (h SubmitTimesheet) Execute(ctx context.Context, actor appshared.ActorConte
 func (h SubmitTimesheet) Descriptor() usecase.Descriptor {
 	return descriptor(usecase.Descriptor{
 		Name:              SubmitTimesheetName,
+		Option:            module.Timesheets,
 		JudgedAtWorkspace: "a person's week of time, across hubs.",
 		Summary: "Hands the caller's week in for approval with its total; an empty week is refused " +
 			"(timesheets.empty). Its records then no longer change until it is sent back or taken back.",
@@ -369,6 +373,7 @@ func (h WithdrawTimesheet) Execute(ctx context.Context, actor appshared.ActorCon
 func (h WithdrawTimesheet) Descriptor() usecase.Descriptor {
 	return descriptor(usecase.Descriptor{
 		Name:              WithdrawTimesheetName,
+		Option:            module.Timesheets,
 		JudgedAtWorkspace: "a person's week of time, across hubs.",
 		Summary:           "Takes the caller's handed-in week back before anybody decided; it is open again.",
 		SideEffects:       "Writes the week's state and an audit entry.",
@@ -467,6 +472,7 @@ func (h ApproveTimesheet) Execute(ctx context.Context, actor appshared.ActorCont
 func (h ApproveTimesheet) Descriptor() usecase.Descriptor {
 	return descriptor(usecase.Descriptor{
 		Name:              ApproveTimesheetName,
+		Option:            module.Timesheets,
 		JudgedAtWorkspace: "a person's week of time, across hubs.", Permission: service.PermissionApproveTime,
 		Summary: "Approves another person's handed-in week. Needs APPROVE_TIME or MANAGE_MEMBERS at the workspace " +
 			"or at every hub or collection the week's entries lie in; nobody approves their own (timesheets.own_week). " +
@@ -507,6 +513,7 @@ func (h RejectTimesheet) Execute(ctx context.Context, actor appshared.ActorConte
 func (h RejectTimesheet) Descriptor() usecase.Descriptor {
 	return descriptor(usecase.Descriptor{
 		Name:              RejectTimesheetName,
+		Option:            module.Timesheets,
 		JudgedAtWorkspace: "a person's week of time, across hubs.", Permission: service.PermissionApproveTime,
 		Summary: "Sends another person's handed-in week back with a reason they read; they change it and hand it in " +
 			"again. Needs what approving needs.",
@@ -591,6 +598,7 @@ func (h ListTimesheets) Execute(
 func (h ListTimesheets) Descriptor() usecase.Descriptor {
 	return descriptor(usecase.Descriptor{
 		Name:              ListTimesheetsName,
+		Option:            module.Timesheets,
 		JudgedAtWorkspace: "a person's week of time, across hubs.",
 		Summary: "Lists weeks from a first to a last day, at most 100, the oldest first: the caller's own in any " +
 			"state with `mine`, else other people's weeks in a state - SUBMITTED without - that the caller may decide.",

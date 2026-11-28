@@ -46606,21 +46606,21 @@ type ClientInterface interface {
 
 	// ListTimesheets Weeks to decide, or one's own
 	//
-	// At most 100, the oldest first: the caller's own weeks in any state with `mine`, else other people's weeks in a state - SUBMITTED without - that the caller may decide.
+	// At most 100, the oldest first: the caller's own weeks in any state with `mine`, else other people's weeks in a state - SUBMITTED without - that the caller may decide. Needs Time's option *Timesheets and approval* allowed at the workspace (`module.option_off`).
 	//
 	// Corresponds with GET /timesheets (the `ListTimesheets` operationId).
 	ListTimesheets(ctx context.Context, params *ListTimesheetsParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// ReadTimesheet A week from Monday
 	//
-	// Its state, records, each day's minutes and whether the day is locked. The caller's own, or another person's for whoever approves time at every place the week's entries lie in; where the workspace shows only sums, another person's week only while it is handed in.
+	// Its state, records, each day's minutes and whether the day is locked. The caller's own, or another person's for whoever approves time at every place the week's entries lie in; where the workspace shows only sums, another person's week only while it is handed in. Needs Time's option *Timesheets and approval* allowed at the workspace (`module.option_off`).
 	//
 	// Corresponds with GET /timesheets/{week} (the `ReadTimesheet` operationId).
 	ReadTimesheet(ctx context.Context, week WeekOfTimesheet, params *ReadTimesheetParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// ApproveTimesheetWithBody Approve another person's week
 	//
-	// Needs APPROVE_TIME or MANAGE_MEMBERS at the workspace or at every hub or collection the week's entries lie in; nobody approves their own (`timesheets.own_week`). Its records never change again.
+	// Needs APPROVE_TIME or MANAGE_MEMBERS at the workspace or at every hub or collection the week's entries lie in; nobody approves their own (`timesheets.own_week`). Its records never change again. Needs Time's option *Timesheets and approval* allowed at the workspace (`module.option_off`).
 	//
 	// Takes any type of body and a specified content type.
 	//
@@ -46629,7 +46629,7 @@ type ClientInterface interface {
 
 	// ApproveTimesheet Approve another person's week
 	//
-	// Needs APPROVE_TIME or MANAGE_MEMBERS at the workspace or at every hub or collection the week's entries lie in; nobody approves their own (`timesheets.own_week`). Its records never change again.
+	// Needs APPROVE_TIME or MANAGE_MEMBERS at the workspace or at every hub or collection the week's entries lie in; nobody approves their own (`timesheets.own_week`). Its records never change again. Needs Time's option *Timesheets and approval* allowed at the workspace (`module.option_off`).
 	//
 	// Takes a body of the `application/json` content type.
 	//
@@ -46638,7 +46638,7 @@ type ClientInterface interface {
 
 	// CopyTimesheetWeek Copy last week into this one
 	//
-	// The caller's records of the week before, each to the same weekday, leaving out corrections and locked days.
+	// The caller's records of the week before, each to the same weekday, leaving out corrections and locked days. Needs Time's option *Timesheets and approval* allowed at the workspace (`module.option_off`).
 	//
 	// Corresponds with POST /timesheets/{week}:copy-previous (the `CopyTimesheetWeek` operationId).
 	CopyTimesheetWeek(ctx context.Context, week WeekOfTimesheet, reqEditors ...RequestEditorFn) (*http.Response, error)
@@ -46663,14 +46663,14 @@ type ClientInterface interface {
 
 	// SubmitTimesheet Hand one's week in
 	//
-	// With its total; an empty week is refused (`timesheets.empty`). Its records then no longer change until it is sent back or taken back.
+	// With its total; an empty week is refused (`timesheets.empty`). Its records then no longer change until it is sent back or taken back. Needs Time's option *Timesheets and approval* allowed at the workspace (`module.option_off`).
 	//
 	// Corresponds with POST /timesheets/{week}:submit (the `SubmitTimesheet` operationId).
 	SubmitTimesheet(ctx context.Context, week WeekOfTimesheet, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// WithdrawTimesheet Take one's week back
 	//
-	// Before anybody decided; it is open again.
+	// Before anybody decided; it is open again. Needs Time's option *Timesheets and approval* allowed at the workspace (`module.option_off`).
 	//
 	// Corresponds with POST /timesheets/{week}:withdraw (the `WithdrawTimesheet` operationId).
 	WithdrawTimesheet(ctx context.Context, week WeekOfTimesheet, reqEditors ...RequestEditorFn) (*http.Response, error)
@@ -71717,7 +71717,7 @@ func (c *Client) StopTimer(ctx context.Context, body StopTimerJSONRequestBody, r
 
 // ListTimesheets Weeks to decide, or one's own
 //
-// At most 100, the oldest first: the caller's own weeks in any state with `mine`, else other people's weeks in a state - SUBMITTED without - that the caller may decide.
+// At most 100, the oldest first: the caller's own weeks in any state with `mine`, else other people's weeks in a state - SUBMITTED without - that the caller may decide. Needs Time's option *Timesheets and approval* allowed at the workspace (`module.option_off`).
 //
 // Corresponds with GET /timesheets (the `ListTimesheets` operationId).
 func (c *Client) ListTimesheets(ctx context.Context, params *ListTimesheetsParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -71734,7 +71734,7 @@ func (c *Client) ListTimesheets(ctx context.Context, params *ListTimesheetsParam
 
 // ReadTimesheet A week from Monday
 //
-// Its state, records, each day's minutes and whether the day is locked. The caller's own, or another person's for whoever approves time at every place the week's entries lie in; where the workspace shows only sums, another person's week only while it is handed in.
+// Its state, records, each day's minutes and whether the day is locked. The caller's own, or another person's for whoever approves time at every place the week's entries lie in; where the workspace shows only sums, another person's week only while it is handed in. Needs Time's option *Timesheets and approval* allowed at the workspace (`module.option_off`).
 //
 // Corresponds with GET /timesheets/{week} (the `ReadTimesheet` operationId).
 func (c *Client) ReadTimesheet(ctx context.Context, week WeekOfTimesheet, params *ReadTimesheetParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -71751,7 +71751,7 @@ func (c *Client) ReadTimesheet(ctx context.Context, week WeekOfTimesheet, params
 
 // ApproveTimesheetWithBody Approve another person's week
 //
-// Needs APPROVE_TIME or MANAGE_MEMBERS at the workspace or at every hub or collection the week's entries lie in; nobody approves their own (`timesheets.own_week`). Its records never change again.
+// Needs APPROVE_TIME or MANAGE_MEMBERS at the workspace or at every hub or collection the week's entries lie in; nobody approves their own (`timesheets.own_week`). Its records never change again. Needs Time's option *Timesheets and approval* allowed at the workspace (`module.option_off`).
 //
 // Takes any type of body and a specified content type.
 //
@@ -71770,7 +71770,7 @@ func (c *Client) ApproveTimesheetWithBody(ctx context.Context, week WeekOfTimesh
 
 // ApproveTimesheet Approve another person's week
 //
-// Needs APPROVE_TIME or MANAGE_MEMBERS at the workspace or at every hub or collection the week's entries lie in; nobody approves their own (`timesheets.own_week`). Its records never change again.
+// Needs APPROVE_TIME or MANAGE_MEMBERS at the workspace or at every hub or collection the week's entries lie in; nobody approves their own (`timesheets.own_week`). Its records never change again. Needs Time's option *Timesheets and approval* allowed at the workspace (`module.option_off`).
 //
 // Takes a body of the `application/json` content type.
 //
@@ -71789,7 +71789,7 @@ func (c *Client) ApproveTimesheet(ctx context.Context, week WeekOfTimesheet, bod
 
 // CopyTimesheetWeek Copy last week into this one
 //
-// The caller's records of the week before, each to the same weekday, leaving out corrections and locked days.
+// The caller's records of the week before, each to the same weekday, leaving out corrections and locked days. Needs Time's option *Timesheets and approval* allowed at the workspace (`module.option_off`).
 //
 // Corresponds with POST /timesheets/{week}:copy-previous (the `CopyTimesheetWeek` operationId).
 func (c *Client) CopyTimesheetWeek(ctx context.Context, week WeekOfTimesheet, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -71844,7 +71844,7 @@ func (c *Client) RejectTimesheet(ctx context.Context, week WeekOfTimesheet, body
 
 // SubmitTimesheet Hand one's week in
 //
-// With its total; an empty week is refused (`timesheets.empty`). Its records then no longer change until it is sent back or taken back.
+// With its total; an empty week is refused (`timesheets.empty`). Its records then no longer change until it is sent back or taken back. Needs Time's option *Timesheets and approval* allowed at the workspace (`module.option_off`).
 //
 // Corresponds with POST /timesheets/{week}:submit (the `SubmitTimesheet` operationId).
 func (c *Client) SubmitTimesheet(ctx context.Context, week WeekOfTimesheet, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -71861,7 +71861,7 @@ func (c *Client) SubmitTimesheet(ctx context.Context, week WeekOfTimesheet, reqE
 
 // WithdrawTimesheet Take one's week back
 //
-// Before anybody decided; it is open again.
+// Before anybody decided; it is open again. Needs Time's option *Timesheets and approval* allowed at the workspace (`module.option_off`).
 //
 // Corresponds with POST /timesheets/{week}:withdraw (the `WithdrawTimesheet` operationId).
 func (c *Client) WithdrawTimesheet(ctx context.Context, week WeekOfTimesheet, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -129401,7 +129401,7 @@ type ClientWithResponsesInterface interface {
 
 	// ListTimesheetsWithResponse Weeks to decide, or one's own
 	//
-	// At most 100, the oldest first: the caller's own weeks in any state with `mine`, else other people's weeks in a state - SUBMITTED without - that the caller may decide.
+	// At most 100, the oldest first: the caller's own weeks in any state with `mine`, else other people's weeks in a state - SUBMITTED without - that the caller may decide. Needs Time's option *Timesheets and approval* allowed at the workspace (`module.option_off`).
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -129410,7 +129410,7 @@ type ClientWithResponsesInterface interface {
 
 	// ReadTimesheetWithResponse A week from Monday
 	//
-	// Its state, records, each day's minutes and whether the day is locked. The caller's own, or another person's for whoever approves time at every place the week's entries lie in; where the workspace shows only sums, another person's week only while it is handed in.
+	// Its state, records, each day's minutes and whether the day is locked. The caller's own, or another person's for whoever approves time at every place the week's entries lie in; where the workspace shows only sums, another person's week only while it is handed in. Needs Time's option *Timesheets and approval* allowed at the workspace (`module.option_off`).
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -129419,7 +129419,7 @@ type ClientWithResponsesInterface interface {
 
 	// ApproveTimesheetWithBodyWithResponse Approve another person's week
 	//
-	// Needs APPROVE_TIME or MANAGE_MEMBERS at the workspace or at every hub or collection the week's entries lie in; nobody approves their own (`timesheets.own_week`). Its records never change again.
+	// Needs APPROVE_TIME or MANAGE_MEMBERS at the workspace or at every hub or collection the week's entries lie in; nobody approves their own (`timesheets.own_week`). Its records never change again. Needs Time's option *Timesheets and approval* allowed at the workspace (`module.option_off`).
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -129428,7 +129428,7 @@ type ClientWithResponsesInterface interface {
 
 	// ApproveTimesheetWithResponse Approve another person's week
 	//
-	// Needs APPROVE_TIME or MANAGE_MEMBERS at the workspace or at every hub or collection the week's entries lie in; nobody approves their own (`timesheets.own_week`). Its records never change again.
+	// Needs APPROVE_TIME or MANAGE_MEMBERS at the workspace or at every hub or collection the week's entries lie in; nobody approves their own (`timesheets.own_week`). Its records never change again. Needs Time's option *Timesheets and approval* allowed at the workspace (`module.option_off`).
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -129437,7 +129437,7 @@ type ClientWithResponsesInterface interface {
 
 	// CopyTimesheetWeekWithResponse Copy last week into this one
 	//
-	// The caller's records of the week before, each to the same weekday, leaving out corrections and locked days.
+	// The caller's records of the week before, each to the same weekday, leaving out corrections and locked days. Needs Time's option *Timesheets and approval* allowed at the workspace (`module.option_off`).
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -129464,7 +129464,7 @@ type ClientWithResponsesInterface interface {
 
 	// SubmitTimesheetWithResponse Hand one's week in
 	//
-	// With its total; an empty week is refused (`timesheets.empty`). Its records then no longer change until it is sent back or taken back.
+	// With its total; an empty week is refused (`timesheets.empty`). Its records then no longer change until it is sent back or taken back. Needs Time's option *Timesheets and approval* allowed at the workspace (`module.option_off`).
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -129473,7 +129473,7 @@ type ClientWithResponsesInterface interface {
 
 	// WithdrawTimesheetWithResponse Take one's week back
 	//
-	// Before anybody decided; it is open again.
+	// Before anybody decided; it is open again. Needs Time's option *Timesheets and approval* allowed at the workspace (`module.option_off`).
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -195587,7 +195587,7 @@ func (c *ClientWithResponses) StopTimerWithResponse(ctx context.Context, body St
 
 // ListTimesheetsWithResponse Weeks to decide, or one's own
 //
-// At most 100, the oldest first: the caller's own weeks in any state with `mine`, else other people's weeks in a state - SUBMITTED without - that the caller may decide.
+// At most 100, the oldest first: the caller's own weeks in any state with `mine`, else other people's weeks in a state - SUBMITTED without - that the caller may decide. Needs Time's option *Timesheets and approval* allowed at the workspace (`module.option_off`).
 //
 // Returns a wrapper object for the known response body format(s).
 //
@@ -195602,7 +195602,7 @@ func (c *ClientWithResponses) ListTimesheetsWithResponse(ctx context.Context, pa
 
 // ReadTimesheetWithResponse A week from Monday
 //
-// Its state, records, each day's minutes and whether the day is locked. The caller's own, or another person's for whoever approves time at every place the week's entries lie in; where the workspace shows only sums, another person's week only while it is handed in.
+// Its state, records, each day's minutes and whether the day is locked. The caller's own, or another person's for whoever approves time at every place the week's entries lie in; where the workspace shows only sums, another person's week only while it is handed in. Needs Time's option *Timesheets and approval* allowed at the workspace (`module.option_off`).
 //
 // Returns a wrapper object for the known response body format(s).
 //
@@ -195617,7 +195617,7 @@ func (c *ClientWithResponses) ReadTimesheetWithResponse(ctx context.Context, wee
 
 // ApproveTimesheetWithBodyWithResponse Approve another person's week
 //
-// Needs APPROVE_TIME or MANAGE_MEMBERS at the workspace or at every hub or collection the week's entries lie in; nobody approves their own (`timesheets.own_week`). Its records never change again.
+// Needs APPROVE_TIME or MANAGE_MEMBERS at the workspace or at every hub or collection the week's entries lie in; nobody approves their own (`timesheets.own_week`). Its records never change again. Needs Time's option *Timesheets and approval* allowed at the workspace (`module.option_off`).
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
@@ -195632,7 +195632,7 @@ func (c *ClientWithResponses) ApproveTimesheetWithBodyWithResponse(ctx context.C
 
 // ApproveTimesheetWithResponse Approve another person's week
 //
-// Needs APPROVE_TIME or MANAGE_MEMBERS at the workspace or at every hub or collection the week's entries lie in; nobody approves their own (`timesheets.own_week`). Its records never change again.
+// Needs APPROVE_TIME or MANAGE_MEMBERS at the workspace or at every hub or collection the week's entries lie in; nobody approves their own (`timesheets.own_week`). Its records never change again. Needs Time's option *Timesheets and approval* allowed at the workspace (`module.option_off`).
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //
@@ -195647,7 +195647,7 @@ func (c *ClientWithResponses) ApproveTimesheetWithResponse(ctx context.Context, 
 
 // CopyTimesheetWeekWithResponse Copy last week into this one
 //
-// The caller's records of the week before, each to the same weekday, leaving out corrections and locked days.
+// The caller's records of the week before, each to the same weekday, leaving out corrections and locked days. Needs Time's option *Timesheets and approval* allowed at the workspace (`module.option_off`).
 //
 // Returns a wrapper object for the known response body format(s).
 //
@@ -195692,7 +195692,7 @@ func (c *ClientWithResponses) RejectTimesheetWithResponse(ctx context.Context, w
 
 // SubmitTimesheetWithResponse Hand one's week in
 //
-// With its total; an empty week is refused (`timesheets.empty`). Its records then no longer change until it is sent back or taken back.
+// With its total; an empty week is refused (`timesheets.empty`). Its records then no longer change until it is sent back or taken back. Needs Time's option *Timesheets and approval* allowed at the workspace (`module.option_off`).
 //
 // Returns a wrapper object for the known response body format(s).
 //
@@ -195707,7 +195707,7 @@ func (c *ClientWithResponses) SubmitTimesheetWithResponse(ctx context.Context, w
 
 // WithdrawTimesheetWithResponse Take one's week back
 //
-// Before anybody decided; it is open again.
+// Before anybody decided; it is open again. Needs Time's option *Timesheets and approval* allowed at the workspace (`module.option_off`).
 //
 // Returns a wrapper object for the known response body format(s).
 //
