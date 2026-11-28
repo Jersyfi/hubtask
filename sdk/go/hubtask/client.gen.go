@@ -41626,14 +41626,14 @@ type ClientInterface interface {
 
 	// ClearEntryEstimate Remove an entry's estimate
 	//
-	// It then adds nothing to a commitment or a velocity. Needs WRITE_ITEMS on the entry.
+	// It then adds nothing to a commitment or a velocity. Needs WRITE_ITEMS on the entry. Needs Planning's option *Estimates* in use at the entry's hub (`module.option_off`).
 	//
 	// Corresponds with DELETE /items/{itemId}/estimate (the `ClearEntryEstimate` operationId).
 	ClearEntryEstimate(ctx context.Context, itemId ItemId, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// SetEntryEstimateWithBody Say how big an entry is
 	//
-	// POINTS or HOURS with a value of at most 10000 and two decimals, or a T-shirt SIZE that counts as 1, 2, 3, 5, 8 or 13 points. Needs WRITE_ITEMS on the entry.
+	// POINTS or HOURS with a value of at most 10000 and two decimals, or a T-shirt SIZE that counts as 1, 2, 3, 5, 8 or 13 points. Needs WRITE_ITEMS on the entry. Needs Planning's option *Estimates* in use at the entry's hub (`module.option_off`).
 	//
 	// Takes any type of body and a specified content type.
 	//
@@ -41642,7 +41642,7 @@ type ClientInterface interface {
 
 	// SetEntryEstimate Say how big an entry is
 	//
-	// POINTS or HOURS with a value of at most 10000 and two decimals, or a T-shirt SIZE that counts as 1, 2, 3, 5, 8 or 13 points. Needs WRITE_ITEMS on the entry.
+	// POINTS or HOURS with a value of at most 10000 and two decimals, or a T-shirt SIZE that counts as 1, 2, 3, 5, 8 or 13 points. Needs WRITE_ITEMS on the entry. Needs Planning's option *Estimates* in use at the entry's hub (`module.option_off`).
 	//
 	// Takes a body of the `application/json` content type.
 	//
@@ -43755,7 +43755,7 @@ type ClientInterface interface {
 
 	// ReadEstimatesVsActuals Estimates against the time recorded
 	//
-	// Each entry of a hub or a collection the caller may read with its estimate in hours, everybody's minutes on it, both rolled up with the entries below it, the hours remaining and the variance. Needs READ at the plan; where the workspace shows only sums, APPROVE_TIME or MANAGE_MEMBERS there.
+	// Each entry of a hub or a collection the caller may read with its estimate in hours, everybody's minutes on it, both rolled up with the entries below it, the hours remaining and the variance. Needs READ at the plan; where the workspace shows only sums, APPROVE_TIME or MANAGE_MEMBERS there. Needs Planning on and its option *Estimates* in use at the plan (`module.off`, `module.option_off` at `/plan_id`).
 	//
 	// Corresponds with GET /plans/{planId}/actuals (the `ReadEstimatesVsActuals` operationId).
 	ReadEstimatesVsActuals(ctx context.Context, planId PlanId, reqEditors ...RequestEditorFn) (*http.Response, error)
@@ -61227,7 +61227,7 @@ func (c *Client) SetItemEntryType(ctx context.Context, itemId ItemId, params *Se
 
 // ClearEntryEstimate Remove an entry's estimate
 //
-// It then adds nothing to a commitment or a velocity. Needs WRITE_ITEMS on the entry.
+// It then adds nothing to a commitment or a velocity. Needs WRITE_ITEMS on the entry. Needs Planning's option *Estimates* in use at the entry's hub (`module.option_off`).
 //
 // Corresponds with DELETE /items/{itemId}/estimate (the `ClearEntryEstimate` operationId).
 func (c *Client) ClearEntryEstimate(ctx context.Context, itemId ItemId, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -61244,7 +61244,7 @@ func (c *Client) ClearEntryEstimate(ctx context.Context, itemId ItemId, reqEdito
 
 // SetEntryEstimateWithBody Say how big an entry is
 //
-// POINTS or HOURS with a value of at most 10000 and two decimals, or a T-shirt SIZE that counts as 1, 2, 3, 5, 8 or 13 points. Needs WRITE_ITEMS on the entry.
+// POINTS or HOURS with a value of at most 10000 and two decimals, or a T-shirt SIZE that counts as 1, 2, 3, 5, 8 or 13 points. Needs WRITE_ITEMS on the entry. Needs Planning's option *Estimates* in use at the entry's hub (`module.option_off`).
 //
 // Takes any type of body and a specified content type.
 //
@@ -61263,7 +61263,7 @@ func (c *Client) SetEntryEstimateWithBody(ctx context.Context, itemId ItemId, co
 
 // SetEntryEstimate Say how big an entry is
 //
-// POINTS or HOURS with a value of at most 10000 and two decimals, or a T-shirt SIZE that counts as 1, 2, 3, 5, 8 or 13 points. Needs WRITE_ITEMS on the entry.
+// POINTS or HOURS with a value of at most 10000 and two decimals, or a T-shirt SIZE that counts as 1, 2, 3, 5, 8 or 13 points. Needs WRITE_ITEMS on the entry. Needs Planning's option *Estimates* in use at the entry's hub (`module.option_off`).
 //
 // Takes a body of the `application/json` content type.
 //
@@ -65856,7 +65856,7 @@ func (c *Client) OpenDailyNote(ctx context.Context, body OpenDailyNoteJSONReques
 
 // ReadEstimatesVsActuals Estimates against the time recorded
 //
-// Each entry of a hub or a collection the caller may read with its estimate in hours, everybody's minutes on it, both rolled up with the entries below it, the hours remaining and the variance. Needs READ at the plan; where the workspace shows only sums, APPROVE_TIME or MANAGE_MEMBERS there.
+// Each entry of a hub or a collection the caller may read with its estimate in hours, everybody's minutes on it, both rolled up with the entries below it, the hours remaining and the variance. Needs READ at the plan; where the workspace shows only sums, APPROVE_TIME or MANAGE_MEMBERS there. Needs Planning on and its option *Estimates* in use at the plan (`module.off`, `module.option_off` at `/plan_id`).
 //
 // Corresponds with GET /plans/{planId}/actuals (the `ReadEstimatesVsActuals` operationId).
 func (c *Client) ReadEstimatesVsActuals(ctx context.Context, planId PlanId, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -123967,7 +123967,7 @@ type ClientWithResponsesInterface interface {
 
 	// ClearEntryEstimateWithResponse Remove an entry's estimate
 	//
-	// It then adds nothing to a commitment or a velocity. Needs WRITE_ITEMS on the entry.
+	// It then adds nothing to a commitment or a velocity. Needs WRITE_ITEMS on the entry. Needs Planning's option *Estimates* in use at the entry's hub (`module.option_off`).
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -123976,7 +123976,7 @@ type ClientWithResponsesInterface interface {
 
 	// SetEntryEstimateWithBodyWithResponse Say how big an entry is
 	//
-	// POINTS or HOURS with a value of at most 10000 and two decimals, or a T-shirt SIZE that counts as 1, 2, 3, 5, 8 or 13 points. Needs WRITE_ITEMS on the entry.
+	// POINTS or HOURS with a value of at most 10000 and two decimals, or a T-shirt SIZE that counts as 1, 2, 3, 5, 8 or 13 points. Needs WRITE_ITEMS on the entry. Needs Planning's option *Estimates* in use at the entry's hub (`module.option_off`).
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -123985,7 +123985,7 @@ type ClientWithResponsesInterface interface {
 
 	// SetEntryEstimateWithResponse Say how big an entry is
 	//
-	// POINTS or HOURS with a value of at most 10000 and two decimals, or a T-shirt SIZE that counts as 1, 2, 3, 5, 8 or 13 points. Needs WRITE_ITEMS on the entry.
+	// POINTS or HOURS with a value of at most 10000 and two decimals, or a T-shirt SIZE that counts as 1, 2, 3, 5, 8 or 13 points. Needs WRITE_ITEMS on the entry. Needs Planning's option *Estimates* in use at the entry's hub (`module.option_off`).
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -126312,7 +126312,7 @@ type ClientWithResponsesInterface interface {
 
 	// ReadEstimatesVsActualsWithResponse Estimates against the time recorded
 	//
-	// Each entry of a hub or a collection the caller may read with its estimate in hours, everybody's minutes on it, both rolled up with the entries below it, the hours remaining and the variance. Needs READ at the plan; where the workspace shows only sums, APPROVE_TIME or MANAGE_MEMBERS there.
+	// Each entry of a hub or a collection the caller may read with its estimate in hours, everybody's minutes on it, both rolled up with the entries below it, the hours remaining and the variance. Needs READ at the plan; where the workspace shows only sums, APPROVE_TIME or MANAGE_MEMBERS there. Needs Planning on and its option *Estimates* in use at the plan (`module.off`, `module.option_off` at `/plan_id`).
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -186847,7 +186847,7 @@ func (c *ClientWithResponses) SetItemEntryTypeWithResponse(ctx context.Context, 
 
 // ClearEntryEstimateWithResponse Remove an entry's estimate
 //
-// It then adds nothing to a commitment or a velocity. Needs WRITE_ITEMS on the entry.
+// It then adds nothing to a commitment or a velocity. Needs WRITE_ITEMS on the entry. Needs Planning's option *Estimates* in use at the entry's hub (`module.option_off`).
 //
 // Returns a wrapper object for the known response body format(s).
 //
@@ -186862,7 +186862,7 @@ func (c *ClientWithResponses) ClearEntryEstimateWithResponse(ctx context.Context
 
 // SetEntryEstimateWithBodyWithResponse Say how big an entry is
 //
-// POINTS or HOURS with a value of at most 10000 and two decimals, or a T-shirt SIZE that counts as 1, 2, 3, 5, 8 or 13 points. Needs WRITE_ITEMS on the entry.
+// POINTS or HOURS with a value of at most 10000 and two decimals, or a T-shirt SIZE that counts as 1, 2, 3, 5, 8 or 13 points. Needs WRITE_ITEMS on the entry. Needs Planning's option *Estimates* in use at the entry's hub (`module.option_off`).
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
@@ -186877,7 +186877,7 @@ func (c *ClientWithResponses) SetEntryEstimateWithBodyWithResponse(ctx context.C
 
 // SetEntryEstimateWithResponse Say how big an entry is
 //
-// POINTS or HOURS with a value of at most 10000 and two decimals, or a T-shirt SIZE that counts as 1, 2, 3, 5, 8 or 13 points. Needs WRITE_ITEMS on the entry.
+// POINTS or HOURS with a value of at most 10000 and two decimals, or a T-shirt SIZE that counts as 1, 2, 3, 5, 8 or 13 points. Needs WRITE_ITEMS on the entry. Needs Planning's option *Estimates* in use at the entry's hub (`module.option_off`).
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //
@@ -190692,7 +190692,7 @@ func (c *ClientWithResponses) OpenDailyNoteWithResponse(ctx context.Context, bod
 
 // ReadEstimatesVsActualsWithResponse Estimates against the time recorded
 //
-// Each entry of a hub or a collection the caller may read with its estimate in hours, everybody's minutes on it, both rolled up with the entries below it, the hours remaining and the variance. Needs READ at the plan; where the workspace shows only sums, APPROVE_TIME or MANAGE_MEMBERS there.
+// Each entry of a hub or a collection the caller may read with its estimate in hours, everybody's minutes on it, both rolled up with the entries below it, the hours remaining and the variance. Needs READ at the plan; where the workspace shows only sums, APPROVE_TIME or MANAGE_MEMBERS there. Needs Planning on and its option *Estimates* in use at the plan (`module.off`, `module.option_off` at `/plan_id`).
 //
 // Returns a wrapper object for the known response body format(s).
 //

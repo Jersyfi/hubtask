@@ -62,6 +62,9 @@ var OwnLevels = OptionRef{Module: Workflows, Option: "own_levels"}
 // it every new entry takes its level's system type.
 var TypesForms = OptionRef{Module: Workflows, Option: "types_forms"}
 
+// Estimates lets a hub size its entries in points, hours or sizes (UC-PLN-07).
+var Estimates = OptionRef{Module: Planning, Option: "estimates"}
+
 // Releases lets a hub plan releases and gather its entries into them (UC-PLN-08).
 var Releases = OptionRef{Module: Planning, Option: "releases"}
 
@@ -73,6 +76,7 @@ var Baselines = OptionRef{Module: Planning, Option: "baselines"}
 var options = []Option{
 	{Module: Workflows, Key: TypesForms.Option, Standard: true},
 	{Module: Workflows, Key: OwnLevels.Option},
+	{Module: Planning, Key: Estimates.Option},
 	{Module: Planning, Key: Releases.Option},
 	{Module: Planning, Key: Baselines.Option},
 }

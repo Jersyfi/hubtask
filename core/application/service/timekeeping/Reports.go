@@ -365,7 +365,7 @@ func (h ReadEstimatesVsActuals) Descriptor() usecase.Descriptor {
 		SideEffects: "None. Reads only.",
 		TokenScope:  itemsRead, ReadOnly: true,
 		Input: []usecase.Field{
-			{Name: "plan_id", Kind: usecase.KindID, Required: true, Description: "The hub or the collection."},
+			{Name: "plan_id", Kind: usecase.KindID, Required: true, Description: "The hub or the collection.", Option: module.Estimates},
 		},
 		Audit: usecase.AuditDeclaration{Action: ActualsReadAction},
 		Handler: usecase.HandlerFunc(func(ctx context.Context, actor appshared.ActorContext, in usecase.Input) (usecase.Output, error) {

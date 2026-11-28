@@ -7,6 +7,7 @@ import (
 	"context"
 	"errors"
 	"slices"
+	"strings"
 	"testing"
 
 	usecases "github.com/Jersyfi/hubtask/core/application/catalogue"
@@ -212,7 +213,7 @@ func TestTheRegistryRefusesAnOptionOfAnotherModule(t *testing.T) {
 }
 
 // optionRows is application §3.1's last column, one row per option attached: the operations of the
-// catalogue the option gates whole.
+// catalogue the option gates whole, and as "Operation.field" an input it gates where present.
 var optionRows = map[module.OptionRef][]string{
 	module.TypesForms: {
 		"ListEntryTypes", "CreateEntryType", "ChangeEntryType", "DeleteEntryType", "CopyEntryTypeHere",
@@ -227,6 +228,7 @@ var optionRows = map[module.OptionRef][]string{
 		"TakeBaseline", "ListBaselines", "CompareBaseline", "DeleteBaseline", "ReadPlanTolerance", "SetPlanTolerance",
 		"ReadWorkspaceTolerance", "SetWorkspaceTolerance",
 	},
+	module.Estimates: {"SetEntryEstimate", "ClearEntryEstimate", "ReadEstimatesVsActuals.plan_id"},
 }
 
 // Every option gates the operations its row names and no other, through the one gate every door
@@ -239,6 +241,13 @@ func TestEveryOptionGatesTheOperationsOfItsRow(t *testing.T) {
 		if !descriptor.Option.IsZero() {
 			gated[descriptor.Option] = append(gated[descriptor.Option], descriptor.Name)
 			descriptors[descriptor.Name] = descriptor
+		}
+		for _, field := range descriptor.Input {
+			if !field.Option.IsZero() {
+				name := descriptor.Name + "." + field.Name
+				gated[field.Option] = append(gated[field.Option], name)
+				descriptors[name] = descriptor
+			}
 		}
 	}
 	for ref, want := range optionRows {
@@ -261,7 +270,14 @@ func TestEveryOptionGatesTheOperationsOfItsRow(t *testing.T) {
 		wrap := settingservice.ModuleGate{Modules: modules}.Wrap(nil)
 		for _, name := range names {
 			descriptor := descriptors[name]
-			_, err := wrap(descriptor, usecase.HandlerFunc(passes)).Invoke(context.Background(), actor(), usecase.Input{})
+			if descriptor.Module != "" {
+				store.rows[workspaceAt][descriptor.Module.SettingKey()] = domain.Entry{Value: true, Hold: domain.HoldSet}
+			}
+			in := usecase.Input{}
+			if _, field, ok := strings.Cut(name, "."); ok {
+				in[field] = hub.String()
+			}
+			_, err := wrap(descriptor, usecase.HandlerFunc(passes)).Invoke(context.Background(), actor(), in)
 			var refusal *shared.Error
 			if !refusedWith(err, module.OptionOffCode) || !errors.As(err, &refusal) || refusal.Params["option"] != ref.Option {
 				t.Errorf("%s with %s not allowed = %v, want module.option_off", name, ref, err)
