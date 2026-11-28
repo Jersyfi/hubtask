@@ -179,13 +179,17 @@ One endpoint serves list, board, and timeline: `POST /api/v1/items:query`.
 
 | Element | Rules |
 |---|---|
-| Scope | Required: exactly one of `container_id` and `item_id` — an unanchored query would scan the tenant — and the permission is checked against it once for the whole result. `include_descendants: false` narrows it to one level |
+| Scope | Required: exactly one of `container_id` and `item_id` — an unanchored query would scan the tenant — and the permission is checked against it once for the whole result. `include_descendants: false` narrows a collection to its entries without a parent and an entry to its direct children. In a collection, a filter that chooses a level - a `level` comparison by `EQ` or `IN`, alone or directly under `AND` - lists that level's entries wherever they stand in the tree instead |
 | Operators | `AND`, `OR`, `NOT` (exactly one node); `EQ`, `NEQ`, `IN`, `NOT_IN`, `LT`, `LTE`, `GT`, `GTE`, `BETWEEN`, `IS_NULL`, `CONTAINS`, `CONTAINS_ANY`, `CONTAINS_ALL`, `STARTS_WITH`, `MATCHES` (full text) |
 | Placeholders | `@me`, `@now`, `@today`, `@end_of_day`, `@start_of_week`, `@end_of_week`, `@start_of_month`, `@end_of_month`, each but `@me` with an optional signed ISO 8601 offset (`@today+P3D`). Resolved server-side in the actor's time zone; an end is the last instant of its period; a month or year offset that lands past a shorter month's end is clamped to its last day (`@today+P1M` on 31 January is 28 February); the week starts at the actor's `week_start` (the account's, else the locale's; [i18n-l10n.md](./i18n-l10n.md) §4) |
 | Nesting | Maximum depth 5, maximum 50 nodes |
 | Cost | An estimate over the parsed tree, capped at 50: a plain comparison costs 1, a prefix 2, a text scan (`CONTAINS`/`MATCHES`) 5, a list 1 plus one per twenty values, a `NOT` doubles its subtree. Past the cap → `422 query.filter_too_expensive` naming the estimate and the ceiling, refused before it runs ([multi-tenancy.md](./multi-tenancy.md) §4) |
 | Fields | Only the fields `/meta/capabilities` lists under `query_fields`. An unknown field, or one no use case writes yet, is refused by name as `422 query.field_unknown` |
-| Custom fields | `custom_fields.<key>` is recognised by its shape, the key bound as a parameter, and not listed in `query_fields`; `/custom-fields` says which keys exist, and a client offers those defined for the collection on screen. A key nothing defines matches nothing. The equalities, `IN`, `CONTAINS`, `IS_NULL`, `CONTAINS_ANY` and `CONTAINS_ALL` (a field holding several values: any or every element) and `STARTS_WITH` (a field holding one text, case-insensitive) read the document; `LT`, `LTE`, `GT`, `GTE`, `BETWEEN`, a sort and a grouping read the typed value (numbers, amounts and durations as numbers, dates as days `YYYY-MM-DD`, text by its first 256 characters). The use case reads the kinds of the definitions under the key in the query's scope first: a range over people, references or formatted text, a sort by a set, a person, a reference or formatted text, a grouping by a set or formatted text, `CONTAINS_ANY` or `CONTAINS_ALL` over a field holding one value, `STARTS_WITH` over anything but one text, and any of these over a key whose kinds disagree in the scope are refused (`query.operator_unsupported`, `query.field_not_sortable`, `query.field_not_groupable`) |
+| Custom fields | `custom_fields.<key>` is recognised by its shape, the key bound as a parameter, and not listed in `query_fields`; `/custom-fields` says which keys exist, and a client offers those defined for the collection on screen. A key nothing defines matches nothing. The equalities, `IN`, `CONTAINS`, `IS_NULL`, `CONTAINS_ANY` and `CONTAINS_ALL` (a field holding several values: any or every element) and `STARTS_WITH` (a field holding one text, case-insensitive) read the document; `LT`, `LTE`, `GT`, `GTE`, `BETWEEN`, a sort and a grouping read the typed value (numbers, amounts and durations as numbers, dates as days `YYYY-MM-DD`, text by its first 256 characters). The use case reads the kinds of the definitions under the key in the query's scope first: a range over people, references or formatted text, a sort by a set, a person, a reference or formatted text, a grouping by formatted text or by a set other than several choices, `CONTAINS_ANY` or `CONTAINS_ALL` over a field holding one value, `STARTS_WITH` over anything but one text, and any of these over a key whose kinds disagree in the scope are refused (`query.operator_unsupported`, `query.field_not_sortable`, `query.field_not_groupable`). A field of several choices (`MULTI_SELECT`) groups by its options: the use case reads the option lists of the definitions under the key in the scope, each option once, the widest definition first; an entry stands in the group of each option it holds, an option no kept entry holds is no group, and the entries holding none of the options - nothing, or only a value no option offers any more - stand last. A definition offers at most 200 options; definitions that offer more than 200 together are refused `query.field_not_groupable` |
+| Level | `level` is the key of the level the entry stands on: a workspace's or a hub's own level, or its shape's system level (`task`, `work_package`, `activity`) where it stands on none; `EQ`, `NEQ`, `IN`, `NOT_IN` and a grouping, no sort. The use case reads the workspace's levels and binds each key as its shape and its stored key; a key no level has matches nothing and is not refused. A door that cannot read the levels refuses the field (`query.key_not_here`). Grouped by level, the groups are the levels the scope can hold - the workspace's and the scope's hub's own - in their rank order. `/levels` says which keys exist |
+| Parent | `parent_id` is the tree parent; `EQ`, `NEQ`, `IN`, `NOT_IN`, `IS_NULL` and a grouping. `parent` is the tree parent, else the parent in another place (UC-WRK-48); `EQ`, `IN`, `IS_NULL` and a grouping, no sort. A parent in another place matches only where the reader may read it: the use case reads the parents the leaf names and binds those the reader reads, as a read of one entry asks it. `IS_NULL` keeps the entries with neither parent. A door that cannot ask the parents refuses the field (`query.key_not_here`) |
+| Ancestor | `ancestor.<key>` is the entry's nearest ancestor on the level `<key>`, recognised by its shape (`[a-z][a-z0-9_]{0,49}`, anything else `query.field_unknown`) and the key bound, not listed in `query_fields`; `EQ` and `IN` with identifiers, `IS_NULL` for the entries with no ancestor on that level, and a grouping. The ancestor is the deepest entry on that level on the entry's path, itself excluded; a part with no tree parent follows its parent in another place one hop, the parent included, where that parent lies in a collection the reader reads. A part whose parent is out of the reader's reach neither matches nor stands without; grouped, it stands in `UNAVAILABLE`. A key no level has matches nothing |
+| Due bucket | `due_bucket` is where the due date falls from the reader's today: `OVERDUE` (before today, completed or not), `TODAY`, `THIS_WEEK` (tomorrow up to the end of the week's last working day; empty once that day has come), `LATER` and `NONE` (no due date); `EQ`, `IN` and a grouping, no sort. The use case binds the reader's midnights in the reader's time zone and the week from the reader's `week_start`; the working days are the hub's own business calendar's under the key its SLA policy names, else the workspace's first calendar's, else Monday to Friday. Grouped, the buckets come in that order |
 | Entry type | `entry_type` is the key of the entry's type, its level's system key (`task`, `work_package`, `activity`) when it has none of its own; `EQ`, `NEQ`, `IN`, `NOT_IN` and a grouping, no sort. `/entry-types` says which keys exist |
 | Blocked | `blocked` is whether an open entry holds the entry up - over a link whose type waits - the source of a `blocks` link to it, the target of a `depends_on` link from it, or the other end of a workspace's own type as its `waits` says; `EQ` and `NEQ` with a boolean, no sort or grouping, cost 2 |
 | Blocking | `blocking` is the other direction: whether the entry holds up an open one over a link whose type waits; `EQ` and `NEQ` with a boolean, no sort or grouping, cost 2 |
@@ -195,14 +199,33 @@ One endpoint serves list, board, and timeline: `POST /api/v1/items:query`.
 | Satisfaction | `satisfaction` is the requester's score of the resolved entry from 1 to 5, absent while none was given (UC-SVC-07); `EQ`, `NEQ`, `IN`, `LT`, `LTE`, `GT`, `GTE`, `BETWEEN`, `IS_NULL`, no sort or grouping, cost 2. As an aggregation's measure, `AVG` over a queue's view is that queue's satisfaction |
 | Group queue | `group_queue_of` is whether the entry's collection has an auto-assign policy naming, as a `GROUP` candidate, a group the account belongs to (user-experience.md §3.3); `EQ` with `@me` or the asker's own identifier - anybody else's is refused as `422 query.group_queue_not_yours`, since the answer would say whose groups they are -, no sort or grouping, cost 2 |
 | Status | `status` is the key of the entry's status in the workflow its collection runs for its type, absent where none runs; `EQ`, `NEQ`, `IN`, `NOT_IN`, `IS_NULL` and a grouping, no sort - a workflow collection's board is grouped by it. `/workflows` says which keys exist |
-| `group_by` | Groups, each with its own cursor, so board columns page independently; a group is continued by asking for it (its key as a filter, its cursor as the cursor). A cursor together with `group_by` is refused |
-| `expand` | `labels` is served; any other relation is refused as `items.expand_not_supported` |
+| `group_by` | Groups, each with its own cursor, so board columns page independently; a group is continued by asking for it (its key as a filter, its cursor as the cursor). A cursor together with `group_by` is refused (`query.cursor_not_grouped`). With `count: exact` each group answers its `count`, except where an entry may stand in several groups or the group is no value of the entry's own row - grouped by `labels`, several choices, `parent` or `ancestor.<key>` -: there only `total` is answered |
+| Groups in pages | Grouped by `parent_id`, `parent`, `ancestor.<key>` or `labels`, the groups are data without a bound and come in pages of at most 200 (`MaxGroups`); `groups_page.next_cursor` is sent back as `group_by.groups_cursor` for the next ones, and any other grouping ignores that cursor. A parent's or an ancestor's group comes in its head's position - its collection, then its manual order -, a label's in the labels' order - its collection, then its name. Each group by `parent_id`, `parent` or `ancestor.<key>` answers its `head`, the entry as the reader may see it with its `progress`. Grouped by `parent` or `ancestor.<key>`, the entries whose parent the reader may not read stand in one group `UNAVAILABLE` without a head. Grouped by `parent`, a parent shared with the reader by item heads its own group, holding its parts of that page. `UNAVAILABLE` and the group without a value - no parent, no ancestor on the level (*Without <level>*), no live label - come last, on the page whose `next_cursor` is null. No snapshot is promised between two pages. Grouped by `parent` or `ancestor.<key>`, the use case reads the collections the reader reads, at most 2000 (`query.workspace_too_large`) |
+| `expand` | `labels` on a query and a list; `counts` on a query (what each entry holds, counted for the page in one query); `progress` and `part_of` on a query and a list, answered as a read of one entry answers them, for the reader, read for the whole page at once. Any other relation is refused as `items.expand_not_supported` |
+| `with_ancestors` | Also answers every ancestor of a kept entry before it, marked `matched: false`, the kept entries `matched: true`: the tree ancestors within the scope, and a root's parent in another place one hop where it lies in the scope's collection or hub and the reader may read it, otherwise nothing of it. Archived and trashed ancestors follow `include_archived` and `include_trashed`. At most 200 ancestors a page (`MaxAncestors`), counted before they are read; more is `query.ancestors_too_many`, and a smaller page answers |
+| `rollup` | At most four figures over the entries below each answered entry: `SUM`, `MIN` or `MAX` of a custom field holding a number, an amount or a duration, `MIN` or `MAX` of `start_at` or `due_at`. Anything else, and a key nothing in the scope defines, is `query.rollup_field_invalid`, checked before a row is read. Each entry answers `rollup` (`FUNCTION:field` to a decimal string, a moment, or null) and `rollup_truncated`. Only the entries below it that the reader may read count, neither archived nor trashed, at most 10 000 in the paths' order; more sets `rollup_truncated`. Only `items:query` takes it; an export ignores it |
 | Timeline | `sort=[start_at]`, filter `BETWEEN` on `start_at`/`due_at` |
 | Determinism | Sorting always ends implicitly on `id ASC`, so that cursors stay stable. Without a sort, the manual order (`order_key ASC`) |
 
 `SavedView` stores exactly this object plus `layout` and `visible_fields`, validated against the
 query catalogue at the write. The server does not interpret `layout`, so a new view in a client
 needs no backend change.
+
+**A board's writes.** `POST /items/{itemId}:drop-on-group` writes the field a board groups by when
+a card is dropped on another group: `field` names the grouping, `from` the group the card came from
+and `to` the group it lands in. It asks READ on the entry and hands the write to the entry's own
+operation - complete or reopen, assign or unassign, the pair of a label or an option of several
+choices, a due date, a choice, a parent in the collection or in another place, an entry type -,
+which asks its own permission and refuses with its own code; `If-Match` reaches every operation
+that takes a version. A drop on the group it came from writes nothing. `OVERDUE`, `LATER`,
+`UNAVAILABLE`, `THIS_WEEK` once the week's last working day is today or past, and a field no drop
+writes - `level`, `ancestor.<key>`, `status` and `bucket_id` among them - are refused as
+`board.drop_not_writable`. `POST /containers/{containerId}/columns:add` gives a collection without
+columns an open and a done column and places the entries of the board's level by completion; above
+`limits.max_relevel_sync` entries a job places them and the answer is `202` with the job.
+`columns:remove` takes the columns off. Both ask STRUCTURE and are refused as `board.workflow_runs`
+while a workflow runs for tasks there, and as `board.columns_exist` or `board.no_columns` where
+there is nothing to do. `board:switch` is deprecated and does both.
 
 `POST /items:aggregate` takes the same scope and filter, with the same limits, cost estimate and
 permission, and an `aggregate` instead of a sort, page or grouping: `function` (`COUNT`, `SUM`,
@@ -246,7 +269,12 @@ instead of an anchor); `POST /views/{viewId}:aggregate` runs it under the caller
 and a view without one is refused (`views.aggregate_missing`); a workspace-scoped summary view has
 no rows, and its `:export` is refused (`views.summary_not_exportable`). It answers at most 5000 rows of
 `group`, `period`, `count` and `value` (a decimal string, so money keeps its digits), in the
-group's order and then the period's, and `truncated`. A field hidden from the reader is refused as
+group's order and then the period's, and `truncated`. The group's order is the ladder's rank for
+`level`, the buckets' order for `due_bucket`, and for `parent` and `ancestor.<key>` the keyed rows
+by identifier, then `UNAVAILABLE` - the parts whose parent the reader may not read -, then the row
+without a key; a parent shared with the reader by item is a row of its own. Grouped by `labels` or
+by several choices, an entry counts in the row of each live label or option it holds, and once in
+the row without a key when it holds none. A field hidden from the reader is refused as
 in a filter. The function and the period are closed vocabulary like the operators; the time zone
 and the limit are parameters (§3.1).
 
@@ -297,6 +325,28 @@ The statement runs on the unit of work's transaction under row level security, a
 interactive `statement_timeout` keeps an expensive but legal filter finite. A new filterable field
 is a change in two tables: the domain's catalogue and the compiler's column mapping.
 
+Some values only the use case can answer, and it answers them as the reader before the statement
+is built (rule 2); the compiler binds each as a parameter. They are the levels a `level` or
+`ancestor.<key>` leaf or a grouping by level names, each as its shape and its stored key; the
+parents a `parent` leaf names that the reader may read; the collections the reader reads, for a
+grouping by `parent` and for `ancestor.<key>`; the options of a grouping by several choices; and the
+reader's midnights for `due_bucket`. The level is spelled as a `CASE` over the stored level, never a
+`COALESCE`, because under row level security a function is no index condition
+([known-traps.md](./known-traps.md)).
+
+A grouping in pages is one statement. Its heads are numbered in their position and read after the
+cursor's head, `MaxGroups + 1` of them, so that the repository knows whether another page follows
+and drops the last group's rows. For parents and labels the heads are a semi-join over the kept
+entries; for an ancestor they are the entries on the level in the scope's collections and the
+nearest ancestors of the scope's parts, each kept where its group holds a row, and a group's rows
+are the head's subtree read by its path range. Each group's first rows come by a lateral join.
+`UNAVAILABLE` and the group without a value follow at the positions after the heads, read only
+when at most `MaxGroups` heads remain. The heads' entries and their progress are read after the
+statement, one batch a page. A `rollup` is no compiled statement: `DescendantFigures` is a sqlc
+query, one a custom key a page, over each entry's path range in the paths' byte order, at most
+10 001 rows an entry, the reader's sight bound as the collections read whole and the entries
+shared with the reader.
+
 ---
 
 **The Hubtask query** ([ADR-0102](../adr/ADR-0102-one-query-language.md)) is a third way in and
@@ -304,7 +354,9 @@ adds no fourth way to SQL. Its two spellings - `field: value` and the `=`/`AND`/
 are read by one parser in the domain (`core/domain/model/view`, `ParseQuery`) into the same filter
 document and sort list a client could send, and from there the same `ParseFilter`, `ParseSort`,
 bounds and price hold. The keys, the time words and the people words are a closed list in the
-domain: `who` names `assignee_id`, `today` names `@today`, `-7d` names `@today-P7D`; a value is a
+domain: `who` names `assignee_id`, `today` names `@today`, `-7d` names `@today-P7D`, `level` names
+`level`, `parent` names `parent_id` and `parent.any` names `parent`, and the family
+`ancestor.<key>:` names the field of that name, with `none` read as `IS_NULL`; a value is a
 bound parameter as every value is. Free words are a `MATCHES` leaf, read by
 `websearch_to_tsquery` as a parameter. `/meta/capabilities` serves the keys under `query_keys`, only
 those the parser reads.
