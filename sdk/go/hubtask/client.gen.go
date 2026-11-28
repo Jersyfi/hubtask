@@ -43992,7 +43992,7 @@ type ClientInterface interface {
 
 	// ReadPortfolio A portfolio as a table
 	//
-	// Each project the caller may read with its dates, health, how many entries it holds and how many are completed - as the caller's own POST /items:aggregate counts them -, the portfolio's progress over them, and its latest status update. For a caller who manages costs at a project, its budget and burn and the portfolio's roll-up of them. Needs Goals' option *Portfolios and roadmap* allowed at the workspace (`module.option_off`).
+	// Each project the caller may read with its dates, health, how many entries it holds and how many are completed - as the caller's own POST /items:aggregate counts them -, the portfolio's progress over them, and its latest status update. For a caller who manages costs at a project whose hub uses Time's option *Rates and budgets*, its budget and burn and the portfolio's roll-up of them. Needs Goals' option *Portfolios and roadmap* allowed at the workspace (`module.option_off`).
 	//
 	// Corresponds with GET /portfolios/{portfolioId} (the `ReadPortfolio` operationId).
 	ReadPortfolio(ctx context.Context, portfolioId PortfolioId, reqEditors ...RequestEditorFn) (*http.Response, error)
@@ -66383,7 +66383,7 @@ func (c *Client) DeletePortfolio(ctx context.Context, portfolioId PortfolioId, p
 
 // ReadPortfolio A portfolio as a table
 //
-// Each project the caller may read with its dates, health, how many entries it holds and how many are completed - as the caller's own POST /items:aggregate counts them -, the portfolio's progress over them, and its latest status update. For a caller who manages costs at a project, its budget and burn and the portfolio's roll-up of them. Needs Goals' option *Portfolios and roadmap* allowed at the workspace (`module.option_off`).
+// Each project the caller may read with its dates, health, how many entries it holds and how many are completed - as the caller's own POST /items:aggregate counts them -, the portfolio's progress over them, and its latest status update. For a caller who manages costs at a project whose hub uses Time's option *Rates and budgets*, its budget and burn and the portfolio's roll-up of them. Needs Goals' option *Portfolios and roadmap* allowed at the workspace (`module.option_off`).
 //
 // Corresponds with GET /portfolios/{portfolioId} (the `ReadPortfolio` operationId).
 func (c *Client) ReadPortfolio(ctx context.Context, portfolioId PortfolioId, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -126575,7 +126575,7 @@ type ClientWithResponsesInterface interface {
 
 	// ReadPortfolioWithResponse A portfolio as a table
 	//
-	// Each project the caller may read with its dates, health, how many entries it holds and how many are completed - as the caller's own POST /items:aggregate counts them -, the portfolio's progress over them, and its latest status update. For a caller who manages costs at a project, its budget and burn and the portfolio's roll-up of them. Needs Goals' option *Portfolios and roadmap* allowed at the workspace (`module.option_off`).
+	// Each project the caller may read with its dates, health, how many entries it holds and how many are completed - as the caller's own POST /items:aggregate counts them -, the portfolio's progress over them, and its latest status update. For a caller who manages costs at a project whose hub uses Time's option *Rates and budgets*, its budget and burn and the portfolio's roll-up of them. Needs Goals' option *Portfolios and roadmap* allowed at the workspace (`module.option_off`).
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -191129,7 +191129,7 @@ func (c *ClientWithResponses) DeletePortfolioWithResponse(ctx context.Context, p
 
 // ReadPortfolioWithResponse A portfolio as a table
 //
-// Each project the caller may read with its dates, health, how many entries it holds and how many are completed - as the caller's own POST /items:aggregate counts them -, the portfolio's progress over them, and its latest status update. For a caller who manages costs at a project, its budget and burn and the portfolio's roll-up of them. Needs Goals' option *Portfolios and roadmap* allowed at the workspace (`module.option_off`).
+// Each project the caller may read with its dates, health, how many entries it holds and how many are completed - as the caller's own POST /items:aggregate counts them -, the portfolio's progress over them, and its latest status update. For a caller who manages costs at a project whose hub uses Time's option *Rates and budgets*, its budget and burn and the portfolio's roll-up of them. Needs Goals' option *Portfolios and roadmap* allowed at the workspace (`module.option_off`).
 //
 // Returns a wrapper object for the known response body format(s).
 //

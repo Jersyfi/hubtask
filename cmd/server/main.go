@@ -2292,6 +2292,7 @@ func run() error {
 		Shared: postgres.NewMembershipRepository(), Workflows: workflows, Time: timeservice.TimeReach{Keeper: keeper, Modules: modules},
 		Pages: knowledgeservice.PageReach{Space: pageSpace, Modules: modules},
 	}
+	moduleGate := settingservice.ModuleGate{Modules: modules, Items: items, Objects: moduleObjects(items)}
 	steward := goalservice.Steward{
 		Store: postgres.NewGoalRepository(), References: entryLinks, Containers: containers, Workflows: workflows,
 		Summaries: goalSummaries.Descriptor().Handler,
@@ -2300,7 +2301,7 @@ func run() error {
 			Views: savedViews, Containers: containers, Permits: authorizer, UnitOfWork: unitOfWork,
 			Aggregate: goalSummaries,
 		}.Descriptor().Handler,
-		Budgets:    timeservice.ReadBudget{Keeper: keeper}.Descriptor().Handler,
+		Budgets:    portfolioBudgets(moduleGate, timeservice.ReadBudget{Keeper: keeper}.Descriptor()),
 		Schedules:  planningservice.ReadPlanSchedule{Planner: planner}.Descriptor().Handler,
 		Heads:      partsReading,
 		Authorizer: authorizer, Reader: authorizer, Audit: auditSink, UnitOfWork: unitOfWork,
@@ -2579,7 +2580,7 @@ func run() error {
 	useCases, err := usecase.NewRegistry(
 		// Every act of a registered agent passes its governance first (UC-AGT-02).
 		agentservice.Gate{Desk: agentDesk}.Wrap(
-			settingservice.ModuleGate{Modules: modules, Items: items, Objects: moduleObjects(items)}.Wrap(entitlementGate.Wrap(observer.Registry()))),
+			moduleGate.Wrap(entitlementGate.Wrap(observer.Registry()))),
 		agentservice.RegisterAgentModel{Desk: agentDesk}.Descriptor(),
 		agentservice.ListAgentModels{Desk: agentDesk}.Descriptor(),
 		agentservice.ChangeAgentModel{Desk: agentDesk}.Descriptor(),
@@ -6310,6 +6311,13 @@ type mailboxAddresses struct{ boxes postgres.MailboxRepository }
 func (m mailboxAddresses) MailboxAddress(ctx context.Context, id shared.ID) (string, error) {
 	box, _, err := m.boxes.Find(ctx, id)
 	return box.Address, err
+}
+
+// portfolioBudgets is Time's ReadBudget as a portfolio runs it for the reader, past the registry:
+// through the module gate, so a budget where the plan's hub leaves Rates and budgets out is never
+// answered (choice 232).
+func portfolioBudgets(gate settingservice.ModuleGate, budget usecase.Descriptor) usecase.Handler {
+	return gate.Wrap(nil)(budget, budget.Handler)
 }
 
 // moduleObjects finds the hub of a page, a board, a configuration item or a goal, so that an operation naming only one is

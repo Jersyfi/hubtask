@@ -1418,9 +1418,10 @@ paths:
       description: >
         Each project the caller may read with its dates, health, how many entries it holds and how many
         are completed - as the caller's own POST /items:aggregate counts them -, the portfolio's progress
-        over them, and its latest status update. For a caller who manages costs at a project, its
-        budget and burn and the portfolio's roll-up of them. Needs Goals' option *Portfolios and
-        roadmap* allowed at the workspace (`module.option_off`).
+        over them, and its latest status update. For a caller who manages costs at a project
+        whose hub uses Time's option *Rates and budgets*, its budget and burn and the portfolio's
+        roll-up of them. Needs Goals' option *Portfolios and roadmap* allowed at the workspace
+        (`module.option_off`).
       responses:
         "200":
           description: The portfolio
