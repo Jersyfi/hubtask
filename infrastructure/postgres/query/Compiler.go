@@ -230,14 +230,19 @@ func PagedGroups(search repository.ItemSearch, after shared.ID, probe int) (Stat
 	ref, known := search.Spec.GroupBy.Ancestor()
 
 	b := newBuilder(search)
+	if byAncestor {
+		b.ancestorHeads(search, ref, known, readable, after)
+	}
 	headTable, headPosition, cursorPosition := `work_item`, `h.collection_id, h.order_key COLLATE "C", h.id`,
 		`c.collection_id, c.order_key COLLATE "C", c.id`
 	if byLabels {
 		headTable, headPosition, cursorPosition = `label`, `h.collection_id, h.name COLLATE hubtask_name, h.id`,
 			`c.collection_id, c.name COLLATE hubtask_name, c.id`
 	}
-	b.write(`WITH k AS MATERIALIZED (SELECT h.id AS g, row_number() OVER (ORDER BY `, headPosition,
-		`) AS pos FROM `, headTable, ` h WHERE h.tenant_id = current_tenant_id() AND `)
+	if !byAncestor {
+		b.write(`WITH k AS MATERIALIZED (SELECT h.id AS g, row_number() OVER (ORDER BY `, headPosition,
+			`) AS pos FROM `, headTable, ` h WHERE h.tenant_id = current_tenant_id() AND `)
+	}
 	switch {
 	case byLabels:
 		b.write(`h.deleted_at IS NULL AND h.id IN (SELECT il.label_id FROM item_label il JOIN work_item wi `,
@@ -245,11 +250,6 @@ func PagedGroups(search repository.ItemSearch, after shared.ID, probe int) (Stat
 		b.predicates(search)
 		b.write(`)`)
 	case byAncestor:
-		b.write(`h.id IN (SELECT `)
-		b.ancestorKey(ref, known, readable)
-		b.write(` FROM work_item wi WHERE `)
-		b.predicates(search)
-		b.write(`)`)
 	case across:
 		b.write(`(h.id IN (SELECT wi.parent_id FROM work_item wi WHERE `)
 		b.predicates(search)
@@ -263,27 +263,34 @@ func PagedGroups(search repository.ItemSearch, after shared.ID, probe int) (Stat
 		b.predicates(search)
 		b.write(` AND wi.parent_id IS NOT NULL)`)
 	}
-	if !after.IsZero() {
-		b.write(` AND (`, headPosition, `) > (SELECT `, cursorPosition, ` `,
-			`FROM `, headTable, ` c WHERE c.tenant_id = current_tenant_id() AND c.id = `)
-		b.uuid(after)
-		b.write(`)`)
+	if !byAncestor {
+		if !after.IsZero() {
+			b.write(` AND (`, headPosition, `) > (SELECT `, cursorPosition, ` `,
+				`FROM `, headTable, ` c WHERE c.tenant_id = current_tenant_id() AND c.id = `)
+			b.uuid(after)
+			b.write(`)`)
+		}
+		b.write(` ORDER BY `, headPosition, ` LIMIT `)
+		b.param(int64(view.MaxGroups + 1))
 	}
-	b.write(` ORDER BY `, headPosition, ` LIMIT `)
-	b.param(int64(view.MaxGroups + 1))
 	b.write(`) SELECT `, groupedColumns, `, group_position, group_key FROM (SELECT `, itemColumns)
 	b.sortAliases(search.Spec.Sort)
 	b.write(`, c.pos AS group_position, c.g::text AS group_key FROM (SELECT x.id, k.pos, k.g FROM k `,
 		`CROSS JOIN LATERAL (SELECT wi.id FROM work_item wi WHERE `)
-	b.predicates(search)
+	if byAncestor {
+		// The rows' own statement holds the predicates, beside the path range they read by.
+		b.write(`wi.tenant_id = current_tenant_id()`)
+	} else {
+		b.predicates(search)
+	}
 	switch {
 	case byLabels:
 		b.write(` AND wi.id IN (SELECT il.item_id FROM item_label il WHERE il.tenant_id = current_tenant_id() `,
 			`AND il.label_id = k.g)`)
 	case byAncestor:
-		b.write(` AND (`)
-		b.ancestorKey(ref, known, readable)
-		b.write(`) = k.g`)
+		b.write(` AND wi.id IN (`)
+		b.ancestorRows(search, ref, readable, `k`)
+		b.write(`)`)
 	case across:
 		b.write(` AND (wi.parent_id = k.g OR (wi.parent_id IS NULL AND wi.part_of_id = k.g))`)
 	default:

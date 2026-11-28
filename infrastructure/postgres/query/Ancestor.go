@@ -4,6 +4,7 @@
 package query
 
 import (
+	repository "github.com/Jersyfi/hubtask/core/application/repository/work"
 	"github.com/Jersyfi/hubtask/core/domain/model/shared"
 	"github.com/Jersyfi/hubtask/core/domain/model/view"
 )
@@ -104,10 +105,95 @@ func pathAncestors(alias string) string {
 
 // ancestorLevel is a stands on ref, spelled as wi_by_level_idx keys it (known-traps.md: a CASE,
 // never a COALESCE, in a condition), and live.
-func (b *builder) ancestorLevel(ref view.LevelRef) {
-	b.write(`a.type = `)
+func (b *builder) ancestorLevel(ref view.LevelRef) { b.levelOf(`a`, ref) }
+
+// levelOf is the entry of alias stands on ref, as ancestorLevel says.
+func (b *builder) levelOf(alias string, ref view.LevelRef) {
+	b.write(alias, `.type = `)
 	b.param(string(ref.Shape))
-	b.write(`::item_type AND CASE WHEN a.level IS NULL THEN '' ELSE a.level END = `)
+	b.write(`::item_type AND CASE WHEN `, alias, `.level IS NULL THEN '' ELSE `, alias, `.level END = `)
 	b.param(ref.Stored)
-	b.write(`::text AND a.deleted_at IS NULL`)
+	b.write(`::text AND `, alias, `.deleted_at IS NULL`)
+}
+
+// ancestorHeads opens the paged grouping by ancestor with its first phase (data.md §8.3): the
+// heads are the entries on the level in the scope's collections and the nearest ancestors of its
+// parts, each kept only where its group holds a row, so that an empty head takes no place on a
+// page. Each head carries its path and the top of its path range (e), computed here: in a
+// condition, left() and || would be no index condition (known-traps.md).
+func (b *builder) ancestorHeads(search repository.ItemSearch, ref view.LevelRef, known bool, readable []shared.ID,
+	after shared.ID) {
+	b.write(`WITH k AS MATERIALIZED (SELECT h.g, h.p, h.e, row_number() OVER (ORDER BY h.collection_id, `,
+		`h.order_key COLLATE "C", h.g) AS pos FROM (SELECT h.id AS g, h.path AS p, concat(rtrim(h.path, chr(47)), '0') AS e, `,
+		`h.collection_id, h.order_key FROM work_item h WHERE h.tenant_id = current_tenant_id() AND `)
+	if !known {
+		b.write(`false) h`)
+	} else {
+		b.headRegion(search.Anchor)
+		b.write(` AND `)
+		b.levelOf(`h`, ref)
+		b.write(` UNION SELECT h.id, h.path, concat(rtrim(h.path, chr(47)), '0'), h.collection_id, h.order_key FROM work_item h `,
+			`WHERE h.tenant_id = current_tenant_id() AND h.id IN (SELECT `)
+		b.ancestorKey(ref, known, readable)
+		b.write(` FROM work_item wi WHERE `)
+		b.predicates(search)
+		b.write(` AND `, partHop, `)) h WHERE EXISTS (`)
+		b.ancestorRows(search, ref, readable, `h`)
+		b.write(`)`)
+	}
+	if !after.IsZero() {
+		b.write(` AND (h.collection_id, h.order_key COLLATE "C", h.g) > (SELECT c.collection_id, `,
+			`c.order_key COLLATE "C", c.id FROM work_item c WHERE c.tenant_id = current_tenant_id() AND c.id = `)
+		b.uuid(after)
+		b.write(`)`)
+	}
+	b.write(` ORDER BY h.collection_id, h.order_key COLLATE "C", h.g LIMIT `)
+	b.param(int64(view.MaxGroups + 1))
+}
+
+// headRegion bounds the heads to the collections the scope's entries lie in, where their tree
+// ancestors lie too: a superset, which ancestorRows narrows to the heads with a row.
+func (b *builder) headRegion(anchor repository.Anchor) {
+	switch anchor.Kind {
+	case repository.AnchorCollection, repository.AnchorItem:
+		b.write(`h.collection_id = `)
+		b.uuid(anchor.CollectionID)
+	case repository.AnchorTenant:
+		b.write(`true`)
+	case repository.AnchorCollections:
+		b.write(`(h.collection_id = ANY(`)
+		b.param(identifiers(anchor.CollectionIDs))
+		b.write(`::uuid[]) OR h.collection_id IN (SELECT s.collection_id FROM work_item s WHERE `,
+			`s.tenant_id = current_tenant_id() AND s.id = ANY(`)
+		b.param(identifiers(anchor.ItemIDs))
+		b.write(`::uuid[])))`)
+	case repository.AnchorHub:
+		b.write(`h.collection_id IN (SELECT c.id FROM container c WHERE c.parent_id = `)
+		b.uuid(anchor.HubID)
+		b.write(` AND c.deleted_at IS NULL)`)
+	default:
+		b.fail(shared.ErrInternal.WithDetail("query.anchor_unknown"))
+	}
+}
+
+// ancestorRows is the second phase, a group's rows below the head of alias at: the entries the
+// filter keeps in the head's subtree, read by its path range, with no entry on the level between
+// them and the head; and the parts the filter keeps whose parent in a readable collection lies in
+// that subtree, or is the head, with the head as their nearest ancestor.
+func (b *builder) ancestorRows(search repository.ItemSearch, ref view.LevelRef, readable []shared.ID, at string) {
+	b.write(`SELECT wi.id FROM work_item wi WHERE `)
+	b.predicates(search)
+	b.write(` AND wi.tenant_id = current_tenant_id() AND wi.path ~>=~ `, at, `.p AND wi.path ~<~ `, at, `.e AND wi.id <> `,
+		at, `.g AND NOT EXISTS (SELECT 1 FROM unnest(work_item_path_ids(substr(wi.path, length(`, at, `.p)))) AS pa(id) `,
+		`JOIN work_item a ON a.tenant_id = current_tenant_id() AND a.id = pa.id WHERE a.id <> wi.id AND `)
+	b.ancestorLevel(ref)
+	b.write(`) UNION ALL SELECT wi.id FROM work_item d JOIN work_item wi ON wi.tenant_id = current_tenant_id() `,
+		`AND wi.part_of_id = d.id WHERE d.tenant_id = current_tenant_id() AND d.path ~>=~ `, at, `.p AND d.path ~<~ `,
+		at, `.e AND d.collection_id = ANY(`)
+	b.param(identifiers(readable))
+	b.write(`::uuid[]) AND `)
+	b.predicates(search)
+	b.write(` AND wi.parent_id IS NULL AND (`)
+	b.ancestorKey(ref, true, readable)
+	b.write(`) = `, at, `.g`)
 }

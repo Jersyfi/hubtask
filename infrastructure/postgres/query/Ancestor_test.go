@@ -87,9 +87,10 @@ func TestAnAncestorOfAnUnknownLevelComparesNothing(t *testing.T) {
 	}
 }
 
-// Data §8.3: grouped by ancestor, the heads are the nearest ancestors of the scope's entries, each
-// group's rows those whose nearest ancestor it is, the parts out of reach in UNAVAILABLE and the
-// entries without an ancestor on the level last; every row carries its group's key.
+// Data §8.3: grouped by ancestor, in two phases - the heads are the entries on the level that are
+// the nearest ancestor of a row, each group's rows those of its subtree whose nearest ancestor it is
+// and the parts below it, the parts out of reach in UNAVAILABLE and the entries without an
+// ancestor on the level last; every row carries its group's key.
 func TestAGroupingByAncestorPagesItsHeads(t *testing.T) {
 	group, err := view.ParseGroupBy(map[string]any{"field": "ancestor.epic"}, "/group_by")
 	if err != nil {
@@ -102,8 +103,17 @@ func TestAGroupingByAncestorPagesItsHeads(t *testing.T) {
 		t.Fatalf("compilation failed: %v", err)
 	}
 	for _, want := range []string{
-		`AND h.id IN (SELECT CASE WHEN wi.parent_id IS NULL AND wi.part_of_id IS NOT NULL THEN (SELECT a.id FROM work_item p CROSS JOIN LATERAL unnest(`,
-		`LIMIT 1) END) = k.g ORDER BY `,
+		// Phase 1: the heads are the entries on the level in the scope's collection, and the
+		// nearest ancestors of its parts, each kept where its group holds a row.
+		`(SELECT h.id AS g, h.path AS p, concat(rtrim(h.path, chr(47)), '0') AS e, h.collection_id, h.order_key FROM work_item h WHERE h.tenant_id = current_tenant_id() AND h.collection_id = $`,
+		` AND h.type = $`,
+		` UNION SELECT h.id, h.path, concat(rtrim(h.path, chr(47)), '0'), h.collection_id, h.order_key FROM work_item h WHERE h.tenant_id = current_tenant_id() AND h.id IN (SELECT CASE WHEN wi.parent_id IS NULL AND wi.part_of_id IS NOT NULL THEN (SELECT a.id FROM work_item p CROSS JOIN LATERAL unnest(`,
+		`) h WHERE EXISTS (SELECT wi.id FROM work_item wi WHERE `,
+		// Phase 2: a group's rows are the head's subtree by its path range, nearest to it, and the
+		// parts whose parent lies in that subtree.
+		` AND wi.tenant_id = current_tenant_id() AND wi.path ~>=~ k.p AND wi.path ~<~ k.e AND wi.id <> k.g AND NOT EXISTS (SELECT 1 FROM unnest(work_item_path_ids(substr(wi.path, length(k.p)))) AS pa(id) JOIN work_item a ON `,
+		` UNION ALL SELECT wi.id FROM work_item d JOIN work_item wi ON wi.tenant_id = current_tenant_id() AND wi.part_of_id = d.id WHERE d.tenant_id = current_tenant_id() AND d.path ~>=~ k.p AND d.path ~<~ k.e AND d.collection_id = ANY($`,
+		`LIMIT 1) END) = k.g) ORDER BY `,
 		`::bigint, NULL::uuid FROM (SELECT wi.id FROM work_item wi WHERE `,
 		` AND (wi.parent_id IS NULL AND wi.part_of_id IS NOT NULL AND NOT EXISTS (SELECT 1 FROM work_item p WHERE`,
 		` AND (NOT EXISTS (SELECT 1 FROM unnest(work_item_path_ids(wi.path)) AS pa(id) JOIN work_item a ON`,

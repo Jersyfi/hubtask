@@ -44,6 +44,26 @@ func TestTheNearestAncestorReadsThePathByItsKeys(t *testing.T) {
 	}
 }
 
+// Grouped by ancestor in two phases (data.md §8.3): each group reads its head's subtree by the path
+// range, both ends of it in wi_path_idx's Index Cond, and no entry's key is a filter over the path.
+func TestAGroupingByAncestorReadsEachHeadsSubtree(t *testing.T) {
+	ctx := context.Background()
+	tenant, collection, _ := seedViewsLadder(ctx, t)
+	group, err := view.ParseGroupBy(map[string]any{"field": "ancestor.epic", "limit_per_group": 20}, "/group_by")
+	if err != nil {
+		t.Fatalf("the grammar refused the grouping: %v", err)
+	}
+	statement, err := query.PagedGroups(viewsSearch(t, collection, nil, view.Spec{GroupBy: group}), shared.ID(""), 21)
+	if err != nil {
+		t.Fatalf("compiling: %v", err)
+	}
+	plan := explainAsApp(ctx, t, appPool(ctx, t), tenant, statement)
+	subtree := regexp.MustCompile(`(?m)(Index Scan using|Bitmap Index Scan on) wi_path_idx.*\n\s+Index Cond: .*path ~>=~ k\.p\) AND \(path ~<~ k\.e\)`)
+	if !subtree.MatchString(plan) || pathFilter.MatchString(plan) {
+		t.Errorf("a group reads no subtree by its path range:\n%s", plan)
+	}
+}
+
 // pathFilter is the path's identifiers compared behind the tenant policy, row by row.
 var pathFilter = regexp.MustCompile(`Filter: .*work_item_path_ids`)
 

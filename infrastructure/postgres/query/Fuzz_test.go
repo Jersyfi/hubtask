@@ -425,12 +425,13 @@ func assertShapeOnly(t *testing.T, node *view.Node, sort []view.SortTerm, statem
 }
 
 // assertAlphabet is property 4. The set is the characters this package's own fragments are written
-// in; anything else in the output arrived from somewhere it should not have.
+// in; anything else in the output arrived from somewhere it should not have. `~` is the path
+// range's operators (`~>=~`, `~<~`), which wi_path_idx serves; it starts no comment and no quote.
 func assertAlphabet(t *testing.T, statement Statement, document string) {
 	t.Helper()
 
 	const alphabet = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789" +
-		` _,.()<>=$*'":[]@`
+		` _,.()<>=$*'":[]@~`
 	for _, character := range statement.SQL {
 		if !strings.ContainsRune(alphabet, character) {
 			t.Fatalf("the statement contains %q, which this package never writes:\n  %s\n  from %s",
