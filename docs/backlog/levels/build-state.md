@@ -70,18 +70,20 @@ Never two full verification runs at once; nothing runs beside `make gate-selftes
 | S13 Coherence pass | open | | |
 | S14 Presentation | open | | |
 
-**Next step (S3):** P8's next row of the [S3 record](./stages/s3.md): UC-WRK-50 check 16 at a
-collection - leaving out *Types and forms* refused `module.needed` only where the collection's
-types carry a portal channel and the desk is on (premise 118, choice 289), test first; then the
-rest of P8 (`modules.options`, the MCP tools and `hubctl` commands of the four operations,
-`option_lock_doors_test.go`, `option_off_keeps_data_test.go`), then P9 (sync; premise 80). The
+**Next step (S3):** the rest of P8 in the [S3 record](./stages/s3.md):
+`option_off_keeps_data_test.go` (UC-WRK-50 check 8) with an option whose reads the gate refuses,
+not Own levels (premise 122), test first against PostgreSQL; then the doors of
+`option_lock_doors_test.go` beyond REST, MCP and automation - the sync push, the configuration
+apply, template pages (choice 294); then mark P8 done and start P9 (sync: the `setting` record's
+options and `collection_id`, dashboards out of the Goals case of `moduleOf`, contract §16;
+premise 80's kinds stay in the copy, as `offline-sync.md` says every module but Goals does). The
 client's half of *Sessions*, of the moves (premise 103) and the *Started from* line go with the
 client stage. The roadmap's bars through `Steward.Schedules` (choice 241) wait for the Planning
 rows' owner reading. Open for the owner from S2: choice 170, with the choices the S2 record names
 for the owner or the reviewer; from S3, choices 196 (built as its proposal, choice 287), 211, 213,
 225 (with choice 239's question), 230, 251, 262 (each built, open to overrule), 273 (built as the
-specification reads, with a proposal), 283 (built, open to overrule) and 286 (a proposal, the
-narrower rule built).
+specification reads, with a proposal), 283 (built, open to overrule), 286 (a proposal, the
+narrower rule built; still open, choice 291) and 290 (the narrower rule built, with a proposal).
 
 ## Stage records
 
