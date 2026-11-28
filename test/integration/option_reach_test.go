@@ -313,3 +313,61 @@ func TestCountOptionReachCountsOnlyTheCallersOwnBaselines(t *testing.T) {
 		t.Errorf("B, naming A's hub, counts %v, want nothing", got)
 	}
 }
+
+// estimateOn gives the entry an estimate of three points.
+func estimateOn(ctx context.Context, t *testing.T, tenant, entry shared.ID) {
+	t.Helper()
+	if err := write(ctx, t, tenant, func(ctx context.Context) error {
+		return postgres.NewPlanningRepository().Sprints().SetEstimate(ctx, planning.Estimate{
+			EntryID: entry, Unit: planning.Points, Value: 3, UpdatedAt: time.Now().UTC(), Version: 1,
+		})
+	}); err != nil {
+		t.Fatalf("estimating an entry: %v", err)
+	}
+}
+
+func countEstimatesReach(ctx context.Context, t *testing.T, tenant, hub shared.ID) map[string]int {
+	t.Helper()
+	var counts map[string]int
+	if err := read(ctx, t, tenant, func(ctx context.Context) error {
+		var err error
+		counts, err = postgres.OptionReachRepository{}.CountOptionReach(ctx, module.Estimates, hub, "")
+		return err
+	}); err != nil {
+		t.Fatalf("counting what estimates hold: %v", err)
+	}
+	return counts
+}
+
+// CountOptionReach for Estimates (UC-WRK-50 check 8), with its cross-tenant negative test (gate
+// SG-3): at the workspace every estimate of an entry outside the trash; at a hub those in its
+// collections; B's never, and B, naming A's hub, counts nothing.
+func TestCountOptionReachCountsOnlyTheCallersOwnEstimates(t *testing.T) {
+	ctx := context.Background()
+	seedContainerTenants(ctx, t)
+	tenant, author := seedOwnTenant(ctx, t)
+	admin := adminPool(ctx, t)
+
+	first, firstList := hubWithCollection(ctx, t, tenant, author)
+	_, secondList := hubWithCollection(ctx, t, tenant, author)
+	estimateOn(ctx, t, tenant, typedEntryIn(ctx, t, tenant, author, firstList, ""))
+	estimateOn(ctx, t, tenant, typedEntryIn(ctx, t, tenant, author, secondList, ""))
+	trashed := typedEntryIn(ctx, t, tenant, author, firstList, "")
+	estimateOn(ctx, t, tenant, trashed)
+	typedEntryIn(ctx, t, tenant, author, firstList, "")
+	if _, err := admin.Exec(ctx, `UPDATE work_item SET deleted_at = now() WHERE id = $1`, trashed.String()); err != nil {
+		t.Fatal(err)
+	}
+	_, foreignList := hubWithCollection(ctx, t, tenantB, authorB)
+	estimateOn(ctx, t, tenantB, typedEntryIn(ctx, t, tenantB, authorB, foreignList, ""))
+
+	if got, want := countEstimatesReach(ctx, t, tenant, ""), map[string]int{"estimates": 2}; !maps.Equal(got, want) {
+		t.Errorf("the workspace counts %v, want %v", got, want)
+	}
+	if got, want := countEstimatesReach(ctx, t, tenant, first), map[string]int{"estimates": 1}; !maps.Equal(got, want) {
+		t.Errorf("the hub counts %v, want %v", got, want)
+	}
+	if got, want := countEstimatesReach(ctx, t, tenantB, first), map[string]int{"estimates": 0}; !maps.Equal(got, want) {
+		t.Errorf("B, naming A's hub, counts %v, want nothing", got)
+	}
+}

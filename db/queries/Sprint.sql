@@ -144,3 +144,13 @@ WHERE s.tenant_id = current_tenant_id() AND s.state = 'ACTIVE'
 GROUP BY s.id, c.parent_id
 ORDER BY s.end_on, s.id
 LIMIT sqlc.arg('max')::int;
+
+-- name: CountEstimatesReach :one
+-- What leaving Estimates out hides at the workspace, or at one hub: the estimates of entries
+-- outside the trash, at a hub those in its collections.
+SELECT count(*)::int AS estimates FROM entry_estimate x
+JOIN work_item wi ON wi.tenant_id = x.tenant_id AND wi.id = x.entry_id
+WHERE x.tenant_id = current_tenant_id() AND wi.deleted_at IS NULL
+  AND (sqlc.narg('hub_id')::uuid IS NULL OR wi.collection_id IN (
+    SELECT c.id FROM container c
+    WHERE c.tenant_id = current_tenant_id() AND c.parent_id = sqlc.narg('hub_id')::uuid));

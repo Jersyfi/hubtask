@@ -48,6 +48,24 @@ func (q *Queries) CommitSprintEntries(ctx context.Context, sprintID pgtype.UUID)
 	return err
 }
 
+const countEstimatesReach = `-- name: CountEstimatesReach :one
+SELECT count(*)::int AS estimates FROM entry_estimate x
+JOIN work_item wi ON wi.tenant_id = x.tenant_id AND wi.id = x.entry_id
+WHERE x.tenant_id = current_tenant_id() AND wi.deleted_at IS NULL
+  AND ($1::uuid IS NULL OR wi.collection_id IN (
+    SELECT c.id FROM container c
+    WHERE c.tenant_id = current_tenant_id() AND c.parent_id = $1::uuid))
+`
+
+// What leaving Estimates out hides at the workspace, or at one hub: the estimates of entries
+// outside the trash, at a hub those in its collections.
+func (q *Queries) CountEstimatesReach(ctx context.Context, hubID pgtype.UUID) (int32, error) {
+	row := q.db.QueryRow(ctx, countEstimatesReach, hubID)
+	var estimates int32
+	err := row.Scan(&estimates)
+	return estimates, err
+}
+
 const countSprintEntries = `-- name: CountSprintEntries :one
 SELECT count(*)::int FROM sprint_entry
 WHERE tenant_id = current_tenant_id() AND sprint_id = $1::uuid
