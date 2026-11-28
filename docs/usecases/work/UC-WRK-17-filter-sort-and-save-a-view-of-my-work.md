@@ -94,6 +94,6 @@ before saving a new one. At the end of the month the lead exports the view as CS
 
 ## Today
 
-* Check 2: not met — a drop on a group of a field only ranks the card; the writing drop is built by the levels concept, stages S2 and S7.
-* Check 3: not met — a collection offers the layouts its structure allows; every layout on every collection is built by the levels concept, stages S2 and S7.
+* Check 2: not met — the writing drop on a group in the web app, stage S7.
+* Check 3: not met — a collection offers the layouts its structure allows; every layout on every collection and the view bar's ＋, stage S7.
 * Check 6: partly met — a saved filter of conditions joined by AND is spelled on the *View* panel's query line, where it is changed; a filter the line cannot spell (an OR, a NOT) is kept whole and counted as one condition, honoured but not shown condition by condition.

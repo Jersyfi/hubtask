@@ -64,4 +64,4 @@ four entries are done; the lead closes the sprint and carries the two open ones 
 
 ## Today
 
-* Check 2: not met — the backlog lists the collection's top level; the board's level grouped by parent is built by the levels concept, stages S2 and S7.
+* Check 2: not met — the backlog on the board's level grouped by parent in the web app, stage S7.

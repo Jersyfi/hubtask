@@ -58,7 +58,7 @@ read the portfolio hub sees "Not available" where the epic's parent stands, and 
 
 * Check 1: not met — the parent in another place is built by the levels concept, stages S1 (server) and S8 (web app).
 * Check 2: not met — "not available" for a parent out of reach, stages S1 and S8.
-* Check 3: not met — progress per reader on an entry, stages S1 and S8.
+* Check 3: not met — the parent's parts with their place and its progress in the web app, stage S8.
 * Check 4: not met — trash, delete, move and hide of the parent, stages S1 and S8.
 * Check 5: not met — the two kinds of parent exclude each other, stages S1 and S8.
 * Check 6: not met — the importer links an epic and its issues today, stages S4 and S8.

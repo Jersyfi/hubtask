@@ -76,5 +76,5 @@ Ana's update "late, at risk" makes the programme at risk.
 
 ## Today
 
-* Check 11: not met — the roadmap draws the entries without a parent; a chosen level is built by the levels concept, stages S2 and S7.
+* Check 11: not met — the level chosen in the roadmap's view settings in the web app, stage S7.
 * Check 15: not met — public roadmaps are a workspace setting, not yet an option of Goals; built by the levels concept, stages S3 and S9.

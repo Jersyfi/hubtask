@@ -97,9 +97,9 @@ are there.
 ## Today
 
 * Check 1: not met — the seed has no note yet, built by the levels concept, stages S4 and S10.
-* Check 2: not met — every layout from the view bar and the views rewrite, stages S2 and S7.
-* Check 3: not met — today a drop on a group only ranks, stages S2 and S7.
-* Check 4: not met — columns as the list's structure, stages S2 and S7.
+* Check 2: not met — every layout from the view bar, stage S7.
+* Check 3: not met — the writing drop on a group in the web app, stage S7.
+* Check 4: not met — adding and taking away columns in the web app, stage S7.
 * Check 5: not met — Posts need Knowledge today, stages S3 and S10.
 * Check 6: not met — products with options and the ＋ Add sheet, stages S3 and S9.
 * Check 7: not met — options marked *collection*, stages S3 and S9.

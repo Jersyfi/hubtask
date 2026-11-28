@@ -57,11 +57,11 @@ for scaled agile brought these views with the hub; she set nothing up.
 
 ## Today
 
-* Check 1: not met — a view of one level and the tree are built by the levels concept, stages S2 (server) and S7 (web app).
-* Check 2: not met — grouping and lanes by parent and by a level above, stages S2 and S7.
-* Check 3: not met — the tree with ancestors and a grouping, stages S2 and S7.
+* Check 1: not met — a view of one level and the tree in the web app, stage S7; the query's `level` through REST and MCP against the database, stage S2.
+* Check 2: not met — grouping and lanes by parent and by a level above in the web app, stage S7; the groupings through REST and MCP against the database, stage S2.
+* Check 3: not met — the tree with its ancestors and a grouping in the web app, stage S7.
 * Check 4: not met — the parent chip and progress on a card, stages S5 and S7.
 * Check 5: not met — the timeline by level, stage S7.
-* Check 6: not met — the sprint backlog offers the top level today, stages S2 and S7.
-* Check 7: not met — sums and dates of what is below, stages S2 and S7.
+* Check 6: not met — the web app's sprint backlog on the board's level grouped by parent, stage S7.
+* Check 7: not met — a view's columns with the sums and dates of what is below, stage S7.
 * Check 8: not met — the templates as ladders with views, stage S11.

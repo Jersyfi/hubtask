@@ -93,5 +93,5 @@ column at a time.
 
 * Check 2: not met in the web app — the board never reorders columns; they stay in creation order unless reordered through the API.
 * Check 9: partly met — each column names its statuses and *Ohne Spalte* stands folded and takes drops; the mapping is changed per status in the scheme change's preview, not yet walked on screen, and not on the board itself.
-* Check 11: not met — a list is shown as a board from the ⋯ menu, which makes columns; the board view without columns and *Give this list columns* are built by the levels concept, stages S2 and S7.
-* Check 13: not met — *Remove columns* is offered only where no board is offered; built by the levels concept, stages S2 and S7.
+* Check 11: not met — a list is shown as a board from the ⋯ menu, which makes columns; the board view without columns and *Give this list columns* in the web app, stage S7.
+* Check 13: not met — *Remove columns* is offered only where no board is offered; the board's panel and *Customise*, stage S7.

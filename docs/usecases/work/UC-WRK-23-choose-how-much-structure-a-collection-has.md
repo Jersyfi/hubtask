@@ -42,4 +42,4 @@ In `D1` the person creates the collection "Groceries" and picks the preset *List
 
 ## Today
 
-* Check 11: not met — the presets *List* and *Tasks* offer every layout, but a collection that took one before keeps the list layouts it stored until the levels concept rewrites them (stage S2), and the view bar's ＋ is built in stage S7.
+* Check 11: not met — the view bar's ＋, stage S7.

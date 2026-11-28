@@ -99,7 +99,7 @@ an epic through the API by its key.
 * Check 4: not met — the ladder decides placement and the refusals carry the level, stages S1 and S6.
 * Check 5: not met — a ladder per hub or collection, stages S1 and S6.
 * Check 6: not met — the preview with *Hide* and *Move to*, stages S1 and S6.
-* Check 7: not met — the level's name in group heads, chips, refusals, history and CSV, stages S2 and S7.
+* Check 7: not met — the level's name in the web app's group heads, filter chips, refusals and history lines, stage S7.
 * Check 8: not met — the roll-up twelve levels up, stage S1.
 * Check 9: not met — the lock and the bounds, stages S1 and S6.
 * Check 10: not met — every door on any level, stage S1.
