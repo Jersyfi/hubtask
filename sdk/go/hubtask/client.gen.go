@@ -44805,21 +44805,21 @@ type ClientInterface interface {
 
 	// ListRequesterOrganisations The portal's organisations
 	//
-	// Every organisation of the workspace, by key: its name, the mail domains its people are assigned by and whether they see each other's requests in the portal. Needs READ at the workspace and the service desk switched on.
+	// Every organisation of the workspace, by key: its name, the mail domains its people are assigned by and whether they see each other's requests in the portal. Needs READ at the workspace and the service desk switched on. Needs the service desk's option *Requester organisations* allowed at the workspace (`module.option_off`).
 	//
 	// Corresponds with GET /requester-organisations (the `ListRequesterOrganisations` operationId).
 	ListRequesterOrganisations(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// DeleteRequesterOrganisation Delete an organisation
 	//
-	// Deletes the organisation; its people keep their own requests and see only those again. One an SLA policy names is refused with `organisations.in_use` and the number of those policies: change the policies first. Needs STRUCTURE at the workspace.
+	// Deletes the organisation; its people keep their own requests and see only those again. One an SLA policy names is refused with `organisations.in_use` and the number of those policies: change the policies first. Needs STRUCTURE at the workspace. Needs the service desk's option *Requester organisations* allowed at the workspace (`module.option_off`).
 	//
 	// Corresponds with DELETE /requester-organisations/{organisationKey} (the `DeleteRequesterOrganisation` operationId).
 	DeleteRequesterOrganisation(ctx context.Context, organisationKey string, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// DefineRequesterOrganisationWithBody Add or replace an organisation
 	//
-	// Creates the organisation under the key, or replaces the one there. Every person whose address is at one of its domains belongs to it - exactly that domain, never a subdomain. A domain is in at most one organisation (`organisations.domain_taken`). Its people see each other's requests only with `shares_requests`, which is off unless set. Needs STRUCTURE at the workspace.
+	// Creates the organisation under the key, or replaces the one there. Every person whose address is at one of its domains belongs to it - exactly that domain, never a subdomain. A domain is in at most one organisation (`organisations.domain_taken`). Its people see each other's requests only with `shares_requests`, which is off unless set. Needs STRUCTURE at the workspace. Needs the service desk's option *Requester organisations* allowed at the workspace (`module.option_off`).
 	//
 	// Takes any type of body and a specified content type.
 	//
@@ -44828,7 +44828,7 @@ type ClientInterface interface {
 
 	// DefineRequesterOrganisation Add or replace an organisation
 	//
-	// Creates the organisation under the key, or replaces the one there. Every person whose address is at one of its domains belongs to it - exactly that domain, never a subdomain. A domain is in at most one organisation (`organisations.domain_taken`). Its people see each other's requests only with `shares_requests`, which is off unless set. Needs STRUCTURE at the workspace.
+	// Creates the organisation under the key, or replaces the one there. Every person whose address is at one of its domains belongs to it - exactly that domain, never a subdomain. A domain is in at most one organisation (`organisations.domain_taken`). Its people see each other's requests only with `shares_requests`, which is off unless set. Needs STRUCTURE at the workspace. Needs the service desk's option *Requester organisations* allowed at the workspace (`module.option_off`).
 	//
 	// Takes a body of the `application/json` content type.
 	//
@@ -68056,7 +68056,7 @@ func (c *Client) ListRequestCatalogue(ctx context.Context, params *ListRequestCa
 
 // ListRequesterOrganisations The portal's organisations
 //
-// Every organisation of the workspace, by key: its name, the mail domains its people are assigned by and whether they see each other's requests in the portal. Needs READ at the workspace and the service desk switched on.
+// Every organisation of the workspace, by key: its name, the mail domains its people are assigned by and whether they see each other's requests in the portal. Needs READ at the workspace and the service desk switched on. Needs the service desk's option *Requester organisations* allowed at the workspace (`module.option_off`).
 //
 // Corresponds with GET /requester-organisations (the `ListRequesterOrganisations` operationId).
 func (c *Client) ListRequesterOrganisations(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -68073,7 +68073,7 @@ func (c *Client) ListRequesterOrganisations(ctx context.Context, reqEditors ...R
 
 // DeleteRequesterOrganisation Delete an organisation
 //
-// Deletes the organisation; its people keep their own requests and see only those again. One an SLA policy names is refused with `organisations.in_use` and the number of those policies: change the policies first. Needs STRUCTURE at the workspace.
+// Deletes the organisation; its people keep their own requests and see only those again. One an SLA policy names is refused with `organisations.in_use` and the number of those policies: change the policies first. Needs STRUCTURE at the workspace. Needs the service desk's option *Requester organisations* allowed at the workspace (`module.option_off`).
 //
 // Corresponds with DELETE /requester-organisations/{organisationKey} (the `DeleteRequesterOrganisation` operationId).
 func (c *Client) DeleteRequesterOrganisation(ctx context.Context, organisationKey string, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -68090,7 +68090,7 @@ func (c *Client) DeleteRequesterOrganisation(ctx context.Context, organisationKe
 
 // DefineRequesterOrganisationWithBody Add or replace an organisation
 //
-// Creates the organisation under the key, or replaces the one there. Every person whose address is at one of its domains belongs to it - exactly that domain, never a subdomain. A domain is in at most one organisation (`organisations.domain_taken`). Its people see each other's requests only with `shares_requests`, which is off unless set. Needs STRUCTURE at the workspace.
+// Creates the organisation under the key, or replaces the one there. Every person whose address is at one of its domains belongs to it - exactly that domain, never a subdomain. A domain is in at most one organisation (`organisations.domain_taken`). Its people see each other's requests only with `shares_requests`, which is off unless set. Needs STRUCTURE at the workspace. Needs the service desk's option *Requester organisations* allowed at the workspace (`module.option_off`).
 //
 // Takes any type of body and a specified content type.
 //
@@ -68109,7 +68109,7 @@ func (c *Client) DefineRequesterOrganisationWithBody(ctx context.Context, organi
 
 // DefineRequesterOrganisation Add or replace an organisation
 //
-// Creates the organisation under the key, or replaces the one there. Every person whose address is at one of its domains belongs to it - exactly that domain, never a subdomain. A domain is in at most one organisation (`organisations.domain_taken`). Its people see each other's requests only with `shares_requests`, which is off unless set. Needs STRUCTURE at the workspace.
+// Creates the organisation under the key, or replaces the one there. Every person whose address is at one of its domains belongs to it - exactly that domain, never a subdomain. A domain is in at most one organisation (`organisations.domain_taken`). Its people see each other's requests only with `shares_requests`, which is off unless set. Needs STRUCTURE at the workspace. Needs the service desk's option *Requester organisations* allowed at the workspace (`module.option_off`).
 //
 // Takes a body of the `application/json` content type.
 //
@@ -127468,7 +127468,7 @@ type ClientWithResponsesInterface interface {
 
 	// ListRequesterOrganisationsWithResponse The portal's organisations
 	//
-	// Every organisation of the workspace, by key: its name, the mail domains its people are assigned by and whether they see each other's requests in the portal. Needs READ at the workspace and the service desk switched on.
+	// Every organisation of the workspace, by key: its name, the mail domains its people are assigned by and whether they see each other's requests in the portal. Needs READ at the workspace and the service desk switched on. Needs the service desk's option *Requester organisations* allowed at the workspace (`module.option_off`).
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -127477,7 +127477,7 @@ type ClientWithResponsesInterface interface {
 
 	// DeleteRequesterOrganisationWithResponse Delete an organisation
 	//
-	// Deletes the organisation; its people keep their own requests and see only those again. One an SLA policy names is refused with `organisations.in_use` and the number of those policies: change the policies first. Needs STRUCTURE at the workspace.
+	// Deletes the organisation; its people keep their own requests and see only those again. One an SLA policy names is refused with `organisations.in_use` and the number of those policies: change the policies first. Needs STRUCTURE at the workspace. Needs the service desk's option *Requester organisations* allowed at the workspace (`module.option_off`).
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -127486,7 +127486,7 @@ type ClientWithResponsesInterface interface {
 
 	// DefineRequesterOrganisationWithBodyWithResponse Add or replace an organisation
 	//
-	// Creates the organisation under the key, or replaces the one there. Every person whose address is at one of its domains belongs to it - exactly that domain, never a subdomain. A domain is in at most one organisation (`organisations.domain_taken`). Its people see each other's requests only with `shares_requests`, which is off unless set. Needs STRUCTURE at the workspace.
+	// Creates the organisation under the key, or replaces the one there. Every person whose address is at one of its domains belongs to it - exactly that domain, never a subdomain. A domain is in at most one organisation (`organisations.domain_taken`). Its people see each other's requests only with `shares_requests`, which is off unless set. Needs STRUCTURE at the workspace. Needs the service desk's option *Requester organisations* allowed at the workspace (`module.option_off`).
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -127495,7 +127495,7 @@ type ClientWithResponsesInterface interface {
 
 	// DefineRequesterOrganisationWithResponse Add or replace an organisation
 	//
-	// Creates the organisation under the key, or replaces the one there. Every person whose address is at one of its domains belongs to it - exactly that domain, never a subdomain. A domain is in at most one organisation (`organisations.domain_taken`). Its people see each other's requests only with `shares_requests`, which is off unless set. Needs STRUCTURE at the workspace.
+	// Creates the organisation under the key, or replaces the one there. Every person whose address is at one of its domains belongs to it - exactly that domain, never a subdomain. A domain is in at most one organisation (`organisations.domain_taken`). Its people see each other's requests only with `shares_requests`, which is off unless set. Needs STRUCTURE at the workspace. Needs the service desk's option *Requester organisations* allowed at the workspace (`module.option_off`).
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -192538,7 +192538,7 @@ func (c *ClientWithResponses) ListRequestCatalogueWithResponse(ctx context.Conte
 
 // ListRequesterOrganisationsWithResponse The portal's organisations
 //
-// Every organisation of the workspace, by key: its name, the mail domains its people are assigned by and whether they see each other's requests in the portal. Needs READ at the workspace and the service desk switched on.
+// Every organisation of the workspace, by key: its name, the mail domains its people are assigned by and whether they see each other's requests in the portal. Needs READ at the workspace and the service desk switched on. Needs the service desk's option *Requester organisations* allowed at the workspace (`module.option_off`).
 //
 // Returns a wrapper object for the known response body format(s).
 //
@@ -192553,7 +192553,7 @@ func (c *ClientWithResponses) ListRequesterOrganisationsWithResponse(ctx context
 
 // DeleteRequesterOrganisationWithResponse Delete an organisation
 //
-// Deletes the organisation; its people keep their own requests and see only those again. One an SLA policy names is refused with `organisations.in_use` and the number of those policies: change the policies first. Needs STRUCTURE at the workspace.
+// Deletes the organisation; its people keep their own requests and see only those again. One an SLA policy names is refused with `organisations.in_use` and the number of those policies: change the policies first. Needs STRUCTURE at the workspace. Needs the service desk's option *Requester organisations* allowed at the workspace (`module.option_off`).
 //
 // Returns a wrapper object for the known response body format(s).
 //
@@ -192568,7 +192568,7 @@ func (c *ClientWithResponses) DeleteRequesterOrganisationWithResponse(ctx contex
 
 // DefineRequesterOrganisationWithBodyWithResponse Add or replace an organisation
 //
-// Creates the organisation under the key, or replaces the one there. Every person whose address is at one of its domains belongs to it - exactly that domain, never a subdomain. A domain is in at most one organisation (`organisations.domain_taken`). Its people see each other's requests only with `shares_requests`, which is off unless set. Needs STRUCTURE at the workspace.
+// Creates the organisation under the key, or replaces the one there. Every person whose address is at one of its domains belongs to it - exactly that domain, never a subdomain. A domain is in at most one organisation (`organisations.domain_taken`). Its people see each other's requests only with `shares_requests`, which is off unless set. Needs STRUCTURE at the workspace. Needs the service desk's option *Requester organisations* allowed at the workspace (`module.option_off`).
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
@@ -192583,7 +192583,7 @@ func (c *ClientWithResponses) DefineRequesterOrganisationWithBodyWithResponse(ct
 
 // DefineRequesterOrganisationWithResponse Add or replace an organisation
 //
-// Creates the organisation under the key, or replaces the one there. Every person whose address is at one of its domains belongs to it - exactly that domain, never a subdomain. A domain is in at most one organisation (`organisations.domain_taken`). Its people see each other's requests only with `shares_requests`, which is off unless set. Needs STRUCTURE at the workspace.
+// Creates the organisation under the key, or replaces the one there. Every person whose address is at one of its domains belongs to it - exactly that domain, never a subdomain. A domain is in at most one organisation (`organisations.domain_taken`). Its people see each other's requests only with `shares_requests`, which is off unless set. Needs STRUCTURE at the workspace. Needs the service desk's option *Requester organisations* allowed at the workspace (`module.option_off`).
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //

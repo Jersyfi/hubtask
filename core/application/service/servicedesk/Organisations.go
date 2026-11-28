@@ -12,6 +12,7 @@ import (
 
 	appshared "github.com/Jersyfi/hubtask/core/application/shared"
 	"github.com/Jersyfi/hubtask/core/application/usecase"
+	"github.com/Jersyfi/hubtask/core/domain/model/module"
 	domain "github.com/Jersyfi/hubtask/core/domain/model/servicedesk"
 	"github.com/Jersyfi/hubtask/core/domain/model/shared"
 	"github.com/Jersyfi/hubtask/core/domain/service"
@@ -64,6 +65,7 @@ func (h ListRequesterOrganisations) Execute(ctx context.Context, actor appshared
 func (h ListRequesterOrganisations) Descriptor() usecase.Descriptor {
 	return descriptor(usecase.Descriptor{
 		Name:              ListRequesterOrganisationsName,
+		Option:            module.RequesterOrganisations,
 		JudgedAtWorkspace: "the workspace's requester organisations.", Permission: service.PermissionRead,
 		Summary: "Lists the portal's organisations: each one's key, name, the mail domains its people are " +
 			"assigned by, and whether they see each other's requests.",
@@ -159,6 +161,7 @@ func boolText(b bool) string {
 func (h DefineRequesterOrganisation) Descriptor() usecase.Descriptor {
 	return descriptor(usecase.Descriptor{
 		Name:              DefineRequesterOrganisationName,
+		Option:            module.RequesterOrganisations,
 		JudgedAtWorkspace: "the workspace's requester organisations.",
 		Summary: "Creates a portal organisation under a key, or replaces the one there: every person whose " +
 			"address is at one of its mail domains belongs to it, and with shares_requests they see each " +
@@ -256,6 +259,7 @@ func (d Desk) organisationStillNamed(ctx context.Context, key string) error {
 func (h DeleteRequesterOrganisation) Descriptor() usecase.Descriptor {
 	return descriptor(usecase.Descriptor{
 		Name:              DeleteRequesterOrganisationName,
+		Option:            module.RequesterOrganisations,
 		JudgedAtWorkspace: "the workspace's requester organisations.",
 		Summary:           "Deletes a portal organisation. Its people keep their own requests and see only those again. One an SLA policy names is refused with organisations.in_use.",
 		SideEffects:       "Deletes the organisation and writes an audit entry.",

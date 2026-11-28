@@ -236,6 +236,9 @@ var optionRows = map[module.OptionRef][]string{
 		"ListSlaPolicies", "DefineSlaPolicy", "DeleteSlaPolicy", "CopySlaPolicyHere", "ReadEntrySla", "ReportSla",
 		"ReadMyDeadlinesKept",
 	},
+	module.RequesterOrganisations: {
+		"ListRequesterOrganisations", "DefineRequesterOrganisation", "DeleteRequesterOrganisation",
+	},
 	module.ReplyTemplates: {"ListReplyTemplates", "DefineReplyTemplate", "DeleteReplyTemplate", "RenderReplyTemplate"},
 	module.Satisfaction:   {"RateMyRequest"},
 	module.PublicForms:    {"CreatePublicForm", "ReadPublicForm", "DeletePublicForm"},

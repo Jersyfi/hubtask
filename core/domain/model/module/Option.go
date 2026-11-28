@@ -110,6 +110,7 @@ var options = []Option{
 	{Module: ServiceDesk, Key: ReplyTemplates.Option, Standard: true},
 	{Module: ServiceDesk, Key: Satisfaction.Option, Standard: true},
 	{Module: ServiceDesk, Key: PublicForms.Option, FlagKey: "servicedesk.public_forms"},
+	{Module: ServiceDesk, Key: RequesterOrganisations.Option},
 }
 
 // Options is every option of the catalogue.

@@ -259,6 +259,10 @@ one workspace, by person and place.
 | `module.service_desk.satisfaction` | PLAN | `admin:instance` | the installation's operators |
 | `module.service_desk.satisfaction` | WORKSPACE | `STRUCTURE` | OWNER, ADMIN |
 | `module.service_desk.satisfaction` | HUB | `STRUCTURE` | OWNER, ADMIN |
+| `module.service_desk.organisations` | INSTANCE | `admin:instance` | the installation's operators |
+| `module.service_desk.organisations` | PLAN | `admin:instance` | the installation's operators |
+| `module.service_desk.organisations` | WORKSPACE | `STRUCTURE` | OWNER, ADMIN |
+| `module.service_desk.organisations` | HUB | `STRUCTURE` | OWNER, ADMIN |
 | `config.agent_apply` | INSTANCE | `admin:instance` | the installation's operators |
 | `config.agent_apply` | PLAN | `admin:instance` | the installation's operators |
 | `config.agent_apply` | WORKSPACE | `STRUCTURE` | OWNER, ADMIN |

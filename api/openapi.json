@@ -6923,7 +6923,7 @@
         "x-hubtask-rest": "generated",
         "x-hubtask-cli": "organisation ls",
         "summary": "The portal's organisations",
-        "description": "Every organisation of the workspace, by key: its name, the mail domains its people are assigned by and whether they see each other's requests in the portal. Needs READ at the workspace and the service desk switched on.\n",
+        "description": "Every organisation of the workspace, by key: its name, the mail domains its people are assigned by and whether they see each other's requests in the portal. Needs READ at the workspace and the service desk switched on. Needs the service desk's option *Requester organisations* allowed at the workspace (`module.option_off`).\n",
         "responses": {
           "200": {
             "description": "The organisations",
@@ -6964,7 +6964,7 @@
         },
         "x-hubtask-cli": "organisation define",
         "summary": "Add or replace an organisation",
-        "description": "Creates the organisation under the key, or replaces the one there. Every person whose address is at one of its domains belongs to it - exactly that domain, never a subdomain. A domain is in at most one organisation (`organisations.domain_taken`). Its people see each other's requests only with `shares_requests`, which is off unless set. Needs STRUCTURE at the workspace.\n",
+        "description": "Creates the organisation under the key, or replaces the one there. Every person whose address is at one of its domains belongs to it - exactly that domain, never a subdomain. A domain is in at most one organisation (`organisations.domain_taken`). Its people see each other's requests only with `shares_requests`, which is off unless set. Needs STRUCTURE at the workspace. Needs the service desk's option *Requester organisations* allowed at the workspace (`module.option_off`).\n",
         "parameters": [
           {
             "$ref": "#/components/parameters/IfMatch"
@@ -7007,7 +7007,7 @@
         },
         "x-hubtask-cli": "organisation rm",
         "summary": "Delete an organisation",
-        "description": "Deletes the organisation; its people keep their own requests and see only those again. One an SLA policy names is refused with `organisations.in_use` and the number of those policies: change the policies first. Needs STRUCTURE at the workspace.\n",
+        "description": "Deletes the organisation; its people keep their own requests and see only those again. One an SLA policy names is refused with `organisations.in_use` and the number of those policies: change the policies first. Needs STRUCTURE at the workspace. Needs the service desk's option *Requester organisations* allowed at the workspace (`module.option_off`).\n",
         "responses": {
           "204": {
             "description": "Deleted"

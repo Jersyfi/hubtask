@@ -6331,6 +6331,7 @@
   "app.products.whiteboard.comments": "Kommentare",
   "app.products.service_desk.promises": "Zusagen",
   "app.products.service_desk.reply_templates": "Antwortvorlagen",
+  "app.products.service_desk.organisations": "Organisationen der Anfragenden",
   "app.products.service_desk.satisfaction": "Zufriedenheit",
   "app.modules.name_insight": "Einblicke",
   "app.modules.hint_insight": "Dashboards, Zusammenfassungen und Kennzahlen über gespeicherte Ansichten.",
