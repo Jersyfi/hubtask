@@ -16,6 +16,7 @@ import (
 	"github.com/Jersyfi/hubtask/core/domain/model/identity"
 	domain "github.com/Jersyfi/hubtask/core/domain/model/planning"
 	"github.com/Jersyfi/hubtask/core/domain/model/shared"
+	"github.com/Jersyfi/hubtask/core/domain/model/view"
 	"github.com/Jersyfi/hubtask/core/domain/model/work"
 	"github.com/Jersyfi/hubtask/core/domain/service"
 	"github.com/Jersyfi/hubtask/core/port/audit"
@@ -1265,9 +1266,6 @@ type BacklogEntry struct {
 	Group string
 }
 
-// unavailableGroup is the group of the entries whose parent the reader cannot read (view.GroupUnavailable).
-const unavailableGroup = "UNAVAILABLE"
-
 // ReadSprintBacklog reads a collection's backlog for planning a sprint: its open entries the
 // reader may see that no open sprint holds and no entry of the collection is the parent of, in the
 // collection's order, with their estimates (PLN-06, PLN-07).
@@ -1373,7 +1371,7 @@ func (h ReadSprintBacklog) groups(ctx context.Context, actor appshared.ActorCont
 			continue
 		}
 		keys = append(keys, b.Group)
-		if b.Group != unavailableGroup {
+		if b.Group != view.GroupUnavailable {
 			parents = append(parents, shared.MustParseID(b.Group))
 		}
 	}
@@ -1387,7 +1385,7 @@ func (h ReadSprintBacklog) groups(ctx context.Context, actor appshared.ActorCont
 	groups := make([]usecase.Output, 0, len(keys))
 	for _, key := range keys {
 		group := usecase.Output{"key": key}
-		if key != unavailableGroup {
+		if key != view.GroupUnavailable {
 			if head, ok := heads[shared.MustParseID(key)]; ok {
 				group["head"] = head
 			}
@@ -1421,7 +1419,7 @@ func byParent(open, entries []planrepo.PlanEntry, readable map[shared.ID]bool) (
 		case readable[e.ParentID]:
 			groups[e.ID] = e.ParentID.String()
 		default:
-			groups[e.ID] = unavailableGroup
+			groups[e.ID] = view.GroupUnavailable
 		}
 	}
 	sorted := slices.Clone(open)
