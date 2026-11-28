@@ -651,3 +651,58 @@ func TestCountOptionReachCountsOnlyTheCallersOwnReplyTemplates(t *testing.T) {
 		t.Errorf("another workspace, naming A's hub, counts %v, want its own alone", got)
 	}
 }
+
+// ratingOn gives the entry a requester's score of four.
+func ratingOn(ctx context.Context, t *testing.T, admin *pgxpool.Pool, tenant, entry shared.ID) {
+	t.Helper()
+	if _, err := admin.Exec(ctx, `INSERT INTO satisfaction_rating (id, tenant_id, item_id, score, rated_at)
+		VALUES ($1, $2, $3, 4, now())`, freshID(t).String(), tenant.String(), entry.String()); err != nil {
+		t.Fatalf("rating an entry: %v", err)
+	}
+}
+
+func countSatisfactionReach(ctx context.Context, t *testing.T, tenant, hub shared.ID) map[string]int {
+	t.Helper()
+	var counts map[string]int
+	if err := read(ctx, t, tenant, func(ctx context.Context) error {
+		var err error
+		counts, err = postgres.OptionReachRepository{}.CountOptionReach(ctx, module.Satisfaction, hub, "")
+		return err
+	}); err != nil {
+		t.Fatalf("counting what satisfaction holds: %v", err)
+	}
+	return counts
+}
+
+// CountOptionReach for the desk's Satisfaction (UC-WRK-50 check 8), with its cross-tenant negative
+// test (gate SG-3): at the workspace every rating of an entry outside the trash; at a hub those in
+// its collections; B's never, and B, naming A's hub, counts nothing.
+func TestCountOptionReachCountsOnlyTheCallersOwnRatings(t *testing.T) {
+	ctx := context.Background()
+	seedContainerTenants(ctx, t)
+	tenant, author := seedOwnTenant(ctx, t)
+	admin := adminPool(ctx, t)
+
+	first, firstList := hubWithCollection(ctx, t, tenant, author)
+	_, secondList := hubWithCollection(ctx, t, tenant, author)
+	ratingOn(ctx, t, admin, tenant, typedEntryIn(ctx, t, tenant, author, firstList, ""))
+	ratingOn(ctx, t, admin, tenant, typedEntryIn(ctx, t, tenant, author, secondList, ""))
+	trashed := typedEntryIn(ctx, t, tenant, author, firstList, "")
+	ratingOn(ctx, t, admin, tenant, trashed)
+	typedEntryIn(ctx, t, tenant, author, firstList, "")
+	if _, err := admin.Exec(ctx, `UPDATE work_item SET deleted_at = now() WHERE id = $1`, trashed.String()); err != nil {
+		t.Fatal(err)
+	}
+	_, foreignList := hubWithCollection(ctx, t, tenantB, authorB)
+	ratingOn(ctx, t, admin, tenantB, typedEntryIn(ctx, t, tenantB, authorB, foreignList, ""))
+
+	if got, want := countSatisfactionReach(ctx, t, tenant, ""), map[string]int{"ratings": 2}; !maps.Equal(got, want) {
+		t.Errorf("the workspace counts %v, want %v", got, want)
+	}
+	if got, want := countSatisfactionReach(ctx, t, tenant, first), map[string]int{"ratings": 1}; !maps.Equal(got, want) {
+		t.Errorf("the hub counts %v, want %v", got, want)
+	}
+	if got, want := countSatisfactionReach(ctx, t, tenantB, first), map[string]int{"ratings": 0}; !maps.Equal(got, want) {
+		t.Errorf("B, naming A's hub, counts %v, want nothing", got)
+	}
+}

@@ -63,6 +63,24 @@ func (q *Queries) CountRequesterOrganisations(ctx context.Context) (int32, error
 	return held, err
 }
 
+const countSatisfactionReach = `-- name: CountSatisfactionReach :one
+SELECT count(*)::int AS ratings FROM satisfaction_rating r
+JOIN work_item wi ON wi.tenant_id = r.tenant_id AND wi.id = r.item_id
+WHERE r.tenant_id = current_tenant_id() AND wi.deleted_at IS NULL
+  AND ($1::uuid IS NULL OR wi.collection_id IN (
+    SELECT c.id FROM container c
+    WHERE c.tenant_id = current_tenant_id() AND c.parent_id = $1::uuid))
+`
+
+// What leaving the desk's Satisfaction out hides at the workspace, or at one hub: the requesters'
+// ratings of entries outside the trash, at a hub those in its collections.
+func (q *Queries) CountSatisfactionReach(ctx context.Context, hubID pgtype.UUID) (int32, error) {
+	row := q.db.QueryRow(ctx, countSatisfactionReach, hubID)
+	var ratings int32
+	err := row.Scan(&ratings)
+	return ratings, err
+}
+
 const delegationsTo = `-- name: DelegationsTo :many
 SELECT tenant_id, account_id, delegate_id, starts_at, ends_at
 FROM approval_delegation WHERE delegate_id = $1
