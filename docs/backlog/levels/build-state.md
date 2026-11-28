@@ -54,7 +54,7 @@ Never two full verification runs at once; nothing runs beside `make gate-selftes
 |---|---|---|---|
 | S0 Inventory and specification | closed (checkpoint green, review fixed) | `3dc702dc9`, `9dd947db1`, `3f5595f74`, `8bc7ddb8c`, `fb32d5a88`, `0fc0a2249`, `bcd9d57dc`; the review's fixes `99f4b5c24` to `e6fe6bc9b` and this row's commit | "Before" captures skipped by the steering session, because the mockups and the e2e walks carry the comparison; `make gate-docs` and `make check` green; three findings F-1 to F-3 |
 | S1 Server: levels and hierarchy | closed (checkpoint green, review fixed) | in the record | Levels, the ladder and the hierarchy on the server: migrations 0451-0458, measured at 10⁶; the record is under [S1](#s1-server-levels-and-hierarchy) below. |
-| S2 Server: views and grouping | in progress | in the record | Views and grouping on the server, cut into P1-P11; the record is under [S2](#s2-server-views-and-grouping) below. |
+| S2 Server: views and grouping | closed (checkpoint green, review fixed) | in the record | Views and grouping on the server, cut into P1-P11; the record is under [S2](#s2-server-views-and-grouping) below. |
 | S3 Server: products and options | open | | |
 | S4 Server: the base | open | | also closes F-2 and F-3 (choice 8): a trash with restore for goals, dashboards, sprints, releases and time records by an additive, rolling-safe migration; their history shown from the audit trail of the object where no versions exist |
 | S5 Design-system foundation | open | | |
@@ -68,9 +68,9 @@ Never two full verification runs at once; nothing runs beside `make gate-selftes
 | S13 Coherence pass | open | | |
 | S14 Presentation | open | | |
 
-**Next step (S2):** the S2 checkpoint, the end of a server stage in "Which local checks run where":
-`make check`, `make generate` without diff, `make verify`, `make gate-integration`, `make
-gate-data`, then the independent review; each finding fixed or answered in its own commit.
+**Next step (S3):** S3, products and options (migration 0460), as build.md §4's S3 row cuts it. Open
+for the owner from S2: choice 170 (SLO-2 end to end for the ancestor grouping, and the proposed
+index), with the choices the S2 record names for the owner or the reviewer.
 
 ## Stage records
 
@@ -538,8 +538,7 @@ each collection once (`c345c162c`); tests `TestABatchAsksAboutEachPlaceOnce`,
 **Not done:** P4's two open points, moved to P9: data §8.3's
 two phases for `ancestor.<key>` are built (choice 165); the heads of another collection after the
 scope's own (choice 120) stay in `(collection_id, order_key, id)` order, as P9 did not need them;
-from P9: the ancestor grouping end to end at 10⁶ (310 ms P95 with eight callers against its
-statement's 150; nothing in its call repeats, choice 169), *Without <level>* on an ancestor
+from P9: the ancestor grouping end to end at 10⁶ (228 ms P95 with eight callers after choice 170, its statement 104.5 ms; SLO-2 asks under 200; the index of choice 170 waits for the owner's word), *Without <level>* on an ancestor
 grouping's last page at 10⁶, `list_level` at a 400 000 collection (choice 168), the 10⁷ run (choice
 163).
 
@@ -715,6 +714,29 @@ change in `c0d8b9bff`.
 `bc898ef9d` on `TestIDsAfterWalksOnlyTheCallersEntries` alone (the paging test's 402 entries in
 tenant B), then green on `0e02333a8` (`test/integration` 429.7 s); `TestViewsAtScale` at 5·10⁴
 before (`93d635871`) and after (`c345c162c`), and once at 10⁶ after.
+
+**The review's fixes** (the independent review of S2, findings 1-6): a rollup over a field hidden
+from the reader is refused `fields.read_restricted` as a filter over it is, in the query and so in
+its exports and the saved views (`Spec.CustomKeys` names the rollup's fields; `b251d22c7`); the
+sprint backlog's unavailable group is `view.GroupUnavailable` (`650b6d306`); the MCP `group_by`
+description names `parent`, `parent_id`, `ancestor.<key>` and `labels` as paging at 200 groups
+(`23e155ebe`); UC-WRK-49 checks 1 and 2 name the web app alone (`7d52b47c4`); a group's rows by
+ancestor come whole from their statement, not read again by key (`f9b2e048e`, choice 170), measured
+once at 10⁶ (`539652cc8`); the `columns:add` race recorded, not built (choice 171, `cedd7ce98`).
+Tests: `TestARollupOverAHiddenFieldIsRefusedToWhoeverMayNotSeeIt` (`FieldSight_test.go`),
+`TestTheKeysNameARollupsField` (`view/CustomShape_test.go`),
+`TestARollupOverAHiddenFieldIsRefusedThroughREST` (`test/integration/rollup_rest_test.go`, failing
+first against the old `CustomShape.go`: the reader without the field read the sum). Test changed on
+purpose: `TestAGroupingByAncestorPagesItsHeads` (the rows answered whole, choice 170).
+
+**End gates** after the review: `make check` green on the exact tree of each of `b251d22c7`,
+`650b6d306`, `23e155ebe`, `7d52b47c4`, `f9b2e048e`, `539652cc8` and `cedd7ce98`; no change under
+`api/` or `db/queries/`; failing first: the two unit tests above,
+`TestARollupOverAHiddenFieldIsRefusedThroughREST` (200 with the sum) and
+`TestAGroupingByAncestorPagesItsHeads` against the new expectation; one 10⁶ `TestViewsAtScale` run
+at `f9b2e048e` (433 s); `make gate-integration` green on `cedd7ce98` (`test/integration` 429.6 s).
+The checkpoint before the review: `make generate` without diff, `make verify`, `make
+gate-integration` (423.5 s) and `make gate-data` green on `5da720923`.
 
 ## Premises
 
