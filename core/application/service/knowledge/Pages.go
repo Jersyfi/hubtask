@@ -13,6 +13,7 @@ import (
 	appshared "github.com/Jersyfi/hubtask/core/application/shared"
 	"github.com/Jersyfi/hubtask/core/application/usecase"
 	domain "github.com/Jersyfi/hubtask/core/domain/model/knowledge"
+	"github.com/Jersyfi/hubtask/core/domain/model/module"
 	"github.com/Jersyfi/hubtask/core/domain/model/shared"
 	"github.com/Jersyfi/hubtask/core/domain/service"
 	"github.com/Jersyfi/hubtask/core/port/audit"
@@ -1184,7 +1185,7 @@ func (h VerifyPage) Descriptor() usecase.Descriptor {
 			}
 			return PageOutput(page, false, h.Space.Clock.Now()), nil
 		}),
-	}, wiki)
+	}, module.Drafts)
 }
 
 func ancestorIDs(ancestors []repositoryAncestor) []shared.ID {

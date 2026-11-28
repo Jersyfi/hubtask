@@ -29588,7 +29588,7 @@
         "x-hubtask-rest": "generated",
         "x-hubtask-cli": "module option",
         "summary": "Add an option of a product, leave it out, or leave it to the level above",
-        "description": "Writes one option of the product at the workspace, at one hub with `hub_id`, or at one collection with `collection_id`, or leaves it to the level above with `INHERIT`. At the workspace `ON` allows the option and puts it in the standard set a hub gets when it adds the product, `AVAILABLE` allows it outside that set, and `OFF` allows it nowhere; a hub and a collection store only `ON` or `OFF` (`module.option_value_invalid`). A collection writes only an option it may leave out (`module.option_hub_only`) and never uses one its hub does not (`module.option_not_in_hub`). A hub or a collection where the product is off is refused with `module.off`; `ON` where a level above holds `OFF` with `setting.not_allowed`; a lock above with `setting.locked`, its `origin` as the parameter; leaving out what an option in use needs with `module.needed`. A write at the workspace changes no hub that uses the product: each hub storing nothing for the option keeps the value it had as its own. `hub_ids` goes with `ON` or `AVAILABLE` at the workspace only and adds the option in each hub named. Leaving an option out hides what it holds and deletes nothing. Needs the right to change the shape of the place, and of each hub named. A flag option (`kind: FLAG`) opens something to people without an account: a hub only narrows it, so its `ON` where the levels above do not allow it is `setting.not_allowed`; at the workspace it needs MANAGE_MEMBERS as well, and an agent never switches it (`module.agent_decides_flag_not`). Every write is in the audit trail. The answer is every option of the product at the place.\n",
+        "description": "Writes one option of the product at the workspace, at one hub with `hub_id`, or at one collection with `collection_id`, or leaves it to the level above with `INHERIT`. At the workspace `ON` allows the option and puts it in the standard set a hub gets when it adds the product, `AVAILABLE` allows it outside that set, and `OFF` allows it nowhere; a hub and a collection store only `ON` or `OFF` (`module.option_value_invalid`). A collection writes only an option it may leave out (`module.option_hub_only`) and never uses one its hub does not (`module.option_not_in_hub`). A hub or a collection where the product is off is refused with `module.off`; `ON` where a level above holds `OFF` with `setting.not_allowed`; a lock above with `setting.locked`, its `origin` as the parameter; leaving out what an option in use needs with `module.needed`. A write at the workspace changes no hub that uses the product: each hub storing nothing for the option keeps the value it had as its own. `hub_ids` goes with `ON` or `AVAILABLE` at the workspace only and adds the option in each hub named. Leaving an option out hides what it holds and deletes nothing. Needs the right to change the shape of the place, and of each hub named. A flag option (`kind: FLAG`) is decided as its flag, and an agent never switches it (`module.agent_decides_flag_not`). One that opens something to people without an account a hub only narrows, so its `ON` where the levels above do not allow it is `setting.not_allowed`, and at the workspace it needs MANAGE_MEMBERS as well. The Wiki's *Drafts and verification* each hub decides alone and the workspace never stores; a hub leaves it only once no draft waits there (`pages.drafts_pending`). Every write is in the audit trail. The answer is every option of the product at the place.\n",
         "parameters": [
           {
             "name": "module",
@@ -35974,7 +35974,7 @@
         "x-hubtask-rest": "generated",
         "x-hubtask-cli": "page verify",
         "summary": "Mark a page as checked",
-        "description": "Marks the page as checked and right until a date, by the caller, and names who answers for it; from that date the page is due for review. Without a date the verification is taken away. A date in the past is refused with `pages.verified_until_past`. Needs WRITE_ITEMS on the hub.\n",
+        "description": "Marks the page as checked and right until a date, by the caller, and names who answers for it; from that date the page is due for review. Without a date the verification is taken away. A date in the past is refused with `pages.verified_until_past`. Needs WRITE_ITEMS on the hub. Needs the Wiki's option *Drafts and verification* in use at the page's hub (`module.option_off`); out of use there, a page falling due tells nobody.\n",
         "requestBody": {
           "required": true,
           "content": {
@@ -37250,7 +37250,7 @@
         "x-hubtask-rest": "generated",
         "x-hubtask-cli": "page release",
         "summary": "Publish what waits on a page",
-        "description": "In a space with drafts: a page never published opens to the space's readers, and a draft's title and body become the page's, kept as a version of its history. Refused with `pages.nothing_to_publish` when nothing waits. Needs WRITE_ITEMS on the hub.\n",
+        "description": "In a space with drafts: a page never published opens to the space's readers, and a draft's title and body become the page's, kept as a version of its history. Refused with `pages.nothing_to_publish` when nothing waits. Needs WRITE_ITEMS on the hub. Needs the Wiki's option *Drafts and verification* in use at the page's hub (`module.option_off`).\n",
         "parameters": [
           {
             "$ref": "#/components/parameters/IfMatch"
@@ -37287,7 +37287,7 @@
         "x-hubtask-rest": "generated",
         "x-hubtask-cli": "page discard",
         "summary": "Throw a page's draft away",
-        "description": "The page stays as published. A page never published has no draft to throw away (`pages.nothing_to_discard`): it is put in the trash instead. Needs WRITE_ITEMS on the hub.\n",
+        "description": "The page stays as published. A page never published has no draft to throw away (`pages.nothing_to_discard`): it is put in the trash instead. Needs WRITE_ITEMS on the hub. Needs the Wiki's option *Drafts and verification* in use at the page's hub (`module.option_off`).\n",
         "responses": {
           "204": {
             "description": "Thrown away"

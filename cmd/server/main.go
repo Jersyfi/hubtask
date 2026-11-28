@@ -2058,6 +2058,8 @@ func run() error {
 		// A switch reaches the other devices as a change record (offline-sync.md §3.1).
 		Changes: changes, HLC: hybrid,
 		Hubs: postgres.SettingRepository{},
+		// Drafts and verification leaves a hub only once no draft waits there.
+		Drafts: postgres.NewPageDraftRepository(),
 	}
 	// A change of the workspace's name or look reaches the other devices as the same record
 	// (ADR-0112).
@@ -5569,7 +5571,7 @@ func run() error {
 					Published: pageSpace.ScheduledPostPublished,
 				},
 				calendardomain.PurposePageReview: knowledgeservice.PageReviewElapsed{
-					Pages: postgres.NewPageRepository(), Timers: reviewClocks, Clock: clockadapter.System{},
+					Pages: postgres.NewPageRepository(), Timers: reviewClocks, Clock: clockadapter.System{}, Options: modules,
 					Notify: notification.RecordPageReview{
 						Notifications: notifications, Accounts: accounts, Preferences: notificationPreferences,
 						Jobs: jobs, Clock: clockadapter.System{}, IDs: ids, Signals: metrics,

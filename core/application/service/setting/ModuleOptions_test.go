@@ -399,3 +399,58 @@ func TestAFlagOptionIsSwitchedByWhoMayOpenIt(t *testing.T) {
 		t.Errorf("the hub's narrowing = %+v, want out of use and false stored", row)
 	}
 }
+
+// waiting is how many drafts wait in each hub's space.
+type waiting map[shared.ID]int
+
+func (w waiting) Pending(_ context.Context, hubID shared.ID) (int, error) { return w[hubID], nil }
+
+// Drafts and verification is the hub's own switch (premise 92): a hub switches it on with nothing
+// stored above, the workspace stores none, and a hub leaves it only once no draft waits, as
+// SetSpaceDrafts does (choice 249).
+func TestDraftsLeaveAHubOnlyOnceNoDraftWaits(t *testing.T) {
+	ctx := context.Background()
+	wiki := func(pending int) (settingservice.Modules, *memorySettings) {
+		modules, store, _ := fixture()
+		for _, at := range []settingrepo.Place{workspaceAt, hubAt} {
+			store.rows[at] = map[domain.Key]domain.Entry{module.Knowledge.SettingKey(): {Value: true, Hold: domain.HoldSet}}
+		}
+		modules.Drafts = waiting{hub: pending}
+		return modules, store
+	}
+	drafts := func(value string, hubID shared.ID) settingservice.SetModuleOptionCommand {
+		return settingservice.SetModuleOptionCommand{Option: module.Drafts, Value: value, HubID: hubID}
+	}
+
+	modules, store := wiki(0)
+	rows, err := (settingservice.SetModuleOption{Modules: modules}).Execute(ctx, actor(), drafts(module.ValueOn, hub))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := store.rows[hubAt]["knowledge.drafts"].Value; got != true || !optionRow(t, rows, module.Drafts).InUse {
+		t.Errorf("the hub stores %v, in use %v; want true and in use", got, optionRow(t, rows, module.Drafts).InUse)
+	}
+	if _, err := (settingservice.SetModuleOption{Modules: modules}).Execute(ctx, actor(), drafts(module.ValueOn, "")); err == nil {
+		t.Error("the workspace stored drafts, which each hub decides alone")
+	}
+
+	for _, value := range []string{module.ValueOff, settingservice.OptionInherit} {
+		modules, store = wiki(2)
+		store.rows[hubAt]["knowledge.drafts"] = domain.Entry{Value: true, Hold: domain.HoldSet}
+		_, err := (settingservice.SetModuleOption{Modules: modules}).Execute(ctx, actor(), drafts(value, hub))
+		if !refusedWith(err, "pages.drafts_pending") {
+			t.Errorf("%s with two drafts waiting = %v, want pages.drafts_pending", value, err)
+		}
+		if got := store.rows[hubAt]["knowledge.drafts"].Value; got != true {
+			t.Errorf("%s: the hub stores %v after the refusal, want true", value, got)
+		}
+	}
+	modules, store = wiki(0)
+	store.rows[hubAt]["knowledge.drafts"] = domain.Entry{Value: true, Hold: domain.HoldSet}
+	if _, err := (settingservice.SetModuleOption{Modules: modules}).Execute(ctx, actor(), drafts(module.ValueOff, hub)); err != nil {
+		t.Fatalf("leaving drafts with none waiting: %v", err)
+	}
+	if got := store.rows[hubAt]["knowledge.drafts"].Value; got != false {
+		t.Errorf("the hub stores %v, want false", got)
+	}
+}

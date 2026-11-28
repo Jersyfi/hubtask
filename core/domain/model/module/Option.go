@@ -44,6 +44,9 @@ type Option struct {
 	// FlagKey is the existing flag that is the option, true or false at its levels; such an option
 	// is never in a standard set, and its catalogue entry is the flag's own.
 	FlagKey setting.Key
+	// HubAlone marks a flag each hub decides alone, as it did before it became an option: its
+	// entry is setting.HubFlag, so a value a hub stored before stays in force (premise 92).
+	HubAlone bool
 }
 
 // The values of an option at the installation, a plan and the workspace; a hub and a collection
@@ -77,6 +80,11 @@ var Baselines = OptionRef{Module: Planning, Option: "baselines"}
 
 // PageComments lets a hub discuss a page, as a whole or at a passage (UC-DOC-03).
 var PageComments = OptionRef{Module: Knowledge, Option: "comments"}
+
+// Drafts lets a hub's writers prepare changes in drafts before readers see them, and keep a
+// page known to be right by an owner and a review date (UC-DOC-15, UC-DOC-12): the hub's own
+// switch.
+var Drafts = OptionRef{Module: Knowledge, Option: "drafts"}
 
 // Translations lets a hub's pages carry language variants, which a portal answers in their
 // language (UC-DOC-13).
@@ -147,6 +155,7 @@ var options = []Option{
 	{Module: Planning, Key: Releases.Option},
 	{Module: Planning, Key: Baselines.Option},
 	{Module: Knowledge, Key: PageComments.Option, Standard: true},
+	{Module: Knowledge, Key: Drafts.Option, FlagKey: "knowledge.drafts", HubAlone: true},
 	{Module: Knowledge, Key: Translations.Option},
 	{Module: Whiteboard, Key: WhiteboardComments.Option, Standard: true},
 	{Module: ServiceDesk, Key: Promises.Option, Standard: true},
@@ -205,8 +214,12 @@ func (o Option) IsFlag() bool { return o.FlagKey != "" }
 
 // Definition is the option's catalogue entry. ON, AVAILABLE and OFF at the installation, a plan and
 // the workspace, loosest first; a hub and, for an option marked Collection, a collection only
-// narrow from what is allowed above. A flag's is the flag's own, which a hub only narrows.
+// narrow from what is allowed above. A flag's is the flag's own, which a hub only narrows, or which
+// a hub alone decides.
 func (o Option) Definition() setting.Definition {
+	if o.IsFlag() && o.HubAlone {
+		return setting.HubFlag(o.FlagKey)
+	}
 	if o.IsFlag() {
 		return setting.PublicFlag(o.FlagKey)
 	}

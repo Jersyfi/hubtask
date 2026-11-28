@@ -8,8 +8,10 @@ import (
 	"testing"
 	"time"
 
+	appshared "github.com/Jersyfi/hubtask/core/application/shared"
 	"github.com/Jersyfi/hubtask/core/domain/model/calendar"
 	domain "github.com/Jersyfi/hubtask/core/domain/model/knowledge"
+	"github.com/Jersyfi/hubtask/core/domain/model/module"
 	"github.com/Jersyfi/hubtask/core/domain/model/shared"
 )
 
@@ -39,6 +41,16 @@ func (c *clocks) Stop(_ context.Context, _ calendar.Purpose, subject shared.ID, 
 	delete(c.live, subject)
 	c.stopped++
 	return timer, nil
+}
+
+// drafting holds the hubs that use the Wiki's Drafts and verification.
+type drafting map[shared.ID]bool
+
+func (d drafting) RequireOption(_ context.Context, _ appshared.ActorContext, hub, _ shared.ID, ref module.OptionRef) error {
+	if ref != module.Drafts || !d[hub] {
+		return module.OptionRefusal(ref, module.OptionOffCode)
+	}
+	return nil
 }
 
 type told struct{ pages, tenants []shared.ID }
@@ -78,7 +90,7 @@ func TestAPagesOwnerIsRemindedWhenItFallsDue(t *testing.T) {
 	}
 
 	notified := &told{}
-	elapsed := PageReviewElapsed{Pages: f.store, Timers: timers, Notify: notified, Clock: f.clock}
+	elapsed := PageReviewElapsed{Pages: f.store, Timers: timers, Notify: notified, Clock: f.clock, Options: drafting{hub: true}}
 	f.clock.at = later
 	delete(timers.live, page.ID)
 	if err := elapsed.Elapsed(context.Background(), as(anna), calendar.Timer{TenantID: tenant, SubjectID: page.ID}); err != nil {
@@ -115,7 +127,7 @@ func TestAReviewBeyondAYearIsReachedInLegs(t *testing.T) {
 	delete(timers.live, page.ID)
 	notified := &told{}
 	f.clock.at = start.Add(calendar.MaxBudget)
-	elapsed := PageReviewElapsed{Pages: f.store, Timers: timers, Notify: notified, Clock: f.clock}
+	elapsed := PageReviewElapsed{Pages: f.store, Timers: timers, Notify: notified, Clock: f.clock, Options: drafting{hub: true}}
 	if err := elapsed.Elapsed(context.Background(), as(anna), calendar.Timer{TenantID: tenant, SubjectID: page.ID}); err != nil {
 		t.Fatalf("Elapsed: %v", err)
 	}
@@ -124,5 +136,31 @@ func TestAReviewBeyondAYearIsReachedInLegs(t *testing.T) {
 	}
 	if _, ok := timers.live[page.ID]; !ok {
 		t.Fatal("the next leg was not armed")
+	}
+}
+
+// A review falls due only where the page's hub uses Drafts and verification: out of use there, or
+// without the port, its owner is not told (choice 248).
+func TestAReviewIsToldOnlyWhereItsHubUsesDraftsAndVerification(t *testing.T) {
+	f := newFixture()
+	timers := &clocks{live: map[shared.ID]calendar.Timer{}}
+	f.space.Reviews = timers
+	page := f.create(t, anna, hub, "", "VPN setup", "Connect first")
+	due := start.AddDate(0, 1, 0)
+	if _, err := (VerifyPage{Space: f.space}).Execute(context.Background(), as(anna), VerifyPageCommand{
+		PageID: page.ID, OwnerID: bert, Until: &due,
+	}); err != nil {
+		t.Fatalf("VerifyPage: %v", err)
+	}
+	f.clock.at = due
+	for name, options := range map[string]OptionsInUse{"out of use": drafting{}, "no port": nil} {
+		notified := &told{}
+		elapsed := PageReviewElapsed{Pages: f.store, Timers: timers, Notify: notified, Clock: f.clock, Options: options}
+		if err := elapsed.Elapsed(context.Background(), as(anna), calendar.Timer{TenantID: tenant, SubjectID: page.ID}); err != nil {
+			t.Fatalf("%s: Elapsed: %v", name, err)
+		}
+		if len(notified.pages) != 0 {
+			t.Errorf("%s: the owner was told %v", name, notified.pages)
+		}
 	}
 }

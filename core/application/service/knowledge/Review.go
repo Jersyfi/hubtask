@@ -12,6 +12,7 @@ import (
 	appshared "github.com/Jersyfi/hubtask/core/application/shared"
 	"github.com/Jersyfi/hubtask/core/domain/model/calendar"
 	domain "github.com/Jersyfi/hubtask/core/domain/model/knowledge"
+	"github.com/Jersyfi/hubtask/core/domain/model/module"
 	"github.com/Jersyfi/hubtask/core/domain/model/shared"
 	"github.com/Jersyfi/hubtask/core/port/clock"
 )
@@ -56,13 +57,16 @@ func armReview(ctx context.Context, timers ReviewTimers, tenant shared.ID, page 
 }
 
 // PageReviewElapsed is the PAGE_REVIEW purpose's handler in the timer pass: the page's owner is
-// told, unless the page is gone, trashed or no longer verified - or its date lies beyond the leg
-// that elapsed, when the next leg is armed.
+// told, unless the page is gone, trashed or no longer verified, or its hub does not use Drafts and
+// verification - or its date lies beyond the leg that elapsed, when the next leg is armed.
 type PageReviewElapsed struct {
 	Pages  repository.Pages
 	Timers ReviewTimers
 	Notify ReviewNotifier
 	Clock  clock.Clock
+	// Options asks Drafts and verification at the page's hub, as the system; without it nobody is
+	// told.
+	Options OptionsInUse
 }
 
 // Elapsed handles one fired review timer.
@@ -85,6 +89,9 @@ func (h PageReviewElapsed) Elapsed(ctx context.Context, _ appshared.ActorContext
 	}
 	if h.Notify == nil {
 		return nil
+	}
+	if inUse, err := optionInUse(ctx, h.Options, timer.TenantID, page.HubID, module.Drafts); err != nil || !inUse {
+		return err
 	}
 	return h.Notify.PageReviewDue(ctx, page)
 }

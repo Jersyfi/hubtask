@@ -7,6 +7,7 @@ import (
 	"context"
 	"maps"
 	"slices"
+	"strconv"
 	"strings"
 	"time"
 
@@ -259,11 +260,33 @@ func (m Modules) writeOption(
 	if err := refuseUnmetOption(layers, on, key, value, entry); err != nil {
 		return err
 	}
+	if option.Ref() == module.Drafts && level == domain.LevelHub && value != module.ValueOn {
+		if err := m.refuseWaitingDrafts(ctx, where.at.ScopeID); err != nil {
+			return err
+		}
+	}
 	if value == OptionInherit {
 		_, err := m.Settings.Remove(ctx, where.at, key)
 		return err
 	}
 	return m.Settings.Put(ctx, m.IDs.NewID(), where.at, key, entry, now)
+}
+
+// refuseWaitingDrafts refuses leaving a hub's drafts while a draft waits there: its words would be
+// seen by nobody and the next write would pass it by (SetSpaceDrafts).
+func (m Modules) refuseWaitingDrafts(ctx context.Context, hubID shared.ID) error {
+	if m.Drafts == nil {
+		return shared.ErrUnavailable.WithDetail("pages.drafts_unavailable")
+	}
+	pending, err := m.Drafts.Pending(ctx, hubID)
+	if err != nil {
+		return err
+	}
+	if pending > 0 {
+		return shared.ErrConflict.WithDetail("pages.drafts_pending").
+			WithParams(map[string]string{"count": strconv.Itoa(pending)})
+	}
+	return nil
 }
 
 // optionValue is the value as stored: an option's text, or a flag's true or false.

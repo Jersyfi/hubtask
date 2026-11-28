@@ -23,6 +23,8 @@ type catalogueRow struct {
 	collection, markLater bool
 	needs                 []module.OptionRef
 	flag                  setting.Key
+	// hubAlone marks a flag each hub decides alone, as before it became an option (choice 248).
+	hubAlone bool
 	// joins is the package the row joins the catalogue with; empty for a row in it now.
 	joins string
 }
@@ -37,7 +39,7 @@ var catalogueRows = []catalogueRow{
 	{module: module.Planning, key: "releases"},
 	{module: module.Planning, key: "baselines"},
 	{module: module.Knowledge, key: "comments", standard: true},
-	{module: module.Knowledge, key: "drafts", flag: "knowledge.drafts", joins: "P5"},
+	{module: module.Knowledge, key: "drafts", flag: "knowledge.drafts", hubAlone: true},
 	{module: module.Knowledge, key: "public_links", flag: "knowledge.public_links", joins: "P5"},
 	{module: module.Knowledge, key: "translations"},
 	{module: module.Knowledge, key: "help_articles", needs: []module.OptionRef{{Module: module.ServiceDesk}}, joins: "P5"},
@@ -63,7 +65,7 @@ var catalogueRows = []catalogueRow{
 func (r catalogueRow) option() module.Option {
 	return module.Option{
 		Module: r.module, Key: r.key, Standard: r.standard, Collection: r.collection && !r.markLater,
-		Needs: r.needs, FlagKey: r.flag,
+		Needs: r.needs, FlagKey: r.flag, HubAlone: r.hubAlone,
 	}
 }
 
@@ -93,7 +95,7 @@ func TestTheCatalogueIsTheSpecificationsTable(t *testing.T) {
 
 func optionEqual(a, b module.Option) bool {
 	return a.Module == b.Module && a.Key == b.Key && a.Standard == b.Standard && a.Collection == b.Collection &&
-		slices.Equal(a.Needs, b.Needs) && a.FlagKey == b.FlagKey
+		slices.Equal(a.Needs, b.Needs) && a.FlagKey == b.FlagKey && a.HubAlone == b.HubAlone
 }
 
 // Migration 0460 writes every option that is no flag ON where its product is stored on, except

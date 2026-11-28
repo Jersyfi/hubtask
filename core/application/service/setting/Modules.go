@@ -84,6 +84,14 @@ type Modules struct {
 	// Hubs counts the hubs using each module for the workspace's read (ModuleState.hubs_using).
 	// Nil counts nothing.
 	Hubs settingrepo.HubCounts
+	// Drafts counts the drafts waiting in a hub's space: Drafts and verification leaves a hub only
+	// once none waits, as SetSpaceDrafts asks. Nil refuses leaving it.
+	Drafts PendingDrafts
+}
+
+// PendingDrafts counts the drafts waiting in a hub's space (knowledge.Drafts).
+type PendingDrafts interface {
+	Pending(ctx context.Context, hubID shared.ID) (int, error)
 }
 
 // Holder holds the workspace's configuration until the transaction ends.

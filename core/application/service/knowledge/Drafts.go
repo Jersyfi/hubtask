@@ -12,6 +12,7 @@ import (
 	appshared "github.com/Jersyfi/hubtask/core/application/shared"
 	"github.com/Jersyfi/hubtask/core/application/usecase"
 	domain "github.com/Jersyfi/hubtask/core/domain/model/knowledge"
+	"github.com/Jersyfi/hubtask/core/domain/model/module"
 	"github.com/Jersyfi/hubtask/core/domain/model/setting"
 	"github.com/Jersyfi/hubtask/core/domain/model/shared"
 	"github.com/Jersyfi/hubtask/core/domain/service"
@@ -257,7 +258,7 @@ func (h PublishPage) Descriptor() usecase.Descriptor {
 			}
 			return PageOutput(page, true, h.Space.Clock.Now()), nil
 		}),
-	}, wiki)
+	}, module.Drafts)
 }
 
 // DiscardPageDraft throws a page's draft away, so the page stays as published. A page never
@@ -305,7 +306,7 @@ func (h DiscardPageDraft) Descriptor() usecase.Descriptor {
 			}
 			return nil, h.Execute(ctx, actor, id)
 		}),
-	}, wiki)
+	}, module.Drafts)
 }
 
 // SpaceDrafts is a space's switch with where it comes from and how many drafts wait.

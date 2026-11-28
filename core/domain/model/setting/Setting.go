@@ -247,3 +247,13 @@ func PublicFlag(key Key) Definition {
 		Tightens: func(inForce, proposed any) bool { return proposed == false || inForce == true },
 	}
 }
+
+// HubFlag is a switch each hub decides alone: off by default, written by who holds STRUCTURE
+// there, with no level above it.
+func HubFlag(key Key) Definition {
+	return Definition{
+		Key: key, Kind: KindFlag,
+		Levels: []Level{LevelHub}, May: MayReplace, Default: false,
+		Writers: map[Level]string{LevelHub: "STRUCTURE"},
+	}
+}

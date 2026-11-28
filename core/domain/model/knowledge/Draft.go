@@ -17,14 +17,8 @@ import (
 // is where its writers and readers meet.
 const DraftsKey setting.Key = "knowledge.drafts"
 
-// DraftsDefinition is the setting's declaration.
-func DraftsDefinition() setting.Definition {
-	return setting.Definition{
-		Key: DraftsKey, Kind: setting.KindFlag,
-		Levels: []setting.Level{setting.LevelHub}, May: setting.MayReplace, Default: false,
-		Writers: map[setting.Level]string{setting.LevelHub: "STRUCTURE"},
-	}
-}
+// DraftsDefinition is the setting's declaration, the Wiki's option *Drafts and verification*.
+func DraftsDefinition() setting.Definition { return setting.HubFlag(DraftsKey) }
 
 // DraftsOf reads the resolved switch; anything but true is the live document.
 func DraftsOf(r setting.Resolution) bool {

@@ -35,11 +35,15 @@ type OptionsInUse interface {
 // reader need not read the hub (premise 86). A refusal is no failure; without the port, nothing is
 // in use.
 func (s Space) inUse(ctx context.Context, tenant, hubID shared.ID, ref module.OptionRef) (bool, error) {
-	if s.Options == nil {
+	return optionInUse(ctx, s.Options, tenant, hubID, ref)
+}
+
+func optionInUse(ctx context.Context, options OptionsInUse, tenant, hubID shared.ID, ref module.OptionRef) (bool, error) {
+	if options == nil {
 		return false, nil
 	}
 	system := appshared.ActorContext{Kind: appshared.ActorSystem, TenantID: tenant}
-	err := s.Options.RequireOption(ctx, system, hubID, "", ref)
+	err := options.RequireOption(ctx, system, hubID, "", ref)
 	if errors.Is(err, shared.ErrForbidden) {
 		return false, nil
 	}

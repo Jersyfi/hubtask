@@ -6286,7 +6286,7 @@
   "app.instance.section_each_workspace": "Jeder Arbeitsbereich",
   "app.instance.section_set": "{count} hier gesetzt",
   "app.instance.section_set_locked": "{count} hier gesetzt · {locked} gesperrt",
-  "app.instance.setting.knowledge.drafts": "Entwürfe und Veröffentlichen für Seiten",
+  "app.instance.setting.knowledge.drafts": "Entwürfe und Prüfung",
   "app.instance.setting.knowledge.public_links": "Öffentliche Links auf Seiten",
   "app.instance.setting.knowledge.cover_images": "Bildbibliothek für Titelbilder",
   "app.instance.setting.sign_in.min_length": "Mindestlänge",

@@ -5,9 +5,11 @@ package module_test
 
 import (
 	"errors"
+	"reflect"
 	"slices"
 	"testing"
 
+	"github.com/Jersyfi/hubtask/core/domain/model/knowledge"
 	"github.com/Jersyfi/hubtask/core/domain/model/module"
 	"github.com/Jersyfi/hubtask/core/domain/model/setting"
 	"github.com/Jersyfi/hubtask/core/domain/model/shared"
@@ -162,6 +164,38 @@ func TestUnmetOptionNamesWhatAnOptionNeeds(t *testing.T) {
 		option, need, unmet := module.UnmetOption(catalogue, c.on, func(ref module.OptionRef) bool { return slices.Contains(c.inUse, ref) })
 		if unmet != c.unmet || option != c.option || need != c.need {
 			t.Errorf("%s: %v needs %v (%v), want %v needs %v (%v)", c.name, option, need, unmet, c.option, c.need, c.unmet)
+		}
+	}
+}
+
+// Drafts and verification is the hub's own switch as it stood before it became an option
+// (premise 92, choice 248): its definition is knowledge.DraftsDefinition, so a hub that stores
+// true keeps drafts whatever the workspace stores, and a hub storing nothing has none.
+func TestDraftsStayTheHubsOwnSwitch(t *testing.T) {
+	drafts, known := module.LookupOption(module.Drafts)
+	if !known || drafts.SettingKey() != knowledge.DraftsKey {
+		t.Fatalf("drafts: known %v, key %s", known, drafts.SettingKey())
+	}
+	if !reflect.DeepEqual(drafts.Definition(), knowledge.DraftsDefinition()) {
+		t.Fatalf("its definition is %+v, want the space's %+v", drafts.Definition(), knowledge.DraftsDefinition())
+	}
+	at := func(level setting.Level, value bool) setting.Layer {
+		return setting.Layer{Level: level, Entries: map[setting.Key]setting.Entry{knowledge.DraftsKey: {Value: value, Hold: setting.HoldSet}}}
+	}
+	none := setting.Layer{Level: setting.LevelWorkspace}
+	cases := []struct {
+		name   string
+		layers []setting.Layer
+		want   bool
+	}{
+		{"the hub stores true, nothing above", []setting.Layer{none, at(setting.LevelHub, true)}, true},
+		{"the hub stores true, the workspace false", []setting.Layer{at(setting.LevelWorkspace, false), at(setting.LevelHub, true)}, true},
+		{"the hub stores nothing", []setting.Layer{none, {Level: setting.LevelHub}}, false},
+		{"the hub stores false", []setting.Layer{none, at(setting.LevelHub, false)}, false},
+	}
+	for _, c := range cases {
+		if got := module.ResolveOption(drafts, true, c.layers...).InUse; got != c.want {
+			t.Errorf("%s: in use %v, want %v", c.name, got, c.want)
 		}
 	}
 }
