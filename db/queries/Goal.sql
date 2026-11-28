@@ -271,3 +271,8 @@ WHERE token_hash = sqlc.arg('token_hash');
 
 -- name: DeletePortfolioPublicLink :execrows
 DELETE FROM portfolio_public_link WHERE tenant_id = current_tenant_id() AND portfolio_id = sqlc.arg('portfolio_id');
+
+-- name: CountPortfoliosReach :one
+-- What leaving Goals' Portfolios and roadmap out hides: the workspace's portfolios, at the
+-- workspace and at a hub alike, as a portfolio is the workspace's.
+SELECT count(*)::int AS portfolios FROM portfolio p WHERE p.tenant_id = current_tenant_id();

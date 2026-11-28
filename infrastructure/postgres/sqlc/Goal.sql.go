@@ -60,6 +60,19 @@ func (q *Queries) CountGoals(ctx context.Context) (int32, error) {
 	return column_1, err
 }
 
+const countPortfoliosReach = `-- name: CountPortfoliosReach :one
+SELECT count(*)::int AS portfolios FROM portfolio p WHERE p.tenant_id = current_tenant_id()
+`
+
+// What leaving Goals' Portfolios and roadmap out hides: the workspace's portfolios, at the
+// workspace and at a hub alike, as a portfolio is the workspace's.
+func (q *Queries) CountPortfoliosReach(ctx context.Context) (int32, error) {
+	row := q.db.QueryRow(ctx, countPortfoliosReach)
+	var portfolios int32
+	err := row.Scan(&portfolios)
+	return portfolios, err
+}
+
 const deleteDashboard = `-- name: DeleteDashboard :execrows
 DELETE FROM dashboard
 WHERE tenant_id = current_tenant_id() AND id = $1::uuid

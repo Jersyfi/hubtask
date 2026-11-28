@@ -1194,3 +1194,44 @@ func TestCountOptionReachCountsOnlyTheCallersOwnRatesAndBudgets(t *testing.T) {
 		t.Errorf("another workspace, naming A's hub, counts %v, want nothing", got)
 	}
 }
+
+// CountOptionReach for Goals' Portfolios and roadmap (UC-WRK-50 check 8), with its cross-tenant
+// negative test (gate SG-3): the workspace's portfolios, at the workspace and at a hub alike, as a
+// portfolio is the workspace's; B's never A's.
+func TestCountOptionReachCountsOnlyTheCallersOwnPortfolios(t *testing.T) {
+	ctx := context.Background()
+	seedContainerTenants(ctx, t)
+	tenant, author := seedOwnTenant(ctx, t)
+	admin := adminPool(ctx, t)
+
+	hub, _ := hubWithCollection(ctx, t, tenant, author)
+	foreign, _ := seedOwnTenant(ctx, t)
+	for _, of := range []shared.ID{tenant, tenant, foreign} {
+		if _, err := admin.Exec(ctx, `INSERT INTO portfolio (id, tenant_id, name, status, created_at, updated_at)
+			VALUES ($1, $2, 'Programme', 'ON_TRACK', now(), now())`, freshID(t).String(), of.String()); err != nil {
+			t.Fatalf("writing a portfolio: %v", err)
+		}
+	}
+
+	count := func(tenant, hub shared.ID) map[string]int {
+		var counts map[string]int
+		if err := read(ctx, t, tenant, func(ctx context.Context) error {
+			var err error
+			counts, err = postgres.OptionReachRepository{}.CountOptionReach(ctx, module.Portfolios, hub, "")
+			return err
+		}); err != nil {
+			t.Fatalf("counting what portfolios hold: %v", err)
+		}
+		return counts
+	}
+	two := map[string]int{"portfolios": 2}
+	if got := count(tenant, ""); !maps.Equal(got, two) {
+		t.Errorf("the workspace counts %v, want %v", got, two)
+	}
+	if got := count(tenant, hub); !maps.Equal(got, two) {
+		t.Errorf("the hub counts %v, want %v", got, two)
+	}
+	if got, want := count(foreign, hub), map[string]int{"portfolios": 1}; !maps.Equal(got, want) {
+		t.Errorf("another workspace, naming A's hub, counts %v, want its own alone", got)
+	}
+}
