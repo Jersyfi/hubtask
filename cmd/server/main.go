@@ -6336,7 +6336,15 @@ func moduleObjects(items settingservice.GateItems) map[string]settingservice.Gat
 			found, err := boards.Find(ctx, id)
 			return found.HubID, err
 		},
-		// A board comment is judged at its board's hub; a page comment shares the field's name.
+		// A page comment is judged at its page's hub, a board comment at its board's.
+		settingservice.GateObjectKey(moduledomain.Knowledge, "comment_id"): func(ctx context.Context, id shared.ID) (shared.ID, error) {
+			comment, err := pages.FindComment(ctx, id)
+			if err != nil {
+				return "", err
+			}
+			found, err := pages.Find(ctx, comment.PageID)
+			return found.HubID, err
+		},
 		settingservice.GateObjectKey(moduledomain.Whiteboard, "comment_id"): func(ctx context.Context, id shared.ID) (shared.ID, error) {
 			comment, err := boards.FindComment(ctx, id)
 			if err != nil {

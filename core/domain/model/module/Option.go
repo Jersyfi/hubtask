@@ -75,6 +75,9 @@ var Releases = OptionRef{Module: Planning, Option: "releases"}
 // (UC-PLN-04).
 var Baselines = OptionRef{Module: Planning, Option: "baselines"}
 
+// PageComments lets a hub discuss a page, as a whole or at a passage (UC-DOC-03).
+var PageComments = OptionRef{Module: Knowledge, Option: "comments"}
+
 // Translations lets a hub's pages carry language variants, which a portal answers in their
 // language (UC-DOC-13).
 var Translations = OptionRef{Module: Knowledge, Option: "translations"}
@@ -143,6 +146,7 @@ var options = []Option{
 	{Module: Planning, Key: Sprints.Option, Needs: []OptionRef{Estimates}},
 	{Module: Planning, Key: Releases.Option},
 	{Module: Planning, Key: Baselines.Option},
+	{Module: Knowledge, Key: PageComments.Option, Standard: true},
 	{Module: Knowledge, Key: Translations.Option},
 	{Module: Whiteboard, Key: WhiteboardComments.Option, Standard: true},
 	{Module: ServiceDesk, Key: Promises.Option, Standard: true},

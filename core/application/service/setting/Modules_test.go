@@ -478,7 +478,8 @@ func TestTheGateJudgesAModuleObjectAtItsHub(t *testing.T) {
 }
 
 // An object field of one module locates only that module's operations: a board comment's id is
-// judged at its board's hub, and a page comment's, named by the same field, is not looked up as one.
+// judged at its board's hub, and a page comment's, named by the same field, is not looked up as
+// one; a module without comments is located by none.
 func TestTheGateLocatesAModulesOwnObjectForItsOperationsOnly(t *testing.T) {
 	ctx := context.Background()
 	modules, _, _ := fixture()
@@ -523,9 +524,9 @@ func TestTheGateLocatesAModulesOwnObjectForItsOperationsOnly(t *testing.T) {
 		t.Errorf("a page comment: %v, want the workspace's answer", err)
 	}
 	place, _ := settingservice.GateFields(module.Whiteboard)
-	other, _ := settingservice.GateFields(module.Knowledge)
+	other, _ := settingservice.GateFields(module.Planning)
 	if !slices.Contains(place, "comment_id") || slices.Contains(other, "comment_id") {
-		t.Errorf("comment_id locates the whiteboard's operations %v and the wiki's %v", place, other)
+		t.Errorf("comment_id locates the whiteboard's operations %v and planning's %v", place, other)
 	}
 }
 

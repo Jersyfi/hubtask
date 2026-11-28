@@ -36,7 +36,7 @@ var catalogueRows = []catalogueRow{
 	{module: module.Planning, key: "sprints", collection: true, markLater: true, needs: []module.OptionRef{module.Estimates}},
 	{module: module.Planning, key: "releases"},
 	{module: module.Planning, key: "baselines"},
-	{module: module.Knowledge, key: "comments", standard: true, joins: "P5"},
+	{module: module.Knowledge, key: "comments", standard: true},
 	{module: module.Knowledge, key: "drafts", flag: "knowledge.drafts", joins: "P5"},
 	{module: module.Knowledge, key: "public_links", flag: "knowledge.public_links", joins: "P5"},
 	{module: module.Knowledge, key: "translations"},

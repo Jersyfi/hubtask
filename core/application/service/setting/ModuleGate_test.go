@@ -260,6 +260,7 @@ var optionRows = map[module.OptionRef][]string{
 	},
 	module.PublicRoadmaps: {"ReadPortfolioPublicLink", "CreatePortfolioPublicLink", "DeletePortfolioPublicLink"},
 	module.Translations:   {"ListPageLanguageVariants", "LinkPageLanguageVariant", "UnlinkPageLanguageVariant"},
+	module.PageComments:   {"AddPageComment", "ListPageComments", "ChangePageComment", "DeletePageComment"},
 	module.RatesBudgets: {
 		"ListBillingRates", "SetBillingRate", "RemoveBillingRate", "ListCostRates", "SetCostRate", "RemoveCostRate",
 		"ReadBudget", "SetBudget", "RemoveBudget", "ExportTimeRecords.costs",

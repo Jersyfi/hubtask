@@ -36189,7 +36189,7 @@
         "x-hubtask-rest": "generated",
         "x-hubtask-cli": "page comments",
         "summary": "A page's comments",
-        "description": "The page's comments oldest first: threads and their replies, inline ones with the block and the words they are about, resolved threads marked. A comment taken back answers no words. Needs READ on the hub.\n",
+        "description": "The page's comments oldest first: threads and their replies, inline ones with the block and the words they are about, resolved threads marked. A comment taken back answers no words. Needs READ on the hub. Needs the Wiki's option *Comments* in use at the page's hub (`module.option_off`).\n",
         "responses": {
           "200": {
             "description": "The comments",
@@ -36214,7 +36214,7 @@
         "x-hubtask-rest": "generated",
         "x-hubtask-cli": "page comment",
         "summary": "Comment on a page",
-        "description": "A comment on the page as a whole, inline on a block (`anchor`, with the words it is about as `quote`), or a reply to a thread's first comment; one level of replies. Needs WRITE_ITEMS on the hub.\n",
+        "description": "A comment on the page as a whole, inline on a block (`anchor`, with the words it is about as `quote`), or a reply to a thread's first comment; one level of replies. Needs WRITE_ITEMS on the hub. Needs the Wiki's option *Comments* in use at the page's hub (`module.option_off`).\n",
         "requestBody": {
           "required": true,
           "content": {
@@ -36262,7 +36262,7 @@
         "x-hubtask-rest": "generated",
         "x-hubtask-cli": "page comment-set",
         "summary": "Change a page comment",
-        "description": "Rewrites the comment's words - its author only (`pages.comment_not_own`) - or resolves or reopens its thread, which whoever may write the page may do. Only a thread's first comment resolves. Needs WRITE_ITEMS on the hub.\n",
+        "description": "Rewrites the comment's words - its author only (`pages.comment_not_own`) - or resolves or reopens its thread, which whoever may write the page may do. Only a thread's first comment resolves. Needs WRITE_ITEMS on the hub. Needs the Wiki's option *Comments* in use at the page's hub (`module.option_off`).\n",
         "parameters": [
           {
             "$ref": "#/components/parameters/IfMatch"
@@ -36302,7 +36302,7 @@
         "x-hubtask-rest": "generated",
         "x-hubtask-cli": "page comment-rm",
         "summary": "Take a page comment back",
-        "description": "The caller's own comment; its place in the thread stays, its words go.",
+        "description": "The caller's own comment; its place in the thread stays, its words go. Needs the Wiki's option *Comments* in use at the page's hub (`module.option_off`).\n",
         "responses": {
           "204": {
             "description": "Taken back"

@@ -243,6 +243,10 @@ one workspace, by person and place.
 | `module.planning.baselines` | PLAN | `admin:instance` | the installation's operators |
 | `module.planning.baselines` | WORKSPACE | `STRUCTURE` | OWNER, ADMIN |
 | `module.planning.baselines` | HUB | `STRUCTURE` | OWNER, ADMIN |
+| `module.knowledge.comments` | INSTANCE | `admin:instance` | the installation's operators |
+| `module.knowledge.comments` | PLAN | `admin:instance` | the installation's operators |
+| `module.knowledge.comments` | WORKSPACE | `STRUCTURE` | OWNER, ADMIN |
+| `module.knowledge.comments` | HUB | `STRUCTURE` | OWNER, ADMIN |
 | `module.knowledge.translations` | INSTANCE | `admin:instance` | the installation's operators |
 | `module.knowledge.translations` | PLAN | `admin:instance` | the installation's operators |
 | `module.knowledge.translations` | WORKSPACE | `STRUCTURE` | OWNER, ADMIN |

@@ -43258,14 +43258,14 @@ type ClientInterface interface {
 
 	// DeletePageComment Take a page comment back
 	//
-	// The caller's own comment; its place in the thread stays, its words go.
+	// The caller's own comment; its place in the thread stays, its words go. Needs the Wiki's option *Comments* in use at the page's hub (`module.option_off`).
 	//
 	// Corresponds with DELETE /page-comments/{commentId} (the `DeletePageComment` operationId).
 	DeletePageComment(ctx context.Context, commentId openapi_types.UUID, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// ChangePageCommentWithBody Change a page comment
 	//
-	// Rewrites the comment's words - its author only (`pages.comment_not_own`) - or resolves or reopens its thread, which whoever may write the page may do. Only a thread's first comment resolves. Needs WRITE_ITEMS on the hub.
+	// Rewrites the comment's words - its author only (`pages.comment_not_own`) - or resolves or reopens its thread, which whoever may write the page may do. Only a thread's first comment resolves. Needs WRITE_ITEMS on the hub. Needs the Wiki's option *Comments* in use at the page's hub (`module.option_off`).
 	//
 	// Takes any type of body and a specified content type.
 	//
@@ -43274,7 +43274,7 @@ type ClientInterface interface {
 
 	// ChangePageCommentWithApplicationMergePatchPlusJSONBody Change a page comment
 	//
-	// Rewrites the comment's words - its author only (`pages.comment_not_own`) - or resolves or reopens its thread, which whoever may write the page may do. Only a thread's first comment resolves. Needs WRITE_ITEMS on the hub.
+	// Rewrites the comment's words - its author only (`pages.comment_not_own`) - or resolves or reopens its thread, which whoever may write the page may do. Only a thread's first comment resolves. Needs WRITE_ITEMS on the hub. Needs the Wiki's option *Comments* in use at the page's hub (`module.option_off`).
 	//
 	// Takes a body of the `application/merge-patch+json` content type.
 	//
@@ -43354,14 +43354,14 @@ type ClientInterface interface {
 
 	// ListPageComments A page's comments
 	//
-	// The page's comments oldest first: threads and their replies, inline ones with the block and the words they are about, resolved threads marked. A comment taken back answers no words. Needs READ on the hub.
+	// The page's comments oldest first: threads and their replies, inline ones with the block and the words they are about, resolved threads marked. A comment taken back answers no words. Needs READ on the hub. Needs the Wiki's option *Comments* in use at the page's hub (`module.option_off`).
 	//
 	// Corresponds with GET /pages/{pageId}/comments (the `ListPageComments` operationId).
 	ListPageComments(ctx context.Context, pageId PageId, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// AddPageCommentWithBody Comment on a page
 	//
-	// A comment on the page as a whole, inline on a block (`anchor`, with the words it is about as `quote`), or a reply to a thread's first comment; one level of replies. Needs WRITE_ITEMS on the hub.
+	// A comment on the page as a whole, inline on a block (`anchor`, with the words it is about as `quote`), or a reply to a thread's first comment; one level of replies. Needs WRITE_ITEMS on the hub. Needs the Wiki's option *Comments* in use at the page's hub (`module.option_off`).
 	//
 	// Takes any type of body and a specified content type.
 	//
@@ -43370,7 +43370,7 @@ type ClientInterface interface {
 
 	// AddPageComment Comment on a page
 	//
-	// A comment on the page as a whole, inline on a block (`anchor`, with the words it is about as `quote`), or a reply to a thread's first comment; one level of replies. Needs WRITE_ITEMS on the hub.
+	// A comment on the page as a whole, inline on a block (`anchor`, with the words it is about as `quote`), or a reply to a thread's first comment; one level of replies. Needs WRITE_ITEMS on the hub. Needs the Wiki's option *Comments* in use at the page's hub (`module.option_off`).
 	//
 	// Takes a body of the `application/json` content type.
 	//
@@ -64749,7 +64749,7 @@ func (c *Client) GetDataFeedEntries(ctx context.Context, token DataFeedToken, pa
 
 // DeletePageComment Take a page comment back
 //
-// The caller's own comment; its place in the thread stays, its words go.
+// The caller's own comment; its place in the thread stays, its words go. Needs the Wiki's option *Comments* in use at the page's hub (`module.option_off`).
 //
 // Corresponds with DELETE /page-comments/{commentId} (the `DeletePageComment` operationId).
 func (c *Client) DeletePageComment(ctx context.Context, commentId openapi_types.UUID, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -64766,7 +64766,7 @@ func (c *Client) DeletePageComment(ctx context.Context, commentId openapi_types.
 
 // ChangePageCommentWithBody Change a page comment
 //
-// Rewrites the comment's words - its author only (`pages.comment_not_own`) - or resolves or reopens its thread, which whoever may write the page may do. Only a thread's first comment resolves. Needs WRITE_ITEMS on the hub.
+// Rewrites the comment's words - its author only (`pages.comment_not_own`) - or resolves or reopens its thread, which whoever may write the page may do. Only a thread's first comment resolves. Needs WRITE_ITEMS on the hub. Needs the Wiki's option *Comments* in use at the page's hub (`module.option_off`).
 //
 // Takes any type of body and a specified content type.
 //
@@ -64785,7 +64785,7 @@ func (c *Client) ChangePageCommentWithBody(ctx context.Context, commentId openap
 
 // ChangePageCommentWithApplicationMergePatchPlusJSONBody Change a page comment
 //
-// Rewrites the comment's words - its author only (`pages.comment_not_own`) - or resolves or reopens its thread, which whoever may write the page may do. Only a thread's first comment resolves. Needs WRITE_ITEMS on the hub.
+// Rewrites the comment's words - its author only (`pages.comment_not_own`) - or resolves or reopens its thread, which whoever may write the page may do. Only a thread's first comment resolves. Needs WRITE_ITEMS on the hub. Needs the Wiki's option *Comments* in use at the page's hub (`module.option_off`).
 //
 // Takes a body of the `application/merge-patch+json` content type.
 //
@@ -64965,7 +64965,7 @@ func (c *Client) ListPageBacklinks(ctx context.Context, pageId PageId, reqEditor
 
 // ListPageComments A page's comments
 //
-// The page's comments oldest first: threads and their replies, inline ones with the block and the words they are about, resolved threads marked. A comment taken back answers no words. Needs READ on the hub.
+// The page's comments oldest first: threads and their replies, inline ones with the block and the words they are about, resolved threads marked. A comment taken back answers no words. Needs READ on the hub. Needs the Wiki's option *Comments* in use at the page's hub (`module.option_off`).
 //
 // Corresponds with GET /pages/{pageId}/comments (the `ListPageComments` operationId).
 func (c *Client) ListPageComments(ctx context.Context, pageId PageId, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -64982,7 +64982,7 @@ func (c *Client) ListPageComments(ctx context.Context, pageId PageId, reqEditors
 
 // AddPageCommentWithBody Comment on a page
 //
-// A comment on the page as a whole, inline on a block (`anchor`, with the words it is about as `quote`), or a reply to a thread's first comment; one level of replies. Needs WRITE_ITEMS on the hub.
+// A comment on the page as a whole, inline on a block (`anchor`, with the words it is about as `quote`), or a reply to a thread's first comment; one level of replies. Needs WRITE_ITEMS on the hub. Needs the Wiki's option *Comments* in use at the page's hub (`module.option_off`).
 //
 // Takes any type of body and a specified content type.
 //
@@ -65001,7 +65001,7 @@ func (c *Client) AddPageCommentWithBody(ctx context.Context, pageId PageId, cont
 
 // AddPageComment Comment on a page
 //
-// A comment on the page as a whole, inline on a block (`anchor`, with the words it is about as `quote`), or a reply to a thread's first comment; one level of replies. Needs WRITE_ITEMS on the hub.
+// A comment on the page as a whole, inline on a block (`anchor`, with the words it is about as `quote`), or a reply to a thread's first comment; one level of replies. Needs WRITE_ITEMS on the hub. Needs the Wiki's option *Comments* in use at the page's hub (`module.option_off`).
 //
 // Takes a body of the `application/json` content type.
 //
@@ -125765,7 +125765,7 @@ type ClientWithResponsesInterface interface {
 
 	// DeletePageCommentWithResponse Take a page comment back
 	//
-	// The caller's own comment; its place in the thread stays, its words go.
+	// The caller's own comment; its place in the thread stays, its words go. Needs the Wiki's option *Comments* in use at the page's hub (`module.option_off`).
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -125774,7 +125774,7 @@ type ClientWithResponsesInterface interface {
 
 	// ChangePageCommentWithBodyWithResponse Change a page comment
 	//
-	// Rewrites the comment's words - its author only (`pages.comment_not_own`) - or resolves or reopens its thread, which whoever may write the page may do. Only a thread's first comment resolves. Needs WRITE_ITEMS on the hub.
+	// Rewrites the comment's words - its author only (`pages.comment_not_own`) - or resolves or reopens its thread, which whoever may write the page may do. Only a thread's first comment resolves. Needs WRITE_ITEMS on the hub. Needs the Wiki's option *Comments* in use at the page's hub (`module.option_off`).
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -125783,7 +125783,7 @@ type ClientWithResponsesInterface interface {
 
 	// ChangePageCommentWithApplicationMergePatchPlusJSONBodyWithResponse Change a page comment
 	//
-	// Rewrites the comment's words - its author only (`pages.comment_not_own`) - or resolves or reopens its thread, which whoever may write the page may do. Only a thread's first comment resolves. Needs WRITE_ITEMS on the hub.
+	// Rewrites the comment's words - its author only (`pages.comment_not_own`) - or resolves or reopens its thread, which whoever may write the page may do. Only a thread's first comment resolves. Needs WRITE_ITEMS on the hub. Needs the Wiki's option *Comments* in use at the page's hub (`module.option_off`).
 	//
 	// Takes a body of the `application/merge-patch+json` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -125873,7 +125873,7 @@ type ClientWithResponsesInterface interface {
 
 	// ListPageCommentsWithResponse A page's comments
 	//
-	// The page's comments oldest first: threads and their replies, inline ones with the block and the words they are about, resolved threads marked. A comment taken back answers no words. Needs READ on the hub.
+	// The page's comments oldest first: threads and their replies, inline ones with the block and the words they are about, resolved threads marked. A comment taken back answers no words. Needs READ on the hub. Needs the Wiki's option *Comments* in use at the page's hub (`module.option_off`).
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -125882,7 +125882,7 @@ type ClientWithResponsesInterface interface {
 
 	// AddPageCommentWithBodyWithResponse Comment on a page
 	//
-	// A comment on the page as a whole, inline on a block (`anchor`, with the words it is about as `quote`), or a reply to a thread's first comment; one level of replies. Needs WRITE_ITEMS on the hub.
+	// A comment on the page as a whole, inline on a block (`anchor`, with the words it is about as `quote`), or a reply to a thread's first comment; one level of replies. Needs WRITE_ITEMS on the hub. Needs the Wiki's option *Comments* in use at the page's hub (`module.option_off`).
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -125891,7 +125891,7 @@ type ClientWithResponsesInterface interface {
 
 	// AddPageCommentWithResponse Comment on a page
 	//
-	// A comment on the page as a whole, inline on a block (`anchor`, with the words it is about as `quote`), or a reply to a thread's first comment; one level of replies. Needs WRITE_ITEMS on the hub.
+	// A comment on the page as a whole, inline on a block (`anchor`, with the words it is about as `quote`), or a reply to a thread's first comment; one level of replies. Needs WRITE_ITEMS on the hub. Needs the Wiki's option *Comments* in use at the page's hub (`module.option_off`).
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -189779,7 +189779,7 @@ func (c *ClientWithResponses) GetDataFeedEntriesWithResponse(ctx context.Context
 
 // DeletePageCommentWithResponse Take a page comment back
 //
-// The caller's own comment; its place in the thread stays, its words go.
+// The caller's own comment; its place in the thread stays, its words go. Needs the Wiki's option *Comments* in use at the page's hub (`module.option_off`).
 //
 // Returns a wrapper object for the known response body format(s).
 //
@@ -189794,7 +189794,7 @@ func (c *ClientWithResponses) DeletePageCommentWithResponse(ctx context.Context,
 
 // ChangePageCommentWithBodyWithResponse Change a page comment
 //
-// Rewrites the comment's words - its author only (`pages.comment_not_own`) - or resolves or reopens its thread, which whoever may write the page may do. Only a thread's first comment resolves. Needs WRITE_ITEMS on the hub.
+// Rewrites the comment's words - its author only (`pages.comment_not_own`) - or resolves or reopens its thread, which whoever may write the page may do. Only a thread's first comment resolves. Needs WRITE_ITEMS on the hub. Needs the Wiki's option *Comments* in use at the page's hub (`module.option_off`).
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
@@ -189809,7 +189809,7 @@ func (c *ClientWithResponses) ChangePageCommentWithBodyWithResponse(ctx context.
 
 // ChangePageCommentWithApplicationMergePatchPlusJSONBodyWithResponse Change a page comment
 //
-// Rewrites the comment's words - its author only (`pages.comment_not_own`) - or resolves or reopens its thread, which whoever may write the page may do. Only a thread's first comment resolves. Needs WRITE_ITEMS on the hub.
+// Rewrites the comment's words - its author only (`pages.comment_not_own`) - or resolves or reopens its thread, which whoever may write the page may do. Only a thread's first comment resolves. Needs WRITE_ITEMS on the hub. Needs the Wiki's option *Comments* in use at the page's hub (`module.option_off`).
 //
 // Takes a body of the `application/merge-patch+json` content type, and returns a wrapper object for the known response body format(s).
 //
@@ -189959,7 +189959,7 @@ func (c *ClientWithResponses) ListPageBacklinksWithResponse(ctx context.Context,
 
 // ListPageCommentsWithResponse A page's comments
 //
-// The page's comments oldest first: threads and their replies, inline ones with the block and the words they are about, resolved threads marked. A comment taken back answers no words. Needs READ on the hub.
+// The page's comments oldest first: threads and their replies, inline ones with the block and the words they are about, resolved threads marked. A comment taken back answers no words. Needs READ on the hub. Needs the Wiki's option *Comments* in use at the page's hub (`module.option_off`).
 //
 // Returns a wrapper object for the known response body format(s).
 //
@@ -189974,7 +189974,7 @@ func (c *ClientWithResponses) ListPageCommentsWithResponse(ctx context.Context, 
 
 // AddPageCommentWithBodyWithResponse Comment on a page
 //
-// A comment on the page as a whole, inline on a block (`anchor`, with the words it is about as `quote`), or a reply to a thread's first comment; one level of replies. Needs WRITE_ITEMS on the hub.
+// A comment on the page as a whole, inline on a block (`anchor`, with the words it is about as `quote`), or a reply to a thread's first comment; one level of replies. Needs WRITE_ITEMS on the hub. Needs the Wiki's option *Comments* in use at the page's hub (`module.option_off`).
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
@@ -189989,7 +189989,7 @@ func (c *ClientWithResponses) AddPageCommentWithBodyWithResponse(ctx context.Con
 
 // AddPageCommentWithResponse Comment on a page
 //
-// A comment on the page as a whole, inline on a block (`anchor`, with the words it is about as `quote`), or a reply to a thread's first comment; one level of replies. Needs WRITE_ITEMS on the hub.
+// A comment on the page as a whole, inline on a block (`anchor`, with the words it is about as `quote`), or a reply to a thread's first comment; one level of replies. Needs WRITE_ITEMS on the hub. Needs the Wiki's option *Comments* in use at the page's hub (`module.option_off`).
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //
