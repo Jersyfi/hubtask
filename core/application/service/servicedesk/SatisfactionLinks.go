@@ -14,8 +14,10 @@ import (
 	appshared "github.com/Jersyfi/hubtask/core/application/shared"
 	"github.com/Jersyfi/hubtask/core/domain/event"
 	"github.com/Jersyfi/hubtask/core/domain/model/integration"
+	"github.com/Jersyfi/hubtask/core/domain/model/module"
 	domain "github.com/Jersyfi/hubtask/core/domain/model/servicedesk"
 	"github.com/Jersyfi/hubtask/core/domain/model/shared"
+	workdomain "github.com/Jersyfi/hubtask/core/domain/model/work"
 	"github.com/Jersyfi/hubtask/core/port/audit"
 	"github.com/Jersyfi/hubtask/core/port/clock"
 	"github.com/Jersyfi/hubtask/core/port/eventbus"
@@ -94,6 +96,9 @@ type WorkspaceBase interface {
 // send mails new links, which replace the old ones.
 type SendSatisfactionQuestion struct {
 	Items      workrepo.Items
+	Containers workrepo.Containers
+	// Options answers whether the entry's hub uses Satisfaction; nil mails nothing.
+	Options    OptionsInUse
 	Requesters RequesterAddresses
 	Keys       TicketKeys
 	Links      repository.SatisfactionLinks
@@ -140,6 +145,12 @@ func (s SendSatisfactionQuestion) compose(ctx context.Context, tenantID, itemID 
 	}
 	if item.DeletedAt != nil || !item.Completion.IsCompleted {
 		return nil, nil
+	}
+	if err := satisfactionAsked(ctx, s.Containers, s.Options, tenantID, item); err != nil {
+		if errors.Is(err, shared.ErrForbidden) {
+			return nil, nil
+		}
+		return nil, err
 	}
 	to, err := s.Requesters.AddressesOn(ctx, item.ID)
 	if err != nil || len(to) == 0 {
@@ -220,11 +231,29 @@ func SatisfactionAddress(base string, token integration.SatisfactionLinkToken, s
 type AnswerSatisfactionLink struct {
 	Links      repository.SatisfactionLinks
 	Items      workrepo.Items
+	Containers workrepo.Containers
+	// Options answers whether the entry's hub uses Satisfaction; nil records no score.
+	Options    OptionsInUse
 	Ratings    repository.Ratings
 	Audit      audit.Sink
 	IDs        clock.IDGenerator
 	Clock      clock.Clock
 	UnitOfWork persistence.UnitOfWork
+}
+
+// satisfactionAsked refuses where the entry's hub leaves Satisfaction out (choice 211): the
+// question by mail and its link are the option's, as RateMyRequest is. Without the question
+// asked it refuses as well.
+func satisfactionAsked(ctx context.Context, containers workrepo.Containers, options OptionsInUse, tenantID shared.ID, item workdomain.WorkItem) error {
+	if containers == nil || options == nil {
+		return module.OptionRefusal(module.Satisfaction, module.OptionOffCode)
+	}
+	collection, err := containers.Find(ctx, item.CollectionID)
+	if err != nil {
+		return err
+	}
+	system := appshared.ActorContext{Kind: appshared.ActorSystem, TenantID: tenantID}
+	return options.RequireOption(ctx, system, collection.ParentID, collection.ID, module.Satisfaction)
 }
 
 func satisfactionLinkGone() error {
@@ -252,6 +281,12 @@ func (h AnswerSatisfactionLink) Execute(ctx context.Context, token integration.S
 		}
 		if item.DeletedAt != nil {
 			return satisfactionLinkGone()
+		}
+		if err := satisfactionAsked(ctx, h.Containers, h.Options, token.TenantID(), item); err != nil {
+			if errors.Is(err, shared.ErrForbidden) {
+				return satisfactionLinkGone()
+			}
+			return err
 		}
 		if !item.Completion.IsCompleted {
 			return shared.ErrConflict.WithDetail("satisfaction.request_open")

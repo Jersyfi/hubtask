@@ -4334,7 +4334,8 @@ func run() error {
 		}
 		// A resolution mail's satisfaction link, the same way (UC-SVC-07 check 6).
 		controller.Feeds.Satisfaction = servicedeskservice.AnswerSatisfactionLink{
-			Links: satisfactionLinks, Items: items, Ratings: serviceDesk.Ratings, Audit: auditSink,
+			Links: satisfactionLinks, Items: items, Containers: containers, Options: modules,
+			Ratings: serviceDesk.Ratings, Audit: auditSink,
 			IDs: ids, Clock: clockadapter.System{}, UnitOfWork: unitOfWork,
 		}
 		controller.Feeds.Calendar = work.ReadCalendarFeed{
@@ -5715,7 +5716,8 @@ func run() error {
 		}},
 		// A resolved entry's satisfaction question mailed to its requesters by mail (UC-SVC-07).
 		queueport.KindRequesterSatisfaction: worker.SatisfactionQuestion{Questions: servicedeskservice.SendSatisfactionQuestion{
-			Items: items, Requesters: postgres.RequesterRepository{IDs: ids}, Keys: mailIntake, Links: satisfactionLinks,
+			Items: items, Containers: containers, Options: modules,
+			Requesters: postgres.RequesterRepository{IDs: ids}, Keys: mailIntake, Links: satisfactionLinks,
 			Address: workspaceAddress(cfg), Replies: mailservice.Replies{Writer: mailWriter},
 			Workspaces: postgres.NewWorkspaceSettingsRepository(), FallbackLocale: cfg.Locale.DefaultLocale,
 			Entropy: clockadapter.CryptoRandom{}, Clock: clockadapter.System{}, Mail: mailSender, Renderer: renderer,

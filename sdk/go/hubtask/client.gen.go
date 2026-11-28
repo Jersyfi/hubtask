@@ -44582,7 +44582,7 @@ type ClientInterface interface {
 
 	// AnswerSatisfactionLinkWithBody Say how satisfied you were, by the link of a resolution mail
 	//
-	// The satisfaction question for a requester without an account: the score of the request the mail was about, from 1 to 5, replacing an earlier one. A link answers once (`satisfaction.link_used`) and for 30 days (`satisfaction.link_expired`); a request reopened since is refused with `satisfaction.request_open`. An unknown token, a link replaced by a later resolution mail and a request gone answer the same 404. Words for the team go by answering the mail. Counted per client address.
+	// The satisfaction question for a requester without an account: the score of the request the mail was about, from 1 to 5, replacing an earlier one. A link answers once (`satisfaction.link_used`) and for 30 days (`satisfaction.link_expired`); a request reopened since is refused with `satisfaction.request_open`. An unknown token, a link replaced by a later resolution mail, a request gone and a request whose hub leaves the service desk's option *Satisfaction* out answer the same 404; the mail is sent only where the hub uses it. Words for the team go by answering the mail. Counted per client address.
 	//
 	// Takes any type of body and a specified content type.
 	//
@@ -44591,7 +44591,7 @@ type ClientInterface interface {
 
 	// AnswerSatisfactionLink Say how satisfied you were, by the link of a resolution mail
 	//
-	// The satisfaction question for a requester without an account: the score of the request the mail was about, from 1 to 5, replacing an earlier one. A link answers once (`satisfaction.link_used`) and for 30 days (`satisfaction.link_expired`); a request reopened since is refused with `satisfaction.request_open`. An unknown token, a link replaced by a later resolution mail and a request gone answer the same 404. Words for the team go by answering the mail. Counted per client address.
+	// The satisfaction question for a requester without an account: the score of the request the mail was about, from 1 to 5, replacing an earlier one. A link answers once (`satisfaction.link_used`) and for 30 days (`satisfaction.link_expired`); a request reopened since is refused with `satisfaction.request_open`. An unknown token, a link replaced by a later resolution mail, a request gone and a request whose hub leaves the service desk's option *Satisfaction* out answer the same 404; the mail is sent only where the hub uses it. Words for the team go by answering the mail. Counted per client address.
 	//
 	// Takes a body of the `application/json` content type.
 	//
@@ -67593,7 +67593,7 @@ func (c *Client) GetPublicRoadmap(ctx context.Context, token string, params *Get
 
 // AnswerSatisfactionLinkWithBody Say how satisfied you were, by the link of a resolution mail
 //
-// The satisfaction question for a requester without an account: the score of the request the mail was about, from 1 to 5, replacing an earlier one. A link answers once (`satisfaction.link_used`) and for 30 days (`satisfaction.link_expired`); a request reopened since is refused with `satisfaction.request_open`. An unknown token, a link replaced by a later resolution mail and a request gone answer the same 404. Words for the team go by answering the mail. Counted per client address.
+// The satisfaction question for a requester without an account: the score of the request the mail was about, from 1 to 5, replacing an earlier one. A link answers once (`satisfaction.link_used`) and for 30 days (`satisfaction.link_expired`); a request reopened since is refused with `satisfaction.request_open`. An unknown token, a link replaced by a later resolution mail, a request gone and a request whose hub leaves the service desk's option *Satisfaction* out answer the same 404; the mail is sent only where the hub uses it. Words for the team go by answering the mail. Counted per client address.
 //
 // Takes any type of body and a specified content type.
 //
@@ -67612,7 +67612,7 @@ func (c *Client) AnswerSatisfactionLinkWithBody(ctx context.Context, token strin
 
 // AnswerSatisfactionLink Say how satisfied you were, by the link of a resolution mail
 //
-// The satisfaction question for a requester without an account: the score of the request the mail was about, from 1 to 5, replacing an earlier one. A link answers once (`satisfaction.link_used`) and for 30 days (`satisfaction.link_expired`); a request reopened since is refused with `satisfaction.request_open`. An unknown token, a link replaced by a later resolution mail and a request gone answer the same 404. Words for the team go by answering the mail. Counted per client address.
+// The satisfaction question for a requester without an account: the score of the request the mail was about, from 1 to 5, replacing an earlier one. A link answers once (`satisfaction.link_used`) and for 30 days (`satisfaction.link_expired`); a request reopened since is refused with `satisfaction.request_open`. An unknown token, a link replaced by a later resolution mail, a request gone and a request whose hub leaves the service desk's option *Satisfaction* out answer the same 404; the mail is sent only where the hub uses it. Words for the team go by answering the mail. Counted per client address.
 //
 // Takes a body of the `application/json` content type.
 //
@@ -127229,7 +127229,7 @@ type ClientWithResponsesInterface interface {
 
 	// AnswerSatisfactionLinkWithBodyWithResponse Say how satisfied you were, by the link of a resolution mail
 	//
-	// The satisfaction question for a requester without an account: the score of the request the mail was about, from 1 to 5, replacing an earlier one. A link answers once (`satisfaction.link_used`) and for 30 days (`satisfaction.link_expired`); a request reopened since is refused with `satisfaction.request_open`. An unknown token, a link replaced by a later resolution mail and a request gone answer the same 404. Words for the team go by answering the mail. Counted per client address.
+	// The satisfaction question for a requester without an account: the score of the request the mail was about, from 1 to 5, replacing an earlier one. A link answers once (`satisfaction.link_used`) and for 30 days (`satisfaction.link_expired`); a request reopened since is refused with `satisfaction.request_open`. An unknown token, a link replaced by a later resolution mail, a request gone and a request whose hub leaves the service desk's option *Satisfaction* out answer the same 404; the mail is sent only where the hub uses it. Words for the team go by answering the mail. Counted per client address.
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -127238,7 +127238,7 @@ type ClientWithResponsesInterface interface {
 
 	// AnswerSatisfactionLinkWithResponse Say how satisfied you were, by the link of a resolution mail
 	//
-	// The satisfaction question for a requester without an account: the score of the request the mail was about, from 1 to 5, replacing an earlier one. A link answers once (`satisfaction.link_used`) and for 30 days (`satisfaction.link_expired`); a request reopened since is refused with `satisfaction.request_open`. An unknown token, a link replaced by a later resolution mail and a request gone answer the same 404. Words for the team go by answering the mail. Counted per client address.
+	// The satisfaction question for a requester without an account: the score of the request the mail was about, from 1 to 5, replacing an earlier one. A link answers once (`satisfaction.link_used`) and for 30 days (`satisfaction.link_expired`); a request reopened since is refused with `satisfaction.request_open`. An unknown token, a link replaced by a later resolution mail, a request gone and a request whose hub leaves the service desk's option *Satisfaction* out answer the same 404; the mail is sent only where the hub uses it. Words for the team go by answering the mail. Counted per client address.
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -192155,7 +192155,7 @@ func (c *ClientWithResponses) GetPublicRoadmapWithResponse(ctx context.Context, 
 
 // AnswerSatisfactionLinkWithBodyWithResponse Say how satisfied you were, by the link of a resolution mail
 //
-// The satisfaction question for a requester without an account: the score of the request the mail was about, from 1 to 5, replacing an earlier one. A link answers once (`satisfaction.link_used`) and for 30 days (`satisfaction.link_expired`); a request reopened since is refused with `satisfaction.request_open`. An unknown token, a link replaced by a later resolution mail and a request gone answer the same 404. Words for the team go by answering the mail. Counted per client address.
+// The satisfaction question for a requester without an account: the score of the request the mail was about, from 1 to 5, replacing an earlier one. A link answers once (`satisfaction.link_used`) and for 30 days (`satisfaction.link_expired`); a request reopened since is refused with `satisfaction.request_open`. An unknown token, a link replaced by a later resolution mail, a request gone and a request whose hub leaves the service desk's option *Satisfaction* out answer the same 404; the mail is sent only where the hub uses it. Words for the team go by answering the mail. Counted per client address.
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
@@ -192170,7 +192170,7 @@ func (c *ClientWithResponses) AnswerSatisfactionLinkWithBodyWithResponse(ctx con
 
 // AnswerSatisfactionLinkWithResponse Say how satisfied you were, by the link of a resolution mail
 //
-// The satisfaction question for a requester without an account: the score of the request the mail was about, from 1 to 5, replacing an earlier one. A link answers once (`satisfaction.link_used`) and for 30 days (`satisfaction.link_expired`); a request reopened since is refused with `satisfaction.request_open`. An unknown token, a link replaced by a later resolution mail and a request gone answer the same 404. Words for the team go by answering the mail. Counted per client address.
+// The satisfaction question for a requester without an account: the score of the request the mail was about, from 1 to 5, replacing an earlier one. A link answers once (`satisfaction.link_used`) and for 30 days (`satisfaction.link_expired`); a request reopened since is refused with `satisfaction.request_open`. An unknown token, a link replaced by a later resolution mail, a request gone and a request whose hub leaves the service desk's option *Satisfaction* out answer the same 404; the mail is sent only where the hub uses it. Words for the team go by answering the mail. Counted per client address.
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //

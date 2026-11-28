@@ -12,6 +12,7 @@ import (
 
 	"github.com/Jersyfi/hubtask/core/domain/event"
 	"github.com/Jersyfi/hubtask/core/domain/model/integration"
+	"github.com/Jersyfi/hubtask/core/domain/model/module"
 	domain "github.com/Jersyfi/hubtask/core/domain/model/servicedesk"
 	"github.com/Jersyfi/hubtask/core/domain/model/shared"
 	"github.com/Jersyfi/hubtask/core/domain/model/work"
@@ -90,7 +91,8 @@ func resolvedEntry() *itemStore {
 
 func questionSender(items *itemStore, book requesterBook, links *linkStore, sent *mailbag) SendSatisfactionQuestion {
 	return SendSatisfactionQuestion{
-		Items: items, Requesters: book, Keys: keys{}, Links: links, Address: base("https://acme.hub.example/"),
+		Items: items, Containers: hubCollections{}, Options: &deskOptions{}, Requesters: book, Keys: keys{}, Links: links,
+		Address: base("https://acme.hub.example/"),
 		Replies: entryAddress{}, Workspaces: german{}, FallbackLocale: "en", Entropy: &fixedEntropy{},
 		Clock: at(monday), Mail: sent, Renderer: linksRender{}, Background: inline{},
 	}
@@ -202,7 +204,8 @@ func TestASatisfactionLinkRatesTheRequestOnce(t *testing.T) {
 	trail := &trailOf{}
 	answer := func(when time.Time) AnswerSatisfactionLink {
 		return AnswerSatisfactionLink{
-			Links: links, Items: items, Ratings: ratings, Audit: trail, IDs: &seqIDs{}, Clock: at(when), UnitOfWork: inline{},
+			Links: links, Items: items, Containers: hubCollections{}, Options: &deskOptions{}, Ratings: ratings, Audit: trail,
+			IDs: &seqIDs{}, Clock: at(when), UnitOfWork: inline{},
 		}
 	}
 	detail := func(err error) string {
@@ -256,5 +259,51 @@ func TestASatisfactionLinkRatesTheRequestOnce(t *testing.T) {
 	}
 	if err := answer(monday.Add(time.Hour)).Execute(t.Context(), elsewhere, 4); detail(err) != "satisfaction.link_not_found" {
 		t.Errorf("another workspace's token: %v", err)
+	}
+}
+
+// Choice 211: the question by mail and its link are Satisfaction's, asked at the entry's hub. Where
+// the hub leaves it out nothing is mailed, and a link mailed before records no score and stays
+// unspent; without the question asked nothing is mailed either.
+func TestTheQuestionByMailAndItsLinkAskSatisfactionAtTheEntrysHub(t *testing.T) {
+	book := requesterBook{itemID: {{ID: kayaID, Address: "kaya@shop.test"}}}
+	links := &linkStore{rows: map[string]domain.SatisfactionLink{}}
+	items := resolvedEntry()
+	options := &deskOptions{off: map[module.OptionRef]bool{module.Satisfaction: true}}
+
+	sent := &mailbag{}
+	sender := questionSender(items, book, links, sent)
+	sender.Options = options
+	if err := sender.Send(t.Context(), tenantID, itemID); err != nil || len(sent.sent) != 0 {
+		t.Fatalf("a hub without Satisfaction was mailed the question: %+v (%v)", sent.sent, err)
+	}
+	if len(options.asked) != 1 || options.asked[0] != hubID {
+		t.Fatalf("Satisfaction was asked at %v, want the entry's hub", options.asked)
+	}
+	unasked := questionSender(items, book, links, &mailbag{})
+	unasked.Options = nil
+	if err := unasked.Send(t.Context(), tenantID, itemID); err != nil || len(unasked.Mail.(*mailbag).sent) != 0 {
+		t.Fatalf("the question was mailed without asking the option (%v)", err)
+	}
+
+	if err := questionSender(items, book, links, sent).Send(t.Context(), tenantID, itemID); err != nil || len(sent.sent) != 1 {
+		t.Fatalf("a hub using Satisfaction was not mailed: %+v (%v)", sent.sent, err)
+	}
+	token, _ := tokenIn(t, strings.Split(sent.sent[0].Body, "\n")[0])
+	ratings := &ratingStore{rows: map[shared.ID]domain.Rating{}}
+	answer := AnswerSatisfactionLink{
+		Links: links, Items: items, Containers: hubCollections{}, Options: options, Ratings: ratings, Audit: &trailOf{},
+		IDs: &seqIDs{}, Clock: at(monday.Add(time.Hour)), UnitOfWork: inline{},
+	}
+	var typed *shared.Error
+	if err := answer.Execute(t.Context(), token, 4); !errors.As(err, &typed) || typed.DetailCode != "satisfaction.link_not_found" {
+		t.Fatalf("a score by link where the hub leaves Satisfaction out: %v", err)
+	}
+	if len(ratings.rows) != 0 || links.rows[token.Secret()].UsedAt != nil {
+		t.Fatal("the refused answer recorded a score or spent the link")
+	}
+	answer.Options = &deskOptions{}
+	if err := answer.Execute(t.Context(), token, 4); err != nil || ratings.rows[itemID].Score != 4 {
+		t.Fatalf("once Satisfaction is in use again the link rates: %v", err)
 	}
 }
