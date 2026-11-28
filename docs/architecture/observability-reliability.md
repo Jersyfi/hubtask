@@ -416,7 +416,21 @@ seeded rows, 0453 built its five indexes in 2.2 s, 0456 and 0457 validated in 0.
 an empty transaction; the option gate's read added 1.1 ms; a board's level changed inline over
 4 726 entries in 279 ms P95, 21 ms inside SLO-3; one batch of 500 moved to another level in 60 ms;
 the board on its level held P95 44 ms through the binary. A twelve-deep completion's roll-up and
-the levels at 10⁷ are *not measured*. A connector's reconciliation at volume is *not measured*. Every
+the levels at 10⁷ are *not measured*. **The levels' views ran at 10⁶ on 2026-11-28**
+([evidence](../evidence/levels-s2-1000000-2026-11-28.md), "After the fixes", three runs): in a
+collection of 56 745 entries, eight callers through the binary, P95 end to end. A page of one level
+held 22 to 29 ms; its statement took 13.8 to 23.5 ms under auto_explain's instrumentation and 5 to
+7 ms by hand, against a budget of 15. `rollup` added 25 to 40 ms to the same page's 11 ms,
+`DescendantFigures` 14.9 to 20.9 ms of it, within 40. Grouped by parent the page held 125 to
+126 ms, its statement 29.4 to 41.8 ms; grouped by ancestor 294 to 297 ms, its statement 122.4 to
+137.0 ms, against 150. In a hub of 2 000 collections the two groupings held 404 to 411 and 366 to
+506 ms, their statements 33.4 to 42.4 and 124.1 to 138.8 ms. Measured once: `expand=progress` 28
+ms against 23 without, grouped by labels 83 ms (statement 37.6 ms), grouped by due bucket 15 ms.
+Migration 0459 rewrote the views of 800 containers and 200 workspaces in under 0.1 s. Every
+statement held its database budget; end to end, the grouping by ancestor and both groupings across
+the wide hub did not. The server's share there - the heads read with their progress, the rows, the
+readable collections read over 2 000 collections - is *not measured* call by call. *Without
+<level>* on an ancestor grouping's last page and the views at 10⁷ are *not measured*. A connector's reconciliation at volume is *not measured*. Every
 ceiling the code enforces stands beside the largest size measured in
 [support-matrix.md](./support-matrix.md) §9.
 
