@@ -112,7 +112,8 @@ By default in `Module.Keys()` order, so the section never reorders itself when a
 | SERVICE_DESK | *Service desk* | `/desk` | The handler's queues across every desk collection the reader works in: *Mine*, *Unassigned in my groups*, *About to breach*, *All open*, as saved views; the desks as a tab |
 | ASSETS | *Inventory* | `/assets` | The inventory across hubs and its objects, with a health summary at the top |
 | TIME | *Time* | `/time` | The reader's week first (as today), the weeks they decide, the report |
-| GOALS | *Goals* | `/goals` | Goals of the current period, portfolios and dashboards as tabs, as today |
+| GOALS | *Goals* | `/goals` | Goals of the current period, portfolios as a tab |
+| INSIGHT | *Insight* | `/goals` (the tab *Dashboards*, which leaves Goals for a home of its own) | The dashboards the reader may read, at the workspace and in hubs, with their digests |
 | AGENTS | *Agents* | `/agents` | The agents working here that the reader may see, their held acts and their recent runs |
 
 **Each home shows its product across every hub**; what belongs to the workspace or the person
@@ -120,7 +121,7 @@ lives there and never in a hub, with the shared vocabulary of tabs of §5.1 (*Fo
 the product holds personal work, *Settings* last): Plans *For you · Sprints · Releases · Roadmaps*;
 Pages *For you · Spaces · My notes*; Posts *For you · All*; Whiteboards *For you · All · Templates*; Service desk *For you ·
 Desks · Reports · Settings*; Inventory *Inventory · Object types · Sources · Settings*; Time *My week · To
-decide · Report · Absences · Settings*; Goals *Goals · Portfolios · Dashboards*; Agents *Agents ·
+decide · Report · Absences · Settings*; Goals *Goals · Portfolios*; Insight *Dashboards*; Agents *Agents ·
 Waiting · Runs · Settings*. The rows are ordered personally by drag or `Alt+↑/↓`, and a row's ⋯
 (its long press on touch) hides it: hidden rows stand behind one *More* row below the shown ones,
 folded at first, which opens them in place, each with its tile and ⋯ → *Show*. Hiding moves no
@@ -132,10 +133,10 @@ row whose home would be empty for every reader of this role is still drawn for a
 `STRUCTURE`, whose empty home offers its template (§5.5). Each home's address is a route of area
 `end-user`, so the installed clients carry it.
 
-**Dashboards stay in the Goals module.** A finding asked for dashboards as a core place. They are
-UC-GOL-04's, and making them core would change what switching Goals off hides (UC-INS-21 check 4)
-without a person asking for it; a team that wants dashboards switches Goals on and gets them from
-its home. The row says *Goals* and its home's tabs say *Dashboards*.
+**Dashboards are Insight's.** A dashboard, its digest and its figures belong to the product
+Insight (`INSIGHT`), not to Goals: where Insight is off, no dashboard is read and no digest is
+mailed; where Goals is off and Insight on, the dashboards stay and a goals widget alone says that
+Goals is off. The row says *Insight* and its home's tab says *Dashboards*.
 
 ### 2.3 The account menu
 
@@ -158,7 +159,7 @@ concept's §2.4 has the tables):
    queues with live counts, starred first; replaces the tab *Desk*), *Plan* (PLANNING; tabs
    *Schedule · Releases · Sprints*), *Inventory* (ASSETS; tabs *Stock · Map · Health · Alerts ·
    Upkeep*, the object-type tree inside *Stock*), *Time* (TIME; tabs *Actuals · Workload · Budget*),
-   *Goals* (GOALS; tabs *Goals · Dashboards*). A tool is switched off at the hub by a holder of
+   *Goals* (GOALS; tab *Goals*), *Dashboards* (INSIGHT). A tool is switched off at the hub by a holder of
    `STRUCTURE`, never hidden by a person. Agents, portfolios, types and workflows, approvals, the
    person's own time and the portal are not on the hub level.
 3. ***Collections***, in their manual order, each with its kind's mark (desk, runs sprints) and its
@@ -347,7 +348,7 @@ each only where its module is on and fed by the product's own reads, each with i
 | Band | What it lists | Module |
 |---|---|---|
 | *Needs your answer* | Desk entries the reader holds or their groups queue, with an SLA target running and the time left, the nearest first | SERVICE_DESK |
-| *Waiting for your yes* | Approvals, held agent acts, pages waiting for the reader's review — accept and refuse at the row | SERVICE_DESK, AGENTS, KNOWLEDGE |
+| *Waiting for your yes* | Approvals, held agent acts, pages waiting for the reader's review — accept and refuse at the row | WORKFLOWS (Approvals), AGENTS, KNOWLEDGE |
 | *Time today* | The running timer and today's recorded time against the week | TIME |
 | *Sprint* | The running sprint's burndown and days left, where the reader is in it | PLANNING |
 
@@ -372,7 +373,7 @@ person's day, then **one row of cards** - overdue, due today, and where their pr
 your reply*, *Time today* and *Waiting for your yes* -, each with one act leading to its entries; the
 entries below in two columns by level; **tiles** for the collections shown as themselves, the inbox
 and what was recently opened; *New for you*, the published posts the reader has not seen across the
-hubs they read, where Knowledge is on. ***Sections*** hides and orders the cards and tiles; the
+hubs they read, where Posts is on. ***Sections*** hides and orders the cards and tiles; the
 arrangement is the account's (`account.today_sections`, `today_sections_hidden`), so it follows the
 person to another device, and a card their roles or modules do not give is neither shown nor offered
 (UC-WRK-34 checks 7-9).
@@ -1321,8 +1322,8 @@ changes -, and the report with *See the plan* or *Open the inventory*. Mockup: `
 
 A post is a page with a date (domain-model.md §3.8; UC-DOC-17, UC-DOC-18), written in the pages'
 editor and read in the pages' reading layout, so it needs no editor or reader of its own. Posts are
-a module of their own, POSTS, switched like every module (§2.8, UC-INS-21) and needing KNOWLEDGE,
-as the desk needs WORKFLOWS: switched off, a hub's *Posts*, the column's section, its overview tile,
+a module of their own, POSTS, switched like every module (§2.8, UC-INS-21) and needing no other
+product, the Wiki included: switched off, a hub's *Posts*, the column's section, its overview tile,
 *Today*'s *New for you* and the posts' search kind are gone, and every post operation is refused
 with `module.off`. A hub's
 posts are its *Posts* (`/hubs/{id}/posts`): the featured ones first, then newest first, each with
