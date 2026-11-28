@@ -206,12 +206,16 @@ func newConnectorFixture() connectorFixture {
 
 // discoveryAt answers Discovery in use at every hub but while off, and records where it was asked.
 type discoveryAt struct {
-	off   bool
-	asked []shared.ID
+	off       bool
+	assetsOff bool
+	asked     []shared.ID
 }
 
 func (d *discoveryAt) RequireOption(_ context.Context, _ appshared.ActorContext, hubID, _ shared.ID, ref module.OptionRef) error {
 	d.asked = append(d.asked, hubID)
+	if d.assetsOff {
+		return module.OptionRefusal(ref, module.OffCode)
+	}
 	if d.off || ref != module.Discovery {
 		return module.OptionRefusal(ref, module.OptionOffCode)
 	}
@@ -499,6 +503,41 @@ func TestAnAlertIntakeAcceptsOnlyItsSecretOrAFreshSignature(t *testing.T) {
 	f.store.conns[id] = off
 	if _, err := f.c.DeliverAlerts(ctx, AlertDelivery{TenantID: tenant, ConnectorID: id, Bearer: key}, fire); code(err) != "cmdb.intake_not_found" {
 		t.Fatalf("a switched-off intake: %v", err)
+	}
+}
+
+// Application §6: an alert delivery is Discovery's, asked at the connector's hub before anything
+// is written. With Assets off there, or Discovery out of use, it is refused as any other intake
+// reason, and no alert, entry or record is kept.
+func TestAnAlertIsRefusedWhereItsHubHasAssetsOffOrLeavesDiscoveryOut(t *testing.T) {
+	f := newConnectorFixture()
+	id, key := intake(t, f)
+	ctx := context.Background()
+	fire := signals(domain.AlertSignal{Key: "k", Status: domain.AlertFiring, Title: "down"})
+	trail := f.inv.Audit.(*trail)
+	before := len(trail.entries)
+	f.options.asked = nil
+	for _, tc := range []struct {
+		name string
+		set  func()
+	}{
+		{"Assets off", func() { f.options.assetsOff, f.options.off = true, false }},
+		{"Discovery out of use", func() { f.options.assetsOff, f.options.off = false, true }},
+	} {
+		tc.set()
+		if _, err := f.c.DeliverAlerts(ctx, AlertDelivery{TenantID: tenant, ConnectorID: id, Bearer: key}, fire); code(err) != "cmdb.intake_not_found" {
+			t.Fatalf("%s: an alert answered %v", tc.name, err)
+		}
+	}
+	if len(f.store.alerts) != 0 || len(f.entries.calls) != 0 || len(trail.entries) != before {
+		t.Fatalf("a refused alert wrote: %d alerts, %v entries, %d records", len(f.store.alerts), f.entries.calls, len(trail.entries)-before)
+	}
+	if len(f.options.asked) != 2 || f.options.asked[0] != hub || f.options.asked[1] != hub {
+		t.Fatalf("asked at %v, want the connector's hub once each", f.options.asked)
+	}
+	f.options.assetsOff, f.options.off = false, false
+	if r, err := f.c.DeliverAlerts(ctx, AlertDelivery{TenantID: tenant, ConnectorID: id, Bearer: key}, fire); err != nil || r.Received != 1 {
+		t.Fatalf("an alert once both are in use again: %+v %v", r, err)
 	}
 }
 

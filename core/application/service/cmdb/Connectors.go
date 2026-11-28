@@ -762,6 +762,15 @@ func (s Connectors) discoveryAt(ctx context.Context, actor appshared.ActorContex
 	return s.Options.RequireOption(ctx, actor, c.HubID, "", module.Discovery)
 }
 
+// pushedDiscoveryAt is discoveryAt for a pushed delivery: refused as any other intake reason.
+func (s Connectors) pushedDiscoveryAt(ctx context.Context, actor appshared.ActorContext, c domain.Connector) error {
+	err := s.discoveryAt(ctx, actor, c)
+	if errors.Is(err, shared.ErrForbidden) {
+		return intakeNotFound()
+	}
+	return err
+}
+
 func nextOf(c domain.Connector) time.Time {
 	if c.NextRunAt == nil {
 		return time.Time{}
