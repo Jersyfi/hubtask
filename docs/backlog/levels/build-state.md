@@ -70,18 +70,19 @@ Never two full verification runs at once; nothing runs beside `make gate-selftes
 | S13 Coherence pass | open | | |
 | S14 Presentation | open | | |
 
-**Next step (S3):** P9 in the [S3 record](./stages/s3.md), test first: dashboards out of the Goals
-case of `moduleOf` (contract §16); the `setting` record's options and `collection_id`, written by
-`SetModuleOption` and `SetModuleStandardSet` (premise 123), a collection's record filed under the
-collection with its collection-marked options; premise 80's kinds stay in the copy, as
-`offline-sync.md` says every module but Goals does; then P10. The
+**Next step (S3):** the rest of P9 in the [S3 record](./stages/s3.md), test first: `SetModuleOption`
+and `SetModuleStandardSet` record the place they wrote (premise 123), a collection's record filed
+under the collection with its collection-marked options (choice 299, the walk's collections for
+the owner); premise 80's kinds stay in the copy, as `offline-sync.md` says every module but Goals
+does, held by a test; then P10. The
 client's half of *Sessions*, of the moves (premise 103) and the *Started from* line go with the
 client stage. The roadmap's bars through `Steward.Schedules` (choice 241) wait for the Planning
 rows' owner reading. Open for the owner from S2: choice 170, with the choices the S2 record names
 for the owner or the reviewer; from S3, choices 196 (built as its proposal, choice 287), 211, 213,
 225 (with choice 239's question), 230, 251, 262 (each built, open to overrule), 273 (built as the
 specification reads, with a proposal), 283 (built, open to overrule), 286 (a proposal, the
-narrower rule built; still open, choice 291) and 290 (the narrower rule built, with a proposal).
+narrower rule built; still open, choice 291), 290 (the narrower rule built, with a proposal) and
+299 (whether the walk carries collections' records, a proposal).
 
 ## Stage records
 
