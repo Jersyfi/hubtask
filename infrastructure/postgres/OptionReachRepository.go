@@ -117,6 +117,12 @@ func (OptionReachRepository) CountOptionReach(
 			return nil, queryFailed("counting what the register holds", err)
 		}
 		return map[string]int{"records": int(records)}, nil
+	case module.Software:
+		aliases, err := queries.CountSoftwareReach(ctx)
+		if err != nil {
+			return nil, queryFailed("counting what software holds", err)
+		}
+		return map[string]int{"aliases": int(aliases)}, nil
 	case module.Baselines:
 		baselines, err := queries.CountBaselinesReach(ctx, hub)
 		if err != nil {

@@ -987,3 +987,48 @@ func TestCountOptionReachCountsOnlyTheCallersOwnRegisterRecords(t *testing.T) {
 		t.Errorf("another workspace, naming A's hub, counts %v, want nothing", got)
 	}
 }
+
+// CountOptionReach for Assets' Software (UC-WRK-50 check 8), with its cross-tenant negative test
+// (gate SG-3): the workspace's software aliases, at the workspace and at a hub alike, as no hub has
+// aliases of its own; B's never A's.
+func TestCountOptionReachCountsOnlyTheCallersOwnSoftwareAliases(t *testing.T) {
+	ctx := context.Background()
+	seedContainerTenants(ctx, t)
+	tenant, author := seedOwnTenant(ctx, t)
+	admin := adminPool(ctx, t)
+
+	hub, _ := hubWithCollection(ctx, t, tenant, author)
+	foreign, stranger := seedOwnTenant(ctx, t)
+	for _, alias := range []struct {
+		tenant, author shared.ID
+		product        string
+	}{{tenant, author, "office"}, {tenant, author, "browser"}, {foreign, stranger, "office"}} {
+		if _, err := admin.Exec(ctx, `INSERT INTO cmdb_software_alias
+			(id, tenant_id, match_product, product, updated_by, updated_at) VALUES ($1, $2, $3, $3, $4, now())`,
+			freshID(t).String(), alias.tenant.String(), alias.product, alias.author.String()); err != nil {
+			t.Fatalf("writing a software alias: %v", err)
+		}
+	}
+
+	count := func(tenant, hub shared.ID) map[string]int {
+		var counts map[string]int
+		if err := read(ctx, t, tenant, func(ctx context.Context) error {
+			var err error
+			counts, err = postgres.OptionReachRepository{}.CountOptionReach(ctx, module.Software, hub, "")
+			return err
+		}); err != nil {
+			t.Fatalf("counting what software holds: %v", err)
+		}
+		return counts
+	}
+	two := map[string]int{"aliases": 2}
+	if got := count(tenant, ""); !maps.Equal(got, two) {
+		t.Errorf("the workspace counts %v, want %v", got, two)
+	}
+	if got := count(tenant, hub); !maps.Equal(got, two) {
+		t.Errorf("the hub counts %v, want %v", got, two)
+	}
+	if got, want := count(foreign, hub), map[string]int{"aliases": 1}; !maps.Equal(got, want) {
+		t.Errorf("another workspace, naming A's hub, counts %v, want its own alone", got)
+	}
+}

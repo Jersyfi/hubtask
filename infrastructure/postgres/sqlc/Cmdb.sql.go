@@ -136,6 +136,19 @@ func (q *Queries) CountRegisterReach(ctx context.Context, hubID pgtype.UUID) (in
 	return records, err
 }
 
+const countSoftwareReach = `-- name: CountSoftwareReach :one
+SELECT count(*)::int AS aliases FROM cmdb_software_alias s WHERE s.tenant_id = current_tenant_id()
+`
+
+// What leaving Assets' Software out hides: the workspace's software aliases, at the workspace and
+// at a hub alike, as no hub has aliases of its own.
+func (q *Queries) CountSoftwareReach(ctx context.Context) (int32, error) {
+	row := q.db.QueryRow(ctx, countSoftwareReach)
+	var aliases int32
+	err := row.Scan(&aliases)
+	return aliases, err
+}
+
 const deleteCmdbCiIdentifiers = `-- name: DeleteCmdbCiIdentifiers :exec
 DELETE FROM cmdb_ci_identifier
 WHERE tenant_id = current_tenant_id() AND ci_id = $1 AND name NOT LIKE 'source:%'

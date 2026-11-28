@@ -490,3 +490,8 @@ SELECT count(*)::int AS records
 FROM cmdb_asset a
 WHERE a.tenant_id = current_tenant_id()
   AND (sqlc.narg('hub_id')::uuid IS NULL OR a.hub_id = sqlc.narg('hub_id')::uuid);
+
+-- name: CountSoftwareReach :one
+-- What leaving Assets' Software out hides: the workspace's software aliases, at the workspace and
+-- at a hub alike, as no hub has aliases of its own.
+SELECT count(*)::int AS aliases FROM cmdb_software_alias s WHERE s.tenant_id = current_tenant_id();
