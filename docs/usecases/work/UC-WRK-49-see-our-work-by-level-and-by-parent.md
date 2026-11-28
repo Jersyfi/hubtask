@@ -57,8 +57,8 @@ for scaled agile brought these views with the hub; she set nothing up.
 
 ## Today
 
-* Check 1: not met — a view of one level and the tree in the web app, stage S7; the query's `level` through REST and MCP against the database, stage S2.
-* Check 2: not met — grouping and lanes by parent and by a level above in the web app, stage S7; the groupings through REST and MCP against the database, stage S2.
+* Check 1: not met — a view of one level and the tree in the web app, stage S7.
+* Check 2: not met — grouping and lanes by parent and by a level above in the web app, stage S7.
 * Check 3: not met — the tree with its ancestors and a grouping in the web app, stage S7.
 * Check 4: not met — the parent chip and progress on a card, stages S5 and S7.
 * Check 5: not met — the timeline by level, stage S7.
