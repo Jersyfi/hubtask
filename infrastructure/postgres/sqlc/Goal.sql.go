@@ -73,6 +73,19 @@ func (q *Queries) CountPortfoliosReach(ctx context.Context) (int32, error) {
 	return portfolios, err
 }
 
+const countPublicRoadmapsReach = `-- name: CountPublicRoadmapsReach :one
+SELECT count(*)::int AS links FROM portfolio_public_link l WHERE l.tenant_id = current_tenant_id()
+`
+
+// What leaving Goals' Public roadmaps out hides: the workspace's roadmap links, at the workspace
+// and at a hub alike, as a portfolio is the workspace's.
+func (q *Queries) CountPublicRoadmapsReach(ctx context.Context) (int32, error) {
+	row := q.db.QueryRow(ctx, countPublicRoadmapsReach)
+	var links int32
+	err := row.Scan(&links)
+	return links, err
+}
+
 const deleteDashboard = `-- name: DeleteDashboard :execrows
 DELETE FROM dashboard
 WHERE tenant_id = current_tenant_id() AND id = $1::uuid

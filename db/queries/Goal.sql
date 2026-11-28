@@ -276,3 +276,8 @@ DELETE FROM portfolio_public_link WHERE tenant_id = current_tenant_id() AND port
 -- What leaving Goals' Portfolios and roadmap out hides: the workspace's portfolios, at the
 -- workspace and at a hub alike, as a portfolio is the workspace's.
 SELECT count(*)::int AS portfolios FROM portfolio p WHERE p.tenant_id = current_tenant_id();
+
+-- name: CountPublicRoadmapsReach :one
+-- What leaving Goals' Public roadmaps out hides: the workspace's roadmap links, at the workspace
+-- and at a hub alike, as a portfolio is the workspace's.
+SELECT count(*)::int AS links FROM portfolio_public_link l WHERE l.tenant_id = current_tenant_id();

@@ -149,6 +149,12 @@ func (OptionReachRepository) CountOptionReach(
 			return nil, queryFailed("counting what portfolios hold", err)
 		}
 		return map[string]int{"portfolios": int(portfolios)}, nil
+	case module.PublicRoadmaps:
+		links, err := queries.CountPublicRoadmapsReach(ctx)
+		if err != nil {
+			return nil, queryFailed("counting what public roadmaps hold", err)
+		}
+		return map[string]int{"links": int(links)}, nil
 	case module.Baselines:
 		baselines, err := queries.CountBaselinesReach(ctx, hub)
 		if err != nil {
