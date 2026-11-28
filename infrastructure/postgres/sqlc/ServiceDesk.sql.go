@@ -11,6 +11,34 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+const countPromisesReach = `-- name: CountPromisesReach :one
+SELECT
+  (SELECT count(*) FROM sla_policy p
+    WHERE p.tenant_id = current_tenant_id()
+      AND ($1::uuid IS NULL OR p.hub_id = $1::uuid))::int AS policies,
+  (SELECT count(DISTINCT s.item_id) FROM entry_sla s
+    JOIN work_item wi ON wi.tenant_id = s.tenant_id AND wi.id = s.item_id
+    WHERE s.tenant_id = current_tenant_id() AND wi.deleted_at IS NULL
+      AND ($1::uuid IS NULL OR wi.collection_id IN (
+        SELECT c.id FROM container c
+        WHERE c.tenant_id = current_tenant_id() AND c.parent_id = $1::uuid)))::int AS entries
+`
+
+type CountPromisesReachRow struct {
+	Policies int32
+	Entries  int32
+}
+
+// What leaving the desk's Promises out hides at the workspace, or at one hub: its SLA policies - at
+// a hub the hub's own - and the entries outside the trash with a goal armed, each counted once, at
+// a hub those in its collections.
+func (q *Queries) CountPromisesReach(ctx context.Context, hubID pgtype.UUID) (CountPromisesReachRow, error) {
+	row := q.db.QueryRow(ctx, countPromisesReach, hubID)
+	var i CountPromisesReachRow
+	err := row.Scan(&i.Policies, &i.Entries)
+	return i, err
+}
+
 const countRequesterOrganisations = `-- name: CountRequesterOrganisations :one
 SELECT count(*)::int AS held FROM requester_organisation
 `

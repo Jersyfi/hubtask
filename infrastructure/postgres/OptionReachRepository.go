@@ -67,6 +67,12 @@ func (OptionReachRepository) CountOptionReach(
 			return nil, queryFailed("counting what board comments hold", err)
 		}
 		return map[string]int{"comments": int(comments)}, nil
+	case module.Promises:
+		row, err := queries.CountPromisesReach(ctx, hub)
+		if err != nil {
+			return nil, queryFailed("counting what promises hold", err)
+		}
+		return map[string]int{"policies": int(row.Policies), "entries": int(row.Entries)}, nil
 	case module.Baselines:
 		baselines, err := queries.CountBaselinesReach(ctx, hub)
 		if err != nil {

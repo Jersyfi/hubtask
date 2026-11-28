@@ -393,3 +393,18 @@ WHERE w.assignee_id = sqlc.arg('account_id') AND w.deleted_at IS NULL
   AND coalesce(o.breached_at, o.met_at) < sqlc.arg('to')
 GROUP BY o.group_id, o.goal
 ORDER BY o.group_id, o.goal;
+
+-- name: CountPromisesReach :one
+-- What leaving the desk's Promises out hides at the workspace, or at one hub: its SLA policies - at
+-- a hub the hub's own - and the entries outside the trash with a goal armed, each counted once, at
+-- a hub those in its collections.
+SELECT
+  (SELECT count(*) FROM sla_policy p
+    WHERE p.tenant_id = current_tenant_id()
+      AND (sqlc.narg('hub_id')::uuid IS NULL OR p.hub_id = sqlc.narg('hub_id')::uuid))::int AS policies,
+  (SELECT count(DISTINCT s.item_id) FROM entry_sla s
+    JOIN work_item wi ON wi.tenant_id = s.tenant_id AND wi.id = s.item_id
+    WHERE s.tenant_id = current_tenant_id() AND wi.deleted_at IS NULL
+      AND (sqlc.narg('hub_id')::uuid IS NULL OR wi.collection_id IN (
+        SELECT c.id FROM container c
+        WHERE c.tenant_id = current_tenant_id() AND c.parent_id = sqlc.narg('hub_id')::uuid)))::int AS entries;

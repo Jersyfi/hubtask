@@ -12,6 +12,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/jackc/pgx/v5/pgxpool"
+
 	"github.com/Jersyfi/hubtask/core/domain/model/module"
 	"github.com/Jersyfi/hubtask/core/domain/model/planning"
 	"github.com/Jersyfi/hubtask/core/domain/model/shared"
@@ -516,6 +518,87 @@ func TestCountOptionReachCountsOnlyTheCallersOwnBoardComments(t *testing.T) {
 		t.Errorf("the hub counts %v, want %v", got, want)
 	}
 	if got, want := countBoardCommentsReach(ctx, t, tenantB, first), map[string]int{"comments": 0}; !maps.Equal(got, want) {
+		t.Errorf("B, naming A's hub, counts %v, want nothing", got)
+	}
+}
+
+// slaPolicyIn defines an SLA policy of the hub, or of the workspace for an empty hub, under a key of
+// its own; admin is the one pool the test writes through.
+func slaPolicyIn(ctx context.Context, t *testing.T, admin *pgxpool.Pool, tenant, hub shared.ID) {
+	t.Helper()
+	var hubID any
+	if !hub.IsZero() {
+		hubID = hub.String()
+	}
+	key := "p" + strings.ReplaceAll(freshID(t).String(), "-", "")
+	if _, err := admin.Exec(ctx, `INSERT INTO sla_policy
+		(id, tenant_id, key, name, entry_types, goals, created_at, updated_at, hub_id)
+		VALUES ($1, $2, $3, 'Standard', '{incident}', '[]', now(), now(), $4)`,
+		freshID(t).String(), tenant.String(), key, hubID); err != nil {
+		t.Fatalf("defining an SLA policy: %v", err)
+	}
+}
+
+// slaGoalOn arms the goal on the entry, running, under the key `standard`.
+func slaGoalOn(ctx context.Context, t *testing.T, admin *pgxpool.Pool, tenant, entry shared.ID, goal string) {
+	t.Helper()
+	if _, err := admin.Exec(ctx, `INSERT INTO entry_sla
+		(id, tenant_id, item_id, goal, policy_key, target_seconds, standing, armed_at, updated_at)
+		VALUES ($1, $2, $3, $4, 'standard', 3600, 'RUNNING', now(), now())`,
+		freshID(t).String(), tenant.String(), entry.String(), goal); err != nil {
+		t.Fatalf("arming an SLA goal: %v", err)
+	}
+}
+
+func countPromisesReach(ctx context.Context, t *testing.T, tenant, hub shared.ID) map[string]int {
+	t.Helper()
+	var counts map[string]int
+	if err := read(ctx, t, tenant, func(ctx context.Context) error {
+		var err error
+		counts, err = postgres.OptionReachRepository{}.CountOptionReach(ctx, module.Promises, hub, "")
+		return err
+	}); err != nil {
+		t.Fatalf("counting what promises hold: %v", err)
+	}
+	return counts
+}
+
+// CountOptionReach for the service desk's Promises (UC-WRK-50 check 8), with its cross-tenant
+// negative test (gate SG-3): at the workspace every SLA policy and every entry outside the trash
+// with a goal armed, counted once; at a hub its own policies and the entries in its collections;
+// B's never, and B, naming A's hub, counts nothing.
+func TestCountOptionReachCountsOnlyTheCallersOwnPromises(t *testing.T) {
+	ctx := context.Background()
+	seedContainerTenants(ctx, t)
+	tenant, author := seedOwnTenant(ctx, t)
+	admin := adminPool(ctx, t)
+
+	first, firstList := hubWithCollection(ctx, t, tenant, author)
+	second, secondList := hubWithCollection(ctx, t, tenant, author)
+	slaPolicyIn(ctx, t, admin, tenant, "")
+	slaPolicyIn(ctx, t, admin, tenant, first)
+	slaPolicyIn(ctx, t, admin, tenant, second)
+	measured := typedEntryIn(ctx, t, tenant, author, firstList, "")
+	slaGoalOn(ctx, t, admin, tenant, measured, "FIRST_RESPONSE")
+	slaGoalOn(ctx, t, admin, tenant, measured, "RESOLUTION")
+	slaGoalOn(ctx, t, admin, tenant, typedEntryIn(ctx, t, tenant, author, secondList, ""), "RESOLUTION")
+	trashed := typedEntryIn(ctx, t, tenant, author, firstList, "")
+	slaGoalOn(ctx, t, admin, tenant, trashed, "RESOLUTION")
+	typedEntryIn(ctx, t, tenant, author, firstList, "")
+	if _, err := admin.Exec(ctx, `UPDATE work_item SET deleted_at = now() WHERE id = $1`, trashed.String()); err != nil {
+		t.Fatal(err)
+	}
+	foreignHub, foreignList := hubWithCollection(ctx, t, tenantB, authorB)
+	slaPolicyIn(ctx, t, admin, tenantB, foreignHub)
+	slaGoalOn(ctx, t, admin, tenantB, typedEntryIn(ctx, t, tenantB, authorB, foreignList, ""), "RESOLUTION")
+
+	if got, want := countPromisesReach(ctx, t, tenant, ""), map[string]int{"policies": 3, "entries": 2}; !maps.Equal(got, want) {
+		t.Errorf("the workspace counts %v, want %v", got, want)
+	}
+	if got, want := countPromisesReach(ctx, t, tenant, first), map[string]int{"policies": 1, "entries": 1}; !maps.Equal(got, want) {
+		t.Errorf("the hub counts %v, want %v", got, want)
+	}
+	if got, want := countPromisesReach(ctx, t, tenantB, first), map[string]int{"policies": 0, "entries": 0}; !maps.Equal(got, want) {
 		t.Errorf("B, naming A's hub, counts %v, want nothing", got)
 	}
 }
