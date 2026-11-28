@@ -77,3 +77,25 @@ func TestAStepApprovalIsWrittenOnlyWhereApprovalsIsInUse(t *testing.T) {
 		t.Fatalf("the workspace's own, out of use there: %v, want %s", err, module.OptionOffCode)
 	}
 }
+
+// A copy writes the shape in force into the hub, so it is held as the designer is: a step's
+// approval is copied only where Approvals is in use at the hub, refused module.option_off at the
+// step otherwise; a source without one is copied as before.
+func TestACopyBringsAStepApprovalOnlyWhereApprovalsIsInUse(t *testing.T) {
+	f := newDesk()
+	options := &approvalsAt{inUse: []shared.ID{""}}
+	f.desk.Options = options
+	if _, err := (workflow.CreateWorkflow{Desk: f.desk}).ExecuteAt(t.Context(), actor(), "", "approved", "Approved", approvalShape()); err != nil {
+		t.Fatal(err)
+	}
+	copyHere := workflow.CopyWorkflowHere{Desk: f.desk}
+	options.asked = nil
+	_, err := copyHere.Execute(t.Context(), actor(), workflow.CopyWorkflowHereCommand{SourceKey: "approved", HubID: hub, Key: "ours"})
+	if detail(err) != module.OptionOffCode || !slices.Equal(options.asked, []shared.ID{hub}) {
+		t.Fatalf("copied with Approvals out of use at the hub: %v, asked at %v", err, options.asked)
+	}
+	options.inUse = append(options.inUse, hub)
+	if _, err := copyHere.Execute(t.Context(), actor(), workflow.CopyWorkflowHereCommand{SourceKey: "approved", HubID: hub, Key: "ours"}); err != nil {
+		t.Fatalf("copied with Approvals in use: %v", err)
+	}
+}
