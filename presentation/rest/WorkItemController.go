@@ -107,6 +107,11 @@ func workItemResponse(out usecase.Output) openapi.WorkItem {
 	if matched, held := out["matched"].(bool); held {
 		item.Matched = &matched
 	}
+	if figures, held := out["rollup"].(map[string]any); held {
+		item.Rollup = &figures
+		truncated, _ := out["rollup_truncated"].(bool)
+		item.RollupTruncated = &truncated
+	}
 	if progress, held := out["progress"].(map[string]any); held {
 		done, _ := progress["done"].(int)
 		total, _ := progress["total"].(int)

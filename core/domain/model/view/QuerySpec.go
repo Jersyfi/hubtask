@@ -34,6 +34,8 @@ type Spec struct {
 	// WithAncestors answers, beside the rows the filter keeps, their ancestors within the scope
 	// and the reader's sight, marked not matched: the tree (contract §5).
 	WithAncestors bool
+	// Rollup asks, per entry answered, figures over the entries below it (contract §5).
+	Rollup []Rollup
 }
 
 // MaxExportRows bounds one export of a view. Ten times the bulk bound of 500, and the largest

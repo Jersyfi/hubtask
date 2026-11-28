@@ -1137,6 +1137,56 @@ WHERE wi.part_of_id = ANY(sqlc.arg('ids')::uuid[])
   AND wi.deleted_at IS NULL AND wi.archived_at IS NULL
 GROUP BY wi.part_of_id, wi.collection_id;
 
+-- name: DescendantFigures :many
+-- What lies below each entry of a page in the tree, neither archived nor trashed, that the reader
+-- may read - inside the whole collections or among readable (data.md §8.2): the path range, which
+-- wi_path_idx serves where a LIKE on a computed prefix could not. The first 10 000 in tree order
+-- are added up; below counts up to 10 001, so more says the figure was cut. key is the custom
+-- field added up, under the read projection's visibility; empty reads the dates alone.
+SELECT a.id::uuid AS id,
+       f.below::int AS below, f.valued::int AS valued,
+       -- Zero where valued is: sqlc reads a cast as never null.
+       coalesce(f.sum_num, 0)::float8 AS sum_num, coalesce(f.min_num, 0)::float8 AS min_num,
+       coalesce(f.max_num, 0)::float8 AS max_num,
+       f.min_start::timestamptz AS min_start, f.max_start::timestamptz AS max_start,
+       f.min_due::timestamptz AS min_due, f.max_due::timestamptz AS max_due
+FROM work_item a
+CROSS JOIN LATERAL (
+  SELECT max(s.n) AS below,
+         count(v.num) FILTER (WHERE s.n <= 10000) AS valued,
+         sum(v.num) FILTER (WHERE s.n <= 10000) AS sum_num,
+         min(v.num) FILTER (WHERE s.n <= 10000) AS min_num,
+         max(v.num) FILTER (WHERE s.n <= 10000) AS max_num,
+         min(s.start_at) FILTER (WHERE s.n <= 10000) AS min_start,
+         max(s.start_at) FILTER (WHERE s.n <= 10000) AS max_start,
+         min(s.due_at) FILTER (WHERE s.n <= 10000) AS min_due,
+         max(s.due_at) FILTER (WHERE s.n <= 10000) AS max_due
+  FROM (
+    -- Numbered after the limit, so the window never runs over more than 10 001 rows.
+    SELECT x.id, x.collection_id, x.start_at, x.due_at, row_number() OVER (ORDER BY x.path) AS n
+    FROM (
+      SELECT d.id, d.collection_id, d.path, d.start_at, d.due_at
+      FROM work_item d
+      WHERE d.tenant_id = current_tenant_id()
+        AND d.path ~>=~ a.path AND d.path ~<~ (left(a.path, -1) || '0')
+        AND d.id <> a.id AND d.deleted_at IS NULL AND d.archived_at IS NULL
+        AND (d.collection_id = ANY(sqlc.arg('whole')::uuid[]) OR d.id = ANY(sqlc.arg('readable')::uuid[]))
+      ORDER BY d.path
+      LIMIT 10001
+    ) x
+  ) s
+  LEFT JOIN LATERAL (
+    SELECT efv.num
+    FROM entry_field_value efv
+    JOIN custom_field_definition cfd ON cfd.tenant_id = efv.tenant_id AND cfd.id = efv.definition_id
+    WHERE sqlc.arg('key')::text <> ''
+      AND efv.tenant_id = current_tenant_id() AND efv.entry_id = s.id AND efv.num IS NOT NULL
+      AND cfd.key = sqlc.arg('key')::text AND cfd.deleted_at IS NULL
+      AND (cfd.collection_id = s.collection_id OR cfd.collection_id IS NULL)
+  ) v ON true
+) f
+WHERE a.id = ANY(sqlc.arg('ids')::uuid[]) AND f.below IS NOT NULL;
+
 -- name: ListWorkItemParts :many
 -- The parts naming one entry in the collections the reader may read, neither archived nor trashed,
 -- in their order: the same keyset as ListWorkItems.

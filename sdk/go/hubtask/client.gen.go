@@ -6538,6 +6538,27 @@ func (e ItemQueryCount) Valid() bool {
 	}
 }
 
+// Defines values for ItemQueryRollupFunction.
+const (
+	ItemQueryRollupFunctionMAX ItemQueryRollupFunction = "MAX"
+	ItemQueryRollupFunctionMIN ItemQueryRollupFunction = "MIN"
+	ItemQueryRollupFunctionSUM ItemQueryRollupFunction = "SUM"
+)
+
+// Valid indicates whether the value is a known member of the ItemQueryRollupFunction enum.
+func (e ItemQueryRollupFunction) Valid() bool {
+	switch e {
+	case ItemQueryRollupFunctionMAX:
+		return true
+	case ItemQueryRollupFunctionMIN:
+		return true
+	case ItemQueryRollupFunctionSUM:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for ItemType.
 const (
 	ItemTypeACTIVITY    ItemType = "ACTIVITY"
@@ -20582,6 +20603,13 @@ type ItemQuery struct {
 	// Q The filter and the order as one Hubtask query instead of `filter` and `sort`, in either of its two spellings. The first is `field: value` - `who: me, none is: open due: <today -label: intern sort: -updated`: a comma is or, a space and, a leading `-` not, `<`, `<=`, `>`, `>=` compare, `a..b` is a range, `( … OR … )` and `NOT` group, words without a field find entries by their words, `today`, `-7d`, `+2w`, `this-week` and `overdue` are times the server resolves, `me` and `none` are people; `GET /meta/capabilities` lists the keys under `query_keys`. A key or value it cannot read is `query.field_unknown` or `query.value_unknown` with the character it stops at (`at`) and, where one is near, a `suggestion`. The second is `status = open AND custom_fields.priority >= 3 ORDER BY due_at DESC`. Comparisons are `=`, `!=`, `<`, `<=`, `>`, `>=`, `~` (contains), `IN (…)`, `NOT IN (…)`, `IS EMPTY`, `IS NOT EMPTY`, `BETWEEN … AND …`, `CONTAINS`, `CONTAINS ANY (…)`, `CONTAINS ALL (…)`, `STARTS WITH` and `MATCHES`, joined by `AND`, `OR`, `NOT` and brackets; a text is quoted with `'` or `"` and a backslash escapes the next character. The line is read into the same filter and order, so the fields, operators and bounds are the same; a line that cannot be read is `query.line_malformed` with the character it stops at, and a line sent with `filter` or `sort` is `query.line_with_filter`.
 	Q *string `json:"q,omitempty"`
 
+	// Rollup The figures over what lies below each entry answered, at most four: SUM, MIN or MAX of a custom field holding a number, an amount or a duration, MIN or MAX of `start_at` or `due_at`. Any other field is `query.rollup_field_invalid`. Each entry answers them in `rollup`, over at most 10 000 entries below it (`rollup_truncated`).
+	Rollup *[]struct {
+		// Field `custom_fields.<key>` of a number, an amount or a duration; `start_at`; `due_at`.
+		Field    string                  `json:"field"`
+		Function ItemQueryRollupFunction `json:"function"`
+	} `json:"rollup,omitempty"`
+
 	// Scope Where to look. Exactly one of `container_id` and `item_id`, and it is required: an unanchored query is a scan of the whole tenant, and the permission is checked against this scope once for the whole result.
 	Scope struct {
 		// ContainerId A collection, or a hub - with `include_descendants`, a hub covers the items of every collection in it.
@@ -20603,6 +20631,9 @@ type ItemQuery struct {
 
 // ItemQueryCount `exact` counts the whole result with a second query and answers `total`; it is opt-in because it costs a second pass, and bounded: a count that takes longer than two seconds is left out (`total` and each group's `count` null) and the rows are answered. `estimated` is not served and is refused by name rather than answered with a null total.
 type ItemQueryCount string
+
+// ItemQueryRollupFunction defines model for ItemQuery.Rollup.Function.
+type ItemQueryRollupFunction string
 
 // ItemQueryGroup One column of a grouped result. Its `page` continues this group and nothing else: a client pages a column by asking again for that column - the key as a filter, this cursor as the cursor.
 type ItemQueryGroup struct {
@@ -28702,7 +28733,13 @@ type WorkItem struct {
 
 	// Retention Set for as long as a retention rule applies to this object.
 	Retention *RetentionState `json:"retention,omitempty"`
-	StartAt   *time.Time      `json:"start_at,omitempty"`
+
+	// Rollup On a query with `rollup` alone: per `FUNCTION:field` asked, the figure over the entries below this one in the tree that the reader may read, neither archived nor trashed - a number for a custom field, a moment for `start_at` and `due_at`, null where none below holds a value.
+	Rollup *map[string]interface{} `json:"rollup,omitempty"`
+
+	// RollupTruncated On a query with `rollup` alone: true where more than 10 000 entries lie below this one; `rollup` then covers the first 10 000 in tree order.
+	RollupTruncated *bool      `json:"rollup_truncated,omitempty"`
+	StartAt         *time.Time `json:"start_at,omitempty"`
 
 	// Status The key of the entry's status in the workflow its collection runs for its type (`GET /workflows`); null where none runs. Moved by a step (`POST /items/{itemId}:step`); in a workflow collection completion follows its category.
 	Status *string `json:"status,omitempty"`

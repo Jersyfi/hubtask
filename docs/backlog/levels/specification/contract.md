@@ -561,7 +561,7 @@ ItemQueryResult:
 WorkItem:
   properties:
     matched: { type: boolean, description: "False for an ancestor answered by with_ancestors only." }
-    rollup: { type: object, additionalProperties: { type: [number, string, "null"] }, description: "Per `function:field` asked." }
+    rollup: { type: object, additionalProperties: { description: "A number, a moment as a string, or null." }, description: "Per `FUNCTION:field` asked." }
 ```
 
 Grouped by `parent`, `parent_id`, `ancestor.<key>` or `labels`, a response holds at most 200

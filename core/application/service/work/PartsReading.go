@@ -6,6 +6,7 @@ package work
 import (
 	"context"
 	"errors"
+	"time"
 
 	repository "github.com/Jersyfi/hubtask/core/application/repository/work"
 	"github.com/Jersyfi/hubtask/core/application/service/access"
@@ -13,6 +14,7 @@ import (
 	"github.com/Jersyfi/hubtask/core/application/usecase"
 	"github.com/Jersyfi/hubtask/core/domain/model/identity"
 	"github.com/Jersyfi/hubtask/core/domain/model/shared"
+	"github.com/Jersyfi/hubtask/core/domain/model/view"
 	domain "github.com/Jersyfi/hubtask/core/domain/model/work"
 	"github.com/Jersyfi/hubtask/core/domain/service"
 	"github.com/Jersyfi/hubtask/core/port/persistence"
@@ -31,7 +33,9 @@ type PartsReading struct {
 	// entries alone counts only the children their list shows.
 	Anchored Anchored
 	// Reader asks a batch of places at once, without writing a refusal.
-	Reader     Reader
+	Reader Reader
+	// Figures adds up what lies below a page's entries for `rollup`; unwired, it is refused.
+	Figures    repository.ItemFigures
 	UnitOfWork persistence.UnitOfWork
 }
 
@@ -450,4 +454,111 @@ func (r PartsReading) permitted(
 		}
 	}
 	return seen, collections, nil
+}
+
+// AddsUp reports whether `rollup` can be answered.
+func (r PartsReading) AddsUp() bool { return r.Wired() && r.Figures != nil }
+
+// Rollups gives the rows of a page the figures asked over what lies below each (contract §5,
+// data.md §8.2): the reader's bound per collection of the page as progress counts it
+// (readableChildren), and one statement per custom key asked - one for the dates alone.
+func (r PartsReading) Rollups(
+	ctx context.Context, actor appshared.ActorContext, rollups []view.Rollup, items []domain.WorkItem, out usecase.Output,
+) (usecase.Output, error) {
+	if len(rollups) == 0 || len(items) == 0 {
+		return out, nil
+	}
+	var whole, readable []shared.ID
+	ids := make([]shared.ID, 0, len(items))
+	bounded := map[shared.ID]bool{}
+	for _, item := range items {
+		ids = append(ids, item.ID)
+		if bounded[item.CollectionID] {
+			continue
+		}
+		bounded[item.CollectionID] = true
+		bound, err := r.readableChildren(ctx, actor, item.CollectionID)
+		if err != nil {
+			return nil, err
+		}
+		if bound == nil {
+			whole = append(whole, item.CollectionID)
+			continue
+		}
+		readable = append(readable, bound...)
+	}
+	keys := view.RollupKeys(rollups)
+	if len(keys) == 0 {
+		keys = []string{""}
+	}
+	figures := make(map[string]map[shared.ID]repository.DescendantFigure, len(keys))
+	if err := r.UnitOfWork.WithinReadOnly(ctx, actor.PersistenceScope(), func(ctx context.Context) error {
+		for _, key := range keys {
+			read, err := r.Figures.DescendantFigures(ctx, ids, whole, readable, key)
+			if err != nil {
+				return err
+			}
+			figures[key] = read
+		}
+		return nil
+	}); err != nil {
+		return nil, err
+	}
+	dates := figures[keys[0]]
+	stamp := func(rows []usecase.Output) {
+		for _, row := range rows {
+			id, _ := row["id"].(string)
+			answered := make(map[string]any, len(rollups))
+			for _, rollup := range rollups {
+				key, custom := view.CustomField(rollup.Field)
+				if custom {
+					answered[rollup.Name()] = customFigure(figures[key][shared.ID(id)], rollup.Function)
+					continue
+				}
+				answered[rollup.Name()] = dateFigure(dates[shared.ID(id)], rollup)
+			}
+			row["rollup"] = answered
+			row["rollup_truncated"] = dates[shared.ID(id)].Truncated
+		}
+	}
+	if rows, ok := out["data"].([]usecase.Output); ok {
+		stamp(rows)
+	}
+	if groups, ok := out["groups"].([]usecase.Output); ok {
+		for _, group := range groups {
+			if rows, ok := group["data"].([]usecase.Output); ok {
+				stamp(rows)
+			}
+		}
+	}
+	return out, nil
+}
+
+func customFigure(figure repository.DescendantFigure, function view.RollupFunction) any {
+	value := figure.Sum
+	switch function {
+	case view.RollupMin:
+		value = figure.Min
+	case view.RollupMax:
+		value = figure.Max
+	}
+	if value == nil {
+		return nil
+	}
+	return *value
+}
+
+func dateFigure(figure repository.DescendantFigure, rollup view.Rollup) any {
+	var at *time.Time
+	switch {
+	case rollup.Field == view.FieldStartAt && rollup.Function == view.RollupMin:
+		at = figure.StartMin
+	case rollup.Field == view.FieldStartAt:
+		at = figure.StartMax
+	case rollup.Function == view.RollupMin:
+		at = figure.DueMin
+	default:
+		at = figure.DueMax
+	}
+	return timeOrNil(at)
 }

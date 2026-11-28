@@ -10,9 +10,11 @@ import (
 	"time"
 
 	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgtype"
 
 	repository "github.com/Jersyfi/hubtask/core/application/repository/work"
 	"github.com/Jersyfi/hubtask/core/domain/model/shared"
+	"github.com/Jersyfi/hubtask/core/domain/model/view"
 	"github.com/Jersyfi/hubtask/core/domain/model/work"
 	"github.com/Jersyfi/hubtask/infrastructure/postgres/sqlc"
 	"github.com/Jersyfi/hubtask/infrastructure/security"
@@ -246,4 +248,61 @@ func (r TrashRepository) ClearPartsOfPurged(ctx context.Context, ids []shared.ID
 		cleared = append(cleared, repository.ClearedPart{ID: id, Was: was})
 	}
 	return cleared, nil
+}
+
+// DescendantFigures adds up, for each of ids, what lies below it as the reader may read it.
+func (r ItemRepository) DescendantFigures(
+	ctx context.Context, ids, whole, readable []shared.ID, key string,
+) (map[shared.ID]repository.DescendantFigure, error) {
+	figures := map[shared.ID]repository.DescendantFigure{}
+	if len(ids) == 0 || (len(whole) == 0 && len(readable) == 0) {
+		return figures, nil
+	}
+	queries, err := queriesFrom(ctx)
+	if err != nil {
+		return nil, err
+	}
+	keys, err := uuidsOf(ids)
+	if err != nil {
+		return nil, err
+	}
+	collections, err := uuidsOf(whole)
+	if err != nil {
+		return nil, err
+	}
+	shown, err := uuidsOf(readable)
+	if err != nil {
+		return nil, err
+	}
+	if collections == nil {
+		collections = []pgtype.UUID{}
+	}
+	if shown == nil {
+		shown = []pgtype.UUID{}
+	}
+	rows, err := queries.DescendantFigures(ctx, sqlc.DescendantFiguresParams{
+		Whole: collections, Readable: shown, Key: key, Ids: keys,
+	})
+	if err != nil {
+		return nil, shared.ErrUnavailable.
+			WithDetail("postgres.query_failed").
+			WithCause(fmt.Errorf("adding up below %d entries: %w", len(ids), err))
+	}
+	for _, row := range rows {
+		id, err := idFrom(row.ID)
+		if err != nil {
+			return nil, err
+		}
+		figure := repository.DescendantFigure{
+			Truncated: int(row.Below) > view.MaxRollupDescendants,
+			StartMin:  optionalTime(row.MinStart), StartMax: optionalTime(row.MaxStart),
+			DueMin: optionalTime(row.MinDue), DueMax: optionalTime(row.MaxDue),
+		}
+		if row.Valued > 0 {
+			sum, least, most := row.SumNum, row.MinNum, row.MaxNum
+			figure.Sum, figure.Min, figure.Max = &sum, &least, &most
+		}
+		figures[id] = figure
+	}
+	return figures, nil
 }

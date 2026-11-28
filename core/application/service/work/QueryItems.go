@@ -183,6 +183,9 @@ func (h QueryItems) search(
 	if err != nil {
 		return repository.ItemSearch{}, err
 	}
+	if err := h.rollupAsked(ctx, resolved.Rollup, scope); err != nil {
+		return repository.ItemSearch{}, err
+	}
 	return repository.ItemSearch{
 		Anchor: anchor, Spec: shaped,
 		// The searcher's language, for MATCHES to read the words under. The entry's own is what
@@ -476,6 +479,13 @@ func (h QueryItems) Descriptor() usecase.Descriptor {
 					"in another place only where the reader may read it. At most 200 ancestors a " +
 					"page; more is refused, and a smaller page answers.",
 			},
+			{
+				Name: "rollup", Kind: usecase.KindList,
+				Description: "Figures over the entries below each answered entry, at most four, " +
+					"each an object of function and field: SUM, MIN or MAX of custom_fields.<key> " +
+					"holding a number, an amount or a duration; MIN or MAX of start_at or due_at. " +
+					"Counted as the reader may read them, over at most 10 000 below an entry.",
+			},
 		},
 		Audit: usecase.AuditDeclaration{
 			Action: ItemReadAction, TargetType: itemTarget,
@@ -529,7 +539,34 @@ func (h QueryItems) invoke(
 			}
 		}
 	}
-	return h.Parts.Page(ctx, actor, Expanded(in), everyItem(result), withCounts(out, tallies))
+	if out, err = h.Parts.Page(ctx, actor, Expanded(in), everyItem(result), withCounts(out, tallies)); err != nil {
+		return nil, err
+	}
+	return h.Parts.Rollups(ctx, actor, spec.Rollup, everyItem(result), out)
+}
+
+// rollupAsked refuses figures before a row is read: unwired, or over a custom field some
+// definition in the scope holds as no number, amount or duration.
+func (h QueryItems) rollupAsked(ctx context.Context, rollups []view.Rollup, scope shared.ID) error {
+	if len(rollups) == 0 {
+		return nil
+	}
+	if !h.Parts.AddsUp() {
+		return shared.ErrValidation.WithDetail("query.key_not_here").
+			WithParams(map[string]string{"field": "rollup"})
+	}
+	keys := view.RollupKeys(rollups)
+	if len(keys) == 0 {
+		return nil
+	}
+	if h.Fields == nil {
+		return shared.ErrInternal.WithDetail("query.custom_fields_unwired")
+	}
+	kinds, err := h.Fields.KindsByKey(ctx, keys, scope)
+	if err != nil {
+		return err
+	}
+	return view.CheckRollupKinds(rollups, kinds, "/rollup")
 }
 
 // headsOf reads the heads of a grouping by parent, every group of the page at once, and the
@@ -711,6 +748,10 @@ func specOf(in usecase.Input) (view.Spec, error) {
 	if err != nil {
 		return view.Spec{}, err
 	}
+	rollup, err := view.ParseRollups(in["rollup"], "/rollup")
+	if err != nil {
+		return view.Spec{}, err
+	}
 
 	spec := view.Spec{
 		Scope:           scope,
@@ -723,6 +764,7 @@ func specOf(in usecase.Input) (view.Spec, error) {
 		Size:            PageSize(in.Int("size")),
 		Count:           count,
 		WithAncestors:   in.Bool("with_ancestors"),
+		Rollup:          rollup,
 	}
 	if err := spec.Validate(""); err != nil {
 		return view.Spec{}, err

@@ -592,6 +592,25 @@ type ItemParts interface {
 	ListParts(ctx context.Context, parentID shared.ID, collections []shared.ID, page Page) (ItemPage, error)
 }
 
+// DescendantFigure is what the entries below one entry hold together (data.md §8.2): over the first
+// view.MaxRollupDescendants of them in tree order. Sum, Min and Max are of the one custom field
+// asked; a figure nothing below holds is nil.
+type DescendantFigure struct {
+	Truncated                          bool
+	Sum, Min, Max                      *float64
+	StartMin, StartMax, DueMin, DueMax *time.Time
+}
+
+// ItemFigures adds up what lies below entries in the tree. Its own interface for ItemBatch's
+// reason; like Items, it judges nothing.
+type ItemFigures interface {
+	// DescendantFigures answers, for each of ids, the figures over the entries below it, neither
+	// archived nor trashed, that lie in one of the whole collections or are among readable. key is
+	// the custom field the sum and its bounds read, empty for the dates alone. An entry with
+	// nothing below it is absent.
+	DescendantFigures(ctx context.Context, ids, whole, readable []shared.ID, key string) (map[shared.ID]DescendantFigure, error)
+}
+
 // PartsOfPurged clears the parent in another place of every part naming an entry about to be
 // removed for good, before the removal and in its transaction (data.md §4.3). Its own interface:
 // only the purge needs it.

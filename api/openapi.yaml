@@ -40741,6 +40741,22 @@ components:
           description: >
             On a query with `with_ancestors` alone: false for an ancestor answered only to complete
             the tree, true for an entry the filter keeps.
+        rollup:
+          type: object
+          readOnly: true
+          additionalProperties:
+            description: A number, a moment as a string, or null.
+          description: >
+            On a query with `rollup` alone: per `FUNCTION:field` asked, the figure over the entries
+            below this one in the tree that the reader may read, neither archived nor trashed - a
+            number for a custom field, a moment for `start_at` and `due_at`, null where none below
+            holds a value.
+        rollup_truncated:
+          type: boolean
+          readOnly: true
+          description: >
+            On a query with `rollup` alone: true where more than 10 000 entries lie below this one;
+            `rollup` then covers the first 10 000 in tree order.
 
     EntryParentRef:
       type: object
@@ -41233,6 +41249,22 @@ components:
             only where it lies in the scope and the reader may read it, otherwise nothing of it.
             At most 200 ancestors a page; more is `query.ancestors_too_many`, and a smaller page
             answers.
+        rollup:
+          type: array
+          maxItems: 4
+          description: >
+            The figures over what lies below each entry answered, at most four: SUM, MIN or MAX of
+            a custom field holding a number, an amount or a duration, MIN or MAX of `start_at` or
+            `due_at`. Any other field is `query.rollup_field_invalid`. Each entry answers them in
+            `rollup`, over at most 10 000 entries below it (`rollup_truncated`).
+          items:
+            type: object
+            required: [function, field]
+            properties:
+              function: { type: string, enum: [SUM, MIN, MAX] }
+              field:
+                type: string
+                description: "`custom_fields.<key>` of a number, an amount or a duration; `start_at`; `due_at`."
         count:
           type: string
           enum: [none, estimated, exact]

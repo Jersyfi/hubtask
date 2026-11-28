@@ -5,7 +5,10 @@ package work
 
 import (
 	"context"
+	"slices"
+	"strings"
 	"testing"
+	"time"
 
 	repository "github.com/Jersyfi/hubtask/core/application/repository/work"
 	"github.com/Jersyfi/hubtask/core/application/service/access"
@@ -145,5 +148,181 @@ func TestAListExpandsProgressAndThePartOfPerReader(t *testing.T) {
 	assertExpanded(t, rowByID(t, out))
 	if *finds != 1 {
 		t.Errorf("%d reads of the parents, want 1", *finds)
+	}
+}
+
+var (
+	hiddenChildID = shared.MustParseID("0192f000-0000-7000-8000-000000000711")
+	estimateID    = shared.MustParseID("0192f000-0000-7000-8000-000000000712")
+	titleFieldID  = shared.MustParseID("0192f000-0000-7000-8000-000000000713")
+)
+
+// descendantStore adds up what lies below entries as DescendantFigures does: by path, neither archived
+// nor trashed, inside the whole collections or among readable. It keeps each key it was asked.
+type descendantStore struct {
+	items  *items
+	values map[shared.ID]float64
+	keys   []string
+}
+
+func (f *descendantStore) DescendantFigures(
+	_ context.Context, ids, whole, readable []shared.ID, key string,
+) (map[shared.ID]repository.DescendantFigure, error) {
+	f.keys = append(f.keys, key)
+	out := map[shared.ID]repository.DescendantFigure{}
+	for _, id := range ids {
+		anchor := f.items.stored[id]
+		var figure repository.DescendantFigure
+		held := false
+		for _, below := range f.items.stored {
+			if below.ID == id || !strings.HasPrefix(below.Path, anchor.Path) || below.DeletedAt != nil || below.ArchivedAt != nil {
+				continue
+			}
+			if !contains(whole, below.CollectionID) && !contains(readable, below.ID) {
+				continue
+			}
+			held = true
+			if value, ok := f.values[below.ID]; ok && key != "" {
+				sum := value
+				if figure.Sum != nil {
+					sum += *figure.Sum
+				}
+				figure.Sum = &sum
+			}
+			if below.Due != nil && (figure.DueMax == nil || below.Due.At.After(*figure.DueMax)) {
+				due := below.Due.At
+				figure.DueMax = &due
+			}
+		}
+		if held {
+			out[id] = figure
+		}
+	}
+	return out, nil
+}
+
+// rollupHarness is an epic with two tasks below it, 3 and 5 estimated, due one and two days on;
+// the query answers the epic.
+func rollupHarness() (*partHarness, *descendantStore, QueryItems) {
+	h := newPartHarness()
+	epic := h.items.stored[epicID]
+	story := h.items.stored[storyTaskID]
+	first, second := now.Add(24*time.Hour), now.Add(48*time.Hour)
+	story.Due = &domain.DueDate{At: first}
+	h.items.stored[storyTaskID] = story
+	hidden := placedItem(hiddenChildID, domain.ItemTask, epicID, epic.ChildPath(hiddenChildID), 2)
+	hidden.Due = &domain.DueDate{At: second}
+	h.items.stored[hiddenChildID] = hidden
+	figures := &descendantStore{items: h.items, values: map[shared.ID]float64{storyTaskID: 3, hiddenChildID: 5}}
+	h.reading.Figures = figures
+	h.items.result = repository.ItemQueryResult{Items: []domain.WorkItem{epic}}
+	handler := queryHandler(h.items, h.containers, h.uow, h.authorizer)
+	handler.Parts = h.reading
+	handler.Fields = &customFieldStore{stored: map[shared.ID]domain.CustomFieldDefinition{
+		estimateID:   {ID: estimateID, TenantID: tenantID, CollectionID: collectionID, Key: "estimate", Kind: domain.CustomFieldNumber},
+		titleFieldID: {ID: titleFieldID, TenantID: tenantID, CollectionID: collectionID, Key: "note", Kind: domain.CustomFieldText},
+	}}
+	return h, figures, handler
+}
+
+func rollupInput(entries ...map[string]any) usecase.Input {
+	asked := make([]any, 0, len(entries))
+	for _, entry := range entries {
+		asked = append(asked, entry)
+	}
+	return usecase.Input{"scope_container_id": collectionID.String(), "rollup": asked}
+}
+
+// Concept §4.4, application §2.5, security-performance.md §3: the sums and dates count only what
+// the reader's list shows - a guest of the epic and one task sums that task alone.
+func TestARollupSumsOnlyWhatTheReaderReads(t *testing.T) {
+	h, figures, handler := rollupHarness()
+	in := rollupInput(
+		map[string]any{"function": "SUM", "field": "custom_fields.estimate"},
+		map[string]any{"function": "MAX", "field": "due_at"},
+	)
+	for _, tc := range []struct {
+		name   string
+		shares []shared.ID
+		sum    float64
+		due    time.Time
+	}{
+		{name: "a reader of the collection", sum: 8, due: now.Add(48 * time.Hour)},
+		{name: "a guest of the epic and one task", shares: []shared.ID{epicID, storyTaskID}, sum: 3, due: now.Add(24 * time.Hour)},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			h.authorizer.shares = tc.shares
+			figures.keys = nil
+			out, err := handler.invoke(t.Context(), actor(), in)
+			if err != nil {
+				t.Fatal(err)
+			}
+			row := rowByID(t, out)[epicID.String()]
+			rollup, _ := row["rollup"].(map[string]any)
+			if rollup["SUM:custom_fields.estimate"] != tc.sum || rollup["MAX:due_at"] != tc.due {
+				t.Errorf("the epic's figures %v, want %v and %v", rollup, tc.sum, tc.due)
+			}
+			if row["rollup_truncated"] != false {
+				t.Errorf("rollup_truncated %v", row["rollup_truncated"])
+			}
+			if len(figures.keys) != 1 {
+				t.Errorf("%d statements for one key, want 1", len(figures.keys))
+			}
+		})
+	}
+}
+
+// One statement per custom key asked on a page, the dates read beside the first; unasked, no row
+// answers a figure.
+func TestARollupReadsOnceAKey(t *testing.T) {
+	_, figures, handler := rollupHarness()
+	handler.Fields.(*customFieldStore).stored[titleFieldID] = domain.CustomFieldDefinition{
+		ID: titleFieldID, TenantID: tenantID, CollectionID: collectionID, Key: "cost", Kind: domain.CustomFieldMoney,
+	}
+	if _, err := handler.invoke(t.Context(), actor(), rollupInput(
+		map[string]any{"function": "SUM", "field": "custom_fields.estimate"},
+		map[string]any{"function": "MAX", "field": "custom_fields.estimate"},
+		map[string]any{"function": "SUM", "field": "custom_fields.cost"},
+		map[string]any{"function": "MIN", "field": "start_at"},
+	)); err != nil {
+		t.Fatal(err)
+	}
+	if !slices.Equal(figures.keys, []string{"estimate", "cost"}) {
+		t.Errorf("the keys read %v, want estimate and cost once each", figures.keys)
+	}
+	figures.keys = nil
+	if _, err := handler.invoke(t.Context(), actor(), rollupInput(map[string]any{"function": "MIN", "field": "due_at"})); err != nil {
+		t.Fatal(err)
+	}
+	if !slices.Equal(figures.keys, []string{""}) {
+		t.Errorf("the dates alone read %v, want one statement without a key", figures.keys)
+	}
+	out, err := handler.invoke(t.Context(), actor(), usecase.Input{"scope_container_id": collectionID.String()})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, held := rowByID(t, out)[epicID.String()]["rollup"]; held {
+		t.Error("a query without rollup answers figures")
+	}
+}
+
+// A custom field that holds no figure, or that nothing defines, is refused before a row is read;
+// unwired, rollup cannot be asked.
+func TestARollupRefusesWhatCannotBeAddedUp(t *testing.T) {
+	for _, field := range []string{"custom_fields.note", "custom_fields.nothing"} {
+		_, figures, handler := rollupHarness()
+		_, err := handler.invoke(t.Context(), actor(), rollupInput(map[string]any{"function": "SUM", "field": field}))
+		if !isDetail(err, "query.rollup_field_invalid") {
+			t.Errorf("%s: err %v, want query.rollup_field_invalid", field, err)
+		}
+		if len(figures.keys) != 0 {
+			t.Errorf("%s: read %v before refusing", field, figures.keys)
+		}
+	}
+	_, _, handler := rollupHarness()
+	handler.Parts.Figures = nil
+	_, err := handler.invoke(t.Context(), actor(), rollupInput(map[string]any{"function": "MIN", "field": "due_at"}))
+	if !isDetail(err, "query.key_not_here") {
+		t.Errorf("unwired: err %v, want query.key_not_here", err)
 	}
 }
