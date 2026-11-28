@@ -31,7 +31,7 @@ export function offerOf(template: Offered): 'TAKE' | 'UPDATE' | 'IN_USE' {
 }
 
 /** The upgrade's changes taken before the person chooses: every TAKE, no CONFLICT. */
-export function takenFirst(upgrade: readonly { readonly path: string; readonly state: 'TAKE' | 'CONFLICT' }[]): string[] {
+export function takenFirst(upgrade: readonly { readonly path: string; readonly state: 'TAKE' | 'CONFLICT' | 'KEPT' }[]): string[] {
   return upgrade.filter((change) => change.state === 'TAKE').map((change) => change.path);
 }
 

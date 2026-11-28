@@ -24,11 +24,12 @@ test('a template not taken is offered, a taken one only when a newer version exi
   assert.equal(offerOf({ origin: 'WORKSPACE', taken_version: 3, update_available: false }), 'IN_USE');
 });
 
-test('an upgrade takes what only the template changed and leaves every conflict', () => {
+test('an upgrade takes what only the template changed and leaves every conflict and what it kept', () => {
   assert.deepEqual(
     takenFirst([
       { path: 'types.incident', state: 'TAKE' },
       { path: 'roles.lead', state: 'CONFLICT' },
+      { path: 'types.bug', state: 'KEPT' },
       { path: 'structure.views', state: 'TAKE' },
     ]),
     ['types.incident', 'structure.views'],
