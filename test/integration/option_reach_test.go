@@ -15,6 +15,7 @@ import (
 	"github.com/Jersyfi/hubtask/core/domain/model/module"
 	"github.com/Jersyfi/hubtask/core/domain/model/planning"
 	"github.com/Jersyfi/hubtask/core/domain/model/shared"
+	"github.com/Jersyfi/hubtask/core/domain/model/whiteboard"
 	"github.com/Jersyfi/hubtask/core/domain/model/work"
 	"github.com/Jersyfi/hubtask/infrastructure/postgres"
 )
@@ -437,6 +438,84 @@ func TestCountOptionReachCountsOnlyTheCallersOwnSprints(t *testing.T) {
 		t.Errorf("the hub counts %v, want %v", got, want)
 	}
 	if got, want := countSprintsReach(ctx, t, tenantB, first), map[string]int{"sprints": 0, "entries": 0}; !maps.Equal(got, want) {
+		t.Errorf("B, naming A's hub, counts %v, want nothing", got)
+	}
+}
+
+// commentedBoardIn writes an empty board of the hub with the number of comments on it, and answers
+// the board and its first comment.
+func commentedBoardIn(ctx context.Context, t *testing.T, tenant, author, hub shared.ID, comments int) (board, first shared.ID) {
+	t.Helper()
+	board = freshID(t)
+	at := time.Now().UTC()
+	repo := postgres.NewWhiteboardRepository()
+	if err := write(ctx, t, tenant, func(ctx context.Context) error {
+		if err := repo.Insert(ctx, whiteboard.Board{
+			ID: board, HubID: hub, Title: "Retro", CreatedBy: author, CreatedAt: at, UpdatedBy: author, UpdatedAt: at, Version: 1,
+		}); err != nil {
+			return err
+		}
+		for range comments {
+			id := freshID(t)
+			if first.IsZero() {
+				first = id
+			}
+			if err := repo.InsertComment(ctx, whiteboard.Comment{
+				ID: id, BoardID: board, AuthorID: author, Body: "Why here?", CreatedAt: at, Version: 1,
+			}); err != nil {
+				return err
+			}
+		}
+		return nil
+	}); err != nil {
+		t.Fatalf("writing a board with comments: %v", err)
+	}
+	return board, first
+}
+
+func countBoardCommentsReach(ctx context.Context, t *testing.T, tenant, hub shared.ID) map[string]int {
+	t.Helper()
+	var counts map[string]int
+	if err := read(ctx, t, tenant, func(ctx context.Context) error {
+		var err error
+		counts, err = postgres.OptionReachRepository{}.CountOptionReach(ctx, module.WhiteboardComments, hub, "")
+		return err
+	}); err != nil {
+		t.Fatalf("counting what board comments hold: %v", err)
+	}
+	return counts
+}
+
+// CountOptionReach for Whiteboards' Comments (UC-WRK-50 check 8), with its cross-tenant negative
+// test (gate SG-3): at the workspace every comment not deleted on a board outside the trash; at a
+// hub those on its boards; B's never, and B, naming A's hub, counts nothing.
+func TestCountOptionReachCountsOnlyTheCallersOwnBoardComments(t *testing.T) {
+	ctx := context.Background()
+	seedContainerTenants(ctx, t)
+	tenant, author := seedOwnTenant(ctx, t)
+	admin := adminPool(ctx, t)
+
+	first, _ := hubWithCollection(ctx, t, tenant, author)
+	second, _ := hubWithCollection(ctx, t, tenant, author)
+	_, deleted := commentedBoardIn(ctx, t, tenant, author, first, 3)
+	trashed, _ := commentedBoardIn(ctx, t, tenant, author, first, 1)
+	commentedBoardIn(ctx, t, tenant, author, second, 1)
+	if _, err := admin.Exec(ctx, `UPDATE whiteboard_comment SET deleted_at = now() WHERE id = $1`, deleted.String()); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := admin.Exec(ctx, `UPDATE whiteboard SET deleted_at = now() WHERE id = $1`, trashed.String()); err != nil {
+		t.Fatal(err)
+	}
+	foreignHub, _ := hubWithCollection(ctx, t, tenantB, authorB)
+	commentedBoardIn(ctx, t, tenantB, authorB, foreignHub, 1)
+
+	if got, want := countBoardCommentsReach(ctx, t, tenant, ""), map[string]int{"comments": 3}; !maps.Equal(got, want) {
+		t.Errorf("the workspace counts %v, want %v", got, want)
+	}
+	if got, want := countBoardCommentsReach(ctx, t, tenant, first), map[string]int{"comments": 2}; !maps.Equal(got, want) {
+		t.Errorf("the hub counts %v, want %v", got, want)
+	}
+	if got, want := countBoardCommentsReach(ctx, t, tenantB, first), map[string]int{"comments": 0}; !maps.Equal(got, want) {
 		t.Errorf("B, naming A's hub, counts %v, want nothing", got)
 	}
 }

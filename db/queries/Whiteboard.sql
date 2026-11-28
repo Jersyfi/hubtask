@@ -187,3 +187,11 @@ SELECT id FROM whiteboard
 WHERE tenant_id = current_tenant_id() AND deleted_at IS NULL
   AND parent_page_id = ANY(sqlc.arg('page_ids')::uuid[])
 ORDER BY order_key NULLS LAST, title COLLATE hubtask_name, id;
+
+-- name: CountWhiteboardCommentsReach :one
+-- What leaving Whiteboards' Comments out hides at the workspace, or at one hub: the comments not
+-- deleted on its boards outside the trash.
+SELECT count(*)::int AS comments FROM whiteboard_comment c
+JOIN whiteboard w ON w.tenant_id = c.tenant_id AND w.id = c.whiteboard_id
+WHERE c.tenant_id = current_tenant_id() AND c.deleted_at IS NULL AND w.deleted_at IS NULL
+  AND (sqlc.narg('hub_id')::uuid IS NULL OR w.hub_id = sqlc.narg('hub_id')::uuid);

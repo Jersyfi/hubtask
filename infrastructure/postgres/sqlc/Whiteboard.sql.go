@@ -117,6 +117,22 @@ func (q *Queries) CountHubWhiteboards(ctx context.Context, hubID pgtype.UUID) (i
 	return column_1, err
 }
 
+const countWhiteboardCommentsReach = `-- name: CountWhiteboardCommentsReach :one
+SELECT count(*)::int AS comments FROM whiteboard_comment c
+JOIN whiteboard w ON w.tenant_id = c.tenant_id AND w.id = c.whiteboard_id
+WHERE c.tenant_id = current_tenant_id() AND c.deleted_at IS NULL AND w.deleted_at IS NULL
+  AND ($1::uuid IS NULL OR w.hub_id = $1::uuid)
+`
+
+// What leaving Whiteboards' Comments out hides at the workspace, or at one hub: the comments not
+// deleted on its boards outside the trash.
+func (q *Queries) CountWhiteboardCommentsReach(ctx context.Context, hubID pgtype.UUID) (int32, error) {
+	row := q.db.QueryRow(ctx, countWhiteboardCommentsReach, hubID)
+	var comments int32
+	err := row.Scan(&comments)
+	return comments, err
+}
+
 const countWhiteboardMedia = `-- name: CountWhiteboardMedia :one
 SELECT count(*)::int FROM whiteboard_media
 WHERE tenant_id = current_tenant_id() AND whiteboard_id = $1
