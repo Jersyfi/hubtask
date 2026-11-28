@@ -13,6 +13,7 @@ import (
 	repository "github.com/Jersyfi/hubtask/core/application/repository/work"
 	"github.com/Jersyfi/hubtask/core/domain/model/shared"
 	"github.com/Jersyfi/hubtask/core/domain/model/view"
+	"github.com/Jersyfi/hubtask/core/domain/model/work"
 )
 
 // The gate T-06 asks for: no filter produces invalid SQL, and none escapes parameterisation.
@@ -98,6 +99,8 @@ func FuzzCompile(f *testing.F) {
 		`{"field":"ancestor.no_level_has_it","op":"IS_NULL"}`,
 		`{"field":"ancestor.x'; DROP TABLE work_item; --","op":"IS_NULL"}`,
 		`{"op":"OR","nodes":[{"field":"ancestor.story","op":"IS_NULL"},{"field":"level","op":"EQ","value":"story"}]}`,
+		// A choice filter beside a grouping by several choices: the set leaf and the option groups.
+		`{"field":"custom_fields.tags","op":"CONTAINS_ANY","value":["red","green"]}`,
 		// A label filter beside a grouping by labels: the set leaf and the groups' semi-join.
 		`{"field":"labels","op":"CONTAINS_ANY","value":["0192f000-0000-7000-8000-00000000000e"]}`,
 		`not json at all`,
@@ -213,6 +216,19 @@ func FuzzCompile(f *testing.F) {
 		}
 		assertParameters(t, labelGroups)
 		assertAlphabet(t, labelGroups, document)
+		byOptions, err := view.ParseGroupBy(map[string]any{"field": "custom_fields.tags"}, "/group_by")
+		if err != nil {
+			t.Fatalf("a grouping by several choices does not parse: %v", err)
+		}
+		byOptions.Field.Custom = view.ShapeOf([]work.CustomFieldKind{work.CustomFieldMultiSelect})
+		byOptions.Options = []string{"red'; DROP TABLE work_item; --", "green"}
+		optionGroups, err := OptionGroups(repository.ItemSearch{Anchor: search.Anchor,
+			Spec: view.Spec{Filter: node, Sort: sort, GroupBy: byOptions}}, 51)
+		if err != nil {
+			t.Fatalf("a grouping by several choices did not compile: %v", err)
+		}
+		assertParameters(t, optionGroups)
+		assertAlphabet(t, optionGroups, document)
 
 		// The same filter under an aggregation (S-11): a count per status and week, a lead time
 		// per Sunday week, and across a set of collections.

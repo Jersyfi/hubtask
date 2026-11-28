@@ -43,6 +43,9 @@ type CustomShape struct {
 	Column    CustomColumn
 	// Set says one entry may hold several values (MULTI_SELECT, USER_SET, LABEL).
 	Set bool
+	// Listed says every definition under the key draws its values from its options (MULTI_SELECT),
+	// so a grouping can show one group per option (GroupBy.Listed).
+	Listed bool
 	// Moment says an instant column holds moments (DATE_TIME) rather than days (DATE): a range's
 	// bound is read as a moment, and a day and a moment under one key are ambiguous.
 	Moment bool
@@ -59,12 +62,13 @@ func ShapeOf(kinds []work.CustomFieldKind) CustomShape {
 		if other.Column != shape.Column || other.Set != shape.Set || other.Moment != shape.Moment {
 			return CustomShape{Resolved: true, Defined: true, Ambiguous: true}
 		}
+		shape.Listed = shape.Listed && other.Listed
 	}
 	return shape
 }
 
 func shapeOfKind(kind work.CustomFieldKind) CustomShape {
-	shape := CustomShape{Resolved: true, Defined: true, Set: kind.IsSet()}
+	shape := CustomShape{Resolved: true, Defined: true, Set: kind.IsSet(), Listed: kind == work.CustomFieldMultiSelect}
 	switch kind {
 	case work.CustomFieldNumber, work.CustomFieldMoney, work.CustomFieldDuration, work.CustomFieldBool,
 		work.CustomFieldCalculated:
@@ -99,9 +103,10 @@ func (s CustomShape) sorts() bool {
 			slices.Contains([]CustomColumn{CustomNumber, CustomInstant, CustomText, CustomAddress}, s.Column))
 }
 
-// groups reports whether entries can be put in one group per value of the shape.
+// groups reports whether entries can be put in one group per value of the shape, or, for options,
+// in the group of each option they hold.
 func (s CustomShape) groups() bool {
-	return !s.Defined || (!s.Ambiguous && !s.Set && s.Column != CustomProse)
+	return !s.Defined || (!s.Ambiguous && (!s.Set || s.Listed) && s.Column != CustomProse)
 }
 
 // isRange reports whether the operator orders values rather than matching them.
@@ -185,6 +190,31 @@ func (s Spec) Shaped(shapes map[string]CustomShape) (Spec, error) {
 		}
 		s.GroupBy.Field = field
 	}
+	return s, nil
+}
+
+// AnswerOptions puts the options of the definitions under a grouping's MULTI_SELECT key on it,
+// each once, in the definitions' order (GroupBy.Options). One definition offers at most
+// work.MaxCustomFieldOptions, which a page of groups holds; definitions that offer more together
+// than MaxGroups have no one page of groups, and the grouping is refused. Any other grouping is
+// unchanged.
+func (s Spec) AnswerOptions(lists [][]string) (Spec, error) {
+	if !s.GroupBy.Listed() {
+		return s, nil
+	}
+	options := []string{}
+	for _, list := range lists {
+		for _, option := range list {
+			if !slices.Contains(options, option) {
+				options = append(options, option)
+			}
+		}
+	}
+	if len(options) > MaxGroups {
+		return Spec{}, fieldError("/group_by/field", "query.field_not_groupable",
+			map[string]string{"field": s.GroupBy.Field.Name})
+	}
+	s.GroupBy.Options = options
 	return s, nil
 }
 

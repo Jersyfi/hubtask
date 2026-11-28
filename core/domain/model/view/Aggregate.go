@@ -390,7 +390,9 @@ func (a Aggregation) Shaped(shapes map[string]CustomShape) (Aggregation, error) 
 	}
 	if _, custom := CustomField(a.GroupBy.Name); custom {
 		a.GroupBy = shape(a.GroupBy)
-		if !a.GroupBy.Custom.groups() {
+		// A summary keys an entry by one value, so the options of several choices, where an entry
+		// stands in each group it holds, do not group one (choice 125).
+		if !a.GroupBy.Custom.groups() || a.GroupBy.Custom.Set {
 			return Aggregation{}, fieldError("/aggregate/group_by", "query.field_not_groupable",
 				map[string]string{"field": a.GroupBy.Name})
 		}

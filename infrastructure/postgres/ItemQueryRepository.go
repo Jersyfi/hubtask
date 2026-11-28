@@ -103,8 +103,8 @@ func (r ItemRepository) groups(
 		return repository.ItemQueryResult{}, err
 	}
 
-	paged := search.Spec.GroupBy.Paged()
-	items, positions, keys, err := readPositioned(ctx, tx, statement, paged)
+	paged, keyed := search.Spec.GroupBy.Paged(), search.Spec.GroupBy.Keyed()
+	items, positions, keys, err := readPositioned(ctx, tx, statement, keyed)
 	if err != nil {
 		return repository.ItemQueryResult{}, err
 	}
@@ -119,8 +119,9 @@ func (r ItemRepository) groups(
 	for index, item := range items {
 		key, present := groupKeyOf(search.Spec.GroupBy.Field, item)
 		absent := !present
-		if paged {
-			// A paged grouping's key is the statement's (group_key): an ancestor is not on the row.
+		if keyed {
+			// A keyed grouping's key is the statement's (group_key): an ancestor is not on the row,
+			// and an entry holding several options stands in several groups.
 			key, absent = keys[index], keys[index] == ""
 			if absent && positions[index] == view.MaxGroups+2 && search.Spec.GroupBy.Unavailable() {
 				key, absent = view.GroupUnavailable, false
@@ -148,6 +149,9 @@ func (r ItemRepository) groups(
 // groupsStatement compiles the grouping, continuing its groups after the cursor's head where they
 // come in pages.
 func (r ItemRepository) groupsStatement(search repository.ItemSearch, probe int) (query.Statement, error) {
+	if search.Spec.GroupBy.Listed() {
+		return query.OptionGroups(search, probe)
+	}
 	if !search.Spec.GroupBy.Paged() {
 		return query.Groups(search, probe)
 	}

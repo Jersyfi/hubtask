@@ -1477,6 +1477,11 @@ type CustomFields interface {
 	// defines is absent, a key with two kinds in the scope answers both.
 	KindsByKey(ctx context.Context, keys []string, scope shared.ID) (map[string][]work.CustomFieldKind, error)
 
+	// OptionsByKey answers the option lists of the live MULTI_SELECT definitions under one key in
+	// force in a scope, as KindsByKey reaches it: the widest definition first, then by container
+	// and id. What a grouping by the key shows as its groups.
+	OptionsByKey(ctx context.Context, key string, scope shared.ID) ([][]string, error)
+
 	// SetAttributes writes what an edit may change, or reports a version conflict.
 	SetAttributes(ctx context.Context, definition work.CustomFieldDefinition, expectedVersion int) error
 

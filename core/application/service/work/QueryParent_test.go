@@ -5,6 +5,7 @@ package work
 
 import (
 	"errors"
+	"slices"
 	"testing"
 
 	repository "github.com/Jersyfi/hubtask/core/application/repository/work"
@@ -172,5 +173,29 @@ func TestAGroupByLabelsReadsNoHead(t *testing.T) {
 		if head, present := group["head"]; !present || head != nil {
 			t.Errorf("group %v answers head %v", group["key"], head)
 		}
+	}
+}
+
+// Grouped by a MULTI_SELECT field, the use case reads the options of the definitions under the
+// key in the scope and hands them to the store as the groups, in the definitions' order.
+func TestAGroupBySeveralChoicesAsksForTheOptions(t *testing.T) {
+	store, containerStore, uow := queryFixture()
+	fields := newCustomFieldStore()
+	first, second := shared.MustParseID("0192f000-0000-7000-8000-0000000000a1"),
+		shared.MustParseID("0192f000-0000-7000-8000-0000000000a2")
+	fields.stored[first] = domain.CustomFieldDefinition{ID: first, Key: "tags",
+		Kind: domain.CustomFieldMultiSelect, Options: []string{"red", "green"}}
+	fields.stored[second] = domain.CustomFieldDefinition{ID: second, Key: "tags", CollectionID: readCollectionID,
+		Kind: domain.CustomFieldMultiSelect, Options: []string{"blue", "red"}}
+	handler := queryHandler(store, containerStore, uow, &authorizer{})
+	handler.Fields = fields
+	if _, err := handler.invoke(t.Context(), actorFixture(), usecase.Input{
+		"scope_container_id": readCollectionID.String(), "group_by": map[string]any{"field": "custom_fields.tags"},
+	}); err != nil {
+		t.Fatal(err)
+	}
+	group := store.searched[len(store.searched)-1].Spec.GroupBy
+	if !group.Listed() || !slices.Equal(group.Options, []string{"red", "green", "blue"}) {
+		t.Errorf("listed %v, options %v", group.Listed(), group.Options)
 	}
 }

@@ -134,8 +134,9 @@ func Groups(search repository.ItemSearch, probe int) (Statement, error) {
 		return Statement{}, errFieldNotCompilable(groupField)
 	}
 
-	if search.Spec.GroupBy.Paged() {
-		// Its groups come in pages, which this statement has no cursor for (PagedGroups).
+	if search.Spec.GroupBy.Keyed() {
+		// Its groups come in pages, which this statement has no cursor for (PagedGroups), or an
+		// entry stands in several (OptionGroups).
 		return Statement{}, errFieldNotCompilable(groupField)
 	}
 
@@ -318,6 +319,52 @@ func PagedGroups(search repository.ItemSearch, after shared.ID, probe int) (Stat
 	}
 	b.write(` AND (SELECT count(*) FROM k) <= `)
 	b.param(int64(view.MaxGroups))
+	b.groupPage(search, probe)
+	b.write(`) y) c JOIN work_item wi ON wi.tenant_id = current_tenant_id() AND wi.id = c.id`,
+		retentionJoin, `) g ORDER BY group_position, `)
+	b.ordering(search.Spec.Sort, groupPrefix)
+	b.write(`, id`)
+
+	return b.statement()
+}
+
+// OptionGroups compiles a grouping by a MULTI_SELECT field (view.GroupBy.Listed): one group per
+// option, in the definitions' order, each with its first probe rows, and then the entries that hold
+// none of the options - nothing, or only a value an option no longer offers. An entry stands in the
+// group of each option it holds. The options are one bound array, at most view.MaxGroups, so the
+// groups need no page; an option no kept entry holds is an empty page, and so no group. Each row
+// carries its group's option (group_key), null for the entries without.
+func OptionGroups(search repository.ItemSearch, probe int) (Statement, error) {
+	groupField := search.Spec.GroupBy.Field
+	key, custom := view.CustomField(groupField.Name)
+	if !custom || !search.Spec.GroupBy.Listed() {
+		return Statement{}, errFieldNotCompilable(groupField)
+	}
+	options := search.Spec.GroupBy.Options
+	if options == nil {
+		options = []string{}
+	}
+
+	b := newBuilder(search)
+	b.write(`SELECT `, groupedColumns, `, group_position, group_key FROM (SELECT `, itemColumns)
+	b.sortAliases(search.Spec.Sort)
+	b.write(`, c.pos AS group_position, c.g AS group_key FROM (SELECT x.id, k.pos, k.g FROM unnest(`)
+	b.param(options)
+	b.write(`::text[]) WITH ORDINALITY AS k(g, pos) CROSS JOIN LATERAL (SELECT wi.id FROM work_item wi WHERE `)
+	b.predicates(search)
+	b.write(` AND EXISTS (SELECT 1 FROM `, customDefinitionJoin)
+	b.param(key)
+	b.write(`::text AND efv.text = k.g)`)
+	b.groupPage(search, probe)
+	b.write(`) x UNION ALL SELECT y.id, `)
+	b.param(int64(view.MaxGroups + 2))
+	b.write(`::bigint, NULL::text FROM (SELECT wi.id FROM work_item wi WHERE `)
+	b.predicates(search)
+	b.write(` AND NOT EXISTS (SELECT 1 FROM `, customDefinitionJoin)
+	b.param(key)
+	b.write(`::text AND efv.text = ANY(`)
+	b.param(options)
+	b.write(`::text[]))`)
 	b.groupPage(search, probe)
 	b.write(`) y) c JOIN work_item wi ON wi.tenant_id = current_tenant_id() AND wi.id = c.id`,
 		retentionJoin, `) g ORDER BY group_position, `)

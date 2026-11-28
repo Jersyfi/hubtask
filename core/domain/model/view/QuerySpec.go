@@ -106,6 +106,9 @@ type GroupBy struct {
 	// parent or by ancestor: a part follows its parent in another place only into one of them, and
 	// otherwise stands in GroupUnavailable. Nil reads none.
 	Readable []shared.ID
+	// Options are the groups of a grouping by a MULTI_SELECT field (Listed), in the definitions'
+	// order, answered by the use case (Spec.AnswerOptions).
+	Options []string
 }
 
 // GroupUnavailable is the key of the one group of entries whose parent is out of the reader's
@@ -132,6 +135,18 @@ func (g GroupBy) Unavailable() bool {
 	_, ancestor := AncestorField(g.Field.Name)
 	return g.Field.Name == FieldParent || ancestor
 }
+
+// Listed reports whether the groups are a MULTI_SELECT field's options: an entry stands in the
+// group of each option it holds, and the groups need no page (Spec.AnswerOptions).
+func (g GroupBy) Listed() bool {
+	_, custom := CustomField(g.Field.Name)
+	shape := g.Field.Custom
+	return custom && shape.Defined && !shape.Ambiguous && shape.Listed
+}
+
+// Keyed reports whether the statement names each row's group (group_key) rather than the row's own
+// value: the paged groupings and the options of a MULTI_SELECT field.
+func (g GroupBy) Keyed() bool { return g.Paged() || g.Listed() }
 
 // Ancestor is the level a grouping by ancestor groups on, answered by the use case; a key no level
 // has is none, and every entry then stands without an ancestor on it.

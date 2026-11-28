@@ -9,6 +9,7 @@ import (
 
 	"github.com/Jersyfi/hubtask/core/domain/model/shared"
 	"github.com/Jersyfi/hubtask/core/domain/model/view"
+	"github.com/Jersyfi/hubtask/core/domain/model/work"
 )
 
 func parentGrouping(t *testing.T) view.Spec {
@@ -225,5 +226,47 @@ func TestAGroupingByLabelsPagesItsLabelsInTheirOrder(t *testing.T) {
 	}
 	if _, err := Groups(searchOf(t, nil, view.Spec{GroupBy: group}), 51); err == nil {
 		t.Error("the plain grouping compiled a grouping by labels")
+	}
+}
+
+// Grouped by a MULTI_SELECT field (data.md §8.3), the groups are its options, bound as one array in
+// the definitions' order: an entry stands in the group of each option it holds, and the entries
+// holding none of them come last. No page of groups, no head, no unavailable group; no option and
+// no key reaches the text.
+func TestAGroupingBySeveralChoicesReadsAGroupPerOption(t *testing.T) {
+	group, err := view.ParseGroupBy(map[string]any{"field": "custom_fields.tags"}, "/group_by")
+	if err != nil {
+		t.Fatal(err)
+	}
+	spec := shapedSearch(t, nil, view.Spec{GroupBy: group}, map[string]view.CustomShape{
+		"tags": view.ShapeOf([]work.CustomFieldKind{work.CustomFieldMultiSelect}),
+	})
+	spec, err = spec.AnswerOptions([][]string{{"red'; --", "green"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	statement, err := OptionGroups(searchOf(t, nil, spec), 51)
+	if err != nil {
+		t.Fatalf("compilation failed: %v", err)
+	}
+	for _, want := range []string{
+		`FROM unnest($`,
+		`::text[]) WITH ORDINALITY AS k(g, pos) CROSS JOIN LATERAL (SELECT wi.id FROM work_item wi WHERE `,
+		` AND EXISTS (SELECT 1 FROM ` + customDefinitionJoin + `$`,
+		`::text AND efv.text = k.g) ORDER BY `,
+		` AND NOT EXISTS (SELECT 1 FROM ` + customDefinitionJoin + `$`,
+		`::text AND efv.text = ANY($`,
+		`) g ORDER BY group_position, `,
+	} {
+		if !strings.Contains(statement.SQL, want) {
+			t.Errorf("compiled to\n  %s\nand should contain\n  %s", statement.SQL, want)
+		}
+	}
+	if strings.Contains(statement.SQL, "red") || strings.Contains(statement.SQL, "'tags'") ||
+		strings.Contains(statement.SQL, "u.id") {
+		t.Errorf("an option or the key in the text, or an unavailable group:\n  %s", statement.SQL)
+	}
+	if _, err := Groups(searchOf(t, nil, spec), 51); err == nil {
+		t.Error("the plain grouping compiled a grouping by several choices")
 	}
 }

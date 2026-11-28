@@ -4,9 +4,12 @@
 package view
 
 import (
+	"slices"
+	"strconv"
 	"testing"
 
 	"github.com/Jersyfi/hubtask/core/domain/model/shared"
+	"github.com/Jersyfi/hubtask/core/domain/model/work"
 )
 
 // The groupable fields of the levels concept (contract §5, data.md §8.3).
@@ -125,5 +128,55 @@ func TestAGroupingByLabelsHasNoHeadAndNoUnavailableGroup(t *testing.T) {
 		if group.Headed() != want[0] || group.Unavailable() != want[1] {
 			t.Errorf("%s: headed %v, unavailable %v", name, group.Headed(), group.Unavailable())
 		}
+	}
+}
+
+// Grouped by a MULTI_SELECT field, the groups are its definitions' options, each once, in the
+// definitions' order and without pages: one definition holds at most MaxGroups
+// (work.MaxCustomFieldOptions), and a scope whose definitions hold more together is refused.
+func TestAGroupingBySeveralChoicesShowsTheOptions(t *testing.T) {
+	if work.MaxCustomFieldOptions > MaxGroups {
+		t.Fatalf("a definition holds %d options, a page %d groups", work.MaxCustomFieldOptions, MaxGroups)
+	}
+	group, err := ParseGroupBy(map[string]any{"field": "custom_fields.tags"}, "/group_by")
+	if err != nil {
+		t.Fatal(err)
+	}
+	shaped, err := Spec{GroupBy: group}.Shaped(map[string]CustomShape{
+		"tags": ShapeOf([]work.CustomFieldKind{work.CustomFieldMultiSelect}),
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !shaped.GroupBy.Listed() || shaped.GroupBy.Paged() || shaped.GroupBy.Headed() || !shaped.GroupBy.Keyed() {
+		t.Errorf("listed %v, paged %v, headed %v, keyed %v", shaped.GroupBy.Listed(), shaped.GroupBy.Paged(),
+			shaped.GroupBy.Headed(), shaped.GroupBy.Keyed())
+	}
+	answered, err := shaped.AnswerOptions([][]string{{"red", "green"}, {"blue", "red"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := answered.GroupBy.Options; !slices.Equal(got, []string{"red", "green", "blue"}) {
+		t.Errorf("the options are %v", got)
+	}
+
+	many := make([]string, MaxGroups)
+	other := make([]string, 1)
+	for index := range many {
+		many[index] = "o" + strconv.Itoa(index)
+	}
+	other[0] = "one more"
+	_, err = shaped.AnswerOptions([][]string{many, other})
+	if code := shared.AsError(err).DetailCode; code != "query.field_not_groupable" {
+		t.Errorf("more options than a page holds: %q", code)
+	}
+
+	plain, _ := ParseGroupBy(map[string]any{"field": "status"}, "/group_by")
+	if plain.Listed() || plain.Keyed() {
+		t.Error("a grouping by status is listed or keyed")
+	}
+	unchanged, err := Spec{GroupBy: plain}.AnswerOptions([][]string{{"x"}})
+	if err != nil || unchanged.GroupBy.Options != nil {
+		t.Errorf("a grouping by status took options: %v, %v", unchanged.GroupBy.Options, err)
 	}
 }
