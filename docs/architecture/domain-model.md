@@ -977,6 +977,18 @@ take into a status of the column, offers the choice among several, or is refused
 column the initial one, the next empty column the first IN_PROGRESS; the rest stay unmapped with a
 suggestion.
 
+A **drop onto a group** (`view.DropWrite`, `DropItemOnGroup`) is a drop on a board grouped by
+another field than its columns. It writes that field through the entry's own operation: done
+completes or reopens, a person assigns, none unassigns, a label or an option of several choices
+adds the target's and removes the source's in one transaction, `TODAY` sets today in the reader's
+zone, `THIS_WEEK` the week's last working day by the hub's business calendar, else the
+workspace's, `NONE` clears the due date, a choice sets the value, a parent in the collection moves
+the entry under it, one in another collection sets the parent in another place, none clears the
+parent, and a type sets the entry's type. A drop on the group it came from writes nothing.
+`OVERDUE`, `LATER`, `UNAVAILABLE`, `THIS_WEEK` once the week's last working day is today or past,
+and a field no drop writes - `level`, `ancestor.<key>`, `status`, `bucket_id` among them - are
+refused (`board.drop_not_writable`), audited as `item.group_drop` naming the field alone (rule 10).
+
 **The Workflows module and the levels.** L0 and L1 are the base product's: completing, reopening
 and a column written by `PATCH /items/{id}` (`UpdateWorkItem`, no module) work with the module off,
 the coupling above included; the drop, the steps read and the step are the module's and are refused
@@ -1003,10 +1015,18 @@ Switching levels always previews:
   status per column - the first column's initial (to do), the done column's done, the rest in
   progress, every step free -, run for the collection's tasks, each column showing its own status,
   every entry taking its column's status; one transaction, a dry run as the preview.
-* **List ↔ board** (`SwitchBoard`, L0 ↔ L1): *Als Board anzeigen* creates an open and a done column
-  in the acting person's language, else the workspace's, completed entries in the done one; back
-  to a list soft-deletes the columns, the done column last, and keeps completion. Both are refused while a workflow runs for
-  tasks (`board.workflow_runs`) and where the tasks already stand so (`board.level_unchanged`).
+* **Columns on and off** (`AddColumns`, `RemoveColumns`, L0 ↔ L1): the columns are the list's
+  structure, not a view, so the collection's views and saved views stay as they are. Adding
+  creates an open and a done column in the acting person's language, else the workspace's, and
+  places the entries of the board's level by completion, the completed ones in the done column. Up
+  to `limits.max_relevel_sync` entries it places them in the request; above it the columns are
+  made in the request, the `structure.board_placement` job places the entries and the write
+  answers `202` with the job, and until it ends the board shows them in *Ohne Spalte*. Removing
+  soft-deletes the columns, the done column last, and keeps completion and status. Both are
+  refused while a workflow runs for tasks (`board.workflow_runs`), adding where the collection has
+  columns (`board.columns_exist`), removing where it has none (`board.no_columns`). `SwitchBoard`
+  is deprecated: it does the one or the other and is refused where the tasks already stand so
+  (`board.level_unchanged`).
 
 A **template** says the same two things apart. A type's `workflow` flag says a workflow *runs* for
 it, and then the hub's scheme must name one; a workflow the template brings without a scheme is
@@ -1603,7 +1623,7 @@ choice is not the obvious one:
 | Media | The upload is three steps — ask where, put the bytes there, confirm — because the server does not carry the bytes ([arc42.md](./arc42.md) §8.4); only the confirmation makes the object usable (§3.5) |
 | Scheduling | `SetRecurrence` sets and changes a series in one `PUT`; the audit entry and the history verb say which happened. `GetRecurrence` reads it back |
 | Templates | Defining, changing and deleting ask for `STRUCTURE` at the template's scope; instantiating only for `WRITE_ITEMS` in the target collection |
-| Views & query | `QueryItems` is the query DSL. A saved query is validated against the query catalogue when written, and a shared view always runs under the **reader's** authorisation, never its owner's |
+| Views & query | `QueryItems` is the query DSL. A saved query is validated against the query catalogue when written, and a shared view always runs under the **reader's** authorisation, never its owner's. What a query answers beyond its rows is counted for the reader too: a parent in another place matches `parent` and heads a group only where the reader reads it, else its parts stand in `UNAVAILABLE`; a group's head and its progress, `expand=progress` and `rollup` count only the entries the reader may read; `with_ancestors` answers no ancestor out of the reader's sight. `DropItemOnGroup` asks for `READ` on the entry, and the operation it hands the write to asks its own permission. `AddColumns` and `RemoveColumns` ask for `STRUCTURE` where the collection is, as the deprecated `SwitchBoard` does |
 | Jumble | Submitting, converting and dismissing ask for `WRITE_ITEMS` at the tenant, reading for `READ` — an entry sits in no collection yet; the converted item goes through `CreateWorkItem`, which checks the destination. Rotating the intake address asks for `AUTOMATION`; the address is shown once. `SuggestFromJumbleEntry` asks for `WRITE_ITEMS` (it spends budget and sends content out) and is refused before queueing without provider or consent. `GetJumbleEntry` reads one entry under `READ`; `ListJumbleDestinations` asks what converting asks and answers the collections the caller may create in. Proposals prepared on arrival are no use case anybody calls: the workspace's switch (`SetAiArrivalProposals`, the AI configuration's `STRUCTURE`) has a subscriber of `jumble.entry.received` queue one job per arrival, which asks as the system for the workspace ([ai-first.md](./ai-first.md) §2) |
 | Lifecycle | Writing a retention rule asks for `DELETE_CONTAINER` (a standing instruction to destroy work), as does placing a legal hold, which overrides retention, an emptied trash and an erasure ([data-protection.md](./data-protection.md) §4.1); reading and previewing either asks for `STRUCTURE`. `:retain` is a write on the entry, narrowed like any other |
 | Privacy & compliance | Data subject requests: [data-protection.md](./data-protection.md) §4 (an `INSTALLATION` case is the one operation that legitimately crosses the tenant boundary). `ExtendDataSubjectRequest` asks for `MANAGE_MEMBERS`, and `admin:tenants` for an `INSTALLATION` case; it is not destructive, so an agent extends without `agent:destructive`, which the update - it can start an erasure - demands. `PreviewErasure` reads what the legal holds in force would keep of an erasure under the list's right (`MANAGE_MEMBERS`, `privacy:read`), and `admin:tenants` for an `INSTALLATION` case; it never carries a hold's reason. `RestrictProcessing` asks for `MANAGE_MEMBERS`; Lifting a restriction is refused while a legal hold keeps the account from an erasure. `WithdrawConsent` is self-service for one's own consent, `MANAGE_MEMBERS` for somebody else's |
