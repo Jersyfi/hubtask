@@ -69,19 +69,20 @@ Never two full verification runs at once; nothing runs beside `make gate-selftes
 | S14 Presentation | open | | |
 
 **Next step (S3):** P5's next row of the [S3 record](#s3-server-products-and-options): the Wiki's
-*Drafts and verification* as choice 248 proposes (premises 92, 93), then *Sharing outside* as a
-flag built on choice 234's pattern (the public read `PublicLink.go` asking the option) and *Help
-articles* needing `SERVICE_DESK`, each with its operations through the
-gate, the contract's sentences, its name in both locales, its row in `optionRows` and in
+*Help articles* (`module.knowledge.help_articles`, needing `SERVICE_DESK`): its six operations
+(`PublishPageToPortal`, `UnpublishPageFromPortal`, `SuggestArticles`, `ReadArticle`,
+`RateArticle`, `ListPortalKnowledge`) through the gate, each judged at the service's hub by its
+`collection_id`, the contract's sentences, its name in both locales, its row in `optionRows` and in
 `catalogueRows` (dropping its `joins`), and its reach statement with its cross-tenant test, failing
-first; then Approvals under Workflows with `TakeStep` failing closed. The roadmap's bars through
+first; then Approvals under Workflows with `TakeStep` and the designer's step approval failing
+closed; then the other moves of application §3.4-§3.5. The roadmap's bars through
 `Steward.Schedules` (choice 241) wait for the Planning rows' owner reading. *Sessions* and *Every
 act approved* move with P6. An option marked *collection* joins without its mark until P8 (choice
 195), and the gate's rule for such an option on an operation above a collection waits for the
 owner (choice 196). `ModuleState.bundle` goes with P7. Open for the owner from S2: choice 170,
 with the choices the S2 record names for the owner or the reviewer; from S3, choices 196, 211
 (built, open to overrule), 213 (built, open to overrule), 225 (built, open to overrule, with
-choice 239's question) and 230.
+choice 239's question), 230 and 251 (built as the table states, open to overrule).
 
 ## Stage records
 
@@ -760,7 +761,8 @@ gate-integration` (423.5 s) and `make gate-data` green on `5da720923`.
 `2514cf4fd`, `ca3fee4b0`, `daef7a8ea`, `29d4da2ab`, `2fc3581d5`, `46612c1d3`, `30dfd5a4c`,
 `b7313c975`, `d81f8d8fb`, `bc801968f`, `f4a0cdf84`, `7eef707e6`, `5fcc5f452`, `5029af1f2`,
 `28c6fcf8d`, `45d029a2d`, `4553e0a95`, `f2a674875`, `0fe80395c`, `85e100ef7`, `de230e2bf`,
-`a468af356`, `1a6f43600`, `12b57e792`; the notes commits
+`a468af356`, `1a6f43600`, `12b57e792`, `4eff1aac4`, `56c71486f`, `216d842df`, `099a9c2b5`;
+the notes commits
 `75ca0fed0`, `a6f3d16be`, `61f6eb0de`, `f337cc5e1`, `f684a843d` and this record's
 
 **The cut** (inside out, as S2's; each package runs `make check`, and `make generate` with an empty
@@ -935,6 +937,21 @@ the Wiki's *Comments* (the four page comment operations at the page's hub, `comm
 object map for the Wiki's operations; its name in both locales, its row in `optionRows`, failing
 first; `CountPageCommentsReach` with its cross-tenant test, failing first).
 
+Then (choices 249-254, premises 94-97): the Wiki's *Drafts and verification* as choice 248 proposed:
+the hub's own flag (`Option.HubAlone`, `setting.HubFlag`, which `knowledge.DraftsDefinition` now
+is; `TestDraftsStayTheHubsOwnSwitch`, failing first), so a hub that stored true keeps its drafts;
+`PublishPage`, `DiscardPageDraft` and `VerifyPage` through the gate at the page's hub; the review
+reminder asking the option as the system
+(`TestAReviewIsToldOnlyWhereItsHubUsesDraftsAndVerification`, failing first); `setModuleOption`
+leaving it at a hub only once no draft waits (`TestDraftsLeaveAHubOnlyOnceNoDraftWaits`, failing
+first); its name in both locales, its row in `optionRows` (failing first) and `CountDraftsReach`
+with its cross-tenant test (failing first). Then *Sharing outside*:
+`knowledge.PublicLinksDefinition` is `setting.PublicFlag`, the option gates `CreatePagePublicLink`
+and `DeletePagePublicLink` at the page's hub, the public read asks it at the page's hub
+(`TestAPublicLinkOpensThePageAloneWhileTheWorkspaceAllowsIt`, failing first), its name in both
+locales, its row in `optionRows` (failing first) and `CountPublicLinksReach` with its cross-tenant
+test (failing first).
+
 **Not done:** P2's catalogue rows of application §3.1 (with P4, choice 172), Posts' need (P5,
 choice 177); of P3 `ModuleState.bundle` (P7), `collection_options_test.go` and the *collection*
 marks (with P8's section, choice 195), the preview's hubs and collections reached (S9, choice 190)
@@ -943,9 +960,10 @@ and each option's own statement in `CountOptionReach` (with its row, P4); the pl
 (P10); the hub level of `knowledge.public_links` (with its row, choice 215); a handed-in week
 once Timesheets leaves use (choice 230); the roadmap's bars through the bare `Steward.Schedules`
 (choice 241); the replica's and the search's reads of Assets' and
-Time's records (premise 80, with P9); of P5 the Wiki's options *Drafts and verification* (premises 92, 93,
-choice 248), *Sharing outside* and *Help articles*, Approvals under Workflows and the other moves;
-P6-P11.
+Time's records (premise 80, with P9); of P5 the Wiki's *Help articles*, Approvals under Workflows
+and the other moves (dashboards under Insight, Posts without Knowledge, business calendars without
+the desk, the three exports without a module); the reads premise 96 names; a hub's own screen for
+*Sharing outside* (S9, choice 253); P6-P11.
 
 **Measured:** nothing yet.
 
@@ -1019,6 +1037,13 @@ generate` on `12b57e792`; `TestAFlatListOfPagesLeavesTheWikisOut` and
 `CountPageCommentsReach`'s test green alone, the latter red without its statement; `make
 gate-integration` green on `12b57e792` (`test/integration` 436.4 s). Not run: `make verify`,
 `make gate-data`, the e2e suites, `TestAFlatListOfPagesLeavesTheWikisOut` red without `flat`.
+After *Drafts and verification* and *Sharing outside*: `make check` green on the exact tree of each
+of `4eff1aac4`, `56c71486f`, `216d842df` and `099a9c2b5`; `make generate` and `make api-client`
+leave `git status --short` empty on `4eff1aac4` and `216d842df`, `make generate` on each reach
+commit; every new test red before its change (the domain and review tests first red by a missing
+field, then red by behaviour once the field stood), each new `CountOptionReach` test red without
+its statement, green alone with it; `make gate-integration` green on `099a9c2b5`
+(`test/integration` 440.2 s). Not run: `make verify`, `make gate-data`, the e2e suites.
 
 ## Premises
 
@@ -1385,6 +1410,21 @@ Premises of the concept or specification the code proved false, and how the buil
     before this release is in force").
 93. *A hub switches drafts on by `SetSpaceDrafts`*: gated by the drafts flag itself, it could
     never be switched on.
+94. *Verification needs no drafts today* (`VerifyPage.Execute`, `PageReviewElapsed`, UC-DOC-12):
+    a page is verified and its owner reminded in any hub, so the table's *Drafts and
+    verification*, which a hub storing nothing resolves out of use, takes verification and its
+    reminders from every hub that verifies pages without drafts (choice 251).
+95. *`setModuleOption` would pass by `SetSpaceDrafts`' wait*: with `knowledge.drafts` in the
+    catalogue, a hub's `OFF` through the option write left the drafts waiting unseen, which
+    `SetSpaceDrafts` refuses (`pages.drafts_pending`); closed by choice 249.
+96. *Reads beyond the two rows' operations*: `ReadPage` answers a page's `verified_until` and
+    `due_for_review` (`Space.go:353-355`) whatever Drafts and verification; `ReadPageAccess`
+    answers the workspace's switch of public links alone (`Access.go:320`), not a hub's narrowing;
+    a public page's mention names another page's title where that page has a link, whatever that
+    page's hub keeps of Sharing outside. Not narrowed here.
+97. *The concept gives the drafts flag levels above the hub* (concept §7.5, the flags' levels):
+    `knowledge.drafts` gains the installation, the plan and the workspace there, while
+    choice 248 keeps it the hub's alone, so no level above can lock drafts on or off yet.
 
 **Stage S0:**
 
@@ -2720,6 +2760,35 @@ Premises of the concept or specification the code proved false, and how the buil
      in force; `ReadSpaceDrafts` and `SetSpaceDrafts` carry no option, as choice 213 does for a
      policy; `PublishPage`, `DiscardPageDraft` and `VerifyPage` carry it, and the review reminders
      ask it through `OptionsInUse` when their timer fires.
+249. *A hub leaves Drafts and verification only once no draft waits* (premise 95):
+     `Modules.Drafts` (the port `PendingDrafts`, served by the page draft repository) counts the
+     drafts as `SetSpaceDrafts` does, published pages' alone; `OFF` or `INHERIT` at a hub with any
+     waiting is refused `pages.drafts_pending`, and without the port `pages.drafts_unavailable`.
+250. *Drafts and verification, built as choice 248*: `Option.HubAlone` makes a flag option's entry
+     `setting.HubFlag` (the hub alone, `MayReplace`, false by default); the workspace never stores
+     it (`setting.Check` refuses the level). A review falling due tells its owner only where the
+     page's hub uses the option, asked as the system; a leg not yet due is armed again whatever
+     the option, and without the port nobody is told. An agent never switches it through
+     `setModuleOption`, as every flag option (choice 216). Its name is the setting's,
+     `app.instance.setting.knowledge.drafts`, now "Drafts and verification".
+251. *For the owner: verification in a hub without drafts* (premise 94). Built as application §3.1
+     states: out of use, `VerifyPage` is refused `module.option_off` and no reminder is sent; a
+     page keeps its date and owner, nothing is deleted. Proposal: verification becomes the Wiki's
+     core (a page known to be right is document control, not publishing), so no hub loses it, and
+     the option is *Drafts* alone.
+252. *What Drafts and verification's reach counts* (`CountDraftsReach`): `drafts`, those waiting
+     on pages outside the trash, a page never published among them, and `verified`, the pages
+     outside the trash with a verification.
+253. *Sharing outside is `setting.PublicFlag`* (choice 215): the hub joins its levels, so a value
+     stored above stays in force and a hub may only narrow it; the two link operations are judged
+     at the page's hub, the policy's read and write carry no `Option` (choice 213), and the public
+     read asks it as the link's maker at the page's hub, any refusal answering
+     `pages.link_not_found` (T-21). `PublicLinking.Modules` becomes `OptionsInUse`. Its name is the
+     setting's, `app.instance.setting.knowledge.public_links`, now "Sharing outside". The hub's
+     pages screen (`PLACE.knowledge`) draws drafts alone, so the flag at a hub has no screen until
+     S9.
+254. *What Sharing outside's reach counts* (`CountPublicLinksReach`): `links`, the public links of
+     pages outside the trash.
 
 ## Reviews
 
