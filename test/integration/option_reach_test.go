@@ -1287,3 +1287,62 @@ func TestCountOptionReachCountsOnlyTheCallersOwnRoadmapLinks(t *testing.T) {
 		t.Errorf("another workspace, naming A's hub, counts %v, want its own alone", got)
 	}
 }
+
+// CountOptionReach for the Wiki's Translations (UC-WRK-50 check 8), with its cross-tenant negative
+// test (gate SG-3): the language variants outside the trash, at a hub those of its pages; B's
+// never A's.
+func TestCountOptionReachCountsOnlyTheCallersOwnLanguageVariants(t *testing.T) {
+	ctx := context.Background()
+	seedContainerTenants(ctx, t)
+	tenant, author := seedOwnTenant(ctx, t)
+	admin := adminPool(ctx, t)
+
+	hub, _ := hubWithCollection(ctx, t, tenant, author)
+	other, _ := hubWithCollection(ctx, t, tenant, author)
+	foreign, stranger := seedOwnTenant(ctx, t)
+	theirs, _ := hubWithCollection(ctx, t, foreign, stranger)
+	page := func(of, at, by, source shared.ID, trashed bool) shared.ID {
+		t.Helper()
+		id := freshID(t)
+		var deleted, from, tag any
+		if trashed {
+			deleted = time.Now()
+		}
+		if !source.IsZero() {
+			from, tag = source.String(), id.String()[30:]
+		}
+		if _, err := admin.Exec(ctx, `INSERT INTO page (id, tenant_id, hub_id, title, order_key, created_by, created_at,
+			updated_by, updated_at, deleted_at, language_source_id, language_variant)
+			VALUES ($1, $2, $3, 'P', $8, $4, now(), $4, now(), $5, $6, $7)`,
+			id.String(), of.String(), at.String(), by.String(), deleted, from, tag, id.String()); err != nil {
+			t.Fatalf("writing a page: %v", err)
+		}
+		return id
+	}
+	source := page(tenant, hub, author, "", false)
+	page(tenant, hub, author, source, false)
+	page(tenant, hub, author, source, true)
+	page(tenant, other, author, page(tenant, other, author, "", false), false)
+	page(foreign, theirs, stranger, page(foreign, theirs, stranger, "", false), false)
+
+	count := func(tenant, hub shared.ID) map[string]int {
+		var counts map[string]int
+		if err := read(ctx, t, tenant, func(ctx context.Context) error {
+			var err error
+			counts, err = postgres.OptionReachRepository{}.CountOptionReach(ctx, module.Translations, hub, "")
+			return err
+		}); err != nil {
+			t.Fatalf("counting what translations hold: %v", err)
+		}
+		return counts
+	}
+	if got, want := count(tenant, ""), map[string]int{"variants": 2}; !maps.Equal(got, want) {
+		t.Errorf("the workspace counts %v, want %v", got, want)
+	}
+	if got, want := count(tenant, hub), map[string]int{"variants": 1}; !maps.Equal(got, want) {
+		t.Errorf("the hub counts %v, want %v", got, want)
+	}
+	if got, want := count(foreign, hub), map[string]int{"variants": 0}; !maps.Equal(got, want) {
+		t.Errorf("another workspace, naming A's hub, counts %v, want nothing", got)
+	}
+}

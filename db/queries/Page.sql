@@ -574,3 +574,10 @@ FROM page
 WHERE tenant_id = current_tenant_id() AND deleted_at IS NULL
   AND verified_until > sqlc.arg('now') AND id > sqlc.arg('after_id')::uuid
 ORDER BY id LIMIT sqlc.arg('max_rows');
+
+-- name: CountTranslationsReach :one
+-- What leaving the Wiki's Translations out hides at the workspace, or at one hub: the language
+-- variants outside the trash, at a hub those of its pages.
+SELECT count(*)::int AS variants FROM page p
+WHERE p.tenant_id = current_tenant_id() AND p.language_source_id IS NOT NULL AND p.deleted_at IS NULL
+  AND (sqlc.narg('hub_id')::uuid IS NULL OR p.hub_id = sqlc.narg('hub_id')::uuid);

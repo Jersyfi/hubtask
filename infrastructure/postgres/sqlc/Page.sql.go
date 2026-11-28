@@ -142,6 +142,21 @@ func (q *Queries) CountPendingPageDrafts(ctx context.Context, hubID pgtype.UUID)
 	return column_1, err
 }
 
+const countTranslationsReach = `-- name: CountTranslationsReach :one
+SELECT count(*)::int AS variants FROM page p
+WHERE p.tenant_id = current_tenant_id() AND p.language_source_id IS NOT NULL AND p.deleted_at IS NULL
+  AND ($1::uuid IS NULL OR p.hub_id = $1::uuid)
+`
+
+// What leaving the Wiki's Translations out hides at the workspace, or at one hub: the language
+// variants outside the trash, at a hub those of its pages.
+func (q *Queries) CountTranslationsReach(ctx context.Context, hubID pgtype.UUID) (int32, error) {
+	row := q.db.QueryRow(ctx, countTranslationsReach, hubID)
+	var variants int32
+	err := row.Scan(&variants)
+	return variants, err
+}
+
 const deletePageDraft = `-- name: DeletePageDraft :execrows
 DELETE FROM page_draft WHERE tenant_id = current_tenant_id() AND page_id = $1
 `
