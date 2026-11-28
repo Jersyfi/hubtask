@@ -6335,6 +6335,7 @@
   "app.products.assets.discovery": "Erkennung",
   "app.products.assets.attestation": "Bestätigung",
   "app.products.assets.register": "Geräte- und Lizenzverzeichnis",
+  "app.products.assets.software": "Software",
   "app.products.service_desk.satisfaction": "Zufriedenheit",
   "app.modules.name_insight": "Einblicke",
   "app.modules.hint_insight": "Dashboards, Zusammenfassungen und Kennzahlen über gespeicherte Ansichten.",

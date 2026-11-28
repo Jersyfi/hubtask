@@ -11048,7 +11048,7 @@
         "x-hubtask-rest": "generated",
         "x-hubtask-cli": "cmdb alias ls",
         "summary": "The workspace's software aliases",
-        "description": "Needs READ on the workspace.",
+        "description": "Needs READ on the workspace. Needs Assets' option *Software* allowed at the workspace (`module.option_off`).\n",
         "responses": {
           "200": {
             "description": "The aliases",
@@ -11073,7 +11073,7 @@
         "x-hubtask-rest": "generated",
         "x-hubtask-cli": "cmdb alias define",
         "summary": "Count what installations report as one product",
-        "description": "A product - and a publisher, or any when empty - as reported, folded, and the publisher and product it is counted as; the alias of the same match is changed. Needs STRUCTURE on the workspace.\n",
+        "description": "A product - and a publisher, or any when empty - as reported, folded, and the publisher and product it is counted as; the alias of the same match is changed. Needs STRUCTURE on the workspace. Needs Assets' option *Software* allowed at the workspace (`module.option_off`).\n",
         "parameters": [
           {
             "$ref": "#/components/parameters/IfMatch"
@@ -11126,7 +11126,7 @@
         "x-hubtask-rest": "generated",
         "x-hubtask-cli": "cmdb alias rm",
         "summary": "Remove a software alias",
-        "description": "What it matched is counted by its own folded names again. Needs STRUCTURE on the workspace.",
+        "description": "What it matched is counted by its own folded names again. Needs STRUCTURE on the workspace. Needs Assets' option *Software* allowed at the workspace (`module.option_off`).\n",
         "responses": {
           "200": {
             "description": "The alias removed",
@@ -11164,7 +11164,7 @@
         "x-hubtask-rest": "generated",
         "x-hubtask-cli": "cmdb software",
         "summary": "A hub's software, normalised",
-        "description": "Its software objects grouped by the product an alias names or by their folded names, with their versions and installations. Needs READ on the hub.\n",
+        "description": "Its software objects grouped by the product an alias names or by their folded names, with their versions and installations. Needs READ on the hub. Needs Assets' option *Software* in use at the hub (`module.option_off`).\n",
         "responses": {
           "200": {
             "description": "The products",

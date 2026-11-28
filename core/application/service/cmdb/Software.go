@@ -9,6 +9,7 @@ import (
 	appshared "github.com/Jersyfi/hubtask/core/application/shared"
 	"github.com/Jersyfi/hubtask/core/application/usecase"
 	domain "github.com/Jersyfi/hubtask/core/domain/model/cmdb"
+	"github.com/Jersyfi/hubtask/core/domain/model/module"
 	"github.com/Jersyfi/hubtask/core/domain/model/shared"
 	"github.com/Jersyfi/hubtask/core/domain/service"
 	"github.com/Jersyfi/hubtask/core/port/audit"
@@ -45,6 +46,7 @@ type ListSoftwareAliases struct{ Inventory Inventory }
 func (h ListSoftwareAliases) Descriptor() usecase.Descriptor {
 	return descriptor(usecase.Descriptor{
 		Name:              ListSoftwareAliasesName,
+		Option:            module.Software,
 		JudgedAtWorkspace: "the workspace's asset vocabulary.", Permission: service.PermissionRead,
 		Summary: "Lists the workspace's software aliases: what installations report - a publisher and a product, " +
 			"folded - and the publisher and product it is counted as.",
@@ -75,6 +77,7 @@ type DefineSoftwareAlias struct{ Inventory Inventory }
 func (h DefineSoftwareAlias) Descriptor() usecase.Descriptor {
 	return descriptor(usecase.Descriptor{
 		Name:              DefineSoftwareAliasName,
+		Option:            module.Software,
 		JudgedAtWorkspace: "the workspace's asset vocabulary.", Permission: service.PermissionStructure,
 		Summary: "Defines a software alias, or changes the one of the same match: a product - and a publisher, or " +
 			"any when empty - as installations report it, folded (lower case, without a version, an architecture " +
@@ -140,6 +143,7 @@ type RemoveSoftwareAlias struct{ Inventory Inventory }
 func (h RemoveSoftwareAlias) Descriptor() usecase.Descriptor {
 	return descriptor(usecase.Descriptor{
 		Name:              RemoveSoftwareAliasName,
+		Option:            module.Software,
 		JudgedAtWorkspace: "the workspace's asset vocabulary.", Permission: service.PermissionStructure,
 		Summary:     "Removes a software alias; what it matched is counted by its own folded names again. No object changes.",
 		SideEffects: "Removes the alias and writes an audit entry.", TokenScope: configWrite,
@@ -175,6 +179,7 @@ type ListSoftwareProducts struct{ Inventory Inventory }
 func (h ListSoftwareProducts) Descriptor() usecase.Descriptor {
 	return descriptor(usecase.Descriptor{
 		Name: ListSoftwareProductsName, Permission: service.PermissionRead,
+		Option: module.Software,
 		Summary: "Answers a hub's software objects grouped by product: the publisher and product an alias names, or the " +
 			"folded names otherwise, each with its versions - how many objects and how many installations (hosts it is " +
 			"installed on) each - and whether an alias named it.",

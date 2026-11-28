@@ -4740,6 +4740,7 @@
   "app.products.assets.discovery": "Discovery",
   "app.products.assets.attestation": "Attestation",
   "app.products.assets.register": "Device and licence register",
+  "app.products.assets.software": "Software",
   "app.products.service_desk.satisfaction": "Satisfaction",
   "app.modules.name_insight": "Insight",
   "app.modules.hint_insight": "Dashboards, digests and figures over saved views.",

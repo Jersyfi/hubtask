@@ -109,6 +109,9 @@ var Attestation = OptionRef{Module: Assets, Option: "attestation"}
 // their disposal (UC-AST-12).
 var Register = OptionRef{Module: Assets, Option: "register"}
 
+// Software lets a hub count its installed software by product, under the workspace's aliases.
+var Software = OptionRef{Module: Assets, Option: "software"}
+
 // options is the catalogue of options, per module in Keys' order.
 var options = []Option{
 	{Module: Workflows, Key: TypesForms.Option, Standard: true},
@@ -126,6 +129,7 @@ var options = []Option{
 	{Module: Assets, Key: Discovery.Option},
 	{Module: Assets, Key: Attestation.Option},
 	{Module: Assets, Key: Register.Option},
+	{Module: Assets, Key: Software.Option},
 }
 
 // Options is every option of the catalogue.

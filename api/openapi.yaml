@@ -6370,7 +6370,9 @@ paths:
       x-hubtask-rest: generated
       x-hubtask-cli: "cmdb alias ls"
       summary: The workspace's software aliases
-      description: Needs READ on the workspace.
+      description: >
+        Needs READ on the workspace. Needs Assets' option *Software* allowed at the workspace
+        (`module.option_off`).
       responses:
         "200":
           description: The aliases
@@ -6388,7 +6390,7 @@ paths:
       description: >
         A product - and a publisher, or any when empty - as reported, folded, and the publisher and
         product it is counted as; the alias of the same match is changed. Needs STRUCTURE on the
-        workspace.
+        workspace. Needs Assets' option *Software* allowed at the workspace (`module.option_off`).
       parameters:
         - $ref: "#/components/parameters/IfMatch"
       requestBody:
@@ -6416,7 +6418,9 @@ paths:
       x-hubtask-rest: generated
       x-hubtask-cli: "cmdb alias rm"
       summary: Remove a software alias
-      description: What it matched is counted by its own folded names again. Needs STRUCTURE on the workspace.
+      description: >
+        What it matched is counted by its own folded names again. Needs STRUCTURE on the workspace.
+        Needs Assets' option *Software* allowed at the workspace (`module.option_off`).
       responses:
         "200":
           description: The alias removed
@@ -6439,7 +6443,8 @@ paths:
       summary: A hub's software, normalised
       description: >
         Its software objects grouped by the product an alias names or by their folded names, with their
-        versions and installations. Needs READ on the hub.
+        versions and installations. Needs READ on the hub. Needs Assets' option *Software* in use at
+        the hub (`module.option_off`).
       responses:
         "200":
           description: The products

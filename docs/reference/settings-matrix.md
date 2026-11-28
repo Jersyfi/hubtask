@@ -275,6 +275,10 @@ one workspace, by person and place.
 | `module.assets.register` | PLAN | `admin:instance` | the installation's operators |
 | `module.assets.register` | WORKSPACE | `STRUCTURE` | OWNER, ADMIN |
 | `module.assets.register` | HUB | `STRUCTURE` | OWNER, ADMIN |
+| `module.assets.software` | INSTANCE | `admin:instance` | the installation's operators |
+| `module.assets.software` | PLAN | `admin:instance` | the installation's operators |
+| `module.assets.software` | WORKSPACE | `STRUCTURE` | OWNER, ADMIN |
+| `module.assets.software` | HUB | `STRUCTURE` | OWNER, ADMIN |
 | `config.agent_apply` | INSTANCE | `admin:instance` | the installation's operators |
 | `config.agent_apply` | PLAN | `admin:instance` | the installation's operators |
 | `config.agent_apply` | WORKSPACE | `STRUCTURE` | OWNER, ADMIN |

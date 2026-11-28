@@ -40896,7 +40896,7 @@ type ClientInterface interface {
 
 	// ListSoftwareProducts A hub's software, normalised
 	//
-	// Its software objects grouped by the product an alias names or by their folded names, with their versions and installations. Needs READ on the hub.
+	// Its software objects grouped by the product an alias names or by their folded names, with their versions and installations. Needs READ on the hub. Needs Assets' option *Software* in use at the hub (`module.option_off`).
 	//
 	// Corresponds with GET /hubs/{hubId}/software (the `ListSoftwareProducts` operationId).
 	ListSoftwareProducts(ctx context.Context, hubId openapi_types.UUID, reqEditors ...RequestEditorFn) (*http.Response, error)
@@ -45495,14 +45495,14 @@ type ClientInterface interface {
 
 	// ListSoftwareAliases The workspace's software aliases
 	//
-	// Needs READ on the workspace.
+	// Needs READ on the workspace. Needs Assets' option *Software* allowed at the workspace (`module.option_off`).
 	//
 	// Corresponds with GET /software-aliases (the `ListSoftwareAliases` operationId).
 	ListSoftwareAliases(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// DefineSoftwareAliasWithBody Count what installations report as one product
 	//
-	// A product - and a publisher, or any when empty - as reported, folded, and the publisher and product it is counted as; the alias of the same match is changed. Needs STRUCTURE on the workspace.
+	// A product - and a publisher, or any when empty - as reported, folded, and the publisher and product it is counted as; the alias of the same match is changed. Needs STRUCTURE on the workspace. Needs Assets' option *Software* allowed at the workspace (`module.option_off`).
 	//
 	// Takes any type of body and a specified content type.
 	//
@@ -45511,7 +45511,7 @@ type ClientInterface interface {
 
 	// DefineSoftwareAlias Count what installations report as one product
 	//
-	// A product - and a publisher, or any when empty - as reported, folded, and the publisher and product it is counted as; the alias of the same match is changed. Needs STRUCTURE on the workspace.
+	// A product - and a publisher, or any when empty - as reported, folded, and the publisher and product it is counted as; the alias of the same match is changed. Needs STRUCTURE on the workspace. Needs Assets' option *Software* allowed at the workspace (`module.option_off`).
 	//
 	// Takes a body of the `application/json` content type.
 	//
@@ -45520,7 +45520,7 @@ type ClientInterface interface {
 
 	// RemoveSoftwareAlias Remove a software alias
 	//
-	// What it matched is counted by its own folded names again. Needs STRUCTURE on the workspace.
+	// What it matched is counted by its own folded names again. Needs STRUCTURE on the workspace. Needs Assets' option *Software* allowed at the workspace (`module.option_off`).
 	//
 	// Corresponds with DELETE /software-aliases/{aliasId} (the `RemoveSoftwareAlias` operationId).
 	RemoveSoftwareAlias(ctx context.Context, aliasId openapi_types.UUID, reqEditors ...RequestEditorFn) (*http.Response, error)
@@ -59598,7 +59598,7 @@ func (c *Client) ReadServiceMap(ctx context.Context, hubId openapi_types.UUID, p
 
 // ListSoftwareProducts A hub's software, normalised
 //
-// Its software objects grouped by the product an alias names or by their folded names, with their versions and installations. Needs READ on the hub.
+// Its software objects grouped by the product an alias names or by their folded names, with their versions and installations. Needs READ on the hub. Needs Assets' option *Software* in use at the hub (`module.option_off`).
 //
 // Corresponds with GET /hubs/{hubId}/software (the `ListSoftwareProducts` operationId).
 func (c *Client) ListSoftwareProducts(ctx context.Context, hubId openapi_types.UUID, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -69456,7 +69456,7 @@ func (c *Client) ReportSla(ctx context.Context, params *ReportSlaParams, reqEdit
 
 // ListSoftwareAliases The workspace's software aliases
 //
-// Needs READ on the workspace.
+// Needs READ on the workspace. Needs Assets' option *Software* allowed at the workspace (`module.option_off`).
 //
 // Corresponds with GET /software-aliases (the `ListSoftwareAliases` operationId).
 func (c *Client) ListSoftwareAliases(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -69473,7 +69473,7 @@ func (c *Client) ListSoftwareAliases(ctx context.Context, reqEditors ...RequestE
 
 // DefineSoftwareAliasWithBody Count what installations report as one product
 //
-// A product - and a publisher, or any when empty - as reported, folded, and the publisher and product it is counted as; the alias of the same match is changed. Needs STRUCTURE on the workspace.
+// A product - and a publisher, or any when empty - as reported, folded, and the publisher and product it is counted as; the alias of the same match is changed. Needs STRUCTURE on the workspace. Needs Assets' option *Software* allowed at the workspace (`module.option_off`).
 //
 // Takes any type of body and a specified content type.
 //
@@ -69492,7 +69492,7 @@ func (c *Client) DefineSoftwareAliasWithBody(ctx context.Context, params *Define
 
 // DefineSoftwareAlias Count what installations report as one product
 //
-// A product - and a publisher, or any when empty - as reported, folded, and the publisher and product it is counted as; the alias of the same match is changed. Needs STRUCTURE on the workspace.
+// A product - and a publisher, or any when empty - as reported, folded, and the publisher and product it is counted as; the alias of the same match is changed. Needs STRUCTURE on the workspace. Needs Assets' option *Software* allowed at the workspace (`module.option_off`).
 //
 // Takes a body of the `application/json` content type.
 //
@@ -69511,7 +69511,7 @@ func (c *Client) DefineSoftwareAlias(ctx context.Context, params *DefineSoftware
 
 // RemoveSoftwareAlias Remove a software alias
 //
-// What it matched is counted by its own folded names again. Needs STRUCTURE on the workspace.
+// What it matched is counted by its own folded names again. Needs STRUCTURE on the workspace. Needs Assets' option *Software* allowed at the workspace (`module.option_off`).
 //
 // Corresponds with DELETE /software-aliases/{aliasId} (the `RemoveSoftwareAlias` operationId).
 func (c *Client) RemoveSoftwareAlias(ctx context.Context, aliasId openapi_types.UUID, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -123145,7 +123145,7 @@ type ClientWithResponsesInterface interface {
 
 	// ListSoftwareProductsWithResponse A hub's software, normalised
 	//
-	// Its software objects grouped by the product an alias names or by their folded names, with their versions and installations. Needs READ on the hub.
+	// Its software objects grouped by the product an alias names or by their folded names, with their versions and installations. Needs READ on the hub. Needs Assets' option *Software* in use at the hub (`module.option_off`).
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -128208,7 +128208,7 @@ type ClientWithResponsesInterface interface {
 
 	// ListSoftwareAliasesWithResponse The workspace's software aliases
 	//
-	// Needs READ on the workspace.
+	// Needs READ on the workspace. Needs Assets' option *Software* allowed at the workspace (`module.option_off`).
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -128217,7 +128217,7 @@ type ClientWithResponsesInterface interface {
 
 	// DefineSoftwareAliasWithBodyWithResponse Count what installations report as one product
 	//
-	// A product - and a publisher, or any when empty - as reported, folded, and the publisher and product it is counted as; the alias of the same match is changed. Needs STRUCTURE on the workspace.
+	// A product - and a publisher, or any when empty - as reported, folded, and the publisher and product it is counted as; the alias of the same match is changed. Needs STRUCTURE on the workspace. Needs Assets' option *Software* allowed at the workspace (`module.option_off`).
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -128226,7 +128226,7 @@ type ClientWithResponsesInterface interface {
 
 	// DefineSoftwareAliasWithResponse Count what installations report as one product
 	//
-	// A product - and a publisher, or any when empty - as reported, folded, and the publisher and product it is counted as; the alias of the same match is changed. Needs STRUCTURE on the workspace.
+	// A product - and a publisher, or any when empty - as reported, folded, and the publisher and product it is counted as; the alias of the same match is changed. Needs STRUCTURE on the workspace. Needs Assets' option *Software* allowed at the workspace (`module.option_off`).
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -128235,7 +128235,7 @@ type ClientWithResponsesInterface interface {
 
 	// RemoveSoftwareAliasWithResponse Remove a software alias
 	//
-	// What it matched is counted by its own folded names again. Needs STRUCTURE on the workspace.
+	// What it matched is counted by its own folded names again. Needs STRUCTURE on the workspace. Needs Assets' option *Software* allowed at the workspace (`module.option_off`).
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -185485,7 +185485,7 @@ func (c *ClientWithResponses) ReadServiceMapWithResponse(ctx context.Context, hu
 
 // ListSoftwareProductsWithResponse A hub's software, normalised
 //
-// Its software objects grouped by the product an alias names or by their folded names, with their versions and installations. Needs READ on the hub.
+// Its software objects grouped by the product an alias names or by their folded names, with their versions and installations. Needs READ on the hub. Needs Assets' option *Software* in use at the hub (`module.option_off`).
 //
 // Returns a wrapper object for the known response body format(s).
 //
@@ -193704,7 +193704,7 @@ func (c *ClientWithResponses) ReportSlaWithResponse(ctx context.Context, params 
 
 // ListSoftwareAliasesWithResponse The workspace's software aliases
 //
-// Needs READ on the workspace.
+// Needs READ on the workspace. Needs Assets' option *Software* allowed at the workspace (`module.option_off`).
 //
 // Returns a wrapper object for the known response body format(s).
 //
@@ -193719,7 +193719,7 @@ func (c *ClientWithResponses) ListSoftwareAliasesWithResponse(ctx context.Contex
 
 // DefineSoftwareAliasWithBodyWithResponse Count what installations report as one product
 //
-// A product - and a publisher, or any when empty - as reported, folded, and the publisher and product it is counted as; the alias of the same match is changed. Needs STRUCTURE on the workspace.
+// A product - and a publisher, or any when empty - as reported, folded, and the publisher and product it is counted as; the alias of the same match is changed. Needs STRUCTURE on the workspace. Needs Assets' option *Software* allowed at the workspace (`module.option_off`).
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
@@ -193734,7 +193734,7 @@ func (c *ClientWithResponses) DefineSoftwareAliasWithBodyWithResponse(ctx contex
 
 // DefineSoftwareAliasWithResponse Count what installations report as one product
 //
-// A product - and a publisher, or any when empty - as reported, folded, and the publisher and product it is counted as; the alias of the same match is changed. Needs STRUCTURE on the workspace.
+// A product - and a publisher, or any when empty - as reported, folded, and the publisher and product it is counted as; the alias of the same match is changed. Needs STRUCTURE on the workspace. Needs Assets' option *Software* allowed at the workspace (`module.option_off`).
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //
@@ -193749,7 +193749,7 @@ func (c *ClientWithResponses) DefineSoftwareAliasWithResponse(ctx context.Contex
 
 // RemoveSoftwareAliasWithResponse Remove a software alias
 //
-// What it matched is counted by its own folded names again. Needs STRUCTURE on the workspace.
+// What it matched is counted by its own folded names again. Needs STRUCTURE on the workspace. Needs Assets' option *Software* allowed at the workspace (`module.option_off`).
 //
 // Returns a wrapper object for the known response body format(s).
 //
