@@ -75,3 +75,22 @@ func TestEveryOptionGatesAnOperationOrAField(t *testing.T) {
 		}
 	}
 }
+
+// P-03 (contract §7.4): exporting a page, a whiteboard or time records is the base's - no product
+// and no option refuses the export, which keeps its permissions. An input of it may still be an
+// option's, as the costs of time records are Rates and budgets'.
+func TestTheThreeExportsNeedNoProduct(t *testing.T) {
+	want := map[string]bool{"ExportPage": true, "ExportWhiteboard": true, "ExportTimeRecords": true}
+	for _, descriptor := range usecases.Descriptors() {
+		if !want[descriptor.Name] {
+			continue
+		}
+		delete(want, descriptor.Name)
+		if descriptor.Module != "" || !descriptor.Option.IsZero() {
+			t.Errorf("%s is refused by %s %v, want neither", descriptor.Name, descriptor.Module, descriptor.Option)
+		}
+	}
+	if len(want) != 0 {
+		t.Errorf("not in the catalogue: %v", want)
+	}
+}

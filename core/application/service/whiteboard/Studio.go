@@ -405,6 +405,14 @@ var elementsField = usecase.Field{
 		"connectors, frames, cards of entries, freehand strokes and web links (schema WhiteboardElement). Sent whole; at most 5000.",
 }
 
+// exportDescriptor is descriptor for the export: exporting is the base's, so no product refuses
+// it (P-03); it keeps its permissions.
+func exportDescriptor(d usecase.Descriptor) usecase.Descriptor {
+	d = descriptor(d)
+	d.Module = ""
+	return d
+}
+
 // descriptor fills what every board use case declares the same way.
 func descriptor(d usecase.Descriptor) usecase.Descriptor {
 	d.Module = module.Whiteboard

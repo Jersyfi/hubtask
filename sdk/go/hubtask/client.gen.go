@@ -43557,7 +43557,7 @@ type ClientInterface interface {
 
 	// ExportPageWithBody Export a page as Markdown
 	//
-	// The page - or, with `subtree`, the page and every page under it, at most 500 - as Markdown files with front matter (id, title, parent), each under a folder named after its parent. References stay `hubtask:` addresses. The export is recorded in the audit trail. Needs READ on the hub.
+	// The page - or, with `subtree`, the page and every page under it, at most 500 - as Markdown files with front matter (id, title, parent), each under a folder named after its parent. References stay `hubtask:` addresses. The export is recorded in the audit trail. Needs READ on the hub, and no product: exporting is the base's.
 	//
 	// Takes any type of body and a specified content type.
 	//
@@ -43566,7 +43566,7 @@ type ClientInterface interface {
 
 	// ExportPage Export a page as Markdown
 	//
-	// The page - or, with `subtree`, the page and every page under it, at most 500 - as Markdown files with front matter (id, title, parent), each under a folder named after its parent. References stay `hubtask:` addresses. The export is recorded in the audit trail. Needs READ on the hub.
+	// The page - or, with `subtree`, the page and every page under it, at most 500 - as Markdown files with front matter (id, title, parent), each under a folder named after its parent. References stay `hubtask:` addresses. The export is recorded in the audit trail. Needs READ on the hub, and no product: exporting is the base's.
 	//
 	// Takes a body of the `application/json` content type.
 	//
@@ -46503,7 +46503,7 @@ type ClientInterface interface {
 
 	// ExportTimeRecordsWithBody Hand time records to accounting
 	//
-	// At most 50000 records in fixed columns, for a payroll-free hand-over to accounting - no invoice is made: the caller's own with `mine`, else also other people's where the caller approves time; where the workspace shows only sums, the caller's own only. The export is recorded in the audit trail. Asked with `Accept: text/csv`, the same columns and rows come as a CSV file (RFC 4180, a header line first, a cell a spreadsheet would read as a formula prefixed with a quote mark); asked with `Accept: application/vnd.openxmlformats-officedocument.spreadsheetml.sheet`, as one sheet of a spreadsheet (minutes as numbers, `billable` as a boolean, a text never a formula). `Export-Truncated` says the file holds only the first 50000. With `costs`, which needs the right to manage costs at the workspace, every record also carries the hourly rate that prices it and its cost, in that rate's currency's minor unit - empty where no rate prices it, never converted -, and the billing rate of its collection, else of its hub, with its billable value: the record's minutes at that rate where the record is billable, 0 where it is not, empty where no billing rate holds on its day. `costs` needs Time's option *Rates and budgets* in use where the export is narrowed to, allowed at the workspace without a hub or a collection (`module.option_off`).
+	// At most 50000 records in fixed columns, for a payroll-free hand-over to accounting - no invoice is made: the caller's own with `mine`, else also other people's where the caller approves time; where the workspace shows only sums, the caller's own only. No product needs to be on: exporting is the base's. The export is recorded in the audit trail. Asked with `Accept: text/csv`, the same columns and rows come as a CSV file (RFC 4180, a header line first, a cell a spreadsheet would read as a formula prefixed with a quote mark); asked with `Accept: application/vnd.openxmlformats-officedocument.spreadsheetml.sheet`, as one sheet of a spreadsheet (minutes as numbers, `billable` as a boolean, a text never a formula). `Export-Truncated` says the file holds only the first 50000. With `costs`, which needs the right to manage costs at the workspace, every record also carries the hourly rate that prices it and its cost, in that rate's currency's minor unit - empty where no rate prices it, never converted -, and the billing rate of its collection, else of its hub, with its billable value: the record's minutes at that rate where the record is billable, 0 where it is not, empty where no billing rate holds on its day. `costs` needs Time's option *Rates and budgets* in use where the export is narrowed to, allowed at the workspace without a hub or a collection (`module.option_off`).
 	//
 	// Takes any type of body and a specified content type.
 	//
@@ -46512,7 +46512,7 @@ type ClientInterface interface {
 
 	// ExportTimeRecords Hand time records to accounting
 	//
-	// At most 50000 records in fixed columns, for a payroll-free hand-over to accounting - no invoice is made: the caller's own with `mine`, else also other people's where the caller approves time; where the workspace shows only sums, the caller's own only. The export is recorded in the audit trail. Asked with `Accept: text/csv`, the same columns and rows come as a CSV file (RFC 4180, a header line first, a cell a spreadsheet would read as a formula prefixed with a quote mark); asked with `Accept: application/vnd.openxmlformats-officedocument.spreadsheetml.sheet`, as one sheet of a spreadsheet (minutes as numbers, `billable` as a boolean, a text never a formula). `Export-Truncated` says the file holds only the first 50000. With `costs`, which needs the right to manage costs at the workspace, every record also carries the hourly rate that prices it and its cost, in that rate's currency's minor unit - empty where no rate prices it, never converted -, and the billing rate of its collection, else of its hub, with its billable value: the record's minutes at that rate where the record is billable, 0 where it is not, empty where no billing rate holds on its day. `costs` needs Time's option *Rates and budgets* in use where the export is narrowed to, allowed at the workspace without a hub or a collection (`module.option_off`).
+	// At most 50000 records in fixed columns, for a payroll-free hand-over to accounting - no invoice is made: the caller's own with `mine`, else also other people's where the caller approves time; where the workspace shows only sums, the caller's own only. No product needs to be on: exporting is the base's. The export is recorded in the audit trail. Asked with `Accept: text/csv`, the same columns and rows come as a CSV file (RFC 4180, a header line first, a cell a spreadsheet would read as a formula prefixed with a quote mark); asked with `Accept: application/vnd.openxmlformats-officedocument.spreadsheetml.sheet`, as one sheet of a spreadsheet (minutes as numbers, `billable` as a boolean, a text never a formula). `Export-Truncated` says the file holds only the first 50000. With `costs`, which needs the right to manage costs at the workspace, every record also carries the hourly rate that prices it and its cost, in that rate's currency's minor unit - empty where no rate prices it, never converted -, and the billing rate of its collection, else of its hub, with its billable value: the record's minutes at that rate where the record is billable, 0 where it is not, empty where no billing rate holds on its day. `costs` needs Time's option *Rates and budgets* in use where the export is narrowed to, allowed at the workspace without a hub or a collection (`module.option_off`).
 	//
 	// Takes a body of the `application/json` content type.
 	//
@@ -46981,7 +46981,7 @@ type ClientInterface interface {
 
 	// ExportWhiteboardWithBody Export a whiteboard
 	//
-	// The board - or, with `frame`, the objects inside one of its frames - as the native document (`hubtask.whiteboard`, version 1), whose `title` and `elements` make a new board again. A card exports the entry it names, not the entry's words. Pictures (SVG, PNG) are drawn by the client. The export is recorded in the audit trail. Needs READ on the hub.
+	// The board - or, with `frame`, the objects inside one of its frames - as the native document (`hubtask.whiteboard`, version 1), whose `title` and `elements` make a new board again. A card exports the entry it names, not the entry's words. Pictures (SVG, PNG) are drawn by the client. The export is recorded in the audit trail. Needs READ on the hub, and no product: exporting is the base's.
 	//
 	// Takes any type of body and a specified content type.
 	//
@@ -46990,7 +46990,7 @@ type ClientInterface interface {
 
 	// ExportWhiteboard Export a whiteboard
 	//
-	// The board - or, with `frame`, the objects inside one of its frames - as the native document (`hubtask.whiteboard`, version 1), whose `title` and `elements` make a new board again. A card exports the entry it names, not the entry's words. Pictures (SVG, PNG) are drawn by the client. The export is recorded in the audit trail. Needs READ on the hub.
+	// The board - or, with `frame`, the objects inside one of its frames - as the native document (`hubtask.whiteboard`, version 1), whose `title` and `elements` make a new board again. A card exports the entry it names, not the entry's words. Pictures (SVG, PNG) are drawn by the client. The export is recorded in the audit trail. Needs READ on the hub, and no product: exporting is the base's.
 	//
 	// Takes a body of the `application/json` content type.
 	//
@@ -65422,7 +65422,7 @@ func (c *Client) CopyPage(ctx context.Context, pageId PageId, body CopyPageJSONR
 
 // ExportPageWithBody Export a page as Markdown
 //
-// The page - or, with `subtree`, the page and every page under it, at most 500 - as Markdown files with front matter (id, title, parent), each under a folder named after its parent. References stay `hubtask:` addresses. The export is recorded in the audit trail. Needs READ on the hub.
+// The page - or, with `subtree`, the page and every page under it, at most 500 - as Markdown files with front matter (id, title, parent), each under a folder named after its parent. References stay `hubtask:` addresses. The export is recorded in the audit trail. Needs READ on the hub, and no product: exporting is the base's.
 //
 // Takes any type of body and a specified content type.
 //
@@ -65441,7 +65441,7 @@ func (c *Client) ExportPageWithBody(ctx context.Context, pageId PageId, contentT
 
 // ExportPage Export a page as Markdown
 //
-// The page - or, with `subtree`, the page and every page under it, at most 500 - as Markdown files with front matter (id, title, parent), each under a folder named after its parent. References stay `hubtask:` addresses. The export is recorded in the audit trail. Needs READ on the hub.
+// The page - or, with `subtree`, the page and every page under it, at most 500 - as Markdown files with front matter (id, title, parent), each under a folder named after its parent. References stay `hubtask:` addresses. The export is recorded in the audit trail. Needs READ on the hub, and no product: exporting is the base's.
 //
 // Takes a body of the `application/json` content type.
 //
@@ -71488,7 +71488,7 @@ func (c *Client) CorrectTimeRecord(ctx context.Context, recordId TimeRecordId, b
 
 // ExportTimeRecordsWithBody Hand time records to accounting
 //
-// At most 50000 records in fixed columns, for a payroll-free hand-over to accounting - no invoice is made: the caller's own with `mine`, else also other people's where the caller approves time; where the workspace shows only sums, the caller's own only. The export is recorded in the audit trail. Asked with `Accept: text/csv`, the same columns and rows come as a CSV file (RFC 4180, a header line first, a cell a spreadsheet would read as a formula prefixed with a quote mark); asked with `Accept: application/vnd.openxmlformats-officedocument.spreadsheetml.sheet`, as one sheet of a spreadsheet (minutes as numbers, `billable` as a boolean, a text never a formula). `Export-Truncated` says the file holds only the first 50000. With `costs`, which needs the right to manage costs at the workspace, every record also carries the hourly rate that prices it and its cost, in that rate's currency's minor unit - empty where no rate prices it, never converted -, and the billing rate of its collection, else of its hub, with its billable value: the record's minutes at that rate where the record is billable, 0 where it is not, empty where no billing rate holds on its day. `costs` needs Time's option *Rates and budgets* in use where the export is narrowed to, allowed at the workspace without a hub or a collection (`module.option_off`).
+// At most 50000 records in fixed columns, for a payroll-free hand-over to accounting - no invoice is made: the caller's own with `mine`, else also other people's where the caller approves time; where the workspace shows only sums, the caller's own only. No product needs to be on: exporting is the base's. The export is recorded in the audit trail. Asked with `Accept: text/csv`, the same columns and rows come as a CSV file (RFC 4180, a header line first, a cell a spreadsheet would read as a formula prefixed with a quote mark); asked with `Accept: application/vnd.openxmlformats-officedocument.spreadsheetml.sheet`, as one sheet of a spreadsheet (minutes as numbers, `billable` as a boolean, a text never a formula). `Export-Truncated` says the file holds only the first 50000. With `costs`, which needs the right to manage costs at the workspace, every record also carries the hourly rate that prices it and its cost, in that rate's currency's minor unit - empty where no rate prices it, never converted -, and the billing rate of its collection, else of its hub, with its billable value: the record's minutes at that rate where the record is billable, 0 where it is not, empty where no billing rate holds on its day. `costs` needs Time's option *Rates and budgets* in use where the export is narrowed to, allowed at the workspace without a hub or a collection (`module.option_off`).
 //
 // Takes any type of body and a specified content type.
 //
@@ -71507,7 +71507,7 @@ func (c *Client) ExportTimeRecordsWithBody(ctx context.Context, contentType stri
 
 // ExportTimeRecords Hand time records to accounting
 //
-// At most 50000 records in fixed columns, for a payroll-free hand-over to accounting - no invoice is made: the caller's own with `mine`, else also other people's where the caller approves time; where the workspace shows only sums, the caller's own only. The export is recorded in the audit trail. Asked with `Accept: text/csv`, the same columns and rows come as a CSV file (RFC 4180, a header line first, a cell a spreadsheet would read as a formula prefixed with a quote mark); asked with `Accept: application/vnd.openxmlformats-officedocument.spreadsheetml.sheet`, as one sheet of a spreadsheet (minutes as numbers, `billable` as a boolean, a text never a formula). `Export-Truncated` says the file holds only the first 50000. With `costs`, which needs the right to manage costs at the workspace, every record also carries the hourly rate that prices it and its cost, in that rate's currency's minor unit - empty where no rate prices it, never converted -, and the billing rate of its collection, else of its hub, with its billable value: the record's minutes at that rate where the record is billable, 0 where it is not, empty where no billing rate holds on its day. `costs` needs Time's option *Rates and budgets* in use where the export is narrowed to, allowed at the workspace without a hub or a collection (`module.option_off`).
+// At most 50000 records in fixed columns, for a payroll-free hand-over to accounting - no invoice is made: the caller's own with `mine`, else also other people's where the caller approves time; where the workspace shows only sums, the caller's own only. No product needs to be on: exporting is the base's. The export is recorded in the audit trail. Asked with `Accept: text/csv`, the same columns and rows come as a CSV file (RFC 4180, a header line first, a cell a spreadsheet would read as a formula prefixed with a quote mark); asked with `Accept: application/vnd.openxmlformats-officedocument.spreadsheetml.sheet`, as one sheet of a spreadsheet (minutes as numbers, `billable` as a boolean, a text never a formula). `Export-Truncated` says the file holds only the first 50000. With `costs`, which needs the right to manage costs at the workspace, every record also carries the hourly rate that prices it and its cost, in that rate's currency's minor unit - empty where no rate prices it, never converted -, and the billing rate of its collection, else of its hub, with its billable value: the record's minutes at that rate where the record is billable, 0 where it is not, empty where no billing rate holds on its day. `costs` needs Time's option *Rates and budgets* in use where the export is narrowed to, allowed at the workspace without a hub or a collection (`module.option_off`).
 //
 // Takes a body of the `application/json` content type.
 //
@@ -72576,7 +72576,7 @@ func (c *Client) NameWhiteboardVersionWithApplicationMergePatchPlusJSONBody(ctx 
 
 // ExportWhiteboardWithBody Export a whiteboard
 //
-// The board - or, with `frame`, the objects inside one of its frames - as the native document (`hubtask.whiteboard`, version 1), whose `title` and `elements` make a new board again. A card exports the entry it names, not the entry's words. Pictures (SVG, PNG) are drawn by the client. The export is recorded in the audit trail. Needs READ on the hub.
+// The board - or, with `frame`, the objects inside one of its frames - as the native document (`hubtask.whiteboard`, version 1), whose `title` and `elements` make a new board again. A card exports the entry it names, not the entry's words. Pictures (SVG, PNG) are drawn by the client. The export is recorded in the audit trail. Needs READ on the hub, and no product: exporting is the base's.
 //
 // Takes any type of body and a specified content type.
 //
@@ -72595,7 +72595,7 @@ func (c *Client) ExportWhiteboardWithBody(ctx context.Context, whiteboardId Whit
 
 // ExportWhiteboard Export a whiteboard
 //
-// The board - or, with `frame`, the objects inside one of its frames - as the native document (`hubtask.whiteboard`, version 1), whose `title` and `elements` make a new board again. A card exports the entry it names, not the entry's words. Pictures (SVG, PNG) are drawn by the client. The export is recorded in the audit trail. Needs READ on the hub.
+// The board - or, with `frame`, the objects inside one of its frames - as the native document (`hubtask.whiteboard`, version 1), whose `title` and `elements` make a new board again. A card exports the entry it names, not the entry's words. Pictures (SVG, PNG) are drawn by the client. The export is recorded in the audit trail. Needs READ on the hub, and no product: exporting is the base's.
 //
 // Takes a body of the `application/json` content type.
 //
@@ -126110,7 +126110,7 @@ type ClientWithResponsesInterface interface {
 
 	// ExportPageWithBodyWithResponse Export a page as Markdown
 	//
-	// The page - or, with `subtree`, the page and every page under it, at most 500 - as Markdown files with front matter (id, title, parent), each under a folder named after its parent. References stay `hubtask:` addresses. The export is recorded in the audit trail. Needs READ on the hub.
+	// The page - or, with `subtree`, the page and every page under it, at most 500 - as Markdown files with front matter (id, title, parent), each under a folder named after its parent. References stay `hubtask:` addresses. The export is recorded in the audit trail. Needs READ on the hub, and no product: exporting is the base's.
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -126119,7 +126119,7 @@ type ClientWithResponsesInterface interface {
 
 	// ExportPageWithResponse Export a page as Markdown
 	//
-	// The page - or, with `subtree`, the page and every page under it, at most 500 - as Markdown files with front matter (id, title, parent), each under a folder named after its parent. References stay `hubtask:` addresses. The export is recorded in the audit trail. Needs READ on the hub.
+	// The page - or, with `subtree`, the page and every page under it, at most 500 - as Markdown files with front matter (id, title, parent), each under a folder named after its parent. References stay `hubtask:` addresses. The export is recorded in the audit trail. Needs READ on the hub, and no product: exporting is the base's.
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -129300,7 +129300,7 @@ type ClientWithResponsesInterface interface {
 
 	// ExportTimeRecordsWithBodyWithResponse Hand time records to accounting
 	//
-	// At most 50000 records in fixed columns, for a payroll-free hand-over to accounting - no invoice is made: the caller's own with `mine`, else also other people's where the caller approves time; where the workspace shows only sums, the caller's own only. The export is recorded in the audit trail. Asked with `Accept: text/csv`, the same columns and rows come as a CSV file (RFC 4180, a header line first, a cell a spreadsheet would read as a formula prefixed with a quote mark); asked with `Accept: application/vnd.openxmlformats-officedocument.spreadsheetml.sheet`, as one sheet of a spreadsheet (minutes as numbers, `billable` as a boolean, a text never a formula). `Export-Truncated` says the file holds only the first 50000. With `costs`, which needs the right to manage costs at the workspace, every record also carries the hourly rate that prices it and its cost, in that rate's currency's minor unit - empty where no rate prices it, never converted -, and the billing rate of its collection, else of its hub, with its billable value: the record's minutes at that rate where the record is billable, 0 where it is not, empty where no billing rate holds on its day. `costs` needs Time's option *Rates and budgets* in use where the export is narrowed to, allowed at the workspace without a hub or a collection (`module.option_off`).
+	// At most 50000 records in fixed columns, for a payroll-free hand-over to accounting - no invoice is made: the caller's own with `mine`, else also other people's where the caller approves time; where the workspace shows only sums, the caller's own only. No product needs to be on: exporting is the base's. The export is recorded in the audit trail. Asked with `Accept: text/csv`, the same columns and rows come as a CSV file (RFC 4180, a header line first, a cell a spreadsheet would read as a formula prefixed with a quote mark); asked with `Accept: application/vnd.openxmlformats-officedocument.spreadsheetml.sheet`, as one sheet of a spreadsheet (minutes as numbers, `billable` as a boolean, a text never a formula). `Export-Truncated` says the file holds only the first 50000. With `costs`, which needs the right to manage costs at the workspace, every record also carries the hourly rate that prices it and its cost, in that rate's currency's minor unit - empty where no rate prices it, never converted -, and the billing rate of its collection, else of its hub, with its billable value: the record's minutes at that rate where the record is billable, 0 where it is not, empty where no billing rate holds on its day. `costs` needs Time's option *Rates and budgets* in use where the export is narrowed to, allowed at the workspace without a hub or a collection (`module.option_off`).
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -129309,7 +129309,7 @@ type ClientWithResponsesInterface interface {
 
 	// ExportTimeRecordsWithResponse Hand time records to accounting
 	//
-	// At most 50000 records in fixed columns, for a payroll-free hand-over to accounting - no invoice is made: the caller's own with `mine`, else also other people's where the caller approves time; where the workspace shows only sums, the caller's own only. The export is recorded in the audit trail. Asked with `Accept: text/csv`, the same columns and rows come as a CSV file (RFC 4180, a header line first, a cell a spreadsheet would read as a formula prefixed with a quote mark); asked with `Accept: application/vnd.openxmlformats-officedocument.spreadsheetml.sheet`, as one sheet of a spreadsheet (minutes as numbers, `billable` as a boolean, a text never a formula). `Export-Truncated` says the file holds only the first 50000. With `costs`, which needs the right to manage costs at the workspace, every record also carries the hourly rate that prices it and its cost, in that rate's currency's minor unit - empty where no rate prices it, never converted -, and the billing rate of its collection, else of its hub, with its billable value: the record's minutes at that rate where the record is billable, 0 where it is not, empty where no billing rate holds on its day. `costs` needs Time's option *Rates and budgets* in use where the export is narrowed to, allowed at the workspace without a hub or a collection (`module.option_off`).
+	// At most 50000 records in fixed columns, for a payroll-free hand-over to accounting - no invoice is made: the caller's own with `mine`, else also other people's where the caller approves time; where the workspace shows only sums, the caller's own only. No product needs to be on: exporting is the base's. The export is recorded in the audit trail. Asked with `Accept: text/csv`, the same columns and rows come as a CSV file (RFC 4180, a header line first, a cell a spreadsheet would read as a formula prefixed with a quote mark); asked with `Accept: application/vnd.openxmlformats-officedocument.spreadsheetml.sheet`, as one sheet of a spreadsheet (minutes as numbers, `billable` as a boolean, a text never a formula). `Export-Truncated` says the file holds only the first 50000. With `costs`, which needs the right to manage costs at the workspace, every record also carries the hourly rate that prices it and its cost, in that rate's currency's minor unit - empty where no rate prices it, never converted -, and the billing rate of its collection, else of its hub, with its billable value: the record's minutes at that rate where the record is billable, 0 where it is not, empty where no billing rate holds on its day. `costs` needs Time's option *Rates and budgets* in use where the export is narrowed to, allowed at the workspace without a hub or a collection (`module.option_off`).
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -129832,7 +129832,7 @@ type ClientWithResponsesInterface interface {
 
 	// ExportWhiteboardWithBodyWithResponse Export a whiteboard
 	//
-	// The board - or, with `frame`, the objects inside one of its frames - as the native document (`hubtask.whiteboard`, version 1), whose `title` and `elements` make a new board again. A card exports the entry it names, not the entry's words. Pictures (SVG, PNG) are drawn by the client. The export is recorded in the audit trail. Needs READ on the hub.
+	// The board - or, with `frame`, the objects inside one of its frames - as the native document (`hubtask.whiteboard`, version 1), whose `title` and `elements` make a new board again. A card exports the entry it names, not the entry's words. Pictures (SVG, PNG) are drawn by the client. The export is recorded in the audit trail. Needs READ on the hub, and no product: exporting is the base's.
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -129841,7 +129841,7 @@ type ClientWithResponsesInterface interface {
 
 	// ExportWhiteboardWithResponse Export a whiteboard
 	//
-	// The board - or, with `frame`, the objects inside one of its frames - as the native document (`hubtask.whiteboard`, version 1), whose `title` and `elements` make a new board again. A card exports the entry it names, not the entry's words. Pictures (SVG, PNG) are drawn by the client. The export is recorded in the audit trail. Needs READ on the hub.
+	// The board - or, with `frame`, the objects inside one of its frames - as the native document (`hubtask.whiteboard`, version 1), whose `title` and `elements` make a new board again. A card exports the entry it names, not the entry's words. Pictures (SVG, PNG) are drawn by the client. The export is recorded in the audit trail. Needs READ on the hub, and no product: exporting is the base's.
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -190350,7 +190350,7 @@ func (c *ClientWithResponses) CopyPageWithResponse(ctx context.Context, pageId P
 
 // ExportPageWithBodyWithResponse Export a page as Markdown
 //
-// The page - or, with `subtree`, the page and every page under it, at most 500 - as Markdown files with front matter (id, title, parent), each under a folder named after its parent. References stay `hubtask:` addresses. The export is recorded in the audit trail. Needs READ on the hub.
+// The page - or, with `subtree`, the page and every page under it, at most 500 - as Markdown files with front matter (id, title, parent), each under a folder named after its parent. References stay `hubtask:` addresses. The export is recorded in the audit trail. Needs READ on the hub, and no product: exporting is the base's.
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
@@ -190365,7 +190365,7 @@ func (c *ClientWithResponses) ExportPageWithBodyWithResponse(ctx context.Context
 
 // ExportPageWithResponse Export a page as Markdown
 //
-// The page - or, with `subtree`, the page and every page under it, at most 500 - as Markdown files with front matter (id, title, parent), each under a folder named after its parent. References stay `hubtask:` addresses. The export is recorded in the audit trail. Needs READ on the hub.
+// The page - or, with `subtree`, the page and every page under it, at most 500 - as Markdown files with front matter (id, title, parent), each under a folder named after its parent. References stay `hubtask:` addresses. The export is recorded in the audit trail. Needs READ on the hub, and no product: exporting is the base's.
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //
@@ -195412,7 +195412,7 @@ func (c *ClientWithResponses) CorrectTimeRecordWithResponse(ctx context.Context,
 
 // ExportTimeRecordsWithBodyWithResponse Hand time records to accounting
 //
-// At most 50000 records in fixed columns, for a payroll-free hand-over to accounting - no invoice is made: the caller's own with `mine`, else also other people's where the caller approves time; where the workspace shows only sums, the caller's own only. The export is recorded in the audit trail. Asked with `Accept: text/csv`, the same columns and rows come as a CSV file (RFC 4180, a header line first, a cell a spreadsheet would read as a formula prefixed with a quote mark); asked with `Accept: application/vnd.openxmlformats-officedocument.spreadsheetml.sheet`, as one sheet of a spreadsheet (minutes as numbers, `billable` as a boolean, a text never a formula). `Export-Truncated` says the file holds only the first 50000. With `costs`, which needs the right to manage costs at the workspace, every record also carries the hourly rate that prices it and its cost, in that rate's currency's minor unit - empty where no rate prices it, never converted -, and the billing rate of its collection, else of its hub, with its billable value: the record's minutes at that rate where the record is billable, 0 where it is not, empty where no billing rate holds on its day. `costs` needs Time's option *Rates and budgets* in use where the export is narrowed to, allowed at the workspace without a hub or a collection (`module.option_off`).
+// At most 50000 records in fixed columns, for a payroll-free hand-over to accounting - no invoice is made: the caller's own with `mine`, else also other people's where the caller approves time; where the workspace shows only sums, the caller's own only. No product needs to be on: exporting is the base's. The export is recorded in the audit trail. Asked with `Accept: text/csv`, the same columns and rows come as a CSV file (RFC 4180, a header line first, a cell a spreadsheet would read as a formula prefixed with a quote mark); asked with `Accept: application/vnd.openxmlformats-officedocument.spreadsheetml.sheet`, as one sheet of a spreadsheet (minutes as numbers, `billable` as a boolean, a text never a formula). `Export-Truncated` says the file holds only the first 50000. With `costs`, which needs the right to manage costs at the workspace, every record also carries the hourly rate that prices it and its cost, in that rate's currency's minor unit - empty where no rate prices it, never converted -, and the billing rate of its collection, else of its hub, with its billable value: the record's minutes at that rate where the record is billable, 0 where it is not, empty where no billing rate holds on its day. `costs` needs Time's option *Rates and budgets* in use where the export is narrowed to, allowed at the workspace without a hub or a collection (`module.option_off`).
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
@@ -195427,7 +195427,7 @@ func (c *ClientWithResponses) ExportTimeRecordsWithBodyWithResponse(ctx context.
 
 // ExportTimeRecordsWithResponse Hand time records to accounting
 //
-// At most 50000 records in fixed columns, for a payroll-free hand-over to accounting - no invoice is made: the caller's own with `mine`, else also other people's where the caller approves time; where the workspace shows only sums, the caller's own only. The export is recorded in the audit trail. Asked with `Accept: text/csv`, the same columns and rows come as a CSV file (RFC 4180, a header line first, a cell a spreadsheet would read as a formula prefixed with a quote mark); asked with `Accept: application/vnd.openxmlformats-officedocument.spreadsheetml.sheet`, as one sheet of a spreadsheet (minutes as numbers, `billable` as a boolean, a text never a formula). `Export-Truncated` says the file holds only the first 50000. With `costs`, which needs the right to manage costs at the workspace, every record also carries the hourly rate that prices it and its cost, in that rate's currency's minor unit - empty where no rate prices it, never converted -, and the billing rate of its collection, else of its hub, with its billable value: the record's minutes at that rate where the record is billable, 0 where it is not, empty where no billing rate holds on its day. `costs` needs Time's option *Rates and budgets* in use where the export is narrowed to, allowed at the workspace without a hub or a collection (`module.option_off`).
+// At most 50000 records in fixed columns, for a payroll-free hand-over to accounting - no invoice is made: the caller's own with `mine`, else also other people's where the caller approves time; where the workspace shows only sums, the caller's own only. No product needs to be on: exporting is the base's. The export is recorded in the audit trail. Asked with `Accept: text/csv`, the same columns and rows come as a CSV file (RFC 4180, a header line first, a cell a spreadsheet would read as a formula prefixed with a quote mark); asked with `Accept: application/vnd.openxmlformats-officedocument.spreadsheetml.sheet`, as one sheet of a spreadsheet (minutes as numbers, `billable` as a boolean, a text never a formula). `Export-Truncated` says the file holds only the first 50000. With `costs`, which needs the right to manage costs at the workspace, every record also carries the hourly rate that prices it and its cost, in that rate's currency's minor unit - empty where no rate prices it, never converted -, and the billing rate of its collection, else of its hub, with its billable value: the record's minutes at that rate where the record is billable, 0 where it is not, empty where no billing rate holds on its day. `costs` needs Time's option *Rates and budgets* in use where the export is narrowed to, allowed at the workspace without a hub or a collection (`module.option_off`).
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //
@@ -196310,7 +196310,7 @@ func (c *ClientWithResponses) NameWhiteboardVersionWithApplicationMergePatchPlus
 
 // ExportWhiteboardWithBodyWithResponse Export a whiteboard
 //
-// The board - or, with `frame`, the objects inside one of its frames - as the native document (`hubtask.whiteboard`, version 1), whose `title` and `elements` make a new board again. A card exports the entry it names, not the entry's words. Pictures (SVG, PNG) are drawn by the client. The export is recorded in the audit trail. Needs READ on the hub.
+// The board - or, with `frame`, the objects inside one of its frames - as the native document (`hubtask.whiteboard`, version 1), whose `title` and `elements` make a new board again. A card exports the entry it names, not the entry's words. Pictures (SVG, PNG) are drawn by the client. The export is recorded in the audit trail. Needs READ on the hub, and no product: exporting is the base's.
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
@@ -196325,7 +196325,7 @@ func (c *ClientWithResponses) ExportWhiteboardWithBodyWithResponse(ctx context.C
 
 // ExportWhiteboardWithResponse Export a whiteboard
 //
-// The board - or, with `frame`, the objects inside one of its frames - as the native document (`hubtask.whiteboard`, version 1), whose `title` and `elements` make a new board again. A card exports the entry it names, not the entry's words. Pictures (SVG, PNG) are drawn by the client. The export is recorded in the audit trail. Needs READ on the hub.
+// The board - or, with `frame`, the objects inside one of its frames - as the native document (`hubtask.whiteboard`, version 1), whose `title` and `elements` make a new board again. A card exports the entry it names, not the entry's words. Pictures (SVG, PNG) are drawn by the client. The export is recorded in the audit trail. Needs READ on the hub, and no product: exporting is the base's.
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //

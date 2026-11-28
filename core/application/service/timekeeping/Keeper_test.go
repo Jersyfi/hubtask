@@ -733,6 +733,7 @@ func TestTimeIsHandedToAccounting(t *testing.T) {
 	}
 }
 
+// The export of time records is the base's (TestTheThreeExportsNeedNoProduct).
 func TestEveryTimeUseCaseIsInTheTimeModule(t *testing.T) {
 	k := Keeper{}
 	for _, d := range []usecase.Descriptor{
@@ -743,7 +744,7 @@ func TestEveryTimeUseCaseIsInTheTimeModule(t *testing.T) {
 		WithdrawTimesheet{k}.Descriptor(), ApproveTimesheet{k}.Descriptor(), RejectTimesheet{k}.Descriptor(),
 		ListTimesheets{k}.Descriptor(), ListWorkTypes{k}.Descriptor(), DefineWorkType{k}.Descriptor(),
 		ReadTimePolicy{k}.Descriptor(), SetTimePolicy{k}.Descriptor(), ReadTimeReport{k}.Descriptor(),
-		ReadEstimatesVsActuals{k}.Descriptor(), ExportTimeRecords{k}.Descriptor(),
+		ReadEstimatesVsActuals{k}.Descriptor(),
 	} {
 		if d.Module != "TIME" || d.Activity.Exempt == "" || d.TokenScope == "" {
 			t.Errorf("%s: %+v", d.Name, d)

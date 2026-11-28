@@ -529,7 +529,7 @@ var CostColumns = []string{"rate_minor", "currency", "cost_minor", "bill_rate_mi
 
 // Descriptor is the catalogue entry.
 func (h ExportTimeRecords) Descriptor() usecase.Descriptor {
-	return descriptor(usecase.Descriptor{
+	return exportDescriptor(usecase.Descriptor{
 		Name: ExportTimeRecordsName,
 		Summary: "Exports time records of a range of days for accounting, at most 50000, in fixed columns: the " +
 			"caller's own with `mine`, else also other people's where the caller approves time; where the workspace " +
