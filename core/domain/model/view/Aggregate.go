@@ -305,7 +305,8 @@ func ParseAggregation(raw any, path string) (Aggregation, error) {
 		if err != nil {
 			return Aggregation{}, err
 		}
-		if !target.Groupable {
+		// A summary keys a row by one value: a grouping in pages but by parent_id has none.
+		if paged := (GroupBy{Field: target}).Paged(); !target.Groupable || paged && target.Name != FieldParentID {
 			return Aggregation{}, fieldError(path+"/group_by", "query.field_not_groupable",
 				map[string]string{"field": target.Name})
 		}
