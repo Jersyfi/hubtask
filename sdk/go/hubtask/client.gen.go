@@ -37023,14 +37023,14 @@ type ClientInterface interface {
 
 	// SuggestArticles The articles a service's portal offers for what a requester types
 	//
-	// At most ten articles published to the service's portal that the words find, best first - or, without words, the most read: offered while a request is typed, so that a question answered already need not be asked. Each in the reader's language where a variant of its page is written in it, and found by that variant's words. Only live pages, never one behind a restriction. Needs REQUEST at the collection.
+	// At most ten articles published to the service's portal that the words find, best first - or, without words, the most read: offered while a request is typed, so that a question answered already need not be asked. Each in the reader's language where a variant of its page is written in it, and found by that variant's words, where the page's hub uses the Wiki's option *Translations*; elsewhere the page itself. Only live pages, never one behind a restriction. Needs REQUEST at the collection.
 	//
 	// Corresponds with GET /articles (the `SuggestArticles` operationId).
 	SuggestArticles(ctx context.Context, params *SuggestArticlesParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// ReadArticle Open an article of a service's portal
 	//
-	// The article's page alone with its Markdown body, as it stands now, in the reader's language where a variant of the page is written in it - the exact tag first, then the language alone, then the page itself; the opening is counted on the article. Unpublished, trashed, archived or restricted since, it is not found. Needs REQUEST at the collection.
+	// The article's page alone with its Markdown body, as it stands now, in the reader's language where a variant of the page is written in it - the exact tag first, then the language alone, then the page itself - where the page's hub uses the Wiki's option *Translations*, elsewhere the page itself; the opening is counted on the article. Unpublished, trashed, archived or restricted since, it is not found. Needs REQUEST at the collection.
 	//
 	// Corresponds with GET /articles/{pageId} (the `ReadArticle` operationId).
 	ReadArticle(ctx context.Context, pageId PageId, params *ReadArticleParams, reqEditors ...RequestEditorFn) (*http.Response, error)
@@ -51355,7 +51355,7 @@ func (c *Client) DecideApproval(ctx context.Context, approvalId openapi_types.UU
 
 // SuggestArticles The articles a service's portal offers for what a requester types
 //
-// At most ten articles published to the service's portal that the words find, best first - or, without words, the most read: offered while a request is typed, so that a question answered already need not be asked. Each in the reader's language where a variant of its page is written in it, and found by that variant's words. Only live pages, never one behind a restriction. Needs REQUEST at the collection.
+// At most ten articles published to the service's portal that the words find, best first - or, without words, the most read: offered while a request is typed, so that a question answered already need not be asked. Each in the reader's language where a variant of its page is written in it, and found by that variant's words, where the page's hub uses the Wiki's option *Translations*; elsewhere the page itself. Only live pages, never one behind a restriction. Needs REQUEST at the collection.
 //
 // Corresponds with GET /articles (the `SuggestArticles` operationId).
 func (c *Client) SuggestArticles(ctx context.Context, params *SuggestArticlesParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -51372,7 +51372,7 @@ func (c *Client) SuggestArticles(ctx context.Context, params *SuggestArticlesPar
 
 // ReadArticle Open an article of a service's portal
 //
-// The article's page alone with its Markdown body, as it stands now, in the reader's language where a variant of the page is written in it - the exact tag first, then the language alone, then the page itself; the opening is counted on the article. Unpublished, trashed, archived or restricted since, it is not found. Needs REQUEST at the collection.
+// The article's page alone with its Markdown body, as it stands now, in the reader's language where a variant of the page is written in it - the exact tag first, then the language alone, then the page itself - where the page's hub uses the Wiki's option *Translations*, elsewhere the page itself; the opening is counted on the article. Unpublished, trashed, archived or restricted since, it is not found. Needs REQUEST at the collection.
 //
 // Corresponds with GET /articles/{pageId} (the `ReadArticle` operationId).
 func (c *Client) ReadArticle(ctx context.Context, pageId PageId, params *ReadArticleParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -118938,7 +118938,7 @@ type ClientWithResponsesInterface interface {
 
 	// SuggestArticlesWithResponse The articles a service's portal offers for what a requester types
 	//
-	// At most ten articles published to the service's portal that the words find, best first - or, without words, the most read: offered while a request is typed, so that a question answered already need not be asked. Each in the reader's language where a variant of its page is written in it, and found by that variant's words. Only live pages, never one behind a restriction. Needs REQUEST at the collection.
+	// At most ten articles published to the service's portal that the words find, best first - or, without words, the most read: offered while a request is typed, so that a question answered already need not be asked. Each in the reader's language where a variant of its page is written in it, and found by that variant's words, where the page's hub uses the Wiki's option *Translations*; elsewhere the page itself. Only live pages, never one behind a restriction. Needs REQUEST at the collection.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -118947,7 +118947,7 @@ type ClientWithResponsesInterface interface {
 
 	// ReadArticleWithResponse Open an article of a service's portal
 	//
-	// The article's page alone with its Markdown body, as it stands now, in the reader's language where a variant of the page is written in it - the exact tag first, then the language alone, then the page itself; the opening is counted on the article. Unpublished, trashed, archived or restricted since, it is not found. Needs REQUEST at the collection.
+	// The article's page alone with its Markdown body, as it stands now, in the reader's language where a variant of the page is written in it - the exact tag first, then the language alone, then the page itself - where the page's hub uses the Wiki's option *Translations*, elsewhere the page itself; the opening is counted on the article. Unpublished, trashed, archived or restricted since, it is not found. Needs REQUEST at the collection.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -178656,7 +178656,7 @@ func (c *ClientWithResponses) DecideApprovalWithResponse(ctx context.Context, ap
 
 // SuggestArticlesWithResponse The articles a service's portal offers for what a requester types
 //
-// At most ten articles published to the service's portal that the words find, best first - or, without words, the most read: offered while a request is typed, so that a question answered already need not be asked. Each in the reader's language where a variant of its page is written in it, and found by that variant's words. Only live pages, never one behind a restriction. Needs REQUEST at the collection.
+// At most ten articles published to the service's portal that the words find, best first - or, without words, the most read: offered while a request is typed, so that a question answered already need not be asked. Each in the reader's language where a variant of its page is written in it, and found by that variant's words, where the page's hub uses the Wiki's option *Translations*; elsewhere the page itself. Only live pages, never one behind a restriction. Needs REQUEST at the collection.
 //
 // Returns a wrapper object for the known response body format(s).
 //
@@ -178671,7 +178671,7 @@ func (c *ClientWithResponses) SuggestArticlesWithResponse(ctx context.Context, p
 
 // ReadArticleWithResponse Open an article of a service's portal
 //
-// The article's page alone with its Markdown body, as it stands now, in the reader's language where a variant of the page is written in it - the exact tag first, then the language alone, then the page itself; the opening is counted on the article. Unpublished, trashed, archived or restricted since, it is not found. Needs REQUEST at the collection.
+// The article's page alone with its Markdown body, as it stands now, in the reader's language where a variant of the page is written in it - the exact tag first, then the language alone, then the page itself - where the page's hub uses the Wiki's option *Translations*, elsewhere the page itself; the opening is counted on the article. Unpublished, trashed, archived or restricted since, it is not found. Needs REQUEST at the collection.
 //
 // Returns a wrapper object for the known response body format(s).
 //

@@ -249,17 +249,70 @@ func (h SuggestArticles) Execute(ctx context.Context, actor appshared.ActorConte
 		return out, nil
 	}
 	err := h.Space.UnitOfWork.WithinReadOnly(ctx, actor.PersistenceScope(), func(ctx context.Context) error {
-		hits, err := h.Space.Articles.Search(ctx, collectionID, h.Space.Text.NFC(text),
-			h.Space.languagesOf(actor), domain.MaxArticleSuggestions)
+		text := h.Space.Text.NFC(text)
+		hits, err := h.Space.Articles.Search(ctx, collectionID, text, h.Space.languagesOf(actor), domain.MaxArticleSuggestions)
+		if err != nil {
+			return err
+		}
+		if hits, err = h.Space.untranslated(ctx, actor.TenantID, collectionID, text, hits); err != nil {
+			return err
+		}
 		for _, hit := range hits {
 			out = append(out, usecase.Output{
 				"page_id": hit.PageID.String(), "title": hit.Title, "icon": hit.Icon,
 				"excerpt": domain.PlainExcerpt(hit.Excerpt), "content_language": nilIfEmpty(hit.ContentLanguage), "updated_at": hit.UpdatedAt,
 			})
 		}
-		return err
+		return nil
 	})
 	return out, err
+}
+
+// untranslated answers each suggestion a variant answered in its source's place where the
+// source's hub leaves Translations out (premise 87): as the plain search finds the source, or
+// not at all, since the variant's words found it.
+func (s Space) untranslated(ctx context.Context, tenant, collectionID shared.ID, text string, hits []repository.ArticleHit) ([]repository.ArticleHit, error) {
+	asked := map[shared.ID]bool{}
+	answered := map[shared.ID]bool{}
+	for _, hit := range hits {
+		source, err := s.find(ctx, hit.PageID, false)
+		if err != nil {
+			return nil, err
+		}
+		if hit.ContentLanguage == source.ContentLanguage {
+			continue
+		}
+		translates, seen := asked[source.HubID]
+		if !seen {
+			if translates, err = s.translates(ctx, tenant, source.HubID); err != nil {
+				return nil, err
+			}
+			asked[source.HubID] = translates
+		}
+		if !translates {
+			answered[hit.PageID] = true
+		}
+	}
+	if len(answered) == 0 {
+		return hits, nil
+	}
+	plain, err := s.Articles.Search(ctx, collectionID, text, nil, domain.MaxArticleSuggestions)
+	if err != nil {
+		return nil, err
+	}
+	own := make(map[shared.ID]repository.ArticleHit, len(plain))
+	for _, hit := range plain {
+		own[hit.PageID] = hit
+	}
+	kept := make([]repository.ArticleHit, 0, len(hits))
+	for _, hit := range hits {
+		if !answered[hit.PageID] {
+			kept = append(kept, hit)
+		} else if source, found := own[hit.PageID]; found {
+			kept = append(kept, source)
+		}
+	}
+	return kept, nil
 }
 
 // Descriptor is the catalogue entry.
@@ -268,7 +321,8 @@ func (h SuggestArticles) Descriptor() usecase.Descriptor {
 		Name: SuggestArticlesName, Permission: service.PermissionRequest,
 		Summary: "Answers at most ten articles of a service's portal that the words a requester " +
 			"has typed find, best first - or, without words, the most read - each in the " +
-			"requester's language where a variant of its page is written in it. Only live pages " +
+			"requester's language where a variant of its page is written in it and its hub uses " +
+			"Translations. Only live pages " +
 			"published to that service, never one behind a restriction.",
 		SideEffects: "None. Reads only.",
 		TokenScope:  pagesRead, ReadOnly: true,
@@ -367,6 +421,7 @@ func (h ReadArticle) Descriptor() usecase.Descriptor {
 		Name: ReadArticleName, Permission: service.PermissionRequest,
 		Summary: "Opens an article of a service's portal - the page alone, with its Markdown body, " +
 			"as it stands now, in the requester's language where a variant of it is written in it " +
+			"and its hub uses Translations " +
 			"- and counts the opening. Unpublished, trashed, archived or restricted since, it is not found.",
 		SideEffects: "Counts one opening, with an audit entry.",
 		TokenScope:  pagesRead,

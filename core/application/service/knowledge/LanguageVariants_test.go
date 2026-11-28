@@ -12,8 +12,19 @@ import (
 	repository "github.com/Jersyfi/hubtask/core/application/repository/knowledge"
 	appshared "github.com/Jersyfi/hubtask/core/application/shared"
 	domain "github.com/Jersyfi/hubtask/core/domain/model/knowledge"
+	"github.com/Jersyfi/hubtask/core/domain/model/module"
 	"github.com/Jersyfi/hubtask/core/domain/model/shared"
 )
+
+// translating holds the hubs that use the Wiki's Translations.
+type translating map[shared.ID]bool
+
+func (t translating) RequireOption(_ context.Context, _ appshared.ActorContext, hub, _ shared.ID, ref module.OptionRef) error {
+	if ref != module.Translations || !t[hub] {
+		return module.OptionRefusal(ref, module.OptionOffCode)
+	}
+	return nil
+}
 
 // tongues keeps the links beside the store's pages.
 type tongues struct {
@@ -90,6 +101,7 @@ func TestAnArticleIsReadInTheRequestersLanguage(t *testing.T) {
 	links := &tongues{links: map[shared.ID]domain.LanguageLink{}, pages: f.store}
 	articles := spoken{shelf: &shelf{articles: map[[2]shared.ID]*domain.Article{}, ratings: map[[3]shared.ID]bool{}, pages: f.store}, tongues: links}
 	f.space.Articles, f.space.Variants, f.space.Containers, f.space.Authorizer, f.space.Text = articles, links, services{}, requesterGate{}, plain{}
+	f.space.Options = translating{hub: true}
 	ctx := context.Background()
 	source := f.create(t, anna, hub, "", "Reset your password", "how to reset the password")
 	german := f.create(t, anna, hub, "", "Passwort zurücksetzen", "so setzt du das Passwort zurück")
@@ -181,5 +193,40 @@ func TestAnArticleIsReadInTheRequestersLanguage(t *testing.T) {
 	}
 	if err := unlink.Execute(ctx, as(anna), german.ID); code(err) != "pages.variant_not_found" {
 		t.Fatalf("a second unlink answered %v", err)
+	}
+}
+
+// Premise 86: a reader of a portal reads a page's language variant only where the page's hub uses
+// the Wiki's Translations; elsewhere, and without the port to ask, the source itself, in the
+// reading and in the suggestions alike.
+func TestAnArticleIsReadInItsOwnLanguageWhereItsHubLeavesTranslationsOut(t *testing.T) {
+	for _, tc := range []struct {
+		name    string
+		options OptionsInUse
+	}{{"out of use", translating{}}, {"no port", nil}} {
+		t.Run(tc.name, func(t *testing.T) {
+			f := newFixture()
+			links := &tongues{links: map[shared.ID]domain.LanguageLink{}, pages: f.store}
+			articles := spoken{shelf: &shelf{articles: map[[2]shared.ID]*domain.Article{}, ratings: map[[3]shared.ID]bool{}, pages: f.store}, tongues: links}
+			f.space.Articles, f.space.Variants, f.space.Containers, f.space.Authorizer, f.space.Text = articles, links, services{}, requesterGate{}, plain{}
+			ctx := context.Background()
+			source := f.create(t, anna, hub, "", "Reset your password", "the Passwort, reset")
+			german := f.create(t, anna, hub, "", "Passwort zurücksetzen", "so setzt du das Passwort zurück")
+			if err := links.Link(ctx, domain.LanguageLink{PageID: german.ID, SourceID: source.ID, Language: "de"}); err != nil {
+				t.Fatal(err)
+			}
+			if _, err := (PublishPageToPortal{Space: f.space}).Execute(ctx, as(anna), source.ID, desk, false); err != nil {
+				t.Fatal(err)
+			}
+			f.space.Options = tc.options
+			read, err := (ReadArticle{Space: f.space}).Execute(ctx, in("de"), desk, source.ID)
+			if err != nil || read.Page.ID != source.ID || read.Language != "" {
+				t.Fatalf("ReadArticle in de: %+v %v, want the source", read, err)
+			}
+			hits, err := (SuggestArticles{Space: f.space}).Execute(ctx, in("de"), desk, "Passwort")
+			if err != nil || len(hits) != 1 || hits[0]["title"] != source.Title || hits[0]["content_language"] != nil {
+				t.Fatalf("SuggestArticles in de: %v %v, want the source", hits, err)
+			}
+		})
 	}
 }

@@ -26,6 +26,25 @@ const (
 	PageLanguageUnlinkedAction audit.Action = "page.language_unlinked"
 )
 
+// OptionsInUse refuses an option out of use at a hub or a collection of it (setting.Modules).
+type OptionsInUse interface {
+	RequireOption(ctx context.Context, actor appshared.ActorContext, hubID, collectionID shared.ID, ref module.OptionRef) error
+}
+
+// translates answers whether a page's hub uses the Wiki's Translations, asked as the system: a
+// portal's reader need not read the hub (premise 86). A refusal is no failure.
+func (s Space) translates(ctx context.Context, tenant, hubID shared.ID) (bool, error) {
+	if s.Options == nil {
+		return false, nil
+	}
+	system := appshared.ActorContext{Kind: appshared.ActorSystem, TenantID: tenant}
+	err := s.Options.RequireOption(ctx, system, hubID, "", module.Translations)
+	if errors.Is(err, shared.ErrForbidden) {
+		return false, nil
+	}
+	return err == nil, err
+}
+
 // languagesOf is what a portal answers an actor in, preferred first.
 func (s Space) languagesOf(actor appshared.ActorContext) []string {
 	if s.Variants == nil {
@@ -46,6 +65,9 @@ func (s Space) inLanguageOf(ctx context.Context, actor appshared.ActorContext, s
 	preferred := s.languagesOf(actor)
 	if len(preferred) == 0 {
 		return read, nil
+	}
+	if translates, err := s.translates(ctx, actor.TenantID, source.HubID); err != nil || !translates {
+		return read, err
 	}
 	variants, err := s.Variants.VariantsOf(ctx, source.ID)
 	if err != nil {

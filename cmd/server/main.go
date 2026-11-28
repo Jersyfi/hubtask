@@ -2142,6 +2142,8 @@ func run() error {
 		// A page published to a service's portal (UC-DOC-13).
 		Articles: postgres.NewPageArticleRepository(),
 		Variants: postgres.PageLanguageVariantRepository{},
+		// A portal reads a variant only where the page's hub uses Translations (premise 86).
+		Options: modules,
 		// A page's pictures and files (UC-DOC-14).
 		Media: mediaObjects,
 		// A space's drafts until they are published (UC-DOC-15).
