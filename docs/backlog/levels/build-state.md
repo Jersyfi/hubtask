@@ -68,21 +68,22 @@ Never two full verification runs at once; nothing runs beside `make gate-selftes
 | S13 Coherence pass | open | | |
 | S14 Presentation | open | | |
 
-**Next step (S3):** P5's next row of the [S3 record](#s3-server-products-and-options): the Wiki's
-*Help articles* (`module.knowledge.help_articles`, needing `SERVICE_DESK`): its six operations
-(`PublishPageToPortal`, `UnpublishPageFromPortal`, `SuggestArticles`, `ReadArticle`,
-`RateArticle`, `ListPortalKnowledge`) through the gate, each judged at the service's hub by its
-`collection_id`, the contract's sentences, its name in both locales, its row in `optionRows` and in
-`catalogueRows` (dropping its `joins`), and its reach statement with its cross-tenant test, failing
-first; then Approvals under Workflows with `TakeStep` and the designer's step approval failing
-closed; then the other moves of application §3.4-§3.5. The roadmap's bars through
-`Steward.Schedules` (choice 241) wait for the Planning rows' owner reading. *Sessions* and *Every
-act approved* move with P6. An option marked *collection* joins without its mark until P8 (choice
-195), and the gate's rule for such an option on an operation above a collection waits for the
-owner (choice 196). `ModuleState.bundle` goes with P7. Open for the owner from S2: choice 170,
-with the choices the S2 record names for the owner or the reviewer; from S3, choices 196, 211
-(built, open to overrule), 213 (built, open to overrule), 225 (built, open to overrule, with
-choice 239's question), 230 and 251 (built as the table states, open to overrule).
+**Next step (S3):** P5's next row of the [S3 record](#s3-server-products-and-options):
+dashboards and digests under `INSIGHT` (application §3.4: `goal/Dashboards.go`, `Digests.go`,
+`DashboardFilter.go` take a descriptor of Insight, `dashboard_id` resolving to its hub, a dashboard
+of the workspace judged by the workspace's value, the goals widget alone answering `module.off
+{GOALS}`; contract §7.4), test first; then Posts without Knowledge (`Module.Needs`, a post's page
+through the base note operations, `knowledge/Posts_test.go`); then business calendars without the
+desk (§3.5, writes with STRUCTURE at the workspace or the hub); then `exportPage`,
+`exportWhiteboard` and `exportTimeRecords` without a module (contract §7.4); then choice 259's
+proposal; then P5 is done and P6 begins (*Every act approved* in admission, *Sessions*, the alert
+intake). The roadmap's bars through `Steward.Schedules` (choice 241) wait for the Planning rows'
+owner reading. An option marked *collection* joins without its mark until P8 (choice 195), and the
+gate's rule for such an option on an operation above a collection waits for the owner (choice
+196). `ModuleState.bundle` goes with P7. Open for the owner from S2: choice 170, with the choices
+the S2 record names for the owner or the reviewer; from S3, choices 196, 211 (built, open to
+overrule), 213 (built, open to overrule), 225 (built, open to overrule, with choice 239's
+question), 230 and 251 (built as the table states, open to overrule).
 
 ## Stage records
 
@@ -761,8 +762,8 @@ gate-integration` (423.5 s) and `make gate-data` green on `5da720923`.
 `2514cf4fd`, `ca3fee4b0`, `daef7a8ea`, `29d4da2ab`, `2fc3581d5`, `46612c1d3`, `30dfd5a4c`,
 `b7313c975`, `d81f8d8fb`, `bc801968f`, `f4a0cdf84`, `7eef707e6`, `5fcc5f452`, `5029af1f2`,
 `28c6fcf8d`, `45d029a2d`, `4553e0a95`, `f2a674875`, `0fe80395c`, `85e100ef7`, `de230e2bf`,
-`a468af356`, `1a6f43600`, `12b57e792`, `4eff1aac4`, `56c71486f`, `216d842df`, `099a9c2b5`;
-the notes commits
+`a468af356`, `1a6f43600`, `12b57e792`, `4eff1aac4`, `56c71486f`, `216d842df`, `099a9c2b5`,
+`73273238f`, `fb3bd07c3`, `ec5ef8171`, `205d163fc`; the notes commits
 `75ca0fed0`, `a6f3d16be`, `61f6eb0de`, `f337cc5e1`, `f684a843d` and this record's
 
 **The cut** (inside out, as S2's; each package runs `make check`, and `make generate` with an empty
@@ -952,6 +953,19 @@ and `DeletePagePublicLink` at the page's hub, the public read asks it at the pag
 locales, its row in `optionRows` (failing first) and `CountPublicLinksReach` with its cross-tenant
 test (failing first).
 
+Then (choices 255-261, premises 98-99): the Wiki's *Help articles* - the six portal operations
+through the gate, each judged at the service's hub by its `collection_id`; the gate refusing an
+option in use whose product is off at the place `module.off`
+(`TestAnOptionNeedingAProductIsRefusedWhereThatProductIsOff`, failing first); its name in both
+locales, its row in `optionRows` (failing first) and `CountHelpArticlesReach` with its
+cross-tenant test (failing first). Then Approvals under Workflows - the six approval and delegation
+operations gated by `module.workflows.approvals` in place of the desk; `TakeStep` refusing a step
+that waits for an approval `module.option_off` before any approval opens
+(`TestAStepWithAnApprovalIsNeverTakenWithoutApprovals`, failing first) and the designer refusing a
+step's approval the same way (`TestAStepApprovalIsWrittenOnlyWhereApprovalsIsInUse`, failing
+first), both closed without the port; its name in both locales, its row in `optionRows` (failing
+first) and `CountApprovalsReach` with its cross-tenant test (failing first).
+
 **Not done:** P2's catalogue rows of application §3.1 (with P4, choice 172), Posts' need (P5,
 choice 177); of P3 `ModuleState.bundle` (P7), `collection_options_test.go` and the *collection*
 marks (with P8's section, choice 195), the preview's hubs and collections reached (S9, choice 190)
@@ -960,9 +974,10 @@ and each option's own statement in `CountOptionReach` (with its row, P4); the pl
 (P10); the hub level of `knowledge.public_links` (with its row, choice 215); a handed-in week
 once Timesheets leaves use (choice 230); the roadmap's bars through the bare `Steward.Schedules`
 (choice 241); the replica's and the search's reads of Assets' and
-Time's records (premise 80, with P9); of P5 the Wiki's *Help articles*, Approvals under Workflows
-and the other moves (dashboards under Insight, Posts without Knowledge, business calendars without
-the desk, the three exports without a module); the reads premise 96 names; a hub's own screen for
+Time's records (premise 80, with P9); of P5 the other moves (dashboards under Insight, Posts
+without Knowledge, business calendars without the desk, the three exports without a module); the
+reminders of an approval waiting where Approvals went out of use (choice 259); the reads premise
+96 names; a hub's own screen for
 *Sharing outside* (S9, choice 253); P6-P11.
 
 **Measured:** nothing yet.
@@ -1044,6 +1059,13 @@ commit; every new test red before its change (the domain and review tests first 
 field, then red by behaviour once the field stood), each new `CountOptionReach` test red without
 its statement, green alone with it; `make gate-integration` green on `099a9c2b5`
 (`test/integration` 440.2 s). Not run: `make verify`, `make gate-data`, the e2e suites.
+After *Help articles* and Approvals: `make check` green on the exact tree of each of
+`73273238f`, `fb3bd07c3`, `ec5ef8171` and `205d163fc`; `make generate` and `make api-client`
+leave `git status --short` empty on `73273238f` and `ec5ef8171`, `make generate` on each reach
+commit; every new test red before its change (the catalogue's table test red without the
+option, the use case tests first red by a missing field, then by behaviour once it stood), each
+new `CountOptionReach` test red without its statement, green alone with it. Not run: `make
+verify`, `make gate-data`, the e2e suites.
 
 ## Premises
 
@@ -1425,6 +1447,14 @@ Premises of the concept or specification the code proved false, and how the buil
 97. *The concept gives the drafts flag levels above the hub* (concept §7.5, the flags' levels):
     `knowledge.drafts` gains the installation, the plan and the workspace there, while
     choice 248 keeps it the hub's alone, so no level above can lock drafts on or off yet.
+98. *No switch keeps an option's need of a product*: `refuseUnmet` (`setting/Modules.go`) holds
+    only a module's needs (`module.Unmet`), and `refuseUnmetOption` only an option's write, so
+    the desk can be switched off at a hub or the workspace where *Help articles* is in use, and
+    the gate's resolution (`ResolveOption`) never read `Needs`; closed by choice 255.
+99. *The approval use cases are the desk's approval service*: the six descriptors are methods of
+    `servicedesk.Approvals` with the desk's approval repository, timers and notifiers
+    (`Approvals.go`, `Delegation.go`, `ApprovalReminders.go`), so their move to
+    `workflow/Approvals.go` (application §3.4) carries that service across packages (choice 256).
 
 **Stage S0:**
 
@@ -2789,6 +2819,38 @@ Premises of the concept or specification the code proved false, and how the buil
      S9.
 254. *What Sharing outside's reach counts* (`CountPublicLinksReach`): `links`, the public links of
      pages outside the trash.
+255. *Help articles at the service's hub, and its need held by the gate* (premise 98): the six
+     operations are judged where `collection_id` places them, which the gate reads before
+     `page_id`, so publishing a page of another hub is judged at the service's hub. `optionIn`
+     refuses an option resolved in use `module.off` naming a product it needs that is off at the
+     place; *Help articles* is the one such option. Its German name is "Hilfeartikel".
+256. *The approval use cases stay in the desk's files* (premise 99): `approvalDescriptor`
+     (`servicedesk/Desk.go`) gives the six descriptors `WORKFLOWS` and the option where they
+     are; the move to `workflow/` changes no behaviour and is left to a tidy pass, for the
+     reviewer.
+257. *Approvals joins without its collection mark until P8* (choice 195): chosen per hub.
+     `DecideApproval` and `ReadEntryApprovals` are judged at the entry's hub (`approval_id`,
+     `item_id`), `ListMyApprovals` and the three delegation operations at the workspace, where an
+     option is in use while it is allowed (§3.2 step 7). `TakeStep.Options` (the port
+     `LadderOptions`, served by `Modules`) is asked at the entry's collection and its hub; a step
+     taken by its decision (`TakenByApproval`) is not asked again. Its German name is "Freigaben",
+     the word the designer and the trail already use.
+258. *The designer refuses every step approval it writes out of use*: `CreateWorkflow` and
+     `SaveWorkflowDraft` ask `Desk.Options` at the workflow's hub, or the workspace for its own,
+     and refuse at `/shape/steps/<i>/approval`; without the port they refuse. A copy
+     (`CopyWorkflowHere`) and publishing a draft saved before are not asked: such a step is still
+     never taken, as `TakeStep` refuses it. A hub that left Approvals out edits a workflow with an
+     approval only by taking the approval out.
+259. *Reminders of an approval waiting where Approvals went out of use* are not asked:
+     `ApprovalReminders.go` keeps its timers and reminds approvers who can no longer decide
+     (`DecideApproval` refused). Proposal: as the drafts' review reminder (choice 250), a reminder
+     falling due asks the option at the entry's hub as the system and tells nobody where it is out
+     of use. Built: nothing; open for the next worker.
+260. *What Help articles' reach counts* (`CountHelpArticlesReach`): `articles`, the publications
+     of pages outside the trash, and `ratings`, theirs; at a hub those published to its services,
+     wherever the page lives.
+261. *What Approvals' reach counts* (`CountApprovalsReach`): `approvals`, those of entries outside
+     the trash, and `pending`, those still waiting; at a hub those of entries in its collections.
 
 ## Reviews
 
