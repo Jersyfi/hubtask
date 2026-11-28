@@ -70,23 +70,20 @@ Never two full verification runs at once; nothing runs beside `make gate-selftes
 | S13 Coherence pass | open | | |
 | S14 Presentation | open | | |
 
-**Next step (S3):** P7's `relevel` row of the [S3 record](./stages/s3.md), as choice 283
-builds it (premise 113): test first in `config/Plan_test.go` - a template's ladder block carries
-`removed_levels` (a level's key or `HIDE`) into the `SetContainerStructure` input `ladderInput`
-makes, `ConfigTemplatePlan` gains `relevel: [{from, to, entries}]` read from
-`PreviewContainerStructure`'s lines (`work.Relevel`), a level the template names nothing for is
-hidden, and each re-levelled entry checks `links.part_of_level` both ways through `RankHolds`
-(application §2.4); the contract first, then `make generate`, `make api-client` and the web app's
-typecheck. Then P8 (`collection_options`, the collection marks, `collection_options_test.go`).
-The client's half of *Sessions*, of the moves (premise 103) and the *Started from* line go with
-the client stage. The roadmap's bars through `Steward.Schedules` (choice 241) wait for the
-Planning rows' owner reading. An option marked *collection* joins without its mark until P8
-(choice 195), and the gate's rule for such an option on an operation above a collection waits for
-the owner (choice 196). Open for the owner from S2: choice 170, with the choices the S2 record
-names for the owner or the reviewer; from S3, choices 196, 211 (built, open to overrule), 213
-(built, open to overrule), 225 (built, open to overrule, with choice 239's question), 230 and 251
-(built as the table states, open to overrule), 262 (built, open to overrule), 273 (built as the
-specification reads, with a proposal) and 283 (a proposal, to build as its safest option).
+**Next step (S3):** P8 of the [S3 record](./stages/s3.md): the configuration document's
+`collection_options` (`<handle>.<module>.<option>`, contract §13), the *collection* marks on the
+options choice 195 names, and `collection_options_test.go`; then the rest of P8 (the MCP tools and
+`hubctl` commands of the four operations, `modules.options`, `option_lock_doors_test.go`,
+`option_off_keeps_data_test.go`). The client's half of *Sessions*, of the moves (premise 103) and
+the *Started from* line go with the client stage. The roadmap's bars through `Steward.Schedules`
+(choice 241) wait for the Planning rows' owner reading. The gate's rule for an option marked
+*collection* on an operation above a collection waits for the owner (choice 196). Open for the
+owner from S2: choice 170, with the choices the S2 record names for the owner or the reviewer;
+from S3, choices 196, 211 (built, open to overrule), 213 (built, open to overrule), 225 (built,
+open to overrule, with choice 239's question), 230 and 251 (built as the table states, open to
+overrule), 262 (built, open to overrule), 273 (built as the specification reads, with a
+proposal), 283 (built as its safest option, open to overrule) and 286 (a proposal, the narrower
+rule built).
 
 ## Stage records
 
