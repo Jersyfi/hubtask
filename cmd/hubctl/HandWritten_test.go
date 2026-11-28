@@ -71,7 +71,7 @@ var handWritten = map[string]string{
 	"workspace demo":                   "writes the showcase through many operations, each object marked as sample content",
 	"preset ls":                        "draws each preset's levels and views",
 	"quota show":                       "draws each quota with its use and approach",
-	"module ls":                        "draws each module's state and who decided it",
+	"module ls":                        "draws each module's state, who decided it and the options in use",
 	"module on":                        "a fixed state of the module's switch",
 	"module off":                       "a fixed state of the module's switch",
 	"module inherit":                   "a fixed state of the module's switch",
