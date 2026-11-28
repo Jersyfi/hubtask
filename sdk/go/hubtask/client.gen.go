@@ -15988,10 +15988,12 @@ type CiConnectorCredential struct {
 
 // CiConnectorDefine defines model for CiConnectorDefine.
 type CiConnectorDefine struct {
-	AllowedHosts *[]string             `json:"allowed_hosts,omitempty"`
-	BaseUrl      *string               `json:"base_url,omitempty"`
-	CollectionId *openapi_types.UUID   `json:"collection_id,omitempty"`
-	Enabled      *bool                 `json:"enabled,omitempty"`
+	AllowedHosts *[]string           `json:"allowed_hosts,omitempty"`
+	BaseUrl      *string             `json:"base_url,omitempty"`
+	CollectionId *openapi_types.UUID `json:"collection_id,omitempty"`
+	Enabled      *bool               `json:"enabled,omitempty"`
+
+	// EveryMinutes How often it pulls on its own; 0 never. A scheduled pull is skipped while the hub leaves Assets' option *Discovery* out, and owed again a period later.
 	EveryMinutes *int                  `json:"every_minutes,omitempty"`
 	Kind         CiConnectorDefineKind `json:"kind"`
 	Settings     *map[string]string    `json:"settings,omitempty"`
@@ -38894,7 +38896,7 @@ type ClientInterface interface {
 
 	// DeliverCiInventoryWithBody Post a GLPI Agent's inventory
 	//
-	// The server address a GLPI Agent is given: its native inventory protocol, JSON or zlib-compressed JSON. A `contact` is answered with the inventory task; an `inventory` is reconciled as the intake's source - the computer with its serial, addresses and operating system, its installed software related to it. The intake's secret is the credential: as `Authorization: Bearer <secret>`, as the password of HTTP basic authentication (any user name), or signing the post as an alert intake's are. A post with no credential at all is answered `401` with a basic challenge, whatever the address; every other reason not to serve answers the same `404`.
+	// The server address a GLPI Agent is given: its native inventory protocol, JSON or zlib-compressed JSON. A `contact` is answered with the inventory task; an `inventory` is reconciled as the intake's source - the computer with its serial, addresses and operating system, its installed software related to it. The intake's secret is the credential: as `Authorization: Bearer <secret>`, as the password of HTTP basic authentication (any user name), or signing the post as an alert intake's are. A post with no credential at all is answered `401` with a basic challenge, whatever the address; every other reason not to serve answers the same `404`, a connector whose hub leaves Assets' option *Discovery* out among them.
 	//
 	// Takes any type of body and a specified content type.
 	//
@@ -38903,7 +38905,7 @@ type ClientInterface interface {
 
 	// DeliverCiInventory Post a GLPI Agent's inventory
 	//
-	// The server address a GLPI Agent is given: its native inventory protocol, JSON or zlib-compressed JSON. A `contact` is answered with the inventory task; an `inventory` is reconciled as the intake's source - the computer with its serial, addresses and operating system, its installed software related to it. The intake's secret is the credential: as `Authorization: Bearer <secret>`, as the password of HTTP basic authentication (any user name), or signing the post as an alert intake's are. A post with no credential at all is answered `401` with a basic challenge, whatever the address; every other reason not to serve answers the same `404`.
+	// The server address a GLPI Agent is given: its native inventory protocol, JSON or zlib-compressed JSON. A `contact` is answered with the inventory task; an `inventory` is reconciled as the intake's source - the computer with its serial, addresses and operating system, its installed software related to it. The intake's secret is the credential: as `Authorization: Bearer <secret>`, as the password of HTTP basic authentication (any user name), or signing the post as an alert intake's are. A post with no credential at all is answered `401` with a basic challenge, whatever the address; every other reason not to serve answers the same `404`, a connector whose hub leaves Assets' option *Discovery* out among them.
 	//
 	// Takes a body of the `application/json` content type.
 	//
@@ -55116,7 +55118,7 @@ func (c *Client) DefineCiClass(ctx context.Context, classKey string, params *Def
 
 // DeliverCiInventoryWithBody Post a GLPI Agent's inventory
 //
-// The server address a GLPI Agent is given: its native inventory protocol, JSON or zlib-compressed JSON. A `contact` is answered with the inventory task; an `inventory` is reconciled as the intake's source - the computer with its serial, addresses and operating system, its installed software related to it. The intake's secret is the credential: as `Authorization: Bearer <secret>`, as the password of HTTP basic authentication (any user name), or signing the post as an alert intake's are. A post with no credential at all is answered `401` with a basic challenge, whatever the address; every other reason not to serve answers the same `404`.
+// The server address a GLPI Agent is given: its native inventory protocol, JSON or zlib-compressed JSON. A `contact` is answered with the inventory task; an `inventory` is reconciled as the intake's source - the computer with its serial, addresses and operating system, its installed software related to it. The intake's secret is the credential: as `Authorization: Bearer <secret>`, as the password of HTTP basic authentication (any user name), or signing the post as an alert intake's are. A post with no credential at all is answered `401` with a basic challenge, whatever the address; every other reason not to serve answers the same `404`, a connector whose hub leaves Assets' option *Discovery* out among them.
 //
 // Takes any type of body and a specified content type.
 //
@@ -55135,7 +55137,7 @@ func (c *Client) DeliverCiInventoryWithBody(ctx context.Context, tenantId openap
 
 // DeliverCiInventory Post a GLPI Agent's inventory
 //
-// The server address a GLPI Agent is given: its native inventory protocol, JSON or zlib-compressed JSON. A `contact` is answered with the inventory task; an `inventory` is reconciled as the intake's source - the computer with its serial, addresses and operating system, its installed software related to it. The intake's secret is the credential: as `Authorization: Bearer <secret>`, as the password of HTTP basic authentication (any user name), or signing the post as an alert intake's are. A post with no credential at all is answered `401` with a basic challenge, whatever the address; every other reason not to serve answers the same `404`.
+// The server address a GLPI Agent is given: its native inventory protocol, JSON or zlib-compressed JSON. A `contact` is answered with the inventory task; an `inventory` is reconciled as the intake's source - the computer with its serial, addresses and operating system, its installed software related to it. The intake's secret is the credential: as `Authorization: Bearer <secret>`, as the password of HTTP basic authentication (any user name), or signing the post as an alert intake's are. A post with no credential at all is answered `401` with a basic challenge, whatever the address; every other reason not to serve answers the same `404`, a connector whose hub leaves Assets' option *Discovery* out among them.
 //
 // Takes a body of the `application/json` content type.
 //
@@ -120937,7 +120939,7 @@ type ClientWithResponsesInterface interface {
 
 	// DeliverCiInventoryWithBodyWithResponse Post a GLPI Agent's inventory
 	//
-	// The server address a GLPI Agent is given: its native inventory protocol, JSON or zlib-compressed JSON. A `contact` is answered with the inventory task; an `inventory` is reconciled as the intake's source - the computer with its serial, addresses and operating system, its installed software related to it. The intake's secret is the credential: as `Authorization: Bearer <secret>`, as the password of HTTP basic authentication (any user name), or signing the post as an alert intake's are. A post with no credential at all is answered `401` with a basic challenge, whatever the address; every other reason not to serve answers the same `404`.
+	// The server address a GLPI Agent is given: its native inventory protocol, JSON or zlib-compressed JSON. A `contact` is answered with the inventory task; an `inventory` is reconciled as the intake's source - the computer with its serial, addresses and operating system, its installed software related to it. The intake's secret is the credential: as `Authorization: Bearer <secret>`, as the password of HTTP basic authentication (any user name), or signing the post as an alert intake's are. A post with no credential at all is answered `401` with a basic challenge, whatever the address; every other reason not to serve answers the same `404`, a connector whose hub leaves Assets' option *Discovery* out among them.
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -120946,7 +120948,7 @@ type ClientWithResponsesInterface interface {
 
 	// DeliverCiInventoryWithResponse Post a GLPI Agent's inventory
 	//
-	// The server address a GLPI Agent is given: its native inventory protocol, JSON or zlib-compressed JSON. A `contact` is answered with the inventory task; an `inventory` is reconciled as the intake's source - the computer with its serial, addresses and operating system, its installed software related to it. The intake's secret is the credential: as `Authorization: Bearer <secret>`, as the password of HTTP basic authentication (any user name), or signing the post as an alert intake's are. A post with no credential at all is answered `401` with a basic challenge, whatever the address; every other reason not to serve answers the same `404`.
+	// The server address a GLPI Agent is given: its native inventory protocol, JSON or zlib-compressed JSON. A `contact` is answered with the inventory task; an `inventory` is reconciled as the intake's source - the computer with its serial, addresses and operating system, its installed software related to it. The intake's secret is the credential: as `Authorization: Bearer <secret>`, as the password of HTTP basic authentication (any user name), or signing the post as an alert intake's are. A post with no credential at all is answered `401` with a basic challenge, whatever the address; every other reason not to serve answers the same `404`, a connector whose hub leaves Assets' option *Discovery* out among them.
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -181789,7 +181791,7 @@ func (c *ClientWithResponses) DefineCiClassWithResponse(ctx context.Context, cla
 
 // DeliverCiInventoryWithBodyWithResponse Post a GLPI Agent's inventory
 //
-// The server address a GLPI Agent is given: its native inventory protocol, JSON or zlib-compressed JSON. A `contact` is answered with the inventory task; an `inventory` is reconciled as the intake's source - the computer with its serial, addresses and operating system, its installed software related to it. The intake's secret is the credential: as `Authorization: Bearer <secret>`, as the password of HTTP basic authentication (any user name), or signing the post as an alert intake's are. A post with no credential at all is answered `401` with a basic challenge, whatever the address; every other reason not to serve answers the same `404`.
+// The server address a GLPI Agent is given: its native inventory protocol, JSON or zlib-compressed JSON. A `contact` is answered with the inventory task; an `inventory` is reconciled as the intake's source - the computer with its serial, addresses and operating system, its installed software related to it. The intake's secret is the credential: as `Authorization: Bearer <secret>`, as the password of HTTP basic authentication (any user name), or signing the post as an alert intake's are. A post with no credential at all is answered `401` with a basic challenge, whatever the address; every other reason not to serve answers the same `404`, a connector whose hub leaves Assets' option *Discovery* out among them.
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
@@ -181804,7 +181806,7 @@ func (c *ClientWithResponses) DeliverCiInventoryWithBodyWithResponse(ctx context
 
 // DeliverCiInventoryWithResponse Post a GLPI Agent's inventory
 //
-// The server address a GLPI Agent is given: its native inventory protocol, JSON or zlib-compressed JSON. A `contact` is answered with the inventory task; an `inventory` is reconciled as the intake's source - the computer with its serial, addresses and operating system, its installed software related to it. The intake's secret is the credential: as `Authorization: Bearer <secret>`, as the password of HTTP basic authentication (any user name), or signing the post as an alert intake's are. A post with no credential at all is answered `401` with a basic challenge, whatever the address; every other reason not to serve answers the same `404`.
+// The server address a GLPI Agent is given: its native inventory protocol, JSON or zlib-compressed JSON. A `contact` is answered with the inventory task; an `inventory` is reconciled as the intake's source - the computer with its serial, addresses and operating system, its installed software related to it. The intake's secret is the credential: as `Authorization: Bearer <secret>`, as the password of HTTP basic authentication (any user name), or signing the post as an alert intake's are. A post with no credential at all is answered `401` with a basic challenge, whatever the address; every other reason not to serve answers the same `404`, a connector whose hub leaves Assets' option *Discovery* out among them.
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //

@@ -92,6 +92,14 @@ type Connectors struct {
 	// SwitchedOff tells the hub's and the workspace's administrators once a scheduled connector
 	// switched itself off after its failures. Optional: nil tells nobody, and the run alert stays.
 	SwitchedOff SwitchedOffNotice
+	// Options answers whether the connector's hub uses Discovery, for the work nobody's call
+	// passes through the gate with (choice 225); nil runs none of it.
+	Options OptionsInUse
+}
+
+// OptionsInUse refuses an option out of use at a hub or a collection of it (setting.Modules).
+type OptionsInUse interface {
+	RequireOption(ctx context.Context, actor appshared.ActorContext, hubID, collectionID shared.ID, ref module.OptionRef) error
 }
 
 // SwitchedOffNotice is the message a connector that switched itself off leaves.
@@ -712,6 +720,14 @@ func (s Connectors) RunScheduled(ctx context.Context, tenantID, id shared.ID) (t
 		return *c.NextRunAt, nil
 	}
 	actor := s.runAs(tenantID, c)
+	if err := s.discoveryAt(ctx, actor, c); err != nil {
+		if !errors.Is(err, shared.ErrForbidden) {
+			return time.Time{}, err
+		}
+		// Out of use at the hub: nothing is pulled or recorded, and the duty stays, owed again a
+		// period later, so the pulls go on once the hub uses Discovery again.
+		return now.Add(time.Duration(c.Every) * time.Minute), nil
+	}
 	if err := s.Inventory.authorizeHub(ctx, actor, c.HubID, true, ConnectorRanAction, connectorTarget, c.ID); err != nil {
 		// The person it runs as lost the right to write the hub: the connector fails, as a source
 		// that refuses does, and stops after its failures.
@@ -735,6 +751,15 @@ func (s Connectors) RunScheduled(ctx context.Context, tenantID, id shared.ID) (t
 		return at, nil
 	}
 	return time.Time{}, nil
+}
+
+// discoveryAt refuses where the connector's hub leaves Discovery out (choice 225): a scheduled
+// pull and a pushed inventory are the option's, though no gated call carries them.
+func (s Connectors) discoveryAt(ctx context.Context, actor appshared.ActorContext, c domain.Connector) error {
+	if s.Options == nil {
+		return module.OptionRefusal(module.Discovery, module.OptionOffCode)
+	}
+	return s.Options.RequireOption(ctx, actor, c.HubID, "", module.Discovery)
 }
 
 func nextOf(c domain.Connector) time.Time {

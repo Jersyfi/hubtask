@@ -5627,7 +5627,8 @@ paths:
         credential: as `Authorization: Bearer <secret>`, as the password of HTTP basic
         authentication (any user name), or signing the post as an alert intake's are. A post
         with no credential at all is answered `401` with a basic challenge, whatever the
-        address; every other reason not to serve answers the same `404`.
+        address; every other reason not to serve answers the same `404`, a connector whose hub
+        leaves Assets' option *Discovery* out among them.
       parameters:
         - { name: X-Hubtask-Signature, in: header, schema: { type: string } }
         - { name: X-Hubtask-Timestamp, in: header, schema: { type: string } }
@@ -46606,7 +46607,13 @@ components:
         base_url: { type: string, maxLength: 2000 }
         settings: { type: object, additionalProperties: { type: string, maxLength: 500 } }
         allowed_hosts: { type: array, maxItems: 10, items: { type: string } }
-        every_minutes: { type: integer, minimum: 0, maximum: 10080 }
+        every_minutes:
+          type: integer
+          minimum: 0
+          maximum: 10080
+          description: >
+            How often it pulls on its own; 0 never. A scheduled pull is skipped while the hub
+            leaves Assets' option *Discovery* out, and owed again a period later.
         enabled: { type: boolean }
         collection_id: { type: string, format: uuid }
 

@@ -2342,7 +2342,7 @@ func run() error {
 		Preferences: notificationPreferences, Jobs: jobs, Clock: clockadapter.System{}, IDs: ids,
 	}
 	connectors := cmdbservice.Connectors{
-		Inventory: inventory, Store: postgres.NewCmdbConnectorRepository(),
+		Inventory: inventory, Store: postgres.NewCmdbConnectorRepository(), Options: modules,
 		Pullers: connectoradapter.Pullers{
 			Client: outboundClient.WithTracer(tracing.Tracer("connector")),
 			Breakers: &connectoradapter.BreakerPool{New: func(string) connectoradapter.Breaker {

@@ -1117,7 +1117,7 @@ var generatedCommands = []door{
 			{Name: "base_url", Kind: "string", Help: "", Required: false},
 			{Name: "collection_id", Kind: "uuid", Help: "", Required: false},
 			{Name: "enabled", Kind: "boolean", Help: "", Required: false},
-			{Name: "every_minutes", Kind: "integer", Help: "", Required: false},
+			{Name: "every_minutes", Kind: "integer", Help: "How often it pulls on its own; 0 never", Required: false},
 			{Name: "kind", Kind: "string", Help: "", Required: true},
 			{Name: "settings", Kind: "json", Help: "", Required: false},
 			{Name: "source", Kind: "string", Help: "", Required: true},

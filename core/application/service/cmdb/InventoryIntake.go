@@ -5,6 +5,7 @@ package cmdb
 
 import (
 	"context"
+	"errors"
 
 	appshared "github.com/Jersyfi/hubtask/core/application/shared"
 	domain "github.com/Jersyfi/hubtask/core/domain/model/cmdb"
@@ -36,6 +37,12 @@ type InventoryReceipt struct {
 func (s Connectors) DeliverInventory(ctx context.Context, d AlertDelivery, parse InventoryParser) (InventoryReceipt, error) {
 	c, actor, err := s.intake(ctx, d, true)
 	if err != nil {
+		return InventoryReceipt{}, err
+	}
+	if err := s.discoveryAt(ctx, actor, c); err != nil {
+		if errors.Is(err, shared.ErrForbidden) {
+			return InventoryReceipt{}, intakeNotFound()
+		}
 		return InventoryReceipt{}, err
 	}
 	doc, err := parse(c.Kind, d.Body)

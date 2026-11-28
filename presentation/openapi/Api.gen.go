@@ -15982,10 +15982,12 @@ type CiConnectorCredential struct {
 
 // CiConnectorDefine defines model for CiConnectorDefine.
 type CiConnectorDefine struct {
-	AllowedHosts *[]string             `json:"allowed_hosts,omitempty"`
-	BaseUrl      *string               `json:"base_url,omitempty"`
-	CollectionId *openapi_types.UUID   `json:"collection_id,omitempty"`
-	Enabled      *bool                 `json:"enabled,omitempty"`
+	AllowedHosts *[]string           `json:"allowed_hosts,omitempty"`
+	BaseUrl      *string             `json:"base_url,omitempty"`
+	CollectionId *openapi_types.UUID `json:"collection_id,omitempty"`
+	Enabled      *bool               `json:"enabled,omitempty"`
+
+	// EveryMinutes How often it pulls on its own; 0 never. A scheduled pull is skipped while the hub leaves Assets' option *Discovery* out, and owed again a period later.
 	EveryMinutes *int                  `json:"every_minutes,omitempty"`
 	Kind         CiConnectorDefineKind `json:"kind"`
 	Settings     *map[string]string    `json:"settings,omitempty"`
