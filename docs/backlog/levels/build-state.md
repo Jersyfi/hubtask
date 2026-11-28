@@ -1064,8 +1064,9 @@ After *Help articles* and Approvals: `make check` green on the exact tree of eac
 leave `git status --short` empty on `73273238f` and `ec5ef8171`, `make generate` on each reach
 commit; every new test red before its change (the catalogue's table test red without the
 option, the use case tests first red by a missing field, then by behaviour once it stood), each
-new `CountOptionReach` test red without its statement, green alone with it. Not run: `make
-verify`, `make gate-data`, the e2e suites.
+new `CountOptionReach` test red without its statement, green alone with it; `make
+gate-integration` green on `1bcbbbdd3` (`test/integration` 429.2 s). Not run: `make verify`,
+`make gate-data`, the e2e suites.
 
 ## Premises
 
