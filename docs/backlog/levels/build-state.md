@@ -1926,6 +1926,12 @@ Premises of the concept or specification the code proved false, and how the buil
      0461 when 0460 arrives later, so it lands with S3's 0460 or after it. The other levers change
      what a client sees and are the owner's too: fewer groups a page for an ancestor grouping than
      `MaxGroups` (200).
+171. *`columns:add` takes no lock against a second `columns:add`* (the S2 review, finding 6):
+     `changeColumns` reads the collection and its board inside the write transaction without `FOR
+     UPDATE`, and `AddColumns` refuses `board.columns_exist` only on what it read, so two calls at
+     once under READ COMMITTED could each add the open and the done column. Not built: no run,
+     test or caller has shown it (AGENTS.md "Style"). Once one does, the fix is a `FOR UPDATE` on
+     the collection's row in `changeColumns`, which `RemoveColumns` and `SwitchBoard` share.
 
 ## Reviews
 
