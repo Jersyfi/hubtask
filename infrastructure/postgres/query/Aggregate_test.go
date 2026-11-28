@@ -5,6 +5,7 @@ package query
 
 import (
 	"errors"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -451,5 +452,35 @@ func TestASummaryBySeveralChoicesCountsAnEntryInEachOption(t *testing.T) {
 		if !strings.Contains(statement.SQL, want) {
 			t.Errorf("want %s in\n%s", want, statement.SQL)
 		}
+	}
+}
+
+// A summary's rows come in the order its grouping shows (choice 132's ORDER BY 1 replaced): the due
+// buckets in the enum's order, bound as one array; the statement sorts its own columns, so the
+// grouped key is not written twice.
+func TestASummaryByDueBucketOrdersItsRowsByTheBuckets(t *testing.T) {
+	aggregation := aggregationOf(t, map[string]any{"function": "COUNT", "group_by": "due_bucket"}, nil)
+	aggregation.Due = dueMoments
+	statement, err := Aggregate(searchOf(t, nil, view.Spec{}), aggregation, "UTC", 5001)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{
+		`SELECT s.g, s.p, s.n, s.v FROM (SELECT CASE WHEN wi.due_at IS NULL THEN 'NONE'`,
+		` GROUP BY 1, 2) s(g, p, n, v) ORDER BY array_position($`,
+		`::text[], s.g), s.p ASC NULLS LAST LIMIT $`,
+	} {
+		if !strings.Contains(statement.SQL, want) {
+			t.Errorf("want %s in\n%s", want, statement.SQL)
+		}
+	}
+	found := false
+	for _, arg := range statement.Args {
+		if buckets, ok := arg.([]string); ok && slices.Equal(buckets, view.DueBuckets()) {
+			found = true
+		}
+	}
+	if !found {
+		t.Errorf("the buckets are not bound in their order: %v", statement.Args)
 	}
 }

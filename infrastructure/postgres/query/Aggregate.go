@@ -29,6 +29,11 @@ func Aggregate(
 		return b.statement()
 	}
 
+	ordered := ordersRows(aggregation)
+	if ordered {
+		// The rows sort over the statement's own columns, so the key is written once.
+		b.write(`SELECT s.g, s.p, s.n, s.v FROM (`)
+	}
 	b.write(`SELECT `)
 	b.aggregateGroupKey(aggregation)
 	b.write(`, `)
@@ -88,13 +93,36 @@ func Aggregate(
 		b.param(aggregation.Sight.Reader.String())
 		b.write(`::uuid)`)
 	}
-	if grouped {
+	if ordered {
+		b.write(`) s(g, p, n, v) ORDER BY `)
+		b.rowRank(aggregation)
+		b.write(`, s.p ASC NULLS LAST`)
+	} else if grouped {
 		b.write(` ORDER BY 1 ASC NULLS LAST, 2 ASC NULLS LAST`)
 	}
 	b.write(` LIMIT `)
 	b.param(int64(probe))
 
 	return b.statement()
+}
+
+// ordersRows reports whether a summary's grouping shows its rows in an order of its own rather
+// than by its key as text.
+func ordersRows(aggregation view.Aggregation) bool {
+	return aggregation.GroupBy.Name == view.FieldDueBucket
+}
+
+// rowRank writes the rank of a row of an ordered summary by its key s.g: the due buckets in the
+// enum's order.
+func (b *builder) rowRank(aggregation view.Aggregation) {
+	switch aggregation.GroupBy.Name {
+	case view.FieldDueBucket:
+		b.write(`array_position(`)
+		b.param(view.DueBuckets())
+		b.write(`::text[], s.g)`)
+	default:
+		b.fail(errFieldNotCompilable(aggregation.GroupBy))
+	}
 }
 
 // pages compiles a pages summary: the live pages of the bound spaces - archived ones too where the
