@@ -70,26 +70,23 @@ Never two full verification runs at once; nothing runs beside `make gate-selftes
 | S13 Coherence pass | open | | |
 | S14 Presentation | open | | |
 
-**Next step (S3):** P7's next row of the [S3 record](./stages/s3.md): a
-template version that waits for the release gate (contract §10, data §7), test first in
-`config/Plan_test.go` - `domain.Template` gains `RequiresFloor` (a shipped file's
-`requires_floor`; the loader of `config/Shipped.go` reads `shipped/previous/` beside
-`shipped/`), `ConfigTemplate` gains the read-only `requires_floor` and `update_waiting`,
-`ListConfigTemplates` answers per key the newest version `persistence.CompatibilityFloor` reaches
-(the port `work.LadderGate` asks) with `update_waiting: true` while a newer one waits, and
-`PlanConfigTemplate` and `ApplyConfig` refuse a version above the floor by its key and version
-`levels.release_incomplete`; then `relevel` (`[{from, to, entries}]`, each re-levelled entry
-checking `links.part_of_level` both ways through `work.RankHolds`, application §2.4); then P8
-(`collection_options`, the collection marks, `collection_options_test.go`). The client's half of
-*Sessions*, of the moves (premise 103) and the *Started from* line go with the client stage. The
-roadmap's bars through `Steward.Schedules` (choice 241) wait for the Planning rows' owner reading.
-An option marked *collection* joins without its mark until P8 (choice 195), and the gate's rule for
-such an option on an operation above a collection waits for the owner (choice 196). Open for the
-owner from S2: choice 170, with the choices the S2 record names for the owner or the reviewer;
-from S3, choices 196, 211 (built, open to overrule), 213 (built, open to overrule), 225 (built,
-open to overrule, with choice 239's question), 230 and 251 (built as the table states, open to
-overrule), 262 (built, open to overrule) and 273 (built as the specification reads, with a
-proposal).
+**Next step (S3):** P7's `relevel` row of the [S3 record](./stages/s3.md), as choice 283
+builds it (premise 113): test first in `config/Plan_test.go` - a template's ladder block carries
+`removed_levels` (a level's key or `HIDE`) into the `SetContainerStructure` input `ladderInput`
+makes, `ConfigTemplatePlan` gains `relevel: [{from, to, entries}]` read from
+`PreviewContainerStructure`'s lines (`work.Relevel`), a level the template names nothing for is
+hidden, and each re-levelled entry checks `links.part_of_level` both ways through `RankHolds`
+(application §2.4); the contract first, then `make generate`, `make api-client` and the web app's
+typecheck. Then P8 (`collection_options`, the collection marks, `collection_options_test.go`).
+The client's half of *Sessions*, of the moves (premise 103) and the *Started from* line go with
+the client stage. The roadmap's bars through `Steward.Schedules` (choice 241) wait for the
+Planning rows' owner reading. An option marked *collection* joins without its mark until P8
+(choice 195), and the gate's rule for such an option on an operation above a collection waits for
+the owner (choice 196). Open for the owner from S2: choice 170, with the choices the S2 record
+names for the owner or the reviewer; from S3, choices 196, 211 (built, open to overrule), 213
+(built, open to overrule), 225 (built, open to overrule, with choice 239's question), 230 and 251
+(built as the table states, open to overrule), 262 (built, open to overrule), 273 (built as the
+specification reads, with a proposal) and 283 (a proposal, to build as its safest option).
 
 ## Stage records
 
