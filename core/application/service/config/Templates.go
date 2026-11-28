@@ -6,6 +6,7 @@ package config
 import (
 	"context"
 	"errors"
+	"maps"
 	"slices"
 	"strconv"
 	"strings"
@@ -418,6 +419,7 @@ func (h PlanConfigTemplate) Descriptor() usecase.Descriptor {
 			{Name: "take", Kind: usecase.KindList, Description: "Key paths of the upgrade's changes to take; omitted takes every TAKE and leaves every CONFLICT."},
 			{Name: "answers", Kind: usecase.KindObject, Description: "The template's questions answered, by key: an answer takes the place of its mark, an open question its default; a block naming an open question with no default is left out."},
 			{Name: "samples", Kind: usecase.KindBool, Description: "True takes the template's sample entries into the hub, marked; only when the hub first takes the template, since an upgrade neither adds nor removes them."},
+			{Name: "add_only", Kind: usecase.KindBool, Description: "True adds what the place lacks and overwrites nothing: a change to a value the place has, or a removal, is left out and answered KEPT; a product it switches on is added."},
 		},
 		Audit:    usecase.AuditDeclaration{Action: PlannedAction, TargetType: target, Severity: audit.SeverityInfo},
 		Activity: usecase.ActivityDeclaration{Exempt: "a plan changes nothing."},
@@ -437,7 +439,9 @@ func (h PlanConfigTemplate) Descriptor() usecase.Descriptor {
 			if err != nil {
 				return nil, err
 			}
-			return h.Desk.planTemplate(ctx, actor, hub, collection, in.String("key"), in.Int("version"), take, answers, in.Bool("samples"))
+			return h.Desk.planTemplate(ctx, actor, hub, collection, in.String("key"), in.Int("version"), take, answers, templatePlanOptions{
+				samples: in.Bool("samples"), addOnly: in.Bool("add_only"),
+			})
 		}),
 	}
 }
@@ -494,7 +498,10 @@ func (d Desk) namingLocale(ctx context.Context, actor appshared.ActorContext) (s
 	return actor.NamingLocale(workspace.DefaultLocale), nil
 }
 
-func (d Desk) planTemplate(ctx context.Context, actor appshared.ActorContext, hub, collection shared.ID, key string, version int, take []string, answers map[string]string, samples bool) (usecase.Output, error) {
+// templatePlanOptions are a template plan's switches: its samples, and whether it only adds.
+type templatePlanOptions struct{ samples, addOnly bool }
+
+func (d Desk) planTemplate(ctx context.Context, actor appshared.ActorContext, hub, collection shared.ID, key string, version int, take []string, answers map[string]string, options templatePlanOptions) (usecase.Output, error) {
 	var out usecase.Output
 	err := d.UnitOfWork.WithinReadOnly(ctx, actor.PersistenceScope(), func(ctx context.Context) error {
 		templates, err := d.Store.ListTemplates(ctx)
@@ -549,7 +556,7 @@ func (d Desk) planTemplate(ctx context.Context, actor appshared.ActorContext, hu
 		// Its pages come with the first take alone, for the same reason: the guide is the hub's
 		// to rewrite from then on.
 		takenBefore := slices.ContainsFunc(uses, func(u domain.TemplateUse) bool { return u.TemplateKey == key })
-		if !samples || takenBefore {
+		if !options.samples || takenBefore {
 			document = withoutSamples(document)
 		}
 		if takenBefore {
@@ -587,8 +594,20 @@ func (d Desk) planTemplate(ctx context.Context, actor appshared.ActorContext, hu
 			}
 			document = domain.UpgradeDocument(changes, take)
 		}
+		if options.addOnly {
+			var kept []usecase.Output
+			document, kept = addedOnly(d.planOf(now, document, domain.ModeMerge).Changes, document)
+			upgrades = append(upgrades, kept...)
+		}
 		p := d.planOf(now, document, domain.ModeMerge)
 		out = PlanOutput(p)
+		adds := []usecase.Output{}
+		for _, change := range p.Changes {
+			if change.Op == domain.OpAdd {
+				adds = append(adds, usecase.Output{"section": change.Section, "key": change.Key})
+			}
+		}
+		out["adds"] = adds
 		out["template"] = chosen.Provenance()
 		out["hub_id"] = nil
 		if !hub.IsZero() {
@@ -665,4 +684,44 @@ func (t TakenTemplates) Bundles(ctx context.Context, place shared.ID) (map[modul
 		}
 	}
 	return bundles, nil
+}
+
+// addedOnly is a bundle's document that adds what the place lacks and overwrites nothing (concept
+// §7.8): each value the place has goes back to the place's own and its change is answered KEPT,
+// and nothing is removed. Switching a product on adds it, so that change stays.
+func addedOnly(changes []domain.BlockChange, document domain.Document) (domain.Document, []usecase.Output) {
+	out := domain.Document{}
+	for name, section := range document {
+		out[name] = maps.Clone(section)
+	}
+	var kept []usecase.Output
+	for _, change := range changes {
+		keep := func() {
+			kept = append(kept, usecase.Output{
+				"path": change.Path(), "state": string(domain.UpgradeKept), "removed": change.Op == domain.OpRemove,
+				"base": nil, "ours": blockOrNil(change.Before), "theirs": blockOrNil(change.After),
+			})
+		}
+		switch {
+		case change.Op == domain.OpAdd:
+		case change.Op == domain.OpRemove:
+			delete(out[change.Section], change.Key)
+			keep()
+		case change.Section == sectionModules && text(change.After[switchAttribute]) == "ON":
+		default:
+			block := maps.Clone(out[change.Section][change.Key])
+			overwrites := false
+			for _, field := range change.Fields {
+				if had, held := change.Before[field]; held && had != nil {
+					block[field] = had
+					overwrites = true
+				}
+			}
+			if overwrites {
+				out[change.Section][change.Key] = block
+				keep()
+			}
+		}
+	}
+	return out, kept
 }

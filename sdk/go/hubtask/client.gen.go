@@ -3865,6 +3865,7 @@ func (e ConfigTemplateQuestionKind) Valid() bool {
 // Defines values for ConfigUpgradeChangeState.
 const (
 	ConfigUpgradeChangeStateCONFLICT ConfigUpgradeChangeState = "CONFLICT"
+	ConfigUpgradeChangeStateKEPT     ConfigUpgradeChangeState = "KEPT"
 	ConfigUpgradeChangeStateTAKE     ConfigUpgradeChangeState = "TAKE"
 )
 
@@ -3872,6 +3873,8 @@ const (
 func (e ConfigUpgradeChangeState) Valid() bool {
 	switch e {
 	case ConfigUpgradeChangeStateCONFLICT:
+		return true
+	case ConfigUpgradeChangeStateKEPT:
 		return true
 	case ConfigUpgradeChangeStateTAKE:
 		return true
@@ -17151,6 +17154,11 @@ type ConfigTemplateList struct {
 
 // ConfigTemplatePlan defines model for ConfigTemplatePlan.
 type ConfigTemplatePlan struct {
+	// Adds The blocks the plan adds, each by its section and key - what the template brings that the place lacks.
+	Adds []struct {
+		Key     string `json:"key"`
+		Section string `json:"section"`
+	} `json:"adds"`
 	BaseHash string         `json:"base_hash"`
 	Changes  []ConfigChange `json:"changes"`
 
@@ -17192,6 +17200,9 @@ type ConfigTemplatePlanMode string
 
 // ConfigTemplatePlanRequest defines model for ConfigTemplatePlanRequest.
 type ConfigTemplatePlanRequest struct {
+	// AddOnly Adds what the place lacks and overwrites nothing: a change to a value the place has, or a removal, is left out of the plan and answered in `upgrade` with `state: KEPT`. A product the template switches on is something the place lacks, and is added.
+	AddOnly *bool `json:"add_only,omitempty"`
+
 	// Answers The template's questions answered, by key. An open question takes its default; on an upgrade the answers are given again, so an answer that did not change is no change.
 	Answers *map[string]string `json:"answers,omitempty"`
 
@@ -17240,15 +17251,17 @@ type ConfigTemplateQuestionKind string
 
 // ConfigUpgradeChange defines model for ConfigUpgradeChange.
 type ConfigUpgradeChange struct {
-	Base    interface{}              `json:"base,omitempty"`
-	Ours    interface{}              `json:"ours,omitempty"`
-	Path    string                   `json:"path"`
-	Removed bool                     `json:"removed"`
-	State   ConfigUpgradeChangeState `json:"state"`
-	Theirs  interface{}              `json:"theirs,omitempty"`
+	Base    interface{} `json:"base,omitempty"`
+	Ours    interface{} `json:"ours,omitempty"`
+	Path    string      `json:"path"`
+	Removed bool        `json:"removed"`
+
+	// State TAKE: the template changed it and the place did not. CONFLICT: both did, differently. KEPT: with `add_only`, the place's own value, which the plan leaves as it is.
+	State  ConfigUpgradeChangeState `json:"state"`
+	Theirs interface{}              `json:"theirs,omitempty"`
 }
 
-// ConfigUpgradeChangeState defines model for ConfigUpgradeChange.State.
+// ConfigUpgradeChangeState TAKE: the template changed it and the place did not. CONFLICT: both did, differently. KEPT: with `add_only`, the place's own value, which the plan leaves as it is.
 type ConfigUpgradeChangeState string
 
 // ConfigValidation defines model for ConfigValidation.

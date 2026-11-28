@@ -74,6 +74,8 @@ type UpgradeState string
 const (
 	// UpgradeTake: the template changed it and the place did not - taken by default.
 	UpgradeTake UpgradeState = "TAKE"
+	// UpgradeKept: a bundle added only would overwrite what the place has - left as it is.
+	UpgradeKept UpgradeState = "KEPT"
 	// UpgradeConflict: the template changed it and so did the place, differently - shown, left
 	// unless the person takes it.
 	UpgradeConflict UpgradeState = "CONFLICT"

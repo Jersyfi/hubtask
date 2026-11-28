@@ -58084,6 +58084,11 @@
           "samples": {
             "type": "boolean",
             "description": "Takes the template's sample entries into the hub, marked so that one act removes them; omitted takes none. Only when the hub first takes the template: an upgrade neither adds nor removes them.\n"
+          },
+          "add_only": {
+            "type": "boolean",
+            "default": false,
+            "description": "Adds what the place lacks and overwrites nothing: a change to a value the place has, or a removal, is left out of the plan and answered in `upgrade` with `state: KEPT`. A product the template switches on is something the place lacks, and is added.\n"
           }
         }
       },
@@ -58102,8 +58107,10 @@
             "type": "string",
             "enum": [
               "TAKE",
-              "CONFLICT"
-            ]
+              "CONFLICT",
+              "KEPT"
+            ],
+            "description": "TAKE: the template changed it and the place did not. CONFLICT: both did, differently. KEPT: with `add_only`, the place's own value, which the plan leaves as it is.\n"
           },
           "removed": {
             "type": "boolean"
@@ -58123,12 +58130,32 @@
             "required": [
               "template",
               "upgrade",
+              "adds",
               "document",
               "mode"
             ],
             "properties": {
               "template": {
                 "type": "string"
+              },
+              "adds": {
+                "type": "array",
+                "description": "The blocks the plan adds, each by its section and key - what the template brings that the place lacks.",
+                "items": {
+                  "type": "object",
+                  "required": [
+                    "section",
+                    "key"
+                  ],
+                  "properties": {
+                    "section": {
+                      "type": "string"
+                    },
+                    "key": {
+                      "type": "string"
+                    }
+                  }
+                }
               },
               "hub_id": {
                 "type": [

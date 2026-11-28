@@ -91,7 +91,7 @@ func (s StarterTemplates) take(ctx context.Context, actor appshared.ActorContext
 	if err := d.authorizeAt(ctx, actor, hub, AppliedAction, scopeApply, false); err != nil {
 		return err
 	}
-	planned, err := d.planTemplate(ctx, actor, hub, "", take.Key, 0, nil, take.Answers, take.Samples && !hub.IsZero())
+	planned, err := d.planTemplate(ctx, actor, hub, "", take.Key, 0, nil, take.Answers, templatePlanOptions{samples: take.Samples && !hub.IsZero()})
 	if err != nil {
 		return err
 	}

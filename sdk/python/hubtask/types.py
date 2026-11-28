@@ -3325,10 +3325,11 @@ class ConfigTemplatePlanRequest(TypedDict, total=False):
     take: list[str]
     answers: dict[str, Any]
     samples: bool
+    add_only: bool
 
 class ConfigUpgradeChange(TypedDict, total=False):
     path: Required[str]
-    state: Required[Literal["TAKE", "CONFLICT"]]
+    state: Required[Literal["TAKE", "CONFLICT", "KEPT"]]
     removed: Required[bool]
     base: Any
     ours: Any
@@ -3345,6 +3346,7 @@ class ConfigTemplatePlan(TypedDict, total=False):
     reach: list["ConfigReach"]
     counts: Required["ConfigCounts"]
     template: Required[str]
+    adds: Required[list[dict[str, Any]]]
     hub_id: str | None
     collection_id: str | None
     from_version: int | None
