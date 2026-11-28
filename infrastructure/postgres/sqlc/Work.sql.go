@@ -549,7 +549,9 @@ CROSS JOIN LATERAL (
       WHERE d.tenant_id = current_tenant_id()
         AND d.path ~>=~ a.path AND d.path ~<~ (left(a.path, -1) || '0')
         AND d.id <> a.id AND d.deleted_at IS NULL AND d.archived_at IS NULL
-        AND (d.collection_id = ANY($1::uuid[]) OR d.id = ANY($2::uuid[]))
+        -- An entry's subtree lies in its own collection, so the collection is asked of a: no
+        -- index on d serves the bound, and the path range stays the one way in.
+        AND (a.collection_id = ANY($1::uuid[]) OR d.id = ANY($2::uuid[]))
       ORDER BY d.path
       LIMIT 10001
     ) x
