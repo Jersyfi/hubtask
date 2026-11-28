@@ -246,6 +246,8 @@ prompts and responses. The `changes` of an entry are masked per field classifica
 
 | Action | Use case | Target | Severity | Recorded |
 |---|---|---|---|---|
+| `board.columns_added` | AddColumns | `container` | INFO | Every time |
+| `board.columns_removed` | RemoveColumns | `container` | INFO | Every time |
 | `board.switched` | SwitchBoard | `container` | INFO | Every time |
 
 ## Business_calendar

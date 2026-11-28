@@ -18,6 +18,7 @@ var restDoors = map[string]restDoor{
 	"acknowledgeEmergencyNotice": {UseCase: "AcknowledgeEmergencyNotice", Status: 204, Query: []string(nil), IfMatch: false, IfMatchAs: "", StepUp: false, BodyRequired: false, ETag: "", BodyAs: "", Location: "", NullClears: false, Integers: []string(nil)},
 	"activateAgent":              {UseCase: "ActivateAgent", Status: 200, Query: []string(nil), IfMatch: false, IfMatchAs: "", StepUp: false, BodyRequired: false, ETag: "version", BodyAs: "", Location: "", NullClears: false, Integers: []string(nil)},
 	"addAgentCase":               {UseCase: "AddAgentCase", Status: 201, Query: []string(nil), IfMatch: false, IfMatchAs: "", StepUp: false, BodyRequired: true, ETag: "", BodyAs: "", Location: "", NullClears: false, Integers: []string(nil)},
+	"addColumns":                 {UseCase: "AddColumns", Status: 200, Query: []string(nil), IfMatch: false, IfMatchAs: "", StepUp: false, BodyRequired: false, ETag: "version", BodyAs: "", Location: "", NullClears: false, Integers: []string(nil)},
 	"addComment":                 {UseCase: "AddComment", Status: 201, Query: []string(nil), IfMatch: false, IfMatchAs: "", StepUp: false, BodyRequired: true, ETag: "version", BodyAs: "", Location: "", NullClears: false, Integers: []string(nil)},
 	"addGoalSet":                 {UseCase: "AddGoalSet", Status: 201, Query: []string(nil), IfMatch: false, IfMatchAs: "", StepUp: false, BodyRequired: true, ETag: "", BodyAs: "", Location: "", NullClears: false, Integers: []string(nil)},
 	"addHubTemplatePage":         {UseCase: "AddHubTemplatePage", Status: 201, Query: []string(nil), IfMatch: false, IfMatchAs: "", StepUp: false, BodyRequired: true, ETag: "", BodyAs: "", Location: "", NullClears: false, Integers: []string(nil)},
@@ -634,6 +635,7 @@ var restDoors = map[string]restDoor{
 	"removeBillingRate":                 {UseCase: "RemoveBillingRate", Status: 204, Query: []string(nil), IfMatch: true, IfMatchAs: "", StepUp: false, BodyRequired: false, ETag: "", BodyAs: "", Location: "", NullClears: false, Integers: []string(nil)},
 	"removeBudget":                      {UseCase: "RemoveBudget", Status: 204, Query: []string(nil), IfMatch: true, IfMatchAs: "", StepUp: false, BodyRequired: false, ETag: "", BodyAs: "", Location: "", NullClears: false, Integers: []string(nil)},
 	"removeCapacity":                    {UseCase: "RemoveCapacity", Status: 204, Query: []string{"account_id"}, IfMatch: false, IfMatchAs: "", StepUp: false, BodyRequired: false, ETag: "", BodyAs: "", Location: "", NullClears: false, Integers: []string(nil)},
+	"removeColumns":                     {UseCase: "RemoveColumns", Status: 200, Query: []string(nil), IfMatch: false, IfMatchAs: "", StepUp: false, BodyRequired: false, ETag: "version", BodyAs: "", Location: "", NullClears: false, Integers: []string(nil)},
 	"removeCostRate":                    {UseCase: "RemoveCostRate", Status: 204, Query: []string(nil), IfMatch: true, IfMatchAs: "", StepUp: false, BodyRequired: false, ETag: "", BodyAs: "", Location: "", NullClears: false, Integers: []string(nil)},
 	"removeDeskLogo":                    {UseCase: "RemoveDeskLogo", Status: 200, Query: []string(nil), IfMatch: false, IfMatchAs: "", StepUp: false, BodyRequired: false, ETag: "", BodyAs: "", Location: "", NullClears: false, Integers: []string(nil)},
 	"removeIdentityProvider":            {UseCase: "RemoveIdentityProvider", Status: 204, Query: []string(nil), IfMatch: false, IfMatchAs: "", StepUp: true, BodyRequired: false, ETag: "", BodyAs: "", Location: "", NullClears: false, Integers: []string(nil)},
@@ -898,6 +900,11 @@ func (c *RestController) AddAgentCase(w http.ResponseWriter, r *http.Request, ag
 	var body openapi.AddAgentCaseJSONRequestBody
 	var answer openapi.AgentCase
 	c.door(w, r, restDoors["addAgentCase"], usecase.Input{"agent_id": agentId.String()}, nil, &body, &answer)
+}
+
+// AddColumns answers POST /containers/{containerId}/columns:add by the generated mapping.
+func (c *RestController) AddColumns(w http.ResponseWriter, r *http.Request, containerId openapi.ContainerId, params openapi.AddColumnsParams) {
+	c.door(w, r, restDoors["addColumns"], usecase.Input{"collection_id": containerId.String()}, params, nil, answerBy(containerResponse))
 }
 
 // AddComment answers POST /items/{itemId}/comments by the generated mapping.
@@ -4956,6 +4963,11 @@ func (c *RestController) RemoveBudget(w http.ResponseWriter, r *http.Request, pl
 // RemoveCapacity answers DELETE /time-capacities/{from} by the generated mapping.
 func (c *RestController) RemoveCapacity(w http.ResponseWriter, r *http.Request, from string, params openapi.RemoveCapacityParams) {
 	c.door(w, r, restDoors["removeCapacity"], usecase.Input{"from": from}, params, nil, nil)
+}
+
+// RemoveColumns answers POST /containers/{containerId}/columns:remove by the generated mapping.
+func (c *RestController) RemoveColumns(w http.ResponseWriter, r *http.Request, containerId openapi.ContainerId, params openapi.RemoveColumnsParams) {
+	c.door(w, r, restDoors["removeColumns"], usecase.Input{"collection_id": containerId.String()}, params, nil, answerBy(containerResponse))
 }
 
 // RemoveCostRate answers DELETE /cost-rates/{rateId} by the generated mapping.

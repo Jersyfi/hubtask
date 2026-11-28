@@ -144,12 +144,16 @@ func (p BoardPlacement) changed(
 			}
 		}
 	}
-	inline := p.InlineUpTo
-	if inline <= 0 {
-		inline = domain.MaxRelevelSync
-	}
-	move.queued = reached > inline
+	move.queued = reached > p.inlineUpTo()
 	return move, nil
+}
+
+// inlineUpTo is how many entries a write places itself.
+func (p BoardPlacement) inlineUpTo() int {
+	if p.InlineUpTo <= 0 {
+		return domain.MaxRelevelSync
+	}
+	return p.InlineUpTo
 }
 
 // settle places the boards inline, or queues the job that does; it answers the job queued.

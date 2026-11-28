@@ -1236,6 +1236,12 @@ func (pending) ReindexSearch(w http.ResponseWriter, r *http.Request) { notAvaila
 func (pending) SwitchBoard(w http.ResponseWriter, r *http.Request, _ openapi.ContainerId) {
 	notAvailable(w, r)
 }
+func (pending) AddColumns(w http.ResponseWriter, r *http.Request, _ openapi.ContainerId, _ openapi.AddColumnsParams) {
+	notAvailable(w, r)
+}
+func (pending) RemoveColumns(w http.ResponseWriter, r *http.Request, _ openapi.ContainerId, _ openapi.RemoveColumnsParams) {
+	notAvailable(w, r)
+}
 func (pending) MakeBoardWorkflow(w http.ResponseWriter, r *http.Request, _ openapi.ContainerId) {
 	notAvailable(w, r)
 }

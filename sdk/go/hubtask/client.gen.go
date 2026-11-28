@@ -30571,6 +30571,18 @@ type ReorderBucketParams struct {
 	IfMatch *IfMatch `json:"If-Match,omitempty"`
 }
 
+// AddColumnsParams defines parameters for AddColumns.
+type AddColumnsParams struct {
+	// IdempotencyKey A UUID; identical requests return the same result for 24 h. Two answers are not kept: a `5xx`, and `403 auth.step_up_required` - neither is an outcome of the request, so the repeat reaches the operation again. A client that is asked for a proof retries with the proof under the same key.
+	IdempotencyKey *IdempotencyKey `json:"Idempotency-Key,omitempty"`
+}
+
+// RemoveColumnsParams defines parameters for RemoveColumns.
+type RemoveColumnsParams struct {
+	// IdempotencyKey A UUID; identical requests return the same result for 24 h. Two answers are not kept: a `5xx`, and `403 auth.step_up_required` - neither is an outcome of the request, so the repeat reaches the operation again. A client that is asked for a proof retries with the proof under the same key.
+	IdempotencyKey *IdempotencyKey `json:"Idempotency-Key,omitempty"`
+}
+
 // ListLabelsParams defines parameters for ListLabels.
 type ListLabelsParams struct {
 	// IncludeDeleted Also the labels taken out of the vocabulary, each with its `deleted_at`, so that a client can offer to bring one back. Without it a deleted label is not in the list.
@@ -39082,6 +39094,9 @@ type ClientInterface interface {
 	// with `board.level_unchanged` where the collection already stands there. `dry_run` counts and
 	// writes nothing. Needs STRUCTURE where the collection is.
 	//
+	// Deprecated: use columns:add and columns:remove. It sets no layout: the collection's views
+	// and saved views stay as they are.
+	//
 	// Takes any type of body and a specified content type.
 	//
 	// Corresponds with POST /containers/{containerId}/board:switch (the `SwitchBoard` operationId).
@@ -39095,6 +39110,9 @@ type ClientInterface interface {
 	// stays as it is. Refused with `board.workflow_runs` while a workflow runs for tasks there and
 	// with `board.level_unchanged` where the collection already stands there. `dry_run` counts and
 	// writes nothing. Needs STRUCTURE where the collection is.
+	//
+	// Deprecated: use columns:add and columns:remove. It sets no layout: the collection's views
+	// and saved views stay as they are.
 	//
 	// Takes a body of the `application/json` content type.
 	//
@@ -39170,6 +39188,20 @@ type ClientInterface interface {
 	//
 	// Moves a column along its board. An absent before_bucket_id moves it to the right hand end.
 	ReorderBucket(ctx context.Context, containerId ContainerId, bucketId BucketId, params *ReorderBucketParams, body ReorderBucketJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// AddColumns Give a list columns
+	//
+	// Gives a collection without columns an open and a done column (named in the acting person's language, or the workspace's default) and places the entries of the board's level: the completed ones in the done column, the open ones in the other. Up to `limits.max_relevel_sync` entries are placed in the request, more by a job, while the board shows them without a column. The collection's views and saved views stay as they are. Refused with `board.workflow_runs` while a workflow runs for tasks there and with `board.columns_exist` where the collection has columns. Needs STRUCTURE where the collection is. The answer is the collection.
+	//
+	// Corresponds with POST /containers/{containerId}/columns:add (the `AddColumns` operationId).
+	AddColumns(ctx context.Context, containerId ContainerId, params *AddColumnsParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// RemoveColumns Take a list's columns off
+	//
+	// Takes every column off a collection, the done column last; the entries stand in no column and keep their completion and their status. The collection's views and saved views stay as they are. Refused with `board.workflow_runs` while a workflow runs for tasks there and with `board.no_columns` where the collection has none. Needs STRUCTURE where the collection is. The answer is the collection.
+	//
+	// Corresponds with POST /containers/{containerId}/columns:remove (the `RemoveColumns` operationId).
+	RemoveColumns(ctx context.Context, containerId ContainerId, params *RemoveColumnsParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// RemoveDeskLogo Go back to the icon and the colour
 	//
@@ -55854,6 +55886,9 @@ func (c *Client) RenameContainerWithApplicationMergePatchPlusJSONBody(ctx contex
 // with `board.level_unchanged` where the collection already stands there. `dry_run` counts and
 // writes nothing. Needs STRUCTURE where the collection is.
 //
+// Deprecated: use columns:add and columns:remove. It sets no layout: the collection's views
+// and saved views stay as they are.
+//
 // Takes any type of body and a specified content type.
 //
 // Corresponds with POST /containers/{containerId}/board:switch (the `SwitchBoard` operationId).
@@ -55877,6 +55912,9 @@ func (c *Client) SwitchBoardWithBody(ctx context.Context, containerId ContainerI
 // stays as it is. Refused with `board.workflow_runs` while a workflow runs for tasks there and
 // with `board.level_unchanged` where the collection already stands there. `dry_run` counts and
 // writes nothing. Needs STRUCTURE where the collection is.
+//
+// Deprecated: use columns:add and columns:remove. It sets no layout: the collection's views
+// and saved views stay as they are.
 //
 // Takes a body of the `application/json` content type.
 //
@@ -56053,6 +56091,40 @@ func (c *Client) ReorderBucketWithBody(ctx context.Context, containerId Containe
 // Moves a column along its board. An absent before_bucket_id moves it to the right hand end.
 func (c *Client) ReorderBucket(ctx context.Context, containerId ContainerId, bucketId BucketId, params *ReorderBucketParams, body ReorderBucketJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewReorderBucketRequest(c.Server, containerId, bucketId, params, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// AddColumns Give a list columns
+//
+// Gives a collection without columns an open and a done column (named in the acting person's language, or the workspace's default) and places the entries of the board's level: the completed ones in the done column, the open ones in the other. Up to `limits.max_relevel_sync` entries are placed in the request, more by a job, while the board shows them without a column. The collection's views and saved views stay as they are. Refused with `board.workflow_runs` while a workflow runs for tasks there and with `board.columns_exist` where the collection has columns. Needs STRUCTURE where the collection is. The answer is the collection.
+//
+// Corresponds with POST /containers/{containerId}/columns:add (the `AddColumns` operationId).
+func (c *Client) AddColumns(ctx context.Context, containerId ContainerId, params *AddColumnsParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewAddColumnsRequest(c.Server, containerId, params)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// RemoveColumns Take a list's columns off
+//
+// Takes every column off a collection, the done column last; the entries stand in no column and keep their completion and their status. The collection's views and saved views stay as they are. Refused with `board.workflow_runs` while a workflow runs for tasks there and with `board.no_columns` where the collection has none. Needs STRUCTURE where the collection is. The answer is the collection.
+//
+// Corresponds with POST /containers/{containerId}/columns:remove (the `RemoveColumns` operationId).
+func (c *Client) RemoveColumns(ctx context.Context, containerId ContainerId, params *RemoveColumnsParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewRemoveColumnsRequest(c.Server, containerId, params)
 	if err != nil {
 		return nil, err
 	}
@@ -86947,6 +87019,104 @@ func NewReorderBucketRequestWithBody(server string, containerId ContainerId, buc
 			}
 
 			req.Header.Set("If-Match", headerParam0)
+		}
+
+	}
+
+	return req, nil
+}
+
+// NewAddColumnsRequest constructs an http.Request for the AddColumns method
+func NewAddColumnsRequest(server string, containerId ContainerId, params *AddColumnsParams) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "containerId", containerId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/containers/%s/columns:add", pathParam0)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+
+		if params.IdempotencyKey != nil {
+			var headerParam0 string
+
+			headerParam0, err = runtime.StyleParamWithOptions("simple", false, "Idempotency-Key", *params.IdempotencyKey, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: "uuid"})
+			if err != nil {
+				return nil, err
+			}
+
+			req.Header.Set("Idempotency-Key", headerParam0)
+		}
+
+	}
+
+	return req, nil
+}
+
+// NewRemoveColumnsRequest constructs an http.Request for the RemoveColumns method
+func NewRemoveColumnsRequest(server string, containerId ContainerId, params *RemoveColumnsParams) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "containerId", containerId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/containers/%s/columns:remove", pathParam0)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+
+		if params.IdempotencyKey != nil {
+			var headerParam0 string
+
+			headerParam0, err = runtime.StyleParamWithOptions("simple", false, "Idempotency-Key", *params.IdempotencyKey, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: "uuid"})
+			if err != nil {
+				return nil, err
+			}
+
+			req.Header.Set("Idempotency-Key", headerParam0)
 		}
 
 	}
@@ -120574,6 +120744,9 @@ type ClientWithResponsesInterface interface {
 	// with `board.level_unchanged` where the collection already stands there. `dry_run` counts and
 	// writes nothing. Needs STRUCTURE where the collection is.
 	//
+	// Deprecated: use columns:add and columns:remove. It sets no layout: the collection's views
+	// and saved views stay as they are.
+	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
 	// Corresponds with POST /containers/{containerId}/board:switch (the `SwitchBoard` operationId).
@@ -120587,6 +120760,9 @@ type ClientWithResponsesInterface interface {
 	// stays as it is. Refused with `board.workflow_runs` while a workflow runs for tasks there and
 	// with `board.level_unchanged` where the collection already stands there. `dry_run` counts and
 	// writes nothing. Needs STRUCTURE where the collection is.
+	//
+	// Deprecated: use columns:add and columns:remove. It sets no layout: the collection's views
+	// and saved views stay as they are.
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -120672,6 +120848,24 @@ type ClientWithResponsesInterface interface {
 	//
 	// Moves a column along its board. An absent before_bucket_id moves it to the right hand end.
 	ReorderBucketWithResponse(ctx context.Context, containerId ContainerId, bucketId BucketId, params *ReorderBucketParams, body ReorderBucketJSONRequestBody, reqEditors ...RequestEditorFn) (*ReorderBucketResult, error)
+
+	// AddColumnsWithResponse Give a list columns
+	//
+	// Gives a collection without columns an open and a done column (named in the acting person's language, or the workspace's default) and places the entries of the board's level: the completed ones in the done column, the open ones in the other. Up to `limits.max_relevel_sync` entries are placed in the request, more by a job, while the board shows them without a column. The collection's views and saved views stay as they are. Refused with `board.workflow_runs` while a workflow runs for tasks there and with `board.columns_exist` where the collection has columns. Needs STRUCTURE where the collection is. The answer is the collection.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /containers/{containerId}/columns:add (the `AddColumns` operationId).
+	AddColumnsWithResponse(ctx context.Context, containerId ContainerId, params *AddColumnsParams, reqEditors ...RequestEditorFn) (*AddColumnsResult, error)
+
+	// RemoveColumnsWithResponse Take a list's columns off
+	//
+	// Takes every column off a collection, the done column last; the entries stand in no column and keep their completion and their status. The collection's views and saved views stay as they are. Refused with `board.workflow_runs` while a workflow runs for tasks there and with `board.no_columns` where the collection has none. Needs STRUCTURE where the collection is. The answer is the collection.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /containers/{containerId}/columns:remove (the `RemoveColumns` operationId).
+	RemoveColumnsWithResponse(ctx context.Context, containerId ContainerId, params *RemoveColumnsParams, reqEditors ...RequestEditorFn) (*RemoveColumnsResult, error)
 
 	// RemoveDeskLogoWithResponse Go back to the icon and the colour
 	//
@@ -144380,6 +144574,116 @@ func (r ReorderBucketResult) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r ReorderBucketResult) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+// AddColumnsResult200Headers the declared response headers of an HTTP 200 response for AddColumns
+type AddColumnsResult200Headers struct {
+	ETag *string
+}
+
+type AddColumnsResult struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *Container
+	// ApplicationproblemJSON4XX the response for an HTTP 4XX `application/problem+json` response
+	ApplicationproblemJSON4XX *Problem
+	// Headers200 the parsed response headers for an HTTP 200 response
+	Headers200 *AddColumnsResult200Headers
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r AddColumnsResult) GetJSON200() *Container {
+	return r.JSON200
+}
+
+// GetApplicationproblemJSON4XX returns the response for an HTTP 4XX `application/problem+json` response
+func (r AddColumnsResult) GetApplicationproblemJSON4XX() *Problem {
+	return r.ApplicationproblemJSON4XX
+}
+
+// GetBody returns the raw response body bytes
+func (r AddColumnsResult) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r AddColumnsResult) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r AddColumnsResult) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r AddColumnsResult) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+// RemoveColumnsResult200Headers the declared response headers of an HTTP 200 response for RemoveColumns
+type RemoveColumnsResult200Headers struct {
+	ETag *string
+}
+
+type RemoveColumnsResult struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *Container
+	// ApplicationproblemJSON4XX the response for an HTTP 4XX `application/problem+json` response
+	ApplicationproblemJSON4XX *Problem
+	// Headers200 the parsed response headers for an HTTP 200 response
+	Headers200 *RemoveColumnsResult200Headers
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r RemoveColumnsResult) GetJSON200() *Container {
+	return r.JSON200
+}
+
+// GetApplicationproblemJSON4XX returns the response for an HTTP 4XX `application/problem+json` response
+func (r RemoveColumnsResult) GetApplicationproblemJSON4XX() *Problem {
+	return r.ApplicationproblemJSON4XX
+}
+
+// GetBody returns the raw response body bytes
+func (r RemoveColumnsResult) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r RemoveColumnsResult) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r RemoveColumnsResult) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r RemoveColumnsResult) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -181411,6 +181715,9 @@ func (c *ClientWithResponses) RenameContainerWithApplicationMergePatchPlusJSONBo
 // with `board.level_unchanged` where the collection already stands there. `dry_run` counts and
 // writes nothing. Needs STRUCTURE where the collection is.
 //
+// Deprecated: use columns:add and columns:remove. It sets no layout: the collection's views
+// and saved views stay as they are.
+//
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
 // Corresponds with POST /containers/{containerId}/board:switch (the `SwitchBoard` operationId).
@@ -181430,6 +181737,9 @@ func (c *ClientWithResponses) SwitchBoardWithBodyWithResponse(ctx context.Contex
 // stays as it is. Refused with `board.workflow_runs` while a workflow runs for tasks there and
 // with `board.level_unchanged` where the collection already stands there. `dry_run` counts and
 // writes nothing. Needs STRUCTURE where the collection is.
+//
+// Deprecated: use columns:add and columns:remove. It sets no layout: the collection's views
+// and saved views stay as they are.
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //
@@ -181580,6 +181890,36 @@ func (c *ClientWithResponses) ReorderBucketWithResponse(ctx context.Context, con
 		return nil, err
 	}
 	return ParseReorderBucketResult(rsp)
+}
+
+// AddColumnsWithResponse Give a list columns
+//
+// Gives a collection without columns an open and a done column (named in the acting person's language, or the workspace's default) and places the entries of the board's level: the completed ones in the done column, the open ones in the other. Up to `limits.max_relevel_sync` entries are placed in the request, more by a job, while the board shows them without a column. The collection's views and saved views stay as they are. Refused with `board.workflow_runs` while a workflow runs for tasks there and with `board.columns_exist` where the collection has columns. Needs STRUCTURE where the collection is. The answer is the collection.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /containers/{containerId}/columns:add (the `AddColumns` operationId).
+func (c *ClientWithResponses) AddColumnsWithResponse(ctx context.Context, containerId ContainerId, params *AddColumnsParams, reqEditors ...RequestEditorFn) (*AddColumnsResult, error) {
+	rsp, err := c.AddColumns(ctx, containerId, params, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseAddColumnsResult(rsp)
+}
+
+// RemoveColumnsWithResponse Take a list's columns off
+//
+// Takes every column off a collection, the done column last; the entries stand in no column and keep their completion and their status. The collection's views and saved views stay as they are. Refused with `board.workflow_runs` while a workflow runs for tasks there and with `board.no_columns` where the collection has none. Needs STRUCTURE where the collection is. The answer is the collection.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /containers/{containerId}/columns:remove (the `RemoveColumns` operationId).
+func (c *ClientWithResponses) RemoveColumnsWithResponse(ctx context.Context, containerId ContainerId, params *RemoveColumnsParams, reqEditors ...RequestEditorFn) (*RemoveColumnsResult, error) {
+	rsp, err := c.RemoveColumns(ctx, containerId, params, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseRemoveColumnsResult(rsp)
 }
 
 // RemoveDeskLogoWithResponse Go back to the icon and the colour
@@ -206019,6 +206359,98 @@ func ParseReorderBucketResult(rsp *http.Response) (*ReorderBucketResult, error) 
 	switch {
 	case rsp.StatusCode == 200:
 		var headers ReorderBucketResult200Headers
+		if values := rsp.Header.Values("ETag"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "ETag", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.ETag = &value
+		}
+		response.Headers200 = &headers
+	}
+
+	return response, nil
+}
+
+// ParseAddColumnsResult parses an HTTP response from a AddColumnsWithResponse call
+func ParseAddColumnsResult(rsp *http.Response) (*AddColumnsResult, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &AddColumnsResult{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest Container
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode/100 == 4:
+		var dest Problem
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON4XX = &dest
+
+	}
+
+	switch {
+	case rsp.StatusCode == 200:
+		var headers AddColumnsResult200Headers
+		if values := rsp.Header.Values("ETag"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "ETag", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.ETag = &value
+		}
+		response.Headers200 = &headers
+	}
+
+	return response, nil
+}
+
+// ParseRemoveColumnsResult parses an HTTP response from a RemoveColumnsWithResponse call
+func ParseRemoveColumnsResult(rsp *http.Response) (*RemoveColumnsResult, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &RemoveColumnsResult{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest Container
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode/100 == 4:
+		var dest Problem
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON4XX = &dest
+
+	}
+
+	switch {
+	case rsp.StatusCode == 200:
+		var headers RemoveColumnsResult200Headers
 		if values := rsp.Header.Values("ETag"); len(values) > 0 {
 			var value string
 			if err := runtime.BindStyledParameterWithOptions("simple", "ETag", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {

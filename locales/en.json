@@ -932,6 +932,7 @@
   "board.column_required": "Choose a column.",
   "board.column_without_status": "This column shows no status yet.",
   "board.no_columns": "This list has no columns.",
+  "board.columns_exist": "This list already has columns.",
   "board.no_step": "No step of the workflow leads into this column.",
   "board.step_blocked": "A step leads into this column, but you may not take it.",
   "board.step_required": "Under a workflow the column follows the status: take a step instead.",

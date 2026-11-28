@@ -196,7 +196,7 @@ key `UNAVAILABLE`, no id and no head, last before *Without <level>* (decided).
 | `DropItemOnGroup` (new) | — (each inner use case keeps its own) | READ on the entry; then the inner use case's own | D-15 decides the change; dispatched through `registry.Invoke` to `CompleteWorkItem`, `ReopenWorkItem`, `AssignWorkItem`, `UnassignWorkItem`, `AddLabel` and `RemoveLabel`, `SetDueDate`, `ClearDueDate`, `SetCustomField`, `MoveWorkItem`, `SetEntryPartOf`, `ClearEntryPartOf`, `SetItemEntryType`; the label pair in one transaction | `item.group_drop` when refused; the inner use case audits the write |
 | `AddColumns` (new, out of `SwitchBoard`) | — | STRUCTURE at the collection | makes columns on a list, places entries by completion or status (`PlaceUnplaced`, `PlaceByStatus`); never touches views | `board.columns_added` |
 | `RemoveColumns` (new, the L1→L0 path of `SwitchBoard`) | — | STRUCTURE | clears `bucket_id`, keeps completion and status; views stay | `board.columns_removed` |
-| `SwitchBoard` (kept, deprecated) | — | STRUCTURE | L0↔L1 maps to `AddColumns` / `RemoveColumns` and no longer sets a layout (`SwitchBoard.go:164-168`) | as today |
+| `SwitchBoard` (kept, deprecated) | — | STRUCTURE | L0↔L1 maps to `AddColumns` / `RemoveColumns`; it sets no layout (it never did on the server: `SwitchBoard.go:164-168` read the board's level and place the entries, premise 52) | as today |
 
 ### 2.8 A note and an entry; the seed
 

@@ -3804,8 +3804,13 @@ func run() error {
 		}.Descriptor(),
 		work.SwitchBoard{
 			Columns: bucketWriter, Workflow: workflowGate,
-			Workspaces: postgres.NewWorkspaceSettingsRepository(), Renderer: renderer,
+			Workspaces: postgres.NewWorkspaceSettingsRepository(), Renderer: renderer, Placement: boardPlacement,
 		}.Descriptor(),
+		work.AddColumns{
+			Columns: bucketWriter, Workflow: workflowGate,
+			Workspaces: postgres.NewWorkspaceSettingsRepository(), Renderer: renderer, Placement: boardPlacement,
+		}.Descriptor(),
+		work.RemoveColumns{Columns: bucketWriter, Workflow: workflowGate}.Descriptor(),
 		work.ListActivity{
 			History: history, Items: items, Containers: containers,
 			Authorizer: authorizer, UnitOfWork: unitOfWork, Sight: fieldSight,

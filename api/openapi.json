@@ -31253,7 +31253,7 @@
           "containerId": "collection_id"
         },
         "summary": "Show a collection's tasks as a board, or as a list again",
-        "description": "`COLUMNS` gives a list a board: two columns, open and done (named in the creating person's\nlanguage, or the workspace's default), the completed entries in the done one and the open\nones in the other. `NONE` takes the columns off again, the done column last; completion\nstays as it is. Refused with `board.workflow_runs` while a workflow runs for tasks there and\nwith `board.level_unchanged` where the collection already stands there. `dry_run` counts and\nwrites nothing. Needs STRUCTURE where the collection is.\n",
+        "description": "`COLUMNS` gives a list a board: two columns, open and done (named in the creating person's\nlanguage, or the workspace's default), the completed entries in the done one and the open\nones in the other. `NONE` takes the columns off again, the done column last; completion\nstays as it is. Refused with `board.workflow_runs` while a workflow runs for tasks there and\nwith `board.level_unchanged` where the collection already stands there. `dry_run` counts and\nwrites nothing. Needs STRUCTURE where the collection is.\n\nDeprecated: use columns:add and columns:remove. It sets no layout: the collection's views\nand saved views stay as they are.\n",
         "requestBody": {
           "required": true,
           "content": {
@@ -31287,6 +31287,102 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/BoardSwitch"
+                }
+              }
+            }
+          },
+          "4XX": {
+            "$ref": "#/components/responses/Problem"
+          }
+        }
+      }
+    },
+    "/containers/{containerId}/columns:add": {
+      "parameters": [
+        {
+          "$ref": "#/components/parameters/ContainerId"
+        }
+      ],
+      "post": {
+        "tags": [
+          "structure"
+        ],
+        "operationId": "addColumns",
+        "x-hubtask-cli": "board columns-add",
+        "x-hubtask-rest": "generated",
+        "x-hubtask-rest-path": {
+          "containerId": "collection_id"
+        },
+        "x-hubtask-rest-answer": "containerResponse",
+        "summary": "Give a list columns",
+        "description": "Gives a collection without columns an open and a done column (named in the acting person's language, or the workspace's default) and places the entries of the board's level: the completed ones in the done column, the open ones in the other. Up to `limits.max_relevel_sync` entries are placed in the request, more by a job, while the board shows them without a column. The collection's views and saved views stay as they are. Refused with `board.workflow_runs` while a workflow runs for tasks there and with `board.columns_exist` where the collection has columns. Needs STRUCTURE where the collection is. The answer is the collection.\n",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/IdempotencyKey"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The collection, its columns made",
+            "headers": {
+              "ETag": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Container"
+                }
+              }
+            }
+          },
+          "4XX": {
+            "$ref": "#/components/responses/Problem"
+          }
+        }
+      }
+    },
+    "/containers/{containerId}/columns:remove": {
+      "parameters": [
+        {
+          "$ref": "#/components/parameters/ContainerId"
+        }
+      ],
+      "post": {
+        "tags": [
+          "structure"
+        ],
+        "operationId": "removeColumns",
+        "x-hubtask-cli": "board columns-remove",
+        "x-hubtask-rest": "generated",
+        "x-hubtask-rest-path": {
+          "containerId": "collection_id"
+        },
+        "x-hubtask-rest-answer": "containerResponse",
+        "summary": "Take a list's columns off",
+        "description": "Takes every column off a collection, the done column last; the entries stand in no column and keep their completion and their status. The collection's views and saved views stay as they are. Refused with `board.workflow_runs` while a workflow runs for tasks there and with `board.no_columns` where the collection has none. Needs STRUCTURE where the collection is. The answer is the collection.\n",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/IdempotencyKey"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The collection, its columns taken off",
+            "headers": {
+              "ETag": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Container"
                 }
               }
             }

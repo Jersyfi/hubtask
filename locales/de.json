@@ -1732,6 +1732,7 @@
   "board.column_required": "Wähle eine Spalte.",
   "board.column_without_status": "Diese Spalte zeigt noch keinen Status.",
   "board.no_columns": "Diese Liste hat keine Spalten.",
+  "board.columns_exist": "Diese Liste hat schon Spalten.",
   "board.no_step": "Kein Schritt des Workflows führt in diese Spalte.",
   "board.step_blocked": "Ein Schritt führt in diese Spalte, aber du darfst ihn nicht nehmen.",
   "board.step_required": "Mit einem Workflow folgt die Spalte dem Status: Nimm stattdessen einen Schritt.",

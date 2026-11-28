@@ -238,3 +238,23 @@ func TestTheSwitchIsRefused(t *testing.T) {
 		})
 	}
 }
+
+// The deprecated switch maps to AddColumns: above the limit its entries go to the board-placement
+// job as an addition's do, and the switch is audited as itself.
+func TestTheSwitchToColumnsPlacesAsAddingColumnsDoes(t *testing.T) {
+	h := newSwitchHarness()
+	h.board.cells = []domain.BoardCell{{Count: 3}}
+	queued := &jobs{}
+	h.switcher.Placement = BoardPlacement{Jobs: queued, InlineUpTo: 2}
+	report, err := h.switcher.Execute(t.Context(), actor(), collectionID, domain.StateModeColumns, false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(queued.enqueued) != 1 || len(h.board.placed) != 0 || report.Created != 2 || report.Moved != 3 {
+		t.Fatalf("report %+v, enqueued %+v, placed %+v, want the columns made and the placement queued",
+			report, queued.enqueued, h.board.placed)
+	}
+	if len(h.audit.entries) != 1 || h.audit.entries[0].Action != BoardSwitchedAction {
+		t.Fatalf("audit %+v, want the switch", h.audit.entries)
+	}
+}

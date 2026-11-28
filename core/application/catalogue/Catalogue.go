@@ -566,6 +566,8 @@ func Descriptors() []usecase.Descriptor {
 		work.SearchItems{}.Descriptor(),
 		work.ReindexSearch{}.Descriptor(),
 		work.SwitchBoard{}.Descriptor(),
+		work.AddColumns{}.Descriptor(),
+		work.RemoveColumns{}.Descriptor(),
 		work.ListActivity{}.Descriptor(),
 		work.CompleteWorkItem{}.Descriptor(),
 		work.ReopenWorkItem{}.Descriptor(),

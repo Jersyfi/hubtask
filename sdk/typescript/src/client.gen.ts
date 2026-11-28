@@ -3867,6 +3867,16 @@ export class HubtaskClient {
     return this.call("POST", "/containers/{containerId}/board:switch", { "containerId": containerId }, undefined, {  }, body, "json", "application/json", "json", options.signal);
   }
 
+  /** Give a list columns */
+  addColumns(containerId: string, options: CallOptions & { readonly idempotencyKey?: string } = {}): Promise<operations["addColumns"]['responses'][200]['content']["application/json"]> {
+    return this.call("POST", "/containers/{containerId}/columns:add", { "containerId": containerId }, undefined, { "Idempotency-Key": options.idempotencyKey }, undefined, "none", undefined, "json", options.signal);
+  }
+
+  /** Take a list's columns off */
+  removeColumns(containerId: string, options: CallOptions & { readonly idempotencyKey?: string } = {}): Promise<operations["removeColumns"]['responses'][200]['content']["application/json"]> {
+    return this.call("POST", "/containers/{containerId}/columns:remove", { "containerId": containerId }, undefined, { "Idempotency-Key": options.idempotencyKey }, undefined, "none", undefined, "json", options.signal);
+  }
+
   /** Make a workflow from a board's columns */
   makeBoardWorkflow(containerId: string, body: NonNullable<operations["makeBoardWorkflow"]['requestBody']>['content']["application/json"], options: CallOptions = {}): Promise<operations["makeBoardWorkflow"]['responses'][200]['content']["application/json"]> {
     return this.call("POST", "/containers/{containerId}/board:workflow", { "containerId": containerId }, undefined, {  }, body, "json", "application/json", "json", options.signal);

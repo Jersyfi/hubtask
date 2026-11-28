@@ -641,6 +641,16 @@ var generatedCommands = []door{
 			{Name: "name", Kind: "string", Help: "", Required: true},
 		},
 		HasBody: true, BodyRequired: true, IfMatch: false, StepUp: false, List: false, Columns: []string{"id", "name"}},
+	{Group: "board", Verb: "columns-add", OperationID: "addColumns", Method: "POST", Path: "/containers/{containerId}/columns:add", Summary: "Give a list columns",
+		PathParams: []doorParam{
+			{Name: "containerId", Kind: "uuid", Help: "", Required: true},
+		},
+		HasBody: false, BodyRequired: false, IfMatch: false, StepUp: false, List: false, Columns: []string{"id", "name", "version"}},
+	{Group: "board", Verb: "columns-remove", OperationID: "removeColumns", Method: "POST", Path: "/containers/{containerId}/columns:remove", Summary: "Take a list's columns off",
+		PathParams: []doorParam{
+			{Name: "containerId", Kind: "uuid", Help: "", Required: true},
+		},
+		HasBody: false, BodyRequired: false, IfMatch: false, StepUp: false, List: false, Columns: []string{"id", "name", "version"}},
 	{Group: "board", Verb: "switch", OperationID: "switchBoard", Method: "POST", Path: "/containers/{containerId}/board:switch", Summary: "Show a collection's tasks as a board, or as a list again",
 		PathParams: []doorParam{
 			{Name: "containerId", Kind: "uuid", Help: "", Required: true},

@@ -3073,6 +3073,14 @@ class Client:
         """Show a collection's tasks as a board, or as a list again"""
         return self._call("POST", "/containers/{containerId}/board:switch", {"containerId": container_id}, None, {}, body, "json", "application/json", "json")
 
+    def add_columns(self, container_id: str, *, idempotency_key: str | None = None) -> "Container":
+        """Give a list columns"""
+        return self._call("POST", "/containers/{containerId}/columns:add", {"containerId": container_id}, None, {"Idempotency-Key": idempotency_key}, None, "none", None, "json")
+
+    def remove_columns(self, container_id: str, *, idempotency_key: str | None = None) -> "Container":
+        """Take a list's columns off"""
+        return self._call("POST", "/containers/{containerId}/columns:remove", {"containerId": container_id}, None, {"Idempotency-Key": idempotency_key}, None, "none", None, "json")
+
     def make_board_workflow(self, container_id: str, body: dict[str, Any]) -> "BoardWorkflow":
         """Make a workflow from a board's columns"""
         return self._call("POST", "/containers/{containerId}/board:workflow", {"containerId": container_id}, None, {}, body, "json", "application/json", "json")
