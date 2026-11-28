@@ -68,16 +68,20 @@ Never two full verification runs at once; nothing runs beside `make gate-selftes
 | S13 Coherence pass | open | | |
 | S14 Presentation | open | | |
 
-**Next step (S3):** the rest of P3 of the [S3 record](#s3-server-products-and-options):
-`ModuleState.options` and `hubs_using` (`CountHubsUsingModules`, data §8.2, Testcontainers and a
-cross-tenant test), `ModulesOn.options_on` (premise 60), `previewModuleOptionReach`
-(`CountOptionReach`; for *Own levels* the hub's own levels), and
-`test/integration/standard_set_test.go` through the registry against PostgreSQL;
-`ModuleState.bundle` goes with P7. Then P4, attaching the rows of application §3.1 one by one,
-with `collection_options_test.go` once the first option marked *collection* (*Types and forms*) is
-in the catalogue, and a flag option's own definition (choice 184). Open for the owner from S2:
-choice 170 (SLO-2 end to end for the ancestor grouping, and the proposed index), with the choices
-the S2 record names for the owner or the reviewer.
+**Next step (S3):** P4 of the [S3 record](#s3-server-products-and-options): attach the rows of
+application §3.1 one by one, each in the commit that gates it - the option joins `options` in
+`core/domain/model/module/Option.go` with its descriptors' `Option` or `usecase.Field.Option`, its
+name in both locales (choice 174), its row in `ModuleGate_test.go`, and, where it holds objects,
+its statement in `CountOptionReach` (`OptionReachRepository`, choice 191) with a cross-tenant
+test. Start with *Types and forms* (`module.workflows.types_forms`, the first option marked
+*collection*), whose commit brings `collection_options_test.go` (UC-WRK-50 check 7 through the
+registry against PostgreSQL) and the desk's need of it (`Key.NeedsOptions`); a flag option's own
+definition comes with the first flag row (choice 184), the flag's key added to the gate's read
+(choice 178). The object map gains `timesheet_id` and `view_id` with the rows that need them
+(premise 56). The table test of the whole catalogue and 0460's list held to it land with the last
+row (choice 172). `ModuleState.bundle` goes with P7. Open for the owner from S2: choice 170
+(SLO-2 end to end for the ancestor grouping, and the proposed index), with the choices the S2
+record names for the owner or the reviewer.
 
 ## Stage records
 
@@ -748,7 +752,8 @@ gate-integration` (423.5 s) and `make gate-data` green on `5da720923`.
 ### S3 Server: products and options
 
 **Commits:** `3fff01d6a`, `f2c83e96c`, `fbb654ea8`, `3b43fb44f`, `b3860e3a5`, `07366834c`,
-`372e8a1aa`; the notes commits `75ca0fed0`, `a6f3d16be`, `61f6eb0de` and this record's
+`372e8a1aa`, `0b2ae985f`, `50bfe1cee`, `7a3c8551e`, `082082775`, `c5221ffae`; the notes commits
+`75ca0fed0`, `a6f3d16be`, `61f6eb0de`, `f337cc5e1` and this record's
 
 **The cut** (inside out, as S2's; each package runs `make check`, and `make generate` with an empty
 `git status --short` where it touches `api/` or `db/queries/`, `make gate-integration` where it adds
@@ -821,11 +826,20 @@ server); `setModuleStandardSet` (`StandardSet_test.go`, check 10); `SetModule` p
 option's value at a hub it switches on and at each chosen hub (check 6); `module.option_unknown`
 in both locales and `module.needed` naming what is switched on.
 
+The rest of P3 (choices 187-194, premises 61, 62): `ModuleState.options` (`ModuleOptions_test.go`);
+`ModuleState.hubs_using` through `CountHubsUsingModules` (`ModuleHubs_test.go`, and
+`hubs_using_test.go` with its cross-tenant test); `ModulesOn.options_on`
+(`ContainerModules_test.go`); `previewModuleOptionReach` through `CountOptionReach`, its first
+statement `CountOwnLevelReach` (`PreviewModuleOptionReach_test.go`, UC-WRK-50 check 8 on the
+server; `option_reach_test.go` with its cross-tenant test); `standard_set_test.go`, UC-WRK-50
+check 10 through the registry against PostgreSQL.
+
 **Not done:** P2's catalogue rows of application §3.1 (with P4, choice 172), the desk's need of
 *Types and forms* (`Key.NeedsOptions`, with its row), Posts' need (P5, choice 177); of P3
-`ModuleState.options`, `bundle` (P7) and `hubs_using`, `ModulesOn.options_on`,
-`previewModuleOptionReach`, the queries `CountHubsUsingModules` and `CountOptionReach`,
-`standard_set_test.go` and `collection_options_test.go` against PostgreSQL; P4-P11.
+`ModuleState.bundle` (P7), `collection_options_test.go` (with the first option marked
+*collection*, P4), the preview's hubs and collections reached (S9, choice 190) and each option's
+own statement in `CountOptionReach` (with its row, P4); the plans of `CountHubsUsingModules` and
+`CountOwnLevelReach` read as `hubtask_app` (P10); P4-P11.
 
 **Measured:** nothing yet.
 
@@ -837,7 +851,11 @@ api-client` leave `git status --short` empty on both. Not run: `make gate-integr
 green on the exact tree of each of `3b43fb44f`, `b3860e3a5`, `07366834c` and `372e8a1aa`; `make
 generate` and `make api-client` leave `git status --short` empty on each; `make gate-integration`
 green on `3b43fb44f` (`test/integration` 431.7 s), the one commit that changed a query. Not run:
-`make verify`, `make gate-data`.
+`make verify`, `make gate-data`. After P3's rest: `make check` green on the exact tree of each of
+`0b2ae985f`, `50bfe1cee`, `7a3c8551e`, `082082775` and `c5221ffae`; `make generate` and `make
+api-client` leave `git status --short` empty on each; the new integration tests green alone on
+their commits; `make gate-integration` green on `c5221ffae` (`test/integration` 424.7 s). Not
+run: `make verify`, `make gate-data`.
 
 ## Premises
 
@@ -1070,6 +1088,12 @@ Premises of the concept or specification the code proved false, and how the buil
 60. *`listContainerModules` answers `options_on` "for a collection with `collection_id`"* (contract
     §7.2): the operation names its place by the path's `containerId`, a hub or a collection, so a
     collection is named there and no `collection_id` is needed.
+61. *`ModuleReach` answers `previewModuleOptionReach`* (contract §7.2): the schema has no field for
+    an option or the objects it holds. It gains `option`, `collection_id` and `objects` (choice
+    190).
+62. *An adapter implements a port of the application's repositories, never a service's
+    interface*: `infrastructure/postgres` imports no `core/application/service` package, so the
+    counts' ports are `settingrepo.HubCounts` and `settingrepo.OptionReach`.
 
 **Stage S0:**
 
@@ -2142,6 +2166,39 @@ Premises of the concept or specification the code proved false, and how the buil
 186. *`setModuleStandardSet` takes no `If-Match`* (premise 59): one save writes every option named,
      under the workspace's configuration hold, so two saves are ordered, and each names the whole
      set.
+187. *`hubs_using` counts the live hubs*: an archived or trashed hub uses nothing.
+     `CountHubsUsingModules` counts per key what the live hubs store (true, false, and how many
+     hubs), and Go resolves each of a stored true, a stored false and nothing through the layers
+     above the hubs, so a lock above them counts as it decides for one hub: one statement for
+     every module, whatever the number of hubs. The port is `settingrepo.HubCounts`, beside
+     `Settings`, so its ten fakes stay as they are.
+188. *`ListModules.Execute` keeps answering states*; `Rows` answers each module with its options
+     and, at the workspace, `hubs_using`, from the one read of the layers. `setModule`'s answer
+     carries neither (both are optional in `ModuleState`); a client reads them with `listModules`.
+189. *`options_on` at a collection* names the options in use at the collection itself: an option
+     not marked *collection* answers its hub's state there, one marked *collection* the
+     collection's (application §3.2, step 6). A product off names none of its options.
+190. *`previewModuleOptionReach` answers `ModuleReach`* (premise 61) with `option`,
+     `collection_id` and `objects` (`kind`, `count`) added; `people` is the hub's - for a
+     collection its hub's, for the workspace everyone's - while the option is in use at the place,
+     and nothing where it is out of use; `rules` is not counted. *The hubs and collections
+     reached* (contract §7.2) are not answered yet: a workspace's `ON` ↔ `AVAILABLE` changes no hub
+     (pinning) and its `OFF` reaches every hub using the product, which `hubs_using` counts; the
+     count lands with the question *Hide <option>* in S9, where its words are drawn.
+191. *`CountOptionReach` is the port's method* (`settingrepo.OptionReach`); the adapter runs one
+     statement per option that holds objects, and each row of P4 adds its own. The first is
+     `CountOwnLevelReach`: at the workspace every own level not archived and every entry outside
+     the trash at an own level; at a hub the hub's own levels and the entries in its collections
+     at an own level in force there, the workspace's or the hub's. An option without a statement
+     answers no objects.
+192. *A collection named for an option chosen per hub* is refused `module.option_hub_only` by the
+     preview, as by `setModuleOption`.
+193. *The preview is asked as `listModuleOptions`*: STRUCTURE or READ_CONFIGURATION at the place,
+     `workspace:read` (`security-performance.md`, the operations' table); a refusal is recorded
+     under `module.option_reach_previewed` (application §7).
+194. *`standard_set_test.go` asks with a permissive authoriser*: it proves the statements - the
+     hold, the layers, the pins - against PostgreSQL through the registry; who may save the set is
+     held by `StandardSet_test.go` and `ModuleOptions_test.go`.
 
 ## Reviews
 
