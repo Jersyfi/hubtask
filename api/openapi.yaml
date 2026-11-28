@@ -3716,8 +3716,8 @@ paths:
         Every SLA policy of the workspace, by position and key: the entry types it measures, its
         goals with targets in working minutes per priority, the statuses that pause a goal, the
         share at which a goal is at risk, and its calendar. A policy defined at a hub carries its
-        `hub_id` and is listed only to a caller who may read that hub. Needs READ at the
-        workspace.
+        `hub_id` and is listed only to a caller who may read that hub. Needs READ at the workspace.
+        Needs the service desk's option *Promises* allowed at the workspace (`module.option_off`).
       responses:
         "200":
           description: The policies
@@ -3742,14 +3742,15 @@ paths:
       description: >
         Creates the policy under the key, or replaces the one there. An entry is measured by the
         first enabled policy, by position and then key, that covers its type: its goals are armed
-        when it appears or takes such a type, counted on the calendar, paused in the statuses a
-        goal names, the first response met by a comment of somebody other than who raised the
-        entry, every goal met by its completion. Entries already measured keep their clocks.
-        A calendar the workspace does not hold is refused with `sla_policies.calendar_unknown`.
-        With `hub_id`, the policy belongs to that hub: it measures only the entries inside it, is
-        tried before the workspace's there, and needs STRUCTURE at the hub instead of the
-        workspace. A policy's hub never changes (`sla_policies.hub_fixed`). Needs STRUCTURE at the
-        workspace.
+        when it appears or takes such a type, counted on the calendar, paused in the statuses a goal
+        names, the first response met by a comment of somebody other than who raised the entry,
+        every goal met by its completion. Entries already measured keep their clocks. A calendar the
+        workspace does not hold is refused with `sla_policies.calendar_unknown`. With `hub_id`, the
+        policy belongs to that hub: it measures only the entries inside it, is tried before the
+        workspace's there, and needs STRUCTURE at the hub instead of the workspace. A policy's hub
+        never changes (`sla_policies.hub_fixed`). Needs STRUCTURE at the workspace. Needs the
+        service desk's option *Promises* in use at the hub named, or allowed at the workspace
+        (`module.option_off`).
       parameters:
         - $ref: "#/components/parameters/IfMatch"
       requestBody:
@@ -3773,8 +3774,9 @@ paths:
       x-hubtask-cli: "sla rm"
       summary: Delete an SLA policy
       description: >
-        Deletes the policy. The entries it measured keep the record of how their goals stood.
-        Needs STRUCTURE at the workspace, or at the hub for a policy defined there.
+        Deletes the policy. The entries it measured keep the record of how their goals stood. Needs
+        STRUCTURE at the workspace, or at the hub for a policy defined there. Needs the service
+        desk's option *Promises* allowed at the workspace (`module.option_off`).
       responses:
         "204":
           description: Deleted
@@ -3795,11 +3797,12 @@ paths:
       summary: Make a copy of a shared SLA policy at a hub
       description: >
         A policy shared from the workspace is read-only at a hub; a hub that needs it different
-        makes a copy of its own, under a new key, with everything of the source and the source's
-        key in `copied_from`. The copy measures only the hub's entries and is tried there before
-        the workspace's; the source does not change. The source must be a policy of the
-        workspace or of the same hub; another hub's is `sla_policies.not_found`. Needs STRUCTURE at
-        the hub.
+        makes a copy of its own, under a new key, with everything of the source and the source's key
+        in `copied_from`. The copy measures only the hub's entries and is tried there before the
+        workspace's; the source does not change. The source must be a policy of the workspace or of
+        the same hub; another hub's is `sla_policies.not_found`. Needs STRUCTURE at the hub. Needs
+        the service desk's option *Promises* in use at the hub named, or allowed at the workspace
+        (`module.option_off`).
       requestBody:
         required: true
         content:
@@ -3822,7 +3825,8 @@ paths:
       summary: How the SLA goals of a period stood
       description: >
         Counts the goals armed in [from, to) - at most a year - per policy, goal and standing (met,
-        breached, running, standing still). Names no entry. Needs STRUCTURE at the workspace.
+        breached, running, standing still). Names no entry. Needs STRUCTURE at the workspace. Needs
+        the service desk's option *Promises* allowed at the workspace (`module.option_off`).
       parameters:
         - { name: from, in: query, required: true, schema: { type: string, format: date-time } }
         - { name: to, in: query, required: true, schema: { type: string, format: date-time } }
@@ -3846,7 +3850,8 @@ paths:
         window - met or breached -, per kind - the requester's goals (first response, next response,
         resolution) and each team's OLA by its group and goal - with how many were kept. Never
         another person's; no report permission needed. The window ends now and reaches back `days`
-        days, 30 when left out.
+        days, 30 when left out. Needs the service desk's option *Promises* allowed at the workspace
+        (`module.option_off`).
       parameters:
         - { name: days, in: query, required: false, schema: { type: integer, minimum: 1, maximum: 365 } }
       responses:
@@ -3893,7 +3898,8 @@ paths:
       description: >
         Per goal of the policy that measures the entry: its target in working seconds, whether it
         runs, stands still, was met or breached, when it falls due and when it was at risk. Empty
-        when no policy measures the entry. Needs READ on the entry.
+        when no policy measures the entry. Needs READ on the entry. Needs the service desk's option
+        *Promises* in use at the entry's hub (`module.option_off`).
       responses:
         "200":
           description: The goals

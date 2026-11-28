@@ -78,6 +78,10 @@ var Baselines = OptionRef{Module: Planning, Option: "baselines"}
 // WhiteboardComments lets a hub discuss a board in threads on it (UC-CNV-09).
 var WhiteboardComments = OptionRef{Module: Whiteboard, Option: "comments"}
 
+// Promises lets a hub's desk hold its requests to SLA policies and report how they were kept
+// (UC-SVC-02).
+var Promises = OptionRef{Module: ServiceDesk, Option: "promises"}
+
 // options is the catalogue of options, per module in Keys' order.
 var options = []Option{
 	{Module: Workflows, Key: TypesForms.Option, Standard: true},
@@ -87,6 +91,7 @@ var options = []Option{
 	{Module: Planning, Key: Releases.Option},
 	{Module: Planning, Key: Baselines.Option},
 	{Module: Whiteboard, Key: WhiteboardComments.Option, Standard: true},
+	{Module: ServiceDesk, Key: Promises.Option, Standard: true},
 }
 
 // Options is every option of the catalogue.

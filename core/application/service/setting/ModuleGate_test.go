@@ -232,6 +232,10 @@ var optionRows = map[module.OptionRef][]string{
 	module.WhiteboardComments: {
 		"AddWhiteboardComment", "ListWhiteboardComments", "ChangeWhiteboardComment", "DeleteWhiteboardComment",
 	},
+	module.Promises: {
+		"ListSlaPolicies", "DefineSlaPolicy", "DeleteSlaPolicy", "CopySlaPolicyHere", "ReadEntrySla", "ReportSla",
+		"ReadMyDeadlinesKept",
+	},
 	module.Sprints: {
 		"CreateSprint", "UpdateSprint", "ListSprints", "ReadSprint", "ListMyRunningSprints", "DeleteSprint",
 		"AddSprintEntries", "RemoveSprintEntries", "StartSprint", "CloseSprint", "ReadSprintBacklog", "ReadVelocity",

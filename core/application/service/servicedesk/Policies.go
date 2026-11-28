@@ -14,6 +14,7 @@ import (
 	appshared "github.com/Jersyfi/hubtask/core/application/shared"
 	"github.com/Jersyfi/hubtask/core/application/usecase"
 	"github.com/Jersyfi/hubtask/core/domain/model/identity"
+	"github.com/Jersyfi/hubtask/core/domain/model/module"
 	domain "github.com/Jersyfi/hubtask/core/domain/model/servicedesk"
 	"github.com/Jersyfi/hubtask/core/domain/model/shared"
 	"github.com/Jersyfi/hubtask/core/domain/model/work"
@@ -219,6 +220,7 @@ func (d Desk) policyHub(ctx context.Context, actor appshared.ActorContext, key s
 func (h ListSlaPolicies) Descriptor() usecase.Descriptor {
 	return descriptor(usecase.Descriptor{
 		Name:              ListSLAPoliciesName,
+		Option:            module.Promises,
 		JudgedAtWorkspace: "the workspace's promises.", Permission: service.PermissionRead,
 		Summary: "Lists the workspace's SLA policies: the types each measures, its goals with targets per " +
 			"priority, the statuses that pause them and the share at which they are at risk, and its calendar.",
@@ -338,7 +340,8 @@ func (h DefineSlaPolicy) Execute(ctx context.Context, actor appshared.ActorConte
 // Descriptor is the catalogue entry.
 func (h DefineSlaPolicy) Descriptor() usecase.Descriptor {
 	return descriptor(usecase.Descriptor{
-		Name: DefineSLAPolicyName,
+		Name:   DefineSLAPolicyName,
+		Option: module.Promises,
 		Summary: "Creates an SLA policy under a key, or replaces the one there: the entry types it measures, a " +
 			"first-response and a resolution goal with targets in working minutes per priority, the statuses " +
 			"that pause a goal, the share of the target at which it is at risk, and the business calendar its " +
@@ -437,6 +440,7 @@ func (h DeleteSlaPolicy) Execute(ctx context.Context, actor appshared.ActorConte
 func (h DeleteSlaPolicy) Descriptor() usecase.Descriptor {
 	return descriptor(usecase.Descriptor{
 		Name:              DeleteSLAPolicyName,
+		Option:            module.Promises,
 		JudgedAtWorkspace: "the workspace's promises.",
 		Summary:           "Deletes an SLA policy. The entries it measured keep the record of how their goals stood.",
 		SideEffects:       "Deletes the policy and writes an audit entry.",

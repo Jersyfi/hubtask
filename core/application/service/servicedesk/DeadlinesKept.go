@@ -11,6 +11,7 @@ import (
 	"github.com/Jersyfi/hubtask/core/application/service/access"
 	appshared "github.com/Jersyfi/hubtask/core/application/shared"
 	"github.com/Jersyfi/hubtask/core/application/usecase"
+	"github.com/Jersyfi/hubtask/core/domain/model/module"
 	domain "github.com/Jersyfi/hubtask/core/domain/model/servicedesk"
 	"github.com/Jersyfi/hubtask/core/port/audit"
 )
@@ -63,6 +64,7 @@ func (h ReadMyDeadlinesKept) Execute(ctx context.Context, actor appshared.ActorC
 func (h ReadMyDeadlinesKept) Descriptor() usecase.Descriptor {
 	return descriptor(usecase.Descriptor{
 		Name:              ReadMyDeadlinesKeptName,
+		Option:            module.Promises,
 		JudgedAtWorkspace: "a person's own deadlines kept, across hubs.",
 		Summary: "How many of the deadlines on the caller's own entries they kept: per kind - the requester's " +
 			"goals and each team's OLA by its group - the deadlines met or breached in the window and how " +

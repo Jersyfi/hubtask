@@ -6329,6 +6329,7 @@
   "app.products.planning.releases": "Releases",
   "app.products.planning.baselines": "Basislinien und Toleranzen",
   "app.products.whiteboard.comments": "Kommentare",
+  "app.products.service_desk.promises": "Zusagen",
   "app.modules.name_insight": "Einblicke",
   "app.modules.hint_insight": "Dashboards, Zusammenfassungen und Kennzahlen über gespeicherte Ansichten.",
   "app.instance.setting.module.insight": "Einblicke",

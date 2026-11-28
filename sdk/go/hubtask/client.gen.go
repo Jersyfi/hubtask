@@ -39994,7 +39994,7 @@ type ClientInterface interface {
 
 	// ReadMyDeadlinesKept How many of the deadlines on my own tickets I kept
 	//
-	// For the signed-in person, over the entries assigned to them: the deadlines that ended in the window - met or breached -, per kind - the requester's goals (first response, next response, resolution) and each team's OLA by its group and goal - with how many were kept. Never another person's; no report permission needed. The window ends now and reaches back `days` days, 30 when left out.
+	// For the signed-in person, over the entries assigned to them: the deadlines that ended in the window - met or breached -, per kind - the requester's goals (first response, next response, resolution) and each team's OLA by its group and goal - with how many were kept. Never another person's; no report permission needed. The window ends now and reaches back `days` days, 30 when left out. Needs the service desk's option *Promises* allowed at the workspace (`module.option_off`).
 	//
 	// Corresponds with GET /deadlines-kept (the `ReadMyDeadlinesKept` operationId).
 	ReadMyDeadlinesKept(ctx context.Context, params *ReadMyDeadlinesKeptParams, reqEditors ...RequestEditorFn) (*http.Response, error)
@@ -41900,7 +41900,7 @@ type ClientInterface interface {
 
 	// ReadEntrySla How an entry's SLA goals stand
 	//
-	// Per goal of the policy that measures the entry: its target in working seconds, whether it runs, stands still, was met or breached, when it falls due and when it was at risk. Empty when no policy measures the entry. Needs READ on the entry.
+	// Per goal of the policy that measures the entry: its target in working seconds, whether it runs, stands still, was met or breached, when it falls due and when it was at risk. Empty when no policy measures the entry. Needs READ on the entry. Needs the service desk's option *Promises* in use at the entry's hub (`module.option_off`).
 	//
 	// Corresponds with GET /items/{itemId}/sla (the `ReadEntrySla` operationId).
 	ReadEntrySla(ctx context.Context, itemId ItemId, reqEditors ...RequestEditorFn) (*http.Response, error)
@@ -45438,21 +45438,21 @@ type ClientInterface interface {
 
 	// ListSlaPolicies The workspace's SLA policies
 	//
-	// Every SLA policy of the workspace, by position and key: the entry types it measures, its goals with targets in working minutes per priority, the statuses that pause a goal, the share at which a goal is at risk, and its calendar. A policy defined at a hub carries its `hub_id` and is listed only to a caller who may read that hub. Needs READ at the workspace.
+	// Every SLA policy of the workspace, by position and key: the entry types it measures, its goals with targets in working minutes per priority, the statuses that pause a goal, the share at which a goal is at risk, and its calendar. A policy defined at a hub carries its `hub_id` and is listed only to a caller who may read that hub. Needs READ at the workspace. Needs the service desk's option *Promises* allowed at the workspace (`module.option_off`).
 	//
 	// Corresponds with GET /sla-policies (the `ListSlaPolicies` operationId).
 	ListSlaPolicies(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// DeleteSlaPolicy Delete an SLA policy
 	//
-	// Deletes the policy. The entries it measured keep the record of how their goals stood. Needs STRUCTURE at the workspace, or at the hub for a policy defined there.
+	// Deletes the policy. The entries it measured keep the record of how their goals stood. Needs STRUCTURE at the workspace, or at the hub for a policy defined there. Needs the service desk's option *Promises* allowed at the workspace (`module.option_off`).
 	//
 	// Corresponds with DELETE /sla-policies/{policyKey} (the `DeleteSlaPolicy` operationId).
 	DeleteSlaPolicy(ctx context.Context, policyKey string, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// DefineSlaPolicyWithBody Add or replace an SLA policy
 	//
-	// Creates the policy under the key, or replaces the one there. An entry is measured by the first enabled policy, by position and then key, that covers its type: its goals are armed when it appears or takes such a type, counted on the calendar, paused in the statuses a goal names, the first response met by a comment of somebody other than who raised the entry, every goal met by its completion. Entries already measured keep their clocks. A calendar the workspace does not hold is refused with `sla_policies.calendar_unknown`. With `hub_id`, the policy belongs to that hub: it measures only the entries inside it, is tried before the workspace's there, and needs STRUCTURE at the hub instead of the workspace. A policy's hub never changes (`sla_policies.hub_fixed`). Needs STRUCTURE at the workspace.
+	// Creates the policy under the key, or replaces the one there. An entry is measured by the first enabled policy, by position and then key, that covers its type: its goals are armed when it appears or takes such a type, counted on the calendar, paused in the statuses a goal names, the first response met by a comment of somebody other than who raised the entry, every goal met by its completion. Entries already measured keep their clocks. A calendar the workspace does not hold is refused with `sla_policies.calendar_unknown`. With `hub_id`, the policy belongs to that hub: it measures only the entries inside it, is tried before the workspace's there, and needs STRUCTURE at the hub instead of the workspace. A policy's hub never changes (`sla_policies.hub_fixed`). Needs STRUCTURE at the workspace. Needs the service desk's option *Promises* in use at the hub named, or allowed at the workspace (`module.option_off`).
 	//
 	// Takes any type of body and a specified content type.
 	//
@@ -45461,7 +45461,7 @@ type ClientInterface interface {
 
 	// DefineSlaPolicy Add or replace an SLA policy
 	//
-	// Creates the policy under the key, or replaces the one there. An entry is measured by the first enabled policy, by position and then key, that covers its type: its goals are armed when it appears or takes such a type, counted on the calendar, paused in the statuses a goal names, the first response met by a comment of somebody other than who raised the entry, every goal met by its completion. Entries already measured keep their clocks. A calendar the workspace does not hold is refused with `sla_policies.calendar_unknown`. With `hub_id`, the policy belongs to that hub: it measures only the entries inside it, is tried before the workspace's there, and needs STRUCTURE at the hub instead of the workspace. A policy's hub never changes (`sla_policies.hub_fixed`). Needs STRUCTURE at the workspace.
+	// Creates the policy under the key, or replaces the one there. An entry is measured by the first enabled policy, by position and then key, that covers its type: its goals are armed when it appears or takes such a type, counted on the calendar, paused in the statuses a goal names, the first response met by a comment of somebody other than who raised the entry, every goal met by its completion. Entries already measured keep their clocks. A calendar the workspace does not hold is refused with `sla_policies.calendar_unknown`. With `hub_id`, the policy belongs to that hub: it measures only the entries inside it, is tried before the workspace's there, and needs STRUCTURE at the hub instead of the workspace. A policy's hub never changes (`sla_policies.hub_fixed`). Needs STRUCTURE at the workspace. Needs the service desk's option *Promises* in use at the hub named, or allowed at the workspace (`module.option_off`).
 	//
 	// Takes a body of the `application/json` content type.
 	//
@@ -45470,7 +45470,7 @@ type ClientInterface interface {
 
 	// CopySlaPolicyHereWithBody Make a copy of a shared SLA policy at a hub
 	//
-	// A policy shared from the workspace is read-only at a hub; a hub that needs it different makes a copy of its own, under a new key, with everything of the source and the source's key in `copied_from`. The copy measures only the hub's entries and is tried there before the workspace's; the source does not change. The source must be a policy of the workspace or of the same hub; another hub's is `sla_policies.not_found`. Needs STRUCTURE at the hub.
+	// A policy shared from the workspace is read-only at a hub; a hub that needs it different makes a copy of its own, under a new key, with everything of the source and the source's key in `copied_from`. The copy measures only the hub's entries and is tried there before the workspace's; the source does not change. The source must be a policy of the workspace or of the same hub; another hub's is `sla_policies.not_found`. Needs STRUCTURE at the hub. Needs the service desk's option *Promises* in use at the hub named, or allowed at the workspace (`module.option_off`).
 	//
 	// Takes any type of body and a specified content type.
 	//
@@ -45479,7 +45479,7 @@ type ClientInterface interface {
 
 	// CopySlaPolicyHere Make a copy of a shared SLA policy at a hub
 	//
-	// A policy shared from the workspace is read-only at a hub; a hub that needs it different makes a copy of its own, under a new key, with everything of the source and the source's key in `copied_from`. The copy measures only the hub's entries and is tried there before the workspace's; the source does not change. The source must be a policy of the workspace or of the same hub; another hub's is `sla_policies.not_found`. Needs STRUCTURE at the hub.
+	// A policy shared from the workspace is read-only at a hub; a hub that needs it different makes a copy of its own, under a new key, with everything of the source and the source's key in `copied_from`. The copy measures only the hub's entries and is tried there before the workspace's; the source does not change. The source must be a policy of the workspace or of the same hub; another hub's is `sla_policies.not_found`. Needs STRUCTURE at the hub. Needs the service desk's option *Promises* in use at the hub named, or allowed at the workspace (`module.option_off`).
 	//
 	// Takes a body of the `application/json` content type.
 	//
@@ -45488,7 +45488,7 @@ type ClientInterface interface {
 
 	// ReportSla How the SLA goals of a period stood
 	//
-	// Counts the goals armed in [from, to) - at most a year - per policy, goal and standing (met, breached, running, standing still). Names no entry. Needs STRUCTURE at the workspace.
+	// Counts the goals armed in [from, to) - at most a year - per policy, goal and standing (met, breached, running, standing still). Names no entry. Needs STRUCTURE at the workspace. Needs the service desk's option *Promises* allowed at the workspace (`module.option_off`).
 	//
 	// Corresponds with GET /sla-report (the `ReportSla` operationId).
 	ReportSla(ctx context.Context, params *ReportSlaParams, reqEditors ...RequestEditorFn) (*http.Response, error)
@@ -57616,7 +57616,7 @@ func (c *Client) DraftDashboardFigures(ctx context.Context, dashboardId Dashboar
 
 // ReadMyDeadlinesKept How many of the deadlines on my own tickets I kept
 //
-// For the signed-in person, over the entries assigned to them: the deadlines that ended in the window - met or breached -, per kind - the requester's goals (first response, next response, resolution) and each team's OLA by its group and goal - with how many were kept. Never another person's; no report permission needed. The window ends now and reaches back `days` days, 30 when left out.
+// For the signed-in person, over the entries assigned to them: the deadlines that ended in the window - met or breached -, per kind - the requester's goals (first response, next response, resolution) and each team's OLA by its group and goal - with how many were kept. Never another person's; no report permission needed. The window ends now and reaches back `days` days, 30 when left out. Needs the service desk's option *Promises* allowed at the workspace (`module.option_off`).
 //
 // Corresponds with GET /deadlines-kept (the `ReadMyDeadlinesKept` operationId).
 func (c *Client) ReadMyDeadlinesKept(ctx context.Context, params *ReadMyDeadlinesKeptParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -61891,7 +61891,7 @@ func (c *Client) SetEntryScheduling(ctx context.Context, itemId ItemId, body Set
 
 // ReadEntrySla How an entry's SLA goals stand
 //
-// Per goal of the policy that measures the entry: its target in working seconds, whether it runs, stands still, was met or breached, when it falls due and when it was at risk. Empty when no policy measures the entry. Needs READ on the entry.
+// Per goal of the policy that measures the entry: its target in working seconds, whether it runs, stands still, was met or breached, when it falls due and when it was at risk. Empty when no policy measures the entry. Needs READ on the entry. Needs the service desk's option *Promises* in use at the entry's hub (`module.option_off`).
 //
 // Corresponds with GET /items/{itemId}/sla (the `ReadEntrySla` operationId).
 func (c *Client) ReadEntrySla(ctx context.Context, itemId ItemId, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -69329,7 +69329,7 @@ func (c *Client) ReadSettingsCatalogue(ctx context.Context, reqEditors ...Reques
 
 // ListSlaPolicies The workspace's SLA policies
 //
-// Every SLA policy of the workspace, by position and key: the entry types it measures, its goals with targets in working minutes per priority, the statuses that pause a goal, the share at which a goal is at risk, and its calendar. A policy defined at a hub carries its `hub_id` and is listed only to a caller who may read that hub. Needs READ at the workspace.
+// Every SLA policy of the workspace, by position and key: the entry types it measures, its goals with targets in working minutes per priority, the statuses that pause a goal, the share at which a goal is at risk, and its calendar. A policy defined at a hub carries its `hub_id` and is listed only to a caller who may read that hub. Needs READ at the workspace. Needs the service desk's option *Promises* allowed at the workspace (`module.option_off`).
 //
 // Corresponds with GET /sla-policies (the `ListSlaPolicies` operationId).
 func (c *Client) ListSlaPolicies(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -69346,7 +69346,7 @@ func (c *Client) ListSlaPolicies(ctx context.Context, reqEditors ...RequestEdito
 
 // DeleteSlaPolicy Delete an SLA policy
 //
-// Deletes the policy. The entries it measured keep the record of how their goals stood. Needs STRUCTURE at the workspace, or at the hub for a policy defined there.
+// Deletes the policy. The entries it measured keep the record of how their goals stood. Needs STRUCTURE at the workspace, or at the hub for a policy defined there. Needs the service desk's option *Promises* allowed at the workspace (`module.option_off`).
 //
 // Corresponds with DELETE /sla-policies/{policyKey} (the `DeleteSlaPolicy` operationId).
 func (c *Client) DeleteSlaPolicy(ctx context.Context, policyKey string, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -69363,7 +69363,7 @@ func (c *Client) DeleteSlaPolicy(ctx context.Context, policyKey string, reqEdito
 
 // DefineSlaPolicyWithBody Add or replace an SLA policy
 //
-// Creates the policy under the key, or replaces the one there. An entry is measured by the first enabled policy, by position and then key, that covers its type: its goals are armed when it appears or takes such a type, counted on the calendar, paused in the statuses a goal names, the first response met by a comment of somebody other than who raised the entry, every goal met by its completion. Entries already measured keep their clocks. A calendar the workspace does not hold is refused with `sla_policies.calendar_unknown`. With `hub_id`, the policy belongs to that hub: it measures only the entries inside it, is tried before the workspace's there, and needs STRUCTURE at the hub instead of the workspace. A policy's hub never changes (`sla_policies.hub_fixed`). Needs STRUCTURE at the workspace.
+// Creates the policy under the key, or replaces the one there. An entry is measured by the first enabled policy, by position and then key, that covers its type: its goals are armed when it appears or takes such a type, counted on the calendar, paused in the statuses a goal names, the first response met by a comment of somebody other than who raised the entry, every goal met by its completion. Entries already measured keep their clocks. A calendar the workspace does not hold is refused with `sla_policies.calendar_unknown`. With `hub_id`, the policy belongs to that hub: it measures only the entries inside it, is tried before the workspace's there, and needs STRUCTURE at the hub instead of the workspace. A policy's hub never changes (`sla_policies.hub_fixed`). Needs STRUCTURE at the workspace. Needs the service desk's option *Promises* in use at the hub named, or allowed at the workspace (`module.option_off`).
 //
 // Takes any type of body and a specified content type.
 //
@@ -69382,7 +69382,7 @@ func (c *Client) DefineSlaPolicyWithBody(ctx context.Context, policyKey string, 
 
 // DefineSlaPolicy Add or replace an SLA policy
 //
-// Creates the policy under the key, or replaces the one there. An entry is measured by the first enabled policy, by position and then key, that covers its type: its goals are armed when it appears or takes such a type, counted on the calendar, paused in the statuses a goal names, the first response met by a comment of somebody other than who raised the entry, every goal met by its completion. Entries already measured keep their clocks. A calendar the workspace does not hold is refused with `sla_policies.calendar_unknown`. With `hub_id`, the policy belongs to that hub: it measures only the entries inside it, is tried before the workspace's there, and needs STRUCTURE at the hub instead of the workspace. A policy's hub never changes (`sla_policies.hub_fixed`). Needs STRUCTURE at the workspace.
+// Creates the policy under the key, or replaces the one there. An entry is measured by the first enabled policy, by position and then key, that covers its type: its goals are armed when it appears or takes such a type, counted on the calendar, paused in the statuses a goal names, the first response met by a comment of somebody other than who raised the entry, every goal met by its completion. Entries already measured keep their clocks. A calendar the workspace does not hold is refused with `sla_policies.calendar_unknown`. With `hub_id`, the policy belongs to that hub: it measures only the entries inside it, is tried before the workspace's there, and needs STRUCTURE at the hub instead of the workspace. A policy's hub never changes (`sla_policies.hub_fixed`). Needs STRUCTURE at the workspace. Needs the service desk's option *Promises* in use at the hub named, or allowed at the workspace (`module.option_off`).
 //
 // Takes a body of the `application/json` content type.
 //
@@ -69401,7 +69401,7 @@ func (c *Client) DefineSlaPolicy(ctx context.Context, policyKey string, params *
 
 // CopySlaPolicyHereWithBody Make a copy of a shared SLA policy at a hub
 //
-// A policy shared from the workspace is read-only at a hub; a hub that needs it different makes a copy of its own, under a new key, with everything of the source and the source's key in `copied_from`. The copy measures only the hub's entries and is tried there before the workspace's; the source does not change. The source must be a policy of the workspace or of the same hub; another hub's is `sla_policies.not_found`. Needs STRUCTURE at the hub.
+// A policy shared from the workspace is read-only at a hub; a hub that needs it different makes a copy of its own, under a new key, with everything of the source and the source's key in `copied_from`. The copy measures only the hub's entries and is tried there before the workspace's; the source does not change. The source must be a policy of the workspace or of the same hub; another hub's is `sla_policies.not_found`. Needs STRUCTURE at the hub. Needs the service desk's option *Promises* in use at the hub named, or allowed at the workspace (`module.option_off`).
 //
 // Takes any type of body and a specified content type.
 //
@@ -69420,7 +69420,7 @@ func (c *Client) CopySlaPolicyHereWithBody(ctx context.Context, policyKey string
 
 // CopySlaPolicyHere Make a copy of a shared SLA policy at a hub
 //
-// A policy shared from the workspace is read-only at a hub; a hub that needs it different makes a copy of its own, under a new key, with everything of the source and the source's key in `copied_from`. The copy measures only the hub's entries and is tried there before the workspace's; the source does not change. The source must be a policy of the workspace or of the same hub; another hub's is `sla_policies.not_found`. Needs STRUCTURE at the hub.
+// A policy shared from the workspace is read-only at a hub; a hub that needs it different makes a copy of its own, under a new key, with everything of the source and the source's key in `copied_from`. The copy measures only the hub's entries and is tried there before the workspace's; the source does not change. The source must be a policy of the workspace or of the same hub; another hub's is `sla_policies.not_found`. Needs STRUCTURE at the hub. Needs the service desk's option *Promises* in use at the hub named, or allowed at the workspace (`module.option_off`).
 //
 // Takes a body of the `application/json` content type.
 //
@@ -69439,7 +69439,7 @@ func (c *Client) CopySlaPolicyHere(ctx context.Context, policyKey string, body C
 
 // ReportSla How the SLA goals of a period stood
 //
-// Counts the goals armed in [from, to) - at most a year - per policy, goal and standing (met, breached, running, standing still). Names no entry. Needs STRUCTURE at the workspace.
+// Counts the goals armed in [from, to) - at most a year - per policy, goal and standing (met, breached, running, standing still). Names no entry. Needs STRUCTURE at the workspace. Needs the service desk's option *Promises* allowed at the workspace (`module.option_off`).
 //
 // Corresponds with GET /sla-report (the `ReportSla` operationId).
 func (c *Client) ReportSla(ctx context.Context, params *ReportSlaParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -122159,7 +122159,7 @@ type ClientWithResponsesInterface interface {
 
 	// ReadMyDeadlinesKeptWithResponse How many of the deadlines on my own tickets I kept
 	//
-	// For the signed-in person, over the entries assigned to them: the deadlines that ended in the window - met or breached -, per kind - the requester's goals (first response, next response, resolution) and each team's OLA by its group and goal - with how many were kept. Never another person's; no report permission needed. The window ends now and reaches back `days` days, 30 when left out.
+	// For the signed-in person, over the entries assigned to them: the deadlines that ended in the window - met or breached -, per kind - the requester's goals (first response, next response, resolution) and each team's OLA by its group and goal - with how many were kept. Never another person's; no report permission needed. The window ends now and reaches back `days` days, 30 when left out. Needs the service desk's option *Promises* allowed at the workspace (`module.option_off`).
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -124289,7 +124289,7 @@ type ClientWithResponsesInterface interface {
 
 	// ReadEntrySlaWithResponse How an entry's SLA goals stand
 	//
-	// Per goal of the policy that measures the entry: its target in working seconds, whether it runs, stands still, was met or breached, when it falls due and when it was at risk. Empty when no policy measures the entry. Needs READ on the entry.
+	// Per goal of the policy that measures the entry: its target in working seconds, whether it runs, stands still, was met or breached, when it falls due and when it was at risk. Empty when no policy measures the entry. Needs READ on the entry. Needs the service desk's option *Promises* in use at the entry's hub (`module.option_off`).
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -128145,7 +128145,7 @@ type ClientWithResponsesInterface interface {
 
 	// ListSlaPoliciesWithResponse The workspace's SLA policies
 	//
-	// Every SLA policy of the workspace, by position and key: the entry types it measures, its goals with targets in working minutes per priority, the statuses that pause a goal, the share at which a goal is at risk, and its calendar. A policy defined at a hub carries its `hub_id` and is listed only to a caller who may read that hub. Needs READ at the workspace.
+	// Every SLA policy of the workspace, by position and key: the entry types it measures, its goals with targets in working minutes per priority, the statuses that pause a goal, the share at which a goal is at risk, and its calendar. A policy defined at a hub carries its `hub_id` and is listed only to a caller who may read that hub. Needs READ at the workspace. Needs the service desk's option *Promises* allowed at the workspace (`module.option_off`).
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -128154,7 +128154,7 @@ type ClientWithResponsesInterface interface {
 
 	// DeleteSlaPolicyWithResponse Delete an SLA policy
 	//
-	// Deletes the policy. The entries it measured keep the record of how their goals stood. Needs STRUCTURE at the workspace, or at the hub for a policy defined there.
+	// Deletes the policy. The entries it measured keep the record of how their goals stood. Needs STRUCTURE at the workspace, or at the hub for a policy defined there. Needs the service desk's option *Promises* allowed at the workspace (`module.option_off`).
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -128163,7 +128163,7 @@ type ClientWithResponsesInterface interface {
 
 	// DefineSlaPolicyWithBodyWithResponse Add or replace an SLA policy
 	//
-	// Creates the policy under the key, or replaces the one there. An entry is measured by the first enabled policy, by position and then key, that covers its type: its goals are armed when it appears or takes such a type, counted on the calendar, paused in the statuses a goal names, the first response met by a comment of somebody other than who raised the entry, every goal met by its completion. Entries already measured keep their clocks. A calendar the workspace does not hold is refused with `sla_policies.calendar_unknown`. With `hub_id`, the policy belongs to that hub: it measures only the entries inside it, is tried before the workspace's there, and needs STRUCTURE at the hub instead of the workspace. A policy's hub never changes (`sla_policies.hub_fixed`). Needs STRUCTURE at the workspace.
+	// Creates the policy under the key, or replaces the one there. An entry is measured by the first enabled policy, by position and then key, that covers its type: its goals are armed when it appears or takes such a type, counted on the calendar, paused in the statuses a goal names, the first response met by a comment of somebody other than who raised the entry, every goal met by its completion. Entries already measured keep their clocks. A calendar the workspace does not hold is refused with `sla_policies.calendar_unknown`. With `hub_id`, the policy belongs to that hub: it measures only the entries inside it, is tried before the workspace's there, and needs STRUCTURE at the hub instead of the workspace. A policy's hub never changes (`sla_policies.hub_fixed`). Needs STRUCTURE at the workspace. Needs the service desk's option *Promises* in use at the hub named, or allowed at the workspace (`module.option_off`).
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -128172,7 +128172,7 @@ type ClientWithResponsesInterface interface {
 
 	// DefineSlaPolicyWithResponse Add or replace an SLA policy
 	//
-	// Creates the policy under the key, or replaces the one there. An entry is measured by the first enabled policy, by position and then key, that covers its type: its goals are armed when it appears or takes such a type, counted on the calendar, paused in the statuses a goal names, the first response met by a comment of somebody other than who raised the entry, every goal met by its completion. Entries already measured keep their clocks. A calendar the workspace does not hold is refused with `sla_policies.calendar_unknown`. With `hub_id`, the policy belongs to that hub: it measures only the entries inside it, is tried before the workspace's there, and needs STRUCTURE at the hub instead of the workspace. A policy's hub never changes (`sla_policies.hub_fixed`). Needs STRUCTURE at the workspace.
+	// Creates the policy under the key, or replaces the one there. An entry is measured by the first enabled policy, by position and then key, that covers its type: its goals are armed when it appears or takes such a type, counted on the calendar, paused in the statuses a goal names, the first response met by a comment of somebody other than who raised the entry, every goal met by its completion. Entries already measured keep their clocks. A calendar the workspace does not hold is refused with `sla_policies.calendar_unknown`. With `hub_id`, the policy belongs to that hub: it measures only the entries inside it, is tried before the workspace's there, and needs STRUCTURE at the hub instead of the workspace. A policy's hub never changes (`sla_policies.hub_fixed`). Needs STRUCTURE at the workspace. Needs the service desk's option *Promises* in use at the hub named, or allowed at the workspace (`module.option_off`).
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -128181,7 +128181,7 @@ type ClientWithResponsesInterface interface {
 
 	// CopySlaPolicyHereWithBodyWithResponse Make a copy of a shared SLA policy at a hub
 	//
-	// A policy shared from the workspace is read-only at a hub; a hub that needs it different makes a copy of its own, under a new key, with everything of the source and the source's key in `copied_from`. The copy measures only the hub's entries and is tried there before the workspace's; the source does not change. The source must be a policy of the workspace or of the same hub; another hub's is `sla_policies.not_found`. Needs STRUCTURE at the hub.
+	// A policy shared from the workspace is read-only at a hub; a hub that needs it different makes a copy of its own, under a new key, with everything of the source and the source's key in `copied_from`. The copy measures only the hub's entries and is tried there before the workspace's; the source does not change. The source must be a policy of the workspace or of the same hub; another hub's is `sla_policies.not_found`. Needs STRUCTURE at the hub. Needs the service desk's option *Promises* in use at the hub named, or allowed at the workspace (`module.option_off`).
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -128190,7 +128190,7 @@ type ClientWithResponsesInterface interface {
 
 	// CopySlaPolicyHereWithResponse Make a copy of a shared SLA policy at a hub
 	//
-	// A policy shared from the workspace is read-only at a hub; a hub that needs it different makes a copy of its own, under a new key, with everything of the source and the source's key in `copied_from`. The copy measures only the hub's entries and is tried there before the workspace's; the source does not change. The source must be a policy of the workspace or of the same hub; another hub's is `sla_policies.not_found`. Needs STRUCTURE at the hub.
+	// A policy shared from the workspace is read-only at a hub; a hub that needs it different makes a copy of its own, under a new key, with everything of the source and the source's key in `copied_from`. The copy measures only the hub's entries and is tried there before the workspace's; the source does not change. The source must be a policy of the workspace or of the same hub; another hub's is `sla_policies.not_found`. Needs STRUCTURE at the hub. Needs the service desk's option *Promises* in use at the hub named, or allowed at the workspace (`module.option_off`).
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -128199,7 +128199,7 @@ type ClientWithResponsesInterface interface {
 
 	// ReportSlaWithResponse How the SLA goals of a period stood
 	//
-	// Counts the goals armed in [from, to) - at most a year - per policy, goal and standing (met, breached, running, standing still). Names no entry. Needs STRUCTURE at the workspace.
+	// Counts the goals armed in [from, to) - at most a year - per policy, goal and standing (met, breached, running, standing still). Names no entry. Needs STRUCTURE at the workspace. Needs the service desk's option *Promises* allowed at the workspace (`module.option_off`).
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -183851,7 +183851,7 @@ func (c *ClientWithResponses) DraftDashboardFiguresWithResponse(ctx context.Cont
 
 // ReadMyDeadlinesKeptWithResponse How many of the deadlines on my own tickets I kept
 //
-// For the signed-in person, over the entries assigned to them: the deadlines that ended in the window - met or breached -, per kind - the requester's goals (first response, next response, resolution) and each team's OLA by its group and goal - with how many were kept. Never another person's; no report permission needed. The window ends now and reaches back `days` days, 30 when left out.
+// For the signed-in person, over the entries assigned to them: the deadlines that ended in the window - met or breached -, per kind - the requester's goals (first response, next response, resolution) and each team's OLA by its group and goal - with how many were kept. Never another person's; no report permission needed. The window ends now and reaches back `days` days, 30 when left out. Needs the service desk's option *Promises* allowed at the workspace (`module.option_off`).
 //
 // Returns a wrapper object for the known response body format(s).
 //
@@ -187403,7 +187403,7 @@ func (c *ClientWithResponses) SetEntrySchedulingWithResponse(ctx context.Context
 
 // ReadEntrySlaWithResponse How an entry's SLA goals stand
 //
-// Per goal of the policy that measures the entry: its target in working seconds, whether it runs, stands still, was met or breached, when it falls due and when it was at risk. Empty when no policy measures the entry. Needs READ on the entry.
+// Per goal of the policy that measures the entry: its target in working seconds, whether it runs, stands still, was met or breached, when it falls due and when it was at risk. Empty when no policy measures the entry. Needs READ on the entry. Needs the service desk's option *Promises* in use at the entry's hub (`module.option_off`).
 //
 // Returns a wrapper object for the known response body format(s).
 //
@@ -193599,7 +193599,7 @@ func (c *ClientWithResponses) ReadSettingsCatalogueWithResponse(ctx context.Cont
 
 // ListSlaPoliciesWithResponse The workspace's SLA policies
 //
-// Every SLA policy of the workspace, by position and key: the entry types it measures, its goals with targets in working minutes per priority, the statuses that pause a goal, the share at which a goal is at risk, and its calendar. A policy defined at a hub carries its `hub_id` and is listed only to a caller who may read that hub. Needs READ at the workspace.
+// Every SLA policy of the workspace, by position and key: the entry types it measures, its goals with targets in working minutes per priority, the statuses that pause a goal, the share at which a goal is at risk, and its calendar. A policy defined at a hub carries its `hub_id` and is listed only to a caller who may read that hub. Needs READ at the workspace. Needs the service desk's option *Promises* allowed at the workspace (`module.option_off`).
 //
 // Returns a wrapper object for the known response body format(s).
 //
@@ -193614,7 +193614,7 @@ func (c *ClientWithResponses) ListSlaPoliciesWithResponse(ctx context.Context, r
 
 // DeleteSlaPolicyWithResponse Delete an SLA policy
 //
-// Deletes the policy. The entries it measured keep the record of how their goals stood. Needs STRUCTURE at the workspace, or at the hub for a policy defined there.
+// Deletes the policy. The entries it measured keep the record of how their goals stood. Needs STRUCTURE at the workspace, or at the hub for a policy defined there. Needs the service desk's option *Promises* allowed at the workspace (`module.option_off`).
 //
 // Returns a wrapper object for the known response body format(s).
 //
@@ -193629,7 +193629,7 @@ func (c *ClientWithResponses) DeleteSlaPolicyWithResponse(ctx context.Context, p
 
 // DefineSlaPolicyWithBodyWithResponse Add or replace an SLA policy
 //
-// Creates the policy under the key, or replaces the one there. An entry is measured by the first enabled policy, by position and then key, that covers its type: its goals are armed when it appears or takes such a type, counted on the calendar, paused in the statuses a goal names, the first response met by a comment of somebody other than who raised the entry, every goal met by its completion. Entries already measured keep their clocks. A calendar the workspace does not hold is refused with `sla_policies.calendar_unknown`. With `hub_id`, the policy belongs to that hub: it measures only the entries inside it, is tried before the workspace's there, and needs STRUCTURE at the hub instead of the workspace. A policy's hub never changes (`sla_policies.hub_fixed`). Needs STRUCTURE at the workspace.
+// Creates the policy under the key, or replaces the one there. An entry is measured by the first enabled policy, by position and then key, that covers its type: its goals are armed when it appears or takes such a type, counted on the calendar, paused in the statuses a goal names, the first response met by a comment of somebody other than who raised the entry, every goal met by its completion. Entries already measured keep their clocks. A calendar the workspace does not hold is refused with `sla_policies.calendar_unknown`. With `hub_id`, the policy belongs to that hub: it measures only the entries inside it, is tried before the workspace's there, and needs STRUCTURE at the hub instead of the workspace. A policy's hub never changes (`sla_policies.hub_fixed`). Needs STRUCTURE at the workspace. Needs the service desk's option *Promises* in use at the hub named, or allowed at the workspace (`module.option_off`).
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
@@ -193644,7 +193644,7 @@ func (c *ClientWithResponses) DefineSlaPolicyWithBodyWithResponse(ctx context.Co
 
 // DefineSlaPolicyWithResponse Add or replace an SLA policy
 //
-// Creates the policy under the key, or replaces the one there. An entry is measured by the first enabled policy, by position and then key, that covers its type: its goals are armed when it appears or takes such a type, counted on the calendar, paused in the statuses a goal names, the first response met by a comment of somebody other than who raised the entry, every goal met by its completion. Entries already measured keep their clocks. A calendar the workspace does not hold is refused with `sla_policies.calendar_unknown`. With `hub_id`, the policy belongs to that hub: it measures only the entries inside it, is tried before the workspace's there, and needs STRUCTURE at the hub instead of the workspace. A policy's hub never changes (`sla_policies.hub_fixed`). Needs STRUCTURE at the workspace.
+// Creates the policy under the key, or replaces the one there. An entry is measured by the first enabled policy, by position and then key, that covers its type: its goals are armed when it appears or takes such a type, counted on the calendar, paused in the statuses a goal names, the first response met by a comment of somebody other than who raised the entry, every goal met by its completion. Entries already measured keep their clocks. A calendar the workspace does not hold is refused with `sla_policies.calendar_unknown`. With `hub_id`, the policy belongs to that hub: it measures only the entries inside it, is tried before the workspace's there, and needs STRUCTURE at the hub instead of the workspace. A policy's hub never changes (`sla_policies.hub_fixed`). Needs STRUCTURE at the workspace. Needs the service desk's option *Promises* in use at the hub named, or allowed at the workspace (`module.option_off`).
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //
@@ -193659,7 +193659,7 @@ func (c *ClientWithResponses) DefineSlaPolicyWithResponse(ctx context.Context, p
 
 // CopySlaPolicyHereWithBodyWithResponse Make a copy of a shared SLA policy at a hub
 //
-// A policy shared from the workspace is read-only at a hub; a hub that needs it different makes a copy of its own, under a new key, with everything of the source and the source's key in `copied_from`. The copy measures only the hub's entries and is tried there before the workspace's; the source does not change. The source must be a policy of the workspace or of the same hub; another hub's is `sla_policies.not_found`. Needs STRUCTURE at the hub.
+// A policy shared from the workspace is read-only at a hub; a hub that needs it different makes a copy of its own, under a new key, with everything of the source and the source's key in `copied_from`. The copy measures only the hub's entries and is tried there before the workspace's; the source does not change. The source must be a policy of the workspace or of the same hub; another hub's is `sla_policies.not_found`. Needs STRUCTURE at the hub. Needs the service desk's option *Promises* in use at the hub named, or allowed at the workspace (`module.option_off`).
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
@@ -193674,7 +193674,7 @@ func (c *ClientWithResponses) CopySlaPolicyHereWithBodyWithResponse(ctx context.
 
 // CopySlaPolicyHereWithResponse Make a copy of a shared SLA policy at a hub
 //
-// A policy shared from the workspace is read-only at a hub; a hub that needs it different makes a copy of its own, under a new key, with everything of the source and the source's key in `copied_from`. The copy measures only the hub's entries and is tried there before the workspace's; the source does not change. The source must be a policy of the workspace or of the same hub; another hub's is `sla_policies.not_found`. Needs STRUCTURE at the hub.
+// A policy shared from the workspace is read-only at a hub; a hub that needs it different makes a copy of its own, under a new key, with everything of the source and the source's key in `copied_from`. The copy measures only the hub's entries and is tried there before the workspace's; the source does not change. The source must be a policy of the workspace or of the same hub; another hub's is `sla_policies.not_found`. Needs STRUCTURE at the hub. Needs the service desk's option *Promises* in use at the hub named, or allowed at the workspace (`module.option_off`).
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //
@@ -193689,7 +193689,7 @@ func (c *ClientWithResponses) CopySlaPolicyHereWithResponse(ctx context.Context,
 
 // ReportSlaWithResponse How the SLA goals of a period stood
 //
-// Counts the goals armed in [from, to) - at most a year - per policy, goal and standing (met, breached, running, standing still). Names no entry. Needs STRUCTURE at the workspace.
+// Counts the goals armed in [from, to) - at most a year - per policy, goal and standing (met, breached, running, standing still). Names no entry. Needs STRUCTURE at the workspace. Needs the service desk's option *Promises* allowed at the workspace (`module.option_off`).
 //
 // Returns a wrapper object for the known response body format(s).
 //
