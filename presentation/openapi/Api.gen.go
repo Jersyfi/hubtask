@@ -17129,10 +17129,16 @@ type ConfigTemplate struct {
 	Provenance string `json:"provenance"`
 
 	// Questions What taking the template asks. A string value `answer:<key>` of the document is replaced by that question's answer; a block naming a question left open with no default is not taken.
-	Questions       *[]ConfigTemplateQuestion `json:"questions,omitempty"`
-	TakenVersion    *int                      `json:"taken_version,omitempty"`
-	UpdateAvailable bool                      `json:"update_available"`
-	Version         int                       `json:"version"`
+	Questions *[]ConfigTemplateQuestion `json:"questions,omitempty"`
+
+	// RequiresFloor The migration this version needs before it is offered or taken, for one of Hubtask's own templates reworked by a release; null for one that needs none.
+	RequiresFloor   *int `json:"requires_floor,omitempty"`
+	TakenVersion    *int `json:"taken_version,omitempty"`
+	UpdateAvailable bool `json:"update_available"`
+
+	// UpdateWaiting A newer version of this template ships with this release and waits until every server of the installation runs it; the version listed is the newest that can be taken now.
+	UpdateWaiting *bool `json:"update_waiting,omitempty"`
+	Version       int   `json:"version"`
 
 	// WorkspaceFirst Listed for a hub or a collection only: the template has a workspace part the workspace has not taken, so the place may take it only once somebody who may change the workspace took that part.
 	WorkspaceFirst *bool `json:"workspace_first,omitempty"`

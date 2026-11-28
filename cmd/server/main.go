@@ -2081,6 +2081,8 @@ func run() error {
 		// A Hubtask template's names in the applying account's language, else the workspace's
 		// (user-experience.md §4, i18n-l10n.md §2).
 		Words: renderer, Workspaces: postgres.NewWorkspaceSettingsRepository(),
+		// A reworked shipped template waits for the release gate (data.md §7).
+		Floor: schemaLedger,
 	}
 	// The first start keeps the configuration as it left it as a version (configuration.md §5).
 	starterKept := starter

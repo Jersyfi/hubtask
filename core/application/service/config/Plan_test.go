@@ -4,6 +4,8 @@
 package config
 
 import (
+	"context"
+	"errors"
 	"testing"
 	"time"
 
@@ -131,5 +133,74 @@ func TestABundleAddedOnlySwitchesOnTheProductsThePlaceLacks(t *testing.T) {
 		if row["state"] == "KEPT" {
 			t.Fatalf("switching a product on was kept: %v", row)
 		}
+	}
+}
+
+// floorAt answers the release gate as open or not, recording the migration asked.
+type floorAt struct {
+	reached bool
+	asked   []int64
+}
+
+func (f *floorAt) Reached(_ context.Context, migration int64) (bool, error) {
+	f.asked = append(f.asked, migration)
+	return f.reached, nil
+}
+
+// Contract §10, data §7: a template version that needs a newer release waits for the release
+// gate. Before it opens the gallery answers the newest version the floor reaches with
+// update_waiting, a plan without a version takes that one, and planning or applying the waiting
+// version by its key and version is refused levels.release_incomplete; without the port nothing
+// waiting is offered. Once it opens, the new version is answered with the floor it needs.
+func TestATemplateVersionWaitsForTheReleaseGate(t *testing.T) {
+	f := newFixture()
+	types := func(name string) domain.Document {
+		return domain.Document{"types": domain.Section{"story": domain.Block{"name": name, "level": "TASK"}}}
+	}
+	f.store.templates = append(f.store.templates,
+		domain.Template{Key: "tracker", Version: 1, Name: "Tracker", Origin: domain.OriginWorkspace, Document: types("Story")},
+		domain.Template{Key: "tracker", Version: 2, Name: "Tracker", Origin: domain.OriginWorkspace, Document: types("User story"), RequiresFloor: 451},
+	)
+	row := func() usecase.Output {
+		t.Helper()
+		for _, row := range invoke(t, ListConfigTemplates{f.desk}.Descriptor(), person, nil)["data"].([]usecase.Output) {
+			if row["key"] == "tracker" {
+				return row
+			}
+		}
+		t.Fatal("the tracker is not listed")
+		return nil
+	}
+	floor := &floorAt{}
+	f.desk.Floor = floor
+	if got := row(); got["version"] != 1 || got["update_waiting"] != true || got["requires_floor"] != nil {
+		t.Fatalf("before the gate the gallery answers %v, want version 1 waiting", got)
+	}
+	if len(floor.asked) == 0 || floor.asked[0] != 451 {
+		t.Errorf("the floor was asked %v, want 451", floor.asked)
+	}
+	if planned := invoke(t, PlanConfigTemplate{f.desk}.Descriptor(), person, usecase.Input{"key": "tracker"}); planned["template"] != "tracker@1" {
+		t.Errorf("a plan without a version took %v, want tracker@1", planned["template"])
+	}
+	_, err := PlanConfigTemplate{f.desk}.Descriptor().Handler.Invoke(t.Context(), person, usecase.Input{"key": "tracker", "version": 2})
+	if !errors.Is(err, shared.ErrConflict) || !isDetail(err, "levels.release_incomplete") {
+		t.Errorf("planning the waiting version: %v, want levels.release_incomplete", err)
+	}
+	if _, err := f.desk.provenance(t.Context(), person, "tracker@2", "", ""); !isDetail(err, "levels.release_incomplete") {
+		t.Errorf("applying the waiting version: %v, want levels.release_incomplete", err)
+	}
+
+	f.desk.Floor = nil
+	if got := row(); got["version"] != 1 || got["update_waiting"] != true {
+		t.Errorf("without the port the gallery answers %v, want version 1 waiting", got)
+	}
+
+	floor.reached = true
+	f.desk.Floor = floor
+	if got := row(); got["version"] != 2 || got["update_waiting"] != false || got["requires_floor"] != 451 {
+		t.Errorf("after the gate the gallery answers %v, want version 2 with its floor", got)
+	}
+	if planned := invoke(t, PlanConfigTemplate{f.desk}.Descriptor(), person, usecase.Input{"key": "tracker", "version": 2}); planned["template"] != "tracker@2" {
+		t.Errorf("planning the new version took %v", planned["template"])
 	}
 }

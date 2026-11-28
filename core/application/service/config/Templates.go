@@ -57,6 +57,9 @@ func (d Desk) provenance(ctx context.Context, actor appshared.ActorContext, labe
 			return taken{}, err
 		}
 	}
+	if err := requireRelease(ctx, d.releaseGate(), template); err != nil {
+		return taken{}, err
+	}
 	switch {
 	case !collection.IsZero():
 		if !template.ForCollections() {
@@ -66,6 +69,43 @@ func (d Desk) provenance(ctx context.Context, actor appshared.ActorContext, labe
 		return taken{}, refused("config.template_not_for_hubs", "/template", map[string]string{"template": label})
 	}
 	return taken{label: template.Provenance(), template: &template, hub: hub, collection: collection}, nil
+}
+
+// releaseGate answers whether a template version is one every server can take: one that needs
+// no migration, or one the compatibility floor reached (data.md §7). Asked once per migration a
+// call meets; without the port nothing that needs one is reached.
+func (d Desk) releaseGate() func(context.Context, domain.Template) (bool, error) {
+	reached := map[int]bool{}
+	return func(ctx context.Context, t domain.Template) (bool, error) {
+		if t.RequiresFloor <= 0 {
+			return true, nil
+		}
+		if d.Floor == nil {
+			return false, nil
+		}
+		if known, asked := reached[t.RequiresFloor]; asked {
+			return known, nil
+		}
+		ok, err := d.Floor.Reached(ctx, int64(t.RequiresFloor))
+		if err != nil {
+			return false, err
+		}
+		reached[t.RequiresFloor] = ok
+		return ok, nil
+	}
+}
+
+// requireRelease refuses a template version named by its key and version that waits for the
+// release gate.
+func requireRelease(ctx context.Context, reaches func(context.Context, domain.Template) (bool, error), t domain.Template) error {
+	ready, err := reaches(ctx, t)
+	if err != nil {
+		return err
+	}
+	if !ready {
+		return shared.ErrConflict.WithDetail("levels.release_incomplete")
+	}
+	return nil
 }
 
 // record keeps the template version taken, with its document then: the base of the next upgrade.
@@ -91,6 +131,10 @@ func TemplateOutput(t domain.Template, taken *domain.TemplateUse) usecase.Output
 		"key": t.Key, "version": t.Version, "name": t.Name, "origin": string(t.Origin),
 		"provenance": t.Provenance(), "document": documentMap(t.Document), "created_at": t.CreatedAt,
 		"taken_version": nil, "update_available": false, "hub_document": nil, "collection_document": nil,
+		"requires_floor": nil, "update_waiting": false,
+	}
+	if t.RequiresFloor > 0 {
+		out["requires_floor"] = t.RequiresFloor
 	}
 	if t.ForHubs() {
 		out["hub_document"] = documentMap(t.Hub)
@@ -135,7 +179,8 @@ func (h ListConfigTemplates) Descriptor() usecase.Descriptor {
 			"Hubtask's own document templates (itil_service_desk). With hub_id, the templates a hub can take - " +
 			"those with a hub part - with the version that hub took; with collection_id, those with a " +
 			"collection part, with the version that collection took, and whether the workspace has to take " +
-			"the template's workspace part first.",
+			"the template's workspace part first. A version that needs a newer release than every server " +
+			"runs waits: the version before it is listed with update_waiting.",
 		SideEffects: "None. Reads only.",
 		TokenScope:  scopeRead,
 		ReadOnly:    true,
@@ -177,12 +222,22 @@ func (h ListConfigTemplates) Descriptor() usecase.Descriptor {
 					}
 				}
 				newest := map[string]domain.Template{}
+				waiting := map[string]bool{}
 				var order []string
 				presets, err := h.Desk.presetTemplates(ctx, actor)
 				if err != nil {
 					return err
 				}
+				reaches := h.Desk.releaseGate()
 				for _, t := range append(presets, templates...) {
+					ready, err := reaches(ctx, t)
+					if err != nil {
+						return err
+					}
+					if !ready {
+						waiting[t.Key] = true
+						continue
+					}
 					held, seen := newest[t.Key]
 					if !seen {
 						order = append(order, t.Key)
@@ -198,6 +253,7 @@ func (h ListConfigTemplates) Descriptor() usecase.Descriptor {
 					shown := newest[key]
 					shown.Document = resolvedGoalSets(shown.Document, h.Desk.Clock.Now().UTC())
 					row := TemplateOutput(shown, byKey[key])
+					row["update_waiting"] = waiting[key]
 					if !place.IsZero() {
 						row["workspace_first"] = len(newest[key].Document) > 0 &&
 							!slices.ContainsFunc(workspace, func(u domain.TemplateUse) bool { return u.TemplateKey == key })
@@ -407,7 +463,9 @@ func (h PlanConfigTemplate) Descriptor() usecase.Descriptor {
 			"left unless named in take. Answers the changes, the document to apply and its plan; " +
 			"ApplyConfig with template set applies it and records the provenance. With hub_id, the template's " +
 			"hub part against that hub's own document, once the workspace took the template's own part; with " +
-			"collection_id, its collection part under that collection's handle, planned as the collection's hub's document.",
+			"collection_id, its collection part under that collection's handle, planned as the collection's hub's document. " +
+			"Without version, the newest version every server can take; a version that waits for every server " +
+			"to run this release is refused levels.release_incomplete.",
 		SideEffects: "None.",
 		TokenScope:  scopePlan,
 		ReadOnly:    true,
@@ -513,14 +571,32 @@ func (d Desk) planTemplate(ctx context.Context, actor appshared.ActorContext, hu
 			return err
 		}
 		templates = append(presets, templates...)
+		reaches := d.releaseGate()
 		var chosen *domain.Template
 		for i, t := range templates {
-			if t.Key == key && (version == 0 && (chosen == nil || t.Version > chosen.Version) || t.Version == version) {
+			if t.Key != key {
+				continue
+			}
+			if t.Version == version {
+				chosen = &templates[i]
+				break
+			}
+			if version != 0 || chosen != nil && t.Version <= chosen.Version {
+				continue
+			}
+			ready, err := reaches(ctx, t)
+			if err != nil {
+				return err
+			}
+			if ready {
 				chosen = &templates[i]
 			}
 		}
 		if chosen == nil {
 			return domain.ErrTemplateUnknown(key)
+		}
+		if err := requireRelease(ctx, reaches, *chosen); err != nil {
+			return err
 		}
 		locale, err := d.namingLocale(ctx, actor)
 		if err != nil {

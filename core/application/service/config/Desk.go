@@ -93,6 +93,9 @@ type Desk struct {
 	// as shipped.
 	Words      i18n.Renderer
 	Workspaces WorkspaceReader
+	// Floor is the release gate: a template version that needs a migration the floor has not
+	// reached is neither offered nor taken; nil reaches none.
+	Floor persistence.CompatibilityFloor
 }
 
 // WorkspaceReader reads the workspace the transaction is bound to, for the language it declared.

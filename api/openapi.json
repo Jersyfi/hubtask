@@ -28832,7 +28832,7 @@
         "x-hubtask-rest": "generated",
         "x-hubtask-rest-if-match": "base_hash",
         "summary": "Apply a planned configuration change",
-        "description": "Applies a plan by its hash, all or nothing, against the configuration it was planned on: a configuration changed since is refused as `config.version_conflict`. A plan that hides data or changes permissions needs `acknowledge`. From an agent the plan waits for a person unless the workspace allows agents to apply, and is answered as `PROPOSED`. A plan that changes the sign-in rule (`step_up`) needs a fresh proof in `X-Hubtask-Step-Up`. A retry after a lost answer sent under the same `Idempotency-Key` is answered the earlier result rather than `config.version_conflict`.\n",
+        "description": "Applies a plan by its hash, all or nothing, against the configuration it was planned on: a configuration changed since is refused as `config.version_conflict`. A plan that hides data or changes permissions needs `acknowledge`. From an agent the plan waits for a person unless the workspace allows agents to apply, and is answered as `PROPOSED`. A plan that changes the sign-in rule (`step_up`) needs a fresh proof in `X-Hubtask-Step-Up`. A retry after a lost answer sent under the same `Idempotency-Key` is answered the earlier result rather than `config.version_conflict`. A `template` naming a version that waits for every server to run this release is refused `levels.release_incomplete`.\n",
         "parameters": [
           {
             "$ref": "#/components/parameters/IfMatch"
@@ -29086,7 +29086,7 @@
         "operationId": "listConfigTemplates",
         "x-hubtask-rest": "generated",
         "summary": "The workspace's templates",
-        "description": "Each template's newest version, the version the workspace took and whether an update is available. With `hub_id`, the templates a hub can take - those with a hub part - and the version that hub took; with `collection_id`, those with a collection part and the version that collection took.\n",
+        "description": "Each template's newest version, the version the workspace took and whether an update is available. A version that needs a newer release than every server of the installation runs waits: the version before it is listed with `update_waiting`. With `hub_id`, the templates a hub can take - those with a hub part - and the version that hub took; with `collection_id`, those with a collection part and the version that collection took.\n",
         "parameters": [
           {
             "name": "hub_id",
@@ -29177,7 +29177,7 @@
         "operationId": "planConfigTemplate",
         "x-hubtask-rest": "generated",
         "summary": "Plan taking or upgrading a template",
-        "description": "Plans taking a template version or, for one the workspace took, upgrading to it by a three-way comparison: each change is `TAKE` (the template changed it, the workspace did not) or `CONFLICT` (both did); conflicts are left unless named in `take`. Answers the document to apply with `template` set, and its plan. With `hub_id`, the template's hub part against that hub's own document, once the workspace took the template; with `collection_id`, its collection part under that collection's handle, against the collection's hub's document.\n",
+        "description": "Plans taking a template version or, for one the workspace took, upgrading to it by a three-way comparison: each change is `TAKE` (the template changed it, the workspace did not) or `CONFLICT` (both did); conflicts are left unless named in `take`. Answers the document to apply with `template` set, and its plan. With `hub_id`, the template's hub part against that hub's own document, once the workspace took the template; with `collection_id`, its collection part under that collection's handle, against the collection's hub's document. Without `version`, the newest version every server can take; a version that waits for every server to run this release is refused `levels.release_incomplete`.\n",
         "requestBody": {
           "required": true,
           "content": {
@@ -57930,6 +57930,19 @@
           },
           "update_available": {
             "type": "boolean"
+          },
+          "requires_floor": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "readOnly": true,
+            "description": "The migration this version needs before it is offered or taken, for one of Hubtask's own templates reworked by a release; null for one that needs none."
+          },
+          "update_waiting": {
+            "type": "boolean",
+            "readOnly": true,
+            "description": "A newer version of this template ships with this release and waits until every server of the installation runs it; the version listed is the newest that can be taken now."
           },
           "workspace_first": {
             "type": "boolean",
