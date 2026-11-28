@@ -68,20 +68,22 @@ Never two full verification runs at once; nothing runs beside `make gate-selftes
 | S13 Coherence pass | open | | |
 | S14 Presentation | open | | |
 
-**Next step (S3):** P4 of the [S3 record](#s3-server-products-and-options): attach the rows of
-application §3.1 one by one, each in the commit that gates it - the option joins `options` in
-`core/domain/model/module/Option.go` with its descriptors' `Option` or `usecase.Field.Option`, its
-name in both locales (choice 174), its row in `ModuleGate_test.go`, and, where it holds objects,
-its statement in `CountOptionReach` (`OptionReachRepository`, choice 191) with a cross-tenant
-test. Start with *Types and forms* (`module.workflows.types_forms`, the first option marked
-*collection*), whose commit brings `collection_options_test.go` (UC-WRK-50 check 7 through the
-registry against PostgreSQL) and the desk's need of it (`Key.NeedsOptions`); a flag option's own
-definition comes with the first flag row (choice 184), the flag's key added to the gate's read
-(choice 178). The object map gains `timesheet_id` and `view_id` with the rows that need them
-(premise 56). The table test of the whole catalogue and 0460's list held to it land with the last
-row (choice 172). `ModuleState.bundle` goes with P7. Open for the owner from S2: choice 170
-(SLO-2 end to end for the ancestor grouping, and the proposed index), with the choices the S2
-record names for the owner or the reviewer.
+**Next step (S3):** P4 of the [S3 record](#s3-server-products-and-options), its next row:
+Planning's *Releases* (`module.planning.releases`, ○, chosen per hub, no need): the eight release
+operations (`ListReleases`, `ReadRelease`, `CreateRelease`, `UpdateRelease`, `DeleteRelease`,
+`PublishRelease`, `AddReleaseEntries`, `RemoveReleaseEntries`) carry `Option`, in one commit with
+its row in `optionRows` (`ModuleGate_test.go`), its name `app.products.planning.releases` in both
+locales, the contract's descriptions and, since releases are objects, its statement in
+`CountOptionReach` with a cross-tenant test - as *Types and forms* did in `0c4720816` and
+`1b8c5623a`. Then the other rows chosen per hub and not moved by P5; an option marked *collection* (Estimates, Sprints, Approvals) joins without its mark until P8
+(choice 195), and the gate's rule for such an option on an operation above a collection waits for
+the owner (choice 196). A flag option's own definition comes with the first flag row (choice 184),
+the flag's key added to the gate's read (choice 178). The object map gains `timesheet_id` and
+`view_id` with the rows that need them (premise 56). The table test of the whole catalogue and
+0460's list held to it land with the last row (choice 172). `ModuleState.bundle` goes with P7.
+Open for the owner from S2: choice 170 (SLO-2 end to end for the ancestor grouping, and the
+proposed index), with the choices the S2 record names for the owner or the reviewer; from S3,
+choice 196.
 
 ## Stage records
 
@@ -752,8 +754,9 @@ gate-integration` (423.5 s) and `make gate-data` green on `5da720923`.
 ### S3 Server: products and options
 
 **Commits:** `3fff01d6a`, `f2c83e96c`, `fbb654ea8`, `3b43fb44f`, `b3860e3a5`, `07366834c`,
-`372e8a1aa`, `0b2ae985f`, `50bfe1cee`, `7a3c8551e`, `082082775`, `c5221ffae`; the notes commits
-`75ca0fed0`, `a6f3d16be`, `61f6eb0de`, `f337cc5e1` and this record's
+`372e8a1aa`, `0b2ae985f`, `50bfe1cee`, `7a3c8551e`, `082082775`, `c5221ffae`, `0c4720816`,
+`1b8c5623a`; the notes commits `75ca0fed0`, `a6f3d16be`, `61f6eb0de`, `f337cc5e1`, `f684a843d` and
+this record's
 
 **The cut** (inside out, as S2's; each package runs `make check`, and `make generate` with an empty
 `git status --short` where it touches `api/` or `db/queries/`, `make gate-integration` where it adds
@@ -834,12 +837,20 @@ statement `CountOwnLevelReach` (`PreviewModuleOptionReach_test.go`, UC-WRK-50 ch
 server; `option_reach_test.go` with its cross-tenant test); `standard_set_test.go`, UC-WRK-50
 check 10 through the registry against PostgreSQL.
 
-**Not done:** P2's catalogue rows of application §3.1 (with P4, choice 172), the desk's need of
-*Types and forms* (`Key.NeedsOptions`, with its row), Posts' need (P5, choice 177); of P3
-`ModuleState.bundle` (P7), `collection_options_test.go` (with the first option marked
-*collection*, P4), the preview's hubs and collections reached (S9, choice 190) and each option's
-own statement in `CountOptionReach` (with its row, P4); the plans of `CountHubsUsingModules` and
-`CountOwnLevelReach` read as `hubtask_app` (P10); P4-P11.
+P4 in part (choices 195-200, premises 63-65): *Types and forms* attached - the seven entry-type
+operations through the gate, `createWorkItem.entry_type` in the use case (`requireTypesForms`,
+`EntryTypeHubGate_test.go`), the desk's need (`Key.NeedsOptions`,
+`TestTheDeskAddsTypesAndFormsAndKeepsIt`), its name in both locales, its row in
+`ModuleGate_test.go` (`TestEveryOptionGatesTheOperationsOfItsRow`, which holds every option to the
+operations of its row) and `CountTypesFormsReach` (`option_reach_test.go` with its cross-tenant
+test).
+
+**Not done:** P2's catalogue rows of application §3.1 (with P4, choice 172), Posts' need (P5,
+choice 177); of P3 `ModuleState.bundle` (P7), `collection_options_test.go` and the *collection*
+marks (with P8's section, choice 195), the preview's hubs and collections reached (S9, choice 190)
+and each option's own statement in `CountOptionReach` (with its row, P4); the plans of
+`CountHubsUsingModules`, `CountOwnLevelReach` and `CountTypesFormsReach` read as `hubtask_app`
+(P10); of P4 every row after *Types and forms*; P5-P11.
 
 **Measured:** nothing yet.
 
@@ -856,6 +867,12 @@ green on `3b43fb44f` (`test/integration` 431.7 s), the one commit that changed a
 api-client` leave `git status --short` empty on each; the new integration tests green alone on
 their commits; `make gate-integration` green on `c5221ffae` (`test/integration` 424.7 s). Not
 run: `make verify`, `make gate-data`.
+After P4's *Types and forms*: `make check` green on the exact tree of each of `0c4720816` and
+`1b8c5623a`; `make generate` and `make api-client` leave `git status --short` empty on
+`0c4720816`, `make generate` on `1b8c5623a`; the two `CountOptionReach` tests green alone on
+`1b8c5623a`; `make gate-integration` green on `1b8c5623a` (`test/integration` 430.0 s). Not run:
+`make verify`, `make gate-data`, `make api-client` on `1b8c5623a` (no contract change), the client
+and e2e suites beyond `make check`.
 
 ## Premises
 
@@ -1094,6 +1111,21 @@ Premises of the concept or specification the code proved false, and how the buil
 62. *An adapter implements a port of the application's repositories, never a service's
     interface*: `infrastructure/postgres` imports no `core/application/service` package, so the
     counts' ports are `settingrepo.HubCounts` and `settingrepo.OptionReach`.
+63. *"Types and forms, whose commit brings `collection_options_test.go`"* (the next step's brief):
+    an option marked *collection* has a definition at `COLLECTION`, which
+    `TestEveryHubAndCollectionSettingIsInTheHubsDocument` refuses until the hub's document has a
+    section for it (P8's `collection_options`, choice 172). So *Types and forms* joins without its
+    mark (choice 195), and `collection_options_test.go` comes with the mark in P8.
+64. *The entry-type operations name no collection*: `ListEntryTypes`, `ChangeEntryType`,
+    `DeleteEntryType` and `SetEntryTypeForm` are judged at the workspace (`JudgedAtWorkspace`),
+    `CreateEntryType` and `CopyEntryTypeHere` name a hub alone. Under application §3.2's closed
+    rule ("an option marked *collection* whose call names no collection" refuses, `optionIn`) and
+    `TestEveryOptionOfACollectionIsLocatedAtACollection`, the six would be refused always once
+    *Types and forms* carries its mark (choice 196).
+65. *`createWorkItem.entry_type` as a `usecase.Field.Option`* (contract §7.3): a create may name
+    only `parent_id`, its collection then the parent's, and the gate does not locate `parent_id`
+    (it names a page in `createPage`), so the gate would judge such a create at the workspace; and
+    the gate has no way to spare a system type's key. The use case asks it instead (choice 197).
 
 **Stage S0:**
 
@@ -2199,6 +2231,39 @@ Premises of the concept or specification the code proved false, and how the buil
 194. *`standard_set_test.go` asks with a permissive authoriser*: it proves the statements - the
      hold, the layers, the pins - against PostgreSQL through the registry; who may save the set is
      held by `StandardSet_test.go` and `ModuleOptions_test.go`.
+195. *Types and forms joins without its collection mark until P8* (premise 63, choice 172): it is
+     `module.workflows.types_forms`, in the standard set, chosen per hub for now; the mark, the
+     collection's refusal of check 16 (types with a portal channel while the desk is on) and
+     `collection_options_test.go` land together with P8's section.
+196. *For the owner: an option marked collection on an operation above a collection* (premise 64).
+     Proposal: such an option is judged at the collection where the operation declares an input
+     that locates one - closed where the call names none, as decided -, and at the hub or the
+     workspace where the operation declares no such input (§3.2 steps 4, 5 and 7); the
+     architecture test names those operations instead of refusing them. Built so far: nothing, as
+     the mark is not on (choice 195). The option that changes no rule otherwise is to take the
+     entry-type definitions out of *Types and forms*' row, which changes the catalogue.
+197. *`createWorkItem.entry_type` is asked in the use case* (premise 65): `requireTypesForms`
+     (`work/EntryTypeGate.go`) after the collection is resolved, through `CreateWorkItem.Options`
+     (the port `LadderOptions`, served by `Modules`), refused `module.option_off` at `/entry_type`
+     as contract C-2 says; a system type's key is never asked, and without the port a type of an
+     entry's own is refused. A hub with Workflows off now refuses such a type `module.off`, as
+     its option's product is off - before, a hub could give an entry a type the workspace's
+     Workflows defined while its own Workflows was off.
+198. *The desk's need of Types and forms* (`Key.NeedsOptions`): `UnmetOption` names, after the
+     options, a product on whose needed option is out of use, as a reference without an option,
+     which `OptionRef.String` spells as the product's key (`needed_by: SERVICE_DESK`). Switching
+     the desk on writes the option `ON` at each hub it is switched on in, over a stored `OFF`, and
+     is refused `module.option_off` where the workspace or a level above does not allow it.
+199. *`ModuleGate_test.go` holds each option to its row*: `optionRows` is application §3.1's last
+     column for every option attached, held against the catalogue's descriptors both ways, and
+     each operation is refused `module.option_off` through the gate where the option is not
+     allowed. An option asked in the use case (own levels' `ChangeLevel`, a type of an entry's
+     own) is proven by its use case's test.
+200. *`CountOptionReach` for Types and forms* is `CountTypesFormsReach`: the types of the place's
+     own not archived (at a hub, the hub's own) and the entries outside the trash of a type of the
+     workspace's own or the hub's in the hub's collections, `types` and `entries`; the entries by
+     `wi_entry_type_idx` over the plain column, so no COALESCE and no function stands in the
+     condition.
 
 ## Reviews
 
