@@ -6338,6 +6338,7 @@
   "app.products.assets.software": "Software",
   "app.products.time.timesheets": "Stundenzettel und Freigabe",
   "app.products.time.capacity": "Kapazität und Abwesenheiten",
+  "app.products.time.rates_budgets": "Sätze und Budgets",
   "app.products.service_desk.satisfaction": "Zufriedenheit",
   "app.modules.name_insight": "Einblicke",
   "app.modules.hint_insight": "Dashboards, Zusammenfassungen und Kennzahlen über gespeicherte Ansichten.",

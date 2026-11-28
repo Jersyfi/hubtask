@@ -540,7 +540,7 @@ func (h ExportTimeRecords) Descriptor() usecase.Descriptor {
 		SideEffects: "Writes an audit entry of the export.",
 		TokenScope:  itemsRead,
 		Input: append(filterInput(true), usecase.Field{
-			Name: "costs", Kind: usecase.KindBool,
+			Name: "costs", Kind: usecase.KindBool, Option: module.RatesBudgets,
 			Description: "Also each record's hourly rate and cost, and its billing rate and billable value, each in its rate's currency; needs MANAGE_COSTS.",
 		}),
 		Audit: usecase.AuditDeclaration{Action: RecordsExportedAction},

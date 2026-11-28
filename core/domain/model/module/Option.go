@@ -119,6 +119,10 @@ var Timesheets = OptionRef{Module: Time, Option: "timesheets"}
 // UC-TIM-07).
 var Capacity = OptionRef{Module: Time, Option: "capacity"}
 
+// RatesBudgets lets a hub price its time and hold it to a budget: billing rates and budgets at
+// their plan, the cost rates of people and roles at the workspace (UC-TIM-08).
+var RatesBudgets = OptionRef{Module: Time, Option: "rates_budgets"}
+
 // options is the catalogue of options, per module in Keys' order.
 var options = []Option{
 	{Module: Workflows, Key: TypesForms.Option, Standard: true},
@@ -139,6 +143,7 @@ var options = []Option{
 	{Module: Assets, Key: Software.Option},
 	{Module: Time, Key: Timesheets.Option},
 	{Module: Time, Key: Capacity.Option},
+	{Module: Time, Key: RatesBudgets.Option},
 }
 
 // Options is every option of the catalogue.

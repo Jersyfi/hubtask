@@ -39771,14 +39771,14 @@ type ClientInterface interface {
 
 	// ListCostRates The hourly cost rates
 	//
-	// Of a person or of a role, in a currency's minor unit, from a day to a day or on. What a person earns is read by nobody without MANAGE_COSTS or MANAGE_MEMBERS at the workspace.
+	// Of a person or of a role, in a currency's minor unit, from a day to a day or on. What a person earns is read by nobody without MANAGE_COSTS or MANAGE_MEMBERS at the workspace. Needs Time's option *Rates and budgets* allowed at the workspace (`module.option_off`).
 	//
 	// Corresponds with GET /cost-rates (the `ListCostRates` operationId).
 	ListCostRates(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// SetCostRateWithBody Add an hourly cost rate
 	//
-	// Of a person or of a role - an amount in a currency's minor unit and an ISO 4217 code - from a day to a day or on; a person's rate comes before their role's, and the days of two rates of one subject never meet (`time.rate_overlaps`). Needs MANAGE_COSTS or MANAGE_MEMBERS at the workspace.
+	// Of a person or of a role - an amount in a currency's minor unit and an ISO 4217 code - from a day to a day or on; a person's rate comes before their role's, and the days of two rates of one subject never meet (`time.rate_overlaps`). Needs MANAGE_COSTS or MANAGE_MEMBERS at the workspace. Needs Time's option *Rates and budgets* allowed at the workspace (`module.option_off`).
 	//
 	// Takes any type of body and a specified content type.
 	//
@@ -39787,7 +39787,7 @@ type ClientInterface interface {
 
 	// SetCostRate Add an hourly cost rate
 	//
-	// Of a person or of a role - an amount in a currency's minor unit and an ISO 4217 code - from a day to a day or on; a person's rate comes before their role's, and the days of two rates of one subject never meet (`time.rate_overlaps`). Needs MANAGE_COSTS or MANAGE_MEMBERS at the workspace.
+	// Of a person or of a role - an amount in a currency's minor unit and an ISO 4217 code - from a day to a day or on; a person's rate comes before their role's, and the days of two rates of one subject never meet (`time.rate_overlaps`). Needs MANAGE_COSTS or MANAGE_MEMBERS at the workspace. Needs Time's option *Rates and budgets* allowed at the workspace (`module.option_off`).
 	//
 	// Takes a body of the `application/json` content type.
 	//
@@ -39796,7 +39796,7 @@ type ClientInterface interface {
 
 	// RemoveCostRate Remove an hourly cost rate
 	//
-	// The version read goes as If-Match. Needs MANAGE_COSTS or MANAGE_MEMBERS at the workspace.
+	// The version read goes as If-Match. Needs MANAGE_COSTS or MANAGE_MEMBERS at the workspace. Needs Time's option *Rates and budgets* allowed at the workspace (`module.option_off`).
 	//
 	// Corresponds with DELETE /cost-rates/{rateId} (the `RemoveCostRate` operationId).
 	RemoveCostRate(ctx context.Context, rateId openapi_types.UUID, params *RemoveCostRateParams, reqEditors ...RequestEditorFn) (*http.Response, error)
@@ -43787,14 +43787,14 @@ type ClientInterface interface {
 
 	// ListBillingRates A plan's billing rates
 	//
-	// What an hour of billable time on the hub or the collection is charged to its client, in a currency's minor unit, from a day to a day or on. A collection's own rate comes before its hub's. Needs MANAGE_COSTS or MANAGE_MEMBERS at the plan.
+	// What an hour of billable time on the hub or the collection is charged to its client, in a currency's minor unit, from a day to a day or on. A collection's own rate comes before its hub's. Needs MANAGE_COSTS or MANAGE_MEMBERS at the plan. Needs Time's option *Rates and budgets* in use at the plan (`module.option_off`).
 	//
 	// Corresponds with GET /plans/{planId}/billing-rates (the `ListBillingRates` operationId).
 	ListBillingRates(ctx context.Context, planId PlanId, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// SetBillingRateWithBody Add a billing rate to a plan
 	//
-	// An hour's charge in a currency's minor unit with its ISO 4217 code, from a day to a day or on; the days of two rates of one plan never meet (`time.rate_overlaps`). Needs MANAGE_COSTS or MANAGE_MEMBERS at the plan.
+	// An hour's charge in a currency's minor unit with its ISO 4217 code, from a day to a day or on; the days of two rates of one plan never meet (`time.rate_overlaps`). Needs MANAGE_COSTS or MANAGE_MEMBERS at the plan. Needs Time's option *Rates and budgets* in use at the plan (`module.option_off`).
 	//
 	// Takes any type of body and a specified content type.
 	//
@@ -43803,7 +43803,7 @@ type ClientInterface interface {
 
 	// SetBillingRate Add a billing rate to a plan
 	//
-	// An hour's charge in a currency's minor unit with its ISO 4217 code, from a day to a day or on; the days of two rates of one plan never meet (`time.rate_overlaps`). Needs MANAGE_COSTS or MANAGE_MEMBERS at the plan.
+	// An hour's charge in a currency's minor unit with its ISO 4217 code, from a day to a day or on; the days of two rates of one plan never meet (`time.rate_overlaps`). Needs MANAGE_COSTS or MANAGE_MEMBERS at the plan. Needs Time's option *Rates and budgets* in use at the plan (`module.option_off`).
 	//
 	// Takes a body of the `application/json` content type.
 	//
@@ -43812,7 +43812,7 @@ type ClientInterface interface {
 
 	// RemoveBillingRate Remove a billing rate
 	//
-	// The version read goes as If-Match. Needs MANAGE_COSTS or MANAGE_MEMBERS at the plan.
+	// The version read goes as If-Match. Needs MANAGE_COSTS or MANAGE_MEMBERS at the plan. Needs Time's option *Rates and budgets* in use at the plan (`module.option_off`).
 	//
 	// Corresponds with DELETE /plans/{planId}/billing-rates/{rateId} (the `RemoveBillingRate` operationId).
 	RemoveBillingRate(ctx context.Context, planId PlanId, rateId openapi_types.UUID, params *RemoveBillingRateParams, reqEditors ...RequestEditorFn) (*http.Response, error)
@@ -43837,21 +43837,21 @@ type ClientInterface interface {
 
 	// RemoveBudget Remove a plan's budget
 	//
-	// Its burn stays readable. The version read goes as If-Match. Needs MANAGE_COSTS or MANAGE_MEMBERS at the plan.
+	// Its burn stays readable. The version read goes as If-Match. Needs MANAGE_COSTS or MANAGE_MEMBERS at the plan. Needs Time's option *Rates and budgets* in use at the plan (`module.option_off`).
 	//
 	// Corresponds with DELETE /plans/{planId}/budget (the `RemoveBudget` operationId).
 	RemoveBudget(ctx context.Context, planId PlanId, params *RemoveBudgetParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// ReadBudget A plan's budget and its burn
 	//
-	// Minutes, money in one currency, or both, against every minute recorded on the plan's entries and what they cost by each day's rate in the budget's currency (a rate in another currency is not converted; its minutes are unpriced), with the cumulative burn week by week. A plan without a budget answers its burn with `budgeted` false. Needs MANAGE_COSTS or MANAGE_MEMBERS at the plan.
+	// Minutes, money in one currency, or both, against every minute recorded on the plan's entries and what they cost by each day's rate in the budget's currency (a rate in another currency is not converted; its minutes are unpriced), with the cumulative burn week by week. A plan without a budget answers its burn with `budgeted` false. Needs MANAGE_COSTS or MANAGE_MEMBERS at the plan. Needs Time's option *Rates and budgets* in use at the plan (`module.option_off`).
 	//
 	// Corresponds with GET /plans/{planId}/budget (the `ReadBudget` operationId).
 	ReadBudget(ctx context.Context, planId PlanId, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// SetBudgetWithBody Set a plan's budget
 	//
-	// Minutes, money in a currency's minor unit with its ISO 4217 code, or both; 0 for none. Held to the version read, 0 before the first. Needs MANAGE_COSTS or MANAGE_MEMBERS at the plan.
+	// Minutes, money in a currency's minor unit with its ISO 4217 code, or both; 0 for none. Held to the version read, 0 before the first. Needs MANAGE_COSTS or MANAGE_MEMBERS at the plan. Needs Time's option *Rates and budgets* in use at the plan (`module.option_off`).
 	//
 	// Takes any type of body and a specified content type.
 	//
@@ -43860,7 +43860,7 @@ type ClientInterface interface {
 
 	// SetBudget Set a plan's budget
 	//
-	// Minutes, money in a currency's minor unit with its ISO 4217 code, or both; 0 for none. Held to the version read, 0 before the first. Needs MANAGE_COSTS or MANAGE_MEMBERS at the plan.
+	// Minutes, money in a currency's minor unit with its ISO 4217 code, or both; 0 for none. Held to the version read, 0 before the first. Needs MANAGE_COSTS or MANAGE_MEMBERS at the plan. Needs Time's option *Rates and budgets* in use at the plan (`module.option_off`).
 	//
 	// Takes a body of the `application/json` content type.
 	//
@@ -46497,7 +46497,7 @@ type ClientInterface interface {
 
 	// ExportTimeRecordsWithBody Hand time records to accounting
 	//
-	// At most 50000 records in fixed columns, for a payroll-free hand-over to accounting - no invoice is made: the caller's own with `mine`, else also other people's where the caller approves time; where the workspace shows only sums, the caller's own only. The export is recorded in the audit trail. Asked with `Accept: text/csv`, the same columns and rows come as a CSV file (RFC 4180, a header line first, a cell a spreadsheet would read as a formula prefixed with a quote mark); asked with `Accept: application/vnd.openxmlformats-officedocument.spreadsheetml.sheet`, as one sheet of a spreadsheet (minutes as numbers, `billable` as a boolean, a text never a formula). `Export-Truncated` says the file holds only the first 50000. With `costs`, which needs the right to manage costs at the workspace, every record also carries the hourly rate that prices it and its cost, in that rate's currency's minor unit - empty where no rate prices it, never converted -, and the billing rate of its collection, else of its hub, with its billable value: the record's minutes at that rate where the record is billable, 0 where it is not, empty where no billing rate holds on its day.
+	// At most 50000 records in fixed columns, for a payroll-free hand-over to accounting - no invoice is made: the caller's own with `mine`, else also other people's where the caller approves time; where the workspace shows only sums, the caller's own only. The export is recorded in the audit trail. Asked with `Accept: text/csv`, the same columns and rows come as a CSV file (RFC 4180, a header line first, a cell a spreadsheet would read as a formula prefixed with a quote mark); asked with `Accept: application/vnd.openxmlformats-officedocument.spreadsheetml.sheet`, as one sheet of a spreadsheet (minutes as numbers, `billable` as a boolean, a text never a formula). `Export-Truncated` says the file holds only the first 50000. With `costs`, which needs the right to manage costs at the workspace, every record also carries the hourly rate that prices it and its cost, in that rate's currency's minor unit - empty where no rate prices it, never converted -, and the billing rate of its collection, else of its hub, with its billable value: the record's minutes at that rate where the record is billable, 0 where it is not, empty where no billing rate holds on its day. `costs` needs Time's option *Rates and budgets* in use where the export is narrowed to, allowed at the workspace without a hub or a collection (`module.option_off`).
 	//
 	// Takes any type of body and a specified content type.
 	//
@@ -46506,7 +46506,7 @@ type ClientInterface interface {
 
 	// ExportTimeRecords Hand time records to accounting
 	//
-	// At most 50000 records in fixed columns, for a payroll-free hand-over to accounting - no invoice is made: the caller's own with `mine`, else also other people's where the caller approves time; where the workspace shows only sums, the caller's own only. The export is recorded in the audit trail. Asked with `Accept: text/csv`, the same columns and rows come as a CSV file (RFC 4180, a header line first, a cell a spreadsheet would read as a formula prefixed with a quote mark); asked with `Accept: application/vnd.openxmlformats-officedocument.spreadsheetml.sheet`, as one sheet of a spreadsheet (minutes as numbers, `billable` as a boolean, a text never a formula). `Export-Truncated` says the file holds only the first 50000. With `costs`, which needs the right to manage costs at the workspace, every record also carries the hourly rate that prices it and its cost, in that rate's currency's minor unit - empty where no rate prices it, never converted -, and the billing rate of its collection, else of its hub, with its billable value: the record's minutes at that rate where the record is billable, 0 where it is not, empty where no billing rate holds on its day.
+	// At most 50000 records in fixed columns, for a payroll-free hand-over to accounting - no invoice is made: the caller's own with `mine`, else also other people's where the caller approves time; where the workspace shows only sums, the caller's own only. The export is recorded in the audit trail. Asked with `Accept: text/csv`, the same columns and rows come as a CSV file (RFC 4180, a header line first, a cell a spreadsheet would read as a formula prefixed with a quote mark); asked with `Accept: application/vnd.openxmlformats-officedocument.spreadsheetml.sheet`, as one sheet of a spreadsheet (minutes as numbers, `billable` as a boolean, a text never a formula). `Export-Truncated` says the file holds only the first 50000. With `costs`, which needs the right to manage costs at the workspace, every record also carries the hourly rate that prices it and its cost, in that rate's currency's minor unit - empty where no rate prices it, never converted -, and the billing rate of its collection, else of its hub, with its billable value: the record's minutes at that rate where the record is billable, 0 where it is not, empty where no billing rate holds on its day. `costs` needs Time's option *Rates and budgets* in use where the export is narrowed to, allowed at the workspace without a hub or a collection (`module.option_off`).
 	//
 	// Takes a body of the `application/json` content type.
 	//
@@ -57103,7 +57103,7 @@ func (c *Client) CreateHubFromTemplate(ctx context.Context, params *CreateHubFro
 
 // ListCostRates The hourly cost rates
 //
-// Of a person or of a role, in a currency's minor unit, from a day to a day or on. What a person earns is read by nobody without MANAGE_COSTS or MANAGE_MEMBERS at the workspace.
+// Of a person or of a role, in a currency's minor unit, from a day to a day or on. What a person earns is read by nobody without MANAGE_COSTS or MANAGE_MEMBERS at the workspace. Needs Time's option *Rates and budgets* allowed at the workspace (`module.option_off`).
 //
 // Corresponds with GET /cost-rates (the `ListCostRates` operationId).
 func (c *Client) ListCostRates(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -57120,7 +57120,7 @@ func (c *Client) ListCostRates(ctx context.Context, reqEditors ...RequestEditorF
 
 // SetCostRateWithBody Add an hourly cost rate
 //
-// Of a person or of a role - an amount in a currency's minor unit and an ISO 4217 code - from a day to a day or on; a person's rate comes before their role's, and the days of two rates of one subject never meet (`time.rate_overlaps`). Needs MANAGE_COSTS or MANAGE_MEMBERS at the workspace.
+// Of a person or of a role - an amount in a currency's minor unit and an ISO 4217 code - from a day to a day or on; a person's rate comes before their role's, and the days of two rates of one subject never meet (`time.rate_overlaps`). Needs MANAGE_COSTS or MANAGE_MEMBERS at the workspace. Needs Time's option *Rates and budgets* allowed at the workspace (`module.option_off`).
 //
 // Takes any type of body and a specified content type.
 //
@@ -57139,7 +57139,7 @@ func (c *Client) SetCostRateWithBody(ctx context.Context, contentType string, bo
 
 // SetCostRate Add an hourly cost rate
 //
-// Of a person or of a role - an amount in a currency's minor unit and an ISO 4217 code - from a day to a day or on; a person's rate comes before their role's, and the days of two rates of one subject never meet (`time.rate_overlaps`). Needs MANAGE_COSTS or MANAGE_MEMBERS at the workspace.
+// Of a person or of a role - an amount in a currency's minor unit and an ISO 4217 code - from a day to a day or on; a person's rate comes before their role's, and the days of two rates of one subject never meet (`time.rate_overlaps`). Needs MANAGE_COSTS or MANAGE_MEMBERS at the workspace. Needs Time's option *Rates and budgets* allowed at the workspace (`module.option_off`).
 //
 // Takes a body of the `application/json` content type.
 //
@@ -57158,7 +57158,7 @@ func (c *Client) SetCostRate(ctx context.Context, body SetCostRateJSONRequestBod
 
 // RemoveCostRate Remove an hourly cost rate
 //
-// The version read goes as If-Match. Needs MANAGE_COSTS or MANAGE_MEMBERS at the workspace.
+// The version read goes as If-Match. Needs MANAGE_COSTS or MANAGE_MEMBERS at the workspace. Needs Time's option *Rates and budgets* allowed at the workspace (`module.option_off`).
 //
 // Corresponds with DELETE /cost-rates/{rateId} (the `RemoveCostRate` operationId).
 func (c *Client) RemoveCostRate(ctx context.Context, rateId openapi_types.UUID, params *RemoveCostRateParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -65928,7 +65928,7 @@ func (c *Client) TakeBaseline(ctx context.Context, planId PlanId, body TakeBasel
 
 // ListBillingRates A plan's billing rates
 //
-// What an hour of billable time on the hub or the collection is charged to its client, in a currency's minor unit, from a day to a day or on. A collection's own rate comes before its hub's. Needs MANAGE_COSTS or MANAGE_MEMBERS at the plan.
+// What an hour of billable time on the hub or the collection is charged to its client, in a currency's minor unit, from a day to a day or on. A collection's own rate comes before its hub's. Needs MANAGE_COSTS or MANAGE_MEMBERS at the plan. Needs Time's option *Rates and budgets* in use at the plan (`module.option_off`).
 //
 // Corresponds with GET /plans/{planId}/billing-rates (the `ListBillingRates` operationId).
 func (c *Client) ListBillingRates(ctx context.Context, planId PlanId, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -65945,7 +65945,7 @@ func (c *Client) ListBillingRates(ctx context.Context, planId PlanId, reqEditors
 
 // SetBillingRateWithBody Add a billing rate to a plan
 //
-// An hour's charge in a currency's minor unit with its ISO 4217 code, from a day to a day or on; the days of two rates of one plan never meet (`time.rate_overlaps`). Needs MANAGE_COSTS or MANAGE_MEMBERS at the plan.
+// An hour's charge in a currency's minor unit with its ISO 4217 code, from a day to a day or on; the days of two rates of one plan never meet (`time.rate_overlaps`). Needs MANAGE_COSTS or MANAGE_MEMBERS at the plan. Needs Time's option *Rates and budgets* in use at the plan (`module.option_off`).
 //
 // Takes any type of body and a specified content type.
 //
@@ -65964,7 +65964,7 @@ func (c *Client) SetBillingRateWithBody(ctx context.Context, planId PlanId, cont
 
 // SetBillingRate Add a billing rate to a plan
 //
-// An hour's charge in a currency's minor unit with its ISO 4217 code, from a day to a day or on; the days of two rates of one plan never meet (`time.rate_overlaps`). Needs MANAGE_COSTS or MANAGE_MEMBERS at the plan.
+// An hour's charge in a currency's minor unit with its ISO 4217 code, from a day to a day or on; the days of two rates of one plan never meet (`time.rate_overlaps`). Needs MANAGE_COSTS or MANAGE_MEMBERS at the plan. Needs Time's option *Rates and budgets* in use at the plan (`module.option_off`).
 //
 // Takes a body of the `application/json` content type.
 //
@@ -65983,7 +65983,7 @@ func (c *Client) SetBillingRate(ctx context.Context, planId PlanId, body SetBill
 
 // RemoveBillingRate Remove a billing rate
 //
-// The version read goes as If-Match. Needs MANAGE_COSTS or MANAGE_MEMBERS at the plan.
+// The version read goes as If-Match. Needs MANAGE_COSTS or MANAGE_MEMBERS at the plan. Needs Time's option *Rates and budgets* in use at the plan (`module.option_off`).
 //
 // Corresponds with DELETE /plans/{planId}/billing-rates/{rateId} (the `RemoveBillingRate` operationId).
 func (c *Client) RemoveBillingRate(ctx context.Context, planId PlanId, rateId openapi_types.UUID, params *RemoveBillingRateParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -66038,7 +66038,7 @@ func (c *Client) ChangeBillingRate(ctx context.Context, planId PlanId, rateId op
 
 // RemoveBudget Remove a plan's budget
 //
-// Its burn stays readable. The version read goes as If-Match. Needs MANAGE_COSTS or MANAGE_MEMBERS at the plan.
+// Its burn stays readable. The version read goes as If-Match. Needs MANAGE_COSTS or MANAGE_MEMBERS at the plan. Needs Time's option *Rates and budgets* in use at the plan (`module.option_off`).
 //
 // Corresponds with DELETE /plans/{planId}/budget (the `RemoveBudget` operationId).
 func (c *Client) RemoveBudget(ctx context.Context, planId PlanId, params *RemoveBudgetParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -66055,7 +66055,7 @@ func (c *Client) RemoveBudget(ctx context.Context, planId PlanId, params *Remove
 
 // ReadBudget A plan's budget and its burn
 //
-// Minutes, money in one currency, or both, against every minute recorded on the plan's entries and what they cost by each day's rate in the budget's currency (a rate in another currency is not converted; its minutes are unpriced), with the cumulative burn week by week. A plan without a budget answers its burn with `budgeted` false. Needs MANAGE_COSTS or MANAGE_MEMBERS at the plan.
+// Minutes, money in one currency, or both, against every minute recorded on the plan's entries and what they cost by each day's rate in the budget's currency (a rate in another currency is not converted; its minutes are unpriced), with the cumulative burn week by week. A plan without a budget answers its burn with `budgeted` false. Needs MANAGE_COSTS or MANAGE_MEMBERS at the plan. Needs Time's option *Rates and budgets* in use at the plan (`module.option_off`).
 //
 // Corresponds with GET /plans/{planId}/budget (the `ReadBudget` operationId).
 func (c *Client) ReadBudget(ctx context.Context, planId PlanId, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -66072,7 +66072,7 @@ func (c *Client) ReadBudget(ctx context.Context, planId PlanId, reqEditors ...Re
 
 // SetBudgetWithBody Set a plan's budget
 //
-// Minutes, money in a currency's minor unit with its ISO 4217 code, or both; 0 for none. Held to the version read, 0 before the first. Needs MANAGE_COSTS or MANAGE_MEMBERS at the plan.
+// Minutes, money in a currency's minor unit with its ISO 4217 code, or both; 0 for none. Held to the version read, 0 before the first. Needs MANAGE_COSTS or MANAGE_MEMBERS at the plan. Needs Time's option *Rates and budgets* in use at the plan (`module.option_off`).
 //
 // Takes any type of body and a specified content type.
 //
@@ -66091,7 +66091,7 @@ func (c *Client) SetBudgetWithBody(ctx context.Context, planId PlanId, contentTy
 
 // SetBudget Set a plan's budget
 //
-// Minutes, money in a currency's minor unit with its ISO 4217 code, or both; 0 for none. Held to the version read, 0 before the first. Needs MANAGE_COSTS or MANAGE_MEMBERS at the plan.
+// Minutes, money in a currency's minor unit with its ISO 4217 code, or both; 0 for none. Held to the version read, 0 before the first. Needs MANAGE_COSTS or MANAGE_MEMBERS at the plan. Needs Time's option *Rates and budgets* in use at the plan (`module.option_off`).
 //
 // Takes a body of the `application/json` content type.
 //
@@ -71478,7 +71478,7 @@ func (c *Client) CorrectTimeRecord(ctx context.Context, recordId TimeRecordId, b
 
 // ExportTimeRecordsWithBody Hand time records to accounting
 //
-// At most 50000 records in fixed columns, for a payroll-free hand-over to accounting - no invoice is made: the caller's own with `mine`, else also other people's where the caller approves time; where the workspace shows only sums, the caller's own only. The export is recorded in the audit trail. Asked with `Accept: text/csv`, the same columns and rows come as a CSV file (RFC 4180, a header line first, a cell a spreadsheet would read as a formula prefixed with a quote mark); asked with `Accept: application/vnd.openxmlformats-officedocument.spreadsheetml.sheet`, as one sheet of a spreadsheet (minutes as numbers, `billable` as a boolean, a text never a formula). `Export-Truncated` says the file holds only the first 50000. With `costs`, which needs the right to manage costs at the workspace, every record also carries the hourly rate that prices it and its cost, in that rate's currency's minor unit - empty where no rate prices it, never converted -, and the billing rate of its collection, else of its hub, with its billable value: the record's minutes at that rate where the record is billable, 0 where it is not, empty where no billing rate holds on its day.
+// At most 50000 records in fixed columns, for a payroll-free hand-over to accounting - no invoice is made: the caller's own with `mine`, else also other people's where the caller approves time; where the workspace shows only sums, the caller's own only. The export is recorded in the audit trail. Asked with `Accept: text/csv`, the same columns and rows come as a CSV file (RFC 4180, a header line first, a cell a spreadsheet would read as a formula prefixed with a quote mark); asked with `Accept: application/vnd.openxmlformats-officedocument.spreadsheetml.sheet`, as one sheet of a spreadsheet (minutes as numbers, `billable` as a boolean, a text never a formula). `Export-Truncated` says the file holds only the first 50000. With `costs`, which needs the right to manage costs at the workspace, every record also carries the hourly rate that prices it and its cost, in that rate's currency's minor unit - empty where no rate prices it, never converted -, and the billing rate of its collection, else of its hub, with its billable value: the record's minutes at that rate where the record is billable, 0 where it is not, empty where no billing rate holds on its day. `costs` needs Time's option *Rates and budgets* in use where the export is narrowed to, allowed at the workspace without a hub or a collection (`module.option_off`).
 //
 // Takes any type of body and a specified content type.
 //
@@ -71497,7 +71497,7 @@ func (c *Client) ExportTimeRecordsWithBody(ctx context.Context, contentType stri
 
 // ExportTimeRecords Hand time records to accounting
 //
-// At most 50000 records in fixed columns, for a payroll-free hand-over to accounting - no invoice is made: the caller's own with `mine`, else also other people's where the caller approves time; where the workspace shows only sums, the caller's own only. The export is recorded in the audit trail. Asked with `Accept: text/csv`, the same columns and rows come as a CSV file (RFC 4180, a header line first, a cell a spreadsheet would read as a formula prefixed with a quote mark); asked with `Accept: application/vnd.openxmlformats-officedocument.spreadsheetml.sheet`, as one sheet of a spreadsheet (minutes as numbers, `billable` as a boolean, a text never a formula). `Export-Truncated` says the file holds only the first 50000. With `costs`, which needs the right to manage costs at the workspace, every record also carries the hourly rate that prices it and its cost, in that rate's currency's minor unit - empty where no rate prices it, never converted -, and the billing rate of its collection, else of its hub, with its billable value: the record's minutes at that rate where the record is billable, 0 where it is not, empty where no billing rate holds on its day.
+// At most 50000 records in fixed columns, for a payroll-free hand-over to accounting - no invoice is made: the caller's own with `mine`, else also other people's where the caller approves time; where the workspace shows only sums, the caller's own only. The export is recorded in the audit trail. Asked with `Accept: text/csv`, the same columns and rows come as a CSV file (RFC 4180, a header line first, a cell a spreadsheet would read as a formula prefixed with a quote mark); asked with `Accept: application/vnd.openxmlformats-officedocument.spreadsheetml.sheet`, as one sheet of a spreadsheet (minutes as numbers, `billable` as a boolean, a text never a formula). `Export-Truncated` says the file holds only the first 50000. With `costs`, which needs the right to manage costs at the workspace, every record also carries the hourly rate that prices it and its cost, in that rate's currency's minor unit - empty where no rate prices it, never converted -, and the billing rate of its collection, else of its hub, with its billable value: the record's minutes at that rate where the record is billable, 0 where it is not, empty where no billing rate holds on its day. `costs` needs Time's option *Rates and budgets* in use where the export is narrowed to, allowed at the workspace without a hub or a collection (`module.option_off`).
 //
 // Takes a body of the `application/json` content type.
 //
@@ -121910,7 +121910,7 @@ type ClientWithResponsesInterface interface {
 
 	// ListCostRatesWithResponse The hourly cost rates
 	//
-	// Of a person or of a role, in a currency's minor unit, from a day to a day or on. What a person earns is read by nobody without MANAGE_COSTS or MANAGE_MEMBERS at the workspace.
+	// Of a person or of a role, in a currency's minor unit, from a day to a day or on. What a person earns is read by nobody without MANAGE_COSTS or MANAGE_MEMBERS at the workspace. Needs Time's option *Rates and budgets* allowed at the workspace (`module.option_off`).
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -121919,7 +121919,7 @@ type ClientWithResponsesInterface interface {
 
 	// SetCostRateWithBodyWithResponse Add an hourly cost rate
 	//
-	// Of a person or of a role - an amount in a currency's minor unit and an ISO 4217 code - from a day to a day or on; a person's rate comes before their role's, and the days of two rates of one subject never meet (`time.rate_overlaps`). Needs MANAGE_COSTS or MANAGE_MEMBERS at the workspace.
+	// Of a person or of a role - an amount in a currency's minor unit and an ISO 4217 code - from a day to a day or on; a person's rate comes before their role's, and the days of two rates of one subject never meet (`time.rate_overlaps`). Needs MANAGE_COSTS or MANAGE_MEMBERS at the workspace. Needs Time's option *Rates and budgets* allowed at the workspace (`module.option_off`).
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -121928,7 +121928,7 @@ type ClientWithResponsesInterface interface {
 
 	// SetCostRateWithResponse Add an hourly cost rate
 	//
-	// Of a person or of a role - an amount in a currency's minor unit and an ISO 4217 code - from a day to a day or on; a person's rate comes before their role's, and the days of two rates of one subject never meet (`time.rate_overlaps`). Needs MANAGE_COSTS or MANAGE_MEMBERS at the workspace.
+	// Of a person or of a role - an amount in a currency's minor unit and an ISO 4217 code - from a day to a day or on; a person's rate comes before their role's, and the days of two rates of one subject never meet (`time.rate_overlaps`). Needs MANAGE_COSTS or MANAGE_MEMBERS at the workspace. Needs Time's option *Rates and budgets* allowed at the workspace (`module.option_off`).
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -121937,7 +121937,7 @@ type ClientWithResponsesInterface interface {
 
 	// RemoveCostRateWithResponse Remove an hourly cost rate
 	//
-	// The version read goes as If-Match. Needs MANAGE_COSTS or MANAGE_MEMBERS at the workspace.
+	// The version read goes as If-Match. Needs MANAGE_COSTS or MANAGE_MEMBERS at the workspace. Needs Time's option *Rates and budgets* allowed at the workspace (`module.option_off`).
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -126348,7 +126348,7 @@ type ClientWithResponsesInterface interface {
 
 	// ListBillingRatesWithResponse A plan's billing rates
 	//
-	// What an hour of billable time on the hub or the collection is charged to its client, in a currency's minor unit, from a day to a day or on. A collection's own rate comes before its hub's. Needs MANAGE_COSTS or MANAGE_MEMBERS at the plan.
+	// What an hour of billable time on the hub or the collection is charged to its client, in a currency's minor unit, from a day to a day or on. A collection's own rate comes before its hub's. Needs MANAGE_COSTS or MANAGE_MEMBERS at the plan. Needs Time's option *Rates and budgets* in use at the plan (`module.option_off`).
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -126357,7 +126357,7 @@ type ClientWithResponsesInterface interface {
 
 	// SetBillingRateWithBodyWithResponse Add a billing rate to a plan
 	//
-	// An hour's charge in a currency's minor unit with its ISO 4217 code, from a day to a day or on; the days of two rates of one plan never meet (`time.rate_overlaps`). Needs MANAGE_COSTS or MANAGE_MEMBERS at the plan.
+	// An hour's charge in a currency's minor unit with its ISO 4217 code, from a day to a day or on; the days of two rates of one plan never meet (`time.rate_overlaps`). Needs MANAGE_COSTS or MANAGE_MEMBERS at the plan. Needs Time's option *Rates and budgets* in use at the plan (`module.option_off`).
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -126366,7 +126366,7 @@ type ClientWithResponsesInterface interface {
 
 	// SetBillingRateWithResponse Add a billing rate to a plan
 	//
-	// An hour's charge in a currency's minor unit with its ISO 4217 code, from a day to a day or on; the days of two rates of one plan never meet (`time.rate_overlaps`). Needs MANAGE_COSTS or MANAGE_MEMBERS at the plan.
+	// An hour's charge in a currency's minor unit with its ISO 4217 code, from a day to a day or on; the days of two rates of one plan never meet (`time.rate_overlaps`). Needs MANAGE_COSTS or MANAGE_MEMBERS at the plan. Needs Time's option *Rates and budgets* in use at the plan (`module.option_off`).
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -126375,7 +126375,7 @@ type ClientWithResponsesInterface interface {
 
 	// RemoveBillingRateWithResponse Remove a billing rate
 	//
-	// The version read goes as If-Match. Needs MANAGE_COSTS or MANAGE_MEMBERS at the plan.
+	// The version read goes as If-Match. Needs MANAGE_COSTS or MANAGE_MEMBERS at the plan. Needs Time's option *Rates and budgets* in use at the plan (`module.option_off`).
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -126402,7 +126402,7 @@ type ClientWithResponsesInterface interface {
 
 	// RemoveBudgetWithResponse Remove a plan's budget
 	//
-	// Its burn stays readable. The version read goes as If-Match. Needs MANAGE_COSTS or MANAGE_MEMBERS at the plan.
+	// Its burn stays readable. The version read goes as If-Match. Needs MANAGE_COSTS or MANAGE_MEMBERS at the plan. Needs Time's option *Rates and budgets* in use at the plan (`module.option_off`).
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -126411,7 +126411,7 @@ type ClientWithResponsesInterface interface {
 
 	// ReadBudgetWithResponse A plan's budget and its burn
 	//
-	// Minutes, money in one currency, or both, against every minute recorded on the plan's entries and what they cost by each day's rate in the budget's currency (a rate in another currency is not converted; its minutes are unpriced), with the cumulative burn week by week. A plan without a budget answers its burn with `budgeted` false. Needs MANAGE_COSTS or MANAGE_MEMBERS at the plan.
+	// Minutes, money in one currency, or both, against every minute recorded on the plan's entries and what they cost by each day's rate in the budget's currency (a rate in another currency is not converted; its minutes are unpriced), with the cumulative burn week by week. A plan without a budget answers its burn with `budgeted` false. Needs MANAGE_COSTS or MANAGE_MEMBERS at the plan. Needs Time's option *Rates and budgets* in use at the plan (`module.option_off`).
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -126420,7 +126420,7 @@ type ClientWithResponsesInterface interface {
 
 	// SetBudgetWithBodyWithResponse Set a plan's budget
 	//
-	// Minutes, money in a currency's minor unit with its ISO 4217 code, or both; 0 for none. Held to the version read, 0 before the first. Needs MANAGE_COSTS or MANAGE_MEMBERS at the plan.
+	// Minutes, money in a currency's minor unit with its ISO 4217 code, or both; 0 for none. Held to the version read, 0 before the first. Needs MANAGE_COSTS or MANAGE_MEMBERS at the plan. Needs Time's option *Rates and budgets* in use at the plan (`module.option_off`).
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -126429,7 +126429,7 @@ type ClientWithResponsesInterface interface {
 
 	// SetBudgetWithResponse Set a plan's budget
 	//
-	// Minutes, money in a currency's minor unit with its ISO 4217 code, or both; 0 for none. Held to the version read, 0 before the first. Needs MANAGE_COSTS or MANAGE_MEMBERS at the plan.
+	// Minutes, money in a currency's minor unit with its ISO 4217 code, or both; 0 for none. Held to the version read, 0 before the first. Needs MANAGE_COSTS or MANAGE_MEMBERS at the plan. Needs Time's option *Rates and budgets* in use at the plan (`module.option_off`).
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -129286,7 +129286,7 @@ type ClientWithResponsesInterface interface {
 
 	// ExportTimeRecordsWithBodyWithResponse Hand time records to accounting
 	//
-	// At most 50000 records in fixed columns, for a payroll-free hand-over to accounting - no invoice is made: the caller's own with `mine`, else also other people's where the caller approves time; where the workspace shows only sums, the caller's own only. The export is recorded in the audit trail. Asked with `Accept: text/csv`, the same columns and rows come as a CSV file (RFC 4180, a header line first, a cell a spreadsheet would read as a formula prefixed with a quote mark); asked with `Accept: application/vnd.openxmlformats-officedocument.spreadsheetml.sheet`, as one sheet of a spreadsheet (minutes as numbers, `billable` as a boolean, a text never a formula). `Export-Truncated` says the file holds only the first 50000. With `costs`, which needs the right to manage costs at the workspace, every record also carries the hourly rate that prices it and its cost, in that rate's currency's minor unit - empty where no rate prices it, never converted -, and the billing rate of its collection, else of its hub, with its billable value: the record's minutes at that rate where the record is billable, 0 where it is not, empty where no billing rate holds on its day.
+	// At most 50000 records in fixed columns, for a payroll-free hand-over to accounting - no invoice is made: the caller's own with `mine`, else also other people's where the caller approves time; where the workspace shows only sums, the caller's own only. The export is recorded in the audit trail. Asked with `Accept: text/csv`, the same columns and rows come as a CSV file (RFC 4180, a header line first, a cell a spreadsheet would read as a formula prefixed with a quote mark); asked with `Accept: application/vnd.openxmlformats-officedocument.spreadsheetml.sheet`, as one sheet of a spreadsheet (minutes as numbers, `billable` as a boolean, a text never a formula). `Export-Truncated` says the file holds only the first 50000. With `costs`, which needs the right to manage costs at the workspace, every record also carries the hourly rate that prices it and its cost, in that rate's currency's minor unit - empty where no rate prices it, never converted -, and the billing rate of its collection, else of its hub, with its billable value: the record's minutes at that rate where the record is billable, 0 where it is not, empty where no billing rate holds on its day. `costs` needs Time's option *Rates and budgets* in use where the export is narrowed to, allowed at the workspace without a hub or a collection (`module.option_off`).
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -129295,7 +129295,7 @@ type ClientWithResponsesInterface interface {
 
 	// ExportTimeRecordsWithResponse Hand time records to accounting
 	//
-	// At most 50000 records in fixed columns, for a payroll-free hand-over to accounting - no invoice is made: the caller's own with `mine`, else also other people's where the caller approves time; where the workspace shows only sums, the caller's own only. The export is recorded in the audit trail. Asked with `Accept: text/csv`, the same columns and rows come as a CSV file (RFC 4180, a header line first, a cell a spreadsheet would read as a formula prefixed with a quote mark); asked with `Accept: application/vnd.openxmlformats-officedocument.spreadsheetml.sheet`, as one sheet of a spreadsheet (minutes as numbers, `billable` as a boolean, a text never a formula). `Export-Truncated` says the file holds only the first 50000. With `costs`, which needs the right to manage costs at the workspace, every record also carries the hourly rate that prices it and its cost, in that rate's currency's minor unit - empty where no rate prices it, never converted -, and the billing rate of its collection, else of its hub, with its billable value: the record's minutes at that rate where the record is billable, 0 where it is not, empty where no billing rate holds on its day.
+	// At most 50000 records in fixed columns, for a payroll-free hand-over to accounting - no invoice is made: the caller's own with `mine`, else also other people's where the caller approves time; where the workspace shows only sums, the caller's own only. The export is recorded in the audit trail. Asked with `Accept: text/csv`, the same columns and rows come as a CSV file (RFC 4180, a header line first, a cell a spreadsheet would read as a formula prefixed with a quote mark); asked with `Accept: application/vnd.openxmlformats-officedocument.spreadsheetml.sheet`, as one sheet of a spreadsheet (minutes as numbers, `billable` as a boolean, a text never a formula). `Export-Truncated` says the file holds only the first 50000. With `costs`, which needs the right to manage costs at the workspace, every record also carries the hourly rate that prices it and its cost, in that rate's currency's minor unit - empty where no rate prices it, never converted -, and the billing rate of its collection, else of its hub, with its billable value: the record's minutes at that rate where the record is billable, 0 where it is not, empty where no billing rate holds on its day. `costs` needs Time's option *Rates and budgets* in use where the export is narrowed to, allowed at the workspace without a hub or a collection (`module.option_off`).
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -183428,7 +183428,7 @@ func (c *ClientWithResponses) CreateHubFromTemplateWithResponse(ctx context.Cont
 
 // ListCostRatesWithResponse The hourly cost rates
 //
-// Of a person or of a role, in a currency's minor unit, from a day to a day or on. What a person earns is read by nobody without MANAGE_COSTS or MANAGE_MEMBERS at the workspace.
+// Of a person or of a role, in a currency's minor unit, from a day to a day or on. What a person earns is read by nobody without MANAGE_COSTS or MANAGE_MEMBERS at the workspace. Needs Time's option *Rates and budgets* allowed at the workspace (`module.option_off`).
 //
 // Returns a wrapper object for the known response body format(s).
 //
@@ -183443,7 +183443,7 @@ func (c *ClientWithResponses) ListCostRatesWithResponse(ctx context.Context, req
 
 // SetCostRateWithBodyWithResponse Add an hourly cost rate
 //
-// Of a person or of a role - an amount in a currency's minor unit and an ISO 4217 code - from a day to a day or on; a person's rate comes before their role's, and the days of two rates of one subject never meet (`time.rate_overlaps`). Needs MANAGE_COSTS or MANAGE_MEMBERS at the workspace.
+// Of a person or of a role - an amount in a currency's minor unit and an ISO 4217 code - from a day to a day or on; a person's rate comes before their role's, and the days of two rates of one subject never meet (`time.rate_overlaps`). Needs MANAGE_COSTS or MANAGE_MEMBERS at the workspace. Needs Time's option *Rates and budgets* allowed at the workspace (`module.option_off`).
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
@@ -183458,7 +183458,7 @@ func (c *ClientWithResponses) SetCostRateWithBodyWithResponse(ctx context.Contex
 
 // SetCostRateWithResponse Add an hourly cost rate
 //
-// Of a person or of a role - an amount in a currency's minor unit and an ISO 4217 code - from a day to a day or on; a person's rate comes before their role's, and the days of two rates of one subject never meet (`time.rate_overlaps`). Needs MANAGE_COSTS or MANAGE_MEMBERS at the workspace.
+// Of a person or of a role - an amount in a currency's minor unit and an ISO 4217 code - from a day to a day or on; a person's rate comes before their role's, and the days of two rates of one subject never meet (`time.rate_overlaps`). Needs MANAGE_COSTS or MANAGE_MEMBERS at the workspace. Needs Time's option *Rates and budgets* allowed at the workspace (`module.option_off`).
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //
@@ -183473,7 +183473,7 @@ func (c *ClientWithResponses) SetCostRateWithResponse(ctx context.Context, body 
 
 // RemoveCostRateWithResponse Remove an hourly cost rate
 //
-// The version read goes as If-Match. Needs MANAGE_COSTS or MANAGE_MEMBERS at the workspace.
+// The version read goes as If-Match. Needs MANAGE_COSTS or MANAGE_MEMBERS at the workspace. Needs Time's option *Rates and budgets* allowed at the workspace (`module.option_off`).
 //
 // Returns a wrapper object for the known response body format(s).
 //
@@ -190752,7 +190752,7 @@ func (c *ClientWithResponses) TakeBaselineWithResponse(ctx context.Context, plan
 
 // ListBillingRatesWithResponse A plan's billing rates
 //
-// What an hour of billable time on the hub or the collection is charged to its client, in a currency's minor unit, from a day to a day or on. A collection's own rate comes before its hub's. Needs MANAGE_COSTS or MANAGE_MEMBERS at the plan.
+// What an hour of billable time on the hub or the collection is charged to its client, in a currency's minor unit, from a day to a day or on. A collection's own rate comes before its hub's. Needs MANAGE_COSTS or MANAGE_MEMBERS at the plan. Needs Time's option *Rates and budgets* in use at the plan (`module.option_off`).
 //
 // Returns a wrapper object for the known response body format(s).
 //
@@ -190767,7 +190767,7 @@ func (c *ClientWithResponses) ListBillingRatesWithResponse(ctx context.Context, 
 
 // SetBillingRateWithBodyWithResponse Add a billing rate to a plan
 //
-// An hour's charge in a currency's minor unit with its ISO 4217 code, from a day to a day or on; the days of two rates of one plan never meet (`time.rate_overlaps`). Needs MANAGE_COSTS or MANAGE_MEMBERS at the plan.
+// An hour's charge in a currency's minor unit with its ISO 4217 code, from a day to a day or on; the days of two rates of one plan never meet (`time.rate_overlaps`). Needs MANAGE_COSTS or MANAGE_MEMBERS at the plan. Needs Time's option *Rates and budgets* in use at the plan (`module.option_off`).
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
@@ -190782,7 +190782,7 @@ func (c *ClientWithResponses) SetBillingRateWithBodyWithResponse(ctx context.Con
 
 // SetBillingRateWithResponse Add a billing rate to a plan
 //
-// An hour's charge in a currency's minor unit with its ISO 4217 code, from a day to a day or on; the days of two rates of one plan never meet (`time.rate_overlaps`). Needs MANAGE_COSTS or MANAGE_MEMBERS at the plan.
+// An hour's charge in a currency's minor unit with its ISO 4217 code, from a day to a day or on; the days of two rates of one plan never meet (`time.rate_overlaps`). Needs MANAGE_COSTS or MANAGE_MEMBERS at the plan. Needs Time's option *Rates and budgets* in use at the plan (`module.option_off`).
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //
@@ -190797,7 +190797,7 @@ func (c *ClientWithResponses) SetBillingRateWithResponse(ctx context.Context, pl
 
 // RemoveBillingRateWithResponse Remove a billing rate
 //
-// The version read goes as If-Match. Needs MANAGE_COSTS or MANAGE_MEMBERS at the plan.
+// The version read goes as If-Match. Needs MANAGE_COSTS or MANAGE_MEMBERS at the plan. Needs Time's option *Rates and budgets* in use at the plan (`module.option_off`).
 //
 // Returns a wrapper object for the known response body format(s).
 //
@@ -190842,7 +190842,7 @@ func (c *ClientWithResponses) ChangeBillingRateWithResponse(ctx context.Context,
 
 // RemoveBudgetWithResponse Remove a plan's budget
 //
-// Its burn stays readable. The version read goes as If-Match. Needs MANAGE_COSTS or MANAGE_MEMBERS at the plan.
+// Its burn stays readable. The version read goes as If-Match. Needs MANAGE_COSTS or MANAGE_MEMBERS at the plan. Needs Time's option *Rates and budgets* in use at the plan (`module.option_off`).
 //
 // Returns a wrapper object for the known response body format(s).
 //
@@ -190857,7 +190857,7 @@ func (c *ClientWithResponses) RemoveBudgetWithResponse(ctx context.Context, plan
 
 // ReadBudgetWithResponse A plan's budget and its burn
 //
-// Minutes, money in one currency, or both, against every minute recorded on the plan's entries and what they cost by each day's rate in the budget's currency (a rate in another currency is not converted; its minutes are unpriced), with the cumulative burn week by week. A plan without a budget answers its burn with `budgeted` false. Needs MANAGE_COSTS or MANAGE_MEMBERS at the plan.
+// Minutes, money in one currency, or both, against every minute recorded on the plan's entries and what they cost by each day's rate in the budget's currency (a rate in another currency is not converted; its minutes are unpriced), with the cumulative burn week by week. A plan without a budget answers its burn with `budgeted` false. Needs MANAGE_COSTS or MANAGE_MEMBERS at the plan. Needs Time's option *Rates and budgets* in use at the plan (`module.option_off`).
 //
 // Returns a wrapper object for the known response body format(s).
 //
@@ -190872,7 +190872,7 @@ func (c *ClientWithResponses) ReadBudgetWithResponse(ctx context.Context, planId
 
 // SetBudgetWithBodyWithResponse Set a plan's budget
 //
-// Minutes, money in a currency's minor unit with its ISO 4217 code, or both; 0 for none. Held to the version read, 0 before the first. Needs MANAGE_COSTS or MANAGE_MEMBERS at the plan.
+// Minutes, money in a currency's minor unit with its ISO 4217 code, or both; 0 for none. Held to the version read, 0 before the first. Needs MANAGE_COSTS or MANAGE_MEMBERS at the plan. Needs Time's option *Rates and budgets* in use at the plan (`module.option_off`).
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
@@ -190887,7 +190887,7 @@ func (c *ClientWithResponses) SetBudgetWithBodyWithResponse(ctx context.Context,
 
 // SetBudgetWithResponse Set a plan's budget
 //
-// Minutes, money in a currency's minor unit with its ISO 4217 code, or both; 0 for none. Held to the version read, 0 before the first. Needs MANAGE_COSTS or MANAGE_MEMBERS at the plan.
+// Minutes, money in a currency's minor unit with its ISO 4217 code, or both; 0 for none. Held to the version read, 0 before the first. Needs MANAGE_COSTS or MANAGE_MEMBERS at the plan. Needs Time's option *Rates and budgets* in use at the plan (`module.option_off`).
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //
@@ -195394,7 +195394,7 @@ func (c *ClientWithResponses) CorrectTimeRecordWithResponse(ctx context.Context,
 
 // ExportTimeRecordsWithBodyWithResponse Hand time records to accounting
 //
-// At most 50000 records in fixed columns, for a payroll-free hand-over to accounting - no invoice is made: the caller's own with `mine`, else also other people's where the caller approves time; where the workspace shows only sums, the caller's own only. The export is recorded in the audit trail. Asked with `Accept: text/csv`, the same columns and rows come as a CSV file (RFC 4180, a header line first, a cell a spreadsheet would read as a formula prefixed with a quote mark); asked with `Accept: application/vnd.openxmlformats-officedocument.spreadsheetml.sheet`, as one sheet of a spreadsheet (minutes as numbers, `billable` as a boolean, a text never a formula). `Export-Truncated` says the file holds only the first 50000. With `costs`, which needs the right to manage costs at the workspace, every record also carries the hourly rate that prices it and its cost, in that rate's currency's minor unit - empty where no rate prices it, never converted -, and the billing rate of its collection, else of its hub, with its billable value: the record's minutes at that rate where the record is billable, 0 where it is not, empty where no billing rate holds on its day.
+// At most 50000 records in fixed columns, for a payroll-free hand-over to accounting - no invoice is made: the caller's own with `mine`, else also other people's where the caller approves time; where the workspace shows only sums, the caller's own only. The export is recorded in the audit trail. Asked with `Accept: text/csv`, the same columns and rows come as a CSV file (RFC 4180, a header line first, a cell a spreadsheet would read as a formula prefixed with a quote mark); asked with `Accept: application/vnd.openxmlformats-officedocument.spreadsheetml.sheet`, as one sheet of a spreadsheet (minutes as numbers, `billable` as a boolean, a text never a formula). `Export-Truncated` says the file holds only the first 50000. With `costs`, which needs the right to manage costs at the workspace, every record also carries the hourly rate that prices it and its cost, in that rate's currency's minor unit - empty where no rate prices it, never converted -, and the billing rate of its collection, else of its hub, with its billable value: the record's minutes at that rate where the record is billable, 0 where it is not, empty where no billing rate holds on its day. `costs` needs Time's option *Rates and budgets* in use where the export is narrowed to, allowed at the workspace without a hub or a collection (`module.option_off`).
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
@@ -195409,7 +195409,7 @@ func (c *ClientWithResponses) ExportTimeRecordsWithBodyWithResponse(ctx context.
 
 // ExportTimeRecordsWithResponse Hand time records to accounting
 //
-// At most 50000 records in fixed columns, for a payroll-free hand-over to accounting - no invoice is made: the caller's own with `mine`, else also other people's where the caller approves time; where the workspace shows only sums, the caller's own only. The export is recorded in the audit trail. Asked with `Accept: text/csv`, the same columns and rows come as a CSV file (RFC 4180, a header line first, a cell a spreadsheet would read as a formula prefixed with a quote mark); asked with `Accept: application/vnd.openxmlformats-officedocument.spreadsheetml.sheet`, as one sheet of a spreadsheet (minutes as numbers, `billable` as a boolean, a text never a formula). `Export-Truncated` says the file holds only the first 50000. With `costs`, which needs the right to manage costs at the workspace, every record also carries the hourly rate that prices it and its cost, in that rate's currency's minor unit - empty where no rate prices it, never converted -, and the billing rate of its collection, else of its hub, with its billable value: the record's minutes at that rate where the record is billable, 0 where it is not, empty where no billing rate holds on its day.
+// At most 50000 records in fixed columns, for a payroll-free hand-over to accounting - no invoice is made: the caller's own with `mine`, else also other people's where the caller approves time; where the workspace shows only sums, the caller's own only. The export is recorded in the audit trail. Asked with `Accept: text/csv`, the same columns and rows come as a CSV file (RFC 4180, a header line first, a cell a spreadsheet would read as a formula prefixed with a quote mark); asked with `Accept: application/vnd.openxmlformats-officedocument.spreadsheetml.sheet`, as one sheet of a spreadsheet (minutes as numbers, `billable` as a boolean, a text never a formula). `Export-Truncated` says the file holds only the first 50000. With `costs`, which needs the right to manage costs at the workspace, every record also carries the hourly rate that prices it and its cost, in that rate's currency's minor unit - empty where no rate prices it, never converted -, and the billing rate of its collection, else of its hub, with its billable value: the record's minutes at that rate where the record is billable, 0 where it is not, empty where no billing rate holds on its day. `costs` needs Time's option *Rates and budgets* in use where the export is narrowed to, allowed at the workspace without a hub or a collection (`module.option_off`).
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //

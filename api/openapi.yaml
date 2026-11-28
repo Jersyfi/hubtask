@@ -2631,7 +2631,9 @@ paths:
         that prices it and its cost, in that rate's currency's minor unit - empty where no rate
         prices it, never converted -, and the billing rate of its collection, else of its hub,
         with its billable value: the record's minutes at that rate where the record is billable, 0
-        where it is not, empty where no billing rate holds on its day.
+        where it is not, empty where no billing rate holds on its day. `costs` needs Time's option
+        *Rates and budgets* in use where the export is narrowed to, allowed at the workspace without
+        a hub or a collection (`module.option_off`).
       requestBody:
         required: true
         content:
@@ -3098,7 +3100,7 @@ paths:
         and what they cost by each day's rate in the budget's currency (a rate in another currency is
         not converted; its minutes are unpriced), with the cumulative burn week by week. A plan
         without a budget answers its burn with `budgeted` false. Needs MANAGE_COSTS or MANAGE_MEMBERS
-        at the plan.
+        at the plan. Needs Time's option *Rates and budgets* in use at the plan (`module.option_off`).
       responses:
         "200":
           description: The budget and its burn
@@ -3116,6 +3118,7 @@ paths:
       description: >
         Minutes, money in a currency's minor unit with its ISO 4217 code, or both; 0 for none. Held
         to the version read, 0 before the first. Needs MANAGE_COSTS or MANAGE_MEMBERS at the plan.
+        Needs Time's option *Rates and budgets* in use at the plan (`module.option_off`).
       requestBody:
         required: true
         content:
@@ -3142,7 +3145,10 @@ paths:
       x-hubtask-rest: generated
       x-hubtask-cli: "plan rm-budget"
       summary: Remove a plan's budget
-      description: Its burn stays readable. The version read goes as If-Match. Needs MANAGE_COSTS or MANAGE_MEMBERS at the plan.
+      description: >
+        Its burn stays readable. The version read goes as If-Match. Needs MANAGE_COSTS or
+        MANAGE_MEMBERS at the plan. Needs Time's option *Rates and budgets* in use at the plan
+        (`module.option_off`).
       parameters:
         - $ref: "#/components/parameters/IfMatch"
       responses:
@@ -3162,7 +3168,8 @@ paths:
       description: >
         What an hour of billable time on the hub or the collection is charged to its client, in a
         currency's minor unit, from a day to a day or on. A collection's own rate comes before its
-        hub's. Needs MANAGE_COSTS or MANAGE_MEMBERS at the plan.
+        hub's. Needs MANAGE_COSTS or MANAGE_MEMBERS at the plan. Needs Time's option *Rates and
+        budgets* in use at the plan (`module.option_off`).
       responses:
         "200":
           description: The billing rates
@@ -3180,7 +3187,8 @@ paths:
       description: >
         An hour's charge in a currency's minor unit with its ISO 4217 code, from a day to a day or
         on; the days of two rates of one plan never meet (`time.rate_overlaps`). Needs MANAGE_COSTS
-        or MANAGE_MEMBERS at the plan.
+        or MANAGE_MEMBERS at the plan. Needs Time's option *Rates and budgets* in use at the plan
+        (`module.option_off`).
       requestBody:
         required: true
         content:
@@ -3248,7 +3256,9 @@ paths:
       x-hubtask-rest: generated
       x-hubtask-cli: "plan rm-billing-rate"
       summary: Remove a billing rate
-      description: The version read goes as If-Match. Needs MANAGE_COSTS or MANAGE_MEMBERS at the plan.
+      description: >
+        The version read goes as If-Match. Needs MANAGE_COSTS or MANAGE_MEMBERS at the plan. Needs
+        Time's option *Rates and budgets* in use at the plan (`module.option_off`).
       parameters:
         - $ref: "#/components/parameters/IfMatch"
       responses:
@@ -3456,7 +3466,8 @@ paths:
       summary: The hourly cost rates
       description: >
         Of a person or of a role, in a currency's minor unit, from a day to a day or on. What a person
-        earns is read by nobody without MANAGE_COSTS or MANAGE_MEMBERS at the workspace.
+        earns is read by nobody without MANAGE_COSTS or MANAGE_MEMBERS at the workspace. Needs Time's
+        option *Rates and budgets* allowed at the workspace (`module.option_off`).
       responses:
         "200":
           description: The rates
@@ -3475,7 +3486,8 @@ paths:
         Of a person or of a role - an amount in a currency's minor unit and an ISO 4217 code - from a
         day to a day or on; a person's rate comes before their role's, and the days of two rates of
         one subject never meet (`time.rate_overlaps`). Needs MANAGE_COSTS or MANAGE_MEMBERS at the
-        workspace.
+        workspace. Needs Time's option *Rates and budgets* allowed at the workspace
+        (`module.option_off`).
       requestBody:
         required: true
         content:
@@ -3544,7 +3556,9 @@ paths:
       x-hubtask-rest: generated
       x-hubtask-cli: "cost-rate rm"
       summary: Remove an hourly cost rate
-      description: The version read goes as If-Match. Needs MANAGE_COSTS or MANAGE_MEMBERS at the workspace.
+      description: >
+        The version read goes as If-Match. Needs MANAGE_COSTS or MANAGE_MEMBERS at the workspace.
+        Needs Time's option *Rates and budgets* allowed at the workspace (`module.option_off`).
       parameters:
         - $ref: "#/components/parameters/IfMatch"
       responses:

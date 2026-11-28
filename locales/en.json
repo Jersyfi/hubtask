@@ -4743,6 +4743,7 @@
   "app.products.assets.software": "Software",
   "app.products.time.timesheets": "Timesheets and approval",
   "app.products.time.capacity": "Capacity and absences",
+  "app.products.time.rates_budgets": "Rates and budgets",
   "app.products.service_desk.satisfaction": "Satisfaction",
   "app.modules.name_insight": "Insight",
   "app.modules.hint_insight": "Dashboards, digests and figures over saved views.",

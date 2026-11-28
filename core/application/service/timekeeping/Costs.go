@@ -14,6 +14,7 @@ import (
 	appshared "github.com/Jersyfi/hubtask/core/application/shared"
 	"github.com/Jersyfi/hubtask/core/application/usecase"
 	"github.com/Jersyfi/hubtask/core/domain/model/identity"
+	"github.com/Jersyfi/hubtask/core/domain/model/module"
 	"github.com/Jersyfi/hubtask/core/domain/model/planning"
 	"github.com/Jersyfi/hubtask/core/domain/model/shared"
 	domain "github.com/Jersyfi/hubtask/core/domain/model/timekeeping"
@@ -93,6 +94,7 @@ func RateOutput(r domain.CostRate) usecase.Output {
 func (h ListCostRates) Descriptor() usecase.Descriptor {
 	return descriptor(usecase.Descriptor{
 		Name:              ListCostRatesName,
+		Option:            module.RatesBudgets,
 		JudgedAtWorkspace: "the workspace's cost rates.", Permission: service.PermissionManageCosts,
 		Summary: "Lists the workspace's hourly cost rates - of a person or of a role, in a currency's minor unit, " +
 			"from a day to a day or on. Needs MANAGE_COSTS or MANAGE_MEMBERS at the workspace.",
@@ -171,6 +173,7 @@ func (h SetCostRate) Execute(ctx context.Context, actor appshared.ActorContext, 
 func (h SetCostRate) Descriptor() usecase.Descriptor {
 	return descriptor(usecase.Descriptor{
 		Name:              SetCostRateName,
+		Option:            module.RatesBudgets,
 		JudgedAtWorkspace: "the workspace's cost rates.", Permission: service.PermissionManageCosts,
 		Summary: "Writes an hourly cost rate of a person or of a role - an amount in a currency's minor unit and an " +
 			"ISO 4217 code - from a day to a day or on; a person's rate comes before their role's, and days never " +
@@ -253,6 +256,7 @@ func (h RemoveCostRate) Execute(ctx context.Context, actor appshared.ActorContex
 func (h RemoveCostRate) Descriptor() usecase.Descriptor {
 	return descriptor(usecase.Descriptor{
 		Name:              RemoveCostRateName,
+		Option:            module.RatesBudgets,
 		JudgedAtWorkspace: "the workspace's cost rates.", Permission: service.PermissionManageCosts,
 		Summary:     "Removes an hourly cost rate, held to the version read. Needs MANAGE_COSTS or MANAGE_MEMBERS at the workspace.",
 		SideEffects: "Removes the rate and writes an audit entry.",
@@ -377,6 +381,7 @@ func BurnOutput(b domain.Burn, held bool) usecase.Output {
 func (h ReadBudget) Descriptor() usecase.Descriptor {
 	return descriptor(usecase.Descriptor{
 		Name: ReadBudgetName, Permission: service.PermissionManageCosts,
+		Option: module.RatesBudgets,
 		Summary: "Answers a hub's or a collection's budget - minutes, money in one currency, or both - and its burn: " +
 			"every minute recorded on its entries, what they cost by each day's rate in the budget's currency (a " +
 			"rate in another is not converted; its minutes are unpriced), whether either budget is passed, and the " +
@@ -445,6 +450,7 @@ func (h SetBudget) Execute(ctx context.Context, actor appshared.ActorContext, b 
 func (h SetBudget) Descriptor() usecase.Descriptor {
 	return descriptor(usecase.Descriptor{
 		Name: SetBudgetName, Permission: service.PermissionManageCosts,
+		Option: module.RatesBudgets,
 		Summary: "Writes a hub's or a collection's budget: minutes, money in a currency's minor unit with its ISO " +
 			"4217 code, or both; 0 for none. Held to the version read, 0 before the first. Needs MANAGE_COSTS or " +
 			"MANAGE_MEMBERS at the plan.",
@@ -506,6 +512,7 @@ func (h RemoveBudget) Execute(ctx context.Context, actor appshared.ActorContext,
 func (h RemoveBudget) Descriptor() usecase.Descriptor {
 	return descriptor(usecase.Descriptor{
 		Name: RemoveBudgetName, Permission: service.PermissionManageCosts,
+		Option:      module.RatesBudgets,
 		Summary:     "Removes a hub's or a collection's budget, held to the version read. Needs MANAGE_COSTS or MANAGE_MEMBERS at the plan.",
 		SideEffects: "Removes the budget and writes an audit entry.",
 		TokenScope:  itemsWrite,
