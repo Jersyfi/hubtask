@@ -96,3 +96,17 @@ func TestModuleListNamesTheOptionsInUse(t *testing.T) {
 		t.Errorf("the table does not name the options in use: %q", out)
 	}
 }
+
+// An unknown module is refused naming every module there is, Posts and Insight among them.
+func TestAnUnknownModuleIsRefusedNamingEveryModule(t *testing.T) {
+	stub := serveJSON(t, http.StatusOK, `{"modules":[]}`)
+	code, _, errOut := invokeAgainst(t, stub, signedIn(stub), "", "module", "on", "gantt")
+	if code == exitOK {
+		t.Fatal("an unknown module was sent")
+	}
+	for _, name := range []string{"posts", "insight", "service_desk"} {
+		if !strings.Contains(errOut, name) {
+			t.Errorf("the refusal does not name %s: %q", name, errOut)
+		}
+	}
+}

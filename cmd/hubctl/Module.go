@@ -108,7 +108,7 @@ func moduleSwitch(verb string, to openapi.ModuleSwitchSwitch) func(context.Conte
 }
 
 func moduleNames() string {
-	return "workflows, planning, knowledge, whiteboard, service_desk, assets, time, goals, agents"
+	return "workflows, planning, knowledge, posts, whiteboard, service_desk, assets, time, goals, insight, agents"
 }
 
 func moduleTable(list openapi.ModuleList) Table {
