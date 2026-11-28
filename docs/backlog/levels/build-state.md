@@ -55,7 +55,7 @@ Never two full verification runs at once; nothing runs beside `make gate-selftes
 | S0 Inventory and specification | closed (checkpoint green, review fixed) | `3dc702dc9`, `9dd947db1`, `3f5595f74`, `8bc7ddb8c`, `fb32d5a88`, `0fc0a2249`, `bcd9d57dc`; the review's fixes `99f4b5c24` to `e6fe6bc9b` and this row's commit | "Before" captures skipped by the steering session, because the mockups and the e2e walks carry the comparison; `make gate-docs` and `make check` green; three findings F-1 to F-3 |
 | S1 Server: levels and hierarchy | closed (checkpoint green, review fixed) | in the record | Levels, the ladder and the hierarchy on the server: migrations 0451-0458, measured at 10⁶; the record is under [S1](#s1-server-levels-and-hierarchy) below. |
 | S2 Server: views and grouping | closed (checkpoint green, review fixed) | in the record | Views and grouping on the server, cut into P1-P11; the record is under [S2](#s2-server-views-and-grouping) below. |
-| S3 Server: products and options | open | | |
+| S3 Server: products and options | in progress | in the record | Products and options on the server, cut into P1-P11; the record is under [S3](#s3-server-products-and-options) below. |
 | S4 Server: the base | open | | also closes F-2 and F-3 (choice 8): a trash with restore for goals, dashboards, sprints, releases and time records by an additive, rolling-safe migration; their history shown from the audit trail of the object where no versions exist |
 | S5 Design-system foundation | open | | |
 | S6 Family: structure | open | | |
@@ -68,9 +68,9 @@ Never two full verification runs at once; nothing runs beside `make gate-selftes
 | S13 Coherence pass | open | | |
 | S14 Presentation | open | | |
 
-**Next step (S3):** S3, products and options (migration 0460), as build.md §4's S3 row cuts it. Open
-for the owner from S2: choice 170 (SLO-2 end to end for the ancestor grouping, and the proposed
-index), with the choices the S2 record names for the owner or the reviewer.
+**Next step (S3):** P1 of the [S3 record](#s3-server-products-and-options), migration 0460 and its
+test. Open for the owner from S2: choice 170 (SLO-2 end to end for the ancestor grouping, and the
+proposed index), with the choices the S2 record names for the owner or the reviewer.
 
 ## Stage records
 
@@ -737,6 +737,73 @@ purpose: `TestAGroupingByAncestorPagesItsHeads` (the rows answered whole, choice
 at `f9b2e048e` (433 s); `make gate-integration` green on `cedd7ce98` (`test/integration` 429.6 s).
 The checkpoint before the review: `make generate` without diff, `make verify`, `make
 gate-integration` (423.5 s) and `make gate-data` green on `5da720923`.
+
+### S3 Server: products and options
+
+**Commits:** the notes commits
+
+**The cut** (inside out, as S2's; each package runs `make check`, and `make generate` with an empty
+`git status --short` where it touches `api/` or `db/queries/`, `make gate-integration` where it adds
+or changes a query or a migration; the contract of an operation lands with its use case, so the
+parity and contract gates never see an operation without one):
+
+- **P1** migration 0460 (`0460_module_options_backfill.sql`, data §6.1, §6.2; data only, so
+  `db/schema.sql` stays) and `test/integration/module_options_backfill_test.go`: a migrator bound by
+  forced row security; every `module.*` option of application §3.1 `"ON"` with the module's hold
+  where `module.<m>` is stored `true` at `WORKSPACE`, `HUB`, a plan and the installation, a stored
+  `false` writing nothing; `module.agents.approve_every_act` `"AVAILABLE"` at the workspace (also
+  where only a hub stores Agents), a plan and the installation, never at a hub; help articles only
+  where the desk resolves on for the place; *Types and forms* where a structure layer names entry
+  types (`tenant`, hub, collection); the four flags written nowhere and their values kept;
+  `module.insight` copied from `module.goals` at every level; a value already stored kept; a rerun
+  writing nothing; `level.version` raised; the policies gone.
+- **P2** the domain (D-13, D-14): `Insight`, the catalogue of application §3.1 complete with
+  `Needs []OptionRef` and the four flag options (`FlagKey`, kind `FLAG`, their new levels),
+  `Options(Key)`, `module.Needs` (desk → Workflows and *Types and forms*, Posts → none),
+  `Unmet` over options, `Set.RequireOption`, `module.option_not_in_hub`; `Module_test.go`,
+  `Option_test.go` (the resolution table of §3.2 row by row).
+- **P3** the option operations (contract §7.1, §7.2): `Module` gains `INSIGHT`; `ModuleOption`,
+  `ModuleOptionList`, `ModuleOptionSwitch`, `ModuleStandardSet`; `ModuleState.options`, `bundle`,
+  `hubs_using`; `ModulesOn.options_on`; `listModuleOptions`, `setModuleOption` (pinning on a
+  workspace ON ↔ AVAILABLE change), `setModuleStandardSet`, `previewModuleOptionReach`; `SetModule`
+  pinning every option's effective value at a hub it switches on; the sqlc queries
+  `CountHubsUsingModules`, `CountOptionReach` with Testcontainers and cross-tenant tests;
+  `standard_set_test.go`, `collection_options_test.go`; the codes of contract §14 in both locales.
+- **P4** every option attached (application §3.1) to its descriptors and `usecase.Field.Option`
+  inputs, `CreateWorkItem.entry_type` never for a system type's key; the object map gains
+  `timesheet_id` and `view_id`; `ModuleGate_test.go` for every option, the architecture test
+  holding every option to a descriptor or field (except *Sessions*, *Every act approved*).
+- **P5** the moves (application §3.3-§3.5): notes in the base (`descriptor(d, option)`, the Wiki
+  core and options, `ListPages` flat with the Wiki off, `PageReach.Readable` without Knowledge);
+  approvals under Workflows with `TakeStep` and the designer's step approval fail closed
+  (`TakeStep_test.go`); dashboards and digests under `INSIGHT`, the goals widget alone answering
+  `module.off {GOALS}`; Posts without Knowledge (`knowledge/Posts_test.go`); business calendars
+  without the desk; the three exports without a module.
+- **P6** *Every act approved* in admission (§3.6); *Sessions* (§3.7); the findings of application §6
+  on the realtime door (a whiteboard's live document refused `module.off {WHITEBOARD}`) and the
+  alert intake (Assets and *Discovery* at the connector's hub), each test first.
+- **P7** bundles (contract §10): `add_only` (`state: KEPT`), `relevel` (the rank both ways),
+  `adds`, `requires_floor`, `update_waiting`; `ModuleState.bundle` and the *Started from* record
+  from `config_hub_template_use`; `config/Plan_test.go`.
+- **P8** the doors: MCP tools and `hubctl` commands of the four operations; the configuration
+  document's `modules.options` and `collection_options`; `option_lock_doors_test.go`,
+  `option_off_keeps_data_test.go`.
+- **P9** sync: the `setting` record's options and `collection_id` (contract §16); dashboards leave
+  the Goals case of `moduleOf`.
+- **P10** measurements: the duration of 0460 at 10⁶ (one statement over five seconds becomes a
+  walk), `hubs_using`, `option_reach` (≤ 20 statements, 100 ms); `make gate-upgrade` with the
+  option and Insight rows present.
+- **P11** the documents: `security.md` §4 (T-35, T-37); `domain-model.md` §3.11, §5;
+  `configuration.md` §8, §9; `offline-sync.md` §3.1; `known-traps.md`; the use cases' *Today*;
+  the two matrices by `make generate`.
+
+**Done:** nothing yet.
+
+**Not done:** P1-P11.
+
+**Measured:** nothing yet.
+
+**End gates:** none yet.
 
 ## Premises
 
