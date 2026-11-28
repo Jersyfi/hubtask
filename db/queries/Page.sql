@@ -583,3 +583,13 @@ ORDER BY id LIMIT sqlc.arg('max_rows');
 SELECT count(*)::int AS variants FROM page p
 WHERE p.tenant_id = current_tenant_id() AND p.language_source_id IS NOT NULL AND p.deleted_at IS NULL
   AND (sqlc.narg('hub_id')::uuid IS NULL OR p.hub_id = sqlc.narg('hub_id')::uuid);
+
+-- name: CountPageCommentsReach :one
+-- What leaving the Wiki's Comments out hides at the workspace, or at one hub: the comments not
+-- taken back on pages outside the trash, and the threads among them still open.
+SELECT count(*)::int AS comments,
+       count(*) FILTER (WHERE c.parent_id IS NULL AND c.resolved_at IS NULL)::int AS open
+FROM page_comment c
+JOIN page p ON p.tenant_id = c.tenant_id AND p.id = c.page_id AND p.deleted_at IS NULL
+WHERE c.tenant_id = current_tenant_id() AND c.deleted_at IS NULL
+  AND (sqlc.narg('hub_id')::uuid IS NULL OR p.hub_id = sqlc.narg('hub_id')::uuid);

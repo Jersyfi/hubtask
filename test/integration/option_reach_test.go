@@ -1346,3 +1346,81 @@ func TestCountOptionReachCountsOnlyTheCallersOwnLanguageVariants(t *testing.T) {
 		t.Errorf("another workspace, naming A's hub, counts %v, want nothing", got)
 	}
 }
+
+// CountOptionReach for the Wiki's Comments (UC-WRK-50 check 8), with its cross-tenant negative
+// test (gate SG-3): the comments not taken back on pages outside the trash, and the threads still
+// open, at a hub those of its pages; B's never A's.
+func TestCountOptionReachCountsOnlyTheCallersOwnPageComments(t *testing.T) {
+	ctx := context.Background()
+	seedContainerTenants(ctx, t)
+	tenant, author := seedOwnTenant(ctx, t)
+	admin := adminPool(ctx, t)
+
+	hub, _ := hubWithCollection(ctx, t, tenant, author)
+	other, _ := hubWithCollection(ctx, t, tenant, author)
+	foreign, stranger := seedOwnTenant(ctx, t)
+	theirs, _ := hubWithCollection(ctx, t, foreign, stranger)
+	page := func(of, at, by shared.ID, trashed bool) shared.ID {
+		t.Helper()
+		id := freshID(t)
+		var deleted any
+		if trashed {
+			deleted = time.Now()
+		}
+		if _, err := admin.Exec(ctx, `INSERT INTO page (id, tenant_id, hub_id, title, order_key, created_by, created_at,
+			updated_by, updated_at, deleted_at) VALUES ($1, $2, $3, 'P', $6, $4, now(), $4, now(), $5)`,
+			id.String(), of.String(), at.String(), by.String(), deleted, id.String()); err != nil {
+			t.Fatalf("writing a page: %v", err)
+		}
+		return id
+	}
+	comment := func(of, on, by, parent shared.ID, resolved, takenBack bool) shared.ID {
+		t.Helper()
+		id := freshID(t)
+		var under, done, gone any
+		if !parent.IsZero() {
+			under = parent.String()
+		}
+		if resolved {
+			done = time.Now()
+		}
+		if takenBack {
+			gone = time.Now()
+		}
+		if _, err := admin.Exec(ctx, `INSERT INTO page_comment (id, tenant_id, page_id, parent_id, author_id, body,
+			created_at, resolved_at, deleted_at) VALUES ($1, $2, $3, $4, $5, 'c', now(), $6, $7)`,
+			id.String(), of.String(), on.String(), under, by.String(), done, gone); err != nil {
+			t.Fatalf("writing a comment: %v", err)
+		}
+		return id
+	}
+	live := page(tenant, hub, author, false)
+	thread := comment(tenant, live, author, "", false, false)
+	comment(tenant, live, author, thread, false, false)
+	comment(tenant, live, author, "", true, false)
+	comment(tenant, live, author, "", false, true)
+	comment(tenant, page(tenant, hub, author, true), author, "", false, false)
+	comment(tenant, page(tenant, other, author, false), author, "", false, false)
+	comment(foreign, page(foreign, theirs, stranger, false), stranger, "", false, false)
+
+	count := func(tenant, hub shared.ID) map[string]int {
+		var counts map[string]int
+		if err := read(ctx, t, tenant, func(ctx context.Context) error {
+			var err error
+			counts, err = postgres.OptionReachRepository{}.CountOptionReach(ctx, module.PageComments, hub, "")
+			return err
+		}); err != nil {
+			t.Fatalf("counting what page comments hold: %v", err)
+		}
+		return counts
+	}
+	if got, want := count(tenant, ""), map[string]int{"comments": 4, "open": 2}; !maps.Equal(got, want) {
+		t.Errorf("the workspace counts %v, want %v", got, want)
+	}
+	if got, want := count(tenant, hub), map[string]int{"comments": 3, "open": 1}; !maps.Equal(got, want) {
+		t.Errorf("the hub counts %v, want %v", got, want)
+	}
+	if got, want := count(foreign, hub), map[string]int{"comments": 0, "open": 0}; !maps.Equal(got, want) {
+		t.Errorf("another workspace, naming A's hub, counts %v, want nothing", got)
+	}
+}

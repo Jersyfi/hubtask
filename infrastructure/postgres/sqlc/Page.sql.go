@@ -115,6 +115,29 @@ func (q *Queries) CountPageArticleView(ctx context.Context, arg CountPageArticle
 	return result.RowsAffected(), nil
 }
 
+const countPageCommentsReach = `-- name: CountPageCommentsReach :one
+SELECT count(*)::int AS comments,
+       count(*) FILTER (WHERE c.parent_id IS NULL AND c.resolved_at IS NULL)::int AS open
+FROM page_comment c
+JOIN page p ON p.tenant_id = c.tenant_id AND p.id = c.page_id AND p.deleted_at IS NULL
+WHERE c.tenant_id = current_tenant_id() AND c.deleted_at IS NULL
+  AND ($1::uuid IS NULL OR p.hub_id = $1::uuid)
+`
+
+type CountPageCommentsReachRow struct {
+	Comments int32
+	Open     int32
+}
+
+// What leaving the Wiki's Comments out hides at the workspace, or at one hub: the comments not
+// taken back on pages outside the trash, and the threads among them still open.
+func (q *Queries) CountPageCommentsReach(ctx context.Context, hubID pgtype.UUID) (CountPageCommentsReachRow, error) {
+	row := q.db.QueryRow(ctx, countPageCommentsReach, hubID)
+	var i CountPageCommentsReachRow
+	err := row.Scan(&i.Comments, &i.Open)
+	return i, err
+}
+
 const countPageMedia = `-- name: CountPageMedia :one
 SELECT count(*)::int FROM page_media
 WHERE tenant_id = current_tenant_id() AND page_id = $1
