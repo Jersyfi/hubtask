@@ -68,16 +68,9 @@ Never two full verification runs at once; nothing runs beside `make gate-selftes
 | S13 Coherence pass | open | | |
 | S14 Presentation | open | | |
 
-**Next step (S2):** P11, the doors: the query's `level`, `parent`, `parent.any:` and
-`ancestor.<key>`, the groupings of P4 with `groups_cursor` and the group heads, `with_ancestors`,
-`rollup` and `expand: [progress, part_of]` (P5), `dropItemOnGroup` (P6) and `addColumns`/`removeColumns`
-(P7) through REST and MCP against the database, in `test/integration/levels_doors_test.go` beside
-`TestLevelsAnswerTheSameThroughEveryDoor`, which wires no query use case yet; then the S2 checkpoint
-(the end of a server stage in "Which local checks run where": `make check`, `make generate` without
-diff, `make verify`, `make gate-integration`, `make gate-data`; and the independent review). Open from P9 (the S2 row, *Not done*), to be read before P11: the
-server's share of a paged grouping end to end - `group_by_ancestor` 294-297 ms P95 and the wide hub
-404-506 ms against statements of 29-139 ms - call by call from `views-1000000.json`
-(`paths[].statements`).
+**Next step (S2):** the S2 checkpoint, the end of a server stage in "Which local checks run where":
+`make check`, `make generate` without diff, `make verify`, `make gate-integration`, `make
+gate-data`, then the independent review; each finding fixed or answered in its own commit.
 
 ## Stage records
 
@@ -277,7 +270,7 @@ test's OData and configuration-document legs against the database (unit tests pr
 `36ea96dd0`, `d20c708f9`, `762512a3f`, `7354360ff`, `ae39ff013`, `bdbb569a7`, `547cf4a5f`,
 `623fb19d0`, `58c9530f0`, `d67c22642`, `4bde15aab`, `9f9e41db7`, `53709b7ba`, `01ab68369`,
 `20b7e88f0`, `46038d336`, `7e421dc3f`, `c0d8b9bff`, `2d3e4ebef`, `d07477509`, `bf3dde96f`,
-`0704a8857`, `a9b2445e8`, `8d0b309c8`, `116d7123b`, `62a650f9c` and the notes commits
+`0704a8857`, `a9b2445e8`, `8d0b309c8`, `116d7123b`, `62a650f9c`, `8cf679f6c`, `6747963e6`, `c345c162c`, `2e15f3101`, `bc898ef9d`, `0e02333a8` and the notes commits
 
 **The cut** (inside out; each package runs `make check`, and `make generate` with an empty `git
 status --short` where it touches `api/` or `db/queries/`, `make gate-integration` where it adds or
@@ -330,7 +323,7 @@ and contract gates never see an operation without one):
 - **P10** the documents: `api-guidelines.md` §3, §3.1; `domain-model.md` §3.5a, §5;
   `observability-reliability.md` §13.2; the use cases' *Today* - done.
 - **P11** the doors: the query's `level` and grouping through REST and MCP against the database
-  (`levels_doors_test.go` wires no query use case yet), built when P4 to P10 leave room.
+  (`levels_doors_test.go` wires no query use case yet), built when P4 to P10 leave room - done.
 
 **Done:** P1, P2, P3 (choices 109-112, premises 45-46): `view.FieldLevel` in the catalogue (and so
 in `query_fields`) and `level:` in `QueryKeys` and the reader keys; `view.LevelRef`, `Asked.Levels`,
@@ -526,13 +519,29 @@ UC-PLN-06/2 and UC-GOL-03/11 (`62a650f9c`), each now naming only the web app's h
 UC-WRK-49 checks 1 and 2, the doors against the database; no `state:` moved, as each check still
 needs its screen. No test changed.
 
-**Not done:** P3's and P4's REST and MCP leg (P11); P4's two open points, moved to P9: data §8.3's
+Then, P11 done: the query's `level`, `parent`, `parent.any:` and `ancestor.<key>`, the groupings by
+parent and by ancestor with their heads and `groups_cursor`, `with_ancestors`, `rollup`, `expand:
+[progress, part_of]`, `dropItemOnGroup`, `addColumns` and `removeColumns` answer alike through REST
+and MCP against the database (`levelsQueryCatalogueFor`, `overBothDoors`, `queryShape` in
+`test/integration/levels_doors_test.go`; `bc898ef9d`, `0e02333a8`); tests
+`TestTheLevelsQueryAnswersTheSameThroughRESTAndMCP` (a reader without the parent's collection:
+nothing through `parent.any:`, `UNAVAILABLE` without the parent's id or title, `part_of` `available:
+false`; another workspace `query.scope_not_found` through both),
+`TestTheGroupsPageAlikeThroughRESTAndMCP` (201 parents in a workspace of their own),
+`TestADropOnAGroupAnswersTheSameThroughRESTAndMCP` (a reader of another collection refused alike),
+`TestColumnsAnswerTheSameThroughRESTAndMCP` (another workspace 404 through both). No defect found;
+no test changed on purpose. The server's share of a paged grouping (choice 169): `HubsOf` names each
+place once (`8cf679f6c`), the readable collections in pages of 1 000 (`6747963e6`), the heads read
+each collection once (`c345c162c`); tests `TestABatchAsksAboutEachPlaceOnce`,
+`TestTheReadableCollectionsAreReadInTheFewestPages`, `TestTheHeadsReadEachCollectionOnce`.
+
+**Not done:** P4's two open points, moved to P9: data §8.3's
 two phases for `ancestor.<key>` are built (choice 165); the heads of another collection after the
 scope's own (choice 120) stay in `(collection_id, order_key, id)` order, as P9 did not need them;
 from P9: the ancestor grouping end to end at 10⁶ (310 ms P95 with eight callers against its
 statement's 150; nothing in its call repeats, choice 169), *Without <level>* on an ancestor
 grouping's last page at 10⁶, `list_level` at a 400 000 collection (choice 168), the 10⁷ run (choice
-163); P11 (the next step).
+163).
 
 **Notes for the review:** `AddLabel` and `RemoveLabel` take no `expected_version`, so a drop's
 `If-Match` does not reach the label pair (choice 145); for the review, not built now.
@@ -699,6 +708,13 @@ two runs before it failed on the plan tests' seed and on a too broad `BitmapAnd`
 that commit); `make check` green on the exact tree of each of `7e421dc3f`, `c0d8b9bff`, `2d3e4ebef`,
 `d07477509`, `bf3dde96f`, `0704a8857`; `make generate` left `git status --short` empty beyond the
 change in `c0d8b9bff`.
+
+**End gates** after P11: `make check` green on the exact tree of each of `8cf679f6c`, `6747963e6`,
+`c345c162c`, `2e15f3101`, `bc898ef9d` and `0e02333a8`; the three Part A tests failing first; no
+`api/` or `db/queries/` change, so `make generate` did not run; `make gate-integration` FAIL on
+`bc898ef9d` on `TestIDsAfterWalksOnlyTheCallersEntries` alone (the paging test's 402 entries in
+tenant B), then green on `0e02333a8` (`test/integration` 429.7 s); `TestViewsAtScale` at 5·10⁴
+before (`93d635871`) and after (`c345c162c`), and once at 10⁶ after.
 
 ## Premises
 
