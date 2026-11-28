@@ -566,7 +566,7 @@ func countPromisesReach(ctx context.Context, t *testing.T, tenant, hub shared.ID
 // CountOptionReach for the service desk's Promises (UC-WRK-50 check 8), with its cross-tenant
 // negative test (gate SG-3): at the workspace every SLA policy and every entry outside the trash
 // with a goal armed, counted once; at a hub its own policies and the entries in its collections;
-// B's never, and B, naming A's hub, counts nothing.
+// another workspace's never, and it, naming A's hub, counts nothing.
 func TestCountOptionReachCountsOnlyTheCallersOwnPromises(t *testing.T) {
 	ctx := context.Background()
 	seedContainerTenants(ctx, t)
@@ -588,9 +588,12 @@ func TestCountOptionReachCountsOnlyTheCallersOwnPromises(t *testing.T) {
 	if _, err := admin.Exec(ctx, `UPDATE work_item SET deleted_at = now() WHERE id = $1`, trashed.String()); err != nil {
 		t.Fatal(err)
 	}
-	foreignHub, foreignList := hubWithCollection(ctx, t, tenantB, authorB)
-	slaPolicyIn(ctx, t, admin, tenantB, foreignHub)
-	slaGoalOn(ctx, t, admin, tenantB, typedEntryIn(ctx, t, tenantB, authorB, foreignList, ""), "RESOLUTION")
+	// A workspace of its own: the shared tenant B must hold no SLA policy
+	// (TestServiceDeskBlocksStayInTheirWorkspace).
+	foreign, foreignAuthor := seedOwnTenant(ctx, t)
+	foreignHub, foreignList := hubWithCollection(ctx, t, foreign, foreignAuthor)
+	slaPolicyIn(ctx, t, admin, foreign, foreignHub)
+	slaGoalOn(ctx, t, admin, foreign, typedEntryIn(ctx, t, foreign, foreignAuthor, foreignList, ""), "RESOLUTION")
 
 	if got, want := countPromisesReach(ctx, t, tenant, ""), map[string]int{"policies": 3, "entries": 2}; !maps.Equal(got, want) {
 		t.Errorf("the workspace counts %v, want %v", got, want)
@@ -598,8 +601,8 @@ func TestCountOptionReachCountsOnlyTheCallersOwnPromises(t *testing.T) {
 	if got, want := countPromisesReach(ctx, t, tenant, first), map[string]int{"policies": 1, "entries": 1}; !maps.Equal(got, want) {
 		t.Errorf("the hub counts %v, want %v", got, want)
 	}
-	if got, want := countPromisesReach(ctx, t, tenantB, first), map[string]int{"policies": 0, "entries": 0}; !maps.Equal(got, want) {
-		t.Errorf("B, naming A's hub, counts %v, want nothing", got)
+	if got, want := countPromisesReach(ctx, t, foreign, first), map[string]int{"policies": 0, "entries": 0}; !maps.Equal(got, want) {
+		t.Errorf("another workspace, naming A's hub, counts %v, want nothing", got)
 	}
 }
 
