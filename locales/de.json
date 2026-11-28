@@ -1728,6 +1728,7 @@
   "buckets.color_token_unknown": "Wähle eine der zehn Farben.",
   "buckets.wip_limit_invalid": "{value} ist kein Limit für Einträge in Arbeit. Verwende eine Zahl über null oder gar keine.",
   "buckets.identity_incomplete": "Diese Installation ist falsch eingerichtet und konnte die Spalte nicht anlegen.",
+  "board.drop_not_writable": "Eine Karte lässt sich nicht in {group, select, OVERDUE {Überfällig} LATER {Später} UNAVAILABLE {Nicht verfügbar} other {diese Gruppe}} legen.",
   "board.column_required": "Wähle eine Spalte.",
   "board.column_without_status": "Diese Spalte zeigt noch keinen Status.",
   "board.no_columns": "Diese Liste hat keine Spalten.",

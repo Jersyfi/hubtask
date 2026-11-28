@@ -928,6 +928,7 @@
   "buckets.color_token_unknown": "Choose one of the ten colours.",
   "buckets.wip_limit_invalid": "{value} is not a work in progress limit. Use a number above zero, or none at all.",
   "buckets.identity_incomplete": "This installation is misconfigured and could not create that bucket.",
+  "board.drop_not_writable": "A card cannot be placed in {group, select, OVERDUE {Overdue} LATER {Later} UNAVAILABLE {Not available} other {this group}}.",
   "board.column_required": "Choose a column.",
   "board.column_without_status": "This column shows no status yet.",
   "board.no_columns": "This list has no columns.",
