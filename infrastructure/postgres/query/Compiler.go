@@ -279,11 +279,15 @@ func PagedGroups(search repository.ItemSearch, after shared.ID, probe int) (Stat
 	b.write(`) SELECT `, groupedColumns, `, group_position, group_key FROM (SELECT `, itemColumns)
 	b.sortAliases(search.Spec.Sort)
 	b.write(`, c.pos AS group_position, c.g::text AS group_key FROM (SELECT x.id, k.pos, k.g FROM k `,
-		`CROSS JOIN LATERAL (SELECT wi.id FROM work_item wi WHERE `)
+		`CROSS JOIN LATERAL (SELECT wi.id FROM `)
 	if byAncestor {
-		// The rows' own statement holds the predicates, beside the path range they read by.
-		b.write(`wi.tenant_id = current_tenant_id()`)
+		// The rows' own statement holds the predicates, beside the path range they read by, and
+		// answers them whole, so the page orders the rows it read instead of reading each by key.
+		b.write(`(`)
+		b.ancestorRows(search, ref, readable, `k`, `wi.*`)
+		b.write(`) wi WHERE true`)
 	} else {
+		b.write(`work_item wi WHERE `)
 		b.predicates(search)
 	}
 	switch {
@@ -291,9 +295,6 @@ func PagedGroups(search repository.ItemSearch, after shared.ID, probe int) (Stat
 		b.write(` AND wi.id IN (SELECT il.item_id FROM item_label il WHERE il.tenant_id = current_tenant_id() `,
 			`AND il.label_id = k.g)`)
 	case byAncestor:
-		b.write(` AND wi.id IN (`)
-		b.ancestorRows(search, ref, readable, `k`)
-		b.write(`)`)
 	case across:
 		b.write(` AND (wi.parent_id = k.g OR (wi.parent_id IS NULL AND wi.part_of_id = k.g))`)
 	default:

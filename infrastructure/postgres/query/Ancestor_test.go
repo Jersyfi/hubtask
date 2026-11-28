@@ -113,12 +113,14 @@ func TestAGroupingByAncestorPagesItsHeads(t *testing.T) {
 		// parts whose parent lies in that subtree. Each read is fenced (OFFSET 0), so that the
 		// filter's collection is no second index ANDed to the range; the entries between head and
 		// row are asked only where the subtree holds another entry on the level.
-		`SELECT wi.id FROM (SELECT s.* FROM work_item s WHERE s.tenant_id = current_tenant_id() AND s.path ~>=~ k.p AND s.path ~<~ k.e AND s.id <> k.g OFFSET 0) wi WHERE `,
+		// The rows come whole from their own statement and are ordered there, not read again by
+		// their key (choice 170).
+		`CROSS JOIN LATERAL (SELECT wi.id FROM (SELECT wi.* FROM (SELECT s.* FROM work_item s WHERE s.tenant_id = current_tenant_id() AND s.path ~>=~ k.p AND s.path ~<~ k.e AND s.id <> k.g OFFSET 0) wi WHERE `,
 		` AND (NOT EXISTS (SELECT 1 FROM work_item n WHERE n.tenant_id = current_tenant_id() AND n.path ~>=~ k.p AND n.path ~<~ k.e AND n.id <> k.g AND n.type = $`,
 		` OR NOT EXISTS (SELECT 1 FROM unnest(work_item_path_ids(substr(wi.path, length(k.p)))) AS pa(id) JOIN work_item a ON `,
-		` UNION ALL SELECT wi.id FROM (SELECT d.id FROM work_item d WHERE d.tenant_id = current_tenant_id() AND d.path ~>=~ k.p AND d.path ~<~ k.e AND d.collection_id = ANY($`,
+		` UNION ALL SELECT wi.* FROM (SELECT d.id FROM work_item d WHERE d.tenant_id = current_tenant_id() AND d.path ~>=~ k.p AND d.path ~<~ k.e AND d.collection_id = ANY($`,
 		`::uuid[]) OFFSET 0) d CROSS JOIN LATERAL (SELECT s.* FROM work_item s WHERE s.tenant_id = current_tenant_id() AND s.part_of_id = d.id AND s.parent_id IS NULL OFFSET 0) wi WHERE `,
-		`LIMIT 1) END) = k.g) ORDER BY `,
+		`LIMIT 1) END) = k.g) wi WHERE true ORDER BY `,
 		`::bigint, NULL::uuid FROM (SELECT wi.id FROM work_item wi WHERE `,
 		` AND (wi.parent_id IS NULL AND wi.part_of_id IS NOT NULL AND NOT EXISTS (SELECT 1 FROM work_item p WHERE`,
 		` AND (NOT EXISTS (SELECT 1 FROM unnest(work_item_path_ids(wi.path)) AS pa(id) JOIN work_item a ON`,
@@ -128,6 +130,9 @@ func TestAGroupingByAncestorPagesItsHeads(t *testing.T) {
 		if !strings.Contains(statement.SQL, want) {
 			t.Errorf("compiled to\n  %s\nand should contain\n  %s", statement.SQL, want)
 		}
+	}
+	if strings.Contains(statement.SQL, "wi.id IN (SELECT wi.id FROM (SELECT s.*") {
+		t.Errorf("a group's rows are matched back to work_item by id:\n  %s", statement.SQL)
 	}
 	if strings.Contains(statement.SQL, "epic") || !boundIDs(statement, readable) {
 		t.Errorf("the key or the collections are not bound apart from the text: %v", statement.Args)

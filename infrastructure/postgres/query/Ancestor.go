@@ -138,7 +138,7 @@ func (b *builder) ancestorHeads(search repository.ItemSearch, ref view.LevelRef,
 		b.write(` FROM work_item wi WHERE `)
 		b.predicates(search)
 		b.write(` AND `, partHop, `)) h WHERE EXISTS (`)
-		b.ancestorRows(search, ref, readable, `h`)
+		b.ancestorRows(search, ref, readable, `h`, `wi.id`)
 		b.write(`)`)
 	}
 	if !after.IsZero() {
@@ -184,13 +184,15 @@ func (b *builder) headRegion(anchor repository.Anchor) {
 // Each read is fenced by OFFSET 0 and the filter applied above it: unfenced, the planner ANDed the
 // filter's collection index to the path range and read every entry of the collection per group.
 // The entries between head and row are asked only where the subtree holds another entry on the
-// level, a question of the head alone and so asked once a group.
-func (b *builder) ancestorRows(search repository.ItemSearch, ref view.LevelRef, readable []shared.ID, at string) {
+// level, a question of the head alone and so asked once a group. columns is what each branch
+// answers: the id for a head's EXISTS, the whole row (wi.*) for a group's page, which then
+// orders the rows it read instead of reading each again by its key.
+func (b *builder) ancestorRows(search repository.ItemSearch, ref view.LevelRef, readable []shared.ID, at, columns string) {
 	subtree := func(alias string) {
 		b.write(alias, `.tenant_id = current_tenant_id() AND `, alias, `.path ~>=~ `, at, `.p AND `, alias,
 			`.path ~<~ `, at, `.e`)
 	}
-	b.write(`SELECT wi.id FROM (SELECT s.* FROM work_item s WHERE `)
+	b.write(`SELECT `, columns, ` FROM (SELECT s.* FROM work_item s WHERE `)
 	subtree(`s`)
 	b.write(` AND s.id <> `, at, `.g OFFSET 0) wi WHERE `)
 	b.predicates(search)
@@ -201,7 +203,7 @@ func (b *builder) ancestorRows(search repository.ItemSearch, ref view.LevelRef, 
 	b.write(`) OR NOT EXISTS (SELECT 1 FROM unnest(work_item_path_ids(substr(wi.path, length(`, at, `.p)))) AS pa(id) `,
 		`JOIN work_item a ON a.tenant_id = current_tenant_id() AND a.id = pa.id WHERE a.id <> wi.id AND `)
 	b.ancestorLevel(ref)
-	b.write(`)) UNION ALL SELECT wi.id FROM (SELECT d.id FROM work_item d WHERE `)
+	b.write(`)) UNION ALL SELECT `, columns, ` FROM (SELECT d.id FROM work_item d WHERE `)
 	subtree(`d`)
 	b.write(` AND d.collection_id = ANY(`)
 	b.param(identifiers(readable))
