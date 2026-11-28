@@ -109,17 +109,30 @@ func Aggregate(
 // ordersRows reports whether a summary's grouping shows its rows in an order of its own rather
 // than by its key as text.
 func ordersRows(aggregation view.Aggregation) bool {
-	return aggregation.GroupBy.Name == view.FieldDueBucket
+	switch aggregation.GroupBy.Name {
+	case view.FieldDueBucket, view.FieldLevel:
+		return true
+	}
+	return false
 }
 
 // rowRank writes the rank of a row of an ordered summary by its key s.g: the due buckets in the
-// enum's order.
+// enum's order, the levels in the ladder's rank as the use case answered them.
 func (b *builder) rowRank(aggregation view.Aggregation) {
 	switch aggregation.GroupBy.Name {
 	case view.FieldDueBucket:
 		b.write(`array_position(`)
 		b.param(view.DueBuckets())
 		b.write(`::text[], s.g)`)
+	case view.FieldLevel:
+		keys := make([]string, 0, len(aggregation.Levels))
+		for _, level := range aggregation.Levels {
+			keys = append(keys, level.Key)
+		}
+		// A key the ladder no longer names sorts after the ladder's, by its text.
+		b.write(`array_position(`)
+		b.param(keys)
+		b.write(`::text[], s.g) ASC NULLS LAST, s.g`)
 	default:
 		b.fail(errFieldNotCompilable(aggregation.GroupBy))
 	}

@@ -14,6 +14,7 @@ import (
 	repository "github.com/Jersyfi/hubtask/core/application/repository/work"
 	"github.com/Jersyfi/hubtask/core/domain/model/shared"
 	"github.com/Jersyfi/hubtask/core/domain/model/view"
+	domain "github.com/Jersyfi/hubtask/core/domain/model/work"
 )
 
 // summaryKeys is a summary's row keys in the order the statement answers them; none is "".
@@ -62,6 +63,40 @@ func TestASummaryByDueBucketComesInTheBucketsOrder(t *testing.T) {
 		return a
 	})
 	if want := []string{view.DueOverdue, "TODAY", "LATER", view.DueNone}; !slices.Equal(keys, want) {
+		t.Errorf("the rows %v, want %v", keys, want)
+	}
+}
+
+// A summary by level answers its rows in the ladder's rank - task, work package, activity - not
+// as text.
+func TestASummaryByLevelComesInTheLaddersRank(t *testing.T) {
+	ctx := context.Background()
+	home := collectionFor(ctx, t, tenantB, authorB)
+	taskID, packageID, activityID := freshID(t), freshID(t), freshID(t)
+	task := taskIn(tenantB, authorB, home, taskID, freshName(t), "a0")
+	pack := taskIn(tenantB, authorB, home, packageID, freshName(t), "a0")
+	pack.Type, pack.ParentID, pack.Path, pack.Depth = domain.ItemWorkPackage, taskID, task.ChildPath(packageID), 2
+	activity := taskIn(tenantB, authorB, home, activityID, freshName(t), "a0")
+	activity.Type, activity.ParentID, activity.Path, activity.Depth = domain.ItemActivity, packageID, pack.ChildPath(activityID), 3
+	if err := write(ctx, t, tenantB, func(ctx context.Context) error {
+		for _, item := range []domain.WorkItem{task, pack, activity} {
+			if _, err := itemRepo().Insert(ctx, item); err != nil {
+				return err
+			}
+		}
+		return nil
+	}); err != nil {
+		t.Fatalf("seeding: %v", err)
+	}
+	ladder := make([]view.LevelRef, 0, 3)
+	for _, level := range domain.SystemLevels() {
+		ladder = append(ladder, view.LevelRefOf(level))
+	}
+	keys := summaryKeys(ctx, t, tenantB, home, "level", func(a view.Aggregation) view.Aggregation {
+		a.Levels = ladder
+		return a
+	})
+	if want := []string{"task", "work_package", "activity"}; !slices.Equal(keys, want) {
 		t.Errorf("the rows %v, want %v", keys, want)
 	}
 }

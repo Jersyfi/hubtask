@@ -484,3 +484,26 @@ func TestASummaryByDueBucketOrdersItsRowsByTheBuckets(t *testing.T) {
 		t.Errorf("the buckets are not bound in their order: %v", statement.Args)
 	}
 }
+
+// A summary by level answers its rows in the ladder's rank, the levels' keys bound in the order
+// the use case answered them.
+func TestASummaryByLevelOrdersItsRowsByTheLadder(t *testing.T) {
+	aggregation := aggregationOf(t, map[string]any{"function": "COUNT", "group_by": "level"}, nil)
+	aggregation.Levels = levelRefs
+	statement, err := Aggregate(searchOf(t, nil, view.Spec{}), aggregation, "UTC", 5001)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := `) s(g, p, n, v) ORDER BY array_position($`; !strings.Contains(statement.SQL, want) {
+		t.Errorf("want %s in\n%s", want, statement.SQL)
+	}
+	found := false
+	for _, arg := range statement.Args {
+		if keys, ok := arg.([]string); ok && slices.Equal(keys, []string{"task", "story", "work_package"}) {
+			found = true
+		}
+	}
+	if !found {
+		t.Errorf("the levels are not bound in their rank: %v", statement.Args)
+	}
+}
