@@ -68,24 +68,23 @@ Never two full verification runs at once; nothing runs beside `make gate-selftes
 | S13 Coherence pass | open | | |
 | S14 Presentation | open | | |
 
-**Next step (S3):** P4's last row of the [S3 record](#s3-server-products-and-options), Goals'
-*Public roadmaps* (`goals.public_roadmaps`, a flag, ○, needing Portfolios): its own definition
-`goal.PublicRoadmapsDefinition` becomes `setting.PublicFlag` (choice 215), so a hub only narrows
-it; the option `{Goals, "public_roadmaps", FlagKey: "goals.public_roadmaps", Needs: Portfolios}`
-gates `ReadPortfolioPublicLink`, `CreatePortfolioPublicLink` and `DeletePortfolioPublicLink`
-(judged at the workspace), while `ReadPublicRoadmapsPolicy` and `SetPublicRoadmapsPolicy` carry no
-`Option`, being the flag's own reading and writing (choice 213); the public read asks Portfolios
-allowed at the workspace beside the flag (premise 83), failing first; the contract's sentences,
-its row in `optionRows` (failing first), and its reach statement (the portfolios' public links)
-with its cross-tenant test, failing first - as *Public forms* did in `d0236cf32` and `d2ae79187`.
-With it, the table test of the whole catalogue and 0460's option list held to it (choice 172),
-and P4 is done. Then the proposals of choices 211 and 225, test first, and a portfolio's budget
-through the gate (choice 232). The Wiki's options and Approvals move with P5; *Sessions* and
-*Every act approved* with P6. An option marked *collection* joins without its mark until P8
-(choice 195), and the gate's rule for such an option on an operation above a collection waits for
-the owner (choice 196). `ModuleState.bundle` goes with P7. Open for the owner from S2: choice 170,
-with the choices the S2 record names for the owner or the reviewer; from S3, choices 196, 211, 213
-(built, open to overrule), 225 and 230.
+**Next step (S3):** P5's next row of the [S3 record](#s3-server-products-and-options): first
+premise 86 closed test first - `Space.inLanguageOf` answers the source page where its hub leaves
+*Translations* out (the port `OptionsInUse`, as choice 238 does) - then the Knowledge split of
+application §3.3 (`descriptor(d, option)`, an empty option meaning base; `ListPages` flat with the
+Wiki off; `PageReach.Readable` without Knowledge), followed by the Wiki's options one row at a time
+as P4's rows were (*Comments*, *Drafts and verification* and *Sharing outside* as flags built on
+choice 234's pattern, *Help articles* needing `SERVICE_DESK`), each with its operations through the
+gate, the contract's sentences, its name in both locales, its row in `optionRows` and in
+`catalogueRows` (dropping its `joins`), and its reach statement with its cross-tenant test, failing
+first; then Approvals under Workflows with `TakeStep` failing closed. The roadmap's bars through
+`Steward.Schedules` (choice 241) wait for the Planning rows' owner reading. *Sessions* and *Every
+act approved* move with P6. An option marked *collection* joins without its mark until P8 (choice
+195), and the gate's rule for such an option on an operation above a collection waits for the
+owner (choice 196). `ModuleState.bundle` goes with P7. Open for the owner from S2: choice 170,
+with the choices the S2 record names for the owner or the reviewer; from S3, choices 196, 211
+(built, open to overrule), 213 (built, open to overrule), 225 (built, open to overrule, with
+choice 239's question) and 230.
 
 ## Stage records
 
@@ -762,9 +761,9 @@ gate-integration` (423.5 s) and `make gate-data` green on `5da720923`.
 `af1bcf233`, `13e1129bd`, `29f37bc54`, `68729df4f`, `f4d380a37`, `d0236cf32`, `d2ae79187`,
 `c91e10ed8`, `88b04e65e`, `c7a878664`, `0d78f59a2`, `c5f7f834a`, `ad5682c88`, `0a6a7603a`,
 `2514cf4fd`, `ca3fee4b0`, `daef7a8ea`, `29d4da2ab`, `2fc3581d5`, `46612c1d3`, `30dfd5a4c`,
-`b7313c975`, `d81f8d8fb`, `bc801968f`, `f4a0cdf84`, `7eef707e6`; the notes commits `75ca0fed0`,
-`a6f3d16be`, `61f6eb0de`, `f337cc5e1`, `f684a843d` and
-this record's
+`b7313c975`, `d81f8d8fb`, `bc801968f`, `f4a0cdf84`, `7eef707e6`, `5fcc5f452`, `5029af1f2`,
+`28c6fcf8d`, `45d029a2d`, `4553e0a95`, `f2a674875`, `0fe80395c`, `85e100ef7`; the notes commits
+`75ca0fed0`, `a6f3d16be`, `61f6eb0de`, `f337cc5e1`, `f684a843d` and this record's
 
 **The cut** (inside out, as S2's; each package runs `make check`, and `make generate` with an empty
 `git status --short` where it touches `api/` or `db/queries/`, `make gate-integration` where it adds
@@ -905,18 +904,38 @@ operations; `CountCapacityReach`) and *Rates and budgets* (the nine rate and bud
 `ExportTimeRecords.costs`; `CountRatesBudgetsReach`); Goals' *Portfolios and roadmap* (the eight
 portfolio operations, judged at the workspace; `CountPortfoliosReach`).
 
+Then (choices 234-241, premises 84-86) P4's last row and its open items, and P5's first row:
+Goals' *Public roadmaps* - `goal.PublicRoadmapsDefinition` is `setting.PublicFlag`, the option
+`{Goals, "public_roadmaps", FlagKey, Needs: Portfolios}` gates the three portfolio public-link
+operations at the workspace, the policy's read and write carry no `Option`, the public read asks
+Portfolios at the workspace (`TestARoadmapsPublicLinkOpensItReadOnlyWhileTheWorkspaceAllowsIt`,
+failing first), the contract's sentences, its row in `optionRows` (failing first), a hub's settings
+page drawing the flag (`catalogue.test.ts`, failing first) and `CountPublicRoadmapsReach` with its
+cross-tenant test (failing first); the catalogue held to application §3.1
+(`TestTheCatalogueIsTheSpecificationsTable`) and 0460's list to it
+(`TestTheBackfillsOptionsAreTheCatalogues`), so P4 is done. Then choice 211's proposal (the
+satisfaction question by mail and its link asking Satisfaction at the entry's hub,
+`TestTheQuestionByMailAndItsLinkAskSatisfactionAtTheEntrysHub`, failing first), choice 225's
+(Discovery's scheduled pull and pushed inventory asking the option at the connector's hub,
+`TestAScheduledPullAndAPushedInventoryAskDiscoveryAtTheConnectorsHub`, failing first) and choice
+232's open item (a portfolio's budget through the module gate, `portfolioBudgets` in the
+composition root, `TestAPortfoliosBudgetIsReadThroughTheModuleGate`, failing first). P5's first
+row: the Wiki's *Translations* (the three language-variant operations at the page's hub; its name
+in both locales, its row in `optionRows`, failing first; `CountTranslationsReach` with its
+cross-tenant test, failing first).
+
 **Not done:** P2's catalogue rows of application §3.1 (with P4, choice 172), Posts' need (P5,
 choice 177); of P3 `ModuleState.bundle` (P7), `collection_options_test.go` and the *collection*
 marks (with P8's section, choice 195), the preview's hubs and collections reached (S9, choice 190)
 and each option's own statement in `CountOptionReach` (with its row, P4); the plans of
 `CountHubsUsingModules`, `CountOwnLevelReach` and `CountTypesFormsReach` read as `hubtask_app`
-(P10); of P4 Goals' *Public roadmaps* and the table test of the whole catalogue with 0460's list
-(choice 172); Discovery's scheduled pull and pushed inventory (choice 225); the hub level of
-`knowledge.public_links` and `goals.public_roadmaps` (with their rows, choice 215); the
-satisfaction question by mail and its link (choice 211); a portfolio's budget through the bare
-`Steward.Budgets` and the public roadmap's read without Portfolios (choices 232, 233); a handed-in
-week once Timesheets leaves use (choice 230); the replica's and the search's reads of Assets' and
-Time's records (premise 80, with P9); P5-P11.
+(P10); the hub level of `knowledge.public_links` (with its row, choice 215); a handed-in week
+once Timesheets leaves use (choice 230); the roadmap's bars through the bare `Steward.Schedules`
+(choice 241); the portal's article read in a reader's language without Translations (premise
+86); the replica's and the search's reads of Assets' and
+Time's records (premise 80, with P9); of P5 the Knowledge split (application §3.3), the Wiki's
+options *Comments*, *Drafts and verification*, *Sharing outside* and *Help articles*, Approvals
+under Workflows and the other moves; P6-P11.
 
 **Measured:** nothing yet.
 
@@ -974,6 +993,14 @@ generate` on each reach commit; `TestEveryOptionGatesTheOperationsOfItsRow` red 
 before its operations carried the option; each new `CountOptionReach` test red without its
 statement, green alone with it; `make gate-integration` green on `7eef707e6` (`test/integration`
 435.9 s). Not run: `make verify`, `make gate-data`, the client and e2e suites beyond `make check`.
+After P4's last row, the proposals of choices 211 and 225, choice 232 and P5's *Translations*:
+`make check` green on the exact tree of each of `5fcc5f452`, `5029af1f2`, `28c6fcf8d`,
+`45d029a2d`, `4553e0a95`, `f2a674875`, `0fe80395c` and `85e100ef7`; `make generate` and `make
+api-client` leave `git status --short` empty on each commit that changed the contract, `make
+generate` on each reach commit; each new `CountOptionReach` test red without its statement, green
+alone with it; `make gate-integration` green on `85e100ef7` (`test/integration` 428.1 s). Not
+run: `make verify`, `make gate-data`, the client and e2e suites beyond `make check` (the one web
+app test file `catalogue.test.ts` run alone, red then green).
 
 ## Premises
 
@@ -1307,6 +1334,19 @@ Premises of the concept or specification the code proved false, and how the buil
     `RoadmapLink.go`): with Portfolios out of use at the workspace, a link made before still
     answers its roadmap. *Public roadmaps* needs Portfolios (application §3.1), which its row
     brings.
+84. *Public roadmaps' name and screen* (the next step's brief): its name was there already,
+    `app.admin.public_roadmaps` in both locales through `OWN_CODES` (`catalogue.ts`), so the row
+    adds no locale key; a hub's own pages drew no `goals` area (`PLACE`), so the flag at the hub
+    had no screen until the row added it.
+85. *Two reads beyond the gated operations, asked with their rows* (choices 211, 225): the
+    resolution's satisfaction mail and its link (`SendSatisfactionQuestion`,
+    `AnswerSatisfactionLink`) and a connector's scheduled pull and pushed inventory
+    (`RunScheduled`, `DeliverInventory`) had no port to ask an option; each gains `OptionsInUse`,
+    served by `setting.Modules.RequireOption`, and the satisfaction pair a `Containers` to find the
+    entry's hub.
+86. *The portal reads a language variant beyond Translations' operations*
+    (`Space.inLanguageOf`, `LanguageVariants.go`): `ReadArticle` answers a reader the variant in
+    their language whether or not the page's hub uses Translations.
 
 **Stage S0:**
 
@@ -2585,6 +2625,40 @@ Premises of the concept or specification the code proved false, and how the buil
      storing nothing keeps its portfolios. What its reach counts (`CountPortfoliosReach`):
      `portfolios`, the workspace's at both levels. The public read (premise 83) is asked with
      *Public roadmaps*' row.
+234. *Public roadmaps is `setting.PublicFlag`* (choice 215): the hub joins its levels, so a hub
+     may store false; its operations and the public read stay the workspace's
+     (`JudgedAtWorkspace`), as a portfolio spans hubs, so a hub's false narrows nothing they
+     answer today. The policy's read and write carry no `Option` (choice 213).
+235. *The public read asks Portfolios through `OptionsInUse`*: `goal.ModuleStates` (`On`) served
+     only `ReadPublicRoadmap`, and becomes `OptionsInUse`; `RequireOption(Portfolios)` at the
+     workspace answers Goals off as well (`module.off`), and any refusal answers
+     `portfolios.link_not_found`, as an unknown token does (T-21).
+236. *What Public roadmaps' reach counts* (`CountPublicRoadmapsReach`): `links`, the workspace's
+     roadmap links at both levels; a portfolio without a link counts nothing.
+237. *The catalogue's table test* (choice 172): `catalogueRows` is application §3.1 row by row; a
+     row that joins with P5 or P6 is named so and must be absent until then, and the collection
+     marks of *Types and forms*, *Estimates* and *Sprints* wait for P8 (choice 195). 0460's list
+     is held to the rows that are no flag, but for *Help articles* and *Every act approved*,
+     which 0460 writes by rules of their own.
+238. *Satisfaction by mail* (choice 211's proposal, built): the option is asked at the entry's
+     collection's hub as the system; where it is out of use no question is mailed (done, not
+     failed) and a link answers `satisfaction.link_not_found`, recording no score and staying
+     unspent, so it rates once the hub uses the option again within the link's life. Without the
+     port neither runs. Choice 211 stays open for the owner to overrule.
+239. *Discovery outside the registry* (choice 225's proposal, built): out of use at the
+     connector's hub, a scheduled pull pulls and records nothing and is owed again one period
+     later, so the job keeps its duty; a pushed inventory is refused `cmdb.intake_not_found`,
+     writing nothing, not even the connector's last outcome. Without the port neither runs.
+     *For the owner:* whether a refused post should leave a failed run on the connector for its
+     administrator, as a refused run-as does; the safer, built reading writes nothing while the
+     option is out of use. Choice 225 stays open to overrule.
+240. *A portfolio's budget through the gate* (choice 232): `portfolioBudgets` hands the steward
+     `ReadBudget` wrapped by the module gate alone (not the entitlement gate or the observer, which
+     the outer `ReadPortfolio` passes), so a project whose hub leaves Rates and budgets out shows
+     no budget or burn; one `moduleGate` serves the registry and the steward.
+241. *The roadmap's bars stay bare*: `Steward.Schedules` (`ReadPlanSchedule`, Planning's core,
+     no option) is not wrapped by this row, so a project whose hub has Planning off still draws
+     its bars (premise 82); named under *Not done*.
 
 ## Reviews
 
