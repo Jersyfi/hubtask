@@ -20409,8 +20409,12 @@ paths:
         changes no hub that uses the product: each hub storing nothing for the option keeps the
         value it had as its own. `hub_ids` goes with `ON` or `AVAILABLE` at the workspace only and
         adds the option in each hub named. Leaving an option out hides what it holds and deletes
-        nothing. Needs the right to change the shape of the place, and of each hub named. Every
-        write is in the audit trail. The answer is every option of the product at the place.
+        nothing. Needs the right to change the shape of the place, and of each hub named. A flag
+        option (`kind: FLAG`) opens something to people without an account: a hub only narrows
+        it, so its `ON` where the levels above do not allow it is `setting.not_allowed`; at the
+        workspace it needs MANAGE_MEMBERS as well, and an agent never switches it
+        (`module.agent_decides_flag_not`). Every write is in the audit trail. The answer is every
+        option of the product at the place.
       parameters:
         - name: module
           in: path
@@ -26058,6 +26062,8 @@ paths:
       description: >
         Who made the collection's public form and when - never its token -, or
         `public_forms.link_not_found` when it has none. Needs MANAGE_MEMBERS at the collection.
+        Needs the service desk's option *Public forms* in use at the collection's hub
+        (`module.option_off`).
       responses:
         "200":
           description: The form's link
@@ -26078,8 +26084,11 @@ paths:
         channel and leaves it open, without signing in. A new link replaces the previous one,
         which stops answering. Refused with `public_forms.off` unless the workspace allows public
         forms. A request is filed as the person who made the link, on the visitor's behalf: once
-        they may no longer create entries in the collection, the form answers nothing. Needs
-        MANAGE_MEMBERS at the collection; an agent never makes one.
+        they may no longer create entries in the collection, the form answers nothing, as it
+        does once the collection's hub leaves public forms out. Needs MANAGE_MEMBERS at the
+        collection; an agent never makes one. Needs the service desk's option *Public forms* in
+        use at the collection's hub (`module.option_off`): a hub only narrows what the workspace
+        allows.
       responses:
         "201":
           description: Made
@@ -26094,7 +26103,9 @@ paths:
       x-hubtask-rest: generated
       x-hubtask-cli: "request public-form rm"
       summary: Take a collection's public form away
-      description: The link answers nothing from then on. Needs MANAGE_MEMBERS at the collection.
+      description: >
+        The link answers nothing from then on. Needs MANAGE_MEMBERS at the collection. Needs the
+        service desk's option *Public forms* in use at the collection's hub (`module.option_off`).
       responses:
         "204":
           description: Taken away
@@ -26111,7 +26122,8 @@ paths:
       description: >
         Whether the workspace lets a collection take requests through a public form without
         signing in, the level that decided it and the level that locked it. Needs MANAGE_MEMBERS
-        at the workspace.
+        at the workspace. A hub may leave public forms out where the workspace allows them, never
+        allow them where it does not (the desk's option *Public forms*).
       responses:
         "200":
           description: The policy

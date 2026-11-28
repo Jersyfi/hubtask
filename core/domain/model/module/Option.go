@@ -89,6 +89,10 @@ var ReplyTemplates = OptionRef{Module: ServiceDesk, Option: "reply_templates"}
 // (UC-SVC-07).
 var Satisfaction = OptionRef{Module: ServiceDesk, Option: "satisfaction"}
 
+// PublicForms lets a hub's collections take requests through a public form, without signing in
+// (UC-SVC-13): the workspace's switch, which a hub only narrows.
+var PublicForms = OptionRef{Module: ServiceDesk, Option: "public_forms"}
+
 // options is the catalogue of options, per module in Keys' order.
 var options = []Option{
 	{Module: Workflows, Key: TypesForms.Option, Standard: true},
@@ -101,6 +105,7 @@ var options = []Option{
 	{Module: ServiceDesk, Key: Promises.Option, Standard: true},
 	{Module: ServiceDesk, Key: ReplyTemplates.Option, Standard: true},
 	{Module: ServiceDesk, Key: Satisfaction.Option, Standard: true},
+	{Module: ServiceDesk, Key: PublicForms.Option, FlagKey: "servicedesk.public_forms"},
 }
 
 // Options is every option of the catalogue.
@@ -143,8 +148,11 @@ func (o Option) IsFlag() bool { return o.FlagKey != "" }
 
 // Definition is the option's catalogue entry. ON, AVAILABLE and OFF at the installation, a plan and
 // the workspace, loosest first; a hub and, for an option marked Collection, a collection only
-// narrow from what is allowed above.
+// narrow from what is allowed above. A flag's is the flag's own, which a hub only narrows.
 func (o Option) Definition() setting.Definition {
+	if o.IsFlag() {
+		return setting.PublicFlag(o.FlagKey)
+	}
 	levels := []setting.Level{setting.LevelInstance, setting.LevelPlan, setting.LevelWorkspace, setting.LevelHub}
 	writers := map[setting.Level]string{
 		setting.LevelInstance: "admin:instance", setting.LevelPlan: "admin:instance",
@@ -339,23 +347,12 @@ func ResolveOption(option Option, productOn bool, layers ...setting.Layer) Optio
 	return OptionState{Option: option, InUse: true}
 }
 
-// resolveFlag answers a flag option: the nearest layer that stores it decides, unless a layer above
-// the hubs locks it; false where none stores it. Its product is on.
+// resolveFlag answers a flag option by its flag's own definition: the nearest layer above the hubs
+// that stores it decides, a lock there winning, false where none stores it; a hub only narrows.
+// Its product is on.
 func resolveFlag(option Option, layers []setting.Layer) OptionState {
-	inUse := false
-	for _, layer := range layers {
-		entry, held := layer.Entries[option.FlagKey]
-		stored, isBool := entry.Value.(bool)
-		if !held || !isBool {
-			continue
-		}
-		inUse = stored
-		if entry.Hold == setting.HoldLock && layer.Level != setting.LevelHub && layer.Level != setting.LevelCollection {
-			break
-		}
+	if on, _ := setting.Resolve(option.Definition(), layers...).Effective.(bool); on {
+		return OptionState{Option: option, InUse: true}
 	}
-	if !inUse {
-		return OptionState{Option: option, Code: OptionOffCode}
-	}
-	return OptionState{Option: option, InUse: true}
+	return OptionState{Option: option, Code: OptionOffCode}
 }

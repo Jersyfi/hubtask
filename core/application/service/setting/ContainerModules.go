@@ -65,7 +65,7 @@ func (h ListContainerModules) Here(
 	var on module.Set
 	var options []module.OptionRef
 	err = h.Modules.UnitOfWork.WithinReadOnly(ctx, actor.PersistenceScope(), func(ctx context.Context) error {
-		found, layers, err := h.Modules.at(ctx, actor, where)
+		found, layers, err := h.Modules.at(ctx, actor, where, flagsOf()...)
 		if err != nil {
 			return err
 		}

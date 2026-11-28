@@ -29588,7 +29588,7 @@
         "x-hubtask-rest": "generated",
         "x-hubtask-cli": "module option",
         "summary": "Add an option of a product, leave it out, or leave it to the level above",
-        "description": "Writes one option of the product at the workspace, at one hub with `hub_id`, or at one collection with `collection_id`, or leaves it to the level above with `INHERIT`. At the workspace `ON` allows the option and puts it in the standard set a hub gets when it adds the product, `AVAILABLE` allows it outside that set, and `OFF` allows it nowhere; a hub and a collection store only `ON` or `OFF` (`module.option_value_invalid`). A collection writes only an option it may leave out (`module.option_hub_only`) and never uses one its hub does not (`module.option_not_in_hub`). A hub or a collection where the product is off is refused with `module.off`; `ON` where a level above holds `OFF` with `setting.not_allowed`; a lock above with `setting.locked`, its `origin` as the parameter; leaving out what an option in use needs with `module.needed`. A write at the workspace changes no hub that uses the product: each hub storing nothing for the option keeps the value it had as its own. `hub_ids` goes with `ON` or `AVAILABLE` at the workspace only and adds the option in each hub named. Leaving an option out hides what it holds and deletes nothing. Needs the right to change the shape of the place, and of each hub named. Every write is in the audit trail. The answer is every option of the product at the place.\n",
+        "description": "Writes one option of the product at the workspace, at one hub with `hub_id`, or at one collection with `collection_id`, or leaves it to the level above with `INHERIT`. At the workspace `ON` allows the option and puts it in the standard set a hub gets when it adds the product, `AVAILABLE` allows it outside that set, and `OFF` allows it nowhere; a hub and a collection store only `ON` or `OFF` (`module.option_value_invalid`). A collection writes only an option it may leave out (`module.option_hub_only`) and never uses one its hub does not (`module.option_not_in_hub`). A hub or a collection where the product is off is refused with `module.off`; `ON` where a level above holds `OFF` with `setting.not_allowed`; a lock above with `setting.locked`, its `origin` as the parameter; leaving out what an option in use needs with `module.needed`. A write at the workspace changes no hub that uses the product: each hub storing nothing for the option keeps the value it had as its own. `hub_ids` goes with `ON` or `AVAILABLE` at the workspace only and adds the option in each hub named. Leaving an option out hides what it holds and deletes nothing. Needs the right to change the shape of the place, and of each hub named. A flag option (`kind: FLAG`) opens something to people without an account: a hub only narrows it, so its `ON` where the levels above do not allow it is `setting.not_allowed`; at the workspace it needs MANAGE_MEMBERS as well, and an agent never switches it (`module.agent_decides_flag_not`). Every write is in the audit trail. The answer is every option of the product at the place.\n",
         "parameters": [
           {
             "name": "module",
@@ -37817,7 +37817,7 @@
         "x-hubtask-rest": "generated",
         "x-hubtask-cli": "request public-form",
         "summary": "A collection's public form",
-        "description": "Who made the collection's public form and when - never its token -, or `public_forms.link_not_found` when it has none. Needs MANAGE_MEMBERS at the collection.\n",
+        "description": "Who made the collection's public form and when - never its token -, or `public_forms.link_not_found` when it has none. Needs MANAGE_MEMBERS at the collection. Needs the service desk's option *Public forms* in use at the collection's hub (`module.option_off`).\n",
         "responses": {
           "200": {
             "description": "The form's link",
@@ -37842,7 +37842,7 @@
         "x-hubtask-rest": "generated",
         "x-hubtask-cli": "request public-form make",
         "summary": "Make a collection's public form",
-        "description": "Makes the collection's public form and answers its token - once; only a hash of it is kept. Whoever holds the link raises a request of a type whose form names the PUBLIC channel and leaves it open, without signing in. A new link replaces the previous one, which stops answering. Refused with `public_forms.off` unless the workspace allows public forms. A request is filed as the person who made the link, on the visitor's behalf: once they may no longer create entries in the collection, the form answers nothing. Needs MANAGE_MEMBERS at the collection; an agent never makes one.\n",
+        "description": "Makes the collection's public form and answers its token - once; only a hash of it is kept. Whoever holds the link raises a request of a type whose form names the PUBLIC channel and leaves it open, without signing in. A new link replaces the previous one, which stops answering. Refused with `public_forms.off` unless the workspace allows public forms. A request is filed as the person who made the link, on the visitor's behalf: once they may no longer create entries in the collection, the form answers nothing, as it does once the collection's hub leaves public forms out. Needs MANAGE_MEMBERS at the collection; an agent never makes one. Needs the service desk's option *Public forms* in use at the collection's hub (`module.option_off`): a hub only narrows what the workspace allows.\n",
         "responses": {
           "201": {
             "description": "Made",
@@ -37867,7 +37867,7 @@
         "x-hubtask-rest": "generated",
         "x-hubtask-cli": "request public-form rm",
         "summary": "Take a collection's public form away",
-        "description": "The link answers nothing from then on. Needs MANAGE_MEMBERS at the collection.",
+        "description": "The link answers nothing from then on. Needs MANAGE_MEMBERS at the collection. Needs the service desk's option *Public forms* in use at the collection's hub (`module.option_off`).\n",
         "responses": {
           "204": {
             "description": "Taken away"
@@ -37887,7 +37887,7 @@
         "x-hubtask-rest": "generated",
         "x-hubtask-cli": "request public-forms-policy",
         "summary": "Whether collections may take requests through a public form",
-        "description": "Whether the workspace lets a collection take requests through a public form without signing in, the level that decided it and the level that locked it. Needs MANAGE_MEMBERS at the workspace.\n",
+        "description": "Whether the workspace lets a collection take requests through a public form without signing in, the level that decided it and the level that locked it. Needs MANAGE_MEMBERS at the workspace. A hub may leave public forms out where the workspace allows them, never allow them where it does not (the desk's option *Public forms*).\n",
         "responses": {
           "200": {
             "description": "The policy",

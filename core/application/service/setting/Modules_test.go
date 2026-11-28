@@ -7,6 +7,7 @@ import (
 	"context"
 	"errors"
 	"slices"
+	"strings"
 	"testing"
 	"time"
 
@@ -45,15 +46,28 @@ func newMemory() *memorySettings {
 	}
 }
 
-func (m *memorySettings) Above(context.Context, string) (domain.Layer, domain.Layer, error) {
-	return m.instance, m.plan, nil
+// Above and At answer only the keys under the prefix, as the statements do, so a flag stored
+// outside the module area is read only where it is asked for.
+func (m *memorySettings) Above(_ context.Context, prefix string) (domain.Layer, domain.Layer, error) {
+	under := func(layer domain.Layer) domain.Layer {
+		out := domain.Layer{Level: layer.Level, Entries: map[domain.Key]domain.Entry{}}
+		for key, entry := range layer.Entries {
+			if strings.HasPrefix(string(key), prefix) {
+				out.Entries[key] = entry
+			}
+		}
+		return out
+	}
+	return under(m.instance), under(m.plan), nil
 }
 
-func (m *memorySettings) At(_ context.Context, places []settingrepo.Place, _ string) ([]settingrepo.Stored, error) {
+func (m *memorySettings) At(_ context.Context, places []settingrepo.Place, prefix string) ([]settingrepo.Stored, error) {
 	var out []settingrepo.Stored
 	for _, place := range places {
 		for key, entry := range m.rows[place] {
-			out = append(out, settingrepo.Stored{Place: place, Key: key, Entry: entry})
+			if strings.HasPrefix(string(key), prefix) {
+				out = append(out, settingrepo.Stored{Place: place, Key: key, Entry: entry})
+			}
 		}
 	}
 	return out, nil

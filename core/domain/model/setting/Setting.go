@@ -230,3 +230,20 @@ type Resolution struct {
 
 // Locked reports whether a level above fixed the value.
 func (r Resolution) Locked() bool { return r.LockedBy != "" }
+
+// PublicFlag is the declaration of a switch that opens something to the world without signing in
+// (a page's public links, a public form, a public roadmap): off by default; the installation and a
+// plan set and lock it, the workspace switches it inside that, and a hub only narrows it - true at
+// a hub stands only where the levels above resolve true.
+func PublicFlag(key Key) Definition {
+	return Definition{
+		Key: key, Kind: KindFlag,
+		Levels:   []Level{LevelInstance, LevelPlan, LevelWorkspace, LevelHub},
+		Lockable: true, May: MayTighten, TightenFrom: LevelHub, Default: false,
+		Writers: map[Level]string{
+			LevelInstance: "admin:instance", LevelPlan: "admin:instance",
+			LevelWorkspace: "MANAGE_MEMBERS", LevelHub: "STRUCTURE",
+		},
+		Tightens: func(inForce, proposed any) bool { return proposed == false || inForce == true },
+	}
+}

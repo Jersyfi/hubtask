@@ -11430,6 +11430,7 @@
   "module.switch_invalid": "Choose on, off, or as above.",
   "module.needed": "Something switched on here works with this one. Switch that off first.",
   "module.option_off": "{option} is not switched on here. Whoever shapes this place can add it.",
+  "module.agent_decides_flag_not": "Whether something is opened to people without an account is decided by a person, not an agent.",
   "module.option_unknown": "That product has no such option.",
   "module.option_value_invalid": "This value cannot be stored here. A hub and a list keep an option on or off.",
   "module.option_hub_only": "Each hub chooses this option; a list cannot leave it out.",

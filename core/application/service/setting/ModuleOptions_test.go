@@ -9,7 +9,9 @@ import (
 	"testing"
 
 	settingrepo "github.com/Jersyfi/hubtask/core/application/repository/setting"
+	"github.com/Jersyfi/hubtask/core/application/service/access"
 	settingservice "github.com/Jersyfi/hubtask/core/application/service/setting"
+	appshared "github.com/Jersyfi/hubtask/core/application/shared"
 	"github.com/Jersyfi/hubtask/core/application/usecase"
 	"github.com/Jersyfi/hubtask/core/domain/model/module"
 	domain "github.com/Jersyfi/hubtask/core/domain/model/setting"
@@ -322,5 +324,78 @@ func TestTheDeskAddsTypesAndFormsAndKeepsIt(t *testing.T) {
 		Module: module.ServiceDesk, Switch: settingservice.SwitchOn, HubID: other,
 	}); !refusedWith(err, module.OptionOffCode) {
 		t.Errorf("the desk where types and forms is not allowed = %v, want module.option_off", err)
+	}
+}
+
+// permissionGate refuses the permissions it names and admits every other.
+type permissionGate struct{ refuse map[string]bool }
+
+func (g permissionGate) Authorize(_ context.Context, _ appshared.ActorContext, request access.Request) error {
+	if g.refuse[string(request.Permission)] {
+		return shared.ErrForbidden
+	}
+	return nil
+}
+
+// A flag option opens something to the world: at the workspace setModuleOption asks the flag's own
+// writer (MANAGE_MEMBERS) beside STRUCTURE, an agent never switches it, and a hub's true where the
+// workspace keeps it closed is refused (choice 213).
+func TestAFlagOptionIsSwitchedByWhoMayOpenIt(t *testing.T) {
+	ctx := context.Background()
+	desk := func() (settingservice.Modules, *memorySettings) {
+		modules, store, _ := fixture()
+		for _, at := range []settingrepo.Place{workspaceAt, hubAt} {
+			store.rows[at] = map[domain.Key]domain.Entry{
+				module.ServiceDesk.SettingKey(): {Value: true, Hold: domain.HoldSet},
+				module.Workflows.SettingKey():   {Value: true, Hold: domain.HoldSet},
+			}
+		}
+		return modules, store
+	}
+	forms := func(value string, hubID shared.ID) settingservice.SetModuleOptionCommand {
+		return settingservice.SetModuleOptionCommand{Option: module.PublicForms, Value: value, HubID: hubID}
+	}
+
+	modules, store := desk()
+	modules.Authorizer = permissionGate{refuse: map[string]bool{"MANAGE_MEMBERS": true}}
+	if _, err := (settingservice.SetModuleOption{Modules: modules}).Execute(ctx, actor(), forms(module.ValueOn, "")); !errors.Is(err, shared.ErrForbidden) {
+		t.Errorf("STRUCTURE alone switched public forms on at the workspace: %v", err)
+	}
+	if _, held := store.rows[workspaceAt]["servicedesk.public_forms"]; held {
+		t.Error("the refused switch was stored")
+	}
+
+	modules, _ = desk()
+	agent := actor()
+	agent.Kind = appshared.ActorAIAgent
+	if _, err := (settingservice.SetModuleOption{Modules: modules}).Execute(ctx, agent, forms(module.ValueOn, "")); !errors.Is(err, shared.ErrForbidden) {
+		t.Errorf("an agent switched public forms on: %v", err)
+	}
+
+	modules, store = desk()
+	if _, err := (settingservice.SetModuleOption{Modules: modules}).Execute(ctx, actor(), forms(module.ValueOn, hub)); err == nil {
+		t.Error("a hub opened public forms the workspace keeps closed")
+	}
+	if _, held := store.rows[hubAt]["servicedesk.public_forms"]; held {
+		t.Error("the hub's refused true was stored")
+	}
+
+	modules, store = desk()
+	rows, err := (settingservice.SetModuleOption{Modules: modules}).Execute(ctx, actor(), forms(module.ValueOn, ""))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := store.rows[workspaceAt]["servicedesk.public_forms"].Value; got != true {
+		t.Errorf("the workspace stores %v, want true", got)
+	}
+	if row := optionRow(t, rows, module.PublicForms); !row.InUse || row.Resolution.Effective != true {
+		t.Errorf("public forms at the workspace = %+v, want in use", row)
+	}
+	rows, err = (settingservice.SetModuleOption{Modules: modules}).Execute(ctx, actor(), forms(module.ValueOff, hub))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if row := optionRow(t, rows, module.PublicForms); row.InUse || store.rows[hubAt]["servicedesk.public_forms"].Value != false {
+		t.Errorf("the hub's narrowing = %+v, want out of use and false stored", row)
 	}
 }

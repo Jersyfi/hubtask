@@ -53,6 +53,46 @@ func TestAFlagOptionResolvesByItsFlag(t *testing.T) {
 	}
 }
 
+// A hub only narrows a flag option: it never opens what a level above keeps closed (choice 213), for
+// each of the three flags that open something to the world.
+func TestAHubOnlyNarrowsAFlagOption(t *testing.T) {
+	flags := []module.Option{
+		{Module: module.ServiceDesk, Key: "public_forms", FlagKey: "servicedesk.public_forms"},
+		{Module: module.Knowledge, Key: "public_links", FlagKey: "knowledge.public_links"},
+		{Module: module.Goals, Key: "public_roadmaps", FlagKey: "goals.public_roadmaps"},
+	}
+	for _, flag := range flags {
+		at := func(level setting.Level, value bool, hold setting.Hold) setting.Layer {
+			return setting.Layer{Level: level, Entries: map[setting.Key]setting.Entry{flag.FlagKey: {Value: value, Hold: hold}}}
+		}
+		set := setting.HoldSet
+		none := setting.Layer{Level: setting.LevelWorkspace}
+		cases := []struct {
+			name   string
+			layers []setting.Layer
+			want   bool
+		}{
+			{"the workspace off, the hub on", []setting.Layer{at(setting.LevelWorkspace, false, set), at(setting.LevelHub, true, set)}, false},
+			{"nothing above, the hub on", []setting.Layer{none, at(setting.LevelHub, true, set)}, false},
+			{"the plan off, the hub on", []setting.Layer{at(setting.LevelPlan, false, set), none, at(setting.LevelHub, true, set)}, false},
+			{"the workspace on, the hub on", []setting.Layer{at(setting.LevelWorkspace, true, set), at(setting.LevelHub, true, set)}, true},
+			{"the workspace on, the hub storing nothing", []setting.Layer{at(setting.LevelWorkspace, true, set), {Level: setting.LevelHub}}, true},
+			{"the workspace on, the hub off", []setting.Layer{at(setting.LevelWorkspace, true, set), at(setting.LevelHub, false, set)}, false},
+			{"the installation locks on, the hub off", []setting.Layer{at(setting.LevelInstance, true, setting.HoldLock), none, at(setting.LevelHub, false, set)}, true},
+			{"a collection on under the hub off", []setting.Layer{at(setting.LevelWorkspace, true, set), at(setting.LevelHub, false, set), at(setting.LevelCollection, true, set)}, false},
+		}
+		for _, c := range cases {
+			if got := module.ResolveOption(flag, true, c.layers...).InUse; got != c.want {
+				t.Errorf("%s, %s: in use %v, want %v", flag.FlagKey, c.name, got, c.want)
+			}
+		}
+		definition := flag.Definition()
+		if definition.Kind != setting.KindFlag || definition.Key != flag.FlagKey || !definition.DecidedAt(setting.LevelHub) {
+			t.Errorf("%s: its definition is %+v, want the flag's own with the hub", flag.FlagKey, definition)
+		}
+	}
+}
+
 // A hub and a collection store only ON and OFF; a collection only an option marked Collection,
 // and ON only where its hub uses the option; AVAILABLE is a value above the hubs.
 func TestCheckOptionWrite(t *testing.T) {

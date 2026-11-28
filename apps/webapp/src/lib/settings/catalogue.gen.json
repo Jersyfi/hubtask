@@ -2334,10 +2334,11 @@
       "levels": [
         "INSTANCE",
         "PLAN",
-        "WORKSPACE"
+        "WORKSPACE",
+        "HUB"
       ],
       "lockable": true,
-      "may": "REPLACE",
+      "may": "TIGHTEN",
       "restrictable": false,
       "writers": [
         {
@@ -2351,6 +2352,10 @@
         {
           "level": "WORKSPACE",
           "permission": "MANAGE_MEMBERS"
+        },
+        {
+          "level": "HUB",
+          "permission": "STRUCTURE"
         }
       ]
     },

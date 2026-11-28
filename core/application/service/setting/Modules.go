@@ -145,17 +145,63 @@ func (m Modules) read(ctx context.Context, actor appshared.ActorContext, hubID s
 	return where, err
 }
 
-// layers reads every layer a place resolves through, top-down.
-func (m Modules) layers(ctx context.Context, walk []settingrepo.Place) ([]domain.Layer, error) {
-	instance, plan, err := m.Settings.Above(ctx, module.Area+".")
+// layers reads every layer a place resolves through, top-down: the modules and their options, and
+// each flag named - a flag option is stored under its flag's own key, outside the module area.
+func (m Modules) layers(ctx context.Context, walk []settingrepo.Place, flags ...domain.Key) ([]domain.Layer, error) {
+	read := func(prefix string) ([]domain.Layer, error) {
+		instance, plan, err := m.Settings.Above(ctx, prefix)
+		if err != nil {
+			return nil, err
+		}
+		stored, err := m.Settings.At(ctx, walk, prefix)
+		if err != nil {
+			return nil, err
+		}
+		return append([]domain.Layer{instance, plan}, settingrepo.LayersOf(walk, stored)...), nil
+	}
+	layers, err := read(module.Area + ".")
 	if err != nil {
 		return nil, err
 	}
-	stored, err := m.Settings.At(ctx, walk, module.Area+".")
-	if err != nil {
-		return nil, err
+	for _, flag := range flags {
+		more, err := read(string(flag))
+		if err != nil {
+			return nil, err
+		}
+		for index := range layers {
+			if layers[index].Entries == nil {
+				layers[index].Entries = map[domain.Key]domain.Entry{}
+			}
+			if entry, held := more[index].Entries[flag]; held {
+				layers[index].Entries[flag] = entry
+			}
+		}
 	}
-	return append([]domain.Layer{instance, plan}, settingrepo.LayersOf(walk, stored)...), nil
+	return layers, nil
+}
+
+// flagsOf answers the flag keys of the options of the modules named, or of every module where none
+// is named.
+func flagsOf(keys ...module.Key) []domain.Key {
+	var flags []domain.Key
+	for _, option := range module.Options() {
+		if option.IsFlag() && (len(keys) == 0 || slices.Contains(keys, option.Module)) {
+			flags = append(flags, option.FlagKey)
+		}
+	}
+	return flags
+}
+
+// flagsAsked answers the flag keys a gated call's options are stored under: only an operation whose
+// option is a flag reads more than the module area.
+func flagsAsked(refs ...module.OptionRef) []domain.Key {
+	var flags []domain.Key
+	for _, ref := range refs {
+		if option, known := module.LookupOption(ref); known && option.IsFlag() && !slices.Contains(flags, option.FlagKey) {
+			flags = append(flags, option.FlagKey)
+		}
+	}
+	return flags
 }
 
 // On answers the modules on at a place - the workspace, or the hub when one is named - in the
@@ -214,7 +260,7 @@ func (h ListModules) Rows(ctx context.Context, actor appshared.ActorContext, hub
 	}
 	var rows []ModuleRow
 	err = h.Modules.UnitOfWork.WithinReadOnly(ctx, actor.PersistenceScope(), func(ctx context.Context) error {
-		layers, err := h.Modules.layers(ctx, where.walk)
+		layers, err := h.Modules.layers(ctx, where.walk, flagsOf()...)
 		if err != nil {
 			return err
 		}
@@ -1087,7 +1133,9 @@ func (g ModuleGate) containerPlace(ctx context.Context, id shared.ID) (GatePlace
 
 // at reads the modules on at a place and the layers its options resolve through, in the caller's
 // transaction: modules and options are one prefix read.
-func (m Modules) at(ctx context.Context, actor appshared.ActorContext, where GatePlace) (module.Set, []domain.Layer, error) {
+func (m Modules) at(
+	ctx context.Context, actor appshared.ActorContext, where GatePlace, flags ...domain.Key,
+) (module.Set, []domain.Layer, error) {
 	walk := []settingrepo.Place{{Level: domain.LevelWorkspace, ScopeID: actor.TenantID}}
 	if !where.Hub.IsZero() {
 		walk = append(walk, settingrepo.Place{Level: domain.LevelHub, ScopeID: where.Hub})
@@ -1095,7 +1143,7 @@ func (m Modules) at(ctx context.Context, actor appshared.ActorContext, where Gat
 	if !where.Collection.IsZero() {
 		walk = append(walk, settingrepo.Place{Level: domain.LevelCollection, ScopeID: where.Collection})
 	}
-	layers, err := m.layers(ctx, walk)
+	layers, err := m.layers(ctx, walk, flags...)
 	if err != nil {
 		return nil, nil, err
 	}
@@ -1128,7 +1176,7 @@ func (m Modules) RequireOption(ctx context.Context, actor appshared.ActorContext
 	}
 	where := GatePlace{Hub: hubID, Collection: collectionID}
 	return m.UnitOfWork.WithinReadOnly(ctx, actor.PersistenceScope(), func(ctx context.Context) error {
-		on, layers, err := m.at(ctx, actor, where)
+		on, layers, err := m.at(ctx, actor, where, flagsAsked(ref)...)
 		if err != nil {
 			return err
 		}
@@ -1154,7 +1202,11 @@ func (g ModuleGate) admit(
 		if !found {
 			judged = GatePlace{}
 		}
-		on, layers, err := g.Modules.at(ctx, actor, judged)
+		refs := []module.OptionRef{descriptor.Option}
+		for _, field := range fields {
+			refs = append(refs, field.Option)
+		}
+		on, layers, err := g.Modules.at(ctx, actor, judged, flagsAsked(refs...)...)
 		if err != nil {
 			return err
 		}

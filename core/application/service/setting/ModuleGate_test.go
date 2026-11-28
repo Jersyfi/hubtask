@@ -238,6 +238,7 @@ var optionRows = map[module.OptionRef][]string{
 	},
 	module.ReplyTemplates: {"ListReplyTemplates", "DefineReplyTemplate", "DeleteReplyTemplate", "RenderReplyTemplate"},
 	module.Satisfaction:   {"RateMyRequest"},
+	module.PublicForms:    {"CreatePublicForm", "ReadPublicForm", "DeletePublicForm"},
 	module.Sprints: {
 		"CreateSprint", "UpdateSprint", "ListSprints", "ReadSprint", "ListMyRunningSprints", "DeleteSprint",
 		"AddSprintEntries", "RemoveSprintEntries", "StartSprint", "CloseSprint", "ReadSprintBacklog", "ReadVelocity",
@@ -276,9 +277,13 @@ func TestEveryOptionGatesTheOperationsOfItsRow(t *testing.T) {
 	for ref, names := range optionRows {
 		option, _ := module.LookupOption(ref)
 		modules, store, _ := fixture()
+		off := any(module.ValueOff)
+		if option.IsFlag() {
+			off = false
+		}
 		store.rows[workspaceAt] = map[domain.Key]domain.Entry{
 			ref.Module.SettingKey(): {Value: true, Hold: domain.HoldSet},
-			option.SettingKey():     {Value: module.ValueOff, Hold: domain.HoldSet},
+			option.SettingKey():     {Value: off, Hold: domain.HoldSet},
 		}
 		wrap := settingservice.ModuleGate{Modules: modules}.Wrap(nil)
 		for _, name := range names {
@@ -295,6 +300,44 @@ func TestEveryOptionGatesTheOperationsOfItsRow(t *testing.T) {
 			if !refusedWith(err, module.OptionOffCode) || !errors.As(err, &refusal) || refusal.Params["option"] != ref.Option {
 				t.Errorf("%s with %s not allowed = %v, want module.option_off", name, ref, err)
 			}
+		}
+	}
+}
+
+// A flag option is read under its flag's own key, outside the module area, and a hub only narrows
+// it: the workspace off and the hub on is refused, the workspace on and the hub storing nothing
+// admitted, the hub's false refused (choice 213).
+func TestTheGateReadsAFlagOptionByItsFlagAndAHubOnlyNarrowsIt(t *testing.T) {
+	descriptor := usecase.Descriptor{
+		Name: "MakeAForm", Summary: "test", Option: module.PublicForms,
+		Input: []usecase.Field{{Name: "collection_id", Kind: usecase.KindID, Required: true}},
+	}
+	in := usecase.Input{"collection_id": list.String()}
+	cases := []struct {
+		name           string
+		workspace, hub any
+		admitted       bool
+	}{
+		{"the workspace off, the hub on", false, true, false},
+		{"nothing at the workspace, the hub on", nil, true, false},
+		{"the workspace on, the hub storing nothing", true, nil, true},
+		{"the workspace on, the hub on", true, true, true},
+		{"the workspace on, the hub off", true, false, false},
+	}
+	for _, c := range cases {
+		modules, store, _ := fixture()
+		store.rows[workspaceAt] = map[domain.Key]domain.Entry{module.ServiceDesk.SettingKey(): {Value: true, Hold: domain.HoldSet}}
+		store.rows[hubAt] = map[domain.Key]domain.Entry{}
+		if c.workspace != nil {
+			store.rows[workspaceAt]["servicedesk.public_forms"] = domain.Entry{Value: c.workspace, Hold: domain.HoldSet}
+		}
+		if c.hub != nil {
+			store.rows[hubAt]["servicedesk.public_forms"] = domain.Entry{Value: c.hub, Hold: domain.HoldSet}
+		}
+		wrap := settingservice.ModuleGate{Modules: modules}.Wrap(nil)
+		_, err := wrap(descriptor, usecase.HandlerFunc(passes)).Invoke(context.Background(), actor(), in)
+		if c.admitted != (err == nil) || (err != nil && !refusedWith(err, module.OptionOffCode)) {
+			t.Errorf("%s: %v, admitted want %v", c.name, err, c.admitted)
 		}
 	}
 }

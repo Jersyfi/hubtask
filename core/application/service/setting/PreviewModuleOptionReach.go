@@ -77,7 +77,7 @@ func (h PreviewModuleOptionReach) Execute(
 	}
 	reach := OptionReach{Option: ref, HubID: hubID, CollectionID: collectionID, Objects: map[string]int{}}
 	err = m.UnitOfWork.WithinReadOnly(ctx, actor.PersistenceScope(), func(ctx context.Context) error {
-		layers, err := m.layers(ctx, where.walk)
+		layers, err := m.layers(ctx, where.walk, flagsOf(ref.Module)...)
 		if err != nil {
 			return err
 		}

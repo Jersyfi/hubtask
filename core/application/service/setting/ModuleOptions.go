@@ -90,24 +90,10 @@ func optionRows(key module.Key, layers []domain.Layer) []OptionRow {
 	return rows
 }
 
-// optionResolution is the value in force: a choice's through its catalogue entry, a flag's from
-// the nearest layer that stores it, unless a layer above the hubs locks it.
+// optionResolution is the value in force through the option's catalogue entry - a flag's own,
+// which a hub only narrows.
 func optionResolution(option module.Option, layers []domain.Layer) domain.Resolution {
-	if !option.IsFlag() {
-		return domain.Resolve(option.Definition(), layers...)
-	}
-	resolution := domain.Resolution{Key: option.FlagKey, Effective: false, Source: domain.LevelDefault}
-	for _, layer := range layers {
-		entry, held := layer.Entries[option.FlagKey]
-		if _, isBool := entry.Value.(bool); !held || !isBool || resolution.Locked() {
-			continue
-		}
-		resolution.Effective, resolution.Source = entry.Value, layer.Level
-		if entry.Hold == domain.HoldLock && layer.Level != domain.LevelHub && layer.Level != domain.LevelCollection {
-			resolution.LockedBy, resolution.LockedByPerson = layer.Level, entry.By
-		}
-	}
-	return resolution
+	return domain.Resolve(option.Definition(), layers...)
 }
 
 // ListModuleOptions answers every option of one product at the workspace, a hub or a collection
@@ -131,12 +117,15 @@ func (h ListModuleOptions) Execute(
 	}
 	var rows []OptionRow
 	err = h.Modules.UnitOfWork.WithinReadOnly(ctx, actor.PersistenceScope(), func(ctx context.Context) error {
-		layers, err := h.Modules.layers(ctx, where.walk)
+		layers, err := h.Modules.layers(ctx, where.walk, flagsOf(key)...)
 		rows = optionRows(key, layers)
 		return err
 	})
 	return rows, err
 }
+
+// flagAgentCode refuses an agent switching a flag option.
+const flagAgentCode = "module.agent_decides_flag_not"
 
 // SetModuleOptionCommand is the input, typed.
 type SetModuleOptionCommand struct {
@@ -163,6 +152,10 @@ func (h SetModuleOption) Execute(ctx context.Context, actor appshared.ActorConte
 		return nil, shared.ErrNotFound.WithDetail(module.OptionUnknownCode).
 			WithParams(map[string]string{"module": string(cmd.Option.Module), "option": cmd.Option.Option})
 	}
+	if option.IsFlag() && (actor.Kind == appshared.ActorAIAgent || !actor.OnBehalfOf.IsZero()) {
+		// A flag option opens something to people without an account: a person decides it.
+		return nil, shared.ErrForbidden.WithDetail(flagAgentCode)
+	}
 	if !slices.Contains([]string{module.ValueOn, module.ValueAvailable, module.ValueOff, OptionInherit}, cmd.Value) {
 		return nil, shared.ErrValidation.WithDetail(module.OptionValueInvalidCode).
 			WithFields(shared.FieldError{Path: "/value", Code: module.OptionValueInvalidCode})
@@ -185,6 +178,15 @@ func (h SetModuleOption) Execute(ctx context.Context, actor appshared.ActorConte
 	}); err != nil {
 		return nil, err
 	}
+	if option.IsFlag() && atWorkspace {
+		// The flag's own writer at the workspace, as its policy operation asks.
+		if err := m.Authorizer.Authorize(ctx, actor, access.Request{
+			Permission: service.PermissionManageMembers, Path: where.path, Action: ModuleOptionSwitchedAction,
+			TokenScope: workspaceWriteScope, TargetType: moduleTarget, TargetID: where.target,
+		}); err != nil {
+			return nil, err
+		}
+	}
 	chosen, err := m.chosen(ctx, actor, cmd.HubIDs)
 	if err != nil {
 		return nil, err
@@ -196,7 +198,7 @@ func (h SetModuleOption) Execute(ctx context.Context, actor appshared.ActorConte
 				return err
 			}
 		}
-		layers, err := m.layers(ctx, where.walk)
+		layers, err := m.layers(ctx, where.walk, flagsOf(option.Module)...)
 		if err != nil {
 			return err
 		}
@@ -204,7 +206,7 @@ func (h SetModuleOption) Execute(ctx context.Context, actor appshared.ActorConte
 		if err := m.writeOption(ctx, actor, where, option, cmd.Value, layers, now); err != nil {
 			return err
 		}
-		after, err := m.layers(ctx, where.walk)
+		after, err := m.layers(ctx, where.walk, flagsOf(option.Module)...)
 		if err != nil {
 			return err
 		}

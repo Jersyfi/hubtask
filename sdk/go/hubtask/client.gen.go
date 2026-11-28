@@ -39025,21 +39025,21 @@ type ClientInterface interface {
 
 	// DeletePublicForm Take a collection's public form away
 	//
-	// The link answers nothing from then on. Needs MANAGE_MEMBERS at the collection.
+	// The link answers nothing from then on. Needs MANAGE_MEMBERS at the collection. Needs the service desk's option *Public forms* in use at the collection's hub (`module.option_off`).
 	//
 	// Corresponds with DELETE /collections/{collectionId}/public-form (the `DeletePublicForm` operationId).
 	DeletePublicForm(ctx context.Context, collectionId PublicFormCollectionId, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// ReadPublicForm A collection's public form
 	//
-	// Who made the collection's public form and when - never its token -, or `public_forms.link_not_found` when it has none. Needs MANAGE_MEMBERS at the collection.
+	// Who made the collection's public form and when - never its token -, or `public_forms.link_not_found` when it has none. Needs MANAGE_MEMBERS at the collection. Needs the service desk's option *Public forms* in use at the collection's hub (`module.option_off`).
 	//
 	// Corresponds with GET /collections/{collectionId}/public-form (the `ReadPublicForm` operationId).
 	ReadPublicForm(ctx context.Context, collectionId PublicFormCollectionId, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// CreatePublicForm Make a collection's public form
 	//
-	// Makes the collection's public form and answers its token - once; only a hash of it is kept. Whoever holds the link raises a request of a type whose form names the PUBLIC channel and leaves it open, without signing in. A new link replaces the previous one, which stops answering. Refused with `public_forms.off` unless the workspace allows public forms. A request is filed as the person who made the link, on the visitor's behalf: once they may no longer create entries in the collection, the form answers nothing. Needs MANAGE_MEMBERS at the collection; an agent never makes one.
+	// Makes the collection's public form and answers its token - once; only a hash of it is kept. Whoever holds the link raises a request of a type whose form names the PUBLIC channel and leaves it open, without signing in. A new link replaces the previous one, which stops answering. Refused with `public_forms.off` unless the workspace allows public forms. A request is filed as the person who made the link, on the visitor's behalf: once they may no longer create entries in the collection, the form answers nothing, as it does once the collection's hub leaves public forms out. Needs MANAGE_MEMBERS at the collection; an agent never makes one. Needs the service desk's option *Public forms* in use at the collection's hub (`module.option_off`): a hub only narrows what the workspace allows.
 	//
 	// Corresponds with POST /collections/{collectionId}/public-form (the `CreatePublicForm` operationId).
 	CreatePublicForm(ctx context.Context, collectionId PublicFormCollectionId, reqEditors ...RequestEditorFn) (*http.Response, error)
@@ -44511,7 +44511,7 @@ type ClientInterface interface {
 
 	// ReadPublicFormsPolicy Whether collections may take requests through a public form
 	//
-	// Whether the workspace lets a collection take requests through a public form without signing in, the level that decided it and the level that locked it. Needs MANAGE_MEMBERS at the workspace.
+	// Whether the workspace lets a collection take requests through a public form without signing in, the level that decided it and the level that locked it. Needs MANAGE_MEMBERS at the workspace. A hub may leave public forms out where the workspace allows them, never allow them where it does not (the desk's option *Public forms*).
 	//
 	// Corresponds with GET /public-forms:policy (the `ReadPublicFormsPolicy` operationId).
 	ReadPublicFormsPolicy(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
@@ -46096,7 +46096,7 @@ type ClientInterface interface {
 
 	// SetModuleOptionWithBody Add an option of a product, leave it out, or leave it to the level above
 	//
-	// Writes one option of the product at the workspace, at one hub with `hub_id`, or at one collection with `collection_id`, or leaves it to the level above with `INHERIT`. At the workspace `ON` allows the option and puts it in the standard set a hub gets when it adds the product, `AVAILABLE` allows it outside that set, and `OFF` allows it nowhere; a hub and a collection store only `ON` or `OFF` (`module.option_value_invalid`). A collection writes only an option it may leave out (`module.option_hub_only`) and never uses one its hub does not (`module.option_not_in_hub`). A hub or a collection where the product is off is refused with `module.off`; `ON` where a level above holds `OFF` with `setting.not_allowed`; a lock above with `setting.locked`, its `origin` as the parameter; leaving out what an option in use needs with `module.needed`. A write at the workspace changes no hub that uses the product: each hub storing nothing for the option keeps the value it had as its own. `hub_ids` goes with `ON` or `AVAILABLE` at the workspace only and adds the option in each hub named. Leaving an option out hides what it holds and deletes nothing. Needs the right to change the shape of the place, and of each hub named. Every write is in the audit trail. The answer is every option of the product at the place.
+	// Writes one option of the product at the workspace, at one hub with `hub_id`, or at one collection with `collection_id`, or leaves it to the level above with `INHERIT`. At the workspace `ON` allows the option and puts it in the standard set a hub gets when it adds the product, `AVAILABLE` allows it outside that set, and `OFF` allows it nowhere; a hub and a collection store only `ON` or `OFF` (`module.option_value_invalid`). A collection writes only an option it may leave out (`module.option_hub_only`) and never uses one its hub does not (`module.option_not_in_hub`). A hub or a collection where the product is off is refused with `module.off`; `ON` where a level above holds `OFF` with `setting.not_allowed`; a lock above with `setting.locked`, its `origin` as the parameter; leaving out what an option in use needs with `module.needed`. A write at the workspace changes no hub that uses the product: each hub storing nothing for the option keeps the value it had as its own. `hub_ids` goes with `ON` or `AVAILABLE` at the workspace only and adds the option in each hub named. Leaving an option out hides what it holds and deletes nothing. Needs the right to change the shape of the place, and of each hub named. A flag option (`kind: FLAG`) opens something to people without an account: a hub only narrows it, so its `ON` where the levels above do not allow it is `setting.not_allowed`; at the workspace it needs MANAGE_MEMBERS as well, and an agent never switches it (`module.agent_decides_flag_not`). Every write is in the audit trail. The answer is every option of the product at the place.
 	//
 	// Takes any type of body and a specified content type.
 	//
@@ -46105,7 +46105,7 @@ type ClientInterface interface {
 
 	// SetModuleOption Add an option of a product, leave it out, or leave it to the level above
 	//
-	// Writes one option of the product at the workspace, at one hub with `hub_id`, or at one collection with `collection_id`, or leaves it to the level above with `INHERIT`. At the workspace `ON` allows the option and puts it in the standard set a hub gets when it adds the product, `AVAILABLE` allows it outside that set, and `OFF` allows it nowhere; a hub and a collection store only `ON` or `OFF` (`module.option_value_invalid`). A collection writes only an option it may leave out (`module.option_hub_only`) and never uses one its hub does not (`module.option_not_in_hub`). A hub or a collection where the product is off is refused with `module.off`; `ON` where a level above holds `OFF` with `setting.not_allowed`; a lock above with `setting.locked`, its `origin` as the parameter; leaving out what an option in use needs with `module.needed`. A write at the workspace changes no hub that uses the product: each hub storing nothing for the option keeps the value it had as its own. `hub_ids` goes with `ON` or `AVAILABLE` at the workspace only and adds the option in each hub named. Leaving an option out hides what it holds and deletes nothing. Needs the right to change the shape of the place, and of each hub named. Every write is in the audit trail. The answer is every option of the product at the place.
+	// Writes one option of the product at the workspace, at one hub with `hub_id`, or at one collection with `collection_id`, or leaves it to the level above with `INHERIT`. At the workspace `ON` allows the option and puts it in the standard set a hub gets when it adds the product, `AVAILABLE` allows it outside that set, and `OFF` allows it nowhere; a hub and a collection store only `ON` or `OFF` (`module.option_value_invalid`). A collection writes only an option it may leave out (`module.option_hub_only`) and never uses one its hub does not (`module.option_not_in_hub`). A hub or a collection where the product is off is refused with `module.off`; `ON` where a level above holds `OFF` with `setting.not_allowed`; a lock above with `setting.locked`, its `origin` as the parameter; leaving out what an option in use needs with `module.needed`. A write at the workspace changes no hub that uses the product: each hub storing nothing for the option keeps the value it had as its own. `hub_ids` goes with `ON` or `AVAILABLE` at the workspace only and adds the option in each hub named. Leaving an option out hides what it holds and deletes nothing. Needs the right to change the shape of the place, and of each hub named. A flag option (`kind: FLAG`) opens something to people without an account: a hub only narrows it, so its `ON` where the levels above do not allow it is `setting.not_allowed`; at the workspace it needs MANAGE_MEMBERS as well, and an agent never switches it (`module.agent_decides_flag_not`). Every write is in the audit trail. The answer is every option of the product at the place.
 	//
 	// Takes a body of the `application/json` content type.
 	//
@@ -55397,7 +55397,7 @@ func (c *Client) ImportPlan(ctx context.Context, collectionId SprintCollectionId
 
 // DeletePublicForm Take a collection's public form away
 //
-// The link answers nothing from then on. Needs MANAGE_MEMBERS at the collection.
+// The link answers nothing from then on. Needs MANAGE_MEMBERS at the collection. Needs the service desk's option *Public forms* in use at the collection's hub (`module.option_off`).
 //
 // Corresponds with DELETE /collections/{collectionId}/public-form (the `DeletePublicForm` operationId).
 func (c *Client) DeletePublicForm(ctx context.Context, collectionId PublicFormCollectionId, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -55414,7 +55414,7 @@ func (c *Client) DeletePublicForm(ctx context.Context, collectionId PublicFormCo
 
 // ReadPublicForm A collection's public form
 //
-// Who made the collection's public form and when - never its token -, or `public_forms.link_not_found` when it has none. Needs MANAGE_MEMBERS at the collection.
+// Who made the collection's public form and when - never its token -, or `public_forms.link_not_found` when it has none. Needs MANAGE_MEMBERS at the collection. Needs the service desk's option *Public forms* in use at the collection's hub (`module.option_off`).
 //
 // Corresponds with GET /collections/{collectionId}/public-form (the `ReadPublicForm` operationId).
 func (c *Client) ReadPublicForm(ctx context.Context, collectionId PublicFormCollectionId, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -55431,7 +55431,7 @@ func (c *Client) ReadPublicForm(ctx context.Context, collectionId PublicFormColl
 
 // CreatePublicForm Make a collection's public form
 //
-// Makes the collection's public form and answers its token - once; only a hash of it is kept. Whoever holds the link raises a request of a type whose form names the PUBLIC channel and leaves it open, without signing in. A new link replaces the previous one, which stops answering. Refused with `public_forms.off` unless the workspace allows public forms. A request is filed as the person who made the link, on the visitor's behalf: once they may no longer create entries in the collection, the form answers nothing. Needs MANAGE_MEMBERS at the collection; an agent never makes one.
+// Makes the collection's public form and answers its token - once; only a hash of it is kept. Whoever holds the link raises a request of a type whose form names the PUBLIC channel and leaves it open, without signing in. A new link replaces the previous one, which stops answering. Refused with `public_forms.off` unless the workspace allows public forms. A request is filed as the person who made the link, on the visitor's behalf: once they may no longer create entries in the collection, the form answers nothing, as it does once the collection's hub leaves public forms out. Needs MANAGE_MEMBERS at the collection; an agent never makes one. Needs the service desk's option *Public forms* in use at the collection's hub (`module.option_off`): a hub only narrows what the workspace allows.
 //
 // Corresponds with POST /collections/{collectionId}/public-form (the `CreatePublicForm` operationId).
 func (c *Client) CreatePublicForm(ctx context.Context, collectionId PublicFormCollectionId, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -67432,7 +67432,7 @@ func (c *Client) OpenPrivateHub(ctx context.Context, hubId HubId, params *OpenPr
 
 // ReadPublicFormsPolicy Whether collections may take requests through a public form
 //
-// Whether the workspace lets a collection take requests through a public form without signing in, the level that decided it and the level that locked it. Needs MANAGE_MEMBERS at the workspace.
+// Whether the workspace lets a collection take requests through a public form without signing in, the level that decided it and the level that locked it. Needs MANAGE_MEMBERS at the workspace. A hub may leave public forms out where the workspace allows them, never allow them where it does not (the desk's option *Public forms*).
 //
 // Corresponds with GET /public-forms:policy (the `ReadPublicFormsPolicy` operationId).
 func (c *Client) ReadPublicFormsPolicy(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -70607,7 +70607,7 @@ func (c *Client) ListModuleOptions(ctx context.Context, module Module, params *L
 
 // SetModuleOptionWithBody Add an option of a product, leave it out, or leave it to the level above
 //
-// Writes one option of the product at the workspace, at one hub with `hub_id`, or at one collection with `collection_id`, or leaves it to the level above with `INHERIT`. At the workspace `ON` allows the option and puts it in the standard set a hub gets when it adds the product, `AVAILABLE` allows it outside that set, and `OFF` allows it nowhere; a hub and a collection store only `ON` or `OFF` (`module.option_value_invalid`). A collection writes only an option it may leave out (`module.option_hub_only`) and never uses one its hub does not (`module.option_not_in_hub`). A hub or a collection where the product is off is refused with `module.off`; `ON` where a level above holds `OFF` with `setting.not_allowed`; a lock above with `setting.locked`, its `origin` as the parameter; leaving out what an option in use needs with `module.needed`. A write at the workspace changes no hub that uses the product: each hub storing nothing for the option keeps the value it had as its own. `hub_ids` goes with `ON` or `AVAILABLE` at the workspace only and adds the option in each hub named. Leaving an option out hides what it holds and deletes nothing. Needs the right to change the shape of the place, and of each hub named. Every write is in the audit trail. The answer is every option of the product at the place.
+// Writes one option of the product at the workspace, at one hub with `hub_id`, or at one collection with `collection_id`, or leaves it to the level above with `INHERIT`. At the workspace `ON` allows the option and puts it in the standard set a hub gets when it adds the product, `AVAILABLE` allows it outside that set, and `OFF` allows it nowhere; a hub and a collection store only `ON` or `OFF` (`module.option_value_invalid`). A collection writes only an option it may leave out (`module.option_hub_only`) and never uses one its hub does not (`module.option_not_in_hub`). A hub or a collection where the product is off is refused with `module.off`; `ON` where a level above holds `OFF` with `setting.not_allowed`; a lock above with `setting.locked`, its `origin` as the parameter; leaving out what an option in use needs with `module.needed`. A write at the workspace changes no hub that uses the product: each hub storing nothing for the option keeps the value it had as its own. `hub_ids` goes with `ON` or `AVAILABLE` at the workspace only and adds the option in each hub named. Leaving an option out hides what it holds and deletes nothing. Needs the right to change the shape of the place, and of each hub named. A flag option (`kind: FLAG`) opens something to people without an account: a hub only narrows it, so its `ON` where the levels above do not allow it is `setting.not_allowed`; at the workspace it needs MANAGE_MEMBERS as well, and an agent never switches it (`module.agent_decides_flag_not`). Every write is in the audit trail. The answer is every option of the product at the place.
 //
 // Takes any type of body and a specified content type.
 //
@@ -70626,7 +70626,7 @@ func (c *Client) SetModuleOptionWithBody(ctx context.Context, module Module, opt
 
 // SetModuleOption Add an option of a product, leave it out, or leave it to the level above
 //
-// Writes one option of the product at the workspace, at one hub with `hub_id`, or at one collection with `collection_id`, or leaves it to the level above with `INHERIT`. At the workspace `ON` allows the option and puts it in the standard set a hub gets when it adds the product, `AVAILABLE` allows it outside that set, and `OFF` allows it nowhere; a hub and a collection store only `ON` or `OFF` (`module.option_value_invalid`). A collection writes only an option it may leave out (`module.option_hub_only`) and never uses one its hub does not (`module.option_not_in_hub`). A hub or a collection where the product is off is refused with `module.off`; `ON` where a level above holds `OFF` with `setting.not_allowed`; a lock above with `setting.locked`, its `origin` as the parameter; leaving out what an option in use needs with `module.needed`. A write at the workspace changes no hub that uses the product: each hub storing nothing for the option keeps the value it had as its own. `hub_ids` goes with `ON` or `AVAILABLE` at the workspace only and adds the option in each hub named. Leaving an option out hides what it holds and deletes nothing. Needs the right to change the shape of the place, and of each hub named. Every write is in the audit trail. The answer is every option of the product at the place.
+// Writes one option of the product at the workspace, at one hub with `hub_id`, or at one collection with `collection_id`, or leaves it to the level above with `INHERIT`. At the workspace `ON` allows the option and puts it in the standard set a hub gets when it adds the product, `AVAILABLE` allows it outside that set, and `OFF` allows it nowhere; a hub and a collection store only `ON` or `OFF` (`module.option_value_invalid`). A collection writes only an option it may leave out (`module.option_hub_only`) and never uses one its hub does not (`module.option_not_in_hub`). A hub or a collection where the product is off is refused with `module.off`; `ON` where a level above holds `OFF` with `setting.not_allowed`; a lock above with `setting.locked`, its `origin` as the parameter; leaving out what an option in use needs with `module.needed`. A write at the workspace changes no hub that uses the product: each hub storing nothing for the option keeps the value it had as its own. `hub_ids` goes with `ON` or `AVAILABLE` at the workspace only and adds the option in each hub named. Leaving an option out hides what it holds and deletes nothing. Needs the right to change the shape of the place, and of each hub named. A flag option (`kind: FLAG`) opens something to people without an account: a hub only narrows it, so its `ON` where the levels above do not allow it is `setting.not_allowed`; at the workspace it needs MANAGE_MEMBERS as well, and an agent never switches it (`module.agent_decides_flag_not`). Every write is in the audit trail. The answer is every option of the product at the place.
 //
 // Takes a body of the `application/json` content type.
 //
@@ -121074,7 +121074,7 @@ type ClientWithResponsesInterface interface {
 
 	// DeletePublicFormWithResponse Take a collection's public form away
 	//
-	// The link answers nothing from then on. Needs MANAGE_MEMBERS at the collection.
+	// The link answers nothing from then on. Needs MANAGE_MEMBERS at the collection. Needs the service desk's option *Public forms* in use at the collection's hub (`module.option_off`).
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -121083,7 +121083,7 @@ type ClientWithResponsesInterface interface {
 
 	// ReadPublicFormWithResponse A collection's public form
 	//
-	// Who made the collection's public form and when - never its token -, or `public_forms.link_not_found` when it has none. Needs MANAGE_MEMBERS at the collection.
+	// Who made the collection's public form and when - never its token -, or `public_forms.link_not_found` when it has none. Needs MANAGE_MEMBERS at the collection. Needs the service desk's option *Public forms* in use at the collection's hub (`module.option_off`).
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -121092,7 +121092,7 @@ type ClientWithResponsesInterface interface {
 
 	// CreatePublicFormWithResponse Make a collection's public form
 	//
-	// Makes the collection's public form and answers its token - once; only a hash of it is kept. Whoever holds the link raises a request of a type whose form names the PUBLIC channel and leaves it open, without signing in. A new link replaces the previous one, which stops answering. Refused with `public_forms.off` unless the workspace allows public forms. A request is filed as the person who made the link, on the visitor's behalf: once they may no longer create entries in the collection, the form answers nothing. Needs MANAGE_MEMBERS at the collection; an agent never makes one.
+	// Makes the collection's public form and answers its token - once; only a hash of it is kept. Whoever holds the link raises a request of a type whose form names the PUBLIC channel and leaves it open, without signing in. A new link replaces the previous one, which stops answering. Refused with `public_forms.off` unless the workspace allows public forms. A request is filed as the person who made the link, on the visitor's behalf: once they may no longer create entries in the collection, the form answers nothing, as it does once the collection's hub leaves public forms out. Needs MANAGE_MEMBERS at the collection; an agent never makes one. Needs the service desk's option *Public forms* in use at the collection's hub (`module.option_off`): a hub only narrows what the workspace allows.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -127148,7 +127148,7 @@ type ClientWithResponsesInterface interface {
 
 	// ReadPublicFormsPolicyWithResponse Whether collections may take requests through a public form
 	//
-	// Whether the workspace lets a collection take requests through a public form without signing in, the level that decided it and the level that locked it. Needs MANAGE_MEMBERS at the workspace.
+	// Whether the workspace lets a collection take requests through a public form without signing in, the level that decided it and the level that locked it. Needs MANAGE_MEMBERS at the workspace. A hub may leave public forms out where the workspace allows them, never allow them where it does not (the desk's option *Public forms*).
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -128857,7 +128857,7 @@ type ClientWithResponsesInterface interface {
 
 	// SetModuleOptionWithBodyWithResponse Add an option of a product, leave it out, or leave it to the level above
 	//
-	// Writes one option of the product at the workspace, at one hub with `hub_id`, or at one collection with `collection_id`, or leaves it to the level above with `INHERIT`. At the workspace `ON` allows the option and puts it in the standard set a hub gets when it adds the product, `AVAILABLE` allows it outside that set, and `OFF` allows it nowhere; a hub and a collection store only `ON` or `OFF` (`module.option_value_invalid`). A collection writes only an option it may leave out (`module.option_hub_only`) and never uses one its hub does not (`module.option_not_in_hub`). A hub or a collection where the product is off is refused with `module.off`; `ON` where a level above holds `OFF` with `setting.not_allowed`; a lock above with `setting.locked`, its `origin` as the parameter; leaving out what an option in use needs with `module.needed`. A write at the workspace changes no hub that uses the product: each hub storing nothing for the option keeps the value it had as its own. `hub_ids` goes with `ON` or `AVAILABLE` at the workspace only and adds the option in each hub named. Leaving an option out hides what it holds and deletes nothing. Needs the right to change the shape of the place, and of each hub named. Every write is in the audit trail. The answer is every option of the product at the place.
+	// Writes one option of the product at the workspace, at one hub with `hub_id`, or at one collection with `collection_id`, or leaves it to the level above with `INHERIT`. At the workspace `ON` allows the option and puts it in the standard set a hub gets when it adds the product, `AVAILABLE` allows it outside that set, and `OFF` allows it nowhere; a hub and a collection store only `ON` or `OFF` (`module.option_value_invalid`). A collection writes only an option it may leave out (`module.option_hub_only`) and never uses one its hub does not (`module.option_not_in_hub`). A hub or a collection where the product is off is refused with `module.off`; `ON` where a level above holds `OFF` with `setting.not_allowed`; a lock above with `setting.locked`, its `origin` as the parameter; leaving out what an option in use needs with `module.needed`. A write at the workspace changes no hub that uses the product: each hub storing nothing for the option keeps the value it had as its own. `hub_ids` goes with `ON` or `AVAILABLE` at the workspace only and adds the option in each hub named. Leaving an option out hides what it holds and deletes nothing. Needs the right to change the shape of the place, and of each hub named. A flag option (`kind: FLAG`) opens something to people without an account: a hub only narrows it, so its `ON` where the levels above do not allow it is `setting.not_allowed`; at the workspace it needs MANAGE_MEMBERS as well, and an agent never switches it (`module.agent_decides_flag_not`). Every write is in the audit trail. The answer is every option of the product at the place.
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -128866,7 +128866,7 @@ type ClientWithResponsesInterface interface {
 
 	// SetModuleOptionWithResponse Add an option of a product, leave it out, or leave it to the level above
 	//
-	// Writes one option of the product at the workspace, at one hub with `hub_id`, or at one collection with `collection_id`, or leaves it to the level above with `INHERIT`. At the workspace `ON` allows the option and puts it in the standard set a hub gets when it adds the product, `AVAILABLE` allows it outside that set, and `OFF` allows it nowhere; a hub and a collection store only `ON` or `OFF` (`module.option_value_invalid`). A collection writes only an option it may leave out (`module.option_hub_only`) and never uses one its hub does not (`module.option_not_in_hub`). A hub or a collection where the product is off is refused with `module.off`; `ON` where a level above holds `OFF` with `setting.not_allowed`; a lock above with `setting.locked`, its `origin` as the parameter; leaving out what an option in use needs with `module.needed`. A write at the workspace changes no hub that uses the product: each hub storing nothing for the option keeps the value it had as its own. `hub_ids` goes with `ON` or `AVAILABLE` at the workspace only and adds the option in each hub named. Leaving an option out hides what it holds and deletes nothing. Needs the right to change the shape of the place, and of each hub named. Every write is in the audit trail. The answer is every option of the product at the place.
+	// Writes one option of the product at the workspace, at one hub with `hub_id`, or at one collection with `collection_id`, or leaves it to the level above with `INHERIT`. At the workspace `ON` allows the option and puts it in the standard set a hub gets when it adds the product, `AVAILABLE` allows it outside that set, and `OFF` allows it nowhere; a hub and a collection store only `ON` or `OFF` (`module.option_value_invalid`). A collection writes only an option it may leave out (`module.option_hub_only`) and never uses one its hub does not (`module.option_not_in_hub`). A hub or a collection where the product is off is refused with `module.off`; `ON` where a level above holds `OFF` with `setting.not_allowed`; a lock above with `setting.locked`, its `origin` as the parameter; leaving out what an option in use needs with `module.needed`. A write at the workspace changes no hub that uses the product: each hub storing nothing for the option keeps the value it had as its own. `hub_ids` goes with `ON` or `AVAILABLE` at the workspace only and adds the option in each hub named. Leaving an option out hides what it holds and deletes nothing. Needs the right to change the shape of the place, and of each hub named. A flag option (`kind: FLAG`) opens something to people without an account: a hub only narrows it, so its `ON` where the levels above do not allow it is `setting.not_allowed`; at the workspace it needs MANAGE_MEMBERS as well, and an agent never switches it (`module.agent_decides_flag_not`). Every write is in the audit trail. The answer is every option of the product at the place.
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -182016,7 +182016,7 @@ func (c *ClientWithResponses) ImportPlanWithResponse(ctx context.Context, collec
 
 // DeletePublicFormWithResponse Take a collection's public form away
 //
-// The link answers nothing from then on. Needs MANAGE_MEMBERS at the collection.
+// The link answers nothing from then on. Needs MANAGE_MEMBERS at the collection. Needs the service desk's option *Public forms* in use at the collection's hub (`module.option_off`).
 //
 // Returns a wrapper object for the known response body format(s).
 //
@@ -182031,7 +182031,7 @@ func (c *ClientWithResponses) DeletePublicFormWithResponse(ctx context.Context, 
 
 // ReadPublicFormWithResponse A collection's public form
 //
-// Who made the collection's public form and when - never its token -, or `public_forms.link_not_found` when it has none. Needs MANAGE_MEMBERS at the collection.
+// Who made the collection's public form and when - never its token -, or `public_forms.link_not_found` when it has none. Needs MANAGE_MEMBERS at the collection. Needs the service desk's option *Public forms* in use at the collection's hub (`module.option_off`).
 //
 // Returns a wrapper object for the known response body format(s).
 //
@@ -182046,7 +182046,7 @@ func (c *ClientWithResponses) ReadPublicFormWithResponse(ctx context.Context, co
 
 // CreatePublicFormWithResponse Make a collection's public form
 //
-// Makes the collection's public form and answers its token - once; only a hash of it is kept. Whoever holds the link raises a request of a type whose form names the PUBLIC channel and leaves it open, without signing in. A new link replaces the previous one, which stops answering. Refused with `public_forms.off` unless the workspace allows public forms. A request is filed as the person who made the link, on the visitor's behalf: once they may no longer create entries in the collection, the form answers nothing. Needs MANAGE_MEMBERS at the collection; an agent never makes one.
+// Makes the collection's public form and answers its token - once; only a hash of it is kept. Whoever holds the link raises a request of a type whose form names the PUBLIC channel and leaves it open, without signing in. A new link replaces the previous one, which stops answering. Refused with `public_forms.off` unless the workspace allows public forms. A request is filed as the person who made the link, on the visitor's behalf: once they may no longer create entries in the collection, the form answers nothing, as it does once the collection's hub leaves public forms out. Needs MANAGE_MEMBERS at the collection; an agent never makes one. Needs the service desk's option *Public forms* in use at the collection's hub (`module.option_off`): a hub only narrows what the workspace allows.
 //
 // Returns a wrapper object for the known response body format(s).
 //
@@ -192020,7 +192020,7 @@ func (c *ClientWithResponses) OpenPrivateHubWithResponse(ctx context.Context, hu
 
 // ReadPublicFormsPolicyWithResponse Whether collections may take requests through a public form
 //
-// Whether the workspace lets a collection take requests through a public form without signing in, the level that decided it and the level that locked it. Needs MANAGE_MEMBERS at the workspace.
+// Whether the workspace lets a collection take requests through a public form without signing in, the level that decided it and the level that locked it. Needs MANAGE_MEMBERS at the workspace. A hub may leave public forms out where the workspace allows them, never allow them where it does not (the desk's option *Public forms*).
 //
 // Returns a wrapper object for the known response body format(s).
 //
@@ -194683,7 +194683,7 @@ func (c *ClientWithResponses) ListModuleOptionsWithResponse(ctx context.Context,
 
 // SetModuleOptionWithBodyWithResponse Add an option of a product, leave it out, or leave it to the level above
 //
-// Writes one option of the product at the workspace, at one hub with `hub_id`, or at one collection with `collection_id`, or leaves it to the level above with `INHERIT`. At the workspace `ON` allows the option and puts it in the standard set a hub gets when it adds the product, `AVAILABLE` allows it outside that set, and `OFF` allows it nowhere; a hub and a collection store only `ON` or `OFF` (`module.option_value_invalid`). A collection writes only an option it may leave out (`module.option_hub_only`) and never uses one its hub does not (`module.option_not_in_hub`). A hub or a collection where the product is off is refused with `module.off`; `ON` where a level above holds `OFF` with `setting.not_allowed`; a lock above with `setting.locked`, its `origin` as the parameter; leaving out what an option in use needs with `module.needed`. A write at the workspace changes no hub that uses the product: each hub storing nothing for the option keeps the value it had as its own. `hub_ids` goes with `ON` or `AVAILABLE` at the workspace only and adds the option in each hub named. Leaving an option out hides what it holds and deletes nothing. Needs the right to change the shape of the place, and of each hub named. Every write is in the audit trail. The answer is every option of the product at the place.
+// Writes one option of the product at the workspace, at one hub with `hub_id`, or at one collection with `collection_id`, or leaves it to the level above with `INHERIT`. At the workspace `ON` allows the option and puts it in the standard set a hub gets when it adds the product, `AVAILABLE` allows it outside that set, and `OFF` allows it nowhere; a hub and a collection store only `ON` or `OFF` (`module.option_value_invalid`). A collection writes only an option it may leave out (`module.option_hub_only`) and never uses one its hub does not (`module.option_not_in_hub`). A hub or a collection where the product is off is refused with `module.off`; `ON` where a level above holds `OFF` with `setting.not_allowed`; a lock above with `setting.locked`, its `origin` as the parameter; leaving out what an option in use needs with `module.needed`. A write at the workspace changes no hub that uses the product: each hub storing nothing for the option keeps the value it had as its own. `hub_ids` goes with `ON` or `AVAILABLE` at the workspace only and adds the option in each hub named. Leaving an option out hides what it holds and deletes nothing. Needs the right to change the shape of the place, and of each hub named. A flag option (`kind: FLAG`) opens something to people without an account: a hub only narrows it, so its `ON` where the levels above do not allow it is `setting.not_allowed`; at the workspace it needs MANAGE_MEMBERS as well, and an agent never switches it (`module.agent_decides_flag_not`). Every write is in the audit trail. The answer is every option of the product at the place.
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
@@ -194698,7 +194698,7 @@ func (c *ClientWithResponses) SetModuleOptionWithBodyWithResponse(ctx context.Co
 
 // SetModuleOptionWithResponse Add an option of a product, leave it out, or leave it to the level above
 //
-// Writes one option of the product at the workspace, at one hub with `hub_id`, or at one collection with `collection_id`, or leaves it to the level above with `INHERIT`. At the workspace `ON` allows the option and puts it in the standard set a hub gets when it adds the product, `AVAILABLE` allows it outside that set, and `OFF` allows it nowhere; a hub and a collection store only `ON` or `OFF` (`module.option_value_invalid`). A collection writes only an option it may leave out (`module.option_hub_only`) and never uses one its hub does not (`module.option_not_in_hub`). A hub or a collection where the product is off is refused with `module.off`; `ON` where a level above holds `OFF` with `setting.not_allowed`; a lock above with `setting.locked`, its `origin` as the parameter; leaving out what an option in use needs with `module.needed`. A write at the workspace changes no hub that uses the product: each hub storing nothing for the option keeps the value it had as its own. `hub_ids` goes with `ON` or `AVAILABLE` at the workspace only and adds the option in each hub named. Leaving an option out hides what it holds and deletes nothing. Needs the right to change the shape of the place, and of each hub named. Every write is in the audit trail. The answer is every option of the product at the place.
+// Writes one option of the product at the workspace, at one hub with `hub_id`, or at one collection with `collection_id`, or leaves it to the level above with `INHERIT`. At the workspace `ON` allows the option and puts it in the standard set a hub gets when it adds the product, `AVAILABLE` allows it outside that set, and `OFF` allows it nowhere; a hub and a collection store only `ON` or `OFF` (`module.option_value_invalid`). A collection writes only an option it may leave out (`module.option_hub_only`) and never uses one its hub does not (`module.option_not_in_hub`). A hub or a collection where the product is off is refused with `module.off`; `ON` where a level above holds `OFF` with `setting.not_allowed`; a lock above with `setting.locked`, its `origin` as the parameter; leaving out what an option in use needs with `module.needed`. A write at the workspace changes no hub that uses the product: each hub storing nothing for the option keeps the value it had as its own. `hub_ids` goes with `ON` or `AVAILABLE` at the workspace only and adds the option in each hub named. Leaving an option out hides what it holds and deletes nothing. Needs the right to change the shape of the place, and of each hub named. A flag option (`kind: FLAG`) opens something to people without an account: a hub only narrows it, so its `ON` where the levels above do not allow it is `setting.not_allowed`; at the workspace it needs MANAGE_MEMBERS as well, and an agent never switches it (`module.agent_decides_flag_not`). Every write is in the audit trail. The answer is every option of the product at the place.
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //

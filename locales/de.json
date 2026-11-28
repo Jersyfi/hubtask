@@ -11430,6 +11430,7 @@
   "module.switch_invalid": "Wähle an, aus oder wie darüber.",
   "module.needed": "Etwas, das hier eingeschaltet ist, arbeitet mit diesem. Schalte zuerst das aus.",
   "module.option_off": "{option} ist hier nicht eingeschaltet. Wer diesen Ort gestaltet, kann es hinzufügen.",
+  "module.agent_decides_flag_not": "Ob etwas für Menschen ohne Konto geöffnet wird, entscheidet ein Mensch, kein Agent.",
   "module.option_unknown": "Dieses Produkt hat keine solche Option.",
   "module.option_value_invalid": "Dieser Wert lässt sich hier nicht speichern. Ein Hub und eine Liste schalten eine Option nur an oder aus.",
   "module.option_hub_only": "Diese Option wählt jeder Hub; eine Liste kann sie nicht weglassen.",
