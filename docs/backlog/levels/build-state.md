@@ -916,7 +916,8 @@ Premises of the concept or specification the code proved false, and how the buil
 125. *A summary does not group by `labels`, `parent` or `ancestor.<key>`*: `ParseAggregation`
      refuses every paged grouping but `parent_id` `query.field_not_groupable`; before, `parent` and
      `ancestor.<key>` reached the compiler and failed as an internal error. Contract §5 says
-     `aggregateItems` takes the new groupable fields; that is not built.
+     `aggregateItems` takes the new groupable fields: `due_bucket`, `parent` and `ancestor.<key>`
+     since choice 132.
 126. *The readable collections' refusal names its asker*: `Spec.CollectionsAskedBy` answers the
      grouping's field where it asks, else the first `ancestor.<key>` leaf (`Needs.CollectionsFor`).
 127. *`ancestor.<key>:` is a query line key*: `resolveKey` recognises the family by
@@ -963,8 +964,21 @@ Premises of the concept or specification the code proved false, and how the buil
      (`answerDue`, `view.DueMomentsOf`); a grouping's groups come in the enum's order, each counted.
 131. *A summary refuses `due_bucket` until it answers the moments*: `ParseAggregation` refuses it
      `query.field_not_groupable`, as `labels`, `parent` and `ancestor.<key>` (choice 125); before, a
-     summary by it would have reached the compiler unanswered and failed as an internal error. The
-     summaries by the new groupable fields are the next step (S2).
+     summary by it would have reached the compiler unanswered and failed as an internal error. Choice
+     132 answers them.
+132. *A summary groups by `due_bucket`, `parent` and `ancestor.<key>`, one key per entry*:
+     `AggregateItems` answers the filter and the grouping as `QueryItems` answers a query's
+     (`Aggregation.Grouping`/`Answered` over `answerLevels`, `answerDue`, `answerReadable`), so a
+     summary's filter leaves on `parent`, `ancestor.<key>` and `due_bucket` are answered too, which
+     they were not before; `answerDue` needed no split. The key is a CASE in SELECT and GROUP BY
+     (`answeredGroupKey`): the bucket as `dueKey`; the tree parent, else a shared parent, else
+     `UNAVAILABLE` where the parent's collection is unreadable, else `part_of_id`; the ancestor, else
+     `UNAVAILABLE`. Choice 122 holds in a summary: the use case reads the distinct parents out of
+     reach of the kept parts (`ItemAggregates.UnavailableParents`, at most `MaxGroups`, in id order)
+     and binds those `PartsReading.Permitted` answers (`Aggregation.Shared`); their parts count under
+     them. Past `MaxGroups` such parents, the rest count under `UNAVAILABLE` - closed, never leaking;
+     the query, too, moves only the parts of one page. Rows keep `ORDER BY 1`: the bucket keys
+     and `UNAVAILABLE` sort as text, not in a board's order.
 
 ## Reviews
 

@@ -700,6 +700,42 @@ func rankKey(rank float32) string {
 
 var _ repository.ItemAggregates = ItemRepository{}
 
+// UnavailableParents answers the parents out of the readable collections of the kept parts,
+// each once, in id order, at most limit (choice 122).
+func (r ItemRepository) UnavailableParents(
+	ctx context.Context, search repository.ItemSearch, readable []shared.ID, limit int,
+) ([]shared.ID, error) {
+	tx, err := FromContext(ctx)
+	if err != nil {
+		return nil, err
+	}
+	statement, err := query.UnavailableParents(search, readable, limit)
+	if err != nil {
+		return nil, err
+	}
+	rows, err := tx.Query(ctx, statement.SQL, statement.Args...)
+	if err != nil {
+		return nil, queryFailed("reading the unavailable parents", err)
+	}
+	defer rows.Close()
+	parents := []shared.ID{}
+	for rows.Next() {
+		var value pgtype.UUID
+		if err := rows.Scan(&value); err != nil {
+			return nil, queryFailed("reading an unavailable parent", err)
+		}
+		id, err := idFrom(value)
+		if err != nil {
+			return nil, err
+		}
+		parents = append(parents, id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, queryFailed("reading the unavailable parents", err)
+	}
+	return parents, nil
+}
+
 // Aggregate answers a summary of the entries the search keeps, one row per group and period.
 func (r ItemRepository) Aggregate(
 	ctx context.Context, search repository.ItemSearch, aggregation view.Aggregation, timeZone string,

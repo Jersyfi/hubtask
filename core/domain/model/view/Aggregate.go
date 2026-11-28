@@ -203,6 +203,26 @@ type Aggregation struct {
 	// asking, from its clock (rule 4).
 	Started []string
 	Now     time.Time
+	// Levels, Readable and Due answer a grouping by ancestor, by the parent across places or by
+	// due_bucket as GroupBy's members of those names do; set by the use case (Grouping, Answered).
+	Levels   []LevelRef
+	Readable []shared.ID
+	Due      DueMoments
+	// Shared are the parents outside Readable that the reader may read by a share of their own,
+	// asked by the use case: grouped by parent, their parts count under them (choice 122).
+	Shared []shared.ID
+}
+
+// Grouping is the summary's grouping as a query's GroupBy, for the use case to answer as it
+// answers a query's.
+func (a Aggregation) Grouping() GroupBy {
+	return GroupBy{Field: a.GroupBy, Levels: a.Levels, Readable: a.Readable, Due: a.Due}
+}
+
+// Answered takes what the use case answered on the grouping.
+func (a Aggregation) Answered(group GroupBy) Aggregation {
+	a.Levels, a.Readable, a.Due = group.Levels, group.Readable, group.Due
+	return a
 }
 
 // IsGrouped reports whether the aggregation is split by a field.
@@ -305,10 +325,9 @@ func ParseAggregation(raw any, path string) (Aggregation, error) {
 		if err != nil {
 			return Aggregation{}, err
 		}
-		// A summary keys a row by one value: a grouping in pages but by parent_id has none. Its
-		// buckets need the reader's moments, which a summary does not answer yet.
-		if paged := (GroupBy{Field: target}).Paged(); !target.Groupable || paged && target.Name != FieldParentID ||
-			target.Name == FieldDueBucket {
+		// A summary keys a row by one value: labels, where an entry stands in each of its
+		// groups, have none.
+		if !target.Groupable || target.Name == FieldLabels {
 			return Aggregation{}, fieldError(path+"/group_by", "query.field_not_groupable",
 				map[string]string{"field": target.Name})
 		}

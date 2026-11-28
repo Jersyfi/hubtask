@@ -149,12 +149,69 @@ func (b *builder) aggregateGroupKey(aggregation view.Aggregation) {
 		b.customGroupKey(aggregation.GroupBy)
 		return
 	}
+	if b.answeredGroupKey(aggregation) {
+		return
+	}
 	group, ok := column(aggregation.GroupBy, itemPrefix)
 	if !ok {
 		b.fail(errFieldNotCompilable(aggregation.GroupBy))
 		return
 	}
 	b.write(group, `::text`)
+}
+
+// answeredGroupKey writes the key of a grouping the use case answered, and reports whether it
+// was one: the due bucket, the parent across places, the ancestor on a level. A part whose parent
+// is out of reach is keyed UNAVAILABLE, so no unreadable parent's id reaches a row; a CASE here is
+// fine, as SELECT and GROUP BY read no index (known-traps.md). Unanswered, it is refused.
+func (b *builder) answeredGroupKey(aggregation view.Aggregation) bool {
+	field := aggregation.GroupBy
+	_, byAncestor := view.AncestorField(field.Name)
+	switch {
+	case field.Name == view.FieldDueBucket:
+		if aggregation.Due.IsZero() {
+			b.fail(errNotAnswered(field))
+			return true
+		}
+		b.dueKey(aggregation.Due)
+	case field.Name == view.FieldParent:
+		if aggregation.Readable == nil {
+			b.fail(errNotAnswered(field))
+			return true
+		}
+		b.write(`CASE WHEN wi.parent_id IS NOT NULL THEN wi.parent_id::text WHEN wi.part_of_id = ANY(`)
+		b.param(identifiers(aggregation.Shared))
+		b.write(`::uuid[]) THEN wi.part_of_id::text WHEN `)
+		b.unavailable(aggregation.Readable)
+		b.write(` THEN '`, view.GroupUnavailable, `' ELSE wi.part_of_id::text END`)
+	case byAncestor:
+		if aggregation.Readable == nil {
+			b.fail(errNotAnswered(field))
+			return true
+		}
+		ref, known := aggregation.Grouping().Ancestor()
+		b.write(`CASE WHEN `)
+		b.unavailable(aggregation.Readable)
+		b.write(` THEN '`, view.GroupUnavailable, `' ELSE (`)
+		b.ancestorKey(ref, known, aggregation.Readable)
+		b.write(`)::text END`)
+	default:
+		return false
+	}
+	return true
+}
+
+// UnavailableParents compiles the parents of the kept parts whose parent stands in none of the
+// readable collections, each once, in id order, at most limit (choice 122).
+func UnavailableParents(search repository.ItemSearch, readable []shared.ID, limit int) (Statement, error) {
+	b := newBuilder(search)
+	b.write(`SELECT DISTINCT wi.part_of_id FROM work_item wi WHERE `)
+	b.predicates(search)
+	b.write(` AND `)
+	b.unavailable(readable)
+	b.write(` ORDER BY 1 LIMIT `)
+	b.param(int64(limit))
+	return b.statement()
 }
 
 func (b *builder) aggregateBucket(aggregation view.Aggregation, timeZone string) {

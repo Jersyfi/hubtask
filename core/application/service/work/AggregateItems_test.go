@@ -23,6 +23,17 @@ import (
 type aggregates struct {
 	asked       repository.ItemSearch
 	aggregation view.Aggregation
+	// unavailable answers the parents out of reach; readable and limit record what was asked.
+	unavailable []shared.ID
+	readable    []shared.ID
+	limit       int
+}
+
+func (a *aggregates) UnavailableParents(
+	_ context.Context, _ repository.ItemSearch, readable []shared.ID, limit int,
+) ([]shared.ID, error) {
+	a.readable, a.limit = readable, limit
+	return a.unavailable, nil
 }
 
 func (a *aggregates) Aggregate(
@@ -349,5 +360,74 @@ func TestAQueryLineIsCountedAsTheReaderMaySeeIt(t *testing.T) {
 	var domainErr *shared.Error
 	if !errors.As(err, &domainErr) || domainErr.Fields[0].Code != "query.sort_not_here" {
 		t.Fatalf("a sort in a count answered %v", err)
+	}
+}
+
+// Contract §5: a summary by the due bucket, by the ancestor on a level or by the parent across
+// places hands the adapter what the query's grouping would carry - the reader's moments, the
+// ancestor's level and the collections the reader reads.
+func TestASummaryByTheNewGroupableFieldsIsAnswered(t *testing.T) {
+	_, open, _ := destinationsFixture()
+	for _, field := range []string{"due_bucket", "ancestor.theme", "parent"} {
+		t.Run(field, func(t *testing.T) {
+			h, adapter, _ := aggregateFixture(&reader{permit: map[shared.ID]bool{open: true}})
+			h.Query.Collections, h.Query.Reader = h.Collections, h.Reader
+			h.Query.Levels = &listedLevels{rows: queryLevelRows()}
+			registry, err := usecase.NewRegistry(nil, h.Descriptor())
+			if err != nil {
+				t.Fatal(err)
+			}
+			if _, err := registry.Invoke(t.Context(), AggregateItemsName, summaryActor(), usecase.Input{
+				"scope_workspace": true, "aggregate": map[string]any{"function": "COUNT", "group_by": field},
+			}); err != nil {
+				t.Fatalf("summarising: %v", err)
+			}
+			got := adapter.aggregation
+			switch field {
+			case "due_bucket":
+				if got.Due.IsZero() || !got.Due.Today.Before(got.Due.Tomorrow) {
+					t.Errorf("the moments %+v", got.Due)
+				}
+			case "ancestor.theme":
+				if len(got.Levels) != 1 || got.Levels[0].Key != "theme" || !slices.Equal(got.Readable, []shared.ID{open}) {
+					t.Errorf("the level %+v, the readable %v", got.Levels, got.Readable)
+				}
+			case "parent":
+				if !slices.Equal(got.Readable, []shared.ID{open}) || got.Shared != nil {
+					t.Errorf("the readable %v, the shared %v", got.Readable, got.Shared)
+				}
+			}
+		})
+	}
+}
+
+// Choice 122 in a summary: a parent out of the readable collections that the reader may read by a
+// share of its own is bound, so its parts count under it, as the query heads its group; the
+// parents are asked in one batch, at most MaxGroups.
+func TestASummaryByParentCountsASharedParentAsItsGroup(t *testing.T) {
+	store, containerStore, uow := queryFixture()
+	stranger := shared.MustParseID("0192f000-0000-7000-8000-000000000399")
+	h, adapter, _ := aggregateFixture(&reader{permit: map[shared.ID]bool{}})
+	h.Query.Collections, h.Query.Reader = h.Collections, h.Reader
+	permits := &reader{permit: map[shared.ID]bool{readItemID: true}}
+	h.Query.Parts = PartsReading{
+		Items: store, Parts: partStore{items: store}, Batch: itemBatch{items: store}, Containers: containerStore,
+		Anchored: &authorizer{}, Reader: permits, UnitOfWork: uow,
+	}
+	adapter.unavailable = []shared.ID{readItemID, stranger}
+	registry, err := usecase.NewRegistry(nil, h.Descriptor())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := registry.Invoke(t.Context(), AggregateItemsName, summaryActor(), usecase.Input{
+		"scope_workspace": true, "aggregate": map[string]any{"function": "COUNT", "group_by": "parent"},
+	}); err != nil {
+		t.Fatalf("summarising: %v", err)
+	}
+	if adapter.limit != view.MaxGroups || adapter.readable == nil {
+		t.Errorf("asked %d parents over %v", adapter.limit, adapter.readable)
+	}
+	if !slices.Equal(adapter.aggregation.Shared, []shared.ID{readItemID}) {
+		t.Errorf("the shared parents %v", adapter.aggregation.Shared)
 	}
 }

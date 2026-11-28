@@ -1017,6 +1017,10 @@ type ItemTallies interface {
 type ItemAggregates interface {
 	Aggregate(ctx context.Context, search ItemSearch, aggregation view.Aggregation, timeZone string) (
 		ItemAggregateResult, error)
+	// UnavailableParents answers the parents in another place of the kept parts whose parent
+	// stands in none of the readable collections, each once, in id order, at most limit: the
+	// parents a summary by parent asks the reader about (choice 122).
+	UnavailableParents(ctx context.Context, search ItemSearch, readable []shared.ID, limit int) ([]shared.ID, error)
 }
 
 // ItemAggregateResult is the answer: its rows in the group's order, then the period's, and whether

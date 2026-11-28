@@ -90,6 +90,7 @@ func (h AggregateItems) Execute(
 		anchor      repository.Anchor
 		path        = []identity.Scope{identity.TenantScope()}
 		scope       shared.ID
+		hub         shared.ID
 		collections []domain.Container
 	)
 	if resolved.Scope.Workspace {
@@ -102,7 +103,7 @@ func (h AggregateItems) Execute(
 		if err != nil {
 			return repository.ItemAggregateResult{}, err
 		}
-		path = containerPath(container)
+		path, hub = containerPath(container), hubOfAnchor(container)
 		if err := q.Authorizer.Authorize(ctx, actor, access.Request{
 			Permission: service.PermissionRead,
 			Path:       path,
@@ -130,10 +131,19 @@ func (h AggregateItems) Execute(
 			return repository.ItemAggregateResult{}, err
 		}
 	}
-	// The filter's levels: a summary grouped by level reads its keys off the rows.
-	if resolved, err = answerLevels(ctx, actor, q.UnitOfWork, q.Levels, resolved, ""); err != nil {
+	// The filter and the grouping are answered as a query's are, so a summary counts each entry
+	// under the key the query would group it by (contract §5).
+	asked := view.Spec{Filter: resolved.Filter, GroupBy: aggregation.Grouping()}
+	if asked, err = answerLevels(ctx, actor, q.UnitOfWork, q.Levels, asked, hub); err != nil {
 		return repository.ItemAggregateResult{}, err
 	}
+	if asked, err = answerDue(ctx, actor, q.UnitOfWork, q.Clock, q.Weeks, asked, hub); err != nil {
+		return repository.ItemAggregateResult{}, err
+	}
+	if asked, err = q.answerReadable(ctx, actor, asked); err != nil {
+		return repository.ItemAggregateResult{}, err
+	}
+	resolved.Filter, aggregation = asked.Filter, aggregation.Answered(asked.GroupBy)
 	// A field hidden from the reader is no more summed than it is filtered by (UC-ID-27 check 3).
 	if q.Gate.Sight.Wired() {
 		lens, err := q.Gate.Sight.Lens(ctx, q.UnitOfWork, actor)
@@ -171,9 +181,19 @@ func (h AggregateItems) Execute(
 				return err
 			}
 		}
-		result, err = h.Aggregates.Aggregate(ctx, repository.ItemSearch{
-			Anchor: anchor, Spec: shaped, Language: actor.Locale,
-		}, summary, location)
+		search := repository.ItemSearch{Anchor: anchor, Spec: shaped, Language: actor.Locale}
+		if summary.GroupBy.Name == view.FieldParent && q.Parts.Reads() {
+			// A parent out of reach that is shared with the reader counts as its own group, as
+			// the query heads it (choice 122); past MaxGroups such parents stay UNAVAILABLE.
+			parents, err := h.Aggregates.UnavailableParents(ctx, search, summary.Readable, view.MaxGroups)
+			if err != nil {
+				return err
+			}
+			if summary.Shared, err = q.Parts.Permitted(ctx, actor, parents); err != nil {
+				return err
+			}
+		}
+		result, err = h.Aggregates.Aggregate(ctx, search, summary, location)
 		return err
 	})
 	return result, err
