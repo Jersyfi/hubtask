@@ -39,6 +39,19 @@ func (q *Queries) CountPromisesReach(ctx context.Context, hubID pgtype.UUID) (Co
 	return i, err
 }
 
+const countReplyTemplatesReach = `-- name: CountReplyTemplatesReach :one
+SELECT count(*)::int AS templates FROM reply_template WHERE tenant_id = current_tenant_id()
+`
+
+// What leaving the desk's Reply templates out hides at the workspace or at a hub: the workspace's
+// canned replies, as no hub has templates of its own.
+func (q *Queries) CountReplyTemplatesReach(ctx context.Context) (int32, error) {
+	row := q.db.QueryRow(ctx, countReplyTemplatesReach)
+	var templates int32
+	err := row.Scan(&templates)
+	return templates, err
+}
+
 const countRequesterOrganisations = `-- name: CountRequesterOrganisations :one
 SELECT count(*)::int AS held FROM requester_organisation
 `

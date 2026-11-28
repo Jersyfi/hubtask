@@ -602,3 +602,52 @@ func TestCountOptionReachCountsOnlyTheCallersOwnPromises(t *testing.T) {
 		t.Errorf("B, naming A's hub, counts %v, want nothing", got)
 	}
 }
+
+// replyTemplateIn writes a canned reply of the workspace under a key of its own.
+func replyTemplateIn(ctx context.Context, t *testing.T, admin *pgxpool.Pool, tenant shared.ID) {
+	t.Helper()
+	key := "r" + strings.ReplaceAll(freshID(t).String(), "-", "")
+	if _, err := admin.Exec(ctx, `INSERT INTO reply_template (id, tenant_id, key, name, body, created_at, updated_at)
+		VALUES ($1, $2, $3, 'Thanks', 'Thank you.', now(), now())`, freshID(t).String(), tenant.String(), key); err != nil {
+		t.Fatalf("writing a reply template: %v", err)
+	}
+}
+
+func countReplyTemplatesReach(ctx context.Context, t *testing.T, tenant, hub shared.ID) map[string]int {
+	t.Helper()
+	var counts map[string]int
+	if err := read(ctx, t, tenant, func(ctx context.Context) error {
+		var err error
+		counts, err = postgres.OptionReachRepository{}.CountOptionReach(ctx, module.ReplyTemplates, hub, "")
+		return err
+	}); err != nil {
+		t.Fatalf("counting what reply templates hold: %v", err)
+	}
+	return counts
+}
+
+// CountOptionReach for the desk's Reply templates (UC-WRK-50 check 8), with its cross-tenant
+// negative test (gate SG-3): the workspace's templates, at the workspace and at a hub alike, since
+// a hub has none of its own; B's never A's.
+func TestCountOptionReachCountsOnlyTheCallersOwnReplyTemplates(t *testing.T) {
+	ctx := context.Background()
+	seedContainerTenants(ctx, t)
+	tenant, author := seedOwnTenant(ctx, t)
+	admin := adminPool(ctx, t)
+
+	hub, _ := hubWithCollection(ctx, t, tenant, author)
+	replyTemplateIn(ctx, t, admin, tenant)
+	replyTemplateIn(ctx, t, admin, tenant)
+	foreign, _ := seedOwnTenant(ctx, t)
+	replyTemplateIn(ctx, t, admin, foreign)
+
+	if got, want := countReplyTemplatesReach(ctx, t, tenant, ""), map[string]int{"templates": 2}; !maps.Equal(got, want) {
+		t.Errorf("the workspace counts %v, want %v", got, want)
+	}
+	if got, want := countReplyTemplatesReach(ctx, t, tenant, hub), map[string]int{"templates": 2}; !maps.Equal(got, want) {
+		t.Errorf("the hub counts %v, want %v", got, want)
+	}
+	if got, want := countReplyTemplatesReach(ctx, t, foreign, hub), map[string]int{"templates": 1}; !maps.Equal(got, want) {
+		t.Errorf("another workspace, naming A's hub, counts %v, want its own alone", got)
+	}
+}

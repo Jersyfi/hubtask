@@ -408,3 +408,8 @@ SELECT
       AND (sqlc.narg('hub_id')::uuid IS NULL OR wi.collection_id IN (
         SELECT c.id FROM container c
         WHERE c.tenant_id = current_tenant_id() AND c.parent_id = sqlc.narg('hub_id')::uuid)))::int AS entries;
+
+-- name: CountReplyTemplatesReach :one
+-- What leaving the desk's Reply templates out hides at the workspace or at a hub: the workspace's
+-- canned replies, as no hub has templates of its own.
+SELECT count(*)::int AS templates FROM reply_template WHERE tenant_id = current_tenant_id();
