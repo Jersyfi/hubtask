@@ -3607,7 +3607,7 @@ paths:
         holidays and its time zone. With `include_offered`, also the installation's calendars of a
         key the workspace holds none under, each `offered` - a policy may name one and a hub may
         keep its own version of it; the workspace's calendar of a key the installation also offers
-        then carries `shadows_offered`. Needs READ at the workspace and the service desk switched on.
+        then carries `shadows_offered`. Needs READ at the workspace; working hours need no product.
       parameters:
         - { name: include_offered, in: query, schema: { type: boolean } }
       responses:
@@ -3710,7 +3710,7 @@ paths:
       description: >
         The hub's own versions of the workspace's or the installation's calendars, by key: working hours per weekday,
         holidays and a time zone. Every SLA policy naming the key counts on the hub's version for
-        the hub's entries. Needs READ on the hub and the service desk switched on.
+        the hub's entries. Needs READ on the hub; working hours need no product.
       responses:
         "200":
           description: The hub's calendars

@@ -6349,7 +6349,7 @@
         "x-hubtask-rest": "generated",
         "x-hubtask-cli": "business-calendar ls",
         "summary": "The workspace's business calendars",
-        "description": "Every business calendar of the workspace, by key: its working hours per weekday, its holidays and its time zone. With `include_offered`, also the installation's calendars of a key the workspace holds none under, each `offered` - a policy may name one and a hub may keep its own version of it; the workspace's calendar of a key the installation also offers then carries `shadows_offered`. Needs READ at the workspace and the service desk switched on.\n",
+        "description": "Every business calendar of the workspace, by key: its working hours per weekday, its holidays and its time zone. With `include_offered`, also the installation's calendars of a key the workspace holds none under, each `offered` - a policy may name one and a hub may keep its own version of it; the workspace's calendar of a key the installation also offers then carries `shadows_offered`. Needs READ at the workspace; working hours need no product.\n",
         "parameters": [
           {
             "name": "include_offered",
@@ -6505,7 +6505,7 @@
         "x-hubtask-rest": "generated",
         "x-hubtask-cli": "business-calendar hub-ls",
         "summary": "A hub's own business calendars",
-        "description": "The hub's own versions of the workspace's or the installation's calendars, by key: working hours per weekday, holidays and a time zone. Every SLA policy naming the key counts on the hub's version for the hub's entries. Needs READ on the hub and the service desk switched on.\n",
+        "description": "The hub's own versions of the workspace's or the installation's calendars, by key: working hours per weekday, holidays and a time zone. Every SLA policy naming the key counts on the hub's version for the hub's entries. Needs READ on the hub; working hours need no product.\n",
         "responses": {
           "200": {
             "description": "The hub's calendars",

@@ -133,9 +133,9 @@ func (h ListBusinessCalendars) Execute(ctx context.Context, actor appshared.Acto
 
 // Descriptor is the catalogue entry.
 func (h ListBusinessCalendars) Descriptor() usecase.Descriptor {
-	return descriptor(usecase.Descriptor{
-		Name:              ListBusinessCalendarsName,
-		JudgedAtWorkspace: "the workspace's business calendars.", Permission: service.PermissionRead,
+	return calendarDescriptor(usecase.Descriptor{
+		Name:        ListBusinessCalendarsName,
+		Permission:  service.PermissionRead,
 		Summary:     "Lists the workspace's business calendars: each one's working hours per weekday, holidays and time zone.",
 		SideEffects: "None. Reads only.",
 		TokenScope:  deskRead, ReadOnly: true,
@@ -236,9 +236,8 @@ func (h DefineBusinessCalendar) Execute(ctx context.Context, actor appshared.Act
 
 // Descriptor is the catalogue entry.
 func (h DefineBusinessCalendar) Descriptor() usecase.Descriptor {
-	return descriptor(usecase.Descriptor{
-		Name:              DefineBusinessCalendarName,
-		JudgedAtWorkspace: "the workspace's business calendars.",
+	return calendarDescriptor(usecase.Descriptor{
+		Name: DefineBusinessCalendarName,
 		Summary: "Creates a business calendar under a key - working hours per weekday, holidays and a time " +
 			"zone - or replaces the one there. An SLA counts its targets in this calendar's working time; a " +
 			"clock already running keeps the calendar it was armed on.",
@@ -300,12 +299,11 @@ func (h DeleteBusinessCalendar) Execute(ctx context.Context, actor appshared.Act
 
 // Descriptor is the catalogue entry.
 func (h DeleteBusinessCalendar) Descriptor() usecase.Descriptor {
-	return descriptor(usecase.Descriptor{
-		Name:              DeleteBusinessCalendarName,
-		JudgedAtWorkspace: "the workspace's business calendars.",
-		Summary:           "Deletes a business calendar that no SLA policy names and no hub keeps its own version of; one in use is refused with calendars.in_use, one a switched-on rule's trigger counts on with calendars.named_by_rules.",
-		SideEffects:       "Deletes the calendar and writes an audit entry.",
-		TokenScope:        deskWrite,
+	return calendarDescriptor(usecase.Descriptor{
+		Name:        DeleteBusinessCalendarName,
+		Summary:     "Deletes a business calendar that no SLA policy names and no hub keeps its own version of; one in use is refused with calendars.in_use, one a switched-on rule's trigger counts on with calendars.named_by_rules.",
+		SideEffects: "Deletes the calendar and writes an audit entry.",
+		TokenScope:  deskWrite,
 		Input: []usecase.Field{
 			{Name: "key", Kind: usecase.KindString, Required: true, Description: "The calendar's key."},
 		},

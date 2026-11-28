@@ -38455,7 +38455,7 @@ type ClientInterface interface {
 
 	// ListBusinessCalendars The workspace's business calendars
 	//
-	// Every business calendar of the workspace, by key: its working hours per weekday, its holidays and its time zone. With `include_offered`, also the installation's calendars of a key the workspace holds none under, each `offered` - a policy may name one and a hub may keep its own version of it; the workspace's calendar of a key the installation also offers then carries `shadows_offered`. Needs READ at the workspace and the service desk switched on.
+	// Every business calendar of the workspace, by key: its working hours per weekday, its holidays and its time zone. With `include_offered`, also the installation's calendars of a key the workspace holds none under, each `offered` - a policy may name one and a hub may keep its own version of it; the workspace's calendar of a key the installation also offers then carries `shadows_offered`. Needs READ at the workspace; working hours need no product.
 	//
 	// Corresponds with GET /business-calendars (the `ListBusinessCalendars` operationId).
 	ListBusinessCalendars(ctx context.Context, params *ListBusinessCalendarsParams, reqEditors ...RequestEditorFn) (*http.Response, error)
@@ -40464,7 +40464,7 @@ type ClientInterface interface {
 
 	// ListHubCalendars A hub's own business calendars
 	//
-	// The hub's own versions of the workspace's or the installation's calendars, by key: working hours per weekday, holidays and a time zone. Every SLA policy naming the key counts on the hub's version for the hub's entries. Needs READ on the hub and the service desk switched on.
+	// The hub's own versions of the workspace's or the installation's calendars, by key: working hours per weekday, holidays and a time zone. Every SLA policy naming the key counts on the hub's version for the hub's entries. Needs READ on the hub; working hours need no product.
 	//
 	// Corresponds with GET /hubs/{hubId}/business-calendars (the `ListHubCalendars` operationId).
 	ListHubCalendars(ctx context.Context, hubId openapi_types.UUID, reqEditors ...RequestEditorFn) (*http.Response, error)
@@ -54141,7 +54141,7 @@ func (c *Client) CompareBaseline(ctx context.Context, baselineId openapi_types.U
 
 // ListBusinessCalendars The workspace's business calendars
 //
-// Every business calendar of the workspace, by key: its working hours per weekday, its holidays and its time zone. With `include_offered`, also the installation's calendars of a key the workspace holds none under, each `offered` - a policy may name one and a hub may keep its own version of it; the workspace's calendar of a key the installation also offers then carries `shadows_offered`. Needs READ at the workspace and the service desk switched on.
+// Every business calendar of the workspace, by key: its working hours per weekday, its holidays and its time zone. With `include_offered`, also the installation's calendars of a key the workspace holds none under, each `offered` - a policy may name one and a hub may keep its own version of it; the workspace's calendar of a key the installation also offers then carries `shadows_offered`. Needs READ at the workspace; working hours need no product.
 //
 // Corresponds with GET /business-calendars (the `ListBusinessCalendars` operationId).
 func (c *Client) ListBusinessCalendars(ctx context.Context, params *ListBusinessCalendarsParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -58630,7 +58630,7 @@ func (c *Client) ListCiAssets(ctx context.Context, hubId openapi_types.UUID, par
 
 // ListHubCalendars A hub's own business calendars
 //
-// The hub's own versions of the workspace's or the installation's calendars, by key: working hours per weekday, holidays and a time zone. Every SLA policy naming the key counts on the hub's version for the hub's entries. Needs READ on the hub and the service desk switched on.
+// The hub's own versions of the workspace's or the installation's calendars, by key: working hours per weekday, holidays and a time zone. Every SLA policy naming the key counts on the hub's version for the hub's entries. Needs READ on the hub; working hours need no product.
 //
 // Corresponds with GET /hubs/{hubId}/business-calendars (the `ListHubCalendars` operationId).
 func (c *Client) ListHubCalendars(ctx context.Context, hubId openapi_types.UUID, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -120460,7 +120460,7 @@ type ClientWithResponsesInterface interface {
 
 	// ListBusinessCalendarsWithResponse The workspace's business calendars
 	//
-	// Every business calendar of the workspace, by key: its working hours per weekday, its holidays and its time zone. With `include_offered`, also the installation's calendars of a key the workspace holds none under, each `offered` - a policy may name one and a hub may keep its own version of it; the workspace's calendar of a key the installation also offers then carries `shadows_offered`. Needs READ at the workspace and the service desk switched on.
+	// Every business calendar of the workspace, by key: its working hours per weekday, its holidays and its time zone. With `include_offered`, also the installation's calendars of a key the workspace holds none under, each `offered` - a policy may name one and a hub may keep its own version of it; the workspace's calendar of a key the installation also offers then carries `shadows_offered`. Needs READ at the workspace; working hours need no product.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -122673,7 +122673,7 @@ type ClientWithResponsesInterface interface {
 
 	// ListHubCalendarsWithResponse A hub's own business calendars
 	//
-	// The hub's own versions of the workspace's or the installation's calendars, by key: working hours per weekday, holidays and a time zone. Every SLA policy naming the key counts on the hub's version for the hub's entries. Needs READ on the hub and the service desk switched on.
+	// The hub's own versions of the workspace's or the installation's calendars, by key: working hours per weekday, holidays and a time zone. Every SLA policy naming the key counts on the hub's version for the hub's entries. Needs READ on the hub; working hours need no product.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -180992,7 +180992,7 @@ func (c *ClientWithResponses) CompareBaselineWithResponse(ctx context.Context, b
 
 // ListBusinessCalendarsWithResponse The workspace's business calendars
 //
-// Every business calendar of the workspace, by key: its working hours per weekday, its holidays and its time zone. With `include_offered`, also the installation's calendars of a key the workspace holds none under, each `offered` - a policy may name one and a hub may keep its own version of it; the workspace's calendar of a key the installation also offers then carries `shadows_offered`. Needs READ at the workspace and the service desk switched on.
+// Every business calendar of the workspace, by key: its working hours per weekday, its holidays and its time zone. With `include_offered`, also the installation's calendars of a key the workspace holds none under, each `offered` - a policy may name one and a hub may keep its own version of it; the workspace's calendar of a key the installation also offers then carries `shadows_offered`. Needs READ at the workspace; working hours need no product.
 //
 // Returns a wrapper object for the known response body format(s).
 //
@@ -184693,7 +184693,7 @@ func (c *ClientWithResponses) ListCiAssetsWithResponse(ctx context.Context, hubI
 
 // ListHubCalendarsWithResponse A hub's own business calendars
 //
-// The hub's own versions of the workspace's or the installation's calendars, by key: working hours per weekday, holidays and a time zone. Every SLA policy naming the key counts on the hub's version for the hub's entries. Needs READ on the hub and the service desk switched on.
+// The hub's own versions of the workspace's or the installation's calendars, by key: working hours per weekday, holidays and a time zone. Every SLA policy naming the key counts on the hub's version for the hub's entries. Needs READ on the hub; working hours need no product.
 //
 // Returns a wrapper object for the known response body format(s).
 //

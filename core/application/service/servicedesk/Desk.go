@@ -151,6 +151,14 @@ func approvalDescriptor(d usecase.Descriptor, target string) usecase.Descriptor 
 	return d
 }
 
+// calendarDescriptor is descriptor for a business calendar's use case: working hours are the
+// base, read by the desk's promises, Time's capacity and *This week* alike (application §3.5).
+func calendarDescriptor(d usecase.Descriptor, target string) usecase.Descriptor {
+	d = descriptor(d, target)
+	d.Module = ""
+	return d
+}
+
 // descriptor is the shape every service desk use case shares.
 func descriptor(d usecase.Descriptor, target string) usecase.Descriptor {
 	d.Module = module.ServiceDesk
