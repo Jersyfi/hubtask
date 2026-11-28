@@ -283,13 +283,47 @@ func progressOutput(p domain.Progress) map[string]any {
 // progress of the permitted ones together. A head out of reach, or not found, is absent.
 func (r PartsReading) Heads(ctx context.Context, actor appshared.ActorContext, ids []shared.ID) (map[shared.ID]usecase.Output, error) {
 	heads := map[shared.ID]usecase.Output{}
-	if !r.Wired() || r.Batch == nil || len(ids) == 0 {
-		return heads, nil
+	seen, collections, err := r.permitted(ctx, actor, ids)
+	if err != nil || len(seen) == 0 {
+		return heads, err
 	}
-	var (
-		found       []domain.WorkItem
-		collections = map[shared.ID]domain.Container{}
-	)
+	progress, err := r.progressOf(ctx, actor, seen)
+	if err != nil {
+		return nil, err
+	}
+	for _, head := range seen {
+		ref := parentRef(head, collections[head.CollectionID].ParentID)
+		ref["progress"] = progressOutput(progress[head.ID])
+		heads[head.ID] = ref
+	}
+	return heads, nil
+}
+
+// Permitted answers which of ids the reader may read as S1 asks it, per entry, so that a share of
+// the entry alone counts (choice 122): one batched read and one Reader.Permitted batch.
+func (r PartsReading) Permitted(ctx context.Context, actor appshared.ActorContext, ids []shared.ID) ([]shared.ID, error) {
+	seen, _, err := r.permitted(ctx, actor, ids)
+	if err != nil {
+		return nil, err
+	}
+	permitted := make([]shared.ID, 0, len(seen))
+	for _, item := range seen {
+		permitted = append(permitted, item.ID)
+	}
+	return permitted, nil
+}
+
+// Reads reports whether Permitted and Heads answer; unwired, they answer none.
+func (r PartsReading) Reads() bool { return r.Wired() && r.Batch != nil }
+
+func (r PartsReading) permitted(
+	ctx context.Context, actor appshared.ActorContext, ids []shared.ID,
+) ([]domain.WorkItem, map[shared.ID]domain.Container, error) {
+	collections := map[shared.ID]domain.Container{}
+	if !r.Reads() || len(ids) == 0 {
+		return nil, collections, nil
+	}
+	var found []domain.WorkItem
 	if err := r.UnitOfWork.WithinReadOnly(ctx, actor.PersistenceScope(), func(ctx context.Context) error {
 		var err error
 		if found, err = r.Batch.FindMany(ctx, ids); err != nil {
@@ -310,7 +344,7 @@ func (r PartsReading) Heads(ctx context.Context, actor appshared.ActorContext, i
 		}
 		return nil
 	}); err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	held := make([]domain.WorkItem, 0, len(found))
 	paths := make([][]identity.Scope, 0, len(found))
@@ -321,14 +355,14 @@ func (r PartsReading) Heads(ctx context.Context, actor appshared.ActorContext, i
 		}
 	}
 	if len(paths) == 0 {
-		return heads, nil
+		return nil, collections, nil
 	}
 	allowed, err := r.Reader.Permitted(ctx, actor, access.Request{
 		Permission: service.PermissionRead, Action: ItemReadAction, TokenScope: itemsRead,
 		TargetType: itemTarget, On: access.ItemSubject{Does: service.ItemRead},
 	}, paths)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	seen := make([]domain.WorkItem, 0, len(held))
 	for i, head := range held {
@@ -336,14 +370,5 @@ func (r PartsReading) Heads(ctx context.Context, actor appshared.ActorContext, i
 			seen = append(seen, head)
 		}
 	}
-	progress, err := r.progressOf(ctx, actor, seen)
-	if err != nil {
-		return nil, err
-	}
-	for _, head := range seen {
-		ref := parentRef(head, collections[head.CollectionID].ParentID)
-		ref["progress"] = progressOutput(progress[head.ID])
-		heads[head.ID] = ref
-	}
-	return heads, nil
+	return seen, collections, nil
 }

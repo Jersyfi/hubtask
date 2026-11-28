@@ -19,8 +19,9 @@ type Asked struct {
 	Critical []shared.ID
 	// Levels are the workspace's levels in rank order, which a level leaf looks its keys up in.
 	Levels []LevelRef
-	// Readable are the collections the reader may read: a parent leaf matches a parent in another
-	// place only in one of them (UC-WRK-48). Nil on a parent leaf is no answer; empty reads none.
+	// Readable are the parents among a parent leaf's values that the reader may read, asked per
+	// entry as S1 asks it: a part matches its parent in another place only then (UC-WRK-48).
+	// Nil on a parent leaf is no answer; empty reads none.
 	Readable []shared.ID
 }
 
@@ -57,7 +58,7 @@ type Needs struct {
 	Critical bool
 	// Levels is whether a level leaf needs the workspace's levels.
 	Levels bool
-	// Readable is whether a parent leaf needs the collections the reader reads.
+	// Readable is whether a parent leaf needs the parents the reader may read.
 	Readable bool
 	// Groups are the group placeholders the tree names, each once.
 	Groups []Placeholder
@@ -122,7 +123,33 @@ func (n Node) Answer(asked Asked) Node {
 	return n
 }
 
-// AnswerReadable fills every parent leaf with the collections the reader reads, and nothing else.
+// ParentsNamed are the parents the tree's parent leaves name, each once.
+func ParentsNamed(node *Node) []shared.ID {
+	var named []shared.ID
+	if node == nil {
+		return named
+	}
+	seen := map[shared.ID]bool{}
+	var walk func(Node)
+	walk = func(n Node) {
+		for _, child := range n.Nodes {
+			walk(child)
+		}
+		if !n.IsLeaf() || n.Field.Name != FieldParent {
+			return
+		}
+		for _, value := range n.Values {
+			if !value.ID.IsZero() && !seen[value.ID] {
+				seen[value.ID] = true
+				named = append(named, value.ID)
+			}
+		}
+	}
+	walk(*node)
+	return named
+}
+
+// AnswerReadable fills every parent leaf with the parents the reader may read, and nothing else.
 func (n Node) AnswerReadable(readable []shared.ID) Node {
 	if !n.IsLeaf() {
 		answered := Node{Op: n.Op, Nodes: make([]Node, 0, len(n.Nodes))}

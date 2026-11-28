@@ -16,24 +16,28 @@ import (
 	"github.com/Jersyfi/hubtask/core/domain/service"
 )
 
-// answerReadable answers a query's parent leaves and its grouping by parent with the collections
-// the reader reads, so that a parent in another place matches, or heads a group, only where S1
-// would show its id (UC-WRK-48, choices 55 and 66).
-// A door without the reading refuses the key rather than answering it unbounded.
+// answerReadable answers a query's parent leaves with the parents they name that the reader may
+// read, and its grouping by parent with the collections the reader reads, so that a parent in
+// another place matches, or heads a group, only where S1 would show its id (UC-WRK-48, choices 55,
+// 66 and 122). A door without the reading refuses the key rather than answering it unbounded.
 func (h QueryItems) answerReadable(ctx context.Context, actor appshared.ActorContext, spec view.Spec) (view.Spec, error) {
-	leaf, grouped := view.NeedsOf(spec.Filter).Readable, spec.GroupBy.Field.Name == view.FieldParent
-	if !leaf && !grouped {
-		return spec, nil
-	}
-	readable, err := h.readableCollections(ctx, actor)
-	if err != nil {
-		return view.Spec{}, err
-	}
-	if leaf {
-		answered := spec.Filter.AnswerReadable(readable)
+	if view.NeedsOf(spec.Filter).Readable {
+		if !h.Parts.Reads() {
+			return view.Spec{}, shared.ErrValidation.WithDetail("query.key_not_here").
+				WithParams(map[string]string{"field": view.FieldParent})
+		}
+		permitted, err := h.Parts.Permitted(ctx, actor, view.ParentsNamed(spec.Filter))
+		if err != nil {
+			return view.Spec{}, err
+		}
+		answered := spec.Filter.AnswerReadable(permitted)
 		spec.Filter = &answered
 	}
-	if grouped {
+	if spec.GroupBy.Field.Name == view.FieldParent {
+		readable, err := h.readableCollections(ctx, actor)
+		if err != nil {
+			return view.Spec{}, err
+		}
 		spec.GroupBy.Readable = readable
 	}
 	return spec, nil

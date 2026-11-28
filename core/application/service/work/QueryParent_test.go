@@ -9,6 +9,8 @@ import (
 	repository "github.com/Jersyfi/hubtask/core/application/repository/work"
 	"github.com/Jersyfi/hubtask/core/application/usecase"
 	"github.com/Jersyfi/hubtask/core/domain/model/shared"
+	"github.com/Jersyfi/hubtask/core/domain/model/view"
+	domain "github.com/Jersyfi/hubtask/core/domain/model/work"
 )
 
 func parentAnyInput() usecase.Input {
@@ -18,30 +20,25 @@ func parentAnyInput() usecase.Input {
 	}
 }
 
-// UC-WRK-48, choice 117: a parent leaf is answered with the collections of the workspace the
-// reader reads, asked as one batch, so a parent in another place matches only in one of them.
-func TestAParentLeafIsAnsweredWithTheCollectionsTheReaderReads(t *testing.T) {
+// UC-WRK-48, choice 122: a parent leaf is answered with the parents it names that the reader may
+// read, asked per entry in one batch as S1 asks it - not with the readable collections.
+func TestAParentLeafIsAnsweredWithTheParentsTheReaderMayRead(t *testing.T) {
 	store, containerStore, uow := queryFixture()
-	shut := shared.MustParseID("0192f000-0000-7000-8000-000000000311")
-	collections := &collectionsInOrder{rows: []repository.CollectionInHub{
-		{Collection: collectionFixture(readCollectionID, hubID, "Open")},
-		{Collection: collectionFixture(shut, hubID, "Shut")},
-	}}
-	permits := &reader{permit: map[shared.ID]bool{readCollectionID: true}}
+	permits := &reader{permit: map[shared.ID]bool{readItemID: true}}
 	handler := queryHandler(store, containerStore, uow, &authorizer{})
-	handler.Collections, handler.Reader = collections, permits
+	handler.Parts = PartsReading{
+		Items: store, Parts: partStore{items: store}, Batch: itemBatch{items: store}, Containers: containerStore,
+		Anchored: &authorizer{}, Reader: permits, UnitOfWork: uow,
+	}
 
 	if _, err := handler.invoke(t.Context(), actorFixture(), parentAnyInput()); err != nil {
 		t.Fatal(err)
 	}
-	if len(store.searched) != 1 || len(permits.asked) != 2 {
+	if len(store.searched) != 1 || len(permits.asked) != 1 {
 		t.Fatalf("%d queries, %d paths asked", len(store.searched), len(permits.asked))
 	}
-	if !collections.asked.IncludePrivate {
-		t.Errorf("the private hubs' collections are not read: %+v", collections.asked)
-	}
 	asked := store.searched[0].Spec.Filter.Asked
-	if asked == nil || len(asked.Readable) != 1 || asked.Readable[0] != readCollectionID {
+	if asked == nil || len(asked.Readable) != 1 || asked.Readable[0] != readItemID {
 		t.Errorf("the parent leaf is answered %+v", asked)
 	}
 }
@@ -79,6 +76,42 @@ func TestAGroupByParentAnswersANullHeadWhereThePartsReadingIsUnwired(t *testing.
 	for _, group := range groups {
 		if head, present := group["head"]; !present || head != nil {
 			t.Errorf("group %v answers head %v", group["key"], head)
+		}
+	}
+}
+
+// Choice 121: the unavailable group's parts whose parent the reader may read after all form that
+// parent's group before it; the rest stay unavailable, and a split of a group with more says so.
+func TestSharedParentsMovesThePermittedPartsOutOfTheUnavailableGroup(t *testing.T) {
+	shared1 := shared.MustParseID("0192f000-0000-7000-8000-000000000321")
+	hidden := shared.MustParseID("0192f000-0000-7000-8000-000000000322")
+	part := func(id string, parent shared.ID) domain.WorkItem {
+		item := itemFixture(shared.MustParseID(id), readCollectionID, "Part")
+		item.PartOf = parent
+		return item
+	}
+	for _, more := range []bool{false, true} {
+		result := sharedParents(repository.ItemQueryResult{Groups: []repository.ItemGroup{
+			{Key: readItemID.String()},
+			{Key: view.GroupUnavailable, Info: repository.PageInfo{HasMore: more}, Items: []domain.WorkItem{
+				part("0192f000-0000-7000-8000-000000000331", shared1),
+				part("0192f000-0000-7000-8000-000000000332", hidden),
+				part("0192f000-0000-7000-8000-000000000333", shared1),
+			}},
+			{Absent: true},
+		}}, map[shared.ID]usecase.Output{shared1: {"id": shared1.String()}})
+		keys := []string{}
+		for _, group := range result.Groups {
+			keys = append(keys, group.Key)
+		}
+		if len(keys) != 4 || keys[1] != shared1.String() || keys[2] != view.GroupUnavailable || keys[3] != "" {
+			t.Fatalf("more=%v: keys %v", more, keys)
+		}
+		if moved := result.Groups[1]; len(moved.Items) != 2 || moved.Info.HasMore != more || moved.Info.NextCursor != "" {
+			t.Errorf("more=%v: the shared parent's group %+v", more, moved.Info)
+		}
+		if left := result.Groups[2].Items; len(left) != 1 || left[0].PartOf != hidden {
+			t.Errorf("more=%v: the unavailable group keeps %d", more, len(left))
 		}
 	}
 }

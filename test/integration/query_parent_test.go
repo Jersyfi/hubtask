@@ -251,3 +251,65 @@ func keysOfGroups(groups []usecase.Output) []any {
 	}
 	return keys
 }
+
+// Choices 121 and 122 against the database: a reader who cannot read the parent's collection but
+// holds a share of the parent itself sees it as S1 shows it - the part under the parent's group with
+// its head, and `parent.any: <id>` matching the part. A reader without the share still reads the
+// part in UNAVAILABLE and nothing through the filter.
+func TestAParentSharedByItemHeadsItsGroupAndMatches(t *testing.T) {
+	ctx := context.Background()
+	registry := partOfCatalogueFor(ctx, t)
+	seeded := seedReadersOfAParent(ctx, t, registry)
+	account := freshID(t)
+	admin := adminPool(ctx, t)
+	if _, err := admin.Exec(ctx, `INSERT INTO account (id, tenant_id, display_name) VALUES ($1, $2, 'Shared reader')`,
+		account.String(), tenantB.String()); err != nil {
+		t.Fatalf("seeding the shared reader: %v", err)
+	}
+	for _, grant := range []struct{ scope, id string }{{"HUB", ""}, {"ITEM", seeded.epic}} {
+		id := grant.id
+		if grant.scope == "HUB" {
+			if err := read(ctx, t, tenantB, func(ctx context.Context) error {
+				found, err := containerRepo().Find(ctx, seeded.away)
+				id = found.ParentID.String()
+				return err
+			}); err != nil {
+				t.Fatal(err)
+			}
+		}
+		if _, err := admin.Exec(ctx, `INSERT INTO membership (id, tenant_id, account_id, scope_type, scope_id, role)
+			VALUES ($1, $2, $3, $4, $5, 'VIEWER')`, freshID(t).String(), tenantB.String(), account.String(),
+			grant.scope, id); err != nil {
+			t.Fatalf("granting %s: %v", grant.scope, err)
+		}
+	}
+	queries := parentQueries(ctx, t)
+	sharer := levelWriter(tenantB, account)
+
+	groups := groupsAs(ctx, t, queries, sharer, seeded.away, "parent")
+	group, head := headOf(groups, seeded.epic)
+	if group == nil || head == nil || head["title"] != "Secret epic" {
+		t.Fatalf("the shared reader reads the keys %v", keysOfGroups(groups))
+	}
+	if rows, _ := group["data"].([]usecase.Output); len(rows) != 1 || rows[0]["id"] != seeded.task {
+		t.Errorf("the parent's group holds %v", rows)
+	}
+	for _, other := range groups {
+		if other["key"] == view.GroupUnavailable {
+			t.Errorf("an unavailable group remains: %v", other)
+		}
+	}
+	filter := map[string]any{"field": "parent", "op": "EQ", "value": seeded.epic}
+	if matched := queryAs(ctx, t, queries, sharer, seeded.away, filter, nil); len(matched.Items) != 1 ||
+		matched.Items[0].ID.String() != seeded.task {
+		t.Errorf("the shared reader matches %v through parent.any", entryIDs(matched.Items))
+	}
+
+	second := groupsAs(ctx, t, queries, levelWriter(tenantB, seeded.reader), seeded.away, "parent")
+	if len(second) != 1 || second[0]["key"] != view.GroupUnavailable {
+		t.Errorf("the reader without the share reads the keys %v", keysOfGroups(second))
+	}
+	if matched := queryAs(ctx, t, queries, levelWriter(tenantB, seeded.reader), seeded.away, filter, nil); len(matched.Items) != 0 {
+		t.Errorf("the reader without the share matches %v", entryIDs(matched.Items))
+	}
+}

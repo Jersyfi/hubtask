@@ -1246,35 +1246,29 @@ func (b *builder) timeLogged(node view.Node) {
 
 // parent compares the tree parent, else the parent in another place (view.FieldParent). Spelled
 // as the two columns rather than their coalesce, so that each keeps its own index. A parent in
-// another place matches only in a collection the reader reads, as the use case answered them:
-// S1 withholds its id from anyone else (UC-WRK-48), and an unanswered leaf binds none.
+// another place matches only where the use case answered it readable, per entry as S1 asks it:
+// S1 withholds its id from anyone else (UC-WRK-48, choice 122), and an unanswered leaf binds none.
 func (b *builder) parent(node view.Node) {
 	switch node.Op {
 	case view.OpIsNull:
 		b.write(`(wi.parent_id IS NULL AND wi.part_of_id IS NULL)`)
 	case view.OpEq, view.OpIn:
-		compare := func() {
-			if node.Op == view.OpEq {
-				b.write(` = `)
-				b.value(node.Field, node.Values[0])
-				return
-			}
+		b.write(`(wi.parent_id`)
+		if node.Op == view.OpEq {
+			b.write(` = `)
+			b.value(node.Field, node.Values[0])
+		} else {
 			b.write(` = ANY(`)
 			b.array(node.Field, node.Values)
 			b.write(`)`)
 		}
-		b.write(`(wi.parent_id`)
-		compare()
-		b.write(` OR (wi.parent_id IS NULL AND wi.part_of_id`)
-		compare()
-		b.write(` AND EXISTS (SELECT 1 FROM work_item p WHERE p.tenant_id = current_tenant_id()` +
-			` AND p.id = wi.part_of_id AND p.collection_id = ANY(`)
+		b.write(` OR (wi.parent_id IS NULL AND wi.part_of_id = ANY(`)
 		var readable []shared.ID
 		if node.Asked != nil {
 			readable = node.Asked.Readable
 		}
 		b.param(identifiers(readable))
-		b.write(`::uuid[]))))`)
+		b.write(`::uuid[])))`)
 	default:
 		b.fail(errOperatorNotCompilable(node.Op))
 	}

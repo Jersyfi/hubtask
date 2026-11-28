@@ -504,6 +504,7 @@ func (h QueryItems) invoke(
 	if err != nil {
 		return nil, err
 	}
+	result = sharedParents(result, heads)
 	out := queryOutput(result, spec, carried, marks)
 	if groups, grouped := out["groups"].([]usecase.Output); grouped && spec.GroupBy.Paged() {
 		for _, group := range groups {
@@ -520,7 +521,9 @@ func (h QueryItems) invoke(
 
 // tallyOf counts what a page of entries holds, or nothing when the caller did not ask - read after
 // the permission check, as the labels are, so a refusal pays for no second query.
-// headsOf reads the heads of a grouping by parent, every group of the page at once.
+// headsOf reads the heads of a grouping by parent, every group of the page at once, and the
+// parents of the unavailable group's parts beside them, so that one Reader.Permitted batch asks
+// them all (choice 121).
 func (h QueryItems) headsOf(
 	ctx context.Context, actor appshared.ActorContext, spec view.Spec, result repository.ItemQueryResult,
 ) (map[shared.ID]usecase.Output, error) {
@@ -529,11 +532,63 @@ func (h QueryItems) headsOf(
 	}
 	ids := make([]shared.ID, 0, len(result.Groups))
 	for _, group := range result.Groups {
+		if group.Key == view.GroupUnavailable {
+			for _, item := range group.Items {
+				ids = append(ids, item.PartOf)
+			}
+			continue
+		}
 		if id, err := shared.ParseID(group.Key); err == nil && !group.Absent {
 			ids = append(ids, id)
 		}
 	}
 	return h.Parts.Heads(ctx, actor, ids)
+}
+
+// sharedParents moves the unavailable group's parts whose parent the reader may read after all -
+// a share of the parent itself, in a collection they cannot read - into a group of that parent
+// before it, as S1 shows the parent (choice 121). Such a group holds the parts of this page; with
+// more parts unavailable it says has_more and carries no cursor: `parent.any:` reads it whole.
+func sharedParents(result repository.ItemQueryResult, heads map[shared.ID]usecase.Output) repository.ItemQueryResult {
+	at := -1
+	for index, group := range result.Groups {
+		if group.Key == view.GroupUnavailable {
+			at = index
+		}
+	}
+	if at < 0 {
+		return result
+	}
+	unavailable := result.Groups[at]
+	var moved []repository.ItemGroup
+	position := map[shared.ID]int{}
+	kept := make([]domain.WorkItem, 0, len(unavailable.Items))
+	for _, item := range unavailable.Items {
+		if _, seen := heads[item.PartOf]; !seen {
+			kept = append(kept, item)
+			continue
+		}
+		index, known := position[item.PartOf]
+		if !known {
+			index = len(moved)
+			position[item.PartOf] = index
+			moved = append(moved, repository.ItemGroup{
+				Key: item.PartOf.String(), Info: repository.PageInfo{HasMore: unavailable.Info.HasMore},
+			})
+		}
+		moved[index].Items = append(moved[index].Items, item)
+	}
+	if len(moved) == 0 {
+		return result
+	}
+	groups := append([]repository.ItemGroup{}, result.Groups[:at]...)
+	groups = append(groups, moved...)
+	if len(kept) > 0 || unavailable.Info.HasMore {
+		unavailable.Items = kept
+		groups = append(groups, unavailable)
+	}
+	result.Groups = append(groups, result.Groups[at+1:]...)
+	return result
 }
 
 func tallyOf(
