@@ -1143,6 +1143,14 @@ GROUP BY wi.part_of_id, wi.collection_id;
 -- wi_path_idx serves where a LIKE on a computed prefix could not. The first 10 000 in tree order
 -- are added up; below counts up to 10 001, so more says the figure was cut. key is the custom
 -- field added up, under the read projection's visibility; empty reads the dates alone.
+-- The range's top is a column of the page: computed in the condition, left() and || are no
+-- index condition under row-level security, and the range would run to the workspace's last
+-- path (known-traps.md, "A function under row-level security").
+WITH a AS MATERIALIZED (
+  SELECT p.id, p.collection_id, p.path, left(p.path, -1) || '0' AS path_end
+  FROM work_item p
+  WHERE p.tenant_id = current_tenant_id() AND p.id = ANY(sqlc.arg('ids')::uuid[])
+)
 SELECT a.id::uuid AS id,
        f.below::int AS below, f.valued::int AS valued,
        -- Zero where valued is: sqlc reads a cast as never null. Numeric to the end, so that an
@@ -1151,7 +1159,7 @@ SELECT a.id::uuid AS id,
        coalesce(f.max_num, 0)::numeric AS max_num,
        f.min_start::timestamptz AS min_start, f.max_start::timestamptz AS max_start,
        f.min_due::timestamptz AS min_due, f.max_due::timestamptz AS max_due
-FROM work_item a
+FROM a
 CROSS JOIN LATERAL (
   SELECT max(s.n) AS below,
          count(v.num) FILTER (WHERE s.n <= 10000) AS valued,
@@ -1163,18 +1171,19 @@ CROSS JOIN LATERAL (
          min(s.due_at) FILTER (WHERE s.n <= 10000) AS min_due,
          max(s.due_at) FILTER (WHERE s.n <= 10000) AS max_due
   FROM (
-    -- Numbered after the limit, so the window never runs over more than 10 001 rows.
-    SELECT x.id, x.collection_id, x.start_at, x.due_at, row_number() OVER (ORDER BY x.path) AS n
+    -- Numbered after the limit, so the window never runs over more than 10 001 rows. Tree
+    -- order is the paths' bytes, in which an entry stands before its subtree.
+    SELECT x.id, x.collection_id, x.start_at, x.due_at, row_number() OVER (ORDER BY x.path COLLATE "C") AS n
     FROM (
       SELECT d.id, d.collection_id, d.path, d.start_at, d.due_at
       FROM work_item d
       WHERE d.tenant_id = current_tenant_id()
-        AND d.path ~>=~ a.path AND d.path ~<~ (left(a.path, -1) || '0')
+        AND d.path ~>=~ a.path AND d.path ~<~ a.path_end
         AND d.id <> a.id AND d.deleted_at IS NULL AND d.archived_at IS NULL
         -- An entry's subtree lies in its own collection, so the collection is asked of a: no
         -- index on d serves the bound, and the path range stays the one way in.
         AND (a.collection_id = ANY(sqlc.arg('whole')::uuid[]) OR d.id = ANY(sqlc.arg('readable')::uuid[]))
-      ORDER BY d.path
+      ORDER BY d.path COLLATE "C"
       LIMIT 10001
     ) x
   ) s
@@ -1188,7 +1197,7 @@ CROSS JOIN LATERAL (
       AND (cfd.collection_id = s.collection_id OR cfd.collection_id IS NULL)
   ) v ON true
 ) f
-WHERE a.id = ANY(sqlc.arg('ids')::uuid[]) AND f.below IS NOT NULL;
+WHERE f.below IS NOT NULL;
 
 -- name: ListWorkItemParts :many
 -- The parts naming one entry in the collections the reader may read, neither archived nor trashed,

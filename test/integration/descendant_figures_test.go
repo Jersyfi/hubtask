@@ -112,8 +112,10 @@ func TestDescendantFiguresAddUpWhatLiesBelow(t *testing.T) {
 }
 
 // Past 10 000 entries below, the figures cover the first 10 000 in tree order and say they were
-// cut (data.md §8.2); at 10 000 they are whole. DescendantFigures, as sqlc sends it and planned as
-// the application's role with sequential scans off, reads wi_path_idx by the path range.
+// cut (data.md §8.2); at 10 000 they are whole. Tree order is the paths' bytes (COLLATE "C"), in
+// which an entry stands before its subtree. DescendantFigures, as sqlc sends it and planned as the
+// application's role with sequential scans off, reads wi_path_idx by the path range, both its ends
+// in the Index Cond (known-traps.md, "A function under row-level security").
 func TestDescendantFiguresStopAtTenThousand(t *testing.T) {
 	ctx := context.Background()
 	pool := adminPool(ctx, t)
@@ -152,7 +154,7 @@ func TestDescendantFiguresStopAtTenThousand(t *testing.T) {
 	}
 	var want time.Time
 	if err := pool.QueryRow(ctx, `SELECT max(due_at) FROM (SELECT due_at FROM work_item WHERE parent_id = $1
-		ORDER BY path LIMIT 10000) d`, root.String()).Scan(&want); err != nil {
+		ORDER BY path COLLATE "C" LIMIT 10000) d`, root.String()).Scan(&want); err != nil {
 		t.Fatalf("reading the first 10 000: %v", err)
 	}
 	figureOf := func() repository.DescendantFigure {
@@ -172,7 +174,7 @@ func TestDescendantFiguresStopAtTenThousand(t *testing.T) {
 		t.Errorf("10 001 below: truncated %v, latest due %v, want true and %v", cut.Truncated, cut.DueMax, want)
 	}
 	if _, err := pool.Exec(ctx, `UPDATE work_item SET deleted_at = now() WHERE id = (
-		SELECT id FROM work_item WHERE parent_id = $1 ORDER BY path DESC LIMIT 1)`, root.String()); err != nil {
+		SELECT id FROM work_item WHERE parent_id = $1 ORDER BY path COLLATE "C" DESC LIMIT 1)`, root.String()); err != nil {
 		t.Fatalf("trashing one: %v", err)
 	}
 	if whole := figureOf(); whole.Truncated || !sameInstant(whole.DueMax, want) {
@@ -185,7 +187,7 @@ func TestDescendantFiguresStopAtTenThousand(t *testing.T) {
 	}
 	plan := genericPlan(ctx, t, appPool(ctx, t), tenant, generated, "descendantFigures")
 	pathRead := regexp.MustCompile(`(?m)(Index Scan using|Index Only Scan using|Bitmap Index Scan on) ` +
-		`wi_path_idx.*\n\s+Index Cond: .*path ~>=~`)
+		`wi_path_idx.*\n\s+Index Cond: .*path ~>=~.*path ~<~`)
 	if strings.Contains(plan, "Seq Scan on work_item") || !pathRead.MatchString(plan) {
 		t.Errorf("DescendantFigures reads no path range of wi_path_idx:\n%s", plan)
 	}
