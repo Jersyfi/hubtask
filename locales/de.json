@@ -6337,6 +6337,7 @@
   "app.products.assets.register": "Geräte- und Lizenzverzeichnis",
   "app.products.assets.software": "Software",
   "app.products.time.timesheets": "Stundenzettel und Freigabe",
+  "app.products.time.capacity": "Kapazität und Abwesenheiten",
   "app.products.service_desk.satisfaction": "Zufriedenheit",
   "app.modules.name_insight": "Einblicke",
   "app.modules.hint_insight": "Dashboards, Zusammenfassungen und Kennzahlen über gespeicherte Ansichten.",

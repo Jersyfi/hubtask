@@ -43919,7 +43919,7 @@ type ClientInterface interface {
 
 	// ReadWorkload Who has room in a plan
 	//
-	// Week by week from a Monday, up to 26 weeks: each person's available minutes (their capacity, less the business calendar's holidays and their absences) against the minutes their assigned open entries' remaining estimates in hours ask, spread over the entries' scheduled days, with over and under allocation marked. The people are those the plan's open entries are assigned to and everybody whose capacity is known. Needs READ at the plan; where the workspace shows only sums, a reader without APPROVE_TIME or MANAGE_MEMBERS there reads the team's weeks only.
+	// Week by week from a Monday, up to 26 weeks: each person's available minutes (their capacity, less the business calendar's holidays and their absences) against the minutes their assigned open entries' remaining estimates in hours ask, spread over the entries' scheduled days, with over and under allocation marked. The people are those the plan's open entries are assigned to and everybody whose capacity is known. Needs READ at the plan; where the workspace shows only sums, a reader without APPROVE_TIME or MANAGE_MEMBERS there reads the team's weeks only. Needs Time's option *Capacity and absences* in use at the plan (`module.option_off`).
 	//
 	// Corresponds with GET /plans/{planId}/workload (the `ReadWorkload` operationId).
 	ReadWorkload(ctx context.Context, planId PlanId, params *ReadWorkloadParams, reqEditors ...RequestEditorFn) (*http.Response, error)
@@ -46322,14 +46322,14 @@ type ClientInterface interface {
 
 	// ListAbsences The shared calendar of absences
 	//
-	// The absences sharing a day with a range of at most a year: who is away, from when to when, wholly or half of each day, and only the kind (LEAVE, TRAINING, OTHER), never a reason.
+	// The absences sharing a day with a range of at most a year: who is away, from when to when, wholly or half of each day, and only the kind (LEAVE, TRAINING, OTHER), never a reason. Needs Time's option *Capacity and absences* allowed at the workspace (`module.option_off`).
 	//
 	// Corresponds with GET /time-absences (the `ListAbsences` operationId).
 	ListAbsences(ctx context.Context, params *ListAbsencesParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// RecordAbsenceWithBody Record an absence once
 	//
-	// A span of at most a year a person is away - leave, training or other (an illness is OTHER), wholly or half of each day - once, for every plan and the workload. A span sharing a day with another of the person's is refused (`time.absence_overlaps`). One's own needs nothing more; another person's needs MANAGE_MEMBERS at the workspace.
+	// A span of at most a year a person is away - leave, training or other (an illness is OTHER), wholly or half of each day - once, for every plan and the workload. A span sharing a day with another of the person's is refused (`time.absence_overlaps`). One's own needs nothing more; another person's needs MANAGE_MEMBERS at the workspace. Needs Time's option *Capacity and absences* allowed at the workspace (`module.option_off`).
 	//
 	// Takes any type of body and a specified content type.
 	//
@@ -46338,7 +46338,7 @@ type ClientInterface interface {
 
 	// RecordAbsence Record an absence once
 	//
-	// A span of at most a year a person is away - leave, training or other (an illness is OTHER), wholly or half of each day - once, for every plan and the workload. A span sharing a day with another of the person's is refused (`time.absence_overlaps`). One's own needs nothing more; another person's needs MANAGE_MEMBERS at the workspace.
+	// A span of at most a year a person is away - leave, training or other (an illness is OTHER), wholly or half of each day - once, for every plan and the workload. A span sharing a day with another of the person's is refused (`time.absence_overlaps`). One's own needs nothing more; another person's needs MANAGE_MEMBERS at the workspace. Needs Time's option *Capacity and absences* allowed at the workspace (`module.option_off`).
 	//
 	// Takes a body of the `application/json` content type.
 	//
@@ -46347,14 +46347,14 @@ type ClientInterface interface {
 
 	// RemoveAbsence Remove an absence
 	//
-	// The version read goes as If-Match. One's own needs nothing more; another person's needs MANAGE_MEMBERS at the workspace.
+	// The version read goes as If-Match. One's own needs nothing more; another person's needs MANAGE_MEMBERS at the workspace. Needs Time's option *Capacity and absences* allowed at the workspace (`module.option_off`).
 	//
 	// Corresponds with DELETE /time-absences/{absenceId} (the `RemoveAbsence` operationId).
 	RemoveAbsence(ctx context.Context, absenceId openapi_types.UUID, params *RemoveAbsenceParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// UpdateAbsenceWithBody Change an absence
 	//
-	// Its days, kind or half days, held to the version read, as If-Match or `expected_version`. One's own needs nothing more; another person's needs MANAGE_MEMBERS at the workspace.
+	// Its days, kind or half days, held to the version read, as If-Match or `expected_version`. One's own needs nothing more; another person's needs MANAGE_MEMBERS at the workspace. Needs Time's option *Capacity and absences* allowed at the workspace (`module.option_off`).
 	//
 	// Takes any type of body and a specified content type.
 	//
@@ -46363,7 +46363,7 @@ type ClientInterface interface {
 
 	// UpdateAbsence Change an absence
 	//
-	// Its days, kind or half days, held to the version read, as If-Match or `expected_version`. One's own needs nothing more; another person's needs MANAGE_MEMBERS at the workspace.
+	// Its days, kind or half days, held to the version read, as If-Match or `expected_version`. One's own needs nothing more; another person's needs MANAGE_MEMBERS at the workspace. Needs Time's option *Capacity and absences* allowed at the workspace (`module.option_off`).
 	//
 	// Takes a body of the `application/json` content type.
 	//
@@ -46372,21 +46372,21 @@ type ClientInterface interface {
 
 	// ListCapacities A person's capacities
 	//
-	// The minutes of each weekday, Monday first, from a day on until the next capacity begins, the earliest first. One's own to everybody; another person's needs APPROVE_TIME or MANAGE_MEMBERS at the workspace.
+	// The minutes of each weekday, Monday first, from a day on until the next capacity begins, the earliest first. One's own to everybody; another person's needs APPROVE_TIME or MANAGE_MEMBERS at the workspace. Needs Time's option *Capacity and absences* allowed at the workspace (`module.option_off`).
 	//
 	// Corresponds with GET /time-capacities (the `ListCapacities` operationId).
 	ListCapacities(ctx context.Context, params *ListCapacitiesParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// RemoveCapacity Remove a person's capacity from a day
 	//
-	// The capacity before it holds on. One's own needs nothing more; another person's needs MANAGE_MEMBERS at the workspace.
+	// The capacity before it holds on. One's own needs nothing more; another person's needs MANAGE_MEMBERS at the workspace. Needs Time's option *Capacity and absences* allowed at the workspace (`module.option_off`).
 	//
 	// Corresponds with DELETE /time-capacities/{from} (the `RemoveCapacity` operationId).
 	RemoveCapacity(ctx context.Context, from string, params *RemoveCapacityParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// SetCapacityWithBody Set a person's capacity from a day on
 	//
-	// Seven numbers of minutes, Monday first, each 0 to 1440 - a part-time person's four days of six hours. One's own needs nothing more; another person's needs MANAGE_MEMBERS at the workspace.
+	// Seven numbers of minutes, Monday first, each 0 to 1440 - a part-time person's four days of six hours. One's own needs nothing more; another person's needs MANAGE_MEMBERS at the workspace. Needs Time's option *Capacity and absences* allowed at the workspace (`module.option_off`).
 	//
 	// Takes any type of body and a specified content type.
 	//
@@ -46395,7 +46395,7 @@ type ClientInterface interface {
 
 	// SetCapacity Set a person's capacity from a day on
 	//
-	// Seven numbers of minutes, Monday first, each 0 to 1440 - a part-time person's four days of six hours. One's own needs nothing more; another person's needs MANAGE_MEMBERS at the workspace.
+	// Seven numbers of minutes, Monday first, each 0 to 1440 - a part-time person's four days of six hours. One's own needs nothing more; another person's needs MANAGE_MEMBERS at the workspace. Needs Time's option *Capacity and absences* allowed at the workspace (`module.option_off`).
 	//
 	// Takes a body of the `application/json` content type.
 	//
@@ -66220,7 +66220,7 @@ func (c *Client) SetPlanTolerance(ctx context.Context, planId PlanId, body SetPl
 
 // ReadWorkload Who has room in a plan
 //
-// Week by week from a Monday, up to 26 weeks: each person's available minutes (their capacity, less the business calendar's holidays and their absences) against the minutes their assigned open entries' remaining estimates in hours ask, spread over the entries' scheduled days, with over and under allocation marked. The people are those the plan's open entries are assigned to and everybody whose capacity is known. Needs READ at the plan; where the workspace shows only sums, a reader without APPROVE_TIME or MANAGE_MEMBERS there reads the team's weeks only.
+// Week by week from a Monday, up to 26 weeks: each person's available minutes (their capacity, less the business calendar's holidays and their absences) against the minutes their assigned open entries' remaining estimates in hours ask, spread over the entries' scheduled days, with over and under allocation marked. The people are those the plan's open entries are assigned to and everybody whose capacity is known. Needs READ at the plan; where the workspace shows only sums, a reader without APPROVE_TIME or MANAGE_MEMBERS there reads the team's weeks only. Needs Time's option *Capacity and absences* in use at the plan (`module.option_off`).
 //
 // Corresponds with GET /plans/{planId}/workload (the `ReadWorkload` operationId).
 func (c *Client) ReadWorkload(ctx context.Context, planId PlanId, params *ReadWorkloadParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -71093,7 +71093,7 @@ func (c *Client) ChangeWorkspaceAddress(ctx context.Context, params *ChangeWorks
 
 // ListAbsences The shared calendar of absences
 //
-// The absences sharing a day with a range of at most a year: who is away, from when to when, wholly or half of each day, and only the kind (LEAVE, TRAINING, OTHER), never a reason.
+// The absences sharing a day with a range of at most a year: who is away, from when to when, wholly or half of each day, and only the kind (LEAVE, TRAINING, OTHER), never a reason. Needs Time's option *Capacity and absences* allowed at the workspace (`module.option_off`).
 //
 // Corresponds with GET /time-absences (the `ListAbsences` operationId).
 func (c *Client) ListAbsences(ctx context.Context, params *ListAbsencesParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -71110,7 +71110,7 @@ func (c *Client) ListAbsences(ctx context.Context, params *ListAbsencesParams, r
 
 // RecordAbsenceWithBody Record an absence once
 //
-// A span of at most a year a person is away - leave, training or other (an illness is OTHER), wholly or half of each day - once, for every plan and the workload. A span sharing a day with another of the person's is refused (`time.absence_overlaps`). One's own needs nothing more; another person's needs MANAGE_MEMBERS at the workspace.
+// A span of at most a year a person is away - leave, training or other (an illness is OTHER), wholly or half of each day - once, for every plan and the workload. A span sharing a day with another of the person's is refused (`time.absence_overlaps`). One's own needs nothing more; another person's needs MANAGE_MEMBERS at the workspace. Needs Time's option *Capacity and absences* allowed at the workspace (`module.option_off`).
 //
 // Takes any type of body and a specified content type.
 //
@@ -71129,7 +71129,7 @@ func (c *Client) RecordAbsenceWithBody(ctx context.Context, contentType string, 
 
 // RecordAbsence Record an absence once
 //
-// A span of at most a year a person is away - leave, training or other (an illness is OTHER), wholly or half of each day - once, for every plan and the workload. A span sharing a day with another of the person's is refused (`time.absence_overlaps`). One's own needs nothing more; another person's needs MANAGE_MEMBERS at the workspace.
+// A span of at most a year a person is away - leave, training or other (an illness is OTHER), wholly or half of each day - once, for every plan and the workload. A span sharing a day with another of the person's is refused (`time.absence_overlaps`). One's own needs nothing more; another person's needs MANAGE_MEMBERS at the workspace. Needs Time's option *Capacity and absences* allowed at the workspace (`module.option_off`).
 //
 // Takes a body of the `application/json` content type.
 //
@@ -71148,7 +71148,7 @@ func (c *Client) RecordAbsence(ctx context.Context, body RecordAbsenceJSONReques
 
 // RemoveAbsence Remove an absence
 //
-// The version read goes as If-Match. One's own needs nothing more; another person's needs MANAGE_MEMBERS at the workspace.
+// The version read goes as If-Match. One's own needs nothing more; another person's needs MANAGE_MEMBERS at the workspace. Needs Time's option *Capacity and absences* allowed at the workspace (`module.option_off`).
 //
 // Corresponds with DELETE /time-absences/{absenceId} (the `RemoveAbsence` operationId).
 func (c *Client) RemoveAbsence(ctx context.Context, absenceId openapi_types.UUID, params *RemoveAbsenceParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -71165,7 +71165,7 @@ func (c *Client) RemoveAbsence(ctx context.Context, absenceId openapi_types.UUID
 
 // UpdateAbsenceWithBody Change an absence
 //
-// Its days, kind or half days, held to the version read, as If-Match or `expected_version`. One's own needs nothing more; another person's needs MANAGE_MEMBERS at the workspace.
+// Its days, kind or half days, held to the version read, as If-Match or `expected_version`. One's own needs nothing more; another person's needs MANAGE_MEMBERS at the workspace. Needs Time's option *Capacity and absences* allowed at the workspace (`module.option_off`).
 //
 // Takes any type of body and a specified content type.
 //
@@ -71184,7 +71184,7 @@ func (c *Client) UpdateAbsenceWithBody(ctx context.Context, absenceId openapi_ty
 
 // UpdateAbsence Change an absence
 //
-// Its days, kind or half days, held to the version read, as If-Match or `expected_version`. One's own needs nothing more; another person's needs MANAGE_MEMBERS at the workspace.
+// Its days, kind or half days, held to the version read, as If-Match or `expected_version`. One's own needs nothing more; another person's needs MANAGE_MEMBERS at the workspace. Needs Time's option *Capacity and absences* allowed at the workspace (`module.option_off`).
 //
 // Takes a body of the `application/json` content type.
 //
@@ -71203,7 +71203,7 @@ func (c *Client) UpdateAbsence(ctx context.Context, absenceId openapi_types.UUID
 
 // ListCapacities A person's capacities
 //
-// The minutes of each weekday, Monday first, from a day on until the next capacity begins, the earliest first. One's own to everybody; another person's needs APPROVE_TIME or MANAGE_MEMBERS at the workspace.
+// The minutes of each weekday, Monday first, from a day on until the next capacity begins, the earliest first. One's own to everybody; another person's needs APPROVE_TIME or MANAGE_MEMBERS at the workspace. Needs Time's option *Capacity and absences* allowed at the workspace (`module.option_off`).
 //
 // Corresponds with GET /time-capacities (the `ListCapacities` operationId).
 func (c *Client) ListCapacities(ctx context.Context, params *ListCapacitiesParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -71220,7 +71220,7 @@ func (c *Client) ListCapacities(ctx context.Context, params *ListCapacitiesParam
 
 // RemoveCapacity Remove a person's capacity from a day
 //
-// The capacity before it holds on. One's own needs nothing more; another person's needs MANAGE_MEMBERS at the workspace.
+// The capacity before it holds on. One's own needs nothing more; another person's needs MANAGE_MEMBERS at the workspace. Needs Time's option *Capacity and absences* allowed at the workspace (`module.option_off`).
 //
 // Corresponds with DELETE /time-capacities/{from} (the `RemoveCapacity` operationId).
 func (c *Client) RemoveCapacity(ctx context.Context, from string, params *RemoveCapacityParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -71237,7 +71237,7 @@ func (c *Client) RemoveCapacity(ctx context.Context, from string, params *Remove
 
 // SetCapacityWithBody Set a person's capacity from a day on
 //
-// Seven numbers of minutes, Monday first, each 0 to 1440 - a part-time person's four days of six hours. One's own needs nothing more; another person's needs MANAGE_MEMBERS at the workspace.
+// Seven numbers of minutes, Monday first, each 0 to 1440 - a part-time person's four days of six hours. One's own needs nothing more; another person's needs MANAGE_MEMBERS at the workspace. Needs Time's option *Capacity and absences* allowed at the workspace (`module.option_off`).
 //
 // Takes any type of body and a specified content type.
 //
@@ -71256,7 +71256,7 @@ func (c *Client) SetCapacityWithBody(ctx context.Context, from string, contentTy
 
 // SetCapacity Set a person's capacity from a day on
 //
-// Seven numbers of minutes, Monday first, each 0 to 1440 - a part-time person's four days of six hours. One's own needs nothing more; another person's needs MANAGE_MEMBERS at the workspace.
+// Seven numbers of minutes, Monday first, each 0 to 1440 - a part-time person's four days of six hours. One's own needs nothing more; another person's needs MANAGE_MEMBERS at the workspace. Needs Time's option *Capacity and absences* allowed at the workspace (`module.option_off`).
 //
 // Takes a body of the `application/json` content type.
 //
@@ -126492,7 +126492,7 @@ type ClientWithResponsesInterface interface {
 
 	// ReadWorkloadWithResponse Who has room in a plan
 	//
-	// Week by week from a Monday, up to 26 weeks: each person's available minutes (their capacity, less the business calendar's holidays and their absences) against the minutes their assigned open entries' remaining estimates in hours ask, spread over the entries' scheduled days, with over and under allocation marked. The people are those the plan's open entries are assigned to and everybody whose capacity is known. Needs READ at the plan; where the workspace shows only sums, a reader without APPROVE_TIME or MANAGE_MEMBERS there reads the team's weeks only.
+	// Week by week from a Monday, up to 26 weeks: each person's available minutes (their capacity, less the business calendar's holidays and their absences) against the minutes their assigned open entries' remaining estimates in hours ask, spread over the entries' scheduled days, with over and under allocation marked. The people are those the plan's open entries are assigned to and everybody whose capacity is known. Needs READ at the plan; where the workspace shows only sums, a reader without APPROVE_TIME or MANAGE_MEMBERS there reads the team's weeks only. Needs Time's option *Capacity and absences* in use at the plan (`module.option_off`).
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -129097,7 +129097,7 @@ type ClientWithResponsesInterface interface {
 
 	// ListAbsencesWithResponse The shared calendar of absences
 	//
-	// The absences sharing a day with a range of at most a year: who is away, from when to when, wholly or half of each day, and only the kind (LEAVE, TRAINING, OTHER), never a reason.
+	// The absences sharing a day with a range of at most a year: who is away, from when to when, wholly or half of each day, and only the kind (LEAVE, TRAINING, OTHER), never a reason. Needs Time's option *Capacity and absences* allowed at the workspace (`module.option_off`).
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -129106,7 +129106,7 @@ type ClientWithResponsesInterface interface {
 
 	// RecordAbsenceWithBodyWithResponse Record an absence once
 	//
-	// A span of at most a year a person is away - leave, training or other (an illness is OTHER), wholly or half of each day - once, for every plan and the workload. A span sharing a day with another of the person's is refused (`time.absence_overlaps`). One's own needs nothing more; another person's needs MANAGE_MEMBERS at the workspace.
+	// A span of at most a year a person is away - leave, training or other (an illness is OTHER), wholly or half of each day - once, for every plan and the workload. A span sharing a day with another of the person's is refused (`time.absence_overlaps`). One's own needs nothing more; another person's needs MANAGE_MEMBERS at the workspace. Needs Time's option *Capacity and absences* allowed at the workspace (`module.option_off`).
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -129115,7 +129115,7 @@ type ClientWithResponsesInterface interface {
 
 	// RecordAbsenceWithResponse Record an absence once
 	//
-	// A span of at most a year a person is away - leave, training or other (an illness is OTHER), wholly or half of each day - once, for every plan and the workload. A span sharing a day with another of the person's is refused (`time.absence_overlaps`). One's own needs nothing more; another person's needs MANAGE_MEMBERS at the workspace.
+	// A span of at most a year a person is away - leave, training or other (an illness is OTHER), wholly or half of each day - once, for every plan and the workload. A span sharing a day with another of the person's is refused (`time.absence_overlaps`). One's own needs nothing more; another person's needs MANAGE_MEMBERS at the workspace. Needs Time's option *Capacity and absences* allowed at the workspace (`module.option_off`).
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -129124,7 +129124,7 @@ type ClientWithResponsesInterface interface {
 
 	// RemoveAbsenceWithResponse Remove an absence
 	//
-	// The version read goes as If-Match. One's own needs nothing more; another person's needs MANAGE_MEMBERS at the workspace.
+	// The version read goes as If-Match. One's own needs nothing more; another person's needs MANAGE_MEMBERS at the workspace. Needs Time's option *Capacity and absences* allowed at the workspace (`module.option_off`).
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -129133,7 +129133,7 @@ type ClientWithResponsesInterface interface {
 
 	// UpdateAbsenceWithBodyWithResponse Change an absence
 	//
-	// Its days, kind or half days, held to the version read, as If-Match or `expected_version`. One's own needs nothing more; another person's needs MANAGE_MEMBERS at the workspace.
+	// Its days, kind or half days, held to the version read, as If-Match or `expected_version`. One's own needs nothing more; another person's needs MANAGE_MEMBERS at the workspace. Needs Time's option *Capacity and absences* allowed at the workspace (`module.option_off`).
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -129142,7 +129142,7 @@ type ClientWithResponsesInterface interface {
 
 	// UpdateAbsenceWithResponse Change an absence
 	//
-	// Its days, kind or half days, held to the version read, as If-Match or `expected_version`. One's own needs nothing more; another person's needs MANAGE_MEMBERS at the workspace.
+	// Its days, kind or half days, held to the version read, as If-Match or `expected_version`. One's own needs nothing more; another person's needs MANAGE_MEMBERS at the workspace. Needs Time's option *Capacity and absences* allowed at the workspace (`module.option_off`).
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -129151,7 +129151,7 @@ type ClientWithResponsesInterface interface {
 
 	// ListCapacitiesWithResponse A person's capacities
 	//
-	// The minutes of each weekday, Monday first, from a day on until the next capacity begins, the earliest first. One's own to everybody; another person's needs APPROVE_TIME or MANAGE_MEMBERS at the workspace.
+	// The minutes of each weekday, Monday first, from a day on until the next capacity begins, the earliest first. One's own to everybody; another person's needs APPROVE_TIME or MANAGE_MEMBERS at the workspace. Needs Time's option *Capacity and absences* allowed at the workspace (`module.option_off`).
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -129160,7 +129160,7 @@ type ClientWithResponsesInterface interface {
 
 	// RemoveCapacityWithResponse Remove a person's capacity from a day
 	//
-	// The capacity before it holds on. One's own needs nothing more; another person's needs MANAGE_MEMBERS at the workspace.
+	// The capacity before it holds on. One's own needs nothing more; another person's needs MANAGE_MEMBERS at the workspace. Needs Time's option *Capacity and absences* allowed at the workspace (`module.option_off`).
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -129169,7 +129169,7 @@ type ClientWithResponsesInterface interface {
 
 	// SetCapacityWithBodyWithResponse Set a person's capacity from a day on
 	//
-	// Seven numbers of minutes, Monday first, each 0 to 1440 - a part-time person's four days of six hours. One's own needs nothing more; another person's needs MANAGE_MEMBERS at the workspace.
+	// Seven numbers of minutes, Monday first, each 0 to 1440 - a part-time person's four days of six hours. One's own needs nothing more; another person's needs MANAGE_MEMBERS at the workspace. Needs Time's option *Capacity and absences* allowed at the workspace (`module.option_off`).
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -129178,7 +129178,7 @@ type ClientWithResponsesInterface interface {
 
 	// SetCapacityWithResponse Set a person's capacity from a day on
 	//
-	// Seven numbers of minutes, Monday first, each 0 to 1440 - a part-time person's four days of six hours. One's own needs nothing more; another person's needs MANAGE_MEMBERS at the workspace.
+	// Seven numbers of minutes, Monday first, each 0 to 1440 - a part-time person's four days of six hours. One's own needs nothing more; another person's needs MANAGE_MEMBERS at the workspace. Needs Time's option *Capacity and absences* allowed at the workspace (`module.option_off`).
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -190992,7 +190992,7 @@ func (c *ClientWithResponses) SetPlanToleranceWithResponse(ctx context.Context, 
 
 // ReadWorkloadWithResponse Who has room in a plan
 //
-// Week by week from a Monday, up to 26 weeks: each person's available minutes (their capacity, less the business calendar's holidays and their absences) against the minutes their assigned open entries' remaining estimates in hours ask, spread over the entries' scheduled days, with over and under allocation marked. The people are those the plan's open entries are assigned to and everybody whose capacity is known. Needs READ at the plan; where the workspace shows only sums, a reader without APPROVE_TIME or MANAGE_MEMBERS there reads the team's weeks only.
+// Week by week from a Monday, up to 26 weeks: each person's available minutes (their capacity, less the business calendar's holidays and their absences) against the minutes their assigned open entries' remaining estimates in hours ask, spread over the entries' scheduled days, with over and under allocation marked. The people are those the plan's open entries are assigned to and everybody whose capacity is known. Needs READ at the plan; where the workspace shows only sums, a reader without APPROVE_TIME or MANAGE_MEMBERS there reads the team's weeks only. Needs Time's option *Capacity and absences* in use at the plan (`module.option_off`).
 //
 // Returns a wrapper object for the known response body format(s).
 //
@@ -195079,7 +195079,7 @@ func (c *ClientWithResponses) ChangeWorkspaceAddressWithResponse(ctx context.Con
 
 // ListAbsencesWithResponse The shared calendar of absences
 //
-// The absences sharing a day with a range of at most a year: who is away, from when to when, wholly or half of each day, and only the kind (LEAVE, TRAINING, OTHER), never a reason.
+// The absences sharing a day with a range of at most a year: who is away, from when to when, wholly or half of each day, and only the kind (LEAVE, TRAINING, OTHER), never a reason. Needs Time's option *Capacity and absences* allowed at the workspace (`module.option_off`).
 //
 // Returns a wrapper object for the known response body format(s).
 //
@@ -195094,7 +195094,7 @@ func (c *ClientWithResponses) ListAbsencesWithResponse(ctx context.Context, para
 
 // RecordAbsenceWithBodyWithResponse Record an absence once
 //
-// A span of at most a year a person is away - leave, training or other (an illness is OTHER), wholly or half of each day - once, for every plan and the workload. A span sharing a day with another of the person's is refused (`time.absence_overlaps`). One's own needs nothing more; another person's needs MANAGE_MEMBERS at the workspace.
+// A span of at most a year a person is away - leave, training or other (an illness is OTHER), wholly or half of each day - once, for every plan and the workload. A span sharing a day with another of the person's is refused (`time.absence_overlaps`). One's own needs nothing more; another person's needs MANAGE_MEMBERS at the workspace. Needs Time's option *Capacity and absences* allowed at the workspace (`module.option_off`).
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
@@ -195109,7 +195109,7 @@ func (c *ClientWithResponses) RecordAbsenceWithBodyWithResponse(ctx context.Cont
 
 // RecordAbsenceWithResponse Record an absence once
 //
-// A span of at most a year a person is away - leave, training or other (an illness is OTHER), wholly or half of each day - once, for every plan and the workload. A span sharing a day with another of the person's is refused (`time.absence_overlaps`). One's own needs nothing more; another person's needs MANAGE_MEMBERS at the workspace.
+// A span of at most a year a person is away - leave, training or other (an illness is OTHER), wholly or half of each day - once, for every plan and the workload. A span sharing a day with another of the person's is refused (`time.absence_overlaps`). One's own needs nothing more; another person's needs MANAGE_MEMBERS at the workspace. Needs Time's option *Capacity and absences* allowed at the workspace (`module.option_off`).
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //
@@ -195124,7 +195124,7 @@ func (c *ClientWithResponses) RecordAbsenceWithResponse(ctx context.Context, bod
 
 // RemoveAbsenceWithResponse Remove an absence
 //
-// The version read goes as If-Match. One's own needs nothing more; another person's needs MANAGE_MEMBERS at the workspace.
+// The version read goes as If-Match. One's own needs nothing more; another person's needs MANAGE_MEMBERS at the workspace. Needs Time's option *Capacity and absences* allowed at the workspace (`module.option_off`).
 //
 // Returns a wrapper object for the known response body format(s).
 //
@@ -195139,7 +195139,7 @@ func (c *ClientWithResponses) RemoveAbsenceWithResponse(ctx context.Context, abs
 
 // UpdateAbsenceWithBodyWithResponse Change an absence
 //
-// Its days, kind or half days, held to the version read, as If-Match or `expected_version`. One's own needs nothing more; another person's needs MANAGE_MEMBERS at the workspace.
+// Its days, kind or half days, held to the version read, as If-Match or `expected_version`. One's own needs nothing more; another person's needs MANAGE_MEMBERS at the workspace. Needs Time's option *Capacity and absences* allowed at the workspace (`module.option_off`).
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
@@ -195154,7 +195154,7 @@ func (c *ClientWithResponses) UpdateAbsenceWithBodyWithResponse(ctx context.Cont
 
 // UpdateAbsenceWithResponse Change an absence
 //
-// Its days, kind or half days, held to the version read, as If-Match or `expected_version`. One's own needs nothing more; another person's needs MANAGE_MEMBERS at the workspace.
+// Its days, kind or half days, held to the version read, as If-Match or `expected_version`. One's own needs nothing more; another person's needs MANAGE_MEMBERS at the workspace. Needs Time's option *Capacity and absences* allowed at the workspace (`module.option_off`).
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //
@@ -195169,7 +195169,7 @@ func (c *ClientWithResponses) UpdateAbsenceWithResponse(ctx context.Context, abs
 
 // ListCapacitiesWithResponse A person's capacities
 //
-// The minutes of each weekday, Monday first, from a day on until the next capacity begins, the earliest first. One's own to everybody; another person's needs APPROVE_TIME or MANAGE_MEMBERS at the workspace.
+// The minutes of each weekday, Monday first, from a day on until the next capacity begins, the earliest first. One's own to everybody; another person's needs APPROVE_TIME or MANAGE_MEMBERS at the workspace. Needs Time's option *Capacity and absences* allowed at the workspace (`module.option_off`).
 //
 // Returns a wrapper object for the known response body format(s).
 //
@@ -195184,7 +195184,7 @@ func (c *ClientWithResponses) ListCapacitiesWithResponse(ctx context.Context, pa
 
 // RemoveCapacityWithResponse Remove a person's capacity from a day
 //
-// The capacity before it holds on. One's own needs nothing more; another person's needs MANAGE_MEMBERS at the workspace.
+// The capacity before it holds on. One's own needs nothing more; another person's needs MANAGE_MEMBERS at the workspace. Needs Time's option *Capacity and absences* allowed at the workspace (`module.option_off`).
 //
 // Returns a wrapper object for the known response body format(s).
 //
@@ -195199,7 +195199,7 @@ func (c *ClientWithResponses) RemoveCapacityWithResponse(ctx context.Context, fr
 
 // SetCapacityWithBodyWithResponse Set a person's capacity from a day on
 //
-// Seven numbers of minutes, Monday first, each 0 to 1440 - a part-time person's four days of six hours. One's own needs nothing more; another person's needs MANAGE_MEMBERS at the workspace.
+// Seven numbers of minutes, Monday first, each 0 to 1440 - a part-time person's four days of six hours. One's own needs nothing more; another person's needs MANAGE_MEMBERS at the workspace. Needs Time's option *Capacity and absences* allowed at the workspace (`module.option_off`).
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
@@ -195214,7 +195214,7 @@ func (c *ClientWithResponses) SetCapacityWithBodyWithResponse(ctx context.Contex
 
 // SetCapacityWithResponse Set a person's capacity from a day on
 //
-// Seven numbers of minutes, Monday first, each 0 to 1440 - a part-time person's four days of six hours. One's own needs nothing more; another person's needs MANAGE_MEMBERS at the workspace.
+// Seven numbers of minutes, Monday first, each 0 to 1440 - a part-time person's four days of six hours. One's own needs nothing more; another person's needs MANAGE_MEMBERS at the workspace. Needs Time's option *Capacity and absences* allowed at the workspace (`module.option_off`).
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //

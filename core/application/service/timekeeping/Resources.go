@@ -12,6 +12,7 @@ import (
 	appshared "github.com/Jersyfi/hubtask/core/application/shared"
 	"github.com/Jersyfi/hubtask/core/application/usecase"
 	"github.com/Jersyfi/hubtask/core/domain/model/identity"
+	"github.com/Jersyfi/hubtask/core/domain/model/module"
 	"github.com/Jersyfi/hubtask/core/domain/model/planning"
 	"github.com/Jersyfi/hubtask/core/domain/model/shared"
 	domain "github.com/Jersyfi/hubtask/core/domain/model/timekeeping"
@@ -103,6 +104,7 @@ func CapacityOutput(c domain.Capacity) usecase.Output {
 func (h ListCapacities) Descriptor() usecase.Descriptor {
 	return descriptor(usecase.Descriptor{
 		Name:              ListCapacitiesName,
+		Option:            module.Capacity,
 		JudgedAtWorkspace: "a person's capacity and absences, in no hub.",
 		Summary: "Lists a person's capacities - the minutes of each weekday from a day on - the earliest first. " +
 			"One's own to everybody; another person's needs APPROVE_TIME or MANAGE_MEMBERS at the workspace.",
@@ -201,6 +203,7 @@ func weekMinutesOf(in usecase.Input) ([7]int, error) {
 func (h SetCapacity) Descriptor() usecase.Descriptor {
 	return descriptor(usecase.Descriptor{
 		Name:              SetCapacityName,
+		Option:            module.Capacity,
 		JudgedAtWorkspace: "a person's capacity and absences, in no hub.",
 		Summary: "Writes the minutes a person can work on each weekday, Monday to Sunday, from a day on until their " +
 			"next capacity begins - a part-time person's four days of six hours. One's own needs nothing more; " +
@@ -267,6 +270,7 @@ func (h RemoveCapacity) Execute(ctx context.Context, actor appshared.ActorContex
 func (h RemoveCapacity) Descriptor() usecase.Descriptor {
 	return descriptor(usecase.Descriptor{
 		Name:              RemoveCapacityName,
+		Option:            module.Capacity,
 		JudgedAtWorkspace: "a person's capacity and absences, in no hub.",
 		Summary: "Removes the capacity a person has from a day; the one before it holds on. One's own needs nothing " +
 			"more; another person's needs MANAGE_MEMBERS at the workspace.",
@@ -324,6 +328,7 @@ func AbsenceOutput(a domain.Absence) usecase.Output {
 func (h ListAbsences) Descriptor() usecase.Descriptor {
 	return descriptor(usecase.Descriptor{
 		Name:              ListAbsencesName,
+		Option:            module.Capacity,
 		JudgedAtWorkspace: "a person's capacity and absences, in no hub.",
 		Summary: "Lists the absences that share a day with a range of at most a year - the shared calendar: who is " +
 			"away, from when to when, wholly or half of each day, and only the kind (LEAVE, TRAINING, OTHER), never a reason.",
@@ -447,6 +452,7 @@ var absenceInput = []usecase.Field{
 func (h RecordAbsence) Descriptor() usecase.Descriptor {
 	return descriptor(usecase.Descriptor{
 		Name:              RecordAbsenceName,
+		Option:            module.Capacity,
 		JudgedAtWorkspace: "a person's capacity and absences, in no hub.",
 		Summary: "Records a span a person is away - leave, training or other, wholly or half of each day - once, for " +
 			"every plan and the workload. A span sharing a day with another of the person's is refused. One's own " +
@@ -515,6 +521,7 @@ func (h UpdateAbsence) Execute(ctx context.Context, actor appshared.ActorContext
 func (h UpdateAbsence) Descriptor() usecase.Descriptor {
 	return descriptor(usecase.Descriptor{
 		Name:              UpdateAbsenceName,
+		Option:            module.Capacity,
 		JudgedAtWorkspace: "a person's capacity and absences, in no hub.",
 		Summary: "Changes an absence's days, kind or half days, held to the version read. One's own needs nothing " +
 			"more; another person's needs MANAGE_MEMBERS at the workspace.",
@@ -584,6 +591,7 @@ func (h RemoveAbsence) Execute(ctx context.Context, actor appshared.ActorContext
 func (h RemoveAbsence) Descriptor() usecase.Descriptor {
 	return descriptor(usecase.Descriptor{
 		Name:              RemoveAbsenceName,
+		Option:            module.Capacity,
 		JudgedAtWorkspace: "a person's capacity and absences, in no hub.",
 		Summary: "Removes an absence, held to the version read. One's own needs nothing more; another person's " +
 			"needs MANAGE_MEMBERS at the workspace.",
@@ -845,6 +853,7 @@ func (k Keeper) planPlace(ctx context.Context, actor appshared.ActorContext, pla
 func (h ReadWorkload) Descriptor() usecase.Descriptor {
 	return descriptor(usecase.Descriptor{
 		Name: ReadWorkloadName, Permission: service.PermissionRead,
+		Option: module.Capacity,
 		Summary: "Lays out who has room in a hub or a collection, week by week from a Monday, up to 26 weeks: each " +
 			"person's available minutes (capacity, less public holidays of the business calendar and absences) against " +
 			"the minutes their assigned open entries' remaining estimates in hours ask, spread over the entries' " +

@@ -115,6 +115,10 @@ var Software = OptionRef{Module: Assets, Option: "software"}
 // Timesheets lets people hand in their weeks of time and have them approved (UC-TIM-02, UC-TIM-03).
 var Timesheets = OptionRef{Module: Time, Option: "timesheets"}
 
+// Capacity lets a hub lay out who has room, from people's capacities and absences (UC-TIM-06,
+// UC-TIM-07).
+var Capacity = OptionRef{Module: Time, Option: "capacity"}
+
 // options is the catalogue of options, per module in Keys' order.
 var options = []Option{
 	{Module: Workflows, Key: TypesForms.Option, Standard: true},
@@ -134,6 +138,7 @@ var options = []Option{
 	{Module: Assets, Key: Register.Option},
 	{Module: Assets, Key: Software.Option},
 	{Module: Time, Key: Timesheets.Option},
+	{Module: Time, Key: Capacity.Option},
 }
 
 // Options is every option of the catalogue.

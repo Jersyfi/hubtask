@@ -5424,7 +5424,7 @@
         "x-hubtask-rest": "generated",
         "x-hubtask-cli": "plan workload",
         "summary": "Who has room in a plan",
-        "description": "Week by week from a Monday, up to 26 weeks: each person's available minutes (their capacity, less the business calendar's holidays and their absences) against the minutes their assigned open entries' remaining estimates in hours ask, spread over the entries' scheduled days, with over and under allocation marked. The people are those the plan's open entries are assigned to and everybody whose capacity is known. Needs READ at the plan; where the workspace shows only sums, a reader without APPROVE_TIME or MANAGE_MEMBERS there reads the team's weeks only.\n",
+        "description": "Week by week from a Monday, up to 26 weeks: each person's available minutes (their capacity, less the business calendar's holidays and their absences) against the minutes their assigned open entries' remaining estimates in hours ask, spread over the entries' scheduled days, with over and under allocation marked. The people are those the plan's open entries are assigned to and everybody whose capacity is known. Needs READ at the plan; where the workspace shows only sums, a reader without APPROVE_TIME or MANAGE_MEMBERS there reads the team's weeks only. Needs Time's option *Capacity and absences* in use at the plan (`module.option_off`).\n",
         "parameters": [
           {
             "name": "from",
@@ -5800,7 +5800,7 @@
         "x-hubtask-rest": "generated",
         "x-hubtask-cli": "capacity ls",
         "summary": "A person's capacities",
-        "description": "The minutes of each weekday, Monday first, from a day on until the next capacity begins, the earliest first. One's own to everybody; another person's needs APPROVE_TIME or MANAGE_MEMBERS at the workspace.\n",
+        "description": "The minutes of each weekday, Monday first, from a day on until the next capacity begins, the earliest first. One's own to everybody; another person's needs APPROVE_TIME or MANAGE_MEMBERS at the workspace. Needs Time's option *Capacity and absences* allowed at the workspace (`module.option_off`).\n",
         "parameters": [
           {
             "name": "account_id",
@@ -5850,7 +5850,7 @@
         "x-hubtask-rest": "generated",
         "x-hubtask-cli": "capacity set",
         "summary": "Set a person's capacity from a day on",
-        "description": "Seven numbers of minutes, Monday first, each 0 to 1440 - a part-time person's four days of six hours. One's own needs nothing more; another person's needs MANAGE_MEMBERS at the workspace.\n",
+        "description": "Seven numbers of minutes, Monday first, each 0 to 1440 - a part-time person's four days of six hours. One's own needs nothing more; another person's needs MANAGE_MEMBERS at the workspace. Needs Time's option *Capacity and absences* allowed at the workspace (`module.option_off`).\n",
         "requestBody": {
           "required": true,
           "content": {
@@ -5904,7 +5904,7 @@
         "x-hubtask-rest": "generated",
         "x-hubtask-cli": "capacity rm",
         "summary": "Remove a person's capacity from a day",
-        "description": "The capacity before it holds on. One's own needs nothing more; another person's needs MANAGE_MEMBERS at the workspace.",
+        "description": "The capacity before it holds on. One's own needs nothing more; another person's needs MANAGE_MEMBERS at the workspace. Needs Time's option *Capacity and absences* allowed at the workspace (`module.option_off`).\n",
         "parameters": [
           {
             "name": "account_id",
@@ -5935,7 +5935,7 @@
         "x-hubtask-rest": "generated",
         "x-hubtask-cli": "absence ls",
         "summary": "The shared calendar of absences",
-        "description": "The absences sharing a day with a range of at most a year: who is away, from when to when, wholly or half of each day, and only the kind (LEAVE, TRAINING, OTHER), never a reason.\n",
+        "description": "The absences sharing a day with a range of at most a year: who is away, from when to when, wholly or half of each day, and only the kind (LEAVE, TRAINING, OTHER), never a reason. Needs Time's option *Capacity and absences* allowed at the workspace (`module.option_off`).\n",
         "parameters": [
           {
             "$ref": "#/components/parameters/TimeFrom"
@@ -5977,7 +5977,7 @@
         "x-hubtask-rest": "generated",
         "x-hubtask-cli": "absence add",
         "summary": "Record an absence once",
-        "description": "A span of at most a year a person is away - leave, training or other (an illness is OTHER), wholly or half of each day - once, for every plan and the workload. A span sharing a day with another of the person's is refused (`time.absence_overlaps`). One's own needs nothing more; another person's needs MANAGE_MEMBERS at the workspace.\n",
+        "description": "A span of at most a year a person is away - leave, training or other (an illness is OTHER), wholly or half of each day - once, for every plan and the workload. A span sharing a day with another of the person's is refused (`time.absence_overlaps`). One's own needs nothing more; another person's needs MANAGE_MEMBERS at the workspace. Needs Time's option *Capacity and absences* allowed at the workspace (`module.option_off`).\n",
         "requestBody": {
           "required": true,
           "content": {
@@ -6056,7 +6056,7 @@
         "x-hubtask-rest": "generated",
         "x-hubtask-cli": "absence update",
         "summary": "Change an absence",
-        "description": "Its days, kind or half days, held to the version read, as If-Match or `expected_version`. One's own needs nothing more; another person's needs MANAGE_MEMBERS at the workspace.\n",
+        "description": "Its days, kind or half days, held to the version read, as If-Match or `expected_version`. One's own needs nothing more; another person's needs MANAGE_MEMBERS at the workspace. Needs Time's option *Capacity and absences* allowed at the workspace (`module.option_off`).\n",
         "parameters": [
           {
             "$ref": "#/components/parameters/IfMatch"
@@ -6125,7 +6125,7 @@
         "x-hubtask-rest": "generated",
         "x-hubtask-cli": "absence rm",
         "summary": "Remove an absence",
-        "description": "The version read goes as If-Match. One's own needs nothing more; another person's needs MANAGE_MEMBERS at the workspace.",
+        "description": "The version read goes as If-Match. One's own needs nothing more; another person's needs MANAGE_MEMBERS at the workspace. Needs Time's option *Capacity and absences* allowed at the workspace (`module.option_off`).\n",
         "parameters": [
           {
             "$ref": "#/components/parameters/IfMatch"

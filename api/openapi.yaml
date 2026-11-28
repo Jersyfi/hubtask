@@ -3070,6 +3070,7 @@ paths:
         over and under allocation marked. The people are those the plan's open entries are assigned
         to and everybody whose capacity is known. Needs READ at the plan; where the workspace shows
         only sums, a reader without APPROVE_TIME or MANAGE_MEMBERS there reads the team's weeks only.
+        Needs Time's option *Capacity and absences* in use at the plan (`module.option_off`).
       parameters:
         - { name: from, in: query, required: true, schema: { type: string, format: date }, description: "A day of the first week." }
         - { name: weeks, in: query, schema: { type: integer, minimum: 1, maximum: 26 }, description: "How many weeks; 26 without." }
@@ -3265,7 +3266,8 @@ paths:
       description: >
         The minutes of each weekday, Monday first, from a day on until the next capacity begins, the
         earliest first. One's own to everybody; another person's needs APPROVE_TIME or
-        MANAGE_MEMBERS at the workspace.
+        MANAGE_MEMBERS at the workspace. Needs Time's option *Capacity and absences* allowed at the
+        workspace (`module.option_off`).
       parameters:
         - { name: account_id, in: query, schema: { type: string, format: uuid }, description: "The person; the caller without." }
       responses:
@@ -3292,6 +3294,7 @@ paths:
       description: >
         Seven numbers of minutes, Monday first, each 0 to 1440 - a part-time person's four days of six
         hours. One's own needs nothing more; another person's needs MANAGE_MEMBERS at the workspace.
+        Needs Time's option *Capacity and absences* allowed at the workspace (`module.option_off`).
       requestBody:
         required: true
         content:
@@ -3320,7 +3323,10 @@ paths:
       x-hubtask-rest: generated
       x-hubtask-cli: "capacity rm"
       summary: Remove a person's capacity from a day
-      description: The capacity before it holds on. One's own needs nothing more; another person's needs MANAGE_MEMBERS at the workspace.
+      description: >
+        The capacity before it holds on. One's own needs nothing more; another person's needs
+        MANAGE_MEMBERS at the workspace. Needs Time's option *Capacity and absences* allowed at the
+        workspace (`module.option_off`).
       parameters:
         - { name: account_id, in: query, schema: { type: string, format: uuid }, description: "The person; the caller without." }
       responses:
@@ -3337,7 +3343,8 @@ paths:
       summary: The shared calendar of absences
       description: >
         The absences sharing a day with a range of at most a year: who is away, from when to when,
-        wholly or half of each day, and only the kind (LEAVE, TRAINING, OTHER), never a reason.
+        wholly or half of each day, and only the kind (LEAVE, TRAINING, OTHER), never a reason. Needs
+        Time's option *Capacity and absences* allowed at the workspace (`module.option_off`).
       parameters:
         - $ref: "#/components/parameters/TimeFrom"
         - $ref: "#/components/parameters/TimeTo"
@@ -3360,7 +3367,8 @@ paths:
         A span of at most a year a person is away - leave, training or other (an illness is OTHER),
         wholly or half of each day - once, for every plan and the workload. A span sharing a day with
         another of the person's is refused (`time.absence_overlaps`). One's own needs nothing more;
-        another person's needs MANAGE_MEMBERS at the workspace.
+        another person's needs MANAGE_MEMBERS at the workspace. Needs Time's option *Capacity and
+        absences* allowed at the workspace (`module.option_off`).
       requestBody:
         required: true
         content:
@@ -3397,7 +3405,8 @@ paths:
       summary: Change an absence
       description: >
         Its days, kind or half days, held to the version read, as If-Match or `expected_version`.
-        One's own needs nothing more; another person's needs MANAGE_MEMBERS at the workspace.
+        One's own needs nothing more; another person's needs MANAGE_MEMBERS at the workspace. Needs
+        Time's option *Capacity and absences* allowed at the workspace (`module.option_off`).
       parameters:
         - $ref: "#/components/parameters/IfMatch"
       requestBody:
@@ -3427,7 +3436,10 @@ paths:
       x-hubtask-rest: generated
       x-hubtask-cli: "absence rm"
       summary: Remove an absence
-      description: The version read goes as If-Match. One's own needs nothing more; another person's needs MANAGE_MEMBERS at the workspace.
+      description: >
+        The version read goes as If-Match. One's own needs nothing more; another person's needs
+        MANAGE_MEMBERS at the workspace. Needs Time's option *Capacity and absences* allowed at the
+        workspace (`module.option_off`).
       parameters:
         - $ref: "#/components/parameters/IfMatch"
       responses:

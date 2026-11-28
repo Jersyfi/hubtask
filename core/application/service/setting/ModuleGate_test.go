@@ -250,6 +250,10 @@ var optionRows = map[module.OptionRef][]string{
 	},
 	module.Register: {"ListCiAssets", "ReadCiAsset", "RegisterCiAsset", "MoveCiAsset"},
 	module.Software: {"ListSoftwareAliases", "DefineSoftwareAlias", "RemoveSoftwareAlias", "ListSoftwareProducts"},
+	module.Capacity: {
+		"ListCapacities", "SetCapacity", "RemoveCapacity", "ListAbsences", "RecordAbsence", "UpdateAbsence",
+		"RemoveAbsence", "ReadWorkload",
+	},
 	module.Timesheets: {
 		"ReadTimesheet", "CopyTimesheetWeek", "SubmitTimesheet", "WithdrawTimesheet", "ApproveTimesheet",
 		"RejectTimesheet", "ListTimesheets",
