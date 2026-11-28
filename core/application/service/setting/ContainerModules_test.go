@@ -10,7 +10,9 @@ import (
 	"testing"
 
 	settingservice "github.com/Jersyfi/hubtask/core/application/service/setting"
+	"github.com/Jersyfi/hubtask/core/application/usecase"
 	"github.com/Jersyfi/hubtask/core/domain/model/module"
+	domain "github.com/Jersyfi/hubtask/core/domain/model/setting"
 	"github.com/Jersyfi/hubtask/core/domain/model/shared"
 )
 
@@ -57,5 +59,33 @@ func TestTheModulesOnAtAPlaceNeedItsRead(t *testing.T) {
 	missing := shared.MustParseID("018f0000-0000-7000-8000-0000000000ee")
 	if _, err := (settingservice.ListContainerModules{Modules: modules}).Execute(ctx, actor(), missing); !errors.Is(err, shared.ErrNotFound) {
 		t.Errorf("a missing place answered %v", err)
+	}
+}
+
+// ModulesOn.options_on (contract §7.1): a hub names the options it uses, as `module.option`; a
+// product off at the hub names none of its options.
+func TestThePlaceNamesTheOptionsInUseThere(t *testing.T) {
+	ctx := context.Background()
+	modules, store, _ := fixture()
+	workflowsOn(store)
+	store.rows[hubAt] = map[domain.Key]domain.Entry{ownLevelsKey: {Value: module.ValueOn, Hold: domain.HoldSet}}
+	read := settingservice.ListContainerModules{Modules: modules}.Descriptor()
+
+	for _, place := range []shared.ID{hub, list} {
+		out, err := read.Handler.Invoke(ctx, actor(), usecase.Input{"container_id": place.String()})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got := out["options_on"]; !slices.Equal(got.([]string), []string{"workflows.own_levels"}) {
+			t.Errorf("%s names %v in use, want workflows.own_levels", place, got)
+		}
+	}
+	store.rows[hubAt][module.Workflows.SettingKey()] = domain.Entry{Value: false, Hold: domain.HoldSet}
+	out, err := read.Handler.Invoke(ctx, actor(), usecase.Input{"container_id": hub.String()})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := out["options_on"].([]string); len(got) != 0 {
+		t.Errorf("a hub with Workflows off names %v in use", got)
 	}
 }

@@ -22207,6 +22207,9 @@ type ModuleSwitchSwitch string
 // ModulesOn defines model for ModulesOn.
 type ModulesOn struct {
 	ModulesOn []Module `json:"modules_on"`
+
+	// OptionsOn The options in use at the place, as `module.option` (`workflows.own_levels`): at a collection, the options its hub uses that it does not leave out.
+	OptionsOn *[]string `json:"options_on,omitempty"`
 }
 
 // MoveFinding defines model for MoveFinding.
@@ -39572,7 +39575,7 @@ type ClientInterface interface {
 
 	// ListContainerModules The modules on where a hub or a collection is
 	//
-	// The modules on at the hub - for a collection, at the hub it is in - in the order of `Module`: what a hub's or a collection's screens, menus, fields and words are drawn for. A hub narrows the workspace, so this may list fewer than the capabilities' `modules_on`, never more. Needs READ on the hub or collection; a place the caller may not read is not found.
+	// The modules on at the hub - for a collection, at the hub it is in - in the order of `Module`: what a hub's or a collection's screens, menus, fields and words are drawn for. A hub narrows the workspace, so this may list fewer than the capabilities' `modules_on`, never more. `options_on` names the options in use there - for a collection, at the collection itself. Needs READ on the hub or collection; a place the caller may not read is not found.
 	//
 	// Corresponds with GET /containers/{containerId}/modules (the `ListContainerModules` operationId).
 	ListContainerModules(ctx context.Context, containerId ContainerId, reqEditors ...RequestEditorFn) (*http.Response, error)
@@ -56657,7 +56660,7 @@ func (c *Client) RestoreLabel(ctx context.Context, containerId ContainerId, labe
 
 // ListContainerModules The modules on where a hub or a collection is
 //
-// The modules on at the hub - for a collection, at the hub it is in - in the order of `Module`: what a hub's or a collection's screens, menus, fields and words are drawn for. A hub narrows the workspace, so this may list fewer than the capabilities' `modules_on`, never more. Needs READ on the hub or collection; a place the caller may not read is not found.
+// The modules on at the hub - for a collection, at the hub it is in - in the order of `Module`: what a hub's or a collection's screens, menus, fields and words are drawn for. A hub narrows the workspace, so this may list fewer than the capabilities' `modules_on`, never more. `options_on` names the options in use there - for a collection, at the collection itself. Needs READ on the hub or collection; a place the caller may not read is not found.
 //
 // Corresponds with GET /containers/{containerId}/modules (the `ListContainerModules` operationId).
 func (c *Client) ListContainerModules(ctx context.Context, containerId ContainerId, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -121587,7 +121590,7 @@ type ClientWithResponsesInterface interface {
 
 	// ListContainerModulesWithResponse The modules on where a hub or a collection is
 	//
-	// The modules on at the hub - for a collection, at the hub it is in - in the order of `Module`: what a hub's or a collection's screens, menus, fields and words are drawn for. A hub narrows the workspace, so this may list fewer than the capabilities' `modules_on`, never more. Needs READ on the hub or collection; a place the caller may not read is not found.
+	// The modules on at the hub - for a collection, at the hub it is in - in the order of `Module`: what a hub's or a collection's screens, menus, fields and words are drawn for. A hub narrows the workspace, so this may list fewer than the capabilities' `modules_on`, never more. `options_on` names the options in use there - for a collection, at the collection itself. Needs READ on the hub or collection; a place the caller may not read is not found.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -182904,7 +182907,7 @@ func (c *ClientWithResponses) RestoreLabelWithResponse(ctx context.Context, cont
 
 // ListContainerModulesWithResponse The modules on where a hub or a collection is
 //
-// The modules on at the hub - for a collection, at the hub it is in - in the order of `Module`: what a hub's or a collection's screens, menus, fields and words are drawn for. A hub narrows the workspace, so this may list fewer than the capabilities' `modules_on`, never more. Needs READ on the hub or collection; a place the caller may not read is not found.
+// The modules on at the hub - for a collection, at the hub it is in - in the order of `Module`: what a hub's or a collection's screens, menus, fields and words are drawn for. A hub narrows the workspace, so this may list fewer than the capabilities' `modules_on`, never more. `options_on` names the options in use there - for a collection, at the collection itself. Needs READ on the hub or collection; a place the caller may not read is not found.
 //
 // Returns a wrapper object for the known response body format(s).
 //

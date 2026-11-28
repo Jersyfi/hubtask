@@ -3365,6 +3365,7 @@ class ModuleList(TypedDict, total=False):
 
 class ModulesOn(TypedDict, total=False):
     modules_on: Required[list["Module"]]
+    options_on: list[str]
 
 class ModuleSwitch(TypedDict, total=False):
     switch: Required[Literal["ON", "OFF", "INHERIT"]]

@@ -30150,7 +30150,7 @@
         "x-hubtask-rest": "generated",
         "x-hubtask-cli": "module here",
         "summary": "The modules on where a hub or a collection is",
-        "description": "The modules on at the hub - for a collection, at the hub it is in - in the order of `Module`: what a hub's or a collection's screens, menus, fields and words are drawn for. A hub narrows the workspace, so this may list fewer than the capabilities' `modules_on`, never more. Needs READ on the hub or collection; a place the caller may not read is not found.\n",
+        "description": "The modules on at the hub - for a collection, at the hub it is in - in the order of `Module`: what a hub's or a collection's screens, menus, fields and words are drawn for. A hub narrows the workspace, so this may list fewer than the capabilities' `modules_on`, never more. `options_on` names the options in use there - for a collection, at the collection itself. Needs READ on the hub or collection; a place the caller may not read is not found.\n",
         "responses": {
           "200": {
             "description": "The modules on there",
@@ -58152,6 +58152,13 @@
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/Module"
+            }
+          },
+          "options_on": {
+            "type": "array",
+            "description": "The options in use at the place, as `module.option` (`workflows.own_levels`): at a collection, the options its hub uses that it does not leave out.\n",
+            "items": {
+              "type": "string"
             }
           }
         }

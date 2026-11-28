@@ -22201,6 +22201,9 @@ type ModuleSwitchSwitch string
 // ModulesOn defines model for ModulesOn.
 type ModulesOn struct {
 	ModulesOn []Module `json:"modules_on"`
+
+	// OptionsOn The options in use at the place, as `module.option` (`workflows.own_levels`): at a collection, the options its hub uses that it does not leave out.
+	OptionsOn *[]string `json:"options_on,omitempty"`
 }
 
 // MoveFinding defines model for MoveFinding.
