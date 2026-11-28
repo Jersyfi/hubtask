@@ -39,7 +39,7 @@ var catalogueRows = []catalogueRow{
 	{module: module.Knowledge, key: "comments", standard: true, joins: "P5"},
 	{module: module.Knowledge, key: "drafts", flag: "knowledge.drafts", joins: "P5"},
 	{module: module.Knowledge, key: "public_links", flag: "knowledge.public_links", joins: "P5"},
-	{module: module.Knowledge, key: "translations", joins: "P5"},
+	{module: module.Knowledge, key: "translations"},
 	{module: module.Knowledge, key: "help_articles", needs: []module.OptionRef{{Module: module.ServiceDesk}}, joins: "P5"},
 	{module: module.Whiteboard, key: "comments", standard: true},
 	{module: module.Whiteboard, key: "sessions", joins: "P6"},

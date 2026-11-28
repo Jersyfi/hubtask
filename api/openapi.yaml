@@ -26058,6 +26058,7 @@ paths:
         The page it is a language variant of, under which tag, and the variants of its own that
         the caller may read. A portal answers an article in the reader's language from these: the
         exact tag first, then the language alone, then the page itself. Needs READ on the page.
+        Needs the Wiki's option *Translations* in use at the page's hub (`module.option_off`).
       responses:
         "200":
           description: The page's languages
@@ -26084,7 +26085,8 @@ paths:
         `pages.variant_has_variants` for a page other pages are variants of,
         `pages.variant_language_taken` for a tag the source or another variant holds, and
         `pages.too_many_variants` past 20. Linked again, the link is replaced. Needs MANAGE_MEMBERS
-        on the page's hub, as publishing does.
+        on the page's hub, as publishing does. Needs the Wiki's option *Translations* in use at
+        the page's hub (`module.option_off`).
       requestBody:
         required: true
         content:
@@ -26106,7 +26108,8 @@ paths:
       summary: Make a language variant a page of its own again
       description: >
         A portal answers the source page again where this one stood; `pages.variant_not_found`
-        for a page that is no variant. Needs MANAGE_MEMBERS on the page's hub.
+        for a page that is no variant. Needs MANAGE_MEMBERS on the page's hub. Needs the Wiki's
+        option *Translations* in use at the page's hub (`module.option_off`).
       responses:
         "204":
           description: Unlinked

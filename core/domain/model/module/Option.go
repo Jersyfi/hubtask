@@ -75,6 +75,10 @@ var Releases = OptionRef{Module: Planning, Option: "releases"}
 // (UC-PLN-04).
 var Baselines = OptionRef{Module: Planning, Option: "baselines"}
 
+// Translations lets a hub's pages carry language variants, which a portal answers in their
+// language (UC-DOC-13).
+var Translations = OptionRef{Module: Knowledge, Option: "translations"}
+
 // WhiteboardComments lets a hub discuss a board in threads on it (UC-CNV-09).
 var WhiteboardComments = OptionRef{Module: Whiteboard, Option: "comments"}
 
@@ -139,6 +143,7 @@ var options = []Option{
 	{Module: Planning, Key: Sprints.Option, Needs: []OptionRef{Estimates}},
 	{Module: Planning, Key: Releases.Option},
 	{Module: Planning, Key: Baselines.Option},
+	{Module: Knowledge, Key: Translations.Option},
 	{Module: Whiteboard, Key: WhiteboardComments.Option, Standard: true},
 	{Module: ServiceDesk, Key: Promises.Option, Standard: true},
 	{Module: ServiceDesk, Key: ReplyTemplates.Option, Standard: true},

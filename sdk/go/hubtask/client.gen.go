@@ -43407,14 +43407,14 @@ type ClientInterface interface {
 
 	// UnlinkPageLanguageVariant Make a language variant a page of its own again
 	//
-	// A portal answers the source page again where this one stood; `pages.variant_not_found` for a page that is no variant. Needs MANAGE_MEMBERS on the page's hub.
+	// A portal answers the source page again where this one stood; `pages.variant_not_found` for a page that is no variant. Needs MANAGE_MEMBERS on the page's hub. Needs the Wiki's option *Translations* in use at the page's hub (`module.option_off`).
 	//
 	// Corresponds with DELETE /pages/{pageId}/language-source (the `UnlinkPageLanguageVariant` operationId).
 	UnlinkPageLanguageVariant(ctx context.Context, pageId PageId, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// LinkPageLanguageVariantWithBody Make a page the variant of another in one language
 	//
-	// Links the page to its source page under a BCP 47 tag: wherever the source is published to a service's portal, a requester whose language the tag names reads this page in its place. Both pages sit in the same space. Refused with `pages.language_malformed` for a tag that is no language, `pages.variant_of_itself`, `pages.variant_other_space`, `pages.variant_of_a_variant` for a source that is a variant itself, `pages.variant_has_variants` for a page other pages are variants of, `pages.variant_language_taken` for a tag the source or another variant holds, and `pages.too_many_variants` past 20. Linked again, the link is replaced. Needs MANAGE_MEMBERS on the page's hub, as publishing does.
+	// Links the page to its source page under a BCP 47 tag: wherever the source is published to a service's portal, a requester whose language the tag names reads this page in its place. Both pages sit in the same space. Refused with `pages.language_malformed` for a tag that is no language, `pages.variant_of_itself`, `pages.variant_other_space`, `pages.variant_of_a_variant` for a source that is a variant itself, `pages.variant_has_variants` for a page other pages are variants of, `pages.variant_language_taken` for a tag the source or another variant holds, and `pages.too_many_variants` past 20. Linked again, the link is replaced. Needs MANAGE_MEMBERS on the page's hub, as publishing does. Needs the Wiki's option *Translations* in use at the page's hub (`module.option_off`).
 	//
 	// Takes any type of body and a specified content type.
 	//
@@ -43423,7 +43423,7 @@ type ClientInterface interface {
 
 	// LinkPageLanguageVariant Make a page the variant of another in one language
 	//
-	// Links the page to its source page under a BCP 47 tag: wherever the source is published to a service's portal, a requester whose language the tag names reads this page in its place. Both pages sit in the same space. Refused with `pages.language_malformed` for a tag that is no language, `pages.variant_of_itself`, `pages.variant_other_space`, `pages.variant_of_a_variant` for a source that is a variant itself, `pages.variant_has_variants` for a page other pages are variants of, `pages.variant_language_taken` for a tag the source or another variant holds, and `pages.too_many_variants` past 20. Linked again, the link is replaced. Needs MANAGE_MEMBERS on the page's hub, as publishing does.
+	// Links the page to its source page under a BCP 47 tag: wherever the source is published to a service's portal, a requester whose language the tag names reads this page in its place. Both pages sit in the same space. Refused with `pages.language_malformed` for a tag that is no language, `pages.variant_of_itself`, `pages.variant_other_space`, `pages.variant_of_a_variant` for a source that is a variant itself, `pages.variant_has_variants` for a page other pages are variants of, `pages.variant_language_taken` for a tag the source or another variant holds, and `pages.too_many_variants` past 20. Linked again, the link is replaced. Needs MANAGE_MEMBERS on the page's hub, as publishing does. Needs the Wiki's option *Translations* in use at the page's hub (`module.option_off`).
 	//
 	// Takes a body of the `application/json` content type.
 	//
@@ -43432,7 +43432,7 @@ type ClientInterface interface {
 
 	// ListPageLanguageVariants The languages a page is written in for a service's portal
 	//
-	// The page it is a language variant of, under which tag, and the variants of its own that the caller may read. A portal answers an article in the reader's language from these: the exact tag first, then the language alone, then the page itself. Needs READ on the page.
+	// The page it is a language variant of, under which tag, and the variants of its own that the caller may read. A portal answers an article in the reader's language from these: the exact tag first, then the language alone, then the page itself. Needs READ on the page. Needs the Wiki's option *Translations* in use at the page's hub (`module.option_off`).
 	//
 	// Corresponds with GET /pages/{pageId}/language-variants (the `ListPageLanguageVariants` operationId).
 	ListPageLanguageVariants(ctx context.Context, pageId PageId, reqEditors ...RequestEditorFn) (*http.Response, error)
@@ -65088,7 +65088,7 @@ func (c *Client) ListPageLabels(ctx context.Context, pageId PageId, reqEditors .
 
 // UnlinkPageLanguageVariant Make a language variant a page of its own again
 //
-// A portal answers the source page again where this one stood; `pages.variant_not_found` for a page that is no variant. Needs MANAGE_MEMBERS on the page's hub.
+// A portal answers the source page again where this one stood; `pages.variant_not_found` for a page that is no variant. Needs MANAGE_MEMBERS on the page's hub. Needs the Wiki's option *Translations* in use at the page's hub (`module.option_off`).
 //
 // Corresponds with DELETE /pages/{pageId}/language-source (the `UnlinkPageLanguageVariant` operationId).
 func (c *Client) UnlinkPageLanguageVariant(ctx context.Context, pageId PageId, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -65105,7 +65105,7 @@ func (c *Client) UnlinkPageLanguageVariant(ctx context.Context, pageId PageId, r
 
 // LinkPageLanguageVariantWithBody Make a page the variant of another in one language
 //
-// Links the page to its source page under a BCP 47 tag: wherever the source is published to a service's portal, a requester whose language the tag names reads this page in its place. Both pages sit in the same space. Refused with `pages.language_malformed` for a tag that is no language, `pages.variant_of_itself`, `pages.variant_other_space`, `pages.variant_of_a_variant` for a source that is a variant itself, `pages.variant_has_variants` for a page other pages are variants of, `pages.variant_language_taken` for a tag the source or another variant holds, and `pages.too_many_variants` past 20. Linked again, the link is replaced. Needs MANAGE_MEMBERS on the page's hub, as publishing does.
+// Links the page to its source page under a BCP 47 tag: wherever the source is published to a service's portal, a requester whose language the tag names reads this page in its place. Both pages sit in the same space. Refused with `pages.language_malformed` for a tag that is no language, `pages.variant_of_itself`, `pages.variant_other_space`, `pages.variant_of_a_variant` for a source that is a variant itself, `pages.variant_has_variants` for a page other pages are variants of, `pages.variant_language_taken` for a tag the source or another variant holds, and `pages.too_many_variants` past 20. Linked again, the link is replaced. Needs MANAGE_MEMBERS on the page's hub, as publishing does. Needs the Wiki's option *Translations* in use at the page's hub (`module.option_off`).
 //
 // Takes any type of body and a specified content type.
 //
@@ -65124,7 +65124,7 @@ func (c *Client) LinkPageLanguageVariantWithBody(ctx context.Context, pageId Pag
 
 // LinkPageLanguageVariant Make a page the variant of another in one language
 //
-// Links the page to its source page under a BCP 47 tag: wherever the source is published to a service's portal, a requester whose language the tag names reads this page in its place. Both pages sit in the same space. Refused with `pages.language_malformed` for a tag that is no language, `pages.variant_of_itself`, `pages.variant_other_space`, `pages.variant_of_a_variant` for a source that is a variant itself, `pages.variant_has_variants` for a page other pages are variants of, `pages.variant_language_taken` for a tag the source or another variant holds, and `pages.too_many_variants` past 20. Linked again, the link is replaced. Needs MANAGE_MEMBERS on the page's hub, as publishing does.
+// Links the page to its source page under a BCP 47 tag: wherever the source is published to a service's portal, a requester whose language the tag names reads this page in its place. Both pages sit in the same space. Refused with `pages.language_malformed` for a tag that is no language, `pages.variant_of_itself`, `pages.variant_other_space`, `pages.variant_of_a_variant` for a source that is a variant itself, `pages.variant_has_variants` for a page other pages are variants of, `pages.variant_language_taken` for a tag the source or another variant holds, and `pages.too_many_variants` past 20. Linked again, the link is replaced. Needs MANAGE_MEMBERS on the page's hub, as publishing does. Needs the Wiki's option *Translations* in use at the page's hub (`module.option_off`).
 //
 // Takes a body of the `application/json` content type.
 //
@@ -65143,7 +65143,7 @@ func (c *Client) LinkPageLanguageVariant(ctx context.Context, pageId PageId, bod
 
 // ListPageLanguageVariants The languages a page is written in for a service's portal
 //
-// The page it is a language variant of, under which tag, and the variants of its own that the caller may read. A portal answers an article in the reader's language from these: the exact tag first, then the language alone, then the page itself. Needs READ on the page.
+// The page it is a language variant of, under which tag, and the variants of its own that the caller may read. A portal answers an article in the reader's language from these: the exact tag first, then the language alone, then the page itself. Needs READ on the page. Needs the Wiki's option *Translations* in use at the page's hub (`module.option_off`).
 //
 // Corresponds with GET /pages/{pageId}/language-variants (the `ListPageLanguageVariants` operationId).
 func (c *Client) ListPageLanguageVariants(ctx context.Context, pageId PageId, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -125936,7 +125936,7 @@ type ClientWithResponsesInterface interface {
 
 	// UnlinkPageLanguageVariantWithResponse Make a language variant a page of its own again
 	//
-	// A portal answers the source page again where this one stood; `pages.variant_not_found` for a page that is no variant. Needs MANAGE_MEMBERS on the page's hub.
+	// A portal answers the source page again where this one stood; `pages.variant_not_found` for a page that is no variant. Needs MANAGE_MEMBERS on the page's hub. Needs the Wiki's option *Translations* in use at the page's hub (`module.option_off`).
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -125945,7 +125945,7 @@ type ClientWithResponsesInterface interface {
 
 	// LinkPageLanguageVariantWithBodyWithResponse Make a page the variant of another in one language
 	//
-	// Links the page to its source page under a BCP 47 tag: wherever the source is published to a service's portal, a requester whose language the tag names reads this page in its place. Both pages sit in the same space. Refused with `pages.language_malformed` for a tag that is no language, `pages.variant_of_itself`, `pages.variant_other_space`, `pages.variant_of_a_variant` for a source that is a variant itself, `pages.variant_has_variants` for a page other pages are variants of, `pages.variant_language_taken` for a tag the source or another variant holds, and `pages.too_many_variants` past 20. Linked again, the link is replaced. Needs MANAGE_MEMBERS on the page's hub, as publishing does.
+	// Links the page to its source page under a BCP 47 tag: wherever the source is published to a service's portal, a requester whose language the tag names reads this page in its place. Both pages sit in the same space. Refused with `pages.language_malformed` for a tag that is no language, `pages.variant_of_itself`, `pages.variant_other_space`, `pages.variant_of_a_variant` for a source that is a variant itself, `pages.variant_has_variants` for a page other pages are variants of, `pages.variant_language_taken` for a tag the source or another variant holds, and `pages.too_many_variants` past 20. Linked again, the link is replaced. Needs MANAGE_MEMBERS on the page's hub, as publishing does. Needs the Wiki's option *Translations* in use at the page's hub (`module.option_off`).
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -125954,7 +125954,7 @@ type ClientWithResponsesInterface interface {
 
 	// LinkPageLanguageVariantWithResponse Make a page the variant of another in one language
 	//
-	// Links the page to its source page under a BCP 47 tag: wherever the source is published to a service's portal, a requester whose language the tag names reads this page in its place. Both pages sit in the same space. Refused with `pages.language_malformed` for a tag that is no language, `pages.variant_of_itself`, `pages.variant_other_space`, `pages.variant_of_a_variant` for a source that is a variant itself, `pages.variant_has_variants` for a page other pages are variants of, `pages.variant_language_taken` for a tag the source or another variant holds, and `pages.too_many_variants` past 20. Linked again, the link is replaced. Needs MANAGE_MEMBERS on the page's hub, as publishing does.
+	// Links the page to its source page under a BCP 47 tag: wherever the source is published to a service's portal, a requester whose language the tag names reads this page in its place. Both pages sit in the same space. Refused with `pages.language_malformed` for a tag that is no language, `pages.variant_of_itself`, `pages.variant_other_space`, `pages.variant_of_a_variant` for a source that is a variant itself, `pages.variant_has_variants` for a page other pages are variants of, `pages.variant_language_taken` for a tag the source or another variant holds, and `pages.too_many_variants` past 20. Linked again, the link is replaced. Needs MANAGE_MEMBERS on the page's hub, as publishing does. Needs the Wiki's option *Translations* in use at the page's hub (`module.option_off`).
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -125963,7 +125963,7 @@ type ClientWithResponsesInterface interface {
 
 	// ListPageLanguageVariantsWithResponse The languages a page is written in for a service's portal
 	//
-	// The page it is a language variant of, under which tag, and the variants of its own that the caller may read. A portal answers an article in the reader's language from these: the exact tag first, then the language alone, then the page itself. Needs READ on the page.
+	// The page it is a language variant of, under which tag, and the variants of its own that the caller may read. A portal answers an article in the reader's language from these: the exact tag first, then the language alone, then the page itself. Needs READ on the page. Needs the Wiki's option *Translations* in use at the page's hub (`module.option_off`).
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -190064,7 +190064,7 @@ func (c *ClientWithResponses) ListPageLabelsWithResponse(ctx context.Context, pa
 
 // UnlinkPageLanguageVariantWithResponse Make a language variant a page of its own again
 //
-// A portal answers the source page again where this one stood; `pages.variant_not_found` for a page that is no variant. Needs MANAGE_MEMBERS on the page's hub.
+// A portal answers the source page again where this one stood; `pages.variant_not_found` for a page that is no variant. Needs MANAGE_MEMBERS on the page's hub. Needs the Wiki's option *Translations* in use at the page's hub (`module.option_off`).
 //
 // Returns a wrapper object for the known response body format(s).
 //
@@ -190079,7 +190079,7 @@ func (c *ClientWithResponses) UnlinkPageLanguageVariantWithResponse(ctx context.
 
 // LinkPageLanguageVariantWithBodyWithResponse Make a page the variant of another in one language
 //
-// Links the page to its source page under a BCP 47 tag: wherever the source is published to a service's portal, a requester whose language the tag names reads this page in its place. Both pages sit in the same space. Refused with `pages.language_malformed` for a tag that is no language, `pages.variant_of_itself`, `pages.variant_other_space`, `pages.variant_of_a_variant` for a source that is a variant itself, `pages.variant_has_variants` for a page other pages are variants of, `pages.variant_language_taken` for a tag the source or another variant holds, and `pages.too_many_variants` past 20. Linked again, the link is replaced. Needs MANAGE_MEMBERS on the page's hub, as publishing does.
+// Links the page to its source page under a BCP 47 tag: wherever the source is published to a service's portal, a requester whose language the tag names reads this page in its place. Both pages sit in the same space. Refused with `pages.language_malformed` for a tag that is no language, `pages.variant_of_itself`, `pages.variant_other_space`, `pages.variant_of_a_variant` for a source that is a variant itself, `pages.variant_has_variants` for a page other pages are variants of, `pages.variant_language_taken` for a tag the source or another variant holds, and `pages.too_many_variants` past 20. Linked again, the link is replaced. Needs MANAGE_MEMBERS on the page's hub, as publishing does. Needs the Wiki's option *Translations* in use at the page's hub (`module.option_off`).
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
@@ -190094,7 +190094,7 @@ func (c *ClientWithResponses) LinkPageLanguageVariantWithBodyWithResponse(ctx co
 
 // LinkPageLanguageVariantWithResponse Make a page the variant of another in one language
 //
-// Links the page to its source page under a BCP 47 tag: wherever the source is published to a service's portal, a requester whose language the tag names reads this page in its place. Both pages sit in the same space. Refused with `pages.language_malformed` for a tag that is no language, `pages.variant_of_itself`, `pages.variant_other_space`, `pages.variant_of_a_variant` for a source that is a variant itself, `pages.variant_has_variants` for a page other pages are variants of, `pages.variant_language_taken` for a tag the source or another variant holds, and `pages.too_many_variants` past 20. Linked again, the link is replaced. Needs MANAGE_MEMBERS on the page's hub, as publishing does.
+// Links the page to its source page under a BCP 47 tag: wherever the source is published to a service's portal, a requester whose language the tag names reads this page in its place. Both pages sit in the same space. Refused with `pages.language_malformed` for a tag that is no language, `pages.variant_of_itself`, `pages.variant_other_space`, `pages.variant_of_a_variant` for a source that is a variant itself, `pages.variant_has_variants` for a page other pages are variants of, `pages.variant_language_taken` for a tag the source or another variant holds, and `pages.too_many_variants` past 20. Linked again, the link is replaced. Needs MANAGE_MEMBERS on the page's hub, as publishing does. Needs the Wiki's option *Translations* in use at the page's hub (`module.option_off`).
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //
@@ -190109,7 +190109,7 @@ func (c *ClientWithResponses) LinkPageLanguageVariantWithResponse(ctx context.Co
 
 // ListPageLanguageVariantsWithResponse The languages a page is written in for a service's portal
 //
-// The page it is a language variant of, under which tag, and the variants of its own that the caller may read. A portal answers an article in the reader's language from these: the exact tag first, then the language alone, then the page itself. Needs READ on the page.
+// The page it is a language variant of, under which tag, and the variants of its own that the caller may read. A portal answers an article in the reader's language from these: the exact tag first, then the language alone, then the page itself. Needs READ on the page. Needs the Wiki's option *Translations* in use at the page's hub (`module.option_off`).
 //
 // Returns a wrapper object for the known response body format(s).
 //

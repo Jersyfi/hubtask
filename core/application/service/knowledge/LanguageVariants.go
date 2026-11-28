@@ -10,6 +10,7 @@ import (
 	appshared "github.com/Jersyfi/hubtask/core/application/shared"
 	"github.com/Jersyfi/hubtask/core/application/usecase"
 	domain "github.com/Jersyfi/hubtask/core/domain/model/knowledge"
+	"github.com/Jersyfi/hubtask/core/domain/model/module"
 	"github.com/Jersyfi/hubtask/core/domain/model/shared"
 	"github.com/Jersyfi/hubtask/core/domain/service"
 	"github.com/Jersyfi/hubtask/core/port/audit"
@@ -125,7 +126,8 @@ func variantOutput(v domain.LanguageVariant, source shared.ID) usecase.Output {
 // Descriptor is the catalogue entry.
 func (h ListPageLanguageVariants) Descriptor() usecase.Descriptor {
 	return descriptor(usecase.Descriptor{
-		Name: ListPageLanguageVariantsName, Permission: service.PermissionRead,
+		Option: module.Translations,
+		Name:   ListPageLanguageVariantsName, Permission: service.PermissionRead,
 		Summary: "Answers the page a page is a language variant of, under which tag, and the " +
 			"variants of its own the caller may read - the languages a portal answers it in.",
 		SideEffects: "None. Reads only.",
@@ -239,7 +241,8 @@ func (h LinkPageLanguageVariant) lockBoth(ctx context.Context, pageID, sourceID 
 // Descriptor is the catalogue entry.
 func (h LinkPageLanguageVariant) Descriptor() usecase.Descriptor {
 	return descriptor(usecase.Descriptor{
-		Name: LinkPageLanguageVariantName, Permission: service.PermissionManageMembers,
+		Option: module.Translations,
+		Name:   LinkPageLanguageVariantName, Permission: service.PermissionManageMembers,
 		Summary: "Makes a page the variant of another of its space in one language: wherever the " +
 			"source is published to a service's portal, a requester of that language reads this " +
 			"page in its place. One level only, one page per tag, at most 20; linked again, the " +
@@ -302,7 +305,8 @@ func (h UnlinkPageLanguageVariant) Execute(ctx context.Context, actor appshared.
 // Descriptor is the catalogue entry.
 func (h UnlinkPageLanguageVariant) Descriptor() usecase.Descriptor {
 	return descriptor(usecase.Descriptor{
-		Name: UnlinkPageLanguageVariantName, Permission: service.PermissionManageMembers,
+		Option: module.Translations,
+		Name:   UnlinkPageLanguageVariantName, Permission: service.PermissionManageMembers,
 		Summary:     "Makes a language variant a page of its own again: a portal answers its source where it stood.",
 		SideEffects: "Removes the link and writes an audit entry.",
 		TokenScope:  pagesWrite,

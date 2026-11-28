@@ -37654,7 +37654,7 @@
         "x-hubtask-rest": "generated",
         "x-hubtask-cli": "page variants",
         "summary": "The languages a page is written in for a service's portal",
-        "description": "The page it is a language variant of, under which tag, and the variants of its own that the caller may read. A portal answers an article in the reader's language from these: the exact tag first, then the language alone, then the page itself. Needs READ on the page.\n",
+        "description": "The page it is a language variant of, under which tag, and the variants of its own that the caller may read. A portal answers an article in the reader's language from these: the exact tag first, then the language alone, then the page itself. Needs READ on the page. Needs the Wiki's option *Translations* in use at the page's hub (`module.option_off`).\n",
         "responses": {
           "200": {
             "description": "The page's languages",
@@ -37686,7 +37686,7 @@
         "x-hubtask-rest": "generated",
         "x-hubtask-cli": "page variant-of",
         "summary": "Make a page the variant of another in one language",
-        "description": "Links the page to its source page under a BCP 47 tag: wherever the source is published to a service's portal, a requester whose language the tag names reads this page in its place. Both pages sit in the same space. Refused with `pages.language_malformed` for a tag that is no language, `pages.variant_of_itself`, `pages.variant_other_space`, `pages.variant_of_a_variant` for a source that is a variant itself, `pages.variant_has_variants` for a page other pages are variants of, `pages.variant_language_taken` for a tag the source or another variant holds, and `pages.too_many_variants` past 20. Linked again, the link is replaced. Needs MANAGE_MEMBERS on the page's hub, as publishing does.\n",
+        "description": "Links the page to its source page under a BCP 47 tag: wherever the source is published to a service's portal, a requester whose language the tag names reads this page in its place. Both pages sit in the same space. Refused with `pages.language_malformed` for a tag that is no language, `pages.variant_of_itself`, `pages.variant_other_space`, `pages.variant_of_a_variant` for a source that is a variant itself, `pages.variant_has_variants` for a page other pages are variants of, `pages.variant_language_taken` for a tag the source or another variant holds, and `pages.too_many_variants` past 20. Linked again, the link is replaced. Needs MANAGE_MEMBERS on the page's hub, as publishing does. Needs the Wiki's option *Translations* in use at the page's hub (`module.option_off`).\n",
         "requestBody": {
           "required": true,
           "content": {
@@ -37721,7 +37721,7 @@
         "x-hubtask-rest": "generated",
         "x-hubtask-cli": "page variant-unlink",
         "summary": "Make a language variant a page of its own again",
-        "description": "A portal answers the source page again where this one stood; `pages.variant_not_found` for a page that is no variant. Needs MANAGE_MEMBERS on the page's hub.\n",
+        "description": "A portal answers the source page again where this one stood; `pages.variant_not_found` for a page that is no variant. Needs MANAGE_MEMBERS on the page's hub. Needs the Wiki's option *Translations* in use at the page's hub (`module.option_off`).\n",
         "responses": {
           "204": {
             "description": "Unlinked"
