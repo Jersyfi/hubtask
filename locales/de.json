@@ -6325,6 +6325,7 @@
   "app.products.workflows.types_forms": "Typen und Formulare",
   "app.products.workflows.own_levels": "Eigene Ebenen",
   "app.products.planning.releases": "Releases",
+  "app.products.planning.baselines": "Basislinien und Toleranzen",
   "app.modules.name_insight": "Einblicke",
   "app.modules.hint_insight": "Dashboards, Zusammenfassungen und Kennzahlen über gespeicherte Ansichten.",
   "app.instance.setting.module.insight": "Einblicke",

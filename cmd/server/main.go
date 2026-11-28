@@ -6340,6 +6340,11 @@ func moduleObjects(items settingservice.GateItems) map[string]settingservice.Gat
 			found, err := postgres.NewPlanningRepository().Releases().Find(ctx, id)
 			return found.HubID, err
 		},
+		// A baseline is judged at its plan, a hub or a collection.
+		"baseline_id": func(ctx context.Context, id shared.ID) (shared.ID, error) {
+			found, err := postgres.NewPlanningRepository().Baselines().Find(ctx, id)
+			return found.PlanID, err
+		},
 		// A sprint and an approval are judged at their collection, an option a collection may
 		// leave out included.
 		"sprint_id": func(ctx context.Context, id shared.ID) (shared.ID, error) {

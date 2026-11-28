@@ -361,7 +361,7 @@
         "x-hubtask-rest": "generated",
         "x-hubtask-cli": "plan workspace-tolerance",
         "summary": "The time tolerance the workspace decides",
-        "description": "The days every plan of the workspace may let its forecast end slip past its latest baseline's before it is in exception, the level they come from and the level that locked them. Needs READ at the workspace.\n",
+        "description": "The days every plan of the workspace may let its forecast end slip past its latest baseline's before it is in exception, the level they come from and the level that locked them. Needs READ at the workspace. Needs Planning's option *Baselines and tolerances* allowed at the workspace (`module.option_off`).\n",
         "responses": {
           "200": {
             "description": "The tolerance",
@@ -386,7 +386,7 @@
         "x-hubtask-rest": "generated",
         "x-hubtask-cli": "plan workspace-tolerance set",
         "summary": "Set the time tolerance every plan inherits",
-        "description": "Calendar days, 0 to 365, that every hub and collection of the workspace inherits, locked for them when asked; without days it is left to the level above. When a plan slips beyond it, the person who set it is told by mail once per baseline. Needs STRUCTURE at the workspace.\n",
+        "description": "Calendar days, 0 to 365, that every hub and collection of the workspace inherits, locked for them when asked; without days it is left to the level above. When a plan slips beyond it, the person who set it is told by mail once per baseline. Needs STRUCTURE at the workspace. Needs Planning's option *Baselines and tolerances* allowed at the workspace (`module.option_off`).\n",
         "requestBody": {
           "required": true,
           "content": {
@@ -442,7 +442,7 @@
         "x-hubtask-rest": "generated",
         "x-hubtask-cli": "plan tolerance",
         "summary": "A plan's time tolerance and its standing",
-        "description": "The days the forecast end may slip, the level they come from and the level that locked them, and - when the plan keeps a baseline - how far the forecast end lies past the latest baseline's and whether that is beyond the tolerance: the plan is then in exception, which is recorded. Needs READ at the plan.\n",
+        "description": "The days the forecast end may slip, the level they come from and the level that locked them, and - when the plan keeps a baseline - how far the forecast end lies past the latest baseline's and whether that is beyond the tolerance: the plan is then in exception, which is recorded. Needs READ at the plan. Needs Planning's option *Baselines and tolerances* in use at the plan (`module.option_off`).\n",
         "parameters": [
           {
             "name": "calendar",
@@ -495,7 +495,7 @@
         "x-hubtask-rest": "generated",
         "x-hubtask-cli": "plan tolerance set",
         "summary": "Set a plan's time tolerance",
-        "description": "A hub's or a collection's time tolerance in calendar days, 0 to 365, locked for the collections below when asked; without days it is left to the level above. A level above that locked it refuses. Needs STRUCTURE at the plan.\n",
+        "description": "A hub's or a collection's time tolerance in calendar days, 0 to 365, locked for the collections below when asked; without days it is left to the level above. A level above that locked it refuses. Needs STRUCTURE at the plan. Needs Planning's option *Baselines and tolerances* in use at the plan (`module.option_off`).\n",
         "requestBody": {
           "required": true,
           "content": {
@@ -550,7 +550,7 @@
         "x-hubtask-rest": "generated",
         "x-hubtask-cli": "baseline ls",
         "summary": "A plan's baselines",
-        "description": "The plan's baselines, the newest first. Needs READ at the plan.",
+        "description": "The plan's baselines, the newest first. Needs READ at the plan. Needs Planning's option *Baselines and tolerances* in use at the plan (`module.option_off`).\n",
         "responses": {
           "200": {
             "description": "The baselines",
@@ -575,7 +575,7 @@
         "x-hubtask-rest": "generated",
         "x-hubtask-cli": "baseline take",
         "summary": "Keep the plan as it is agreed now",
-        "description": "Copies the start and due of every entry of the hub or collection under a name. A plan keeps at most 20 baselines (`baselines.limit`); a baseline is never changed. Needs WRITE_ITEMS at the plan.\n",
+        "description": "Copies the start and due of every entry of the hub or collection under a name. A plan keeps at most 20 baselines (`baselines.limit`); a baseline is never changed. Needs WRITE_ITEMS at the plan. Needs Planning's option *Baselines and tolerances* in use at the plan (`module.option_off`).\n",
         "requestBody": {
           "required": true,
           "content": {
@@ -632,7 +632,7 @@
         "x-hubtask-rest": "generated",
         "x-hubtask-cli": "baseline compare",
         "summary": "A baseline beside today's plan",
-        "description": "Entry by entry, the start and due the baseline holds, today's, and how many calendar days each slipped (positive is later); entries added and gone since are marked. An entry the caller may not see is left out. Needs READ at the plan.\n",
+        "description": "Entry by entry, the start and due the baseline holds, today's, and how many calendar days each slipped (positive is later); entries added and gone since are marked. An entry the caller may not see is left out. Needs READ at the plan. Needs Planning's option *Baselines and tolerances* in use at the plan (`module.option_off`).\n",
         "responses": {
           "200": {
             "description": "The comparison",
@@ -657,7 +657,7 @@
         "x-hubtask-rest": "generated",
         "x-hubtask-cli": "baseline rm",
         "summary": "Delete a baseline",
-        "description": "Deletes the baseline and the dates it holds; no entry changes. Needs WRITE_ITEMS at the plan.",
+        "description": "Deletes the baseline and the dates it holds; no entry changes. Needs WRITE_ITEMS at the plan. Needs Planning's option *Baselines and tolerances* in use at the plan (`module.option_off`).\n",
         "responses": {
           "204": {
             "description": "Deleted"

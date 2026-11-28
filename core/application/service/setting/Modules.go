@@ -978,7 +978,7 @@ var objectFields = []struct {
 	collection bool
 }{
 	{"page_id", false}, {"source_page_id", false}, {"whiteboard_id", false}, {"ci_id", false},
-	{"goal_id", false}, {"release_id", false}, {"dashboard_id", false},
+	{"goal_id", false}, {"release_id", false}, {"dashboard_id", false}, {"baseline_id", false},
 	{"sprint_id", true}, {"approval_id", true},
 }
 

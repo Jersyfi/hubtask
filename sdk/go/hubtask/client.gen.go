@@ -38435,14 +38435,14 @@ type ClientInterface interface {
 
 	// DeleteBaseline Delete a baseline
 	//
-	// Deletes the baseline and the dates it holds; no entry changes. Needs WRITE_ITEMS at the plan.
+	// Deletes the baseline and the dates it holds; no entry changes. Needs WRITE_ITEMS at the plan. Needs Planning's option *Baselines and tolerances* in use at the plan (`module.option_off`).
 	//
 	// Corresponds with DELETE /baselines/{baselineId} (the `DeleteBaseline` operationId).
 	DeleteBaseline(ctx context.Context, baselineId openapi_types.UUID, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// CompareBaseline A baseline beside today's plan
 	//
-	// Entry by entry, the start and due the baseline holds, today's, and how many calendar days each slipped (positive is later); entries added and gone since are marked. An entry the caller may not see is left out. Needs READ at the plan.
+	// Entry by entry, the start and due the baseline holds, today's, and how many calendar days each slipped (positive is later); entries added and gone since are marked. An entry the caller may not see is left out. Needs READ at the plan. Needs Planning's option *Baselines and tolerances* in use at the plan (`module.option_off`).
 	//
 	// Corresponds with GET /baselines/{baselineId} (the `CompareBaseline` operationId).
 	CompareBaseline(ctx context.Context, baselineId openapi_types.UUID, reqEditors ...RequestEditorFn) (*http.Response, error)
@@ -43762,14 +43762,14 @@ type ClientInterface interface {
 
 	// ListBaselines A plan's baselines
 	//
-	// The plan's baselines, the newest first. Needs READ at the plan.
+	// The plan's baselines, the newest first. Needs READ at the plan. Needs Planning's option *Baselines and tolerances* in use at the plan (`module.option_off`).
 	//
 	// Corresponds with GET /plans/{planId}/baselines (the `ListBaselines` operationId).
 	ListBaselines(ctx context.Context, planId PlanId, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// TakeBaselineWithBody Keep the plan as it is agreed now
 	//
-	// Copies the start and due of every entry of the hub or collection under a name. A plan keeps at most 20 baselines (`baselines.limit`); a baseline is never changed. Needs WRITE_ITEMS at the plan.
+	// Copies the start and due of every entry of the hub or collection under a name. A plan keeps at most 20 baselines (`baselines.limit`); a baseline is never changed. Needs WRITE_ITEMS at the plan. Needs Planning's option *Baselines and tolerances* in use at the plan (`module.option_off`).
 	//
 	// Takes any type of body and a specified content type.
 	//
@@ -43778,7 +43778,7 @@ type ClientInterface interface {
 
 	// TakeBaseline Keep the plan as it is agreed now
 	//
-	// Copies the start and due of every entry of the hub or collection under a name. A plan keeps at most 20 baselines (`baselines.limit`); a baseline is never changed. Needs WRITE_ITEMS at the plan.
+	// Copies the start and due of every entry of the hub or collection under a name. A plan keeps at most 20 baselines (`baselines.limit`); a baseline is never changed. Needs WRITE_ITEMS at the plan. Needs Planning's option *Baselines and tolerances* in use at the plan (`module.option_off`).
 	//
 	// Takes a body of the `application/json` content type.
 	//
@@ -43894,14 +43894,14 @@ type ClientInterface interface {
 
 	// ReadPlanTolerance A plan's time tolerance and its standing
 	//
-	// The days the forecast end may slip, the level they come from and the level that locked them, and - when the plan keeps a baseline - how far the forecast end lies past the latest baseline's and whether that is beyond the tolerance: the plan is then in exception, which is recorded. Needs READ at the plan.
+	// The days the forecast end may slip, the level they come from and the level that locked them, and - when the plan keeps a baseline - how far the forecast end lies past the latest baseline's and whether that is beyond the tolerance: the plan is then in exception, which is recorded. Needs READ at the plan. Needs Planning's option *Baselines and tolerances* in use at the plan (`module.option_off`).
 	//
 	// Corresponds with GET /plans/{planId}/tolerance (the `ReadPlanTolerance` operationId).
 	ReadPlanTolerance(ctx context.Context, planId PlanId, params *ReadPlanToleranceParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// SetPlanToleranceWithBody Set a plan's time tolerance
 	//
-	// A hub's or a collection's time tolerance in calendar days, 0 to 365, locked for the collections below when asked; without days it is left to the level above. A level above that locked it refuses. Needs STRUCTURE at the plan.
+	// A hub's or a collection's time tolerance in calendar days, 0 to 365, locked for the collections below when asked; without days it is left to the level above. A level above that locked it refuses. Needs STRUCTURE at the plan. Needs Planning's option *Baselines and tolerances* in use at the plan (`module.option_off`).
 	//
 	// Takes any type of body and a specified content type.
 	//
@@ -43910,7 +43910,7 @@ type ClientInterface interface {
 
 	// SetPlanTolerance Set a plan's time tolerance
 	//
-	// A hub's or a collection's time tolerance in calendar days, 0 to 365, locked for the collections below when asked; without days it is left to the level above. A level above that locked it refuses. Needs STRUCTURE at the plan.
+	// A hub's or a collection's time tolerance in calendar days, 0 to 365, locked for the collections below when asked; without days it is left to the level above. A level above that locked it refuses. Needs STRUCTURE at the plan. Needs Planning's option *Baselines and tolerances* in use at the plan (`module.option_off`).
 	//
 	// Takes a body of the `application/json` content type.
 	//
@@ -43926,14 +43926,14 @@ type ClientInterface interface {
 
 	// ReadWorkspaceTolerance The time tolerance the workspace decides
 	//
-	// The days every plan of the workspace may let its forecast end slip past its latest baseline's before it is in exception, the level they come from and the level that locked them. Needs READ at the workspace.
+	// The days every plan of the workspace may let its forecast end slip past its latest baseline's before it is in exception, the level they come from and the level that locked them. Needs READ at the workspace. Needs Planning's option *Baselines and tolerances* allowed at the workspace (`module.option_off`).
 	//
 	// Corresponds with GET /plans:tolerance (the `ReadWorkspaceTolerance` operationId).
 	ReadWorkspaceTolerance(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// SetWorkspaceToleranceWithBody Set the time tolerance every plan inherits
 	//
-	// Calendar days, 0 to 365, that every hub and collection of the workspace inherits, locked for them when asked; without days it is left to the level above. When a plan slips beyond it, the person who set it is told by mail once per baseline. Needs STRUCTURE at the workspace.
+	// Calendar days, 0 to 365, that every hub and collection of the workspace inherits, locked for them when asked; without days it is left to the level above. When a plan slips beyond it, the person who set it is told by mail once per baseline. Needs STRUCTURE at the workspace. Needs Planning's option *Baselines and tolerances* allowed at the workspace (`module.option_off`).
 	//
 	// Takes any type of body and a specified content type.
 	//
@@ -43942,7 +43942,7 @@ type ClientInterface interface {
 
 	// SetWorkspaceTolerance Set the time tolerance every plan inherits
 	//
-	// Calendar days, 0 to 365, that every hub and collection of the workspace inherits, locked for them when asked; without days it is left to the level above. When a plan slips beyond it, the person who set it is told by mail once per baseline. Needs STRUCTURE at the workspace.
+	// Calendar days, 0 to 365, that every hub and collection of the workspace inherits, locked for them when asked; without days it is left to the level above. When a plan slips beyond it, the person who set it is told by mail once per baseline. Needs STRUCTURE at the workspace. Needs Planning's option *Baselines and tolerances* allowed at the workspace (`module.option_off`).
 	//
 	// Takes a body of the `application/json` content type.
 	//
@@ -54097,7 +54097,7 @@ func (c *Client) DownloadWorkspaceArchive(ctx context.Context, params *DownloadW
 
 // DeleteBaseline Delete a baseline
 //
-// Deletes the baseline and the dates it holds; no entry changes. Needs WRITE_ITEMS at the plan.
+// Deletes the baseline and the dates it holds; no entry changes. Needs WRITE_ITEMS at the plan. Needs Planning's option *Baselines and tolerances* in use at the plan (`module.option_off`).
 //
 // Corresponds with DELETE /baselines/{baselineId} (the `DeleteBaseline` operationId).
 func (c *Client) DeleteBaseline(ctx context.Context, baselineId openapi_types.UUID, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -54114,7 +54114,7 @@ func (c *Client) DeleteBaseline(ctx context.Context, baselineId openapi_types.UU
 
 // CompareBaseline A baseline beside today's plan
 //
-// Entry by entry, the start and due the baseline holds, today's, and how many calendar days each slipped (positive is later); entries added and gone since are marked. An entry the caller may not see is left out. Needs READ at the plan.
+// Entry by entry, the start and due the baseline holds, today's, and how many calendar days each slipped (positive is later); entries added and gone since are marked. An entry the caller may not see is left out. Needs READ at the plan. Needs Planning's option *Baselines and tolerances* in use at the plan (`module.option_off`).
 //
 // Corresponds with GET /baselines/{baselineId} (the `CompareBaseline` operationId).
 func (c *Client) CompareBaseline(ctx context.Context, baselineId openapi_types.UUID, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -65873,7 +65873,7 @@ func (c *Client) ReadEstimatesVsActuals(ctx context.Context, planId PlanId, reqE
 
 // ListBaselines A plan's baselines
 //
-// The plan's baselines, the newest first. Needs READ at the plan.
+// The plan's baselines, the newest first. Needs READ at the plan. Needs Planning's option *Baselines and tolerances* in use at the plan (`module.option_off`).
 //
 // Corresponds with GET /plans/{planId}/baselines (the `ListBaselines` operationId).
 func (c *Client) ListBaselines(ctx context.Context, planId PlanId, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -65890,7 +65890,7 @@ func (c *Client) ListBaselines(ctx context.Context, planId PlanId, reqEditors ..
 
 // TakeBaselineWithBody Keep the plan as it is agreed now
 //
-// Copies the start and due of every entry of the hub or collection under a name. A plan keeps at most 20 baselines (`baselines.limit`); a baseline is never changed. Needs WRITE_ITEMS at the plan.
+// Copies the start and due of every entry of the hub or collection under a name. A plan keeps at most 20 baselines (`baselines.limit`); a baseline is never changed. Needs WRITE_ITEMS at the plan. Needs Planning's option *Baselines and tolerances* in use at the plan (`module.option_off`).
 //
 // Takes any type of body and a specified content type.
 //
@@ -65909,7 +65909,7 @@ func (c *Client) TakeBaselineWithBody(ctx context.Context, planId PlanId, conten
 
 // TakeBaseline Keep the plan as it is agreed now
 //
-// Copies the start and due of every entry of the hub or collection under a name. A plan keeps at most 20 baselines (`baselines.limit`); a baseline is never changed. Needs WRITE_ITEMS at the plan.
+// Copies the start and due of every entry of the hub or collection under a name. A plan keeps at most 20 baselines (`baselines.limit`); a baseline is never changed. Needs WRITE_ITEMS at the plan. Needs Planning's option *Baselines and tolerances* in use at the plan (`module.option_off`).
 //
 // Takes a body of the `application/json` content type.
 //
@@ -66165,7 +66165,7 @@ func (c *Client) ApplyPlanSchedule(ctx context.Context, planId PlanId, body Appl
 
 // ReadPlanTolerance A plan's time tolerance and its standing
 //
-// The days the forecast end may slip, the level they come from and the level that locked them, and - when the plan keeps a baseline - how far the forecast end lies past the latest baseline's and whether that is beyond the tolerance: the plan is then in exception, which is recorded. Needs READ at the plan.
+// The days the forecast end may slip, the level they come from and the level that locked them, and - when the plan keeps a baseline - how far the forecast end lies past the latest baseline's and whether that is beyond the tolerance: the plan is then in exception, which is recorded. Needs READ at the plan. Needs Planning's option *Baselines and tolerances* in use at the plan (`module.option_off`).
 //
 // Corresponds with GET /plans/{planId}/tolerance (the `ReadPlanTolerance` operationId).
 func (c *Client) ReadPlanTolerance(ctx context.Context, planId PlanId, params *ReadPlanToleranceParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -66182,7 +66182,7 @@ func (c *Client) ReadPlanTolerance(ctx context.Context, planId PlanId, params *R
 
 // SetPlanToleranceWithBody Set a plan's time tolerance
 //
-// A hub's or a collection's time tolerance in calendar days, 0 to 365, locked for the collections below when asked; without days it is left to the level above. A level above that locked it refuses. Needs STRUCTURE at the plan.
+// A hub's or a collection's time tolerance in calendar days, 0 to 365, locked for the collections below when asked; without days it is left to the level above. A level above that locked it refuses. Needs STRUCTURE at the plan. Needs Planning's option *Baselines and tolerances* in use at the plan (`module.option_off`).
 //
 // Takes any type of body and a specified content type.
 //
@@ -66201,7 +66201,7 @@ func (c *Client) SetPlanToleranceWithBody(ctx context.Context, planId PlanId, co
 
 // SetPlanTolerance Set a plan's time tolerance
 //
-// A hub's or a collection's time tolerance in calendar days, 0 to 365, locked for the collections below when asked; without days it is left to the level above. A level above that locked it refuses. Needs STRUCTURE at the plan.
+// A hub's or a collection's time tolerance in calendar days, 0 to 365, locked for the collections below when asked; without days it is left to the level above. A level above that locked it refuses. Needs STRUCTURE at the plan. Needs Planning's option *Baselines and tolerances* in use at the plan (`module.option_off`).
 //
 // Takes a body of the `application/json` content type.
 //
@@ -66237,7 +66237,7 @@ func (c *Client) ReadWorkload(ctx context.Context, planId PlanId, params *ReadWo
 
 // ReadWorkspaceTolerance The time tolerance the workspace decides
 //
-// The days every plan of the workspace may let its forecast end slip past its latest baseline's before it is in exception, the level they come from and the level that locked them. Needs READ at the workspace.
+// The days every plan of the workspace may let its forecast end slip past its latest baseline's before it is in exception, the level they come from and the level that locked them. Needs READ at the workspace. Needs Planning's option *Baselines and tolerances* allowed at the workspace (`module.option_off`).
 //
 // Corresponds with GET /plans:tolerance (the `ReadWorkspaceTolerance` operationId).
 func (c *Client) ReadWorkspaceTolerance(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -66254,7 +66254,7 @@ func (c *Client) ReadWorkspaceTolerance(ctx context.Context, reqEditors ...Reque
 
 // SetWorkspaceToleranceWithBody Set the time tolerance every plan inherits
 //
-// Calendar days, 0 to 365, that every hub and collection of the workspace inherits, locked for them when asked; without days it is left to the level above. When a plan slips beyond it, the person who set it is told by mail once per baseline. Needs STRUCTURE at the workspace.
+// Calendar days, 0 to 365, that every hub and collection of the workspace inherits, locked for them when asked; without days it is left to the level above. When a plan slips beyond it, the person who set it is told by mail once per baseline. Needs STRUCTURE at the workspace. Needs Planning's option *Baselines and tolerances* allowed at the workspace (`module.option_off`).
 //
 // Takes any type of body and a specified content type.
 //
@@ -66273,7 +66273,7 @@ func (c *Client) SetWorkspaceToleranceWithBody(ctx context.Context, contentType 
 
 // SetWorkspaceTolerance Set the time tolerance every plan inherits
 //
-// Calendar days, 0 to 365, that every hub and collection of the workspace inherits, locked for them when asked; without days it is left to the level above. When a plan slips beyond it, the person who set it is told by mail once per baseline. Needs STRUCTURE at the workspace.
+// Calendar days, 0 to 365, that every hub and collection of the workspace inherits, locked for them when asked; without days it is left to the level above. When a plan slips beyond it, the person who set it is told by mail once per baseline. Needs STRUCTURE at the workspace. Needs Planning's option *Baselines and tolerances* allowed at the workspace (`module.option_off`).
 //
 // Takes a body of the `application/json` content type.
 //
@@ -120428,7 +120428,7 @@ type ClientWithResponsesInterface interface {
 
 	// DeleteBaselineWithResponse Delete a baseline
 	//
-	// Deletes the baseline and the dates it holds; no entry changes. Needs WRITE_ITEMS at the plan.
+	// Deletes the baseline and the dates it holds; no entry changes. Needs WRITE_ITEMS at the plan. Needs Planning's option *Baselines and tolerances* in use at the plan (`module.option_off`).
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -120437,7 +120437,7 @@ type ClientWithResponsesInterface interface {
 
 	// CompareBaselineWithResponse A baseline beside today's plan
 	//
-	// Entry by entry, the start and due the baseline holds, today's, and how many calendar days each slipped (positive is later); entries added and gone since are marked. An entry the caller may not see is left out. Needs READ at the plan.
+	// Entry by entry, the start and due the baseline holds, today's, and how many calendar days each slipped (positive is later); entries added and gone since are marked. An entry the caller may not see is left out. Needs READ at the plan. Needs Planning's option *Baselines and tolerances* in use at the plan (`module.option_off`).
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -126321,7 +126321,7 @@ type ClientWithResponsesInterface interface {
 
 	// ListBaselinesWithResponse A plan's baselines
 	//
-	// The plan's baselines, the newest first. Needs READ at the plan.
+	// The plan's baselines, the newest first. Needs READ at the plan. Needs Planning's option *Baselines and tolerances* in use at the plan (`module.option_off`).
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -126330,7 +126330,7 @@ type ClientWithResponsesInterface interface {
 
 	// TakeBaselineWithBodyWithResponse Keep the plan as it is agreed now
 	//
-	// Copies the start and due of every entry of the hub or collection under a name. A plan keeps at most 20 baselines (`baselines.limit`); a baseline is never changed. Needs WRITE_ITEMS at the plan.
+	// Copies the start and due of every entry of the hub or collection under a name. A plan keeps at most 20 baselines (`baselines.limit`); a baseline is never changed. Needs WRITE_ITEMS at the plan. Needs Planning's option *Baselines and tolerances* in use at the plan (`module.option_off`).
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -126339,7 +126339,7 @@ type ClientWithResponsesInterface interface {
 
 	// TakeBaselineWithResponse Keep the plan as it is agreed now
 	//
-	// Copies the start and due of every entry of the hub or collection under a name. A plan keeps at most 20 baselines (`baselines.limit`); a baseline is never changed. Needs WRITE_ITEMS at the plan.
+	// Copies the start and due of every entry of the hub or collection under a name. A plan keeps at most 20 baselines (`baselines.limit`); a baseline is never changed. Needs WRITE_ITEMS at the plan. Needs Planning's option *Baselines and tolerances* in use at the plan (`module.option_off`).
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -126465,7 +126465,7 @@ type ClientWithResponsesInterface interface {
 
 	// ReadPlanToleranceWithResponse A plan's time tolerance and its standing
 	//
-	// The days the forecast end may slip, the level they come from and the level that locked them, and - when the plan keeps a baseline - how far the forecast end lies past the latest baseline's and whether that is beyond the tolerance: the plan is then in exception, which is recorded. Needs READ at the plan.
+	// The days the forecast end may slip, the level they come from and the level that locked them, and - when the plan keeps a baseline - how far the forecast end lies past the latest baseline's and whether that is beyond the tolerance: the plan is then in exception, which is recorded. Needs READ at the plan. Needs Planning's option *Baselines and tolerances* in use at the plan (`module.option_off`).
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -126474,7 +126474,7 @@ type ClientWithResponsesInterface interface {
 
 	// SetPlanToleranceWithBodyWithResponse Set a plan's time tolerance
 	//
-	// A hub's or a collection's time tolerance in calendar days, 0 to 365, locked for the collections below when asked; without days it is left to the level above. A level above that locked it refuses. Needs STRUCTURE at the plan.
+	// A hub's or a collection's time tolerance in calendar days, 0 to 365, locked for the collections below when asked; without days it is left to the level above. A level above that locked it refuses. Needs STRUCTURE at the plan. Needs Planning's option *Baselines and tolerances* in use at the plan (`module.option_off`).
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -126483,7 +126483,7 @@ type ClientWithResponsesInterface interface {
 
 	// SetPlanToleranceWithResponse Set a plan's time tolerance
 	//
-	// A hub's or a collection's time tolerance in calendar days, 0 to 365, locked for the collections below when asked; without days it is left to the level above. A level above that locked it refuses. Needs STRUCTURE at the plan.
+	// A hub's or a collection's time tolerance in calendar days, 0 to 365, locked for the collections below when asked; without days it is left to the level above. A level above that locked it refuses. Needs STRUCTURE at the plan. Needs Planning's option *Baselines and tolerances* in use at the plan (`module.option_off`).
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -126501,7 +126501,7 @@ type ClientWithResponsesInterface interface {
 
 	// ReadWorkspaceToleranceWithResponse The time tolerance the workspace decides
 	//
-	// The days every plan of the workspace may let its forecast end slip past its latest baseline's before it is in exception, the level they come from and the level that locked them. Needs READ at the workspace.
+	// The days every plan of the workspace may let its forecast end slip past its latest baseline's before it is in exception, the level they come from and the level that locked them. Needs READ at the workspace. Needs Planning's option *Baselines and tolerances* allowed at the workspace (`module.option_off`).
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -126510,7 +126510,7 @@ type ClientWithResponsesInterface interface {
 
 	// SetWorkspaceToleranceWithBodyWithResponse Set the time tolerance every plan inherits
 	//
-	// Calendar days, 0 to 365, that every hub and collection of the workspace inherits, locked for them when asked; without days it is left to the level above. When a plan slips beyond it, the person who set it is told by mail once per baseline. Needs STRUCTURE at the workspace.
+	// Calendar days, 0 to 365, that every hub and collection of the workspace inherits, locked for them when asked; without days it is left to the level above. When a plan slips beyond it, the person who set it is told by mail once per baseline. Needs STRUCTURE at the workspace. Needs Planning's option *Baselines and tolerances* allowed at the workspace (`module.option_off`).
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -126519,7 +126519,7 @@ type ClientWithResponsesInterface interface {
 
 	// SetWorkspaceToleranceWithResponse Set the time tolerance every plan inherits
 	//
-	// Calendar days, 0 to 365, that every hub and collection of the workspace inherits, locked for them when asked; without days it is left to the level above. When a plan slips beyond it, the person who set it is told by mail once per baseline. Needs STRUCTURE at the workspace.
+	// Calendar days, 0 to 365, that every hub and collection of the workspace inherits, locked for them when asked; without days it is left to the level above. When a plan slips beyond it, the person who set it is told by mail once per baseline. Needs STRUCTURE at the workspace. Needs Planning's option *Baselines and tolerances* allowed at the workspace (`module.option_off`).
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -180944,7 +180944,7 @@ func (c *ClientWithResponses) DownloadWorkspaceArchiveWithResponse(ctx context.C
 
 // DeleteBaselineWithResponse Delete a baseline
 //
-// Deletes the baseline and the dates it holds; no entry changes. Needs WRITE_ITEMS at the plan.
+// Deletes the baseline and the dates it holds; no entry changes. Needs WRITE_ITEMS at the plan. Needs Planning's option *Baselines and tolerances* in use at the plan (`module.option_off`).
 //
 // Returns a wrapper object for the known response body format(s).
 //
@@ -180959,7 +180959,7 @@ func (c *ClientWithResponses) DeleteBaselineWithResponse(ctx context.Context, ba
 
 // CompareBaselineWithResponse A baseline beside today's plan
 //
-// Entry by entry, the start and due the baseline holds, today's, and how many calendar days each slipped (positive is later); entries added and gone since are marked. An entry the caller may not see is left out. Needs READ at the plan.
+// Entry by entry, the start and due the baseline holds, today's, and how many calendar days each slipped (positive is later); entries added and gone since are marked. An entry the caller may not see is left out. Needs READ at the plan. Needs Planning's option *Baselines and tolerances* in use at the plan (`module.option_off`).
 //
 // Returns a wrapper object for the known response body format(s).
 //
@@ -190707,7 +190707,7 @@ func (c *ClientWithResponses) ReadEstimatesVsActualsWithResponse(ctx context.Con
 
 // ListBaselinesWithResponse A plan's baselines
 //
-// The plan's baselines, the newest first. Needs READ at the plan.
+// The plan's baselines, the newest first. Needs READ at the plan. Needs Planning's option *Baselines and tolerances* in use at the plan (`module.option_off`).
 //
 // Returns a wrapper object for the known response body format(s).
 //
@@ -190722,7 +190722,7 @@ func (c *ClientWithResponses) ListBaselinesWithResponse(ctx context.Context, pla
 
 // TakeBaselineWithBodyWithResponse Keep the plan as it is agreed now
 //
-// Copies the start and due of every entry of the hub or collection under a name. A plan keeps at most 20 baselines (`baselines.limit`); a baseline is never changed. Needs WRITE_ITEMS at the plan.
+// Copies the start and due of every entry of the hub or collection under a name. A plan keeps at most 20 baselines (`baselines.limit`); a baseline is never changed. Needs WRITE_ITEMS at the plan. Needs Planning's option *Baselines and tolerances* in use at the plan (`module.option_off`).
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
@@ -190737,7 +190737,7 @@ func (c *ClientWithResponses) TakeBaselineWithBodyWithResponse(ctx context.Conte
 
 // TakeBaselineWithResponse Keep the plan as it is agreed now
 //
-// Copies the start and due of every entry of the hub or collection under a name. A plan keeps at most 20 baselines (`baselines.limit`); a baseline is never changed. Needs WRITE_ITEMS at the plan.
+// Copies the start and due of every entry of the hub or collection under a name. A plan keeps at most 20 baselines (`baselines.limit`); a baseline is never changed. Needs WRITE_ITEMS at the plan. Needs Planning's option *Baselines and tolerances* in use at the plan (`module.option_off`).
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //
@@ -190947,7 +190947,7 @@ func (c *ClientWithResponses) ApplyPlanScheduleWithResponse(ctx context.Context,
 
 // ReadPlanToleranceWithResponse A plan's time tolerance and its standing
 //
-// The days the forecast end may slip, the level they come from and the level that locked them, and - when the plan keeps a baseline - how far the forecast end lies past the latest baseline's and whether that is beyond the tolerance: the plan is then in exception, which is recorded. Needs READ at the plan.
+// The days the forecast end may slip, the level they come from and the level that locked them, and - when the plan keeps a baseline - how far the forecast end lies past the latest baseline's and whether that is beyond the tolerance: the plan is then in exception, which is recorded. Needs READ at the plan. Needs Planning's option *Baselines and tolerances* in use at the plan (`module.option_off`).
 //
 // Returns a wrapper object for the known response body format(s).
 //
@@ -190962,7 +190962,7 @@ func (c *ClientWithResponses) ReadPlanToleranceWithResponse(ctx context.Context,
 
 // SetPlanToleranceWithBodyWithResponse Set a plan's time tolerance
 //
-// A hub's or a collection's time tolerance in calendar days, 0 to 365, locked for the collections below when asked; without days it is left to the level above. A level above that locked it refuses. Needs STRUCTURE at the plan.
+// A hub's or a collection's time tolerance in calendar days, 0 to 365, locked for the collections below when asked; without days it is left to the level above. A level above that locked it refuses. Needs STRUCTURE at the plan. Needs Planning's option *Baselines and tolerances* in use at the plan (`module.option_off`).
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
@@ -190977,7 +190977,7 @@ func (c *ClientWithResponses) SetPlanToleranceWithBodyWithResponse(ctx context.C
 
 // SetPlanToleranceWithResponse Set a plan's time tolerance
 //
-// A hub's or a collection's time tolerance in calendar days, 0 to 365, locked for the collections below when asked; without days it is left to the level above. A level above that locked it refuses. Needs STRUCTURE at the plan.
+// A hub's or a collection's time tolerance in calendar days, 0 to 365, locked for the collections below when asked; without days it is left to the level above. A level above that locked it refuses. Needs STRUCTURE at the plan. Needs Planning's option *Baselines and tolerances* in use at the plan (`module.option_off`).
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //
@@ -191007,7 +191007,7 @@ func (c *ClientWithResponses) ReadWorkloadWithResponse(ctx context.Context, plan
 
 // ReadWorkspaceToleranceWithResponse The time tolerance the workspace decides
 //
-// The days every plan of the workspace may let its forecast end slip past its latest baseline's before it is in exception, the level they come from and the level that locked them. Needs READ at the workspace.
+// The days every plan of the workspace may let its forecast end slip past its latest baseline's before it is in exception, the level they come from and the level that locked them. Needs READ at the workspace. Needs Planning's option *Baselines and tolerances* allowed at the workspace (`module.option_off`).
 //
 // Returns a wrapper object for the known response body format(s).
 //
@@ -191022,7 +191022,7 @@ func (c *ClientWithResponses) ReadWorkspaceToleranceWithResponse(ctx context.Con
 
 // SetWorkspaceToleranceWithBodyWithResponse Set the time tolerance every plan inherits
 //
-// Calendar days, 0 to 365, that every hub and collection of the workspace inherits, locked for them when asked; without days it is left to the level above. When a plan slips beyond it, the person who set it is told by mail once per baseline. Needs STRUCTURE at the workspace.
+// Calendar days, 0 to 365, that every hub and collection of the workspace inherits, locked for them when asked; without days it is left to the level above. When a plan slips beyond it, the person who set it is told by mail once per baseline. Needs STRUCTURE at the workspace. Needs Planning's option *Baselines and tolerances* allowed at the workspace (`module.option_off`).
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
@@ -191037,7 +191037,7 @@ func (c *ClientWithResponses) SetWorkspaceToleranceWithBodyWithResponse(ctx cont
 
 // SetWorkspaceToleranceWithResponse Set the time tolerance every plan inherits
 //
-// Calendar days, 0 to 365, that every hub and collection of the workspace inherits, locked for them when asked; without days it is left to the level above. When a plan slips beyond it, the person who set it is told by mail once per baseline. Needs STRUCTURE at the workspace.
+// Calendar days, 0 to 365, that every hub and collection of the workspace inherits, locked for them when asked; without days it is left to the level above. When a plan slips beyond it, the person who set it is told by mail once per baseline. Needs STRUCTURE at the workspace. Needs Planning's option *Baselines and tolerances* allowed at the workspace (`module.option_off`).
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //

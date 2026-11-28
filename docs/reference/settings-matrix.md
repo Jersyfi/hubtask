@@ -231,6 +231,10 @@ one workspace, by person and place.
 | `module.planning.releases` | PLAN | `admin:instance` | the installation's operators |
 | `module.planning.releases` | WORKSPACE | `STRUCTURE` | OWNER, ADMIN |
 | `module.planning.releases` | HUB | `STRUCTURE` | OWNER, ADMIN |
+| `module.planning.baselines` | INSTANCE | `admin:instance` | the installation's operators |
+| `module.planning.baselines` | PLAN | `admin:instance` | the installation's operators |
+| `module.planning.baselines` | WORKSPACE | `STRUCTURE` | OWNER, ADMIN |
+| `module.planning.baselines` | HUB | `STRUCTURE` | OWNER, ADMIN |
 | `config.agent_apply` | INSTANCE | `admin:instance` | the installation's operators |
 | `config.agent_apply` | PLAN | `admin:instance` | the installation's operators |
 | `config.agent_apply` | WORKSPACE | `STRUCTURE` | OWNER, ADMIN |

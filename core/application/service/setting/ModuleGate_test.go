@@ -223,6 +223,10 @@ var optionRows = map[module.OptionRef][]string{
 		"ListReleases", "ReadRelease", "CreateRelease", "UpdateRelease", "DeleteRelease", "PublishRelease",
 		"AddReleaseEntries", "RemoveReleaseEntries",
 	},
+	module.Baselines: {
+		"TakeBaseline", "ListBaselines", "CompareBaseline", "DeleteBaseline", "ReadPlanTolerance", "SetPlanTolerance",
+		"ReadWorkspaceTolerance", "SetWorkspaceTolerance",
+	},
 }
 
 // Every option gates the operations its row names and no other, through the one gate every door
