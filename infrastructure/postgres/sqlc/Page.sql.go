@@ -110,6 +110,33 @@ func (q *Queries) CountDraftsReach(ctx context.Context, hubID pgtype.UUID) (Coun
 	return i, err
 }
 
+const countHelpArticlesReach = `-- name: CountHelpArticlesReach :one
+SELECT count(*)::int AS articles,
+       coalesce(sum((SELECT count(*) FROM page_article_rating r
+                     WHERE r.tenant_id = a.tenant_id AND r.page_id = a.page_id
+                       AND r.collection_id = a.collection_id)), 0)::int AS ratings
+FROM page_article a
+JOIN page p ON p.tenant_id = a.tenant_id AND p.id = a.page_id AND p.deleted_at IS NULL
+WHERE a.tenant_id = current_tenant_id()
+  AND ($1::uuid IS NULL OR a.collection_id IN (
+    SELECT c.id FROM container c
+    WHERE c.tenant_id = current_tenant_id() AND c.parent_id = $1::uuid))
+`
+
+type CountHelpArticlesReachRow struct {
+	Articles int32
+	Ratings  int32
+}
+
+// What leaving the Wiki's Help articles out hides at the workspace, or at one hub: the articles
+// of pages outside the trash and their ratings, at a hub those published to its services.
+func (q *Queries) CountHelpArticlesReach(ctx context.Context, hubID pgtype.UUID) (CountHelpArticlesReachRow, error) {
+	row := q.db.QueryRow(ctx, countHelpArticlesReach, hubID)
+	var i CountHelpArticlesReachRow
+	err := row.Scan(&i.Articles, &i.Ratings)
+	return i, err
+}
+
 const countHubPages = `-- name: CountHubPages :one
 SELECT count(*) FROM page WHERE tenant_id = current_tenant_id() AND hub_id = $1
 `

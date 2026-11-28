@@ -1557,3 +1557,71 @@ func TestCountOptionReachCountsOnlyTheCallersOwnPagePublicLinks(t *testing.T) {
 		t.Errorf("another workspace, naming A's hub, counts %v, want nothing", got)
 	}
 }
+
+// CountOptionReach for the Wiki's Help articles (UC-WRK-50 check 8), with its cross-tenant
+// negative test (gate SG-3): the articles of pages outside the trash and their ratings, at a hub
+// those published to its services, wherever the page lives; B's never A's.
+func TestCountOptionReachCountsOnlyTheCallersOwnHelpArticles(t *testing.T) {
+	ctx := context.Background()
+	seedContainerTenants(ctx, t)
+	tenant, author := seedOwnTenant(ctx, t)
+	admin := adminPool(ctx, t)
+
+	hub, service := hubWithCollection(ctx, t, tenant, author)
+	other, otherService := hubWithCollection(ctx, t, tenant, author)
+	foreign, stranger := seedOwnTenant(ctx, t)
+	theirs, theirService := hubWithCollection(ctx, t, foreign, stranger)
+	page := func(of, at, by shared.ID, trashed bool) shared.ID {
+		t.Helper()
+		id := freshID(t)
+		var deleted any
+		if trashed {
+			deleted = time.Now()
+		}
+		if _, err := admin.Exec(ctx, `INSERT INTO page (id, tenant_id, hub_id, title, order_key, created_by, created_at,
+			updated_by, updated_at, deleted_at) VALUES ($1, $2, $3, 'P', $6, $4, now(), $4, now(), $5)`,
+			id.String(), of.String(), at.String(), by.String(), deleted, id.String()); err != nil {
+			t.Fatalf("writing a page: %v", err)
+		}
+		return id
+	}
+	publish := func(of, page, to, by shared.ID, rated bool) {
+		t.Helper()
+		if _, err := admin.Exec(ctx, `INSERT INTO page_article (tenant_id, page_id, collection_id, published_by,
+			published_at) VALUES ($1, $2, $3, $4, now())`, of.String(), page.String(), to.String(), by.String()); err != nil {
+			t.Fatalf("publishing a page: %v", err)
+		}
+		if rated {
+			if _, err := admin.Exec(ctx, `INSERT INTO page_article_rating (tenant_id, page_id, collection_id, account_id,
+				helpful, rated_at) VALUES ($1, $2, $3, $4, true, now())`, of.String(), page.String(), to.String(), by.String()); err != nil {
+				t.Fatalf("rating an article: %v", err)
+			}
+		}
+	}
+	publish(tenant, page(tenant, hub, author, false), service, author, true)
+	publish(tenant, page(tenant, hub, author, true), service, author, true)
+	publish(tenant, page(tenant, other, author, false), service, author, false)
+	publish(tenant, page(tenant, hub, author, false), otherService, author, true)
+	publish(foreign, page(foreign, theirs, stranger, false), theirService, stranger, true)
+
+	count := func(tenant, hub shared.ID) map[string]int {
+		var counts map[string]int
+		if err := read(ctx, t, tenant, func(ctx context.Context) error {
+			var err error
+			counts, err = postgres.OptionReachRepository{}.CountOptionReach(ctx, module.HelpArticles, hub, "")
+			return err
+		}); err != nil {
+			t.Fatalf("counting what help articles hold: %v", err)
+		}
+		return counts
+	}
+	if got, want := count(tenant, ""), map[string]int{"articles": 3, "ratings": 2}; !maps.Equal(got, want) {
+		t.Errorf("the workspace counts %v, want %v", got, want)
+	}
+	if got, want := count(tenant, hub), map[string]int{"articles": 2, "ratings": 1}; !maps.Equal(got, want) {
+		t.Errorf("the hub counts %v, want %v", got, want)
+	}
+	if got, want := count(foreign, hub), map[string]int{"articles": 0, "ratings": 0}; !maps.Equal(got, want) {
+		t.Errorf("another workspace, naming A's hub, counts %v, want nothing", got)
+	}
+}
