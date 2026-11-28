@@ -941,7 +941,7 @@ type ModuleGate struct {
 	// unlocated.
 	Items GateItems
 	// Objects finds the container a module's own object is in by the input field naming it, read
-	// after the places: one entry per name of GateObjectFields.
+	// after the places: one entry per key of GateObjectFields.
 	Objects map[string]GateObject
 }
 
@@ -972,28 +972,39 @@ var placeFields = []struct {
 }
 
 // objectFields are the module objects the composition root's Objects resolves; collection marks
-// those always in a collection.
+// those always in a collection, of those whose name another module's objects share as well, such
+// as a comment's.
 var objectFields = []struct {
 	name       string
 	collection bool
+	of         module.Key
 }{
-	{"page_id", false}, {"source_page_id", false}, {"whiteboard_id", false}, {"ci_id", false},
-	{"goal_id", false}, {"release_id", false}, {"dashboard_id", false}, {"baseline_id", false},
-	{"sprint_id", true}, {"approval_id", true},
+	{"page_id", false, ""}, {"source_page_id", false, ""}, {"whiteboard_id", false, ""}, {"ci_id", false, ""},
+	{"goal_id", false, ""}, {"release_id", false, ""}, {"dashboard_id", false, ""}, {"baseline_id", false, ""},
+	{"sprint_id", true, ""}, {"approval_id", true, ""}, {"comment_id", false, module.Whiteboard},
 }
 
-// GateObjectFields is the input fields Objects must answer.
+// GateObjectKey is the key of Objects that resolves the field for an operation of the module: the
+// field's name, or for a field of one module's objects alone the module and the name.
+func GateObjectKey(of module.Key, field string) string {
+	if of == "" {
+		return field
+	}
+	return string(of) + "." + field
+}
+
+// GateObjectFields is the keys Objects must answer.
 func GateObjectFields() []string {
 	out := make([]string, 0, len(objectFields))
 	for _, field := range objectFields {
-		out = append(out, field.name)
+		out = append(out, GateObjectKey(field.of, field.name))
 	}
 	return out
 }
 
-// GateFields answers the input fields the gate locates a place by, and of them those that always
-// locate a collection - what an option a collection may leave out needs.
-func GateFields() (place, collection []string) {
+// GateFields answers the input fields the gate locates an operation of the module by, and of them
+// those that always locate a collection - what an option a collection may leave out needs.
+func GateFields(of module.Key) (place, collection []string) {
 	for _, field := range placeFields {
 		place = append(place, field.name)
 		if field.collection {
@@ -1001,6 +1012,9 @@ func GateFields() (place, collection []string) {
 		}
 	}
 	for _, field := range objectFields {
+		if field.of != "" && field.of != of {
+			continue
+		}
 		place = append(place, field.name)
 		if field.collection {
 			collection = append(collection, field.name)
@@ -1037,7 +1051,10 @@ func (g ModuleGate) placeOf(ctx context.Context, descriptor usecase.Descriptor, 
 		return g.containerPlace(ctx, id)
 	}
 	for _, field := range descriptor.Input {
-		find, ok := g.Objects[field.Name]
+		find, ok := g.Objects[GateObjectKey(descriptor.Module, field.Name)]
+		if !ok {
+			find, ok = g.Objects[field.Name]
+		}
 		if !ok || in.String(field.Name) == "" {
 			continue
 		}

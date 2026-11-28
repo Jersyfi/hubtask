@@ -463,6 +463,58 @@ func TestTheGateJudgesAModuleObjectAtItsHub(t *testing.T) {
 	}
 }
 
+// An object field of one module locates only that module's operations: a board comment's id is
+// judged at its board's hub, and a page comment's, named by the same field, is not looked up as one.
+func TestTheGateLocatesAModulesOwnObjectForItsOperationsOnly(t *testing.T) {
+	ctx := context.Background()
+	modules, _, _ := fixture()
+	set := settingservice.SetModule{Modules: modules}
+	for _, cmd := range []settingservice.SetModuleCommand{
+		{Module: module.Whiteboard, Switch: settingservice.SwitchOn},
+		{Module: module.Knowledge, Switch: settingservice.SwitchOn},
+		{Module: module.Whiteboard, Switch: settingservice.SwitchOff, HubID: hub},
+	} {
+		if _, err := set.Execute(ctx, actor(), cmd); err != nil {
+			t.Fatal(err)
+		}
+	}
+	comment := shared.MustParseID("018f0000-0000-7000-8000-0000000000c1")
+	operation := func(name string, of module.Key) usecase.Descriptor {
+		return usecase.Descriptor{
+			Name: name, Summary: "test", Module: of,
+			Input: []usecase.Field{{Name: "comment_id", Kind: usecase.KindID}},
+			Handler: usecase.HandlerFunc(func(context.Context, appshared.ActorContext, usecase.Input) (usecase.Output, error) {
+				return usecase.Output{}, nil
+			}),
+		}
+	}
+	gate := settingservice.ModuleGate{Modules: modules, Objects: map[string]settingservice.GateObject{
+		settingservice.GateObjectKey(module.Whiteboard, "comment_id"): func(_ context.Context, id shared.ID) (shared.ID, error) {
+			if id == comment {
+				return hub, nil
+			}
+			return "", shared.ErrNotFound
+		},
+	}}
+	registry, err := usecase.NewRegistry(gate.Wrap(nil), operation("EditBoardComment", module.Whiteboard),
+		operation("EditPageComment", module.Knowledge))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := registry.Invoke(ctx, "EditBoardComment", actor(), usecase.Input{"comment_id": comment.String()}); !refusedWith(err, module.OffCode) {
+		t.Errorf("a comment on a board of the hub: %v, want %s", err, module.OffCode)
+	}
+	unknown := shared.MustParseID("018f0000-0000-7000-8000-0000000000cf")
+	if _, err := registry.Invoke(ctx, "EditPageComment", actor(), usecase.Input{"comment_id": unknown.String()}); err != nil {
+		t.Errorf("a page comment: %v, want the workspace's answer", err)
+	}
+	place, _ := settingservice.GateFields(module.Whiteboard)
+	other, _ := settingservice.GateFields(module.Knowledge)
+	if !slices.Contains(place, "comment_id") || slices.Contains(other, "comment_id") {
+		t.Errorf("comment_id locates the whiteboard's operations %v and the wiki's %v", place, other)
+	}
+}
+
 // countingWork counts the transactions a call opens: a nested one joins the running one, as the
 // PostgreSQL unit of work does.
 type countingWork struct{ opened int }

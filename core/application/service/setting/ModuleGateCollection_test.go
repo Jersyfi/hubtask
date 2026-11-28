@@ -32,7 +32,7 @@ func TestAnOptionOfACollectionNeedsTheCollection(t *testing.T) {
 
 // Every field the gate resolves to a collection is one it resolves at all.
 func TestTheCollectionFieldsAreGateFields(t *testing.T) {
-	place, collection := GateFields()
+	place, collection := GateFields("")
 	resolved := map[string]bool{}
 	for _, name := range place {
 		resolved[name] = true

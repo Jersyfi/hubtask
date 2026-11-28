@@ -2314,10 +2314,12 @@ Premises of the concept or specification the code proved false, and how the buil
 205. *The workspace-wide operations of a per-hub option* (`ListMyRunningSprints`, the workspace's
      tolerance, `ListSlaPolicies`, `DeleteSlaPolicy`, `ReportSla`, `ReadMyDeadlinesKept`) are
      judged at the workspace: the option allowed there (§3.2 step 7).
-206. *`ChangeWhiteboardComment` and `DeleteWhiteboardComment` stay judged at the workspace*: they
-     name a comment, which the object map does not resolve, so a hub that leaves Comments out
-     still lets an author change or delete a comment by its id. Not built: it needs a
-     `whiteboard_comment_id` lookup through the board; it is named here for the reviewer.
+206. *`ChangeWhiteboardComment` and `DeleteWhiteboardComment` are judged at the board's hub*: the
+     object map gains `comment_id` for Whiteboards' operations alone (`GateObjectKey`,
+     `WHITEBOARD.comment_id`), resolved through the comment's board to its hub, so a hub that
+     leaves Comments out refuses them `module.option_off`. A page comment, named by the same field,
+     is not looked up as a board's; `GateFields` answers per module, and the architecture tests ask
+     it so (`TestTheGateLocatesAModulesOwnObjectForItsOperationsOnly`).
 207. *Sprints needs Estimates* (`Option.Needs`), so `module.needed` refuses Sprints in use without
      Estimates, as `UnmetOption` decides for every option.
 208. *Estimates and Sprints are chosen per hub until P8* (choice 195): the collection mark, and

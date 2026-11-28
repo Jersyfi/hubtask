@@ -26720,7 +26720,7 @@ paths:
         Rewrites the comment's words - its author only (`whiteboards.comment_not_own`), telling the
         people the new words name - or resolves or reopens its thread, which whoever may draw on the
         board may do. Only a thread's first comment resolves. Needs WRITE_ITEMS on the hub. Needs
-        Whiteboards' option *Comments* allowed at the workspace (`module.option_off`).
+        Whiteboards' option *Comments* in use at the board's hub (`module.option_off`).
       parameters:
         - $ref: "#/components/parameters/IfMatch"
       requestBody:
@@ -26746,7 +26746,7 @@ paths:
       summary: Take a whiteboard comment back
       description: >
         The caller's own comment; its place in the thread stays, its words go. Needs Whiteboards'
-        option *Comments* allowed at the workspace (`module.option_off`).
+        option *Comments* in use at the board's hub (`module.option_off`).
       responses:
         "204":
           description: Taken back

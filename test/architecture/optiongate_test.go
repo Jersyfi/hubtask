@@ -26,8 +26,8 @@ func declares(descriptor usecase.Descriptor, fields []string) bool {
 // input locates the call, so every gated operation declares an input the gate resolves, or says why
 // it is the workspace's - never neither, never both.
 func TestEveryGatedOperationIsLocatedOrJudgedAtTheWorkspace(t *testing.T) {
-	place, _ := settingservice.GateFields()
 	for _, descriptor := range usecases.Descriptors() {
+		place, _ := settingservice.GateFields(descriptor.Module)
 		gated := descriptor.Module != "" || !descriptor.Option.IsZero()
 		located := declares(descriptor, place)
 		switch {
@@ -44,8 +44,8 @@ func TestEveryGatedOperationIsLocatedOrJudgedAtTheWorkspace(t *testing.T) {
 // An option a collection may leave out is judged at a collection, so whatever carries it names one -
 // never a hub alone.
 func TestEveryOptionOfACollectionIsLocatedAtACollection(t *testing.T) {
-	_, collection := settingservice.GateFields()
 	for _, descriptor := range usecases.Descriptors() {
+		_, collection := settingservice.GateFields(descriptor.Module)
 		refs := []modulemodel.OptionRef{descriptor.Option}
 		for _, field := range descriptor.Input {
 			refs = append(refs, field.Option)

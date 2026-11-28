@@ -90,6 +90,7 @@ import (
 	importdomain "github.com/Jersyfi/hubtask/core/domain/model/importer"
 	integrationmodel "github.com/Jersyfi/hubtask/core/domain/model/integration"
 	knowledgedomain "github.com/Jersyfi/hubtask/core/domain/model/knowledge"
+	moduledomain "github.com/Jersyfi/hubtask/core/domain/model/module"
 	realtimedomain "github.com/Jersyfi/hubtask/core/domain/model/realtime"
 	servicedeskdomain "github.com/Jersyfi/hubtask/core/domain/model/servicedesk"
 	"github.com/Jersyfi/hubtask/core/domain/model/shared"
@@ -6321,6 +6322,15 @@ func moduleObjects(items settingservice.GateItems) map[string]settingservice.Gat
 		"page_id": page, "source_page_id": page,
 		"whiteboard_id": func(ctx context.Context, id shared.ID) (shared.ID, error) {
 			found, err := boards.Find(ctx, id)
+			return found.HubID, err
+		},
+		// A board comment is judged at its board's hub; a page comment shares the field's name.
+		settingservice.GateObjectKey(moduledomain.Whiteboard, "comment_id"): func(ctx context.Context, id shared.ID) (shared.ID, error) {
+			comment, err := boards.FindComment(ctx, id)
+			if err != nil {
+				return "", err
+			}
+			found, err := boards.Find(ctx, comment.BoardID)
 			return found.HubID, err
 		},
 		"ci_id": func(ctx context.Context, id shared.ID) (shared.ID, error) {
