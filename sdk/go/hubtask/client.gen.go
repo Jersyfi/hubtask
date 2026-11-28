@@ -44838,7 +44838,7 @@ type ClientInterface interface {
 	// ListMyRequests The requests I raised
 	//
 	// The requests the caller raised in a collection, newest first, as a requester reads them. Needs REQUEST at the collection.
-	// With `scope=ORGANISATION`, the requests of every person of the caller's organisation - the one their address's mail domain belongs to - where that organisation shares its requests; otherwise refused with `requests.organisation_not_shared`. The answer names the caller's organisation either way, `null` for none.
+	// With `scope=ORGANISATION`, the requests of every person of the caller's organisation - the one their address's mail domain belongs to - where that organisation shares its requests; otherwise refused with `requests.organisation_not_shared`. The answer names the caller's organisation either way, `null` for none. Where the collection's hub leaves the service desk's option *Requester organisations* out, the answer names no organisation and `scope=ORGANISATION` is refused with `module.option_off`.
 	//
 	// Corresponds with GET /requests (the `ListMyRequests` operationId).
 	ListMyRequests(ctx context.Context, params *ListMyRequestsParams, reqEditors ...RequestEditorFn) (*http.Response, error)
@@ -44863,7 +44863,7 @@ type ClientInterface interface {
 
 	// ReadMyRequest One request I raised
 	//
-	// Where the request stands, the public replies - never an internal note -, how its SLA goals stand and the caller's own satisfaction score. A request somebody else raised is not found, unless they are of the caller's organisation and it shares its requests. A request merged into another names the surviving one in `merged_into`, with its standing and public replies where the caller holds REQUEST at its collection. Needs REQUEST at its collection.
+	// Where the request stands, the public replies - never an internal note -, how its SLA goals stand and the caller's own satisfaction score. A request somebody else raised is not found, unless they are of the caller's organisation, it shares its requests and the request's hub uses the service desk's option *Requester organisations*. A request merged into another names the surviving one in `merged_into`, with its standing and public replies where the caller holds REQUEST at its collection. Needs REQUEST at its collection.
 	//
 	// Corresponds with GET /requests/{itemId} (the `ReadMyRequest` operationId).
 	ReadMyRequest(ctx context.Context, itemId ItemId, reqEditors ...RequestEditorFn) (*http.Response, error)
@@ -68129,7 +68129,7 @@ func (c *Client) DefineRequesterOrganisation(ctx context.Context, organisationKe
 // ListMyRequests The requests I raised
 //
 // The requests the caller raised in a collection, newest first, as a requester reads them. Needs REQUEST at the collection.
-// With `scope=ORGANISATION`, the requests of every person of the caller's organisation - the one their address's mail domain belongs to - where that organisation shares its requests; otherwise refused with `requests.organisation_not_shared`. The answer names the caller's organisation either way, `null` for none.
+// With `scope=ORGANISATION`, the requests of every person of the caller's organisation - the one their address's mail domain belongs to - where that organisation shares its requests; otherwise refused with `requests.organisation_not_shared`. The answer names the caller's organisation either way, `null` for none. Where the collection's hub leaves the service desk's option *Requester organisations* out, the answer names no organisation and `scope=ORGANISATION` is refused with `module.option_off`.
 //
 // Corresponds with GET /requests (the `ListMyRequests` operationId).
 func (c *Client) ListMyRequests(ctx context.Context, params *ListMyRequestsParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -68184,7 +68184,7 @@ func (c *Client) RaiseRequest(ctx context.Context, params *RaiseRequestParams, b
 
 // ReadMyRequest One request I raised
 //
-// Where the request stands, the public replies - never an internal note -, how its SLA goals stand and the caller's own satisfaction score. A request somebody else raised is not found, unless they are of the caller's organisation and it shares its requests. A request merged into another names the surviving one in `merged_into`, with its standing and public replies where the caller holds REQUEST at its collection. Needs REQUEST at its collection.
+// Where the request stands, the public replies - never an internal note -, how its SLA goals stand and the caller's own satisfaction score. A request somebody else raised is not found, unless they are of the caller's organisation, it shares its requests and the request's hub uses the service desk's option *Requester organisations*. A request merged into another names the surviving one in `merged_into`, with its standing and public replies where the caller holds REQUEST at its collection. Needs REQUEST at its collection.
 //
 // Corresponds with GET /requests/{itemId} (the `ReadMyRequest` operationId).
 func (c *Client) ReadMyRequest(ctx context.Context, itemId ItemId, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -127505,7 +127505,7 @@ type ClientWithResponsesInterface interface {
 	// ListMyRequestsWithResponse The requests I raised
 	//
 	// The requests the caller raised in a collection, newest first, as a requester reads them. Needs REQUEST at the collection.
-	// With `scope=ORGANISATION`, the requests of every person of the caller's organisation - the one their address's mail domain belongs to - where that organisation shares its requests; otherwise refused with `requests.organisation_not_shared`. The answer names the caller's organisation either way, `null` for none.
+	// With `scope=ORGANISATION`, the requests of every person of the caller's organisation - the one their address's mail domain belongs to - where that organisation shares its requests; otherwise refused with `requests.organisation_not_shared`. The answer names the caller's organisation either way, `null` for none. Where the collection's hub leaves the service desk's option *Requester organisations* out, the answer names no organisation and `scope=ORGANISATION` is refused with `module.option_off`.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -127532,7 +127532,7 @@ type ClientWithResponsesInterface interface {
 
 	// ReadMyRequestWithResponse One request I raised
 	//
-	// Where the request stands, the public replies - never an internal note -, how its SLA goals stand and the caller's own satisfaction score. A request somebody else raised is not found, unless they are of the caller's organisation and it shares its requests. A request merged into another names the surviving one in `merged_into`, with its standing and public replies where the caller holds REQUEST at its collection. Needs REQUEST at its collection.
+	// Where the request stands, the public replies - never an internal note -, how its SLA goals stand and the caller's own satisfaction score. A request somebody else raised is not found, unless they are of the caller's organisation, it shares its requests and the request's hub uses the service desk's option *Requester organisations*. A request merged into another names the surviving one in `merged_into`, with its standing and public replies where the caller holds REQUEST at its collection. Needs REQUEST at its collection.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -192599,7 +192599,7 @@ func (c *ClientWithResponses) DefineRequesterOrganisationWithResponse(ctx contex
 // ListMyRequestsWithResponse The requests I raised
 //
 // The requests the caller raised in a collection, newest first, as a requester reads them. Needs REQUEST at the collection.
-// With `scope=ORGANISATION`, the requests of every person of the caller's organisation - the one their address's mail domain belongs to - where that organisation shares its requests; otherwise refused with `requests.organisation_not_shared`. The answer names the caller's organisation either way, `null` for none.
+// With `scope=ORGANISATION`, the requests of every person of the caller's organisation - the one their address's mail domain belongs to - where that organisation shares its requests; otherwise refused with `requests.organisation_not_shared`. The answer names the caller's organisation either way, `null` for none. Where the collection's hub leaves the service desk's option *Requester organisations* out, the answer names no organisation and `scope=ORGANISATION` is refused with `module.option_off`.
 //
 // Returns a wrapper object for the known response body format(s).
 //
@@ -192644,7 +192644,7 @@ func (c *ClientWithResponses) RaiseRequestWithResponse(ctx context.Context, para
 
 // ReadMyRequestWithResponse One request I raised
 //
-// Where the request stands, the public replies - never an internal note -, how its SLA goals stand and the caller's own satisfaction score. A request somebody else raised is not found, unless they are of the caller's organisation and it shares its requests. A request merged into another names the surviving one in `merged_into`, with its standing and public replies where the caller holds REQUEST at its collection. Needs REQUEST at its collection.
+// Where the request stands, the public replies - never an internal note -, how its SLA goals stand and the caller's own satisfaction score. A request somebody else raised is not found, unless they are of the caller's organisation, it shares its requests and the request's hub uses the service desk's option *Requester organisations*. A request merged into another names the surviving one in `merged_into`, with its standing and public replies where the caller holds REQUEST at its collection. Needs REQUEST at its collection.
 //
 // Returns a wrapper object for the known response body format(s).
 //

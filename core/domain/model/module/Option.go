@@ -93,6 +93,10 @@ var Satisfaction = OptionRef{Module: ServiceDesk, Option: "satisfaction"}
 // (UC-SVC-13): the workspace's switch, which a hub only narrows.
 var PublicForms = OptionRef{Module: ServiceDesk, Option: "public_forms"}
 
+// RequesterOrganisations lets a hub's desk group its requesters by mail domain into organisations
+// that may share their requests (UC-SVC-11).
+var RequesterOrganisations = OptionRef{Module: ServiceDesk, Option: "organisations"}
+
 // options is the catalogue of options, per module in Keys' order.
 var options = []Option{
 	{Module: Workflows, Key: TypesForms.Option, Standard: true},
