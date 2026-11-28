@@ -158,14 +158,14 @@ func (q *Queries) ListSettingValues(ctx context.Context, arg ListSettingValuesPa
 	return items, nil
 }
 
-const pinHubSettingFlags = `-- name: PinHubSettingFlags :many
+const pinHubSettingValues = `-- name: PinHubSettingValues :many
 INSERT INTO setting_value (id, tenant_id, level, scope_id, key, value, hold, updated_at)
 SELECT pin.id, current_tenant_id(), 'HUB', c.id, $1::text,
-  to_jsonb($2::boolean OR EXISTS (
+  CASE WHEN EXISTS (
     SELECT 1 FROM setting_value held
     WHERE held.tenant_id = current_tenant_id() AND held.level = 'HUB' AND held.scope_id = c.id
-      AND held.key = ANY($3::text[]) AND held.value = 'true'::jsonb
-  )),
+      AND held.key = ANY($2::text[]) AND held.value = 'true'::jsonb
+  ) THEN 'true'::jsonb ELSE $3::jsonb END,
   'SET', $4
 FROM (
   SELECT unnest($5::uuid[]) AS id, unnest($6::uuid[]) AS hub_id
@@ -176,24 +176,25 @@ ON CONFLICT (tenant_id, level, scope_id, key) DO NOTHING
 RETURNING scope_id
 `
 
-type PinHubSettingFlagsParams struct {
+type PinHubSettingValuesParams struct {
 	Key       string
-	Value     bool
 	OnWhere   []string
+	Value     []byte
 	UpdatedAt pgtype.Timestamptz
 	Ids       []pgtype.UUID
 	Hubs      []pgtype.UUID
 }
 
-// A flag written at each hub named that stores none under the key, `ids[i]` being the new row's
-// id for `hubs[i]`, answering the hubs written. A hub that stores on under one of `on_where` gets
-// on whatever `value` says. The join keeps the write to the workspace's own hubs whatever is
-// named; the conflict target is the workspace's own row, and DO NOTHING leaves it as it is.
-func (q *Queries) PinHubSettingFlags(ctx context.Context, arg PinHubSettingFlagsParams) ([]pgtype.UUID, error) {
-	rows, err := q.db.Query(ctx, pinHubSettingFlags,
+// A value written at each hub named that stores none under the key, `ids[i]` being the new row's
+// id for `hubs[i]`, answering the hubs written: a module's flag, or an option's ON or OFF. A hub
+// that stores on under one of `on_where` gets true whatever `value` says. The join keeps the write
+// to the workspace's own hubs whatever is named; the conflict target is the workspace's own row,
+// and DO NOTHING leaves it as it is.
+func (q *Queries) PinHubSettingValues(ctx context.Context, arg PinHubSettingValuesParams) ([]pgtype.UUID, error) {
+	rows, err := q.db.Query(ctx, pinHubSettingValues,
 		arg.Key,
-		arg.Value,
 		arg.OnWhere,
+		arg.Value,
 		arg.UpdatedAt,
 		arg.Ids,
 		arg.Hubs,

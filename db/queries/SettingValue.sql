@@ -34,18 +34,19 @@ WHERE c.tenant_id = current_tenant_id() AND c.type = 'HUB'
   )
 ORDER BY c.id;
 
--- name: PinHubSettingFlags :many
--- A flag written at each hub named that stores none under the key, `ids[i]` being the new row's
--- id for `hubs[i]`, answering the hubs written. A hub that stores on under one of `on_where` gets
--- on whatever `value` says. The join keeps the write to the workspace's own hubs whatever is
--- named; the conflict target is the workspace's own row, and DO NOTHING leaves it as it is.
+-- name: PinHubSettingValues :many
+-- A value written at each hub named that stores none under the key, `ids[i]` being the new row's
+-- id for `hubs[i]`, answering the hubs written: a module's flag, or an option's ON or OFF. A hub
+-- that stores on under one of `on_where` gets true whatever `value` says. The join keeps the write
+-- to the workspace's own hubs whatever is named; the conflict target is the workspace's own row,
+-- and DO NOTHING leaves it as it is.
 INSERT INTO setting_value (id, tenant_id, level, scope_id, key, value, hold, updated_at)
 SELECT pin.id, current_tenant_id(), 'HUB', c.id, sqlc.arg('key')::text,
-  to_jsonb(sqlc.arg('value')::boolean OR EXISTS (
+  CASE WHEN EXISTS (
     SELECT 1 FROM setting_value held
     WHERE held.tenant_id = current_tenant_id() AND held.level = 'HUB' AND held.scope_id = c.id
       AND held.key = ANY(sqlc.arg('on_where')::text[]) AND held.value = 'true'::jsonb
-  )),
+  ) THEN 'true'::jsonb ELSE sqlc.arg('value')::jsonb END,
   'SET', sqlc.arg('updated_at')
 FROM (
   SELECT unnest(sqlc.arg('ids')::uuid[]) AS id, unnest(sqlc.arg('hubs')::uuid[]) AS hub_id

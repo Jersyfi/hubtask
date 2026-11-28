@@ -386,7 +386,7 @@ func (m Modules) keepHubs(
 	if err != nil || len(hubs) == 0 {
 		return nil, err
 	}
-	pin := settingrepo.HubPin{Key: key.SettingKey(), On: was, Hubs: make([]settingrepo.PinnedHub, 0, len(hubs))}
+	pin := settingrepo.HubPin{Key: key.SettingKey(), Value: was, Hubs: make([]settingrepo.PinnedHub, 0, len(hubs))}
 	for _, hub := range hubs {
 		pin.Hubs = append(pin.Hubs, settingrepo.PinnedHub{RowID: m.IDs.NewID(), HubID: hub})
 	}

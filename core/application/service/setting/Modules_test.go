@@ -93,13 +93,13 @@ func (m *memorySettings) PinHubs(ctx context.Context, pin settingrepo.HubPin, at
 		if _, held := m.rows[place][pin.Key]; held || !slices.Contains(m.hubs, each.HubID) {
 			continue
 		}
-		on := pin.On
+		value := pin.Value
 		for _, key := range pin.OnWhere {
 			if stored, _ := m.rows[place][key].Value.(bool); stored {
-				on = true
+				value = true
 			}
 		}
-		if err := m.Put(ctx, each.RowID, place, pin.Key, domain.Entry{Value: on, Hold: domain.HoldSet}, at); err != nil {
+		if err := m.Put(ctx, each.RowID, place, pin.Key, domain.Entry{Value: value, Hold: domain.HoldSet}, at); err != nil {
 			return nil, err
 		}
 		m.pinned = append(m.pinned, each)

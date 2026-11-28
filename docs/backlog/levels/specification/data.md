@@ -407,7 +407,7 @@ and read by a plain index scan.
   `"AVAILABLE"` for `approve_every_act` with the hold `SET` whatever Agents' own hold is.
 - **Stable hubs later.** When the workspace changes a standard set, the application pins the
   effective value on every hub that uses the product and stores nothing for the option, as
-  `PinHubSettingFlags` (`SettingValue.sql:37-56`) and `keepHubs` (`setting/Modules.go:373-405`)
+  `PinHubSettingValues` (`SettingValue.sql:37-57`) and `keepHubs` (`setting/Modules.go:373-405`)
   pin today. The backfill does not write every hub.
 - **Idempotent, one statement per table and source**, as 0444, inside one `DO` block that creates
   the policies `module_options_backfill` on `setting_value`, `tenant` and `container` where the

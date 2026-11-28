@@ -297,7 +297,7 @@ publish, so a hub adds it by a deliberate act.
 **Pinning.** Switching a product on at a hub writes every option's effective value at the hub
 (`ON` or `OFF`), as `keepHubs` writes a hub's state (`setting/Modules.go:373-405`). A workspace
 write that changes `ON` ↔ `AVAILABLE` pins the old effective value on every hub that uses the
-product and stores nothing for the option (`PinHubSettingFlags`, `SettingValue.sql:37-56`). So a
+product and stores nothing for the option (`PinHubSettingValues`, `SettingValue.sql:37-57`). So a
 standard-set change reaches new hubs only (UC-WRK-50 check 10).
 
 **The gate** is `ModuleGate.Wrap` around every descriptor (`cmd/server/main.go:2580`), the one

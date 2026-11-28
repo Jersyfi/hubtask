@@ -43,17 +43,17 @@ type Settings interface {
 	// HubsWithout answers every hub of the workspace that stores nothing under the key - archived
 	// and trashed hubs included.
 	HubsWithout(ctx context.Context, key domain.Key) ([]shared.ID, error)
-	// PinHubs writes a flag as its own value at each hub named that is one of the workspace's and
-	// stores none under the key, and answers the hubs written. It asks no writer's question: the
+	// PinHubs writes a value as its own at each hub named that is one of the workspace's and stores
+	// none under the key, and answers the hubs written. It asks no writer's question: the
 	// caller decides that the hubs may hold the value.
 	PinHubs(ctx context.Context, pin HubPin, at time.Time) ([]shared.ID, error)
 }
 
-// HubPin is the flag PinHubs writes at Hubs: On, except at a hub that stores on under one of
-// OnWhere, which gets on.
+// HubPin is the value PinHubs writes at Hubs - a module's flag, an option's ON or OFF - except at
+// a hub that stores true under one of OnWhere, which gets true.
 type HubPin struct {
 	Key     domain.Key
-	On      bool
+	Value   any
 	OnWhere []domain.Key
 	Hubs    []PinnedHub
 }

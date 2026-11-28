@@ -185,14 +185,18 @@ func (SettingRepository) HubsWithout(ctx context.Context, key domain.Key) ([]sha
 	return hubIDs(rows)
 }
 
-// PinHubs writes the flag at each hub named that stores none under the key, in one statement.
+// PinHubs writes the value at each hub named that stores none under the key, in one statement.
 func (SettingRepository) PinHubs(ctx context.Context, pin settingrepo.HubPin, at time.Time) ([]shared.ID, error) {
 	queries, err := queriesFrom(ctx)
 	if err != nil {
 		return nil, err
 	}
-	params := sqlc.PinHubSettingFlagsParams{
-		Key: string(pin.Key), Value: pin.On, OnWhere: make([]string, 0, len(pin.OnWhere)), UpdatedAt: timestampOf(at),
+	value, err := json.Marshal(pin.Value)
+	if err != nil {
+		return nil, err
+	}
+	params := sqlc.PinHubSettingValuesParams{
+		Key: string(pin.Key), Value: value, OnWhere: make([]string, 0, len(pin.OnWhere)), UpdatedAt: timestampOf(at),
 	}
 	for _, key := range pin.OnWhere {
 		params.OnWhere = append(params.OnWhere, string(key))
@@ -209,7 +213,7 @@ func (SettingRepository) PinHubs(ctx context.Context, pin settingrepo.HubPin, at
 		params.Ids = append(params.Ids, row)
 		params.Hubs = append(params.Hubs, scope)
 	}
-	rows, err := queries.PinHubSettingFlags(ctx, params)
+	rows, err := queries.PinHubSettingValues(ctx, params)
 	if err != nil {
 		return nil, queryFailed("pinning a setting at the hubs", err)
 	}
