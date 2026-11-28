@@ -268,10 +268,10 @@ func TestTheTrailCountsTheHubsAndNamesTheChosen(t *testing.T) {
 	ctx := context.Background()
 	set, _, store, sink := workspaceWith()
 	store.hubs = append(store.hubs, later)
-	if _, err := set.Execute(ctx, actor(), workspaceSwitch(module.Planning, settingservice.SwitchOn, clients)); err != nil {
+	if _, err := set.Execute(ctx, actor(), workspaceSwitch(module.Insight, settingservice.SwitchOn, clients)); err != nil {
 		t.Fatal(err)
 	}
-	// Every row written for a hub carries an id of the generator's (arc42 §2.3), none the store's.
+	// A product without options, so each pin is a hub's state. Every row written for a hub carries an id of the generator's (arc42 §2.3), none the store's.
 	if len(store.pinned) != 3 {
 		t.Fatalf("the switch handed the store %d hubs to write, want every hub storing nothing", len(store.pinned))
 	}
@@ -293,10 +293,10 @@ func TestTheTrailCountsTheHubsAndNamesTheChosen(t *testing.T) {
 	}
 
 	// A hub's own switch, and a workspace's that turns nothing, reach no other hub.
-	if _, err := set.Execute(ctx, actor(), hubSwitch(module.Planning, settingservice.SwitchOff, clients)); err != nil {
+	if _, err := set.Execute(ctx, actor(), hubSwitch(module.Insight, settingservice.SwitchOff, clients)); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := set.Execute(ctx, actor(), workspaceSwitch(module.Planning, settingservice.SwitchOn)); err != nil {
+	if _, err := set.Execute(ctx, actor(), workspaceSwitch(module.Insight, settingservice.SwitchOn)); err != nil {
 		t.Fatal(err)
 	}
 	for _, entry := range sink.entries[1:] {

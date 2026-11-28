@@ -4729,6 +4729,7 @@
   "app.instance.setting.module.agents": "Agents",
   "app.products.workflows.types_forms": "Types and forms",
   "app.products.workflows.own_levels": "Own levels",
+  "app.products.planning.releases": "Releases",
   "app.modules.name_insight": "Insight",
   "app.modules.hint_insight": "Dashboards, digests and figures over saved views.",
   "app.instance.setting.module.insight": "Insight",

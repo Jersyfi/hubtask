@@ -40832,14 +40832,14 @@ type ClientInterface interface {
 
 	// ListReleases A hub's releases
 	//
-	// The hub's releases, the latest day first, at most 200, each with how many of its entries the reader may see are done and open. Needs READ at the hub.
+	// The hub's releases, the latest day first, at most 200, each with how many of its entries the reader may see are done and open. Needs READ at the hub and Planning's option *Releases* in use there (`module.option_off`).
 	//
 	// Corresponds with GET /hubs/{hubId}/releases (the `ListReleases` operationId).
 	ListReleases(ctx context.Context, hubId HubId, params *ListReleasesParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// CreateReleaseWithBody Plan a release
 	//
-	// A name, a description and the day it is meant to go out. It starts PLANNED; entries of the hub's collections join it until it is released. Needs WRITE_ITEMS at the hub; a collection has no releases of its own (`releases.hub_required`).
+	// A name, a description and the day it is meant to go out. It starts PLANNED; entries of the hub's collections join it until it is released. Needs WRITE_ITEMS at the hub; a collection has no releases of its own (`releases.hub_required`). Needs Planning's option *Releases* in use at the hub (`module.option_off`).
 	//
 	// Takes any type of body and a specified content type.
 	//
@@ -40848,7 +40848,7 @@ type ClientInterface interface {
 
 	// CreateRelease Plan a release
 	//
-	// A name, a description and the day it is meant to go out. It starts PLANNED; entries of the hub's collections join it until it is released. Needs WRITE_ITEMS at the hub; a collection has no releases of its own (`releases.hub_required`).
+	// A name, a description and the day it is meant to go out. It starts PLANNED; entries of the hub's collections join it until it is released. Needs WRITE_ITEMS at the hub; a collection has no releases of its own (`releases.hub_required`). Needs Planning's option *Releases* in use at the hub (`module.option_off`).
 	//
 	// Takes a body of the `application/json` content type.
 	//
@@ -44680,21 +44680,21 @@ type ClientInterface interface {
 
 	// DeleteRelease Delete a planned release
 	//
-	// Its entries are in no release afterwards and otherwise unchanged. A released one is the hub's record and stays (`releases.released`). Needs WRITE_ITEMS at the hub.
+	// Its entries are in no release afterwards and otherwise unchanged. A released one is the hub's record and stays (`releases.released`). Needs WRITE_ITEMS at the hub and Planning's option *Releases* in use there (`module.option_off`).
 	//
 	// Corresponds with DELETE /releases/{releaseId} (the `DeleteRelease` operationId).
 	DeleteRelease(ctx context.Context, releaseId ReleaseId, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// ReadRelease A release with its entries
 	//
-	// Every entry in the release the caller may see - its title, its type's name and whether it is done - and how many are done and open. Needs READ at the hub.
+	// Every entry in the release the caller may see - its title, its type's name and whether it is done - and how many are done and open. Needs READ at the hub and Planning's option *Releases* in use there (`module.option_off`).
 	//
 	// Corresponds with GET /releases/{releaseId} (the `ReadRelease` operationId).
 	ReadRelease(ctx context.Context, releaseId ReleaseId, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// UpdateReleaseWithBody Change a release
 	//
-	// Its name, description or day; a member left out keeps what stands. A released release does not change (`releases.released`). Needs WRITE_ITEMS at the hub.
+	// Its name, description or day; a member left out keeps what stands. A released release does not change (`releases.released`). Needs WRITE_ITEMS at the hub and Planning's option *Releases* in use there (`module.option_off`).
 	//
 	// Takes any type of body and a specified content type.
 	//
@@ -44703,7 +44703,7 @@ type ClientInterface interface {
 
 	// UpdateRelease Change a release
 	//
-	// Its name, description or day; a member left out keeps what stands. A released release does not change (`releases.released`). Needs WRITE_ITEMS at the hub.
+	// Its name, description or day; a member left out keeps what stands. A released release does not change (`releases.released`). Needs WRITE_ITEMS at the hub and Planning's option *Releases* in use there (`module.option_off`).
 	//
 	// Takes a body of the `application/json` content type.
 	//
@@ -44712,7 +44712,7 @@ type ClientInterface interface {
 
 	// AddReleaseEntriesWithBody Put entries into a release
 	//
-	// Entries of the hub's collections, all or none; a release holds at most 200. An entry is in one release at a time (`releases.entry_in_another_release`). Needs WRITE_ITEMS at the hub.
+	// Entries of the hub's collections, all or none; a release holds at most 200. An entry is in one release at a time (`releases.entry_in_another_release`). Needs WRITE_ITEMS at the hub and Planning's option *Releases* in use there (`module.option_off`).
 	//
 	// Takes any type of body and a specified content type.
 	//
@@ -44721,7 +44721,7 @@ type ClientInterface interface {
 
 	// AddReleaseEntries Put entries into a release
 	//
-	// Entries of the hub's collections, all or none; a release holds at most 200. An entry is in one release at a time (`releases.entry_in_another_release`). Needs WRITE_ITEMS at the hub.
+	// Entries of the hub's collections, all or none; a release holds at most 200. An entry is in one release at a time (`releases.entry_in_another_release`). Needs WRITE_ITEMS at the hub and Planning's option *Releases* in use there (`module.option_off`).
 	//
 	// Takes a body of the `application/json` content type.
 	//
@@ -44730,7 +44730,7 @@ type ClientInterface interface {
 
 	// RemoveReleaseEntriesWithBody Take entries out of a release
 	//
-	// An entry not in the release is passed over. Needs WRITE_ITEMS at the hub.
+	// An entry not in the release is passed over. Needs WRITE_ITEMS at the hub and Planning's option *Releases* in use there (`module.option_off`).
 	//
 	// Takes any type of body and a specified content type.
 	//
@@ -44739,7 +44739,7 @@ type ClientInterface interface {
 
 	// RemoveReleaseEntries Take entries out of a release
 	//
-	// An entry not in the release is passed over. Needs WRITE_ITEMS at the hub.
+	// An entry not in the release is passed over. Needs WRITE_ITEMS at the hub and Planning's option *Releases* in use there (`module.option_off`).
 	//
 	// Takes a body of the `application/json` content type.
 	//
@@ -44748,7 +44748,7 @@ type ClientInterface interface {
 
 	// PublishReleaseWithBody Release it
 	//
-	// Marks a planned release as released. Its done entries ship in it; its open ones move into another planned release of the hub (`carry_to`) or out of it. With `write_notes`, its notes - the description and the done entries the caller may see, grouped under their type's name, each a mention - are written as a page of the hub's space, which the release then names. Needs WRITE_ITEMS at the hub, and for the notes, the right to write the space.
+	// Marks a planned release as released. Its done entries ship in it; its open ones move into another planned release of the hub (`carry_to`) or out of it. With `write_notes`, its notes - the description and the done entries the caller may see, grouped under their type's name, each a mention - are written as a page of the hub's space, which the release then names. Needs WRITE_ITEMS at the hub, and for the notes, the right to write the space. Needs Planning's option *Releases* in use at the hub (`module.option_off`).
 	//
 	// Takes any type of body and a specified content type.
 	//
@@ -44757,7 +44757,7 @@ type ClientInterface interface {
 
 	// PublishRelease Release it
 	//
-	// Marks a planned release as released. Its done entries ship in it; its open ones move into another planned release of the hub (`carry_to`) or out of it. With `write_notes`, its notes - the description and the done entries the caller may see, grouped under their type's name, each a mention - are written as a page of the hub's space, which the release then names. Needs WRITE_ITEMS at the hub, and for the notes, the right to write the space.
+	// Marks a planned release as released. Its done entries ship in it; its open ones move into another planned release of the hub (`carry_to`) or out of it. With `write_notes`, its notes - the description and the done entries the caller may see, grouped under their type's name, each a mention - are written as a page of the hub's space, which the release then names. Needs WRITE_ITEMS at the hub, and for the notes, the right to write the space. Needs Planning's option *Releases* in use at the hub (`module.option_off`).
 	//
 	// Takes a body of the `application/json` content type.
 	//
@@ -59454,7 +59454,7 @@ func (c *Client) ListHubQueues(ctx context.Context, hubId HubId, reqEditors ...R
 
 // ListReleases A hub's releases
 //
-// The hub's releases, the latest day first, at most 200, each with how many of its entries the reader may see are done and open. Needs READ at the hub.
+// The hub's releases, the latest day first, at most 200, each with how many of its entries the reader may see are done and open. Needs READ at the hub and Planning's option *Releases* in use there (`module.option_off`).
 //
 // Corresponds with GET /hubs/{hubId}/releases (the `ListReleases` operationId).
 func (c *Client) ListReleases(ctx context.Context, hubId HubId, params *ListReleasesParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -59471,7 +59471,7 @@ func (c *Client) ListReleases(ctx context.Context, hubId HubId, params *ListRele
 
 // CreateReleaseWithBody Plan a release
 //
-// A name, a description and the day it is meant to go out. It starts PLANNED; entries of the hub's collections join it until it is released. Needs WRITE_ITEMS at the hub; a collection has no releases of its own (`releases.hub_required`).
+// A name, a description and the day it is meant to go out. It starts PLANNED; entries of the hub's collections join it until it is released. Needs WRITE_ITEMS at the hub; a collection has no releases of its own (`releases.hub_required`). Needs Planning's option *Releases* in use at the hub (`module.option_off`).
 //
 // Takes any type of body and a specified content type.
 //
@@ -59490,7 +59490,7 @@ func (c *Client) CreateReleaseWithBody(ctx context.Context, hubId HubId, content
 
 // CreateRelease Plan a release
 //
-// A name, a description and the day it is meant to go out. It starts PLANNED; entries of the hub's collections join it until it is released. Needs WRITE_ITEMS at the hub; a collection has no releases of its own (`releases.hub_required`).
+// A name, a description and the day it is meant to go out. It starts PLANNED; entries of the hub's collections join it until it is released. Needs WRITE_ITEMS at the hub; a collection has no releases of its own (`releases.hub_required`). Needs Planning's option *Releases* in use at the hub (`module.option_off`).
 //
 // Takes a body of the `application/json` content type.
 //
@@ -67781,7 +67781,7 @@ func (c *Client) ResolveReferences(ctx context.Context, body ResolveReferencesJS
 
 // DeleteRelease Delete a planned release
 //
-// Its entries are in no release afterwards and otherwise unchanged. A released one is the hub's record and stays (`releases.released`). Needs WRITE_ITEMS at the hub.
+// Its entries are in no release afterwards and otherwise unchanged. A released one is the hub's record and stays (`releases.released`). Needs WRITE_ITEMS at the hub and Planning's option *Releases* in use there (`module.option_off`).
 //
 // Corresponds with DELETE /releases/{releaseId} (the `DeleteRelease` operationId).
 func (c *Client) DeleteRelease(ctx context.Context, releaseId ReleaseId, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -67798,7 +67798,7 @@ func (c *Client) DeleteRelease(ctx context.Context, releaseId ReleaseId, reqEdit
 
 // ReadRelease A release with its entries
 //
-// Every entry in the release the caller may see - its title, its type's name and whether it is done - and how many are done and open. Needs READ at the hub.
+// Every entry in the release the caller may see - its title, its type's name and whether it is done - and how many are done and open. Needs READ at the hub and Planning's option *Releases* in use there (`module.option_off`).
 //
 // Corresponds with GET /releases/{releaseId} (the `ReadRelease` operationId).
 func (c *Client) ReadRelease(ctx context.Context, releaseId ReleaseId, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -67815,7 +67815,7 @@ func (c *Client) ReadRelease(ctx context.Context, releaseId ReleaseId, reqEditor
 
 // UpdateReleaseWithBody Change a release
 //
-// Its name, description or day; a member left out keeps what stands. A released release does not change (`releases.released`). Needs WRITE_ITEMS at the hub.
+// Its name, description or day; a member left out keeps what stands. A released release does not change (`releases.released`). Needs WRITE_ITEMS at the hub and Planning's option *Releases* in use there (`module.option_off`).
 //
 // Takes any type of body and a specified content type.
 //
@@ -67834,7 +67834,7 @@ func (c *Client) UpdateReleaseWithBody(ctx context.Context, releaseId ReleaseId,
 
 // UpdateRelease Change a release
 //
-// Its name, description or day; a member left out keeps what stands. A released release does not change (`releases.released`). Needs WRITE_ITEMS at the hub.
+// Its name, description or day; a member left out keeps what stands. A released release does not change (`releases.released`). Needs WRITE_ITEMS at the hub and Planning's option *Releases* in use there (`module.option_off`).
 //
 // Takes a body of the `application/json` content type.
 //
@@ -67853,7 +67853,7 @@ func (c *Client) UpdateRelease(ctx context.Context, releaseId ReleaseId, params 
 
 // AddReleaseEntriesWithBody Put entries into a release
 //
-// Entries of the hub's collections, all or none; a release holds at most 200. An entry is in one release at a time (`releases.entry_in_another_release`). Needs WRITE_ITEMS at the hub.
+// Entries of the hub's collections, all or none; a release holds at most 200. An entry is in one release at a time (`releases.entry_in_another_release`). Needs WRITE_ITEMS at the hub and Planning's option *Releases* in use there (`module.option_off`).
 //
 // Takes any type of body and a specified content type.
 //
@@ -67872,7 +67872,7 @@ func (c *Client) AddReleaseEntriesWithBody(ctx context.Context, releaseId Releas
 
 // AddReleaseEntries Put entries into a release
 //
-// Entries of the hub's collections, all or none; a release holds at most 200. An entry is in one release at a time (`releases.entry_in_another_release`). Needs WRITE_ITEMS at the hub.
+// Entries of the hub's collections, all or none; a release holds at most 200. An entry is in one release at a time (`releases.entry_in_another_release`). Needs WRITE_ITEMS at the hub and Planning's option *Releases* in use there (`module.option_off`).
 //
 // Takes a body of the `application/json` content type.
 //
@@ -67891,7 +67891,7 @@ func (c *Client) AddReleaseEntries(ctx context.Context, releaseId ReleaseId, bod
 
 // RemoveReleaseEntriesWithBody Take entries out of a release
 //
-// An entry not in the release is passed over. Needs WRITE_ITEMS at the hub.
+// An entry not in the release is passed over. Needs WRITE_ITEMS at the hub and Planning's option *Releases* in use there (`module.option_off`).
 //
 // Takes any type of body and a specified content type.
 //
@@ -67910,7 +67910,7 @@ func (c *Client) RemoveReleaseEntriesWithBody(ctx context.Context, releaseId Rel
 
 // RemoveReleaseEntries Take entries out of a release
 //
-// An entry not in the release is passed over. Needs WRITE_ITEMS at the hub.
+// An entry not in the release is passed over. Needs WRITE_ITEMS at the hub and Planning's option *Releases* in use there (`module.option_off`).
 //
 // Takes a body of the `application/json` content type.
 //
@@ -67929,7 +67929,7 @@ func (c *Client) RemoveReleaseEntries(ctx context.Context, releaseId ReleaseId, 
 
 // PublishReleaseWithBody Release it
 //
-// Marks a planned release as released. Its done entries ship in it; its open ones move into another planned release of the hub (`carry_to`) or out of it. With `write_notes`, its notes - the description and the done entries the caller may see, grouped under their type's name, each a mention - are written as a page of the hub's space, which the release then names. Needs WRITE_ITEMS at the hub, and for the notes, the right to write the space.
+// Marks a planned release as released. Its done entries ship in it; its open ones move into another planned release of the hub (`carry_to`) or out of it. With `write_notes`, its notes - the description and the done entries the caller may see, grouped under their type's name, each a mention - are written as a page of the hub's space, which the release then names. Needs WRITE_ITEMS at the hub, and for the notes, the right to write the space. Needs Planning's option *Releases* in use at the hub (`module.option_off`).
 //
 // Takes any type of body and a specified content type.
 //
@@ -67948,7 +67948,7 @@ func (c *Client) PublishReleaseWithBody(ctx context.Context, releaseId ReleaseId
 
 // PublishRelease Release it
 //
-// Marks a planned release as released. Its done entries ship in it; its open ones move into another planned release of the hub (`carry_to`) or out of it. With `write_notes`, its notes - the description and the done entries the caller may see, grouped under their type's name, each a mention - are written as a page of the hub's space, which the release then names. Needs WRITE_ITEMS at the hub, and for the notes, the right to write the space.
+// Marks a planned release as released. Its done entries ship in it; its open ones move into another planned release of the hub (`carry_to`) or out of it. With `write_notes`, its notes - the description and the done entries the caller may see, grouped under their type's name, each a mention - are written as a page of the hub's space, which the release then names. Needs WRITE_ITEMS at the hub, and for the notes, the right to write the space. Needs Planning's option *Releases* in use at the hub (`module.option_off`).
 //
 // Takes a body of the `application/json` content type.
 //
@@ -123073,7 +123073,7 @@ type ClientWithResponsesInterface interface {
 
 	// ListReleasesWithResponse A hub's releases
 	//
-	// The hub's releases, the latest day first, at most 200, each with how many of its entries the reader may see are done and open. Needs READ at the hub.
+	// The hub's releases, the latest day first, at most 200, each with how many of its entries the reader may see are done and open. Needs READ at the hub and Planning's option *Releases* in use there (`module.option_off`).
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -123082,7 +123082,7 @@ type ClientWithResponsesInterface interface {
 
 	// CreateReleaseWithBodyWithResponse Plan a release
 	//
-	// A name, a description and the day it is meant to go out. It starts PLANNED; entries of the hub's collections join it until it is released. Needs WRITE_ITEMS at the hub; a collection has no releases of its own (`releases.hub_required`).
+	// A name, a description and the day it is meant to go out. It starts PLANNED; entries of the hub's collections join it until it is released. Needs WRITE_ITEMS at the hub; a collection has no releases of its own (`releases.hub_required`). Needs Planning's option *Releases* in use at the hub (`module.option_off`).
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -123091,7 +123091,7 @@ type ClientWithResponsesInterface interface {
 
 	// CreateReleaseWithResponse Plan a release
 	//
-	// A name, a description and the day it is meant to go out. It starts PLANNED; entries of the hub's collections join it until it is released. Needs WRITE_ITEMS at the hub; a collection has no releases of its own (`releases.hub_required`).
+	// A name, a description and the day it is meant to go out. It starts PLANNED; entries of the hub's collections join it until it is released. Needs WRITE_ITEMS at the hub; a collection has no releases of its own (`releases.hub_required`). Needs Planning's option *Releases* in use at the hub (`module.option_off`).
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -127333,7 +127333,7 @@ type ClientWithResponsesInterface interface {
 
 	// DeleteReleaseWithResponse Delete a planned release
 	//
-	// Its entries are in no release afterwards and otherwise unchanged. A released one is the hub's record and stays (`releases.released`). Needs WRITE_ITEMS at the hub.
+	// Its entries are in no release afterwards and otherwise unchanged. A released one is the hub's record and stays (`releases.released`). Needs WRITE_ITEMS at the hub and Planning's option *Releases* in use there (`module.option_off`).
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -127342,7 +127342,7 @@ type ClientWithResponsesInterface interface {
 
 	// ReadReleaseWithResponse A release with its entries
 	//
-	// Every entry in the release the caller may see - its title, its type's name and whether it is done - and how many are done and open. Needs READ at the hub.
+	// Every entry in the release the caller may see - its title, its type's name and whether it is done - and how many are done and open. Needs READ at the hub and Planning's option *Releases* in use there (`module.option_off`).
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -127351,7 +127351,7 @@ type ClientWithResponsesInterface interface {
 
 	// UpdateReleaseWithBodyWithResponse Change a release
 	//
-	// Its name, description or day; a member left out keeps what stands. A released release does not change (`releases.released`). Needs WRITE_ITEMS at the hub.
+	// Its name, description or day; a member left out keeps what stands. A released release does not change (`releases.released`). Needs WRITE_ITEMS at the hub and Planning's option *Releases* in use there (`module.option_off`).
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -127360,7 +127360,7 @@ type ClientWithResponsesInterface interface {
 
 	// UpdateReleaseWithResponse Change a release
 	//
-	// Its name, description or day; a member left out keeps what stands. A released release does not change (`releases.released`). Needs WRITE_ITEMS at the hub.
+	// Its name, description or day; a member left out keeps what stands. A released release does not change (`releases.released`). Needs WRITE_ITEMS at the hub and Planning's option *Releases* in use there (`module.option_off`).
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -127369,7 +127369,7 @@ type ClientWithResponsesInterface interface {
 
 	// AddReleaseEntriesWithBodyWithResponse Put entries into a release
 	//
-	// Entries of the hub's collections, all or none; a release holds at most 200. An entry is in one release at a time (`releases.entry_in_another_release`). Needs WRITE_ITEMS at the hub.
+	// Entries of the hub's collections, all or none; a release holds at most 200. An entry is in one release at a time (`releases.entry_in_another_release`). Needs WRITE_ITEMS at the hub and Planning's option *Releases* in use there (`module.option_off`).
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -127378,7 +127378,7 @@ type ClientWithResponsesInterface interface {
 
 	// AddReleaseEntriesWithResponse Put entries into a release
 	//
-	// Entries of the hub's collections, all or none; a release holds at most 200. An entry is in one release at a time (`releases.entry_in_another_release`). Needs WRITE_ITEMS at the hub.
+	// Entries of the hub's collections, all or none; a release holds at most 200. An entry is in one release at a time (`releases.entry_in_another_release`). Needs WRITE_ITEMS at the hub and Planning's option *Releases* in use there (`module.option_off`).
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -127387,7 +127387,7 @@ type ClientWithResponsesInterface interface {
 
 	// RemoveReleaseEntriesWithBodyWithResponse Take entries out of a release
 	//
-	// An entry not in the release is passed over. Needs WRITE_ITEMS at the hub.
+	// An entry not in the release is passed over. Needs WRITE_ITEMS at the hub and Planning's option *Releases* in use there (`module.option_off`).
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -127396,7 +127396,7 @@ type ClientWithResponsesInterface interface {
 
 	// RemoveReleaseEntriesWithResponse Take entries out of a release
 	//
-	// An entry not in the release is passed over. Needs WRITE_ITEMS at the hub.
+	// An entry not in the release is passed over. Needs WRITE_ITEMS at the hub and Planning's option *Releases* in use there (`module.option_off`).
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -127405,7 +127405,7 @@ type ClientWithResponsesInterface interface {
 
 	// PublishReleaseWithBodyWithResponse Release it
 	//
-	// Marks a planned release as released. Its done entries ship in it; its open ones move into another planned release of the hub (`carry_to`) or out of it. With `write_notes`, its notes - the description and the done entries the caller may see, grouped under their type's name, each a mention - are written as a page of the hub's space, which the release then names. Needs WRITE_ITEMS at the hub, and for the notes, the right to write the space.
+	// Marks a planned release as released. Its done entries ship in it; its open ones move into another planned release of the hub (`carry_to`) or out of it. With `write_notes`, its notes - the description and the done entries the caller may see, grouped under their type's name, each a mention - are written as a page of the hub's space, which the release then names. Needs WRITE_ITEMS at the hub, and for the notes, the right to write the space. Needs Planning's option *Releases* in use at the hub (`module.option_off`).
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -127414,7 +127414,7 @@ type ClientWithResponsesInterface interface {
 
 	// PublishReleaseWithResponse Release it
 	//
-	// Marks a planned release as released. Its done entries ship in it; its open ones move into another planned release of the hub (`carry_to`) or out of it. With `write_notes`, its notes - the description and the done entries the caller may see, grouped under their type's name, each a mention - are written as a page of the hub's space, which the release then names. Needs WRITE_ITEMS at the hub, and for the notes, the right to write the space.
+	// Marks a planned release as released. Its done entries ship in it; its open ones move into another planned release of the hub (`carry_to`) or out of it. With `write_notes`, its notes - the description and the done entries the caller may see, grouped under their type's name, each a mention - are written as a page of the hub's space, which the release then names. Needs WRITE_ITEMS at the hub, and for the notes, the right to write the space. Needs Planning's option *Releases* in use at the hub (`module.option_off`).
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -185365,7 +185365,7 @@ func (c *ClientWithResponses) ListHubQueuesWithResponse(ctx context.Context, hub
 
 // ListReleasesWithResponse A hub's releases
 //
-// The hub's releases, the latest day first, at most 200, each with how many of its entries the reader may see are done and open. Needs READ at the hub.
+// The hub's releases, the latest day first, at most 200, each with how many of its entries the reader may see are done and open. Needs READ at the hub and Planning's option *Releases* in use there (`module.option_off`).
 //
 // Returns a wrapper object for the known response body format(s).
 //
@@ -185380,7 +185380,7 @@ func (c *ClientWithResponses) ListReleasesWithResponse(ctx context.Context, hubI
 
 // CreateReleaseWithBodyWithResponse Plan a release
 //
-// A name, a description and the day it is meant to go out. It starts PLANNED; entries of the hub's collections join it until it is released. Needs WRITE_ITEMS at the hub; a collection has no releases of its own (`releases.hub_required`).
+// A name, a description and the day it is meant to go out. It starts PLANNED; entries of the hub's collections join it until it is released. Needs WRITE_ITEMS at the hub; a collection has no releases of its own (`releases.hub_required`). Needs Planning's option *Releases* in use at the hub (`module.option_off`).
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
@@ -185395,7 +185395,7 @@ func (c *ClientWithResponses) CreateReleaseWithBodyWithResponse(ctx context.Cont
 
 // CreateReleaseWithResponse Plan a release
 //
-// A name, a description and the day it is meant to go out. It starts PLANNED; entries of the hub's collections join it until it is released. Needs WRITE_ITEMS at the hub; a collection has no releases of its own (`releases.hub_required`).
+// A name, a description and the day it is meant to go out. It starts PLANNED; entries of the hub's collections join it until it is released. Needs WRITE_ITEMS at the hub; a collection has no releases of its own (`releases.hub_required`). Needs Planning's option *Releases* in use at the hub (`module.option_off`).
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //
@@ -192313,7 +192313,7 @@ func (c *ClientWithResponses) ResolveReferencesWithResponse(ctx context.Context,
 
 // DeleteReleaseWithResponse Delete a planned release
 //
-// Its entries are in no release afterwards and otherwise unchanged. A released one is the hub's record and stays (`releases.released`). Needs WRITE_ITEMS at the hub.
+// Its entries are in no release afterwards and otherwise unchanged. A released one is the hub's record and stays (`releases.released`). Needs WRITE_ITEMS at the hub and Planning's option *Releases* in use there (`module.option_off`).
 //
 // Returns a wrapper object for the known response body format(s).
 //
@@ -192328,7 +192328,7 @@ func (c *ClientWithResponses) DeleteReleaseWithResponse(ctx context.Context, rel
 
 // ReadReleaseWithResponse A release with its entries
 //
-// Every entry in the release the caller may see - its title, its type's name and whether it is done - and how many are done and open. Needs READ at the hub.
+// Every entry in the release the caller may see - its title, its type's name and whether it is done - and how many are done and open. Needs READ at the hub and Planning's option *Releases* in use there (`module.option_off`).
 //
 // Returns a wrapper object for the known response body format(s).
 //
@@ -192343,7 +192343,7 @@ func (c *ClientWithResponses) ReadReleaseWithResponse(ctx context.Context, relea
 
 // UpdateReleaseWithBodyWithResponse Change a release
 //
-// Its name, description or day; a member left out keeps what stands. A released release does not change (`releases.released`). Needs WRITE_ITEMS at the hub.
+// Its name, description or day; a member left out keeps what stands. A released release does not change (`releases.released`). Needs WRITE_ITEMS at the hub and Planning's option *Releases* in use there (`module.option_off`).
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
@@ -192358,7 +192358,7 @@ func (c *ClientWithResponses) UpdateReleaseWithBodyWithResponse(ctx context.Cont
 
 // UpdateReleaseWithResponse Change a release
 //
-// Its name, description or day; a member left out keeps what stands. A released release does not change (`releases.released`). Needs WRITE_ITEMS at the hub.
+// Its name, description or day; a member left out keeps what stands. A released release does not change (`releases.released`). Needs WRITE_ITEMS at the hub and Planning's option *Releases* in use there (`module.option_off`).
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //
@@ -192373,7 +192373,7 @@ func (c *ClientWithResponses) UpdateReleaseWithResponse(ctx context.Context, rel
 
 // AddReleaseEntriesWithBodyWithResponse Put entries into a release
 //
-// Entries of the hub's collections, all or none; a release holds at most 200. An entry is in one release at a time (`releases.entry_in_another_release`). Needs WRITE_ITEMS at the hub.
+// Entries of the hub's collections, all or none; a release holds at most 200. An entry is in one release at a time (`releases.entry_in_another_release`). Needs WRITE_ITEMS at the hub and Planning's option *Releases* in use there (`module.option_off`).
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
@@ -192388,7 +192388,7 @@ func (c *ClientWithResponses) AddReleaseEntriesWithBodyWithResponse(ctx context.
 
 // AddReleaseEntriesWithResponse Put entries into a release
 //
-// Entries of the hub's collections, all or none; a release holds at most 200. An entry is in one release at a time (`releases.entry_in_another_release`). Needs WRITE_ITEMS at the hub.
+// Entries of the hub's collections, all or none; a release holds at most 200. An entry is in one release at a time (`releases.entry_in_another_release`). Needs WRITE_ITEMS at the hub and Planning's option *Releases* in use there (`module.option_off`).
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //
@@ -192403,7 +192403,7 @@ func (c *ClientWithResponses) AddReleaseEntriesWithResponse(ctx context.Context,
 
 // RemoveReleaseEntriesWithBodyWithResponse Take entries out of a release
 //
-// An entry not in the release is passed over. Needs WRITE_ITEMS at the hub.
+// An entry not in the release is passed over. Needs WRITE_ITEMS at the hub and Planning's option *Releases* in use there (`module.option_off`).
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
@@ -192418,7 +192418,7 @@ func (c *ClientWithResponses) RemoveReleaseEntriesWithBodyWithResponse(ctx conte
 
 // RemoveReleaseEntriesWithResponse Take entries out of a release
 //
-// An entry not in the release is passed over. Needs WRITE_ITEMS at the hub.
+// An entry not in the release is passed over. Needs WRITE_ITEMS at the hub and Planning's option *Releases* in use there (`module.option_off`).
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //
@@ -192433,7 +192433,7 @@ func (c *ClientWithResponses) RemoveReleaseEntriesWithResponse(ctx context.Conte
 
 // PublishReleaseWithBodyWithResponse Release it
 //
-// Marks a planned release as released. Its done entries ship in it; its open ones move into another planned release of the hub (`carry_to`) or out of it. With `write_notes`, its notes - the description and the done entries the caller may see, grouped under their type's name, each a mention - are written as a page of the hub's space, which the release then names. Needs WRITE_ITEMS at the hub, and for the notes, the right to write the space.
+// Marks a planned release as released. Its done entries ship in it; its open ones move into another planned release of the hub (`carry_to`) or out of it. With `write_notes`, its notes - the description and the done entries the caller may see, grouped under their type's name, each a mention - are written as a page of the hub's space, which the release then names. Needs WRITE_ITEMS at the hub, and for the notes, the right to write the space. Needs Planning's option *Releases* in use at the hub (`module.option_off`).
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
@@ -192448,7 +192448,7 @@ func (c *ClientWithResponses) PublishReleaseWithBodyWithResponse(ctx context.Con
 
 // PublishReleaseWithResponse Release it
 //
-// Marks a planned release as released. Its done entries ship in it; its open ones move into another planned release of the hub (`carry_to`) or out of it. With `write_notes`, its notes - the description and the done entries the caller may see, grouped under their type's name, each a mention - are written as a page of the hub's space, which the release then names. Needs WRITE_ITEMS at the hub, and for the notes, the right to write the space.
+// Marks a planned release as released. Its done entries ship in it; its open ones move into another planned release of the hub (`carry_to`) or out of it. With `write_notes`, its notes - the description and the done entries the caller may see, grouped under their type's name, each a mention - are written as a page of the hub's space, which the release then names. Needs WRITE_ITEMS at the hub, and for the notes, the right to write the space. Needs Planning's option *Releases* in use at the hub (`module.option_off`).
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //

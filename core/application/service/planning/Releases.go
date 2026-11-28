@@ -15,6 +15,7 @@ import (
 	appshared "github.com/Jersyfi/hubtask/core/application/shared"
 	"github.com/Jersyfi/hubtask/core/application/usecase"
 	"github.com/Jersyfi/hubtask/core/domain/model/identity"
+	"github.com/Jersyfi/hubtask/core/domain/model/module"
 	domain "github.com/Jersyfi/hubtask/core/domain/model/planning"
 	"github.com/Jersyfi/hubtask/core/domain/model/shared"
 	"github.com/Jersyfi/hubtask/core/domain/model/work"
@@ -200,6 +201,7 @@ func releaseFieldInputs(required bool) []usecase.Field {
 func (h CreateRelease) Descriptor() usecase.Descriptor {
 	return descriptor(usecase.Descriptor{
 		Name: CreateReleaseName, Permission: service.PermissionWriteItems,
+		Option: module.Releases,
 		Summary: "Plans a release of a hub: a name, a description and the day it is meant to go out. It starts " +
 			"PLANNED; entries of the hub's collections join it until it is released.",
 		SideEffects: "Writes the release and an audit entry.",
@@ -287,6 +289,7 @@ func (h UpdateRelease) Execute(ctx context.Context, actor appshared.ActorContext
 func (h UpdateRelease) Descriptor() usecase.Descriptor {
 	return descriptor(usecase.Descriptor{
 		Name: UpdateReleaseName, Permission: service.PermissionWriteItems,
+		Option:      module.Releases,
 		Summary:     "Changes a planned release's name, description or day; a released one is history (releases.released).",
 		SideEffects: "Writes the release and an audit entry.",
 		TokenScope:  itemsWrite,
@@ -383,6 +386,7 @@ func (h ListReleases) Execute(ctx context.Context, actor appshared.ActorContext,
 func (h ListReleases) Descriptor() usecase.Descriptor {
 	return descriptor(usecase.Descriptor{
 		Name: ListReleasesName, Permission: service.PermissionRead,
+		Option: module.Releases,
 		Summary: "Lists a hub's releases, the latest day first, at most 200: their day, state, the page their notes " +
 			"went to and how many of their entries the reader may see are done and open.",
 		SideEffects: "None. Reads only.",
@@ -512,6 +516,7 @@ func (v ReleaseView) Output() usecase.Output {
 func (h ReadRelease) Descriptor() usecase.Descriptor {
 	return descriptor(usecase.Descriptor{
 		Name: ReadReleaseName, Permission: service.PermissionRead,
+		Option: module.Releases,
 		Summary: "Reads a release with the entries in it the reader may see - each with its title, its type's " +
 			"name, its key, its status as its workflow names it and whether it is done - and how many are done and open.",
 		SideEffects: "None. Reads only.",
@@ -574,6 +579,7 @@ func (h DeleteRelease) Execute(ctx context.Context, actor appshared.ActorContext
 func (h DeleteRelease) Descriptor() usecase.Descriptor {
 	return descriptor(usecase.Descriptor{
 		Name: DeleteReleaseName, Permission: service.PermissionWriteItems,
+		Option: module.Releases,
 		Summary: "Deletes a planned release; its entries are in no release afterwards and are otherwise " +
 			"unchanged. A released one is the hub's record and is not deleted (releases.released).",
 		SideEffects: "Deletes the release with its memberships and writes an audit entry.",
@@ -745,6 +751,7 @@ func releaseEntriesHandler(execute func(context.Context, appshared.ActorContext,
 func (h AddReleaseEntries) Descriptor() usecase.Descriptor {
 	return descriptor(usecase.Descriptor{
 		Name: AddReleaseEntriesName, Permission: service.PermissionWriteItems,
+		Option: module.Releases,
 		Summary: "Puts entries of the hub's collections into a planned release, all or none; a release holds at " +
 			"most 200. An entry is in one release at a time (releases.entry_in_another_release).",
 		SideEffects: "Writes the memberships and an audit entry.",
@@ -799,6 +806,7 @@ func (h RemoveReleaseEntries) Execute(ctx context.Context, actor appshared.Actor
 func (h RemoveReleaseEntries) Descriptor() usecase.Descriptor {
 	return descriptor(usecase.Descriptor{
 		Name: RemoveReleaseEntriesName, Permission: service.PermissionWriteItems,
+		Option:      module.Releases,
 		Summary:     "Takes entries out of a planned release; an entry not in it is passed over.",
 		SideEffects: "Removes the memberships and writes an audit entry.",
 		TokenScope:  itemsWrite,
@@ -988,6 +996,7 @@ func (h PublishRelease) writeNotes(
 func (h PublishRelease) Descriptor() usecase.Descriptor {
 	return descriptor(usecase.Descriptor{
 		Name: PublishReleaseName, Permission: service.PermissionWriteItems,
+		Option: module.Releases,
 		Summary: "Marks a planned release as released. Its done entries ship in it; its open ones move into another " +
 			"planned release of the hub (carry_to) that can hold them (releases.too_many_entries) or out of it. With write_notes, its notes - the description and " +
 			"the done entries the caller may see, under their type's name - are written as a page of the hub's " +

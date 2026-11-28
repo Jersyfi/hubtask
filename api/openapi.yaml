@@ -461,7 +461,10 @@ paths:
       x-hubtask-rest: generated
       x-hubtask-cli: "release ls"
       summary: A hub's releases
-      description: The hub's releases, the latest day first, at most 200, each with how many of its entries the reader may see are done and open. Needs READ at the hub.
+      description: >
+        The hub's releases, the latest day first, at most 200, each with how many of its entries the
+        reader may see are done and open. Needs READ at the hub and Planning's option *Releases* in
+        use there (`module.option_off`).
       parameters:
         - { name: state, in: query, schema: { type: string, enum: [PLANNED, RELEASED] }, description: "Only releases in this state." }
       responses:
@@ -481,7 +484,8 @@ paths:
       description: >
         A name, a description and the day it is meant to go out. It starts PLANNED; entries of the
         hub's collections join it until it is released. Needs WRITE_ITEMS at the hub; a collection
-        has no releases of its own (`releases.hub_required`).
+        has no releases of its own (`releases.hub_required`). Needs Planning's option *Releases* in
+        use at the hub (`module.option_off`).
       requestBody:
         required: true
         content:
@@ -512,7 +516,8 @@ paths:
       summary: A release with its entries
       description: >
         Every entry in the release the caller may see - its title, its type's name and whether it
-        is done - and how many are done and open. Needs READ at the hub.
+        is done - and how many are done and open. Needs READ at the hub and Planning's option
+        *Releases* in use there (`module.option_off`).
       responses:
         "200":
           description: The release
@@ -529,7 +534,8 @@ paths:
       summary: Change a release
       description: >
         Its name, description or day; a member left out keeps what stands. A released release does
-        not change (`releases.released`). Needs WRITE_ITEMS at the hub.
+        not change (`releases.released`). Needs WRITE_ITEMS at the hub and Planning's option
+        *Releases* in use there (`module.option_off`).
       parameters:
         - $ref: "#/components/parameters/IfMatch"
       requestBody:
@@ -558,7 +564,8 @@ paths:
       summary: Delete a planned release
       description: >
         Its entries are in no release afterwards and otherwise unchanged. A released one is the
-        hub's record and stays (`releases.released`). Needs WRITE_ITEMS at the hub.
+        hub's record and stays (`releases.released`). Needs WRITE_ITEMS at the hub and Planning's
+        option *Releases* in use there (`module.option_off`).
       responses:
         "204":
           description: Deleted
@@ -579,6 +586,7 @@ paths:
         - the description and the done entries the caller may see, grouped under their type's
         name, each a mention - are written as a page of the hub's space, which the release then
         names. Needs WRITE_ITEMS at the hub, and for the notes, the right to write the space.
+        Needs Planning's option *Releases* in use at the hub (`module.option_off`).
       requestBody:
         content:
           application/json:
@@ -607,7 +615,8 @@ paths:
       summary: Put entries into a release
       description: >
         Entries of the hub's collections, all or none; a release holds at most 200. An entry is in
-        one release at a time (`releases.entry_in_another_release`). Needs WRITE_ITEMS at the hub.
+        one release at a time (`releases.entry_in_another_release`). Needs WRITE_ITEMS at the hub
+        and Planning's option *Releases* in use there (`module.option_off`).
       requestBody:
         required: true
         content:
@@ -634,7 +643,9 @@ paths:
       x-hubtask-rest: generated
       x-hubtask-cli: "release remove"
       summary: Take entries out of a release
-      description: An entry not in the release is passed over. Needs WRITE_ITEMS at the hub.
+      description: >
+        An entry not in the release is passed over. Needs WRITE_ITEMS at the hub and Planning's
+        option *Releases* in use there (`module.option_off`).
       requestBody:
         required: true
         content:

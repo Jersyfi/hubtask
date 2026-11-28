@@ -219,6 +219,10 @@ var optionRows = map[module.OptionRef][]string{
 		"SetEntryTypeForm", "SetItemEntryType",
 	},
 	module.OwnLevels: {"CreateLevel", "DeleteLevel"},
+	module.Releases: {
+		"ListReleases", "ReadRelease", "CreateRelease", "UpdateRelease", "DeleteRelease", "PublishRelease",
+		"AddReleaseEntries", "RemoveReleaseEntries",
+	},
 }
 
 // Every option gates the operations its row names and no other, through the one gate every door

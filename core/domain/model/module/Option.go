@@ -62,10 +62,14 @@ var OwnLevels = OptionRef{Module: Workflows, Option: "own_levels"}
 // it every new entry takes its level's system type.
 var TypesForms = OptionRef{Module: Workflows, Option: "types_forms"}
 
+// Releases lets a hub plan releases and gather its entries into them (UC-PLN-08).
+var Releases = OptionRef{Module: Planning, Option: "releases"}
+
 // options is the catalogue of options, per module in Keys' order.
 var options = []Option{
 	{Module: Workflows, Key: TypesForms.Option, Standard: true},
 	{Module: Workflows, Key: OwnLevels.Option},
+	{Module: Planning, Key: Releases.Option},
 }
 
 // Options is every option of the catalogue.

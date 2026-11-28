@@ -227,6 +227,10 @@ one workspace, by person and place.
 | `module.workflows.own_levels` | PLAN | `admin:instance` | the installation's operators |
 | `module.workflows.own_levels` | WORKSPACE | `STRUCTURE` | OWNER, ADMIN |
 | `module.workflows.own_levels` | HUB | `STRUCTURE` | OWNER, ADMIN |
+| `module.planning.releases` | INSTANCE | `admin:instance` | the installation's operators |
+| `module.planning.releases` | PLAN | `admin:instance` | the installation's operators |
+| `module.planning.releases` | WORKSPACE | `STRUCTURE` | OWNER, ADMIN |
+| `module.planning.releases` | HUB | `STRUCTURE` | OWNER, ADMIN |
 | `config.agent_apply` | INSTANCE | `admin:instance` | the installation's operators |
 | `config.agent_apply` | PLAN | `admin:instance` | the installation's operators |
 | `config.agent_apply` | WORKSPACE | `STRUCTURE` | OWNER, ADMIN |

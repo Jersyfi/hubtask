@@ -64,7 +64,7 @@ func TestTheOptionsOfAProductAreListedAtThePlace(t *testing.T) {
 	if optionRow(t, rows, module.OwnLevels).InUse {
 		t.Error("a hub that stores nothing uses an option outside the standard set")
 	}
-	if rows, err = read.Execute(ctx, actor(), module.Planning, "", ""); err != nil || len(rows) != 0 {
+	if rows, err = read.Execute(ctx, actor(), module.Posts, "", ""); err != nil || len(rows) != 0 {
 		t.Errorf("a product without options answers %v, %v", rows, err)
 	}
 	if output := settingservice.OptionsOutput([]settingservice.OptionRow{row})["data"].([]usecase.Output); len(output) != 1 ||
@@ -276,9 +276,9 @@ func TestAModulesReadListsItsOptions(t *testing.T) {
 				own[module.OwnLevels.Option]["source"] != string(domain.LevelHub) {
 				t.Errorf("Workflows' options at the hub read %v", options)
 			}
-		case string(module.Planning):
+		case string(module.Posts):
 			if len(options) != 0 {
-				t.Errorf("Planning lists options %v", options)
+				t.Errorf("Posts lists options %v", options)
 			}
 		}
 	}
