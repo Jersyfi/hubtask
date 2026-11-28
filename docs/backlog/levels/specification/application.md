@@ -249,7 +249,7 @@ collection may leave out.
 | **Posts** (`POSTS`) | the product whole; discussion and confirmation per post (`SetPostSettings`, `knowledge/Posts.go:269, 355, 588`) | — | — | — | — | nothing but the base's notes | the sixteen post operations |
 | **Whiteboards** (`WHITEBOARD`) | boards, templates, history, export, files, backlinks; the live canvas | Comments | `module.whiteboard.comments` | ● | no | — | `Add/List/Change/DeleteWhiteboardComment` |
 | | | Sessions — votes and a timer | `module.whiteboard.sessions` | ○ | no | — | the facilitation of a live board (§3.7) |
-| **Service desk** (`SERVICE_DESK`) | portal and catalogue (the department directory inside it, SVC-14); queues | Promises | `module.service_desk.promises` | ● | no | — | `ListSLAPolicies`, `DefineSLAPolicy`, `DeleteSLAPolicy`, `CopySLAPolicyHere`, `ReadEntrySLA`, `ReportSLA`, `ReadMyDeadlinesKept` |
+| **Service desk** (`SERVICE_DESK`) | portal and catalogue (the department directory inside it, SVC-14); queues | Promises | `module.service_desk.promises` | ● | no | — | `ListSlaPolicies`, `DefineSlaPolicy`, `DeleteSlaPolicy`, `CopySlaPolicyHere`, `ReadEntrySla`, `ReportSla`, `ReadMyDeadlinesKept` |
 | | | Reply templates | `module.service_desk.reply_templates` | ● | no | — | `List/Define/Delete/RenderReplyTemplate` |
 | | | Satisfaction | `module.service_desk.satisfaction` | ● | no | — | `RateMyRequest` |
 | | | Public forms | `servicedesk.public_forms` (flag) | ○ | no | — | `Read/SetPublicFormsPolicy`, `Create/Read/DeletePublicForm` |

@@ -68,22 +68,24 @@ Never two full verification runs at once; nothing runs beside `make gate-selftes
 | S13 Coherence pass | open | | |
 | S14 Presentation | open | | |
 
-**Next step (S3):** P4 of the [S3 record](#s3-server-products-and-options), its next row:
-Planning's *Releases* (`module.planning.releases`, ○, chosen per hub, no need): the eight release
-operations (`ListReleases`, `ReadRelease`, `CreateRelease`, `UpdateRelease`, `DeleteRelease`,
-`PublishRelease`, `AddReleaseEntries`, `RemoveReleaseEntries`) carry `Option`, in one commit with
-its row in `optionRows` (`ModuleGate_test.go`), its name `app.products.planning.releases` in both
-locales, the contract's descriptions and, since releases are objects, its statement in
-`CountOptionReach` with a cross-tenant test - as *Types and forms* did in `0c4720816` and
-`1b8c5623a`. Then the other rows chosen per hub and not moved by P5; an option marked *collection* (Estimates, Sprints, Approvals) joins without its mark until P8
-(choice 195), and the gate's rule for such an option on an operation above a collection waits for
-the owner (choice 196). A flag option's own definition comes with the first flag row (choice 184),
-the flag's key added to the gate's read (choice 178). The object map gains `timesheet_id` and
-`view_id` with the rows that need them (premise 56). The table test of the whole catalogue and
-0460's list held to it land with the last row (choice 172). `ModuleState.bundle` goes with P7.
-Open for the owner from S2: choice 170 (SLO-2 end to end for the ancestor grouping, and the
-proposed index), with the choices the S2 record names for the owner or the reviewer; from S3,
-choice 196.
+**Next step (S3):** P4 of the [S3 record](#s3-server-products-and-options), first the service
+desk's *Promises* statement in `CountOptionReach` (the SLA policies of the workspace's own or the
+hub's, and the entries outside the trash with an SLA goal armed, with a cross-tenant test in
+`option_reach_test.go`), then its next row: the desk's *Reply templates*
+(`module.service_desk.reply_templates`, ●, chosen per hub):
+`List/Define/Delete/RenderReplyTemplate` carry `Option`, its row in `optionRows`, its name `app.products.service_desk.reply_templates` in
+both locales, the contract's descriptions, and its reach statement - as *Releases* did in
+`2ef2ca15b` and `bb4a972d0`. Then *Satisfaction*, *Public forms* (the first flag row: its flag's
+own definition, choice 184, and the flag's key added to the gate's read, choice 178),
+*Requester organisations* (with `ListMyRequests.scope=ORGANISATION` as a field), Assets, Time,
+Goals. The Wiki's options and Approvals move with P5 and are not rows of P4; an option marked
+*collection* (Estimates, Sprints, Approvals) joins without its mark until P8 (choice 195), and the
+gate's rule for such an option on an operation above a collection waits for the owner (choice
+196). The object map gains `timesheet_id` and `view_id` with the rows that need them (premise 56).
+The table test of the whole catalogue and 0460's list held to it land with the last row (choice
+172). `ModuleState.bundle` goes with P7. Open for the owner from S2: choice 170 (SLO-2 end to end
+for the ancestor grouping, and the proposed index), with the choices the S2 record names for the
+owner or the reviewer; from S3, choice 196.
 
 ## Stage records
 
@@ -755,7 +757,9 @@ gate-integration` (423.5 s) and `make gate-data` green on `5da720923`.
 
 **Commits:** `3fff01d6a`, `f2c83e96c`, `fbb654ea8`, `3b43fb44f`, `b3860e3a5`, `07366834c`,
 `372e8a1aa`, `0b2ae985f`, `50bfe1cee`, `7a3c8551e`, `082082775`, `c5221ffae`, `0c4720816`,
-`1b8c5623a`; the notes commits `75ca0fed0`, `a6f3d16be`, `61f6eb0de`, `f337cc5e1`, `f684a843d` and
+`1b8c5623a`, `2ef2ca15b`, `bb4a972d0`, `a9fd35772`, `7efb3a044`, `c7e2df7f9`, `dd9592e7a`,
+`4315eef3c`, `cb8b8ef9b`, `c6fc9ebb8`, `c0a22500f`, `23707f923`; the notes commits `75ca0fed0`,
+`a6f3d16be`, `61f6eb0de`, `f337cc5e1`, `f684a843d` and
 this record's
 
 **The cut** (inside out, as S2's; each package runs `make check`, and `make generate` with an empty
@@ -845,12 +849,22 @@ operations through the gate, `createWorkItem.entry_type` in the use case (`requi
 operations of its row) and `CountTypesFormsReach` (`option_reach_test.go` with its cross-tenant
 test).
 
+P4's next rows (choices 201-208, premises 66-68), each with its operations through the gate, the
+contract's descriptions, its name in both locales and its row in `optionRows`: *Releases* (the
+eight release operations; `CountReleasesReach`), *Baselines and tolerances* (the eight baseline
+and tolerance operations, `baseline_id` in the object map; `CountBaselinesReach`), *Estimates*
+(`SetEntryEstimate`, `ClearEntryEstimate`, and `readEstimatesVsActuals.plan_id` as a field;
+`CountEstimatesReach`), *Sprints* (the twelve sprint operations, needing Estimates;
+`CountSprintsReach`), Whiteboards' *Comments* (the four board comment operations;
+`CountWhiteboardCommentsReach`) and the desk's *Promises* (the seven SLA operations, no reach
+statement yet). Each reach statement has its cross-tenant test in `option_reach_test.go`.
+
 **Not done:** P2's catalogue rows of application §3.1 (with P4, choice 172), Posts' need (P5,
 choice 177); of P3 `ModuleState.bundle` (P7), `collection_options_test.go` and the *collection*
 marks (with P8's section, choice 195), the preview's hubs and collections reached (S9, choice 190)
 and each option's own statement in `CountOptionReach` (with its row, P4); the plans of
 `CountHubsUsingModules`, `CountOwnLevelReach` and `CountTypesFormsReach` read as `hubtask_app`
-(P10); of P4 every row after *Types and forms*; P5-P11.
+(P10); of P4 *Promises*' statement in `CountOptionReach` and every row after it; P5-P11.
 
 **Measured:** nothing yet.
 
@@ -873,6 +887,12 @@ After P4's *Types and forms*: `make check` green on the exact tree of each of `0
 `1b8c5623a`; `make gate-integration` green on `1b8c5623a` (`test/integration` 430.0 s). Not run:
 `make verify`, `make gate-data`, `make api-client` on `1b8c5623a` (no contract change), the client
 and e2e suites beyond `make check`.
+After P4's next rows: `make check` green on the exact tree of each of `2ef2ca15b`, `bb4a972d0`,
+`a9fd35772`, `7efb3a044`, `c7e2df7f9`, `dd9592e7a`, `4315eef3c`, `cb8b8ef9b`, `c6fc9ebb8`,
+`c0a22500f` and `23707f923`; `make generate` and `make api-client` leave `git status --short`
+empty on each row's commit, `make generate` on each reach commit; each new `CountOptionReach` test
+green alone on its commit; `make gate-integration` green on `23707f923` (`test/integration`
+433.5 s). Not run: `make verify`, `make gate-data`, the client and e2e suites beyond `make check`.
 
 ## Premises
 
@@ -1126,6 +1146,16 @@ Premises of the concept or specification the code proved false, and how the buil
     only `parent_id`, its collection then the parent's, and the gate does not locate `parent_id`
     (it names a page in `createPage`), so the gate would judge such a create at the workspace; and
     the gate has no way to spare a system type's key. The use case asks it instead (choice 197).
+66. *`ReadEstimatesVsActuals (Time)` gated by Estimates* (application §3.1): the operation's
+    `Module` is `TIME`, and the registry refuses a descriptor whose `Option` belongs to another
+    module (`Registry.go`, `TestTheRegistryRefusesAnOptionOfAnotherModule`). So it carries the
+    option on its input `plan_id` (choice 203).
+67. *`CompareBaseline` and `DeleteBaseline`* were `JudgedAtWorkspace`, since the gate did not
+    locate a baseline: under a per-hub option a hub that left baselines out could still compare and
+    delete one. The object map gains `baseline_id`, resolved to its plan (choice 202).
+68. *The SLA operations' names* in application §3.1 (`ListSLAPolicies` ... `ReportSLA`): the
+    catalogue spells them `ListSlaPolicies`, `DefineSlaPolicy`, `DeleteSlaPolicy`,
+    `CopySlaPolicyHere`, `ReadEntrySla`, `ReportSla`. Corrected in `application.md`.
 
 **Stage S0:**
 
@@ -2264,6 +2294,34 @@ Premises of the concept or specification the code proved false, and how the buil
      workspace's own or the hub's in the hub's collections, `types` and `entries`; the entries by
      `wi_entry_type_idx` over the plain column, so no COALESCE and no function stands in the
      condition.
+201. *Planning's four options are off until added*: a hub with Planning on that stores nothing
+     leaves Releases, Baselines, Estimates and Sprints out (§3.2 step 5); 0460 keeps every place
+     that had Planning before. The e2e walks answer from a stub, so no walk changes. The unit tests
+     that took Planning for a product without options take Posts and Insight.
+202. *`baseline_id` in the object map* (premise 67): resolved to the baseline's plan, a hub or a
+     collection, so comparing and deleting a baseline is judged where it was taken; the module's
+     own judgement of the two moves there as well.
+203. *Estimates on `readEstimatesVsActuals.plan_id`* (premise 66): a `usecase.Field.Option`, so
+     the read needs Planning on and Estimates in use at the plan (`module.off` or
+     `module.option_off` at `/plan_id`). Before, a hub with Time and without Planning could read
+     its actuals against estimates only Planning writes. `optionRows` holds such a field as
+     `Operation.field`, invoked with the field present.
+204. *What each reach statement counts*: Releases `releases` and the `entries` outside the trash
+     in them; Baselines `baselines` of the hub's plan and its collections' (a tolerance is a
+     setting, kept, not counted); Estimates `estimates` of entries outside the trash; Sprints
+     `sprints` and the `entries` in them now; Whiteboards' Comments `comments` not deleted on
+     boards outside the trash. Each by `tenant_id = current_tenant_id()` and plain columns.
+205. *The workspace-wide operations of a per-hub option* (`ListMyRunningSprints`, the workspace's
+     tolerance, `ListSlaPolicies`, `DeleteSlaPolicy`, `ReportSla`, `ReadMyDeadlinesKept`) are
+     judged at the workspace: the option allowed there (§3.2 step 7).
+206. *`ChangeWhiteboardComment` and `DeleteWhiteboardComment` stay judged at the workspace*: they
+     name a comment, which the object map does not resolve, so a hub that leaves Comments out
+     still lets an author change or delete a comment by its id. Not built: it needs a
+     `whiteboard_comment_id` lookup through the board; it is named here for the reviewer.
+207. *Sprints needs Estimates* (`Option.Needs`), so `module.needed` refuses Sprints in use without
+     Estimates, as `UnmetOption` decides for every option.
+208. *Estimates and Sprints are chosen per hub until P8* (choice 195): the collection mark, and
+     `AddSprintEntries` asking the option per distinct collection (§3.2), come with it.
 
 ## Reviews
 
