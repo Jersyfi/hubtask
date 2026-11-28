@@ -11,6 +11,27 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+const countAttestationReach = `-- name: CountAttestationReach :one
+SELECT count(*)::int AS campaigns, count(*) FILTER (WHERE c.closed_at IS NULL)::int AS open
+FROM cmdb_campaign c
+WHERE c.tenant_id = current_tenant_id()
+  AND ($1::uuid IS NULL OR c.hub_id = $1::uuid)
+`
+
+type CountAttestationReachRow struct {
+	Campaigns int32
+	Open      int32
+}
+
+// What leaving Assets' Attestation out hides at the workspace, or at one hub: its campaigns, and of
+// them those still open.
+func (q *Queries) CountAttestationReach(ctx context.Context, hubID pgtype.UUID) (CountAttestationReachRow, error) {
+	row := q.db.QueryRow(ctx, countAttestationReach, hubID)
+	var i CountAttestationReachRow
+	err := row.Scan(&i.Campaigns, &i.Open)
+	return i, err
+}
+
 const countCmdbCis = `-- name: CountCmdbCis :one
 SELECT count(*)::int FROM cmdb_ci WHERE tenant_id = current_tenant_id() AND hub_id = $1
 `

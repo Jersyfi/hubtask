@@ -880,3 +880,55 @@ func TestCountOptionReachCountsOnlyTheCallersOwnDiscovery(t *testing.T) {
 		t.Errorf("another workspace, naming A's hub, counts %v, want nothing", got)
 	}
 }
+
+// campaignsIn writes, at the hub, an open campaign and a closed one.
+func campaignsIn(ctx context.Context, t *testing.T, admin *pgxpool.Pool, tenant, hub, author shared.ID) {
+	t.Helper()
+	for _, closed := range []any{nil, time.Now()} {
+		if _, err := admin.Exec(ctx, `INSERT INTO cmdb_campaign
+			(id, tenant_id, hub_id, name, due_on, review_months, started_by, started_at, closed_at)
+			VALUES ($1, $2, $3, 'Review', current_date, 12, $4, now(), $5)`,
+			freshID(t).String(), tenant.String(), hub.String(), author.String(), closed); err != nil {
+			t.Fatalf("writing a campaign: %v", err)
+		}
+	}
+}
+
+// CountOptionReach for Assets' Attestation (UC-WRK-50 check 8), with its cross-tenant negative test
+// (gate SG-3): the campaigns of the workspace, or of one hub, and of them those still open; B's
+// never A's.
+func TestCountOptionReachCountsOnlyTheCallersOwnCampaigns(t *testing.T) {
+	ctx := context.Background()
+	seedContainerTenants(ctx, t)
+	tenant, author := seedOwnTenant(ctx, t)
+	admin := adminPool(ctx, t)
+
+	hub, _ := hubWithCollection(ctx, t, tenant, author)
+	other, _ := hubWithCollection(ctx, t, tenant, author)
+	campaignsIn(ctx, t, admin, tenant, hub, author)
+	campaignsIn(ctx, t, admin, tenant, other, author)
+	foreign, stranger := seedOwnTenant(ctx, t)
+	foreignHub, _ := hubWithCollection(ctx, t, foreign, stranger)
+	campaignsIn(ctx, t, admin, foreign, foreignHub, stranger)
+
+	count := func(tenant, hub shared.ID) map[string]int {
+		var counts map[string]int
+		if err := read(ctx, t, tenant, func(ctx context.Context) error {
+			var err error
+			counts, err = postgres.OptionReachRepository{}.CountOptionReach(ctx, module.Attestation, hub, "")
+			return err
+		}); err != nil {
+			t.Fatalf("counting what attestation holds: %v", err)
+		}
+		return counts
+	}
+	if got, want := count(tenant, ""), map[string]int{"campaigns": 4, "open": 2}; !maps.Equal(got, want) {
+		t.Errorf("the workspace counts %v, want %v", got, want)
+	}
+	if got, want := count(tenant, hub), map[string]int{"campaigns": 2, "open": 1}; !maps.Equal(got, want) {
+		t.Errorf("the hub counts %v, want %v", got, want)
+	}
+	if got, want := count(foreign, hub), map[string]int{"campaigns": 0, "open": 0}; !maps.Equal(got, want) {
+		t.Errorf("another workspace, naming A's hub, counts %v, want nothing", got)
+	}
+}

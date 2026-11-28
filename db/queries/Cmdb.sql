@@ -474,3 +474,11 @@ SELECT
   (SELECT count(*) FROM cmdb_duplicate d
     WHERE d.tenant_id = current_tenant_id() AND d.resolved_at IS NULL
       AND (sqlc.narg('hub_id')::uuid IS NULL OR d.hub_id = sqlc.narg('hub_id')::uuid))::int AS duplicates;
+
+-- name: CountAttestationReach :one
+-- What leaving Assets' Attestation out hides at the workspace, or at one hub: its campaigns, and of
+-- them those still open.
+SELECT count(*)::int AS campaigns, count(*) FILTER (WHERE c.closed_at IS NULL)::int AS open
+FROM cmdb_campaign c
+WHERE c.tenant_id = current_tenant_id()
+  AND (sqlc.narg('hub_id')::uuid IS NULL OR c.hub_id = sqlc.narg('hub_id')::uuid);
