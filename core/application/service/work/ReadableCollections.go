@@ -44,6 +44,10 @@ func (h QueryItems) answerReadable(ctx context.Context, actor appshared.ActorCon
 	return spec, nil
 }
 
+// collectionsPage is the largest page the adapter answers in one statement: the readable collections
+// at MaxSummaryCollections are two statements, not ten.
+const collectionsPage = 1000
+
 // readableCollections are the workspace's collections, archived ones included, that the reader
 // may read, asked as one batch. At most MaxSummaryCollections: the list is one bound parameter.
 // Unwired, it refuses the field that asked.
@@ -54,7 +58,7 @@ func (h QueryItems) readableCollections(ctx context.Context, actor appshared.Act
 	}
 	var rows []repository.CollectionInHub
 	err := h.UnitOfWork.WithinReadOnly(ctx, actor.PersistenceScope(), func(ctx context.Context) error {
-		page := repository.Page{Size: 200}
+		page := repository.Page{Size: collectionsPage}
 		for {
 			read, err := h.Collections.InOrder(ctx, repository.CollectionQuery{
 				IncludePrivate: true, IncludeArchived: true, Page: page,
