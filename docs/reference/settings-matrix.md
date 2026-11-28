@@ -263,6 +263,10 @@ one workspace, by person and place.
 | `module.service_desk.organisations` | PLAN | `admin:instance` | the installation's operators |
 | `module.service_desk.organisations` | WORKSPACE | `STRUCTURE` | OWNER, ADMIN |
 | `module.service_desk.organisations` | HUB | `STRUCTURE` | OWNER, ADMIN |
+| `module.assets.discovery` | INSTANCE | `admin:instance` | the installation's operators |
+| `module.assets.discovery` | PLAN | `admin:instance` | the installation's operators |
+| `module.assets.discovery` | WORKSPACE | `STRUCTURE` | OWNER, ADMIN |
+| `module.assets.discovery` | HUB | `STRUCTURE` | OWNER, ADMIN |
 | `config.agent_apply` | INSTANCE | `admin:instance` | the installation's operators |
 | `config.agent_apply` | PLAN | `admin:instance` | the installation's operators |
 | `config.agent_apply` | WORKSPACE | `STRUCTURE` | OWNER, ADMIN |

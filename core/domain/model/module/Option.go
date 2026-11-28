@@ -97,6 +97,10 @@ var PublicForms = OptionRef{Module: ServiceDesk, Option: "public_forms"}
 // that may share their requests (UC-SVC-11).
 var RequesterOrganisations = OptionRef{Module: ServiceDesk, Option: "organisations"}
 
+// Discovery lets a hub fill its inventory from connectors and sources, reconcile it and settle
+// what a run held back (UC-AST-02, UC-AST-07).
+var Discovery = OptionRef{Module: Assets, Option: "discovery"}
+
 // options is the catalogue of options, per module in Keys' order.
 var options = []Option{
 	{Module: Workflows, Key: TypesForms.Option, Standard: true},
@@ -111,6 +115,7 @@ var options = []Option{
 	{Module: ServiceDesk, Key: Satisfaction.Option, Standard: true},
 	{Module: ServiceDesk, Key: PublicForms.Option, FlagKey: "servicedesk.public_forms"},
 	{Module: ServiceDesk, Key: RequesterOrganisations.Option},
+	{Module: Assets, Key: Discovery.Option},
 }
 
 // Options is every option of the catalogue.

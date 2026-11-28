@@ -10,6 +10,7 @@ import (
 	appshared "github.com/Jersyfi/hubtask/core/application/shared"
 	"github.com/Jersyfi/hubtask/core/application/usecase"
 	domain "github.com/Jersyfi/hubtask/core/domain/model/cmdb"
+	"github.com/Jersyfi/hubtask/core/domain/model/module"
 	"github.com/Jersyfi/hubtask/core/domain/model/shared"
 	"github.com/Jersyfi/hubtask/core/domain/service"
 	"github.com/Jersyfi/hubtask/core/port/audit"
@@ -408,6 +409,7 @@ type ListCiSources struct{ Inventory Inventory }
 func (h ListCiSources) Descriptor() usecase.Descriptor {
 	return descriptor(usecase.Descriptor{
 		Name:              ListCiSourcesName,
+		Option:            module.Discovery,
 		JudgedAtWorkspace: "the workspace's asset vocabulary.", Permission: service.PermissionRead,
 		Summary: "Lists the sources objects come from - people (`manual`), files, programs and " +
 			"connectors - by precedence, a lower rank first, with the object types each may write, whether it may " +
@@ -443,6 +445,7 @@ type DefineCiSource struct{ Inventory Inventory }
 func (h DefineCiSource) Descriptor() usecase.Descriptor {
 	return descriptor(usecase.Descriptor{
 		Name:              DefineCiSourceName,
+		Option:            module.Discovery,
 		JudgedAtWorkspace: "the workspace's asset vocabulary.", Permission: service.PermissionStructure,
 		Summary: "Adds or changes a source objects come from: a file, a program or a connector, its " +
 			"rank (a lower number wins an attribute a higher one last wrote, until the winner has gone silent " +

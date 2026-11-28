@@ -13,6 +13,7 @@ import (
 	appshared "github.com/Jersyfi/hubtask/core/application/shared"
 	"github.com/Jersyfi/hubtask/core/application/usecase"
 	domain "github.com/Jersyfi/hubtask/core/domain/model/cmdb"
+	"github.com/Jersyfi/hubtask/core/domain/model/module"
 	"github.com/Jersyfi/hubtask/core/domain/model/shared"
 	"github.com/Jersyfi/hubtask/core/domain/model/work"
 	"github.com/Jersyfi/hubtask/core/domain/service"
@@ -179,6 +180,7 @@ type ListCiConnectors struct{ Connectors Connectors }
 func (h ListCiConnectors) Descriptor() usecase.Descriptor {
 	return descriptor(usecase.Descriptor{
 		Name: ListCiConnectorsName, Permission: service.PermissionRead,
+		Option: module.Discovery,
 		Summary: "Lists a hub's connectors: the programs its objects are pulled from (GLPI, NetBox, " +
 			"Intune, Entra ID, Hetzner Cloud, OpenStack) and the monitoring programs that post alerts to it " +
 			"(Alertmanager, Zabbix, Checkmk), each with the source it writes as, the hosts it may reach, its " +
@@ -219,6 +221,7 @@ func (h DefineCiConnector) Descriptor() usecase.Descriptor {
 	}
 	return descriptor(usecase.Descriptor{
 		Name: DefineCiConnectorName, Permission: service.PermissionStructure,
+		Option: module.Discovery,
 		Summary: "Adds or changes a connector in a hub: its kind, the workspace's connector source it writes as " +
 			"(whose rank and object types decide what it may change), the address it pulls from over https, the " +
 			"kind's settings (a client's identifier, a directory, an application credential), further hosts it " +
@@ -338,8 +341,9 @@ type SetCiConnectorCredential struct{ Connectors Connectors }
 // Descriptor is the catalogue entry.
 func (h SetCiConnectorCredential) Descriptor() usecase.Descriptor {
 	return descriptor(usecase.Descriptor{
-		Name:              SetCiConnectorCredentialName,
-		JudgedAtWorkspace: "names a connector, which the gate does not locate: judged at the workspace.", Permission: service.PermissionStructure,
+		Name:       SetCiConnectorCredentialName,
+		Option:     module.Discovery,
+		Permission: service.PermissionStructure,
 		Summary: "Sets a connector's credential, sealed at rest and never answered again: for a pull, the secret " +
 			"the program gave (a GLPI or Graph client secret, a NetBox or Hetzner token, an OpenStack application " +
 			"credential's secret). For an alert intake Hubtask draws the secret itself and answers it once: the " +
@@ -418,8 +422,9 @@ type RunCiConnector struct{ Connectors Connectors }
 // Descriptor is the catalogue entry.
 func (h RunCiConnector) Descriptor() usecase.Descriptor {
 	return descriptor(usecase.Descriptor{
-		Name:              RunCiConnectorName,
-		JudgedAtWorkspace: "names a connector, which the gate does not locate: judged at the workspace.", Permission: service.PermissionWriteItems,
+		Name:       RunCiConnectorName,
+		Option:     module.Discovery,
+		Permission: service.PermissionWriteItems,
 		Summary: "Pulls a connector's source now: page by page from where its last run ended - or from the " +
 			"beginning when a full walk is asked - each page through the one reconciliation as the connector's " +
 			"source, up to 50 pages, the rest at its next run. A dry run fetches the first page and answers what " +
@@ -755,6 +760,7 @@ type ListCiAlerts struct{ Connectors Connectors }
 func (h ListCiAlerts) Descriptor() usecase.Descriptor {
 	return descriptor(usecase.Descriptor{
 		Name: ListCiAlertsName, Permission: service.PermissionRead,
+		Option: module.Discovery,
 		Summary: "Lists the alerts monitoring programs posted to a hub's intakes, the latest first: each problem " +
 			"once by its key, firing or resolved, with its severity and title, how often it fired, the object its " +
 			"host names and the entry opened for it.",

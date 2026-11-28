@@ -38596,7 +38596,7 @@ type ClientInterface interface {
 
 	// ResolveCiDuplicateWithBody Merge a duplicate or call it distinct
 	//
-	// With a survivor, the others are merged into it and retired as merged, never deleted; without one, the objects are recorded as distinct. Needs WRITE_ITEMS on the hub.
+	// With a survivor, the others are merged into it and retired as merged, never deleted; without one, the objects are recorded as distinct. Needs WRITE_ITEMS on the hub. Needs Assets' option *Discovery* in use at the duplicate's hub (`module.option_off`).
 	//
 	// Takes any type of body and a specified content type.
 	//
@@ -38605,7 +38605,7 @@ type ClientInterface interface {
 
 	// ResolveCiDuplicate Merge a duplicate or call it distinct
 	//
-	// With a survivor, the others are merged into it and retired as merged, never deleted; without one, the objects are recorded as distinct. Needs WRITE_ITEMS on the hub.
+	// With a survivor, the others are merged into it and retired as merged, never deleted; without one, the objects are recorded as distinct. Needs WRITE_ITEMS on the hub. Needs Assets' option *Discovery* in use at the duplicate's hub (`module.option_off`).
 	//
 	// Takes a body of the `application/json` content type.
 	//
@@ -38621,7 +38621,7 @@ type ClientInterface interface {
 
 	// DismissCiHold Close a held item
 	//
-	// The hold stays on record with who closed it. Needs WRITE_ITEMS on the hub.
+	// The hold stays on record with who closed it. Needs WRITE_ITEMS on the hub. Needs Assets' option *Discovery* in use at the hold's hub (`module.option_off`).
 	//
 	// Corresponds with POST /ci-holds/{holdId}:dismiss (the `DismissCiHold` operationId).
 	DismissCiHold(ctx context.Context, holdId openapi_types.UUID, reqEditors ...RequestEditorFn) (*http.Response, error)
@@ -38653,7 +38653,7 @@ type ClientInterface interface {
 
 	// ReadCiRun One reconciliation run with its decisions
 	//
-	// Every item's outcome, object, matching rule and the attributes taken or kept, by name. Needs READ on the hub.
+	// Every item's outcome, object, matching rule and the attributes taken or kept, by name. Needs READ on the hub. Needs Assets' option *Discovery* in use at the run's hub (`module.option_off`).
 	//
 	// Corresponds with GET /ci-runs/{runId} (the `ReadCiRun` operationId).
 	ReadCiRun(ctx context.Context, runId openapi_types.UUID, reqEditors ...RequestEditorFn) (*http.Response, error)
@@ -38813,7 +38813,7 @@ type ClientInterface interface {
 
 	// SetCiConnectorCredentialWithBody Set a connector's credential
 	//
-	// Sealed at rest and never answered again. A pull takes the secret its program gave; an alert intake draws its own and answers it once in `secret`, which the monitoring program presents as a bearer token or signs each delivery with. Needs STRUCTURE in the workspace.
+	// Sealed at rest and never answered again. A pull takes the secret its program gave; an alert intake draws its own and answers it once in `secret`, which the monitoring program presents as a bearer token or signs each delivery with. Needs STRUCTURE in the workspace. Needs Assets' option *Discovery* in use at the connector's hub (`module.option_off`).
 	//
 	// Takes any type of body and a specified content type.
 	//
@@ -38822,7 +38822,7 @@ type ClientInterface interface {
 
 	// SetCiConnectorCredential Set a connector's credential
 	//
-	// Sealed at rest and never answered again. A pull takes the secret its program gave; an alert intake draws its own and answers it once in `secret`, which the monitoring program presents as a bearer token or signs each delivery with. Needs STRUCTURE in the workspace.
+	// Sealed at rest and never answered again. A pull takes the secret its program gave; an alert intake draws its own and answers it once in `secret`, which the monitoring program presents as a bearer token or signs each delivery with. Needs STRUCTURE in the workspace. Needs Assets' option *Discovery* in use at the connector's hub (`module.option_off`).
 	//
 	// Takes a body of the `application/json` content type.
 	//
@@ -38831,7 +38831,7 @@ type ClientInterface interface {
 
 	// RunCiConnectorWithBody Pull a connector's source now
 	//
-	// Page by page from where its last run ended, or from the beginning with `full`, each page through the reconciliation as the connector's source, up to 50 pages. A dry run fetches the first page and answers what would happen. A failure is answered by its message code and the cursor stays. Needs WRITE_ITEMS on the hub.
+	// Page by page from where its last run ended, or from the beginning with `full`, each page through the reconciliation as the connector's source, up to 50 pages. A dry run fetches the first page and answers what would happen. A failure is answered by its message code and the cursor stays. Needs WRITE_ITEMS on the hub. Needs Assets' option *Discovery* in use at the connector's hub (`module.option_off`).
 	//
 	// Takes any type of body and a specified content type.
 	//
@@ -38840,7 +38840,7 @@ type ClientInterface interface {
 
 	// RunCiConnector Pull a connector's source now
 	//
-	// Page by page from where its last run ended, or from the beginning with `full`, each page through the reconciliation as the connector's source, up to 50 pages. A dry run fetches the first page and answers what would happen. A failure is answered by its message code and the cursor stays. Needs WRITE_ITEMS on the hub.
+	// Page by page from where its last run ended, or from the beginning with `full`, each page through the reconciliation as the connector's source, up to 50 pages. A dry run fetches the first page and answers what would happen. A failure is answered by its message code and the cursor stays. Needs WRITE_ITEMS on the hub. Needs Assets' option *Discovery* in use at the connector's hub (`module.option_off`).
 	//
 	// Takes a body of the `application/json` content type.
 	//
@@ -38937,14 +38937,14 @@ type ClientInterface interface {
 
 	// ListCiSources The sources objects come from
 	//
-	// People (`manual`), files, programs and connectors by precedence, a lower rank first.
+	// People (`manual`), files, programs and connectors by precedence, a lower rank first. Needs Assets' option *Discovery* allowed at the workspace (`module.option_off`).
 	//
 	// Corresponds with GET /cmdb/sources (the `ListCiSources` operationId).
 	ListCiSources(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// DefineCiSourceWithBody Add or change a source
 	//
-	// Its kind, rank, the object types it may write, whether it may make new objects and a file source's mapping. Needs STRUCTURE in the workspace.
+	// Its kind, rank, the object types it may write, whether it may make new objects and a file source's mapping. Needs STRUCTURE in the workspace. Needs Assets' option *Discovery* allowed at the workspace (`module.option_off`).
 	//
 	// Takes any type of body and a specified content type.
 	//
@@ -38953,7 +38953,7 @@ type ClientInterface interface {
 
 	// DefineCiSource Add or change a source
 	//
-	// Its kind, rank, the object types it may write, whether it may make new objects and a file source's mapping. Needs STRUCTURE in the workspace.
+	// Its kind, rank, the object types it may write, whether it may make new objects and a file source's mapping. Needs STRUCTURE in the workspace. Needs Assets' option *Discovery* allowed at the workspace (`module.option_off`).
 	//
 	// Takes a body of the `application/json` content type.
 	//
@@ -40515,7 +40515,7 @@ type ClientInterface interface {
 
 	// ListCiAlerts A hub's alerts
 	//
-	// The alerts monitoring programs posted to the hub's intakes, the latest first, each problem once by its key, with the object its host names and the entry opened for it. Needs READ on the hub.
+	// The alerts monitoring programs posted to the hub's intakes, the latest first, each problem once by its key, with the object its host names and the entry opened for it. Needs READ on the hub. Needs Assets' option *Discovery* in use at the hub (`module.option_off`).
 	//
 	// Corresponds with GET /hubs/{hubId}/ci-alerts (the `ListCiAlerts` operationId).
 	ListCiAlerts(ctx context.Context, hubId openapi_types.UUID, params *ListCiAlertsParams, reqEditors ...RequestEditorFn) (*http.Response, error)
@@ -40547,7 +40547,7 @@ type ClientInterface interface {
 
 	// ListCiDuplicates Open duplicates
 	//
-	// Sets of objects one reported item matched, waiting to be merged or called distinct. Needs READ on the hub.
+	// Sets of objects one reported item matched, waiting to be merged or called distinct. Needs READ on the hub. Needs Assets' option *Discovery* in use at the hub (`module.option_off`).
 	//
 	// Corresponds with GET /hubs/{hubId}/ci-duplicates (the `ListCiDuplicates` operationId).
 	ListCiDuplicates(ctx context.Context, hubId openapi_types.UUID, params *ListCiDuplicatesParams, reqEditors ...RequestEditorFn) (*http.Response, error)
@@ -40586,14 +40586,14 @@ type ClientInterface interface {
 
 	// ListCiHolds Items held for review
 	//
-	// What the reconciliation held instead of making an object, newest first. Needs READ on the hub.
+	// What the reconciliation held instead of making an object, newest first. Needs READ on the hub. Needs Assets' option *Discovery* in use at the hub (`module.option_off`).
 	//
 	// Corresponds with GET /hubs/{hubId}/ci-holds (the `ListCiHolds` operationId).
 	ListCiHolds(ctx context.Context, hubId openapi_types.UUID, params *ListCiHoldsParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// ListCiRuns A hub's reconciliation runs
 	//
-	// The newest first, with their figures and without their decisions. Needs READ on the hub.
+	// The newest first, with their figures and without their decisions. Needs READ on the hub. Needs Assets' option *Discovery* in use at the hub (`module.option_off`).
 	//
 	// Corresponds with GET /hubs/{hubId}/ci-runs (the `ListCiRuns` operationId).
 	ListCiRuns(ctx context.Context, hubId openapi_types.UUID, params *ListCiRunsParams, reqEditors ...RequestEditorFn) (*http.Response, error)
@@ -40650,7 +40650,7 @@ type ClientInterface interface {
 
 	// ReconcileCisWithBody Reconcile a source's payload
 	//
-	// Each item is identified - by the source's own key, then by its object type's identifier rules in order - and created, updated under the sources' precedence, held for review, or reported as a duplicate; every decision is explained. A dry run writes nothing. Needs WRITE_ITEMS on the hub.
+	// Each item is identified - by the source's own key, then by its object type's identifier rules in order - and created, updated under the sources' precedence, held for review, or reported as a duplicate; every decision is explained. A dry run writes nothing. Needs WRITE_ITEMS on the hub. Needs Assets' option *Discovery* in use at the hub (`module.option_off`).
 	//
 	// Takes any type of body and a specified content type.
 	//
@@ -40659,7 +40659,7 @@ type ClientInterface interface {
 
 	// ReconcileCis Reconcile a source's payload
 	//
-	// Each item is identified - by the source's own key, then by its object type's identifier rules in order - and created, updated under the sources' precedence, held for review, or reported as a duplicate; every decision is explained. A dry run writes nothing. Needs WRITE_ITEMS on the hub.
+	// Each item is identified - by the source's own key, then by its object type's identifier rules in order - and created, updated under the sources' precedence, held for review, or reported as a duplicate; every decision is explained. A dry run writes nothing. Needs WRITE_ITEMS on the hub. Needs Assets' option *Discovery* in use at the hub (`module.option_off`).
 	//
 	// Takes a body of the `application/json` content type.
 	//
@@ -40668,14 +40668,14 @@ type ClientInterface interface {
 
 	// ListCiConnectors A hub's connectors
 	//
-	// The programs the hub's objects are pulled from and the monitoring programs that post alerts to it, with the source each writes as, the hosts it may reach, its period, whether a credential is set - never the credential - and how its last run ended. Needs READ on the hub.
+	// The programs the hub's objects are pulled from and the monitoring programs that post alerts to it, with the source each writes as, the hosts it may reach, its period, whether a credential is set - never the credential - and how its last run ended. Needs READ on the hub. Needs Assets' option *Discovery* in use at the hub (`module.option_off`).
 	//
 	// Corresponds with GET /hubs/{hubId}/cmdb-connectors (the `ListCiConnectors` operationId).
 	ListCiConnectors(ctx context.Context, hubId openapi_types.UUID, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// DefineCiConnectorWithBody Add or change a connector
 	//
-	// Its kind (fixed once made), the connector source it writes as, the https address it pulls from, the kind's settings, further hosts it may reach, a period of 15 minutes to a week or none, whether it is on and an alert intake's collection. A connector is switched off, never deleted. Needs STRUCTURE in the workspace.
+	// Its kind (fixed once made), the connector source it writes as, the https address it pulls from, the kind's settings, further hosts it may reach, a period of 15 minutes to a week or none, whether it is on and an alert intake's collection. A connector is switched off, never deleted. Needs STRUCTURE in the workspace. Needs Assets' option *Discovery* in use at the hub (`module.option_off`).
 	//
 	// Takes any type of body and a specified content type.
 	//
@@ -40684,7 +40684,7 @@ type ClientInterface interface {
 
 	// DefineCiConnector Add or change a connector
 	//
-	// Its kind (fixed once made), the connector source it writes as, the https address it pulls from, the kind's settings, further hosts it may reach, a period of 15 minutes to a week or none, whether it is on and an alert intake's collection. A connector is switched off, never deleted. Needs STRUCTURE in the workspace.
+	// Its kind (fixed once made), the connector source it writes as, the https address it pulls from, the kind's settings, further hosts it may reach, a period of 15 minutes to a week or none, whether it is on and an alert intake's collection. A connector is switched off, never deleted. Needs STRUCTURE in the workspace. Needs Assets' option *Discovery* in use at the hub (`module.option_off`).
 	//
 	// Takes a body of the `application/json` content type.
 	//
@@ -54458,7 +54458,7 @@ func (c *Client) RemindCiCampaign(ctx context.Context, campaignId openapi_types.
 
 // ResolveCiDuplicateWithBody Merge a duplicate or call it distinct
 //
-// With a survivor, the others are merged into it and retired as merged, never deleted; without one, the objects are recorded as distinct. Needs WRITE_ITEMS on the hub.
+// With a survivor, the others are merged into it and retired as merged, never deleted; without one, the objects are recorded as distinct. Needs WRITE_ITEMS on the hub. Needs Assets' option *Discovery* in use at the duplicate's hub (`module.option_off`).
 //
 // Takes any type of body and a specified content type.
 //
@@ -54477,7 +54477,7 @@ func (c *Client) ResolveCiDuplicateWithBody(ctx context.Context, duplicateId ope
 
 // ResolveCiDuplicate Merge a duplicate or call it distinct
 //
-// With a survivor, the others are merged into it and retired as merged, never deleted; without one, the objects are recorded as distinct. Needs WRITE_ITEMS on the hub.
+// With a survivor, the others are merged into it and retired as merged, never deleted; without one, the objects are recorded as distinct. Needs WRITE_ITEMS on the hub. Needs Assets' option *Discovery* in use at the duplicate's hub (`module.option_off`).
 //
 // Takes a body of the `application/json` content type.
 //
@@ -54513,7 +54513,7 @@ func (c *Client) ListCiGroupMembers(ctx context.Context, groupId openapi_types.U
 
 // DismissCiHold Close a held item
 //
-// The hold stays on record with who closed it. Needs WRITE_ITEMS on the hub.
+// The hold stays on record with who closed it. Needs WRITE_ITEMS on the hub. Needs Assets' option *Discovery* in use at the hold's hub (`module.option_off`).
 //
 // Corresponds with POST /ci-holds/{holdId}:dismiss (the `DismissCiHold` operationId).
 func (c *Client) DismissCiHold(ctx context.Context, holdId openapi_types.UUID, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -54585,7 +54585,7 @@ func (c *Client) UnrelateCis(ctx context.Context, relationId openapi_types.UUID,
 
 // ReadCiRun One reconciliation run with its decisions
 //
-// Every item's outcome, object, matching rule and the attributes taken or kept, by name. Needs READ on the hub.
+// Every item's outcome, object, matching rule and the attributes taken or kept, by name. Needs READ on the hub. Needs Assets' option *Discovery* in use at the run's hub (`module.option_off`).
 //
 // Corresponds with GET /ci-runs/{runId} (the `ReadCiRun` operationId).
 func (c *Client) ReadCiRun(ctx context.Context, runId openapi_types.UUID, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -54945,7 +54945,7 @@ func (c *Client) ConfirmCi(ctx context.Context, ciId openapi_types.UUID, body Co
 
 // SetCiConnectorCredentialWithBody Set a connector's credential
 //
-// Sealed at rest and never answered again. A pull takes the secret its program gave; an alert intake draws its own and answers it once in `secret`, which the monitoring program presents as a bearer token or signs each delivery with. Needs STRUCTURE in the workspace.
+// Sealed at rest and never answered again. A pull takes the secret its program gave; an alert intake draws its own and answers it once in `secret`, which the monitoring program presents as a bearer token or signs each delivery with. Needs STRUCTURE in the workspace. Needs Assets' option *Discovery* in use at the connector's hub (`module.option_off`).
 //
 // Takes any type of body and a specified content type.
 //
@@ -54964,7 +54964,7 @@ func (c *Client) SetCiConnectorCredentialWithBody(ctx context.Context, connector
 
 // SetCiConnectorCredential Set a connector's credential
 //
-// Sealed at rest and never answered again. A pull takes the secret its program gave; an alert intake draws its own and answers it once in `secret`, which the monitoring program presents as a bearer token or signs each delivery with. Needs STRUCTURE in the workspace.
+// Sealed at rest and never answered again. A pull takes the secret its program gave; an alert intake draws its own and answers it once in `secret`, which the monitoring program presents as a bearer token or signs each delivery with. Needs STRUCTURE in the workspace. Needs Assets' option *Discovery* in use at the connector's hub (`module.option_off`).
 //
 // Takes a body of the `application/json` content type.
 //
@@ -54983,7 +54983,7 @@ func (c *Client) SetCiConnectorCredential(ctx context.Context, connectorId opena
 
 // RunCiConnectorWithBody Pull a connector's source now
 //
-// Page by page from where its last run ended, or from the beginning with `full`, each page through the reconciliation as the connector's source, up to 50 pages. A dry run fetches the first page and answers what would happen. A failure is answered by its message code and the cursor stays. Needs WRITE_ITEMS on the hub.
+// Page by page from where its last run ended, or from the beginning with `full`, each page through the reconciliation as the connector's source, up to 50 pages. A dry run fetches the first page and answers what would happen. A failure is answered by its message code and the cursor stays. Needs WRITE_ITEMS on the hub. Needs Assets' option *Discovery* in use at the connector's hub (`module.option_off`).
 //
 // Takes any type of body and a specified content type.
 //
@@ -55002,7 +55002,7 @@ func (c *Client) RunCiConnectorWithBody(ctx context.Context, connectorId openapi
 
 // RunCiConnector Pull a connector's source now
 //
-// Page by page from where its last run ended, or from the beginning with `full`, each page through the reconciliation as the connector's source, up to 50 pages. A dry run fetches the first page and answers what would happen. A failure is answered by its message code and the cursor stays. Needs WRITE_ITEMS on the hub.
+// Page by page from where its last run ended, or from the beginning with `full`, each page through the reconciliation as the connector's source, up to 50 pages. A dry run fetches the first page and answers what would happen. A failure is answered by its message code and the cursor stays. Needs WRITE_ITEMS on the hub. Needs Assets' option *Discovery* in use at the connector's hub (`module.option_off`).
 //
 // Takes a body of the `application/json` content type.
 //
@@ -55209,7 +55209,7 @@ func (c *Client) DefineCiRelationType(ctx context.Context, typeKey string, param
 
 // ListCiSources The sources objects come from
 //
-// People (`manual`), files, programs and connectors by precedence, a lower rank first.
+// People (`manual`), files, programs and connectors by precedence, a lower rank first. Needs Assets' option *Discovery* allowed at the workspace (`module.option_off`).
 //
 // Corresponds with GET /cmdb/sources (the `ListCiSources` operationId).
 func (c *Client) ListCiSources(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -55226,7 +55226,7 @@ func (c *Client) ListCiSources(ctx context.Context, reqEditors ...RequestEditorF
 
 // DefineCiSourceWithBody Add or change a source
 //
-// Its kind, rank, the object types it may write, whether it may make new objects and a file source's mapping. Needs STRUCTURE in the workspace.
+// Its kind, rank, the object types it may write, whether it may make new objects and a file source's mapping. Needs STRUCTURE in the workspace. Needs Assets' option *Discovery* allowed at the workspace (`module.option_off`).
 //
 // Takes any type of body and a specified content type.
 //
@@ -55245,7 +55245,7 @@ func (c *Client) DefineCiSourceWithBody(ctx context.Context, sourceKey string, p
 
 // DefineCiSource Add or change a source
 //
-// Its kind, rank, the object types it may write, whether it may make new objects and a file source's mapping. Needs STRUCTURE in the workspace.
+// Its kind, rank, the object types it may write, whether it may make new objects and a file source's mapping. Needs STRUCTURE in the workspace. Needs Assets' option *Discovery* allowed at the workspace (`module.option_off`).
 //
 // Takes a body of the `application/json` content type.
 //
@@ -58747,7 +58747,7 @@ func (c *Client) CreateChatBot(ctx context.Context, hubId HubId, body CreateChat
 
 // ListCiAlerts A hub's alerts
 //
-// The alerts monitoring programs posted to the hub's intakes, the latest first, each problem once by its key, with the object its host names and the entry opened for it. Needs READ on the hub.
+// The alerts monitoring programs posted to the hub's intakes, the latest first, each problem once by its key, with the object its host names and the entry opened for it. Needs READ on the hub. Needs Assets' option *Discovery* in use at the hub (`module.option_off`).
 //
 // Corresponds with GET /hubs/{hubId}/ci-alerts (the `ListCiAlerts` operationId).
 func (c *Client) ListCiAlerts(ctx context.Context, hubId openapi_types.UUID, params *ListCiAlertsParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -58819,7 +58819,7 @@ func (c *Client) StartCiCampaign(ctx context.Context, hubId openapi_types.UUID, 
 
 // ListCiDuplicates Open duplicates
 //
-// Sets of objects one reported item matched, waiting to be merged or called distinct. Needs READ on the hub.
+// Sets of objects one reported item matched, waiting to be merged or called distinct. Needs READ on the hub. Needs Assets' option *Discovery* in use at the hub (`module.option_off`).
 //
 // Corresponds with GET /hubs/{hubId}/ci-duplicates (the `ListCiDuplicates` operationId).
 func (c *Client) ListCiDuplicates(ctx context.Context, hubId openapi_types.UUID, params *ListCiDuplicatesParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -58908,7 +58908,7 @@ func (c *Client) DefineCiGroup(ctx context.Context, hubId openapi_types.UUID, gr
 
 // ListCiHolds Items held for review
 //
-// What the reconciliation held instead of making an object, newest first. Needs READ on the hub.
+// What the reconciliation held instead of making an object, newest first. Needs READ on the hub. Needs Assets' option *Discovery* in use at the hub (`module.option_off`).
 //
 // Corresponds with GET /hubs/{hubId}/ci-holds (the `ListCiHolds` operationId).
 func (c *Client) ListCiHolds(ctx context.Context, hubId openapi_types.UUID, params *ListCiHoldsParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -58925,7 +58925,7 @@ func (c *Client) ListCiHolds(ctx context.Context, hubId openapi_types.UUID, para
 
 // ListCiRuns A hub's reconciliation runs
 //
-// The newest first, with their figures and without their decisions. Needs READ on the hub.
+// The newest first, with their figures and without their decisions. Needs READ on the hub. Needs Assets' option *Discovery* in use at the hub (`module.option_off`).
 //
 // Corresponds with GET /hubs/{hubId}/ci-runs (the `ListCiRuns` operationId).
 func (c *Client) ListCiRuns(ctx context.Context, hubId openapi_types.UUID, params *ListCiRunsParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -59052,7 +59052,7 @@ func (c *Client) ImportCiFile(ctx context.Context, hubId openapi_types.UUID, bod
 
 // ReconcileCisWithBody Reconcile a source's payload
 //
-// Each item is identified - by the source's own key, then by its object type's identifier rules in order - and created, updated under the sources' precedence, held for review, or reported as a duplicate; every decision is explained. A dry run writes nothing. Needs WRITE_ITEMS on the hub.
+// Each item is identified - by the source's own key, then by its object type's identifier rules in order - and created, updated under the sources' precedence, held for review, or reported as a duplicate; every decision is explained. A dry run writes nothing. Needs WRITE_ITEMS on the hub. Needs Assets' option *Discovery* in use at the hub (`module.option_off`).
 //
 // Takes any type of body and a specified content type.
 //
@@ -59071,7 +59071,7 @@ func (c *Client) ReconcileCisWithBody(ctx context.Context, hubId openapi_types.U
 
 // ReconcileCis Reconcile a source's payload
 //
-// Each item is identified - by the source's own key, then by its object type's identifier rules in order - and created, updated under the sources' precedence, held for review, or reported as a duplicate; every decision is explained. A dry run writes nothing. Needs WRITE_ITEMS on the hub.
+// Each item is identified - by the source's own key, then by its object type's identifier rules in order - and created, updated under the sources' precedence, held for review, or reported as a duplicate; every decision is explained. A dry run writes nothing. Needs WRITE_ITEMS on the hub. Needs Assets' option *Discovery* in use at the hub (`module.option_off`).
 //
 // Takes a body of the `application/json` content type.
 //
@@ -59090,7 +59090,7 @@ func (c *Client) ReconcileCis(ctx context.Context, hubId openapi_types.UUID, bod
 
 // ListCiConnectors A hub's connectors
 //
-// The programs the hub's objects are pulled from and the monitoring programs that post alerts to it, with the source each writes as, the hosts it may reach, its period, whether a credential is set - never the credential - and how its last run ended. Needs READ on the hub.
+// The programs the hub's objects are pulled from and the monitoring programs that post alerts to it, with the source each writes as, the hosts it may reach, its period, whether a credential is set - never the credential - and how its last run ended. Needs READ on the hub. Needs Assets' option *Discovery* in use at the hub (`module.option_off`).
 //
 // Corresponds with GET /hubs/{hubId}/cmdb-connectors (the `ListCiConnectors` operationId).
 func (c *Client) ListCiConnectors(ctx context.Context, hubId openapi_types.UUID, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -59107,7 +59107,7 @@ func (c *Client) ListCiConnectors(ctx context.Context, hubId openapi_types.UUID,
 
 // DefineCiConnectorWithBody Add or change a connector
 //
-// Its kind (fixed once made), the connector source it writes as, the https address it pulls from, the kind's settings, further hosts it may reach, a period of 15 minutes to a week or none, whether it is on and an alert intake's collection. A connector is switched off, never deleted. Needs STRUCTURE in the workspace.
+// Its kind (fixed once made), the connector source it writes as, the https address it pulls from, the kind's settings, further hosts it may reach, a period of 15 minutes to a week or none, whether it is on and an alert intake's collection. A connector is switched off, never deleted. Needs STRUCTURE in the workspace. Needs Assets' option *Discovery* in use at the hub (`module.option_off`).
 //
 // Takes any type of body and a specified content type.
 //
@@ -59126,7 +59126,7 @@ func (c *Client) DefineCiConnectorWithBody(ctx context.Context, hubId openapi_ty
 
 // DefineCiConnector Add or change a connector
 //
-// Its kind (fixed once made), the connector source it writes as, the https address it pulls from, the kind's settings, further hosts it may reach, a period of 15 minutes to a week or none, whether it is on and an alert intake's collection. A connector is switched off, never deleted. Needs STRUCTURE in the workspace.
+// Its kind (fixed once made), the connector source it writes as, the https address it pulls from, the kind's settings, further hosts it may reach, a period of 15 minutes to a week or none, whether it is on and an alert intake's collection. A connector is switched off, never deleted. Needs STRUCTURE in the workspace. Needs Assets' option *Discovery* in use at the hub (`module.option_off`).
 //
 // Takes a body of the `application/json` content type.
 //
@@ -120611,7 +120611,7 @@ type ClientWithResponsesInterface interface {
 
 	// ResolveCiDuplicateWithBodyWithResponse Merge a duplicate or call it distinct
 	//
-	// With a survivor, the others are merged into it and retired as merged, never deleted; without one, the objects are recorded as distinct. Needs WRITE_ITEMS on the hub.
+	// With a survivor, the others are merged into it and retired as merged, never deleted; without one, the objects are recorded as distinct. Needs WRITE_ITEMS on the hub. Needs Assets' option *Discovery* in use at the duplicate's hub (`module.option_off`).
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -120620,7 +120620,7 @@ type ClientWithResponsesInterface interface {
 
 	// ResolveCiDuplicateWithResponse Merge a duplicate or call it distinct
 	//
-	// With a survivor, the others are merged into it and retired as merged, never deleted; without one, the objects are recorded as distinct. Needs WRITE_ITEMS on the hub.
+	// With a survivor, the others are merged into it and retired as merged, never deleted; without one, the objects are recorded as distinct. Needs WRITE_ITEMS on the hub. Needs Assets' option *Discovery* in use at the duplicate's hub (`module.option_off`).
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -120638,7 +120638,7 @@ type ClientWithResponsesInterface interface {
 
 	// DismissCiHoldWithResponse Close a held item
 	//
-	// The hold stays on record with who closed it. Needs WRITE_ITEMS on the hub.
+	// The hold stays on record with who closed it. Needs WRITE_ITEMS on the hub. Needs Assets' option *Discovery* in use at the hold's hub (`module.option_off`).
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -120674,7 +120674,7 @@ type ClientWithResponsesInterface interface {
 
 	// ReadCiRunWithResponse One reconciliation run with its decisions
 	//
-	// Every item's outcome, object, matching rule and the attributes taken or kept, by name. Needs READ on the hub.
+	// Every item's outcome, object, matching rule and the attributes taken or kept, by name. Needs READ on the hub. Needs Assets' option *Discovery* in use at the run's hub (`module.option_off`).
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -120854,7 +120854,7 @@ type ClientWithResponsesInterface interface {
 
 	// SetCiConnectorCredentialWithBodyWithResponse Set a connector's credential
 	//
-	// Sealed at rest and never answered again. A pull takes the secret its program gave; an alert intake draws its own and answers it once in `secret`, which the monitoring program presents as a bearer token or signs each delivery with. Needs STRUCTURE in the workspace.
+	// Sealed at rest and never answered again. A pull takes the secret its program gave; an alert intake draws its own and answers it once in `secret`, which the monitoring program presents as a bearer token or signs each delivery with. Needs STRUCTURE in the workspace. Needs Assets' option *Discovery* in use at the connector's hub (`module.option_off`).
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -120863,7 +120863,7 @@ type ClientWithResponsesInterface interface {
 
 	// SetCiConnectorCredentialWithResponse Set a connector's credential
 	//
-	// Sealed at rest and never answered again. A pull takes the secret its program gave; an alert intake draws its own and answers it once in `secret`, which the monitoring program presents as a bearer token or signs each delivery with. Needs STRUCTURE in the workspace.
+	// Sealed at rest and never answered again. A pull takes the secret its program gave; an alert intake draws its own and answers it once in `secret`, which the monitoring program presents as a bearer token or signs each delivery with. Needs STRUCTURE in the workspace. Needs Assets' option *Discovery* in use at the connector's hub (`module.option_off`).
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -120872,7 +120872,7 @@ type ClientWithResponsesInterface interface {
 
 	// RunCiConnectorWithBodyWithResponse Pull a connector's source now
 	//
-	// Page by page from where its last run ended, or from the beginning with `full`, each page through the reconciliation as the connector's source, up to 50 pages. A dry run fetches the first page and answers what would happen. A failure is answered by its message code and the cursor stays. Needs WRITE_ITEMS on the hub.
+	// Page by page from where its last run ended, or from the beginning with `full`, each page through the reconciliation as the connector's source, up to 50 pages. A dry run fetches the first page and answers what would happen. A failure is answered by its message code and the cursor stays. Needs WRITE_ITEMS on the hub. Needs Assets' option *Discovery* in use at the connector's hub (`module.option_off`).
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -120881,7 +120881,7 @@ type ClientWithResponsesInterface interface {
 
 	// RunCiConnectorWithResponse Pull a connector's source now
 	//
-	// Page by page from where its last run ended, or from the beginning with `full`, each page through the reconciliation as the connector's source, up to 50 pages. A dry run fetches the first page and answers what would happen. A failure is answered by its message code and the cursor stays. Needs WRITE_ITEMS on the hub.
+	// Page by page from where its last run ended, or from the beginning with `full`, each page through the reconciliation as the connector's source, up to 50 pages. A dry run fetches the first page and answers what would happen. A failure is answered by its message code and the cursor stays. Needs WRITE_ITEMS on the hub. Needs Assets' option *Discovery* in use at the connector's hub (`module.option_off`).
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -120982,7 +120982,7 @@ type ClientWithResponsesInterface interface {
 
 	// ListCiSourcesWithResponse The sources objects come from
 	//
-	// People (`manual`), files, programs and connectors by precedence, a lower rank first.
+	// People (`manual`), files, programs and connectors by precedence, a lower rank first. Needs Assets' option *Discovery* allowed at the workspace (`module.option_off`).
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -120991,7 +120991,7 @@ type ClientWithResponsesInterface interface {
 
 	// DefineCiSourceWithBodyWithResponse Add or change a source
 	//
-	// Its kind, rank, the object types it may write, whether it may make new objects and a file source's mapping. Needs STRUCTURE in the workspace.
+	// Its kind, rank, the object types it may write, whether it may make new objects and a file source's mapping. Needs STRUCTURE in the workspace. Needs Assets' option *Discovery* allowed at the workspace (`module.option_off`).
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -121000,7 +121000,7 @@ type ClientWithResponsesInterface interface {
 
 	// DefineCiSourceWithResponse Add or change a source
 	//
-	// Its kind, rank, the object types it may write, whether it may make new objects and a file source's mapping. Needs STRUCTURE in the workspace.
+	// Its kind, rank, the object types it may write, whether it may make new objects and a file source's mapping. Needs STRUCTURE in the workspace. Needs Assets' option *Discovery* allowed at the workspace (`module.option_off`).
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -122722,7 +122722,7 @@ type ClientWithResponsesInterface interface {
 
 	// ListCiAlertsWithResponse A hub's alerts
 	//
-	// The alerts monitoring programs posted to the hub's intakes, the latest first, each problem once by its key, with the object its host names and the entry opened for it. Needs READ on the hub.
+	// The alerts monitoring programs posted to the hub's intakes, the latest first, each problem once by its key, with the object its host names and the entry opened for it. Needs READ on the hub. Needs Assets' option *Discovery* in use at the hub (`module.option_off`).
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -122758,7 +122758,7 @@ type ClientWithResponsesInterface interface {
 
 	// ListCiDuplicatesWithResponse Open duplicates
 	//
-	// Sets of objects one reported item matched, waiting to be merged or called distinct. Needs READ on the hub.
+	// Sets of objects one reported item matched, waiting to be merged or called distinct. Needs READ on the hub. Needs Assets' option *Discovery* in use at the hub (`module.option_off`).
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -122803,7 +122803,7 @@ type ClientWithResponsesInterface interface {
 
 	// ListCiHoldsWithResponse Items held for review
 	//
-	// What the reconciliation held instead of making an object, newest first. Needs READ on the hub.
+	// What the reconciliation held instead of making an object, newest first. Needs READ on the hub. Needs Assets' option *Discovery* in use at the hub (`module.option_off`).
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -122812,7 +122812,7 @@ type ClientWithResponsesInterface interface {
 
 	// ListCiRunsWithResponse A hub's reconciliation runs
 	//
-	// The newest first, with their figures and without their decisions. Needs READ on the hub.
+	// The newest first, with their figures and without their decisions. Needs READ on the hub. Needs Assets' option *Discovery* in use at the hub (`module.option_off`).
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -122875,7 +122875,7 @@ type ClientWithResponsesInterface interface {
 
 	// ReconcileCisWithBodyWithResponse Reconcile a source's payload
 	//
-	// Each item is identified - by the source's own key, then by its object type's identifier rules in order - and created, updated under the sources' precedence, held for review, or reported as a duplicate; every decision is explained. A dry run writes nothing. Needs WRITE_ITEMS on the hub.
+	// Each item is identified - by the source's own key, then by its object type's identifier rules in order - and created, updated under the sources' precedence, held for review, or reported as a duplicate; every decision is explained. A dry run writes nothing. Needs WRITE_ITEMS on the hub. Needs Assets' option *Discovery* in use at the hub (`module.option_off`).
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -122884,7 +122884,7 @@ type ClientWithResponsesInterface interface {
 
 	// ReconcileCisWithResponse Reconcile a source's payload
 	//
-	// Each item is identified - by the source's own key, then by its object type's identifier rules in order - and created, updated under the sources' precedence, held for review, or reported as a duplicate; every decision is explained. A dry run writes nothing. Needs WRITE_ITEMS on the hub.
+	// Each item is identified - by the source's own key, then by its object type's identifier rules in order - and created, updated under the sources' precedence, held for review, or reported as a duplicate; every decision is explained. A dry run writes nothing. Needs WRITE_ITEMS on the hub. Needs Assets' option *Discovery* in use at the hub (`module.option_off`).
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -122893,7 +122893,7 @@ type ClientWithResponsesInterface interface {
 
 	// ListCiConnectorsWithResponse A hub's connectors
 	//
-	// The programs the hub's objects are pulled from and the monitoring programs that post alerts to it, with the source each writes as, the hosts it may reach, its period, whether a credential is set - never the credential - and how its last run ended. Needs READ on the hub.
+	// The programs the hub's objects are pulled from and the monitoring programs that post alerts to it, with the source each writes as, the hosts it may reach, its period, whether a credential is set - never the credential - and how its last run ended. Needs READ on the hub. Needs Assets' option *Discovery* in use at the hub (`module.option_off`).
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -122902,7 +122902,7 @@ type ClientWithResponsesInterface interface {
 
 	// DefineCiConnectorWithBodyWithResponse Add or change a connector
 	//
-	// Its kind (fixed once made), the connector source it writes as, the https address it pulls from, the kind's settings, further hosts it may reach, a period of 15 minutes to a week or none, whether it is on and an alert intake's collection. A connector is switched off, never deleted. Needs STRUCTURE in the workspace.
+	// Its kind (fixed once made), the connector source it writes as, the https address it pulls from, the kind's settings, further hosts it may reach, a period of 15 minutes to a week or none, whether it is on and an alert intake's collection. A connector is switched off, never deleted. Needs STRUCTURE in the workspace. Needs Assets' option *Discovery* in use at the hub (`module.option_off`).
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -122911,7 +122911,7 @@ type ClientWithResponsesInterface interface {
 
 	// DefineCiConnectorWithResponse Add or change a connector
 	//
-	// Its kind (fixed once made), the connector source it writes as, the https address it pulls from, the kind's settings, further hosts it may reach, a period of 15 minutes to a week or none, whether it is on and an alert intake's collection. A connector is switched off, never deleted. Needs STRUCTURE in the workspace.
+	// Its kind (fixed once made), the connector source it writes as, the https address it pulls from, the kind's settings, further hosts it may reach, a period of 15 minutes to a week or none, whether it is on and an alert intake's collection. A connector is switched off, never deleted. Needs STRUCTURE in the workspace. Needs Assets' option *Discovery* in use at the hub (`module.option_off`).
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -181247,7 +181247,7 @@ func (c *ClientWithResponses) RemindCiCampaignWithResponse(ctx context.Context, 
 
 // ResolveCiDuplicateWithBodyWithResponse Merge a duplicate or call it distinct
 //
-// With a survivor, the others are merged into it and retired as merged, never deleted; without one, the objects are recorded as distinct. Needs WRITE_ITEMS on the hub.
+// With a survivor, the others are merged into it and retired as merged, never deleted; without one, the objects are recorded as distinct. Needs WRITE_ITEMS on the hub. Needs Assets' option *Discovery* in use at the duplicate's hub (`module.option_off`).
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
@@ -181262,7 +181262,7 @@ func (c *ClientWithResponses) ResolveCiDuplicateWithBodyWithResponse(ctx context
 
 // ResolveCiDuplicateWithResponse Merge a duplicate or call it distinct
 //
-// With a survivor, the others are merged into it and retired as merged, never deleted; without one, the objects are recorded as distinct. Needs WRITE_ITEMS on the hub.
+// With a survivor, the others are merged into it and retired as merged, never deleted; without one, the objects are recorded as distinct. Needs WRITE_ITEMS on the hub. Needs Assets' option *Discovery* in use at the duplicate's hub (`module.option_off`).
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //
@@ -181292,7 +181292,7 @@ func (c *ClientWithResponses) ListCiGroupMembersWithResponse(ctx context.Context
 
 // DismissCiHoldWithResponse Close a held item
 //
-// The hold stays on record with who closed it. Needs WRITE_ITEMS on the hub.
+// The hold stays on record with who closed it. Needs WRITE_ITEMS on the hub. Needs Assets' option *Discovery* in use at the hold's hub (`module.option_off`).
 //
 // Returns a wrapper object for the known response body format(s).
 //
@@ -181352,7 +181352,7 @@ func (c *ClientWithResponses) UnrelateCisWithResponse(ctx context.Context, relat
 
 // ReadCiRunWithResponse One reconciliation run with its decisions
 //
-// Every item's outcome, object, matching rule and the attributes taken or kept, by name. Needs READ on the hub.
+// Every item's outcome, object, matching rule and the attributes taken or kept, by name. Needs READ on the hub. Needs Assets' option *Discovery* in use at the run's hub (`module.option_off`).
 //
 // Returns a wrapper object for the known response body format(s).
 //
@@ -181652,7 +181652,7 @@ func (c *ClientWithResponses) ConfirmCiWithResponse(ctx context.Context, ciId op
 
 // SetCiConnectorCredentialWithBodyWithResponse Set a connector's credential
 //
-// Sealed at rest and never answered again. A pull takes the secret its program gave; an alert intake draws its own and answers it once in `secret`, which the monitoring program presents as a bearer token or signs each delivery with. Needs STRUCTURE in the workspace.
+// Sealed at rest and never answered again. A pull takes the secret its program gave; an alert intake draws its own and answers it once in `secret`, which the monitoring program presents as a bearer token or signs each delivery with. Needs STRUCTURE in the workspace. Needs Assets' option *Discovery* in use at the connector's hub (`module.option_off`).
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
@@ -181667,7 +181667,7 @@ func (c *ClientWithResponses) SetCiConnectorCredentialWithBodyWithResponse(ctx c
 
 // SetCiConnectorCredentialWithResponse Set a connector's credential
 //
-// Sealed at rest and never answered again. A pull takes the secret its program gave; an alert intake draws its own and answers it once in `secret`, which the monitoring program presents as a bearer token or signs each delivery with. Needs STRUCTURE in the workspace.
+// Sealed at rest and never answered again. A pull takes the secret its program gave; an alert intake draws its own and answers it once in `secret`, which the monitoring program presents as a bearer token or signs each delivery with. Needs STRUCTURE in the workspace. Needs Assets' option *Discovery* in use at the connector's hub (`module.option_off`).
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //
@@ -181682,7 +181682,7 @@ func (c *ClientWithResponses) SetCiConnectorCredentialWithResponse(ctx context.C
 
 // RunCiConnectorWithBodyWithResponse Pull a connector's source now
 //
-// Page by page from where its last run ended, or from the beginning with `full`, each page through the reconciliation as the connector's source, up to 50 pages. A dry run fetches the first page and answers what would happen. A failure is answered by its message code and the cursor stays. Needs WRITE_ITEMS on the hub.
+// Page by page from where its last run ended, or from the beginning with `full`, each page through the reconciliation as the connector's source, up to 50 pages. A dry run fetches the first page and answers what would happen. A failure is answered by its message code and the cursor stays. Needs WRITE_ITEMS on the hub. Needs Assets' option *Discovery* in use at the connector's hub (`module.option_off`).
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
@@ -181697,7 +181697,7 @@ func (c *ClientWithResponses) RunCiConnectorWithBodyWithResponse(ctx context.Con
 
 // RunCiConnectorWithResponse Pull a connector's source now
 //
-// Page by page from where its last run ended, or from the beginning with `full`, each page through the reconciliation as the connector's source, up to 50 pages. A dry run fetches the first page and answers what would happen. A failure is answered by its message code and the cursor stays. Needs WRITE_ITEMS on the hub.
+// Page by page from where its last run ended, or from the beginning with `full`, each page through the reconciliation as the connector's source, up to 50 pages. A dry run fetches the first page and answers what would happen. A failure is answered by its message code and the cursor stays. Needs WRITE_ITEMS on the hub. Needs Assets' option *Discovery* in use at the connector's hub (`module.option_off`).
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //
@@ -181864,7 +181864,7 @@ func (c *ClientWithResponses) DefineCiRelationTypeWithResponse(ctx context.Conte
 
 // ListCiSourcesWithResponse The sources objects come from
 //
-// People (`manual`), files, programs and connectors by precedence, a lower rank first.
+// People (`manual`), files, programs and connectors by precedence, a lower rank first. Needs Assets' option *Discovery* allowed at the workspace (`module.option_off`).
 //
 // Returns a wrapper object for the known response body format(s).
 //
@@ -181879,7 +181879,7 @@ func (c *ClientWithResponses) ListCiSourcesWithResponse(ctx context.Context, req
 
 // DefineCiSourceWithBodyWithResponse Add or change a source
 //
-// Its kind, rank, the object types it may write, whether it may make new objects and a file source's mapping. Needs STRUCTURE in the workspace.
+// Its kind, rank, the object types it may write, whether it may make new objects and a file source's mapping. Needs STRUCTURE in the workspace. Needs Assets' option *Discovery* allowed at the workspace (`module.option_off`).
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
@@ -181894,7 +181894,7 @@ func (c *ClientWithResponses) DefineCiSourceWithBodyWithResponse(ctx context.Con
 
 // DefineCiSourceWithResponse Add or change a source
 //
-// Its kind, rank, the object types it may write, whether it may make new objects and a file source's mapping. Needs STRUCTURE in the workspace.
+// Its kind, rank, the object types it may write, whether it may make new objects and a file source's mapping. Needs STRUCTURE in the workspace. Needs Assets' option *Discovery* allowed at the workspace (`module.option_off`).
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //
@@ -184780,7 +184780,7 @@ func (c *ClientWithResponses) CreateChatBotWithResponse(ctx context.Context, hub
 
 // ListCiAlertsWithResponse A hub's alerts
 //
-// The alerts monitoring programs posted to the hub's intakes, the latest first, each problem once by its key, with the object its host names and the entry opened for it. Needs READ on the hub.
+// The alerts monitoring programs posted to the hub's intakes, the latest first, each problem once by its key, with the object its host names and the entry opened for it. Needs READ on the hub. Needs Assets' option *Discovery* in use at the hub (`module.option_off`).
 //
 // Returns a wrapper object for the known response body format(s).
 //
@@ -184840,7 +184840,7 @@ func (c *ClientWithResponses) StartCiCampaignWithResponse(ctx context.Context, h
 
 // ListCiDuplicatesWithResponse Open duplicates
 //
-// Sets of objects one reported item matched, waiting to be merged or called distinct. Needs READ on the hub.
+// Sets of objects one reported item matched, waiting to be merged or called distinct. Needs READ on the hub. Needs Assets' option *Discovery* in use at the hub (`module.option_off`).
 //
 // Returns a wrapper object for the known response body format(s).
 //
@@ -184915,7 +184915,7 @@ func (c *ClientWithResponses) DefineCiGroupWithResponse(ctx context.Context, hub
 
 // ListCiHoldsWithResponse Items held for review
 //
-// What the reconciliation held instead of making an object, newest first. Needs READ on the hub.
+// What the reconciliation held instead of making an object, newest first. Needs READ on the hub. Needs Assets' option *Discovery* in use at the hub (`module.option_off`).
 //
 // Returns a wrapper object for the known response body format(s).
 //
@@ -184930,7 +184930,7 @@ func (c *ClientWithResponses) ListCiHoldsWithResponse(ctx context.Context, hubId
 
 // ListCiRunsWithResponse A hub's reconciliation runs
 //
-// The newest first, with their figures and without their decisions. Needs READ on the hub.
+// The newest first, with their figures and without their decisions. Needs READ on the hub. Needs Assets' option *Discovery* in use at the hub (`module.option_off`).
 //
 // Returns a wrapper object for the known response body format(s).
 //
@@ -185035,7 +185035,7 @@ func (c *ClientWithResponses) ImportCiFileWithResponse(ctx context.Context, hubI
 
 // ReconcileCisWithBodyWithResponse Reconcile a source's payload
 //
-// Each item is identified - by the source's own key, then by its object type's identifier rules in order - and created, updated under the sources' precedence, held for review, or reported as a duplicate; every decision is explained. A dry run writes nothing. Needs WRITE_ITEMS on the hub.
+// Each item is identified - by the source's own key, then by its object type's identifier rules in order - and created, updated under the sources' precedence, held for review, or reported as a duplicate; every decision is explained. A dry run writes nothing. Needs WRITE_ITEMS on the hub. Needs Assets' option *Discovery* in use at the hub (`module.option_off`).
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
@@ -185050,7 +185050,7 @@ func (c *ClientWithResponses) ReconcileCisWithBodyWithResponse(ctx context.Conte
 
 // ReconcileCisWithResponse Reconcile a source's payload
 //
-// Each item is identified - by the source's own key, then by its object type's identifier rules in order - and created, updated under the sources' precedence, held for review, or reported as a duplicate; every decision is explained. A dry run writes nothing. Needs WRITE_ITEMS on the hub.
+// Each item is identified - by the source's own key, then by its object type's identifier rules in order - and created, updated under the sources' precedence, held for review, or reported as a duplicate; every decision is explained. A dry run writes nothing. Needs WRITE_ITEMS on the hub. Needs Assets' option *Discovery* in use at the hub (`module.option_off`).
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //
@@ -185065,7 +185065,7 @@ func (c *ClientWithResponses) ReconcileCisWithResponse(ctx context.Context, hubI
 
 // ListCiConnectorsWithResponse A hub's connectors
 //
-// The programs the hub's objects are pulled from and the monitoring programs that post alerts to it, with the source each writes as, the hosts it may reach, its period, whether a credential is set - never the credential - and how its last run ended. Needs READ on the hub.
+// The programs the hub's objects are pulled from and the monitoring programs that post alerts to it, with the source each writes as, the hosts it may reach, its period, whether a credential is set - never the credential - and how its last run ended. Needs READ on the hub. Needs Assets' option *Discovery* in use at the hub (`module.option_off`).
 //
 // Returns a wrapper object for the known response body format(s).
 //
@@ -185080,7 +185080,7 @@ func (c *ClientWithResponses) ListCiConnectorsWithResponse(ctx context.Context, 
 
 // DefineCiConnectorWithBodyWithResponse Add or change a connector
 //
-// Its kind (fixed once made), the connector source it writes as, the https address it pulls from, the kind's settings, further hosts it may reach, a period of 15 minutes to a week or none, whether it is on and an alert intake's collection. A connector is switched off, never deleted. Needs STRUCTURE in the workspace.
+// Its kind (fixed once made), the connector source it writes as, the https address it pulls from, the kind's settings, further hosts it may reach, a period of 15 minutes to a week or none, whether it is on and an alert intake's collection. A connector is switched off, never deleted. Needs STRUCTURE in the workspace. Needs Assets' option *Discovery* in use at the hub (`module.option_off`).
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
@@ -185095,7 +185095,7 @@ func (c *ClientWithResponses) DefineCiConnectorWithBodyWithResponse(ctx context.
 
 // DefineCiConnectorWithResponse Add or change a connector
 //
-// Its kind (fixed once made), the connector source it writes as, the https address it pulls from, the kind's settings, further hosts it may reach, a period of 15 minutes to a week or none, whether it is on and an alert intake's collection. A connector is switched off, never deleted. Needs STRUCTURE in the workspace.
+// Its kind (fixed once made), the connector source it writes as, the https address it pulls from, the kind's settings, further hosts it may reach, a period of 15 minutes to a week or none, whether it is on and an alert intake's collection. A connector is switched off, never deleted. Needs STRUCTURE in the workspace. Needs Assets' option *Discovery* in use at the hub (`module.option_off`).
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //

@@ -239,6 +239,11 @@ var optionRows = map[module.OptionRef][]string{
 	module.RequesterOrganisations: {
 		"ListRequesterOrganisations", "DefineRequesterOrganisation", "DeleteRequesterOrganisation",
 	},
+	module.Discovery: {
+		"ListCiSources", "DefineCiSource", "ListCiConnectors", "DefineCiConnector", "SetCiConnectorCredential",
+		"RunCiConnector", "ListCiAlerts", "ReconcileCis", "ListCiRuns", "ReadCiRun", "ListCiHolds", "DismissCiHold",
+		"ListCiDuplicates", "ResolveCiDuplicate",
+	},
 	module.ReplyTemplates: {"ListReplyTemplates", "DefineReplyTemplate", "DeleteReplyTemplate", "RenderReplyTemplate"},
 	module.Satisfaction:   {"RateMyRequest"},
 	module.PublicForms:    {"CreatePublicForm", "ReadPublicForm", "DeletePublicForm"},

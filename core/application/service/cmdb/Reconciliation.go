@@ -11,6 +11,7 @@ import (
 	appshared "github.com/Jersyfi/hubtask/core/application/shared"
 	"github.com/Jersyfi/hubtask/core/application/usecase"
 	domain "github.com/Jersyfi/hubtask/core/domain/model/cmdb"
+	"github.com/Jersyfi/hubtask/core/domain/model/module"
 	"github.com/Jersyfi/hubtask/core/domain/model/shared"
 	"github.com/Jersyfi/hubtask/core/domain/service"
 	"github.com/Jersyfi/hubtask/core/port/audit"
@@ -109,6 +110,7 @@ type ReconcileCis struct{ Inventory Inventory }
 func (h ReconcileCis) Descriptor() usecase.Descriptor {
 	return descriptor(usecase.Descriptor{
 		Name: ReconcileCisName, Permission: service.PermissionWriteItems,
+		Option: module.Discovery,
 		Summary: "Runs a source's payload of objects and relations through the one reconciliation " +
 			"every source writes through. Each item is identified - by the source's own key first, then by its " +
 			"object type's identifier rules in order - and created, updated under the sources' precedence, held for " +
@@ -204,6 +206,7 @@ type ListCiRuns struct{ Inventory Inventory }
 func (h ListCiRuns) Descriptor() usecase.Descriptor {
 	return descriptor(usecase.Descriptor{
 		Name: ListCiRunsName, Permission: service.PermissionRead,
+		Option: module.Discovery,
 		Summary: "Lists a hub's last reconciliation runs, the newest first, each with its source, who ran it and " +
 			"its figures (created, updated, unchanged, held, duplicates, refused, relations).",
 		SideEffects: "None. Reads only.", TokenScope: cisRead, ReadOnly: true,
@@ -241,8 +244,9 @@ type ReadCiRun struct{ Inventory Inventory }
 // Descriptor is the catalogue entry.
 func (h ReadCiRun) Descriptor() usecase.Descriptor {
 	return descriptor(usecase.Descriptor{
-		Name:              ReadCiRunName,
-		JudgedAtWorkspace: "names a discovery run, which the gate does not locate: judged at the workspace.", Permission: service.PermissionRead,
+		Name:       ReadCiRunName,
+		Option:     module.Discovery,
+		Permission: service.PermissionRead,
 		Summary: "Reads one reconciliation run with its explanation: for every item, the outcome, the object, the " +
 			"identifier rule that matched, the attributes taken and those kept and by which source, the " +
 			"candidates of a duplicate and the reason of a hold or refusal - by attribute name, never value.",
@@ -289,6 +293,7 @@ type ListCiHolds struct{ Inventory Inventory }
 func (h ListCiHolds) Descriptor() usecase.Descriptor {
 	return descriptor(usecase.Descriptor{
 		Name: ListCiHoldsName, Permission: service.PermissionRead,
+		Option: module.Discovery,
 		Summary: "Lists the items the reconciliation held for review in a hub instead of making an object nobody " +
 			"could find again: without a usable identifier, from a source that may not create, or of an object type " +
 			"the source may not write. Each is resolved by a person making the object or dismissing it.",
@@ -325,8 +330,9 @@ type DismissCiHold struct{ Inventory Inventory }
 // Descriptor is the catalogue entry.
 func (h DismissCiHold) Descriptor() usecase.Descriptor {
 	return descriptor(usecase.Descriptor{
-		Name:              DismissCiHoldName,
-		JudgedAtWorkspace: "names a hold, which the gate does not locate: judged at the workspace.", Permission: service.PermissionWriteItems,
+		Name:       DismissCiHoldName,
+		Option:     module.Discovery,
+		Permission: service.PermissionWriteItems,
 		Summary: "Closes an item the reconciliation held - after a person made its object by hand, or because it " +
 			"is not one. The hold stays on record with who closed it.",
 		SideEffects: "Closes the hold and writes an audit entry.", TokenScope: cisWrite,
@@ -378,6 +384,7 @@ type ListCiDuplicates struct{ Inventory Inventory }
 func (h ListCiDuplicates) Descriptor() usecase.Descriptor {
 	return descriptor(usecase.Descriptor{
 		Name: ListCiDuplicatesName, Permission: service.PermissionRead,
+		Option: module.Discovery,
 		Summary: "Lists a hub's open duplicates: sets of objects one reported item matched by the " +
 			"same identifier rule, waiting for a person to merge them or say they are distinct.",
 		SideEffects: "None. Reads only.", TokenScope: cisRead, ReadOnly: true,
@@ -413,8 +420,9 @@ type ResolveCiDuplicate struct{ Inventory Inventory }
 // Descriptor is the catalogue entry.
 func (h ResolveCiDuplicate) Descriptor() usecase.Descriptor {
 	return descriptor(usecase.Descriptor{
-		Name:              ResolveCiDuplicateName,
-		JudgedAtWorkspace: "names a duplicate, which the gate does not locate: judged at the workspace.", Permission: service.PermissionWriteItems,
+		Name:       ResolveCiDuplicateName,
+		Option:     module.Discovery,
+		Permission: service.PermissionWriteItems,
 		Summary: "Resolves an open duplicate. With a survivor, every other object of it is merged in: the survivor " +
 			"keeps its identity and values and takes the attributes it lacks, the others' source keys and " +
 			"relations; each other object is retired as merged into it and kept, never deleted. Without one, the " +

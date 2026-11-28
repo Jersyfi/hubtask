@@ -6337,6 +6337,24 @@ func moduleObjects(items settingservice.GateItems) map[string]settingservice.Gat
 			found, err := postgres.NewCmdbRepository().FindCI(ctx, id, false)
 			return found.HubID, err
 		},
+		// Discovery's connectors, runs, holds and duplicates are judged at their hub; run_id and
+		// hold_id name other modules' objects as well.
+		settingservice.GateObjectKey(moduledomain.Assets, "connector_id"): func(ctx context.Context, id shared.ID) (shared.ID, error) {
+			found, err := postgres.NewCmdbConnectorRepository().FindConnector(ctx, id, false)
+			return found.HubID, err
+		},
+		settingservice.GateObjectKey(moduledomain.Assets, "run_id"): func(ctx context.Context, id shared.ID) (shared.ID, error) {
+			found, err := postgres.NewCmdbRepository().FindRun(ctx, id)
+			return found.HubID, err
+		},
+		settingservice.GateObjectKey(moduledomain.Assets, "hold_id"): func(ctx context.Context, id shared.ID) (shared.ID, error) {
+			found, err := postgres.NewCmdbRepository().FindHold(ctx, id)
+			return found.HubID, err
+		},
+		settingservice.GateObjectKey(moduledomain.Assets, "duplicate_id"): func(ctx context.Context, id shared.ID) (shared.ID, error) {
+			found, err := postgres.NewCmdbRepository().FindDuplicate(ctx, id)
+			return found.HubID, err
+		},
 		// A workspace's goal or dashboard has no hub, and is judged at the workspace.
 		"goal_id": func(ctx context.Context, id shared.ID) (shared.ID, error) {
 			found, err := postgres.NewGoalRepository().Goal(ctx, id)
