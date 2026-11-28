@@ -6266,7 +6266,9 @@ paths:
       x-hubtask-rest: generated
       x-hubtask-cli: "cmdb asset ls"
       summary: A hub's register records
-      description: In object order after a cursor, narrowed to a state when given. Needs READ on the hub.
+      description: >
+        In object order after a cursor, narrowed to a state when given. Needs READ on the hub. Needs
+        Assets' option *Device and licence register* in use at the hub (`module.option_off`).
       parameters:
         - { name: state, in: query, schema: { type: string, enum: [REQUESTED, ORDERED, IN_STOCK, DEPLOYED, RETIRED, DISPOSED] } }
         - { name: after, in: query, schema: { type: string, format: uuid } }
@@ -6291,7 +6293,10 @@ paths:
       x-hubtask-rest: generated
       x-hubtask-cli: "ci asset"
       summary: An object's register record
-      description: With the steps of its life, oldest first. Not found when it has none. Needs READ on the hub.
+      description: >
+        With the steps of its life, oldest first. Not found when it has none. Needs READ on the hub.
+        Needs Assets' option *Device and licence register* in use at the object's hub
+        (`module.option_off`).
       responses:
         "200":
           description: The register record
@@ -6309,7 +6314,8 @@ paths:
       description: >
         Its tag, cost, purchase, supplier, warranty, contract, stockroom, holder and request; a new
         record starts in the state given, REQUESTED when none. A member left out stays, null clears
-        it. Needs WRITE_ITEMS on the hub.
+        it. Needs WRITE_ITEMS on the hub. Needs Assets' option *Device and licence register* in use
+        at the object's hub (`module.option_off`).
       parameters:
         - $ref: "#/components/parameters/IfMatch"
       requestBody:
@@ -6340,6 +6346,8 @@ paths:
       description: >
         The object's lifecycle stage follows. Disposing needs the method and the reference of the
         certificate that proves it; a disposed object moves no more. Needs WRITE_ITEMS on the hub.
+        Needs Assets' option *Device and licence register* in use at the object's hub
+        (`module.option_off`).
       parameters:
         - $ref: "#/components/parameters/IfMatch"
       requestBody:

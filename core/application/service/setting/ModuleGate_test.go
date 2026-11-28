@@ -248,6 +248,7 @@ var optionRows = map[module.OptionRef][]string{
 		"ListCiCampaigns", "StartCiCampaign", "ReadCiCampaign", "AttestCi", "ConfirmCi", "RemindCiCampaign",
 		"CloseCiCampaign",
 	},
+	module.Register:       {"ListCiAssets", "ReadCiAsset", "RegisterCiAsset", "MoveCiAsset"},
 	module.ReplyTemplates: {"ListReplyTemplates", "DefineReplyTemplate", "DeleteReplyTemplate", "RenderReplyTemplate"},
 	module.Satisfaction:   {"RateMyRequest"},
 	module.PublicForms:    {"CreatePublicForm", "ReadPublicForm", "DeletePublicForm"},

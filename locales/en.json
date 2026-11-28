@@ -4739,6 +4739,7 @@
   "app.products.service_desk.organisations": "Requester organisations",
   "app.products.assets.discovery": "Discovery",
   "app.products.assets.attestation": "Attestation",
+  "app.products.assets.register": "Device and licence register",
   "app.products.service_desk.satisfaction": "Satisfaction",
   "app.modules.name_insight": "Insight",
   "app.modules.hint_insight": "Dashboards, digests and figures over saved views.",

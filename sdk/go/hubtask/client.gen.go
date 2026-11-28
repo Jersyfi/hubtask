@@ -38685,14 +38685,14 @@ type ClientInterface interface {
 
 	// ReadCiAsset An object's register record
 	//
-	// With the steps of its life, oldest first. Not found when it has none. Needs READ on the hub.
+	// With the steps of its life, oldest first. Not found when it has none. Needs READ on the hub. Needs Assets' option *Device and licence register* in use at the object's hub (`module.option_off`).
 	//
 	// Corresponds with GET /cis/{ciId}/asset (the `ReadCiAsset` operationId).
 	ReadCiAsset(ctx context.Context, ciId openapi_types.UUID, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// RegisterCiAssetWithBody Write an object's register record
 	//
-	// Its tag, cost, purchase, supplier, warranty, contract, stockroom, holder and request; a new record starts in the state given, REQUESTED when none. A member left out stays, null clears it. Needs WRITE_ITEMS on the hub.
+	// Its tag, cost, purchase, supplier, warranty, contract, stockroom, holder and request; a new record starts in the state given, REQUESTED when none. A member left out stays, null clears it. Needs WRITE_ITEMS on the hub. Needs Assets' option *Device and licence register* in use at the object's hub (`module.option_off`).
 	//
 	// Takes any type of body and a specified content type.
 	//
@@ -38701,7 +38701,7 @@ type ClientInterface interface {
 
 	// RegisterCiAsset Write an object's register record
 	//
-	// Its tag, cost, purchase, supplier, warranty, contract, stockroom, holder and request; a new record starts in the state given, REQUESTED when none. A member left out stays, null clears it. Needs WRITE_ITEMS on the hub.
+	// Its tag, cost, purchase, supplier, warranty, contract, stockroom, holder and request; a new record starts in the state given, REQUESTED when none. A member left out stays, null clears it. Needs WRITE_ITEMS on the hub. Needs Assets' option *Device and licence register* in use at the object's hub (`module.option_off`).
 	//
 	// Takes a body of the `application/json` content type.
 	//
@@ -38710,7 +38710,7 @@ type ClientInterface interface {
 
 	// MoveCiAssetWithBody Move a register record through its life
 	//
-	// The object's lifecycle stage follows. Disposing needs the method and the reference of the certificate that proves it; a disposed object moves no more. Needs WRITE_ITEMS on the hub.
+	// The object's lifecycle stage follows. Disposing needs the method and the reference of the certificate that proves it; a disposed object moves no more. Needs WRITE_ITEMS on the hub. Needs Assets' option *Device and licence register* in use at the object's hub (`module.option_off`).
 	//
 	// Takes any type of body and a specified content type.
 	//
@@ -38719,7 +38719,7 @@ type ClientInterface interface {
 
 	// MoveCiAsset Move a register record through its life
 	//
-	// The object's lifecycle stage follows. Disposing needs the method and the reference of the certificate that proves it; a disposed object moves no more. Needs WRITE_ITEMS on the hub.
+	// The object's lifecycle stage follows. Disposing needs the method and the reference of the certificate that proves it; a disposed object moves no more. Needs WRITE_ITEMS on the hub. Needs Assets' option *Device and licence register* in use at the object's hub (`module.option_off`).
 	//
 	// Takes a body of the `application/json` content type.
 	//
@@ -40451,7 +40451,7 @@ type ClientInterface interface {
 
 	// ListCiAssets A hub's register records
 	//
-	// In object order after a cursor, narrowed to a state when given. Needs READ on the hub.
+	// In object order after a cursor, narrowed to a state when given. Needs READ on the hub. Needs Assets' option *Device and licence register* in use at the hub (`module.option_off`).
 	//
 	// Corresponds with GET /hubs/{hubId}/assets (the `ListCiAssets` operationId).
 	ListCiAssets(ctx context.Context, hubId openapi_types.UUID, params *ListCiAssetsParams, reqEditors ...RequestEditorFn) (*http.Response, error)
@@ -54657,7 +54657,7 @@ func (c *Client) UpdateCi(ctx context.Context, ciId openapi_types.UUID, params *
 
 // ReadCiAsset An object's register record
 //
-// With the steps of its life, oldest first. Not found when it has none. Needs READ on the hub.
+// With the steps of its life, oldest first. Not found when it has none. Needs READ on the hub. Needs Assets' option *Device and licence register* in use at the object's hub (`module.option_off`).
 //
 // Corresponds with GET /cis/{ciId}/asset (the `ReadCiAsset` operationId).
 func (c *Client) ReadCiAsset(ctx context.Context, ciId openapi_types.UUID, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -54674,7 +54674,7 @@ func (c *Client) ReadCiAsset(ctx context.Context, ciId openapi_types.UUID, reqEd
 
 // RegisterCiAssetWithBody Write an object's register record
 //
-// Its tag, cost, purchase, supplier, warranty, contract, stockroom, holder and request; a new record starts in the state given, REQUESTED when none. A member left out stays, null clears it. Needs WRITE_ITEMS on the hub.
+// Its tag, cost, purchase, supplier, warranty, contract, stockroom, holder and request; a new record starts in the state given, REQUESTED when none. A member left out stays, null clears it. Needs WRITE_ITEMS on the hub. Needs Assets' option *Device and licence register* in use at the object's hub (`module.option_off`).
 //
 // Takes any type of body and a specified content type.
 //
@@ -54693,7 +54693,7 @@ func (c *Client) RegisterCiAssetWithBody(ctx context.Context, ciId openapi_types
 
 // RegisterCiAsset Write an object's register record
 //
-// Its tag, cost, purchase, supplier, warranty, contract, stockroom, holder and request; a new record starts in the state given, REQUESTED when none. A member left out stays, null clears it. Needs WRITE_ITEMS on the hub.
+// Its tag, cost, purchase, supplier, warranty, contract, stockroom, holder and request; a new record starts in the state given, REQUESTED when none. A member left out stays, null clears it. Needs WRITE_ITEMS on the hub. Needs Assets' option *Device and licence register* in use at the object's hub (`module.option_off`).
 //
 // Takes a body of the `application/json` content type.
 //
@@ -54712,7 +54712,7 @@ func (c *Client) RegisterCiAsset(ctx context.Context, ciId openapi_types.UUID, p
 
 // MoveCiAssetWithBody Move a register record through its life
 //
-// The object's lifecycle stage follows. Disposing needs the method and the reference of the certificate that proves it; a disposed object moves no more. Needs WRITE_ITEMS on the hub.
+// The object's lifecycle stage follows. Disposing needs the method and the reference of the certificate that proves it; a disposed object moves no more. Needs WRITE_ITEMS on the hub. Needs Assets' option *Device and licence register* in use at the object's hub (`module.option_off`).
 //
 // Takes any type of body and a specified content type.
 //
@@ -54731,7 +54731,7 @@ func (c *Client) MoveCiAssetWithBody(ctx context.Context, ciId openapi_types.UUI
 
 // MoveCiAsset Move a register record through its life
 //
-// The object's lifecycle stage follows. Disposing needs the method and the reference of the certificate that proves it; a disposed object moves no more. Needs WRITE_ITEMS on the hub.
+// The object's lifecycle stage follows. Disposing needs the method and the reference of the certificate that proves it; a disposed object moves no more. Needs WRITE_ITEMS on the hub. Needs Assets' option *Device and licence register* in use at the object's hub (`module.option_off`).
 //
 // Takes a body of the `application/json` content type.
 //
@@ -58603,7 +58603,7 @@ func (c *Client) UpdateGroupWithApplicationMergePatchPlusJSONBody(ctx context.Co
 
 // ListCiAssets A hub's register records
 //
-// In object order after a cursor, narrowed to a state when given. Needs READ on the hub.
+// In object order after a cursor, narrowed to a state when given. Needs READ on the hub. Needs Assets' option *Device and licence register* in use at the hub (`module.option_off`).
 //
 // Corresponds with GET /hubs/{hubId}/assets (the `ListCiAssets` operationId).
 func (c *Client) ListCiAssets(ctx context.Context, hubId openapi_types.UUID, params *ListCiAssetsParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -120710,7 +120710,7 @@ type ClientWithResponsesInterface interface {
 
 	// ReadCiAssetWithResponse An object's register record
 	//
-	// With the steps of its life, oldest first. Not found when it has none. Needs READ on the hub.
+	// With the steps of its life, oldest first. Not found when it has none. Needs READ on the hub. Needs Assets' option *Device and licence register* in use at the object's hub (`module.option_off`).
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -120719,7 +120719,7 @@ type ClientWithResponsesInterface interface {
 
 	// RegisterCiAssetWithBodyWithResponse Write an object's register record
 	//
-	// Its tag, cost, purchase, supplier, warranty, contract, stockroom, holder and request; a new record starts in the state given, REQUESTED when none. A member left out stays, null clears it. Needs WRITE_ITEMS on the hub.
+	// Its tag, cost, purchase, supplier, warranty, contract, stockroom, holder and request; a new record starts in the state given, REQUESTED when none. A member left out stays, null clears it. Needs WRITE_ITEMS on the hub. Needs Assets' option *Device and licence register* in use at the object's hub (`module.option_off`).
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -120728,7 +120728,7 @@ type ClientWithResponsesInterface interface {
 
 	// RegisterCiAssetWithResponse Write an object's register record
 	//
-	// Its tag, cost, purchase, supplier, warranty, contract, stockroom, holder and request; a new record starts in the state given, REQUESTED when none. A member left out stays, null clears it. Needs WRITE_ITEMS on the hub.
+	// Its tag, cost, purchase, supplier, warranty, contract, stockroom, holder and request; a new record starts in the state given, REQUESTED when none. A member left out stays, null clears it. Needs WRITE_ITEMS on the hub. Needs Assets' option *Device and licence register* in use at the object's hub (`module.option_off`).
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -120737,7 +120737,7 @@ type ClientWithResponsesInterface interface {
 
 	// MoveCiAssetWithBodyWithResponse Move a register record through its life
 	//
-	// The object's lifecycle stage follows. Disposing needs the method and the reference of the certificate that proves it; a disposed object moves no more. Needs WRITE_ITEMS on the hub.
+	// The object's lifecycle stage follows. Disposing needs the method and the reference of the certificate that proves it; a disposed object moves no more. Needs WRITE_ITEMS on the hub. Needs Assets' option *Device and licence register* in use at the object's hub (`module.option_off`).
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -120746,7 +120746,7 @@ type ClientWithResponsesInterface interface {
 
 	// MoveCiAssetWithResponse Move a register record through its life
 	//
-	// The object's lifecycle stage follows. Disposing needs the method and the reference of the certificate that proves it; a disposed object moves no more. Needs WRITE_ITEMS on the hub.
+	// The object's lifecycle stage follows. Disposing needs the method and the reference of the certificate that proves it; a disposed object moves no more. Needs WRITE_ITEMS on the hub. Needs Assets' option *Device and licence register* in use at the object's hub (`module.option_off`).
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -122650,7 +122650,7 @@ type ClientWithResponsesInterface interface {
 
 	// ListCiAssetsWithResponse A hub's register records
 	//
-	// In object order after a cursor, narrowed to a state when given. Needs READ on the hub.
+	// In object order after a cursor, narrowed to a state when given. Needs READ on the hub. Needs Assets' option *Device and licence register* in use at the hub (`module.option_off`).
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -181412,7 +181412,7 @@ func (c *ClientWithResponses) UpdateCiWithResponse(ctx context.Context, ciId ope
 
 // ReadCiAssetWithResponse An object's register record
 //
-// With the steps of its life, oldest first. Not found when it has none. Needs READ on the hub.
+// With the steps of its life, oldest first. Not found when it has none. Needs READ on the hub. Needs Assets' option *Device and licence register* in use at the object's hub (`module.option_off`).
 //
 // Returns a wrapper object for the known response body format(s).
 //
@@ -181427,7 +181427,7 @@ func (c *ClientWithResponses) ReadCiAssetWithResponse(ctx context.Context, ciId 
 
 // RegisterCiAssetWithBodyWithResponse Write an object's register record
 //
-// Its tag, cost, purchase, supplier, warranty, contract, stockroom, holder and request; a new record starts in the state given, REQUESTED when none. A member left out stays, null clears it. Needs WRITE_ITEMS on the hub.
+// Its tag, cost, purchase, supplier, warranty, contract, stockroom, holder and request; a new record starts in the state given, REQUESTED when none. A member left out stays, null clears it. Needs WRITE_ITEMS on the hub. Needs Assets' option *Device and licence register* in use at the object's hub (`module.option_off`).
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
@@ -181442,7 +181442,7 @@ func (c *ClientWithResponses) RegisterCiAssetWithBodyWithResponse(ctx context.Co
 
 // RegisterCiAssetWithResponse Write an object's register record
 //
-// Its tag, cost, purchase, supplier, warranty, contract, stockroom, holder and request; a new record starts in the state given, REQUESTED when none. A member left out stays, null clears it. Needs WRITE_ITEMS on the hub.
+// Its tag, cost, purchase, supplier, warranty, contract, stockroom, holder and request; a new record starts in the state given, REQUESTED when none. A member left out stays, null clears it. Needs WRITE_ITEMS on the hub. Needs Assets' option *Device and licence register* in use at the object's hub (`module.option_off`).
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //
@@ -181457,7 +181457,7 @@ func (c *ClientWithResponses) RegisterCiAssetWithResponse(ctx context.Context, c
 
 // MoveCiAssetWithBodyWithResponse Move a register record through its life
 //
-// The object's lifecycle stage follows. Disposing needs the method and the reference of the certificate that proves it; a disposed object moves no more. Needs WRITE_ITEMS on the hub.
+// The object's lifecycle stage follows. Disposing needs the method and the reference of the certificate that proves it; a disposed object moves no more. Needs WRITE_ITEMS on the hub. Needs Assets' option *Device and licence register* in use at the object's hub (`module.option_off`).
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
@@ -181472,7 +181472,7 @@ func (c *ClientWithResponses) MoveCiAssetWithBodyWithResponse(ctx context.Contex
 
 // MoveCiAssetWithResponse Move a register record through its life
 //
-// The object's lifecycle stage follows. Disposing needs the method and the reference of the certificate that proves it; a disposed object moves no more. Needs WRITE_ITEMS on the hub.
+// The object's lifecycle stage follows. Disposing needs the method and the reference of the certificate that proves it; a disposed object moves no more. Needs WRITE_ITEMS on the hub. Needs Assets' option *Device and licence register* in use at the object's hub (`module.option_off`).
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //
@@ -184660,7 +184660,7 @@ func (c *ClientWithResponses) UpdateGroupWithApplicationMergePatchPlusJSONBodyWi
 
 // ListCiAssetsWithResponse A hub's register records
 //
-// In object order after a cursor, narrowed to a state when given. Needs READ on the hub.
+// In object order after a cursor, narrowed to a state when given. Needs READ on the hub. Needs Assets' option *Device and licence register* in use at the hub (`module.option_off`).
 //
 // Returns a wrapper object for the known response body format(s).
 //

@@ -105,6 +105,10 @@ var Discovery = OptionRef{Module: Assets, Option: "discovery"}
 // (UC-AST-10).
 var Attestation = OptionRef{Module: Assets, Option: "attestation"}
 
+// Register lets a hub keep its devices' and licences' register records through their life to
+// their disposal (UC-AST-12).
+var Register = OptionRef{Module: Assets, Option: "register"}
+
 // options is the catalogue of options, per module in Keys' order.
 var options = []Option{
 	{Module: Workflows, Key: TypesForms.Option, Standard: true},
@@ -121,6 +125,7 @@ var options = []Option{
 	{Module: ServiceDesk, Key: RequesterOrganisations.Option},
 	{Module: Assets, Key: Discovery.Option},
 	{Module: Assets, Key: Attestation.Option},
+	{Module: Assets, Key: Register.Option},
 }
 
 // Options is every option of the catalogue.
