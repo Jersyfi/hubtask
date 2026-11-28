@@ -117,7 +117,7 @@ func (r ItemRepository) groups(
 	boundary := r.positionIn(search.Spec.Sort, derived)
 
 	for index, item := range items {
-		key, present := groupKeyOf(search.Spec.GroupBy.Field, item)
+		key, present := groupKeyOf(search.Spec.GroupBy, item)
 		absent := !present
 		if keyed {
 			// A keyed grouping's key is the statement's (group_key): an ancestor is not on the row,
@@ -469,7 +469,15 @@ func derivedKeys(
 // Text for every kind of field, because a group key travels to the client as text: the contract's
 // group key is a nullable string, and a board column is looked up by the identifier it was drawn
 // with (api-guidelines.md §3).
-func groupKeyOf(field view.Field, item work.WorkItem) (string, bool) {
+func groupKeyOf(grouping view.GroupBy, item work.WorkItem) (string, bool) {
+	field := grouping.Field
+	if field.Name == view.FieldDueBucket {
+		var due *time.Time
+		if item.Due != nil {
+			due = &item.Due.At
+		}
+		return grouping.Due.Bucket(due), true
+	}
 	if _, custom := view.CustomField(field.Name); custom {
 		return query.GroupKey(field, item)
 	}

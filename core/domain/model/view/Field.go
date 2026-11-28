@@ -110,10 +110,12 @@ const (
 	FieldCompletedAt = "completed_at"
 	FieldStartAt     = "start_at"
 	FieldDueAt       = "due_at"
-	FieldArchivedAt  = "archived_at"
-	FieldLabels      = "labels"
-	FieldAssigneeID  = "assignee_id"
-	FieldMembers     = "members"
+	// FieldDueBucket is where the entry's due date falls from the reader's today (DueMoments).
+	FieldDueBucket  = "due_bucket"
+	FieldArchivedAt = "archived_at"
+	FieldLabels     = "labels"
+	FieldAssigneeID = "assignee_id"
+	FieldMembers    = "members"
 	// FieldText is the one field with no column of its own: the full-text index over an entry's
 	// title and notes, which is what MATCHES reads. A virtual name rather than `title` or `notes`,
 	// because the vector covers both and a client that searched `title` and matched a word in the
@@ -368,6 +370,14 @@ var catalogue = []Field{
 		Name: FieldDueAt, Kind: KindTimestamp,
 		Operators: []Operator{OpLt, OpLte, OpGt, OpGte, OpBetween, OpIsNull},
 		Nullable:  true, Sortable: true,
+	},
+	{
+		// Never absent: an entry without a due date stands in NONE. Not sortable: the buckets are
+		// due_at ranges, and a sort by due_at already orders them.
+		Name: FieldDueBucket, Kind: KindEnum,
+		Operators: []Operator{OpEq, OpIn},
+		Values:    DueBuckets(),
+		Groupable: true,
 	},
 	{
 		Name: FieldArchivedAt, Kind: KindTimestamp,

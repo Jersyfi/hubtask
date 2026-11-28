@@ -70,6 +70,8 @@ type SearchItems struct {
 	Critical CriticalPath
 	// Levels answers `level`; unwired, it is refused.
 	Levels repository.Levels
+	// Weeks answers the calendar `due_bucket`'s week ends by; unwired, Monday to Friday.
+	Weeks WeekCalendars
 }
 
 // QueryMeaning turns what somebody typed into a vector, or says it cannot.
@@ -174,6 +176,13 @@ func (h SearchItems) Execute(
 	}
 	if view.NeedsOf(request.Filter).Levels {
 		answered, err := answerLevels(ctx, actor, h.UnitOfWork, h.Levels, view.Spec{Filter: request.Filter}, "")
+		if err != nil {
+			return repository.ItemHitPage{}, err
+		}
+		request.Filter = answered.Filter
+	}
+	if view.NeedsOf(request.Filter).Due {
+		answered, err := answerDue(ctx, actor, h.UnitOfWork, h.Clock, h.Weeks, view.Spec{Filter: request.Filter}, "")
 		if err != nil {
 			return repository.ItemHitPage{}, err
 		}

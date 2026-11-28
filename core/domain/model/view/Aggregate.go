@@ -305,8 +305,10 @@ func ParseAggregation(raw any, path string) (Aggregation, error) {
 		if err != nil {
 			return Aggregation{}, err
 		}
-		// A summary keys a row by one value: a grouping in pages but by parent_id has none.
-		if paged := (GroupBy{Field: target}).Paged(); !target.Groupable || paged && target.Name != FieldParentID {
+		// A summary keys a row by one value: a grouping in pages but by parent_id has none. Its
+		// buckets need the reader's moments, which a summary does not answer yet.
+		if paged := (GroupBy{Field: target}).Paged(); !target.Groupable || paged && target.Name != FieldParentID ||
+			target.Name == FieldDueBucket {
 			return Aggregation{}, fieldError(path+"/group_by", "query.field_not_groupable",
 				map[string]string{"field": target.Name})
 		}

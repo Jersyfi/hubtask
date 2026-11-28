@@ -109,6 +109,9 @@ type GroupBy struct {
 	// Options are the groups of a grouping by a MULTI_SELECT field (Listed), in the definitions'
 	// order, answered by the use case (Spec.AnswerOptions).
 	Options []string
+	// Due are the reader's moments a grouping by due_bucket cuts its buckets at, answered by the
+	// use case (Spec.AnswerDue).
+	Due DueMoments
 }
 
 // GroupUnavailable is the key of the one group of entries whose parent is out of the reader's

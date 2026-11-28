@@ -130,7 +130,7 @@ func Groups(search repository.ItemSearch, probe int) (Statement, error) {
 	groupField := search.Spec.GroupBy.Field
 	_, customGroup := view.CustomField(groupField.Name)
 	group, prefixed := column(groupField, itemPrefix)
-	if !prefixed && !customGroup {
+	if !prefixed && !customGroup && groupField.Name != view.FieldDueBucket {
 		return Statement{}, errFieldNotCompilable(groupField)
 	}
 
@@ -153,6 +153,8 @@ func Groups(search repository.ItemSearch, probe int) (Statement, error) {
 	switch known := knownValues(groupField); {
 	case groupField.Name == view.FieldLevel:
 		b.levelColumns(search, probe)
+	case groupField.Name == view.FieldDueBucket:
+		b.dueColumns(search, probe)
 	case known != nil:
 		b.columns(search, group, known, probe)
 	case !customGroup && skipsThrough(search):
@@ -174,6 +176,9 @@ func Groups(search repository.ItemSearch, probe int) (Statement, error) {
 		b.write(`array_position(`)
 		b.param(levelKeys(search.Spec.GroupBy.Levels))
 		b.write(`::text[], `, outer, `) ASC NULLS LAST, `)
+	case groupField.Name == view.FieldDueBucket:
+		b.dueOrder(search.Spec.GroupBy.Due)
+		b.write(` ASC, `)
 	default:
 		b.write(outer, ` ASC NULLS LAST, `)
 	}
@@ -496,6 +501,14 @@ func Count(search repository.ItemSearch) (Statement, error) {
 	if !search.Spec.GroupBy.CountsGroups() {
 		b.write(`SELECT count(*)::bigint FROM work_item wi WHERE `)
 		b.predicates(search)
+		return b.statement()
+	}
+	if search.Spec.GroupBy.Field.Name == view.FieldDueBucket {
+		b.write(`SELECT `)
+		b.dueKey(search.Spec.GroupBy.Due)
+		b.write(`, count(*)::bigint FROM work_item wi WHERE `)
+		b.predicates(search)
+		b.write(` GROUP BY 1`)
 		return b.statement()
 	}
 	if _, custom := view.CustomField(search.Spec.GroupBy.Field.Name); custom {
@@ -1144,6 +1157,9 @@ func (b *builder) leaf(node view.Node) {
 		return
 	case view.FieldLevel:
 		b.level(node)
+		return
+	case view.FieldDueBucket:
+		b.dueBucket(node)
 		return
 	case view.FieldParent:
 		b.parent(node)

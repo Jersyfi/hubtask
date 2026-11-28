@@ -26,6 +26,8 @@ type Asked struct {
 	// Collections are the collections the reader reads: an ancestor leaf follows a part to its
 	// parent in another place only in one of them. Nil reads none.
 	Collections []shared.ID
+	// Due are the reader's moments a due_bucket leaf compares against.
+	Due DueMoments
 }
 
 // LevelRef is a level as a statement compares it: an entry stands on it when its shape is Shape
@@ -67,13 +69,15 @@ type Needs struct {
 	// CollectionsFor names the first such leaf's field.
 	Collections    bool
 	CollectionsFor string
+	// Due is whether a due_bucket leaf needs the reader's moments.
+	Due bool
 	// Groups are the group placeholders the tree names, each once.
 	Groups []Placeholder
 }
 
 // Any reports whether the tree needs anything.
 func (n Needs) Any() bool {
-	return n.Time || n.Critical || n.Levels || n.Readable || n.Collections || len(n.Groups) > 0
+	return n.Time || n.Critical || n.Levels || n.Readable || n.Collections || n.Due || len(n.Groups) > 0
 }
 
 // NeedsOf walks a tree, resolved or not, for what it asks.
@@ -100,6 +104,8 @@ func NeedsOf(node *Node) Needs {
 			needs.Levels = true
 		case FieldParent:
 			needs.Readable = true
+		case FieldDueBucket:
+			needs.Due = true
 		}
 		if _, ancestor := AncestorField(n.Field.Name); ancestor {
 			if !needs.Collections {

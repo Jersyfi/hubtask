@@ -264,6 +264,9 @@ Premises of the concept or specification the code proved false, and how the buil
     `PartProgress` exist on `ItemParts`. A group's heads need one batched read of the heads beside them.
 48. *`wi_entry_type_idx` is on the plain column* (0217): `(tenant_id, entry_type) WHERE entry_type IS NOT
     NULL`, no expression index; see Findings.
+49. *data §8.3's due-bucket CASE asked `NOT is_completed` for `OVERDUE`*, so a completed entry due
+    before today fell into `TODAY`, against its own strategy ("each a `due_at` range"). Corrected in
+    data §8.3: the five buckets are pure `due_at` ranges and completion plays no part (choice 130).
 
 **Stage S0:**
 
@@ -927,16 +930,26 @@ Premises of the concept or specification the code proved false, and how the buil
      answers `count` (`GroupBy.CountsGroups`); before, the repository read that statement as keyed
      and failed, and a MULTI_SELECT grouping's count did not compile. A count per option, per label
      or per parent is not built; a board that needs it asks P11.
-130. *`due_bucket`'s week end has no one calendar to read*: a workspace and a hub keep business
-     calendars under keys (`servicedesk.Calendars`, `HubCalendars`; installation calendars beside
-     them), and nothing names one as the workspace's working hours or the hub's own calendar. D-15
-     and contract §5 say "the hub's own calendar, else the workspace's working hours" as if there
-     were one. Not built; the next worker decides which calendar counts (the option that changes no
-     rule: the hub's calendar under the key its collection's SLA policy names, else the workspace's
-     calendar of the first key, else Monday to Friday in the reader's zone) and records it here.
-     Data §8.3's CASE puts a completed entry due before today in `TODAY` (`OVERDUE` asks `NOT
-     is_completed`, the next branch is `due_at < $tomorrow`); built as written unless the next
-     worker corrects it as a premise.
+130. *`due_bucket`'s week end and its buckets* (decided by the steering session, shown to the owner
+     in the feedback round): (a) *This week* ends on the week's last working day by the hub's
+     business calendar under the key its collection's SLA policy names, else by the workspace's
+     calendar of the first key, else Monday to Friday in the reader's zone. Nothing names a hub's
+     working week or the workspace's working hours (`servicedesk.Calendars`, `HubCalendars`), so the
+     SLA's calendar stands for both. Built: `calendar.WeekEnd(today, weekStart, own, workspace)`
+     (the first calendar built, else Monday to Friday; the day may lie before today, a week without
+     a working day has none), which P6's `DropWrite` reuses; `servicedesk.WeekCalendars` reads the
+     first enabled requester policy (no `AssigneeGroup`) measuring the hub (its `HubID` the hub or
+     none) with a calendar key, the hub's own calendar under it, and the workspace's first calendar
+     by key (`ListCalendars` orders by key; the installation's calendars are no rows and do not
+     count). "The workspace's calendar of the first key" is read as the workspace's first key, not
+     the policy's key: the owner may overrule it. A collection's hub is its parent; a hub scope is
+     the hub; a search without a place reads no policy. (b) The five buckets are pure `due_at`
+     ranges, as data §8.3's strategy says: `NONE` (no date), `OVERDUE` (before today), `TODAY`,
+     `THIS_WEEK` (tomorrow up to the midnight after the week's end, empty once the week's end is
+     past), `LATER`; completion plays no part, so a completed entry due before today is `OVERDUE`
+     (premise 49). The moments are the reader's midnights (`actor.TimeZone`, UTC where unknown, the
+     week from `actor.WeekStart`), bound by `QueryItems` and `SearchItems` from the `Clock` port
+     (`answerDue`, `view.DueMomentsOf`); a grouping's groups come in the enum's order, each counted.
 
 ## Reviews
 

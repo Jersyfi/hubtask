@@ -34,6 +34,14 @@ import (
 //     text.
 //  4. The text stays inside the alphabet this package writes in. A semicolon, a backslash or a
 //     comment marker in the statement would mean something got in that this package never wrote.
+//
+// fuzzMoments are the moments a use case answers a due_bucket leaf with.
+var fuzzMoments = view.DueMoments{
+	Today:    time.Date(2026, 11, 26, 0, 0, 0, 0, time.UTC),
+	Tomorrow: time.Date(2026, 11, 27, 0, 0, 0, 0, time.UTC),
+	WeekEnd:  time.Date(2026, 11, 28, 0, 0, 0, 0, time.UTC),
+}
+
 func FuzzCompile(f *testing.F) {
 	for _, seed := range []string{
 		`{"field":"title","op":"EQ","value":"hello"}`,
@@ -103,6 +111,8 @@ func FuzzCompile(f *testing.F) {
 		`{"field":"custom_fields.tags","op":"CONTAINS_ANY","value":["red","green"]}`,
 		// A label filter beside a grouping by labels: the set leaf and the groups' semi-join.
 		`{"field":"labels","op":"CONTAINS_ANY","value":["0192f000-0000-7000-8000-00000000000e"]}`,
+		// The due buckets (data.md §8.3): each a range over bound moments.
+		`{"field":"due_bucket","op":"IN","value":["OVERDUE","NONE"]}`,
 		`not json at all`,
 		`{}`,
 		`[]`,
@@ -136,7 +146,8 @@ func FuzzCompile(f *testing.F) {
 			return
 		}
 		// The use case answers every level leaf with the workspace's levels (Spec.AnswerLevels).
-		node = shaped.AnswerLevels(fuzzLevels, fuzzLevels).AnswerCollections([]shared.ID{collection}).Filter
+		node = shaped.AnswerLevels(fuzzLevels, fuzzLevels).AnswerCollections([]shared.ID{collection}).
+			AnswerDue(fuzzMoments).Filter
 		search := searchFor(node, sort)
 
 		statement, err := Rows(search, Boundary{}, 51)
@@ -229,6 +240,17 @@ func FuzzCompile(f *testing.F) {
 		}
 		assertParameters(t, optionGroups)
 		assertAlphabet(t, optionGroups, document)
+		byDue, err := view.ParseGroupBy(map[string]any{"field": view.FieldDueBucket}, "/group_by")
+		if err != nil {
+			t.Fatalf("a grouping by due bucket does not parse: %v", err)
+		}
+		dueGroups, err := Groups(repository.ItemSearch{Anchor: search.Anchor,
+			Spec: view.Spec{Filter: node, Sort: sort, GroupBy: byDue}.AnswerDue(fuzzMoments)}, 51)
+		if err != nil {
+			t.Fatalf("a grouping by due bucket did not compile: %v", err)
+		}
+		assertParameters(t, dueGroups)
+		assertAlphabet(t, dueGroups, document)
 
 		// The same filter under an aggregation (S-11): a count per status and week, a lead time
 		// per Sunday week, and across a set of collections.
@@ -436,6 +458,11 @@ func scrub(node view.Node) view.Node {
 			if _, known := node.Asked.Level(value.Text); known {
 				fixed.Text = "task"
 			}
+		}
+		if node.Field.Name == view.FieldDueBucket {
+			// A bucket is one of five closed ranges, so it chooses the range's shape; its moments
+			// stay bound.
+			fixed = value
 		}
 		values = append(values, fixed)
 	}

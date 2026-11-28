@@ -6,7 +6,6 @@ package work
 import (
 	"context"
 	"errors"
-	"time"
 
 	repository "github.com/Jersyfi/hubtask/core/application/repository/work"
 	"github.com/Jersyfi/hubtask/core/application/service/access"
@@ -64,6 +63,8 @@ type QueryItems struct {
 	// Parts answers the head of each group of a grouping by parent, with its progress; unwired,
 	// a group answers no head.
 	Parts PartsReading
+	// Weeks answers the calendar `due_bucket`'s week ends by; unwired, Monday to Friday.
+	Weeks WeekCalendars
 }
 
 // Execute answers the query.
@@ -151,6 +152,9 @@ func (h QueryItems) admitted(
 		return view.Spec{}, repository.Anchor{}, nil, err
 	}
 	if resolved, err = answerLevels(ctx, actor, h.UnitOfWork, h.Levels, resolved, hubOfAnchor(container)); err != nil {
+		return view.Spec{}, repository.Anchor{}, nil, err
+	}
+	if resolved, err = answerDue(ctx, actor, h.UnitOfWork, h.Clock, h.Weeks, resolved, hubOfAnchor(container)); err != nil {
 		return view.Spec{}, repository.Anchor{}, nil, err
 	}
 	if resolved, err = h.answerReadable(ctx, actor, resolved); err != nil {
@@ -264,16 +268,9 @@ func resolveFilter(
 		return nil, nil
 	}
 
-	location := time.UTC
-	if actor.TimeZone != "" {
-		if loaded, err := time.LoadLocation(actor.TimeZone); err == nil {
-			location = loaded
-		}
-	}
-
 	resolved, err := filter.Resolve(view.Resolution{
 		Now:      source.Now(),
-		Location: location,
+		Location: actorLocation(actor),
 		ActorID:  actor.AccountID,
 		Groups:   groups,
 	}.WithWeekStart(actor.WeekStart), path)

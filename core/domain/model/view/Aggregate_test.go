@@ -59,6 +59,8 @@ func TestAnAggregationIsReadFromTheClosedVocabulary(t *testing.T) {
 			"query.field_not_groupable"},
 		{"a summary per ancestor", map[string]any{"function": "COUNT", "group_by": "ancestor.epic"},
 			"query.field_not_groupable"},
+		{"a summary per due bucket", map[string]any{"function": "COUNT", "group_by": "due_bucket"},
+			"query.field_not_groupable"},
 		{"an unknown period", map[string]any{"function": "COUNT",
 			"bucket": map[string]any{"field": "created_at", "period": "fortnight"}}, "query.bucket_period_unknown"},
 		{"a bucket over a non-time field", map[string]any{"function": "COUNT",
