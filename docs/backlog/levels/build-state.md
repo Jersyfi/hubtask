@@ -1145,9 +1145,14 @@ Premises of the concept or specification the code proved false, and how the buil
      ladder a structure write writes, and `AddColumns` writes none - as the structure write places a
      layer that inherits its ladder without one. The job's last run then finds no mark and clears
      nothing.
-151. *The answer stays the `Container`* (contract §6.2), 200 also when the job places the entries:
-     no job id is answered; the audit says `board_placement: QUEUED` and `entries_placed` the
-     entries the job places.
+151. *The answer names the job above the limit* (contract §6.2, rewritten in P8): up to
+     `limits.max_relevel_sync` entries the answer is the `Container` (200); above, the columns are
+     made in the request and the answer is `202` with the `JobRef` of the board placement
+     (`x-hubtask-rest-alternate: board_placement_queued`, `boardPlacementResponse`), as S1's
+     structure writes answer, so that a client learns the placing runs. No `board_placing` mark
+     (choice 150): nothing reads it to show *Without column*, an unplaced entry stands there by
+     itself. The audit says `board_placement: QUEUED` and `entries_placed` the entries the job
+     places. `SwitchBoard` keeps its answer.
 152. *Inline placing is by completion*: `PlaceUnplaced` into the done and the open column, as
      `SwitchBoard` did. A new board has no status mapping, so `PlaceByStatus` has no row to place
      by; an entry with a status stays without a column until a mapping places it.

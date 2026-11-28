@@ -115,8 +115,15 @@ func TestAddingColumnsToALargeListQueuesTheBoardPlacement(t *testing.T) {
 
 	answer := overRESTAs(ctx, t, registry, administrator(tenantA, authorA), http.MethodPost,
 		"/containers/"+collection.String()+"/columns:add", "")
-	if answer.Code != http.StatusOK {
+	if answer.Code != http.StatusAccepted {
 		t.Fatalf("adding answered %d: %s", answer.Code, answer.Body)
+	}
+	var job struct {
+		JobID  string `json:"job_id"`
+		Status string `json:"status"`
+	}
+	if err := json.Unmarshal(answer.Body.Bytes(), &job); err != nil || job.JobID == "" || job.Status != "QUEUED" {
+		t.Fatalf("answer %s (%v), want the queued job", answer.Body, err)
 	}
 	board := liveColumns(ctx, t, tenantA, collection)
 	if len(board) != 2 {

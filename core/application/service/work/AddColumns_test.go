@@ -83,6 +83,40 @@ func TestAddingColumnsAboveTheLimitQueuesTheBoardPlacement(t *testing.T) {
 	}
 }
 
+// Above the limit the answer names the job, as a structure write's does: the REST door answers 202
+// with it (board_placement_queued); at the limit the answer is the collection alone.
+func TestAddingColumnsAboveTheLimitAnswersTheJob(t *testing.T) {
+	for _, tc := range []struct {
+		name   string
+		cells  []domain.BoardCell
+		queued bool
+	}{
+		{"above the limit", []domain.BoardCell{{Count: 2}, {Count: 1, Completed: true}}, true},
+		{"at the limit", []domain.BoardCell{{Count: 2}}, false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			h := newSwitchHarness()
+			h.board.cells = tc.cells
+			add := newAddColumns(h)
+			add.Placement = BoardPlacement{Jobs: &jobs{}, InlineUpTo: 2}
+			out, err := add.Descriptor().Handler.Invoke(t.Context(), actor(), usecase.Input{"collection_id": collectionID.String()})
+			if err != nil {
+				t.Fatal(err)
+			}
+			if out["id"] != collectionID.String() {
+				t.Fatalf("answer %+v, want the collection", out)
+			}
+			_, queued := out["board_placement_queued"]
+			if queued != tc.queued {
+				t.Fatalf("answer %+v, board_placement_queued %v, want %v", out, queued, tc.queued)
+			}
+			if tc.queued && out["job_id"] != "0192f000-0000-7000-8000-0000000000b1" {
+				t.Errorf("job_id %v, want the queued job", out["job_id"])
+			}
+		})
+	}
+}
+
 // At the limit the request places the entries itself.
 func TestAddingColumnsAtTheLimitPlacesInline(t *testing.T) {
 	h := newSwitchHarness()

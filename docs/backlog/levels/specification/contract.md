@@ -634,7 +634,8 @@ code of the dispatched operation unchanged. `dropItemOnColumn` stays Workflows'.
 | `switchBoard` (kept, deprecated) | `POST /containers/{id}/board:switch` (`openapi.yaml:21122-21156`) | as today | as today; its L0↔L1 path now adds or removes columns and no longer sets a layout. The description says "Deprecated: use columns:add and columns:remove" |
 
 Neither touches `structure.views` or a saved view. Both take `IdempotencyKey` and answer the
-`Container`.
+`Container`; `addColumns` above `limits.max_relevel_sync` entries answers `202` with the `JobRef` of
+the board placement, as a structure write does (§4).
 
 ## 7. Products and options
 

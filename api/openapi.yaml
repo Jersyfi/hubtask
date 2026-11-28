@@ -21550,15 +21550,16 @@ paths:
       x-hubtask-rest: generated
       x-hubtask-rest-path: { containerId: collection_id }
       x-hubtask-rest-answer: containerResponse
+      x-hubtask-rest-alternate: { when: board_placement_queued, answer: boardPlacementResponse }
       summary: Give a list columns
       description: >
         Gives a collection without columns an open and a done column (named in the acting person's
         language, or the workspace's default) and places the entries of the board's level: the
         completed ones in the done column, the open ones in the other. Up to
-        `limits.max_relevel_sync` entries are placed in the request, more by a job, while the board
-        shows them without a column. The collection's views and saved views stay as they are.
-        Refused with `board.workflow_runs` while a workflow runs for tasks there and with
-        `board.columns_exist` where the collection has columns. Needs STRUCTURE where the
+        `limits.max_relevel_sync` entries are placed in the request, more by a job answered `202`,
+        while the board shows them without a column. The collection's views and saved views stay
+        as they are. Refused with `board.workflow_runs` while a workflow runs for tasks there and
+        with `board.columns_exist` where the collection has columns. Needs STRUCTURE where the
         collection is. The answer is the collection.
       parameters:
         - $ref: "#/components/parameters/IdempotencyKey"
@@ -21572,6 +21573,11 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Container"
+        "202":
+          description: The columns made; the job places the entries, which stand without a column until it ends
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/JobRef" }
         "4XX":
           $ref: "#/components/responses/Problem"
 

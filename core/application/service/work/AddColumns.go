@@ -44,15 +44,24 @@ type AddColumns struct {
 }
 
 // columnsAdded is what an addition did: the columns made, the entries placed - in the request or
-// by the job - and whether the job places them.
+// by the job - and whether the job places them, with its id.
 type columnsAdded struct {
 	created, placed int
 	queued          bool
+	job             shared.ID
 }
 
 // Execute gives the collection its two columns and answers the collection.
 func (h AddColumns) Execute(ctx context.Context, actor appshared.ActorContext, collectionID shared.ID) (domain.Container, error) {
-	return h.Columns.changeColumns(ctx, actor, collectionID, ColumnsAddedAction, h.Workflow,
+	collection, _, err := h.execute(ctx, actor, collectionID)
+	return collection, err
+}
+
+// execute gives the collection its two columns and answers it with the job placing its entries,
+// zero where the request placed them.
+func (h AddColumns) execute(ctx context.Context, actor appshared.ActorContext, collectionID shared.ID) (domain.Container, shared.ID, error) {
+	var job shared.ID
+	collection, err := h.Columns.changeColumns(ctx, actor, collectionID, ColumnsAddedAction, h.Workflow,
 		func(ctx context.Context, collection domain.Container, board domain.Board, now time.Time) error {
 			if len(board.Columns) > 0 {
 				return shared.ErrConflict.WithDetail("board.columns_exist")
@@ -61,6 +70,7 @@ func (h AddColumns) Execute(ctx context.Context, actor appshared.ActorContext, c
 			if err != nil {
 				return err
 			}
+			job = added.job
 			placing := "INLINE"
 			if added.queued {
 				placing = "QUEUED"
@@ -71,6 +81,10 @@ func (h AddColumns) Execute(ctx context.Context, actor appshared.ActorContext, c
 				audit.Change{Field: "board_placement", Classification: audit.Open, To: placing},
 			)
 		})
+	if err != nil {
+		return domain.Container{}, job, err
+	}
+	return collection, job, nil
 }
 
 // add makes the open and the done column and places the board level's entries in them, or queues
@@ -128,10 +142,11 @@ func (h AddColumns) add(ctx context.Context, actor appshared.ActorContext, colle
 			reached += cell.Count
 		}
 		if reached > h.Placement.inlineUpTo() {
-			if _, err := h.Placement.Jobs.Enqueue(ctx, queue.BoardPlacement(actor.TenantID, collection.ID, []shared.ID{collection.ID})); err != nil {
+			job, err := h.Placement.Jobs.Enqueue(ctx, queue.BoardPlacement(actor.TenantID, collection.ID, []shared.ID{collection.ID}))
+			if err != nil {
 				return columnsAdded{}, err
 			}
-			added.placed, added.queued = reached, true
+			added.placed, added.queued, added.job = reached, true, job
 			return added, nil
 		}
 	}
@@ -247,7 +262,7 @@ func (h AddColumns) Descriptor() usecase.Descriptor {
 		Permission: service.PermissionStructure,
 		Summary: "Gives a list columns: an open and a done column, the completed entries of the " +
 			"board's level in the done one and the open ones in the other - in the request up to " +
-			"limits.max_relevel_sync entries, more by a job. The collection's views and saved views " +
+			"limits.max_relevel_sync entries, more by a job, answered as board_placement_queued with its job_id. The collection's views and saved views " +
 			"stay as they are. Refused while a workflow runs for tasks there (board.workflow_runs) " +
 			"and where the collection has columns (board.columns_exist).",
 		SideEffects: "Creates the two columns, places the entries, announces each column's creation, " +
@@ -268,11 +283,13 @@ func (h AddColumns) Descriptor() usecase.Descriptor {
 			if err != nil {
 				return nil, err
 			}
-			collection, err := h.Execute(ctx, actor, collectionID)
+			collection, job, err := h.execute(ctx, actor, collectionID)
 			if err != nil {
 				return nil, err
 			}
-			return containerOutput(collection), nil
+			out := containerOutput(collection)
+			boardJobOutput(out, job)
+			return out, nil
 		}),
 	}
 }

@@ -39194,7 +39194,7 @@ type ClientInterface interface {
 
 	// AddColumns Give a list columns
 	//
-	// Gives a collection without columns an open and a done column (named in the acting person's language, or the workspace's default) and places the entries of the board's level: the completed ones in the done column, the open ones in the other. Up to `limits.max_relevel_sync` entries are placed in the request, more by a job, while the board shows them without a column. The collection's views and saved views stay as they are. Refused with `board.workflow_runs` while a workflow runs for tasks there and with `board.columns_exist` where the collection has columns. Needs STRUCTURE where the collection is. The answer is the collection.
+	// Gives a collection without columns an open and a done column (named in the acting person's language, or the workspace's default) and places the entries of the board's level: the completed ones in the done column, the open ones in the other. Up to `limits.max_relevel_sync` entries are placed in the request, more by a job answered `202`, while the board shows them without a column. The collection's views and saved views stay as they are. Refused with `board.workflow_runs` while a workflow runs for tasks there and with `board.columns_exist` where the collection has columns. Needs STRUCTURE where the collection is. The answer is the collection.
 	//
 	// Corresponds with POST /containers/{containerId}/columns:add (the `AddColumns` operationId).
 	AddColumns(ctx context.Context, containerId ContainerId, params *AddColumnsParams, reqEditors ...RequestEditorFn) (*http.Response, error)
@@ -56106,7 +56106,7 @@ func (c *Client) ReorderBucket(ctx context.Context, containerId ContainerId, buc
 
 // AddColumns Give a list columns
 //
-// Gives a collection without columns an open and a done column (named in the acting person's language, or the workspace's default) and places the entries of the board's level: the completed ones in the done column, the open ones in the other. Up to `limits.max_relevel_sync` entries are placed in the request, more by a job, while the board shows them without a column. The collection's views and saved views stay as they are. Refused with `board.workflow_runs` while a workflow runs for tasks there and with `board.columns_exist` where the collection has columns. Needs STRUCTURE where the collection is. The answer is the collection.
+// Gives a collection without columns an open and a done column (named in the acting person's language, or the workspace's default) and places the entries of the board's level: the completed ones in the done column, the open ones in the other. Up to `limits.max_relevel_sync` entries are placed in the request, more by a job answered `202`, while the board shows them without a column. The collection's views and saved views stay as they are. Refused with `board.workflow_runs` while a workflow runs for tasks there and with `board.columns_exist` where the collection has columns. Needs STRUCTURE where the collection is. The answer is the collection.
 //
 // Corresponds with POST /containers/{containerId}/columns:add (the `AddColumns` operationId).
 func (c *Client) AddColumns(ctx context.Context, containerId ContainerId, params *AddColumnsParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -120854,7 +120854,7 @@ type ClientWithResponsesInterface interface {
 
 	// AddColumnsWithResponse Give a list columns
 	//
-	// Gives a collection without columns an open and a done column (named in the acting person's language, or the workspace's default) and places the entries of the board's level: the completed ones in the done column, the open ones in the other. Up to `limits.max_relevel_sync` entries are placed in the request, more by a job, while the board shows them without a column. The collection's views and saved views stay as they are. Refused with `board.workflow_runs` while a workflow runs for tasks there and with `board.columns_exist` where the collection has columns. Needs STRUCTURE where the collection is. The answer is the collection.
+	// Gives a collection without columns an open and a done column (named in the acting person's language, or the workspace's default) and places the entries of the board's level: the completed ones in the done column, the open ones in the other. Up to `limits.max_relevel_sync` entries are placed in the request, more by a job answered `202`, while the board shows them without a column. The collection's views and saved views stay as they are. Refused with `board.workflow_runs` while a workflow runs for tasks there and with `board.columns_exist` where the collection has columns. Needs STRUCTURE where the collection is. The answer is the collection.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -144593,6 +144593,8 @@ type AddColumnsResult struct {
 	HTTPResponse *http.Response
 	// JSON200 the response for an HTTP 200 `application/json` response
 	JSON200 *Container
+	// JSON202 the response for an HTTP 202 `application/json` response
+	JSON202 *JobRef
 	// ApplicationproblemJSON4XX the response for an HTTP 4XX `application/problem+json` response
 	ApplicationproblemJSON4XX *Problem
 	// Headers200 the parsed response headers for an HTTP 200 response
@@ -144602,6 +144604,11 @@ type AddColumnsResult struct {
 // GetJSON200 returns the response for an HTTP 200 `application/json` response
 func (r AddColumnsResult) GetJSON200() *Container {
 	return r.JSON200
+}
+
+// GetJSON202 returns the response for an HTTP 202 `application/json` response
+func (r AddColumnsResult) GetJSON202() *JobRef {
+	return r.JSON202
 }
 
 // GetApplicationproblemJSON4XX returns the response for an HTTP 4XX `application/problem+json` response
@@ -181897,7 +181904,7 @@ func (c *ClientWithResponses) ReorderBucketWithResponse(ctx context.Context, con
 
 // AddColumnsWithResponse Give a list columns
 //
-// Gives a collection without columns an open and a done column (named in the acting person's language, or the workspace's default) and places the entries of the board's level: the completed ones in the done column, the open ones in the other. Up to `limits.max_relevel_sync` entries are placed in the request, more by a job, while the board shows them without a column. The collection's views and saved views stay as they are. Refused with `board.workflow_runs` while a workflow runs for tasks there and with `board.columns_exist` where the collection has columns. Needs STRUCTURE where the collection is. The answer is the collection.
+// Gives a collection without columns an open and a done column (named in the acting person's language, or the workspace's default) and places the entries of the board's level: the completed ones in the done column, the open ones in the other. Up to `limits.max_relevel_sync` entries are placed in the request, more by a job answered `202`, while the board shows them without a column. The collection's views and saved views stay as they are. Refused with `board.workflow_runs` while a workflow runs for tasks there and with `board.columns_exist` where the collection has columns. Needs STRUCTURE where the collection is. The answer is the collection.
 //
 // Returns a wrapper object for the known response body format(s).
 //
@@ -206395,6 +206402,13 @@ func ParseAddColumnsResult(rsp *http.Response) (*AddColumnsResult, error) {
 			return nil, err
 		}
 		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 202:
+		var dest JobRef
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON202 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode/100 == 4:
 		var dest Problem
