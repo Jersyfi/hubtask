@@ -3682,6 +3682,11 @@ export class HubtaskClient {
     return this.call("PUT", "/tenant/modules/{module}/options/{option}", { "module": module, "option": option }, undefined, { "Idempotency-Key": options.idempotencyKey }, body, "json", "application/json", "json", options.signal);
   }
 
+  /** What leaving an option out would hide */
+  previewModuleOptionReach(module: string, option: string, options: CallOptions & { readonly query?: NonNullable<operations["previewModuleOptionReach"]['parameters']['query']> } = {}): Promise<operations["previewModuleOptionReach"]['responses'][200]['content']["application/json"]> {
+    return this.call("GET", "/tenant/modules/{module}/options/{option}/reach", { "module": module, "option": option }, options.query, {  }, undefined, "none", undefined, "json", options.signal);
+  }
+
   /** Save which options a hub gets when it adds a product */
   setModuleStandardSet(module: string, body: NonNullable<operations["setModuleStandardSet"]['requestBody']>['content']["application/json"], options: CallOptions = {}): Promise<operations["setModuleStandardSet"]['responses'][200]['content']["application/json"]> {
     return this.call("PUT", "/tenant/modules/{module}/standard-set", { "module": module }, undefined, {  }, body, "json", "application/json", "json", options.signal);

@@ -9,6 +9,7 @@ import (
 	"context"
 	"time"
 
+	"github.com/Jersyfi/hubtask/core/domain/model/module"
 	domain "github.com/Jersyfi/hubtask/core/domain/model/setting"
 	"github.com/Jersyfi/hubtask/core/domain/model/shared"
 )
@@ -59,6 +60,12 @@ type HubCounts interface {
 // HubCount is the live hubs of a workspace by what they store under one key.
 type HubCount struct {
 	StoredOn, StoredOff, Hubs int
+}
+
+// OptionReach counts what an option holds at the workspace, a hub or a collection, per kind of
+// object (CountOptionReach); an option without a count of its own holds none.
+type OptionReach interface {
+	CountOptionReach(ctx context.Context, option module.OptionRef, hubID, collectionID shared.ID) (map[string]int, error)
 }
 
 // HubPin is the value PinHubs writes at Hubs - a module's flag, an option's ON or OFF - except at

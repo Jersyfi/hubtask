@@ -22139,13 +22139,25 @@ type ModuleOptionValue string
 
 // ModuleReach defines model for ModuleReach.
 type ModuleReach struct {
-	HubId *openapi_types.UUID `json:"hub_id,omitempty"`
+	CollectionId *openapi_types.UUID `json:"collection_id,omitempty"`
+	HubId        *openapi_types.UUID `json:"hub_id,omitempty"`
 
 	// Module A module of the suite - a family of building blocks switched on for a place.
 	Module Module `json:"module"`
 
+	// Objects For an option's preview, how many objects of each kind it holds at the place while it is in use there; empty where it is out of use.
+	Objects *[]struct {
+		Count int `json:"count"`
+
+		// Kind Examples: levels, entries
+		Kind string `json:"kind"`
+	} `json:"objects,omitempty"`
+
 	// On Whether the module is on at the place now.
 	On bool `json:"on"`
+
+	// Option For an option's preview, the option's key.
+	Option *string `json:"option,omitempty"`
 
 	// People People who reach the place while the module is on there; 0 where it is off.
 	People int `json:"people"`
@@ -32632,6 +32644,12 @@ type SetModuleOptionParams struct {
 	IdempotencyKey *IdempotencyKey `json:"Idempotency-Key,omitempty"`
 }
 
+// PreviewModuleOptionReachParams defines parameters for PreviewModuleOptionReach.
+type PreviewModuleOptionReachParams struct {
+	HubId        *openapi_types.UUID `form:"hub_id,omitempty" json:"hub_id,omitempty"`
+	CollectionId *openapi_types.UUID `form:"collection_id,omitempty" json:"collection_id,omitempty"`
+}
+
 // PreviewModuleReachParams defines parameters for PreviewModuleReach.
 type PreviewModuleReachParams struct {
 	HubId *openapi_types.UUID `form:"hub_id,omitempty" json:"hub_id,omitempty"`
@@ -37323,6 +37341,9 @@ type ServerInterface interface {
 	// SetModuleOption Add an option of a product, leave it out, or leave it to the level above
 	// (PUT /tenant/modules/{module}/options/{option})
 	SetModuleOption(w http.ResponseWriter, r *http.Request, module Module, option string, params SetModuleOptionParams)
+	// PreviewModuleOptionReach What leaving an option out would hide
+	// (GET /tenant/modules/{module}/options/{option}/reach)
+	PreviewModuleOptionReach(w http.ResponseWriter, r *http.Request, module Module, option string, params PreviewModuleOptionReachParams)
 	// PreviewModuleReach How many people switching a module off would leave without it
 	// (GET /tenant/modules/{module}/reach)
 	PreviewModuleReach(w http.ResponseWriter, r *http.Request, module Module, params PreviewModuleReachParams)
@@ -65532,6 +65553,70 @@ func (siw *ServerInterfaceWrapper) SetModuleOption(w http.ResponseWriter, r *htt
 	handler.ServeHTTP(w, r)
 }
 
+// PreviewModuleOptionReach operation middleware
+func (siw *ServerInterfaceWrapper) PreviewModuleOptionReach(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "module" -------------
+	var module Module
+
+	err = runtime.BindStyledParameterWithOptions("simple", "module", r.PathValue("module"), &module, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "module", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "option" -------------
+	var option string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "option", r.PathValue("option"), &option, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "option", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params PreviewModuleOptionReachParams
+
+	// ------------- Optional query parameter "hub_id" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "hub_id", r.URL.Query(), &params.HubId, runtime.BindQueryParameterOptions{Type: "string", Format: "uuid"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "hub_id"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "hub_id", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "collection_id" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "collection_id", r.URL.Query(), &params.CollectionId, runtime.BindQueryParameterOptions{Type: "string", Format: "uuid"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "collection_id"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "collection_id", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.PreviewModuleOptionReach(w, r, module, option, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // PreviewModuleReach operation middleware
 func (siw *ServerInterfaceWrapper) PreviewModuleReach(w http.ResponseWriter, r *http.Request) {
 
@@ -69195,6 +69280,7 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/tenant/modules/{module}/reach", wrapper.PreviewModuleReach)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/tenant/modules/{module}/options", wrapper.ListModuleOptions)
 	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/tenant/modules/{module}/options/{option}", wrapper.SetModuleOption)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/tenant/modules/{module}/options/{option}/reach", wrapper.PreviewModuleOptionReach)
 	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/tenant/modules/{module}/standard-set", wrapper.SetModuleStandardSet)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/presets", wrapper.ListPresets)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/presets", wrapper.SavePreset)

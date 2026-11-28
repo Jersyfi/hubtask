@@ -2985,6 +2985,9 @@ func run() error {
 		settingservice.ListModuleOptions{Modules: modules}.Descriptor(),
 		settingservice.SetModuleOption{Modules: modules}.Descriptor(),
 		settingservice.SetModuleStandardSet{Modules: modules}.Descriptor(),
+		settingservice.PreviewModuleOptionReach{
+			Modules: modules, People: postgres.NewMembershipRepository(), Objects: postgres.OptionReachRepository{},
+		}.Descriptor(),
 		settingservice.PreviewModuleReach{
 			Modules: modules, People: postgres.NewMembershipRepository(),
 			Rules: postgres.NewAutomationRuleRepository(cursors), Actions: ruleCatalogue,

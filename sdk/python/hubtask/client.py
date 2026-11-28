@@ -2925,6 +2925,10 @@ class Client:
         """Add an option of a product, leave it out, or leave it to the level above"""
         return self._call("PUT", "/tenant/modules/{module}/options/{option}", {"module": module, "option": option}, None, {"Idempotency-Key": idempotency_key}, body, "json", "application/json", "json")
 
+    def preview_module_option_reach(self, module: str, option: str, *, query: dict[str, Any] | None = None) -> "ModuleReach":
+        """What leaving an option out would hide"""
+        return self._call("GET", "/tenant/modules/{module}/options/{option}/reach", {"module": module, "option": option}, query, {}, None, "none", None, "json")
+
     def set_module_standard_set(self, module: str, body: "ModuleStandardSet") -> "ModuleOptionList":
         """Save which options a hub gets when it adds a product"""
         return self._call("PUT", "/tenant/modules/{module}/standard-set", {"module": module}, None, {}, body, "json", "application/json", "json")

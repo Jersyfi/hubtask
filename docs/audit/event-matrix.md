@@ -773,6 +773,7 @@ prompts and responses. The `changes` of an entry are masked per field classifica
 
 | Action | Use case | Target | Severity | Recorded |
 |---|---|---|---|---|
+| `module.option_reach_previewed` | PreviewModuleOptionReach | `module` | INFO | When refused |
 | `module.option_switched` | SetModuleOption | `module` | INFO | Every time |
 | `module.reach_previewed` | PreviewModuleReach | `module` | INFO | When refused |
 | `module.read` | ListContainerModules | `container` | INFO | When refused |

@@ -22145,13 +22145,25 @@ type ModuleOptionValue string
 
 // ModuleReach defines model for ModuleReach.
 type ModuleReach struct {
-	HubId *openapi_types.UUID `json:"hub_id,omitempty"`
+	CollectionId *openapi_types.UUID `json:"collection_id,omitempty"`
+	HubId        *openapi_types.UUID `json:"hub_id,omitempty"`
 
 	// Module A module of the suite - a family of building blocks switched on for a place.
 	Module Module `json:"module"`
 
+	// Objects For an option's preview, how many objects of each kind it holds at the place while it is in use there; empty where it is out of use.
+	Objects *[]struct {
+		Count int `json:"count"`
+
+		// Kind Examples: levels, entries
+		Kind string `json:"kind"`
+	} `json:"objects,omitempty"`
+
 	// On Whether the module is on at the place now.
 	On bool `json:"on"`
+
+	// Option For an option's preview, the option's key.
+	Option *string `json:"option,omitempty"`
 
 	// People People who reach the place while the module is on there; 0 where it is off.
 	People int `json:"people"`
@@ -32636,6 +32648,12 @@ type ListModuleOptionsParams struct {
 type SetModuleOptionParams struct {
 	// IdempotencyKey A UUID; identical requests return the same result for 24 h. Two answers are not kept: a `5xx`, and `403 auth.step_up_required` - neither is an outcome of the request, so the repeat reaches the operation again. A client that is asked for a proof retries with the proof under the same key.
 	IdempotencyKey *IdempotencyKey `json:"Idempotency-Key,omitempty"`
+}
+
+// PreviewModuleOptionReachParams defines parameters for PreviewModuleOptionReach.
+type PreviewModuleOptionReachParams struct {
+	HubId        *openapi_types.UUID `form:"hub_id,omitempty" json:"hub_id,omitempty"`
+	CollectionId *openapi_types.UUID `form:"collection_id,omitempty" json:"collection_id,omitempty"`
 }
 
 // PreviewModuleReachParams defines parameters for PreviewModuleReach.
@@ -46093,6 +46111,13 @@ type ClientInterface interface {
 	//
 	// Corresponds with PUT /tenant/modules/{module}/options/{option} (the `SetModuleOption` operationId).
 	SetModuleOption(ctx context.Context, module Module, option string, params *SetModuleOptionParams, body SetModuleOptionJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// PreviewModuleOptionReach What leaving an option out would hide
+	//
+	// What leaving the option out at the workspace, at one hub with `hub_id`, or at one collection with `collection_id` would hide, before the write: how many people reach the place while the option is in use there (`people`), and how many objects of each kind it holds (`objects`) - for own levels, the own levels there and the entries at them outside the trash. Nothing where the option is out of use already. A collection is named only for an option it may leave out (`module.option_hub_only`). Counts, never who. Needs the right to change the shape of the place, or to read its configuration.
+	//
+	// Corresponds with GET /tenant/modules/{module}/options/{option}/reach (the `PreviewModuleOptionReach` operationId).
+	PreviewModuleOptionReach(ctx context.Context, module Module, option string, params *PreviewModuleOptionReachParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// PreviewModuleReach How many people switching a module off would leave without it
 	//
@@ -70608,6 +70633,23 @@ func (c *Client) SetModuleOptionWithBody(ctx context.Context, module Module, opt
 // Corresponds with PUT /tenant/modules/{module}/options/{option} (the `SetModuleOption` operationId).
 func (c *Client) SetModuleOption(ctx context.Context, module Module, option string, params *SetModuleOptionParams, body SetModuleOptionJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewSetModuleOptionRequest(c.Server, module, option, params, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// PreviewModuleOptionReach What leaving an option out would hide
+//
+// What leaving the option out at the workspace, at one hub with `hub_id`, or at one collection with `collection_id` would hide, before the write: how many people reach the place while the option is in use there (`people`), and how many objects of each kind it holds (`objects`) - for own levels, the own levels there and the entries at them outside the trash. Nothing where the option is out of use already. A collection is named only for an option it may leave out (`module.option_hub_only`). Counts, never who. Needs the right to change the shape of the place, or to read its configuration.
+//
+// Corresponds with GET /tenant/modules/{module}/options/{option}/reach (the `PreviewModuleOptionReach` operationId).
+func (c *Client) PreviewModuleOptionReach(ctx context.Context, module Module, option string, params *PreviewModuleOptionReachParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewPreviewModuleOptionReachRequest(c.Server, module, option, params)
 	if err != nil {
 		return nil, err
 	}
@@ -112304,6 +112346,86 @@ func NewSetModuleOptionRequestWithBody(server string, module Module, option stri
 	return req, nil
 }
 
+// NewPreviewModuleOptionReachRequest constructs an http.Request for the PreviewModuleOptionReach method
+func NewPreviewModuleOptionReachRequest(server string, module Module, option string, params *PreviewModuleOptionReachParams) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "module", module, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "option", option, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/tenant/modules/%s/options/%s/reach", pathParam0, pathParam1)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if params.HubId != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "hub_id", *params.HubId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: "uuid"}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.CollectionId != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "collection_id", *params.CollectionId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: "uuid"}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
 // NewPreviewModuleReachRequest constructs an http.Request for the PreviewModuleReach method
 func NewPreviewModuleReachRequest(server string, module Module, params *PreviewModuleReachParams) (*http.Request, error) {
 	var err error
@@ -128750,6 +128872,15 @@ type ClientWithResponsesInterface interface {
 	//
 	// Corresponds with PUT /tenant/modules/{module}/options/{option} (the `SetModuleOption` operationId).
 	SetModuleOptionWithResponse(ctx context.Context, module Module, option string, params *SetModuleOptionParams, body SetModuleOptionJSONRequestBody, reqEditors ...RequestEditorFn) (*SetModuleOptionResult, error)
+
+	// PreviewModuleOptionReachWithResponse What leaving an option out would hide
+	//
+	// What leaving the option out at the workspace, at one hub with `hub_id`, or at one collection with `collection_id` would hide, before the write: how many people reach the place while the option is in use there (`people`), and how many objects of each kind it holds (`objects`) - for own levels, the own levels there and the entries at them outside the trash. Nothing where the option is out of use already. A collection is named only for an option it may leave out (`module.option_hub_only`). Counts, never who. Needs the right to change the shape of the place, or to read its configuration.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /tenant/modules/{module}/options/{option}/reach (the `PreviewModuleOptionReach` operationId).
+	PreviewModuleOptionReachWithResponse(ctx context.Context, module Module, option string, params *PreviewModuleOptionReachParams, reqEditors ...RequestEditorFn) (*PreviewModuleOptionReachResult, error)
 
 	// PreviewModuleReachWithResponse How many people switching a module off would leave without it
 	//
@@ -170778,6 +170909,54 @@ func (r SetModuleOptionResult) ContentType() string {
 	return ""
 }
 
+type PreviewModuleOptionReachResult struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *ModuleReach
+	// ApplicationproblemJSON4XX the response for an HTTP 4XX `application/problem+json` response
+	ApplicationproblemJSON4XX *Problem
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r PreviewModuleOptionReachResult) GetJSON200() *ModuleReach {
+	return r.JSON200
+}
+
+// GetApplicationproblemJSON4XX returns the response for an HTTP 4XX `application/problem+json` response
+func (r PreviewModuleOptionReachResult) GetApplicationproblemJSON4XX() *Problem {
+	return r.ApplicationproblemJSON4XX
+}
+
+// GetBody returns the raw response body bytes
+func (r PreviewModuleOptionReachResult) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r PreviewModuleOptionReachResult) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r PreviewModuleOptionReachResult) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r PreviewModuleOptionReachResult) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
 type PreviewModuleReachResult struct {
 	Body         []byte
 	HTTPResponse *http.Response
@@ -194530,6 +194709,21 @@ func (c *ClientWithResponses) SetModuleOptionWithResponse(ctx context.Context, m
 		return nil, err
 	}
 	return ParseSetModuleOptionResult(rsp)
+}
+
+// PreviewModuleOptionReachWithResponse What leaving an option out would hide
+//
+// What leaving the option out at the workspace, at one hub with `hub_id`, or at one collection with `collection_id` would hide, before the write: how many people reach the place while the option is in use there (`people`), and how many objects of each kind it holds (`objects`) - for own levels, the own levels there and the entries at them outside the trash. Nothing where the option is out of use already. A collection is named only for an option it may leave out (`module.option_hub_only`). Counts, never who. Needs the right to change the shape of the place, or to read its configuration.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /tenant/modules/{module}/options/{option}/reach (the `PreviewModuleOptionReach` operationId).
+func (c *ClientWithResponses) PreviewModuleOptionReachWithResponse(ctx context.Context, module Module, option string, params *PreviewModuleOptionReachParams, reqEditors ...RequestEditorFn) (*PreviewModuleOptionReachResult, error) {
+	rsp, err := c.PreviewModuleOptionReach(ctx, module, option, params, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParsePreviewModuleOptionReachResult(rsp)
 }
 
 // PreviewModuleReachWithResponse How many people switching a module off would leave without it
@@ -225441,6 +225635,39 @@ func ParseSetModuleOptionResult(rsp *http.Response) (*SetModuleOptionResult, err
 	switch {
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
 		var dest ModuleOptionList
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode/100 == 4:
+		var dest Problem
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON4XX = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParsePreviewModuleOptionReachResult parses an HTTP response from a PreviewModuleOptionReachWithResponse call
+func ParsePreviewModuleOptionReachResult(rsp *http.Response) (*PreviewModuleOptionReachResult, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &PreviewModuleOptionReachResult{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest ModuleReach
 		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}

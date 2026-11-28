@@ -514,6 +514,7 @@ var restDoors = map[string]restDoor{
 	"previewCustomFieldReach":           {UseCase: "PreviewCustomFieldReach", Status: 200, Query: []string(nil), IfMatch: false, IfMatchAs: "", StepUp: false, BodyRequired: false, ETag: "", BodyAs: "", Location: "", NullClears: false, Integers: []string(nil)},
 	"previewErasure":                    {UseCase: "PreviewErasure", Status: 200, Query: []string{"mode"}, IfMatch: false, IfMatchAs: "", StepUp: false, BodyRequired: false, ETag: "", BodyAs: "", Location: "", NullClears: false, Integers: []string(nil)},
 	"previewLevelChange":                {UseCase: "PreviewLevelChange", Status: 200, Query: []string(nil), IfMatch: false, IfMatchAs: "", StepUp: false, BodyRequired: true, ETag: "", BodyAs: "", Location: "", NullClears: false, Integers: []string{"nests", "position"}},
+	"previewModuleOptionReach":          {UseCase: "PreviewModuleOptionReach", Status: 200, Query: []string{"collection_id", "hub_id"}, IfMatch: false, IfMatchAs: "", StepUp: false, BodyRequired: false, ETag: "", BodyAs: "", Location: "", NullClears: false, Integers: []string(nil)},
 	"previewModuleReach":                {UseCase: "PreviewModuleReach", Status: 200, Query: []string{"hub_id", "switch"}, IfMatch: false, IfMatchAs: "", StepUp: false, BodyRequired: false, ETag: "", BodyAs: "", Location: "", NullClears: false, Integers: []string(nil)},
 	"previewRetentionPolicy":            {UseCase: "PreviewRetentionPolicy", Status: 200, Query: []string(nil), IfMatch: false, IfMatchAs: "", StepUp: false, BodyRequired: false, ETag: "", BodyAs: "", Location: "", NullClears: false, Integers: []string(nil)},
 	"previewWorkflowPublish":            {UseCase: "PreviewWorkflowPublish", Status: 200, Query: []string(nil), IfMatch: false, IfMatchAs: "", StepUp: false, BodyRequired: false, ETag: "", BodyAs: "", Location: "", NullClears: false, Integers: []string(nil)},
@@ -4214,6 +4215,12 @@ func (c *RestController) PreviewLevelChange(w http.ResponseWriter, r *http.Reque
 	var body openapi.PreviewLevelChangeJSONRequestBody
 	var answer openapi.LevelChangePreview
 	c.door(w, r, restDoors["previewLevelChange"], usecase.Input{"key": key}, nil, &body, &answer)
+}
+
+// PreviewModuleOptionReach answers GET /tenant/modules/{module}/options/{option}/reach by the generated mapping.
+func (c *RestController) PreviewModuleOptionReach(w http.ResponseWriter, r *http.Request, module openapi.Module, option string, params openapi.PreviewModuleOptionReachParams) {
+	var answer openapi.ModuleReach
+	c.door(w, r, restDoors["previewModuleOptionReach"], usecase.Input{"module": string(module), "option": option}, params, nil, &answer)
 }
 
 // PreviewModuleReach answers GET /tenant/modules/{module}/reach by the generated mapping.

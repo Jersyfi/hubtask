@@ -152,3 +152,23 @@ WHERE c.tenant_id = current_tenant_id() AND c.part_of_id IS NOT NULL AND c.delet
   AND (c.type::text || ':' || coalesce(c.level, '') || '>' || p.type::text || ':' || coalesce(p.level, ''))
       = ANY(sqlc.arg('pairs')::text[])
 GROUP BY c.collection_id, col.parent_id;
+
+-- name: CountOwnLevelReach :one
+-- What leaving own levels out hides at the workspace, or at one hub: the own levels there that are
+-- not archived - at a hub, the hub's own - and the entries outside the trash at an own level in
+-- force there, the workspace's or, at a hub, the hub's, in the hub's collections.
+WITH own AS MATERIALIZED (
+  SELECT l.key, l.hub_id, l.archived_at FROM level l
+  WHERE l.tenant_id = current_tenant_id() AND NOT l.system
+    AND (sqlc.narg('hub_id')::uuid IS NULL OR l.hub_id IS NULL OR l.hub_id = sqlc.narg('hub_id')::uuid)
+)
+SELECT
+  (SELECT count(*) FROM own o
+    WHERE o.archived_at IS NULL
+      AND (sqlc.narg('hub_id')::uuid IS NULL OR o.hub_id = sqlc.narg('hub_id')::uuid))::int AS levels,
+  (SELECT count(*) FROM work_item wi
+    WHERE wi.tenant_id = current_tenant_id() AND wi.level IN (SELECT o.key FROM own o)
+      AND wi.deleted_at IS NULL
+      AND (sqlc.narg('hub_id')::uuid IS NULL OR wi.collection_id IN (
+        SELECT c.id FROM container c
+        WHERE c.tenant_id = current_tenant_id() AND c.parent_id = sqlc.narg('hub_id')::uuid)))::int AS entries;

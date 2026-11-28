@@ -1862,6 +1862,10 @@ func (pending) SetModuleStandardSet(w http.ResponseWriter, r *http.Request, _ op
 	notAvailable(w, r)
 }
 
+func (pending) PreviewModuleOptionReach(w http.ResponseWriter, r *http.Request, _ openapi.Module, _ string, _ openapi.PreviewModuleOptionReachParams) {
+	notAvailable(w, r)
+}
+
 func (pending) ReadSettingsCatalogue(w http.ResponseWriter, r *http.Request) {
 	notAvailable(w, r)
 }

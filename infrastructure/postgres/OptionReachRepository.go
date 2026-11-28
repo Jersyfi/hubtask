@@ -1,0 +1,42 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright (c) 2026 Jérôme Bastian Winkel
+
+package postgres
+
+import (
+	"context"
+
+	settingrepo "github.com/Jersyfi/hubtask/core/application/repository/setting"
+	"github.com/Jersyfi/hubtask/core/domain/model/module"
+	"github.com/Jersyfi/hubtask/core/domain/model/shared"
+)
+
+// OptionReachRepository counts what an option holds at a place (CountOptionReach, specification
+// "levels", data §8.2): one statement per option that holds objects, counting each kind.
+type OptionReachRepository struct{}
+
+var _ settingrepo.OptionReach = OptionReachRepository{}
+
+// CountOptionReach answers the option's objects per kind at the workspace, a hub or a collection;
+// an option without a statement of its own holds none.
+func (OptionReachRepository) CountOptionReach(
+	ctx context.Context, option module.OptionRef, hubID, _ shared.ID,
+) (map[string]int, error) {
+	queries, err := queriesFrom(ctx)
+	if err != nil {
+		return nil, err
+	}
+	hub, err := optionalUUID(hubID)
+	if err != nil {
+		return nil, err
+	}
+	switch option {
+	case module.OwnLevels:
+		row, err := queries.CountOwnLevelReach(ctx, hub)
+		if err != nil {
+			return nil, queryFailed("counting what own levels hold", err)
+		}
+		return map[string]int{"levels": int(row.Levels), "entries": int(row.Entries)}, nil
+	}
+	return map[string]int{}, nil
+}

@@ -11,6 +11,39 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+const countOwnLevelReach = `-- name: CountOwnLevelReach :one
+WITH own AS MATERIALIZED (
+  SELECT l.key, l.hub_id, l.archived_at FROM level l
+  WHERE l.tenant_id = current_tenant_id() AND NOT l.system
+    AND ($1::uuid IS NULL OR l.hub_id IS NULL OR l.hub_id = $1::uuid)
+)
+SELECT
+  (SELECT count(*) FROM own o
+    WHERE o.archived_at IS NULL
+      AND ($1::uuid IS NULL OR o.hub_id = $1::uuid))::int AS levels,
+  (SELECT count(*) FROM work_item wi
+    WHERE wi.tenant_id = current_tenant_id() AND wi.level IN (SELECT o.key FROM own o)
+      AND wi.deleted_at IS NULL
+      AND ($1::uuid IS NULL OR wi.collection_id IN (
+        SELECT c.id FROM container c
+        WHERE c.tenant_id = current_tenant_id() AND c.parent_id = $1::uuid)))::int AS entries
+`
+
+type CountOwnLevelReachRow struct {
+	Levels  int32
+	Entries int32
+}
+
+// What leaving own levels out hides at the workspace, or at one hub: the own levels there that are
+// not archived - at a hub, the hub's own - and the entries outside the trash at an own level in
+// force there, the workspace's or, at a hub, the hub's, in the hub's collections.
+func (q *Queries) CountOwnLevelReach(ctx context.Context, hubID pgtype.UUID) (CountOwnLevelReachRow, error) {
+	row := q.db.QueryRow(ctx, countOwnLevelReach, hubID)
+	var i CountOwnLevelReachRow
+	err := row.Scan(&i.Levels, &i.Entries)
+	return i, err
+}
+
 const countPartsBrokenByRank = `-- name: CountPartsBrokenByRank :many
 SELECT c.collection_id, col.parent_id AS hub_id, count(*)::integer AS broken
 FROM work_item c

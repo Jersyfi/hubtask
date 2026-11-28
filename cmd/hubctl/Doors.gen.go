@@ -2014,6 +2014,16 @@ var generatedCommands = []door{
 			{Name: "value", Kind: "string", Help: "The value to store, or INHERIT to leave it to the level above", Required: true},
 		},
 		HasBody: true, BodyRequired: true, IfMatch: false, StepUp: false, List: true, Columns: []string{"kind"}},
+	{Group: "module", Verb: "option-reach", OperationID: "previewModuleOptionReach", Method: "GET", Path: "/tenant/modules/{module}/options/{option}/reach", Summary: "What leaving an option out would hide",
+		PathParams: []doorParam{
+			{Name: "module", Kind: "string", Help: "", Required: true},
+			{Name: "option", Kind: "string", Help: "", Required: true},
+		},
+		Query: []doorParam{
+			{Name: "collection_id", Kind: "uuid", Help: "", Required: false},
+			{Name: "hub_id", Kind: "uuid", Help: "", Required: false},
+		},
+		HasBody: false, BodyRequired: false, IfMatch: false, StepUp: false, List: false, Columns: []string{"collection_id", "hub_id", "module", "on", "option"}},
 	{Group: "module", Verb: "options", OperationID: "listModuleOptions", Method: "GET", Path: "/tenant/modules/{module}/options", Summary: "The options of a product at the workspace, a hub or a collection",
 		PathParams: []doorParam{
 			{Name: "module", Kind: "string", Help: "", Required: true},
@@ -2031,7 +2041,7 @@ var generatedCommands = []door{
 			{Name: "hub_id", Kind: "uuid", Help: "", Required: false},
 			{Name: "switch", Kind: "string", Help: "OFF, the default, or INHERIT to leave the module to the level above", Required: false},
 		},
-		HasBody: false, BodyRequired: false, IfMatch: false, StepUp: false, List: false, Columns: []string{"hub_id", "module", "on", "people", "rules"}},
+		HasBody: false, BodyRequired: false, IfMatch: false, StepUp: false, List: false, Columns: []string{"collection_id", "hub_id", "module", "on", "option"}},
 	{Group: "module", Verb: "standard-set", OperationID: "setModuleStandardSet", Method: "PUT", Path: "/tenant/modules/{module}/standard-set", Summary: "Save which options a hub gets when it adds a product",
 		PathParams: []doorParam{
 			{Name: "module", Kind: "string", Help: "", Required: true},
