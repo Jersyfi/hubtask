@@ -5,6 +5,7 @@ package setting_test
 
 import (
 	"context"
+	"errors"
 	"testing"
 
 	settingrepo "github.com/Jersyfi/hubtask/core/application/repository/setting"
@@ -267,8 +268,12 @@ func TestAModulesReadListsItsOptions(t *testing.T) {
 		options := row["options"].([]usecase.Output)
 		switch row["module"] {
 		case string(module.Workflows):
-			if len(options) != 1 || options[0]["option"] != module.OwnLevels.Option || options[0]["on"] != true ||
-				options[0]["source"] != string(domain.LevelHub) {
+			own := map[string]usecase.Output{}
+			for _, option := range options {
+				own[option["option"].(string)] = option
+			}
+			if len(options) != len(module.Workflows.Options()) || own[module.OwnLevels.Option]["on"] != true ||
+				own[module.OwnLevels.Option]["source"] != string(domain.LevelHub) {
 				t.Errorf("Workflows' options at the hub read %v", options)
 			}
 		case string(module.Planning):
@@ -276,5 +281,46 @@ func TestAModulesReadListsItsOptions(t *testing.T) {
 				t.Errorf("Planning lists options %v", options)
 			}
 		}
+	}
+}
+
+// UC-WRK-50 check 6: the desk needs Types and forms. Switching the desk on in a hub adds it there,
+// even where the workspace keeps it out of the standard set; a hub using the desk may not leave it
+// out (`module.needed`); and where the workspace does not allow it, the desk is not switched on.
+func TestTheDeskAddsTypesAndFormsAndKeepsIt(t *testing.T) {
+	ctx := context.Background()
+	modules, store, _ := fixture()
+	workflowsOn(store)
+	typesForms := module.TypesForms
+	typesKey := domain.Key("module.workflows.types_forms")
+	store.rows[workspaceAt][typesKey] = domain.Entry{Value: module.ValueAvailable, Hold: domain.HoldSet}
+	store.rows[workspaceAt][module.ServiceDesk.SettingKey()] = domain.Entry{Value: true, Hold: domain.HoldSet}
+	store.hubs = []shared.ID{hub}
+	switchModule := settingservice.SetModule{Modules: modules}
+
+	if _, err := switchModule.Execute(ctx, actor(), settingservice.SetModuleCommand{
+		Module: module.ServiceDesk, Switch: settingservice.SwitchOn, HubID: hub,
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if got := store.rows[hubAt][typesKey].Value; got != module.ValueOn {
+		t.Fatalf("the hub stores %v for types and forms, want ON with the desk", got)
+	}
+	_, err := (settingservice.SetModuleOption{Modules: modules}).Execute(ctx, actor(),
+		settingservice.SetModuleOptionCommand{Option: typesForms, Value: module.ValueOff, HubID: hub})
+	var refusal *shared.Error
+	if !refusedWith(err, "module.needed") || !errors.As(err, &refusal) ||
+		refusal.Params["module"] != "workflows.types_forms" || refusal.Params["needed_by"] != "SERVICE_DESK" {
+		t.Errorf("leaving types and forms out beside the desk = %v, want module.needed by SERVICE_DESK", err)
+	}
+
+	other := shared.MustParseID("018f0000-0000-7000-8000-000000000022")
+	store.hubs = append(store.hubs, other)
+	modules.Containers = everyHub{}
+	store.rows[workspaceAt][typesKey] = domain.Entry{Value: module.ValueOff, Hold: domain.HoldSet}
+	if _, err := (settingservice.SetModule{Modules: modules}).Execute(ctx, actor(), settingservice.SetModuleCommand{
+		Module: module.ServiceDesk, Switch: settingservice.SwitchOn, HubID: other,
+	}); !refusedWith(err, module.OptionOffCode) {
+		t.Errorf("the desk where types and forms is not allowed = %v, want module.option_off", err)
 	}
 }

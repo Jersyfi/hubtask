@@ -295,13 +295,9 @@ func refuseUnmetOption(layers []domain.Layer, on module.Set, key domain.Key, val
 	if !unmet {
 		return nil
 	}
-	name := string(needed.Module)
-	if needed.Option != "" {
-		name = needed.String()
-	}
 	return shared.ErrConflict.WithDetail("module.needed").
 		WithFields(shared.FieldError{Path: "/value", Code: "module.needed"}).
-		WithParams(map[string]string{"module": name, "needed_by": option.String()})
+		WithParams(map[string]string{"module": needed.String(), "needed_by": option.String()})
 }
 
 // emptyHub is a hub that stores nothing, for what such a hub resolves to.
@@ -540,10 +536,6 @@ func OptionOutput(row OptionRow) usecase.Output {
 	}
 	needs := make([]string, 0, len(row.Option.Needs))
 	for _, need := range row.Option.Needs {
-		if need.Option == "" {
-			needs = append(needs, string(need.Module))
-			continue
-		}
 		needs = append(needs, need.String())
 	}
 	out := usecase.Output{

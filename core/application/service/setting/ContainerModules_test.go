@@ -62,13 +62,16 @@ func TestTheModulesOnAtAPlaceNeedItsRead(t *testing.T) {
 	}
 }
 
-// ModulesOn.options_on (contract §7.1): a hub names the options it uses, as `module.option`; a
-// product off at the hub names none of its options.
+// ModulesOn.options_on (contract §7.1): a hub names the options it uses, as `module.option`, and
+// not one it leaves out; a product off at the hub names none of its options.
 func TestThePlaceNamesTheOptionsInUseThere(t *testing.T) {
 	ctx := context.Background()
 	modules, store, _ := fixture()
 	workflowsOn(store)
-	store.rows[hubAt] = map[domain.Key]domain.Entry{ownLevelsKey: {Value: module.ValueOn, Hold: domain.HoldSet}}
+	store.rows[hubAt] = map[domain.Key]domain.Entry{
+		ownLevelsKey:                   {Value: module.ValueOn, Hold: domain.HoldSet},
+		"module.workflows.types_forms": {Value: module.ValueOff, Hold: domain.HoldSet},
+	}
 	read := settingservice.ListContainerModules{Modules: modules}.Descriptor()
 
 	for _, place := range []shared.ID{hub, list} {

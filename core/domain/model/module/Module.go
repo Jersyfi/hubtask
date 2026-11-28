@@ -111,6 +111,15 @@ func (k Key) Needs() []Key {
 	return nil
 }
 
+// NeedsOptions answers the options this module cannot work without: a desk's requests are entries
+// of the types its channels name, with their forms, so the desk needs Types and forms in use.
+func (k Key) NeedsOptions() []OptionRef {
+	if k == ServiceDesk {
+		return []OptionRef{TypesForms}
+	}
+	return nil
+}
+
 // Unmet answers the first module on in the states whose needed module is off - the one state a
 // switch may not leave behind, since the module's screens would read what is refused.
 func Unmet(states []State) (on, needed Key, unmet bool) {

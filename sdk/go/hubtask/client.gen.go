@@ -28982,7 +28982,7 @@ type WorkItemCreate struct {
 	// DueTimeZone An IANA time zone. Stored beside the instant, never folded into it: an all-day due date (due_date_only) is a date in this zone, not a midnight that shifts with the viewer. Refused without a due_at.
 	DueTimeZone *string `json:"due_time_zone,omitempty"`
 
-	// EntryType The key of a type of the entry's level the workspace offers; omitted is the level's own. An archived type, another level's, or one the parent's type does not allow underneath is refused.
+	// EntryType The key of a type of the entry's level the workspace offers; omitted is the level's own. An archived type, another level's, or one the parent's type does not allow underneath is refused. A type other than the level's own needs Workflows' option *Types and forms* in use at the collection's hub (`module.option_off` at `/entry_type`).
 	EntryType *string               `json:"entry_type,omitempty"`
 	LabelIds  *[]openapi_types.UUID `json:"label_ids,omitempty"`
 
@@ -40053,14 +40053,14 @@ type ClientInterface interface {
 
 	// ListEntryTypes The workspace's entry types
 	//
-	// Every entry type of the workspace by level and order: the three every workspace has, one per level and keyed after it (`task`, `work_package`, `activity`), and its own. Archived types are included and marked; they are not offered for new entries and stay readable on old ones. A system type nobody named answers a null name, which a client fills with its own word for the level. A type defined at a hub carries its `hub_id` and is listed only to a caller who may read that hub; it is offered only inside that hub. Part of the workflows module: where it is off, `module.off`. Needs a signed-in member of the workspace.
+	// Every entry type of the workspace by level and order: the three every workspace has, one per level and keyed after it (`task`, `work_package`, `activity`), and its own. Archived types are included and marked; they are not offered for new entries and stay readable on old ones. A system type nobody named answers a null name, which a client fills with its own word for the level. A type defined at a hub carries its `hub_id` and is listed only to a caller who may read that hub; it is offered only inside that hub. Part of the workflows module: where it is off, `module.off`; where its option *Types and forms* is not allowed, `module.option_off`. Needs a signed-in member of the workspace.
 	//
 	// Corresponds with GET /entry-types (the `ListEntryTypes` operationId).
 	ListEntryTypes(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// CreateEntryTypeWithBody Add an entry type
 	//
-	// Adds an entry type of the workspace's own on one level, with a key free in the workspace, a name, an icon of the design system's set and a colour token. A record is kept rather than done and is never completable (`entry_types.record_not_completable`); sent without `completable`, a record is created without it. Needs STRUCTURE at the workspace; with `hub_id`, the type belongs to that hub and needs STRUCTURE there instead.
+	// Adds an entry type of the workspace's own on one level, with a key free in the workspace, a name, an icon of the design system's set and a colour token. A record is kept rather than done and is never completable (`entry_types.record_not_completable`); sent without `completable`, a record is created without it. Needs STRUCTURE at the workspace; with `hub_id`, the type belongs to that hub and needs STRUCTURE there instead. Needs Workflows' option *Types and forms* in use at that hub, or allowed at the workspace (`module.option_off`).
 	//
 	// Takes any type of body and a specified content type.
 	//
@@ -40069,7 +40069,7 @@ type ClientInterface interface {
 
 	// CreateEntryType Add an entry type
 	//
-	// Adds an entry type of the workspace's own on one level, with a key free in the workspace, a name, an icon of the design system's set and a colour token. A record is kept rather than done and is never completable (`entry_types.record_not_completable`); sent without `completable`, a record is created without it. Needs STRUCTURE at the workspace; with `hub_id`, the type belongs to that hub and needs STRUCTURE there instead.
+	// Adds an entry type of the workspace's own on one level, with a key free in the workspace, a name, an icon of the design system's set and a colour token. A record is kept rather than done and is never completable (`entry_types.record_not_completable`); sent without `completable`, a record is created without it. Needs STRUCTURE at the workspace; with `hub_id`, the type belongs to that hub and needs STRUCTURE there instead. Needs Workflows' option *Types and forms* in use at that hub, or allowed at the workspace (`module.option_off`).
 	//
 	// Takes a body of the `application/json` content type.
 	//
@@ -40078,14 +40078,14 @@ type ClientInterface interface {
 
 	// DeleteEntryType Delete an unused entry type
 	//
-	// Deletes a type of the workspace's own that no entry carries, trashed ones included. A type in use is refused with `entry_types.in_use` and can only be archived; a system type is never deleted. Needs STRUCTURE at the workspace, or at the hub for a type defined there.
+	// Deletes a type of the workspace's own that no entry carries, trashed ones included. A type in use is refused with `entry_types.in_use` and can only be archived; a system type is never deleted. Needs STRUCTURE at the workspace, or at the hub for a type defined there, and Workflows' option *Types and forms* allowed at the workspace (`module.option_off`).
 	//
 	// Corresponds with DELETE /entry-types/{key} (the `DeleteEntryType` operationId).
 	DeleteEntryType(ctx context.Context, key string, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// ChangeEntryTypeWithBody Change an entry type
 	//
-	// Changes what is sent: the name, icon, colour, behaviours, allowed children or place, or archives the type or brings it back. A system type is never archived and never becomes a record; sending its name empty gives it back the level's own word. Needs STRUCTURE at the workspace, or at the hub for a type defined there.
+	// Changes what is sent: the name, icon, colour, behaviours, allowed children or place, or archives the type or brings it back. A system type is never archived and never becomes a record; sending its name empty gives it back the level's own word. Needs STRUCTURE at the workspace, or at the hub for a type defined there, and Workflows' option *Types and forms* allowed at the workspace (`module.option_off`).
 	//
 	// Takes any type of body and a specified content type.
 	//
@@ -40094,7 +40094,7 @@ type ClientInterface interface {
 
 	// ChangeEntryTypeWithApplicationMergePatchPlusJSONBody Change an entry type
 	//
-	// Changes what is sent: the name, icon, colour, behaviours, allowed children or place, or archives the type or brings it back. A system type is never archived and never becomes a record; sending its name empty gives it back the level's own word. Needs STRUCTURE at the workspace, or at the hub for a type defined there.
+	// Changes what is sent: the name, icon, colour, behaviours, allowed children or place, or archives the type or brings it back. A system type is never archived and never becomes a record; sending its name empty gives it back the level's own word. Needs STRUCTURE at the workspace, or at the hub for a type defined there, and Workflows' option *Types and forms* allowed at the workspace (`module.option_off`).
 	//
 	// Takes a body of the `application/merge-patch+json` content type.
 	//
@@ -40103,7 +40103,7 @@ type ClientInterface interface {
 
 	// SetEntryTypeFormWithBody Set an entry type's form
 	//
-	// Replaces the type's form: its sections, its fields in order with required, read-only and hidden conditions, defaults, validations and the channels that narrow it. Every door that creates or edits an entry of the type - the web app, hubctl, the API, MCP, a rule, a device's push, mail - is held to it. A condition is a CEL expression over `entry`, `actor`, `channel` and `step`; one that names a field the form does not hold is refused with `expression.unknown_name`. An empty form asks nothing. Needs STRUCTURE at the workspace.
+	// Replaces the type's form: its sections, its fields in order with required, read-only and hidden conditions, defaults, validations and the channels that narrow it. Every door that creates or edits an entry of the type - the web app, hubctl, the API, MCP, a rule, a device's push, mail - is held to it. A condition is a CEL expression over `entry`, `actor`, `channel` and `step`; one that names a field the form does not hold is refused with `expression.unknown_name`. An empty form asks nothing. Needs STRUCTURE at the workspace and Workflows' option *Types and forms* allowed there (`module.option_off`).
 	//
 	// Takes any type of body and a specified content type.
 	//
@@ -40112,7 +40112,7 @@ type ClientInterface interface {
 
 	// SetEntryTypeForm Set an entry type's form
 	//
-	// Replaces the type's form: its sections, its fields in order with required, read-only and hidden conditions, defaults, validations and the channels that narrow it. Every door that creates or edits an entry of the type - the web app, hubctl, the API, MCP, a rule, a device's push, mail - is held to it. A condition is a CEL expression over `entry`, `actor`, `channel` and `step`; one that names a field the form does not hold is refused with `expression.unknown_name`. An empty form asks nothing. Needs STRUCTURE at the workspace.
+	// Replaces the type's form: its sections, its fields in order with required, read-only and hidden conditions, defaults, validations and the channels that narrow it. Every door that creates or edits an entry of the type - the web app, hubctl, the API, MCP, a rule, a device's push, mail - is held to it. A condition is a CEL expression over `entry`, `actor`, `channel` and `step`; one that names a field the form does not hold is refused with `expression.unknown_name`. An empty form asks nothing. Needs STRUCTURE at the workspace and Workflows' option *Types and forms* allowed there (`module.option_off`).
 	//
 	// Takes a body of the `application/json` content type.
 	//
@@ -40139,7 +40139,7 @@ type ClientInterface interface {
 
 	// CopyEntryTypeHereWithBody Make a copy of a shared entry type at a hub
 	//
-	// A type shared from the workspace is read-only at a hub; a hub that needs it different makes a copy of its own, under a new key (`new_key`), with the source's level, icon, colour, behaviours, allowed children and form, and the source's key in `copied_from`. The copy is offered only inside that hub and changes nothing where the source is used. The source must be a type of the workspace or of the same hub; another hub's type is `entry_types.not_found`. Needs STRUCTURE at the hub.
+	// A type shared from the workspace is read-only at a hub; a hub that needs it different makes a copy of its own, under a new key (`new_key`), with the source's level, icon, colour, behaviours, allowed children and form, and the source's key in `copied_from`. The copy is offered only inside that hub and changes nothing where the source is used. The source must be a type of the workspace or of the same hub; another hub's type is `entry_types.not_found`. Needs STRUCTURE at the hub and Workflows' option *Types and forms* in use there (`module.option_off`).
 	//
 	// Takes any type of body and a specified content type.
 	//
@@ -40148,7 +40148,7 @@ type ClientInterface interface {
 
 	// CopyEntryTypeHere Make a copy of a shared entry type at a hub
 	//
-	// A type shared from the workspace is read-only at a hub; a hub that needs it different makes a copy of its own, under a new key (`new_key`), with the source's level, icon, colour, behaviours, allowed children and form, and the source's key in `copied_from`. The copy is offered only inside that hub and changes nothing where the source is used. The source must be a type of the workspace or of the same hub; another hub's type is `entry_types.not_found`. Needs STRUCTURE at the hub.
+	// A type shared from the workspace is read-only at a hub; a hub that needs it different makes a copy of its own, under a new key (`new_key`), with the source's level, icon, colour, behaviours, allowed children and form, and the source's key in `copied_from`. The copy is offered only inside that hub and changes nothing where the source is used. The source must be a type of the workspace or of the same hub; another hub's type is `entry_types.not_found`. Needs STRUCTURE at the hub and Workflows' option *Types and forms* in use there (`module.option_off`).
 	//
 	// Takes a body of the `application/json` content type.
 	//
@@ -41608,7 +41608,7 @@ type ClientInterface interface {
 
 	// SetItemEntryTypeWithBody Change an entry's type
 	//
-	// Gives the entry another type of its level; `task`, `work_package` or `activity` gives it back its level's own. An archived type, a type of another level, or one the parent's type does not allow underneath is refused. A type that would not carry a value the entry holds - a completion on a record, a due date on a type that is not scheduled - is refused with `entry_types.values_dropped`, which names each such field in `fields`, so nothing is lost without the caller seeing it first. Asked again with `drop_values: true`, the change clears a due date and a series it named; a completion is never dropped (`entry_types.value_not_droppable`), the entry is reopened first.
+	// Gives the entry another type of its level; `task`, `work_package` or `activity` gives it back its level's own. An archived type, a type of another level, or one the parent's type does not allow underneath is refused. A type that would not carry a value the entry holds - a completion on a record, a due date on a type that is not scheduled - is refused with `entry_types.values_dropped`, which names each such field in `fields`, so nothing is lost without the caller seeing it first. Asked again with `drop_values: true`, the change clears a due date and a series it named; a completion is never dropped (`entry_types.value_not_droppable`), the entry is reopened first. Needs Workflows' option *Types and forms* in use at the entry's hub (`module.option_off`).
 	//
 	// Takes any type of body and a specified content type.
 	//
@@ -41617,7 +41617,7 @@ type ClientInterface interface {
 
 	// SetItemEntryType Change an entry's type
 	//
-	// Gives the entry another type of its level; `task`, `work_package` or `activity` gives it back its level's own. An archived type, a type of another level, or one the parent's type does not allow underneath is refused. A type that would not carry a value the entry holds - a completion on a record, a due date on a type that is not scheduled - is refused with `entry_types.values_dropped`, which names each such field in `fields`, so nothing is lost without the caller seeing it first. Asked again with `drop_values: true`, the change clears a due date and a series it named; a completion is never dropped (`entry_types.value_not_droppable`), the entry is reopened first.
+	// Gives the entry another type of its level; `task`, `work_package` or `activity` gives it back its level's own. An archived type, a type of another level, or one the parent's type does not allow underneath is refused. A type that would not carry a value the entry holds - a completion on a record, a due date on a type that is not scheduled - is refused with `entry_types.values_dropped`, which names each such field in `fields`, so nothing is lost without the caller seeing it first. Asked again with `drop_values: true`, the change clears a due date and a series it named; a completion is never dropped (`entry_types.value_not_droppable`), the entry is reopened first. Needs Workflows' option *Types and forms* in use at the entry's hub (`module.option_off`).
 	//
 	// Takes a body of the `application/json` content type.
 	//
@@ -57745,7 +57745,7 @@ func (c *Client) SyncLdapDirectory(ctx context.Context, params *SyncLdapDirector
 
 // ListEntryTypes The workspace's entry types
 //
-// Every entry type of the workspace by level and order: the three every workspace has, one per level and keyed after it (`task`, `work_package`, `activity`), and its own. Archived types are included and marked; they are not offered for new entries and stay readable on old ones. A system type nobody named answers a null name, which a client fills with its own word for the level. A type defined at a hub carries its `hub_id` and is listed only to a caller who may read that hub; it is offered only inside that hub. Part of the workflows module: where it is off, `module.off`. Needs a signed-in member of the workspace.
+// Every entry type of the workspace by level and order: the three every workspace has, one per level and keyed after it (`task`, `work_package`, `activity`), and its own. Archived types are included and marked; they are not offered for new entries and stay readable on old ones. A system type nobody named answers a null name, which a client fills with its own word for the level. A type defined at a hub carries its `hub_id` and is listed only to a caller who may read that hub; it is offered only inside that hub. Part of the workflows module: where it is off, `module.off`; where its option *Types and forms* is not allowed, `module.option_off`. Needs a signed-in member of the workspace.
 //
 // Corresponds with GET /entry-types (the `ListEntryTypes` operationId).
 func (c *Client) ListEntryTypes(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -57762,7 +57762,7 @@ func (c *Client) ListEntryTypes(ctx context.Context, reqEditors ...RequestEditor
 
 // CreateEntryTypeWithBody Add an entry type
 //
-// Adds an entry type of the workspace's own on one level, with a key free in the workspace, a name, an icon of the design system's set and a colour token. A record is kept rather than done and is never completable (`entry_types.record_not_completable`); sent without `completable`, a record is created without it. Needs STRUCTURE at the workspace; with `hub_id`, the type belongs to that hub and needs STRUCTURE there instead.
+// Adds an entry type of the workspace's own on one level, with a key free in the workspace, a name, an icon of the design system's set and a colour token. A record is kept rather than done and is never completable (`entry_types.record_not_completable`); sent without `completable`, a record is created without it. Needs STRUCTURE at the workspace; with `hub_id`, the type belongs to that hub and needs STRUCTURE there instead. Needs Workflows' option *Types and forms* in use at that hub, or allowed at the workspace (`module.option_off`).
 //
 // Takes any type of body and a specified content type.
 //
@@ -57781,7 +57781,7 @@ func (c *Client) CreateEntryTypeWithBody(ctx context.Context, contentType string
 
 // CreateEntryType Add an entry type
 //
-// Adds an entry type of the workspace's own on one level, with a key free in the workspace, a name, an icon of the design system's set and a colour token. A record is kept rather than done and is never completable (`entry_types.record_not_completable`); sent without `completable`, a record is created without it. Needs STRUCTURE at the workspace; with `hub_id`, the type belongs to that hub and needs STRUCTURE there instead.
+// Adds an entry type of the workspace's own on one level, with a key free in the workspace, a name, an icon of the design system's set and a colour token. A record is kept rather than done and is never completable (`entry_types.record_not_completable`); sent without `completable`, a record is created without it. Needs STRUCTURE at the workspace; with `hub_id`, the type belongs to that hub and needs STRUCTURE there instead. Needs Workflows' option *Types and forms* in use at that hub, or allowed at the workspace (`module.option_off`).
 //
 // Takes a body of the `application/json` content type.
 //
@@ -57800,7 +57800,7 @@ func (c *Client) CreateEntryType(ctx context.Context, body CreateEntryTypeJSONRe
 
 // DeleteEntryType Delete an unused entry type
 //
-// Deletes a type of the workspace's own that no entry carries, trashed ones included. A type in use is refused with `entry_types.in_use` and can only be archived; a system type is never deleted. Needs STRUCTURE at the workspace, or at the hub for a type defined there.
+// Deletes a type of the workspace's own that no entry carries, trashed ones included. A type in use is refused with `entry_types.in_use` and can only be archived; a system type is never deleted. Needs STRUCTURE at the workspace, or at the hub for a type defined there, and Workflows' option *Types and forms* allowed at the workspace (`module.option_off`).
 //
 // Corresponds with DELETE /entry-types/{key} (the `DeleteEntryType` operationId).
 func (c *Client) DeleteEntryType(ctx context.Context, key string, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -57817,7 +57817,7 @@ func (c *Client) DeleteEntryType(ctx context.Context, key string, reqEditors ...
 
 // ChangeEntryTypeWithBody Change an entry type
 //
-// Changes what is sent: the name, icon, colour, behaviours, allowed children or place, or archives the type or brings it back. A system type is never archived and never becomes a record; sending its name empty gives it back the level's own word. Needs STRUCTURE at the workspace, or at the hub for a type defined there.
+// Changes what is sent: the name, icon, colour, behaviours, allowed children or place, or archives the type or brings it back. A system type is never archived and never becomes a record; sending its name empty gives it back the level's own word. Needs STRUCTURE at the workspace, or at the hub for a type defined there, and Workflows' option *Types and forms* allowed at the workspace (`module.option_off`).
 //
 // Takes any type of body and a specified content type.
 //
@@ -57836,7 +57836,7 @@ func (c *Client) ChangeEntryTypeWithBody(ctx context.Context, key string, params
 
 // ChangeEntryTypeWithApplicationMergePatchPlusJSONBody Change an entry type
 //
-// Changes what is sent: the name, icon, colour, behaviours, allowed children or place, or archives the type or brings it back. A system type is never archived and never becomes a record; sending its name empty gives it back the level's own word. Needs STRUCTURE at the workspace, or at the hub for a type defined there.
+// Changes what is sent: the name, icon, colour, behaviours, allowed children or place, or archives the type or brings it back. A system type is never archived and never becomes a record; sending its name empty gives it back the level's own word. Needs STRUCTURE at the workspace, or at the hub for a type defined there, and Workflows' option *Types and forms* allowed at the workspace (`module.option_off`).
 //
 // Takes a body of the `application/merge-patch+json` content type.
 //
@@ -57855,7 +57855,7 @@ func (c *Client) ChangeEntryTypeWithApplicationMergePatchPlusJSONBody(ctx contex
 
 // SetEntryTypeFormWithBody Set an entry type's form
 //
-// Replaces the type's form: its sections, its fields in order with required, read-only and hidden conditions, defaults, validations and the channels that narrow it. Every door that creates or edits an entry of the type - the web app, hubctl, the API, MCP, a rule, a device's push, mail - is held to it. A condition is a CEL expression over `entry`, `actor`, `channel` and `step`; one that names a field the form does not hold is refused with `expression.unknown_name`. An empty form asks nothing. Needs STRUCTURE at the workspace.
+// Replaces the type's form: its sections, its fields in order with required, read-only and hidden conditions, defaults, validations and the channels that narrow it. Every door that creates or edits an entry of the type - the web app, hubctl, the API, MCP, a rule, a device's push, mail - is held to it. A condition is a CEL expression over `entry`, `actor`, `channel` and `step`; one that names a field the form does not hold is refused with `expression.unknown_name`. An empty form asks nothing. Needs STRUCTURE at the workspace and Workflows' option *Types and forms* allowed there (`module.option_off`).
 //
 // Takes any type of body and a specified content type.
 //
@@ -57874,7 +57874,7 @@ func (c *Client) SetEntryTypeFormWithBody(ctx context.Context, key string, param
 
 // SetEntryTypeForm Set an entry type's form
 //
-// Replaces the type's form: its sections, its fields in order with required, read-only and hidden conditions, defaults, validations and the channels that narrow it. Every door that creates or edits an entry of the type - the web app, hubctl, the API, MCP, a rule, a device's push, mail - is held to it. A condition is a CEL expression over `entry`, `actor`, `channel` and `step`; one that names a field the form does not hold is refused with `expression.unknown_name`. An empty form asks nothing. Needs STRUCTURE at the workspace.
+// Replaces the type's form: its sections, its fields in order with required, read-only and hidden conditions, defaults, validations and the channels that narrow it. Every door that creates or edits an entry of the type - the web app, hubctl, the API, MCP, a rule, a device's push, mail - is held to it. A condition is a CEL expression over `entry`, `actor`, `channel` and `step`; one that names a field the form does not hold is refused with `expression.unknown_name`. An empty form asks nothing. Needs STRUCTURE at the workspace and Workflows' option *Types and forms* allowed there (`module.option_off`).
 //
 // Takes a body of the `application/json` content type.
 //
@@ -57931,7 +57931,7 @@ func (c *Client) EvaluateEntryForm(ctx context.Context, key string, body Evaluat
 
 // CopyEntryTypeHereWithBody Make a copy of a shared entry type at a hub
 //
-// A type shared from the workspace is read-only at a hub; a hub that needs it different makes a copy of its own, under a new key (`new_key`), with the source's level, icon, colour, behaviours, allowed children and form, and the source's key in `copied_from`. The copy is offered only inside that hub and changes nothing where the source is used. The source must be a type of the workspace or of the same hub; another hub's type is `entry_types.not_found`. Needs STRUCTURE at the hub.
+// A type shared from the workspace is read-only at a hub; a hub that needs it different makes a copy of its own, under a new key (`new_key`), with the source's level, icon, colour, behaviours, allowed children and form, and the source's key in `copied_from`. The copy is offered only inside that hub and changes nothing where the source is used. The source must be a type of the workspace or of the same hub; another hub's type is `entry_types.not_found`. Needs STRUCTURE at the hub and Workflows' option *Types and forms* in use there (`module.option_off`).
 //
 // Takes any type of body and a specified content type.
 //
@@ -57950,7 +57950,7 @@ func (c *Client) CopyEntryTypeHereWithBody(ctx context.Context, key string, cont
 
 // CopyEntryTypeHere Make a copy of a shared entry type at a hub
 //
-// A type shared from the workspace is read-only at a hub; a hub that needs it different makes a copy of its own, under a new key (`new_key`), with the source's level, icon, colour, behaviours, allowed children and form, and the source's key in `copied_from`. The copy is offered only inside that hub and changes nothing where the source is used. The source must be a type of the workspace or of the same hub; another hub's type is `entry_types.not_found`. Needs STRUCTURE at the hub.
+// A type shared from the workspace is read-only at a hub; a hub that needs it different makes a copy of its own, under a new key (`new_key`), with the source's level, icon, colour, behaviours, allowed children and form, and the source's key in `copied_from`. The copy is offered only inside that hub and changes nothing where the source is used. The source must be a type of the workspace or of the same hub; another hub's type is `entry_types.not_found`. Needs STRUCTURE at the hub and Workflows' option *Types and forms* in use there (`module.option_off`).
 //
 // Takes a body of the `application/json` content type.
 //
@@ -61189,7 +61189,7 @@ func (c *Client) SetDueDate(ctx context.Context, itemId ItemId, params *SetDueDa
 
 // SetItemEntryTypeWithBody Change an entry's type
 //
-// Gives the entry another type of its level; `task`, `work_package` or `activity` gives it back its level's own. An archived type, a type of another level, or one the parent's type does not allow underneath is refused. A type that would not carry a value the entry holds - a completion on a record, a due date on a type that is not scheduled - is refused with `entry_types.values_dropped`, which names each such field in `fields`, so nothing is lost without the caller seeing it first. Asked again with `drop_values: true`, the change clears a due date and a series it named; a completion is never dropped (`entry_types.value_not_droppable`), the entry is reopened first.
+// Gives the entry another type of its level; `task`, `work_package` or `activity` gives it back its level's own. An archived type, a type of another level, or one the parent's type does not allow underneath is refused. A type that would not carry a value the entry holds - a completion on a record, a due date on a type that is not scheduled - is refused with `entry_types.values_dropped`, which names each such field in `fields`, so nothing is lost without the caller seeing it first. Asked again with `drop_values: true`, the change clears a due date and a series it named; a completion is never dropped (`entry_types.value_not_droppable`), the entry is reopened first. Needs Workflows' option *Types and forms* in use at the entry's hub (`module.option_off`).
 //
 // Takes any type of body and a specified content type.
 //
@@ -61208,7 +61208,7 @@ func (c *Client) SetItemEntryTypeWithBody(ctx context.Context, itemId ItemId, pa
 
 // SetItemEntryType Change an entry's type
 //
-// Gives the entry another type of its level; `task`, `work_package` or `activity` gives it back its level's own. An archived type, a type of another level, or one the parent's type does not allow underneath is refused. A type that would not carry a value the entry holds - a completion on a record, a due date on a type that is not scheduled - is refused with `entry_types.values_dropped`, which names each such field in `fields`, so nothing is lost without the caller seeing it first. Asked again with `drop_values: true`, the change clears a due date and a series it named; a completion is never dropped (`entry_types.value_not_droppable`), the entry is reopened first.
+// Gives the entry another type of its level; `task`, `work_package` or `activity` gives it back its level's own. An archived type, a type of another level, or one the parent's type does not allow underneath is refused. A type that would not carry a value the entry holds - a completion on a record, a due date on a type that is not scheduled - is refused with `entry_types.values_dropped`, which names each such field in `fields`, so nothing is lost without the caller seeing it first. Asked again with `drop_values: true`, the change clears a due date and a series it named; a completion is never dropped (`entry_types.value_not_droppable`), the entry is reopened first. Needs Workflows' option *Types and forms* in use at the entry's hub (`module.option_off`).
 //
 // Takes a body of the `application/json` content type.
 //
@@ -122224,7 +122224,7 @@ type ClientWithResponsesInterface interface {
 
 	// ListEntryTypesWithResponse The workspace's entry types
 	//
-	// Every entry type of the workspace by level and order: the three every workspace has, one per level and keyed after it (`task`, `work_package`, `activity`), and its own. Archived types are included and marked; they are not offered for new entries and stay readable on old ones. A system type nobody named answers a null name, which a client fills with its own word for the level. A type defined at a hub carries its `hub_id` and is listed only to a caller who may read that hub; it is offered only inside that hub. Part of the workflows module: where it is off, `module.off`. Needs a signed-in member of the workspace.
+	// Every entry type of the workspace by level and order: the three every workspace has, one per level and keyed after it (`task`, `work_package`, `activity`), and its own. Archived types are included and marked; they are not offered for new entries and stay readable on old ones. A system type nobody named answers a null name, which a client fills with its own word for the level. A type defined at a hub carries its `hub_id` and is listed only to a caller who may read that hub; it is offered only inside that hub. Part of the workflows module: where it is off, `module.off`; where its option *Types and forms* is not allowed, `module.option_off`. Needs a signed-in member of the workspace.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -122233,7 +122233,7 @@ type ClientWithResponsesInterface interface {
 
 	// CreateEntryTypeWithBodyWithResponse Add an entry type
 	//
-	// Adds an entry type of the workspace's own on one level, with a key free in the workspace, a name, an icon of the design system's set and a colour token. A record is kept rather than done and is never completable (`entry_types.record_not_completable`); sent without `completable`, a record is created without it. Needs STRUCTURE at the workspace; with `hub_id`, the type belongs to that hub and needs STRUCTURE there instead.
+	// Adds an entry type of the workspace's own on one level, with a key free in the workspace, a name, an icon of the design system's set and a colour token. A record is kept rather than done and is never completable (`entry_types.record_not_completable`); sent without `completable`, a record is created without it. Needs STRUCTURE at the workspace; with `hub_id`, the type belongs to that hub and needs STRUCTURE there instead. Needs Workflows' option *Types and forms* in use at that hub, or allowed at the workspace (`module.option_off`).
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -122242,7 +122242,7 @@ type ClientWithResponsesInterface interface {
 
 	// CreateEntryTypeWithResponse Add an entry type
 	//
-	// Adds an entry type of the workspace's own on one level, with a key free in the workspace, a name, an icon of the design system's set and a colour token. A record is kept rather than done and is never completable (`entry_types.record_not_completable`); sent without `completable`, a record is created without it. Needs STRUCTURE at the workspace; with `hub_id`, the type belongs to that hub and needs STRUCTURE there instead.
+	// Adds an entry type of the workspace's own on one level, with a key free in the workspace, a name, an icon of the design system's set and a colour token. A record is kept rather than done and is never completable (`entry_types.record_not_completable`); sent without `completable`, a record is created without it. Needs STRUCTURE at the workspace; with `hub_id`, the type belongs to that hub and needs STRUCTURE there instead. Needs Workflows' option *Types and forms* in use at that hub, or allowed at the workspace (`module.option_off`).
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -122251,7 +122251,7 @@ type ClientWithResponsesInterface interface {
 
 	// DeleteEntryTypeWithResponse Delete an unused entry type
 	//
-	// Deletes a type of the workspace's own that no entry carries, trashed ones included. A type in use is refused with `entry_types.in_use` and can only be archived; a system type is never deleted. Needs STRUCTURE at the workspace, or at the hub for a type defined there.
+	// Deletes a type of the workspace's own that no entry carries, trashed ones included. A type in use is refused with `entry_types.in_use` and can only be archived; a system type is never deleted. Needs STRUCTURE at the workspace, or at the hub for a type defined there, and Workflows' option *Types and forms* allowed at the workspace (`module.option_off`).
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -122260,7 +122260,7 @@ type ClientWithResponsesInterface interface {
 
 	// ChangeEntryTypeWithBodyWithResponse Change an entry type
 	//
-	// Changes what is sent: the name, icon, colour, behaviours, allowed children or place, or archives the type or brings it back. A system type is never archived and never becomes a record; sending its name empty gives it back the level's own word. Needs STRUCTURE at the workspace, or at the hub for a type defined there.
+	// Changes what is sent: the name, icon, colour, behaviours, allowed children or place, or archives the type or brings it back. A system type is never archived and never becomes a record; sending its name empty gives it back the level's own word. Needs STRUCTURE at the workspace, or at the hub for a type defined there, and Workflows' option *Types and forms* allowed at the workspace (`module.option_off`).
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -122269,7 +122269,7 @@ type ClientWithResponsesInterface interface {
 
 	// ChangeEntryTypeWithApplicationMergePatchPlusJSONBodyWithResponse Change an entry type
 	//
-	// Changes what is sent: the name, icon, colour, behaviours, allowed children or place, or archives the type or brings it back. A system type is never archived and never becomes a record; sending its name empty gives it back the level's own word. Needs STRUCTURE at the workspace, or at the hub for a type defined there.
+	// Changes what is sent: the name, icon, colour, behaviours, allowed children or place, or archives the type or brings it back. A system type is never archived and never becomes a record; sending its name empty gives it back the level's own word. Needs STRUCTURE at the workspace, or at the hub for a type defined there, and Workflows' option *Types and forms* allowed at the workspace (`module.option_off`).
 	//
 	// Takes a body of the `application/merge-patch+json` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -122278,7 +122278,7 @@ type ClientWithResponsesInterface interface {
 
 	// SetEntryTypeFormWithBodyWithResponse Set an entry type's form
 	//
-	// Replaces the type's form: its sections, its fields in order with required, read-only and hidden conditions, defaults, validations and the channels that narrow it. Every door that creates or edits an entry of the type - the web app, hubctl, the API, MCP, a rule, a device's push, mail - is held to it. A condition is a CEL expression over `entry`, `actor`, `channel` and `step`; one that names a field the form does not hold is refused with `expression.unknown_name`. An empty form asks nothing. Needs STRUCTURE at the workspace.
+	// Replaces the type's form: its sections, its fields in order with required, read-only and hidden conditions, defaults, validations and the channels that narrow it. Every door that creates or edits an entry of the type - the web app, hubctl, the API, MCP, a rule, a device's push, mail - is held to it. A condition is a CEL expression over `entry`, `actor`, `channel` and `step`; one that names a field the form does not hold is refused with `expression.unknown_name`. An empty form asks nothing. Needs STRUCTURE at the workspace and Workflows' option *Types and forms* allowed there (`module.option_off`).
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -122287,7 +122287,7 @@ type ClientWithResponsesInterface interface {
 
 	// SetEntryTypeFormWithResponse Set an entry type's form
 	//
-	// Replaces the type's form: its sections, its fields in order with required, read-only and hidden conditions, defaults, validations and the channels that narrow it. Every door that creates or edits an entry of the type - the web app, hubctl, the API, MCP, a rule, a device's push, mail - is held to it. A condition is a CEL expression over `entry`, `actor`, `channel` and `step`; one that names a field the form does not hold is refused with `expression.unknown_name`. An empty form asks nothing. Needs STRUCTURE at the workspace.
+	// Replaces the type's form: its sections, its fields in order with required, read-only and hidden conditions, defaults, validations and the channels that narrow it. Every door that creates or edits an entry of the type - the web app, hubctl, the API, MCP, a rule, a device's push, mail - is held to it. A condition is a CEL expression over `entry`, `actor`, `channel` and `step`; one that names a field the form does not hold is refused with `expression.unknown_name`. An empty form asks nothing. Needs STRUCTURE at the workspace and Workflows' option *Types and forms* allowed there (`module.option_off`).
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -122314,7 +122314,7 @@ type ClientWithResponsesInterface interface {
 
 	// CopyEntryTypeHereWithBodyWithResponse Make a copy of a shared entry type at a hub
 	//
-	// A type shared from the workspace is read-only at a hub; a hub that needs it different makes a copy of its own, under a new key (`new_key`), with the source's level, icon, colour, behaviours, allowed children and form, and the source's key in `copied_from`. The copy is offered only inside that hub and changes nothing where the source is used. The source must be a type of the workspace or of the same hub; another hub's type is `entry_types.not_found`. Needs STRUCTURE at the hub.
+	// A type shared from the workspace is read-only at a hub; a hub that needs it different makes a copy of its own, under a new key (`new_key`), with the source's level, icon, colour, behaviours, allowed children and form, and the source's key in `copied_from`. The copy is offered only inside that hub and changes nothing where the source is used. The source must be a type of the workspace or of the same hub; another hub's type is `entry_types.not_found`. Needs STRUCTURE at the hub and Workflows' option *Types and forms* in use there (`module.option_off`).
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -122323,7 +122323,7 @@ type ClientWithResponsesInterface interface {
 
 	// CopyEntryTypeHereWithResponse Make a copy of a shared entry type at a hub
 	//
-	// A type shared from the workspace is read-only at a hub; a hub that needs it different makes a copy of its own, under a new key (`new_key`), with the source's level, icon, colour, behaviours, allowed children and form, and the source's key in `copied_from`. The copy is offered only inside that hub and changes nothing where the source is used. The source must be a type of the workspace or of the same hub; another hub's type is `entry_types.not_found`. Needs STRUCTURE at the hub.
+	// A type shared from the workspace is read-only at a hub; a hub that needs it different makes a copy of its own, under a new key (`new_key`), with the source's level, icon, colour, behaviours, allowed children and form, and the source's key in `copied_from`. The copy is offered only inside that hub and changes nothing where the source is used. The source must be a type of the workspace or of the same hub; another hub's type is `entry_types.not_found`. Needs STRUCTURE at the hub and Workflows' option *Types and forms* in use there (`module.option_off`).
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -123949,7 +123949,7 @@ type ClientWithResponsesInterface interface {
 
 	// SetItemEntryTypeWithBodyWithResponse Change an entry's type
 	//
-	// Gives the entry another type of its level; `task`, `work_package` or `activity` gives it back its level's own. An archived type, a type of another level, or one the parent's type does not allow underneath is refused. A type that would not carry a value the entry holds - a completion on a record, a due date on a type that is not scheduled - is refused with `entry_types.values_dropped`, which names each such field in `fields`, so nothing is lost without the caller seeing it first. Asked again with `drop_values: true`, the change clears a due date and a series it named; a completion is never dropped (`entry_types.value_not_droppable`), the entry is reopened first.
+	// Gives the entry another type of its level; `task`, `work_package` or `activity` gives it back its level's own. An archived type, a type of another level, or one the parent's type does not allow underneath is refused. A type that would not carry a value the entry holds - a completion on a record, a due date on a type that is not scheduled - is refused with `entry_types.values_dropped`, which names each such field in `fields`, so nothing is lost without the caller seeing it first. Asked again with `drop_values: true`, the change clears a due date and a series it named; a completion is never dropped (`entry_types.value_not_droppable`), the entry is reopened first. Needs Workflows' option *Types and forms* in use at the entry's hub (`module.option_off`).
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -123958,7 +123958,7 @@ type ClientWithResponsesInterface interface {
 
 	// SetItemEntryTypeWithResponse Change an entry's type
 	//
-	// Gives the entry another type of its level; `task`, `work_package` or `activity` gives it back its level's own. An archived type, a type of another level, or one the parent's type does not allow underneath is refused. A type that would not carry a value the entry holds - a completion on a record, a due date on a type that is not scheduled - is refused with `entry_types.values_dropped`, which names each such field in `fields`, so nothing is lost without the caller seeing it first. Asked again with `drop_values: true`, the change clears a due date and a series it named; a completion is never dropped (`entry_types.value_not_droppable`), the entry is reopened first.
+	// Gives the entry another type of its level; `task`, `work_package` or `activity` gives it back its level's own. An archived type, a type of another level, or one the parent's type does not allow underneath is refused. A type that would not carry a value the entry holds - a completion on a record, a due date on a type that is not scheduled - is refused with `entry_types.values_dropped`, which names each such field in `fields`, so nothing is lost without the caller seeing it first. Asked again with `drop_values: true`, the change clears a due date and a series it named; a completion is never dropped (`entry_types.value_not_droppable`), the entry is reopened first. Needs Workflows' option *Types and forms* in use at the entry's hub (`module.option_off`).
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -183958,7 +183958,7 @@ func (c *ClientWithResponses) SyncLdapDirectoryWithResponse(ctx context.Context,
 
 // ListEntryTypesWithResponse The workspace's entry types
 //
-// Every entry type of the workspace by level and order: the three every workspace has, one per level and keyed after it (`task`, `work_package`, `activity`), and its own. Archived types are included and marked; they are not offered for new entries and stay readable on old ones. A system type nobody named answers a null name, which a client fills with its own word for the level. A type defined at a hub carries its `hub_id` and is listed only to a caller who may read that hub; it is offered only inside that hub. Part of the workflows module: where it is off, `module.off`. Needs a signed-in member of the workspace.
+// Every entry type of the workspace by level and order: the three every workspace has, one per level and keyed after it (`task`, `work_package`, `activity`), and its own. Archived types are included and marked; they are not offered for new entries and stay readable on old ones. A system type nobody named answers a null name, which a client fills with its own word for the level. A type defined at a hub carries its `hub_id` and is listed only to a caller who may read that hub; it is offered only inside that hub. Part of the workflows module: where it is off, `module.off`; where its option *Types and forms* is not allowed, `module.option_off`. Needs a signed-in member of the workspace.
 //
 // Returns a wrapper object for the known response body format(s).
 //
@@ -183973,7 +183973,7 @@ func (c *ClientWithResponses) ListEntryTypesWithResponse(ctx context.Context, re
 
 // CreateEntryTypeWithBodyWithResponse Add an entry type
 //
-// Adds an entry type of the workspace's own on one level, with a key free in the workspace, a name, an icon of the design system's set and a colour token. A record is kept rather than done and is never completable (`entry_types.record_not_completable`); sent without `completable`, a record is created without it. Needs STRUCTURE at the workspace; with `hub_id`, the type belongs to that hub and needs STRUCTURE there instead.
+// Adds an entry type of the workspace's own on one level, with a key free in the workspace, a name, an icon of the design system's set and a colour token. A record is kept rather than done and is never completable (`entry_types.record_not_completable`); sent without `completable`, a record is created without it. Needs STRUCTURE at the workspace; with `hub_id`, the type belongs to that hub and needs STRUCTURE there instead. Needs Workflows' option *Types and forms* in use at that hub, or allowed at the workspace (`module.option_off`).
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
@@ -183988,7 +183988,7 @@ func (c *ClientWithResponses) CreateEntryTypeWithBodyWithResponse(ctx context.Co
 
 // CreateEntryTypeWithResponse Add an entry type
 //
-// Adds an entry type of the workspace's own on one level, with a key free in the workspace, a name, an icon of the design system's set and a colour token. A record is kept rather than done and is never completable (`entry_types.record_not_completable`); sent without `completable`, a record is created without it. Needs STRUCTURE at the workspace; with `hub_id`, the type belongs to that hub and needs STRUCTURE there instead.
+// Adds an entry type of the workspace's own on one level, with a key free in the workspace, a name, an icon of the design system's set and a colour token. A record is kept rather than done and is never completable (`entry_types.record_not_completable`); sent without `completable`, a record is created without it. Needs STRUCTURE at the workspace; with `hub_id`, the type belongs to that hub and needs STRUCTURE there instead. Needs Workflows' option *Types and forms* in use at that hub, or allowed at the workspace (`module.option_off`).
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //
@@ -184003,7 +184003,7 @@ func (c *ClientWithResponses) CreateEntryTypeWithResponse(ctx context.Context, b
 
 // DeleteEntryTypeWithResponse Delete an unused entry type
 //
-// Deletes a type of the workspace's own that no entry carries, trashed ones included. A type in use is refused with `entry_types.in_use` and can only be archived; a system type is never deleted. Needs STRUCTURE at the workspace, or at the hub for a type defined there.
+// Deletes a type of the workspace's own that no entry carries, trashed ones included. A type in use is refused with `entry_types.in_use` and can only be archived; a system type is never deleted. Needs STRUCTURE at the workspace, or at the hub for a type defined there, and Workflows' option *Types and forms* allowed at the workspace (`module.option_off`).
 //
 // Returns a wrapper object for the known response body format(s).
 //
@@ -184018,7 +184018,7 @@ func (c *ClientWithResponses) DeleteEntryTypeWithResponse(ctx context.Context, k
 
 // ChangeEntryTypeWithBodyWithResponse Change an entry type
 //
-// Changes what is sent: the name, icon, colour, behaviours, allowed children or place, or archives the type or brings it back. A system type is never archived and never becomes a record; sending its name empty gives it back the level's own word. Needs STRUCTURE at the workspace, or at the hub for a type defined there.
+// Changes what is sent: the name, icon, colour, behaviours, allowed children or place, or archives the type or brings it back. A system type is never archived and never becomes a record; sending its name empty gives it back the level's own word. Needs STRUCTURE at the workspace, or at the hub for a type defined there, and Workflows' option *Types and forms* allowed at the workspace (`module.option_off`).
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
@@ -184033,7 +184033,7 @@ func (c *ClientWithResponses) ChangeEntryTypeWithBodyWithResponse(ctx context.Co
 
 // ChangeEntryTypeWithApplicationMergePatchPlusJSONBodyWithResponse Change an entry type
 //
-// Changes what is sent: the name, icon, colour, behaviours, allowed children or place, or archives the type or brings it back. A system type is never archived and never becomes a record; sending its name empty gives it back the level's own word. Needs STRUCTURE at the workspace, or at the hub for a type defined there.
+// Changes what is sent: the name, icon, colour, behaviours, allowed children or place, or archives the type or brings it back. A system type is never archived and never becomes a record; sending its name empty gives it back the level's own word. Needs STRUCTURE at the workspace, or at the hub for a type defined there, and Workflows' option *Types and forms* allowed at the workspace (`module.option_off`).
 //
 // Takes a body of the `application/merge-patch+json` content type, and returns a wrapper object for the known response body format(s).
 //
@@ -184048,7 +184048,7 @@ func (c *ClientWithResponses) ChangeEntryTypeWithApplicationMergePatchPlusJSONBo
 
 // SetEntryTypeFormWithBodyWithResponse Set an entry type's form
 //
-// Replaces the type's form: its sections, its fields in order with required, read-only and hidden conditions, defaults, validations and the channels that narrow it. Every door that creates or edits an entry of the type - the web app, hubctl, the API, MCP, a rule, a device's push, mail - is held to it. A condition is a CEL expression over `entry`, `actor`, `channel` and `step`; one that names a field the form does not hold is refused with `expression.unknown_name`. An empty form asks nothing. Needs STRUCTURE at the workspace.
+// Replaces the type's form: its sections, its fields in order with required, read-only and hidden conditions, defaults, validations and the channels that narrow it. Every door that creates or edits an entry of the type - the web app, hubctl, the API, MCP, a rule, a device's push, mail - is held to it. A condition is a CEL expression over `entry`, `actor`, `channel` and `step`; one that names a field the form does not hold is refused with `expression.unknown_name`. An empty form asks nothing. Needs STRUCTURE at the workspace and Workflows' option *Types and forms* allowed there (`module.option_off`).
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
@@ -184063,7 +184063,7 @@ func (c *ClientWithResponses) SetEntryTypeFormWithBodyWithResponse(ctx context.C
 
 // SetEntryTypeFormWithResponse Set an entry type's form
 //
-// Replaces the type's form: its sections, its fields in order with required, read-only and hidden conditions, defaults, validations and the channels that narrow it. Every door that creates or edits an entry of the type - the web app, hubctl, the API, MCP, a rule, a device's push, mail - is held to it. A condition is a CEL expression over `entry`, `actor`, `channel` and `step`; one that names a field the form does not hold is refused with `expression.unknown_name`. An empty form asks nothing. Needs STRUCTURE at the workspace.
+// Replaces the type's form: its sections, its fields in order with required, read-only and hidden conditions, defaults, validations and the channels that narrow it. Every door that creates or edits an entry of the type - the web app, hubctl, the API, MCP, a rule, a device's push, mail - is held to it. A condition is a CEL expression over `entry`, `actor`, `channel` and `step`; one that names a field the form does not hold is refused with `expression.unknown_name`. An empty form asks nothing. Needs STRUCTURE at the workspace and Workflows' option *Types and forms* allowed there (`module.option_off`).
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //
@@ -184108,7 +184108,7 @@ func (c *ClientWithResponses) EvaluateEntryFormWithResponse(ctx context.Context,
 
 // CopyEntryTypeHereWithBodyWithResponse Make a copy of a shared entry type at a hub
 //
-// A type shared from the workspace is read-only at a hub; a hub that needs it different makes a copy of its own, under a new key (`new_key`), with the source's level, icon, colour, behaviours, allowed children and form, and the source's key in `copied_from`. The copy is offered only inside that hub and changes nothing where the source is used. The source must be a type of the workspace or of the same hub; another hub's type is `entry_types.not_found`. Needs STRUCTURE at the hub.
+// A type shared from the workspace is read-only at a hub; a hub that needs it different makes a copy of its own, under a new key (`new_key`), with the source's level, icon, colour, behaviours, allowed children and form, and the source's key in `copied_from`. The copy is offered only inside that hub and changes nothing where the source is used. The source must be a type of the workspace or of the same hub; another hub's type is `entry_types.not_found`. Needs STRUCTURE at the hub and Workflows' option *Types and forms* in use there (`module.option_off`).
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
@@ -184123,7 +184123,7 @@ func (c *ClientWithResponses) CopyEntryTypeHereWithBodyWithResponse(ctx context.
 
 // CopyEntryTypeHereWithResponse Make a copy of a shared entry type at a hub
 //
-// A type shared from the workspace is read-only at a hub; a hub that needs it different makes a copy of its own, under a new key (`new_key`), with the source's level, icon, colour, behaviours, allowed children and form, and the source's key in `copied_from`. The copy is offered only inside that hub and changes nothing where the source is used. The source must be a type of the workspace or of the same hub; another hub's type is `entry_types.not_found`. Needs STRUCTURE at the hub.
+// A type shared from the workspace is read-only at a hub; a hub that needs it different makes a copy of its own, under a new key (`new_key`), with the source's level, icon, colour, behaviours, allowed children and form, and the source's key in `copied_from`. The copy is offered only inside that hub and changes nothing where the source is used. The source must be a type of the workspace or of the same hub; another hub's type is `entry_types.not_found`. Needs STRUCTURE at the hub and Workflows' option *Types and forms* in use there (`module.option_off`).
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //
@@ -186817,7 +186817,7 @@ func (c *ClientWithResponses) SetDueDateWithResponse(ctx context.Context, itemId
 
 // SetItemEntryTypeWithBodyWithResponse Change an entry's type
 //
-// Gives the entry another type of its level; `task`, `work_package` or `activity` gives it back its level's own. An archived type, a type of another level, or one the parent's type does not allow underneath is refused. A type that would not carry a value the entry holds - a completion on a record, a due date on a type that is not scheduled - is refused with `entry_types.values_dropped`, which names each such field in `fields`, so nothing is lost without the caller seeing it first. Asked again with `drop_values: true`, the change clears a due date and a series it named; a completion is never dropped (`entry_types.value_not_droppable`), the entry is reopened first.
+// Gives the entry another type of its level; `task`, `work_package` or `activity` gives it back its level's own. An archived type, a type of another level, or one the parent's type does not allow underneath is refused. A type that would not carry a value the entry holds - a completion on a record, a due date on a type that is not scheduled - is refused with `entry_types.values_dropped`, which names each such field in `fields`, so nothing is lost without the caller seeing it first. Asked again with `drop_values: true`, the change clears a due date and a series it named; a completion is never dropped (`entry_types.value_not_droppable`), the entry is reopened first. Needs Workflows' option *Types and forms* in use at the entry's hub (`module.option_off`).
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
@@ -186832,7 +186832,7 @@ func (c *ClientWithResponses) SetItemEntryTypeWithBodyWithResponse(ctx context.C
 
 // SetItemEntryTypeWithResponse Change an entry's type
 //
-// Gives the entry another type of its level; `task`, `work_package` or `activity` gives it back its level's own. An archived type, a type of another level, or one the parent's type does not allow underneath is refused. A type that would not carry a value the entry holds - a completion on a record, a due date on a type that is not scheduled - is refused with `entry_types.values_dropped`, which names each such field in `fields`, so nothing is lost without the caller seeing it first. Asked again with `drop_values: true`, the change clears a due date and a series it named; a completion is never dropped (`entry_types.value_not_droppable`), the entry is reopened first.
+// Gives the entry another type of its level; `task`, `work_package` or `activity` gives it back its level's own. An archived type, a type of another level, or one the parent's type does not allow underneath is refused. A type that would not carry a value the entry holds - a completion on a record, a due date on a type that is not scheduled - is refused with `entry_types.values_dropped`, which names each such field in `fields`, so nothing is lost without the caller seeing it first. Asked again with `drop_values: true`, the change clears a due date and a series it named; a completion is never dropped (`entry_types.value_not_droppable`), the entry is reopened first. Needs Workflows' option *Types and forms* in use at the entry's hub (`module.option_off`).
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //

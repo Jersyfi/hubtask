@@ -112,8 +112,11 @@ func TestUnmetOptionNamesWhatAnOptionNeeds(t *testing.T) {
 		{"sprints with estimates", module.Set{module.Planning}, []module.OptionRef{sprints, estimates}, module.OptionRef{}, module.OptionRef{}, false},
 		{"sprints without estimates", module.Set{module.Planning}, []module.OptionRef{sprints}, sprints, estimates, true},
 		{"help articles without the desk", module.Set{module.Knowledge}, []module.OptionRef{articles}, articles, desk, true},
-		{"help articles with the desk", module.Set{module.Knowledge, module.ServiceDesk}, []module.OptionRef{articles}, module.OptionRef{}, module.OptionRef{}, false},
+		{"help articles with the desk", module.Set{module.Knowledge, module.ServiceDesk}, []module.OptionRef{articles, module.TypesForms}, module.OptionRef{}, module.OptionRef{}, false},
 		{"an option of a product off", module.Set{}, []module.OptionRef{sprints}, module.OptionRef{}, module.OptionRef{}, false},
+		{"the desk without types and forms", module.Set{module.Workflows, module.ServiceDesk}, nil, desk, module.TypesForms, true},
+		{"the desk with types and forms", module.Set{module.Workflows, module.ServiceDesk}, []module.OptionRef{module.TypesForms}, module.OptionRef{}, module.OptionRef{}, false},
+		{"types and forms left out without the desk", module.Set{module.Workflows}, nil, module.OptionRef{}, module.OptionRef{}, false},
 	}
 	for _, c := range cases {
 		option, need, unmet := module.UnmetOption(catalogue, c.on, func(ref module.OptionRef) bool { return slices.Contains(c.inUse, ref) })

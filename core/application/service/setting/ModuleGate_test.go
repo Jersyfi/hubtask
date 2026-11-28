@@ -6,8 +6,10 @@ package setting_test
 import (
 	"context"
 	"errors"
+	"slices"
 	"testing"
 
+	usecases "github.com/Jersyfi/hubtask/core/application/catalogue"
 	settingrepo "github.com/Jersyfi/hubtask/core/application/repository/setting"
 	settingservice "github.com/Jersyfi/hubtask/core/application/service/setting"
 	appshared "github.com/Jersyfi/hubtask/core/application/shared"
@@ -205,6 +207,57 @@ func TestTheRegistryRefusesAnOptionOfAnotherModule(t *testing.T) {
 	} {
 		if _, err := usecase.NewRegistry(nil, descriptor); err == nil {
 			t.Errorf("%s: registered", name)
+		}
+	}
+}
+
+// optionRows is application §3.1's last column, one row per option attached: the operations of the
+// catalogue the option gates whole.
+var optionRows = map[module.OptionRef][]string{
+	module.TypesForms: {
+		"ListEntryTypes", "CreateEntryType", "ChangeEntryType", "DeleteEntryType", "CopyEntryTypeHere",
+		"SetEntryTypeForm", "SetItemEntryType",
+	},
+	module.OwnLevels: {"CreateLevel", "DeleteLevel"},
+}
+
+// Every option gates the operations its row names and no other, through the one gate every door
+// comes through: not allowed at the workspace, each is refused module.option_off with the option's
+// name, wherever its input points.
+func TestEveryOptionGatesTheOperationsOfItsRow(t *testing.T) {
+	gated := map[module.OptionRef][]string{}
+	descriptors := map[string]usecase.Descriptor{}
+	for _, descriptor := range usecases.Descriptors() {
+		if !descriptor.Option.IsZero() {
+			gated[descriptor.Option] = append(gated[descriptor.Option], descriptor.Name)
+			descriptors[descriptor.Name] = descriptor
+		}
+	}
+	for ref, want := range optionRows {
+		if got := gated[ref]; !slices.Equal(slices.Sorted(slices.Values(got)), slices.Sorted(slices.Values(want))) {
+			t.Errorf("%s gates %v, want %v", ref, got, want)
+		}
+	}
+	for ref := range gated {
+		if _, held := optionRows[ref]; !held {
+			t.Errorf("%s gates %v and has no row here", ref, gated[ref])
+		}
+	}
+	for ref, names := range optionRows {
+		option, _ := module.LookupOption(ref)
+		modules, store, _ := fixture()
+		store.rows[workspaceAt] = map[domain.Key]domain.Entry{
+			ref.Module.SettingKey(): {Value: true, Hold: domain.HoldSet},
+			option.SettingKey():     {Value: module.ValueOff, Hold: domain.HoldSet},
+		}
+		wrap := settingservice.ModuleGate{Modules: modules}.Wrap(nil)
+		for _, name := range names {
+			descriptor := descriptors[name]
+			_, err := wrap(descriptor, usecase.HandlerFunc(passes)).Invoke(context.Background(), actor(), usecase.Input{})
+			var refusal *shared.Error
+			if !refusedWith(err, module.OptionOffCode) || !errors.As(err, &refusal) || refusal.Params["option"] != ref.Option {
+				t.Errorf("%s with %s not allowed = %v, want module.option_off", name, ref, err)
+			}
 		}
 	}
 }

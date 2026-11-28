@@ -375,7 +375,7 @@ func (h SetModule) Execute(ctx context.Context, actor appshared.ActorContext, cm
 		if err := m.switchOnChosen(ctx, actor, chosen, cmd.Module, after, now); err != nil {
 			return err
 		}
-		if err := m.pinAddedOptions(ctx, cmd, where, layers, chosen, now); err != nil {
+		if err := m.pinAddedOptions(ctx, actor, cmd, where, layers, chosen, now); err != nil {
 			return err
 		}
 		if err := m.resynchronise(ctx, cmd, before, after); err != nil {
@@ -497,7 +497,7 @@ func (m Modules) switchOnChosen(
 // pinAddedOptions pins the options of the module a switch turns on, and of each it needs, at the
 // hub the switch is for and at each chosen hub; layers are the place's after the switch.
 func (m Modules) pinAddedOptions(
-	ctx context.Context, cmd SetModuleCommand, where place, layers []domain.Layer, chosen []shared.ID, now time.Time,
+	ctx context.Context, actor appshared.ActorContext, cmd SetModuleCommand, where place, layers []domain.Layer, chosen []shared.ID, now time.Time,
 ) error {
 	if cmd.Switch != SwitchOn {
 		return nil
@@ -509,6 +509,30 @@ func (m Modules) pinAddedOptions(
 	for _, key := range append([]module.Key{cmd.Module}, cmd.Module.Needs()...) {
 		if err := m.pinOptions(ctx, key, layers[:3], hubs, now); err != nil {
 			return err
+		}
+	}
+	return m.addNeededOptions(ctx, actor, cmd.Module, layers[:3], hubs, now)
+}
+
+// addNeededOptions writes ON, at each hub the module is switched on in, every option the module
+// needs (UC-WRK-50 check 6: the desk adds Types and forms), and refuses the switch where the
+// workspace or a level above does not allow one.
+func (m Modules) addNeededOptions(
+	ctx context.Context, actor appshared.ActorContext, key module.Key, workspace []domain.Layer, hubs []shared.ID, now time.Time,
+) error {
+	for _, ref := range key.NeedsOptions() {
+		option, known := module.LookupOption(ref)
+		if !known {
+			return module.OptionRefusal(ref, module.OptionOffCode)
+		}
+		if err := module.ResolveOption(option, true, workspace...).Require(); err != nil {
+			return err
+		}
+		entry := domain.Entry{Value: module.ValueOn, Hold: domain.HoldSet, By: actor.AccountID}
+		for _, hub := range hubs {
+			if err := m.Settings.Put(ctx, m.IDs.NewID(), settingrepo.Place{Level: domain.LevelHub, ScopeID: hub}, option.SettingKey(), entry, now); err != nil {
+				return err
+			}
 		}
 	}
 	return nil

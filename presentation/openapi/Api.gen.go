@@ -28976,7 +28976,7 @@ type WorkItemCreate struct {
 	// DueTimeZone An IANA time zone. Stored beside the instant, never folded into it: an all-day due date (due_date_only) is a date in this zone, not a midnight that shifts with the viewer. Refused without a due_at.
 	DueTimeZone *string `json:"due_time_zone,omitempty"`
 
-	// EntryType The key of a type of the entry's level the workspace offers; omitted is the level's own. An archived type, another level's, or one the parent's type does not allow underneath is refused.
+	// EntryType The key of a type of the entry's level the workspace offers; omitted is the level's own. An archived type, another level's, or one the parent's type does not allow underneath is refused. A type other than the level's own needs Workflows' option *Types and forms* in use at the collection's hub (`module.option_off` at `/entry_type`).
 	EntryType *string               `json:"entry_type,omitempty"`
 	LabelIds  *[]openapi_types.UUID `json:"label_ids,omitempty"`
 

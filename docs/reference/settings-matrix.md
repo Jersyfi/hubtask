@@ -219,6 +219,10 @@ one workspace, by person and place.
 | `module.agents` | PLAN | `admin:instance` | the installation's operators |
 | `module.agents` | WORKSPACE | `STRUCTURE` | OWNER, ADMIN |
 | `module.agents` | HUB | `STRUCTURE` | OWNER, ADMIN |
+| `module.workflows.types_forms` | INSTANCE | `admin:instance` | the installation's operators |
+| `module.workflows.types_forms` | PLAN | `admin:instance` | the installation's operators |
+| `module.workflows.types_forms` | WORKSPACE | `STRUCTURE` | OWNER, ADMIN |
+| `module.workflows.types_forms` | HUB | `STRUCTURE` | OWNER, ADMIN |
 | `module.workflows.own_levels` | INSTANCE | `admin:instance` | the installation's operators |
 | `module.workflows.own_levels` | PLAN | `admin:instance` | the installation's operators |
 | `module.workflows.own_levels` | WORKSPACE | `STRUCTURE` | OWNER, ADMIN |

@@ -38,7 +38,7 @@ var (
 	lvTenantB = shared.MustParseID("01936f2a-7c1e-7000-8000-00000000ab02")
 )
 
-// ownLevelsOn answers Own levels in use everywhere: the gate's own tests decide where it is not.
+// ownLevelsOn answers every option in use everywhere: the gate's own tests decide where one is not.
 type ownLevelsOn struct{}
 
 func (ownLevelsOn) RequireOption(context.Context, appshared.ActorContext, shared.ID, shared.ID, module.OptionRef) error {

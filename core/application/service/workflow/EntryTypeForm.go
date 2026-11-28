@@ -153,6 +153,7 @@ func (h SetEntryTypeForm) Descriptor() usecase.Descriptor {
 		SideEffects: "Writes the type, records a change for offline clients, and writes an audit entry.",
 		TokenScope:  typesWrite,
 		Module:      module.Workflows,
+		Option:      module.TypesForms,
 		Input: []usecase.Field{
 			{Name: "key", Kind: usecase.KindString, Required: true, Description: "The type whose form this is."},
 			{Name: "form", Kind: usecase.KindObject, Required: true, Description: "The form: sections, fields, validations, channels (schema EntryForm)."},

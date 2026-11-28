@@ -127,6 +127,23 @@ func TestOnlyTheServiceDeskAndPostsNeedAnotherModule(t *testing.T) {
 	}
 }
 
+// A desk's requests are typed entries with their forms: the desk needs Workflows' Types and forms
+// in use (specification "levels", application §3.1), and no other product needs an option.
+func TestOnlyTheServiceDeskNeedsAnOption(t *testing.T) {
+	for _, key := range module.Keys() {
+		got := key.NeedsOptions()
+		if key == module.ServiceDesk {
+			if len(got) != 1 || got[0] != module.TypesForms {
+				t.Errorf("the desk needs %v, want [%v]", got, module.TypesForms)
+			}
+			continue
+		}
+		if len(got) != 0 {
+			t.Errorf("%s needs %v, want none", key, got)
+		}
+	}
+}
+
 // A module on whose needed module is off is the one state a switch may not leave behind.
 func TestUnmetNamesTheModuleOnWithoutWhatItNeeds(t *testing.T) {
 	cases := []struct {

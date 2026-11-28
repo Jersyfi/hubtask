@@ -376,6 +376,7 @@ func (h ListEntryTypes) Descriptor() usecase.Descriptor {
 		TokenScope:  typesRead,
 		ReadOnly:    true,
 		Module:      module.Workflows,
+		Option:      module.TypesForms,
 		Audit: usecase.AuditDeclaration{
 			Action: EntryTypesReadAction, TargetType: EntryTypeTarget, Severity: audit.SeverityInfo,
 		},
@@ -540,6 +541,7 @@ func (h CreateEntryType) Descriptor() usecase.Descriptor {
 		SideEffects: "Writes the type, records a change for offline clients, and writes an audit entry.",
 		TokenScope:  typesWrite,
 		Module:      module.Workflows,
+		Option:      module.TypesForms,
 		Input: append([]usecase.Field{
 			{Name: "key", Kind: usecase.KindString, Required: true, Description: "Small letters, digits and underscores, starting with a letter, at most 50."},
 			{Name: "level", Kind: usecase.KindString, Required: true, Enum: []string{string(domain.ItemTask), string(domain.ItemWorkPackage), string(domain.ItemActivity)}, Description: "The level the type sits on."},
@@ -681,6 +683,7 @@ func (h ChangeEntryType) Descriptor() usecase.Descriptor {
 		SideEffects: "Writes the type, records a change for offline clients, and writes an audit entry.",
 		TokenScope:  typesWrite,
 		Module:      module.Workflows,
+		Option:      module.TypesForms,
 		Input:       fields,
 		Audit: usecase.AuditDeclaration{
 			Action: EntryTypeChangedAction, TargetType: EntryTypeTarget, Severity: audit.SeverityInfo, Required: true,
@@ -808,6 +811,7 @@ func (h DeleteEntryType) Descriptor() usecase.Descriptor {
 		SideEffects: "Removes the type, records a deletion for offline clients, and writes an audit entry.",
 		TokenScope:  typesWrite,
 		Module:      module.Workflows,
+		Option:      module.TypesForms,
 		Input: []usecase.Field{
 			{Name: "key", Kind: usecase.KindString, Required: true, Description: "The type to delete."},
 		},

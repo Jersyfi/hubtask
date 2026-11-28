@@ -20,8 +20,14 @@ type OptionRef struct {
 // IsZero reports whether the reference names no option.
 func (r OptionRef) IsZero() bool { return r.Module == "" && r.Option == "" }
 
-// String is the option as the contract spells it in a refusal and in `options_on`.
-func (r OptionRef) String() string { return strings.ToLower(string(r.Module)) + "." + r.Option }
+// String is the option as the contract spells it in a refusal and in `options_on`; a reference
+// without an option is its product's key.
+func (r OptionRef) String() string {
+	if r.Option == "" {
+		return string(r.Module)
+	}
+	return strings.ToLower(string(r.Module)) + "." + r.Option
+}
 
 // Option is a part of a product a place may leave out (specification "levels", application §3.1).
 // A product's core is never an option.
@@ -52,8 +58,13 @@ const (
 // (UC-WRK-47).
 var OwnLevels = OptionRef{Module: Workflows, Option: "own_levels"}
 
+// TypesForms lets a place give its entries types of its own with their forms (UC-FLW-01); without
+// it every new entry takes its level's system type.
+var TypesForms = OptionRef{Module: Workflows, Option: "types_forms"}
+
 // options is the catalogue of options, per module in Keys' order.
 var options = []Option{
+	{Module: Workflows, Key: TypesForms.Option, Standard: true},
 	{Module: Workflows, Key: OwnLevels.Option},
 }
 
@@ -174,8 +185,10 @@ func CheckOptionWrite(option Option, level setting.Level, value string, inUseAtH
 	return nil
 }
 
-// UnmetOption answers the first option of the catalogue in use whose need is not: an option it needs out of use,
-// or a product it needs off. A switch may not leave that behind (`module.needed`).
+// UnmetOption answers the first option of the catalogue in use whose need is not - an option it
+// needs out of use, or a product it needs off -, then the first product on whose needed option is
+// out of use, named by a reference without an option. A switch may not leave that behind
+// (`module.needed`).
 func UnmetOption(catalogue []Option, on Set, inUse func(OptionRef) bool) (option, needed OptionRef, unmet bool) {
 	for _, candidate := range catalogue {
 		if !on.Has(candidate.Module) || !inUse(candidate.Ref()) {
@@ -184,6 +197,13 @@ func UnmetOption(catalogue []Option, on Set, inUse func(OptionRef) bool) (option
 		for _, need := range candidate.Needs {
 			if need.Option == "" && !on.Has(need.Module) || need.Option != "" && !inUse(need) {
 				return candidate.Ref(), need, true
+			}
+		}
+	}
+	for _, product := range on {
+		for _, need := range product.NeedsOptions() {
+			if !inUse(need) {
+				return OptionRef{Module: product}, need, true
 			}
 		}
 	}

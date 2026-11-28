@@ -3550,6 +3550,7 @@ func run() error {
 		}.Descriptor(),
 		createContainer.Descriptor(),
 		work.CreateWorkItem{
+			Options:      modules,
 			PartOf:       partOfWriter,
 			Workflow:     workflowGate,
 			Gate:         entryGate,

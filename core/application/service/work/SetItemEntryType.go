@@ -332,6 +332,7 @@ func (h SetItemEntryType) Descriptor() usecase.Descriptor {
 			"the workflow in force for the new type, records a change for offline clients, and writes an audit entry.",
 		TokenScope: itemsWrite,
 		Module:     module.Workflows,
+		Option:     module.TypesForms,
 		Input: []usecase.Field{
 			{Name: "item_id", Kind: usecase.KindID, Required: true, Description: "The entry."},
 			{Name: "entry_type", Kind: usecase.KindString, Required: true, Description: "The key of the type to give it."},

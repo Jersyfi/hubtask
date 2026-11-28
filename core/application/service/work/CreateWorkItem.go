@@ -209,6 +209,9 @@ type CreateWorkItem struct {
 	Workflow WorkflowGate
 	// Boards keeps the new entry's column agreeing with where it stands (domain-model.md §3.5a).
 	Boards Boards
+	// Options answers whether Workflows' Types and forms is in use at the entry's place, which a
+	// type other than the level's own needs. Nil refuses every such type.
+	Options LadderOptions
 }
 
 // Execute creates the item and returns it, together with what automatic assignment did when it
@@ -705,6 +708,9 @@ func (h CreateWorkItem) build(
 		return domain.WorkItem{}, err
 	}
 	profile = offer.narrow(profile, level)
+	if err := requireTypesForms(ctx, h.Options, actor, cmd.EntryType, hubOf(collection), collection.ID); err != nil {
+		return domain.WorkItem{}, err
+	}
 	entryType, profile, err := chooseEntryType(
 		ctx, h.EntryTypes, cmd.Type, cmd.EntryType, parent, profile, offer.entryTypesOn(cmd.Type, level), hubOf(collection),
 	)
@@ -1229,7 +1235,8 @@ func (h CreateWorkItem) Descriptor() usecase.Descriptor {
 				Name: "entry_type", Kind: usecase.KindString,
 				Description: "The key of a type of the entry's level the workspace offers; omitted is " +
 					"the level's own. An archived type, another level's, or one the parent's type " +
-					"does not allow underneath is refused.",
+					"does not allow underneath is refused. A type other than the level's own needs " +
+					"Workflows' option Types and forms in use at the collection's hub.",
 			},
 			{
 				Name: "bucket_id", Kind: usecase.KindID,
