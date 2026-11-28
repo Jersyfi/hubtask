@@ -37,6 +37,8 @@ func TestTheParentGroupsAndPagesItsGroups(t *testing.T) {
 			code: "query.value_type_invalid"},
 		{name: "the parent across places groups, in pages",
 			raw: map[string]any{"field": "parent"}, field: FieldParent, paged: true},
+		{name: "the labels group, in pages",
+			raw: map[string]any{"field": "labels", "groups_cursor": "c2"}, field: FieldLabels, paged: true, cursor: "c2"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -106,5 +108,22 @@ func TestTheParentAcrossPlacesAsksForTheReadableCollections(t *testing.T) {
 	none := leaf.AnswerReadable(nil)
 	if none.Asked == nil || none.Asked.Readable == nil {
 		t.Errorf("no readable collection is no answer: %+v", none.Asked)
+	}
+}
+
+// Grouped by labels, an entry stands in each of its groups and no group has a head or an
+// unavailable group: a label is no entry a reader may lose sight of (data.md §8.3).
+func TestAGroupingByLabelsHasNoHeadAndNoUnavailableGroup(t *testing.T) {
+	for name, want := range map[string][2]bool{
+		FieldLabels: {false, false}, FieldParentID: {true, false}, FieldParent: {true, true},
+		"ancestor.epic": {true, true},
+	} {
+		group, err := ParseGroupBy(map[string]any{"field": name}, "/group_by")
+		if err != nil {
+			t.Fatalf("%s refused: %v", name, err)
+		}
+		if group.Headed() != want[0] || group.Unavailable() != want[1] {
+			t.Errorf("%s: headed %v, unavailable %v", name, group.Headed(), group.Unavailable())
+		}
 	}
 }

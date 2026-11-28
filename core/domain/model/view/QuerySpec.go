@@ -113,11 +113,24 @@ type GroupBy struct {
 const GroupUnavailable = "UNAVAILABLE"
 
 // Paged reports whether the groups themselves come in pages of at most MaxGroups: a grouping
-// whose groups are data without a bound, one per parent (data.md §8.3). A grouping by level keeps
-// its branch per level and no page.
+// whose groups are data without a bound, one per parent or per label (data.md §8.3). A grouping
+// by level keeps its branch per level and no page.
 func (g GroupBy) Paged() bool {
+	return g.Headed() || g.Field.Name == FieldLabels
+}
+
+// Headed reports whether each group is an entry, answered as its head: grouped by parent or by
+// ancestor.
+func (g GroupBy) Headed() bool {
 	_, ancestor := AncestorField(g.Field.Name)
 	return g.Field.Name == FieldParentID || g.Field.Name == FieldParent || ancestor
+}
+
+// Unavailable reports whether the grouping has a GroupUnavailable group: a part follows its
+// parent in another place only where the reader reads it.
+func (g GroupBy) Unavailable() bool {
+	_, ancestor := AncestorField(g.Field.Name)
+	return g.Field.Name == FieldParent || ancestor
 }
 
 // Ancestor is the level a grouping by ancestor groups on, answered by the use case; a key no level

@@ -204,13 +204,16 @@ func (b *builder) sortAliases(sort []view.SortTerm) {
 // the last group (data.md §8.3).
 //
 // The groups come in their head's position - its collection, then its manual order - which is the
-// order a parent stands in its own list; a head is read once, by its key. One more group than the
-// page holds is read so that the caller knows another page follows; its rows are dropped there.
-// Each row carries its group's key (group_key), null outside the keyed groups.
+// order a parent stands in its own list; a head is read once, by its key. Grouped by labels, they
+// are the live labels the kept entries carry in the labels' own order - their collection, then
+// their name - and an entry stands in the group of each; *No label* is the group without. One more
+// group than the page holds is read so that the caller knows another page follows; its rows are
+// dropped there. Each row carries its group's key (group_key), null outside the keyed groups.
 func PagedGroups(search repository.ItemSearch, after shared.ID, probe int) (Statement, error) {
 	groupField := search.Spec.GroupBy.Field
 	_, byAncestor := view.AncestorField(groupField.Name)
-	if groupField.Name != view.FieldParentID && groupField.Name != view.FieldParent && !byAncestor {
+	byLabels := groupField.Name == view.FieldLabels
+	if groupField.Name != view.FieldParentID && groupField.Name != view.FieldParent && !byAncestor && !byLabels {
 		return Statement{}, errFieldNotCompilable(groupField)
 	}
 	// Grouped by the parent across places, a parent in another place heads a group only in a
@@ -221,10 +224,20 @@ func PagedGroups(search repository.ItemSearch, after shared.ID, probe int) (Stat
 	ref, known := search.Spec.GroupBy.Ancestor()
 
 	b := newBuilder(search)
-	headPosition := `h.collection_id, h.order_key COLLATE "C", h.id`
+	headTable, headPosition, cursorPosition := `work_item`, `h.collection_id, h.order_key COLLATE "C", h.id`,
+		`c.collection_id, c.order_key COLLATE "C", c.id`
+	if byLabels {
+		headTable, headPosition, cursorPosition = `label`, `h.collection_id, h.name COLLATE hubtask_name, h.id`,
+			`c.collection_id, c.name COLLATE hubtask_name, c.id`
+	}
 	b.write(`WITH k AS MATERIALIZED (SELECT h.id AS g, row_number() OVER (ORDER BY `, headPosition,
-		`) AS pos FROM work_item h WHERE h.tenant_id = current_tenant_id() AND `)
+		`) AS pos FROM `, headTable, ` h WHERE h.tenant_id = current_tenant_id() AND `)
 	switch {
+	case byLabels:
+		b.write(`h.deleted_at IS NULL AND h.id IN (SELECT il.label_id FROM item_label il JOIN work_item wi `,
+			`ON wi.tenant_id = il.tenant_id AND wi.id = il.item_id WHERE il.tenant_id = current_tenant_id() AND `)
+		b.predicates(search)
+		b.write(`)`)
 	case byAncestor:
 		b.write(`h.id IN (SELECT `)
 		b.ancestorKey(ref, known, readable)
@@ -245,8 +258,8 @@ func PagedGroups(search repository.ItemSearch, after shared.ID, probe int) (Stat
 		b.write(` AND wi.parent_id IS NOT NULL)`)
 	}
 	if !after.IsZero() {
-		b.write(` AND (`, headPosition, `) > (SELECT c.collection_id, c.order_key COLLATE "C", c.id `,
-			`FROM work_item c WHERE c.tenant_id = current_tenant_id() AND c.id = `)
+		b.write(` AND (`, headPosition, `) > (SELECT `, cursorPosition, ` `,
+			`FROM `, headTable, ` c WHERE c.tenant_id = current_tenant_id() AND c.id = `)
 		b.uuid(after)
 		b.write(`)`)
 	}
@@ -258,6 +271,9 @@ func PagedGroups(search repository.ItemSearch, after shared.ID, probe int) (Stat
 		`CROSS JOIN LATERAL (SELECT wi.id FROM work_item wi WHERE `)
 	b.predicates(search)
 	switch {
+	case byLabels:
+		b.write(` AND wi.id IN (SELECT il.item_id FROM item_label il WHERE il.tenant_id = current_tenant_id() `,
+			`AND il.label_id = k.g)`)
 	case byAncestor:
 		b.write(` AND (`)
 		b.ancestorKey(ref, known, readable)
@@ -289,6 +305,10 @@ func PagedGroups(search repository.ItemSearch, after shared.ID, probe int) (Stat
 	b.predicates(search)
 	b.write(` AND `)
 	switch {
+	case byLabels:
+		b.write(`NOT EXISTS (SELECT 1 FROM item_label il JOIN label l ON l.tenant_id = il.tenant_id `,
+			`AND l.id = il.label_id WHERE il.tenant_id = current_tenant_id() AND il.item_id = wi.id `,
+			`AND l.deleted_at IS NULL)`)
 	case byAncestor:
 		b.withoutAncestor(ref, known, readable)
 	case across:

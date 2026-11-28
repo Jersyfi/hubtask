@@ -194,3 +194,36 @@ func TestAGroupingByTheParentAcrossPlacesKeepsAnUnreadableParentOut(t *testing.T
 		t.Errorf("a coalesce stands where an index condition should:\n  %s", statement.SQL)
 	}
 }
+
+// Grouped by labels (data.md §8.3), the groups are the live labels the kept entries carry, in the
+// labels' own order - their collection, then their name - and an entry stands in each of its
+// groups; *No label* comes once, on the last page, and no group is unavailable.
+func TestAGroupingByLabelsPagesItsLabelsInTheirOrder(t *testing.T) {
+	group, err := view.ParseGroupBy(map[string]any{"field": "labels"}, "/group_by")
+	if err != nil {
+		t.Fatal(err)
+	}
+	after := shared.MustParseID("11111111-1111-4111-8111-111111111111")
+	statement, err := PagedGroups(searchOf(t, nil, view.Spec{GroupBy: group}), after, 51)
+	if err != nil {
+		t.Fatalf("compilation failed: %v", err)
+	}
+	position := `h.collection_id, h.name COLLATE hubtask_name, h.id`
+	for _, want := range []string{
+		`WITH k AS MATERIALIZED (SELECT h.id AS g, row_number() OVER (ORDER BY ` + position + `) AS pos FROM label h WHERE h.tenant_id = current_tenant_id() AND h.deleted_at IS NULL AND h.id IN (SELECT il.label_id FROM item_label il JOIN work_item wi ON wi.tenant_id = il.tenant_id AND wi.id = il.item_id WHERE il.tenant_id = current_tenant_id() AND `,
+		` AND (` + position + `) > (SELECT c.collection_id, c.name COLLATE hubtask_name, c.id FROM label c WHERE c.tenant_id = current_tenant_id() AND c.id = $`,
+		` ORDER BY ` + position + ` LIMIT $`,
+		` AND wi.id IN (SELECT il.item_id FROM item_label il WHERE il.tenant_id = current_tenant_id() AND il.label_id = k.g) ORDER BY `,
+		` AND NOT EXISTS (SELECT 1 FROM item_label il JOIN label l ON l.tenant_id = il.tenant_id AND l.id = il.label_id WHERE il.tenant_id = current_tenant_id() AND il.item_id = wi.id AND l.deleted_at IS NULL) AND (SELECT count(*) FROM k) <= $`,
+	} {
+		if !strings.Contains(statement.SQL, want) {
+			t.Errorf("compiled to\n  %s\nand should contain\n  %s", statement.SQL, want)
+		}
+	}
+	if strings.Contains(statement.SQL, "u.id") || strings.Contains(statement.SQL, after.String()) {
+		t.Errorf("an unavailable group, or the cursor's label in the text:\n  %s", statement.SQL)
+	}
+	if _, err := Groups(searchOf(t, nil, view.Spec{GroupBy: group}), 51); err == nil {
+		t.Error("the plain grouping compiled a grouping by labels")
+	}
+}

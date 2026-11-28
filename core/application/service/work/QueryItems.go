@@ -529,7 +529,7 @@ func (h QueryItems) invoke(
 func (h QueryItems) headsOf(
 	ctx context.Context, actor appshared.ActorContext, spec view.Spec, result repository.ItemQueryResult,
 ) (map[shared.ID]usecase.Output, error) {
-	if !spec.GroupBy.Paged() {
+	if !spec.GroupBy.Headed() {
 		return nil, nil
 	}
 	ids := make([]shared.ID, 0, len(result.Groups))

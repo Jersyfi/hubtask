@@ -122,7 +122,7 @@ func (r ItemRepository) groups(
 		if paged {
 			// A paged grouping's key is the statement's (group_key): an ancestor is not on the row.
 			key, absent = keys[index], keys[index] == ""
-			if absent && positions[index] == view.MaxGroups+2 && search.Spec.GroupBy.Field.Name != view.FieldParentID {
+			if absent && positions[index] == view.MaxGroups+2 && search.Spec.GroupBy.Unavailable() {
 				key, absent = view.GroupUnavailable, false
 			}
 		}

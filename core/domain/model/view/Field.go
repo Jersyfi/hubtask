@@ -380,6 +380,8 @@ var catalogue = []Field{
 		// different questions behind one spelling.
 		Name: FieldLabels, Kind: KindIDSet,
 		Operators: []Operator{OpContains, OpContainsAny, OpContainsAll},
+		// An entry stands in the group of each of its labels (GroupBy.Paged).
+		Groupable: true,
 	},
 	{
 		// A scalar, so equality rather than the set operators: an entry has one assignee, and

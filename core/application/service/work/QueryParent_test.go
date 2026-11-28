@@ -142,3 +142,35 @@ func TestTheUnwiredReadableCollectionsNameTheFieldThatAskedForThem(t *testing.T)
 		})
 	}
 }
+
+// Grouped by labels, the groups come in pages and no group is an entry: nothing is read as a head,
+// even where a label's id were an entry's, and every group answers a null head.
+func TestAGroupByLabelsReadsNoHead(t *testing.T) {
+	store, containerStore, uow := queryFixture()
+	store.result = repository.ItemQueryResult{Groups: []repository.ItemGroup{
+		{Key: readItemID.String()}, {Absent: true},
+	}}
+	permits := &reader{permit: map[shared.ID]bool{readItemID: true}}
+	handler := queryHandler(store, containerStore, uow, &authorizer{})
+	handler.Parts = PartsReading{
+		Items: store, Parts: partStore{items: store}, Batch: itemBatch{items: store}, Containers: containerStore,
+		Anchored: &authorizer{}, Reader: permits, UnitOfWork: uow,
+	}
+	out, err := handler.invoke(t.Context(), actorFixture(), usecase.Input{
+		"scope_container_id": readCollectionID.String(), "group_by": map[string]any{"field": "labels"},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(permits.asked) != 0 {
+		t.Errorf("a label was asked as a head: %v", permits.asked)
+	}
+	if _, paged := out["groups_page"]; !paged {
+		t.Errorf("no groups_page: %v", out)
+	}
+	for _, group := range out["groups"].([]usecase.Output) {
+		if head, present := group["head"]; !present || head != nil {
+			t.Errorf("group %v answers head %v", group["key"], head)
+		}
+	}
+}
