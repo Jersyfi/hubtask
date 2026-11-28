@@ -329,3 +329,38 @@ func TestARollupRefusesWhatCannotBeAddedUp(t *testing.T) {
 		t.Errorf("unwired: err %v, want query.key_not_here", err)
 	}
 }
+
+// countedFinds counts the reads of one container.
+type countedFinds struct {
+	*containers
+	finds map[shared.ID]int
+}
+
+func (c countedFinds) Find(ctx context.Context, id shared.ID) (domain.Container, error) {
+	c.finds[id]++
+	return c.containers.Find(ctx, id)
+}
+
+// A page's group heads read each collection once: the heads' own, read to ask READ on the heads,
+// serve their progress too, beside the collections only their parts stand in.
+func TestTheHeadsReadEachCollectionOnce(t *testing.T) {
+	h, _, _, _ := progressPage()
+	counted := countedFinds{containers: h.containers, finds: map[shared.ID]int{}}
+	h.reading.Containers = counted
+
+	heads, err := h.reading.Heads(t.Context(), actor(), []shared.ID{epicID, otherEpicID})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := heads[epicID]["progress"].(map[string]any); got["done"] != 1 || got["total"] != 3 {
+		t.Errorf("the epic's head counts %v, want 1 of 3", got)
+	}
+	for id, finds := range counted.finds {
+		if finds != 1 {
+			t.Errorf("collection %s was read %d times", id, finds)
+		}
+	}
+	if len(counted.finds) != 3 {
+		t.Errorf("%d collections read, want the two heads' and the hidden one of a part", len(counted.finds))
+	}
+}

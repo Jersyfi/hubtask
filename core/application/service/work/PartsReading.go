@@ -140,6 +140,14 @@ func (r PartsReading) parentsOf(ctx context.Context, actor appshared.ActorContex
 // progressOf counts, for each entry among items, its children and its parts one level down,
 // neither archived nor trashed, that the reader may read.
 func (r PartsReading) progressOf(ctx context.Context, actor appshared.ActorContext, items []domain.WorkItem) (map[shared.ID]domain.Progress, error) {
+	return r.progressIn(ctx, actor, items, nil)
+}
+
+// progressIn is progressOf with the collections the caller has read already, which are not read
+// again.
+func (r PartsReading) progressIn(
+	ctx context.Context, actor appshared.ActorContext, items []domain.WorkItem, known map[shared.ID]domain.Container,
+) (map[shared.ID]domain.Progress, error) {
 	progress := map[shared.ID]domain.Progress{}
 	if !r.Wired() || len(items) == 0 {
 		return progress, nil
@@ -151,7 +159,7 @@ func (r PartsReading) progressOf(ctx context.Context, actor appshared.ActorConte
 		all = append(all, item.ID)
 	}
 	for collectionID, ids := range byCollection {
-		readable, err := r.readableChildren(ctx, actor, collectionID)
+		readable, err := r.readableChildrenIn(ctx, actor, collectionID, known)
 		if err != nil {
 			return nil, err
 		}
@@ -178,7 +186,7 @@ func (r PartsReading) progressOf(ctx context.Context, actor appshared.ActorConte
 	for _, c := range counts {
 		collections = append(collections, c.CollectionID)
 	}
-	readable, err := r.readableCollections(ctx, actor, collections)
+	readable, err := r.readableCollectionsIn(ctx, actor, collections, known)
 	if err != nil {
 		return nil, err
 	}
@@ -193,13 +201,21 @@ func (r PartsReading) progressOf(ctx context.Context, actor appshared.ActorConte
 // readableChildren bounds the children counted in one collection: nil where the reader reaches the
 // whole of it, else the entries shared with them - what their list of children shows.
 func (r PartsReading) readableChildren(ctx context.Context, actor appshared.ActorContext, collectionID shared.ID) ([]shared.ID, error) {
-	var collection domain.Container
-	if err := r.UnitOfWork.WithinReadOnly(ctx, actor.PersistenceScope(), func(ctx context.Context) error {
-		var err error
-		collection, err = r.Containers.Find(ctx, collectionID)
-		return err
-	}); err != nil {
-		return nil, err
+	return r.readableChildrenIn(ctx, actor, collectionID, nil)
+}
+
+func (r PartsReading) readableChildrenIn(
+	ctx context.Context, actor appshared.ActorContext, collectionID shared.ID, known map[shared.ID]domain.Container,
+) ([]shared.ID, error) {
+	collection, read := known[collectionID]
+	if !read {
+		if err := r.UnitOfWork.WithinReadOnly(ctx, actor.PersistenceScope(), func(ctx context.Context) error {
+			var err error
+			collection, err = r.Containers.Find(ctx, collectionID)
+			return err
+		}); err != nil {
+			return nil, err
+		}
 	}
 	reach, err := r.Anchored.ReachInto(ctx, actor, access.Request{
 		Permission: service.PermissionRead, Path: containerPath(collection),
@@ -216,6 +232,12 @@ func (r PartsReading) readableChildren(ctx context.Context, actor appshared.Acto
 
 // readableCollections answers which of the collections the reader may read, asked as one batch.
 func (r PartsReading) readableCollections(ctx context.Context, actor appshared.ActorContext, ids []shared.ID) (map[shared.ID]bool, error) {
+	return r.readableCollectionsIn(ctx, actor, ids, nil)
+}
+
+func (r PartsReading) readableCollectionsIn(
+	ctx context.Context, actor appshared.ActorContext, ids []shared.ID, known map[shared.ID]domain.Container,
+) (map[shared.ID]bool, error) {
 	readable := map[shared.ID]bool{}
 	distinct := []shared.ID{}
 	seen := map[shared.ID]bool{}
@@ -229,8 +251,16 @@ func (r PartsReading) readableCollections(ctx context.Context, actor appshared.A
 		return readable, nil
 	}
 	found := make([]domain.Container, 0, len(distinct))
+	var unread []shared.ID
+	for _, id := range distinct {
+		if collection, read := known[id]; read {
+			found = append(found, collection)
+		} else {
+			unread = append(unread, id)
+		}
+	}
 	if err := r.UnitOfWork.WithinReadOnly(ctx, actor.PersistenceScope(), func(ctx context.Context) error {
-		for _, id := range distinct {
+		for _, id := range unread {
 			collection, err := r.Containers.Find(ctx, id)
 			if errors.Is(err, shared.ErrNotFound) {
 				continue
@@ -291,7 +321,7 @@ func (r PartsReading) Heads(ctx context.Context, actor appshared.ActorContext, i
 	if err != nil || len(seen) == 0 {
 		return heads, err
 	}
-	progress, err := r.progressOf(ctx, actor, seen)
+	progress, err := r.progressIn(ctx, actor, seen, collections)
 	if err != nil {
 		return nil, err
 	}
