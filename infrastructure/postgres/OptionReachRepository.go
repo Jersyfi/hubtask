@@ -43,6 +43,12 @@ func (OptionReachRepository) CountOptionReach(
 			return nil, queryFailed("counting what types and forms hold", err)
 		}
 		return map[string]int{"types": int(row.Types), "entries": int(row.Entries)}, nil
+	case module.Releases:
+		row, err := queries.CountReleasesReach(ctx, hub)
+		if err != nil {
+			return nil, queryFailed("counting what releases hold", err)
+		}
+		return map[string]int{"releases": int(row.Releases), "entries": int(row.Entries)}, nil
 	}
 	return map[string]int{}, nil
 }

@@ -92,3 +92,16 @@ ON CONFLICT (tenant_id, release_id, entry_id) DO NOTHING;
 DELETE FROM release_entry
 WHERE tenant_id = current_tenant_id() AND release_id = sqlc.arg('release_id')::uuid
   AND entry_id = sqlc.arg('entry_id')::uuid;
+
+-- name: CountReleasesReach :one
+-- What leaving Releases out hides at the workspace, or at one hub: its releases, and the entries
+-- outside the trash in them.
+SELECT
+  (SELECT count(*) FROM release r
+    WHERE r.tenant_id = current_tenant_id()
+      AND (sqlc.narg('hub_id')::uuid IS NULL OR r.hub_id = sqlc.narg('hub_id')::uuid))::int AS releases,
+  (SELECT count(*) FROM release_entry e
+    JOIN release r ON r.tenant_id = e.tenant_id AND r.id = e.release_id
+    JOIN work_item wi ON wi.tenant_id = e.tenant_id AND wi.id = e.entry_id
+    WHERE e.tenant_id = current_tenant_id() AND wi.deleted_at IS NULL
+      AND (sqlc.narg('hub_id')::uuid IS NULL OR r.hub_id = sqlc.narg('hub_id')::uuid))::int AS entries;

@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"github.com/Jersyfi/hubtask/core/domain/model/module"
+	"github.com/Jersyfi/hubtask/core/domain/model/planning"
 	"github.com/Jersyfi/hubtask/core/domain/model/shared"
 	"github.com/Jersyfi/hubtask/core/domain/model/work"
 	"github.com/Jersyfi/hubtask/infrastructure/postgres"
@@ -186,6 +187,76 @@ func TestCountOptionReachCountsOnlyTheCallersOwnTypes(t *testing.T) {
 		t.Errorf("the hub counts %v, want %v", got, want)
 	}
 	if got, want := countTypesReach(ctx, t, tenantB, first), map[string]int{"types": 0, "entries": 0}; !maps.Equal(got, want) {
+		t.Errorf("B, naming A's hub, counts %v, want nothing", got)
+	}
+}
+
+// releaseIn writes a planned release of the hub with the entries in it and answers its id.
+func releaseIn(ctx context.Context, t *testing.T, tenant, hub shared.ID, entries ...shared.ID) shared.ID {
+	t.Helper()
+	id := freshID(t)
+	now := time.Now().UTC()
+	releases := postgres.NewPlanningRepository().Releases()
+	if err := write(ctx, t, tenant, func(ctx context.Context) error {
+		if err := releases.Insert(ctx, planning.Release{
+			ID: id, TenantID: tenant, HubID: hub, Name: "Autumn", ReleaseOn: planning.DayOf(now, time.UTC),
+			State: planning.ReleasePlanned, CreatedAt: now, UpdatedAt: now, Version: 1,
+		}); err != nil {
+			return err
+		}
+		for _, entry := range entries {
+			if err := releases.Add(ctx, id, entry, now); err != nil {
+				return err
+			}
+		}
+		return nil
+	}); err != nil {
+		t.Fatalf("writing a release: %v", err)
+	}
+	return id
+}
+
+func countReleasesReach(ctx context.Context, t *testing.T, tenant, hub shared.ID) map[string]int {
+	t.Helper()
+	var counts map[string]int
+	if err := read(ctx, t, tenant, func(ctx context.Context) error {
+		var err error
+		counts, err = postgres.OptionReachRepository{}.CountOptionReach(ctx, module.Releases, hub, "")
+		return err
+	}); err != nil {
+		t.Fatalf("counting what releases hold: %v", err)
+	}
+	return counts
+}
+
+// CountOptionReach for Releases (UC-WRK-50 check 8), with its cross-tenant negative test (gate
+// SG-3): at the workspace every release and every entry in one outside the trash; at a hub its own
+// releases and their entries; B's never, and B, naming A's hub, counts nothing.
+func TestCountOptionReachCountsOnlyTheCallersOwnReleases(t *testing.T) {
+	ctx := context.Background()
+	seedContainerTenants(ctx, t)
+	tenant, author := seedOwnTenant(ctx, t)
+	admin := adminPool(ctx, t)
+
+	first, firstList := hubWithCollection(ctx, t, tenant, author)
+	second, secondList := hubWithCollection(ctx, t, tenant, author)
+	trashed := typedEntryIn(ctx, t, tenant, author, firstList, "")
+	releaseIn(ctx, t, tenant, first, typedEntryIn(ctx, t, tenant, author, firstList, ""), trashed)
+	releaseIn(ctx, t, tenant, first)
+	releaseIn(ctx, t, tenant, second, typedEntryIn(ctx, t, tenant, author, secondList, ""))
+	if _, err := admin.Exec(ctx, `UPDATE work_item SET deleted_at = now() WHERE id = $1`, trashed.String()); err != nil {
+		t.Fatal(err)
+	}
+	foreignHub, foreignList := hubWithCollection(ctx, t, tenantB, authorB)
+	releaseIn(ctx, t, tenantB, foreignHub, typedEntryIn(ctx, t, tenantB, authorB, foreignList, ""))
+
+	if got, want := countReleasesReach(ctx, t, tenant, ""), map[string]int{"releases": 3, "entries": 2}; !maps.Equal(got, want) {
+		t.Errorf("the workspace counts %v, want %v", got, want)
+	}
+	if got, want := countReleasesReach(ctx, t, tenant, first), map[string]int{"releases": 2, "entries": 1}; !maps.Equal(got, want) {
+		t.Errorf("the hub counts %v, want %v", got, want)
+	}
+	if got, want := countReleasesReach(ctx, t, tenantB, first), map[string]int{"releases": 0, "entries": 0}; !maps.Equal(got, want) {
 		t.Errorf("B, naming A's hub, counts %v, want nothing", got)
 	}
 }

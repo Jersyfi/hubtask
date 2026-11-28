@@ -40,6 +40,32 @@ func (q *Queries) CountReleaseEntries(ctx context.Context, releaseID pgtype.UUID
 	return column_1, err
 }
 
+const countReleasesReach = `-- name: CountReleasesReach :one
+SELECT
+  (SELECT count(*) FROM release r
+    WHERE r.tenant_id = current_tenant_id()
+      AND ($1::uuid IS NULL OR r.hub_id = $1::uuid))::int AS releases,
+  (SELECT count(*) FROM release_entry e
+    JOIN release r ON r.tenant_id = e.tenant_id AND r.id = e.release_id
+    JOIN work_item wi ON wi.tenant_id = e.tenant_id AND wi.id = e.entry_id
+    WHERE e.tenant_id = current_tenant_id() AND wi.deleted_at IS NULL
+      AND ($1::uuid IS NULL OR r.hub_id = $1::uuid))::int AS entries
+`
+
+type CountReleasesReachRow struct {
+	Releases int32
+	Entries  int32
+}
+
+// What leaving Releases out hides at the workspace, or at one hub: its releases, and the entries
+// outside the trash in them.
+func (q *Queries) CountReleasesReach(ctx context.Context, hubID pgtype.UUID) (CountReleasesReachRow, error) {
+	row := q.db.QueryRow(ctx, countReleasesReach, hubID)
+	var i CountReleasesReachRow
+	err := row.Scan(&i.Releases, &i.Entries)
+	return i, err
+}
+
 const deleteRelease = `-- name: DeleteRelease :execrows
 DELETE FROM release WHERE tenant_id = current_tenant_id() AND id = $1::uuid
 `
