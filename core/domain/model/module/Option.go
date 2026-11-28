@@ -57,6 +57,10 @@ const (
 	ValueOff       = "OFF"
 )
 
+// Approvals lets a hub's workflow steps wait for people's yes before they are taken, and its
+// approvers decide them, alone or through a delegate (UC-SVC-08).
+var Approvals = OptionRef{Module: Workflows, Option: "approvals"}
+
 // OwnLevels lets a workspace or a hub define levels of its own beside the three system levels
 // (UC-WRK-47).
 var OwnLevels = OptionRef{Module: Workflows, Option: "own_levels"}
@@ -157,6 +161,7 @@ var PublicRoadmaps = OptionRef{Module: Goals, Option: "public_roadmaps"}
 // options is the catalogue of options, per module in Keys' order.
 var options = []Option{
 	{Module: Workflows, Key: TypesForms.Option, Standard: true},
+	{Module: Workflows, Key: Approvals.Option},
 	{Module: Workflows, Key: OwnLevels.Option},
 	{Module: Planning, Key: Estimates.Option},
 	{Module: Planning, Key: Sprints.Option, Needs: []OptionRef{Estimates}},

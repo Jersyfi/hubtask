@@ -4150,7 +4150,8 @@ paths:
         Oldest first: those whose current level counts the caller or names a role they hold
         there, and those of a person away whose approvals they decide - each with the entry's
         title and number. A page holds at most `limit` (50 by default); `page.next_cursor`
-        continues it, null on the last page.
+        continues it, null on the last page. Needs Workflows' option *Approvals* allowed in the
+        workspace (`module.option_off`).
       parameters:
         - $ref: "#/components/parameters/Cursor"
         - { name: limit, in: query, schema: { type: integer, minimum: 1, maximum: 200 } }
@@ -4179,7 +4180,8 @@ paths:
         deciding for a counted person who is away. A decline needs a reason
         (`approvals.reason_required`); a second answer is `approvals.already_decided`. The last
         yes takes the step; a decline moves the entry to the step's decline status where it names
-        one. An approval the caller may not decide is not found.
+        one. An approval the caller may not decide is not found. Needs Workflows' option
+        *Approvals* in use at the entry's hub (`module.option_off`).
       requestBody:
         required: true
         content:
@@ -4210,7 +4212,8 @@ paths:
       summary: An entry's approvals and their trail
       description: >
         Newest first, each with its levels, the people counted, where it stands and who decided,
-        for whom, when, why and on which version of the entry. Needs READ on the entry.
+        for whom, when, why and on which version of the entry. Needs READ on the entry. Needs
+        Workflows' option *Approvals* in use at the entry's hub (`module.option_off`).
       responses:
         "200":
           description: The approvals
@@ -4226,6 +4229,7 @@ paths:
       x-hubtask-rest: generated
       x-hubtask-cli: "approval delegation"
       summary: Who decides my approvals while I am away
+      description: Needs Workflows' option *Approvals* allowed in the workspace (`module.option_off`).
       responses:
         "200":
           description: The delegation, or null
@@ -4249,7 +4253,8 @@ paths:
       summary: Hand my approvals to somebody while I am away
       description: >
         From one moment to another of at most a year, never to oneself; replaces an earlier
-        delegation. The trail names both the delegate and the person they decided for.
+        delegation. The trail names both the delegate and the person they decided for. Needs
+        Workflows' option *Approvals* allowed in the workspace (`module.option_off`).
       requestBody:
         required: true
         content:
@@ -4276,6 +4281,7 @@ paths:
       x-hubtask-rest: generated
       x-hubtask-cli: "approval undelegate"
       summary: Decide my approvals myself again
+      description: Needs Workflows' option *Approvals* allowed in the workspace (`module.option_off`).
       responses:
         "204":
           description: Ended
@@ -18923,7 +18929,9 @@ paths:
       description: >
         Adds a workflow of the workspace's own, in force nowhere until a hub or collection uses it.
         Needs STRUCTURE at the workspace; with `hub_id`, the workflow belongs to that hub, only
-        the hub and its collections may use it, and it needs STRUCTURE there instead.
+        the hub and its collections may use it, and it needs STRUCTURE there instead. A step's
+        `approval` needs Workflows' option *Approvals* in use at the workflow's hub, or allowed in
+        the workspace for the workspace's own (`module.option_off` at the step).
       requestBody:
         required: true
         content:
@@ -18958,7 +18966,9 @@ paths:
       description: >
         Saves a draft beside the shape in force, which stays in force until the draft is published;
         renames the workflow; or discards its draft. Needs STRUCTURE at the workspace, or at the
-        hub for a workflow defined there.
+        hub for a workflow defined there. A step's `approval` needs Workflows' option *Approvals*
+        in use at the workflow's hub, or allowed in the workspace for the workspace's own
+        (`module.option_off` at the step).
       parameters:
         - $ref: "#/components/parameters/IfMatch"
       requestBody:
@@ -19245,7 +19255,9 @@ paths:
         first step to `to_status` the person may take. Refused with `workflows.step_not_offered`,
         `workflows.step_not_allowed`, or `workflows.step_refused` naming each empty required field
         and each failing check in `fields`. Into a done status it completes the entry, out of one
-        it reopens it.
+        it reopens it. A step that waits for an approval is never taken without one: where
+        Workflows' option *Approvals* is out of use at the entry's collection, it is refused
+        `module.option_off`.
       parameters:
         - $ref: "#/components/parameters/IfMatch"
       requestBody:

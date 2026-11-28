@@ -486,7 +486,7 @@ func (h DecideApproval) move(ctx context.Context, actor appshared.ActorContext, 
 
 // Descriptor is the catalogue entry.
 func (h DecideApproval) Descriptor() usecase.Descriptor {
-	d := descriptor(usecase.Descriptor{
+	d := approvalDescriptor(usecase.Descriptor{
 		Name: DecideApprovalName,
 		Summary: "Approves or declines an approval at its current level, as an approver counted there, holding its " +
 			"role, or deciding for a counted person who is away. A decline needs a reason. The last yes takes the " +
@@ -654,7 +654,7 @@ func (h ListMyApprovals) rows(ctx context.Context, reader *standing, pending []d
 
 // Descriptor is the catalogue entry.
 func (h ListMyApprovals) Descriptor() usecase.Descriptor {
-	d := descriptor(usecase.Descriptor{
+	d := approvalDescriptor(usecase.Descriptor{
 		Name:              ListMyApprovalsName,
 		JudgedAtWorkspace: "a person's own approvals waiting, across hubs.",
 		Summary: "The approvals waiting for the reader, oldest first: those whose current level counts them or names a " +
@@ -738,7 +738,7 @@ func (h ReadEntryApprovals) Execute(ctx context.Context, actor appshared.ActorCo
 
 // Descriptor is the catalogue entry.
 func (h ReadEntryApprovals) Descriptor() usecase.Descriptor {
-	return descriptor(usecase.Descriptor{
+	return approvalDescriptor(usecase.Descriptor{
 		Name: ReadEntryApprovalsName, Permission: service.PermissionRead,
 		Summary: "An entry's approvals, newest first, each with its levels, the people counted, where it stands and " +
 			"its trail: who decided, for whom, when, why and on which version of the entry.",

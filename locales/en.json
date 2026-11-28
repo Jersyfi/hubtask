@@ -4728,6 +4728,7 @@
   "app.instance.setting.module.goals": "Goals",
   "app.instance.setting.module.agents": "Agents",
   "app.products.workflows.types_forms": "Types and forms",
+  "app.products.workflows.approvals": "Approvals",
   "app.products.workflows.own_levels": "Own levels",
   "app.products.planning.estimates": "Estimates",
   "app.products.planning.sprints": "Sprints",

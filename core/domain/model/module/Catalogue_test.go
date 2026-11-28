@@ -32,7 +32,7 @@ type catalogueRow struct {
 // catalogueRows is application §3.1, row by row, in its order.
 var catalogueRows = []catalogueRow{
 	{module: module.Workflows, key: "types_forms", standard: true, collection: true, markLater: true},
-	{module: module.Workflows, key: "approvals", collection: true, joins: "P5"},
+	{module: module.Workflows, key: "approvals", collection: true, markLater: true},
 	{module: module.Workflows, key: "own_levels"},
 	{module: module.Planning, key: "estimates", collection: true, markLater: true},
 	{module: module.Planning, key: "sprints", collection: true, markLater: true, needs: []module.OptionRef{module.Estimates}},

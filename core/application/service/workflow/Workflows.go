@@ -83,6 +83,31 @@ type Desk struct {
 	// Boards plans and writes what a change of scheme does to the boards it reaches
 	// (domain-model.md §3.5a); unwired, boards are left as they are.
 	Boards workservice.SchemeBoards
+	// Options answers whether Approvals is in use at a workflow's place. Nil refuses a step's
+	// approval, as a build without it cannot tell (application §3.4).
+	Options workservice.LadderOptions
+}
+
+// approvalsAllowed refuses a shape whose step waits for an approval where Approvals is out of use
+// at the workflow's hub, or at the workspace for its own: an approval written there would hold
+// its step up for nobody to decide.
+func (d Desk) approvalsAllowed(ctx context.Context, actor appshared.ActorContext, hub shared.ID, shape domain.WorkflowShape) error {
+	for i, step := range shape.Steps {
+		if step.Approval == nil {
+			continue
+		}
+		err := module.OptionRefusal(module.Approvals, module.OptionOffCode)
+		if d.Options != nil {
+			err = d.Options.RequireOption(ctx, actor, hub, "", module.Approvals)
+		}
+		var refusal *shared.Error
+		if errors.As(err, &refusal) {
+			path := "/shape/steps/" + strconv.Itoa(i) + "/approval"
+			return refusal.WithFields(shared.FieldError{Path: path, Code: refusal.DetailCode})
+		}
+		return err
+	}
+	return nil
 }
 
 // GroupFinder finds one of the workspace's groups.
@@ -743,6 +768,9 @@ func (h CreateWorkflow) ExecuteAt(ctx context.Context, actor appshared.ActorCont
 		if err := h.Desk.knownGroups(ctx, created.Published); err != nil {
 			return err
 		}
+		if err := h.Desk.approvalsAllowed(ctx, actor, hub, created.Published); err != nil {
+			return err
+		}
 		if err := h.Desk.Workflows.Insert(ctx, created); err != nil {
 			return err
 		}
@@ -848,6 +876,9 @@ func (h SaveWorkflowDraft) Execute(ctx context.Context, actor appshared.ActorCon
 				return err
 			}
 			if err := h.Desk.knownGroups(ctx, *next.Draft); err != nil {
+				return err
+			}
+			if err := h.Desk.approvalsAllowed(ctx, actor, next.HubID, *next.Draft); err != nil {
 				return err
 			}
 		}

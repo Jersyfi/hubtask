@@ -220,6 +220,10 @@ var optionRows = map[module.OptionRef][]string{
 		"SetEntryTypeForm", "SetItemEntryType",
 	},
 	module.OwnLevels: {"CreateLevel", "DeleteLevel"},
+	module.Approvals: {
+		"DecideApproval", "ListMyApprovals", "ReadEntryApprovals", "SetApprovalDelegation",
+		"ReadApprovalDelegation", "EndApprovalDelegation",
+	},
 	module.Releases: {
 		"ListReleases", "ReadRelease", "CreateRelease", "UpdateRelease", "DeleteRelease", "PublishRelease",
 		"AddReleaseEntries", "RemoveReleaseEntries",

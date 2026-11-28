@@ -38,7 +38,7 @@ type SetApprovalDelegation struct{ Approvals Approvals }
 
 // Descriptor is the catalogue entry.
 func (h SetApprovalDelegation) Descriptor() usecase.Descriptor {
-	d := descriptor(usecase.Descriptor{
+	d := approvalDescriptor(usecase.Descriptor{
 		Name:              SetApprovalDelegationName,
 		JudgedAtWorkspace: "a person's own delegation, in no hub.",
 		Summary: "Hands the reader's approvals to somebody while they are away, from one moment to another of at most a " +
@@ -91,7 +91,7 @@ type ReadApprovalDelegation struct{ Approvals Approvals }
 
 // Descriptor is the catalogue entry.
 func (h ReadApprovalDelegation) Descriptor() usecase.Descriptor {
-	d := descriptor(usecase.Descriptor{
+	d := approvalDescriptor(usecase.Descriptor{
 		Name:              ReadApprovalDelegationName,
 		JudgedAtWorkspace: "a person's own delegation, in no hub.", Summary: "The reader's delegation of their approvals, or null.",
 		SideEffects: "None. Reads only.", TokenScope: deskRead, ReadOnly: true,
@@ -123,7 +123,7 @@ type EndApprovalDelegation struct{ Approvals Approvals }
 
 // Descriptor is the catalogue entry.
 func (h EndApprovalDelegation) Descriptor() usecase.Descriptor {
-	d := descriptor(usecase.Descriptor{
+	d := approvalDescriptor(usecase.Descriptor{
 		Name:              EndApprovalDelegationName,
 		JudgedAtWorkspace: "a person's own delegation, in no hub.", Summary: "Ends the reader's delegation; they decide their approvals again.",
 		SideEffects: "Removes the delegation and writes an audit entry.", TokenScope: itemsWriteScope,

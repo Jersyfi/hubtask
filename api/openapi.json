@@ -7175,7 +7175,7 @@
         "x-hubtask-rest": "generated",
         "x-hubtask-cli": "approval mine",
         "summary": "The approvals waiting for me",
-        "description": "Oldest first: those whose current level counts the caller or names a role they hold there, and those of a person away whose approvals they decide - each with the entry's title and number. A page holds at most `limit` (50 by default); `page.next_cursor` continues it, null on the last page.\n",
+        "description": "Oldest first: those whose current level counts the caller or names a role they hold there, and those of a person away whose approvals they decide - each with the entry's title and number. A page holds at most `limit` (50 by default); `page.next_cursor` continues it, null on the last page. Needs Workflows' option *Approvals* allowed in the workspace (`module.option_off`).\n",
         "parameters": [
           {
             "$ref": "#/components/parameters/Cursor"
@@ -7227,7 +7227,7 @@
         "x-hubtask-rest": "generated",
         "x-hubtask-cli": "approval decide",
         "summary": "Approve or decline",
-        "description": "At the approval's current level, as an approver counted there, holding its role, or deciding for a counted person who is away. A decline needs a reason (`approvals.reason_required`); a second answer is `approvals.already_decided`. The last yes takes the step; a decline moves the entry to the step's decline status where it names one. An approval the caller may not decide is not found.\n",
+        "description": "At the approval's current level, as an approver counted there, holding its role, or deciding for a counted person who is away. A decline needs a reason (`approvals.reason_required`); a second answer is `approvals.already_decided`. The last yes takes the step; a decline moves the entry to the step's decline status where it names one. An approval the caller may not decide is not found. Needs Workflows' option *Approvals* in use at the entry's hub (`module.option_off`).\n",
         "requestBody": {
           "required": true,
           "content": {
@@ -7286,7 +7286,7 @@
         "x-hubtask-rest": "generated",
         "x-hubtask-cli": "approval ls",
         "summary": "An entry's approvals and their trail",
-        "description": "Newest first, each with its levels, the people counted, where it stands and who decided, for whom, when, why and on which version of the entry. Needs READ on the entry.\n",
+        "description": "Newest first, each with its levels, the people counted, where it stands and who decided, for whom, when, why and on which version of the entry. Needs READ on the entry. Needs Workflows' option *Approvals* in use at the entry's hub (`module.option_off`).\n",
         "responses": {
           "200": {
             "description": "The approvals",
@@ -7313,6 +7313,7 @@
         "x-hubtask-rest": "generated",
         "x-hubtask-cli": "approval delegation",
         "summary": "Who decides my approvals while I am away",
+        "description": "Needs Workflows' option *Approvals* allowed in the workspace (`module.option_off`).",
         "responses": {
           "200": {
             "description": "The delegation, or null",
@@ -7352,7 +7353,7 @@
         "x-hubtask-rest": "generated",
         "x-hubtask-cli": "approval delegate",
         "summary": "Hand my approvals to somebody while I am away",
-        "description": "From one moment to another of at most a year, never to oneself; replaces an earlier delegation. The trail names both the delegate and the person they decided for.\n",
+        "description": "From one moment to another of at most a year, never to oneself; replaces an earlier delegation. The trail names both the delegate and the person they decided for. Needs Workflows' option *Approvals* allowed in the workspace (`module.option_off`).\n",
         "requestBody": {
           "required": true,
           "content": {
@@ -7407,6 +7408,7 @@
         "x-hubtask-rest": "generated",
         "x-hubtask-cli": "approval undelegate",
         "summary": "Decide my approvals myself again",
+        "description": "Needs Workflows' option *Approvals* allowed in the workspace (`module.option_off`).",
         "responses": {
           "204": {
             "description": "Ended"
@@ -27299,7 +27301,7 @@
         "x-hubtask-cli": "workflow create",
         "x-hubtask-rest": "generated",
         "summary": "Add a workflow",
-        "description": "Adds a workflow of the workspace's own, in force nowhere until a hub or collection uses it. Needs STRUCTURE at the workspace; with `hub_id`, the workflow belongs to that hub, only the hub and its collections may use it, and it needs STRUCTURE there instead.\n",
+        "description": "Adds a workflow of the workspace's own, in force nowhere until a hub or collection uses it. Needs STRUCTURE at the workspace; with `hub_id`, the workflow belongs to that hub, only the hub and its collections may use it, and it needs STRUCTURE there instead. A step's `approval` needs Workflows' option *Approvals* in use at the workflow's hub, or allowed in the workspace for the workspace's own (`module.option_off` at the step).\n",
         "requestBody": {
           "required": true,
           "content": {
@@ -27354,7 +27356,7 @@
         "x-hubtask-cli": "workflow draft",
         "x-hubtask-rest": "generated",
         "summary": "Save a draft, rename, or discard the draft",
-        "description": "Saves a draft beside the shape in force, which stays in force until the draft is published; renames the workflow; or discards its draft. Needs STRUCTURE at the workspace, or at the hub for a workflow defined there.\n",
+        "description": "Saves a draft beside the shape in force, which stays in force until the draft is published; renames the workflow; or discards its draft. Needs STRUCTURE at the workspace, or at the hub for a workflow defined there. A step's `approval` needs Workflows' option *Approvals* in use at the workflow's hub, or allowed in the workspace for the workspace's own (`module.option_off` at the step).\n",
         "parameters": [
           {
             "$ref": "#/components/parameters/IfMatch"
@@ -27769,7 +27771,7 @@
         "x-hubtask-rest": "generated",
         "x-hubtask-rest-answer": "workItemResponse",
         "summary": "Move an entry on by one step",
-        "description": "Takes a step of the workflow the entry's collection runs for its type - by `step`, or the first step to `to_status` the person may take. Refused with `workflows.step_not_offered`, `workflows.step_not_allowed`, or `workflows.step_refused` naming each empty required field and each failing check in `fields`. Into a done status it completes the entry, out of one it reopens it.\n",
+        "description": "Takes a step of the workflow the entry's collection runs for its type - by `step`, or the first step to `to_status` the person may take. Refused with `workflows.step_not_offered`, `workflows.step_not_allowed`, or `workflows.step_refused` naming each empty required field and each failing check in `fields`. Into a done status it completes the entry, out of one it reopens it. A step that waits for an approval is never taken without one: where Workflows' option *Approvals* is out of use at the entry's collection, it is refused `module.option_off`.\n",
         "parameters": [
           {
             "$ref": "#/components/parameters/IfMatch"

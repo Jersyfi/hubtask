@@ -143,6 +143,14 @@ func (d Desk) record(
 	})
 }
 
+// approvalDescriptor is descriptor for an approval's use case: Workflows' option Approvals,
+// not the desk, gates it (application §3.4); its audit actions stay approval.*.
+func approvalDescriptor(d usecase.Descriptor, target string) usecase.Descriptor {
+	d = descriptor(d, target)
+	d.Module, d.Option = module.Workflows, module.Approvals
+	return d
+}
+
 // descriptor is the shape every service desk use case shares.
 func descriptor(d usecase.Descriptor, target string) usecase.Descriptor {
 	d.Module = module.ServiceDesk

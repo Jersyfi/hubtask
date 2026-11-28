@@ -2105,7 +2105,7 @@ func run() error {
 		Gate:  workflowGate, Compiler: celexpression.New(), Authorizer: authorizer, Changes: changes,
 		Audit: auditSink, UnitOfWork: unitOfWork, Clock: clockadapter.System{}, IDs: ids, HLC: hybrid, Text: forms,
 		Roles: customRoles.Store, Groups: groups, Visibility: authorizer,
-		Boards: work.SchemeBoards{Columns: bucketWriter, Types: entryTypes},
+		Boards: work.SchemeBoards{Columns: bucketWriter, Types: entryTypes}, Options: modules,
 	}
 	linkTypeRegistry := work.LinkTypeRegistry{
 		Types: postgres.NewLinkTypeRepository(), Authorizer: authorizer, Audit: auditSink,
@@ -3057,7 +3057,7 @@ func run() error {
 		workflowservice.SetWorkflowScheme{Desk: workflowDesk}.Descriptor(),
 		workflowservice.MakeBoardWorkflow{Desk: workflowDesk}.Descriptor(),
 		workflowservice.TryWorkflowStep{Desk: workflowDesk}.Descriptor(),
-		work.TakeStep{Completion: completion, Rules: stepRules, Approvals: stepApprovals}.Descriptor(),
+		work.TakeStep{Completion: completion, Rules: stepRules, Approvals: stepApprovals, Options: modules}.Descriptor(),
 		work.ListEntrySteps{Completion: completion}.Descriptor(),
 		work.SetItemEntryType{
 			Gate:  entryGate,
@@ -3590,7 +3590,7 @@ func run() error {
 		updateWorkItem.Descriptor(),
 		work.DropItemOnColumn{
 			Update: updateWorkItem,
-			Step:   work.TakeStep{Completion: completion, Rules: stepRules, Approvals: stepApprovals},
+			Step:   work.TakeStep{Completion: completion, Rules: stepRules, Approvals: stepApprovals, Options: modules},
 		}.Descriptor(),
 		work.DropItemOnGroup{
 			Items: items, Containers: containers, Fields: customFields, Weeks: queryWeeks,

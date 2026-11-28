@@ -36970,17 +36970,21 @@ type ClientInterface interface {
 
 	// EndApprovalDelegation Decide my approvals myself again
 	//
+	// Needs Workflows' option *Approvals* allowed in the workspace (`module.option_off`).
+	//
 	// Corresponds with DELETE /approval-delegation (the `EndApprovalDelegation` operationId).
 	EndApprovalDelegation(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// ReadApprovalDelegation Who decides my approvals while I am away
+	//
+	// Needs Workflows' option *Approvals* allowed in the workspace (`module.option_off`).
 	//
 	// Corresponds with GET /approval-delegation (the `ReadApprovalDelegation` operationId).
 	ReadApprovalDelegation(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// SetApprovalDelegationWithBody Hand my approvals to somebody while I am away
 	//
-	// From one moment to another of at most a year, never to oneself; replaces an earlier delegation. The trail names both the delegate and the person they decided for.
+	// From one moment to another of at most a year, never to oneself; replaces an earlier delegation. The trail names both the delegate and the person they decided for. Needs Workflows' option *Approvals* allowed in the workspace (`module.option_off`).
 	//
 	// Takes any type of body and a specified content type.
 	//
@@ -36989,7 +36993,7 @@ type ClientInterface interface {
 
 	// SetApprovalDelegation Hand my approvals to somebody while I am away
 	//
-	// From one moment to another of at most a year, never to oneself; replaces an earlier delegation. The trail names both the delegate and the person they decided for.
+	// From one moment to another of at most a year, never to oneself; replaces an earlier delegation. The trail names both the delegate and the person they decided for. Needs Workflows' option *Approvals* allowed in the workspace (`module.option_off`).
 	//
 	// Takes a body of the `application/json` content type.
 	//
@@ -36998,14 +37002,14 @@ type ClientInterface interface {
 
 	// ListMyApprovals The approvals waiting for me
 	//
-	// Oldest first: those whose current level counts the caller or names a role they hold there, and those of a person away whose approvals they decide - each with the entry's title and number. A page holds at most `limit` (50 by default); `page.next_cursor` continues it, null on the last page.
+	// Oldest first: those whose current level counts the caller or names a role they hold there, and those of a person away whose approvals they decide - each with the entry's title and number. A page holds at most `limit` (50 by default); `page.next_cursor` continues it, null on the last page. Needs Workflows' option *Approvals* allowed in the workspace (`module.option_off`).
 	//
 	// Corresponds with GET /approvals (the `ListMyApprovals` operationId).
 	ListMyApprovals(ctx context.Context, params *ListMyApprovalsParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// DecideApprovalWithBody Approve or decline
 	//
-	// At the approval's current level, as an approver counted there, holding its role, or deciding for a counted person who is away. A decline needs a reason (`approvals.reason_required`); a second answer is `approvals.already_decided`. The last yes takes the step; a decline moves the entry to the step's decline status where it names one. An approval the caller may not decide is not found.
+	// At the approval's current level, as an approver counted there, holding its role, or deciding for a counted person who is away. A decline needs a reason (`approvals.reason_required`); a second answer is `approvals.already_decided`. The last yes takes the step; a decline moves the entry to the step's decline status where it names one. An approval the caller may not decide is not found. Needs Workflows' option *Approvals* in use at the entry's hub (`module.option_off`).
 	//
 	// Takes any type of body and a specified content type.
 	//
@@ -37014,7 +37018,7 @@ type ClientInterface interface {
 
 	// DecideApproval Approve or decline
 	//
-	// At the approval's current level, as an approver counted there, holding its role, or deciding for a counted person who is away. A decline needs a reason (`approvals.reason_required`); a second answer is `approvals.already_decided`. The last yes takes the step; a decline moves the entry to the step's decline status where it names one. An approval the caller may not decide is not found.
+	// At the approval's current level, as an approver counted there, holding its role, or deciding for a counted person who is away. A decline needs a reason (`approvals.reason_required`); a second answer is `approvals.already_decided`. The last yes takes the step; a decline moves the entry to the step's decline status where it names one. An approval the caller may not decide is not found. Needs Workflows' option *Approvals* in use at the entry's hub (`module.option_off`).
 	//
 	// Takes a body of the `application/json` content type.
 	//
@@ -41486,7 +41490,7 @@ type ClientInterface interface {
 
 	// ReadEntryApprovals An entry's approvals and their trail
 	//
-	// Newest first, each with its levels, the people counted, where it stands and who decided, for whom, when, why and on which version of the entry. Needs READ on the entry.
+	// Newest first, each with its levels, the people counted, where it stands and who decided, for whom, when, why and on which version of the entry. Needs READ on the entry. Needs Workflows' option *Approvals* in use at the entry's hub (`module.option_off`).
 	//
 	// Corresponds with GET /items/{itemId}/approvals (the `ReadEntryApprovals` operationId).
 	ReadEntryApprovals(ctx context.Context, itemId ItemId, reqEditors ...RequestEditorFn) (*http.Response, error)
@@ -42173,7 +42177,7 @@ type ClientInterface interface {
 
 	// TakeStepWithBody Move an entry on by one step
 	//
-	// Takes a step of the workflow the entry's collection runs for its type - by `step`, or the first step to `to_status` the person may take. Refused with `workflows.step_not_offered`, `workflows.step_not_allowed`, or `workflows.step_refused` naming each empty required field and each failing check in `fields`. Into a done status it completes the entry, out of one it reopens it.
+	// Takes a step of the workflow the entry's collection runs for its type - by `step`, or the first step to `to_status` the person may take. Refused with `workflows.step_not_offered`, `workflows.step_not_allowed`, or `workflows.step_refused` naming each empty required field and each failing check in `fields`. Into a done status it completes the entry, out of one it reopens it. A step that waits for an approval is never taken without one: where Workflows' option *Approvals* is out of use at the entry's collection, it is refused `module.option_off`.
 	//
 	// Takes any type of body and a specified content type.
 	//
@@ -42182,7 +42186,7 @@ type ClientInterface interface {
 
 	// TakeStep Move an entry on by one step
 	//
-	// Takes a step of the workflow the entry's collection runs for its type - by `step`, or the first step to `to_status` the person may take. Refused with `workflows.step_not_offered`, `workflows.step_not_allowed`, or `workflows.step_refused` naming each empty required field and each failing check in `fields`. Into a done status it completes the entry, out of one it reopens it.
+	// Takes a step of the workflow the entry's collection runs for its type - by `step`, or the first step to `to_status` the person may take. Refused with `workflows.step_not_offered`, `workflows.step_not_allowed`, or `workflows.step_refused` naming each empty required field and each failing check in `fields`. Into a done status it completes the entry, out of one it reopens it. A step that waits for an approval is never taken without one: where Workflows' option *Approvals* is out of use at the entry's collection, it is refused `module.option_off`.
 	//
 	// Takes a body of the `application/json` content type.
 	//
@@ -47084,7 +47088,7 @@ type ClientInterface interface {
 
 	// CreateWorkflowWithBody Add a workflow
 	//
-	// Adds a workflow of the workspace's own, in force nowhere until a hub or collection uses it. Needs STRUCTURE at the workspace; with `hub_id`, the workflow belongs to that hub, only the hub and its collections may use it, and it needs STRUCTURE there instead.
+	// Adds a workflow of the workspace's own, in force nowhere until a hub or collection uses it. Needs STRUCTURE at the workspace; with `hub_id`, the workflow belongs to that hub, only the hub and its collections may use it, and it needs STRUCTURE there instead. A step's `approval` needs Workflows' option *Approvals* in use at the workflow's hub, or allowed in the workspace for the workspace's own (`module.option_off` at the step).
 	//
 	// Takes any type of body and a specified content type.
 	//
@@ -47093,7 +47097,7 @@ type ClientInterface interface {
 
 	// CreateWorkflow Add a workflow
 	//
-	// Adds a workflow of the workspace's own, in force nowhere until a hub or collection uses it. Needs STRUCTURE at the workspace; with `hub_id`, the workflow belongs to that hub, only the hub and its collections may use it, and it needs STRUCTURE there instead.
+	// Adds a workflow of the workspace's own, in force nowhere until a hub or collection uses it. Needs STRUCTURE at the workspace; with `hub_id`, the workflow belongs to that hub, only the hub and its collections may use it, and it needs STRUCTURE there instead. A step's `approval` needs Workflows' option *Approvals* in use at the workflow's hub, or allowed in the workspace for the workspace's own (`module.option_off` at the step).
 	//
 	// Takes a body of the `application/json` content type.
 	//
@@ -47109,7 +47113,7 @@ type ClientInterface interface {
 
 	// SaveWorkflowDraftWithBody Save a draft, rename, or discard the draft
 	//
-	// Saves a draft beside the shape in force, which stays in force until the draft is published; renames the workflow; or discards its draft. Needs STRUCTURE at the workspace, or at the hub for a workflow defined there.
+	// Saves a draft beside the shape in force, which stays in force until the draft is published; renames the workflow; or discards its draft. Needs STRUCTURE at the workspace, or at the hub for a workflow defined there. A step's `approval` needs Workflows' option *Approvals* in use at the workflow's hub, or allowed in the workspace for the workspace's own (`module.option_off` at the step).
 	//
 	// Takes any type of body and a specified content type.
 	//
@@ -47118,7 +47122,7 @@ type ClientInterface interface {
 
 	// SaveWorkflowDraft Save a draft, rename, or discard the draft
 	//
-	// Saves a draft beside the shape in force, which stays in force until the draft is published; renames the workflow; or discards its draft. Needs STRUCTURE at the workspace, or at the hub for a workflow defined there.
+	// Saves a draft beside the shape in force, which stays in force until the draft is published; renames the workflow; or discards its draft. Needs STRUCTURE at the workspace, or at the hub for a workflow defined there. A step's `approval` needs Workflows' option *Approvals* in use at the workflow's hub, or allowed in the workspace for the workspace's own (`module.option_off` at the step).
 	//
 	// Takes a body of the `application/json` content type.
 	//
@@ -51232,6 +51236,8 @@ func (c *Client) ChooseAiSource(ctx context.Context, body ChooseAiSourceJSONRequ
 
 // EndApprovalDelegation Decide my approvals myself again
 //
+// Needs Workflows' option *Approvals* allowed in the workspace (`module.option_off`).
+//
 // Corresponds with DELETE /approval-delegation (the `EndApprovalDelegation` operationId).
 func (c *Client) EndApprovalDelegation(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewEndApprovalDelegationRequest(c.Server)
@@ -51246,6 +51252,8 @@ func (c *Client) EndApprovalDelegation(ctx context.Context, reqEditors ...Reques
 }
 
 // ReadApprovalDelegation Who decides my approvals while I am away
+//
+// Needs Workflows' option *Approvals* allowed in the workspace (`module.option_off`).
 //
 // Corresponds with GET /approval-delegation (the `ReadApprovalDelegation` operationId).
 func (c *Client) ReadApprovalDelegation(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -51262,7 +51270,7 @@ func (c *Client) ReadApprovalDelegation(ctx context.Context, reqEditors ...Reque
 
 // SetApprovalDelegationWithBody Hand my approvals to somebody while I am away
 //
-// From one moment to another of at most a year, never to oneself; replaces an earlier delegation. The trail names both the delegate and the person they decided for.
+// From one moment to another of at most a year, never to oneself; replaces an earlier delegation. The trail names both the delegate and the person they decided for. Needs Workflows' option *Approvals* allowed in the workspace (`module.option_off`).
 //
 // Takes any type of body and a specified content type.
 //
@@ -51281,7 +51289,7 @@ func (c *Client) SetApprovalDelegationWithBody(ctx context.Context, contentType 
 
 // SetApprovalDelegation Hand my approvals to somebody while I am away
 //
-// From one moment to another of at most a year, never to oneself; replaces an earlier delegation. The trail names both the delegate and the person they decided for.
+// From one moment to another of at most a year, never to oneself; replaces an earlier delegation. The trail names both the delegate and the person they decided for. Needs Workflows' option *Approvals* allowed in the workspace (`module.option_off`).
 //
 // Takes a body of the `application/json` content type.
 //
@@ -51300,7 +51308,7 @@ func (c *Client) SetApprovalDelegation(ctx context.Context, body SetApprovalDele
 
 // ListMyApprovals The approvals waiting for me
 //
-// Oldest first: those whose current level counts the caller or names a role they hold there, and those of a person away whose approvals they decide - each with the entry's title and number. A page holds at most `limit` (50 by default); `page.next_cursor` continues it, null on the last page.
+// Oldest first: those whose current level counts the caller or names a role they hold there, and those of a person away whose approvals they decide - each with the entry's title and number. A page holds at most `limit` (50 by default); `page.next_cursor` continues it, null on the last page. Needs Workflows' option *Approvals* allowed in the workspace (`module.option_off`).
 //
 // Corresponds with GET /approvals (the `ListMyApprovals` operationId).
 func (c *Client) ListMyApprovals(ctx context.Context, params *ListMyApprovalsParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -51317,7 +51325,7 @@ func (c *Client) ListMyApprovals(ctx context.Context, params *ListMyApprovalsPar
 
 // DecideApprovalWithBody Approve or decline
 //
-// At the approval's current level, as an approver counted there, holding its role, or deciding for a counted person who is away. A decline needs a reason (`approvals.reason_required`); a second answer is `approvals.already_decided`. The last yes takes the step; a decline moves the entry to the step's decline status where it names one. An approval the caller may not decide is not found.
+// At the approval's current level, as an approver counted there, holding its role, or deciding for a counted person who is away. A decline needs a reason (`approvals.reason_required`); a second answer is `approvals.already_decided`. The last yes takes the step; a decline moves the entry to the step's decline status where it names one. An approval the caller may not decide is not found. Needs Workflows' option *Approvals* in use at the entry's hub (`module.option_off`).
 //
 // Takes any type of body and a specified content type.
 //
@@ -51336,7 +51344,7 @@ func (c *Client) DecideApprovalWithBody(ctx context.Context, approvalId openapi_
 
 // DecideApproval Approve or decline
 //
-// At the approval's current level, as an approver counted there, holding its role, or deciding for a counted person who is away. A decline needs a reason (`approvals.reason_required`); a second answer is `approvals.already_decided`. The last yes takes the step; a decline moves the entry to the step's decline status where it names one. An approval the caller may not decide is not found.
+// At the approval's current level, as an approver counted there, holding its role, or deciding for a counted person who is away. A decline needs a reason (`approvals.reason_required`); a second answer is `approvals.already_decided`. The last yes takes the step; a decline moves the entry to the step's decline status where it names one. An approval the caller may not decide is not found. Needs Workflows' option *Approvals* in use at the entry's hub (`module.option_off`).
 //
 // Takes a body of the `application/json` content type.
 //
@@ -60847,7 +60855,7 @@ func (c *Client) ListActivity(ctx context.Context, itemId ItemId, params *ListAc
 
 // ReadEntryApprovals An entry's approvals and their trail
 //
-// Newest first, each with its levels, the people counted, where it stands and who decided, for whom, when, why and on which version of the entry. Needs READ on the entry.
+// Newest first, each with its levels, the people counted, where it stands and who decided, for whom, when, why and on which version of the entry. Needs READ on the entry. Needs Workflows' option *Approvals* in use at the entry's hub (`module.option_off`).
 //
 // Corresponds with GET /items/{itemId}/approvals (the `ReadEntryApprovals` operationId).
 func (c *Client) ReadEntryApprovals(ctx context.Context, itemId ItemId, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -62524,7 +62532,7 @@ func (c *Client) SplitWorkItem(ctx context.Context, itemId ItemId, params *Split
 
 // TakeStepWithBody Move an entry on by one step
 //
-// Takes a step of the workflow the entry's collection runs for its type - by `step`, or the first step to `to_status` the person may take. Refused with `workflows.step_not_offered`, `workflows.step_not_allowed`, or `workflows.step_refused` naming each empty required field and each failing check in `fields`. Into a done status it completes the entry, out of one it reopens it.
+// Takes a step of the workflow the entry's collection runs for its type - by `step`, or the first step to `to_status` the person may take. Refused with `workflows.step_not_offered`, `workflows.step_not_allowed`, or `workflows.step_refused` naming each empty required field and each failing check in `fields`. Into a done status it completes the entry, out of one it reopens it. A step that waits for an approval is never taken without one: where Workflows' option *Approvals* is out of use at the entry's collection, it is refused `module.option_off`.
 //
 // Takes any type of body and a specified content type.
 //
@@ -62543,7 +62551,7 @@ func (c *Client) TakeStepWithBody(ctx context.Context, itemId ItemId, params *Ta
 
 // TakeStep Move an entry on by one step
 //
-// Takes a step of the workflow the entry's collection runs for its type - by `step`, or the first step to `to_status` the person may take. Refused with `workflows.step_not_offered`, `workflows.step_not_allowed`, or `workflows.step_refused` naming each empty required field and each failing check in `fields`. Into a done status it completes the entry, out of one it reopens it.
+// Takes a step of the workflow the entry's collection runs for its type - by `step`, or the first step to `to_status` the person may take. Refused with `workflows.step_not_offered`, `workflows.step_not_allowed`, or `workflows.step_refused` naming each empty required field and each failing check in `fields`. Into a done status it completes the entry, out of one it reopens it. A step that waits for an approval is never taken without one: where Workflows' option *Approvals* is out of use at the entry's collection, it is refused `module.option_off`.
 //
 // Takes a body of the `application/json` content type.
 //
@@ -72815,7 +72823,7 @@ func (c *Client) ListWorkflows(ctx context.Context, reqEditors ...RequestEditorF
 
 // CreateWorkflowWithBody Add a workflow
 //
-// Adds a workflow of the workspace's own, in force nowhere until a hub or collection uses it. Needs STRUCTURE at the workspace; with `hub_id`, the workflow belongs to that hub, only the hub and its collections may use it, and it needs STRUCTURE there instead.
+// Adds a workflow of the workspace's own, in force nowhere until a hub or collection uses it. Needs STRUCTURE at the workspace; with `hub_id`, the workflow belongs to that hub, only the hub and its collections may use it, and it needs STRUCTURE there instead. A step's `approval` needs Workflows' option *Approvals* in use at the workflow's hub, or allowed in the workspace for the workspace's own (`module.option_off` at the step).
 //
 // Takes any type of body and a specified content type.
 //
@@ -72834,7 +72842,7 @@ func (c *Client) CreateWorkflowWithBody(ctx context.Context, contentType string,
 
 // CreateWorkflow Add a workflow
 //
-// Adds a workflow of the workspace's own, in force nowhere until a hub or collection uses it. Needs STRUCTURE at the workspace; with `hub_id`, the workflow belongs to that hub, only the hub and its collections may use it, and it needs STRUCTURE there instead.
+// Adds a workflow of the workspace's own, in force nowhere until a hub or collection uses it. Needs STRUCTURE at the workspace; with `hub_id`, the workflow belongs to that hub, only the hub and its collections may use it, and it needs STRUCTURE there instead. A step's `approval` needs Workflows' option *Approvals* in use at the workflow's hub, or allowed in the workspace for the workspace's own (`module.option_off` at the step).
 //
 // Takes a body of the `application/json` content type.
 //
@@ -72870,7 +72878,7 @@ func (c *Client) DeleteWorkflow(ctx context.Context, key string, reqEditors ...R
 
 // SaveWorkflowDraftWithBody Save a draft, rename, or discard the draft
 //
-// Saves a draft beside the shape in force, which stays in force until the draft is published; renames the workflow; or discards its draft. Needs STRUCTURE at the workspace, or at the hub for a workflow defined there.
+// Saves a draft beside the shape in force, which stays in force until the draft is published; renames the workflow; or discards its draft. Needs STRUCTURE at the workspace, or at the hub for a workflow defined there. A step's `approval` needs Workflows' option *Approvals* in use at the workflow's hub, or allowed in the workspace for the workspace's own (`module.option_off` at the step).
 //
 // Takes any type of body and a specified content type.
 //
@@ -72889,7 +72897,7 @@ func (c *Client) SaveWorkflowDraftWithBody(ctx context.Context, key string, para
 
 // SaveWorkflowDraft Save a draft, rename, or discard the draft
 //
-// Saves a draft beside the shape in force, which stays in force until the draft is published; renames the workflow; or discards its draft. Needs STRUCTURE at the workspace, or at the hub for a workflow defined there.
+// Saves a draft beside the shape in force, which stays in force until the draft is published; renames the workflow; or discards its draft. Needs STRUCTURE at the workspace, or at the hub for a workflow defined there. A step's `approval` needs Workflows' option *Approvals* in use at the workflow's hub, or allowed in the workspace for the workspace's own (`module.option_off` at the step).
 //
 // Takes a body of the `application/json` content type.
 //
@@ -118879,12 +118887,16 @@ type ClientWithResponsesInterface interface {
 
 	// EndApprovalDelegationWithResponse Decide my approvals myself again
 	//
+	// Needs Workflows' option *Approvals* allowed in the workspace (`module.option_off`).
+	//
 	// Returns a wrapper object for the known response body format(s).
 	//
 	// Corresponds with DELETE /approval-delegation (the `EndApprovalDelegation` operationId).
 	EndApprovalDelegationWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*EndApprovalDelegationResult, error)
 
 	// ReadApprovalDelegationWithResponse Who decides my approvals while I am away
+	//
+	// Needs Workflows' option *Approvals* allowed in the workspace (`module.option_off`).
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -118893,7 +118905,7 @@ type ClientWithResponsesInterface interface {
 
 	// SetApprovalDelegationWithBodyWithResponse Hand my approvals to somebody while I am away
 	//
-	// From one moment to another of at most a year, never to oneself; replaces an earlier delegation. The trail names both the delegate and the person they decided for.
+	// From one moment to another of at most a year, never to oneself; replaces an earlier delegation. The trail names both the delegate and the person they decided for. Needs Workflows' option *Approvals* allowed in the workspace (`module.option_off`).
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -118902,7 +118914,7 @@ type ClientWithResponsesInterface interface {
 
 	// SetApprovalDelegationWithResponse Hand my approvals to somebody while I am away
 	//
-	// From one moment to another of at most a year, never to oneself; replaces an earlier delegation. The trail names both the delegate and the person they decided for.
+	// From one moment to another of at most a year, never to oneself; replaces an earlier delegation. The trail names both the delegate and the person they decided for. Needs Workflows' option *Approvals* allowed in the workspace (`module.option_off`).
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -118911,7 +118923,7 @@ type ClientWithResponsesInterface interface {
 
 	// ListMyApprovalsWithResponse The approvals waiting for me
 	//
-	// Oldest first: those whose current level counts the caller or names a role they hold there, and those of a person away whose approvals they decide - each with the entry's title and number. A page holds at most `limit` (50 by default); `page.next_cursor` continues it, null on the last page.
+	// Oldest first: those whose current level counts the caller or names a role they hold there, and those of a person away whose approvals they decide - each with the entry's title and number. A page holds at most `limit` (50 by default); `page.next_cursor` continues it, null on the last page. Needs Workflows' option *Approvals* allowed in the workspace (`module.option_off`).
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -118920,7 +118932,7 @@ type ClientWithResponsesInterface interface {
 
 	// DecideApprovalWithBodyWithResponse Approve or decline
 	//
-	// At the approval's current level, as an approver counted there, holding its role, or deciding for a counted person who is away. A decline needs a reason (`approvals.reason_required`); a second answer is `approvals.already_decided`. The last yes takes the step; a decline moves the entry to the step's decline status where it names one. An approval the caller may not decide is not found.
+	// At the approval's current level, as an approver counted there, holding its role, or deciding for a counted person who is away. A decline needs a reason (`approvals.reason_required`); a second answer is `approvals.already_decided`. The last yes takes the step; a decline moves the entry to the step's decline status where it names one. An approval the caller may not decide is not found. Needs Workflows' option *Approvals* in use at the entry's hub (`module.option_off`).
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -118929,7 +118941,7 @@ type ClientWithResponsesInterface interface {
 
 	// DecideApprovalWithResponse Approve or decline
 	//
-	// At the approval's current level, as an approver counted there, holding its role, or deciding for a counted person who is away. A decline needs a reason (`approvals.reason_required`); a second answer is `approvals.already_decided`. The last yes takes the step; a decline moves the entry to the step's decline status where it names one. An approval the caller may not decide is not found.
+	// At the approval's current level, as an approver counted there, holding its role, or deciding for a counted person who is away. A decline needs a reason (`approvals.reason_required`); a second answer is `approvals.already_decided`. The last yes takes the step; a decline moves the entry to the step's decline status where it names one. An approval the caller may not decide is not found. Needs Workflows' option *Approvals* in use at the entry's hub (`module.option_off`).
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -123793,7 +123805,7 @@ type ClientWithResponsesInterface interface {
 
 	// ReadEntryApprovalsWithResponse An entry's approvals and their trail
 	//
-	// Newest first, each with its levels, the people counted, where it stands and who decided, for whom, when, why and on which version of the entry. Needs READ on the entry.
+	// Newest first, each with its levels, the people counted, where it stands and who decided, for whom, when, why and on which version of the entry. Needs READ on the entry. Needs Workflows' option *Approvals* in use at the entry's hub (`module.option_off`).
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -124592,7 +124604,7 @@ type ClientWithResponsesInterface interface {
 
 	// TakeStepWithBodyWithResponse Move an entry on by one step
 	//
-	// Takes a step of the workflow the entry's collection runs for its type - by `step`, or the first step to `to_status` the person may take. Refused with `workflows.step_not_offered`, `workflows.step_not_allowed`, or `workflows.step_refused` naming each empty required field and each failing check in `fields`. Into a done status it completes the entry, out of one it reopens it.
+	// Takes a step of the workflow the entry's collection runs for its type - by `step`, or the first step to `to_status` the person may take. Refused with `workflows.step_not_offered`, `workflows.step_not_allowed`, or `workflows.step_refused` naming each empty required field and each failing check in `fields`. Into a done status it completes the entry, out of one it reopens it. A step that waits for an approval is never taken without one: where Workflows' option *Approvals* is out of use at the entry's collection, it is refused `module.option_off`.
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -124601,7 +124613,7 @@ type ClientWithResponsesInterface interface {
 
 	// TakeStepWithResponse Move an entry on by one step
 	//
-	// Takes a step of the workflow the entry's collection runs for its type - by `step`, or the first step to `to_status` the person may take. Refused with `workflows.step_not_offered`, `workflows.step_not_allowed`, or `workflows.step_refused` naming each empty required field and each failing check in `fields`. Into a done status it completes the entry, out of one it reopens it.
+	// Takes a step of the workflow the entry's collection runs for its type - by `step`, or the first step to `to_status` the person may take. Refused with `workflows.step_not_offered`, `workflows.step_not_allowed`, or `workflows.step_refused` naming each empty required field and each failing check in `fields`. Into a done status it completes the entry, out of one it reopens it. A step that waits for an approval is never taken without one: where Workflows' option *Approvals* is out of use at the entry's collection, it is refused `module.option_off`.
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -129939,7 +129951,7 @@ type ClientWithResponsesInterface interface {
 
 	// CreateWorkflowWithBodyWithResponse Add a workflow
 	//
-	// Adds a workflow of the workspace's own, in force nowhere until a hub or collection uses it. Needs STRUCTURE at the workspace; with `hub_id`, the workflow belongs to that hub, only the hub and its collections may use it, and it needs STRUCTURE there instead.
+	// Adds a workflow of the workspace's own, in force nowhere until a hub or collection uses it. Needs STRUCTURE at the workspace; with `hub_id`, the workflow belongs to that hub, only the hub and its collections may use it, and it needs STRUCTURE there instead. A step's `approval` needs Workflows' option *Approvals* in use at the workflow's hub, or allowed in the workspace for the workspace's own (`module.option_off` at the step).
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -129948,7 +129960,7 @@ type ClientWithResponsesInterface interface {
 
 	// CreateWorkflowWithResponse Add a workflow
 	//
-	// Adds a workflow of the workspace's own, in force nowhere until a hub or collection uses it. Needs STRUCTURE at the workspace; with `hub_id`, the workflow belongs to that hub, only the hub and its collections may use it, and it needs STRUCTURE there instead.
+	// Adds a workflow of the workspace's own, in force nowhere until a hub or collection uses it. Needs STRUCTURE at the workspace; with `hub_id`, the workflow belongs to that hub, only the hub and its collections may use it, and it needs STRUCTURE there instead. A step's `approval` needs Workflows' option *Approvals* in use at the workflow's hub, or allowed in the workspace for the workspace's own (`module.option_off` at the step).
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -129966,7 +129978,7 @@ type ClientWithResponsesInterface interface {
 
 	// SaveWorkflowDraftWithBodyWithResponse Save a draft, rename, or discard the draft
 	//
-	// Saves a draft beside the shape in force, which stays in force until the draft is published; renames the workflow; or discards its draft. Needs STRUCTURE at the workspace, or at the hub for a workflow defined there.
+	// Saves a draft beside the shape in force, which stays in force until the draft is published; renames the workflow; or discards its draft. Needs STRUCTURE at the workspace, or at the hub for a workflow defined there. A step's `approval` needs Workflows' option *Approvals* in use at the workflow's hub, or allowed in the workspace for the workspace's own (`module.option_off` at the step).
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -129975,7 +129987,7 @@ type ClientWithResponsesInterface interface {
 
 	// SaveWorkflowDraftWithResponse Save a draft, rename, or discard the draft
 	//
-	// Saves a draft beside the shape in force, which stays in force until the draft is published; renames the workflow; or discards its draft. Needs STRUCTURE at the workspace, or at the hub for a workflow defined there.
+	// Saves a draft beside the shape in force, which stays in force until the draft is published; renames the workflow; or discards its draft. Needs STRUCTURE at the workspace, or at the hub for a workflow defined there. A step's `approval` needs Workflows' option *Approvals* in use at the workflow's hub, or allowed in the workspace for the workspace's own (`module.option_off` at the step).
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -178555,6 +178567,8 @@ func (c *ClientWithResponses) ChooseAiSourceWithResponse(ctx context.Context, bo
 
 // EndApprovalDelegationWithResponse Decide my approvals myself again
 //
+// Needs Workflows' option *Approvals* allowed in the workspace (`module.option_off`).
+//
 // Returns a wrapper object for the known response body format(s).
 //
 // Corresponds with DELETE /approval-delegation (the `EndApprovalDelegation` operationId).
@@ -178567,6 +178581,8 @@ func (c *ClientWithResponses) EndApprovalDelegationWithResponse(ctx context.Cont
 }
 
 // ReadApprovalDelegationWithResponse Who decides my approvals while I am away
+//
+// Needs Workflows' option *Approvals* allowed in the workspace (`module.option_off`).
 //
 // Returns a wrapper object for the known response body format(s).
 //
@@ -178581,7 +178597,7 @@ func (c *ClientWithResponses) ReadApprovalDelegationWithResponse(ctx context.Con
 
 // SetApprovalDelegationWithBodyWithResponse Hand my approvals to somebody while I am away
 //
-// From one moment to another of at most a year, never to oneself; replaces an earlier delegation. The trail names both the delegate and the person they decided for.
+// From one moment to another of at most a year, never to oneself; replaces an earlier delegation. The trail names both the delegate and the person they decided for. Needs Workflows' option *Approvals* allowed in the workspace (`module.option_off`).
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
@@ -178596,7 +178612,7 @@ func (c *ClientWithResponses) SetApprovalDelegationWithBodyWithResponse(ctx cont
 
 // SetApprovalDelegationWithResponse Hand my approvals to somebody while I am away
 //
-// From one moment to another of at most a year, never to oneself; replaces an earlier delegation. The trail names both the delegate and the person they decided for.
+// From one moment to another of at most a year, never to oneself; replaces an earlier delegation. The trail names both the delegate and the person they decided for. Needs Workflows' option *Approvals* allowed in the workspace (`module.option_off`).
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //
@@ -178611,7 +178627,7 @@ func (c *ClientWithResponses) SetApprovalDelegationWithResponse(ctx context.Cont
 
 // ListMyApprovalsWithResponse The approvals waiting for me
 //
-// Oldest first: those whose current level counts the caller or names a role they hold there, and those of a person away whose approvals they decide - each with the entry's title and number. A page holds at most `limit` (50 by default); `page.next_cursor` continues it, null on the last page.
+// Oldest first: those whose current level counts the caller or names a role they hold there, and those of a person away whose approvals they decide - each with the entry's title and number. A page holds at most `limit` (50 by default); `page.next_cursor` continues it, null on the last page. Needs Workflows' option *Approvals* allowed in the workspace (`module.option_off`).
 //
 // Returns a wrapper object for the known response body format(s).
 //
@@ -178626,7 +178642,7 @@ func (c *ClientWithResponses) ListMyApprovalsWithResponse(ctx context.Context, p
 
 // DecideApprovalWithBodyWithResponse Approve or decline
 //
-// At the approval's current level, as an approver counted there, holding its role, or deciding for a counted person who is away. A decline needs a reason (`approvals.reason_required`); a second answer is `approvals.already_decided`. The last yes takes the step; a decline moves the entry to the step's decline status where it names one. An approval the caller may not decide is not found.
+// At the approval's current level, as an approver counted there, holding its role, or deciding for a counted person who is away. A decline needs a reason (`approvals.reason_required`); a second answer is `approvals.already_decided`. The last yes takes the step; a decline moves the entry to the step's decline status where it names one. An approval the caller may not decide is not found. Needs Workflows' option *Approvals* in use at the entry's hub (`module.option_off`).
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
@@ -178641,7 +178657,7 @@ func (c *ClientWithResponses) DecideApprovalWithBodyWithResponse(ctx context.Con
 
 // DecideApprovalWithResponse Approve or decline
 //
-// At the approval's current level, as an approver counted there, holding its role, or deciding for a counted person who is away. A decline needs a reason (`approvals.reason_required`); a second answer is `approvals.already_decided`. The last yes takes the step; a decline moves the entry to the step's decline status where it names one. An approval the caller may not decide is not found.
+// At the approval's current level, as an approver counted there, holding its role, or deciding for a counted person who is away. A decline needs a reason (`approvals.reason_required`); a second answer is `approvals.already_decided`. The last yes takes the step; a decline moves the entry to the step's decline status where it names one. An approval the caller may not decide is not found. Needs Workflows' option *Approvals* in use at the entry's hub (`module.option_off`).
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //
@@ -186529,7 +186545,7 @@ func (c *ClientWithResponses) ListActivityWithResponse(ctx context.Context, item
 
 // ReadEntryApprovalsWithResponse An entry's approvals and their trail
 //
-// Newest first, each with its levels, the people counted, where it stands and who decided, for whom, when, why and on which version of the entry. Needs READ on the entry.
+// Newest first, each with its levels, the people counted, where it stands and who decided, for whom, when, why and on which version of the entry. Needs READ on the entry. Needs Workflows' option *Approvals* in use at the entry's hub (`module.option_off`).
 //
 // Returns a wrapper object for the known response body format(s).
 //
@@ -187922,7 +187938,7 @@ func (c *ClientWithResponses) SplitWorkItemWithResponse(ctx context.Context, ite
 
 // TakeStepWithBodyWithResponse Move an entry on by one step
 //
-// Takes a step of the workflow the entry's collection runs for its type - by `step`, or the first step to `to_status` the person may take. Refused with `workflows.step_not_offered`, `workflows.step_not_allowed`, or `workflows.step_refused` naming each empty required field and each failing check in `fields`. Into a done status it completes the entry, out of one it reopens it.
+// Takes a step of the workflow the entry's collection runs for its type - by `step`, or the first step to `to_status` the person may take. Refused with `workflows.step_not_offered`, `workflows.step_not_allowed`, or `workflows.step_refused` naming each empty required field and each failing check in `fields`. Into a done status it completes the entry, out of one it reopens it. A step that waits for an approval is never taken without one: where Workflows' option *Approvals* is out of use at the entry's collection, it is refused `module.option_off`.
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
@@ -187937,7 +187953,7 @@ func (c *ClientWithResponses) TakeStepWithBodyWithResponse(ctx context.Context, 
 
 // TakeStepWithResponse Move an entry on by one step
 //
-// Takes a step of the workflow the entry's collection runs for its type - by `step`, or the first step to `to_status` the person may take. Refused with `workflows.step_not_offered`, `workflows.step_not_allowed`, or `workflows.step_refused` naming each empty required field and each failing check in `fields`. Into a done status it completes the entry, out of one it reopens it.
+// Takes a step of the workflow the entry's collection runs for its type - by `step`, or the first step to `to_status` the person may take. Refused with `workflows.step_not_offered`, `workflows.step_not_allowed`, or `workflows.step_refused` naming each empty required field and each failing check in `fields`. Into a done status it completes the entry, out of one it reopens it. A step that waits for an approval is never taken without one: where Workflows' option *Approvals* is out of use at the entry's collection, it is refused `module.option_off`.
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //
@@ -196497,7 +196513,7 @@ func (c *ClientWithResponses) ListWorkflowsWithResponse(ctx context.Context, req
 
 // CreateWorkflowWithBodyWithResponse Add a workflow
 //
-// Adds a workflow of the workspace's own, in force nowhere until a hub or collection uses it. Needs STRUCTURE at the workspace; with `hub_id`, the workflow belongs to that hub, only the hub and its collections may use it, and it needs STRUCTURE there instead.
+// Adds a workflow of the workspace's own, in force nowhere until a hub or collection uses it. Needs STRUCTURE at the workspace; with `hub_id`, the workflow belongs to that hub, only the hub and its collections may use it, and it needs STRUCTURE there instead. A step's `approval` needs Workflows' option *Approvals* in use at the workflow's hub, or allowed in the workspace for the workspace's own (`module.option_off` at the step).
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
@@ -196512,7 +196528,7 @@ func (c *ClientWithResponses) CreateWorkflowWithBodyWithResponse(ctx context.Con
 
 // CreateWorkflowWithResponse Add a workflow
 //
-// Adds a workflow of the workspace's own, in force nowhere until a hub or collection uses it. Needs STRUCTURE at the workspace; with `hub_id`, the workflow belongs to that hub, only the hub and its collections may use it, and it needs STRUCTURE there instead.
+// Adds a workflow of the workspace's own, in force nowhere until a hub or collection uses it. Needs STRUCTURE at the workspace; with `hub_id`, the workflow belongs to that hub, only the hub and its collections may use it, and it needs STRUCTURE there instead. A step's `approval` needs Workflows' option *Approvals* in use at the workflow's hub, or allowed in the workspace for the workspace's own (`module.option_off` at the step).
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //
@@ -196542,7 +196558,7 @@ func (c *ClientWithResponses) DeleteWorkflowWithResponse(ctx context.Context, ke
 
 // SaveWorkflowDraftWithBodyWithResponse Save a draft, rename, or discard the draft
 //
-// Saves a draft beside the shape in force, which stays in force until the draft is published; renames the workflow; or discards its draft. Needs STRUCTURE at the workspace, or at the hub for a workflow defined there.
+// Saves a draft beside the shape in force, which stays in force until the draft is published; renames the workflow; or discards its draft. Needs STRUCTURE at the workspace, or at the hub for a workflow defined there. A step's `approval` needs Workflows' option *Approvals* in use at the workflow's hub, or allowed in the workspace for the workspace's own (`module.option_off` at the step).
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
@@ -196557,7 +196573,7 @@ func (c *ClientWithResponses) SaveWorkflowDraftWithBodyWithResponse(ctx context.
 
 // SaveWorkflowDraftWithResponse Save a draft, rename, or discard the draft
 //
-// Saves a draft beside the shape in force, which stays in force until the draft is published; renames the workflow; or discards its draft. Needs STRUCTURE at the workspace, or at the hub for a workflow defined there.
+// Saves a draft beside the shape in force, which stays in force until the draft is published; renames the workflow; or discards its draft. Needs STRUCTURE at the workspace, or at the hub for a workflow defined there. A step's `approval` needs Workflows' option *Approvals* in use at the workflow's hub, or allowed in the workspace for the workspace's own (`module.option_off` at the step).
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //

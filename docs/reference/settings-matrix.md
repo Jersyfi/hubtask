@@ -223,6 +223,10 @@ one workspace, by person and place.
 | `module.workflows.types_forms` | PLAN | `admin:instance` | the installation's operators |
 | `module.workflows.types_forms` | WORKSPACE | `STRUCTURE` | OWNER, ADMIN |
 | `module.workflows.types_forms` | HUB | `STRUCTURE` | OWNER, ADMIN |
+| `module.workflows.approvals` | INSTANCE | `admin:instance` | the installation's operators |
+| `module.workflows.approvals` | PLAN | `admin:instance` | the installation's operators |
+| `module.workflows.approvals` | WORKSPACE | `STRUCTURE` | OWNER, ADMIN |
+| `module.workflows.approvals` | HUB | `STRUCTURE` | OWNER, ADMIN |
 | `module.workflows.own_levels` | INSTANCE | `admin:instance` | the installation's operators |
 | `module.workflows.own_levels` | PLAN | `admin:instance` | the installation's operators |
 | `module.workflows.own_levels` | WORKSPACE | `STRUCTURE` | OWNER, ADMIN |

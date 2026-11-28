@@ -6323,6 +6323,7 @@
   "app.instance.setting.module.goals": "Ziele",
   "app.instance.setting.module.agents": "Agenten",
   "app.products.workflows.types_forms": "Typen und Formulare",
+  "app.products.workflows.approvals": "Freigaben",
   "app.products.workflows.own_levels": "Eigene Ebenen",
   "app.products.planning.estimates": "Schätzungen",
   "app.products.planning.sprints": "Sprints",
