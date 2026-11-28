@@ -63,8 +63,10 @@ type Needs struct {
 	Levels bool
 	// Readable is whether a parent leaf needs the parents the reader may read.
 	Readable bool
-	// Collections is whether an ancestor leaf needs the collections the reader reads.
-	Collections bool
+	// Collections is whether an ancestor leaf needs the collections the reader reads;
+	// CollectionsFor names the first such leaf's field.
+	Collections    bool
+	CollectionsFor string
 	// Groups are the group placeholders the tree names, each once.
 	Groups []Placeholder
 }
@@ -100,6 +102,9 @@ func NeedsOf(node *Node) Needs {
 			needs.Readable = true
 		}
 		if _, ancestor := AncestorField(n.Field.Name); ancestor {
+			if !needs.Collections {
+				needs.CollectionsFor = n.Field.Name
+			}
 			needs.Levels, needs.Collections = true, true
 		}
 		for _, value := range n.Values {
@@ -157,9 +162,15 @@ func (n Node) answerCollections(readable []shared.ID) Node {
 
 // NeedsCollections reports whether the query follows a part to its parent in another place: an
 // ancestor leaf, or a grouping by parent or by ancestor.
-func (s Spec) NeedsCollections() bool {
-	_, ancestor := AncestorField(s.GroupBy.Field.Name)
-	return NeedsOf(s.Filter).Collections || ancestor || s.GroupBy.Field.Name == FieldParent
+func (s Spec) NeedsCollections() bool { return s.CollectionsAskedBy() != "" }
+
+// CollectionsAskedBy names the field that asks for the readable collections, the grouping before
+// a leaf, or is empty where none does - so a door that cannot answer names what it refuses.
+func (s Spec) CollectionsAskedBy() string {
+	if _, ancestor := AncestorField(s.GroupBy.Field.Name); ancestor || s.GroupBy.Field.Name == FieldParent {
+		return s.GroupBy.Field.Name
+	}
+	return NeedsOf(s.Filter).CollectionsFor
 }
 
 // AnswerCollections fills every ancestor leaf and a grouping by parent or by ancestor with the

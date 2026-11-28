@@ -4,6 +4,7 @@
 package work
 
 import (
+	"errors"
 	"testing"
 
 	repository "github.com/Jersyfi/hubtask/core/application/repository/work"
@@ -113,5 +114,31 @@ func TestSharedParentsMovesThePermittedPartsOutOfTheUnavailableGroup(t *testing.
 		if left := result.Groups[2].Items; len(left) != 1 || left[0].PartOf != hidden {
 			t.Errorf("more=%v: the unavailable group keeps %d", more, len(left))
 		}
+	}
+}
+
+// Where the readable collections are unwired, the refusal names the field that asked for them: a
+// grouping by parent, a grouping by ancestor, an ancestor leaf.
+func TestTheUnwiredReadableCollectionsNameTheFieldThatAskedForThem(t *testing.T) {
+	cases := []struct {
+		input usecase.Input
+		field string
+	}{
+		{usecase.Input{"group_by": map[string]any{"field": "parent"}}, view.FieldParent},
+		{usecase.Input{"group_by": map[string]any{"field": "ancestor.epic"}}, "ancestor.epic"},
+		{usecase.Input{"filter": map[string]any{"field": "ancestor.story", "op": "IS_NULL"}}, "ancestor.story"},
+	}
+	for _, c := range cases {
+		t.Run(c.field, func(t *testing.T) {
+			store, containerStore, uow := queryFixture()
+			handler := queryHandler(store, containerStore, uow, &authorizer{})
+			handler.Levels = &listedLevels{rows: queryLevelRows()}
+			c.input["scope_container_id"] = readCollectionID.String()
+			_, err := handler.invoke(t.Context(), actorFixture(), c.input)
+			var problem *shared.Error
+			if !errors.As(err, &problem) || problem.DetailCode != "query.key_not_here" || problem.Params["field"] != c.field {
+				t.Fatalf("got %v", err)
+			}
+		})
 	}
 }

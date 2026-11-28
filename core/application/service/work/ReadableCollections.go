@@ -34,8 +34,8 @@ func (h QueryItems) answerReadable(ctx context.Context, actor appshared.ActorCon
 		answered := spec.Filter.AnswerReadable(permitted)
 		spec.Filter = &answered
 	}
-	if spec.NeedsCollections() {
-		readable, err := h.readableCollections(ctx, actor)
+	if asker := spec.CollectionsAskedBy(); asker != "" {
+		readable, err := h.readableCollections(ctx, actor, asker)
 		if err != nil {
 			return view.Spec{}, err
 		}
@@ -46,10 +46,11 @@ func (h QueryItems) answerReadable(ctx context.Context, actor appshared.ActorCon
 
 // readableCollections are the workspace's collections, archived ones included, that the reader
 // may read, asked as one batch. At most MaxSummaryCollections: the list is one bound parameter.
-func (h QueryItems) readableCollections(ctx context.Context, actor appshared.ActorContext) ([]shared.ID, error) {
+// Unwired, it refuses the field that asked.
+func (h QueryItems) readableCollections(ctx context.Context, actor appshared.ActorContext, asker string) ([]shared.ID, error) {
 	if h.Collections == nil || h.Reader == nil {
 		return nil, shared.ErrValidation.WithDetail("query.key_not_here").
-			WithParams(map[string]string{"field": view.FieldParent})
+			WithParams(map[string]string{"field": asker})
 	}
 	var rows []repository.CollectionInHub
 	err := h.UnitOfWork.WithinReadOnly(ctx, actor.PersistenceScope(), func(ctx context.Context) error {
