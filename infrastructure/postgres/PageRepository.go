@@ -174,7 +174,7 @@ func (PageRepository) Update(ctx context.Context, page knowledge.Page, expected 
 
 // List answers a space's tree without bodies.
 func (PageRepository) List(
-	ctx context.Context, hubID shared.ID, includeArchived, templatesOnly bool, limit int,
+	ctx context.Context, hubID shared.ID, includeArchived, templatesOnly, flat bool, limit int,
 ) ([]knowledge.Page, error) {
 	queries, err := queriesFrom(ctx)
 	if err != nil {
@@ -185,7 +185,7 @@ func (PageRepository) List(
 		return nil, err
 	}
 	rows, err := queries.ListHubPages(ctx, sqlc.ListHubPagesParams{
-		HubID: hub, IncludeArchived: includeArchived, TemplatesOnly: templatesOnly,
+		HubID: hub, IncludeArchived: includeArchived, TemplatesOnly: templatesOnly, Flat: flat,
 		Batch: int32(limit), //nolint:gosec // bounded by knowledge.MaxPagesPerHub
 	})
 	if err != nil {

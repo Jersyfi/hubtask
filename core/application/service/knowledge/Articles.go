@@ -14,6 +14,7 @@ import (
 	appshared "github.com/Jersyfi/hubtask/core/application/shared"
 	"github.com/Jersyfi/hubtask/core/application/usecase"
 	domain "github.com/Jersyfi/hubtask/core/domain/model/knowledge"
+	"github.com/Jersyfi/hubtask/core/domain/model/module"
 	"github.com/Jersyfi/hubtask/core/domain/model/shared"
 	"github.com/Jersyfi/hubtask/core/domain/model/work"
 	"github.com/Jersyfi/hubtask/core/domain/service"
@@ -155,7 +156,7 @@ func (h PublishPageToPortal) Descriptor() usecase.Descriptor {
 			}
 			return ArticleOutput(article), nil
 		}),
-	})
+	}, wiki)
 }
 
 func twoIDs(in usecase.Input, first, second string) ([2]shared.ID, error) {
@@ -224,7 +225,7 @@ func (h UnpublishPageFromPortal) Descriptor() usecase.Descriptor {
 			}
 			return nil, h.Execute(ctx, actor, ids[0], ids[1])
 		}),
-	})
+	}, wiki)
 }
 
 // SuggestArticles answers the articles of a service a requester's words find, while they type a
@@ -284,7 +285,7 @@ func (s Space) untranslated(ctx context.Context, tenant, collectionID shared.ID,
 		}
 		translates, seen := asked[source.HubID]
 		if !seen {
-			if translates, err = s.translates(ctx, tenant, source.HubID); err != nil {
+			if translates, err = s.inUse(ctx, tenant, source.HubID, module.Translations); err != nil {
 				return nil, err
 			}
 			asked[source.HubID] = translates
@@ -342,7 +343,7 @@ func (h SuggestArticles) Descriptor() usecase.Descriptor {
 			}
 			return usecase.Output{"data": hits}, nil
 		}),
-	})
+	}, wiki)
 }
 
 // article reads a page a service's portal shares - published itself or under a space - inside a
@@ -450,7 +451,7 @@ func (h ReadArticle) Descriptor() usecase.Descriptor {
 				"content_language": nilIfEmpty(read.Language), "updated_at": read.Page.UpdatedAt,
 			}, nil
 		}),
-	})
+	}, wiki)
 }
 
 // RateArticle keeps a requester's "was this helpful?" of an article, replacing what they said
@@ -508,7 +509,7 @@ func (h RateArticle) Descriptor() usecase.Descriptor {
 			}
 			return usecase.Output{"page_id": ids[1].String(), "collection_id": ids[0].String(), "helpful": helpful}, nil
 		}),
-	})
+	}, wiki)
 }
 
 // ListPortalKnowledge answers what a service's portal shares of the knowledge base: each article
@@ -572,5 +573,5 @@ func (h ListPortalKnowledge) Descriptor() usecase.Descriptor {
 			}
 			return usecase.Output{"data": data}, nil
 		}),
-	})
+	}, wiki)
 }

@@ -357,14 +357,14 @@ func (h CreatePage) Descriptor() usecase.Descriptor {
 		TokenScope:  pagesWrite,
 		Input: []usecase.Field{
 			{Name: "hub_id", Kind: usecase.KindID, Required: true, Description: "The hub whose space the page joins."},
-			{Name: "parent_id", Kind: usecase.KindID, Description: "The page it sits under; empty for the top of the space."},
+			{Name: "parent_id", Option: wiki, Kind: usecase.KindID, Description: "The page it sits under; empty for the top of the space."},
 			{Name: "title", Kind: usecase.KindString, Required: true, Description: "The page's title, one line."},
 			{Name: "body", Kind: usecase.KindString, Description: "The body in Markdown."},
 			{Name: "icon", Kind: usecase.KindString, Description: "An emoji or short symbol shown beside the title."},
-			{Name: "template", Kind: usecase.KindBool, Description: "Offer the page as a template of the space."},
-			{Name: "template_id", Kind: usecase.KindID, Description: "A template of the same space to start from."},
-			{Name: "with_subpages", Kind: usecase.KindBool, Description: "Bring the template's subpages along beneath the new page."},
-			{Name: "subpages", Kind: usecase.KindList, Description: "Pages written beneath the new page, each {title, body, icon, subpages}."},
+			{Name: "template", Option: wiki, Kind: usecase.KindBool, Description: "Offer the page as a template of the space."},
+			{Name: "template_id", Option: wiki, Kind: usecase.KindID, Description: "A template of the same space to start from."},
+			{Name: "with_subpages", Option: wiki, Kind: usecase.KindBool, Description: "Bring the template's subpages along beneath the new page."},
+			{Name: "subpages", Option: wiki, Kind: usecase.KindList, Description: "Pages written beneath the new page, each {title, body, icon, subpages}."},
 			{Name: "content_language", Kind: usecase.KindString, Description: "The BCP-47 tag search stems the page by."},
 			{Name: "id", Kind: usecase.KindID, CallerOnly: true, Description: "An identifier the client minted for a page made offline."},
 		},
@@ -394,7 +394,7 @@ func (h CreatePage) Descriptor() usecase.Descriptor {
 			}
 			return PageOutput(page, true, h.Space.Clock.Now()), nil
 		}),
-	})
+	}, base)
 }
 
 // ReadPage reads one page with its body, the pages above it and whether the reader may write it.
@@ -475,7 +475,7 @@ func (h ReadPage) Descriptor() usecase.Descriptor {
 			out["unpublished"] = read.Draft != nil && read.Draft.Unpublished
 			return out, nil
 		}),
-	})
+	}, base)
 }
 
 // ListPages reads a hub's space: its pages without their bodies, in tree order.
@@ -502,9 +502,17 @@ func (h ListPages) Execute(ctx context.Context, actor appshared.ActorContext, qu
 		if _, err := h.Space.hub(ctx, query.HubID); err != nil {
 			return err
 		}
-		var err error
-		if pages, err = h.Space.Pages.List(ctx, query.HubID, query.IncludeArchived, query.TemplatesOnly, domain.MaxPagesPerHub); err != nil {
+		tree, err := h.Space.inUse(ctx, actor.TenantID, query.HubID, wiki)
+		if err != nil {
 			return err
+		}
+		if pages, err = h.Space.Pages.List(ctx, query.HubID, query.IncludeArchived, query.TemplatesOnly, !tree, domain.MaxPagesPerHub); err != nil {
+			return err
+		}
+		if !tree {
+			for i := range pages {
+				pages[i].ParentID = ""
+			}
 		}
 		pages, err = h.Space.keepAdmitted(ctx, actor, pages)
 		return err
@@ -524,7 +532,7 @@ func (h ListPages) Descriptor() usecase.Descriptor {
 		Input: []usecase.Field{
 			{Name: "hub_id", Kind: usecase.KindID, Required: true, Description: "The hub whose space is read."},
 			{Name: "include_archived", Kind: usecase.KindBool, Description: "Keep the archived pages in the answer."},
-			{Name: "templates", Kind: usecase.KindBool, Description: "Answer only the space's templates."},
+			{Name: "templates", Option: wiki, Kind: usecase.KindBool, Description: "Answer only the space's templates."},
 		},
 		Audit: usecase.AuditDeclaration{Action: PageReadAction, TargetType: pageTarget, Severity: audit.SeverityInfo},
 		Handler: usecase.HandlerFunc(func(ctx context.Context, actor appshared.ActorContext, in usecase.Input) (usecase.Output, error) {
@@ -540,7 +548,7 @@ func (h ListPages) Descriptor() usecase.Descriptor {
 			}
 			return pageList(pages, h.Space.Clock.Now()), nil
 		}),
-	})
+	}, base)
 }
 
 func pageList(pages []domain.Page, now time.Time) usecase.Output {
@@ -665,10 +673,10 @@ func (h UpdatePage) Descriptor() usecase.Descriptor {
 			{Name: "title", Kind: usecase.KindString, Description: "The title, one line."},
 			{Name: "body", Kind: usecase.KindString, Description: "The whole body in Markdown."},
 			{Name: "icon", Kind: usecase.KindString, Description: "An emoji or short symbol; empty takes it away."},
-			{Name: "template", Kind: usecase.KindBool, Description: "Offer the page as a template of the space."},
+			{Name: "template", Option: wiki, Kind: usecase.KindBool, Description: "Offer the page as a template of the space."},
 			{Name: "content_language", Kind: usecase.KindString, Description: "The BCP-47 tag search stems the page by; empty for the workspace's."},
 			{Name: "archived", Kind: usecase.KindBool, Description: "Archive (true) or bring back (false)."},
-			{Name: "cover", Kind: usecase.KindObject, Description: "The picture over the content: {source: GRADIENT|GALLERY|IMAGE, key, position 0-100, credit for a library's picture}; null takes it away."},
+			{Name: "cover", Option: wiki, Kind: usecase.KindObject, Description: "The picture over the content: {source: GRADIENT|GALLERY|IMAGE, key, position 0-100, credit for a library's picture}; null takes it away."},
 			{Name: "expected_version", Kind: usecase.KindInt, CallerOnly: true, Description: "The version last read; a page changed since is refused."},
 		},
 		Audit: usecase.AuditDeclaration{Action: PageChangedAction, TargetType: pageTarget, Severity: audit.SeverityInfo, Required: true},
@@ -697,7 +705,7 @@ func (h UpdatePage) Descriptor() usecase.Descriptor {
 			out["unpublished"] = written.Draft != nil && written.Draft.Unpublished
 			return out, nil
 		}),
-	})
+	}, base)
 }
 
 // MovePageCommand is the input, typed.
@@ -751,7 +759,7 @@ func (h MovePage) Execute(ctx context.Context, actor appshared.ActorContext, cmd
 			}
 			level = len(ancestors) + 2
 		}
-		siblings, err := h.Space.Pages.List(ctx, current.HubID, true, false, domain.MaxPagesPerHub)
+		siblings, err := h.Space.Pages.List(ctx, current.HubID, true, false, false, domain.MaxPagesPerHub)
 		if err != nil {
 			return err
 		}
@@ -833,7 +841,7 @@ func (h MovePage) Descriptor() usecase.Descriptor {
 		TokenScope:  pagesWrite,
 		Input: []usecase.Field{
 			{Name: "page_id", Kind: usecase.KindID, Required: true, Description: "The page to move."},
-			{Name: "parent_id", Kind: usecase.KindID, Description: "The page it moves under; empty for the top of the space."},
+			{Name: "parent_id", Option: wiki, Kind: usecase.KindID, Description: "The page it moves under; empty for the top of the space."},
 			{Name: "after_id", Kind: usecase.KindID, Description: "The sibling it follows; empty to place it first."},
 			{Name: "expected_version", Kind: usecase.KindInt, CallerOnly: true, Description: "The version last read."},
 		},
@@ -856,7 +864,7 @@ func (h MovePage) Descriptor() usecase.Descriptor {
 			}
 			return PageOutput(page, false, h.Space.Clock.Now()), nil
 		}),
-	})
+	}, base)
 }
 
 // TrashPage puts a page and the pages under it in the trash, from where RestorePage brings them
@@ -919,7 +927,7 @@ func (h TrashPage) Descriptor() usecase.Descriptor {
 			}
 			return usecase.Output{"trashed": count}, nil
 		}),
-	})
+	}, base)
 }
 
 // RestorePage brings a trashed page back, with the pages that went into the trash with it.
@@ -1024,7 +1032,7 @@ func (h RestorePage) Descriptor() usecase.Descriptor {
 			}
 			return PageOutput(page, false, h.Space.Clock.Now()), nil
 		}),
-	})
+	}, base)
 }
 
 // ListTrashedPages reads a space's trash.
@@ -1072,7 +1080,7 @@ func (h ListTrashedPages) Descriptor() usecase.Descriptor {
 			}
 			return pageList(pages, h.Space.Clock.Now()), nil
 		}),
-	})
+	}, base)
 }
 
 // VerifyPageCommand is the input, typed.
@@ -1176,7 +1184,7 @@ func (h VerifyPage) Descriptor() usecase.Descriptor {
 			}
 			return PageOutput(page, false, h.Space.Clock.Now()), nil
 		}),
-	})
+	}, wiki)
 }
 
 func ancestorIDs(ancestors []repositoryAncestor) []shared.ID {

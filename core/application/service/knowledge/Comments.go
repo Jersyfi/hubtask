@@ -126,7 +126,7 @@ func (h AddPageComment) Descriptor() usecase.Descriptor {
 			}
 			return CommentOutput(comment), nil
 		}),
-	})
+	}, wiki)
 }
 
 // ListPageComments reads a page's comments, oldest first.
@@ -173,7 +173,7 @@ func (h ListPageComments) Descriptor() usecase.Descriptor {
 			}
 			return usecase.Output{"data": data}, nil
 		}),
-	})
+	}, wiki)
 }
 
 // ChangePageCommentCommand is the input, typed. A nil member is left alone.
@@ -298,7 +298,7 @@ func (h ChangePageComment) Descriptor() usecase.Descriptor {
 			}
 			return CommentOutput(comment), nil
 		}),
-	})
+	}, wiki)
 }
 
 // DeletePageComment takes one's own comment back: the thread reads on, the words go.
@@ -326,5 +326,5 @@ func (h DeletePageComment) Descriptor() usecase.Descriptor {
 			}
 			return usecase.Output{}, nil
 		}),
-	})
+	}, wiki)
 }

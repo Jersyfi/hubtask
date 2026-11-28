@@ -226,7 +226,7 @@ func (h RestrictPage) Descriptor() usecase.Descriptor {
 			}
 			return PageOutput(page, false, h.Space.Clock.Now()), nil
 		}),
-	})
+	}, wiki)
 }
 
 // Access is who reads a page beyond its hub: its own restriction, whether one above narrows it,
@@ -354,7 +354,7 @@ func (h ReadPageAccess) Descriptor() usecase.Descriptor {
 			}
 			return AccessOutput(access), nil
 		}),
-	})
+	}, wiki)
 }
 
 // SharePage shares a page read-only with one person beside its hub's memberships - a guest, a
@@ -432,7 +432,7 @@ func (h SharePage) Descriptor() usecase.Descriptor {
 				"granted_by": idOrNil(share.GrantedBy), "granted_at": share.GrantedAt,
 			}, nil
 		}),
-	})
+	}, wiki)
 }
 
 // UnsharePage takes a share away: by somebody who manages the hub's members, or by the person it
@@ -502,7 +502,7 @@ func (h UnsharePage) Descriptor() usecase.Descriptor {
 			}
 			return nil, h.Execute(ctx, actor, page, account)
 		}),
-	})
+	}, wiki)
 }
 
 // ListSharedPages answers the pages shared with the caller, the list a guest starts from.
@@ -553,7 +553,7 @@ func (h ListSharedPages) Descriptor() usecase.Descriptor {
 			}
 			return usecase.Output{"data": data}, nil
 		}),
-	})
+	}, wiki)
 }
 
 // personalSpace answers the caller's own notes' hub, making it first when asked to.
@@ -595,8 +595,7 @@ type ReadPersonalSpace struct{ Space Space }
 // Descriptor is the catalogue entry.
 func (h ReadPersonalSpace) Descriptor() usecase.Descriptor {
 	return descriptor(usecase.Descriptor{
-		Name:              ReadPersonalSpaceName,
-		JudgedAtWorkspace: "a person's own space, in no hub.",
+		Name: ReadPersonalSpaceName,
 		Summary: "Answers the private hub that is the caller's own notes, or none when it has not been " +
 			"made yet; it is made with the first daily note.",
 		SideEffects: "None. Reads only.",
@@ -613,7 +612,7 @@ func (h ReadPersonalSpace) Descriptor() usecase.Descriptor {
 			}
 			return usecase.Output{"hub_id": idOrNil(hub)}, nil
 		}),
-	})
+	}, base)
 }
 
 // OpenDailyNote opens the caller's note of a day in their personal space - today in their time
@@ -697,8 +696,7 @@ func (h OpenDailyNote) open(ctx context.Context, actor appshared.ActorContext, h
 // Descriptor is the catalogue entry.
 func (h OpenDailyNote) Descriptor() usecase.Descriptor {
 	return descriptor(usecase.Descriptor{
-		Name:              OpenDailyNoteName,
-		JudgedAtWorkspace: "a person's own space, in no hub.",
+		Name: OpenDailyNoteName,
 		Summary: "Opens the caller's note of a day in their personal space - a private hub only they " +
 			"read - today in their time zone unless a day is named. The space and the note are made on " +
 			"first use; the note is titled with its date.",
@@ -715,5 +713,5 @@ func (h OpenDailyNote) Descriptor() usecase.Descriptor {
 			}
 			return PageOutput(page, true, h.Space.Clock.Now()), nil
 		}),
-	})
+	}, base)
 }

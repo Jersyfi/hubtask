@@ -87,7 +87,9 @@ type Field struct {
 	Format Format
 	// Option is the option a present value of this field uses: the gate refuses it with
 	// `module.option_off` at the field's path where the option is out of use at the place the
-	// input names, and lets the rest of the operation through.
+	// input names, and lets the rest of the operation through. Naming a product without an option,
+	// it is refused `module.off` where that product is off: a part of a base operation that is a
+	// product's core (the Wiki's page tree on a note).
 	Option module.OptionRef
 }
 

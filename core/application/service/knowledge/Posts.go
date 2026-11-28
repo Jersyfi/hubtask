@@ -1121,7 +1121,7 @@ func (h PostPublishElapsed) Elapsed(ctx context.Context, _ appshared.ActorContex
 // postDescriptor fills what every post use case declares: a page's, under the posts' own switch -
 // a hub may have its pages without its posts (UC-INS-21).
 func postDescriptor(d usecase.Descriptor) usecase.Descriptor {
-	d = descriptor(d)
+	d = descriptor(d, base)
 	d.Module = module.Posts
 	return d
 }

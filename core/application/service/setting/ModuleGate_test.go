@@ -289,7 +289,7 @@ func TestEveryOptionGatesTheOperationsOfItsRow(t *testing.T) {
 			descriptors[descriptor.Name] = descriptor
 		}
 		for _, field := range descriptor.Input {
-			if !field.Option.IsZero() {
+			if field.Option.Option != "" {
 				name := descriptor.Name + "." + field.Name
 				gated[field.Option] = append(gated[field.Option], name)
 				descriptors[name] = descriptor
@@ -370,6 +370,56 @@ func TestTheGateReadsAFlagOptionByItsFlagAndAHubOnlyNarrowsIt(t *testing.T) {
 		_, err := wrap(descriptor, usecase.HandlerFunc(passes)).Invoke(context.Background(), actor(), in)
 		if c.admitted != (err == nil) || (err != nil && !refusedWith(err, module.OptionOffCode)) {
 			t.Errorf("%s: %v, admitted want %v", c.name, err, c.admitted)
+		}
+	}
+}
+
+// Application §3.3: notes are the base, and a part of a note that is the Wiki's core - the page
+// tree, templates, a cover - is refused module.off at its path where the Wiki is off, while the
+// rest of the operation passes.
+func TestTheWikisInputsOfANoteAreRefusedWhereTheWikiIsOff(t *testing.T) {
+	wiki := module.OptionRef{Module: module.Knowledge}
+	want := []string{
+		"CreatePage.parent_id", "CreatePage.subpages", "CreatePage.template", "CreatePage.template_id",
+		"CreatePage.with_subpages", "ListPages.templates", "MovePage.parent_id", "UpdatePage.cover",
+		"UpdatePage.template",
+	}
+	descriptors := map[string]usecase.Descriptor{}
+	var got []string
+	for _, descriptor := range usecases.Descriptors() {
+		descriptors[descriptor.Name] = descriptor
+		for _, field := range descriptor.Input {
+			if field.Option == wiki {
+				got = append(got, descriptor.Name+"."+field.Name)
+			}
+		}
+	}
+	if slices.Sort(got); !slices.Equal(got, want) {
+		t.Errorf("the Wiki's inputs are %v, want %v", got, want)
+	}
+	for _, name := range []string{"CreatePage", "ReadPage", "ListPages", "UpdatePage", "MovePage", "TrashPage", "SearchPages", "ExportPage", "CopyPage", "OpenDailyNote"} {
+		if d := descriptors[name]; d.Module != "" || !d.Option.IsZero() {
+			t.Errorf("%s is gated by %s %s, want the base", name, d.Module, d.Option)
+		}
+	}
+	for _, name := range []string{"SharePage", "RestrictPage", "ReadPageAccess", "ListSharedPages", "SearchCoverImages"} {
+		if d := descriptors[name]; d.Module != module.Knowledge || !d.Option.IsZero() {
+			t.Errorf("%s is gated by %s %s, want the Wiki's core", name, d.Module, d.Option)
+		}
+	}
+	modules, store, _ := fixture()
+	store.rows[workspaceAt] = map[domain.Key]domain.Entry{module.Knowledge.SettingKey(): {Value: false, Hold: domain.HoldSet}}
+	wrap := settingservice.ModuleGate{Modules: modules}.Wrap(nil)
+	for _, name := range want {
+		operation, field, _ := strings.Cut(name, ".")
+		descriptor := descriptors[operation]
+		_, err := wrap(descriptor, usecase.HandlerFunc(passes)).Invoke(context.Background(), actor(), usecase.Input{field: hub.String()})
+		var refusal *shared.Error
+		if !refusedWith(err, module.OffCode) || !errors.As(err, &refusal) || len(refusal.Fields) != 1 || refusal.Fields[0].Path != "/"+field {
+			t.Errorf("%s with the Wiki off = %v, want module.off at /%s", name, err, field)
+		}
+		if _, err := wrap(descriptor, usecase.HandlerFunc(passes)).Invoke(context.Background(), actor(), usecase.Input{}); err != nil {
+			t.Errorf("%s without its Wiki input, the Wiki off = %v, want it through", operation, err)
 		}
 	}
 }

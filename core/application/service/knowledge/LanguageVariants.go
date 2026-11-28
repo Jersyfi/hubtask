@@ -31,14 +31,15 @@ type OptionsInUse interface {
 	RequireOption(ctx context.Context, actor appshared.ActorContext, hubID, collectionID shared.ID, ref module.OptionRef) error
 }
 
-// translates answers whether a page's hub uses the Wiki's Translations, asked as the system: a
-// portal's reader need not read the hub (premise 86). A refusal is no failure.
-func (s Space) translates(ctx context.Context, tenant, hubID shared.ID) (bool, error) {
+// inUse answers whether a hub uses the Wiki or an option of it, asked as the system: a portal's
+// reader need not read the hub (premise 86). A refusal is no failure; without the port, nothing is
+// in use.
+func (s Space) inUse(ctx context.Context, tenant, hubID shared.ID, ref module.OptionRef) (bool, error) {
 	if s.Options == nil {
 		return false, nil
 	}
 	system := appshared.ActorContext{Kind: appshared.ActorSystem, TenantID: tenant}
-	err := s.Options.RequireOption(ctx, system, hubID, "", module.Translations)
+	err := s.Options.RequireOption(ctx, system, hubID, "", ref)
 	if errors.Is(err, shared.ErrForbidden) {
 		return false, nil
 	}
@@ -66,7 +67,7 @@ func (s Space) inLanguageOf(ctx context.Context, actor appshared.ActorContext, s
 	if len(preferred) == 0 {
 		return read, nil
 	}
-	if translates, err := s.translates(ctx, actor.TenantID, source.HubID); err != nil || !translates {
+	if translates, err := s.inUse(ctx, actor.TenantID, source.HubID, module.Translations); err != nil || !translates {
 		return read, err
 	}
 	variants, err := s.Variants.VariantsOf(ctx, source.ID)
@@ -148,8 +149,7 @@ func variantOutput(v domain.LanguageVariant, source shared.ID) usecase.Output {
 // Descriptor is the catalogue entry.
 func (h ListPageLanguageVariants) Descriptor() usecase.Descriptor {
 	return descriptor(usecase.Descriptor{
-		Option: module.Translations,
-		Name:   ListPageLanguageVariantsName, Permission: service.PermissionRead,
+		Name: ListPageLanguageVariantsName, Permission: service.PermissionRead,
 		Summary: "Answers the page a page is a language variant of, under which tag, and the " +
 			"variants of its own the caller may read - the languages a portal answers it in.",
 		SideEffects: "None. Reads only.",
@@ -176,7 +176,7 @@ func (h ListPageLanguageVariants) Descriptor() usecase.Descriptor {
 				"language": nilIfEmpty(languages.Language), "variants": variants,
 			}, nil
 		}),
-	})
+	}, module.Translations)
 }
 
 // LinkPageLanguageVariant makes a page the variant of another in one language: wherever the
@@ -263,8 +263,7 @@ func (h LinkPageLanguageVariant) lockBoth(ctx context.Context, pageID, sourceID 
 // Descriptor is the catalogue entry.
 func (h LinkPageLanguageVariant) Descriptor() usecase.Descriptor {
 	return descriptor(usecase.Descriptor{
-		Option: module.Translations,
-		Name:   LinkPageLanguageVariantName, Permission: service.PermissionManageMembers,
+		Name: LinkPageLanguageVariantName, Permission: service.PermissionManageMembers,
 		Summary: "Makes a page the variant of another of its space in one language: wherever the " +
 			"source is published to a service's portal, a requester of that language reads this " +
 			"page in its place. One level only, one page per tag, at most 20; linked again, the " +
@@ -289,7 +288,7 @@ func (h LinkPageLanguageVariant) Descriptor() usecase.Descriptor {
 			}
 			return variantOutput(domain.LanguageVariant{PageID: link.PageID, Language: link.Language}, link.SourceID), nil
 		}),
-	})
+	}, module.Translations)
 }
 
 // UnlinkPageLanguageVariant makes a language variant a page of its own again.
@@ -327,8 +326,7 @@ func (h UnlinkPageLanguageVariant) Execute(ctx context.Context, actor appshared.
 // Descriptor is the catalogue entry.
 func (h UnlinkPageLanguageVariant) Descriptor() usecase.Descriptor {
 	return descriptor(usecase.Descriptor{
-		Option: module.Translations,
-		Name:   UnlinkPageLanguageVariantName, Permission: service.PermissionManageMembers,
+		Name: UnlinkPageLanguageVariantName, Permission: service.PermissionManageMembers,
 		Summary:     "Makes a language variant a page of its own again: a portal answers its source where it stood.",
 		SideEffects: "Removes the link and writes an audit entry.",
 		TokenScope:  pagesWrite,
@@ -344,5 +342,5 @@ func (h UnlinkPageLanguageVariant) Descriptor() usecase.Descriptor {
 			}
 			return nil, h.Execute(ctx, actor, id)
 		}),
-	})
+	}, module.Translations)
 }

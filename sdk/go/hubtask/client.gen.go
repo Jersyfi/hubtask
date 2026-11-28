@@ -40759,14 +40759,14 @@ type ClientInterface interface {
 
 	// ListPages A hub's pages
 	//
-	// The hub's space: every page without its body, each with its parent and position, parents before their children. Archived pages only with `include_archived`; the space's templates alone with `templates`. Needs READ on the hub and the knowledge module switched on.
+	// The hub's space: every page without its body, each with its parent and position, parents before their children. Archived pages only with `include_archived`; the space's templates alone with `templates`. Needs READ on the hub. Where the Wiki is off at the hub, its notes alone as a flat list - no parent, no template, no language variant - and `templates` is refused `module.off`.
 	//
 	// Corresponds with GET /hubs/{hubId}/pages (the `ListPages` operationId).
 	ListPages(ctx context.Context, hubId openapi_types.UUID, params *ListPagesParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// CreatePageWithBody Write a new page
 	//
-	// Writes a page in the hub's space, at the top or under another page, at the end of its siblings, with a Markdown body whose `hubtask:` links are mentions, cards and live views. Started from one of the space's templates (`template_id`), it takes the template's body unless one is given, and with `with_subpages` the template's subpages beneath it; `subpages` writes a tree of pages beneath it at once. Needs WRITE_ITEMS on the hub.
+	// Writes a page in the hub's space, at the top or under another page, at the end of its siblings, with a Markdown body whose `hubtask:` links are mentions, cards and live views. Started from one of the space's templates (`template_id`), it takes the template's body unless one is given, and with `with_subpages` the template's subpages beneath it; `subpages` writes a tree of pages beneath it at once. Needs WRITE_ITEMS on the hub. A note is the base; its place in the tree (`parent_id`), the templates (`template`, `template_id`, `with_subpages`) and `subpages` are the Wiki's, refused `module.off` at their path where the Wiki is off at the hub.
 	//
 	// Takes any type of body and a specified content type.
 	//
@@ -40775,7 +40775,7 @@ type ClientInterface interface {
 
 	// CreatePage Write a new page
 	//
-	// Writes a page in the hub's space, at the top or under another page, at the end of its siblings, with a Markdown body whose `hubtask:` links are mentions, cards and live views. Started from one of the space's templates (`template_id`), it takes the template's body unless one is given, and with `with_subpages` the template's subpages beneath it; `subpages` writes a tree of pages beneath it at once. Needs WRITE_ITEMS on the hub.
+	// Writes a page in the hub's space, at the top or under another page, at the end of its siblings, with a Markdown body whose `hubtask:` links are mentions, cards and live views. Started from one of the space's templates (`template_id`), it takes the template's body unless one is given, and with `with_subpages` the template's subpages beneath it; `subpages` writes a tree of pages beneath it at once. Needs WRITE_ITEMS on the hub. A note is the base; its place in the tree (`parent_id`), the templates (`template`, `template_id`, `with_subpages`) and `subpages` are the Wiki's, refused `module.off` at their path where the Wiki is off at the hub.
 	//
 	// Takes a body of the `application/json` content type.
 	//
@@ -43297,7 +43297,7 @@ type ClientInterface interface {
 
 	// UpdatePageWithBody Change a page
 	//
-	// Writes the title, the whole Markdown body, the icon, the template mark or the content language, or archives or brings the page back. A write of the title or body is kept in the page's history: one person's writes within ten minutes are one version. Without `If-Match` the write lands on what stands, as live co-editing saves. Needs WRITE_ITEMS on the hub.
+	// Writes the title, the whole Markdown body, the icon, the template mark or the content language, or archives or brings the page back. A write of the title or body is kept in the page's history: one person's writes within ten minutes are one version. Without `If-Match` the write lands on what stands, as live co-editing saves. Needs WRITE_ITEMS on the hub. The template mark and the cover are the Wiki's, refused `module.off` at their path where the Wiki is off at the page's hub.
 	//
 	// Takes any type of body and a specified content type.
 	//
@@ -43306,7 +43306,7 @@ type ClientInterface interface {
 
 	// UpdatePageWithApplicationMergePatchPlusJSONBody Change a page
 	//
-	// Writes the title, the whole Markdown body, the icon, the template mark or the content language, or archives or brings the page back. A write of the title or body is kept in the page's history: one person's writes within ten minutes are one version. Without `If-Match` the write lands on what stands, as live co-editing saves. Needs WRITE_ITEMS on the hub.
+	// Writes the title, the whole Markdown body, the icon, the template mark or the content language, or archives or brings the page back. A write of the title or body is kept in the page's history: one person's writes within ten minutes are one version. Without `If-Match` the write lands on what stands, as live co-editing saves. Needs WRITE_ITEMS on the hub. The template mark and the cover are the Wiki's, refused `module.off` at their path where the Wiki is off at the page's hub.
 	//
 	// Takes a body of the `application/merge-patch+json` content type.
 	//
@@ -43589,7 +43589,7 @@ type ClientInterface interface {
 
 	// MovePageWithBody Move a page
 	//
-	// Places the page, with the pages under it, under another page of the same space or at its top, after a sibling or first. Under itself or one of its own is refused with `pages.parent_cycle`, another space with `pages.parent_other_space`, deeper than twelve levels with `pages.too_deep`. Needs WRITE_ITEMS on the hub.
+	// Places the page, with the pages under it, under another page of the same space or at its top, after a sibling or first. Under itself or one of its own is refused with `pages.parent_cycle`, another space with `pages.parent_other_space`, deeper than twelve levels with `pages.too_deep`. Needs WRITE_ITEMS on the hub. Reordering is the base; `parent_id`, the page tree, is the Wiki's, refused `module.off` at its path where the Wiki is off at the page's hub.
 	//
 	// Takes any type of body and a specified content type.
 	//
@@ -43598,7 +43598,7 @@ type ClientInterface interface {
 
 	// MovePage Move a page
 	//
-	// Places the page, with the pages under it, under another page of the same space or at its top, after a sibling or first. Under itself or one of its own is refused with `pages.parent_cycle`, another space with `pages.parent_other_space`, deeper than twelve levels with `pages.too_deep`. Needs WRITE_ITEMS on the hub.
+	// Places the page, with the pages under it, under another page of the same space or at its top, after a sibling or first. Under itself or one of its own is refused with `pages.parent_cycle`, another space with `pages.parent_other_space`, deeper than twelve levels with `pages.too_deep`. Needs WRITE_ITEMS on the hub. Reordering is the base; `parent_id`, the page tree, is the Wiki's, refused `module.off` at its path where the Wiki is off at the page's hub.
 	//
 	// Takes a body of the `application/json` content type.
 	//
@@ -59291,7 +59291,7 @@ func (c *Client) ListSpaceLabels(ctx context.Context, hubId openapi_types.UUID, 
 
 // ListPages A hub's pages
 //
-// The hub's space: every page without its body, each with its parent and position, parents before their children. Archived pages only with `include_archived`; the space's templates alone with `templates`. Needs READ on the hub and the knowledge module switched on.
+// The hub's space: every page without its body, each with its parent and position, parents before their children. Archived pages only with `include_archived`; the space's templates alone with `templates`. Needs READ on the hub. Where the Wiki is off at the hub, its notes alone as a flat list - no parent, no template, no language variant - and `templates` is refused `module.off`.
 //
 // Corresponds with GET /hubs/{hubId}/pages (the `ListPages` operationId).
 func (c *Client) ListPages(ctx context.Context, hubId openapi_types.UUID, params *ListPagesParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -59308,7 +59308,7 @@ func (c *Client) ListPages(ctx context.Context, hubId openapi_types.UUID, params
 
 // CreatePageWithBody Write a new page
 //
-// Writes a page in the hub's space, at the top or under another page, at the end of its siblings, with a Markdown body whose `hubtask:` links are mentions, cards and live views. Started from one of the space's templates (`template_id`), it takes the template's body unless one is given, and with `with_subpages` the template's subpages beneath it; `subpages` writes a tree of pages beneath it at once. Needs WRITE_ITEMS on the hub.
+// Writes a page in the hub's space, at the top or under another page, at the end of its siblings, with a Markdown body whose `hubtask:` links are mentions, cards and live views. Started from one of the space's templates (`template_id`), it takes the template's body unless one is given, and with `with_subpages` the template's subpages beneath it; `subpages` writes a tree of pages beneath it at once. Needs WRITE_ITEMS on the hub. A note is the base; its place in the tree (`parent_id`), the templates (`template`, `template_id`, `with_subpages`) and `subpages` are the Wiki's, refused `module.off` at their path where the Wiki is off at the hub.
 //
 // Takes any type of body and a specified content type.
 //
@@ -59327,7 +59327,7 @@ func (c *Client) CreatePageWithBody(ctx context.Context, hubId openapi_types.UUI
 
 // CreatePage Write a new page
 //
-// Writes a page in the hub's space, at the top or under another page, at the end of its siblings, with a Markdown body whose `hubtask:` links are mentions, cards and live views. Started from one of the space's templates (`template_id`), it takes the template's body unless one is given, and with `with_subpages` the template's subpages beneath it; `subpages` writes a tree of pages beneath it at once. Needs WRITE_ITEMS on the hub.
+// Writes a page in the hub's space, at the top or under another page, at the end of its siblings, with a Markdown body whose `hubtask:` links are mentions, cards and live views. Started from one of the space's templates (`template_id`), it takes the template's body unless one is given, and with `with_subpages` the template's subpages beneath it; `subpages` writes a tree of pages beneath it at once. Needs WRITE_ITEMS on the hub. A note is the base; its place in the tree (`parent_id`), the templates (`template`, `template_id`, `with_subpages`) and `subpages` are the Wiki's, refused `module.off` at their path where the Wiki is off at the hub.
 //
 // Takes a body of the `application/json` content type.
 //
@@ -64838,7 +64838,7 @@ func (c *Client) ReadPage(ctx context.Context, pageId PageId, reqEditors ...Requ
 
 // UpdatePageWithBody Change a page
 //
-// Writes the title, the whole Markdown body, the icon, the template mark or the content language, or archives or brings the page back. A write of the title or body is kept in the page's history: one person's writes within ten minutes are one version. Without `If-Match` the write lands on what stands, as live co-editing saves. Needs WRITE_ITEMS on the hub.
+// Writes the title, the whole Markdown body, the icon, the template mark or the content language, or archives or brings the page back. A write of the title or body is kept in the page's history: one person's writes within ten minutes are one version. Without `If-Match` the write lands on what stands, as live co-editing saves. Needs WRITE_ITEMS on the hub. The template mark and the cover are the Wiki's, refused `module.off` at their path where the Wiki is off at the page's hub.
 //
 // Takes any type of body and a specified content type.
 //
@@ -64857,7 +64857,7 @@ func (c *Client) UpdatePageWithBody(ctx context.Context, pageId PageId, params *
 
 // UpdatePageWithApplicationMergePatchPlusJSONBody Change a page
 //
-// Writes the title, the whole Markdown body, the icon, the template mark or the content language, or archives or brings the page back. A write of the title or body is kept in the page's history: one person's writes within ten minutes are one version. Without `If-Match` the write lands on what stands, as live co-editing saves. Needs WRITE_ITEMS on the hub.
+// Writes the title, the whole Markdown body, the icon, the template mark or the content language, or archives or brings the page back. A write of the title or body is kept in the page's history: one person's writes within ten minutes are one version. Without `If-Match` the write lands on what stands, as live co-editing saves. Needs WRITE_ITEMS on the hub. The template mark and the cover are the Wiki's, refused `module.off` at their path where the Wiki is off at the page's hub.
 //
 // Takes a body of the `application/merge-patch+json` content type.
 //
@@ -65490,7 +65490,7 @@ func (c *Client) SetPageLabels(ctx context.Context, pageId PageId, body SetPageL
 
 // MovePageWithBody Move a page
 //
-// Places the page, with the pages under it, under another page of the same space or at its top, after a sibling or first. Under itself or one of its own is refused with `pages.parent_cycle`, another space with `pages.parent_other_space`, deeper than twelve levels with `pages.too_deep`. Needs WRITE_ITEMS on the hub.
+// Places the page, with the pages under it, under another page of the same space or at its top, after a sibling or first. Under itself or one of its own is refused with `pages.parent_cycle`, another space with `pages.parent_other_space`, deeper than twelve levels with `pages.too_deep`. Needs WRITE_ITEMS on the hub. Reordering is the base; `parent_id`, the page tree, is the Wiki's, refused `module.off` at its path where the Wiki is off at the page's hub.
 //
 // Takes any type of body and a specified content type.
 //
@@ -65509,7 +65509,7 @@ func (c *Client) MovePageWithBody(ctx context.Context, pageId PageId, params *Mo
 
 // MovePage Move a page
 //
-// Places the page, with the pages under it, under another page of the same space or at its top, after a sibling or first. Under itself or one of its own is refused with `pages.parent_cycle`, another space with `pages.parent_other_space`, deeper than twelve levels with `pages.too_deep`. Needs WRITE_ITEMS on the hub.
+// Places the page, with the pages under it, under another page of the same space or at its top, after a sibling or first. Under itself or one of its own is refused with `pages.parent_cycle`, another space with `pages.parent_other_space`, deeper than twelve levels with `pages.too_deep`. Needs WRITE_ITEMS on the hub. Reordering is the base; `parent_id`, the page tree, is the Wiki's, refused `module.off` at its path where the Wiki is off at the page's hub.
 //
 // Takes a body of the `application/json` content type.
 //
@@ -122994,7 +122994,7 @@ type ClientWithResponsesInterface interface {
 
 	// ListPagesWithResponse A hub's pages
 	//
-	// The hub's space: every page without its body, each with its parent and position, parents before their children. Archived pages only with `include_archived`; the space's templates alone with `templates`. Needs READ on the hub and the knowledge module switched on.
+	// The hub's space: every page without its body, each with its parent and position, parents before their children. Archived pages only with `include_archived`; the space's templates alone with `templates`. Needs READ on the hub. Where the Wiki is off at the hub, its notes alone as a flat list - no parent, no template, no language variant - and `templates` is refused `module.off`.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -123003,7 +123003,7 @@ type ClientWithResponsesInterface interface {
 
 	// CreatePageWithBodyWithResponse Write a new page
 	//
-	// Writes a page in the hub's space, at the top or under another page, at the end of its siblings, with a Markdown body whose `hubtask:` links are mentions, cards and live views. Started from one of the space's templates (`template_id`), it takes the template's body unless one is given, and with `with_subpages` the template's subpages beneath it; `subpages` writes a tree of pages beneath it at once. Needs WRITE_ITEMS on the hub.
+	// Writes a page in the hub's space, at the top or under another page, at the end of its siblings, with a Markdown body whose `hubtask:` links are mentions, cards and live views. Started from one of the space's templates (`template_id`), it takes the template's body unless one is given, and with `with_subpages` the template's subpages beneath it; `subpages` writes a tree of pages beneath it at once. Needs WRITE_ITEMS on the hub. A note is the base; its place in the tree (`parent_id`), the templates (`template`, `template_id`, `with_subpages`) and `subpages` are the Wiki's, refused `module.off` at their path where the Wiki is off at the hub.
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -123012,7 +123012,7 @@ type ClientWithResponsesInterface interface {
 
 	// CreatePageWithResponse Write a new page
 	//
-	// Writes a page in the hub's space, at the top or under another page, at the end of its siblings, with a Markdown body whose `hubtask:` links are mentions, cards and live views. Started from one of the space's templates (`template_id`), it takes the template's body unless one is given, and with `with_subpages` the template's subpages beneath it; `subpages` writes a tree of pages beneath it at once. Needs WRITE_ITEMS on the hub.
+	// Writes a page in the hub's space, at the top or under another page, at the end of its siblings, with a Markdown body whose `hubtask:` links are mentions, cards and live views. Started from one of the space's templates (`template_id`), it takes the template's body unless one is given, and with `with_subpages` the template's subpages beneath it; `subpages` writes a tree of pages beneath it at once. Needs WRITE_ITEMS on the hub. A note is the base; its place in the tree (`parent_id`), the templates (`template`, `template_id`, `with_subpages`) and `subpages` are the Wiki's, refused `module.off` at their path where the Wiki is off at the hub.
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -125810,7 +125810,7 @@ type ClientWithResponsesInterface interface {
 
 	// UpdatePageWithBodyWithResponse Change a page
 	//
-	// Writes the title, the whole Markdown body, the icon, the template mark or the content language, or archives or brings the page back. A write of the title or body is kept in the page's history: one person's writes within ten minutes are one version. Without `If-Match` the write lands on what stands, as live co-editing saves. Needs WRITE_ITEMS on the hub.
+	// Writes the title, the whole Markdown body, the icon, the template mark or the content language, or archives or brings the page back. A write of the title or body is kept in the page's history: one person's writes within ten minutes are one version. Without `If-Match` the write lands on what stands, as live co-editing saves. Needs WRITE_ITEMS on the hub. The template mark and the cover are the Wiki's, refused `module.off` at their path where the Wiki is off at the page's hub.
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -125819,7 +125819,7 @@ type ClientWithResponsesInterface interface {
 
 	// UpdatePageWithApplicationMergePatchPlusJSONBodyWithResponse Change a page
 	//
-	// Writes the title, the whole Markdown body, the icon, the template mark or the content language, or archives or brings the page back. A write of the title or body is kept in the page's history: one person's writes within ten minutes are one version. Without `If-Match` the write lands on what stands, as live co-editing saves. Needs WRITE_ITEMS on the hub.
+	// Writes the title, the whole Markdown body, the icon, the template mark or the content language, or archives or brings the page back. A write of the title or body is kept in the page's history: one person's writes within ten minutes are one version. Without `If-Match` the write lands on what stands, as live co-editing saves. Needs WRITE_ITEMS on the hub. The template mark and the cover are the Wiki's, refused `module.off` at their path where the Wiki is off at the page's hub.
 	//
 	// Takes a body of the `application/merge-patch+json` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -126134,7 +126134,7 @@ type ClientWithResponsesInterface interface {
 
 	// MovePageWithBodyWithResponse Move a page
 	//
-	// Places the page, with the pages under it, under another page of the same space or at its top, after a sibling or first. Under itself or one of its own is refused with `pages.parent_cycle`, another space with `pages.parent_other_space`, deeper than twelve levels with `pages.too_deep`. Needs WRITE_ITEMS on the hub.
+	// Places the page, with the pages under it, under another page of the same space or at its top, after a sibling or first. Under itself or one of its own is refused with `pages.parent_cycle`, another space with `pages.parent_other_space`, deeper than twelve levels with `pages.too_deep`. Needs WRITE_ITEMS on the hub. Reordering is the base; `parent_id`, the page tree, is the Wiki's, refused `module.off` at its path where the Wiki is off at the page's hub.
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -126143,7 +126143,7 @@ type ClientWithResponsesInterface interface {
 
 	// MovePageWithResponse Move a page
 	//
-	// Places the page, with the pages under it, under another page of the same space or at its top, after a sibling or first. Under itself or one of its own is refused with `pages.parent_cycle`, another space with `pages.parent_other_space`, deeper than twelve levels with `pages.too_deep`. Needs WRITE_ITEMS on the hub.
+	// Places the page, with the pages under it, under another page of the same space or at its top, after a sibling or first. Under itself or one of its own is refused with `pages.parent_cycle`, another space with `pages.parent_other_space`, deeper than twelve levels with `pages.too_deep`. Needs WRITE_ITEMS on the hub. Reordering is the base; `parent_id`, the page tree, is the Wiki's, refused `module.off` at its path where the Wiki is off at the page's hub.
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -185232,7 +185232,7 @@ func (c *ClientWithResponses) ListSpaceLabelsWithResponse(ctx context.Context, h
 
 // ListPagesWithResponse A hub's pages
 //
-// The hub's space: every page without its body, each with its parent and position, parents before their children. Archived pages only with `include_archived`; the space's templates alone with `templates`. Needs READ on the hub and the knowledge module switched on.
+// The hub's space: every page without its body, each with its parent and position, parents before their children. Archived pages only with `include_archived`; the space's templates alone with `templates`. Needs READ on the hub. Where the Wiki is off at the hub, its notes alone as a flat list - no parent, no template, no language variant - and `templates` is refused `module.off`.
 //
 // Returns a wrapper object for the known response body format(s).
 //
@@ -185247,7 +185247,7 @@ func (c *ClientWithResponses) ListPagesWithResponse(ctx context.Context, hubId o
 
 // CreatePageWithBodyWithResponse Write a new page
 //
-// Writes a page in the hub's space, at the top or under another page, at the end of its siblings, with a Markdown body whose `hubtask:` links are mentions, cards and live views. Started from one of the space's templates (`template_id`), it takes the template's body unless one is given, and with `with_subpages` the template's subpages beneath it; `subpages` writes a tree of pages beneath it at once. Needs WRITE_ITEMS on the hub.
+// Writes a page in the hub's space, at the top or under another page, at the end of its siblings, with a Markdown body whose `hubtask:` links are mentions, cards and live views. Started from one of the space's templates (`template_id`), it takes the template's body unless one is given, and with `with_subpages` the template's subpages beneath it; `subpages` writes a tree of pages beneath it at once. Needs WRITE_ITEMS on the hub. A note is the base; its place in the tree (`parent_id`), the templates (`template`, `template_id`, `with_subpages`) and `subpages` are the Wiki's, refused `module.off` at their path where the Wiki is off at the hub.
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
@@ -185262,7 +185262,7 @@ func (c *ClientWithResponses) CreatePageWithBodyWithResponse(ctx context.Context
 
 // CreatePageWithResponse Write a new page
 //
-// Writes a page in the hub's space, at the top or under another page, at the end of its siblings, with a Markdown body whose `hubtask:` links are mentions, cards and live views. Started from one of the space's templates (`template_id`), it takes the template's body unless one is given, and with `with_subpages` the template's subpages beneath it; `subpages` writes a tree of pages beneath it at once. Needs WRITE_ITEMS on the hub.
+// Writes a page in the hub's space, at the top or under another page, at the end of its siblings, with a Markdown body whose `hubtask:` links are mentions, cards and live views. Started from one of the space's templates (`template_id`), it takes the template's body unless one is given, and with `with_subpages` the template's subpages beneath it; `subpages` writes a tree of pages beneath it at once. Needs WRITE_ITEMS on the hub. A note is the base; its place in the tree (`parent_id`), the templates (`template`, `template_id`, `with_subpages`) and `subpages` are the Wiki's, refused `module.off` at their path where the Wiki is off at the hub.
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //
@@ -189854,7 +189854,7 @@ func (c *ClientWithResponses) ReadPageWithResponse(ctx context.Context, pageId P
 
 // UpdatePageWithBodyWithResponse Change a page
 //
-// Writes the title, the whole Markdown body, the icon, the template mark or the content language, or archives or brings the page back. A write of the title or body is kept in the page's history: one person's writes within ten minutes are one version. Without `If-Match` the write lands on what stands, as live co-editing saves. Needs WRITE_ITEMS on the hub.
+// Writes the title, the whole Markdown body, the icon, the template mark or the content language, or archives or brings the page back. A write of the title or body is kept in the page's history: one person's writes within ten minutes are one version. Without `If-Match` the write lands on what stands, as live co-editing saves. Needs WRITE_ITEMS on the hub. The template mark and the cover are the Wiki's, refused `module.off` at their path where the Wiki is off at the page's hub.
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
@@ -189869,7 +189869,7 @@ func (c *ClientWithResponses) UpdatePageWithBodyWithResponse(ctx context.Context
 
 // UpdatePageWithApplicationMergePatchPlusJSONBodyWithResponse Change a page
 //
-// Writes the title, the whole Markdown body, the icon, the template mark or the content language, or archives or brings the page back. A write of the title or body is kept in the page's history: one person's writes within ten minutes are one version. Without `If-Match` the write lands on what stands, as live co-editing saves. Needs WRITE_ITEMS on the hub.
+// Writes the title, the whole Markdown body, the icon, the template mark or the content language, or archives or brings the page back. A write of the title or body is kept in the page's history: one person's writes within ten minutes are one version. Without `If-Match` the write lands on what stands, as live co-editing saves. Needs WRITE_ITEMS on the hub. The template mark and the cover are the Wiki's, refused `module.off` at their path where the Wiki is off at the page's hub.
 //
 // Takes a body of the `application/merge-patch+json` content type, and returns a wrapper object for the known response body format(s).
 //
@@ -190394,7 +190394,7 @@ func (c *ClientWithResponses) SetPageLabelsWithResponse(ctx context.Context, pag
 
 // MovePageWithBodyWithResponse Move a page
 //
-// Places the page, with the pages under it, under another page of the same space or at its top, after a sibling or first. Under itself or one of its own is refused with `pages.parent_cycle`, another space with `pages.parent_other_space`, deeper than twelve levels with `pages.too_deep`. Needs WRITE_ITEMS on the hub.
+// Places the page, with the pages under it, under another page of the same space or at its top, after a sibling or first. Under itself or one of its own is refused with `pages.parent_cycle`, another space with `pages.parent_other_space`, deeper than twelve levels with `pages.too_deep`. Needs WRITE_ITEMS on the hub. Reordering is the base; `parent_id`, the page tree, is the Wiki's, refused `module.off` at its path where the Wiki is off at the page's hub.
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
@@ -190409,7 +190409,7 @@ func (c *ClientWithResponses) MovePageWithBodyWithResponse(ctx context.Context, 
 
 // MovePageWithResponse Move a page
 //
-// Places the page, with the pages under it, under another page of the same space or at its top, after a sibling or first. Under itself or one of its own is refused with `pages.parent_cycle`, another space with `pages.parent_other_space`, deeper than twelve levels with `pages.too_deep`. Needs WRITE_ITEMS on the hub.
+// Places the page, with the pages under it, under another page of the same space or at its top, after a sibling or first. Under itself or one of its own is refused with `pages.parent_cycle`, another space with `pages.parent_other_space`, deeper than twelve levels with `pages.too_deep`. Needs WRITE_ITEMS on the hub. Reordering is the base; `parent_id`, the page tree, is the Wiki's, refused `module.off` at its path where the Wiki is off at the page's hub.
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //

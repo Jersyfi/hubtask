@@ -99,7 +99,7 @@ func (h ReadCoverImagesPolicy) Descriptor() usecase.Descriptor {
 			}
 			return coverImagesOutput(r), nil
 		}),
-	})
+	}, wiki)
 }
 
 // SetCoverImagesPolicy chooses the image library offered for covers, or none, inside what the
@@ -164,7 +164,7 @@ func (h SetCoverImagesPolicy) Descriptor() usecase.Descriptor {
 			}
 			return coverImagesOutput(r), nil
 		}),
-	})
+	}, wiki)
 }
 
 // libraryFor answers whether a writer of the page may ask the image library: WRITE_ITEMS at the
@@ -239,7 +239,7 @@ func (h SearchCoverImages) Descriptor() usecase.Descriptor {
 			}
 			return usecase.Output{"offered": offered, "pictures": pictures}, nil
 		}),
-	})
+	}, wiki)
 }
 
 // FetchCoverImage fetches a library's picture for a page's cover, with who made it; the client
@@ -284,5 +284,5 @@ func (h FetchCoverImage) Descriptor() usecase.Descriptor {
 				"content_type":   image.ContentType, "credit": credit,
 			}, nil
 		}),
-	})
+	}, wiki)
 }

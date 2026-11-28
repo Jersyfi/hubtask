@@ -257,7 +257,7 @@ func (h PublishPage) Descriptor() usecase.Descriptor {
 			}
 			return PageOutput(page, true, h.Space.Clock.Now()), nil
 		}),
-	})
+	}, wiki)
 }
 
 // DiscardPageDraft throws a page's draft away, so the page stays as published. A page never
@@ -305,7 +305,7 @@ func (h DiscardPageDraft) Descriptor() usecase.Descriptor {
 			}
 			return nil, h.Execute(ctx, actor, id)
 		}),
-	})
+	}, wiki)
 }
 
 // SpaceDrafts is a space's switch with where it comes from and how many drafts wait.
@@ -378,7 +378,7 @@ func (h ReadSpaceDrafts) Descriptor() usecase.Descriptor {
 			}
 			return view.Output(), nil
 		}),
-	})
+	}, wiki)
 }
 
 // SetSpaceDrafts switches a hub's space between the live document and drafts with publishing,
@@ -468,5 +468,5 @@ func (h SetSpaceDrafts) Descriptor() usecase.Descriptor {
 			}
 			return view.Output(), nil
 		}),
-	})
+	}, wiki)
 }

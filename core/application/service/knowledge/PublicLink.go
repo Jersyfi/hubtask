@@ -127,7 +127,7 @@ func (h ReadPublicLinksPolicy) Descriptor() usecase.Descriptor {
 			}
 			return policyOutput(r), nil
 		}),
-	})
+	}, wiki)
 }
 
 // SetPublicLinksPolicy switches public links on or off for the workspace, inside what the
@@ -193,7 +193,7 @@ func (h SetPublicLinksPolicy) Descriptor() usecase.Descriptor {
 			}
 			return policyOutput(r), nil
 		}),
-	})
+	}, wiki)
 }
 
 // MintedLink is a public link with its token, answered once: only the hash is kept.
@@ -289,7 +289,7 @@ func (h CreatePagePublicLink) Descriptor() usecase.Descriptor {
 			out["token"] = minted.Token.Secret()
 			return out, nil
 		}),
-	})
+	}, wiki)
 }
 
 // LinkOutput is a link without its token (api/openapi.yaml, schema PagePublicLink).
@@ -348,7 +348,7 @@ func (h DeletePagePublicLink) Descriptor() usecase.Descriptor {
 			}
 			return nil, h.Execute(ctx, actor, id)
 		}),
-	})
+	}, wiki)
 }
 
 // PublicPage is a page as its public link shows it: the page alone, as it stands now, with the

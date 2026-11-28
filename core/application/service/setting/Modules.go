@@ -1152,8 +1152,12 @@ func (m Modules) at(
 	return module.SetOf(module.Resolve(layers...)), layers, nil
 }
 
-// optionAt refuses an option out of use at a place; found false is a place nobody could find.
+// optionAt refuses an option out of use at a place; found false is a place nobody could find. A
+// reference naming a product alone is refused where the product is off, as a module is.
 func optionAt(ref module.OptionRef, on module.Set, layers []domain.Layer, where GatePlace, found bool) error {
+	if ref.Option == "" && ref.Module != "" {
+		return on.Require(ref.Module)
+	}
 	option, known := module.LookupOption(ref)
 	if !known {
 		return module.OptionRefusal(ref, module.OptionOffCode)

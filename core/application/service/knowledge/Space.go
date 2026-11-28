@@ -421,9 +421,21 @@ func optionalBool(in usecase.Input, field string) *bool {
 	return &value
 }
 
-// descriptor fills what every page use case declares the same way.
-func descriptor(d usecase.Descriptor) usecase.Descriptor {
-	d.Module = module.Knowledge
+// base and wiki say whose a page use case is (specification "levels", application §3.3): notes
+// are the base, which no switch turns off; the page tree, templates, access and covers are the
+// Wiki's core.
+var (
+	base = module.OptionRef{}
+	wiki = module.OptionRef{Module: module.Knowledge}
+)
+
+// descriptor fills what every page use case declares the same way: its product, the Wiki's or
+// none, and an option of it where ref names one.
+func descriptor(d usecase.Descriptor, ref module.OptionRef) usecase.Descriptor {
+	d.Module = ref.Module
+	if ref.Option != "" {
+		d.Option = ref
+	}
 	if d.Activity.Exempt == "" && d.Activity.Verb == "" {
 		d.Activity = usecase.ActivityDeclaration{Exempt: pagesExempt}
 	}

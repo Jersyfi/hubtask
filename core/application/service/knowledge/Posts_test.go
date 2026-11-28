@@ -629,8 +629,9 @@ func TestTheHubsFollowersWithinTheAudienceAreTold(t *testing.T) {
 	}
 }
 
-// Every post use case is switched by the posts' module, not the pages': the module gate refuses
-// it with module.off where posts are off, through every door (UC-INS-21 check 5).
+// Every post use case is switched by the posts' module, while a note is switched by none: the
+// module gate refuses it with module.off where posts are off, through every door (UC-INS-21
+// check 5).
 func TestEveryPostUseCaseIsSwitchedByThePostsModule(t *testing.T) {
 	for _, d := range []usecase.Descriptor{
 		ListHubPosts{}.Descriptor(), ListUnreadPosts{}.Descriptor(), CreatePost{}.Descriptor(),
@@ -644,7 +645,7 @@ func TestEveryPostUseCaseIsSwitchedByThePostsModule(t *testing.T) {
 			t.Errorf("%s is switched by %q, want POSTS", d.Name, d.Module)
 		}
 	}
-	if d := (ReadPage{}).Descriptor(); d.Module != module.Knowledge {
-		t.Errorf("ReadPage is switched by %q, want KNOWLEDGE", d.Module)
+	if d := (ReadPage{}).Descriptor(); d.Module != "" {
+		t.Errorf("ReadPage is switched by %q, want none: notes are the base", d.Module)
 	}
 }

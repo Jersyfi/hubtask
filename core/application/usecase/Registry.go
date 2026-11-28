@@ -238,12 +238,15 @@ func check(d Descriptor) error {
 			return incomplete("input field " + field.Name)
 		}
 		seen[field.Name] = true
-		if !field.Option.IsZero() && !knownOption(field.Option) {
+		if !field.Option.IsZero() && !knownOption(field.Option) && !productOf(field.Option) {
 			return incomplete("option " + field.Option.String() + " of " + field.Name)
 		}
 	}
 	return nil
 }
+
+// productOf is a reference naming a product alone: a field that is the product's core.
+func productOf(ref module.OptionRef) bool { return ref.Option == "" && ref.Module.Valid() }
 
 func knownOption(ref module.OptionRef) bool {
 	_, known := module.LookupOption(ref)

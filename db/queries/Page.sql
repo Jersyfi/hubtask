@@ -54,6 +54,8 @@ WHERE page.tenant_id = current_tenant_id() AND page.hub_id = sqlc.arg('hub_id')
   AND deleted_at IS NULL
   AND (sqlc.arg('include_archived')::boolean OR archived_at IS NULL)
   AND (NOT sqlc.arg('templates_only')::boolean OR template)
+  -- Without the Wiki, a hub's notes alone: no template, no language variant.
+  AND (NOT sqlc.arg('flat')::boolean OR (NOT template AND language_source_id IS NULL))
   -- A post's page stands among the hub's posts, not in its tree.
   AND NOT EXISTS (SELECT 1 FROM post po WHERE po.tenant_id = page.tenant_id AND po.page_id = page.id)
 ORDER BY parent_id NULLS FIRST, order_key, id

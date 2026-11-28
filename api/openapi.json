@@ -35186,7 +35186,7 @@
         "x-hubtask-rest": "generated",
         "x-hubtask-cli": "page ls",
         "summary": "A hub's pages",
-        "description": "The hub's space: every page without its body, each with its parent and position, parents before their children. Archived pages only with `include_archived`; the space's templates alone with `templates`. Needs READ on the hub and the knowledge module switched on.\n",
+        "description": "The hub's space: every page without its body, each with its parent and position, parents before their children. Archived pages only with `include_archived`; the space's templates alone with `templates`. Needs READ on the hub. Where the Wiki is off at the hub, its notes alone as a flat list - no parent, no template, no language variant - and `templates` is refused `module.off`.\n",
         "parameters": [
           {
             "name": "include_archived",
@@ -35228,7 +35228,7 @@
         "x-hubtask-rest-location": "/pages/{id}",
         "x-hubtask-cli": "page create",
         "summary": "Write a new page",
-        "description": "Writes a page in the hub's space, at the top or under another page, at the end of its siblings, with a Markdown body whose `hubtask:` links are mentions, cards and live views. Started from one of the space's templates (`template_id`), it takes the template's body unless one is given, and with `with_subpages` the template's subpages beneath it; `subpages` writes a tree of pages beneath it at once. Needs WRITE_ITEMS on the hub.\n",
+        "description": "Writes a page in the hub's space, at the top or under another page, at the end of its siblings, with a Markdown body whose `hubtask:` links are mentions, cards and live views. Started from one of the space's templates (`template_id`), it takes the template's body unless one is given, and with `with_subpages` the template's subpages beneath it; `subpages` writes a tree of pages beneath it at once. Needs WRITE_ITEMS on the hub. A note is the base; its place in the tree (`parent_id`), the templates (`template`, `template_id`, `with_subpages`) and `subpages` are the Wiki's, refused `module.off` at their path where the Wiki is off at the hub.\n",
         "requestBody": {
           "required": true,
           "content": {
@@ -35764,7 +35764,7 @@
         "x-hubtask-rest": "generated",
         "x-hubtask-cli": "page set",
         "summary": "Change a page",
-        "description": "Writes the title, the whole Markdown body, the icon, the template mark or the content language, or archives or brings the page back. A write of the title or body is kept in the page's history: one person's writes within ten minutes are one version. Without `If-Match` the write lands on what stands, as live co-editing saves. Needs WRITE_ITEMS on the hub.\n",
+        "description": "Writes the title, the whole Markdown body, the icon, the template mark or the content language, or archives or brings the page back. A write of the title or body is kept in the page's history: one person's writes within ten minutes are one version. Without `If-Match` the write lands on what stands, as live co-editing saves. Needs WRITE_ITEMS on the hub. The template mark and the cover are the Wiki's, refused `module.off` at their path where the Wiki is off at the page's hub.\n",
         "parameters": [
           {
             "$ref": "#/components/parameters/IfMatch"
@@ -35836,7 +35836,7 @@
         "x-hubtask-rest": "generated",
         "x-hubtask-cli": "page move",
         "summary": "Move a page",
-        "description": "Places the page, with the pages under it, under another page of the same space or at its top, after a sibling or first. Under itself or one of its own is refused with `pages.parent_cycle`, another space with `pages.parent_other_space`, deeper than twelve levels with `pages.too_deep`. Needs WRITE_ITEMS on the hub.\n",
+        "description": "Places the page, with the pages under it, under another page of the same space or at its top, after a sibling or first. Under itself or one of its own is refused with `pages.parent_cycle`, another space with `pages.parent_other_space`, deeper than twelve levels with `pages.too_deep`. Needs WRITE_ITEMS on the hub. Reordering is the base; `parent_id`, the page tree, is the Wiki's, refused `module.off` at its path where the Wiki is off at the page's hub.\n",
         "parameters": [
           {
             "$ref": "#/components/parameters/IfMatch"

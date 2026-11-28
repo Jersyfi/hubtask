@@ -2292,7 +2292,7 @@ func run() error {
 		},
 		Aggregates: items, Collections: containers, Reader: authorizer,
 		Shared: postgres.NewMembershipRepository(), Workflows: workflows, Time: timeservice.TimeReach{Keeper: keeper, Modules: modules},
-		Pages: knowledgeservice.PageReach{Space: pageSpace, Modules: modules},
+		Pages: knowledgeservice.PageReach{Space: pageSpace},
 	}
 	moduleGate := settingservice.ModuleGate{Modules: modules, Items: items, Objects: moduleObjects(items)}
 	steward := goalservice.Steward{
@@ -3775,7 +3775,7 @@ func run() error {
 			},
 			Aggregates: items, Collections: containers, Reader: authorizer,
 			Shared: postgres.NewMembershipRepository(), Workflows: workflows, Time: timeservice.TimeReach{Keeper: keeper, Modules: modules},
-			Pages: knowledgeservice.PageReach{Space: pageSpace, Modules: modules},
+			Pages: knowledgeservice.PageReach{Space: pageSpace},
 		}.Descriptor(),
 		work.AggregateView{
 			Views: savedViews, Containers: containers, Permits: authorizer, UnitOfWork: unitOfWork,
@@ -3789,7 +3789,7 @@ func run() error {
 				},
 				Aggregates: items, Collections: containers, Reader: authorizer,
 				Shared: postgres.NewMembershipRepository(), Workflows: workflows, Time: timeservice.TimeReach{Keeper: keeper, Modules: modules},
-				Pages: knowledgeservice.PageReach{Space: pageSpace, Modules: modules},
+				Pages: knowledgeservice.PageReach{Space: pageSpace},
 			},
 		}.Descriptor(),
 		// The authorisation service under three names, because a search asks the question in three

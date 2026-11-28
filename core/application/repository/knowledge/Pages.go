@@ -117,8 +117,9 @@ type Pages interface {
 	FindForUpdate(ctx context.Context, id shared.ID) (knowledge.Page, error)
 	// Update writes the page if it still stands at the version expected; ErrVersionConflict if not.
 	Update(ctx context.Context, page knowledge.Page, expected int) error
-	// List answers a space's tree without bodies, at most limit.
-	List(ctx context.Context, hubID shared.ID, includeArchived, templatesOnly bool, limit int) ([]knowledge.Page, error)
+	// List answers a space's tree without bodies, at most limit; flat leaves out its templates and
+	// language variants, the Wiki's (specification "levels", application §3.3).
+	List(ctx context.Context, hubID shared.ID, includeArchived, templatesOnly, flat bool, limit int) ([]knowledge.Page, error)
 	// Trashed answers a space's trashed pages, newest first.
 	Trashed(ctx context.Context, hubID shared.ID, limit int) ([]knowledge.Page, error)
 	// Count answers how many pages a space holds, trashed ones included.
