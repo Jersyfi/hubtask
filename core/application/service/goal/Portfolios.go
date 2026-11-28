@@ -12,6 +12,7 @@ import (
 	"github.com/Jersyfi/hubtask/core/application/usecase"
 	domain "github.com/Jersyfi/hubtask/core/domain/model/goal"
 	"github.com/Jersyfi/hubtask/core/domain/model/identity"
+	"github.com/Jersyfi/hubtask/core/domain/model/module"
 	"github.com/Jersyfi/hubtask/core/domain/model/shared"
 	"github.com/Jersyfi/hubtask/core/domain/service"
 	"github.com/Jersyfi/hubtask/core/port/audit"
@@ -257,6 +258,7 @@ type ListPortfolios struct{ Steward Steward }
 func (h ListPortfolios) Descriptor() usecase.Descriptor {
 	return descriptor(usecase.Descriptor{
 		Name:              ListPortfoliosName,
+		Option:            module.Portfolios,
 		JudgedAtWorkspace: "the workspace's portfolios, across hubs.", Permission: service.PermissionRead, ReadOnly: true,
 		Summary: "The workspace's portfolios by name, nested by parent_id, each with its projects the caller " +
 			"may read, their dates and health. Needs READ at the workspace.",
@@ -299,6 +301,7 @@ type ReadPortfolio struct{ Steward Steward }
 func (h ReadPortfolio) Descriptor() usecase.Descriptor {
 	return descriptor(usecase.Descriptor{
 		Name:              ReadPortfolioName,
+		Option:            module.Portfolios,
 		JudgedAtWorkspace: "names a portfolio, which the gate does not locate: judged at the workspace.", Permission: service.PermissionRead, ReadOnly: true,
 		Summary: "One portfolio as a table: each project the caller may read with its dates, health, how many " +
 			"entries it holds and how many are completed, as the caller's own query counts them; the " +
@@ -441,6 +444,7 @@ type CreatePortfolio struct{ Steward Steward }
 func (h CreatePortfolio) Descriptor() usecase.Descriptor {
 	return descriptor(usecase.Descriptor{
 		Name:              CreatePortfolioName,
+		Option:            module.Portfolios,
 		JudgedAtWorkspace: "a portfolio is made for the workspace and names no hub.", Permission: service.PermissionWriteItems,
 		Summary: "Creates a portfolio of hubs and collections the caller may read, with dates and health per " +
 			"project and an optional parent portfolio. Needs WRITE_ITEMS at the workspace.",
@@ -495,6 +499,7 @@ func (h UpdatePortfolio) Descriptor() usecase.Descriptor {
 	}, portfolioInput...)
 	return descriptor(usecase.Descriptor{
 		Name:              UpdatePortfolioName,
+		Option:            module.Portfolios,
 		JudgedAtWorkspace: "names a portfolio, which the gate does not locate: judged at the workspace.", Permission: service.PermissionWriteItems,
 		Summary: "Replaces a portfolio's name, description, owner, parent, health and projects, held to the " +
 			"version read; a project the caller may not read is kept as it was. Needs WRITE_ITEMS at the workspace.",
@@ -582,6 +587,7 @@ type DeletePortfolio struct{ Steward Steward }
 func (h DeletePortfolio) Descriptor() usecase.Descriptor {
 	return descriptor(usecase.Descriptor{
 		Name:              DeletePortfolioName,
+		Option:            module.Portfolios,
 		JudgedAtWorkspace: "names a portfolio, which the gate does not locate: judged at the workspace.", Permission: service.PermissionWriteItems, Destructive: true,
 		Summary: "Deletes a portfolio and its status updates, held to the version read; the portfolios in it " +
 			"move up to its parent, and its hubs and collections stay. Needs WRITE_ITEMS at the workspace.",
@@ -653,6 +659,7 @@ type ReportPortfolioStatus struct{ Steward Steward }
 func (h ReportPortfolioStatus) Descriptor() usecase.Descriptor {
 	return descriptor(usecase.Descriptor{
 		Name:              ReportPortfolioStatusName,
+		Option:            module.Portfolios,
 		JudgedAtWorkspace: "names a portfolio, which the gate does not locate: judged at the workspace.", Permission: service.PermissionWriteItems,
 		Summary: "Writes a portfolio's status update - ON_TRACK, AT_RISK or OFF_TRACK and a summary of at most " +
 			"10000 characters -, which becomes the portfolio's health. Kept as history. Needs WRITE_ITEMS at the workspace.",
@@ -709,6 +716,7 @@ type ListPortfolioUpdates struct{ Steward Steward }
 func (h ListPortfolioUpdates) Descriptor() usecase.Descriptor {
 	return descriptor(usecase.Descriptor{
 		Name:              ListPortfolioUpdatesName,
+		Option:            module.Portfolios,
 		JudgedAtWorkspace: "names a portfolio, which the gate does not locate: judged at the workspace.", Permission: service.PermissionRead, ReadOnly: true,
 		Summary:     "A portfolio's status updates, the latest first, at most 200. Needs READ at the workspace.",
 		SideEffects: "None. Reads only.", TokenScope: itemsRead,

@@ -2488,6 +2488,42 @@
       ]
     },
     {
+      "key": "module.goals.portfolios",
+      "kind": "CHOICE",
+      "levels": [
+        "INSTANCE",
+        "PLAN",
+        "WORKSPACE",
+        "HUB"
+      ],
+      "lockable": true,
+      "may": "TIGHTEN",
+      "options": [
+        "ON",
+        "AVAILABLE",
+        "OFF"
+      ],
+      "restrictable": false,
+      "writers": [
+        {
+          "level": "INSTANCE",
+          "permission": "admin:instance"
+        },
+        {
+          "level": "PLAN",
+          "permission": "admin:instance"
+        },
+        {
+          "level": "WORKSPACE",
+          "permission": "STRUCTURE"
+        },
+        {
+          "level": "HUB",
+          "permission": "STRUCTURE"
+        }
+      ]
+    },
+    {
       "key": "config.agent_apply",
       "kind": "CHOICE",
       "levels": [

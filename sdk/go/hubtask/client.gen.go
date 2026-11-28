@@ -43958,14 +43958,14 @@ type ClientInterface interface {
 
 	// ListPortfolios The portfolios
 	//
-	// By name, nested by `parent_id`, each with the projects the caller may read. Needs READ at the workspace.
+	// By name, nested by `parent_id`, each with the projects the caller may read. Needs READ at the workspace. Needs Goals' option *Portfolios and roadmap* allowed at the workspace (`module.option_off`).
 	//
 	// Corresponds with GET /portfolios (the `ListPortfolios` operationId).
 	ListPortfolios(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// CreatePortfolioWithBody Create a portfolio
 	//
-	// Of hubs and collections the caller may read, with dates and health per project. Needs WRITE_ITEMS at the workspace.
+	// Of hubs and collections the caller may read, with dates and health per project. Needs WRITE_ITEMS at the workspace. Needs Goals' option *Portfolios and roadmap* allowed at the workspace (`module.option_off`).
 	//
 	// Takes any type of body and a specified content type.
 	//
@@ -43974,7 +43974,7 @@ type ClientInterface interface {
 
 	// CreatePortfolio Create a portfolio
 	//
-	// Of hubs and collections the caller may read, with dates and health per project. Needs WRITE_ITEMS at the workspace.
+	// Of hubs and collections the caller may read, with dates and health per project. Needs WRITE_ITEMS at the workspace. Needs Goals' option *Portfolios and roadmap* allowed at the workspace (`module.option_off`).
 	//
 	// Takes a body of the `application/json` content type.
 	//
@@ -43983,21 +43983,21 @@ type ClientInterface interface {
 
 	// DeletePortfolio Delete a portfolio
 	//
-	// With its status updates; its portfolios move up to its parent and its hubs and collections stay. Needs WRITE_ITEMS at the workspace.
+	// With its status updates; its portfolios move up to its parent and its hubs and collections stay. Needs WRITE_ITEMS at the workspace. Needs Goals' option *Portfolios and roadmap* allowed at the workspace (`module.option_off`).
 	//
 	// Corresponds with DELETE /portfolios/{portfolioId} (the `DeletePortfolio` operationId).
 	DeletePortfolio(ctx context.Context, portfolioId PortfolioId, params *DeletePortfolioParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// ReadPortfolio A portfolio as a table
 	//
-	// Each project the caller may read with its dates, health, how many entries it holds and how many are completed - as the caller's own POST /items:aggregate counts them -, the portfolio's progress over them, and its latest status update. For a caller who manages costs at a project, its budget and burn and the portfolio's roll-up of them.
+	// Each project the caller may read with its dates, health, how many entries it holds and how many are completed - as the caller's own POST /items:aggregate counts them -, the portfolio's progress over them, and its latest status update. For a caller who manages costs at a project, its budget and burn and the portfolio's roll-up of them. Needs Goals' option *Portfolios and roadmap* allowed at the workspace (`module.option_off`).
 	//
 	// Corresponds with GET /portfolios/{portfolioId} (the `ReadPortfolio` operationId).
 	ReadPortfolio(ctx context.Context, portfolioId PortfolioId, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// UpdatePortfolioWithBody Replace a portfolio
 	//
-	// Its fields and projects, held to the version read; a project the caller may not read is kept. Needs WRITE_ITEMS at the workspace.
+	// Its fields and projects, held to the version read; a project the caller may not read is kept. Needs WRITE_ITEMS at the workspace. Needs Goals' option *Portfolios and roadmap* allowed at the workspace (`module.option_off`).
 	//
 	// Takes any type of body and a specified content type.
 	//
@@ -44006,7 +44006,7 @@ type ClientInterface interface {
 
 	// UpdatePortfolio Replace a portfolio
 	//
-	// Its fields and projects, held to the version read; a project the caller may not read is kept. Needs WRITE_ITEMS at the workspace.
+	// Its fields and projects, held to the version read; a project the caller may not read is kept. Needs WRITE_ITEMS at the workspace. Needs Goals' option *Portfolios and roadmap* allowed at the workspace (`module.option_off`).
 	//
 	// Takes a body of the `application/json` content type.
 	//
@@ -44036,21 +44036,21 @@ type ClientInterface interface {
 
 	// ReadPortfolioRoadmap A portfolio as a roadmap across teams
 	//
-	// A lane per hub, each project the caller may read in it with the dates the portfolio plans it for and its health, and a bar per top-level entry - or, with `level`, per entry on that level whatever its parent - with its start and finish as the project's plan schedules them (GET /plans/{planId}/schedule), marked milestone, done and critical. A hub the caller may not read is a lane without a name. Needs READ at the workspace.
+	// A lane per hub, each project the caller may read in it with the dates the portfolio plans it for and its health, and a bar per top-level entry - or, with `level`, per entry on that level whatever its parent - with its start and finish as the project's plan schedules them (GET /plans/{planId}/schedule), marked milestone, done and critical. A hub the caller may not read is a lane without a name. Needs READ at the workspace. Needs Goals' option *Portfolios and roadmap* allowed at the workspace (`module.option_off`).
 	//
 	// Corresponds with GET /portfolios/{portfolioId}/roadmap (the `ReadPortfolioRoadmap` operationId).
 	ReadPortfolioRoadmap(ctx context.Context, portfolioId PortfolioId, params *ReadPortfolioRoadmapParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// ListPortfolioUpdates A portfolio's status updates
 	//
-	// The latest first, at most 200.
+	// The latest first, at most 200. Needs Goals' option *Portfolios and roadmap* allowed at the workspace (`module.option_off`).
 	//
 	// Corresponds with GET /portfolios/{portfolioId}/updates (the `ListPortfolioUpdates` operationId).
 	ListPortfolioUpdates(ctx context.Context, portfolioId PortfolioId, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// ReportPortfolioStatusWithBody Write a status update
 	//
-	// Its health and a summary; the health becomes the portfolio's. Kept as history. Needs WRITE_ITEMS at the workspace.
+	// Its health and a summary; the health becomes the portfolio's. Kept as history. Needs WRITE_ITEMS at the workspace. Needs Goals' option *Portfolios and roadmap* allowed at the workspace (`module.option_off`).
 	//
 	// Takes any type of body and a specified content type.
 	//
@@ -44059,7 +44059,7 @@ type ClientInterface interface {
 
 	// ReportPortfolioStatus Write a status update
 	//
-	// Its health and a summary; the health becomes the portfolio's. Kept as history. Needs WRITE_ITEMS at the workspace.
+	// Its health and a summary; the health becomes the portfolio's. Kept as history. Needs WRITE_ITEMS at the workspace. Needs Goals' option *Portfolios and roadmap* allowed at the workspace (`module.option_off`).
 	//
 	// Takes a body of the `application/json` content type.
 	//
@@ -66309,7 +66309,7 @@ func (c *Client) ListPortalKnowledge(ctx context.Context, params *ListPortalKnow
 
 // ListPortfolios The portfolios
 //
-// By name, nested by `parent_id`, each with the projects the caller may read. Needs READ at the workspace.
+// By name, nested by `parent_id`, each with the projects the caller may read. Needs READ at the workspace. Needs Goals' option *Portfolios and roadmap* allowed at the workspace (`module.option_off`).
 //
 // Corresponds with GET /portfolios (the `ListPortfolios` operationId).
 func (c *Client) ListPortfolios(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -66326,7 +66326,7 @@ func (c *Client) ListPortfolios(ctx context.Context, reqEditors ...RequestEditor
 
 // CreatePortfolioWithBody Create a portfolio
 //
-// Of hubs and collections the caller may read, with dates and health per project. Needs WRITE_ITEMS at the workspace.
+// Of hubs and collections the caller may read, with dates and health per project. Needs WRITE_ITEMS at the workspace. Needs Goals' option *Portfolios and roadmap* allowed at the workspace (`module.option_off`).
 //
 // Takes any type of body and a specified content type.
 //
@@ -66345,7 +66345,7 @@ func (c *Client) CreatePortfolioWithBody(ctx context.Context, contentType string
 
 // CreatePortfolio Create a portfolio
 //
-// Of hubs and collections the caller may read, with dates and health per project. Needs WRITE_ITEMS at the workspace.
+// Of hubs and collections the caller may read, with dates and health per project. Needs WRITE_ITEMS at the workspace. Needs Goals' option *Portfolios and roadmap* allowed at the workspace (`module.option_off`).
 //
 // Takes a body of the `application/json` content type.
 //
@@ -66364,7 +66364,7 @@ func (c *Client) CreatePortfolio(ctx context.Context, body CreatePortfolioJSONRe
 
 // DeletePortfolio Delete a portfolio
 //
-// With its status updates; its portfolios move up to its parent and its hubs and collections stay. Needs WRITE_ITEMS at the workspace.
+// With its status updates; its portfolios move up to its parent and its hubs and collections stay. Needs WRITE_ITEMS at the workspace. Needs Goals' option *Portfolios and roadmap* allowed at the workspace (`module.option_off`).
 //
 // Corresponds with DELETE /portfolios/{portfolioId} (the `DeletePortfolio` operationId).
 func (c *Client) DeletePortfolio(ctx context.Context, portfolioId PortfolioId, params *DeletePortfolioParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -66381,7 +66381,7 @@ func (c *Client) DeletePortfolio(ctx context.Context, portfolioId PortfolioId, p
 
 // ReadPortfolio A portfolio as a table
 //
-// Each project the caller may read with its dates, health, how many entries it holds and how many are completed - as the caller's own POST /items:aggregate counts them -, the portfolio's progress over them, and its latest status update. For a caller who manages costs at a project, its budget and burn and the portfolio's roll-up of them.
+// Each project the caller may read with its dates, health, how many entries it holds and how many are completed - as the caller's own POST /items:aggregate counts them -, the portfolio's progress over them, and its latest status update. For a caller who manages costs at a project, its budget and burn and the portfolio's roll-up of them. Needs Goals' option *Portfolios and roadmap* allowed at the workspace (`module.option_off`).
 //
 // Corresponds with GET /portfolios/{portfolioId} (the `ReadPortfolio` operationId).
 func (c *Client) ReadPortfolio(ctx context.Context, portfolioId PortfolioId, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -66398,7 +66398,7 @@ func (c *Client) ReadPortfolio(ctx context.Context, portfolioId PortfolioId, req
 
 // UpdatePortfolioWithBody Replace a portfolio
 //
-// Its fields and projects, held to the version read; a project the caller may not read is kept. Needs WRITE_ITEMS at the workspace.
+// Its fields and projects, held to the version read; a project the caller may not read is kept. Needs WRITE_ITEMS at the workspace. Needs Goals' option *Portfolios and roadmap* allowed at the workspace (`module.option_off`).
 //
 // Takes any type of body and a specified content type.
 //
@@ -66417,7 +66417,7 @@ func (c *Client) UpdatePortfolioWithBody(ctx context.Context, portfolioId Portfo
 
 // UpdatePortfolio Replace a portfolio
 //
-// Its fields and projects, held to the version read; a project the caller may not read is kept. Needs WRITE_ITEMS at the workspace.
+// Its fields and projects, held to the version read; a project the caller may not read is kept. Needs WRITE_ITEMS at the workspace. Needs Goals' option *Portfolios and roadmap* allowed at the workspace (`module.option_off`).
 //
 // Takes a body of the `application/json` content type.
 //
@@ -66487,7 +66487,7 @@ func (c *Client) CreatePortfolioPublicLink(ctx context.Context, portfolioId Port
 
 // ReadPortfolioRoadmap A portfolio as a roadmap across teams
 //
-// A lane per hub, each project the caller may read in it with the dates the portfolio plans it for and its health, and a bar per top-level entry - or, with `level`, per entry on that level whatever its parent - with its start and finish as the project's plan schedules them (GET /plans/{planId}/schedule), marked milestone, done and critical. A hub the caller may not read is a lane without a name. Needs READ at the workspace.
+// A lane per hub, each project the caller may read in it with the dates the portfolio plans it for and its health, and a bar per top-level entry - or, with `level`, per entry on that level whatever its parent - with its start and finish as the project's plan schedules them (GET /plans/{planId}/schedule), marked milestone, done and critical. A hub the caller may not read is a lane without a name. Needs READ at the workspace. Needs Goals' option *Portfolios and roadmap* allowed at the workspace (`module.option_off`).
 //
 // Corresponds with GET /portfolios/{portfolioId}/roadmap (the `ReadPortfolioRoadmap` operationId).
 func (c *Client) ReadPortfolioRoadmap(ctx context.Context, portfolioId PortfolioId, params *ReadPortfolioRoadmapParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -66504,7 +66504,7 @@ func (c *Client) ReadPortfolioRoadmap(ctx context.Context, portfolioId Portfolio
 
 // ListPortfolioUpdates A portfolio's status updates
 //
-// The latest first, at most 200.
+// The latest first, at most 200. Needs Goals' option *Portfolios and roadmap* allowed at the workspace (`module.option_off`).
 //
 // Corresponds with GET /portfolios/{portfolioId}/updates (the `ListPortfolioUpdates` operationId).
 func (c *Client) ListPortfolioUpdates(ctx context.Context, portfolioId PortfolioId, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -66521,7 +66521,7 @@ func (c *Client) ListPortfolioUpdates(ctx context.Context, portfolioId Portfolio
 
 // ReportPortfolioStatusWithBody Write a status update
 //
-// Its health and a summary; the health becomes the portfolio's. Kept as history. Needs WRITE_ITEMS at the workspace.
+// Its health and a summary; the health becomes the portfolio's. Kept as history. Needs WRITE_ITEMS at the workspace. Needs Goals' option *Portfolios and roadmap* allowed at the workspace (`module.option_off`).
 //
 // Takes any type of body and a specified content type.
 //
@@ -66540,7 +66540,7 @@ func (c *Client) ReportPortfolioStatusWithBody(ctx context.Context, portfolioId 
 
 // ReportPortfolioStatus Write a status update
 //
-// Its health and a summary; the health becomes the portfolio's. Kept as history. Needs WRITE_ITEMS at the workspace.
+// Its health and a summary; the health becomes the portfolio's. Kept as history. Needs WRITE_ITEMS at the workspace. Needs Goals' option *Portfolios and roadmap* allowed at the workspace (`module.option_off`).
 //
 // Takes a body of the `application/json` content type.
 //
@@ -126537,7 +126537,7 @@ type ClientWithResponsesInterface interface {
 
 	// ListPortfoliosWithResponse The portfolios
 	//
-	// By name, nested by `parent_id`, each with the projects the caller may read. Needs READ at the workspace.
+	// By name, nested by `parent_id`, each with the projects the caller may read. Needs READ at the workspace. Needs Goals' option *Portfolios and roadmap* allowed at the workspace (`module.option_off`).
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -126546,7 +126546,7 @@ type ClientWithResponsesInterface interface {
 
 	// CreatePortfolioWithBodyWithResponse Create a portfolio
 	//
-	// Of hubs and collections the caller may read, with dates and health per project. Needs WRITE_ITEMS at the workspace.
+	// Of hubs and collections the caller may read, with dates and health per project. Needs WRITE_ITEMS at the workspace. Needs Goals' option *Portfolios and roadmap* allowed at the workspace (`module.option_off`).
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -126555,7 +126555,7 @@ type ClientWithResponsesInterface interface {
 
 	// CreatePortfolioWithResponse Create a portfolio
 	//
-	// Of hubs and collections the caller may read, with dates and health per project. Needs WRITE_ITEMS at the workspace.
+	// Of hubs and collections the caller may read, with dates and health per project. Needs WRITE_ITEMS at the workspace. Needs Goals' option *Portfolios and roadmap* allowed at the workspace (`module.option_off`).
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -126564,7 +126564,7 @@ type ClientWithResponsesInterface interface {
 
 	// DeletePortfolioWithResponse Delete a portfolio
 	//
-	// With its status updates; its portfolios move up to its parent and its hubs and collections stay. Needs WRITE_ITEMS at the workspace.
+	// With its status updates; its portfolios move up to its parent and its hubs and collections stay. Needs WRITE_ITEMS at the workspace. Needs Goals' option *Portfolios and roadmap* allowed at the workspace (`module.option_off`).
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -126573,7 +126573,7 @@ type ClientWithResponsesInterface interface {
 
 	// ReadPortfolioWithResponse A portfolio as a table
 	//
-	// Each project the caller may read with its dates, health, how many entries it holds and how many are completed - as the caller's own POST /items:aggregate counts them -, the portfolio's progress over them, and its latest status update. For a caller who manages costs at a project, its budget and burn and the portfolio's roll-up of them.
+	// Each project the caller may read with its dates, health, how many entries it holds and how many are completed - as the caller's own POST /items:aggregate counts them -, the portfolio's progress over them, and its latest status update. For a caller who manages costs at a project, its budget and burn and the portfolio's roll-up of them. Needs Goals' option *Portfolios and roadmap* allowed at the workspace (`module.option_off`).
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -126582,7 +126582,7 @@ type ClientWithResponsesInterface interface {
 
 	// UpdatePortfolioWithBodyWithResponse Replace a portfolio
 	//
-	// Its fields and projects, held to the version read; a project the caller may not read is kept. Needs WRITE_ITEMS at the workspace.
+	// Its fields and projects, held to the version read; a project the caller may not read is kept. Needs WRITE_ITEMS at the workspace. Needs Goals' option *Portfolios and roadmap* allowed at the workspace (`module.option_off`).
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -126591,7 +126591,7 @@ type ClientWithResponsesInterface interface {
 
 	// UpdatePortfolioWithResponse Replace a portfolio
 	//
-	// Its fields and projects, held to the version read; a project the caller may not read is kept. Needs WRITE_ITEMS at the workspace.
+	// Its fields and projects, held to the version read; a project the caller may not read is kept. Needs WRITE_ITEMS at the workspace. Needs Goals' option *Portfolios and roadmap* allowed at the workspace (`module.option_off`).
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -126627,7 +126627,7 @@ type ClientWithResponsesInterface interface {
 
 	// ReadPortfolioRoadmapWithResponse A portfolio as a roadmap across teams
 	//
-	// A lane per hub, each project the caller may read in it with the dates the portfolio plans it for and its health, and a bar per top-level entry - or, with `level`, per entry on that level whatever its parent - with its start and finish as the project's plan schedules them (GET /plans/{planId}/schedule), marked milestone, done and critical. A hub the caller may not read is a lane without a name. Needs READ at the workspace.
+	// A lane per hub, each project the caller may read in it with the dates the portfolio plans it for and its health, and a bar per top-level entry - or, with `level`, per entry on that level whatever its parent - with its start and finish as the project's plan schedules them (GET /plans/{planId}/schedule), marked milestone, done and critical. A hub the caller may not read is a lane without a name. Needs READ at the workspace. Needs Goals' option *Portfolios and roadmap* allowed at the workspace (`module.option_off`).
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -126636,7 +126636,7 @@ type ClientWithResponsesInterface interface {
 
 	// ListPortfolioUpdatesWithResponse A portfolio's status updates
 	//
-	// The latest first, at most 200.
+	// The latest first, at most 200. Needs Goals' option *Portfolios and roadmap* allowed at the workspace (`module.option_off`).
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -126645,7 +126645,7 @@ type ClientWithResponsesInterface interface {
 
 	// ReportPortfolioStatusWithBodyWithResponse Write a status update
 	//
-	// Its health and a summary; the health becomes the portfolio's. Kept as history. Needs WRITE_ITEMS at the workspace.
+	// Its health and a summary; the health becomes the portfolio's. Kept as history. Needs WRITE_ITEMS at the workspace. Needs Goals' option *Portfolios and roadmap* allowed at the workspace (`module.option_off`).
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -126654,7 +126654,7 @@ type ClientWithResponsesInterface interface {
 
 	// ReportPortfolioStatusWithResponse Write a status update
 	//
-	// Its health and a summary; the health becomes the portfolio's. Kept as history. Needs WRITE_ITEMS at the workspace.
+	// Its health and a summary; the health becomes the portfolio's. Kept as history. Needs WRITE_ITEMS at the workspace. Needs Goals' option *Portfolios and roadmap* allowed at the workspace (`module.option_off`).
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -191067,7 +191067,7 @@ func (c *ClientWithResponses) ListPortalKnowledgeWithResponse(ctx context.Contex
 
 // ListPortfoliosWithResponse The portfolios
 //
-// By name, nested by `parent_id`, each with the projects the caller may read. Needs READ at the workspace.
+// By name, nested by `parent_id`, each with the projects the caller may read. Needs READ at the workspace. Needs Goals' option *Portfolios and roadmap* allowed at the workspace (`module.option_off`).
 //
 // Returns a wrapper object for the known response body format(s).
 //
@@ -191082,7 +191082,7 @@ func (c *ClientWithResponses) ListPortfoliosWithResponse(ctx context.Context, re
 
 // CreatePortfolioWithBodyWithResponse Create a portfolio
 //
-// Of hubs and collections the caller may read, with dates and health per project. Needs WRITE_ITEMS at the workspace.
+// Of hubs and collections the caller may read, with dates and health per project. Needs WRITE_ITEMS at the workspace. Needs Goals' option *Portfolios and roadmap* allowed at the workspace (`module.option_off`).
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
@@ -191097,7 +191097,7 @@ func (c *ClientWithResponses) CreatePortfolioWithBodyWithResponse(ctx context.Co
 
 // CreatePortfolioWithResponse Create a portfolio
 //
-// Of hubs and collections the caller may read, with dates and health per project. Needs WRITE_ITEMS at the workspace.
+// Of hubs and collections the caller may read, with dates and health per project. Needs WRITE_ITEMS at the workspace. Needs Goals' option *Portfolios and roadmap* allowed at the workspace (`module.option_off`).
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //
@@ -191112,7 +191112,7 @@ func (c *ClientWithResponses) CreatePortfolioWithResponse(ctx context.Context, b
 
 // DeletePortfolioWithResponse Delete a portfolio
 //
-// With its status updates; its portfolios move up to its parent and its hubs and collections stay. Needs WRITE_ITEMS at the workspace.
+// With its status updates; its portfolios move up to its parent and its hubs and collections stay. Needs WRITE_ITEMS at the workspace. Needs Goals' option *Portfolios and roadmap* allowed at the workspace (`module.option_off`).
 //
 // Returns a wrapper object for the known response body format(s).
 //
@@ -191127,7 +191127,7 @@ func (c *ClientWithResponses) DeletePortfolioWithResponse(ctx context.Context, p
 
 // ReadPortfolioWithResponse A portfolio as a table
 //
-// Each project the caller may read with its dates, health, how many entries it holds and how many are completed - as the caller's own POST /items:aggregate counts them -, the portfolio's progress over them, and its latest status update. For a caller who manages costs at a project, its budget and burn and the portfolio's roll-up of them.
+// Each project the caller may read with its dates, health, how many entries it holds and how many are completed - as the caller's own POST /items:aggregate counts them -, the portfolio's progress over them, and its latest status update. For a caller who manages costs at a project, its budget and burn and the portfolio's roll-up of them. Needs Goals' option *Portfolios and roadmap* allowed at the workspace (`module.option_off`).
 //
 // Returns a wrapper object for the known response body format(s).
 //
@@ -191142,7 +191142,7 @@ func (c *ClientWithResponses) ReadPortfolioWithResponse(ctx context.Context, por
 
 // UpdatePortfolioWithBodyWithResponse Replace a portfolio
 //
-// Its fields and projects, held to the version read; a project the caller may not read is kept. Needs WRITE_ITEMS at the workspace.
+// Its fields and projects, held to the version read; a project the caller may not read is kept. Needs WRITE_ITEMS at the workspace. Needs Goals' option *Portfolios and roadmap* allowed at the workspace (`module.option_off`).
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
@@ -191157,7 +191157,7 @@ func (c *ClientWithResponses) UpdatePortfolioWithBodyWithResponse(ctx context.Co
 
 // UpdatePortfolioWithResponse Replace a portfolio
 //
-// Its fields and projects, held to the version read; a project the caller may not read is kept. Needs WRITE_ITEMS at the workspace.
+// Its fields and projects, held to the version read; a project the caller may not read is kept. Needs WRITE_ITEMS at the workspace. Needs Goals' option *Portfolios and roadmap* allowed at the workspace (`module.option_off`).
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //
@@ -191217,7 +191217,7 @@ func (c *ClientWithResponses) CreatePortfolioPublicLinkWithResponse(ctx context.
 
 // ReadPortfolioRoadmapWithResponse A portfolio as a roadmap across teams
 //
-// A lane per hub, each project the caller may read in it with the dates the portfolio plans it for and its health, and a bar per top-level entry - or, with `level`, per entry on that level whatever its parent - with its start and finish as the project's plan schedules them (GET /plans/{planId}/schedule), marked milestone, done and critical. A hub the caller may not read is a lane without a name. Needs READ at the workspace.
+// A lane per hub, each project the caller may read in it with the dates the portfolio plans it for and its health, and a bar per top-level entry - or, with `level`, per entry on that level whatever its parent - with its start and finish as the project's plan schedules them (GET /plans/{planId}/schedule), marked milestone, done and critical. A hub the caller may not read is a lane without a name. Needs READ at the workspace. Needs Goals' option *Portfolios and roadmap* allowed at the workspace (`module.option_off`).
 //
 // Returns a wrapper object for the known response body format(s).
 //
@@ -191232,7 +191232,7 @@ func (c *ClientWithResponses) ReadPortfolioRoadmapWithResponse(ctx context.Conte
 
 // ListPortfolioUpdatesWithResponse A portfolio's status updates
 //
-// The latest first, at most 200.
+// The latest first, at most 200. Needs Goals' option *Portfolios and roadmap* allowed at the workspace (`module.option_off`).
 //
 // Returns a wrapper object for the known response body format(s).
 //
@@ -191247,7 +191247,7 @@ func (c *ClientWithResponses) ListPortfolioUpdatesWithResponse(ctx context.Conte
 
 // ReportPortfolioStatusWithBodyWithResponse Write a status update
 //
-// Its health and a summary; the health becomes the portfolio's. Kept as history. Needs WRITE_ITEMS at the workspace.
+// Its health and a summary; the health becomes the portfolio's. Kept as history. Needs WRITE_ITEMS at the workspace. Needs Goals' option *Portfolios and roadmap* allowed at the workspace (`module.option_off`).
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
@@ -191262,7 +191262,7 @@ func (c *ClientWithResponses) ReportPortfolioStatusWithBodyWithResponse(ctx cont
 
 // ReportPortfolioStatusWithResponse Write a status update
 //
-// Its health and a summary; the health becomes the portfolio's. Kept as history. Needs WRITE_ITEMS at the workspace.
+// Its health and a summary; the health becomes the portfolio's. Kept as history. Needs WRITE_ITEMS at the workspace. Needs Goals' option *Portfolios and roadmap* allowed at the workspace (`module.option_off`).
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //

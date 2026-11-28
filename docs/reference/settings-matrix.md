@@ -291,6 +291,10 @@ one workspace, by person and place.
 | `module.time.rates_budgets` | PLAN | `admin:instance` | the installation's operators |
 | `module.time.rates_budgets` | WORKSPACE | `STRUCTURE` | OWNER, ADMIN |
 | `module.time.rates_budgets` | HUB | `STRUCTURE` | OWNER, ADMIN |
+| `module.goals.portfolios` | INSTANCE | `admin:instance` | the installation's operators |
+| `module.goals.portfolios` | PLAN | `admin:instance` | the installation's operators |
+| `module.goals.portfolios` | WORKSPACE | `STRUCTURE` | OWNER, ADMIN |
+| `module.goals.portfolios` | HUB | `STRUCTURE` | OWNER, ADMIN |
 | `config.agent_apply` | INSTANCE | `admin:instance` | the installation's operators |
 | `config.agent_apply` | PLAN | `admin:instance` | the installation's operators |
 | `config.agent_apply` | WORKSPACE | `STRUCTURE` | OWNER, ADMIN |

@@ -1371,7 +1371,10 @@ paths:
       x-hubtask-rest: generated
       x-hubtask-cli: "portfolio ls"
       summary: The portfolios
-      description: By name, nested by `parent_id`, each with the projects the caller may read. Needs READ at the workspace.
+      description: >
+        By name, nested by `parent_id`, each with the projects the caller may read. Needs READ at the
+        workspace. Needs Goals' option *Portfolios and roadmap* allowed at the workspace
+        (`module.option_off`).
       responses:
         "200":
           description: The portfolios
@@ -1386,7 +1389,10 @@ paths:
       x-hubtask-rest: generated
       x-hubtask-cli: "portfolio add"
       summary: Create a portfolio
-      description: Of hubs and collections the caller may read, with dates and health per project. Needs WRITE_ITEMS at the workspace.
+      description: >
+        Of hubs and collections the caller may read, with dates and health per project. Needs
+        WRITE_ITEMS at the workspace. Needs Goals' option *Portfolios and roadmap* allowed at the
+        workspace (`module.option_off`).
       requestBody:
         required: true
         content:
@@ -1413,7 +1419,8 @@ paths:
         Each project the caller may read with its dates, health, how many entries it holds and how many
         are completed - as the caller's own POST /items:aggregate counts them -, the portfolio's progress
         over them, and its latest status update. For a caller who manages costs at a project, its
-        budget and burn and the portfolio's roll-up of them.
+        budget and burn and the portfolio's roll-up of them. Needs Goals' option *Portfolios and
+        roadmap* allowed at the workspace (`module.option_off`).
       responses:
         "200":
           description: The portfolio
@@ -1428,7 +1435,10 @@ paths:
       x-hubtask-rest: generated
       x-hubtask-cli: "portfolio update"
       summary: Replace a portfolio
-      description: Its fields and projects, held to the version read; a project the caller may not read is kept. Needs WRITE_ITEMS at the workspace.
+      description: >
+        Its fields and projects, held to the version read; a project the caller may not read is kept.
+        Needs WRITE_ITEMS at the workspace. Needs Goals' option *Portfolios and roadmap* allowed at
+        the workspace (`module.option_off`).
       parameters:
         - $ref: "#/components/parameters/IfMatch"
       requestBody:
@@ -1450,7 +1460,10 @@ paths:
       x-hubtask-rest: generated
       x-hubtask-cli: "portfolio rm"
       summary: Delete a portfolio
-      description: With its status updates; its portfolios move up to its parent and its hubs and collections stay. Needs WRITE_ITEMS at the workspace.
+      description: >
+        With its status updates; its portfolios move up to its parent and its hubs and collections
+        stay. Needs WRITE_ITEMS at the workspace. Needs Goals' option *Portfolios and roadmap* allowed
+        at the workspace (`module.option_off`).
       parameters:
         - $ref: "#/components/parameters/IfMatch"
       responses:
@@ -1472,7 +1485,8 @@ paths:
         for and its health, and a bar per top-level entry - or, with `level`, per entry on that
         level whatever its parent - with its start and finish as the project's plan schedules them
         (GET /plans/{planId}/schedule), marked milestone, done and critical. A hub the caller may
-        not read is a lane without a name. Needs READ at the workspace.
+        not read is a lane without a name. Needs READ at the workspace. Needs Goals' option
+        *Portfolios and roadmap* allowed at the workspace (`module.option_off`).
       parameters:
         - { name: zone, in: query, schema: { type: string }, description: "An IANA time zone the days are local to; UTC without." }
         - { name: level, in: query, schema: { type: string }, description: "The key of the level whose entries are the bars; the entries without a parent without." }
@@ -1593,7 +1607,9 @@ paths:
       x-hubtask-rest: generated
       x-hubtask-cli: "portfolio updates"
       summary: A portfolio's status updates
-      description: The latest first, at most 200.
+      description: >
+        The latest first, at most 200. Needs Goals' option *Portfolios and roadmap* allowed at the
+        workspace (`module.option_off`).
       responses:
         "200":
           description: The updates
@@ -1608,7 +1624,10 @@ paths:
       x-hubtask-rest: generated
       x-hubtask-cli: "portfolio report"
       summary: Write a status update
-      description: Its health and a summary; the health becomes the portfolio's. Kept as history. Needs WRITE_ITEMS at the workspace.
+      description: >
+        Its health and a summary; the health becomes the portfolio's. Kept as history. Needs
+        WRITE_ITEMS at the workspace. Needs Goals' option *Portfolios and roadmap* allowed at the
+        workspace (`module.option_off`).
       requestBody:
         required: true
         content:

@@ -10,6 +10,7 @@ import (
 
 	appshared "github.com/Jersyfi/hubtask/core/application/shared"
 	"github.com/Jersyfi/hubtask/core/application/usecase"
+	"github.com/Jersyfi/hubtask/core/domain/model/module"
 	"github.com/Jersyfi/hubtask/core/domain/model/shared"
 	"github.com/Jersyfi/hubtask/core/domain/model/work"
 	"github.com/Jersyfi/hubtask/core/domain/service"
@@ -29,6 +30,7 @@ type ReadPortfolioRoadmap struct{ Steward Steward }
 func (h ReadPortfolioRoadmap) Descriptor() usecase.Descriptor {
 	return descriptor(usecase.Descriptor{
 		Name:              ReadPortfolioRoadmapName,
+		Option:            module.Portfolios,
 		JudgedAtWorkspace: "names a portfolio, which the gate does not locate: judged at the workspace.", Permission: service.PermissionRead, ReadOnly: true,
 		Summary: "One portfolio as a roadmap: a lane per hub, each project the caller may read with the dates " +
 			"the portfolio plans it for and its health, and a bar per top-level entry with its start and finish " +

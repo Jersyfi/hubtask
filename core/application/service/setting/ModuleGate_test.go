@@ -254,6 +254,10 @@ var optionRows = map[module.OptionRef][]string{
 		"ListCapacities", "SetCapacity", "RemoveCapacity", "ListAbsences", "RecordAbsence", "UpdateAbsence",
 		"RemoveAbsence", "ReadWorkload",
 	},
+	module.Portfolios: {
+		"ListPortfolios", "ReadPortfolio", "CreatePortfolio", "UpdatePortfolio", "DeletePortfolio",
+		"ReportPortfolioStatus", "ListPortfolioUpdates", "ReadPortfolioRoadmap",
+	},
 	module.RatesBudgets: {
 		"ListBillingRates", "SetBillingRate", "RemoveBillingRate", "ListCostRates", "SetCostRate", "RemoveCostRate",
 		"ReadBudget", "SetBudget", "RemoveBudget", "ExportTimeRecords.costs",

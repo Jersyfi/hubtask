@@ -123,6 +123,10 @@ var Capacity = OptionRef{Module: Time, Option: "capacity"}
 // their plan, the cost rates of people and roles at the workspace (UC-TIM-08).
 var RatesBudgets = OptionRef{Module: Time, Option: "rates_budgets"}
 
+// Portfolios lets the workspace keep portfolios of its projects with their health and roadmap
+// (UC-GOL-03).
+var Portfolios = OptionRef{Module: Goals, Option: "portfolios"}
+
 // options is the catalogue of options, per module in Keys' order.
 var options = []Option{
 	{Module: Workflows, Key: TypesForms.Option, Standard: true},
@@ -144,6 +148,7 @@ var options = []Option{
 	{Module: Time, Key: Timesheets.Option},
 	{Module: Time, Key: Capacity.Option},
 	{Module: Time, Key: RatesBudgets.Option},
+	{Module: Goals, Key: Portfolios.Option, Standard: true},
 }
 
 // Options is every option of the catalogue.
