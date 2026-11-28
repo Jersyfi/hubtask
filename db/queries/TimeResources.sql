@@ -140,3 +140,10 @@ WHERE tenant_id = current_tenant_id() AND plan_id = sqlc.arg('plan_id')::uuid
 DELETE FROM time_budget
 WHERE tenant_id = current_tenant_id() AND plan_id = sqlc.arg('plan_id')::uuid
   AND version = sqlc.arg('expected_version')::int;
+
+-- name: CountCapacityReach :one
+-- What leaving Time's Capacity and absences out hides: the workspace's capacities and absences, at
+-- the workspace and at a hub alike, as a person's are in no hub.
+SELECT
+  (SELECT count(*) FROM time_capacity c WHERE c.tenant_id = current_tenant_id())::int AS capacities,
+  (SELECT count(*) FROM time_absence a WHERE a.tenant_id = current_tenant_id())::int AS absences;

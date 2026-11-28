@@ -1076,3 +1076,54 @@ func TestCountOptionReachCountsOnlyTheCallersOwnTimesheets(t *testing.T) {
 		t.Errorf("another workspace, naming A's hub, counts %v, want its own alone", got)
 	}
 }
+
+// CountOptionReach for Time's Capacity and absences (UC-WRK-50 check 8), with its cross-tenant
+// negative test (gate SG-3): the workspace's capacities and absences, at the workspace and at a hub
+// alike, as a person's are in no hub; B's never A's.
+func TestCountOptionReachCountsOnlyTheCallersOwnCapacitiesAndAbsences(t *testing.T) {
+	ctx := context.Background()
+	seedContainerTenants(ctx, t)
+	tenant, author := seedOwnTenant(ctx, t)
+	admin := adminPool(ctx, t)
+
+	hub, _ := hubWithCollection(ctx, t, tenant, author)
+	foreign, stranger := seedOwnTenant(ctx, t)
+	for _, own := range []struct{ tenant, person shared.ID }{{tenant, author}, {foreign, stranger}} {
+		for _, statement := range []string{
+			`INSERT INTO time_capacity (id, tenant_id, account_id, from_day, week_minutes, updated_at)
+				VALUES ($1, $2, $3, '2026-11-02', '{480,480,480,480,480,0,0}', now())`,
+			`INSERT INTO time_absence (id, tenant_id, account_id, from_day, to_day, kind, created_at, updated_at)
+				VALUES ($1, $2, $3, '2026-12-21', '2026-12-24', 'LEAVE', now(), now())`,
+		} {
+			if _, err := admin.Exec(ctx, statement, freshID(t).String(), own.tenant.String(), own.person.String()); err != nil {
+				t.Fatalf("writing a capacity or an absence: %v", err)
+			}
+		}
+	}
+	if _, err := admin.Exec(ctx, `INSERT INTO time_absence (id, tenant_id, account_id, from_day, to_day, kind, created_at, updated_at)
+		VALUES ($1, $2, $3, '2027-01-04', '2027-01-04', 'TRAINING', now(), now())`, freshID(t).String(), tenant.String(), author.String()); err != nil {
+		t.Fatalf("writing an absence: %v", err)
+	}
+
+	count := func(tenant, hub shared.ID) map[string]int {
+		var counts map[string]int
+		if err := read(ctx, t, tenant, func(ctx context.Context) error {
+			var err error
+			counts, err = postgres.OptionReachRepository{}.CountOptionReach(ctx, module.Capacity, hub, "")
+			return err
+		}); err != nil {
+			t.Fatalf("counting what capacity holds: %v", err)
+		}
+		return counts
+	}
+	want := map[string]int{"capacities": 1, "absences": 2}
+	if got := count(tenant, ""); !maps.Equal(got, want) {
+		t.Errorf("the workspace counts %v, want %v", got, want)
+	}
+	if got := count(tenant, hub); !maps.Equal(got, want) {
+		t.Errorf("the hub counts %v, want %v", got, want)
+	}
+	if got, want := count(foreign, hub), map[string]int{"capacities": 1, "absences": 1}; !maps.Equal(got, want) {
+		t.Errorf("another workspace, naming A's hub, counts %v, want its own alone", got)
+	}
+}

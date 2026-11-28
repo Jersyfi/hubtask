@@ -11,6 +11,26 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+const countCapacityReach = `-- name: CountCapacityReach :one
+SELECT
+  (SELECT count(*) FROM time_capacity c WHERE c.tenant_id = current_tenant_id())::int AS capacities,
+  (SELECT count(*) FROM time_absence a WHERE a.tenant_id = current_tenant_id())::int AS absences
+`
+
+type CountCapacityReachRow struct {
+	Capacities int32
+	Absences   int32
+}
+
+// What leaving Time's Capacity and absences out hides: the workspace's capacities and absences, at
+// the workspace and at a hub alike, as a person's are in no hub.
+func (q *Queries) CountCapacityReach(ctx context.Context) (CountCapacityReachRow, error) {
+	row := q.db.QueryRow(ctx, countCapacityReach)
+	var i CountCapacityReachRow
+	err := row.Scan(&i.Capacities, &i.Absences)
+	return i, err
+}
+
 const deleteTimeAbsence = `-- name: DeleteTimeAbsence :execrows
 DELETE FROM time_absence
 WHERE tenant_id = current_tenant_id() AND id = $1::uuid
