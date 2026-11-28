@@ -709,3 +709,53 @@ func TestCountOptionReachCountsOnlyTheCallersOwnRatings(t *testing.T) {
 		t.Errorf("B, naming A's hub, counts %v, want nothing", got)
 	}
 }
+
+// publicFormIn writes a collection's public form, made by the account.
+func publicFormIn(ctx context.Context, t *testing.T, admin *pgxpool.Pool, tenant, collection, by shared.ID) {
+	t.Helper()
+	if _, err := admin.Exec(ctx, `INSERT INTO public_form (tenant_id, collection_id, token_hash, created_by, created_at)
+		VALUES ($1, $2, $3, $4, now())`, tenant.String(), collection.String(), []byte(freshID(t).String()), by.String()); err != nil {
+		t.Fatalf("writing a public form: %v", err)
+	}
+}
+
+func countPublicFormsReach(ctx context.Context, t *testing.T, tenant, hub shared.ID) map[string]int {
+	t.Helper()
+	var counts map[string]int
+	if err := read(ctx, t, tenant, func(ctx context.Context) error {
+		var err error
+		counts, err = postgres.OptionReachRepository{}.CountOptionReach(ctx, module.PublicForms, hub, "")
+		return err
+	}); err != nil {
+		t.Fatalf("counting what public forms hold: %v", err)
+	}
+	return counts
+}
+
+// CountOptionReach for the desk's Public forms (UC-WRK-50 check 8), with its cross-tenant negative
+// test (gate SG-3): at the workspace every collection's public form, at a hub those of its
+// collections; another workspace, naming A's hub, counts nothing of A's.
+func TestCountOptionReachCountsOnlyTheCallersOwnPublicForms(t *testing.T) {
+	ctx := context.Background()
+	seedContainerTenants(ctx, t)
+	tenant, author := seedOwnTenant(ctx, t)
+	admin := adminPool(ctx, t)
+
+	first, firstList := hubWithCollection(ctx, t, tenant, author)
+	_, secondList := hubWithCollection(ctx, t, tenant, author)
+	publicFormIn(ctx, t, admin, tenant, firstList, author)
+	publicFormIn(ctx, t, admin, tenant, secondList, author)
+	foreign, foreignAuthor := seedOwnTenant(ctx, t)
+	_, foreignList := hubWithCollection(ctx, t, foreign, foreignAuthor)
+	publicFormIn(ctx, t, admin, foreign, foreignList, foreignAuthor)
+
+	if got, want := countPublicFormsReach(ctx, t, tenant, ""), map[string]int{"forms": 2}; !maps.Equal(got, want) {
+		t.Errorf("the workspace counts %v, want %v", got, want)
+	}
+	if got, want := countPublicFormsReach(ctx, t, tenant, first), map[string]int{"forms": 1}; !maps.Equal(got, want) {
+		t.Errorf("the hub counts %v, want %v", got, want)
+	}
+	if got, want := countPublicFormsReach(ctx, t, foreign, first), map[string]int{"forms": 0}; !maps.Equal(got, want) {
+		t.Errorf("another workspace, naming A's hub, counts %v, want nothing", got)
+	}
+}

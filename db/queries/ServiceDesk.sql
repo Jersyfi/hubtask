@@ -423,3 +423,12 @@ WHERE r.tenant_id = current_tenant_id() AND wi.deleted_at IS NULL
   AND (sqlc.narg('hub_id')::uuid IS NULL OR wi.collection_id IN (
     SELECT c.id FROM container c
     WHERE c.tenant_id = current_tenant_id() AND c.parent_id = sqlc.narg('hub_id')::uuid));
+
+-- name: CountPublicFormsReach :one
+-- What leaving the desk's Public forms out hides at the workspace, or at one hub: the collections'
+-- public forms, at a hub those of its collections.
+SELECT count(*)::int AS forms FROM public_form f
+WHERE f.tenant_id = current_tenant_id()
+  AND (sqlc.narg('hub_id')::uuid IS NULL OR f.collection_id IN (
+    SELECT c.id FROM container c
+    WHERE c.tenant_id = current_tenant_id() AND c.parent_id = sqlc.narg('hub_id')::uuid));

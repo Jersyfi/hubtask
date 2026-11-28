@@ -39,6 +39,23 @@ func (q *Queries) CountPromisesReach(ctx context.Context, hubID pgtype.UUID) (Co
 	return i, err
 }
 
+const countPublicFormsReach = `-- name: CountPublicFormsReach :one
+SELECT count(*)::int AS forms FROM public_form f
+WHERE f.tenant_id = current_tenant_id()
+  AND ($1::uuid IS NULL OR f.collection_id IN (
+    SELECT c.id FROM container c
+    WHERE c.tenant_id = current_tenant_id() AND c.parent_id = $1::uuid))
+`
+
+// What leaving the desk's Public forms out hides at the workspace, or at one hub: the collections'
+// public forms, at a hub those of its collections.
+func (q *Queries) CountPublicFormsReach(ctx context.Context, hubID pgtype.UUID) (int32, error) {
+	row := q.db.QueryRow(ctx, countPublicFormsReach, hubID)
+	var forms int32
+	err := row.Scan(&forms)
+	return forms, err
+}
+
 const countReplyTemplatesReach = `-- name: CountReplyTemplatesReach :one
 SELECT count(*)::int AS templates FROM reply_template WHERE tenant_id = current_tenant_id()
 `
