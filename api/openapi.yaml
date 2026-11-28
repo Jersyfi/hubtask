@@ -20291,6 +20291,93 @@ paths:
         "4XX":
           $ref: "#/components/responses/Problem"
 
+  /tenant/modules/{module}/options:
+    get:
+      tags: [meta]
+      operationId: listModuleOptions
+      x-hubtask-rest: generated
+      x-hubtask-cli: "module options"
+      summary: The options of a product at the workspace, a hub or a collection
+      description: >
+        Every option of the product - a part of it a place may leave out - at the workspace, at one
+        hub with `hub_id`, or at one collection with `collection_id`: its value in force (`ON`,
+        `AVAILABLE` or `OFF`, or true or false for an option that is a flag), which level decided it
+        and which locked it, and whether it is in use there (`on`). At the workspace an option is in
+        use where it is allowed; a hub and a collection use it where the product is on there and the
+        option is on. A product without options answers an empty list. Needs the right to change
+        the shape of the place, or to read its configuration.
+      parameters:
+        - name: module
+          in: path
+          required: true
+          schema: { $ref: "#/components/schemas/Module" }
+        - name: hub_id
+          in: query
+          required: false
+          schema: { type: string, format: uuid }
+        - name: collection_id
+          in: query
+          required: false
+          schema: { type: string, format: uuid }
+      responses:
+        "200":
+          description: The options
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ModuleOptionList"
+        "4XX":
+          $ref: "#/components/responses/Problem"
+
+  /tenant/modules/{module}/options/{option}:
+    put:
+      tags: [meta]
+      operationId: setModuleOption
+      x-hubtask-rest: generated
+      x-hubtask-cli: "module option"
+      summary: Add an option of a product, leave it out, or leave it to the level above
+      description: >
+        Writes one option of the product at the workspace, at one hub with `hub_id`, or at one
+        collection with `collection_id`, or leaves it to the level above with `INHERIT`. At the
+        workspace `ON` allows the option and puts it in the standard set a hub gets when it adds
+        the product, `AVAILABLE` allows it outside that set, and `OFF` allows it nowhere; a hub
+        and a collection store only `ON` or `OFF` (`module.option_value_invalid`). A collection
+        writes only an option it may leave out (`module.option_hub_only`) and never uses one its
+        hub does not (`module.option_not_in_hub`). A hub or a collection where the product is off
+        is refused with `module.off`; `ON` where a level above holds `OFF` with
+        `setting.not_allowed`; a lock above with `setting.locked`, its `origin` as the parameter;
+        leaving out what an option in use needs with `module.needed`. A write at the workspace
+        changes no hub that uses the product: each hub storing nothing for the option keeps the
+        value it had as its own. `hub_ids` goes with `ON` or `AVAILABLE` at the workspace only and
+        adds the option in each hub named. Leaving an option out hides what it holds and deletes
+        nothing. Needs the right to change the shape of the place, and of each hub named. Every
+        write is in the audit trail. The answer is every option of the product at the place.
+      parameters:
+        - name: module
+          in: path
+          required: true
+          schema: { $ref: "#/components/schemas/Module" }
+        - name: option
+          in: path
+          required: true
+          schema: { type: string, pattern: "^[a-z][a-z0-9_]{0,49}$" }
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ModuleOptionSwitch"
+      responses:
+        "200":
+          description: Written
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ModuleOptionList"
+        "4XX":
+          $ref: "#/components/responses/Problem"
+
   /presets:
     get:
       tags: [containers]
@@ -35873,6 +35960,83 @@ components:
             well. Omitted or empty, no existing hub changes. More than 200 are refused as
             `module.hubs_too_many`; a further request for the hub itself switches it on there.
 
+    ModuleOptionValue:
+      type: string
+      description: >
+        An option's value: `ON` (allowed, and in the standard set a hub gets) and `AVAILABLE`
+        (allowed, not in it) at the installation, a plan and the workspace; `ON` and `OFF` at a hub
+        and a collection, which only narrow. `OFF` above a hub allows it nowhere.
+      enum: ["ON", AVAILABLE, "OFF"]
+    ModuleOption:
+      type: object
+      required: [module, option, setting, kind, collection, standard, needs, value, "on", source]
+      properties:
+        module: { $ref: "#/components/schemas/Module" }
+        option:
+          type: string
+          pattern: "^[a-z][a-z0-9_]{0,49}$"
+          examples: [own_levels]
+        setting:
+          type: string
+          description: Its key in the settings catalogue, `module.workflows.own_levels`, or the flag's own key.
+        kind:
+          type: string
+          enum: [CHOICE, FLAG]
+          description: FLAG for an option that is an existing flag, true or false.
+        collection:
+          type: boolean
+          description: Whether a collection may leave it out; otherwise each hub chooses it.
+        standard:
+          type: boolean
+          description: Hubtask's own default - in the standard set where nothing is stored.
+        needs:
+          type: array
+          items: { type: string }
+          description: What it cannot be in use without, as `module.option` or a product's key.
+        value:
+          description: The value in force at the place.
+          oneOf:
+            - { $ref: "#/components/schemas/ModuleOptionValue" }
+            - { type: boolean }
+        "on":
+          type: boolean
+          description: Whether it is in use at the place.
+        source: { $ref: "#/components/schemas/SettingSource" }
+        locked_by: { $ref: "#/components/schemas/SettingSource" }
+        locked_by_person:
+          type: string
+          format: uuid
+          description: Who locked it, where the level that locked it records a person.
+    ModuleOptionList:
+      type: object
+      required: [data]
+      properties:
+        data:
+          type: array
+          items: { $ref: "#/components/schemas/ModuleOption" }
+    ModuleOptionSwitch:
+      type: object
+      required: [value]
+      properties:
+        value:
+          type: string
+          enum: ["ON", AVAILABLE, "OFF", INHERIT]
+          description: The value to store, or INHERIT to leave it to the level above.
+        hub_id:
+          type: string
+          format: uuid
+          description: The hub to write it for; omitted is the workspace.
+        collection_id:
+          type: string
+          format: uuid
+          description: The collection to write it for, for an option a collection may leave out.
+        hub_ids:
+          type: array
+          maxItems: 200
+          items: { type: string, format: uuid }
+          description: >
+            With `ON` or `AVAILABLE` at the workspace: the existing hubs the option is added in as
+            well. More than 200 are refused as `module.hubs_too_many`.
     PlanFeature:
       type: string
       enum: [AUTOMATION_RULES, WEBHOOKS, OWN_SIGN_IN_PROVIDERS]

@@ -7519,6 +7519,69 @@ func (e Module) Valid() bool {
 	}
 }
 
+// Defines values for ModuleOptionKind.
+const (
+	ModuleOptionKindCHOICE ModuleOptionKind = "CHOICE"
+	ModuleOptionKindFLAG   ModuleOptionKind = "FLAG"
+)
+
+// Valid indicates whether the value is a known member of the ModuleOptionKind enum.
+func (e ModuleOptionKind) Valid() bool {
+	switch e {
+	case ModuleOptionKindCHOICE:
+		return true
+	case ModuleOptionKindFLAG:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ModuleOptionSwitchValue.
+const (
+	ModuleOptionSwitchValueAVAILABLE ModuleOptionSwitchValue = "AVAILABLE"
+	ModuleOptionSwitchValueINHERIT   ModuleOptionSwitchValue = "INHERIT"
+	ModuleOptionSwitchValueOFF       ModuleOptionSwitchValue = "OFF"
+	ModuleOptionSwitchValueON        ModuleOptionSwitchValue = "ON"
+)
+
+// Valid indicates whether the value is a known member of the ModuleOptionSwitchValue enum.
+func (e ModuleOptionSwitchValue) Valid() bool {
+	switch e {
+	case ModuleOptionSwitchValueAVAILABLE:
+		return true
+	case ModuleOptionSwitchValueINHERIT:
+		return true
+	case ModuleOptionSwitchValueOFF:
+		return true
+	case ModuleOptionSwitchValueON:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ModuleOptionValue.
+const (
+	ModuleOptionValueAVAILABLE ModuleOptionValue = "AVAILABLE"
+	ModuleOptionValueOFF       ModuleOptionValue = "OFF"
+	ModuleOptionValueON        ModuleOptionValue = "ON"
+)
+
+// Valid indicates whether the value is a known member of the ModuleOptionValue enum.
+func (e ModuleOptionValue) Valid() bool {
+	switch e {
+	case ModuleOptionValueAVAILABLE:
+		return true
+	case ModuleOptionValueOFF:
+		return true
+	case ModuleOptionValueON:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for ModuleSwitchSwitch.
 const (
 	ModuleSwitchSwitchINHERIT ModuleSwitchSwitch = "INHERIT"
@@ -21980,6 +22043,82 @@ type ModuleList struct {
 	Modules []ModuleState `json:"modules"`
 }
 
+// ModuleOption defines model for ModuleOption.
+type ModuleOption struct {
+	// Collection Whether a collection may leave it out; otherwise each hub chooses it.
+	Collection bool `json:"collection"`
+
+	// Kind FLAG for an option that is an existing flag, true or false.
+	Kind ModuleOptionKind `json:"kind"`
+
+	// LockedBy The level a value in force comes from; `DEFAULT` is Hubtask's own.
+	LockedBy *SettingSource `json:"locked_by,omitempty"`
+
+	// LockedByPerson Who locked it, where the level that locked it records a person.
+	LockedByPerson *openapi_types.UUID `json:"locked_by_person,omitempty"`
+
+	// Module A module of the suite - a family of building blocks switched on for a place.
+	Module Module `json:"module"`
+
+	// Needs What it cannot be in use without, as `module.option` or a product's key.
+	Needs []string `json:"needs"`
+
+	// On Whether it is in use at the place.
+	On bool `json:"on"`
+
+	// Option Examples: own_levels
+	Option string `json:"option"`
+
+	// Setting Its key in the settings catalogue, `module.workflows.own_levels`, or the flag's own key.
+	Setting string `json:"setting"`
+
+	// Source The level a value in force comes from; `DEFAULT` is Hubtask's own.
+	Source SettingSource `json:"source"`
+
+	// Standard Hubtask's own default - in the standard set where nothing is stored.
+	Standard bool `json:"standard"`
+
+	// Value The value in force at the place.
+	Value ModuleOption_Value `json:"value"`
+}
+
+// ModuleOptionKind FLAG for an option that is an existing flag, true or false.
+type ModuleOptionKind string
+
+// ModuleOptionValue1 defines model for ModuleOption.Value.1.
+type ModuleOptionValue1 = bool
+
+// ModuleOption_Value The value in force at the place.
+type ModuleOption_Value struct {
+	union json.RawMessage
+}
+
+// ModuleOptionList defines model for ModuleOptionList.
+type ModuleOptionList struct {
+	Data []ModuleOption `json:"data"`
+}
+
+// ModuleOptionSwitch defines model for ModuleOptionSwitch.
+type ModuleOptionSwitch struct {
+	// CollectionId The collection to write it for, for an option a collection may leave out.
+	CollectionId *openapi_types.UUID `json:"collection_id,omitempty"`
+
+	// HubId The hub to write it for; omitted is the workspace.
+	HubId *openapi_types.UUID `json:"hub_id,omitempty"`
+
+	// HubIds With `ON` or `AVAILABLE` at the workspace: the existing hubs the option is added in as well. More than 200 are refused as `module.hubs_too_many`.
+	HubIds *[]openapi_types.UUID `json:"hub_ids,omitempty"`
+
+	// Value The value to store, or INHERIT to leave it to the level above.
+	Value ModuleOptionSwitchValue `json:"value"`
+}
+
+// ModuleOptionSwitchValue The value to store, or INHERIT to leave it to the level above.
+type ModuleOptionSwitchValue string
+
+// ModuleOptionValue An option's value: `ON` (allowed, and in the standard set a hub gets) and `AVAILABLE` (allowed, not in it) at the installation, a plan and the workspace; `ON` and `OFF` at a hub and a collection, which only narrow. `OFF` above a hub allows it nowhere.
+type ModuleOptionValue string
+
 // ModuleReach defines model for ModuleReach.
 type ModuleReach struct {
 	HubId *openapi_types.UUID `json:"hub_id,omitempty"`
@@ -32445,6 +32584,18 @@ type ListModulesParams struct {
 	HubId *openapi_types.UUID `form:"hub_id,omitempty" json:"hub_id,omitempty"`
 }
 
+// ListModuleOptionsParams defines parameters for ListModuleOptions.
+type ListModuleOptionsParams struct {
+	HubId        *openapi_types.UUID `form:"hub_id,omitempty" json:"hub_id,omitempty"`
+	CollectionId *openapi_types.UUID `form:"collection_id,omitempty" json:"collection_id,omitempty"`
+}
+
+// SetModuleOptionParams defines parameters for SetModuleOption.
+type SetModuleOptionParams struct {
+	// IdempotencyKey A UUID; identical requests return the same result for 24 h. Two answers are not kept: a `5xx`, and `403 auth.step_up_required` - neither is an outcome of the request, so the repeat reaches the operation again. A client that is asked for a proof retries with the proof under the same key.
+	IdempotencyKey *IdempotencyKey `json:"Idempotency-Key,omitempty"`
+}
+
 // PreviewModuleReachParams defines parameters for PreviewModuleReach.
 type PreviewModuleReachParams struct {
 	HubId *openapi_types.UUID `form:"hub_id,omitempty" json:"hub_id,omitempty"`
@@ -34010,6 +34161,9 @@ type SetWorkspacePictureJSONRequestBody = WorkspacePictureInput
 // SetModuleJSONRequestBody defines body for SetModule for application/json ContentType.
 type SetModuleJSONRequestBody = ModuleSwitch
 
+// SetModuleOptionJSONRequestBody defines body for SetModuleOption for application/json ContentType.
+type SetModuleOptionJSONRequestBody = ModuleOptionSwitch
+
 // SetUpOwnDomainJSONRequestBody defines body for SetUpOwnDomain for application/json ContentType.
 type SetUpOwnDomainJSONRequestBody = OwnDomainSetUp
 
@@ -34539,6 +34693,68 @@ func (a ScimUser) MarshalJSON() ([]byte, error) {
 		}
 	}
 	return json.Marshal(object)
+}
+
+// AsModuleOptionValue returns the union data inside the ModuleOption_Value as a ModuleOptionValue
+func (t ModuleOption_Value) AsModuleOptionValue() (ModuleOptionValue, error) {
+	var body ModuleOptionValue
+	err := json.Unmarshal(t.union, &body)
+	return body, err
+}
+
+// FromModuleOptionValue overwrites any union data inside the ModuleOption_Value as the provided ModuleOptionValue
+func (t *ModuleOption_Value) FromModuleOptionValue(v ModuleOptionValue) error {
+	b, err := json.Marshal(v)
+	t.union = b
+	return err
+}
+
+// MergeModuleOptionValue performs a merge with any union data inside the ModuleOption_Value, using the provided ModuleOptionValue
+func (t *ModuleOption_Value) MergeModuleOptionValue(v ModuleOptionValue) error {
+	b, err := json.Marshal(v)
+	if err != nil {
+		return err
+	}
+
+	merged, err := runtime.JSONMerge(t.union, b)
+	t.union = merged
+	return err
+}
+
+// AsModuleOptionValue1 returns the union data inside the ModuleOption_Value as a ModuleOptionValue1
+func (t ModuleOption_Value) AsModuleOptionValue1() (ModuleOptionValue1, error) {
+	var body ModuleOptionValue1
+	err := json.Unmarshal(t.union, &body)
+	return body, err
+}
+
+// FromModuleOptionValue1 overwrites any union data inside the ModuleOption_Value as the provided ModuleOptionValue1
+func (t *ModuleOption_Value) FromModuleOptionValue1(v ModuleOptionValue1) error {
+	b, err := json.Marshal(v)
+	t.union = b
+	return err
+}
+
+// MergeModuleOptionValue1 performs a merge with any union data inside the ModuleOption_Value, using the provided ModuleOptionValue1
+func (t *ModuleOption_Value) MergeModuleOptionValue1(v ModuleOptionValue1) error {
+	b, err := json.Marshal(v)
+	if err != nil {
+		return err
+	}
+
+	merged, err := runtime.JSONMerge(t.union, b)
+	t.union = merged
+	return err
+}
+
+func (t ModuleOption_Value) MarshalJSON() ([]byte, error) {
+	b, err := t.union.MarshalJSON()
+	return b, err
+}
+
+func (t *ModuleOption_Value) UnmarshalJSON(b []byte) error {
+	err := t.union.UnmarshalJSON(b)
+	return err
 }
 
 // ServerInterface represents all server handlers.
@@ -37062,6 +37278,12 @@ type ServerInterface interface {
 	// SetModule Switch a module on or off
 	// (PUT /tenant/modules/{module})
 	SetModule(w http.ResponseWriter, r *http.Request, module Module)
+	// ListModuleOptions The options of a product at the workspace, a hub or a collection
+	// (GET /tenant/modules/{module}/options)
+	ListModuleOptions(w http.ResponseWriter, r *http.Request, module Module, params ListModuleOptionsParams)
+	// SetModuleOption Add an option of a product, leave it out, or leave it to the level above
+	// (PUT /tenant/modules/{module}/options/{option})
+	SetModuleOption(w http.ResponseWriter, r *http.Request, module Module, option string, params SetModuleOptionParams)
 	// PreviewModuleReach How many people switching a module off would leave without it
 	// (GET /tenant/modules/{module}/reach)
 	PreviewModuleReach(w http.ResponseWriter, r *http.Request, module Module, params PreviewModuleReachParams)
@@ -65154,6 +65376,120 @@ func (siw *ServerInterfaceWrapper) SetModule(w http.ResponseWriter, r *http.Requ
 	handler.ServeHTTP(w, r)
 }
 
+// ListModuleOptions operation middleware
+func (siw *ServerInterfaceWrapper) ListModuleOptions(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "module" -------------
+	var module Module
+
+	err = runtime.BindStyledParameterWithOptions("simple", "module", r.PathValue("module"), &module, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "module", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ListModuleOptionsParams
+
+	// ------------- Optional query parameter "hub_id" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "hub_id", r.URL.Query(), &params.HubId, runtime.BindQueryParameterOptions{Type: "string", Format: "uuid"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "hub_id"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "hub_id", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "collection_id" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "collection_id", r.URL.Query(), &params.CollectionId, runtime.BindQueryParameterOptions{Type: "string", Format: "uuid"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "collection_id"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "collection_id", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListModuleOptions(w, r, module, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// SetModuleOption operation middleware
+func (siw *ServerInterfaceWrapper) SetModuleOption(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "module" -------------
+	var module Module
+
+	err = runtime.BindStyledParameterWithOptions("simple", "module", r.PathValue("module"), &module, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "module", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "option" -------------
+	var option string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "option", r.PathValue("option"), &option, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "option", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params SetModuleOptionParams
+
+	headers := r.Header
+
+	// ------------- Optional header parameter "Idempotency-Key" -------------
+	if valueList, found := headers[http.CanonicalHeaderKey("Idempotency-Key")]; found {
+		var IdempotencyKey IdempotencyKey
+		n := len(valueList)
+		if n != 1 {
+			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "Idempotency-Key", Count: n})
+			return
+		}
+
+		err = runtime.BindStyledParameterWithOptions("simple", "Idempotency-Key", valueList[0], &IdempotencyKey, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: "uuid"})
+		if err != nil {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "Idempotency-Key", Err: err})
+			return
+		}
+
+		params.IdempotencyKey = &IdempotencyKey
+
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.SetModuleOption(w, r, module, option, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // PreviewModuleReach operation middleware
 func (siw *ServerInterfaceWrapper) PreviewModuleReach(w http.ResponseWriter, r *http.Request) {
 
@@ -68789,6 +69125,8 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/tenant/modules", wrapper.ListModules)
 	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/tenant/modules/{module}", wrapper.SetModule)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/tenant/modules/{module}/reach", wrapper.PreviewModuleReach)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/tenant/modules/{module}/options", wrapper.ListModuleOptions)
+	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/tenant/modules/{module}/options/{option}", wrapper.SetModuleOption)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/presets", wrapper.ListPresets)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/presets", wrapper.SavePreset)
 	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/presets/{presetId}", wrapper.WithdrawPreset)

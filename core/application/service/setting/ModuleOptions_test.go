@@ -1,0 +1,208 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright (c) 2026 Jérôme Bastian Winkel
+
+package setting_test
+
+import (
+	"context"
+	"testing"
+
+	settingrepo "github.com/Jersyfi/hubtask/core/application/repository/setting"
+	settingservice "github.com/Jersyfi/hubtask/core/application/service/setting"
+	"github.com/Jersyfi/hubtask/core/application/usecase"
+	"github.com/Jersyfi/hubtask/core/domain/model/module"
+	domain "github.com/Jersyfi/hubtask/core/domain/model/setting"
+	"github.com/Jersyfi/hubtask/core/domain/model/shared"
+)
+
+var (
+	workspaceAt = settingrepo.Place{Level: domain.LevelWorkspace, ScopeID: tenant}
+	hubAt       = settingrepo.Place{Level: domain.LevelHub, ScopeID: hub}
+)
+
+func optionRow(t *testing.T, rows []settingservice.OptionRow, ref module.OptionRef) settingservice.OptionRow {
+	t.Helper()
+	for _, row := range rows {
+		if row.Option.Ref() == ref {
+			return row
+		}
+	}
+	t.Fatalf("%s missing", ref)
+	return settingservice.OptionRow{}
+}
+
+func switchOption(value string, hubID, collectionID shared.ID) settingservice.SetModuleOptionCommand {
+	return settingservice.SetModuleOptionCommand{Option: module.OwnLevels, Value: value, HubID: hubID, CollectionID: collectionID}
+}
+
+func workflowsOn(store *memorySettings) {
+	store.rows[workspaceAt] = map[domain.Key]domain.Entry{
+		module.Workflows.SettingKey(): {Value: true, Hold: domain.HoldSet},
+	}
+}
+
+// The options of a product at the workspace and a hub (contract §7.2): at the workspace an option
+// allowed is in use; a hub uses it where it is on there.
+func TestTheOptionsOfAProductAreListedAtThePlace(t *testing.T) {
+	ctx := context.Background()
+	modules, store, _ := fixture()
+	workflowsOn(store)
+	read := settingservice.ListModuleOptions{Modules: modules}
+
+	rows, err := read.Execute(ctx, actor(), module.Workflows, "", "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	row := optionRow(t, rows, module.OwnLevels)
+	if !row.InUse || row.Resolution.Effective != module.ValueAvailable || row.Resolution.Source != domain.LevelDefault {
+		t.Errorf("own levels at the workspace = %+v, want allowed, in use, AVAILABLE by default", row)
+	}
+	if rows, err = read.Execute(ctx, actor(), module.Workflows, hub, ""); err != nil {
+		t.Fatal(err)
+	}
+	if optionRow(t, rows, module.OwnLevels).InUse {
+		t.Error("a hub that stores nothing uses an option outside the standard set")
+	}
+	if rows, err = read.Execute(ctx, actor(), module.Planning, "", ""); err != nil || len(rows) != 0 {
+		t.Errorf("a product without options answers %v, %v", rows, err)
+	}
+	if output := settingservice.OptionsOutput([]settingservice.OptionRow{row})["data"].([]usecase.Output); len(output) != 1 ||
+		output[0]["setting"] != string(ownLevelsKey) || output[0]["kind"] != "CHOICE" || output[0]["on"] != true {
+		t.Errorf("the row reads %v", output)
+	}
+}
+
+// UC-WRK-50 checks 6 and 9: a hub adds or leaves out an option inside what is allowed above, and
+// every refusal names its reason.
+func TestAHubAddsOrLeavesOutAnOption(t *testing.T) {
+	ctx := context.Background()
+	modules, store, sink := fixture()
+	set := settingservice.SetModuleOption{Modules: modules}
+
+	if _, err := set.Execute(ctx, actor(), switchOption(module.ValueOn, hub, "")); !refusedWith(err, module.OffCode) {
+		t.Errorf("an option where the product is off = %v, want module.off", err)
+	}
+	workflowsOn(store)
+	rows, err := set.Execute(ctx, actor(), switchOption(module.ValueOn, hub, ""))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if row := optionRow(t, rows, module.OwnLevels); !row.InUse || row.Resolution.Source != domain.LevelHub {
+		t.Errorf("own levels after the hub added it = %+v", row)
+	}
+	if rows, err = set.Execute(ctx, actor(), switchOption(module.ValueOff, hub, "")); err != nil || optionRow(t, rows, module.OwnLevels).InUse {
+		t.Errorf("own levels after the hub left it out = %v, %v", rows, err)
+	}
+	if _, err = set.Execute(ctx, actor(), switchOption(settingservice.OptionInherit, hub, "")); err != nil {
+		t.Fatal(err)
+	}
+	if _, held := store.rows[hubAt][ownLevelsKey]; held {
+		t.Error("INHERIT kept the hub's own value")
+	}
+
+	refusals := []struct {
+		name string
+		cmd  settingservice.SetModuleOptionCommand
+		code string
+	}{
+		{"AVAILABLE at a hub", switchOption(module.ValueAvailable, hub, ""), module.OptionValueInvalidCode},
+		{"a value no option takes", switchOption("MAYBE", hub, ""), module.OptionValueInvalidCode},
+		{"a collection, for an option each hub chooses", switchOption(module.ValueOff, "", list), module.OptionHubOnlyCode},
+		{"a collection leaving it to its hub, all the same", switchOption(settingservice.OptionInherit, "", list), module.OptionHubOnlyCode},
+		{"an option the product does not have", settingservice.SetModuleOptionCommand{
+			Option: module.OptionRef{Module: module.Workflows, Option: "nothing"}, Value: module.ValueOn,
+		}, module.OptionUnknownCode},
+		{"hubs named with a hub's write", settingservice.SetModuleOptionCommand{
+			Option: module.OwnLevels, Value: module.ValueOn, HubID: hub, HubIDs: []shared.ID{hub},
+		}, "module.hubs_with_on_only"},
+	}
+	for _, refusal := range refusals {
+		if _, err := set.Execute(ctx, actor(), refusal.cmd); !refusedWith(err, refusal.code) {
+			t.Errorf("%s = %v, want %s", refusal.name, err, refusal.code)
+		}
+	}
+
+	// Not allowed at the workspace: a hub never adds it.
+	if _, err = set.Execute(ctx, actor(), switchOption(module.ValueOff, "", "")); err != nil {
+		t.Fatal(err)
+	}
+	if _, err = set.Execute(ctx, actor(), switchOption(module.ValueOn, hub, "")); !refusedWith(err, "setting.not_allowed") {
+		t.Errorf("a hub adding what the workspace does not allow = %v, want setting.not_allowed", err)
+	}
+	// A plan's lock holds at the workspace.
+	store.plan.Entries[ownLevelsKey] = domain.Entry{Value: module.ValueOn, Hold: domain.HoldLock}
+	if _, err = set.Execute(ctx, actor(), switchOption(module.ValueAvailable, "", "")); !refusedWith(err, "setting.locked") {
+		t.Errorf("a workspace's write under a plan's lock = %v, want setting.locked", err)
+	}
+
+	for _, entry := range sink.entries {
+		if entry.Action != settingservice.ModuleOptionSwitchedAction || entry.ActorID != lena {
+			t.Errorf("trail entry %+v", entry)
+		}
+	}
+	if len(sink.entries) != 4 {
+		t.Errorf("the trail holds %d entries, want one per write, 4", len(sink.entries))
+	}
+}
+
+// UC-WRK-50 check 10: the workspace changes a product's standard set; a hub adding the product
+// afterwards gets the changed set, and no hub using it changes - each keeps what it had as its own.
+func TestAStandardSetReachesOnlyTheHubsThatAddTheProductLater(t *testing.T) {
+	ctx := context.Background()
+	modules, store, sink := fixture()
+	workflowsOn(store)
+	using := shared.MustParseID("018f0000-0000-7000-8000-000000000011")
+	without := shared.MustParseID("018f0000-0000-7000-8000-000000000012")
+	decided := shared.MustParseID("018f0000-0000-7000-8000-000000000013")
+	store.hubs = []shared.ID{using, without, decided}
+	store.rows[settingrepo.Place{Level: domain.LevelHub, ScopeID: without}] = map[domain.Key]domain.Entry{
+		module.Workflows.SettingKey(): {Value: false, Hold: domain.HoldSet},
+	}
+	store.rows[settingrepo.Place{Level: domain.LevelHub, ScopeID: decided}] = map[domain.Key]domain.Entry{
+		ownLevelsKey: {Value: module.ValueOn, Hold: domain.HoldSet},
+	}
+	set := settingservice.SetModuleOption{Modules: modules}
+
+	if _, err := set.Execute(ctx, actor(), switchOption(module.ValueOn, "", "")); err != nil {
+		t.Fatal(err)
+	}
+	stored := func(id shared.ID) any {
+		return store.rows[settingrepo.Place{Level: domain.LevelHub, ScopeID: id}][ownLevelsKey].Value
+	}
+	if stored(using) != module.ValueOff {
+		t.Errorf("the hub using Workflows stores %v, want what it had, OFF", stored(using))
+	}
+	if stored(without) != nil || stored(decided) != module.ValueOn {
+		t.Errorf("a hub without the product or with its own value was written: %v, %v", stored(without), stored(decided))
+	}
+	// The hub made afterwards is the fixture's own, unknown to the store's list.
+	rows, err := settingservice.ListModuleOptions{Modules: modules}.Execute(ctx, actor(), module.Workflows, hub, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !optionRow(t, rows, module.OwnLevels).InUse {
+		t.Error("a hub made after the change does not get the changed standard set")
+	}
+	if last := sink.entries[len(sink.entries)-1]; len(last.Changes) < 2 {
+		t.Errorf("the trail does not count the hubs kept: %+v", last.Changes)
+	}
+
+	// A write that leaves what a hub storing nothing uses unchanged writes no hub.
+	store.hubs = append(store.hubs, shared.MustParseID("018f0000-0000-7000-8000-000000000014"))
+	if _, err := set.Execute(ctx, actor(), switchOption(module.ValueOn, "", "")); err != nil {
+		t.Fatal(err)
+	}
+	if stored(store.hubs[3]) != nil {
+		t.Error("an unchanged standard set wrote a hub")
+	}
+
+	// The hubs named get the option as well.
+	if _, err := set.Execute(ctx, actor(), settingservice.SetModuleOptionCommand{
+		Option: module.OwnLevels, Value: module.ValueAvailable, HubIDs: []shared.ID{hub},
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if got := store.rows[hubAt][ownLevelsKey].Value; got != module.ValueOn {
+		t.Errorf("the hub named stores %v, want ON", got)
+	}
+}

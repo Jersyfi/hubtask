@@ -73,6 +73,8 @@ func Descriptors() []usecase.Descriptor {
 		settingservice.ListModules{}.Descriptor(),
 		settingservice.ListContainerModules{}.Descriptor(),
 		settingservice.SetModule{}.Descriptor(),
+		settingservice.ListModuleOptions{}.Descriptor(),
+		settingservice.SetModuleOption{}.Descriptor(),
 		settingservice.PreviewModuleReach{}.Descriptor(),
 		settingservice.ReadSettingsCatalogue{}.Descriptor(),
 		configservice.ReadConfigSchema{}.Descriptor(),

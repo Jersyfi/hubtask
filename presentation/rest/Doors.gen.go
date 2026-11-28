@@ -411,6 +411,7 @@ var restDoors = map[string]restDoor{
 	"listMailReceipts":                  {UseCase: "ListMailReceipts", Status: 200, Query: []string(nil), IfMatch: false, IfMatchAs: "", StepUp: false, BodyRequired: false, ETag: "", BodyAs: "", Location: "", NullClears: false, Integers: []string(nil)},
 	"listMailboxes":                     {UseCase: "ListMailboxes", Status: 200, Query: []string(nil), IfMatch: false, IfMatchAs: "", StepUp: false, BodyRequired: false, ETag: "", BodyAs: "", Location: "", NullClears: false, Integers: []string(nil)},
 	"listMemberships":                   {UseCase: "ListMemberships", Status: 200, Query: []string{"cursor", "scope_id", "scope_type", "size"}, IfMatch: false, IfMatchAs: "", StepUp: false, BodyRequired: false, ETag: "", BodyAs: "", Location: "", NullClears: false, Integers: []string{"size"}},
+	"listModuleOptions":                 {UseCase: "ListModuleOptions", Status: 200, Query: []string{"collection_id", "hub_id"}, IfMatch: false, IfMatchAs: "", StepUp: false, BodyRequired: false, ETag: "", BodyAs: "", Location: "", NullClears: false, Integers: []string(nil)},
 	"listModules":                       {UseCase: "ListModules", Status: 200, Query: []string{"hub_id"}, IfMatch: false, IfMatchAs: "", StepUp: false, BodyRequired: false, ETag: "", BodyAs: "", Location: "", NullClears: false, Integers: []string(nil)},
 	"listMyApprovals":                   {UseCase: "ListMyApprovals", Status: 200, Query: []string{"cursor", "limit"}, IfMatch: false, IfMatchAs: "", StepUp: false, BodyRequired: false, ETag: "", BodyAs: "", Location: "", NullClears: false, Integers: []string{"limit"}},
 	"listMyOpenEntries":                 {UseCase: "ListMyOpenEntries", Status: 200, Query: []string{"cursor", "size"}, IfMatch: false, IfMatchAs: "", StepUp: false, BodyRequired: false, ETag: "", BodyAs: "", Location: "", NullClears: false, Integers: []string{"size"}},
@@ -746,6 +747,7 @@ var restDoors = map[string]restDoor{
 	"setHubPrivacy":                     {UseCase: "SetHubPrivacy", Status: 200, Query: []string(nil), IfMatch: true, IfMatchAs: "", StepUp: false, BodyRequired: true, ETag: "version", BodyAs: "", Location: "", NullClears: false, Integers: []string(nil)},
 	"setItemEntryType":                  {UseCase: "SetItemEntryType", Status: 200, Query: []string(nil), IfMatch: true, IfMatchAs: "", StepUp: false, BodyRequired: true, ETag: "version", BodyAs: "", Location: "", NullClears: false, Integers: []string(nil)},
 	"setModule":                         {UseCase: "SetModule", Status: 200, Query: []string(nil), IfMatch: false, IfMatchAs: "", StepUp: false, BodyRequired: true, ETag: "", BodyAs: "", Location: "", NullClears: false, Integers: []string(nil)},
+	"setModuleOption":                   {UseCase: "SetModuleOption", Status: 200, Query: []string(nil), IfMatch: false, IfMatchAs: "", StepUp: false, BodyRequired: true, ETag: "", BodyAs: "", Location: "", NullClears: false, Integers: []string(nil)},
 	"setNotificationPreference":         {UseCase: "SetNotificationPreference", Status: 200, Query: []string(nil), IfMatch: false, IfMatchAs: "", StepUp: false, BodyRequired: true, ETag: "", BodyAs: "", Location: "", NullClears: false, Integers: []string(nil)},
 	"setOwnAiBudget":                    {UseCase: "SetOwnAiBudget", Status: 200, Query: []string(nil), IfMatch: false, IfMatchAs: "", StepUp: false, BodyRequired: true, ETag: "", BodyAs: "", Location: "", NullClears: false, Integers: []string{"own_tokens_per_day"}},
 	"setOwnAvatar":                      {UseCase: "SetOwnAvatar", Status: 200, Query: []string(nil), IfMatch: false, IfMatchAs: "", StepUp: false, BodyRequired: true, ETag: "", BodyAs: "", Location: "", NullClears: false, Integers: []string(nil)},
@@ -3534,6 +3536,12 @@ func (c *RestController) ListMemberships(w http.ResponseWriter, r *http.Request,
 	c.door(w, r, restDoors["listMemberships"], usecase.Input{}, params, nil, answerBy(membershipPageResponse))
 }
 
+// ListModuleOptions answers GET /tenant/modules/{module}/options by the generated mapping.
+func (c *RestController) ListModuleOptions(w http.ResponseWriter, r *http.Request, module openapi.Module, params openapi.ListModuleOptionsParams) {
+	var answer openapi.ModuleOptionList
+	c.door(w, r, restDoors["listModuleOptions"], usecase.Input{"module": string(module)}, params, nil, &answer)
+}
+
 // ListModules answers GET /tenant/modules by the generated mapping.
 func (c *RestController) ListModules(w http.ResponseWriter, r *http.Request, params openapi.ListModulesParams) {
 	var answer openapi.ModuleList
@@ -5649,6 +5657,13 @@ func (c *RestController) SetModule(w http.ResponseWriter, r *http.Request, modul
 	var body openapi.SetModuleJSONRequestBody
 	var answer openapi.ModuleList
 	c.door(w, r, restDoors["setModule"], usecase.Input{"module": string(module)}, nil, &body, &answer)
+}
+
+// SetModuleOption answers PUT /tenant/modules/{module}/options/{option} by the generated mapping.
+func (c *RestController) SetModuleOption(w http.ResponseWriter, r *http.Request, module openapi.Module, option string, params openapi.SetModuleOptionParams) {
+	var body openapi.SetModuleOptionJSONRequestBody
+	var answer openapi.ModuleOptionList
+	c.door(w, r, restDoors["setModuleOption"], usecase.Input{"module": string(module), "option": option}, params, &body, &answer)
 }
 
 // SetNotificationPreference answers PUT /accounts/{accountId}/notification-preferences/{category}/{channel} by the generated mapping.

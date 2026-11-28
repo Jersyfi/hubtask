@@ -2002,6 +2002,27 @@ var generatedCommands = []door{
 			{Name: "containerId", Kind: "uuid", Help: "", Required: true},
 		},
 		HasBody: false, BodyRequired: false, IfMatch: false, StepUp: false, List: false, Columns: []string{}},
+	{Group: "module", Verb: "option", OperationID: "setModuleOption", Method: "PUT", Path: "/tenant/modules/{module}/options/{option}", Summary: "Add an option of a product, leave it out, or leave it to the level above",
+		PathParams: []doorParam{
+			{Name: "module", Kind: "string", Help: "", Required: true},
+			{Name: "option", Kind: "string", Help: "", Required: true},
+		},
+		Body: []doorParam{
+			{Name: "collection_id", Kind: "uuid", Help: "The collection to write it for, for an option a collection may leave out", Required: false},
+			{Name: "hub_id", Kind: "uuid", Help: "The hub to write it for; omitted is the workspace", Required: false},
+			{Name: "hub_ids", Kind: "strings", Help: "With `ON` or `AVAILABLE` at the workspace: the existing hubs the option is added in as well", Required: false},
+			{Name: "value", Kind: "string", Help: "The value to store, or INHERIT to leave it to the level above", Required: true},
+		},
+		HasBody: true, BodyRequired: true, IfMatch: false, StepUp: false, List: true, Columns: []string{"kind"}},
+	{Group: "module", Verb: "options", OperationID: "listModuleOptions", Method: "GET", Path: "/tenant/modules/{module}/options", Summary: "The options of a product at the workspace, a hub or a collection",
+		PathParams: []doorParam{
+			{Name: "module", Kind: "string", Help: "", Required: true},
+		},
+		Query: []doorParam{
+			{Name: "collection_id", Kind: "uuid", Help: "", Required: false},
+			{Name: "hub_id", Kind: "uuid", Help: "", Required: false},
+		},
+		HasBody: false, BodyRequired: false, IfMatch: false, StepUp: false, List: true, Columns: []string{"kind"}},
 	{Group: "module", Verb: "reach", OperationID: "previewModuleReach", Method: "GET", Path: "/tenant/modules/{module}/reach", Summary: "How many people switching a module off would leave without it",
 		PathParams: []doorParam{
 			{Name: "module", Kind: "string", Help: "", Required: true},

@@ -1850,6 +1850,14 @@ func (pending) ListContainerModules(w http.ResponseWriter, r *http.Request, _ op
 	notAvailable(w, r)
 }
 
+func (pending) ListModuleOptions(w http.ResponseWriter, r *http.Request, _ openapi.Module, _ openapi.ListModuleOptionsParams) {
+	notAvailable(w, r)
+}
+
+func (pending) SetModuleOption(w http.ResponseWriter, r *http.Request, _ openapi.Module, _ string, _ openapi.SetModuleOptionParams) {
+	notAvailable(w, r)
+}
+
 func (pending) ReadSettingsCatalogue(w http.ResponseWriter, r *http.Request) {
 	notAvailable(w, r)
 }

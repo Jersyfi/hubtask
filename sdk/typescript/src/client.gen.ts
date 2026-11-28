@@ -3672,6 +3672,16 @@ export class HubtaskClient {
     return this.call("GET", "/tenant/modules/{module}/reach", { "module": module }, options.query, {  }, undefined, "none", undefined, "json", options.signal);
   }
 
+  /** The options of a product at the workspace, a hub or a collection */
+  listModuleOptions(module: string, options: CallOptions & { readonly query?: NonNullable<operations["listModuleOptions"]['parameters']['query']> } = {}): Promise<operations["listModuleOptions"]['responses'][200]['content']["application/json"]> {
+    return this.call("GET", "/tenant/modules/{module}/options", { "module": module }, options.query, {  }, undefined, "none", undefined, "json", options.signal);
+  }
+
+  /** Add an option of a product, leave it out, or leave it to the level above */
+  setModuleOption(module: string, option: string, body: NonNullable<operations["setModuleOption"]['requestBody']>['content']["application/json"], options: CallOptions & { readonly idempotencyKey?: string } = {}): Promise<operations["setModuleOption"]['responses'][200]['content']["application/json"]> {
+    return this.call("PUT", "/tenant/modules/{module}/options/{option}", { "module": module, "option": option }, undefined, { "Idempotency-Key": options.idempotencyKey }, body, "json", "application/json", "json", options.signal);
+  }
+
   /** The presets a hub or collection can start from */
   listPresets(options: CallOptions = {}): Promise<operations["listPresets"]['responses'][200]['content']["application/json"]> {
     return this.call("GET", "/presets", {  }, undefined, {  }, undefined, "none", undefined, "json", options.signal);

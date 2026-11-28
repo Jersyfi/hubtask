@@ -2917,6 +2917,14 @@ class Client:
         """How many people switching a module off would leave without it"""
         return self._call("GET", "/tenant/modules/{module}/reach", {"module": module}, query, {}, None, "none", None, "json")
 
+    def list_module_options(self, module: str, *, query: dict[str, Any] | None = None) -> "ModuleOptionList":
+        """The options of a product at the workspace, a hub or a collection"""
+        return self._call("GET", "/tenant/modules/{module}/options", {"module": module}, query, {}, None, "none", None, "json")
+
+    def set_module_option(self, module: str, option: str, body: "ModuleOptionSwitch", *, idempotency_key: str | None = None) -> "ModuleOptionList":
+        """Add an option of a product, leave it out, or leave it to the level above"""
+        return self._call("PUT", "/tenant/modules/{module}/options/{option}", {"module": module, "option": option}, None, {"Idempotency-Key": idempotency_key}, body, "json", "application/json", "json")
+
     def list_presets(self) -> dict[str, Any]:
         """The presets a hub or collection can start from"""
         return self._call("GET", "/presets", {}, None, {}, None, "none", None, "json")

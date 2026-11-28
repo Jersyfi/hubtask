@@ -3369,6 +3369,31 @@ class ModuleSwitch(TypedDict, total=False):
     hub_id: str
     hub_ids: list[str]
 
+ModuleOptionValue = Literal["ON", "AVAILABLE", "OFF"]
+
+class ModuleOption(TypedDict, total=False):
+    module: Required["Module"]
+    option: Required[str]
+    setting: Required[str]
+    kind: Required[Literal["CHOICE", "FLAG"]]
+    collection: Required[bool]
+    standard: Required[bool]
+    needs: Required[list[str]]
+    value: Required["ModuleOptionValue" | bool]
+    on: Required[bool]
+    source: Required["SettingSource"]
+    locked_by: "SettingSource"
+    locked_by_person: str
+
+class ModuleOptionList(TypedDict, total=False):
+    data: Required[list["ModuleOption"]]
+
+class ModuleOptionSwitch(TypedDict, total=False):
+    value: Required[Literal["ON", "AVAILABLE", "OFF", "INHERIT"]]
+    hub_id: str
+    collection_id: str
+    hub_ids: list[str]
+
 PlanFeature = Literal["AUTOMATION_RULES", "WEBHOOKS", "OWN_SIGN_IN_PROVIDERS"]
 
 class PlanChange(TypedDict, total=False):

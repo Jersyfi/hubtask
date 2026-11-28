@@ -7525,6 +7525,69 @@ func (e Module) Valid() bool {
 	}
 }
 
+// Defines values for ModuleOptionKind.
+const (
+	ModuleOptionKindCHOICE ModuleOptionKind = "CHOICE"
+	ModuleOptionKindFLAG   ModuleOptionKind = "FLAG"
+)
+
+// Valid indicates whether the value is a known member of the ModuleOptionKind enum.
+func (e ModuleOptionKind) Valid() bool {
+	switch e {
+	case ModuleOptionKindCHOICE:
+		return true
+	case ModuleOptionKindFLAG:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ModuleOptionSwitchValue.
+const (
+	ModuleOptionSwitchValueAVAILABLE ModuleOptionSwitchValue = "AVAILABLE"
+	ModuleOptionSwitchValueINHERIT   ModuleOptionSwitchValue = "INHERIT"
+	ModuleOptionSwitchValueOFF       ModuleOptionSwitchValue = "OFF"
+	ModuleOptionSwitchValueON        ModuleOptionSwitchValue = "ON"
+)
+
+// Valid indicates whether the value is a known member of the ModuleOptionSwitchValue enum.
+func (e ModuleOptionSwitchValue) Valid() bool {
+	switch e {
+	case ModuleOptionSwitchValueAVAILABLE:
+		return true
+	case ModuleOptionSwitchValueINHERIT:
+		return true
+	case ModuleOptionSwitchValueOFF:
+		return true
+	case ModuleOptionSwitchValueON:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ModuleOptionValue.
+const (
+	ModuleOptionValueAVAILABLE ModuleOptionValue = "AVAILABLE"
+	ModuleOptionValueOFF       ModuleOptionValue = "OFF"
+	ModuleOptionValueON        ModuleOptionValue = "ON"
+)
+
+// Valid indicates whether the value is a known member of the ModuleOptionValue enum.
+func (e ModuleOptionValue) Valid() bool {
+	switch e {
+	case ModuleOptionValueAVAILABLE:
+		return true
+	case ModuleOptionValueOFF:
+		return true
+	case ModuleOptionValueON:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for ModuleSwitchSwitch.
 const (
 	ModuleSwitchSwitchINHERIT ModuleSwitchSwitch = "INHERIT"
@@ -21986,6 +22049,82 @@ type ModuleList struct {
 	Modules []ModuleState `json:"modules"`
 }
 
+// ModuleOption defines model for ModuleOption.
+type ModuleOption struct {
+	// Collection Whether a collection may leave it out; otherwise each hub chooses it.
+	Collection bool `json:"collection"`
+
+	// Kind FLAG for an option that is an existing flag, true or false.
+	Kind ModuleOptionKind `json:"kind"`
+
+	// LockedBy The level a value in force comes from; `DEFAULT` is Hubtask's own.
+	LockedBy *SettingSource `json:"locked_by,omitempty"`
+
+	// LockedByPerson Who locked it, where the level that locked it records a person.
+	LockedByPerson *openapi_types.UUID `json:"locked_by_person,omitempty"`
+
+	// Module A module of the suite - a family of building blocks switched on for a place.
+	Module Module `json:"module"`
+
+	// Needs What it cannot be in use without, as `module.option` or a product's key.
+	Needs []string `json:"needs"`
+
+	// On Whether it is in use at the place.
+	On bool `json:"on"`
+
+	// Option Examples: own_levels
+	Option string `json:"option"`
+
+	// Setting Its key in the settings catalogue, `module.workflows.own_levels`, or the flag's own key.
+	Setting string `json:"setting"`
+
+	// Source The level a value in force comes from; `DEFAULT` is Hubtask's own.
+	Source SettingSource `json:"source"`
+
+	// Standard Hubtask's own default - in the standard set where nothing is stored.
+	Standard bool `json:"standard"`
+
+	// Value The value in force at the place.
+	Value ModuleOption_Value `json:"value"`
+}
+
+// ModuleOptionKind FLAG for an option that is an existing flag, true or false.
+type ModuleOptionKind string
+
+// ModuleOptionValue1 defines model for ModuleOption.Value.1.
+type ModuleOptionValue1 = bool
+
+// ModuleOption_Value The value in force at the place.
+type ModuleOption_Value struct {
+	union json.RawMessage
+}
+
+// ModuleOptionList defines model for ModuleOptionList.
+type ModuleOptionList struct {
+	Data []ModuleOption `json:"data"`
+}
+
+// ModuleOptionSwitch defines model for ModuleOptionSwitch.
+type ModuleOptionSwitch struct {
+	// CollectionId The collection to write it for, for an option a collection may leave out.
+	CollectionId *openapi_types.UUID `json:"collection_id,omitempty"`
+
+	// HubId The hub to write it for; omitted is the workspace.
+	HubId *openapi_types.UUID `json:"hub_id,omitempty"`
+
+	// HubIds With `ON` or `AVAILABLE` at the workspace: the existing hubs the option is added in as well. More than 200 are refused as `module.hubs_too_many`.
+	HubIds *[]openapi_types.UUID `json:"hub_ids,omitempty"`
+
+	// Value The value to store, or INHERIT to leave it to the level above.
+	Value ModuleOptionSwitchValue `json:"value"`
+}
+
+// ModuleOptionSwitchValue The value to store, or INHERIT to leave it to the level above.
+type ModuleOptionSwitchValue string
+
+// ModuleOptionValue An option's value: `ON` (allowed, and in the standard set a hub gets) and `AVAILABLE` (allowed, not in it) at the installation, a plan and the workspace; `ON` and `OFF` at a hub and a collection, which only narrow. `OFF` above a hub allows it nowhere.
+type ModuleOptionValue string
+
 // ModuleReach defines model for ModuleReach.
 type ModuleReach struct {
 	HubId *openapi_types.UUID `json:"hub_id,omitempty"`
@@ -32451,6 +32590,18 @@ type ListModulesParams struct {
 	HubId *openapi_types.UUID `form:"hub_id,omitempty" json:"hub_id,omitempty"`
 }
 
+// ListModuleOptionsParams defines parameters for ListModuleOptions.
+type ListModuleOptionsParams struct {
+	HubId        *openapi_types.UUID `form:"hub_id,omitempty" json:"hub_id,omitempty"`
+	CollectionId *openapi_types.UUID `form:"collection_id,omitempty" json:"collection_id,omitempty"`
+}
+
+// SetModuleOptionParams defines parameters for SetModuleOption.
+type SetModuleOptionParams struct {
+	// IdempotencyKey A UUID; identical requests return the same result for 24 h. Two answers are not kept: a `5xx`, and `403 auth.step_up_required` - neither is an outcome of the request, so the repeat reaches the operation again. A client that is asked for a proof retries with the proof under the same key.
+	IdempotencyKey *IdempotencyKey `json:"Idempotency-Key,omitempty"`
+}
+
 // PreviewModuleReachParams defines parameters for PreviewModuleReach.
 type PreviewModuleReachParams struct {
 	HubId *openapi_types.UUID `form:"hub_id,omitempty" json:"hub_id,omitempty"`
@@ -34016,6 +34167,9 @@ type SetWorkspacePictureJSONRequestBody = WorkspacePictureInput
 // SetModuleJSONRequestBody defines body for SetModule for application/json ContentType.
 type SetModuleJSONRequestBody = ModuleSwitch
 
+// SetModuleOptionJSONRequestBody defines body for SetModuleOption for application/json ContentType.
+type SetModuleOptionJSONRequestBody = ModuleOptionSwitch
+
 // SetUpOwnDomainJSONRequestBody defines body for SetUpOwnDomain for application/json ContentType.
 type SetUpOwnDomainJSONRequestBody = OwnDomainSetUp
 
@@ -34545,6 +34699,68 @@ func (a ScimUser) MarshalJSON() ([]byte, error) {
 		}
 	}
 	return json.Marshal(object)
+}
+
+// AsModuleOptionValue returns the union data inside the ModuleOption_Value as a ModuleOptionValue
+func (t ModuleOption_Value) AsModuleOptionValue() (ModuleOptionValue, error) {
+	var body ModuleOptionValue
+	err := json.Unmarshal(t.union, &body)
+	return body, err
+}
+
+// FromModuleOptionValue overwrites any union data inside the ModuleOption_Value as the provided ModuleOptionValue
+func (t *ModuleOption_Value) FromModuleOptionValue(v ModuleOptionValue) error {
+	b, err := json.Marshal(v)
+	t.union = b
+	return err
+}
+
+// MergeModuleOptionValue performs a merge with any union data inside the ModuleOption_Value, using the provided ModuleOptionValue
+func (t *ModuleOption_Value) MergeModuleOptionValue(v ModuleOptionValue) error {
+	b, err := json.Marshal(v)
+	if err != nil {
+		return err
+	}
+
+	merged, err := runtime.JSONMerge(t.union, b)
+	t.union = merged
+	return err
+}
+
+// AsModuleOptionValue1 returns the union data inside the ModuleOption_Value as a ModuleOptionValue1
+func (t ModuleOption_Value) AsModuleOptionValue1() (ModuleOptionValue1, error) {
+	var body ModuleOptionValue1
+	err := json.Unmarshal(t.union, &body)
+	return body, err
+}
+
+// FromModuleOptionValue1 overwrites any union data inside the ModuleOption_Value as the provided ModuleOptionValue1
+func (t *ModuleOption_Value) FromModuleOptionValue1(v ModuleOptionValue1) error {
+	b, err := json.Marshal(v)
+	t.union = b
+	return err
+}
+
+// MergeModuleOptionValue1 performs a merge with any union data inside the ModuleOption_Value, using the provided ModuleOptionValue1
+func (t *ModuleOption_Value) MergeModuleOptionValue1(v ModuleOptionValue1) error {
+	b, err := json.Marshal(v)
+	if err != nil {
+		return err
+	}
+
+	merged, err := runtime.JSONMerge(t.union, b)
+	t.union = merged
+	return err
+}
+
+func (t ModuleOption_Value) MarshalJSON() ([]byte, error) {
+	b, err := t.union.MarshalJSON()
+	return b, err
+}
+
+func (t *ModuleOption_Value) UnmarshalJSON(b []byte) error {
+	err := t.union.UnmarshalJSON(b)
+	return err
 }
 
 // RequestEditorFn is the function signature for the RequestEditor callback function
@@ -45813,6 +46029,31 @@ type ClientInterface interface {
 	//
 	// Corresponds with PUT /tenant/modules/{module} (the `SetModule` operationId).
 	SetModule(ctx context.Context, module Module, body SetModuleJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ListModuleOptions The options of a product at the workspace, a hub or a collection
+	//
+	// Every option of the product - a part of it a place may leave out - at the workspace, at one hub with `hub_id`, or at one collection with `collection_id`: its value in force (`ON`, `AVAILABLE` or `OFF`, or true or false for an option that is a flag), which level decided it and which locked it, and whether it is in use there (`on`). At the workspace an option is in use where it is allowed; a hub and a collection use it where the product is on there and the option is on. A product without options answers an empty list. Needs the right to change the shape of the place, or to read its configuration.
+	//
+	// Corresponds with GET /tenant/modules/{module}/options (the `ListModuleOptions` operationId).
+	ListModuleOptions(ctx context.Context, module Module, params *ListModuleOptionsParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// SetModuleOptionWithBody Add an option of a product, leave it out, or leave it to the level above
+	//
+	// Writes one option of the product at the workspace, at one hub with `hub_id`, or at one collection with `collection_id`, or leaves it to the level above with `INHERIT`. At the workspace `ON` allows the option and puts it in the standard set a hub gets when it adds the product, `AVAILABLE` allows it outside that set, and `OFF` allows it nowhere; a hub and a collection store only `ON` or `OFF` (`module.option_value_invalid`). A collection writes only an option it may leave out (`module.option_hub_only`) and never uses one its hub does not (`module.option_not_in_hub`). A hub or a collection where the product is off is refused with `module.off`; `ON` where a level above holds `OFF` with `setting.not_allowed`; a lock above with `setting.locked`, its `origin` as the parameter; leaving out what an option in use needs with `module.needed`. A write at the workspace changes no hub that uses the product: each hub storing nothing for the option keeps the value it had as its own. `hub_ids` goes with `ON` or `AVAILABLE` at the workspace only and adds the option in each hub named. Leaving an option out hides what it holds and deletes nothing. Needs the right to change the shape of the place, and of each hub named. Every write is in the audit trail. The answer is every option of the product at the place.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with PUT /tenant/modules/{module}/options/{option} (the `SetModuleOption` operationId).
+	SetModuleOptionWithBody(ctx context.Context, module Module, option string, params *SetModuleOptionParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// SetModuleOption Add an option of a product, leave it out, or leave it to the level above
+	//
+	// Writes one option of the product at the workspace, at one hub with `hub_id`, or at one collection with `collection_id`, or leaves it to the level above with `INHERIT`. At the workspace `ON` allows the option and puts it in the standard set a hub gets when it adds the product, `AVAILABLE` allows it outside that set, and `OFF` allows it nowhere; a hub and a collection store only `ON` or `OFF` (`module.option_value_invalid`). A collection writes only an option it may leave out (`module.option_hub_only`) and never uses one its hub does not (`module.option_not_in_hub`). A hub or a collection where the product is off is refused with `module.off`; `ON` where a level above holds `OFF` with `setting.not_allowed`; a lock above with `setting.locked`, its `origin` as the parameter; leaving out what an option in use needs with `module.needed`. A write at the workspace changes no hub that uses the product: each hub storing nothing for the option keeps the value it had as its own. `hub_ids` goes with `ON` or `AVAILABLE` at the workspace only and adds the option in each hub named. Leaving an option out hides what it holds and deletes nothing. Needs the right to change the shape of the place, and of each hub named. Every write is in the audit trail. The answer is every option of the product at the place.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with PUT /tenant/modules/{module}/options/{option} (the `SetModuleOption` operationId).
+	SetModuleOption(ctx context.Context, module Module, option string, params *SetModuleOptionParams, body SetModuleOptionJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// PreviewModuleReach How many people switching a module off would leave without it
 	//
@@ -70255,6 +70496,61 @@ func (c *Client) SetModuleWithBody(ctx context.Context, module Module, contentTy
 // Corresponds with PUT /tenant/modules/{module} (the `SetModule` operationId).
 func (c *Client) SetModule(ctx context.Context, module Module, body SetModuleJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewSetModuleRequest(c.Server, module, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ListModuleOptions The options of a product at the workspace, a hub or a collection
+//
+// Every option of the product - a part of it a place may leave out - at the workspace, at one hub with `hub_id`, or at one collection with `collection_id`: its value in force (`ON`, `AVAILABLE` or `OFF`, or true or false for an option that is a flag), which level decided it and which locked it, and whether it is in use there (`on`). At the workspace an option is in use where it is allowed; a hub and a collection use it where the product is on there and the option is on. A product without options answers an empty list. Needs the right to change the shape of the place, or to read its configuration.
+//
+// Corresponds with GET /tenant/modules/{module}/options (the `ListModuleOptions` operationId).
+func (c *Client) ListModuleOptions(ctx context.Context, module Module, params *ListModuleOptionsParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewListModuleOptionsRequest(c.Server, module, params)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// SetModuleOptionWithBody Add an option of a product, leave it out, or leave it to the level above
+//
+// Writes one option of the product at the workspace, at one hub with `hub_id`, or at one collection with `collection_id`, or leaves it to the level above with `INHERIT`. At the workspace `ON` allows the option and puts it in the standard set a hub gets when it adds the product, `AVAILABLE` allows it outside that set, and `OFF` allows it nowhere; a hub and a collection store only `ON` or `OFF` (`module.option_value_invalid`). A collection writes only an option it may leave out (`module.option_hub_only`) and never uses one its hub does not (`module.option_not_in_hub`). A hub or a collection where the product is off is refused with `module.off`; `ON` where a level above holds `OFF` with `setting.not_allowed`; a lock above with `setting.locked`, its `origin` as the parameter; leaving out what an option in use needs with `module.needed`. A write at the workspace changes no hub that uses the product: each hub storing nothing for the option keeps the value it had as its own. `hub_ids` goes with `ON` or `AVAILABLE` at the workspace only and adds the option in each hub named. Leaving an option out hides what it holds and deletes nothing. Needs the right to change the shape of the place, and of each hub named. Every write is in the audit trail. The answer is every option of the product at the place.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with PUT /tenant/modules/{module}/options/{option} (the `SetModuleOption` operationId).
+func (c *Client) SetModuleOptionWithBody(ctx context.Context, module Module, option string, params *SetModuleOptionParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewSetModuleOptionRequestWithBody(c.Server, module, option, params, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// SetModuleOption Add an option of a product, leave it out, or leave it to the level above
+//
+// Writes one option of the product at the workspace, at one hub with `hub_id`, or at one collection with `collection_id`, or leaves it to the level above with `INHERIT`. At the workspace `ON` allows the option and puts it in the standard set a hub gets when it adds the product, `AVAILABLE` allows it outside that set, and `OFF` allows it nowhere; a hub and a collection store only `ON` or `OFF` (`module.option_value_invalid`). A collection writes only an option it may leave out (`module.option_hub_only`) and never uses one its hub does not (`module.option_not_in_hub`). A hub or a collection where the product is off is refused with `module.off`; `ON` where a level above holds `OFF` with `setting.not_allowed`; a lock above with `setting.locked`, its `origin` as the parameter; leaving out what an option in use needs with `module.needed`. A write at the workspace changes no hub that uses the product: each hub storing nothing for the option keeps the value it had as its own. `hub_ids` goes with `ON` or `AVAILABLE` at the workspace only and adds the option in each hub named. Leaving an option out hides what it holds and deletes nothing. Needs the right to change the shape of the place, and of each hub named. Every write is in the audit trail. The answer is every option of the product at the place.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with PUT /tenant/modules/{module}/options/{option} (the `SetModuleOption` operationId).
+func (c *Client) SetModuleOption(ctx context.Context, module Module, option string, params *SetModuleOptionParams, body SetModuleOptionJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewSetModuleOptionRequest(c.Server, module, option, params, body)
 	if err != nil {
 		return nil, err
 	}
@@ -111771,6 +112067,148 @@ func NewSetModuleRequestWithBody(server string, module Module, contentType strin
 	return req, nil
 }
 
+// NewListModuleOptionsRequest constructs an http.Request for the ListModuleOptions method
+func NewListModuleOptionsRequest(server string, module Module, params *ListModuleOptionsParams) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "module", module, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/tenant/modules/%s/options", pathParam0)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if params.HubId != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "hub_id", *params.HubId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: "uuid"}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.CollectionId != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "collection_id", *params.CollectionId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: "uuid"}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewSetModuleOptionRequest calls the generic SetModuleOption builder with application/json body
+func NewSetModuleOptionRequest(server string, module Module, option string, params *SetModuleOptionParams, body SetModuleOptionJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := json.Marshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewSetModuleOptionRequestWithBody(server, module, option, params, "application/json", bodyReader)
+}
+
+// NewSetModuleOptionRequestWithBody constructs an http.Request for the SetModuleOption method, with any body, and a specified content type
+func NewSetModuleOptionRequestWithBody(server string, module Module, option string, params *SetModuleOptionParams, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "module", module, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "option", option, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/tenant/modules/%s/options/%s", pathParam0, pathParam1)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPut, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	if params != nil {
+
+		if params.IdempotencyKey != nil {
+			var headerParam0 string
+
+			headerParam0, err = runtime.StyleParamWithOptions("simple", false, "Idempotency-Key", *params.IdempotencyKey, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: "uuid"})
+			if err != nil {
+				return nil, err
+			}
+
+			req.Header.Set("Idempotency-Key", headerParam0)
+		}
+
+	}
+
+	return req, nil
+}
+
 // NewPreviewModuleReachRequest constructs an http.Request for the PreviewModuleReach method
 func NewPreviewModuleReachRequest(server string, module Module, params *PreviewModuleReachParams) (*http.Request, error) {
 	var err error
@@ -128143,6 +128581,33 @@ type ClientWithResponsesInterface interface {
 	//
 	// Corresponds with PUT /tenant/modules/{module} (the `SetModule` operationId).
 	SetModuleWithResponse(ctx context.Context, module Module, body SetModuleJSONRequestBody, reqEditors ...RequestEditorFn) (*SetModuleResult, error)
+
+	// ListModuleOptionsWithResponse The options of a product at the workspace, a hub or a collection
+	//
+	// Every option of the product - a part of it a place may leave out - at the workspace, at one hub with `hub_id`, or at one collection with `collection_id`: its value in force (`ON`, `AVAILABLE` or `OFF`, or true or false for an option that is a flag), which level decided it and which locked it, and whether it is in use there (`on`). At the workspace an option is in use where it is allowed; a hub and a collection use it where the product is on there and the option is on. A product without options answers an empty list. Needs the right to change the shape of the place, or to read its configuration.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /tenant/modules/{module}/options (the `ListModuleOptions` operationId).
+	ListModuleOptionsWithResponse(ctx context.Context, module Module, params *ListModuleOptionsParams, reqEditors ...RequestEditorFn) (*ListModuleOptionsResult, error)
+
+	// SetModuleOptionWithBodyWithResponse Add an option of a product, leave it out, or leave it to the level above
+	//
+	// Writes one option of the product at the workspace, at one hub with `hub_id`, or at one collection with `collection_id`, or leaves it to the level above with `INHERIT`. At the workspace `ON` allows the option and puts it in the standard set a hub gets when it adds the product, `AVAILABLE` allows it outside that set, and `OFF` allows it nowhere; a hub and a collection store only `ON` or `OFF` (`module.option_value_invalid`). A collection writes only an option it may leave out (`module.option_hub_only`) and never uses one its hub does not (`module.option_not_in_hub`). A hub or a collection where the product is off is refused with `module.off`; `ON` where a level above holds `OFF` with `setting.not_allowed`; a lock above with `setting.locked`, its `origin` as the parameter; leaving out what an option in use needs with `module.needed`. A write at the workspace changes no hub that uses the product: each hub storing nothing for the option keeps the value it had as its own. `hub_ids` goes with `ON` or `AVAILABLE` at the workspace only and adds the option in each hub named. Leaving an option out hides what it holds and deletes nothing. Needs the right to change the shape of the place, and of each hub named. Every write is in the audit trail. The answer is every option of the product at the place.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PUT /tenant/modules/{module}/options/{option} (the `SetModuleOption` operationId).
+	SetModuleOptionWithBodyWithResponse(ctx context.Context, module Module, option string, params *SetModuleOptionParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*SetModuleOptionResult, error)
+
+	// SetModuleOptionWithResponse Add an option of a product, leave it out, or leave it to the level above
+	//
+	// Writes one option of the product at the workspace, at one hub with `hub_id`, or at one collection with `collection_id`, or leaves it to the level above with `INHERIT`. At the workspace `ON` allows the option and puts it in the standard set a hub gets when it adds the product, `AVAILABLE` allows it outside that set, and `OFF` allows it nowhere; a hub and a collection store only `ON` or `OFF` (`module.option_value_invalid`). A collection writes only an option it may leave out (`module.option_hub_only`) and never uses one its hub does not (`module.option_not_in_hub`). A hub or a collection where the product is off is refused with `module.off`; `ON` where a level above holds `OFF` with `setting.not_allowed`; a lock above with `setting.locked`, its `origin` as the parameter; leaving out what an option in use needs with `module.needed`. A write at the workspace changes no hub that uses the product: each hub storing nothing for the option keeps the value it had as its own. `hub_ids` goes with `ON` or `AVAILABLE` at the workspace only and adds the option in each hub named. Leaving an option out hides what it holds and deletes nothing. Needs the right to change the shape of the place, and of each hub named. Every write is in the audit trail. The answer is every option of the product at the place.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PUT /tenant/modules/{module}/options/{option} (the `SetModuleOption` operationId).
+	SetModuleOptionWithResponse(ctx context.Context, module Module, option string, params *SetModuleOptionParams, body SetModuleOptionJSONRequestBody, reqEditors ...RequestEditorFn) (*SetModuleOptionResult, error)
 
 	// PreviewModuleReachWithResponse How many people switching a module off would leave without it
 	//
@@ -170057,6 +170522,102 @@ func (r SetModuleResult) ContentType() string {
 	return ""
 }
 
+type ListModuleOptionsResult struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *ModuleOptionList
+	// ApplicationproblemJSON4XX the response for an HTTP 4XX `application/problem+json` response
+	ApplicationproblemJSON4XX *Problem
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r ListModuleOptionsResult) GetJSON200() *ModuleOptionList {
+	return r.JSON200
+}
+
+// GetApplicationproblemJSON4XX returns the response for an HTTP 4XX `application/problem+json` response
+func (r ListModuleOptionsResult) GetApplicationproblemJSON4XX() *Problem {
+	return r.ApplicationproblemJSON4XX
+}
+
+// GetBody returns the raw response body bytes
+func (r ListModuleOptionsResult) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ListModuleOptionsResult) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ListModuleOptionsResult) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ListModuleOptionsResult) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type SetModuleOptionResult struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *ModuleOptionList
+	// ApplicationproblemJSON4XX the response for an HTTP 4XX `application/problem+json` response
+	ApplicationproblemJSON4XX *Problem
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r SetModuleOptionResult) GetJSON200() *ModuleOptionList {
+	return r.JSON200
+}
+
+// GetApplicationproblemJSON4XX returns the response for an HTTP 4XX `application/problem+json` response
+func (r SetModuleOptionResult) GetApplicationproblemJSON4XX() *Problem {
+	return r.ApplicationproblemJSON4XX
+}
+
+// GetBody returns the raw response body bytes
+func (r SetModuleOptionResult) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r SetModuleOptionResult) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r SetModuleOptionResult) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r SetModuleOptionResult) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
 type PreviewModuleReachResult struct {
 	Body         []byte
 	HTTPResponse *http.Response
@@ -193716,6 +194277,51 @@ func (c *ClientWithResponses) SetModuleWithResponse(ctx context.Context, module 
 		return nil, err
 	}
 	return ParseSetModuleResult(rsp)
+}
+
+// ListModuleOptionsWithResponse The options of a product at the workspace, a hub or a collection
+//
+// Every option of the product - a part of it a place may leave out - at the workspace, at one hub with `hub_id`, or at one collection with `collection_id`: its value in force (`ON`, `AVAILABLE` or `OFF`, or true or false for an option that is a flag), which level decided it and which locked it, and whether it is in use there (`on`). At the workspace an option is in use where it is allowed; a hub and a collection use it where the product is on there and the option is on. A product without options answers an empty list. Needs the right to change the shape of the place, or to read its configuration.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /tenant/modules/{module}/options (the `ListModuleOptions` operationId).
+func (c *ClientWithResponses) ListModuleOptionsWithResponse(ctx context.Context, module Module, params *ListModuleOptionsParams, reqEditors ...RequestEditorFn) (*ListModuleOptionsResult, error) {
+	rsp, err := c.ListModuleOptions(ctx, module, params, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseListModuleOptionsResult(rsp)
+}
+
+// SetModuleOptionWithBodyWithResponse Add an option of a product, leave it out, or leave it to the level above
+//
+// Writes one option of the product at the workspace, at one hub with `hub_id`, or at one collection with `collection_id`, or leaves it to the level above with `INHERIT`. At the workspace `ON` allows the option and puts it in the standard set a hub gets when it adds the product, `AVAILABLE` allows it outside that set, and `OFF` allows it nowhere; a hub and a collection store only `ON` or `OFF` (`module.option_value_invalid`). A collection writes only an option it may leave out (`module.option_hub_only`) and never uses one its hub does not (`module.option_not_in_hub`). A hub or a collection where the product is off is refused with `module.off`; `ON` where a level above holds `OFF` with `setting.not_allowed`; a lock above with `setting.locked`, its `origin` as the parameter; leaving out what an option in use needs with `module.needed`. A write at the workspace changes no hub that uses the product: each hub storing nothing for the option keeps the value it had as its own. `hub_ids` goes with `ON` or `AVAILABLE` at the workspace only and adds the option in each hub named. Leaving an option out hides what it holds and deletes nothing. Needs the right to change the shape of the place, and of each hub named. Every write is in the audit trail. The answer is every option of the product at the place.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PUT /tenant/modules/{module}/options/{option} (the `SetModuleOption` operationId).
+func (c *ClientWithResponses) SetModuleOptionWithBodyWithResponse(ctx context.Context, module Module, option string, params *SetModuleOptionParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*SetModuleOptionResult, error) {
+	rsp, err := c.SetModuleOptionWithBody(ctx, module, option, params, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseSetModuleOptionResult(rsp)
+}
+
+// SetModuleOptionWithResponse Add an option of a product, leave it out, or leave it to the level above
+//
+// Writes one option of the product at the workspace, at one hub with `hub_id`, or at one collection with `collection_id`, or leaves it to the level above with `INHERIT`. At the workspace `ON` allows the option and puts it in the standard set a hub gets when it adds the product, `AVAILABLE` allows it outside that set, and `OFF` allows it nowhere; a hub and a collection store only `ON` or `OFF` (`module.option_value_invalid`). A collection writes only an option it may leave out (`module.option_hub_only`) and never uses one its hub does not (`module.option_not_in_hub`). A hub or a collection where the product is off is refused with `module.off`; `ON` where a level above holds `OFF` with `setting.not_allowed`; a lock above with `setting.locked`, its `origin` as the parameter; leaving out what an option in use needs with `module.needed`. A write at the workspace changes no hub that uses the product: each hub storing nothing for the option keeps the value it had as its own. `hub_ids` goes with `ON` or `AVAILABLE` at the workspace only and adds the option in each hub named. Leaving an option out hides what it holds and deletes nothing. Needs the right to change the shape of the place, and of each hub named. Every write is in the audit trail. The answer is every option of the product at the place.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PUT /tenant/modules/{module}/options/{option} (the `SetModuleOption` operationId).
+func (c *ClientWithResponses) SetModuleOptionWithResponse(ctx context.Context, module Module, option string, params *SetModuleOptionParams, body SetModuleOptionJSONRequestBody, reqEditors ...RequestEditorFn) (*SetModuleOptionResult, error) {
+	rsp, err := c.SetModuleOption(ctx, module, option, params, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseSetModuleOptionResult(rsp)
 }
 
 // PreviewModuleReachWithResponse How many people switching a module off would leave without it
@@ -224531,6 +225137,72 @@ func ParseSetModuleResult(rsp *http.Response) (*SetModuleResult, error) {
 	switch {
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
 		var dest ModuleList
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode/100 == 4:
+		var dest Problem
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON4XX = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseListModuleOptionsResult parses an HTTP response from a ListModuleOptionsWithResponse call
+func ParseListModuleOptionsResult(rsp *http.Response) (*ListModuleOptionsResult, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ListModuleOptionsResult{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest ModuleOptionList
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode/100 == 4:
+		var dest Problem
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON4XX = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseSetModuleOptionResult parses an HTTP response from a SetModuleOptionWithResponse call
+func ParseSetModuleOptionResult(rsp *http.Response) (*SetModuleOptionResult, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &SetModuleOptionResult{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest ModuleOptionList
 		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
