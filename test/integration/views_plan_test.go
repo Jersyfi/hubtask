@@ -45,7 +45,8 @@ func TestTheNearestAncestorReadsThePathByItsKeys(t *testing.T) {
 }
 
 // Grouped by ancestor in two phases (data.md §8.3): each group reads its head's subtree by the path
-// range, both ends of it in wi_path_idx's Index Cond, and no entry's key is a filter over the path.
+// range, both ends of it in wi_path_idx's Index Cond and no other index ANDed to it - at 10⁶ the
+// collection's index was, 56 745 entries a group - and no entry's key is a filter over the path.
 func TestAGroupingByAncestorReadsEachHeadsSubtree(t *testing.T) {
 	ctx := context.Background()
 	tenant, collection, _ := seedViewsLadder(ctx, t)
@@ -59,8 +60,8 @@ func TestAGroupingByAncestorReadsEachHeadsSubtree(t *testing.T) {
 	}
 	plan := explainAsApp(ctx, t, appPool(ctx, t), tenant, statement)
 	subtree := regexp.MustCompile(`(?m)(Index Scan using|Bitmap Index Scan on) wi_path_idx.*\n\s+Index Cond: .*path ~>=~ k\.p\) AND \(path ~<~ k\.e\)`)
-	if !subtree.MatchString(plan) || pathFilter.MatchString(plan) {
-		t.Errorf("a group reads no subtree by its path range:\n%s", plan)
+	if !subtree.MatchString(plan) || pathFilter.MatchString(plan) || strings.Contains(plan, "BitmapAnd") {
+		t.Errorf("a group reads no subtree by its path range alone:\n%s", plan)
 	}
 }
 

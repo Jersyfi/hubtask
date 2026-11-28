@@ -180,20 +180,35 @@ func (b *builder) headRegion(anchor repository.Anchor) {
 // filter keeps in the head's subtree, read by its path range, with no entry on the level between
 // them and the head; and the parts the filter keeps whose parent in a readable collection lies in
 // that subtree, or is the head, with the head as their nearest ancestor.
+//
+// Each read is fenced by OFFSET 0 and the filter applied above it: unfenced, the planner ANDed the
+// filter's collection index to the path range and read every entry of the collection per group.
+// The entries between head and row are asked only where the subtree holds another entry on the
+// level, a question of the head alone and so asked once a group.
 func (b *builder) ancestorRows(search repository.ItemSearch, ref view.LevelRef, readable []shared.ID, at string) {
-	b.write(`SELECT wi.id FROM work_item wi WHERE `)
+	subtree := func(alias string) {
+		b.write(alias, `.tenant_id = current_tenant_id() AND `, alias, `.path ~>=~ `, at, `.p AND `, alias,
+			`.path ~<~ `, at, `.e`)
+	}
+	b.write(`SELECT wi.id FROM (SELECT s.* FROM work_item s WHERE `)
+	subtree(`s`)
+	b.write(` AND s.id <> `, at, `.g OFFSET 0) wi WHERE `)
 	b.predicates(search)
-	b.write(` AND wi.tenant_id = current_tenant_id() AND wi.path ~>=~ `, at, `.p AND wi.path ~<~ `, at, `.e AND wi.id <> `,
-		at, `.g AND NOT EXISTS (SELECT 1 FROM unnest(work_item_path_ids(substr(wi.path, length(`, at, `.p)))) AS pa(id) `,
+	b.write(` AND (NOT EXISTS (SELECT 1 FROM work_item n WHERE `)
+	subtree(`n`)
+	b.write(` AND n.id <> `, at, `.g AND `)
+	b.levelOf(`n`, ref)
+	b.write(`) OR NOT EXISTS (SELECT 1 FROM unnest(work_item_path_ids(substr(wi.path, length(`, at, `.p)))) AS pa(id) `,
 		`JOIN work_item a ON a.tenant_id = current_tenant_id() AND a.id = pa.id WHERE a.id <> wi.id AND `)
 	b.ancestorLevel(ref)
-	b.write(`) UNION ALL SELECT wi.id FROM work_item d JOIN work_item wi ON wi.tenant_id = current_tenant_id() `,
-		`AND wi.part_of_id = d.id WHERE d.tenant_id = current_tenant_id() AND d.path ~>=~ `, at, `.p AND d.path ~<~ `,
-		at, `.e AND d.collection_id = ANY(`)
+	b.write(`)) UNION ALL SELECT wi.id FROM (SELECT d.id FROM work_item d WHERE `)
+	subtree(`d`)
+	b.write(` AND d.collection_id = ANY(`)
 	b.param(identifiers(readable))
-	b.write(`::uuid[]) AND `)
+	b.write(`::uuid[]) OFFSET 0) d CROSS JOIN LATERAL (SELECT s.* FROM work_item s WHERE s.tenant_id = current_tenant_id() `,
+		`AND s.part_of_id = d.id AND s.parent_id IS NULL OFFSET 0) wi WHERE `)
 	b.predicates(search)
-	b.write(` AND wi.parent_id IS NULL AND (`)
+	b.write(` AND (`)
 	b.ancestorKey(ref, true, readable)
 	b.write(`) = `, at, `.g`)
 }

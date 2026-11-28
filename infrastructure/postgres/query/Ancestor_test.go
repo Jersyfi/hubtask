@@ -108,11 +108,16 @@ func TestAGroupingByAncestorPagesItsHeads(t *testing.T) {
 		`(SELECT h.id AS g, h.path AS p, concat(rtrim(h.path, chr(47)), '0') AS e, h.collection_id, h.order_key FROM work_item h WHERE h.tenant_id = current_tenant_id() AND h.collection_id = $`,
 		` AND h.type = $`,
 		` UNION SELECT h.id, h.path, concat(rtrim(h.path, chr(47)), '0'), h.collection_id, h.order_key FROM work_item h WHERE h.tenant_id = current_tenant_id() AND h.id IN (SELECT CASE WHEN wi.parent_id IS NULL AND wi.part_of_id IS NOT NULL THEN (SELECT a.id FROM work_item p CROSS JOIN LATERAL unnest(`,
-		`) h WHERE EXISTS (SELECT wi.id FROM work_item wi WHERE `,
+		`) h WHERE EXISTS (SELECT wi.id FROM (SELECT s.* FROM work_item s WHERE `,
 		// Phase 2: a group's rows are the head's subtree by its path range, nearest to it, and the
-		// parts whose parent lies in that subtree.
-		` AND wi.tenant_id = current_tenant_id() AND wi.path ~>=~ k.p AND wi.path ~<~ k.e AND wi.id <> k.g AND NOT EXISTS (SELECT 1 FROM unnest(work_item_path_ids(substr(wi.path, length(k.p)))) AS pa(id) JOIN work_item a ON `,
-		` UNION ALL SELECT wi.id FROM work_item d JOIN work_item wi ON wi.tenant_id = current_tenant_id() AND wi.part_of_id = d.id WHERE d.tenant_id = current_tenant_id() AND d.path ~>=~ k.p AND d.path ~<~ k.e AND d.collection_id = ANY($`,
+		// parts whose parent lies in that subtree. Each read is fenced (OFFSET 0), so that the
+		// filter's collection is no second index ANDed to the range; the entries between head and
+		// row are asked only where the subtree holds another entry on the level.
+		`SELECT wi.id FROM (SELECT s.* FROM work_item s WHERE s.tenant_id = current_tenant_id() AND s.path ~>=~ k.p AND s.path ~<~ k.e AND s.id <> k.g OFFSET 0) wi WHERE `,
+		` AND (NOT EXISTS (SELECT 1 FROM work_item n WHERE n.tenant_id = current_tenant_id() AND n.path ~>=~ k.p AND n.path ~<~ k.e AND n.id <> k.g AND n.type = $`,
+		` OR NOT EXISTS (SELECT 1 FROM unnest(work_item_path_ids(substr(wi.path, length(k.p)))) AS pa(id) JOIN work_item a ON `,
+		` UNION ALL SELECT wi.id FROM (SELECT d.id FROM work_item d WHERE d.tenant_id = current_tenant_id() AND d.path ~>=~ k.p AND d.path ~<~ k.e AND d.collection_id = ANY($`,
+		`::uuid[]) OFFSET 0) d CROSS JOIN LATERAL (SELECT s.* FROM work_item s WHERE s.tenant_id = current_tenant_id() AND s.part_of_id = d.id AND s.parent_id IS NULL OFFSET 0) wi WHERE `,
 		`LIMIT 1) END) = k.g) ORDER BY `,
 		`::bigint, NULL::uuid FROM (SELECT wi.id FROM work_item wi WHERE `,
 		` AND (wi.parent_id IS NULL AND wi.part_of_id IS NOT NULL AND NOT EXISTS (SELECT 1 FROM work_item p WHERE`,
