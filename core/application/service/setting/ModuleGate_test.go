@@ -229,6 +229,10 @@ var optionRows = map[module.OptionRef][]string{
 		"ReadWorkspaceTolerance", "SetWorkspaceTolerance",
 	},
 	module.Estimates: {"SetEntryEstimate", "ClearEntryEstimate", "ReadEstimatesVsActuals.plan_id"},
+	module.Sprints: {
+		"CreateSprint", "UpdateSprint", "ListSprints", "ReadSprint", "ListMyRunningSprints", "DeleteSprint",
+		"AddSprintEntries", "RemoveSprintEntries", "StartSprint", "CloseSprint", "ReadSprintBacklog", "ReadVelocity",
+	},
 }
 
 // Every option gates the operations its row names and no other, through the one gate every door

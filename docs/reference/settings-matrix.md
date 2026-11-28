@@ -231,6 +231,10 @@ one workspace, by person and place.
 | `module.planning.estimates` | PLAN | `admin:instance` | the installation's operators |
 | `module.planning.estimates` | WORKSPACE | `STRUCTURE` | OWNER, ADMIN |
 | `module.planning.estimates` | HUB | `STRUCTURE` | OWNER, ADMIN |
+| `module.planning.sprints` | INSTANCE | `admin:instance` | the installation's operators |
+| `module.planning.sprints` | PLAN | `admin:instance` | the installation's operators |
+| `module.planning.sprints` | WORKSPACE | `STRUCTURE` | OWNER, ADMIN |
+| `module.planning.sprints` | HUB | `STRUCTURE` | OWNER, ADMIN |
 | `module.planning.releases` | INSTANCE | `admin:instance` | the installation's operators |
 | `module.planning.releases` | PLAN | `admin:instance` | the installation's operators |
 | `module.planning.releases` | WORKSPACE | `STRUCTURE` | OWNER, ADMIN |

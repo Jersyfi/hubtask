@@ -14,6 +14,7 @@ import (
 	appshared "github.com/Jersyfi/hubtask/core/application/shared"
 	"github.com/Jersyfi/hubtask/core/application/usecase"
 	"github.com/Jersyfi/hubtask/core/domain/model/identity"
+	"github.com/Jersyfi/hubtask/core/domain/model/module"
 	domain "github.com/Jersyfi/hubtask/core/domain/model/planning"
 	"github.com/Jersyfi/hubtask/core/domain/model/shared"
 	"github.com/Jersyfi/hubtask/core/domain/model/view"
@@ -214,6 +215,7 @@ func sprintFieldInputs(required bool) []usecase.Field {
 func (h CreateSprint) Descriptor() usecase.Descriptor {
 	return descriptor(usecase.Descriptor{
 		Name: CreateSprintName, Permission: service.PermissionWriteItems,
+		Option: module.Sprints,
 		Summary: "Plans a sprint of a collection: a name, a goal, its first and last day and whether it counts " +
 			"points or hours. It starts PLANNED; entries join it before or while it runs.",
 		SideEffects: "Writes the sprint and an audit entry.",
@@ -318,6 +320,7 @@ func (h UpdateSprint) Execute(ctx context.Context, actor appshared.ActorContext,
 func (h UpdateSprint) Descriptor() usecase.Descriptor {
 	return descriptor(usecase.Descriptor{
 		Name: UpdateSprintName, Permission: service.PermissionWriteItems,
+		Option: module.Sprints,
 		Summary: "Changes a sprint's name, goal, days or unit; a field left out keeps what stands. A running " +
 			"sprint keeps its first day and unit (sprints.running_start_fixed); a closed one is history (sprints.closed).",
 		SideEffects: "Writes the sprint and an audit entry.",
@@ -422,6 +425,7 @@ func (h ListSprints) execute(ctx context.Context, actor appshared.ActorContext, 
 func (h ListSprints) Descriptor() usecase.Descriptor {
 	return descriptor(usecase.Descriptor{
 		Name: ListSprintsName, Permission: service.PermissionRead,
+		Option:      module.Sprints,
 		Summary:     "Lists a collection's sprints, the latest first, at most 200: their days, state, goal, commitment and result.",
 		SideEffects: "None. Reads only.",
 		TokenScope:  itemsRead, ReadOnly: true,
@@ -585,6 +589,7 @@ func (v SprintView) Output() usecase.Output {
 func (h ReadSprint) Descriptor() usecase.Descriptor {
 	return descriptor(usecase.Descriptor{
 		Name: ReadSprintName, Permission: service.PermissionRead,
+		Option: module.Sprints,
 		Summary: "Reads a sprint with every entry in it or once in it the caller may see - when it joined and " +
 			"left, whether it was committed, its estimate, whether it is done and what became of it at the " +
 			"close - and the burndown: each day's work left, the scope and the ideal line over working days.",
@@ -646,6 +651,7 @@ func (h ListMyRunningSprints) Execute(ctx context.Context, actor appshared.Actor
 func (h ListMyRunningSprints) Descriptor() usecase.Descriptor {
 	return descriptor(usecase.Descriptor{
 		Name:              ListMyRunningSprintsName,
+		Option:            module.Sprints,
 		JudgedAtWorkspace: "a person's own running sprints, across hubs.",
 		Summary: "Lists the running sprints anywhere in the workspace that hold an entry assigned to the caller, the " +
 			"soonest to end first, at most 20, each with its hub and how many of the caller's entries it holds.",
@@ -710,6 +716,7 @@ func (h DeleteSprint) Execute(ctx context.Context, actor appshared.ActorContext,
 func (h DeleteSprint) Descriptor() usecase.Descriptor {
 	return descriptor(usecase.Descriptor{
 		Name: DeleteSprintName, Permission: service.PermissionWriteItems,
+		Option: module.Sprints,
 		Summary: "Deletes a planned sprint; its entries go back to the backlog unchanged. A running or closed " +
 			"sprint is the team's record and is not deleted (sprints.not_planned).",
 		SideEffects: "Deletes the sprint with its memberships and writes an audit entry.",
@@ -864,6 +871,7 @@ func (p Planner) entriesOf(ctx context.Context, actor appshared.ActorContext, co
 func (h AddSprintEntries) Descriptor() usecase.Descriptor {
 	return descriptor(usecase.Descriptor{
 		Name: AddSprintEntriesName, Permission: service.PermissionWriteItems,
+		Option: module.Sprints,
 		Summary: "Puts entries of the sprint's collection into a planned or running sprint, all or none, at most " +
 			"500; a sprint holds at most 1000 (sprints.full). An entry is in one open sprint at a time (sprints.entry_in_another_sprint); one joining a " +
 			"running sprint widens its scope, not its commitment.",
@@ -937,6 +945,7 @@ func (h RemoveSprintEntries) Execute(ctx context.Context, actor appshared.ActorC
 func (h RemoveSprintEntries) Descriptor() usecase.Descriptor {
 	return descriptor(usecase.Descriptor{
 		Name: RemoveSprintEntriesName, Permission: service.PermissionWriteItems,
+		Option: module.Sprints,
 		Summary: "Takes entries out of a planned or running sprint and back to the backlog, at most 500; an entry " +
 			"not in it is passed over. The sprint keeps when each left.",
 		SideEffects: "Writes the memberships and an audit entry.",
@@ -1035,6 +1044,7 @@ func (h StartSprint) Execute(ctx context.Context, actor appshared.ActorContext, 
 func (h StartSprint) Descriptor() usecase.Descriptor {
 	return descriptor(usecase.Descriptor{
 		Name: StartSprintName, Permission: service.PermissionWriteItems,
+		Option: module.Sprints,
 		Summary: "Starts a planned sprint and records the commitment - how many entries it holds and their " +
 			"estimate sum in its unit. One sprint runs per collection at a time (sprints.another_running).",
 		SideEffects: "Writes the sprint, marks its entries committed and writes an audit entry.",
@@ -1217,6 +1227,7 @@ func idStrings(ids []shared.ID) []string {
 func (h CloseSprint) Descriptor() usecase.Descriptor {
 	return descriptor(usecase.Descriptor{
 		Name: CloseSprintName, Permission: service.PermissionWriteItems,
+		Option: module.Sprints,
 		Summary: "Closes a running sprint and records its result - the entries done and their estimate sum. " +
 			"Every unfinished entry moves into the planned sprint of the same collection named, or back to " +
 			"the backlog without one. A closed sprint is history.",
@@ -1431,6 +1442,7 @@ func byParent(open, entries []planrepo.PlanEntry, readable map[shared.ID]bool) (
 func (h ReadSprintBacklog) Descriptor() usecase.Descriptor {
 	return descriptor(usecase.Descriptor{
 		Name: ReadSprintBacklogName, Permission: service.PermissionRead,
+		Option: module.Sprints,
 		Summary: "Reads a collection's backlog for planning a sprint: its open entries the caller may see that no " +
 			"planned or running sprint holds, at most 500, each with its estimate - the board's level grouped by parent " +
 			"(group: the parent, UNAVAILABLE, or null last; groups: each parent's head with its progress), else the top level " +
@@ -1491,6 +1503,7 @@ func (h ReadVelocity) Execute(ctx context.Context, actor appshared.ActorContext,
 func (h ReadVelocity) Descriptor() usecase.Descriptor {
 	return descriptor(usecase.Descriptor{
 		Name: ReadVelocityName, Permission: service.PermissionRead,
+		Option: module.Sprints,
 		Summary: "Reads a collection's velocity: its latest closed sprints, at most 20, newest first, each with " +
 			"what it committed and completed, and the average completed of the latest three in the unit the " +
 			"newest counted.",

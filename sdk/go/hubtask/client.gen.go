@@ -39046,21 +39046,21 @@ type ClientInterface interface {
 
 	// ReadSprintBacklog The backlog to plan a sprint from
 	//
-	// The collection's open entries the caller may see that no planned or running sprint holds, at most 500, each with its estimate. Where the collection's board stands on a level, the entries of that level grouped by parent: each group in its parent's order and the entries in the collection's order, `group` naming the parent, `UNAVAILABLE` for a parent the caller cannot read, and null for the entries without a parent, which come last. Otherwise its top level - a work package travels with its parent -, in the collection's order. Needs READ at the collection.
+	// The collection's open entries the caller may see that no planned or running sprint holds, at most 500, each with its estimate. Where the collection's board stands on a level, the entries of that level grouped by parent: each group in its parent's order and the entries in the collection's order, `group` naming the parent, `UNAVAILABLE` for a parent the caller cannot read, and null for the entries without a parent, which come last. Otherwise its top level - a work package travels with its parent -, in the collection's order. Needs READ at the collection. Needs Planning's option *Sprints* in use at the collection's hub (`module.option_off`).
 	//
 	// Corresponds with GET /collections/{collectionId}/sprint-backlog (the `ReadSprintBacklog` operationId).
 	ReadSprintBacklog(ctx context.Context, collectionId SprintCollectionId, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// ListSprints A collection's sprints
 	//
-	// The collection's sprints, the latest first, at most 200, and whether the collection runs sprints. Needs READ at the collection.
+	// The collection's sprints, the latest first, at most 200, and whether the collection runs sprints. Needs READ at the collection. Needs Planning's option *Sprints* in use at the collection's hub (`module.option_off`).
 	//
 	// Corresponds with GET /collections/{collectionId}/sprints (the `ListSprints` operationId).
 	ListSprints(ctx context.Context, collectionId SprintCollectionId, params *ListSprintsParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// CreateSprintWithBody Plan a sprint
 	//
-	// A name, a goal, its first and last day (at most 92 days) and whether it counts points or hours. It starts PLANNED. Needs WRITE_ITEMS at the collection; a hub has no sprints (`sprints.collection_required`).
+	// A name, a goal, its first and last day (at most 92 days) and whether it counts points or hours. It starts PLANNED. Needs WRITE_ITEMS at the collection; a hub has no sprints (`sprints.collection_required`). Needs Planning's option *Sprints* in use at the collection's hub (`module.option_off`).
 	//
 	// Takes any type of body and a specified content type.
 	//
@@ -39069,7 +39069,7 @@ type ClientInterface interface {
 
 	// CreateSprint Plan a sprint
 	//
-	// A name, a goal, its first and last day (at most 92 days) and whether it counts points or hours. It starts PLANNED. Needs WRITE_ITEMS at the collection; a hub has no sprints (`sprints.collection_required`).
+	// A name, a goal, its first and last day (at most 92 days) and whether it counts points or hours. It starts PLANNED. Needs WRITE_ITEMS at the collection; a hub has no sprints (`sprints.collection_required`). Needs Planning's option *Sprints* in use at the collection's hub (`module.option_off`).
 	//
 	// Takes a body of the `application/json` content type.
 	//
@@ -39078,7 +39078,7 @@ type ClientInterface interface {
 
 	// ReadVelocity How much a team gets done
 	//
-	// The latest closed sprints, at most 20, newest first, with what each committed and completed, and the average completed of the latest three in the unit the newest counted. Needs READ at the collection.
+	// The latest closed sprints, at most 20, newest first, with what each committed and completed, and the average completed of the latest three in the unit the newest counted. Needs READ at the collection. Needs Planning's option *Sprints* in use at the collection's hub (`module.option_off`).
 	//
 	// Corresponds with GET /collections/{collectionId}/velocity (the `ReadVelocity` operationId).
 	ReadVelocity(ctx context.Context, collectionId SprintCollectionId, reqEditors ...RequestEditorFn) (*http.Response, error)
@@ -45527,28 +45527,28 @@ type ClientInterface interface {
 
 	// ListMyRunningSprints The running sprints I am in
 	//
-	// The running sprints anywhere in the workspace that hold an entry assigned to the caller, the soonest to end first, at most 20, each with its hub and how many of the caller's entries it holds. A sprint is listed only where the caller may read one of their entries in it.
+	// The running sprints anywhere in the workspace that hold an entry assigned to the caller, the soonest to end first, at most 20, each with its hub and how many of the caller's entries it holds. A sprint is listed only where the caller may read one of their entries in it. Needs Planning's option *Sprints* allowed at the workspace (`module.option_off`).
 	//
 	// Corresponds with GET /sprints (the `ListMyRunningSprints` operationId).
 	ListMyRunningSprints(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// DeleteSprint Delete a planned sprint
 	//
-	// Its entries go back to the backlog unchanged. A running or closed sprint is the team's record and stays (`sprints.not_planned`). Needs WRITE_ITEMS at the collection.
+	// Its entries go back to the backlog unchanged. A running or closed sprint is the team's record and stays (`sprints.not_planned`). Needs WRITE_ITEMS at the collection. Needs Planning's option *Sprints* in use at the collection's hub (`module.option_off`).
 	//
 	// Corresponds with DELETE /sprints/{sprintId} (the `DeleteSprint` operationId).
 	DeleteSprint(ctx context.Context, sprintId SprintId, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// ReadSprint A sprint with its entries and burndown
 	//
-	// Every entry in the sprint or once in it the caller may see - when it joined and left, whether it was committed, its estimate, whether it is done and what became of it at the close - and the burndown day by day: the work left, the scope and the ideal line over working days. Needs READ at the collection.
+	// Every entry in the sprint or once in it the caller may see - when it joined and left, whether it was committed, its estimate, whether it is done and what became of it at the close - and the burndown day by day: the work left, the scope and the ideal line over working days. Needs READ at the collection. Needs Planning's option *Sprints* in use at the collection's hub (`module.option_off`).
 	//
 	// Corresponds with GET /sprints/{sprintId} (the `ReadSprint` operationId).
 	ReadSprint(ctx context.Context, sprintId SprintId, params *ReadSprintParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// UpdateSprintWithBody Change a sprint
 	//
-	// Its name, goal, days or unit; a member left out keeps what stands. A running sprint keeps its first day and unit (`sprints.running_start_fixed`); a closed one does not change (`sprints.closed`). Needs WRITE_ITEMS at the collection.
+	// Its name, goal, days or unit; a member left out keeps what stands. A running sprint keeps its first day and unit (`sprints.running_start_fixed`); a closed one does not change (`sprints.closed`). Needs WRITE_ITEMS at the collection. Needs Planning's option *Sprints* in use at the collection's hub (`module.option_off`).
 	//
 	// Takes any type of body and a specified content type.
 	//
@@ -45557,7 +45557,7 @@ type ClientInterface interface {
 
 	// UpdateSprint Change a sprint
 	//
-	// Its name, goal, days or unit; a member left out keeps what stands. A running sprint keeps its first day and unit (`sprints.running_start_fixed`); a closed one does not change (`sprints.closed`). Needs WRITE_ITEMS at the collection.
+	// Its name, goal, days or unit; a member left out keeps what stands. A running sprint keeps its first day and unit (`sprints.running_start_fixed`); a closed one does not change (`sprints.closed`). Needs WRITE_ITEMS at the collection. Needs Planning's option *Sprints* in use at the collection's hub (`module.option_off`).
 	//
 	// Takes a body of the `application/json` content type.
 	//
@@ -45566,7 +45566,7 @@ type ClientInterface interface {
 
 	// AddSprintEntriesWithBody Put entries into a sprint
 	//
-	// Entries of the sprint's collection, all or none, at most 500. An entry is in one open sprint at a time (`sprints.entry_in_another_sprint`); one joining a running sprint widens its scope, not its commitment. Needs WRITE_ITEMS at the collection.
+	// Entries of the sprint's collection, all or none, at most 500. An entry is in one open sprint at a time (`sprints.entry_in_another_sprint`); one joining a running sprint widens its scope, not its commitment. Needs WRITE_ITEMS at the collection. Needs Planning's option *Sprints* in use at the collection's hub (`module.option_off`).
 	//
 	// Takes any type of body and a specified content type.
 	//
@@ -45575,7 +45575,7 @@ type ClientInterface interface {
 
 	// AddSprintEntries Put entries into a sprint
 	//
-	// Entries of the sprint's collection, all or none, at most 500. An entry is in one open sprint at a time (`sprints.entry_in_another_sprint`); one joining a running sprint widens its scope, not its commitment. Needs WRITE_ITEMS at the collection.
+	// Entries of the sprint's collection, all or none, at most 500. An entry is in one open sprint at a time (`sprints.entry_in_another_sprint`); one joining a running sprint widens its scope, not its commitment. Needs WRITE_ITEMS at the collection. Needs Planning's option *Sprints* in use at the collection's hub (`module.option_off`).
 	//
 	// Takes a body of the `application/json` content type.
 	//
@@ -45584,7 +45584,7 @@ type ClientInterface interface {
 
 	// RemoveSprintEntriesWithBody Take entries out of a sprint
 	//
-	// Back to the backlog, at most 500; an entry not in the sprint is passed over. The sprint keeps when each left. Needs WRITE_ITEMS at the collection.
+	// Back to the backlog, at most 500; an entry not in the sprint is passed over. The sprint keeps when each left. Needs WRITE_ITEMS at the collection. Needs Planning's option *Sprints* in use at the collection's hub (`module.option_off`).
 	//
 	// Takes any type of body and a specified content type.
 	//
@@ -45593,7 +45593,7 @@ type ClientInterface interface {
 
 	// RemoveSprintEntries Take entries out of a sprint
 	//
-	// Back to the backlog, at most 500; an entry not in the sprint is passed over. The sprint keeps when each left. Needs WRITE_ITEMS at the collection.
+	// Back to the backlog, at most 500; an entry not in the sprint is passed over. The sprint keeps when each left. Needs WRITE_ITEMS at the collection. Needs Planning's option *Sprints* in use at the collection's hub (`module.option_off`).
 	//
 	// Takes a body of the `application/json` content type.
 	//
@@ -45602,7 +45602,7 @@ type ClientInterface interface {
 
 	// CloseSprintWithBody Close a sprint
 	//
-	// Records the result - the entries done and their estimate sum - and moves every unfinished entry into the planned sprint of the same collection named, or back to the backlog without one. Needs WRITE_ITEMS at the collection.
+	// Records the result - the entries done and their estimate sum - and moves every unfinished entry into the planned sprint of the same collection named, or back to the backlog without one. Needs WRITE_ITEMS at the collection. Needs Planning's option *Sprints* in use at the collection's hub (`module.option_off`).
 	//
 	// Takes any type of body and a specified content type.
 	//
@@ -45611,7 +45611,7 @@ type ClientInterface interface {
 
 	// CloseSprint Close a sprint
 	//
-	// Records the result - the entries done and their estimate sum - and moves every unfinished entry into the planned sprint of the same collection named, or back to the backlog without one. Needs WRITE_ITEMS at the collection.
+	// Records the result - the entries done and their estimate sum - and moves every unfinished entry into the planned sprint of the same collection named, or back to the backlog without one. Needs WRITE_ITEMS at the collection. Needs Planning's option *Sprints* in use at the collection's hub (`module.option_off`).
 	//
 	// Takes a body of the `application/json` content type.
 	//
@@ -45620,7 +45620,7 @@ type ClientInterface interface {
 
 	// StartSprint Start a sprint
 	//
-	// Records the commitment - how many entries it holds and their estimate sum. One sprint runs per collection at a time (`sprints.another_running`). Needs WRITE_ITEMS at the collection.
+	// Records the commitment - how many entries it holds and their estimate sum. One sprint runs per collection at a time (`sprints.another_running`). Needs WRITE_ITEMS at the collection. Needs Planning's option *Sprints* in use at the collection's hub (`module.option_off`).
 	//
 	// Corresponds with POST /sprints/{sprintId}:start (the `StartSprint` operationId).
 	StartSprint(ctx context.Context, sprintId SprintId, reqEditors ...RequestEditorFn) (*http.Response, error)
@@ -55448,7 +55448,7 @@ func (c *Client) CreatePublicForm(ctx context.Context, collectionId PublicFormCo
 
 // ReadSprintBacklog The backlog to plan a sprint from
 //
-// The collection's open entries the caller may see that no planned or running sprint holds, at most 500, each with its estimate. Where the collection's board stands on a level, the entries of that level grouped by parent: each group in its parent's order and the entries in the collection's order, `group` naming the parent, `UNAVAILABLE` for a parent the caller cannot read, and null for the entries without a parent, which come last. Otherwise its top level - a work package travels with its parent -, in the collection's order. Needs READ at the collection.
+// The collection's open entries the caller may see that no planned or running sprint holds, at most 500, each with its estimate. Where the collection's board stands on a level, the entries of that level grouped by parent: each group in its parent's order and the entries in the collection's order, `group` naming the parent, `UNAVAILABLE` for a parent the caller cannot read, and null for the entries without a parent, which come last. Otherwise its top level - a work package travels with its parent -, in the collection's order. Needs READ at the collection. Needs Planning's option *Sprints* in use at the collection's hub (`module.option_off`).
 //
 // Corresponds with GET /collections/{collectionId}/sprint-backlog (the `ReadSprintBacklog` operationId).
 func (c *Client) ReadSprintBacklog(ctx context.Context, collectionId SprintCollectionId, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -55465,7 +55465,7 @@ func (c *Client) ReadSprintBacklog(ctx context.Context, collectionId SprintColle
 
 // ListSprints A collection's sprints
 //
-// The collection's sprints, the latest first, at most 200, and whether the collection runs sprints. Needs READ at the collection.
+// The collection's sprints, the latest first, at most 200, and whether the collection runs sprints. Needs READ at the collection. Needs Planning's option *Sprints* in use at the collection's hub (`module.option_off`).
 //
 // Corresponds with GET /collections/{collectionId}/sprints (the `ListSprints` operationId).
 func (c *Client) ListSprints(ctx context.Context, collectionId SprintCollectionId, params *ListSprintsParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -55482,7 +55482,7 @@ func (c *Client) ListSprints(ctx context.Context, collectionId SprintCollectionI
 
 // CreateSprintWithBody Plan a sprint
 //
-// A name, a goal, its first and last day (at most 92 days) and whether it counts points or hours. It starts PLANNED. Needs WRITE_ITEMS at the collection; a hub has no sprints (`sprints.collection_required`).
+// A name, a goal, its first and last day (at most 92 days) and whether it counts points or hours. It starts PLANNED. Needs WRITE_ITEMS at the collection; a hub has no sprints (`sprints.collection_required`). Needs Planning's option *Sprints* in use at the collection's hub (`module.option_off`).
 //
 // Takes any type of body and a specified content type.
 //
@@ -55501,7 +55501,7 @@ func (c *Client) CreateSprintWithBody(ctx context.Context, collectionId SprintCo
 
 // CreateSprint Plan a sprint
 //
-// A name, a goal, its first and last day (at most 92 days) and whether it counts points or hours. It starts PLANNED. Needs WRITE_ITEMS at the collection; a hub has no sprints (`sprints.collection_required`).
+// A name, a goal, its first and last day (at most 92 days) and whether it counts points or hours. It starts PLANNED. Needs WRITE_ITEMS at the collection; a hub has no sprints (`sprints.collection_required`). Needs Planning's option *Sprints* in use at the collection's hub (`module.option_off`).
 //
 // Takes a body of the `application/json` content type.
 //
@@ -55520,7 +55520,7 @@ func (c *Client) CreateSprint(ctx context.Context, collectionId SprintCollection
 
 // ReadVelocity How much a team gets done
 //
-// The latest closed sprints, at most 20, newest first, with what each committed and completed, and the average completed of the latest three in the unit the newest counted. Needs READ at the collection.
+// The latest closed sprints, at most 20, newest first, with what each committed and completed, and the average completed of the latest three in the unit the newest counted. Needs READ at the collection. Needs Planning's option *Sprints* in use at the collection's hub (`module.option_off`).
 //
 // Corresponds with GET /collections/{collectionId}/velocity (the `ReadVelocity` operationId).
 func (c *Client) ReadVelocity(ctx context.Context, collectionId SprintCollectionId, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -69528,7 +69528,7 @@ func (c *Client) RemoveSoftwareAlias(ctx context.Context, aliasId openapi_types.
 
 // ListMyRunningSprints The running sprints I am in
 //
-// The running sprints anywhere in the workspace that hold an entry assigned to the caller, the soonest to end first, at most 20, each with its hub and how many of the caller's entries it holds. A sprint is listed only where the caller may read one of their entries in it.
+// The running sprints anywhere in the workspace that hold an entry assigned to the caller, the soonest to end first, at most 20, each with its hub and how many of the caller's entries it holds. A sprint is listed only where the caller may read one of their entries in it. Needs Planning's option *Sprints* allowed at the workspace (`module.option_off`).
 //
 // Corresponds with GET /sprints (the `ListMyRunningSprints` operationId).
 func (c *Client) ListMyRunningSprints(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -69545,7 +69545,7 @@ func (c *Client) ListMyRunningSprints(ctx context.Context, reqEditors ...Request
 
 // DeleteSprint Delete a planned sprint
 //
-// Its entries go back to the backlog unchanged. A running or closed sprint is the team's record and stays (`sprints.not_planned`). Needs WRITE_ITEMS at the collection.
+// Its entries go back to the backlog unchanged. A running or closed sprint is the team's record and stays (`sprints.not_planned`). Needs WRITE_ITEMS at the collection. Needs Planning's option *Sprints* in use at the collection's hub (`module.option_off`).
 //
 // Corresponds with DELETE /sprints/{sprintId} (the `DeleteSprint` operationId).
 func (c *Client) DeleteSprint(ctx context.Context, sprintId SprintId, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -69562,7 +69562,7 @@ func (c *Client) DeleteSprint(ctx context.Context, sprintId SprintId, reqEditors
 
 // ReadSprint A sprint with its entries and burndown
 //
-// Every entry in the sprint or once in it the caller may see - when it joined and left, whether it was committed, its estimate, whether it is done and what became of it at the close - and the burndown day by day: the work left, the scope and the ideal line over working days. Needs READ at the collection.
+// Every entry in the sprint or once in it the caller may see - when it joined and left, whether it was committed, its estimate, whether it is done and what became of it at the close - and the burndown day by day: the work left, the scope and the ideal line over working days. Needs READ at the collection. Needs Planning's option *Sprints* in use at the collection's hub (`module.option_off`).
 //
 // Corresponds with GET /sprints/{sprintId} (the `ReadSprint` operationId).
 func (c *Client) ReadSprint(ctx context.Context, sprintId SprintId, params *ReadSprintParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -69579,7 +69579,7 @@ func (c *Client) ReadSprint(ctx context.Context, sprintId SprintId, params *Read
 
 // UpdateSprintWithBody Change a sprint
 //
-// Its name, goal, days or unit; a member left out keeps what stands. A running sprint keeps its first day and unit (`sprints.running_start_fixed`); a closed one does not change (`sprints.closed`). Needs WRITE_ITEMS at the collection.
+// Its name, goal, days or unit; a member left out keeps what stands. A running sprint keeps its first day and unit (`sprints.running_start_fixed`); a closed one does not change (`sprints.closed`). Needs WRITE_ITEMS at the collection. Needs Planning's option *Sprints* in use at the collection's hub (`module.option_off`).
 //
 // Takes any type of body and a specified content type.
 //
@@ -69598,7 +69598,7 @@ func (c *Client) UpdateSprintWithBody(ctx context.Context, sprintId SprintId, pa
 
 // UpdateSprint Change a sprint
 //
-// Its name, goal, days or unit; a member left out keeps what stands. A running sprint keeps its first day and unit (`sprints.running_start_fixed`); a closed one does not change (`sprints.closed`). Needs WRITE_ITEMS at the collection.
+// Its name, goal, days or unit; a member left out keeps what stands. A running sprint keeps its first day and unit (`sprints.running_start_fixed`); a closed one does not change (`sprints.closed`). Needs WRITE_ITEMS at the collection. Needs Planning's option *Sprints* in use at the collection's hub (`module.option_off`).
 //
 // Takes a body of the `application/json` content type.
 //
@@ -69617,7 +69617,7 @@ func (c *Client) UpdateSprint(ctx context.Context, sprintId SprintId, params *Up
 
 // AddSprintEntriesWithBody Put entries into a sprint
 //
-// Entries of the sprint's collection, all or none, at most 500. An entry is in one open sprint at a time (`sprints.entry_in_another_sprint`); one joining a running sprint widens its scope, not its commitment. Needs WRITE_ITEMS at the collection.
+// Entries of the sprint's collection, all or none, at most 500. An entry is in one open sprint at a time (`sprints.entry_in_another_sprint`); one joining a running sprint widens its scope, not its commitment. Needs WRITE_ITEMS at the collection. Needs Planning's option *Sprints* in use at the collection's hub (`module.option_off`).
 //
 // Takes any type of body and a specified content type.
 //
@@ -69636,7 +69636,7 @@ func (c *Client) AddSprintEntriesWithBody(ctx context.Context, sprintId SprintId
 
 // AddSprintEntries Put entries into a sprint
 //
-// Entries of the sprint's collection, all or none, at most 500. An entry is in one open sprint at a time (`sprints.entry_in_another_sprint`); one joining a running sprint widens its scope, not its commitment. Needs WRITE_ITEMS at the collection.
+// Entries of the sprint's collection, all or none, at most 500. An entry is in one open sprint at a time (`sprints.entry_in_another_sprint`); one joining a running sprint widens its scope, not its commitment. Needs WRITE_ITEMS at the collection. Needs Planning's option *Sprints* in use at the collection's hub (`module.option_off`).
 //
 // Takes a body of the `application/json` content type.
 //
@@ -69655,7 +69655,7 @@ func (c *Client) AddSprintEntries(ctx context.Context, sprintId SprintId, body A
 
 // RemoveSprintEntriesWithBody Take entries out of a sprint
 //
-// Back to the backlog, at most 500; an entry not in the sprint is passed over. The sprint keeps when each left. Needs WRITE_ITEMS at the collection.
+// Back to the backlog, at most 500; an entry not in the sprint is passed over. The sprint keeps when each left. Needs WRITE_ITEMS at the collection. Needs Planning's option *Sprints* in use at the collection's hub (`module.option_off`).
 //
 // Takes any type of body and a specified content type.
 //
@@ -69674,7 +69674,7 @@ func (c *Client) RemoveSprintEntriesWithBody(ctx context.Context, sprintId Sprin
 
 // RemoveSprintEntries Take entries out of a sprint
 //
-// Back to the backlog, at most 500; an entry not in the sprint is passed over. The sprint keeps when each left. Needs WRITE_ITEMS at the collection.
+// Back to the backlog, at most 500; an entry not in the sprint is passed over. The sprint keeps when each left. Needs WRITE_ITEMS at the collection. Needs Planning's option *Sprints* in use at the collection's hub (`module.option_off`).
 //
 // Takes a body of the `application/json` content type.
 //
@@ -69693,7 +69693,7 @@ func (c *Client) RemoveSprintEntries(ctx context.Context, sprintId SprintId, bod
 
 // CloseSprintWithBody Close a sprint
 //
-// Records the result - the entries done and their estimate sum - and moves every unfinished entry into the planned sprint of the same collection named, or back to the backlog without one. Needs WRITE_ITEMS at the collection.
+// Records the result - the entries done and their estimate sum - and moves every unfinished entry into the planned sprint of the same collection named, or back to the backlog without one. Needs WRITE_ITEMS at the collection. Needs Planning's option *Sprints* in use at the collection's hub (`module.option_off`).
 //
 // Takes any type of body and a specified content type.
 //
@@ -69712,7 +69712,7 @@ func (c *Client) CloseSprintWithBody(ctx context.Context, sprintId SprintId, con
 
 // CloseSprint Close a sprint
 //
-// Records the result - the entries done and their estimate sum - and moves every unfinished entry into the planned sprint of the same collection named, or back to the backlog without one. Needs WRITE_ITEMS at the collection.
+// Records the result - the entries done and their estimate sum - and moves every unfinished entry into the planned sprint of the same collection named, or back to the backlog without one. Needs WRITE_ITEMS at the collection. Needs Planning's option *Sprints* in use at the collection's hub (`module.option_off`).
 //
 // Takes a body of the `application/json` content type.
 //
@@ -69731,7 +69731,7 @@ func (c *Client) CloseSprint(ctx context.Context, sprintId SprintId, body CloseS
 
 // StartSprint Start a sprint
 //
-// Records the commitment - how many entries it holds and their estimate sum. One sprint runs per collection at a time (`sprints.another_running`). Needs WRITE_ITEMS at the collection.
+// Records the commitment - how many entries it holds and their estimate sum. One sprint runs per collection at a time (`sprints.another_running`). Needs WRITE_ITEMS at the collection. Needs Planning's option *Sprints* in use at the collection's hub (`module.option_off`).
 //
 // Corresponds with POST /sprints/{sprintId}:start (the `StartSprint` operationId).
 func (c *Client) StartSprint(ctx context.Context, sprintId SprintId, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -121101,7 +121101,7 @@ type ClientWithResponsesInterface interface {
 
 	// ReadSprintBacklogWithResponse The backlog to plan a sprint from
 	//
-	// The collection's open entries the caller may see that no planned or running sprint holds, at most 500, each with its estimate. Where the collection's board stands on a level, the entries of that level grouped by parent: each group in its parent's order and the entries in the collection's order, `group` naming the parent, `UNAVAILABLE` for a parent the caller cannot read, and null for the entries without a parent, which come last. Otherwise its top level - a work package travels with its parent -, in the collection's order. Needs READ at the collection.
+	// The collection's open entries the caller may see that no planned or running sprint holds, at most 500, each with its estimate. Where the collection's board stands on a level, the entries of that level grouped by parent: each group in its parent's order and the entries in the collection's order, `group` naming the parent, `UNAVAILABLE` for a parent the caller cannot read, and null for the entries without a parent, which come last. Otherwise its top level - a work package travels with its parent -, in the collection's order. Needs READ at the collection. Needs Planning's option *Sprints* in use at the collection's hub (`module.option_off`).
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -121110,7 +121110,7 @@ type ClientWithResponsesInterface interface {
 
 	// ListSprintsWithResponse A collection's sprints
 	//
-	// The collection's sprints, the latest first, at most 200, and whether the collection runs sprints. Needs READ at the collection.
+	// The collection's sprints, the latest first, at most 200, and whether the collection runs sprints. Needs READ at the collection. Needs Planning's option *Sprints* in use at the collection's hub (`module.option_off`).
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -121119,7 +121119,7 @@ type ClientWithResponsesInterface interface {
 
 	// CreateSprintWithBodyWithResponse Plan a sprint
 	//
-	// A name, a goal, its first and last day (at most 92 days) and whether it counts points or hours. It starts PLANNED. Needs WRITE_ITEMS at the collection; a hub has no sprints (`sprints.collection_required`).
+	// A name, a goal, its first and last day (at most 92 days) and whether it counts points or hours. It starts PLANNED. Needs WRITE_ITEMS at the collection; a hub has no sprints (`sprints.collection_required`). Needs Planning's option *Sprints* in use at the collection's hub (`module.option_off`).
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -121128,7 +121128,7 @@ type ClientWithResponsesInterface interface {
 
 	// CreateSprintWithResponse Plan a sprint
 	//
-	// A name, a goal, its first and last day (at most 92 days) and whether it counts points or hours. It starts PLANNED. Needs WRITE_ITEMS at the collection; a hub has no sprints (`sprints.collection_required`).
+	// A name, a goal, its first and last day (at most 92 days) and whether it counts points or hours. It starts PLANNED. Needs WRITE_ITEMS at the collection; a hub has no sprints (`sprints.collection_required`). Needs Planning's option *Sprints* in use at the collection's hub (`module.option_off`).
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -121137,7 +121137,7 @@ type ClientWithResponsesInterface interface {
 
 	// ReadVelocityWithResponse How much a team gets done
 	//
-	// The latest closed sprints, at most 20, newest first, with what each committed and completed, and the average completed of the latest three in the unit the newest counted. Needs READ at the collection.
+	// The latest closed sprints, at most 20, newest first, with what each committed and completed, and the average completed of the latest three in the unit the newest counted. Needs READ at the collection. Needs Planning's option *Sprints* in use at the collection's hub (`module.option_off`).
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -128244,7 +128244,7 @@ type ClientWithResponsesInterface interface {
 
 	// ListMyRunningSprintsWithResponse The running sprints I am in
 	//
-	// The running sprints anywhere in the workspace that hold an entry assigned to the caller, the soonest to end first, at most 20, each with its hub and how many of the caller's entries it holds. A sprint is listed only where the caller may read one of their entries in it.
+	// The running sprints anywhere in the workspace that hold an entry assigned to the caller, the soonest to end first, at most 20, each with its hub and how many of the caller's entries it holds. A sprint is listed only where the caller may read one of their entries in it. Needs Planning's option *Sprints* allowed at the workspace (`module.option_off`).
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -128253,7 +128253,7 @@ type ClientWithResponsesInterface interface {
 
 	// DeleteSprintWithResponse Delete a planned sprint
 	//
-	// Its entries go back to the backlog unchanged. A running or closed sprint is the team's record and stays (`sprints.not_planned`). Needs WRITE_ITEMS at the collection.
+	// Its entries go back to the backlog unchanged. A running or closed sprint is the team's record and stays (`sprints.not_planned`). Needs WRITE_ITEMS at the collection. Needs Planning's option *Sprints* in use at the collection's hub (`module.option_off`).
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -128262,7 +128262,7 @@ type ClientWithResponsesInterface interface {
 
 	// ReadSprintWithResponse A sprint with its entries and burndown
 	//
-	// Every entry in the sprint or once in it the caller may see - when it joined and left, whether it was committed, its estimate, whether it is done and what became of it at the close - and the burndown day by day: the work left, the scope and the ideal line over working days. Needs READ at the collection.
+	// Every entry in the sprint or once in it the caller may see - when it joined and left, whether it was committed, its estimate, whether it is done and what became of it at the close - and the burndown day by day: the work left, the scope and the ideal line over working days. Needs READ at the collection. Needs Planning's option *Sprints* in use at the collection's hub (`module.option_off`).
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -128271,7 +128271,7 @@ type ClientWithResponsesInterface interface {
 
 	// UpdateSprintWithBodyWithResponse Change a sprint
 	//
-	// Its name, goal, days or unit; a member left out keeps what stands. A running sprint keeps its first day and unit (`sprints.running_start_fixed`); a closed one does not change (`sprints.closed`). Needs WRITE_ITEMS at the collection.
+	// Its name, goal, days or unit; a member left out keeps what stands. A running sprint keeps its first day and unit (`sprints.running_start_fixed`); a closed one does not change (`sprints.closed`). Needs WRITE_ITEMS at the collection. Needs Planning's option *Sprints* in use at the collection's hub (`module.option_off`).
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -128280,7 +128280,7 @@ type ClientWithResponsesInterface interface {
 
 	// UpdateSprintWithResponse Change a sprint
 	//
-	// Its name, goal, days or unit; a member left out keeps what stands. A running sprint keeps its first day and unit (`sprints.running_start_fixed`); a closed one does not change (`sprints.closed`). Needs WRITE_ITEMS at the collection.
+	// Its name, goal, days or unit; a member left out keeps what stands. A running sprint keeps its first day and unit (`sprints.running_start_fixed`); a closed one does not change (`sprints.closed`). Needs WRITE_ITEMS at the collection. Needs Planning's option *Sprints* in use at the collection's hub (`module.option_off`).
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -128289,7 +128289,7 @@ type ClientWithResponsesInterface interface {
 
 	// AddSprintEntriesWithBodyWithResponse Put entries into a sprint
 	//
-	// Entries of the sprint's collection, all or none, at most 500. An entry is in one open sprint at a time (`sprints.entry_in_another_sprint`); one joining a running sprint widens its scope, not its commitment. Needs WRITE_ITEMS at the collection.
+	// Entries of the sprint's collection, all or none, at most 500. An entry is in one open sprint at a time (`sprints.entry_in_another_sprint`); one joining a running sprint widens its scope, not its commitment. Needs WRITE_ITEMS at the collection. Needs Planning's option *Sprints* in use at the collection's hub (`module.option_off`).
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -128298,7 +128298,7 @@ type ClientWithResponsesInterface interface {
 
 	// AddSprintEntriesWithResponse Put entries into a sprint
 	//
-	// Entries of the sprint's collection, all or none, at most 500. An entry is in one open sprint at a time (`sprints.entry_in_another_sprint`); one joining a running sprint widens its scope, not its commitment. Needs WRITE_ITEMS at the collection.
+	// Entries of the sprint's collection, all or none, at most 500. An entry is in one open sprint at a time (`sprints.entry_in_another_sprint`); one joining a running sprint widens its scope, not its commitment. Needs WRITE_ITEMS at the collection. Needs Planning's option *Sprints* in use at the collection's hub (`module.option_off`).
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -128307,7 +128307,7 @@ type ClientWithResponsesInterface interface {
 
 	// RemoveSprintEntriesWithBodyWithResponse Take entries out of a sprint
 	//
-	// Back to the backlog, at most 500; an entry not in the sprint is passed over. The sprint keeps when each left. Needs WRITE_ITEMS at the collection.
+	// Back to the backlog, at most 500; an entry not in the sprint is passed over. The sprint keeps when each left. Needs WRITE_ITEMS at the collection. Needs Planning's option *Sprints* in use at the collection's hub (`module.option_off`).
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -128316,7 +128316,7 @@ type ClientWithResponsesInterface interface {
 
 	// RemoveSprintEntriesWithResponse Take entries out of a sprint
 	//
-	// Back to the backlog, at most 500; an entry not in the sprint is passed over. The sprint keeps when each left. Needs WRITE_ITEMS at the collection.
+	// Back to the backlog, at most 500; an entry not in the sprint is passed over. The sprint keeps when each left. Needs WRITE_ITEMS at the collection. Needs Planning's option *Sprints* in use at the collection's hub (`module.option_off`).
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -128325,7 +128325,7 @@ type ClientWithResponsesInterface interface {
 
 	// CloseSprintWithBodyWithResponse Close a sprint
 	//
-	// Records the result - the entries done and their estimate sum - and moves every unfinished entry into the planned sprint of the same collection named, or back to the backlog without one. Needs WRITE_ITEMS at the collection.
+	// Records the result - the entries done and their estimate sum - and moves every unfinished entry into the planned sprint of the same collection named, or back to the backlog without one. Needs WRITE_ITEMS at the collection. Needs Planning's option *Sprints* in use at the collection's hub (`module.option_off`).
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -128334,7 +128334,7 @@ type ClientWithResponsesInterface interface {
 
 	// CloseSprintWithResponse Close a sprint
 	//
-	// Records the result - the entries done and their estimate sum - and moves every unfinished entry into the planned sprint of the same collection named, or back to the backlog without one. Needs WRITE_ITEMS at the collection.
+	// Records the result - the entries done and their estimate sum - and moves every unfinished entry into the planned sprint of the same collection named, or back to the backlog without one. Needs WRITE_ITEMS at the collection. Needs Planning's option *Sprints* in use at the collection's hub (`module.option_off`).
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -128343,7 +128343,7 @@ type ClientWithResponsesInterface interface {
 
 	// StartSprintWithResponse Start a sprint
 	//
-	// Records the commitment - how many entries it holds and their estimate sum. One sprint runs per collection at a time (`sprints.another_running`). Needs WRITE_ITEMS at the collection.
+	// Records the commitment - how many entries it holds and their estimate sum. One sprint runs per collection at a time (`sprints.another_running`). Needs WRITE_ITEMS at the collection. Needs Planning's option *Sprints* in use at the collection's hub (`module.option_off`).
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -182061,7 +182061,7 @@ func (c *ClientWithResponses) CreatePublicFormWithResponse(ctx context.Context, 
 
 // ReadSprintBacklogWithResponse The backlog to plan a sprint from
 //
-// The collection's open entries the caller may see that no planned or running sprint holds, at most 500, each with its estimate. Where the collection's board stands on a level, the entries of that level grouped by parent: each group in its parent's order and the entries in the collection's order, `group` naming the parent, `UNAVAILABLE` for a parent the caller cannot read, and null for the entries without a parent, which come last. Otherwise its top level - a work package travels with its parent -, in the collection's order. Needs READ at the collection.
+// The collection's open entries the caller may see that no planned or running sprint holds, at most 500, each with its estimate. Where the collection's board stands on a level, the entries of that level grouped by parent: each group in its parent's order and the entries in the collection's order, `group` naming the parent, `UNAVAILABLE` for a parent the caller cannot read, and null for the entries without a parent, which come last. Otherwise its top level - a work package travels with its parent -, in the collection's order. Needs READ at the collection. Needs Planning's option *Sprints* in use at the collection's hub (`module.option_off`).
 //
 // Returns a wrapper object for the known response body format(s).
 //
@@ -182076,7 +182076,7 @@ func (c *ClientWithResponses) ReadSprintBacklogWithResponse(ctx context.Context,
 
 // ListSprintsWithResponse A collection's sprints
 //
-// The collection's sprints, the latest first, at most 200, and whether the collection runs sprints. Needs READ at the collection.
+// The collection's sprints, the latest first, at most 200, and whether the collection runs sprints. Needs READ at the collection. Needs Planning's option *Sprints* in use at the collection's hub (`module.option_off`).
 //
 // Returns a wrapper object for the known response body format(s).
 //
@@ -182091,7 +182091,7 @@ func (c *ClientWithResponses) ListSprintsWithResponse(ctx context.Context, colle
 
 // CreateSprintWithBodyWithResponse Plan a sprint
 //
-// A name, a goal, its first and last day (at most 92 days) and whether it counts points or hours. It starts PLANNED. Needs WRITE_ITEMS at the collection; a hub has no sprints (`sprints.collection_required`).
+// A name, a goal, its first and last day (at most 92 days) and whether it counts points or hours. It starts PLANNED. Needs WRITE_ITEMS at the collection; a hub has no sprints (`sprints.collection_required`). Needs Planning's option *Sprints* in use at the collection's hub (`module.option_off`).
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
@@ -182106,7 +182106,7 @@ func (c *ClientWithResponses) CreateSprintWithBodyWithResponse(ctx context.Conte
 
 // CreateSprintWithResponse Plan a sprint
 //
-// A name, a goal, its first and last day (at most 92 days) and whether it counts points or hours. It starts PLANNED. Needs WRITE_ITEMS at the collection; a hub has no sprints (`sprints.collection_required`).
+// A name, a goal, its first and last day (at most 92 days) and whether it counts points or hours. It starts PLANNED. Needs WRITE_ITEMS at the collection; a hub has no sprints (`sprints.collection_required`). Needs Planning's option *Sprints* in use at the collection's hub (`module.option_off`).
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //
@@ -182121,7 +182121,7 @@ func (c *ClientWithResponses) CreateSprintWithResponse(ctx context.Context, coll
 
 // ReadVelocityWithResponse How much a team gets done
 //
-// The latest closed sprints, at most 20, newest first, with what each committed and completed, and the average completed of the latest three in the unit the newest counted. Needs READ at the collection.
+// The latest closed sprints, at most 20, newest first, with what each committed and completed, and the average completed of the latest three in the unit the newest counted. Needs READ at the collection. Needs Planning's option *Sprints* in use at the collection's hub (`module.option_off`).
 //
 // Returns a wrapper object for the known response body format(s).
 //
@@ -193764,7 +193764,7 @@ func (c *ClientWithResponses) RemoveSoftwareAliasWithResponse(ctx context.Contex
 
 // ListMyRunningSprintsWithResponse The running sprints I am in
 //
-// The running sprints anywhere in the workspace that hold an entry assigned to the caller, the soonest to end first, at most 20, each with its hub and how many of the caller's entries it holds. A sprint is listed only where the caller may read one of their entries in it.
+// The running sprints anywhere in the workspace that hold an entry assigned to the caller, the soonest to end first, at most 20, each with its hub and how many of the caller's entries it holds. A sprint is listed only where the caller may read one of their entries in it. Needs Planning's option *Sprints* allowed at the workspace (`module.option_off`).
 //
 // Returns a wrapper object for the known response body format(s).
 //
@@ -193779,7 +193779,7 @@ func (c *ClientWithResponses) ListMyRunningSprintsWithResponse(ctx context.Conte
 
 // DeleteSprintWithResponse Delete a planned sprint
 //
-// Its entries go back to the backlog unchanged. A running or closed sprint is the team's record and stays (`sprints.not_planned`). Needs WRITE_ITEMS at the collection.
+// Its entries go back to the backlog unchanged. A running or closed sprint is the team's record and stays (`sprints.not_planned`). Needs WRITE_ITEMS at the collection. Needs Planning's option *Sprints* in use at the collection's hub (`module.option_off`).
 //
 // Returns a wrapper object for the known response body format(s).
 //
@@ -193794,7 +193794,7 @@ func (c *ClientWithResponses) DeleteSprintWithResponse(ctx context.Context, spri
 
 // ReadSprintWithResponse A sprint with its entries and burndown
 //
-// Every entry in the sprint or once in it the caller may see - when it joined and left, whether it was committed, its estimate, whether it is done and what became of it at the close - and the burndown day by day: the work left, the scope and the ideal line over working days. Needs READ at the collection.
+// Every entry in the sprint or once in it the caller may see - when it joined and left, whether it was committed, its estimate, whether it is done and what became of it at the close - and the burndown day by day: the work left, the scope and the ideal line over working days. Needs READ at the collection. Needs Planning's option *Sprints* in use at the collection's hub (`module.option_off`).
 //
 // Returns a wrapper object for the known response body format(s).
 //
@@ -193809,7 +193809,7 @@ func (c *ClientWithResponses) ReadSprintWithResponse(ctx context.Context, sprint
 
 // UpdateSprintWithBodyWithResponse Change a sprint
 //
-// Its name, goal, days or unit; a member left out keeps what stands. A running sprint keeps its first day and unit (`sprints.running_start_fixed`); a closed one does not change (`sprints.closed`). Needs WRITE_ITEMS at the collection.
+// Its name, goal, days or unit; a member left out keeps what stands. A running sprint keeps its first day and unit (`sprints.running_start_fixed`); a closed one does not change (`sprints.closed`). Needs WRITE_ITEMS at the collection. Needs Planning's option *Sprints* in use at the collection's hub (`module.option_off`).
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
@@ -193824,7 +193824,7 @@ func (c *ClientWithResponses) UpdateSprintWithBodyWithResponse(ctx context.Conte
 
 // UpdateSprintWithResponse Change a sprint
 //
-// Its name, goal, days or unit; a member left out keeps what stands. A running sprint keeps its first day and unit (`sprints.running_start_fixed`); a closed one does not change (`sprints.closed`). Needs WRITE_ITEMS at the collection.
+// Its name, goal, days or unit; a member left out keeps what stands. A running sprint keeps its first day and unit (`sprints.running_start_fixed`); a closed one does not change (`sprints.closed`). Needs WRITE_ITEMS at the collection. Needs Planning's option *Sprints* in use at the collection's hub (`module.option_off`).
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //
@@ -193839,7 +193839,7 @@ func (c *ClientWithResponses) UpdateSprintWithResponse(ctx context.Context, spri
 
 // AddSprintEntriesWithBodyWithResponse Put entries into a sprint
 //
-// Entries of the sprint's collection, all or none, at most 500. An entry is in one open sprint at a time (`sprints.entry_in_another_sprint`); one joining a running sprint widens its scope, not its commitment. Needs WRITE_ITEMS at the collection.
+// Entries of the sprint's collection, all or none, at most 500. An entry is in one open sprint at a time (`sprints.entry_in_another_sprint`); one joining a running sprint widens its scope, not its commitment. Needs WRITE_ITEMS at the collection. Needs Planning's option *Sprints* in use at the collection's hub (`module.option_off`).
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
@@ -193854,7 +193854,7 @@ func (c *ClientWithResponses) AddSprintEntriesWithBodyWithResponse(ctx context.C
 
 // AddSprintEntriesWithResponse Put entries into a sprint
 //
-// Entries of the sprint's collection, all or none, at most 500. An entry is in one open sprint at a time (`sprints.entry_in_another_sprint`); one joining a running sprint widens its scope, not its commitment. Needs WRITE_ITEMS at the collection.
+// Entries of the sprint's collection, all or none, at most 500. An entry is in one open sprint at a time (`sprints.entry_in_another_sprint`); one joining a running sprint widens its scope, not its commitment. Needs WRITE_ITEMS at the collection. Needs Planning's option *Sprints* in use at the collection's hub (`module.option_off`).
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //
@@ -193869,7 +193869,7 @@ func (c *ClientWithResponses) AddSprintEntriesWithResponse(ctx context.Context, 
 
 // RemoveSprintEntriesWithBodyWithResponse Take entries out of a sprint
 //
-// Back to the backlog, at most 500; an entry not in the sprint is passed over. The sprint keeps when each left. Needs WRITE_ITEMS at the collection.
+// Back to the backlog, at most 500; an entry not in the sprint is passed over. The sprint keeps when each left. Needs WRITE_ITEMS at the collection. Needs Planning's option *Sprints* in use at the collection's hub (`module.option_off`).
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
@@ -193884,7 +193884,7 @@ func (c *ClientWithResponses) RemoveSprintEntriesWithBodyWithResponse(ctx contex
 
 // RemoveSprintEntriesWithResponse Take entries out of a sprint
 //
-// Back to the backlog, at most 500; an entry not in the sprint is passed over. The sprint keeps when each left. Needs WRITE_ITEMS at the collection.
+// Back to the backlog, at most 500; an entry not in the sprint is passed over. The sprint keeps when each left. Needs WRITE_ITEMS at the collection. Needs Planning's option *Sprints* in use at the collection's hub (`module.option_off`).
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //
@@ -193899,7 +193899,7 @@ func (c *ClientWithResponses) RemoveSprintEntriesWithResponse(ctx context.Contex
 
 // CloseSprintWithBodyWithResponse Close a sprint
 //
-// Records the result - the entries done and their estimate sum - and moves every unfinished entry into the planned sprint of the same collection named, or back to the backlog without one. Needs WRITE_ITEMS at the collection.
+// Records the result - the entries done and their estimate sum - and moves every unfinished entry into the planned sprint of the same collection named, or back to the backlog without one. Needs WRITE_ITEMS at the collection. Needs Planning's option *Sprints* in use at the collection's hub (`module.option_off`).
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
@@ -193914,7 +193914,7 @@ func (c *ClientWithResponses) CloseSprintWithBodyWithResponse(ctx context.Contex
 
 // CloseSprintWithResponse Close a sprint
 //
-// Records the result - the entries done and their estimate sum - and moves every unfinished entry into the planned sprint of the same collection named, or back to the backlog without one. Needs WRITE_ITEMS at the collection.
+// Records the result - the entries done and their estimate sum - and moves every unfinished entry into the planned sprint of the same collection named, or back to the backlog without one. Needs WRITE_ITEMS at the collection. Needs Planning's option *Sprints* in use at the collection's hub (`module.option_off`).
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //
@@ -193929,7 +193929,7 @@ func (c *ClientWithResponses) CloseSprintWithResponse(ctx context.Context, sprin
 
 // StartSprintWithResponse Start a sprint
 //
-// Records the commitment - how many entries it holds and their estimate sum. One sprint runs per collection at a time (`sprints.another_running`). Needs WRITE_ITEMS at the collection.
+// Records the commitment - how many entries it holds and their estimate sum. One sprint runs per collection at a time (`sprints.another_running`). Needs WRITE_ITEMS at the collection. Needs Planning's option *Sprints* in use at the collection's hub (`module.option_off`).
 //
 // Returns a wrapper object for the known response body format(s).
 //

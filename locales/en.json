@@ -4730,6 +4730,7 @@
   "app.products.workflows.types_forms": "Types and forms",
   "app.products.workflows.own_levels": "Own levels",
   "app.products.planning.estimates": "Estimates",
+  "app.products.planning.sprints": "Sprints",
   "app.products.planning.releases": "Releases",
   "app.products.planning.baselines": "Baselines and tolerances",
   "app.modules.name_insight": "Insight",

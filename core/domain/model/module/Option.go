@@ -65,6 +65,9 @@ var TypesForms = OptionRef{Module: Workflows, Option: "types_forms"}
 // Estimates lets a hub size its entries in points, hours or sizes (UC-PLN-07).
 var Estimates = OptionRef{Module: Planning, Option: "estimates"}
 
+// Sprints lets a hub's teams plan time-boxed sprints over estimated entries (UC-PLN-07).
+var Sprints = OptionRef{Module: Planning, Option: "sprints"}
+
 // Releases lets a hub plan releases and gather its entries into them (UC-PLN-08).
 var Releases = OptionRef{Module: Planning, Option: "releases"}
 
@@ -77,6 +80,7 @@ var options = []Option{
 	{Module: Workflows, Key: TypesForms.Option, Standard: true},
 	{Module: Workflows, Key: OwnLevels.Option},
 	{Module: Planning, Key: Estimates.Option},
+	{Module: Planning, Key: Sprints.Option, Needs: []OptionRef{Estimates}},
 	{Module: Planning, Key: Releases.Option},
 	{Module: Planning, Key: Baselines.Option},
 }

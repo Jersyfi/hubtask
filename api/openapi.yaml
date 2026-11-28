@@ -686,7 +686,8 @@ paths:
       summary: A collection's sprints
       description: >
         The collection's sprints, the latest first, at most 200, and whether the collection runs
-        sprints. Needs READ at the collection.
+        sprints. Needs READ at the collection. Needs Planning's option *Sprints* in use at the
+        collection's hub (`module.option_off`).
       parameters:
         - { name: state, in: query, schema: { type: string, enum: [PLANNED, ACTIVE, CLOSED] }, description: "Only sprints in this state." }
       responses:
@@ -706,7 +707,8 @@ paths:
       description: >
         A name, a goal, its first and last day (at most 92 days) and whether it counts points or
         hours. It starts PLANNED. Needs WRITE_ITEMS at the collection; a hub has no sprints
-        (`sprints.collection_required`).
+        (`sprints.collection_required`). Needs Planning's option *Sprints* in use at the
+        collection's hub (`module.option_off`).
       requestBody:
         required: true
         content:
@@ -738,13 +740,14 @@ paths:
       x-hubtask-cli: "sprint backlog"
       summary: The backlog to plan a sprint from
       description: >
-        The collection's open entries the caller may see that no planned or running sprint holds,
-        at most 500, each with its estimate. Where the collection's board stands on a level, the
+        The collection's open entries the caller may see that no planned or running sprint holds, at
+        most 500, each with its estimate. Where the collection's board stands on a level, the
         entries of that level grouped by parent: each group in its parent's order and the entries in
         the collection's order, `group` naming the parent, `UNAVAILABLE` for a parent the caller
         cannot read, and null for the entries without a parent, which come last. Otherwise its top
         level - a work package travels with its parent -, in the collection's order. Needs READ at
-        the collection.
+        the collection. Needs Planning's option *Sprints* in use at the collection's hub
+        (`module.option_off`).
       responses:
         "200":
           description: The backlog
@@ -763,9 +766,10 @@ paths:
       x-hubtask-cli: "sprint velocity"
       summary: How much a team gets done
       description: >
-        The latest closed sprints, at most 20, newest first, with what each committed and
-        completed, and the average completed of the latest three in the unit the newest counted.
-        Needs READ at the collection.
+        The latest closed sprints, at most 20, newest first, with what each committed and completed,
+        and the average completed of the latest three in the unit the newest counted. Needs READ at
+        the collection. Needs Planning's option *Sprints* in use at the collection's hub
+        (`module.option_off`).
       responses:
         "200":
           description: The velocity
@@ -782,10 +786,10 @@ paths:
       x-hubtask-cli: "sprint mine"
       summary: The running sprints I am in
       description: >
-        The running sprints anywhere in the workspace that hold an entry assigned to the caller,
-        the soonest to end first, at most 20, each with its hub and how many of the caller's
-        entries it holds. A sprint is listed only where the caller may read one of their entries
-        in it.
+        The running sprints anywhere in the workspace that hold an entry assigned to the caller, the
+        soonest to end first, at most 20, each with its hub and how many of the caller's entries it
+        holds. A sprint is listed only where the caller may read one of their entries in it. Needs
+        Planning's option *Sprints* allowed at the workspace (`module.option_off`).
       responses:
         "200":
           description: The sprints
@@ -807,7 +811,8 @@ paths:
         Every entry in the sprint or once in it the caller may see - when it joined and left,
         whether it was committed, its estimate, whether it is done and what became of it at the
         close - and the burndown day by day: the work left, the scope and the ideal line over
-        working days. Needs READ at the collection.
+        working days. Needs READ at the collection. Needs Planning's option *Sprints* in use at the
+        collection's hub (`module.option_off`).
       parameters:
         - { name: calendar, in: query, schema: { type: string, pattern: "^[a-z][a-z0-9_]{0,49}$" }, description: "A business calendar's key." }
         - { name: zone, in: query, schema: { type: string }, description: "An IANA time zone, when no calendar names one; UTC without." }
@@ -828,7 +833,8 @@ paths:
       description: >
         Its name, goal, days or unit; a member left out keeps what stands. A running sprint keeps
         its first day and unit (`sprints.running_start_fixed`); a closed one does not change
-        (`sprints.closed`). Needs WRITE_ITEMS at the collection.
+        (`sprints.closed`). Needs WRITE_ITEMS at the collection. Needs Planning's option *Sprints*
+        in use at the collection's hub (`module.option_off`).
       parameters:
         - $ref: "#/components/parameters/IfMatch"
       requestBody:
@@ -859,7 +865,8 @@ paths:
       summary: Delete a planned sprint
       description: >
         Its entries go back to the backlog unchanged. A running or closed sprint is the team's
-        record and stays (`sprints.not_planned`). Needs WRITE_ITEMS at the collection.
+        record and stays (`sprints.not_planned`). Needs WRITE_ITEMS at the collection. Needs
+        Planning's option *Sprints* in use at the collection's hub (`module.option_off`).
       responses:
         "204":
           description: Deleted
@@ -877,6 +884,7 @@ paths:
       description: >
         Records the commitment - how many entries it holds and their estimate sum. One sprint runs
         per collection at a time (`sprints.another_running`). Needs WRITE_ITEMS at the collection.
+        Needs Planning's option *Sprints* in use at the collection's hub (`module.option_off`).
       responses:
         "200":
           description: The running sprint
@@ -896,8 +904,9 @@ paths:
       summary: Close a sprint
       description: >
         Records the result - the entries done and their estimate sum - and moves every unfinished
-        entry into the planned sprint of the same collection named, or back to the backlog
-        without one. Needs WRITE_ITEMS at the collection.
+        entry into the planned sprint of the same collection named, or back to the backlog without
+        one. Needs WRITE_ITEMS at the collection. Needs Planning's option *Sprints* in use at the
+        collection's hub (`module.option_off`).
       requestBody:
         content:
           application/json:
@@ -923,9 +932,10 @@ paths:
       x-hubtask-cli: "sprint add"
       summary: Put entries into a sprint
       description: >
-        Entries of the sprint's collection, all or none, at most 500. An entry is in one open
-        sprint at a time (`sprints.entry_in_another_sprint`); one joining a running sprint widens
-        its scope, not its commitment. Needs WRITE_ITEMS at the collection.
+        Entries of the sprint's collection, all or none, at most 500. An entry is in one open sprint
+        at a time (`sprints.entry_in_another_sprint`); one joining a running sprint widens its
+        scope, not its commitment. Needs WRITE_ITEMS at the collection. Needs Planning's option
+        *Sprints* in use at the collection's hub (`module.option_off`).
       requestBody:
         required: true
         content:
@@ -954,7 +964,8 @@ paths:
       summary: Take entries out of a sprint
       description: >
         Back to the backlog, at most 500; an entry not in the sprint is passed over. The sprint
-        keeps when each left. Needs WRITE_ITEMS at the collection.
+        keeps when each left. Needs WRITE_ITEMS at the collection. Needs Planning's option *Sprints*
+        in use at the collection's hub (`module.option_off`).
       requestBody:
         required: true
         content:
