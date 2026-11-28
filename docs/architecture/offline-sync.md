@@ -190,9 +190,9 @@ copy until its next walk; a client that shows a board's threads reads them from 
 it can. The module switches (`setting`, UC-INS-21) are one record per place, by the
 place's identifier: the workspace's under no container, reaching every member and no requester, as
 the capabilities' `modules_on` does; a hub's filed under the hub, reaching whoever may read it, as
-`ListContainerModules` answers. A record carries each module and whether it is on there - keys and
-booleans, never which level decided or locked it, which `ListModules` answers whoever may shape the
-place. `SetModule` records the place it wrote - with a workspace's switch also each hub it wrote
+`ListContainerModules` answers. A record carries each module and whether it is on there, each of its
+options and whether it is in use there, and `collection_id` null - keys and booleans, never which
+level decided or locked it, which `ListModules` answers whoever may shape the place. `SetModule` records the place it wrote - with a workspace's switch also each hub it wrote
 a value into, the hubs chosen and the hubs given their state as their own. A change of the
 workspace's name or look - its name, its pictures, what its header shows, or whether it may show
 its own name and logo (UC-INS-22) - writes the workspace's record as well, as it stands, in the

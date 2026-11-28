@@ -451,7 +451,7 @@ func (h SetModule) Execute(ctx context.Context, actor appshared.ActorContext, cm
 				return err
 			}
 		}
-		if layers, err = m.layers(ctx, where.walk); err != nil {
+		if layers, err = m.layers(ctx, where.walk, flagsOf()...); err != nil {
 			return err
 		}
 		states = module.Resolve(layers...)
@@ -472,7 +472,7 @@ func (h SetModule) Execute(ctx context.Context, actor appshared.ActorContext, cm
 		if err := m.recordAudit(ctx, actor, where, cmd, before, after, reach{pinned: pinned, chosen: chosen}, now); err != nil {
 			return err
 		}
-		if err := m.announce(ctx, actor, where.target, where.at, states); err != nil {
+		if err := m.announce(ctx, actor, where.target, where.at, states, layers); err != nil {
 			return err
 		}
 		return m.announceHubs(ctx, actor, append(written, pinned...), chosen)
@@ -656,8 +656,9 @@ func (m Modules) pinOptions(ctx context.Context, key module.Key, workspace []dom
 // no container for the workspace's, which every member receives.
 func (m Modules) announce(
 	ctx context.Context, actor appshared.ActorContext, target shared.ID, at settingrepo.Place, states []module.State,
+	layers []domain.Layer,
 ) error {
-	return m.record(ctx, actor, target, at, SwitchesRecord(at, states))
+	return m.record(ctx, actor, target, at, SwitchesRecord(at, states, layers))
 }
 
 func (m Modules) record(
@@ -717,16 +718,23 @@ func (m Modules) announceHubs(ctx context.Context, actor appshared.ActorContext,
 	return nil
 }
 
-// SwitchesRecord is a place's module switches as a device holds them: each module and whether it
-// is on there - what the capabilities and ListContainerModules answer whoever reads the place.
-// Keys and booleans only: which level decided or locked a module is ListModules' to answer, to
-// whoever may shape the place.
-func SwitchesRecord(at settingrepo.Place, states []module.State) map[string]any {
+// SwitchesRecord is a place's module switches as a device holds them: each module, whether it is
+// on there and each of its options with whether it is in use there - what the capabilities and
+// ListContainerModules answer whoever reads the place. Keys and booleans only: which level decided
+// or locked a module is ListModules' to answer, to whoever may shape the place. layers run from
+// the installation to the place, the flag options' keys among them.
+func SwitchesRecord(at settingrepo.Place, states []module.State, layers []domain.Layer) map[string]any {
 	rows := make([]any, 0, len(states))
 	for _, state := range states {
-		rows = append(rows, map[string]any{"module": string(state.Module), "on": state.On()})
+		options := make([]any, 0, len(state.Module.Options()))
+		for _, option := range state.Module.Options() {
+			options = append(options, map[string]any{
+				"option": option.Key, "on": module.ResolveOption(option, state.On(), layers...).InUse,
+			})
+		}
+		rows = append(rows, map[string]any{"module": string(state.Module), "on": state.On(), "options": options})
 	}
-	out := map[string]any{"hub_id": nil, "modules": rows}
+	out := map[string]any{"hub_id": nil, "collection_id": nil, "modules": rows}
 	if at.Level == domain.LevelHub {
 		out["hub_id"] = at.ScopeID.String()
 	}
@@ -743,19 +751,16 @@ func (m Modules) Records(ctx context.Context, actor appshared.ActorContext, hubs
 	for _, hub := range hubs {
 		places = append(places, settingrepo.Place{Level: domain.LevelHub, ScopeID: hub})
 	}
-	instance, plan, err := m.Settings.Above(ctx, module.Area+".")
+	layers, err := m.layers(ctx, places, flagsOf()...)
 	if err != nil {
 		return nil, err
 	}
-	stored, err := m.Settings.At(ctx, places, module.Area+".")
-	if err != nil {
-		return nil, err
-	}
-	layers := settingrepo.LayersOf(places, stored)
+	above := layers[:3]
 	records := make(map[shared.ID]map[string]any, len(places))
-	records[actor.TenantID] = SwitchesRecord(workspace, module.Resolve(instance, plan, layers[0]))
+	records[actor.TenantID] = SwitchesRecord(workspace, module.Resolve(above...), above)
 	for i, hub := range hubs {
-		records[hub] = SwitchesRecord(places[i+1], module.Resolve(instance, plan, layers[0], layers[i+1]))
+		chain := append(slices.Clone(above), layers[3+i])
+		records[hub] = SwitchesRecord(places[i+1], module.Resolve(chain...), chain)
 	}
 	return records, nil
 }
