@@ -68,9 +68,11 @@ Never two full verification runs at once; nothing runs beside `make gate-selftes
 | S13 Coherence pass | open | | |
 | S14 Presentation | open | | |
 
-**Next step (S3):** P1 of the [S3 record](#s3-server-products-and-options), migration 0460 and its
-test. Open for the owner from S2: choice 170 (SLO-2 end to end for the ancestor grouping, and the
-proposed index), with the choices the S2 record names for the owner or the reviewer.
+**Next step (S3):** P3 of the [S3 record](#s3-server-products-and-options), the option operations
+(contract §7.1, §7.2) over the catalogue as it stands (choice 172), then P4 attaching the rows of
+application §3.1 one by one. Open for the owner from S2: choice 170 (SLO-2 end to end for the
+ancestor grouping, and the proposed index), with the choices the S2 record names for the owner or
+the reviewer.
 
 ## Stage records
 
@@ -740,7 +742,7 @@ gate-integration` (423.5 s) and `make gate-data` green on `5da720923`.
 
 ### S3 Server: products and options
 
-**Commits:** the notes commits
+**Commits:** `3fff01d6a`, `f2c83e96c`, `fbb654ea8`; the notes commits `75ca0fed0`, `a6f3d16be` and this record's
 
 **The cut** (inside out, as S2's; each package runs `make check`, and `make generate` with an empty
 `git status --short` where it touches `api/` or `db/queries/`, `make gate-integration` where it adds
@@ -797,13 +799,25 @@ parity and contract gates never see an operation without one):
   `configuration.md` §8, §9; `offline-sync.md` §3.1; `known-traps.md`; the use cases' *Today*;
   the two matrices by `make generate`.
 
-**Done:** nothing yet.
+**Done:** P1 (choice 175): `0460_module_options_backfill.sql` and
+`TestTheOptionsBackfillKeepsWhatEveryPlaceHas` (failing first on every row, green with 0460); the
+0444 test migrates to 0444 alone, since 0460 raises `level.version` as well. P2 in part (choices
+172-174, 176-178): `Option.Needs`, `Option.FlagKey`, `IsFlag`, `Key.Options`, a flag option
+resolved by its flag, `CheckOptionWrite` with `module.option_value_invalid`,
+`module.option_hub_only`, `module.option_not_in_hub` in both locales, `UnmetOption` over a
+catalogue, one set of words for every option's values (`OptionRules_test.go`, `catalogue.test.ts`);
+`INSIGHT` in the contract's `Module` and the domain, with its names in both locales.
 
-**Not done:** P1-P11.
+**Not done:** P2's catalogue rows of application §3.1 (with P4, choice 172), the desk's need of
+*Types and forms* (`Key.NeedsOptions`, with its row), Posts' need (P5, choice 177); P3-P11.
 
 **Measured:** nothing yet.
 
-**End gates:** none yet.
+**End gates** after P1: `make check` green on the exact tree of `3fff01d6a`; `make
+gate-integration` green on `3fff01d6a` (`test/integration` 427.8 s). After P2's part: `make
+check` green on the exact tree of each of `f2c83e96c` and `fbb654ea8`; `make generate` and `make
+api-client` leave `git status --short` empty on both. Not run: `make gate-integration` after P2
+(no query or migration changed), `make verify`, `make gate-data`.
 
 ## Premises
 
@@ -2043,6 +2057,38 @@ Premises of the concept or specification the code proved false, and how the buil
      once under READ COMMITTED could each add the open and the done column. Not built: no run,
      test or caller has shown it (AGENTS.md "Style"). Once one does, the fix is a `FOR UPDATE` on
      the collection's row in `changeColumns`, which `RemoveColumns` and `SwitchBoard` share.
+
+**Stage S3:**
+
+172. *The catalogue's rows join with their gates, not in P2*: `TestEveryOptionGatesAnOperationOrAField`
+     (`test/architecture/optiongate_test.go`) holds every option to a descriptor or field, and
+     `TestEveryHubAndCollectionSettingIsInTheHubsDocument` (`config/Coverage_test.go`) every option
+     marked *collection* to a section of the hub's document (P8's `collection_options`). So P2
+     lands the types and rules over the one option S1 attached, and each row of application §3.1
+     joins `module.options` in the commit of P4 that attaches it, an option marked *collection*
+     with its mark once P8's section exists. The table test of the whole catalogue and the test
+     holding 0460's option list to it (drafted, not committed) land with the last row of P4.
+173. *The refusals of an option's write*: `module.option_value_invalid` (at `/value`) and
+     `module.option_hub_only` (at `/collection_id`) are validation; `module.option_not_in_hub` is
+     a conflict (409), since the request is well formed and the hub's state refuses it.
+174. *An option's words*: every option says its three values with one set of words
+     (`app.products.option.ON|AVAILABLE|OFF`, `choiceWords` in `settings/control.ts`) and its name
+     as `app.products.<module>.<option>` (`labelCode` in `settings/catalogue.ts`), so the three
+     choice keys of own levels and its `OWN_CODES` row are removed; each option's name lands in
+     both locales with its row (P4). Insight is *Insight* and, until S12 settles the words,
+     *Einblicke* in German.
+175. *0460's rows of Every act approved*: the workspace's row carries no `set_by` and the newest
+     `updated_at` of the Agents rows it follows from; the hold `SET`, a plan's `locked` false and
+     the installation's `lock_origin` `OPEN`, so nothing above a workspace locks the option.
+176. *No `Set.RequireOption`* (D-14): `OptionState.Require` (S1) refuses with `module.option_off`,
+     and a `Set` holds the products on, not an option's state.
+177. *Posts keep needing Knowledge until P5*: before notes are base, a post's page is written
+     through operations gated by Knowledge, so a hub with Posts alone would be refused them; the
+     need goes with P5's move.
+178. *A flag option resolves by its flag* in `ResolveOption`: the nearest layer that stores it, a
+     lock above the hubs winning, false where none stores it, its product on. The gate reads only
+     `module.%` (`Modules.layers`), so P4 adds the flag's key to that read where it attaches a flag
+     option.
 
 ## Reviews
 
