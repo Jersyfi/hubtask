@@ -69,6 +69,8 @@ type ViewsStatement struct {
 	Runs      int     `json:"runs"`
 	SlowestMS float64 `json:"slowest_ms"`
 	Plan      string  `json:"plan"`
+	// whole is the text uncut, which tells apart statements with the same opening.
+	whole string
 }
 
 // viewsPaths are data.md §9's view paths over the largest workspace's collection. progress_page and
@@ -215,7 +217,7 @@ func TestViewsAtScale(t *testing.T) {
 	explain := os.Getenv(envExplain) != ""
 	plans := map[string][]ViewsStatement{}
 	if explain {
-		plans, err = pathStatements(ctx, container, url, as, paths)
+		plans, err = pathStatements(ctx, container, appDSN, as, paths)
 		if err != nil {
 			t.Errorf("reading the plans: %v", err)
 		}
@@ -251,7 +253,7 @@ func TestViewsAtScale(t *testing.T) {
 		widePaths = append(widePaths, path)
 	}
 	if explain {
-		wide, err := pathStatements(ctx, container, url, as, widePaths)
+		wide, err := pathStatements(ctx, container, appDSN, as, widePaths)
 		if err != nil {
 			t.Errorf("reading the plans: %v", err)
 		}
@@ -417,22 +419,34 @@ const viewsPlanCalls = 5
 
 var (
 	viewsPlanHead = regexp.MustCompile(`\bLOG:\s+duration: ([0-9.]+) ms\s+plan:`)
-	viewsMarker   = regexp.MustCompile(`Query Text: SELECT 'views-plan:(\w+)'`)
+	viewsMarker   = regexp.MustCompile(`Query Text: .*'views-plan:(\w+)'`)
+	viewsLiteral  = regexp.MustCompile(`'[^']*'`)
 )
 
 // pathStatements logs every statement's plan for viewsPlanCalls calls of each path, after the
-// measuring, and answers them per path: auto_explain logs from 0 ms for these calls alone.
-func pathStatements(ctx context.Context, container *tcpostgres.PostgresContainer, baseURL string, as tenant,
+// measuring, and answers them per path. The container's command line sets auto_explain's threshold,
+// which outranks ALTER SYSTEM, so the application's role takes 0 ms for its sessions and a server of
+// its own opens them.
+func pathStatements(ctx context.Context, container *tcpostgres.PostgresContainer, appDSN string, as tenant,
 	paths []capacityPath) (map[string][]ViewsStatement, error) {
-	if err := psql(ctx, container, "ALTER SYSTEM SET auto_explain.log_min_duration = 0"); err != nil {
+	if err := psql(ctx, container, "ALTER ROLE hubtask_app SET auto_explain.log_min_duration = 0"); err != nil {
 		return nil, err
 	}
-	if err := psql(ctx, container, "SELECT pg_reload_conf()"); err != nil {
+	defer func() { _ = psql(ctx, container, "ALTER ROLE hubtask_app RESET auto_explain.log_min_duration") }()
+	baseURL, _, pid, _, err := startServer(ctx, appDSN)
+	if err != nil {
 		return nil, err
 	}
-	time.Sleep(time.Second)
+	defer func() {
+		if process, err := os.FindProcess(pid); err == nil {
+			_ = process.Kill()
+		}
+	}()
+	marker := func(name string) error {
+		return psql(ctx, container, "SET auto_explain.log_min_duration = 0; SELECT 'views-plan:"+name+"'")
+	}
 	for _, path := range paths {
-		if err := psql(ctx, container, "SELECT 'views-plan:"+path.name+"'"); err != nil {
+		if err := marker(path.name); err != nil {
 			return nil, err
 		}
 		for range viewsPlanCalls {
@@ -445,13 +459,7 @@ func pathStatements(ctx context.Context, container *tcpostgres.PostgresContainer
 			}
 		}
 	}
-	if err := psql(ctx, container, "SELECT 'views-plan:end'"); err != nil {
-		return nil, err
-	}
-	if err := psql(ctx, container, "ALTER SYSTEM RESET auto_explain.log_min_duration"); err != nil {
-		return nil, err
-	}
-	if err := psql(ctx, container, "SELECT pg_reload_conf()"); err != nil {
+	if err := marker("end"); err != nil {
 		return nil, err
 	}
 	logs, err := container.Logs(ctx)
@@ -459,7 +467,11 @@ func pathStatements(ctx context.Context, container *tcpostgres.PostgresContainer
 		return nil, err
 	}
 	defer func() { _ = logs.Close() }()
-	return splitStatements(logs)
+	raw, err := io.ReadAll(logs)
+	if err != nil {
+		return nil, err
+	}
+	return splitStatements(strings.NewReader(string(raw)))
 }
 
 // splitStatements reads auto_explain's plans between the markers and keeps, per path and per
@@ -485,14 +497,17 @@ func splitStatements(r io.Reader) (map[string][]ViewsStatement, error) {
 			path = marker[1]
 			return
 		}
-		if path == "" || path == "end" || strings.HasPrefix(query, "SELECT pg_reload_conf") {
+		if path == "" || path == "end" {
 			return
 		}
+		// A literal could be content (rule 10): the text keeps its shape, never a quoted value.
+		query = viewsLiteral.ReplaceAllString(query, "'…'")
+		whole := query
 		if len(query) > 240 {
 			query = query[:240]
 		}
 		for n, kept := range found[path] {
-			if kept.Query == query {
+			if kept.whole == whole {
 				found[path][n].Runs++
 				if duration > kept.SlowestMS {
 					found[path][n].SlowestMS, found[path][n].Plan = duration, strings.Join(plan[1:], "\n")
@@ -500,13 +515,17 @@ func splitStatements(r io.Reader) (map[string][]ViewsStatement, error) {
 				return
 			}
 		}
-		found[path] = append(found[path], ViewsStatement{Query: query, Runs: 1, SlowestMS: duration,
+		found[path] = append(found[path], ViewsStatement{Query: query, whole: whole, Runs: 1, SlowestMS: duration,
 			Plan: strings.Join(plan[1:], "\n")})
 	}
 	scanner := bufio.NewScanner(r)
 	scanner.Buffer(make([]byte, 0, 64*1024), 16*1024*1024)
 	for scanner.Scan() {
 		line := scanner.Text()
+		// Docker's log stream puts an eight-byte frame header before each write.
+		if len(line) >= 8 && (line[0] == 1 || line[0] == 2) && line[1] == 0 && line[2] == 0 && line[3] == 0 {
+			line = line[8:]
+		}
 		if head := viewsPlanHead.FindStringSubmatch(line); head != nil {
 			closePlan()
 			duration, _ = strconv.ParseFloat(head[1], 64)
