@@ -313,6 +313,85 @@ func (r PartsReading) Permitted(ctx context.Context, actor appshared.ActorContex
 	return permitted, nil
 }
 
+// Expansion is what a page asked of PartsReading.Page (contract §5): each member is answered only
+// where it was asked.
+type Expansion struct{ Parts, Progress bool }
+
+// Expanded reads which of the two a read's input asked for.
+func Expanded(in usecase.Input) Expansion {
+	return Expansion{Parts: in.Bool("expand_part_of"), Progress: in.Bool("expand_progress")}
+}
+
+// Page gives the rows of a page their parent in another place and their progress, as decorate
+// gives one entry its own (choice 50): one batched read of the parents, one Reader.Permitted batch
+// for them, and the progress of the whole page together (data.md §8.4). Unwired, the rows stay as
+// they are.
+func (r PartsReading) Page(
+	ctx context.Context, actor appshared.ActorContext, asked Expansion, items []domain.WorkItem, out usecase.Output,
+) (usecase.Output, error) {
+	if (!asked.Parts && !asked.Progress) || !r.Reads() || len(items) == 0 {
+		return out, nil
+	}
+	var refs map[shared.ID]usecase.Output
+	if asked.Parts {
+		ids := make([]shared.ID, 0, len(items))
+		for _, item := range items {
+			if !item.PartOf.IsZero() {
+				ids = append(ids, item.PartOf)
+			}
+		}
+		seen, collections, err := r.permitted(ctx, actor, ids)
+		if err != nil {
+			return nil, err
+		}
+		parents := make(map[shared.ID]usecase.Output, len(seen))
+		for _, parent := range seen {
+			parents[parent.ID] = parentRef(parent, collections[parent.CollectionID].ParentID)
+		}
+		refs = make(map[shared.ID]usecase.Output, len(items))
+		for _, item := range items {
+			if item.PartOf.IsZero() {
+				continue
+			}
+			if ref, ok := parents[item.PartOf]; ok {
+				refs[item.ID] = ref
+				continue
+			}
+			// Missing, trashed beyond reach and forbidden read alike: no id (T-36).
+			refs[item.ID] = usecase.Output{"available": false}
+		}
+	}
+	var progress map[shared.ID]domain.Progress
+	if asked.Progress {
+		var err error
+		if progress, err = r.progressOf(ctx, actor, items); err != nil {
+			return nil, err
+		}
+	}
+	stamp := func(rows []usecase.Output) {
+		for _, row := range rows {
+			id, _ := row["id"].(string)
+			if ref, held := refs[shared.ID(id)]; held {
+				row["part_of"] = ref
+			}
+			if asked.Progress {
+				row["progress"] = progressOutput(progress[shared.ID(id)])
+			}
+		}
+	}
+	if rows, ok := out["data"].([]usecase.Output); ok {
+		stamp(rows)
+	}
+	if groups, ok := out["groups"].([]usecase.Output); ok {
+		for _, group := range groups {
+			if rows, ok := group["data"].([]usecase.Output); ok {
+				stamp(rows)
+			}
+		}
+	}
+	return out, nil
+}
+
 // Reads reports whether Permitted and Heads answer; unwired, they answer none.
 func (r PartsReading) Reads() bool { return r.Wired() && r.Batch != nil }
 

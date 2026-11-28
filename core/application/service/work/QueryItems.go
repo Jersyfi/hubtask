@@ -462,6 +462,7 @@ func (h QueryItems) Descriptor() usecase.Descriptor {
 					"comments, its attachments - counted for the whole result in one query. " +
 					"Omitted leaves the field out of the answer entirely.",
 			},
+			expandProgressField, expandPartOfField,
 		},
 		Audit: usecase.AuditDeclaration{
 			Action: ItemReadAction, TargetType: itemTarget,
@@ -515,7 +516,7 @@ func (h QueryItems) invoke(
 			}
 		}
 	}
-	return withCounts(out, tallies), nil
+	return h.Parts.Page(ctx, actor, Expanded(in), everyItem(result), withCounts(out, tallies))
 }
 
 // headsOf reads the heads of a grouping by parent, every group of the page at once, and the

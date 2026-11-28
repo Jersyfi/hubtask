@@ -30510,10 +30510,12 @@
         "operationId": "listWorkItems",
         "x-hubtask-rest": "generated",
         "x-hubtask-rest-expand": {
-          "labels": "expand_labels"
+          "labels": "expand_labels",
+          "progress": "expand_progress",
+          "part_of": "expand_part_of"
         },
         "x-hubtask-rest-answer": "workItemResponse",
-        "description": "The items of one level, in their manual order: the items directly in the collection when\n`parent_id` is omitted, and the children of that item when it is given. A whole subtree,\nand every other filter, is what `POST /items:query` is for.\n",
+        "description": "The items of one level, in their manual order: the items directly in the collection when\n`parent_id` is omitted, and the children of that item when it is given. A whole subtree,\nand every other filter, is what `POST /items:query` is for. `expand=progress` and\n`expand=part_of` answer each entry's progress and its parent in another place as\n`GET /items/{itemId}` answers them for this reader, read for the whole page at once.\n",
         "parameters": [
           {
             "$ref": "#/components/parameters/CollectionId"
@@ -30728,7 +30730,9 @@
         },
         "x-hubtask-rest-expand": {
           "labels": "expand_labels",
-          "counts": "expand_counts"
+          "counts": "expand_counts",
+          "progress": "expand_progress",
+          "part_of": "expand_part_of"
         },
         "x-hubtask-rest-answer": "queryResponse",
         "x-hubtask-rest-list": "whole",
@@ -66956,7 +66960,7 @@
           },
           "expand": {
             "type": "array",
-            "description": "Relations to include, as on `GET /items`. `labels` and `counts` are served (`counts` here only: what each entry holds, counted for the whole page in one query); anything else is `items.expand_not_supported`.\n",
+            "description": "Relations to include, as on `GET /items`. `labels`, `counts`, `progress` and `part_of` are served (`counts` here only: what each entry holds, counted for the whole page in one query; `progress` and `part_of` as a read of one entry answers them, for this reader, read for the whole page at once); anything else is `items.expand_not_supported`.\n",
             "items": {
               "type": "string"
             }

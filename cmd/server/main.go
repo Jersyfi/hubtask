@@ -3736,7 +3736,7 @@ func run() error {
 		work.ListWorkItems{
 			Gate:  entryGate,
 			Items: items, ItemLabels: itemLabels, Containers: containers,
-			Authorizer: authorizer, UnitOfWork: unitOfWork,
+			Authorizer: authorizer, UnitOfWork: unitOfWork, Parts: partsReading,
 		}.Descriptor(),
 		work.QueryItems{
 			Groups: queryGroups, Time: queryTime, Critical: queryCritical, Levels: queryLevels, Weeks: queryWeeks,

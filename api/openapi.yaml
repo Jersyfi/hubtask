@@ -20992,12 +20992,14 @@ paths:
       tags: [items]
       operationId: listWorkItems
       x-hubtask-rest: generated
-      x-hubtask-rest-expand: { labels: expand_labels }
+      x-hubtask-rest-expand: { labels: expand_labels, progress: expand_progress, part_of: expand_part_of }
       x-hubtask-rest-answer: workItemResponse
       description: |
         The items of one level, in their manual order: the items directly in the collection when
         `parent_id` is omitted, and the children of that item when it is given. A whole subtree,
-        and every other filter, is what `POST /items:query` is for.
+        and every other filter, is what `POST /items:query` is for. `expand=progress` and
+        `expand=part_of` answer each entry's progress and its parent in another place as
+        `GET /items/{itemId}` answers them for this reader, read for the whole page at once.
       parameters:
         - $ref: "#/components/parameters/CollectionId"
         - $ref: "#/components/parameters/ParentId"
@@ -21109,7 +21111,7 @@ paths:
       operationId: queryItems
       x-hubtask-rest: generated
       x-hubtask-rest-flatten: { scope: { container_id: scope_container_id, item_id: scope_item_id, include_descendants: include_descendants }, page: { cursor: cursor, size: size } }
-      x-hubtask-rest-expand: { labels: expand_labels, counts: expand_counts }
+      x-hubtask-rest-expand: { labels: expand_labels, counts: expand_counts, progress: expand_progress, part_of: expand_part_of }
       x-hubtask-rest-answer: queryResponse
       x-hubtask-rest-list: whole
       summary: The generic query - the basis for list, kanban, and timeline
@@ -41204,9 +41206,10 @@ components:
         expand:
           type: array
           description: >
-            Relations to include, as on `GET /items`. `labels` and `counts` are served (`counts`
-            here only: what each entry holds, counted for the whole page in one query); anything
-            else is `items.expand_not_supported`.
+            Relations to include, as on `GET /items`. `labels`, `counts`, `progress` and `part_of`
+            are served (`counts` here only: what each entry holds, counted for the whole page in one
+            query; `progress` and `part_of` as a read of one entry answers them, for this reader,
+            read for the whole page at once); anything else is `items.expand_not_supported`.
           items: { type: string }
         page:
           type: object

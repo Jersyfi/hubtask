@@ -242,7 +242,24 @@ type ListWorkItems struct {
 	UnitOfWork persistence.UnitOfWork
 	// Gate marks what the collection hides of each entry.
 	Gate EntryGate
+	// Parts answers `expand=progress` and `expand=part_of`; unwired, neither member is answered.
+	Parts PartsReading
 }
+
+// expandProgressField and expandPartOfField are the two expansions S1's members ride on a list
+// (contract §5, choice 50).
+var (
+	expandProgressField = usecase.Field{
+		Name: "expand_progress", Kind: usecase.KindBool,
+		Description: "Includes each entry's progress - its children and its parts one level down, " +
+			"done and in all, that the reader may read - counted for the whole page at once.",
+	}
+	expandPartOfField = usecase.Field{
+		Name: "expand_part_of", Kind: usecase.KindBool,
+		Description: "Includes each entry's parent in another place as the reader may see it: " +
+			"without its id where the reader may not read it.",
+	}
+)
 
 // ListWorkItemsQuery is the input, typed.
 type ListWorkItemsQuery struct {
@@ -372,6 +389,7 @@ func (h ListWorkItems) Descriptor() usecase.Descriptor {
 				Description: "Includes the labels each entry carries, read for the whole page in " +
 					"one query. Omitted leaves the field out of the answer entirely.",
 			},
+			expandProgressField, expandPartOfField,
 		},
 		Audit: usecase.AuditDeclaration{
 			Action: ItemReadAction, TargetType: itemTarget,
@@ -418,5 +436,5 @@ func (h ListWorkItems) invoke(
 	for _, item := range page.Items {
 		data = append(data, withHidden(withLabels(ItemOutput(item), item, carried), marks, item.ID))
 	}
-	return pageOutput(data, page.Info), nil
+	return h.Parts.Page(ctx, actor, Expanded(in), page.Items, pageOutput(data, page.Info))
 }
