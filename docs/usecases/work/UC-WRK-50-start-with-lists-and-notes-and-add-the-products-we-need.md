@@ -100,7 +100,7 @@ are there.
 * Check 2: not met — every layout from the view bar, stage S7.
 * Check 3: not met — the writing drop on a group in the web app, stage S7.
 * Check 4: not met — adding and taking away columns in the web app, stage S7.
-* Check 5: not met — Posts need Knowledge today, stages S3 and S10.
+* Check 5: not met — the server holds Posts without the Wiki (stage S3); the web app still offers posts only where Knowledge is on, stage S10.
 * Check 6: not met — products with options and the ＋ Add sheet, stages S3 and S9.
 * Check 7: not met — options marked *collection*, stages S3 and S9.
 * Check 8: not met — the *Hide <option>* question, stages S3 and S9.
@@ -110,7 +110,7 @@ are there.
 * Check 12: not met — a bundle on an existing hub, stages S3 and S9.
 * Check 13: not met — the options backfill, stage S3.
 * Check 14: not met — the shipped templates as bundles, stage S11.
-* Check 15: not met — approvals in the desk and dashboards in Goals today, stages S3 and S9.
+* Check 15: not met — the server holds approvals under Workflows and dashboards under Insight (stage S3); the web app still shows them in the desk and in Goals, stage S9.
 * Check 16: not met — the way back to columns and *Types and forms*, stages S3 and S9.
 * Check 17: not met — the four settings as options, stage S3.
 * Check 18: not met — Lists and Notes *Always on* and the base functions of every object, stages S4, S9 and S10.

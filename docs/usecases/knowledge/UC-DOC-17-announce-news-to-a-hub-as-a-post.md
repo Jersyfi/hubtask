@@ -40,4 +40,4 @@ Before the release on Monday, the product lead writes the release note from its 
 
 ## Today
 
-* Check 8: not met — Posts need Knowledge today; Posts on the base's notes are built by the levels concept, stages S3 and S10.
+* Check 8: not met — the server holds Posts without the Wiki (levels concept, stage S3); the web app still offers posts only where Knowledge is on (`moduleroute.ts`), stage S10.

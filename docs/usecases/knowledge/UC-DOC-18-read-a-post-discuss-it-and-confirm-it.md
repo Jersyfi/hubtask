@@ -38,4 +38,4 @@ The new security rule goes out as a post asking the forty-five people of the ope
 
 ## Today
 
-* Check 7: not met — Posts need Knowledge today; Posts on the base's notes are built by the levels concept, stages S3 and S10.
+* Check 7: not met — the server holds Posts without the Wiki (levels concept, stage S3); the web app still offers posts only where Knowledge is on (`moduleroute.ts`), stage S10.
