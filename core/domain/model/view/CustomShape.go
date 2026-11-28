@@ -114,7 +114,8 @@ func isRange(op Operator) bool {
 	return op == OpLt || op == OpLte || op == OpGt || op == OpGte || op == OpBetween
 }
 
-// CustomKeys returns the keys of every custom field the spec names, each once, in the order met.
+// CustomKeys returns the keys of every custom field the spec names, each once, in the order met:
+// the filter's, the sort's, the grouping's and the rollup's.
 func (s Spec) CustomKeys() []string {
 	var keys []string
 	add := func(field Field) {
@@ -129,6 +130,9 @@ func (s Spec) CustomKeys() []string {
 		add(term.Field)
 	}
 	add(s.GroupBy.Field)
+	for _, rollup := range s.Rollup {
+		add(Field{Name: rollup.Field})
+	}
 	return keys
 }
 

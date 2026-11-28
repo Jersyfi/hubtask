@@ -209,3 +209,23 @@ func TestTheRegisterKindsHaveTheirShape(t *testing.T) {
 		}
 	})
 }
+
+// A rollup names its custom field as a filter does, so the reader's lens asks about it too.
+func TestTheKeysNameARollupsField(t *testing.T) {
+	filter, err := view.ParseFilter(map[string]any{"field": "custom_fields.a", "op": "EQ", "value": 1}, "/filter")
+	if err != nil {
+		t.Fatal(err)
+	}
+	rollup, err := view.ParseRollups([]any{
+		map[string]any{"function": "SUM", "field": "custom_fields.b"},
+		map[string]any{"function": "MAX", "field": "custom_fields.a"},
+		map[string]any{"function": "MIN", "field": "due_at"},
+	}, "/rollup")
+	if err != nil {
+		t.Fatal(err)
+	}
+	keys := view.Spec{Filter: filter, Rollup: rollup}.CustomKeys()
+	if len(keys) != 2 || keys[0] != "a" || keys[1] != "b" {
+		t.Fatalf("the keys are %v", keys)
+	}
+}
