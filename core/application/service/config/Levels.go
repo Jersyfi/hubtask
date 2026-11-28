@@ -82,6 +82,11 @@ func levelBlock(row map[string]any) (string, domain.Block) {
 // board. A ladder the old members say whole keeps its old blocks, so a document stays as it was.
 const structureLadder = "ladder"
 
+// removedLevelsAttribute is what a ladder block says of the levels it leaves out, as the structure
+// write's removed_levels takes it (contract §10): per level HIDE or the level its entries move to.
+// It is an instruction for the write, never a value in force, so the export holds none.
+const removedLevelsAttribute = "removed_levels"
+
 // withLadder rewrites the rows of a place's structure: where its own levels setting is a ladder,
 // one ladder row replaces the levels, fields and entry_types rows.
 func withLadder(rows []any, values map[string]any) []any {

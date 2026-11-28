@@ -3348,6 +3348,7 @@ class ConfigTemplatePlan(TypedDict, total=False):
     reach: list["ConfigReach"]
     counts: Required["ConfigCounts"]
     template: Required[str]
+    relevel: Required[list[dict[str, Any]]]
     adds: Required[list[dict[str, Any]]]
     hub_id: str | None
     collection_id: str | None

@@ -204,3 +204,111 @@ func TestATemplateVersionWaitsForTheReleaseGate(t *testing.T) {
 		t.Errorf("planning the new version took %v", planned["template"])
 	}
 }
+
+// Contract §10, application §2.4 and §2.9: a bundle's ladder block carries removed_levels as the
+// structure write takes it. The plan answers relevel from the structure preview of that write, a
+// level the template names nothing for is hidden and never moved, the apply writes what the plan
+// previewed, and a Move to the preview refuses - a rank broken either way, links.part_of_level -
+// refuses the plan.
+func TestABundlesLadderRelevelsOnlyWhatItNames(t *testing.T) {
+	rungs := []any{
+		map[string]any{"key": "story", "shape": "TASK", "children": []any{}, "standalone": true, "board": true},
+	}
+	publish := func(f fixture, removed map[string]any) {
+		t.Helper()
+		ladder := map[string]any{"value": rungs}
+		if removed != nil {
+			ladder["removed_levels"] = removed
+		}
+		invoke(t, PublishConfigTemplate{f.desk}.Descriptor(), person, usecase.Input{
+			"key": "stories", "name": "Stories", "document": map[string]any{},
+			"hub_document": map[string]any{"structure": map[string]any{"ladder": ladder}},
+		})
+	}
+	ladderWrites := func(f fixture) []usecase.Input {
+		var out []usecase.Input
+		for _, in := range f.world.inputs["SetContainerStructure"] {
+			if settings, _ := in["settings"].(map[string]any); settings["ladder"] != nil {
+				out = append(out, in)
+			}
+		}
+		return out
+	}
+
+	f := hubFixture()
+	f.world.levels = systemLevelRows()
+	publish(f, map[string]any{"task": "story"})
+	f.world.relevel = []any{
+		map[string]any{"from": "task", "to": "story", "entries": 7, "children": 2},
+		map[string]any{"from": "work_package", "to": nil, "entries": 3, "children": 0},
+	}
+	planned := invoke(t, PlanConfigTemplate{f.desk}.Descriptor(), person, usecase.Input{"key": "stories", "hub_id": supportHub})
+	if refusals, _ := planned["refusals"].([]usecase.Output); len(refusals) > 0 {
+		t.Fatalf("the plan was refused: %v", refusals)
+	}
+	previews := f.world.inputs["PreviewContainerStructure"]
+	if len(previews) != 1 || previews[0]["container_id"] != supportHub {
+		t.Fatalf("the structure preview was asked %v, want once for the hub", previews)
+	}
+	if removed, _ := previews[0]["removed_levels"].(map[string]any); len(removed) != 1 || removed["task"] != "story" {
+		t.Errorf("the preview was asked with removed_levels %v, want only task to story", previews[0]["removed_levels"])
+	}
+	relevel, _ := planned["relevel"].([]usecase.Output)
+	if len(relevel) != 2 || relevel[0]["from"] != "task" || relevel[0]["to"] != "story" || relevel[0]["entries"] != 7 ||
+		relevel[1]["from"] != "work_package" || relevel[1]["to"] != nil || relevel[1]["entries"] != 3 {
+		t.Errorf("the plan answers relevel %v, want task to story (7) and work_package hidden (3)", planned["relevel"])
+	}
+	for _, change := range planned["changes"].([]usecase.Output) {
+		if fields, _ := change["fields"].([]string); len(fields) != 1 || fields[0] != settingValueField {
+			t.Errorf("the ladder's change names %v, want the ladder's value alone", change["fields"])
+		}
+	}
+	applied := invoke(t, ApplyConfig{f.desk}.Descriptor(), person, usecase.Input{
+		"document": planned["document"], "plan_hash": planned["plan_hash"], "template": planned["template"],
+		"mode": planned["mode"], "hub_id": supportHub, "acknowledge": true,
+	})
+	if applied["state"] != "APPLIED" {
+		t.Fatalf("not applied: %v", applied)
+	}
+	writes := ladderWrites(f)
+	if len(writes) != 1 {
+		t.Fatalf("the ladder was written %v, want once", f.world.inputs["SetContainerStructure"])
+	}
+	if removed, _ := writes[0]["removed_levels"].(map[string]any); len(removed) != 1 || removed["task"] != "story" {
+		t.Errorf("the ladder was written with removed_levels %v, want only task to story", writes[0]["removed_levels"])
+	}
+
+	hidden := hubFixture()
+	hidden.world.levels = systemLevelRows()
+	publish(hidden, nil)
+	invoke(t, PlanConfigTemplate{hidden.desk}.Descriptor(), person, usecase.Input{"key": "stories", "hub_id": supportHub})
+	if previews := hidden.world.inputs["PreviewContainerStructure"]; len(previews) != 1 || previews[0]["removed_levels"] != nil {
+		t.Errorf("a ladder naming nothing was previewed with %v, want no removed_levels", previews)
+	}
+
+	broken := hubFixture()
+	broken.world.levels = systemLevelRows()
+	publish(broken, map[string]any{"task": "story"})
+	broken.world.structureRefusal = shared.ErrValidation.WithDetail("links.part_of_level").
+		WithFields(shared.FieldError{Path: "/removed_levels/task", Code: "links.part_of_level", Params: map[string]string{"level": "story"}})
+	refusedPlan := invoke(t, PlanConfigTemplate{broken.desk}.Descriptor(), person, usecase.Input{"key": "stories", "hub_id": supportHub})
+	refusals, _ := refusedPlan["refusals"].([]usecase.Output)
+	if len(refusals) != 1 || refusals[0]["code"] != "links.part_of_level" || refusedPlan["plan_hash"] != nil {
+		t.Errorf("a Move to that breaks a rank answers %v (hash %v), want links.part_of_level and no hash", refusals, refusedPlan["plan_hash"])
+	}
+}
+
+// removed_levels belongs to a ladder block alone: beside another structure setting it is refused.
+func TestRemovedLevelsBelongToALadderThatChanges(t *testing.T) {
+	f := hubFixture()
+	planned := invoke(t, PlanConfig{f.desk}.Descriptor(), person, usecase.Input{
+		"hub_id": supportHub, "mode": "MERGE",
+		"document": map[string]any{"structure": map[string]any{
+			"completion": map[string]any{"value": "MANUAL", "removed_levels": map[string]any{"task": "HIDE"}},
+		}},
+	})
+	refusals, _ := planned["refusals"].([]usecase.Output)
+	if len(refusals) != 1 || refusals[0]["code"] != "config.attribute_unknown" || refusals[0]["path"] != "/structure/completion/removed_levels" {
+		t.Errorf("removed_levels beside another setting answers %v, want config.attribute_unknown", refusals)
+	}
+}

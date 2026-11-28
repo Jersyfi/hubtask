@@ -36258,9 +36258,25 @@ components:
       allOf:
         - $ref: "#/components/schemas/ConfigPlan"
         - type: object
-          required: [template, upgrade, adds, document, mode]
+          required: [template, upgrade, adds, relevel, document, mode]
           properties:
             template: { type: string }
+            relevel:
+              type: array
+              description: >
+                Per level a ladder of the plan leaves out where entries stand, how many live entries
+                stand on it and what the apply does with them: the level the ladder block's
+                `removed_levels` moves them to, or null where they are hidden - every level the
+                block names nothing for. Each moved entry keeps the rank to its parent in another
+                place and to its parts, or the plan is refused `links.part_of_level`. Empty where
+                no ladder changes, and where the plan also creates a level.
+              items:
+                type: object
+                required: [from, to, entries]
+                properties:
+                  from: { type: string }
+                  to: { type: [string, "null"], description: "Null for HIDE." }
+                  entries: { type: integer, minimum: 0 }
             adds:
               type: array
               description: The blocks the plan adds, each by its section and key - what the template brings that the place lacks.

@@ -15,6 +15,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"maps"
 	"slices"
 	"strconv"
 	"strings"
@@ -392,6 +393,9 @@ type plan struct {
 	// ownRules are the identifiers of the rules the document holds, which the plan's target
 	// counts as it sets them.
 	ownRules map[string]bool
+	// removedLevels are the ladder blocks' removed_levels by the change's path: taken out of the
+	// target, so they are never compared as a value in force, and given to the ladder's write.
+	removedLevels map[string]any
 }
 
 // switchedOnBy names the withheld sections whose module the desired document switches on: they
@@ -464,6 +468,7 @@ func (d Desk) planOf(now current, desired domain.Document, mode domain.Mode) pla
 			}
 		}
 	}
+	desired, p.removedLevels = withoutRemovedLevels(desired, &p)
 	if len(p.Refusals) > 0 {
 		return p
 	}
@@ -514,6 +519,13 @@ func (d Desk) planOf(now current, desired domain.Document, mode domain.Mode) pla
 				p.Refusals = append(p.Refusals, fieldsOf(err, change.Path())...)
 				continue
 			}
+			if removed, held := p.removedLevels[change.Path()]; held && change.Op != domain.OpRemove {
+				for i := range ops {
+					if _, ladder := ops[i].Input["settings"]; ladder {
+						ops[i].Input[removedLevelsAttribute] = removed
+					}
+				}
+			}
 			for i := range ops {
 				ops[i].Input = withoutEmpty(ops[i].Input, change.Op == domain.OpAdd)
 				if descriptor, found := d.Catalogue.Lookup(ops[i].UseCase); found {
@@ -553,9 +565,67 @@ func (d Desk) planOf(now current, desired domain.Document, mode domain.Mode) pla
 	}
 	p.Ops = append(p.Ops, removals...)
 	if len(p.Refusals) == 0 {
-		p.Hash = domain.PlanHash(p.Base, p.Target)
+		p.Hash = domain.PlanHash(p.Base, withRemovedLevels(p.Target, p.removedLevels))
 	}
 	return p
+}
+
+// withoutRemovedLevels takes removed_levels out of the desired document's ladder blocks, by their
+// path, and refuses it on any other block of a structure section.
+func withoutRemovedLevels(desired domain.Document, p *plan) (domain.Document, map[string]any) {
+	removed := map[string]any{}
+	out, cloned := desired, false
+	for _, name := range []string{sectionStructure, sectionCollectionStructure} {
+		for key, block := range desired[name] {
+			value, held := block[removedLevelsAttribute]
+			if !held {
+				continue
+			}
+			inner := key
+			if name == sectionCollectionStructure {
+				_, inner, _ = strings.Cut(key, ".")
+			}
+			path := name + "." + key
+			if inner != structureLadder {
+				p.Refusals = append(p.Refusals, domain.Refusal("config.attribute_unknown", path+"."+removedLevelsAttribute, nil))
+				continue
+			}
+			if !cloned {
+				out, cloned = maps.Clone(desired), true
+			}
+			if value != nil {
+				removed[path] = value
+			}
+			section := maps.Clone(out[name])
+			kept := maps.Clone(block)
+			delete(kept, removedLevelsAttribute)
+			section[key] = kept
+			out[name] = section
+		}
+	}
+	return out, removed
+}
+
+// withRemovedLevels is the target with the ladder blocks' removed_levels back, so a plan's hash
+// binds what its apply moves as well as what it sets.
+func withRemovedLevels(target domain.Document, removed map[string]any) domain.Document {
+	if len(removed) == 0 {
+		return target
+	}
+	out := maps.Clone(target)
+	for path, value := range removed {
+		name, key, _ := strings.Cut(path, ".")
+		block, held := out[name][key]
+		if !held {
+			continue
+		}
+		section := maps.Clone(out[name])
+		with := maps.Clone(block)
+		with[removedLevelsAttribute] = value
+		section[key] = with
+		out[name] = section
+	}
+	return out
 }
 
 // check holds one change to its section's declaration.

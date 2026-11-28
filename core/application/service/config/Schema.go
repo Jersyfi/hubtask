@@ -127,6 +127,12 @@ func (d Desk) attributeSchema(s section, attribute string) map[string]any {
 			"the word the collection's entry keys start with (INC in INC-42), stored in capitals; a block " +
 			"is never removed by a document."}
 	}
+	if attribute == removedLevelsAttribute {
+		return map[string]any{"type": "object", "additionalProperties": map[string]any{"type": "string"},
+			"description": "ladder only: per level the ladder leaves out where entries stand, HIDE or the " +
+				"key of a level of the new ladder they move to. A level named nothing for is hidden, never " +
+				"moved. Never read back: it is what the write does, not a value in force."}
+	}
 	if s.name == sectionCollectionStructure {
 		return map[string]any{"description": "The collection's own value of the setting, in the shape of " +
 			"StructureSettings; a removed block leaves it to the hub."}

@@ -55,7 +55,11 @@ type world struct {
 	preview      usecase.Output
 	// previewWithheld makes the previews refuse the reader, as a token without their scope is.
 	previewWithheld bool
-	grants          []any
+	// relevel is what the structure previews answer as their relevel lines, and structureRefusal
+	// a refusal they answer instead, as a Move to that breaks a rank is refused.
+	relevel          []any
+	structureRefusal error
+	grants           []any
 	// hub is the one hub GetContainer answers, hubStructure its own structure values and scheme
 	// the workflow scheme ListWorkflows answers.
 	hub          string
@@ -195,8 +199,12 @@ func (c catalogue) Invoke(_ context.Context, name string, _ appshared.ActorConte
 			w.inputs = map[string][]usecase.Input{}
 		}
 		w.inputs[name] = append(w.inputs[name], in)
+		if w.structureRefusal != nil {
+			return nil, w.structureRefusal
+		}
 		return usecase.Output{"narrows": true, "levels": []any{map[string]any{"type": "ACTIVITY", "entries": 3}},
-			"fields": []any{map[string]any{"type": "TASK", "capability": "dates", "entries": 5}}}, nil
+			"fields":  []any{map[string]any{"type": "TASK", "capability": "dates", "entries": 5}},
+			"relevel": w.relevel}, nil
 	case "ListHubCalendars":
 		if w.hubCalendars == nil {
 			return nil, shared.ErrValidation.WithDetail("module.off")

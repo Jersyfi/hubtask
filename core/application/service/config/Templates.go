@@ -676,7 +676,12 @@ func (d Desk) planTemplate(ctx context.Context, actor appshared.ActorContext, hu
 			upgrades = append(upgrades, kept...)
 		}
 		p := d.planOf(now, document, domain.ModeMerge)
+		relevel, err := d.relevelOf(ctx, actor, &p)
+		if err != nil {
+			return err
+		}
 		out = PlanOutput(p)
+		out["relevel"] = relevel
 		adds := []usecase.Output{}
 		for _, change := range p.Changes {
 			if change.Op == domain.OpAdd {
@@ -800,4 +805,60 @@ func addedOnly(changes []domain.BlockChange, document domain.Document) (domain.D
 		}
 	}
 	return out, kept
+}
+
+// relevelOf answers what the plan's ladder writes do with the levels they leave out where entries
+// stand (contract §10): each write's own structure preview, asked with the same input, so the
+// plan shows what the apply does - removed_levels as the template names it, every other level
+// hidden. A Move to the preview refuses (links.part_of_level, levels.move_refuses_children)
+// refuses the plan. A plan that also creates a level is not previewed: the write's ladder names a
+// level that exists only once the apply made it, and no entry stands on it yet.
+func (d Desk) relevelOf(ctx context.Context, actor appshared.ActorContext, p *plan) ([]usecase.Output, error) {
+	out := []usecase.Output{}
+	if len(p.Refusals) > 0 || slices.ContainsFunc(p.Changes, func(c domain.BlockChange) bool {
+		return c.Section == sectionLevels && c.Op == domain.OpAdd
+	}) {
+		return out, nil
+	}
+	previews := map[string]string{
+		"SetContainerStructure": previewContainerStructure, "SetWorkspaceStructure": previewWorkspaceStructure,
+	}
+	index := map[string]int{}
+	var entries []int
+	for _, op := range p.Ops {
+		settings, _ := op.Input["settings"].(map[string]any)
+		if _, ladder := settings[structureLadder]; !ladder || previews[op.UseCase] == "" {
+			continue
+		}
+		answer, err := d.preview(ctx, previews[op.UseCase], actor, maps.Clone(op.Input))
+		if err != nil {
+			if withheld(err) {
+				continue
+			}
+			p.Refusals = append(p.Refusals, fieldsOf(err, op.Path)...)
+			p.Hash = ""
+			continue
+		}
+		normal, err := normalise(map[string]any(answer))
+		if err != nil {
+			return nil, err
+		}
+		preview, _ := normal.(map[string]any)
+		lines, _ := preview["relevel"].([]any)
+		for _, raw := range lines {
+			line, _ := raw.(map[string]any)
+			from, to := text(line["from"]), line["to"]
+			key := from + "\x00" + text(to)
+			i, held := index[key]
+			if !held {
+				i, index[key] = len(out), len(out)
+				out, entries = append(out, usecase.Output{"from": from, "to": to}), append(entries, 0)
+			}
+			entries[i] += whole(line["entries"])
+		}
+	}
+	for i := range out {
+		out[i]["entries"] = entries[i]
+	}
+	return out, nil
 }

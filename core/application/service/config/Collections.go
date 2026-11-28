@@ -68,7 +68,7 @@ func collectionSections() []section {
 			name: sectionCollectionStructure, list: "GetContainer", collection: true,
 			listFor: func(c string) usecase.Input { return usecase.Input{"container_id": c} },
 			rowsFor: func(answer map[string]any, _ string) []any { return hubStructureRows(answer) },
-			key:     "setting", attributes: []string{settingValueField},
+			key:     "setting", attributes: []string{settingValueField, removedLevelsAttribute},
 			create: "SetContainerStructure", change: "SetContainerStructure", remove: "SetContainerStructure",
 			changeable: []string{settingValueField},
 			block: func(row map[string]any) (string, domain.Block) {

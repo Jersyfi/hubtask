@@ -65,7 +65,7 @@ func hubSections(hub shared.ID) []section {
 			// One block per structure setting the hub decides itself; one left to the workspace has
 			// no block, as in the workspace's own structure section.
 			name: sectionStructure, list: "GetContainer", listInput: usecase.Input{"container_id": id},
-			key: "setting", attributes: []string{settingValueField},
+			key: "setting", attributes: []string{settingValueField, removedLevelsAttribute},
 			rowsOf: hubStructureRows,
 			block: func(row map[string]any) (string, domain.Block) {
 				if text(row["source"]) != sourceHub {

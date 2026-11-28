@@ -17195,6 +17195,15 @@ type ConfigTemplatePlan struct {
 	Reach    *[]ConfigReach  `json:"reach,omitempty"`
 	Refusals []ConfigRefusal `json:"refusals"`
 
+	// Relevel Per level a ladder of the plan leaves out where entries stand, how many live entries stand on it and what the apply does with them: the level the ladder block's `removed_levels` moves them to, or null where they are hidden - every level the block names nothing for. Each moved entry keeps the rank to its parent in another place and to its parts, or the plan is refused `links.part_of_level`. Empty where no ladder changes, and where the plan also creates a level.
+	Relevel []struct {
+		Entries int    `json:"entries"`
+		From    string `json:"from"`
+
+		// To Null for HIDE.
+		To *string `json:"to"`
+	} `json:"relevel"`
+
 	// StepUp True where the plan changes the sign-in rule, so its apply needs a fresh proof.
 	StepUp   *bool                 `json:"step_up,omitempty"`
 	Template string                `json:"template"`
