@@ -87,6 +87,16 @@ type Modules struct {
 	// Drafts counts the drafts waiting in a hub's space: Drafts and verification leaves a hub only
 	// once none waits, as SetSpaceDrafts asks. Nil refuses leaving it.
 	Drafts PendingDrafts
+	// Bundles names the template that switched each product on at a place (ModuleState.bundle).
+	// Nil names none.
+	Bundles AppliedBundles
+}
+
+// AppliedBundles names, per product, the template@version whose applied part switched it on at a
+// hub or, with a zero place, at the workspace (config.TakenTemplates). It reads inside the
+// caller's unit of work and authorises nothing.
+type AppliedBundles interface {
+	Bundles(ctx context.Context, place shared.ID) (map[module.Key]string, error)
 }
 
 // PendingDrafts counts the drafts waiting in a hub's space (knowledge.Drafts).
@@ -241,6 +251,8 @@ type ModuleRow struct {
 	Options []OptionRow
 	// HubsUsing is how many live hubs use the module, counted at the workspace only.
 	HubsUsing *int
+	// Bundle is the template@version that switched the module on at the place, while it is on.
+	Bundle string
 }
 
 // Execute reads the modules at the place.
@@ -272,8 +284,18 @@ func (h ListModules) Rows(ctx context.Context, actor appshared.ActorContext, hub
 		if err != nil {
 			return err
 		}
+		bundles := map[module.Key]string{}
+		if h.Modules.Bundles != nil {
+			if bundles, err = h.Modules.Bundles.Bundles(ctx, hubID); err != nil {
+				return err
+			}
+		}
 		for _, state := range module.Resolve(layers...) {
-			rows = append(rows, ModuleRow{State: state, Options: optionRows(state.Module, layers)})
+			row := ModuleRow{State: state, Options: optionRows(state.Module, layers)}
+			if state.On() {
+				row.Bundle = bundles[state.Module]
+			}
+			rows = append(rows, row)
 		}
 		if !hubID.IsZero() || h.Modules.Hubs == nil {
 			return nil
@@ -887,6 +909,10 @@ func RowsOutput(rows []ModuleRow) usecase.Output {
 		row["options"] = OptionsOutput(rows[i].Options)["data"]
 		if rows[i].HubsUsing != nil {
 			row["hubs_using"] = *rows[i].HubsUsing
+		}
+		row["bundle"] = nil
+		if rows[i].Bundle != "" {
+			row["bundle"] = rows[i].Bundle
 		}
 	}
 	return out

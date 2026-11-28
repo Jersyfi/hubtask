@@ -36275,6 +36275,12 @@ components:
           minimum: 0
           readOnly: true
           description: At the workspace, how many of its hubs use the product; archived and trashed hubs use none.
+        bundle:
+          type: [string, "null"]
+          readOnly: true
+          description: >
+            The template@version whose applied part switched the product on here, where one did and
+            the product is still on; the latest such template where several did.
 
     ModuleList:
       type: object

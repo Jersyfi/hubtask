@@ -2060,6 +2060,8 @@ func run() error {
 		Hubs: postgres.SettingRepository{},
 		// Drafts and verification leaves a hub only once no draft waits there.
 		Drafts: postgres.NewPageDraftRepository(),
+		// ModuleState.bundle reads the template that switched a product on from its applied record.
+		Bundles: configservice.TakenTemplates{Store: postgres.NewConfigRepository()},
 	}
 	// A change of the workspace's name or look reaches the other devices as the same record
 	// (ADR-0112).

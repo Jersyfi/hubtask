@@ -644,3 +644,25 @@ func (t TakenTemplates) TemplatesTaken(ctx context.Context, place shared.ID) ([]
 	}
 	return keys, nil
 }
+
+// Bundles names, per product, the template@version whose applied part switched it on at a hub or,
+// with a zero place, at the workspace (contract §10, ModuleState.bundle): the latest such part,
+// read from the recorded use. It authorises nothing, as TemplatesTaken.
+func (t TakenTemplates) Bundles(ctx context.Context, place shared.ID) (map[module.Key]string, error) {
+	uses, err := t.Store.TemplateUses(ctx, place)
+	if err != nil {
+		return nil, err
+	}
+	slices.SortStableFunc(uses, func(a, b domain.TemplateUse) int { return a.At.Compare(b.At) })
+	bundles := map[module.Key]string{}
+	for _, use := range uses {
+		for name, block := range use.Document[sectionModules] {
+			key, err := module.Parse(strings.ToUpper(name))
+			if err != nil || text(block[switchAttribute]) != "ON" {
+				continue
+			}
+			bundles[key] = use.TemplateKey + "@" + strconv.Itoa(use.Version)
+		}
+	}
+	return bundles, nil
+}

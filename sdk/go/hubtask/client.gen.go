@@ -22187,6 +22187,9 @@ type ModuleStandardSetOptions string
 
 // ModuleState defines model for ModuleState.
 type ModuleState struct {
+	// Bundle The template@version whose applied part switched the product on here, where one did and the product is still on; the latest such template where several did.
+	Bundle *string `json:"bundle,omitempty"`
+
 	// HubsUsing At the workspace, how many of its hubs use the product; archived and trashed hubs use none.
 	HubsUsing *int `json:"hubs_using,omitempty"`
 

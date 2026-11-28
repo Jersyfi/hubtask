@@ -3363,6 +3363,7 @@ class ModuleState(TypedDict, total=False):
     locked_by_person: str
     options: list["ModuleOption"]
     hubs_using: int
+    bundle: str | None
 
 class ModuleList(TypedDict, total=False):
     modules: Required[list["ModuleState"]]
