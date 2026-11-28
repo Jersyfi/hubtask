@@ -521,8 +521,6 @@ func (h QueryItems) invoke(
 	return withCounts(out, tallies), nil
 }
 
-// tallyOf counts what a page of entries holds, or nothing when the caller did not ask - read after
-// the permission check, as the labels are, so a refusal pays for no second query.
 // headsOf reads the heads of a grouping by parent, every group of the page at once, and the
 // parents of the unavailable group's parts beside them, so that one Reader.Permitted batch asks
 // them all (choice 121).
@@ -593,6 +591,8 @@ func sharedParents(result repository.ItemQueryResult, heads map[shared.ID]usecas
 	return result
 }
 
+// tallyOf counts what a page of entries holds, or nothing when the caller did not ask - read after
+// the permission check, as the labels are, so a refusal pays for no second query.
 func tallyOf(
 	ctx context.Context, uow persistence.UnitOfWork, tallies repository.ItemTallies,
 	actor appshared.ActorContext, expand bool, items []domain.WorkItem,
