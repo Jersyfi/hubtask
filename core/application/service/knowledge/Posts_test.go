@@ -649,3 +649,22 @@ func TestEveryPostUseCaseIsSwitchedByThePostsModule(t *testing.T) {
 		t.Errorf("ReadPage is switched by %q, want none: notes are the base", d.Module)
 	}
 }
+
+// A post needs nothing but the base's notes (application.md §3.4): Posts needs no other product,
+// and the page a post is written in is read and written through the note operations, which no
+// product switches and whose words no option holds.
+func TestAPostIsWrittenThroughTheBaseNotes(t *testing.T) {
+	if needs := module.Posts.Needs(); len(needs) != 0 {
+		t.Errorf("Posts needs %v, want nothing but the base", needs)
+	}
+	for _, d := range []usecase.Descriptor{(ReadPage{}).Descriptor(), (UpdatePage{}).Descriptor()} {
+		if d.Module != "" || d.Option != (module.OptionRef{}) {
+			t.Errorf("%s is switched by %q %v, want neither: notes are the base", d.Name, d.Module, d.Option)
+		}
+		for _, field := range d.Input {
+			if (field.Name == "title" || field.Name == "body") && field.Option != (module.OptionRef{}) {
+				t.Errorf("%s.%s is held by %v, want no option", d.Name, field.Name, field.Option)
+			}
+		}
+	}
+}

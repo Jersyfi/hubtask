@@ -99,14 +99,11 @@ func (k Key) Definition() setting.Definition {
 func (k Key) NarrowsReplica() bool { return k == Goals }
 
 // Needs answers the modules this one cannot work without, switched on with it: a desk is entry
-// types and their workflows, so its screens read what Workflows serves; a post is a page of the
-// hub's space, written and read through what Knowledge serves.
+// types and their workflows, so its screens read what Workflows serves. A post's page is a note,
+// and notes are the base.
 func (k Key) Needs() []Key {
-	switch k {
-	case ServiceDesk:
+	if k == ServiceDesk {
 		return []Key{Workflows}
-	case Posts:
-		return []Key{Knowledge}
 	}
 	return nil
 }

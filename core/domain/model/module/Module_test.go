@@ -109,10 +109,10 @@ func TestOnlyTheGoalsNarrowTheReplica(t *testing.T) {
 	}
 }
 
-// A desk is entry types and their workflows, a post a page of the hub's space: the service desk
-// cannot be on without Workflows, posts not without Knowledge, and no other module needs another.
-func TestOnlyTheServiceDeskAndPostsNeedAnotherModule(t *testing.T) {
-	want := map[module.Key]module.Key{module.ServiceDesk: module.Workflows, module.Posts: module.Knowledge}
+// A desk is entry types and their workflows: the service desk cannot be on without Workflows, and
+// no other module needs another - a post's page is a note, and notes are the base.
+func TestOnlyTheServiceDeskNeedsAnotherModule(t *testing.T) {
+	want := map[module.Key]module.Key{module.ServiceDesk: module.Workflows}
 	for _, key := range module.Keys() {
 		got := key.Needs()
 		if needed, ok := want[key]; ok {
