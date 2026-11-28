@@ -44888,7 +44888,7 @@ type ClientInterface interface {
 
 	// RateMyRequestWithBody Say how satisfied I was with a request I raised
 	//
-	// Once the caller's own request is resolved: a score from 1 (very dissatisfied) to 5 (very satisfied) and, if they like, a comment the team reads as theirs. Rating again replaces the score; an open request is refused with `satisfaction.request_open`, a request somebody else raised is not found. Needs REQUEST at its collection.
+	// Once the caller's own request is resolved: a score from 1 (very dissatisfied) to 5 (very satisfied) and, if they like, a comment the team reads as theirs. Rating again replaces the score; an open request is refused with `satisfaction.request_open`, a request somebody else raised is not found. Needs REQUEST at its collection. Needs the service desk's option *Satisfaction* in use at the request's hub (`module.option_off`).
 	//
 	// Takes any type of body and a specified content type.
 	//
@@ -44897,7 +44897,7 @@ type ClientInterface interface {
 
 	// RateMyRequest Say how satisfied I was with a request I raised
 	//
-	// Once the caller's own request is resolved: a score from 1 (very dissatisfied) to 5 (very satisfied) and, if they like, a comment the team reads as theirs. Rating again replaces the score; an open request is refused with `satisfaction.request_open`, a request somebody else raised is not found. Needs REQUEST at its collection.
+	// Once the caller's own request is resolved: a score from 1 (very dissatisfied) to 5 (very satisfied) and, if they like, a comment the team reads as theirs. Rating again replaces the score; an open request is refused with `satisfaction.request_open`, a request somebody else raised is not found. Needs REQUEST at its collection. Needs the service desk's option *Satisfaction* in use at the request's hub (`module.option_off`).
 	//
 	// Takes a body of the `application/json` content type.
 	//
@@ -68239,7 +68239,7 @@ func (c *Client) CommentOnMyRequest(ctx context.Context, itemId ItemId, params *
 
 // RateMyRequestWithBody Say how satisfied I was with a request I raised
 //
-// Once the caller's own request is resolved: a score from 1 (very dissatisfied) to 5 (very satisfied) and, if they like, a comment the team reads as theirs. Rating again replaces the score; an open request is refused with `satisfaction.request_open`, a request somebody else raised is not found. Needs REQUEST at its collection.
+// Once the caller's own request is resolved: a score from 1 (very dissatisfied) to 5 (very satisfied) and, if they like, a comment the team reads as theirs. Rating again replaces the score; an open request is refused with `satisfaction.request_open`, a request somebody else raised is not found. Needs REQUEST at its collection. Needs the service desk's option *Satisfaction* in use at the request's hub (`module.option_off`).
 //
 // Takes any type of body and a specified content type.
 //
@@ -68258,7 +68258,7 @@ func (c *Client) RateMyRequestWithBody(ctx context.Context, itemId ItemId, conte
 
 // RateMyRequest Say how satisfied I was with a request I raised
 //
-// Once the caller's own request is resolved: a score from 1 (very dissatisfied) to 5 (very satisfied) and, if they like, a comment the team reads as theirs. Rating again replaces the score; an open request is refused with `satisfaction.request_open`, a request somebody else raised is not found. Needs REQUEST at its collection.
+// Once the caller's own request is resolved: a score from 1 (very dissatisfied) to 5 (very satisfied) and, if they like, a comment the team reads as theirs. Rating again replaces the score; an open request is refused with `satisfaction.request_open`, a request somebody else raised is not found. Needs REQUEST at its collection. Needs the service desk's option *Satisfaction* in use at the request's hub (`module.option_off`).
 //
 // Takes a body of the `application/json` content type.
 //
@@ -127559,7 +127559,7 @@ type ClientWithResponsesInterface interface {
 
 	// RateMyRequestWithBodyWithResponse Say how satisfied I was with a request I raised
 	//
-	// Once the caller's own request is resolved: a score from 1 (very dissatisfied) to 5 (very satisfied) and, if they like, a comment the team reads as theirs. Rating again replaces the score; an open request is refused with `satisfaction.request_open`, a request somebody else raised is not found. Needs REQUEST at its collection.
+	// Once the caller's own request is resolved: a score from 1 (very dissatisfied) to 5 (very satisfied) and, if they like, a comment the team reads as theirs. Rating again replaces the score; an open request is refused with `satisfaction.request_open`, a request somebody else raised is not found. Needs REQUEST at its collection. Needs the service desk's option *Satisfaction* in use at the request's hub (`module.option_off`).
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -127568,7 +127568,7 @@ type ClientWithResponsesInterface interface {
 
 	// RateMyRequestWithResponse Say how satisfied I was with a request I raised
 	//
-	// Once the caller's own request is resolved: a score from 1 (very dissatisfied) to 5 (very satisfied) and, if they like, a comment the team reads as theirs. Rating again replaces the score; an open request is refused with `satisfaction.request_open`, a request somebody else raised is not found. Needs REQUEST at its collection.
+	// Once the caller's own request is resolved: a score from 1 (very dissatisfied) to 5 (very satisfied) and, if they like, a comment the team reads as theirs. Rating again replaces the score; an open request is refused with `satisfaction.request_open`, a request somebody else raised is not found. Needs REQUEST at its collection. Needs the service desk's option *Satisfaction* in use at the request's hub (`module.option_off`).
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -192689,7 +192689,7 @@ func (c *ClientWithResponses) CommentOnMyRequestWithResponse(ctx context.Context
 
 // RateMyRequestWithBodyWithResponse Say how satisfied I was with a request I raised
 //
-// Once the caller's own request is resolved: a score from 1 (very dissatisfied) to 5 (very satisfied) and, if they like, a comment the team reads as theirs. Rating again replaces the score; an open request is refused with `satisfaction.request_open`, a request somebody else raised is not found. Needs REQUEST at its collection.
+// Once the caller's own request is resolved: a score from 1 (very dissatisfied) to 5 (very satisfied) and, if they like, a comment the team reads as theirs. Rating again replaces the score; an open request is refused with `satisfaction.request_open`, a request somebody else raised is not found. Needs REQUEST at its collection. Needs the service desk's option *Satisfaction* in use at the request's hub (`module.option_off`).
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
@@ -192704,7 +192704,7 @@ func (c *ClientWithResponses) RateMyRequestWithBodyWithResponse(ctx context.Cont
 
 // RateMyRequestWithResponse Say how satisfied I was with a request I raised
 //
-// Once the caller's own request is resolved: a score from 1 (very dissatisfied) to 5 (very satisfied) and, if they like, a comment the team reads as theirs. Rating again replaces the score; an open request is refused with `satisfaction.request_open`, a request somebody else raised is not found. Needs REQUEST at its collection.
+// Once the caller's own request is resolved: a score from 1 (very dissatisfied) to 5 (very satisfied) and, if they like, a comment the team reads as theirs. Rating again replaces the score; an open request is refused with `satisfaction.request_open`, a request somebody else raised is not found. Needs REQUEST at its collection. Needs the service desk's option *Satisfaction* in use at the request's hub (`module.option_off`).
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //

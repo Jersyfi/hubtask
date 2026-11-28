@@ -4442,7 +4442,8 @@ paths:
         Once the caller's own request is resolved: a score from 1 (very dissatisfied) to 5 (very
         satisfied) and, if they like, a comment the team reads as theirs. Rating again replaces
         the score; an open request is refused with `satisfaction.request_open`, a request somebody
-        else raised is not found. Needs REQUEST at its collection.
+        else raised is not found. Needs REQUEST at its collection. Needs the service desk's option
+        *Satisfaction* in use at the request's hub (`module.option_off`).
       requestBody:
         required: true
         content:

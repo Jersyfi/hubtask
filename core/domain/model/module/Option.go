@@ -85,6 +85,10 @@ var Promises = OptionRef{Module: ServiceDesk, Option: "promises"}
 // ReplyTemplates lets a hub's desk answer with canned replies an entry fills (UC-SVC-06).
 var ReplyTemplates = OptionRef{Module: ServiceDesk, Option: "reply_templates"}
 
+// Satisfaction lets a hub's requesters say how satisfied they were with a resolved request
+// (UC-SVC-07).
+var Satisfaction = OptionRef{Module: ServiceDesk, Option: "satisfaction"}
+
 // options is the catalogue of options, per module in Keys' order.
 var options = []Option{
 	{Module: Workflows, Key: TypesForms.Option, Standard: true},
@@ -96,6 +100,7 @@ var options = []Option{
 	{Module: Whiteboard, Key: WhiteboardComments.Option, Standard: true},
 	{Module: ServiceDesk, Key: Promises.Option, Standard: true},
 	{Module: ServiceDesk, Key: ReplyTemplates.Option, Standard: true},
+	{Module: ServiceDesk, Key: Satisfaction.Option, Standard: true},
 }
 
 // Options is every option of the catalogue.
