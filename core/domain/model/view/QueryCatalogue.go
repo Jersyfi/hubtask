@@ -11,7 +11,7 @@ import "strings"
 type QueryKey struct {
 	Key string
 	// Field is the filter tree's field the key compares; empty for is, type and sort, which
-	// choose several fields or none.
+	// choose several fields or none. A prefix (cf., ancestor.) names a family the key completes.
 	Field string
 	// Value is the kind of value: state, kind, person, place, label, time, number, text, words,
 	// choice, flag, relation, sort, custom.
@@ -46,6 +46,7 @@ func QueryKeys() []QueryKey {
 		{Key: "in", Field: FieldCollection, Value: "place", Objects: entryObjects, Examples: []string{"in: here"}},
 		{Key: "parent", Field: FieldParentID, Value: "relation", Objects: entryObjects, Values: []string{"none"}, Examples: []string{"parent: none"}},
 		{Key: "parent.any", Field: FieldParent, Value: "relation", Objects: entryObjects, Values: []string{"none"}, Examples: []string{"parent.any: none"}},
+		{Key: AncestorPrefix, Field: AncestorPrefix, Value: "relation", Objects: entryObjects, Values: []string{"none"}, Examples: []string{"ancestor.epic: none"}},
 		{Key: "linked", Field: FieldLinkedTo, Value: "relation", Objects: entryObjects},
 		{Key: "label", Field: FieldLabels, Value: "label", Objects: entryObjects, Examples: []string{"-label: intern"}},
 		{Key: "title", Field: FieldTitle, Value: "text", Objects: entryObjects, Examples: []string{"title: angebot", "title: =Angebot", "title: Ange*"}},

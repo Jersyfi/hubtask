@@ -885,6 +885,9 @@ func resolveKey(key string) (string, bool) {
 		_, valid := CustomField(name)
 		return name, valid
 	}
+	if _, ok := AncestorField(key); ok {
+		return key, true
+	}
 	if _, ok := FieldByName(key); ok {
 		return key, true
 	}

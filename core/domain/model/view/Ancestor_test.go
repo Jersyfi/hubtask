@@ -4,6 +4,7 @@
 package view
 
 import (
+	"slices"
 	"strings"
 	"testing"
 
@@ -70,5 +71,43 @@ func TestAnAncestorIsAnsweredWithItsLevelAndTheReadableCollections(t *testing.T)
 	other := Spec{GroupBy: GroupBy{Field: leaf}}.AnswerLevels([]LevelRef{{Key: "story"}}, nil)
 	if _, ok := other.GroupBy.Ancestor(); ok {
 		t.Errorf("a key no level has answered a level")
+	}
+}
+
+// `ancestor.<key>:` is the query key of the family, beside `level:` and `parent.any:`: none is
+// *Without <level>*, ids are the ancestors, and the line is written back as typed.
+func TestTheAncestorKeyReadsIntoAnAncestorLeaf(t *testing.T) {
+	one, two := "11111111-1111-4111-8111-111111111111", "22222222-2222-4222-8222-222222222222"
+	cases := []struct {
+		line string
+		op   Operator
+	}{
+		{"ancestor.epic: none", OpIsNull},
+		{"ancestor.epic: " + one, OpEq},
+		{"ancestor.epic: " + one + ", " + two, OpIn},
+	}
+	for _, c := range cases {
+		t.Run(c.line, func(t *testing.T) {
+			query, err := ParseQuery(c.line, "/q")
+			if err != nil {
+				t.Fatal(err)
+			}
+			raw, err := query.EntryFilter("/q")
+			if err != nil {
+				t.Fatal(err)
+			}
+			if node := parsed(t, raw); !node.IsLeaf() || node.Field.Name != "ancestor.epic" || node.Op != c.op {
+				t.Fatalf("got %+v", node)
+			}
+			if got, ok := FormatQuery(query); !ok || got != c.line {
+				t.Errorf("written back as %q (%v)", got, ok)
+			}
+		})
+	}
+	if _, err := ParseQuery("ancestor.Epic: none", "/q"); !isFieldUnknown(err) {
+		t.Errorf("a malformed key answered %v", err)
+	}
+	if !slices.ContainsFunc(QueryKeys(), func(k QueryKey) bool { return k.Key == AncestorPrefix && k.Field == AncestorPrefix }) {
+		t.Fatal("the catalogue of keys has no ancestor.<key>:")
 	}
 }
