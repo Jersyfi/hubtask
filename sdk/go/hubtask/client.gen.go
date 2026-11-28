@@ -13638,7 +13638,9 @@ type Agent struct {
 	NeedsApproval bool `json:"needs_approval"`
 
 	// OwnerId The person it acts for.
-	OwnerId     *openapi_types.UUID `json:"owner_id"`
+	OwnerId *openapi_types.UUID `json:"owner_id"`
+
+	// Policy What each class of an agent's acts does. Where Agents' option *Every act approved* is in use at the act's place - its hub, else the workspace's standard set - every act but a read waits for a person, whatever `reversible` says; `NEVER` stays refused.
 	Policy      AgentPolicy         `json:"policy"`
 	Purpose     string              `json:"purpose"`
 	RiskClass   AgentRiskClass      `json:"risk_class"`
@@ -13841,7 +13843,7 @@ type AgentModelList struct {
 	Data []AgentModel `json:"data"`
 }
 
-// AgentPolicy defines model for AgentPolicy.
+// AgentPolicy What each class of an agent's acts does. Where Agents' option *Every act approved* is in use at the act's place - its hub, else the workspace's standard set - every act but a read waits for a person, whatever `reversible` says; `NEVER` stays refused.
 type AgentPolicy struct {
 	Irreversible *AgentPolicyIrreversible `json:"irreversible,omitempty"`
 

@@ -158,6 +158,10 @@ var Portfolios = OptionRef{Module: Goals, Option: "portfolios"}
 // check 15): the workspace's switch, which a hub only narrows.
 var PublicRoadmaps = OptionRef{Module: Goals, Option: "public_roadmaps"}
 
+// ApproveEveryAct holds every act of an agent but a read for a person where it is in use, whatever
+// the agent's policy says (UC-AGT-02). No operation carries it: admission asks it.
+var ApproveEveryAct = OptionRef{Module: Agents, Option: "approve_every_act"}
+
 // options is the catalogue of options, per module in Keys' order.
 var options = []Option{
 	{Module: Workflows, Key: TypesForms.Option, Standard: true},
@@ -187,6 +191,7 @@ var options = []Option{
 	{Module: Time, Key: RatesBudgets.Option},
 	{Module: Goals, Key: Portfolios.Option, Standard: true},
 	{Module: Goals, Key: PublicRoadmaps.Option, FlagKey: "goals.public_roadmaps", Needs: []OptionRef{Portfolios}},
+	{Module: Agents, Key: ApproveEveryAct.Option, Standard: true},
 }
 
 // Options is every option of the catalogue.

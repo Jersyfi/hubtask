@@ -1909,6 +1909,7 @@ class AgentModelChange(TypedDict, total=False):
     retired: bool
 
 class AgentPolicy(TypedDict, total=False):
+    """What each class of an agent's acts does. Where Agents' option *Every act approved* is in use at the act's place - its hub, else the workspace's standard set - every act but a read waits for a person, whatever `reversible` says; `NEVER` stays refused."""
     read: Literal["ALLOW"]
     reversible: Literal["ALLOW", "NOTIFY", "APPROVAL", "NEVER"]
     irreversible: Literal["APPROVAL", "NEVER"]

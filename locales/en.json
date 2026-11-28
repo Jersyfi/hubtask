@@ -4750,6 +4750,7 @@
   "app.products.time.rates_budgets": "Rates and budgets",
   "app.products.goals.portfolios": "Portfolios and roadmap",
   "app.products.service_desk.satisfaction": "Satisfaction",
+  "app.products.agents.approve_every_act": "Every act approved",
   "app.modules.name_insight": "Insight",
   "app.modules.hint_insight": "Dashboards, digests and figures over saved views.",
   "app.instance.setting.module.insight": "Insight",

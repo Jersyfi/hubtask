@@ -1211,6 +1211,44 @@ func (m Modules) RequireOption(ctx context.Context, actor appshared.ActorContext
 	})
 }
 
+// OptionAtPlace answers whether an option is in use where an operation's input places it, read as
+// the gate reads a descriptor's place: the question of a use case that asks an option no operation
+// carries. At the workspace it is in use where it is in the standard set. located is false where the
+// input names a place nobody can find.
+func (g ModuleGate) OptionAtPlace(
+	ctx context.Context, actor appshared.ActorContext, descriptor usecase.Descriptor, in usecase.Input, ref module.OptionRef,
+) (inUse, located bool, err error) {
+	if g.Modules.Settings == nil || g.Modules.UnitOfWork == nil || actor.TenantID.IsZero() {
+		return false, false, nil
+	}
+	err = g.Modules.UnitOfWork.WithinReadOnly(ctx, actor.PersistenceScope(), func(ctx context.Context) error {
+		where := GatePlace{}
+		located = true
+		if g.Modules.Containers != nil {
+			where, located = g.placeOf(ctx, descriptor, in)
+		}
+		if !located {
+			return nil
+		}
+		on, layers, err := g.Modules.at(ctx, actor, where, flagsAsked(ref)...)
+		if err != nil {
+			return err
+		}
+		if where.Hub.IsZero() {
+			// An act of the workspace uses what a hub storing nothing would: the standard set, not
+			// merely what is allowed, which the gate asks of an operation there.
+			layers = append(layers, domain.Layer{Level: domain.LevelHub})
+		}
+		refusal := optionAt(ref, on, layers, where, true)
+		if errors.Is(refusal, shared.ErrForbidden) {
+			return nil
+		}
+		inUse = refusal == nil
+		return refusal
+	})
+	return inUse, located, err
+}
+
 // admit reads the place the operation acts at and what is in use there in one transaction, so a
 // gated call costs one pool acquisition before the handler's own, not two.
 func (g ModuleGate) admit(

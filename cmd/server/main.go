@@ -2451,6 +2451,8 @@ func run() error {
 		Sources: integrationservice.ReadAiSource{Writer: aiSourceWriter}.Descriptor().Handler,
 		Audit:   auditSink, UnitOfWork: unitOfWork, Clock: clockadapter.System{}, IDs: ids, Text: forms,
 		Queue: jobs, Changes: changes, HLC: hybrid, Settings: postgres.SettingRepository{},
+		// Every act approved is read where the act's input places it, as the module gate reads it.
+		Products: moduleGate,
 		// An act run with its owner told tells them, once an hour (NOTIFY).
 		Notices: notification.RecordAgentNotice{
 			Notifications: notifications, Accounts: accounts, Preferences: notificationPreferences,

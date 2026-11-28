@@ -59,7 +59,7 @@ var catalogueRows = []catalogueRow{
 	{module: module.Time, key: "rates_budgets"},
 	{module: module.Goals, key: "portfolios", standard: true},
 	{module: module.Goals, key: "public_roadmaps", flag: "goals.public_roadmaps", needs: []module.OptionRef{module.Portfolios}},
-	{module: module.Agents, key: "approve_every_act", standard: true, joins: "P6"},
+	{module: module.Agents, key: "approve_every_act", standard: true},
 }
 
 func (r catalogueRow) option() module.Option {

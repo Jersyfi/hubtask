@@ -60,9 +60,9 @@ func TestEveryOptionOfACollectionIsLocatedAtACollection(t *testing.T) {
 }
 
 // Every option of the catalogue gates something; an option nothing asks for is a switch that does
-// nothing.
+// nothing. Every act approved is asked by admission (application §3.6).
 func TestEveryOptionGatesAnOperationOrAField(t *testing.T) {
-	gating := map[modulemodel.OptionRef]bool{}
+	gating := map[modulemodel.OptionRef]bool{modulemodel.ApproveEveryAct: true}
 	for _, descriptor := range usecases.Descriptors() {
 		gating[descriptor.Option] = true
 		for _, field := range descriptor.Input {

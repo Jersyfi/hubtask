@@ -462,3 +462,45 @@ func TestAnOptionNeedingAProductIsRefusedWhereThatProductIsOff(t *testing.T) {
 		}
 	}
 }
+
+// An option no operation carries is asked by the use case where the act's input places it, as the
+// gate reads a place (application §3.6): Every act approved at the act's hub, the workspace's value
+// for an act of the workspace, and located false where the input names a place nobody can find.
+func TestAnOptionIsAskedWhereAnActsInputPlacesIt(t *testing.T) {
+	cases := []struct {
+		name             string
+		workspace, atHub string
+		in               usecase.Input
+		inUse, located   bool
+	}{
+		{"allowed at the workspace, a hub storing nothing", "AVAILABLE", "", usecase.Input{"hub_id": hub.String()}, false, true},
+		{"a hub that switched it on", "AVAILABLE", "ON", usecase.Input{"hub_id": hub.String()}, true, true},
+		{"an entry is asked at its collection's hub", "AVAILABLE", "ON", usecase.Input{"item_id": entry.String()}, true, true},
+		{"an act of the workspace, in use there", "ON", "", usecase.Input{}, true, true},
+		{"an act of the workspace, allowed there", "AVAILABLE", "", usecase.Input{}, false, true},
+		{"an unknown hub", "ON", "ON", usecase.Input{"hub_id": nowhere.String()}, false, false},
+	}
+	key := module.ApproveEveryAct.Module.SettingKey()
+	option, _ := module.LookupOption(module.ApproveEveryAct)
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			modules, store, _ := fixture()
+			put := func(place settingrepo.Place, k domain.Key, value any) {
+				if err := store.Put(context.Background(), "", place, k, domain.Entry{Value: value, Hold: domain.HoldSet}, clock{}.Now()); err != nil {
+					t.Fatal(err)
+				}
+			}
+			workspace := settingrepo.Place{Level: domain.LevelWorkspace, ScopeID: tenant}
+			put(workspace, key, true)
+			put(workspace, option.SettingKey(), c.workspace)
+			if c.atHub != "" {
+				put(settingrepo.Place{Level: domain.LevelHub, ScopeID: hub}, option.SettingKey(), c.atHub)
+			}
+			gate := settingservice.ModuleGate{Modules: modules, Items: gateItems{entry: list}}
+			inUse, located, err := gate.OptionAtPlace(context.Background(), actor(), ownLevelsOperation(), c.in, module.ApproveEveryAct)
+			if err != nil || inUse != c.inUse || located != c.located {
+				t.Fatalf("in use %v, located %v, %v; want %v, %v", inUse, located, err, c.inUse, c.located)
+			}
+		})
+	}
+}

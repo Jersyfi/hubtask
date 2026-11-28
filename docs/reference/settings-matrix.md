@@ -311,6 +311,10 @@ one workspace, by person and place.
 | `module.goals.portfolios` | PLAN | `admin:instance` | the installation's operators |
 | `module.goals.portfolios` | WORKSPACE | `STRUCTURE` | OWNER, ADMIN |
 | `module.goals.portfolios` | HUB | `STRUCTURE` | OWNER, ADMIN |
+| `module.agents.approve_every_act` | INSTANCE | `admin:instance` | the installation's operators |
+| `module.agents.approve_every_act` | PLAN | `admin:instance` | the installation's operators |
+| `module.agents.approve_every_act` | WORKSPACE | `STRUCTURE` | OWNER, ADMIN |
+| `module.agents.approve_every_act` | HUB | `STRUCTURE` | OWNER, ADMIN |
 | `config.agent_apply` | INSTANCE | `admin:instance` | the installation's operators |
 | `config.agent_apply` | PLAN | `admin:instance` | the installation's operators |
 | `config.agent_apply` | WORKSPACE | `STRUCTURE` | OWNER, ADMIN |

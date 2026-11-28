@@ -49142,6 +49142,7 @@
       },
       "AgentPolicy": {
         "type": "object",
+        "description": "What each class of an agent's acts does. Where Agents' option *Every act approved* is in use at the act's place - its hub, else the workspace's standard set - every act but a read waits for a person, whatever `reversible` says; `NEVER` stays refused.\n",
         "properties": {
           "read": {
             "type": "string",
