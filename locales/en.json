@@ -11710,6 +11710,7 @@
   "query.aggregate_pages_hub_scope": "Pages are counted in a hub or in the whole workspace.",
   "query.aggregate_pages_unfiltered": "A filter of entries does not apply to pages.",
   "query.aggregate_pages_count_only": "Pages are only counted.",
+  "query.ancestors_too_many": "Too many entries above these results for one page. Ask for a smaller page.",
   "query.bucket_period_unknown": "Choose day, week or month.",
   "query.field_not_aggregatable": "This field holds no number to add up.",
   "query.field_not_bucketable": "This field holds no moment to group by day, week or month.",

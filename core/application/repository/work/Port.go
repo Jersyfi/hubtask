@@ -447,9 +447,12 @@ type ItemGroup struct {
 // and one permission check - and because a client that switched between them would otherwise be
 // switching between two code paths that have to stay in step.
 type ItemQueryResult struct {
-	Items  []work.WorkItem
-	Info   PageInfo
-	Groups []ItemGroup
+	Items []work.WorkItem
+	// Ancestors are the kept rows' ancestors a query with WithAncestors answers beside them; the
+	// use case reads them, never the statement.
+	Ancestors []work.WorkItem
+	Info      PageInfo
+	Groups    []ItemGroup
 	// GroupsInfo is the walk over the groups themselves where they come in pages
 	// (view.GroupBy.Paged); zero for every other result.
 	GroupsInfo PageInfo

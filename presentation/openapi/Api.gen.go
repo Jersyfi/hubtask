@@ -20590,6 +20590,9 @@ type ItemQuery struct {
 
 	// Sort Ordered, most significant first, and always completed by `id ASC` so that a cursor is unambiguous. Defaults to the manual order (`order_key ASC`).
 	Sort *[]SortTerm `json:"sort,omitempty"`
+
+	// WithAncestors The tree: also answers every ancestor of an entry the filter keeps, within the scope and the reader's sight, before it and marked `matched: false` - a parent in another place only where it lies in the scope and the reader may read it, otherwise nothing of it. At most 200 ancestors a page; more is `query.ancestors_too_many`, and a smaller page answers.
+	WithAncestors *bool `json:"with_ancestors,omitempty"`
 }
 
 // ItemQueryCount `exact` counts the whole result with a second query and answers `total`; it is opt-in because it costs a second pass, and bounded: a count that takes longer than two seconds is left out (`total` and each group's `count` null) and the rows are answered. `estimated` is not served and is refused by name rather than answered with a null total.
@@ -28661,7 +28664,10 @@ type WorkItem struct {
 	LabelIds *[]openapi_types.UUID `json:"label_ids,omitempty"`
 
 	// Level The key of the entry's level (`GET /levels`); the system level of its shape (`task`, `work_package`, `activity`) where it was stored without one. Always present.
-	Level     *string               `json:"level,omitempty"`
+	Level *string `json:"level,omitempty"`
+
+	// Matched On a query with `with_ancestors` alone: false for an ancestor answered only to complete the tree, true for an entry the filter keeps.
+	Matched   *bool                 `json:"matched,omitempty"`
 	MemberIds *[]openapi_types.UUID `json:"member_ids,omitempty"`
 	Notes     *string               `json:"notes,omitempty"`
 
@@ -28673,7 +28679,7 @@ type WorkItem struct {
 	OriginJumbleId *openapi_types.UUID `json:"origin_jumble_id,omitempty"`
 	ParentId       *openapi_types.UUID `json:"parent_id,omitempty"`
 
-	// PartOf The parent in another place, as the reader may see it. Out of reach it carries `available: false` and nothing else - no id. Null where there is none. On a read of one entry, on the answer of `setEntryPartOf` and `clearEntryPartOf`, and on the parts `listEntryParts` answers.
+	// PartOf The parent in another place, as the reader may see it. Out of reach it carries `available: false` and nothing else - no id. Null where there is none. On a read of one entry, on the answer of `setEntryPartOf` and `clearEntryPartOf`, on the parts `listEntryParts` answers, and on a list or a query with `expand=part_of`.
 	PartOf *EntryParentRef `json:"part_of,omitempty"`
 	Path   *string         `json:"path,omitempty"`
 

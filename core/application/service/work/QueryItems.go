@@ -95,6 +95,9 @@ func (h QueryItems) Execute(
 	if err != nil {
 		return repository.ItemQueryResult{}, err
 	}
+	if result.Ancestors, err = h.ancestorsOf(ctx, actor, resolved, anchor, result); err != nil {
+		return repository.ItemQueryResult{}, err
+	}
 	return h.narrowed(ctx, lens, result)
 }
 
@@ -217,6 +220,9 @@ func (h QueryItems) narrowed(
 	}
 	var err error
 	if result.Items, err = lens.Items(ctx, h.UnitOfWork, result.Items); err != nil {
+		return repository.ItemQueryResult{}, err
+	}
+	if result.Ancestors, err = lens.Items(ctx, h.UnitOfWork, result.Ancestors); err != nil {
 		return repository.ItemQueryResult{}, err
 	}
 	groups := make([]repository.ItemGroup, len(result.Groups))
@@ -463,6 +469,13 @@ func (h QueryItems) Descriptor() usecase.Descriptor {
 					"Omitted leaves the field out of the answer entirely.",
 			},
 			expandProgressField, expandPartOfField,
+			{
+				Name: "with_ancestors", Kind: usecase.KindBool,
+				Description: "The tree: also answers every ancestor of a kept entry within the " +
+					"scope and the reader's sight, before it and marked matched false - a parent " +
+					"in another place only where the reader may read it. At most 200 ancestors a " +
+					"page; more is refused, and a smaller page answers.",
+			},
 		},
 		Audit: usecase.AuditDeclaration{
 			Action: ItemReadAction, TargetType: itemTarget,
@@ -709,6 +722,7 @@ func specOf(in usecase.Input) (view.Spec, error) {
 		Cursor:          in.String("cursor"),
 		Size:            PageSize(in.Int("size")),
 		Count:           count,
+		WithAncestors:   in.Bool("with_ancestors"),
 	}
 	if err := spec.Validate(""); err != nil {
 		return view.Spec{}, err
@@ -761,7 +775,7 @@ func SpecOfView(saved view.SavedView) (view.Spec, error) {
 // everyItem is the whole result as one slice: what the label expansion is asked about, whichever
 // shape the answer took.
 func everyItem(result repository.ItemQueryResult) []domain.WorkItem {
-	items := result.Items
+	items := append(append([]domain.WorkItem{}, result.Items...), result.Ancestors...)
 	for _, group := range result.Groups {
 		items = append(items, group.Items...)
 	}
@@ -777,8 +791,16 @@ func queryOutput(
 	result repository.ItemQueryResult, spec view.Spec, carried map[shared.ID][]shared.ID,
 	marks map[shared.ID]domain.EntryHidden,
 ) usecase.Output {
-	out := pageOutput(rowsOf(result.Items, carried, marks), result.Info)
-	out["groups"] = groupsOf(result, spec, carried, marks)
+	answered := map[shared.ID]usecase.Output{}
+	for _, row := range rowsOf(result.Ancestors, carried, marks) {
+		row["matched"] = false
+		answered[shared.ID(row.String("id"))] = row
+	}
+	tree := func(items []domain.WorkItem) []usecase.Output {
+		return withAncestorRows(rowsOf(items, carried, marks), items, result.Ancestors, answered, spec.WithAncestors)
+	}
+	out := pageOutput(tree(result.Items), result.Info)
+	out["groups"] = groupsOf(result, spec, tree)
 	if spec.GroupBy.Paged() {
 		out["groups_page"] = pageOutput(nil, result.GroupsInfo)["page"]
 	}
@@ -790,13 +812,12 @@ func queryOutput(
 }
 
 func groupsOf(
-	result repository.ItemQueryResult, spec view.Spec, carried map[shared.ID][]shared.ID,
-	marks map[shared.ID]domain.EntryHidden,
+	result repository.ItemQueryResult, spec view.Spec, tree func([]domain.WorkItem) []usecase.Output,
 ) []usecase.Output {
 	groups := make([]usecase.Output, 0, len(result.Groups))
 
 	for _, group := range result.Groups {
-		out := pageOutput(rowsOf(group.Items, carried, marks), group.Info)
+		out := pageOutput(tree(group.Items), group.Info)
 		out["key"] = nil
 		if !group.Absent {
 			out["key"] = group.Key

@@ -31,6 +31,9 @@ type Spec struct {
 	Cursor          string
 	Size            int
 	Count           CountMode
+	// WithAncestors answers, beside the rows the filter keeps, their ancestors within the scope
+	// and the reader's sight, marked not matched: the tree (contract §5).
+	WithAncestors bool
 }
 
 // MaxExportRows bounds one export of a view. Ten times the bulk bound of 500, and the largest
@@ -197,6 +200,9 @@ const (
 	// MaxGroups bounds the groups of one response where they are pages (GroupBy.Paged): a
 	// collection of 400 000 entries holds up to 10^5 parents (data.md §8.3).
 	MaxGroups = 200
+	// MaxAncestors bounds the ancestors WithAncestors answers on one page; a smaller page answers
+	// more (query.ancestors_too_many).
+	MaxAncestors = 200
 )
 
 // ParseScope reads the anchor and refuses a query that names none or names two.

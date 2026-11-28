@@ -104,6 +104,9 @@ func workItemResponse(out usecase.Output) openapi.WorkItem {
 	if ref, held := out["part_of"].(usecase.Output); held {
 		item.PartOf = entryParentRefResponse(ref)
 	}
+	if matched, held := out["matched"].(bool); held {
+		item.Matched = &matched
+	}
 	if progress, held := out["progress"].(map[string]any); held {
 		done, _ := progress["done"].(int)
 		total, _ := progress["total"].(int)

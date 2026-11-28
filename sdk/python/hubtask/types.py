@@ -5049,6 +5049,7 @@ class WorkItem(TypedDict, total=False):
     hidden: "EntryHidden"
     part_of: "EntryParentRef" | Any
     progress: "EntryProgress"
+    matched: bool
 
 class EntryParentRef(TypedDict, total=False):
     """An entry's parent in another place, as the reader may see it. A parent that is not there or out of reach reads alike: `available: false` and nothing else."""
@@ -5160,6 +5161,7 @@ class ItemQuery(TypedDict, total=False):
     page: dict[str, Any]
     include_archived: bool
     include_trashed: bool
+    with_ancestors: bool
     count: Literal["none", "estimated", "exact"]
 
 class ItemExport(TypedDict, total=False):

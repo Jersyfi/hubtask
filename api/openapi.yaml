@@ -40731,10 +40731,16 @@ components:
           description: >
             The parent in another place, as the reader may see it. Out of reach it carries
             `available: false` and nothing else - no id. Null where there is none. On a read of one
-            entry, on the answer of `setEntryPartOf` and `clearEntryPartOf`, and on the parts
-            `listEntryParts` answers.
+            entry, on the answer of `setEntryPartOf` and `clearEntryPartOf`, on the parts
+            `listEntryParts` answers, and on a list or a query with `expand=part_of`.
         progress:
           $ref: "#/components/schemas/EntryProgress"
+        matched:
+          type: boolean
+          readOnly: true
+          description: >
+            On a query with `with_ancestors` alone: false for an ancestor answered only to complete
+            the tree, true for an entry the filter keeps.
 
     EntryParentRef:
       type: object
@@ -41218,6 +41224,15 @@ components:
             size: { type: integer, minimum: 1, maximum: 200, default: 50 }
         include_archived: { type: boolean, default: false }
         include_trashed: { type: boolean, default: false }
+        with_ancestors:
+          type: boolean
+          default: false
+          description: >
+            The tree: also answers every ancestor of an entry the filter keeps, within the scope and
+            the reader's sight, before it and marked `matched: false` - a parent in another place
+            only where it lies in the scope and the reader may read it, otherwise nothing of it.
+            At most 200 ancestors a page; more is `query.ancestors_too_many`, and a smaller page
+            answers.
         count:
           type: string
           enum: [none, estimated, exact]

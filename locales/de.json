@@ -11710,6 +11710,7 @@
   "query.aggregate_pages_hub_scope": "Seiten werden in einem Hub oder im ganzen Arbeitsbereich gezählt.",
   "query.aggregate_pages_unfiltered": "Ein Filter für Einträge gilt nicht für Seiten.",
   "query.aggregate_pages_count_only": "Seiten werden nur gezählt.",
+  "query.ancestors_too_many": "Über diesen Ergebnissen stehen zu viele Einträge für eine Seite. Frage nach einer kleineren Seite.",
   "query.bucket_period_unknown": "Wähle Tag, Woche oder Monat.",
   "query.field_not_aggregatable": "Dieses Feld enthält keine Zahl zum Zusammenzählen.",
   "query.field_not_bucketable": "Dieses Feld enthält keinen Zeitpunkt, der sich nach Tag, Woche oder Monat gruppieren lässt.",
