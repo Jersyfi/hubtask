@@ -70,20 +70,18 @@ Never two full verification runs at once; nothing runs beside `make gate-selftes
 | S13 Coherence pass | open | | |
 | S14 Presentation | open | | |
 
-**Next step (S3):** P8 of the [S3 record](./stages/s3.md): the configuration document's
-`collection_options` (`<handle>.<module>.<option>`, contract §13), the *collection* marks on the
-options choice 195 names, and `collection_options_test.go`; then the rest of P8 (the MCP tools and
-`hubctl` commands of the four operations, `modules.options`, `option_lock_doors_test.go`,
-`option_off_keeps_data_test.go`). The client's half of *Sessions*, of the moves (premise 103) and
-the *Started from* line go with the client stage. The roadmap's bars through `Steward.Schedules`
-(choice 241) wait for the Planning rows' owner reading. The gate's rule for an option marked
-*collection* on an operation above a collection waits for the owner (choice 196). Open for the
-owner from S2: choice 170, with the choices the S2 record names for the owner or the reviewer;
-from S3, choices 196, 211 (built, open to overrule), 213 (built, open to overrule), 225 (built,
-open to overrule, with choice 239's question), 230 and 251 (built as the table states, open to
-overrule), 262 (built, open to overrule), 273 (built as the specification reads, with a
-proposal), 283 (built as its safest option, open to overrule) and 286 (a proposal, the narrower
-rule built).
+**Next step (S3):** P8's next row of the [S3 record](./stages/s3.md): UC-WRK-50 check 16 at a
+collection - leaving out *Types and forms* refused `module.needed` only where the collection's
+types carry a portal channel and the desk is on (premise 118, choice 289), test first; then the
+rest of P8 (`modules.options`, the MCP tools and `hubctl` commands of the four operations,
+`option_lock_doors_test.go`, `option_off_keeps_data_test.go`), then P9 (sync; premise 80). The
+client's half of *Sessions*, of the moves (premise 103) and the *Started from* line go with the
+client stage. The roadmap's bars through `Steward.Schedules` (choice 241) wait for the Planning
+rows' owner reading. Open for the owner from S2: choice 170, with the choices the S2 record names
+for the owner or the reviewer; from S3, choices 196 (built as its proposal, choice 287), 211, 213,
+225 (with choice 239's question), 230, 251, 262 (each built, open to overrule), 273 (built as the
+specification reads, with a proposal), 283 (built, open to overrule) and 286 (a proposal, the
+narrower rule built).
 
 ## Stage records
 
