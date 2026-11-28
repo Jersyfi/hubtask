@@ -68,28 +68,29 @@ Never two full verification runs at once; nothing runs beside `make gate-selftes
 | S13 Coherence pass | open | | |
 | S14 Presentation | open | | |
 
-**Next step (S3):** P4 of the [S3 record](#s3-server-products-and-options), the desk's *Requester
-organisations* (`module.service_desk.organisations`, ○, chosen per hub): `Option` on
-`ListRequesterOrganisations`, `DefineRequesterOrganisation` and `DeleteRequesterOrganisation`
-(judged at the workspace); `ListMyRequests` asking the option at the collection's hub in the use
-case where `scope=ORGANISATION` (premise 71; a port served by `Modules.RequireOption`, refusing
-without it, as choice 197), test first; then, safest for a person's data, the reads premise 75
-names - a colleague's request read only where the option is in use at its hub (`Portal.colleague`),
-and the caller's organisation left out of `ListMyRequests`' answer where it is not -, each test
-first; the contract's sentences, its name `app.products.service_desk.organisations` in both
-locales, its row in `optionRows`, and its reach statement (the organisations). Then Assets
-(*Discovery*, *Attestation*, *Register*, *Software*; the operations premise 75 names judged at the
-workspace unless the object map locates their object, as `baseline_id` in choice 202), Time
-(*Timesheets*, *Capacity*, *Rates and budgets*; `timesheet_id` in the object map where an
-operation names one, premise 56), Goals (*Portfolios*, then *Public roadmaps*, a flag: its own
-definition becomes `setting.PublicFlag`, choice 215, needing Portfolios) - each as *Public forms*
-did in `d0236cf32` and `d2ae79187`. Then choice 211's proposal, test first. The Wiki's options and
+**Next step (S3):** P4 of the [S3 record](#s3-server-products-and-options), Assets' *Attestation*
+(`module.assets.attestation`, ○, chosen per hub): `Option` on its seven operations
+(`ListCiCampaigns`, `StartCiCampaign`, `ReadCiCampaign`, `AttestCi`, `ConfirmCi`,
+`RemindCiCampaign`, `CloseCiCampaign`); `campaign_id` into the object map for Assets alone
+(`cmdb_campaign.hub_id`, `CmdbAssuranceRepository.FindCampaign`; choice 224), so `ReadCiCampaign`,
+`RemindCiCampaign` and `CloseCiCampaign` are judged at the campaign's hub and lose
+`JudgedAtWorkspace`; the contract's sentences, its name `app.products.assets.attestation` in both
+locales, its row in `optionRows` (failing first), and its reach statement (the campaigns of the
+workspace or the hub) with its cross-tenant test, failing first - each as *Discovery* did in
+`0d78f59a2` and `c5f7f834a`. Then *Device and licence register* (`ListCiAssets`,
+`ReadCiAsset`, `RegisterCiAsset`, `MoveCiAsset`, all located) and *Software* (the three alias
+operations judged at the workspace, `ListSoftwareProducts` at the hub); Time (*Timesheets*, the
+seven judged at the workspace, no `timesheet_id`, premise 76; *Capacity*, `ReadWorkload` at its
+plan; *Rates and budgets*, the billing rates and budgets at their plan, the cost rates at the
+workspace); Goals (*Portfolios*, every operation judged at the workspace, premise 75, then *Public
+roadmaps*, a flag: its own definition becomes `setting.PublicFlag`, choice 215, needing
+Portfolios). Then the proposals of choices 211 and 225, test first. The Wiki's options and
 Approvals move with P5; *Sessions* and *Every act approved* with P6. An option marked *collection*
 joins without its mark until P8 (choice 195), and the gate's rule for such an option on an
 operation above a collection waits for the owner (choice 196). The table test of the whole
 catalogue and 0460's list held to it land with the last row (choice 172). `ModuleState.bundle`
 goes with P7. Open for the owner from S2: choice 170, with the choices the S2 record names for the
-owner or the reviewer; from S3, choices 196, 211 and 213 (built, open to overrule).
+owner or the reviewer; from S3, choices 196, 211, 213 (built, open to overrule) and 225.
 
 ## Stage records
 
@@ -763,7 +764,8 @@ gate-integration` (423.5 s) and `make gate-data` green on `5da720923`.
 `372e8a1aa`, `0b2ae985f`, `50bfe1cee`, `7a3c8551e`, `082082775`, `c5221ffae`, `0c4720816`,
 `1b8c5623a`, `2ef2ca15b`, `bb4a972d0`, `a9fd35772`, `7efb3a044`, `c7e2df7f9`, `dd9592e7a`,
 `4315eef3c`, `cb8b8ef9b`, `c6fc9ebb8`, `c0a22500f`, `23707f923`, `fb4759e98`, `7f4af5d37`,
-`af1bcf233`, `13e1129bd`, `29f37bc54`, `68729df4f`, `f4d380a37`, `d0236cf32`, `d2ae79187`; the
+`af1bcf233`, `13e1129bd`, `29f37bc54`, `68729df4f`, `f4d380a37`, `d0236cf32`, `d2ae79187`,
+`c91e10ed8`, `88b04e65e`, `c7a878664`, `0d78f59a2`, `c5f7f834a`; the
 notes commits `75ca0fed0`,
 `a6f3d16be`, `61f6eb0de`, `f337cc5e1`, `f684a843d` and
 this record's
@@ -883,12 +885,25 @@ asking MANAGE_MEMBERS for a flag at the workspace and refusing an agent
 (`TestAFlagOptionIsSwitchedByWhoMayOpenIt`, failing first); the contract's sentences, its row in
 `optionRows`, and `CountPublicFormsReach` with its cross-tenant test (failing first).
 
+Then (choices 221-225, premises 76-78): the desk's *Requester organisations* - first premise 75's
+exposure closed in the use case (`Portal.Options`;
+`TestTheOrganisationIsReadOnlyWhereItsOptionIsInUse`, failing first): a colleague's request read
+through the organisation, the organisation named by `ListMyRequests` and its `scope=ORGANISATION`
+only where the option is in use at the request's hub; then the three organisation operations through
+the gate, the contract's sentences, its name in both locales, its row in `optionRows`, and
+`CountRequesterOrganisationsReach` with its cross-tenant test (failing first). Then Assets'
+*Discovery*: its fourteen operations through the gate, `connector_id`, `run_id`, `hold_id` and
+`duplicate_id` in the object map for Assets alone, so the five operations premise 75 names are
+judged at their hub; the contract's sentences, its name in both locales, its row in `optionRows`,
+and `CountDiscoveryReach` with its cross-tenant test (failing first).
+
 **Not done:** P2's catalogue rows of application §3.1 (with P4, choice 172), Posts' need (P5,
 choice 177); of P3 `ModuleState.bundle` (P7), `collection_options_test.go` and the *collection*
 marks (with P8's section, choice 195), the preview's hubs and collections reached (S9, choice 190)
 and each option's own statement in `CountOptionReach` (with its row, P4); the plans of
 `CountHubsUsingModules`, `CountOwnLevelReach` and `CountTypesFormsReach` read as `hubtask_app`
-(P10); of P4 every row after *Public forms*, from *Requester organisations* on (premise 75); the
+(P10); of P4 every row after *Discovery*, from *Attestation* on (premise 75); Discovery's scheduled
+pull and pushed inventory (choice 225); the
 hub level of `knowledge.public_links` and `goals.public_roadmaps` (with their rows, choice 215);
 the satisfaction question by mail and its link (choice 211); P5-P11.
 
@@ -933,6 +948,13 @@ After P4's *Public forms*: `make check` green on the exact tree of each of `d023
 statement, green alone with it; `make gate-integration` green on `d2ae79187` (`test/integration`
 432.4 s). Not run: `make verify`, `make gate-data`, the client and e2e suites beyond
 `make check`.
+After P4's *Requester organisations* and *Discovery*: `make check` green on the exact tree of each
+of `c91e10ed8`, `88b04e65e`, `c7a878664`, `0d78f59a2` and `c5f7f834a`; `make generate` and `make
+api-client` leave `git status --short` empty on `c91e10ed8`, `88b04e65e` and `0d78f59a2`, `make
+generate` on each reach commit; `TestTheOrganisationIsReadOnlyWhereItsOptionIsInUse` red with the
+asking taken out, green with it; each new `CountOptionReach` test red without its statement, green
+alone with it; `make gate-integration` green on `c5f7f834a` (`test/integration` 431.8 s). Not run:
+`make verify`, `make gate-data`, the client and e2e suites beyond `make check`.
 
 ## Premises
 
@@ -1233,6 +1255,18 @@ Premises of the concept or specification the code proved false, and how the buil
     `CloseCiCampaign` are `JudgedAtWorkspace`, as the gate does not locate their object. Every
     portfolio operation is judged at the workspace: a portfolio is the workspace's
     (`CreatePortfolio` names no hub).
+76. *`timesheet_id` in the object map* (premise 56, the next step's brief): no operation names a
+    timesheet. The seven timesheet operations name a person and a week (`decisionInput`,
+    `dayField`), and a week's entries lie in several hubs, so each is `JudgedAtWorkspace` and no
+    key is added - an entry for no operation would be unused.
+77. *The objects premise 75 names for Assets*: a connector, a run, a hold, a duplicate and a
+    campaign each carry `hub_id` (`cmdb_connector`, `cmdb_run`, `cmdb_hold`, `cmdb_duplicate`,
+    `cmdb_campaign`), so the gate can locate them; `run_id` and `hold_id` also name automation's
+    and backup's runs and a legal hold.
+78. *Discovery outside the registry*: `Connectors.RunScheduled` (a connector's scheduled pull) and
+    `Connectors.DeliverInventory` (an agent's pushed inventory) are service methods the worker and
+    the intake call directly, so the gate never meets them; like `DeliverAlerts` (premise 57) they
+    go on where a hub leaves Discovery out.
 
 **Stage S0:**
 
@@ -2455,6 +2489,26 @@ Premises of the concept or specification the code proved false, and how the buil
 220. *The hub's document holds a flag option in its modules section*
      (`TestEveryHubAndCollectionSettingIsInTheHubsDocument` maps a flag option's key to `modules`),
      as it holds the other options until P8 writes `modules.options`.
+221. *A requester's reads through an organisation are asked in the use case* (premises 71, 75):
+     `Portal.Options` (the port `OptionsInUse`, served by `Modules.RequireOption`) asks Requester
+     organisations at the collection's hub. Out of use, a colleague's request is not found, the
+     caller's own list names no organisation and `scope=ORGANISATION` is refused
+     `module.option_off` at `/scope`; without the port nothing is read through an organisation.
+222. *The team's view of an organisation is not narrowed per hub*: `EntryRequester` naming the
+     requester's organisation to the team and an SLA policy chosen for an organisation
+     (`SLAClocks.choose`) stay as they are, as the next step's brief names only the requester's
+     reads: the team already reads the requester's address, whose mail domain names the
+     organisation, and a policy for organisations is defined by who holds STRUCTURE.
+223. *What Requester organisations' reach counts* (`CountRequesterOrganisationsReach`):
+     `organisations`, the workspace's, at the workspace and at a hub alike, as no hub has
+     organisations of its own (as choice 210).
+224. *Assets' objects are keyed per module*: `connector_id`, `run_id`, `hold_id`, `duplicate_id`
+     and `campaign_id` enter the object map as `GateObjectKey(ASSETS, field)` (choice 214), since
+     `run_id` and `hold_id` name other modules' objects; the five operations premise 75 names are
+     then judged at their object's hub and lose `JudgedAtWorkspace`.
+225. *For the owner: Discovery outside the registry* (premise 78). Proposal: `RunScheduled` and
+     `DeliverInventory` ask Discovery at the connector's hub (the port `Modules.RequireOption`) and
+     skip or refuse where it is out of use, test first, with the alert intake in P6. Not built.
 
 ## Reviews
 
