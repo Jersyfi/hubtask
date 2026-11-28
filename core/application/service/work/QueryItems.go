@@ -433,9 +433,9 @@ func (h QueryItems) Descriptor() usecase.Descriptor {
 				Name: "group_by", Kind: usecase.KindObject,
 				Description: "The board projection: field, limit_per_group and groups_cursor. Each " +
 					"group carries its own rows and its own cursor. A grouped query takes no cursor of " +
-					"its own - a column is paged by asking for that column. Grouped by parent_id, a " +
-					"response holds at most 200 groups and groups_page.next_cursor, sent as " +
-					"groups_cursor, continues them.",
+					"its own - a column is paged by asking for that column. Grouped by parent, parent_id, " +
+					"ancestor.<key> or labels, a response holds at most 200 groups and " +
+					"groups_page.next_cursor, sent as groups_cursor, continues them.",
 			},
 			{
 				Name: "include_archived", Kind: usecase.KindBool,
