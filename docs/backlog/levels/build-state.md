@@ -68,22 +68,24 @@ Never two full verification runs at once; nothing runs beside `make gate-selftes
 | S13 Coherence pass | open | | |
 | S14 Presentation | open | | |
 
-**Next step (S3):** P5's next row of the [S3 record](#s3-server-products-and-options):
-dashboards and digests under `INSIGHT` (application §3.4: `goal/Dashboards.go`, `Digests.go`,
-`DashboardFilter.go` take a descriptor of Insight, `dashboard_id` resolving to its hub, a dashboard
-of the workspace judged by the workspace's value, the goals widget alone answering `module.off
-{GOALS}`; contract §7.4), test first; then Posts without Knowledge (`Module.Needs`, a post's page
-through the base note operations, `knowledge/Posts_test.go`); then business calendars without the
-desk (§3.5, writes with STRUCTURE at the workspace or the hub); then `exportPage`,
-`exportWhiteboard` and `exportTimeRecords` without a module (contract §7.4); then choice 259's
-proposal; then P5 is done and P6 begins (*Every act approved* in admission, *Sessions*, the alert
-intake). The roadmap's bars through `Steward.Schedules` (choice 241) wait for the Planning rows'
-owner reading. An option marked *collection* joins without its mark until P8 (choice 195), and the
-gate's rule for such an option on an operation above a collection waits for the owner (choice
-196). `ModuleState.bundle` goes with P7. Open for the owner from S2: choice 170, with the choices
-the S2 record names for the owner or the reviewer; from S3, choices 196, 211 (built, open to
-overrule), 213 (built, open to overrule), 225 (built, open to overrule, with choice 239's
-question), 230 and 251 (built as the table states, open to overrule).
+**Next step (S3):** P6's next row of the [S3 record](#s3-server-products-and-options): the
+finding of application §6 on the realtime door, test first - `realtime.Place` gains the product and
+the hub a document sits in, the whiteboard's `Locator` answers Whiteboards at the board's hub, and
+`Documents.Open` and `Append` refuse `module.off {WHITEBOARD}` where Whiteboards is off there (a
+note's document is base), one realtime test per kind with the module off; then the alert intake
+(`Connectors.DeliverAlerts`, `cmdb/Alerts.go`, asks Assets and *Discovery* at `Connector.HubID`
+before it writes anything; an alert into a hub with Assets off, and with Discovery out of use, is
+refused and nothing is written), test first; then P6 is done and P7 begins (bundles, contract §10).
+The client's half of *Sessions* (no session offered where the option is out of use) and of the
+moves (dashboards under Insight, Posts without the Wiki in `moduleroute.ts`) goes with the client
+stage (premise 103). The roadmap's bars through `Steward.Schedules` (choice 241) wait for the
+Planning rows' owner reading. An option marked *collection* joins without its mark until P8
+(choice 195), and the gate's rule for such an option on an operation above a collection waits for
+the owner (choice 196). `ModuleState.bundle` goes with P7. Open for the owner from S2: choice 170,
+with the choices the S2 record names for the owner or the reviewer; from S3, choices 196, 211
+(built, open to overrule), 213 (built, open to overrule), 225 (built, open to overrule, with
+choice 239's question), 230 and 251 (built as the table states, open to overrule) and 262 (built,
+open to overrule).
 
 ## Stage records
 
@@ -763,7 +765,8 @@ gate-integration` (423.5 s) and `make gate-data` green on `5da720923`.
 `b7313c975`, `d81f8d8fb`, `bc801968f`, `f4a0cdf84`, `7eef707e6`, `5fcc5f452`, `5029af1f2`,
 `28c6fcf8d`, `45d029a2d`, `4553e0a95`, `f2a674875`, `0fe80395c`, `85e100ef7`, `de230e2bf`,
 `a468af356`, `1a6f43600`, `12b57e792`, `4eff1aac4`, `56c71486f`, `216d842df`, `099a9c2b5`,
-`73273238f`, `fb3bd07c3`, `ec5ef8171`, `205d163fc`; the notes commits
+`73273238f`, `fb3bd07c3`, `ec5ef8171`, `205d163fc`, `91915ff96`, `e30bbe64e`, `6d03d09c4`,
+`27c73753b`, `c392d211a`, `b74a77d94`, `842ee69ef`; the notes commits
 `75ca0fed0`, `a6f3d16be`, `61f6eb0de`, `f337cc5e1`, `f684a843d` and this record's
 
 **The cut** (inside out, as S2's; each package runs `make check`, and `make generate` with an empty
@@ -966,19 +969,35 @@ step's approval the same way (`TestAStepApprovalIsWrittenOnlyWhereApprovalsIsInU
 first), both closed without the port; its name in both locales, its row in `optionRows` (failing
 first) and `CountApprovalsReach` with its cross-tenant test (failing first).
 
-**Not done:** P2's catalogue rows of application §3.1 (with P4, choice 172), Posts' need (P5,
-choice 177); of P3 `ModuleState.bundle` (P7), `collection_options_test.go` and the *collection*
+Then (choices 262-270, premises 100-104) P5's last moves, so P5 is done, and P6's first two rows:
+dashboards and digests under Insight - the ten operations' `Module` is `INSIGHT`, judged at the
+dashboard's hub by `dashboard_id`, and a goals widget asking Goals at the dashboard's place, alone
+answering `module.off` where it is off (`TestTheDashboardOperationsAreInsights`,
+`TestAGoalsWidgetAloneAnswersGoalsOffWhereGoalsIsOff`, failing first); Posts needing nothing but
+the base (`TestAPostIsWrittenThroughTheBaseNotes`, `TestOnlyTheServiceDeskNeedsAnotherModule`,
+`TestPostsSwitchOnAloneAndLeaveTheWikiFree`, failing first); the six business calendar operations
+without the desk (`TestBusinessCalendarsAreTheBase`, failing first); `ExportWhiteboard` and
+`ExportTimeRecords` without a module (`TestTheThreeExportsNeedNoProduct`, failing first); choice
+259's proposal (`TestAnApprovalWaitingWhereApprovalsWentOutOfUseRemindsNobody`, failing first).
+Then *Every act approved*: the option in the catalogue, admission holding every act but a read
+where it is in use at the act's place (`TestTheKillSwitchStopsEveryAct`'s new rows,
+`TestAnOptionIsAskedWhereAnActsInputPlacesIt`,
+`TestEveryActWaitsForAPersonWhereEveryActApprovedIsInUse`, failing first), its name in both
+locales, the contract's sentence on `AgentPolicy`; and *Sessions*: the option in the catalogue,
+its name in both locales, and `known-traps.md`'s "an option the server cannot hold" (§3.7, premise
+104's reading of `Coverage.go`).
+
+**Not done:** P2's catalogue rows of application §3.1 (with P4, choice 172); of P3
+`ModuleState.bundle` (P7), `collection_options_test.go` and the *collection*
 marks (with P8's section, choice 195), the preview's hubs and collections reached (S9, choice 190)
 and each option's own statement in `CountOptionReach` (with its row, P4); the plans of
 `CountHubsUsingModules`, `CountOwnLevelReach` and `CountTypesFormsReach` read as `hubtask_app`
 (P10); the hub level of `knowledge.public_links` (with its row, choice 215); a handed-in week
 once Timesheets leaves use (choice 230); the roadmap's bars through the bare `Steward.Schedules`
 (choice 241); the replica's and the search's reads of Assets' and
-Time's records (premise 80, with P9); of P5 the other moves (dashboards under Insight, Posts
-without Knowledge, business calendars without the desk, the three exports without a module); the
-reminders of an approval waiting where Approvals went out of use (choice 259); the reads premise
-96 names; a hub's own screen for
-*Sharing outside* (S9, choice 253); P6-P11.
+Time's records (premise 80, with P9); the reads premise 96 names; a hub's own screen for
+*Sharing outside* (S9, choice 253); of P6 the realtime door's module check and the alert intake
+(application §6), and the client's half of *Sessions* (with the client stage); P7-P11.
 
 **Measured:** nothing yet.
 
@@ -1067,6 +1086,14 @@ option, the use case tests first red by a missing field, then by behaviour once 
 new `CountOptionReach` test red without its statement, green alone with it; `make
 gate-integration` green on `1bcbbbdd3` (`test/integration` 429.2 s). Not run: `make verify`,
 `make gate-data`, the e2e suites.
+After P5's last moves, *Every act approved* and *Sessions*: `make check` green on the exact tree
+of each of `91915ff96`, `e30bbe64e`, `6d03d09c4`, `27c73753b`, `c392d211a`, `b74a77d94` and
+`842ee69ef`; `make generate` and `make api-client` leave `git status --short` empty on
+each commit that changed the contract or the catalogue; every new test red before its change
+(the dashboard, gate and reminder tests first red by a missing field or method, then by
+behaviour once it stood); no query changed, so no `CountOptionReach` statement and no
+integration test was added; `make gate-integration` green on `842ee69ef` (`test/integration` 433.3 s). Not run: `make verify`, `make gate-data`, the e2e
+suites.
 
 ## Premises
 
@@ -1456,6 +1483,28 @@ Premises of the concept or specification the code proved false, and how the buil
     `servicedesk.Approvals` with the desk's approval repository, timers and notifiers
     (`Approvals.go`, `Delegation.go`, `ApprovalReminders.go`), so their move to
     `workflow/Approvals.go` (application §3.4) carries that service across packages (choice 256).
+100. *`exportPage` carried no product already*: the Knowledge split left `ExportPage` among the
+    base's operations, so of contract §7.4's three exports only `ExportWhiteboard` (Whiteboards)
+    and `ExportTimeRecords` (Time) were refused `module.off` (`TestTheThreeExportsNeedNoProduct`
+    red on those two alone).
+101. *Business calendars' writes asked STRUCTURE already*: the desk's `descriptor` gives a write
+    `PermissionStructure`, and a hub's calendar asks it at the hub (`Desk.hub`), so §3.5's
+    permissions hold unchanged; the workspace's three declared `JudgedAtWorkspace`, which
+    `TestEveryGatedOperationIsLocatedOrJudgedAtTheWorkspace` refuses on an operation nothing gates,
+    so they lost it.
+102. *A dashboard was located at its hub already*: `dashboard_id` stands in the gate's object map
+    (`setting/Modules.go`) and the composition root resolves it to the dashboard's hub, an empty
+    hub being the workspace. Contract §7.4's ten operations are the seven of `Dashboards.go` and
+    the three of `Digests.go`; `DashboardFilter.go` declares none.
+103. *The web app mirrors what the server changed*: it files dashboards under Goals
+    (`navigation.ts`, `frame/moduleroute.ts`, `search/everything.ts`) and keeps Posts' need of the
+    Wiki (`frame/moduleroute.ts`, `NEEDS`); both are the client stage's, as the client's offer of a
+    session is.
+104. *The realtime service cannot tell a session's update from the rest*: `Coverage.go` reads an
+    update as ranges of identifiers; an item with an origin names no parent, and a deletion names
+    only identifiers, so which of the live document's maps an update touches needs the merged
+    document. §3.7's second branch applies: `known-traps.md` records the option the server cannot
+    hold.
 
 **Stage S0:**
 
@@ -2846,12 +2895,47 @@ Premises of the concept or specification the code proved false, and how the buil
      `ApprovalReminders.go` keeps its timers and reminds approvers who can no longer decide
      (`DecideApproval` refused). Proposal: as the drafts' review reminder (choice 250), a reminder
      falling due asks the option at the entry's hub as the system and tells nobody where it is out
-     of use. Built: nothing; open for the next worker.
+     of use. Built: `c392d211a`, as choice 267 states.
 260. *What Help articles' reach counts* (`CountHelpArticlesReach`): `articles`, the publications
      of pages outside the trash, and `ratings`, theirs; at a hub those published to its services,
      wherever the page lives.
 261. *What Approvals' reach counts* (`CountApprovalsReach`): `approvals`, those of entries outside
      the trash, and `pending`, those still waiting; at a hub those of entries in its collections.
+262. *For the owner: Every act approved keeps NEVER refused*. Application §3.6 holds every non-read
+     act "whatever the policy says"; read literally, a write the policy sets `NEVER` would wait for
+     a person who could then apply what the policy forbids. Built as G11 does for a shipped agent:
+     the option turns `ALLOW` and `NOTIFY` into `APPROVAL`, and `NEVER` stays refused. Proposal:
+     keep it; open to overrule.
+263. *An act of the workspace uses the standard set*: the gate judges an operation of the
+     workspace by what is allowed there (`ResolveOption` without a hub layer), which would hold
+     every workspace act of an agent where 0460 wrote `AVAILABLE`, against the concept's
+     criterion 13 (agents keep their policy). `ModuleGate.OptionAtPlace` judges an act of the
+     workspace as a hub storing nothing would: in use only where the option is in the workspace's
+     standard set.
+264. *An act's place is its input, read as the gate reads it* (`ModuleGate.OptionAtPlace`, the agent
+     desk's `Products`): its hub, its entry's collection or its object's container. A place nobody
+     can find holds the act, and so does a desk without the port: holding is the closed side.
+     A shipped agent's job start (`MayStart`) asks nothing, as G11 holds its writes already.
+265. *Every act approved and Sessions hold no objects*: neither gets a `CountOptionReach` statement
+     (the reach answers none), and neither a row in `optionRows`, since no operation carries either;
+     the architecture test names both as asked elsewhere.
+266. *The goals widget asks Goals at the dashboard's place* through `Steward.Products`
+     (`RequireOption` with Goals alone, so a product off answers `module.off`); where Goals is off
+     its goals are not read, and the widget's row carries `module.off` while the others draw. With
+     nothing to ask it is off.
+267. *A reminder asks Approvals at the entry's collection and its hub*, as `TakeStep` does, rather
+     than at the hub alone as choice 259's proposal said; until the option has its collection mark
+     (choice 257) both read the same. An entry or a collection gone, or no port, reminds nobody.
+268. *Business calendars keep their token scopes* (`items:read`, `workspace:manage`): §3.5 changes
+     the product, not the scopes, and neither scope is the desk's own.
+269. *Two tests asserting the old behaviour are rewritten*, as the behaviour changed on purpose:
+     `TestOnlyTheServiceDeskAndPostsNeedAnotherModule` and `TestPostsSwitchKnowledgeOnAndKeepItOn`
+     become `TestOnlyTheServiceDeskNeedsAnotherModule` and
+     `TestPostsSwitchOnAloneAndLeaveTheWikiFree`; `ExportTimeRecords` leaves
+     `TestEveryTimeUseCaseIsInTheTimeModule`'s list. The desk's need of Workflows keeps its own
+     tests.
+270. *Names of the two options*: "Every act approved" / "Jede Handlung freigegeben" and "Sessions -
+     votes and a timer" / "Sitzungen - Abstimmungen und ein Timer", the specification's names.
 
 ## Reviews
 
