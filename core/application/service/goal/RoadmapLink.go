@@ -424,7 +424,7 @@ func (h ReadPublicRoadmap) Execute(ctx context.Context, token integration.Roadma
 			return nil, roadmapLinkGone()
 		}
 	}
-	out, err := s.roadmap(ctx, maker, link.PortfolioID, zone)
+	out, err := s.roadmap(ctx, maker, link.PortfolioID, zone, "")
 	if err != nil {
 		if errors.Is(err, shared.ErrNotFound) || errors.Is(err, shared.ErrForbidden) {
 			return nil, roadmapLinkGone()

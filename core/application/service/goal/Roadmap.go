@@ -32,11 +32,13 @@ func (h ReadPortfolioRoadmap) Descriptor() usecase.Descriptor {
 		JudgedAtWorkspace: "names a portfolio, which the gate does not locate: judged at the workspace.", Permission: service.PermissionRead, ReadOnly: true,
 		Summary: "One portfolio as a roadmap: a lane per hub, each project the caller may read with the dates " +
 			"the portfolio plans it for and its health, and a bar per top-level entry with its start and finish " +
-			"as the project's plan schedules them, marked milestone, done and critical. Needs READ at the workspace.",
+			"as the project's plan schedules them, marked milestone, done and critical - with level, a bar per entry on " +
+			"that level whatever its parent. Needs READ at the workspace.",
 		SideEffects: "None. Reads only.", TokenScope: itemsRead,
 		Input: []usecase.Field{
 			{Name: "portfolio_id", Kind: usecase.KindID, Required: true, Description: "The portfolio."},
 			{Name: "zone", Kind: usecase.KindString, Description: "The IANA time zone the days are local to; UTC without."},
+			{Name: "level", Kind: usecase.KindString, Description: "The key of the level whose entries are the bars; the entries without a parent without."},
 		},
 		Audit: usecase.AuditDeclaration{Action: PortfolioReadAction},
 		Handler: usecase.HandlerFunc(func(ctx context.Context, actor appshared.ActorContext, in usecase.Input) (usecase.Output, error) {
@@ -44,12 +46,12 @@ func (h ReadPortfolioRoadmap) Descriptor() usecase.Descriptor {
 			if err != nil {
 				return nil, err
 			}
-			return h.Steward.roadmap(ctx, actor, id, in.String("zone"))
+			return h.Steward.roadmap(ctx, actor, id, in.String("zone"), in.String("level"))
 		}),
 	}, portfolioTarget)
 }
 
-func (s Steward) roadmap(ctx context.Context, actor appshared.ActorContext, id shared.ID, zone string) (usecase.Output, error) {
+func (s Steward) roadmap(ctx context.Context, actor appshared.ActorContext, id shared.ID, zone, level string) (usecase.Output, error) {
 	p, err := s.readPortfolio(ctx, actor, id, service.PermissionRead, PortfolioReadAction)
 	if err != nil {
 		return nil, err
@@ -113,7 +115,7 @@ func (s Steward) roadmap(ctx context.Context, actor appshared.ActorContext, id s
 			lanes[hub] = l
 			order = append(order, hub)
 		}
-		bars, finish, err := s.bars(ctx, actor, c.ID, zone)
+		bars, finish, err := s.bars(ctx, actor, c.ID, zone, level)
 		if err != nil {
 			return nil, err
 		}
@@ -138,10 +140,11 @@ func (s Steward) roadmap(ctx context.Context, actor appshared.ActorContext, id s
 	}, nil
 }
 
-// bars reads a project's plan as the reader and keeps its top-level entries: the epics of a hub,
-// the tasks of a collection. A project whose plan cannot be read - planning switched off there, or
+// bars reads a project's plan as the reader and keeps its entries on the level asked (S0 choice 6),
+// else its top-level entries: the epics of a hub, the tasks of a collection. An entry outside the
+// plan is never a bar. A project whose plan cannot be read - planning switched off there, or
 // more entries than a plan holds - is a lane row without bars, not a failed roadmap.
-func (s Steward) bars(ctx context.Context, actor appshared.ActorContext, project shared.ID, zone string) ([]usecase.Output, any, error) {
+func (s Steward) bars(ctx context.Context, actor appshared.ActorContext, project shared.ID, zone, level string) ([]usecase.Output, any, error) {
 	bars := []usecase.Output{}
 	if s.Schedules == nil {
 		return bars, nil, nil
@@ -160,7 +163,7 @@ func (s Steward) bars(ctx context.Context, actor appshared.ActorContext, project
 	}
 	entries, _ := plan["entries"].([]usecase.Output)
 	for _, e := range entries {
-		if e["parent_id"] != nil || e["external"] == true {
+		if e["external"] == true || level == "" && e["parent_id"] != nil || level != "" && e["level"] != level {
 			continue
 		}
 		bars = append(bars, usecase.Output{

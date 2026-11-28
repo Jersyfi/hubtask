@@ -311,6 +311,25 @@ func TestAPlanIsScheduledForItsReader(t *testing.T) {
 	}
 }
 
+// A plan's entries answer the level they stand on (application.md §2.6, the roadmap's level): an
+// own level by its key, a system level by its shape's key.
+func TestAPlansEntriesAnswerTheirLevel(t *testing.T) {
+	f := newFixture()
+	f.plans.entries[0].Type, f.plans.entries[0].Level = work.ItemTask, "epic"
+	f.plans.entries[1].Type = work.ItemTask
+	f.plans.entries[2].Type = work.ItemWorkPackage
+	scheduled, err := ReadPlanSchedule{Planner: f.planner}.Execute(context.Background(), actor(), ScheduleQuery{PlanID: hubID})
+	if err != nil {
+		t.Fatal(err)
+	}
+	out := scheduled.Output()
+	for id, want := range map[shared.ID]string{design: "epic", build: "task", launch: "work_package"} {
+		if got := entryOf(t, out, id)["level"]; got != want {
+			t.Errorf("entry %s answers level %v, want %s", id, got, want)
+		}
+	}
+}
+
 type namedCalendars struct {
 	deskrepo.Calendars
 	rows map[string]servicedesk.Calendar

@@ -23710,10 +23710,13 @@ type PlanScheduleEntry struct {
 	Finish openapi_types.Date `json:"finish"`
 
 	// FreeFloatDays How far it may slip before a successor must move.
-	FreeFloatDays int                   `json:"free_float_days"`
-	ItemId        openapi_types.UUID    `json:"item_id"`
-	Milestone     bool                  `json:"milestone"`
-	Mode          PlanScheduleEntryMode `json:"mode"`
+	FreeFloatDays int                `json:"free_float_days"`
+	ItemId        openapi_types.UUID `json:"item_id"`
+
+	// Level The key of the level the entry stands on; null for an entry outside the plan.
+	Level     *string               `json:"level,omitempty"`
+	Milestone bool                  `json:"milestone"`
+	Mode      PlanScheduleEntryMode `json:"mode"`
 
 	// Moved The scheduler proposes these dates instead of the entry's own.
 	Moved bool `json:"moved"`
@@ -32068,6 +32071,9 @@ type UpdatePortfolioParams struct {
 type ReadPortfolioRoadmapParams struct {
 	// Zone An IANA time zone the days are local to; UTC without.
 	Zone *string `form:"zone,omitempty" json:"zone,omitempty"`
+
+	// Level The key of the level whose entries are the bars; the entries without a parent without.
+	Level *string `form:"level,omitempty" json:"level,omitempty"`
 }
 
 // ReportPortfolioStatusJSONBody defines parameters for ReportPortfolioStatus.
@@ -43742,7 +43748,7 @@ type ClientInterface interface {
 
 	// ReadPortfolioRoadmap A portfolio as a roadmap across teams
 	//
-	// A lane per hub, each project the caller may read in it with the dates the portfolio plans it for and its health, and a bar per top-level entry with its start and finish as the project's plan schedules them (GET /plans/{planId}/schedule), marked milestone, done and critical. A hub the caller may not read is a lane without a name. Needs READ at the workspace.
+	// A lane per hub, each project the caller may read in it with the dates the portfolio plans it for and its health, and a bar per top-level entry - or, with `level`, per entry on that level whatever its parent - with its start and finish as the project's plan schedules them (GET /plans/{planId}/schedule), marked milestone, done and critical. A hub the caller may not read is a lane without a name. Needs READ at the workspace.
 	//
 	// Corresponds with GET /portfolios/{portfolioId}/roadmap (the `ReadPortfolioRoadmap` operationId).
 	ReadPortfolioRoadmap(ctx context.Context, portfolioId PortfolioId, params *ReadPortfolioRoadmapParams, reqEditors ...RequestEditorFn) (*http.Response, error)
@@ -66143,7 +66149,7 @@ func (c *Client) CreatePortfolioPublicLink(ctx context.Context, portfolioId Port
 
 // ReadPortfolioRoadmap A portfolio as a roadmap across teams
 //
-// A lane per hub, each project the caller may read in it with the dates the portfolio plans it for and its health, and a bar per top-level entry with its start and finish as the project's plan schedules them (GET /plans/{planId}/schedule), marked milestone, done and critical. A hub the caller may not read is a lane without a name. Needs READ at the workspace.
+// A lane per hub, each project the caller may read in it with the dates the portfolio plans it for and its health, and a bar per top-level entry - or, with `level`, per entry on that level whatever its parent - with its start and finish as the project's plan schedules them (GET /plans/{planId}/schedule), marked milestone, done and critical. A hub the caller may not read is a lane without a name. Needs READ at the workspace.
 //
 // Corresponds with GET /portfolios/{portfolioId}/roadmap (the `ReadPortfolioRoadmap` operationId).
 func (c *Client) ReadPortfolioRoadmap(ctx context.Context, portfolioId PortfolioId, params *ReadPortfolioRoadmapParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -105538,6 +105544,18 @@ func NewReadPortfolioRoadmapRequest(server string, portfolioId PortfolioId, para
 
 		}
 
+		if params.Level != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "level", *params.Level, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
 		if encoded := queryValues.Encode(); encoded != "" {
 			rawQueryFragments = append(rawQueryFragments, encoded)
 		}
@@ -125892,7 +125910,7 @@ type ClientWithResponsesInterface interface {
 
 	// ReadPortfolioRoadmapWithResponse A portfolio as a roadmap across teams
 	//
-	// A lane per hub, each project the caller may read in it with the dates the portfolio plans it for and its health, and a bar per top-level entry with its start and finish as the project's plan schedules them (GET /plans/{planId}/schedule), marked milestone, done and critical. A hub the caller may not read is a lane without a name. Needs READ at the workspace.
+	// A lane per hub, each project the caller may read in it with the dates the portfolio plans it for and its health, and a bar per top-level entry - or, with `level`, per entry on that level whatever its parent - with its start and finish as the project's plan schedules them (GET /plans/{planId}/schedule), marked milestone, done and critical. A hub the caller may not read is a lane without a name. Needs READ at the workspace.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -190236,7 +190254,7 @@ func (c *ClientWithResponses) CreatePortfolioPublicLinkWithResponse(ctx context.
 
 // ReadPortfolioRoadmapWithResponse A portfolio as a roadmap across teams
 //
-// A lane per hub, each project the caller may read in it with the dates the portfolio plans it for and its health, and a bar per top-level entry with its start and finish as the project's plan schedules them (GET /plans/{planId}/schedule), marked milestone, done and critical. A hub the caller may not read is a lane without a name. Needs READ at the workspace.
+// A lane per hub, each project the caller may read in it with the dates the portfolio plans it for and its health, and a bar per top-level entry - or, with `level`, per entry on that level whatever its parent - with its start and finish as the project's plan schedules them (GET /plans/{planId}/schedule), marked milestone, done and critical. A hub the caller may not read is a lane without a name. Needs READ at the workspace.
 //
 // Returns a wrapper object for the known response body format(s).
 //

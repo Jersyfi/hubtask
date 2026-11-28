@@ -1515,6 +1515,7 @@ class PlanScheduleEntry(TypedDict, total=False):
     done: Required[bool]
     due_only: bool
     release_id: str | None
+    level: str | None
 
 class PlanDependency(TypedDict, total=False):
     link_id: Required[str]

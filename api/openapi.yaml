@@ -1432,11 +1432,13 @@ paths:
       summary: A portfolio as a roadmap across teams
       description: >
         A lane per hub, each project the caller may read in it with the dates the portfolio plans it
-        for and its health, and a bar per top-level entry with its start and finish as the project's
-        plan schedules them (GET /plans/{planId}/schedule), marked milestone, done and critical. A
-        hub the caller may not read is a lane without a name. Needs READ at the workspace.
+        for and its health, and a bar per top-level entry - or, with `level`, per entry on that
+        level whatever its parent - with its start and finish as the project's plan schedules them
+        (GET /plans/{planId}/schedule), marked milestone, done and critical. A hub the caller may
+        not read is a lane without a name. Needs READ at the workspace.
       parameters:
         - { name: zone, in: query, schema: { type: string }, description: "An IANA time zone the days are local to; UTC without." }
+        - { name: level, in: query, schema: { type: string }, description: "The key of the level whose entries are the bars; the entries without a parent without." }
       responses:
         "200":
           description: The roadmap
@@ -31998,6 +32000,7 @@ components:
         done: { type: boolean }
         due_only: { type: boolean, description: "The entry has a due date and no start; its start and finish are that day." }
         release_id: { type: [string, "null"], format: uuid, description: "The release the entry ships with; null when none." }
+        level: { type: [string, "null"], description: "The key of the level the entry stands on; null for an entry outside the plan." }
 
     PlanDependency:
       type: object

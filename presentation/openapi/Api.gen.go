@@ -23704,10 +23704,13 @@ type PlanScheduleEntry struct {
 	Finish openapi_types.Date `json:"finish"`
 
 	// FreeFloatDays How far it may slip before a successor must move.
-	FreeFloatDays int                   `json:"free_float_days"`
-	ItemId        openapi_types.UUID    `json:"item_id"`
-	Milestone     bool                  `json:"milestone"`
-	Mode          PlanScheduleEntryMode `json:"mode"`
+	FreeFloatDays int                `json:"free_float_days"`
+	ItemId        openapi_types.UUID `json:"item_id"`
+
+	// Level The key of the level the entry stands on; null for an entry outside the plan.
+	Level     *string               `json:"level,omitempty"`
+	Milestone bool                  `json:"milestone"`
+	Mode      PlanScheduleEntryMode `json:"mode"`
 
 	// Moved The scheduler proposes these dates instead of the entry's own.
 	Moved bool `json:"moved"`
@@ -32062,6 +32065,9 @@ type UpdatePortfolioParams struct {
 type ReadPortfolioRoadmapParams struct {
 	// Zone An IANA time zone the days are local to; UTC without.
 	Zone *string `form:"zone,omitempty" json:"zone,omitempty"`
+
+	// Level The key of the level whose entries are the bars; the entries without a parent without.
+	Level *string `form:"level,omitempty" json:"level,omitempty"`
 }
 
 // ReportPortfolioStatusJSONBody defines parameters for ReportPortfolioStatus.
@@ -60991,6 +60997,19 @@ func (siw *ServerInterfaceWrapper) ReadPortfolioRoadmap(w http.ResponseWriter, r
 			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "zone"})
 		} else {
 			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "zone", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "level" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "level", r.URL.Query(), &params.Level, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "level"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "level", Err: err})
 		}
 		return
 	}

@@ -2582,6 +2582,7 @@ var generatedCommands = []door{
 			{Name: "portfolioId", Kind: "uuid", Help: "A portfolio", Required: true},
 		},
 		Query: []doorParam{
+			{Name: "level", Kind: "string", Help: "The key of the level whose entries are the bars; the entries without a parent without", Required: false},
 			{Name: "zone", Kind: "string", Help: "An IANA time zone the days are local to; UTC without", Required: false},
 		},
 		HasBody: false, BodyRequired: false, IfMatch: false, StepUp: false, List: false, Columns: []string{"name", "status"}},

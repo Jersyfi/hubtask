@@ -13,6 +13,7 @@ import (
 	"github.com/Jersyfi/hubtask/core/application/usecase"
 	domain "github.com/Jersyfi/hubtask/core/domain/model/planning"
 	"github.com/Jersyfi/hubtask/core/domain/model/shared"
+	"github.com/Jersyfi/hubtask/core/domain/model/work"
 	"github.com/Jersyfi/hubtask/core/domain/service"
 	"github.com/Jersyfi/hubtask/core/port/audit"
 )
@@ -75,6 +76,10 @@ func (s Scheduled) Output() usecase.Output {
 		if !entry.ParentID.IsZero() && !s.Loaded.External[p.ID] {
 			parent = entry.ParentID.String()
 		}
+		var level any
+		if entry.Type != "" && !s.Loaded.External[p.ID] {
+			level = work.WorkItem{Type: entry.Type, Level: entry.Level}.EffectiveLevel()
+		}
 		var release any
 		if id, ok := s.Loaded.Releases[p.ID]; ok && !s.Loaded.External[p.ID] {
 			release = id.String()
@@ -86,6 +91,7 @@ func (s Scheduled) Output() usecase.Output {
 			"free_float_days": p.FreeFloat, "critical": p.Critical, "summary": p.Summary,
 			"external": s.Loaded.External[p.ID], "mode": string(mode), "milestone": entry.Milestone,
 			"done": entry.Done, "due_only": entry.StartAt == nil && entry.DueAt != nil, "release_id": release,
+			"level": level,
 		})
 	}
 	conflicts := make([]usecase.Output, 0, len(s.Result.Conflicts))
