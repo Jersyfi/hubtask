@@ -9,7 +9,7 @@ their budgets. For the workers of stages S1 to S4 and the reviewer of every chec
 
 Every decision sits in the application layer: the descriptor's permission, the module and option
 gate of the use-case registry (`core/application/usecase/Registry.go:119-123`;
-`setting/Modules.go:881-904`), and the checks inside the use case. No adapter, repository or client
+`setting/Modules.go:1018-1049`), and the checks inside the use case. No adapter, repository or client
 decides a permission. Token scopes follow the precedent named in the row.
 
 | Operation | Permission and place | Gate | Scope |

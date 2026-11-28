@@ -711,13 +711,13 @@ ModuleStandardSet:
 
 | Operation | Permission | Notes | Codes |
 |---|---|---|---|
-| `listModules` (changed, `openapi.yaml:19820-19926`) | as today | each row gains `options`, `bundle` and, at the workspace, `hubs_using` (`CountHubsUsingModules`, [`data.md`](./data.md) §8.2) | as today |
+| `listModules` (changed, `openapi.yaml:20186-20211`) | as today | each row gains `options`, `bundle` and, at the workspace, `hubs_using` (`CountHubsUsingModules`, [`data.md`](./data.md) §8.2) | as today |
 | `listContainerModules` (changed) | READ at the hub | answers `options_on` for the hub, or for a collection with `collection_id` | as today |
 | `listModuleOptions` | STRUCTURE or READ_CONFIGURATION at the place (as `ListModules`, `setting/Modules.go:188`) | `collection_id` resolves its hub | `module.unknown` (kept), `module.option_unknown` (new, 404) |
 | `setModuleOption` | STRUCTURE at the workspace, hub or collection; the installation and a plan are written through `PUT /admin/settings` and the plan settings with `admin:instance` | idempotent PUT; `hub_ids` as `ModuleSwitch`; a write at the workspace that changes ON ↔ AVAILABLE pins the old effective value on every hub using the product that stores nothing (§7.4) | `module.option_unknown`; `module.option_value_invalid` (new: AVAILABLE at a hub or collection, or a FLAG option given other than ON/OFF/INHERIT); `module.option_hub_only` (new: `collection_id` for an option not marked collection); `module.option_not_in_hub` (new); `module.off` (kept: the product is off there); `setting.not_allowed` (kept: ON at a hub where a level above holds OFF); `setting.locked` (kept, `origin`); `module.needed` (kept, 409: an option another option in use needs, *Estimates* while *Sprints* is on); `module.hubs_with_on_only`, `module.hubs_too_many` (kept); `levels.release_incomplete` (a FLAG option written at a level it gains, before the floor) |
 | `setModuleStandardSet` | STRUCTURE at the workspace | one Save writes every option of the product ON or AVAILABLE; options not allowed (OFF) are refused; pins as above | `module.option_unknown`, `module.option_value_invalid`, `setting.locked`, `version_conflict` (the module area's `version`) |
 | `previewModuleOptionReach` | as `listModuleOptions` | what *Hide <option>* hides: counts per object kind, the hubs and collections reached | `module.option_unknown` |
-| `setModule` (changed) | as today | `INSIGHT` added; Posts no longer needs Knowledge (`Module.go:105-106` loses the case); switching a product on at a hub pins every option's effective value there and adds what it needs (`Needs`) | as today |
+| `setModule` (changed) | as today | `INSIGHT` added; Posts no longer needs Knowledge (`Module.go:106-107` loses the case); switching a product on at a hub pins every option's effective value there and adds what it needs (`Needs`) | as today |
 
 **The catalogue.** Each option has the key `module.<module>.<option>` (module key in lower case,
 `service_desk`, `whiteboard`), kind `CHOICE` with `options: [ON, AVAILABLE, OFF]` (loosest to
@@ -732,7 +732,7 @@ options keep kind `FLAG` and gain levels: `knowledge.public_links` the hub;
 
 ### 7.3 The gate
 
-`Descriptor.Option` beside `Descriptor.Module`. The middleware (`setting/Modules.go:881-904`)
+`Descriptor.Option` beside `Descriptor.Module`. The middleware (`setting/Modules.go:1018-1049`)
 refuses `403 module.option_off {module, option}` where the option is not in use at the place, and
 `403 module.off {module}` as today. The place resolves to the **collection** for options marked
 *collection* — `sprint_id` through the sprint's collection, `approval_id` through its entry's
@@ -816,14 +816,14 @@ and of `createPage`, `jumble.entry_already_settled`, `jumble.entry_not_found`,
 
 ## 10. A bundle on an existing hub
 
-`ConfigTemplatePlanRequest` (`openapi.yaml:19663-19690`) gains `add_only: boolean` (default
+`ConfigTemplatePlanRequest` (`openapi.yaml:35762`) gains `add_only: boolean` (default
 false): a change that would overwrite a value the hub has is dropped from the plan with
 `state: KEPT` (a new value of a response enum) and nothing is removed. `ConfigTemplatePlan` gains
 `relevel: [{from, to, entries}]` (the preview "Existing tasks become: Story"; each re-levelled
 entry checks `links.part_of_level` both ways) and `adds: [{section, key}]`.
 
 **A template version that waits for the release gate** (decided; [`data.md`](./data.md) §7).
-`ConfigTemplate` (`openapi.yaml:35099`) gains two optional read-only members: `requires_floor`
+`ConfigTemplate` (`openapi.yaml:35682`) gains two optional read-only members: `requires_floor`
 (integer, the migration the version needs, 451 for the reworked templates) and `update_waiting`
 (boolean: a newer version of this template ships with this release and waits for the next update).
 `listConfigTemplates` answers per key the newest version the floor reaches, so before the gate

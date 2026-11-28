@@ -1008,6 +1008,28 @@ Premises of the concept or specification the code proved false, and how the buil
     `limits.max_relevel_sync`: it now answers `202` with the `JobRef` there, as a structure write
     does (§4); §6.2 says so (choice 151 rewritten).
 
+**Stage S3** (read at `75ca0fed0`):
+
+55. *Line references* in the specification: the gate's `Wrap` is `setting/Modules.go:1018-1049`
+    (`placeOf` 859-903), wired at `cmd/server/main.go:2580`; Posts' need is `Module.go:106-107`;
+    the goals descriptor `goal/Steward.go:335-337`; `config_hub_template_use` is
+    `schema.sql:7647-7657`; `ConfigTemplatePlanRequest` and `ConfigTemplate` are
+    `openapi.yaml:35762` and `35682`; `listModules` is under `/tenant/modules` at 20186. Corrected
+    in `application.md`, `contract.md` and `security-performance.md`.
+56. *The object map* (application §3.2) already holds `sprint_id` (the sprint's collection),
+    `approval_id` (its entry's collection), `release_id` and `dashboard_id` (the hub; a dashboard
+    without one is the workspace's) since S1 (`cmd/server/main.go` `moduleObjects`); `item_id` and
+    `entry_id` resolve as place fields to the collection. `timesheet_id` and `view_id` are not
+    mapped: P4 adds them.
+57. *"The alert use case"* (application §6): there is none. `Connectors.DeliverAlerts`
+    (`cmdb/Alerts.go:77`) is a service method the intake calls directly, so the gate meets an alert
+    only at the `CreateEntry` it invokes. The fix asks the option at the connector's hub inside
+    `DeliverAlerts`; application §6 says so.
+58. *Whiteboard sessions* (application §3.7): `realtime/Documents.go` names no module, and an update
+    is opaque bytes (`domain.CheckUpdate`, `core/domain/model/realtime/Document.go:85`, checks only
+    emptiness and size), so the server cannot tell an update of `facilitation` or `votes` from the
+    rest. §3.7's second branch holds: `known-traps.md` records it (P6, P11).
+
 **Stage S0:**
 
 1. *The state of the five new use cases* is `specified`, not "drafted": `docs/usecases/README.md`

@@ -212,10 +212,10 @@ key `UNAVAILABLE`, no id and no head, last before *Without <level>* (decided).
 | Use case | Gate | Permission | Change | Audit |
 |---|---|---|---|---|
 | `PlanConfigTemplate` (changed) | — | as today | `add_only`; `relevel`; `adds` | as today |
-| `ApplyConfig` (changed) | — | STRUCTURE at the hub | each part invokes its own use case (`SetModule`, `SetModuleOption`, `CreateLevel`, the structure write); a locked part refuses with its own code; records `config_hub_template_use` (`schema.sql:7561-7571`) | `config.applied` |
+| `ApplyConfig` (changed) | — | STRUCTURE at the hub | each part invokes its own use case (`SetModule`, `SetModuleOption`, `CreateLevel`, the structure write); a locked part refuses with its own code; records `config_hub_template_use` (`schema.sql:7647-7657`) | `config.applied` |
 
 There is no act that takes a bundle off (concept §7.8). `ModuleState.bundle` reads the template that
-switched a product on from `config_hub_template_use` (`schema.sql:7561-7571`); a hub's
+switched a product on from `config_hub_template_use` (`schema.sql:7647-7657`); a hub's
 *Settings → Products* reads its *Started from* line from the same applied-template record, and the
 changes since from the three-way comparison of `configuration.md` §8. A bundle's `relevel`
 checks the rank both ways (§2.4).
@@ -300,7 +300,7 @@ write that changes `ON` ↔ `AVAILABLE` pins the old effective value on every hu
 product and stores nothing for the option (`PinHubSettingFlags`, `SettingValue.sql:37-56`). So a
 standard-set change reaches new hubs only (UC-WRK-50 check 10).
 
-**The gate** is `ModuleGate.Wrap` around every descriptor (`cmd/server/main.go:2521`), the one
+**The gate** is `ModuleGate.Wrap` around every descriptor (`cmd/server/main.go:2580`), the one
 entry `Registry.Invoke` for REST, MCP, CalDAV writes, the sync push, automation actions and the
 configuration document. It changes so:
 
@@ -351,7 +351,7 @@ pages and still none of a hub the reader cannot read (concept §14 item 7).
 | What | Today | After | Files |
 |---|---|---|---|
 | Approvals | `Module: SERVICE_DESK` (`servicedesk/Desk.go:146-148`; `Approvals.go:29-34`) | `Module: WORKFLOWS`, `Option: workflows.approvals`; audit actions `approval.*` unchanged | the six descriptors move to `core/application/service/workflow/Approvals.go`; `TakeStep.go:124-133` refuses `module.option_off` before `Approvals.Open` where the step carries an approval and the option is out of use at the entry's collection — never taken without approval (fail closed, decided); the workflow designer's write of `step.Approval` (`workflow/Workflows.go:535-536`) is refused the same way |
-| Dashboards | `Module: GOALS` (`goal/Steward.go:332-334`) | `Module: INSIGHT`; actions `dashboard.*` unchanged | `goal/Dashboards.go`, `Digests.go`, `DashboardFilter.go` take `descriptorInsight`; `dashboard_id` joins the object map. A widget whose source is goals (`domain.WidgetGoals`, `Digests.go:408`) reads Goals' data and answers `module.off {GOALS}` for that widget alone where Goals is off |
+| Dashboards | `Module: GOALS` (`goal/Steward.go:335-337`) | `Module: INSIGHT`; actions `dashboard.*` unchanged | `goal/Dashboards.go`, `Digests.go`, `DashboardFilter.go` take `descriptorInsight`; `dashboard_id` joins the object map. A widget whose source is goals (`domain.WidgetGoals`, `Digests.go:408`) reads Goals' data and answers `module.off {GOALS}` for that widget alone where Goals is off |
 | Posts | `Module: POSTS`, `Needs Knowledge` (`Module.go:106-107`) | `Needs` none; a post's page is written through the base note operations | a post counts toward the hub's 5 000 pages (`pages.space_full`), unchanged |
 
 ### 3.5 Working hours in the base
@@ -439,7 +439,7 @@ Each is fixed where found, test first, in its own commit, and named under *Premi
 | Finding | Where | Fix | Test |
 |---|---|---|---|
 | The realtime path checks no module | `presentation/realtime/*.go`; `core/application/service/realtime/Documents.go` (no module reference) | opening a live document of a whiteboard refuses `module.off {WHITEBOARD}` where Whiteboards is off at the board's hub; a note's document is base | a realtime test per kind with the module off |
-| Monitoring alerts reach Assets without a module check | `presentation/intake/AlertIntake.go`; `core/application/service/cmdb/Alerts.go:77`; `Connectors.go` | the alert use case carries `Module: ASSETS`, `Option: assets.discovery`, resolved through the connector's hub | an alert into a hub with Assets off, and with Discovery out of use, is refused and nothing is written |
+| Monitoring alerts reach Assets without a module check | `presentation/intake/AlertIntake.go`; `core/application/service/cmdb/Alerts.go:77`; `Connectors.go` | `Connectors.DeliverAlerts` (`Alerts.go:77`) is a service method, not a descriptor, so the gate never meets it; it asks whether Assets and `assets.discovery` are in use at the connector's hub (`Connector.HubID`) before it writes anything | an alert into a hub with Assets off, and with Discovery out of use, is refused and nothing is written |
 | Sprint, release and dashboard operations are judged at the workspace | `setting/Modules.go:801-858` | the object map of §3.2 | a hub with Planning off refuses `ReadSprint` by `sprint_id`; the same for a release and a dashboard |
 | The page finder requires Knowledge, which notes no longer need | `knowledge/Find.go:505-511` | drop the Knowledge requirement; the reader check per hub stays (`Find.go:512-519`) | with Knowledge off, a readable hub's page is found and a page of a hub the reader cannot read is not |
 | `classic_project` lacks the shared record type `raid_item` | `configuration.md:331`; `config/shipped/classic_project.json` | the template carries it, as `client_project` and `hybrid_project` do | the template lint (stage S11) |
