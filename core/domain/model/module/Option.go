@@ -169,11 +169,11 @@ var ApproveEveryAct = OptionRef{Module: Agents, Option: "approve_every_act"}
 
 // options is the catalogue of options, per module in Keys' order.
 var options = []Option{
-	{Module: Workflows, Key: TypesForms.Option, Standard: true},
-	{Module: Workflows, Key: Approvals.Option},
+	{Module: Workflows, Key: TypesForms.Option, Standard: true, Collection: true},
+	{Module: Workflows, Key: Approvals.Option, Collection: true},
 	{Module: Workflows, Key: OwnLevels.Option},
-	{Module: Planning, Key: Estimates.Option},
-	{Module: Planning, Key: Sprints.Option, Needs: []OptionRef{Estimates}},
+	{Module: Planning, Key: Estimates.Option, Collection: true},
+	{Module: Planning, Key: Sprints.Option, Collection: true, Needs: []OptionRef{Estimates}},
 	{Module: Planning, Key: Releases.Option},
 	{Module: Planning, Key: Baselines.Option},
 	{Module: Knowledge, Key: PageComments.Option, Standard: true},

@@ -18,11 +18,10 @@ type catalogueRow struct {
 	module   module.Key
 	key      string
 	standard bool
-	// collection is the row's mark; markLater is a mark the catalogue gains with the hub's
-	// document's collection section (choice 195).
-	collection, markLater bool
-	needs                 []module.OptionRef
-	flag                  setting.Key
+	// collection is the row's mark.
+	collection bool
+	needs      []module.OptionRef
+	flag       setting.Key
 	// hubAlone marks a flag each hub decides alone, as before it became an option (choice 248).
 	hubAlone bool
 	// joins is the package the row joins the catalogue with; empty for a row in it now.
@@ -31,11 +30,11 @@ type catalogueRow struct {
 
 // catalogueRows is application §3.1, row by row, in its order.
 var catalogueRows = []catalogueRow{
-	{module: module.Workflows, key: "types_forms", standard: true, collection: true, markLater: true},
-	{module: module.Workflows, key: "approvals", collection: true, markLater: true},
+	{module: module.Workflows, key: "types_forms", standard: true, collection: true},
+	{module: module.Workflows, key: "approvals", collection: true},
 	{module: module.Workflows, key: "own_levels"},
-	{module: module.Planning, key: "estimates", collection: true, markLater: true},
-	{module: module.Planning, key: "sprints", collection: true, markLater: true, needs: []module.OptionRef{module.Estimates}},
+	{module: module.Planning, key: "estimates", collection: true},
+	{module: module.Planning, key: "sprints", collection: true, needs: []module.OptionRef{module.Estimates}},
 	{module: module.Planning, key: "releases"},
 	{module: module.Planning, key: "baselines"},
 	{module: module.Knowledge, key: "comments", standard: true},
@@ -64,7 +63,7 @@ var catalogueRows = []catalogueRow{
 
 func (r catalogueRow) option() module.Option {
 	return module.Option{
-		Module: r.module, Key: r.key, Standard: r.standard, Collection: r.collection && !r.markLater,
+		Module: r.module, Key: r.key, Standard: r.standard, Collection: r.collection,
 		Needs: r.needs, FlagKey: r.flag, HubAlone: r.hubAlone,
 	}
 }

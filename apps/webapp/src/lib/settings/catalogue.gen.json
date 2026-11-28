@@ -1846,7 +1846,8 @@
         "INSTANCE",
         "PLAN",
         "WORKSPACE",
-        "HUB"
+        "HUB",
+        "COLLECTION"
       ],
       "lockable": true,
       "may": "TIGHTEN",
@@ -1871,6 +1872,10 @@
         },
         {
           "level": "HUB",
+          "permission": "STRUCTURE"
+        },
+        {
+          "level": "COLLECTION",
           "permission": "STRUCTURE"
         }
       ]
@@ -1882,7 +1887,8 @@
         "INSTANCE",
         "PLAN",
         "WORKSPACE",
-        "HUB"
+        "HUB",
+        "COLLECTION"
       ],
       "lockable": true,
       "may": "TIGHTEN",
@@ -1907,6 +1913,10 @@
         },
         {
           "level": "HUB",
+          "permission": "STRUCTURE"
+        },
+        {
+          "level": "COLLECTION",
           "permission": "STRUCTURE"
         }
       ]
@@ -1954,7 +1964,8 @@
         "INSTANCE",
         "PLAN",
         "WORKSPACE",
-        "HUB"
+        "HUB",
+        "COLLECTION"
       ],
       "lockable": true,
       "may": "TIGHTEN",
@@ -1979,6 +1990,10 @@
         },
         {
           "level": "HUB",
+          "permission": "STRUCTURE"
+        },
+        {
+          "level": "COLLECTION",
           "permission": "STRUCTURE"
         }
       ]
@@ -1990,7 +2005,8 @@
         "INSTANCE",
         "PLAN",
         "WORKSPACE",
-        "HUB"
+        "HUB",
+        "COLLECTION"
       ],
       "lockable": true,
       "may": "TIGHTEN",
@@ -2015,6 +2031,10 @@
         },
         {
           "level": "HUB",
+          "permission": "STRUCTURE"
+        },
+        {
+          "level": "COLLECTION",
           "permission": "STRUCTURE"
         }
       ]

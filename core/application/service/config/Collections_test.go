@@ -28,7 +28,9 @@ type placesCatalogue struct {
 	tolerance map[string]map[string]any
 	// prefixes are the collections' key prefixes, as GetContainer answers them.
 	prefixes map[string]string
-	written  map[string][]usecase.Input
+	// options are ListModuleOptions' rows by collection and product.
+	options map[string]map[string][]any
+	written map[string][]usecase.Input
 }
 
 func (c placesCatalogue) Invoke(ctx context.Context, name string, actor appshared.ActorContext, in usecase.Input) (usecase.Output, error) {
@@ -56,7 +58,9 @@ func (c placesCatalogue) Invoke(ctx context.Context, name string, actor appshare
 			return usecase.Output(row), nil
 		}
 		return usecase.Output{"source": "WORKSPACE", "time_tolerance_days": nil, "locked_by": nil}, nil
-	case "SetPlanTolerance", "SetContainerStructure", "RenameContainer":
+	case "ListModuleOptions":
+		return usecase.Output{"data": c.options[in.String("collection_id")][in.String("module")]}, nil
+	case "SetPlanTolerance", "SetContainerStructure", "RenameContainer", "SetModuleOption":
 		c.written[name] = append(c.written[name], maps.Clone(in))
 		return usecase.Output{}, nil
 	}

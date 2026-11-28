@@ -74,6 +74,9 @@ func (d Desk) sectionsSchema(list []section) map[string]any {
 			names = map[string]any{"enum": []string{toleranceKey}}
 		case s.name == sectionPages:
 			names = map[string]any{"enum": []string{draftsKey}}
+		case s.name == sectionCollectionOptions:
+			// A collection's handle, its product and the option's own key.
+			names = map[string]any{"pattern": "^[a-z][a-z0-9]{1,19}\\.[a-z][a-z0-9_]{0,62}\\.[a-z][a-z0-9_]{0,62}$"}
 		case s.collection:
 			// A collection's handle, a dot and the block's own key.
 			names = map[string]any{"pattern": collectionKeyPattern}

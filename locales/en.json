@@ -15097,6 +15097,7 @@
   "app.consent.scope.config_apply_time_work_types": "Apply the configuration's kinds of work without their own permission scope",
   "app.consent.scope.config_apply_scheme": "Apply the configuration's workflow schemes without their own permission scope",
   "app.consent.scope.config_apply_tolerance": "Apply the configuration's time tolerance without its own permission scope",
+  "app.consent.scope.config_apply_collection_options": "Apply what the configuration's collections leave out of a product without its own permission scope",
   "app.consent.scope.config_apply_collection_structure": "Apply the configuration's collection structure without its own permission scope",
   "app.consent.scope.config_apply_collection_tolerance": "Apply the configuration's collection time tolerances without their own permission scope",
   "app.consent.scope.config_apply_collection_views": "Apply the configuration's collection views without their own permission scope",

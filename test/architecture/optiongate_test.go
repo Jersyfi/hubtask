@@ -41,9 +41,21 @@ func TestEveryGatedOperationIsLocatedOrJudgedAtTheWorkspace(t *testing.T) {
 	}
 }
 
+// aboveTheCollections are the operations carrying an option a collection may leave out that act
+// above the collections - a workspace's or a hub's types, a person's approvals and delegations
+// across hubs, the sprints running anywhere, a plan's estimates over its collections. The gate
+// judges them at their hub or the workspace (choice 196's proposal, for the owner).
+var aboveTheCollections = map[string]bool{
+	"ListEntryTypes": true, "CreateEntryType": true, "ChangeEntryType": true, "DeleteEntryType": true,
+	"CopyEntryTypeHere": true, "SetEntryTypeForm": true, "ListMyApprovals": true,
+	"SetApprovalDelegation": true, "ReadApprovalDelegation": true, "EndApprovalDelegation": true,
+	"ListMyRunningSprints": true, "ReadEstimatesVsActuals": true,
+}
+
 // An option a collection may leave out is judged at a collection, so whatever carries it names one -
-// never a hub alone.
+// never a hub alone - unless it is named above as an act above the collections.
 func TestEveryOptionOfACollectionIsLocatedAtACollection(t *testing.T) {
+	above := map[string]bool{}
 	for _, descriptor := range usecases.Descriptors() {
 		_, collection := settingservice.GateFields(descriptor.Module)
 		refs := []modulemodel.OptionRef{descriptor.Option}
@@ -52,9 +64,23 @@ func TestEveryOptionOfACollectionIsLocatedAtACollection(t *testing.T) {
 		}
 		for _, ref := range refs {
 			option, known := modulemodel.LookupOption(ref)
-			if known && option.Collection && !declares(descriptor, collection) {
-				t.Errorf("%s carries %s, which a collection may leave out, and names no collection", descriptor.Name, ref)
+			if !known || !option.Collection {
+				continue
 			}
+			located := declares(descriptor, collection)
+			switch {
+			case !located && !aboveTheCollections[descriptor.Name]:
+				t.Errorf("%s carries %s, which a collection may leave out, and names no collection", descriptor.Name, ref)
+			case located && aboveTheCollections[descriptor.Name]:
+				t.Errorf("%s names a collection and is listed as an act above the collections", descriptor.Name)
+			case !located:
+				above[descriptor.Name] = true
+			}
+		}
+	}
+	for name := range aboveTheCollections {
+		if !above[name] {
+			t.Errorf("%s is listed as an act above the collections and carries no such option", name)
 		}
 	}
 }

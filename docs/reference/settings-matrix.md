@@ -223,10 +223,12 @@ one workspace, by person and place.
 | `module.workflows.types_forms` | PLAN | `admin:instance` | the installation's operators |
 | `module.workflows.types_forms` | WORKSPACE | `STRUCTURE` | OWNER, ADMIN |
 | `module.workflows.types_forms` | HUB | `STRUCTURE` | OWNER, ADMIN |
+| `module.workflows.types_forms` | COLLECTION | `STRUCTURE` | OWNER, ADMIN |
 | `module.workflows.approvals` | INSTANCE | `admin:instance` | the installation's operators |
 | `module.workflows.approvals` | PLAN | `admin:instance` | the installation's operators |
 | `module.workflows.approvals` | WORKSPACE | `STRUCTURE` | OWNER, ADMIN |
 | `module.workflows.approvals` | HUB | `STRUCTURE` | OWNER, ADMIN |
+| `module.workflows.approvals` | COLLECTION | `STRUCTURE` | OWNER, ADMIN |
 | `module.workflows.own_levels` | INSTANCE | `admin:instance` | the installation's operators |
 | `module.workflows.own_levels` | PLAN | `admin:instance` | the installation's operators |
 | `module.workflows.own_levels` | WORKSPACE | `STRUCTURE` | OWNER, ADMIN |
@@ -235,10 +237,12 @@ one workspace, by person and place.
 | `module.planning.estimates` | PLAN | `admin:instance` | the installation's operators |
 | `module.planning.estimates` | WORKSPACE | `STRUCTURE` | OWNER, ADMIN |
 | `module.planning.estimates` | HUB | `STRUCTURE` | OWNER, ADMIN |
+| `module.planning.estimates` | COLLECTION | `STRUCTURE` | OWNER, ADMIN |
 | `module.planning.sprints` | INSTANCE | `admin:instance` | the installation's operators |
 | `module.planning.sprints` | PLAN | `admin:instance` | the installation's operators |
 | `module.planning.sprints` | WORKSPACE | `STRUCTURE` | OWNER, ADMIN |
 | `module.planning.sprints` | HUB | `STRUCTURE` | OWNER, ADMIN |
+| `module.planning.sprints` | COLLECTION | `STRUCTURE` | OWNER, ADMIN |
 | `module.planning.releases` | INSTANCE | `admin:instance` | the installation's operators |
 | `module.planning.releases` | PLAN | `admin:instance` | the installation's operators |
 | `module.planning.releases` | WORKSPACE | `STRUCTURE` | OWNER, ADMIN |

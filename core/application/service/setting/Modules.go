@@ -1106,6 +1106,15 @@ func GateFields(of module.Key) (place, collection []string) {
 	return place, collection
 }
 
+// declaresCollection reports whether the operation declares an input that always locates a
+// collection.
+func declaresCollection(descriptor usecase.Descriptor) bool {
+	_, collection := GateFields(descriptor.Module)
+	return slices.ContainsFunc(descriptor.Input, func(field usecase.Field) bool {
+		return slices.Contains(collection, field.Name)
+	})
+}
+
 // placeOf answers the place an operation's input locates, and false where it names one the gate
 // cannot find.
 func (g ModuleGate) placeOf(ctx context.Context, descriptor usecase.Descriptor, in usecase.Input) (GatePlace, bool) {
@@ -1188,8 +1197,9 @@ func (m Modules) at(
 }
 
 // optionAt refuses an option out of use at a place; found false is a place nobody could find. A
-// reference naming a product alone is refused where the product is off, as a module is.
-func optionAt(ref module.OptionRef, on module.Set, layers []domain.Layer, where GatePlace, found bool) error {
+// reference naming a product alone is refused where the product is off, as a module is. closed
+// says the operation declares an input that locates a collection.
+func optionAt(ref module.OptionRef, on module.Set, layers []domain.Layer, where GatePlace, found, closed bool) error {
 	if ref.Option == "" && ref.Module != "" {
 		return on.Require(ref.Module)
 	}
@@ -1197,13 +1207,15 @@ func optionAt(ref module.OptionRef, on module.Set, layers []domain.Layer, where 
 	if !known {
 		return module.OptionRefusal(ref, module.OptionOffCode)
 	}
-	return optionIn(option, on, layers, where, found)
+	return optionIn(option, on, layers, where, found, closed)
 }
 
-// optionIn is optionAt for an option already looked up; an option a collection may leave out is
-// judged only where the input names its collection.
-func optionIn(option module.Option, on module.Set, layers []domain.Layer, where GatePlace, found bool) error {
-	if !found || (option.Collection && where.Collection.IsZero()) {
+// optionIn is optionAt for an option already looked up. An option a collection may leave out is
+// judged at the collection the input names; where the operation declares such an input and the
+// call names none it is refused, never answered by the hub. An operation that declares none acts
+// above the collections and is judged at its hub or the workspace (choice 196's proposal).
+func optionIn(option module.Option, on module.Set, layers []domain.Layer, where GatePlace, found, closed bool) error {
+	if !found || (option.Collection && closed && where.Collection.IsZero()) {
 		return module.OptionRefusal(option.Ref(), module.OptionOffCode)
 	}
 	if err := module.ResolveOption(option, on.Has(option.Module), layers...).Require(); err != nil {
@@ -1233,7 +1245,7 @@ func (m Modules) RequireOption(ctx context.Context, actor appshared.ActorContext
 		if err != nil {
 			return err
 		}
-		return optionAt(ref, on, layers, where, true)
+		return optionAt(ref, on, layers, where, true, false)
 	})
 }
 
@@ -1265,7 +1277,7 @@ func (g ModuleGate) OptionAtPlace(
 			// merely what is allowed, which the gate asks of an operation there.
 			layers = append(layers, domain.Layer{Level: domain.LevelHub})
 		}
-		refusal := optionAt(ref, on, layers, where, true)
+		refusal := optionAt(ref, on, layers, where, true, declaresCollection(descriptor))
 		if errors.Is(refusal, shared.ErrForbidden) {
 			return nil
 		}
@@ -1314,12 +1326,12 @@ func (g ModuleGate) judge(
 		}
 	}
 	if !descriptor.Option.IsZero() {
-		if err := optionAt(descriptor.Option, on, layers, where, found); err != nil {
+		if err := optionAt(descriptor.Option, on, layers, where, found, declaresCollection(descriptor)); err != nil {
 			return err
 		}
 	}
 	for _, field := range fields {
-		if err := optionAt(field.Option, on, layers, where, found); err != nil {
+		if err := optionAt(field.Option, on, layers, where, found, declaresCollection(descriptor)); err != nil {
 			var refusal *shared.Error
 			if errors.As(err, &refusal) {
 				return refusal.WithFields(shared.FieldError{Path: "/" + field.Name, Code: refusal.DetailCode})

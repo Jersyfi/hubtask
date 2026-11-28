@@ -79,7 +79,9 @@ type section struct {
 	// rowsFor picks the collection's rows.
 	collection bool
 	listFor    func(collection string) usecase.Input
-	rowsFor    func(answer map[string]any, collection string) []any
+	// listsFor reads a collection with several listings, whose `data` rows rowsFor picks together.
+	listsFor func(collection string) []usecase.Input
+	rowsFor  func(answer map[string]any, collection string) []any
 	// releases marks a change that gives up what another block of the section may claim in the
 	// same apply - an organisation's mail domain another one claims: it runs first in its section,
 	// a removal too.

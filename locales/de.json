@@ -15097,6 +15097,7 @@
   "app.consent.scope.config_apply_time_work_types": "Tätigkeiten der Konfiguration anwenden, ohne deren eigenen Bereich",
   "app.consent.scope.config_apply_scheme": "Workflow-Schemata der Konfiguration anwenden, ohne deren eigenen Bereich",
   "app.consent.scope.config_apply_tolerance": "Zeittoleranz der Konfiguration anwenden, ohne deren eigenen Bereich",
+  "app.consent.scope.config_apply_collection_options": "Anwenden, was die Sammlungen der Konfiguration von einem Produkt auslassen, ohne dessen eigenen Bereich",
   "app.consent.scope.config_apply_collection_structure": "Struktur der Sammlungen der Konfiguration anwenden, ohne deren eigenen Bereich",
   "app.consent.scope.config_apply_collection_tolerance": "Zeittoleranzen der Sammlungen der Konfiguration anwenden, ohne deren eigenen Bereich",
   "app.consent.scope.config_apply_collection_views": "Ansichten der Sammlungen der Konfiguration anwenden, ohne deren eigenen Bereich",
