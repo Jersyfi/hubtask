@@ -17,6 +17,7 @@ import (
 	"github.com/Jersyfi/hubtask/core/application/usecase"
 	domain "github.com/Jersyfi/hubtask/core/domain/model/goal"
 	"github.com/Jersyfi/hubtask/core/domain/model/identity"
+	"github.com/Jersyfi/hubtask/core/domain/model/module"
 	"github.com/Jersyfi/hubtask/core/domain/model/notification"
 	"github.com/Jersyfi/hubtask/core/domain/model/shared"
 	"github.com/Jersyfi/hubtask/core/domain/service"
@@ -343,6 +344,9 @@ func (r DashboardDigests) compose(ctx context.Context, actor appshared.ActorCont
 	if err != nil {
 		return mail.Message{}, false, err
 	}
+	if inUse, err := r.insightAt(ctx, actor.TenantID, dashboard.HubID); err != nil || !inUse {
+		return mail.Message{}, false, err
+	}
 	figures, err := r.Steward.figures(ctx, actor, dashboard)
 	if err != nil {
 		return mail.Message{}, false, err
@@ -379,6 +383,21 @@ func (r DashboardDigests) compose(ctx context.Context, actor appshared.ActorCont
 		message.Attachments = digestTables(dashboard, figures)
 	}
 	return message, true, nil
+}
+
+// insightAt asks Insight at the dashboard's place as the system, as a page's review asks Drafts
+// and verification: off there, the dashboard is not read, so nothing is mailed and the schedule
+// runs on. A refusal is no failure; without the port Insight is off.
+func (r DashboardDigests) insightAt(ctx context.Context, tenant, hub shared.ID) (bool, error) {
+	if r.Steward.Products == nil {
+		return false, nil
+	}
+	system := appshared.ActorContext{Kind: appshared.ActorSystem, TenantID: tenant}
+	err := r.Steward.Products.RequireOption(ctx, system, hub, "", module.OptionRef{Module: module.Insight})
+	if errors.Is(err, shared.ErrForbidden) {
+		return false, nil
+	}
+	return err == nil, err
 }
 
 // digestTables is one CSV file per TABLE widget in reading order, of the rows the subscriber was
