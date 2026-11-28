@@ -108,7 +108,7 @@ func workItemResponse(out usecase.Output) openapi.WorkItem {
 		item.Matched = &matched
 	}
 	if figures, held := out["rollup"].(map[string]any); held {
-		item.Rollup = &figures
+		item.Rollup = rollupResponse(figures)
 		truncated, _ := out["rollup_truncated"].(bool)
 		item.RollupTruncated = &truncated
 	}
@@ -294,4 +294,22 @@ func entryParentRefResponse(ref usecase.Output) *openapi.EntryParentRef {
 		out.Progress = &openapi.EntryProgress{Done: done, Total: total}
 	}
 	return out
+}
+
+// rollupResponse renders a row's figures: a decimal as the use case spelled it, a moment as JSON
+// spells a time, nothing as null.
+func rollupResponse(figures map[string]any) *map[string]*string {
+	rendered := make(map[string]*string, len(figures))
+	for name, value := range figures {
+		switch figure := value.(type) {
+		case string:
+			rendered[name] = &figure
+		case time.Time:
+			at := figure.Format(time.RFC3339Nano)
+			rendered[name] = &at
+		default:
+			rendered[name] = nil
+		}
+	}
+	return &rendered
 }

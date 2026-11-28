@@ -1005,11 +1005,8 @@ Premises of the concept or specification the code proved false, and how the buil
      (`QueryItems.rollupAsked` in `search`): every kind `KindsByKey` answers for the key in the
      scope is NUMBER, MONEY or DURATION; a key nothing defines is refused alike. Unwired
      (`PartsReading.AddsUp` false), `query.key_not_here` with `field: rollup`. Each row of a query
-     that asks answers `rollup` (`FUNCTION:field` to a number, a moment or null) and
-     `rollup_truncated`; a number is a JSON number (the numeric sum cast to `float8` at the end),
-     not the decimal string `aggregateItems` answers. `WorkItem.rollup`'s `additionalProperties`
-     is an untyped schema with a description, since oapi-codegen refuses the type list contract §5
-     wrote (contract §5 corrected). Only `queryItems` takes it, as contract §5 puts it on
+     that asks answers `rollup` (`FUNCTION:field` to a decimal string, a moment or null, choice
+     143) and `rollup_truncated`. Only `queryItems` takes it, as contract §5 puts it on
      `ItemQuery`; an export ignores it.
 138. *Which descendants count*: concept §4.4 (`README.md`) says the sums count "by the same
      reader's rule as progress", contract §5 says nothing of archived entries, so neither archived
@@ -1034,7 +1031,7 @@ Premises of the concept or specification the code proved false, and how the buil
      LIMIT 10001`, numbered by `row_number()` after the limit so the window never runs over more
      than 10 001 rows; `max(n)` is how many lie below (not `count(*)`: two definitions under one key
      may join an entry twice), more than 10 000 is `Truncated`; the sums and bounds `FILTER (WHERE
-     n <= 10000)`; `count(v.num)` as `valued`, the sums `coalesce(…, 0)::float8` in the SELECT list
+     n <= 10000)`; `count(v.num)` as `valued`, the sums `coalesce(…, 0)::numeric` (choice 143) in the SELECT list
      with `valued = 0` read as none, since sqlc reads a cast as never null (no COALESCE in a WHERE).
      The plan, read as `hubtask_app` with sequential scans off, reads `wi_path_idx` with
      `path ~>=~` in the Index Cond (`TestDescendantFiguresStopAtTenThousand`). The domain's table
@@ -1052,6 +1049,14 @@ Premises of the concept or specification the code proved false, and how the buil
      without one, as the query's groups stand. Before, it held only by the database's collation:
      `TestASummaryByParentAnswersUnavailableAndNoneLast` (a parent id beginning with `f`) was green
      before the change too, under the test database's collation; the compiler's test failed first.
+143. *A rollup's figure keeps its digits*: `DescendantFigures` answers its sums and bounds as
+     `numeric`, `DescendantFigure.Sum`, `Min` and `Max` are the decimal as the database spells it
+     (`decimalOf`), and `WorkItem.rollup` answers a custom field's figure as a decimal string, as
+     `aggregateItems` answers its sums; a date stays a moment. Before, the sum was cast to `float8`
+     and answered as a JSON number, so a MONEY sum of 1 999 999 999 999.9997 (twenty amounts of
+     99 999 999 999.9999 and one of 0.0017) came out 1 999 999 999 999.9998
+     (`TestARollupKeepsAnAmountsDigitsThroughREST`, failing first). `additionalProperties` is
+     `type: [string, "null"]`, which oapi-codegen takes; contract §5 corrected.
 
 ## Reviews
 

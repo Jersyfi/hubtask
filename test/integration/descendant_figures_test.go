@@ -89,7 +89,7 @@ func TestDescendantFiguresAddUpWhatLiesBelow(t *testing.T) {
 	if !held || len(all) != 1 {
 		t.Fatalf("the figures %+v, want the epic's alone", all)
 	}
-	if !equalFigure(figure.Sum, 10) || !equalFigure(figure.Min, 2) || !equalFigure(figure.Max, 5) || figure.Truncated {
+	if !equalFigure(figure.Sum, "10") || !equalFigure(figure.Min, "2") || !equalFigure(figure.Max, "5") || figure.Truncated {
 		t.Errorf("the epic adds up to %v, %v, %v, truncated %v; want 10, 2, 5", deref(figure.Sum), deref(figure.Min), deref(figure.Max), figure.Truncated)
 	}
 	if !sameInstant(figure.StartMin, start) || !sameInstant(figure.StartMax, start) ||
@@ -98,7 +98,7 @@ func TestDescendantFiguresAddUpWhatLiesBelow(t *testing.T) {
 	}
 
 	shown := figuresOf(tenantB, nil, []shared.ID{secondID}, key)[epicID]
-	if !equalFigure(shown.Sum, 5) || !sameInstant(shown.DueMin, late) || shown.StartMin != nil {
+	if !equalFigure(shown.Sum, "5") || !sameInstant(shown.DueMin, late) || shown.StartMin != nil {
 		t.Errorf("bounded to one child: %v, due %v, start %v", deref(shown.Sum), shown.DueMin, shown.StartMin)
 	}
 	dates := figuresOf(tenantB, []shared.ID{home}, nil, "")[epicID]
@@ -191,9 +191,9 @@ func TestDescendantFiguresStopAtTenThousand(t *testing.T) {
 	}
 }
 
-func equalFigure(value *float64, want float64) bool { return value != nil && *value == want }
+func equalFigure(value *string, want string) bool { return value != nil && *value == want }
 
-func deref(value *float64) any {
+func deref(value *string) any {
 	if value == nil {
 		return nil
 	}

@@ -9,6 +9,7 @@ import (
 	"net/http/httptest"
 	"strings"
 	"testing"
+	"time"
 
 	appshared "github.com/Jersyfi/hubtask/core/application/shared"
 	"github.com/Jersyfi/hubtask/core/application/usecase"
@@ -324,7 +325,10 @@ func TestAGroupByParentAnswersItsHeadWithProgress(t *testing.T) {
 // whether they were cut at 10 000.
 func TestAQueryCarriesItsRollupBothWays(t *testing.T) {
 	row := readItem()
-	row["rollup"] = map[string]any{"SUM:custom_fields.estimate": 8.5, "MAX:due_at": nil}
+	row["rollup"] = map[string]any{
+		"SUM:custom_fields.estimate": "1999999999999.9997", "MAX:due_at": nil,
+		"MIN:start_at": time.Date(2026, 3, 4, 9, 30, 0, 0, time.UTC),
+	}
 	row["rollup_truncated"] = true
 	registry := &catalogue{out: queryResult([]usecase.Output{row}, nil, nil)}
 	body := decodeQueryResult(t, query(t, registry, `{
@@ -341,7 +345,8 @@ func TestAQueryCarriesItsRollupBothWays(t *testing.T) {
 	rows, _ := body["data"].([]any)
 	rendered, _ := rows[0].(map[string]any)
 	figures, _ := rendered["rollup"].(map[string]any)
-	if figures["SUM:custom_fields.estimate"] != 8.5 || rendered["rollup_truncated"] != true {
+	if figures["SUM:custom_fields.estimate"] != "1999999999999.9997" || figures["MIN:start_at"] != "2026-03-04T09:30:00Z" ||
+		rendered["rollup_truncated"] != true {
 		t.Errorf("the row renders %v and rollup_truncated %v", rendered["rollup"], rendered["rollup_truncated"])
 	}
 	if value, held := figures["MAX:due_at"]; !held || value != nil {

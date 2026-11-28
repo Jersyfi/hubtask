@@ -561,7 +561,7 @@ ItemQueryResult:
 WorkItem:
   properties:
     matched: { type: boolean, description: "False for an ancestor answered by with_ancestors only." }
-    rollup: { type: object, additionalProperties: { description: "A number, a moment as a string, or null." }, description: "Per `FUNCTION:field` asked." }
+    rollup: { type: object, additionalProperties: { type: [string, "null"], description: "A decimal, a moment, or null." }, description: "Per `FUNCTION:field` asked; a sum is a decimal string, as aggregateItems answers it, so that money keeps its digits." }
 ```
 
 Grouped by `parent`, `parent_id`, `ancestor.<key>` or `labels`, a response holds at most 200

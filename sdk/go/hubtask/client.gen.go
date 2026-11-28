@@ -28734,8 +28734,8 @@ type WorkItem struct {
 	// Retention Set for as long as a retention rule applies to this object.
 	Retention *RetentionState `json:"retention,omitempty"`
 
-	// Rollup On a query with `rollup` alone: per `FUNCTION:field` asked, the figure over the entries below this one in the tree that the reader may read, neither archived nor trashed - a number for a custom field, a moment for `start_at` and `due_at`, null where none below holds a value.
-	Rollup *map[string]interface{} `json:"rollup,omitempty"`
+	// Rollup On a query with `rollup` alone: per `FUNCTION:field` asked, the figure over the entries below this one in the tree that the reader may read, neither archived nor trashed - a decimal for a custom field, so that money keeps its digits, a moment for `start_at` and `due_at`, null where none below holds a value.
+	Rollup *map[string]*string `json:"rollup,omitempty"`
 
 	// RollupTruncated On a query with `rollup` alone: true where more than 10 000 entries lie below this one; `rollup` then covers the first 10 000 in tree order.
 	RollupTruncated *bool      `json:"rollup_truncated,omitempty"`

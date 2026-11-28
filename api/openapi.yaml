@@ -40745,12 +40745,13 @@ components:
           type: object
           readOnly: true
           additionalProperties:
-            description: A number, a moment as a string, or null.
+            type: [string, "null"]
+            description: A decimal, a moment, or null.
           description: >
             On a query with `rollup` alone: per `FUNCTION:field` asked, the figure over the entries
             below this one in the tree that the reader may read, neither archived nor trashed - a
-            number for a custom field, a moment for `start_at` and `due_at`, null where none below
-            holds a value.
+            decimal for a custom field, so that money keeps its digits, a moment for `start_at` and
+            `due_at`, null where none below holds a value.
         rollup_truncated:
           type: boolean
           readOnly: true

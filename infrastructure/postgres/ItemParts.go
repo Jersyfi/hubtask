@@ -299,10 +299,31 @@ func (r ItemRepository) DescendantFigures(
 			DueMin: optionalTime(row.MinDue), DueMax: optionalTime(row.MaxDue),
 		}
 		if row.Valued > 0 {
-			sum, least, most := row.SumNum, row.MinNum, row.MaxNum
-			figure.Sum, figure.Min, figure.Max = &sum, &least, &most
+			for _, figured := range []struct {
+				into  **string
+				value pgtype.Numeric
+			}{{&figure.Sum, row.SumNum}, {&figure.Min, row.MinNum}, {&figure.Max, row.MaxNum}} {
+				spelled, err := decimalOf(figured.value)
+				if err != nil {
+					return nil, queryFailed("reading a figure below an entry", err)
+				}
+				*figured.into = &spelled
+			}
 		}
 		figures[id] = figure
 	}
 	return figures, nil
+}
+
+// decimalOf spells a numeric as the database does, never through a float.
+func decimalOf(value pgtype.Numeric) (string, error) {
+	text, err := value.Value()
+	if err != nil {
+		return "", err
+	}
+	spelled, ok := text.(string)
+	if !ok {
+		return "", fmt.Errorf("a numeric spelled as %T", text)
+	}
+	return spelled, nil
 }

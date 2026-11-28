@@ -1145,9 +1145,10 @@ GROUP BY wi.part_of_id, wi.collection_id;
 -- field added up, under the read projection's visibility; empty reads the dates alone.
 SELECT a.id::uuid AS id,
        f.below::int AS below, f.valued::int AS valued,
-       -- Zero where valued is: sqlc reads a cast as never null.
-       coalesce(f.sum_num, 0)::float8 AS sum_num, coalesce(f.min_num, 0)::float8 AS min_num,
-       coalesce(f.max_num, 0)::float8 AS max_num,
+       -- Zero where valued is: sqlc reads a cast as never null. Numeric to the end, so that an
+       -- amount keeps its digits as aggregateItems keeps them.
+       coalesce(f.sum_num, 0)::numeric AS sum_num, coalesce(f.min_num, 0)::numeric AS min_num,
+       coalesce(f.max_num, 0)::numeric AS max_num,
        f.min_start::timestamptz AS min_start, f.max_start::timestamptz AS max_start,
        f.min_due::timestamptz AS min_due, f.max_due::timestamptz AS max_due
 FROM work_item a

@@ -6,6 +6,7 @@ package work
 import (
 	"context"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -185,9 +186,11 @@ func (f *descendantStore) DescendantFigures(
 			if value, ok := f.values[below.ID]; ok && key != "" {
 				sum := value
 				if figure.Sum != nil {
-					sum += *figure.Sum
+					held, _ := strconv.ParseFloat(*figure.Sum, 64)
+					sum += held
 				}
-				figure.Sum = &sum
+				spelled := strconv.FormatFloat(sum, 'f', -1, 64)
+				figure.Sum = &spelled
 			}
 			if below.Due != nil && (figure.DueMax == nil || below.Due.At.After(*figure.DueMax)) {
 				due := below.Due.At
@@ -244,11 +247,11 @@ func TestARollupSumsOnlyWhatTheReaderReads(t *testing.T) {
 	for _, tc := range []struct {
 		name   string
 		shares []shared.ID
-		sum    float64
+		sum    string
 		due    time.Time
 	}{
-		{name: "a reader of the collection", sum: 8, due: now.Add(48 * time.Hour)},
-		{name: "a guest of the epic and one task", shares: []shared.ID{epicID, storyTaskID}, sum: 3, due: now.Add(24 * time.Hour)},
+		{name: "a reader of the collection", sum: "8", due: now.Add(48 * time.Hour)},
+		{name: "a guest of the epic and one task", shares: []shared.ID{epicID, storyTaskID}, sum: "3", due: now.Add(24 * time.Hour)},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			h.authorizer.shares = tc.shares

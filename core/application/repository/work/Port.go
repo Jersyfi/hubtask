@@ -594,10 +594,11 @@ type ItemParts interface {
 
 // DescendantFigure is what the entries below one entry hold together (data.md §8.2): over the first
 // view.MaxRollupDescendants of them in tree order. Sum, Min and Max are of the one custom field
-// asked; a figure nothing below holds is nil.
+// asked, each a decimal as the database spells it, so that an amount keeps its digits; a figure
+// nothing below holds is nil.
 type DescendantFigure struct {
 	Truncated                          bool
-	Sum, Min, Max                      *float64
+	Sum, Min, Max                      *string
 	StartMin, StartMax, DueMin, DueMax *time.Time
 }
 
