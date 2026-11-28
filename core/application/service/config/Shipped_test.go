@@ -6,6 +6,7 @@ package config
 import (
 	"errors"
 	"testing"
+	"testing/fstest"
 
 	"github.com/Jersyfi/hubtask/core/application/usecase"
 	"github.com/Jersyfi/hubtask/core/domain/model/shared"
@@ -90,5 +91,35 @@ func TestAPresetsTemplateCarriesTheSettingsAlone(t *testing.T) {
 	structure := template.Document[sectionStructure]
 	if len(structure) != 2 || structure["ladder"] != nil || structure["board_placing"] != nil {
 		t.Errorf("the template's structure is %v", structure)
+	}
+}
+
+// Data §7: a reworked shipped template names the migration it needs, and its previous version is
+// shipped beside it under shipped/previous/, so both are read; a file without the member needs none.
+func TestAShippedTemplateIsReadWithTheFloorItNeedsAndItsPreviousVersion(t *testing.T) {
+	files := fstest.MapFS{
+		"shipped/scrum.json":          {Data: []byte(`{"key": "scrum", "version": 4, "requires_floor": 451, "document": {}}`)},
+		"shipped/kanban.json":         {Data: []byte(`{"key": "kanban", "version": 2, "document": {}}`)},
+		"shipped/previous/scrum.json": {Data: []byte(`{"key": "scrum", "version": 3, "document": {}}`)},
+	}
+	templates, err := loadShipped(files)
+	if err != nil {
+		t.Fatal(err)
+	}
+	floors := map[string]int{}
+	for _, template := range templates {
+		floors[template.Provenance()] = template.RequiresFloor
+	}
+	want := map[string]int{"scrum@4": 451, "scrum@3": 0, "kanban@2": 0}
+	if len(floors) != len(want) {
+		t.Fatalf("read %v, want %v", floors, want)
+	}
+	for provenance, floor := range want {
+		if got, ok := floors[provenance]; !ok || got != floor {
+			t.Errorf("%s needs the floor %d (read %t), want %d", provenance, got, ok, floor)
+		}
+	}
+	if _, err := loadShipped(fstest.MapFS{"shipped/kanban.json": files["shipped/kanban.json"]}); err != nil {
+		t.Errorf("without previous versions: %v", err)
 	}
 }

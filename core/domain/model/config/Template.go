@@ -40,8 +40,11 @@ type Template struct {
 	Collection Document
 	// Questions are what applying the template asks (Answer); only Hubtask's own ask any yet.
 	Questions []Question
-	CreatedBy shared.ID
-	CreatedAt time.Time
+	// RequiresFloor is the migration a shipped version needs before it is offered or taken (the
+	// release gate); zero needs none.
+	RequiresFloor int
+	CreatedBy     shared.ID
+	CreatedAt     time.Time
 }
 
 // ForHubs reports whether a hub can be set up from the template.
