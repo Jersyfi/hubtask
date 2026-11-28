@@ -120,7 +120,7 @@ func TestTheGoalsReachADeviceOnlyWhileTheModuleIsOn(t *testing.T) {
 		}
 		return got
 	}
-	if got := kinds(); got["goal_period"]+got["goal"]+got["dashboard"] != 0 {
+	if got := kinds(); got["goal_period"]+got["goal"] != 0 {
 		t.Errorf("the module off, the walk carried %v", got)
 	}
 	switches.on = module.Set{module.Goals}
@@ -143,6 +143,39 @@ func TestTheGoalsReachADeviceOnlyWhileTheModuleIsOn(t *testing.T) {
 	}
 	if switches.asked != 1 {
 		t.Errorf("the switch was asked %d times a page, want once", switches.asked)
+	}
+}
+
+// Contract §16: a dashboard is Insight's, and Insight narrows no copy, so with Goals off a
+// dashboard still reaches the device by the walk and the stream.
+func TestADashboardReachesADeviceWhateverGoals(t *testing.T) {
+	pull, f, store := walking(t)
+	dashboard := idAt('9', 3)
+	store.dashboards = []goal.Dashboard{{ID: dashboard, HubID: hub, OwnerID: account, Name: "Mine", Sharing: goal.SharingPrivate, Version: 1}}
+	f.auth.workspace = true
+	pull.Stream.Modules = &modulesOn{}
+
+	records, _ := wholeWalk(t, pull, 100)
+	walked := 0
+	for _, record := range records {
+		if record.Entity == "dashboard" {
+			walked++
+		}
+	}
+	if walked != 1 {
+		t.Errorf("Goals off, the walk carried %d dashboards, want 1", walked)
+	}
+
+	change := entry(1, hub)
+	change.Entity, change.EntityID = "dashboard", dashboard
+	change.Payload = map[string]any{"owner_id": account.String(), "sharing": string(goal.SharingPrivate)}
+	f.changes.entries = []repository.Recorded{change}
+	batch, err := pull.Stream.Next(t.Context(), actor(), Position{IssuedAt: now})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(batch.Records) != 1 || batch.Records[0].Entity != "dashboard" {
+		t.Errorf("Goals off, the stream sent %+v, want the dashboard", batch.Records)
 	}
 }
 

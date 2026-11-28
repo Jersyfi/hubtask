@@ -770,9 +770,10 @@ func (s StreamChanges) mayReadBeyond(
 }
 
 // moduleOf is the module whose switch narrows a kind's records in the replica; empty for the rest.
+// A dashboard is Insight's, and Insight narrows no copy.
 func moduleOf(entity string) module.Key {
 	switch entity {
-	case entityGoalPeriod, entityGoal, entityGoalCheckIn, entityDashboard, entityPortfolio:
+	case entityGoalPeriod, entityGoal, entityGoalCheckIn, entityPortfolio:
 		return module.Goals
 	}
 	return ""
