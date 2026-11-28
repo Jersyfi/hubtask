@@ -4007,7 +4007,7 @@ func run() error {
 				Authorizer: authorizer, UnitOfWork: unitOfWork, Clock: clockadapter.System{},
 			},
 			ItemLabels: itemLabels, Audit: auditSink, UnitOfWork: unitOfWork,
-			Clock: clockadapter.System{},
+			Clock: clockadapter.System{}, Renderer: renderer,
 		}.Descriptor(),
 		work.ExportItems{
 			Query: work.QueryItems{
@@ -4018,7 +4018,7 @@ func run() error {
 				Authorizer: authorizer, UnitOfWork: unitOfWork, Clock: clockadapter.System{},
 			},
 			ItemLabels: itemLabels, Audit: auditSink, UnitOfWork: unitOfWork,
-			Clock: clockadapter.System{},
+			Clock: clockadapter.System{}, Renderer: renderer,
 		}.Descriptor(),
 		work.CreateCalendarFeed{Writer: calendarFeedWriter}.Descriptor(),
 		work.ListCalendarFeeds{Writer: calendarFeedWriter}.Descriptor(),

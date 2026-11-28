@@ -78,6 +78,21 @@ type LevelDefinition struct {
 	Version int
 }
 
+// NameIn answers the level's name in a language: the language's own translation, else its base
+// language's, else the name; empty for a system level nobody named, whose word the reader's
+// catalogue holds.
+func (l LevelDefinition) NameIn(locale string) string {
+	if text, ok := l.Translations[locale]; ok && text.Name != "" {
+		return text.Name
+	}
+	if base, _, regional := strings.Cut(locale, "-"); regional {
+		if text, ok := l.Translations[base]; ok && text.Name != "" {
+			return text.Name
+		}
+	}
+	return l.Name
+}
+
 // Archived reports whether the level is archived.
 func (l LevelDefinition) Archived() bool { return l.ArchivedAt != nil }
 

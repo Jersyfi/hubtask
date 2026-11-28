@@ -16,6 +16,7 @@ import (
 	domain "github.com/Jersyfi/hubtask/core/domain/model/work"
 	"github.com/Jersyfi/hubtask/core/port/audit"
 	"github.com/Jersyfi/hubtask/core/port/clock"
+	"github.com/Jersyfi/hubtask/core/port/i18n"
 	"github.com/Jersyfi/hubtask/core/port/persistence"
 	"github.com/Jersyfi/hubtask/core/shared/correlation"
 )
@@ -41,6 +42,9 @@ type ExportItems struct {
 	Audit      audit.Sink
 	UnitOfWork persistence.UnitOfWork
 	Clock      clock.Clock
+	// Renderer words a system level nobody named in the rows' level name (UC-WRK-47 check 7); nil
+	// writes its key.
+	Renderer i18n.Renderer
 }
 
 // ExportedItems is what an export without a view answers.
@@ -151,10 +155,14 @@ func (h ExportItems) invoke(
 	if err != nil {
 		return nil, err
 	}
+	names, err := levelNames(ctx, actor, h.UnitOfWork, h.Query.Levels, h.Renderer)
+	if err != nil {
+		return nil, err
+	}
 	return usecase.Output{
 		"generated_at": exported.GeneratedAt.UTC(),
 		"count":        len(exported.Items),
 		"truncated":    exported.Truncated,
-		"rows":         rowsOf(exported.Items, exported.Labels, nil),
+		"rows":         withLevelNames(rowsOf(exported.Items, exported.Labels, nil), exported.Items, names),
 	}, nil
 }

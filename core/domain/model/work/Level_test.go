@@ -260,3 +260,29 @@ func TestThePositionLeavesOutWhatTheReaderCannotRead(t *testing.T) {
 		t.Error("a level out of reach has a position")
 	}
 }
+
+// A level's name in a reader's language (UC-WRK-47 check 7): the language's own, else its base
+// language's, else the level's name; empty for a system level nobody named.
+func TestALevelsNameInALanguage(t *testing.T) {
+	named := LevelDefinition{Key: "epic", Name: "Epic", Translations: map[string]LevelText{"de": {Name: "Vorhaben"}, "fr-CA": {Name: "Épopée"}}}
+	tests := []struct {
+		name   string
+		level  LevelDefinition
+		locale string
+		want   string
+	}{
+		{"the language's own", named, "de", "Vorhaben"},
+		{"the base language's", named, "de-AT", "Vorhaben"},
+		{"a regional one", named, "fr-CA", "Épopée"},
+		{"none for the language", named, "it", "Epic"},
+		{"no locale", named, "", "Epic"},
+		{"a system level nobody named", SystemLevels()[0], "de", ""},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			if got := tc.level.NameIn(tc.locale); got != tc.want {
+				t.Errorf("NameIn(%q) = %q, want %q", tc.locale, got, tc.want)
+			}
+		})
+	}
+}
