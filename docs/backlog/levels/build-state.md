@@ -1084,3 +1084,8 @@ F-3 are closed in stage S4 (choice 8).
   history of their own** (premise 11), against "history" as a base function of every object
   (concept §7.3); their changes are in the audit trail only. Closed in this build, stage S4
   (choice 8): their history shown from the audit trail of the object.
+* **`TestADetachedReadLeavesTheCallersTransactionAlone` failed under load** (fixed in S2): its 50 ms
+  deadline covered the whole detached read - acquiring a connection and `SELECT pg_backend_pid()` -,
+  so in a full `make gate-integration` it fired before the statement it means to cancel (twice on
+  this branch, once in S1). The read now opens with 10 s and the 50 ms bound only the `pg_sleep(1)`,
+  which the test also asserts is cut; green alone with `-count=10`.
