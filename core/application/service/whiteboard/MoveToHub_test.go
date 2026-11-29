@@ -152,4 +152,8 @@ func TestABoardMovesToAnotherHub(t *testing.T) {
 	if last.Action != BoardMovedToHubAction || last.TargetID != board.ID {
 		t.Errorf("the last audit entry %s on %s", last.Action, last.TargetID)
 	}
+	// Its live document is judged at the hub it moved to from the next catch-up on.
+	if place, err := (Locator{Studio: s}).Locate(context.Background(), actor(anna), board.ID); err != nil || place.HubID != private {
+		t.Errorf("the live document stands at %+v (%v), want the hub it moved to", place, err)
+	}
 }
