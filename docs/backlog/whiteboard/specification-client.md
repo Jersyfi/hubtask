@@ -1625,13 +1625,13 @@ every act of the table is also in the bar, the object's menu or the palette.
 
 **Keys the mockups must show** (the `keys` scene and every tooltip, menu row and hint that names a
 key draws these and no other): V H N R T L F P M E C · Space held · Escape · Tab, Shift+Tab ·
-Enter · Delete · Ctrl/⌘ A, C, X, V, D · Ctrl/⌘ Z, Ctrl/⌘ Shift+Z · Ctrl/⌘ +, −, 0 · Shift+1,
-Shift+2 · arrows, Shift+arrows · Alt+arrows, Alt+Shift+arrows · `]`, `[`, Shift+`]`, Shift+`[` ·
-Ctrl/⌘ G, Ctrl/⌘ Shift+G · Ctrl/⌘ Shift+L · + and − during a vote · Shift+F10 · Ctrl/⌘ F, and in
-its field Enter, Shift+Enter, Escape · in the editing field Ctrl/⌘ B, I, Shift+S, Shift+8,
-Shift+7, K, Enter, Escape, Tab (a note's or a shape's child), Ctrl/⌘ Enter (a sibling) · in a
-table cell the arrows, Tab, Enter, Delete, Escape · Alt+↑, Alt+↓ in the frames pane · presenting
-→, Space, ←, Home, End, Escape.
+Enter · Delete · Ctrl/⌘ A, C, X, V, D · Ctrl/⌘ Z, Ctrl/⌘ Shift+Z, Ctrl/⌘ Y · Ctrl/⌘ +, −, 0 ·
+Shift+1, Shift+2 · arrows, Shift+arrows · Alt+arrows, Alt+Shift+arrows · `]`, `[`, Shift+`]`,
+Shift+`[` · Ctrl/⌘ G, Ctrl/⌘ Shift+G · Ctrl/⌘ Shift+L · + and − during a vote · Shift+F10 ·
+Ctrl/⌘ F, and in its field Enter, Shift+Enter, Escape · in the editing field Ctrl/⌘ B, I,
+Shift+S, Shift+8, Shift+7, K, Enter, Escape, Tab (a note's or a shape's child), Ctrl/⌘ Enter (a
+sibling) · in a table cell the arrows, Tab, Enter, Delete, Escape · Alt+↑, Alt+↓ in the frames
+pane · presenting →, Space, ←, Home, End, Escape.
 
 **The palette** (`apps/webapp/src/lib/palette/palette.svelte.ts:109`): the board calls
 `palette.provide('whiteboard', source)` while it is open. `rows(words)` answers the commands of
