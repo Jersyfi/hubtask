@@ -216,11 +216,35 @@
     padding-inline-start: 0;
   }
   .task-row[data-numbered] > :global(.row) { margin-inline-start: calc(var(--depth) * var(--sp-300)); }
+  /* A numbered row reads by its first line: the number, the marks and the title's first line share
+     one line as high as the twist, however many lines the title takes. The title never goes under
+     the marks; on a narrow tree only the trailing controls take a second line, under the title. */
+  .task-row[data-numbered] { align-items: start; }
+  .task-row[data-numbered] > :global(.row) {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    align-items: start;
+  }
+  .task-row[data-numbered] > :global(.row) > :global(.leading),
+  .task-row[data-numbered] > :global(.row) > :global(.trailing) { min-block-size: var(--density-control-sm-min); }
+  /* The title's first line on the twist's middle. The content is no taller than its words: on a
+     phone its press still reaches layout.target through ListRow's own hit area, so the trailing
+     line does not stand a target's height under a one-line title. */
+  .task-row[data-numbered] > :global(.row) > :global(.content) {
+    min-block-size: 0;
+    padding-block-start: calc((var(--density-control-sm-min) - 1lh) / 2);
+  }
   /* design-system-lint-ignore: `primitive.breakpoint.medium` (600px); a container query cannot read a custom property. */
   @container (inline-size < 600px) {
-    .task-row[data-numbered] > :global(.row) { margin-inline-start: calc(min(var(--depth), 3) * var(--sp-200)); }
+    .task-row[data-numbered] > :global(.row) {
+      grid-template-columns: auto minmax(0, 1fr);
+      margin-inline-start: calc(min(var(--depth), 3) * var(--sp-200));
+    }
+    .task-row[data-numbered] > :global(.row) > :global(.trailing) { grid-column: 2; justify-self: start; margin-inline-start: 0; }
   }
   .number {
+    padding-block-start: calc(var(--sp-025) + var(--bw-hairline));
+    line-height: var(--density-control-sm-min);
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;

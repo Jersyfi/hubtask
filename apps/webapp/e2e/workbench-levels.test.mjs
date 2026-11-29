@@ -7,7 +7,8 @@
 // and add buttons (`LadderEditor`) add no rung on a click, Enter or Space. A rung's *Allowed below*
 // answer is heard with its column's name, at a desk and on a phone. A product card locked by the
 // plan (`ProductCard`) states its reason once, as a sentence its switch points at, and the switch
-// does not flip. Walked in the built
+// does not flip. A numbered tree (`TaskRow`) keeps each title beside its marks at a phone's width,
+// its first line and its number on the twist's line. Walked in the built
 // workbench under the product's `style-src 'self'`. Chromium only.
 
 import { test } from 'node:test';
@@ -87,6 +88,30 @@ test('a part under a composite’s reason does not change, in chromium', { timeo
     await page.keyboard.press(' ');
     assert.equal(await held.isChecked(), before, 'the locked product’s switch flipped');
     assert.equal(await page.locator('.host [role="tooltip"]:visible').count(), 0, 'the locked switch drew a bubble beside the card’s reason');
+
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto(`${server.origin}/?story=wave-3-domain-task-row--numbered`);
+    const numberedRows = page.locator('.host .task-row');
+    await numberedRows.first().waitFor();
+    // The rows arrive with the entrance motion; they are measured where they come to rest.
+    await page.evaluate(() => Promise.all(document.getAnimations().map((animation) => animation.finished)));
+    const lines = await numberedRows.evaluateAll((rows) =>
+      rows.map((row) => {
+        const box = (selector) => row.querySelector(selector).getBoundingClientRect();
+        const lead = box('.leading');
+        const title = row.querySelector('.title');
+        const first = title.getClientRects()[0] ?? title.getBoundingClientRect();
+        const middle = (rect) => rect.top + rect.height / 2;
+        const lineHeight = Number.parseFloat(getComputedStyle(title).lineHeight) || first.height;
+        return { title: title.textContent, beside: box('.content').left >= lead.right - 1, titleOff: Math.abs(first.top + lineHeight / 2 - middle(lead)), numberOff: Math.abs(middle(box('.number')) - middle(lead)) };
+      }),
+    );
+    for (const line of lines) {
+      assert.ok(line.beside, `“${line.title}” went under its marks`);
+      assert.ok(line.titleOff <= 2, `“${line.title}”: its first line is ${line.titleOff} px off its marks`);
+      assert.ok(line.numberOff <= 2, `“${line.title}”: its number is ${line.numberOff} px off its marks`);
+    }
+    await page.setViewportSize({ width: 1400, height: 1000 });
 
     // The answer below is a chip, no control that names itself: its column's name goes with it.
     for (const width of [1400, 390]) {
