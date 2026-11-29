@@ -7037,6 +7037,7 @@
   "app.shortcuts.board_clipboard_cut": "Cut",
   "app.shortcuts.board_clipboard_paste": "Paste",
   "app.shortcuts.board_duplicate": "Duplicate",
+  "app.shortcuts.board_lock": "Lock or unlock",
   "app.shortcuts.board_history_undo": "Undo",
   "app.shortcuts.board_history_redo": "Redo",
   "app.shortcuts.board_edit": "Edit the words, open a card or a file",

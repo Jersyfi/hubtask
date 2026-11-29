@@ -7037,6 +7037,7 @@
   "app.shortcuts.board_clipboard_cut": "Ausschneiden",
   "app.shortcuts.board_clipboard_paste": "Einfügen",
   "app.shortcuts.board_duplicate": "Verdoppeln",
+  "app.shortcuts.board_lock": "Sperren oder entsperren",
   "app.shortcuts.board_history_undo": "Rückgängig",
   "app.shortcuts.board_history_redo": "Wiederholen",
   "app.shortcuts.board_edit": "Worte bearbeiten, Karte oder Datei öffnen",

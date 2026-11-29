@@ -185,7 +185,7 @@ test('chromium: Help and shortcuts lists the board\'s keys by where they act, fr
     ['Zoom in', '⌘ + Ctrl +'], ['Zoom out', '⌘ − Ctrl −'], ['Zoom to 100 %', '⌘ 0 Ctrl 0'], ['Fit the board', 'Shift 1'], ['Fit the chosen objects', 'Shift 2'],
     ['With nothing chosen, move the board by 50 or 250 pixels', '←↑↓→ Shift ←↑↓→'],
     ['Edit the words, open a card or a file', 'Enter'], ['Delete', 'Delete Backspace'], ['Move by 10', '←↑↓→'], ['Move by 50', 'Shift ←↑↓→'],
-    ['Resize by 10', 'Alt ←↑↓→'], ['Resize by 50', 'Alt Shift ←↑↓→'], ['The object\'s menu', 'Shift F10 Menu'],
+    ['Resize by 10', 'Alt ←↑↓→'], ['Resize by 50', 'Alt Shift ←↑↓→'], ['Lock or unlock', '⌘ Shift L Ctrl Shift L'], ['The object\'s menu', 'Shift F10 Menu'],
     ['New line', 'Enter'], ['Done, the object stays chosen', 'Esc'], ['Done, and a note beside it, in a note or a shape', 'Tab'],
   ]);
   assert.ok((await dialog.locator('[data-help-board]').textContent()).includes('On a whiteboard, C is the comment tool.'));
@@ -456,6 +456,25 @@ test('chromium: Ctrl or ⌘ with + − 0 zoom, Shift+1 and Shift+2 fit, the arro
     await page.keyboard.press('Escape');
     await menu.waitFor({ state: 'detached', timeout: 5_000 });
   }
+  assert.deepEqual(failures, []);
+});
+
+test('chromium: Ctrl or ⌘ with Shift+L locks the chosen and unlocks it; the lock is marked and saved (§11.4, W-10)', async (t) => {
+  const browser = await sharedChromium(t);
+  const { page, context, failures, saved } = await open(browser);
+  t.after(() => context.close());
+  const canvas = page.getByRole('application');
+  await canvas.focus();
+  await page.keyboard.press('Tab');
+  await page.keyboard.press('ControlOrMeta+Shift+L');
+  await canvas.getByRole('img', { name: 'Locked' }).waitFor({ timeout: 5_000 });
+  await page.waitForResponse((response) => response.request().method() === 'PATCH' && response.url().endsWith(BOARD_ID), { timeout: 10_000 });
+  assert.equal(saved.at(-1).elements.find((e) => e.id === 's1')?.locked, true, 'the save does not carry the lock');
+  // The locked bar's word says what the key does next.
+  assert.equal(await page.locator('[data-board-bar]').getByRole('button', { name: 'Unlock' }).getAttribute('aria-keyshortcuts'), 'Meta+Shift+L Control+Shift+L');
+  await page.keyboard.press('ControlOrMeta+Shift+L');
+  await canvas.getByRole('img', { name: 'Locked' }).waitFor({ state: 'detached', timeout: 5_000 });
+  await page.waitForResponse((response) => response.request().method() === 'PATCH' && (response.request().postData() ?? '').includes('"s1"') && !(response.request().postData() ?? '').includes('"locked":true'), { timeout: 10_000 });
   assert.deepEqual(failures, []);
 });
 

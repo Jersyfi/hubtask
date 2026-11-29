@@ -307,6 +307,7 @@
       case 'history.redo': store.redo(); break;
       case 'card.tick': if (chosen) void store.tick(chosen); break;
       case 'duplicate': store.duplicate(); break;
+      case 'lock': store.lockAll(store.selected.map((id) => store.byId.get(id)).filter((e): e is Element => !!e)); break;
       case 'move.by': store.model.move(store.selected, act.dx, act.dy); break;
       case 'resize.by': store.resizeBy(act.dw, act.dh); break;
       case 'view.pan': store.panBy(act.dx, act.dy); break;

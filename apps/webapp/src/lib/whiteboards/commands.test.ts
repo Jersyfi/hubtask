@@ -83,6 +83,8 @@ const AGREES: readonly [string, KeyInfo, KeyContext, string][] = [
   ['board.choose.all', at('a', { ctrl: true }), BOARD, 'choose.all'],
   ['board.choose.all', at('a', { meta: true }), BOARD, 'choose.all'],
   ['board.duplicate', at('d', { ctrl: true }), CHOSEN, 'duplicate'],
+  ['board.lock', at('L', { ctrl: true, shift: true }), CHOSEN, 'lock'],
+  ['board.lock', at('L', { meta: true, shift: true }), CHOSEN, 'lock'],
   ['board.history.undo', at('z', { meta: true }), BOARD, 'history.undo'],
   ['board.history.redo', at('z', { meta: true, shift: true }), BOARD, 'history.redo'],
   ['board.history.redo', at('y', { ctrl: true }), BOARD, 'history.redo'],

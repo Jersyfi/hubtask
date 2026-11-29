@@ -53,7 +53,7 @@ test('a reader keeps the select and hand tools and no other (§11.6)', () => {
   assert.deepEqual(act(key('v'), board({ isWritable: false, isVoting: true })), { id: 'tool.pick', tool: 'select' }, 'a reader does not vote');
 });
 
-test('a writer undoes, redoes, duplicates, nudges, removes and edits', () => {
+test('a writer undoes, redoes, duplicates, locks, nudges, removes and edits', () => {
   assert.deepEqual(act(key('z', { ctrl: true })), { id: 'history.undo' });
   assert.deepEqual(act(key('Z', { meta: true, shift: true })), { id: 'history.redo' });
   assert.deepEqual(act(key('y', { ctrl: true })), { id: 'history.redo' });
@@ -61,6 +61,10 @@ test('a writer undoes, redoes, duplicates, nudges, removes and edits', () => {
   assert.equal(act(key('Y', { ctrl: true, shift: true })), undefined, 'Ctrl+Shift+Y is not in §11.4\'s table');
   assert.deepEqual(act(key('d', { ctrl: true })), { id: 'duplicate' });
   assert.equal(act(key('d', { ctrl: true }), board({ selected: [], chosen: undefined })), undefined);
+  assert.deepEqual(act(key('L', { ctrl: true, shift: true })), { id: 'lock' });
+  assert.deepEqual(act(key('L', { meta: true, shift: true })), { id: 'lock' });
+  assert.equal(act(key('l', { ctrl: true })), undefined, 'Ctrl+L without Shift is not in §11.4\'s table');
+  assert.equal(act(key('L', { ctrl: true, shift: true }), board({ selected: [], chosen: undefined })), undefined, 'nothing chosen is locked');
   assert.deepEqual(act(key('ArrowLeft')), { id: 'move.by', dx: -NUDGE, dy: 0 });
   assert.deepEqual(act(key('ArrowDown', { shift: true })), { id: 'move.by', dx: 0, dy: NUDGE * 5 });
   assert.deepEqual(act(key('Backspace')), { id: 'remove' });

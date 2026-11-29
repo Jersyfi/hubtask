@@ -57,6 +57,7 @@ export type KeyAct =
   | { id: 'history.redo' }
   | { id: 'card.tick' }
   | { id: 'duplicate' }
+  | { id: 'lock' }
   | { id: 'move.by'; dx: number; dy: number }
   | { id: 'resize.by'; dw: number; dh: number }
   | { id: 'view.pan'; dx: number; dy: number }
@@ -116,6 +117,7 @@ export function keyAct(key: KeyInfo, s: KeyContext): { act: KeyAct; prevents: bo
   if (command('z', true) || command('y')) return does({ id: 'history.redo' });
   if (key.key === ' ' && s.chosen === 'CARD') return does({ id: 'card.tick' });
   if (command('d') && s.selected.length > 0) return does({ id: 'duplicate' });
+  if (command('l', true) && s.selected.length > 0) return does({ id: 'lock' });
   const step = key.shift ? NUDGE * 5 : NUDGE;
   // Alt with the arrows resizes: the handles' keyboard way (WCAG 2.5.7).
   if (arrow && !mod && key.alt && s.selected.length > 0) return does({ id: 'resize.by', dw: arrow[0] * step, dh: arrow[1] * step });

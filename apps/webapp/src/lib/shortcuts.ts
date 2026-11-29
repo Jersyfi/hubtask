@@ -87,6 +87,7 @@ export const BOARD_SHORTCUTS: readonly Shortcut[] = [
   board('move.far', 'chosen', ['Shift ←↑↓→'], ['Shift+ArrowLeft', 'Shift+ArrowUp', 'Shift+ArrowRight', 'Shift+ArrowDown']),
   board('resize.step', 'chosen', ['Alt ←↑↓→'], ['Alt+ArrowLeft', 'Alt+ArrowUp', 'Alt+ArrowRight', 'Alt+ArrowDown']),
   board('resize.far', 'chosen', ['Alt Shift ←↑↓→'], ['Alt+Shift+ArrowLeft', 'Alt+Shift+ArrowUp', 'Alt+Shift+ArrowRight', 'Alt+Shift+ArrowDown']),
+  board('lock', 'chosen', ['⌘ Shift L', 'Ctrl Shift L'], ['Meta+Shift+L', 'Control+Shift+L']),
   board('menu.open', 'chosen', ['Shift F10', 'Menu'], ['Shift+F10', 'ContextMenu']),
   board('field.line', 'writing', ['Enter'], ['Enter']),
   board('field.done', 'writing', ['Esc'], ['Escape']),
