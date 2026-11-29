@@ -533,7 +533,7 @@ test('chromium: the bar holds each kind\'s row in the concept\'s order, the lock
     ['a shape', 320, 50, 'Shape', ['shape.outline', 'shape.fill', 'text.size', 'comment', 'lock', 'task.make', 'more']],
     ['a text', 580, 20, 'Text', ['text.size', 'colour', 'comment', 'lock', 'more']],
     ['a connector', 200, 60, 'Connector', ['connector.route', 'comment', 'lock', 'more']],
-    ['a frame by its name', 1100, -12, 'Frame', ['task.make', 'comment', 'lock', 'more']],
+    ['a frame by its name', 1100, -12, 'Frame', ['colour', 'task.make', 'comment', 'lock', 'more']],
     ['a stroke', 100, 300, 'Drawing', ['colour', 'comment', 'lock', 'more']],
     ['a picture', 320, 320, 'Picture', ['comment', 'lock', 'more']],
     ['a file', 580, 320, 'File', ['file.open', 'comment', 'lock', 'more']],

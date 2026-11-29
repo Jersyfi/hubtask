@@ -54,7 +54,7 @@
   const kind = $derived(barKind(chosenAll));
   const allLocked = $derived(chosenAll.length > 0 && chosenAll.every((e) => e.locked));
   // A text's colour is its words' (`specification.md` §2.3, `color_token`; `specification-client.md` §11.3's row).
-  const colourable = $derived(chosenAll.length > 0 && chosenAll.every((e) => e.kind === 'STICKY' || e.kind === 'SHAPE' || e.kind === 'STROKE' || e.kind === 'TEXT'));
+  const colourable = $derived(chosenAll.length > 0 && chosenAll.every((e) => e.kind === 'STICKY' || e.kind === 'SHAPE' || e.kind === 'STROKE' || e.kind === 'TEXT' || e.kind === 'FRAME'));
   const sizeable = $derived(chosen && (chosen.kind === 'STICKY' || chosen.kind === 'SHAPE' || chosen.kind === 'TEXT'));
   const row = $derived(kind ? barOf(kind, (id) => {
     if (id === 'colour' || id === 'shape.fill') return colourable;
@@ -105,8 +105,8 @@
     const ratio = chosen.width / base;
     return ratio < 0.875 ? 'S' : ratio > 1.25 ? 'L' : 'M';
   });
-  /** The swatch shows the choice's colour; a text without one is drawn in ink, the words' own. */
-  const colourNow = $derived(chosenAll.find((e) => e.color_token)?.color_token ?? (chosenAll.every((e) => e.kind === 'TEXT') ? 'ink' : 'amber'));
+  /** The swatch shows the choice's colour; a text without one is drawn in ink, the words' own; a frame without one in slate, square, as the scene draws it. */
+  const colourNow = $derived(chosenAll.find((e) => e.color_token)?.color_token ?? (chosenAll.every((e) => e.kind === 'TEXT') ? 'ink' : chosenAll.every((e) => e.kind === 'FRAME') ? 'slate' : 'amber'));
   const taskWordsNow = $derived.by(() => { void notesToTurn; return taskWords(store); });
   const label = $derived(store.selected.length > 1
     ? t('app.whiteboards.several', { count: String(store.selected.length) })
@@ -153,7 +153,7 @@
     {:else if id === 'colour' || id === 'shape.fill'}
       <Popover label={t('app.whiteboards.colour')} bind:isOpen={isColouring} placement={{ side: 'block-start', align: 'start' }}>
         {#snippet trigger(props)}
-          <button type="button" class="swatch" class:square={id === 'shape.fill'} class:thumb={isFoot} data-token={colourNow} aria-label={`${t('app.whiteboards.colour')}: ${t(`app.colour.${colourNow}`)}`} {...props}><i></i></button>
+          <button type="button" class="swatch" class:square={id === 'shape.fill' || kind === 'FRAME'} class:thumb={isFoot} data-token={colourNow} aria-label={`${t('app.whiteboards.colour')}: ${t(`app.colour.${colourNow}`)}`} {...props}><i></i></button>
         {/snippet}
         <div class="colours" data-board-colours>
           <p class="colours-head" aria-hidden="true">{t('app.whiteboards.colour')} <span>{t(`app.colour.${colourNow}`)}</span></p>
