@@ -24,19 +24,17 @@ export interface CollapsedTrail<T> {
 }
 
 /**
- * The `Hub / … / Parent / Current` of design-system.md §4.
+ * The `Hub / … / Parent / Current` of design-system.md §4, for a trail beyond five crumbs.
  *
  * Three shown and the rest hidden, and *which* three is the part that follows from the domain
  * rather than from a rule of thumb: the first answers "which workspace", the last two answer "what
- * am I looking at and what holds it", and the levels between are the ones a reader of
- * domain-model.md §3.4's hierarchy can reconstruct.
- *
- * Four is the shortest trail with a middle to hide. A trail of three collapses to itself, so the
- * ellipsis never appears in place of a single level - which would cost a control to save nothing.
+ * am I looking at and what holds it", and the levels between are the ones the reader can
+ * reconstruct. Up to five - a hub, a collection and three levels - the whole trail reads in one
+ * line, as the scenes draw it; an entry twelve deep (L-3) is where the middle has to give.
  */
 export function collapseTrail<T>(trail: readonly T[], isExpanded = false): CollapsedTrail<T> {
   const all = trail.map((crumb, index) => ({ crumb, index }));
-  if (isExpanded || trail.length <= 3) return { shown: all, hidden: 0 };
+  if (isExpanded || trail.length <= 5) return { shown: all, hidden: 0 };
 
   return {
     shown: [all[0]!, all[trail.length - 2]!, all[trail.length - 1]!],
