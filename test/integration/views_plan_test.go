@@ -66,6 +66,12 @@ func TestAGroupingByAncestorReadsEachHeadsSubtree(t *testing.T) {
 	if !subtree.MatchString(plan) || pathFilter.MatchString(plan) || rangeAnded.MatchString(plan) {
 		t.Errorf("a group reads no subtree by its path range alone:\n%s", plan)
 	}
+	// Whether a head's subtree holds another entry on the level is read by the level and the path
+	// range in one index; the entry's type is a filter under row-level security (known-traps.md).
+	onLevel := regexp.MustCompile(`(?m)(Index Scan using|Index Only Scan using|Bitmap Index Scan on) wi_by_level_path_idx.*\n\s+Index Cond: .*END = '[a-z]+'::text\) AND \(path ~>=~ [hk]\.p\) AND \(path ~<~ [hk]\.e\)`)
+	if !onLevel.MatchString(plan) {
+		t.Errorf("no subtree is asked for its entries on the level by the level's index:\n%s", plan)
+	}
 }
 
 // Grouped by the parent across places, the heads are read by their keys from the parents the
