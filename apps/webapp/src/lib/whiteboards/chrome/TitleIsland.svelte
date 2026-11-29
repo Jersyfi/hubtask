@@ -34,6 +34,8 @@
   );
   /** Everything is saved and the board is live: the tick and the word, never a colour alone (rule 3). */
   const isSaved = $derived(store.isLive && store.unsent === 0 && store.status !== 'offline' && store.status !== 'refused');
+  /** A writer's board saved shows the tick; a reader's, live, the eye with "you can look" (scene states). */
+  const glyph = $derived(isSaved ? (writable ? 'check' : 'eye') : undefined);
 
   const menuItems = $derived<MenuItem[]>([
     ...(writable ? [{ id: 'template', label: t('app.whiteboards.template_put_menu'), icon: 'layout-template' as const }] : []),
@@ -70,8 +72,8 @@
   <!-- On a phone the bar carries the way back, the name and the star (§7): they stand once. -->
   {#if back && !viewport.isCompact}<IconButton size="sm" icon="chevron-left" tone="subtle" label={t('app.whiteboards.back_to_boards')} onclick={() => onnavigate(back)} />{/if}
   <div class="name">{@render heading()}</div>
-  <span class="status" class:saved={isSaved} aria-live="polite" data-board-status>
-    {#if isSaved}<Icon name="check" size="sm" />{/if}{statusText}
+  <span class="status" class:saved={isSaved} aria-live="polite" data-board-status data-glyph={glyph}>
+    {#if glyph}<Icon name={glyph} size="sm" />{/if}{statusText}
   </span>
   {#if !viewport.isCompact}<BarSeam />{/if}
   <Menu label={t('app.whiteboards.board_menu')} items={menuItems} onselect={menuChose} placement={{ side: 'block-end', align: 'end' }}>
