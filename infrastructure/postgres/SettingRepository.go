@@ -24,6 +24,8 @@ type SettingRepository struct{}
 var (
 	_ settingrepo.Settings  = SettingRepository{}
 	_ settingrepo.HubCounts = SettingRepository{}
+
+	_ settingrepo.StoringCollections = SettingRepository{}
 )
 
 // Above answers the installation's and the workspace's plan's entries under a key prefix.
@@ -184,6 +186,21 @@ func (SettingRepository) HubsWithout(ctx context.Context, key domain.Key) ([]sha
 	rows, err := queries.ListHubsWithoutSetting(ctx, string(key))
 	if err != nil {
 		return nil, queryFailed("reading the hubs without a setting", err)
+	}
+	return hubIDs(rows)
+}
+
+// CollectionsStoring answers the live collections that store the value under the key.
+func (SettingRepository) CollectionsStoring(ctx context.Context, key domain.Key, value string) ([]shared.ID, error) {
+	queries, err := queriesFrom(ctx)
+	if err != nil {
+		return nil, err
+	}
+	rows, err := queries.ListCollectionsStoringSetting(ctx, sqlc.ListCollectionsStoringSettingParams{
+		Key: string(key), Value: value,
+	})
+	if err != nil {
+		return nil, queryFailed("reading the collections storing a setting", err)
 	}
 	return hubIDs(rows)
 }

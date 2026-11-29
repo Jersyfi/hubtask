@@ -59,6 +59,18 @@ LEFT JOIN (
 ) s ON s.key = k.key
 ORDER BY k.key;
 
+-- name: ListCollectionsStoringSetting :many
+-- The workspace's live collections that store the value as their own under the key; a trashed or
+-- archived collection is left out.
+SELECT c.id
+FROM setting_value sv
+JOIN container c ON c.id = sv.scope_id
+WHERE sv.tenant_id = current_tenant_id() AND sv.level = 'COLLECTION' AND sv.key = sqlc.arg('key')::text
+  AND sv.value = to_jsonb(sqlc.arg('value')::text)
+  AND c.tenant_id = current_tenant_id() AND c.type = 'COLLECTION'
+  AND c.deleted_at IS NULL AND c.archived_at IS NULL
+ORDER BY c.id;
+
 -- name: PinHubSettingValues :many
 -- A value written at each hub named that stores none under the key, `ids[i]` being the new row's
 -- id for `hubs[i]`, answering the hubs written: a module's flag, or an option's ON or OFF. A hub

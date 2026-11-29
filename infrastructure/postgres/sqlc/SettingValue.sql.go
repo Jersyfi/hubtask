@@ -122,6 +122,44 @@ func (q *Queries) InstanceSettingsUnder(ctx context.Context, prefix string) ([]I
 	return items, nil
 }
 
+const listCollectionsStoringSetting = `-- name: ListCollectionsStoringSetting :many
+SELECT c.id
+FROM setting_value sv
+JOIN container c ON c.id = sv.scope_id
+WHERE sv.tenant_id = current_tenant_id() AND sv.level = 'COLLECTION' AND sv.key = $1::text
+  AND sv.value = to_jsonb($2::text)
+  AND c.tenant_id = current_tenant_id() AND c.type = 'COLLECTION'
+  AND c.deleted_at IS NULL AND c.archived_at IS NULL
+ORDER BY c.id
+`
+
+type ListCollectionsStoringSettingParams struct {
+	Key   string
+	Value string
+}
+
+// The workspace's live collections that store the value as their own under the key; a trashed or
+// archived collection is left out.
+func (q *Queries) ListCollectionsStoringSetting(ctx context.Context, arg ListCollectionsStoringSettingParams) ([]pgtype.UUID, error) {
+	rows, err := q.db.Query(ctx, listCollectionsStoringSetting, arg.Key, arg.Value)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []pgtype.UUID{}
+	for rows.Next() {
+		var id pgtype.UUID
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		items = append(items, id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listHubsWithoutSetting = `-- name: ListHubsWithoutSetting :many
 SELECT c.id
 FROM container c

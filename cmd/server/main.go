@@ -3078,6 +3078,10 @@ func run() error {
 		workflowservice.CopyEntryTypeHere{Registry: entryTypeRegistry}.Descriptor(),
 		workflowservice.SetEntryTypeForm{Registry: entryTypeRegistry, Desk: workflowservice.FormDesk{
 			Fields: customFields, Compiler: celexpression.New(),
+			// A portal channel is refused where a collection leaves out Types and forms beside the desk.
+			Portal: servicedeskservice.PortalForms{
+				Collections: postgres.SettingRepository{}, Containers: containers, Modules: modules, Gate: entryGate,
+			},
 		}}.Descriptor(),
 		work.EvaluateEntryForm{
 			Items: items, Containers: containers, Gate: entryGate, Authorizer: authorizer, UnitOfWork: unitOfWork,

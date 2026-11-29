@@ -40510,7 +40510,7 @@ type ClientInterface interface {
 
 	// SetEntryTypeFormWithBody Set an entry type's form
 	//
-	// Replaces the type's form: its sections, its fields in order with required, read-only and hidden conditions, defaults, validations and the channels that narrow it. Every door that creates or edits an entry of the type - the web app, hubctl, the API, MCP, a rule, a device's push, mail - is held to it. A condition is a CEL expression over `entry`, `actor`, `channel` and `step`; one that names a field the form does not hold is refused with `expression.unknown_name`. An empty form asks nothing. Needs STRUCTURE at the workspace and Workflows' option *Types and forms* allowed there (`module.option_off`).
+	// Replaces the type's form: its sections, its fields in order with required, read-only and hidden conditions, defaults, validations and the channels that narrow it. Every door that creates or edits an entry of the type - the web app, hubctl, the API, MCP, a rule, a device's push, mail - is held to it. A condition is a CEL expression over `entry`, `actor`, `channel` and `step`; one that names a field the form does not hold is refused with `expression.unknown_name`. An empty form asks nothing. A form that would bring the type to the portal of a collection leaving out *Types and forms* while the Service desk is on at its hub is refused with `module.needed`. Needs STRUCTURE at the workspace and Workflows' option *Types and forms* allowed there (`module.option_off`).
 	//
 	// Takes any type of body and a specified content type.
 	//
@@ -40519,7 +40519,7 @@ type ClientInterface interface {
 
 	// SetEntryTypeForm Set an entry type's form
 	//
-	// Replaces the type's form: its sections, its fields in order with required, read-only and hidden conditions, defaults, validations and the channels that narrow it. Every door that creates or edits an entry of the type - the web app, hubctl, the API, MCP, a rule, a device's push, mail - is held to it. A condition is a CEL expression over `entry`, `actor`, `channel` and `step`; one that names a field the form does not hold is refused with `expression.unknown_name`. An empty form asks nothing. Needs STRUCTURE at the workspace and Workflows' option *Types and forms* allowed there (`module.option_off`).
+	// Replaces the type's form: its sections, its fields in order with required, read-only and hidden conditions, defaults, validations and the channels that narrow it. Every door that creates or edits an entry of the type - the web app, hubctl, the API, MCP, a rule, a device's push, mail - is held to it. A condition is a CEL expression over `entry`, `actor`, `channel` and `step`; one that names a field the form does not hold is refused with `expression.unknown_name`. An empty form asks nothing. A form that would bring the type to the portal of a collection leaving out *Types and forms* while the Service desk is on at its hub is refused with `module.needed`. Needs STRUCTURE at the workspace and Workflows' option *Types and forms* allowed there (`module.option_off`).
 	//
 	// Takes a body of the `application/json` content type.
 	//
@@ -58583,7 +58583,7 @@ func (c *Client) ChangeEntryTypeWithApplicationMergePatchPlusJSONBody(ctx contex
 
 // SetEntryTypeFormWithBody Set an entry type's form
 //
-// Replaces the type's form: its sections, its fields in order with required, read-only and hidden conditions, defaults, validations and the channels that narrow it. Every door that creates or edits an entry of the type - the web app, hubctl, the API, MCP, a rule, a device's push, mail - is held to it. A condition is a CEL expression over `entry`, `actor`, `channel` and `step`; one that names a field the form does not hold is refused with `expression.unknown_name`. An empty form asks nothing. Needs STRUCTURE at the workspace and Workflows' option *Types and forms* allowed there (`module.option_off`).
+// Replaces the type's form: its sections, its fields in order with required, read-only and hidden conditions, defaults, validations and the channels that narrow it. Every door that creates or edits an entry of the type - the web app, hubctl, the API, MCP, a rule, a device's push, mail - is held to it. A condition is a CEL expression over `entry`, `actor`, `channel` and `step`; one that names a field the form does not hold is refused with `expression.unknown_name`. An empty form asks nothing. A form that would bring the type to the portal of a collection leaving out *Types and forms* while the Service desk is on at its hub is refused with `module.needed`. Needs STRUCTURE at the workspace and Workflows' option *Types and forms* allowed there (`module.option_off`).
 //
 // Takes any type of body and a specified content type.
 //
@@ -58602,7 +58602,7 @@ func (c *Client) SetEntryTypeFormWithBody(ctx context.Context, key string, param
 
 // SetEntryTypeForm Set an entry type's form
 //
-// Replaces the type's form: its sections, its fields in order with required, read-only and hidden conditions, defaults, validations and the channels that narrow it. Every door that creates or edits an entry of the type - the web app, hubctl, the API, MCP, a rule, a device's push, mail - is held to it. A condition is a CEL expression over `entry`, `actor`, `channel` and `step`; one that names a field the form does not hold is refused with `expression.unknown_name`. An empty form asks nothing. Needs STRUCTURE at the workspace and Workflows' option *Types and forms* allowed there (`module.option_off`).
+// Replaces the type's form: its sections, its fields in order with required, read-only and hidden conditions, defaults, validations and the channels that narrow it. Every door that creates or edits an entry of the type - the web app, hubctl, the API, MCP, a rule, a device's push, mail - is held to it. A condition is a CEL expression over `entry`, `actor`, `channel` and `step`; one that names a field the form does not hold is refused with `expression.unknown_name`. An empty form asks nothing. A form that would bring the type to the portal of a collection leaving out *Types and forms* while the Service desk is on at its hub is refused with `module.needed`. Needs STRUCTURE at the workspace and Workflows' option *Types and forms* allowed there (`module.option_off`).
 //
 // Takes a body of the `application/json` content type.
 //
@@ -124863,7 +124863,7 @@ type ClientWithResponsesInterface interface {
 
 	// SetEntryTypeFormWithBodyWithResponse Set an entry type's form
 	//
-	// Replaces the type's form: its sections, its fields in order with required, read-only and hidden conditions, defaults, validations and the channels that narrow it. Every door that creates or edits an entry of the type - the web app, hubctl, the API, MCP, a rule, a device's push, mail - is held to it. A condition is a CEL expression over `entry`, `actor`, `channel` and `step`; one that names a field the form does not hold is refused with `expression.unknown_name`. An empty form asks nothing. Needs STRUCTURE at the workspace and Workflows' option *Types and forms* allowed there (`module.option_off`).
+	// Replaces the type's form: its sections, its fields in order with required, read-only and hidden conditions, defaults, validations and the channels that narrow it. Every door that creates or edits an entry of the type - the web app, hubctl, the API, MCP, a rule, a device's push, mail - is held to it. A condition is a CEL expression over `entry`, `actor`, `channel` and `step`; one that names a field the form does not hold is refused with `expression.unknown_name`. An empty form asks nothing. A form that would bring the type to the portal of a collection leaving out *Types and forms* while the Service desk is on at its hub is refused with `module.needed`. Needs STRUCTURE at the workspace and Workflows' option *Types and forms* allowed there (`module.option_off`).
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -124872,7 +124872,7 @@ type ClientWithResponsesInterface interface {
 
 	// SetEntryTypeFormWithResponse Set an entry type's form
 	//
-	// Replaces the type's form: its sections, its fields in order with required, read-only and hidden conditions, defaults, validations and the channels that narrow it. Every door that creates or edits an entry of the type - the web app, hubctl, the API, MCP, a rule, a device's push, mail - is held to it. A condition is a CEL expression over `entry`, `actor`, `channel` and `step`; one that names a field the form does not hold is refused with `expression.unknown_name`. An empty form asks nothing. Needs STRUCTURE at the workspace and Workflows' option *Types and forms* allowed there (`module.option_off`).
+	// Replaces the type's form: its sections, its fields in order with required, read-only and hidden conditions, defaults, validations and the channels that narrow it. Every door that creates or edits an entry of the type - the web app, hubctl, the API, MCP, a rule, a device's push, mail - is held to it. A condition is a CEL expression over `entry`, `actor`, `channel` and `step`; one that names a field the form does not hold is refused with `expression.unknown_name`. An empty form asks nothing. A form that would bring the type to the portal of a collection leaving out *Types and forms* while the Service desk is on at its hub is refused with `module.needed`. Needs STRUCTURE at the workspace and Workflows' option *Types and forms* allowed there (`module.option_off`).
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -188023,7 +188023,7 @@ func (c *ClientWithResponses) ChangeEntryTypeWithApplicationMergePatchPlusJSONBo
 
 // SetEntryTypeFormWithBodyWithResponse Set an entry type's form
 //
-// Replaces the type's form: its sections, its fields in order with required, read-only and hidden conditions, defaults, validations and the channels that narrow it. Every door that creates or edits an entry of the type - the web app, hubctl, the API, MCP, a rule, a device's push, mail - is held to it. A condition is a CEL expression over `entry`, `actor`, `channel` and `step`; one that names a field the form does not hold is refused with `expression.unknown_name`. An empty form asks nothing. Needs STRUCTURE at the workspace and Workflows' option *Types and forms* allowed there (`module.option_off`).
+// Replaces the type's form: its sections, its fields in order with required, read-only and hidden conditions, defaults, validations and the channels that narrow it. Every door that creates or edits an entry of the type - the web app, hubctl, the API, MCP, a rule, a device's push, mail - is held to it. A condition is a CEL expression over `entry`, `actor`, `channel` and `step`; one that names a field the form does not hold is refused with `expression.unknown_name`. An empty form asks nothing. A form that would bring the type to the portal of a collection leaving out *Types and forms* while the Service desk is on at its hub is refused with `module.needed`. Needs STRUCTURE at the workspace and Workflows' option *Types and forms* allowed there (`module.option_off`).
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
@@ -188038,7 +188038,7 @@ func (c *ClientWithResponses) SetEntryTypeFormWithBodyWithResponse(ctx context.C
 
 // SetEntryTypeFormWithResponse Set an entry type's form
 //
-// Replaces the type's form: its sections, its fields in order with required, read-only and hidden conditions, defaults, validations and the channels that narrow it. Every door that creates or edits an entry of the type - the web app, hubctl, the API, MCP, a rule, a device's push, mail - is held to it. A condition is a CEL expression over `entry`, `actor`, `channel` and `step`; one that names a field the form does not hold is refused with `expression.unknown_name`. An empty form asks nothing. Needs STRUCTURE at the workspace and Workflows' option *Types and forms* allowed there (`module.option_off`).
+// Replaces the type's form: its sections, its fields in order with required, read-only and hidden conditions, defaults, validations and the channels that narrow it. Every door that creates or edits an entry of the type - the web app, hubctl, the API, MCP, a rule, a device's push, mail - is held to it. A condition is a CEL expression over `entry`, `actor`, `channel` and `step`; one that names a field the form does not hold is refused with `expression.unknown_name`. An empty form asks nothing. A form that would bring the type to the portal of a collection leaving out *Types and forms* while the Service desk is on at its hub is refused with `module.needed`. Needs STRUCTURE at the workspace and Workflows' option *Types and forms* allowed there (`module.option_off`).
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //

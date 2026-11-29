@@ -50,6 +50,13 @@ type Settings interface {
 	PinHubs(ctx context.Context, pin HubPin, at time.Time) ([]shared.ID, error)
 }
 
+// StoringCollections lists the workspace's collections by what they store as their own.
+type StoringCollections interface {
+	// CollectionsStoring answers the live collections that store the value under the key - trashed
+	// and archived collections left out.
+	CollectionsStoring(ctx context.Context, key domain.Key, value string) ([]shared.ID, error)
+}
+
 // HubCounts counts the workspace's hubs by what they store under keys.
 type HubCounts interface {
 	// CountHubs answers, per key, how many live hubs store true, how many false, and how many live

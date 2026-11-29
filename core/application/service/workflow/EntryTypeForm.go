@@ -34,6 +34,16 @@ const (
 type FormDesk struct {
 	Fields   repository.CustomFields
 	Compiler expression.Compiler
+	// Portal refuses a form that would bring the type to the portal of a collection leaving out
+	// Types and forms beside the desk (UC-WRK-50 check 16). Nil refuses nothing.
+	Portal PortalNeed
+}
+
+// PortalNeed answers whether a type, with its form, may reach the portal: it refuses
+// module.needed where a collection that leaves out Types and forms would offer it there while the
+// desk is on at its hub. It reads inside the caller's unit of work and authorises nothing.
+type PortalNeed interface {
+	RefuseLeftOut(ctx context.Context, actor appshared.ActorContext, entryType domain.EntryType) error
 }
 
 // SetEntryTypeFormCommand is the input, typed.
@@ -82,6 +92,11 @@ func (h SetEntryTypeForm) Execute(ctx context.Context, actor appshared.ActorCont
 		}
 		now := h.Registry.Clock.Now()
 		next, changes := current.WithForm(form, now)
+		if h.Desk.Portal != nil {
+			if err := h.Desk.Portal.RefuseLeftOut(ctx, actor, next); err != nil {
+				return err
+			}
+		}
 		changed = next
 		if current.Stored() {
 			if err := h.Registry.Types.Update(ctx, next, current.Version); err != nil {
