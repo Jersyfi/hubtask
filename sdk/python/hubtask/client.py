@@ -901,6 +901,10 @@ class Client:
         """Reconcile a source's payload"""
         return self._call("POST", "/hubs/{hubId}/cis:reconcile", {"hubId": hub_id}, None, {}, body, "json", "application/json", "json")
 
+    def export_cis(self, hub_id: str, body: "CiExport", *, idempotency_key: str | None = None) -> bytes:
+        """A hub's objects, as a file"""
+        return self._call("POST", "/hubs/{hubId}/cis:export", {"hubId": hub_id}, None, {"Idempotency-Key": idempotency_key}, body, "json", "application/json", "raw")
+
     def import_ci_file(self, hub_id: str, body: "CiFileImport") -> "CiRun":
         """Import a file of objects"""
         return self._call("POST", "/hubs/{hubId}/cis:import", {"hubId": hub_id}, None, {}, body, "json", "application/json", "json")

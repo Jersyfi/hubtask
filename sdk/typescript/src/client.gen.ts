@@ -1109,6 +1109,11 @@ export class HubtaskClient {
     return this.call("POST", "/hubs/{hubId}/cis:reconcile", { "hubId": hubId }, undefined, {  }, body, "json", "application/json", "json", options.signal);
   }
 
+  /** A hub's objects, as a file */
+  exportCis(hubId: string, body: NonNullable<operations["exportCis"]['requestBody']>['content']["application/json"], options: CallOptions & { readonly idempotencyKey?: string } = {}): Promise<Response> {
+    return this.call("POST", "/hubs/{hubId}/cis:export", { "hubId": hubId }, undefined, { "Idempotency-Key": options.idempotencyKey }, body, "json", "application/json", "raw", options.signal);
+  }
+
   /** Import a file of objects */
   importCiFile(hubId: string, body: NonNullable<operations["importCiFile"]['requestBody']>['content']["application/json"], options: CallOptions = {}): Promise<operations["importCiFile"]['responses'][200]['content']["application/json"]> {
     return this.call("POST", "/hubs/{hubId}/cis:import", { "hubId": hubId }, undefined, {  }, body, "json", "application/json", "json", options.signal);

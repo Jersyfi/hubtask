@@ -897,6 +897,16 @@ var generatedCommands = []door{
 			{Name: "survivor_id", Kind: "uuid", Help: "The object that stays; absent says the objects are distinct", Required: false},
 		},
 		HasBody: true, BodyRequired: false, IfMatch: false, StepUp: false, List: false, Columns: []string{"id", "name", "version"}},
+	{Group: "ci", Verb: "export", OperationID: "exportCis", Method: "POST", Path: "/hubs/{hubId}/cis:export", Summary: "A hub's objects, as a file",
+		PathParams: []doorParam{
+			{Name: "hubId", Kind: "uuid", Help: "", Required: true},
+		},
+		Body: []doorParam{
+			{Name: "class_key", Kind: "string", Help: "An object type; its descendants are included", Required: false},
+			{Name: "format", Kind: "string", Help: "", Required: true},
+			{Name: "include_retired", Kind: "boolean", Help: "Also the objects in the stages RETIRED and DISPOSED", Required: false},
+		},
+		HasBody: true, BodyRequired: true, IfMatch: false, StepUp: false, List: false, Columns: []string{"count", "generated_at", "truncated"}},
 	{Group: "ci", Verb: "files", OperationID: "listCiAttachments", Method: "GET", Path: "/cis/{ciId}/attachments", Summary: "An object's files",
 		PathParams: []doorParam{
 			{Name: "ciId", Kind: "uuid", Help: "", Required: true},

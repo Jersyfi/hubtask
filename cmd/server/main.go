@@ -2893,6 +2893,7 @@ func run() error {
 		cmdbservice.ListCiSources{Inventory: inventory}.Descriptor(),
 		cmdbservice.DefineCiSource{Inventory: inventory}.Descriptor(),
 		cmdbservice.ListCis{Inventory: inventory}.Descriptor(),
+		cmdbservice.ExportCis{Inventory: inventory}.Descriptor(),
 		cmdbservice.ReadCi{Inventory: inventory}.Descriptor(),
 		cmdbservice.CreateCi{Inventory: inventory}.Descriptor(),
 		cmdbservice.UpdateCi{Inventory: inventory}.Descriptor(),

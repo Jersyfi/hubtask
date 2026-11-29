@@ -2941,6 +2941,24 @@ func (e CiDecisionOutcome) Valid() bool {
 	}
 }
 
+// Defines values for CiExportFormat.
+const (
+	CiExportFormatCSV  CiExportFormat = "CSV"
+	CiExportFormatJSON CiExportFormat = "JSON"
+)
+
+// Valid indicates whether the value is a known member of the CiExportFormat enum.
+func (e CiExportFormat) Valid() bool {
+	switch e {
+	case CiExportFormatCSV:
+		return true
+	case CiExportFormatJSON:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for CiFileImportFormat.
 const (
 	CiFileImportFormatCSV       CiFileImportFormat = "CSV"
@@ -16135,6 +16153,27 @@ type CiDuplicateResolved struct {
 	Merged  bool                `json:"merged"`
 	Name    *string             `json:"name,omitempty"`
 	Version *int                `json:"version,omitempty"`
+}
+
+// CiExport defines model for CiExport.
+type CiExport struct {
+	// ClassKey An object type; its descendants are included.
+	ClassKey *string        `json:"class_key,omitempty"`
+	Format   CiExportFormat `json:"format"`
+
+	// IncludeRetired Also the objects in the stages RETIRED and DISPOSED.
+	IncludeRetired *bool `json:"include_retired,omitempty"`
+}
+
+// CiExportFormat defines model for CiExport.Format.
+type CiExportFormat string
+
+// CiExportDocument defines model for CiExportDocument.
+type CiExportDocument struct {
+	Count       int                 `json:"count"`
+	GeneratedAt time.Time           `json:"generated_at"`
+	Rows        []ConfigurationItem `json:"rows"`
+	Truncated   bool                `json:"truncated"`
 }
 
 // CiFileImport defines model for CiFileImport.
@@ -31330,6 +31369,12 @@ type ListCisParams struct {
 	IncludeMerged *bool               `form:"include_merged,omitempty" json:"include_merged,omitempty"`
 }
 
+// ExportCisParams defines parameters for ExportCis.
+type ExportCisParams struct {
+	// IdempotencyKey A UUID; identical requests return the same result for 24 h. Two answers are not kept: a `5xx`, and `403 auth.step_up_required` - neither is an outcome of the request, so the repeat reaches the operation again. A client that is asked for a proof retries with the proof under the same key.
+	IdempotencyKey *IdempotencyKey `json:"Idempotency-Key,omitempty"`
+}
+
 // DefineCiConnectorParams defines parameters for DefineCiConnector.
 type DefineCiConnectorParams struct {
 	// IfMatch The ETag of the state last read (optimistic locking).
@@ -33809,6 +33854,9 @@ type DefineCiGroupJSONRequestBody = CiGroupDefine
 // CreateCiJSONRequestBody defines body for CreateCi for application/json ContentType.
 type CreateCiJSONRequestBody = ConfigurationItemCreate
 
+// ExportCisJSONRequestBody defines body for ExportCis for application/json ContentType.
+type ExportCisJSONRequestBody = CiExport
+
 // ImportCiFileJSONRequestBody defines body for ImportCiFile for application/json ContentType.
 type ImportCiFileJSONRequestBody = CiFileImport
 
@@ -36222,6 +36270,9 @@ type ServerInterface interface {
 	// CreateCi Make an object by hand
 	// (POST /hubs/{hubId}/cis)
 	CreateCi(w http.ResponseWriter, r *http.Request, hubId openapi_types.UUID)
+	// ExportCis A hub's objects, as a file
+	// (POST /hubs/{hubId}/cis:export)
+	ExportCis(w http.ResponseWriter, r *http.Request, hubId openapi_types.UUID, params ExportCisParams)
 	// ImportCiFile Import a file of objects
 	// (POST /hubs/{hubId}/cis:import)
 	ImportCiFile(w http.ResponseWriter, r *http.Request, hubId openapi_types.UUID)
@@ -51555,6 +51606,56 @@ func (siw *ServerInterfaceWrapper) CreateCi(w http.ResponseWriter, r *http.Reque
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.CreateCi(w, r, hubId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ExportCis operation middleware
+func (siw *ServerInterfaceWrapper) ExportCis(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "hubId" -------------
+	var hubId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "hubId", r.PathValue("hubId"), &hubId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "hubId", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ExportCisParams
+
+	headers := r.Header
+
+	// ------------- Optional header parameter "Idempotency-Key" -------------
+	if valueList, found := headers[http.CanonicalHeaderKey("Idempotency-Key")]; found {
+		var IdempotencyKey IdempotencyKey
+		n := len(valueList)
+		if n != 1 {
+			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "Idempotency-Key", Count: n})
+			return
+		}
+
+		err = runtime.BindStyledParameterWithOptions("simple", "Idempotency-Key", valueList[0], &IdempotencyKey, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: "uuid"})
+		if err != nil {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "Idempotency-Key", Err: err})
+			return
+		}
+
+		params.IdempotencyKey = &IdempotencyKey
+
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ExportCis(w, r, hubId, params)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -69422,6 +69523,7 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/hubs/{hubId}/cis", wrapper.ListCis)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/hubs/{hubId}/cis", wrapper.CreateCi)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/hubs/{hubId}/cis:reconcile", wrapper.ReconcileCis)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/hubs/{hubId}/cis:export", wrapper.ExportCis)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/hubs/{hubId}/cis:import", wrapper.ImportCiFile)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/hubs/{hubId}/ci-runs", wrapper.ListCiRuns)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/ci-runs/{runId}", wrapper.ReadCiRun)

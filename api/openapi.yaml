@@ -5050,6 +5050,51 @@ paths:
               schema: { $ref: "#/components/schemas/CiRun" }
         "4XX":
           $ref: "#/components/responses/Problem"
+  /hubs/{hubId}/cis:export:
+    parameters:
+      - name: hubId
+        in: path
+        required: true
+        schema: { type: string, format: uuid }
+    post:
+      tags: [cmdb]
+      operationId: exportCis
+      x-hubtask-rest: generated
+      x-hubtask-rest-writer: { by: cisExportWriter, members: [format] }
+      x-hubtask-cli: "ci export"
+      summary: A hub's objects, as a file
+      description: >
+        Every object of the hub in the order `GET /hubs/{hubId}/cis` lists them, narrowed to an
+        object type and its descendants when one is given, as a CSV file or a JSON document.
+        Merged duplicates are left out; retired and disposed objects only with
+        `include_retired`. Needs READ on the hub, as the list does. No product needs to be on:
+        exporting is the base's. The export is recorded in the audit trail. At most
+        max_export_rows objects; a result that reached the cap is answered up to the cap with the
+        Export-Truncated header set. The CSV file has fixed columns, a cell a spreadsheet would
+        read as a formula prefixed with a quote mark, and the attributes as one JSON cell.
+      parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/CiExport" }
+      responses:
+        "200":
+          description: The objects
+          headers:
+            Export-Truncated:
+              description: >
+                Present and true when the result reached max_export_rows and the file holds only
+                the first of a longer answer. Absent otherwise.
+              schema: { type: boolean }
+          content:
+            text/csv:
+              schema: { type: string }
+            application/json:
+              schema: { $ref: "#/components/schemas/CiExportDocument" }
+        "4XX":
+          $ref: "#/components/responses/Problem"
   /hubs/{hubId}/cis:import:
     parameters:
       - name: hubId
@@ -46850,6 +46895,27 @@ components:
       properties:
         data: { type: array, items: { $ref: "#/components/schemas/ConfigurationItem" } }
         next: { type: [string, "null"], format: uuid }
+
+    CiExport:
+      type: object
+      required: [format]
+      properties:
+        format: { type: string, enum: [CSV, JSON] }
+        class_key:
+          type: string
+          description: An object type; its descendants are included.
+        include_retired:
+          type: boolean
+          description: Also the objects in the stages RETIRED and DISPOSED.
+
+    CiExportDocument:
+      type: object
+      required: [generated_at, count, truncated, rows]
+      properties:
+        generated_at: { type: string, format: date-time }
+        count: { type: integer }
+        truncated: { type: boolean }
+        rows: { type: array, items: { $ref: "#/components/schemas/ConfigurationItem" } }
 
     ConfigurationItemCreate:
       type: object

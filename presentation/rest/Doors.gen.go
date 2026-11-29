@@ -270,6 +270,7 @@ var restDoors = map[string]restDoor{
 	"explainAccess":                     {UseCase: "ExplainAccess", Status: 200, Query: []string{"account_id", "action", "permission", "scope_id", "scope_type"}, IfMatch: false, IfMatchAs: "", StepUp: false, BodyRequired: false, ETag: "", BodyAs: "", Location: "", NullClears: false, Integers: []string(nil)},
 	"explainConfig":                     {UseCase: "ExplainConfig", Status: 200, Query: []string{"hub_id", "key"}, IfMatch: false, IfMatchAs: "", StepUp: false, BodyRequired: false, ETag: "", BodyAs: "", Location: "", NullClears: false, Integers: []string(nil)},
 	"exportAuditTrail":                  {UseCase: "ExportAuditTrail", Status: 202, Query: []string(nil), IfMatch: false, IfMatchAs: "", StepUp: false, BodyRequired: true, ETag: "", BodyAs: "", Location: "", NullClears: false, Integers: []string(nil), UTC: []string{"from", "to"}},
+	"exportCis":                         {UseCase: "ExportCis", Status: 200, Query: []string(nil), IfMatch: false, IfMatchAs: "", StepUp: false, BodyRequired: true, ETag: "", BodyAs: "", Location: "", NullClears: false, Integers: []string(nil), Writer: (*RestController).cisExportWriter, WriterMembers: []string{"format"}},
 	"exportConfig":                      {UseCase: "ExportConfig", Status: 200, Query: []string{"hub_id"}, IfMatch: false, IfMatchAs: "", StepUp: false, BodyRequired: false, ETag: "hash", BodyAs: "", Location: "", NullClears: false, Integers: []string(nil)},
 	"exportItems":                       {UseCase: "ExportItems", Status: 200, Query: []string(nil), IfMatch: false, IfMatchAs: "", StepUp: false, BodyRequired: true, ETag: "", BodyAs: "", Location: "", NullClears: false, Integers: []string(nil), Flatten: map[string]map[string]string{"query": {"filter": "filter", "include_archived": "include_archived", "include_trashed": "include_trashed", "q": "q", "scope.container_id": "scope_container_id", "scope.include_descendants": "include_descendants", "scope.item_id": "scope_item_id", "sort": "sort"}}, Writer: (*RestController).exportItemsWriter, WriterMembers: []string{"format", "time_zone"}},
 	"exportPage":                        {UseCase: "ExportPage", Status: 200, Query: []string(nil), IfMatch: false, IfMatchAs: "", StepUp: false, BodyRequired: false, ETag: "", BodyAs: "", Location: "", NullClears: false, Integers: []string(nil)},
@@ -2591,6 +2592,13 @@ func (c *RestController) ExplainConfig(w http.ResponseWriter, r *http.Request, p
 func (c *RestController) ExportAuditTrail(w http.ResponseWriter, r *http.Request) {
 	var body openapi.ExportAuditTrailJSONRequestBody
 	c.door(w, r, restDoors["exportAuditTrail"], usecase.Input{}, nil, &body, answerBy(acceptedJob))
+}
+
+// ExportCis answers POST /hubs/{hubId}/cis:export by the generated mapping.
+func (c *RestController) ExportCis(w http.ResponseWriter, r *http.Request, hubId openapi_types.UUID, params openapi.ExportCisParams) {
+	var body openapi.ExportCisJSONRequestBody
+	var answer openapi.CiExportDocument
+	c.door(w, r, restDoors["exportCis"], usecase.Input{"hub_id": hubId.String()}, params, &body, &answer)
 }
 
 // ExportConfig answers GET /config by the generated mapping.

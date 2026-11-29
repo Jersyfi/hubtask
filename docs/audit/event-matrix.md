@@ -323,6 +323,7 @@ prompts and responses. The `changes` of an entry are masked per field classifica
 | `cmdb.ci_read` | ReadCmdbHealth | `cmdb_ci` | INFO | When refused |
 | `cmdb.ci_read` | ReadServiceMap | `cmdb_ci` | INFO | When refused |
 | `cmdb.ci_unaffected` | UnaffectEntryCi | `work_item` | INFO | Every time |
+| `cmdb.cis_exported` | ExportCis | `container` | INFO | Every time |
 | `cmdb.class_defined` | DefineCiClass | `cmdb_class` | INFO | Every time |
 | `cmdb.configuration_read` | ListCiClasses | `cmdb_class` | INFO | When refused |
 | `cmdb.configuration_read` | ListCiRelationTypes | `cmdb_relation_type` | INFO | When refused |

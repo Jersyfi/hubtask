@@ -6931,6 +6931,17 @@ class ConfigurationItemList(TypedDict, total=False):
     data: Required[list["ConfigurationItem"]]
     next: str | None
 
+class CiExport(TypedDict, total=False):
+    format: Required[Literal["CSV", "JSON"]]
+    class_key: str
+    include_retired: bool
+
+class CiExportDocument(TypedDict, total=False):
+    generated_at: Required[str]
+    count: Required[int]
+    truncated: Required[bool]
+    rows: Required[list["ConfigurationItem"]]
+
 ConfigurationItemCreate = TypedDict("ConfigurationItemCreate", {
     "class": Required[str],
     "name": Required[str],

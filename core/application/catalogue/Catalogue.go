@@ -407,6 +407,7 @@ func Descriptors() []usecase.Descriptor {
 		cmdbservice.ListCiSources{}.Descriptor(),
 		cmdbservice.DefineCiSource{}.Descriptor(),
 		cmdbservice.ListCis{}.Descriptor(),
+		cmdbservice.ExportCis{}.Descriptor(),
 		cmdbservice.ReadCi{}.Descriptor(),
 		cmdbservice.CreateCi{}.Descriptor(),
 		cmdbservice.UpdateCi{}.Descriptor(),

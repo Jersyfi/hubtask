@@ -2947,6 +2947,24 @@ func (e CiDecisionOutcome) Valid() bool {
 	}
 }
 
+// Defines values for CiExportFormat.
+const (
+	CiExportFormatCSV  CiExportFormat = "CSV"
+	CiExportFormatJSON CiExportFormat = "JSON"
+)
+
+// Valid indicates whether the value is a known member of the CiExportFormat enum.
+func (e CiExportFormat) Valid() bool {
+	switch e {
+	case CiExportFormatCSV:
+		return true
+	case CiExportFormatJSON:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for CiFileImportFormat.
 const (
 	CiFileImportFormatCSV       CiFileImportFormat = "CSV"
@@ -16141,6 +16159,27 @@ type CiDuplicateResolved struct {
 	Merged  bool                `json:"merged"`
 	Name    *string             `json:"name,omitempty"`
 	Version *int                `json:"version,omitempty"`
+}
+
+// CiExport defines model for CiExport.
+type CiExport struct {
+	// ClassKey An object type; its descendants are included.
+	ClassKey *string        `json:"class_key,omitempty"`
+	Format   CiExportFormat `json:"format"`
+
+	// IncludeRetired Also the objects in the stages RETIRED and DISPOSED.
+	IncludeRetired *bool `json:"include_retired,omitempty"`
+}
+
+// CiExportFormat defines model for CiExport.Format.
+type CiExportFormat string
+
+// CiExportDocument defines model for CiExportDocument.
+type CiExportDocument struct {
+	Count       int                 `json:"count"`
+	GeneratedAt time.Time           `json:"generated_at"`
+	Rows        []ConfigurationItem `json:"rows"`
+	Truncated   bool                `json:"truncated"`
 }
 
 // CiFileImport defines model for CiFileImport.
@@ -31336,6 +31375,12 @@ type ListCisParams struct {
 	IncludeMerged *bool               `form:"include_merged,omitempty" json:"include_merged,omitempty"`
 }
 
+// ExportCisParams defines parameters for ExportCis.
+type ExportCisParams struct {
+	// IdempotencyKey A UUID; identical requests return the same result for 24 h. Two answers are not kept: a `5xx`, and `403 auth.step_up_required` - neither is an outcome of the request, so the repeat reaches the operation again. A client that is asked for a proof retries with the proof under the same key.
+	IdempotencyKey *IdempotencyKey `json:"Idempotency-Key,omitempty"`
+}
+
 // DefineCiConnectorParams defines parameters for DefineCiConnector.
 type DefineCiConnectorParams struct {
 	// IfMatch The ETag of the state last read (optimistic locking).
@@ -33814,6 +33859,9 @@ type DefineCiGroupJSONRequestBody = CiGroupDefine
 
 // CreateCiJSONRequestBody defines body for CreateCi for application/json ContentType.
 type CreateCiJSONRequestBody = ConfigurationItemCreate
+
+// ExportCisJSONRequestBody defines body for ExportCis for application/json ContentType.
+type ExportCisJSONRequestBody = CiExport
 
 // ImportCiFileJSONRequestBody defines body for ImportCiFile for application/json ContentType.
 type ImportCiFileJSONRequestBody = CiFileImport
@@ -40816,6 +40864,24 @@ type ClientInterface interface {
 	//
 	// Corresponds with POST /hubs/{hubId}/cis (the `CreateCi` operationId).
 	CreateCi(ctx context.Context, hubId openapi_types.UUID, body CreateCiJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ExportCisWithBody A hub's objects, as a file
+	//
+	// Every object of the hub in the order `GET /hubs/{hubId}/cis` lists them, narrowed to an object type and its descendants when one is given, as a CSV file or a JSON document. Merged duplicates are left out; retired and disposed objects only with `include_retired`. Needs READ on the hub, as the list does. No product needs to be on: exporting is the base's. The export is recorded in the audit trail. At most max_export_rows objects; a result that reached the cap is answered up to the cap with the Export-Truncated header set. The CSV file has fixed columns, a cell a spreadsheet would read as a formula prefixed with a quote mark, and the attributes as one JSON cell.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /hubs/{hubId}/cis:export (the `ExportCis` operationId).
+	ExportCisWithBody(ctx context.Context, hubId openapi_types.UUID, params *ExportCisParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ExportCis A hub's objects, as a file
+	//
+	// Every object of the hub in the order `GET /hubs/{hubId}/cis` lists them, narrowed to an object type and its descendants when one is given, as a CSV file or a JSON document. Merged duplicates are left out; retired and disposed objects only with `include_retired`. Needs READ on the hub, as the list does. No product needs to be on: exporting is the base's. The export is recorded in the audit trail. At most max_export_rows objects; a result that reached the cap is answered up to the cap with the Export-Truncated header set. The CSV file has fixed columns, a cell a spreadsheet would read as a formula prefixed with a quote mark, and the attributes as one JSON cell.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /hubs/{hubId}/cis:export (the `ExportCis` operationId).
+	ExportCis(ctx context.Context, hubId openapi_types.UUID, params *ExportCisParams, body ExportCisJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// ImportCiFileWithBody Import a file of objects
 	//
@@ -59310,6 +59376,44 @@ func (c *Client) CreateCiWithBody(ctx context.Context, hubId openapi_types.UUID,
 // Corresponds with POST /hubs/{hubId}/cis (the `CreateCi` operationId).
 func (c *Client) CreateCi(ctx context.Context, hubId openapi_types.UUID, body CreateCiJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewCreateCiRequest(c.Server, hubId, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ExportCisWithBody A hub's objects, as a file
+//
+// Every object of the hub in the order `GET /hubs/{hubId}/cis` lists them, narrowed to an object type and its descendants when one is given, as a CSV file or a JSON document. Merged duplicates are left out; retired and disposed objects only with `include_retired`. Needs READ on the hub, as the list does. No product needs to be on: exporting is the base's. The export is recorded in the audit trail. At most max_export_rows objects; a result that reached the cap is answered up to the cap with the Export-Truncated header set. The CSV file has fixed columns, a cell a spreadsheet would read as a formula prefixed with a quote mark, and the attributes as one JSON cell.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /hubs/{hubId}/cis:export (the `ExportCis` operationId).
+func (c *Client) ExportCisWithBody(ctx context.Context, hubId openapi_types.UUID, params *ExportCisParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewExportCisRequestWithBody(c.Server, hubId, params, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ExportCis A hub's objects, as a file
+//
+// Every object of the hub in the order `GET /hubs/{hubId}/cis` lists them, narrowed to an object type and its descendants when one is given, as a CSV file or a JSON document. Merged duplicates are left out; retired and disposed objects only with `include_retired`. Needs READ on the hub, as the list does. No product needs to be on: exporting is the base's. The export is recorded in the audit trail. At most max_export_rows objects; a result that reached the cap is answered up to the cap with the Export-Truncated header set. The CSV file has fixed columns, a cell a spreadsheet would read as a formula prefixed with a quote mark, and the attributes as one JSON cell.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /hubs/{hubId}/cis:export (the `ExportCis` operationId).
+func (c *Client) ExportCis(ctx context.Context, hubId openapi_types.UUID, params *ExportCisParams, body ExportCisJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewExportCisRequest(c.Server, hubId, params, body)
 	if err != nil {
 		return nil, err
 	}
@@ -93039,6 +93143,68 @@ func NewCreateCiRequestWithBody(server string, hubId openapi_types.UUID, content
 	return req, nil
 }
 
+// NewExportCisRequest calls the generic ExportCis builder with application/json body
+func NewExportCisRequest(server string, hubId openapi_types.UUID, params *ExportCisParams, body ExportCisJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := json.Marshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewExportCisRequestWithBody(server, hubId, params, "application/json", bodyReader)
+}
+
+// NewExportCisRequestWithBody constructs an http.Request for the ExportCis method, with any body, and a specified content type
+func NewExportCisRequestWithBody(server string, hubId openapi_types.UUID, params *ExportCisParams, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "hubId", hubId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/hubs/%s/cis:export", pathParam0)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	if params != nil {
+
+		if params.IdempotencyKey != nil {
+			var headerParam0 string
+
+			headerParam0, err = runtime.StyleParamWithOptions("simple", false, "Idempotency-Key", *params.IdempotencyKey, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: "uuid"})
+			if err != nil {
+				return nil, err
+			}
+
+			req.Header.Set("Idempotency-Key", headerParam0)
+		}
+
+	}
+
+	return req, nil
+}
+
 // NewImportCiFileRequest calls the generic ImportCiFile builder with application/json body
 func NewImportCiFileRequest(server string, hubId openapi_types.UUID, body ImportCiFileJSONRequestBody) (*http.Request, error) {
 	var bodyReader io.Reader
@@ -123930,6 +124096,24 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with POST /hubs/{hubId}/cis (the `CreateCi` operationId).
 	CreateCiWithResponse(ctx context.Context, hubId openapi_types.UUID, body CreateCiJSONRequestBody, reqEditors ...RequestEditorFn) (*CreateCiResult, error)
 
+	// ExportCisWithBodyWithResponse A hub's objects, as a file
+	//
+	// Every object of the hub in the order `GET /hubs/{hubId}/cis` lists them, narrowed to an object type and its descendants when one is given, as a CSV file or a JSON document. Merged duplicates are left out; retired and disposed objects only with `include_retired`. Needs READ on the hub, as the list does. No product needs to be on: exporting is the base's. The export is recorded in the audit trail. At most max_export_rows objects; a result that reached the cap is answered up to the cap with the Export-Truncated header set. The CSV file has fixed columns, a cell a spreadsheet would read as a formula prefixed with a quote mark, and the attributes as one JSON cell.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /hubs/{hubId}/cis:export (the `ExportCis` operationId).
+	ExportCisWithBodyWithResponse(ctx context.Context, hubId openapi_types.UUID, params *ExportCisParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*ExportCisResult, error)
+
+	// ExportCisWithResponse A hub's objects, as a file
+	//
+	// Every object of the hub in the order `GET /hubs/{hubId}/cis` lists them, narrowed to an object type and its descendants when one is given, as a CSV file or a JSON document. Merged duplicates are left out; retired and disposed objects only with `include_retired`. Needs READ on the hub, as the list does. No product needs to be on: exporting is the base's. The export is recorded in the audit trail. At most max_export_rows objects; a result that reached the cap is answered up to the cap with the Export-Truncated header set. The CSV file has fixed columns, a cell a spreadsheet would read as a formula prefixed with a quote mark, and the attributes as one JSON cell.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /hubs/{hubId}/cis:export (the `ExportCis` operationId).
+	ExportCisWithResponse(ctx context.Context, hubId openapi_types.UUID, params *ExportCisParams, body ExportCisJSONRequestBody, reqEditors ...RequestEditorFn) (*ExportCisResult, error)
+
 	// ImportCiFileWithBodyWithResponse Import a file of objects
 	//
 	// A CSV table or a JSON array read by a mapping, or a CycloneDX or SPDX bill of materials, through the reconciliation as the source named. A dry run writes nothing. Needs WRITE_ITEMS on the hub.
@@ -151443,6 +151627,61 @@ func (r CreateCiResult) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r CreateCiResult) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+// ExportCisResult200Headers the declared response headers of an HTTP 200 response for ExportCis
+type ExportCisResult200Headers struct {
+	ExportTruncated *bool
+}
+
+type ExportCisResult struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *CiExportDocument
+	// ApplicationproblemJSON4XX the response for an HTTP 4XX `application/problem+json` response
+	ApplicationproblemJSON4XX *Problem
+	// Headers200 the parsed response headers for an HTTP 200 response
+	Headers200 *ExportCisResult200Headers
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r ExportCisResult) GetJSON200() *CiExportDocument {
+	return r.JSON200
+}
+
+// GetApplicationproblemJSON4XX returns the response for an HTTP 4XX `application/problem+json` response
+func (r ExportCisResult) GetApplicationproblemJSON4XX() *Problem {
+	return r.ApplicationproblemJSON4XX
+}
+
+// GetBody returns the raw response body bytes
+func (r ExportCisResult) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ExportCisResult) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ExportCisResult) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ExportCisResult) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -186733,6 +186972,36 @@ func (c *ClientWithResponses) CreateCiWithResponse(ctx context.Context, hubId op
 	return ParseCreateCiResult(rsp)
 }
 
+// ExportCisWithBodyWithResponse A hub's objects, as a file
+//
+// Every object of the hub in the order `GET /hubs/{hubId}/cis` lists them, narrowed to an object type and its descendants when one is given, as a CSV file or a JSON document. Merged duplicates are left out; retired and disposed objects only with `include_retired`. Needs READ on the hub, as the list does. No product needs to be on: exporting is the base's. The export is recorded in the audit trail. At most max_export_rows objects; a result that reached the cap is answered up to the cap with the Export-Truncated header set. The CSV file has fixed columns, a cell a spreadsheet would read as a formula prefixed with a quote mark, and the attributes as one JSON cell.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /hubs/{hubId}/cis:export (the `ExportCis` operationId).
+func (c *ClientWithResponses) ExportCisWithBodyWithResponse(ctx context.Context, hubId openapi_types.UUID, params *ExportCisParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*ExportCisResult, error) {
+	rsp, err := c.ExportCisWithBody(ctx, hubId, params, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseExportCisResult(rsp)
+}
+
+// ExportCisWithResponse A hub's objects, as a file
+//
+// Every object of the hub in the order `GET /hubs/{hubId}/cis` lists them, narrowed to an object type and its descendants when one is given, as a CSV file or a JSON document. Merged duplicates are left out; retired and disposed objects only with `include_retired`. Needs READ on the hub, as the list does. No product needs to be on: exporting is the base's. The export is recorded in the audit trail. At most max_export_rows objects; a result that reached the cap is answered up to the cap with the Export-Truncated header set. The CSV file has fixed columns, a cell a spreadsheet would read as a formula prefixed with a quote mark, and the attributes as one JSON cell.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /hubs/{hubId}/cis:export (the `ExportCis` operationId).
+func (c *ClientWithResponses) ExportCisWithResponse(ctx context.Context, hubId openapi_types.UUID, params *ExportCisParams, body ExportCisJSONRequestBody, reqEditors ...RequestEditorFn) (*ExportCisResult, error) {
+	rsp, err := c.ExportCis(ctx, hubId, params, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseExportCisResult(rsp)
+}
+
 // ImportCiFileWithBodyWithResponse Import a file of objects
 //
 // A CSV table or a JSON array read by a mapping, or a CycloneDX or SPDX bill of materials, through the reconciliation as the source named. A dry run writes nothing. Needs WRITE_ITEMS on the hub.
@@ -212863,6 +213132,55 @@ func ParseCreateCiResult(rsp *http.Response) (*CreateCiResult, error) {
 		}
 		response.ApplicationproblemJSON4XX = &dest
 
+	}
+
+	return response, nil
+}
+
+// ParseExportCisResult parses an HTTP response from a ExportCisWithResponse call
+func ParseExportCisResult(rsp *http.Response) (*ExportCisResult, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ExportCisResult{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest CiExportDocument
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode/100 == 4:
+		var dest Problem
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON4XX = &dest
+
+	case rsp.StatusCode == 200:
+		// Content-type (text/csv) unsupported
+
+	}
+
+	switch {
+	case rsp.StatusCode == 200:
+		var headers ExportCisResult200Headers
+		if values := rsp.Header.Values("Export-Truncated"); len(values) > 0 {
+			var value bool
+			if err := runtime.BindStyledParameterWithOptions("simple", "Export-Truncated", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "boolean", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.ExportTruncated = &value
+		}
+		response.Headers200 = &headers
 	}
 
 	return response, nil

@@ -792,7 +792,7 @@ func TestTimeIsHandedToAccounting(t *testing.T) {
 	}
 }
 
-// The export of time records is the base's (TestTheThreeExportsNeedNoProduct).
+// The export of time records is the base's (TestTheExportsNeedNoProduct).
 func TestEveryTimeUseCaseIsInTheTimeModule(t *testing.T) {
 	k := Keeper{}
 	for _, d := range []usecase.Descriptor{

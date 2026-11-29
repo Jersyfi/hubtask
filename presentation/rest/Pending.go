@@ -3605,3 +3605,7 @@ func (pending) ListTimeRecordHistory(w http.ResponseWriter, r *http.Request, _ o
 func (pending) ListPostHistory(w http.ResponseWriter, r *http.Request, _ openapi.PageId, _ openapi.ListPostHistoryParams) {
 	notAvailable(w, r)
 }
+
+func (pending) ExportCis(w http.ResponseWriter, r *http.Request, _ openapi.HubId, _ openapi.ExportCisParams) {
+	notAvailable(w, r)
+}
