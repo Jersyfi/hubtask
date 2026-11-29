@@ -184,6 +184,20 @@ test('chromium: an object of a kind the board does not know is drawn as its plac
   const place = canvas.locator('g.unknown[data-unknown-kind=TABLE]');
   await place.waitFor({ timeout: 20_000 });
   assert.equal(await place.locator('text').textContent(), 'An object from a newer Hubtask');
+  // The board draws the place's words in the primary tone; only the read-only embed quiets them.
+  const tone = await place.locator('text').evaluate((text) => {
+    const probe = document.createElementNS('http://www.w3.org/2000/svg', 'text');
+    text.after(probe);
+    const fillOf = (value) => {
+      probe.style.fill = value;
+      return getComputedStyle(probe).fill;
+    };
+    const tones = { drawn: getComputedStyle(text).fill, primary: fillOf('var(--text-primary)'), secondary: fillOf('var(--text-secondary)') };
+    probe.remove();
+    return tones;
+  });
+  assert.notEqual(tone.primary, tone.secondary);
+  assert.equal(tone.drawn, tone.primary, 'the place\'s words on the board are not in the primary tone');
   assert.equal(await canvas.getByText('Risk').count(), 0, 'the place draws a member of the object');
   assert.deepEqual(failures, []);
 });

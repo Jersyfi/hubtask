@@ -120,7 +120,7 @@
         </defs>
         {#each elements as e (e.id)}
           {#if !isKnownKind(e.kind)}
-            <Unknown element={e} ctx={NONE_CHOSEN} />
+            <Unknown element={e} ctx={NONE_CHOSEN} isQuiet />
           {:else if e.kind === 'FRAME'}
             <path class="frame" d={outlinePath(e)} />
             <text x={e.x} y={e.y - 8} class="frame-name">{e.text}</text>
