@@ -728,6 +728,42 @@ func (q *Queries) LockHubWhiteboards(ctx context.Context, hubID pgtype.UUID) err
 	return err
 }
 
+const moveWhiteboardToHub = `-- name: MoveWhiteboardToHub :execrows
+UPDATE whiteboard SET hub_id = $1, parent_page_id = $2,
+  order_key = $3, updated_by = $4, updated_at = $5,
+  version = version + 1
+WHERE tenant_id = current_tenant_id() AND id = $6 AND version = $7
+  AND deleted_at IS NULL
+`
+
+type MoveWhiteboardToHubParams struct {
+	HubID           pgtype.UUID
+	ParentPageID    pgtype.UUID
+	OrderKey        *string
+	UpdatedBy       pgtype.UUID
+	UpdatedAt       pgtype.Timestamptz
+	ID              pgtype.UUID
+	ExpectedVersion int32
+}
+
+// A board's move to another hub (contract §8): its hub and place, at the version read; zero rows is
+// a board changed meanwhile. Its versions, comments, files and references are keyed by the board.
+func (q *Queries) MoveWhiteboardToHub(ctx context.Context, arg MoveWhiteboardToHubParams) (int64, error) {
+	result, err := q.db.Exec(ctx, moveWhiteboardToHub,
+		arg.HubID,
+		arg.ParentPageID,
+		arg.OrderKey,
+		arg.UpdatedBy,
+		arg.UpdatedAt,
+		arg.ID,
+		arg.ExpectedVersion,
+	)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
 const nameWhiteboardVersion = `-- name: NameWhiteboardVersion :execrows
 UPDATE whiteboard_version SET name = $1
 WHERE tenant_id = current_tenant_id() AND whiteboard_id = $2 AND seq = $3

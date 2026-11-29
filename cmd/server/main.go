@@ -2182,6 +2182,8 @@ func run() error {
 		People: authorizer,
 		// A copy's target hub, which the gate does not read from the input, is judged here.
 		Products: modules,
+		// Whom a move to another hub's preview asks whether they read the board there.
+		Reaching: postgres.NewPostRepository(),
 		Mentions: notification.RecordWhiteboardMention{
 			Notifications: notifications, Accounts: accounts, Preferences: notificationPreferences,
 			Jobs: jobs, IDs: ids, Signals: metrics,
@@ -2705,6 +2707,8 @@ func run() error {
 		whiteboardservice.TrashWhiteboard{Studio: boardStudio}.Descriptor(),
 		whiteboardservice.RestoreWhiteboard{Studio: boardStudio}.Descriptor(),
 		whiteboardservice.CopyWhiteboard{Studio: boardStudio}.Descriptor(),
+		whiteboardservice.MoveWhiteboardToHub{Studio: boardStudio}.Descriptor(),
+		whiteboardservice.PreviewWhiteboardMoveToHub{Studio: boardStudio}.Descriptor(),
 		whiteboardservice.ExportWhiteboard{Studio: boardStudio}.Descriptor(),
 		whiteboardservice.ListWhiteboardVersions{Studio: boardStudio}.Descriptor(),
 		whiteboardservice.ReadWhiteboardVersion{Studio: boardStudio}.Descriptor(),

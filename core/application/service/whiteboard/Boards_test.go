@@ -132,6 +132,10 @@ func (s *store) Update(_ context.Context, board domain.Board, expected int) erro
 	return nil
 }
 
+func (s *store) MoveToHub(ctx context.Context, board domain.Board, expected int) error {
+	return s.Update(ctx, board, expected)
+}
+
 func (s *store) List(_ context.Context, hubID shared.ID, trashed bool, _ shared.ID, _ int) ([]repository.Summary, error) {
 	var out []repository.Summary
 	for _, board := range s.boards {

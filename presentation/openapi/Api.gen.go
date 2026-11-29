@@ -28937,6 +28937,12 @@ type WhiteboardMove struct {
 	ParentPageId *openapi_types.UUID `json:"parent_page_id,omitempty"`
 }
 
+// WhiteboardMoveToHub defines model for WhiteboardMoveToHub.
+type WhiteboardMoveToHub struct {
+	// TargetHubId The hub the board moves to.
+	TargetHubId openapi_types.UUID `json:"target_hub_id"`
+}
+
 // WhiteboardRead A board with its objects and whether the reader may draw on it.
 type WhiteboardRead struct {
 	CreatedAt time.Time          `json:"created_at"`
@@ -33290,6 +33296,15 @@ type MoveWhiteboardParams struct {
 	IfMatch *IfMatch `json:"If-Match,omitempty"`
 }
 
+// MoveWhiteboardToHubParams defines parameters for MoveWhiteboardToHub.
+type MoveWhiteboardToHubParams struct {
+	// IdempotencyKey A UUID; identical requests return the same result for 24 h. Two answers are not kept: a `5xx`, and `403 auth.step_up_required` - neither is an outcome of the request, so the repeat reaches the operation again. A client that is asked for a proof retries with the proof under the same key.
+	IdempotencyKey *IdempotencyKey `json:"Idempotency-Key,omitempty"`
+
+	// IfMatch The ETag of the state last read (optimistic locking).
+	IfMatch *IfMatch `json:"If-Match,omitempty"`
+}
+
 // CheckWopiFileInfoParams defines parameters for CheckWopiFileInfo.
 type CheckWopiFileInfoParams struct {
 	// AccessToken The WOPI access token: one person, one file, read or write, for a short while. The protocol carries it in the query; it is never logged.
@@ -34609,6 +34624,12 @@ type ExportWhiteboardJSONRequestBody = WhiteboardExportRequest
 
 // MoveWhiteboardJSONRequestBody defines body for MoveWhiteboard for application/json ContentType.
 type MoveWhiteboardJSONRequestBody = WhiteboardMove
+
+// MoveWhiteboardToHubJSONRequestBody defines body for MoveWhiteboardToHub for application/json ContentType.
+type MoveWhiteboardToHubJSONRequestBody = WhiteboardMoveToHub
+
+// PreviewWhiteboardMoveToHubJSONRequestBody defines body for PreviewWhiteboardMoveToHub for application/json ContentType.
+type PreviewWhiteboardMoveToHubJSONRequestBody = WhiteboardMoveToHub
 
 // SetWorkflowSchemeJSONRequestBody defines body for SetWorkflowScheme for application/json ContentType.
 type SetWorkflowSchemeJSONRequestBody = WorkflowSchemeChange
@@ -37892,6 +37913,12 @@ type ServerInterface interface {
 	// MoveWhiteboard Move a whiteboard in the content tree
 	// (POST /whiteboards/{whiteboardId}:move)
 	MoveWhiteboard(w http.ResponseWriter, r *http.Request, whiteboardId WhiteboardId, params MoveWhiteboardParams)
+	// MoveWhiteboardToHub Move a whiteboard to another hub
+	// (POST /whiteboards/{whiteboardId}:move-to-hub)
+	MoveWhiteboardToHub(w http.ResponseWriter, r *http.Request, whiteboardId WhiteboardId, params MoveWhiteboardToHubParams)
+	// PreviewWhiteboardMoveToHub Preview a whiteboard's move to another hub
+	// (POST /whiteboards/{whiteboardId}:move-to-hub-preview)
+	PreviewWhiteboardMoveToHub(w http.ResponseWriter, r *http.Request, whiteboardId WhiteboardId)
 	// RestoreWhiteboard Bring a whiteboard back from the trash
 	// (POST /whiteboards/{whiteboardId}:restore)
 	RestoreWhiteboard(w http.ResponseWriter, r *http.Request, whiteboardId WhiteboardId)
@@ -69079,6 +69106,101 @@ func (siw *ServerInterfaceWrapper) MoveWhiteboard(w http.ResponseWriter, r *http
 	handler.ServeHTTP(w, r)
 }
 
+// MoveWhiteboardToHub operation middleware
+func (siw *ServerInterfaceWrapper) MoveWhiteboardToHub(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "whiteboardId" -------------
+	var whiteboardId WhiteboardId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "whiteboardId", r.PathValue("whiteboardId"), &whiteboardId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "whiteboardId", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params MoveWhiteboardToHubParams
+
+	headers := r.Header
+
+	// ------------- Optional header parameter "Idempotency-Key" -------------
+	if valueList, found := headers[http.CanonicalHeaderKey("Idempotency-Key")]; found {
+		var IdempotencyKey IdempotencyKey
+		n := len(valueList)
+		if n != 1 {
+			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "Idempotency-Key", Count: n})
+			return
+		}
+
+		err = runtime.BindStyledParameterWithOptions("simple", "Idempotency-Key", valueList[0], &IdempotencyKey, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: "uuid"})
+		if err != nil {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "Idempotency-Key", Err: err})
+			return
+		}
+
+		params.IdempotencyKey = &IdempotencyKey
+
+	}
+
+	// ------------- Optional header parameter "If-Match" -------------
+	if valueList, found := headers[http.CanonicalHeaderKey("If-Match")]; found {
+		var IfMatch IfMatch
+		n := len(valueList)
+		if n != 1 {
+			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "If-Match", Count: n})
+			return
+		}
+
+		err = runtime.BindStyledParameterWithOptions("simple", "If-Match", valueList[0], &IfMatch, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""})
+		if err != nil {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "If-Match", Err: err})
+			return
+		}
+
+		params.IfMatch = &IfMatch
+
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.MoveWhiteboardToHub(w, r, whiteboardId, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// PreviewWhiteboardMoveToHub operation middleware
+func (siw *ServerInterfaceWrapper) PreviewWhiteboardMoveToHub(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "whiteboardId" -------------
+	var whiteboardId WhiteboardId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "whiteboardId", r.PathValue("whiteboardId"), &whiteboardId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "whiteboardId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.PreviewWhiteboardMoveToHub(w, r, whiteboardId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // RestoreWhiteboard operation middleware
 func (siw *ServerInterfaceWrapper) RestoreWhiteboard(w http.ResponseWriter, r *http.Request) {
 
@@ -70597,6 +70719,8 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodPatch+" "+options.BaseURL+"/whiteboards/{whiteboardId}", wrapper.UpdateWhiteboard)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/whiteboards/{whiteboardId}:move", wrapper.MoveWhiteboard)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/whiteboards/{whiteboardId}:restore", wrapper.RestoreWhiteboard)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/whiteboards/{whiteboardId}:move-to-hub", wrapper.MoveWhiteboardToHub)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/whiteboards/{whiteboardId}:move-to-hub-preview", wrapper.PreviewWhiteboardMoveToHub)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/whiteboards/{whiteboardId}:copy", wrapper.CopyWhiteboard)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/whiteboards/{whiteboardId}:export", wrapper.ExportWhiteboard)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/whiteboards/{whiteboardId}/backlinks", wrapper.ListWhiteboardBacklinks)

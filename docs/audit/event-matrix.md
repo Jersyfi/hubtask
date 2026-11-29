@@ -1399,6 +1399,8 @@ prompts and responses. The `changes` of an entry are masked per field classifica
 | `whiteboard.exported` | ExportWhiteboard | `whiteboard` | INFO | Every time |
 | `whiteboard.media_placed` | AttachWhiteboardMedia | `whiteboard` | INFO | Every time |
 | `whiteboard.moved` | MoveWhiteboard | `whiteboard` | INFO | Every time |
+| `whiteboard.moved_to_hub` | MoveWhiteboardToHub | `whiteboard` | INFO | Every time |
+| `whiteboard.moved_to_hub` | PreviewWhiteboardMoveToHub | `whiteboard` |  | When refused |
 | `whiteboard.read` | ListWhiteboardBacklinks | `whiteboard` | INFO | When refused |
 | `whiteboard.read` | ListWhiteboardComments | `whiteboard` | INFO | When refused |
 | `whiteboard.read` | ListWhiteboardVersions | `whiteboard` | INFO | When refused |

@@ -39270,6 +39270,98 @@
         }
       }
     },
+    "/whiteboards/{whiteboardId}:move-to-hub": {
+      "parameters": [
+        {
+          "$ref": "#/components/parameters/WhiteboardId"
+        }
+      ],
+      "post": {
+        "tags": [
+          "whiteboards"
+        ],
+        "operationId": "moveWhiteboardToHub",
+        "x-hubtask-rest": "generated",
+        "x-hubtask-cli": "whiteboard move-to-hub",
+        "summary": "Move a whiteboard to another hub",
+        "description": "Moves the board to the end of the top of `target_hub_id`'s space. It keeps its id, objects, versions, comments and files; a board under a page leaves the page, which stays. Its access becomes the target hub's. Refused with the obstacles `:move-to-hub-preview` names: `access.not_permitted` (403), `whiteboards.move_same_hub` (422), `module.off` (403, Whiteboard not in use at the target) and `whiteboards.hub_full` (409). Needs WRITE_ITEMS on the board's hub and on the target hub.\n",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/IdempotencyKey"
+          },
+          {
+            "$ref": "#/components/parameters/IfMatch"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WhiteboardMoveToHub"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Moved",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Whiteboard"
+                }
+              }
+            }
+          },
+          "4XX": {
+            "$ref": "#/components/responses/Problem"
+          }
+        }
+      }
+    },
+    "/whiteboards/{whiteboardId}:move-to-hub-preview": {
+      "parameters": [
+        {
+          "$ref": "#/components/parameters/WhiteboardId"
+        }
+      ],
+      "post": {
+        "tags": [
+          "whiteboards"
+        ],
+        "operationId": "previewWhiteboardMoveToHub",
+        "x-hubtask-rest": "generated",
+        "x-hubtask-cli": "whiteboard move-to-hub preview",
+        "summary": "Preview a whiteboard's move to another hub",
+        "description": "Takes the body `:move-to-hub` takes and writes nothing. Answers whether the move can be made, its obstacles - the codes `:move-to-hub` refuses with (`access.not_permitted` for a target hub where the caller lacks WRITE_ITEMS, `whiteboards.move_same_hub`, `module.off`, `whiteboards.hub_full`) - and its consequences: `whiteboards.move_loses_access` (`count` and `account_ids`, the people who read the board now and would not read it at the target) and `whiteboards.move_leaves_page` (the board stands at the top of the target, no longer under its page). Needs WRITE_ITEMS on the board's hub.\n",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WhiteboardMoveToHub"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "What the move would meet",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ContainerMovePreview"
+                }
+              }
+            }
+          },
+          "4XX": {
+            "$ref": "#/components/responses/Problem"
+          }
+        }
+      }
+    },
     "/whiteboards/{whiteboardId}:copy": {
       "parameters": [
         {
@@ -74817,6 +74909,19 @@
             "type": "string",
             "format": "uuid",
             "description": "The sibling page or whiteboard it follows; absent to place it first."
+          }
+        }
+      },
+      "WhiteboardMoveToHub": {
+        "type": "object",
+        "required": [
+          "target_hub_id"
+        ],
+        "properties": {
+          "target_hub_id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "The hub the board moves to."
           }
         }
       },

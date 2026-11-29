@@ -21,6 +21,15 @@ FROM whiteboard
 WHERE tenant_id = current_tenant_id() AND id = sqlc.arg('id')
 FOR UPDATE;
 
+-- name: MoveWhiteboardToHub :execrows
+-- A board's move to another hub (contract §8): its hub and place, at the version read; zero rows is
+-- a board changed meanwhile. Its versions, comments, files and references are keyed by the board.
+UPDATE whiteboard SET hub_id = sqlc.arg('hub_id'), parent_page_id = sqlc.narg('parent_page_id'),
+  order_key = sqlc.narg('order_key'), updated_by = sqlc.arg('updated_by'), updated_at = sqlc.arg('updated_at'),
+  version = version + 1
+WHERE tenant_id = current_tenant_id() AND id = sqlc.arg('id') AND version = sqlc.arg('expected_version')
+  AND deleted_at IS NULL;
+
 -- name: UpdateWhiteboard :execrows
 -- Optimistic: zero rows is a board changed meanwhile.
 UPDATE whiteboard SET

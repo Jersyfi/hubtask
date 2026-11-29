@@ -64,6 +64,8 @@ type Boards interface {
 	FindForUpdate(ctx context.Context, id shared.ID) (whiteboard.Board, error)
 	// Update writes a board at the version expected; another version is a conflict.
 	Update(ctx context.Context, board whiteboard.Board, expected int) error
+	// MoveToHub writes the board's hub and place, optimistically as Update does.
+	MoveToHub(ctx context.Context, board whiteboard.Board, expected int) error
 	// List answers a hub's boards without their scenes, the trashed ones or the others, the last
 	// changed first, after the board after names when it is not zero.
 	List(ctx context.Context, hubID shared.ID, trashed bool, after shared.ID, limit int) ([]Summary, error)

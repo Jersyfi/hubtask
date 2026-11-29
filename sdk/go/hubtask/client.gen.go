@@ -28943,6 +28943,12 @@ type WhiteboardMove struct {
 	ParentPageId *openapi_types.UUID `json:"parent_page_id,omitempty"`
 }
 
+// WhiteboardMoveToHub defines model for WhiteboardMoveToHub.
+type WhiteboardMoveToHub struct {
+	// TargetHubId The hub the board moves to.
+	TargetHubId openapi_types.UUID `json:"target_hub_id"`
+}
+
 // WhiteboardRead A board with its objects and whether the reader may draw on it.
 type WhiteboardRead struct {
 	CreatedAt time.Time          `json:"created_at"`
@@ -33296,6 +33302,15 @@ type MoveWhiteboardParams struct {
 	IfMatch *IfMatch `json:"If-Match,omitempty"`
 }
 
+// MoveWhiteboardToHubParams defines parameters for MoveWhiteboardToHub.
+type MoveWhiteboardToHubParams struct {
+	// IdempotencyKey A UUID; identical requests return the same result for 24 h. Two answers are not kept: a `5xx`, and `403 auth.step_up_required` - neither is an outcome of the request, so the repeat reaches the operation again. A client that is asked for a proof retries with the proof under the same key.
+	IdempotencyKey *IdempotencyKey `json:"Idempotency-Key,omitempty"`
+
+	// IfMatch The ETag of the state last read (optimistic locking).
+	IfMatch *IfMatch `json:"If-Match,omitempty"`
+}
+
 // CheckWopiFileInfoParams defines parameters for CheckWopiFileInfo.
 type CheckWopiFileInfoParams struct {
 	// AccessToken The WOPI access token: one person, one file, read or write, for a short while. The protocol carries it in the query; it is never logged.
@@ -34615,6 +34630,12 @@ type ExportWhiteboardJSONRequestBody = WhiteboardExportRequest
 
 // MoveWhiteboardJSONRequestBody defines body for MoveWhiteboard for application/json ContentType.
 type MoveWhiteboardJSONRequestBody = WhiteboardMove
+
+// MoveWhiteboardToHubJSONRequestBody defines body for MoveWhiteboardToHub for application/json ContentType.
+type MoveWhiteboardToHubJSONRequestBody = WhiteboardMoveToHub
+
+// PreviewWhiteboardMoveToHubJSONRequestBody defines body for PreviewWhiteboardMoveToHub for application/json ContentType.
+type PreviewWhiteboardMoveToHubJSONRequestBody = WhiteboardMoveToHub
 
 // SetWorkflowSchemeJSONRequestBody defines body for SetWorkflowScheme for application/json ContentType.
 type SetWorkflowSchemeJSONRequestBody = WorkflowSchemeChange
@@ -47478,6 +47499,42 @@ type ClientInterface interface {
 	//
 	// Corresponds with POST /whiteboards/{whiteboardId}:move (the `MoveWhiteboard` operationId).
 	MoveWhiteboard(ctx context.Context, whiteboardId WhiteboardId, params *MoveWhiteboardParams, body MoveWhiteboardJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// MoveWhiteboardToHubWithBody Move a whiteboard to another hub
+	//
+	// Moves the board to the end of the top of `target_hub_id`'s space. It keeps its id, objects, versions, comments and files; a board under a page leaves the page, which stays. Its access becomes the target hub's. Refused with the obstacles `:move-to-hub-preview` names: `access.not_permitted` (403), `whiteboards.move_same_hub` (422), `module.off` (403, Whiteboard not in use at the target) and `whiteboards.hub_full` (409). Needs WRITE_ITEMS on the board's hub and on the target hub.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /whiteboards/{whiteboardId}:move-to-hub (the `MoveWhiteboardToHub` operationId).
+	MoveWhiteboardToHubWithBody(ctx context.Context, whiteboardId WhiteboardId, params *MoveWhiteboardToHubParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// MoveWhiteboardToHub Move a whiteboard to another hub
+	//
+	// Moves the board to the end of the top of `target_hub_id`'s space. It keeps its id, objects, versions, comments and files; a board under a page leaves the page, which stays. Its access becomes the target hub's. Refused with the obstacles `:move-to-hub-preview` names: `access.not_permitted` (403), `whiteboards.move_same_hub` (422), `module.off` (403, Whiteboard not in use at the target) and `whiteboards.hub_full` (409). Needs WRITE_ITEMS on the board's hub and on the target hub.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /whiteboards/{whiteboardId}:move-to-hub (the `MoveWhiteboardToHub` operationId).
+	MoveWhiteboardToHub(ctx context.Context, whiteboardId WhiteboardId, params *MoveWhiteboardToHubParams, body MoveWhiteboardToHubJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// PreviewWhiteboardMoveToHubWithBody Preview a whiteboard's move to another hub
+	//
+	// Takes the body `:move-to-hub` takes and writes nothing. Answers whether the move can be made, its obstacles - the codes `:move-to-hub` refuses with (`access.not_permitted` for a target hub where the caller lacks WRITE_ITEMS, `whiteboards.move_same_hub`, `module.off`, `whiteboards.hub_full`) - and its consequences: `whiteboards.move_loses_access` (`count` and `account_ids`, the people who read the board now and would not read it at the target) and `whiteboards.move_leaves_page` (the board stands at the top of the target, no longer under its page). Needs WRITE_ITEMS on the board's hub.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /whiteboards/{whiteboardId}:move-to-hub-preview (the `PreviewWhiteboardMoveToHub` operationId).
+	PreviewWhiteboardMoveToHubWithBody(ctx context.Context, whiteboardId WhiteboardId, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// PreviewWhiteboardMoveToHub Preview a whiteboard's move to another hub
+	//
+	// Takes the body `:move-to-hub` takes and writes nothing. Answers whether the move can be made, its obstacles - the codes `:move-to-hub` refuses with (`access.not_permitted` for a target hub where the caller lacks WRITE_ITEMS, `whiteboards.move_same_hub`, `module.off`, `whiteboards.hub_full`) - and its consequences: `whiteboards.move_loses_access` (`count` and `account_ids`, the people who read the board now and would not read it at the target) and `whiteboards.move_leaves_page` (the board stands at the top of the target, no longer under its page). Needs WRITE_ITEMS on the board's hub.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /whiteboards/{whiteboardId}:move-to-hub-preview (the `PreviewWhiteboardMoveToHub` operationId).
+	PreviewWhiteboardMoveToHub(ctx context.Context, whiteboardId WhiteboardId, body PreviewWhiteboardMoveToHubJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// RestoreWhiteboard Bring a whiteboard back from the trash
 	//
@@ -73519,6 +73576,82 @@ func (c *Client) MoveWhiteboardWithBody(ctx context.Context, whiteboardId Whiteb
 // Corresponds with POST /whiteboards/{whiteboardId}:move (the `MoveWhiteboard` operationId).
 func (c *Client) MoveWhiteboard(ctx context.Context, whiteboardId WhiteboardId, params *MoveWhiteboardParams, body MoveWhiteboardJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewMoveWhiteboardRequest(c.Server, whiteboardId, params, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// MoveWhiteboardToHubWithBody Move a whiteboard to another hub
+//
+// Moves the board to the end of the top of `target_hub_id`'s space. It keeps its id, objects, versions, comments and files; a board under a page leaves the page, which stays. Its access becomes the target hub's. Refused with the obstacles `:move-to-hub-preview` names: `access.not_permitted` (403), `whiteboards.move_same_hub` (422), `module.off` (403, Whiteboard not in use at the target) and `whiteboards.hub_full` (409). Needs WRITE_ITEMS on the board's hub and on the target hub.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /whiteboards/{whiteboardId}:move-to-hub (the `MoveWhiteboardToHub` operationId).
+func (c *Client) MoveWhiteboardToHubWithBody(ctx context.Context, whiteboardId WhiteboardId, params *MoveWhiteboardToHubParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewMoveWhiteboardToHubRequestWithBody(c.Server, whiteboardId, params, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// MoveWhiteboardToHub Move a whiteboard to another hub
+//
+// Moves the board to the end of the top of `target_hub_id`'s space. It keeps its id, objects, versions, comments and files; a board under a page leaves the page, which stays. Its access becomes the target hub's. Refused with the obstacles `:move-to-hub-preview` names: `access.not_permitted` (403), `whiteboards.move_same_hub` (422), `module.off` (403, Whiteboard not in use at the target) and `whiteboards.hub_full` (409). Needs WRITE_ITEMS on the board's hub and on the target hub.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /whiteboards/{whiteboardId}:move-to-hub (the `MoveWhiteboardToHub` operationId).
+func (c *Client) MoveWhiteboardToHub(ctx context.Context, whiteboardId WhiteboardId, params *MoveWhiteboardToHubParams, body MoveWhiteboardToHubJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewMoveWhiteboardToHubRequest(c.Server, whiteboardId, params, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// PreviewWhiteboardMoveToHubWithBody Preview a whiteboard's move to another hub
+//
+// Takes the body `:move-to-hub` takes and writes nothing. Answers whether the move can be made, its obstacles - the codes `:move-to-hub` refuses with (`access.not_permitted` for a target hub where the caller lacks WRITE_ITEMS, `whiteboards.move_same_hub`, `module.off`, `whiteboards.hub_full`) - and its consequences: `whiteboards.move_loses_access` (`count` and `account_ids`, the people who read the board now and would not read it at the target) and `whiteboards.move_leaves_page` (the board stands at the top of the target, no longer under its page). Needs WRITE_ITEMS on the board's hub.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /whiteboards/{whiteboardId}:move-to-hub-preview (the `PreviewWhiteboardMoveToHub` operationId).
+func (c *Client) PreviewWhiteboardMoveToHubWithBody(ctx context.Context, whiteboardId WhiteboardId, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewPreviewWhiteboardMoveToHubRequestWithBody(c.Server, whiteboardId, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// PreviewWhiteboardMoveToHub Preview a whiteboard's move to another hub
+//
+// Takes the body `:move-to-hub` takes and writes nothing. Answers whether the move can be made, its obstacles - the codes `:move-to-hub` refuses with (`access.not_permitted` for a target hub where the caller lacks WRITE_ITEMS, `whiteboards.move_same_hub`, `module.off`, `whiteboards.hub_full`) - and its consequences: `whiteboards.move_loses_access` (`count` and `account_ids`, the people who read the board now and would not read it at the target) and `whiteboards.move_leaves_page` (the board stands at the top of the target, no longer under its page). Needs WRITE_ITEMS on the board's hub.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /whiteboards/{whiteboardId}:move-to-hub-preview (the `PreviewWhiteboardMoveToHub` operationId).
+func (c *Client) PreviewWhiteboardMoveToHub(ctx context.Context, whiteboardId WhiteboardId, body PreviewWhiteboardMoveToHubJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewPreviewWhiteboardMoveToHubRequest(c.Server, whiteboardId, body)
 	if err != nil {
 		return nil, err
 	}
@@ -117755,6 +117888,126 @@ func NewMoveWhiteboardRequestWithBody(server string, whiteboardId WhiteboardId, 
 	return req, nil
 }
 
+// NewMoveWhiteboardToHubRequest calls the generic MoveWhiteboardToHub builder with application/json body
+func NewMoveWhiteboardToHubRequest(server string, whiteboardId WhiteboardId, params *MoveWhiteboardToHubParams, body MoveWhiteboardToHubJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := json.Marshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewMoveWhiteboardToHubRequestWithBody(server, whiteboardId, params, "application/json", bodyReader)
+}
+
+// NewMoveWhiteboardToHubRequestWithBody constructs an http.Request for the MoveWhiteboardToHub method, with any body, and a specified content type
+func NewMoveWhiteboardToHubRequestWithBody(server string, whiteboardId WhiteboardId, params *MoveWhiteboardToHubParams, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "whiteboardId", whiteboardId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/whiteboards/%s:move-to-hub", pathParam0)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	if params != nil {
+
+		if params.IdempotencyKey != nil {
+			var headerParam0 string
+
+			headerParam0, err = runtime.StyleParamWithOptions("simple", false, "Idempotency-Key", *params.IdempotencyKey, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: "uuid"})
+			if err != nil {
+				return nil, err
+			}
+
+			req.Header.Set("Idempotency-Key", headerParam0)
+		}
+
+		if params.IfMatch != nil {
+			var headerParam1 string
+
+			headerParam1, err = runtime.StyleParamWithOptions("simple", false, "If-Match", *params.IfMatch, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return nil, err
+			}
+
+			req.Header.Set("If-Match", headerParam1)
+		}
+
+	}
+
+	return req, nil
+}
+
+// NewPreviewWhiteboardMoveToHubRequest calls the generic PreviewWhiteboardMoveToHub builder with application/json body
+func NewPreviewWhiteboardMoveToHubRequest(server string, whiteboardId WhiteboardId, body PreviewWhiteboardMoveToHubJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := json.Marshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewPreviewWhiteboardMoveToHubRequestWithBody(server, whiteboardId, "application/json", bodyReader)
+}
+
+// NewPreviewWhiteboardMoveToHubRequestWithBody constructs an http.Request for the PreviewWhiteboardMoveToHub method, with any body, and a specified content type
+func NewPreviewWhiteboardMoveToHubRequestWithBody(server string, whiteboardId WhiteboardId, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "whiteboardId", whiteboardId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/whiteboards/%s:move-to-hub-preview", pathParam0)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
 // NewRestoreWhiteboardRequest constructs an http.Request for the RestoreWhiteboard method
 func NewRestoreWhiteboardRequest(server string, whiteboardId WhiteboardId) (*http.Request, error) {
 	var err error
@@ -131927,6 +132180,42 @@ type ClientWithResponsesInterface interface {
 	//
 	// Corresponds with POST /whiteboards/{whiteboardId}:move (the `MoveWhiteboard` operationId).
 	MoveWhiteboardWithResponse(ctx context.Context, whiteboardId WhiteboardId, params *MoveWhiteboardParams, body MoveWhiteboardJSONRequestBody, reqEditors ...RequestEditorFn) (*MoveWhiteboardResult, error)
+
+	// MoveWhiteboardToHubWithBodyWithResponse Move a whiteboard to another hub
+	//
+	// Moves the board to the end of the top of `target_hub_id`'s space. It keeps its id, objects, versions, comments and files; a board under a page leaves the page, which stays. Its access becomes the target hub's. Refused with the obstacles `:move-to-hub-preview` names: `access.not_permitted` (403), `whiteboards.move_same_hub` (422), `module.off` (403, Whiteboard not in use at the target) and `whiteboards.hub_full` (409). Needs WRITE_ITEMS on the board's hub and on the target hub.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /whiteboards/{whiteboardId}:move-to-hub (the `MoveWhiteboardToHub` operationId).
+	MoveWhiteboardToHubWithBodyWithResponse(ctx context.Context, whiteboardId WhiteboardId, params *MoveWhiteboardToHubParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*MoveWhiteboardToHubResult, error)
+
+	// MoveWhiteboardToHubWithResponse Move a whiteboard to another hub
+	//
+	// Moves the board to the end of the top of `target_hub_id`'s space. It keeps its id, objects, versions, comments and files; a board under a page leaves the page, which stays. Its access becomes the target hub's. Refused with the obstacles `:move-to-hub-preview` names: `access.not_permitted` (403), `whiteboards.move_same_hub` (422), `module.off` (403, Whiteboard not in use at the target) and `whiteboards.hub_full` (409). Needs WRITE_ITEMS on the board's hub and on the target hub.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /whiteboards/{whiteboardId}:move-to-hub (the `MoveWhiteboardToHub` operationId).
+	MoveWhiteboardToHubWithResponse(ctx context.Context, whiteboardId WhiteboardId, params *MoveWhiteboardToHubParams, body MoveWhiteboardToHubJSONRequestBody, reqEditors ...RequestEditorFn) (*MoveWhiteboardToHubResult, error)
+
+	// PreviewWhiteboardMoveToHubWithBodyWithResponse Preview a whiteboard's move to another hub
+	//
+	// Takes the body `:move-to-hub` takes and writes nothing. Answers whether the move can be made, its obstacles - the codes `:move-to-hub` refuses with (`access.not_permitted` for a target hub where the caller lacks WRITE_ITEMS, `whiteboards.move_same_hub`, `module.off`, `whiteboards.hub_full`) - and its consequences: `whiteboards.move_loses_access` (`count` and `account_ids`, the people who read the board now and would not read it at the target) and `whiteboards.move_leaves_page` (the board stands at the top of the target, no longer under its page). Needs WRITE_ITEMS on the board's hub.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /whiteboards/{whiteboardId}:move-to-hub-preview (the `PreviewWhiteboardMoveToHub` operationId).
+	PreviewWhiteboardMoveToHubWithBodyWithResponse(ctx context.Context, whiteboardId WhiteboardId, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*PreviewWhiteboardMoveToHubResult, error)
+
+	// PreviewWhiteboardMoveToHubWithResponse Preview a whiteboard's move to another hub
+	//
+	// Takes the body `:move-to-hub` takes and writes nothing. Answers whether the move can be made, its obstacles - the codes `:move-to-hub` refuses with (`access.not_permitted` for a target hub where the caller lacks WRITE_ITEMS, `whiteboards.move_same_hub`, `module.off`, `whiteboards.hub_full`) - and its consequences: `whiteboards.move_loses_access` (`count` and `account_ids`, the people who read the board now and would not read it at the target) and `whiteboards.move_leaves_page` (the board stands at the top of the target, no longer under its page). Needs WRITE_ITEMS on the board's hub.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /whiteboards/{whiteboardId}:move-to-hub-preview (the `PreviewWhiteboardMoveToHub` operationId).
+	PreviewWhiteboardMoveToHubWithResponse(ctx context.Context, whiteboardId WhiteboardId, body PreviewWhiteboardMoveToHubJSONRequestBody, reqEditors ...RequestEditorFn) (*PreviewWhiteboardMoveToHubResult, error)
 
 	// RestoreWhiteboardWithResponse Bring a whiteboard back from the trash
 	//
@@ -177358,6 +177647,102 @@ func (r MoveWhiteboardResult) ContentType() string {
 	return ""
 }
 
+type MoveWhiteboardToHubResult struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *Whiteboard
+	// ApplicationproblemJSON4XX the response for an HTTP 4XX `application/problem+json` response
+	ApplicationproblemJSON4XX *Problem
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r MoveWhiteboardToHubResult) GetJSON200() *Whiteboard {
+	return r.JSON200
+}
+
+// GetApplicationproblemJSON4XX returns the response for an HTTP 4XX `application/problem+json` response
+func (r MoveWhiteboardToHubResult) GetApplicationproblemJSON4XX() *Problem {
+	return r.ApplicationproblemJSON4XX
+}
+
+// GetBody returns the raw response body bytes
+func (r MoveWhiteboardToHubResult) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r MoveWhiteboardToHubResult) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r MoveWhiteboardToHubResult) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r MoveWhiteboardToHubResult) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type PreviewWhiteboardMoveToHubResult struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *ContainerMovePreview
+	// ApplicationproblemJSON4XX the response for an HTTP 4XX `application/problem+json` response
+	ApplicationproblemJSON4XX *Problem
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r PreviewWhiteboardMoveToHubResult) GetJSON200() *ContainerMovePreview {
+	return r.JSON200
+}
+
+// GetApplicationproblemJSON4XX returns the response for an HTTP 4XX `application/problem+json` response
+func (r PreviewWhiteboardMoveToHubResult) GetApplicationproblemJSON4XX() *Problem {
+	return r.ApplicationproblemJSON4XX
+}
+
+// GetBody returns the raw response body bytes
+func (r PreviewWhiteboardMoveToHubResult) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r PreviewWhiteboardMoveToHubResult) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r PreviewWhiteboardMoveToHubResult) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r PreviewWhiteboardMoveToHubResult) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
 type RestoreWhiteboardResult struct {
 	Body         []byte
 	HTTPResponse *http.Response
@@ -199596,6 +199981,66 @@ func (c *ClientWithResponses) MoveWhiteboardWithResponse(ctx context.Context, wh
 		return nil, err
 	}
 	return ParseMoveWhiteboardResult(rsp)
+}
+
+// MoveWhiteboardToHubWithBodyWithResponse Move a whiteboard to another hub
+//
+// Moves the board to the end of the top of `target_hub_id`'s space. It keeps its id, objects, versions, comments and files; a board under a page leaves the page, which stays. Its access becomes the target hub's. Refused with the obstacles `:move-to-hub-preview` names: `access.not_permitted` (403), `whiteboards.move_same_hub` (422), `module.off` (403, Whiteboard not in use at the target) and `whiteboards.hub_full` (409). Needs WRITE_ITEMS on the board's hub and on the target hub.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /whiteboards/{whiteboardId}:move-to-hub (the `MoveWhiteboardToHub` operationId).
+func (c *ClientWithResponses) MoveWhiteboardToHubWithBodyWithResponse(ctx context.Context, whiteboardId WhiteboardId, params *MoveWhiteboardToHubParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*MoveWhiteboardToHubResult, error) {
+	rsp, err := c.MoveWhiteboardToHubWithBody(ctx, whiteboardId, params, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseMoveWhiteboardToHubResult(rsp)
+}
+
+// MoveWhiteboardToHubWithResponse Move a whiteboard to another hub
+//
+// Moves the board to the end of the top of `target_hub_id`'s space. It keeps its id, objects, versions, comments and files; a board under a page leaves the page, which stays. Its access becomes the target hub's. Refused with the obstacles `:move-to-hub-preview` names: `access.not_permitted` (403), `whiteboards.move_same_hub` (422), `module.off` (403, Whiteboard not in use at the target) and `whiteboards.hub_full` (409). Needs WRITE_ITEMS on the board's hub and on the target hub.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /whiteboards/{whiteboardId}:move-to-hub (the `MoveWhiteboardToHub` operationId).
+func (c *ClientWithResponses) MoveWhiteboardToHubWithResponse(ctx context.Context, whiteboardId WhiteboardId, params *MoveWhiteboardToHubParams, body MoveWhiteboardToHubJSONRequestBody, reqEditors ...RequestEditorFn) (*MoveWhiteboardToHubResult, error) {
+	rsp, err := c.MoveWhiteboardToHub(ctx, whiteboardId, params, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseMoveWhiteboardToHubResult(rsp)
+}
+
+// PreviewWhiteboardMoveToHubWithBodyWithResponse Preview a whiteboard's move to another hub
+//
+// Takes the body `:move-to-hub` takes and writes nothing. Answers whether the move can be made, its obstacles - the codes `:move-to-hub` refuses with (`access.not_permitted` for a target hub where the caller lacks WRITE_ITEMS, `whiteboards.move_same_hub`, `module.off`, `whiteboards.hub_full`) - and its consequences: `whiteboards.move_loses_access` (`count` and `account_ids`, the people who read the board now and would not read it at the target) and `whiteboards.move_leaves_page` (the board stands at the top of the target, no longer under its page). Needs WRITE_ITEMS on the board's hub.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /whiteboards/{whiteboardId}:move-to-hub-preview (the `PreviewWhiteboardMoveToHub` operationId).
+func (c *ClientWithResponses) PreviewWhiteboardMoveToHubWithBodyWithResponse(ctx context.Context, whiteboardId WhiteboardId, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*PreviewWhiteboardMoveToHubResult, error) {
+	rsp, err := c.PreviewWhiteboardMoveToHubWithBody(ctx, whiteboardId, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParsePreviewWhiteboardMoveToHubResult(rsp)
+}
+
+// PreviewWhiteboardMoveToHubWithResponse Preview a whiteboard's move to another hub
+//
+// Takes the body `:move-to-hub` takes and writes nothing. Answers whether the move can be made, its obstacles - the codes `:move-to-hub` refuses with (`access.not_permitted` for a target hub where the caller lacks WRITE_ITEMS, `whiteboards.move_same_hub`, `module.off`, `whiteboards.hub_full`) - and its consequences: `whiteboards.move_loses_access` (`count` and `account_ids`, the people who read the board now and would not read it at the target) and `whiteboards.move_leaves_page` (the board stands at the top of the target, no longer under its page). Needs WRITE_ITEMS on the board's hub.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /whiteboards/{whiteboardId}:move-to-hub-preview (the `PreviewWhiteboardMoveToHub` operationId).
+func (c *ClientWithResponses) PreviewWhiteboardMoveToHubWithResponse(ctx context.Context, whiteboardId WhiteboardId, body PreviewWhiteboardMoveToHubJSONRequestBody, reqEditors ...RequestEditorFn) (*PreviewWhiteboardMoveToHubResult, error) {
+	rsp, err := c.PreviewWhiteboardMoveToHub(ctx, whiteboardId, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParsePreviewWhiteboardMoveToHubResult(rsp)
 }
 
 // RestoreWhiteboardWithResponse Bring a whiteboard back from the trash
@@ -231977,6 +232422,72 @@ func ParseMoveWhiteboardResult(rsp *http.Response) (*MoveWhiteboardResult, error
 	switch {
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
 		var dest Whiteboard
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode/100 == 4:
+		var dest Problem
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON4XX = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseMoveWhiteboardToHubResult parses an HTTP response from a MoveWhiteboardToHubWithResponse call
+func ParseMoveWhiteboardToHubResult(rsp *http.Response) (*MoveWhiteboardToHubResult, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &MoveWhiteboardToHubResult{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest Whiteboard
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode/100 == 4:
+		var dest Problem
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON4XX = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParsePreviewWhiteboardMoveToHubResult parses an HTTP response from a PreviewWhiteboardMoveToHubWithResponse call
+func ParsePreviewWhiteboardMoveToHubResult(rsp *http.Response) (*PreviewWhiteboardMoveToHubResult, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &PreviewWhiteboardMoveToHubResult{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest ContainerMovePreview
 		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}

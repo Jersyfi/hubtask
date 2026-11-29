@@ -4846,6 +4846,16 @@ export class HubtaskClient {
     return this.call("POST", "/whiteboards/{whiteboardId}:restore", { "whiteboardId": whiteboardId }, undefined, {  }, undefined, "none", undefined, "json", options.signal);
   }
 
+  /** Move a whiteboard to another hub */
+  moveWhiteboardToHub(whiteboardId: string, body: NonNullable<operations["moveWhiteboardToHub"]['requestBody']>['content']["application/json"], options: CallOptions & { readonly idempotencyKey?: string; readonly ifMatch?: string } = {}): Promise<operations["moveWhiteboardToHub"]['responses'][200]['content']["application/json"]> {
+    return this.call("POST", "/whiteboards/{whiteboardId}:move-to-hub", { "whiteboardId": whiteboardId }, undefined, { "Idempotency-Key": options.idempotencyKey, "If-Match": options.ifMatch }, body, "json", "application/json", "json", options.signal);
+  }
+
+  /** Preview a whiteboard's move to another hub */
+  previewWhiteboardMoveToHub(whiteboardId: string, body: NonNullable<operations["previewWhiteboardMoveToHub"]['requestBody']>['content']["application/json"], options: CallOptions = {}): Promise<operations["previewWhiteboardMoveToHub"]['responses'][200]['content']["application/json"]> {
+    return this.call("POST", "/whiteboards/{whiteboardId}:move-to-hub-preview", { "whiteboardId": whiteboardId }, undefined, {  }, body, "json", "application/json", "json", options.signal);
+  }
+
   /** Copy a whiteboard */
   copyWhiteboard(whiteboardId: string, body: NonNullable<operations["copyWhiteboard"]['requestBody']>['content']["application/json"], options: CallOptions & { readonly idempotencyKey?: string } = {}): Promise<operations["copyWhiteboard"]['responses'][201]['content']["application/json"]> {
     return this.call("POST", "/whiteboards/{whiteboardId}:copy", { "whiteboardId": whiteboardId }, undefined, { "Idempotency-Key": options.idempotencyKey }, body, "json", "application/json", "json", options.signal);

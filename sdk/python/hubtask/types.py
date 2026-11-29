@@ -6364,6 +6364,9 @@ class PageMove(TypedDict, total=False):
     parent_id: str
     after_id: str
 
+class WhiteboardMoveToHub(TypedDict, total=False):
+    target_hub_id: Required[str]
+
 class PageMoveToHub(TypedDict, total=False):
     target_hub_id: Required[str]
     after_id: str

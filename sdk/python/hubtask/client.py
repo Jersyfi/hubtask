@@ -3845,6 +3845,14 @@ class Client:
         """Bring a whiteboard back from the trash"""
         return self._call("POST", "/whiteboards/{whiteboardId}:restore", {"whiteboardId": whiteboard_id}, None, {}, None, "none", None, "json")
 
+    def move_whiteboard_to_hub(self, whiteboard_id: str, body: "WhiteboardMoveToHub", *, idempotency_key: str | None = None, if_match: str | None = None) -> "Whiteboard":
+        """Move a whiteboard to another hub"""
+        return self._call("POST", "/whiteboards/{whiteboardId}:move-to-hub", {"whiteboardId": whiteboard_id}, None, {"Idempotency-Key": idempotency_key, "If-Match": if_match}, body, "json", "application/json", "json")
+
+    def preview_whiteboard_move_to_hub(self, whiteboard_id: str, body: "WhiteboardMoveToHub") -> "ContainerMovePreview":
+        """Preview a whiteboard's move to another hub"""
+        return self._call("POST", "/whiteboards/{whiteboardId}:move-to-hub-preview", {"whiteboardId": whiteboard_id}, None, {}, body, "json", "application/json", "json")
+
     def copy_whiteboard(self, whiteboard_id: str, body: dict[str, Any], *, idempotency_key: str | None = None) -> "WhiteboardRead":
         """Copy a whiteboard"""
         return self._call("POST", "/whiteboards/{whiteboardId}:copy", {"whiteboardId": whiteboard_id}, None, {"Idempotency-Key": idempotency_key}, body, "json", "application/json", "json")

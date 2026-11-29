@@ -3710,6 +3710,22 @@ var generatedCommands = []door{
 			{Name: "parent_page_id", Kind: "uuid", Help: "The page of the same hub it moves under; absent or null for the top of the space", Required: false},
 		},
 		HasBody: true, BodyRequired: true, IfMatch: true, StepUp: false, List: false, Columns: []string{"id", "title", "version"}},
+	{Group: "whiteboard", Verb: "move-to-hub", OperationID: "moveWhiteboardToHub", Method: "POST", Path: "/whiteboards/{whiteboardId}:move-to-hub", Summary: "Move a whiteboard to another hub",
+		PathParams: []doorParam{
+			{Name: "whiteboardId", Kind: "uuid", Help: "", Required: true},
+		},
+		Body: []doorParam{
+			{Name: "target_hub_id", Kind: "uuid", Help: "The hub the board moves to", Required: true},
+		},
+		HasBody: true, BodyRequired: true, IfMatch: true, StepUp: false, List: false, Columns: []string{"id", "title", "version"}},
+	{Group: "whiteboard", Verb: "move-to-hub preview", OperationID: "previewWhiteboardMoveToHub", Method: "POST", Path: "/whiteboards/{whiteboardId}:move-to-hub-preview", Summary: "Preview a whiteboard's move to another hub",
+		PathParams: []doorParam{
+			{Name: "whiteboardId", Kind: "uuid", Help: "", Required: true},
+		},
+		Body: []doorParam{
+			{Name: "target_hub_id", Kind: "uuid", Help: "The hub the board moves to", Required: true},
+		},
+		HasBody: true, BodyRequired: true, IfMatch: false, StepUp: false, List: false, Columns: []string{"movable"}},
 	{Group: "whiteboard", Verb: "place-file", OperationID: "attachWhiteboardMedia", Method: "POST", Path: "/whiteboards/{whiteboardId}/media", Summary: "Place an uploaded file on a whiteboard",
 		PathParams: []doorParam{
 			{Name: "whiteboardId", Kind: "uuid", Help: "", Required: true},

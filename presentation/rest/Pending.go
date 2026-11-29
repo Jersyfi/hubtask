@@ -3629,3 +3629,11 @@ func (pending) MovePageToHub(w http.ResponseWriter, r *http.Request, _ openapi.P
 func (pending) PreviewPageMoveToHub(w http.ResponseWriter, r *http.Request, _ openapi.PageId) {
 	notAvailable(w, r)
 }
+
+func (pending) MoveWhiteboardToHub(w http.ResponseWriter, r *http.Request, _ openapi.WhiteboardId, _ openapi.MoveWhiteboardToHubParams) {
+	notAvailable(w, r)
+}
+
+func (pending) PreviewWhiteboardMoveToHub(w http.ResponseWriter, r *http.Request, _ openapi.WhiteboardId) {
+	notAvailable(w, r)
+}

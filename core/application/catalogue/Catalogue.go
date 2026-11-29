@@ -202,6 +202,8 @@ func Descriptors() []usecase.Descriptor {
 		whiteboardservice.TrashWhiteboard{}.Descriptor(),
 		whiteboardservice.RestoreWhiteboard{}.Descriptor(),
 		whiteboardservice.CopyWhiteboard{}.Descriptor(),
+		whiteboardservice.MoveWhiteboardToHub{}.Descriptor(),
+		whiteboardservice.PreviewWhiteboardMoveToHub{}.Descriptor(),
 		whiteboardservice.ExportWhiteboard{}.Descriptor(),
 		whiteboardservice.ListWhiteboardVersions{}.Descriptor(),
 		whiteboardservice.ReadWhiteboardVersion{}.Descriptor(),

@@ -93,6 +93,9 @@ type Studio struct {
 	// Products answers whether Whiteboard is in use at a hub the input does not locate: a copy's
 	// target. Nil refuses every such hub.
 	Products ProductsInUse
+	// Reaching answers the people who may reach a hub, whom a move's preview asks whether they
+	// read the board at the target; nil names nobody.
+	Reaching Reaching
 }
 
 // ProductsInUse is the module gate's question for a place the gate cannot read from the input.
