@@ -89,9 +89,9 @@ func TestABundleEndsWhereALaterUseSwitchesTheProductOff(t *testing.T) {
 	}
 }
 
-// Choices 275 and 276: a later use taken with add_only whose block switches a product OFF keeps the
-// place's switch ON, so the bundle of the template that switched it on still stands. The fixture's
-// world answers Workflows alone, so Workflows stands for the product.
+// Contract §10, concept §7.8: a later use taken with add_only whose block switches a product OFF
+// keeps the place's switch ON, so the bundle of the template that switched it on still stands. The
+// fixture's world answers Workflows alone, so Workflows stands for the product.
 func TestABundleStandsWhereALaterUseAddedOnlyKeptTheSwitch(t *testing.T) {
 	f := newFixture()
 	f.world.workflowsOff = true
