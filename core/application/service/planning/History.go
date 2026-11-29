@@ -37,7 +37,7 @@ func (h ListSprintHistory) Execute(ctx context.Context, actor appshared.ActorCon
 // Descriptor is the catalogue entry.
 func (h ListSprintHistory) Descriptor() usecase.Descriptor {
 	return descriptor(usecase.Descriptor{
-		Name: ListSprintHistoryName, Permission: service.PermissionRead, Option: module.Sprints,
+		Name: ListSprintHistoryName, Permission: service.PermissionRead, Option: module.Sprints, InTrash: true,
 		Summary: "A sprint's history, newest first: who planned, changed, started, closed, trashed or restored " +
 			"it and moved entries in and out, and when. Read from the audit trail without the request's " +
 			"context; a value only as the entry holds it.",
@@ -66,7 +66,7 @@ func (h ListReleaseHistory) Execute(ctx context.Context, actor appshared.ActorCo
 // Descriptor is the catalogue entry.
 func (h ListReleaseHistory) Descriptor() usecase.Descriptor {
 	return descriptor(usecase.Descriptor{
-		Name: ListReleaseHistoryName, Permission: service.PermissionRead, Option: module.Releases,
+		Name: ListReleaseHistoryName, Permission: service.PermissionRead, Option: module.Releases, InTrash: true,
 		Summary: "A release's history, newest first: who planned, changed, published, trashed or restored it " +
 			"and moved entries in and out, and when. Read from the audit trail without the request's " +
 			"context; a value only as the entry holds it.",

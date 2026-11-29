@@ -10,6 +10,7 @@ import (
 	"time"
 
 	settingrepo "github.com/Jersyfi/hubtask/core/application/repository/setting"
+	trail "github.com/Jersyfi/hubtask/core/application/service/audit"
 	settingservice "github.com/Jersyfi/hubtask/core/application/service/setting"
 	"github.com/Jersyfi/hubtask/core/application/usecase"
 	"github.com/Jersyfi/hubtask/core/domain/model/module"
@@ -126,6 +127,45 @@ func TestARestoreIsRefusedWhereItsHubHasTheProductOff(t *testing.T) {
 				if held := c.held(); held != (c.want != "") {
 					t.Errorf("%s: still in the trash %v, want %v", c.name, held, c.want != "")
 				}
+			}
+		})
+	}
+}
+
+// A trashed goal's and dashboard's history is judged at its hub as well: refused where the hub
+// has the product off, and not found where it is on, without asking the trail. An empty want is
+// not found.
+func TestATrashedGoalsHistoryIsJudgedAtItsHub(t *testing.T) {
+	for _, tc := range []struct {
+		name  string
+		atHub map[setting.Key]any
+		goal  string
+		board string
+	}{
+		{"both on", map[setting.Key]any{}, "", ""},
+		{"Goals off at the hub", map[setting.Key]any{module.Goals.SettingKey(): false}, module.OffCode, ""},
+		{"Insight off at the hub", map[setting.Key]any{module.Insight.SettingKey(): false}, "", module.OffCode},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			s, store, _, _ := newSteward(t)
+			goal := trashed(t, s, hubA)
+			board := ok(t, CreateDashboard{s}.Descriptor(), ana, usecase.Input{"name": "Mine", "hub_id": hubA.String()}).String("id")
+			ok(t, DeleteDashboard{s}.Descriptor(), ana, usecase.Input{"dashboard_id": board, "expected_version": 1})
+			asked := &askedTrail{}
+			objects := trail.ObjectHistory{Trail: asked}
+			doors := trashDoors(t, s, store, tc.atHub,
+				ListGoalHistory{Steward: s, History: objects}.Descriptor(), ListDashboardHistory{Steward: s, History: objects}.Descriptor())
+			for name, c := range map[string]struct{ field, id, want string }{
+				ListGoalHistoryName:      {"goal_id", goal, tc.goal},
+				ListDashboardHistoryName: {"dashboard_id", board, tc.board},
+			} {
+				_, err := doors.Invoke(context.Background(), name, as(ana), usecase.Input{c.field: c.id})
+				if code(err) != c.want && (c.want != "" || !errors.Is(err, shared.ErrNotFound)) {
+					t.Errorf("%s: %v, want %q", name, err, c.want)
+				}
+			}
+			if len(asked.asked) != 0 {
+				t.Errorf("the trail was asked %d times", len(asked.asked))
 			}
 		})
 	}

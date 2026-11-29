@@ -10,6 +10,7 @@ import (
 	"time"
 
 	settingrepo "github.com/Jersyfi/hubtask/core/application/repository/setting"
+	trail "github.com/Jersyfi/hubtask/core/application/service/audit"
 	settingservice "github.com/Jersyfi/hubtask/core/application/service/setting"
 	"github.com/Jersyfi/hubtask/core/application/usecase"
 	"github.com/Jersyfi/hubtask/core/domain/model/module"
@@ -137,5 +138,38 @@ func TestATrashedSprintAndReleaseAreRestoredThroughTheGate(t *testing.T) {
 				t.Errorf("sprint back %v, release back %v, want %v", sprintBack, releaseBack, back)
 			}
 		})
+	}
+}
+
+// A trashed sprint's and release's history is not found through the registry and the gate, where
+// Sprints and Releases are in use: the gate finds where they were, and the history's read leaves
+// the trash out. The trail is not asked.
+func TestATrashedSprintsAndReleasesHistoryIsNotFoundThroughTheGate(t *testing.T) {
+	f, store := releaseFixture()
+	sprints := f.planner.Sprints.(*sprintStore)
+	ctx := context.Background()
+	asked := &askedTrail{}
+	objects := trail.ObjectHistory{Trail: asked}
+	sprint := planSprint(t, f, "Sprint 1", "2026-11-02")
+	release := planRelease(t, f, "2.4")
+	if err := (DeleteSprint{Planner: f.planner}).Execute(ctx, actor(), sprint.ID); err != nil {
+		t.Fatal(err)
+	}
+	if err := (DeleteRelease{Planner: f.planner}).Execute(ctx, actor(), release.ID); err != nil {
+		t.Fatal(err)
+	}
+	doors := trashDoors(t, f, sprints, store, module.ValueOn,
+		ListSprintHistory{Planner: f.planner, History: objects}.Descriptor(),
+		ListReleaseHistory{Planner: f.planner, History: objects}.Descriptor())
+	for name, in := range map[string]usecase.Input{
+		ListSprintHistoryName:  {"sprint_id": sprint.ID.String()},
+		ListReleaseHistoryName: {"release_id": release.ID.String()},
+	} {
+		if _, err := doors.Invoke(ctx, name, actor(), in); !errors.Is(err, shared.ErrNotFound) {
+			t.Errorf("%s of a trashed object: %v, want not found", name, err)
+		}
+	}
+	if len(asked.asked) != 0 {
+		t.Errorf("the trail was asked %d times", len(asked.asked))
 	}
 }

@@ -39,7 +39,7 @@ func (h ListGoalHistory) Execute(ctx context.Context, actor appshared.ActorConte
 // Descriptor is the catalogue entry.
 func (h ListGoalHistory) Descriptor() usecase.Descriptor {
 	return descriptor(usecase.Descriptor{
-		Name: ListGoalHistoryName, Permission: service.PermissionRead, ReadOnly: true,
+		Name: ListGoalHistoryName, Permission: service.PermissionRead, ReadOnly: true, InTrash: true,
 		Summary: "A goal's history, newest first: who made, changed, trashed, restored, linked or checked it " +
 			"in, and when." + historyNote + " A goal the caller may not read answers not found.",
 		SideEffects: "None. Reads only.", TokenScope: itemsRead,
@@ -67,7 +67,7 @@ func (h ListDashboardHistory) Execute(ctx context.Context, actor appshared.Actor
 // Descriptor is the catalogue entry.
 func (h ListDashboardHistory) Descriptor() usecase.Descriptor {
 	return descriptorInsight(usecase.Descriptor{
-		Name: ListDashboardHistoryName, Permission: service.PermissionRead, ReadOnly: true,
+		Name: ListDashboardHistoryName, Permission: service.PermissionRead, ReadOnly: true, InTrash: true,
 		Summary: "A dashboard's history, newest first: who made, changed, trashed or restored it and set its " +
 			"digests, and when." + historyNote + " One the caller does not see answers not found.",
 		SideEffects: "None. Reads only.", TokenScope: containersRead,
