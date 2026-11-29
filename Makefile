@@ -549,9 +549,11 @@ gate-sdk:
 # it, green (ADR-0067). test/integration alone runs seven to ten minutes on a shared runner, so go
 # test's default of ten minutes would cut a healthy run; the timeout stays below the CI job's limit
 # so that a real hang is named by go test's goroutine dump, not by the job being killed.
+# cmd/server travels with it for the wiring only the composition root holds, read against the
+# database (the gate's trashed objects).
 .PHONY: gate-integration
 gate-integration:
-	$(call go_test,integration,./test/integration/... ./test/s3test/...,-timeout=30m)
+	$(call go_test,integration,./test/integration/... ./test/s3test/... ./cmd/server/,-timeout=30m)
 
 ## gate-contract: Responses against openapi.yaml, events against JSON schemas
 .PHONY: gate-contract
