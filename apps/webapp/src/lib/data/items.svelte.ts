@@ -51,6 +51,8 @@ export interface ItemsQuery {
   readonly filter?: FilterNode;
   readonly sort?: readonly { readonly field: string; readonly dir: 'ASC' | 'DESC' }[];
   readonly group?: { readonly field: string; readonly limit_per_group: number; readonly groups_cursor?: string };
+  /** The tree a filter narrows: every level at once, with the ancestors of what it keeps (UC-WRK-49 check 3). */
+  readonly withAncestors?: boolean;
 }
 
 /** A list grouped by the server: by the parent or a level above (UC-WRK-49 check 2). */
@@ -74,7 +76,7 @@ function level(
   return {
     path: QUERY,
     body: {
-      scope: { ...scope, include_descendants: descendants },
+      scope: { ...scope, include_descendants: descendants || query.withAncestors === true },
       // **Archived is read-only, not hidden** (I-W4). The query defaults to leaving archived
       // entries out, and taking that default would make "archived" mean "gone" — which is the
       // failure this prevents: the row stays and stays readable, and the screen says once why it
@@ -91,6 +93,7 @@ function level(
       // Grouped by a parent, the server makes the groups and their heads, with the parent's
       // progress as this reader may count it; a list groups nothing else on the server.
       ...(isParentGroup(query.group?.field) ? { group_by: query.group } : {}),
+      ...(query.withAncestors ? { with_ancestors: true } : {}),
       expand: isParentGroup(query.group?.field) ? ['labels', 'counts', 'progress', 'part_of'] : ['labels', 'counts'],
       page: { size: 200 },
     },
@@ -142,6 +145,17 @@ type ItemGroup = NonNullable<ItemQueryResult['groups']>[number];
 class Items {
   /** One entry per level that has been opened, keyed by the scope it was read for. */
   #levels = $state<Record<string, ResourceState<ItemQueryResult>>>({});
+
+  /**
+   * A tree read with its ancestors, by parent: the entries under one of its entries, or with
+   * `null` those whose parent the answer does not hold - its roots.
+   */
+  treeChildrenOf(containerId: string, itemId: string | null): readonly WorkItem[] {
+    const rows = this.inCollection(containerId);
+    if (itemId !== null) return rows.filter((item) => item.parent_id === itemId);
+    const held = new Set(rows.map((item) => item.id));
+    return rows.filter((item) => !item.parent_id || !held.has(item.parent_id));
+  }
 
   /** The entries directly in a collection. */
   inCollection(containerId: string): readonly WorkItem[] {

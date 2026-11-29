@@ -1173,6 +1173,8 @@
     return untrack(() => labelStore.open(at));
   });
 
+  /** A list of a place with levels that shows none: everything, as a tree. */
+  const readsTree = $derived(levelChoices.length > 0 && shownKey === undefined && isListLayout(layout));
   // A string, so a fresh arrangement with the same grouping does not read the list again.
   const listGroupedBy = $derived(arrangement !== undefined && isParentGrouping(arrangement.grouping) ? arrangement.grouping : undefined);
   const lineRead = $derived(readQuery(line, names, sortField ? { field: sortField, dir: sortDir } : undefined));
@@ -1182,10 +1184,13 @@
     const byParent = listGroupedBy;
     const grouped = layout === 'KANBAN' ? groupOf(manifest.value, columnsBy, customFieldFilters) : byParent ? { field: byParent, limit_per_group: 200 } : undefined;
     const held = kept;
+    const asTree = readsTree;
     if (!read.ok) return;
     untrack(() => {
       const filter = bothOf(held, read.query.filter);
-      query = { ...(filter ? { filter } : {}), ...(read.query.sort ? { sort: read.query.sort } : {}), ...(grouped ? { group: grouped } : {}) };
+      // Everything as a tree with a filter keeps what the matches hang under (UC-WRK-49 check 3).
+      const withAncestors = asTree && read.query.filter !== undefined;
+      query = { ...(filter ? { filter } : {}), ...(read.query.sort ? { sort: read.query.sort } : {}), ...(grouped ? { group: grouped } : {}), ...(withAncestors ? { withAncestors } : {}) };
     });
   });
   /** The line's top-level pieces, drawn as chips over the list. */

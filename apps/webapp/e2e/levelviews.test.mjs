@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 Jérôme Bastian Winkel
 
-// A view of one level, and everything as a tree (scenes #s5 and #s6): UC-WRK-49 check 1 and the
-// filter chip of UC-WRK-47 check 7. The panel's *Show* offers the collection's ladder by the
+// A view of one level, and everything as a tree (scenes #s5 and #s6): UC-WRK-49 checks 1, 2 and 3
+// and the filter chip of UC-WRK-47 check 7. The panel's *Show* offers the collection's ladder by the
 // levels' plural names and *Everything as a tree*; a level chosen is the query's `level` leaf,
 // sent as such and named by the chip over the list; the tree is the line without one, opened.
 
@@ -85,6 +85,15 @@ const grouped = (field, rows) => {
   if (without.length > 0) groups.push(group(null, without));
   return { json: { data: [], groups, groups_page: { next_cursor: null, has_more: false }, page: { next_cursor: null, has_more: false }, total: null } };
 };
+/** The tree a filter answers with its ancestors: the matches, and above them what they hang under. */
+const TREE = [
+  { ...CHECKOUT, matched: false, progress: { done: 5, total: 8 } },
+  { ...STORIES[0], matched: false, progress: { done: 2, total: 3 } },
+  { ...SUBTASKS[0], completion: { is_completed: false }, matched: true },
+  { ...OFFLINE, matched: false, progress: { done: 2, total: 6 } },
+  { ...STORIES[1], matched: false, progress: { done: 1, total: 4 } },
+  { ...SUBTASKS[1], matched: true },
+];
 /** The level a read asks for: the `level` leaf of its filter, alone or under an and. */
 const levelOf = (filter) => {
   if (!filter) return undefined;
@@ -106,6 +115,7 @@ async function collection(t, { width = 1440, height = 900, isMobile = false } = 
         const chosen = levelOf(body.filter);
         const rows = chosen === 'story' ? [...STORIES, HIDDEN_PARENT] : chosen === 'sub_task' ? SUBTASKS : undefined;
         if (rows && body.group_by) return grouped(body.group_by.field === 'parent' ? 'parent' : body.group_by.field, rows);
+        if (body.with_ancestors) return page(TREE);
         if (chosen === 'story') return page(STORIES);
         if (chosen === 'sub_task') return page(SUBTASKS);
         return page([CHECKOUT, OFFLINE, STORIES[2]]);
@@ -241,5 +251,41 @@ test('chromium: sub-tasks grouped by the epic two levels up, a level above (UC-W
   assert.deepEqual(names, ['Checkout redesign', 'Offline mode', 'Without Epic']);
   assert.match(await heads.filter({ hasText: 'Offline mode' }).textContent(), /2 of 6/);
   assert.match(await heads.filter({ hasText: 'Checkout redesign' }).textContent(), /1 Sub-task/);
+  assert.deepEqual(errors(), []);
+});
+
+test('chromium: everything as a tree with a filter keeps the matches\' ancestors, nested and dimmed, and says how many match (UC-WRK-49 check 3)', async (t) => {
+  const { page, reads, errors } = await collection(t);
+  await page.locator('[data-opener="view"]:visible').click();
+  const panel = page.locator('[data-view-panel]');
+  const line = panel.getByRole('combobox', { name: 'What is seen' });
+  await line.click();
+  const before = reads.length;
+  const filtered = page.waitForRequest((request) => request.url().endsWith('/items:query') && JSON.stringify(request.postDataJSON()?.filter ?? {}).includes('is_completed'), { timeout: 5_000 });
+  await page.keyboard.type('is: open ');
+  const asked = (await filtered).postDataJSON();
+  assert.equal(asked.with_ancestors, true, 'the tree asks for the ancestors of what the filter keeps');
+  assert.equal(asked.scope.include_descendants, true, 'every level in one read');
+  assert.equal(levelOf(asked.filter), undefined, 'no level is shown');
+  await page.keyboard.press('Escape');
+  await page.getByRole('link', { name: 'Card picker sheet', exact: true }).waitFor({ timeout: 5_000 });
+
+  // Nested by parent: each match under its story, each story under its epic.
+  const depth = (title) => page.locator('[data-row]', { has: page.getByRole('link', { name: title, exact: true }) }).getAttribute('data-depth');
+  assert.deepEqual(
+    [await depth('Checkout redesign'), await depth('Pay with a saved card'), await depth('Card picker sheet'), await depth('Queue changes while offline'), await depth('Retry with a growing pause')],
+    ['0', '1', '2', '1', '2'],
+  );
+  const rows = await page.locator('[data-row]').evaluateAll((all) => all.map((row) => row.querySelector('a')?.textContent.trim()));
+  assert.deepEqual(rows, ['Checkout redesign', 'Pay with a saved card', 'Card picker sheet', 'Offline mode', 'Queue changes while offline', 'Retry with a growing pause']);
+  assert.equal(reads.slice(before).filter((body) => body.scope?.item_id).length, 0, 'no child level is read: the tree arrived whole');
+
+  // An ancestor answered only to complete the tree is drawn subtle; a match is not.
+  const colour = (title) => page.getByRole('link', { name: title, exact: true }).evaluate((link) => getComputedStyle(link).color);
+  const subtle = await page.evaluate(() => { const probe = document.createElement('span'); probe.style.color = 'var(--text-subtle)'; document.body.append(probe); const value = getComputedStyle(probe).color; probe.remove(); return value; });
+  assert.equal(await colour('Checkout redesign'), subtle, 'the epic only completes the tree');
+  assert.notEqual(await colour('Card picker sheet'), subtle, 'a match reads as a match');
+  assert.equal(await page.locator('[data-row][data-ancestor]').count(), 4);
+  assert.equal((await page.getByRole('status').filter({ hasText: 'match' }).textContent()).trim(), '2 entries match. The ancestors of the matches are kept, shown dimmed.');
   assert.deepEqual(errors(), []);
 });

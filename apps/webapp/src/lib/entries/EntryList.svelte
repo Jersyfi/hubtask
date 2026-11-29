@@ -533,8 +533,9 @@
   // What `LIST_EXPANDED` means, one row at a time: a row that takes children is opened, and
   // opening it is what reads its level — so the rows that arrive are opened in turn rather than a
   // whole subtree being fetched at once.
+  // A tree a filter narrows opens its ancestors, so the matches they were answered for are seen.
   $effect(() => {
-    if (!isExpanded) return;
+    if (!isExpanded && !isTree) return;
     const opened = rows
       .filter((row) => row.takesChildren && !expanded.includes(row.item.id))
       .map((row) => row.item.id);
@@ -629,6 +630,12 @@
     return readOnlyReason ?? t('app.entries.read_only');
   }
 
+  /** A tree a filter narrows arrived whole, with the matches' ancestors: it is nested from that one answer. */
+  const isTree = $derived(!root && query?.withAncestors === true);
+  const childrenHeld = (itemId: string): readonly WorkItem[] => (isTree ? items.treeChildrenOf(collectionId, itemId) : items.childrenOf(itemId));
+  /** How many entries of the tree the filter keeps; the rest are their ancestors (UC-WRK-49 check 3). */
+  const treeMatches = $derived(isTree ? items.inCollection(collectionId).filter((item) => item.matched !== false).length : 0);
+
   /** The visible rows, in the order the eye walks them. */
   function flatten(
     parents: readonly WorkItem[],
@@ -643,7 +650,7 @@
       // row's counts say, or its children once read - a twist that opens onto nothing is a promise
       // the row cannot keep (concept round 3). Where neither is known yet, the type decides.
       const known = item.counts ? item.counts.parts > 0 : undefined;
-      const held = items.hasChildrenOf(item.id) ? items.childrenOf(item.id).length > 0 : undefined;
+      const held = isTree ? childrenHeld(item.id).length > 0 : items.hasChildrenOf(item.id) ? items.childrenOf(item.id).length > 0 : undefined;
       rows.push({
         item,
         depth,
@@ -657,7 +664,7 @@
         // Only an archived collection reaches the rows under an entry - `isReadOnly` here. An
         // archived entry freezes itself, not its children (lifecycle.ts, `isBelowArchived`).
         rows.push(
-          ...flatten(items.childrenOf(item.id), depth + 1, item.id, isBelowArchived(archival, isReadOnly)),
+          ...flatten(childrenHeld(item.id), depth + 1, item.id, isBelowArchived(archival, isReadOnly)),
         );
       }
     });
@@ -704,7 +711,7 @@
           ...sectionRows(sections.done, 'done'),
           ...sectionRows(recentlyShown, 'recently'),
         ]
-      : flatten(root ? items.childrenOf(root.id) : items.inCollection(collectionId), 0, root?.id ?? null, isReadOnly),
+      : flatten(root ? items.childrenOf(root.id) : isTree ? items.treeChildrenOf(collectionId, null) : items.inCollection(collectionId), 0, root?.id ?? null, isReadOnly),
   );
   const rowById = $derived(new Map(rows.map((row) => [row.item.id, row])));
 
@@ -833,7 +840,7 @@
 
   // In the collection's list only an open row's level is read; a subtree arrived whole, so a
   // closed row there already knows what it hides and nothing more is read.
-  const readIds = $derived(root ? [] : expanded);
+  const readIds = $derived(root || isTree ? [] : expanded);
   // Keyed by the ids as one string: reading a level writes the store, the store rebuilds the rows,
   // and a fresh array of the same ids would re-run this effect and re-read the level - forever.
   const readKey = $derived(readIds.join(' '));
@@ -1780,6 +1787,9 @@
         {/if}
 
       </div>
+      {#if isTree && rows.length > 0}
+        <p class="tree-note" role="status"><Icon name="tree" size="sm" /><span>{t('app.view.tree_matches', { count: String(treeMatches) })}</span></p>
+      {/if}
       {#if !root && !isReadOnly && viewport.isCompact}
         <p class="swipe-hint">{t('app.list.swipe_hint')}</p>
       {/if}
@@ -1912,6 +1922,8 @@
     <div
       class="row"
       data-row={row.item.id}
+      data-depth={row.depth}
+      data-ancestor={row.item.matched === false ? '' : undefined}
       data-phone={isPhoneRow ? '' : undefined}
       data-celebrating={moment && moment.tier !== 3 && slotRowId === row.item.id ? '' : undefined}
       data-archived={row.archival !== 'active' ? '' : undefined}
@@ -2215,6 +2227,9 @@
   .level { container-type: inline-size; }
 
   .row { display: flex; align-items: center; gap: var(--sp-050); }
+  /* An ancestor answered only to complete the tree reads subtle beside the matches (#s6 b). */
+  .row[data-ancestor] :global(a) { color: var(--text-subtle); }
+  .tree-note { display: flex; box-sizing: border-box; inline-size: 100%; align-items: flex-start; gap: var(--sp-100); margin: var(--sp-100) 0 0; padding: var(--sp-100) var(--sp-150); border-radius: var(--r-md); font-size: var(--fs-075); color: var(--status-neutral-text); background: var(--status-neutral-surface); }
 
   /* A simple list's row ticks under a sideways swipe; scrolling stays the browser's. */
   .level[data-simple] .row { touch-action: pan-y; }
