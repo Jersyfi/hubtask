@@ -508,6 +508,11 @@ test('chromium 390 px: on a phone the bar\'s line says how full the board is, an
     const at = await island.boundingBox();
     if (at && at.height > 0) assert.ok(box.y >= at.y + at.height, `the banner covers an island: ${JSON.stringify([box, at])}`);
   }
+  // A chosen note has its grips and no quick handle on a phone (scene select).
+  const on = await screenOf(page, 80, 100);
+  await page.mouse.click(on.x, on.y);
+  await page.getByRole('application').locator('[data-handle-set]').waitFor({ timeout: 5_000 });
+  assert.equal(await page.getByRole('application').locator('[data-handle^=quick]').count(), 0, 'a phone draws quick handles');
   assert.deepEqual(failures, []);
 });
 

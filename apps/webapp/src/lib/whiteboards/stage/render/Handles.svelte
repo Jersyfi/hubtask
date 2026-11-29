@@ -9,6 +9,8 @@
   import { HandleSet, type HandleId, type HandleKind } from '@hubtask/design-system/components';
   import { bounds, isKnownKind, type Element, type Viewport } from '@hubtask/whiteboard';
 
+  import { viewport } from '../../../frame/viewport.svelte.ts';
+
   interface Props {
     chosen: readonly Element[];
     view: Viewport;
@@ -24,8 +26,9 @@
   const one = $derived(boxed.length === 1 ? boxed[0] : undefined);
   const handles = $derived<HandleKind[]>(
     !isWritable || boxed.some((e) => e.locked) || (one && !isKnownKind(one.kind)) ? []
-    // The quick handles put a note's or a shape's next object (§5.8); another kind has none.
-    : one && (one.kind === 'STICKY' || one.kind === 'SHAPE') ? ['corners', 'sides', 'quick']
+    // The quick handles put a note's or a shape's next object (§5.8); another kind has none, and a
+    // phone none, where they would lie on the neighbours (scene select draws none there).
+    : one && (one.kind === 'STICKY' || one.kind === 'SHAPE') && !viewport.isCompact ? ['corners', 'sides', 'quick']
     : ['corners', 'sides'],
   );
   // Drawn in the screen's pixels: the group turns the view's origin and zoom back.
