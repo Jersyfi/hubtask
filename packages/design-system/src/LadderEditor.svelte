@@ -232,15 +232,19 @@
     .insert { grid-area: insert; }
     .level { grid-area: level; }
     .remove { grid-area: remove; }
+    /* The head takes what is left and wraps its own words, so the answer and its source keep one
+       line and every source stands at the line's end, in every rung alike. */
     .cell {
+      display: grid;
       grid-column: 1 / -1;
-      flex-direction: row;
-      flex-wrap: wrap;
+      grid-template-columns: minmax(0, 1fr);
+      grid-auto-columns: auto;
+      grid-auto-flow: column;
       align-items: center;
-      gap: var(--sp-050) var(--sp-100);
+      column-gap: var(--sp-100);
       min-block-size: var(--density-control-md-min);
       padding-block: 0;
     }
-    .cell-head { display: inline; color: var(--text-secondary); font-size: var(--fs-075); margin-inline-end: auto; }
+    .cell-head { display: block; color: var(--text-secondary); font-size: var(--fs-075); }
   }
 </style>
