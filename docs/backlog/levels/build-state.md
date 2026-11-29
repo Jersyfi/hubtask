@@ -70,16 +70,16 @@ Never two full verification runs at once; nothing runs beside `make gate-selftes
 | S13 Coherence pass | open | | |
 | S14 Presentation | open | | |
 
-**Next step (S3):** the S3 checkpoint, which the steering session runs itself: S3's P1-P11 are
-complete in the [S3 record](./stages/s3.md). The client's half of *Sessions*, of the moves
-(premise 103) and the *Started from* line go with the client stage. The roadmap's bars through
-`Steward.Schedules` (choice 241) wait for the Planning rows' owner reading. Open for the owner from
-S2: choice 170, with the choices the S2 record names for the owner or the reviewer; from S3,
-choices 196 (built as its proposal, choice 287), 211, 213, 225 (with choice 239's question), 230,
-251, 262 (each built, open to overrule), 273 (built as the specification reads, with a proposal),
-283 (built, open to overrule), 286 (a proposal, the narrower rule built; still open, choice 291),
-290 (the narrower rule built, with a proposal), 299 (built as its proposal, choice 301) and 305
-(a proposal for UC-INS-21's *Goal*).
+**Next step (S3):** the S3 checkpoint, which the steering session runs itself. S3's P1-P11 are
+complete and the second review's R7-R13 fixed or answered in the [S3 record](./stages/s3.md). The
+client's half of *Sessions*, of the moves (premise 103) and the *Started from* line go with the
+client stage. The roadmap's bars through `Steward.Schedules` (choice 241) wait for the Planning
+rows' owner reading. Open for the owner from S2: choice 170, with the choices the S2 record names
+for the owner or the reviewer; from S3, choices 196 (built as its proposal, choice 287), 211, 213,
+225 (with choice 239's question), 230, 251, 262 (each built, open to overrule), 273 (built as the
+specification reads, with a proposal), 283 (built, open to overrule), 286 (a proposal, the
+narrower rule built; still open, choice 291), 290 (the narrower rule built, with a proposal), 299
+(built as its proposal, choice 301) and 305 (a proposal for UC-INS-21's *Goal*).
 
 ## Stage records
 
