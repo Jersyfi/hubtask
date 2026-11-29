@@ -5,8 +5,14 @@ inventory, the stages in order, what closes a stage, and where each part of the 
 The rules are `docs/backlog/README.md`, "A concept built whole", and
 `.agents/skills/build-concept/SKILL.md`. This file holds what is particular to this concept.
 
-**State:** released by the owner on 2026-11-29 with D-1 to D-11 as proposed. F1 and F2 are
-closed. F3 is closed; next stage: F4. F3 built R-1 to R-8 of `specification-client.md` §2.7 and
+**State:** released by the owner on 2026-11-29 with D-1 to D-11 as proposed. F1, F2 and F3 are
+closed. F4 is built and awaits its review: `Dock`, `CanvasIsland`, `CanvasPane`, `Tooltip`'s keys,
+`MenuItem`'s shortcut and `ChoiceCards`' picture (#1910) in the design system; the board's frame on
+them; `whiteboards/commands.ts`; the board's keys of today in `shortcuts.ts` and *Help and
+shortcuts*; the walk `whiteboardkeys`. Left for the review to weigh, with reasons in F4's report:
+the notes' depth (no filter-shaped shadow token yet), the phone's top islands (the board menu
+belongs in the phone's bar), `SwatchGroup`, `SessionBar`, `ContextMenu`, `HandleSet` and
+`FloatingToolbar`'s room (A.1 and G build them with their bars), the palette's board rows. F3 built R-1 to R-8 of `specification-client.md` §2.7 and
 A-4's saver, and its review's findings are fixed. The screen's state, the panes' reads, the bar's acts and the gesture under way live in
 `store/BoardStore.svelte.ts`; `stage/Stage.svelte` holds the SVG and routes the pointer, wheel,
 keys and clipboard; `chrome/` holds every island, the dock, the selection bar, the editing field,
