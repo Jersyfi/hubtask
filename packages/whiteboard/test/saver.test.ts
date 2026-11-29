@@ -4,7 +4,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-import { isSaver } from '../src/index.ts';
+import { isSaver, owesSave } from '../src/index.ts';
 
 const writer = { name: 'A writer', writes: 2 };
 const reader = { name: 'A reader' };
@@ -45,4 +45,24 @@ test('a saver that stopped announcing - after its saves failed twice - hands the
 
 test('a client whose own state is gone - destroyed, or never set - is not a saver', () => {
   assert.equal(isSaver(new Map([[20, writer]]), 10), false);
+});
+
+test('a writer that becomes the saver, or comes back online as the saver, saves what the saver before it left unsaved', () => {
+  let asked = 0;
+  const scene = (key: string) => () => {
+    asked += 1;
+    return key;
+  };
+  // The saver before it left: this one now saves the change it made meanwhile, without a change of its own.
+  assert.equal(owesSave({ was: false, now: true, reconnected: false }, scene('changed'), 'saved'), true);
+  // Back online as the saver, with a change made while it was down.
+  assert.equal(owesSave({ was: true, now: true, reconnected: true }, scene('changed'), 'saved'), true);
+  // Nothing unsaved: no save.
+  assert.equal(owesSave({ was: false, now: true, reconnected: false }, scene('saved'), 'saved'), false);
+  asked = 0;
+  // Still the saver, or not the saver: its own changes schedule its saves, and the scene is not read.
+  assert.equal(owesSave({ was: true, now: true, reconnected: false }, scene('changed'), 'saved'), false);
+  assert.equal(owesSave({ was: true, now: false, reconnected: false }, scene('changed'), 'saved'), false);
+  assert.equal(owesSave({ was: false, now: false, reconnected: true }, scene('changed'), 'saved'), false);
+  assert.equal(asked, 0, 'the scene was read where no save could follow');
 });

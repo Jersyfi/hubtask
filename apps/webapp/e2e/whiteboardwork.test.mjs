@@ -226,7 +226,7 @@ test('chromium: opening a board whose live document holds the scene the server a
 });
 
 // Every writer saved after each pause, so a board with ten people on it was written ten times (A-4).
-test('chromium: a writer with a lower live identifier saves the board, so this one sends no save; once it leaves, this one saves', async (t) => {
+test('chromium: a writer with a lower live identifier saves the board, so this one sends no save; once it leaves, this one saves what is unsaved, then each change', async (t) => {
   const browser = await sharedChromium(t);
   const elements = ELEMENTS.filter((e) => e.kind !== 'CARD');
   const { page, context, failures, saved, sockets } = await open(browser, { elements, drawing: drawingOf(elements), clock: true });
@@ -243,16 +243,26 @@ test('chromium: a writer with a lower live identifier saves the board, so this o
   await page.clock.runFor(15_000);
   assert.equal(saved.length, 0, 'a writer that is not the saver saved the board');
 
+  // The saver leaves before it saved the removal: this one is the saver now and saves it after the
+  // pause, without a change of its own.
+  const unsaved = page.waitForResponse((response) => response.request().method() === 'PATCH' && response.url().endsWith(`/whiteboards/${BOARD_ID}`), { timeout: 10_000 });
   sockets[0].send(awarenessOf(0, null, 2));
   await page.locator('[data-board-here]').waitFor({ state: 'detached', timeout: 5_000 });
+  await page.clock.runFor(5_000);
+  await unsaved;
+  await page.clock.runFor(15_000);
+  assert.equal(saved.length, 1, 'the writer left alone did not save the removal once');
+  assert.ok(!saved[0].elements.some((e) => e.id === 's1'), 'the save is not the board as it now stands');
+  assert.ok(saved[0].elements.some((e) => e.id === 's2'), 'the save lost a note nobody removed');
+
   const other = await screenOf(page, 570, 105);
   await page.mouse.click(other.x, other.y);
   const answered = page.waitForResponse((response) => response.request().method() === 'PATCH' && response.url().endsWith(`/whiteboards/${BOARD_ID}`), { timeout: 10_000 });
   await page.keyboard.press('Delete');
   await page.clock.runFor(5_000);
   await answered;
-  assert.equal(saved.length, 1, 'the writer left alone did not save once');
-  assert.ok(!saved[0].elements.some((e) => e.id === 's1' || e.id === 's2'), 'the save is not the board as it now stands');
+  assert.equal(saved.length, 2, 'the writer left alone did not save its own change once');
+  assert.ok(!saved[1].elements.some((e) => e.id === 's1' || e.id === 's2'), 'the save is not the board as it now stands');
   assert.equal(await canvas.getByText('Review earlier').count(), 0, 'the removed note is still drawn');
   assert.deepEqual(failures, []);
 });

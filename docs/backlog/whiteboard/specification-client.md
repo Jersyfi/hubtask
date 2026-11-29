@@ -614,7 +614,12 @@ member ship in stage F2 (`build-plan.md` §4), before any stage writes a version
   on leaving, a writer that is not the saver saves once if it made a change in the last 10 seconds.
 * **The saver leaves:** a clean leave removes its awareness state at once
   (`packages/editor/src/live.ts:176`); a lost connection removes it after the awareness timeout.
-  The next lowest writer is the saver from then on and saves its next change.
+  The next lowest writer is the saver from then on. It does not wait for its next change: when
+  the peers change or its connection comes back and it is the saver only now, it compares the
+  scene's `sceneKey` with the one last saved and, where they differ, saves after the usual pause.
+  So a change made while another was the saver is not left unsaved when that one leaves before
+  saving it. `owesSave` in `saver.ts` is that test, pure; the scene's key is computed only on such
+  a change of saver, never on every awareness update.
 * **One writer** is its own saver.
 * **No election is needed:** every client reads the same awareness states, and the lowest
   identifier is a fact of them. For the moment two clients disagree — one has seen a newcomer's

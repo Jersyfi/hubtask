@@ -18,7 +18,7 @@ import type {
   ReferenceTarget, WhiteboardBacklinkList, WhiteboardComment, WhiteboardRead, WhiteboardVersion,
 } from '@hubtask/sync-engine';
 import {
-  FAILURES_BEFORE_SILENCE, LEAVE_SAVE_MS, WRITES, WRITES_FIELD, DEFAULT_SIZE, bounds, box, copy, elementId, fit, isKnownKind, isSaver, paste, template, withGroups, type Element, type ElementKind, type Point, type Shape, type TemplateName, type Viewport,
+  FAILURES_BEFORE_SILENCE, LEAVE_SAVE_MS, WRITES, WRITES_FIELD, DEFAULT_SIZE, bounds, box, copy, elementId, fit, isKnownKind, isSaver, owesSave, paste, template, withGroups, type Element, type ElementKind, type Point, type Shape, type TemplateName, type Viewport,
 } from '@hubtask/whiteboard';
 
 import { announcer } from '../../announce.svelte.ts';
@@ -168,6 +168,8 @@ export class BoardStore {
 
   connection: LiveDocument | undefined;
   #timer: ReturnType<typeof setTimeout> | undefined;
+  /** Whether this device was the saver when the scene or the peers last changed. */
+  #wasSaver = false;
   /** The scene the server holds: a save of the same again is not sent, so opening and leaving a board write nothing. */
   #held: string;
   readonly #saved: readonly Element[];
@@ -237,8 +239,10 @@ export class BoardStore {
       open: () => whiteboards.liveSocket(board.id) as unknown as LiveSocket,
       writable,
       onStatus: (next) => {
+        const reconnected = next === 'connected' && this.status !== 'connected';
         this.status = next;
         this.failedAttempts = this.connection?.failedAttempts ?? 0;
+        this.#recheck(reconnected);
       },
       keep: writable ? liveKeeper('whiteboard', board.id) : undefined,
       onUnsent: (count) => {
@@ -257,12 +261,15 @@ export class BoardStore {
     this.connection = live;
     live.awareness.setLocalState(writable ? { ...options.awareness, [WRITES_FIELD]: WRITES } : options.awareness);
     live.awareness.on('change', options.onPeers);
+    const peersChanged = () => this.#recheck(false);
+    live.awareness.on('change', peersChanged);
     return () => {
       clearTimeout(this.#timer);
       if (this.isLive && writable && (this.#isSaver() || (this.#connected() && Date.now() - this.#ownAt <= LEAVE_SAVE_MS))) void this.save();
       stop();
       stopHistory();
       live.awareness.off('change', options.onPeers);
+      live.awareness.off('change', peersChanged);
       live.destroy();
       unsentDocuments.forget(`whiteboard:${board.id}`);
       this.connection = undefined;
@@ -279,7 +286,19 @@ export class BoardStore {
       const by = e.kind === 'STICKY' ? model.makerOf(e.id) : undefined;
       return by ? [[e.id, by] as const] : [];
     }));
-    if (!this.writable || !this.isLive || !this.#isSaver()) return;
+    this.#wasSaver = this.writable && this.isLive && this.#isSaver();
+    if (this.#wasSaver) this.#schedule();
+  }
+
+  /** The peers changed or the connection came back: a writer that is the saver only now saves what is unsaved (§3.5). */
+  #recheck(reconnected: boolean): void {
+    const was = this.#wasSaver;
+    const now = this.writable && this.isLive && this.#isSaver();
+    this.#wasSaver = now;
+    if (owesSave({ was, now, reconnected }, () => sceneKey(this.model.scene()), this.#held)) this.#schedule();
+  }
+
+  #schedule(): void {
     clearTimeout(this.#timer);
     this.#timer = setTimeout(() => {
       if (this.#isSaver()) void this.save();

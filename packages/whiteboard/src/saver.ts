@@ -36,3 +36,13 @@ export function isSaver(states: ReadonlyMap<number, unknown>, self: number, sile
   for (const [id, state] of states) if (id < self && writes(state)) return false;
   return true;
 }
+
+/**
+ * Whether a writer owes a save no change of its own scheduled: it has just become the saver - the
+ * one before it left, timed out or fell silent - or has just come back online as the saver, and
+ * its scene is not the one last saved. `scene` gives the scene's key; it is read only then, as it
+ * passes over the whole board.
+ */
+export function owesSave(saver: { was: boolean; now: boolean; reconnected: boolean }, scene: () => string, held: string): boolean {
+  return saver.now && (!saver.was || saver.reconnected) && scene() !== held;
+}
