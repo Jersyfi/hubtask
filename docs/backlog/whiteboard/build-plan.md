@@ -259,9 +259,10 @@ overrule each; a worker does not add one without a reason a rule gives.
 
 ## 9. Use-case wordings corrected during the build
 
-Each is a `correction` in the pull request: the use case had copied a wording that
-`specification-client.md` and the concept do not hold.
+Each is a `correction` in the pull request — the use case had copied a wording that
+`specification-client.md` and the concept do not hold — unless its row says it is decided by the
+concept's release.
 
 | Check | Was | Now | Reason |
 |---|---|---|---|
-| UC-CNV-01 check 21 | the selection box "chooses every object it touches" | it chooses every object wholly inside it, and with Ctrl or ⌘ held every object it touches | `specification-client.md` §5.2 chooses what lies wholly inside and what the box touches only with Ctrl/⌘; the `arrange` scene's note says "what lies in it is chosen"; the concept's §6.2 names no other rule. The same sentence in `specification.md` §9 is corrected with it |
+| UC-CNV-01 check 21 | the selection box "chooses every object it touches" | it chooses every object wholly inside it, and with Ctrl or ⌘ held every object it touches | `specification-client.md` §5.2 chooses what lies wholly inside and what the box touches only with Ctrl/⌘; the `arrange` scene's note says "what lies in it is chosen"; the concept's §6.2 names no other rule. The same sentence in `specification.md` §9 is corrected with it. It changes what a person observes, so it is no plain `correction`: the pull request names it as decided by the owner's release of the concept (2026-11-29), which released `specification-client.md` §5.2 |

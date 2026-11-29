@@ -51,7 +51,7 @@ Anna starts the team's retro from the "Start, stop, continue" template, circles 
 ## Today
 
 * Check 8: not met — objects are not aligned or distributed, and no equal gaps are shown; the whiteboard concept builds it in stage A.2 (`docs/backlog/whiteboard/build-plan.md` §4).
-* Check 9: not met — a right click, a long press and Shift+F10 open the object's menu with its keys (`whiteboardchoose`, `whiteboardtouch`), but the bar's rows of `specification-client.md` §11.3 it must also hold are not built; the whiteboard concept builds them in stage A.1 (`docs/backlog/whiteboard/build-plan.md` §4).
+* Check 9: not met — a right click, a long press and Shift+F10 open the object's menu with its keys (`whiteboardchoose`, `whiteboardtouch`), and the bar's ⋯ opens the same list; the bar's rows of `specification-client.md` §11.3 it must also hold that are not built yet — text formats, a connector's heads and label, a table's rows — come with the whiteboard concept's stages B, C and D (`docs/backlog/whiteboard/build-plan.md` §4).
 * Check 10: not met — there is no *Tidy as tree* and no tree key; the whiteboard concept builds it in stage C (`docs/backlog/whiteboard/build-plan.md` §4).
 * Check 11: not met — a frame cannot be dragged, and it leaves what it holds behind; the whiteboard concept builds it in stage A.2 (`docs/backlog/whiteboard/build-plan.md` §4).
 * Check 12: not met — the Delete key deletes a locked object; the whiteboard concept builds it in stage A.2 (`docs/backlog/whiteboard/build-plan.md` §4).
