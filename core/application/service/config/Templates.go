@@ -747,7 +747,8 @@ func (t TakenTemplates) TemplatesTaken(ctx context.Context, place shared.ID) ([]
 
 // Bundles names, per product, the template@version whose applied part switched it on at a hub or,
 // with a zero place, at the workspace (contract §10, ModuleState.bundle): the latest such part,
-// read from the recorded use. It authorises nothing, as TemplatesTaken.
+// read from the recorded use, unless a later use switched it OFF or INHERIT. A switch made by hand
+// is not in the uses, so it is not seen here. It authorises nothing, as TemplatesTaken.
 func (t TakenTemplates) Bundles(ctx context.Context, place shared.ID) (map[module.Key]string, error) {
 	uses, err := t.Store.TemplateUses(ctx, place)
 	if err != nil {
@@ -758,10 +759,15 @@ func (t TakenTemplates) Bundles(ctx context.Context, place shared.ID) (map[modul
 	for _, use := range uses {
 		for name, block := range use.Document[sectionModules] {
 			key, err := module.Parse(strings.ToUpper(name))
-			if err != nil || text(block[switchAttribute]) != "ON" {
+			if err != nil {
 				continue
 			}
-			bundles[key] = use.TemplateKey + "@" + strconv.Itoa(use.Version)
+			switch text(block[switchAttribute]) {
+			case "ON":
+				bundles[key] = use.TemplateKey + "@" + strconv.Itoa(use.Version)
+			case "OFF", "INHERIT":
+				delete(bundles, key)
+			}
 		}
 	}
 	return bundles, nil

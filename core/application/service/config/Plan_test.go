@@ -59,6 +59,36 @@ func TestABundleNamesTheTemplateThatSwitchedAProductOnHere(t *testing.T) {
 	}
 }
 
+// Choice 275, contract §10: a later use that switches a product OFF or leaves it to the level above
+// ends the bundle of the template that switched it on; a use switching it on again names itself.
+func TestABundleEndsWhereALaterUseSwitchesTheProductOff(t *testing.T) {
+	hub := shared.ID("0190a8f0-0000-7000-8000-0000000000b1")
+	at := time.Date(2026, 11, 1, 9, 0, 0, 0, time.UTC)
+	switches := func(states map[string]string) domain.Document {
+		section := domain.Section{}
+		for key, state := range states {
+			section[key] = domain.Block{switchAttribute: state}
+		}
+		return domain.Document{sectionModules: section}
+	}
+	s := &store{uses: []domain.TemplateUse{
+		{HubID: hub, TemplateKey: "kanban", Version: 2, At: at,
+			Document: switches(map[string]string{"planning": "ON", "whiteboard": "ON", "time": "ON"})},
+		{HubID: hub, TemplateKey: "quiet", Version: 1, At: at.Add(time.Hour),
+			Document: switches(map[string]string{"planning": "OFF", "whiteboard": "INHERIT"})},
+		{HubID: hub, TemplateKey: "scrum", Version: 3, At: at.Add(2 * time.Hour),
+			Document: switches(map[string]string{"whiteboard": "ON"})},
+	}}
+	bundles, err := TakenTemplates{Store: s}.Bundles(t.Context(), hub)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := map[module.Key]string{module.Whiteboard: "scrum@3", module.Time: "kanban@2"}
+	if len(bundles) != len(want) || bundles[module.Whiteboard] != want[module.Whiteboard] || bundles[module.Time] != want[module.Time] {
+		t.Fatalf("bundles %v, want %v: Planning switched off by a later use names nothing", bundles, want)
+	}
+}
+
 // Contract §10, concept §7.8: a bundle added with add_only adds what the place lacks and overwrites
 // nothing. A change to a value the place has is left out of the plan as KEPT, a product it
 // switches on is added, and the plan names what it adds.
