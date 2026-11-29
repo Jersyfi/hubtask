@@ -13,10 +13,13 @@ import (
 	"testing"
 	"time"
 
+	"github.com/jackc/pgx/v5/pgxpool"
+
 	"github.com/Jersyfi/hubtask/core/domain/model/reference"
 	"github.com/Jersyfi/hubtask/core/domain/model/shared"
 	"github.com/Jersyfi/hubtask/core/domain/model/whiteboard"
 	"github.com/Jersyfi/hubtask/infrastructure/postgres"
+	"github.com/Jersyfi/hubtask/test/dbtest"
 )
 
 // everyKindOn is one object of every kind with each member of version 2 it carries set; the card
@@ -113,12 +116,14 @@ func TestTheWordsOfAFullBoardFitTheIndex(t *testing.T) {
 	}
 }
 
-// The backfill of migration 0452 measured: the words of boards of 1,000 notes each written anew
-// as the migration's UPDATE writes them, the time logged per board.
-func TestTheWordsBackfillIsMeasured(t *testing.T) {
+// Migration 0453's backfill over boards written before 0452's trigger (specification §3.3): their
+// words are empty, the walk is stopped in its second batch as a killed process would stop it, and
+// the second run resumes after the last batch committed, fills every board's words and leaves no
+// ledger row. The time of the second run is logged per board, boards of 1,000 notes each.
+func TestTheWordsBackfillFillsTheBoardsWrittenBefore(t *testing.T) {
 	ctx := context.Background()
-	hub, _, _ := seedBoard(ctx, t)
-	const boards, notes = 200, 1000
+	pool, dsn := databaseMigratedTo(ctx, t, "whiteboard_words_backfill", 452)
+	const boards, notes = 401, 1000
 	var scene strings.Builder
 	scene.WriteString("[")
 	for i := 0; i < notes; i++ {
@@ -128,19 +133,95 @@ func TestTheWordsBackfillIsMeasured(t *testing.T) {
 		fmt.Fprintf(&scene, `{"id":"n%019d","kind":"STICKY","x":12345.6,"y":7890.1,"width":160,"height":160,"text":"Book the train early and ask the team who joins in spring %d","color_token":"amber"}`, i, i)
 	}
 	scene.WriteString("]")
-	pool := adminPool(ctx, t)
-	if _, err := pool.Exec(ctx, `INSERT INTO whiteboard (id, tenant_id, hub_id, title, scene, created_by, created_at, updated_by, updated_at, order_key)
-		SELECT gen_random_uuid(), $1, $2, 'Measured ' || g, $3::jsonb, $4, now(), $4, now(), 'm' || g FROM generate_series(1, $5) AS g`,
-		tenantA.String(), hub.String(), scene.String(), authorA.String(), boards); err != nil {
+	if _, err := pool.Exec(ctx, `
+		WITH t AS (
+		  INSERT INTO tenant (id, slug, display_name) VALUES (gen_random_uuid(), 'words-backfill', 'Words backfill') RETURNING id
+		), h AS (
+		  INSERT INTO container (id, tenant_id, type, name, order_key, created_by)
+		  SELECT gen_random_uuid(), t.id, 'HUB', 'Hub', 'a0', gen_random_uuid() FROM t RETURNING id, tenant_id, created_by
+		)
+		INSERT INTO whiteboard (id, tenant_id, hub_id, title, scene, created_by, created_at, updated_by, updated_at, order_key)
+		SELECT gen_random_uuid(), h.tenant_id, h.id, 'Board ' || g, $1::jsonb, h.created_by, now(), h.created_by, now(), 'm' || g
+		FROM h, generate_series(1, $2) AS g`, scene.String(), boards); err != nil {
 		t.Fatalf("seeding the boards: %v", err)
 	}
-	began := time.Now()
-	if _, err := pool.Exec(ctx, `UPDATE whiteboard SET
-		search_words = whiteboard_words_of(scene),
-		search_document = setweight(to_tsvector('simple', title), 'A') || setweight(to_tsvector('simple', whiteboard_words_of(scene)), 'B')
-		WHERE hub_id = $1`, hub.String()); err != nil {
+	// 0452's trigger filled their words already; the backfill is for boards written before it.
+	if _, err := pool.Exec(ctx, `UPDATE whiteboard SET search_words = '', search_document = NULL`); err != nil {
 		t.Fatal(err)
 	}
+
+	var first, last, stop string
+	if err := pool.QueryRow(ctx, `SELECT id::text FROM whiteboard ORDER BY id LIMIT 1`).Scan(&first); err != nil {
+		t.Fatal(err)
+	}
+	// The 200th board ends the walk's first batch of 200; the 201st begins its second.
+	if err := pool.QueryRow(ctx, `SELECT id::text FROM whiteboard ORDER BY id OFFSET 199 LIMIT 1`).Scan(&last); err != nil {
+		t.Fatal(err)
+	}
+	if err := pool.QueryRow(ctx, `SELECT id::text FROM whiteboard ORDER BY id OFFSET 200 LIMIT 1`).Scan(&stop); err != nil {
+		t.Fatal(err)
+	}
+	for _, statement := range []string{
+		`CREATE FUNCTION stop_the_walk() RETURNS trigger LANGUAGE plpgsql AS $$
+		 BEGIN
+		   IF NEW.id = '` + stop + `' THEN RAISE EXCEPTION 'the walk is stopped here'; END IF;
+		   RETURN NEW;
+		 END $$`,
+		`CREATE TRIGGER stop_the_walk BEFORE UPDATE ON whiteboard FOR EACH ROW EXECUTE FUNCTION stop_the_walk()`,
+	} {
+		if _, err := pool.Exec(ctx, statement); err != nil {
+			t.Fatalf("stopping the walk: %v", err)
+		}
+	}
+	if err := dbtest.MigrateTo(ctx, dsn, 453); err == nil {
+		t.Fatal("the stopped walk reported success")
+	}
+	var position string
+	if err := pool.QueryRow(ctx, `SELECT position FROM migration_cursor WHERE name = '0453_whiteboard_search_index'`).Scan(&position); err != nil || position != last {
+		t.Fatalf("the stopped walk left the position %q (%v), want the first batch's last board %s", position, err, last)
+	}
+	if done := wordsFilled(ctx, t, pool); done != 200 {
+		t.Fatalf("the first batch filled the words of %d boards, want 200", done)
+	}
+
+	// What the first run committed is not done again: the first board's words, taken away now,
+	// stay away when the walk resumes after the position.
+	for _, statement := range []string{
+		`DROP TRIGGER stop_the_walk ON whiteboard`,
+		`DROP FUNCTION stop_the_walk()`,
+		`UPDATE whiteboard SET search_words = '', search_document = NULL WHERE id = '` + first + `'`,
+	} {
+		if _, err := pool.Exec(ctx, statement); err != nil {
+			t.Fatal(err)
+		}
+	}
+	began := time.Now()
+	if err := dbtest.MigrateTo(ctx, dsn, 453); err != nil {
+		t.Fatalf("the second run failed: %v", err)
+	}
 	took := time.Since(began)
-	t.Logf("the backfill of %d boards of %d notes took %v, %v a board", boards, notes, took, took/boards)
+	t.Logf("the second run filled %d boards of %d notes in %v, %v a board, the index included", boards-200, notes, took, took/(boards-200))
+
+	if done := wordsFilled(ctx, t, pool); done != boards-1 {
+		t.Errorf("%d of %d boards have their words after the second run, want all but the one taken away", done, boards)
+	}
+	var found, left int
+	if err := pool.QueryRow(ctx, `SELECT count(*) FROM whiteboard
+		WHERE search_document @@ to_tsquery('simple', 'board:* & train:*')`).Scan(&found); err != nil || found != boards-1 {
+		t.Errorf("%d boards are found by their title and their words (%v), want %d", found, err, boards-1)
+	}
+	if err := pool.QueryRow(ctx, `SELECT count(*) FROM migration_cursor`).Scan(&left); err != nil || left != 0 {
+		t.Errorf("the finished walk left %d ledger rows (%v)", left, err)
+	}
+}
+
+// wordsFilled counts the boards whose words are the words of their scene.
+func wordsFilled(ctx context.Context, t *testing.T, pool *pgxpool.Pool) int {
+	t.Helper()
+	var n int
+	if err := pool.QueryRow(ctx, `SELECT count(*) FROM whiteboard
+		WHERE search_words <> '' AND search_words = whiteboard_words_of(scene) AND search_document IS NOT NULL`).Scan(&n); err != nil {
+		t.Fatal(err)
+	}
+	return n
 }

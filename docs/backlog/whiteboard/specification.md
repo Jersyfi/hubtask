@@ -638,8 +638,10 @@ The boards written before the trigger get their words in 0453, not here: a trans
 a released table must not also rewrite its rows, since the `ALTER`'s lock would hold every reader
 and writer of `whiteboard` for the whole backfill
 (`test/architecture/migrationlocks_test.go`, `TestNoMigrationBackfillsInsideTheTransactionThatAltersAReleasedTable`).
-Measured in F2 (`TestTheWordsBackfillIsMeasured`): 200 boards of 1,000 notes take 1.1 s, 5.5 ms a
-board, so the 2,000 boards of §10.4's fixture take about 11 s, extrapolated, not measured.
+Measured in F2 (`TestTheWordsBackfillFillsTheBoardsWrittenBefore`, which runs 0453 itself over
+boards whose words are empty and asserts the words and the cursor): its resumed run fills 201
+boards of 1,000 notes and builds the index in 1.2 s, 6.0 ms a board, so the 2,000 boards of §10.4's
+fixture take about 12 s, extrapolated, not measured.
 
 ### 3.3 `0453_whiteboard_search_index.sql` — the backfill and the index
 
