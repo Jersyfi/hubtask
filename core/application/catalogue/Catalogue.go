@@ -357,6 +357,7 @@ func Descriptors() []usecase.Descriptor {
 		goalservice.CreateDashboard{}.Descriptor(),
 		goalservice.UpdateDashboard{}.Descriptor(),
 		goalservice.DeleteDashboard{}.Descriptor(),
+		goalservice.RestoreDashboard{}.Descriptor(),
 		goalservice.ReadDashboardFigures{}.Descriptor(),
 		goalservice.DraftDashboardFigures{}.Descriptor(),
 		goalservice.ReadDashboardDigest{}.Descriptor(),

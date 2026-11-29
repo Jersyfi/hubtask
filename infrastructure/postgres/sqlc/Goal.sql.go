@@ -86,25 +86,6 @@ func (q *Queries) CountPublicRoadmapsReach(ctx context.Context) (int32, error) {
 	return links, err
 }
 
-const deleteDashboard = `-- name: DeleteDashboard :execrows
-DELETE FROM dashboard
-WHERE tenant_id = current_tenant_id() AND id = $1::uuid
-  AND version = $2::int
-`
-
-type DeleteDashboardParams struct {
-	ID              pgtype.UUID
-	ExpectedVersion int32
-}
-
-func (q *Queries) DeleteDashboard(ctx context.Context, arg DeleteDashboardParams) (int64, error) {
-	result, err := q.db.Exec(ctx, deleteDashboard, arg.ID, arg.ExpectedVersion)
-	if err != nil {
-		return 0, err
-	}
-	return result.RowsAffected(), nil
-}
-
 const deleteDashboardDigest = `-- name: DeleteDashboardDigest :execrows
 DELETE FROM dashboard_digest
 WHERE tenant_id = current_tenant_id() AND dashboard_id = $1::uuid
@@ -158,7 +139,7 @@ func (q *Queries) DeletePortfolioPublicLink(ctx context.Context, portfolioID pgt
 const findDashboard = `-- name: FindDashboard :one
 SELECT id, hub_id, owner_id, name, sharing, group_ids, widgets, version, filter
 FROM dashboard
-WHERE tenant_id = current_tenant_id() AND id = $1::uuid
+WHERE tenant_id = current_tenant_id() AND id = $1::uuid AND deleted_at IS NULL
 `
 
 type FindDashboardRow struct {
@@ -402,6 +383,42 @@ func (q *Queries) FindPortfolioPublicLinkByHash(ctx context.Context, tokenHash [
 	row := q.db.QueryRow(ctx, findPortfolioPublicLinkByHash, tokenHash)
 	var i FindPortfolioPublicLinkByHashRow
 	err := row.Scan(&i.PortfolioID, &i.CreatedBy, &i.CreatedAt)
+	return i, err
+}
+
+const findTrashedDashboard = `-- name: FindTrashedDashboard :one
+SELECT id, hub_id, owner_id, name, sharing, group_ids, widgets, version, filter
+FROM dashboard
+WHERE tenant_id = current_tenant_id() AND id = $1::uuid AND deleted_at IS NOT NULL
+`
+
+type FindTrashedDashboardRow struct {
+	ID       pgtype.UUID
+	HubID    pgtype.UUID
+	OwnerID  pgtype.UUID
+	Name     string
+	Sharing  string
+	GroupIds []pgtype.UUID
+	Widgets  []byte
+	Version  int32
+	Filter   string
+}
+
+// A dashboard in the trash, read for its restore.
+func (q *Queries) FindTrashedDashboard(ctx context.Context, id pgtype.UUID) (FindTrashedDashboardRow, error) {
+	row := q.db.QueryRow(ctx, findTrashedDashboard, id)
+	var i FindTrashedDashboardRow
+	err := row.Scan(
+		&i.ID,
+		&i.HubID,
+		&i.OwnerID,
+		&i.Name,
+		&i.Sharing,
+		&i.GroupIds,
+		&i.Widgets,
+		&i.Version,
+		&i.Filter,
+	)
 	return i, err
 }
 
@@ -709,7 +726,7 @@ func (q *Queries) LinkGoalEntry(ctx context.Context, arg LinkGoalEntryParams) er
 const listDashboards = `-- name: ListDashboards :many
 SELECT id, hub_id, owner_id, name, sharing, group_ids, widgets, version, filter
 FROM dashboard
-WHERE tenant_id = current_tenant_id()
+WHERE tenant_id = current_tenant_id() AND deleted_at IS NULL
 ORDER BY name COLLATE hubtask_name, id
 LIMIT $1::int
 `
@@ -1292,6 +1309,24 @@ func (q *Queries) ReparentPortfolios(ctx context.Context, arg ReparentPortfolios
 	return err
 }
 
+const restoreDashboard = `-- name: RestoreDashboard :execrows
+UPDATE dashboard SET deleted_at = NULL, updated_at = $1, version = version + 1
+WHERE tenant_id = current_tenant_id() AND id = $2::uuid AND deleted_at IS NOT NULL
+`
+
+type RestoreDashboardParams struct {
+	At pgtype.Timestamptz
+	ID pgtype.UUID
+}
+
+func (q *Queries) RestoreDashboard(ctx context.Context, arg RestoreDashboardParams) (int64, error) {
+	result, err := q.db.Exec(ctx, restoreDashboard, arg.At, arg.ID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
 const restoreGoal = `-- name: RestoreGoal :execrows
 UPDATE goal g SET deleted_at = NULL, updated_at = $1, version = g.version + 1,
   parent_id = CASE WHEN EXISTS (
@@ -1309,6 +1344,27 @@ type RestoreGoalParams struct {
 // outside the trash: the goals under it moved up when it went, so no loop can arise.
 func (q *Queries) RestoreGoal(ctx context.Context, arg RestoreGoalParams) (int64, error) {
 	result, err := q.db.Exec(ctx, restoreGoal, arg.At, arg.ID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const trashDashboard = `-- name: TrashDashboard :execrows
+UPDATE dashboard SET deleted_at = $1, updated_at = $1, version = version + 1
+WHERE tenant_id = current_tenant_id() AND id = $2::uuid AND deleted_at IS NULL
+  AND version = $3::int
+`
+
+type TrashDashboardParams struct {
+	At              pgtype.Timestamptz
+	ID              pgtype.UUID
+	ExpectedVersion int32
+}
+
+// Puts a dashboard in the trash with its digests, which skip it while it is there.
+func (q *Queries) TrashDashboard(ctx context.Context, arg TrashDashboardParams) (int64, error) {
+	result, err := q.db.Exec(ctx, trashDashboard, arg.At, arg.ID, arg.ExpectedVersion)
 	if err != nil {
 		return 0, err
 	}
@@ -1360,7 +1416,7 @@ UPDATE dashboard SET
   name = $1, sharing = $2, group_ids = coalesce($3::uuid[], '{}'),
   widgets = $4::jsonb, filter = $5,
   updated_at = $6, updated_by = $7, version = version + 1
-WHERE tenant_id = current_tenant_id() AND id = $8::uuid
+WHERE tenant_id = current_tenant_id() AND id = $8::uuid AND deleted_at IS NULL
   AND version = $9::int
 `
 

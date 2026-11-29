@@ -1760,13 +1760,35 @@ paths:
       operationId: deleteDashboard
       x-hubtask-rest: generated
       x-hubtask-cli: "dashboard rm"
-      summary: Delete a dashboard
-      description: The saved views its widgets run stay. As changing it.
+      summary: Put a dashboard in the trash
+      description: >
+        Until the workspace's trash period ends; its digests send nothing meanwhile and the saved
+        views its widgets run stay. As changing it.
       parameters:
         - $ref: "#/components/parameters/IfMatch"
       responses:
         "204":
           description: Deleted
+        "4XX":
+          $ref: "#/components/responses/Problem"
+  /dashboards/{dashboardId}:restore:
+    parameters:
+      - $ref: "#/components/parameters/DashboardId"
+    post:
+      tags: [goals]
+      operationId: restoreDashboard
+      x-hubtask-rest: generated
+      x-hubtask-cli: "dashboard restore"
+      summary: Bring a dashboard back from the trash
+      description: >
+        With its widgets and its digests. As changing it: its owner restores a private one,
+        STRUCTURE at its place a shared one. A dashboard the caller would not see is not found.
+      responses:
+        "200":
+          description: Restored
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Dashboard" }
         "4XX":
           $ref: "#/components/responses/Problem"
   /dashboards/{dashboardId}/figures:
@@ -10149,8 +10171,9 @@ paths:
         is the root of each deletion: the thing somebody deleted. The batch beside it is what took
         the rest, and restoring the root brings all of it back.
 
-        It is the one trash: hubs, collections, entries, pages, whiteboards and goals, each with the
-        same `purge_after` and `held`, and restored through its own kind's `:restore`. `kind` narrows
+        It is the one trash: hubs, collections, entries, pages, whiteboards, goals and dashboards,
+        each with the same `purge_after` and `held`, and restored through its own kind's
+        `:restore`. A dashboard not shared with its place is listed to its owner alone. `kind` narrows
         it to one kind; a hub's trashed pages are the same list narrowed to that kind.
 
         The list spans hubs, so it is narrowed to what the caller may see rather than refused: an
@@ -10166,7 +10189,7 @@ paths:
           description: Only deletions of this kind. Omitted lists every kind.
           schema:
             type: string
-            enum: [CONTAINER, ITEM, PAGE, WHITEBOARD, GOAL]
+            enum: [CONTAINER, ITEM, PAGE, WHITEBOARD, GOAL, DASHBOARD]
       responses:
         "200":
           description: The trash
@@ -44033,10 +44056,10 @@ components:
       properties:
         kind:
           type: string
-          enum: [CONTAINER, ITEM, PAGE, WHITEBOARD, GOAL]
+          enum: [CONTAINER, ITEM, PAGE, WHITEBOARD, GOAL, DASHBOARD]
           description: >
-            Which endpoint restores it: a container's, an entry's, a page's, a whiteboard's or a
-            goal's `:restore`. A client meeting a kind it does not know shows the entry without a restore.
+            Which endpoint restores it: a container's, an entry's, a page's, a whiteboard's, a
+            goal's or a dashboard's `:restore`. A client meeting a kind it does not know shows the entry without a restore.
         id: { type: string, format: uuid }
         trash_batch_id:
           type: string
@@ -44045,8 +44068,8 @@ components:
             The deletion every row of one act shares. It is what a restore is keyed on, and what
             tells a client that two entries went together. A page's or a whiteboard's is its own
             identifier: a page goes with the pages under it that were trashed at the same moment,
-            and its restore brings back exactly those. A goal's is its own identifier too: it goes
-            alone.
+            and its restore brings back exactly those. A goal's and a dashboard's is its own
+            identifier too: each goes alone.
         deleted_at:
           type: string
           format: date-time
@@ -44083,36 +44106,37 @@ components:
             - $ref: "#/components/schemas/Actor"
             - type: "null"
           description: >
-            Who put it there. Null for a goal, and for anything deleted before the columns existed: those rows were
+            Who put it there. Null for a goal and a dashboard, and for anything deleted before the columns existed: those rows were
             never asked who, and answering from the audit trail would be taking a fact out of a
             source behind a permission most members do not hold - which is the whole reason this
             field is on the projection rather than left to a client to join.
         title:
           type: string
-          description: The container's name, the entry's, the page's, the whiteboard's or the goal's title.
+          description: The container's name, the entry's, the page's, the whiteboard's or the goal's title, the dashboard's name.
         subtype:
           type: string
           description: >
             HUB or COLLECTION for a container, TASK, WORK_PACKAGE or ACTIVITY for an entry, PAGE
-            for a page, WHITEBOARD for a whiteboard and GOAL for a goal.
+            for a page, WHITEBOARD for a whiteboard, GOAL for a goal and DASHBOARD for a dashboard.
         hub_id:
           type: [string, "null"]
           format: uuid
           description: >
             The hub it sits under, a page's and a whiteboard's included. Null for a hub, which is
-            its own level, and for a goal of the workspace. Required and nullable rather than optional, like the two below it: this
+            its own level, and for a goal or a dashboard of the workspace. Required and nullable rather than optional, like the two below it: this
             list mixes kinds by design, so a field that appeared only for some rows would be one a
             client could not read unconditionally.
         collection_id:
           type: [string, "null"]
           format: uuid
-          description: The collection an entry belongs to. Null for a container, a page, a whiteboard and a goal.
+          description: The collection an entry belongs to. Null for a container, a page, a whiteboard, a goal and a dashboard.
         parent_id:
           type: [string, "null"]
           format: uuid
           description: >
             Where it would go back to - the hub of a collection, the entry above an entry, the page
-            above a page, the goal above a goal. Null for a whiteboard, which sits in its hub.
+            above a page, the goal above a goal. Null for a whiteboard and a dashboard, which sit in
+            their hub.
         version:
           type: integer
           description: The row's version, so a restore can be sent with the version it was read at.

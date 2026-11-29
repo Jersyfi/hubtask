@@ -515,7 +515,7 @@ LIMIT sqlc.arg('batch');
 -- reaches its owner alone.
 SELECT id, hub_id, owner_id, name, sharing, group_ids, widgets, version, filter
 FROM dashboard
-WHERE tenant_id = current_tenant_id() AND id > sqlc.arg('after')
+WHERE tenant_id = current_tenant_id() AND deleted_at IS NULL AND id > sqlc.arg('after')
 ORDER BY id
 LIMIT sqlc.arg('batch');
 

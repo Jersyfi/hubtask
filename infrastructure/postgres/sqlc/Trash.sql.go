@@ -128,17 +128,32 @@ FROM (
   FROM goal g
   WHERE g.tenant_id = current_tenant_id()
     AND g.deleted_at IS NOT NULL
+
+  UNION ALL
+
+  -- A dashboard goes alone. One that is not shared with its place is listed to its owner alone,
+  -- as it is seen outside the trash; one shared with groups too, since who is in them is not
+  -- this list's to read.
+  SELECT
+    'DASHBOARD'::text, d.id, d.id, d.deleted_at, NULL::text, NULL::uuid,
+    d.name, 'DASHBOARD'::text,
+    d.hub_id, NULL::uuid, NULL::uuid, d.version
+  FROM dashboard d
+  WHERE d.tenant_id = current_tenant_id()
+    AND d.deleted_at IS NOT NULL
+    AND (d.sharing = 'SCOPE' OR d.owner_id = $1::uuid)
 ) entries
 WHERE (
-  $1::timestamptz IS NULL
-  OR (deleted_at, id) < ($1::timestamptz, $2::uuid)
+  $2::timestamptz IS NULL
+  OR (deleted_at, id) < ($2::timestamptz, $3::uuid)
 )
-  AND ($3::text IS NULL OR kind = $3::text)
+  AND ($4::text IS NULL OR kind = $4::text)
 ORDER BY deleted_at DESC, id DESC
-LIMIT $4
+LIMIT $5
 `
 
 type ListTrashParams struct {
+	ReaderID        pgtype.UUID
 	CursorDeletedAt pgtype.Timestamptz
 	CursorID        pgtype.UUID
 	Kind            *string
@@ -186,6 +201,7 @@ type ListTrashRow struct {
 // which is bounded in turn by the retention period that empties it.
 func (q *Queries) ListTrash(ctx context.Context, arg ListTrashParams) ([]ListTrashRow, error) {
 	rows, err := q.db.Query(ctx, listTrash,
+		arg.ReaderID,
 		arg.CursorDeletedAt,
 		arg.CursorID,
 		arg.Kind,
@@ -542,6 +558,12 @@ FROM goal g
 WHERE g.tenant_id = current_tenant_id()
   AND g.deleted_at IS NOT NULL
   AND g.id = ANY($1::uuid[])
+UNION ALL
+SELECT 'DASHBOARD'::text, d.id, d.id, d.hub_id, NULL::uuid, ''::text, '{}'::uuid[]
+FROM dashboard d
+WHERE d.tenant_id = current_tenant_id()
+  AND d.deleted_at IS NOT NULL
+  AND d.id = ANY($1::uuid[])
 `
 
 type TrashBatchMembersRow struct {

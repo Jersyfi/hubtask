@@ -683,6 +683,7 @@ var restDoors = map[string]restDoor{
 	"resolveCiDuplicate":                {UseCase: "ResolveCiDuplicate", Status: 200, Query: []string(nil), IfMatch: false, IfMatchAs: "", StepUp: false, BodyRequired: false, ETag: "version", BodyAs: "", Location: "", NullClears: false, Integers: []string(nil)},
 	"resolveReferences":                 {UseCase: "ResolveReferences", Status: 200, Query: []string(nil), IfMatch: false, IfMatchAs: "", StepUp: false, BodyRequired: true, ETag: "", BodyAs: "", Location: "", NullClears: false, Integers: []string(nil)},
 	"restoreContainer":                  {UseCase: "RestoreContainer", Status: 200, Query: []string(nil), IfMatch: true, IfMatchAs: "", StepUp: false, BodyRequired: false, ETag: "version", BodyAs: "", Location: "", NullClears: false, Integers: []string(nil)},
+	"restoreDashboard":                  {UseCase: "RestoreDashboard", Status: 200, Query: []string(nil), IfMatch: false, IfMatchAs: "", StepUp: false, BodyRequired: false, ETag: "version", BodyAs: "", Location: "", NullClears: false, Integers: []string(nil)},
 	"restoreGoal":                       {UseCase: "RestoreGoal", Status: 200, Query: []string(nil), IfMatch: false, IfMatchAs: "", StepUp: false, BodyRequired: false, ETag: "version", BodyAs: "", Location: "", NullClears: false, Integers: []string(nil)},
 	"restoreLabel":                      {UseCase: "RestoreLabel", Status: 200, Query: []string(nil), IfMatch: false, IfMatchAs: "", StepUp: false, BodyRequired: false, ETag: "version", BodyAs: "", Location: "", NullClears: false, Integers: []string(nil)},
 	"restorePage":                       {UseCase: "RestorePage", Status: 200, Query: []string(nil), IfMatch: false, IfMatchAs: "", StepUp: false, BodyRequired: false, ETag: "version", BodyAs: "", Location: "", NullClears: false, Integers: []string(nil)},
@@ -5260,6 +5261,12 @@ func (c *RestController) ResolveReferences(w http.ResponseWriter, r *http.Reques
 // RestoreContainer answers POST /containers/{containerId}:restore by the generated mapping.
 func (c *RestController) RestoreContainer(w http.ResponseWriter, r *http.Request, containerId openapi.ContainerId, params openapi.RestoreContainerParams) {
 	c.door(w, r, restDoors["restoreContainer"], usecase.Input{"container_id": containerId.String()}, params, nil, answerBy(containerResponse))
+}
+
+// RestoreDashboard answers POST /dashboards/{dashboardId}:restore by the generated mapping.
+func (c *RestController) RestoreDashboard(w http.ResponseWriter, r *http.Request, dashboardId openapi.DashboardId) {
+	var answer openapi.Dashboard
+	c.door(w, r, restDoors["restoreDashboard"], usecase.Input{"dashboard_id": dashboardId.String()}, nil, nil, &answer)
 }
 
 // RestoreGoal answers POST /goals/{goalId}:restore by the generated mapping.

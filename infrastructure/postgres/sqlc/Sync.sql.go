@@ -1755,7 +1755,7 @@ func (q *Queries) SnapshotCustomRoles(ctx context.Context, arg SnapshotCustomRol
 const snapshotDashboards = `-- name: SnapshotDashboards :many
 SELECT id, hub_id, owner_id, name, sharing, group_ids, widgets, version, filter
 FROM dashboard
-WHERE tenant_id = current_tenant_id() AND id > $1
+WHERE tenant_id = current_tenant_id() AND deleted_at IS NULL AND id > $1
 ORDER BY id
 LIMIT $2
 `

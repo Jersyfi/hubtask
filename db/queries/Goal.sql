@@ -213,14 +213,20 @@ LIMIT sqlc.arg('max')::int;
 -- name: ListDashboards :many
 SELECT id, hub_id, owner_id, name, sharing, group_ids, widgets, version, filter
 FROM dashboard
-WHERE tenant_id = current_tenant_id()
+WHERE tenant_id = current_tenant_id() AND deleted_at IS NULL
 ORDER BY name COLLATE hubtask_name, id
 LIMIT sqlc.arg('max')::int;
 
 -- name: FindDashboard :one
 SELECT id, hub_id, owner_id, name, sharing, group_ids, widgets, version, filter
 FROM dashboard
-WHERE tenant_id = current_tenant_id() AND id = sqlc.arg('id')::uuid;
+WHERE tenant_id = current_tenant_id() AND id = sqlc.arg('id')::uuid AND deleted_at IS NULL;
+
+-- name: FindTrashedDashboard :one
+-- A dashboard in the trash, read for its restore.
+SELECT id, hub_id, owner_id, name, sharing, group_ids, widgets, version, filter
+FROM dashboard
+WHERE tenant_id = current_tenant_id() AND id = sqlc.arg('id')::uuid AND deleted_at IS NOT NULL;
 
 -- name: InsertDashboard :exec
 INSERT INTO dashboard (id, tenant_id, hub_id, owner_id, name, sharing, group_ids, widgets, filter, created_at, updated_at, updated_by, version)
@@ -232,13 +238,18 @@ UPDATE dashboard SET
   name = sqlc.arg('name'), sharing = sqlc.arg('sharing'), group_ids = coalesce(sqlc.arg('group_ids')::uuid[], '{}'),
   widgets = sqlc.arg('widgets')::jsonb, filter = sqlc.arg('filter'),
   updated_at = sqlc.arg('at'), updated_by = sqlc.narg('by'), version = version + 1
-WHERE tenant_id = current_tenant_id() AND id = sqlc.arg('id')::uuid
+WHERE tenant_id = current_tenant_id() AND id = sqlc.arg('id')::uuid AND deleted_at IS NULL
   AND version = sqlc.arg('expected_version')::int;
 
--- name: DeleteDashboard :execrows
-DELETE FROM dashboard
-WHERE tenant_id = current_tenant_id() AND id = sqlc.arg('id')::uuid
+-- name: TrashDashboard :execrows
+-- Puts a dashboard in the trash with its digests, which skip it while it is there.
+UPDATE dashboard SET deleted_at = sqlc.arg('at'), updated_at = sqlc.arg('at'), version = version + 1
+WHERE tenant_id = current_tenant_id() AND id = sqlc.arg('id')::uuid AND deleted_at IS NULL
   AND version = sqlc.arg('expected_version')::int;
+
+-- name: RestoreDashboard :execrows
+UPDATE dashboard SET deleted_at = NULL, updated_at = sqlc.arg('at'), version = version + 1
+WHERE tenant_id = current_tenant_id() AND id = sqlc.arg('id')::uuid AND deleted_at IS NOT NULL;
 
 -- name: FindDashboardDigest :one
 SELECT id, dashboard_id, account_id, cadence, weekday, hour, time_zone, next_at, last_sent_at

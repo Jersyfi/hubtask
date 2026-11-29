@@ -1431,7 +1431,12 @@ var generatedCommands = []door{
 			{Name: "hub_id", Kind: "uuid", Help: "Only this hub's dashboards", Required: false},
 		},
 		HasBody: false, BodyRequired: false, IfMatch: false, StepUp: false, List: true, Columns: []string{"id", "name", "version"}},
-	{Group: "dashboard", Verb: "rm", OperationID: "deleteDashboard", Method: "DELETE", Path: "/dashboards/{dashboardId}", Summary: "Delete a dashboard",
+	{Group: "dashboard", Verb: "restore", OperationID: "restoreDashboard", Method: "POST", Path: "/dashboards/{dashboardId}:restore", Summary: "Bring a dashboard back from the trash",
+		PathParams: []doorParam{
+			{Name: "dashboardId", Kind: "uuid", Help: "A dashboard", Required: true},
+		},
+		HasBody: false, BodyRequired: false, IfMatch: false, StepUp: false, List: false, Columns: []string{"id", "name", "version"}},
+	{Group: "dashboard", Verb: "rm", OperationID: "deleteDashboard", Method: "DELETE", Path: "/dashboards/{dashboardId}", Summary: "Put a dashboard in the trash",
 		PathParams: []doorParam{
 			{Name: "dashboardId", Kind: "uuid", Help: "A dashboard", Required: true},
 		},

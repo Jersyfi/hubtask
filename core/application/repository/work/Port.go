@@ -1391,8 +1391,9 @@ type Trash interface {
 	// List returns one page of the trash: one entry per deletion, not one per deleted row. The
 	// entry is the batch's root - the thing somebody deleted - and what came along with it is
 	// reached through the batch.
-	// An empty kind lists every kind.
-	List(ctx context.Context, page Page, kind work.TrashKind) (TrashPage, error)
+	// An empty kind lists every kind. A dashboard not shared with its place is listed only when
+	// the reader owns it.
+	List(ctx context.Context, page Page, kind work.TrashKind, reader shared.ID) (TrashPage, error)
 
 	// SubtreeIDs returns every identifier in one item's subtree, the item included.
 	//

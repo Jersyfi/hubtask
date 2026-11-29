@@ -11413,6 +11413,7 @@ func (e TrashEntryHeldBy) Valid() bool {
 // Defines values for TrashEntryKind.
 const (
 	TrashEntryKindCONTAINER  TrashEntryKind = "CONTAINER"
+	TrashEntryKindDASHBOARD  TrashEntryKind = "DASHBOARD"
 	TrashEntryKindGOAL       TrashEntryKind = "GOAL"
 	TrashEntryKindITEM       TrashEntryKind = "ITEM"
 	TrashEntryKindPAGE       TrashEntryKind = "PAGE"
@@ -11423,6 +11424,8 @@ const (
 func (e TrashEntryKind) Valid() bool {
 	switch e {
 	case TrashEntryKindCONTAINER:
+		return true
+	case TrashEntryKindDASHBOARD:
 		return true
 	case TrashEntryKindGOAL:
 		return true
@@ -13066,6 +13069,7 @@ func (e ListTimesheetsParamsState) Valid() bool {
 // Defines values for ListTrashParamsKind.
 const (
 	ListTrashParamsKindCONTAINER  ListTrashParamsKind = "CONTAINER"
+	ListTrashParamsKindDASHBOARD  ListTrashParamsKind = "DASHBOARD"
 	ListTrashParamsKindGOAL       ListTrashParamsKind = "GOAL"
 	ListTrashParamsKindITEM       ListTrashParamsKind = "ITEM"
 	ListTrashParamsKindPAGE       ListTrashParamsKind = "PAGE"
@@ -13076,6 +13080,8 @@ const (
 func (e ListTrashParamsKind) Valid() bool {
 	switch e {
 	case ListTrashParamsKindCONTAINER:
+		return true
+	case ListTrashParamsKindDASHBOARD:
 		return true
 	case ListTrashParamsKindGOAL:
 		return true
@@ -28159,13 +28165,13 @@ type TotpEnrollmentStart struct {
 
 // TrashEntry One deletion, as the trash lists it. A projection rather than the object: it carries what the view shows and what restoring it needs, and reading the entry back in full is a second request to the object's own endpoint.
 type TrashEntry struct {
-	// CollectionId The collection an entry belongs to. Null for a container, a page, a whiteboard and a goal.
+	// CollectionId The collection an entry belongs to. Null for a container, a page, a whiteboard, a goal and a dashboard.
 	CollectionId *openapi_types.UUID `json:"collection_id"`
 
 	// DeletedAt When it went in, and the moment the retention period runs from.
 	DeletedAt time.Time `json:"deleted_at"`
 
-	// DeletedBy Who put it there. Null for a goal, and for anything deleted before the columns existed: those rows were never asked who, and answering from the audit trail would be taking a fact out of a source behind a permission most members do not hold - which is the whole reason this field is on the projection rather than left to a client to join.
+	// DeletedBy Who put it there. Null for a goal and a dashboard, and for anything deleted before the columns existed: those rows were never asked who, and answering from the audit trail would be taking a fact out of a source behind a permission most members do not hold - which is the whole reason this field is on the projection rather than left to a client to join.
 	DeletedBy *Actor `json:"deleted_by"`
 
 	// Held Whether a legal hold or a restriction of processing keeps this deletion: a hold names the workspace, its hub or collection, the entry or one above or below it in the same deletion, or a person whose own data is in it; a restriction is on a person whose own data is in it. While it stands the automatic removal does not take the deletion, so `purge_after` is not when it goes - it goes at the first run after it ends and the moment has passed. `held_by` says which; which hold, and why, is the legal holds' to say. Deleting it for good or emptying the trash is a person's own act, and a restriction does not stop it.
@@ -28174,26 +28180,26 @@ type TrashEntry struct {
 	// HeldBy What keeps the deletion while `held` is true - a legal hold before a restriction where both apply - and null while it is not held.
 	HeldBy *TrashEntryHeldBy `json:"held_by,omitempty"`
 
-	// HubId The hub it sits under, a page's and a whiteboard's included. Null for a hub, which is its own level, and for a goal of the workspace. Required and nullable rather than optional, like the two below it: this list mixes kinds by design, so a field that appeared only for some rows would be one a client could not read unconditionally.
+	// HubId The hub it sits under, a page's and a whiteboard's included. Null for a hub, which is its own level, and for a goal or a dashboard of the workspace. Required and nullable rather than optional, like the two below it: this list mixes kinds by design, so a field that appeared only for some rows would be one a client could not read unconditionally.
 	HubId *openapi_types.UUID `json:"hub_id"`
 	Id    openapi_types.UUID  `json:"id"`
 
-	// Kind Which endpoint restores it: a container's, an entry's, a page's, a whiteboard's or a goal's `:restore`. A client meeting a kind it does not know shows the entry without a restore.
+	// Kind Which endpoint restores it: a container's, an entry's, a page's, a whiteboard's, a goal's or a dashboard's `:restore`. A client meeting a kind it does not know shows the entry without a restore.
 	Kind TrashEntryKind `json:"kind"`
 
-	// ParentId Where it would go back to - the hub of a collection, the entry above an entry, the page above a page, the goal above a goal. Null for a whiteboard, which sits in its hub.
+	// ParentId Where it would go back to - the hub of a collection, the entry above an entry, the page above a page, the goal above a goal. Null for a whiteboard and a dashboard, which sit in their hub.
 	ParentId *openapi_types.UUID `json:"parent_id"`
 
 	// PurgeAfter The earliest moment the automatic removal takes it, unless a legal hold or a restriction of processing keeps it (`held`): the workspace's trash period from `deleted_at`, and never sooner than the longest a device may stay offline, so that every device has learnt of the deletion first. The removal runs on its own schedule, so it goes at the first run after this moment. Deleting it for good or emptying the trash takes it at once.
 	PurgeAfter time.Time `json:"purge_after"`
 
-	// Subtype HUB or COLLECTION for a container, TASK, WORK_PACKAGE or ACTIVITY for an entry, PAGE for a page, WHITEBOARD for a whiteboard and GOAL for a goal.
+	// Subtype HUB or COLLECTION for a container, TASK, WORK_PACKAGE or ACTIVITY for an entry, PAGE for a page, WHITEBOARD for a whiteboard, GOAL for a goal and DASHBOARD for a dashboard.
 	Subtype string `json:"subtype"`
 
-	// Title The container's name, the entry's, the page's, the whiteboard's or the goal's title.
+	// Title The container's name, the entry's, the page's, the whiteboard's or the goal's title, the dashboard's name.
 	Title string `json:"title"`
 
-	// TrashBatchId The deletion every row of one act shares. It is what a restore is keyed on, and what tells a client that two entries went together. A page's or a whiteboard's is its own identifier: a page goes with the pages under it that were trashed at the same moment, and its restore brings back exactly those. A goal's is its own identifier too: it goes alone.
+	// TrashBatchId The deletion every row of one act shares. It is what a restore is keyed on, and what tells a client that two entries went together. A page's or a whiteboard's is its own identifier: a page goes with the pages under it that were trashed at the same moment, and its restore brings back exactly those. A goal's and a dashboard's is its own identifier too: each goes alone.
 	TrashBatchId openapi_types.UUID `json:"trash_batch_id"`
 
 	// Version The row's version, so a restore can be sent with the version it was read at.
@@ -28203,7 +28209,7 @@ type TrashEntry struct {
 // TrashEntryHeldBy What keeps the deletion while `held` is true - a legal hold before a restriction where both apply - and null while it is not held.
 type TrashEntryHeldBy string
 
-// TrashEntryKind Which endpoint restores it: a container's, an entry's, a page's, a whiteboard's or a goal's `:restore`. A client meeting a kind it does not know shows the entry without a restore.
+// TrashEntryKind Which endpoint restores it: a container's, an entry's, a page's, a whiteboard's, a goal's or a dashboard's `:restore`. A client meeting a kind it does not know shows the entry without a restore.
 type TrashEntryKind string
 
 // TrashPage defines model for TrashPage.
@@ -39948,9 +39954,9 @@ type ClientInterface interface {
 	// Corresponds with POST /dashboards (the `CreateDashboard` operationId).
 	CreateDashboard(ctx context.Context, body CreateDashboardJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
-	// DeleteDashboard Delete a dashboard
+	// DeleteDashboard Put a dashboard in the trash
 	//
-	// The saved views its widgets run stay. As changing it.
+	// Until the workspace's trash period ends; its digests send nothing meanwhile and the saved views its widgets run stay. As changing it.
 	//
 	// Corresponds with DELETE /dashboards/{dashboardId} (the `DeleteDashboard` operationId).
 	DeleteDashboard(ctx context.Context, dashboardId DashboardId, params *DeleteDashboardParams, reqEditors ...RequestEditorFn) (*http.Response, error)
@@ -40036,6 +40042,13 @@ type ClientInterface interface {
 	//
 	// Corresponds with POST /dashboards/{dashboardId}/figures:draft (the `DraftDashboardFigures` operationId).
 	DraftDashboardFigures(ctx context.Context, dashboardId DashboardId, body DraftDashboardFiguresJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// RestoreDashboard Bring a dashboard back from the trash
+	//
+	// With its widgets and its digests. As changing it: its owner restores a private one, STRUCTURE at its place a shared one. A dashboard the caller would not see is not found.
+	//
+	// Corresponds with POST /dashboards/{dashboardId}:restore (the `RestoreDashboard` operationId).
+	RestoreDashboard(ctx context.Context, dashboardId DashboardId, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// ReadMyDeadlinesKept How many of the deadlines on my own tickets I kept
 	//
@@ -46730,7 +46743,7 @@ type ClientInterface interface {
 	// ListTrash What is in the trash
 	//
 	// One entry per deletion, newest first - not one per deleted row. A hub with two hundred entries under it went into the trash as one act and comes back as one act, so what is listed is the root of each deletion: the thing somebody deleted. The batch beside it is what took the rest, and restoring the root brings all of it back.
-	// It is the one trash: hubs, collections, entries, pages, whiteboards and goals, each with the same `purge_after` and `held`, and restored through its own kind's `:restore`. `kind` narrows it to one kind; a hub's trashed pages are the same list narrowed to that kind.
+	// It is the one trash: hubs, collections, entries, pages, whiteboards, goals and dashboards, each with the same `purge_after` and `held`, and restored through its own kind's `:restore`. A dashboard not shared with its place is listed to its owner alone. `kind` narrows it to one kind; a hub's trashed pages are the same list narrowed to that kind.
 	// The list spans hubs, so it is narrowed to what the caller may see rather than refused: an entry deleted out of a hub the caller has no access to is not in the page. Pages can therefore be shorter than the requested size; walk on until has_more is false. A restricted page is listed only to the people its restriction admits.
 	//
 	// Corresponds with GET /trash (the `ListTrash` operationId).
@@ -57471,9 +57484,9 @@ func (c *Client) CreateDashboard(ctx context.Context, body CreateDashboardJSONRe
 	return c.Client.Do(req)
 }
 
-// DeleteDashboard Delete a dashboard
+// DeleteDashboard Put a dashboard in the trash
 //
-// The saved views its widgets run stay. As changing it.
+// Until the workspace's trash period ends; its digests send nothing meanwhile and the saved views its widgets run stay. As changing it.
 //
 // Corresponds with DELETE /dashboards/{dashboardId} (the `DeleteDashboard` operationId).
 func (c *Client) DeleteDashboard(ctx context.Context, dashboardId DashboardId, params *DeleteDashboardParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -57660,6 +57673,23 @@ func (c *Client) DraftDashboardFiguresWithBody(ctx context.Context, dashboardId 
 // Corresponds with POST /dashboards/{dashboardId}/figures:draft (the `DraftDashboardFigures` operationId).
 func (c *Client) DraftDashboardFigures(ctx context.Context, dashboardId DashboardId, body DraftDashboardFiguresJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewDraftDashboardFiguresRequest(c.Server, dashboardId, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// RestoreDashboard Bring a dashboard back from the trash
+//
+// With its widgets and its digests. As changing it: its owner restores a private one, STRUCTURE at its place a shared one. A dashboard the caller would not see is not found.
+//
+// Corresponds with POST /dashboards/{dashboardId}:restore (the `RestoreDashboard` operationId).
+func (c *Client) RestoreDashboard(ctx context.Context, dashboardId DashboardId, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewRestoreDashboardRequest(c.Server, dashboardId)
 	if err != nil {
 		return nil, err
 	}
@@ -71952,7 +71982,7 @@ func (c *Client) WithdrawTimesheet(ctx context.Context, week WeekOfTimesheet, re
 // ListTrash What is in the trash
 //
 // One entry per deletion, newest first - not one per deleted row. A hub with two hundred entries under it went into the trash as one act and comes back as one act, so what is listed is the root of each deletion: the thing somebody deleted. The batch beside it is what took the rest, and restoring the root brings all of it back.
-// It is the one trash: hubs, collections, entries, pages, whiteboards and goals, each with the same `purge_after` and `held`, and restored through its own kind's `:restore`. `kind` narrows it to one kind; a hub's trashed pages are the same list narrowed to that kind.
+// It is the one trash: hubs, collections, entries, pages, whiteboards, goals and dashboards, each with the same `purge_after` and `held`, and restored through its own kind's `:restore`. A dashboard not shared with its place is listed to its owner alone. `kind` narrows it to one kind; a hub's trashed pages are the same list narrowed to that kind.
 // The list spans hubs, so it is narrowed to what the caller may see rather than refused: an entry deleted out of a hub the caller has no access to is not in the page. Pages can therefore be shorter than the requested size; walk on until has_more is false. A restricted page is listed only to the people its restriction admits.
 //
 // Corresponds with GET /trash (the `ListTrash` operationId).
@@ -89773,6 +89803,40 @@ func NewDraftDashboardFiguresRequestWithBody(server string, dashboardId Dashboar
 	}
 
 	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewRestoreDashboardRequest constructs an http.Request for the RestoreDashboard method
+func NewRestoreDashboardRequest(server string, dashboardId DashboardId) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "dashboardId", dashboardId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/dashboards/%s:restore", pathParam0)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
 
 	return req, nil
 }
@@ -122169,9 +122233,9 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with POST /dashboards (the `CreateDashboard` operationId).
 	CreateDashboardWithResponse(ctx context.Context, body CreateDashboardJSONRequestBody, reqEditors ...RequestEditorFn) (*CreateDashboardResult, error)
 
-	// DeleteDashboardWithResponse Delete a dashboard
+	// DeleteDashboardWithResponse Put a dashboard in the trash
 	//
-	// The saved views its widgets run stay. As changing it.
+	// Until the workspace's trash period ends; its digests send nothing meanwhile and the saved views its widgets run stay. As changing it.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -122267,6 +122331,15 @@ type ClientWithResponsesInterface interface {
 	//
 	// Corresponds with POST /dashboards/{dashboardId}/figures:draft (the `DraftDashboardFigures` operationId).
 	DraftDashboardFiguresWithResponse(ctx context.Context, dashboardId DashboardId, body DraftDashboardFiguresJSONRequestBody, reqEditors ...RequestEditorFn) (*DraftDashboardFiguresResult, error)
+
+	// RestoreDashboardWithResponse Bring a dashboard back from the trash
+	//
+	// With its widgets and its digests. As changing it: its owner restores a private one, STRUCTURE at its place a shared one. A dashboard the caller would not see is not found.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /dashboards/{dashboardId}:restore (the `RestoreDashboard` operationId).
+	RestoreDashboardWithResponse(ctx context.Context, dashboardId DashboardId, reqEditors ...RequestEditorFn) (*RestoreDashboardResult, error)
 
 	// ReadMyDeadlinesKeptWithResponse How many of the deadlines on my own tickets I kept
 	//
@@ -129603,7 +129676,7 @@ type ClientWithResponsesInterface interface {
 	// ListTrashWithResponse What is in the trash
 	//
 	// One entry per deletion, newest first - not one per deleted row. A hub with two hundred entries under it went into the trash as one act and comes back as one act, so what is listed is the root of each deletion: the thing somebody deleted. The batch beside it is what took the rest, and restoring the root brings all of it back.
-	// It is the one trash: hubs, collections, entries, pages, whiteboards and goals, each with the same `purge_after` and `held`, and restored through its own kind's `:restore`. `kind` narrows it to one kind; a hub's trashed pages are the same list narrowed to that kind.
+	// It is the one trash: hubs, collections, entries, pages, whiteboards, goals and dashboards, each with the same `purge_after` and `held`, and restored through its own kind's `:restore`. A dashboard not shared with its place is listed to its owner alone. `kind` narrows it to one kind; a hub's trashed pages are the same list narrowed to that kind.
 	// The list spans hubs, so it is narrowed to what the caller may see rather than refused: an entry deleted out of a hub the caller has no access to is not in the page. Pages can therefore be shorter than the requested size; walk on until has_more is false. A restricted page is listed only to the people its restriction admits.
 	//
 	// Returns a wrapper object for the known response body format(s).
@@ -147717,6 +147790,54 @@ func (r DraftDashboardFiguresResult) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r DraftDashboardFiguresResult) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type RestoreDashboardResult struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *Dashboard
+	// ApplicationproblemJSON4XX the response for an HTTP 4XX `application/problem+json` response
+	ApplicationproblemJSON4XX *Problem
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r RestoreDashboardResult) GetJSON200() *Dashboard {
+	return r.JSON200
+}
+
+// GetApplicationproblemJSON4XX returns the response for an HTTP 4XX `application/problem+json` response
+func (r RestoreDashboardResult) GetApplicationproblemJSON4XX() *Problem {
+	return r.ApplicationproblemJSON4XX
+}
+
+// GetBody returns the raw response body bytes
+func (r RestoreDashboardResult) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r RestoreDashboardResult) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r RestoreDashboardResult) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r RestoreDashboardResult) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -183856,9 +183977,9 @@ func (c *ClientWithResponses) CreateDashboardWithResponse(ctx context.Context, b
 	return ParseCreateDashboardResult(rsp)
 }
 
-// DeleteDashboardWithResponse Delete a dashboard
+// DeleteDashboardWithResponse Put a dashboard in the trash
 //
-// The saved views its widgets run stay. As changing it.
+// Until the workspace's trash period ends; its digests send nothing meanwhile and the saved views its widgets run stay. As changing it.
 //
 // Returns a wrapper object for the known response body format(s).
 //
@@ -184019,6 +184140,21 @@ func (c *ClientWithResponses) DraftDashboardFiguresWithResponse(ctx context.Cont
 		return nil, err
 	}
 	return ParseDraftDashboardFiguresResult(rsp)
+}
+
+// RestoreDashboardWithResponse Bring a dashboard back from the trash
+//
+// With its widgets and its digests. As changing it: its owner restores a private one, STRUCTURE at its place a shared one. A dashboard the caller would not see is not found.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /dashboards/{dashboardId}:restore (the `RestoreDashboard` operationId).
+func (c *ClientWithResponses) RestoreDashboardWithResponse(ctx context.Context, dashboardId DashboardId, reqEditors ...RequestEditorFn) (*RestoreDashboardResult, error) {
+	rsp, err := c.RestoreDashboard(ctx, dashboardId, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseRestoreDashboardResult(rsp)
 }
 
 // ReadMyDeadlinesKeptWithResponse How many of the deadlines on my own tickets I kept
@@ -195910,7 +196046,7 @@ func (c *ClientWithResponses) WithdrawTimesheetWithResponse(ctx context.Context,
 // ListTrashWithResponse What is in the trash
 //
 // One entry per deletion, newest first - not one per deleted row. A hub with two hundred entries under it went into the trash as one act and comes back as one act, so what is listed is the root of each deletion: the thing somebody deleted. The batch beside it is what took the rest, and restoring the root brings all of it back.
-// It is the one trash: hubs, collections, entries, pages, whiteboards and goals, each with the same `purge_after` and `held`, and restored through its own kind's `:restore`. `kind` narrows it to one kind; a hub's trashed pages are the same list narrowed to that kind.
+// It is the one trash: hubs, collections, entries, pages, whiteboards, goals and dashboards, each with the same `purge_after` and `held`, and restored through its own kind's `:restore`. A dashboard not shared with its place is listed to its owner alone. `kind` narrows it to one kind; a hub's trashed pages are the same list narrowed to that kind.
 // The list spans hubs, so it is narrowed to what the caller may see rather than refused: an entry deleted out of a hub the caller has no access to is not in the page. Pages can therefore be shorter than the requested size; walk on until has_more is false. A restricted page is listed only to the people its restriction admits.
 //
 // Returns a wrapper object for the known response body format(s).
@@ -209311,6 +209447,39 @@ func ParseDraftDashboardFiguresResult(rsp *http.Response) (*DraftDashboardFigure
 	switch {
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
 		var dest DashboardFigures
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode/100 == 4:
+		var dest Problem
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON4XX = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseRestoreDashboardResult parses an HTTP response from a RestoreDashboardWithResponse call
+func ParseRestoreDashboardResult(rsp *http.Response) (*RestoreDashboardResult, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &RestoreDashboardResult{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest Dashboard
 		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}

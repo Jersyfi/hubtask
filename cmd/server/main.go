@@ -2871,6 +2871,7 @@ func run() error {
 		goalservice.CreateDashboard{Steward: steward}.Descriptor(),
 		goalservice.UpdateDashboard{Steward: steward}.Descriptor(),
 		goalservice.DeleteDashboard{Steward: steward}.Descriptor(),
+		goalservice.RestoreDashboard{Steward: steward}.Descriptor(),
 		goalservice.ReadDashboardFigures{Steward: steward}.Descriptor(),
 		goalservice.DraftDashboardFigures{Steward: steward}.Descriptor(),
 		goalservice.ReadDashboardDigest{Steward: steward}.Descriptor(),

@@ -21,9 +21,11 @@ import (
 
 // trashStore answers what is in the trash, and records what it was asked.
 type trashStore struct {
-	page       repository.TrashPage
-	asked      repository.Page
-	askedKind  domain.TrashKind
+	page      repository.TrashPage
+	asked     repository.Page
+	askedKind domain.TrashKind
+	// askedFor is the reader the store narrowed the owned kinds to.
+	askedFor   shared.ID
 	listErr    error
 	subtree    []shared.ID
 	purgedItem []shared.ID
@@ -33,8 +35,8 @@ type trashStore struct {
 	askedBatches []shared.ID
 }
 
-func (s *trashStore) List(_ context.Context, page repository.Page, kind domain.TrashKind) (repository.TrashPage, error) {
-	s.asked, s.askedKind = page, kind
+func (s *trashStore) List(_ context.Context, page repository.Page, kind domain.TrashKind, reader shared.ID) (repository.TrashPage, error) {
+	s.asked, s.askedKind, s.askedFor = page, kind, reader
 	if s.listErr != nil {
 		return repository.TrashPage{}, s.listErr
 	}
@@ -570,6 +572,9 @@ func TestTheTrashIsNarrowedToOneKindOrRefusesAnUnknownOne(t *testing.T) {
 	}
 	if store.askedKind != domain.TrashPageKind {
 		t.Errorf("the store was asked for %q, want PAGE", store.askedKind)
+	}
+	if store.askedFor != itemActor().AccountID {
+		t.Errorf("the store narrowed to %s, want the caller: a private dashboard is listed to its owner alone", store.askedFor)
 	}
 	_, err := handler.Execute(t.Context(), itemActor(), ListTrashQuery{Kind: "PAGES"})
 	if !errors.Is(err, shared.ErrValidation) {

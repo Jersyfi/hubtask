@@ -1041,8 +1041,8 @@ func (GoalRepository) UpdateDashboard(ctx context.Context, d domain.Dashboard, e
 	return conflictOrGone(affected, "dashboards.version_conflict", expected)
 }
 
-// DeleteDashboard removes a dashboard held to its version.
-func (GoalRepository) DeleteDashboard(ctx context.Context, id shared.ID, expected int) error {
+// TrashDashboard puts a dashboard in the trash, held to its version.
+func (GoalRepository) TrashDashboard(ctx context.Context, id shared.ID, expected int, at time.Time) error {
 	queries, err := queriesFrom(ctx)
 	if err != nil {
 		return err
@@ -1052,11 +1052,51 @@ func (GoalRepository) DeleteDashboard(ctx context.Context, id shared.ID, expecte
 		return err
 	}
 	//nolint:gosec // G115: a version is bounded by the row
-	affected, err := queries.DeleteDashboard(ctx, sqlc.DeleteDashboardParams{ID: key, ExpectedVersion: int32(expected)})
+	affected, err := queries.TrashDashboard(ctx, sqlc.TrashDashboardParams{At: timestampOf(at), ID: key, ExpectedVersion: int32(expected)})
 	if err != nil {
-		return goalError(err, "deleting a dashboard")
+		return goalError(err, "trashing a dashboard")
 	}
 	return conflictOrGone(affected, "dashboards.version_conflict", expected)
+}
+
+// TrashedDashboard reads a dashboard in the trash; one outside it is not found.
+func (GoalRepository) TrashedDashboard(ctx context.Context, id shared.ID) (domain.Dashboard, error) {
+	queries, err := queriesFrom(ctx)
+	if err != nil {
+		return domain.Dashboard{}, err
+	}
+	key, err := uuidOf(id)
+	if err != nil {
+		return domain.Dashboard{}, err
+	}
+	r, err := queries.FindTrashedDashboard(ctx, key)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return domain.Dashboard{}, shared.ErrNotFound.WithDetail("dashboards.not_found")
+	}
+	if err != nil {
+		return domain.Dashboard{}, goalError(err, "reading a trashed dashboard")
+	}
+	return dashboardOf(sqlc.ListDashboardsRow(r))
+}
+
+// RestoreDashboard brings a trashed dashboard back; one outside the trash is not found.
+func (GoalRepository) RestoreDashboard(ctx context.Context, id shared.ID, at time.Time) error {
+	queries, err := queriesFrom(ctx)
+	if err != nil {
+		return err
+	}
+	key, err := uuidOf(id)
+	if err != nil {
+		return err
+	}
+	affected, err := queries.RestoreDashboard(ctx, sqlc.RestoreDashboardParams{At: timestampOf(at), ID: key})
+	if err != nil {
+		return goalError(err, "restoring a dashboard")
+	}
+	if affected == 0 {
+		return shared.ErrNotFound.WithDetail("dashboards.not_found")
+	}
+	return nil
 }
 
 // wrapGoal maps an insert's error: a missing period, hub or parent row is not found.

@@ -127,7 +127,7 @@ func (h ListTrash) Execute(
 		var err error
 		listing.TrashPage, err = h.Trash.List(ctx, repository.Page{
 			Cursor: query.Cursor, Size: PageSize(query.Size),
-		}, kind)
+		}, kind, actor.AccountID)
 		if err != nil {
 			return err
 		}
@@ -208,8 +208,9 @@ func (h ListTrash) heldBatches(
 			}
 			target := lifecycle.Target{ContainerIDs: presentIDs(member.HubID, member.ID)}
 			switch member.Kind {
-			case domain.TrashPageKind, domain.TrashWhiteboardKind, domain.TrashGoalKind:
-				// As the pass judges a trashed page or board: its hub and whose words are in it; a goal by its hub.
+			case domain.TrashPageKind, domain.TrashWhiteboardKind, domain.TrashGoalKind, domain.TrashDashboardKind:
+				// As the pass judges a trashed page or board: its hub and whose words are in it; a
+				// goal or a dashboard by its hub.
 				target = lifecycle.Target{
 					ContainerIDs: presentIDs(member.HubID), Contributors: member.Contributors,
 				}
@@ -351,8 +352,8 @@ func trashEntryPath(entry domain.TrashEntry) []identity.Scope {
 
 	switch {
 	case entry.Kind == domain.TrashPageKind || entry.Kind == domain.TrashWhiteboardKind ||
-		entry.Kind == domain.TrashGoalKind:
-		// Read on its hub, or the workspace's for a goal without one, as its own endpoints ask.
+		entry.Kind == domain.TrashGoalKind || entry.Kind == domain.TrashDashboardKind:
+		// Read on its hub, or at the workspace without one, as its own endpoints ask.
 	case entry.Kind == domain.TrashContainerKind && entry.HubID.IsZero():
 		// A hub. It is the level itself rather than something inside one.
 		path = append(path, identity.HubScope(entry.ID))
@@ -389,7 +390,8 @@ func (h ListTrash) Descriptor() usecase.Descriptor {
 			},
 			{
 				Name: "kind", Kind: usecase.KindString,
-				Description: "Only deletions of this kind: CONTAINER, ITEM, PAGE, WHITEBOARD or GOAL. " +
+				Description: "Only deletions of this kind: CONTAINER, ITEM, PAGE, WHITEBOARD, GOAL or " +
+					"DASHBOARD. " +
 					"Omitted lists every kind.",
 			},
 		},

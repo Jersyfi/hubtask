@@ -449,9 +449,14 @@ export class HubtaskClient {
     return this.call("PUT", "/dashboards/{dashboardId}", { "dashboardId": dashboardId }, undefined, { "If-Match": options.ifMatch }, body, "json", "application/json", "json", options.signal);
   }
 
-  /** Delete a dashboard */
+  /** Put a dashboard in the trash */
   deleteDashboard(dashboardId: string, options: CallOptions & { readonly ifMatch?: string } = {}): Promise<void> {
     return this.call("DELETE", "/dashboards/{dashboardId}", { "dashboardId": dashboardId }, undefined, { "If-Match": options.ifMatch }, undefined, "none", undefined, "void", options.signal);
+  }
+
+  /** Bring a dashboard back from the trash */
+  restoreDashboard(dashboardId: string, options: CallOptions = {}): Promise<operations["restoreDashboard"]['responses'][200]['content']["application/json"]> {
+    return this.call("POST", "/dashboards/{dashboardId}:restore", { "dashboardId": dashboardId }, undefined, {  }, undefined, "none", undefined, "json", options.signal);
   }
 
   /** A dashboard's numbers, for the caller */

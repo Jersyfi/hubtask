@@ -584,16 +584,18 @@ func TestADashboardSharedWithGroupsReachesTheirMembers(t *testing.T) {
 
 // memory is the store in memory.
 type memory struct {
-	periods    map[shared.ID]domain.Period
-	goals      map[shared.ID]domain.Goal
-	trashed    map[shared.ID]domain.Goal
-	order      []shared.ID
-	links      map[shared.ID][]shared.ID
-	checkIns   []domain.CheckIn
-	portfolios map[shared.ID]domain.Portfolio
-	updates    []domain.StatusUpdate
-	dashboards map[shared.ID]domain.Dashboard
-	digests    map[shared.ID]domain.Digest
+	periods map[shared.ID]domain.Period
+	goals   map[shared.ID]domain.Goal
+	trashed map[shared.ID]domain.Goal
+	// trashedDashboards are the dashboards in the trash.
+	trashedDashboards map[shared.ID]domain.Dashboard
+	order             []shared.ID
+	links             map[shared.ID][]shared.ID
+	checkIns          []domain.CheckIn
+	portfolios        map[shared.ID]domain.Portfolio
+	updates           []domain.StatusUpdate
+	dashboards        map[shared.ID]domain.Dashboard
+	digests           map[shared.ID]domain.Digest
 	// closeOnRead closes a period once it was read outside a lock: a close that lands between a
 	// writer's check and its write.
 	closeOnRead bool
@@ -875,8 +877,33 @@ func (m *memory) UpdateDashboard(_ context.Context, d domain.Dashboard, expected
 	return nil
 }
 
-func (m *memory) DeleteDashboard(_ context.Context, id shared.ID, _ int) error {
+func (m *memory) TrashDashboard(_ context.Context, id shared.ID, _ int, _ time.Time) error {
+	if m.trashedDashboards == nil {
+		m.trashedDashboards = map[shared.ID]domain.Dashboard{}
+	}
+	d := m.dashboards[id]
+	d.Version++
+	m.trashedDashboards[id] = d
 	delete(m.dashboards, id)
+	return nil
+}
+
+func (m *memory) TrashedDashboard(_ context.Context, id shared.ID) (domain.Dashboard, error) {
+	d, ok := m.trashedDashboards[id]
+	if !ok {
+		return domain.Dashboard{}, shared.ErrNotFound.WithDetail("dashboards.not_found")
+	}
+	return d, nil
+}
+
+func (m *memory) RestoreDashboard(_ context.Context, id shared.ID, _ time.Time) error {
+	d, ok := m.trashedDashboards[id]
+	if !ok {
+		return shared.ErrNotFound.WithDetail("dashboards.not_found")
+	}
+	delete(m.trashedDashboards, id)
+	d.Version++
+	m.dashboards[id] = d
 	return nil
 }
 

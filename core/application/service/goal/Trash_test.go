@@ -4,6 +4,7 @@
 package goal
 
 import (
+	"errors"
 	"testing"
 
 	"github.com/Jersyfi/hubtask/core/application/usecase"
@@ -72,5 +73,44 @@ func TestARestorePastTheCeilingIsRefused(t *testing.T) {
 	}
 	if _, held := store.trashed[shared.MustParseID(id)]; !held {
 		t.Error("the goal left the trash")
+	}
+}
+
+// A trashed dashboard leaves the list and the read, comes back by its restore with an upsert to
+// the devices and an audit entry, and only to who may change it: its owner for a private one.
+func TestARestoredDashboardComesBackToWhoMayChangeIt(t *testing.T) {
+	s, store, _, _ := newSteward(t)
+	log := &changes{}
+	s.Changes, s.HLC = log, stamps{}
+	d := ok(t, CreateDashboard{s}.Descriptor(), ana, usecase.Input{"name": "Mine", "hub_id": hubA.String()})
+	id := d.String("id")
+	ok(t, DeleteDashboard{s}.Descriptor(), ana, usecase.Input{"dashboard_id": id, "expected_version": 1})
+	if listed := ok(t, ListDashboards{s}.Descriptor(), ana, usecase.Input{}); len(listed["data"].([]usecase.Output)) != 0 {
+		t.Fatalf("a trashed dashboard is listed: %v", listed)
+	}
+	if _, err := call(t, ReadDashboard{s}.Descriptor(), ana, usecase.Input{"dashboard_id": id}); !errors.Is(err, shared.ErrNotFound) {
+		t.Fatalf("a trashed dashboard is read: %v", err)
+	}
+	if _, err := call(t, RestoreDashboard{s}.Descriptor(), ben, usecase.Input{"dashboard_id": id}); code(err) != "dashboards.not_found" {
+		t.Fatalf("Ben restores Ana's private dashboard: %v", err)
+	}
+	if _, held := store.trashedDashboards[shared.MustParseID(id)]; !held {
+		t.Fatal("the dashboard left the trash")
+	}
+	back := ok(t, RestoreDashboard{s}.Descriptor(), ana, usecase.Input{"dashboard_id": id})
+	if back.String("id") != id || back.String("name") != "Mine" {
+		t.Fatalf("restored = %v", back)
+	}
+	ok(t, ReadDashboard{s}.Descriptor(), ana, usecase.Input{"dashboard_id": id})
+	last := log.recorded[len(log.recorded)-1]
+	if last.Entity != DashboardEntity || last.Op != "UPSERT" || last.EntityID.String() != id || last.ContainerID != hubA {
+		t.Errorf("the last change = %+v, want the dashboard's upsert under its hub", last)
+	}
+	entries := s.Audit.(*sink).entries
+	if a := entries[len(entries)-1]; a.Action != DashboardRestoredAction || a.TargetID.String() != id {
+		t.Errorf("the audit entry = %+v", a)
+	}
+	if _, err := call(t, RestoreDashboard{s}.Descriptor(), ana, usecase.Input{"dashboard_id": id}); code(err) != "dashboards.not_found" {
+		t.Errorf("restoring a dashboard outside the trash: %v", err)
 	}
 }

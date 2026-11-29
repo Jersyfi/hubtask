@@ -139,9 +139,9 @@ func TestGoalsAndInsightStayInTheirWorkspace(t *testing.T) {
 		t.Fatal(err)
 	}
 	if err := write(ctx, t, tenantB, func(ctx context.Context) error {
-		return store.DeleteDashboard(ctx, dashboard.ID, 1)
+		return store.TrashDashboard(ctx, dashboard.ID, 1, now)
 	}); !errors.Is(err, shared.ErrVersionConflict) {
-		t.Errorf("the other workspace deleted the dashboard: %v", err)
+		t.Errorf("the other workspace trashed the dashboard: %v", err)
 	}
 	if err := write(ctx, t, tenantA, func(ctx context.Context) error {
 		held, err := store.LockPeriod(ctx, period.ID)

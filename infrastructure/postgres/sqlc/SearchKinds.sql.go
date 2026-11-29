@@ -120,7 +120,7 @@ const searchDashboardNames = `-- name: SearchDashboardNames :many
 SELECT d.id, d.hub_id, d.owner_id, d.name, d.sharing, d.group_ids, d.updated_at,
        coalesce(strpos(lower(d.name), ($1::text[])[1]) = 1, false) AS leads
 FROM dashboard d
-WHERE d.tenant_id = current_tenant_id()
+WHERE d.tenant_id = current_tenant_id() AND d.deleted_at IS NULL
   AND ($2::uuid IS NULL OR d.hub_id = $2::uuid)
   AND NOT EXISTS (SELECT 1 FROM unnest($1::text[]) t WHERE strpos(lower(d.name), t) = 0)
 ORDER BY leads DESC, d.updated_at DESC, d.id

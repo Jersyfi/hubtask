@@ -2742,6 +2742,10 @@ func (pending) RestoreGoal(w http.ResponseWriter, r *http.Request, _ openapi.Goa
 	notAvailable(w, r)
 }
 
+func (pending) RestoreDashboard(w http.ResponseWriter, r *http.Request, _ openapi.DashboardId) {
+	notAvailable(w, r)
+}
+
 func (pending) LinkGoalEntries(w http.ResponseWriter, r *http.Request, _ openapi.GoalId) {
 	notAvailable(w, r)
 }

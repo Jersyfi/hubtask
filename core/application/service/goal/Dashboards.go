@@ -25,6 +25,7 @@ const (
 	CreateDashboardName       = "CreateDashboard"
 	UpdateDashboardName       = "UpdateDashboard"
 	DeleteDashboardName       = "DeleteDashboard"
+	RestoreDashboardName      = "RestoreDashboard"
 	ReadDashboardFiguresName  = "ReadDashboardFigures"
 	DraftDashboardFiguresName = "DraftDashboardFigures"
 )
@@ -480,16 +481,16 @@ func (h UpdateDashboard) Descriptor() usecase.Descriptor {
 	}, dashboardTarget)
 }
 
-// DeleteDashboard removes a dashboard held to the version read; the views it ran stay.
+// DeleteDashboard puts a dashboard in the trash held to the version read; the views it ran stay.
 type DeleteDashboard struct{ Steward Steward }
 
 // Descriptor is the catalogue entry.
 func (h DeleteDashboard) Descriptor() usecase.Descriptor {
 	return descriptorInsight(usecase.Descriptor{
 		Name: DeleteDashboardName, Permission: service.PermissionRead, Destructive: true,
-		Summary: "Deletes a dashboard, held to the version read; the saved views its widgets run stay. As " +
-			"changing it, its owner deletes a private one, STRUCTURE a shared one.",
-		SideEffects: "Deletes the dashboard and writes an audit entry.", TokenScope: containersWrite,
+		Summary: "Puts a dashboard in the trash, held to the version read; the saved views its widgets run " +
+			"stay. As changing it, its owner trashes a private one, STRUCTURE a shared one.",
+		SideEffects: "Trashes the dashboard and writes an audit entry.", TokenScope: containersWrite,
 		Input: []usecase.Field{
 			{Name: "dashboard_id", Kind: usecase.KindID, Required: true, Description: "The dashboard."},
 			{Name: "expected_version", Kind: usecase.KindAny, Required: true, CallerOnly: true, Description: "The version read."},
@@ -514,7 +515,7 @@ func (h DeleteDashboard) Descriptor() usecase.Descriptor {
 			}
 			now := s.Clock.Now()
 			if err := s.UnitOfWork.Within(ctx, actor.PersistenceScope(), func(ctx context.Context) error {
-				if err := s.Store.DeleteDashboard(ctx, id, expected); err != nil {
+				if err := s.Store.TrashDashboard(ctx, id, expected, now); err != nil {
 					return err
 				}
 				if err := s.changed(ctx, actor, DashboardEntity, id, current.HubID, nil); err != nil {
@@ -527,6 +528,84 @@ func (h DeleteDashboard) Descriptor() usecase.Descriptor {
 			return usecase.Output{"deleted": true}, nil
 		}),
 	}, dashboardTarget)
+}
+
+// RestoreDashboard brings a trashed dashboard back to who may change it.
+type RestoreDashboard struct{ Steward Steward }
+
+// Descriptor is the catalogue entry.
+func (h RestoreDashboard) Descriptor() usecase.Descriptor {
+	return descriptorInsight(usecase.Descriptor{
+		Name: RestoreDashboardName, Permission: service.PermissionRead,
+		Summary: "Brings a dashboard back from the trash with its widgets and digests. As changing it, its " +
+			"owner restores a private one, STRUCTURE a shared one.",
+		SideEffects: "Restores the dashboard and writes an audit entry.", TokenScope: containersWrite,
+		Input: []usecase.Field{{Name: "dashboard_id", Kind: usecase.KindID, Required: true, Description: "The dashboard."}},
+		Audit: usecase.AuditDeclaration{Action: DashboardRestoredAction},
+		Handler: usecase.HandlerFunc(func(ctx context.Context, actor appshared.ActorContext, in usecase.Input) (usecase.Output, error) {
+			s := h.Steward
+			id, err := in.ID("dashboard_id")
+			if err != nil {
+				return nil, err
+			}
+			current, err := s.trashedDashboard(ctx, actor, id)
+			if err != nil {
+				return nil, err
+			}
+			if err := s.mayShape(ctx, actor, current, DashboardRestoredAction); err != nil {
+				return nil, err
+			}
+			now := s.Clock.Now()
+			restored := current
+			restored.Version = current.Version + 1
+			if err := s.UnitOfWork.Within(ctx, actor.PersistenceScope(), func(ctx context.Context) error {
+				if err := s.Store.RestoreDashboard(ctx, id, now); err != nil {
+					if errors.Is(err, shared.ErrNotFound) {
+						return notFound("dashboards.not_found")
+					}
+					return err
+				}
+				if err := s.changed(ctx, actor, DashboardEntity, id, restored.HubID, DashboardOutput(restored)); err != nil {
+					return err
+				}
+				return s.record(ctx, actor, DashboardRestoredAction, dashboardTarget, id, now)
+			}); err != nil {
+				return nil, err
+			}
+			return DashboardOutput(restored), nil
+		}),
+	}, dashboardTarget)
+}
+
+// trashedDashboard reads a dashboard in the trash the reader would see outside it; any other is
+// not found.
+func (s Steward) trashedDashboard(ctx context.Context, actor appshared.ActorContext, id shared.ID) (domain.Dashboard, error) {
+	if err := person(actor); err != nil {
+		return domain.Dashboard{}, err
+	}
+	if err := actor.RequireScope(containersRead); err != nil {
+		return domain.Dashboard{}, err
+	}
+	var d domain.Dashboard
+	err := s.UnitOfWork.WithinReadOnly(ctx, actor.PersistenceScope(), func(ctx context.Context) error {
+		var err error
+		d, err = s.Store.TrashedDashboard(ctx, id)
+		return err
+	})
+	if errors.Is(err, shared.ErrNotFound) {
+		return domain.Dashboard{}, notFound("dashboards.not_found")
+	}
+	if err != nil {
+		return domain.Dashboard{}, err
+	}
+	seen, err := s.visible(ctx, actor, []domain.Dashboard{d})
+	if err != nil {
+		return domain.Dashboard{}, err
+	}
+	if !seen[0] {
+		return domain.Dashboard{}, notFound("dashboards.not_found")
+	}
+	return d, nil
 }
 
 // ReadDashboardFigures runs every widget for the reader: a view's or a document's summary through

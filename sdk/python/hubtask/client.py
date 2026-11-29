@@ -374,8 +374,12 @@ class Client:
         return self._call("PUT", "/dashboards/{dashboardId}", {"dashboardId": dashboard_id}, None, {"If-Match": if_match}, body, "json", "application/json", "json")
 
     def delete_dashboard(self, dashboard_id: str, *, if_match: str | None = None) -> None:
-        """Delete a dashboard"""
+        """Put a dashboard in the trash"""
         return self._call("DELETE", "/dashboards/{dashboardId}", {"dashboardId": dashboard_id}, None, {"If-Match": if_match}, None, "none", None, "void")
+
+    def restore_dashboard(self, dashboard_id: str) -> "Dashboard":
+        """Bring a dashboard back from the trash"""
+        return self._call("POST", "/dashboards/{dashboardId}:restore", {"dashboardId": dashboard_id}, None, {}, None, "none", None, "json")
 
     def read_dashboard_figures(self, dashboard_id: str) -> "DashboardFigures":
         """A dashboard's numbers, for the caller"""

@@ -248,6 +248,20 @@ FROM (
   FROM goal g
   WHERE g.tenant_id = current_tenant_id()
     AND g.deleted_at IS NOT NULL
+
+  UNION ALL
+
+  -- A dashboard goes alone. One that is not shared with its place is listed to its owner alone,
+  -- as it is seen outside the trash; one shared with groups too, since who is in them is not
+  -- this list's to read.
+  SELECT
+    'DASHBOARD'::text, d.id, d.id, d.deleted_at, NULL::text, NULL::uuid,
+    d.name, 'DASHBOARD'::text,
+    d.hub_id, NULL::uuid, NULL::uuid, d.version
+  FROM dashboard d
+  WHERE d.tenant_id = current_tenant_id()
+    AND d.deleted_at IS NOT NULL
+    AND (d.sharing = 'SCOPE' OR d.owner_id = sqlc.narg('reader_id')::uuid)
 ) entries
 WHERE (
   sqlc.narg('cursor_deleted_at')::timestamptz IS NULL
@@ -382,7 +396,13 @@ SELECT 'GOAL'::text, g.id, g.id, g.hub_id, NULL::uuid, ''::text, '{}'::uuid[]
 FROM goal g
 WHERE g.tenant_id = current_tenant_id()
   AND g.deleted_at IS NOT NULL
-  AND g.id = ANY(sqlc.arg('batch_ids')::uuid[]);
+  AND g.id = ANY(sqlc.arg('batch_ids')::uuid[])
+UNION ALL
+SELECT 'DASHBOARD'::text, d.id, d.id, d.hub_id, NULL::uuid, ''::text, '{}'::uuid[]
+FROM dashboard d
+WHERE d.tenant_id = current_tenant_id()
+  AND d.deleted_at IS NOT NULL
+  AND d.id = ANY(sqlc.arg('batch_ids')::uuid[]);
 
 -- name: TrashKeptBelow :many
 -- What stays below each of these when a purge removes only the rows it was handed

@@ -74,6 +74,7 @@ const (
 	DashboardCreatedAction  audit.Action = "dashboard.created"
 	DashboardUpdatedAction  audit.Action = "dashboard.updated"
 	DashboardDeletedAction  audit.Action = "dashboard.deleted"
+	DashboardRestoredAction audit.Action = "dashboard.restored"
 	DashboardReadAction     audit.Action = "dashboard.read"
 	maxPeriods                           = 200
 	// maxGoals is the workspace's ceiling: every reader of the goals - progress, portfolios, the

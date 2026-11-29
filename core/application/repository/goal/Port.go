@@ -78,7 +78,13 @@ type Store interface {
 	Dashboard(ctx context.Context, id shared.ID) (domain.Dashboard, error)
 	InsertDashboard(ctx context.Context, d domain.Dashboard, at time.Time) error
 	UpdateDashboard(ctx context.Context, d domain.Dashboard, expected int, by shared.ID, at time.Time) error
-	DeleteDashboard(ctx context.Context, id shared.ID, expected int) error
+	// TrashDashboard puts a dashboard in the trash, held to the version read.
+	TrashDashboard(ctx context.Context, id shared.ID, expected int, at time.Time) error
+	// TrashedDashboard reads a dashboard in the trash; one outside it is shared.ErrNotFound.
+	TrashedDashboard(ctx context.Context, id shared.ID) (domain.Dashboard, error)
+	// RestoreDashboard brings a trashed dashboard back; one outside the trash is
+	// shared.ErrNotFound.
+	RestoreDashboard(ctx context.Context, id shared.ID, at time.Time) error
 
 	// Digest answers one person's digest of a dashboard; DigestByID one by its identifier.
 	Digest(ctx context.Context, dashboard, account shared.ID) (domain.Digest, error)
