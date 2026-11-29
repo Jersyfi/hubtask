@@ -7,7 +7,7 @@ import assert from 'node:assert/strict';
 import { hit, type Element, type Point } from '@hubtask/whiteboard';
 
 import { wheeled } from './hand.ts';
-import { IDLE, handleDown, pointerDown, pointerMove, pointerUp, type RouterState } from './router.ts';
+import { IDLE, handleDown, held, longPressed, pointerCancel, pointerDown, pointerMove, pointerUp, type RouterState } from './router.ts';
 import type { Effect, PointerInfo, Tool, World } from './types.ts';
 
 const NOTE: Element = { id: 'n1', kind: 'STICKY', x: 0, y: 0, width: 100, height: 100, text: 'One' };
@@ -19,10 +19,10 @@ function world(tool: Tool, extra: Partial<World> = {}): World {
   const byId = new Map(ELEMENTS.map((e) => [e.id, e]));
   return {
     tool, isWritable: true, spaceHeld: false, isGridOn: false, view: { x: 0, y: 0, zoom: 1, width: 800, height: 600 }, selected: [], shown: ELEMENTS,
-    hitAt: (p) => hit(ELEMENTS, p, byId), get: (id) => byId.get(id), ...extra,
+    hitAt: (p) => hit(ELEMENTS, p, byId), get: (id) => byId.get(id), all: () => ELEMENTS, ...extra,
   };
 }
-const pointer = (at: Point, extra: Partial<PointerInfo> = {}): PointerInfo => ({ id: 1, type: 'mouse', client: at, at, shift: false, time: 0, ...extra });
+const pointer = (at: Point, extra: Partial<PointerInfo> = {}): PointerInfo => ({ id: 1, type: 'mouse', client: at, screen: at, at, shift: false, ctrl: false, button: 0, time: 0, ...extra });
 const ids = (effects: readonly Effect[]) => effects.map((e) => (e.kind === 'command' ? e.id : e.kind));
 
 test('a press is captured, and select takes what no other tool takes', () => {
@@ -41,10 +41,10 @@ test('the hand and the held space bar move the board, by the pointer\'s way divi
   }
 });
 
-test('a pen draws with select and the hand; a finger does not', () => {
+test('a pen draws with select and the hand; a finger presses, and moves only after the hold', () => {
   assert.equal(pointerDown(IDLE, pointer({ x: 50, y: 50 }, { type: 'pen' }), world('HAND')).state.gesture?.kind, 'draw');
   assert.equal(pointerDown(IDLE, pointer({ x: 50, y: 50 }, { type: 'pen' }), world('select')).state.gesture?.kind, 'draw');
-  assert.equal(pointerDown(IDLE, pointer({ x: 50, y: 50 }, { type: 'touch' }), world('select')).state.gesture?.kind, 'move');
+  assert.equal(pointerDown(IDLE, pointer({ x: 50, y: 50 }, { type: 'touch' }), world('select')).state.gesture?.kind, 'press');
 });
 
 test('a stroke follows the pointer and is put when it lifts; the eraser takes off the strokes it touches', () => {
@@ -57,7 +57,7 @@ test('a stroke follows the pointer and is put when it lifts; the eraser takes of
   const locked: Element = { ...stroke, id: 's2', locked: true };
   const erasing = pointerDown(IDLE, pointer({ x: 610, y: 600 }), world('ERASER', { shown: [stroke, locked] }));
   assert.deepEqual(erasing.effects.at(-1), { kind: 'command', id: 'strokes.erase', args: { ids: ['s1'] } });
-  assert.equal(pointerDown(IDLE, pointer({ x: 610, y: 600 }), world('ERASER', { isWritable: false })).state.gesture?.kind, 'pan', 'a reader erases nothing');
+  assert.equal(pointerDown(IDLE, pointer({ x: 610, y: 600 }), world('ERASER', { isWritable: false })).state.gesture?.kind, 'box', 'a reader erases nothing');
 });
 
 test('the connector tool joins the object pressed to the one let go on, and is used once', () => {
@@ -67,7 +67,7 @@ test('the connector tool joins the object pressed to the one let go on, and is u
   assert.deepEqual(moved.state.gesture, { kind: 'connect', from: 'n1', endX: 350, endY: 50 });
   assert.deepEqual(ids(pointerUp(moved.state, pointer({ x: 350, y: 50 }), world('CONNECTOR')).effects), ['release', 'connector.add', 'tool.used']);
   assert.deepEqual(ids(pointerUp(moved.state, pointer({ x: 50, y: 50 }), world('CONNECTOR')).effects), ['release', 'tool.used'], 'an object is not joined to itself');
-  assert.equal(pointerDown(IDLE, pointer({ x: 2000, y: 2000 }), world('CONNECTOR')).state.gesture?.kind, 'pan', 'a press on nothing is select\'s');
+  assert.equal(pointerDown(IDLE, pointer({ x: 2000, y: 2000 }), world('CONNECTOR')).state.gesture?.kind, 'box', 'a press on nothing is select\'s');
 });
 
 test('an edge handle draws a connector that says it connected; the corner sizes the object', () => {
@@ -84,7 +84,8 @@ test('a placing tool puts its object at the press and keeps the focus; a reader\
   const step = pointerDown(IDLE, pointer({ x: 500, y: 500 }), world('STICKY'));
   assert.deepEqual(step.effects.slice(1), [{ kind: 'keep-focus' }, { kind: 'command', id: 'object.put', args: { kind: 'STICKY', at: { x: 500, y: 500 } } }, { kind: 'command', id: 'tool.used', args: {} }]);
   assert.deepEqual(ids(pointerDown(IDLE, pointer({ x: 500, y: 500 }), world('LINK')).effects), ['capture', 'link.ask', 'tool.used']);
-  assert.deepEqual(ids(pointerDown(IDLE, pointer({ x: 500, y: 500 }), world('STICKY', { isWritable: false })).effects), ['capture', 'select.set']);
+  assert.deepEqual(ids(pointerDown(IDLE, pointer({ x: 500, y: 500 }), world('STICKY', { isWritable: false })).effects), ['capture']);
+  assert.equal(pointerDown(IDLE, pointer({ x: 500, y: 500 }), world('STICKY', { isWritable: false })).state.gesture?.kind, 'box');
 });
 
 test('the comment tool opens a thread on the object pressed or at the press, for a reader too', () => {
@@ -102,7 +103,7 @@ test('two fingers that lift still undo, once both are up; moved apart they do no
   const second = pointer({ x: 60, y: 10 }, { id: 2, type: 'touch', time: 20 });
   let s = pointerDown(IDLE, first, world('select')).state;
   const two = pointerDown(s, second, world('select'));
-  assert.deepEqual([two.state.twoFinger, two.state.gesture, two.effects], [true, undefined, []]);
+  assert.deepEqual([two.state.twoFinger, two.state.gesture?.kind, two.effects], [true, 'pinch', []]);
   s = pointerUp(two.state, { ...first, time: 200 }, world('select')).state;
   assert.equal(s.twoFinger, true, 'one finger still down');
   const last = pointerUp(s, { ...second, time: 250 }, world('select'));
@@ -117,4 +118,61 @@ test('the wheel moves the board, and zooms at the pointer with Ctrl or ⌘', () 
   const view = { x: 0, y: 0, zoom: 2, width: 800, height: 600 };
   assert.deepEqual(wheeled(view, { x: 0, y: 0 }, { deltaX: 20, deltaY: 40, zooms: false }), { ...view, x: 10, y: 20 });
   assert.equal(wheeled(view, { x: 0, y: 0 }, { deltaX: 0, deltaY: -1, zooms: true }).zoom, 2.2);
+});
+
+const touch = (at: Point, id = 1, time = 0) => pointer(at, { id, type: 'touch', time });
+
+test('two fingers zoom by their distance and keep the board point under their midpoint; a third is ignored', () => {
+  let s = pointerDown(IDLE, touch({ x: 100, y: 100 }), world('STROKE')).state;
+  s = pointerDown(s, touch({ x: 200, y: 100 }, 2), world('STROKE')).state;
+  assert.equal(s.gesture?.kind, 'pinch', 'a stroke begun gives way to the pinch');
+  assert.equal(pointerDown(s, touch({ x: 400, y: 400 }, 3), world('STROKE')).state, s);
+  const step = pointerMove(s, touch({ x: 250, y: 150 }, 2), world('STROKE'));
+  const view = step.effects[0]?.kind === 'view' ? step.effects[0].view : undefined;
+  // Distance 100 → 158.1: the zoom grows by that; the start midpoint (150, 100) stands under the new one (175, 125).
+  assert.ok(view && Math.abs(view.zoom - Math.hypot(150, 50) / 100) < 1e-9, `zoom ${view?.zoom}`);
+  assert.ok(view && Math.abs(view.x + 175 / view.zoom - 150) < 1e-9 && Math.abs(view.y + 125 / view.zoom - 100) < 1e-9, 'the midpoint\'s board point moved');
+  const one = pointerUp(step.state, touch({ x: 250, y: 150 }, 2, 600), world('STROKE')).state;
+  assert.deepEqual([one.gesture, pointerMove(one, touch({ x: 300, y: 300 }), world('STROKE')).effects], [undefined, []], 'the finger left starts nothing');
+});
+
+test('a long press on the empty board starts the box there; a drag first moves the board', () => {
+  let s = pointerDown(IDLE, touch({ x: 900, y: 900 }), world('select')).state;
+  const boxing = longPressed(s, world('select'));
+  assert.deepEqual([boxing.state.gesture?.kind, ids(boxing.effects)], ['box', ['announce']]);
+  const grown = pointerMove(boxing.state, touch({ x: 1000, y: 1000 }), world('select'));
+  assert.deepEqual(grown.state.gesture?.kind === 'box' && grown.state.gesture.to, { x: 1000, y: 1000 });
+  s = pointerMove(s, touch({ x: 910, y: 900 }), world('select')).state;
+  assert.deepEqual(ids(longPressed(s, world('select')).effects), [], 'moved more than 4 px, it is a pan');
+});
+
+test('a finger on an object moves the board until the hold, then the object; a long press opens its menu', () => {
+  const s = pointerDown(IDLE, touch({ x: 50, y: 50 }), world('select')).state;
+  const panning = pointerMove(s, touch({ x: 80, y: 50 }), world('select'));
+  assert.deepEqual([panning.state.gesture?.kind, ids(panning.effects)], ['pan', ['view']]);
+  const moving = pointerMove(held(s), touch({ x: 80, y: 50 }), world('select', { selected: ['n1'] }));
+  assert.deepEqual([moving.state.gesture?.kind, ids(moving.effects)], ['move', ['move.by']]);
+  assert.deepEqual(longPressed(s, world('select')).effects, [{ kind: 'menu', at: { x: 50, y: 50 }, target: 'n1' }]);
+});
+
+test('the middle button moves the board with any tool; the secondary button chooses what it presses', () => {
+  assert.equal(pointerDown(IDLE, pointer({ x: 50, y: 50 }, { button: 1 }), world('STICKY')).state.gesture?.kind, 'pan');
+  const right = pointerDown(IDLE, pointer({ x: 50, y: 50 }, { button: 2 }), world('select'));
+  assert.deepEqual([right.state.gesture, ids(right.effects)], [undefined, ['select.choose']]);
+});
+
+test('the mouse drags a selection box on the empty board and chooses on release (W-11)', () => {
+  let s = pointerDown(IDLE, pointer({ x: 290, y: -10 }), world('select')).state;
+  s = pointerMove(s, pointer({ x: 450, y: 150 }), world('select')).state;
+  assert.deepEqual(s.gesture, { kind: 'box', from: { x: 290, y: -10 }, to: { x: 450, y: 150 }, base: [] });
+  assert.deepEqual(pointerUp(s, pointer({ x: 450, y: 150 }), world('select')).effects.slice(1, 2), [{ kind: 'command', id: 'select.choose', args: { ids: ['n2'] } }]);
+});
+
+test('a cancelled pointer ends the gesture where it stands and drops what it drew', () => {
+  for (const tool of ['select', 'STROKE'] as const) {
+    const s = pointerDown(IDLE, pointer({ x: 500, y: 500 }), world(tool)).state;
+    assert.ok(s.gesture);
+    const cancelled = pointerCancel(s, 1);
+    assert.deepEqual([cancelled.state.gesture, cancelled.effects], [undefined, []], `${tool}: nothing is put`);
+  }
 });

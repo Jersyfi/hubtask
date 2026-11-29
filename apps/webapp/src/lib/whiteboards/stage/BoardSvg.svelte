@@ -39,6 +39,8 @@
     voteX: (e: Element) => number;
     guides: readonly Guide[];
     drafting: readonly Point[] | undefined;
+    /** The selection box being drawn, its two corners on the board. */
+    marquee: { from: Point; to: Point } | undefined;
     pen: Pen;
     connecting: { from: Element; endX: number; endY: number } | undefined;
     /** The chosen object that carries handles, if any. */
@@ -53,7 +55,7 @@
   }
 
   const {
-    view, isLifted, isGridOn, shown, ctx, votes, voteX, guides, drafting, pen, connecting, handled, onconnect, onresize, onneighbour, pins, openThread, onpin, peers,
+    view, isLifted, isGridOn, shown, ctx, votes, voteX, guides, drafting, marquee, pen, connecting, handled, onconnect, onresize, onneighbour, pins, openThread, onpin, peers,
   }: Props = $props();
 
   const RENDERERS: Record<ElementKind, Component<{ element: Element; ctx: RenderContext }>> = {
@@ -82,7 +84,7 @@
       </g>
     {/if}
   {/each}
-  <Overlays zoom={view.zoom} {guides} {drafting} {pen} {connecting} {pins} {openThread} {onpin} {peers}>
+  <Overlays zoom={view.zoom} {guides} {drafting} {marquee} {pen} {connecting} {pins} {openThread} {onpin} {peers}>
     {#if handled}
       <Handles element={handled} zoom={view.zoom} {onconnect} {onresize} {onneighbour} />
     {/if}
@@ -124,6 +126,7 @@
     .tick text { fill: var(--text-primary); font-size: var(--fs-100); }
     .chosen path { stroke: var(--accent-primary); stroke-width: 3; }
     .text-box { fill: none; stroke: var(--accent-primary); stroke-width: 2; vector-effect: non-scaling-stroke; pointer-events: none; }
+    .marquee { fill: var(--accent-primary-subtle); fill-opacity: 0.5; stroke: var(--accent-primary); stroke-width: 1; stroke-dasharray: 4 3; vector-effect: non-scaling-stroke; }
     .drafting { fill: none; stroke: var(--accent-primary); stroke-dasharray: 4 4; stroke-width: 2; }
     .guide { stroke: var(--accent-primary); stroke-width: 1; stroke-dasharray: 4 3; pointer-events: none; }
     .handle { fill: var(--accent-primary); cursor: nwse-resize; }

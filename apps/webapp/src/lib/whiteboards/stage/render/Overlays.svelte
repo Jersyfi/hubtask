@@ -19,6 +19,7 @@
     guides: readonly Guide[];
     /** The stroke being drawn, with the pen drawing it. */
     drafting: readonly Point[] | undefined;
+    marquee: { from: Point; to: Point } | undefined;
     pen: Pen;
     /** The connector being drawn: from an object to the pointer. */
     connecting: { from: Element; endX: number; endY: number } | undefined;
@@ -29,9 +30,12 @@
     children?: Snippet;
   }
 
-  const { zoom, guides, drafting, pen, connecting, pins, openThread, onpin, peers, children }: Props = $props();
+  const { zoom, guides, drafting, marquee, pen, connecting, pins, openThread, onpin, peers, children }: Props = $props();
 </script>
 
+{#if marquee}
+  <rect class="marquee" x={Math.min(marquee.from.x, marquee.to.x)} y={Math.min(marquee.from.y, marquee.to.y)} width={Math.abs(marquee.to.x - marquee.from.x)} height={Math.abs(marquee.to.y - marquee.from.y)} data-board-marquee />
+{/if}
 {#each guides as guide, i (i)}
   {#if guide.axis === 'x'}
     <line class="guide" x1={guide.at} x2={guide.at} y1={guide.from} y2={guide.to} />

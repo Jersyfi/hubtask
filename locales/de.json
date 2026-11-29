@@ -12324,6 +12324,8 @@
   "app.whiteboards.follow": "Folgen",
   "app.whiteboards.canvas": "Whiteboard „{title}“, {count} Objekte. Tab geht durch die Objekte und verlässt nach dem letzten das Board; zweimal Escape führt zu den Werkzeugen. Die Pfeiltasten bewegen eines, N legt eine Haftnotiz an, ein mit der Tastatur gewähltes Werkzeug legt sein Objekt in die Mitte, Enter bearbeitet oder öffnet eine Karte oder Datei, Leertaste hakt eine Karte ab, V stimmt ab, solange eine Abstimmung läuft, Strg oder ⌘ mit A, C, X, V und D wählt alles, kopiert, schneidet aus, fügt ein und dupliziert, Entf nimmt es weg. Größe, Verbindungen und Auswahl stehen neben dem Board.",
   "app.whiteboards.chose_all": "{count} Objekte gewählt",
+  "app.whiteboards.chose_box": "{count, plural, one {# Objekt gewählt} other {# Objekte gewählt}}",
+  "app.whiteboards.box_started": "Auswahlrahmen: Ziehe den Finger, um ihn aufzuziehen",
   "app.whiteboards.connect_hint": "Wähle ein Objekt mit Tab und dann neben dem Board unter „Verbinden mit“, womit es verbunden wird.",
   "app.whiteboards.connected": "Verbunden",
   "app.whiteboards.width": "Breite",

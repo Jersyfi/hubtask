@@ -2,14 +2,16 @@
 // Copyright (c) 2026 Jérôme Bastian Winkel
 
 /**
- * Which tool a pointer event goes to (`specification-client.md` §2.5): a second finger down at
- * once is a two-finger tap, which undoes when both lift still; the hand and the held space bar
- * move the board; a pen on a tablet draws with select or the hand; otherwise the tools are asked
- * in turn - connector, pens and eraser, comment, the placing tools - and select takes what none
- * of them takes.
+ * Which tool a pointer event goes to (`specification-client.md` §2.5, §5.3): two fingers pinch and
+ * move the board whatever the tool, and a two-finger tap undoes when both lift still; the hand,
+ * the held space bar and the middle button move the board; the secondary button chooses what it
+ * presses for its menu; a pen on a tablet draws with select or the hand; otherwise the tools are
+ * asked in turn - connector, pens and eraser, comment, the placing tools - and select takes what
+ * none of them takes. A cancelled pointer ends a pan or a move where it stands and drops a stroke,
+ * a connector's draft, a box and a pinch.
  */
 
-import type { Element, Point } from '@hubtask/whiteboard';
+import { MAX_ZOOM, MIN_ZOOM, toBoard, type Element, type Point, type Viewport } from '@hubtask/whiteboard';
 
 import * as comment from './comment.ts';
 import * as connect from './connect.ts';
@@ -25,22 +27,44 @@ const TAP_TIME = 400;
 
 export interface RouterState {
   gesture: Gesture | undefined;
-  /** The touches down, where and when each was pressed. */
-  touches: ReadonlyMap<number, { x: number; y: number; at: number }>;
+  /** The touches down: where and when each was pressed, and where it is now on the stage. */
+  touches: ReadonlyMap<number, { x: number; y: number; at: number; now: Point }>;
   twoFinger: boolean;
+  /** Whether the first of two fingers to lift was still: the tap undoes only when both were. */
+  tapped?: boolean;
 }
 
 export const IDLE: RouterState = { gesture: undefined, touches: new Map(), twoFinger: false };
 
+/** Two fingers' distance and midpoint on the stage. */
+function span(a: Point, b: Point): { distance: number; mid: Point } {
+  return { distance: Math.max(1, Math.hypot(a.x - b.x, a.y - b.y)), mid: { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 } };
+}
+
 export function pointerDown(s: RouterState, pointer: PointerInfo, world: World): Step<RouterState> {
   let { touches } = s;
   if (pointer.type === 'touch') {
-    touches = new Map(touches).set(pointer.id, { x: pointer.client.x, y: pointer.client.y, at: pointer.time });
-    if (touches.size === 2) return { state: { gesture: undefined, touches, twoFinger: true }, effects: [] };
+    // A third finger is ignored: the pinch keeps the two it began with.
+    if (touches.size >= 2) return { state: s, effects: [] };
+    touches = new Map(touches).set(pointer.id, { x: pointer.client.x, y: pointer.client.y, at: pointer.time, now: pointer.screen });
+    if (touches.size === 2) {
+      const [a, b] = [...touches.entries()];
+      if (a && b) {
+        const { distance, mid } = span(a[1].now, b[1].now);
+        // The first finger's gesture gives way: a box or a stroke begun is dropped, a pan ends.
+        return { state: { gesture: { kind: 'pinch', ids: [a[0], b[0]], distance, mid, view: world.view }, touches, twoFinger: true }, effects: [] };
+      }
+    }
   }
-  const target = world.hitAt(pointer.at);
-  // A pointer that has already ended cannot be captured; the gesture goes on without it.
   const capture: Effect = { kind: 'capture', pointer: pointer.id, isTried: true };
+  if (pointer.button === 1) return { state: { ...s, touches, gesture: panFrom(pointer, world.view) }, effects: [capture] };
+  const target = world.hitAt(pointer.at);
+  if (pointer.button === 2) {
+    // The menu opens on the context-menu event; the press makes what it hit the choice it acts on.
+    const effects = target && !world.selected.includes(target.id) ? [command('select.choose', { ids: [target.id] })] : [];
+    return { state: { ...s, touches, gesture: undefined }, effects };
+  }
+  // A pointer that has already ended cannot be captured; the gesture goes on without it.
   const penDraws = pointer.type === 'pen' && (world.tool === 'select' || world.tool === 'HAND');
   const step: Step<Gesture | undefined> = (world.tool === 'HAND' && !penDraws) || world.spaceHeld
     ? { state: panFrom(pointer, world.view), effects: [] }
@@ -52,13 +76,39 @@ export function pointerDown(s: RouterState, pointer: PointerInfo, world: World):
   return { state: { ...s, touches, gesture: step.state }, effects: [capture, ...step.effects] };
 }
 
-export function pointerMove(s: RouterState, pointer: PointerInfo, world: World): Step<RouterState> {
+export function pointerMove(s0: RouterState, pointer: PointerInfo, world: World): Step<RouterState> {
+  let s = s0;
+  const touch = s.touches.get(pointer.id);
+  if (touch) s = { ...s, touches: new Map(s.touches).set(pointer.id, { ...touch, now: pointer.screen }) };
   const g = s.gesture;
   if (!g) return { state: s, effects: [] };
   const at: Point = pointer.at;
+  const away = Math.hypot(pointer.client.x - ('startX' in g ? g.startX : 0), pointer.client.y - ('startY' in g ? g.startY : 0)) > select.STILL_REACH;
   switch (g.kind) {
-    case 'pan':
-      return { state: s, effects: [{ kind: 'view', view: panned(g, pointer, world.view) }] };
+    case 'pinch': {
+      const a = s.touches.get(g.ids[0])?.now;
+      const b = s.touches.get(g.ids[1])?.now;
+      if (!a || !b) return { state: s, effects: [] };
+      return { state: s, effects: [{ kind: 'view', view: pinched(g, a, b) }] };
+    }
+    case 'pan': {
+      const next = g.still && away ? { ...s, gesture: { ...g, still: undefined } } : s;
+      return { state: next, effects: [{ kind: 'view', view: panned(g, pointer, world.view) }] };
+    }
+    case 'press': {
+      if (!away) return { state: s, effects: [] };
+      const target = world.get(g.target);
+      // Armed by the hold, the finger moves the choice; before it, the board.
+      if (g.isArmed && target && world.isWritable && target.kind !== 'CONNECTOR') {
+        const moving: Gesture = { kind: 'move', startX: g.at.x, startY: g.at.y, anchor: target.id, originX: target.x, originY: target.y, guides: [] };
+        const step = select.moved(moving, at, world);
+        return { state: { ...s, gesture: step.state }, effects: step.effects };
+      }
+      const pan = panFrom({ ...pointer, client: { x: g.startX, y: g.startY } }, world.view);
+      return { state: { ...s, gesture: pan }, effects: [{ kind: 'view', view: panned(pan, pointer, world.view) }] };
+    }
+    case 'box':
+      return { state: { ...s, gesture: { ...g, to: at } }, effects: [] };
     case 'move': {
       const step = select.moved(g, at, world);
       return { state: step.state === g ? s : { ...s, gesture: step.state }, effects: step.effects };
@@ -74,19 +124,54 @@ export function pointerMove(s: RouterState, pointer: PointerInfo, world: World):
   }
 }
 
+/** The view while pinching: zoomed by the fingers' distance, the start midpoint's board point under their midpoint. */
+export function pinched(g: Extract<Gesture, { kind: 'pinch' }>, a: Point, b: Point): Viewport {
+  const { distance, mid } = span(a, b);
+  const zoom = Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, g.view.zoom * distance / g.distance));
+  const held = toBoard(g.view, g.mid);
+  return { ...g.view, zoom, x: held.x - mid.x / zoom, y: held.y - mid.y / zoom };
+}
+
+/** A finger held still 300 ms on an object: a drag now moves the choice. */
+export function held(s: RouterState): RouterState {
+  return s.gesture?.kind === 'press' ? { ...s, gesture: { ...s.gesture, isArmed: true } } : s;
+}
+
+/** A finger held still 500 ms: on the empty board the box starts there, on an object its menu opens. */
+export function longPressed(s: RouterState, world: World): Step<RouterState> {
+  const g = s.gesture;
+  if (g?.kind === 'pan' && g.still) {
+    const step = select.boxFrom(g.still.at, false, world);
+    return { state: { ...s, gesture: step.state }, effects: [...step.effects, { kind: 'announce', code: 'app.whiteboards.box_started' }] };
+  }
+  if (g?.kind === 'press') return { state: { ...s, gesture: undefined }, effects: [{ kind: 'menu', at: { x: g.startX, y: g.startY }, target: g.target }] };
+  return { state: s, effects: [] };
+}
+
+/** A pointer the browser took back (`pointercancel`, `lostpointercapture`). */
+export function pointerCancel(s: RouterState, pointerId: number): Step<RouterState> {
+  const touches = new Map(s.touches);
+  touches.delete(pointerId);
+  // A cancelled finger of two is no tap; the other starts nothing until it lifts.
+  return { state: { gesture: undefined, touches, twoFinger: s.twoFinger && touches.size > 0, tapped: s.twoFinger ? false : undefined }, effects: [] };
+}
+
 export function pointerUp(s: RouterState, pointer: PointerInfo, world: World): Step<RouterState> {
   const touch = s.touches.get(pointer.id);
   const touches = new Map(s.touches);
   touches.delete(pointer.id);
   if (s.twoFinger) {
     const still = !!touch && Math.hypot(pointer.client.x - touch.x, pointer.client.y - touch.y) < TAP_REACH && pointer.time - touch.at < TAP_TIME;
-    if (touches.size > 0) return { state: { ...s, touches }, effects: [] };
-    return { state: { ...s, touches, twoFinger: false }, effects: still && world.isWritable ? [command('history.undo', {})] : [] };
+    // When one finger lifts, the other starts nothing until it lifts too.
+    if (touches.size > 0) return { state: { ...s, touches, gesture: undefined, tapped: s.tapped !== false && still }, effects: [] };
+    const tapped = s.tapped !== false && still;
+    return { state: { gesture: undefined, touches, twoFinger: false }, effects: tapped && world.isWritable ? [command('history.undo', {})] : [] };
   }
   const g = s.gesture;
   const effects: Effect[] = [{ kind: 'release', pointer: pointer.id, isTried: true }];
   if (g?.kind === 'draw') effects.push(command('strokes.add', { points: g.points }));
   else if (g?.kind === 'connect') effects.push(...connect.up(g, world.hitAt(pointer.at)));
+  else if (g?.kind === 'box') effects.push(...select.boxed({ ...g, to: pointer.at }, pointer.ctrl, world));
   return { state: { ...s, touches, gesture: undefined }, effects };
 }
 

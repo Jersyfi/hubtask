@@ -30,7 +30,8 @@
   import type { Presence } from '../store/presence.svelte.ts';
   import type { SessionState } from '../store/sessionstate.svelte.ts';
   import { wheeled } from '../tools/hand.ts';
-  import { IDLE, handleDown, pointerDown, pointerMove, pointerUp, type RouterState } from '../tools/router.ts';
+  import { HOLD_MS, LONG_PRESS_MS } from '../tools/select.ts';
+  import { IDLE, handleDown, held, longPressed, pointerCancel, pointerDown, pointerMove, pointerUp, type RouterState } from '../tools/router.ts';
   import type { CommandEffect, PointerInfo, Step, World } from '../tools/types.ts';
   import BoardSvg from './BoardSvg.svelte';
   import type { RenderContext } from './render/context.ts';
@@ -75,23 +76,47 @@
   const LIFTED_FROM = FAR_OUT_PX / Number(MEMBER_DEFAULTS.STICKY?.text_size);
   const guides = $derived(gesture?.kind === 'move' ? gesture.guides : []);
   const drafting = $derived(gesture?.kind === 'draw' ? gesture.points : undefined);
+  const marquee = $derived(gesture?.kind === 'box' ? gesture : undefined);
   const connecting = $derived.by(() => {
     const from = gesture?.kind === 'connect' ? byId.get(gesture.from) : undefined;
     return from && gesture?.kind === 'connect' ? { from, endX: gesture.endX, endY: gesture.endY } : undefined;
   });
 
-  function pointOf(event: PointerEvent | WheelEvent | MouseEvent): Point {
+  function screenOf(event: PointerEvent | WheelEvent | MouseEvent): Point {
     const rect = store.parts.surface?.getBoundingClientRect();
-    return toBoard(store.view, { x: event.clientX - (rect?.x ?? 0), y: event.clientY - (rect?.y ?? 0) });
+    return { x: event.clientX - (rect?.x ?? 0), y: event.clientY - (rect?.y ?? 0) };
+  }
+
+  function pointOf(event: PointerEvent | WheelEvent | MouseEvent): Point {
+    return toBoard(store.view, screenOf(event));
   }
 
   function pointerOf(event: PointerEvent): PointerInfo {
-    return { id: event.pointerId, type: event.pointerType, client: { x: event.clientX, y: event.clientY }, at: pointOf(event), shift: event.shiftKey, time: performance.now() };
+    return {
+      id: event.pointerId, type: event.pointerType, client: { x: event.clientX, y: event.clientY }, screen: screenOf(event), at: pointOf(event),
+      shift: event.shiftKey, ctrl: event.ctrlKey || event.metaKey, button: event.button, time: performance.now(),
+    };
   }
 
   const world = (): World => ({
-    tool: store.tool, isWritable: store.writable, spaceHeld: store.spaceHeld, isGridOn: store.isGridOn, view: store.view, selected: store.selected, shown, hitAt: (at) => store.hitAt(at), get: (id) => store.model.get(id),
+    tool: store.tool, isWritable: store.writable, spaceHeld: store.spaceHeld, isGridOn: store.isGridOn, view: store.view, selected: store.selected, shown,
+    hitAt: (at) => store.hitAt(at), get: (id) => store.model.get(id), all: () => store.elements,
   });
+
+  // A finger held still: after the hold a drag moves the choice, after the long press the box starts or the menu opens.
+  let holdTimer: ReturnType<typeof setTimeout> | undefined;
+  let longTimer: ReturnType<typeof setTimeout> | undefined;
+  function stopTimers() {
+    clearTimeout(holdTimer);
+    clearTimeout(longTimer);
+    holdTimer = undefined;
+    longTimer = undefined;
+  }
+  function startTimers(event: PointerEvent) {
+    stopTimers();
+    holdTimer = setTimeout(() => { router = held(router); store.gesture = router.gesture; }, HOLD_MS);
+    longTimer = setTimeout(() => { stopTimers(); run(longPressed(router, world()), event); }, LONG_PRESS_MS);
+  }
 
   function run(step: Step<RouterState>, event: Event) {
     router = step.state;
@@ -100,6 +125,8 @@
       if (effect.kind === 'view') store.view = effect.view;
       else if (effect.kind === 'keep-focus') event.preventDefault();
       else if (effect.kind === 'command') perform(effect);
+      else if (effect.kind === 'announce') announcer.say(t(effect.code, effect.params ?? {}));
+      else if (effect.kind === 'menu') openMenu(effect.at, effect.target);
       else if (effect.kind === 'release') { try { store.parts.surface?.releasePointerCapture(effect.pointer); } catch { /* never captured */ } }
       else if (effect.isTried) { try { store.parts.surface?.setPointerCapture(effect.pointer); } catch { /* ended already */ } }
       else store.parts.surface?.setPointerCapture(effect.pointer);
@@ -145,17 +172,47 @@
     if (event.pointerType !== 'mouse') store.hasTouched = true;
     if (store.editing) store.commitEdit();
     if (presence.following !== undefined) presence.following = undefined;
-    run(pointerDown(router, pointerOf(event), world()), event);
+    store.menu = undefined;
+    const pointer = pointerOf(event);
+    store.lastPoint = pointer.at;
+    run(pointerDown(router, pointer, world()), event);
+    if (router.gesture && (router.gesture.kind === 'press' || (router.gesture.kind === 'pan' && router.gesture.still))) startTimers(event);
+    else stopTimers();
   }
 
   function moveTo(event: PointerEvent) {
     const pointer = pointerOf(event);
     presence.tell(pointer.at);
+    if (event.pointerType === 'mouse' && !router.gesture) store.lastPoint = pointer.at;
     run(pointerMove(router, pointer, world()), event);
+    const g = router.gesture;
+    if (!g || (g.kind === 'pan' && !g.still) || g.kind === 'move') stopTimers();
   }
 
   function up(event: PointerEvent) {
+    stopTimers();
     run(pointerUp(router, pointerOf(event), world()), event);
+  }
+
+  function cancel(event: PointerEvent) {
+    stopTimers();
+    run(pointerCancel(router, event.pointerId), event);
+  }
+
+  /** The object's menu at a point of the window: at the pointer, or at the chosen object's top end corner. */
+  function openMenu(at: Point, target?: string) {
+    if (target && !store.selected.includes(target)) store.choose([target]);
+    if (store.selected.length === 0 || !store.writable) return;
+    store.menu = { at };
+  }
+
+  function contextMenu(event: MouseEvent) {
+    event.preventDefault();
+    if (event.button !== 2) return;
+    // A long press on a touch screen opens the menu by its own timer; the browser's event after it is the same act.
+    if ((event as PointerEvent).pointerType === 'touch') return;
+    const target = store.hitAt(pointOf(event));
+    openMenu({ x: event.clientX, y: event.clientY }, target?.id);
   }
 
   /** Dragging one of the chosen object's edge handles draws an arrow to where it is let go (W-4); the corner sizes it. */
@@ -313,6 +370,9 @@
   onpointerdown={down}
   onpointermove={moveTo}
   onpointerup={up}
+  onpointercancel={cancel}
+  onlostpointercapture={(event) => { if (router.gesture && router.touches.size === 0) cancel(event); }}
+  oncontextmenu={contextMenu}
   onwheel={wheel}
   onkeydown={key}
   ondblclick={(event) => {
@@ -331,6 +391,7 @@
     {voteX}
     {guides}
     {drafting}
+    {marquee}
     {pen}
     {connecting}
     handled={store.writable && chosen && chosen.kind !== 'CONNECTOR' && chosen.kind !== 'STROKE' && !chosen.locked ? chosen : undefined}

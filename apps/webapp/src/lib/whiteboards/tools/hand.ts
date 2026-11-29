@@ -10,7 +10,7 @@ import type { Gesture, PointerInfo } from './types.ts';
 /** The step one notch of the wheel zooms by, with Ctrl or ⌘ held. */
 const WHEEL_ZOOM = 1.1;
 
-export function panFrom(pointer: PointerInfo, view: Viewport): Gesture {
+export function panFrom(pointer: Pick<PointerInfo, 'client'>, view: Viewport): Extract<Gesture, { kind: 'pan' }> {
   return { kind: 'pan', startX: pointer.client.x, startY: pointer.client.y, viewX: view.x, viewY: view.y };
 }
 

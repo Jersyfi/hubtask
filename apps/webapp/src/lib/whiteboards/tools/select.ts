@@ -2,12 +2,14 @@
 // Copyright (c) 2026 Jérôme Bastian Winkel
 
 /**
- * The select tool: a press on an object chooses it (Shift adds or takes it out) and drags the
- * choice; a press on a frame chooses it and moves the board, as a press on the empty board does
- * after clearing the choice. The corner handle sizes the chosen object.
+ * The select tool (`specification-client.md` §2.5, §5.3): a press on an object chooses it (Shift
+ * adds or takes it out) and drags the choice. A drag on the empty board, or on a frame's empty
+ * body, draws the selection box (W-11); a frame is taken by its name or its edge band. A finger
+ * moves the board instead, and a long press starts the box or, on an object, opens its menu. The
+ * corner handle sizes the chosen object.
  */
 
-import { align, bounds, snap, type Element, type Point } from '@hubtask/whiteboard';
+import { align, bounds, box, connectorPoints, snap, type Box, type Element, type Point } from '@hubtask/whiteboard';
 
 import { GRID } from '../store/placing.ts';
 import { panFrom } from './hand.ts';
@@ -17,10 +19,44 @@ import { command, type Effect, type Gesture, type PointerInfo, type Step, type W
 const ALIGN_REACH = 6;
 /** The least side a handle sizes an object to, in board units. */
 const LEAST_SIDE = 24;
+/** A finger held this still this long arms a move (design-system.md §11.9); longer, a long press. */
+export const HOLD_MS = 300;
+export const LONG_PRESS_MS = 500;
+/** How far a finger moves before a press is a drag, in screen pixels. */
+export const STILL_REACH = 4;
+/** A frame is taken by the band along its edge this wide, in screen pixels. */
+const FRAME_EDGE = 8;
+/** The band above a frame where its name stands, in board units: the name's baseline is 8 above it. */
+const FRAME_NAME = 26;
 
-export function down(pointer: PointerInfo, world: World, target: Element | undefined): Step<Gesture | undefined> {
+/** Whether a point takes a frame: its name above it or the band along its edge; its body is the empty board. */
+export function takesFrame(frame: Element, at: Point, zoom: number): boolean {
+  const b = box(frame);
+  const edge = FRAME_EDGE / zoom;
+  const across = at.x >= b.left && at.x <= b.right;
+  if (across && at.y >= b.top - FRAME_NAME && at.y < b.top) return true;
+  const within = across && at.y >= b.top && at.y <= b.bottom;
+  return within && (at.x - b.left < edge || b.right - at.x < edge || at.y - b.top < edge || b.bottom - at.y < edge);
+}
+
+/** The frame whose name or edge band lies under a point, the topmost first. */
+function frameAt(world: World, at: Point): Element | undefined {
+  for (let i = world.shown.length - 1; i >= 0; i -= 1) {
+    const e = world.shown[i];
+    if (e?.kind === 'FRAME' && takesFrame(e, at, world.view.zoom)) return e;
+  }
+  return undefined;
+}
+
+export function down(pointer: PointerInfo, world: World, hitTarget: Element | undefined): Step<Gesture | undefined> {
   const { selected } = world;
-  if (target && target.kind !== 'FRAME') {
+  const target = hitTarget?.kind === 'FRAME' ? frameAt(world, pointer.at) : hitTarget ?? frameAt(world, pointer.at);
+  if (target && pointer.type === 'touch') {
+    // A tap chooses; whether the finger then moves the board or the choice waits for the hold.
+    const effects = selected.includes(target.id) ? [] : [command('select.choose', { ids: [target.id] })];
+    return { state: { kind: 'press', target: target.id, startX: pointer.client.x, startY: pointer.client.y, at: pointer.at, isArmed: false }, effects };
+  }
+  if (target) {
     const effects: Effect[] = [];
     if (pointer.shift) effects.push(command('select.choose', { ids: selected.includes(target.id) ? selected.filter((id) => id !== target.id) : [...selected, target.id] }));
     else if (!selected.includes(target.id)) effects.push(command('select.choose', { ids: [target.id] }));
@@ -31,8 +67,56 @@ export function down(pointer: PointerInfo, world: World, target: Element | undef
       effects,
     };
   }
-  const effects = target && !pointer.shift ? [command('select.choose', { ids: [target.id] })] : !target ? [command('select.set', { ids: [] })] : [];
-  return { state: panFrom(pointer, world.view), effects };
+  if (pointer.type === 'touch') return { state: { ...panFrom(pointer, world.view), still: { at: pointer.at } }, effects: [] };
+  return boxFrom(pointer.at, pointer.shift, world);
+}
+
+/** The selection box starts at a board point: the choice is cleared unless Shift adds to it. */
+export function boxFrom(at: Point, adds: boolean, world: World): Step<Gesture> {
+  return {
+    state: { kind: 'box', from: at, to: at, base: adds ? world.selected : [] },
+    effects: adds || world.selected.length === 0 ? [] : [command('select.set', { ids: [] })],
+  };
+}
+
+/** The selection box let go: it chooses what lies wholly inside it, or with Ctrl or ⌘ what it touches (§5.2). */
+export function boxed(g: Extract<Gesture, { kind: 'box' }>, touching: boolean, world: World): readonly Effect[] {
+  const area: Box = {
+    left: Math.min(g.from.x, g.to.x), top: Math.min(g.from.y, g.to.y),
+    right: Math.max(g.from.x, g.to.x), bottom: Math.max(g.from.y, g.to.y),
+  };
+  if (area.right - area.left < STILL_REACH / world.view.zoom && area.bottom - area.top < STILL_REACH / world.view.zoom) return [];
+  const all = world.all();
+  const byId = new Map(all.map((e) => [e.id, e]));
+  const objects = new Set(all.filter((e) => e.kind !== 'CONNECTOR' && (touching ? overlaps(box(e), area) : holds(area, box(e)))).map((e) => e.id));
+  const ends = new Set([...g.base, ...objects]);
+  const lines = all.filter((e) => e.kind === 'CONNECTOR' && (
+    touching ? crosses(connectorPoints(e, byId), area) : (!!e.from && ends.has(e.from) && !!e.to && ends.has(e.to))
+  ));
+  const ids = [...new Set([...g.base, ...objects, ...lines.map((e) => e.id)])];
+  if (ids.length === 0) return [];
+  return [command('select.choose', { ids }), { kind: 'announce', code: 'app.whiteboards.chose_box', params: { count: String(ids.length) } }];
+}
+
+const holds = (outer: Box, inner: Box) => inner.left >= outer.left && inner.right <= outer.right && inner.top >= outer.top && inner.bottom <= outer.bottom;
+const overlaps = (a: Box, b: Box) => a.left <= b.right && b.left <= a.right && a.top <= b.bottom && b.top <= a.bottom;
+const within = (p: Point, b: Box) => p.x >= b.left && p.x <= b.right && p.y >= b.top && p.y <= b.bottom;
+
+/** Whether a line through these points passes through the box. */
+function crosses(points: readonly Point[], b: Box): boolean {
+  for (let i = 0; i + 1 < points.length; i += 1) {
+    const p = points[i] as Point;
+    const q = points[i + 1] as Point;
+    if (within(p, b) || within(q, b)) return true;
+    const corners: Point[] = [{ x: b.left, y: b.top }, { x: b.right, y: b.top }, { x: b.right, y: b.bottom }, { x: b.left, y: b.bottom }];
+    for (let k = 0; k < 4; k += 1) if (segmentsMeet(p, q, corners[k] as Point, corners[(k + 1) % 4] as Point)) return true;
+  }
+  return false;
+}
+
+function segmentsMeet(a: Point, b: Point, c: Point, d: Point): boolean {
+  const side = (p: Point, q: Point, r: Point) => Math.sign((q.x - p.x) * (r.y - p.y) - (q.y - p.y) * (r.x - p.x));
+  return side(a, b, c) !== side(a, b, d) && side(c, d, a) !== side(c, d, b);
 }
 
 /**

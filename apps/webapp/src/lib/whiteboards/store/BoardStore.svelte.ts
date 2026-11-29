@@ -98,6 +98,10 @@ export class BoardStore {
   spaceHeld = $state(false);
   /** The gesture a pointer is in on the stage, between its press and its release. */
   gesture = $state.raw<Gesture | undefined>(undefined);
+  /** The object's menu, open at a point of the window (client pixels). */
+  menu = $state<{ at: Point } | undefined>(undefined);
+  /** The last board point pressed or hovered: where a thing put without a point lands (§8.1). */
+  lastPoint = $state.raw<Point | undefined>(undefined);
   /** The surface or the same board as a list, for the keyboard and screen readers (§3). */
   mode = $state<'surface' | 'list'>('surface');
   pane = $state<Pane | undefined>(undefined);

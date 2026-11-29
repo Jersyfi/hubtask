@@ -95,12 +95,11 @@ test('chromium: a reader sees who is there, follows them, and stops when they mo
     return Math.abs(x + w / 2 - 600) < 2;
   });
 
-  // The reader carries the board themselves: following ends, and Ada's next move leaves the view.
+  // The reader carries the board themselves, with the wheel (a drag on the empty board draws a
+  // selection box, W-11): following ends, and Ada's next move leaves the view.
   const area = await canvas.boundingBox();
   await page.mouse.move(area.x + area.width / 2, area.y + area.height / 2);
-  await page.mouse.down();
-  await page.mouse.move(area.x + area.width / 2 - 80, area.y + area.height / 2 - 40, { steps: 5 });
-  await page.mouse.up();
+  await page.mouse.wheel(80, 40);
   await page.locator('[data-board-following]').waitFor({ state: 'detached' });
   centre = await centreOf(page);
   socket.send(awareness(3, { name: 'Ada', cursor: { x: 0, y: 0 }, view: { x: -3000, y: -3000, zoom: 1 } }));

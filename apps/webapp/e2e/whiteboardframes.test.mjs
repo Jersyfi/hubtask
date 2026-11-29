@@ -78,12 +78,15 @@ test('chromium: panning and zooming a board of 5,000 objects keeps its frames co
   assert.ok(box, 'the canvas is drawn');
   const centre = { x: box.x + box.width / 2, y: box.y + box.height / 2 };
 
-  /** The hand carries the view across the board by a drag. */
+  /** The hand carries the view across the board by a drag with the space bar held (a drag alone draws a box, W-11). */
   async function drag() {
+    await canvas.focus();
+    await page.keyboard.down(' ');
     await page.mouse.move(centre.x, centre.y);
     await page.mouse.down();
     for (let step = 1; step <= 60; step += 1) await page.mouse.move(centre.x - step * 6, centre.y - step * 3);
     await page.mouse.up();
+    await page.keyboard.up(' ');
   }
   /** The hand's drag, then the wheel moves the view. */
   async function dragAndWheel() {
@@ -159,10 +162,13 @@ test('chromium: panning and zooming a board of 5,000 objects keeps its frames co
   async function dragLifted(name) {
     await page.mouse.move(centre.x, centre.y);
     const drawn = await canvas.locator('g').count();
+    await canvas.focus();
+    await page.keyboard.down(' ');
     await page.mouse.down();
     await page.mouse.move(centre.x - 30, centre.y - 15);
     const carried = await canvas.locator('g.sticky > path').first().evaluate((shape) => getComputedStyle(shape).filter);
     await page.mouse.up();
+    await page.keyboard.up(' ');
     assert.match(carried, /drop-shadow/u, `${name}, a note is drawn with ${carried} while the view is carried`);
     const panned = await best(name, drawn, 20, drag);
     assert.ok(panned.frames >= 20, `${name}, only ${panned.frames} frames were painted while the drag carried the board`);

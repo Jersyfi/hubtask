@@ -15,7 +15,14 @@ export type Tool = DockTool | 'LINK';
 
 /** The gesture a pointer is in, between its press and its release. */
 export type Gesture =
-  | { kind: 'pan'; startX: number; startY: number; viewX: number; viewY: number }
+  /** `still`: a finger on the empty board that has not moved yet, which a long press turns into a box. */
+  | { kind: 'pan'; startX: number; startY: number; viewX: number; viewY: number; still?: { at: Point } }
+  /** A finger on an object: a drag moves the board until the hold arms the move (design-system.md §11.9). */
+  | { kind: 'press'; target: string; startX: number; startY: number; at: Point; isArmed: boolean }
+  /** The selection box (W-11), from its start to the pointer on the board; `base` is kept where Shift adds. */
+  | { kind: 'box'; from: Point; to: Point; base: readonly string[] }
+  /** Two fingers: the board point under their start midpoint stays under their midpoint. */
+  | { kind: 'pinch'; ids: readonly [number, number]; distance: number; mid: Point; view: Viewport }
   | { kind: 'move'; startX: number; startY: number; anchor: string; originX: number; originY: number; guides: readonly Guide[] }
   | { kind: 'resize'; id: string; originX: number; originY: number }
   | { kind: 'connect'; from: string; endX: number; endY: number; byHandle?: boolean }
@@ -30,7 +37,13 @@ export interface PointerInfo {
   client: Point;
   /** Where on the board. */
   at: Point;
+  /** Where on the stage, in pixels from its corner. */
+  screen: Point;
   shift: boolean;
+  /** Ctrl or ⌘. */
+  ctrl: boolean;
+  /** The button pressed: 0 the main one, 1 the middle, 2 the secondary. */
+  button: number;
   /** When, in milliseconds of the page's clock. */
   time: number;
 }
@@ -47,6 +60,8 @@ export interface World {
   shown: readonly Element[];
   hitAt(point: Point): Element | undefined;
   get(id: string): Element | undefined;
+  /** Every object, in drawing order: what a selection box chooses from. */
+  all(): readonly Element[];
 }
 
 /** What the board's store is asked to do. */
@@ -77,6 +92,9 @@ export type Effect =
   | CommandEffect
   | { kind: 'view'; view: Viewport }
   | { kind: 'capture' | 'release'; pointer: number; isTried: boolean }
+  /** The object's menu at a point of the screen (client pixels), on the object pressed if any. */
+  | { kind: 'menu'; at: Point; target?: string }
+  | { kind: 'announce'; code: string; params?: Record<string, string> }
   /** The press keeps the focus where it is: on the words of the note just placed. */
   | { kind: 'keep-focus' };
 
