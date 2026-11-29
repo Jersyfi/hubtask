@@ -10,7 +10,7 @@
   import { viewport } from '../../frame/viewport.svelte.ts';
   import { t } from '../../i18n/i18n.svelte.ts';
   import { command, toolCommand } from '../commands.ts';
-  import { DOCK, PHONE_DOCK, type DockTool } from '../dock.ts';
+  import { DOCK, phoneDock, type DockTool } from '../dock.ts';
   import type { BoardStore } from '../store/BoardStore.svelte.ts';
   import type { Tool } from '../tools/types.ts';
 
@@ -19,13 +19,13 @@
   /** A tablet: the frame's middle widths, where *Insert* is a plus alone. */
   const isTablet = $derived(!viewport.isCompact && viewport.isBelowExpanded);
 
-  /** The dock as drawn here: what the reader may use (`commands.ts`); a phone the four of §7, the rest under ⋯. */
+  /** The dock as drawn here: what the reader may use (`commands.ts`); on a phone `phoneDock`'s, a writer's rest under ＋. */
   const groups = $derived<DockGroup[]>(
     DOCK.map((group) => ({
       id: group.group,
       label: t(`app.whiteboards.group_${group.group}`),
       tools: group.tools
-        .filter((each) => command(toolCommand(each.tool)).applies(store) && (!viewport.isCompact || PHONE_DOCK.includes(each.tool)))
+        .filter((each) => command(toolCommand(each.tool)).applies(store) && (!viewport.isCompact || phoneDock(writable).includes(each.tool)))
         .map((each) => {
           const it = command(toolCommand(each.tool));
           return {
@@ -36,7 +36,7 @@
     })).filter((group) => group.tools.length > 0),
   );
   const foldedTools = $derived(
-    viewport.isCompact && writable ? DOCK.flatMap((group) => group.tools).filter((each) => !PHONE_DOCK.includes(each.tool)) : [],
+    viewport.isCompact && writable ? DOCK.flatMap((group) => group.tools).filter((each) => !phoneDock(writable).includes(each.tool)) : [],
   );
 
   const insertItems = $derived<MenuItem[]>([

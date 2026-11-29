@@ -5,7 +5,7 @@
 // events: UC-CNV-01 check 22 (two fingers move and zoom the board, one finger on the empty board
 // moves it, a cancelled touch leaves no gesture open) and the long press of UC-CNV-04 check 9 (on
 // an object it opens the object's menu; on the empty board it starts the selection box). A tablet
-// at 820 px; Chromium.
+// at 820 px, and a phone at 390 px: its dock (specification-client.md §11.5, §11.6). Chromium.
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -31,13 +31,13 @@ const board = {
   updated_by: OTHER.id, updated_at: '2026-11-29T09:00:00Z', version: 1, scene_version: 2,
 };
 
-async function open(browser) {
-  const { page, context, failures } = await signedIn(browser, 820, 1100, { hasTouch: true });
+async function open(browser, { width = 820, height = 1100, writable = true } = {}) {
+  const { page, context, failures } = await signedIn(browser, width, height, { hasTouch: true });
   await context.routeWebSocket(/\/realtime\/documents\/whiteboard\//, (ws) => { ws.onMessage(() => {}); ws.send(Buffer.from([0, 1, 2, 0, 0])); ws.send(Buffer.from([0, 0, 1, 0])); });
   await context.unroute('**/api/v1/**');
   await context.route('**/api/v1/**', (route) => {
     const at = new URL(route.request().url()).pathname;
-    if (at.endsWith(`/whiteboards/${BOARD_ID}`)) return route.fulfill({ json: board });
+    if (at.endsWith(`/whiteboards/${BOARD_ID}`)) return route.fulfill({ json: { ...board, writable } });
     if (at.endsWith(`/whiteboards/${BOARD_ID}/comments`)) return route.fulfill({ json: { data: [] } });
     if (at.endsWith('/meta/capabilities')) return route.fulfill({ json: { ...MANIFEST, modules_on: [...(MANIFEST.modules_on ?? []), 'WHITEBOARD'] } });
     if (/\/containers\/[^/]+\/modules$/.test(at)) return route.fulfill({ json: { modules_on: [...(MANIFEST.modules_on ?? []), 'WHITEBOARD'] } });
@@ -135,3 +135,19 @@ test('chromium: a long press on an object opens its menu; on the empty board it 
   assert.equal(await canvas.locator('g.chosen').count(), 2, 'the box did not choose the two notes');
   assert.deepEqual(failures, []);
 });
+
+const docked = (page) => page.getByRole('toolbar', { name: 'Drawing tools' }).locator('button[data-tool]').evaluateAll((tools) => tools.map((each) => each.dataset.tool));
+
+test('chromium 390 px: a phone\'s dock holds select, note, text, comment and ＋; a reader\'s select and the hand alone (§11.5, §11.6)', async (t) => {
+  const browser = await sharedChromium(t);
+  const writer = await open(browser, { width: 390, height: 844 });
+  t.after(() => writer.context.close());
+  assert.deepEqual(await docked(writer.page), ['select', 'STICKY', 'TEXT', 'COMMENT']);
+  assert.equal(await writer.page.getByRole('button', { name: 'Put on the board' }).count(), 1, 'the phone\'s dock has no ＋');
+  const reader = await open(browser, { width: 390, height: 844, writable: false });
+  t.after(() => reader.context.close());
+  assert.deepEqual(await docked(reader.page), ['select', 'HAND'], 'a reader\'s phone dock');
+  assert.equal(await reader.page.getByRole('button', { name: 'Put on the board' }).count(), 0, 'a reader is offered ＋');
+  assert.deepEqual([...writer.failures, ...reader.failures], []);
+});
+

@@ -28,8 +28,13 @@ export const DOCK: readonly { group: DockGroup; tools: readonly { tool: DockTool
   { group: 'conversation', tools: [{ tool: 'COMMENT', key: 'C' }] },
 ];
 
-/** On a phone the dock holds these; the rest wait under ⋯ (§7 Whiteboard). */
-export const PHONE_DOCK: readonly DockTool[] = ['select', 'STICKY', 'TEXT', 'COMMENT'];
+/**
+ * On a phone a writer's dock holds these and ＋ the rest (§7 Whiteboard); a reader's holds select
+ * and the hand, the two tools a reader keeps (`specification-client.md` §11.6).
+ */
+export function phoneDock(writable: boolean): readonly DockTool[] {
+  return writable ? ['select', 'STICKY', 'TEXT', 'COMMENT'] : ['select', 'HAND'];
+}
 
 /** The tool a single key chooses, or `undefined`: a key with a modifier is never a tool. */
 export function toolOfKey(key: string, modified: boolean): DockTool | undefined {
