@@ -56,25 +56,37 @@ export function actsOf(store: BoardStore): MenuItem[] {
     ];
   }
   if (all.length === 1 && chosen && !isKnown(chosen)) return [{ id: 'remove', label: t('app.whiteboards.remove_unknown'), icon: 'trash', isDestructive: true }];
-  return [
-    { id: 'copy', label: t('app.whiteboards.copy'), icon: 'copy' as const, shortcut: keys('clipboard.copy') },
-    { id: 'duplicate', label: t('app.whiteboards.duplicate'), icon: 'copy' as const, shortcut: keys('duplicate') },
-    ...(taskNotes(store).length > 0 ? [{ id: 'task', label: taskWords(store), icon: 'square-check' as const, hasSeparatorBefore: true }] : []),
-    { id: 'comment', label: t('app.whiteboards.comment_here'), icon: 'message-circle' as const, hasSeparatorBefore: taskNotes(store).length === 0 },
-    ...(chosen && chosen.kind !== 'CARD' && chosen.kind !== 'CONNECTOR' && chosen.kind !== 'STROKE' && chosen.kind !== 'LINK' && isKnown(chosen) ? [{ id: 'edit', label: t('app.whiteboards.edit_words'), icon: 'pencil' as const, shortcut: keys('edit') }] : []),
-    ...(chosen?.kind === 'CARD' && store.cardOf(chosen)?.available ? [{ id: 'open', label: t('app.whiteboards.card_open_entry'), icon: 'arrow-right' as const, shortcut: keys('edit') }] : []),
-    ...(chosen?.kind === 'FILE' ? [{ id: 'file', label: t('app.whiteboards.file_open_button'), icon: 'file-text' as const, shortcut: keys('edit') }] : []),
-    ...(chosen?.kind === 'SHAPE' ? SHAPES.map((each) => ({ id: `shape:${each}`, label: t(`app.whiteboards.shape_${each.toLowerCase()}`), icon: 'shapes' as const })) : []),
-    ...(chosen?.kind === 'CONNECTOR' ? ROUTES.map((each) => ({ id: `route:${each}`, label: t(`app.whiteboards.route_${each.toLowerCase()}`), icon: 'move-up-right' as const })) : []),
-    ...(chosen?.kind === 'LINK' ? [{ id: 'address', label: t('app.whiteboards.link_address'), icon: 'link' as const }] : []),
-    ...(chosen?.kind === 'CONNECTOR' || (chosen && !isKnown(chosen)) ? [] : [{ id: 'connect', label: t('app.whiteboards.connect_to_act'), icon: 'move-up-right' as const, hasSeparatorBefore: true }]),
-    { id: 'add', label: t('app.whiteboards.add_to_selection'), icon: 'plus' },
-    ...(all.length > 1 ? [{ id: 'grid', label: t('app.whiteboards.arrange'), icon: 'layout-grid' as const }] : []),
-    ...(isGrouped ? [{ id: 'ungroup', label: t('app.whiteboards.ungroup'), icon: 'group' as const }] : all.length > 1 ? [{ id: 'group', label: t('app.whiteboards.group'), icon: 'group' as const }] : []),
-    ...(chosen ? [{ id: 'front', label: t('app.whiteboards.front'), icon: 'layers' as const }, { id: 'back', label: t('app.whiteboards.back'), icon: 'layers' as const }] : []),
-    { id: 'lock', label: t('app.whiteboards.lock'), icon: 'lock' as const, hasSeparatorBefore: true, shortcut: keys('lock') },
-    { id: 'remove', label: t('app.whiteboards.remove'), icon: 'trash', isDestructive: true, hasSeparatorBefore: true, shortcut: keys('remove') },
+  // The scene's order (`arrange`): copy, duplicate | task, comment, connect | order, lock | delete.
+  // Add to the choice (§5.2's alternative) closes the second group; the kind's own acts, which the
+  // scene's note does not have, stand in a group of their own before the order.
+  const groups: MenuItem[][] = [
+    [
+      { id: 'copy', label: t('app.whiteboards.copy'), icon: 'copy', shortcut: keys('clipboard.copy') },
+      { id: 'duplicate', label: t('app.whiteboards.duplicate'), icon: 'copy', shortcut: keys('duplicate') },
+    ],
+    [
+      ...(taskNotes(store).length > 0 ? [{ id: 'task', label: taskWords(store), icon: 'square-check' as const }] : []),
+      { id: 'comment', label: t('app.whiteboards.comment_here'), icon: 'message-circle' },
+      ...(chosen?.kind === 'CONNECTOR' || (chosen && !isKnown(chosen)) ? [] : [{ id: 'connect', label: t('app.whiteboards.connect_to_act'), icon: 'move-up-right' as const }]),
+      { id: 'add', label: t('app.whiteboards.add_to_selection'), icon: 'plus' },
+    ],
+    [
+      ...(chosen && chosen.kind !== 'CARD' && chosen.kind !== 'CONNECTOR' && chosen.kind !== 'STROKE' && chosen.kind !== 'LINK' && isKnown(chosen) ? [{ id: 'edit', label: t('app.whiteboards.edit_words'), icon: 'pencil' as const, shortcut: keys('edit') }] : []),
+      ...(chosen?.kind === 'CARD' && store.cardOf(chosen)?.available ? [{ id: 'open', label: t('app.whiteboards.card_open_entry'), icon: 'external-link' as const, shortcut: keys('edit') }] : []),
+      ...(chosen?.kind === 'FILE' ? [{ id: 'file', label: t('app.whiteboards.file_open_button'), icon: 'external-link' as const, shortcut: keys('edit') }] : []),
+      ...(chosen?.kind === 'LINK' ? [{ id: 'address', label: t('app.whiteboards.link_address'), icon: 'link' as const }] : []),
+      ...(chosen?.kind === 'SHAPE' ? SHAPES.map((each) => ({ id: `shape:${each}`, label: t(`app.whiteboards.shape_${each.toLowerCase()}`), icon: 'shapes' as const })) : []),
+      ...(chosen?.kind === 'CONNECTOR' ? ROUTES.map((each) => ({ id: `route:${each}`, label: t(`app.whiteboards.route_${each.toLowerCase()}`), icon: 'move-up-right' as const })) : []),
+      ...(all.length > 1 ? [{ id: 'grid', label: t('app.whiteboards.arrange'), icon: 'layout-grid' as const }] : []),
+      ...(isGrouped ? [{ id: 'ungroup', label: t('app.whiteboards.ungroup'), icon: 'group' as const }] : all.length > 1 ? [{ id: 'group', label: t('app.whiteboards.group'), icon: 'group' as const }] : []),
+    ],
+    [
+      ...(chosen ? [{ id: 'front', label: t('app.whiteboards.front'), icon: 'layers' as const }, { id: 'back', label: t('app.whiteboards.back'), icon: 'layers' as const }] : []),
+      { id: 'lock', label: t('app.whiteboards.lock'), icon: 'lock', shortcut: keys('lock') },
+    ],
+    [{ id: 'remove', label: t('app.whiteboards.remove'), icon: 'trash', isDestructive: true, shortcut: keys('remove') }],
   ];
+  return groups.filter((group) => group.length > 0).flatMap((group, i) => group.map((item, k) => (k === 0 && i > 0 ? { ...item, hasSeparatorBefore: true } : item)));
 }
 
 /** *Task from it* in words: one task, or as many as the notes it turns. */

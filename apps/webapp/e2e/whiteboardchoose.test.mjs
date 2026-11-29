@@ -229,6 +229,10 @@ test('chromium: a right click and Shift+F10 open the object\'s menu, each act wi
   assert.deepEqual(await chosen(canvas), ['Pairing'], 'the right click did not choose the note it pressed');
   const items = await menu.getByRole('menuitem').evaluateAll((all) => all.map((item) => [item.querySelector('.label').textContent, item.getAttribute('aria-keyshortcuts')]));
   const named = Object.fromEntries(items);
+  // The scene's order and groups (scene arrange); Add to the selection closes the second group,
+  // the note's own act stands before the order.
+  assert.deepEqual(items.map(([label]) => label), ['Copy', 'Duplicate', 'Task from it', 'Comment', 'Connect to…', 'Add to the selection', 'Edit the words', 'To the front', 'To the back', 'Lock in place', 'Delete']);
+  assert.equal(await menu.getByRole('separator').count(), 4, 'the menu is not in its five groups');
   assert.equal(named.Copy, 'Meta+C Control+C', 'Copy does not carry its keys');
   // The keys drawn once, key by key, as the palette draws a row's: the list's first way (scene arrange).
   assert.deepEqual(await menu.getByRole('menuitem', { name: /^Copy/u }).locator('kbd').allTextContents(), ['⌘', 'C']);
