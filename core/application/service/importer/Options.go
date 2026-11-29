@@ -79,7 +79,29 @@ func (r Runner) leaveOut(ctx context.Context, run domain.Run, collection work.Co
 			left["option_off_"+part.name] = count
 		}
 	}
-	return left, nil
+	return left, r.flattenPages(ctx, actor, run, collection, result)
+}
+
+// flattenPages lays every page at the top of its hub where the Wiki, whose core the page tree is,
+// is not in use there (application.md §5): a note without the Wiki has no page above it.
+func (r Runner) flattenPages(
+	ctx context.Context, actor appshared.ActorContext, run domain.Run, collection work.Container, result *repository.Result,
+) error {
+	pages := result.Records["pages"]
+	if !slices.ContainsFunc(pages, func(record archive.Record) bool { return record.Data["parent_id"] != nil }) {
+		return nil
+	}
+	err := r.Options.RequireOption(ctx, actor, run.HubID, collection.ID, module.OptionRef{Module: module.Knowledge})
+	if err == nil {
+		return nil
+	}
+	if !optionOff(err) {
+		return err
+	}
+	for _, record := range pages {
+		record.Data["parent_id"] = nil
+	}
+	return nil
 }
 
 // optionOff tells the place not using an option from the question failing.
