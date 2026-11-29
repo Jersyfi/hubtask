@@ -244,6 +244,7 @@ export const DECLARED = {
     'align-start-vertical': 'align-start-vertical', // align the chosen notes
     'group': 'group', // group the chosen
     'layers': 'layers', // bring to the front
+    'lock-open': 'lock-open', // the locked bar's Unlock (W-10): the lock, open
   },
 };
 
