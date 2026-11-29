@@ -184,9 +184,15 @@ func TestLevelsAnswerTheSameThroughEveryDoor(t *testing.T) {
 		t.Helper()
 		if rest {
 			answer := overRESTAs(ctx, t, registry, owner, http.MethodGet, "/levels?hub_id="+hub.String(), "")
-			var page struct{ Data []any }
+			var page struct {
+				Data           []any
+				ReleaseWaiting *bool `json:"release_waiting"`
+			}
 			if answer.Code != http.StatusOK || json.Unmarshal(answer.Body.Bytes(), &page) != nil {
 				t.Fatalf("listLevels answered %d: %s", answer.Code, answer.Body)
+			}
+			if page.ReleaseWaiting == nil || *page.ReleaseWaiting {
+				t.Errorf("a new installation's list says own levels wait: %s", answer.Body)
 			}
 			return levelKeysOf(t, page.Data)
 		}

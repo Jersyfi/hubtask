@@ -18971,7 +18971,8 @@ paths:
         position among the levels the caller may read, 0 highest. With `include_archived` the
         archived levels follow, a page at a time: a page holds at most `limit` (50 by default),
         and `page.next_cursor` continues it. The `ETag` is strong and changes with any level the
-        page shows. Any member of the workspace reads it.
+        page shows. `release_waiting` says whether levels of the workspace's own still wait for the
+        next update of the installation. Any member of the workspace reads it.
       x-hubtask-rest-etag: etag
       parameters:
         - { name: hub_id, in: query, schema: { type: string, format: uuid } }
@@ -36043,7 +36044,7 @@ components:
 
     LevelList:
       type: object
-      required: [data]
+      required: [data, release_waiting]
       properties:
         data:
           type: array
@@ -36051,6 +36052,13 @@ components:
           items: { $ref: "#/components/schemas/Level" }
           description: "At most 30 levels in use; archived ones follow when asked."
         page: { $ref: "#/components/schemas/PageInfo" }
+        release_waiting:
+          type: boolean
+          description: >
+            True while some server of the installation still runs a release before this one: a
+            level of the workspace's own, a TASK level under a TASK level and a standalone
+            WORK_PACKAGE level are refused `levels.release_incomplete` until the next update. The
+            system levels and the presets work meanwhile.
 
     LevelChangePreview:
       type: object

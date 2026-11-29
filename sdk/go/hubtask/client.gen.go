@@ -21625,6 +21625,9 @@ type LevelList struct {
 	// Data At most 30 levels in use; archived ones follow when asked.
 	Data []Level   `json:"data"`
 	Page *PageInfo `json:"page,omitempty"`
+
+	// ReleaseWaiting True while some server of the installation still runs a release before this one: a level of the workspace's own, a TASK level under a TASK level and a standalone WORK_PACKAGE level are refused `levels.release_incomplete` until the next update. The system levels and the presets work meanwhile.
+	ReleaseWaiting bool `json:"release_waiting"`
 }
 
 // LevelTranslations The name and plural in further languages by BCP 47 tag.
@@ -43129,7 +43132,7 @@ type ClientInterface interface {
 
 	// ListLevels The workspace's levels in rank order
 	//
-	// Every level of the workspace in its rank order: the three system levels (`task`, `work_package`, `activity`) whether or not the workspace changed them, its own levels, and with `hub_id` that hub's own levels where the caller may read the hub. `rank` is the position among the levels the caller may read, 0 highest. With `include_archived` the archived levels follow, a page at a time: a page holds at most `limit` (50 by default), and `page.next_cursor` continues it. The `ETag` is strong and changes with any level the page shows. Any member of the workspace reads it.
+	// Every level of the workspace in its rank order: the three system levels (`task`, `work_package`, `activity`) whether or not the workspace changed them, its own levels, and with `hub_id` that hub's own levels where the caller may read the hub. `rank` is the position among the levels the caller may read, 0 highest. With `include_archived` the archived levels follow, a page at a time: a page holds at most `limit` (50 by default), and `page.next_cursor` continues it. The `ETag` is strong and changes with any level the page shows. `release_waiting` says whether levels of the workspace's own still wait for the next update of the installation. Any member of the workspace reads it.
 	//
 	// Corresponds with GET /levels (the `ListLevels` operationId).
 	ListLevels(ctx context.Context, params *ListLevelsParams, reqEditors ...RequestEditorFn) (*http.Response, error)
@@ -64341,7 +64344,7 @@ func (c *Client) ReleaseLegalHold(ctx context.Context, holdId openapi_types.UUID
 
 // ListLevels The workspace's levels in rank order
 //
-// Every level of the workspace in its rank order: the three system levels (`task`, `work_package`, `activity`) whether or not the workspace changed them, its own levels, and with `hub_id` that hub's own levels where the caller may read the hub. `rank` is the position among the levels the caller may read, 0 highest. With `include_archived` the archived levels follow, a page at a time: a page holds at most `limit` (50 by default), and `page.next_cursor` continues it. The `ETag` is strong and changes with any level the page shows. Any member of the workspace reads it.
+// Every level of the workspace in its rank order: the three system levels (`task`, `work_package`, `activity`) whether or not the workspace changed them, its own levels, and with `hub_id` that hub's own levels where the caller may read the hub. `rank` is the position among the levels the caller may read, 0 highest. With `include_archived` the archived levels follow, a page at a time: a page holds at most `limit` (50 by default), and `page.next_cursor` continues it. The `ETag` is strong and changes with any level the page shows. `release_waiting` says whether levels of the workspace's own still wait for the next update of the installation. Any member of the workspace reads it.
 //
 // Corresponds with GET /levels (the `ListLevels` operationId).
 func (c *Client) ListLevels(ctx context.Context, params *ListLevelsParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -127754,7 +127757,7 @@ type ClientWithResponsesInterface interface {
 
 	// ListLevelsWithResponse The workspace's levels in rank order
 	//
-	// Every level of the workspace in its rank order: the three system levels (`task`, `work_package`, `activity`) whether or not the workspace changed them, its own levels, and with `hub_id` that hub's own levels where the caller may read the hub. `rank` is the position among the levels the caller may read, 0 highest. With `include_archived` the archived levels follow, a page at a time: a page holds at most `limit` (50 by default), and `page.next_cursor` continues it. The `ETag` is strong and changes with any level the page shows. Any member of the workspace reads it.
+	// Every level of the workspace in its rank order: the three system levels (`task`, `work_package`, `activity`) whether or not the workspace changed them, its own levels, and with `hub_id` that hub's own levels where the caller may read the hub. `rank` is the position among the levels the caller may read, 0 highest. With `include_archived` the archived levels follow, a page at a time: a page holds at most `limit` (50 by default), and `page.next_cursor` continues it. The `ETag` is strong and changes with any level the page shows. `release_waiting` says whether levels of the workspace's own still wait for the next update of the installation. Any member of the workspace reads it.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -192798,7 +192801,7 @@ func (c *ClientWithResponses) ReleaseLegalHoldWithResponse(ctx context.Context, 
 
 // ListLevelsWithResponse The workspace's levels in rank order
 //
-// Every level of the workspace in its rank order: the three system levels (`task`, `work_package`, `activity`) whether or not the workspace changed them, its own levels, and with `hub_id` that hub's own levels where the caller may read the hub. `rank` is the position among the levels the caller may read, 0 highest. With `include_archived` the archived levels follow, a page at a time: a page holds at most `limit` (50 by default), and `page.next_cursor` continues it. The `ETag` is strong and changes with any level the page shows. Any member of the workspace reads it.
+// Every level of the workspace in its rank order: the three system levels (`task`, `work_package`, `activity`) whether or not the workspace changed them, its own levels, and with `hub_id` that hub's own levels where the caller may read the hub. `rank` is the position among the levels the caller may read, 0 highest. With `include_archived` the archived levels follow, a page at a time: a page holds at most `limit` (50 by default), and `page.next_cursor` continues it. The `ETag` is strong and changes with any level the page shows. `release_waiting` says whether levels of the workspace's own still wait for the next update of the installation. Any member of the workspace reads it.
 //
 // Returns a wrapper object for the known response body format(s).
 //

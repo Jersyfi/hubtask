@@ -311,6 +311,9 @@ func TestTheReleaseGateIsClosedOnAnUpgradedInstallation(t *testing.T) {
 	}); err != nil {
 		t.Errorf("a system level's name before the floor: %v", err)
 	}
+	if page, err := (levelservice.ListLevels{Registry: registry}).Execute(ctx, actor, levelservice.ListLevelsQuery{}); err != nil || !page.ReleaseWaiting {
+		t.Errorf("the list before the floor says nothing waits: %v %v", page.ReleaseWaiting, err)
+	}
 }
 
 func hasDetail(err error, code string) bool {

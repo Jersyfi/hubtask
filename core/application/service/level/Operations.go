@@ -8,6 +8,7 @@ import (
 	"crypto/sha256"
 	"encoding/base64"
 	"encoding/hex"
+	"errors"
 	"strconv"
 	"strings"
 
@@ -118,6 +119,8 @@ type LevelPage struct {
 	Levels []Listed
 	Next   string
 	ETag   string
+	// ReleaseWaiting is true while levels of the workspace's own wait for the release gate.
+	ReleaseWaiting bool
 }
 
 // cursorOf is the opaque position after a level: its rank key and its identifier.
@@ -221,6 +224,12 @@ func (h ListLevels) Execute(ctx context.Context, actor appshared.ActorContext, q
 		page.Levels = append(page.Levels, listed)
 	}
 	page.ETag = tagOf(page.Levels, page.Next)
+	switch err := h.Registry.requireRelease(ctx); {
+	case errors.Is(err, shared.ErrConflict):
+		page.ReleaseWaiting = true
+	case err != nil:
+		return LevelPage{}, err
+	}
 	return page, nil
 }
 
@@ -265,6 +274,7 @@ func (h ListLevels) Descriptor() usecase.Descriptor {
 			// etag is the answer's ETag header and no member of the body (contract §2).
 			return usecase.Output{
 				"data": data, "page": map[string]any{"next_cursor": next, "has_more": page.Next != ""}, "etag": page.ETag,
+				"release_waiting": page.ReleaseWaiting,
 			}, nil
 		}),
 	}

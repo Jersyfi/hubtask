@@ -21619,6 +21619,9 @@ type LevelList struct {
 	// Data At most 30 levels in use; archived ones follow when asked.
 	Data []Level   `json:"data"`
 	Page *PageInfo `json:"page,omitempty"`
+
+	// ReleaseWaiting True while some server of the installation still runs a release before this one: a level of the workspace's own, a TASK level under a TASK level and a standalone WORK_PACKAGE level are refused `levels.release_incomplete` until the next update. The system levels and the presets work meanwhile.
+	ReleaseWaiting bool `json:"release_waiting"`
 }
 
 // LevelTranslations The name and plural in further languages by BCP 47 tag.

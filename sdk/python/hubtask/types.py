@@ -2960,6 +2960,7 @@ class LevelChange(TypedDict, total=False):
 class LevelList(TypedDict, total=False):
     data: Required[list["Level"]]
     page: "PageInfo"
+    release_waiting: Required[bool]
 
 class LevelChangePreview(TypedDict, total=False):
     parents_broken: Required[int]

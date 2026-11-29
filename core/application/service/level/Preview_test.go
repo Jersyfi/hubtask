@@ -12,6 +12,7 @@ import (
 	"github.com/Jersyfi/hubtask/core/application/service/access"
 	levelservice "github.com/Jersyfi/hubtask/core/application/service/level"
 	appshared "github.com/Jersyfi/hubtask/core/application/shared"
+	"github.com/Jersyfi/hubtask/core/application/usecase"
 	"github.com/Jersyfi/hubtask/core/domain/model/identity"
 	"github.com/Jersyfi/hubtask/core/domain/model/setting"
 	"github.com/Jersyfi/hubtask/core/domain/model/shared"
@@ -217,5 +218,34 @@ func TestAChangeOfRankCountsOnlyTheEntriesItsWriterMayRead(t *testing.T) {
 	})
 	if !errors.As(err, &refusal) || refusal.DetailCode != "levels.rank_breaks_parents" || refusal.Params["count"] != "0" {
 		t.Fatalf("a change breaking only what the caller cannot read: %v", err)
+	}
+}
+
+// UC-WRK-47 check 16: the list says whether own levels wait for the next update, so the editor
+// says so before a write is refused.
+func TestTheLevelsListSaysWhetherOwnLevelsWaitForTheNextUpdate(t *testing.T) {
+	ctx := context.Background()
+	_, r := epicOverStory(t)
+	for _, tc := range []struct {
+		name    string
+		floor   func(*levelservice.Registry)
+		waiting bool
+	}{
+		{"the floor reached the levels' migration", func(*levelservice.Registry) {}, false},
+		{"the floor below it", func(r *levelservice.Registry) { r.Floor = closedFloor{} }, true},
+		{"without a floor", func(r *levelservice.Registry) { r.Floor = nil }, true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			registry := r
+			tc.floor(&registry)
+			page, err := (levelservice.ListLevels{Registry: registry}).Execute(ctx, member(), levelservice.ListLevelsQuery{})
+			if err != nil || page.ReleaseWaiting != tc.waiting {
+				t.Fatalf("waiting %v, %v; want %v", page.ReleaseWaiting, err, tc.waiting)
+			}
+			out, err := (levelservice.ListLevels{Registry: registry}).Descriptor().Handler.Invoke(ctx, member(), usecase.Input{})
+			if err != nil || out["release_waiting"] != tc.waiting {
+				t.Fatalf("the answer's release_waiting %v, %v", out["release_waiting"], err)
+			}
+		})
 	}
 }
