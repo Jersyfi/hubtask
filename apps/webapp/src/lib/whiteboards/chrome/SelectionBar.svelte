@@ -42,6 +42,7 @@
   const footBox = $derived.by(() => {
     void store.view.width; void store.view.height;
     const r = foot?.getBoundingClientRect();
+    // design-system-lint-ignore: a box in the window, as getBoundingClientRect answers it.
     return r ? { left: r.left, top: r.bottom, width: r.width, height: 0 } : undefined;
   });
   $effect(() => { if (store.selected.length === 0) untrack(() => { store.isBarAsked = false; isMakingEntry = false; }); });
