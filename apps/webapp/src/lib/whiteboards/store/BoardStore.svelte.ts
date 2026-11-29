@@ -33,6 +33,7 @@ import { liveKeeper } from '../../data/unsentkeeper.ts';
 import { manifest } from '../../data/capabilities.svelte.ts';
 import { BOARD_COLOURS, cardEntries, entryOfNote, linkAddress, pinOf, threadsOf, whiteboards } from '../../data/whiteboards.svelte.ts';
 import { toast } from '../../frame/toasts.svelte.ts';
+import { viewport } from '../../frame/viewport.svelte.ts';
 import { firstPageOf, type FirstPage } from '../../files/firstPage.ts';
 import { viewer } from '../../files/viewer.svelte.ts';
 import { viewOf as fileViewOf } from '../../files/viewing.ts';
@@ -391,7 +392,11 @@ export class BoardStore {
     }
   }
 
-  /** The stage's room in its own pixels: below the top islands, above the dock and the view's corner. */
+  /**
+   * The stage's room in its own pixels (§11.2, 2.4.11): below the top islands and the selection
+   * bar's band above an object, above the dock and the view's corner, and beside an open pane — at
+   * its start on a wide screen, above it where it is a sheet from the foot.
+   */
   room(): Box {
     const surface = this.parts.surface?.getBoundingClientRect();
     // design-system-lint-ignore: a box on the stage, as getBoundingClientRect answers it.
@@ -399,12 +404,19 @@ export class BoardStore {
     const rect = (element: HTMLElement | null | undefined) => element?.getBoundingClientRect();
     const tops = [this.islands.title, this.islands.people].map(rect).filter((r): r is DOMRect => !!r && r.height > 0);
     const feet = [this.parts.tools, this.parts.zoombar].map(rect).filter((r): r is DOMRect => !!r && r.height > 0);
+    const pane = this.pane === undefined ? undefined : rect(document.querySelector<HTMLElement>('[data-board-side]'));
+    const isSheet = !!pane && pane.left <= surface.left + surface.width / 2;
+    if (pane && pane.height > 0 && isSheet) feet.push(pane);
+    // The bar stands above the chosen object, as tall as a control with its air above and below.
+    const style = getComputedStyle(document.documentElement);
+    const length = (name: string) => Number.parseFloat(style.getPropertyValue(name)) || 0;
+    const bar = this.writable && !viewport.isCompact ? length('--density-control-md-min') + 2 * length('--sp-100') : 0;
     return {
       // design-system-lint-ignore: a box on the stage, as getBoundingClientRect answers it.
       left: 0,
-      top: Math.max(0, ...tops.map((r) => r.bottom - surface.top)),
+      top: Math.max(0, ...tops.map((r) => r.bottom - surface.top)) + bar,
       // design-system-lint-ignore: a box on the stage, as getBoundingClientRect answers it.
-      right: surface.width,
+      right: pane && pane.width > 0 && !isSheet ? Math.min(surface.width, pane.left - surface.left) : surface.width,
       bottom: Math.min(surface.height, ...feet.map((r) => r.top - surface.top)),
     };
   }

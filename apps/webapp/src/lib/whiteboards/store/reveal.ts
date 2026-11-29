@@ -3,7 +3,7 @@
 
 /**
  * The view that shows an object in the room the islands leave (WCAG 2.4.11, `specification-client.md`
- * §13): when the focus or the choice moves to an object under an island, the bar's band or the
+ * §13): when the focus or the choice moves to an object under an island, the bar's band, an open pane or the
  * dock, the board moves the least way that puts its box inside the room. Pure, so the rule is
  * tested without a screen.
  */

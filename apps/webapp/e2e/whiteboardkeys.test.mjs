@@ -542,6 +542,23 @@ test('chromium: Tab to an object under the dock moves the board so the object li
   const title = await page.locator('[data-board-island=title]').boundingBox();
   assert.ok(shown.y + shown.height <= dock.y, `the note still lies under the dock: its foot ${shown.y + shown.height}, the dock's top ${dock.y}`);
   assert.ok(shown.y >= title.y + title.height, 'the note lies under the title island');
+  // With the comments' pane open, Tab to a note under it moves the board so the note stands beside it.
+  await page.locator('[data-board-sheet=comments]').click();
+  const side = await page.locator('[data-board-side]').boundingBox();
+  const first = canvas.locator('g.object', { hasText: 'Pairing worked' });
+  const at = await first.boundingBox();
+  await page.mouse.move(area.x + 40, area.y + area.height / 2);
+  await page.mouse.wheel(at.x - (side.x + 20), 0);
+  await page.waitForFunction(([x]) => {
+    const b = [...document.querySelectorAll('svg[role=application] g.object')].find((g) => g.textContent.includes('Pairing worked'))?.getBoundingClientRect();
+    return b && b.x > x;
+  }, [side.x], { timeout: 5_000 });
+  await canvas.focus();
+  await page.keyboard.press('Escape');
+  await page.keyboard.press('Tab');
+  assert.equal(await canvas.locator('g.chosen').textContent(), 'Pairing worked', 'Tab did not reach the first note');
+  const beside = await first.boundingBox();
+  assert.ok(beside.x + beside.width <= side.x, `the note still lies under the pane: its end ${beside.x + beside.width}, the pane's start ${side.x}`);
   assert.deepEqual(failures, []);
 });
 
