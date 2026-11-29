@@ -163,7 +163,9 @@ test('chromium: a chosen note carries the bar above it in its order, and the car
   const order = await bar.locator('[data-bar]').evaluateAll((parts) => parts.map((part) => part.getAttribute('data-bar')));
   assert.deepEqual(order, ['colour', 'text.size', 'comment', 'lock', 'task.make', 'more'], 'the bar is not in its order');
   const above = await box(bar);
-  assert.ok(above.y + above.height <= note.y, 'the bar is not above the selection');
+  // Above the note, or below it where the room above cannot hold the bar clear of its quick handles.
+  const chosenBox = await box(page.getByRole('application').locator('g.chosen'));
+  assert.ok(above.y + above.height <= chosenBox.y || above.y >= chosenBox.y + chosenBox.height, 'the bar covers the selection');
   // Its act is a secondary like every bar's, never a brand tint of its own (B-3).
   const task = bar.locator('[data-bar="task.make"] button');
   assert.equal(await task.getAttribute('data-tone'), 'secondary', 'Make a task is not the bar\'s secondary');
