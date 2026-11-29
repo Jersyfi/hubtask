@@ -58,8 +58,9 @@ test('an object\'s relation link presses a target tall at a phone\'s width, its 
 });
 
 test('the whiteboard\'s plus presses a circle of layout.target under the edge handles (N20)', () => {
-  const canvas = read('./whiteboards/BoardCanvas.svelte');
-  assert.match(canvas, /@media \(pointer: coarse\), \(width < \d+px\) \{\s*\.plus \.plus-hit \{ r: calc\(var\(--layout-target\) \/ 2\); \}/u);
+  // The board's layers carry the rule; the handles are drawn by their own renderer.
+  assert.match(read('./whiteboards/stage/BoardSvg.svelte'), /@media \(pointer: coarse\), \(width < \d+px\) \{\s*\.layers :global\(\.plus \.plus-hit\) \{ r: calc\(var\(--layout-target\) \/ 2\); \}/u);
+  const canvas = read('./whiteboards/stage/render/Handles.svelte');
   const plus = canvas.indexOf('data-board-plus>');
   assert.ok(plus > 0 && plus < canvas.indexOf('class="dot-handle"') && plus < canvas.indexOf('class="handle"'), 'the plus is drawn before the handles');
   assert.ok(canvas.slice(plus, canvas.indexOf('</g>', plus)).includes('class="plus-hit"'));
