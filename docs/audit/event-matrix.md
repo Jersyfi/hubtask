@@ -383,6 +383,7 @@ prompts and responses. The `changes` of an entry are masked per field classifica
 | `dashboard.digest_removed` | DeleteDashboardDigest | `dashboard` | INFO | Every time |
 | `dashboard.digest_set` | SetDashboardDigest | `dashboard` | INFO | Every time |
 | `dashboard.read` | DraftDashboardFigures | `dashboard` | INFO | When refused |
+| `dashboard.read` | ListDashboardHistory | `dashboard` | INFO | When refused |
 | `dashboard.read` | ListDashboards | `dashboard` | INFO | When refused |
 | `dashboard.read` | ReadDashboard | `dashboard` | INFO | When refused |
 | `dashboard.read` | ReadDashboardDigest | `dashboard` | INFO | When refused |
@@ -621,6 +622,7 @@ prompts and responses. The `changes` of an entry are masked per field classifica
 | `goal.entry_unlinked` | UnlinkGoalEntry | `goal` | INFO | Every time |
 | `goal.read` | ListEntryGoals | `goal` | INFO | When refused |
 | `goal.read` | ListGoalCheckIns | `goal` | INFO | When refused |
+| `goal.read` | ListGoalHistory | `goal` | INFO | When refused |
 | `goal.read` | ListGoals | `goal` | INFO | When refused |
 | `goal.read` | ReadGoal | `goal` | INFO | When refused |
 | `goal.restored` | RestoreGoal | `goal` | INFO | Every time |
@@ -989,6 +991,7 @@ prompts and responses. The `changes` of an entry are masked per field classifica
 | `post.followed` | FollowHubPosts | `post` | INFO | When refused |
 | `post.published` | PublishPost | `post` | INFO | Every time |
 | `post.read` | ListHubPosts | `post` | INFO | When refused |
+| `post.read` | ListPostHistory | `post` | INFO | When refused |
 | `post.read` | ListPostReplies | `post` | INFO | When refused |
 | `post.read` | ListUnreadPosts | `post` | INFO | When refused |
 | `post.read` | ReadPost | `post` | INFO | When refused |
@@ -1076,6 +1079,7 @@ prompts and responses. The `changes` of an entry are masked per field classifica
 | `release.entries_added` | AddReleaseEntries | `release` | INFO | Every time |
 | `release.entries_removed` | RemoveReleaseEntries | `release` | INFO | Every time |
 | `release.published` | PublishRelease | `release` | INFO | Every time |
+| `release.read` | ListReleaseHistory | `release` | INFO | When refused |
 | `release.read` | ListReleases | `release` | INFO | When refused |
 | `release.read` | ReadRelease | `release` | INFO | When refused |
 | `release.restored` | RestoreRelease | `release` | INFO | Every time |
@@ -1158,6 +1162,7 @@ prompts and responses. The `changes` of an entry are masked per field classifica
 | `sprint.entries_added` | AddSprintEntries | `sprint` | INFO | Every time |
 | `sprint.entries_removed` | RemoveSprintEntries | `sprint` | INFO | Every time |
 | `sprint.read` | ListMyRunningSprints | `sprint` | INFO | When refused |
+| `sprint.read` | ListSprintHistory | `sprint` | INFO | When refused |
 | `sprint.read` | ListSprints | `sprint` | INFO | When refused |
 | `sprint.read` | ReadSprint | `sprint` | INFO | When refused |
 | `sprint.read` | ReadSprintBacklog | `sprint` | INFO | When refused |
@@ -1291,6 +1296,7 @@ prompts and responses. The `changes` of an entry are masked per field classifica
 | `time_record.deleted` | DeleteTimeRecord | `time_record` | INFO | Every time |
 | `time_record.exported` | ExportTimeRecords | `time_record` | INFO | Every time |
 | `time_record.logged` | LogTime | `time_record` | INFO | Every time |
+| `time_record.read` | ListTimeRecordHistory | `time_record` | INFO | When refused |
 | `time_record.read` | ListTimeRecords | `time_record` | INFO | When refused |
 | `time_record.restored` | RestoreTimeRecord | `time_record` | INFO | Every time |
 | `time_record.updated` | UpdateTimeRecord | `time_record` | INFO | Every time |

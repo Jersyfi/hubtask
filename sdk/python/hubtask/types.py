@@ -7280,6 +7280,18 @@ class CiAttachments(TypedDict, total=False):
     ci_id: Required[str]
     media_ids: Required[list[str]]
 
+class ObjectHistoryPage(TypedDict, total=False):
+    data: Required[list["ObjectHistoryStep"]]
+    page: Required["PageInfo"]
+
+class ObjectHistoryStep(TypedDict, total=False):
+    """One act on an object that keeps no history of its own, as its audit entry recorded it: the action, who acted and when, and the fields it changed, masked as the entry holds them. The request's context, the outcome and the hash stay with the trail."""
+    id: Required[str]
+    action: Required[str]
+    actor: Required[dict[str, Any]]
+    occurred_at: Required[str]
+    changes: Required[list[dict[str, Any]]]
+
 class CiHistoryPage(TypedDict, total=False):
     data: Required[list["CiHistoryStep"]]
     page: Required["PageInfo"]

@@ -204,6 +204,11 @@ export class HubtaskClient {
     return this.call("DELETE", "/releases/{releaseId}", { "releaseId": releaseId }, undefined, {  }, undefined, "none", undefined, "void", options.signal);
   }
 
+  /** A release's history */
+  listReleaseHistory(releaseId: string, options: CallOptions & { readonly query?: NonNullable<operations["listReleaseHistory"]['parameters']['query']> } = {}): Promise<operations["listReleaseHistory"]['responses'][200]['content']["application/json"]> {
+    return this.call("GET", "/releases/{releaseId}/history", { "releaseId": releaseId }, options.query, {  }, undefined, "none", undefined, "json", options.signal);
+  }
+
   /** Bring a release back from the trash */
   restoreRelease(releaseId: string, options: CallOptions = {}): Promise<operations["restoreRelease"]['responses'][200]['content']["application/json"]> {
     return this.call("POST", "/releases/{releaseId}:restore", { "releaseId": releaseId }, undefined, {  }, undefined, "none", undefined, "json", options.signal);
@@ -262,6 +267,11 @@ export class HubtaskClient {
   /** Put a planned sprint in the trash */
   deleteSprint(sprintId: string, options: CallOptions = {}): Promise<void> {
     return this.call("DELETE", "/sprints/{sprintId}", { "sprintId": sprintId }, undefined, {  }, undefined, "none", undefined, "void", options.signal);
+  }
+
+  /** A sprint's history */
+  listSprintHistory(sprintId: string, options: CallOptions & { readonly query?: NonNullable<operations["listSprintHistory"]['parameters']['query']> } = {}): Promise<operations["listSprintHistory"]['responses'][200]['content']["application/json"]> {
+    return this.call("GET", "/sprints/{sprintId}/history", { "sprintId": sprintId }, options.query, {  }, undefined, "none", undefined, "json", options.signal);
   }
 
   /** Bring a sprint back from the trash */
@@ -342,6 +352,11 @@ export class HubtaskClient {
   /** Put a goal in the trash */
   deleteGoal(goalId: string, options: CallOptions & { readonly ifMatch?: string } = {}): Promise<void> {
     return this.call("DELETE", "/goals/{goalId}", { "goalId": goalId }, undefined, { "If-Match": options.ifMatch }, undefined, "none", undefined, "void", options.signal);
+  }
+
+  /** A goal's history */
+  listGoalHistory(goalId: string, options: CallOptions & { readonly query?: NonNullable<operations["listGoalHistory"]['parameters']['query']> } = {}): Promise<operations["listGoalHistory"]['responses'][200]['content']["application/json"]> {
+    return this.call("GET", "/goals/{goalId}/history", { "goalId": goalId }, options.query, {  }, undefined, "none", undefined, "json", options.signal);
   }
 
   /** Bring a goal back from the trash */
@@ -462,6 +477,11 @@ export class HubtaskClient {
   /** Put a dashboard in the trash */
   deleteDashboard(dashboardId: string, options: CallOptions & { readonly ifMatch?: string } = {}): Promise<void> {
     return this.call("DELETE", "/dashboards/{dashboardId}", { "dashboardId": dashboardId }, undefined, { "If-Match": options.ifMatch }, undefined, "none", undefined, "void", options.signal);
+  }
+
+  /** A dashboard's history */
+  listDashboardHistory(dashboardId: string, options: CallOptions & { readonly query?: NonNullable<operations["listDashboardHistory"]['parameters']['query']> } = {}): Promise<operations["listDashboardHistory"]['responses'][200]['content']["application/json"]> {
+    return this.call("GET", "/dashboards/{dashboardId}/history", { "dashboardId": dashboardId }, options.query, {  }, undefined, "none", undefined, "json", options.signal);
   }
 
   /** Bring a dashboard back from the trash */
@@ -652,6 +672,11 @@ export class HubtaskClient {
   /** Put a record of one's own in the trash */
   deleteTimeRecord(recordId: string, options: CallOptions & { readonly ifMatch?: string } = {}): Promise<void> {
     return this.call("DELETE", "/time-records/{recordId}", { "recordId": recordId }, undefined, { "If-Match": options.ifMatch }, undefined, "none", undefined, "void", options.signal);
+  }
+
+  /** A time record's history */
+  listTimeRecordHistory(recordId: string, options: CallOptions & { readonly query?: NonNullable<operations["listTimeRecordHistory"]['parameters']['query']> } = {}): Promise<operations["listTimeRecordHistory"]['responses'][200]['content']["application/json"]> {
+    return this.call("GET", "/time-records/{recordId}/history", { "recordId": recordId }, options.query, {  }, undefined, "none", undefined, "json", options.signal);
   }
 
   /** Bring a record of one's own back from the trash */
@@ -4503,6 +4528,11 @@ export class HubtaskClient {
   /** Schedule, feature or narrow a post */
   setPostSettings(pageId: string, body: NonNullable<operations["setPostSettings"]['requestBody']>['content']["application/json"], options: CallOptions = {}): Promise<operations["setPostSettings"]['responses'][200]['content']["application/json"]> {
     return this.call("PUT", "/posts/{pageId}", { "pageId": pageId }, undefined, {  }, body, "json", "application/json", "json", options.signal);
+  }
+
+  /** A post's settings history */
+  listPostHistory(pageId: string, options: CallOptions & { readonly query?: NonNullable<operations["listPostHistory"]['parameters']['query']> } = {}): Promise<operations["listPostHistory"]['responses'][200]['content']["application/json"]> {
+    return this.call("GET", "/posts/{pageId}/history", { "pageId": pageId }, options.query, {  }, undefined, "none", undefined, "json", options.signal);
   }
 
   /** Publish a post now */

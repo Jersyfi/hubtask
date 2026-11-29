@@ -7708,6 +7708,33 @@ func (e OauthTokenRequestGrantType) Valid() bool {
 	}
 }
 
+// Defines values for ObjectHistoryStepActorType.
+const (
+	ObjectHistoryStepActorTypeAIAGENT        ObjectHistoryStepActorType = "AI_AGENT"
+	ObjectHistoryStepActorTypeAUTOMATION     ObjectHistoryStepActorType = "AUTOMATION"
+	ObjectHistoryStepActorTypeSERVICEACCOUNT ObjectHistoryStepActorType = "SERVICE_ACCOUNT"
+	ObjectHistoryStepActorTypeSYSTEM         ObjectHistoryStepActorType = "SYSTEM"
+	ObjectHistoryStepActorTypeUSER           ObjectHistoryStepActorType = "USER"
+)
+
+// Valid indicates whether the value is a known member of the ObjectHistoryStepActorType enum.
+func (e ObjectHistoryStepActorType) Valid() bool {
+	switch e {
+	case ObjectHistoryStepActorTypeAIAGENT:
+		return true
+	case ObjectHistoryStepActorTypeAUTOMATION:
+		return true
+	case ObjectHistoryStepActorTypeSERVICEACCOUNT:
+		return true
+	case ObjectHistoryStepActorTypeSYSTEM:
+		return true
+	case ObjectHistoryStepActorTypeUSER:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for OperatorKind.
 const (
 	OperatorKindSERVICEACCOUNT OperatorKind = "SERVICE_ACCOUNT"
@@ -22503,6 +22530,33 @@ type OauthTokenRequest struct {
 // OauthTokenRequestGrantType defines model for OauthTokenRequest.GrantType.
 type OauthTokenRequestGrantType string
 
+// ObjectHistoryPage defines model for ObjectHistoryPage.
+type ObjectHistoryPage struct {
+	Data []ObjectHistoryStep `json:"data"`
+	Page PageInfo            `json:"page"`
+}
+
+// ObjectHistoryStep One act on an object that keeps no history of its own, as its audit entry recorded it: the action, who acted and when, and the fields it changed, masked as the entry holds them. The request's context, the outcome and the hash stay with the trail.
+type ObjectHistoryStep struct {
+	// Action The audit action, which the client renders.
+	Action string `json:"action"`
+	Actor  struct {
+		Id   *openapi_types.UUID        `json:"id"`
+		Type ObjectHistoryStepActorType `json:"type"`
+	} `json:"actor"`
+	Changes []struct {
+		Changed *bool       `json:"changed,omitempty"`
+		Field   string      `json:"field"`
+		From    interface{} `json:"from,omitempty"`
+		To      interface{} `json:"to,omitempty"`
+	} `json:"changes"`
+	Id         openapi_types.UUID `json:"id"`
+	OccurredAt time.Time          `json:"occurred_at"`
+}
+
+// ObjectHistoryStepActorType defines model for ObjectHistoryStep.Actor.Type.
+type ObjectHistoryStepActorType string
+
 // OfferedAiModel An AI model the installation offers every workspace, as the operator reads it. A workspace is answered only its name, processor and jurisdiction (`AiSource.offered`).
 type OfferedAiModel struct {
 	BaseUrl         *string   `json:"base_url,omitempty"`
@@ -31052,6 +31106,12 @@ type UpdateDashboardParams struct {
 	IfMatch *IfMatch `json:"If-Match,omitempty"`
 }
 
+// ListDashboardHistoryParams defines parameters for ListDashboardHistory.
+type ListDashboardHistoryParams struct {
+	Cursor *Cursor   `form:"cursor,omitempty" json:"cursor,omitempty"`
+	Size   *PageSize `form:"size,omitempty" json:"size,omitempty"`
+}
+
 // ReadMyDeadlinesKeptParams defines parameters for ReadMyDeadlinesKept.
 type ReadMyDeadlinesKeptParams struct {
 	Days *int `form:"days,omitempty" json:"days,omitempty"`
@@ -31176,6 +31236,12 @@ type CheckInGoalJSONBodyStatus string
 // LinkGoalEntriesJSONBody defines parameters for LinkGoalEntries.
 type LinkGoalEntriesJSONBody struct {
 	EntryIds []openapi_types.UUID `json:"entry_ids"`
+}
+
+// ListGoalHistoryParams defines parameters for ListGoalHistory.
+type ListGoalHistoryParams struct {
+	Cursor *Cursor   `form:"cursor,omitempty" json:"cursor,omitempty"`
+	Size   *PageSize `form:"size,omitempty" json:"size,omitempty"`
 }
 
 // ListGroupsParams defines parameters for ListGroups.
@@ -32357,6 +32423,12 @@ type SetPublicRoadmapsPolicyJSONBody struct {
 	Allowed bool `json:"allowed"`
 }
 
+// ListPostHistoryParams defines parameters for ListPostHistory.
+type ListPostHistoryParams struct {
+	Cursor *Cursor   `form:"cursor,omitempty" json:"cursor,omitempty"`
+	Size   *PageSize `form:"size,omitempty" json:"size,omitempty"`
+}
+
 // WithdrawPresetParams defines parameters for WithdrawPreset.
 type WithdrawPresetParams struct {
 	// IfMatch The ETag of the state last read (optimistic locking).
@@ -32446,6 +32518,12 @@ type AddReleaseEntriesJSONBody struct {
 // RemoveReleaseEntriesJSONBody defines parameters for RemoveReleaseEntries.
 type RemoveReleaseEntriesJSONBody struct {
 	ItemIds []openapi_types.UUID `json:"item_ids"`
+}
+
+// ListReleaseHistoryParams defines parameters for ListReleaseHistory.
+type ListReleaseHistoryParams struct {
+	Cursor *Cursor   `form:"cursor,omitempty" json:"cursor,omitempty"`
+	Size   *PageSize `form:"size,omitempty" json:"size,omitempty"`
 }
 
 // PublishReleaseJSONBody defines parameters for PublishRelease.
@@ -32627,6 +32705,12 @@ type AddSprintEntriesJSONBody struct {
 // RemoveSprintEntriesJSONBody defines parameters for RemoveSprintEntries.
 type RemoveSprintEntriesJSONBody struct {
 	ItemIds []openapi_types.UUID `json:"item_ids"`
+}
+
+// ListSprintHistoryParams defines parameters for ListSprintHistory.
+type ListSprintHistoryParams struct {
+	Cursor *Cursor   `form:"cursor,omitempty" json:"cursor,omitempty"`
+	Size   *PageSize `form:"size,omitempty" json:"size,omitempty"`
 }
 
 // CloseSprintJSONBody defines parameters for CloseSprint.
@@ -32901,6 +32985,12 @@ type UpdateTimeRecordJSONBody struct {
 type UpdateTimeRecordParams struct {
 	// IfMatch The ETag of the state last read (optimistic locking).
 	IfMatch *IfMatch `json:"If-Match,omitempty"`
+}
+
+// ListTimeRecordHistoryParams defines parameters for ListTimeRecordHistory.
+type ListTimeRecordHistoryParams struct {
+	Cursor *Cursor   `form:"cursor,omitempty" json:"cursor,omitempty"`
+	Size   *PageSize `form:"size,omitempty" json:"size,omitempty"`
 }
 
 // CorrectTimeRecordJSONBody defines parameters for CorrectTimeRecord.
@@ -40061,6 +40151,13 @@ type ClientInterface interface {
 	// Corresponds with POST /dashboards/{dashboardId}/figures:draft (the `DraftDashboardFigures` operationId).
 	DraftDashboardFigures(ctx context.Context, dashboardId DashboardId, body DraftDashboardFiguresJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
+	// ListDashboardHistory A dashboard's history
+	//
+	// The dashboard's history, newest first: who made, changed, trashed or restored it and set its digests, and when. Read from the audit trail: the successful acts on it, without the request's context, and no more of a value than the entry itself holds. Readable by whoever sees the dashboard; one the caller does not see answers not found.
+	//
+	// Corresponds with GET /dashboards/{dashboardId}/history (the `ListDashboardHistory` operationId).
+	ListDashboardHistory(ctx context.Context, dashboardId DashboardId, params *ListDashboardHistoryParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+
 	// RestoreDashboard Bring a dashboard back from the trash
 	//
 	// With its widgets and its digests. As changing it: its owner restores a private one, STRUCTURE at its place a shared one. A dashboard the caller would not see is not found.
@@ -40455,6 +40552,13 @@ type ClientInterface interface {
 	//
 	// Corresponds with DELETE /goals/{goalId}/entries/{entryId} (the `UnlinkGoalEntry` operationId).
 	UnlinkGoalEntry(ctx context.Context, goalId GoalId, entryId openapi_types.UUID, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ListGoalHistory A goal's history
+	//
+	// The goal's history, newest first: who made, changed, trashed, restored, linked or checked it in, and when. Read from the audit trail: the successful acts on it, without the request's context, and no more of a value than the entry itself holds. Needs READ at the goal's place; a goal the caller may not read answers not found.
+	//
+	// Corresponds with GET /goals/{goalId}/history (the `ListGoalHistory` operationId).
+	ListGoalHistory(ctx context.Context, goalId GoalId, params *ListGoalHistoryParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// RestoreGoal Bring a goal back from the trash
 	//
@@ -44213,6 +44317,13 @@ type ClientInterface interface {
 	// Corresponds with GET /posts/{pageId}/confirmations (the `ReadPostConfirmations` operationId).
 	ReadPostConfirmations(ctx context.Context, pageId PageId, reqEditors ...RequestEditorFn) (*http.Response, error)
 
+	// ListPostHistory A post's settings history
+	//
+	// The post's own settings over time, newest first: who made, scheduled, featured, narrowed or published it, and when - not who saw or confirmed it. Read from the audit trail: the successful acts on it, without the request's context, and no more of a value than the entry itself holds. Its words keep their history in the page's versions. Readable by anybody the post is for; to anybody else it is not found.
+	//
+	// Corresponds with GET /posts/{pageId}/history (the `ListPostHistory` operationId).
+	ListPostHistory(ctx context.Context, pageId PageId, params *ListPostHistoryParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+
 	// ListPostReplies A post's discussion
 	//
 	// The replies under the post, oldest first, one level deep, each with its reactions counted and whether the caller gave them.
@@ -44828,6 +44939,13 @@ type ClientInterface interface {
 	//
 	// Corresponds with POST /releases/{releaseId}/entries:remove (the `RemoveReleaseEntries` operationId).
 	RemoveReleaseEntries(ctx context.Context, releaseId ReleaseId, body RemoveReleaseEntriesJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ListReleaseHistory A release's history
+	//
+	// The release's history, newest first: who planned, changed, published, trashed or restored it and moved entries in and out, and when. Read from the audit trail: the successful acts on it, without the request's context, and no more of a value than the entry itself holds. Needs READ at the release's hub, with the option Releases in use there.
+	//
+	// Corresponds with GET /releases/{releaseId}/history (the `ListReleaseHistory` operationId).
+	ListReleaseHistory(ctx context.Context, releaseId ReleaseId, params *ListReleaseHistoryParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// PublishReleaseWithBody Release it
 	//
@@ -45689,6 +45807,13 @@ type ClientInterface interface {
 	//
 	// Corresponds with POST /sprints/{sprintId}/entries:remove (the `RemoveSprintEntries` operationId).
 	RemoveSprintEntries(ctx context.Context, sprintId SprintId, body RemoveSprintEntriesJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ListSprintHistory A sprint's history
+	//
+	// The sprint's history, newest first: who planned, changed, started, closed, trashed or restored it and moved entries in and out, and when. Read from the audit trail: the successful acts on it, without the request's context, and no more of a value than the entry itself holds. Needs READ at the sprint's collection, with the option Sprints in use there.
+	//
+	// Corresponds with GET /sprints/{sprintId}/history (the `ListSprintHistory` operationId).
+	ListSprintHistory(ctx context.Context, sprintId SprintId, params *ListSprintHistoryParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// CloseSprintWithBody Close a sprint
 	//
@@ -46573,6 +46698,13 @@ type ClientInterface interface {
 	//
 	// Corresponds with PATCH /time-records/{recordId} (the `UpdateTimeRecord` operationId).
 	UpdateTimeRecord(ctx context.Context, recordId TimeRecordId, params *UpdateTimeRecordParams, body UpdateTimeRecordJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ListTimeRecordHistory A time record's history
+	//
+	// The record's history, newest first: who logged, changed, corrected, trashed or restored it, and when. Read from the audit trail: the successful acts on it, without the request's context, and no more of a value than the entry itself holds. Readable by the record's person and by whoever approves time at its place, as the records are listed; to anybody else it is not found.
+	//
+	// Corresponds with GET /time-records/{recordId}/history (the `ListTimeRecordHistory` operationId).
+	ListTimeRecordHistory(ctx context.Context, recordId TimeRecordId, params *ListTimeRecordHistoryParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// CorrectTimeRecordWithBody Correct an approved record
 	//
@@ -57722,6 +57854,23 @@ func (c *Client) DraftDashboardFigures(ctx context.Context, dashboardId Dashboar
 	return c.Client.Do(req)
 }
 
+// ListDashboardHistory A dashboard's history
+//
+// The dashboard's history, newest first: who made, changed, trashed or restored it and set its digests, and when. Read from the audit trail: the successful acts on it, without the request's context, and no more of a value than the entry itself holds. Readable by whoever sees the dashboard; one the caller does not see answers not found.
+//
+// Corresponds with GET /dashboards/{dashboardId}/history (the `ListDashboardHistory` operationId).
+func (c *Client) ListDashboardHistory(ctx context.Context, dashboardId DashboardId, params *ListDashboardHistoryParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewListDashboardHistoryRequest(c.Server, dashboardId, params)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
 // RestoreDashboard Bring a dashboard back from the trash
 //
 // With its widgets and its digests. As changing it: its owner restores a private one, STRUCTURE at its place a shared one. A dashboard the caller would not see is not found.
@@ -58577,6 +58726,23 @@ func (c *Client) LinkGoalEntries(ctx context.Context, goalId GoalId, body LinkGo
 // Corresponds with DELETE /goals/{goalId}/entries/{entryId} (the `UnlinkGoalEntry` operationId).
 func (c *Client) UnlinkGoalEntry(ctx context.Context, goalId GoalId, entryId openapi_types.UUID, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewUnlinkGoalEntryRequest(c.Server, goalId, entryId)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ListGoalHistory A goal's history
+//
+// The goal's history, newest first: who made, changed, trashed, restored, linked or checked it in, and when. Read from the audit trail: the successful acts on it, without the request's context, and no more of a value than the entry itself holds. Needs READ at the goal's place; a goal the caller may not read answers not found.
+//
+// Corresponds with GET /goals/{goalId}/history (the `ListGoalHistory` operationId).
+func (c *Client) ListGoalHistory(ctx context.Context, goalId GoalId, params *ListGoalHistoryParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewListGoalHistoryRequest(c.Server, goalId, params)
 	if err != nil {
 		return nil, err
 	}
@@ -66843,6 +67009,23 @@ func (c *Client) ReadPostConfirmations(ctx context.Context, pageId PageId, reqEd
 	return c.Client.Do(req)
 }
 
+// ListPostHistory A post's settings history
+//
+// The post's own settings over time, newest first: who made, scheduled, featured, narrowed or published it, and when - not who saw or confirmed it. Read from the audit trail: the successful acts on it, without the request's context, and no more of a value than the entry itself holds. Its words keep their history in the page's versions. Readable by anybody the post is for; to anybody else it is not found.
+//
+// Corresponds with GET /posts/{pageId}/history (the `ListPostHistory` operationId).
+func (c *Client) ListPostHistory(ctx context.Context, pageId PageId, params *ListPostHistoryParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewListPostHistoryRequest(c.Server, pageId, params)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
 // ListPostReplies A post's discussion
 //
 // The replies under the post, oldest first, one level deep, each with its reactions counted and whether the caller gave them.
@@ -68059,6 +68242,23 @@ func (c *Client) RemoveReleaseEntriesWithBody(ctx context.Context, releaseId Rel
 // Corresponds with POST /releases/{releaseId}/entries:remove (the `RemoveReleaseEntries` operationId).
 func (c *Client) RemoveReleaseEntries(ctx context.Context, releaseId ReleaseId, body RemoveReleaseEntriesJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewRemoveReleaseEntriesRequest(c.Server, releaseId, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ListReleaseHistory A release's history
+//
+// The release's history, newest first: who planned, changed, published, trashed or restored it and moved entries in and out, and when. Read from the audit trail: the successful acts on it, without the request's context, and no more of a value than the entry itself holds. Needs READ at the release's hub, with the option Releases in use there.
+//
+// Corresponds with GET /releases/{releaseId}/history (the `ListReleaseHistory` operationId).
+func (c *Client) ListReleaseHistory(ctx context.Context, releaseId ReleaseId, params *ListReleaseHistoryParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewListReleaseHistoryRequest(c.Server, releaseId, params)
 	if err != nil {
 		return nil, err
 	}
@@ -69850,6 +70050,23 @@ func (c *Client) RemoveSprintEntries(ctx context.Context, sprintId SprintId, bod
 	return c.Client.Do(req)
 }
 
+// ListSprintHistory A sprint's history
+//
+// The sprint's history, newest first: who planned, changed, started, closed, trashed or restored it and moved entries in and out, and when. Read from the audit trail: the successful acts on it, without the request's context, and no more of a value than the entry itself holds. Needs READ at the sprint's collection, with the option Sprints in use there.
+//
+// Corresponds with GET /sprints/{sprintId}/history (the `ListSprintHistory` operationId).
+func (c *Client) ListSprintHistory(ctx context.Context, sprintId SprintId, params *ListSprintHistoryParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewListSprintHistoryRequest(c.Server, sprintId, params)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
 // CloseSprintWithBody Close a sprint
 //
 // Records the result - the entries done and their estimate sum - and moves every unfinished entry into the planned sprint of the same collection named, or back to the backlog without one. Needs WRITE_ITEMS at the collection. Needs Planning's option *Sprints* in use at the collection's hub (`module.option_off`).
@@ -71604,6 +71821,23 @@ func (c *Client) UpdateTimeRecordWithBody(ctx context.Context, recordId TimeReco
 // Corresponds with PATCH /time-records/{recordId} (the `UpdateTimeRecord` operationId).
 func (c *Client) UpdateTimeRecord(ctx context.Context, recordId TimeRecordId, params *UpdateTimeRecordParams, body UpdateTimeRecordJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewUpdateTimeRecordRequest(c.Server, recordId, params, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ListTimeRecordHistory A time record's history
+//
+// The record's history, newest first: who logged, changed, corrected, trashed or restored it, and when. Read from the audit trail: the successful acts on it, without the request's context, and no more of a value than the entry itself holds. Readable by the record's person and by whoever approves time at its place, as the records are listed; to anybody else it is not found.
+//
+// Corresponds with GET /time-records/{recordId}/history (the `ListTimeRecordHistory` operationId).
+func (c *Client) ListTimeRecordHistory(ctx context.Context, recordId TimeRecordId, params *ListTimeRecordHistoryParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewListTimeRecordHistoryRequest(c.Server, recordId, params)
 	if err != nil {
 		return nil, err
 	}
@@ -89897,6 +90131,79 @@ func NewDraftDashboardFiguresRequestWithBody(server string, dashboardId Dashboar
 	return req, nil
 }
 
+// NewListDashboardHistoryRequest constructs an http.Request for the ListDashboardHistory method
+func NewListDashboardHistoryRequest(server string, dashboardId DashboardId, params *ListDashboardHistoryParams) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "dashboardId", dashboardId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/dashboards/%s/history", pathParam0)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if params.Cursor != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "cursor", *params.Cursor, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Size != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "size", *params.Size, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
 // NewRestoreDashboardRequest constructs an http.Request for the RestoreDashboard method
 func NewRestoreDashboardRequest(server string, dashboardId DashboardId) (*http.Request, error) {
 	var err error
@@ -91330,6 +91637,79 @@ func NewUnlinkGoalEntryRequest(server string, goalId GoalId, entryId openapi_typ
 	}
 
 	req, err := http.NewRequest(http.MethodDelete, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewListGoalHistoryRequest constructs an http.Request for the ListGoalHistory method
+func NewListGoalHistoryRequest(server string, goalId GoalId, params *ListGoalHistoryParams) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "goalId", goalId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/goals/%s/history", pathParam0)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if params.Cursor != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "cursor", *params.Cursor, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Size != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "size", *params.Size, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
 	if err != nil {
 		return nil, err
 	}
@@ -106569,6 +106949,79 @@ func NewReadPostConfirmationsRequest(server string, pageId PageId) (*http.Reques
 	return req, nil
 }
 
+// NewListPostHistoryRequest constructs an http.Request for the ListPostHistory method
+func NewListPostHistoryRequest(server string, pageId PageId, params *ListPostHistoryParams) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "pageId", pageId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/posts/%s/history", pathParam0)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if params.Cursor != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "cursor", *params.Cursor, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Size != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "size", *params.Size, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
 // NewListPostRepliesRequest constructs an http.Request for the ListPostReplies method
 func NewListPostRepliesRequest(server string, pageId PageId) (*http.Request, error) {
 	var err error
@@ -108473,6 +108926,79 @@ func NewRemoveReleaseEntriesRequestWithBody(server string, releaseId ReleaseId, 
 	}
 
 	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewListReleaseHistoryRequest constructs an http.Request for the ListReleaseHistory method
+func NewListReleaseHistoryRequest(server string, releaseId ReleaseId, params *ListReleaseHistoryParams) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "releaseId", releaseId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/releases/%s/history", pathParam0)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if params.Cursor != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "cursor", *params.Cursor, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Size != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "size", *params.Size, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
 
 	return req, nil
 }
@@ -111225,6 +111751,79 @@ func NewRemoveSprintEntriesRequestWithBody(server string, sprintId SprintId, con
 	}
 
 	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewListSprintHistoryRequest constructs an http.Request for the ListSprintHistory method
+func NewListSprintHistoryRequest(server string, sprintId SprintId, params *ListSprintHistoryParams) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "sprintId", sprintId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/sprints/%s/history", pathParam0)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if params.Cursor != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "cursor", *params.Cursor, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Size != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "size", *params.Size, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
 
 	return req, nil
 }
@@ -114104,6 +114703,79 @@ func NewUpdateTimeRecordRequestWithBody(server string, recordId TimeRecordId, pa
 			req.Header.Set("If-Match", headerParam0)
 		}
 
+	}
+
+	return req, nil
+}
+
+// NewListTimeRecordHistoryRequest constructs an http.Request for the ListTimeRecordHistory method
+func NewListTimeRecordHistoryRequest(server string, recordId TimeRecordId, params *ListTimeRecordHistoryParams) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "recordId", recordId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/time-records/%s/history", pathParam0)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if params.Cursor != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "cursor", *params.Cursor, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Size != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "size", *params.Size, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
 	}
 
 	return req, nil
@@ -122524,6 +123196,15 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with POST /dashboards/{dashboardId}/figures:draft (the `DraftDashboardFigures` operationId).
 	DraftDashboardFiguresWithResponse(ctx context.Context, dashboardId DashboardId, body DraftDashboardFiguresJSONRequestBody, reqEditors ...RequestEditorFn) (*DraftDashboardFiguresResult, error)
 
+	// ListDashboardHistoryWithResponse A dashboard's history
+	//
+	// The dashboard's history, newest first: who made, changed, trashed or restored it and set its digests, and when. Read from the audit trail: the successful acts on it, without the request's context, and no more of a value than the entry itself holds. Readable by whoever sees the dashboard; one the caller does not see answers not found.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /dashboards/{dashboardId}/history (the `ListDashboardHistory` operationId).
+	ListDashboardHistoryWithResponse(ctx context.Context, dashboardId DashboardId, params *ListDashboardHistoryParams, reqEditors ...RequestEditorFn) (*ListDashboardHistoryResult, error)
+
 	// RestoreDashboardWithResponse Bring a dashboard back from the trash
 	//
 	// With its widgets and its digests. As changing it: its owner restores a private one, STRUCTURE at its place a shared one. A dashboard the caller would not see is not found.
@@ -122948,6 +123629,15 @@ type ClientWithResponsesInterface interface {
 	//
 	// Corresponds with DELETE /goals/{goalId}/entries/{entryId} (the `UnlinkGoalEntry` operationId).
 	UnlinkGoalEntryWithResponse(ctx context.Context, goalId GoalId, entryId openapi_types.UUID, reqEditors ...RequestEditorFn) (*UnlinkGoalEntryResult, error)
+
+	// ListGoalHistoryWithResponse A goal's history
+	//
+	// The goal's history, newest first: who made, changed, trashed, restored, linked or checked it in, and when. Read from the audit trail: the successful acts on it, without the request's context, and no more of a value than the entry itself holds. Needs READ at the goal's place; a goal the caller may not read answers not found.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /goals/{goalId}/history (the `ListGoalHistory` operationId).
+	ListGoalHistoryWithResponse(ctx context.Context, goalId GoalId, params *ListGoalHistoryParams, reqEditors ...RequestEditorFn) (*ListGoalHistoryResult, error)
 
 	// RestoreGoalWithResponse Bring a goal back from the trash
 	//
@@ -127118,6 +127808,15 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with GET /posts/{pageId}/confirmations (the `ReadPostConfirmations` operationId).
 	ReadPostConfirmationsWithResponse(ctx context.Context, pageId PageId, reqEditors ...RequestEditorFn) (*ReadPostConfirmationsResult, error)
 
+	// ListPostHistoryWithResponse A post's settings history
+	//
+	// The post's own settings over time, newest first: who made, scheduled, featured, narrowed or published it, and when - not who saw or confirmed it. Read from the audit trail: the successful acts on it, without the request's context, and no more of a value than the entry itself holds. Its words keep their history in the page's versions. Readable by anybody the post is for; to anybody else it is not found.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /posts/{pageId}/history (the `ListPostHistory` operationId).
+	ListPostHistoryWithResponse(ctx context.Context, pageId PageId, params *ListPostHistoryParams, reqEditors ...RequestEditorFn) (*ListPostHistoryResult, error)
+
 	// ListPostRepliesWithResponse A post's discussion
 	//
 	// The replies under the post, oldest first, one level deep, each with its reactions counted and whether the caller gave them.
@@ -127787,6 +128486,15 @@ type ClientWithResponsesInterface interface {
 	//
 	// Corresponds with POST /releases/{releaseId}/entries:remove (the `RemoveReleaseEntries` operationId).
 	RemoveReleaseEntriesWithResponse(ctx context.Context, releaseId ReleaseId, body RemoveReleaseEntriesJSONRequestBody, reqEditors ...RequestEditorFn) (*RemoveReleaseEntriesResult, error)
+
+	// ListReleaseHistoryWithResponse A release's history
+	//
+	// The release's history, newest first: who planned, changed, published, trashed or restored it and moved entries in and out, and when. Read from the audit trail: the successful acts on it, without the request's context, and no more of a value than the entry itself holds. Needs READ at the release's hub, with the option Releases in use there.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /releases/{releaseId}/history (the `ListReleaseHistory` operationId).
+	ListReleaseHistoryWithResponse(ctx context.Context, releaseId ReleaseId, params *ListReleaseHistoryParams, reqEditors ...RequestEditorFn) (*ListReleaseHistoryResult, error)
 
 	// PublishReleaseWithBodyWithResponse Release it
 	//
@@ -128716,6 +129424,15 @@ type ClientWithResponsesInterface interface {
 	//
 	// Corresponds with POST /sprints/{sprintId}/entries:remove (the `RemoveSprintEntries` operationId).
 	RemoveSprintEntriesWithResponse(ctx context.Context, sprintId SprintId, body RemoveSprintEntriesJSONRequestBody, reqEditors ...RequestEditorFn) (*RemoveSprintEntriesResult, error)
+
+	// ListSprintHistoryWithResponse A sprint's history
+	//
+	// The sprint's history, newest first: who planned, changed, started, closed, trashed or restored it and moved entries in and out, and when. Read from the audit trail: the successful acts on it, without the request's context, and no more of a value than the entry itself holds. Needs READ at the sprint's collection, with the option Sprints in use there.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /sprints/{sprintId}/history (the `ListSprintHistory` operationId).
+	ListSprintHistoryWithResponse(ctx context.Context, sprintId SprintId, params *ListSprintHistoryParams, reqEditors ...RequestEditorFn) (*ListSprintHistoryResult, error)
 
 	// CloseSprintWithBodyWithResponse Close a sprint
 	//
@@ -129668,6 +130385,15 @@ type ClientWithResponsesInterface interface {
 	//
 	// Corresponds with PATCH /time-records/{recordId} (the `UpdateTimeRecord` operationId).
 	UpdateTimeRecordWithResponse(ctx context.Context, recordId TimeRecordId, params *UpdateTimeRecordParams, body UpdateTimeRecordJSONRequestBody, reqEditors ...RequestEditorFn) (*UpdateTimeRecordResult, error)
+
+	// ListTimeRecordHistoryWithResponse A time record's history
+	//
+	// The record's history, newest first: who logged, changed, corrected, trashed or restored it, and when. Read from the audit trail: the successful acts on it, without the request's context, and no more of a value than the entry itself holds. Readable by the record's person and by whoever approves time at its place, as the records are listed; to anybody else it is not found.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /time-records/{recordId}/history (the `ListTimeRecordHistory` operationId).
+	ListTimeRecordHistoryWithResponse(ctx context.Context, recordId TimeRecordId, params *ListTimeRecordHistoryParams, reqEditors ...RequestEditorFn) (*ListTimeRecordHistoryResult, error)
 
 	// CorrectTimeRecordWithBodyWithResponse Correct an approved record
 	//
@@ -148015,6 +148741,54 @@ func (r DraftDashboardFiguresResult) ContentType() string {
 	return ""
 }
 
+type ListDashboardHistoryResult struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *ObjectHistoryPage
+	// ApplicationproblemJSON4XX the response for an HTTP 4XX `application/problem+json` response
+	ApplicationproblemJSON4XX *Problem
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r ListDashboardHistoryResult) GetJSON200() *ObjectHistoryPage {
+	return r.JSON200
+}
+
+// GetApplicationproblemJSON4XX returns the response for an HTTP 4XX `application/problem+json` response
+func (r ListDashboardHistoryResult) GetApplicationproblemJSON4XX() *Problem {
+	return r.ApplicationproblemJSON4XX
+}
+
+// GetBody returns the raw response body bytes
+func (r ListDashboardHistoryResult) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ListDashboardHistoryResult) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ListDashboardHistoryResult) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ListDashboardHistoryResult) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
 type RestoreDashboardResult struct {
 	Body         []byte
 	HTTPResponse *http.Response
@@ -149469,6 +150243,54 @@ func (r UnlinkGoalEntryResult) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r UnlinkGoalEntryResult) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type ListGoalHistoryResult struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *ObjectHistoryPage
+	// ApplicationproblemJSON4XX the response for an HTTP 4XX `application/problem+json` response
+	ApplicationproblemJSON4XX *Problem
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r ListGoalHistoryResult) GetJSON200() *ObjectHistoryPage {
+	return r.JSON200
+}
+
+// GetApplicationproblemJSON4XX returns the response for an HTTP 4XX `application/problem+json` response
+func (r ListGoalHistoryResult) GetApplicationproblemJSON4XX() *Problem {
+	return r.ApplicationproblemJSON4XX
+}
+
+// GetBody returns the raw response body bytes
+func (r ListGoalHistoryResult) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ListGoalHistoryResult) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ListGoalHistoryResult) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ListGoalHistoryResult) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -164988,6 +165810,54 @@ func (r ReadPostConfirmationsResult) ContentType() string {
 	return ""
 }
 
+type ListPostHistoryResult struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *ObjectHistoryPage
+	// ApplicationproblemJSON4XX the response for an HTTP 4XX `application/problem+json` response
+	ApplicationproblemJSON4XX *Problem
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r ListPostHistoryResult) GetJSON200() *ObjectHistoryPage {
+	return r.JSON200
+}
+
+// GetApplicationproblemJSON4XX returns the response for an HTTP 4XX `application/problem+json` response
+func (r ListPostHistoryResult) GetApplicationproblemJSON4XX() *Problem {
+	return r.ApplicationproblemJSON4XX
+}
+
+// GetBody returns the raw response body bytes
+func (r ListPostHistoryResult) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ListPostHistoryResult) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ListPostHistoryResult) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ListPostHistoryResult) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
 type ListPostRepliesResult struct {
 	Body         []byte
 	HTTPResponse *http.Response
@@ -167087,6 +167957,54 @@ func (r RemoveReleaseEntriesResult) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r RemoveReleaseEntriesResult) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type ListReleaseHistoryResult struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *ObjectHistoryPage
+	// ApplicationproblemJSON4XX the response for an HTTP 4XX `application/problem+json` response
+	ApplicationproblemJSON4XX *Problem
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r ListReleaseHistoryResult) GetJSON200() *ObjectHistoryPage {
+	return r.JSON200
+}
+
+// GetApplicationproblemJSON4XX returns the response for an HTTP 4XX `application/problem+json` response
+func (r ListReleaseHistoryResult) GetApplicationproblemJSON4XX() *Problem {
+	return r.ApplicationproblemJSON4XX
+}
+
+// GetBody returns the raw response body bytes
+func (r ListReleaseHistoryResult) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ListReleaseHistoryResult) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ListReleaseHistoryResult) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ListReleaseHistoryResult) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -169990,6 +170908,54 @@ func (r RemoveSprintEntriesResult) ContentType() string {
 	return ""
 }
 
+type ListSprintHistoryResult struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *ObjectHistoryPage
+	// ApplicationproblemJSON4XX the response for an HTTP 4XX `application/problem+json` response
+	ApplicationproblemJSON4XX *Problem
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r ListSprintHistoryResult) GetJSON200() *ObjectHistoryPage {
+	return r.JSON200
+}
+
+// GetApplicationproblemJSON4XX returns the response for an HTTP 4XX `application/problem+json` response
+func (r ListSprintHistoryResult) GetApplicationproblemJSON4XX() *Problem {
+	return r.ApplicationproblemJSON4XX
+}
+
+// GetBody returns the raw response body bytes
+func (r ListSprintHistoryResult) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ListSprintHistoryResult) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ListSprintHistoryResult) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ListSprintHistoryResult) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
 type CloseSprintResult struct {
 	Body         []byte
 	HTTPResponse *http.Response
@@ -172863,6 +173829,54 @@ func (r UpdateTimeRecordResult) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r UpdateTimeRecordResult) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type ListTimeRecordHistoryResult struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *ObjectHistoryPage
+	// ApplicationproblemJSON4XX the response for an HTTP 4XX `application/problem+json` response
+	ApplicationproblemJSON4XX *Problem
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r ListTimeRecordHistoryResult) GetJSON200() *ObjectHistoryPage {
+	return r.JSON200
+}
+
+// GetApplicationproblemJSON4XX returns the response for an HTTP 4XX `application/problem+json` response
+func (r ListTimeRecordHistoryResult) GetApplicationproblemJSON4XX() *Problem {
+	return r.ApplicationproblemJSON4XX
+}
+
+// GetBody returns the raw response body bytes
+func (r ListTimeRecordHistoryResult) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ListTimeRecordHistoryResult) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ListTimeRecordHistoryResult) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ListTimeRecordHistoryResult) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -184505,6 +185519,21 @@ func (c *ClientWithResponses) DraftDashboardFiguresWithResponse(ctx context.Cont
 	return ParseDraftDashboardFiguresResult(rsp)
 }
 
+// ListDashboardHistoryWithResponse A dashboard's history
+//
+// The dashboard's history, newest first: who made, changed, trashed or restored it and set its digests, and when. Read from the audit trail: the successful acts on it, without the request's context, and no more of a value than the entry itself holds. Readable by whoever sees the dashboard; one the caller does not see answers not found.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /dashboards/{dashboardId}/history (the `ListDashboardHistory` operationId).
+func (c *ClientWithResponses) ListDashboardHistoryWithResponse(ctx context.Context, dashboardId DashboardId, params *ListDashboardHistoryParams, reqEditors ...RequestEditorFn) (*ListDashboardHistoryResult, error) {
+	rsp, err := c.ListDashboardHistory(ctx, dashboardId, params, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseListDashboardHistoryResult(rsp)
+}
+
 // RestoreDashboardWithResponse Bring a dashboard back from the trash
 //
 // With its widgets and its digests. As changing it: its owner restores a private one, STRUCTURE at its place a shared one. A dashboard the caller would not see is not found.
@@ -185210,6 +186239,21 @@ func (c *ClientWithResponses) UnlinkGoalEntryWithResponse(ctx context.Context, g
 		return nil, err
 	}
 	return ParseUnlinkGoalEntryResult(rsp)
+}
+
+// ListGoalHistoryWithResponse A goal's history
+//
+// The goal's history, newest first: who made, changed, trashed, restored, linked or checked it in, and when. Read from the audit trail: the successful acts on it, without the request's context, and no more of a value than the entry itself holds. Needs READ at the goal's place; a goal the caller may not read answers not found.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /goals/{goalId}/history (the `ListGoalHistory` operationId).
+func (c *ClientWithResponses) ListGoalHistoryWithResponse(ctx context.Context, goalId GoalId, params *ListGoalHistoryParams, reqEditors ...RequestEditorFn) (*ListGoalHistoryResult, error) {
+	rsp, err := c.ListGoalHistory(ctx, goalId, params, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseListGoalHistoryResult(rsp)
 }
 
 // RestoreGoalWithResponse Bring a goal back from the trash
@@ -192081,6 +193125,21 @@ func (c *ClientWithResponses) ReadPostConfirmationsWithResponse(ctx context.Cont
 	return ParseReadPostConfirmationsResult(rsp)
 }
 
+// ListPostHistoryWithResponse A post's settings history
+//
+// The post's own settings over time, newest first: who made, scheduled, featured, narrowed or published it, and when - not who saw or confirmed it. Read from the audit trail: the successful acts on it, without the request's context, and no more of a value than the entry itself holds. Its words keep their history in the page's versions. Readable by anybody the post is for; to anybody else it is not found.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /posts/{pageId}/history (the `ListPostHistory` operationId).
+func (c *ClientWithResponses) ListPostHistoryWithResponse(ctx context.Context, pageId PageId, params *ListPostHistoryParams, reqEditors ...RequestEditorFn) (*ListPostHistoryResult, error) {
+	rsp, err := c.ListPostHistory(ctx, pageId, params, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseListPostHistoryResult(rsp)
+}
+
 // ListPostRepliesWithResponse A post's discussion
 //
 // The replies under the post, oldest first, one level deep, each with its reactions counted and whether the caller gave them.
@@ -193115,6 +194174,21 @@ func (c *ClientWithResponses) RemoveReleaseEntriesWithResponse(ctx context.Conte
 		return nil, err
 	}
 	return ParseRemoveReleaseEntriesResult(rsp)
+}
+
+// ListReleaseHistoryWithResponse A release's history
+//
+// The release's history, newest first: who planned, changed, published, trashed or restored it and moved entries in and out, and when. Read from the audit trail: the successful acts on it, without the request's context, and no more of a value than the entry itself holds. Needs READ at the release's hub, with the option Releases in use there.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /releases/{releaseId}/history (the `ListReleaseHistory` operationId).
+func (c *ClientWithResponses) ListReleaseHistoryWithResponse(ctx context.Context, releaseId ReleaseId, params *ListReleaseHistoryParams, reqEditors ...RequestEditorFn) (*ListReleaseHistoryResult, error) {
+	rsp, err := c.ListReleaseHistory(ctx, releaseId, params, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseListReleaseHistoryResult(rsp)
 }
 
 // PublishReleaseWithBodyWithResponse Release it
@@ -194598,6 +195672,21 @@ func (c *ClientWithResponses) RemoveSprintEntriesWithResponse(ctx context.Contex
 	return ParseRemoveSprintEntriesResult(rsp)
 }
 
+// ListSprintHistoryWithResponse A sprint's history
+//
+// The sprint's history, newest first: who planned, changed, started, closed, trashed or restored it and moved entries in and out, and when. Read from the audit trail: the successful acts on it, without the request's context, and no more of a value than the entry itself holds. Needs READ at the sprint's collection, with the option Sprints in use there.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /sprints/{sprintId}/history (the `ListSprintHistory` operationId).
+func (c *ClientWithResponses) ListSprintHistoryWithResponse(ctx context.Context, sprintId SprintId, params *ListSprintHistoryParams, reqEditors ...RequestEditorFn) (*ListSprintHistoryResult, error) {
+	rsp, err := c.ListSprintHistory(ctx, sprintId, params, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseListSprintHistoryResult(rsp)
+}
+
 // CloseSprintWithBodyWithResponse Close a sprint
 //
 // Records the result - the entries done and their estimate sum - and moves every unfinished entry into the planned sprint of the same collection named, or back to the backlog without one. Needs WRITE_ITEMS at the collection. Needs Planning's option *Sprints* in use at the collection's hub (`module.option_off`).
@@ -196076,6 +197165,21 @@ func (c *ClientWithResponses) UpdateTimeRecordWithResponse(ctx context.Context, 
 		return nil, err
 	}
 	return ParseUpdateTimeRecordResult(rsp)
+}
+
+// ListTimeRecordHistoryWithResponse A time record's history
+//
+// The record's history, newest first: who logged, changed, corrected, trashed or restored it, and when. Read from the audit trail: the successful acts on it, without the request's context, and no more of a value than the entry itself holds. Readable by the record's person and by whoever approves time at its place, as the records are listed; to anybody else it is not found.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /time-records/{recordId}/history (the `ListTimeRecordHistory` operationId).
+func (c *ClientWithResponses) ListTimeRecordHistoryWithResponse(ctx context.Context, recordId TimeRecordId, params *ListTimeRecordHistoryParams, reqEditors ...RequestEditorFn) (*ListTimeRecordHistoryResult, error) {
+	rsp, err := c.ListTimeRecordHistory(ctx, recordId, params, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseListTimeRecordHistoryResult(rsp)
 }
 
 // CorrectTimeRecordWithBodyWithResponse Correct an approved record
@@ -209872,6 +210976,39 @@ func ParseDraftDashboardFiguresResult(rsp *http.Response) (*DraftDashboardFigure
 	return response, nil
 }
 
+// ParseListDashboardHistoryResult parses an HTTP response from a ListDashboardHistoryWithResponse call
+func ParseListDashboardHistoryResult(rsp *http.Response) (*ListDashboardHistoryResult, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ListDashboardHistoryResult{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest ObjectHistoryPage
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode/100 == 4:
+		var dest Problem
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON4XX = &dest
+
+	}
+
+	return response, nil
+}
+
 // ParseRestoreDashboardResult parses an HTTP response from a RestoreDashboardWithResponse call
 func ParseRestoreDashboardResult(rsp *http.Response) (*RestoreDashboardResult, error) {
 	bodyBytes, err := io.ReadAll(rsp.Body)
@@ -210862,6 +211999,39 @@ func ParseUnlinkGoalEntryResult(rsp *http.Response) (*UnlinkGoalEntryResult, err
 	switch {
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
 		var dest Goal
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode/100 == 4:
+		var dest Problem
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON4XX = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseListGoalHistoryResult parses an HTTP response from a ListGoalHistoryWithResponse call
+func ParseListGoalHistoryResult(rsp *http.Response) (*ListGoalHistoryResult, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ListGoalHistoryResult{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest ObjectHistoryPage
 		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
@@ -221935,6 +223105,39 @@ func ParseReadPostConfirmationsResult(rsp *http.Response) (*ReadPostConfirmation
 	return response, nil
 }
 
+// ParseListPostHistoryResult parses an HTTP response from a ListPostHistoryWithResponse call
+func ParseListPostHistoryResult(rsp *http.Response) (*ListPostHistoryResult, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ListPostHistoryResult{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest ObjectHistoryPage
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode/100 == 4:
+		var dest Problem
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON4XX = &dest
+
+	}
+
+	return response, nil
+}
+
 // ParseListPostRepliesResult parses an HTTP response from a ListPostRepliesWithResponse call
 func ParseListPostRepliesResult(rsp *http.Response) (*ListPostRepliesResult, error) {
 	bodyBytes, err := io.ReadAll(rsp.Body)
@@ -223395,6 +224598,39 @@ func ParseRemoveReleaseEntriesResult(rsp *http.Response) (*RemoveReleaseEntriesR
 	switch {
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
 		var dest Release
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode/100 == 4:
+		var dest Problem
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON4XX = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseListReleaseHistoryResult parses an HTTP response from a ListReleaseHistoryWithResponse call
+func ParseListReleaseHistoryResult(rsp *http.Response) (*ListReleaseHistoryResult, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ListReleaseHistoryResult{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest ObjectHistoryPage
 		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
@@ -225410,6 +226646,39 @@ func ParseRemoveSprintEntriesResult(rsp *http.Response) (*RemoveSprintEntriesRes
 	switch {
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
 		var dest Sprint
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode/100 == 4:
+		var dest Problem
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON4XX = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseListSprintHistoryResult parses an HTTP response from a ListSprintHistoryWithResponse call
+func ParseListSprintHistoryResult(rsp *http.Response) (*ListSprintHistoryResult, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ListSprintHistoryResult{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest ObjectHistoryPage
 		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
@@ -227448,6 +228717,39 @@ func ParseUpdateTimeRecordResult(rsp *http.Response) (*UpdateTimeRecordResult, e
 	switch {
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
 		var dest TimeRecord
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode/100 == 4:
+		var dest Problem
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON4XX = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseListTimeRecordHistoryResult parses an HTTP response from a ListTimeRecordHistoryWithResponse call
+func ParseListTimeRecordHistoryResult(rsp *http.Response) (*ListTimeRecordHistoryResult, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ListTimeRecordHistoryResult{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest ObjectHistoryPage
 		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}

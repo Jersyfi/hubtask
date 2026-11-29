@@ -7702,6 +7702,33 @@ func (e OauthTokenRequestGrantType) Valid() bool {
 	}
 }
 
+// Defines values for ObjectHistoryStepActorType.
+const (
+	ObjectHistoryStepActorTypeAIAGENT        ObjectHistoryStepActorType = "AI_AGENT"
+	ObjectHistoryStepActorTypeAUTOMATION     ObjectHistoryStepActorType = "AUTOMATION"
+	ObjectHistoryStepActorTypeSERVICEACCOUNT ObjectHistoryStepActorType = "SERVICE_ACCOUNT"
+	ObjectHistoryStepActorTypeSYSTEM         ObjectHistoryStepActorType = "SYSTEM"
+	ObjectHistoryStepActorTypeUSER           ObjectHistoryStepActorType = "USER"
+)
+
+// Valid indicates whether the value is a known member of the ObjectHistoryStepActorType enum.
+func (e ObjectHistoryStepActorType) Valid() bool {
+	switch e {
+	case ObjectHistoryStepActorTypeAIAGENT:
+		return true
+	case ObjectHistoryStepActorTypeAUTOMATION:
+		return true
+	case ObjectHistoryStepActorTypeSERVICEACCOUNT:
+		return true
+	case ObjectHistoryStepActorTypeSYSTEM:
+		return true
+	case ObjectHistoryStepActorTypeUSER:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for OperatorKind.
 const (
 	OperatorKindSERVICEACCOUNT OperatorKind = "SERVICE_ACCOUNT"
@@ -22497,6 +22524,33 @@ type OauthTokenRequest struct {
 // OauthTokenRequestGrantType defines model for OauthTokenRequest.GrantType.
 type OauthTokenRequestGrantType string
 
+// ObjectHistoryPage defines model for ObjectHistoryPage.
+type ObjectHistoryPage struct {
+	Data []ObjectHistoryStep `json:"data"`
+	Page PageInfo            `json:"page"`
+}
+
+// ObjectHistoryStep One act on an object that keeps no history of its own, as its audit entry recorded it: the action, who acted and when, and the fields it changed, masked as the entry holds them. The request's context, the outcome and the hash stay with the trail.
+type ObjectHistoryStep struct {
+	// Action The audit action, which the client renders.
+	Action string `json:"action"`
+	Actor  struct {
+		Id   *openapi_types.UUID        `json:"id"`
+		Type ObjectHistoryStepActorType `json:"type"`
+	} `json:"actor"`
+	Changes []struct {
+		Changed *bool       `json:"changed,omitempty"`
+		Field   string      `json:"field"`
+		From    interface{} `json:"from,omitempty"`
+		To      interface{} `json:"to,omitempty"`
+	} `json:"changes"`
+	Id         openapi_types.UUID `json:"id"`
+	OccurredAt time.Time          `json:"occurred_at"`
+}
+
+// ObjectHistoryStepActorType defines model for ObjectHistoryStep.Actor.Type.
+type ObjectHistoryStepActorType string
+
 // OfferedAiModel An AI model the installation offers every workspace, as the operator reads it. A workspace is answered only its name, processor and jurisdiction (`AiSource.offered`).
 type OfferedAiModel struct {
 	BaseUrl         *string   `json:"base_url,omitempty"`
@@ -31046,6 +31100,12 @@ type UpdateDashboardParams struct {
 	IfMatch *IfMatch `json:"If-Match,omitempty"`
 }
 
+// ListDashboardHistoryParams defines parameters for ListDashboardHistory.
+type ListDashboardHistoryParams struct {
+	Cursor *Cursor   `form:"cursor,omitempty" json:"cursor,omitempty"`
+	Size   *PageSize `form:"size,omitempty" json:"size,omitempty"`
+}
+
 // ReadMyDeadlinesKeptParams defines parameters for ReadMyDeadlinesKept.
 type ReadMyDeadlinesKeptParams struct {
 	Days *int `form:"days,omitempty" json:"days,omitempty"`
@@ -31170,6 +31230,12 @@ type CheckInGoalJSONBodyStatus string
 // LinkGoalEntriesJSONBody defines parameters for LinkGoalEntries.
 type LinkGoalEntriesJSONBody struct {
 	EntryIds []openapi_types.UUID `json:"entry_ids"`
+}
+
+// ListGoalHistoryParams defines parameters for ListGoalHistory.
+type ListGoalHistoryParams struct {
+	Cursor *Cursor   `form:"cursor,omitempty" json:"cursor,omitempty"`
+	Size   *PageSize `form:"size,omitempty" json:"size,omitempty"`
 }
 
 // ListGroupsParams defines parameters for ListGroups.
@@ -32351,6 +32417,12 @@ type SetPublicRoadmapsPolicyJSONBody struct {
 	Allowed bool `json:"allowed"`
 }
 
+// ListPostHistoryParams defines parameters for ListPostHistory.
+type ListPostHistoryParams struct {
+	Cursor *Cursor   `form:"cursor,omitempty" json:"cursor,omitempty"`
+	Size   *PageSize `form:"size,omitempty" json:"size,omitempty"`
+}
+
 // WithdrawPresetParams defines parameters for WithdrawPreset.
 type WithdrawPresetParams struct {
 	// IfMatch The ETag of the state last read (optimistic locking).
@@ -32440,6 +32512,12 @@ type AddReleaseEntriesJSONBody struct {
 // RemoveReleaseEntriesJSONBody defines parameters for RemoveReleaseEntries.
 type RemoveReleaseEntriesJSONBody struct {
 	ItemIds []openapi_types.UUID `json:"item_ids"`
+}
+
+// ListReleaseHistoryParams defines parameters for ListReleaseHistory.
+type ListReleaseHistoryParams struct {
+	Cursor *Cursor   `form:"cursor,omitempty" json:"cursor,omitempty"`
+	Size   *PageSize `form:"size,omitempty" json:"size,omitempty"`
 }
 
 // PublishReleaseJSONBody defines parameters for PublishRelease.
@@ -32621,6 +32699,12 @@ type AddSprintEntriesJSONBody struct {
 // RemoveSprintEntriesJSONBody defines parameters for RemoveSprintEntries.
 type RemoveSprintEntriesJSONBody struct {
 	ItemIds []openapi_types.UUID `json:"item_ids"`
+}
+
+// ListSprintHistoryParams defines parameters for ListSprintHistory.
+type ListSprintHistoryParams struct {
+	Cursor *Cursor   `form:"cursor,omitempty" json:"cursor,omitempty"`
+	Size   *PageSize `form:"size,omitempty" json:"size,omitempty"`
 }
 
 // CloseSprintJSONBody defines parameters for CloseSprint.
@@ -32895,6 +32979,12 @@ type UpdateTimeRecordJSONBody struct {
 type UpdateTimeRecordParams struct {
 	// IfMatch The ETag of the state last read (optimistic locking).
 	IfMatch *IfMatch `json:"If-Match,omitempty"`
+}
+
+// ListTimeRecordHistoryParams defines parameters for ListTimeRecordHistory.
+type ListTimeRecordHistoryParams struct {
+	Cursor *Cursor   `form:"cursor,omitempty" json:"cursor,omitempty"`
+	Size   *PageSize `form:"size,omitempty" json:"size,omitempty"`
 }
 
 // CorrectTimeRecordJSONBody defines parameters for CorrectTimeRecord.
@@ -35961,6 +36051,9 @@ type ServerInterface interface {
 	// DraftDashboardFigures A dashboard's numbers for a definition not saved yet
 	// (POST /dashboards/{dashboardId}/figures:draft)
 	DraftDashboardFigures(w http.ResponseWriter, r *http.Request, dashboardId DashboardId)
+	// ListDashboardHistory A dashboard's history
+	// (GET /dashboards/{dashboardId}/history)
+	ListDashboardHistory(w http.ResponseWriter, r *http.Request, dashboardId DashboardId, params ListDashboardHistoryParams)
 	// RestoreDashboard Bring a dashboard back from the trash
 	// (POST /dashboards/{dashboardId}:restore)
 	RestoreDashboard(w http.ResponseWriter, r *http.Request, dashboardId DashboardId)
@@ -36054,6 +36147,9 @@ type ServerInterface interface {
 	// UnlinkGoalEntry Unlink an entry from a goal
 	// (DELETE /goals/{goalId}/entries/{entryId})
 	UnlinkGoalEntry(w http.ResponseWriter, r *http.Request, goalId GoalId, entryId openapi_types.UUID)
+	// ListGoalHistory A goal's history
+	// (GET /goals/{goalId}/history)
+	ListGoalHistory(w http.ResponseWriter, r *http.Request, goalId GoalId, params ListGoalHistoryParams)
 	// RestoreGoal Bring a goal back from the trash
 	// (POST /goals/{goalId}:restore)
 	RestoreGoal(w http.ResponseWriter, r *http.Request, goalId GoalId)
@@ -37013,6 +37109,9 @@ type ServerInterface interface {
 	// ReadPostConfirmations Who confirmed a post
 	// (GET /posts/{pageId}/confirmations)
 	ReadPostConfirmations(w http.ResponseWriter, r *http.Request, pageId PageId)
+	// ListPostHistory A post's settings history
+	// (GET /posts/{pageId}/history)
+	ListPostHistory(w http.ResponseWriter, r *http.Request, pageId PageId, params ListPostHistoryParams)
 	// ListPostReplies A post's discussion
 	// (GET /posts/{pageId}/replies)
 	ListPostReplies(w http.ResponseWriter, r *http.Request, pageId PageId)
@@ -37145,6 +37244,9 @@ type ServerInterface interface {
 	// RemoveReleaseEntries Take entries out of a release
 	// (POST /releases/{releaseId}/entries:remove)
 	RemoveReleaseEntries(w http.ResponseWriter, r *http.Request, releaseId ReleaseId)
+	// ListReleaseHistory A release's history
+	// (GET /releases/{releaseId}/history)
+	ListReleaseHistory(w http.ResponseWriter, r *http.Request, releaseId ReleaseId, params ListReleaseHistoryParams)
 	// PublishRelease Release it
 	// (POST /releases/{releaseId}:publish)
 	PublishRelease(w http.ResponseWriter, r *http.Request, releaseId ReleaseId)
@@ -37325,6 +37427,9 @@ type ServerInterface interface {
 	// RemoveSprintEntries Take entries out of a sprint
 	// (POST /sprints/{sprintId}/entries:remove)
 	RemoveSprintEntries(w http.ResponseWriter, r *http.Request, sprintId SprintId)
+	// ListSprintHistory A sprint's history
+	// (GET /sprints/{sprintId}/history)
+	ListSprintHistory(w http.ResponseWriter, r *http.Request, sprintId SprintId, params ListSprintHistoryParams)
 	// CloseSprint Close a sprint
 	// (POST /sprints/{sprintId}:close)
 	CloseSprint(w http.ResponseWriter, r *http.Request, sprintId SprintId)
@@ -37502,6 +37607,9 @@ type ServerInterface interface {
 	// UpdateTimeRecord Change a record of one's own
 	// (PATCH /time-records/{recordId})
 	UpdateTimeRecord(w http.ResponseWriter, r *http.Request, recordId TimeRecordId, params UpdateTimeRecordParams)
+	// ListTimeRecordHistory A time record's history
+	// (GET /time-records/{recordId}/history)
+	ListTimeRecordHistory(w http.ResponseWriter, r *http.Request, recordId TimeRecordId, params ListTimeRecordHistoryParams)
 	// CorrectTimeRecord Correct an approved record
 	// (POST /time-records/{recordId}:correct)
 	CorrectTimeRecord(w http.ResponseWriter, r *http.Request, recordId TimeRecordId)
@@ -49340,6 +49448,61 @@ func (siw *ServerInterfaceWrapper) DraftDashboardFigures(w http.ResponseWriter, 
 	handler.ServeHTTP(w, r)
 }
 
+// ListDashboardHistory operation middleware
+func (siw *ServerInterfaceWrapper) ListDashboardHistory(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "dashboardId" -------------
+	var dashboardId DashboardId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "dashboardId", r.PathValue("dashboardId"), &dashboardId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "dashboardId", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ListDashboardHistoryParams
+
+	// ------------- Optional query parameter "cursor" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "cursor", r.URL.Query(), &params.Cursor, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "cursor"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "cursor", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "size" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "size", r.URL.Query(), &params.Size, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "size"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "size", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListDashboardHistory(w, r, dashboardId, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // RestoreDashboard operation middleware
 func (siw *ServerInterfaceWrapper) RestoreDashboard(w http.ResponseWriter, r *http.Request) {
 
@@ -50313,6 +50476,61 @@ func (siw *ServerInterfaceWrapper) UnlinkGoalEntry(w http.ResponseWriter, r *htt
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.UnlinkGoalEntry(w, r, goalId, entryId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListGoalHistory operation middleware
+func (siw *ServerInterfaceWrapper) ListGoalHistory(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "goalId" -------------
+	var goalId GoalId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "goalId", r.PathValue("goalId"), &goalId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "goalId", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ListGoalHistoryParams
+
+	// ------------- Optional query parameter "cursor" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "cursor", r.URL.Query(), &params.Cursor, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "cursor"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "cursor", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "size" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "size", r.URL.Query(), &params.Size, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "size"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "size", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListGoalHistory(w, r, goalId, params)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -61629,6 +61847,61 @@ func (siw *ServerInterfaceWrapper) ReadPostConfirmations(w http.ResponseWriter, 
 	handler.ServeHTTP(w, r)
 }
 
+// ListPostHistory operation middleware
+func (siw *ServerInterfaceWrapper) ListPostHistory(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "pageId" -------------
+	var pageId PageId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "pageId", r.PathValue("pageId"), &pageId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "pageId", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ListPostHistoryParams
+
+	// ------------- Optional query parameter "cursor" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "cursor", r.URL.Query(), &params.Cursor, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "cursor"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "cursor", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "size" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "size", r.URL.Query(), &params.Size, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "size"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "size", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListPostHistory(w, r, pageId, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // ListPostReplies operation middleware
 func (siw *ServerInterfaceWrapper) ListPostReplies(w http.ResponseWriter, r *http.Request) {
 
@@ -62917,6 +63190,61 @@ func (siw *ServerInterfaceWrapper) RemoveReleaseEntries(w http.ResponseWriter, r
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.RemoveReleaseEntries(w, r, releaseId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListReleaseHistory operation middleware
+func (siw *ServerInterfaceWrapper) ListReleaseHistory(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "releaseId" -------------
+	var releaseId ReleaseId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "releaseId", r.PathValue("releaseId"), &releaseId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "releaseId", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ListReleaseHistoryParams
+
+	// ------------- Optional query parameter "cursor" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "cursor", r.URL.Query(), &params.Cursor, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "cursor"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "cursor", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "size" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "size", r.URL.Query(), &params.Size, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "size"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "size", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListReleaseHistory(w, r, releaseId, params)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -64718,6 +65046,61 @@ func (siw *ServerInterfaceWrapper) RemoveSprintEntries(w http.ResponseWriter, r 
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.RemoveSprintEntries(w, r, sprintId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListSprintHistory operation middleware
+func (siw *ServerInterfaceWrapper) ListSprintHistory(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "sprintId" -------------
+	var sprintId SprintId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "sprintId", r.PathValue("sprintId"), &sprintId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "sprintId", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ListSprintHistoryParams
+
+	// ------------- Optional query parameter "cursor" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "cursor", r.URL.Query(), &params.Cursor, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "cursor"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "cursor", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "size" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "size", r.URL.Query(), &params.Size, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "size"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "size", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListSprintHistory(w, r, sprintId, params)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -66716,6 +67099,61 @@ func (siw *ServerInterfaceWrapper) UpdateTimeRecord(w http.ResponseWriter, r *ht
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.UpdateTimeRecord(w, r, recordId, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListTimeRecordHistory operation middleware
+func (siw *ServerInterfaceWrapper) ListTimeRecordHistory(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "recordId" -------------
+	var recordId TimeRecordId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "recordId", r.PathValue("recordId"), &recordId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "recordId", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ListTimeRecordHistoryParams
+
+	// ------------- Optional query parameter "cursor" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "cursor", r.URL.Query(), &params.Cursor, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "cursor"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "cursor", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "size" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "size", r.URL.Query(), &params.Size, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "size"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "size", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListTimeRecordHistory(w, r, recordId, params)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -68803,6 +69241,7 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/releases/{releaseId}", wrapper.DeleteRelease)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/releases/{releaseId}", wrapper.ReadRelease)
 	m.HandleFunc(http.MethodPatch+" "+options.BaseURL+"/releases/{releaseId}", wrapper.UpdateRelease)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/releases/{releaseId}/history", wrapper.ListReleaseHistory)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/releases/{releaseId}:restore", wrapper.RestoreRelease)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/releases/{releaseId}:publish", wrapper.PublishRelease)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/releases/{releaseId}/entries", wrapper.AddReleaseEntries)
@@ -68815,6 +69254,7 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/sprints/{sprintId}", wrapper.DeleteSprint)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/sprints/{sprintId}", wrapper.ReadSprint)
 	m.HandleFunc(http.MethodPatch+" "+options.BaseURL+"/sprints/{sprintId}", wrapper.UpdateSprint)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/sprints/{sprintId}/history", wrapper.ListSprintHistory)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/sprints/{sprintId}:restore", wrapper.RestoreSprint)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/sprints/{sprintId}:start", wrapper.StartSprint)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/sprints/{sprintId}:close", wrapper.CloseSprint)
@@ -68831,6 +69271,7 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/goals/{goalId}", wrapper.DeleteGoal)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/goals/{goalId}", wrapper.ReadGoal)
 	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/goals/{goalId}", wrapper.UpdateGoal)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/goals/{goalId}/history", wrapper.ListGoalHistory)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/goals/{goalId}:restore", wrapper.RestoreGoal)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/goals/{goalId}/entries", wrapper.LinkGoalEntries)
 	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/goals/{goalId}/entries/{entryId}", wrapper.UnlinkGoalEntry)
@@ -68855,6 +69296,7 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/dashboards/{dashboardId}", wrapper.DeleteDashboard)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/dashboards/{dashboardId}", wrapper.ReadDashboard)
 	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/dashboards/{dashboardId}", wrapper.UpdateDashboard)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/dashboards/{dashboardId}/history", wrapper.ListDashboardHistory)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/dashboards/{dashboardId}:restore", wrapper.RestoreDashboard)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/dashboards/{dashboardId}/figures", wrapper.ReadDashboardFigures)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/dashboards/{dashboardId}/figures:draft", wrapper.DraftDashboardFigures)
@@ -68893,6 +69335,7 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/time-records", wrapper.LogTime)
 	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/time-records/{recordId}", wrapper.DeleteTimeRecord)
 	m.HandleFunc(http.MethodPatch+" "+options.BaseURL+"/time-records/{recordId}", wrapper.UpdateTimeRecord)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/time-records/{recordId}/history", wrapper.ListTimeRecordHistory)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/time-records/{recordId}:restore", wrapper.RestoreTimeRecord)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/time-records/{recordId}:correct", wrapper.CorrectTimeRecord)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/time-records:report", wrapper.ReadTimeReport)
@@ -69653,6 +70096,7 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/posts", wrapper.ListUnreadPosts)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/posts/{pageId}", wrapper.ReadPost)
 	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/posts/{pageId}", wrapper.SetPostSettings)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/posts/{pageId}/history", wrapper.ListPostHistory)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/posts/{pageId}:publish", wrapper.PublishPost)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/posts/{pageId}:seen", wrapper.MarkPostSeen)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/posts/{pageId}:confirm", wrapper.ConfirmPost)

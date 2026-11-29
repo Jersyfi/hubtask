@@ -371,6 +371,7 @@ var restDoors = map[string]restDoor{
 	"listContainers":                    {UseCase: "ListContainers", Status: 200, Query: []string{"cursor", "include_archived", "parent_id", "size", "type"}, IfMatch: false, IfMatchAs: "", StepUp: false, BodyRequired: false, ETag: "", BodyAs: "", Location: "", NullClears: false, Integers: []string{"size"}},
 	"listCostRates":                     {UseCase: "ListCostRates", Status: 200, Query: []string(nil), IfMatch: false, IfMatchAs: "", StepUp: false, BodyRequired: false, ETag: "", BodyAs: "", Location: "", NullClears: false, Integers: []string(nil)},
 	"listCustomFields":                  {UseCase: "ListCustomFields", Status: 200, Query: []string{"collection_id", "hub_id"}, IfMatch: false, IfMatchAs: "", StepUp: false, BodyRequired: false, ETag: "", BodyAs: "", Location: "", NullClears: false, Integers: []string(nil)},
+	"listDashboardHistory":              {UseCase: "ListDashboardHistory", Status: 200, Query: []string{"cursor", "size"}, IfMatch: false, IfMatchAs: "", StepUp: false, BodyRequired: false, ETag: "", BodyAs: "", Location: "", NullClears: false, Integers: []string{"size"}},
 	"listDashboards":                    {UseCase: "ListDashboards", Status: 200, Query: []string{"hub_id"}, IfMatch: false, IfMatchAs: "", StepUp: false, BodyRequired: false, ETag: "", BodyAs: "", Location: "", NullClears: false, Integers: []string(nil)},
 	"listDataSubjectRequests":           {UseCase: "ListDataSubjectRequests", Status: 200, Query: []string{"cursor", "due_within_days", "include_closed", "kind", "size", "status"}, IfMatch: false, IfMatchAs: "", StepUp: false, BodyRequired: false, ETag: "", BodyAs: "", Location: "", NullClears: false, Integers: []string{"due_within_days", "size"}},
 	"listDeadLetters":                   {UseCase: "ListDeadLetters", Status: 200, Query: []string{"cursor", "kind", "size"}, IfMatch: false, IfMatchAs: "", StepUp: false, BodyRequired: false, ETag: "", BodyAs: "", Location: "", NullClears: false, Integers: []string{"size"}, QueryAs: map[string]string{"size": "limit"}},
@@ -385,6 +386,7 @@ var restDoors = map[string]restDoor{
 	"listEntryTypes":                    {UseCase: "ListEntryTypes", Status: 200, Query: []string(nil), IfMatch: false, IfMatchAs: "", StepUp: false, BodyRequired: false, ETag: "", BodyAs: "", Location: "", NullClears: false, Integers: []string(nil)},
 	"listFileStoreConnections":          {UseCase: "ListFileStoreConnections", Status: 200, Query: []string(nil), IfMatch: false, IfMatchAs: "", StepUp: false, BodyRequired: false, ETag: "", BodyAs: "", Location: "", NullClears: false, Integers: []string(nil)},
 	"listGoalCheckIns":                  {UseCase: "ListGoalCheckIns", Status: 200, Query: []string(nil), IfMatch: false, IfMatchAs: "", StepUp: false, BodyRequired: false, ETag: "", BodyAs: "", Location: "", NullClears: false, Integers: []string(nil)},
+	"listGoalHistory":                   {UseCase: "ListGoalHistory", Status: 200, Query: []string{"cursor", "size"}, IfMatch: false, IfMatchAs: "", StepUp: false, BodyRequired: false, ETag: "", BodyAs: "", Location: "", NullClears: false, Integers: []string{"size"}},
 	"listGoalPeriods":                   {UseCase: "ListGoalPeriods", Status: 200, Query: []string(nil), IfMatch: false, IfMatchAs: "", StepUp: false, BodyRequired: false, ETag: "", BodyAs: "", Location: "", NullClears: false, Integers: []string(nil)},
 	"listGoalSets":                      {UseCase: "ListGoalSets", Status: 200, Query: []string(nil), IfMatch: false, IfMatchAs: "", StepUp: false, BodyRequired: false, ETag: "", BodyAs: "", Location: "", NullClears: false, Integers: []string(nil)},
 	"listGoals":                         {UseCase: "ListGoals", Status: 200, Query: []string{"hub_id", "owner_id", "parent_id", "period_id", "workspace_only"}, IfMatch: false, IfMatchAs: "", StepUp: false, BodyRequired: false, ETag: "", BodyAs: "", Location: "", NullClears: false, Integers: []string(nil)},
@@ -436,10 +438,12 @@ var restDoors = map[string]restDoor{
 	"listPortalKnowledge":               {UseCase: "ListPortalKnowledge", Status: 200, Query: []string{"collection_id"}, IfMatch: false, IfMatchAs: "", StepUp: false, BodyRequired: false, ETag: "", BodyAs: "", Location: "", NullClears: false, Integers: []string(nil)},
 	"listPortfolioUpdates":              {UseCase: "ListPortfolioUpdates", Status: 200, Query: []string(nil), IfMatch: false, IfMatchAs: "", StepUp: false, BodyRequired: false, ETag: "", BodyAs: "", Location: "", NullClears: false, Integers: []string(nil)},
 	"listPortfolios":                    {UseCase: "ListPortfolios", Status: 200, Query: []string(nil), IfMatch: false, IfMatchAs: "", StepUp: false, BodyRequired: false, ETag: "", BodyAs: "", Location: "", NullClears: false, Integers: []string(nil)},
+	"listPostHistory":                   {UseCase: "ListPostHistory", Status: 200, Query: []string{"cursor", "size"}, IfMatch: false, IfMatchAs: "", StepUp: false, BodyRequired: false, ETag: "", BodyAs: "", Location: "", NullClears: false, Integers: []string{"size"}},
 	"listPostReplies":                   {UseCase: "ListPostReplies", Status: 200, Query: []string(nil), IfMatch: false, IfMatchAs: "", StepUp: false, BodyRequired: false, ETag: "", BodyAs: "", Location: "", NullClears: false, Integers: []string(nil)},
 	"listPresets":                       {UseCase: "ListPresets", Status: 200, Query: []string(nil), IfMatch: false, IfMatchAs: "", StepUp: false, BodyRequired: false, ETag: "", BodyAs: "", Location: "", NullClears: false, Integers: []string(nil)},
 	"listPrivateHubAccesses":            {UseCase: "ListPrivateHubAccesses", Status: 200, Query: []string(nil), IfMatch: false, IfMatchAs: "", StepUp: false, BodyRequired: false, ETag: "", BodyAs: "", Location: "", NullClears: false, Integers: []string(nil)},
 	"listPrivateHubs":                   {UseCase: "ListPrivateHubs", Status: 200, Query: []string(nil), IfMatch: false, IfMatchAs: "", StepUp: false, BodyRequired: false, ETag: "", BodyAs: "", Location: "", NullClears: false, Integers: []string(nil)},
+	"listReleaseHistory":                {UseCase: "ListReleaseHistory", Status: 200, Query: []string{"cursor", "size"}, IfMatch: false, IfMatchAs: "", StepUp: false, BodyRequired: false, ETag: "", BodyAs: "", Location: "", NullClears: false, Integers: []string{"size"}},
 	"listReleases":                      {UseCase: "ListReleases", Status: 200, Query: []string{"state"}, IfMatch: false, IfMatchAs: "", StepUp: false, BodyRequired: false, ETag: "", BodyAs: "", Location: "", NullClears: false, Integers: []string(nil)},
 	"listReminders":                     {UseCase: "ListReminders", Status: 200, Query: []string(nil), IfMatch: false, IfMatchAs: "", StepUp: false, BodyRequired: false, ETag: "", BodyAs: "", Location: "", NullClears: false, Integers: []string(nil)},
 	"listReplyTemplates":                {UseCase: "ListReplyTemplates", Status: 200, Query: []string(nil), IfMatch: false, IfMatchAs: "", StepUp: false, BodyRequired: false, ETag: "", BodyAs: "", Location: "", NullClears: false, Integers: []string(nil)},
@@ -458,12 +462,14 @@ var restDoors = map[string]restDoor{
 	"listSoftwareAliases":               {UseCase: "ListSoftwareAliases", Status: 200, Query: []string(nil), IfMatch: false, IfMatchAs: "", StepUp: false, BodyRequired: false, ETag: "", BodyAs: "", Location: "", NullClears: false, Integers: []string(nil)},
 	"listSoftwareProducts":              {UseCase: "ListSoftwareProducts", Status: 200, Query: []string(nil), IfMatch: false, IfMatchAs: "", StepUp: false, BodyRequired: false, ETag: "", BodyAs: "", Location: "", NullClears: false, Integers: []string(nil)},
 	"listSpaceLabels":                   {UseCase: "ListSpaceLabels", Status: 200, Query: []string(nil), IfMatch: false, IfMatchAs: "", StepUp: false, BodyRequired: false, ETag: "", BodyAs: "", Location: "", NullClears: false, Integers: []string(nil)},
+	"listSprintHistory":                 {UseCase: "ListSprintHistory", Status: 200, Query: []string{"cursor", "size"}, IfMatch: false, IfMatchAs: "", StepUp: false, BodyRequired: false, ETag: "", BodyAs: "", Location: "", NullClears: false, Integers: []string{"size"}},
 	"listSprints":                       {UseCase: "ListSprints", Status: 200, Query: []string{"state"}, IfMatch: false, IfMatchAs: "", StepUp: false, BodyRequired: false, ETag: "", BodyAs: "", Location: "", NullClears: false, Integers: []string(nil)},
 	"listStars":                         {UseCase: "ListStars", Status: 200, Query: []string(nil), IfMatch: false, IfMatchAs: "", StepUp: false, BodyRequired: false, ETag: "version", BodyAs: "", Location: "", NullClears: false, Integers: []string(nil)},
 	"listSuggestions":                   {UseCase: "ListSuggestions", Status: 200, Query: []string{"cursor", "size", "status", "target_id", "target_type"}, IfMatch: false, IfMatchAs: "", StepUp: false, BodyRequired: false, ETag: "", BodyAs: "", Location: "", NullClears: false, Integers: []string{"size"}, QueryAs: map[string]string{"size": "page_size"}},
 	"listSyncDevices":                   {UseCase: "ListSyncDevices", Status: 200, Query: []string(nil), IfMatch: false, IfMatchAs: "", StepUp: false, BodyRequired: false, ETag: "", BodyAs: "", Location: "", NullClears: false, Integers: []string(nil)},
 	"listTemplates":                     {UseCase: "ListTemplates", Status: 200, Query: []string{"container_id", "cursor", "size"}, IfMatch: false, IfMatchAs: "", StepUp: false, BodyRequired: false, ETag: "", BodyAs: "", Location: "", NullClears: false, Integers: []string{"size"}},
 	"listTenants":                       {UseCase: "ListTenants", Status: 200, Query: []string(nil), IfMatch: false, IfMatchAs: "", StepUp: false, BodyRequired: false, ETag: "", BodyAs: "", Location: "", NullClears: false, Integers: []string(nil)},
+	"listTimeRecordHistory":             {UseCase: "ListTimeRecordHistory", Status: 200, Query: []string{"cursor", "size"}, IfMatch: false, IfMatchAs: "", StepUp: false, BodyRequired: false, ETag: "", BodyAs: "", Location: "", NullClears: false, Integers: []string{"size"}},
 	"listTimeRecords":                   {UseCase: "ListTimeRecords", Status: 200, Query: []string{"account_id", "billable", "collection_id", "entry_id", "from", "hub_id", "mine", "to"}, IfMatch: false, IfMatchAs: "", StepUp: false, BodyRequired: false, ETag: "", BodyAs: "", Location: "", NullClears: false, Integers: []string(nil)},
 	"listTimesheets":                    {UseCase: "ListTimesheets", Status: 200, Query: []string{"from", "mine", "state", "to"}, IfMatch: false, IfMatchAs: "", StepUp: false, BodyRequired: false, ETag: "", BodyAs: "", Location: "", NullClears: false, Integers: []string(nil)},
 	"listTrash":                         {UseCase: "ListTrash", Status: 200, Query: []string{"cursor", "kind", "size"}, IfMatch: false, IfMatchAs: "", StepUp: false, BodyRequired: false, ETag: "", BodyAs: "", Location: "", NullClears: false, Integers: []string{"size"}},
@@ -3318,6 +3324,12 @@ func (c *RestController) ListCustomFields(w http.ResponseWriter, r *http.Request
 	c.door(w, r, restDoors["listCustomFields"], usecase.Input{}, params, nil, answerRows(customFieldResponse))
 }
 
+// ListDashboardHistory answers GET /dashboards/{dashboardId}/history by the generated mapping.
+func (c *RestController) ListDashboardHistory(w http.ResponseWriter, r *http.Request, dashboardId openapi.DashboardId, params openapi.ListDashboardHistoryParams) {
+	var answer openapi.ObjectHistoryPage
+	c.door(w, r, restDoors["listDashboardHistory"], usecase.Input{"dashboard_id": dashboardId.String()}, params, nil, &answer)
+}
+
 // ListDashboards answers GET /dashboards by the generated mapping.
 func (c *RestController) ListDashboards(w http.ResponseWriter, r *http.Request, params openapi.ListDashboardsParams) {
 	var answer openapi.DashboardList
@@ -3397,6 +3409,12 @@ func (c *RestController) ListFileStoreConnections(w http.ResponseWriter, r *http
 func (c *RestController) ListGoalCheckIns(w http.ResponseWriter, r *http.Request, goalId openapi.GoalId) {
 	var answer openapi.GoalCheckInList
 	c.door(w, r, restDoors["listGoalCheckIns"], usecase.Input{"goal_id": goalId.String()}, nil, nil, &answer)
+}
+
+// ListGoalHistory answers GET /goals/{goalId}/history by the generated mapping.
+func (c *RestController) ListGoalHistory(w http.ResponseWriter, r *http.Request, goalId openapi.GoalId, params openapi.ListGoalHistoryParams) {
+	var answer openapi.ObjectHistoryPage
+	c.door(w, r, restDoors["listGoalHistory"], usecase.Input{"goal_id": goalId.String()}, params, nil, &answer)
 }
 
 // ListGoalPeriods answers GET /goal-periods by the generated mapping.
@@ -3685,6 +3703,12 @@ func (c *RestController) ListPortfolios(w http.ResponseWriter, r *http.Request) 
 	c.door(w, r, restDoors["listPortfolios"], usecase.Input{}, nil, nil, &answer)
 }
 
+// ListPostHistory answers GET /posts/{pageId}/history by the generated mapping.
+func (c *RestController) ListPostHistory(w http.ResponseWriter, r *http.Request, pageId openapi.PageId, params openapi.ListPostHistoryParams) {
+	var answer openapi.ObjectHistoryPage
+	c.door(w, r, restDoors["listPostHistory"], usecase.Input{"page_id": pageId.String()}, params, nil, &answer)
+}
+
 // ListPostReplies answers GET /posts/{pageId}/replies by the generated mapping.
 func (c *RestController) ListPostReplies(w http.ResponseWriter, r *http.Request, pageId openapi.PageId) {
 	var answer openapi.PostReplyList
@@ -3704,6 +3728,12 @@ func (c *RestController) ListPrivateHubAccesses(w http.ResponseWriter, r *http.R
 // ListPrivateHubs answers GET /private-hubs by the generated mapping.
 func (c *RestController) ListPrivateHubs(w http.ResponseWriter, r *http.Request) {
 	c.door(w, r, restDoors["listPrivateHubs"], usecase.Input{}, nil, nil, answerRows(privateHubSummaryResponse))
+}
+
+// ListReleaseHistory answers GET /releases/{releaseId}/history by the generated mapping.
+func (c *RestController) ListReleaseHistory(w http.ResponseWriter, r *http.Request, releaseId openapi.ReleaseId, params openapi.ListReleaseHistoryParams) {
+	var answer openapi.ObjectHistoryPage
+	c.door(w, r, restDoors["listReleaseHistory"], usecase.Input{"release_id": releaseId.String()}, params, nil, &answer)
 }
 
 // ListReleases answers GET /hubs/{hubId}/releases by the generated mapping.
@@ -3843,6 +3873,12 @@ func (c *RestController) ListSpaceLabels(w http.ResponseWriter, r *http.Request,
 	c.door(w, r, restDoors["listSpaceLabels"], usecase.Input{"hub_id": hubId.String()}, nil, nil, &answer)
 }
 
+// ListSprintHistory answers GET /sprints/{sprintId}/history by the generated mapping.
+func (c *RestController) ListSprintHistory(w http.ResponseWriter, r *http.Request, sprintId openapi.SprintId, params openapi.ListSprintHistoryParams) {
+	var answer openapi.ObjectHistoryPage
+	c.door(w, r, restDoors["listSprintHistory"], usecase.Input{"sprint_id": sprintId.String()}, params, nil, &answer)
+}
+
 // ListSprints answers GET /collections/{collectionId}/sprints by the generated mapping.
 func (c *RestController) ListSprints(w http.ResponseWriter, r *http.Request, collectionId openapi.SprintCollectionId, params openapi.ListSprintsParams) {
 	var answer openapi.SprintList
@@ -3873,6 +3909,12 @@ func (c *RestController) ListTemplates(w http.ResponseWriter, r *http.Request, p
 // ListTenants answers GET /admin/tenants by the generated mapping.
 func (c *RestController) ListTenants(w http.ResponseWriter, r *http.Request) {
 	c.door(w, r, restDoors["listTenants"], usecase.Input{}, nil, nil, answerRows(adminTenantResponse))
+}
+
+// ListTimeRecordHistory answers GET /time-records/{recordId}/history by the generated mapping.
+func (c *RestController) ListTimeRecordHistory(w http.ResponseWriter, r *http.Request, recordId openapi.TimeRecordId, params openapi.ListTimeRecordHistoryParams) {
+	var answer openapi.ObjectHistoryPage
+	c.door(w, r, restDoors["listTimeRecordHistory"], usecase.Input{"record_id": recordId.String()}, params, nil, &answer)
 }
 
 // ListTimeRecords answers GET /time-records by the generated mapping.

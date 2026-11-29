@@ -992,6 +992,46 @@
         }
       }
     },
+    "/releases/{releaseId}/history": {
+      "parameters": [
+        {
+          "$ref": "#/components/parameters/ReleaseId"
+        }
+      ],
+      "get": {
+        "tags": [
+          "planning"
+        ],
+        "operationId": "listReleaseHistory",
+        "x-hubtask-rest": "generated",
+        "x-hubtask-cli": "release history",
+        "summary": "A release's history",
+        "description": "The release's history, newest first: who planned, changed, published, trashed or restored it and moved entries in and out, and when. Read from the audit trail: the successful acts on it, without the request's context, and no more of a value than the entry itself holds. Needs READ at the release's hub, with the option Releases in use there.\n",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/Cursor"
+          },
+          {
+            "$ref": "#/components/parameters/PageSize"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The history",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ObjectHistoryPage"
+                }
+              }
+            }
+          },
+          "4XX": {
+            "$ref": "#/components/responses/Problem"
+          }
+        }
+      }
+    },
     "/releases/{releaseId}:restore": {
       "parameters": [
         {
@@ -1518,6 +1558,46 @@
         "responses": {
           "204": {
             "description": "Deleted"
+          },
+          "4XX": {
+            "$ref": "#/components/responses/Problem"
+          }
+        }
+      }
+    },
+    "/sprints/{sprintId}/history": {
+      "parameters": [
+        {
+          "$ref": "#/components/parameters/SprintId"
+        }
+      ],
+      "get": {
+        "tags": [
+          "planning"
+        ],
+        "operationId": "listSprintHistory",
+        "x-hubtask-rest": "generated",
+        "x-hubtask-cli": "sprint history",
+        "summary": "A sprint's history",
+        "description": "The sprint's history, newest first: who planned, changed, started, closed, trashed or restored it and moved entries in and out, and when. Read from the audit trail: the successful acts on it, without the request's context, and no more of a value than the entry itself holds. Needs READ at the sprint's collection, with the option Sprints in use there.\n",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/Cursor"
+          },
+          {
+            "$ref": "#/components/parameters/PageSize"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The history",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ObjectHistoryPage"
+                }
+              }
+            }
           },
           "4XX": {
             "$ref": "#/components/responses/Problem"
@@ -2213,6 +2293,46 @@
         "responses": {
           "204": {
             "description": "Deleted"
+          },
+          "4XX": {
+            "$ref": "#/components/responses/Problem"
+          }
+        }
+      }
+    },
+    "/goals/{goalId}/history": {
+      "parameters": [
+        {
+          "$ref": "#/components/parameters/GoalId"
+        }
+      ],
+      "get": {
+        "tags": [
+          "goals"
+        ],
+        "operationId": "listGoalHistory",
+        "x-hubtask-rest": "generated",
+        "x-hubtask-cli": "goal history",
+        "summary": "A goal's history",
+        "description": "The goal's history, newest first: who made, changed, trashed, restored, linked or checked it in, and when. Read from the audit trail: the successful acts on it, without the request's context, and no more of a value than the entry itself holds. Needs READ at the goal's place; a goal the caller may not read answers not found.\n",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/Cursor"
+          },
+          {
+            "$ref": "#/components/parameters/PageSize"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The history",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ObjectHistoryPage"
+                }
+              }
+            }
           },
           "4XX": {
             "$ref": "#/components/responses/Problem"
@@ -3094,6 +3214,46 @@
         "responses": {
           "204": {
             "description": "Deleted"
+          },
+          "4XX": {
+            "$ref": "#/components/responses/Problem"
+          }
+        }
+      }
+    },
+    "/dashboards/{dashboardId}/history": {
+      "parameters": [
+        {
+          "$ref": "#/components/parameters/DashboardId"
+        }
+      ],
+      "get": {
+        "tags": [
+          "goals"
+        ],
+        "operationId": "listDashboardHistory",
+        "x-hubtask-rest": "generated",
+        "x-hubtask-cli": "dashboard history",
+        "summary": "A dashboard's history",
+        "description": "The dashboard's history, newest first: who made, changed, trashed or restored it and set its digests, and when. Read from the audit trail: the successful acts on it, without the request's context, and no more of a value than the entry itself holds. Readable by whoever sees the dashboard; one the caller does not see answers not found.\n",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/Cursor"
+          },
+          {
+            "$ref": "#/components/parameters/PageSize"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The history",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ObjectHistoryPage"
+                }
+              }
+            }
           },
           "4XX": {
             "$ref": "#/components/responses/Problem"
@@ -4610,6 +4770,46 @@
         "responses": {
           "204": {
             "description": "Removed"
+          },
+          "4XX": {
+            "$ref": "#/components/responses/Problem"
+          }
+        }
+      }
+    },
+    "/time-records/{recordId}/history": {
+      "parameters": [
+        {
+          "$ref": "#/components/parameters/TimeRecordId"
+        }
+      ],
+      "get": {
+        "tags": [
+          "time"
+        ],
+        "operationId": "listTimeRecordHistory",
+        "x-hubtask-rest": "generated",
+        "x-hubtask-cli": "time history",
+        "summary": "A time record's history",
+        "description": "The record's history, newest first: who logged, changed, corrected, trashed or restored it, and when. Read from the audit trail: the successful acts on it, without the request's context, and no more of a value than the entry itself holds. Readable by the record's person and by whoever approves time at its place, as the records are listed; to anybody else it is not found.\n",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/Cursor"
+          },
+          {
+            "$ref": "#/components/parameters/PageSize"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The history",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ObjectHistoryPage"
+                }
+              }
+            }
           },
           "4XX": {
             "$ref": "#/components/responses/Problem"
@@ -36703,6 +36903,46 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/Post"
+                }
+              }
+            }
+          },
+          "4XX": {
+            "$ref": "#/components/responses/Problem"
+          }
+        }
+      }
+    },
+    "/posts/{pageId}/history": {
+      "parameters": [
+        {
+          "$ref": "#/components/parameters/PageId"
+        }
+      ],
+      "get": {
+        "tags": [
+          "pages"
+        ],
+        "operationId": "listPostHistory",
+        "x-hubtask-rest": "generated",
+        "x-hubtask-cli": "post history",
+        "summary": "A post's settings history",
+        "description": "The post's own settings over time, newest first: who made, scheduled, featured, narrowed or published it, and when - not who saw or confirmed it. Read from the audit trail: the successful acts on it, without the request's context, and no more of a value than the entry itself holds. Its words keep their history in the page's versions. Readable by anybody the post is for; to anybody else it is not found.\n",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/Cursor"
+          },
+          {
+            "$ref": "#/components/parameters/PageSize"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The history",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ObjectHistoryPage"
                 }
               }
             }
@@ -78970,6 +79210,96 @@
             "items": {
               "type": "string",
               "format": "uuid"
+            }
+          }
+        }
+      },
+      "ObjectHistoryPage": {
+        "type": "object",
+        "required": [
+          "data",
+          "page"
+        ],
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ObjectHistoryStep"
+            }
+          },
+          "page": {
+            "$ref": "#/components/schemas/PageInfo"
+          }
+        }
+      },
+      "ObjectHistoryStep": {
+        "type": "object",
+        "description": "One act on an object that keeps no history of its own, as its audit entry recorded it: the action, who acted and when, and the fields it changed, masked as the entry holds them. The request's context, the outcome and the hash stay with the trail.\n",
+        "required": [
+          "id",
+          "action",
+          "actor",
+          "occurred_at",
+          "changes"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "action": {
+            "type": "string",
+            "description": "The audit action, which the client renders.",
+            "example": "goal.updated"
+          },
+          "actor": {
+            "type": "object",
+            "required": [
+              "type",
+              "id"
+            ],
+            "properties": {
+              "type": {
+                "type": "string",
+                "enum": [
+                  "USER",
+                  "SERVICE_ACCOUNT",
+                  "AUTOMATION",
+                  "AI_AGENT",
+                  "SYSTEM"
+                ]
+              },
+              "id": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "format": "uuid"
+              }
+            }
+          },
+          "occurred_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "changes": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "field"
+              ],
+              "description": "One changed field: `from` and `to` where the entry keeps the values, `changed` alone where it keeps only that the field changed.\n",
+              "properties": {
+                "field": {
+                  "type": "string"
+                },
+                "from": {},
+                "to": {},
+                "changed": {
+                  "type": "boolean"
+                }
+              }
             }
           }
         }

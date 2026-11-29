@@ -177,6 +177,10 @@ class Client:
         """Put a planned release in the trash"""
         return self._call("DELETE", "/releases/{releaseId}", {"releaseId": release_id}, None, {}, None, "none", None, "void")
 
+    def list_release_history(self, release_id: str, *, query: dict[str, Any] | None = None) -> "ObjectHistoryPage":
+        """A release's history"""
+        return self._call("GET", "/releases/{releaseId}/history", {"releaseId": release_id}, query, {}, None, "none", None, "json")
+
     def restore_release(self, release_id: str) -> "Release":
         """Bring a release back from the trash"""
         return self._call("POST", "/releases/{releaseId}:restore", {"releaseId": release_id}, None, {}, None, "none", None, "json")
@@ -224,6 +228,10 @@ class Client:
     def delete_sprint(self, sprint_id: str) -> None:
         """Put a planned sprint in the trash"""
         return self._call("DELETE", "/sprints/{sprintId}", {"sprintId": sprint_id}, None, {}, None, "none", None, "void")
+
+    def list_sprint_history(self, sprint_id: str, *, query: dict[str, Any] | None = None) -> "ObjectHistoryPage":
+        """A sprint's history"""
+        return self._call("GET", "/sprints/{sprintId}/history", {"sprintId": sprint_id}, query, {}, None, "none", None, "json")
 
     def restore_sprint(self, sprint_id: str) -> "Sprint":
         """Bring a sprint back from the trash"""
@@ -288,6 +296,10 @@ class Client:
     def delete_goal(self, goal_id: str, *, if_match: str | None = None) -> None:
         """Put a goal in the trash"""
         return self._call("DELETE", "/goals/{goalId}", {"goalId": goal_id}, None, {"If-Match": if_match}, None, "none", None, "void")
+
+    def list_goal_history(self, goal_id: str, *, query: dict[str, Any] | None = None) -> "ObjectHistoryPage":
+        """A goal's history"""
+        return self._call("GET", "/goals/{goalId}/history", {"goalId": goal_id}, query, {}, None, "none", None, "json")
 
     def restore_goal(self, goal_id: str) -> "Goal":
         """Bring a goal back from the trash"""
@@ -384,6 +396,10 @@ class Client:
     def delete_dashboard(self, dashboard_id: str, *, if_match: str | None = None) -> None:
         """Put a dashboard in the trash"""
         return self._call("DELETE", "/dashboards/{dashboardId}", {"dashboardId": dashboard_id}, None, {"If-Match": if_match}, None, "none", None, "void")
+
+    def list_dashboard_history(self, dashboard_id: str, *, query: dict[str, Any] | None = None) -> "ObjectHistoryPage":
+        """A dashboard's history"""
+        return self._call("GET", "/dashboards/{dashboardId}/history", {"dashboardId": dashboard_id}, query, {}, None, "none", None, "json")
 
     def restore_dashboard(self, dashboard_id: str) -> "Dashboard":
         """Bring a dashboard back from the trash"""
@@ -536,6 +552,10 @@ class Client:
     def delete_time_record(self, record_id: str, *, if_match: str | None = None) -> None:
         """Put a record of one's own in the trash"""
         return self._call("DELETE", "/time-records/{recordId}", {"recordId": record_id}, None, {"If-Match": if_match}, None, "none", None, "void")
+
+    def list_time_record_history(self, record_id: str, *, query: dict[str, Any] | None = None) -> "ObjectHistoryPage":
+        """A time record's history"""
+        return self._call("GET", "/time-records/{recordId}/history", {"recordId": record_id}, query, {}, None, "none", None, "json")
 
     def restore_time_record(self, record_id: str) -> "TimeRecord":
         """Bring a record of one's own back from the trash"""
@@ -3576,6 +3596,10 @@ class Client:
     def set_post_settings(self, page_id: str, body: "PostSettings") -> "Post":
         """Schedule, feature or narrow a post"""
         return self._call("PUT", "/posts/{pageId}", {"pageId": page_id}, None, {}, body, "json", "application/json", "json")
+
+    def list_post_history(self, page_id: str, *, query: dict[str, Any] | None = None) -> "ObjectHistoryPage":
+        """A post's settings history"""
+        return self._call("GET", "/posts/{pageId}/history", {"pageId": page_id}, query, {}, None, "none", None, "json")
 
     def publish_post(self, page_id: str) -> "Post":
         """Publish a post now"""

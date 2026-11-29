@@ -1426,6 +1426,15 @@ var generatedCommands = []door{
 			{Name: "dashboardId", Kind: "uuid", Help: "A dashboard", Required: true},
 		},
 		HasBody: false, BodyRequired: false, IfMatch: false, StepUp: false, List: false, Columns: []string{"id", "name", "version"}},
+	{Group: "dashboard", Verb: "history", OperationID: "listDashboardHistory", Method: "GET", Path: "/dashboards/{dashboardId}/history", Summary: "A dashboard's history",
+		PathParams: []doorParam{
+			{Name: "dashboardId", Kind: "uuid", Help: "A dashboard", Required: true},
+		},
+		Query: []doorParam{
+			{Name: "cursor", Kind: "string", Help: "", Required: false},
+			{Name: "size", Kind: "integer", Help: "", Required: false},
+		},
+		HasBody: false, BodyRequired: false, IfMatch: false, StepUp: false, List: true, Columns: []string{"id"}},
 	{Group: "dashboard", Verb: "ls", OperationID: "listDashboards", Method: "GET", Path: "/dashboards", Summary: "The dashboards the caller sees",
 		Query: []doorParam{
 			{Name: "hub_id", Kind: "uuid", Help: "Only this hub's dashboards", Required: false},
@@ -1561,6 +1570,15 @@ var generatedCommands = []door{
 			{Name: "goalId", Kind: "uuid", Help: "A goal", Required: true},
 		},
 		HasBody: false, BodyRequired: false, IfMatch: false, StepUp: false, List: false, Columns: []string{"id", "title", "status", "version"}},
+	{Group: "goal", Verb: "history", OperationID: "listGoalHistory", Method: "GET", Path: "/goals/{goalId}/history", Summary: "A goal's history",
+		PathParams: []doorParam{
+			{Name: "goalId", Kind: "uuid", Help: "A goal", Required: true},
+		},
+		Query: []doorParam{
+			{Name: "cursor", Kind: "string", Help: "", Required: false},
+			{Name: "size", Kind: "integer", Help: "", Required: false},
+		},
+		HasBody: false, BodyRequired: false, IfMatch: false, StepUp: false, List: true, Columns: []string{"id"}},
 	{Group: "goal", Verb: "link", OperationID: "linkGoalEntries", Method: "POST", Path: "/goals/{goalId}/entries", Summary: "Link entries to a goal",
 		PathParams: []doorParam{
 			{Name: "goalId", Kind: "uuid", Help: "A goal", Required: true},
@@ -2698,6 +2716,15 @@ var generatedCommands = []door{
 			{Name: "pageId", Kind: "uuid", Help: "", Required: true},
 		},
 		HasBody: false, BodyRequired: false, IfMatch: false, StepUp: false, List: false, Columns: []string{"title", "state"}},
+	{Group: "post", Verb: "history", OperationID: "listPostHistory", Method: "GET", Path: "/posts/{pageId}/history", Summary: "A post's settings history",
+		PathParams: []doorParam{
+			{Name: "pageId", Kind: "uuid", Help: "", Required: true},
+		},
+		Query: []doorParam{
+			{Name: "cursor", Kind: "string", Help: "", Required: false},
+			{Name: "size", Kind: "integer", Help: "", Required: false},
+		},
+		HasBody: false, BodyRequired: false, IfMatch: false, StepUp: false, List: true, Columns: []string{"id"}},
 	{Group: "post", Verb: "list", OperationID: "listHubPosts", Method: "GET", Path: "/hubs/{hubId}/posts", Summary: "A hub's posts",
 		PathParams: []doorParam{
 			{Name: "hubId", Kind: "uuid", Help: "", Required: true},
@@ -2820,6 +2847,15 @@ var generatedCommands = []door{
 			{Name: "releaseId", Kind: "uuid", Help: "", Required: true},
 		},
 		HasBody: false, BodyRequired: false, IfMatch: false, StepUp: false, List: false, Columns: []string{}},
+	{Group: "release", Verb: "history", OperationID: "listReleaseHistory", Method: "GET", Path: "/releases/{releaseId}/history", Summary: "A release's history",
+		PathParams: []doorParam{
+			{Name: "releaseId", Kind: "uuid", Help: "", Required: true},
+		},
+		Query: []doorParam{
+			{Name: "cursor", Kind: "string", Help: "", Required: false},
+			{Name: "size", Kind: "integer", Help: "", Required: false},
+		},
+		HasBody: false, BodyRequired: false, IfMatch: false, StepUp: false, List: true, Columns: []string{"id"}},
 	{Group: "release", Verb: "ls", OperationID: "listReleases", Method: "GET", Path: "/hubs/{hubId}/releases", Summary: "A hub's releases",
 		PathParams: []doorParam{
 			{Name: "hubId", Kind: "uuid", Help: "", Required: true},
@@ -3176,6 +3212,15 @@ var generatedCommands = []door{
 			{Name: "zone", Kind: "string", Help: "An IANA time zone, when no calendar names one; UTC without", Required: false},
 		},
 		HasBody: false, BodyRequired: false, IfMatch: false, StepUp: false, List: false, Columns: []string{}},
+	{Group: "sprint", Verb: "history", OperationID: "listSprintHistory", Method: "GET", Path: "/sprints/{sprintId}/history", Summary: "A sprint's history",
+		PathParams: []doorParam{
+			{Name: "sprintId", Kind: "uuid", Help: "", Required: true},
+		},
+		Query: []doorParam{
+			{Name: "cursor", Kind: "string", Help: "", Required: false},
+			{Name: "size", Kind: "integer", Help: "", Required: false},
+		},
+		HasBody: false, BodyRequired: false, IfMatch: false, StepUp: false, List: true, Columns: []string{"id"}},
 	{Group: "sprint", Verb: "ls", OperationID: "listSprints", Method: "GET", Path: "/collections/{collectionId}/sprints", Summary: "A collection's sprints",
 		PathParams: []doorParam{
 			{Name: "collectionId", Kind: "uuid", Help: "The collection - a team's board - the sprints belong to", Required: true},
@@ -3281,6 +3326,15 @@ var generatedCommands = []door{
 			{Name: "to", Kind: "string", Help: "", Required: true},
 		},
 		HasBody: true, BodyRequired: true, IfMatch: false, StepUp: false, List: false, Columns: []string{"truncated"}},
+	{Group: "time", Verb: "history", OperationID: "listTimeRecordHistory", Method: "GET", Path: "/time-records/{recordId}/history", Summary: "A time record's history",
+		PathParams: []doorParam{
+			{Name: "recordId", Kind: "uuid", Help: "A time record", Required: true},
+		},
+		Query: []doorParam{
+			{Name: "cursor", Kind: "string", Help: "", Required: false},
+			{Name: "size", Kind: "integer", Help: "", Required: false},
+		},
+		HasBody: false, BodyRequired: false, IfMatch: false, StepUp: false, List: true, Columns: []string{"id"}},
 	{Group: "time", Verb: "log", OperationID: "logTime", Method: "POST", Path: "/time-records", Summary: "Record time spent",
 		Body: []doorParam{
 			{Name: "billable", Kind: "boolean", Help: "The kind of work's flag without", Required: false},

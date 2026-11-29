@@ -3581,3 +3581,27 @@ func (pending) RemindPost(w http.ResponseWriter, r *http.Request, _ openapi.Page
 func (pending) MarkPostSeen(w http.ResponseWriter, r *http.Request, _ openapi.PageId) {
 	notAvailable(w, r)
 }
+
+func (pending) ListGoalHistory(w http.ResponseWriter, r *http.Request, _ openapi.GoalId, _ openapi.ListGoalHistoryParams) {
+	notAvailable(w, r)
+}
+
+func (pending) ListDashboardHistory(w http.ResponseWriter, r *http.Request, _ openapi.DashboardId, _ openapi.ListDashboardHistoryParams) {
+	notAvailable(w, r)
+}
+
+func (pending) ListSprintHistory(w http.ResponseWriter, r *http.Request, _ openapi.SprintId, _ openapi.ListSprintHistoryParams) {
+	notAvailable(w, r)
+}
+
+func (pending) ListReleaseHistory(w http.ResponseWriter, r *http.Request, _ openapi.ReleaseId, _ openapi.ListReleaseHistoryParams) {
+	notAvailable(w, r)
+}
+
+func (pending) ListTimeRecordHistory(w http.ResponseWriter, r *http.Request, _ openapi.TimeRecordId, _ openapi.ListTimeRecordHistoryParams) {
+	notAvailable(w, r)
+}
+
+func (pending) ListPostHistory(w http.ResponseWriter, r *http.Request, _ openapi.PageId, _ openapi.ListPostHistoryParams) {
+	notAvailable(w, r)
+}
