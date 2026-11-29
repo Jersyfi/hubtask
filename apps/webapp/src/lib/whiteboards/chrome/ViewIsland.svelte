@@ -21,6 +21,8 @@
   const MAP_STEP = 0.1;
   /** A tablet: the dock takes the foot's middle and the corner stands above it. */
   const isTablet = $derived(!viewport.isCompact && viewport.isBelowExpanded);
+  /** On a phone the selection's bar takes the band above the dock while it stands; the corner gives way. */
+  const givesWay = $derived(viewport.isCompact && store.isBarAsked && store.selected.length > 0);
   const view = $derived(store.view);
 
   const map = $derived(store.isMapShown && store.elements.length > 0 ? minimap(store.elements, view, MAP) : undefined);
@@ -48,7 +50,7 @@
   const map_ = command('view.map');
 </script>
 
-<div class="corner" class:raised={isTablet}>
+<div class="corner" class:raised={isTablet} hidden={givesWay}>
   {#if map}
     <button type="button" class="minimap" aria-label={t('app.whiteboards.minimap')} aria-describedby="board-minimap-hint" aria-keyshortcuts="ArrowLeft ArrowUp ArrowRight ArrowDown" onclick={mapClick} onkeydown={mapKeys} data-board-map>
       <svg viewBox={`0 0 ${MAP.width} ${MAP.height}`} aria-hidden="true">
@@ -97,6 +99,7 @@
     justify-items: end;
     gap: var(--sp-100);
   }
+  .corner[hidden] { display: none; }
   /* The island stands in the corner's grid, under the map, not at the canvas's own corner. */
   .corner :global(.canvas-island.zoombar) { position: static; }
   /* On a tablet the dock takes the foot's middle and the corner stands above it. */

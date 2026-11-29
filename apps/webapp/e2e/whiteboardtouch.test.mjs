@@ -5,7 +5,8 @@
 // events: UC-CNV-01 check 22 (two fingers move and zoom the board, one finger on the empty board
 // moves it, a cancelled touch leaves no gesture open) and the long press of UC-CNV-04 check 9 (on
 // an object it opens the object's menu; on the empty board it starts the selection box). A tablet
-// at 820 px, and a phone at 390 px: its dock (specification-client.md §11.5, §11.6). Chromium.
+// at 820 px, and a phone at 390 and 360 px: its dock, and the selection's bar at the foot
+// (specification-client.md §11.2, §11.5, §11.6). Chromium.
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -151,3 +152,60 @@ test('chromium 390 px: a phone\'s dock holds select, note, text, comment and ＋
   assert.deepEqual([...writer.failures, ...reader.failures], []);
 });
 
+/** The foot bar's items as `data-bar` names them, those folded under ⋯ apart, and its box. */
+const footOf = (page) => page.locator('[data-board-bar]').evaluate((bar) => {
+  const all = [...bar.querySelectorAll('[data-bar]')];
+  const r = bar.getBoundingClientRect();
+  const targets = [...bar.querySelectorAll('button')].filter((b) => !b.closest('[hidden]')).map((b) => b.getBoundingClientRect());
+  return {
+    shown: all.filter((e) => !e.closest('[hidden]')).map((e) => e.dataset.bar), folded: all.filter((e) => e.closest('[hidden]')).map((e) => e.dataset.bar),
+    box: { x: r.x, y: r.y, right: r.right, bottom: r.bottom }, least: Math.min(...targets.map((b) => Math.min(b.width, b.height))),
+    // A glyph alone makes a square target; words would widen it.
+    wide: [...bar.querySelectorAll('button')].filter((b) => !b.closest('[hidden]')).filter((b) => Math.abs(b.getBoundingClientRect().width - b.getBoundingClientRect().height) > 1).map((b) => b.getAttribute('aria-label') ?? b.textContent.trim()),
+  };
+});
+
+test('chromium 390 px: Properties shows the chosen note\'s bar at the foot above the dock, glyphs on thumb targets (§11.2, scene select)', async (t) => {
+  const browser = await sharedChromium(t);
+  const { page, context, failures, canvas } = await open(browser, { width: 390, height: 844 });
+  t.after(() => context.close());
+  const [nx, ny] = await screenOf(canvas, 80, 70);
+  await page.touchscreen.tap(nx, ny);
+  await canvas.locator('g.chosen').waitFor({ timeout: 5_000 });
+  assert.equal(await page.locator('[data-board-bar]').count(), 0, 'the bar stands before Properties asks for it');
+  await page.getByRole('button', { name: 'Properties' }).tap();
+  await page.locator('[data-board-bar]').waitFor({ timeout: 5_000 });
+  const foot = await footOf(page);
+  assert.deepEqual(foot.shown, ['colour', 'text.size', 'comment', 'lock', 'task.make', 'more'], 'the foot bar\'s row');
+  assert.deepEqual(foot.wide, [], `the foot bar draws words: ${foot.wide.join(', ')}`);
+  // The view's corner gives the band above the dock to the bar while it stands.
+  assert.equal(await page.getByRole('group', { name: 'The view' }).isVisible(), false, 'the view\'s corner stands beside the foot bar');
+  assert.ok(foot.least >= 44, `a target of the foot bar is ${foot.least} px, under 44`);
+  const dock = await page.getByRole('toolbar', { name: 'Drawing tools' }).boundingBox();
+  assert.ok(foot.box.bottom <= dock.y, `the foot bar stands on the dock: its foot ${foot.box.bottom}, its top ${foot.box.y}, the dock's top ${dock.y}`);
+  assert.ok(foot.box.x >= 0 && foot.box.right <= 390, 'the foot bar leaves the window');
+  assert.deepEqual(failures, []);
+});
+
+test('chromium 360 px: what does not fit the phone\'s foot folds under ⋯, in order, and ⋯ offers it first (§11.2)', async (t) => {
+  const browser = await sharedChromium(t);
+  const { page, context, failures, canvas } = await open(browser, { width: 360, height: 780 });
+  t.after(() => context.close());
+  await canvas.focus();
+  await page.keyboard.press('ControlOrMeta+a');
+  await page.getByRole('button', { name: 'Properties' }).tap();
+  await page.locator('[data-board-bar]').waitFor({ timeout: 5_000 });
+  await page.waitForFunction(() => document.querySelector('[data-board-bar] [hidden]'), null, { timeout: 5_000 });
+  const foot = await footOf(page);
+  const row = ['several.count', 'colour', 'arrange.align', 'group', 'task.make', 'comment', 'lock'];
+  assert.ok(foot.folded.length > 0, 'nothing folded at 360 px');
+  assert.deepEqual([...foot.shown.filter((id) => id !== 'more'), ...foot.folded], row, 'the row and what folded are not the bar\'s order');
+  assert.equal(foot.shown.at(-1), 'more');
+  assert.ok(foot.box.x >= 0 && foot.box.right <= 360, `the foot bar leaves the window: ${foot.box.x}–${foot.box.right}`);
+  await page.locator('[data-board-bar]').getByRole('button', { name: 'More' }).tap();
+  const more = page.getByRole('menu', { name: 'More' });
+  await more.waitFor({ timeout: 5_000 });
+  const first = (await more.getByRole('menuitem').allTextContents()).map((each) => each.trim()).slice(0, foot.folded.length);
+  assert.equal(first.length, foot.folded.length, 'the menu does not begin with what folded');
+  assert.deepEqual(failures, []);
+});

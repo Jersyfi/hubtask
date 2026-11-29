@@ -5,9 +5,10 @@
   // `bars.ts` gives the choice, in its order, as far as it applies. It is a `FloatingToolbar` in
   // the room between the top islands and the dock, anchored to the selection's box with a chosen
   // frame's name included, so it never covers an island, the dock or that name (L-7); what does
-  // not fit folds under ⋯. On a phone it stands at the foot above the dock, once asked for.
+  // not fit folds under ⋯. On a phone it stands at the foot above the dock, once *Properties*
+  // asks for it.
   import { untrack } from 'svelte';
-  import { Button, FloatingBar, FloatingToolbar, IconButton, Menu, Popover, SwatchGroup, Toolbar, type MenuItem } from '@hubtask/design-system/components';
+  import { Button, FloatingToolbar, IconButton, Menu, Popover, SwatchGroup, type MenuItem } from '@hubtask/design-system/components';
   import { DEFAULT_SIZE, ROUTES, SHAPES, bounds, connectorPoints, isKnownKind, type Element, type Shape } from '@hubtask/whiteboard';
 
   import { entryTypes } from '../../data/entrytypes.svelte.ts';
@@ -36,6 +37,13 @@
   let isMakingEntry = $state(false);
   let isColouring = $state(false);
   let room = $state<HTMLElement | null>(null);
+  let foot = $state<HTMLElement | null>(null);
+  /** On a phone the bar's box is the foot's own lower edge: the bar stands on it, inside the foot. */
+  const footBox = $derived.by(() => {
+    void store.view.width; void store.view.height;
+    const r = foot?.getBoundingClientRect();
+    return r ? { left: r.left, top: r.bottom, width: r.width, height: 0 } : undefined;
+  });
   $effect(() => { if (store.selected.length === 0) untrack(() => { store.isBarAsked = false; isMakingEntry = false; }); });
 
   /** The entry types a collection offers at the task level, where the workflows module is on (UC-FLW-01). */
@@ -88,6 +96,7 @@
     return ratio < 0.875 ? 'S' : ratio > 1.25 ? 'L' : 'M';
   });
   const colourNow = $derived(chosenAll.find((e) => e.color_token)?.color_token ?? 'amber');
+  const taskWords = $derived(notesToTurn.length > 1 || chosen?.kind === 'FRAME' ? t('app.whiteboards.make_entries', { count: String(notesToTurn.length) }) : t('app.whiteboards.make_entry'));
   const label = $derived(store.selected.length > 1
     ? t('app.whiteboards.several', { count: String(store.selected.length) })
     : t(`app.whiteboards.kind_${chosen && isKnownKind(chosen.kind) ? chosen.kind.toLowerCase() : 'unknown'}`));
@@ -125,14 +134,14 @@
   }
 </script>
 
-{#snippet item(id: string)}
+{#snippet item(id: string, isFoot = false)}
   <span data-toolbar-item={id} data-bar={id}>
     {#if id === 'several.count'}
       <span class="bar-words">{t('app.whiteboards.several', { count: String(store.selected.length) })}</span>
     {:else if id === 'colour' || id === 'shape.fill'}
       <Popover label={t('app.whiteboards.colour')} bind:isOpen={isColouring} placement={{ side: 'block-start', align: 'start' }}>
         {#snippet trigger(props)}
-          <button type="button" class="swatch" class:square={id === 'shape.fill'} data-token={colourNow} aria-label={`${t('app.whiteboards.colour')}: ${t(`app.colour.${colourNow}`)}`} {...props}><i></i></button>
+          <button type="button" class="swatch" class:square={id === 'shape.fill'} class:foot={isFoot} data-token={colourNow} aria-label={`${t('app.whiteboards.colour')}: ${t(`app.colour.${colourNow}`)}`} {...props}><i></i></button>
         {/snippet}
         <SwatchGroup label={t('app.whiteboards.colour')} value={chosen?.color_token ?? undefined}
           options={BOARD_COLOURS.map((each) => ({ value: each, label: t(`app.colour.${each}`), token: each }))}
@@ -140,49 +149,56 @@
       </Popover>
     {:else if id === 'text.size'}
       <Menu label={t('app.whiteboards.size')} items={(['S', 'M', 'L'] as const).map((each) => ({ id: each, label: t(`app.whiteboards.size_${each.toLowerCase()}`) }))} onselect={(next: string) => store.sizeTo(next as Size)} placement={{ side: 'block-start', align: 'center' }}>
-        {#snippet trigger(props)}<Button size="sm" tone="subtle" icon="type" {...props}>{sizeNow}</Button>{/snippet}
+        {#snippet trigger(props)}{#if isFoot}<IconButton icon="type" label={`${t('app.whiteboards.size')}: ${sizeNow}`} {...props} />{:else}<Button size="sm" tone="subtle" icon="type" {...props}>{sizeNow}</Button>{/if}{/snippet}
       </Menu>
     {:else if id === 'shape.outline' && chosen}
       <Menu label={t('app.whiteboards.shape')} items={SHAPES.map((each) => ({ id: each, label: t(`app.whiteboards.shape_${each.toLowerCase()}`) }))} onselect={(next: string) => store.model.update(chosen.id, { shape: next as Shape })} placement={{ side: 'block-start', align: 'start' }}>
-        {#snippet trigger(props)}<IconButton size="sm" icon="shapes" label={t('app.whiteboards.shape')} {...props} />{/snippet}
+        {#snippet trigger(props)}<IconButton size={isFoot ? 'md' : 'sm'} icon="shapes" label={t('app.whiteboards.shape')} {...props} />{/snippet}
       </Menu>
     {:else if id === 'connector.route' && chosen}
       <Menu label={t('app.whiteboards.route')} items={ROUTES.map((each) => ({ id: each, label: t(`app.whiteboards.route_${each.toLowerCase()}`) }))} onselect={(next: string) => store.model.update(chosen.id, { route: next as Element['route'] })} placement={{ side: 'block-start', align: 'start' }}>
-        {#snippet trigger(props)}<Button size="sm" tone="subtle" icon="move-up-right" {...props}>{t(`app.whiteboards.route_${(chosen.route ?? 'STRAIGHT').toLowerCase()}`)}</Button>{/snippet}
+        {#snippet trigger(props)}{#if isFoot}<IconButton icon="move-up-right" label={`${t('app.whiteboards.route')}: ${t(`app.whiteboards.route_${(chosen.route ?? 'STRAIGHT').toLowerCase()}`)}`} {...props} />{:else}<Button size="sm" tone="subtle" icon="move-up-right" {...props}>{t(`app.whiteboards.route_${(chosen.route ?? 'STRAIGHT').toLowerCase()}`)}</Button>{/if}{/snippet}
       </Menu>
+    {:else if id === 'task.make' && isFoot}
+      <IconButton icon="square-check" label={taskWords} onclick={() => (isMakingEntry = true)} />
     {:else if id === 'task.make'}
-      <Button size="sm" tone="secondary" icon="square-check" onclick={() => (isMakingEntry = true)}>{notesToTurn.length > 1 || chosen?.kind === 'FRAME' ? t('app.whiteboards.make_entries', { count: String(notesToTurn.length) }) : t('app.whiteboards.make_entry')}</Button>
+      <Button size="sm" tone="secondary" icon="square-check" onclick={() => (isMakingEntry = true)}>{taskWords}</Button>
+    {:else if (id === 'file.open' || id === 'card.open') && isFoot}
+      <IconButton icon="arrow-right" label={t(id === 'file.open' ? 'app.whiteboards.file_open_button' : 'app.whiteboards.card_open_entry')} onclick={() => run(id)} />
     {:else if id === 'file.open' || id === 'card.open'}
       <Button size="sm" tone="subtle" icon="arrow-right" onclick={() => run(id)}>{t(id === 'file.open' ? 'app.whiteboards.file_open_button' : 'app.whiteboards.card_open_entry')}</Button>
+    {:else if id === 'link.address' && isFoot}
+      <IconButton icon="link" label={t('app.whiteboards.link_address')} onclick={() => run(id)} />
     {:else if id === 'link.address'}
       <Button size="sm" tone="subtle" icon="link" onclick={() => run(id)}>{t('app.whiteboards.link_address')}</Button>
     {:else if id === 'arrange.align'}
-      <IconButton size="sm" icon="align-start-vertical" label={t('app.whiteboards.align_top')} onclick={() => run(id)} />
+      <IconButton size={isFoot ? 'md' : 'sm'} icon="align-start-vertical" label={t('app.whiteboards.align_top')} onclick={() => run(id)} />
     {:else if id === 'group'}
-      <IconButton size="sm" icon="group" label={t(chosenAll.some((e) => !!e.group) ? 'app.whiteboards.ungroup' : 'app.whiteboards.group')} onclick={() => run(id)} />
+      <IconButton size={isFoot ? 'md' : 'sm'} icon="group" label={t(chosenAll.some((e) => !!e.group) ? 'app.whiteboards.ungroup' : 'app.whiteboards.group')} onclick={() => run(id)} />
     {:else if id === 'comment'}
-      <IconButton size="sm" icon="message-circle" label={t('app.whiteboards.comment_here')} onclick={() => run(id)} />
+      <IconButton size={isFoot ? 'md' : 'sm'} icon="message-circle" label={t('app.whiteboards.comment_here')} onclick={() => run(id)} />
     {:else if id === 'lock'}
-      <IconButton size="sm" icon="lock" tone="subtle" aria-pressed={allLocked} label={t(allLocked ? 'app.whiteboards.unlock' : 'app.whiteboards.lock')} onclick={() => run(id)} />
+      <IconButton size={isFoot ? 'md' : 'sm'} icon="lock" tone="subtle" aria-pressed={allLocked} label={t(allLocked ? 'app.whiteboards.unlock' : 'app.whiteboards.lock')} onclick={() => run(id)} />
     {/if}
   </span>
 {/snippet}
 
-{#snippet row_(folded: readonly string[])}
+{#snippet row_(folded: readonly string[], isFoot = false)}
   <Menu label={t('app.whiteboards.more')} items={moreOf(folded)} onselect={chose} placement={{ side: 'block-start', align: 'end' }}>
-    {#snippet trigger(props)}<IconButton size="sm" icon="ellipsis" label={t('app.whiteboards.more')} data-bar="more" {...props} />{/snippet}
+    {#snippet trigger(props)}<IconButton size={isFoot ? 'md' : 'sm'} icon="ellipsis" label={t('app.whiteboards.more')} data-bar="more" {...props} />{/snippet}
   </Menu>
 {/snippet}
 
 {#if showsBar && kind}
   {#if viewport.isCompact}
-    <!-- On a phone the bar stands at the foot above the dock, its targets a thumb's (§11.2). -->
-    <FloatingBar class="selbar-foot" data-board-bar>
-      <Toolbar {label}>
-        {#each items as id, i (`${id}${i}`)}{#if id === '|'}<span class="seam" aria-hidden="true"></span>{:else}{@render item(id)}{/if}{/each}
-        {@render row_([])}
-      </Toolbar>
-    </FloatingBar>
+    <!-- On a phone the bar stands at the foot above the dock, its targets a thumb's and its acts
+         glyphs alone, named; what does not fit the width folds under ⋯ (§11.2, scene select). -->
+    <div class="foot" bind:this={foot} data-board-room>
+      <FloatingToolbar {label} room={foot} box={footBox} isHidden={isGesturing} data-board-bar>
+        {#each items as id (id)}{#if id !== '|'}{@render item(id, true)}{/if}{/each}
+        {#snippet overflow(folded)}{@render row_(folded, true)}{/snippet}
+      </FloatingToolbar>
+    </div>
   {:else}
     <div class="room" bind:this={room} data-board-room>
       <FloatingToolbar {label} {room} {box} isHidden={isGesturing} data-board-bar>
@@ -221,13 +237,14 @@
   .swatch[data-token='red'] { --swatch: var(--label-red-bg); }
   .swatch[data-token='magenta'] { --swatch: var(--label-magenta-bg); }
   .swatch[data-token='violet'] { --swatch: var(--label-violet-bg); }
-  :global(.floating-bar.selbar-foot) {
+  /* The phone's foot above the dock: as tall as the bar and its air, as wide as the board. */
+  .foot {
     position: absolute;
-    inset-block-end: calc(var(--sp-100) + var(--layout-target) + var(--sp-200));
     inset-inline: 0;
-    margin-inline: auto;
-    inline-size: fit-content;
-    max-inline-size: calc(100% - 2 * var(--sp-100));
-    z-index: var(--z-raised);
+    inset-block-end: calc(var(--sp-100) + var(--layout-target) + var(--sp-200) + var(--sp-050));
+    block-size: calc(var(--layout-target) + 2 * var(--sp-100) + 2 * var(--sp-050));
+    pointer-events: none;
   }
+  .foot :global([data-floating-toolbar]) { pointer-events: auto; z-index: var(--z-raised); }
+  .swatch.foot { inline-size: var(--layout-target); block-size: var(--layout-target); }
 </style>
