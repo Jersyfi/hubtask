@@ -34,12 +34,12 @@
   }
 </script>
 
+{#snippet insert()}
+  <Button size="sm" tone="subtle" icon="plus">Insert</Button>
+{/snippet}
+
 <div class="room">
-  <Dock label="Tools" {groups} {onpick}>
-    {#snippet end()}
-      {#if mode !== 'reader'}<Button size="sm" tone="subtle" icon="plus">Insert</Button>{/if}
-    {/snippet}
-  </Dock>
+  <Dock label="Tools" {groups} {onpick} end={mode === 'reader' ? undefined : insert} />
   <p class="said">{tool}{held ? ', held' : ''}{picked ? ` (${picked})` : ''}</p>
 </div>
 

@@ -60,27 +60,26 @@
   }
 </script>
 
-<div class="dock-at" data-board-tools>
-  <Dock label={t('app.whiteboards.tools')} {groups} bind:element={store.parts.tools} onpick={(id, how) => command(toolCommand(id as DockTool)).run(store, how)}>
-    {#snippet end()}
-      {#if writable}
-        <Menu label={t('app.whiteboards.insert')} items={insertItems} onselect={insertChose} placement={{ side: 'block-start', align: 'center' }}>
-          {#snippet trigger(props)}
-            {#if viewport.isCompact}
-              <IconButton icon="plus" label={t('app.whiteboards.insert')} data-board-insert {...props} />
-            {:else if isTablet}
-              <IconButton size="sm" icon="plus" label={t('app.whiteboards.insert')} data-board-insert {...props} />
-            {:else}
-              <Button size="sm" tone="subtle" icon="plus" data-board-insert {...props}>{t('app.whiteboards.insert_short')}</Button>
-            {/if}
-          {/snippet}
-        </Menu>
-      {/if}
-      {#if viewport.isCompact && store.selected.length > 0 && writable}
-        <IconButton icon="sliders-horizontal" label={t('app.whiteboards.properties')} onclick={() => (store.isBarAsked = !store.isBarAsked)} />
+{#snippet insert()}
+  <Menu label={t('app.whiteboards.insert')} items={insertItems} onselect={insertChose} placement={{ side: 'block-start', align: 'center' }}>
+    {#snippet trigger(props)}
+      {#if viewport.isCompact}
+        <IconButton icon="plus" label={t('app.whiteboards.insert')} data-board-insert {...props} />
+      {:else if isTablet}
+        <IconButton size="sm" icon="plus" label={t('app.whiteboards.insert')} data-board-insert {...props} />
+      {:else}
+        <Button size="sm" tone="subtle" icon="plus" data-board-insert {...props}>{t('app.whiteboards.insert_short')}</Button>
       {/if}
     {/snippet}
-  </Dock>
+  </Menu>
+  {#if viewport.isCompact && store.selected.length > 0}
+    <IconButton icon="sliders-horizontal" label={t('app.whiteboards.properties')} onclick={() => (store.isBarAsked = !store.isBarAsked)} />
+  {/if}
+{/snippet}
+
+<div class="dock-at" data-board-tools>
+  <!-- A reader's dock ends with hand: no Insert, and no seam before nothing (§11.6). -->
+  <Dock label={t('app.whiteboards.tools')} {groups} bind:element={store.parts.tools} end={writable ? insert : undefined} onpick={(id, how) => command(toolCommand(id as DockTool)).run(store, how)} />
 </div>
 {#if store.tool === 'SHAPE'}
   <!-- The shapes in a fan at their tool (W-2). -->

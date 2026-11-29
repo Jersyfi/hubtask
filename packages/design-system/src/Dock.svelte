@@ -55,7 +55,7 @@
     label: string;
     groups: readonly DockGroup[];
     onpick: (id: string, how: DockPick) => void;
-    /** After the last group, past a seam: what the tools leave out (*Insert*). */
+    /** After the last group, past a seam: what the tools leave out (*Insert*). Absent, no seam is drawn. */
     end?: Snippet;
     /** The dock's element, for whoever measures or focuses it. */
     element?: HTMLElement | null;

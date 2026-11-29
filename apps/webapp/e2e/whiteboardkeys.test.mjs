@@ -28,13 +28,13 @@ const ELEMENTS = [
 const board = { id: BOARD_ID, hub_id: HUB.id, title: 'Keys', element_count: ELEMENTS.length, elements: ELEMENTS, writable: true, trashed_at: null,
   scene_bytes: JSON.stringify(ELEMENTS).length, file_count: 0, created_by: ACCOUNT.id, created_at: '2026-10-30T09:00:00Z', updated_by: OTHER.id, updated_at: '2026-10-30T09:00:00Z', version: 1 };
 
-async function open(browser) {
+async function open(browser, { writable = true } = {}) {
   const { page, context, failures } = await signedIn(browser, 1440, 900);
   await context.routeWebSocket(/\/realtime\/documents\/whiteboard\//, (ws) => { ws.onMessage(() => {}); ws.send(Buffer.from([0, 1, 2, 0, 0])); });
   await context.unroute('**/api/v1/**');
   await context.route('**/api/v1/**', (route) => {
     const at = new URL(route.request().url()).pathname;
-    if (at.endsWith(`/whiteboards/${BOARD_ID}`)) return route.fulfill({ json: board });
+    if (at.endsWith(`/whiteboards/${BOARD_ID}`)) return route.fulfill({ json: { ...board, writable } });
     if (at.endsWith(`/whiteboards/${BOARD_ID}/comments`)) return route.fulfill({ json: { data: [] } });
     if (at.endsWith('/meta/capabilities')) return route.fulfill({ json: { ...MANIFEST, modules_on: [...(MANIFEST.modules_on ?? []), 'WHITEBOARD'] } });
     if (/\/containers\/[^/]+\/modules$/.test(at)) return route.fulfill({ json: { modules_on: [...(MANIFEST.modules_on ?? []), 'WHITEBOARD'] } });
@@ -202,5 +202,18 @@ test('chromium: a pane takes the focus to its heading and gives it back on Escap
   await page.keyboard.press('Enter');
   await menu.waitFor({ state: 'detached', timeout: 5_000 });
   assert.ok(await percent() > was, 'Zoom in from the menu did not zoom');
+  assert.deepEqual(failures, []);
+});
+
+test('chromium: a reader\'s dock holds select and hand and ends there (§11.6)', async (t) => {
+  const browser = await sharedChromium(t);
+  const { page, context, failures } = await open(browser, { writable: false });
+  t.after(() => context.close());
+  const dock = page.getByRole('toolbar', { name: 'Drawing tools' });
+  await dock.waitFor({ timeout: 5_000 });
+  assert.deepEqual(await dock.locator('button[data-tool]').evaluateAll((tools) => tools.map((each) => each.dataset.tool)), ['select', 'HAND']);
+  // Nothing after hand: no Insert, and no seam before nothing.
+  assert.equal(await dock.locator('[data-bar-seam]').count(), 0, 'a seam stands in a reader\'s dock');
+  assert.equal(await dock.getByRole('button', { name: 'Insert' }).count(), 0);
   assert.deepEqual(failures, []);
 });
