@@ -87,27 +87,19 @@ func (q *Queries) ClearPageLabels(ctx context.Context, pageID pgtype.UUID) (int6
 }
 
 const countDraftsReach = `-- name: CountDraftsReach :one
-SELECT (SELECT count(*) FROM page_draft d
-        JOIN page p ON p.tenant_id = d.tenant_id AND p.id = d.page_id AND p.deleted_at IS NULL
-        WHERE d.tenant_id = current_tenant_id()
-          AND ($1::uuid IS NULL OR p.hub_id = $1::uuid))::int AS drafts,
-       (SELECT count(*) FROM page p
-        WHERE p.tenant_id = current_tenant_id() AND p.verified_until IS NOT NULL AND p.deleted_at IS NULL
-          AND ($1::uuid IS NULL OR p.hub_id = $1::uuid))::int AS verified
+SELECT count(*)::int AS drafts FROM page_draft d
+JOIN page p ON p.tenant_id = d.tenant_id AND p.id = d.page_id AND p.deleted_at IS NULL
+WHERE d.tenant_id = current_tenant_id()
+  AND ($1::uuid IS NULL OR p.hub_id = $1::uuid)
 `
 
-type CountDraftsReachRow struct {
-	Drafts   int32
-	Verified int32
-}
-
-// What leaving the Wiki's Drafts and verification out hides at the workspace, or at one hub: the
-// drafts waiting, a page never published among them, and the pages verified, outside the trash.
-func (q *Queries) CountDraftsReach(ctx context.Context, hubID pgtype.UUID) (CountDraftsReachRow, error) {
+// What leaving the Wiki's Drafts out hides at the workspace, or at one hub: the drafts waiting, a
+// page never published among them, on pages outside the trash.
+func (q *Queries) CountDraftsReach(ctx context.Context, hubID pgtype.UUID) (int32, error) {
 	row := q.db.QueryRow(ctx, countDraftsReach, hubID)
-	var i CountDraftsReachRow
-	err := row.Scan(&i.Drafts, &i.Verified)
-	return i, err
+	var drafts int32
+	err := row.Scan(&drafts)
+	return drafts, err
 }
 
 const countHelpArticlesReach = `-- name: CountHelpArticlesReach :one
@@ -260,6 +252,21 @@ func (q *Queries) CountTranslationsReach(ctx context.Context, hubID pgtype.UUID)
 	var variants int32
 	err := row.Scan(&variants)
 	return variants, err
+}
+
+const countVerificationReach = `-- name: CountVerificationReach :one
+SELECT count(*)::int AS verified FROM page p
+WHERE p.tenant_id = current_tenant_id() AND p.verified_until IS NOT NULL AND p.deleted_at IS NULL
+  AND ($1::uuid IS NULL OR p.hub_id = $1::uuid)
+`
+
+// What leaving the Wiki's Verification out hides at the workspace, or at one hub: the pages
+// outside the trash with a verification.
+func (q *Queries) CountVerificationReach(ctx context.Context, hubID pgtype.UUID) (int32, error) {
+	row := q.db.QueryRow(ctx, countVerificationReach, hubID)
+	var verified int32
+	err := row.Scan(&verified)
+	return verified, err
 }
 
 const deletePageDraft = `-- name: DeletePageDraft :execrows

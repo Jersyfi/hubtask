@@ -1185,7 +1185,7 @@ func (h VerifyPage) Descriptor() usecase.Descriptor {
 			}
 			return PageOutput(page, false, h.Space.Clock.Now()), nil
 		}),
-	}, module.Drafts)
+	}, module.Verification)
 }
 
 func ancestorIDs(ancestors []repositoryAncestor) []shared.ID {

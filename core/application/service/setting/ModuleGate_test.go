@@ -265,7 +265,8 @@ var optionRows = map[module.OptionRef][]string{
 	module.PublicRoadmaps: {"ReadPortfolioPublicLink", "CreatePortfolioPublicLink", "DeletePortfolioPublicLink"},
 	module.Translations:   {"ListPageLanguageVariants", "LinkPageLanguageVariant", "UnlinkPageLanguageVariant"},
 	module.PageComments:   {"AddPageComment", "ListPageComments", "ChangePageComment", "DeletePageComment"},
-	module.Drafts:         {"PublishPage", "DiscardPageDraft", "VerifyPage"},
+	module.Drafts:         {"PublishPage", "DiscardPageDraft"},
+	module.Verification:   {"VerifyPage"},
 	module.PublicLinks:    {"CreatePagePublicLink", "DeletePagePublicLink"},
 	module.HelpArticles: {
 		"PublishPageToPortal", "UnpublishPageFromPortal", "SuggestArticles", "ReadArticle", "RateArticle",

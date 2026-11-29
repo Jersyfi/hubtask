@@ -17,7 +17,7 @@ import (
 // is where its writers and readers meet.
 const DraftsKey setting.Key = "knowledge.drafts"
 
-// DraftsDefinition is the setting's declaration, the Wiki's option *Drafts and verification*.
+// DraftsDefinition is the setting's declaration, the Wiki's option *Drafts*.
 func DraftsDefinition() setting.Definition { return setting.HubFlag(DraftsKey) }
 
 // DraftsOf reads the resolved switch; anything but true is the live document.

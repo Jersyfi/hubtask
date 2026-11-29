@@ -255,6 +255,10 @@ one workspace, by person and place.
 | `module.knowledge.comments` | PLAN | `admin:instance` | the installation's operators |
 | `module.knowledge.comments` | WORKSPACE | `STRUCTURE` | OWNER, ADMIN |
 | `module.knowledge.comments` | HUB | `STRUCTURE` | OWNER, ADMIN |
+| `module.knowledge.verification` | INSTANCE | `admin:instance` | the installation's operators |
+| `module.knowledge.verification` | PLAN | `admin:instance` | the installation's operators |
+| `module.knowledge.verification` | WORKSPACE | `STRUCTURE` | OWNER, ADMIN |
+| `module.knowledge.verification` | HUB | `STRUCTURE` | OWNER, ADMIN |
 | `module.knowledge.translations` | INSTANCE | `admin:instance` | the installation's operators |
 | `module.knowledge.translations` | PLAN | `admin:instance` | the installation's operators |
 | `module.knowledge.translations` | WORKSPACE | `STRUCTURE` | OWNER, ADMIN |

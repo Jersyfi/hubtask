@@ -242,7 +242,8 @@ collection may leave out.
 | | | Releases | `module.planning.releases` | ○ | no | — | the eight release operations |
 | | | Baselines and tolerances | `module.planning.baselines` | ○ | no | — | `TakeBaseline`, `ListBaselines`, `CompareBaseline`, `DeleteBaseline`, `Read/SetPlanTolerance`, `Read/SetWorkspaceTolerance` |
 | **Wiki** (`KNOWLEDGE`) | page tree and templates: the tree inputs of `CreatePage`, `MovePage`, `ListPages`; page templates; sharing a page with a person and restricting it (`SharePage`, `UnsharePage`, `ListSharedPages`, `RestrictPage`, `ReadPageAccess`); cover images (`Read/SetCoverImagesPolicy`, `SearchCoverImages`, `FetchCoverImage`, field `UpdatePage.cover`); `MoveWhiteboard.parent_page_id` | Comments — on a page and on a passage | `module.knowledge.comments` | ● | no | — | `AddPageComment`, `ListPageComments`, `ChangePageComment`, `DeletePageComment` |
-| | | Drafts and verification | `knowledge.drafts` (flag) | ○ | no | — | `PublishPage`, `DiscardPageDraft`, `ReadSpaceDrafts`, `SetSpaceDrafts`, `VerifyPage`, the review reminders |
+| | | Drafts | `knowledge.drafts` (flag) | ○ | no | — | `PublishPage`, `DiscardPageDraft`; `ReadSpaceDrafts` and `SetSpaceDrafts` read and write the flag itself |
+| | | Verification | `module.knowledge.verification` | ● | no | — | `VerifyPage`, the review reminders |
 | | | Sharing outside | `knowledge.public_links` (flag) | ○ | no | — | `Read/SetPublicLinksPolicy`, `Create/DeletePagePublicLink`; the public read (`PublicLink.go:561-566`) |
 | | | Translations | `module.knowledge.translations` | ○ | no | — | `List/Link/UnlinkPageLanguageVariant` |
 | | | Help articles | `module.knowledge.help_articles` | ○ | no | `SERVICE_DESK` | `PublishPageToPortal`, `UnpublishPageFromPortal`, `SuggestArticles`, `ReadArticle`, `RateArticle`, `ListPortalKnowledge` |

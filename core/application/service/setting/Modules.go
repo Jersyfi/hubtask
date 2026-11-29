@@ -84,7 +84,7 @@ type Modules struct {
 	// Hubs counts the hubs using each module for the workspace's read (ModuleState.hubs_using).
 	// Nil counts nothing.
 	Hubs settingrepo.HubCounts
-	// Drafts counts the drafts waiting in a hub's space: Drafts and verification leaves a hub only
+	// Drafts counts the drafts waiting in a hub's space: Drafts leaves a hub only
 	// once none waits, as SetSpaceDrafts asks. Nil refuses leaving it.
 	Drafts PendingDrafts
 	// Bundles names the template that switched each product on at a place (ModuleState.bundle).

@@ -85,10 +85,14 @@ var Baselines = OptionRef{Module: Planning, Option: "baselines"}
 // PageComments lets a hub discuss a page, as a whole or at a passage (UC-DOC-03).
 var PageComments = OptionRef{Module: Knowledge, Option: "comments"}
 
-// Drafts lets a hub's writers prepare changes in drafts before readers see them, and keep a
-// page known to be right by an owner and a review date (UC-DOC-15, UC-DOC-12): the hub's own
-// switch.
+// Drafts lets a hub's writers prepare changes in drafts before readers see them (UC-DOC-15): the
+// hub's own switch.
 var Drafts = OptionRef{Module: Knowledge, Option: "drafts"}
+
+// Verification lets a hub keep a page known to be right by an owner and a review date, and tell
+// the owner when the review falls due (UC-DOC-12). A private hub has no use for it, so it can be
+// left out.
+var Verification = OptionRef{Module: Knowledge, Option: "verification"}
 
 // PublicLinks lets a page be opened read-only by a link without signing in (UC-DOC-08): the
 // workspace's switch, which a hub only narrows - the Wiki's *Sharing outside*.
@@ -178,6 +182,7 @@ var options = []Option{
 	{Module: Planning, Key: Baselines.Option},
 	{Module: Knowledge, Key: PageComments.Option, Standard: true},
 	{Module: Knowledge, Key: Drafts.Option, FlagKey: "knowledge.drafts", HubAlone: true},
+	{Module: Knowledge, Key: Verification.Option, Standard: true},
 	{Module: Knowledge, Key: PublicLinks.Option, FlagKey: "knowledge.public_links"},
 	{Module: Knowledge, Key: Translations.Option},
 	{Module: Knowledge, Key: HelpArticles.Option, Needs: []OptionRef{{Module: ServiceDesk}}},

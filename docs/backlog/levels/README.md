@@ -679,7 +679,7 @@ first in every catalogue, as two products marked *Always on*, without a switch (
 |---|---|---|---|---|
 | **Workflows** | teams with their own kinds of work and rules of moving it (S5–S9) | Kanban's explicit policies; ITIL request models | statuses and steps, what a step needs, where an entry can go; a collection runs no workflow by naming no scheme | ● **Types and forms** *(collection)* · ○ **Approvals** *(collection)* — *moved from the desk* · ○ **Own levels** — the level editor of §4 |
 | **Planning** | projects with dates, sprints or both (S4–S6) | PMBOK schedule management; ISO 21502; Scrum's sprint | **Schedule** — Gantt, critical path, milestones, the timing of dependencies; plan import | ○ **Estimates** *(collection)* · ○ **Sprints** *(collection; needs Estimates)* · ○ **Releases** · ○ **Baselines and tolerances** |
-| **Wiki** | teams that keep knowledge, statutes, documentation (S3, S5–S9) | ISO 9001 §7.5 document control; ISO 30401 | **page tree and templates** — pages and boards below pages, page templates; sharing a page with a person and restricting it; cover images | ● **Comments** — on a whole page and on a passage · ○ **Drafts and verification** — an owner and a review date · ○ **Sharing outside** — public read-only links · ○ **Translations** · ○ **Help articles** *(needs the Service desk)* |
+| **Wiki** | teams that keep knowledge, statutes, documentation (S3, S5–S9) | ISO 9001 §7.5 document control; ISO 30401 | **page tree and templates** — pages and boards below pages, page templates; sharing a page with a person and restricting it; cover images | ● **Comments** — on a whole page and on a passage · ○ **Drafts** — changes prepared before readers see them · ● **Verification** — an owner and a review date, which a person's private wiki leaves out · ○ **Sharing outside** — public read-only links · ○ **Translations** · ○ **Help articles** *(needs the Service desk)* |
 | **Posts** | announcements people confirm they read (S2, S3, S9) | policy acknowledgement | the product whole: posts, replies, reactions, read confirmations, scheduling — discussion and confirmation are chosen per post | none; *needs nothing but the base's notes* |
 | **Whiteboards** | drawing, retrospectives, workshops (S1, S2, S5) | — | **boards** — the live canvas, drawing together, templates, entry cards; history, export, files, backlinks | ● **Comments** — where it is drawn · ○ **Sessions** — votes and a timer |
 | **Service desk** — *needs Workflows with Types and forms* | anyone answering requests (S4, S7, S8) | ITIL 4, ISO/IEC 20000-1 | **portal and catalogue**, with every department in one place; **queues** | ● **Promises** — on the working hours · ● **Reply templates** · ● **Satisfaction** · ○ **Public forms** · ○ **Requester organisations** |
@@ -720,10 +720,10 @@ them today. Writes at a level a key gains wait for the release gate of §4.2
 | Option | Key | Levels it gains |
 |---|---|---|
 | Wiki · *Sharing outside* | `knowledge.public_links` | the hub |
-| Wiki · *Drafts and verification* | `knowledge.drafts` | the installation, the plan, the workspace |
+| Wiki · *Drafts* | `knowledge.drafts` | the installation, the plan, the workspace |
 | Service desk · *Public forms* | `servicedesk.public_forms` | the hub |
 | Goals · *Public roadmaps* | `goals.public_roadmaps` | the hub |
-| every other option | `module.<module>.<option>` with today's module key in lower case — `module.workflows.approvals`, `module.planning.sprints`, `module.knowledge.comments`, `module.whiteboard.sessions`, `module.service_desk.organisations`, `module.agents.approve_every_act` | — |
+| every other option | `module.<module>.<option>` with today's module key in lower case — `module.workflows.approvals`, `module.planning.sprints`, `module.knowledge.comments`, `module.knowledge.verification`, `module.whiteboard.sessions`, `module.service_desk.organisations`, `module.agents.approve_every_act` | — |
 
 **Three moves**, each because a situation needs the part without its old product:
 **Approvals** from the desk into Workflows (a club approves an expense without a desk);

@@ -20988,7 +20988,7 @@ paths:
         (`module.agent_decides_flag_not`). One that opens something to people without an account
         a hub only narrows, so its `ON` where the levels above do not allow it is
         `setting.not_allowed`, and at the workspace it needs MANAGE_MEMBERS as well. The Wiki's
-        *Drafts and verification* each hub decides alone and the workspace never stores; a hub
+        *Drafts* each hub decides alone and the workspace never stores; a hub
         leaves it only once no draft waits there (`pages.drafts_pending`). Every write is in the
         audit trail. The answer is every option of the product at the place.
       parameters:
@@ -25529,7 +25529,7 @@ paths:
         Marks the page as checked and right until a date, by the caller, and names who answers for
         it; from that date the page is due for review. Without a date the verification is taken
         away. A date in the past is refused with `pages.verified_until_past`. Needs WRITE_ITEMS on
-        the hub. Needs the Wiki's option *Drafts and verification* in use at the page's hub
+        the hub. Needs the Wiki's option *Verification* in use at the page's hub
         (`module.option_off`); out of use there, a page falling due tells nobody.
       requestBody:
         required: true
@@ -26400,7 +26400,7 @@ paths:
         In a space with drafts: a page never published opens to the space's readers, and a draft's
         title and body become the page's, kept as a version of its history. Refused with
         `pages.nothing_to_publish` when nothing waits. Needs WRITE_ITEMS on the hub. Needs the
-        Wiki's option *Drafts and verification* in use at the page's hub (`module.option_off`).
+        Wiki's option *Drafts* in use at the page's hub (`module.option_off`).
       parameters:
         - $ref: "#/components/parameters/IfMatch"
       responses:
@@ -26425,8 +26425,7 @@ paths:
       description: >
         The page stays as published. A page never published has no draft to throw away
         (`pages.nothing_to_discard`): it is put in the trash instead. Needs WRITE_ITEMS on the hub.
-        Needs the Wiki's option *Drafts and verification* in use at the page's hub
-        (`module.option_off`).
+        Needs the Wiki's option *Drafts* in use at the page's hub (`module.option_off`).
       responses:
         "204":
           description: Thrown away

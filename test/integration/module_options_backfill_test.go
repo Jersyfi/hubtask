@@ -17,7 +17,10 @@ import (
 	"github.com/Jersyfi/hubtask/test/dbtest"
 )
 
-const beforeTheOptionsBackfill = 459
+const (
+	beforeTheOptionsBackfill = 459
+	theOptionsBackfill       = 460
+)
 
 // The flag options 0460 never writes (data §6.1): each keeps what it stores and its default.
 var flagOptionKeys = []string{"knowledge.public_links", "knowledge.drafts", "servicedesk.public_forms", "goals.public_roadmaps"}
@@ -88,8 +91,9 @@ func TestTheOptionsBackfillKeepsWhatEveryPlaceHas(t *testing.T) {
 		}
 	}
 
-	if err := dbtest.Migrate(ctx, ownerDSN); err != nil {
-		t.Fatalf("migrating: %v", err)
+	// Up to 0460 alone: 0463 moves the installation level's version again.
+	if err := dbtest.MigrateTo(ctx, ownerDSN, theOptionsBackfill); err != nil {
+		t.Fatalf("migrating to %d: %v", theOptionsBackfill, err)
 	}
 
 	read := func(sql string, args ...any) string {

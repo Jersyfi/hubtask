@@ -2059,7 +2059,7 @@ func run() error {
 		// A switch reaches the other devices as a change record (offline-sync.md §3.1).
 		Changes: changes, HLC: hybrid,
 		Hubs: postgres.SettingRepository{},
-		// Drafts and verification leaves a hub only once no draft waits there.
+		// Drafts leaves a hub only once no draft waits there.
 		Drafts: postgres.NewPageDraftRepository(),
 		// ModuleState.bundle reads the template that switched a product on from its applied record.
 		Bundles: configservice.TakenTemplates{Store: postgres.NewConfigRepository()},

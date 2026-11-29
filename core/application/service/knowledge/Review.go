@@ -64,8 +64,7 @@ type PageReviewElapsed struct {
 	Timers ReviewTimers
 	Notify ReviewNotifier
 	Clock  clock.Clock
-	// Options asks Drafts and verification at the page's hub, as the system; without it nobody is
-	// told.
+	// Options asks Verification at the page's hub, as the system; without it nobody is told.
 	Options OptionsInUse
 }
 
@@ -90,7 +89,7 @@ func (h PageReviewElapsed) Elapsed(ctx context.Context, _ appshared.ActorContext
 	if h.Notify == nil {
 		return nil
 	}
-	if inUse, err := optionInUse(ctx, h.Options, timer.TenantID, page.HubID, module.Drafts); err != nil || !inUse {
+	if inUse, err := optionInUse(ctx, h.Options, timer.TenantID, page.HubID, module.Verification); err != nil || !inUse {
 		return err
 	}
 	return h.Notify.PageReviewDue(ctx, page)

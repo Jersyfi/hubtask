@@ -39,6 +39,7 @@ var catalogueRows = []catalogueRow{
 	{module: module.Planning, key: "baselines"},
 	{module: module.Knowledge, key: "comments", standard: true},
 	{module: module.Knowledge, key: "drafts", flag: "knowledge.drafts", hubAlone: true},
+	{module: module.Knowledge, key: "verification", standard: true},
 	{module: module.Knowledge, key: "public_links", flag: "knowledge.public_links"},
 	{module: module.Knowledge, key: "translations"},
 	{module: module.Knowledge, key: "help_articles", needs: []module.OptionRef{{Module: module.ServiceDesk}}},
@@ -97,18 +98,22 @@ func optionEqual(a, b module.Option) bool {
 		slices.Equal(a.Needs, b.Needs) && a.FlagKey == b.FlagKey && a.HubAlone == b.HubAlone
 }
 
-// Migration 0460 writes every option that is no flag ON where its product is stored on, except
-// the two it writes by rules of their own (help articles where the desk is on beside the Wiki,
-// every act approved AVAILABLE at the workspace): its list is the table's (data §6.1).
+// Migrations 0460 and 0463 write every option that is no flag ON where its product is stored on,
+// except the two 0460 writes by rules of their own (help articles where the desk is on beside the
+// Wiki, every act approved AVAILABLE at the workspace): their lists together are the table's
+// (data §6.1). 0463 adds the Wiki's *Verification*, which left *Drafts and verification*.
 func TestTheBackfillsOptionsAreTheCatalogues(t *testing.T) {
-	sql, err := os.ReadFile("../../../../db/migrations/0460_module_options_backfill.sql")
-	if err != nil {
-		t.Fatal(err)
-	}
 	var listed []string
-	for _, m := range regexp.MustCompile(`\('(module\.[a-z_]+)', '(module\.[a-z_]+\.[a-z_]+)'\)`).FindAllStringSubmatch(string(sql), -1) {
-		listed = append(listed, m[1]+" "+m[2])
+	for _, file := range []string{"0460_module_options_backfill.sql", "0463_verification_option_backfill.sql"} {
+		sql, err := os.ReadFile("../../../../db/migrations/" + file)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, m := range regexp.MustCompile(`\('(module\.[a-z_]+)', '(module\.[a-z_]+\.[a-z_]+)'\)`).FindAllStringSubmatch(string(sql), -1) {
+			listed = append(listed, m[1]+" "+m[2])
+		}
 	}
+	slices.Sort(listed)
 	var want []string
 	for _, row := range catalogueRows {
 		option := module.Option{Module: row.module, Key: row.key, FlagKey: row.flag}
@@ -117,7 +122,8 @@ func TestTheBackfillsOptionsAreTheCatalogues(t *testing.T) {
 		}
 		want = append(want, string(row.module.SettingKey())+" "+string(option.SettingKey()))
 	}
+	slices.Sort(want)
 	if !slices.Equal(listed, want) {
-		t.Errorf("0460 lists %v, the table %v", listed, want)
+		t.Errorf("0460 and 0463 list %v, the table %v", listed, want)
 	}
 }

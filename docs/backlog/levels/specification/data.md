@@ -99,6 +99,7 @@ first moves the numbers up; the release gate reads its number from the file name
 | `0457_work_item_part_of_validate.sql` | S1 | `NO TRANSACTION` | `VALIDATE CONSTRAINT work_item_part_of_or_parent_check` — in its own file, as decided | as above |
 | `0459_structure_views_backfill.sql` | S2 | `NO TRANSACTION`, batched, `migration_cursor` | the views rewrite in four places (§6.3) | row locks per batch of 500; no table lock |
 | `0460_module_options_backfill.sql` | S3 | transaction, one idempotent statement per table | the options `ON` where a module is on; *Types and forms* where a structure layer names entry types; `module.insight` from `module.goals` (§6.1, §6.2) | `INSERT … ON CONFLICT DO NOTHING`: `ROW EXCLUSIVE` only, alters nothing |
+| `0463_verification_option_backfill.sql` | S4 | transaction, one idempotent statement per table | the Wiki's *Verification* `ON` where the Wiki is on, and at every hub that stores *Drafts* true (§6.1) | as 0460 |
 
 `db/schema.sql` is changed in the same commit as each file and held to the migrations by
 `test/integration/schema_reference_test.go`. It gains `wi_due_open_idx`, which 0442 creates and the
@@ -106,7 +107,7 @@ reference file lacks (`grep -c wi_due_open_idx db/schema.sql` = 0;
 `0442_work_item_due_open_index.sql:30-32`) — a finding fixed on the branch.
 
 **No contract step in this release.** The **following** release opens the release gate on an
-existing installation (§7): its first migration (numbered then) runs the statements of 0460 and the
+existing installation (§7): its first migration (numbered then) runs the statements of 0460, 0463 and the
 walk of 0459 again — both idempotent, the walk under cursor names of its own — so that whatever a
 binary of this release's predecessor wrote during the rollout (a module switched on at a hub without
 its options, a structure stored with the old *List* views) is carried over, and then replaces
@@ -380,6 +381,10 @@ and read by a plain index scan.
   Whiteboards (`whiteboard`) `comments`, `sessions`; Service desk (`service_desk`) `promises`,
   `reply_templates`, `satisfaction`, `organisations`; Assets `discovery`, `attestation`,
   `register`, `software`; Time `timesheets`, `capacity`, `rates_budgets`; Goals `portfolios`.
+- **The Wiki's *Verification*** (`module.knowledge.verification`, the owner's word of 2026-11-29):
+  it left *Drafts and verification*, so 0463 writes it as this rule writes the Wiki's other options,
+  and also `"ON"` with the hold `SET` at every `HUB` that stores `knowledge.drafts` true, so a hub
+  that held the joined option keeps both. The drafts flag keeps its stored value.
 - **Agents' `approve_every_act`** (decided): written `"AVAILABLE"` — allowed, not in the standard
   set — at each `WORKSPACE` that stores `module.agents` true or has a `HUB` that does, and at a
   `plan_setting` or `instance_setting` row that stores it true; never at a hub. No hub then resolves

@@ -168,7 +168,7 @@ func TestUnmetOptionNamesWhatAnOptionNeeds(t *testing.T) {
 	}
 }
 
-// Drafts and verification is the hub's own switch as it stood before it became an option
+// Drafts is the hub's own switch as it stood before it became an option
 // (premise 92, choice 248): its definition is knowledge.DraftsDefinition, so a hub that stores
 // true keeps drafts whatever the workspace stores, and a hub storing nothing has none.
 func TestDraftsStayTheHubsOwnSwitch(t *testing.T) {

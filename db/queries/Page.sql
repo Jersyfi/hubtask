@@ -615,15 +615,19 @@ WHERE c.tenant_id = current_tenant_id() AND c.deleted_at IS NULL
   AND (sqlc.narg('hub_id')::uuid IS NULL OR p.hub_id = sqlc.narg('hub_id')::uuid);
 
 -- name: CountDraftsReach :one
--- What leaving the Wiki's Drafts and verification out hides at the workspace, or at one hub: the
--- drafts waiting, a page never published among them, and the pages verified, outside the trash.
-SELECT (SELECT count(*) FROM page_draft d
-        JOIN page p ON p.tenant_id = d.tenant_id AND p.id = d.page_id AND p.deleted_at IS NULL
-        WHERE d.tenant_id = current_tenant_id()
-          AND (sqlc.narg('hub_id')::uuid IS NULL OR p.hub_id = sqlc.narg('hub_id')::uuid))::int AS drafts,
-       (SELECT count(*) FROM page p
-        WHERE p.tenant_id = current_tenant_id() AND p.verified_until IS NOT NULL AND p.deleted_at IS NULL
-          AND (sqlc.narg('hub_id')::uuid IS NULL OR p.hub_id = sqlc.narg('hub_id')::uuid))::int AS verified;
+-- What leaving the Wiki's Drafts out hides at the workspace, or at one hub: the drafts waiting, a
+-- page never published among them, on pages outside the trash.
+SELECT count(*)::int AS drafts FROM page_draft d
+JOIN page p ON p.tenant_id = d.tenant_id AND p.id = d.page_id AND p.deleted_at IS NULL
+WHERE d.tenant_id = current_tenant_id()
+  AND (sqlc.narg('hub_id')::uuid IS NULL OR p.hub_id = sqlc.narg('hub_id')::uuid);
+
+-- name: CountVerificationReach :one
+-- What leaving the Wiki's Verification out hides at the workspace, or at one hub: the pages
+-- outside the trash with a verification.
+SELECT count(*)::int AS verified FROM page p
+WHERE p.tenant_id = current_tenant_id() AND p.verified_until IS NOT NULL AND p.deleted_at IS NULL
+  AND (sqlc.narg('hub_id')::uuid IS NULL OR p.hub_id = sqlc.narg('hub_id')::uuid);
 
 -- name: CountPublicLinksReach :one
 -- What leaving the Wiki's Sharing outside out hides at the workspace, or at one hub: the public

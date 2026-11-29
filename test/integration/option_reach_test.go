@@ -1425,9 +1425,9 @@ func TestCountOptionReachCountsOnlyTheCallersOwnPageComments(t *testing.T) {
 	}
 }
 
-// CountOptionReach for the Wiki's Drafts and verification (UC-WRK-50 check 8), with its
-// cross-tenant negative test (gate SG-3): the drafts waiting and the pages verified, on pages
-// outside the trash, at a hub those of its pages; B's never A's.
+// CountOptionReach for the Wiki's Drafts and for its Verification (UC-WRK-50 check 8), each with
+// its cross-tenant negative test (gate SG-3): the drafts waiting for the one, the pages verified
+// for the other, on pages outside the trash, at a hub those of its pages; B's never A's.
 func TestCountOptionReachCountsOnlyTheCallersOwnDraftsAndVerifications(t *testing.T) {
 	ctx := context.Background()
 	seedContainerTenants(ctx, t)
@@ -1474,25 +1474,31 @@ func TestCountOptionReachCountsOnlyTheCallersOwnDraftsAndVerifications(t *testin
 	draft(tenant, page(tenant, other, author, false, true), author, false)
 	draft(foreign, page(foreign, theirs, stranger, false, true), stranger, false)
 
-	count := func(tenant, hub shared.ID) map[string]int {
+	count := func(option module.OptionRef, tenant, hub shared.ID) map[string]int {
 		var counts map[string]int
 		if err := read(ctx, t, tenant, func(ctx context.Context) error {
 			var err error
-			counts, err = postgres.OptionReachRepository{}.CountOptionReach(ctx, module.Drafts, hub, "")
+			counts, err = postgres.OptionReachRepository{}.CountOptionReach(ctx, option, hub, "")
 			return err
 		}); err != nil {
-			t.Fatalf("counting what drafts and verification hold: %v", err)
+			t.Fatalf("counting what %s holds: %v", option, err)
 		}
 		return counts
 	}
-	if got, want := count(tenant, ""), map[string]int{"drafts": 3, "verified": 2}; !maps.Equal(got, want) {
-		t.Errorf("the workspace counts %v, want %v", got, want)
-	}
-	if got, want := count(tenant, hub), map[string]int{"drafts": 2, "verified": 1}; !maps.Equal(got, want) {
-		t.Errorf("the hub counts %v, want %v", got, want)
-	}
-	if got, want := count(foreign, hub), map[string]int{"drafts": 0, "verified": 0}; !maps.Equal(got, want) {
-		t.Errorf("another workspace, naming A's hub, counts %v, want nothing", got)
+	for _, c := range []struct {
+		option     module.OptionRef
+		key        string
+		all, atHub int
+	}{{module.Drafts, "drafts", 3, 2}, {module.Verification, "verified", 2, 1}} {
+		if got, want := count(c.option, tenant, ""), map[string]int{c.key: c.all}; !maps.Equal(got, want) {
+			t.Errorf("%s: the workspace counts %v, want %v", c.option, got, want)
+		}
+		if got, want := count(c.option, tenant, hub), map[string]int{c.key: c.atHub}; !maps.Equal(got, want) {
+			t.Errorf("%s: the hub counts %v, want %v", c.option, got, want)
+		}
+		if got, want := count(c.option, foreign, hub), map[string]int{c.key: 0}; !maps.Equal(got, want) {
+			t.Errorf("%s: another workspace, naming A's hub, counts %v, want nothing", c.option, got)
+		}
 	}
 }
 

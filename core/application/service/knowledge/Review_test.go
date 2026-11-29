@@ -43,11 +43,11 @@ func (c *clocks) Stop(_ context.Context, _ calendar.Purpose, subject shared.ID, 
 	return timer, nil
 }
 
-// drafting holds the hubs that use the Wiki's Drafts and verification.
-type drafting map[shared.ID]bool
+// verifying holds the hubs that use the Wiki's Verification.
+type verifying map[shared.ID]bool
 
-func (d drafting) RequireOption(_ context.Context, _ appshared.ActorContext, hub, _ shared.ID, ref module.OptionRef) error {
-	if ref != module.Drafts || !d[hub] {
+func (d verifying) RequireOption(_ context.Context, _ appshared.ActorContext, hub, _ shared.ID, ref module.OptionRef) error {
+	if ref != module.Verification || !d[hub] {
 		return module.OptionRefusal(ref, module.OptionOffCode)
 	}
 	return nil
@@ -90,7 +90,7 @@ func TestAPagesOwnerIsRemindedWhenItFallsDue(t *testing.T) {
 	}
 
 	notified := &told{}
-	elapsed := PageReviewElapsed{Pages: f.store, Timers: timers, Notify: notified, Clock: f.clock, Options: drafting{hub: true}}
+	elapsed := PageReviewElapsed{Pages: f.store, Timers: timers, Notify: notified, Clock: f.clock, Options: verifying{hub: true}}
 	f.clock.at = later
 	delete(timers.live, page.ID)
 	if err := elapsed.Elapsed(context.Background(), as(anna), calendar.Timer{TenantID: tenant, SubjectID: page.ID}); err != nil {
@@ -127,7 +127,7 @@ func TestAReviewBeyondAYearIsReachedInLegs(t *testing.T) {
 	delete(timers.live, page.ID)
 	notified := &told{}
 	f.clock.at = start.Add(calendar.MaxBudget)
-	elapsed := PageReviewElapsed{Pages: f.store, Timers: timers, Notify: notified, Clock: f.clock, Options: drafting{hub: true}}
+	elapsed := PageReviewElapsed{Pages: f.store, Timers: timers, Notify: notified, Clock: f.clock, Options: verifying{hub: true}}
 	if err := elapsed.Elapsed(context.Background(), as(anna), calendar.Timer{TenantID: tenant, SubjectID: page.ID}); err != nil {
 		t.Fatalf("Elapsed: %v", err)
 	}
@@ -139,9 +139,9 @@ func TestAReviewBeyondAYearIsReachedInLegs(t *testing.T) {
 	}
 }
 
-// A review falls due only where the page's hub uses Drafts and verification: out of use there, or
-// without the port, its owner is not told (choice 248).
-func TestAReviewIsToldOnlyWhereItsHubUsesDraftsAndVerification(t *testing.T) {
+// A review falls due only where the page's hub uses Verification: out of use there, or
+// without the port, its owner is not told (UC-DOC-12).
+func TestAReviewIsToldOnlyWhereItsHubUsesVerification(t *testing.T) {
 	f := newFixture()
 	timers := &clocks{live: map[shared.ID]calendar.Timer{}}
 	f.space.Reviews = timers
@@ -153,7 +153,7 @@ func TestAReviewIsToldOnlyWhereItsHubUsesDraftsAndVerification(t *testing.T) {
 		t.Fatalf("VerifyPage: %v", err)
 	}
 	f.clock.at = due
-	for name, options := range map[string]OptionsInUse{"out of use": drafting{}, "no port": nil} {
+	for name, options := range map[string]OptionsInUse{"out of use": verifying{}, "no port": nil} {
 		notified := &told{}
 		elapsed := PageReviewElapsed{Pages: f.store, Timers: timers, Notify: notified, Clock: f.clock, Options: options}
 		if err := elapsed.Elapsed(context.Background(), as(anna), calendar.Timer{TenantID: tenant, SubjectID: page.ID}); err != nil {
