@@ -144,6 +144,7 @@ export { default as LevelChip } from './LevelChip.svelte';
 export { default as ParentChip } from './ParentChip.svelte';
 export { default as GroupHead } from './GroupHead.svelte';
 export { default as OptionRow } from './OptionRow.svelte';
+export { default as ProductCard } from './ProductCard.svelte';
 export { shapeMark, labelTokenOr, parentLink, progressOf, type ShapeMark, type ParentVariant, type Progress } from './levels.ts';
 export { default as LabelPicker, type PickerLabel } from './LabelPicker.svelte';
 export { default as AssigneeControl, type Candidate } from './AssigneeControl.svelte';
