@@ -411,6 +411,20 @@ test('chromium: the bar holds each kind\'s row in the concept\'s order, the lock
     assert.deepEqual(bar.folded, [], `${what}: something folded at 1440 px`);
     assert.equal(bar.name, name, `${what}: the bar is not named by its object`);
   }
+  // A note's bar stands clear of its quick handles; a text has none, an object from a newer Hubtask no handle at all.
+  await page.keyboard.press('Escape');
+  await click(80, 70);
+  const bar = await page.locator('[data-board-bar]').boundingBox();
+  for (const quick of await canvas.locator('[data-handle^=quick] .disc').all()) {
+    const q = await quick.boundingBox();
+    assert.ok(q.y + q.height <= bar.y || q.y >= bar.y + bar.height || q.x + q.width <= bar.x || q.x >= bar.x + bar.width, 'the bar covers a quick handle');
+  }
+  await page.keyboard.press('Escape');
+  await click(580, 20);
+  assert.equal(await canvas.locator('[data-handle^=quick]').count(), 0, 'a text has quick handles');
+  await page.keyboard.press('Escape');
+  await click(640, 520);
+  assert.equal(await canvas.locator('[data-handle]').count(), 0, 'an object from a newer Hubtask has handles');
   // The locked bar: its lock pressed, reading Unlock.
   await page.keyboard.press('Escape');
   await click(400, 530);
@@ -431,6 +445,8 @@ test('chromium: the bar holds each kind\'s row in the concept\'s order, the lock
   const several = await barOf(page);
   assert.deepEqual(several.shown, ['several.count', 'colour', 'arrange.align', 'group', 'task.make', 'comment', 'lock', 'more'], 'several: the bar\'s row');
   assert.equal(several.name, 'Several chosen · 2');
+  // Shift and a click choose; they select none of the words drawn as the page's text.
+  assert.equal(await page.evaluate(() => String(window.getSelection()).trim()), '', 'choosing selected the words as text');
   assert.equal(await canvas.locator('[data-handle-set]').count(), 1);
   assert.deepEqual(failures, []);
 });

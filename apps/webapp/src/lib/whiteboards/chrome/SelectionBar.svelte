@@ -80,14 +80,22 @@
     if (!area) return undefined;
     // A frame's name stands above its box; the bar keeps clear of it.
     const name = chosenAll.some((e) => e.kind === 'FRAME' && e.y === area.top) ? FRAME_NAME : 0;
+    // A note's or a shape's quick handles stand beside its sides; the bar keeps clear of them too.
+    const reach = chosenAll.length === 1 && !allLocked && (chosen?.kind === 'STICKY' || chosen?.kind === 'SHAPE') ? quickReach() : 0;
     return {
       // design-system-lint-ignore: a box in the window, as getBoundingClientRect answers it.
       left: surface.left + (area.left - view.x) * view.zoom,
-      top: surface.top + (area.top - name - view.y) * view.zoom,
+      top: surface.top + (area.top - name - view.y) * view.zoom - reach,
       width: (area.right - area.left) * view.zoom,
-      height: (area.bottom - area.top + name) * view.zoom,
+      height: (area.bottom - area.top + name) * view.zoom + 2 * reach,
     };
   });
+
+  /** How far a quick handle reaches beyond its side, read from the space steps `HandleSet` draws it by. */
+  function quickReach(): number {
+    const style = getComputedStyle(document.documentElement);
+    return ['--sp-300', '--sp-025', '--sp-150'].reduce((sum, name) => sum + (Number.parseFloat(style.getPropertyValue(name)) || 0), 0);
+  }
 
   const sizeNow = $derived.by<Size>(() => {
     if (!chosen) return 'M';
