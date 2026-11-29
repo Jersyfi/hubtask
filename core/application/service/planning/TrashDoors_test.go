@@ -16,6 +16,7 @@ import (
 	"github.com/Jersyfi/hubtask/core/domain/model/module"
 	setting "github.com/Jersyfi/hubtask/core/domain/model/setting"
 	"github.com/Jersyfi/hubtask/core/domain/model/shared"
+	"github.com/Jersyfi/hubtask/core/domain/service"
 )
 
 // optionsStored is the settings store as the module gate reads it: Planning on at the workspace,
@@ -171,5 +172,34 @@ func TestATrashedSprintsAndReleasesHistoryIsNotFoundThroughTheGate(t *testing.T)
 	}
 	if len(asked.asked) != 0 {
 		t.Errorf("the trail was asked %d times", len(asked.asked))
+	}
+}
+
+// A restore writes: a member who reads the collection and the hub but lacks WRITE_ITEMS there
+// brings back neither a sprint nor a release, and both stay in the trash.
+func TestRestoringASprintOrAReleaseNeedsWriteItems(t *testing.T) {
+	f, store := releaseFixture()
+	sprints := f.planner.Sprints.(*sprintStore)
+	ctx := context.Background()
+	sprint := planSprint(t, f, "Sprint 1", "2026-11-02")
+	release := planRelease(t, f, "2.4")
+	if err := (DeleteSprint{Planner: f.planner}).Execute(ctx, actor(), sprint.ID); err != nil {
+		t.Fatal(err)
+	}
+	if err := (DeleteRelease{Planner: f.planner}).Execute(ctx, actor(), release.ID); err != nil {
+		t.Fatal(err)
+	}
+	f.gate.refuse = service.PermissionWriteItems
+	if _, err := (RestoreSprint{Planner: f.planner}).Execute(ctx, actor(), sprint.ID); !errors.Is(err, shared.ErrForbidden) {
+		t.Errorf("a reader restored a sprint: %v", err)
+	}
+	if _, err := (RestoreRelease{Planner: f.planner}).Execute(ctx, actor(), release.ID); !errors.Is(err, shared.ErrForbidden) {
+		t.Errorf("a reader restored a release: %v", err)
+	}
+	if _, held := sprints.bin[sprint.ID]; !held {
+		t.Error("the sprint left the trash")
+	}
+	if _, held := store.bin[release.ID]; !held {
+		t.Error("the release left the trash")
 	}
 }

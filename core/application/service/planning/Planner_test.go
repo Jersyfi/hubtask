@@ -54,10 +54,12 @@ func (inline) WithinReadOnly(ctx context.Context, _ persistence.Scope, fn func(c
 	return fn(ctx)
 }
 
-// gate allows everything but the entries it hides, and records what was asked.
+// gate allows everything but the entries it hides and the permission it refuses, and records what
+// was asked.
 type gate struct {
 	hidden map[shared.ID]bool
 	deny   bool
+	refuse service.Permission
 	asked  []access.Request
 }
 
@@ -65,6 +67,9 @@ func (g *gate) Authorize(_ context.Context, _ appshared.ActorContext, request ac
 	g.asked = append(g.asked, request)
 	if g.deny {
 		return shared.ErrNotFound
+	}
+	if g.refuse != "" && request.Permission == g.refuse {
+		return shared.ErrForbidden
 	}
 	return nil
 }

@@ -33,6 +33,7 @@ var (
 	ana      = shared.MustParseID("01936f2a-7c1e-7000-8000-000000000002")
 	ben      = shared.MustParseID("01936f2a-7c1e-7000-8000-000000000003")
 	admin    = shared.MustParseID("01936f2a-7c1e-7000-8000-000000000004")
+	reader   = shared.MustParseID("01936f2a-7c1e-7000-8000-000000000005")
 	hubA     = shared.MustParseID("01936f2a-7c1e-7000-8000-000000000010")
 	secret   = shared.MustParseID("01936f2a-7c1e-7000-8000-000000000011")
 	listA    = shared.MustParseID("01936f2a-7c1e-7000-8000-000000000012")
@@ -55,10 +56,14 @@ func (inline) WithinReadOnly(ctx context.Context, _ persistence.Scope, fn func(c
 	return fn(ctx)
 }
 
-// gate: Ben reads nothing of the secret hub; only the admin holds STRUCTURE.
+// gate: Ben reads nothing of the secret hub; the reader reads everything and writes nothing; only
+// the admin holds STRUCTURE.
 type gate struct{ refused []access.Request }
 
 func allows(actor shared.ID, p service.Permission, path []identity.Scope) bool {
+	if actor == reader {
+		return p == service.PermissionRead
+	}
 	if actor == ben {
 		for _, s := range path {
 			if s.ID == secret || s.ID == listS {

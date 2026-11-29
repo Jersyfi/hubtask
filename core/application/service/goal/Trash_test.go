@@ -114,3 +114,32 @@ func TestARestoredDashboardComesBackToWhoMayChangeIt(t *testing.T) {
 		t.Errorf("restoring a dashboard outside the trash: %v", err)
 	}
 }
+
+// A restore writes: a reader of the goal's hub without WRITE_ITEMS there is refused, and the goal
+// stays in the trash.
+func TestRestoringAGoalNeedsWriteItems(t *testing.T) {
+	s, store, _, _ := newSteward(t)
+	id := trashed(t, s, hubA)
+	if _, err := call(t, RestoreGoal{s}.Descriptor(), reader, usecase.Input{"goal_id": id}); !errors.Is(err, shared.ErrForbidden) {
+		t.Fatalf("a reader restored a goal: %v", err)
+	}
+	if _, held := store.trashed[shared.MustParseID(id)]; !held {
+		t.Error("the goal left the trash")
+	}
+}
+
+// A dashboard shared with its place comes back only with STRUCTURE there, as it changes: a reader
+// of the place who sees it in the trash is refused, and it stays there.
+func TestRestoringASharedDashboardNeedsStructure(t *testing.T) {
+	s, store, _, _ := newSteward(t)
+	d := ok(t, CreateDashboard{s}.Descriptor(), admin, usecase.Input{"name": "Ours", "hub_id": hubA.String(), "sharing": "SCOPE"})
+	id := d.String("id")
+	ok(t, DeleteDashboard{s}.Descriptor(), admin, usecase.Input{"dashboard_id": id, "expected_version": 1})
+	if _, err := call(t, RestoreDashboard{s}.Descriptor(), ana, usecase.Input{"dashboard_id": id}); !errors.Is(err, shared.ErrForbidden) {
+		t.Fatalf("Ana restored a shared dashboard without STRUCTURE: %v", err)
+	}
+	if _, held := store.trashedDashboards[shared.MustParseID(id)]; !held {
+		t.Fatal("the dashboard left the trash")
+	}
+	ok(t, RestoreDashboard{s}.Descriptor(), admin, usecase.Input{"dashboard_id": id})
+}
