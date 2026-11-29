@@ -5,24 +5,22 @@ inventory, the stages in order, what closes a stage, and where each part of the 
 The rules are `docs/backlog/README.md`, "A concept built whole", and
 `.agents/skills/build-concept/SKILL.md`. This file holds what is particular to this concept.
 
-**State:** released by the owner on 2026-11-29 with D-1 to D-11 as proposed. F1, F2 and F3 are
-closed. F4 is built and awaits its review: `Dock`, `CanvasIsland`, `CanvasPane`, `Tooltip`'s keys,
-`MenuItem`'s shortcut and `ChoiceCards`' picture (#1910) in the design system; the board's frame on
-them; `whiteboards/commands.ts`; the board's keys of today in `shortcuts.ts` and *Help and
-shortcuts*; the walk `whiteboardkeys`. Left for the review to weigh, with reasons in F4's report:
-the notes' depth (no filter-shaped shadow token yet), the phone's top islands (the board menu
-belongs in the phone's bar), `SwatchGroup`, `SessionBar`, `ContextMenu`, `HandleSet` and
-`FloatingToolbar`'s room (A.1 and G build them with their bars), the palette's board rows. F3 built R-1 to R-8 of `specification-client.md` §2.7 and
-A-4's saver, and its review's findings are fixed. The screen's state, the panes' reads, the bar's acts and the gesture under way live in
-`store/BoardStore.svelte.ts`; `stage/Stage.svelte` holds the SVG and routes the pointer, wheel,
-keys and clipboard; `chrome/` holds every island, the dock, the selection bar, the editing field,
-the frame pager, the follow note, the file and touch hints, `panes/*` and `dialogs/*`.
-`BoardCanvas.svelte` is the shell, 272 lines with no state of its own. `sizeOf`, `shortcutOf` and
-`coverOf` are removed with their tests; `scene()` stays, the save's projection through `wire`.
-The four walks are green at the stage's last code commit. A `$bindable` with a default, such as `FloatingBar`'s
-`element`, refuses a binding that starts `undefined`: start it `null`. A large saved scene seeds
-its live document in parts under the update bound (`specification.md` §2.6). Open from F1, for
-the owner: a sync step 2 or a 1008 close past that bound (`specification.md` §12.3).
+**State:** released by the owner on 2026-11-29 with D-1 to D-11 as proposed. F1, F2, F3 and F4
+are closed; the foundation stands; next stage: A.1. F4 built `Dock`, `CanvasIsland`, `CanvasPane`,
+`BarSeam`, `Tooltip`'s keys, `MenuItem`'s shortcut, `IconButton`'s count, `ChoiceCards`' picture
+(#1910) and the lift shadow in the design system; the board's frame on them, the phone's top in the
+frame's bar; `whiteboards/commands.ts`; the board's keys of today in `shortcuts.ts`, *Help and
+shortcuts* and the walk `whiteboardkeys`; and its review's findings fixed. Left to their stages:
+`SwatchGroup`, `SessionBar`, `ContextMenu`, `HandleSet` and `FloatingToolbar`'s room with 2.4.11
+(A.1, G), the phone's dock with the hand for a reader (A.1), the palette's board rows. What the board
+draws apart from a scene on purpose is §8. The screen's state, the panes' reads, the bar's acts and
+the gesture under way live in `store/BoardStore.svelte.ts`; `stage/Stage.svelte` holds the SVG and
+routes the pointer, wheel, keys and clipboard; `chrome/` holds every island, the dock, the selection
+bar, the editing field, the frame pager, the follow note, the file and touch hints, `panes/*` and
+`dialogs/*`. A `$bindable` with a default, such as `FloatingBar`'s `element`, refuses a binding that
+starts `undefined`: start it `null`. A large saved scene seeds its live document in parts under the
+update bound (`specification.md` §2.6). Open from F1, for the owner: a sync step 2 or a 1008 close
+past that bound (`specification.md` §12.3).
 
 ## 1. The cut checklist
 
@@ -232,3 +230,4 @@ overrule each; a worker does not add one without a reason a rule gives.
 | `board`, `states` | The saved state's cloud and word stand in the secondary tone; the scene colours the cloud with the success status colour | The design system's lint refuses a status colour without its surface ("Status is a surface, not a text colour", `docs/design/design-system.md` §1); a green glyph on the raised island would break it |
 | `keys` | The board's part of *Help and shortcuts* stands in two columns at 1440 and 820 and in one on a phone; the scene draws three at 1440 in a dialog 1260 px wide | *Help and shortcuts* is a Dialog L (800 px), and the dialog ladder ends at L (`docs/backlog/page-system/README.md` §5.1); a wider dialog is a change of that ladder, the owner's to decide |
 | `keys` | *Delete* lists Delete and Backspace; the scene draws Delete alone | `specification-client.md` §11.4's table holds both, and the keymap runs both |
+| `board` (phone) | The bar's way back names the level above and the bar keeps the frame's connection mark; the scene draws a bare chevron and no mark | The phone's bar is the frame's on every deeper screen (`PhoneBar`), and the connection mark says offline on each of them |
