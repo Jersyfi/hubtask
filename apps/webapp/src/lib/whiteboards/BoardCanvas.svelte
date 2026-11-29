@@ -54,6 +54,8 @@
   import BoardList from './BoardList.svelte';
   import BoardTemplates, { templateOf, type BoardStart } from './BoardTemplates.svelte';
   import BoardSvg from './stage/BoardSvg.svelte';
+  import SessionStrip from './chrome/SessionStrip.svelte';
+  import StepsIsland from './chrome/StepsIsland.svelte';
   import type { RenderContext } from './stage/render/context.ts';
   import { actor } from '../data/account.svelte.ts';
   import { accounts } from '../data/accounts.svelte.ts';
@@ -114,7 +116,6 @@
   const failedAttempts = $derived(store.failedAttempts);
   const unsent = $derived(store.unsent);
   const isLive = $derived(store.isLive);
-  const canUndo = $derived(store.canUndo);
   const canRedo = $derived(store.canRedo);
   let tool = $state<Tool>('select');
   let shape = $state<Shape>('RECTANGLE');
@@ -1500,37 +1501,7 @@
       </FloatingBar>
     {/if}
 
-    {#if remaining || voting}
-      <!-- The session bar: the running timer and vote, the same for everyone (W-5). -->
-      <FloatingBar class={['island session-bar', !isSessionLevel && 'below', !isSessionLevel && !!sheet && sheet !== 'frames' && !viewport.isCompact && 'beside']} role="group" aria-label={t('app.whiteboards.session')} data-board-session bind:width={sessionWidth}>
-        {#if remaining}
-          <Icon name="timer" size="sm" />
-          <span class="clock" class:over={!remaining.running && remaining.left === 0} role="timer" aria-label={t('app.whiteboards.timer_left', { time: clockOf(remaining.left) })}>{clockOf(remaining.left)}</span>
-          {#if writable}
-            {#if remaining.running}
-              <IconButton size="sm" icon="pause" label={t('app.whiteboards.timer_pause')} onclick={() => session.pauseTimer(Date.now())} />
-            {:else if remaining.left > 0}
-              <IconButton size="sm" icon="play" label={t('app.whiteboards.timer_resume')} onclick={() => session.resumeTimer(Date.now())} />
-            {/if}
-            <Button size="sm" tone="subtle" icon="plus" onclick={() => sessionState.addMinute()}>{t('app.whiteboards.timer_minute')}</Button>
-            <IconButton size="sm" icon="x" label={t('app.whiteboards.timer_stop')} onclick={() => session.stopTimer()} />
-          {/if}
-        {/if}
-        {#if remaining && voting}<span class="seam" aria-hidden="true"></span>{/if}
-        {#if voting}
-          <Icon name="vote" size="sm" />
-          <span class="vote-words">
-            <strong>{t(voting.anonymous ? 'app.whiteboards.vote_bar_anonymous' : 'app.whiteboards.vote_bar')}</strong>
-            <span class="quiet small">{voting.open ? t('app.whiteboards.vote_bar_left', { remaining: String(votesLeft), count: String(voting.perPerson), voters: String(results.voters) }) : t('app.whiteboards.vote_bar_closed', { voters: String(results.voters) })}</span>
-          </span>
-          {#if writable && voting.open}
-            <Button size="sm" tone="primary" onclick={() => session.endVoting()}>{t('app.whiteboards.vote_show')}</Button>
-          {:else if writable}
-            <Button size="sm" tone="subtle" onclick={() => session.clearVoting()}>{t('app.whiteboards.voting_clear')}</Button>
-          {/if}
-        {/if}
-      </FloatingBar>
-    {/if}
+    <SessionStrip {sessionState} {writable} isBeside={!!sheet && sheet !== 'frames' && !viewport.isCompact} isLevel={isSessionLevel} bind:width={sessionWidth} />
 
     {#if isFileHintShown}
       <FloatingBar class="island file-hint" role="status" data-board-file-hint>
@@ -1538,12 +1509,7 @@
         <IconButton icon="x" size="sm" tone="subtle" label={t('app.whiteboards.file_hint_close')} onclick={() => (isFileHintShown = false)} />
       </FloatingBar>
     {/if}
-    {#if writable}
-      <FloatingBar class="island bottom-left" role="group" aria-label={t('app.whiteboards.history_steps')}>
-        <IconButton size="sm" icon="undo-2" label={t('app.whiteboards.undo')} aria-keyshortcuts="Control+Z Meta+Z" disabledReason={canUndo ? undefined : t('app.whiteboards.nothing_to_undo')} onclick={() => store.undo()} />
-        {#if !viewport.isCompact}<IconButton size="sm" icon="redo-2" label={t('app.whiteboards.redo')} aria-keyshortcuts="Control+Shift+Z Meta+Shift+Z" disabledReason={canRedo ? undefined : t('app.whiteboards.nothing_to_redo')} onclick={() => store.redo()} />{/if}
-      </FloatingBar>
-    {/if}
+    {#if writable}<StepsIsland {store} />{/if}
 
     {#if mode === 'surface'}
       <div class="dock" role="toolbar" aria-label={t('app.whiteboards.tools')} bind:this={toolbar} data-board-tools>
@@ -1925,7 +1891,6 @@
     inset-inline-end: calc(var(--sp-200) + min(var(--layout-pane-width), calc(100% - 2 * var(--sp-200))) + var(--sp-200));
     max-inline-size: calc(100% - min(var(--layout-pane-width), calc(100% - 2 * var(--sp-200))) - 4 * var(--sp-200));
   }
-  .vote-words { display: grid; line-height: var(--lh-tight); }
   .board :global(.pager) { inset-block-start: calc(var(--sp-100) + var(--density-control-md-min) + var(--sp-200)); inset-inline: 0; margin-inline: auto; inline-size: fit-content; }
   .pager-name { font-size: var(--fs-075); padding-inline: var(--sp-050); }
 
@@ -2102,8 +2067,6 @@
       border-radius: var(--r-xl) var(--r-xl) 0 0;
     }
   }
-  .clock { font-variant-numeric: tabular-nums; font-weight: var(--fw-semibold); color: var(--text-primary); }
-  .clock.over { color: var(--text-danger); }
   .canvas { display: block; inline-size: 100%; block-size: 100%; touch-action: none; cursor: grab; }
   .canvas.drawing { cursor: crosshair; }
   .canvas.panning { cursor: grab; }
