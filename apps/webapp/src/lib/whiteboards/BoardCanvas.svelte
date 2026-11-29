@@ -28,10 +28,10 @@
     ReferenceTarget, WhiteboardBacklinkList, WhiteboardComment, WhiteboardCommentList, WhiteboardRead, WhiteboardVersion, WorkItem,
   } from '@hubtask/sync-engine';
   import {
-    DEFAULT_SIZE, ROUTES, SHAPES, align, bounds, box, copy,
-    connectorPoints, elementId, fit, fromMinimap, isKnownKind, minimap, paste, pdfOfJpeg, readCopied, snap,
-    strokesOf, template, toBoard, toSvg, touches, withinFrame, zoomAt,
-    type Element, type ElementKind, type Guide, type Pen, type Point, type Shape, type TemplateName, type Viewport,
+    DEFAULT_SIZE, ROUTES, SHAPES, bounds, box, copy,
+    connectorPoints, elementId, fit, fromMinimap, isKnownKind, minimap, paste, pdfOfJpeg, readCopied,
+    strokesOf, template, toBoard, toSvg, withinFrame, zoomAt,
+    type Element, type ElementKind, type Pen, type Point, type Shape, type TemplateName, type Viewport,
   } from '@hubtask/whiteboard';
   import type { IconName } from '@hubtask/design-system/icons';
 
@@ -39,10 +39,12 @@
   import EntryPicker from '../entries/EntryPicker.svelte';
   import { keyboardTool, tabTarget } from './keys.ts';
   import { isLevelWithIslands } from './islands.ts';
-  import { DOCK, PHONE_DOCK, afterUse, neighbourOf, toolOfKey, type DockTool } from './dock.ts';
+  import { DOCK, PHONE_DOCK, afterUse, neighbourOf, toolOfKey } from './dock.ts';
   import { keepThenReplace } from './restore.ts';
   import { BoardStore } from './store/BoardStore.svelte.ts';
-import { GRID } from './store/commands.ts';
+  import { wheeled } from './tools/hand.ts';
+  import { IDLE, handleDown, pointerDown, pointerMove, pointerUp, type RouterState } from './tools/router.ts';
+  import type { CommandEffect, PointerInfo, Step, Tool, World } from './tools/types.ts';
   import { viewCentre } from './peers.ts';
   import { Presence } from './store/presence.svelte.ts';
   import { SessionState } from './store/sessionstate.svelte.ts';
@@ -98,7 +100,6 @@ import { GRID } from './store/commands.ts';
 
   const { board, collections, onnavigate, heading, back, boardMenu, isNew = false, onbegin, thread }: Props = $props();
 
-  type Tool = DockTool | 'LINK';
 
   const NUDGE = 10;
   const MAP = { width: 224, height: 128 };
@@ -156,7 +157,6 @@ import { GRID } from './store/commands.ts';
   let isGridOn = $state(false);
   // The small map comes on request (W-1).
   let isMapShown = $state(false);
-  let guides = $state<Guide[]>([]);
   let isTemplating = $state(false);
   let templateStart = $state<BoardStart>('RETRO_START_STOP_CONTINUE');
   /** The new board's sheet (scene wnew): open on a board just made and still empty. */
@@ -292,30 +292,24 @@ import { GRID } from './store/commands.ts';
     editing = undefined;
   }
 
-  // --- Pointer -------------------------------------------------------------------------------------
+  // --- Pointer: the tools' reducers decide, this carries out what they answer (tools/router.ts) -----
 
-  type Gesture =
-    | { kind: 'pan'; startX: number; startY: number; viewX: number; viewY: number }
-    | { kind: 'move'; startX: number; startY: number; anchor: string; originX: number; originY: number }
-    | { kind: 'resize'; id: string; originX: number; originY: number }
-    | { kind: 'connect'; from: string; endX: number; endY: number; byHandle?: boolean }
-    | { kind: 'draw'; points: Point[] }
-    | { kind: 'erase' };
-  let gesture = $state<Gesture | undefined>(undefined);
+  let router = $state.raw<RouterState>(IDLE);
+  const gesture = $derived(router.gesture);
+  const guides = $derived(gesture?.kind === 'move' ? gesture.guides : []);
 
   function pointOf(event: PointerEvent | WheelEvent | MouseEvent): Point {
     const rect = surface?.getBoundingClientRect();
     return toBoard(view, { x: event.clientX - (rect?.x ?? 0), y: event.clientY - (rect?.y ?? 0) });
   }
 
-  function erase(at: Point) {
-    const gone = shown.filter((e) => e.kind === 'STROKE' && !e.locked && touches(e, at, 8 / view.zoom)).map((e) => e.id);
-    if (gone.length > 0) model.remove(gone);
+  function pointerOf(event: PointerEvent): PointerInfo {
+    return { id: event.pointerId, type: event.pointerType, client: { x: event.clientX, y: event.clientY }, at: pointOf(event), shift: event.shiftKey, time: performance.now() };
   }
 
-  // Touches down at once: two that lift together without moving are a two-finger tap (undo).
-  const touches2 = new Map<number, { x: number; y: number; at: number }>();
-  let twoFinger = false;
+  const world = (): World => ({
+    tool, isWritable: writable, spaceHeld, isGridOn, view, selected: store.selected, shown, hitAt: (at) => store.hitAt(at), get: (id) => model.get(id),
+  });
 
   /** The tool after one use (W-3), and the dock's word for it. */
   function used() {
@@ -324,173 +318,83 @@ import { GRID } from './store/commands.ts';
     if (tool === 'select') held = false;
   }
 
+  function run(step: Step<RouterState>, event: Event) {
+    router = step.state;
+    for (const effect of step.effects) {
+      if (effect.kind === 'view') view = effect.view;
+      else if (effect.kind === 'keep-focus') event.preventDefault();
+      else if (effect.kind === 'command') perform(effect);
+      else if (effect.kind === 'release') { try { surface?.releasePointerCapture(effect.pointer); } catch { /* never captured */ } }
+      else if (effect.isTried) { try { surface?.setPointerCapture(effect.pointer); } catch { /* ended already */ } }
+      else surface?.setPointerCapture(effect.pointer);
+    }
+  }
+
+  function perform(effect: CommandEffect) {
+    switch (effect.id) {
+      case 'select.choose': store.choose([...effect.args.ids]); break;
+      case 'select.set': store.selected = [...effect.args.ids]; break;
+      case 'move.by': model.move(effect.args.ids, effect.args.dx, effect.args.dy); break;
+      case 'resize.to': model.update(effect.args.id, { width: effect.args.width, height: effect.args.height }); break;
+      case 'object.put': {
+        const id = put(effect.args.kind, effect.args.at);
+        if (id && (model.get(id)?.kind ?? '') !== 'FRAME') {
+          edit(id);
+          void settled().then(() => editor?.focus());
+        }
+        break;
+      }
+      case 'connector.add':
+        if (effect.args.announce) connectTo(effect.args.from, effect.args.to);
+        else model.add({ id: elementId(), kind: 'CONNECTOR', from: effect.args.from, to: effect.args.to, route: 'STRAIGHT', start: 'NONE', end: 'ARROW', x: 0, y: 0, width: 0, height: 0 });
+        break;
+      case 'strokes.add': {
+        const strokes = strokesOf(effect.args.points, pen, () => elementId(), pen === 'HIGHLIGHTER' ? 'amber' : undefined);
+        if (!model.addAll(strokes, actor.account?.id)) toast.show({ text: t('whiteboards.too_many_elements', { maximum: '5000' }), tone: 'danger' });
+        break;
+      }
+      case 'strokes.erase': model.remove(effect.args.ids); break;
+      case 'comment.place':
+        commentAt = effect.args.at;
+        openThread = undefined;
+        void openSheet('comments');
+        break;
+      case 'link.ask':
+        linkAt = effect.args.at;
+        linkDraft = '';
+        isLinking = true;
+        break;
+      case 'history.undo': store.undo(); break;
+      case 'tool.used': used(); break;
+    }
+  }
+
   function down(event: PointerEvent) {
     if (event.pointerType !== 'mouse') hasTouched = true;
     if (editing) commitEdit();
     if (presence.following !== undefined) presence.following = undefined;
-    if (event.pointerType === 'touch') {
-      touches2.set(event.pointerId, { x: event.clientX, y: event.clientY, at: performance.now() });
-      if (touches2.size === 2) { twoFinger = true; gesture = undefined; return; }
-    }
-    const at = pointOf(event);
-    const target = store.hitAt(at);
-    // A pointer that has already ended cannot be captured; the gesture goes on without it.
-    try { surface?.setPointerCapture(event.pointerId); } catch { /* ended already */ }
-    // On a tablet the pen draws whatever tool is chosen; the finger selects and pans (§7).
-    const penDraws = event.pointerType === 'pen' && (tool === 'select' || tool === 'HAND');
-    if (tool === 'HAND' && !penDraws || spaceHeld) {
-      gesture = { kind: 'pan', startX: event.clientX, startY: event.clientY, viewX: view.x, viewY: view.y };
-      return;
-    }
-    if (writable && tool === 'CONNECTOR' && target && target.kind !== 'CONNECTOR') {
-      gesture = { kind: 'connect', from: target.id, endX: at.x, endY: at.y };
-      return;
-    }
-    if (writable && (tool === 'STROKE' || tool === 'HIGHLIGHTER' || penDraws)) {
-      gesture = { kind: 'draw', points: [at] };
-      return;
-    }
-    if (writable && tool === 'ERASER') {
-      gesture = { kind: 'erase' };
-      erase(at);
-      return;
-    }
-    if (tool === 'COMMENT') {
-      commentAt = target ? undefined : at;
-      if (target) store.choose([target.id]);
-      else store.selected = [];
-      openThread = undefined;
-      void openSheet('comments');
-      used();
-      return;
-    }
-    if (writable && tool === 'LINK') {
-      linkAt = at;
-      linkDraft = '';
-      isLinking = true;
-      used();
-      return;
-    }
-    if (writable && (tool === 'STICKY' || tool === 'SHAPE' || tool === 'TEXT' || tool === 'FRAME')) {
-      // The press must not take the focus to the canvas: the words go into the note just placed,
-      // and a held tool's next note would otherwise close as the last one's editor loses focus.
-      event.preventDefault();
-      const id = put(tool, at);
-      used();
-      if (id && (model.get(id)?.kind ?? '') !== 'FRAME') {
-        edit(id);
-        void settled().then(() => editor?.focus());
-      }
-      return;
-    }
-    if (target && target.kind !== 'FRAME') {
-      if (event.shiftKey) store.choose(store.selected.includes(target.id) ? store.selected.filter((id) => id !== target.id) : [...store.selected, target.id]);
-      else if (!store.selected.includes(target.id)) store.choose([target.id]);
-      // A connector follows the objects it joins: chosen, it is changed from the bar, not dragged.
-      if (writable && target.kind !== 'CONNECTOR') gesture = { kind: 'move', startX: at.x, startY: at.y, anchor: target.id, originX: target.x, originY: target.y };
-      return;
-    }
-    if (target && !event.shiftKey) store.choose([target.id]);
-    else if (!target) store.selected = [];
-    gesture = { kind: 'pan', startX: event.clientX, startY: event.clientY, viewX: view.x, viewY: view.y };
+    run(pointerDown(router, pointerOf(event), world()), event);
   }
 
   function moveTo(event: PointerEvent) {
-    const at = pointOf(event);
-    presence.tell(at);
-    const g = gesture;
-    if (!g) return;
-    if (g.kind === 'pan') {
-      view = { ...view, x: g.viewX - (event.clientX - g.startX) / view.zoom, y: g.viewY - (event.clientY - g.startY) / view.zoom };
-    } else if (g.kind === 'move') {
-      moveSelection(g, at);
-    } else if (g.kind === 'resize') {
-      const w = Math.max(24, Math.round(at.x - g.originX));
-      const h = Math.max(24, Math.round(at.y - g.originY));
-      model.update(g.id, { width: isGridOn ? Math.max(GRID, snap(w, GRID)) : w, height: isGridOn ? Math.max(GRID, snap(h, GRID)) : h });
-    } else if (g.kind === 'draw') {
-      g.points.push(at);
-      gesture = { kind: 'draw', points: g.points };
-    } else if (g.kind === 'erase') {
-      erase(at);
-    } else {
-      gesture = { ...g, endX: at.x, endY: at.y };
-    }
-  }
-
-  /**
-   * Moves the chosen objects with the pointer: the object under it lands on the grid when the grid
-   * is on, otherwise aligned to an edge or centre of an object near it, its guide drawn.
-   */
-  function moveSelection(g: Extract<Gesture, { kind: 'move' }>, at: Point) {
-    const anchor = model.get(g.anchor);
-    if (!anchor) return;
-    let x = Math.round(g.originX + at.x - g.startX);
-    let y = Math.round(g.originY + at.y - g.startY);
-    if (isGridOn) {
-      x = snap(x, GRID);
-      y = snap(y, GRID);
-      guides = [];
-    } else {
-      const moving = new Set(store.selected);
-      const all = store.selected.map((id) => model.get(id)).filter((e): e is Element => !!e && e.kind !== 'CONNECTOR');
-      const area = bounds(all);
-      if (area) {
-        const dx = x - anchor.x;
-        const dy = y - anchor.y;
-        const aligned = align(
-          // design-system-lint-ignore: a box on the board, not a side of the page.
-          { left: area.left + dx, top: area.top + dy, right: area.right + dx, bottom: area.bottom + dy },
-          shown.filter((e) => !moving.has(e.id) && e.kind !== 'FRAME' && e.kind !== 'STROKE'),
-          6 / view.zoom,
-        );
-        x += Math.round(aligned.dx);
-        y += Math.round(aligned.dy);
-        guides = aligned.guides;
-      }
-    }
-    if (x !== anchor.x || y !== anchor.y) model.move(store.selected, x - anchor.x, y - anchor.y);
+    const pointer = pointerOf(event);
+    presence.tell(pointer.at);
+    run(pointerMove(router, pointer, world()), event);
   }
 
   function up(event: PointerEvent) {
-    const touch = touches2.get(event.pointerId);
-    touches2.delete(event.pointerId);
-    if (twoFinger) {
-      const still = touch && Math.hypot(event.clientX - touch.x, event.clientY - touch.y) < 12 && performance.now() - touch.at < 400;
-      if (touches2.size === 0) {
-        twoFinger = false;
-        if (still && writable) store.undo();
-      }
-      return;
-    }
-    const g = gesture;
-    gesture = undefined;
-    guides = [];
-    try { surface?.releasePointerCapture(event.pointerId); } catch { /* never captured */ }
-    if (g?.kind === 'draw') {
-      const strokes = strokesOf(g.points, pen, () => elementId(), pen === 'HIGHLIGHTER' ? 'amber' : undefined);
-      if (!model.addAll(strokes, actor.account?.id)) toast.show({ text: t('whiteboards.too_many_elements', { maximum: '5000' }), tone: 'danger' });
-      return;
-    }
-    if (g?.kind === 'connect' && g.byHandle) {
-      const target = store.hitAt(pointOf(event));
-      if (target && target.kind !== 'CONNECTOR' && target.id !== g.from) connectTo(g.from, target.id);
-      return;
-    }
-    if (g?.kind !== 'connect') return;
-    const target = store.hitAt(pointOf(event));
-    if (target && target.kind !== 'CONNECTOR' && target.id !== g.from) {
-      model.add({ id: elementId(), kind: 'CONNECTOR', from: g.from, to: target.id, route: 'STRAIGHT', start: 'NONE', end: 'ARROW', x: 0, y: 0, width: 0, height: 0 });
-    }
-    used();
+    run(pointerUp(router, pointerOf(event), world()), event);
   }
 
-  /** Dragging one of the chosen object's edge handles draws an arrow to where it is let go (W-4). */
+  /** Dragging one of the chosen object's edge handles draws an arrow to where it is let go (W-4); the corner sizes it. */
   function handleStart(event: PointerEvent, e: Element) {
     event.stopPropagation();
-    surface?.setPointerCapture(event.pointerId);
-    const at = pointOf(event);
-    gesture = { kind: 'connect', from: e.id, endX: at.x, endY: at.y, byHandle: true };
+    run(handleDown(router, pointerOf(event), 'connect', e), event);
+  }
+
+  function resizeStart(event: PointerEvent, e: Element) {
+    event.stopPropagation();
+    run(handleDown(router, pointerOf(event), 'resize', e), event);
   }
 
   /** "+" beside a note, or Tab while writing in it: the next note, the same colour, and its words. */
@@ -499,19 +403,11 @@ import { GRID } from './store/commands.ts';
     if (id) edit(id);
   }
 
-  function resizeStart(event: PointerEvent, e: Element) {
-    event.stopPropagation();
-    surface?.setPointerCapture(event.pointerId);
-    gesture = { kind: 'resize', id: e.id, originX: e.x, originY: e.y };
-  }
-
   function wheel(event: WheelEvent) {
     event.preventDefault();
     presence.following = undefined;
     const rect = surface?.getBoundingClientRect();
-    const screen = { x: event.clientX - (rect?.x ?? 0), y: event.clientY - (rect?.y ?? 0) };
-    if (event.ctrlKey || event.metaKey) view = zoomAt(view, screen, event.deltaY < 0 ? 1.1 : 1 / 1.1);
-    else view = { ...view, x: view.x + event.deltaX / view.zoom, y: view.y + event.deltaY / view.zoom };
+    view = wheeled(view, { x: event.clientX - (rect?.x ?? 0), y: event.clientY - (rect?.y ?? 0) }, { deltaX: event.deltaX, deltaY: event.deltaY, zooms: event.ctrlKey || event.metaKey });
   }
 
   // --- Keyboard and clipboard ----------------------------------------------------------------------
