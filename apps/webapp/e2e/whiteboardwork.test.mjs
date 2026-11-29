@@ -166,9 +166,9 @@ test('chromium: a chosen note carries the bar above it in its order, and the car
   // Above the note, or below it where the room above cannot hold the bar clear of its quick handles.
   const chosenBox = await box(page.getByRole('application').locator('g.chosen'));
   assert.ok(above.y + above.height <= chosenBox.y || above.y >= chosenBox.y + chosenBox.height, 'the bar covers the selection');
-  // Its act is a secondary like every bar's, never a brand tint of its own (B-3).
+  // Its act is a quiet button like the bar's others, never a brand tint of its own (B-3, scene select).
   const task = bar.locator('[data-bar="task.make"] button');
-  assert.equal(await task.getAttribute('data-tone'), 'secondary', 'Make a task is not the bar\'s secondary');
+  assert.equal(await task.getAttribute('data-tone'), 'subtle', 'Make a task is not the bar\'s quiet button');
   // *Task from it* creates, so it is a dialog of size S (G6, L-7).
   await task.click();
   const dialog = page.getByRole('dialog', { name: 'Make a task from it' });

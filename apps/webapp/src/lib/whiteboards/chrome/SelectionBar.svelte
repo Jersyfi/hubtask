@@ -177,7 +177,7 @@
     {:else if id === 'task.make' && isFoot}
       <IconButton icon="square-check" label={taskWordsNow} onclick={() => (store.isMakingTask = true)} />
     {:else if id === 'task.make'}
-      <Button size="sm" tone="secondary" icon="square-check" onclick={() => (store.isMakingTask = true)}>{taskWordsNow}</Button>
+      <Button size="sm" tone="subtle" icon="square-check" onclick={() => (store.isMakingTask = true)}>{taskWordsNow}</Button>
     {:else if (id === 'file.open' || id === 'card.open') && isFoot}
       <IconButton icon="external-link" label={t(id === 'file.open' ? 'app.whiteboards.file_open_button' : 'app.whiteboards.card_open_entry')} onclick={() => run(id)} />
     {:else if id === 'file.open' || id === 'card.open'}
