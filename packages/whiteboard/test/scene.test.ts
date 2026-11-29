@@ -242,3 +242,13 @@ test('keeps a kind it does not know with all its members, and never changes them
   board.remove(['t']);
   assert.equal(board.size, 0);
 });
+
+test('a change is reported as this device\'s own unless another writer made it or a seed wrote it', () => {
+  const [anna, bert] = pair();
+  const seen: boolean[] = [];
+  bert.observe((_ids, _structural, own) => seen.push(own));
+  bert.seed([sticky('s')]);
+  bert.add(sticky('b'));
+  anna.add(sticky('a'));
+  assert.deepEqual(seen, [false, true, false]);
+});

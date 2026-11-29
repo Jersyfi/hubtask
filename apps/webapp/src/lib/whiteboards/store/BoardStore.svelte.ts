@@ -5,11 +5,18 @@
  * One board's state and its commands (`specification-client.md` §2.3): the live document and its
  * connection, the save beside it, what is chosen, and the commands that put, choose, remove, undo
  * and redo. The canvas draws what this holds and calls its commands; nothing here draws.
+ *
+ * **One client saves** (A-4, §3.5): among the writers connected, the one with the lowest client
+ * identifier (`isSaver`); the others save only when they leave with a change of their own made in
+ * the last ten seconds. A disconnected client is not a saver: its changes reach the saver when it
+ * reconnects.
  */
 
 import { LiveDocument, type LiveSocket, type LiveStatus } from '@hubtask/editor';
 import type { WhiteboardRead } from '@hubtask/sync-engine';
-import { withGroups, type Element, type ElementKind, type Point, type Shape, type Viewport } from '@hubtask/whiteboard';
+import {
+  FAILURES_BEFORE_SILENCE, LEAVE_SAVE_MS, WRITES, WRITES_FIELD, isSaver, withGroups, type Element, type ElementKind, type Point, type Shape, type Viewport,
+} from '@hubtask/whiteboard';
 
 import { announcer } from '../../announce.svelte.ts';
 import { actor } from '../../data/account.svelte.ts';
@@ -57,6 +64,10 @@ export class BoardStore {
   /** The scene the server holds: a save of the same again is not sent, so opening and leaving a board write nothing. */
   #held: string;
   readonly #saved: readonly Element[];
+  /** When this device's person last changed the board, for the save on leaving. */
+  #ownAt = Number.NEGATIVE_INFINITY;
+  /** Saves that failed in a row; at `FAILURES_BEFORE_SILENCE` this writer stops announcing that it writes. */
+  #failures = 0;
 
   constructor(board: WhiteboardRead, options: BoardStoreOptions) {
     this.board = board;
@@ -107,7 +118,10 @@ export class BoardStore {
    */
   connect(options: { awareness: Record<string, unknown>; onSynced: () => void; onPeers: () => void }): () => void {
     const { board, writable, model, history } = this;
-    const stop = model.observe((ids) => this.#changed(ids));
+    const stop = model.observe((ids, _structural, own) => {
+      if (own) this.#ownAt = Date.now();
+      this.#changed(ids);
+    });
     const stopHistory = history.observe(() => {
       this.canUndo = history.canUndo;
       this.canRedo = history.canRedo;
@@ -134,11 +148,11 @@ export class BoardStore {
       },
     });
     this.connection = live;
-    live.awareness.setLocalState(options.awareness);
+    live.awareness.setLocalState(writable ? { ...options.awareness, [WRITES_FIELD]: WRITES } : options.awareness);
     live.awareness.on('change', options.onPeers);
     return () => {
       clearTimeout(this.#timer);
-      if (this.isLive && writable) void this.save();
+      if (this.isLive && writable && (this.#isSaver() || (this.#connected() && Date.now() - this.#ownAt <= LEAVE_SAVE_MS))) void this.save();
       stop();
       stopHistory();
       live.awareness.off('change', options.onPeers);
@@ -158,9 +172,22 @@ export class BoardStore {
       const by = e.kind === 'STICKY' ? model.makerOf(e.id) : undefined;
       return by ? [[e.id, by] as const] : [];
     }));
-    if (!this.writable || !this.isLive) return;
+    if (!this.writable || !this.isLive || !this.#isSaver()) return;
     clearTimeout(this.#timer);
-    this.#timer = setTimeout(() => void this.save(), SAVE_AFTER);
+    this.#timer = setTimeout(() => {
+      if (this.#isSaver()) void this.save();
+    }, SAVE_AFTER);
+  }
+
+  #connected(): boolean {
+    return this.status === 'connected' && this.connection !== undefined;
+  }
+
+  /** Whether this device saves now. */
+  #isSaver(): boolean {
+    const live = this.connection;
+    if (!live || !this.writable || !this.#connected()) return false;
+    return isSaver(live.awareness.getStates(), this.doc.clientID, this.#failures >= FAILURES_BEFORE_SILENCE);
   }
 
   /** Saves the scene beside the live document where it differs from what the server holds; a failure is said. */
@@ -177,7 +204,15 @@ export class BoardStore {
     const scene = this.model.scene();
     const key = sceneKey(scene);
     if (key === this.#held) return;
-    await whiteboards.saveScene(this.board, scene as never);
+    try {
+      await whiteboards.saveScene(this.board, scene as never);
+    } catch (error) {
+      this.#failures += 1;
+      if (this.#failures === FAILURES_BEFORE_SILENCE) this.connection?.awareness.setLocalStateField(WRITES_FIELD, undefined);
+      throw error;
+    }
+    if (this.#failures >= FAILURES_BEFORE_SILENCE) this.connection?.awareness.setLocalStateField(WRITES_FIELD, WRITES);
+    this.#failures = 0;
     this.#held = key;
   }
 

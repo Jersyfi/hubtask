@@ -622,14 +622,15 @@ member ship in stage F2 (`build-plan.md` §4), before any stage writes a version
   save replaces the scene whole and the server answers both. That is the only case of two savers,
   and it ends with the next awareness update.
 * **Offline:** a client whose connection is down is not a saver; its changes reach the saver when
-  it reconnects. It never sends a save while `status !== 'live'`.
+  it reconnects. It never sends a save while its live document's status is not `connected`.
 * **An old client** (§1.4) announces nothing and saves as today. Over a board whose saved scene
   holds anything of version 2 its saves are refused (`specification.md` §2.10) and store nothing;
   over a board of version 1 they store what it knows, which is all the board holds.
 * **A saver whose saves fail** (a session that ran out while the socket stayed up, a server
   error) stops announcing `writes: 2` after its second failure in a row, so the next lowest writer
-  saves; it announces it again after its next successful save. This keeps the work of everyone
-  present from waiting on one failing client. A refused save shows its toast once per board and
+  saves; it announces it again after its next successful save. While no other writer announces, it
+  still saves, or nobody would. This keeps the work of everyone present from waiting on one
+  failing client. A refused save shows its toast once per board and
   reason until a save succeeds.
 
 ### 3.6 Undo of commands with several objects

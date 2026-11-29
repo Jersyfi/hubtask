@@ -446,11 +446,12 @@ export class Board {
   /**
    * Calls back after every change, local or another writer's, with the objects it touched;
    * `structural` where an object came or went. A connector whose end came or went is among the
-   * touched, since whether it stands on the board follows its ends (`#attached`). Answers the
+   * touched, since whether it stands on the board follows its ends (`#attached`). `own` where the
+   * change was made on this device by its person - not another writer's, not a seed. Answers the
    * unsubscription.
    */
-  observe(changed: (ids: ReadonlySet<string>, structural: boolean) => void): () => void {
-    const handler = (events: Y.YEvent<Y.AbstractType<unknown>>[]) => {
+  observe(changed: (ids: ReadonlySet<string>, structural: boolean, own: boolean) => void): () => void {
+    const handler = (events: Y.YEvent<Y.AbstractType<unknown>>[], transaction: Y.Transaction) => {
       const ids = new Set<string>();
       let structural = false;
       for (const event of events) {
@@ -469,7 +470,7 @@ export class Board {
           if (came.has(String(stored.get('from') ?? '')) || came.has(String(stored.get('to') ?? ''))) ids.add(id);
         });
       }
-      changed(ids, structural);
+      changed(ids, structural, transaction.local && transaction.origin !== SEEDED);
     };
     this.#map.observeDeep(handler);
     return () => this.#map.unobserveDeep(handler);
