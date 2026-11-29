@@ -77,9 +77,9 @@ Never two full verification runs at once; nothing runs beside `make gate-selftes
 | S13 Coherence pass | open | | |
 | S14 Presentation | open | | |
 
-**Next step (S5):** P1, the replica's types, then the components P2-P10 one step each, as
-[`stages/s5.md`](./stages/s5.md) cuts them; P11 closes the stage. The owner's open items stand
-under [*Decisions*](#decisions). S3's R15 moves to S13.
+**Next step (S5):** P7, `WorkItemCard` with the parent chip and the children's count and bar,
+then P8-P10 and P11, as [`stages/s5.md`](./stages/s5.md) cuts them; P1-P6 are done and recorded
+there. The owner's open items stand under [*Decisions*](#decisions). S3's R15 moves to S13.
 
 ## Decisions
 
