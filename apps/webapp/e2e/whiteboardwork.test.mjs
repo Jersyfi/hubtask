@@ -566,6 +566,15 @@ test('chromium 820 px: on a tablet the board reaches the window\'s foot, the cor
   // The touch hint is under no island: above the raised corner, and the seams stay hairlines.
   const hint = await box(page.locator('[data-board-touch-hint]'));
   assert.ok(hint.y + hint.height <= corner.y, 'the touch hint lies under the view\'s corner');
+  // With the map shown the corner stands taller, and the hint above it still.
+  await page.getByRole('button', { name: 'Map of the whiteboard' }).first().click();
+  await page.locator('button[data-board-map]').waitFor({ timeout: 5_000 });
+  const tall = await box(page.locator('.corner'));
+  assert.ok(tall.height > corner.height, 'the map did not stand in the corner');
+  const above = await box(page.locator('[data-board-touch-hint]'));
+  assert.ok(above.y + above.height <= tall.y, 'with the map shown the touch hint lies under the view\'s corner');
+  await page.getByRole('button', { name: 'Map of the whiteboard', pressed: true }).click();
+  await page.locator('button[data-board-map]').waitFor({ state: 'detached', timeout: 5_000 });
   for (const seam of await page.locator('[data-bar-seam]').all()) assert.ok((await seam.boundingBox()).width <= 1, 'a seam is drawn wider than a hairline');
   // No bottom bar on a tablet, so the board reaches the window's foot.
   const stage = await box(page.locator('.stage'));

@@ -10,17 +10,21 @@
   import type { BoardStore } from '../store/BoardStore.svelte.ts';
 
   const { store }: { store: BoardStore } = $props();
+  /** Where `ViewIsland` raises its corner over the dock's row, and whether the map stands in it. */
+  const isCornerRaised = $derived(!viewport.isCompact && viewport.isBelowExpanded);
+  const isMapShown = $derived(store.isMapShown && store.elements.length > 0);
 </script>
 
 {#if viewport.isCoarse && !viewport.isCompact && store.writable && store.mode === 'surface' && !store.hasTouched}
-  <p class="touch-hint" data-board-touch-hint><Icon name="pencil" size="sm" />{t('app.whiteboards.touch_hint')}</p>
+  <p class="touch-hint" data-board-touch-hint data-above={isCornerRaised ? (isMapShown ? 'map' : 'corner') : undefined}><Icon name="pencil" size="sm" />{t('app.whiteboards.touch_hint')}</p>
 {/if}
 
 <style>
-  /* Above the view's corner, which a tablet raises over the dock's row: the hint is never under it. */
+  /* Above the dock's row; where the view's corner stands over that row, above the corner, and
+     above its map when the map is shown: the hint is never under it. */
   .touch-hint {
     position: absolute;
-    inset-block-end: calc(var(--sp-200) + 2 * var(--density-control-md-min) + var(--sp-300) + var(--sp-200));
+    inset-block-end: calc(var(--sp-200) + var(--density-control-md-min) + var(--sp-300));
     inset-inline: 0;
     display: flex;
     align-items: center;
@@ -35,4 +39,6 @@
     font-size: var(--fs-075);
     pointer-events: none;
   }
+  .touch-hint[data-above] { inset-block-end: calc(var(--sp-200) + 2 * var(--density-control-md-min) + var(--sp-300) + var(--sp-200)); }
+  .touch-hint[data-above='map'] { inset-block-end: calc(var(--sp-200) + 2 * var(--density-control-md-min) + var(--sp-300) + var(--sp-100) + var(--sp-1600) + var(--sp-200)); }
 </style>
