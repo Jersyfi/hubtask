@@ -70,8 +70,9 @@ Never two full verification runs at once; nothing runs beside `make gate-selftes
 | S13 Coherence pass | open | | |
 | S14 Presentation | open | | |
 
-**Next step (S4):** the rest of P2 of the [S4 record](./stages/s4.md): `FindTrashedGoal`, the
-`RestoreGoal` use case and `restoreGoal`, then dashboards in the trash the same way. Open for the
+**Next step (S4):** P3 of the [S4 record](./stages/s4.md): sprints and releases in the trash while
+planned, each with its `:restore` and its branch in the one trash (premise 147, choice 329), then
+P4 and P5. New for the owner: choice 325. Open for the
 owner from S2: choice 170, with the choices the S2 record names for the owner or the reviewer; from
 S3, choices 196 (built as its proposal, choice 287), 211, 213, 225 (with choice 239's question),
 230, 251, 262 (each built, open to overrule), 273 (built as the specification reads, with a
