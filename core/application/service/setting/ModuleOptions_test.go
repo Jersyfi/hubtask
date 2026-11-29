@@ -406,9 +406,9 @@ type waiting map[shared.ID]int
 
 func (w waiting) Pending(_ context.Context, hubID shared.ID) (int, error) { return w[hubID], nil }
 
-// Drafts is the hub's own switch (premise 92): a hub switches it on with nothing
+// Drafts is decided as the flag it was (domain-model.md §2): a hub switches it on with nothing
 // stored above, the workspace stores none, and a hub leaves it only once no draft waits, as
-// SetSpaceDrafts does (choice 249).
+// SetSpaceDrafts does (UC-DOC-15).
 func TestDraftsLeaveAHubOnlyOnceNoDraftWaits(t *testing.T) {
 	ctx := context.Background()
 	wiki := func(pending int) (settingservice.Modules, *memorySettings) {
