@@ -102,9 +102,12 @@
   </InContext>
 {:else}
 <!-- The tree is the container the indent is measured against; the pane's width is the token's. -->
-<div class="tree" data-pane={mode === 'subtree' ? '' : undefined}>
-<Stack gap="050">
+{#snippet rowList()}
   {#each rows as row (row.id)}
+    {#snippet rowTrailing()}
+      <Badge>{row.type.replace('_', ' ').toLowerCase()}</Badge>
+      <IconButton icon="ellipsis" label={`Actions for ${row.title}`} size="sm" />
+    {/snippet}
     <TaskRow
       type={row.type}
       title={row.title}
@@ -120,16 +123,16 @@
       entryKey={mode === 'anywhere' ? `SA-${row.id.charCodeAt(0) - 90}` : undefined}
       outlineNumber={row.number ? outlineNumber(row.number) : undefined}
       colorToken={mode === 'numbered' || mode === 'twelve' ? LEVEL_COLOURS[row.type] : undefined}
+      isRuled={mode === 'numbered'}
+      hasStrongTitle={mode === 'numbered' && row.type === 'TASK'}
       onToggleComplete={() =>
         (done = done.includes(row.id) ? done.filter((id) => id !== row.id) : [...done, row.id])}
-    >
-      {#snippet trailing()}
-        <Badge>{row.type.replace('_', ' ').toLowerCase()}</Badge>
-        <IconButton icon="ellipsis" label={`Actions for ${row.title}`} size="sm" />
-      {/snippet}
-    </TaskRow>
+      trailing={mode === 'numbered' ? undefined : rowTrailing}
+    />
   {/each}
-</Stack>
+{/snippet}
+<div class="tree" data-pane={mode === 'subtree' ? '' : undefined} data-table={mode === 'numbered' ? '' : undefined}>
+  {#if mode === 'numbered'}{@render rowList()}{:else}<Stack gap="050">{@render rowList()}</Stack>{/if}
 </div>
 {/if}
 
@@ -137,4 +140,12 @@
   .tree { container-type: inline-size; }
 
   .tree[data-pane] { max-inline-size: var(--layout-pane-width); }
+
+  /* Scene #s9's table: one region, its rows ruled apart. */
+  .tree[data-table] {
+    overflow: hidden;
+    border: var(--bw-hairline) solid var(--border-subtle);
+    border-radius: var(--r-lg);
+    background: var(--bg-surface);
+  }
 </style>

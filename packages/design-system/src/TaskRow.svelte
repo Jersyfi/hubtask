@@ -95,6 +95,8 @@
      * on every row, the top included, as scene #s9 draws it. Absent, the grey mark below the top.
      */
     colorToken?: string;
+    /** Whether the title is set bold: the level that holds the others' plan, a phase of scene #s9. */
+    hasStrongTitle?: boolean;
   }
 
   const {
@@ -120,6 +122,7 @@
     entryKey,
     outlineNumber,
     colorToken,
+    hasStrongTitle = false,
   }: Props = $props();
 
   const indent = $derived(rowIndentOf(depth));
@@ -139,7 +142,7 @@
   const mark = $derived(MARKS[type] ?? 'circle-check');
 </script>
 
-<div class="task-row" style:--depth={indent} data-numbered={outlineNumber !== undefined ? '' : undefined} data-type={type} data-completed={isCompleted ? '' : undefined} data-pending={pendingLabel !== undefined ? '' : undefined} data-one-line={isOneLine ? '' : undefined} data-ruled={isRuled ? '' : undefined}>
+<div class="task-row" style:--depth={indent} data-numbered={outlineNumber !== undefined ? '' : undefined} data-type={type} data-completed={isCompleted ? '' : undefined} data-pending={pendingLabel !== undefined ? '' : undefined} data-one-line={isOneLine ? '' : undefined} data-ruled={isRuled ? '' : undefined} data-strong={hasStrongTitle ? '' : undefined}>
   {#if outlineNumber !== undefined}<span class="number" title={outlineNumber}>{outlineNumber}</span>{/if}
   <ListRow {href} onactivate={onOpen} isSelected={isCurrent} {trailing}>
     {#snippet leading()}
@@ -287,6 +290,15 @@
     border-color: transparent transparent var(--border-subtle);
   }
   .task-row[data-ruled] > :global(.row:hover) { border-color: transparent transparent var(--border-subtle); background: var(--bg-surface-hover); }
+  /* A numbered table's rule runs under the number too, across the whole line (scene #s9). */
+  .task-row[data-ruled][data-numbered] {
+    grid-template-columns: calc(var(--layout-level-number) + var(--sp-150)) minmax(0, 1fr);
+    border-block-end: var(--bw-hairline) solid var(--border-subtle);
+    background: var(--bg-surface);
+  }
+  .task-row[data-ruled][data-numbered] > :global(.row),
+  .task-row[data-ruled][data-numbered] > :global(.row:hover) { border-color: transparent; }
+  .task-row[data-ruled][data-numbered] .number { padding-inline-start: var(--sp-150); }
   /* One line from a tablet's width, also in a list a panel narrows: the viewport decides (N14). */
   /* design-system-lint-ignore: `primitive.breakpoint.medium` (600px); a media query cannot read a custom property. */
   @media (width >= 600px) {
@@ -322,6 +334,8 @@
     overflow: hidden;
     overflow-wrap: anywhere;
   }
+
+  .task-row[data-strong] .title { font-weight: var(--fw-bold); }
 
   .task-row[data-one-line] .title { display: block; white-space: nowrap; text-overflow: ellipsis; min-inline-size: 0; }
 
