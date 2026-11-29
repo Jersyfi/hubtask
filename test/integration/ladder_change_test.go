@@ -123,6 +123,8 @@ func TestALadderChangePreviewsWhatARemovedLevelReaches(t *testing.T) {
 			t.Fatalf("the preview with %q answered %d: %s", removed, answer.Code, answer.Body)
 		}
 		var preview struct {
+			Narrows bool              `json:"narrows"`
+			Levels  []json.RawMessage `json:"levels"`
 			Relevel []struct {
 				From     string `json:"from"`
 				To       any    `json:"to"`
@@ -136,6 +138,11 @@ func TestALadderChangePreviewsWhatARemovedLevelReaches(t *testing.T) {
 		if len(preview.Relevel) != 1 || preview.Relevel[0].From != f.epic || preview.Relevel[0].To != to ||
 			preview.Relevel[0].Entries != 2 || preview.Relevel[0].Children != 1 {
 			t.Errorf("with %q the preview says %+v, want the epic's 2 entries, 1 with children, to %v", removed, preview.Relevel, to)
+		}
+		// The task keeps the epic's shape offered, so nothing narrows by shape: the epics are said
+		// by relevel alone, which the save bar's reach counts.
+		if preview.Narrows || len(preview.Levels) != 0 {
+			t.Errorf("with %q the preview narrows %v by %d levels, want neither", removed, preview.Narrows, len(preview.Levels))
 		}
 	}
 	if got := f.levelOf(ctx, t, f.epicA); got != f.epic {

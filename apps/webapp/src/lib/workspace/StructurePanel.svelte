@@ -627,6 +627,8 @@
     return renderProblem((params ? { ...problem, params } : problem) as TransportError, messages);
   }
   const sayRefusal = (error: unknown): string => problemOf(error).message;
+  /** A level's shape, as the ladder in force holds it: what the save bar's reach counts by. */
+  const shapeOfRung = (key: string): string | undefined => structure?.settings.ladder?.find((rung) => rung.key === key)?.shape;
 
   const relevel = $derived<Relevel | undefined>(
     narrowing && structure?.settings.ladder && values.ladder
@@ -798,9 +800,9 @@
     savingLabel={t('app.workspace.saving')}
     onDiscard={discard}
     onSave={() => (behind ? applyMine() : void save())}
-    reachLabel={reach ? reachOf(reach.preview, t) : undefined}
+    reachLabel={reach ? reachOf(reach.preview, t, shapeOfRung) : undefined}
     planLabel={t('app.settings.show_plan')}
-    onPlan={reach?.preview.narrows ? () => (narrowing = reach) : undefined}
+    onPlan={reach?.preview.narrows || (reach?.preview.relevel ?? []).length > 0 ? () => (narrowing = reach) : undefined}
   />
 {/snippet}
 
