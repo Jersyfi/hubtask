@@ -46,3 +46,24 @@ export function isSaver(states: ReadonlyMap<number, unknown>, self: number, sile
 export function owesSave(saver: { was: boolean; now: boolean; reconnected: boolean }, scene: () => string, held: string): boolean {
   return saver.now && (!saver.was || saver.reconnected) && scene() !== held;
 }
+
+/** The pause after the last change before a save, for a scene up to one MiB. */
+export const PAUSE_MS = 1200;
+/** No change waits longer than this for its save, at every size. */
+export const LONGEST_WAIT_MS = 10_000;
+const MIB = 1024 * 1024;
+
+/**
+ * The pause after the last change before the saver saves (A-4): 1,200 ms up to 1 MiB, then evenly
+ * longer to 10 s at 4 MiB, so a large scene is written less often while it is drawn on.
+ */
+export function pauseFor(sceneBytes: number): number {
+  if (sceneBytes <= MIB) return PAUSE_MS;
+  if (sceneBytes >= 4 * MIB) return LONGEST_WAIT_MS;
+  return Math.round(PAUSE_MS + ((LONGEST_WAIT_MS - PAUSE_MS) * (sceneBytes - MIB)) / (3 * MIB));
+}
+
+/** How long the save waits now: the pause, but never past the longest wait since the first unsaved change. */
+export function waitFor(sceneBytes: number, sinceFirstUnsaved: number): number {
+  return Math.max(0, Math.min(pauseFor(sceneBytes), LONGEST_WAIT_MS - sinceFirstUnsaved));
+}

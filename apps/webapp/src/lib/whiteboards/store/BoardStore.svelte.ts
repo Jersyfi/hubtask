@@ -18,7 +18,7 @@ import type {
   ReferenceTarget, WhiteboardBacklinkList, WhiteboardComment, WhiteboardRead, WhiteboardVersion,
 } from '@hubtask/sync-engine';
 import {
-  zoomAt, FAILURES_BEFORE_SILENCE, LEAVE_SAVE_MS, WRITES, WRITES_FIELD, DEFAULT_SIZE, bounds, box, copy, elementId, fit, isKnownKind, isSaver, owesSave, paste, template, withGroups, type Element, type ElementKind, type Point, type Shape, type TemplateName, type Viewport,
+  zoomAt, FAILURES_BEFORE_SILENCE, LEAVE_SAVE_MS, WRITES, WRITES_FIELD, DEFAULT_SIZE, bounds, box, copy, elementId, fit, isKnownKind, isSaver, owesSave, paste, waitFor, template, withGroups, type Element, type ElementKind, type Point, type Shape, type TemplateName, type Viewport,
 } from '@hubtask/whiteboard';
 
 import { announcer } from '../../announce.svelte.ts';
@@ -30,6 +30,7 @@ import { resolveRequest } from '../../data/links.svelte.ts';
 import { media } from '../../data/media.svelte.ts';
 import { unsentDocuments } from '../../data/unsentdocs.ts';
 import { liveKeeper } from '../../data/unsentkeeper.ts';
+import { manifest } from '../../data/capabilities.svelte.ts';
 import { BOARD_COLOURS, cardEntries, entryOfNote, linkAddress, pinOf, threadsOf, whiteboards } from '../../data/whiteboards.svelte.ts';
 import { toast } from '../../frame/toasts.svelte.ts';
 import { firstPageOf, type FirstPage } from '../../files/firstPage.ts';
@@ -46,6 +47,7 @@ import { sceneKey } from '../scene.ts';
 import type { BoardStart } from '../BoardTemplates.svelte';
 import type { Gesture, Tool } from '../tools/types.ts';
 import { placed } from './placing.ts';
+import { SceneSize, fullnessOf, limitsOf } from './size.ts';
 import { LiveScene } from './livescene.ts';
 
 /** What lies on the board as a picture (F-4); every other file is a card. */
@@ -64,8 +66,6 @@ type EntryKind = Parameters<typeof entryOfNote>[2];
 /** The least side a key or a handle sizes an object to, in board units. */
 const LEAST_SIDE = 24;
 
-/** A pause in the drawing before the scene is saved beside the live document. */
-const SAVE_AFTER = 1200;
 
 /** The one pane open beside the board at a time; `links` is *Pointing here*. */
 export type Pane = 'session' | 'comments' | 'history' | 'links' | 'frames' | 'export';
@@ -143,6 +143,13 @@ export class BoardStore {
     title: null, people: null, titleWidth: 0, peopleWidth: 0, sessionWidth: 0,
   });
 
+  /** The scene's size in bytes as the save sends it, kept as a sum per object (§3.5). */
+  sceneBytes = $state(0);
+  /** How full the board is by its nearest limit, from four fifths on (W-14). */
+  fullness = $derived(fullnessOf(limitsOf(manifest.value?.limits as Record<string, unknown> | undefined), {
+    elements: this.elements.length, bytes: this.sceneBytes, files: this.elements.filter((e) => !!e.media_id).length,
+  }));
+
   /** The one object chosen, where exactly one is. */
   chosen = $derived(this.selected.length === 1 ? this.byId.get(this.selected[0] ?? '') : undefined);
   frames = $derived(this.elements.filter((e) => e.kind === 'FRAME'));
@@ -184,6 +191,9 @@ export class BoardStore {
   #ownAt = Number.NEGATIVE_INFINITY;
   /** Saves that failed in a row; at `FAILURES_BEFORE_SILENCE` this writer stops announcing that it writes. */
   #failures = 0;
+  readonly #size: SceneSize;
+  /** When the first change the server has not had was taken in: no change waits more than the longest wait. */
+  #firstUnsaved: number | undefined;
 
   constructor(board: WhiteboardRead, navigate: (path: string) => void) {
     this.board = board;
@@ -193,6 +203,8 @@ export class BoardStore {
     this.#held = sceneKey(this.#saved);
     this.scene = new LiveScene(this.#saved, !this.writable);
     this.elements = this.scene.elements;
+    this.#size = new SceneSize(this.#saved);
+    this.sceneBytes = typeof board.scene_bytes === 'number' ? board.scene_bytes : this.#size.bytes;
   }
 
   get model() {
@@ -288,6 +300,9 @@ export class BoardStore {
     const { scene, model } = this;
     scene.refresh(ids);
     this.elements = scene.elements;
+    if (ids) this.#size.apply(ids, (id) => scene.byId.get(id));
+    else this.#size.reset(this.elements);
+    this.sceneBytes = this.#size.bytes;
     this.version += 1;
     this.makers = new Map(this.elements.flatMap((e) => {
       const by = e.kind === 'STICKY' ? model.makerOf(e.id) : undefined;
@@ -307,9 +322,11 @@ export class BoardStore {
 
   #schedule(): void {
     clearTimeout(this.#timer);
+    const now = Date.now();
+    this.#firstUnsaved ??= now;
     this.#timer = setTimeout(() => {
       if (this.#isSaver()) void this.save();
-    }, SAVE_AFTER);
+    }, waitFor(this.sceneBytes, now - this.#firstUnsaved));
   }
 
   #connected(): boolean {
@@ -336,9 +353,12 @@ export class BoardStore {
   async keep(): Promise<void> {
     const scene = this.model.scene();
     const key = sceneKey(scene);
-    if (key === this.#held) return;
+    if (key === this.#held) { this.#firstUnsaved = undefined; return; }
+    this.#firstUnsaved = undefined;
+    const asked = this.version;
+    let stored: { scene_bytes?: number };
     try {
-      await whiteboards.saveScene(this.board, scene as never);
+      stored = await whiteboards.saveScene(this.board, scene as never);
     } catch (error) {
       this.#failures += 1;
       if (this.#failures === FAILURES_BEFORE_SILENCE) this.connection?.awareness.setLocalStateField(WRITES_FIELD, undefined);
@@ -347,6 +367,11 @@ export class BoardStore {
     if (this.#failures >= FAILURES_BEFORE_SILENCE) this.connection?.awareness.setLocalStateField(WRITES_FIELD, WRITES);
     this.#failures = 0;
     this.#held = key;
+    // The server's measure, until the next change re-measures what it touched.
+    if (typeof stored.scene_bytes === 'number' && this.version === asked) {
+      this.#size.tell(stored.scene_bytes);
+      this.sceneBytes = stored.scene_bytes;
+    }
   }
 
   /** The board point in the middle of the view. */

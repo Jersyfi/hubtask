@@ -4,7 +4,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-import { isSaver, owesSave } from '../src/index.ts';
+import { LONGEST_WAIT_MS, isSaver, owesSave, pauseFor, waitFor } from '../src/index.ts';
 
 const writer = { name: 'A writer', writes: 2 };
 const reader = { name: 'A reader' };
@@ -65,4 +65,22 @@ test('a writer that becomes the saver, or comes back online as the saver, saves 
   assert.equal(owesSave({ was: true, now: false, reconnected: false }, scene('changed'), 'saved'), false);
   assert.equal(owesSave({ was: false, now: false, reconnected: true }, scene('changed'), 'saved'), false);
   assert.equal(asked, 0, 'the scene was read where no save could follow');
+});
+
+test('the pause grows with the size: 1,200 ms up to 1 MiB, 10 s at 4 MiB, evenly between', () => {
+  const MIB = 1024 * 1024;
+  assert.equal(pauseFor(0), 1200);
+  assert.equal(pauseFor(MIB), 1200);
+  assert.equal(pauseFor(2.5 * MIB), 5600, 'halfway between 1 and 4 MiB is halfway between the pauses');
+  assert.equal(pauseFor(4 * MIB), 10_000);
+  assert.equal(pauseFor(6 * MIB), 10_000, 'a board stored before the limit waits no longer');
+  for (let bytes = MIB; bytes < 4 * MIB; bytes += MIB / 8) assert.ok(pauseFor(bytes + MIB / 8) > pauseFor(bytes), `${bytes}`);
+});
+
+test('the longest wait is 10 s after the first unsaved change, at every size', () => {
+  for (const bytes of [0, 2 * 1024 * 1024, 4 * 1024 * 1024]) {
+    assert.equal(waitFor(bytes, 0), pauseFor(bytes));
+    assert.equal(waitFor(bytes, 9_500), Math.min(pauseFor(bytes), 500));
+    assert.equal(waitFor(bytes, LONGEST_WAIT_MS + 3_000), 0, 'a drawing that never rests is saved at once');
+  }
 });
