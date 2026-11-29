@@ -23,9 +23,17 @@ import type { LayoutStore } from './layoutmemory.ts';
 export type ListField = 'key' | 'type' | 'requester' | 'priority' | 'sla' | 'amount' | 'column' | 'due' | 'people' | 'labels' | 'progress' | `cf.${string}`;
 export const LIST_FIELDS: readonly ListField[] = ['key', 'type', 'requester', 'priority', 'sla', 'amount', 'column', 'due', 'people', 'labels', 'progress'];
 
-/** How the top level is grouped: nothing, or by one value each entry has. */
-export type ListGrouping = 'none' | 'status' | 'type' | 'category' | 'column' | 'assignee' | 'due';
+/**
+ * How the top level is grouped: nothing, by one value each entry has, or - grouped by the server,
+ * which alone knows a parent the reader may not see - by the parent or by a level further up.
+ */
+export type ListGrouping = 'none' | 'status' | 'type' | 'category' | 'column' | 'assignee' | 'due' | ParentGrouping;
+export type ParentGrouping = 'parent' | `ancestor.${string}`;
 export const LIST_GROUPINGS: readonly ListGrouping[] = ['none', 'status', 'type', 'category', 'column', 'assignee', 'due'];
+
+/** Whether the server groups the list: by the parent or a level above (UC-WRK-49 check 2). */
+export const isParentGrouping = (grouping: string): grouping is ParentGrouping =>
+  grouping === 'parent' || /^ancestor\.[a-z][a-z0-9_]*$/u.test(grouping);
 
 /** Where a done entry goes: where it stands, gathered at the end, or out of sight. */
 export type DonePlacement = 'inline' | 'bottom' | 'hidden';
@@ -56,6 +64,8 @@ export interface ListOffer {
   readonly runsWorkflow?: boolean;
   /** The custom fields in force, offered as `cf.<key>` columns after the collection's own (E-21). */
   readonly customKeys?: readonly string[];
+  /** The levels above the one the view shows, nearest first: its parent's, then each further up. */
+  readonly levelsAbove?: readonly string[];
 }
 
 /** The fields the collection offers, in column order. */
@@ -91,7 +101,9 @@ export function offeredFields(offer: ListOffer): readonly ListField[] {
 
 /** The groupings the collection offers: a value it does not hold is not a way to group by. */
 export function offeredGroupings(offer: ListOffer): readonly ListGrouping[] {
-  return LIST_GROUPINGS.filter((grouping) => {
+  const [, ...further] = offer.levelsAbove ?? [];
+  const above: readonly ListGrouping[] = (offer.levelsAbove ?? []).length > 0 ? ['parent', ...further.map((key): ListGrouping => `ancestor.${key}`)] : [];
+  return [...LIST_GROUPINGS.filter((grouping) => {
     switch (grouping) {
       case 'none':
         return true;
@@ -107,8 +119,10 @@ export function offeredGroupings(offer: ListOffer): readonly ListGrouping[] {
         return offer.carriesPeople;
       case 'due':
         return offer.carriesDue;
+      default:
+        return false;
     }
-  });
+  }), ...above];
 }
 
 /**

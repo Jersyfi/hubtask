@@ -8,7 +8,10 @@
  */
 
 import { parseQuery, segments } from '@hubtask/query';
+import type { IconName } from '@hubtask/design-system/icons';
 import type { LadderLevel, Level } from '@hubtask/sync-engine';
+
+import { TYPE_ICONS } from '../data/entrytypes.ts';
 
 type Translate = (code: string, params?: Record<string, string>) => string;
 
@@ -50,4 +53,47 @@ export function showChoices(ladder: readonly LadderLevel[], levels: readonly Lev
       .find((each) => each !== '');
     return { key: rung.key, label: label ?? t('app.view.show_plural', { shape: rung.shape }) };
   });
+}
+
+/** How a level of the place's ladder is drawn: its names for this reader, its symbol and colour. */
+export interface LevelLook {
+  readonly name: string;
+  readonly plural: string;
+  readonly icon: IconName;
+  readonly colorToken: string;
+}
+
+const SHAPE_ICONS: Readonly<Record<string, IconName>> = { TASK: 'task', WORK_PACKAGE: 'work-package', ACTIVITY: 'activity' };
+
+/** Each ladder level's look, by key: the place's own name first, as *Show* names it. */
+export function levelLooks(
+  ladder: readonly LadderLevel[],
+  levels: readonly Level[],
+  language: string,
+  t: Translate,
+  colour: (level: Level) => string,
+): ReadonlyMap<string, LevelLook> {
+  const looks = new Map<string, LevelLook>();
+  for (const rung of ladder) {
+    const level = levels.find((each) => each.key === rung.key);
+    const own = level?.translations?.[language];
+    const first = (...names: (string | null | undefined)[]) => names.map((each) => each?.trim() ?? '').find((each) => each !== '');
+    const name = first(rung.name, own?.name, level?.name) ?? t('app.item.type_name', { type: rung.shape });
+    const plural = first(rung.name, own?.plural_name, level?.plural_name) ?? name;
+    const icon = level && (TYPE_ICONS as readonly string[]).includes(level.icon) ? (level.icon as IconName) : (SHAPE_ICONS[rung.shape] ?? 'tag');
+    looks.set(rung.key, { name, plural, icon, colorToken: level ? colour(level) : 'slate' });
+  }
+  return looks;
+}
+
+/** The levels above the one shown, nearest first; none for the tree or a level not on the ladder. */
+export function levelsAbove(ladder: readonly LadderLevel[], shown: string | undefined): readonly string[] {
+  const at = shown === undefined ? -1 : ladder.findIndex((rung) => rung.key === shown);
+  return at <= 0 ? [] : ladder.slice(0, at).map((rung) => rung.key).reverse();
+}
+
+/** The level whose entries head the groups: the shown level's parent's, or the one named. */
+export function groupingLevel(grouping: string, above: readonly string[]): string | undefined {
+  if (grouping === 'parent') return above[0];
+  return grouping.startsWith('ancestor.') ? grouping.slice('ancestor.'.length) : undefined;
 }

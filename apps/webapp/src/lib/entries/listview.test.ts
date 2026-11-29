@@ -8,6 +8,7 @@ import {
   defaultArrangement,
   dueBandOf,
   groupRows,
+  isParentGrouping,
   offeredFields,
   offeredGroupings,
   openingArrangement,
@@ -34,6 +35,18 @@ test('only what the collection carries is offered, as a field and as a grouping'
   assert.deepEqual(offeredGroupings(shopping), ['none', 'category']);
   assert.deepEqual(offeredFields(project), ['key', 'column', 'due', 'people', 'labels', 'progress']);
   assert.deepEqual(offeredGroupings(project), ['none', 'category', 'column', 'assignee', 'due']);
+});
+
+test('a view of one level groups by its parent and by each level further up; the tree and the top level by neither', () => {
+  assert.deepEqual(offeredGroupings({ ...project, levelsAbove: ['story', 'epic'] }).slice(-2), ['parent', 'ancestor.epic'], 'a sub-task: its story, then the epic above');
+  assert.deepEqual(offeredGroupings({ ...project, levelsAbove: ['epic'] }).slice(-1), ['parent']);
+  assert.deepEqual(offeredGroupings({ ...project, levelsAbove: [] }), offeredGroupings(project), 'the top level has no parent to group by');
+  const store = memory();
+  rememberArrangement(store, 'anna', 'app', { fields: [], grouping: 'ancestor.epic', done: 'inline' });
+  assert.equal(openingArrangement({ store, accountId: 'anna', collectionId: 'app', offer: { ...project, levelsAbove: ['story', 'epic'] } }).grouping, 'ancestor.epic');
+  assert.equal(openingArrangement({ store, accountId: 'anna', collectionId: 'app', offer: { ...project, levelsAbove: ['epic'] } }).grouping, 'none', 'kept for sub-tasks, not offered for stories');
+  assert.equal(isParentGrouping('ancestor.epic'), true);
+  assert.equal(isParentGrouping('assignee'), false);
 });
 
 test('the device keeps an arrangement, and a kept value the collection no longer offers falls back', () => {

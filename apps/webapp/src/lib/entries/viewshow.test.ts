@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 
 import type { LadderLevel, Level } from '@hubtask/sync-engine';
 
-import { holdsLevel, showChoices, showLine, shownLevel } from './viewshow.ts';
+import { groupingLevel, holdsLevel, levelLooks, levelsAbove, showChoices, showLine, shownLevel } from './viewshow.ts';
 
 const t = (code: string, params?: Record<string, string>) => `${code}${params ? JSON.stringify(params) : ''}`;
 const rung = (key: string, shape: LadderLevel['shape'], extra: Partial<LadderLevel> = {}): LadderLevel => ({ key, shape, ...extra });
@@ -57,3 +57,26 @@ test('the choices are the ladder in its order, each by the plural the reader rea
     { key: 'gone', label: 'app.view.show_plural{"shape":"ACTIVITY"}' },
   ]);
 });
+
+// UC-WRK-49 check 2, UC-WRK-47 check 7: grouped by the parent or a level above, named by its level.
+test('the levels above the shown one, nearest first, and the level that heads each grouping', () => {
+  const ladder = [rung('epic', 'TASK'), rung('story', 'TASK'), rung('sub_task', 'WORK_PACKAGE')];
+  assert.deepEqual(levelsAbove(ladder, 'sub_task'), ['story', 'epic']);
+  assert.deepEqual(levelsAbove(ladder, 'epic'), [], 'the top level has nothing above it');
+  assert.deepEqual(levelsAbove(ladder, undefined), [], 'the tree groups by none of them');
+  assert.deepEqual(levelsAbove(ladder, 'gone'), []);
+  assert.equal(groupingLevel('parent', ['story', 'epic']), 'story');
+  assert.equal(groupingLevel('ancestor.epic', ['story', 'epic']), 'epic');
+  assert.equal(groupingLevel('assignee', ['story']), undefined);
+});
+
+test('a level is drawn by the place\'s name, its own symbol, or its shape\'s', () => {
+  const ladder = [rung('epic', 'TASK', { name: 'Theme' }), rung('story', 'TASK'), rung('sub_task', 'WORK_PACKAGE')];
+  const levels = [level('epic', 'TASK', { name: 'Epic', plural_name: 'Epics', icon: 'flag' }), level('story', 'TASK', { name: 'Story', plural_name: 'Stories', icon: 'not-an-icon' })];
+  const looks = levelLooks(ladder, levels, 'en', t, (each) => `c-${each.key}`);
+  assert.deepEqual(looks.get('epic'), { name: 'Theme', plural: 'Theme', icon: 'flag', colorToken: 'c-epic' }, 'the place names it');
+  assert.deepEqual(looks.get('story'), { name: 'Story', plural: 'Stories', icon: 'task', colorToken: 'c-story' });
+  assert.equal(looks.get('sub_task')?.name, 'app.item.type_name{"type":"WORK_PACKAGE"}', 'a level not read yet by its shape\'s word');
+  assert.equal(looks.get('sub_task')?.icon, 'work-package');
+});
+

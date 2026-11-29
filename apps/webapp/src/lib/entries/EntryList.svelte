@@ -24,6 +24,7 @@
     Checkbox,
     Dialog,
     EmptyState,
+    GroupHead,
     Icon,
     IconButton,
     Inline,
@@ -49,7 +50,8 @@
   import type { BulkResult, EffectiveStructure, StateMode, WorkflowShape, WorkItem } from '@hubtask/sync-engine';
 
   import { partition, type Sections } from './simplelist.ts';
-  import { DUE_BANDS, dueBandOf, groupRows, type ListArrangement, type ListField } from './listview.ts';
+  import { DUE_BANDS, dueBandOf, groupRows, isParentGrouping, type ListArrangement, type ListField } from './listview.ts';
+  import type { LevelLook } from './viewshow.ts';
   import { buckets } from '../data/buckets.svelte.ts';
   import { statusLabel } from '../data/workflows.ts';
   import StateChip from './StateChip.svelte';
@@ -221,6 +223,14 @@
     withSla?: boolean;
     /** The custom fields' names by key, for their columns' heads. */
     customNames?: Readonly<Record<string, string>>;
+    /**
+     * Grouped by a parent or a level above: that level, which *Without <level>* names, and the
+     * level the list shows, which a group's count names (UC-WRK-47 check 7).
+     */
+    groupLook?: LevelLook;
+    shownLook?: LevelLook;
+    /** A level's look by its key: a group head's symbol and colour. */
+    lookOf?: (key: string) => LevelLook | undefined;
   }
 
   const {
@@ -259,6 +269,9 @@
     levelOfType,
     withSla = false,
     customNames,
+    groupLook,
+    shownLook,
+    lookOf,
   }: Props = $props();
 
   // A column chip reads the board's columns (an engine subscription, shared with the board's own).
@@ -713,7 +726,12 @@
     const weekEnd = dayIn(now + 6 * 86_400_000, zone);
     const columnOrder = buckets.of(collectionId).map((bucket) => bucket.id);
     const labelOrder = available.map((label) => label.id);
+    // Grouped by a parent, the server made the groups: a row stands in the group it was answered in.
+    const byParent = isParentGrouping(arrangement.grouping);
+    const served = byParent ? items.collectionGroups(collectionId) : [];
+    const servedKey = new Map(served.flatMap((group) => group.data.map((item) => [item.id, group.key ?? null] as const)));
     const keyOf = (row: Row): string | null => {
+      if (byParent) return servedKey.get(row.item.id) ?? null;
       switch (arrangement.grouping) {
         case 'type':
           return typeOf(entryTypes.all, row.item.type, row.item.entry_type)?.key ?? row.item.entry_type ?? null;
@@ -731,8 +749,9 @@
           return null;
       }
     };
-    const order =
-      arrangement.grouping === 'column'
+    const order = byParent
+      ? served.flatMap((group) => (group.key === null || group.key === undefined ? [] : [group.key]))
+      : arrangement.grouping === 'column'
         ? columnOrder
         : arrangement.grouping === 'status'
           ? (workflow?.statuses ?? []).map((status) => status.key)
@@ -876,6 +895,20 @@
       moreFailed = t('app.entries.load_more_failed');
     } finally {
       isLoadingMore = false;
+    }
+  }
+  let isLoadingGroups = $state(false);
+  let groupsFailed = $state<string | undefined>(undefined);
+  async function loadMoreGroups() {
+    if (isLoadingGroups) return;
+    isLoadingGroups = true;
+    groupsFailed = undefined;
+    try {
+      await items.loadMoreGroups(collectionId);
+    } catch {
+      groupsFailed = t('app.entries.load_more_failed');
+    } finally {
+      isLoadingGroups = false;
     }
   }
   const failure = $derived(
@@ -1675,7 +1708,9 @@
           {#each arranged.groups as group (group.key ?? '')}
             {@const fold = `group:${group.key ?? ''}`}
             {@const isHeaded = arrangement !== undefined && arrangement.grouping !== 'none'}
-            {#if isHeaded}
+            {#if isHeaded && arrangement && isParentGrouping(arrangement.grouping)}
+              {@render parentHead(group.key, group.rows.filter((row) => row.depth === 0).length, fold)}
+            {:else if isHeaded}
               {@render groupHead(groupName(group.key), group.rows.filter((row) => row.depth === 0).length, fold, groupBadge(group.key))}
             {/if}
             {#if !isHeaded || !isFolded(fold)}
@@ -1714,6 +1749,19 @@
           {/each}
         {/if}
       </div>
+        <!-- A list grouped by a parent is read 200 groups at a time; the next ones are offered. -->
+        {#if !root && arranged && items.collectionHasMoreGroups(collectionId)}
+          <div class="foot">
+          <LoadMore
+            label={t('app.view.groups_more', { shown: String(items.collectionGroups(collectionId).length) })}
+            busyLabel={t('app.entries.loading_more')}
+            hasMore
+            isBusy={isLoadingGroups}
+            {...(groupsFailed ? { failedLabel: groupsFailed } : {})}
+            onLoadMore={() => void loadMoreGroups()}
+          />
+          </div>
+        {/if}
         <!-- The collection's list is read a page at a time: what is not on the first page is said
              and offered, never silently left out. -->
         {#if !root && listPage.hasMore}
@@ -1757,6 +1805,44 @@
     {/if}
   {/if}
 </Stack>
+
+{#snippet parentHead(key: string | null, count: number, fold: string)}
+  <!-- The parent is the group's head (UC-WRK-49 check 2): its type, title, state and progress, and
+       its title opens it; the entries without one and those whose parent is out of sight are
+       groups too, named by the level (UC-WRK-47 check 7). -->
+  {@const served = items.collectionGroups(collectionId).find((each) => (each.key ?? null) === key)}
+  {@const parent = served?.head?.available ? served.head : undefined}
+  {@const look = parent?.level ? lookOf?.(parent.level) : undefined}
+  {@const title = parent?.title ?? (key === 'UNAVAILABLE' ? t('app.view.not_available') : t('app.view.without_level', { level: groupLook?.name ?? '' }))}
+  <div class="parent-head" role="heading" aria-level="2" data-fold={fold}>
+    <GroupHead
+      {title}
+      variant={parent ? 'parent' : key === 'UNAVAILABLE' ? 'not-available' : 'none'}
+      icon={look?.icon}
+      colorToken={look?.colorToken}
+      href={parent?.id ? `/items/${parent.id}` : undefined}
+      onOpen={parent?.id && onnavigate ? () => onnavigate(`/items/${parent.id}`) : undefined}
+      done={parent?.progress?.done}
+      total={parent?.progress?.total}
+      progressLabel={parent?.progress ? t('app.view.progress', { done: String(parent.progress.done), total: String(parent.progress.total) }) : undefined}
+      isExpanded={!isFolded(fold)}
+      toggleLabel={t(isFolded(fold) ? 'app.list.unfold_group' : 'app.list.fold_group', { group: title })}
+      onToggle={() => toggleFold(fold)}
+    >
+      {#snippet status()}
+        {@const category = parent?.status ? workflow?.statuses.find((each) => each.key === parent.status)?.category : undefined}
+        <StateLozenge
+          shape="round"
+          label={parent?.status ? statusNameOf(parent.status) : t(parent?.is_completed ? 'app.view.done' : 'app.view.open')}
+          tone={parent?.status ? (groupTone(category) ?? 'neutral') : parent?.is_completed ? 'success' : 'info'}
+        />
+      {/snippet}
+      {#snippet summary()}
+        <span>{t('app.view.group_count', { count: String(count), name: (count === 1 ? shownLook?.name : shownLook?.plural) ?? '' })}</span>
+      {/snippet}
+    </GroupHead>
+  </div>
+{/snippet}
 
 {#snippet groupHead(name: string, count: number, fold: string, badge?: 'success' | 'info' | 'neutral')}
   <!-- One group head for every grouping (L4): its name and how many, the same in every list; its
@@ -2457,6 +2543,8 @@
   }
   .twist:hover { background: var(--bg-surface-hover); }
   .twist:focus-visible { outline: var(--bw-ring) solid var(--focus-ring); outline-offset: var(--sp-025); }
+  /* A parent's head stands where a group's name stands, edge to edge with the rows. */
+  .parent-head { display: block; }
   .group-add { padding-inline: var(--sp-100); border-block-end: var(--bw-hairline) solid var(--border-subtle); }
   .foot { padding: var(--sp-100); }
   .swipe-hint { margin: 0; color: var(--text-secondary); font-size: var(--fs-075); }

@@ -50,8 +50,11 @@ const QUERY = '/items:query';
 export interface ItemsQuery {
   readonly filter?: FilterNode;
   readonly sort?: readonly { readonly field: string; readonly dir: 'ASC' | 'DESC' }[];
-  readonly group?: { readonly field: string; readonly limit_per_group: number };
+  readonly group?: { readonly field: string; readonly limit_per_group: number; readonly groups_cursor?: string };
 }
+
+/** A list grouped by the server: by the parent or a level above (UC-WRK-49 check 2). */
+const isParentGroup = (field: string | undefined) => field === 'parent' || (field?.startsWith('ancestor.') ?? false);
 
 /** The manual order: `order_key ASC`, which is also the query's own default. */
 const MANUAL = [{ field: 'order_key', dir: 'ASC' as const }];
@@ -85,7 +88,10 @@ function level(
       // a list a person can drag has to be in the order they dragged it into.
       sort: query.sort ?? MANUAL,
       ...(query.filter ? { filter: query.filter } : {}),
-      expand: ['labels', 'counts'],
+      // Grouped by a parent, the server makes the groups and their heads, with the parent's
+      // progress as this reader may count it; a list groups nothing else on the server.
+      ...(isParentGroup(query.group?.field) ? { group_by: query.group } : {}),
+      expand: isParentGroup(query.group?.field) ? ['labels', 'counts', 'progress', 'part_of'] : ['labels', 'counts'],
       page: { size: 200 },
     },
   };
@@ -124,8 +130,14 @@ function board(containerId: string, query: ItemsQuery): { path: string; body: un
 
 const columnKey = (containerId: string, key: string | null) => `column:${containerId}:${key ?? ''}`;
 
-const rowsOf = (state: ResourceState<ItemQueryResult> | undefined): readonly WorkItem[] =>
-  state?.status === 'ready' ? (state.data.data ?? []) : [];
+/** A level's rows: an ungrouped answer's, else its groups' in their order. */
+const rowsOf = (state: ResourceState<ItemQueryResult> | undefined): readonly WorkItem[] => {
+  if (state?.status !== 'ready') return [];
+  const grouped = state.data.groups ?? [];
+  return grouped.length > 0 ? grouped.flatMap((group) => group.data) : (state.data.data ?? []);
+};
+
+type ItemGroup = NonNullable<ItemQueryResult['groups']>[number];
 
 class Items {
   /** One entry per level that has been opened, keyed by the scope it was read for. */
@@ -335,6 +347,59 @@ class Items {
     return reachOf(state?.status === 'ready' ? state.data : undefined);
   }
 
+  /**
+   * A list grouped by a parent: its groups as the server made them, the next pages' after the
+   * first's. Empty for a list grouped on the client or not at all.
+   */
+  collectionGroups(containerId: string): readonly ItemGroup[] {
+    const first = this.#levels[`container:${containerId}`];
+    const firstGroups = first?.status === 'ready' ? (first.data.groups ?? []) : [];
+    return [...firstGroups, ...(this.#groupPages[containerId] ?? []).flatMap((each) => each.groups ?? [])];
+  }
+
+  /** Whether a list grouped by a parent has groups after the ones it holds. */
+  collectionHasMoreGroups(containerId: string): boolean {
+    return this.#nextGroups(containerId) !== undefined;
+  }
+
+  /** Reads the next groups of a list grouped by a parent and appends them (`groups_page`). */
+  async loadMoreGroups(containerId: string): Promise<void> {
+    const cursor = this.#nextGroups(containerId);
+    const request = this.#requests[`container:${containerId}`];
+    if (!cursor || !request) return;
+    const body = request.body as { group_by: Record<string, unknown> };
+    const next = { path: request.path, body: { ...body, group_by: { ...body.group_by, groups_cursor: cursor } } };
+    const at = (this.#groupPages[containerId] ?? []).length;
+    await new Promise<void>((resolve, reject) => {
+      let arrived = false;
+      const stop = engine.subscribe<ItemQueryResult>(next, (state) => {
+        if (state.status === 'failed' && !arrived) {
+          stop();
+          reject(state.error);
+          return;
+        }
+        if (state.status !== 'ready') return;
+        const pages = [...(this.#groupPages[containerId] ?? [])];
+        pages[at] = state.data;
+        this.#groupPages = { ...this.#groupPages, [containerId]: pages };
+        arrived = true;
+        resolve();
+      });
+      this.#groupStops[containerId] = [...(this.#groupStops[containerId] ?? []), stop];
+    });
+  }
+
+  /** The groups read after a grouped list's first answer, per collection, and how to stop them. */
+  #groupPages = $state<Record<string, readonly ItemQueryResult[]>>({});
+  #groupStops: Record<string, (() => void)[]> = {};
+
+  #nextGroups(containerId: string): string | undefined {
+    const first = this.#levels[`container:${containerId}`];
+    if (first?.status !== 'ready' || (first.data.groups ?? []).length === 0) return undefined;
+    const last = this.#groupPages[containerId]?.at(-1) ?? first.data;
+    return last.groups_page?.next_cursor ?? undefined;
+  }
+
   /** Reads the collection's next page and appends it; nothing when there is none. */
   async loadMoreCollection(containerId: string): Promise<void> {
     const request = this.#requests[`container:${containerId}`];
@@ -346,6 +411,13 @@ class Items {
 
   #open(key: string, request: { path: string; body: unknown }): () => void {
     this.#requests[key] = request;
+    if (key.startsWith('container:')) {
+      const containerId = key.slice('container:'.length);
+      for (const stop of this.#groupStops[containerId] ?? []) stop();
+      delete this.#groupStops[containerId];
+      const { [containerId]: _gone, ...rest } = this.#groupPages;
+      this.#groupPages = rest;
+    }
     return engine.subscribe<ItemQueryResult>(request, (next) => {
       this.#levels = { ...this.#levels, [key]: next };
     });

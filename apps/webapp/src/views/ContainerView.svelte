@@ -62,6 +62,7 @@
   import { actor } from '../lib/data/account.svelte.ts';
   import { deviceStore, openingLayout, rememberLayout } from '../lib/entries/layoutmemory.ts';
   import {
+    isParentGrouping,
     offeredFields,
     offeredGroupings,
     openingArrangement,
@@ -144,7 +145,9 @@
   import { renderProblem } from '../lib/problem.ts';
   import BoardPlacing from '../lib/levels/BoardPlacing.svelte';
   import { levelRows } from '../lib/data/levelrows.svelte.ts';
-  import { showChoices } from '../lib/entries/viewshow.ts';
+  import { groupingLevel, levelLooks, levelsAbove, showChoices, shownLevel } from '../lib/entries/viewshow.ts';
+  import { levelColour } from '../lib/data/levelorder.ts';
+  import { labelTokens } from '@hubtask/design-system';
 
   interface Props {
     id: string;
@@ -545,6 +548,7 @@
       isDesk: isDesk && modulesOn.includes('SERVICE_DESK'),
       runsWorkflow: stateMode === 'WORKFLOW' || workflowsHere.length > 0,
       customKeys: customFieldFilters.map((field) => field.field.slice('custom_fields.'.length)),
+      levelsAbove: aboveShown,
     };
   });
   /** The arrangement in force: what the device kept for this collection, else the template's. */
@@ -1134,6 +1138,20 @@
     return untrack(() => levelRows.open(at));
   });
   const levelChoices = $derived(showChoices(container?.structure?.settings.ladder ?? [], levelRows.inUse, messages.locale, t));
+  /** Each level's names, symbol and colour, for the group heads and the groupings that name them. */
+  const looks = $derived(levelLooks(
+    container?.structure?.settings.ladder ?? [], levelRows.inUse, messages.locale, t,
+    (level) => levelColour(level, entryTypes.all.filter((type) => !type.archived && (type.level_key ?? type.level) === (level.system ? level.shape : level.key)), labelTokens),
+  ));
+  /** The level the view shows and those above it, nearest first: what a list may be grouped by. */
+  const shownKey = $derived(shownLevel(line));
+  const aboveShown = $derived(levelsAbove(container?.structure?.settings.ladder ?? [], shownKey));
+  /** A grouping's words: the client's own, the parent by its level, a level further up by its name. */
+  function groupingLabel(grouping: ListGrouping): string {
+    if (!isParentGrouping(grouping)) return t(`app.list.group_${grouping}`);
+    const named = looks.get(groupingLevel(grouping, aboveShown) ?? '')?.name ?? '';
+    return grouping === 'parent' ? t('app.view.group_parent', { level: named }) : t('app.view.group_ancestor', { level: named });
+  }
   /** Names typed into the line, looked up among what this reader already holds (ADR-0102). */
   const names: Names = {
     release: planned.release,
@@ -1155,11 +1173,14 @@
     return untrack(() => labelStore.open(at));
   });
 
+  // A string, so a fresh arrangement with the same grouping does not read the list again.
+  const listGroupedBy = $derived(arrangement !== undefined && isParentGrouping(arrangement.grouping) ? arrangement.grouping : undefined);
   const lineRead = $derived(readQuery(line, names, sortField ? { field: sortField, dir: sortDir } : undefined));
   // The read follows the line once it can be read; a line still being fixed leaves the list as it was.
   $effect(() => {
     const read = lineRead;
-    const grouped = layout === 'KANBAN' ? groupOf(manifest.value, columnsBy, customFieldFilters) : undefined;
+    const byParent = listGroupedBy;
+    const grouped = layout === 'KANBAN' ? groupOf(manifest.value, columnsBy, customFieldFilters) : byParent ? { field: byParent, limit_per_group: 200 } : undefined;
     const held = kept;
     if (!read.ok) return;
     untrack(() => {
@@ -1738,6 +1759,9 @@
               {levelOfType}
               withSla={isDesk && modulesOn.includes('SERVICE_DESK')}
               {customNames}
+              groupLook={arrangement && isParentGrouping(arrangement.grouping) ? looks.get(groupingLevel(arrangement.grouping, aboveShown) ?? '') : undefined}
+              shownLook={shownKey ? looks.get(shownKey) : undefined}
+              lookOf={(key) => looks.get(key)}
             />
             </div>
           {/if}
@@ -1776,7 +1800,7 @@
       changed={viewChanged}
       layouts={panelLayouts}
       {levelChoices}
-      groupings={listOffer ? offeredGroupings(listOffer).map((each) => ({ value: each, label: t(`app.list.group_${each}`) })) : []}
+      groupings={listOffer ? offeredGroupings(listOffer).map((each) => ({ value: each, label: groupingLabel(each), ...(isParentGrouping(each) ? { icon: looks.get(groupingLevel(each, aboveShown) ?? '')?.icon } : {}) })) : []}
       sortFields={sortFields.map((field) => ({ value: field, label: fieldLabel(field) }))}
       fields={listOffer ? offeredFields(listOffer).map((each) => ({ value: each, label: columnLabel(each), isNew: each === 'requester' || each === 'priority' || each === 'sla' || each.startsWith('cf.') })) : []}
       boardFields={boardFields}

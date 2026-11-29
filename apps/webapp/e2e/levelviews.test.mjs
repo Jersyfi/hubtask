@@ -58,7 +58,33 @@ const STORIES = [
   entry('12', 'Queue changes while offline', 'story', { parent_id: OFFLINE.id, depth: 1 }),
   entry('13', 'Update the store screenshots', 'story'),
 ];
+const SUBTASKS = [
+  entry('21', 'Card picker sheet', 'sub_task', { parent_id: STORIES[0].id, depth: 2, completion: { is_completed: true } }),
+  entry('22', 'Retry with a growing pause', 'sub_task', { parent_id: STORIES[1].id, depth: 2 }),
+  entry('23', 'Retake the tablet screenshots', 'sub_task', { parent_id: STORIES[2].id, depth: 1 }),
+];
+/** A story whose epic lies where this reader may not look. */
+const HIDDEN_PARENT = entry('14', 'Wording of the store page', 'story', { parent_id: '01a0e2e0-0000-7000-8000-000000004999', depth: 1 });
 const page = (data) => ({ json: { data, groups: [], page: { next_cursor: null, has_more: false }, total: data.length } });
+const head = (parent, done, total) => ({
+  id: parent.id, available: true, title: parent.title, collection_id: APP.id, type: parent.type, level: parent.level,
+  status: null, is_completed: false, progress: { done, total },
+});
+const group = (key, rows, parentHead = null) => ({ key, head: parentHead, count: null, data: rows, page: { next_cursor: null, has_more: false } });
+/** The server's groups: by the parent, or by the epic above, each head with its progress. */
+const grouped = (field, rows) => {
+  const epicOf = (row) => [CHECKOUT, OFFLINE].find((epic) => epic.id === row.parent_id || STORIES.some((story) => story.id === row.parent_id && story.parent_id === epic.id));
+  const groups = [];
+  for (const epic of [CHECKOUT, OFFLINE]) {
+    const held = rows.filter((row) => (field === 'parent' ? row.parent_id === epic.id : epicOf(row) === epic));
+    if (held.length > 0) groups.push(group(epic.id, held, head(epic, epic === CHECKOUT ? 5 : 2, epic === CHECKOUT ? 8 : 6)));
+  }
+  const hidden = rows.filter((row) => row.parent_id === HIDDEN_PARENT.parent_id);
+  if (hidden.length > 0) groups.push(group('UNAVAILABLE', hidden));
+  const without = rows.filter((row) => !groups.some((each) => each.data.includes(row)));
+  if (without.length > 0) groups.push(group(null, without));
+  return { json: { data: [], groups, groups_page: { next_cursor: null, has_more: false }, page: { next_cursor: null, has_more: false }, total: null } };
+};
 /** The level a read asks for: the `level` leaf of its filter, alone or under an and. */
 const levelOf = (filter) => {
   if (!filter) return undefined;
@@ -78,7 +104,10 @@ async function collection(t, { width = 1440, height = 900, isMobile = false } = 
       if (path === '/items:query' && body?.scope?.container_id === APP.id) {
         reads.push(body);
         const chosen = levelOf(body.filter);
+        const rows = chosen === 'story' ? [...STORIES, HIDDEN_PARENT] : chosen === 'sub_task' ? SUBTASKS : undefined;
+        if (rows && body.group_by) return grouped(body.group_by.field === 'parent' ? 'parent' : body.group_by.field, rows);
         if (chosen === 'story') return page(STORIES);
+        if (chosen === 'sub_task') return page(SUBTASKS);
         return page([CHECKOUT, OFFLINE, STORIES[2]]);
       }
       return undefined;
@@ -97,6 +126,15 @@ test('chromium: a view shows one chosen level, sent as the query\'s level, and t
   await show.waitFor({ timeout: 5_000 });
   const radios = await show.getByRole('radio').evaluateAll((inputs) => inputs.map((input) => [input.labels[0]?.textContent.trim(), input.checked]));
   assert.deepEqual(radios, [['Epics', false], ['Stories', false], ['Sub-tasks', false], ['Everything as a tree', true]], 'the ladder by its plurals, then the tree, which a line without a level is');
+  // As the scene draws it: the panel's section heading names the group, the tree carries its
+  // symbol, and the chosen answer reads in bold.
+  const heading = page.locator('[data-view-show]').getByRole('heading', { level: 3, name: 'Show', exact: true });
+  assert.equal(await heading.count(), 1, 'Show is the section\'s heading');
+  assert.equal(await show.locator('legend').count(), 0, 'no legend in another style');
+  assert.equal(await show.locator('label', { hasText: 'Everything as a tree' }).locator('svg').count(), 1, 'the tree symbol before its words');
+  const weight = (name) => show.locator('label', { hasText: name }).evaluate((label) => getComputedStyle(label).fontWeight);
+  assert.equal(await weight('Everything as a tree'), '600', 'the checked row in bold');
+  assert.ok(Number(await weight('Stories')) < 600, 'an unchecked row is not');
 
   const before = reads.length;
   await show.getByRole('radio', { name: 'Stories' }).focus();
@@ -138,4 +176,65 @@ test('chromium: 390 × 844 — Show is a page of the sheet that names what is sh
   await page.getByRole('radio', { name: 'Sub-tasks' }).check();
   await asked;
   assert.ok(reads.some((body) => levelOf(body.filter) === 'sub_task'), 'the read asks for the sub-tasks');
+});
+
+/** The view panel opened on one level, by the keyboard. */
+async function showLevel(page, name) {
+  await page.locator('[data-opener="view"]:visible').click();
+  const show = page.getByRole('group', { name: 'Show', exact: true });
+  await show.getByRole('radio', { name }).focus();
+  await page.keyboard.press('Space');
+}
+
+test('chromium: stories grouped by their epic, each head the epic with its progress, then Not available and Without Epic (UC-WRK-49 check 2, UC-WRK-47 check 7)', async (t) => {
+  const { page, reads, errors } = await collection(t);
+  await showLevel(page, 'Stories');
+  const groupings = page.getByRole('group', { name: 'Group by', exact: true });
+  assert.deepEqual(await groupings.getByRole('button').allTextContents(), ['Not grouped', 'Type', 'Column', 'Parent (Epic)'], 'the stories\' parent is the one level above them, after what the list groups by itself');
+  const before = reads.length;
+  await groupings.getByRole('button', { name: 'Parent (Epic)' }).focus();
+  await page.keyboard.press('Enter');
+  const heads = page.getByRole('heading', { level: 2 }).filter({ has: page.locator('.title') });
+  await heads.filter({ hasText: 'Without Epic' }).waitFor({ timeout: 5_000 });
+  const asked = reads.slice(before).find((body) => body.group_by);
+  assert.ok(asked, 'the list asks the server for its groups');
+  assert.equal(asked.group_by.field, 'parent');
+  assert.deepEqual(asked.expand.filter((each) => each === 'progress' || each === 'part_of'), ['progress', 'part_of'], 'the heads carry progress and the parent');
+  assert.deepEqual(asked.filter, { field: 'level', op: 'EQ', value: 'story' }, 'still the one level');
+
+  const names = (await heads.evaluateAll((all) => all.map((each) => each.querySelector('.title')?.textContent.trim())));
+  assert.deepEqual(names, ['Checkout redesign', 'Offline mode', 'Not available', 'Without Epic'], 'the parents in the server\'s order, Not available before Without, which names the level');
+  const checkout = heads.filter({ hasText: 'Checkout redesign' });
+  assert.equal(await checkout.getByRole('link', { name: 'Checkout redesign', exact: true }).getAttribute('href'), `/items/${CHECKOUT.id}`, 'the head opens the parent');
+  assert.match(await checkout.textContent(), /5 of 8/, 'the parent\'s progress in words');
+  assert.equal(await checkout.getByRole('progressbar').count(), 1, 'and as a bar');
+  assert.match(await checkout.textContent(), /Open/, 'its state as text');
+  assert.match(await heads.filter({ hasText: 'Without Epic' }).textContent(), /1 Story/, 'the group says what it holds by the level');
+  const rows = await page.getByRole('link').evaluateAll((links) => links.map((link) => link.textContent.trim()));
+  const at = (title) => rows.indexOf(title);
+  assert.ok(at('Pay with a saved card') > at('Checkout redesign') && at('Pay with a saved card') < at('Offline mode'), 'a story under its epic');
+  assert.ok(at('Wording of the store page') > at('Queue changes while offline'), 'the story of a hidden epic under Not available');
+  assert.ok(at('Update the store screenshots') > at('Wording of the store page'), 'the story without an epic last');
+  assert.equal(await page.getByRole('link', { name: 'Checkout redesign', exact: true }).count(), 1, 'the epic is a head, never a row of the stories');
+  assert.deepEqual(errors(), []);
+});
+
+test('chromium: sub-tasks grouped by the epic two levels up, a level above (UC-WRK-49 check 2, UC-WRK-47 check 7)', async (t) => {
+  const { page, reads, errors } = await collection(t);
+  await showLevel(page, 'Sub-tasks');
+  const groupings = page.getByRole('group', { name: 'Group by', exact: true });
+  assert.deepEqual(await groupings.getByRole('button').allTextContents(), ['Not grouped', 'Type', 'Column', 'Parent (Story)', 'Epic · a level above']);
+  const before = reads.length;
+  await groupings.getByRole('button', { name: 'Epic · a level above' }).focus();
+  await page.keyboard.press('Enter');
+  const heads = page.getByRole('heading', { level: 2 }).filter({ has: page.locator('.title') });
+  await heads.filter({ hasText: 'Without Epic' }).waitFor({ timeout: 5_000 });
+  const asked = reads.slice(before).find((body) => body.group_by);
+  assert.equal(asked?.group_by.field, 'ancestor.epic', 'grouped by the epic above, read from each entry\'s path');
+  assert.deepEqual(asked.expand.filter((each) => each === 'progress' || each === 'part_of'), ['progress', 'part_of']);
+  const names = (await heads.evaluateAll((all) => all.map((each) => each.querySelector('.title')?.textContent.trim())));
+  assert.deepEqual(names, ['Checkout redesign', 'Offline mode', 'Without Epic']);
+  assert.match(await heads.filter({ hasText: 'Offline mode' }).textContent(), /2 of 6/);
+  assert.match(await heads.filter({ hasText: 'Checkout redesign' }).textContent(), /1 Sub-task/);
+  assert.deepEqual(errors(), []);
 });
