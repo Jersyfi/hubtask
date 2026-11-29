@@ -57,7 +57,7 @@ Never two full verification runs at once; nothing runs beside `make gate-selftes
 | S0 Inventory and specification | closed (checkpoint green, review fixed) | `3dc702dc9`, `9dd947db1`, `3f5595f74`, `8bc7ddb8c`, `fb32d5a88`, `0fc0a2249`, `bcd9d57dc`; the review's fixes `99f4b5c24` to `e6fe6bc9b` and this row's commit | "Before" captures skipped by the steering session, because the mockups and the e2e walks carry the comparison; `make gate-docs` and `make check` green; three findings F-1 to F-3 |
 | S1 Server: levels and hierarchy | closed (checkpoint green, review fixed) | in the record | Levels, the ladder and the hierarchy on the server: migrations 0451-0458, measured at 10⁶; the record is [`stages/s1.md`](./stages/s1.md). |
 | S2 Server: views and grouping | closed (checkpoint green, review fixed) | in the record | Views and grouping on the server, cut into P1-P11; the record is [`stages/s2.md`](./stages/s2.md). |
-| S3 Server: products and options | in progress | in the record | Products and options on the server, cut into P1-P11; the record is [`stages/s3.md`](./stages/s3.md). |
+| S3 Server: products and options | closed (checkpoint green, review fixed) | in the record | Products and options on the server, cut into P1-P11; the record is [`stages/s3.md`](./stages/s3.md). |
 | S4 Server: the base | open | | also closes F-2 and F-3 (choice 8): a trash with restore for goals, dashboards, sprints, releases and time records by an additive, rolling-safe migration; their history shown from the audit trail of the object where no versions exist |
 | S5 Design-system foundation | open | | |
 | S6 Family: structure | open | | |
@@ -70,16 +70,15 @@ Never two full verification runs at once; nothing runs beside `make gate-selftes
 | S13 Coherence pass | open | | |
 | S14 Presentation | open | | |
 
-**Next step (S3):** the S3 checkpoint, which the steering session runs itself. S3's P1-P11 are
-complete and the second review's R7-R13 fixed or answered in the [S3 record](./stages/s3.md). The
-client's half of *Sessions*, of the moves (premise 103) and the *Started from* line go with the
-client stage. The roadmap's bars through `Steward.Schedules` (choice 241) wait for the Planning
-rows' owner reading. Open for the owner from S2: choice 170, with the choices the S2 record names
-for the owner or the reviewer; from S3, choices 196 (built as its proposal, choice 287), 211, 213,
-225 (with choice 239's question), 230, 251, 262 (each built, open to overrule), 273 (built as the
-specification reads, with a proposal), 283 (built, open to overrule), 286 (a proposal, the
-narrower rule built; still open, choice 291), 290 (the narrower rule built, with a proposal), 299
-(built as its proposal, choice 301) and 305 (a proposal for UC-INS-21's *Goal*).
+**Next step (S4):** S4 Server: the base, as [`specification/build.md`](./specification/build.md) §3,
+"S4 — Server: the base — notes and the functions of every object", cuts it, with F-2 and F-3 (choice
+8) and the notes' wording choice 307 of the [S3 record](./stages/s3.md) lists. Open for the owner
+from S2: choice 170, with the choices the S2 record names for the owner or the reviewer; from S3,
+choices 196 (built as its proposal, choice 287), 211, 213, 225 (with choice 239's question), 230,
+251, 262 (each built, open to overrule), 273 (built as the specification reads, with a proposal),
+283 (built, open to overrule), 286 (a proposal, the narrower rule built; still open, choice 291),
+290 (the narrower rule built, with a proposal), 299 (built as its proposal, choice 301) and 305 (a
+proposal for UC-INS-21's *Goal*). R15 moves to S13.
 
 ## Stage records
 
