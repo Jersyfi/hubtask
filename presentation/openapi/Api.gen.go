@@ -24045,7 +24045,7 @@ type PlanImport struct {
 	Dependencies int  `json:"dependencies"`
 	DryRun       bool `json:"dry_run"`
 
-	// Flattened Rows deeper than an activity, hung on the activity's parent.
+	// Flattened Rows no level takes under their parent, hung on the parent's parent.
 	Flattened    int `json:"flattened"`
 	Milestones   int `json:"milestones"`
 	Tasks        int `json:"tasks"`

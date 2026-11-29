@@ -24051,7 +24051,7 @@ type PlanImport struct {
 	Dependencies int  `json:"dependencies"`
 	DryRun       bool `json:"dry_run"`
 
-	// Flattened Rows deeper than an activity, hung on the activity's parent.
+	// Flattened Rows no level takes under their parent, hung on the parent's parent.
 	Flattened    int `json:"flattened"`
 	Milestones   int `json:"milestones"`
 	Tasks        int `json:"tasks"`
@@ -39400,7 +39400,7 @@ type ClientInterface interface {
 
 	// ImportPlanWithBody Bring a plan in from a project file
 	//
-	// A project tool's XML (MSPROJECT_XML) or a CSV with a header row - a Name column, and ID, Start, Finish, Predecessors (3, 3SS, 4FF+2d, separated by ; or ,), Outline Level and Milestone where the file has them. Each task becomes an entry of the collection at the depth its outline gives - a task, a work package under it, an activity below; deeper rows hang on the last level that may hold them -, its dates the start and an all-day due date, milestones marked, and each predecessor a "blocks" dependency with its kind and lag in working days. All or nothing, every entry and dependency checked and recorded as one made by hand; a dry run answers the counts and writes nothing. Needs WRITE_ITEMS at the collection.
+	// A project tool's XML (MSPROJECT_XML) or a CSV with a header row - a Name column, and ID, Start, Finish, Predecessors (3, 3SS, 4FF+2d, separated by ; or ,), Outline Level and Milestone where the file has them. Each task becomes an entry of the collection at the depth its outline gives, on the collection's levels - a top row on the first level that stands alone, a row under another on the first level its parent's level allows beneath it, else its parent's own where that nests; a row no level takes there, or one deeper than twelve, hangs on its parent's parent -, its dates the start and an all-day due date, milestones marked, and each predecessor a "blocks" dependency with its kind and lag in working days. All or nothing, every entry and dependency checked and recorded as one made by hand; a dry run answers the counts and writes nothing. Needs WRITE_ITEMS at the collection.
 	//
 	// Takes any type of body and a specified content type.
 	//
@@ -39409,7 +39409,7 @@ type ClientInterface interface {
 
 	// ImportPlan Bring a plan in from a project file
 	//
-	// A project tool's XML (MSPROJECT_XML) or a CSV with a header row - a Name column, and ID, Start, Finish, Predecessors (3, 3SS, 4FF+2d, separated by ; or ,), Outline Level and Milestone where the file has them. Each task becomes an entry of the collection at the depth its outline gives - a task, a work package under it, an activity below; deeper rows hang on the last level that may hold them -, its dates the start and an all-day due date, milestones marked, and each predecessor a "blocks" dependency with its kind and lag in working days. All or nothing, every entry and dependency checked and recorded as one made by hand; a dry run answers the counts and writes nothing. Needs WRITE_ITEMS at the collection.
+	// A project tool's XML (MSPROJECT_XML) or a CSV with a header row - a Name column, and ID, Start, Finish, Predecessors (3, 3SS, 4FF+2d, separated by ; or ,), Outline Level and Milestone where the file has them. Each task becomes an entry of the collection at the depth its outline gives, on the collection's levels - a top row on the first level that stands alone, a row under another on the first level its parent's level allows beneath it, else its parent's own where that nests; a row no level takes there, or one deeper than twelve, hangs on its parent's parent -, its dates the start and an all-day due date, milestones marked, and each predecessor a "blocks" dependency with its kind and lag in working days. All or nothing, every entry and dependency checked and recorded as one made by hand; a dry run answers the counts and writes nothing. Needs WRITE_ITEMS at the collection.
 	//
 	// Takes a body of the `application/json` content type.
 	//
@@ -56053,7 +56053,7 @@ func (c *Client) DeliverCode(ctx context.Context, tenantId openapi_types.UUID, h
 
 // ImportPlanWithBody Bring a plan in from a project file
 //
-// A project tool's XML (MSPROJECT_XML) or a CSV with a header row - a Name column, and ID, Start, Finish, Predecessors (3, 3SS, 4FF+2d, separated by ; or ,), Outline Level and Milestone where the file has them. Each task becomes an entry of the collection at the depth its outline gives - a task, a work package under it, an activity below; deeper rows hang on the last level that may hold them -, its dates the start and an all-day due date, milestones marked, and each predecessor a "blocks" dependency with its kind and lag in working days. All or nothing, every entry and dependency checked and recorded as one made by hand; a dry run answers the counts and writes nothing. Needs WRITE_ITEMS at the collection.
+// A project tool's XML (MSPROJECT_XML) or a CSV with a header row - a Name column, and ID, Start, Finish, Predecessors (3, 3SS, 4FF+2d, separated by ; or ,), Outline Level and Milestone where the file has them. Each task becomes an entry of the collection at the depth its outline gives, on the collection's levels - a top row on the first level that stands alone, a row under another on the first level its parent's level allows beneath it, else its parent's own where that nests; a row no level takes there, or one deeper than twelve, hangs on its parent's parent -, its dates the start and an all-day due date, milestones marked, and each predecessor a "blocks" dependency with its kind and lag in working days. All or nothing, every entry and dependency checked and recorded as one made by hand; a dry run answers the counts and writes nothing. Needs WRITE_ITEMS at the collection.
 //
 // Takes any type of body and a specified content type.
 //
@@ -56072,7 +56072,7 @@ func (c *Client) ImportPlanWithBody(ctx context.Context, collectionId SprintColl
 
 // ImportPlan Bring a plan in from a project file
 //
-// A project tool's XML (MSPROJECT_XML) or a CSV with a header row - a Name column, and ID, Start, Finish, Predecessors (3, 3SS, 4FF+2d, separated by ; or ,), Outline Level and Milestone where the file has them. Each task becomes an entry of the collection at the depth its outline gives - a task, a work package under it, an activity below; deeper rows hang on the last level that may hold them -, its dates the start and an all-day due date, milestones marked, and each predecessor a "blocks" dependency with its kind and lag in working days. All or nothing, every entry and dependency checked and recorded as one made by hand; a dry run answers the counts and writes nothing. Needs WRITE_ITEMS at the collection.
+// A project tool's XML (MSPROJECT_XML) or a CSV with a header row - a Name column, and ID, Start, Finish, Predecessors (3, 3SS, 4FF+2d, separated by ; or ,), Outline Level and Milestone where the file has them. Each task becomes an entry of the collection at the depth its outline gives, on the collection's levels - a top row on the first level that stands alone, a row under another on the first level its parent's level allows beneath it, else its parent's own where that nests; a row no level takes there, or one deeper than twelve, hangs on its parent's parent -, its dates the start and an all-day due date, milestones marked, and each predecessor a "blocks" dependency with its kind and lag in working days. All or nothing, every entry and dependency checked and recorded as one made by hand; a dry run answers the counts and writes nothing. Needs WRITE_ITEMS at the collection.
 //
 // Takes a body of the `application/json` content type.
 //
@@ -123623,7 +123623,7 @@ type ClientWithResponsesInterface interface {
 
 	// ImportPlanWithBodyWithResponse Bring a plan in from a project file
 	//
-	// A project tool's XML (MSPROJECT_XML) or a CSV with a header row - a Name column, and ID, Start, Finish, Predecessors (3, 3SS, 4FF+2d, separated by ; or ,), Outline Level and Milestone where the file has them. Each task becomes an entry of the collection at the depth its outline gives - a task, a work package under it, an activity below; deeper rows hang on the last level that may hold them -, its dates the start and an all-day due date, milestones marked, and each predecessor a "blocks" dependency with its kind and lag in working days. All or nothing, every entry and dependency checked and recorded as one made by hand; a dry run answers the counts and writes nothing. Needs WRITE_ITEMS at the collection.
+	// A project tool's XML (MSPROJECT_XML) or a CSV with a header row - a Name column, and ID, Start, Finish, Predecessors (3, 3SS, 4FF+2d, separated by ; or ,), Outline Level and Milestone where the file has them. Each task becomes an entry of the collection at the depth its outline gives, on the collection's levels - a top row on the first level that stands alone, a row under another on the first level its parent's level allows beneath it, else its parent's own where that nests; a row no level takes there, or one deeper than twelve, hangs on its parent's parent -, its dates the start and an all-day due date, milestones marked, and each predecessor a "blocks" dependency with its kind and lag in working days. All or nothing, every entry and dependency checked and recorded as one made by hand; a dry run answers the counts and writes nothing. Needs WRITE_ITEMS at the collection.
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -123632,7 +123632,7 @@ type ClientWithResponsesInterface interface {
 
 	// ImportPlanWithResponse Bring a plan in from a project file
 	//
-	// A project tool's XML (MSPROJECT_XML) or a CSV with a header row - a Name column, and ID, Start, Finish, Predecessors (3, 3SS, 4FF+2d, separated by ; or ,), Outline Level and Milestone where the file has them. Each task becomes an entry of the collection at the depth its outline gives - a task, a work package under it, an activity below; deeper rows hang on the last level that may hold them -, its dates the start and an all-day due date, milestones marked, and each predecessor a "blocks" dependency with its kind and lag in working days. All or nothing, every entry and dependency checked and recorded as one made by hand; a dry run answers the counts and writes nothing. Needs WRITE_ITEMS at the collection.
+	// A project tool's XML (MSPROJECT_XML) or a CSV with a header row - a Name column, and ID, Start, Finish, Predecessors (3, 3SS, 4FF+2d, separated by ; or ,), Outline Level and Milestone where the file has them. Each task becomes an entry of the collection at the depth its outline gives, on the collection's levels - a top row on the first level that stands alone, a row under another on the first level its parent's level allows beneath it, else its parent's own where that nests; a row no level takes there, or one deeper than twelve, hangs on its parent's parent -, its dates the start and an all-day due date, milestones marked, and each predecessor a "blocks" dependency with its kind and lag in working days. All or nothing, every entry and dependency checked and recorded as one made by hand; a dry run answers the counts and writes nothing. Needs WRITE_ITEMS at the collection.
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -185931,7 +185931,7 @@ func (c *ClientWithResponses) DeliverCodeWithResponse(ctx context.Context, tenan
 
 // ImportPlanWithBodyWithResponse Bring a plan in from a project file
 //
-// A project tool's XML (MSPROJECT_XML) or a CSV with a header row - a Name column, and ID, Start, Finish, Predecessors (3, 3SS, 4FF+2d, separated by ; or ,), Outline Level and Milestone where the file has them. Each task becomes an entry of the collection at the depth its outline gives - a task, a work package under it, an activity below; deeper rows hang on the last level that may hold them -, its dates the start and an all-day due date, milestones marked, and each predecessor a "blocks" dependency with its kind and lag in working days. All or nothing, every entry and dependency checked and recorded as one made by hand; a dry run answers the counts and writes nothing. Needs WRITE_ITEMS at the collection.
+// A project tool's XML (MSPROJECT_XML) or a CSV with a header row - a Name column, and ID, Start, Finish, Predecessors (3, 3SS, 4FF+2d, separated by ; or ,), Outline Level and Milestone where the file has them. Each task becomes an entry of the collection at the depth its outline gives, on the collection's levels - a top row on the first level that stands alone, a row under another on the first level its parent's level allows beneath it, else its parent's own where that nests; a row no level takes there, or one deeper than twelve, hangs on its parent's parent -, its dates the start and an all-day due date, milestones marked, and each predecessor a "blocks" dependency with its kind and lag in working days. All or nothing, every entry and dependency checked and recorded as one made by hand; a dry run answers the counts and writes nothing. Needs WRITE_ITEMS at the collection.
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
@@ -185946,7 +185946,7 @@ func (c *ClientWithResponses) ImportPlanWithBodyWithResponse(ctx context.Context
 
 // ImportPlanWithResponse Bring a plan in from a project file
 //
-// A project tool's XML (MSPROJECT_XML) or a CSV with a header row - a Name column, and ID, Start, Finish, Predecessors (3, 3SS, 4FF+2d, separated by ; or ,), Outline Level and Milestone where the file has them. Each task becomes an entry of the collection at the depth its outline gives - a task, a work package under it, an activity below; deeper rows hang on the last level that may hold them -, its dates the start and an all-day due date, milestones marked, and each predecessor a "blocks" dependency with its kind and lag in working days. All or nothing, every entry and dependency checked and recorded as one made by hand; a dry run answers the counts and writes nothing. Needs WRITE_ITEMS at the collection.
+// A project tool's XML (MSPROJECT_XML) or a CSV with a header row - a Name column, and ID, Start, Finish, Predecessors (3, 3SS, 4FF+2d, separated by ; or ,), Outline Level and Milestone where the file has them. Each task becomes an entry of the collection at the depth its outline gives, on the collection's levels - a top row on the first level that stands alone, a row under another on the first level its parent's level allows beneath it, else its parent's own where that nests; a row no level takes there, or one deeper than twelve, hangs on its parent's parent -, its dates the start and an all-day due date, milestones marked, and each predecessor a "blocks" dependency with its kind and lag in working days. All or nothing, every entry and dependency checked and recorded as one made by hand; a dry run answers the counts and writes nothing. Needs WRITE_ITEMS at the collection.
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //
