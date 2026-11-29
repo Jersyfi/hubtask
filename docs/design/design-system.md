@@ -399,7 +399,8 @@ shrinks. An empty state keeps its one or two
 sentences — there they are the content — and `Callout` and `Banner` are status, not help.
 
 ### Wave 2 — structure (≈ 14)
-Breadcrumb *(whole up to five crumbs, collapsed beyond five to `Hub / … / Parent / Current`)* ·
+Breadcrumb *(whole up to five crumbs, collapsed beyond five to `Hub / … / Parent / Current`;
+the current crumb strong and dark)* ·
 Tabs · SideNav · Toolbar · Table · ListRow · Skeleton · EmptyState · ErrorState ·
 LoadMore *(cursor pagination — **no** page numbers, the API has none)* ·
 Drawer · SearchField · ReadOnlyNotice · SaveBar · Disclosure

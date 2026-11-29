@@ -91,7 +91,7 @@
     display: flex;
     flex-wrap: wrap;
     align-items: center;
-    gap: var(--sp-050);
+    gap: calc(var(--sp-050) + var(--sp-025));
     margin: 0;
     padding: 0;
     list-style: none;
@@ -101,7 +101,7 @@
   .crumb {
     display: inline-flex;
     align-items: center;
-    gap: var(--sp-050);
+    gap: calc(var(--sp-050) + var(--sp-025));
     min-width: 0;
   }
 
@@ -143,8 +143,8 @@
 
   .link:hover { color: var(--text-primary); text-decoration: underline; }
 
-  /* The place itself reads as quietly as the levels above it; the title under the trail names it. */
-  .current { color: var(--text-secondary); }
+  /* The place itself is the trail's end, strong and dark, as the scenes draw it (#s7). */
+  .current { color: var(--text-primary); font-weight: var(--fw-semibold); }
 
   .ellipsis {
     display: inline-flex;
