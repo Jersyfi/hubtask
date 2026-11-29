@@ -12,7 +12,7 @@
  * panel shows it as the lock keeps it (`structure.setting_locked`).
  */
 
-import type { Capabilities, EffectiveStructure, Preset, StructureChange, StructureSettings } from '@hubtask/sync-engine';
+import type { Capabilities, EffectiveStructure, LadderLevel, Preset, StructureChange, StructureSettings } from '@hubtask/sync-engine';
 
 import { allowedChildTypes, rootTypes } from '../data/capability.ts';
 import { presetChoice, presetValue } from '../data/presetChoice.ts';
@@ -103,8 +103,8 @@ export function choosePreset(draft: Draft, structure: EffectiveStructure, preset
   return { ...draft, preset: presetValue(preset), values: values as StructureSettings, reset: [] };
 }
 
-/** One setting changed in the panel. */
-export function setValue<K extends SettingName>(draft: Draft, setting: K, value: StructureSettings[K]): Draft {
+/** One setting changed in the panel; the ladder is the levels setting's full form, locked and reset with it. */
+export function setValue<K extends SettingName | 'ladder'>(draft: Draft, setting: K, value: StructureSettings[K]): Draft {
   return { ...draft, values: { ...draft.values, [setting]: value }, reset: draft.reset.filter((each) => each !== setting) };
 }
 
@@ -136,6 +136,28 @@ function canonical(value: unknown, key = ''): unknown {
 }
 const same = (a: unknown, b: unknown, key: string): boolean => JSON.stringify(canonical(a, key)) === JSON.stringify(canonical(b, key));
 
+/**
+ * A changed ladder is sent instead of the old members, never beside them
+ * (`structure.ladder_required`): what the panel changed of a system level's fields and entry types
+ * travels in that level's rung.
+ */
+function foldIntoLadder(settings: Record<string, unknown>, ladder: readonly LadderLevel[]): void {
+  const fields = settings.fields as Record<string, unknown> | undefined;
+  const offered = settings.entry_types as Record<string, unknown> | undefined;
+  settings.ladder = ladder.map((rung) => {
+    const shape = String(rung.shape);
+    const isSystem = rung.key === shape.toLowerCase();
+    return {
+      ...rung,
+      ...(isSystem && fields?.[shape] ? { fields: fields[shape] } : {}),
+      ...(isSystem && offered?.[shape] ? { entry_types: offered[shape] } : {}),
+    };
+  });
+  delete settings.levels;
+  delete settings.fields;
+  delete settings.entry_types;
+}
+
 /** The change the draft makes, or `undefined` where it makes none. */
 export function changeOf(draft: Draft, structure: EffectiveStructure, chosen: Preset | undefined): StructureChange | undefined {
   const base = (draft.preset && chosen ? choosePreset(startDraft(structure), structure, chosen).values : structure.settings) as Record<string, unknown>;
@@ -145,6 +167,9 @@ export function changeOf(draft: Draft, structure: EffectiveStructure, chosen: Pr
     if (draft.reset.includes(setting) || lockOf(structure, setting) !== undefined) continue;
     if (values[setting] === undefined || same(values[setting], base[setting], setting)) continue;
     settings[setting] = values[setting];
+  }
+  if (lockOf(structure, 'levels') === undefined && !draft.reset.includes('levels') && values.ladder !== undefined && !same(values.ladder, base.ladder, 'levels')) {
+    foldIntoLadder(settings, values.ladder as LadderLevel[]);
   }
   const change: StructureChange = {
     ...presetChoice(draft.preset),

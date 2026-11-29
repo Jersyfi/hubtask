@@ -37,6 +37,7 @@
   import { presetName, presetOrigin, presets, presetValue } from '../data/presets.svelte.ts';
   import { shippedCopy, workflowCopyKey, workflowFor, workflows, workflowsAtHub } from '../data/workflows.svelte.ts';
   import CategoriesDialog from '../entries/CategoriesDialog.svelte';
+  import LadderSection from './LadderSection.svelte';
   import NarrowingDialog from './NarrowingDialog.svelte';
   import { reachOf } from '../settings/reach.ts';
   import SavePresetDialog from './SavePresetDialog.svelte';
@@ -595,6 +596,11 @@
 
   const titleOf = (setting: SettingName): string => t(`app.structure.setting.${setting}`);
 
+  /** A refusal of the ladder is said under it, where it was made (`structure.ladder_required` among them). */
+  const LADDER_CODES = ['structure.ladder_required', 'structure.board_level_invalid'];
+  const isLadderRefusal = (code: string | undefined): boolean => code !== undefined && (LADDER_CODES.includes(code) || code.startsWith('levels.'));
+  const ladderRefusal = $derived(failure && isLadderRefusal(failure.code) ? failure.message : undefined);
+
   /** A structure section's state in the list: locked, set here, or the default (PS-9). */
   function groupStatus(group: StructureGroup): Pick<SectionLink, 'status' | 'statusTone'> {
     if (!structure) return {};
@@ -744,7 +750,8 @@
 
 {#snippet typesAdvanced()}
   {#if draft}
-    {#each offeredTypes as type (type)}
+    <!-- A ladder names its levels in its own rungs. -->
+    {#each structure?.settings.ladder ? [] : offeredTypes as type (type)}
       <SettingRow label={t('app.structure.level_name', { type: typeName(type) })} fieldWidth="sm">
         {#snippet control(nameId)}
           <Input
@@ -807,7 +814,7 @@
         save={saveBar}
         advanced={group === 'types' && offeredTypes.length > 0 ? { label: t('app.settings.types_advanced'), description: t('app.settings.types_advanced_hint'), rows: typesAdvanced } : undefined}
       >
-        {#if failure}<p class="failure" role="alert">{failure.message}</p>{/if}
+        {#if failure && !(ladderRefusal && structure.settings.ladder)}<p class="failure" role="alert">{failure.message}</p>{/if}
         {#if behind}
           <div class="meanwhile" data-structure-meanwhile>
             <Banner tone="warning" title={t('app.structure.meanwhile.title')}>
@@ -867,7 +874,16 @@
 
         {#each rows as setting (setting)}
           <div class="setting" data-setting={setting}>
-            {#if setting === 'levels'}
+            {#if setting === 'levels' && structure.settings.ladder}
+              <LadderSection
+                {container}
+                {structure}
+                ladder={values.ladder ?? structure.settings.ladder}
+                lockReason={lockReason('levels')}
+                refusal={ladderRefusal}
+                onchange={(ladder) => draft && (draft = setValue(draft, 'ladder', ladder))}
+              />
+            {:else if setting === 'levels'}
               <SettingRow label={titleOf(setting)} help={t('app.structure.levels_hint')} fieldWidth="lg" lockReason={lockReason('levels')} isChanged={draft.reset.includes(setting)}>
                 {#snippet source()}{@render chipFor(setting)}{/snippet}
                 {#snippet control(nameId)}
