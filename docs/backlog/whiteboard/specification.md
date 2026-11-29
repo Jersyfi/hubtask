@@ -91,7 +91,7 @@ message.
 | §7.4 "read through the same door the board reads them" (#1921, L-1) | The only byte route on the API's origin is `GET /media/{mediaId}:content`, "the download target of a local-storage installation" (`api/openapi.yaml:23177-23230`; `presentation/rest/MediaController.go:87-118`). On object storage the target is a presigned address on the bucket's origin, readable by a page only where the bucket answers with its origin; Hubtask writes that rule (`infrastructure/storage/BucketCORS.go:190-196`), an operator's own bucket may not | **holds for local storage and for buckets with Hubtask's rule; no same-origin route exists for other buckets.** Not added here (§12.3, O-2) |
 | L-3 "named after its template, an empty one after the day" | `WhiteboardCreate.required: [title]` (`api/openapi.yaml:46274-46276`); `CheckTitle` refuses an empty title (`core/domain/model/whiteboard/Board.go:154-170`) | holds: the server sets no title, and must not (rule 8). The client sends the name in the reader's language |
 | L-9 "with the module off at a hub, *Contents* still offers the templates" | The client learns a hub's modules from `GET /containers/{containerId}/modules` (`listContainerModules`, `api/openapi.yaml:20233-20252`, READ at the hub) and the workspace's from `/meta/capabilities`; every board use case is refused `module.off` 403 by the gate (`core/domain/model/module/Module.go:181-191`, `Modules.go:881-905`) | holds; the client hides on `listContainerModules`, not on a refusal. The live document's door joins the refusal in §5.6 |
-| L-10 "a page offers no way to embed a board" | A page draws a board live where its body holds `![](hubtask:whiteboard/<id>#<frame>)` (`packages/editor/src/markdown.ts:9-11`; `apps/webapp/src/lib/pages/PageEditor.svelte:146-149`); the "/" list offers view, mention, page, emoji, file and blocks (`PageEditor.svelte:527-555`), the view embed inserts kind `view` only (`PageEditor.svelte:826-831`), and no paste rule turns an address into the block | **partly false**: the drawing is built (UC-CNV-03 check 6), the way in is missing. Nothing of it is the server's; the check's wording "an address on a line of its own" does not match the grammar (an image of the address) — a correction, §9.3 |
+| L-10 "a page offers no way to embed a board" | A page draws a board live where its body holds an image of a link to `hubtask:whiteboard/<id>#<frame>` (`packages/editor/src/markdown.ts:9-11`; `apps/webapp/src/lib/pages/PageEditor.svelte:146-149`); the "/" list offers view, mention, page, emoji, file and blocks (`PageEditor.svelte:527-555`), the view embed inserts kind `view` only (`PageEditor.svelte:826-831`), and no paste rule turns an address into the block | **partly false**: the drawing is built (UC-CNV-03 check 6), the way in is missing. Nothing of it is the server's; the check's wording "an address on a line of its own" does not match the grammar (an image of the address) — a correction, §9.3 |
 | L-1 #1921 did not reproduce locally | see §7.4 row above | holds; the test that reproduces the case is §10.2 |
 | An awareness bound of 16 KiB | `MaxAwarenessBytes = 16 << 10` (`core/domain/model/realtime/Document.go:59`); `CheckAwareness` refuses an empty or larger message (`Document.go:149-155`); the door calls it for every awareness message through `Documents.Relayable` (`core/application/service/realtime/Documents.go:272`; `presentation/realtime/Handler.go:452-455`). The 16 MiB at `Handler.go:156` is the frame read limit, set for snapshots | **holds**; `specification-client.md` §1.3 cites it |
 | §5.6 below: the module check runs inside `locate`'s read-only transaction | `Modules.On` opens its own `WithinReadOnly` (`core/application/service/setting/Modules.go:158-175`); the unit of work joins a transaction already running in the context instead of opening a second one (`infrastructure/postgres/Tenant.go:196-200`) | **holds**: called inside `locate`'s `WithinReadOnly` (`Documents.go:300-304`), the check reads in that same transaction |
@@ -210,8 +210,8 @@ constructs:
 | italic | `*words*` | |
 | struck through | `~~words~~` | |
 | link | `[label](https://…)`, `[label](http://…)` | any other scheme is drawn as literal text |
-| reference | `[](hubtask:<kind>/<uuid>)` or `[](hubtask:<kind>/<uuid>#<anchor>)` | drawn as its chip; found by the reference trigger (`0220_entry_link.sql:116-131`) |
-| mention | `[@Name](hubtask:person/<uuid>)` | as a comment's (`Comment.go:129-153`) |
+| reference | a link with an empty label to `hubtask:<kind>/<uuid>`, or to `hubtask:<kind>/<uuid>#<anchor>` | drawn as its chip; found by the reference trigger (`0220_entry_link.sql:116-131`) |
+| mention | a link labelled `@Name` to `hubtask:person/<uuid>` | as a comment's (`Comment.go:129-153`) |
 | bulleted line | a line starting `- ` | one level; no nesting |
 | numbered line | a line starting `<n>. ` | one level; no nesting |
 | line break | `\n` | CR LF is written as LF by the client |
@@ -324,7 +324,7 @@ leaves out what is absent. A client sends what it holds; absent means the absent
   {"id":"l1","kind":"LINK","x":0,"y":400,"width":280,"height":72,"text":"","color_token":null,"url":"https://example.org/brief","locked":false},
   {"id":"i1","kind":"IMAGE","x":300,"y":400,"width":320,"height":180,"text":"Last week","color_token":null,"rotation":0,"media_id":"0b9d2c1e-5d8f-4a51-9f0e-3a3b6c2f1e44","locked":false},
   {"id":"d1","kind":"FILE","x":700,"y":400,"width":240,"height":184,"text":"","color_token":null,"media_id":"5f1c0a77-2b3e-4c8d-a1f9-7e6d5c4b3a21","locked":false},
-  {"id":"tb1","kind":"TABLE","x":0,"y":700,"width":480,"height":120,"color_token":"slate","text_size":14,"text_align":"LEFT","rows":2,"cols":2,"head":true,"col_widths":[160,320],"cells":[["Risk","Owner"],["Late API","[@Ana](hubtask:person/3f2b8a4c-9d1e-4f6a-8b7c-2e5d4a3c1b0f)"]],"locked":false}
+  {"id":"tb1","kind":"TABLE","x":0,"y":700,"width":480,"height":120,"color_token":"slate","text_size":14,"text_align":"LEFT","rows":2,"cols":2,"head":true,"col_widths":[160,320],"cells":[["Risk","Owner"],["Late API","**Ana**"]],"locked":false}
 ]
 ```
 
@@ -2054,8 +2054,8 @@ Check 1, corrected to the version: "…as the native file (`hubtask.whiteboard`,
 1 is read as before); making a board from that file gives a board of the same objects."
 
 Check 6, **correction** (the grammar is an image of the address, `packages/editor/src/markdown.ts:9-11`):
-"A page that embeds a board as a block (`![](hubtask:whiteboard/<id>)` on a line of its own), or one
-frame of it (`#<frame>`), …" — the rest unchanged.
+"A page that embeds a board as a block (an image of a link to `hubtask:whiteboard/<id>`, on a line
+of its own), or one frame of it (`#<frame>`), …" — the rest unchanged.
 
 New checks:
 

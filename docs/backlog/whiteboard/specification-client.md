@@ -62,7 +62,7 @@ Each statement the concept makes about today's client, where it was checked, and
 | L-7 | holds | the bar is placed by script pixels (`CANVAS:1781-1785`) with no knowledge of the dock or of a frame's name above the frame (`CANVAS:1581`); the *Task from it* part is an absolute box `layout.pane.width` wide at the bar's end (`CANVAS:2498-2512`) holding a radio per entry type (`CANVAS:1838-1842`) |
 | L-8 | holds | no `oncontextmenu` on the canvas (`CANVAS:1556-1565`); the fan draws words (`CANVAS:2082`); the bar's arrow act (`app.whiteboards.arrow_from`, `CANVAS:1807-1809`) picks the connector tool (`CANVAS:1438-1442`), whose gesture starts on the object pressed (`CANVAS:464-465`), so a click on the target makes it both ends and `CANVAS:601` refuses it |
 | L-9 | client part holds | §12.2 |
-| L-10 | partly false | A page **does** draw a board live where its Markdown holds `![](hubtask:whiteboard/<id>#<frame>)`: `apps/webapp/src/lib/pages/PageEditor.svelte:146-149` mounts `LiveEmbed`, which draws `BoardView` (`apps/webapp/src/lib/pages/LiveEmbed.svelte:80`). What is missing is the way in: the "/" list has no board (`PageEditor.svelte:527-555`), and no paste rule turns a board's address into the block (no hit for a paste of an address in `PageEditor.svelte` or `packages/editor/src/editor.ts`). The only insert of an address is the mention dialog's (`PageEditor.svelte:776-782`) |
+| L-10 | partly false | A page **does** draw a board live where its Markdown holds an image of a link to `hubtask:whiteboard/<id>#<frame>`: `apps/webapp/src/lib/pages/PageEditor.svelte:146-149` mounts `LiveEmbed`, which draws `BoardView` (`apps/webapp/src/lib/pages/LiveEmbed.svelte:80`). What is missing is the way in: the "/" list has no board (`PageEditor.svelte:527-555`), and no paste rule turns a board's address into the block (no hit for a paste of an address in `PageEditor.svelte` or `packages/editor/src/editor.ts`). The only insert of an address is the mention dialog's (`PageEditor.svelte:776-782`) |
 | L-11, L-12 | not the code's to say | look and tour; §11 and the mockups |
 
 ### 1.3 Statements of the concept's §5–§8 and §11 about today
@@ -106,7 +106,7 @@ new saver's next save stores it whole.
 
 | Offer | Where | Use here |
 |---|---|---|
-| `parseInline(text)`: bold (`**`, `__`), italic (`*`, `_`), strike (`~~`), code, links, references `[…](hubtask:<kind>/<id>)` as `reference` nodes, hard breaks, `:date[…]`, `:status[…]{…}` | `packages/editor/src/markdown.ts:499-605`; pure, imports nothing | the tokeniser of §4.1 |
+| `parseInline(text)`: bold (`**`, `__`), italic (`*`, `_`), strike (`~~`), code, links, references (links to `hubtask:<kind>/<id>`) as `reference` nodes, hard breaks, `:date[…]`, `:status[…]{…}` | `packages/editor/src/markdown.ts:499-605`; pure, imports nothing | the tokeniser of §4.1 |
 | `fromMarkdown` / `toMarkdown` for lists, paragraphs | `markdown.ts:74, 267` | the in-place editor's seed and its result |
 | `Reference` inline node, `EmojiShortcodes` | `packages/editor/src/editor.ts:93`, `packages/editor/src/emoji.ts:66-75` | the in-place editor |
 | `StarterKit` with link, lists, no underline | `editor.ts:458-464` | the in-place editor |

@@ -134,7 +134,7 @@ Helpers: `Frame`, `Within(frame)` (objects wholly inside + connectors with both 
 `SessionGap = 10 min` (`:17`), `MaxVersionName = 120` (`:20`). `Snapshot(last, board, author, now)`: new version if none, last named, or gap ≥ 10 min; else fold into last (author = last saver) (`:39-53`). `CheckVersionName` → `whiteboards.version_name_malformed` (`:56-63`).
 
 ### 2.4 Comment — `Comment.go`
-`MaxCommentBytes = 64 KiB`, `MaxMentions = 20` (`:19-22`). Thread pinned at (x,y) and optionally element; replies one level (`whiteboards.comment_reply_nested`), a reply carries no pin (`comment_reply_pinned`) (`:63-96`). Body: non-blank, ≤ 64 KiB, no NUL, NFC (`:100-112`). Only a thread's first comment resolves (`comment_reply_resolved`, `:115-127`). Mentions `[@Name](hubtask:person/<uuid>)`, unique, ≤ 20 (`:129-153`); `NewlyMentioned` (`:155-164`).
+`MaxCommentBytes = 64 KiB`, `MaxMentions = 20` (`:19-22`). Thread pinned at (x,y) and optionally element; replies one level (`whiteboards.comment_reply_nested`), a reply carries no pin (`comment_reply_pinned`) (`:63-96`). Body: non-blank, ≤ 64 KiB, no NUL, NFC (`:100-112`). Only a thread's first comment resolves (`comment_reply_resolved`, `:115-127`). Mentions (links labelled `@Name` to `hubtask:person/<uuid>`), unique, ≤ 20 (`:129-153`); `NewlyMentioned` (`:155-164`).
 
 ### 2.5 Live document domain — `core/domain/model/realtime/Document.go`
 `MaxUpdateBytes 1 MiB`, `MaxSnapshotBytes 16 MiB`, `MaxAwarenessBytes 16 KiB` (`:57-59`); `CompactAfter 500` (`:62`); `MaxOpenUpdates 2000` (`:65`); `BacklogAlarm 2500` (`:69`); `MaxUncompacted 5000` (`:72`). Package comment: the server never merges; it reads only an update's coverage (`:4-13`).

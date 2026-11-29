@@ -598,7 +598,7 @@ for it. The texts are in [`specification.md`](./specification.md) §9. Each chan
 | UC-CNV-02 | New checks 10–13: a page and a board as a card; an address pasted; several entries at once; *Make it a dependency* | decision |
 | UC-CNV-02 | *Where it ends*, third bullet rewritten: a connector between two cards stays a line, and *Make it a dependency* links the entries | decision |
 | UC-CNV-03 | Check 1 rewritten: the native file is version 2, and version 1 is read as before | decision |
-| UC-CNV-03 | Check 6 reworded: the block is the image of the address, `![](hubtask:whiteboard/<id>)`, not the address on a line of its own | correction: the check names a grammar the page editor does not have (`packages/editor/src/markdown.ts:9-11`); what a person sees is unchanged |
+| UC-CNV-03 | Check 6 reworded: the block is an image of a link to the address `hubtask:whiteboard/<id>`, not the address on a line of its own | correction: the check names a grammar the page editor does not have (`packages/editor/src/markdown.ts:9-11`); what a person sees is unchanged |
 | UC-CNV-03 | New checks 7–13: pictures in every export; the options; a page per frame; the native file with its pictures; the SVG read back; notes as values; the native export answers and is recorded (#1920) | decision |
 | UC-CNV-03 | *Where it ends*, first bullet replaced: a PDF's pages are pictures; "no import of other tools' boards … and no CSV of notes" is gone | decision |
 | UC-CNV-04 | New checks 8–14: align and distribute with equal gaps; the object's menu; *Tidy as tree* and the tree keys; frames carry their content; locked means locked; the eight new templates; the workspace's templates first | decision |

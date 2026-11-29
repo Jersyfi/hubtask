@@ -419,7 +419,7 @@ Put centred on view and the view fits (`CANVAS:908-914`). New board from templat
 Pins (speech-bubble path, count) at the object's top-right corner or a free place (`DATA:177-182`,
 `CANVAS:1751-1768`); comment tool press on empty → place pin, on object → that object (`CANVAS:477-485`). Sheet:
 threads with replies, resolved switch, reply, resolve/reopen (writable), delete own, @mention via PersonPicker that
-inserts `[@Name](hubtask:person/<uuid>)` (`WB/BoardComments.svelte`, `DATA:198-214`). Home lists open threads naming
+inserts a link labelled `@Name` to `hubtask:person/<uuid>` (`WB/BoardComments.svelte`, `DATA:198-214`). Home lists open threads naming
 the reader (`DATA:229-242`). Comments are REST (`/whiteboards/{id}/comments`, subscription), not in the live document.
 No reactions, no comment edit UI (API `changeComment` supports `body` but UI only toggles resolved), no unread marks.
 
