@@ -836,7 +836,7 @@ type RestoreGoal struct{ Steward Steward }
 // Descriptor is the catalogue entry.
 func (h RestoreGoal) Descriptor() usecase.Descriptor {
 	return descriptor(usecase.Descriptor{
-		Name: RestoreGoalName, Permission: service.PermissionWriteItems,
+		Name: RestoreGoalName, Permission: service.PermissionWriteItems, InTrash: true,
 		Summary: "Brings a goal back from the trash with its links and check-ins, under its parent where that " +
 			"parent is outside the trash, else at the top. A workspace at its goal ceiling takes none back. " +
 			"Needs WRITE_ITEMS at the goal's place.",

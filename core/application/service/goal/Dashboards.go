@@ -536,7 +536,7 @@ type RestoreDashboard struct{ Steward Steward }
 // Descriptor is the catalogue entry.
 func (h RestoreDashboard) Descriptor() usecase.Descriptor {
 	return descriptorInsight(usecase.Descriptor{
-		Name: RestoreDashboardName, Permission: service.PermissionRead,
+		Name: RestoreDashboardName, Permission: service.PermissionRead, InTrash: true,
 		Summary: "Brings a dashboard back from the trash with its widgets and digests. As changing it, its " +
 			"owner restores a private one, STRUCTURE a shared one.",
 		SideEffects: "Restores the dashboard and writes an audit entry.", TokenScope: containersWrite,
