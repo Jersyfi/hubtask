@@ -373,7 +373,7 @@
     </span>
     <span role="cell"><Select label={t('app.levels.column_shape')} isLabelHidden options={offeredShapes.map((shape) => ({ value: shape, label: t(SHAPE_WORD[shape] ?? '') }))} bind:value={newShape} /></span>
     <span role="cell" class="acts">
-      <Button tone="primary" size="sm" isBusy={isAdding} busyLabel={t('app.levels.add_here')} disabledReason={newName.trim() === '' ? t('app.levels.new_name') : undefined} onclick={add}>{t('app.levels.add_here')}</Button>
+      <Button tone="primary" size="sm" isBusy={isAdding} busyLabel={t('app.levels.add_here')} disabledReason={newName.trim() === '' ? t('app.levels.new_name_needed') : undefined} onclick={add}>{t('app.levels.add_here')}</Button>
       <Button size="sm" onclick={() => (inserting = undefined)}>{t('app.levels.cancel')}</Button>
     </span>
     <span role="cell"></span>

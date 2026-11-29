@@ -9570,6 +9570,7 @@
   "app.levels.cancel": "Cancel",
   "app.levels.new_tag": "new",
   "app.levels.new_name": "Name of the new level",
+  "app.levels.new_name_needed": "Give the new level a name first.",
   "app.levels.insert_above": "Insert a level above",
   "app.levels.insert_below": "Insert a level below",
   "app.levels.move_up": "Move up",

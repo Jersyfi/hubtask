@@ -232,3 +232,14 @@ test('chromium: a step level\'s panel says nothing about skipping (scene #s3)', 
   await step.getByText('A Step level has nothing below it.').waitFor({ timeout: 5_000 });
   assert.equal(await step.getByText('Skipping is a choice', { exact: false }).count(), 0, 'a step level says nothing about skipping');
 });
+
+test('chromium: the insert row\'s Add here waits for a name and says so', async (t) => {
+  const { page } = await editor(t);
+  const table = page.getByRole('table', { name: 'Levels' });
+  await table.getByRole('row').filter({ hasText: 'Epic' }).waitFor({ timeout: 10_000 });
+  await page.getByRole('button', { name: 'Add level' }).click();
+  const addHere = table.getByRole('button', { name: 'Add here' });
+  assert.equal(await addHere.getAttribute('aria-disabled'), 'true');
+  const reason = await addHere.evaluate((button) => (button.getAttribute('aria-describedby') ?? '').split(' ').map((id) => document.getElementById(id)?.textContent ?? '').join(' ').trim());
+  assert.equal(reason, 'Give the new level a name first.');
+});
