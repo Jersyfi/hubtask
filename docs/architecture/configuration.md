@@ -229,7 +229,9 @@ ordinary page, marked under its key (`template_page`) - and a hub's document rea
 marked page out of the trash by its title and icon alone, since a page's text is not configuration
 (§1). They come with a hub's first take of the template only; an upgrade compares none of them, so
 a guide the hub rewrote is never rewritten or trashed by a newer version. A block naming a written
-page's body differently is refused (`config.attribute_fixed`): the page is changed as a page.
+page's body differently is refused (`config.attribute_fixed`): the page is changed as a page. A
+marked page moved to another hub keeps its mark there, so the hub it stands in reads it back; a
+key that hub marks already refuses the move (`pages.move_template_key_taken`).
 `itil_service_desk@9` switches knowledge on and brings *How we work with this desk* - what the
 organisation still decides itself (`standards.md` §3) - and a knowledge base with its first pages.
 

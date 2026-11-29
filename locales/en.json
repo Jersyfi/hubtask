@@ -11661,6 +11661,7 @@
   "pages.move_is_post": "A post stays with its hub's posts.",
   "pages.move_is_article": "A page published as an article stays with its hub. Take it out of the knowledge base first.",
   "pages.move_has_variants": "{count, plural, one {# language link} other {# language links}} would be split: a page and its language variants stay in one hub. Move them together or unlink them first.",
+  "pages.move_template_key_taken": "That hub already holds a template's page under the key {key}.",
   "pages.move_loses_access": "{count, plural, one {# person} other {# people}} would no longer read it.",
   "pages.move_takes_subpages": "{count, plural, one {# page} other {# pages}} below it move with it.",
   "pages.move_drops_restriction": "Its restriction names people outside that hub; they lose it.",

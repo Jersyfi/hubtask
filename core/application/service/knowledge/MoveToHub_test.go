@@ -252,6 +252,57 @@ func TestAMoveThatWouldPartALanguageVariantFromItsSourceIsRefused(t *testing.T) 
 	}
 }
 
+// marks is the template marks by hub and key, as template_page keeps them.
+type marks struct {
+	marked map[shared.ID]map[string]shared.ID
+}
+
+func (m marks) KeysTakenAt(_ context.Context, ids []shared.ID, hubID shared.ID) ([]string, error) {
+	var taken []string
+	for hub, keys := range m.marked {
+		for key, page := range keys {
+			if slices.Contains(ids, page) && hub != hubID && m.marked[hubID][key] != "" {
+				taken = append(taken, key)
+			}
+		}
+	}
+	slices.Sort(taken)
+	return taken, nil
+}
+
+// configuration.md §6: a template's page keeps its mark when it moves to another hub, so the
+// target's document reads it back; a key the target marks already for another page refuses the
+// move, a free one does not.
+func TestAMoveRefusesATemplateKeyTheTargetHubMarksAlready(t *testing.T) {
+	ctx := context.Background()
+	f := newFixture()
+	guide := f.create(t, anna, hub, "", "How we work", "")
+	theirs := f.create(t, anna, private, "", "How we work here", "")
+	free := f.create(t, anna, hub, "", "Glossary", "")
+	f.space.Marks = marks{marked: map[shared.ID]map[string]shared.ID{
+		hub:     {"how_we_work": guide.ID, "glossary": free.ID},
+		private: {"how_we_work": theirs.ID},
+	}}
+
+	preview, err := (PreviewPageMoveToHub{Space: f.space}).Execute(ctx, as(anna), MovePageToHubCommand{PageID: guide.ID, TargetHubID: private})
+	if err != nil {
+		t.Fatal(err)
+	}
+	got, found := findingOf(preview.Obstacles, "pages.move_template_key_taken")
+	if !found || got.Params["key"] != "how_we_work" {
+		t.Errorf("the obstacles %v, want pages.move_template_key_taken with the key how_we_work", preview.Obstacles)
+	}
+	if _, err := (MovePageToHub{Space: f.space}).Execute(ctx, as(anna), MovePageToHubCommand{PageID: guide.ID, TargetHubID: private}); code(err) != "pages.move_template_key_taken" {
+		t.Errorf("the move answered %v", err)
+	}
+	if f.store.pages[guide.ID].HubID != hub {
+		t.Error("the guide moved")
+	}
+	if _, err := (MovePageToHub{Space: f.space}).Execute(ctx, as(anna), MovePageToHubCommand{PageID: free.ID, TargetHubID: private}); err != nil {
+		t.Errorf("a page under a key the target does not mark: %v", err)
+	}
+}
+
 func (s *store) MoveToHub(ctx context.Context, id, hubID, by shared.ID, at time.Time) (int, error) {
 	pages, _ := s.Subtree(ctx, id, true, domain.MaxPagesPerHub)
 	for _, page := range pages {

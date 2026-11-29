@@ -121,6 +121,9 @@ type Space struct {
 	// Variants keeps the pages written in another language for a portal (UC-DOC-13 check 4); nil
 	// keeps every article in its page's own language.
 	Variants repository.LanguageVariants
+	// Marks reads the template marks a move to another hub takes along; nil refuses no move for
+	// them, and the database still holds a key to one page per hub.
+	Marks repository.TemplateMarks
 	// Options asks whether a page's hub uses one of the Wiki's options where no gate stands
 	// before the read; nil answers every option out of use.
 	Options OptionsInUse

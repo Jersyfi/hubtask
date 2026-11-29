@@ -135,7 +135,8 @@ type Pages interface {
 	Trash(ctx context.Context, id, by shared.ID, kind shared.ActorKind, at time.Time) (int, error)
 	Restore(ctx context.Context, id, by shared.ID, trashedAt, at time.Time) (int, error)
 	// MoveToHub writes another hub on a page and every page under it, trashed ones included, and
-	// makes a daily note among them an ordinary note; it answers how many pages it touched.
+	// on the template marks among them, and makes a daily note among them an ordinary note; it
+	// answers how many pages it touched.
 	MoveToHub(ctx context.Context, id, hubID, by shared.ID, at time.Time) (int, error)
 	PageSearcher
 	// Labels answers the labels of each page among the identifiers, alphabetical.
@@ -274,6 +275,14 @@ type Articles interface {
 	CountView(ctx context.Context, pageID, collectionID shared.ID) error
 	// Rate keeps one person's "was this helpful?", replacing what they said before.
 	Rate(ctx context.Context, pageID, collectionID, accountID shared.ID, helpful bool, at time.Time) error
+}
+
+// TemplateMarks reads the keys under which a template's pages are marked in their hub
+// (configuration.md §6).
+type TemplateMarks interface {
+	// KeysTakenAt answers the keys of the marked pages among the identifiers that the hub marks
+	// already, in key order: what a move of those pages to the hub would mark twice.
+	KeysTakenAt(ctx context.Context, ids []shared.ID, hubID shared.ID) ([]string, error)
 }
 
 // LanguageVariants keeps which page is written in another language for which (UC-DOC-13 check 4).

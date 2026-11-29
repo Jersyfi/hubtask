@@ -1226,6 +1226,9 @@ WITH RECURSIVE down (id, depth) AS (
   UNION ALL
   SELECT p.id, down.depth + 1 FROM page p JOIN down ON p.parent_id = down.id
    WHERE p.tenant_id = current_tenant_id() AND down.depth < 16
+), marks AS (
+  UPDATE template_page AS m SET hub_id = $1
+  WHERE m.tenant_id = current_tenant_id() AND m.page_id IN (SELECT id FROM down)
 )
 UPDATE page AS t SET hub_id = $1, daily_for = NULL, updated_by = $2,
   updated_at = $3, version = t.version + 1
@@ -1240,7 +1243,8 @@ type MovePageSubtreeToHubParams struct {
 }
 
 // Writes the target hub on the page and every page under it, trashed ones included, so that none is
-// left in a space its parent has left; a daily note is one of its old space alone.
+// left in a space its parent has left; a daily note is one of its old space alone. A template's
+// page keeps its mark in the hub it now stands in (configuration.md §6).
 func (q *Queries) MovePageSubtreeToHub(ctx context.Context, arg MovePageSubtreeToHubParams) (int64, error) {
 	result, err := q.db.Exec(ctx, movePageSubtreeToHub,
 		arg.HubID,

@@ -137,6 +137,18 @@ func (s Space) planHubMove(ctx context.Context, actor appshared.ActorContext, cm
 			move.obstacle(shared.ErrConflict.WithDetail("pages.move_has_variants").WithParams(count), count)
 		}
 	}
+	if s.Marks != nil {
+		// A template's page keeps its mark where it moves (configuration.md §6); a hub marks one
+		// page per key.
+		taken, err := s.Marks.KeysTakenAt(ctx, ids, target.ID)
+		if err != nil {
+			return hubMove{}, err
+		}
+		if len(taken) > 0 {
+			key := map[string]string{"key": taken[0]}
+			move.obstacle(shared.ErrConflict.WithDetail("pages.move_template_key_taken").WithParams(key), key)
+		}
+	}
 	held, err := s.Pages.Count(ctx, target.ID)
 	if err != nil {
 		return hubMove{}, err

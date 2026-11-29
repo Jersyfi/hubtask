@@ -7,6 +7,7 @@ package integration
 
 import (
 	"context"
+	"slices"
 	"testing"
 	"time"
 
@@ -189,6 +190,109 @@ func TestTheLanguageLinksAMoveWouldSplitAreCounted(t *testing.T) {
 			t.Errorf("another workspace counted %d links", got)
 		}
 		return err
+	}); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// configuration.md §6: a template's page keeps its mark when it moves to another hub, so the old
+// hub's list no longer shows it and the target's does; a key the target marks already is what
+// the move is refused for. Gate SG-3: another workspace reads no key taken and moves no mark.
+func TestATemplatePagesMarkMovesWithItToAnotherHub(t *testing.T) {
+	ctx := context.Background()
+	tenant, author := seedOwnTenant(ctx, t)
+	other, stranger := seedOwnTenant(ctx, t)
+	from, to, third := ownHub(ctx, t, tenant, author), ownHub(ctx, t, tenant, author), ownHub(ctx, t, tenant, author)
+	theirs := ownHub(ctx, t, other, stranger)
+	now := time.Date(2026, 11, 29, 9, 0, 0, 0, time.UTC)
+	pages, marks := postgres.NewPageRepository(), postgres.TemplatePageRepository{}
+	guide, under, elsewhere := freshID(t), freshID(t), freshID(t)
+	if err := write(ctx, t, tenant, func(ctx context.Context) error {
+		for _, p := range []knowledge.Page{
+			{ID: guide, HubID: from, Title: "How we work", OrderKey: "a0"},
+			{ID: under, HubID: from, ParentID: guide, Title: "Glossary", OrderKey: "a0"},
+			{ID: elsewhere, HubID: third, Title: "How we work here", OrderKey: "a0"},
+		} {
+			p.CreatedBy, p.CreatedAt, p.UpdatedBy, p.UpdatedAt, p.Version = author, now, author, now, 1
+			if err := pages.Insert(ctx, p); err != nil {
+				return err
+			}
+		}
+		for _, m := range []struct {
+			hub, page shared.ID
+			key       string
+		}{{from, guide, "how_we_work"}, {from, under, "glossary"}, {third, elsewhere, "how_we_work"}} {
+			if _, err := marks.Mark(ctx, m.hub, m.page, m.key, now); err != nil {
+				return err
+			}
+		}
+		return nil
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if err := read(ctx, t, tenant, func(ctx context.Context) error {
+		for _, tc := range []struct {
+			hub  shared.ID
+			want []string
+		}{{third, []string{"how_we_work"}}, {to, nil}} {
+			taken, err := marks.KeysTakenAt(ctx, []shared.ID{guide, under}, tc.hub)
+			if err != nil {
+				return err
+			}
+			if !slices.Equal(taken, tc.want) {
+				t.Errorf("the keys taken at %s are %v, want %v", tc.hub, taken, tc.want)
+			}
+		}
+		return nil
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if err := read(ctx, t, other, func(ctx context.Context) error {
+		taken, err := marks.KeysTakenAt(ctx, []shared.ID{guide, under}, third)
+		if len(taken) != 0 {
+			t.Errorf("another workspace reads the keys %v taken", taken)
+		}
+		return err
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if err := write(ctx, t, other, func(ctx context.Context) error {
+		_, err := pages.MoveToHub(ctx, guide, theirs, stranger, now)
+		return err
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if err := read(ctx, t, tenant, func(ctx context.Context) error {
+		listed, err := marks.List(ctx, from)
+		if len(listed) != 2 {
+			t.Errorf("after another workspace's move the hub lists %d template pages, want 2", len(listed))
+		}
+		return err
+	}); err != nil {
+		t.Fatal(err)
+	}
+
+	if err := write(ctx, t, tenant, func(ctx context.Context) error {
+		_, err := pages.MoveToHub(ctx, guide, to, author, now.Add(time.Minute))
+		return err
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if err := read(ctx, t, tenant, func(ctx context.Context) error {
+		for hub, want := range map[shared.ID][]string{from: nil, to: {"glossary", "how_we_work"}, third: {"how_we_work"}} {
+			listed, err := marks.List(ctx, hub)
+			if err != nil {
+				return err
+			}
+			var keys []string
+			for _, p := range listed {
+				keys = append(keys, p.Key)
+			}
+			if !slices.Equal(keys, want) {
+				t.Errorf("the hub %s lists the template pages %v, want %v", hub, keys, want)
+			}
+		}
+		return nil
 	}); err != nil {
 		t.Fatal(err)
 	}
