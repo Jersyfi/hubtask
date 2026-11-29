@@ -46,7 +46,7 @@ import { afterUse, neighbourOf } from '../dock.ts';
 import { keepThenReplace } from '../restore.ts';
 import { sceneKey } from '../scene.ts';
 import type { BoardStart } from '../BoardTemplates.svelte';
-import { scaledPoints } from '../tools/select.ts';
+import { LEAST_SIDE, scaledPoints } from '../tools/select.ts';
 import type { Gesture, Tool } from '../tools/types.ts';
 import { boardRoom, clearOf, landingPoint, placed } from './placing.ts';
 import { SceneSize, fullnessOf, limitsOf } from './size.ts';
@@ -64,10 +64,6 @@ export type Size = keyof typeof SIZES;
 
 /** An entry type a note is made an entry of. */
 type EntryKind = Parameters<typeof entryOfNote>[2];
-
-/** The least side a key or a handle sizes an object to, in board units. */
-const LEAST_SIDE = 24;
-
 
 /** The one pane open beside the board at a time; `links` is *Pointing here*. */
 export type Pane = 'session' | 'comments' | 'history' | 'links' | 'frames' | 'export';

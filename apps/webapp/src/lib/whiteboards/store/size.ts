@@ -57,10 +57,6 @@ export class SceneSize {
     return this.#sum + Math.max(0, this.#bytes.size - 1) + 2;
   }
 
-  get count(): number {
-    return this.#bytes.size;
-  }
-
   #put(id: string, bytes: number): void {
     this.#bytes.set(id, bytes);
     this.#sum += bytes;

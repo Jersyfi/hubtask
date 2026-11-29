@@ -17,8 +17,8 @@ import { command, type Effect, type Gesture, type Grip, type PointerInfo, type S
 
 /** How near another object's edge or centre a moved choice lines up with it, in screen pixels. */
 const ALIGN_REACH = 6;
-/** The least side a handle sizes an object to, in board units. */
-const LEAST_SIDE = 24;
+/** The least side a handle or a key sizes an object to, in board units. */
+export const LEAST_SIDE = 24;
 /** A finger held this still this long arms a move (design-system.md §11.9); longer, a long press. */
 export const HOLD_MS = 300;
 export const LONG_PRESS_MS = 500;

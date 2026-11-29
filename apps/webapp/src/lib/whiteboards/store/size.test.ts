@@ -23,7 +23,6 @@ test('the size is a sum kept up to date: it equals the whole scene encoded after
     size.apply([id], (each) => all.get(each));
     assert.equal(size.bytes, scene(all), `after step ${step}`);
   }
-  assert.equal(size.count, all.size);
 });
 
 test('a change re-measures only its object; the server\'s measure holds until the next change', () => {
