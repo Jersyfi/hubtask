@@ -507,7 +507,11 @@ func (h ExportWhiteboard) Execute(ctx context.Context, actor appshared.ActorCont
 		}
 		scene = board.Scene.Within(found)
 	}
-	return board, scene, h.Studio.record(ctx, actor, BoardExportedAction, board, nil)
+	// The audit entry is a write: it needs a transaction of its own, the read's having ended.
+	err = h.Studio.UnitOfWork.Within(ctx, actor.PersistenceScope(), func(ctx context.Context) error {
+		return h.Studio.record(ctx, actor, BoardExportedAction, board, nil)
+	})
+	return board, scene, err
 }
 
 // Descriptor is the catalogue entry.
