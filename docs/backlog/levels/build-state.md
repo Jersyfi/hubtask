@@ -70,17 +70,18 @@ Never two full verification runs at once; nothing runs beside `make gate-selftes
 | S13 Coherence pass | open | | |
 | S14 Presentation | open | | |
 
-**Next step (S4):** P12 of the [S4 record](./stages/s4.md) (a note and an entry), contract first and
-test first: first `JumbleEntryConvert` gaining `level` and `parent_id`, passed to `CreateWorkItem`,
-which holds the ladder; then `fileJumbleEntryAsNote` on 0462, `makeEntryFromNote` and
-`writeNoteAboutEntry` (choice 372); then P13 and P14. New for the owner: choice 363. Open for the
-owner from S4: choices 325, 330, 337, 347, 349, 354 and 355. Open for the owner from S2: choice 170,
-with the choices the S2 record names for the owner or the reviewer; from S3, choices 196 (built as
-its proposal, choice 287), 211, 213, 225 (with choice 239's question), 230, 251, 262 (each built,
-open to overrule), 273 (built as the specification reads, with a proposal), 283 (built, open to
-overrule), 286 (a proposal, the narrower rule built; still open, choice 291), 290 (the narrower rule
-built, with a proposal), 299 (built as its proposal, choice 301) and 305 (a proposal for UC-INS-21's
-*Goal*). R15 moves to S13.
+**Next step (S4):** P13 of the [S4 record](./stages/s4.md) (the seed's note, `Provision_test.go`),
+test first; then P14 (the issue tracker's epic as parent, `IssueTracker.go` at `r.epics` and
+`trackerRun.links`, where an epic may stand in another project and so another collection,
+re-levelling rows deeper than 12, the options asked, the project-file import's depth) and P15.
+`make gate-integration` ran green after P12's change of `Jumble.sql`. New for the owner: choice 378. Open
+for the owner from S4: choices 325, 330, 337, 347, 349, 354, 355 and 363. Open for the owner from
+S2: choice 170, with the choices the S2 record names for the owner or the reviewer; from S3, choices
+196 (built as its proposal, choice 287), 211, 213, 225 (with choice 239's question), 230, 251, 262
+(each built, open to overrule), 273 (built as the specification reads, with a proposal), 283 (built,
+open to overrule), 286 (a proposal, the narrower rule built; still open, choice 291), 290 (the
+narrower rule built, with a proposal), 299 (built as its proposal, choice 301) and 305 (a proposal
+for UC-INS-21's *Goal*). R15 moves to S13.
 
 ## Stage records
 
