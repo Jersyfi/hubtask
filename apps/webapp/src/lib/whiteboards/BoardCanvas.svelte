@@ -22,7 +22,7 @@
   import { tick as settled, untrack, type Snippet } from 'svelte';
   import { tokens } from '@hubtask/design-system';
   import {
-    FloatingBar, Icon, IconButton, VisuallyHidden, type MenuItem,
+    VisuallyHidden, type MenuItem,
   } from '@hubtask/design-system/components';
   import type {
     WhiteboardCommentList, WhiteboardRead,
@@ -48,7 +48,10 @@
   import { type BoardStart } from './BoardTemplates.svelte';
   import BoardSvg from './stage/BoardSvg.svelte';
   import BoardDock from './chrome/BoardDock.svelte';
+  import FileHint from './chrome/FileHint.svelte';
   import FirstUse from './chrome/FirstUse.svelte';
+  import FollowNote from './chrome/FollowNote.svelte';
+  import FramePager from './chrome/FramePager.svelte';
   import AddressDialog from './chrome/dialogs/AddressDialog.svelte';
   import ConnectDialog from './chrome/dialogs/ConnectDialog.svelte';
   import EntryDialog from './chrome/dialogs/EntryDialog.svelte';
@@ -62,6 +65,7 @@
   import PeopleIsland from './chrome/PeopleIsland.svelte';
   import TitleIsland from './chrome/TitleIsland.svelte';
   import TextEditor from './chrome/TextEditor.svelte';
+  import TouchHint from './chrome/TouchHint.svelte';
   import type { RenderContext } from './stage/render/context.ts';
   import { actor } from '../data/account.svelte.ts';
   import { accounts } from '../data/accounts.svelte.ts';
@@ -107,9 +111,6 @@
   const elements = $derived(store.elements);
   const makers = $derived(store.makers);
   const pen = $derived<Pen>(store.tool === 'HIGHLIGHTER' ? 'HIGHLIGHTER' : 'PEN');
-  /** A tablet: the frame's middle widths, where the dock and the corner share the foot only one above the other. */
-  /** On a touch screen the pen, finger and two-finger tap are said once above the dock, until first used. */
-  let hasTouched = $state(false);
   /** The session bar stands level with the top islands at the centre, below them where it would touch one (W-5). */
   const isSessionLevel = $derived.by(() => {
     const { title, people, titleWidth, peopleWidth, sessionWidth } = store.islands;
@@ -276,7 +277,7 @@
   }
 
   function down(event: PointerEvent) {
-    if (event.pointerType !== 'mouse') hasTouched = true;
+    if (event.pointerType !== 'mouse') store.hasTouched = true;
     if (store.editing) commitEdit();
     if (presence.following !== undefined) presence.following = undefined;
     run(pointerDown(router, pointerOf(event), world()), event);
@@ -436,16 +437,9 @@
   // --- The side sheet and the menus (user-experience.md §7.2) --------------------------------------
 
 
-  // --- Following and the frames paged on a phone (W-5, §7) ----------------------------------------
+  // --- Following (W-5) ---------------------------------------------------------------------------
 
   const followed = $derived(presence.followed);
-  let framePage = $state(0);
-  function showFrame(i: number) {
-    const frame = frames[i];
-    if (!frame) return;
-    framePage = i;
-    store.view = fit(store.view, box(frame));
-  }
 
   const drafting = $derived(gesture?.kind === 'draw' ? gesture.points : undefined);
   const connecting = $derived.by(() => {
@@ -550,34 +544,18 @@
 
     <PeopleIsland {store} {presence} {sessionState} />
 
-    {#if followed}
-      <p class="follow-note" data-board-following>{t('app.whiteboards.following_note', { name: followed.name })}</p>
-    {/if}
+    <FollowNote {presence} />
 
-    {#if viewport.isCompact && frames.length > 1 && store.mode === 'surface'}
-      <!-- On a phone the frames are paged at the top (§7). -->
-      <FloatingBar class="island pager" role="group" aria-label={t('app.whiteboards.frames')} data-board-pager>
-        <IconButton size="sm" icon="chevron-left" label={t('app.whiteboards.frame_previous')} disabledReason={framePage > 0 ? undefined : t('app.whiteboards.frame_first')} onclick={() => showFrame(framePage - 1)} />
-        <span class="pager-name">{frames[framePage]?.text || t('app.whiteboards.kind_frame')} · {framePage + 1}/{frames.length}</span>
-        <IconButton size="sm" icon="chevron-right" label={t('app.whiteboards.frame_next')} disabledReason={framePage < frames.length - 1 ? undefined : t('app.whiteboards.frame_last')} onclick={() => showFrame(framePage + 1)} />
-      </FloatingBar>
-    {/if}
+    <FramePager {store} />
 
     <SessionStrip {sessionState} {writable} isBeside={!!store.pane && store.pane !== 'frames' && !viewport.isCompact} isLevel={isSessionLevel} bind:width={store.islands.sessionWidth} />
 
-    {#if store.isFileHintShown}
-      <FloatingBar class="island file-hint" role="status" data-board-file-hint>
-        <div><strong>{t('app.whiteboards.file_hint_title')}</strong><p>{t('app.whiteboards.file_hint')}</p></div>
-        <IconButton icon="x" size="sm" tone="subtle" label={t('app.whiteboards.file_hint_close')} onclick={() => (store.isFileHintShown = false)} />
-      </FloatingBar>
-    {/if}
+    <FileHint {store} />
     {#if writable}<StepsIsland {store} />{/if}
 
     {#if store.mode === 'surface'}<BoardDock {store} />{/if}
 
-    {#if viewport.isCoarse && !viewport.isCompact && writable && store.mode === 'surface' && !hasTouched}
-      <p class="touch-hint" data-board-touch-hint><Icon name="pencil" size="sm" />{t('app.whiteboards.touch_hint')}</p>
-    {/if}
+    <TouchHint {store} />
 
     <ViewIsland {store} {presence} />
 
@@ -612,19 +590,6 @@
   .board :global(.top-left) { inset-block-start: var(--sp-200); inset-inline-start: var(--sp-200); max-inline-size: calc(50% - var(--sp-300)); }
   .board :global(.top-right) { inset-block-start: var(--sp-200); inset-inline-end: var(--sp-200); }
   .board :global(.bottom-left) { inset-block-end: var(--sp-200); inset-inline-start: var(--sp-200); }
-  .follow-note {
-    position: absolute;
-    inset-block-start: 0;
-    inset-inline: 0;
-    margin: 0 auto;
-    inline-size: fit-content;
-    padding: var(--sp-025) var(--sp-150);
-    border-radius: 0 0 var(--r-md) var(--r-md);
-    background: var(--follow);
-    color: var(--text-inverse);
-    font-size: var(--fs-075);
-    font-weight: var(--fw-semibold);
-  }
   .board :global(.session-bar) {
     inset-block-start: var(--sp-200);
     inset-inline: 0;
@@ -641,25 +606,7 @@
     max-inline-size: calc(100% - min(var(--layout-pane-width), calc(100% - 2 * var(--sp-200))) - 4 * var(--sp-200));
   }
   .board :global(.pager) { inset-block-start: calc(var(--sp-100) + var(--density-control-md-min) + var(--sp-200)); inset-inline: 0; margin-inline: auto; inline-size: fit-content; }
-  .pager-name { font-size: var(--fs-075); padding-inline: var(--sp-050); }
 
-  .touch-hint {
-    position: absolute;
-    inset-block-end: calc(var(--sp-200) + var(--density-control-md-min) + var(--sp-300));
-    inset-inline: 0;
-    display: flex;
-    align-items: center;
-    gap: var(--sp-050);
-    inline-size: fit-content;
-    margin: 0 auto;
-    padding: var(--sp-050) var(--sp-150);
-    border: var(--bw-hairline) solid var(--border-subtle);
-    border-radius: var(--r-full);
-    background: var(--bg-raised);
-    color: var(--text-secondary);
-    font-size: var(--fs-075);
-    pointer-events: none;
-  }
 
 
   /* The bar above the selection (W-4), its foot on the selection's top edge. */

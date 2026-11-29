@@ -18,7 +18,7 @@ import type {
   ReferenceTarget, WhiteboardBacklinkList, WhiteboardComment, WhiteboardRead, WhiteboardVersion,
 } from '@hubtask/sync-engine';
 import {
-  FAILURES_BEFORE_SILENCE, LEAVE_SAVE_MS, WRITES, WRITES_FIELD, DEFAULT_SIZE, bounds, copy, elementId, fit, isKnownKind, isSaver, paste, template, withGroups, type Element, type ElementKind, type Point, type Shape, type TemplateName, type Viewport,
+  FAILURES_BEFORE_SILENCE, LEAVE_SAVE_MS, WRITES, WRITES_FIELD, DEFAULT_SIZE, bounds, box, copy, elementId, fit, isKnownKind, isSaver, paste, template, withGroups, type Element, type ElementKind, type Point, type Shape, type TemplateName, type Viewport,
 } from '@hubtask/whiteboard';
 
 import { announcer } from '../../announce.svelte.ts';
@@ -102,6 +102,10 @@ export class BoardStore {
   isGridOn = $state(false);
   /** The small map comes on request (W-1). */
   isMapShown = $state(false);
+  /** The frame a phone's pager shows (§7). */
+  framePage = $state(0);
+  /** On a touch screen the pen, finger and two-finger tap are said once above the dock, until first used. */
+  hasTouched = $state(false);
   /** The object whose words stand in the editing field, and the words as typed so far. */
   editing = $state<string | undefined>(undefined);
   draft = $state('');
@@ -321,6 +325,14 @@ export class BoardStore {
   centre(): Point {
     const { view } = this;
     return { x: view.x + view.width / view.zoom / 2, y: view.y + view.height / view.zoom / 2 };
+  }
+
+  /** Shows the frame at a place in the frames' order, as the phone's pager does. */
+  showFrame(i: number): void {
+    const frame = this.frames[i];
+    if (!frame) return;
+    this.framePage = i;
+    this.view = fit(this.view, box(frame));
   }
 
   /** Puts an object at a board point, in the shape and on the grid as chosen, and chooses it; undefined where the board is full. */
