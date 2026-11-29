@@ -6,15 +6,14 @@ The rules are `docs/backlog/README.md`, "A concept built whole", and
 `.agents/skills/build-concept/SKILL.md`. This file holds what is particular to this concept.
 
 **State:** released by the owner on 2026-11-29 with D-1 to D-11 as proposed. F1 and F2 are
-closed. F3 is built and awaits its review: R-1 to R-8 of `specification-client.md` §2.7 and A-4's
-saver. The screen's state, the panes' reads, the bar's acts and the gesture under way live in
+closed. F3 is closed; next stage: F4. F3 built R-1 to R-8 of `specification-client.md` §2.7 and
+A-4's saver, and its review's findings are fixed. The screen's state, the panes' reads, the bar's acts and the gesture under way live in
 `store/BoardStore.svelte.ts`; `stage/Stage.svelte` holds the SVG and routes the pointer, wheel,
 keys and clipboard; `chrome/` holds every island, the dock, the selection bar, the editing field,
 the frame pager, the follow note, the file and touch hints, `panes/*` and `dialogs/*`.
 `BoardCanvas.svelte` is the shell, 272 lines with no state of its own. `sizeOf`, `shortcutOf` and
 `coverOf` are removed with their tests; `scene()` stays, the save's projection through `wire`.
-The four walks and `whiteboardframes` are green at the stage's last code commit. The next step is
-the stage's independent review, then F4. A `$bindable` with a default, such as `FloatingBar`'s
+The four walks are green at the stage's last code commit. A `$bindable` with a default, such as `FloatingBar`'s
 `element`, refuses a binding that starts `undefined`: start it `null`. A large saved scene seeds
 its live document in parts under the update bound (`specification.md` §2.6). Open from F1, for
 the owner: a sync step 2 or a 1008 close past that bound (`specification.md` §12.3).
