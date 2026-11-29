@@ -103,13 +103,21 @@
     if (next.join() !== folded.join()) folded = next;
   }
 
+  // Folded again only when the room's width or the row's items change, never per frame of a pan:
+  // a fold measures the items and so forces a layout.
   $effect(() => {
-    void box;
     if (!overflow || !room || !bar) return;
     fold();
-    const observer = new ResizeObserver(() => fold());
-    observer.observe(room);
-    return () => observer.disconnect();
+    let width = room.clientWidth;
+    const resized = new ResizeObserver(() => {
+      if (room.clientWidth === width) return;
+      width = room.clientWidth;
+      fold();
+    });
+    resized.observe(room);
+    const changed = new MutationObserver(() => fold());
+    changed.observe(bar.querySelector('[role=toolbar]') ?? bar, { childList: true, subtree: true, characterData: true });
+    return () => { resized.disconnect(); changed.disconnect(); };
   });
 
   const keep = (event: PointerEvent) => {
