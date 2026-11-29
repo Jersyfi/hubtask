@@ -194,7 +194,8 @@ the capabilities' `modules_on` does; a hub's filed under the hub, reaching whoev
 options and whether it is in use there, and `collection_id` null - keys and booleans, never which
 level decided or locked it, which `ListModules` answers whoever may shape the place. A
 collection's record is filed under the collection, names its hub and itself, and carries only the
-options a collection may decide; the rest it answers as its hub. `SetModule`, `SetModuleOption`
+options a collection may decide; the rest it answers as its hub, so a walk hands a collection's
+record only where the collection stores an option of its own. `SetModule`, `SetModuleOption`
 and `SetModuleStandardSet` record the place they wrote - with a workspace's write also each hub it
 wrote a value into, the hubs chosen and the hubs given their state as their own. A change of the
 workspace's name or look - its name, its pictures, what its header shows, or whether it may show

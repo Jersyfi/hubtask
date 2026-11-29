@@ -13,8 +13,24 @@ import (
 	"github.com/Jersyfi/hubtask/core/domain/model/work"
 )
 
-// switchRecords answers a record for the workspace and for each hub asked, and remembers the asks.
-type switchRecords struct{ asked [][]shared.ID }
+// switchRecords answers a record for the workspace and for each hub asked, and one for each
+// collection asked that stores an option of its own (own); it remembers the asks.
+type switchRecords struct {
+	asked [][]shared.ID
+	own   map[shared.ID]bool
+}
+
+func (s *switchRecords) CollectionRecords(
+	_ context.Context, _ appshared.ActorContext, collections []work.Container,
+) (map[shared.ID]map[string]any, error) {
+	records := map[shared.ID]map[string]any{}
+	for _, collection := range collections {
+		if s.own[collection.ID] {
+			records[collection.ID] = map[string]any{"hub_id": collection.ParentID.String(), "collection_id": collection.ID.String(), "modules": []any{}}
+		}
+	}
+	return records, nil
+}
 
 func (s *switchRecords) Records(_ context.Context, actor appshared.ActorContext, hubs []shared.ID) (map[shared.ID]map[string]any, error) {
 	s.asked = append(s.asked, hubs)
@@ -125,5 +141,29 @@ func TestASwitchRecordReachesThePeopleItConcerns(t *testing.T) {
 		if !slices.Equal(got, step.want) {
 			t.Errorf("%s was sent the switches under %v, want %v", step.name, got, step.want)
 		}
+	}
+}
+
+// Choice 299's proposal: the walk hands a collection's record, filed under the collection, only
+// where the collection stores an option of its own, in the containers' order and once whatever the
+// page size; a collection the reader may not read keeps its record.
+func TestTheWalkCarriesTheRecordOfACollectionStoringAnOption(t *testing.T) {
+	for _, limit := range []int{1, 2, 3, 100} {
+		pull, _, switches := settingsWalk(t)
+		switches.own = map[shared.ID]bool{collectionA: true}
+		records, _ := wholeWalk(t, pull, limit)
+		places, containers := settingsOf(records)
+		if !slices.Equal(places, []shared.ID{tenant, hub, collectionA, otherHub}) ||
+			!slices.Equal(containers, []shared.ID{"", hub, collectionA, otherHub}) {
+			t.Errorf("limit %d: switch records for %v under %v, want the workspace, hub A, its collection storing an option, hub B", limit, places, containers)
+		}
+	}
+
+	pull, f, switches := settingsWalk(t)
+	switches.own = map[shared.ID]bool{collectionA: true}
+	f.auth.allowed[collectionA] = false
+	records, _ := wholeWalk(t, pull, 100)
+	if places, _ := settingsOf(records); slices.Contains(places, collectionA) {
+		t.Errorf("a collection the reader may not read was handed its record: %v", places)
 	}
 }

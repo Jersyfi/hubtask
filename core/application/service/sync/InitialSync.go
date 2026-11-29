@@ -6,6 +6,7 @@ package sync
 import (
 	"context"
 	"log/slog"
+	"maps"
 	"slices"
 	"strings"
 
@@ -426,70 +427,97 @@ func (p PullChanges) scheme(ctx context.Context, actor appshared.ActorContext, a
 	}}, nil
 }
 
-// switchesFirstKey is the key the workspace's record is resumed after; the hubs' records, paged
+// switchesFirstKey is the key the workspace's record is resumed after; the places' records, paged
 // by identifier, follow it. No identifier reads so.
 const switchesFirstKey = "workspace"
 
-// switches pages the module switches: the workspace's record first, then one for each living hub.
-// Who holds which is decided where every row is judged - the workspace's by membership, a hub's
-// by reading the hub.
+// switches pages the module switches: the workspace's record first, then one for each living hub
+// and each collection storing an option of its own, in the containers' order. Who holds which is
+// decided where every row is judged - the workspace's by membership, a hub's or a collection's by
+// reading it.
 func (p PullChanges) switches(ctx context.Context, actor appshared.ActorContext, after string, batch int) ([]walkRow, error) {
 	if p.Switches == nil {
 		return nil, nil
 	}
 	first := after == ""
-	afterHub := shared.ID(after)
+	afterPlace := shared.ID(after)
 	if first {
 		batch--
 	}
 	if first || after == switchesFirstKey {
-		afterHub = ""
+		afterPlace = ""
 	}
-	hubs, err := p.hubsAfter(ctx, afterHub, batch)
+	places, collections, err := p.placesAfter(ctx, actor, afterPlace, batch)
 	if err != nil {
 		return nil, err
+	}
+	hubs := make([]shared.ID, 0, len(places))
+	for _, place := range places {
+		if place.Type == work.ContainerHub {
+			hubs = append(hubs, place.ID)
+		}
 	}
 	records, err := p.Switches.Records(ctx, actor, hubs)
 	if err != nil {
 		return nil, err
 	}
-	rows := make([]walkRow, 0, len(hubs)+1)
+	maps.Copy(records, collections)
+	rows := make([]walkRow, 0, len(places)+1)
 	if first {
 		rows = append(rows, walkRow{
 			entity: entitySetting, entityID: actor.TenantID, payload: records[actor.TenantID], key: switchesFirstKey,
 		})
 	}
-	for _, hub := range hubs {
+	for _, place := range places {
 		rows = append(rows, walkRow{
-			entity: entitySetting, entityID: hub, containerID: hub, payload: records[hub], key: hub.String(),
+			entity: entitySetting, entityID: place.ID, containerID: place.ID, payload: records[place.ID], key: place.ID.String(),
 		})
 	}
 	return rows, nil
 }
 
-// hubsAfter answers up to batch living hubs after an identifier, in the containers' order: the
-// snapshot pages hubs and collections together, and a short answer has to mean no hub is left.
-func (p PullChanges) hubsAfter(ctx context.Context, after shared.ID, batch int) ([]shared.ID, error) {
-	hubs := make([]shared.ID, 0, batch)
-	for len(hubs) < batch {
+// placesAfter answers up to batch living hubs and collections storing an option of their own after
+// an identifier, in the containers' order, with the collections' records: the snapshot pages hubs
+// and collections together, and a short answer has to mean no place is left. Each page of
+// containers costs one read of its collections' options.
+func (p PullChanges) placesAfter(
+	ctx context.Context, actor appshared.ActorContext, after shared.ID, batch int,
+) ([]work.Container, map[shared.ID]map[string]any, error) {
+	places := make([]work.Container, 0, batch)
+	records := map[shared.ID]map[string]any{}
+	for len(places) < batch {
 		containers, err := p.Snapshot.Containers(ctx, after, snapshotBatch)
 		if err != nil {
-			return nil, err
+			return nil, nil, err
+		}
+		var collections []work.Container
+		for _, container := range containers {
+			if container.Type == work.ContainerCollection {
+				collections = append(collections, container)
+			}
+		}
+		own, err := p.Switches.CollectionRecords(ctx, actor, collections)
+		if err != nil {
+			return nil, nil, err
 		}
 		for _, container := range containers {
 			after = container.ID
-			if container.Type != work.ContainerHub {
+			record, stores := own[container.ID]
+			if container.Type != work.ContainerHub && !stores {
 				continue
 			}
-			if hubs = append(hubs, container.ID); len(hubs) == batch {
-				return hubs, nil
+			if stores {
+				records[container.ID] = record
+			}
+			if places = append(places, container); len(places) == batch {
+				return places, records, nil
 			}
 		}
 		if len(containers) < snapshotBatch {
 			break
 		}
 	}
-	return hubs, nil
+	return places, records, nil
 }
 
 // timeKind reports whether the time module's walk reads the kind.

@@ -8,11 +8,13 @@ import (
 	"slices"
 	"testing"
 
+	settingrepo "github.com/Jersyfi/hubtask/core/application/repository/setting"
 	changelog "github.com/Jersyfi/hubtask/core/application/repository/sync"
 	settingservice "github.com/Jersyfi/hubtask/core/application/service/setting"
 	"github.com/Jersyfi/hubtask/core/domain/model/module"
 	domain "github.com/Jersyfi/hubtask/core/domain/model/setting"
 	"github.com/Jersyfi/hubtask/core/domain/model/shared"
+	"github.com/Jersyfi/hubtask/core/domain/model/work"
 )
 
 // typesFormsKey is where Types and forms is stored.
@@ -123,6 +125,37 @@ func TestAStandardSetIsRecordedForTheOtherDevices(t *testing.T) {
 	if places, containers := recordedPlaces(log); !slices.Equal(places, []shared.ID{tenant, using}) ||
 		!slices.Equal(containers, []shared.ID{"", using}) {
 		t.Errorf("a standard set recorded %v under %v, want the workspace's and the hub it kept", places, containers)
+	}
+}
+
+// Choice 299's proposal: a device starting from nothing is handed a collection's record only where
+// the collection stores an option of its own; the rest answer as their hub.
+func TestOnlyACollectionStoringAnOptionHasARecord(t *testing.T) {
+	ctx := context.Background()
+	modules, store, _ := fixture()
+	workflowsOn(store)
+	other := shared.MustParseID("018f0000-0000-7000-8000-000000000004")
+	store.rows[settingrepo.Place{Level: domain.LevelCollection, ScopeID: list}] = map[domain.Key]domain.Entry{
+		typesFormsKey: {Value: module.ValueOff, Hold: domain.HoldSet},
+	}
+	collections := []work.Container{
+		{ID: list, TenantID: tenant, Type: work.ContainerCollection, ParentID: hub},
+		{ID: other, TenantID: tenant, Type: work.ContainerCollection, ParentID: hub},
+	}
+
+	records, err := modules.CollectionRecords(ctx, actor(), collections)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(records) != 1 || records[list] == nil {
+		t.Fatalf("records for %v, want the collection storing an option alone", records)
+	}
+	if records[list]["collection_id"] != list.String() || records[list]["hub_id"] != hub.String() {
+		t.Errorf("the record names %v and %v", records[list]["hub_id"], records[list]["collection_id"])
+	}
+	collectionOptionsOnly(t, records[list])
+	if row := switchOf(t, records[list], module.Workflows); optionOn(row, module.TypesForms.Option) {
+		t.Errorf("the record says %v of the option the collection left out", row)
 	}
 }
 

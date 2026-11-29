@@ -777,6 +777,75 @@ func (m Modules) announcePlace(ctx context.Context, actor appshared.ActorContext
 	return m.record(ctx, actor, where.target, where.at, payload)
 }
 
+// CollectionRecords answers the record of each collection named that stores an option of its own,
+// keyed by the collection, inside the caller's transaction: what a device starting from nothing is
+// handed beside its hub's (choice 299's proposal). One read decides which store one; a collection
+// storing none answers as its hub, so it has no record.
+func (m Modules) CollectionRecords(
+	ctx context.Context, actor appshared.ActorContext, collections []work.Container,
+) (map[shared.ID]map[string]any, error) {
+	if len(collections) == 0 {
+		return nil, nil
+	}
+	places := make([]settingrepo.Place, 0, len(collections))
+	for _, collection := range collections {
+		places = append(places, settingrepo.Place{Level: domain.LevelCollection, ScopeID: collection.ID})
+	}
+	stored, err := m.Settings.At(ctx, places, module.Area+".")
+	if err != nil {
+		return nil, err
+	}
+	decides := map[domain.Key]bool{}
+	var flags []domain.Key
+	for _, option := range module.Options() {
+		if option.Collection {
+			decides[option.SettingKey()] = true
+			if option.IsFlag() {
+				flags = append(flags, option.FlagKey)
+			}
+		}
+	}
+	own := map[shared.ID]bool{}
+	for _, row := range stored {
+		if decides[row.Key] {
+			own[row.Place.ScopeID] = true
+		}
+	}
+	if len(own) == 0 {
+		return nil, nil
+	}
+	walk := []settingrepo.Place{{Level: domain.LevelWorkspace, ScopeID: actor.TenantID}}
+	hubAt := map[shared.ID]int{}
+	for _, collection := range collections {
+		if _, known := hubAt[collection.ParentID]; own[collection.ID] && !known {
+			hubAt[collection.ParentID] = len(walk)
+			walk = append(walk, settingrepo.Place{Level: domain.LevelHub, ScopeID: collection.ParentID})
+		}
+	}
+	collectionAt := map[shared.ID]int{}
+	for _, collection := range collections {
+		if own[collection.ID] {
+			collectionAt[collection.ID] = len(walk)
+			walk = append(walk, settingrepo.Place{Level: domain.LevelCollection, ScopeID: collection.ID})
+		}
+	}
+	layers, err := m.layers(ctx, walk, flags...)
+	if err != nil {
+		return nil, err
+	}
+	// The walk's place i is layer i+2, the installation and the plan first.
+	above := layers[:3]
+	records := make(map[shared.ID]map[string]any, len(own))
+	for _, collection := range collections {
+		if !own[collection.ID] {
+			continue
+		}
+		chain := append(slices.Clone(above), layers[2+hubAt[collection.ParentID]], layers[2+collectionAt[collection.ID]])
+		records[collection.ID] = CollectionRecord(collection.ParentID, collection.ID, module.Resolve(chain...), chain)
+	}
+	return records, nil
+}
+
 // Records answers the switches' record of the workspace and of each hub named, keyed by the
 // place, inside the caller's transaction: what a device starting from nothing is handed. Who
 // receives which is the reader's to decide.
