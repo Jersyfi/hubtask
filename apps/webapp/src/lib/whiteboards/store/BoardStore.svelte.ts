@@ -561,7 +561,7 @@ export class BoardStore {
         const width = Math.max(LEAST_SIDE, e.width + dw);
         const height = Math.max(LEAST_SIDE, e.height + dh);
         // A stroke's points scale with its box, as a grip scales them.
-        const points = e.kind === 'STROKE' && e.points ? { points: scaledPoints(e.points, width / Math.max(1, e.width), height / Math.max(1, e.height)) } : {};
+        const points = e.kind === 'STROKE' && e.points ? { points: scaledPoints(e.points, e, { width, height }) } : {};
         model.update(id, { width, height, ...points });
       }
     });

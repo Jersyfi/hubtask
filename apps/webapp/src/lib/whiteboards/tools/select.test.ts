@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 
 import type { Element, Point } from '@hubtask/whiteboard';
 
-import { boxed, down, moved, takesFrame } from './select.ts';
+import { boxed, down, moved, resized, resizeFrom, scaledPoints, takesFrame } from './select.ts';
 import type { PointerInfo, World } from './types.ts';
 
 const NOTE: Element = { id: 'n1', kind: 'STICKY', x: 0, y: 0, width: 100, height: 100 };
@@ -89,4 +89,19 @@ test('a dragged note lines up with a near one and draws its guide; on the grid i
   const gridded = moved(start, { x: 18, y: 16 }, world({ selected: ['n1'], isGridOn: true }));
   assert.deepEqual(gridded.effects, [{ kind: 'command', id: 'move.by', args: { ids: ['n1'], dx: 20, dy: 20 } }]);
   assert.deepEqual(moved(start, { x: 5, y: 5 }, world({ selected: ['n1'], isGridOn: true })).effects, [], 'a move that lands where it stands writes nothing');
+});
+
+test('a resized stroke keeps every point inside its box, as the server asks', () => {
+  // Reported: a box rounded to 281 wide while its last point scaled to 281.1.
+  assert.deepEqual(scaledPoints([0, 0, 100, 50], { width: 100, height: 50 }, { width: 281, height: 140 }), [0, 0, 281, 140]);
+  const stroke: Element = { id: 's1', kind: 'STROKE', x: 0, y: 0, width: 100, height: 50, points: [0, 0, 33.3, 10, 100, 50] };
+  const g = resizeFrom('se', [stroke]);
+  assert.ok(g && g.kind === 'resize');
+  for (const at of [{ x: 281.06, y: 140.4 }, { x: 98.7, y: 47.35 }, { x: 1000.49, y: 3.3 }]) {
+    const [effect] = resized(g, at, world());
+    assert.ok(effect?.kind === 'command' && effect.id === 'resize.boxes');
+    for (const b of effect.args.boxes) {
+      (b.points ?? []).forEach((v, i) => assert.ok(v >= 0 && v <= (i % 2 === 0 ? b.width : b.height), `point ${v} lies in ${b.width}×${b.height}`));
+    }
+  }
 });

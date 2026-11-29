@@ -74,6 +74,14 @@ async function open(browser, { elements = ELEMENTS, limits = {}, width = 1440, h
       const body = route.request().postDataJSON();
       saved.push(body);
       // The server measures the stored scene; past its limit it refuses the save whole.
+      // As `Scene.go` does: a stroke's point outside its box is refused.
+      const outside = (body.elements ?? []).some((e) => e.kind === 'STROKE' && (e.points ?? []).some((v, i) => v < 0 || v > (i % 2 === 0 ? e.width : e.height)));
+      if (outside) {
+        return route.fulfill({ status: 422, contentType: 'application/problem+json', body: JSON.stringify({
+          type: 'about:blank', title: 'validation.failed', status: 422, code: 'validation.failed', detail_code: 'whiteboards.stroke_points_invalid',
+          params: { maximum: '1000' }, field_errors: [{ path: '/elements', code: 'whiteboards.stroke_points_invalid' }],
+        }) });
+      }
       if (refuses) {
         return route.fulfill({ status: 422, contentType: 'application/problem+json', body: JSON.stringify({
           type: 'about:blank', title: 'validation.failed', status: 422, code: 'validation.failed', detail_code: 'whiteboards.scene_too_large',
@@ -321,6 +329,29 @@ test('chromium: several chosen have one box with eight grips; a grip sizes them 
   const quick = await set.locator('[data-handle=quick-s]').boundingBox();
   await page.mouse.click(quick.x + quick.width / 2, quick.y + quick.height / 2);
   await page.waitForFunction((n) => document.querySelectorAll('svg[role=application] g.object').length === n, objects + 1, { timeout: 5_000 });
+  assert.deepEqual(failures, []);
+});
+
+test('chromium: a stroke sized by a grip keeps its points inside its box, and the board saves it', async (t) => {
+  const browser = await sharedChromium(t);
+  const stroke = { id: 's1', kind: 'STROKE', x: 0, y: 600, width: 100, height: 50, points: [0, 0, 33.3, 10, 100, 50], color_token: 'violet' };
+  const { page, context, failures, saved, canvas } = await open(browser, { elements: [...ELEMENTS, stroke] });
+  t.after(() => context.close());
+  const on = await screenOf(page, 50, 625);
+  await page.mouse.click(on.x, on.y);
+  const grip = await canvas.locator('[data-handle-set] [data-handle=se]').boundingBox();
+  // A point between pixels: the box rounds to whole units, the points must stay inside it.
+  const to = await screenOf(page, 281.06, 740.4);
+  await page.mouse.move(grip.x + grip.width / 2, grip.y + grip.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(to.x + 0.37, to.y + 0.41, { steps: 6 });
+  await page.mouse.up();
+  const answer = await page.waitForResponse((response) => response.request().method() === 'PATCH' && response.url().endsWith(BOARD_ID), { timeout: 10_000 });
+  assert.equal(answer.status(), 200, 'the server refused the sized stroke');
+  const sized = saved.at(-1).elements.find((e) => e.id === 's1');
+  assert.ok(sized.width > 200, `the stroke was not sized: ${sized.width}`);
+  sized.points.forEach((v, i) => assert.ok(v >= 0 && v <= (i % 2 === 0 ? sized.width : sized.height), `point ${v} lies outside ${sized.width}×${sized.height}`));
+  await page.waitForFunction(() => document.querySelector('[data-board-status]')?.textContent.includes('Saved'), null, { timeout: 10_000 });
   assert.deepEqual(failures, []);
 });
 
