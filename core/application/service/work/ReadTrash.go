@@ -285,26 +285,42 @@ func (h ListTrash) visible(
 		return entries, nil
 	}
 
+	// A time record is listed to its person alone and asks no place, as its own endpoints ask
+	// none (T-04): a member of one hub only finds their own records too.
+	own := actor.RequireScope(trashRead) == nil
 	paths := make([][]identity.Scope, 0, len(entries))
 	for _, entry := range entries {
-		paths = append(paths, trashEntryPath(entry))
+		if entry.Kind != domain.TrashTimeRecordKind {
+			paths = append(paths, trashEntryPath(entry))
+		}
 	}
 
-	allowed, err := h.Reader.Permitted(ctx, actor, access.Request{
-		Permission: service.PermissionRead,
-		Action:     TrashReadAction,
-		TokenScope: trashRead,
-		TargetType: trashTarget,
-	}, paths)
-	if err != nil {
-		return nil, err
+	allowed := []bool{}
+	if len(paths) > 0 {
+		var err error
+		if allowed, err = h.Reader.Permitted(ctx, actor, access.Request{
+			Permission: service.PermissionRead,
+			Action:     TrashReadAction,
+			TokenScope: trashRead,
+			TargetType: trashTarget,
+		}, paths); err != nil {
+			return nil, err
+		}
 	}
 
 	visible := make([]domain.TrashEntry, 0, len(entries))
-	for i, entry := range entries {
-		if i < len(allowed) && allowed[i] {
+	next := 0
+	for _, entry := range entries {
+		if entry.Kind == domain.TrashTimeRecordKind {
+			if own {
+				visible = append(visible, entry)
+			}
+			continue
+		}
+		if next < len(allowed) && allowed[next] {
 			visible = append(visible, entry)
 		}
+		next++
 	}
 	return h.admittedPages(ctx, actor, visible)
 }
@@ -360,10 +376,8 @@ func trashEntryPath(entry domain.TrashEntry) []identity.Scope {
 
 	switch {
 	case entry.Kind == domain.TrashPageKind || entry.Kind == domain.TrashWhiteboardKind ||
-		entry.Kind == domain.TrashGoalKind || entry.Kind == domain.TrashDashboardKind ||
-		entry.Kind == domain.TrashTimeRecordKind:
-		// Read on its hub, or at the workspace without one, as its own endpoints ask; a time
-		// record is listed to its person alone and names no place.
+		entry.Kind == domain.TrashGoalKind || entry.Kind == domain.TrashDashboardKind:
+		// Read on its hub, or at the workspace without one, as its own endpoints ask.
 	case entry.Kind == domain.TrashContainerKind && entry.HubID.IsZero():
 		// A hub. It is the level itself rather than something inside one.
 		path = append(path, identity.HubScope(entry.ID))

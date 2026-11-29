@@ -685,3 +685,25 @@ func TestTheOneTrashNarrowsTheOtherKindsByTheirPlace(t *testing.T) {
 		}
 	}
 }
+
+// A time record in the trash is its person's alone, and the store lists it to them alone: a member
+// of one hub only, who reads nothing at the workspace, still finds their own records, with the
+// trash's token scope. Without that scope none is listed.
+func TestAHubOnlyMemberFindsTheirOwnTrashedTimeRecords(t *testing.T) {
+	record := shared.MustParseID("0192f000-0000-7000-8000-0000000007a1")
+	handler, _, permitted := newTrashReader(trashEntry(domain.TrashTimeRecordKind, record, "", "", "TIME_RECORD"))
+	permitted.permit = map[shared.ID]bool{hubID: true}
+	member := itemActor()
+	member.Scopes = []string{trashRead}
+
+	listing, err := handler.Execute(t.Context(), member, ListTrashQuery{})
+	if err != nil {
+		t.Fatalf("reading the trash was refused: %v", err)
+	}
+	if len(listing.Entries) != 1 || listing.Entries[0].ID != record {
+		t.Errorf("the trash lists %+v, want the member's own record", listing.Entries)
+	}
+	if listing, err = handler.Execute(t.Context(), itemActor(), ListTrashQuery{}); err != nil || len(listing.Entries) != 0 {
+		t.Errorf("without the trash's scope the trash lists %+v (%v), want nothing", listing.Entries, err)
+	}
+}

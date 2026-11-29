@@ -288,8 +288,8 @@ FROM (
 
   UNION ALL
 
-  -- A time record is its person's alone (T-04): listed to them, judged at the workspace as its
-  -- own endpoints are, and named by its note rather than its entry, whose place the person may no
+  -- A time record is its person's alone (T-04): listed to them, judged at no place as its own
+  -- endpoints are, and named by its note rather than its entry, whose place the person may no
   -- longer read.
   SELECT
     'TIME_RECORD'::text, t.id, t.id, t.deleted_at, NULL::text, NULL::uuid,
