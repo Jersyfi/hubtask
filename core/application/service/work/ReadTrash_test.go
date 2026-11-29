@@ -6,6 +6,8 @@ package work
 import (
 	"context"
 	"errors"
+	"fmt"
+	"slices"
 	"testing"
 	"time"
 
@@ -631,5 +633,55 @@ func TestATrashedPageOrBoardIsHeldByItsHubOrItsContributors(t *testing.T) {
 				t.Errorf("the board held = %v, want %v", got, c.board)
 			}
 		})
+	}
+}
+
+// The one trash narrows a trashed goal, dashboard, release and sprint by their place as their own
+// endpoints do: a goal, a dashboard and a release on their hub, a workspace goal at the workspace,
+// a sprint in its collection; what sits where the reader reads nothing is left out.
+func TestTheOneTrashNarrowsTheOtherKindsByTheirPlace(t *testing.T) {
+	var (
+		closedHub        = shared.MustParseID("0192f000-0000-7000-8000-0000000006a1")
+		closedCollection = shared.MustParseID("0192f000-0000-7000-8000-0000000006a2")
+		id               = func(n int) shared.ID {
+			return shared.MustParseID(fmt.Sprintf("0192f000-0000-7000-8000-0000000006%02d", n))
+		}
+	)
+	entries := []domain.TrashEntry{
+		trashEntry(domain.TrashGoalKind, id(1), hubID, "", "GOAL"),
+		trashEntry(domain.TrashGoalKind, id(2), closedHub, "", "GOAL"),
+		trashEntry(domain.TrashGoalKind, id(3), "", "", "GOAL"),
+		trashEntry(domain.TrashDashboardKind, id(4), hubID, "", "DASHBOARD"),
+		trashEntry(domain.TrashDashboardKind, id(5), closedHub, "", "DASHBOARD"),
+		trashEntry(domain.TrashReleaseKind, id(6), hubID, "", "RELEASE"),
+		trashEntry(domain.TrashReleaseKind, id(7), closedHub, "", "RELEASE"),
+		trashEntry(domain.TrashSprintKind, id(8), hubID, collectionID, "SPRINT"),
+		trashEntry(domain.TrashSprintKind, id(9), closedHub, closedCollection, "SPRINT"),
+	}
+	handler, _, permitted := newTrashReader(entries...)
+	permitted.permit = map[shared.ID]bool{hubID: true, collectionID: true}
+
+	listing, err := handler.Execute(t.Context(), itemActor(), ListTrashQuery{})
+	if err != nil {
+		t.Fatalf("reading the trash was refused: %v", err)
+	}
+	var got []shared.ID
+	for _, entry := range listing.Entries {
+		got = append(got, entry.ID)
+	}
+	if want := []shared.ID{id(1), id(4), id(6), id(8)}; !slices.Equal(got, want) {
+		t.Errorf("the trash lists %v, want %v", got, want)
+	}
+	for i, path := range permitted.asked {
+		want := []identity.Scope{identity.TenantScope()}
+		if !entries[i].HubID.IsZero() {
+			want = append(want, identity.HubScope(entries[i].HubID))
+		}
+		if !entries[i].CollectionID.IsZero() {
+			want = append(want, identity.CollectionScope(entries[i].CollectionID))
+		}
+		if !slices.Equal(path, want) {
+			t.Errorf("%s %s was judged at %v, want %v", entries[i].Kind, entries[i].ID, path, want)
+		}
 	}
 }
