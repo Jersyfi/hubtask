@@ -15,6 +15,8 @@
   import { viewport } from '../../frame/viewport.svelte.ts';
   import { t } from '../../i18n/i18n.svelte.ts';
   import type { BoardStore, Pane } from '../store/BoardStore.svelte.ts';
+  import { palette } from '../../palette/palette.svelte.ts';
+  import { boardRows, menuActs } from '../commands.ts';
 
   interface Props {
     store: BoardStore;
@@ -75,6 +77,9 @@
     else if (id === 'frames' || id === 'links' || id === 'export' || id === 'session' || id === 'history') void store.togglePane(id as Pane, document.querySelector<HTMLElement>('[data-board-menu], [data-opener="board-menu"]'));
     else boardMenu?.onselect(id);
   }
+
+  // The board's menu in the palette too (§11.4), while the board is open.
+  $effect(() => palette.provide('whiteboard-menu', { rows: (words) => boardRows(menuActs(menuItems, menuChose), words, t('app.whiteboards.palette_heading')) }));
 
   /** On a phone the line under the title also says how full the board is, from four fifths on (W-14). */
   const phoneLine = $derived(store.fullness ? t('app.whiteboards.status_full', { status: statusText, percent: String(store.fullness.percent) }) : statusText);

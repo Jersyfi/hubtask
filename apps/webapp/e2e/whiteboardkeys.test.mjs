@@ -544,3 +544,35 @@ test('chromium: Tab to an object under the dock moves the board so the object li
   assert.ok(shown.y >= title.y + title.height, 'the note lies under the title island');
   assert.deepEqual(failures, []);
 });
+
+test('chromium: the palette lists the board\'s acts with their keys, and a row runs its act (§11.4)', async (t) => {
+  const browser = await sharedChromium(t);
+  const { page, context, failures } = await open(browser);
+  t.after(() => context.close());
+  const canvas = page.getByRole('application');
+  const zoom = async () => Number((await canvas.getAttribute('viewBox')).split(/\s+/u)[2]);
+  const before = await zoom();
+  await canvas.focus();
+  await page.keyboard.press('ControlOrMeta+k');
+  const field = page.getByRole('combobox').first();
+  await field.waitFor({ timeout: 5_000 });
+  await page.keyboard.type('zoom in');
+  const group = page.getByRole('group', { name: 'On this whiteboard' });
+  await group.waitFor({ timeout: 5_000 });
+  const row = group.getByRole('option', { name: /Zoom in/u });
+  assert.equal(await row.getAttribute('aria-keyshortcuts'), 'Meta+Plus Control+Plus');
+  assert.equal((await row.locator('kbd').allTextContents()).join(' ').trim(), '⌘ +');
+  await row.click();
+  await page.waitForFunction((was) => Number(document.querySelector('[role=application]').getAttribute('viewBox').split(/\s+/u)[2]) < was, before, { timeout: 5_000 });
+  // With a note chosen, its acts are rows too, the lock among them with its key.
+  await canvas.focus();
+  await page.keyboard.press('Tab');
+  await page.keyboard.press('ControlOrMeta+k');
+  await field.waitFor({ timeout: 5_000 });
+  await page.keyboard.type('lock');
+  const lock = page.getByRole('group', { name: 'On this whiteboard' }).getByRole('option', { name: /Lock in place/u });
+  await lock.waitFor({ timeout: 5_000 });
+  assert.equal(await lock.getAttribute('aria-keyshortcuts'), 'Meta+Shift+L Control+Shift+L');
+  await page.keyboard.press('Escape');
+  assert.deepEqual(failures, []);
+});

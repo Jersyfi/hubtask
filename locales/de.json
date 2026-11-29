@@ -15635,6 +15635,7 @@
   "app.whiteboards.blank_read": "Hier ist noch nichts gezeichnet.",
   "app.whiteboards.blank_write": "Ein leeres Board",
   "app.whiteboards.board_menu": "Mehr zu diesem Board",
+  "app.whiteboards.palette_heading": "Auf diesem Whiteboard",
   "app.whiteboards.comments_button": "Kommentare",
   "app.whiteboards.comments_open": "{count, plural, one {# Kommentar} other {# Kommentare}}",
   "app.whiteboards.here_more": "{count, plural, one {Eine weitere Person} other {# weitere Personen}} auf diesem Board",

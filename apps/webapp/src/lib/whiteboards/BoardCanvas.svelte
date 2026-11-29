@@ -21,6 +21,10 @@
   import { box, fit, type Element } from '@hubtask/whiteboard';
 
   import { isLevelWithIslands } from './islands.ts';
+  import { boardRows, menuActs, offeredActs } from './commands.ts';
+  import { actsOf, runAct } from './objectacts.ts';
+  import { palette } from '../palette/palette.svelte.ts';
+  import { t } from '../i18n/i18n.svelte.ts';
   import { BoardStore } from './store/BoardStore.svelte.ts';
   import { viewCentre } from './peers.ts';
   import { Presence } from './store/presence.svelte.ts';
@@ -82,6 +86,14 @@
   if (untrack(() => thread)) store.pane = 'comments';
   store.openThread = untrack(() => thread);
   const { writable, model, doc, session } = store;
+  // The palette lists the board's commands that apply now and, with something chosen, the
+  // selection's acts (§11.4); *Insert* and the board's menu add theirs where they are drawn.
+  $effect(() => palette.provide('whiteboard', {
+    rows: (words) => boardRows([
+      ...offeredActs(store, t),
+      ...(store.writable && store.selected.length > 0 ? menuActs(actsOf(store, true), (id) => runAct(store, id)) : []),
+    ], words, t('app.whiteboards.palette_heading')),
+  }));
   const saved = untrack(() => (board.elements ?? []) as Element[]);
   const elements = $derived(store.elements);
   /** The session bar stands level with the top islands at the centre, below them where it would touch one (W-5). */

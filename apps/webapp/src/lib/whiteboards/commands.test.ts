@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
 import { BOARD_SHORTCUTS, type BoardPlace } from '../shortcuts.ts';
-import { COMMANDS, ZOOM_STEP, command, toolCommand, type CommandHost } from './commands.ts';
+import { COMMANDS, ZOOM_STEP, boardRows, command, offeredActs, toolCommand, type CommandHost } from './commands.ts';
 import { DOCK } from './dock.ts';
 import { keyAct, type KeyContext, type KeyInfo } from './keymap.ts';
 
@@ -135,4 +135,19 @@ test('keys: every tool letter listed chooses its tool on the board', () => {
     if (tool === 'STICKY') assert.equal(act?.id, 'note.put');
     else assert.deepEqual(act, { id: 'tool.pick', tool });
   }
+});
+
+test('the palette lists the board\'s acts that apply now whose name holds the words, each with its first key (§11.4)', () => {
+  const ran: string[] = [];
+  const label = (code: string) => ({ 'app.whiteboards.tool_sticky': 'Sticky note', 'app.whiteboards.zoom_in': 'Zoom in', 'app.whiteboards.undo': 'Undo' } as Record<string, string>)[code] ?? code;
+  const acts = offeredActs(host({ canUndo: false }), label);
+  assert.ok(acts.some((each) => each.id === 'tool.sticky'));
+  assert.ok(!acts.some((each) => each.id === 'history.undo'), 'an act that waits for a reason is listed');
+  const rows = boardRows([...acts, { id: 'lock', label: 'Lock in place', keys: ['⌘ Shift L', 'Ctrl Shift L'], aria: 'Meta+Shift+L Control+Shift+L', run: () => ran.push('lock') }], 'LOCK', 'On this whiteboard');
+  assert.deepEqual(rows.map((row) => [row.id, row.keys, row.aria, row.group?.heading]), [['lock', ['⌘ Shift L'], 'Meta+Shift+L Control+Shift+L', 'On this whiteboard']]);
+  rows[0]?.run('LOCK');
+  assert.deepEqual(ran, ['lock']);
+  assert.deepEqual(boardRows(acts, 'zoom in', 'x').map((row) => [row.id, row.keys]), [['view.zoom_in', ['⌘ +']]]);
+  assert.deepEqual(boardRows(acts, '  ', 'x'), [], 'no words, no rows');
+  assert.deepEqual(boardRows([{ id: 'n', label: 'Notiz löschen', run: () => {} }], 'LOSCHEN', 'x').map((row) => row.id), ['n'], 'accents are folded');
 });

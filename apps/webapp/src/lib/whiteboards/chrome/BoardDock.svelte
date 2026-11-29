@@ -13,6 +13,8 @@
   import { DOCK, phoneDock, type DockTool } from '../dock.ts';
   import type { BoardStore } from '../store/BoardStore.svelte.ts';
   import type { Tool } from '../tools/types.ts';
+  import { palette } from '../../palette/palette.svelte.ts';
+  import { boardRows, menuActs } from '../commands.ts';
 
   const { store }: { store: BoardStore } = $props();
   const writable = $derived(store.writable);
@@ -50,6 +52,9 @@
     // Templates wait for a larger screen (§7 Whiteboard).
     ...(viewport.isCompact ? [] : [{ id: 'template', label: t('app.whiteboards.template_put_menu'), icon: 'layout-template' as const, hasSeparatorBefore: true }]),
   ]);
+
+  // *Insert*'s items in the palette too (§11.4), while the board is open and its person may write.
+  $effect(() => (writable ? palette.provide('whiteboard-insert', { rows: (words) => boardRows(menuActs(insertItems, insertChose), words, t('app.whiteboards.palette_heading')) }) : undefined));
 
   function insertChose(id: string) {
     if (id.startsWith('tool:')) store.pickTool(id.slice(5) as Tool, false);

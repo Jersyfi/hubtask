@@ -15,6 +15,7 @@
  */
 
 import { untrack } from 'svelte';
+import type { IconName } from '@hubtask/design-system/icons';
 
 /** One row a feature adds for the words typed - *Ask*, once it exists (UC-AI-08). */
 export interface SourcedRow {
@@ -22,6 +23,12 @@ export interface SourcedRow {
   readonly id: string;
   readonly label: string;
   readonly run: (words: string) => void;
+  /** Its keys: the first way drawn, every way as `aria-keyshortcuts` writes them (a board's acts, §11.4). */
+  readonly keys?: readonly string[];
+  readonly aria?: string;
+  readonly icon?: IconName;
+  /** The heading its rows stand under, where it is not *Suggestions*: its id and its resolved words. */
+  readonly group?: { readonly id: string; readonly heading: string };
 }
 
 /**
