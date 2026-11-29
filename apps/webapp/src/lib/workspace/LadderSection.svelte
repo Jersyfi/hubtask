@@ -210,6 +210,11 @@
   {/if}
 {/snippet}
 
+<!-- An arrow points where the path goes: along it, or down where a phone stacks the steps. -->
+{#snippet arrow()}
+  <li class="arrow" aria-hidden="true"><span class="along"><Icon name="arrow-right" size="sm" /></span><span class="down"><Icon name="arrow-down" size="sm" /></span></li>
+{/snippet}
+
 {#snippet gripOf(rung: Rung)}
   <Menu label={t('app.structure.ladder.more', { level: rung.name })} items={gripItems(rung)} onselect={(id) => onGrip(rung, id)}>
     {#snippet trigger(props)}<IconButton icon="grip-vertical" size="sm" tone="subtle" label={t('app.structure.ladder.more', { level: rung.name })} {...props} />{/snippet}
@@ -229,20 +234,20 @@
     <h3 class="label" id={`${startName}-from`}>{t('app.structure.ladder.where_from')}</h3>
     <ol class="path">
       <li class="step soft">{t('app.structure.ladder.installation')} <small>{t('app.structure.ladder.installation_about')}</small></li>
-      <li class="arrow" aria-hidden="true"><Icon name="arrow-right" size="sm" /></li>
+      {@render arrow()}
       <li class="step soft">
         {workspace ? t('app.structure.ladder.workspace', { name: workspace }) : t('app.structure.ladder.workspace_plain')}
         <small>{t('app.structure.ladder.workspace_levels', { count: rank.length })}</small>
         <span class="tag"><Icon name={isLocked ? 'lock' : 'lock-open'} size="sm" />{t(isLocked ? 'app.structure.ladder.locked' : 'app.structure.ladder.not_locked')}</span>
       </li>
-      <li class="arrow" aria-hidden="true"><Icon name="arrow-right" size="sm" /></li>
+      {@render arrow()}
       {#if isHub}
         <li class="step" aria-current="true"><ContainerMark look={container} size="sm" hasDefaultTile />{t('app.structure.ladder.this_hub')} <small>{t('app.structure.ladder.chooses_here')}</small></li>
-        <li class="arrow" aria-hidden="true"><Icon name="arrow-right" size="sm" /></li>
+        {@render arrow()}
         <li class="step soft">{t('app.structure.ladder.its_collections')} <small>{t('app.structure.ladder.inherit')}</small></li>
       {:else}
         <li class="step soft">{#if hub}<ContainerMark look={hub} size="sm" hasDefaultTile />{/if}{hub ? t('app.structure.ladder.the_hub', { name: hub.name }) : t('app.structure.ladder.this_hub')} <small>{t('app.structure.ladder.hub_about')}</small></li>
-        <li class="arrow" aria-hidden="true"><Icon name="arrow-right" size="sm" /></li>
+        {@render arrow()}
         <li class="step" aria-current="true">{t('app.structure.ladder.this_collection')} <small>{t('app.structure.ladder.chooses_here')}</small></li>
       {/if}
     </ol>
@@ -355,6 +360,8 @@
   /* What the place inherits or passes on: dashed and quiet; the place itself stands raised. */
   .step.soft { border-style: dashed; box-shadow: none; color: var(--text-secondary); font-weight: var(--fw-regular); }
   .arrow { display: inline-flex; color: var(--text-subtle); }
+  .arrow > span { display: inline-flex; }
+  .arrow .down { display: none; }
   .tag {
     display: inline-flex;
     align-items: center;
@@ -416,6 +423,9 @@
   @media (width < 600px) {
     .ladder { padding-inline: var(--sp-200); }
     .cards { grid-template-columns: minmax(0, 1fr); }
-    .path { flex-wrap: wrap; }
+    .path { flex-direction: column; align-items: flex-start; }
+    .arrow { padding-inline-start: var(--sp-150); }
+    .arrow .along { display: none; }
+    .arrow .down { display: inline-flex; }
   }
 </style>
