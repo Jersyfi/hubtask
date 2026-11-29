@@ -28349,11 +28349,14 @@ type WhiteboardRead struct {
 	ParentPageId *openapi_types.UUID `json:"parent_page_id,omitempty"`
 
 	// SceneBytes The stored objects' size in bytes; at most max_board_scene_bytes (/meta/capabilities).
-	SceneBytes int                `json:"scene_bytes"`
-	Title      string             `json:"title"`
-	TrashedAt  *time.Time         `json:"trashed_at"`
-	UpdatedAt  time.Time          `json:"updated_at"`
-	UpdatedBy  openapi_types.UUID `json:"updated_by"`
+	SceneBytes int        `json:"scene_bytes"`
+	Title      string     `json:"title"`
+	TrashedAt  *time.Time `json:"trashed_at"`
+
+	// UnplacedMedia Only in the answer to a make or a save, and only when there are any: files the saved objects name that are not placed on the board and were not the caller's own to place. They draw as their place until placed (attachWhiteboardMedia). The caller's own confirmed uploads are placed by the save itself.
+	UnplacedMedia *[]openapi_types.UUID `json:"unplaced_media,omitempty"`
+	UpdatedAt     time.Time             `json:"updated_at"`
+	UpdatedBy     openapi_types.UUID    `json:"updated_by"`
 
 	// Version The optimistic lock.
 	Version int `json:"version"`

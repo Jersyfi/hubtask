@@ -6601,6 +6601,7 @@ class WhiteboardRead(TypedDict, total=False):
     writable: Required[bool]
     scene_bytes: Required[int]
     file_count: Required[int]
+    unplaced_media: list[str]
 
 class CiAttribute(TypedDict, total=False):
     key: Required[str]

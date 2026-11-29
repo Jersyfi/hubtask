@@ -28355,11 +28355,14 @@ type WhiteboardRead struct {
 	ParentPageId *openapi_types.UUID `json:"parent_page_id,omitempty"`
 
 	// SceneBytes The stored objects' size in bytes; at most max_board_scene_bytes (/meta/capabilities).
-	SceneBytes int                `json:"scene_bytes"`
-	Title      string             `json:"title"`
-	TrashedAt  *time.Time         `json:"trashed_at"`
-	UpdatedAt  time.Time          `json:"updated_at"`
-	UpdatedBy  openapi_types.UUID `json:"updated_by"`
+	SceneBytes int        `json:"scene_bytes"`
+	Title      string     `json:"title"`
+	TrashedAt  *time.Time `json:"trashed_at"`
+
+	// UnplacedMedia Only in the answer to a make or a save, and only when there are any: files the saved objects name that are not placed on the board and were not the caller's own to place. They draw as their place until placed (attachWhiteboardMedia). The caller's own confirmed uploads are placed by the save itself.
+	UnplacedMedia *[]openapi_types.UUID `json:"unplaced_media,omitempty"`
+	UpdatedAt     time.Time             `json:"updated_at"`
+	UpdatedBy     openapi_types.UUID    `json:"updated_by"`
 
 	// Version The optimistic lock.
 	Version int `json:"version"`
@@ -40268,7 +40271,7 @@ type ClientInterface interface {
 
 	// CreateWhiteboardWithBody Make a new whiteboard
 	//
-	// Makes a board in the hub, empty or with objects - a template's, or the `elements` of a board exported before, which reads the export back. Objects whose stored form is larger than max_board_scene_bytes (/meta/capabilities) are refused with `whiteboards.scene_too_large`. Needs WRITE_ITEMS on the hub.
+	// Makes a board in the hub, empty or with objects - a template's, or the `elements` of a board exported before, which reads the export back. Objects whose stored form is larger than max_board_scene_bytes (/meta/capabilities) are refused with `whiteboards.scene_too_large`. The caller's own uploads the objects name are placed on the board. Needs WRITE_ITEMS on the hub.
 	//
 	// Takes any type of body and a specified content type.
 	//
@@ -40277,7 +40280,7 @@ type ClientInterface interface {
 
 	// CreateWhiteboard Make a new whiteboard
 	//
-	// Makes a board in the hub, empty or with objects - a template's, or the `elements` of a board exported before, which reads the export back. Objects whose stored form is larger than max_board_scene_bytes (/meta/capabilities) are refused with `whiteboards.scene_too_large`. Needs WRITE_ITEMS on the hub.
+	// Makes a board in the hub, empty or with objects - a template's, or the `elements` of a board exported before, which reads the export back. Objects whose stored form is larger than max_board_scene_bytes (/meta/capabilities) are refused with `whiteboards.scene_too_large`. The caller's own uploads the objects name are placed on the board. Needs WRITE_ITEMS on the hub.
 	//
 	// Takes a body of the `application/json` content type.
 	//
@@ -46011,7 +46014,7 @@ type ClientInterface interface {
 
 	// UpdateWhiteboardWithBody Rename a whiteboard or save its objects
 	//
-	// Writes the title, or the board's objects sent whole in drawing order - what the editors of the live document save beside it. Without `If-Match` the write lands on what stands. Objects whose stored form is larger than max_board_scene_bytes (/meta/capabilities) are refused with `whiteboards.scene_too_large`, its params `maximum` and `size`. Needs WRITE_ITEMS on the hub.
+	// Writes the title, or the board's objects sent whole in drawing order - what the editors of the live document save beside it. Without `If-Match` the write lands on what stands. Objects whose stored form is larger than max_board_scene_bytes (/meta/capabilities) are refused with `whiteboards.scene_too_large`, its params `maximum` and `size`. The caller's own uploads the objects name are placed on the board; any other file they name is answered in `unplaced_media`, not refused. Needs WRITE_ITEMS on the hub.
 	//
 	// Takes any type of body and a specified content type.
 	//
@@ -46020,7 +46023,7 @@ type ClientInterface interface {
 
 	// UpdateWhiteboardWithApplicationMergePatchPlusJSONBody Rename a whiteboard or save its objects
 	//
-	// Writes the title, or the board's objects sent whole in drawing order - what the editors of the live document save beside it. Without `If-Match` the write lands on what stands. Objects whose stored form is larger than max_board_scene_bytes (/meta/capabilities) are refused with `whiteboards.scene_too_large`, its params `maximum` and `size`. Needs WRITE_ITEMS on the hub.
+	// Writes the title, or the board's objects sent whole in drawing order - what the editors of the live document save beside it. Without `If-Match` the write lands on what stands. Objects whose stored form is larger than max_board_scene_bytes (/meta/capabilities) are refused with `whiteboards.scene_too_large`, its params `maximum` and `size`. The caller's own uploads the objects name are placed on the board; any other file they name is answered in `unplaced_media`, not refused. Needs WRITE_ITEMS on the hub.
 	//
 	// Takes a body of the `application/merge-patch+json` content type.
 	//
@@ -58801,7 +58804,7 @@ func (c *Client) ListWhiteboards(ctx context.Context, hubId openapi_types.UUID, 
 
 // CreateWhiteboardWithBody Make a new whiteboard
 //
-// Makes a board in the hub, empty or with objects - a template's, or the `elements` of a board exported before, which reads the export back. Objects whose stored form is larger than max_board_scene_bytes (/meta/capabilities) are refused with `whiteboards.scene_too_large`. Needs WRITE_ITEMS on the hub.
+// Makes a board in the hub, empty or with objects - a template's, or the `elements` of a board exported before, which reads the export back. Objects whose stored form is larger than max_board_scene_bytes (/meta/capabilities) are refused with `whiteboards.scene_too_large`. The caller's own uploads the objects name are placed on the board. Needs WRITE_ITEMS on the hub.
 //
 // Takes any type of body and a specified content type.
 //
@@ -58820,7 +58823,7 @@ func (c *Client) CreateWhiteboardWithBody(ctx context.Context, hubId openapi_typ
 
 // CreateWhiteboard Make a new whiteboard
 //
-// Makes a board in the hub, empty or with objects - a template's, or the `elements` of a board exported before, which reads the export back. Objects whose stored form is larger than max_board_scene_bytes (/meta/capabilities) are refused with `whiteboards.scene_too_large`. Needs WRITE_ITEMS on the hub.
+// Makes a board in the hub, empty or with objects - a template's, or the `elements` of a board exported before, which reads the export back. Objects whose stored form is larger than max_board_scene_bytes (/meta/capabilities) are refused with `whiteboards.scene_too_large`. The caller's own uploads the objects name are placed on the board. Needs WRITE_ITEMS on the hub.
 //
 // Takes a body of the `application/json` content type.
 //
@@ -71034,7 +71037,7 @@ func (c *Client) ReadWhiteboard(ctx context.Context, whiteboardId WhiteboardId, 
 
 // UpdateWhiteboardWithBody Rename a whiteboard or save its objects
 //
-// Writes the title, or the board's objects sent whole in drawing order - what the editors of the live document save beside it. Without `If-Match` the write lands on what stands. Objects whose stored form is larger than max_board_scene_bytes (/meta/capabilities) are refused with `whiteboards.scene_too_large`, its params `maximum` and `size`. Needs WRITE_ITEMS on the hub.
+// Writes the title, or the board's objects sent whole in drawing order - what the editors of the live document save beside it. Without `If-Match` the write lands on what stands. Objects whose stored form is larger than max_board_scene_bytes (/meta/capabilities) are refused with `whiteboards.scene_too_large`, its params `maximum` and `size`. The caller's own uploads the objects name are placed on the board; any other file they name is answered in `unplaced_media`, not refused. Needs WRITE_ITEMS on the hub.
 //
 // Takes any type of body and a specified content type.
 //
@@ -71053,7 +71056,7 @@ func (c *Client) UpdateWhiteboardWithBody(ctx context.Context, whiteboardId Whit
 
 // UpdateWhiteboardWithApplicationMergePatchPlusJSONBody Rename a whiteboard or save its objects
 //
-// Writes the title, or the board's objects sent whole in drawing order - what the editors of the live document save beside it. Without `If-Match` the write lands on what stands. Objects whose stored form is larger than max_board_scene_bytes (/meta/capabilities) are refused with `whiteboards.scene_too_large`, its params `maximum` and `size`. Needs WRITE_ITEMS on the hub.
+// Writes the title, or the board's objects sent whole in drawing order - what the editors of the live document save beside it. Without `If-Match` the write lands on what stands. Objects whose stored form is larger than max_board_scene_bytes (/meta/capabilities) are refused with `whiteboards.scene_too_large`, its params `maximum` and `size`. The caller's own uploads the objects name are placed on the board; any other file they name is answered in `unplaced_media`, not refused. Needs WRITE_ITEMS on the hub.
 //
 // Takes a body of the `application/merge-patch+json` content type.
 //
@@ -120894,7 +120897,7 @@ type ClientWithResponsesInterface interface {
 
 	// CreateWhiteboardWithBodyWithResponse Make a new whiteboard
 	//
-	// Makes a board in the hub, empty or with objects - a template's, or the `elements` of a board exported before, which reads the export back. Objects whose stored form is larger than max_board_scene_bytes (/meta/capabilities) are refused with `whiteboards.scene_too_large`. Needs WRITE_ITEMS on the hub.
+	// Makes a board in the hub, empty or with objects - a template's, or the `elements` of a board exported before, which reads the export back. Objects whose stored form is larger than max_board_scene_bytes (/meta/capabilities) are refused with `whiteboards.scene_too_large`. The caller's own uploads the objects name are placed on the board. Needs WRITE_ITEMS on the hub.
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -120903,7 +120906,7 @@ type ClientWithResponsesInterface interface {
 
 	// CreateWhiteboardWithResponse Make a new whiteboard
 	//
-	// Makes a board in the hub, empty or with objects - a template's, or the `elements` of a board exported before, which reads the export back. Objects whose stored form is larger than max_board_scene_bytes (/meta/capabilities) are refused with `whiteboards.scene_too_large`. Needs WRITE_ITEMS on the hub.
+	// Makes a board in the hub, empty or with objects - a template's, or the `elements` of a board exported before, which reads the export back. Objects whose stored form is larger than max_board_scene_bytes (/meta/capabilities) are refused with `whiteboards.scene_too_large`. The caller's own uploads the objects name are placed on the board. Needs WRITE_ITEMS on the hub.
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -127203,7 +127206,7 @@ type ClientWithResponsesInterface interface {
 
 	// UpdateWhiteboardWithBodyWithResponse Rename a whiteboard or save its objects
 	//
-	// Writes the title, or the board's objects sent whole in drawing order - what the editors of the live document save beside it. Without `If-Match` the write lands on what stands. Objects whose stored form is larger than max_board_scene_bytes (/meta/capabilities) are refused with `whiteboards.scene_too_large`, its params `maximum` and `size`. Needs WRITE_ITEMS on the hub.
+	// Writes the title, or the board's objects sent whole in drawing order - what the editors of the live document save beside it. Without `If-Match` the write lands on what stands. Objects whose stored form is larger than max_board_scene_bytes (/meta/capabilities) are refused with `whiteboards.scene_too_large`, its params `maximum` and `size`. The caller's own uploads the objects name are placed on the board; any other file they name is answered in `unplaced_media`, not refused. Needs WRITE_ITEMS on the hub.
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -127212,7 +127215,7 @@ type ClientWithResponsesInterface interface {
 
 	// UpdateWhiteboardWithApplicationMergePatchPlusJSONBodyWithResponse Rename a whiteboard or save its objects
 	//
-	// Writes the title, or the board's objects sent whole in drawing order - what the editors of the live document save beside it. Without `If-Match` the write lands on what stands. Objects whose stored form is larger than max_board_scene_bytes (/meta/capabilities) are refused with `whiteboards.scene_too_large`, its params `maximum` and `size`. Needs WRITE_ITEMS on the hub.
+	// Writes the title, or the board's objects sent whole in drawing order - what the editors of the live document save beside it. Without `If-Match` the write lands on what stands. Objects whose stored form is larger than max_board_scene_bytes (/meta/capabilities) are refused with `whiteboards.scene_too_large`, its params `maximum` and `size`. The caller's own uploads the objects name are placed on the board; any other file they name is answered in `unplaced_media`, not refused. Needs WRITE_ITEMS on the hub.
 	//
 	// Takes a body of the `application/merge-patch+json` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -182217,7 +182220,7 @@ func (c *ClientWithResponses) ListWhiteboardsWithResponse(ctx context.Context, h
 
 // CreateWhiteboardWithBodyWithResponse Make a new whiteboard
 //
-// Makes a board in the hub, empty or with objects - a template's, or the `elements` of a board exported before, which reads the export back. Objects whose stored form is larger than max_board_scene_bytes (/meta/capabilities) are refused with `whiteboards.scene_too_large`. Needs WRITE_ITEMS on the hub.
+// Makes a board in the hub, empty or with objects - a template's, or the `elements` of a board exported before, which reads the export back. Objects whose stored form is larger than max_board_scene_bytes (/meta/capabilities) are refused with `whiteboards.scene_too_large`. The caller's own uploads the objects name are placed on the board. Needs WRITE_ITEMS on the hub.
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
@@ -182232,7 +182235,7 @@ func (c *ClientWithResponses) CreateWhiteboardWithBodyWithResponse(ctx context.C
 
 // CreateWhiteboardWithResponse Make a new whiteboard
 //
-// Makes a board in the hub, empty or with objects - a template's, or the `elements` of a board exported before, which reads the export back. Objects whose stored form is larger than max_board_scene_bytes (/meta/capabilities) are refused with `whiteboards.scene_too_large`. Needs WRITE_ITEMS on the hub.
+// Makes a board in the hub, empty or with objects - a template's, or the `elements` of a board exported before, which reads the export back. Objects whose stored form is larger than max_board_scene_bytes (/meta/capabilities) are refused with `whiteboards.scene_too_large`. The caller's own uploads the objects name are placed on the board. Needs WRITE_ITEMS on the hub.
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //
@@ -192420,7 +192423,7 @@ func (c *ClientWithResponses) ReadWhiteboardWithResponse(ctx context.Context, wh
 
 // UpdateWhiteboardWithBodyWithResponse Rename a whiteboard or save its objects
 //
-// Writes the title, or the board's objects sent whole in drawing order - what the editors of the live document save beside it. Without `If-Match` the write lands on what stands. Objects whose stored form is larger than max_board_scene_bytes (/meta/capabilities) are refused with `whiteboards.scene_too_large`, its params `maximum` and `size`. Needs WRITE_ITEMS on the hub.
+// Writes the title, or the board's objects sent whole in drawing order - what the editors of the live document save beside it. Without `If-Match` the write lands on what stands. Objects whose stored form is larger than max_board_scene_bytes (/meta/capabilities) are refused with `whiteboards.scene_too_large`, its params `maximum` and `size`. The caller's own uploads the objects name are placed on the board; any other file they name is answered in `unplaced_media`, not refused. Needs WRITE_ITEMS on the hub.
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
@@ -192435,7 +192438,7 @@ func (c *ClientWithResponses) UpdateWhiteboardWithBodyWithResponse(ctx context.C
 
 // UpdateWhiteboardWithApplicationMergePatchPlusJSONBodyWithResponse Rename a whiteboard or save its objects
 //
-// Writes the title, or the board's objects sent whole in drawing order - what the editors of the live document save beside it. Without `If-Match` the write lands on what stands. Objects whose stored form is larger than max_board_scene_bytes (/meta/capabilities) are refused with `whiteboards.scene_too_large`, its params `maximum` and `size`. Needs WRITE_ITEMS on the hub.
+// Writes the title, or the board's objects sent whole in drawing order - what the editors of the live document save beside it. Without `If-Match` the write lands on what stands. Objects whose stored form is larger than max_board_scene_bytes (/meta/capabilities) are refused with `whiteboards.scene_too_large`, its params `maximum` and `size`. The caller's own uploads the objects name are placed on the board; any other file they name is answered in `unplaced_media`, not refused. Needs WRITE_ITEMS on the hub.
 //
 // Takes a body of the `application/merge-patch+json` content type, and returns a wrapper object for the known response body format(s).
 //

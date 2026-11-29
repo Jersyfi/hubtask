@@ -37489,7 +37489,7 @@
         "x-hubtask-rest-location": "/whiteboards/{id}",
         "x-hubtask-cli": "whiteboard create",
         "summary": "Make a new whiteboard",
-        "description": "Makes a board in the hub, empty or with objects - a template's, or the `elements` of a board exported before, which reads the export back. Objects whose stored form is larger than max_board_scene_bytes (/meta/capabilities) are refused with `whiteboards.scene_too_large`. Needs WRITE_ITEMS on the hub.\n",
+        "description": "Makes a board in the hub, empty or with objects - a template's, or the `elements` of a board exported before, which reads the export back. Objects whose stored form is larger than max_board_scene_bytes (/meta/capabilities) are refused with `whiteboards.scene_too_large`. The caller's own uploads the objects name are placed on the board. Needs WRITE_ITEMS on the hub.\n",
         "requestBody": {
           "required": true,
           "content": {
@@ -37556,7 +37556,7 @@
         "x-hubtask-rest": "generated",
         "x-hubtask-cli": "whiteboard set",
         "summary": "Rename a whiteboard or save its objects",
-        "description": "Writes the title, or the board's objects sent whole in drawing order - what the editors of the live document save beside it. Without `If-Match` the write lands on what stands. Objects whose stored form is larger than max_board_scene_bytes (/meta/capabilities) are refused with `whiteboards.scene_too_large`, its params `maximum` and `size`. Needs WRITE_ITEMS on the hub.\n",
+        "description": "Writes the title, or the board's objects sent whole in drawing order - what the editors of the live document save beside it. Without `If-Match` the write lands on what stands. Objects whose stored form is larger than max_board_scene_bytes (/meta/capabilities) are refused with `whiteboards.scene_too_large`, its params `maximum` and `size`. The caller's own uploads the objects name are placed on the board; any other file they name is answered in `unplaced_media`, not refused. Needs WRITE_ITEMS on the hub.\n",
         "parameters": [
           {
             "$ref": "#/components/parameters/IfMatch"
@@ -74470,6 +74470,14 @@
               "file_count": {
                 "type": "integer",
                 "description": "How many files are placed on the board; at most max_board_files."
+              },
+              "unplaced_media": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "description": "Only in the answer to a make or a save, and only when there are any: files the saved objects name that are not placed on the board and were not the caller's own to place. They draw as their place until placed (attachWhiteboardMedia). The caller's own confirmed uploads are placed by the save itself.\n"
               }
             }
           }
