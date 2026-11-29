@@ -258,7 +258,7 @@
               <span role="cell" class="shape"><span class="sh" data-shape={level.shape} aria-hidden="true"></span>{t(SHAPE_WORD[level.shape] ?? 'app.level.shape_task')}</span>
               <span role="cell" class="types">
                 {#each typesOn(level) as type (type.key)}
-                  <span class="pc"><Icon name={(type.icon ?? iconOf(level)) as IconName} size="sm" />{type.name ?? labelOf(level)}</span>
+                  <span class="pc"><span class="ti" data-token={type.color_token?.replace(/^label\./, '') || colourOf(level)} aria-hidden="true"><Icon name={(type.icon ?? iconOf(level)) as IconName} size="sm" /></span>{type.name ?? labelOf(level)}</span>
                 {:else}<span class="dim" aria-hidden="true">—</span>{/each}
               </span>
               {#if isMine(level)}
@@ -422,7 +422,10 @@
   .sh[data-shape='WORK_PACKAGE'] { background: linear-gradient(to top, currentColor 50%, transparent 50%); }
   .sh[data-shape='ACTIVITY'] { border-radius: var(--r-full); }
   .types { display: inline-flex; flex-wrap: wrap; gap: var(--sp-050); min-inline-size: 0; }
-  .pc { display: inline-flex; align-items: center; gap: var(--sp-050); padding-inline: var(--sp-100); border: var(--bw-hairline) solid var(--border-default); border-radius: var(--r-full); font-size: var(--fs-075); }
+  /* Scene #s3's type chip: the type's colour tile, then its name. */
+  .pc { display: inline-flex; align-items: center; gap: var(--sp-050); max-inline-size: 100%; padding-block: var(--bw-hairline); padding-inline: var(--sp-025) var(--sp-100); border: var(--bw-hairline) solid var(--border-default); border-radius: var(--r-sm); background: var(--bg-surface); font-size: var(--fs-075); white-space: nowrap; }
+  .pc .ti { inline-size: var(--sp-200); block-size: var(--sp-200); border-radius: var(--r-xs); }
+  .pc .ti :global(svg) { inline-size: var(--sp-150); block-size: var(--sp-150); }
   .acts { display: inline-flex; gap: var(--sp-100); }
   .more { justify-self: end; display: inline-flex; color: var(--text-subtle); }
   .tr[data-selected] .more { color: var(--text-primary); }
