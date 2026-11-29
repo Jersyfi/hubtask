@@ -92,7 +92,7 @@
 {/if}
 
 <style>
-  /* The dock at the foot's middle (W-2); the Dock draws itself. */
+  /* The dock at the foot's middle (W-2); the Dock draws itself and scrolls inside its bar. */
   .dock-at {
     position: absolute;
     inset-block-end: var(--sp-200);
@@ -100,7 +100,6 @@
     margin-inline: auto;
     inline-size: fit-content;
     max-inline-size: calc(100% - 2 * var(--sp-200));
-    overflow-x: auto;
   }
   :global(.floating-bar.fan) {
     position: absolute;

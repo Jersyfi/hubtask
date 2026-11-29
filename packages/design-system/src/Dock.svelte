@@ -102,7 +102,18 @@
 </FloatingBar>
 
 <style>
-  :global(.floating-bar[data-dock] > .toolbar) { flex-wrap: nowrap; gap: var(--sp-025); }
+  /* Narrower than its tools, the dock scrolls inside its bar, so the bar's shadow is never cut: the
+     scroll box reaches the bar's edge, where a tool's focus ring still fits. */
+  :global(.floating-bar[data-dock]) { max-inline-size: 100%; }
+  :global(.floating-bar[data-dock] > .toolbar) {
+    flex-wrap: nowrap;
+    gap: var(--sp-025);
+    min-inline-size: 0;
+    overflow-x: auto;
+    scrollbar-width: thin;
+    padding: var(--sp-050);
+    margin: calc(-1 * var(--sp-050));
+  }
   .group { display: flex; gap: var(--sp-025); }
   :global(.floating-bar[data-dock] .bar-seam) { margin-inline: var(--sp-025); }
 
