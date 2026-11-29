@@ -62,3 +62,10 @@ export const headed: Story = {
     'Where a heading above a search and a filter already asks the question, `isLabelHidden` keeps the legend as the group’s name for a reader and draws it nowhere; the first family’s heading then opens the tiles.',
   args: { mode: 'headed' },
 };
+
+export const pictures: Story = {
+  name: 'A gallery of board templates, told apart by their drawings',
+  about:
+    'With `picture`, a tile of the grid draws what it puts at its top. The drawing is decoration: the tile\'s name and its summary carry it for a reader. Choosing a tile lands nothing; the dialog\'s own act does.',
+  args: { mode: 'pictures' },
+};

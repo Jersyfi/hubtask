@@ -42,6 +42,8 @@
   // a gallery card, the tick in the top end corner. A gallery whose card carries its own act is
   // `TemplateCard`.
 
+  import type { Snippet } from 'svelte';
+
   import type { Disableable } from './control.ts';
   import Icon from './Icon.svelte';
   import { sharedReason } from './reason.ts';
@@ -62,6 +64,11 @@
     mark?: 'dot' | 'tick';
     /** `stack` in one column, or `grid` of tiles that fill the width; one per row on a phone. */
     layout?: 'stack' | 'grid';
+    /**
+     * A drawing of what a tile puts, at its top in `grid` (a board's templates, told apart by their
+     * drawings). Decoration: the tile's name and summary say what it is.
+     */
+    picture?: Snippet<[value: string]>;
   }
 
   const instanceId = $props.id();
@@ -75,6 +82,7 @@
     value = $bindable(''),
     mark = 'dot',
     layout = 'stack',
+    picture,
   }: Props = $props();
 
   const uid = `choice-cards-${instanceId}`;
@@ -95,7 +103,8 @@
         hasChips ? `${optionId}-chips` : undefined,
         option.disabledReason ? `${optionId}-reason` : undefined,
       ].filter(Boolean).join(' ')}
-      <label class="card" data-icon={option.icon ? '' : undefined} data-blank={option.isBlank ? '' : undefined}>
+      <label class="card" data-icon={option.icon ? '' : undefined} data-blank={option.isBlank ? '' : undefined} data-picture={picture && layout === 'grid' ? '' : undefined}>
+        {#if picture && layout === 'grid'}<span class="picture" aria-hidden="true">{@render picture(option.value)}</span>{/if}
         <span class="control">
           <input
             id={optionId}
@@ -251,6 +260,20 @@
   .card:has(.native:disabled) { cursor: not-allowed; }
   .card:has(.native:disabled):hover { border-color: var(--border-subtle); }
   .card:has(.native:disabled) .title { color: var(--text-subtle); }
+
+  /* The picture spans the tile's top, above the words, and keeps clear of the tick. */
+  .picture {
+    grid-column: 1 / -1;
+    display: block;
+    box-sizing: border-box;
+    block-size: var(--sp-1000);
+    padding: var(--sp-050);
+    border-radius: var(--r-md);
+    background: var(--bg-surface-sunken);
+    overflow: hidden;
+  }
+  .choices[data-mark='tick'] .card[data-picture] { padding-inline-end: var(--sp-150); }
+  .choices[data-mark='tick'] .card[data-picture] .picture { margin-inline-end: var(--sp-300); }
 
   /* The start from nothing is dashed until chosen: a choice that sets up nothing reads as one. */
   .card[data-blank]:not(:has(.native:checked)) { border-style: dashed; }

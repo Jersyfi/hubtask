@@ -3,10 +3,17 @@
 <script lang="ts">
   import ChoiceCards, { type ChoiceCard, type ChoiceCardGroup } from './ChoiceCards.svelte';
 
-  type Mode = 'question' | 'marked' | 'gated' | 'tiles' | 'blank' | 'refused' | 'german' | 'headed';
+  type Mode = 'question' | 'marked' | 'gated' | 'tiles' | 'blank' | 'refused' | 'german' | 'headed' | 'pictures';
   const { mode = 'question' }: { mode?: Mode } = $props();
 
   let choice = $state('');
+  let board = $state('retro');
+  /** A board's templates, told apart by their drawings: notes in columns, a row of steps, a grid. */
+  const boards: ChoiceCard[] = [
+    { value: 'retro', label: 'Retrospective', summary: 'Three columns: start, stop, continue.' },
+    { value: 'flow', label: 'Flowchart', summary: 'Steps and decisions joined by arrows.' },
+    { value: 'kanban', label: 'Kanban sketch', summary: 'To do, doing, done.' },
+  ];
   let start = $state('empty');
   // The tile stories start from a chosen template, as the draft's state *template chosen* does;
   // the blank one starts from the empty hub, chosen, so its edge is solid.
@@ -89,6 +96,16 @@
   <ChoiceCards label="Start from" options={starts} bind:value={start} />
 {:else if mode === 'german'}
   <ChoiceCards label="Wie soll der Hub beginnen?" options={[{ ...blank, label: 'Leerer Hub', summary: 'Die Vorgabe des Arbeitsbereichs: eine Sammlung, sonst nichts eingerichtet.' }]} groups={german} mark="tick" layout="grid" bind:value={tile} />
+{:else if mode === 'pictures'}
+  <ChoiceCards label="Start from a template" options={boards} mark="tick" layout="grid" bind:value={board}>
+    {#snippet picture(value)}
+      <svg class="drawing" viewBox="0 0 120 60" preserveAspectRatio="xMidYMid meet">
+        {#each value === 'flow' ? [[10, 22], [50, 22], [90, 22]] : value === 'kanban' ? [[8, 8], [48, 8], [88, 8], [8, 34], [48, 34]] : [[8, 8], [48, 8], [88, 8]] as [x, y] (`${x}-${y}`)}
+          <rect class="note" {x} {y} width="24" height={value === 'retro' ? 44 : 18} rx="2" />
+        {/each}
+      </svg>
+    {/snippet}
+  </ChoiceCards>
 {:else if mode === 'headed'}
   <!-- The heading stands above a search and a filter, apart from the tiles; it names the group. -->
   <h2 class="heading">How the hub starts</h2>
@@ -98,5 +115,7 @@
 {/if}
 
 <style>
+  .drawing { display: block; inline-size: 100%; block-size: 100%; }
+  .note { fill: var(--label-amber-bg); stroke: var(--label-amber-fg); }
   .heading { margin: 0 0 var(--sp-150); font-size: var(--fs-200); font-weight: var(--fw-semibold); }
 </style>
