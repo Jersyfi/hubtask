@@ -1954,11 +1954,12 @@ A person's data copy (`core/application/service/privacy/SubjectSource.go:137-140
   and swept (§5.5), as `template` (`ChangeTemplate.go:73-93`, `RunRetention.go:1306-1347`). It is
   an irrecoverable deletion of a person's work, so it is the owner's decision D-11.
 * Uploaded import files and unused pictures: §6.7.
-* **#1905 (awaiting the owner's decision D-6).** `MediaUploadedBy` (`db/queries/Privacy.sql:471-494`)
-  spares attachments, covers, workspace pictures and a desk's logo; it does not spare a board's,
-  a page's, an inventory object's or a template's files, whose rows go with their file by cascade
+* **#1905 (decided D-6: fixed on this branch).** `MediaUploadedBy` (`db/queries/Privacy.sql:471-505`)
+  spared attachments, covers, workspace pictures and a desk's logo, but not a board's, a page's,
+  an inventory object's or a template's files, whose rows go with their file by cascade
   (`0242_whiteboard_media.sql:18`, `0272_page_media.sql:18-19`, `0434_cmdb_ci_media.sql:17-18`, and
-  §3.1). The fix, test first, makes an erasure remove less:
+  §3.1). Stage F1 spares a board's, a page's and an inventory object's files; the template line
+  comes with §3.1's table. The query, once whole, makes an erasure remove less:
 
 ```sql
 -- name: MediaUploadedBy :many
@@ -1977,8 +1978,10 @@ WHERE m.tenant_id = current_tenant_id() AND m.created_by = sqlc.arg('created_by'
 
   Test: `TestAnErasureKeepsTheFilesABoardAPageAndAnObjectShow` in `test/integration/` — erase a
   person whose picture stands on a board, a page, an inventory object and a template; the
-  `media_object` and the four placement rows remain. Built only after D-6 is answered yes; with
-  no, the template line alone is still needed, since §3.1's table is new.
+  `media_object` and the four placement rows remain. Built in F1 for the board, the page and the
+  inventory object; the template joins it with §3.1's table. A board places only uploads staged as
+  attachments (§5.4), so an avatar a scene names is not spared
+  (`TestAnErasureRemovesAnAvatarAWhiteboardSaveDidNotPlace`).
 
 ### 8.6 Hostile input
 
