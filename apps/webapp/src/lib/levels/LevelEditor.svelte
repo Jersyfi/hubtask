@@ -332,8 +332,14 @@
             {#if current.system}
               <p class="why">{t('app.levels.system_fixed')}</p>
             {:else}
-              <Switch label={t('app.levels.standalone')} hint={t('app.levels.standalone_about')} bind:checked={draft.standalone} />
-              <Switch label={t('app.levels.nests')} hint={t('app.levels.nests_about')} bind:checked={draft.nests} />
+              {@const above = levels.find((level) => level.key !== current.key && level.children.includes(current.key))}
+              <Switch
+                label={t('app.levels.standalone')}
+                hint={above ? t('app.levels.standalone_for', { level: labelOf(current), parent: labelOf(above) }) : t('app.levels.standalone_top', { level: labelOf(current) })}
+                isControlAtEnd
+                bind:checked={draft.standalone}
+              />
+              <Switch label={t('app.levels.nests')} hint={t('app.levels.nests_for', { level: labelOf(current), depth: draft.nests ? draft.depth : '—' })} isControlAtEnd bind:checked={draft.nests} />
               {#if draft.nests}<Input label={t('app.levels.depth')} type="number" min="1" max="11" bind:value={draft.depth} />{/if}
               <fieldset class="group">
                 <legend class="lbl">{t('app.levels.children')}</legend>

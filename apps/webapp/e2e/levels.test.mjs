@@ -243,3 +243,17 @@ test('chromium: the insert row\'s Add here waits for a name and says so', async 
   const reason = await addHere.evaluate((button) => (button.getAttribute('aria-describedby') ?? '').split(' ').map((id) => document.getElementById(id)?.textContent ?? '').join(' ').trim());
   assert.equal(reason, 'Give the new level a name first.');
 });
+
+test('chromium: a level\'s panel says its switches for the level, the switch after its words (scene #s3)', async (t) => {
+  const { page } = await withStory(t);
+  const table = page.getByRole('table', { name: 'Levels' });
+  await table.getByRole('button', { name: 'Story', exact: true }).click();
+  const panel = page.getByRole('region', { name: 'Story' });
+  await panel.getByRole('switch', { name: 'May stand without a parent' }).waitFor({ timeout: 5_000 });
+  assert.equal(await panel.getByText('Story without Epic above it is allowed.').count(), 1, 'the hint is said for the level');
+  assert.equal(await panel.getByText('Story under Story. Depth: —').count(), 1);
+  const alone = panel.getByRole('switch', { name: 'May stand without a parent' });
+  const label = panel.getByText('May stand without a parent', { exact: true });
+  assert.ok((await alone.boundingBox()).x > (await label.boundingBox()).x, 'the switch stands after its label, as the scene draws it');
+  assert.equal(await panel.getByText('Skipping is a choice', { exact: false }).count(), 1, 'a work level says how skipping works');
+});
