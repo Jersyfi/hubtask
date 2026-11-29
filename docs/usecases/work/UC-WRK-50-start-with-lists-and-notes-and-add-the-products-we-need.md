@@ -7,7 +7,7 @@ deployments: [D1, D2, D3, D4, D5, D6, D7]
 serves: [P-03, P-05, P-06, P-07, P-08, P-10, P-17, P-18]
 state: partial
 tasks: []
-checked_by: [test/integration/module_options_backfill_test.go, core/domain/model/module/OptionRules_test.go, core/domain/model/module/Catalogue_test.go, core/application/service/setting/ModuleOptions_test.go, core/application/service/setting/StandardSet_test.go, core/application/service/setting/ModuleGate_test.go, core/application/service/setting/PreviewModuleOptionReach_test.go, core/application/service/config/CollectionOptions_test.go, core/application/service/config/Plan_test.go, core/application/service/knowledge/Posts_test.go, core/application/service/goal/Insight_test.go, core/application/service/work/TakeStep_test.go, core/application/service/work/EntryTypeHubGate_test.go, core/application/service/servicedesk/PortalOffer_test.go, test/integration/collection_options_test.go, test/integration/standard_set_test.go, test/integration/option_lock_doors_test.go, test/integration/option_off_keeps_data_test.go, test/integration/option_reach_test.go]
+checked_by: [test/integration/module_options_backfill_test.go, core/domain/model/module/OptionRules_test.go, core/domain/model/module/Catalogue_test.go, core/application/service/setting/ModuleOptions_test.go, core/application/service/setting/StandardSet_test.go, core/application/service/setting/ModuleGate_test.go, core/application/service/setting/PreviewModuleOptionReach_test.go, core/application/service/config/CollectionOptions_test.go, core/application/service/config/Plan_test.go, core/application/service/knowledge/Posts_test.go, core/application/service/goal/Insight_test.go, core/application/service/work/TakeStep_test.go, core/application/service/work/EntryTypeHubGate_test.go, core/application/service/servicedesk/PortalOffer_test.go, test/integration/collection_options_test.go, test/integration/standard_set_test.go, test/integration/option_lock_doors_test.go, test/integration/option_off_keeps_data_test.go, test/integration/option_reach_test.go, core/application/service/admin/Provision_test.go, test/integration/provision_columns_test.go, core/application/service/importer/Options_test.go, core/application/service/knowledge/Notes_test.go, core/application/service/whiteboard/Boards_test.go, core/application/service/knowledge/MoveToHub_test.go, core/application/service/whiteboard/MoveToHub_test.go, test/integration/page_move_to_hub_test.go, test/integration/whiteboard_move_to_hub_test.go, core/application/service/whiteboard/Copy_test.go, core/application/service/goal/Copy_test.go, core/application/service/cmdb/CopyCi_test.go, core/application/service/cmdb/ExportCis_test.go, core/application/service/timekeeping/Keeper_test.go]
 ---
 
 # Start with lists and notes, and add the products we need
@@ -97,7 +97,6 @@ are there.
 
 ## Today
 
-* Check 1: not met — the seed has no note yet, built by the levels concept, stages S4 and S10.
 * Check 2: not met — every layout from the view bar, stage S7.
 * Check 3: not met — the writing drop on a group in the web app, stage S7.
 * Check 4: not met — adding and taking away columns in the web app, stage S7.
@@ -105,7 +104,7 @@ are there.
 * Check 6: not met — the ＋ Add sheet and *Settings → Products* in the web app, stage S9.
 * Check 7: not met — a collection's options in the web app, stage S9.
 * Check 8: not met — the *Hide <option>* question in the web app, stage S9.
-* Check 9: not met — allowing and locking options in the web app's administration, stage S9; the file import holding the options, stage S4.
+* Check 9: not met — allowing and locking options in the web app's administration, stage S9.
 * Check 10: not met — the block *Standard set for new hubs* in the web app, stage S9.
 * Check 11: not met — the screens of products and views for a person who may not shape, stages S7 and S9.
 * Check 12: not met — a bundle's preview and the bundle a product came from in the web app, stage S9.
@@ -113,4 +112,4 @@ are there.
 * Check 14: not met — the shipped templates as bundles, stage S11.
 * Check 15: not met — the web app still shows approvals in the desk and dashboards in Goals, stage S9.
 * Check 16: not met — the way back to columns and leaving out *Types and forms* in the web app, stage S9.
-* Check 18: not met — Lists and Notes *Always on* and the base functions of every object, stages S4, S9 and S10.
+* Check 18: not met — Lists and Notes *Always on* and the base functions of every object in the web app, stages S9 and S10.

@@ -5,9 +5,9 @@ context: work
 actors: [PE-planner, PE-member, PE-guest, PE-agent, PE-scripter, PE-integrator]
 deployments: [D1, D2, D3, D4, D5, D6, D7]
 serves: [P-01, P-03, P-05, P-08, P-12, P-19]
-state: specified
+state: partial
 tasks: []
-checked_by: []
+checked_by: [infrastructure/importer/IssueTracker_test.go, test/integration/import_tracker_test.go]
 ---
 
 # Give an entry a parent in another place
@@ -61,4 +61,3 @@ read the portfolio hub sees "Not available" where the epic's parent stands, and 
 * Check 3: not met — the parent's parts with their place and its progress in the web app, stage S8.
 * Check 4: not met — trash, delete, move and hide of the parent, stages S1 and S8.
 * Check 5: not met — the two kinds of parent exclude each other, stages S1 and S8.
-* Check 6: not met — the importer links an epic and its issues today, stages S4 and S8.

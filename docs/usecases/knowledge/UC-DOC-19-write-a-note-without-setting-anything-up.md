@@ -5,9 +5,9 @@ context: knowledge
 actors: [PE-person, PE-member, PE-admin, PE-guest, PE-requester]
 deployments: [D1, D2, D3, D4, D5, D6, D7]
 serves: [P-03, P-05, P-10, P-17, P-19]
-state: specified
+state: partial
 tasks: []
-checked_by: []
+checked_by: [core/application/service/knowledge/Notes_test.go, core/application/service/knowledge/NoteEntry_test.go, core/application/service/jumble/Filing_test.go, test/integration/note_entry_test.go]
 ---
 
 # Write a note without setting anything up
@@ -58,10 +58,10 @@ the Wiki, every note is a page in its tree where it stood, and nothing was lost.
 
 ## Today
 
-* Check 1: not met — a note needs Knowledge today, built by the levels concept, stages S4 and S10.
-* Check 2: not met — the person's own notes need Knowledge today, stages S4 and S10.
-* Check 3: not met — versions need Knowledge today, stages S4 and S10.
+* Check 1: not met — the one button offering *Note* beside *Entry* in the web app, built by the levels concept, stage S10.
+* Check 2: not met — the person's own notes offered or not in the web app, stage S10.
+* Check 3: not met — a note's versions in the web app in a hub without the Wiki, stage S10.
 * Check 4: not met — the screens of a hub without the Wiki, stage S10.
-* Check 5: not met — the Wiki as the notes' depth, stages S4 and S10.
-* Check 6: not met — a note from an entry and an entry from a note, stages S4 and S10.
-* Check 7: not met — the note's reading rules without Knowledge, stages S4 and S10.
+* Check 5: not met — switching the Wiki on and off in the web app, stage S10.
+* Check 6: not met — a note from an entry and an entry from a note in the web app, stage S10.
+* Check 7: not met — a note read offline and not written, saying so, in the web app, stage S10; a portal requester reading only help articles has no proving test yet.
