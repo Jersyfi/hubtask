@@ -70,9 +70,12 @@ Never two full verification runs at once; nothing runs beside `make gate-selftes
 | S13 Coherence pass | open | | |
 | S14 Presentation | open | | |
 
-**Next step (S4):** P3 of the [S4 record](./stages/s4.md): sprints and releases in the trash while
-planned, each with its `:restore` and its branch in the one trash (premise 147, choice 329), then
-P4 and P5. New for the owner: choice 325. Open for the
+**Next step (S4):** first the finding of premise 157, test first: `sweepDocuments`
+(`lifecycle/DocumentRetention.go`) goes on past a round in which every row is held rather than
+stopping, so held rows older than the rest never block the pass; then P6 of the [S4
+record](./stages/s4.md): F-3, each of the five kinds' history and a post's settings read from the
+audit trail at the object's own read permission (premise 140, `listCiHistory` its pattern), contract
+first. New for the owner: choices 330 and 337. Open for the owner from S4: choice 325. Open for the
 owner from S2: choice 170, with the choices the S2 record names for the owner or the reviewer; from
 S3, choices 196 (built as its proposal, choice 287), 211, 213, 225 (with choice 239's question),
 230, 251, 262 (each built, open to overrule), 273 (built as the specification reads, with a
