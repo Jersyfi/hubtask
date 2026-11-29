@@ -277,8 +277,15 @@ func (s *store) NameVersion(_ context.Context, id shared.ID, seq int, name strin
 	s.versions[id][seq-1].Name = name
 	return nil
 }
-func (s *store) Versions(context.Context, shared.ID, int, int) ([]repository.VersionRow, error) {
-	return nil, nil
+func (s *store) Versions(_ context.Context, id shared.ID, _, limit int) ([]repository.VersionRow, error) {
+	var rows []repository.VersionRow
+	for i, version := range s.versions[id] {
+		if len(rows) == limit {
+			break
+		}
+		rows = append(rows, repository.VersionRow{Seq: i + 1, Title: version.Title, Restored: version.Restored})
+	}
+	return rows, nil
 }
 func (s *store) Version(_ context.Context, id shared.ID, seq int) (domain.Version, error) {
 	if seq < 1 || seq > len(s.versions[id]) {
