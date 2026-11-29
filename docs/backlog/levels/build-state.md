@@ -70,11 +70,10 @@ Never two full verification runs at once; nothing runs beside `make gate-selftes
 | S13 Coherence pass | open | | |
 | S14 Presentation | open | | |
 
-**Next step (S4):** P8's rest of the [S4 record](./stages/s4.md): `copyWhiteboard` (contract §8:
-`POST /whiteboards/{whiteboardId}:copy`, READ at the source hub, WRITE_ITEMS at the target hub,
-`WHITEBOARD` gated, `module.off` at the target), contract first and test first; then P9 (the
-preview's pre-checks first) and P10. New for the owner: choice 347. Open for the owner from S4:
-choices 325, 330 and 337. Open for the owner from S2: choice 170, with the choices the S2 record
+**Next step (S4):** P9 of the [S4 record](./stages/s4.md) (the preview's pre-checks first),
+contract first and test first; then P10. The interim review's R1-R12 are answered in its
+*Reviews*. New for the owner: choices 347 and 349. Open for the owner from S4: choices 325, 330
+and 337. Open for the owner from S2: choice 170, with the choices the S2 record
 names for the owner or the reviewer; from S3, choices 196 (built as its proposal, choice 287), 211,
 213, 225 (with choice 239's question), 230, 251, 262 (each built, open to overrule), 273 (built as
 the specification reads, with a proposal), 283 (built, open to overrule), 286 (a proposal, the
