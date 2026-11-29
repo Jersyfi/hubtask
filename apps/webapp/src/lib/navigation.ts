@@ -247,6 +247,11 @@ export interface SectionRow {
   readonly routes: readonly string[];
   /** The suite module whose screen this is: the row is drawn only where it is on (UC-INS-21). */
   readonly module?: string;
+  /**
+   * An option of that module the screen needs in use at the workspace, as `module.option`
+   * (`workflows.own_levels`): the row is drawn only where it is (UC-WRK-47 check 2).
+   */
+  readonly option?: string;
   /** A code of synonyms the palette also finds the row by (user-experience.md §2.7). */
   readonly words?: string;
 }
@@ -289,6 +294,7 @@ export const ADMINISTRATION: readonly SectionGroup[] = [
       { id: 'modules', icon: 'layout-template', code: 'app.modules.title', path: '/administration/modules', routes: ['modules'] },
       { id: 'entry-types', icon: 'tag', code: 'app.entry_types.title', path: '/administration/types', routes: ['entry-types', 'entry-type'], module: 'WORKFLOWS' },
       { id: 'workflows', icon: 'git-branch', code: 'app.workflow_designer.title', path: '/administration/workflows', routes: ['workflows', 'workflow'], module: 'WORKFLOWS' },
+      { id: 'levels', icon: 'layers', code: 'app.levels.title', path: '/administration/levels', routes: ['levels'], module: 'WORKFLOWS', option: 'workflows.own_levels' },
       // Links are the core's, not a module's (UC-PLN-01 check 5): the row is there in every workspace.
       { id: 'link-types', icon: 'link', code: 'app.link_types.title', path: '/administration/link-types', routes: ['link-types'] },
       // The editor's two routes are the rules' row as well: a reader inside a rule is inside
@@ -383,13 +389,16 @@ export function administration(options: {
   readonly withInstallation?: boolean;
   /** The modules switched on (`modules_on`); a row of a module that is off is not drawn. */
   readonly modulesOn?: readonly string[];
+  /** The options in use at the workspace, as `module.option`; a row of an option not in use is not drawn. */
+  readonly optionsOn?: readonly string[];
 }): readonly SectionGroup[] {
   const on = options.modulesOn ?? [];
+  const optionsOn = options.optionsOn ?? [];
   // Every row is drawn: none folds under a *More* (user-experience.md §8.9).
   const groups = ADMINISTRATION.map((group) => ({
     ...group,
     rows: group.rows.filter(
-      (row) => (options.hasPrivateHubs || row.id !== 'private-hubs') && (!row.module || on.includes(row.module)),
+      (row) => (options.hasPrivateHubs || row.id !== 'private-hubs') && (!row.module || on.includes(row.module)) && (!row.option || optionsOn.includes(row.option)),
     ),
   }));
   return options.withInstallation ? [...groups, INSTALLATION_GROUP] : groups;
@@ -411,8 +420,10 @@ export function administrationFor(options: {
   readonly isAdministrationReachable: boolean;
   readonly isSingleWorkspace: boolean;
   readonly modulesOn?: readonly string[];
+  readonly optionsOn?: readonly string[];
 }): readonly SectionGroup[] {
   return administration({
+    optionsOn: options.optionsOn,
     hasPrivateHubs: options.isPrivateHubsReadable && (options.hasAnyPrivateHub || options.hasSeveralPeople),
     modulesOn: options.modulesOn,
     withInstallation:

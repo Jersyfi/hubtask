@@ -1,0 +1,164 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright (c) 2026 Jérôme Bastian Winkel
+
+// The level editor at Administration → How we work → Levels (scene #s3): UC-WRK-47 checks 2, 3,
+// 15 and 16. A level is inserted between two others with only the shapes the rank allows there;
+// the refusals name their levels by name, never by key; a system level moves only within its
+// shape; under the release gate the page says why at its top and Add level is disabled with its
+// reason as text; where Own levels is not in use the editor is not offered; a person without the
+// right to shape reads the levels and is offered no control (P-05).
+
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { fileURLToPath } from 'node:url';
+import { join, dirname } from 'node:path';
+
+import { sharedChromium } from './browser.mjs';
+import { serve } from './serve.mjs';
+import { MANIFEST } from './fixture.mjs';
+import { productWalk } from './productwalk.mjs';
+
+const DIST = join(dirname(fileURLToPath(import.meta.url)), '..', 'dist');
+const served = await serve(DIST);
+test.after(() => served.close());
+
+const level = (key, shape, extra = {}) => ({
+  key, shape, system: false, name: key[0].toUpperCase() + key.slice(1), plural_name: null, translations: {}, icon: 'flag',
+  rank: 0, children: [], standalone: false, nests: 0, board: false, hub_id: null, archived: false, version: 1, ...extra,
+});
+const system = (key, shape, icon) => level(key, shape, { system: true, name: null, icon, version: 0 });
+const SYSTEM = [system('task', 'TASK', 'task'), system('work_package', 'WORK_PACKAGE', 'work-package'), system('activity', 'ACTIVITY', 'activity')];
+const option = (name, on) => ({
+  module: 'WORKFLOWS', option: name, setting: `module.workflows.${name}`, kind: 'CHOICE', collection: false, standard: false,
+  needs: [], value: on ? 'ON' : 'OFF', on, source: 'WORKSPACE',
+});
+const problem = (code, params) => ({
+  status: 409, contentType: 'application/problem+json',
+  json: { type: 'about:blank', title: code, status: 409, code: 'conflict', detail_code: code, params },
+});
+
+/** A walk of the editor over a list the walk keeps, with Own levels on or off and the gate open or not. */
+async function editor(t, { ownLevels = true, waiting = false, permissions, answer = () => undefined, width, height, isMobile } = {}) {
+  const browser = await sharedChromium(t);
+  const levels = [level('epic', 'TASK', { standalone: true }), ...SYSTEM];
+  const walk = await productWalk(browser, {
+    modules: ['WORKFLOWS'], width, height, isMobile,
+    manifest: permissions ? { workspace_permissions: permissions } : {},
+    answer: (method, path, query, body) => {
+      const own = answer(method, path, body, levels);
+      if (own) return own;
+      if (path === '/levels' && method === 'GET') return { json: { data: levels.map((each, rank) => ({ ...each, rank })), release_waiting: waiting } };
+      if (path === '/tenant/modules/WORKFLOWS/options' && method === 'GET') return { json: { data: [option('own_levels', ownLevels), option('drafts', true)] } };
+      if (path === '/levels' && method === 'POST') {
+        const made = level(body.key, body.shape, { name: body.name, icon: body.icon, standalone: body.standalone });
+        levels.splice(body.position, 0, made);
+        return { status: 201, json: made };
+      }
+      return undefined;
+    },
+  });
+  t.after(walk.close);
+  await walk.page.goto(`${served.origin}/administration/levels`);
+  return walk;
+}
+
+test('chromium: a level is inserted between two others with the shapes the rank allows there (UC-WRK-47 checks 2 and 3)', async (t) => {
+  const { page, written, errors } = await editor(t);
+  const table = page.getByRole('table', { name: 'Levels' });
+  await table.getByRole('row').filter({ hasText: 'Epic' }).waitFor({ timeout: 10_000 });
+  assert.deepEqual(
+    (await table.getByRole('row').locator('[role="cell"]:nth-child(3)').allInnerTexts()).map((text) => text.toLowerCase()),
+    ['epic', 'task\nhubtask\'s own', 'work package\nhubtask\'s own', 'activity\nhubtask\'s own'],
+    'the levels in rank order, the system ones marked',
+  );
+  // The navigation offers the page under How we work, after Workflows.
+  const nav = page.getByRole('link', { name: 'Levels', exact: true });
+  await nav.waitFor({ timeout: 5_000 });
+
+  // Below Task the rank allows Work and Part: Task is a Work level, Work package a Part one.
+  await table.getByRole('row').filter({ hasText: 'Task' }).getByRole('button', { name: 'More for Task' }).click();
+  await page.getByRole('menuitem', { name: 'Insert a level below' }).click();
+  const shape = table.getByRole('combobox', { name: 'Shape' });
+  assert.deepEqual(await shape.locator('option').allInnerTexts(), ['Work', 'Part']);
+  await table.getByRole('textbox', { name: 'Name of the new level' }).fill('Story');
+  await shape.selectOption({ label: 'Work' });
+  await table.getByRole('button', { name: 'Add here' }).click();
+
+  await table.getByRole('row').filter({ hasText: 'Story' }).waitFor({ timeout: 5_000 });
+  const sent = written.find((each) => each.method === 'POST' && each.path === '/levels');
+  assert.deepEqual(sent?.body, { key: 'story', name: 'Story', shape: 'TASK', icon: 'task', position: 2, standalone: false, nests: 0, board: false });
+  assert.equal(await table.getByRole('row').nth(3).locator('[role="cell"]').nth(1).innerText(), '3', 'Story stands third');
+  assert.deepEqual(errors(), []);
+});
+
+test('chromium: the refusals name their rule and their levels by name, never by key (UC-WRK-47 checks 3 and 15)', async (t) => {
+  let refusal;
+  const { page, written } = await editor(t, {
+    answer: (method, path) => (method === 'POST' && path === '/levels' && refusal ? refusal : undefined),
+  });
+  const table = page.getByRole('table', { name: 'Levels' });
+  await table.getByRole('row').filter({ hasText: 'Epic' }).waitFor({ timeout: 10_000 });
+
+  refusal = problem('levels.shape_order', { level: 'work_package', child_level: 'epic' });
+  await page.getByRole('button', { name: 'Add level' }).click();
+  await table.getByRole('textbox', { name: 'Name of the new level' }).fill('Phase');
+  await table.getByRole('button', { name: 'Add here' }).click();
+  await page.getByText('Epic cannot stand under Work package', { exact: false }).waitFor({ timeout: 5_000 });
+  assert.equal(await page.getByText('work_package', { exact: false }).count(), 0, 'a key is shown');
+
+  refusal = problem('levels.key_taken', { key: 'phase' });
+  await table.getByRole('button', { name: 'Add here' }).click();
+  await page.getByText('A level or a type with the key phase already exists', { exact: false }).waitFor({ timeout: 5_000 });
+  assert.equal(written.filter((each) => each.method === 'POST' && each.path === '/levels').length, 2);
+
+  // A system level moves only within its shape: Task has Work package below it.
+  await table.getByRole('row').filter({ hasText: 'Task' }).getByRole('button', { name: 'More for Task' }).click();
+  const down = page.getByRole('menuitem', { name: 'Move down' });
+  assert.equal(await down.getAttribute('aria-disabled'), 'true');
+  // The menu says a reason at its item (design-system.md §4, case 2), as its description.
+  assert.match(await down.evaluate((item) => document.getElementById(item.getAttribute('aria-describedby') ?? '')?.textContent ?? ''), /moves only among the levels of its own shape/);
+  await down.click({ force: true });
+  assert.equal(written.filter((each) => each.method === 'PATCH').length, 0, 'a refused move was sent');
+});
+
+test('chromium: before the next update the page says why and Add level waits, the levels readable (UC-WRK-47 check 16)', async (t) => {
+  const { page, written } = await editor(t, { waiting: true });
+  await page.getByText('Own levels arrive with the next update').waitFor({ timeout: 10_000 });
+  const table = page.getByRole('table', { name: 'Levels' });
+  assert.equal(await table.getByRole('row').count(), 5, 'the head and the four levels');
+  const add = page.getByRole('button', { name: 'Add level' });
+  assert.equal(await add.getAttribute('aria-disabled'), 'true');
+  // The reason is text beside the button, not a tooltip.
+  assert.ok(await page.getByText('Adding a level waits for the next update of this installation.', { exact: false }).filter({ visible: true }).isVisible());
+  assert.equal(await table.getByRole('button', { name: /^More for/ }).count(), 0, 'a row offers a change');
+  await add.click({ force: true });
+  assert.equal(await table.getByRole('textbox').count(), 0, 'a disabled Add level opened the insert row');
+  assert.equal(written.filter((each) => each.path.startsWith('/levels')).length, 0, 'a level was written');
+});
+
+test('chromium: where Own levels is not in use the editor is not offered (UC-WRK-47 check 2)', async (t) => {
+  const { page } = await editor(t, { ownLevels: false });
+  await page.getByText('Own levels is not in use').waitFor({ timeout: 10_000 });
+  assert.equal(await page.getByRole('table', { name: 'Levels' }).count(), 0);
+  assert.equal(await page.getByRole('link', { name: 'Levels', exact: true }).count(), 0, 'the navigation offers the editor');
+  await page.getByRole('link', { name: 'Workflows', exact: true }).first().waitFor({ timeout: 5_000 });
+});
+
+test('chromium: a person without the right to shape reads the levels and is offered no control (P-05)', async (t) => {
+  const permissions = MANIFEST.workspace_permissions.filter((each) => each !== 'STRUCTURE');
+  const { page } = await editor(t, { permissions });
+  const table = page.getByRole('table', { name: 'Levels' });
+  await table.getByRole('row').filter({ hasText: 'Epic' }).waitFor({ timeout: 10_000 });
+  assert.equal(await page.getByRole('button', { name: 'Add level' }).count(), 0);
+  assert.equal(await table.getByRole('button').count(), 0, 'a row offers a control');
+});
+
+test('chromium: at 390×844 the levels and the insert row fit the phone', async (t) => {
+  const { page } = await editor(t, { width: 390, height: 844, isMobile: true });
+  const table = page.getByRole('table', { name: 'Levels' });
+  await table.getByRole('row').filter({ hasText: 'Epic' }).waitFor({ timeout: 10_000 });
+  await page.getByRole('button', { name: 'Add level' }).click();
+  await table.getByRole('textbox', { name: 'Name of the new level' }).waitFor({ timeout: 5_000 });
+  const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+  assert.equal(overflow, 0, 'the page scrolls sideways');
+});

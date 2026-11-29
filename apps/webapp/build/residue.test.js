@@ -261,6 +261,7 @@ async function views() {
     ['modules', await load('ModulesView'), {}],
     ['entry-types', await load('EntryTypesView'), {}],
     ['entry-type', await load('EntryTypeView'), { typeKey: 'task', onnavigate: noop }],
+    ['levels', await load('LevelsView'), {}],
     ['link-types', await load('LinkTypesView'), {}],
     ['changes', await load('ChangesView'), {}],
     ['change', await load('ChangeView'), { version: '1', onnavigate: noop }],

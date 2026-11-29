@@ -36,6 +36,7 @@
   import { land } from './landing.ts';
   import { catalogueOffers, type Place } from '../settings/catalogue.ts';
   import { settingsCatalogue } from '../data/settingsCatalogue.svelte.ts';
+  import { levelRows } from '../data/levelrows.svelte.ts';
   import type { AccountAction } from '../navigation.ts';
   import CreateCollectionDialog from '../workspace/CreateCollectionDialog.svelte';
   import { capture } from '../capture/capture.svelte.ts';
@@ -114,6 +115,7 @@
     hasAnyPrivateHub: privateHubs.hasAny,
     hasSeveralPeople: workspace.workspace?.several_people === true,
     modulesOn: manifest.value?.modules_on,
+    optionsOn: levelRows.optionsOn,
   });
 
   const pathOf = (container: Container) => ({ hubId: container.parent_id ?? undefined, collectionId: container.id });

@@ -56,6 +56,7 @@ test('the administration area is exactly these screens, by name', () => {
     'groups',
     'identity-provider',
     'legal',
+    'levels',
     'link-types',
     'machines',
     'mail',

@@ -245,7 +245,7 @@ test('the administration is grouped in the suite\u2019s six groups (configuratio
   const of = (id: string) => ADMINISTRATION.find((group) => group.id === id)?.rows.map((row) => row.id);
   assert.deepEqual(of('back'), ['back', 'overview']);
   // The desk's, the assets', time's and the agents' settings are their homes' last tabs (user-experience.md §8.2).
-  assert.deepEqual(of('how'), ['workspace', 'address', 'templates', 'modules', 'entry-types', 'workflows', 'link-types', 'rules', 'runs']);
+  assert.deepEqual(of('how'), ['workspace', 'address', 'templates', 'modules', 'entry-types', 'workflows', 'levels', 'link-types', 'rules', 'runs']);
   assert.deepEqual(of('people'), ['people', 'sign-in-settings', 'legal', 'machines']);
   assert.deepEqual(of('connections'), ['mail', 'webhooks', 'voice', 'ai']);
   assert.deepEqual(of('data'), ['private-hubs', 'backup', 'retention', 'restore', 'audit', 'privacy', 'quotas']);
@@ -263,6 +263,17 @@ test('the types page is drawn only where the workflows module is on', () => {
   assert.equal(rows().includes('entry-types'), false);
   assert.equal(rows(['PLANNING']).includes('entry-types'), false);
   assert.equal(rows(['WORKFLOWS']).includes('entry-types'), true);
+});
+
+// UC-WRK-47 check 2: the level editor is offered only where Workflows' Own levels is in use.
+test('the levels page is drawn after Workflows only where Own levels is in use', () => {
+  const how = (optionsOn?: readonly string[]) =>
+    administration({ hasPrivateHubs: true, modulesOn: ['WORKFLOWS'], optionsOn }).find((group) => group.id === 'how')?.rows.map((row) => row.id) ?? [];
+  assert.equal(how().includes('levels'), false);
+  assert.equal(how(['workflows.drafts']).includes('levels'), false);
+  const on = how(['workflows.own_levels']);
+  assert.equal(on[on.indexOf('workflows') + 1], 'levels');
+  assert.equal(administration({ hasPrivateHubs: true, modulesOn: [], optionsOn: ['workflows.own_levels'] }).flatMap((group) => group.rows).some((row) => row.id === 'levels'), false);
 });
 
 test('every row of the section resolves to a route it claims, and every screen is reachable', () => {
@@ -311,7 +322,7 @@ test('the private hubs row is drawn only where a private hub exists (UC-ID-16 ch
   const rowsOf = (groups: typeof ADMINISTRATION) => groups.flatMap((group) => group.rows).map((row) => row.id);
   assert.ok(rowsOf(administration({ hasPrivateHubs: true })).includes('private-hubs'));
   assert.ok(!rowsOf(administration({ hasPrivateHubs: false })).includes('private-hubs'));
-  const allOn = { modulesOn: ['WORKFLOWS', 'ASSETS', 'TIME', 'AGENTS', 'SERVICE_DESK'] };
+  const allOn = { modulesOn: ['WORKFLOWS', 'ASSETS', 'TIME', 'AGENTS', 'SERVICE_DESK'], optionsOn: ['workflows.own_levels'] };
   assert.equal(rowsOf(administration({ hasPrivateHubs: false, ...allOn })).length, rowsOf(ADMINISTRATION).length - 1, 'nothing else goes');
 });
 

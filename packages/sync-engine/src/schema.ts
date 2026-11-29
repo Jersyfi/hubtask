@@ -562,6 +562,9 @@ export type LadderLevel = components['schemas']['LadderLevel'];
  */
 export type Level = components['schemas']['Level'];
 export type LevelList = components['schemas']['LevelList'];
+export type LevelCreate = components['schemas']['LevelCreate'];
+export type LevelChange = components['schemas']['LevelChange'];
+export type LevelChangePreview = components['schemas']['LevelChangePreview'];
 /**
  * A level as its change record carries it (contract §16): the rank's key in place of the rank, so a
  * device orders the levels it holds as the server does.

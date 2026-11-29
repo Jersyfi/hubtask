@@ -203,6 +203,8 @@ export interface Reach {
   readonly hasSeveralPeople: boolean;
   /** The modules switched on; a module's page is offered only where it is on. */
   readonly modulesOn?: readonly string[];
+  /** The options in use at the workspace; a page an option brings is offered only where it is. */
+  readonly optionsOn?: readonly string[];
 }
 
 function sectionOffers(groups: readonly SectionGroup[], area: Area, section: string, t: Translate): Offer[] {

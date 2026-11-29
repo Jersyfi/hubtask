@@ -15,6 +15,7 @@ const ROUTE_MODULES: Readonly<Record<string, string>> = {
   'desk-settings-section': 'SERVICE_DESK',
   'entry-types': 'WORKFLOWS',
   workflows: 'WORKFLOWS',
+  levels: 'WORKFLOWS',
   'time-settings': 'TIME',
   'assets-classes': 'ASSETS',
   'assets-class': 'ASSETS',

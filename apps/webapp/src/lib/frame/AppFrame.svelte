@@ -40,6 +40,7 @@
   import { jumbleWritable, liveCollections, mayCaptureHere, openLevels, openRoles } from '../capture/places.svelte.ts';
   import { listenForShortcuts } from './keys.ts';
   import { stars } from '../data/stars.svelte.ts';
+  import { levelRows } from '../data/levelrows.svelte.ts';
   import HelpDialog from './HelpDialog.svelte';
   import UnsentChangesDialog from './UnsentChangesDialog.svelte';
   import AskDialog from '../ask/AskDialog.svelte';
@@ -195,6 +196,10 @@
   // The private hubs, read while the administration is open: whether its row is drawn is this
   // answer (`navigation.ts`, `administration`).
   const isInAdministration = $derived(route.area === 'administration' && isAdministrationReachable);
+  // Workflows' options decide administration rows an option brings (*Levels*, UC-WRK-47 check 2).
+  $effect(() => {
+    if (isInAdministration) return untrack(() => levelRows.watchOptions());
+  });
   $effect(() => {
     if (!session.isSignedIn || !isInAdministration) return;
     return untrack(() => privateHubs.open());
@@ -392,6 +397,7 @@
             isAdministrationReachable,
             isSingleWorkspace: manifest.isSingleTenant,
             modulesOn: manifest.value?.modules_on,
+            optionsOn: levelRows.optionsOn,
           }),
         }
       : route.area === 'instance'
