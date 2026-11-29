@@ -32,6 +32,7 @@
   import FileHint from './chrome/FileHint.svelte';
   import FirstUse from './chrome/FirstUse.svelte';
   import FollowNote from './chrome/FollowNote.svelte';
+  import FullnessNote from './chrome/FullnessNote.svelte';
   import FramePager from './chrome/FramePager.svelte';
   import AddressDialog from './chrome/dialogs/AddressDialog.svelte';
   import ConnectDialog from './chrome/dialogs/ConnectDialog.svelte';
@@ -197,6 +198,8 @@
     <PeopleIsland {store} {presence} {sessionState} />
 
     <FollowNote {presence} />
+
+    <FullnessNote {store} />
 
     <FramePager {store} />
 

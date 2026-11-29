@@ -1,0 +1,168 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright (c) 2026 Jérôme Bastian Winkel
+
+// Choosing on the board (specification-client.md §5.2, §11.2, §11.3, §15.2): UC-CNV-01 check 21
+// (a drag on the empty board draws the selection box; the board moves with the wheel, the held
+// space bar and the middle button), UC-CNV-01 check 24 (from four fifths of a limit the board
+// says how full it is), UC-CNV-04 check 9 (the object's menu). Mouse and keyboard; Chromium.
+
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { fileURLToPath } from 'node:url';
+import { join, dirname } from 'node:path';
+
+import { sharedChromium } from './browser.mjs';
+import { serve } from './serve.mjs';
+import { ACCOUNT, HUB, MANIFEST, OTHER, signedIn, stub } from './fixture.mjs';
+
+const DIST = join(dirname(fileURLToPath(import.meta.url)), '..', 'dist');
+const served = await serve(DIST);
+test.after(() => served.close());
+
+const BOARD_ID = '01a0e2e0-0000-7000-8000-00000000b0c1';
+// Three notes in a row, a fourth below, and a frame round the first two.
+const ELEMENTS = [
+  { id: 'f1', kind: 'FRAME', x: -40, y: -60, width: 520, height: 260, text: 'Went well' },
+  { id: 'n1', kind: 'STICKY', x: 0, y: 0, width: 160, height: 140, text: 'Pairing', color_token: 'green' },
+  { id: 'n2', kind: 'STICKY', x: 220, y: 0, width: 160, height: 140, text: 'Dark mode', color_token: 'green' },
+  { id: 'n3', kind: 'STICKY', x: 640, y: 0, width: 160, height: 140, text: 'Review demo', color_token: 'lime' },
+  { id: 'n4', kind: 'STICKY', x: 0, y: 320, width: 160, height: 140, text: 'Flaky tests', color_token: 'red' },
+];
+const boardOf = (elements) => ({
+  id: BOARD_ID, hub_id: HUB.id, title: 'Choose', element_count: elements.length, elements, writable: true, trashed_at: null,
+  scene_bytes: JSON.stringify(elements).length, file_count: 0, created_by: ACCOUNT.id, created_at: '2026-11-29T09:00:00Z',
+  updated_by: OTHER.id, updated_at: '2026-11-29T09:00:00Z', version: 1, scene_version: 2,
+});
+
+async function open(browser, { elements = ELEMENTS, limits = {} } = {}) {
+  const { page, context, failures } = await signedIn(browser, 1440, 900);
+  const saved = [];
+  // An empty drawing, then an empty state vector, which a writer answers and so turns live: the board seeds its saved objects.
+  await context.routeWebSocket(/\/realtime\/documents\/whiteboard\//, (ws) => { ws.onMessage(() => {}); ws.send(Buffer.from([0, 1, 2, 0, 0])); ws.send(Buffer.from([0, 0, 1, 0])); });
+  await context.unroute('**/api/v1/**');
+  await context.route('**/api/v1/**', (route) => {
+    const at = new URL(route.request().url()).pathname;
+    if (at.endsWith(`/whiteboards/${BOARD_ID}`) && route.request().method() === 'PATCH') {
+      const body = route.request().postDataJSON();
+      saved.push(body);
+      return route.fulfill({ json: boardOf(body.elements ?? elements) });
+    }
+    if (at.endsWith(`/whiteboards/${BOARD_ID}`)) return route.fulfill({ json: boardOf(elements) });
+    if (at.endsWith(`/whiteboards/${BOARD_ID}/comments`)) return route.fulfill({ json: { data: [] } });
+    if (at.endsWith('/meta/capabilities')) return route.fulfill({ json: { ...MANIFEST, limits: { ...MANIFEST.limits, ...limits }, modules_on: [...(MANIFEST.modules_on ?? []), 'WHITEBOARD'] } });
+    if (/\/containers\/[^/]+\/modules$/.test(at)) return route.fulfill({ json: { modules_on: [...(MANIFEST.modules_on ?? []), 'WHITEBOARD'] } });
+    return stub(route);
+  });
+  await page.goto(`${served.origin}/whiteboards/${BOARD_ID}`);
+  const canvas = page.getByRole('application');
+  await canvas.locator('g.object').first().waitFor({ timeout: 20_000 });
+  await page.waitForFunction(() => document.querySelector('[data-board-status]')?.textContent.includes('Saved'), null, { timeout: 10_000 });
+  return { page, context, failures, saved, canvas };
+}
+
+/** The window point of a board point. */
+async function screenOf(page, x, y) {
+  return page.getByRole('application').evaluate((svg, [bx, by]) => {
+    const [vx, vy, vw] = svg.getAttribute('viewBox').split(/\s+/u).map(Number);
+    const rect = svg.getBoundingClientRect();
+    const zoom = rect.width / vw;
+    return { x: rect.x + (bx - vx) * zoom, y: rect.y + (by - vy) * zoom };
+  }, [x, y]);
+}
+
+async function drag(page, from, to, modifier) {
+  const a = await screenOf(page, from.x, from.y);
+  const b = await screenOf(page, to.x, to.y);
+  if (modifier) await page.keyboard.down(modifier);
+  await page.mouse.move(a.x, a.y);
+  await page.mouse.down();
+  await page.mouse.move((a.x + b.x) / 2, (a.y + b.y) / 2, { steps: 4 });
+  await page.mouse.move(b.x, b.y, { steps: 4 });
+  return async () => {
+    await page.mouse.up();
+    if (modifier) await page.keyboard.up(modifier);
+  };
+}
+
+const chosen = (canvas) => canvas.locator('g.chosen').evaluateAll((all) => all.map((g) => g.textContent.trim()).sort());
+
+test('chromium: a drag on the empty board draws the selection box and chooses what lies wholly in it; Ctrl what it touches; Shift adds (W-11)', async (t) => {
+  const browser = await sharedChromium(t);
+  const { page, context, failures, canvas } = await open(browser);
+  t.after(() => context.close());
+  const view = await canvas.getAttribute('viewBox');
+
+  // From the empty board inside the frame round the first two notes: the box is drawn while the pointer moves.
+  let release = await drag(page, { x: -20, y: -20 }, { x: 400, y: 160 });
+  assert.equal(await canvas.locator('[data-board-marquee]').count(), 1, 'no selection box is drawn while dragging');
+  await release();
+  assert.equal(await canvas.locator('[data-board-marquee]').count(), 0, 'the box stays after the release');
+  assert.deepEqual(await chosen(canvas), ['Dark mode', 'Pairing'], 'the box did not choose the two notes wholly inside it');
+  assert.equal(await canvas.getAttribute('viewBox'), view, 'the drag moved the board');
+
+  // Only touched, a note is not chosen; with Ctrl or ⌘ it is.
+  release = await drag(page, { x: 600, y: 300 }, { x: 680, y: 60 });
+  await release();
+  assert.deepEqual(await chosen(canvas), [], 'a note the box only touched was chosen');
+  release = await drag(page, { x: 600, y: 300 }, { x: 680, y: 60 }, 'ControlOrMeta');
+  await release();
+  assert.deepEqual(await chosen(canvas), ['Review demo'], 'with Ctrl or ⌘ the box did not choose what it touches');
+
+  // Shift adds to the choice.
+  release = await drag(page, { x: -20, y: 300 }, { x: 200, y: 480 }, 'Shift');
+  await release();
+  assert.deepEqual(await chosen(canvas), ['Flaky tests', 'Review demo'], 'Shift did not add what the box holds');
+  assert.equal(await page.getByRole('toolbar', { name: 'Several chosen · 2' }).count(), 1, 'the bar does not say how many are chosen');
+  assert.deepEqual(failures, []);
+});
+
+test('chromium: the board moves with the wheel, the held space bar and the middle button, never with a plain drag (W-11)', async (t) => {
+  const browser = await sharedChromium(t);
+  const { page, context, failures, canvas } = await open(browser);
+  t.after(() => context.close());
+  const x = async () => Number((await canvas.getAttribute('viewBox')).split(/\s+/u)[0]);
+  // Below the notes, on the empty board.
+  const area = await canvas.boundingBox();
+  const start = { x: area.x + area.width / 2, y: area.y + area.height - 160 };
+  const before = await x();
+  await page.mouse.move(start.x, start.y);
+  await page.mouse.wheel(120, 0);
+  const wheeled = await x();
+  assert.ok(wheeled > before, 'the wheel did not move the board');
+
+  await page.mouse.down({ button: 'middle' });
+  await page.mouse.move(start.x - 100, start.y, { steps: 4 });
+  await page.mouse.up({ button: 'middle' });
+  const middled = await x();
+  assert.ok(middled > wheeled + 50, 'the middle button did not move the board');
+
+  await canvas.focus();
+  await page.keyboard.down(' ');
+  await page.mouse.down();
+  await page.mouse.move(start.x - 200, start.y, { steps: 4 });
+  await page.mouse.up();
+  await page.keyboard.up(' ');
+  const spaced = await x();
+  assert.ok(spaced > middled + 50, 'the held space bar did not move the board');
+  assert.deepEqual(failures, []);
+});
+
+test('chromium: from four fifths of a limit the board says how full it is, in words, and stops once below (W-14)', async (t) => {
+  const browser = await sharedChromium(t);
+  const { page, context, failures, saved, canvas } = await open(browser, { limits: { max_board_elements: 6 } });
+  t.after(() => context.close());
+  const note = page.locator('[data-board-fullness]');
+  await note.waitFor({ timeout: 5_000 });
+  assert.match(await note.textContent(), /This whiteboard is 83 % full\.\s*5 of 6 objects\./u);
+  // Two notes off: 3 of 6 is below four fifths, and the board says nothing.
+  await canvas.focus();
+  await page.keyboard.press('Tab');
+  await page.keyboard.press('Tab');
+  await page.keyboard.press('Delete');
+  await page.keyboard.press('Tab');
+  await page.keyboard.press('Delete');
+  await note.waitFor({ state: 'detached', timeout: 5_000 });
+  await page.waitForResponse((response) => response.request().method() === 'PATCH' && response.url().endsWith(BOARD_ID), { timeout: 10_000 });
+  assert.equal(saved.at(-1).elements.length, 3, 'the save does not carry the board without the two notes');
+  assert.deepEqual(failures, []);
+});
