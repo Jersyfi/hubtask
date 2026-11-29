@@ -28,8 +28,8 @@
     ReferenceTarget, WhiteboardBacklinkList, WhiteboardComment, WhiteboardCommentList, WhiteboardRead, WhiteboardVersion, WorkItem,
   } from '@hubtask/sync-engine';
   import {
-    DEFAULT_SIZE, PEN_WIDTH, ROUTES, SHAPES, align, bounds, box, connectorPath, copy,
-    connectorPoints, elementId, fit, fromMinimap, isKnownKind, labelPoint, lines, linkHost, minimap, outlinePath, paste, pdfOfJpeg, shapeWords, readCopied, snap, strokePath,
+    DEFAULT_SIZE, ROUTES, SHAPES, align, bounds, box, copy,
+    connectorPoints, elementId, fit, fromMinimap, isKnownKind, minimap, paste, pdfOfJpeg, readCopied, snap,
     strokesOf, template, toBoard, toSvg, touches, withinFrame, zoomAt,
     type Element, type ElementKind, type Guide, type Pen, type Point, type Shape, type TemplateName, type Viewport,
   } from '@hubtask/whiteboard';
@@ -50,9 +50,10 @@ import { GRID } from './store/commands.ts';
   import BoardComments from './BoardComments.svelte';
   import BoardList from './BoardList.svelte';
   import BoardTemplates, { templateOf, type BoardStart } from './BoardTemplates.svelte';
+  import BoardSvg from './stage/BoardSvg.svelte';
+  import type { RenderContext } from './stage/render/context.ts';
   import { actor } from '../data/account.svelte.ts';
   import { accounts } from '../data/accounts.svelte.ts';
-  import { initialsOf } from '../data/grants.ts';
   import { manifest } from '../data/capabilities.svelte.ts';
   import { engine } from '../data/engine.ts';
   import { entryTypes, entryTypesOffered, offeredTypes, typesShown } from '../data/entrytypes.svelte.ts';
@@ -60,7 +61,7 @@ import { GRID } from './store/commands.ts';
   import { media } from '../data/media.svelte.ts';
   import { firstPageOf, type FirstPage } from '../files/firstPage.ts';
   import { viewer } from '../files/viewer.svelte.ts';
-  import { markOf, viewOf as fileViewOf } from '../files/viewing.ts';
+  import { viewOf as fileViewOf } from '../files/viewing.ts';
   import { formatFileSize } from '../i18n/bytes.ts';
   import { resolveRequest } from '../data/links.svelte.ts';
   import {
@@ -1321,6 +1322,34 @@ import { GRID } from './store/commands.ts';
 
   const editingElement = $derived(editing ? byId.get(editing) : undefined);
   const drafting = $derived(gesture?.kind === 'draw' ? gesture.points : undefined);
+  const connecting = $derived.by(() => {
+    const from = gesture?.kind === 'connect' ? byId.get(gesture.from) : undefined;
+    return from && gesture?.kind === 'connect' ? { from, endX: gesture.endX, endY: gesture.endY } : undefined;
+  });
+
+  // What the renderers read besides their object: one object whose members read the board as it stands.
+  const chosenSet = $derived(new Set(store.selected));
+  const ctx: RenderContext = {
+    get byId() { return byId; },
+    get chosen() { return chosenSet; },
+    get editing() { return editing; },
+    isWritable: writable,
+    fillOf: (e) => fillOf(e),
+    inkOf: (e) => inkOf(e),
+    makerName: (e) => makerName(e),
+    makerOf: (id) => makers.get(id),
+    wordsOf: (e) => wordsOf(e),
+    card: (e) => cardOf(e),
+    personName: (account) => accounts.nameOf(account) ?? '',
+    cover: (id) => media.coverUrl(id, Date.now()),
+    record: (id) => media.recordOf(id),
+    fileName: (id) => media.fileNameOf(id),
+    firstPage: (id) => firstPages[id],
+    fileLine: (id) => fileLineOf(id),
+    openEntry: (id) => onnavigate(`/items/${id}`),
+    tick: (e) => void tick(e),
+    openFile: (id) => openFile(id),
+  };
 </script>
 
 <svelte:window onkeyup={keyUp} onblur={() => (spaceHeld = false)} oncopy={(event) => copied(event, false)} oncut={(event) => copied(event, true)} onpaste={pasted} />
@@ -1358,222 +1387,26 @@ import { GRID } from './store/commands.ts';
         else if (target) edit(target.id);
       }}
     >
-      <defs>
-        <marker id="wb-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
-          <path d="M 0 0 L 10 5 L 0 10 z" class="head" />
-        </marker>
-        <pattern id="wb-grid" width={GRID} height={GRID} patternUnits="userSpaceOnUse">
-          <circle cx="1" cy="1" r="1" class="dot" />
-        </pattern>
-      </defs>
-      <!-- The dots are the surface's texture; the grid switched on is what objects snap to. -->
-      <rect class="grid" class:on={isGridOn} x={view.x} y={view.y} width={view.width / view.zoom} height={view.height / view.zoom} fill="url(#wb-grid)" />
-      {#each shown as e (e.id)}
-        {#if e.kind === 'FRAME'}
-          <g class="frame" class:chosen={store.selected.includes(e.id)}>
-            <path d={outlinePath(e)} />
-            <text x={e.x} y={e.y - 8} class="frame-name">{e.text}</text>
-          </g>
-        {:else if e.kind === 'CONNECTOR'}
-          <g class="connector" class:chosen={store.selected.includes(e.id)}>
-            <path d={connectorPath(e, byId)} marker-end={e.end === 'NONE' ? undefined : 'url(#wb-arrow)'} marker-start={e.start === 'ARROW' ? 'url(#wb-arrow)' : undefined} />
-            {#if e.text}
-              {@const at = labelPoint(e, byId)}
-              <text x={at.x} y={at.y - 6} text-anchor="middle" class="label">{e.text}</text>
-            {/if}
-          </g>
-        {:else if e.kind === 'STROKE'}
-          <path
-            class="stroke"
-            class:highlighter={e.pen === 'HIGHLIGHTER'}
-            class:chosen={store.selected.includes(e.id)}
-            d={strokePath(e)}
-            style:stroke={inkOf(e)}
-            style:stroke-width={String(PEN_WIDTH[e.pen ?? 'PEN'])}
-          />
-        {:else if e.kind === 'LINK'}
-          <g class="card" class:chosen={store.selected.includes(e.id)}>
-            <path d={outlinePath(e)} />
-            <text x={e.x + 12} y={e.y + 24} class="words">{linkHost(e.url ?? '')}</text>
-            <text x={e.x + 12} y={e.y + 46} class="key">{lines(e.url ?? '', e.width - 48, 11)[0] ?? ''}</text>
-            <a href={e.url} target="_blank" rel="noopener noreferrer" aria-label={t('app.whiteboards.link_open', { host: linkHost(e.url ?? '') })}>
-              <text x={e.x + e.width - 12} y={e.y + 24} text-anchor="end" class="open">↗</text>
-            </a>
-          </g>
-        {:else if e.kind === 'IMAGE'}
-          {@const href = media.coverUrl(e.media_id, Date.now())}
-          <g class="card" class:chosen={store.selected.includes(e.id)}>
-            {#if href}
-              <image {href} x={e.x} y={e.y} width={e.width} height={e.height} preserveAspectRatio="xMidYMid meet">
-                <title>{wordsOf(e)}</title>
-              </image>
-            {:else}
-              <path d={outlinePath(e)} class="pending" />
-              <text x={e.x + 12} y={e.y + 24} class="key">{media.fileNameOf(e.media_id) ?? t('app.whiteboards.card_unavailable')}</text>
-            {/if}
-            {#if e.text}<text x={e.x} y={e.y + e.height + 18} class="words">{e.text}</text>{/if}
-          </g>
-        {:else if e.kind === 'FILE'}
-          {@const record = media.recordOf(e.media_id)}
-          {@const page = record ? firstPages[record.id] : undefined}
-          {@const foot = Math.min(e.height * 0.4, 64)}
-          {@const mark = record ? markOf(record) : ''}
-          <!-- The scene's file card: the first page above, the mark, the name and pages · size below (F-4). -->
-          <g class="card file" class:chosen={store.selected.includes(e.id)} data-board-file={record ? fileViewOf(record) : 'card'}>
-            <path d={outlinePath(e)} />
-            <rect x={e.x + 1} y={e.y + 1} width={Math.max(e.width - 2, 0)} height={Math.max(e.height - foot - 1, 0)} class="file-top" />
-            {#if page}
-              <image href={page.url} x={e.x + e.width * 0.3} y={e.y + 12} width={e.width * 0.4} height={Math.max(e.height - foot - 18, 0)} preserveAspectRatio="xMidYMin meet" />
-            {/if}
-            {#if mark}
-              <rect x={e.x + 10} y={e.y + 10} width={mark.length * 8 + 12} height={18} rx={3} class="file-mark" />
-              <text x={e.x + 16} y={e.y + 23} class="file-mark-text">{mark}</text>
-            {/if}
-            <text x={e.x + 12} y={e.y + e.height - foot + 24} class="words">{lines(media.fileNameOf(e.media_id) ?? t('app.whiteboards.card_unavailable'), e.width - 48, 14)[0] ?? ''}</text>
-            <text x={e.x + 12} y={e.y + e.height - foot + 46} class="key">{e.text ? (lines(e.text, e.width - 48, 11)[0] ?? '') : fileLineOf(e.media_id)}</text>
-            <g
-              role="button"
-              tabindex="-1"
-              class="open"
-              aria-label={t('app.whiteboards.file_open', { name: media.fileNameOf(e.media_id) ?? '' })}
-              onclick={() => openFile(e.media_id)}
-              onkeydown={(event) => { if (event.key === 'Enter') openFile(e.media_id); }}
-            ><text x={e.x + e.width - 12} y={e.y + e.height - foot + 24} text-anchor="end" class="open">↗</text></g>
-          </g>
-        {:else if e.kind === 'CARD'}
-          {@const target = cardOf(e)}
-          <g class="card" class:chosen={store.selected.includes(e.id)} class:done={target?.completed}>
-            <path d={outlinePath(e)} />
-            {#if target?.available}
-              {@const state = target.status_name ?? t(`app.whiteboards.card_state_${(target.status_category ?? (target.completed ? 'DONE' : 'TODO')).toLowerCase()}`)}
-              {@const person = target.assignee_id ? (accounts.nameOf(target.assignee_id) ?? '') : ''}
-              <!-- A note made a task is that task, live: key, person, status and tick (W-6). The key opens it. -->
-              <rect class="card-top" x={e.x} y={e.y} width={e.width} height="3" />
-              <a
-                href={`/items/${target.id}`}
-                onclick={(event) => { event.preventDefault(); onnavigate(`/items/${target.id}`); }}
-                aria-label={t('app.whiteboards.card_open', { title: target.title ?? '' })}
-              ><text x={e.x + 12} y={e.y + 24} class="key open-key">{target.key ?? '↗'}</text></a>
-              {#each lines(target.title ?? '', e.width - 36, 14).slice(0, Math.max(1, Math.floor((e.height - 76) / 18))) as row, i (i)}
-                <text x={e.x + 12} y={e.y + 48 + i * 18} class="words">{row}</text>
-              {/each}
-              {#if target.assignee_id}
-                <g class="person" data-card-person={target.assignee_id}>
-                  <title>{person}</title>
-                  <circle cx={e.x + e.width - 22} cy={e.y + 19} r="10" />
-                  <text x={e.x + e.width - 22} y={e.y + 22.5} text-anchor="middle">{initialsOf(person)}</text>
-                </g>
-              {/if}
-              <g class={`state ${(target.status_category ?? (target.completed ? 'DONE' : 'TODO')).toLowerCase()}`}>
-                <rect x={e.x + 42} y={e.y + e.height - 33} width={Math.min(e.width - 54, 16 + state.length * 7.5)} height="20" rx="4" />
-                <text x={e.x + 50} y={e.y + e.height - 19}>{state}</text>
-              </g>
-              {#if writable}
-                <g
-                  role="checkbox"
-                  aria-checked={target.completed ?? false}
-                  aria-label={t('app.whiteboards.card_tick', { title: target.title ?? '' })}
-                  tabindex="-1"
-                  class="tick"
-                  class:done={target.completed}
-                  onpointerdown={(event) => { event.stopPropagation(); void tick(e); }}
-                  onkeydown={(event) => { if (event.key === ' ') void tick(e); }}
-                >
-                  <rect x={e.x + 12} y={e.y + e.height - 34} width="22" height="22" rx="4" />
-                  {#if target.completed}<text x={e.x + 23} y={e.y + e.height - 17} text-anchor="middle">✓</text>{/if}
-                </g>
-              {/if}
-            {:else}
-              <text x={e.x + 12} y={e.y + 30} class="words quiet">{t('app.whiteboards.card_unavailable')}</text>
-            {/if}
-          </g>
-        {:else if !isKnownKind(e.kind)}
-          <!-- An object from a newer Hubtask: its place, never its members (specification-client.md §3.4). -->
-          <g class="object unknown" class:chosen={store.selected.includes(e.id)} class:locked={e.locked} data-unknown-kind={e.kind}>
-            <rect class="place" x={e.x} y={e.y} width={Math.max(0, e.width)} height={Math.max(0, e.height)} />
-            <text x={e.x + 12} y={e.y + 24} class="words quiet">{t('app.whiteboards.kind_unknown')}</text>
-          </g>
-        {:else}
-          <g class={`object ${e.kind.toLowerCase()}`} class:chosen={store.selected.includes(e.id)} class:locked={e.locked}>
-            {#if e.kind !== 'TEXT'}<path d={outlinePath(e)} style:fill={e.kind === 'STICKY' || e.color_token ? fillOf(e) : undefined} />{/if}
-            {#if editing !== e.id && e.kind === 'SHAPE'}
-              {@const placed = shapeWords(e, e.text ?? '', 14)}
-              {#each placed.rows as row, i (i)}
-                <text x={placed.x} y={row.y} text-anchor="middle" class="words">{row.text}</text>
-              {/each}
-            {:else if editing !== e.id}
-              {@const by = e.kind === 'STICKY' ? makerName(e) : ''}
-              {#each lines(e.text ?? '', e.width - 24, 14).slice(0, Math.max(1, Math.floor((e.height - (by ? 34 : 12)) / 18))) as row, i (i)}
-                <text x={e.x + 12} y={e.y + 24 + i * 18} class="words">{row}</text>
-              {/each}
-              {#if by}<text x={e.x + 12} y={e.y + e.height - 12} class="maker" data-note-maker={makers.get(e.id)}>{by}</text>{/if}
-            {/if}
-          </g>
-        {/if}
-        {#if results.counts.get(e.id)}
-          <g class="votes" aria-label={t('app.whiteboards.votes_on', { count: String(results.counts.get(e.id)) })}>
-            <circle cx={voteX(e)} cy={e.y} r={14 / view.zoom} />
-            <text x={voteX(e)} y={e.y + 5 / view.zoom} text-anchor="middle" font-size={13 / view.zoom}>{results.counts.get(e.id)}</text>
-          </g>
-        {/if}
-      {/each}
-      {#each guides as guide, i (i)}
-        {#if guide.axis === 'x'}
-          <line class="guide" x1={guide.at} x2={guide.at} y1={guide.from} y2={guide.to} />
-        {:else}
-          <line class="guide" y1={guide.at} y2={guide.at} x1={guide.from} x2={guide.to} />
-        {/if}
-      {/each}
-      {#if drafting && drafting.length > 0}
-        <polyline class="stroke" class:highlighter={pen === 'HIGHLIGHTER'} points={drafting.map((p) => `${p.x},${p.y}`).join(' ')} style:stroke-width={String(PEN_WIDTH[pen])} />
-      {/if}
-      {#if gesture?.kind === 'connect'}
-        {@const from = byId.get(gesture.from)}
-        {#if from}<path class="drafting" d={`M ${from.x + from.width / 2} ${from.y + from.height / 2} L ${gesture.endX} ${gesture.endY}`} />{/if}
-      {/if}
-      {#if writable && chosen && chosen.kind !== 'CONNECTOR' && chosen.kind !== 'STROKE' && !chosen.locked}
-        {@const r = 5 / view.zoom}
-        <!-- Drag an edge's dot to draw an arrow, the corner to size it; "+" adds the neighbour (W-4). -->
-        <!-- The plus before the handles: its wider press on a phone lies under the edge's dot and the corner. -->
-        {#if chosen.kind === 'STICKY' || chosen.kind === 'SHAPE'}
-          <g class="plus" role="button" tabindex="-1" aria-label={t('app.whiteboards.add_neighbour')} transform={`translate(${chosen.x + chosen.width + 14 / view.zoom} ${chosen.y + chosen.height / 2}) scale(${1 / view.zoom})`}
-            onpointerdown={(event) => { event.stopPropagation(); addNeighbour(chosen); }} data-board-plus>
-            <circle class="plus-hit" r="10" /><circle r="10" /><path d="M -5 0 H 5 M 0 -5 V 5" />
-          </g>
-        {/if}
-        {#if chosen.kind !== 'FRAME'}
-          {#each [[chosen.x + chosen.width / 2, chosen.y], [chosen.x + chosen.width, chosen.y + chosen.height / 2], [chosen.x + chosen.width / 2, chosen.y + chosen.height], [chosen.x, chosen.y + chosen.height / 2]] as [cx, cy], i (i)}
-            <circle class="dot-handle" {cx} {cy} {r} onpointerdown={(event) => handleStart(event, chosen)} role="presentation" data-board-handle />
-          {/each}
-        {/if}
-        <rect class="handle" x={chosen.x + chosen.width - r} y={chosen.y + chosen.height - r} width={2 * r} height={2 * r} onpointerdown={(event) => resizeStart(event, chosen)} role="presentation" />
-      {/if}
-      {#each pins as pin (pin.thread.id)}
-        <g
-          class="pin"
-          class:open={openThread === pin.thread.id}
-          class:resolved={pin.thread.resolved}
-          role="button"
-          tabindex="-1"
-          aria-label={t('app.whiteboards.comment_pin', { count: String(pin.count) })}
-          transform={`translate(${pin.at.x} ${pin.at.y}) scale(${1 / view.zoom})`}
-          onpointerdown={(event) => { event.stopPropagation(); openThread = pin.thread.id; sheet = 'comments'; }}
-          onkeydown={(event) => { if (event.key === 'Enter') { openThread = pin.thread.id; sheet = 'comments'; } }}
-        >
-          <!-- Unseen: the pin's press is layout.target square around its drawn mark (§7). -->
-          <rect class="pin-hit" x="-5" y="-39" width="44" height="44" />
-          <path d="M 0 0 L 0 -22 Q 0 -30 8 -30 L 26 -30 Q 34 -30 34 -22 L 34 -12 Q 34 -4 26 -4 L 8 -4 Z" />
-          <text x="17" y="-12" text-anchor="middle">{pin.count}</text>
-        </g>
-      {/each}
-      {#each presence.peers as peer (peer.id)}
-        {#if peer.cursor}
-          <g class="peer" transform={`translate(${peer.cursor.x} ${peer.cursor.y}) scale(${1 / view.zoom})`} style:color={tokens.label[peerColour(peer.id)].fg}>
-            <path d="M 0 0 L 0 16 L 4 12 L 8 20 L 11 19 L 7 11 L 12 11 Z" />
-            <text x="14" y="26">{peer.name}</text>
-          </g>
-        {/if}
-      {/each}
+      <BoardSvg
+        {view}
+        {isGridOn}
+        {shown}
+        {ctx}
+        votes={results.counts}
+        {voteX}
+        {guides}
+        {drafting}
+        {pen}
+        connecting={connecting}
+        handled={writable && chosen && chosen.kind !== 'CONNECTOR' && chosen.kind !== 'STROKE' && !chosen.locked ? chosen : undefined}
+        onconnect={handleStart}
+        onresize={resizeStart}
+        onneighbour={addNeighbour}
+        {pins}
+        {openThread}
+        onpin={(id) => { openThread = id; sheet = 'comments'; }}
+        peers={presence.peers}
+      />
     </svg>
     {#if showsBar && writable && selectionOnScreen}
       <!-- The bar above the selection, in a fixed order (W-4): colour, size, arrow, comment, lock, task from it, ⋯. -->
@@ -2398,69 +2231,6 @@ import { GRID } from './store/commands.ts';
   .canvas.drawing { cursor: crosshair; }
   .canvas.panning { cursor: grab; }
   .canvas:focus-visible { outline: var(--bw-ring) solid var(--focus-ring); outline-offset: calc(-1 * var(--bw-ring)); }
-  .dot { fill: var(--border-default); }
-  .grid { pointer-events: none; opacity: 0.6; }
-  .grid.on { opacity: 1; }
-  /* A frame is a lighter field the dots still show through, its edge one hairline. */
-  .frame path { fill: var(--bg-canvas); fill-opacity: 0.6; stroke: var(--border-strong); }
-  .frame-name { fill: var(--text-secondary); font-size: var(--fs-100); font-weight: var(--fw-semibold); }
-  .connector path { fill: none; stroke: var(--text-secondary); stroke-width: 2; }
-  .connector .label { fill: var(--text-secondary); font-size: var(--fs-075); }
-  .head { fill: var(--text-secondary); }
-  .stroke { fill: none; stroke: var(--text-primary); stroke-linecap: round; stroke-linejoin: round; }
-  .stroke.highlighter { stroke-opacity: 0.4; }
-  .stroke.chosen { stroke: var(--accent-primary); }
-  .object path { stroke: none; }
-  .object.shape path { fill: var(--bg-raised); stroke: var(--text-primary); stroke-width: 1.5; }
-  .words { fill: var(--text-primary); font-size: var(--fs-100); }
-  .maker { fill: var(--text-secondary); font-size: var(--fs-065); }
-  .card path { fill: var(--bg-raised); stroke: var(--border-default); }
-  .card path.pending { stroke-dasharray: 4 4; }
-  .unknown .place { fill: none; stroke: var(--border-default); stroke-dasharray: 4 4; }
-  .card .file-top { fill: var(--bg-surface-sunken); }
-  .card .file-mark { fill: var(--bg-emphasis); }
-  .card .file-mark-text { fill: var(--text-inverse); font-size: var(--fs-065); font-weight: var(--fw-bold); }
-  .card.done .words { text-decoration: line-through; fill: var(--text-subtle); }
-  .card .key { fill: var(--text-subtle); font-size: var(--fs-075); }
-  .card .open { fill: var(--text-brand); font-size: var(--fs-100); }
-  .card .open-key { cursor: pointer; }
-  .card .person circle { fill: var(--accent-primary-subtle); stroke: var(--bg-raised); }
-  .card .person text { fill: var(--text-brand); font-size: var(--fs-065); font-weight: var(--fw-semibold); }
-  .tick rect { fill: var(--bg-surface); stroke: var(--border-strong); }
-  .tick.done rect { stroke: var(--text-primary); }
-  .tick text { fill: var(--text-primary); font-size: var(--fs-100); }
-  .chosen path { stroke: var(--accent-primary); stroke-width: 3; }
-  .drafting { fill: none; stroke: var(--accent-primary); stroke-dasharray: 4 4; stroke-width: 2; }
-  .guide { stroke: var(--accent-primary); stroke-width: 1; stroke-dasharray: 4 3; pointer-events: none; }
-  .handle { fill: var(--accent-primary); cursor: nwse-resize; }
-  .dot-handle { fill: var(--bg-raised); stroke: var(--accent-primary); stroke-width: 1.5; cursor: crosshair; }
-  .plus { cursor: pointer; }
-  .plus .plus-hit { fill: transparent; stroke: none; }
-  /* A thumb's target (§7): the plus is pressed in a circle of layout.target, drawn as small as the mockup. */
-  /* design-system-lint-ignore: `primitive.breakpoint.medium` (600px); a media query cannot read a custom property. */
-  @media (pointer: coarse), (width < 600px) {
-    .plus .plus-hit { r: calc(var(--layout-target) / 2); }
-  }
-  .plus circle { fill: var(--accent-primary-subtle); stroke: var(--accent-primary); }
-  .plus path { stroke: var(--accent-primary); stroke-width: 1.5; }
-  .card-top { fill: var(--accent-primary); }
-  .state rect { fill: var(--bg-surface-sunken); stroke: var(--border-default); }
-  .state text { fill: var(--text-primary); font-size: var(--fs-075); font-weight: var(--fw-semibold); }
-  .state.in_progress rect { fill: var(--accent-primary-subtle); stroke: var(--accent-primary); }
-  .state.in_progress text { fill: var(--text-brand); }
-  .state.done rect { fill: var(--bg-surface); }
-  .votes circle { fill: var(--accent-primary); }
-  .votes text { fill: var(--text-inverse); font-weight: var(--fw-semibold); }
-  .pin { cursor: pointer; }
-  .pin .pin-hit { fill: transparent; }
-  .pin path { fill: var(--accent-primary); stroke: var(--bg-surface); stroke-width: 1.5; }
-  .pin text { fill: var(--text-inverse); font-size: var(--fs-075); font-weight: var(--fw-semibold); }
-  .pin.open path { stroke: var(--text-primary); stroke-width: 2.5; }
-  .pin.resolved path { fill: var(--border-strong); }
-  .peer { pointer-events: none; }
-  .peer path { fill: currentColor; stroke: var(--bg-surface); stroke-width: 1; }
-  .peer text { fill: currentColor; font-size: var(--fs-075); font-weight: var(--fw-semibold); }
-  .peer-name { font-weight: var(--fw-semibold); }
   .mini { fill: var(--border-strong); }
   .mini.frame { fill: none; stroke: var(--border-default); }
   .mini-view { fill: none; stroke: var(--accent-primary); stroke-width: 2; }

@@ -1,0 +1,154 @@
+<!-- SPDX-License-Identifier: Apache-2.0
+     Copyright (c) 2026 Jérôme Bastian Winkel -->
+<script lang="ts">
+  // The board's layers inside its SVG (specification-client.md §2.4): the dotted ground, each
+  // object shown by the renderer of its kind with its votes, then what lies over the objects.
+  // An object of a kind this client does not know is drawn as its place.
+  import type { Component } from 'svelte';
+  import type { WhiteboardComment } from '@hubtask/sync-engine';
+  import type { Element, Guide, Pen, Point, Viewport } from '@hubtask/whiteboard';
+
+  import { t } from '../../i18n/i18n.svelte.ts';
+  import type { Peer } from '../peers.ts';
+  import { GRID } from '../store/commands.ts';
+  import Card from './render/Card.svelte';
+  import Connector from './render/Connector.svelte';
+  import type { RenderContext } from './render/context.ts';
+  import File from './render/File.svelte';
+  import Frame from './render/Frame.svelte';
+  import Handles from './render/Handles.svelte';
+  import Link from './render/Link.svelte';
+  import Overlays from './render/Overlays.svelte';
+  import Picture from './render/Picture.svelte';
+  import Shape from './render/Shape.svelte';
+  import Sticky from './render/Sticky.svelte';
+  import Stroke from './render/Stroke.svelte';
+  import Text from './render/Text.svelte';
+  import Unknown from './render/Unknown.svelte';
+
+  interface Props {
+    view: Viewport;
+    isGridOn: boolean;
+    shown: readonly Element[];
+    ctx: RenderContext;
+    votes: ReadonlyMap<string, number>;
+    /** Where an object's vote count stands: aside from a pin at the same corner. */
+    voteX: (e: Element) => number;
+    guides: readonly Guide[];
+    drafting: readonly Point[] | undefined;
+    pen: Pen;
+    connecting: { from: Element; endX: number; endY: number } | undefined;
+    /** The chosen object that carries handles, if any. */
+    handled: Element | undefined;
+    onconnect: (event: PointerEvent, e: Element) => void;
+    onresize: (event: PointerEvent, e: Element) => void;
+    onneighbour: (e: Element) => void;
+    pins: readonly { thread: WhiteboardComment; count: number; at: Point }[];
+    openThread: string | undefined;
+    onpin: (thread: string) => void;
+    peers: readonly Peer[];
+  }
+
+  const {
+    view, isGridOn, shown, ctx, votes, voteX, guides, drafting, pen, connecting, handled, onconnect, onresize, onneighbour, pins, openThread, onpin, peers,
+  }: Props = $props();
+
+  const RENDERERS: Record<string, Component<{ element: Element; ctx: RenderContext }>> = {
+    FRAME: Frame, CONNECTOR: Connector, STROKE: Stroke, LINK: Link, IMAGE: Picture, FILE: File, CARD: Card, STICKY: Sticky, SHAPE: Shape, TEXT: Text,
+  };
+</script>
+
+<g class="layers">
+  <defs>
+    <marker id="wb-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
+      <path d="M 0 0 L 10 5 L 0 10 z" class="head" />
+    </marker>
+    <pattern id="wb-grid" width={GRID} height={GRID} patternUnits="userSpaceOnUse">
+      <circle cx="1" cy="1" r="1" class="dot" />
+    </pattern>
+  </defs>
+  <!-- The dots are the surface's texture; the grid switched on is what objects snap to. -->
+  <rect class="grid" class:on={isGridOn} x={view.x} y={view.y} width={view.width / view.zoom} height={view.height / view.zoom} fill="url(#wb-grid)" />
+  {#each shown as e (e.id)}
+    {@const Renderer = RENDERERS[e.kind] ?? Unknown}
+    <Renderer element={e} {ctx} />
+    {#if votes.get(e.id)}
+      <g class="votes" aria-label={t('app.whiteboards.votes_on', { count: String(votes.get(e.id)) })}>
+        <circle cx={voteX(e)} cy={e.y} r={14 / view.zoom} />
+        <text x={voteX(e)} y={e.y + 5 / view.zoom} text-anchor="middle" font-size={13 / view.zoom}>{votes.get(e.id)}</text>
+      </g>
+    {/if}
+  {/each}
+  <Overlays zoom={view.zoom} {guides} {drafting} {pen} {connecting} {pins} {openThread} {onpin} {peers}>
+    {#if handled}
+      <Handles element={handled} zoom={view.zoom} {onconnect} {onresize} {onneighbour} />
+    {/if}
+  </Overlays>
+</g>
+
+<style>
+  .layers :global {
+    .dot { fill: var(--border-default); }
+    .grid { pointer-events: none; opacity: 0.6; }
+    .grid.on { opacity: 1; }
+    /* A frame is a lighter field the dots still show through, its edge one hairline. */
+    .frame path { fill: var(--bg-canvas); fill-opacity: 0.6; stroke: var(--border-strong); }
+    .frame-name { fill: var(--text-secondary); font-size: var(--fs-100); font-weight: var(--fw-semibold); }
+    .connector path { fill: none; stroke: var(--text-secondary); stroke-width: 2; }
+    .connector .label { fill: var(--text-secondary); font-size: var(--fs-075); }
+    .head { fill: var(--text-secondary); }
+    .stroke { fill: none; stroke: var(--text-primary); stroke-linecap: round; stroke-linejoin: round; }
+    .stroke.highlighter { stroke-opacity: 0.4; }
+    .stroke.chosen { stroke: var(--accent-primary); }
+    .object path { stroke: none; }
+    .object.shape path { fill: var(--bg-raised); stroke: var(--text-primary); stroke-width: 1.5; }
+    .words { fill: var(--text-primary); font-size: var(--fs-100); }
+    .maker { fill: var(--text-secondary); font-size: var(--fs-065); }
+    .card path { fill: var(--bg-raised); stroke: var(--border-default); }
+    .card path.pending { stroke-dasharray: 4 4; }
+    .card .file-top { fill: var(--bg-surface-sunken); }
+    .card .file-mark { fill: var(--bg-emphasis); }
+    .card .file-mark-text { fill: var(--text-inverse); font-size: var(--fs-065); font-weight: var(--fw-bold); }
+    .card.done .words { text-decoration: line-through; fill: var(--text-subtle); }
+    /* A card's quiet line lets a press through to the board, as the board's key marks do. */
+    .card .key { fill: var(--text-subtle); font-family: inherit; font-size: var(--fs-075); line-height: 1; pointer-events: none; }
+    .card .open { fill: var(--text-brand); font-size: var(--fs-100); }
+    .card .open-key { cursor: pointer; }
+    .card .person circle { fill: var(--accent-primary-subtle); stroke: var(--bg-raised); }
+    .card .person text { fill: var(--text-brand); font-size: var(--fs-065); font-weight: var(--fw-semibold); }
+    .tick rect { fill: var(--bg-surface); stroke: var(--border-strong); }
+    .tick.done rect { stroke: var(--text-primary); }
+    .tick text { fill: var(--text-primary); font-size: var(--fs-100); }
+    .chosen path { stroke: var(--accent-primary); stroke-width: 3; }
+    .drafting { fill: none; stroke: var(--accent-primary); stroke-dasharray: 4 4; stroke-width: 2; }
+    .guide { stroke: var(--accent-primary); stroke-width: 1; stroke-dasharray: 4 3; pointer-events: none; }
+    .handle { fill: var(--accent-primary); cursor: nwse-resize; }
+    .dot-handle { fill: var(--bg-raised); stroke: var(--accent-primary); stroke-width: 1.5; cursor: crosshair; }
+    .plus { cursor: pointer; }
+    .plus .plus-hit { fill: transparent; stroke: none; }
+    .plus circle { fill: var(--accent-primary-subtle); stroke: var(--accent-primary); }
+    .plus path { stroke: var(--accent-primary); stroke-width: 1.5; }
+    .card-top { fill: var(--accent-primary); }
+    .state rect { fill: var(--bg-surface-sunken); stroke: var(--border-default); }
+    .state text { fill: var(--text-primary); font-size: var(--fs-075); font-weight: var(--fw-semibold); }
+    .state.in_progress rect { fill: var(--accent-primary-subtle); stroke: var(--accent-primary); }
+    .state.in_progress text { fill: var(--text-brand); }
+    .state.done rect { fill: var(--bg-surface); }
+    .votes circle { fill: var(--accent-primary); }
+    .votes text { fill: var(--text-inverse); font-weight: var(--fw-semibold); }
+    .pin { cursor: pointer; }
+    .pin .pin-hit { fill: transparent; }
+    .pin path { fill: var(--accent-primary); stroke: var(--bg-surface); stroke-width: 1.5; }
+    .pin text { fill: var(--text-inverse); font-size: var(--fs-075); font-weight: var(--fw-semibold); }
+    .pin.open path { stroke: var(--text-primary); stroke-width: 2.5; }
+    .pin.resolved path { fill: var(--border-strong); }
+    .peer { pointer-events: none; }
+    .peer path { fill: currentColor; stroke: var(--bg-surface); stroke-width: 1; }
+    .peer text { fill: currentColor; font-size: var(--fs-075); font-weight: var(--fw-semibold); }
+  }
+  /* A thumb's target (§7): the plus is pressed in a circle of layout.target, drawn as small as the mockup. */
+  /* design-system-lint-ignore: `primitive.breakpoint.medium` (600px); a media query cannot read a custom property. */
+  @media (pointer: coarse), (width < 600px) {
+    .layers :global(.plus .plus-hit) { r: calc(var(--layout-target) / 2); }
+  }
+</style>

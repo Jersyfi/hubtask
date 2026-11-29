@@ -21,6 +21,7 @@
   import { BOARD_COLOURS, boardInWords, boardPath, cardEntries, whiteboards } from '../data/whiteboards.svelte.ts';
   import { messages, t } from '../i18n/i18n.svelte.ts';
   import { renderProblem } from '../problem.ts';
+  import Unknown from './stage/render/Unknown.svelte';
 
   interface Props {
     boardId: string;
@@ -36,6 +37,9 @@
   const read = untrack(() => resource<WhiteboardRead>(boardPath(boardId)));
   const board = $derived(read.state.status === 'ready' ? read.state.data : undefined);
   const refusal = $derived(read.state.status === 'failed' ? renderProblem(read.state.error, messages).message : undefined);
+
+  /** The embed chooses nothing. */
+  const NONE_CHOSEN = { chosen: new Set<string>() };
 
   const doc = new Doc();
   const model = new Board(doc);
@@ -116,11 +120,7 @@
         </defs>
         {#each elements as e (e.id)}
           {#if !isKnownKind(e.kind)}
-            <!-- An object from a newer Hubtask: its place, never its members (specification-client.md §3.4). -->
-            <g data-unknown-kind={e.kind}>
-              <path class="place" d={outlinePath(e)} />
-              <text x={e.x + 12} y={e.y + 24} class="words place-words">{t('app.whiteboards.kind_unknown')}</text>
-            </g>
+            <Unknown element={e} ctx={NONE_CHOSEN} />
           {:else if e.kind === 'FRAME'}
             <path class="frame" d={outlinePath(e)} />
             <text x={e.x} y={e.y - 8} class="frame-name">{e.text}</text>
@@ -172,9 +172,7 @@
   .object { fill: var(--bg-raised); }
   .object.shape { stroke: var(--text-primary); stroke-width: 1.5; }
   .card { fill: var(--bg-raised); stroke: var(--border-default); }
-  .place { fill: none; stroke: var(--border-default); stroke-dasharray: 4 4; }
   .words { fill: var(--text-primary); font-size: var(--fs-100); }
-  .words.place-words { fill: var(--text-secondary); }
   .said { font-size: var(--fs-075); color: var(--text-secondary); }
   .said summary { cursor: pointer; }
   .part { margin: var(--sp-100) 0 0; font-size: var(--fs-075); font-weight: var(--fw-semibold); color: var(--text-primary); }

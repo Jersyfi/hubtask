@@ -1,0 +1,39 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright (c) 2026 Jérôme Bastian Winkel
+
+/**
+ * What a renderer reads besides its object (`specification-client.md` §2.4). A renderer draws
+ * from its object and this; it changes nothing itself, and its few presses (open a card's entry,
+ * tick it, open a file) are handed back through it.
+ */
+
+import type { MediaObject, ReferenceTarget } from '@hubtask/sync-engine';
+import type { Element } from '@hubtask/whiteboard';
+
+import type { FirstPage } from '../../../files/firstPage.ts';
+
+export interface RenderContext {
+  readonly byId: ReadonlyMap<string, Element>;
+  readonly chosen: ReadonlySet<string>;
+  /** The object whose words stand in the editing field: it draws none of its own. */
+  readonly editing: string | undefined;
+  readonly isWritable: boolean;
+  /** A note's or a coloured shape's fill, and a stroke's ink, as custom properties. */
+  fillOf(e: Element): string;
+  inkOf(e: Element): string;
+  /** The first name of a note's maker, and its account. */
+  makerName(e: Element): string;
+  makerOf(id: string): string | undefined;
+  wordsOf(e: Element): string;
+  card(e: Element): ReferenceTarget | undefined;
+  personName(account: string): string;
+  cover(mediaId: string | undefined): string | undefined;
+  record(mediaId: string | undefined): MediaObject | undefined;
+  fileName(mediaId: string | undefined): string | undefined;
+  firstPage(recordId: string): FirstPage | undefined;
+  /** A file card's second line: its pages where known, and its size. */
+  fileLine(mediaId: string | undefined): string;
+  openEntry(id: string): void;
+  tick(e: Element): void;
+  openFile(mediaId: string | undefined): void;
+}

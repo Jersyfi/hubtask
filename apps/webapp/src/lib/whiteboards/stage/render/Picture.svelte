@@ -1,0 +1,25 @@
+<!-- SPDX-License-Identifier: Apache-2.0
+     Copyright (c) 2026 Jérôme Bastian Winkel -->
+<script lang="ts">
+  // A picture as itself, or its place and name while it cannot be shown; its caption below.
+  import { outlinePath, type Element } from '@hubtask/whiteboard';
+
+  import { t } from '../../../i18n/i18n.svelte.ts';
+
+  import type { RenderContext } from './context.ts';
+
+  const { element: e, ctx }: { element: Element; ctx: RenderContext } = $props();
+  const href = $derived(ctx.cover(e.media_id));
+</script>
+
+<g class="card" class:chosen={ctx.chosen.has(e.id)}>
+  {#if href}
+    <image {href} x={e.x} y={e.y} width={e.width} height={e.height} preserveAspectRatio="xMidYMid meet">
+      <title>{ctx.wordsOf(e)}</title>
+    </image>
+  {:else}
+    <path d={outlinePath(e)} class="pending" />
+    <text x={e.x + 12} y={e.y + 24} class="key">{ctx.fileName(e.media_id) ?? t('app.whiteboards.card_unavailable')}</text>
+  {/if}
+  {#if e.text}<text x={e.x} y={e.y + e.height + 18} class="words">{e.text}</text>{/if}
+</g>
