@@ -7,7 +7,7 @@ deployments: [D1, D2, D3, D4, D5, D6, D7]
 serves: [P-05, P-11, P-13, P-18]
 state: partial
 tasks: []
-checked_by: [core/domain/model/goal/Goal_test.go, core/domain/model/view/Aggregate_test.go, core/application/service/work/AggregateItems_test.go, infrastructure/postgres/query/Aggregate_test.go, test/integration/query_aggregate_test.go, core/domain/model/goal/Digest_test.go, core/application/service/goal/Goal_test.go, core/application/service/goal/Digests_test.go, infrastructure/mail/SMTP_test.go, test/integration/goal_repository_test.go, apps/webapp/src/lib/data/goals.test.ts, apps/webapp/src/lib/data/xlsx.test.ts, core/domain/model/goal/Running_test.go, test/architecture/doorsalike_test.go, apps/webapp/e2e/goalswalk.test.mjs, core/application/service/goal/DashboardFilter_test.go, core/domain/model/goal/Kinds_test.go, apps/webapp/src/lib/data/listhandoff.test.ts, apps/webapp/src/lib/data/viewquery.test.ts, test/integration/dashboard_draft_test.go]
+checked_by: [core/domain/model/goal/Goal_test.go, core/domain/model/view/Aggregate_test.go, core/application/service/work/AggregateItems_test.go, infrastructure/postgres/query/Aggregate_test.go, test/integration/query_aggregate_test.go, core/domain/model/goal/Digest_test.go, core/application/service/goal/Goal_test.go, core/application/service/goal/Digests_test.go, infrastructure/mail/SMTP_test.go, test/integration/goal_repository_test.go, apps/webapp/src/lib/data/goals.test.ts, apps/webapp/src/lib/data/xlsx.test.ts, core/domain/model/goal/Running_test.go, test/architecture/doorsalike_test.go, apps/webapp/e2e/goalswalk.test.mjs, core/application/service/goal/DashboardFilter_test.go, core/domain/model/goal/Kinds_test.go, apps/webapp/src/lib/data/listhandoff.test.ts, apps/webapp/src/lib/data/viewquery.test.ts, test/integration/dashboard_draft_test.go, core/application/service/goal/Insight_test.go]
 ---
 
 # Put the numbers I watch on a dashboard
@@ -100,4 +100,4 @@ says he may not see it. Ana's own dashboard *Mine* is hers alone.
 
 ## Today
 
-* Check 24: not met — dashboards belong to Goals today; the product Insight is built by the levels concept, stages S3 and S9.
+* Check 24: not met — the web app still offers dashboards only where Goals is on, levels concept stage S9.
