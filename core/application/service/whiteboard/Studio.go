@@ -90,6 +90,49 @@ type Studio struct {
 	// that it can be read without the server (UC-CNV-01 check 9). A nil Changes records nothing.
 	Changes changelog.ChangeLog
 	HLC     clock.HLCSource
+	// Sizer measures a scene as it is stored, for its limit and for how full a board is (W-14); a
+	// nil Sizer measures nothing and holds no limit of size.
+	Sizer SceneSizer
+}
+
+// SceneSizer measures a scene in bytes exactly as the store writes it, so the limit is held on
+// what is stored and not on what a request happened to carry.
+type SceneSizer interface {
+	Bytes(scene domain.Scene) (int, error)
+}
+
+// Fullness is how full a board stands against its limits: its objects' stored size and the files
+// placed on it. A client says "nearly full" from it; the words are the client's (rule 8).
+type Fullness struct {
+	SceneBytes int
+	Files      int
+}
+
+// sceneBytes measures a scene as stored; zero without a Sizer.
+func (s Studio) sceneBytes(scene domain.Scene) (int, error) {
+	if s.Sizer == nil {
+		return 0, nil
+	}
+	return s.Sizer.Bytes(scene)
+}
+
+// checkSize measures a scene a door sent and refuses one over the limit, before any transaction
+// opens.
+func (s Studio) checkSize(scene *domain.Scene) (int, error) {
+	if scene == nil {
+		return 0, nil
+	}
+	size, err := s.sceneBytes(*scene)
+	if err != nil {
+		return 0, err
+	}
+	return size, domain.CheckSceneSize(size)
+}
+
+// withFullness adds how full the board is to an answer that carries its scene.
+func withFullness(out usecase.Output, full Fullness) usecase.Output {
+	out["scene_bytes"], out["file_count"] = full.SceneBytes, full.Files
+	return out
 }
 
 // announce records the board as it now stands, its scene included, filed under its hub; a trashed
@@ -402,7 +445,8 @@ func malformed(path string) error {
 var elementsField = usecase.Field{
 	Name: "elements", Kind: usecase.KindList,
 	Description: "The board's objects in drawing order, the last on top: sticky notes, shapes, text, " +
-		"connectors, frames, cards of entries, freehand strokes and web links (schema WhiteboardElement). Sent whole; at most 5000.",
+		"connectors, frames, cards of entries, freehand strokes, web links, pictures and files (schema WhiteboardElement). " +
+		"Sent whole; at most 5000, and at most 4 MiB as stored.",
 }
 
 // descriptor fills what every board use case declares the same way.

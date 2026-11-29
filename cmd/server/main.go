@@ -2117,7 +2117,7 @@ func run() error {
 		Containers: containers, Authorizer: authorizer,
 		Audit: auditSink, UnitOfWork: unitOfWork, Clock: clockadapter.System{}, IDs: ids, Text: forms,
 		Texts: pageSpace.Pages, Entries: entryLinks, Reader: authorizer, Media: mediaObjects,
-		Changes: changes, HLC: hybrid,
+		Changes: changes, HLC: hybrid, Sizer: postgres.WhiteboardSceneSizer{},
 		// The people a comment names who read the board are told (UC-CNV-09).
 		People: authorizer,
 		Mentions: notification.RecordWhiteboardMention{

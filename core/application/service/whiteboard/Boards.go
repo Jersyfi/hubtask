@@ -50,9 +50,9 @@ type CreateWhiteboardCommand struct {
 type CreateWhiteboard struct{ Studio Studio }
 
 // Execute creates the board.
-func (h CreateWhiteboard) Execute(ctx context.Context, actor appshared.ActorContext, cmd CreateWhiteboardCommand) (domain.Board, error) {
+func (h CreateWhiteboard) Execute(ctx context.Context, actor appshared.ActorContext, cmd CreateWhiteboardCommand) (domain.Board, Fullness, error) {
 	if err := h.Studio.authorizeWrite(ctx, actor, cmd.HubID, cmd.HubID, BoardCreatedAction); err != nil {
-		return domain.Board{}, err
+		return domain.Board{}, Fullness{}, err
 	}
 	id := cmd.ID
 	if id.IsZero() {
@@ -62,8 +62,13 @@ func (h CreateWhiteboard) Execute(ctx context.Context, actor appshared.ActorCont
 	if cmd.Scene != nil {
 		scene = *cmd.Scene
 	}
+	size, err := h.Studio.checkSize(&scene)
+	if err != nil {
+		return domain.Board{}, Fullness{}, err
+	}
+	full := Fullness{SceneBytes: size}
 	var board domain.Board
-	err := h.Studio.UnitOfWork.Within(ctx, actor.PersistenceScope(), func(ctx context.Context) error {
+	err = h.Studio.UnitOfWork.Within(ctx, actor.PersistenceScope(), func(ctx context.Context) error {
 		if err := h.Studio.hub(ctx, cmd.HubID); err != nil {
 			return err
 		}
@@ -97,9 +102,12 @@ func (h CreateWhiteboard) Execute(ctx context.Context, actor appshared.ActorCont
 		if err := h.Studio.announce(ctx, actor, board); err != nil {
 			return err
 		}
+		if full.Files, err = h.Studio.Boards.CountMedia(ctx, board.ID); err != nil {
+			return err
+		}
 		return h.Studio.record(ctx, actor, BoardCreatedAction, board, []string{domain.FieldTitle, domain.FieldScene})
 	})
-	return board, err
+	return board, full, err
 }
 
 // Descriptor is the catalogue entry.
@@ -142,13 +150,13 @@ func (h CreateWhiteboard) Descriptor() usecase.Descriptor {
 			if err != nil {
 				return nil, err
 			}
-			board, err := h.Execute(ctx, actor, CreateWhiteboardCommand{
+			board, full, err := h.Execute(ctx, actor, CreateWhiteboardCommand{
 				ID: id, HubID: hub, Title: in.String("title"), Scene: scene, ParentPageID: parent, AfterID: after,
 			})
 			if err != nil {
 				return nil, err
 			}
-			out := BoardOutput(board, len(board.Scene.Elements), true)
+			out := withFullness(BoardOutput(board, len(board.Scene.Elements), true), full)
 			out["writable"] = true
 			return out, nil
 		}),
@@ -170,14 +178,32 @@ func (s Studio) room(ctx context.Context, hubID shared.ID) error {
 // ReadWhiteboard reads one board with its objects and whether the reader may draw on it.
 type ReadWhiteboard struct{ Studio Studio }
 
-// Execute reads the board.
-func (h ReadWhiteboard) Execute(ctx context.Context, actor appshared.ActorContext, id shared.ID) (domain.Board, bool, error) {
-	board, err := h.Studio.readable(ctx, actor, id, BoardReadAction)
+// Execute reads the board and how full it is.
+func (h ReadWhiteboard) Execute(ctx context.Context, actor appshared.ActorContext, id shared.ID) (domain.Board, bool, Fullness, error) {
+	if err := actor.RequireScope(boardsRead); err != nil {
+		return domain.Board{}, false, Fullness{}, err
+	}
+	var board domain.Board
+	var full Fullness
+	err := h.Studio.UnitOfWork.WithinReadOnly(ctx, actor.PersistenceScope(), func(ctx context.Context) error {
+		var err error
+		if board, err = h.Studio.find(ctx, id, false, false); err != nil {
+			return err
+		}
+		full.Files, err = h.Studio.Boards.CountMedia(ctx, board.ID)
+		return err
+	})
 	if err != nil {
-		return domain.Board{}, false, err
+		return domain.Board{}, false, Fullness{}, err
+	}
+	if err := h.Studio.authorizeRead(ctx, actor, board.HubID, board.ID, BoardReadAction); err != nil {
+		return domain.Board{}, false, Fullness{}, err
+	}
+	if full.SceneBytes, err = h.Studio.sceneBytes(board.Scene); err != nil {
+		return domain.Board{}, false, Fullness{}, err
 	}
 	writable, err := h.Studio.mayWrite(ctx, actor, board.HubID)
-	return board, writable, err
+	return board, writable, full, err
 }
 
 // Descriptor is the catalogue entry.
@@ -197,11 +223,11 @@ func (h ReadWhiteboard) Descriptor() usecase.Descriptor {
 			if err != nil {
 				return nil, err
 			}
-			board, writable, err := h.Execute(ctx, actor, id)
+			board, writable, full, err := h.Execute(ctx, actor, id)
 			if err != nil {
 				return nil, err
 			}
-			out := BoardOutput(board, len(board.Scene.Elements), true)
+			out := withFullness(BoardOutput(board, len(board.Scene.Elements), true), full)
 			out["writable"] = writable
 			return out, nil
 		}),
@@ -308,15 +334,20 @@ type UpdateWhiteboardCommand struct {
 type UpdateWhiteboard struct{ Studio Studio }
 
 // Execute writes the board.
-func (h UpdateWhiteboard) Execute(ctx context.Context, actor appshared.ActorContext, cmd UpdateWhiteboardCommand) (domain.Board, error) {
+func (h UpdateWhiteboard) Execute(ctx context.Context, actor appshared.ActorContext, cmd UpdateWhiteboardCommand) (domain.Board, Fullness, error) {
+	size, err := h.Studio.checkSize(cmd.Change.Scene)
+	if err != nil {
+		return domain.Board{}, Fullness{}, err
+	}
 	place, err := h.Studio.placeOf(ctx, actor, cmd.ID, false)
 	if err != nil {
-		return domain.Board{}, err
+		return domain.Board{}, Fullness{}, err
 	}
 	if err := h.Studio.authorizeWrite(ctx, actor, place.HubID, place.ID, BoardChangedAction); err != nil {
-		return domain.Board{}, err
+		return domain.Board{}, Fullness{}, err
 	}
 	var board domain.Board
+	var full Fullness
 	err = h.Studio.UnitOfWork.Within(ctx, actor.PersistenceScope(), func(ctx context.Context) error {
 		current, err := h.Studio.find(ctx, cmd.ID, true, false)
 		if err != nil {
@@ -324,6 +355,9 @@ func (h UpdateWhiteboard) Execute(ctx context.Context, actor appshared.ActorCont
 		}
 		if cmd.ExpectedVersion != 0 && cmd.ExpectedVersion != current.Version {
 			return shared.ErrVersionConflict.WithDetail("whiteboards.version_conflict")
+		}
+		if full.Files, err = h.Studio.Boards.CountMedia(ctx, current.ID); err != nil {
+			return err
 		}
 		next, fields, err := current.Changed(cmd.Change, actor.AccountID, h.Studio.Clock.Now(), h.Studio.Text)
 		if err != nil {
@@ -346,7 +380,15 @@ func (h UpdateWhiteboard) Execute(ctx context.Context, actor appshared.ActorCont
 		}
 		return h.Studio.record(ctx, actor, BoardChangedAction, next, fields)
 	})
-	return board, err
+	if err != nil {
+		return domain.Board{}, Fullness{}, err
+	}
+	full.SceneBytes = size
+	if cmd.Change.Scene == nil {
+		// A rename measures the scene that stands; a board stored before the limit still renames.
+		full.SceneBytes, err = h.Studio.sceneBytes(board.Scene)
+	}
+	return board, full, err
 }
 
 // Descriptor is the catalogue entry.
@@ -374,14 +416,14 @@ func (h UpdateWhiteboard) Descriptor() usecase.Descriptor {
 			if err != nil {
 				return nil, err
 			}
-			board, err := h.Execute(ctx, actor, UpdateWhiteboardCommand{
+			board, full, err := h.Execute(ctx, actor, UpdateWhiteboardCommand{
 				ID: id, ExpectedVersion: in.Int("expected_version"),
 				Change: domain.Change{Title: in.OptionalString("title"), Scene: scene},
 			})
 			if err != nil {
 				return nil, err
 			}
-			out := BoardOutput(board, len(board.Scene.Elements), true)
+			out := withFullness(BoardOutput(board, len(board.Scene.Elements), true), full)
 			out["writable"] = true
 			return out, nil
 		}),

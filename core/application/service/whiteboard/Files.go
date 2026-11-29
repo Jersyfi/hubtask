@@ -12,6 +12,7 @@ import (
 	"github.com/Jersyfi/hubtask/core/application/usecase"
 	"github.com/Jersyfi/hubtask/core/domain/model/media"
 	"github.com/Jersyfi/hubtask/core/domain/model/shared"
+	domain "github.com/Jersyfi/hubtask/core/domain/model/whiteboard"
 	"github.com/Jersyfi/hubtask/core/domain/service"
 	"github.com/Jersyfi/hubtask/core/port/audit"
 )
@@ -21,10 +22,6 @@ const AttachWhiteboardMediaName = "AttachWhiteboardMedia"
 
 // BoardMediaPlacedAction is the audit code of a file placed on a board.
 const BoardMediaPlacedAction audit.Action = "whiteboard.media_placed"
-
-// MaxMediaPerBoard bounds a board's files; the bytes are bounded by the workspace's storage
-// ceiling at the upload (multi-tenancy.md §4).
-const MaxMediaPerBoard = 500
 
 // MediaObjects reads the uploads a board's files are.
 type MediaObjects interface {
@@ -94,9 +91,9 @@ func (h AttachWhiteboardMedia) Execute(ctx context.Context, actor appshared.Acto
 		if err != nil {
 			return err
 		}
-		if count >= MaxMediaPerBoard {
+		if count >= domain.MaxFiles {
 			return shared.ErrConflict.WithDetail("whiteboards.media_full").
-				WithParams(map[string]string{"maximum": strconv.Itoa(MaxMediaPerBoard)})
+				WithParams(map[string]string{"maximum": strconv.Itoa(domain.MaxFiles)})
 		}
 		if err := h.Studio.Boards.AttachMedia(ctx, board.ID, mediaID); err != nil {
 			return err

@@ -10,6 +10,7 @@ import (
 	"github.com/Jersyfi/hubtask/core/application/usecase"
 	"github.com/Jersyfi/hubtask/core/domain/model/media"
 	"github.com/Jersyfi/hubtask/core/domain/model/shared"
+	domain "github.com/Jersyfi/hubtask/core/domain/model/whiteboard"
 )
 
 var (
@@ -50,7 +51,7 @@ func (uploads) ReferencingBoards(_ context.Context, id shared.ID) ([]shared.ID, 
 func TestAPictureIsPlacedOnABoard(t *testing.T) {
 	s, boards, sink := studio(gate{reader: true})
 	s.Media, s.Reader = uploads{}, reader{gate: gate{reader: true}}
-	board, err := CreateWhiteboard{Studio: s}.Execute(context.Background(), actor(anna), CreateWhiteboardCommand{HubID: hub, Title: "Moodboard"})
+	board, _, err := CreateWhiteboard{Studio: s}.Execute(context.Background(), actor(anna), CreateWhiteboardCommand{HubID: hub, Title: "Moodboard"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -76,7 +77,7 @@ func TestAPictureIsPlacedOnABoard(t *testing.T) {
 		t.Fatalf("read %v, %v", read, err)
 	}
 
-	other, err := CreateWhiteboard{Studio: s}.Execute(context.Background(), actor(anna), CreateWhiteboardCommand{HubID: hub, Title: "Copy"})
+	other, _, err := CreateWhiteboard{Studio: s}.Execute(context.Background(), actor(anna), CreateWhiteboardCommand{HubID: hub, Title: "Copy"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -114,7 +115,7 @@ func TestPlacingWhatABoardHoldsAgainIsARetry(t *testing.T) {
 	s, boards, sink := studio(gate{})
 	s.Media = uploads{}
 	ctx := context.Background()
-	board, err := CreateWhiteboard{Studio: s}.Execute(ctx, actor(anna), CreateWhiteboardCommand{HubID: hub, Title: "Moodboard"})
+	board, _, err := CreateWhiteboard{Studio: s}.Execute(ctx, actor(anna), CreateWhiteboardCommand{HubID: hub, Title: "Moodboard"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -122,7 +123,7 @@ func TestPlacingWhatABoardHoldsAgainIsARetry(t *testing.T) {
 		t.Fatal(err)
 	}
 	ids := counter{n: 900}
-	for range MaxMediaPerBoard - 1 {
+	for range domain.MaxFiles - 1 {
 		boards.media[board.ID] = append(boards.media[board.ID], ids.NewID())
 	}
 	recorded := len(sink.entries)

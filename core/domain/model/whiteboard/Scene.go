@@ -20,9 +20,16 @@ import (
 // The bounds of a scene.
 const (
 	// MaxElements is the first release's hard limit of one board: the target is smooth drawing at
-	// 5,000 objects (products.md, M4), and the scene is saved whole in one request, which the
-	// installation's body limit bounds (security.md §9).
+	// 5,000 objects (products.md, M4).
 	MaxElements = 5000
+	// MaxSceneBytes bounds a board's objects as they are stored, the scene saved whole in one
+	// request: 5,000 typical notes or strokes fit, and the live document of a full scene stays well
+	// inside its snapshot's frame. The save's request bound is twice this, since a request carries
+	// members the stored form leaves out.
+	MaxSceneBytes = 4 << 20
+	// MaxFiles bounds the files placed on a board; their bytes are bounded by the workspace's
+	// storage ceiling at the upload (multi-tenancy.md §4).
+	MaxFiles = 500
 	// MaxTextLength bounds the words of one object - a sticky note, a label, a frame's name.
 	MaxTextLength = 2000
 	// MaxCoordinate bounds where an object may stand, so that a position stays an exact number in
@@ -35,6 +42,17 @@ const (
 	// MaxURLLength bounds a web link's address.
 	MaxURLLength = 2048
 )
+
+// CheckSceneSize refuses a scene whose stored form is larger than MaxSceneBytes, naming both
+// sizes, so a client can say how far over the board is.
+func CheckSceneSize(size int) error {
+	if size <= MaxSceneBytes {
+		return nil
+	}
+	return shared.ErrValidation.WithDetail("whiteboards.scene_too_large").
+		WithParams(map[string]string{"maximum": strconv.Itoa(MaxSceneBytes), "size": strconv.Itoa(size)}).
+		WithFields(shared.FieldError{Path: "/elements", Code: "whiteboards.scene_too_large"})
+}
 
 // Kind is what an object on the board is.
 type Kind string

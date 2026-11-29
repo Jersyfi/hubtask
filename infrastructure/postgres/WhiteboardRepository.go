@@ -83,6 +83,16 @@ func EncodeScene(scene whiteboard.Scene) ([]byte, error) {
 	return json.Marshal(out)
 }
 
+// WhiteboardSceneSizer measures a scene as the column stores it, so the limit of a board's size
+// is held on exactly what is written.
+type WhiteboardSceneSizer struct{}
+
+// Bytes answers the stored form's length.
+func (WhiteboardSceneSizer) Bytes(scene whiteboard.Scene) (int, error) {
+	raw, err := EncodeScene(scene)
+	return len(raw), err
+}
+
 // DecodeScene reads a stored scene.
 func DecodeScene(raw []byte) (whiteboard.Scene, error) {
 	var stored []sceneElement

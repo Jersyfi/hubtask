@@ -12138,6 +12138,7 @@
   "whiteboards.media_not_found": "There is no such file you may place on this whiteboard.",
   "whiteboards.media_full": "A whiteboard may hold at most {maximum} files.",
   "whiteboards.title_too_long": "A whiteboard's title may be at most {maximum} characters.",
+  "whiteboards.scene_too_large": "A whiteboard's objects may take at most {maximum} bytes; these take {size}.",
   "whiteboards.too_many_elements": "A whiteboard may hold at most {maximum} objects.",
   "whiteboards.version_conflict": "Someone changed the whiteboard meanwhile. Reload it and try again.",
   "whiteboards.version_name_malformed": "A version's name is one line of at most {maximum} characters.",

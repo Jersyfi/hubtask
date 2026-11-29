@@ -267,3 +267,32 @@ func TestImagesAndFilesNameTheirMedia(t *testing.T) {
 		t.Fatalf("an image without its object: %v", err)
 	}
 }
+
+// UC-CNV-01 check 24: a scene up to 4 MiB as stored is accepted; one byte more is refused with
+// both sizes.
+func TestCheckSceneSizeHoldsTheLimit(t *testing.T) {
+	for _, tc := range []struct {
+		name string
+		size int
+		want string
+	}{
+		{"empty", 2, ""},
+		{"at the limit", whiteboard.MaxSceneBytes, ""},
+		{"one byte over", whiteboard.MaxSceneBytes + 1, "whiteboards.scene_too_large"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			err := whiteboard.CheckSceneSize(tc.size)
+			if tc.want == "" {
+				if err != nil {
+					t.Fatalf("refused %d bytes: %v", tc.size, err)
+				}
+				return
+			}
+			coded := shared.AsError(err)
+			if !errors.Is(err, shared.ErrValidation) || coded.DetailCode != tc.want ||
+				coded.Params["maximum"] != "4194304" || coded.Params["size"] != "4194305" {
+				t.Errorf("answered %v, want %s with maximum and size", err, tc.want)
+			}
+		})
+	}
+}

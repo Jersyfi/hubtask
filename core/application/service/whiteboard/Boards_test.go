@@ -292,23 +292,23 @@ func TestABoardIsDrawnAndReadBack(t *testing.T) {
 // it; a member of another hub does not find a private hub's board.
 func TestABoardKeepsItsHubsMemberships(t *testing.T) {
 	s, _, _ := studio(gate{reader: true})
-	board, err := CreateWhiteboard{Studio: s}.Execute(context.Background(), actor(anna), CreateWhiteboardCommand{HubID: hub, Title: "Plan"})
+	board, _, err := CreateWhiteboard{Studio: s}.Execute(context.Background(), actor(anna), CreateWhiteboardCommand{HubID: hub, Title: "Plan"})
 	if err != nil {
 		t.Fatal(err)
 	}
-	_, writable, err := ReadWhiteboard{Studio: s}.Execute(context.Background(), actor(bert), board.ID)
+	_, writable, _, err := ReadWhiteboard{Studio: s}.Execute(context.Background(), actor(bert), board.ID)
 	if err != nil || writable {
 		t.Fatalf("a reader: writable %v, err %v", writable, err)
 	}
 	title := "Mine"
-	if _, err := (UpdateWhiteboard{Studio: s}).Execute(context.Background(), actor(bert), UpdateWhiteboardCommand{ID: board.ID, Change: domain.Change{Title: &title}}); err == nil {
+	if _, _, err := (UpdateWhiteboard{Studio: s}).Execute(context.Background(), actor(bert), UpdateWhiteboardCommand{ID: board.ID, Change: domain.Change{Title: &title}}); err == nil {
 		t.Fatal("a reader drew on the board")
 	}
-	secret, err := CreateWhiteboard{Studio: s}.Execute(context.Background(), actor(anna), CreateWhiteboardCommand{HubID: private, Title: "Secret"})
+	secret, _, err := CreateWhiteboard{Studio: s}.Execute(context.Background(), actor(anna), CreateWhiteboardCommand{HubID: private, Title: "Secret"})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, _, err := (ReadWhiteboard{Studio: s}).Execute(context.Background(), actor(bert), secret.ID); err == nil {
+	if _, _, _, err := (ReadWhiteboard{Studio: s}).Execute(context.Background(), actor(bert), secret.ID); err == nil {
 		t.Fatal("a private hub's board was read by another person")
 	}
 	place, err := (Locator{Studio: s}).Locate(context.Background(), actor(anna), secret.ID)
@@ -324,7 +324,7 @@ func TestABoardKeepsItsHubsMemberships(t *testing.T) {
 // A scene that is not well-formed is refused whole, by its code, and nothing is written.
 func TestAMalformedSceneIsRefused(t *testing.T) {
 	s, boards, _ := studio(gate{})
-	board, _ := CreateWhiteboard{Studio: s}.Execute(context.Background(), actor(anna), CreateWhiteboardCommand{HubID: hub, Title: "Plan"})
+	board, _, _ := CreateWhiteboard{Studio: s}.Execute(context.Background(), actor(anna), CreateWhiteboardCommand{HubID: hub, Title: "Plan"})
 	for _, tc := range []struct {
 		name     string
 		elements any
@@ -354,7 +354,7 @@ func TestABoardIsExportedAndReadBack(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	board, err := CreateWhiteboard{Studio: s}.Execute(context.Background(), actor(anna), CreateWhiteboardCommand{HubID: hub, Title: "Retro", Scene: scene})
+	board, _, err := CreateWhiteboard{Studio: s}.Execute(context.Background(), actor(anna), CreateWhiteboardCommand{HubID: hub, Title: "Retro", Scene: scene})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -412,11 +412,11 @@ func TestABoardIsExportedAndReadBack(t *testing.T) {
 func TestABoardGoesToTheTrashAndComesBack(t *testing.T) {
 	s, _, _ := studio(gate{})
 	scene, _ := s.sceneOf(usecase.Input{"elements": sent()})
-	board, _ := CreateWhiteboard{Studio: s}.Execute(context.Background(), actor(anna), CreateWhiteboardCommand{HubID: hub, Title: "Retro", Scene: scene})
+	board, _, _ := CreateWhiteboard{Studio: s}.Execute(context.Background(), actor(anna), CreateWhiteboardCommand{HubID: hub, Title: "Retro", Scene: scene})
 	if _, err := (TrashWhiteboard{Studio: s}).Execute(context.Background(), actor(anna), board.ID); err != nil {
 		t.Fatal(err)
 	}
-	if _, _, err := (ReadWhiteboard{Studio: s}).Execute(context.Background(), actor(anna), board.ID); detail(err) != "whiteboards.not_found" {
+	if _, _, _, err := (ReadWhiteboard{Studio: s}).Execute(context.Background(), actor(anna), board.ID); detail(err) != "whiteboards.not_found" {
 		t.Fatalf("a trashed board was read: %v", err)
 	}
 	if list, _, _ := (ListWhiteboards{Studio: s}).Execute(context.Background(), actor(anna), hub, false, "", 0, false); len(list) != 0 {
@@ -436,7 +436,7 @@ func TestABoardGoesToTheTrashAndComesBack(t *testing.T) {
 func TestABoardComesBackOnlyIntoAHubWithRoom(t *testing.T) {
 	s, boards, _ := studio(gate{})
 	ctx := context.Background()
-	board, _ := CreateWhiteboard{Studio: s}.Execute(ctx, actor(anna), CreateWhiteboardCommand{HubID: hub, Title: "Retro"})
+	board, _, _ := CreateWhiteboard{Studio: s}.Execute(ctx, actor(anna), CreateWhiteboardCommand{HubID: hub, Title: "Retro"})
 	if _, err := (TrashWhiteboard{Studio: s}).Execute(ctx, actor(anna), board.ID); err != nil {
 		t.Fatal(err)
 	}
@@ -571,5 +571,72 @@ func TestATrashBeyondAPageNamesTheNextPage(t *testing.T) {
 	}
 	if _, next, err := (ListWhiteboards{Studio: s}).Execute(context.Background(), actor(anna), hub, true, "", 5, false); err != nil || !next.IsZero() {
 		t.Fatalf("the last page names a next one: %v, %v", next, err)
+	}
+}
+
+// sizer measures every object as so many bytes, and the array's brackets.
+type sizer struct{ each int }
+
+func (s sizer) Bytes(scene domain.Scene) (int, error) { return 2 + s.each*len(scene.Elements), nil }
+
+// UC-CNV-01 check 24: a save whose objects are over 4 MiB as stored is refused with
+// whiteboards.scene_too_large, both sizes named, and nothing is written; a make is refused alike.
+func TestASceneOverFourMebibytesIsRefused(t *testing.T) {
+	s, boards, sink := studio(gate{})
+	each := domain.MaxSceneBytes/len(sent()) + 1
+	s.Sizer = sizer{each: each}
+	registry, err := usecase.NewRegistry(nil, CreateWhiteboard{Studio: s}.Descriptor(), UpdateWhiteboard{Studio: s}.Descriptor())
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctx := context.Background()
+	_, err = registry.Invoke(ctx, CreateWhiteboardName, actor(anna), usecase.Input{"hub_id": hub.String(), "title": "Big", "elements": sent()})
+	if detail(err) != "whiteboards.scene_too_large" {
+		t.Fatalf("making a board over the limit answered %v", err)
+	}
+	out, err := registry.Invoke(ctx, CreateWhiteboardName, actor(anna), usecase.Input{"hub_id": hub.String(), "title": "Big"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	entries := len(sink.entries)
+	_, err = registry.Invoke(ctx, UpdateWhiteboardName, actor(anna), usecase.Input{"whiteboard_id": out["id"], "elements": sent()})
+	coded := shared.AsError(err)
+	if detail(err) != "whiteboards.scene_too_large" || coded.Params["maximum"] != "4194304" ||
+		coded.Params["size"] != fmt.Sprint(2+each*len(sent())) {
+		t.Fatalf("a save over the limit answered %v", err)
+	}
+	if board := boards.boards[shared.ID(out["id"].(string))]; len(board.Scene.Elements) != 0 || board.Version != 1 || len(sink.entries) != entries {
+		t.Errorf("a refused save wrote: %d objects, version %d, %d audit entries more", len(board.Scene.Elements), board.Version, len(sink.entries)-entries)
+	}
+}
+
+// UC-CNV-01 check 24: making, reading and saving a board answer how full it is - its objects'
+// stored size and the files placed on it - and a rename measures the scene that stands.
+func TestEveryAnswerWithTheSceneSaysHowFullTheBoardIs(t *testing.T) {
+	s, boards, _ := studio(gate{})
+	s.Sizer = sizer{each: 100}
+	ctx := context.Background()
+	made, err := CreateWhiteboard{Studio: s}.Descriptor().Handler.Invoke(ctx, actor(anna), usecase.Input{"hub_id": hub.String(), "title": "Plan", "elements": sent()})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if made["scene_bytes"] != 502 || made["file_count"] != 0 {
+		t.Errorf("making answered %v bytes and %v files, want 502 and 0", made["scene_bytes"], made["file_count"])
+	}
+	id := shared.ID(made["id"].(string))
+	if err := boards.AttachMedia(ctx, id, annasPicture); err != nil {
+		t.Fatal(err)
+	}
+	read, err := ReadWhiteboard{Studio: s}.Descriptor().Handler.Invoke(ctx, actor(bert), usecase.Input{"whiteboard_id": id.String()})
+	if err != nil || read["scene_bytes"] != 502 || read["file_count"] != 1 {
+		t.Errorf("reading answered %v bytes and %v files, %v; want 502 and 1", read["scene_bytes"], read["file_count"], err)
+	}
+	saved, err := UpdateWhiteboard{Studio: s}.Descriptor().Handler.Invoke(ctx, actor(anna), usecase.Input{"whiteboard_id": id.String(), "elements": sent()[:2]})
+	if err != nil || saved["scene_bytes"] != 202 || saved["file_count"] != 1 {
+		t.Errorf("saving answered %v bytes and %v files, %v; want 202 and 1", saved["scene_bytes"], saved["file_count"], err)
+	}
+	renamed, err := UpdateWhiteboard{Studio: s}.Descriptor().Handler.Invoke(ctx, actor(anna), usecase.Input{"whiteboard_id": id.String(), "title": "Plan B"})
+	if err != nil || renamed["scene_bytes"] != 202 {
+		t.Errorf("renaming answered %v bytes, %v; want the standing scene's 202", renamed["scene_bytes"], err)
 	}
 }
