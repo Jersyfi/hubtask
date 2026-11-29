@@ -33,6 +33,14 @@ export interface KeyContext {
   isVoting: boolean;
 }
 
+/**
+ * A letter pressed with Ctrl, ⌘, Shift or Alt. Only letters: a character key such as `+`, `]` or
+ * `?` needs Shift or AltGr (which reports Ctrl and Alt) on some layouts to be typed at all.
+ */
+export function isModifiedLetter(key: KeyInfo): boolean {
+  return /^\p{L}$/u.test(key.key) && (key.ctrl || key.meta || key.shift || key.alt);
+}
+
 export type KeyAct =
   | { id: 'choose.next'; target: string }
   | { id: 'escape'; leavesBoard: boolean }
@@ -84,8 +92,7 @@ export function keyAct(key: KeyInfo, s: KeyContext): { act: KeyAct; prevents: bo
   if (by && s.selected.length > 0) return does({ id: 'move.by', dx: by[0], dy: by[1] });
   if ((key.key === 'Delete' || key.key === 'Backspace') && s.selected.length > 0) return does({ id: 'remove' });
   if (key.key === 'Enter' && s.chosen !== undefined) return does({ id: 'edit' });
-  // A letter alone: with Shift or Alt it is no key of §11.4's table.
-  if (mod || key.shift || key.alt) return undefined;
+  if (isModifiedLetter(key)) return undefined;
   if (letter === 'v' && s.chosen !== undefined && s.isVoting) return does({ id: 'vote' });
   if (letter === 'n') return does({ id: 'note.put' });
   const tool = toolOfKey(key.key, false);

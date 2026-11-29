@@ -5,7 +5,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
 import { DOCK } from './dock.ts';
-import { NUDGE, keyAct, type KeyContext, type KeyInfo } from './keymap.ts';
+import { NUDGE, isModifiedLetter, keyAct, type KeyContext, type KeyInfo } from './keymap.ts';
 
 const key = (k: string, extra: Partial<KeyInfo> = {}): KeyInfo => ({ key: k, shift: false, ctrl: false, meta: false, alt: false, ...extra });
 const board = (extra: Partial<KeyContext> = {}): KeyContext => ({
@@ -81,4 +81,17 @@ test('V votes during a vote and chooses select otherwise; N puts a note; a tool\
   assert.equal(act(key('n', { alt: true })), undefined, 'Alt+N is not in §11.4\'s table');
   assert.equal(act(key('V', { shift: true }), board({ isVoting: true })), undefined, 'Shift+V does not vote');
   assert.equal(act(key('Delete'), board({ isEditing: true })), undefined, 'the field takes the keys');
+});
+
+test('the guard on a letter with a modifier refuses letters only, never another character key', () => {
+  assert.equal(isModifiedLetter(key('N', { shift: true })), true);
+  assert.equal(isModifiedLetter(key('r', { alt: true })), true);
+  assert.equal(isModifiedLetter(key('ä', { ctrl: true })), true);
+  assert.equal(isModifiedLetter(key('n')), false, 'a letter alone passes');
+  // `+` needs Shift on a US keyboard, `]` and `[` AltGr (Ctrl and Alt) on a German one, `?` Shift.
+  assert.equal(isModifiedLetter(key('+', { shift: true })), false);
+  assert.equal(isModifiedLetter(key(']', { ctrl: true, alt: true })), false);
+  assert.equal(isModifiedLetter(key('[', { ctrl: true, alt: true })), false);
+  assert.equal(isModifiedLetter(key('?', { shift: true })), false);
+  assert.equal(isModifiedLetter(key('ArrowLeft', { alt: true })), false, 'a named key is no letter');
 });
