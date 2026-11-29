@@ -138,6 +138,7 @@ export { default as SourceChip } from './SourceChip.svelte';
 export { default as PlanSummary } from './PlanSummary.svelte';
 export type { PlanLine, PlanTone } from './PlanSummary.svelte';
 export { default as TaskRow, type Expansion } from './TaskRow.svelte';
+export { rowIndentOf, outlineNumber, MAX_ENTRY_DEPTH } from './structure.ts';
 export { default as LabelChip } from './LabelChip.svelte';
 export { default as LevelChip } from './LevelChip.svelte';
 export { default as ParentChip } from './ParentChip.svelte';

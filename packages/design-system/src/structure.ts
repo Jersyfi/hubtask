@@ -42,6 +42,22 @@ export function collapseTrail<T>(trail: readonly T[], isExpanded = false): Colla
   };
 }
 
+/** The deepest an entry stands in its collection (L-3), and so the deepest a row is indented. */
+export const MAX_ENTRY_DEPTH = 12;
+
+/**
+ * How many steps a row is indented. A row the server places deeper than the ladder allows is
+ * still drawn, at the deepest step, rather than pushing its title out of the row.
+ */
+export function rowIndentOf(depth: number): number {
+  return Math.min(depth, MAX_ENTRY_DEPTH);
+}
+
+/** A row's outline number - "1.1.2" - from its position among its siblings at every level. */
+export function outlineNumber(positions: readonly number[]): string {
+  return positions.join('.');
+}
+
 /** One node of a navigation tree. Children make it a branch, and there is no third case. */
 export interface NavNode {
   readonly id: string;

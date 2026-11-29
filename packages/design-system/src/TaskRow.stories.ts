@@ -72,3 +72,17 @@ export const anywhere: Story = {
     'Rows gathered from many places - *Today*, a search - open nothing in place, so they leave the twist out (`hasTwist={false}`) and the mark starts at the row’s edge. A level keeps the twist’s place on every row, so its titles line up whether or not a row has children; compare with the first story. Each row carries its key before the title (`entryKey`), because a list that mixes collections is where a person quotes one.',
   args: { mode: 'anywhere' },
 };
+
+export const twelve: Story = {
+  name: 'Twelve levels',
+  about:
+    'A phase nesting in itself down to an activity twelve deep (L-3): the indent grows one step a level and stops at twelve (`rowIndentOf` in structure.ts), so a row the server places deeper still leaves its title room. In a narrow tree the step is smaller and stops at the third level, as before.',
+  args: { mode: 'twelve' },
+};
+
+export const numbered: Story = {
+  name: 'Numbered',
+  about:
+    'The classic project tree of scene #s9: each row’s outline number (`outlineNumber`) in a column of its own before the indent, so the titles of a level line up however long the numbers grow; a number too long for the column loses its end and keeps its whole text as the title.',
+  args: { mode: 'numbered' },
+};

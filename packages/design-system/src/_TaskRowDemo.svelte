@@ -6,8 +6,9 @@
   import IconButton from './IconButton.svelte';
   import Stack from './Stack.svelte';
   import TaskRow from './TaskRow.svelte';
+  import { outlineNumber } from './structure.ts';
 
-  const { mode = 'levels' }: { mode?: 'levels' | 'collapsed' | 'unknown' | 'long' | 'phone' | 'subtree' | 'beside' | 'table' | 'anywhere' } = $props();
+  const { mode = 'levels' }: { mode?: 'levels' | 'collapsed' | 'unknown' | 'long' | 'phone' | 'subtree' | 'beside' | 'table' | 'anywhere' | 'twelve' | 'numbered' } = $props();
 
   // The three levels of domain-model.md §3.4, at the depths they sit at.
   const levels = [
@@ -54,7 +55,26 @@
     { id: 'g', type: 'STEP', title: 'Test the socket afterwards', depth: 3, expansion: 'leaf' as const, done: true },
   ];
 
-  const rows = $derived(
+  // A phase nesting in itself twelve deep (L-3), the activity at the bottom.
+  const twelve = [
+    ...Array.from({ length: 11 }, (_, index) => ({ id: `p${index}`, type: 'TASK', title: `Phase ${index + 1}`, depth: index, expansion: 'expanded' as const })),
+    { id: 'z', type: 'ACTIVITY', title: 'Label the crates by room', depth: 11, expansion: 'leaf' as const },
+  ];
+
+  // The classic project tree of scene #s9: phases, work packages and activities, numbered.
+  const numbered = [
+    { id: 'n1', type: 'TASK', title: 'Preparation', depth: 0, expansion: 'expanded' as const, number: [1] },
+    { id: 'n2', type: 'TASK', title: 'Lease and layout', depth: 1, expansion: 'expanded' as const, number: [1, 1] },
+    { id: 'n3', type: 'WORK_PACKAGE', title: 'Sign the lease', depth: 2, expansion: 'expanded' as const, number: [1, 1, 1] },
+    { id: 'n4', type: 'ACTIVITY', title: 'Read the draft contract', depth: 3, expansion: 'leaf' as const, number: [1, 1, 1, 1] },
+    { id: 'n5', type: 'ACTIVITY', title: 'Collect the signatures', depth: 3, expansion: 'leaf' as const, number: [1, 1, 1, 2] },
+    { id: 'n6', type: 'WORK_PACKAGE', title: 'Agree the floor plan', depth: 2, expansion: 'collapsed' as const, number: [1, 1, 2] },
+    { id: 'n7', type: 'WORK_PACKAGE', title: 'Order the furniture', depth: 1, expansion: 'collapsed' as const, number: [1, 2] },
+    { id: 'n8', type: 'TASK', title: 'The move', depth: 0, expansion: 'collapsed' as const, number: [2] },
+  ];
+
+  const rows: { id: string; type: string; title: string; depth: number; expansion: 'expanded' | 'collapsed' | 'leaf'; number?: number[] }[] = $derived(
+    mode === 'twelve' ? twelve : mode === 'numbered' ? numbered :
     mode === 'collapsed' ? collapsed : mode === 'unknown' ? unknown : mode === 'long' ? long : mode === 'phone' ? phone : mode === 'subtree' ? subtree : levels,
   );
 
@@ -95,6 +115,7 @@
       expandLabel={row.expansion === 'expanded' ? 'Hide what is inside' : 'Show what is inside'}
       hasTwist={mode !== 'anywhere'}
       entryKey={mode === 'anywhere' ? `SA-${row.id.charCodeAt(0) - 90}` : undefined}
+      outlineNumber={row.number ? outlineNumber(row.number) : undefined}
       onToggleComplete={() =>
         (done = done.includes(row.id) ? done.filter((id) => id !== row.id) : [...done, row.id])}
     >

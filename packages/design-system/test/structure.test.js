@@ -11,7 +11,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
-import { collapseTrail, flattenTree, levelOf, parentRow, treeIntent } from '../src/structure.ts';
+import { collapseTrail, flattenTree, levelOf, outlineNumber, parentRow, rowIndentOf, treeIntent } from '../src/structure.ts';
 
 const crumbs = (...ids) => ids.map((id) => ({ id, label: id }));
 const shownIds = (result) => result.shown.map((entry) => entry.crumb.id);
@@ -191,4 +191,20 @@ test('a band ends a level: the hubs under their caption are not ranked among the
   assert.deepEqual(levelOf(rows, 4), [3, 4]);
   assert.deepEqual(levelOf(rows, 6), [6]);
   assert.deepEqual(levelOf(rows, 9), []);
+});
+
+// --- the row at depth ---------------------------------------------------------------------------
+
+test('a row is indented by its depth, up to twelve', () => {
+  // L-3: twelve deep is the deepest an entry stands, so the indent stops growing there.
+  assert.equal(rowIndentOf(0), 0);
+  assert.equal(rowIndentOf(5), 5);
+  assert.equal(rowIndentOf(12), 12);
+  assert.equal(rowIndentOf(14), 12);
+});
+
+test('an outline number is the position among siblings at every level', () => {
+  assert.equal(outlineNumber([1]), '1');
+  assert.equal(outlineNumber([1, 1, 2]), '1.1.2');
+  assert.equal(outlineNumber(Array.from({ length: 12 }, () => 1)), '1.1.1.1.1.1.1.1.1.1.1.1');
 });

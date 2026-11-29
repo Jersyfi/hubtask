@@ -1,7 +1,7 @@
 <!-- SPDX-License-Identifier: Apache-2.0
      Copyright (c) 2026 Jérôme Bastian Winkel -->
 <script lang="ts">
-  // One entry of the hierarchy, at any of its three levels.
+  // One entry of the hierarchy, at any depth to twelve (L-3) and on any of the three shapes.
   //
   // §4 asks for four variants — `TASK`, `WORK_PACKAGE`, `ACTIVITY` and the collapsed state — and
   // the fourth is not a fourth type: it is whether the children are shown. So `type` says which
@@ -23,6 +23,7 @@
   import ListRow from './ListRow.svelte';
   import StateMark from './StateMark.svelte';
   import type { IconName } from './icons/index.ts';
+  import { rowIndentOf } from './structure.ts';
 
   /** Whether this row hides children, shows them, or has none. */
   export type Expansion = 'collapsed' | 'expanded' | 'leaf';
@@ -83,6 +84,11 @@
      * what a person quotes. Resolved text; absent where the collection gives no key.
      */
     entryKey?: string;
+    /**
+     * The row's outline number - "1.1.2", `outlineNumber` in structure.ts - in a column before
+     * the indent, where the tree is numbered (scene #s9). Absent, the row draws no column.
+     */
+    outlineNumber?: string;
   }
 
   const {
@@ -106,7 +112,10 @@
     isOneLine = false,
     isRuled = false,
     entryKey,
+    outlineNumber,
   }: Props = $props();
+
+  const indent = $derived(rowIndentOf(depth));
 
   /**
    * The mark for a type, and the fallback for one this client has never heard of.
@@ -123,7 +132,8 @@
   const mark = $derived(MARKS[type] ?? 'circle-check');
 </script>
 
-<div class="task-row" style:--depth={depth} data-type={type} data-completed={isCompleted ? '' : undefined} data-pending={pendingLabel !== undefined ? '' : undefined} data-one-line={isOneLine ? '' : undefined} data-ruled={isRuled ? '' : undefined}>
+<div class="task-row" style:--depth={indent} data-numbered={outlineNumber !== undefined ? '' : undefined} data-type={type} data-completed={isCompleted ? '' : undefined} data-pending={pendingLabel !== undefined ? '' : undefined} data-one-line={isOneLine ? '' : undefined} data-ruled={isRuled ? '' : undefined}>
+  {#if outlineNumber !== undefined}<span class="number" title={outlineNumber}>{outlineNumber}</span>{/if}
   <ListRow {href} onactivate={onOpen} isSelected={isCurrent} {trailing}>
     {#snippet leading()}
       <!-- The twist first, so the titles of a level line up whether or not a row has children. -->
@@ -188,6 +198,29 @@
   /* design-system-lint-ignore: `primitive.breakpoint.medium` (600px); a container query cannot read a custom property. */
   @container (inline-size < 600px) {
     .task-row { padding-inline-start: calc(min(var(--depth), 3) * var(--sp-200)); }
+  }
+  /* A numbered tree: the numbers stand in a column of their own before the indent, so the titles
+     of a level line up however long its numbers are (scene #s9). */
+  .task-row[data-numbered] {
+    display: grid;
+    grid-template-columns: var(--layout-level-number) minmax(0, 1fr);
+    align-items: center;
+    padding-inline-start: 0;
+  }
+  .task-row[data-numbered] > :global(.row) { margin-inline-start: calc(var(--depth) * var(--sp-300)); }
+  /* design-system-lint-ignore: `primitive.breakpoint.medium` (600px); a container query cannot read a custom property. */
+  @container (inline-size < 600px) {
+    .task-row[data-numbered] > :global(.row) { margin-inline-start: calc(min(var(--depth), 3) * var(--sp-200)); }
+  }
+  .number {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    color: var(--text-subtle);
+    font-family: var(--font-mono);
+    font-size: var(--fs-050);
+    font-weight: var(--fw-semibold);
+    font-variant-numeric: tabular-nums;
   }
 
   /* The concept's row: a card of the surface on the canvas, one line high, its corners rounded and
