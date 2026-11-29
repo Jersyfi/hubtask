@@ -14,3 +14,7 @@ test('the title island counts one change and several in their own forms', () => 
   assert.equal(messages.t('app.whiteboards.status_unsent_short', { count: '3' }), '3 changes not sent yet');
   assert.match(messages.t('app.whiteboards.status_unsent', { count: '1' }), /– 1 change is waiting/u);
 });
+
+test('several chosen and a frame offer n tasks from it, as the bar and the menu say it (§5.3)', () => {
+  assert.equal(messages.t('app.whiteboards.make_entries', { count: '3' }), '3 tasks from it');
+});

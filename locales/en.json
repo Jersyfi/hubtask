@@ -12385,7 +12385,7 @@
   "app.whiteboards.back": "To the back",
   "app.whiteboards.remove": "Take off",
   "app.whiteboards.lock": "Lock in place",
-  "app.whiteboards.make_entries": "{count} tasks",
+  "app.whiteboards.make_entries": "{count} tasks from it",
   "app.whiteboards.unlock": "Unlock",
   "app.whiteboards.unvote": "Take a vote back",
   "app.whiteboards.unvoted": "The vote is taken back.",
