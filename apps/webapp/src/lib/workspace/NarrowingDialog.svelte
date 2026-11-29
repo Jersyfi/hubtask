@@ -10,7 +10,7 @@
   and the level can be put back instead.
 -->
 <script lang="ts">
-  import { Button, Dialog, Icon, Inline, MoveCheck, Radio, Select, Stack, type MoveCheckItem } from '@hubtask/design-system/components';
+  import { Button, Callout, Dialog, Icon, Inline, MoveCheck, Radio, Select, Stack, type MoveCheckItem } from '@hubtask/design-system/components';
   import type { StructurePreview, StructureSettings } from '@hubtask/sync-engine';
 
   import { levelWords } from '../data/levels.ts';
@@ -97,7 +97,6 @@
           ? { id: `move-${row.from}`, tone: 'obstacle', text: refused, way: { label: t('app.structure.ladder.hide_instead'), onselect: () => choose(row.from, 'HIDE') } }
           : { id: `move-${row.from}`, tone: isChecking ? 'warning' : 'ok', text: t('app.structure.ladder.move_ok', { count: row.entries, level: relevel?.nameOf(choiceOf(row.from)) ?? '' }) },
       ),
-    { id: 'kept', tone: 'ok', text: t('app.structure.ladder.nothing_deleted') },
   ]);
 
   const primaryLabel = $derived(
@@ -165,7 +164,10 @@
         </section>
       {/if}
       {#if removed.length > 0}
-        <MoveCheck label={t('app.structure.ladder.check_label')} items={checks} toneLabels={{ ok: t('app.move.tone_ok'), obstacle: t('app.move.tone_obstacle'), warning: t('app.move.tone_warning') }} />
+        {#if checks.length > 0}
+          <MoveCheck label={t('app.structure.ladder.check_label')} items={checks} toneLabels={{ ok: t('app.move.tone_ok'), obstacle: t('app.move.tone_obstacle'), warning: t('app.move.tone_warning') }} />
+        {/if}
+        <Callout tone="success" icon="check">{t('app.structure.ladder.nothing_deleted')}</Callout>
       {:else if !isBoardOnly}
         <p class="hint">{t('app.structure.narrowing.intro')}</p>
       {/if}

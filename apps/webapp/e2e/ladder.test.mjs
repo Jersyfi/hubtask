@@ -31,6 +31,12 @@ const LEVELS = [
   level('epic', 'TASK', { standalone: true, children: ['story'] }), level('feature', 'TASK'), level('story', 'TASK', { standalone: true, children: ['sub_task'] }),
   system('task', 'TASK'), system('work_package', 'WORK_PACKAGE'), level('sub_task', 'WORK_PACKAGE'), system('activity', 'ACTIVITY'),
 ].map((each, rank) => ({ ...each, rank }));
+const type = (key, levelKey, icon, color, position) => ({
+  key, level: 'TASK', level_key: levelKey, system: false, name: key[0].toUpperCase() + key.slice(1), icon, color_token: color, completable: true, workflow: true,
+  record: false, schedulable: true, estimable: true, allowed_children: [], position, archived: false, version: 1, description: '', translations: {},
+});
+/** Story offers its own type and Bug; Epic its own alone. */
+const TYPES = [type('epic', 'epic', 'zap', 'violet', 0), type('story', 'story', 'star', 'green', 1), type('bug', 'story', 'circle-alert', 'red', 2)];
 const option = (name, on) => ({
   module: 'WORKFLOWS', option: name, setting: `module.workflows.${name}`, kind: 'CHOICE', collection: false, standard: false,
   needs: [], value: on ? 'ON' : 'OFF', on, source: 'WORKSPACE',
@@ -67,6 +73,7 @@ async function place(t, { container, ladder, preview = () => undefined, save = (
     modules: ['WORKFLOWS'], width, height, isMobile,
     answer: (method, path, query, body) => {
       if (path === '/levels' && method === 'GET') return { json: { data: LEVELS, release_waiting: false } };
+      if (path === '/entry-types' && method === 'GET') return { json: { data: TYPES } };
       if (path === '/tenant/modules/WORKFLOWS/options' && method === 'GET') return { json: { data: [option('own_levels', true)] } };
       if (path === base && method === 'GET') return { json: shown };
       if (path === '/containers' && query.get('type') === 'HUB' && container.type === 'HUB') return { json: { data: [shown], items: [], page: { next_cursor: null, has_more: false } } };
@@ -104,6 +111,10 @@ test('chromium: a hub adds a level of the workspace in its place and names one f
   const hub = { ...HUB, name: 'Mobile app' };
   const { page, ladderBox, written, errors } = await place(t, { container: hub, ladder: HUB_LADDER });
   assert.deepEqual(await rungNames(ladderBox), ['Epic', 'Story', 'Sub-task'], 'the ladder in the rank order');
+  // Story offers two types, drawn as tiles beside it; Epic's one type adds nothing to its name.
+  const story = ladderBox.getByRole('group', { name: 'Story' });
+  assert.equal(await story.getByRole('img', { name: 'Story', exact: true }).count() + await story.getByRole('img', { name: 'Bug', exact: true }).count(), 2, 'Story shows its two types');
+  assert.equal(await ladderBox.getByRole('group', { name: 'Epic' }).getByRole('img', { name: 'Epic', exact: true }).count(), 0);
   await ladderBox.getByText('This hub chose its own ladder. Another hub\'s ladder does not change.').waitFor({ timeout: 5_000 });
   assert.equal(await ladderBox.getByText('3 of 8 levels in this ladder').count(), 1);
 
@@ -175,6 +186,7 @@ test('chromium: a level taken out says what it reaches, refuses a move its child
   await dialog.getByText('42 entries on Story are reached.').waitFor();
   await dialog.getByText('12 of them have entries below.').waitFor();
   await dialog.getByText('Nothing is deleted.').waitFor();
+  assert.equal(await dialog.getByRole('note').filter({ hasText: 'Nothing is deleted.' }).count(), 1, 'said as a message of its own, as the scene draws it');
   assert.equal(await dialog.getByRole('radio', { name: 'Hide' }).isChecked(), true, 'Hide is the default');
 
   // Moving them to Epic is asked first, and refused: said, and the save held.

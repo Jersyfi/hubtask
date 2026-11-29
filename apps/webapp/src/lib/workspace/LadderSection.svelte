@@ -9,7 +9,7 @@
 
   import { tick, untrack } from 'svelte';
 
-  import { Icon, IconButton, Input, LadderEditor, Menu, Select, SourceChip, Button, type MenuItem, type Rung, type RungColumn } from '@hubtask/design-system/components';
+  import { Icon, IconButton, Input, LadderEditor, Menu, Select, SourceChip, Button, type IconName, type MenuItem, type Rung, type RungColumn } from '@hubtask/design-system/components';
   import { labelTokens } from '@hubtask/design-system';
   import type { Container, EffectiveStructure, LadderLevel, Level, Preset } from '@hubtask/sync-engine';
 
@@ -71,12 +71,16 @@
       const name = nameOf(rung);
       const below = belowOf(rung, ladder, rank);
       const under = below ? ladder.find((each) => each.key === below) : undefined;
+      const level = levelOf(rung.key);
+      // A level's types are drawn where it offers more than its one (scene #s4's Story).
+      const offered = level ? typesOn(level) : [];
       return {
         key: rung.key,
         name,
         shape: String(rung.shape),
         colorToken: colourOf(rung.key),
         below: under ? { name: nameOf(under), shape: String(under.shape), colorToken: colourOf(under.key) } : undefined,
+        types: offered.length > 1 ? offered.map((type) => ({ key: type.key, name: type.name ?? name, icon: type.icon as IconName, colorToken: type.color_token ?? undefined })) : undefined,
         canStandAlone: rung.standalone ?? levelOf(rung.key)?.standalone ?? false,
         canNest: (rung.nests ?? levelOf(rung.key)?.nests ?? 0) > 0,
         isBoard: rung.board === true,
@@ -329,12 +333,15 @@
   .label { margin: 0 0 var(--sp-100); padding: 0; color: var(--text-subtle); font-size: var(--fs-065); font-weight: var(--fw-semibold); text-transform: uppercase; }
   .note { margin: 0; color: var(--text-secondary); font-size: var(--fs-075); }
 
-  .path { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-100); margin: 0; padding: 0; list-style: none; }
+  /* The scene's four steps on one line: a step narrows and wraps its own words before the path wraps. */
+  .path { display: flex; flex-wrap: nowrap; align-items: center; gap: var(--sp-100); margin: 0; padding: 0; list-style: none; }
   .step {
     display: inline-flex;
+    flex: 0 1 auto;
     flex-wrap: wrap;
     align-items: center;
-    gap: var(--sp-100);
+    gap: var(--sp-025) var(--sp-100);
+    min-inline-size: 0;
     padding: var(--sp-100) var(--sp-150);
     border: var(--bw-hairline) solid var(--border-subtle);
     border-radius: var(--r-md);
@@ -407,5 +414,6 @@
   @media (width < 600px) {
     .ladder { padding-inline: var(--sp-200); }
     .cards { grid-template-columns: minmax(0, 1fr); }
+    .path { flex-wrap: wrap; }
   }
 </style>
