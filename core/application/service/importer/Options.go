@@ -34,11 +34,13 @@ var optionParts = []optionPart{
 	{name: "sprints", option: module.Sprints, entities: []string{"sprints", "sprint_entries"}},
 	{name: "estimates", option: module.Estimates, entities: []string{"entry_estimates"}},
 	{name: "types", option: module.TypesForms, entities: []string{"entry_types"}},
+	{name: "page_comments", option: module.PageComments, entities: []string{"page_comments"}},
 }
 
 // leaveOut asks the options for each part the file brings, at the collection the import lands in
 // or at the hub it creates its collections under, and takes out each part its place does not use
-// (application.md §5, UC-WRK-50 check 9): the restore's applier passes no gate. An entry keeps
+// (application.md §5, UC-WRK-50 check 9): the restore's applier passes no gate. The parts are every
+// option-held one a converter writes; the rest of a file is the base or a product's core. An entry keeps
 // landing; one of a type of its own takes its level's system type. It answers the parts left out,
 // counted, for the report.
 func (r Runner) leaveOut(ctx context.Context, run domain.Run, collection work.Container, result *repository.Result) (map[string]int, error) {
