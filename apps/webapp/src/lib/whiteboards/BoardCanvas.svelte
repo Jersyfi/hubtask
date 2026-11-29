@@ -29,28 +29,27 @@
   } from '@hubtask/sync-engine';
   import {
     DEFAULT_SIZE, ROUTES, SHAPES, bounds, box, copy,
-    connectorPoints, elementId, fit, fromMinimap, isKnownKind, minimap, paste, readCopied,
+    connectorPoints, elementId, fit, fromMinimap, minimap, paste, readCopied,
     strokesOf, template, toBoard, zoomAt,
     type Element, type ElementKind, type Pen, type Point, type Shape, type TemplateName,
   } from '@hubtask/whiteboard';
-  import type { IconName } from '@hubtask/design-system/icons';
 
   import { announcer } from '../announce.svelte.ts';
   import EntryPicker from '../entries/EntryPicker.svelte';
-  import { keyboardTool } from './keys.ts';
   import { keyAct } from './keymap.ts';
   import { isLevelWithIslands } from './islands.ts';
-  import { DOCK, PHONE_DOCK, afterUse, neighbourOf } from './dock.ts';
+  import { neighbourOf } from './dock.ts';
   import { BoardStore } from './store/BoardStore.svelte.ts';
   import { wheeled } from './tools/hand.ts';
   import { IDLE, handleDown, pointerDown, pointerMove, pointerUp, type RouterState } from './tools/router.ts';
-  import type { CommandEffect, PointerInfo, Step, Tool, World } from './tools/types.ts';
+  import type { CommandEffect, PointerInfo, Step, World } from './tools/types.ts';
   import { viewCentre } from './peers.ts';
   import { Presence } from './store/presence.svelte.ts';
   import { SessionState } from './store/sessionstate.svelte.ts';
   import BoardList from './BoardList.svelte';
   import BoardTemplates, { templateOf, type BoardStart } from './BoardTemplates.svelte';
   import BoardSvg from './stage/BoardSvg.svelte';
+  import BoardDock from './chrome/BoardDock.svelte';
   import BoardPane from './chrome/panes/BoardPane.svelte';
   import SessionStrip from './chrome/SessionStrip.svelte';
   import StepsIsland from './chrome/StepsIsland.svelte';
@@ -64,10 +63,6 @@
   import { entryTypes, entryTypesOffered, offeredTypes, typesShown } from '../data/entrytypes.svelte.ts';
   import { items } from '../data/items.svelte.ts';
   import { media } from '../data/media.svelte.ts';
-  import { firstPageOf, type FirstPage } from '../files/firstPage.ts';
-  import { viewer } from '../files/viewer.svelte.ts';
-  import { viewOf as fileViewOf } from '../files/viewing.ts';
-  import { formatFileSize } from '../i18n/bytes.ts';
   import {
     BOARD_COLOURS, linkAddress, boardCommentsPath, cardEntries, entryOfNote, notesInFrame, peerColour, 
     placeCarried, whiteboards,
@@ -112,10 +107,8 @@
   const makers = $derived(store.makers);
   const status = $derived(store.status);
   const isLive = $derived(store.isLive);
-  const canRedo = $derived(store.canRedo);
   const pen = $derived<Pen>(store.tool === 'HIGHLIGHTER' ? 'HIGHLIGHTER' : 'PEN');
   let surface = $state<SVGSVGElement | undefined>(undefined);
-  let toolbar = $state<HTMLDivElement | undefined>(undefined);
   let zoombar = $state<HTMLElement | null>(null);
   /** A tablet: the frame's middle widths, where the dock and the corner share the foot only one above the other. */
   const isTablet = $derived(!viewport.isCompact && viewport.isBelowExpanded);
@@ -126,13 +119,9 @@
     const { title, people, titleWidth, peopleWidth, sessionWidth } = store.islands;
     return !title || !people || isLevelWithIslands(store.view.width, sessionWidth, [titleWidth, peopleWidth], Math.min(title.offsetLeft, people.offsetLeft));
   });
-  let isPickingEntry = $state(false);
   let picked = $state<WorkItem | undefined>(undefined);
   let isMakingEntry = $state(false);
   let entryKind = $state<string>('');
-  let isLinking = $state(false);
-  let linkDraft = $state('');
-  let linkAt = $state<Point | undefined>(undefined);
   let templateStart = $state<BoardStart>('RETRO_START_STOP_CONTINUE');
   /** The new board's sheet (scene wnew): open on a board just made and still empty. */
   let isBeginning = $state(untrack(() => isNew && writable && saved.length === 0));
@@ -228,18 +217,8 @@
   const wordsOf = (e: Element) => store.wordsOf(e);
 
   let editor = $state<HTMLTextAreaElement | undefined>(undefined);
-  function edit(id: string) {
-    const e = model.get(id);
-    // An object from a newer Hubtask is never changed here: its words may be members this client does not know.
-    if (!writable || !e || !isKnownKind(e.kind) || e.kind === 'CARD' || e.kind === 'CONNECTOR' || e.kind === 'STROKE' || e.kind === 'LINK' || e.locked) return;
-    store.editing = id;
-    store.draft = e.text ?? '';
-  }
-
-  function commitEdit() {
-    if (store.editing) model.update(store.editing, { text: store.draft });
-    store.editing = undefined;
-  }
+  const edit = (id: string) => store.edit(id);
+  const commitEdit = () => store.commitEdit();
 
   // --- Pointer: the tools' reducers decide, this carries out what they answer (tools/router.ts) -----
 
@@ -259,13 +238,6 @@
   const world = (): World => ({
     tool: store.tool, isWritable: writable, spaceHeld: store.spaceHeld, isGridOn: store.isGridOn, view: store.view, selected: store.selected, shown, hitAt: (at) => store.hitAt(at), get: (id) => model.get(id),
   });
-
-  /** The tool after one use (W-3), and the dock's word for it. */
-  function used() {
-    if (store.tool === 'LINK') { store.tool = 'select'; return; }
-    store.tool = afterUse(store.tool, store.held);
-    if (store.tool === 'select') store.held = false;
-  }
 
   function run(step: Step<RouterState>, event: Event) {
     router = step.state;
@@ -309,12 +281,12 @@
         void store.openPane('comments');
         break;
       case 'link.ask':
-        linkAt = effect.args.at;
-        linkDraft = '';
-        isLinking = true;
+        store.linkAt = effect.args.at;
+        store.linkDraft = '';
+        store.isLinking = true;
         break;
       case 'history.undo': store.undo(); break;
-      case 'tool.used': used(); break;
+      case 'tool.used': store.used(); break;
     }
   }
 
@@ -384,7 +356,7 @@
         break;
       }
       case 'escape':
-        if (act.leavesBoard) (toolbar ?? zoombar)?.querySelector<HTMLElement>('button, select, input')?.focus();
+        if (act.leavesBoard) (store.parts.tools ?? zoombar)?.querySelector<HTMLElement>('button, select, input')?.focus();
         store.selected = []; store.tool = 'select'; store.held = false; presence.following = undefined; store.commentAt = undefined;
         break;
       case 'hand.hold': store.spaceHeld = true; break;
@@ -393,7 +365,7 @@
         announcer.say(t('app.whiteboards.chose_all', { count: String(store.selected.length) }));
         break;
       case 'card.open': if (chosen) openCard(chosen); break;
-      case 'file.open': if (chosen) void openFile(chosen.media_id); break;
+      case 'file.open': if (chosen) void store.openFile(chosen.media_id); break;
       case 'history.undo': store.undo(); break;
       case 'history.redo': store.redo(); break;
       case 'card.tick': if (chosen) void tick(chosen); break;
@@ -403,7 +375,7 @@
       case 'edit': if (chosen) edit(chosen.id); break;
       case 'vote': if (chosen) sessionState.vote(chosen.id); break;
       case 'note.put': { const id = put('STICKY', centre()); if (id) edit(id); break; }
-      case 'tool.pick': pickTool(act.tool, false); break;
+      case 'tool.pick': store.pickTool(act.tool, false); break;
     }
   }
 
@@ -415,38 +387,6 @@
   function openCard(e: Element) {
     const target = cardOf(e);
     if (target?.available) onnavigate(`/items/${target.id}`);
-  }
-
-  /**
-   * Chooses a tool. Pressed with a pointer it waits for the board to be pressed; pressed from the
-   * keyboard (a click with no pointer behind it) it acts at once, at the centre of the view.
-   */
-  function pickTool(next: Tool, byKeyboard: boolean, hold = false) {
-    store.held = hold;
-    store.tool = next;
-    if (next === 'select') store.held = false;
-    if (!byKeyboard) return;
-    if (next === 'COMMENT') {
-      store.tool = 'select';
-      store.commentAt = undefined;
-      void store.openPane('comments');
-      return;
-    }
-    const action = keyboardTool(next);
-    if (action === 'place') {
-      const id = put(next as ElementKind, centre());
-      store.tool = 'select';
-      if (id && (model.get(id)?.kind ?? '') !== 'FRAME') edit(id);
-      else surface?.focus();
-    } else if (action === 'link') {
-      linkAt = centre();
-      linkDraft = '';
-      isLinking = true;
-      store.tool = 'select';
-    } else if (action === 'connect') {
-      store.tool = 'select';
-      announcer.say(t('app.whiteboards.connect_hint'));
-    }
   }
 
   /** Draws a connector between the chosen object and another, as dragging from one to the other does. */
@@ -511,84 +451,23 @@
 
   // --- Web links -----------------------------------------------------------------------------------
 
-  const linkError = $derived(!linkDraft.trim() || linkAddress(linkDraft) ? undefined : t('whiteboards.link_url_invalid'));
+  const linkError = $derived(!store.linkDraft.trim() || linkAddress(store.linkDraft) ? undefined : t('whiteboards.link_url_invalid'));
 
   function putLink() {
-    const url = linkAddress(linkDraft);
-    isLinking = false;
+    const url = linkAddress(store.linkDraft);
+    store.isLinking = false;
     if (!url) return;
-    put('LINK', linkAt ?? centre(), { url });
+    put('LINK', store.linkAt ?? centre(), { url });
   }
 
   // --- Pictures and files (UC-CNV-08) -------------------------------------------------------------
-
-  let isUploading = $state(false);
-
-  /** An upload made one of the board's files, then drawn: a picture as itself, anything else as its card. */
-  async function putFile(file: File) {
-    const at = centre();
-    isUploading = true;
-    try {
-      const object = await media.upload(file, 'ATTACHMENT', { idempotencyKey: crypto.randomUUID() });
-      await whiteboards.placeMedia(board.id, object.id);
-      put(PICTURES.has(object.content_type ?? '') ? 'IMAGE' : 'FILE', at, { media_id: object.id });
-      showFileHint();
-    } catch (error) {
-      toast.show({ text: renderProblem(error as never, messages).message, tone: 'danger' });
-    } finally {
-      isUploading = false;
-    }
-  }
-
-  /** What lies on the board as a picture (F-4); every other file is a card. */
-  const PICTURES = new Set(['image/png', 'image/jpeg', 'image/gif', 'image/webp', 'image/svg+xml']);
-
-  /** Opens the file viewer on one of the board's files, with every other file of the board beside it (F-1). */
-  function openFile(mediaId: string | undefined) {
-    if (!mediaId) return;
-    const files = elements
-      .filter((e) => (e.kind === 'FILE' || e.kind === 'IMAGE') && e.media_id)
-      .map((e) => media.recordOf(e.media_id))
-      .filter((record): record is NonNullable<typeof record> => record !== undefined);
-    const index = files.findIndex((each) => each.id === mediaId);
-    if (index < 0) {
-      toast.show({ text: t('app.whiteboards.file_unavailable'), tone: 'danger' });
-      return;
-    }
-    viewer.open({ files, index, owner: { title: board.title } });
-  }
 
   $effect(() => {
     media.resolve(elements.filter((e) => e.kind === 'FILE' || e.kind === 'IMAGE').map((e) => e.media_id));
   });
 
   // A PDF card shows its first page and its page count, drawn once per file.
-  let firstPages = $state<Record<string, FirstPage>>({});
-  $effect(() => {
-    for (const e of elements) {
-      const record = e.kind === 'FILE' ? media.recordOf(e.media_id) : undefined;
-      if (!record || record.id in firstPages || fileViewOf(record) !== 'pdf') continue;
-      void firstPageOf(record.id, record.size).then((page) => { if (page) firstPages = { ...firstPages, [record.id]: page }; });
-    }
-  });
-
-  /** The card's second line: pages where known, and the size. */
-  function fileLineOf(mediaId: string | undefined): string {
-    const record = media.recordOf(mediaId);
-    if (!record) return '';
-    const size = formatFileSize(record.size, messages.locale, t);
-    const pages = firstPages[record.id]?.pages;
-    return pages ? `${t('app.whiteboards.file_pages', { count: String(pages) })} · ${size}` : size;
-  }
-
-  // The one-time hint (scene `wbfiles`): what happens to a dropped file, once per device.
-  const FILE_HINT = 'hubtask.board.file-hint';
-  let isFileHintShown = $state(false);
-  function showFileHint() {
-    let seen = false;
-    try { seen = localStorage.getItem(FILE_HINT) === 'seen'; localStorage.setItem(FILE_HINT, 'seen'); } catch { /* shown this visit only */ }
-    if (!seen) isFileHintShown = true;
-  }
+  $effect(() => store.readFirstPages());
 
   // --- Templates (research §4.3) -------------------------------------------------------------------
 
@@ -647,7 +526,7 @@
 
   function putEntry() {
     const entry = picked;
-    isPickingEntry = false;
+    store.isPickingEntry = false;
     picked = undefined;
     if (entry) put('CARD', centre(), { target: { kind: 'ENTRY', id: entry.id } });
   }
@@ -694,59 +573,13 @@
 
   // --- The side sheet and the menus (user-experience.md §7.2) --------------------------------------
 
-  /** On a phone the selection bar waits to be asked for; elsewhere it stands above the selection. */
-  let barAsked = $state(false);
-  $effect(() => { if (store.selected.length === 0) untrack(() => { barAsked = false; isMakingEntry = false; }); });
+  $effect(() => { if (store.selected.length === 0) untrack(() => { store.isBarAsked = false; isMakingEntry = false; }); });
 
-  const ICONS: Record<Tool, IconName> = {
-    select: 'mouse-pointer-2', HAND: 'hand', STICKY: 'sticky-note', SHAPE: 'shapes', TEXT: 'type', CONNECTOR: 'move-up-right',
-    FRAME: 'frame', STROKE: 'pencil', HIGHLIGHTER: 'highlighter', ERASER: 'eraser', COMMENT: 'message-circle', LINK: 'link',
-  };
-  /** The dock as drawn here: a reader has the hand and the comment; a phone the four of §7, the rest under ⋯. */
-  const dockGroups = $derived(
-    DOCK.map((group) => ({
-      group: group.group,
-      tools: group.tools.filter((each) => (writable || each.tool === 'select' || each.tool === 'HAND' || each.tool === 'COMMENT') && (!viewport.isCompact || PHONE_DOCK.includes(each.tool))),
-    })).filter((group) => group.tools.length > 0),
-  );
-  const foldedTools = $derived(
-    viewport.isCompact && writable ? DOCK.flatMap((group) => group.tools).filter((each) => !PHONE_DOCK.includes(each.tool)) : [],
-  );
-  /** A picture or file from the insert menu: the platform's chooser alone, no control drawn (user-experience.md §5.10). */
-  function chooseFile(): void {
-    const input = document.createElement('input');
-    input.type = 'file';
-    input.onchange = () => {
-      const file = input.files?.[0];
-      if (file) void putFile(file);
-    };
-    input.click();
-  }
-
-  const insertItems = $derived<MenuItem[]>([
-    ...foldedTools.map((each) => ({ id: `tool:${each.tool}`, label: t(`app.whiteboards.tool_${each.tool.toLowerCase()}`), icon: ICONS[each.tool] })),
-    ...(viewport.isCompact
-      ? [{ id: 'redo', label: t('app.whiteboards.redo'), icon: 'redo-2' as const, disabledReason: canRedo ? undefined : t('app.whiteboards.nothing_to_redo') }]
-      : []),
-    { id: 'tool:LINK', hasSeparatorBefore: foldedTools.length > 0, label: t('app.whiteboards.tool_link'), icon: 'link' },
-    { id: 'file', label: isUploading ? t('app.whiteboards.uploading') : t('app.whiteboards.put_file'), icon: 'paperclip', disabledReason: isUploading ? t('app.whiteboards.uploading') : undefined },
-    { id: 'entry', label: t('app.whiteboards.put_entry'), icon: 'square-check' },
-    // Templates wait for a larger screen (§7 Whiteboard).
-    ...(viewport.isCompact ? [] : [{ id: 'template', label: t('app.whiteboards.template_put_menu'), icon: 'layout-template' as const, hasSeparatorBefore: true }]),
-  ]);
-
-  function insertChose(id: string) {
-    if (id.startsWith('tool:')) pickTool(id.slice(5) as Tool, false);
-    else if (id === 'redo') store.redo();
-    else if (id === 'file') chooseFile();
-    else if (id === 'entry') isPickingEntry = true;
-    else if (id === 'template') store.isTemplating = true;
-  }
   // --- The selection bar (W-4, W-6) ---------------------------------------------------------------
 
   const chosenAll = $derived(store.selected.map((id) => byId.get(id)).filter((e): e is Element => !!e));
   const showsBar = $derived(
-    store.mode === 'surface' && chosenAll.length > 0 && !store.editing && gesture?.kind !== 'move' && gesture?.kind !== 'resize' && (!viewport.isCompact || barAsked),
+    store.mode === 'surface' && chosenAll.length > 0 && !store.editing && gesture?.kind !== 'move' && gesture?.kind !== 'resize' && (!viewport.isCompact || store.isBarAsked),
   );
   /** Where the selection stands on the screen: the bar sits above it, centred. */
   const selectionOnScreen = $derived.by(() => {
@@ -783,7 +616,7 @@
   /** An arrow from the chosen object: the next press on another object ends it. */
   function arrowFrom() {
     if (!chosen) return;
-    pickTool('CONNECTOR', false);
+    store.pickTool('CONNECTOR', false);
     announcer.say(t('app.whiteboards.connect_hint_pointer'));
   }
   function lockAll() {
@@ -828,7 +661,7 @@
     const one = chosen;
     if (id === 'edit' && one) edit(one.id);
     else if (id === 'open' && one) openCard(one);
-    else if (id === 'file' && one) void openFile(one.media_id);
+    else if (id === 'file' && one) void store.openFile(one.media_id);
     else if (id.startsWith('shape:') && one) model.update(one.id, { shape: id.slice(6) as Shape });
     else if (id.startsWith('route:') && one) model.update(one.id, { route: id.slice(6) as Element['route'] });
     else if (id === 'connect' || id === 'add' || id === 'address') { picking = id; pickedId = id === 'address' ? one?.url ?? '' : ''; }
@@ -886,11 +719,11 @@
     cover: (id) => media.coverUrl(id, Date.now()),
     record: (id) => media.recordOf(id),
     fileName: (id) => media.fileNameOf(id),
-    firstPage: (id) => firstPages[id],
-    fileLine: (id) => fileLineOf(id),
+    firstPage: (id) => store.firstPages[id],
+    fileLine: (id) => store.fileLineOf(id),
     openEntry: (id) => onnavigate(`/items/${id}`),
     tick: (e) => void tick(e),
-    openFile: (id) => openFile(id),
+    openFile: (id) => store.openFile(id),
   };
 </script>
 
@@ -925,7 +758,7 @@
       onkeydown={key}
       ondblclick={(event) => {
         const target = store.hitAt(pointOf(event));
-        if (target && (target.kind === 'FILE' || target.kind === 'IMAGE')) openFile(target.media_id);
+        if (target && (target.kind === 'FILE' || target.kind === 'IMAGE')) store.openFile(target.media_id);
         else if (target) edit(target.id);
       }}
     >
@@ -1110,63 +943,15 @@
 
     <SessionStrip {sessionState} {writable} isBeside={!!store.pane && store.pane !== 'frames' && !viewport.isCompact} isLevel={isSessionLevel} bind:width={store.islands.sessionWidth} />
 
-    {#if isFileHintShown}
+    {#if store.isFileHintShown}
       <FloatingBar class="island file-hint" role="status" data-board-file-hint>
         <div><strong>{t('app.whiteboards.file_hint_title')}</strong><p>{t('app.whiteboards.file_hint')}</p></div>
-        <IconButton icon="x" size="sm" tone="subtle" label={t('app.whiteboards.file_hint_close')} onclick={() => (isFileHintShown = false)} />
+        <IconButton icon="x" size="sm" tone="subtle" label={t('app.whiteboards.file_hint_close')} onclick={() => (store.isFileHintShown = false)} />
       </FloatingBar>
     {/if}
     {#if writable}<StepsIsland {store} />{/if}
 
-    {#if store.mode === 'surface'}
-      <div class="dock" role="toolbar" aria-label={t('app.whiteboards.tools')} bind:this={toolbar} data-board-tools>
-        {#each dockGroups as group, g (group.group)}
-          {#if g > 0}<span class="seam" aria-hidden="true"></span>{/if}
-          <div class="dock-group" role="group" aria-label={t(`app.whiteboards.group_${group.group}`)} data-dock-group={group.group}>
-            {#each group.tools as each (each.tool)}
-              <span class="dock-tool">
-                <IconButton
-                  size="sm"
-                  icon={ICONS[each.tool]}
-                  tone="subtle"
-                  aria-pressed={store.tool === each.tool}
-                  aria-keyshortcuts={each.key}
-                  label={`${t(`app.whiteboards.tool_${each.tool.toLowerCase()}`)} (${each.key})`}
-                  data-tool={each.tool}
-                  onclick={(event: MouseEvent) => pickTool(each.tool, event.detail === 0, event.detail === 2)}
-                />
-                {#if !viewport.isCompact}<kbd class="key" aria-hidden="true">{each.key}</kbd>{/if}
-                {#if store.tool === each.tool && store.held}<span class="held" aria-hidden="true"></span>{/if}
-              </span>
-            {/each}
-          </div>
-        {/each}
-        {#if writable}
-          <Menu label={t('app.whiteboards.insert')} items={insertItems} onselect={insertChose} placement={{ side: 'block-start', align: 'center' }}>
-            {#snippet trigger(props)}
-              {#if viewport.isCompact}
-                <IconButton icon="ellipsis" label={t('app.whiteboards.insert')} data-board-insert {...props} />
-              {:else if isTablet}
-                <IconButton size="sm" icon="plus" label={t('app.whiteboards.insert')} data-board-insert {...props} />
-              {:else}
-                <Button size="sm" tone="secondary" icon="plus" data-board-insert {...props}>{t('app.whiteboards.insert_short')}</Button>
-              {/if}
-            {/snippet}
-          </Menu>
-        {/if}
-        {#if viewport.isCompact && store.selected.length > 0 && writable}
-          <IconButton icon="sliders-horizontal" label={t('app.whiteboards.properties')} onclick={() => (barAsked = !barAsked)} />
-        {/if}
-      </div>
-      {#if store.tool === 'SHAPE'}
-        <!-- The shapes in a fan at their tool (W-2). -->
-        <div class="fan" role="radiogroup" aria-label={t('app.whiteboards.shape')} data-board-fan>
-          {#each SHAPES as each (each)}
-            <button type="button" role="radio" class="fan-shape" aria-checked={store.shape === each} onclick={() => (store.shape = each)}>{t(`app.whiteboards.shape_${each.toLowerCase()}`)}</button>
-          {/each}
-        </div>
-      {/if}
-    {/if}
+    {#if store.mode === 'surface'}<BoardDock {store} />{/if}
 
     {#if viewport.isCoarse && !viewport.isCompact && writable && store.mode === 'surface' && !hasTouched}
       <p class="touch-hint" data-board-touch-hint><Icon name="pencil" size="sm" />{t('app.whiteboards.touch_hint')}</p>
@@ -1200,12 +985,12 @@
   </div>
 </div>
 
-{#if isPickingEntry}
-  <Dialog size="l" bind:isOpen={isPickingEntry} title={t('app.whiteboards.put_entry')} dismissLabel={t('app.links.cancel')} onClose={() => (picked = undefined)}
+{#if store.isPickingEntry}
+  <Dialog size="l" bind:isOpen={store.isPickingEntry} title={t('app.whiteboards.put_entry')} dismissLabel={t('app.links.cancel')} onClose={() => (picked = undefined)}
     primary={{ label: t('app.whiteboards.put_entry_confirm'), disabledReason: picked ? undefined : t('app.links.choose_first'), onclick: putEntry }}>
     <EntryPicker chosen={picked} onchoose={(item) => (picked = item)} />
     {#snippet actions()}
-      <Button tone="secondary" onclick={() => (isPickingEntry = false)}>{t('app.links.cancel')}</Button>
+      <Button tone="secondary" onclick={() => (store.isPickingEntry = false)}>{t('app.links.cancel')}</Button>
     {/snippet}
   </Dialog>
 {/if}
@@ -1245,12 +1030,12 @@
   </Dialog>
 {/if}
 
-{#if isLinking}
-  <Dialog size="s" bind:isOpen={isLinking} title={t('app.whiteboards.link_put')} dismissLabel={t('app.links.cancel')}>
-    <Input label={t('app.whiteboards.link_address')} type="url" bind:value={linkDraft} error={linkError} placeholder="https://" />
+{#if store.isLinking}
+  <Dialog size="s" bind:isOpen={store.isLinking} title={t('app.whiteboards.link_put')} dismissLabel={t('app.links.cancel')}>
+    <Input label={t('app.whiteboards.link_address')} type="url" bind:value={store.linkDraft} error={linkError} placeholder="https://" />
     {#snippet actions()}
-      <Button tone="secondary" onclick={() => (isLinking = false)}>{t('app.links.cancel')}</Button>
-      <Button tone="primary" disabledReason={linkDraft.trim() && !linkError ? undefined : t('whiteboards.link_url_invalid')} onclick={putLink}>{t('app.whiteboards.link_put_confirm')}</Button>
+      <Button tone="secondary" onclick={() => (store.isLinking = false)}>{t('app.links.cancel')}</Button>
+      <Button tone="primary" disabledReason={store.linkDraft.trim() && !linkError ? undefined : t('whiteboards.link_url_invalid')} onclick={putLink}>{t('app.whiteboards.link_put_confirm')}</Button>
     {/snippet}
   </Dialog>
 {/if}
@@ -1273,18 +1058,6 @@
   .board :global(.file-hint p) { margin: var(--sp-050) 0 0; color: var(--text-secondary); font-size: var(--fs-090); }
   /* The islands and the selection bar are the one FloatingBar; here only where they stand. */
   .board :global(:is(.island, .selbar)) { position: absolute; }
-  .dock, .fan {
-    position: absolute;
-    display: flex;
-    align-items: center;
-    gap: var(--sp-025);
-    box-sizing: border-box;
-    padding: var(--sp-050);
-    border: var(--bw-hairline) solid var(--border-subtle);
-    border-radius: var(--r-lg);
-    background: var(--bg-raised);
-    box-shadow: var(--shadow-overlay);
-  }
   .board :global(.top-left) { inset-block-start: var(--sp-200); inset-inline-start: var(--sp-200); max-inline-size: calc(50% - var(--sp-300)); }
   .board :global(.top-right) { inset-block-start: var(--sp-200); inset-inline-end: var(--sp-200); }
   .board :global(.bottom-left) { inset-block-end: var(--sp-200); inset-inline-start: var(--sp-200); }
@@ -1320,38 +1093,6 @@
   }
   .board :global(.pager) { inset-block-start: calc(var(--sp-100) + var(--density-control-md-min) + var(--sp-200)); inset-inline: 0; margin-inline: auto; inline-size: fit-content; }
   .pager-name { font-size: var(--fs-075); padding-inline: var(--sp-050); }
-
-  /* The dock at the foot, grouped, each tool with its key (W-2). */
-  .dock {
-    inset-block-end: var(--sp-200);
-    inset-inline: 0;
-    margin-inline: auto;
-    inline-size: fit-content;
-    max-inline-size: calc(100% - 2 * var(--sp-200));
-    overflow-x: auto;
-  }
-  .dock-group { display: flex; gap: var(--sp-025); }
-  .dock-tool { position: relative; display: inline-flex; }
-  .key {
-    position: absolute;
-    inset-block-end: 0;
-    inset-inline-end: var(--sp-025);
-    color: var(--text-subtle);
-    font-family: inherit;
-    font-size: var(--fs-050);
-    line-height: 1;
-    pointer-events: none;
-  }
-  .held { position: absolute; inset-block-start: var(--sp-025); inset-inline-end: var(--sp-025); inline-size: var(--sp-050); block-size: var(--sp-050); border-radius: var(--r-full); background: var(--accent-primary); }
-  .fan {
-    inset-block-end: calc(var(--sp-200) + var(--density-control-md-min) + var(--sp-300));
-    inset-inline: 0;
-    margin-inline: auto;
-    inline-size: fit-content;
-  }
-  .fan-shape { all: unset; padding: var(--sp-050) var(--sp-100); border-radius: var(--r-sm); font-size: var(--fs-075); cursor: pointer; }
-  .fan-shape[aria-checked='true'] { background: var(--accent-primary-subtle); color: var(--text-brand); font-weight: var(--fw-semibold); }
-  .fan-shape:focus-visible { outline: var(--bw-ring) solid var(--focus-ring); }
 
   .corner {
     position: absolute;
@@ -1443,7 +1184,6 @@
   @media (width < 600px) {
     .board :global(.top-left) { inset-block-start: var(--sp-100); inset-inline-start: var(--sp-100); max-inline-size: calc(100% - 2 * var(--sp-100) - var(--sp-1600)); }
     .board :global(.top-right) { inset-block-start: var(--sp-100); inset-inline-end: var(--sp-100); }
-    .dock { inset-block-end: var(--sp-100); }
     .board :global(.bottom-left) { display: none; }
     .corner { inset-block-end: calc(var(--sp-100) + var(--density-control-md-min) + var(--sp-300)); inset-inline-end: var(--sp-100); }
   }

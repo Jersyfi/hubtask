@@ -18,7 +18,7 @@ import type {
   ReferenceTarget, WhiteboardBacklinkList, WhiteboardComment, WhiteboardRead, WhiteboardVersion,
 } from '@hubtask/sync-engine';
 import {
-  FAILURES_BEFORE_SILENCE, LEAVE_SAVE_MS, WRITES, WRITES_FIELD, isSaver, withGroups, type Element, type ElementKind, type Point, type Shape, type Viewport,
+  FAILURES_BEFORE_SILENCE, LEAVE_SAVE_MS, WRITES, WRITES_FIELD, isKnownKind, isSaver, withGroups, type Element, type ElementKind, type Point, type Shape, type Viewport,
 } from '@hubtask/whiteboard';
 
 import { announcer } from '../../announce.svelte.ts';
@@ -32,14 +32,26 @@ import { unsentDocuments } from '../../data/unsentdocs.ts';
 import { liveKeeper } from '../../data/unsentkeeper.ts';
 import { cardEntries, pinOf, threadsOf, whiteboards } from '../../data/whiteboards.svelte.ts';
 import { toast } from '../../frame/toasts.svelte.ts';
+import { firstPageOf, type FirstPage } from '../../files/firstPage.ts';
+import { viewer } from '../../files/viewer.svelte.ts';
+import { viewOf as fileViewOf } from '../../files/viewing.ts';
+import { formatFileSize } from '../../i18n/bytes.ts';
 import { formatDateTime } from '../../i18n/datetime.ts';
 import { messages, t } from '../../i18n/i18n.svelte.ts';
 import { renderProblem } from '../../problem.ts';
+import { keyboardTool } from '../keys.ts';
+import { afterUse } from '../dock.ts';
 import { keepThenReplace } from '../restore.ts';
 import { sceneKey } from '../scene.ts';
 import type { Tool } from '../tools/types.ts';
 import { placed } from './commands.ts';
 import { LiveScene } from './livescene.ts';
+
+/** What lies on the board as a picture (F-4); every other file is a card. */
+const PICTURES = new Set(['image/png', 'image/jpeg', 'image/gif', 'image/webp', 'image/svg+xml']);
+
+/** The one-time hint (scene `wbfiles`): what happens to a dropped file, once per device. */
+const FILE_HINT = 'hubtask.board.file-hint';
 
 /** A pause in the drawing before the scene is saved beside the live document. */
 const SAVE_AFTER = 1200;
@@ -85,8 +97,19 @@ export class BoardStore {
   editing = $state<string | undefined>(undefined);
   draft = $state('');
 
-  /** The template dialog, open. */
+  /** The template dialog, open; the entry picker; the web link's dialog with its address and its place. */
   isTemplating = $state(false);
+  isPickingEntry = $state(false);
+  isLinking = $state(false);
+  linkDraft = $state('');
+  linkAt = $state<Point | undefined>(undefined);
+  /** On a phone the selection bar waits to be asked for; elsewhere it stands above the selection. */
+  isBarAsked = $state(false);
+
+  /** A file on its way up; the file hint shown; a PDF card's first page and page count, drawn once per file. */
+  isUploading = $state(false);
+  isFileHintShown = $state(false);
+  firstPages = $state<Record<string, FirstPage>>({});
   /** The top islands and the session bar as drawn: the bar stands level with the islands where it fits (W-5). */
   islands = $state<{ title: HTMLElement | null; people: HTMLElement | null; titleWidth: number; peopleWidth: number; sessionWidth: number }>({
     title: null, people: null, titleWidth: 0, peopleWidth: 0, sessionWidth: 0,
@@ -487,5 +510,134 @@ export class BoardStore {
     } catch (error) {
       toast.show({ text: renderProblem(error as never, messages).message, tone: 'danger' });
     }
+  }
+
+  // --- Words, edited in their field ---------------------------------------------------------------
+
+  edit(id: string): void {
+    const e = this.model.get(id);
+    // An object from a newer Hubtask is never changed here: its words may be members this client does not know.
+    if (!this.writable || !e || !isKnownKind(e.kind) || e.kind === 'CARD' || e.kind === 'CONNECTOR' || e.kind === 'STROKE' || e.kind === 'LINK' || e.locked) return;
+    this.editing = id;
+    this.draft = e.text ?? '';
+  }
+
+  commitEdit(): void {
+    if (this.editing) this.model.update(this.editing, { text: this.draft });
+    this.editing = undefined;
+  }
+
+  // --- The tools ---------------------------------------------------------------------------------
+
+  /** The tool after one use (W-3), and the dock's word for it. */
+  used(): void {
+    if (this.tool === 'LINK') { this.tool = 'select'; return; }
+    this.tool = afterUse(this.tool, this.held);
+    if (this.tool === 'select') this.held = false;
+  }
+
+  /**
+   * Chooses a tool. Pressed with a pointer it waits for the board to be pressed; pressed from the
+   * keyboard (a click with no pointer behind it) it acts at once, at the centre of the view.
+   */
+  pickTool(next: Tool, byKeyboard: boolean, hold = false): void {
+    this.held = hold;
+    this.tool = next;
+    if (next === 'select') this.held = false;
+    if (!byKeyboard) return;
+    if (next === 'COMMENT') {
+      this.tool = 'select';
+      this.commentAt = undefined;
+      void this.openPane('comments');
+      return;
+    }
+    const action = keyboardTool(next);
+    if (action === 'place') {
+      const id = this.put(next as ElementKind, this.centre());
+      this.tool = 'select';
+      if (id && (this.model.get(id)?.kind ?? '') !== 'FRAME') this.edit(id);
+      else this.parts.surface?.focus();
+    } else if (action === 'link') {
+      this.askLink(this.centre());
+      this.tool = 'select';
+    } else if (action === 'connect') {
+      this.tool = 'select';
+      announcer.say(t('app.whiteboards.connect_hint'));
+    }
+  }
+
+  /** Opens the web link's dialog for a link at a board point. */
+  askLink(at: Point): void {
+    this.linkAt = at;
+    this.linkDraft = '';
+    this.isLinking = true;
+  }
+
+  // --- Pictures and files (UC-CNV-08) -------------------------------------------------------------
+
+  /** An upload made one of the board's files, then drawn: a picture as itself, anything else as its card. */
+  async putFile(file: File): Promise<void> {
+    const at = this.centre();
+    this.isUploading = true;
+    try {
+      const object = await media.upload(file, 'ATTACHMENT', { idempotencyKey: crypto.randomUUID() });
+      await whiteboards.placeMedia(this.board.id, object.id);
+      this.put(PICTURES.has(object.content_type ?? '') ? 'IMAGE' : 'FILE', at, { media_id: object.id });
+      this.#showFileHint();
+    } catch (error) {
+      toast.show({ text: renderProblem(error as never, messages).message, tone: 'danger' });
+    } finally {
+      this.isUploading = false;
+    }
+  }
+
+  /** A picture or file from the insert menu: the platform's chooser alone, no control drawn (user-experience.md §5.10). */
+  chooseFile(): void {
+    const input = document.createElement('input');
+    input.type = 'file';
+    input.onchange = () => {
+      const file = input.files?.[0];
+      if (file) void this.putFile(file);
+    };
+    input.click();
+  }
+
+  #showFileHint(): void {
+    let seen = false;
+    try { seen = localStorage.getItem(FILE_HINT) === 'seen'; localStorage.setItem(FILE_HINT, 'seen'); } catch { /* shown this visit only */ }
+    if (!seen) this.isFileHintShown = true;
+  }
+
+  /** Opens the file viewer on one of the board's files, with every other file of the board beside it (F-1). */
+  openFile(mediaId: string | undefined): void {
+    if (!mediaId) return;
+    const files = this.elements
+      .filter((e) => (e.kind === 'FILE' || e.kind === 'IMAGE') && e.media_id)
+      .map((e) => media.recordOf(e.media_id))
+      .filter((record): record is NonNullable<typeof record> => record !== undefined);
+    const index = files.findIndex((each) => each.id === mediaId);
+    if (index < 0) {
+      toast.show({ text: t('app.whiteboards.file_unavailable'), tone: 'danger' });
+      return;
+    }
+    viewer.open({ files, index, owner: { title: this.board.title } });
+  }
+
+  /** Draws the first page of every PDF card not drawn yet. */
+  readFirstPages(): void {
+    for (const e of this.elements) {
+      const record = e.kind === 'FILE' ? media.recordOf(e.media_id) : undefined;
+      if (!record || record.id in this.firstPages || fileViewOf(record) !== 'pdf') continue;
+      void firstPageOf(record.id, record.size).then((page) => { if (page) this.firstPages = { ...this.firstPages, [record.id]: page }; });
+    }
+  }
+
+  /** A file card's second line: pages where known, and the size. */
+  fileLineOf(mediaId: string | undefined): string {
+    const record = media.recordOf(mediaId);
+    if (!record) return '';
+    const size = formatFileSize(record.size, messages.locale, t);
+    const pages = this.firstPages[record.id]?.pages;
+    return pages ? `${t('app.whiteboards.file_pages', { count: String(pages) })} · ${size}` : size;
   }
 }
