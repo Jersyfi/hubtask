@@ -63,6 +63,13 @@ SELECT id, period_id, hub_id, parent_id, title, description, owner_id, status, c
 FROM goal
 WHERE tenant_id = current_tenant_id() AND id = sqlc.arg('id')::uuid AND deleted_at IS NULL;
 
+-- name: FindTrashedGoal :one
+-- A goal in the trash, read for its restore.
+SELECT id, period_id, hub_id, parent_id, title, description, owner_id, status, confidence,
+       key_results, grade, version
+FROM goal
+WHERE tenant_id = current_tenant_id() AND id = sqlc.arg('id')::uuid AND deleted_at IS NOT NULL;
+
 -- name: LockGoals :exec
 -- Taken before the workspace's goals are counted against their ceiling, for the rest of the
 -- transaction: two creates at once count in turn.

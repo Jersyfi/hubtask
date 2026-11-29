@@ -120,3 +120,45 @@ func TestTheGoalTrashCannotReachAnotherTenant(t *testing.T) {
 		t.Errorf("another workspace restores the goal: %v", err)
 	}
 }
+
+// A trashed goal is read as such for its restore, and a goal outside the trash is not found there.
+func TestATrashedGoalIsFoundForItsRestore(t *testing.T) {
+	ctx := context.Background()
+	tenant, author := seedOwnTenant(ctx, t)
+	other, _ := seedOwnTenant(ctx, t)
+	store := postgres.NewGoalRepository()
+	now := time.Date(2026, 11, 29, 9, 0, 0, 0, time.UTC)
+	period := goal.Period{ID: freshID(t), Name: "Q1", StartOn: 20454, EndOn: 20543}
+	g := goal.Goal{ID: freshID(t), PeriodID: period.ID, Title: "Trashed", OwnerID: author, Status: goal.StatusNone}
+	if err := write(ctx, t, tenant, func(ctx context.Context) error {
+		if err := store.InsertPeriod(ctx, period, author, now); err != nil {
+			return err
+		}
+		if err := store.InsertGoal(ctx, g, author, now); err != nil {
+			return err
+		}
+		if _, err := store.TrashedGoal(ctx, g.ID); !errors.Is(err, shared.ErrNotFound) {
+			t.Errorf("a goal outside the trash read as trashed: %v", err)
+		}
+		return store.TrashGoal(ctx, g, 1, now)
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if err := read(ctx, t, tenant, func(ctx context.Context) error {
+		found, err := store.TrashedGoal(ctx, g.ID)
+		if err != nil || found.Title != "Trashed" || found.PeriodID != period.ID {
+			t.Errorf("trashed goal = %+v %v", found, err)
+		}
+		return nil
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if err := read(ctx, t, other, func(ctx context.Context) error {
+		if _, err := store.TrashedGoal(ctx, g.ID); !errors.Is(err, shared.ErrNotFound) {
+			t.Errorf("another workspace reads the trashed goal: %v", err)
+		}
+		return nil
+	}); err != nil {
+		t.Fatal(err)
+	}
+}

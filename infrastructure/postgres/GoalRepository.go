@@ -446,6 +446,23 @@ func (GoalRepository) Goal(ctx context.Context, id shared.ID) (domain.Goal, erro
 	return goalOf(sqlc.ListGoalsRow(r))
 }
 
+// TrashedGoal reads a goal in the trash; one outside it is not found.
+func (GoalRepository) TrashedGoal(ctx context.Context, id shared.ID) (domain.Goal, error) {
+	queries, err := queriesFrom(ctx)
+	if err != nil {
+		return domain.Goal{}, err
+	}
+	key, err := uuidOf(id)
+	if err != nil {
+		return domain.Goal{}, err
+	}
+	r, err := queries.FindTrashedGoal(ctx, key)
+	if err != nil {
+		return domain.Goal{}, goalError(err, "reading a trashed goal")
+	}
+	return goalOf(sqlc.ListGoalsRow(r))
+}
+
 // InsertGoal writes a new goal.
 func (GoalRepository) InsertGoal(ctx context.Context, g domain.Goal, by shared.ID, at time.Time) error {
 	queries, err := queriesFrom(ctx)

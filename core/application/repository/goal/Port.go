@@ -49,6 +49,8 @@ type Store interface {
 	// TrashGoal puts a goal in the trash with its links and check-ins, and hands the goals under it
 	// to its parent.
 	TrashGoal(ctx context.Context, g domain.Goal, expected int, at time.Time) error
+	// TrashedGoal reads a goal in the trash; one outside it is shared.ErrNotFound.
+	TrashedGoal(ctx context.Context, id shared.ID) (domain.Goal, error)
 	// RestoreGoal brings a trashed goal back under its parent, or at the top where the parent is
 	// trashed or gone; a goal outside the trash is shared.ErrNotFound.
 	RestoreGoal(ctx context.Context, id shared.ID, at time.Time) error

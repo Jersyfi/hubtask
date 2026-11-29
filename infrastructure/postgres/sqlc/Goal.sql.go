@@ -405,6 +405,49 @@ func (q *Queries) FindPortfolioPublicLinkByHash(ctx context.Context, tokenHash [
 	return i, err
 }
 
+const findTrashedGoal = `-- name: FindTrashedGoal :one
+SELECT id, period_id, hub_id, parent_id, title, description, owner_id, status, confidence,
+       key_results, grade, version
+FROM goal
+WHERE tenant_id = current_tenant_id() AND id = $1::uuid AND deleted_at IS NOT NULL
+`
+
+type FindTrashedGoalRow struct {
+	ID          pgtype.UUID
+	PeriodID    pgtype.UUID
+	HubID       pgtype.UUID
+	ParentID    pgtype.UUID
+	Title       string
+	Description string
+	OwnerID     pgtype.UUID
+	Status      string
+	Confidence  int32
+	KeyResults  []byte
+	Grade       *float64
+	Version     int32
+}
+
+// A goal in the trash, read for its restore.
+func (q *Queries) FindTrashedGoal(ctx context.Context, id pgtype.UUID) (FindTrashedGoalRow, error) {
+	row := q.db.QueryRow(ctx, findTrashedGoal, id)
+	var i FindTrashedGoalRow
+	err := row.Scan(
+		&i.ID,
+		&i.PeriodID,
+		&i.HubID,
+		&i.ParentID,
+		&i.Title,
+		&i.Description,
+		&i.OwnerID,
+		&i.Status,
+		&i.Confidence,
+		&i.KeyResults,
+		&i.Grade,
+		&i.Version,
+	)
+	return i, err
+}
+
 const gradeGoal = `-- name: GradeGoal :execrows
 UPDATE goal SET grade = $1::double precision, updated_at = $2, version = version + 1
 WHERE tenant_id = current_tenant_id() AND id = $3::uuid AND grade IS NULL

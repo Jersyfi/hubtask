@@ -724,6 +724,14 @@ func (m *memory) TrashGoal(_ context.Context, g domain.Goal, _ int, _ time.Time)
 	return nil
 }
 
+func (m *memory) TrashedGoal(_ context.Context, id shared.ID) (domain.Goal, error) {
+	g, ok := m.trashed[id]
+	if !ok {
+		return domain.Goal{}, shared.ErrNotFound
+	}
+	return g, nil
+}
+
 func (m *memory) RestoreGoal(_ context.Context, id shared.ID, _ time.Time) error {
 	g, ok := m.trashed[id]
 	if !ok {
