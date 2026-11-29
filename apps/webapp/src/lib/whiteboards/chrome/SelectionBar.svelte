@@ -164,7 +164,7 @@
       </Popover>
     {:else if id === 'text.size'}
       <Menu label={t('app.whiteboards.size')} items={(['S', 'M', 'L'] as const).map((each) => ({ id: each, label: t(`app.whiteboards.size_${each.toLowerCase()}`), isChecked: each === sizeNow }))} onselect={(next: string) => store.sizeTo(next as Size)} placement={{ side: 'block-start', align: 'center' }}>
-        {#snippet trigger(props)}{#if isFoot}<IconButton icon="type" label={`${t('app.whiteboards.size')}: ${sizeNow}`} {...props} />{:else}<Button size="sm" tone="subtle" icon="type" aria-label={`${t('app.whiteboards.size')}: ${sizeNow}`} {...props}>{sizeNow}{@render caret()}</Button>{/if}{/snippet}
+        {#snippet trigger(props)}{#if isFoot}<IconButton icon="a-large-small" label={`${t('app.whiteboards.size')}: ${sizeNow}`} {...props} />{:else}<Button size="sm" tone="subtle" icon="a-large-small" aria-label={`${t('app.whiteboards.size')}: ${sizeNow}`} {...props}>{sizeNow}{@render caret()}</Button>{/if}{/snippet}
       </Menu>
     {:else if id === 'shape.outline' && chosen}
       <Menu label={t('app.whiteboards.shape')} items={SHAPES.map((each) => ({ id: each, label: t(`app.whiteboards.shape_${each.toLowerCase()}`), isChecked: each === (chosen.shape ?? 'RECTANGLE') }))} onselect={(next: string) => store.model.update(chosen.id, { shape: next as Shape })} placement={{ side: 'block-start', align: 'start' }}>

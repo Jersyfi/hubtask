@@ -614,7 +614,8 @@ test('chromium: the bar holds each kind\'s row in the concept\'s order, the lock
   await page.locator('[data-bar="text.size"] button').click();
   const sizes = page.getByRole('menu', { name: 'Size' });
   await sizes.waitFor({ timeout: 5_000 });
-  assert.equal(await sizes.getByRole('menuitemradio', { name: 'Medium' }).getAttribute('aria-checked'), 'true', 'the size menu does not mark the size that holds');
+  assert.deepEqual(await sizes.getByRole('menuitemradio').evaluateAll((all) => all.map((item) => item.textContent.trim())), ['S · small', 'M · normal', 'L · large'], 'the size menu\'s rows (scene select)');
+  assert.equal(await sizes.getByRole('menuitemradio', { name: 'M · normal' }).getAttribute('aria-checked'), 'true', 'the size menu does not mark the size that holds');
   await page.keyboard.press('Escape');
   // The newer kind's ⋯ holds Remove alone.
   await page.keyboard.press('Escape');

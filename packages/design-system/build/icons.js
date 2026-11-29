@@ -245,6 +245,7 @@ export const DECLARED = {
     'group': 'group', // group the chosen
     'layers': 'layers', // bring to the front
     'lock-open': 'lock-open', // the locked bar's Unlock (W-10): the lock, open
+    'a-large-small': 'a-large-small', // the bar's text size (scene select)
   },
 };
 
