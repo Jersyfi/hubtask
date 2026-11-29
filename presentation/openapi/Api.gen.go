@@ -21031,6 +21031,12 @@ type JumbleEntryConvert struct {
 	// CollectionId The destination. The caller's rights there are checked by the item create.
 	CollectionId openapi_types.UUID `json:"collection_id"`
 
+	// Level The key of a level of the destination's ladder. Omitted: the level the item create chooses for the type and the parent.
+	Level *string `json:"level,omitempty"`
+
+	// ParentId The entry the item sits under, in the destination collection; the item create checks it against the ladder.
+	ParentId *openapi_types.UUID `json:"parent_id,omitempty"`
+
 	// Title The item's title. Defaults to the entry's subject, then to the first line of its body; required for an entry with no text.
 	Title *string                 `json:"title,omitempty"`
 	Type  *JumbleEntryConvertType `json:"type,omitempty"`

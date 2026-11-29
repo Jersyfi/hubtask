@@ -1870,6 +1870,8 @@ var generatedCommands = []door{
 		Body: []doorParam{
 			{Name: "bucket_id", Kind: "uuid", Help: "The board column, when the destination has a board", Required: false},
 			{Name: "collection_id", Kind: "uuid", Help: "The destination", Required: true},
+			{Name: "level", Kind: "string", Help: "The key of a level of the destination's ladder", Required: false},
+			{Name: "parent_id", Kind: "uuid", Help: "The entry the item sits under, in the destination collection; the item create checks it against the …", Required: false},
 			{Name: "title", Kind: "string", Help: "The item's title", Required: false},
 			{Name: "type", Kind: "string", Help: "", Required: false},
 		},

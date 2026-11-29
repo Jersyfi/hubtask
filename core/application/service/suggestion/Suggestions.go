@@ -741,7 +741,7 @@ var draftableActions = map[string]draftable{
 	},
 	"CONVERT_JUMBLE_ENTRY": {
 		Fields: map[string]fieldUse{"collection_id": useCollection, "type": useItemType, "title": useText},
-		Never:  []string{"bucket_id"},
+		Never:  []string{"bucket_id", "level", "parent_id"},
 	},
 }
 

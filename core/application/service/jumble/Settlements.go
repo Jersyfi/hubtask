@@ -76,6 +76,8 @@ type ConvertCommand struct {
 	BucketID     shared.ID
 	Title        string
 	Type         string
+	Level        string
+	ParentID     shared.ID
 }
 
 // Execute converts.
@@ -126,6 +128,12 @@ func (h ConvertJumbleEntry) Execute(
 		}
 		if !cmd.BucketID.IsZero() {
 			input["bucket_id"] = cmd.BucketID.String()
+		}
+		if level := strings.TrimSpace(cmd.Level); level != "" {
+			input["level"] = level
+		}
+		if !cmd.ParentID.IsZero() {
+			input["parent_id"] = cmd.ParentID.String()
 		}
 		// A mail sorted in keeps what it said and what it carried, as one delivered straight to
 		// the collection would (ADR-0092 decision 6).

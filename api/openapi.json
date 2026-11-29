@@ -65833,6 +65833,15 @@
               "ACTIVITY"
             ],
             "default": "TASK"
+          },
+          "level": {
+            "type": "string",
+            "description": "The key of a level of the destination's ladder. Omitted: the level the item create chooses for the type and the parent.\n"
+          },
+          "parent_id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "The entry the item sits under, in the destination collection; the item create checks it against the ladder.\n"
           }
         }
       },

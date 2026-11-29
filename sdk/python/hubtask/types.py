@@ -4682,6 +4682,8 @@ class JumbleEntryConvert(TypedDict, total=False):
     bucket_id: str
     title: str
     type: Literal["TASK", "WORK_PACKAGE", "ACTIVITY"]
+    level: str
+    parent_id: str
 
 class JumbleEntryPage(TypedDict, total=False):
     data: Required[list["JumbleEntry"]]
