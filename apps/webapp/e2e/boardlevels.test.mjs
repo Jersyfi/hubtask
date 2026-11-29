@@ -469,11 +469,18 @@ test('chromium: L1 - Alt and an arrow carry a card into the next column by keybo
 // entries (`board_placing`); the board says so, and an entry not yet placed has no column.
 test('chromium: L1 - while a new board level is placed the board says so, the unplaced entries in Without column', async (t) => {
   const browser = await sharedChromium(t);
-  const settings = { ...COLLECTION.structure.settings, ladder: [{ key: 'story', shape: 'TASK', name: 'Story', board: true }], board_placing: true };
-  const { page, context } = await at(browser, 'COLUMNS', { view: 'Board', columnless: [ITEMS[1].id], structure: { ...COLLECTION.structure, settings } });
+  // The rung carries no name of its own, as a ladder's rungs normally do not: the workspace's level names it.
+  const settings = { ...COLLECTION.structure.settings, ladder: [{ key: 'story', shape: 'TASK', name: null, board: true }], board_placing: true };
+  const story = {
+    key: 'story', shape: 'TASK', system: false, name: 'Story', plural_name: null, translations: {}, icon: 'flag', rank: 0, children: [],
+    standalone: true, nests: 0, board: true, hub_id: null, archived: false, version: 1,
+  };
+  const answer = (request, path) => (request.method() === 'GET' && path === '/levels' ? { json: { data: [story], release_waiting: false } } : undefined);
+  const { page, context } = await at(browser, 'COLUMNS', { view: 'Board', columnless: [ITEMS[1].id], structure: { ...COLLECTION.structure, settings }, answer });
   t.after(() => context.close());
   const notice = page.locator('[data-board-placing]');
-  await notice.getByText('Placing the entries on Story in the columns.').waitFor({ timeout: 15_000 });
+  await notice.waitFor({ timeout: 15_000 });
+  assert.match((await notice.textContent()) ?? '', /Placing the entries on Story in the columns\./, 'the level is named from the workspace\'s levels');
   await notice.getByText('The board shows the entries not yet placed in Without column.').waitFor();
   assert.equal(await notice.locator('b').filter({ hasText: 'Placing the entries on Story in the columns.' }).count(), 1, 'the message leads with its words in bold, as scene #s4 says it');
   const unplaced = page.locator('[data-column-zone="none"]');
