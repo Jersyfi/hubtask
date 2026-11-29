@@ -1237,6 +1237,18 @@ timer: a `RELATIVE_DATE` trigger anchored on the completion or on a date field (
 
 ### 3.8 Pages (context: Knowledge, M3)
 
+A page is a **note**, and notes are the base of every hub beside its lists: no switch turns them
+off. Whether or not a hub uses the Wiki (`KNOWLEDGE`), a note is written, read, found, kept with
+its versions, labelled, given files, exported, copied, trashed and restored, and moved to another
+hub after a pre-check that names what would change. The Wiki is the notes' depth. Its core is the
+page tree, templates, sharing and restricting a page, and covers; its options are page comments,
+*Drafts* (`knowledge.drafts`), *Verification*, *Sharing outside* (`knowledge.public_links`),
+translations and help articles. Where a hub does not use the Wiki, its pages are one flat list
+that leaves out posts' pages, templates and language variants; a restriction and a personal
+space's owner still hold on every read. Switching the Wiki on gives every note its options where it
+stands; switching it off keeps every page readable as a note. The rest of this section describes
+what a page is with the Wiki.
+
 A hub is a space: its `Page`s form a tree under it (`parent_id`, a fractional `order_key` among
 siblings, at most twelve levels and 5,000 pages per space). A page is not an entry - no level,
 completion or status - and is judged at its hub: READ to read, WRITE_ITEMS to write and comment,
@@ -1664,6 +1676,7 @@ choice is not the obvious one:
 | Jobs | `GetJob` asks for `READ`, `CancelJob` for `STRUCTURE`, both at the tenant (a job belongs to no container). A job answers its status, its progress where computable, a result reference and the last failure's code — never the payload, attempts, lease or deduplication key |
 | Automation | [automation.md](./automation.md) §2.1 |
 | Products and options | `ListModuleOptions`, `SetModuleOption` and `PreviewModuleOptionReach` ask for `STRUCTURE` at the place they read or write - the workspace, a hub or a collection -, and `SetModuleStandardSet` for `STRUCTURE` at the workspace. A flag option is decided as its flag, and an agent never switches one (`module.agent_decides_flag_not`) |
+| The base on every object | Export, move, copy, trash and restore, history, search, references and backlinks, files and the audit trail are never an option. `ExportPage`, `ExportWhiteboard`, `ExportTimeRecords` and `ExportCis` carry no product: they read, for the reader's own export, data a product that is off hides, within the reader's rights (`READ` at the hub for notes, boards and objects; one's own time records or those one approves). `MovePageToHub` and `MoveWhiteboardToHub` ask for `WRITE_ITEMS` at both hubs and refuse what their previews name as an obstacle; the pages under a note go with it. `CopyGoal`, `CopyCi` and `CopyWhiteboard` need a source the caller reads and ask for `WRITE_ITEMS` where the copy lands; a goal's copy leaves its check-ins and linked entries, an object's its relations. A goal, a dashboard, a sprint, a release and a time record go to the one trash and are restored from it like a note; the trash retention deletes them for good. `MakeEntryFromNote`, `WriteNoteAboutEntry` and `FileJumbleEntryAsNote` leave a reference both ways, and neither object turns into the other |
 | Private hubs | `CreateContainer` with `private: true` asks no `STRUCTURE`: any person holding a role anywhere in the workspace makes one and owns it. `SetHubPrivacy` (`PUT /containers/{id}/privacy`) marks with `STRUCTURE` on the workspace and `OWNER` on the hub itself, unmarks with that `OWNER` alone. `ListPrivateHubs` asks for `MANAGE_MEMBERS` and names no hub ([identity.md](./identity.md) §22) |
 
 ---
