@@ -11413,6 +11413,7 @@ func (e TrashEntryHeldBy) Valid() bool {
 // Defines values for TrashEntryKind.
 const (
 	TrashEntryKindCONTAINER  TrashEntryKind = "CONTAINER"
+	TrashEntryKindGOAL       TrashEntryKind = "GOAL"
 	TrashEntryKindITEM       TrashEntryKind = "ITEM"
 	TrashEntryKindPAGE       TrashEntryKind = "PAGE"
 	TrashEntryKindWHITEBOARD TrashEntryKind = "WHITEBOARD"
@@ -11422,6 +11423,8 @@ const (
 func (e TrashEntryKind) Valid() bool {
 	switch e {
 	case TrashEntryKindCONTAINER:
+		return true
+	case TrashEntryKindGOAL:
 		return true
 	case TrashEntryKindITEM:
 		return true
@@ -13063,6 +13066,7 @@ func (e ListTimesheetsParamsState) Valid() bool {
 // Defines values for ListTrashParamsKind.
 const (
 	ListTrashParamsKindCONTAINER  ListTrashParamsKind = "CONTAINER"
+	ListTrashParamsKindGOAL       ListTrashParamsKind = "GOAL"
 	ListTrashParamsKindITEM       ListTrashParamsKind = "ITEM"
 	ListTrashParamsKindPAGE       ListTrashParamsKind = "PAGE"
 	ListTrashParamsKindWHITEBOARD ListTrashParamsKind = "WHITEBOARD"
@@ -13072,6 +13076,8 @@ const (
 func (e ListTrashParamsKind) Valid() bool {
 	switch e {
 	case ListTrashParamsKindCONTAINER:
+		return true
+	case ListTrashParamsKindGOAL:
 		return true
 	case ListTrashParamsKindITEM:
 		return true
@@ -28153,13 +28159,13 @@ type TotpEnrollmentStart struct {
 
 // TrashEntry One deletion, as the trash lists it. A projection rather than the object: it carries what the view shows and what restoring it needs, and reading the entry back in full is a second request to the object's own endpoint.
 type TrashEntry struct {
-	// CollectionId The collection an entry belongs to. Null for a container, a page and a whiteboard.
+	// CollectionId The collection an entry belongs to. Null for a container, a page, a whiteboard and a goal.
 	CollectionId *openapi_types.UUID `json:"collection_id"`
 
 	// DeletedAt When it went in, and the moment the retention period runs from.
 	DeletedAt time.Time `json:"deleted_at"`
 
-	// DeletedBy Who put it there. Null for anything deleted before the columns existed: those rows were never asked who, and answering from the audit trail would be taking a fact out of a source behind a permission most members do not hold - which is the whole reason this field is on the projection rather than left to a client to join.
+	// DeletedBy Who put it there. Null for a goal, and for anything deleted before the columns existed: those rows were never asked who, and answering from the audit trail would be taking a fact out of a source behind a permission most members do not hold - which is the whole reason this field is on the projection rather than left to a client to join.
 	DeletedBy *Actor `json:"deleted_by"`
 
 	// Held Whether a legal hold or a restriction of processing keeps this deletion: a hold names the workspace, its hub or collection, the entry or one above or below it in the same deletion, or a person whose own data is in it; a restriction is on a person whose own data is in it. While it stands the automatic removal does not take the deletion, so `purge_after` is not when it goes - it goes at the first run after it ends and the moment has passed. `held_by` says which; which hold, and why, is the legal holds' to say. Deleting it for good or emptying the trash is a person's own act, and a restriction does not stop it.
@@ -28168,26 +28174,26 @@ type TrashEntry struct {
 	// HeldBy What keeps the deletion while `held` is true - a legal hold before a restriction where both apply - and null while it is not held.
 	HeldBy *TrashEntryHeldBy `json:"held_by,omitempty"`
 
-	// HubId The hub it sits under, a page's and a whiteboard's included. Null for a hub, which is its own level. Required and nullable rather than optional, like the two below it: this list mixes kinds by design, so a field that appeared only for some rows would be one a client could not read unconditionally.
+	// HubId The hub it sits under, a page's and a whiteboard's included. Null for a hub, which is its own level, and for a goal of the workspace. Required and nullable rather than optional, like the two below it: this list mixes kinds by design, so a field that appeared only for some rows would be one a client could not read unconditionally.
 	HubId *openapi_types.UUID `json:"hub_id"`
 	Id    openapi_types.UUID  `json:"id"`
 
-	// Kind Which endpoint restores it: a container's, an entry's, a page's or a whiteboard's `:restore`. A client meeting a kind it does not know shows the entry without a restore.
+	// Kind Which endpoint restores it: a container's, an entry's, a page's, a whiteboard's or a goal's `:restore`. A client meeting a kind it does not know shows the entry without a restore.
 	Kind TrashEntryKind `json:"kind"`
 
-	// ParentId Where it would go back to - the hub of a collection, the entry above an entry, the page above a page. Null for a whiteboard, which sits in its hub.
+	// ParentId Where it would go back to - the hub of a collection, the entry above an entry, the page above a page, the goal above a goal. Null for a whiteboard, which sits in its hub.
 	ParentId *openapi_types.UUID `json:"parent_id"`
 
 	// PurgeAfter The earliest moment the automatic removal takes it, unless a legal hold or a restriction of processing keeps it (`held`): the workspace's trash period from `deleted_at`, and never sooner than the longest a device may stay offline, so that every device has learnt of the deletion first. The removal runs on its own schedule, so it goes at the first run after this moment. Deleting it for good or emptying the trash takes it at once.
 	PurgeAfter time.Time `json:"purge_after"`
 
-	// Subtype HUB or COLLECTION for a container, TASK, WORK_PACKAGE or ACTIVITY for an entry, PAGE for a page and WHITEBOARD for a whiteboard.
+	// Subtype HUB or COLLECTION for a container, TASK, WORK_PACKAGE or ACTIVITY for an entry, PAGE for a page, WHITEBOARD for a whiteboard and GOAL for a goal.
 	Subtype string `json:"subtype"`
 
-	// Title The container's name, the entry's, the page's or the whiteboard's title.
+	// Title The container's name, the entry's, the page's, the whiteboard's or the goal's title.
 	Title string `json:"title"`
 
-	// TrashBatchId The deletion every row of one act shares. It is what a restore is keyed on, and what tells a client that two entries went together. A page's or a whiteboard's is its own identifier: a page goes with the pages under it that were trashed at the same moment, and its restore brings back exactly those.
+	// TrashBatchId The deletion every row of one act shares. It is what a restore is keyed on, and what tells a client that two entries went together. A page's or a whiteboard's is its own identifier: a page goes with the pages under it that were trashed at the same moment, and its restore brings back exactly those. A goal's is its own identifier too: it goes alone.
 	TrashBatchId openapi_types.UUID `json:"trash_batch_id"`
 
 	// Version The row's version, so a restore can be sent with the version it was read at.
@@ -28197,7 +28203,7 @@ type TrashEntry struct {
 // TrashEntryHeldBy What keeps the deletion while `held` is true - a legal hold before a restriction where both apply - and null while it is not held.
 type TrashEntryHeldBy string
 
-// TrashEntryKind Which endpoint restores it: a container's, an entry's, a page's or a whiteboard's `:restore`. A client meeting a kind it does not know shows the entry without a restore.
+// TrashEntryKind Which endpoint restores it: a container's, an entry's, a page's, a whiteboard's or a goal's `:restore`. A client meeting a kind it does not know shows the entry without a restore.
 type TrashEntryKind string
 
 // TrashPage defines model for TrashPage.
@@ -40419,6 +40425,13 @@ type ClientInterface interface {
 	// Corresponds with DELETE /goals/{goalId}/entries/{entryId} (the `UnlinkGoalEntry` operationId).
 	UnlinkGoalEntry(ctx context.Context, goalId GoalId, entryId openapi_types.UUID, reqEditors ...RequestEditorFn) (*http.Response, error)
 
+	// RestoreGoal Bring a goal back from the trash
+	//
+	// With its links and check-ins, under its parent where that parent is outside the trash, else at the top; the goals that moved up when it went stay where they are. Needs WRITE_ITEMS at the goal's place. A workspace that holds as many goals as its ceiling takes none back (409 `goals.limit`).
+	//
+	// Corresponds with POST /goals/{goalId}:restore (the `RestoreGoal` operationId).
+	RestoreGoal(ctx context.Context, goalId GoalId, reqEditors ...RequestEditorFn) (*http.Response, error)
+
 	// ListGroups The workspace's groups
 	//
 	// Every group of the workspace, by name. Any member may read it, for the reason any member
@@ -46717,7 +46730,7 @@ type ClientInterface interface {
 	// ListTrash What is in the trash
 	//
 	// One entry per deletion, newest first - not one per deleted row. A hub with two hundred entries under it went into the trash as one act and comes back as one act, so what is listed is the root of each deletion: the thing somebody deleted. The batch beside it is what took the rest, and restoring the root brings all of it back.
-	// It is the one trash: hubs, collections, entries, pages and whiteboards, each with the same `purge_after` and `held`, and restored through its own kind's `:restore`. `kind` narrows it to one kind; a hub's trashed pages are the same list narrowed to that kind.
+	// It is the one trash: hubs, collections, entries, pages, whiteboards and goals, each with the same `purge_after` and `held`, and restored through its own kind's `:restore`. `kind` narrows it to one kind; a hub's trashed pages are the same list narrowed to that kind.
 	// The list spans hubs, so it is narrowed to what the caller may see rather than refused: an entry deleted out of a hub the caller has no access to is not in the page. Pages can therefore be shorter than the requested size; walk on until has_more is false. A restricted page is listed only to the people its restriction admits.
 	//
 	// Corresponds with GET /trash (the `ListTrash` operationId).
@@ -58495,6 +58508,23 @@ func (c *Client) LinkGoalEntries(ctx context.Context, goalId GoalId, body LinkGo
 // Corresponds with DELETE /goals/{goalId}/entries/{entryId} (the `UnlinkGoalEntry` operationId).
 func (c *Client) UnlinkGoalEntry(ctx context.Context, goalId GoalId, entryId openapi_types.UUID, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewUnlinkGoalEntryRequest(c.Server, goalId, entryId)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// RestoreGoal Bring a goal back from the trash
+//
+// With its links and check-ins, under its parent where that parent is outside the trash, else at the top; the goals that moved up when it went stay where they are. Needs WRITE_ITEMS at the goal's place. A workspace that holds as many goals as its ceiling takes none back (409 `goals.limit`).
+//
+// Corresponds with POST /goals/{goalId}:restore (the `RestoreGoal` operationId).
+func (c *Client) RestoreGoal(ctx context.Context, goalId GoalId, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewRestoreGoalRequest(c.Server, goalId)
 	if err != nil {
 		return nil, err
 	}
@@ -71922,7 +71952,7 @@ func (c *Client) WithdrawTimesheet(ctx context.Context, week WeekOfTimesheet, re
 // ListTrash What is in the trash
 //
 // One entry per deletion, newest first - not one per deleted row. A hub with two hundred entries under it went into the trash as one act and comes back as one act, so what is listed is the root of each deletion: the thing somebody deleted. The batch beside it is what took the rest, and restoring the root brings all of it back.
-// It is the one trash: hubs, collections, entries, pages and whiteboards, each with the same `purge_after` and `held`, and restored through its own kind's `:restore`. `kind` narrows it to one kind; a hub's trashed pages are the same list narrowed to that kind.
+// It is the one trash: hubs, collections, entries, pages, whiteboards and goals, each with the same `purge_after` and `held`, and restored through its own kind's `:restore`. `kind` narrows it to one kind; a hub's trashed pages are the same list narrowed to that kind.
 // The list spans hubs, so it is narrowed to what the caller may see rather than refused: an entry deleted out of a hub the caller has no access to is not in the page. Pages can therefore be shorter than the requested size; walk on until has_more is false. A restricted page is listed only to the people its restriction admits.
 //
 // Corresponds with GET /trash (the `ListTrash` operationId).
@@ -91146,6 +91176,40 @@ func NewUnlinkGoalEntryRequest(server string, goalId GoalId, entryId openapi_typ
 	}
 
 	req, err := http.NewRequest(http.MethodDelete, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewRestoreGoalRequest constructs an http.Request for the RestoreGoal method
+func NewRestoreGoalRequest(server string, goalId GoalId) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "goalId", goalId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/goals/%s:restore", pathParam0)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), nil)
 	if err != nil {
 		return nil, err
 	}
@@ -122620,6 +122684,15 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with DELETE /goals/{goalId}/entries/{entryId} (the `UnlinkGoalEntry` operationId).
 	UnlinkGoalEntryWithResponse(ctx context.Context, goalId GoalId, entryId openapi_types.UUID, reqEditors ...RequestEditorFn) (*UnlinkGoalEntryResult, error)
 
+	// RestoreGoalWithResponse Bring a goal back from the trash
+	//
+	// With its links and check-ins, under its parent where that parent is outside the trash, else at the top; the goals that moved up when it went stay where they are. Needs WRITE_ITEMS at the goal's place. A workspace that holds as many goals as its ceiling takes none back (409 `goals.limit`).
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /goals/{goalId}:restore (the `RestoreGoal` operationId).
+	RestoreGoalWithResponse(ctx context.Context, goalId GoalId, reqEditors ...RequestEditorFn) (*RestoreGoalResult, error)
+
 	// ListGroupsWithResponse The workspace's groups
 	//
 	// Every group of the workspace, by name. Any member may read it, for the reason any member
@@ -129530,7 +129603,7 @@ type ClientWithResponsesInterface interface {
 	// ListTrashWithResponse What is in the trash
 	//
 	// One entry per deletion, newest first - not one per deleted row. A hub with two hundred entries under it went into the trash as one act and comes back as one act, so what is listed is the root of each deletion: the thing somebody deleted. The batch beside it is what took the rest, and restoring the root brings all of it back.
-	// It is the one trash: hubs, collections, entries, pages and whiteboards, each with the same `purge_after` and `held`, and restored through its own kind's `:restore`. `kind` narrows it to one kind; a hub's trashed pages are the same list narrowed to that kind.
+	// It is the one trash: hubs, collections, entries, pages, whiteboards and goals, each with the same `purge_after` and `held`, and restored through its own kind's `:restore`. `kind` narrows it to one kind; a hub's trashed pages are the same list narrowed to that kind.
 	// The list spans hubs, so it is narrowed to what the caller may see rather than refused: an entry deleted out of a hub the caller has no access to is not in the page. Pages can therefore be shorter than the requested size; walk on until has_more is false. A restricted page is listed only to the people its restriction admits.
 	//
 	// Returns a wrapper object for the known response body format(s).
@@ -149056,6 +149129,54 @@ func (r UnlinkGoalEntryResult) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r UnlinkGoalEntryResult) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type RestoreGoalResult struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *Goal
+	// ApplicationproblemJSON4XX the response for an HTTP 4XX `application/problem+json` response
+	ApplicationproblemJSON4XX *Problem
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r RestoreGoalResult) GetJSON200() *Goal {
+	return r.JSON200
+}
+
+// GetApplicationproblemJSON4XX returns the response for an HTTP 4XX `application/problem+json` response
+func (r RestoreGoalResult) GetApplicationproblemJSON4XX() *Problem {
+	return r.ApplicationproblemJSON4XX
+}
+
+// GetBody returns the raw response body bytes
+func (r RestoreGoalResult) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r RestoreGoalResult) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r RestoreGoalResult) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r RestoreGoalResult) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -184592,6 +184713,21 @@ func (c *ClientWithResponses) UnlinkGoalEntryWithResponse(ctx context.Context, g
 	return ParseUnlinkGoalEntryResult(rsp)
 }
 
+// RestoreGoalWithResponse Bring a goal back from the trash
+//
+// With its links and check-ins, under its parent where that parent is outside the trash, else at the top; the goals that moved up when it went stay where they are. Needs WRITE_ITEMS at the goal's place. A workspace that holds as many goals as its ceiling takes none back (409 `goals.limit`).
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /goals/{goalId}:restore (the `RestoreGoal` operationId).
+func (c *ClientWithResponses) RestoreGoalWithResponse(ctx context.Context, goalId GoalId, reqEditors ...RequestEditorFn) (*RestoreGoalResult, error) {
+	rsp, err := c.RestoreGoal(ctx, goalId, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseRestoreGoalResult(rsp)
+}
+
 // ListGroupsWithResponse The workspace's groups
 //
 // Every group of the workspace, by name. Any member may read it, for the reason any member
@@ -195774,7 +195910,7 @@ func (c *ClientWithResponses) WithdrawTimesheetWithResponse(ctx context.Context,
 // ListTrashWithResponse What is in the trash
 //
 // One entry per deletion, newest first - not one per deleted row. A hub with two hundred entries under it went into the trash as one act and comes back as one act, so what is listed is the root of each deletion: the thing somebody deleted. The batch beside it is what took the rest, and restoring the root brings all of it back.
-// It is the one trash: hubs, collections, entries, pages and whiteboards, each with the same `purge_after` and `held`, and restored through its own kind's `:restore`. `kind` narrows it to one kind; a hub's trashed pages are the same list narrowed to that kind.
+// It is the one trash: hubs, collections, entries, pages, whiteboards and goals, each with the same `purge_after` and `held`, and restored through its own kind's `:restore`. `kind` narrows it to one kind; a hub's trashed pages are the same list narrowed to that kind.
 // The list spans hubs, so it is narrowed to what the caller may see rather than refused: an entry deleted out of a hub the caller has no access to is not in the page. Pages can therefore be shorter than the requested size; walk on until has_more is false. A restricted page is listed only to the people its restriction admits.
 //
 // Returns a wrapper object for the known response body format(s).
@@ -210142,6 +210278,39 @@ func ParseUnlinkGoalEntryResult(rsp *http.Response) (*UnlinkGoalEntryResult, err
 	}
 
 	response := &UnlinkGoalEntryResult{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest Goal
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode/100 == 4:
+		var dest Problem
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON4XX = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseRestoreGoalResult parses an HTTP response from a RestoreGoalWithResponse call
+func ParseRestoreGoalResult(rsp *http.Response) (*RestoreGoalResult, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &RestoreGoalResult{
 		Body:         bodyBytes,
 		HTTPResponse: rsp,
 	}

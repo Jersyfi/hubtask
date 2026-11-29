@@ -334,6 +334,11 @@ export class HubtaskClient {
     return this.call("DELETE", "/goals/{goalId}", { "goalId": goalId }, undefined, { "If-Match": options.ifMatch }, undefined, "none", undefined, "void", options.signal);
   }
 
+  /** Bring a goal back from the trash */
+  restoreGoal(goalId: string, options: CallOptions = {}): Promise<operations["restoreGoal"]['responses'][200]['content']["application/json"]> {
+    return this.call("POST", "/goals/{goalId}:restore", { "goalId": goalId }, undefined, {  }, undefined, "none", undefined, "json", options.signal);
+  }
+
   /** Link entries to a goal */
   linkGoalEntries(goalId: string, body: NonNullable<operations["linkGoalEntries"]['requestBody']>['content']["application/json"], options: CallOptions = {}): Promise<operations["linkGoalEntries"]['responses'][200]['content']["application/json"]> {
     return this.call("POST", "/goals/{goalId}/entries", { "goalId": goalId }, undefined, {  }, body, "json", "application/json", "json", options.signal);

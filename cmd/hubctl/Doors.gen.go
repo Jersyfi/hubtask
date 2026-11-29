@@ -1573,6 +1573,11 @@ var generatedCommands = []door{
 			{Name: "workspace_only", Kind: "boolean", Help: "Only the workspace's own goals", Required: false},
 		},
 		HasBody: false, BodyRequired: false, IfMatch: false, StepUp: false, List: true, Columns: []string{"id", "title", "status", "version"}},
+	{Group: "goal", Verb: "restore", OperationID: "restoreGoal", Method: "POST", Path: "/goals/{goalId}:restore", Summary: "Bring a goal back from the trash",
+		PathParams: []doorParam{
+			{Name: "goalId", Kind: "uuid", Help: "A goal", Required: true},
+		},
+		HasBody: false, BodyRequired: false, IfMatch: false, StepUp: false, List: false, Columns: []string{"id", "title", "status", "version"}},
 	{Group: "goal", Verb: "rm", OperationID: "deleteGoal", Method: "DELETE", Path: "/goals/{goalId}", Summary: "Put a goal in the trash",
 		PathParams: []doorParam{
 			{Name: "goalId", Kind: "uuid", Help: "A goal", Required: true},

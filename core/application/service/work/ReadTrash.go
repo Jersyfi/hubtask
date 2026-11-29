@@ -208,8 +208,8 @@ func (h ListTrash) heldBatches(
 			}
 			target := lifecycle.Target{ContainerIDs: presentIDs(member.HubID, member.ID)}
 			switch member.Kind {
-			case domain.TrashPageKind, domain.TrashWhiteboardKind:
-				// As the pass judges a trashed page or board: its hub and whose words are in it.
+			case domain.TrashPageKind, domain.TrashWhiteboardKind, domain.TrashGoalKind:
+				// As the pass judges a trashed page or board: its hub and whose words are in it; a goal by its hub.
 				target = lifecycle.Target{
 					ContainerIDs: presentIDs(member.HubID), Contributors: member.Contributors,
 				}
@@ -350,8 +350,9 @@ func trashEntryPath(entry domain.TrashEntry) []identity.Scope {
 	}
 
 	switch {
-	case entry.Kind == domain.TrashPageKind || entry.Kind == domain.TrashWhiteboardKind:
-		// Read on its hub, as its own endpoints ask.
+	case entry.Kind == domain.TrashPageKind || entry.Kind == domain.TrashWhiteboardKind ||
+		entry.Kind == domain.TrashGoalKind:
+		// Read on its hub, or the workspace's for a goal without one, as its own endpoints ask.
 	case entry.Kind == domain.TrashContainerKind && entry.HubID.IsZero():
 		// A hub. It is the level itself rather than something inside one.
 		path = append(path, identity.HubScope(entry.ID))
@@ -388,7 +389,7 @@ func (h ListTrash) Descriptor() usecase.Descriptor {
 			},
 			{
 				Name: "kind", Kind: usecase.KindString,
-				Description: "Only deletions of this kind: CONTAINER, ITEM, PAGE or WHITEBOARD. " +
+				Description: "Only deletions of this kind: CONTAINER, ITEM, PAGE, WHITEBOARD or GOAL. " +
 					"Omitted lists every kind.",
 			},
 		},

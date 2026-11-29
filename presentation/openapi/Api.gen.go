@@ -11407,6 +11407,7 @@ func (e TrashEntryHeldBy) Valid() bool {
 // Defines values for TrashEntryKind.
 const (
 	TrashEntryKindCONTAINER  TrashEntryKind = "CONTAINER"
+	TrashEntryKindGOAL       TrashEntryKind = "GOAL"
 	TrashEntryKindITEM       TrashEntryKind = "ITEM"
 	TrashEntryKindPAGE       TrashEntryKind = "PAGE"
 	TrashEntryKindWHITEBOARD TrashEntryKind = "WHITEBOARD"
@@ -11416,6 +11417,8 @@ const (
 func (e TrashEntryKind) Valid() bool {
 	switch e {
 	case TrashEntryKindCONTAINER:
+		return true
+	case TrashEntryKindGOAL:
 		return true
 	case TrashEntryKindITEM:
 		return true
@@ -13057,6 +13060,7 @@ func (e ListTimesheetsParamsState) Valid() bool {
 // Defines values for ListTrashParamsKind.
 const (
 	ListTrashParamsKindCONTAINER  ListTrashParamsKind = "CONTAINER"
+	ListTrashParamsKindGOAL       ListTrashParamsKind = "GOAL"
 	ListTrashParamsKindITEM       ListTrashParamsKind = "ITEM"
 	ListTrashParamsKindPAGE       ListTrashParamsKind = "PAGE"
 	ListTrashParamsKindWHITEBOARD ListTrashParamsKind = "WHITEBOARD"
@@ -13066,6 +13070,8 @@ const (
 func (e ListTrashParamsKind) Valid() bool {
 	switch e {
 	case ListTrashParamsKindCONTAINER:
+		return true
+	case ListTrashParamsKindGOAL:
 		return true
 	case ListTrashParamsKindITEM:
 		return true
@@ -28147,13 +28153,13 @@ type TotpEnrollmentStart struct {
 
 // TrashEntry One deletion, as the trash lists it. A projection rather than the object: it carries what the view shows and what restoring it needs, and reading the entry back in full is a second request to the object's own endpoint.
 type TrashEntry struct {
-	// CollectionId The collection an entry belongs to. Null for a container, a page and a whiteboard.
+	// CollectionId The collection an entry belongs to. Null for a container, a page, a whiteboard and a goal.
 	CollectionId *openapi_types.UUID `json:"collection_id"`
 
 	// DeletedAt When it went in, and the moment the retention period runs from.
 	DeletedAt time.Time `json:"deleted_at"`
 
-	// DeletedBy Who put it there. Null for anything deleted before the columns existed: those rows were never asked who, and answering from the audit trail would be taking a fact out of a source behind a permission most members do not hold - which is the whole reason this field is on the projection rather than left to a client to join.
+	// DeletedBy Who put it there. Null for a goal, and for anything deleted before the columns existed: those rows were never asked who, and answering from the audit trail would be taking a fact out of a source behind a permission most members do not hold - which is the whole reason this field is on the projection rather than left to a client to join.
 	DeletedBy *Actor `json:"deleted_by"`
 
 	// Held Whether a legal hold or a restriction of processing keeps this deletion: a hold names the workspace, its hub or collection, the entry or one above or below it in the same deletion, or a person whose own data is in it; a restriction is on a person whose own data is in it. While it stands the automatic removal does not take the deletion, so `purge_after` is not when it goes - it goes at the first run after it ends and the moment has passed. `held_by` says which; which hold, and why, is the legal holds' to say. Deleting it for good or emptying the trash is a person's own act, and a restriction does not stop it.
@@ -28162,26 +28168,26 @@ type TrashEntry struct {
 	// HeldBy What keeps the deletion while `held` is true - a legal hold before a restriction where both apply - and null while it is not held.
 	HeldBy *TrashEntryHeldBy `json:"held_by,omitempty"`
 
-	// HubId The hub it sits under, a page's and a whiteboard's included. Null for a hub, which is its own level. Required and nullable rather than optional, like the two below it: this list mixes kinds by design, so a field that appeared only for some rows would be one a client could not read unconditionally.
+	// HubId The hub it sits under, a page's and a whiteboard's included. Null for a hub, which is its own level, and for a goal of the workspace. Required and nullable rather than optional, like the two below it: this list mixes kinds by design, so a field that appeared only for some rows would be one a client could not read unconditionally.
 	HubId *openapi_types.UUID `json:"hub_id"`
 	Id    openapi_types.UUID  `json:"id"`
 
-	// Kind Which endpoint restores it: a container's, an entry's, a page's or a whiteboard's `:restore`. A client meeting a kind it does not know shows the entry without a restore.
+	// Kind Which endpoint restores it: a container's, an entry's, a page's, a whiteboard's or a goal's `:restore`. A client meeting a kind it does not know shows the entry without a restore.
 	Kind TrashEntryKind `json:"kind"`
 
-	// ParentId Where it would go back to - the hub of a collection, the entry above an entry, the page above a page. Null for a whiteboard, which sits in its hub.
+	// ParentId Where it would go back to - the hub of a collection, the entry above an entry, the page above a page, the goal above a goal. Null for a whiteboard, which sits in its hub.
 	ParentId *openapi_types.UUID `json:"parent_id"`
 
 	// PurgeAfter The earliest moment the automatic removal takes it, unless a legal hold or a restriction of processing keeps it (`held`): the workspace's trash period from `deleted_at`, and never sooner than the longest a device may stay offline, so that every device has learnt of the deletion first. The removal runs on its own schedule, so it goes at the first run after this moment. Deleting it for good or emptying the trash takes it at once.
 	PurgeAfter time.Time `json:"purge_after"`
 
-	// Subtype HUB or COLLECTION for a container, TASK, WORK_PACKAGE or ACTIVITY for an entry, PAGE for a page and WHITEBOARD for a whiteboard.
+	// Subtype HUB or COLLECTION for a container, TASK, WORK_PACKAGE or ACTIVITY for an entry, PAGE for a page, WHITEBOARD for a whiteboard and GOAL for a goal.
 	Subtype string `json:"subtype"`
 
-	// Title The container's name, the entry's, the page's or the whiteboard's title.
+	// Title The container's name, the entry's, the page's, the whiteboard's or the goal's title.
 	Title string `json:"title"`
 
-	// TrashBatchId The deletion every row of one act shares. It is what a restore is keyed on, and what tells a client that two entries went together. A page's or a whiteboard's is its own identifier: a page goes with the pages under it that were trashed at the same moment, and its restore brings back exactly those.
+	// TrashBatchId The deletion every row of one act shares. It is what a restore is keyed on, and what tells a client that two entries went together. A page's or a whiteboard's is its own identifier: a page goes with the pages under it that were trashed at the same moment, and its restore brings back exactly those. A goal's is its own identifier too: it goes alone.
 	TrashBatchId openapi_types.UUID `json:"trash_batch_id"`
 
 	// Version The row's version, so a restore can be sent with the version it was read at.
@@ -28191,7 +28197,7 @@ type TrashEntry struct {
 // TrashEntryHeldBy What keeps the deletion while `held` is true - a legal hold before a restriction where both apply - and null while it is not held.
 type TrashEntryHeldBy string
 
-// TrashEntryKind Which endpoint restores it: a container's, an entry's, a page's or a whiteboard's `:restore`. A client meeting a kind it does not know shows the entry without a restore.
+// TrashEntryKind Which endpoint restores it: a container's, an entry's, a page's, a whiteboard's or a goal's `:restore`. A client meeting a kind it does not know shows the entry without a restore.
 type TrashEntryKind string
 
 // TrashPage defines model for TrashPage.
@@ -36021,6 +36027,9 @@ type ServerInterface interface {
 	// UnlinkGoalEntry Unlink an entry from a goal
 	// (DELETE /goals/{goalId}/entries/{entryId})
 	UnlinkGoalEntry(w http.ResponseWriter, r *http.Request, goalId GoalId, entryId openapi_types.UUID)
+	// RestoreGoal Bring a goal back from the trash
+	// (POST /goals/{goalId}:restore)
+	RestoreGoal(w http.ResponseWriter, r *http.Request, goalId GoalId)
 	// ListGroups The workspace's groups
 	// (GET /groups)
 	ListGroups(w http.ResponseWriter, r *http.Request, params ListGroupsParams)
@@ -50242,6 +50251,32 @@ func (siw *ServerInterfaceWrapper) UnlinkGoalEntry(w http.ResponseWriter, r *htt
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.UnlinkGoalEntry(w, r, goalId, entryId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// RestoreGoal operation middleware
+func (siw *ServerInterfaceWrapper) RestoreGoal(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "goalId" -------------
+	var goalId GoalId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "goalId", r.PathValue("goalId"), &goalId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "goalId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.RestoreGoal(w, r, goalId)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -68654,6 +68689,7 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/goals/{goalId}", wrapper.DeleteGoal)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/goals/{goalId}", wrapper.ReadGoal)
 	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/goals/{goalId}", wrapper.UpdateGoal)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/goals/{goalId}:restore", wrapper.RestoreGoal)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/goals/{goalId}/entries", wrapper.LinkGoalEntries)
 	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/goals/{goalId}/entries/{entryId}", wrapper.UnlinkGoalEntry)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/goals/{goalId}/check-ins", wrapper.ListGoalCheckIns)

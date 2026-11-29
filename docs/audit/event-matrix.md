@@ -622,6 +622,7 @@ prompts and responses. The `changes` of an entry are masked per field classifica
 | `goal.read` | ListGoalCheckIns | `goal` | INFO | When refused |
 | `goal.read` | ListGoals | `goal` | INFO | When refused |
 | `goal.read` | ReadGoal | `goal` | INFO | When refused |
+| `goal.restored` | RestoreGoal | `goal` | INFO | Every time |
 | `goal.updated` | UpdateGoal | `goal` | INFO | Every time |
 
 ## Goal_period

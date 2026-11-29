@@ -29,6 +29,7 @@ const (
 	CreateGoalName       = "CreateGoal"
 	UpdateGoalName       = "UpdateGoal"
 	DeleteGoalName       = "DeleteGoal"
+	RestoreGoalName      = "RestoreGoal"
 	LinkGoalEntriesName  = "LinkGoalEntries"
 	UnlinkGoalEntryName  = "UnlinkGoalEntry"
 	CheckInGoalName      = "CheckInGoal"
@@ -820,6 +821,91 @@ func (h DeleteGoal) Descriptor() usecase.Descriptor {
 			return usecase.Output{"deleted": true}, nil
 		}),
 	}, goalTarget)
+}
+
+// RestoreGoal brings a trashed goal back under its parent, or at the top where that parent is in
+// the trash; the workspace's ceiling holds as for a new goal.
+type RestoreGoal struct{ Steward Steward }
+
+// Descriptor is the catalogue entry.
+func (h RestoreGoal) Descriptor() usecase.Descriptor {
+	return descriptor(usecase.Descriptor{
+		Name: RestoreGoalName, Permission: service.PermissionWriteItems,
+		Summary: "Brings a goal back from the trash with its links and check-ins, under its parent where that " +
+			"parent is outside the trash, else at the top. A workspace at its goal ceiling takes none back. " +
+			"Needs WRITE_ITEMS at the goal's place.",
+		SideEffects: "Restores the goal and writes an audit entry.", TokenScope: itemsWrite,
+		Input: []usecase.Field{{Name: "goal_id", Kind: usecase.KindID, Required: true, Description: "The goal."}},
+		Audit: usecase.AuditDeclaration{Action: GoalRestoredAction},
+		Handler: usecase.HandlerFunc(func(ctx context.Context, actor appshared.ActorContext, in usecase.Input) (usecase.Output, error) {
+			s := h.Steward
+			id, err := in.ID("goal_id")
+			if err != nil {
+				return nil, err
+			}
+			g, err := s.trashedWritable(ctx, actor, id)
+			if err != nil {
+				return nil, err
+			}
+			now := s.Clock.Now()
+			if err := s.UnitOfWork.Within(ctx, actor.PersistenceScope(), func(ctx context.Context) error {
+				held, err := s.Store.CountGoals(ctx)
+				if err != nil {
+					return err
+				}
+				if held >= maxGoals {
+					return shared.ErrConflict.WithDetail("goals.limit").WithParams(map[string]string{"maximum": strconv.Itoa(maxGoals)})
+				}
+				if err := s.Store.RestoreGoal(ctx, g.ID, now); err != nil {
+					if errors.Is(err, shared.ErrNotFound) {
+						return notFound("goals.not_found")
+					}
+					return err
+				}
+				if err := s.goalsChanged(ctx, actor, id); err != nil {
+					return err
+				}
+				return s.record(ctx, actor, GoalRestoredAction, goalTarget, id, now)
+			}); err != nil {
+				return nil, err
+			}
+			return s.answer(ctx, actor, id)
+		}),
+	}, goalTarget)
+}
+
+// trashedWritable reads a goal in the trash and asks WRITE_ITEMS at its place; a goal the caller
+// may not read is not found, as outside the trash.
+func (s Steward) trashedWritable(ctx context.Context, actor appshared.ActorContext, id shared.ID) (domain.Goal, error) {
+	if err := person(actor); err != nil {
+		return domain.Goal{}, err
+	}
+	if err := actor.RequireScope(itemsRead); err != nil {
+		return domain.Goal{}, err
+	}
+	var g domain.Goal
+	err := s.UnitOfWork.WithinReadOnly(ctx, actor.PersistenceScope(), func(ctx context.Context) error {
+		var err error
+		g, err = s.Store.TrashedGoal(ctx, id)
+		return err
+	})
+	if errors.Is(err, shared.ErrNotFound) {
+		return domain.Goal{}, notFound("goals.not_found")
+	}
+	if err != nil {
+		return domain.Goal{}, err
+	}
+	reads, err := s.readsPlaces(ctx, actor, []shared.ID{g.HubID}, itemsRead, goalTarget)
+	if err != nil {
+		return domain.Goal{}, err
+	}
+	if !reads[g.HubID] {
+		return domain.Goal{}, notFound("goals.not_found")
+	}
+	if err := s.authorize(ctx, actor, service.PermissionWriteItems, placePath(g.HubID), GoalRestoredAction, itemsWrite, goalTarget, g.ID); err != nil {
+		return domain.Goal{}, err
+	}
+	return g, nil
 }
 
 // LinkGoalEntries links entries the writer may read to a goal; its progress counts the share done.

@@ -2847,6 +2847,7 @@ func run() error {
 		goalservice.CreateGoal{Steward: steward}.Descriptor(),
 		goalservice.UpdateGoal{Steward: steward}.Descriptor(),
 		goalservice.DeleteGoal{Steward: steward}.Descriptor(),
+		goalservice.RestoreGoal{Steward: steward}.Descriptor(),
 		goalservice.LinkGoalEntries{Steward: steward}.Descriptor(),
 		goalservice.UnlinkGoalEntry{Steward: steward}.Descriptor(),
 		goalservice.CheckInGoal{Steward: steward}.Descriptor(),

@@ -116,6 +116,18 @@ FROM (
   FROM whiteboard w
   WHERE w.tenant_id = current_tenant_id()
     AND w.deleted_at IS NOT NULL
+
+  UNION ALL
+
+  -- A goal goes alone, its goals moving up to its parent, so each trashed goal is a root keyed on
+  -- itself. Who trashed it stays in the audit trail, which this list does not read.
+  SELECT
+    'GOAL'::text, g.id, g.id, g.deleted_at, NULL::text, NULL::uuid,
+    g.title, 'GOAL'::text,
+    g.hub_id, NULL::uuid, g.parent_id, g.version
+  FROM goal g
+  WHERE g.tenant_id = current_tenant_id()
+    AND g.deleted_at IS NOT NULL
 ) entries
 WHERE (
   $1::timestamptz IS NULL
@@ -169,7 +181,7 @@ type ListTrashRow struct {
 // Every branch reads through its table's partial trash index, and the joins are primary key
 // lookups.
 //
-// The keyset is (deleted_at, id) descending, which is the order the page is in. A UNION of four
+// The keyset is (deleted_at, id) descending, which is the order the page is in. A UNION of several
 // tables cannot be walked by an index alone, so the sort is real - bounded by the size of the trash,
 // which is bounded in turn by the retention period that empties it.
 func (q *Queries) ListTrash(ctx context.Context, arg ListTrashParams) ([]ListTrashRow, error) {
@@ -524,6 +536,12 @@ FROM whiteboard w
 WHERE w.tenant_id = current_tenant_id()
   AND w.deleted_at IS NOT NULL
   AND w.id = ANY($1::uuid[])
+UNION ALL
+SELECT 'GOAL'::text, g.id, g.id, g.hub_id, NULL::uuid, ''::text, '{}'::uuid[]
+FROM goal g
+WHERE g.tenant_id = current_tenant_id()
+  AND g.deleted_at IS NOT NULL
+  AND g.id = ANY($1::uuid[])
 `
 
 type TrashBatchMembersRow struct {

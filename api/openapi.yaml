@@ -1239,6 +1239,28 @@ paths:
           description: Deleted
         "4XX":
           $ref: "#/components/responses/Problem"
+  /goals/{goalId}:restore:
+    parameters:
+      - $ref: "#/components/parameters/GoalId"
+    post:
+      tags: [goals]
+      operationId: restoreGoal
+      x-hubtask-rest: generated
+      x-hubtask-cli: "goal restore"
+      summary: Bring a goal back from the trash
+      description: >
+        With its links and check-ins, under its parent where that parent is outside the trash, else
+        at the top; the goals that moved up when it went stay where they are. Needs WRITE_ITEMS at
+        the goal's place. A workspace that holds as many goals as its ceiling takes none back (409
+        `goals.limit`).
+      responses:
+        "200":
+          description: Restored
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Goal" }
+        "4XX":
+          $ref: "#/components/responses/Problem"
   /goals/{goalId}/entries:
     parameters:
       - $ref: "#/components/parameters/GoalId"
@@ -10127,8 +10149,8 @@ paths:
         is the root of each deletion: the thing somebody deleted. The batch beside it is what took
         the rest, and restoring the root brings all of it back.
 
-        It is the one trash: hubs, collections, entries, pages and whiteboards, each with the same
-        `purge_after` and `held`, and restored through its own kind's `:restore`. `kind` narrows
+        It is the one trash: hubs, collections, entries, pages, whiteboards and goals, each with the
+        same `purge_after` and `held`, and restored through its own kind's `:restore`. `kind` narrows
         it to one kind; a hub's trashed pages are the same list narrowed to that kind.
 
         The list spans hubs, so it is narrowed to what the caller may see rather than refused: an
@@ -10144,7 +10166,7 @@ paths:
           description: Only deletions of this kind. Omitted lists every kind.
           schema:
             type: string
-            enum: [CONTAINER, ITEM, PAGE, WHITEBOARD]
+            enum: [CONTAINER, ITEM, PAGE, WHITEBOARD, GOAL]
       responses:
         "200":
           description: The trash
@@ -44011,10 +44033,10 @@ components:
       properties:
         kind:
           type: string
-          enum: [CONTAINER, ITEM, PAGE, WHITEBOARD]
+          enum: [CONTAINER, ITEM, PAGE, WHITEBOARD, GOAL]
           description: >
-            Which endpoint restores it: a container's, an entry's, a page's or a whiteboard's
-            `:restore`. A client meeting a kind it does not know shows the entry without a restore.
+            Which endpoint restores it: a container's, an entry's, a page's, a whiteboard's or a
+            goal's `:restore`. A client meeting a kind it does not know shows the entry without a restore.
         id: { type: string, format: uuid }
         trash_batch_id:
           type: string
@@ -44023,7 +44045,8 @@ components:
             The deletion every row of one act shares. It is what a restore is keyed on, and what
             tells a client that two entries went together. A page's or a whiteboard's is its own
             identifier: a page goes with the pages under it that were trashed at the same moment,
-            and its restore brings back exactly those.
+            and its restore brings back exactly those. A goal's is its own identifier too: it goes
+            alone.
         deleted_at:
           type: string
           format: date-time
@@ -44060,36 +44083,36 @@ components:
             - $ref: "#/components/schemas/Actor"
             - type: "null"
           description: >
-            Who put it there. Null for anything deleted before the columns existed: those rows were
+            Who put it there. Null for a goal, and for anything deleted before the columns existed: those rows were
             never asked who, and answering from the audit trail would be taking a fact out of a
             source behind a permission most members do not hold - which is the whole reason this
             field is on the projection rather than left to a client to join.
         title:
           type: string
-          description: The container's name, the entry's, the page's or the whiteboard's title.
+          description: The container's name, the entry's, the page's, the whiteboard's or the goal's title.
         subtype:
           type: string
           description: >
             HUB or COLLECTION for a container, TASK, WORK_PACKAGE or ACTIVITY for an entry, PAGE
-            for a page and WHITEBOARD for a whiteboard.
+            for a page, WHITEBOARD for a whiteboard and GOAL for a goal.
         hub_id:
           type: [string, "null"]
           format: uuid
           description: >
             The hub it sits under, a page's and a whiteboard's included. Null for a hub, which is
-            its own level. Required and nullable rather than optional, like the two below it: this
+            its own level, and for a goal of the workspace. Required and nullable rather than optional, like the two below it: this
             list mixes kinds by design, so a field that appeared only for some rows would be one a
             client could not read unconditionally.
         collection_id:
           type: [string, "null"]
           format: uuid
-          description: The collection an entry belongs to. Null for a container, a page and a whiteboard.
+          description: The collection an entry belongs to. Null for a container, a page, a whiteboard and a goal.
         parent_id:
           type: [string, "null"]
           format: uuid
           description: >
             Where it would go back to - the hub of a collection, the entry above an entry, the page
-            above a page. Null for a whiteboard, which sits in its hub.
+            above a page, the goal above a goal. Null for a whiteboard, which sits in its hub.
         version:
           type: integer
           description: The row's version, so a restore can be sent with the version it was read at.

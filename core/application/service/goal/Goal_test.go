@@ -673,7 +673,7 @@ func (m *memory) Goals(_ context.Context, f goalrepo.GoalFilter) ([]domain.Goal,
 	var out []domain.Goal
 	for _, id := range m.order {
 		g, ok := m.goals[id]
-		if ok && (f.PeriodID.IsZero() || g.PeriodID == f.PeriodID) {
+		if ok && (f.PeriodID.IsZero() || g.PeriodID == f.PeriodID) && (f.ParentID.IsZero() || g.ParentID == f.ParentID) {
 			out = append(out, g)
 		}
 	}

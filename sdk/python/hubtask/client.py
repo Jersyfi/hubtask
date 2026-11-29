@@ -281,6 +281,10 @@ class Client:
         """Put a goal in the trash"""
         return self._call("DELETE", "/goals/{goalId}", {"goalId": goal_id}, None, {"If-Match": if_match}, None, "none", None, "void")
 
+    def restore_goal(self, goal_id: str) -> "Goal":
+        """Bring a goal back from the trash"""
+        return self._call("POST", "/goals/{goalId}:restore", {"goalId": goal_id}, None, {}, None, "none", None, "json")
+
     def link_goal_entries(self, goal_id: str, body: dict[str, Any]) -> "Goal":
         """Link entries to a goal"""
         return self._call("POST", "/goals/{goalId}/entries", {"goalId": goal_id}, None, {}, body, "json", "application/json", "json")

@@ -2156,6 +2156,38 @@
         }
       }
     },
+    "/goals/{goalId}:restore": {
+      "parameters": [
+        {
+          "$ref": "#/components/parameters/GoalId"
+        }
+      ],
+      "post": {
+        "tags": [
+          "goals"
+        ],
+        "operationId": "restoreGoal",
+        "x-hubtask-rest": "generated",
+        "x-hubtask-cli": "goal restore",
+        "summary": "Bring a goal back from the trash",
+        "description": "With its links and check-ins, under its parent where that parent is outside the trash, else at the top; the goals that moved up when it went stay where they are. Needs WRITE_ITEMS at the goal's place. A workspace that holds as many goals as its ceiling takes none back (409 `goals.limit`).\n",
+        "responses": {
+          "200": {
+            "description": "Restored",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Goal"
+                }
+              }
+            }
+          },
+          "4XX": {
+            "$ref": "#/components/responses/Problem"
+          }
+        }
+      }
+    },
     "/goals/{goalId}/entries": {
       "parameters": [
         {
@@ -16149,7 +16181,7 @@
         "x-hubtask-rest": "generated",
         "x-hubtask-rest-answer": "trashEntryResponse",
         "summary": "What is in the trash",
-        "description": "One entry per deletion, newest first - not one per deleted row. A hub with two hundred entries under it went into the trash as one act and comes back as one act, so what is listed is the root of each deletion: the thing somebody deleted. The batch beside it is what took the rest, and restoring the root brings all of it back.\nIt is the one trash: hubs, collections, entries, pages and whiteboards, each with the same `purge_after` and `held`, and restored through its own kind's `:restore`. `kind` narrows it to one kind; a hub's trashed pages are the same list narrowed to that kind.\nThe list spans hubs, so it is narrowed to what the caller may see rather than refused: an entry deleted out of a hub the caller has no access to is not in the page. Pages can therefore be shorter than the requested size; walk on until has_more is false. A restricted page is listed only to the people its restriction admits.\n",
+        "description": "One entry per deletion, newest first - not one per deleted row. A hub with two hundred entries under it went into the trash as one act and comes back as one act, so what is listed is the root of each deletion: the thing somebody deleted. The batch beside it is what took the rest, and restoring the root brings all of it back.\nIt is the one trash: hubs, collections, entries, pages, whiteboards and goals, each with the same `purge_after` and `held`, and restored through its own kind's `:restore`. `kind` narrows it to one kind; a hub's trashed pages are the same list narrowed to that kind.\nThe list spans hubs, so it is narrowed to what the caller may see rather than refused: an entry deleted out of a hub the caller has no access to is not in the page. Pages can therefore be shorter than the requested size; walk on until has_more is false. A restricted page is listed only to the people its restriction admits.\n",
         "parameters": [
           {
             "$ref": "#/components/parameters/Cursor"
@@ -16168,7 +16200,8 @@
                 "CONTAINER",
                 "ITEM",
                 "PAGE",
-                "WHITEBOARD"
+                "WHITEBOARD",
+                "GOAL"
               ]
             }
           }
@@ -71415,9 +71448,10 @@
               "CONTAINER",
               "ITEM",
               "PAGE",
-              "WHITEBOARD"
+              "WHITEBOARD",
+              "GOAL"
             ],
-            "description": "Which endpoint restores it: a container's, an entry's, a page's or a whiteboard's `:restore`. A client meeting a kind it does not know shows the entry without a restore.\n"
+            "description": "Which endpoint restores it: a container's, an entry's, a page's, a whiteboard's or a goal's `:restore`. A client meeting a kind it does not know shows the entry without a restore.\n"
           },
           "id": {
             "type": "string",
@@ -71426,7 +71460,7 @@
           "trash_batch_id": {
             "type": "string",
             "format": "uuid",
-            "description": "The deletion every row of one act shares. It is what a restore is keyed on, and what tells a client that two entries went together. A page's or a whiteboard's is its own identifier: a page goes with the pages under it that were trashed at the same moment, and its restore brings back exactly those.\n"
+            "description": "The deletion every row of one act shares. It is what a restore is keyed on, and what tells a client that two entries went together. A page's or a whiteboard's is its own identifier: a page goes with the pages under it that were trashed at the same moment, and its restore brings back exactly those. A goal's is its own identifier too: it goes alone.\n"
           },
           "deleted_at": {
             "type": "string",
@@ -71463,15 +71497,15 @@
                 "type": "null"
               }
             ],
-            "description": "Who put it there. Null for anything deleted before the columns existed: those rows were never asked who, and answering from the audit trail would be taking a fact out of a source behind a permission most members do not hold - which is the whole reason this field is on the projection rather than left to a client to join.\n"
+            "description": "Who put it there. Null for a goal, and for anything deleted before the columns existed: those rows were never asked who, and answering from the audit trail would be taking a fact out of a source behind a permission most members do not hold - which is the whole reason this field is on the projection rather than left to a client to join.\n"
           },
           "title": {
             "type": "string",
-            "description": "The container's name, the entry's, the page's or the whiteboard's title."
+            "description": "The container's name, the entry's, the page's, the whiteboard's or the goal's title."
           },
           "subtype": {
             "type": "string",
-            "description": "HUB or COLLECTION for a container, TASK, WORK_PACKAGE or ACTIVITY for an entry, PAGE for a page and WHITEBOARD for a whiteboard.\n"
+            "description": "HUB or COLLECTION for a container, TASK, WORK_PACKAGE or ACTIVITY for an entry, PAGE for a page, WHITEBOARD for a whiteboard and GOAL for a goal.\n"
           },
           "hub_id": {
             "type": [
@@ -71479,7 +71513,7 @@
               "null"
             ],
             "format": "uuid",
-            "description": "The hub it sits under, a page's and a whiteboard's included. Null for a hub, which is its own level. Required and nullable rather than optional, like the two below it: this list mixes kinds by design, so a field that appeared only for some rows would be one a client could not read unconditionally.\n"
+            "description": "The hub it sits under, a page's and a whiteboard's included. Null for a hub, which is its own level, and for a goal of the workspace. Required and nullable rather than optional, like the two below it: this list mixes kinds by design, so a field that appeared only for some rows would be one a client could not read unconditionally.\n"
           },
           "collection_id": {
             "type": [
@@ -71487,7 +71521,7 @@
               "null"
             ],
             "format": "uuid",
-            "description": "The collection an entry belongs to. Null for a container, a page and a whiteboard."
+            "description": "The collection an entry belongs to. Null for a container, a page, a whiteboard and a goal."
           },
           "parent_id": {
             "type": [
@@ -71495,7 +71529,7 @@
               "null"
             ],
             "format": "uuid",
-            "description": "Where it would go back to - the hub of a collection, the entry above an entry, the page above a page. Null for a whiteboard, which sits in its hub.\n"
+            "description": "Where it would go back to - the hub of a collection, the entry above an entry, the page above a page, the goal above a goal. Null for a whiteboard, which sits in its hub.\n"
           },
           "version": {
             "type": "integer",

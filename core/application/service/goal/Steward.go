@@ -61,6 +61,7 @@ const (
 	GoalCreatedAction       audit.Action = "goal.created"
 	GoalUpdatedAction       audit.Action = "goal.updated"
 	GoalDeletedAction       audit.Action = "goal.deleted"
+	GoalRestoredAction      audit.Action = "goal.restored"
 	GoalEntriesLinkedAction audit.Action = "goal.entries_linked"
 	GoalEntryUnlinkedAction audit.Action = "goal.entry_unlinked"
 	GoalCheckedInAction     audit.Action = "goal.checked_in"

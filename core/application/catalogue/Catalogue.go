@@ -333,6 +333,7 @@ func Descriptors() []usecase.Descriptor {
 		goalservice.CreateGoal{}.Descriptor(),
 		goalservice.UpdateGoal{}.Descriptor(),
 		goalservice.DeleteGoal{}.Descriptor(),
+		goalservice.RestoreGoal{}.Descriptor(),
 		goalservice.LinkGoalEntries{}.Descriptor(),
 		goalservice.UnlinkGoalEntry{}.Descriptor(),
 		goalservice.CheckInGoal{}.Descriptor(),

@@ -42,6 +42,7 @@ func TestEveryKindWithARestoreIsInTheOneTrash(t *testing.T) {
 	// The resource a `:restore` is on, and the trash kind it restores.
 	kinds := map[string]string{
 		"containers": "CONTAINER", "items": "ITEM", "pages": "PAGE", "whiteboards": "WHITEBOARD",
+		"goals": "GOAL",
 	}
 	// Restores that take nothing out of a trash.
 	notTrash := map[string]string{

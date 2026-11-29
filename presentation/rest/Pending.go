@@ -2738,6 +2738,10 @@ func (pending) DeleteGoal(w http.ResponseWriter, r *http.Request, _ openapi.Goal
 	notAvailable(w, r)
 }
 
+func (pending) RestoreGoal(w http.ResponseWriter, r *http.Request, _ openapi.GoalId) {
+	notAvailable(w, r)
+}
+
 func (pending) LinkGoalEntries(w http.ResponseWriter, r *http.Request, _ openapi.GoalId) {
 	notAvailable(w, r)
 }
