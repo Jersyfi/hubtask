@@ -837,7 +837,7 @@
   {:else if isPhone && page.takesScreen}
     <!-- A page that is the phone's whole screen draws its own bar: ✕ and its title (`page.svelte.ts`). -->
   {:else if isPhone}
-    <PhoneBar label={t('app.nav.bar')} title={page.title} back={phoneBack} onback={back} star={phoneStar} menu={page.menu}>
+    <PhoneBar label={t('app.nav.bar')} title={page.title} back={phoneBack} onback={back} star={phoneStar} menu={page.menu} note={page.note}>
       {#snippet account()}
         <AccountMenu destinations={accountGroup} name={actor.account?.display_name ?? t('app.nav.you')} email={actor.account?.email} picture={accounts.pictureOf(actor.account?.id)} isSheet bind:isSheetOpen={isAccountOpen} {elsewhere}
           workspaces={phoneWorkspaces} hereSymbol={shownPictures.SYMBOL} onworkspace={(host) => deviceList.open(host)} onchoose={chooseAccount} />
