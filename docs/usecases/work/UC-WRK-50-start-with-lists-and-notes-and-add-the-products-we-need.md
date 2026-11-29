@@ -5,9 +5,9 @@ context: work
 actors: [PE-person, PE-member, PE-owner, PE-admin, PE-operator, PE-platform, PE-agent, PE-scripter]
 deployments: [D1, D2, D3, D4, D5, D6, D7]
 serves: [P-03, P-05, P-06, P-07, P-08, P-10, P-17, P-18]
-state: specified
+state: partial
 tasks: []
-checked_by: []
+checked_by: [test/integration/module_options_backfill_test.go, core/domain/model/module/OptionRules_test.go, core/domain/model/module/Catalogue_test.go, core/application/service/setting/ModuleOptions_test.go, core/application/service/setting/StandardSet_test.go, core/application/service/setting/ModuleGate_test.go, core/application/service/setting/PreviewModuleOptionReach_test.go, core/application/service/config/CollectionOptions_test.go, core/application/service/config/Plan_test.go, core/application/service/knowledge/Posts_test.go, core/application/service/goal/Insight_test.go, core/application/service/work/TakeStep_test.go, core/application/service/work/EntryTypeHubGate_test.go, core/application/service/servicedesk/PortalOffer_test.go, test/integration/collection_options_test.go, test/integration/standard_set_test.go, test/integration/option_lock_doors_test.go, test/integration/option_off_keeps_data_test.go, test/integration/option_reach_test.go]
 ---
 
 # Start with lists and notes, and add the products we need
@@ -100,17 +100,16 @@ are there.
 * Check 2: not met — every layout from the view bar, stage S7.
 * Check 3: not met — the writing drop on a group in the web app, stage S7.
 * Check 4: not met — adding and taking away columns in the web app, stage S7.
-* Check 5: not met — the server holds Posts without the Wiki (stage S3); the web app still offers posts only where Knowledge is on, stage S10.
-* Check 6: not met — products with options and the ＋ Add sheet, stages S3 and S9.
-* Check 7: not met — options marked *collection*, stages S3 and S9.
-* Check 8: not met — the *Hide <option>* question, stages S3 and S9.
-* Check 9: not met — allowing and locking options, stages S3 and S9.
-* Check 10: not met — the standard set for new hubs, stages S3 and S9.
+* Check 5: not met — the web app still offers posts only where Knowledge is on, stage S10.
+* Check 6: not met — the ＋ Add sheet and *Settings → Products* in the web app, stage S9.
+* Check 7: not met — a collection's options in the web app, stage S9.
+* Check 8: not met — the *Hide <option>* question in the web app, stage S9.
+* Check 9: not met — allowing and locking options in the web app's administration, stage S9; the file import holding the options, stage S4.
+* Check 10: not met — the block *Standard set for new hubs* in the web app, stage S9.
 * Check 11: not met — the screens of products and views for a person who may not shape, stages S7 and S9.
-* Check 12: not met — a bundle on an existing hub, stages S3 and S9.
-* Check 13: not met — the options backfill, stage S3.
+* Check 12: not met — a bundle's preview and the bundle a product came from in the web app, stage S9.
+* Check 13: not met — the web app's screens of the inventory keeping every control, stages S6 to S10.
 * Check 14: not met — the shipped templates as bundles, stage S11.
-* Check 15: not met — the server holds approvals under Workflows and dashboards under Insight (stage S3); the web app still shows them in the desk and in Goals, stage S9.
-* Check 16: not met — the way back to columns and *Types and forms*, stages S3 and S9.
-* Check 17: not met — the four settings as options, stage S3.
+* Check 15: not met — the web app still shows approvals in the desk and dashboards in Goals, stage S9.
+* Check 16: not met — the way back to columns and leaving out *Types and forms* in the web app, stage S9.
 * Check 18: not met — Lists and Notes *Always on* and the base functions of every object, stages S4, S9 and S10.
