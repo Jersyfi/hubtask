@@ -31,7 +31,7 @@
     DEFAULT_SIZE, ROUTES, SHAPES, bounds, box, copy,
     connectorPoints, elementId, fit, fromMinimap, isKnownKind, minimap, paste, pdfOfJpeg, readCopied,
     strokesOf, template, toBoard, toSvg, withinFrame, zoomAt,
-    type Element, type ElementKind, type Pen, type Point, type Shape, type TemplateName, type Viewport,
+    type Element, type ElementKind, type Pen, type Point, type Shape, type TemplateName,
   } from '@hubtask/whiteboard';
   import type { IconName } from '@hubtask/design-system/icons';
 
@@ -42,7 +42,7 @@
   import { isLevelWithIslands } from './islands.ts';
   import { DOCK, PHONE_DOCK, afterUse, neighbourOf } from './dock.ts';
   import { keepThenReplace } from './restore.ts';
-  import { BoardStore } from './store/BoardStore.svelte.ts';
+  import { BoardStore, type Pane } from './store/BoardStore.svelte.ts';
   import { wheeled } from './tools/hand.ts';
   import { IDLE, handleDown, pointerDown, pointerMove, pointerUp, type RouterState } from './tools/router.ts';
   import type { CommandEffect, PointerInfo, Step, Tool, World } from './tools/types.ts';
@@ -107,6 +107,8 @@
   const MAP = { width: 224, height: 128 };
 
   const store = new BoardStore(untrack(() => board), { wordsOf: (e) => wordsOf(e) });
+  // One pane open at a time beside the canvas, closed until its control opens it; a thread asked for opens the comments.
+  if (untrack(() => thread)) store.pane = 'comments';
   const { writable, model, doc, session } = store;
   const undoable = store.history;
   const saved = untrack(() => (board.elements ?? []) as Element[]);
@@ -117,20 +119,9 @@
   const unsent = $derived(store.unsent);
   const isLive = $derived(store.isLive);
   const canRedo = $derived(store.canRedo);
-  let tool = $state<Tool>('select');
-  let shape = $state<Shape>('RECTANGLE');
-  // A double click on a tool holds it; otherwise it springs back to select after one use (W-3).
-  let held = $state(false);
-  // The held space bar is the hand for as long as it is down.
-  let spaceHeld = $state(false);
-  const pen = $derived<Pen>(tool === 'HIGHLIGHTER' ? 'HIGHLIGHTER' : 'PEN');
-  /** The surface or the same board as a list, for the keyboard and screen readers (§3). */
-  let mode = $state<'surface' | 'list'>('surface');
+  const pen = $derived<Pen>(store.tool === 'HIGHLIGHTER' ? 'HIGHLIGHTER' : 'PEN');
   /** Where the comment tool was pressed: the next thread stands there. */
   let commentAt = $state<Point | undefined>(undefined);
-  let editing = $state<string | undefined>(undefined);
-  let draft = $state('');
-  let view = $state<Viewport>({ x: -80, y: -80, zoom: 1, width: 1, height: 1 });
   let surface = $state<SVGSVGElement | undefined>(undefined);
   let toolbar = $state<HTMLDivElement | undefined>(undefined);
   let zoombar = $state<HTMLElement | null>(null);
@@ -145,7 +136,7 @@
   let peopleWidth = $state(0);
   let sessionWidth = $state(0);
   const isSessionLevel = $derived(
-    !titleIsland || !peopleIsland || isLevelWithIslands(view.width, sessionWidth, [titleWidth, peopleWidth], Math.min(titleIsland.offsetLeft, peopleIsland.offsetLeft)),
+    !titleIsland || !peopleIsland || isLevelWithIslands(store.view.width, sessionWidth, [titleWidth, peopleWidth], Math.min(titleIsland.offsetLeft, peopleIsland.offsetLeft)),
   );
   let cards = $state<Map<string, ReferenceTarget>>(new Map());
   let isPickingEntry = $state(false);
@@ -155,9 +146,6 @@
   let isLinking = $state(false);
   let linkDraft = $state('');
   let linkAt = $state<Point | undefined>(undefined);
-  let isGridOn = $state(false);
-  // The small map comes on request (W-1).
-  let isMapShown = $state(false);
   let isTemplating = $state(false);
   let templateStart = $state<BoardStart>('RETRO_START_STOP_CONTINUE');
   /** The new board's sheet (scene wnew): open on a board just made and still empty. */
@@ -170,25 +158,25 @@
   }
 
   const byId = $derived(store.byId);
-  const shown = $derived(store.shown(view, 200));
+  const shown = $derived(store.shown(store.view, 200));
   const frames = $derived(elements.filter((e) => e.kind === 'FRAME'));
   const chosen = $derived(store.selected.length === 1 ? byId.get(store.selected[0] ?? '') : undefined);
-  const viewBox = $derived(`${view.x} ${view.y} ${view.width / view.zoom} ${view.height / view.zoom}`);
+  const viewBox = $derived(`${store.view.x} ${store.view.y} ${store.view.width / store.view.zoom} ${store.view.height / store.view.zoom}`);
 
   // A board opens showing all it holds, never larger than its own size, once the stage has been
   // measured - unless its address names a frame, which the live document's sync then opens on.
   let isFitted = false;
   $effect(() => {
-    if (isFitted || view.width <= 1 || view.height <= 1) return;
+    if (isFitted || store.view.width <= 1 || store.view.height <= 1) return;
     untrack(() => {
       isFitted = true;
       if (location.hash.length > 1) return;
       const first = viewport.isCompact ? elements.find((e) => e.kind === 'FRAME') : undefined;
-      if (first) { view = fit(view, box(first)); return; }
+      if (first) { store.view = fit(store.view, box(first)); return; }
       const all = bounds(elements);
       if (!all) return;
-      const fitted = fit(view, all);
-      view = fitted.zoom <= 1 ? fitted : { ...view, zoom: 1, x: (all.left + all.right) / 2 - view.width / 2, y: (all.top + all.bottom) / 2 - view.height / 2 };
+      const fitted = fit(store.view, all);
+      store.view = fitted.zoom <= 1 ? fitted : { ...store.view, zoom: 1, x: (all.left + all.right) / 2 - store.view.width / 2, y: (all.top + all.bottom) / 2 - store.view.height / 2 };
     });
   });
 
@@ -198,13 +186,13 @@
     return untrack(() => {
       const stopSession = session.observe(sessionState.changed);
       const disconnect = store.connect({
-        awareness: { name: actor.account?.display_name ?? '', view: viewCentre(view) },
+        awareness: { name: actor.account?.display_name ?? '', view: viewCentre(store.view) },
         onPeers: presence.changed,
         onSynced: () => {
           // An address naming a frame (`/whiteboards/<id>#<frame>`, a page's embed) opens on it.
           const named = decodeURIComponent(location.hash.slice(1));
           const target = named ? model.get(named) : undefined;
-          if (target?.kind === 'FRAME') { view = fit(view, box(target)); store.selected = [target.id]; }
+          if (target?.kind === 'FRAME') { store.view = fit(store.view, box(target)); store.selected = [target.id]; }
         },
       });
       return () => {
@@ -216,10 +204,10 @@
 
   // --- Who else is here (research §4.1: cursors, presence, follow) ---------------------------------
 
-  const presence = new Presence(() => store.connection, doc.clientID, { get view() { return view; }, set view(next) { view = next; } });
+  const presence = new Presence(() => store.connection, doc.clientID, store);
 
   $effect(() => {
-    void view.x; void view.y; void view.zoom;
+    void store.view.x; void store.view.y; void store.view.zoom;
     untrack(() => presence.tell());
   });
 
@@ -265,11 +253,11 @@
   // --- Drawing -------------------------------------------------------------------------------------
 
   function centre(): Point {
-    return { x: view.x + view.width / view.zoom / 2, y: view.y + view.height / view.zoom / 2 };
+    return { x: store.view.x + store.view.width / store.view.zoom / 2, y: store.view.y + store.view.height / store.view.zoom / 2 };
   }
 
   function put(kind: ElementKind, at: Point, extra: Partial<Element> = {}): string | undefined {
-    return store.put(kind, at, { shape, isGridOn }, extra);
+    return store.put(kind, at, extra);
   }
 
   function wordsOf(e: Element): string {
@@ -284,13 +272,13 @@
     const e = model.get(id);
     // An object from a newer Hubtask is never changed here: its words may be members this client does not know.
     if (!writable || !e || !isKnownKind(e.kind) || e.kind === 'CARD' || e.kind === 'CONNECTOR' || e.kind === 'STROKE' || e.kind === 'LINK' || e.locked) return;
-    editing = id;
-    draft = e.text ?? '';
+    store.editing = id;
+    store.draft = e.text ?? '';
   }
 
   function commitEdit() {
-    if (editing) model.update(editing, { text: draft });
-    editing = undefined;
+    if (store.editing) model.update(store.editing, { text: store.draft });
+    store.editing = undefined;
   }
 
   // --- Pointer: the tools' reducers decide, this carries out what they answer (tools/router.ts) -----
@@ -301,7 +289,7 @@
 
   function pointOf(event: PointerEvent | WheelEvent | MouseEvent): Point {
     const rect = surface?.getBoundingClientRect();
-    return toBoard(view, { x: event.clientX - (rect?.x ?? 0), y: event.clientY - (rect?.y ?? 0) });
+    return toBoard(store.view, { x: event.clientX - (rect?.x ?? 0), y: event.clientY - (rect?.y ?? 0) });
   }
 
   function pointerOf(event: PointerEvent): PointerInfo {
@@ -309,20 +297,20 @@
   }
 
   const world = (): World => ({
-    tool, isWritable: writable, spaceHeld, isGridOn, view, selected: store.selected, shown, hitAt: (at) => store.hitAt(at), get: (id) => model.get(id),
+    tool: store.tool, isWritable: writable, spaceHeld: store.spaceHeld, isGridOn: store.isGridOn, view: store.view, selected: store.selected, shown, hitAt: (at) => store.hitAt(at), get: (id) => model.get(id),
   });
 
   /** The tool after one use (W-3), and the dock's word for it. */
   function used() {
-    if (tool === 'LINK') { tool = 'select'; return; }
-    tool = afterUse(tool, held);
-    if (tool === 'select') held = false;
+    if (store.tool === 'LINK') { store.tool = 'select'; return; }
+    store.tool = afterUse(store.tool, store.held);
+    if (store.tool === 'select') store.held = false;
   }
 
   function run(step: Step<RouterState>, event: Event) {
     router = step.state;
     for (const effect of step.effects) {
-      if (effect.kind === 'view') view = effect.view;
+      if (effect.kind === 'view') store.view = effect.view;
       else if (effect.kind === 'keep-focus') event.preventDefault();
       else if (effect.kind === 'command') perform(effect);
       else if (effect.kind === 'release') { try { surface?.releasePointerCapture(effect.pointer); } catch { /* never captured */ } }
@@ -358,7 +346,7 @@
       case 'comment.place':
         commentAt = effect.args.at;
         openThread = undefined;
-        void openSheet('comments');
+        void openPane('comments');
         break;
       case 'link.ask':
         linkAt = effect.args.at;
@@ -372,7 +360,7 @@
 
   function down(event: PointerEvent) {
     if (event.pointerType !== 'mouse') hasTouched = true;
-    if (editing) commitEdit();
+    if (store.editing) commitEdit();
     if (presence.following !== undefined) presence.following = undefined;
     run(pointerDown(router, pointerOf(event), world()), event);
   }
@@ -408,7 +396,7 @@
     event.preventDefault();
     presence.following = undefined;
     const rect = surface?.getBoundingClientRect();
-    view = wheeled(view, { x: event.clientX - (rect?.x ?? 0), y: event.clientY - (rect?.y ?? 0) }, { deltaX: event.deltaX, deltaY: event.deltaY, zooms: event.ctrlKey || event.metaKey });
+    store.view = wheeled(store.view, { x: event.clientX - (rect?.x ?? 0), y: event.clientY - (rect?.y ?? 0) }, { deltaX: event.deltaX, deltaY: event.deltaY, zooms: event.ctrlKey || event.metaKey });
   }
 
   // --- Keyboard and clipboard ----------------------------------------------------------------------
@@ -417,7 +405,7 @@
     const order = elements.filter((e) => e.kind !== 'CONNECTOR');
     const asked = keyAct(
       { key: event.key, shift: event.shiftKey, ctrl: event.ctrlKey, meta: event.metaKey, alt: event.altKey },
-      { isWritable: writable, isEditing: !!editing, order: order.map((e) => e.id), selected: store.selected, chosen: chosen?.kind, tool, isVoting: !!sessionState.voting?.open },
+      { isWritable: writable, isEditing: !!store.editing, order: order.map((e) => e.id), selected: store.selected, chosen: chosen?.kind, tool: store.tool, isVoting: !!sessionState.voting?.open },
     );
     if (!asked) return;
     if (asked.prevents) event.preventDefault();
@@ -429,17 +417,17 @@
         store.selected = [next.id];
         store.choose([next.id]);
         const b = box(next);
-        const seen = { x: view.x, y: view.y, w: view.width / view.zoom, h: view.height / view.zoom };
+        const seen = { x: store.view.x, y: store.view.y, w: store.view.width / store.view.zoom, h: store.view.height / store.view.zoom };
         if (b.left < seen.x || b.top < seen.y || b.right > seen.x + seen.w || b.bottom > seen.y + seen.h) {
-          view = { ...view, x: b.left - seen.w / 4, y: b.top - seen.h / 4 };
+          store.view = { ...store.view, x: b.left - seen.w / 4, y: b.top - seen.h / 4 };
         }
         break;
       }
       case 'escape':
         if (act.leavesBoard) (toolbar ?? zoombar)?.querySelector<HTMLElement>('button, select, input')?.focus();
-        store.selected = []; tool = 'select'; held = false; presence.following = undefined; commentAt = undefined;
+        store.selected = []; store.tool = 'select'; store.held = false; presence.following = undefined; commentAt = undefined;
         break;
-      case 'hand.hold': spaceHeld = true; break;
+      case 'hand.hold': store.spaceHeld = true; break;
       case 'choose.all':
         store.choose(order.map((e) => e.id));
         announcer.say(t('app.whiteboards.chose_all', { count: String(store.selected.length) }));
@@ -460,7 +448,7 @@
   }
 
   function keyUp(event: KeyboardEvent) {
-    if (event.key === ' ') spaceHeld = false;
+    if (event.key === ' ') store.spaceHeld = false;
   }
 
   /** Opens a card's entry, which is what its ↗ does for a pointer. */
@@ -474,29 +462,29 @@
    * keyboard (a click with no pointer behind it) it acts at once, at the centre of the view.
    */
   function pickTool(next: Tool, byKeyboard: boolean, hold = false) {
-    held = hold;
-    tool = next;
-    if (next === 'select') held = false;
+    store.held = hold;
+    store.tool = next;
+    if (next === 'select') store.held = false;
     if (!byKeyboard) return;
     if (next === 'COMMENT') {
-      tool = 'select';
+      store.tool = 'select';
       commentAt = undefined;
-      void openSheet('comments');
+      void openPane('comments');
       return;
     }
     const action = keyboardTool(next);
     if (action === 'place') {
       const id = put(next as ElementKind, centre());
-      tool = 'select';
+      store.tool = 'select';
       if (id && (model.get(id)?.kind ?? '') !== 'FRAME') edit(id);
       else surface?.focus();
     } else if (action === 'link') {
       linkAt = centre();
       linkDraft = '';
       isLinking = true;
-      tool = 'select';
+      store.tool = 'select';
     } else if (action === 'connect') {
-      tool = 'select';
+      store.tool = 'select';
       announcer.say(t('app.whiteboards.connect_hint'));
     }
   }
@@ -523,7 +511,7 @@
     store.putAll(pasted, t('app.whiteboards.pasted', { count: String(pasted.length) }));
   }
 
-  const focused = () => !!surface && document.activeElement === surface && !editing;
+  const focused = () => !!surface && document.activeElement === surface && !store.editing;
 
   function copied(event: ClipboardEvent, cut: boolean) {
     if (!focused() || store.selected.length === 0 || !event.clipboardData) return;
@@ -649,7 +637,7 @@
     const next = template(name, { at: centre(), words: (word) => t(`app.whiteboards.word_${word}`), newId: () => elementId() });
     store.putAll(next, t('app.whiteboards.template_put', { name: t(`app.whiteboards.template_${name.toLowerCase()}`) }));
     const area = bounds(next);
-    if (area) view = fit(view, area);
+    if (area) store.view = fit(store.view, area);
   }
 
   // --- A sticky note made an entry; a frame of them at once; an entry put on the board (UC-CNV-02) -
@@ -918,7 +906,7 @@
   const pins = $derived(threadsOf(comments, withResolved).map(({ thread, replies }) => ({ thread, count: 1 + replies.length, at: pinOf(thread, byId) })));
   /** The objects a comment is pinned to: their vote count steps aside from the pin at the same corner. */
   const pinned = $derived(new Set(pins.map((pin) => pin.thread.element_id).filter((id): id is string => !!id)));
-  const voteX = (e: { id: string; x: number; width: number }) => e.x + e.width - (pinned.has(e.id) ? 36 / view.zoom : 0);
+  const voteX = (e: { id: string; x: number; width: number }) => e.x + e.width - (pinned.has(e.id) ? 36 / store.view.zoom : 0);
 
   /** A new thread stands at the chosen object's corner, or in the middle of the view. */
   function pinHere(): { element_id?: string; x: number; y: number } {
@@ -933,19 +921,19 @@
   function showThread(comment: WhiteboardComment) {
     const at = pinOf(comment, byId);
     presence.following = undefined;
-    view = { ...view, x: at.x - view.width / view.zoom / 2, y: at.y - view.height / view.zoom / 2 };
+    store.view = { ...store.view, x: at.x - store.view.width / store.view.zoom / 2, y: at.y - store.view.height / store.view.zoom / 2 };
     if (comment.element_id && byId.has(comment.element_id)) store.choose([comment.element_id]);
   }
 
   // --- The minimap ---------------------------------------------------------------------------------
 
-  const map = $derived(isMapShown && elements.length > 0 ? minimap(elements, view, MAP) : undefined);
+  const map = $derived(store.isMapShown && elements.length > 0 ? minimap(elements, store.view, MAP) : undefined);
   function mapClick(event: MouseEvent) {
     const target = event.currentTarget as SVGSVGElement;
     const rect = target.getBoundingClientRect();
     if (!map || rect.width === 0) return;
     presence.following = undefined;
-    view = fromMinimap(map, view, { x: ((event.clientX - rect.x) / rect.width) * MAP.width, y: ((event.clientY - rect.y) / rect.height) * MAP.height });
+    store.view = fromMinimap(map, store.view, { x: ((event.clientX - rect.x) / rect.width) * MAP.width, y: ((event.clientY - rect.y) / rect.height) * MAP.height });
   }
 
   const statusText = $derived(
@@ -969,31 +957,28 @@
 
   // --- The side sheet and the menus (user-experience.md §7.2) --------------------------------------
 
-  /** One sheet open at a time beside the canvas, closed until its control in the head opens it. */
-  type Sheet = 'session' | 'comments' | 'history' | 'links' | 'frames' | 'export';
-  let sheet = $state<Sheet | undefined>(untrack(() => (thread ? 'comments' : undefined)));
   let sheetTitle = $state<HTMLHeadingElement | undefined>(undefined);
   /** On a phone the selection bar waits to be asked for; elsewhere it stands above the selection. */
   let barAsked = $state(false);
   $effect(() => { if (store.selected.length === 0) untrack(() => { barAsked = false; isMakingEntry = false; }); });
   const openThreads = $derived(threadsOf(comments, false).length);
 
-  async function toggleSheet(next: Sheet) {
-    sheet = sheet === next ? undefined : next;
-    if (!sheet) return;
-    if (sheet === 'history' && !history) void openHistory();
-    if (sheet === 'links' && !backlinks) void openBacklinks();
+  async function togglePane(next: Pane) {
+    store.pane = store.pane === next ? undefined : next;
+    if (!store.pane) return;
+    if (store.pane === 'history' && !history) void openHistory();
+    if (store.pane === 'links' && !backlinks) void openBacklinks();
     await settled();
     sheetTitle?.focus();
   }
 
-  async function openSheet(next: Sheet) {
-    if (sheet !== next) await toggleSheet(next);
+  async function openPane(next: Pane) {
+    if (store.pane !== next) await togglePane(next);
   }
 
-  function closeSheet() {
-    const was = sheet;
-    sheet = undefined;
+  function closePane() {
+    const was = store.pane;
+    store.pane = undefined;
     const opener = document.querySelector<HTMLElement>(`[data-board-sheet="${was}"]`);
     if (opener) opener.focus();
     else surface?.focus();
@@ -1009,22 +994,22 @@
     // here, so the list, the history, a vote and the timer stay reachable (§7, WCAG 2.5.7).
     ...(viewport.isCompact
       ? [
-          mode === 'list'
+          store.mode === 'list'
             ? { id: 'mode:surface', label: t('app.whiteboards.show_surface'), icon: 'layout-template' as const, hasSeparatorBefore: true }
             : { id: 'mode:list', label: t('app.whiteboards.show_list'), icon: 'list' as const, hasSeparatorBefore: true },
           { id: 'session', label: t('app.whiteboards.moderate'), icon: 'timer' as const },
           { id: 'history', label: t('app.whiteboards.history'), icon: 'rotate-ccw-clock' as const },
         ]
       : []),
-    { id: 'grid', label: t(isGridOn ? 'app.whiteboards.grid_off' : 'app.whiteboards.grid_on'), icon: 'columns-3', hasSeparatorBefore: true },
+    { id: 'grid', label: t(store.isGridOn ? 'app.whiteboards.grid_off' : 'app.whiteboards.grid_on'), icon: 'columns-3', hasSeparatorBefore: true },
     ...(boardMenu?.items ?? []).map((item, i) => (i === 0 ? { ...item, hasSeparatorBefore: true } : item)),
   ]);
 
   function menuChose(id: string) {
     if (id === 'template') isTemplating = true;
-    else if (id === 'grid') isGridOn = !isGridOn;
-    else if (id === 'mode:list' || id === 'mode:surface') mode = id === 'mode:list' ? 'list' : 'surface';
-    else if (id === 'frames' || id === 'links' || id === 'export' || id === 'session' || id === 'history') void toggleSheet(id as Sheet);
+    else if (id === 'grid') store.isGridOn = !store.isGridOn;
+    else if (id === 'mode:list' || id === 'mode:surface') store.mode = id === 'mode:list' ? 'list' : 'surface';
+    else if (id === 'frames' || id === 'links' || id === 'export' || id === 'session' || id === 'history') void togglePane(id as Pane);
     else boardMenu?.onselect(id);
   }
 
@@ -1076,7 +1061,7 @@
 
   const chosenAll = $derived(store.selected.map((id) => byId.get(id)).filter((e): e is Element => !!e));
   const showsBar = $derived(
-    mode === 'surface' && chosenAll.length > 0 && !editing && gesture?.kind !== 'move' && gesture?.kind !== 'resize' && (!viewport.isCompact || barAsked),
+    store.mode === 'surface' && chosenAll.length > 0 && !store.editing && gesture?.kind !== 'move' && gesture?.kind !== 'resize' && (!viewport.isCompact || barAsked),
   );
   /** Where the selection stands on the screen: the bar sits above it, centred. */
   const selectionOnScreen = $derived.by(() => {
@@ -1086,9 +1071,9 @@
       ?? bounds(lines.map((p, i): Element => ({ id: `line-${i}`, kind: 'TEXT', x: p.x, y: p.y, width: 0, height: 0 })));
     if (!area) return undefined;
     return {
-      x: ((area.left + area.right) / 2 - view.x) * view.zoom,
-      top: (area.top - view.y) * view.zoom,
-      bottom: (area.bottom - view.y) * view.zoom,
+      x: ((area.left + area.right) / 2 - store.view.x) * store.view.zoom,
+      top: (area.top - store.view.y) * store.view.zoom,
+      bottom: (area.bottom - store.view.y) * store.view.zoom,
     };
   });
   let barWidth = $state(0);
@@ -1119,7 +1104,7 @@
   function commentHere() {
     commentAt = undefined;
     openThread = undefined;
-    void openSheet('comments');
+    void openPane('comments');
   }
   function lockAll() {
     const locking = chosenAll.some((e) => !e.locked);
@@ -1195,10 +1180,10 @@
     const frame = frames[i];
     if (!frame) return;
     framePage = i;
-    view = fit(view, box(frame));
+    store.view = fit(store.view, box(frame));
   }
 
-  const editingElement = $derived(editing ? byId.get(editing) : undefined);
+  const editingElement = $derived(store.editing ? byId.get(store.editing) : undefined);
   const drafting = $derived(gesture?.kind === 'draw' ? gesture.points : undefined);
   const connecting = $derived.by(() => {
     const from = gesture?.kind === 'connect' ? byId.get(gesture.from) : undefined;
@@ -1210,7 +1195,7 @@
   const ctx: RenderContext = {
     get byId() { return byId; },
     get chosen() { return chosenSet; },
-    get editing() { return editing; },
+    get editing() { return store.editing; },
     isWritable: writable,
     fillOf: (e) => fillOf(e),
     inkOf: (e) => inkOf(e),
@@ -1230,24 +1215,24 @@
   };
 </script>
 
-<svelte:window onkeyup={keyUp} onblur={() => (spaceHeld = false)} oncopy={(event) => copied(event, false)} oncut={(event) => copied(event, true)} onpaste={pasted} />
+<svelte:window onkeyup={keyUp} onblur={() => (store.spaceHeld = false)} oncopy={(event) => copied(event, false)} oncut={(event) => copied(event, true)} onpaste={pasted} />
 
 <div class="board" data-board data-page-kind="work">
   <div
     class="stage"
     class:following={followed !== undefined}
     style:--follow={followed ? tokens.label[peerColour(followed.id)].fg : undefined}
-    data-sheet={sheet ? '' : undefined}
-    data-mode={mode}
-    bind:clientWidth={view.width}
-    bind:clientHeight={view.height}
+    data-sheet={store.pane ? '' : undefined}
+    data-mode={store.mode}
+    bind:clientWidth={store.view.width}
+    bind:clientHeight={store.view.height}
   >
     <!-- svelte-ignore a11y_no_noninteractive_tabindex, a11y_no_noninteractive_element_interactions -->
     <svg
       bind:this={surface}
       class="canvas"
-      class:drawing={tool !== 'select' && tool !== 'HAND' && !spaceHeld}
-      class:panning={tool === 'HAND' || spaceHeld}
+      class:drawing={store.tool !== 'select' && store.tool !== 'HAND' && !store.spaceHeld}
+      class:panning={store.tool === 'HAND' || store.spaceHeld}
       role="application"
       aria-label={t('app.whiteboards.canvas', { title: board.title, count: String(elements.length) })}
       aria-roledescription={t('app.whiteboards.canvas_role')}
@@ -1266,8 +1251,8 @@
       }}
     >
       <BoardSvg
-        {view}
-        {isGridOn}
+        view={store.view}
+        isGridOn={store.isGridOn}
         {shown}
         {ctx}
         votes={results.counts}
@@ -1282,7 +1267,7 @@
         onneighbour={addNeighbour}
         {pins}
         {openThread}
-        onpin={(id) => { openThread = id; sheet = 'comments'; }}
+        onpin={(id) => { openThread = id; store.pane = 'comments'; }}
         peers={presence.peers}
       />
     </svg>
@@ -1293,7 +1278,7 @@
         role="toolbar"
         aria-label={store.selected.length > 1 ? t('app.whiteboards.several', { count: String(store.selected.length) }) : t(`app.whiteboards.kind_${chosen?.kind.toLowerCase() ?? 'sticky'}`)}
         bind:width={barWidth}
-        at={{ inlineStart: `${Math.min(Math.max(selectionOnScreen.x, barWidth / 2 + 8), view.width - barWidth / 2 - 8)}px`, blockStart: `${selectionOnScreen.top < 120 ? selectionOnScreen.bottom + 16 : selectionOnScreen.top - 16}px` }}
+        at={{ inlineStart: `${Math.min(Math.max(selectionOnScreen.x, barWidth / 2 + 8), store.view.width - barWidth / 2 - 8)}px`, blockStart: `${selectionOnScreen.top < 120 ? selectionOnScreen.bottom + 16 : selectionOnScreen.top - 16}px` }}
         data-board-bar
       >
         {#if store.selected.length > 1}
@@ -1366,11 +1351,11 @@
         class="editor"
         bind:this={editor}
         aria-label={t('app.whiteboards.words')}
-        style:inset-inline-start={`${(editingElement.x - view.x) * view.zoom}px`}
-        style:inset-block-start={`${(editingElement.y - view.y) * view.zoom}px`}
-        style:inline-size={`${editingElement.width * view.zoom}px`}
-        style:block-size={`${editingElement.height * view.zoom}px`}
-        bind:value={draft}
+        style:inset-inline-start={`${(editingElement.x - store.view.x) * store.view.zoom}px`}
+        style:inset-block-start={`${(editingElement.y - store.view.y) * store.view.zoom}px`}
+        style:inline-size={`${editingElement.width * store.view.zoom}px`}
+        style:block-size={`${editingElement.height * store.view.zoom}px`}
+        bind:value={store.draft}
         onblur={commitEdit}
         onkeydown={(event) => {
           if (event.key === 'Escape') { event.preventDefault(); commitEdit(); surface?.focus(); }
@@ -1420,9 +1405,9 @@
       </Dialog>
     {/if}
 
-    {#if mode === 'list'}
+    {#if store.mode === 'list'}
       <BoardList {elements} {frames} cardOf={cardOf} votes={results.counts} {pins} {writable} {wordsOf}
-        onshow={(id) => { mode = 'surface'; const e = byId.get(id); if (e) { store.choose([id]); view = fit(view, box(e.kind === 'FRAME' ? e : { ...e, x: e.x - 200, y: e.y - 200, width: e.width + 400, height: e.height + 400 })); } }}
+        onshow={(id) => { store.mode = 'surface'; const e = byId.get(id); if (e) { store.choose([id]); store.view = fit(store.view, box(e.kind === 'FRAME' ? e : { ...e, x: e.x - 200, y: e.y - 200, width: e.width + 400, height: e.height + 400 })); } }}
         ontick={(e) => void tick(e)} />
     {/if}
 
@@ -1436,8 +1421,8 @@
       </span>
       {#if !viewport.isCompact}
         <div class="modes" role="group" aria-label={t('app.whiteboards.mode')}>
-          <button type="button" class="mode" aria-pressed={mode === 'surface'} onclick={() => (mode = 'surface')} data-board-mode="surface"><Icon name="layout-template" size="sm" />{t('app.whiteboards.mode_surface')}</button>
-          <button type="button" class="mode" aria-pressed={mode === 'list'} onclick={() => (mode = 'list')} data-board-mode="list"><Icon name="list" size="sm" />{t('app.whiteboards.mode_list')}</button>
+          <button type="button" class="mode" aria-pressed={store.mode === 'surface'} onclick={() => (store.mode = 'surface')} data-board-mode="surface"><Icon name="layout-template" size="sm" />{t('app.whiteboards.mode_surface')}</button>
+          <button type="button" class="mode" aria-pressed={store.mode === 'list'} onclick={() => (store.mode = 'list')} data-board-mode="list"><Icon name="list" size="sm" />{t('app.whiteboards.mode_list')}</button>
         </div>
       {/if}
       <Menu label={t('app.whiteboards.board_menu')} items={menuItems} onselect={menuChose} placement={{ side: 'block-end', align: 'end' }}>
@@ -1476,15 +1461,15 @@
         <span class="seam" aria-hidden="true"></span>
       {/if}
       {#if !viewport.isCompact || voting || timerState}
-        <Button size="sm" tone="subtle" icon="timer" aria-label={viewport.isCompact || isTablet ? t('app.whiteboards.moderate') : undefined} aria-pressed={sheet === 'session'} data-board-sheet="session" onclick={() => toggleSheet('session')}>
+        <Button size="sm" tone="subtle" icon="timer" aria-label={viewport.isCompact || isTablet ? t('app.whiteboards.moderate') : undefined} aria-pressed={store.pane === 'session'} data-board-sheet="session" onclick={() => togglePane('session')}>
           {viewport.isCompact || isTablet ? '' : t('app.whiteboards.moderate')}
         </Button>
       {/if}
-      <Button size="sm" tone="subtle" icon="message-square" aria-pressed={sheet === 'comments'} aria-label={openThreads > 0 ? t('app.whiteboards.comments_open', { count: openThreads }) : t('app.whiteboards.comments_button')} data-board-sheet="comments" onclick={() => toggleSheet('comments')}>
+      <Button size="sm" tone="subtle" icon="message-square" aria-pressed={store.pane === 'comments'} aria-label={openThreads > 0 ? t('app.whiteboards.comments_open', { count: openThreads }) : t('app.whiteboards.comments_button')} data-board-sheet="comments" onclick={() => togglePane('comments')}>
         {openThreads > 0 ? String(openThreads) : ''}
       </Button>
       {#if !viewport.isCompact}
-        <IconButton size="sm" icon="rotate-ccw-clock" tone="subtle" aria-pressed={sheet === 'history'} label={t('app.whiteboards.history')} data-board-sheet="history" onclick={() => toggleSheet('history')} />
+        <IconButton size="sm" icon="rotate-ccw-clock" tone="subtle" aria-pressed={store.pane === 'history'} label={t('app.whiteboards.history')} data-board-sheet="history" onclick={() => togglePane('history')} />
       {/if}
     </FloatingBar>
 
@@ -1492,7 +1477,7 @@
       <p class="follow-note" data-board-following>{t('app.whiteboards.following_note', { name: followed.name })}</p>
     {/if}
 
-    {#if viewport.isCompact && frames.length > 1 && mode === 'surface'}
+    {#if viewport.isCompact && frames.length > 1 && store.mode === 'surface'}
       <!-- On a phone the frames are paged at the top (§7). -->
       <FloatingBar class="island pager" role="group" aria-label={t('app.whiteboards.frames')} data-board-pager>
         <IconButton size="sm" icon="chevron-left" label={t('app.whiteboards.frame_previous')} disabledReason={framePage > 0 ? undefined : t('app.whiteboards.frame_first')} onclick={() => showFrame(framePage - 1)} />
@@ -1501,7 +1486,7 @@
       </FloatingBar>
     {/if}
 
-    <SessionStrip {sessionState} {writable} isBeside={!!sheet && sheet !== 'frames' && !viewport.isCompact} isLevel={isSessionLevel} bind:width={sessionWidth} />
+    <SessionStrip {sessionState} {writable} isBeside={!!store.pane && store.pane !== 'frames' && !viewport.isCompact} isLevel={isSessionLevel} bind:width={sessionWidth} />
 
     {#if isFileHintShown}
       <FloatingBar class="island file-hint" role="status" data-board-file-hint>
@@ -1511,7 +1496,7 @@
     {/if}
     {#if writable}<StepsIsland {store} />{/if}
 
-    {#if mode === 'surface'}
+    {#if store.mode === 'surface'}
       <div class="dock" role="toolbar" aria-label={t('app.whiteboards.tools')} bind:this={toolbar} data-board-tools>
         {#each dockGroups as group, g (group.group)}
           {#if g > 0}<span class="seam" aria-hidden="true"></span>{/if}
@@ -1522,14 +1507,14 @@
                   size="sm"
                   icon={ICONS[each.tool]}
                   tone="subtle"
-                  aria-pressed={tool === each.tool}
+                  aria-pressed={store.tool === each.tool}
                   aria-keyshortcuts={each.key}
                   label={`${t(`app.whiteboards.tool_${each.tool.toLowerCase()}`)} (${each.key})`}
                   data-tool={each.tool}
                   onclick={(event: MouseEvent) => pickTool(each.tool, event.detail === 0, event.detail === 2)}
                 />
                 {#if !viewport.isCompact}<kbd class="key" aria-hidden="true">{each.key}</kbd>{/if}
-                {#if tool === each.tool && held}<span class="held" aria-hidden="true"></span>{/if}
+                {#if store.tool === each.tool && store.held}<span class="held" aria-hidden="true"></span>{/if}
               </span>
             {/each}
           </div>
@@ -1551,17 +1536,17 @@
           <IconButton icon="sliders-horizontal" label={t('app.whiteboards.properties')} onclick={() => (barAsked = !barAsked)} />
         {/if}
       </div>
-      {#if tool === 'SHAPE'}
+      {#if store.tool === 'SHAPE'}
         <!-- The shapes in a fan at their tool (W-2). -->
         <div class="fan" role="radiogroup" aria-label={t('app.whiteboards.shape')} data-board-fan>
           {#each SHAPES as each (each)}
-            <button type="button" role="radio" class="fan-shape" aria-checked={shape === each} onclick={() => (shape = each)}>{t(`app.whiteboards.shape_${each.toLowerCase()}`)}</button>
+            <button type="button" role="radio" class="fan-shape" aria-checked={store.shape === each} onclick={() => (store.shape = each)}>{t(`app.whiteboards.shape_${each.toLowerCase()}`)}</button>
           {/each}
         </div>
       {/if}
     {/if}
 
-    {#if viewport.isCoarse && !viewport.isCompact && writable && mode === 'surface' && !hasTouched}
+    {#if viewport.isCoarse && !viewport.isCompact && writable && store.mode === 'surface' && !hasTouched}
       <p class="touch-hint" data-board-touch-hint><Icon name="pencil" size="sm" />{t('app.whiteboards.touch_hint')}</p>
     {/if}
 
@@ -1576,29 +1561,29 @@
         </svg>
       {/if}
       <FloatingBar class="island zoombar" role="group" aria-label={t('app.whiteboards.view_controls')} bind:element={zoombar}>
-        {#if !viewport.isCompact && view.width >= 1100}
-          <Button size="sm" tone="subtle" icon="frame" aria-pressed={sheet === 'frames'} data-board-sheet="frames" onclick={() => toggleSheet('frames')}>{t('app.whiteboards.tool_frame')}</Button>
+        {#if !viewport.isCompact && store.view.width >= 1100}
+          <Button size="sm" tone="subtle" icon="frame" aria-pressed={store.pane === 'frames'} data-board-sheet="frames" onclick={() => togglePane('frames')}>{t('app.whiteboards.tool_frame')}</Button>
         {:else if !viewport.isCompact}
-          <IconButton size="sm" icon="frame" tone="subtle" aria-pressed={sheet === 'frames'} label={t('app.whiteboards.frames')} data-board-sheet="frames" onclick={() => toggleSheet('frames')} />
+          <IconButton size="sm" icon="frame" tone="subtle" aria-pressed={store.pane === 'frames'} label={t('app.whiteboards.frames')} data-board-sheet="frames" onclick={() => togglePane('frames')} />
         {/if}
-        <IconButton size="sm" icon="minus" label={t('app.whiteboards.zoom_out')} onclick={() => (view = zoomAt(view, { x: view.width / 2, y: view.height / 2 }, 1 / 1.25))} />
-        <span class="zoom">{Math.round(view.zoom * 100)} %</span>
-        <IconButton size="sm" icon="plus" label={t('app.whiteboards.zoom_in')} onclick={() => (view = zoomAt(view, { x: view.width / 2, y: view.height / 2 }, 1.25))} />
-        <IconButton size="sm" icon="maximize-2" label={t('app.whiteboards.fit')} onclick={() => { const all = bounds(elements); if (all) view = fit(view, all); }} />
-        <IconButton size="sm" icon="map" tone="subtle" aria-pressed={isMapShown} label={t('app.whiteboards.minimap')} onclick={() => (isMapShown = !isMapShown)} />
+        <IconButton size="sm" icon="minus" label={t('app.whiteboards.zoom_out')} onclick={() => (store.view = zoomAt(store.view, { x: store.view.width / 2, y: store.view.height / 2 }, 1 / 1.25))} />
+        <span class="zoom">{Math.round(store.view.zoom * 100)} %</span>
+        <IconButton size="sm" icon="plus" label={t('app.whiteboards.zoom_in')} onclick={() => (store.view = zoomAt(store.view, { x: store.view.width / 2, y: store.view.height / 2 }, 1.25))} />
+        <IconButton size="sm" icon="maximize-2" label={t('app.whiteboards.fit')} onclick={() => { const all = bounds(elements); if (all) store.view = fit(store.view, all); }} />
+        <IconButton size="sm" icon="map" tone="subtle" aria-pressed={store.isMapShown} label={t('app.whiteboards.minimap')} onclick={() => (store.isMapShown = !store.isMapShown)} />
       </FloatingBar>
     </div>
 
-    {#if sheet}
+    {#if store.pane}
       <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
-      <aside class="sheet" class:at-corner={sheet === 'frames'} aria-label={t('app.whiteboards.side')} data-board-side onkeydown={(event) => { if (event.key === 'Escape' && sheet) { event.stopPropagation(); closeSheet(); } }}>
-        {#if sheet}
-          <section class="part" aria-labelledby="board-sheet-title" data-board-part={sheet}>
+      <aside class="sheet" class:at-corner={store.pane === 'frames'} aria-label={t('app.whiteboards.side')} data-board-side onkeydown={(event) => { if (event.key === 'Escape' && store.pane) { event.stopPropagation(); closePane(); } }}>
+        {#if store.pane}
+          <section class="part" aria-labelledby="board-sheet-title" data-board-part={store.pane}>
             <div class="part-head">
-              <h2 class="part-title" id="board-sheet-title" tabindex="-1" bind:this={sheetTitle}>{t(`app.whiteboards.sheet_${sheet}`)}</h2>
-              <IconButton size="sm" icon="x" label={t('app.whiteboards.sheet_close')} onclick={closeSheet} />
+              <h2 class="part-title" id="board-sheet-title" tabindex="-1" bind:this={sheetTitle}>{t(`app.whiteboards.sheet_${store.pane}`)}</h2>
+              <IconButton size="sm" icon="x" label={t('app.whiteboards.sheet_close')} onclick={closePane} />
             </div>
-            {#if sheet === 'session'}
+            {#if store.pane === 'session'}
               <Stack gap="150">
                 {#if voting || writable}
                   <Stack gap="050">
@@ -1654,7 +1639,7 @@
                   </Stack>
                 {/if}
               </Stack>
-            {:else if sheet === 'comments'}
+            {:else if store.pane === 'comments'}
               <BoardComments
                 boardId={board.id}
                 {writable}
@@ -1665,7 +1650,7 @@
                 bind:withResolved
                 onshow={showThread}
               />
-            {:else if sheet === 'history'}
+            {:else if store.pane === 'history'}
               <!-- A log as the page system draws one: newest first, a named version bold, its verbs under ⋯. -->
               {#if !history}
                 <Button size="sm" tone="subtle" icon="clock" onclick={() => void openHistory()}>{t('app.whiteboards.history_show')}</Button>
@@ -1697,7 +1682,7 @@
                   {/each}
                 </ol>
               {/if}
-            {:else if sheet === 'links'}
+            {:else if store.pane === 'links'}
               <Stack gap="050">
                 {#if !backlinks}
                   <Button size="sm" tone="subtle" icon="link" onclick={() => void openBacklinks()}>{t('app.whiteboards.backlinks_show')}</Button>
@@ -1714,12 +1699,12 @@
                   </ul>
                 {/if}
               </Stack>
-            {:else if sheet === 'frames'}
+            {:else if store.pane === 'frames'}
               <!-- The frames in reading order, numbered as the phone pages them; a press fits one. -->
               <ol class="rows" aria-label={t('app.whiteboards.frames')}>
                 {#each frames as frame, at (frame.id)}
                   <li>
-                    <button type="button" class="row choice" class:current={store.selected.includes(frame.id)} data-board-frame-row={frame.id} onclick={() => { view = fit(view, box(frame)); store.choose([frame.id]); }}>
+                    <button type="button" class="row choice" class:current={store.selected.includes(frame.id)} data-board-frame-row={frame.id} onclick={() => { store.view = fit(store.view, box(frame)); store.choose([frame.id]); }}>
                       <span class="number">{at + 1}</span>
                       <span class="row-text">
                         <span class="row-name">{frame.text || t('app.whiteboards.kind_frame')}</span>
@@ -1731,7 +1716,7 @@
                   <li class="quiet none">{t('app.whiteboards.no_frames')}</li>
                 {/each}
               </ol>
-            {:else if sheet === 'export'}
+            {:else if store.pane === 'export'}
               <Stack gap="050">
                 <Inline gap="050">
                   <Button size="sm" tone="subtle" onclick={() => void saveSvg(which)}>SVG</Button>

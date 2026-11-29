@@ -27,11 +27,15 @@ import { toast } from '../../frame/toasts.svelte.ts';
 import { messages, t } from '../../i18n/i18n.svelte.ts';
 import { renderProblem } from '../../problem.ts';
 import { sceneKey } from '../scene.ts';
+import type { Tool } from '../tools/types.ts';
 import { placed } from './commands.ts';
 import { LiveScene } from './livescene.ts';
 
 /** A pause in the drawing before the scene is saved beside the live document. */
 const SAVE_AFTER = 1200;
+
+/** The one pane open beside the board at a time; `links` is *Pointing here*. */
+export type Pane = 'session' | 'comments' | 'history' | 'links' | 'frames' | 'export';
 
 export interface BoardStoreOptions {
   /** The words an object is announced by when it is chosen. */
@@ -58,6 +62,24 @@ export class BoardStore {
   isLive = $state(false);
   canUndo = $state(false);
   canRedo = $state(false);
+
+  /** What part of the board the screen shows, and how large; set by the stage's measure and every pan and zoom. */
+  view = $state<Viewport>({ x: -80, y: -80, zoom: 1, width: 1, height: 1 });
+  tool = $state<Tool>('select');
+  shape = $state<Shape>('RECTANGLE');
+  /** A double click on a tool holds it; otherwise it springs back to select after one use (W-3). */
+  held = $state(false);
+  /** The held space bar is the hand for as long as it is down. */
+  spaceHeld = $state(false);
+  /** The surface or the same board as a list, for the keyboard and screen readers (§3). */
+  mode = $state<'surface' | 'list'>('surface');
+  pane = $state<Pane | undefined>(undefined);
+  isGridOn = $state(false);
+  /** The small map comes on request (W-1). */
+  isMapShown = $state(false);
+  /** The object whose words stand in the editing field, and the words as typed so far. */
+  editing = $state<string | undefined>(undefined);
+  draft = $state('');
 
   connection: LiveDocument | undefined;
   #timer: ReturnType<typeof setTimeout> | undefined;
@@ -216,10 +238,16 @@ export class BoardStore {
     this.#held = key;
   }
 
-  /** Puts an object at a board point and chooses it; undefined where the board is full. */
-  put(kind: ElementKind, at: Point, how: { shape: Shape; isGridOn: boolean }, extra: Partial<Element> = {}): string | undefined {
+  /** The board point in the middle of the view. */
+  centre(): Point {
+    const { view } = this;
+    return { x: view.x + view.width / view.zoom / 2, y: view.y + view.height / view.zoom / 2 };
+  }
+
+  /** Puts an object at a board point, in the shape and on the grid as chosen, and chooses it; undefined where the board is full. */
+  put(kind: ElementKind, at: Point, extra: Partial<Element> = {}): string | undefined {
     const frames = this.elements.filter((e) => e.kind === 'FRAME').length;
-    const element = placed(kind, at, { ...how, frameName: t('app.whiteboards.frame_name', { n: String(frames + 1) }) }, extra);
+    const element = placed(kind, at, { shape: this.shape, isGridOn: this.isGridOn, frameName: t('app.whiteboards.frame_name', { n: String(frames + 1) }) }, extra);
     if (!this.model.add(element, actor.account?.id)) {
       toast.show({ text: t('whiteboards.too_many_elements', { maximum: '5000' }), tone: 'danger' });
       return undefined;
