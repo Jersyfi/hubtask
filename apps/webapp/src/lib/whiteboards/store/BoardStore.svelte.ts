@@ -18,7 +18,7 @@ import type {
   ReferenceTarget, WhiteboardBacklinkList, WhiteboardComment, WhiteboardRead, WhiteboardVersion,
 } from '@hubtask/sync-engine';
 import {
-  zoomAt, FAILURES_BEFORE_SILENCE, LEAVE_SAVE_MS, WRITES, WRITES_FIELD, DEFAULT_SIZE, bounds, box, copy, elementId, fit, isKnownKind, isSaver, owesSave, paste, waitFor, template, withGroups, type Element, type ElementKind, type Point, type Shape, type TemplateName, type Viewport,
+  zoomAt, FAILURES_BEFORE_SILENCE, LEAVE_SAVE_MS, WRITES, WRITES_FIELD, DEFAULT_SIZE, bounds, box, copy, elementId, fit, isKnownKind, isSaver, owesSave, paste, waitFor, template, withGroups, type Box, type Element, type ElementKind, type Point, type Shape, type TemplateName, type Viewport,
 } from '@hubtask/whiteboard';
 
 import { announcer } from '../../announce.svelte.ts';
@@ -46,7 +46,7 @@ import { keepThenReplace } from '../restore.ts';
 import { sceneKey } from '../scene.ts';
 import type { BoardStart } from '../BoardTemplates.svelte';
 import type { Gesture, Tool } from '../tools/types.ts';
-import { placed } from './placing.ts';
+import { clearOf, landingPoint, placed } from './placing.ts';
 import { SceneSize, fullnessOf, limitsOf } from './size.ts';
 import { LiveScene } from './livescene.ts';
 
@@ -128,6 +128,7 @@ export class BoardStore {
   isLinking = $state(false);
   linkDraft = $state('');
   linkAt = $state<Point | undefined>(undefined);
+  isLinkAside = false;
   /** On a phone the selection bar waits to be asked for; elsewhere it stands above the selection. */
   isBarAsked = $state(false);
   /** The ⋯'s dialog that picks an object to connect to or add, or a link's address, and what was picked. */
@@ -374,10 +375,15 @@ export class BoardStore {
     }
   }
 
-  /** The board point in the middle of the view. */
-  centre(): Point {
-    const { view } = this;
-    return { x: view.x + view.width / view.zoom / 2, y: view.y + view.height / view.zoom / 2 };
+  /** Where a thing put without a press lands: the last point in view, else the view's centre (§8.1). */
+  landing(): Point {
+    return landingPoint(this.view, this.lastPoint);
+  }
+
+  /** How far a box put by an act steps aside so it stands on nothing; a frame may lie under notes, a note in a frame. */
+  #aside(placing: Box, isFrame: boolean): number {
+    const others = this.elements.filter((e) => e.kind !== 'CONNECTOR' && (isFrame || e.kind !== 'FRAME')).map((e) => box(e));
+    return clearOf(placing, others);
   }
 
   /** Shows the frame at a place in the frames' order, as the phone's pager does. */
@@ -388,10 +394,15 @@ export class BoardStore {
     this.view = fit(this.view, box(frame));
   }
 
-  /** Puts an object at a board point, in the shape and on the grid as chosen, and chooses it; undefined where the board is full. */
-  put(kind: ElementKind, at: Point, extra: Partial<Element> = {}): string | undefined {
+  /**
+   * Puts an object at a board point, in the shape and on the grid as chosen, and chooses it;
+   * undefined where the board is full. Put by an act rather than a press (`aside`), it steps aside
+   * from what it would stand on.
+   */
+  put(kind: ElementKind, at: Point, extra: Partial<Element> = {}, aside = false): string | undefined {
     const frames = this.elements.filter((e) => e.kind === 'FRAME').length;
     const element = placed(kind, at, { shape: this.shape, isGridOn: this.isGridOn, frameName: t('app.whiteboards.frame_name', { n: String(frames + 1) }) }, extra);
+    if (aside) element.x += this.#aside(box(element), kind === 'FRAME');
     if (!this.model.add(element, actor.account?.id)) {
       toast.show({ text: t('whiteboards.too_many_elements', { maximum: '5000' }), tone: 'danger' });
       return undefined;
@@ -400,8 +411,11 @@ export class BoardStore {
     return element.id;
   }
 
-  /** Puts several objects at once, chooses them and says `said`; nothing where the board would overflow. */
-  putAll(next: Element[], said: string): void {
+  /** Puts several objects at once, chooses them and says `said`; nothing where the board would overflow. Put by an act (`aside`), they step aside together. */
+  putAll(next0: Element[], said: string, aside = false): void {
+    const area = aside ? bounds(next0) : undefined;
+    const dx = area ? this.#aside(area, next0.some((e) => e.kind === 'FRAME')) : 0;
+    const next = dx === 0 ? next0 : next0.map((e) => ({ ...e, x: e.x + dx }));
     if (next.length === 0) return;
     if (!this.model.addAll(next, actor.account?.id)) {
       toast.show({ text: t('whiteboards.too_many_elements', { maximum: '5000' }), tone: 'danger' });
@@ -571,7 +585,7 @@ export class BoardStore {
       const at = pinOf({ id: '', parent_id: null, element_id: chosen.id, x: 0, y: 0, resolved: false, deleted: false }, this.byId);
       return { element_id: chosen.id, x: Math.round(at.x), y: Math.round(at.y) };
     }
-    const at = this.commentAt ?? this.centre();
+    const at = this.commentAt ?? this.landing();
     return { x: Math.round(at.x), y: Math.round(at.y) };
   }
 
@@ -692,12 +706,12 @@ export class BoardStore {
     }
     const action = keyboardTool(next);
     if (action === 'place') {
-      const id = this.put(next as ElementKind, this.centre());
+      const id = this.put(next as ElementKind, this.landing(), {}, true);
       this.tool = 'select';
       if (id && (this.model.get(id)?.kind ?? '') !== 'FRAME') this.edit(id);
       else this.parts.surface?.focus();
     } else if (action === 'link') {
-      this.askLink(this.centre());
+      this.askLink(this.landing(), true);
       this.tool = 'select';
     } else if (action === 'connect') {
       this.tool = 'select';
@@ -705,9 +719,10 @@ export class BoardStore {
     }
   }
 
-  /** Opens the web link's dialog for a link at a board point. */
-  askLink(at: Point): void {
+  /** Opens the web link's dialog for a link at a board point; put by an act (`aside`), it steps aside. */
+  askLink(at: Point, aside = false): void {
     this.linkAt = at;
+    this.isLinkAside = aside;
     this.linkDraft = '';
     this.isLinking = true;
   }
@@ -716,12 +731,12 @@ export class BoardStore {
 
   /** An upload made one of the board's files, then drawn: a picture as itself, anything else as its card. */
   async putFile(file: File): Promise<void> {
-    const at = this.centre();
+    const at = this.landing();
     this.isUploading = true;
     try {
       const object = await media.upload(file, 'ATTACHMENT', { idempotencyKey: crypto.randomUUID() });
       await whiteboards.placeMedia(this.board.id, object.id);
-      this.put(PICTURES.has(object.content_type ?? '') ? 'IMAGE' : 'FILE', at, { media_id: object.id });
+      this.put(PICTURES.has(object.content_type ?? '') ? 'IMAGE' : 'FILE', at, { media_id: object.id }, true);
       this.#showFileHint();
     } catch (error) {
       toast.show({ text: renderProblem(error as never, messages).message, tone: 'danger' });
@@ -908,12 +923,12 @@ export class BoardStore {
 
   // --- What the dialogs put on the board ----------------------------------------------------------
 
-  /** A template's objects at the centre of the view, in the putter's words, and the view fitted to them (research §4.3). */
+  /** A template's objects where things land, in the putter's words, and the view fitted to them (research §4.3). */
   putTemplate(name: TemplateName): void {
     this.isTemplating = false;
-    const next = template(name, { at: this.centre(), words: (word) => t(`app.whiteboards.word_${word}`), newId: () => elementId() });
-    this.putAll(next, t('app.whiteboards.template_put', { name: t(`app.whiteboards.template_${name.toLowerCase()}`) }));
-    const area = bounds(next);
+    const next = template(name, { at: this.landing(), words: (word) => t(`app.whiteboards.word_${word}`), newId: () => elementId() });
+    this.putAll(next, t('app.whiteboards.template_put', { name: t(`app.whiteboards.template_${name.toLowerCase()}`) }), true);
+    const area = bounds(this.selected.map((id) => this.byId.get(id) ?? this.model.get(id)).filter((e): e is Element => !!e));
     if (area) this.view = fit(this.view, area);
   }
 
@@ -922,12 +937,12 @@ export class BoardStore {
     const url = linkAddress(this.linkDraft);
     this.isLinking = false;
     if (!url) return;
-    this.put('LINK', this.linkAt ?? this.centre(), { url });
+    this.put('LINK', this.linkAt ?? this.landing(), { url }, this.isLinkAside || !this.linkAt);
   }
 
-  /** An entry's card at the centre of the view (UC-CNV-02). */
+  /** An entry's card where things land (§8.1, UC-CNV-02). */
   putEntry(entry: { id: string } | undefined): void {
     this.isPickingEntry = false;
-    if (entry) this.put('CARD', this.centre(), { target: { kind: 'ENTRY', id: entry.id } });
+    if (entry) this.put('CARD', this.landing(), { target: { kind: 'ENTRY', id: entry.id } }, true);
   }
 }

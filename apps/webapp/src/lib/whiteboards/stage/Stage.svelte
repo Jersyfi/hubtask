@@ -291,7 +291,7 @@
       case 'remove': store.remove(); break;
       case 'edit': if (chosen) store.edit(chosen.id); break;
       case 'vote': if (chosen) sessionState.vote(chosen.id); break;
-      case 'note.put': { const id = store.put('STICKY', store.centre()); if (id) store.edit(id); break; }
+      case 'note.put': { const id = store.put('STICKY', store.landing(), {}, true); if (id) store.edit(id); break; }
       case 'tool.pick': store.pickTool(act.tool, false); break;
     }
   }
@@ -315,8 +315,8 @@
     const what = readCopied(event.clipboardData?.getData('text/plain') ?? '');
     if (!what) return;
     event.preventDefault();
-    const next = paste(what, store.centre(), () => elementId());
-    store.putAll(next, t('app.whiteboards.pasted', { count: String(next.length) }));
+    const next = paste(what, store.landing(), () => elementId());
+    store.putAll(next, t('app.whiteboards.pasted', { count: String(next.length) }), true);
     void carry(next);
   }
 

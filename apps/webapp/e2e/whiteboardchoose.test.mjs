@@ -199,3 +199,32 @@ test('chromium: a right click and Shift+F10 open the object\'s menu, each act wi
   assert.ok(await canvas.evaluate((surface) => surface === document.activeElement), 'Escape did not give the focus back to the board');
   assert.deepEqual(failures, []);
 });
+
+test('chromium: a note put by its key lands where the pointer last was, and a second never stands on the first (§8.1, L-5)', async (t) => {
+  const browser = await sharedChromium(t);
+  const { page, context, failures, saved, canvas } = await open(browser);
+  t.after(() => context.close());
+  // The pointer rests on the empty board below the notes; N puts a note there, twice.
+  const rest = await screenOf(page, 500, 400);
+  await page.mouse.move(rest.x, rest.y);
+  await canvas.focus();
+  const before = await canvas.locator('g.object.sticky').count();
+  for (const words of ['One', 'Two']) {
+    await canvas.focus();
+    await page.keyboard.press('n');
+    await page.locator('textarea.editor').fill(words);
+    await page.keyboard.press('Escape');
+    await page.locator('textarea.editor').waitFor({ state: 'detached', timeout: 5_000 });
+  }
+  await page.waitForFunction((n) => document.querySelectorAll('svg[role=application] g.object.sticky').length === n, before + 2, { timeout: 5_000 });
+  await page.waitForResponse((response) => response.request().method() === 'PATCH' && response.url().endsWith(BOARD_ID), { timeout: 10_000 });
+  const put = saved.at(-1).elements.filter((e) => !ELEMENTS.some((each) => each.id === e.id));
+  assert.equal(put.length, 2, 'the save does not carry the two notes');
+  const [first, second] = put;
+  // The first is centred on the pointer's board point, the second stands clear of it to its right.
+  assert.equal(first.x + first.width / 2, 500, 'the first note is not where the pointer rested');
+  assert.equal(first.y + first.height / 2, 400);
+  assert.ok(second.x >= first.x + first.width, `the second note stands on the first: ${first.x} and ${second.x}`);
+  assert.equal(second.y, first.y);
+  assert.deepEqual(failures, []);
+});
