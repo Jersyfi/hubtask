@@ -75,10 +75,19 @@ export const BOARD_SHORTCUTS: readonly Shortcut[] = [
   board('duplicate', 'board', ['⌘ D', 'Ctrl D'], ['Meta+D', 'Control+D']),
   board('history.undo', 'board', ['⌘ Z', 'Ctrl Z'], ['Meta+Z', 'Control+Z']),
   board('history.redo', 'board', ['⌘ Shift Z', 'Ctrl Shift Z', '⌘ Y', 'Ctrl Y'], ['Meta+Shift+Z', 'Control+Shift+Z', 'Meta+Y', 'Control+Y']),
+  board('view.zoom_in', 'board', ['⌘ +', 'Ctrl +'], ['Meta+Plus', 'Control+Plus']),
+  board('view.zoom_out', 'board', ['⌘ −', 'Ctrl −'], ['Meta+-', 'Control+-']),
+  board('view.zoom_reset', 'board', ['⌘ 0', 'Ctrl 0'], ['Meta+0', 'Control+0']),
+  board('view.fit', 'board', ['Shift 1'], ['Shift+1']),
+  board('view.fit_chosen', 'board', ['Shift 2'], ['Shift+2']),
+  board('view.pan', 'board', ['←↑↓→', 'Shift ←↑↓→'], ['ArrowLeft', 'ArrowUp', 'ArrowRight', 'ArrowDown', 'Shift+ArrowLeft', 'Shift+ArrowUp', 'Shift+ArrowRight', 'Shift+ArrowDown']),
   board('edit', 'chosen', ['Enter'], ['Enter']),
   board('remove', 'chosen', ['Delete', 'Backspace'], ['Delete', 'Backspace']),
   board('move.step', 'chosen', ['←↑↓→'], ['ArrowLeft', 'ArrowUp', 'ArrowRight', 'ArrowDown']),
   board('move.far', 'chosen', ['Shift ←↑↓→'], ['Shift+ArrowLeft', 'Shift+ArrowUp', 'Shift+ArrowRight', 'Shift+ArrowDown']),
+  board('resize.step', 'chosen', ['Alt ←↑↓→'], ['Alt+ArrowLeft', 'Alt+ArrowUp', 'Alt+ArrowRight', 'Alt+ArrowDown']),
+  board('resize.far', 'chosen', ['Alt Shift ←↑↓→'], ['Alt+Shift+ArrowLeft', 'Alt+Shift+ArrowUp', 'Alt+Shift+ArrowRight', 'Alt+Shift+ArrowDown']),
+  board('menu.open', 'chosen', ['Shift F10', 'Menu'], ['Shift+F10', 'ContextMenu']),
   board('field.line', 'writing', ['Enter'], ['Enter']),
   board('field.done', 'writing', ['Esc'], ['Escape']),
   board('field.neighbour', 'writing', ['Tab'], ['Tab']),
@@ -110,6 +119,7 @@ const KEY_NAMES: Readonly<Record<string, string>> = {
   Space: 'app.shortcuts.key_space',
   Delete: 'app.shortcuts.key_delete',
   Backspace: 'app.shortcuts.key_backspace',
+  Menu: 'app.shortcuts.key_menu',
 };
 
 /** The message code that names a drawn key, or undefined for a key drawn as it stands. */

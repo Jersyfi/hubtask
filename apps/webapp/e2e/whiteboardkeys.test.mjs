@@ -6,8 +6,8 @@
 // of today do their acts and the board saves what they did, no key outside the table acts, Help
 // and shortcuts lists them, a pane takes the focus and gives it back on Escape, the map takes the
 // arrows, a chosen text shows its box, and a reader keeps select and hand. Every family adds its
-// own keys here; 2.4.11 on Tab comes with the selection bar's room in stage A.1. Keyboard only;
-// Chromium.
+// own keys here: the zoom, fit and view keys, Alt+arrows resizing and Shift+F10's menu among
+// them. Keyboard only; Chromium.
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -182,7 +182,10 @@ test('chromium: Help and shortcuts lists the board\'s keys by where they act, fr
     ['Hand, while held', 'Space'],
     ['End a gesture, back to select', 'Esc'], ['From object to object', 'Tab Shift Tab'], ['Select all', '⌘ A Ctrl A'], ['Copy', '⌘ C Ctrl C'], ['Cut', '⌘ X Ctrl X'],
     ['Paste', '⌘ V Ctrl V'], ['Duplicate', '⌘ D Ctrl D'], ['Undo', '⌘ Z Ctrl Z'], ['Redo', '⌘ Shift Z Ctrl Shift Z ⌘ Y Ctrl Y'],
+    ['Zoom in', '⌘ + Ctrl +'], ['Zoom out', '⌘ − Ctrl −'], ['Zoom to 100 %', '⌘ 0 Ctrl 0'], ['Fit the board', 'Shift 1'], ['Fit the chosen objects', 'Shift 2'],
+    ['With nothing chosen, move the board by 50 or 250 pixels', '←↑↓→ Shift ←↑↓→'],
     ['Edit the words, open a card or a file', 'Enter'], ['Delete', 'Delete Backspace'], ['Move by 10', '←↑↓→'], ['Move by 50', 'Shift ←↑↓→'],
+    ['Resize by 10', 'Alt ←↑↓→'], ['Resize by 50', 'Alt Shift ←↑↓→'], ['The object\'s menu', 'Shift F10 Menu'],
     ['New line', 'Enter'], ['Done, the object stays chosen', 'Esc'], ['Done, and a note beside it, in a note or a shape', 'Tab'],
   ]);
   assert.ok((await dialog.locator('[data-help-board]').textContent()).includes('On a whiteboard, C is the comment tool.'));
@@ -400,6 +403,51 @@ test('chromium: the keys of a chosen object and of the board do their acts, and 
   assert.equal(new Set(ids).size, 4, `the last save carries ${ids.length} objects, ${new Set(ids).size} of them apart`);
   assert.ok(ids.includes('s1') && ids.includes('t1'), `the last save lost an object the board opened with: ${ids.join(', ')}`);
   assert.deepEqual(notes(), ['Next', 'One\ntwo', 'Pairing worked'], 'the last save does not carry the notes as the keys left them');
+  assert.deepEqual(failures, []);
+});
+
+test('chromium: Ctrl or ⌘ with + − 0 zoom, Shift+1 and Shift+2 fit, the arrows move the board, Alt+arrows resize (§11.4)', async (t) => {
+  const browser = await sharedChromium(t);
+  const { page, context, failures, saved } = await open(browser);
+  t.after(() => context.close());
+  const canvas = page.getByRole('application');
+  const percent = async () => Number.parseInt((await page.locator('.zoom').textContent()) ?? '0', 10);
+  const view = async () => (await canvas.getAttribute('viewBox')).split(/\s+/u).map(Number);
+  await canvas.focus();
+  // The browser keeps its own zoom: the board's changes, the page's stays.
+  const pageZoom = await page.evaluate(() => window.devicePixelRatio);
+  await page.keyboard.press('ControlOrMeta+0');
+  assert.equal(await percent(), 100, 'Ctrl/⌘ 0 did not go to 100 %');
+  await page.keyboard.press('ControlOrMeta+=');
+  const zoomedIn = await percent();
+  assert.ok(zoomedIn > 100, `Ctrl/⌘ + left the zoom at ${zoomedIn} %`);
+  await page.keyboard.press('ControlOrMeta+-');
+  await page.keyboard.press('ControlOrMeta+-');
+  assert.ok(await percent() < 100, 'Ctrl/⌘ − did not zoom out');
+  assert.equal(await page.evaluate(() => window.devicePixelRatio), pageZoom, 'the browser zoomed the page');
+  // With nothing chosen the arrows move the board by 50 screen pixels, with Shift by 250.
+  await page.keyboard.press('ControlOrMeta+0');
+  const [x0, y0] = await view();
+  await page.keyboard.press('ArrowRight');
+  await page.keyboard.press('Shift+ArrowDown');
+  const [x1, y1] = await view();
+  assert.deepEqual([Math.round(x1 - x0), Math.round(y1 - y0)], [50, 250], 'the arrows did not move the board');
+  // Shift+2 fits the chosen note, Shift+1 the whole board.
+  await page.keyboard.press('Tab');
+  await page.keyboard.press('Shift+Digit2');
+  const [, , w2] = await view();
+  await page.keyboard.press('Shift+Digit1');
+  const [, , w1] = await view();
+  assert.ok(w2 < w1, `Shift+2 showed ${w2} board units across, Shift+1 ${w1}: the note is not fitted closer than the board`);
+  // Alt+arrows resize the chosen note by 10, with Shift by 50; the board saves the size.
+  const size = () => canvas.locator('g.sticky > path').first().evaluate((path) => { const b = path.getBBox(); return [Math.round(b.width), Math.round(b.height)]; });
+  const before = await size();
+  await page.keyboard.press('Alt+ArrowRight');
+  await page.keyboard.press('Alt+Shift+ArrowDown');
+  assert.deepEqual(await size(), [before[0] + 10, before[1] + 50], 'Alt+arrows did not resize the note');
+  await page.waitForResponse((response) => response.request().method() === 'PATCH' && response.url().endsWith(BOARD_ID), { timeout: 10_000 });
+  const note = saved.at(-1)?.elements?.find((e) => e.id === 's1') ?? {};
+  assert.deepEqual([note.width, note.height], [190, 200], 'the save does not carry the new size');
   assert.deepEqual(failures, []);
 });
 

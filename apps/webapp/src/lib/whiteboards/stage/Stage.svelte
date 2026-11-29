@@ -25,6 +25,7 @@
   import { toast } from '../../frame/toasts.svelte.ts';
   import { viewport } from '../../frame/viewport.svelte.ts';
   import { t } from '../../i18n/i18n.svelte.ts';
+  import { ZOOM_STEP } from '../commands.ts';
   import { keyAct } from '../keymap.ts';
   import type { BoardStore } from '../store/BoardStore.svelte.ts';
   import type { Presence } from '../store/presence.svelte.ts';
@@ -238,7 +239,7 @@
   function key(event: KeyboardEvent) {
     const order = elements.filter((e) => e.kind !== 'CONNECTOR');
     const asked = keyAct(
-      { key: event.key, shift: event.shiftKey, ctrl: event.ctrlKey, meta: event.metaKey, alt: event.altKey },
+      { key: event.key, code: event.code, shift: event.shiftKey, ctrl: event.ctrlKey, meta: event.metaKey, alt: event.altKey },
       { isWritable: store.writable, isEditing: !!store.editing, order: order.map((e) => e.id), selected: store.selected, chosen: chosen?.kind, tool: store.tool, isVoting: !!sessionState.voting?.open },
     );
     if (!asked) return;
@@ -273,6 +274,20 @@
       case 'card.tick': if (chosen) void store.tick(chosen); break;
       case 'duplicate': store.duplicate(); break;
       case 'move.by': store.model.move(store.selected, act.dx, act.dy); break;
+      case 'resize.by': store.resizeBy(act.dw, act.dh); break;
+      case 'view.pan': store.panBy(act.dx, act.dy); break;
+      case 'view.zoom_in': store.zoomBy(ZOOM_STEP); break;
+      case 'view.zoom_out': store.zoomBy(1 / ZOOM_STEP); break;
+      case 'view.zoom_reset': store.zoomReset(); break;
+      case 'view.fit': store.fitAll(); break;
+      case 'view.fit_chosen': store.fitChosen(); break;
+      case 'menu.open': {
+        // At the choice's top end corner, as the pointer is not where the keyboard acts.
+        const area = bounds(store.selected.map((id) => byId.get(id)).filter((e): e is Element => !!e));
+        const rect = store.parts.surface?.getBoundingClientRect();
+        if (area && rect) openMenu({ x: rect.x + (area.right - store.view.x) * store.view.zoom, y: rect.y + (area.top - store.view.y) * store.view.zoom });
+        break;
+      }
       case 'remove': store.remove(); break;
       case 'edit': if (chosen) store.edit(chosen.id); break;
       case 'vote': if (chosen) sessionState.vote(chosen.id); break;

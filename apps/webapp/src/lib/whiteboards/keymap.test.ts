@@ -5,7 +5,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
 import { DOCK } from './dock.ts';
-import { NUDGE, isModifiedLetter, keyAct, type KeyContext, type KeyInfo } from './keymap.ts';
+import { NUDGE, PAN_STEP, isModifiedLetter, keyAct, type KeyContext, type KeyInfo } from './keymap.ts';
 
 const key = (k: string, extra: Partial<KeyInfo> = {}): KeyInfo => ({ key: k, shift: false, ctrl: false, meta: false, alt: false, ...extra });
 const board = (extra: Partial<KeyContext> = {}): KeyContext => ({
@@ -95,10 +95,35 @@ test('Ctrl or ⌘ with a letter acts only with the modifiers §11.4\'s table giv
   }
 });
 
-test('the arrows move the choice without Ctrl or ⌘; Alt+arrows move it until they resize (§11.4)', () => {
+test('the arrows move the choice without Ctrl or ⌘; Alt+arrows resize it; with nothing chosen they move the board (§11.4)', () => {
   assert.equal(act(key('ArrowLeft', { ctrl: true })), undefined, 'Ctrl+arrow is no key of §11.4\'s table');
   assert.equal(act(key('ArrowUp', { meta: true, shift: true })), undefined, '⌘+Shift+arrow is no key of §11.4\'s table');
-  assert.deepEqual(act(key('ArrowRight', { alt: true })), { id: 'move.by', dx: NUDGE, dy: 0 });
+  assert.deepEqual(act(key('ArrowRight', { alt: true })), { id: 'resize.by', dw: NUDGE, dh: 0 });
+  assert.deepEqual(act(key('ArrowUp', { alt: true, shift: true })), { id: 'resize.by', dw: 0, dh: -5 * NUDGE });
+  assert.deepEqual(act(key('ArrowLeft'), board({ selected: [], chosen: undefined })), { id: 'view.pan', dx: -PAN_STEP, dy: 0 });
+  assert.deepEqual(act(key('ArrowDown', { shift: true }), board({ selected: [], chosen: undefined, isWritable: false })), { id: 'view.pan', dx: 0, dy: 5 * PAN_STEP }, 'a reader moves the board too');
+  assert.equal(act(key('ArrowLeft', { alt: true }), board({ selected: [], chosen: undefined })), undefined, 'Alt+arrow with nothing chosen is no key');
+});
+
+test('Ctrl or ⌘ with + − 0 zoom, Shift+1 and Shift+2 fit by the key\'s place, for a reader too (§11.4)', () => {
+  for (const s of [board(), board({ isWritable: false })]) {
+    assert.deepEqual(act(key('+', { ctrl: true }), s), { id: 'view.zoom_in' });
+    assert.deepEqual(act(key('=', { meta: true }), s), { id: 'view.zoom_in' });
+    assert.deepEqual(act(key('-', { ctrl: true }), s), { id: 'view.zoom_out' });
+    assert.deepEqual(act(key('0', { meta: true }), s), { id: 'view.zoom_reset' });
+    assert.deepEqual(act(key('!', { shift: true, code: 'Digit1' }), s), { id: 'view.fit' });
+    assert.deepEqual(act(key('"', { shift: true, code: 'Digit2' }), s), { id: 'view.fit_chosen' }, 'a German Shift+2 types a quote');
+  }
+  assert.equal(act(key('"', { shift: true, code: 'Digit2' }), board({ selected: [], chosen: undefined })), undefined, 'nothing chosen, nothing to fit');
+  assert.equal(act(key('+')), undefined, '+ alone is no zoom');
+  assert.equal(act(key('1', { code: 'Digit1' })), undefined);
+});
+
+test('Shift+F10 and the context-menu key open a writer\'s menu of the choice', () => {
+  assert.deepEqual(act(key('F10', { shift: true })), { id: 'menu.open' });
+  assert.deepEqual(act(key('ContextMenu')), { id: 'menu.open' });
+  assert.equal(act(key('F10', { shift: true }), board({ selected: [], chosen: undefined })), undefined);
+  assert.equal(act(key('F10', { shift: true }), board({ isWritable: false })), undefined, 'a reader has no menu of acts');
 });
 
 test('the guard on a letter with a modifier refuses letters only, never another character key', () => {

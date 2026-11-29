@@ -5,8 +5,10 @@
  * Every key of the board and what it does (`specification-client.md` §2.7 R-6), pure so a test
  * reads it without a screen. Tab and Shift+Tab walk the objects and leave the board past either
  * end; Escape leads back; the space bar is the hand; Ctrl or ⌘ with A, Z, Y and D choose all, undo,
- * redo and duplicate; the arrows move the choice; Delete takes it off; Enter edits or opens; V
- * votes, N puts a note, and a tool's letter chooses it. A reader's keys only look: choose all, open,
+ * redo and duplicate, with + − 0 zoom; Shift+1 and Shift+2 fit the board and the choice; the
+ * arrows move the choice, with Alt they resize it, and with nothing chosen they move the board;
+ * Shift+F10 opens the object's menu; Delete takes it off; Enter edits or opens; V votes, N puts a
+ * note, and a tool's letter chooses it. A reader's keys only look: choose all, open, the view,
  * and the select and hand tools.
  */
 
@@ -18,7 +20,10 @@ import { tabTarget } from './keys.ts';
 /** How far an arrow moves the choice, in board units; with Shift five times as far. */
 export const NUDGE = 10;
 
-export interface KeyInfo { key: string; shift: boolean; ctrl: boolean; meta: boolean; alt: boolean }
+export interface KeyInfo { key: string; shift: boolean; ctrl: boolean; meta: boolean; alt: boolean; code?: string }
+
+/** How far an arrow moves the board with nothing chosen, in screen pixels; with Shift five times as far. */
+export const PAN_STEP = 50;
 
 export interface KeyContext {
   isWritable: boolean;
@@ -53,6 +58,14 @@ export type KeyAct =
   | { id: 'card.tick' }
   | { id: 'duplicate' }
   | { id: 'move.by'; dx: number; dy: number }
+  | { id: 'resize.by'; dw: number; dh: number }
+  | { id: 'view.pan'; dx: number; dy: number }
+  | { id: 'view.zoom_in' }
+  | { id: 'view.zoom_out' }
+  | { id: 'view.zoom_reset' }
+  | { id: 'view.fit' }
+  | { id: 'view.fit_chosen' }
+  | { id: 'menu.open' }
   | { id: 'remove' }
   | { id: 'edit' }
   | { id: 'vote' }
@@ -76,6 +89,22 @@ export function keyAct(key: KeyInfo, s: KeyContext): { act: KeyAct; prevents: bo
   /** Ctrl or ⌘ with the letter, with Shift only where the table says so, never with Alt. */
   const command = (wanted: string, shift = false) => mod && !key.alt && key.shift === shift && letter === wanted;
   if (command('a') && s.order.length > 0) return does({ id: 'choose.all' });
+  // The browser's own zoom keys are the board's while the canvas has focus (§11.4).
+  if (mod && !key.alt && (key.key === '+' || key.key === '=')) return does({ id: 'view.zoom_in' });
+  if (mod && !key.alt && (key.key === '-' || key.key === '_')) return does({ id: 'view.zoom_out' });
+  if (mod && !key.alt && key.key === '0') return does({ id: 'view.zoom_reset' });
+  // By the key's place, so that Shift's character on any layout does not matter.
+  if (key.shift && !mod && !key.alt && key.code === 'Digit1') return does({ id: 'view.fit' });
+  if (key.shift && !mod && !key.alt && key.code === 'Digit2' && s.selected.length > 0) return does({ id: 'view.fit_chosen' });
+  if ((key.key === 'F10' && key.shift && !mod && !key.alt) || key.key === 'ContextMenu') {
+    return s.isWritable && s.selected.length > 0 ? does({ id: 'menu.open' }) : undefined;
+  }
+  const arrows: Record<string, [number, number]> = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] };
+  const arrow = arrows[key.key];
+  if (arrow && !mod && !key.alt && s.selected.length === 0) {
+    const far = key.shift ? 5 : 1;
+    return does({ id: 'view.pan', dx: arrow[0] * PAN_STEP * far, dy: arrow[1] * PAN_STEP * far });
+  }
   if (key.key === 'Enter' && s.chosen === 'CARD') return does({ id: 'card.open' });
   if (key.key === 'Enter' && s.chosen === 'FILE') return does({ id: 'file.open' });
   if (!s.isWritable) {
@@ -88,10 +117,9 @@ export function keyAct(key: KeyInfo, s: KeyContext): { act: KeyAct; prevents: bo
   if (key.key === ' ' && s.chosen === 'CARD') return does({ id: 'card.tick' });
   if (command('d') && s.selected.length > 0) return does({ id: 'duplicate' });
   const step = key.shift ? NUDGE * 5 : NUDGE;
-  const moves: Record<string, [number, number]> = { ArrowLeft: [-step, 0], ArrowRight: [step, 0], ArrowUp: [0, -step], ArrowDown: [0, step] };
-  const by = moves[key.key];
-  // Alt+arrows move as the arrows do until they resize, with the selection's handles (§11.4).
-  if (by && !mod && s.selected.length > 0) return does({ id: 'move.by', dx: by[0], dy: by[1] });
+  // Alt with the arrows resizes: the handles' keyboard way (WCAG 2.5.7).
+  if (arrow && !mod && key.alt && s.selected.length > 0) return does({ id: 'resize.by', dw: arrow[0] * step, dh: arrow[1] * step });
+  if (arrow && !mod && s.selected.length > 0) return does({ id: 'move.by', dx: arrow[0] * step, dy: arrow[1] * step });
   if ((key.key === 'Delete' || key.key === 'Backspace') && s.selected.length > 0) return does({ id: 'remove' });
   if (key.key === 'Enter' && s.chosen !== undefined) return does({ id: 'edit' });
   if (isModifiedLetter(key)) return undefined;

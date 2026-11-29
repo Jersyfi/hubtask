@@ -86,10 +86,10 @@ export const COMMANDS: readonly Command[] = [
     id: 'history.redo', label: 'app.whiteboards.redo', icon: 'redo-2', ...keysOf('history.redo'),
     applies: (s) => s.writable, reason: (s) => (s.canRedo ? undefined : 'app.whiteboards.nothing_to_redo'), run: (s) => s.redo(),
   },
-  { id: 'view.zoom_in', label: 'app.whiteboards.zoom_in', icon: 'plus', keys: [], aria: undefined, applies: () => true, run: (s) => s.zoomBy(ZOOM_STEP) },
-  { id: 'view.zoom_out', label: 'app.whiteboards.zoom_out', icon: 'minus', keys: [], aria: undefined, applies: () => true, run: (s) => s.zoomBy(1 / ZOOM_STEP) },
-  { id: 'view.zoom_reset', label: 'app.whiteboards.zoom_reset', icon: 'search', keys: [], aria: undefined, applies: () => true, run: (s) => s.zoomReset() },
-  { id: 'view.fit', label: 'app.whiteboards.fit', icon: 'scan', keys: [], aria: undefined, applies: () => true, run: (s) => s.fitAll() },
+  { id: 'view.zoom_in', label: 'app.whiteboards.zoom_in', icon: 'plus', ...keysOf('view.zoom_in'), applies: () => true, run: (s) => s.zoomBy(ZOOM_STEP) },
+  { id: 'view.zoom_out', label: 'app.whiteboards.zoom_out', icon: 'minus', ...keysOf('view.zoom_out'), applies: () => true, run: (s) => s.zoomBy(1 / ZOOM_STEP) },
+  { id: 'view.zoom_reset', label: 'app.whiteboards.zoom_reset', icon: 'search', ...keysOf('view.zoom_reset'), applies: () => true, run: (s) => s.zoomReset() },
+  { id: 'view.fit', label: 'app.whiteboards.fit', icon: 'scan', ...keysOf('view.fit'), applies: () => true, run: (s) => s.fitAll() },
   { id: 'view.map', label: 'app.whiteboards.minimap', icon: 'map', keys: [], aria: undefined, applies: () => true, run: (s) => s.toggleMap() },
 ];
 

@@ -98,7 +98,9 @@ test('the board\'s keys are listed under the board\'s scope, the comment tool on
   assert.deepEqual(ariaKeysOf('board.history.redo'), ['Meta+Shift+Z', 'Control+Shift+Z', 'Meta+Y', 'Control+Y']);
   assert.deepEqual(drawnKeysOf('board.history.redo'), ['⌘ Shift Z', 'Ctrl Shift Z', '⌘ Y', 'Ctrl Y']);
   for (const each of board) {
-    assert.equal(each.drawn.length, each.aria.length === 4 && each.id.startsWith('board.move') ? 1 : each.aria.length, `${each.id}: a way drawn without its keys`);
+    // The four arrows are drawn as one way.
+    const ways = each.drawn.reduce((n, way) => n + (way.includes('←↑↓→') ? 4 : 1), 0);
+    assert.equal(ways, each.aria.length, `${each.id}: a way drawn without its keys`);
     for (const way of each.drawn) assert.doesNotMatch(way, /^(⌘|Ctrl)\S/u, `${each.id}: ${way} joins two keys in one`);
   }
 });
@@ -111,7 +113,7 @@ test('a key whose name is a word is drawn in the reader\'s language; aria-keysho
   const en = english as Record<string, string>;
   const de = german as Record<string, string>;
   const words = BOARD_SHORTCUTS.flatMap((each) => each.drawn.flatMap((way) => way.split(' '))).filter((key) => keyNameCode(key));
-  assert.deepEqual([...new Set(words)].sort(), ['Backspace', 'Delete', 'Space']);
+  assert.deepEqual([...new Set(words)].sort(), ['Backspace', 'Delete', 'Menu', 'Space']);
   assert.equal(de[keyNameCode('Space') ?? ''], 'Leertaste');
   assert.equal(de[keyNameCode('Delete') ?? ''], 'Entf');
   assert.equal(en[keyNameCode('Space') ?? ''], 'Space');

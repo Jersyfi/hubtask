@@ -92,6 +92,15 @@ const AGREES: readonly [string, KeyInfo, KeyContext, string][] = [
   ['board.remove', at('Backspace'), CHOSEN, 'remove'],
   ['board.move.step', at('ArrowRight'), CHOSEN, 'move.by'],
   ['board.move.far', at('ArrowDown', { shift: true }), CHOSEN, 'move.by'],
+  ['board.view.zoom_in', at('+', { ctrl: true }), BOARD, 'view.zoom_in'],
+  ['board.view.zoom_out', at('-', { meta: true }), BOARD, 'view.zoom_out'],
+  ['board.view.zoom_reset', at('0', { ctrl: true }), BOARD, 'view.zoom_reset'],
+  ['board.view.fit', at('!', { shift: true, code: 'Digit1' }), BOARD, 'view.fit'],
+  ['board.view.fit_chosen', at('@', { shift: true, code: 'Digit2' }), CHOSEN, 'view.fit_chosen'],
+  ['board.view.pan', at('ArrowUp'), BOARD, 'view.pan'],
+  ['board.resize.step', at('ArrowRight', { alt: true }), CHOSEN, 'resize.by'],
+  ['board.resize.far', at('ArrowRight', { alt: true, shift: true }), CHOSEN, 'resize.by'],
+  ['board.menu.open', at('F10', { shift: true }), CHOSEN, 'menu.open'],
 ];
 
 for (const [id, press, where, act] of AGREES) {

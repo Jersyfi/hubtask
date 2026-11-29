@@ -43,7 +43,7 @@
 
   const zoomItems = $derived<MenuItem[]>(['view.zoom_in', 'view.zoom_out', 'view.zoom_reset', 'view.fit'].map((id) => {
     const it = command(id);
-    return { id, label: t(it.label), icon: it.icon, hasSeparatorBefore: id === 'view.fit' };
+    return { id, label: t(it.label), icon: it.icon, shortcut: it.aria ? { drawn: it.keys, aria: it.aria } : undefined, hasSeparatorBefore: id === 'view.fit' };
   }));
   const map_ = command('view.map');
 </script>

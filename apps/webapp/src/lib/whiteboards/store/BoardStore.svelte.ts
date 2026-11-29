@@ -61,6 +61,9 @@ export type Size = keyof typeof SIZES;
 /** An entry type a note is made an entry of. */
 type EntryKind = Parameters<typeof entryOfNote>[2];
 
+/** The least side a key or a handle sizes an object to, in board units. */
+const LEAST_SIDE = 24;
+
 /** A pause in the drawing before the scene is saved beside the live document. */
 const SAVE_AFTER = 1200;
 
@@ -482,6 +485,31 @@ export class BoardStore {
   fitAll(): void {
     const all = bounds(this.elements);
     if (all) this.view = fit(this.view, all);
+  }
+
+  /** The chosen objects in the view, with their room around them. */
+  fitChosen(): void {
+    const area = bounds(this.selected.map((id) => this.byId.get(id)).filter((e): e is Element => !!e));
+    if (area) this.view = fit(this.view, area);
+  }
+
+  /** Moves the view by screen pixels. */
+  panBy(dx: number, dy: number): void {
+    this.view = { ...this.view, x: this.view.x + dx / this.view.zoom, y: this.view.y + dy / this.view.zoom };
+  }
+
+  /** Grows or shrinks the chosen objects that may change, as one step; at least a handle's side. */
+  resizeBy(dw: number, dh: number): void {
+    const { history, model } = this;
+    history.stopCapturing();
+    model.doc.transact(() => {
+      for (const id of this.selected) {
+        const e = model.get(id);
+        if (!e || e.locked || e.kind === 'CONNECTOR' || e.kind === 'STROKE') continue;
+        model.update(id, { width: Math.max(LEAST_SIDE, e.width + dw), height: Math.max(LEAST_SIDE, e.height + dh) });
+      }
+    });
+    history.stopCapturing();
   }
 
   toggleMap(): void {
