@@ -84,9 +84,10 @@ export function keyAct(key: KeyInfo, s: KeyContext): { act: KeyAct; prevents: bo
   if (by && s.selected.length > 0) return does({ id: 'move.by', dx: by[0], dy: by[1] });
   if ((key.key === 'Delete' || key.key === 'Backspace') && s.selected.length > 0) return does({ id: 'remove' });
   if (key.key === 'Enter' && s.chosen !== undefined) return does({ id: 'edit' });
-  if (mod) return undefined;
+  // A letter alone: with Shift or Alt it is no key of §11.4's table.
+  if (mod || key.shift || key.alt) return undefined;
   if (letter === 'v' && s.chosen !== undefined && s.isVoting) return does({ id: 'vote' });
   if (letter === 'n') return does({ id: 'note.put' });
-  const tool = toolOfKey(key.key, key.alt || key.shift);
+  const tool = toolOfKey(key.key, false);
   return tool ? does({ id: 'tool.pick', tool }) : undefined;
 }

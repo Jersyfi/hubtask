@@ -77,5 +77,8 @@ test('V votes during a vote and chooses select otherwise; N puts a note; a tool\
   }
   assert.equal(act(key('r', { ctrl: true })), undefined, 'a key with Ctrl is no tool');
   assert.equal(act(key('r', { alt: true })), undefined, 'a key with Alt is no tool');
+  assert.equal(act(key('N', { shift: true })), undefined, 'Shift+N is not in §11.4\'s table');
+  assert.equal(act(key('n', { alt: true })), undefined, 'Alt+N is not in §11.4\'s table');
+  assert.equal(act(key('V', { shift: true }), board({ isVoting: true })), undefined, 'Shift+V does not vote');
   assert.equal(act(key('Delete'), board({ isEditing: true })), undefined, 'the field takes the keys');
 });
