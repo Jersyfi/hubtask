@@ -209,7 +209,7 @@ func TestATableOfTwentyOneColumnsIsRefused(t *testing.T) {
 	_, err := registry.Invoke(ctx, CreateWhiteboardName, actor(anna), usecase.Input{"hub_id": hub.String(), "title": "Grid", "scene_version": 2,
 		"elements": []any{map[string]any{"id": "t", "kind": "TABLE", "width": 2000.0, "height": 40.0, "rows": 1.0, "cols": 21.0, "cells": []any{cells}}}})
 	coded := shared.AsError(err)
-	if detail(err) != "whiteboards.table_shape_invalid" || coded.Params["max_cols"] != "20" || coded.Fields[0].Path != "/elements/0/cells" {
+	if detail(err) != "whiteboards.table_shape_invalid" || coded.Params["max_cols"] != "20" || coded.Fields[0].Path != "/elements/0/cols" {
 		t.Fatalf("a table of 21 columns answered %v", err)
 	}
 	_, err = registry.Invoke(ctx, CreateWhiteboardName, actor(anna), usecase.Input{"hub_id": hub.String(), "title": "Grid",

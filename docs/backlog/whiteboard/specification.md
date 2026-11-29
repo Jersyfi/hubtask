@@ -297,7 +297,7 @@ rules first, then these, per element in array order; the first refusal answers.
 | SHAPE: `shape` one of twenty (default `RECTANGLE`) | `whiteboards.element_shape_unknown` | — |
 | CONNECTOR: `start`, `end` one of six | `whiteboards.connector_head_unknown` | — |
 | CONNECTOR: `from_side`, `to_side` known; cleared where its end is free | `whiteboards.connector_side_unknown` | — |
-| TABLE: 1 ≤ `rows` ≤ 100, 1 ≤ `cols` ≤ 20, `cells` exactly `rows` × `cols`, `col_widths` absent or exactly `cols` numbers in [24, 100,000] | `whiteboards.table_shape_invalid` | `max_rows` 100, `max_cols` 20 |
+| TABLE: 1 ≤ `rows` ≤ 100, 1 ≤ `cols` ≤ 20, `cells` exactly `rows` × `cols`, `col_widths` absent or exactly `cols` numbers in [24, 100,000]; the path names the member that is wrong, `rows`, `cols`, `cells` or `col_widths` | `whiteboards.table_shape_invalid` | `max_rows` 100, `max_cols` 20 |
 | TABLE: each cell NFC, ≤ 2,000 runes | `whiteboards.table_cell_too_long` | `maximum` 2000, `row`, `col` (from 1) |
 | TABLE: each cell valid UTF-8, no NUL | `whiteboards.table_cell_malformed` | `row`, `col` |
 | FRAME: `slide` absent or an integer in [1, 5,000] | `whiteboards.frame_slide_invalid` | — |

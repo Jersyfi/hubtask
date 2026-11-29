@@ -829,9 +829,16 @@ func checkSecond(e Element, path string, form text.Normalizer) (Element, error) 
 }
 
 // checkTable judges a table's grid: its shape within the bounds, every row as wide as the table,
-// every cell's words as an object's words are judged.
+// every cell's words as an object's words are judged. A refusal names the member that is wrong:
+// `rows` or `cols` out of bounds, `cells` of another shape.
 func checkTable(e Element, path string, form text.Normalizer) (Element, error) {
-	if e.Rows < 1 || e.Rows > MaxTableRows || e.Cols < 1 || e.Cols > MaxTableCols || len(e.Cells) != e.Rows {
+	if e.Rows < 1 || e.Rows > MaxTableRows {
+		return Element{}, TableShapeInvalid(path + "/rows")
+	}
+	if e.Cols < 1 || e.Cols > MaxTableCols {
+		return Element{}, TableShapeInvalid(path + "/cols")
+	}
+	if len(e.Cells) != e.Rows {
 		return Element{}, TableShapeInvalid(path + "/cells")
 	}
 	for _, row := range e.Cells {
