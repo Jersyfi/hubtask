@@ -195,7 +195,8 @@ test('chromium: opening a board whose live document holds the scene the server a
   await page.clock.runFor(5_000);
   const note = await screenOf(page, 110, 105);
   await page.mouse.click(note.x, note.y);
-  const removed = page.waitForRequest((request) => request.method() === 'PATCH' && request.url().endsWith(`/whiteboards/${BOARD_ID}`), { timeout: 10_000 });
+  // The answer, not the request: the route keeps the save's body before it answers.
+  const removed = page.waitForResponse((response) => response.request().method() === 'PATCH' && response.url().endsWith(`/whiteboards/${BOARD_ID}`), { timeout: 10_000 });
   await page.keyboard.press('Delete');
   await page.clock.runFor(5_000);
   await removed;
