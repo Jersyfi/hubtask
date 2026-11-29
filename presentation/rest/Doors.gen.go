@@ -497,6 +497,7 @@ var restDoors = map[string]restDoor{
 	"logTime":                           {UseCase: "LogTime", Status: 201, Query: []string(nil), IfMatch: false, IfMatchAs: "", StepUp: false, BodyRequired: true, ETag: "version", BodyAs: "", Location: "", NullClears: false, Integers: []string{"minutes"}},
 	"makeBoardWorkflow":                 {UseCase: "MakeBoardWorkflow", Status: 200, Query: []string(nil), IfMatch: false, IfMatchAs: "", StepUp: false, BodyRequired: false, ETag: "", BodyAs: "", Location: "", NullClears: false, Integers: []string(nil)},
 	"makeEntries":                       {UseCase: "MakeEntries", Status: 202, Query: []string(nil), IfMatch: false, IfMatchAs: "", StepUp: false, BodyRequired: true, ETag: "", BodyAs: "", Location: "", NullClears: false, Integers: []string(nil)},
+	"makeEntryFromNote":                 {UseCase: "MakeEntryFromNote", Status: 201, Query: []string(nil), IfMatch: false, IfMatchAs: "", StepUp: false, BodyRequired: true, ETag: "version", BodyAs: "", Location: "/items/{id}", NullClears: false, Integers: []string(nil)},
 	"markPostSeen":                      {UseCase: "MarkPostSeen", Status: 200, Query: []string(nil), IfMatch: false, IfMatchAs: "", StepUp: false, BodyRequired: false, ETag: "", BodyAs: "", Location: "", NullClears: false, Integers: []string(nil)},
 	"markWorkspaceSample":               {UseCase: "MarkWorkspaceSample", Status: 201, Query: []string(nil), IfMatch: false, IfMatchAs: "", StepUp: false, BodyRequired: true, ETag: "version", BodyAs: "", Location: "", NullClears: false, Integers: []string{"version"}},
 	"mergeWorkItems":                    {UseCase: "MergeWorkItems", Status: 200, Query: []string(nil), IfMatch: false, IfMatchAs: "", StepUp: false, BodyRequired: true, ETag: "", BodyAs: "", Location: "", NullClears: false, Integers: []string(nil)},
@@ -895,6 +896,7 @@ var restDoors = map[string]restDoor{
 	"withdrawTimesheet":                 {UseCase: "WithdrawTimesheet", Status: 200, Query: []string(nil), IfMatch: false, IfMatchAs: "", StepUp: false, BodyRequired: false, ETag: "version", BodyAs: "", Location: "", NullClears: false, Integers: []string(nil)},
 	"writeConfigSandbox":                {UseCase: "WriteConfigSandbox", Status: 200, Query: []string(nil), IfMatch: false, IfMatchAs: "", StepUp: false, BodyRequired: true, ETag: "", BodyAs: "", Location: "", NullClears: false, Integers: []string(nil)},
 	"writeInstanceSettings":             {UseCase: "WriteInstanceSettings", Status: 200, Query: []string(nil), IfMatch: true, IfMatchAs: "", StepUp: false, BodyRequired: true, ETag: "version", BodyAs: "", Location: "", NullClears: false, Integers: []string{"address_change_cooldown_days", "version"}, ReadOnly: []string{"is_enforced_from_file", "source", "version"}},
+	"writeNoteAboutEntry":               {UseCase: "WriteNoteAboutEntry", Status: 201, Query: []string(nil), IfMatch: false, IfMatchAs: "", StepUp: false, BodyRequired: false, ETag: "version", BodyAs: "", Location: "/pages/{id}", NullClears: false, Integers: []string(nil)},
 }
 
 // AcceptSuggestion answers POST /suggestions/{suggestionId}:accept by the generated mapping.
@@ -4100,6 +4102,12 @@ func (c *RestController) MakeEntries(w http.ResponseWriter, r *http.Request, con
 	c.door(w, r, restDoors["makeEntries"], usecase.Input{"collection_id": containerId.String()}, params, &body, answerBy(acceptedAsk))
 }
 
+// MakeEntryFromNote answers POST /pages/{pageId}:make-entry by the generated mapping.
+func (c *RestController) MakeEntryFromNote(w http.ResponseWriter, r *http.Request, pageId openapi.PageId, params openapi.MakeEntryFromNoteParams) {
+	var body openapi.MakeEntryFromNoteJSONRequestBody
+	c.door(w, r, restDoors["makeEntryFromNote"], usecase.Input{"page_id": pageId.String()}, params, &body, answerBy(workItemResponse))
+}
+
 // MarkPostSeen answers POST /posts/{pageId}:seen by the generated mapping.
 func (c *RestController) MarkPostSeen(w http.ResponseWriter, r *http.Request, pageId openapi.PageId) {
 	var answer openapi.Post
@@ -6678,4 +6686,11 @@ func (c *RestController) WriteConfigSandbox(w http.ResponseWriter, r *http.Reque
 func (c *RestController) WriteInstanceSettings(w http.ResponseWriter, r *http.Request, params openapi.WriteInstanceSettingsParams) {
 	var body openapi.WriteInstanceSettingsJSONRequestBody
 	c.door(w, r, restDoors["writeInstanceSettings"], usecase.Input{}, params, &body, answerBy(instanceSettingsResponse))
+}
+
+// WriteNoteAboutEntry answers POST /items/{itemId}:write-note by the generated mapping.
+func (c *RestController) WriteNoteAboutEntry(w http.ResponseWriter, r *http.Request, itemId openapi.ItemId, params openapi.WriteNoteAboutEntryParams) {
+	var body openapi.WriteNoteAboutEntryJSONRequestBody
+	var answer openapi.Page
+	c.door(w, r, restDoors["writeNoteAboutEntry"], usecase.Input{"item_id": itemId.String()}, params, &body, &answer)
 }

@@ -18961,6 +18961,15 @@ type EntryLinksLinksDependencyKind string
 // EntryLinksLinksWaits Which end waits for the other, by the link's type.
 type EntryLinksLinksWaits string
 
+// EntryNoteCreate Where a note about an entry goes, and its title.
+type EntryNoteCreate struct {
+	// HubId The hub the note joins; the entry's own when absent.
+	HubId *openapi_types.UUID `json:"hub_id,omitempty"`
+
+	// Title The note's title; the entry's when absent.
+	Title *string `json:"title,omitempty"`
+}
+
 // EntryOnCi defines model for EntryOnCi.
 type EntryOnCi struct {
 	CiId      openapi_types.UUID `json:"ci_id"`
@@ -22392,6 +22401,21 @@ type MySprintList struct {
 		MyEntries int    `json:"my_entries"`
 		Sprint    Sprint `json:"sprint"`
 	} `json:"data"`
+}
+
+// NoteEntryCreate Where an entry made from a note goes.
+type NoteEntryCreate struct {
+	// CollectionId The collection the entry joins.
+	CollectionId openapi_types.UUID `json:"collection_id"`
+
+	// Level The key of a level of the collection's ladder.
+	Level *string `json:"level,omitempty"`
+
+	// ParentId The entry it sits under, in that collection.
+	ParentId *openapi_types.UUID `json:"parent_id,omitempty"`
+
+	// Type Extensible; /meta/capabilities returns the valid values.
+	Type *ItemType `json:"type,omitempty"`
 }
 
 // NotificationPreference defines model for NotificationPreference.
@@ -32067,6 +32091,12 @@ type UnassignWorkItemParams struct {
 	IfMatch *IfMatch `json:"If-Match,omitempty"`
 }
 
+// WriteNoteAboutEntryParams defines parameters for WriteNoteAboutEntry.
+type WriteNoteAboutEntryParams struct {
+	// IdempotencyKey A UUID; identical requests return the same result for 24 h. Two answers are not kept: a `5xx`, and `403 auth.step_up_required` - neither is an outcome of the request, so the repeat reaches the operation again. A client that is asked for a proof retries with the proof under the same key.
+	IdempotencyKey *IdempotencyKey `json:"Idempotency-Key,omitempty"`
+}
+
 // BulkUpdateWorkItemsJSONBody defines parameters for BulkUpdateWorkItems.
 type BulkUpdateWorkItemsJSONBody struct {
 	// Atomic All or nothing. Without it a bulk applies what it can and reports the rest.
@@ -32361,6 +32391,12 @@ type CopyPageJSONBody struct {
 // SetPageLabelsJSONBody defines parameters for SetPageLabels.
 type SetPageLabelsJSONBody struct {
 	Labels []string `json:"labels"`
+}
+
+// MakeEntryFromNoteParams defines parameters for MakeEntryFromNote.
+type MakeEntryFromNoteParams struct {
+	// IdempotencyKey A UUID; identical requests return the same result for 24 h. Two answers are not kept: a `5xx`, and `403 auth.step_up_required` - neither is an outcome of the request, so the repeat reaches the operation again. A client that is asked for a proof retries with the proof under the same key.
+	IdempotencyKey *IdempotencyKey `json:"Idempotency-Key,omitempty"`
 }
 
 // MovePageParams defines parameters for MovePage.
@@ -34154,6 +34190,9 @@ type AiSummarizeThreadJSONRequestBody = AiAsk
 // AiTranslateJSONRequestBody defines body for AiTranslate for application/json ContentType.
 type AiTranslateJSONRequestBody = AiTranslateRequest
 
+// WriteNoteAboutEntryJSONRequestBody defines body for WriteNoteAboutEntry for application/json ContentType.
+type WriteNoteAboutEntryJSONRequestBody = EntryNoteCreate
+
 // AggregateItemsJSONRequestBody defines body for AggregateItems for application/json ContentType.
 type AggregateItemsJSONRequestBody = ItemAggregateQuery
 
@@ -34285,6 +34324,9 @@ type ExportPageJSONRequestBody = PageExportRequest
 
 // SetPageLabelsJSONRequestBody defines body for SetPageLabels for application/json ContentType.
 type SetPageLabelsJSONRequestBody SetPageLabelsJSONBody
+
+// MakeEntryFromNoteJSONRequestBody defines body for MakeEntryFromNote for application/json ContentType.
+type MakeEntryFromNoteJSONRequestBody = NoteEntryCreate
 
 // MovePageJSONRequestBody defines body for MovePage for application/json ContentType.
 type MovePageJSONRequestBody = PageMove
@@ -36845,6 +36887,9 @@ type ServerInterface interface {
 
 	// (POST /items/{itemId}:unassign)
 	UnassignWorkItem(w http.ResponseWriter, r *http.Request, itemId ItemId, params UnassignWorkItemParams)
+	// WriteNoteAboutEntry Write a note about an entry
+	// (POST /items/{itemId}:write-note)
+	WriteNoteAboutEntry(w http.ResponseWriter, r *http.Request, itemId ItemId, params WriteNoteAboutEntryParams)
 	// AggregateItems A summary of what a query keeps
 	// (POST /items:aggregate)
 	AggregateItems(w http.ResponseWriter, r *http.Request)
@@ -37151,6 +37196,9 @@ type ServerInterface interface {
 	// SetPageLabels Set a page's labels
 	// (POST /pages/{pageId}:label)
 	SetPageLabels(w http.ResponseWriter, r *http.Request, pageId PageId)
+	// MakeEntryFromNote Make an entry from a note
+	// (POST /pages/{pageId}:make-entry)
+	MakeEntryFromNote(w http.ResponseWriter, r *http.Request, pageId PageId, params MakeEntryFromNoteParams)
 	// MovePage Move a page
 	// (POST /pages/{pageId}:move)
 	MovePage(w http.ResponseWriter, r *http.Request, pageId PageId, params MovePageParams)
@@ -57540,6 +57588,56 @@ func (siw *ServerInterfaceWrapper) UnassignWorkItem(w http.ResponseWriter, r *ht
 	handler.ServeHTTP(w, r)
 }
 
+// WriteNoteAboutEntry operation middleware
+func (siw *ServerInterfaceWrapper) WriteNoteAboutEntry(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "itemId" -------------
+	var itemId ItemId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "itemId", r.PathValue("itemId"), &itemId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "itemId", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params WriteNoteAboutEntryParams
+
+	headers := r.Header
+
+	// ------------- Optional header parameter "Idempotency-Key" -------------
+	if valueList, found := headers[http.CanonicalHeaderKey("Idempotency-Key")]; found {
+		var IdempotencyKey IdempotencyKey
+		n := len(valueList)
+		if n != 1 {
+			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "Idempotency-Key", Count: n})
+			return
+		}
+
+		err = runtime.BindStyledParameterWithOptions("simple", "Idempotency-Key", valueList[0], &IdempotencyKey, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: "uuid"})
+		if err != nil {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "Idempotency-Key", Err: err})
+			return
+		}
+
+		params.IdempotencyKey = &IdempotencyKey
+
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.WriteNoteAboutEntry(w, r, itemId, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // AggregateItems operation middleware
 func (siw *ServerInterfaceWrapper) AggregateItems(w http.ResponseWriter, r *http.Request) {
 
@@ -60823,6 +60921,56 @@ func (siw *ServerInterfaceWrapper) SetPageLabels(w http.ResponseWriter, r *http.
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.SetPageLabels(w, r, pageId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// MakeEntryFromNote operation middleware
+func (siw *ServerInterfaceWrapper) MakeEntryFromNote(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "pageId" -------------
+	var pageId PageId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "pageId", r.PathValue("pageId"), &pageId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "pageId", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params MakeEntryFromNoteParams
+
+	headers := r.Header
+
+	// ------------- Optional header parameter "Idempotency-Key" -------------
+	if valueList, found := headers[http.CanonicalHeaderKey("Idempotency-Key")]; found {
+		var IdempotencyKey IdempotencyKey
+		n := len(valueList)
+		if n != 1 {
+			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "Idempotency-Key", Count: n})
+			return
+		}
+
+		err = runtime.BindStyledParameterWithOptions("simple", "Idempotency-Key", valueList[0], &IdempotencyKey, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: "uuid"})
+		if err != nil {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "Idempotency-Key", Err: err})
+			return
+		}
+
+		params.IdempotencyKey = &IdempotencyKey
+
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.MakeEntryFromNote(w, r, pageId, params)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -70255,6 +70403,7 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/retention-policies/{policyId}", wrapper.DeleteRetentionPolicy)
 	m.HandleFunc(http.MethodPatch+" "+options.BaseURL+"/retention-policies/{policyId}", wrapper.UpdateRetentionPolicy)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/retention-policies/{policyId}:preview", wrapper.PreviewRetentionPolicy)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/items/{itemId}:write-note", wrapper.WriteNoteAboutEntry)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/items/{itemId}:retain", wrapper.RetainItem)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/sync:pull", wrapper.SyncPull)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/sync:snapshot", wrapper.SyncSnapshot)
@@ -70724,6 +70873,7 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/pages/{pageId}", wrapper.ReadPage)
 	m.HandleFunc(http.MethodPatch+" "+options.BaseURL+"/pages/{pageId}", wrapper.UpdatePage)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/pages/{pageId}:move", wrapper.MovePage)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/pages/{pageId}:make-entry", wrapper.MakeEntryFromNote)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/pages/{pageId}:move-to-hub", wrapper.MovePageToHub)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/pages/{pageId}:move-to-hub-preview", wrapper.PreviewPageMoveToHub)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/pages/{pageId}:copy", wrapper.CopyPage)

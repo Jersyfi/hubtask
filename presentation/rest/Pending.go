@@ -3643,3 +3643,11 @@ func (pending) FileJumbleEntryAsNote(
 ) {
 	notAvailable(w, r)
 }
+
+func (pending) MakeEntryFromNote(w http.ResponseWriter, r *http.Request, _ openapi.PageId, _ openapi.MakeEntryFromNoteParams) {
+	notAvailable(w, r)
+}
+
+func (pending) WriteNoteAboutEntry(w http.ResponseWriter, r *http.Request, _ openapi.ItemId, _ openapi.WriteNoteAboutEntryParams) {
+	notAvailable(w, r)
+}

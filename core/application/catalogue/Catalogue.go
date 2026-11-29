@@ -123,6 +123,8 @@ func Descriptors() []usecase.Descriptor {
 		workflowservice.SetEntryTypeForm{}.Descriptor(),
 		work.EvaluateEntryForm{}.Descriptor(),
 		knowledgeservice.CreatePage{}.Descriptor(),
+		knowledgeservice.MakeEntryFromNote{}.Descriptor(),
+		knowledgeservice.WriteNoteAboutEntry{}.Descriptor(),
 		knowledgeservice.CopyPage{}.Descriptor(),
 		knowledgeservice.PublishPage{}.Descriptor(),
 		knowledgeservice.DiscardPageDraft{}.Descriptor(),

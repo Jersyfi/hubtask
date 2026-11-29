@@ -18967,6 +18967,15 @@ type EntryLinksLinksDependencyKind string
 // EntryLinksLinksWaits Which end waits for the other, by the link's type.
 type EntryLinksLinksWaits string
 
+// EntryNoteCreate Where a note about an entry goes, and its title.
+type EntryNoteCreate struct {
+	// HubId The hub the note joins; the entry's own when absent.
+	HubId *openapi_types.UUID `json:"hub_id,omitempty"`
+
+	// Title The note's title; the entry's when absent.
+	Title *string `json:"title,omitempty"`
+}
+
 // EntryOnCi defines model for EntryOnCi.
 type EntryOnCi struct {
 	CiId      openapi_types.UUID `json:"ci_id"`
@@ -22398,6 +22407,21 @@ type MySprintList struct {
 		MyEntries int    `json:"my_entries"`
 		Sprint    Sprint `json:"sprint"`
 	} `json:"data"`
+}
+
+// NoteEntryCreate Where an entry made from a note goes.
+type NoteEntryCreate struct {
+	// CollectionId The collection the entry joins.
+	CollectionId openapi_types.UUID `json:"collection_id"`
+
+	// Level The key of a level of the collection's ladder.
+	Level *string `json:"level,omitempty"`
+
+	// ParentId The entry it sits under, in that collection.
+	ParentId *openapi_types.UUID `json:"parent_id,omitempty"`
+
+	// Type Extensible; /meta/capabilities returns the valid values.
+	Type *ItemType `json:"type,omitempty"`
 }
 
 // NotificationPreference defines model for NotificationPreference.
@@ -32073,6 +32097,12 @@ type UnassignWorkItemParams struct {
 	IfMatch *IfMatch `json:"If-Match,omitempty"`
 }
 
+// WriteNoteAboutEntryParams defines parameters for WriteNoteAboutEntry.
+type WriteNoteAboutEntryParams struct {
+	// IdempotencyKey A UUID; identical requests return the same result for 24 h. Two answers are not kept: a `5xx`, and `403 auth.step_up_required` - neither is an outcome of the request, so the repeat reaches the operation again. A client that is asked for a proof retries with the proof under the same key.
+	IdempotencyKey *IdempotencyKey `json:"Idempotency-Key,omitempty"`
+}
+
 // BulkUpdateWorkItemsJSONBody defines parameters for BulkUpdateWorkItems.
 type BulkUpdateWorkItemsJSONBody struct {
 	// Atomic All or nothing. Without it a bulk applies what it can and reports the rest.
@@ -32367,6 +32397,12 @@ type CopyPageJSONBody struct {
 // SetPageLabelsJSONBody defines parameters for SetPageLabels.
 type SetPageLabelsJSONBody struct {
 	Labels []string `json:"labels"`
+}
+
+// MakeEntryFromNoteParams defines parameters for MakeEntryFromNote.
+type MakeEntryFromNoteParams struct {
+	// IdempotencyKey A UUID; identical requests return the same result for 24 h. Two answers are not kept: a `5xx`, and `403 auth.step_up_required` - neither is an outcome of the request, so the repeat reaches the operation again. A client that is asked for a proof retries with the proof under the same key.
+	IdempotencyKey *IdempotencyKey `json:"Idempotency-Key,omitempty"`
 }
 
 // MovePageParams defines parameters for MovePage.
@@ -34160,6 +34196,9 @@ type AiSummarizeThreadJSONRequestBody = AiAsk
 // AiTranslateJSONRequestBody defines body for AiTranslate for application/json ContentType.
 type AiTranslateJSONRequestBody = AiTranslateRequest
 
+// WriteNoteAboutEntryJSONRequestBody defines body for WriteNoteAboutEntry for application/json ContentType.
+type WriteNoteAboutEntryJSONRequestBody = EntryNoteCreate
+
 // AggregateItemsJSONRequestBody defines body for AggregateItems for application/json ContentType.
 type AggregateItemsJSONRequestBody = ItemAggregateQuery
 
@@ -34291,6 +34330,9 @@ type ExportPageJSONRequestBody = PageExportRequest
 
 // SetPageLabelsJSONRequestBody defines body for SetPageLabels for application/json ContentType.
 type SetPageLabelsJSONRequestBody SetPageLabelsJSONBody
+
+// MakeEntryFromNoteJSONRequestBody defines body for MakeEntryFromNote for application/json ContentType.
+type MakeEntryFromNoteJSONRequestBody = NoteEntryCreate
 
 // MovePageJSONRequestBody defines body for MovePage for application/json ContentType.
 type MovePageJSONRequestBody = PageMove
@@ -42692,6 +42734,24 @@ type ClientInterface interface {
 	// Takes the assignee off the entry. Idempotent: an entry nobody is assigned to succeeds and announces nothing.
 	UnassignWorkItem(ctx context.Context, itemId ItemId, params *UnassignWorkItemParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
+	// WriteNoteAboutEntryWithBody Write a note about an entry
+	//
+	// Writes a note whose first line points at the entry, which lists it among its backlinks. In the entry's hub unless another is named, titled as the entry unless a title is given. Needs READ on the entry and WRITE_ITEMS on the hub; the entry is not changed.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /items/{itemId}:write-note (the `WriteNoteAboutEntry` operationId).
+	WriteNoteAboutEntryWithBody(ctx context.Context, itemId ItemId, params *WriteNoteAboutEntryParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// WriteNoteAboutEntry Write a note about an entry
+	//
+	// Writes a note whose first line points at the entry, which lists it among its backlinks. In the entry's hub unless another is named, titled as the entry unless a title is given. Needs READ on the entry and WRITE_ITEMS on the hub; the entry is not changed.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /items/{itemId}:write-note (the `WriteNoteAboutEntry` operationId).
+	WriteNoteAboutEntry(ctx context.Context, itemId ItemId, params *WriteNoteAboutEntryParams, body WriteNoteAboutEntryJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
 	// AggregateItemsWithBody A summary of what a query keeps
 	//
 	// How many entries the query's scope and filter keep - or links between them, with
@@ -44019,6 +44079,24 @@ type ClientInterface interface {
 	//
 	// Corresponds with POST /pages/{pageId}:label (the `SetPageLabels` operationId).
 	SetPageLabels(ctx context.Context, pageId PageId, body SetPageLabelsJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// MakeEntryFromNoteWithBody Make an entry from a note
+	//
+	// Creates an entry with the note's title and, as its notes, a line pointing at the note above the note's text - through the same create a plain entry goes through, with the collection's rights and ladder checked there. Needs READ on the note; the note is kept unchanged and lists the entry among its backlinks.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /pages/{pageId}:make-entry (the `MakeEntryFromNote` operationId).
+	MakeEntryFromNoteWithBody(ctx context.Context, pageId PageId, params *MakeEntryFromNoteParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// MakeEntryFromNote Make an entry from a note
+	//
+	// Creates an entry with the note's title and, as its notes, a line pointing at the note above the note's text - through the same create a plain entry goes through, with the collection's rights and ladder checked there. Needs READ on the note; the note is kept unchanged and lists the entry among its backlinks.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /pages/{pageId}:make-entry (the `MakeEntryFromNote` operationId).
+	MakeEntryFromNote(ctx context.Context, pageId PageId, params *MakeEntryFromNoteParams, body MakeEntryFromNoteJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// MovePageWithBody Move a page
 	//
@@ -63508,6 +63586,44 @@ func (c *Client) UnassignWorkItem(ctx context.Context, itemId ItemId, params *Un
 	return c.Client.Do(req)
 }
 
+// WriteNoteAboutEntryWithBody Write a note about an entry
+//
+// Writes a note whose first line points at the entry, which lists it among its backlinks. In the entry's hub unless another is named, titled as the entry unless a title is given. Needs READ on the entry and WRITE_ITEMS on the hub; the entry is not changed.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /items/{itemId}:write-note (the `WriteNoteAboutEntry` operationId).
+func (c *Client) WriteNoteAboutEntryWithBody(ctx context.Context, itemId ItemId, params *WriteNoteAboutEntryParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewWriteNoteAboutEntryRequestWithBody(c.Server, itemId, params, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// WriteNoteAboutEntry Write a note about an entry
+//
+// Writes a note whose first line points at the entry, which lists it among its backlinks. In the entry's hub unless another is named, titled as the entry unless a title is given. Needs READ on the entry and WRITE_ITEMS on the hub; the entry is not changed.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /items/{itemId}:write-note (the `WriteNoteAboutEntry` operationId).
+func (c *Client) WriteNoteAboutEntry(ctx context.Context, itemId ItemId, params *WriteNoteAboutEntryParams, body WriteNoteAboutEntryJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewWriteNoteAboutEntryRequest(c.Server, itemId, params, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
 // AggregateItemsWithBody A summary of what a query keeps
 //
 // How many entries the query's scope and filter keep - or links between them, with
@@ -66276,6 +66392,44 @@ func (c *Client) SetPageLabelsWithBody(ctx context.Context, pageId PageId, conte
 // Corresponds with POST /pages/{pageId}:label (the `SetPageLabels` operationId).
 func (c *Client) SetPageLabels(ctx context.Context, pageId PageId, body SetPageLabelsJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewSetPageLabelsRequest(c.Server, pageId, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// MakeEntryFromNoteWithBody Make an entry from a note
+//
+// Creates an entry with the note's title and, as its notes, a line pointing at the note above the note's text - through the same create a plain entry goes through, with the collection's rights and ladder checked there. Needs READ on the note; the note is kept unchanged and lists the entry among its backlinks.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /pages/{pageId}:make-entry (the `MakeEntryFromNote` operationId).
+func (c *Client) MakeEntryFromNoteWithBody(ctx context.Context, pageId PageId, params *MakeEntryFromNoteParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewMakeEntryFromNoteRequestWithBody(c.Server, pageId, params, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// MakeEntryFromNote Make an entry from a note
+//
+// Creates an entry with the note's title and, as its notes, a line pointing at the note above the note's text - through the same create a plain entry goes through, with the collection's rights and ladder checked there. Needs READ on the note; the note is kept unchanged and lists the entry among its backlinks.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /pages/{pageId}:make-entry (the `MakeEntryFromNote` operationId).
+func (c *Client) MakeEntryFromNote(ctx context.Context, pageId PageId, params *MakeEntryFromNoteParams, body MakeEntryFromNoteJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewMakeEntryFromNoteRequest(c.Server, pageId, params, body)
 	if err != nil {
 		return nil, err
 	}
@@ -101133,6 +101287,68 @@ func NewUnassignWorkItemRequest(server string, itemId ItemId, params *UnassignWo
 	return req, nil
 }
 
+// NewWriteNoteAboutEntryRequest calls the generic WriteNoteAboutEntry builder with application/json body
+func NewWriteNoteAboutEntryRequest(server string, itemId ItemId, params *WriteNoteAboutEntryParams, body WriteNoteAboutEntryJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := json.Marshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewWriteNoteAboutEntryRequestWithBody(server, itemId, params, "application/json", bodyReader)
+}
+
+// NewWriteNoteAboutEntryRequestWithBody constructs an http.Request for the WriteNoteAboutEntry method, with any body, and a specified content type
+func NewWriteNoteAboutEntryRequestWithBody(server string, itemId ItemId, params *WriteNoteAboutEntryParams, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "itemId", itemId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/items/%s:write-note", pathParam0)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	if params != nil {
+
+		if params.IdempotencyKey != nil {
+			var headerParam0 string
+
+			headerParam0, err = runtime.StyleParamWithOptions("simple", false, "Idempotency-Key", *params.IdempotencyKey, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: "uuid"})
+			if err != nil {
+				return nil, err
+			}
+
+			req.Header.Set("Idempotency-Key", headerParam0)
+		}
+
+	}
+
+	return req, nil
+}
+
 // NewAggregateItemsRequest calls the generic AggregateItems builder with application/json body
 func NewAggregateItemsRequest(server string, body AggregateItemsJSONRequestBody) (*http.Request, error) {
 	var bodyReader io.Reader
@@ -105778,6 +105994,68 @@ func NewSetPageLabelsRequestWithBody(server string, pageId PageId, contentType s
 	}
 
 	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewMakeEntryFromNoteRequest calls the generic MakeEntryFromNote builder with application/json body
+func NewMakeEntryFromNoteRequest(server string, pageId PageId, params *MakeEntryFromNoteParams, body MakeEntryFromNoteJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := json.Marshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewMakeEntryFromNoteRequestWithBody(server, pageId, params, "application/json", bodyReader)
+}
+
+// NewMakeEntryFromNoteRequestWithBody constructs an http.Request for the MakeEntryFromNote method, with any body, and a specified content type
+func NewMakeEntryFromNoteRequestWithBody(server string, pageId PageId, params *MakeEntryFromNoteParams, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "pageId", pageId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/pages/%s:make-entry", pathParam0)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	if params != nil {
+
+		if params.IdempotencyKey != nil {
+			var headerParam0 string
+
+			headerParam0, err = runtime.StyleParamWithOptions("simple", false, "Idempotency-Key", *params.IdempotencyKey, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: "uuid"})
+			if err != nil {
+				return nil, err
+			}
+
+			req.Header.Set("Idempotency-Key", headerParam0)
+		}
+
+	}
 
 	return req, nil
 }
@@ -127061,6 +127339,24 @@ type ClientWithResponsesInterface interface {
 	// Returns a wrapper object for the known response body format(s).
 	UnassignWorkItemWithResponse(ctx context.Context, itemId ItemId, params *UnassignWorkItemParams, reqEditors ...RequestEditorFn) (*UnassignWorkItemResult, error)
 
+	// WriteNoteAboutEntryWithBodyWithResponse Write a note about an entry
+	//
+	// Writes a note whose first line points at the entry, which lists it among its backlinks. In the entry's hub unless another is named, titled as the entry unless a title is given. Needs READ on the entry and WRITE_ITEMS on the hub; the entry is not changed.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /items/{itemId}:write-note (the `WriteNoteAboutEntry` operationId).
+	WriteNoteAboutEntryWithBodyWithResponse(ctx context.Context, itemId ItemId, params *WriteNoteAboutEntryParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*WriteNoteAboutEntryResult, error)
+
+	// WriteNoteAboutEntryWithResponse Write a note about an entry
+	//
+	// Writes a note whose first line points at the entry, which lists it among its backlinks. In the entry's hub unless another is named, titled as the entry unless a title is given. Needs READ on the entry and WRITE_ITEMS on the hub; the entry is not changed.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /items/{itemId}:write-note (the `WriteNoteAboutEntry` operationId).
+	WriteNoteAboutEntryWithResponse(ctx context.Context, itemId ItemId, params *WriteNoteAboutEntryParams, body WriteNoteAboutEntryJSONRequestBody, reqEditors ...RequestEditorFn) (*WriteNoteAboutEntryResult, error)
+
 	// AggregateItemsWithBodyWithResponse A summary of what a query keeps
 	//
 	// How many entries the query's scope and filter keep - or links between them, with
@@ -128510,6 +128806,24 @@ type ClientWithResponsesInterface interface {
 	//
 	// Corresponds with POST /pages/{pageId}:label (the `SetPageLabels` operationId).
 	SetPageLabelsWithResponse(ctx context.Context, pageId PageId, body SetPageLabelsJSONRequestBody, reqEditors ...RequestEditorFn) (*SetPageLabelsResult, error)
+
+	// MakeEntryFromNoteWithBodyWithResponse Make an entry from a note
+	//
+	// Creates an entry with the note's title and, as its notes, a line pointing at the note above the note's text - through the same create a plain entry goes through, with the collection's rights and ladder checked there. Needs READ on the note; the note is kept unchanged and lists the entry among its backlinks.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /pages/{pageId}:make-entry (the `MakeEntryFromNote` operationId).
+	MakeEntryFromNoteWithBodyWithResponse(ctx context.Context, pageId PageId, params *MakeEntryFromNoteParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*MakeEntryFromNoteResult, error)
+
+	// MakeEntryFromNoteWithResponse Make an entry from a note
+	//
+	// Creates an entry with the note's title and, as its notes, a line pointing at the note above the note's text - through the same create a plain entry goes through, with the collection's rights and ladder checked there. Needs READ on the note; the note is kept unchanged and lists the entry among its backlinks.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /pages/{pageId}:make-entry (the `MakeEntryFromNote` operationId).
+	MakeEntryFromNoteWithResponse(ctx context.Context, pageId PageId, params *MakeEntryFromNoteParams, body MakeEntryFromNoteJSONRequestBody, reqEditors ...RequestEditorFn) (*MakeEntryFromNoteResult, error)
 
 	// MovePageWithBodyWithResponse Move a page
 	//
@@ -160208,6 +160522,54 @@ func (r UnassignWorkItemResult) ContentType() string {
 	return ""
 }
 
+type WriteNoteAboutEntryResult struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON201 the response for an HTTP 201 `application/json` response
+	JSON201 *Page
+	// ApplicationproblemJSON4XX the response for an HTTP 4XX `application/problem+json` response
+	ApplicationproblemJSON4XX *Problem
+}
+
+// GetJSON201 returns the response for an HTTP 201 `application/json` response
+func (r WriteNoteAboutEntryResult) GetJSON201() *Page {
+	return r.JSON201
+}
+
+// GetApplicationproblemJSON4XX returns the response for an HTTP 4XX `application/problem+json` response
+func (r WriteNoteAboutEntryResult) GetApplicationproblemJSON4XX() *Problem {
+	return r.ApplicationproblemJSON4XX
+}
+
+// GetBody returns the raw response body bytes
+func (r WriteNoteAboutEntryResult) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r WriteNoteAboutEntryResult) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r WriteNoteAboutEntryResult) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r WriteNoteAboutEntryResult) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
 type AggregateItemsResult struct {
 	Body         []byte
 	HTTPResponse *http.Response
@@ -165123,6 +165485,54 @@ func (r SetPageLabelsResult) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r SetPageLabelsResult) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type MakeEntryFromNoteResult struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON201 the response for an HTTP 201 `application/json` response
+	JSON201 *WorkItem
+	// ApplicationproblemJSON4XX the response for an HTTP 4XX `application/problem+json` response
+	ApplicationproblemJSON4XX *Problem
+}
+
+// GetJSON201 returns the response for an HTTP 201 `application/json` response
+func (r MakeEntryFromNoteResult) GetJSON201() *WorkItem {
+	return r.JSON201
+}
+
+// GetApplicationproblemJSON4XX returns the response for an HTTP 4XX `application/problem+json` response
+func (r MakeEntryFromNoteResult) GetApplicationproblemJSON4XX() *Problem {
+	return r.ApplicationproblemJSON4XX
+}
+
+// GetBody returns the raw response body bytes
+func (r MakeEntryFromNoteResult) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r MakeEntryFromNoteResult) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r MakeEntryFromNoteResult) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r MakeEntryFromNoteResult) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -191757,6 +192167,36 @@ func (c *ClientWithResponses) UnassignWorkItemWithResponse(ctx context.Context, 
 	return ParseUnassignWorkItemResult(rsp)
 }
 
+// WriteNoteAboutEntryWithBodyWithResponse Write a note about an entry
+//
+// Writes a note whose first line points at the entry, which lists it among its backlinks. In the entry's hub unless another is named, titled as the entry unless a title is given. Needs READ on the entry and WRITE_ITEMS on the hub; the entry is not changed.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /items/{itemId}:write-note (the `WriteNoteAboutEntry` operationId).
+func (c *ClientWithResponses) WriteNoteAboutEntryWithBodyWithResponse(ctx context.Context, itemId ItemId, params *WriteNoteAboutEntryParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*WriteNoteAboutEntryResult, error) {
+	rsp, err := c.WriteNoteAboutEntryWithBody(ctx, itemId, params, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseWriteNoteAboutEntryResult(rsp)
+}
+
+// WriteNoteAboutEntryWithResponse Write a note about an entry
+//
+// Writes a note whose first line points at the entry, which lists it among its backlinks. In the entry's hub unless another is named, titled as the entry unless a title is given. Needs READ on the entry and WRITE_ITEMS on the hub; the entry is not changed.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /items/{itemId}:write-note (the `WriteNoteAboutEntry` operationId).
+func (c *ClientWithResponses) WriteNoteAboutEntryWithResponse(ctx context.Context, itemId ItemId, params *WriteNoteAboutEntryParams, body WriteNoteAboutEntryJSONRequestBody, reqEditors ...RequestEditorFn) (*WriteNoteAboutEntryResult, error) {
+	rsp, err := c.WriteNoteAboutEntry(ctx, itemId, params, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseWriteNoteAboutEntryResult(rsp)
+}
+
 // AggregateItemsWithBodyWithResponse A summary of what a query keeps
 //
 // How many entries the query's scope and filter keep - or links between them, with
@@ -194075,6 +194515,36 @@ func (c *ClientWithResponses) SetPageLabelsWithResponse(ctx context.Context, pag
 		return nil, err
 	}
 	return ParseSetPageLabelsResult(rsp)
+}
+
+// MakeEntryFromNoteWithBodyWithResponse Make an entry from a note
+//
+// Creates an entry with the note's title and, as its notes, a line pointing at the note above the note's text - through the same create a plain entry goes through, with the collection's rights and ladder checked there. Needs READ on the note; the note is kept unchanged and lists the entry among its backlinks.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /pages/{pageId}:make-entry (the `MakeEntryFromNote` operationId).
+func (c *ClientWithResponses) MakeEntryFromNoteWithBodyWithResponse(ctx context.Context, pageId PageId, params *MakeEntryFromNoteParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*MakeEntryFromNoteResult, error) {
+	rsp, err := c.MakeEntryFromNoteWithBody(ctx, pageId, params, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseMakeEntryFromNoteResult(rsp)
+}
+
+// MakeEntryFromNoteWithResponse Make an entry from a note
+//
+// Creates an entry with the note's title and, as its notes, a line pointing at the note above the note's text - through the same create a plain entry goes through, with the collection's rights and ladder checked there. Needs READ on the note; the note is kept unchanged and lists the entry among its backlinks.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /pages/{pageId}:make-entry (the `MakeEntryFromNote` operationId).
+func (c *ClientWithResponses) MakeEntryFromNoteWithResponse(ctx context.Context, pageId PageId, params *MakeEntryFromNoteParams, body MakeEntryFromNoteJSONRequestBody, reqEditors ...RequestEditorFn) (*MakeEntryFromNoteResult, error) {
+	rsp, err := c.MakeEntryFromNote(ctx, pageId, params, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseMakeEntryFromNoteResult(rsp)
 }
 
 // MovePageWithBodyWithResponse Move a page
@@ -220319,6 +220789,39 @@ func ParseUnassignWorkItemResult(rsp *http.Response) (*UnassignWorkItemResult, e
 	return response, nil
 }
 
+// ParseWriteNoteAboutEntryResult parses an HTTP response from a WriteNoteAboutEntryWithResponse call
+func ParseWriteNoteAboutEntryResult(rsp *http.Response) (*WriteNoteAboutEntryResult, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &WriteNoteAboutEntryResult{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 201:
+		var dest Page
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON201 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode/100 == 4:
+		var dest Problem
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON4XX = &dest
+
+	}
+
+	return response, nil
+}
+
 // ParseAggregateItemsResult parses an HTTP response from a AggregateItemsWithResponse call
 func ParseAggregateItemsResult(rsp *http.Response) (*AggregateItemsResult, error) {
 	bodyBytes, err := io.ReadAll(rsp.Body)
@@ -223779,6 +224282,39 @@ func ParseSetPageLabelsResult(rsp *http.Response) (*SetPageLabelsResult, error) 
 			return nil, err
 		}
 		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode/100 == 4:
+		var dest Problem
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON4XX = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseMakeEntryFromNoteResult parses an HTTP response from a MakeEntryFromNoteWithResponse call
+func ParseMakeEntryFromNoteResult(rsp *http.Response) (*MakeEntryFromNoteResult, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &MakeEntryFromNoteResult{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 201:
+		var dest WorkItem
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON201 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode/100 == 4:
 		var dest Problem

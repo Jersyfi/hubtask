@@ -38,7 +38,7 @@ var exemptUseCases = []string{
 	"AcknowledgeEmergencyNotice", "AddColumns", "ArchiveContainer", "AutoAssignWorkItem", "BulkUpdateWorkItems", "ClearEntryEstimate", "CreateBucket",
 	"CreateContainer", "CreateHubFromTemplate", "CreateLabel",
 	"DeleteBucket", "DeleteComment", "DeleteLabel", "DropItemOnColumn", "DropItemOnGroup", "EditComment", "EmptyTrash", "GiveKudos",
-	"MergeWorkItems",
+	"MakeEntryFromNote", "MergeWorkItems",
 	"MoveContainer", "NotifyAccount", "NotifyGroup", "NotifyRole",
 	"OpenPrivateHub",
 	"PurgeWorkItem", "RemoveColumns", "RenameContainer", "ReorderBucket", "ReorderContainer", "RestoreContainer", "RestoreLabel",

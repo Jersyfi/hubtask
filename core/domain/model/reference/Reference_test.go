@@ -85,3 +85,17 @@ func pad(i int) string {
 	}
 	return string(out)
 }
+
+// A link written for a text is read back as the reference it names, whatever its label holds.
+func TestALinkIsReadBackAsItsReference(t *testing.T) {
+	for _, label := range []string{"Plain", "With [brackets] and\na break", ""} {
+		ref := reference.Reference{Kind: reference.KindEntry, ID: entry}
+		found := reference.Extract("Before " + ref.Link(label) + " after")
+		if len(found) != 1 || found[0].Reference != ref || found[0].Strength != reference.Mention {
+			t.Errorf("%q: read back %+v", label, found)
+		}
+		if strings.Contains(ref.Link(label), "\n") {
+			t.Errorf("%q: the link breaks its line", label)
+		}
+	}
+}

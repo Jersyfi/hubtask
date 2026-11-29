@@ -1858,6 +1858,15 @@ var generatedCommands = []door{
 			{Name: "itemId", Kind: "uuid", Help: "", Required: true},
 		},
 		HasBody: false, BodyRequired: false, IfMatch: false, StepUp: false, List: false, Columns: []string(nil)},
+	{Group: "item", Verb: "write-note", OperationID: "writeNoteAboutEntry", Method: "POST", Path: "/items/{itemId}:write-note", Summary: "Write a note about an entry",
+		PathParams: []doorParam{
+			{Name: "itemId", Kind: "uuid", Help: "", Required: true},
+		},
+		Body: []doorParam{
+			{Name: "hub_id", Kind: "uuid", Help: "The hub the note joins; the entry's own when absent", Required: false},
+			{Name: "title", Kind: "string", Help: "The note's title; the entry's when absent", Required: false},
+		},
+		HasBody: true, BodyRequired: false, IfMatch: false, StepUp: false, List: false, Columns: []string{"id", "title", "version"}},
 	{Group: "job", Verb: "cancel", OperationID: "cancelJob", Method: "POST", Path: "/jobs/{jobId}:cancel", Summary: "Stop a piece of background work",
 		PathParams: []doorParam{
 			{Name: "jobId", Kind: "uuid", Help: "", Required: true},
@@ -2314,6 +2323,17 @@ var generatedCommands = []door{
 			{Name: "templates", Kind: "boolean", Help: "", Required: false},
 		},
 		HasBody: false, BodyRequired: false, IfMatch: false, StepUp: false, List: true, Columns: []string{"id", "title", "version"}},
+	{Group: "page", Verb: "make-entry", OperationID: "makeEntryFromNote", Method: "POST", Path: "/pages/{pageId}:make-entry", Summary: "Make an entry from a note",
+		PathParams: []doorParam{
+			{Name: "pageId", Kind: "uuid", Help: "", Required: true},
+		},
+		Body: []doorParam{
+			{Name: "collection_id", Kind: "uuid", Help: "The collection the entry joins", Required: true},
+			{Name: "level", Kind: "string", Help: "The key of a level of the collection's ladder", Required: false},
+			{Name: "parent_id", Kind: "uuid", Help: "The entry it sits under, in that collection", Required: false},
+			{Name: "type", Kind: "string", Help: "Extensible; /meta/capabilities returns the valid values", Required: false},
+		},
+		HasBody: true, BodyRequired: true, IfMatch: false, StepUp: false, List: false, Columns: []string{"id", "title", "level", "status", "version"}},
 	{Group: "page", Verb: "move", OperationID: "movePage", Method: "POST", Path: "/pages/{pageId}:move", Summary: "Move a page",
 		PathParams: []doorParam{
 			{Name: "pageId", Kind: "uuid", Help: "", Required: true},

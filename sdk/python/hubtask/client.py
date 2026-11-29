@@ -1669,6 +1669,10 @@ class Client:
         """Determine the effect of a rule without executing it"""
         return self._call("POST", "/retention-policies/{policyId}:preview", {"policyId": policy_id}, None, {}, None, "none", None, "json")
 
+    def write_note_about_entry(self, item_id: str, body: "EntryNoteCreate", *, idempotency_key: str | None = None) -> "Page":
+        """Write a note about an entry"""
+        return self._call("POST", "/items/{itemId}:write-note", {"itemId": item_id}, None, {"Idempotency-Key": idempotency_key}, body, "json", "application/json", "json")
+
     def retain_item(self, item_id: str) -> "WorkItem":
         """Take an object out of the running retention period"""
         return self._call("POST", "/items/{itemId}:retain", {"itemId": item_id}, None, {}, None, "none", None, "json")
@@ -3544,6 +3548,10 @@ class Client:
     def move_page(self, page_id: str, body: "PageMove", *, if_match: str | None = None) -> "Page":
         """Move a page"""
         return self._call("POST", "/pages/{pageId}:move", {"pageId": page_id}, None, {"If-Match": if_match}, body, "json", "application/json", "json")
+
+    def make_entry_from_note(self, page_id: str, body: "NoteEntryCreate", *, idempotency_key: str | None = None) -> "WorkItem":
+        """Make an entry from a note"""
+        return self._call("POST", "/pages/{pageId}:make-entry", {"pageId": page_id}, None, {"Idempotency-Key": idempotency_key}, body, "json", "application/json", "json")
 
     def move_page_to_hub(self, page_id: str, body: "PageMoveToHub", *, idempotency_key: str | None = None, if_match: str | None = None) -> "Page":
         """Move a page to another hub"""

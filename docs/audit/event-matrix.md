@@ -418,6 +418,7 @@ prompts and responses. The `changes` of an entry are masked per field classifica
 | `item.cover_cleared` | ClearCover | `item` | INFO | Every time |
 | `item.cover_set` | SetCover | `item` | INFO | Every time |
 | `item.created` | CreateWorkItem | `item` | INFO | Every time |
+| `item.created` | MakeEntryFromNote | `item` | INFO | Every time |
 | `item.custom_field_set` | SetCustomField | `item` | INFO | Every time |
 | `item.dropped` | DropItemOnColumn | `item` | INFO | Every time |
 | `item.due_cleared` | ClearDueDate | `item` | INFO | Every time |
@@ -853,6 +854,7 @@ prompts and responses. The `changes` of an entry are masked per field classifica
 | `page.created` | CopyPage | `page` | INFO | Every time |
 | `page.created` | CreatePage | `page` | INFO | Every time |
 | `page.created` | OpenDailyNote | `page` | INFO | Every time |
+| `page.created` | WriteNoteAboutEntry | `page` | INFO | Every time |
 | `page.draft_discarded` | DiscardPageDraft | `page` | INFO | Every time |
 | `page.exported` | ExportPage | `page` | INFO | Every time |
 | `page.language_linked` | LinkPageLanguageVariant | `page` | INFO | Every time |

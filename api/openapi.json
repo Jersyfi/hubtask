@@ -17254,6 +17254,53 @@
         }
       }
     },
+    "/items/{itemId}:write-note": {
+      "parameters": [
+        {
+          "$ref": "#/components/parameters/ItemId"
+        }
+      ],
+      "post": {
+        "tags": [
+          "pages"
+        ],
+        "operationId": "writeNoteAboutEntry",
+        "x-hubtask-rest": "generated",
+        "x-hubtask-rest-location": "/pages/{id}",
+        "x-hubtask-cli": "item write-note",
+        "summary": "Write a note about an entry",
+        "description": "Writes a note whose first line points at the entry, which lists it among its backlinks. In the entry's hub unless another is named, titled as the entry unless a title is given. Needs READ on the entry and WRITE_ITEMS on the hub; the entry is not changed.\n",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/IdempotencyKey"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EntryNoteCreate"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Written",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Page"
+                }
+              }
+            }
+          },
+          "4XX": {
+            "$ref": "#/components/responses/Problem"
+          }
+        }
+      }
+    },
     "/items/{itemId}:retain": {
       "post": {
         "tags": [
@@ -36485,6 +36532,55 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/Page"
+                }
+              }
+            }
+          },
+          "4XX": {
+            "$ref": "#/components/responses/Problem"
+          }
+        }
+      }
+    },
+    "/pages/{pageId}:make-entry": {
+      "parameters": [
+        {
+          "$ref": "#/components/parameters/PageId"
+        }
+      ],
+      "post": {
+        "tags": [
+          "pages"
+        ],
+        "operationId": "makeEntryFromNote",
+        "x-hubtask-rest": "generated",
+        "x-hubtask-rest-answer": "workItemResponse",
+        "x-hubtask-rest-location": "/items/{id}",
+        "x-hubtask-cli": "page make-entry",
+        "summary": "Make an entry from a note",
+        "description": "Creates an entry with the note's title and, as its notes, a line pointing at the note above the note's text - through the same create a plain entry goes through, with the collection's rights and ladder checked there. Needs READ on the note; the note is kept unchanged and lists the entry among its backlinks.\n",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/IdempotencyKey"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NoteEntryCreate"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkItem"
                 }
               }
             }
@@ -68088,6 +68184,48 @@
             "type": "integer",
             "minimum": 0,
             "description": "How many live entries under this one the collection hides by their level, or by the level of an entry between them and this one - the work packages and activities under a task in a collection that offers only tasks. Zero for an entry that is itself hidden by its level, whose whole subtree is hidden with it, and where nothing below is hidden.\n"
+          }
+        }
+      },
+      "NoteEntryCreate": {
+        "type": "object",
+        "description": "Where an entry made from a note goes.",
+        "required": [
+          "collection_id"
+        ],
+        "properties": {
+          "collection_id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "The collection the entry joins."
+          },
+          "parent_id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "The entry it sits under, in that collection."
+          },
+          "level": {
+            "type": "string",
+            "description": "The key of a level of the collection's ladder."
+          },
+          "type": {
+            "$ref": "#/components/schemas/ItemType"
+          }
+        }
+      },
+      "EntryNoteCreate": {
+        "type": "object",
+        "description": "Where a note about an entry goes, and its title.",
+        "properties": {
+          "hub_id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "The hub the note joins; the entry's own when absent."
+          },
+          "title": {
+            "type": "string",
+            "maxLength": 500,
+            "description": "The note's title; the entry's when absent."
           }
         }
       },

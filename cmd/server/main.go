@@ -2628,6 +2628,8 @@ func run() error {
 		agentservice.StartAgentJob{Desk: agentDesk}.Descriptor(),
 		agentservice.ListAgentJobs{Desk: agentDesk}.Descriptor(),
 		knowledgeservice.CreatePage{Space: pageSpace}.Descriptor(),
+		knowledgeservice.MakeEntryFromNote{Space: pageSpace, Catalogue: ruleCatalogue}.Descriptor(),
+		knowledgeservice.WriteNoteAboutEntry{Space: pageSpace, Catalogue: ruleCatalogue}.Descriptor(),
 		knowledgeservice.CopyPage{Space: pageSpace}.Descriptor(),
 		knowledgeservice.PublishPage{Space: pageSpace}.Descriptor(),
 		knowledgeservice.DiscardPageDraft{Space: pageSpace}.Descriptor(),

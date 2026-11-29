@@ -2083,6 +2083,11 @@ export class HubtaskClient {
     return this.call("POST", "/retention-policies/{policyId}:preview", { "policyId": policyId }, undefined, {  }, undefined, "none", undefined, "json", options.signal);
   }
 
+  /** Write a note about an entry */
+  writeNoteAboutEntry(itemId: string, body: NonNullable<operations["writeNoteAboutEntry"]['requestBody']>['content']["application/json"], options: CallOptions & { readonly idempotencyKey?: string } = {}): Promise<operations["writeNoteAboutEntry"]['responses'][201]['content']["application/json"]> {
+    return this.call("POST", "/items/{itemId}:write-note", { "itemId": itemId }, undefined, { "Idempotency-Key": options.idempotencyKey }, body, "json", "application/json", "json", options.signal);
+  }
+
   /** Take an object out of the running retention period */
   retainItem(itemId: string, options: CallOptions = {}): Promise<operations["retainItem"]['responses'][200]['content']["application/json"]> {
     return this.call("POST", "/items/{itemId}:retain", { "itemId": itemId }, undefined, {  }, undefined, "none", undefined, "json", options.signal);
@@ -4463,6 +4468,11 @@ export class HubtaskClient {
   /** Move a page */
   movePage(pageId: string, body: NonNullable<operations["movePage"]['requestBody']>['content']["application/json"], options: CallOptions & { readonly ifMatch?: string } = {}): Promise<operations["movePage"]['responses'][200]['content']["application/json"]> {
     return this.call("POST", "/pages/{pageId}:move", { "pageId": pageId }, undefined, { "If-Match": options.ifMatch }, body, "json", "application/json", "json", options.signal);
+  }
+
+  /** Make an entry from a note */
+  makeEntryFromNote(pageId: string, body: NonNullable<operations["makeEntryFromNote"]['requestBody']>['content']["application/json"], options: CallOptions & { readonly idempotencyKey?: string } = {}): Promise<operations["makeEntryFromNote"]['responses'][201]['content']["application/json"]> {
+    return this.call("POST", "/pages/{pageId}:make-entry", { "pageId": pageId }, undefined, { "Idempotency-Key": options.idempotencyKey }, body, "json", "application/json", "json", options.signal);
   }
 
   /** Move a page to another hub */

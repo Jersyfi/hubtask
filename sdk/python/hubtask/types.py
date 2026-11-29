@@ -5129,6 +5129,18 @@ class EntryHidden(TypedDict, total=False):
     capabilities: Required[list[str]]
     below: Required[int]
 
+class NoteEntryCreate(TypedDict, total=False):
+    """Where an entry made from a note goes."""
+    collection_id: Required[str]
+    parent_id: str
+    level: str
+    type: "ItemType"
+
+class EntryNoteCreate(TypedDict, total=False):
+    """Where a note about an entry goes, and its title."""
+    hub_id: str
+    title: str
+
 class WorkItemCreate(TypedDict, total=False):
     type: Required["ItemType"]
     level: str
