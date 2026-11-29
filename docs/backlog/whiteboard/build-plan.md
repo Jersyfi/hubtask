@@ -17,21 +17,19 @@ large said on the screen; `ContextMenu` and the object's menu (`objectacts.ts`);
 `FloatingToolbar`'s `room` and overflow; `bars.ts` and the bar on `FloatingToolbar`, clear of the
 quick handles, which stand on a note and a shape only; on a phone the bar at the foot after
 *Properties*, glyphs on thumb targets folding under ⋯, and the dock by `phoneDock(writable)`; the
-touch hint as a `CanvasIsland`; *Task from it* as a `Dialog` S. The palette's board rows wait: `C`
-§11.4 names no stage for them. **Found comparing the scenes `select`, `arrange` and `states` with
-the running app and not yet fixed, for the review to settle:** the locked object's corner mark and
-the bar's *Unlock* word; a chosen connector's end handles and its head in the accent; a chosen
-stroke's grips; *colour* in a text's bar (`colourable` leaves text out, the contract has it); the
-title island's offline count and its refused state with *Retry*; the fullness banner on one line
-with its first sentence bold; a reader's "Read only" word; the object's menu without *Task from
-it*, with each key drawn once for the platform, and *Lock* without Ctrl/⌘ Shift+L; the text size
-menu's current size marked; the colour popover's heading and the scene's colour order; a caret on
-the size, outline and route items; the count of several in the secondary tone with its seam. F4 built `Dock`, `CanvasIsland`, `CanvasPane`,
+touch hint as a `CanvasIsland`; *Task from it* as a `Dialog` S, also in the object's menu. Closed after
+the first comparison with the scenes: the lock mark and the bar's *Unlock*; a stroke's grips; a chosen
+connector's head in the accent (its end handles are C's); a text's colour; the title island's unsent
+count, its failed save with *Try again* and a reader's *Read only*; the fullness note on one line;
+the menu's keys drawn once and Ctrl/⌘ Shift+L; the ticked size, outline and route; the colour
+popover's heading and order; the carets; the count of several; the palette's board rows (`C` §11.4,
+chrome left by F4). Open for the review: the side-by-side comparison of `select`, `arrange` and
+`states` with the running app after these fixes was not made again. F4 built `Dock`, `CanvasIsland`, `CanvasPane`,
 `BarSeam`, `Tooltip`'s keys, `MenuItem`'s shortcut, `IconButton`'s count, `ChoiceCards`' picture
 (#1910) and the lift shadow in the design system; the board's frame on them, the phone's top in the
 frame's bar; `whiteboards/commands.ts`; the board's keys of today in `shortcuts.ts`, *Help and
 shortcuts* and the walk `whiteboardkeys`; and its review's findings fixed. Left to their stages:
-`SessionBar` (G), the palette's board rows. What the board
+`SessionBar` (G). What the board
 draws apart from a scene on purpose is §8. The screen's state, the panes' reads, the bar's acts and
 the gesture under way live in `store/BoardStore.svelte.ts`; `stage/Stage.svelte` holds the SVG and
 routes the pointer, wheel, keys and clipboard; `chrome/` holds every island, the dock, the selection
