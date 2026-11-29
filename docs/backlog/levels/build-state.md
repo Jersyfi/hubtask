@@ -67,7 +67,7 @@ Never two full verification runs at once; nothing runs beside `make gate-selftes
 | S3 Server: products and options | closed (checkpoint green, review fixed) | in the record | Products and options on the server, cut into P1-P11; the record is [`stages/s3.md`](./stages/s3.md). |
 | S4 Server: the base | closed (checkpoint green, review fixed) | in the record | The base on the server, notes and the functions of every object, with F-2 and F-3 (choice 8), cut into P1-P17; the record is [`stages/s4.md`](./stages/s4.md). |
 | S5 Design-system foundation | closed (checkpoint green, review fixed) | in the record | The design-system foundation, cut into P1-P11; the record is [`stages/s5.md`](./stages/s5.md). |
-| S6 Family: structure | in progress | in the record | The structure family, scenes #s3 and #s4, cut into P1-P9; the record is [`stages/s6.md`](./stages/s6.md). |
+| S6 Family: structure | closed (checkpoint green, review fixed) | in the record | The structure family, scenes #s3 and #s4, cut into P1-P9; the record is [`stages/s6.md`](./stages/s6.md). |
 | S7 Family: views | open | | |
 | S8 Family: parents across places | open | | |
 | S9 Family: products and options | open | | S9 draws *Drafts* and *Verification* as two options, by decision #251, where the mockups still show one switch. |
@@ -77,12 +77,9 @@ Never two full verification runs at once; nothing runs beside `make gate-selftes
 | S13 Coherence pass | open | | |
 | S14 Presentation | open | | |
 
-**Next step (S6):** P1 to P8 of [`stages/s6.md`](./stages/s6.md) are done, and of P9 the
-differences from #s3 and #s4, the screenshots and `user-experience.md`. Next: P9's runs -
-`make e2e SUITES="levels ladder boardlevels"`, the full `pnpm -r` chain, `make gate-integration`
-once - then the cut is marked complete and this step becomes the S6 checkpoint, which the steering
-session runs itself. The owner's open items stand under [*Decisions*](#decisions). S3's R15 moves
-to S13.
+**Next step (S7):** S7, the family *views*, as [`specification/build.md`](./specification/build.md)
+§3 "S7" cuts it; its record starts as `stages/s7.md`. The owner's open items stand under
+[*Decisions*](#decisions). S3's R15 moves to S13.
 
 ## Decisions
 
