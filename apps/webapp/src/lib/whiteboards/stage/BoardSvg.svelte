@@ -109,6 +109,9 @@
     /* A frame is a lighter field the dots still show through, its edge one hairline. */
     .frame path { fill: var(--bg-canvas); fill-opacity: 0.6; stroke: var(--border-strong); }
     .frame-name { fill: var(--text-secondary); font-size: var(--fs-100); font-weight: var(--fw-semibold); }
+    /* Chosen, the selection's outline is the frame's one line and its name stands in the accent (scene select). */
+    .frame.chosen path { stroke: none; }
+    .frame.chosen .frame-name { fill: var(--accent-primary); }
     .connector path { fill: none; stroke: var(--text-secondary); stroke-width: 2; }
     .connector .label { fill: var(--text-secondary); font-size: var(--fs-075); }
     .head { fill: var(--text-secondary); }

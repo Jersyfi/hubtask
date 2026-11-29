@@ -549,6 +549,10 @@ test('chromium: the bar holds each kind\'s row in the concept\'s order, the lock
     assert.deepEqual(bar.folded, [], `${what}: something folded at 1440 px`);
     assert.equal(bar.name, name, `${what}: the bar is not named by its object`);
   }
+  // A chosen frame: one line, the selection's, and its name in the accent (scene select).
+  await page.keyboard.press('Escape');
+  await click(1100, -12);
+  assert.equal(await canvas.locator('g.frame.chosen path').evaluate((p) => getComputedStyle(p).stroke), 'none', 'a chosen frame draws two lines');
   // A file's and a card's open act reads Open, as the scene draws it; its name keeps the object.
   await page.keyboard.press('Escape');
   await click(580, 320);
