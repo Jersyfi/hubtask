@@ -19,7 +19,6 @@
     Button,
     DetailPane,
     Dialog,
-    Callout,
     DensitySwitch,
     EmptyState,
     Icon,
@@ -1666,9 +1665,10 @@
                  placed stand in the column-less column (UC-WRK-47 check 13). -->
             {#if container.structure?.settings.board_placing}
               {@const placing = container.structure.settings.ladder?.find((rung) => rung.board)?.name?.trim()}
-              <div class="placing" data-board-placing>
-                <Callout tone="info" icon="layout-grid" title={placing ? t('app.view.board_placing_named', { level: placing }) : t('app.view.board_placing')}>{t('app.view.board_placing_rest')}</Callout>
-              </div>
+              <p class="placing" data-board-placing role="status">
+                <Icon name="layout-grid" size="sm" />
+                <span><b>{placing ? t('app.view.board_placing_named', { level: placing }) : t('app.view.board_placing')}</b> {t('app.view.board_placing_rest')}</span>
+              </p>
             {/if}
             <Board
               collectionId={container.id}
@@ -1936,7 +1936,18 @@
   .split { display: flex; align-items: flex-start; gap: var(--sp-300); min-width: 0; }
 
   .entries { flex: 1; min-width: 0; }
-  .placing { margin-block-end: var(--sp-150); }
+  /* Scene #s4's neutral message: what the board shows while the new level's entries are placed. */
+  .placing {
+    display: flex;
+    gap: var(--sp-100);
+    align-items: flex-start;
+    max-inline-size: none;
+    margin: 0 0 var(--sp-150);
+    padding: var(--sp-100) var(--sp-150);
+    border-radius: var(--r-md);
+    background: var(--status-neutral-surface);
+    color: var(--status-neutral-text);
+  }
 
 
 

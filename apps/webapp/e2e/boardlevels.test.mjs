@@ -475,6 +475,7 @@ test('chromium: L1 - while a new board level is placed the board says so, the un
   const notice = page.locator('[data-board-placing]');
   await notice.getByText('Placing the entries on Story in the columns.').waitFor({ timeout: 15_000 });
   await notice.getByText('The board shows the entries not yet placed in Without column.').waitFor();
+  assert.equal(await notice.locator('b').filter({ hasText: 'Placing the entries on Story in the columns.' }).count(), 1, 'the message leads with its words in bold, as scene #s4 says it');
   const unplaced = page.locator('[data-column-zone="none"]');
   await unplaced.waitFor({ timeout: 5_000 });
   assert.match((await unplaced.textContent()) ?? '', /Without column/);
