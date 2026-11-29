@@ -6,10 +6,18 @@ The rules are `docs/backlog/README.md`, "A concept built whole", and
 `.agents/skills/build-concept/SKILL.md`. This file holds what is particular to this concept.
 
 **State:** released by the owner on 2026-11-29 with D-1 to D-11 as proposed. F1 and F2 are
-closed. F3 is under way and was handed over at a green commit: R-1 (`SceneIndex`, `GridIndex`),
-R-2 (`store/BoardStore.svelte.ts`, `store/livescene.ts`) and A-4's saver are built; the next step
-is R-3 of `specification-client.md` §2.7 (`presence.svelte.ts`, `sessionstate.svelte.ts`), then
-R-4 to R-8. A large saved scene seeds its live document in parts under
+closed. F3 is under way and was handed over at a green commit: R-1 to R-6 of
+`specification-client.md` §2.7 and A-4's saver are built (`SceneIndex`, `GridIndex`; the board
+store, `store/livescene.ts`, `store/presence.svelte.ts`, `store/sessionstate.svelte.ts`;
+`stage/BoardSvg.svelte` and `stage/render/*`; `tools/*` and the router; `keymap.ts`), and R-7 has
+begun with `chrome/StepsIsland.svelte` and `chrome/SessionStrip.svelte`. The next step is the rest
+of R-7 — the title and people islands, the dock with the shape fan, the selection bar, the zoom
+corner with the map, the pane and its parts, the dialogs, the editing field — then R-8: the shell
+under 400 lines with no state of its own, and the dead helpers removed in their own commit. Moved
+markup takes the canvas's scoped rules it matched, those of other parts too (the dock's `.key`
+gave a card's quiet line `pointer-events: none`), and its state reaches it as props or `$bindable`
+until R-8 moves what is shared into the store. A large
+saved scene seeds its live document in parts under
 the update bound (`specification.md` §2.6). Open from F1, for the owner: a sync step 2 or a 1008
 close past that bound (`specification.md` §12.3).
 
