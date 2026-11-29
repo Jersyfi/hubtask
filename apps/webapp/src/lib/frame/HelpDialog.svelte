@@ -33,8 +33,14 @@
   const productRow = $derived(product ? productOf(product) : undefined);
 
   const SCOPES: readonly Scope[] = ['everywhere', 'palette', 'list', 'selection'];
-  /** The board's keys under the places they act, as the `keys` scene draws them (W-12). */
-  const PLACES: readonly BoardPlace[] = ['tools', 'board', 'chosen', 'writing'];
+  /**
+   * The board's keys under the places they act, in the columns the `keys` scene draws them (W-12):
+   * the tools and the board, the chosen objects, the writing field. The dialog is an L (the
+   * dialog ladder ends there), so the columns stand side by side as far as its width holds them.
+   */
+  const COLUMNS: readonly (readonly BoardPlace[])[] = [['tools', 'board'], ['chosen'], ['writing']];
+  /** A line under a place's heading, where the scene draws one. */
+  const PLACE_NOTE: Partial<Record<BoardPlace, string>> = { tools: 'app.shortcuts.board_c_note', writing: 'app.shortcuts.board_writing_note' };
 
   // Where this workspace's people ask and read, set by the workspace or the installation above it;
   // a contact is a page or an address to write to.
@@ -100,7 +106,7 @@
   }
 </script>
 
-{#snippet list(shortcuts: readonly Shortcut[])}
+{#snippet list(shortcuts: readonly Shortcut[], isKeyByKey = false)}
   <dl class="list">
     {#each shortcuts as shortcut (shortcut.id)}
       <div class="row">
@@ -108,7 +114,12 @@
         <dd>
           {#each shortcut.drawn as keys, index (keys)}
             {#if index > 0}<span class="or">{t('app.shortcuts.or')}</span>{/if}
-            <Kbd>{keys}</Kbd>
+            {#if isKeyByKey}
+              <!-- The board's ways are drawn a key at a time, as the `keys` scene draws them. -->
+              <span class="way">{#each keys.split(' ') as key, at (at)}<Kbd>{key}</Kbd>{/each}</span>
+            {:else}
+              <Kbd>{keys}</Kbd>
+            {/if}
           {/each}
         </dd>
       </div>
@@ -150,14 +161,19 @@
     <section aria-labelledby="shortcuts-board" data-help-board>
       <h3 class="board" id="shortcuts-board">{t('app.shortcuts.group.board')}</h3>
       <div class="places">
-        {#each PLACES as place (place)}
-          <section aria-labelledby={`shortcuts-board-${place}`}>
-            <h4 class="group" id={`shortcuts-board-${place}`}>{t(`app.shortcuts.place.${place}`)}</h4>
-            {#if place === 'tools'}<p class="body note">{t('app.shortcuts.board_c_note')}</p>{/if}
-            {@render list(BOARD_SHORTCUTS.filter((each) => each.place === place))}
-          </section>
+        {#each COLUMNS as column, index (index)}
+          <div class="column">
+            {#each column as place (place)}
+              <section aria-labelledby={`shortcuts-board-${place}`}>
+                <h4 class="group" id={`shortcuts-board-${place}`}>{t(`app.shortcuts.place.${place}`)}</h4>
+                {#if PLACE_NOTE[place]}<p class="body note">{t(PLACE_NOTE[place])}</p>{/if}
+                {@render list(BOARD_SHORTCUTS.filter((each) => each.place === place), true)}
+              </section>
+            {/each}
+          </div>
         {/each}
       </div>
+      <p class="body without" data-help-without-key>{t('app.shortcuts.board_without_key')}</p>
     </section>
     <div class="tours">
       <Button icon="compass" onclick={takeTour}>{t('app.help.tour_again')}</Button>
@@ -173,8 +189,19 @@
 <style>
   .tours { display: flex; flex-wrap: wrap; gap: var(--sp-100); }
   .board { margin: 0 0 var(--sp-150); font-size: var(--fs-200); font-weight: var(--fw-semibold); }
-  /* The board's places side by side where the dialog is wide, one under another where it is not. */
-  .places { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, var(--layout-pane-width)), 1fr)); gap: var(--sp-300); align-items: start; }
+  /* The board's columns side by side as far as the dialog's width holds them, one under another on a phone. */
+  .places { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, calc(var(--layout-dialog-l) / 3)), 1fr)); gap: var(--sp-300); align-items: start; }
+  /* Each row sized by itself, as the scene draws it; a long way to press wraps rather than
+     squeezing what it does. */
+  .places .list { display: block; }
+  .places .row { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-200); border-block-start: var(--bw-hairline) solid var(--border-subtle); }
+  .places .row:first-child { border-block-start: 0; }
+  .places dt, .places dd { border-block-start: 0; }
+  .places dt { flex: 1 1 auto; min-inline-size: var(--sp-1000); padding-inline-end: 0; }
+  .places dd { flex: 0 1 auto; flex-wrap: wrap; white-space: normal; }
+  .column { display: grid; gap: var(--sp-300); }
+  .way { display: inline-flex; gap: var(--sp-025); white-space: nowrap; }
+  .without { margin-block-start: var(--sp-300); font-size: var(--fs-075); }
   .note { margin-block-end: var(--sp-100); }
   .group {
     margin: 0 0 var(--sp-050);

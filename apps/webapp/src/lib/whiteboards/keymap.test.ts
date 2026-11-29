@@ -57,6 +57,8 @@ test('a writer undoes, redoes, duplicates, nudges, removes and edits', () => {
   assert.deepEqual(act(key('z', { ctrl: true })), { id: 'history.undo' });
   assert.deepEqual(act(key('Z', { meta: true, shift: true })), { id: 'history.redo' });
   assert.deepEqual(act(key('y', { ctrl: true })), { id: 'history.redo' });
+  assert.deepEqual(act(key('y', { meta: true })), { id: 'history.redo' });
+  assert.equal(act(key('Y', { ctrl: true, shift: true })), undefined, 'Ctrl+Shift+Y is not in §11.4\'s table');
   assert.deepEqual(act(key('d', { ctrl: true })), { id: 'duplicate' });
   assert.equal(act(key('d', { ctrl: true }), board({ selected: [], chosen: undefined })), undefined);
   assert.deepEqual(act(key('ArrowLeft')), { id: 'move.by', dx: -NUDGE, dy: 0 });

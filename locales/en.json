@@ -7012,6 +7012,8 @@
   "app.shortcuts.place.chosen": "Chosen objects",
   "app.shortcuts.place.writing": "While writing",
   "app.shortcuts.board_c_note": "On a whiteboard, C is the comment tool.",
+  "app.shortcuts.board_writing_note": "In the words of a note, a shape or a text.",
+  "app.shortcuts.board_without_key": "No key of their own, reached by the bar and the menus: Arrange in a grid, Align, Size, Connect to, Task from it, Export, and everything under Insert.",
   "app.shortcuts.board_tool_select": "Select",
   "app.shortcuts.board_tool_hand": "Hand",
   "app.shortcuts.board_tool_sticky": "Note",

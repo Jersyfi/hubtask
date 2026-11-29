@@ -86,6 +86,7 @@ const AGREES: readonly [string, KeyInfo, KeyContext, string][] = [
   ['board.history.undo', at('z', { meta: true }), BOARD, 'history.undo'],
   ['board.history.redo', at('z', { meta: true, shift: true }), BOARD, 'history.redo'],
   ['board.history.redo', at('y', { ctrl: true }), BOARD, 'history.redo'],
+  ['board.history.redo', at('y', { meta: true }), BOARD, 'history.redo'],
   ['board.edit', at('Enter'), CHOSEN, 'edit'],
   ['board.remove', at('Delete'), CHOSEN, 'remove'],
   ['board.remove', at('Backspace'), CHOSEN, 'remove'],

@@ -154,6 +154,11 @@ test('chromium: Help and shortcuts lists the board\'s keys by where they act, fr
     assert.ok(listed.includes(row), `${row} is not listed`);
   }
   assert.ok((await dialog.locator('[data-help-board]').textContent()).includes('On a whiteboard, C is the comment tool.'));
+  assert.ok((await dialog.locator('[data-help-board]').textContent()).includes('In the words of a note, a shape or a text.'));
+  // A key at a time: Select all is ⌘ and A, or Ctrl and A (the keys scene).
+  const selectAll = dialog.locator('[data-help-board] dt', { hasText: /^Select all$/ }).locator('xpath=following-sibling::dd[1]');
+  assert.deepEqual(await selectAll.locator('kbd').allTextContents(), ['⌘', 'A', 'Ctrl', 'A']);
+  assert.match(await dialog.locator('[data-help-without-key]').textContent(), /Export, and everything under Insert\.$/u);
   await page.keyboard.press('Escape');
   await dialog.waitFor({ state: 'detached', timeout: 5_000 });
 

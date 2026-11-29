@@ -230,3 +230,5 @@ overrule each; a worker does not add one without a reason a rule gives.
 | Scene | What differs | Why |
 |---|---|---|
 | `board`, `states` | The saved state's cloud and word stand in the secondary tone; the scene colours the cloud with the success status colour | The design system's lint refuses a status colour without its surface ("Status is a surface, not a text colour", `docs/design/design-system.md` §1); a green glyph on the raised island would break it |
+| `keys` | The board's part of *Help and shortcuts* stands in two columns at 1440 and 820 and in one on a phone; the scene draws three at 1440 in a dialog 1260 px wide | *Help and shortcuts* is a Dialog L (800 px), and the dialog ladder ends at L (`docs/backlog/page-system/README.md` §5.1); a wider dialog is a change of that ladder, the owner's to decide |
+| `keys` | *Delete* lists Delete and Backspace; the scene draws Delete alone | `specification-client.md` §11.4's table holds both, and the keymap runs both |

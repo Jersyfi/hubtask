@@ -91,7 +91,13 @@ test('the board\'s keys are listed under the board\'s scope, the comment tool on
   const board = SHORTCUTS.filter((each) => each.scope === 'board');
   assert.ok(board.length > 0);
   assert.deepEqual(drawnKeysOf('board.tool.comment'), ['C']);
-  assert.deepEqual(ariaKeysOf('board.history.redo'), ['Meta+Shift+Z', 'Control+Shift+Z', 'Control+Y']);
+  // Ctrl/⌘ Y redoes, as §11.4's table says; each key of a combination is drawn on its own.
+  assert.deepEqual(ariaKeysOf('board.history.redo'), ['Meta+Shift+Z', 'Control+Shift+Z', 'Meta+Y', 'Control+Y']);
+  assert.deepEqual(drawnKeysOf('board.history.redo'), ['⌘ Shift Z', 'Ctrl Shift Z', '⌘ Y', 'Ctrl Y']);
+  for (const each of board) {
+    assert.equal(each.drawn.length, each.aria.length === 4 && each.id.startsWith('board.move') ? 1 : each.aria.length, `${each.id}: a way drawn without its keys`);
+    for (const way of each.drawn) assert.doesNotMatch(way, /^(⌘|Ctrl)\S/u, `${each.id}: ${way} joins two keys in one`);
+  }
 });
 
 test('on a board C is the comment tool: the canvas takes the press, and capture leaves it (§11.4)', () => {

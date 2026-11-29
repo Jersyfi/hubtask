@@ -49,7 +49,8 @@ const board = (id: string, place: BoardPlace, drawn: readonly string[], aria: re
 
 /**
  * The board's keys that exist today, as `specification-client.md` §11.4 holds them; a family that
- * builds a new act adds its key here. The tools' letters are `dock.ts`'s, and the canvas's keydown
+ * builds a new act adds its key here. A way to press is its keys apart by spaces, each drawn as its
+ * own key, as the `keys` scene draws them. The tools' letters are `dock.ts`'s, and the canvas's keydown
  * (`keymap.ts`) is what acts on them.
  */
 export const BOARD_SHORTCUTS: readonly Shortcut[] = [
@@ -67,17 +68,17 @@ export const BOARD_SHORTCUTS: readonly Shortcut[] = [
   board('hand.hold', 'tools', ['Space'], ['Space']),
   board('escape', 'board', ['Esc'], ['Escape']),
   board('choose.next', 'board', ['Tab', 'Shift Tab'], ['Tab', 'Shift+Tab']),
-  board('choose.all', 'board', ['⌘A', 'Ctrl A'], ['Meta+A', 'Control+A']),
-  board('clipboard.copy', 'board', ['⌘C', 'Ctrl C'], ['Meta+C', 'Control+C']),
-  board('clipboard.cut', 'board', ['⌘X', 'Ctrl X'], ['Meta+X', 'Control+X']),
-  board('clipboard.paste', 'board', ['⌘V', 'Ctrl V'], ['Meta+V', 'Control+V']),
-  board('duplicate', 'board', ['⌘D', 'Ctrl D'], ['Meta+D', 'Control+D']),
-  board('history.undo', 'board', ['⌘Z', 'Ctrl Z'], ['Meta+Z', 'Control+Z']),
-  board('history.redo', 'board', ['⌘ Shift Z', 'Ctrl Shift Z', 'Ctrl Y'], ['Meta+Shift+Z', 'Control+Shift+Z', 'Control+Y']),
+  board('choose.all', 'board', ['⌘ A', 'Ctrl A'], ['Meta+A', 'Control+A']),
+  board('clipboard.copy', 'board', ['⌘ C', 'Ctrl C'], ['Meta+C', 'Control+C']),
+  board('clipboard.cut', 'board', ['⌘ X', 'Ctrl X'], ['Meta+X', 'Control+X']),
+  board('clipboard.paste', 'board', ['⌘ V', 'Ctrl V'], ['Meta+V', 'Control+V']),
+  board('duplicate', 'board', ['⌘ D', 'Ctrl D'], ['Meta+D', 'Control+D']),
+  board('history.undo', 'board', ['⌘ Z', 'Ctrl Z'], ['Meta+Z', 'Control+Z']),
+  board('history.redo', 'board', ['⌘ Shift Z', 'Ctrl Shift Z', '⌘ Y', 'Ctrl Y'], ['Meta+Shift+Z', 'Control+Shift+Z', 'Meta+Y', 'Control+Y']),
   board('edit', 'chosen', ['Enter'], ['Enter']),
   board('remove', 'chosen', ['Delete', 'Backspace'], ['Delete', 'Backspace']),
-  board('move.step', 'chosen', ['← ↑ → ↓'], ['ArrowLeft', 'ArrowUp', 'ArrowRight', 'ArrowDown']),
-  board('move.far', 'chosen', ['Shift ← ↑ → ↓'], ['Shift+ArrowLeft', 'Shift+ArrowUp', 'Shift+ArrowRight', 'Shift+ArrowDown']),
+  board('move.step', 'chosen', ['←↑↓→'], ['ArrowLeft', 'ArrowUp', 'ArrowRight', 'ArrowDown']),
+  board('move.far', 'chosen', ['Shift ←↑↓→'], ['Shift+ArrowLeft', 'Shift+ArrowUp', 'Shift+ArrowRight', 'Shift+ArrowDown']),
   board('field.line', 'writing', ['Enter'], ['Enter']),
   board('field.done', 'writing', ['Esc'], ['Escape']),
   board('field.neighbour', 'writing', ['Tab'], ['Tab']),

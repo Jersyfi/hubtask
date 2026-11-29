@@ -7012,6 +7012,8 @@
   "app.shortcuts.place.chosen": "Gewählte Objekte",
   "app.shortcuts.place.writing": "Beim Schreiben",
   "app.shortcuts.board_c_note": "Auf einem Whiteboard ist C das Kommentar-Werkzeug.",
+  "app.shortcuts.board_writing_note": "In den Worten einer Notiz, einer Form oder eines Textes.",
+  "app.shortcuts.board_without_key": "Ohne eigene Taste, über die Leiste und die Menüs: Im Raster verteilen, Ausrichten, Größe, Verbinden mit, Aufgabe daraus, Exportieren und alles unter Einfügen.",
   "app.shortcuts.board_tool_select": "Auswählen",
   "app.shortcuts.board_tool_hand": "Hand",
   "app.shortcuts.board_tool_sticky": "Notiz",
