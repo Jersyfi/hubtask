@@ -110,7 +110,7 @@ code, the specification, the concept and the use cases):
     own design brief.
   - 305: the proposal; UC-INS-21's *Goal* drops its list and says "product" (`decision` of
     2026-11-29). To land in S12.
-  325: the proposal; goal, dashboard, sprint, release and time_record gain the pair
+  - 325: the proposal; goal, dashboard, sprint, release and time_record gain the pair
     `deleted_by_type`/`deleted_by_id` by an additive migration, written by each trash, resolved
     after an account's erasure to the erasure's marker as for pages (S4 premise 195), in the data
     catalogue; `TrashEntry.deleted_by` is answered for all five. To build in S4, test first; built
