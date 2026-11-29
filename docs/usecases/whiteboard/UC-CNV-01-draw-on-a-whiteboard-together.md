@@ -7,7 +7,7 @@ deployments: [D1, D2, D3, D4, D5, D6, D7]
 serves: [P-01, P-05, P-18, P-19]
 state: partial
 tasks: []
-checked_by: [core/domain/model/whiteboard/Scene_test.go, packages/whiteboard/test/tools.test.ts, core/application/service/whiteboard/Boards_test.go, test/integration/whiteboard_repository_test.go, packages/whiteboard/test/scene.test.ts, packages/whiteboard/test/geometry.test.ts, core/application/service/whiteboard/Changes_test.go, core/application/service/sync/InitialSyncWhiteboards_test.go, apps/webapp/src/lib/data/replica.test.ts, apps/webapp/e2e/whiteboardframes.test.mjs, apps/webapp/e2e/whiteboardwork.test.mjs, apps/webapp/e2e/whiteboardscreen.test.mjs, apps/webapp/src/lib/whiteboards/dock.test.ts, apps/webapp/src/lib/whiteboards/list.test.ts]
+checked_by: [core/domain/model/whiteboard/Scene_test.go, packages/whiteboard/test/tools.test.ts, core/application/service/whiteboard/Boards_test.go, test/integration/whiteboard_repository_test.go, packages/whiteboard/test/scene.test.ts, packages/whiteboard/test/geometry.test.ts, core/application/service/whiteboard/Changes_test.go, core/application/service/sync/InitialSyncWhiteboards_test.go, apps/webapp/src/lib/data/replica.test.ts, apps/webapp/e2e/whiteboardframes.test.mjs, apps/webapp/e2e/whiteboardwork.test.mjs, apps/webapp/e2e/whiteboardscreen.test.mjs, apps/webapp/src/lib/whiteboards/dock.test.ts, apps/webapp/src/lib/whiteboards/list.test.ts, core/application/service/realtime/Documents_test.go, presentation/realtime/Handler_test.go, presentation/rest/BoardSaveBound_test.go, packages/whiteboard/test/fullness.test.ts, core/application/service/meta/GetCapabilities_test.go, infrastructure/postgres/WhiteboardSceneSizer_test.go]
 ---
 
 # Draw on a whiteboard together
@@ -102,7 +102,7 @@ The team's retrospective runs on a board in the team's hub. Anna draws three fra
 * Check 21: not met — dragging on the empty board draws no selection box; the whiteboard concept builds it in stage A.1 (`docs/backlog/whiteboard/build-plan.md` §4).
 * Check 22: not met — two fingers do not zoom the board; the whiteboard concept builds it in stage A.1 (`docs/backlog/whiteboard/build-plan.md` §4).
 * Check 23: not met — there is no find on the board; the whiteboard concept builds it in stage I (`docs/backlog/whiteboard/build-plan.md` §4).
-* Check 24: not met — the board does not say how full it is, and no 4 MiB limit is held; the whiteboard concept builds it in stages F1 and A.1 (`docs/backlog/whiteboard/build-plan.md` §4).
+* Check 24: not met — the board does not say in words how full it is, nor that a save was refused for its size; the whiteboard concept builds it in stage A.1 (`docs/backlog/whiteboard/build-plan.md` §4).
 * Check 25: not met — search does not find a board by its words; the whiteboard concept builds it in stage I (`docs/backlog/whiteboard/build-plan.md` §4).
-* Check 26: not met — a board's live document does not ask the module switch; the whiteboard concept builds it in stages F1 and I (`docs/backlog/whiteboard/build-plan.md` §4).
+* Check 26: not met — with the module off, *Contents* still offers the templates; the whiteboard concept builds it in stage I (`docs/backlog/whiteboard/build-plan.md` §4).
 * Check 27: not met — a save names no `scene_version`; the whiteboard concept builds it in stage F2 (`docs/backlog/whiteboard/build-plan.md` §4).
