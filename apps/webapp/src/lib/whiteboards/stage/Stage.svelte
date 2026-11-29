@@ -448,7 +448,8 @@
 <VisuallyHidden><span id="board-canvas-hint">{t(store.writable ? 'app.whiteboards.hint_write' : 'app.whiteboards.hint_read')}</span></VisuallyHidden>
 
 <style>
-  .canvas { display: block; inline-size: 100%; block-size: 100%; touch-action: none; cursor: grab; }
+  /* Choosing never selects the words drawn on the board as the page's text. */
+  .canvas { display: block; inline-size: 100%; block-size: 100%; touch-action: none; cursor: grab; user-select: none; }
   .canvas.drawing { cursor: crosshair; }
   .canvas.panning { cursor: grab; }
   .canvas:focus-visible { outline: var(--bw-ring) solid var(--focus-ring); outline-offset: calc(-1 * var(--bw-ring)); }
