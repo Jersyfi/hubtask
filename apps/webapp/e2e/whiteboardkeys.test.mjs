@@ -76,6 +76,22 @@ test('chromium: the dock is one stop, the arrows walk it, and each tool names it
   await page.keyboard.press('ArrowRight');
   await page.keyboard.press('Enter');
   assert.equal(await tool(page, 'HAND').getAttribute('aria-pressed'), 'true');
+  // Insert's menu, opened from the dock, keeps its arrows: the toolbar does not take them.
+  await dock.getByRole('button', { name: /^Insert/ }).focus();
+  await page.keyboard.press('Enter');
+  const insert = page.getByRole('menu', { name: 'Put on the board' });
+  await insert.waitFor({ timeout: 5_000 });
+  const inMenu = () => page.evaluate(() => (document.activeElement?.closest('[role="menu"]') ? document.activeElement.textContent.trim() : undefined));
+  const first = await inMenu();
+  assert.ok(first, 'the menu did not take the focus');
+  for (const key of ['ArrowRight', 'ArrowLeft']) {
+    await page.keyboard.press(key);
+    assert.equal(await inMenu(), first, `${key} moved the focus in the open menu`);
+  }
+  await page.keyboard.press('ArrowDown');
+  assert.notEqual(await inMenu(), first, 'ArrowDown did not walk the menu');
+  await page.keyboard.press('Escape');
+  await insert.waitFor({ state: 'detached', timeout: 5_000 });
   assert.deepEqual(failures, []);
 });
 
