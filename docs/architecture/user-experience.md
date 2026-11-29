@@ -885,15 +885,19 @@ new board opens at once with its templates as a sheet.
 
 As built: the board takes the
 content region whole (`page.fill`) and has no head above it; its controls are islands in the four
-corners and a dock at the foot. Top left: back to the boards, the title with its product tile
-and star, the connection's state (a tick once everything is saved; a longer state gives way before
-the title), *Surface | List* and the board's menu (put a template, frames, *Pointing here*, export,
-rename, the trash last). Top right: who else is here as faces (a press lists them, each with
+corners and a dock at the foot, all of them the design system's (`CanvasIsland`, `Dock`,
+`CanvasPane`). Top left: back to the boards, the title with its product tile and star, the
+connection's state in a glyph and a word (a tick and *Saved* once everything is saved; a longer
+state gives way before the title) and the board's menu (put a template, frames, *Pointing here*,
+export, *Show as a list* or *Show as a surface*, rename, the trash last). Top right: who else is here as faces (a press lists them, each with
 *Follow*; following draws a coloured frame round the board and ends when the reader moves it),
-*Moderate*, *Comments* with the open threads' count and *History*. Bottom left undo and redo; bottom
-right the frames, zoom and the map on request. The dock is grouped — move · create · draw ·
-conversation · insert — each tool showing its key (V, H, N, R, T, L, F, P, M, E, C), the shapes in a
-fan at their tool; a tool springs back to select after one use, a double click holds it, the held
+*Moderate*, *Comments* with the open threads' count and *History*. Bottom left undo and redo, their
+keys in their tooltips; bottom right the frames, the zoom with its menu (in, out, 100 %, fit),
+*Fit*, the map on request, which the arrow keys move once it has the focus, and *Help and
+shortcuts*, which lists the board's keys. The dock is grouped — move · create · draw · conversation
+· insert — one stop in the tab order with the arrows inside, each tool showing its key under its
+glyph and in its tooltip (V, H, N, R, T, L, F, P, M, E, C), a reader's dock only select and hand,
+the shapes in a fan at their tool; a tool springs back to select after one use, a double click holds it, the held
 space bar is the hand and Esc leads back. *Insert* holds the tools used less, a picture
 or file (the platform's chooser, no control of its own), an entry and a template. A selection
 carries a bar above it in a fixed order — colour, size, arrow, comment, lock, *Task from it*, ⋯ —
