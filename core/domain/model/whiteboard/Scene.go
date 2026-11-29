@@ -733,6 +733,11 @@ var cardTargets = []reference.Kind{reference.KindEntry, reference.KindPage, refe
 // carries answers whether a kind carries a member of version 2 (specification §2.3).
 func carries(kind Kind, kinds ...Kind) bool { return slices.Contains(kinds, kind) }
 
+// CarriesTextSize answers whether a kind carries a text size (specification §2.3).
+func (k Kind) CarriesTextSize() bool {
+	return carries(k, KindSticky, KindShape, KindText, KindConnector, KindFrame, KindTable)
+}
+
 // checkSecond judges the members of version 2 an object's kind carries and clears the rest; a
 // value equal to the kind's default is written as absent.
 func checkSecond(e Element, path string, form text.Normalizer) (Element, error) {
@@ -743,7 +748,7 @@ func checkSecond(e Element, path string, form text.Normalizer) (Element, error) 
 	} else {
 		e.Rotation = 0
 	}
-	if carries(e.Kind, KindSticky, KindShape, KindText, KindConnector, KindFrame, KindTable) {
+	if e.Kind.CarriesTextSize() {
 		if e.TextSize != 0 && (e.TextSize < MinTextSize || e.TextSize > MaxTextSize) {
 			return Element{}, TextSizeInvalid(path + "/text_size")
 		}

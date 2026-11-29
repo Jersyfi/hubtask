@@ -501,21 +501,23 @@ func elementOf(raw any, path string) (domain.Element, error) {
 	return element, nil
 }
 
-// secondMembersOf reads the whole numbers and the grid of version 2. A number that is not whole,
-// or a zero where zero is not absent, is refused as the domain refuses it, at the member's path.
+// secondMembersOf reads the whole numbers and the grid of version 2. On a kind that carries the
+// member, a number that is not whole, or a zero where zero is not absent, is refused as the domain
+// refuses it, at the member's path; on any other kind it is not read, so it is cleared (§2.3).
 func secondMembersOf(fields map[string]any, path string, element *domain.Element) error {
 	for _, member := range []struct {
-		name   string
-		into   *int
-		refuse func(string) *shared.Error
+		name    string
+		into    *int
+		refuse  func(string) *shared.Error
+		carried bool
 	}{
-		{"text_size", &element.TextSize, domain.TextSizeInvalid},
-		{"slide", &element.Slide, domain.SlideInvalid},
-		{"rows", &element.Rows, domain.TableShapeInvalid},
-		{"cols", &element.Cols, domain.TableShapeInvalid},
+		{"text_size", &element.TextSize, domain.TextSizeInvalid, element.Kind.CarriesTextSize()},
+		{"slide", &element.Slide, domain.SlideInvalid, element.Kind == domain.KindFrame},
+		{"rows", &element.Rows, domain.TableShapeInvalid, element.Kind == domain.KindTable},
+		{"cols", &element.Cols, domain.TableShapeInvalid, element.Kind == domain.KindTable},
 	} {
 		raw, present := fields[member.name]
-		if !present || raw == nil {
+		if !member.carried || !present || raw == nil {
 			continue
 		}
 		value, ok := asNumber(raw)

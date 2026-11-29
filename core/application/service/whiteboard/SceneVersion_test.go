@@ -219,6 +219,42 @@ func TestATableOfTwentyOneColumnsIsRefused(t *testing.T) {
 	}
 }
 
+// Specification §2.3: a whole number of version 2 is judged only on a kind that carries it; on
+// any other kind it is cleared, as the domain clears every member a kind does not carry.
+func TestAWholeNumberIsJudgedOnlyWhereTheKindCarriesIt(t *testing.T) {
+	s, _, _ := studio(gate{})
+	registry, ctx := versionRegistry(t, s), context.Background()
+	create := func(element map[string]any) error {
+		_, err := registry.Invoke(ctx, CreateWhiteboardName, actor(anna), usecase.Input{"hub_id": hub.String(), "title": "Grid",
+			"scene_version": 2, "elements": []any{element}})
+		return err
+	}
+	for _, cleared := range []map[string]any{
+		{"id": "c", "kind": "CARD", "width": 260.0, "height": 112.0, "target": map[string]any{"kind": "ENTRY", "id": hub.String()}, "text_size": 14.5},
+		{"id": "n", "kind": "STICKY", "width": 160.0, "height": 160.0, "slide": 0.0, "rows": 1.5, "cols": 0.0},
+		{"id": "l", "kind": "LINK", "width": 280.0, "height": 72.0, "url": "https://example.org", "text_size": 0.5},
+	} {
+		if err := create(cleared); err != nil {
+			t.Errorf("%v on a kind that does not carry it answered %v", cleared, err)
+		}
+	}
+	for _, refused := range []struct {
+		element map[string]any
+		detail  string
+		path    string
+	}{
+		{map[string]any{"id": "n", "kind": "STICKY", "width": 160.0, "height": 160.0, "text_size": 14.5}, "whiteboards.element_text_size_invalid", "/elements/0/text_size"},
+		{map[string]any{"id": "f", "kind": "FRAME", "width": 800.0, "height": 560.0, "slide": 1.5}, "whiteboards.frame_slide_invalid", "/elements/0/slide"},
+		{map[string]any{"id": "t", "kind": "TABLE", "width": 320.0, "height": 80.0, "rows": 0.0, "cols": 2.0, "cells": []any{}}, "whiteboards.table_shape_invalid", "/elements/0/rows"},
+		{map[string]any{"id": "t", "kind": "TABLE", "width": 320.0, "height": 80.0, "rows": 1.0, "cols": 2.5, "cells": []any{[]any{"a", "b"}}}, "whiteboards.table_shape_invalid", "/elements/0/cols"},
+	} {
+		err := create(refused.element)
+		if detail(err) != refused.detail || shared.AsError(err).Fields[0].Path != refused.path {
+			t.Errorf("%v answered %v, want %s at %s", refused.element, err, refused.detail, refused.path)
+		}
+	}
+}
+
 // UC-CNV-03 check 1: the native export is version 2 and names the files its objects draw, and
 // only those - a frame's export leaves out a picture outside it.
 func TestTheNativeExportNamesItsFiles(t *testing.T) {
