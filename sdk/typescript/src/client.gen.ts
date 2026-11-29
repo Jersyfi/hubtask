@@ -649,9 +649,14 @@ export class HubtaskClient {
     return this.call("PATCH", "/time-records/{recordId}", { "recordId": recordId }, undefined, { "If-Match": options.ifMatch }, body, "json", "application/json", "json", options.signal);
   }
 
-  /** Remove a record of one's own */
+  /** Put a record of one's own in the trash */
   deleteTimeRecord(recordId: string, options: CallOptions & { readonly ifMatch?: string } = {}): Promise<void> {
     return this.call("DELETE", "/time-records/{recordId}", { "recordId": recordId }, undefined, { "If-Match": options.ifMatch }, undefined, "none", undefined, "void", options.signal);
+  }
+
+  /** Bring a record of one's own back from the trash */
+  restoreTimeRecord(recordId: string, options: CallOptions = {}): Promise<operations["restoreTimeRecord"]['responses'][200]['content']["application/json"]> {
+    return this.call("POST", "/time-records/{recordId}:restore", { "recordId": recordId }, undefined, {  }, undefined, "none", undefined, "json", options.signal);
   }
 
   /** Correct an approved record */

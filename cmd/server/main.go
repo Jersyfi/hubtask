@@ -2804,6 +2804,7 @@ func run() error {
 		timeservice.LogTime{Keeper: keeper}.Descriptor(),
 		timeservice.UpdateTimeRecord{Keeper: keeper}.Descriptor(),
 		timeservice.DeleteTimeRecord{Keeper: keeper}.Descriptor(),
+		timeservice.RestoreTimeRecord{Keeper: keeper}.Descriptor(),
 		timeservice.CorrectTimeRecord{Keeper: keeper}.Descriptor(),
 		timeservice.ListTimeRecords{Keeper: keeper}.Descriptor(),
 		timeservice.StartTimer{Keeper: keeper}.Descriptor(),

@@ -403,7 +403,7 @@ func TestTheOperationsAPlanCanLeaveOutAreExactlyThese(t *testing.T) {
 // installation's (admin, sealing, legal holds), a person's own (sign-in, sessions, tokens, devices,
 // consent, their AI position, their own settings), an open read of the workspace's vocabulary, one decided per entry
 // (exports, bulk changes, AI acts on an entry), or one asking only under a condition (a shared view,
-// a service account's token). The time module's eighteen are a person's own time - their records,
+// a service account's token). The time module's nineteen are a person's own time - their records,
 // timer and week - or ask APPROVE_TIME only of other people's time (UC-TIM-01 ... 05); its seven
 // more are a person's own capacity and absences, asking MANAGE_MEMBERS or APPROVE_TIME only of
 // another person's, and the shared calendar of absences every member reads (UC-TIM-06, 07). The
@@ -428,7 +428,7 @@ func TestTheOperationsAPlanCanLeaveOutAreExactlyThese(t *testing.T) {
 // look are any member's, as the names behind identifiers are (UC-INS-22 checks 5 and 9). The
 // workspace's levels are any member's to read, as its entry types are: every create offers from
 // them (UC-WRK-47).
-const undeclaredPermissionsAtMost = 222
+const undeclaredPermissionsAtMost = 223
 
 func TestTheDeclaredPermissionsOnlyGrow(t *testing.T) {
 	undeclared := 0

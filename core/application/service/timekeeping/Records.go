@@ -5,6 +5,7 @@ package timekeeping
 
 import (
 	"context"
+	"errors"
 	"strconv"
 	"time"
 
@@ -20,6 +21,7 @@ const (
 	LogTimeName           = "LogTime"
 	UpdateTimeRecordName  = "UpdateTimeRecord"
 	DeleteTimeRecordName  = "DeleteTimeRecord"
+	RestoreTimeRecordName = "RestoreTimeRecord"
 	CorrectTimeRecordName = "CorrectTimeRecord"
 	ListTimeRecordsName   = "ListTimeRecords"
 )
@@ -323,10 +325,10 @@ func (h UpdateTimeRecord) Descriptor() usecase.Descriptor {
 	}, recordTarget)
 }
 
-// DeleteTimeRecord removes a record of the caller's while its week is open.
+// DeleteTimeRecord puts a record of the caller's in the trash while its week is open.
 type DeleteTimeRecord struct{ Keeper Keeper }
 
-// Execute removes it, held to the version read.
+// Execute trashes it, held to the version read.
 func (h DeleteTimeRecord) Execute(ctx context.Context, actor appshared.ActorContext, id shared.ID, expected int) error {
 	r, err := h.Keeper.own(ctx, actor, id)
 	if err != nil {
@@ -341,7 +343,7 @@ func (h DeleteTimeRecord) Execute(ctx context.Context, actor appshared.ActorCont
 		if err := h.Keeper.mayWrite(ctx, policy, actor.AccountID, r.Day); err != nil {
 			return err
 		}
-		if err := h.Keeper.Store.DeleteRecord(ctx, id, expected); err != nil {
+		if err := h.Keeper.Store.TrashRecord(ctx, id, expected, now); err != nil {
 			return err
 		}
 		if err := h.Keeper.recordRemoved(ctx, actor, id, r.AccountID); err != nil {
@@ -356,9 +358,10 @@ func (h DeleteTimeRecord) Descriptor() usecase.Descriptor {
 	return descriptor(usecase.Descriptor{
 		Name:              DeleteTimeRecordName,
 		JudgedAtWorkspace: "names a time record, which the gate does not locate: judged at the workspace.",
-		Summary:           "Removes one of the caller's records while its day lies outside the locked period and in an open or a sent-back week.",
-		SideEffects:       "Deletes the record and writes an audit entry.",
-		TokenScope:        itemsWrite, Destructive: true,
+		Summary: "Puts one of the caller's records in the trash while its day lies outside the locked period and in " +
+			"an open or a sent-back week; no sum, report or export counts it there.",
+		SideEffects: "Trashes the record and writes an audit entry.",
+		TokenScope:  itemsWrite, Destructive: true,
 		Input: []usecase.Field{
 			{Name: "record_id", Kind: usecase.KindID, Required: true, Description: "The record."},
 			{Name: "expected_version", Kind: usecase.KindAny, Required: true, CallerOnly: true, Description: "The version read."},
@@ -374,6 +377,88 @@ func (h DeleteTimeRecord) Descriptor() usecase.Descriptor {
 				return nil, invalid("/expected_version", "time.version_required")
 			}
 			return usecase.Output{}, h.Execute(ctx, actor, id, expected)
+		}),
+	}, recordTarget)
+}
+
+// RestoreTimeRecord brings a record of the caller's back from the trash, while its week is open as
+// when it was written.
+type RestoreTimeRecord struct{ Keeper Keeper }
+
+// Execute restores it.
+func (h RestoreTimeRecord) Execute(ctx context.Context, actor appshared.ActorContext, id shared.ID) (domain.Record, error) {
+	if err := person(actor); err != nil {
+		return domain.Record{}, err
+	}
+	if id.IsZero() {
+		return domain.Record{}, invalid("/record_id", "time.record_required")
+	}
+	var r domain.Record
+	if err := h.Keeper.UnitOfWork.WithinReadOnly(ctx, actor.PersistenceScope(), func(ctx context.Context) error {
+		var err error
+		r, err = h.Keeper.Store.TrashedRecord(ctx, id)
+		return err
+	}); err != nil {
+		if errors.Is(err, shared.ErrNotFound) {
+			return domain.Record{}, shared.ErrNotFound.WithDetail("time.record_not_found")
+		}
+		return domain.Record{}, err
+	}
+	if r.AccountID != actor.AccountID {
+		// Another person's record is never written by anybody else, and is not told of (T-04).
+		return domain.Record{}, shared.ErrNotFound.WithDetail("time.record_not_found")
+	}
+	now := h.Keeper.Clock.Now()
+	err := h.Keeper.UnitOfWork.Within(ctx, actor.PersistenceScope(), func(ctx context.Context) error {
+		policy, err := h.Keeper.inForce(ctx)
+		if err != nil {
+			return err
+		}
+		if err := h.Keeper.mayWrite(ctx, policy, actor.AccountID, r.Day); err != nil {
+			return err
+		}
+		if err := h.Keeper.Store.RestoreRecord(ctx, id, now); err != nil {
+			if errors.Is(err, shared.ErrNotFound) {
+				return shared.ErrNotFound.WithDetail("time.record_not_found")
+			}
+			return err
+		}
+		r.Version++
+		r.UpdatedAt = now
+		if err := h.Keeper.recordChanged(ctx, actor, r); err != nil {
+			return err
+		}
+		return h.Keeper.record(ctx, actor, RecordRestoredAction, recordTarget, id, now, recordChanges(domain.Record{}, r)...)
+	})
+	if err != nil {
+		return domain.Record{}, err
+	}
+	return r, nil
+}
+
+// Descriptor is the catalogue entry.
+func (h RestoreTimeRecord) Descriptor() usecase.Descriptor {
+	return descriptor(usecase.Descriptor{
+		Name:              RestoreTimeRecordName,
+		JudgedAtWorkspace: "names a time record, which the gate does not locate: judged at the workspace.",
+		Summary: "Brings one of the caller's records back from the trash while its day lies outside the locked " +
+			"period and in an open or a sent-back week.",
+		SideEffects: "Restores the record and writes an audit entry.",
+		TokenScope:  itemsWrite,
+		Input: []usecase.Field{
+			{Name: "record_id", Kind: usecase.KindID, Required: true, Description: "The record."},
+		},
+		Audit: usecase.AuditDeclaration{Action: RecordRestoredAction},
+		Handler: usecase.HandlerFunc(func(ctx context.Context, actor appshared.ActorContext, in usecase.Input) (usecase.Output, error) {
+			id, err := in.ID("record_id")
+			if err != nil {
+				return nil, err
+			}
+			r, err := h.Execute(ctx, actor, id)
+			if err != nil {
+				return nil, err
+			}
+			return RecordOutput(r), nil
 		}),
 	}, recordTarget)
 }

@@ -43,6 +43,7 @@ func TestEveryKindWithARestoreIsInTheOneTrash(t *testing.T) {
 	kinds := map[string]string{
 		"containers": "CONTAINER", "items": "ITEM", "pages": "PAGE", "whiteboards": "WHITEBOARD",
 		"goals": "GOAL", "dashboards": "DASHBOARD", "sprints": "SPRINT", "releases": "RELEASE",
+		"time-records": "TIME_RECORD",
 	}
 	// Restores that take nothing out of a trash.
 	notTrash := map[string]string{

@@ -2589,6 +2589,10 @@ func (pending) UpdateTimeRecord(w http.ResponseWriter, r *http.Request, _ openap
 func (pending) DeleteTimeRecord(w http.ResponseWriter, r *http.Request, _ openapi.TimeRecordId, _ openapi.DeleteTimeRecordParams) {
 	notAvailable(w, r)
 }
+
+func (pending) RestoreTimeRecord(w http.ResponseWriter, r *http.Request, _ openapi.TimeRecordId) {
+	notAvailable(w, r)
+}
 func (pending) CorrectTimeRecord(w http.ResponseWriter, r *http.Request, _ openapi.TimeRecordId) {
 	notAvailable(w, r)
 }

@@ -2547,7 +2547,7 @@ SELECT id, account_id, entry_id, work_type, day, started_at, minutes, note, bill
   corrects, created_at, updated_at, version
 FROM time_record
 WHERE tenant_id = current_tenant_id() AND account_id = $1::uuid
-  AND id > $2
+  AND deleted_at IS NULL AND id > $2
 ORDER BY id
 LIMIT $3
 `

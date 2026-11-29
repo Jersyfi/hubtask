@@ -60,6 +60,7 @@ const (
 	RecordLoggedAction    audit.Action = "time_record.logged"
 	RecordUpdatedAction   audit.Action = "time_record.updated"
 	RecordDeletedAction   audit.Action = "time_record.deleted"
+	RecordRestoredAction  audit.Action = "time_record.restored"
 	RecordCorrectedAction audit.Action = "time_record.corrected"
 	RecordsReadAction     audit.Action = "time_record.read"
 	RecordsExportedAction audit.Action = "time_record.exported"

@@ -149,8 +149,8 @@ func recordConflict(id shared.ID, expected int) error {
 		WithParams(map[string]string{"record_id": id.String(), "expected_version": strconv.Itoa(expected)})
 }
 
-// DeleteRecord removes a record held to the version read.
-func (TimeRepository) DeleteRecord(ctx context.Context, id shared.ID, expected int) error {
+// TrashRecord puts a record in the trash, held to the version read.
+func (TimeRepository) TrashRecord(ctx context.Context, id shared.ID, expected int, at time.Time) error {
 	queries, err := queriesFrom(ctx)
 	if err != nil {
 		return err
@@ -160,12 +160,53 @@ func (TimeRepository) DeleteRecord(ctx context.Context, id shared.ID, expected i
 		return err
 	}
 	//nolint:gosec // G115: a version is bounded by the row
-	affected, err := queries.DeleteTimeRecord(ctx, sqlc.DeleteTimeRecordParams{ID: key, ExpectedVersion: int32(expected)})
+	affected, err := queries.TrashTimeRecord(ctx, sqlc.TrashTimeRecordParams{At: timestampOf(at), ID: key, ExpectedVersion: int32(expected)})
 	if err != nil {
-		return timeError(err, "removing a time record")
+		return timeError(err, "trashing a time record")
 	}
 	if affected == 0 {
 		return recordConflict(id, expected)
+	}
+	return nil
+}
+
+// TrashedRecord answers a record in the trash.
+func (TimeRepository) TrashedRecord(ctx context.Context, id shared.ID) (domain.Record, error) {
+	queries, err := queriesFrom(ctx)
+	if err != nil {
+		return domain.Record{}, err
+	}
+	key, err := uuidOf(id)
+	if err != nil {
+		return domain.Record{}, err
+	}
+	row, err := queries.FindTrashedTimeRecord(ctx, key)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return domain.Record{}, shared.ErrNotFound.WithDetail("time.record_not_found")
+	}
+	if err != nil {
+		return domain.Record{}, timeError(err, "reading a trashed time record")
+	}
+	return timeRecordFrom(row.ID, row.AccountID, row.EntryID, row.Corrects, row.WorkType, row.Day, row.StartedAt,
+		row.Minutes, row.Note, row.Billable, row.Source, row.CreatedAt, row.UpdatedAt, row.Version)
+}
+
+// RestoreRecord brings a trashed record back.
+func (TimeRepository) RestoreRecord(ctx context.Context, id shared.ID, at time.Time) error {
+	queries, err := queriesFrom(ctx)
+	if err != nil {
+		return err
+	}
+	key, err := uuidOf(id)
+	if err != nil {
+		return err
+	}
+	affected, err := queries.RestoreTimeRecord(ctx, sqlc.RestoreTimeRecordParams{At: timestampOf(at), ID: key})
+	if err != nil {
+		return timeError(err, "restoring a time record")
+	}
+	if affected == 0 {
+		return shared.ErrNotFound.WithDetail("time.record_not_found")
 	}
 	return nil
 }

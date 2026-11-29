@@ -285,6 +285,20 @@ FROM (
   FROM release r
   WHERE r.tenant_id = current_tenant_id()
     AND r.deleted_at IS NOT NULL
+
+  UNION ALL
+
+  -- A time record is its person's alone (T-04): listed to them, judged at the workspace as its
+  -- own endpoints are, and named by its note rather than its entry, whose place the person may no
+  -- longer read.
+  SELECT
+    'TIME_RECORD'::text, t.id, t.id, t.deleted_at, NULL::text, NULL::uuid,
+    t.note, 'TIME_RECORD'::text,
+    NULL::uuid, NULL::uuid, NULL::uuid, t.version
+  FROM time_record t
+  WHERE t.tenant_id = current_tenant_id()
+    AND t.deleted_at IS NOT NULL
+    AND t.account_id = sqlc.narg('reader_id')::uuid
 ) entries
 WHERE (
   sqlc.narg('cursor_deleted_at')::timestamptz IS NULL
@@ -438,7 +452,16 @@ SELECT 'RELEASE'::text, r.id, r.id, r.hub_id, NULL::uuid, ''::text, '{}'::uuid[]
 FROM release r
 WHERE r.tenant_id = current_tenant_id()
   AND r.deleted_at IS NOT NULL
-  AND r.id = ANY(sqlc.arg('batch_ids')::uuid[]);
+  AND r.id = ANY(sqlc.arg('batch_ids')::uuid[])
+UNION ALL
+-- A time record is held by its entry's place and by its person.
+SELECT 'TIME_RECORD'::text, t.id, t.id, tc.parent_id, ti.collection_id, ''::text, ARRAY[t.account_id]::uuid[]
+FROM time_record t
+LEFT JOIN work_item ti ON ti.tenant_id = t.tenant_id AND ti.id = t.entry_id
+LEFT JOIN container tc ON tc.tenant_id = ti.tenant_id AND tc.id = ti.collection_id
+WHERE t.tenant_id = current_tenant_id()
+  AND t.deleted_at IS NOT NULL
+  AND t.id = ANY(sqlc.arg('batch_ids')::uuid[]);
 
 -- name: TrashKeptBelow :many
 -- What stays below each of these when a purge removes only the rows it was handed

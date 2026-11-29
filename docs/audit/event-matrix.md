@@ -1292,6 +1292,7 @@ prompts and responses. The `changes` of an entry are masked per field classifica
 | `time_record.exported` | ExportTimeRecords | `time_record` | INFO | Every time |
 | `time_record.logged` | LogTime | `time_record` | INFO | Every time |
 | `time_record.read` | ListTimeRecords | `time_record` | INFO | When refused |
+| `time_record.restored` | RestoreTimeRecord | `time_record` | INFO | Every time |
 | `time_record.updated` | UpdateTimeRecord | `time_record` | INFO | Every time |
 
 ## Time_report

@@ -11419,6 +11419,7 @@ const (
 	TrashEntryKindPAGE       TrashEntryKind = "PAGE"
 	TrashEntryKindRELEASE    TrashEntryKind = "RELEASE"
 	TrashEntryKindSPRINT     TrashEntryKind = "SPRINT"
+	TrashEntryKindTIMERECORD TrashEntryKind = "TIME_RECORD"
 	TrashEntryKindWHITEBOARD TrashEntryKind = "WHITEBOARD"
 )
 
@@ -11438,6 +11439,8 @@ func (e TrashEntryKind) Valid() bool {
 	case TrashEntryKindRELEASE:
 		return true
 	case TrashEntryKindSPRINT:
+		return true
+	case TrashEntryKindTIMERECORD:
 		return true
 	case TrashEntryKindWHITEBOARD:
 		return true
@@ -13081,6 +13084,7 @@ const (
 	ListTrashParamsKindPAGE       ListTrashParamsKind = "PAGE"
 	ListTrashParamsKindRELEASE    ListTrashParamsKind = "RELEASE"
 	ListTrashParamsKindSPRINT     ListTrashParamsKind = "SPRINT"
+	ListTrashParamsKindTIMERECORD ListTrashParamsKind = "TIME_RECORD"
 	ListTrashParamsKindWHITEBOARD ListTrashParamsKind = "WHITEBOARD"
 )
 
@@ -13100,6 +13104,8 @@ func (e ListTrashParamsKind) Valid() bool {
 	case ListTrashParamsKindRELEASE:
 		return true
 	case ListTrashParamsKindSPRINT:
+		return true
+	case ListTrashParamsKindTIMERECORD:
 		return true
 	case ListTrashParamsKindWHITEBOARD:
 		return true
@@ -28177,13 +28183,13 @@ type TotpEnrollmentStart struct {
 
 // TrashEntry One deletion, as the trash lists it. A projection rather than the object: it carries what the view shows and what restoring it needs, and reading the entry back in full is a second request to the object's own endpoint.
 type TrashEntry struct {
-	// CollectionId The collection an entry or a sprint belongs to. Null for a container, a page, a whiteboard, a goal, a dashboard and a release.
+	// CollectionId The collection an entry or a sprint belongs to. Null for a container, a page, a whiteboard, a goal, a dashboard, a release and a time record.
 	CollectionId *openapi_types.UUID `json:"collection_id"`
 
 	// DeletedAt When it went in, and the moment the retention period runs from.
 	DeletedAt time.Time `json:"deleted_at"`
 
-	// DeletedBy Who put it there. Null for a goal, a dashboard, a sprint and a release, and for anything deleted before the columns existed: those rows were never asked who, and answering from the audit trail would be taking a fact out of a source behind a permission most members do not hold - which is the whole reason this field is on the projection rather than left to a client to join.
+	// DeletedBy Who put it there. Null for a goal, a dashboard, a sprint, a release and a time record, and for anything deleted before the columns existed: those rows were never asked who, and answering from the audit trail would be taking a fact out of a source behind a permission most members do not hold - which is the whole reason this field is on the projection rather than left to a client to join.
 	DeletedBy *Actor `json:"deleted_by"`
 
 	// Held Whether a legal hold or a restriction of processing keeps this deletion: a hold names the workspace, its hub or collection, the entry or one above or below it in the same deletion, or a person whose own data is in it; a restriction is on a person whose own data is in it. While it stands the automatic removal does not take the deletion, so `purge_after` is not when it goes - it goes at the first run after it ends and the moment has passed. `held_by` says which; which hold, and why, is the legal holds' to say. Deleting it for good or emptying the trash is a person's own act, and a restriction does not stop it.
@@ -28192,26 +28198,26 @@ type TrashEntry struct {
 	// HeldBy What keeps the deletion while `held` is true - a legal hold before a restriction where both apply - and null while it is not held.
 	HeldBy *TrashEntryHeldBy `json:"held_by,omitempty"`
 
-	// HubId The hub it sits under, a page's and a whiteboard's included. Null for a hub, which is its own level, and for a goal or a dashboard of the workspace; a sprint's is its collection's hub. Required and nullable rather than optional, like the two below it: this list mixes kinds by design, so a field that appeared only for some rows would be one a client could not read unconditionally.
+	// HubId The hub it sits under, a page's and a whiteboard's included. Null for a hub, which is its own level, for a goal or a dashboard of the workspace, and for a time record, which is its person's and judged at the workspace; a sprint's is its collection's hub. Required and nullable rather than optional, like the two below it: this list mixes kinds by design, so a field that appeared only for some rows would be one a client could not read unconditionally.
 	HubId *openapi_types.UUID `json:"hub_id"`
 	Id    openapi_types.UUID  `json:"id"`
 
-	// Kind Which endpoint restores it: a container's, an entry's, a page's, a whiteboard's, a goal's, a dashboard's, a sprint's or a release's `:restore`. A client meeting a kind it does not know shows the entry without a restore.
+	// Kind Which endpoint restores it: a container's, an entry's, a page's, a whiteboard's, a goal's, a dashboard's, a sprint's, a release's or a time record's `:restore`. A client meeting a kind it does not know shows the entry without a restore.
 	Kind TrashEntryKind `json:"kind"`
 
-	// ParentId Where it would go back to - the hub of a collection, the entry above an entry, the page above a page, the goal above a goal. Null for a whiteboard, a dashboard and a release, which sit in their hub, and for a sprint, which sits in its collection.
+	// ParentId Where it would go back to - the hub of a collection, the entry above an entry, the page above a page, the goal above a goal. Null for a whiteboard, a dashboard and a release, which sit in their hub, for a sprint, which sits in its collection, and for a time record.
 	ParentId *openapi_types.UUID `json:"parent_id"`
 
 	// PurgeAfter The earliest moment the automatic removal takes it, unless a legal hold or a restriction of processing keeps it (`held`): the workspace's trash period from `deleted_at`, and never sooner than the longest a device may stay offline, so that every device has learnt of the deletion first. The removal runs on its own schedule, so it goes at the first run after this moment. Deleting it for good or emptying the trash takes it at once.
 	PurgeAfter time.Time `json:"purge_after"`
 
-	// Subtype HUB or COLLECTION for a container, TASK, WORK_PACKAGE or ACTIVITY for an entry, PAGE for a page, WHITEBOARD for a whiteboard, GOAL for a goal, DASHBOARD for a dashboard, SPRINT for a sprint and RELEASE for a release.
+	// Subtype HUB or COLLECTION for a container, TASK, WORK_PACKAGE or ACTIVITY for an entry, PAGE for a page, WHITEBOARD for a whiteboard, GOAL for a goal, DASHBOARD for a dashboard, SPRINT for a sprint, RELEASE for a release and TIME_RECORD for a time record.
 	Subtype string `json:"subtype"`
 
-	// Title The container's name, the entry's, the page's, the whiteboard's or the goal's title, the dashboard's, the sprint's or the release's name.
+	// Title The container's name, the entry's, the page's, the whiteboard's or the goal's title, the dashboard's, the sprint's or the release's name, a time record's note.
 	Title string `json:"title"`
 
-	// TrashBatchId The deletion every row of one act shares. It is what a restore is keyed on, and what tells a client that two entries went together. A page's or a whiteboard's is its own identifier: a page goes with the pages under it that were trashed at the same moment, and its restore brings back exactly those. A goal's, a dashboard's, a sprint's and a release's is its own identifier too: each goes alone.
+	// TrashBatchId The deletion every row of one act shares. It is what a restore is keyed on, and what tells a client that two entries went together. A page's or a whiteboard's is its own identifier: a page goes with the pages under it that were trashed at the same moment, and its restore brings back exactly those. A goal's, a dashboard's, a sprint's, a release's and a time record's is its own identifier too: each goes alone.
 	TrashBatchId openapi_types.UUID `json:"trash_batch_id"`
 
 	// Version The row's version, so a restore can be sent with the version it was read at.
@@ -28221,7 +28227,7 @@ type TrashEntry struct {
 // TrashEntryHeldBy What keeps the deletion while `held` is true - a legal hold before a restriction where both apply - and null while it is not held.
 type TrashEntryHeldBy string
 
-// TrashEntryKind Which endpoint restores it: a container's, an entry's, a page's, a whiteboard's, a goal's, a dashboard's, a sprint's or a release's `:restore`. A client meeting a kind it does not know shows the entry without a restore.
+// TrashEntryKind Which endpoint restores it: a container's, an entry's, a page's, a whiteboard's, a goal's, a dashboard's, a sprint's, a release's or a time record's `:restore`. A client meeting a kind it does not know shows the entry without a restore.
 type TrashEntryKind string
 
 // TrashPage defines model for TrashPage.
@@ -46543,9 +46549,9 @@ type ClientInterface interface {
 	// Corresponds with POST /time-records (the `LogTime` operationId).
 	LogTime(ctx context.Context, body LogTimeJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
-	// DeleteTimeRecord Remove a record of one's own
+	// DeleteTimeRecord Put a record of one's own in the trash
 	//
-	// While its day lies outside the locked period and in an open or a sent-back week. The version read goes as If-Match.
+	// While its day lies outside the locked period and in an open or a sent-back week; until the workspace's trash period ends, no sum, report or export counts it. The version read goes as If-Match.
 	//
 	// Corresponds with DELETE /time-records/{recordId} (the `DeleteTimeRecord` operationId).
 	DeleteTimeRecord(ctx context.Context, recordId TimeRecordId, params *DeleteTimeRecordParams, reqEditors ...RequestEditorFn) (*http.Response, error)
@@ -46585,6 +46591,13 @@ type ClientInterface interface {
 	//
 	// Corresponds with POST /time-records/{recordId}:correct (the `CorrectTimeRecord` operationId).
 	CorrectTimeRecord(ctx context.Context, recordId TimeRecordId, body CorrectTimeRecordJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// RestoreTimeRecord Bring a record of one's own back from the trash
+	//
+	// While its day lies outside the locked period and in an open or a sent-back week, as when it was written (`time.period_locked`, `time.week_not_open`). Another person's record is not found.
+	//
+	// Corresponds with POST /time-records/{recordId}:restore (the `RestoreTimeRecord` operationId).
+	RestoreTimeRecord(ctx context.Context, recordId TimeRecordId, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// ExportTimeRecordsWithBody Hand time records to accounting
 	//
@@ -46769,7 +46782,7 @@ type ClientInterface interface {
 	// ListTrash What is in the trash
 	//
 	// One entry per deletion, newest first - not one per deleted row. A hub with two hundred entries under it went into the trash as one act and comes back as one act, so what is listed is the root of each deletion: the thing somebody deleted. The batch beside it is what took the rest, and restoring the root brings all of it back.
-	// It is the one trash: hubs, collections, entries, pages, whiteboards, goals, dashboards, sprints and releases, each with the same `purge_after` and `held`, and restored through its own kind's `:restore`. A dashboard not shared with its place is listed to its owner alone. `kind` narrows it to one kind; a hub's trashed pages are the same list narrowed to that kind.
+	// It is the one trash: hubs, collections, entries, pages, whiteboards, goals, dashboards, sprints, releases and time records, each with the same `purge_after` and `held`, and restored through its own kind's `:restore`. A dashboard not shared with its place is listed to its owner alone, a time record to its person alone. `kind` narrows it to one kind; a hub's trashed pages are the same list narrowed to that kind.
 	// The list spans hubs, so it is narrowed to what the caller may see rather than refused: an entry deleted out of a hub the caller has no access to is not in the page. Pages can therefore be shorter than the requested size; walk on until has_more is false. A restricted page is listed only to the people its restriction admits.
 	//
 	// Corresponds with GET /trash (the `ListTrash` operationId).
@@ -71546,9 +71559,9 @@ func (c *Client) LogTime(ctx context.Context, body LogTimeJSONRequestBody, reqEd
 	return c.Client.Do(req)
 }
 
-// DeleteTimeRecord Remove a record of one's own
+// DeleteTimeRecord Put a record of one's own in the trash
 //
-// While its day lies outside the locked period and in an open or a sent-back week. The version read goes as If-Match.
+// While its day lies outside the locked period and in an open or a sent-back week; until the workspace's trash period ends, no sum, report or export counts it. The version read goes as If-Match.
 //
 // Corresponds with DELETE /time-records/{recordId} (the `DeleteTimeRecord` operationId).
 func (c *Client) DeleteTimeRecord(ctx context.Context, recordId TimeRecordId, params *DeleteTimeRecordParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -71629,6 +71642,23 @@ func (c *Client) CorrectTimeRecordWithBody(ctx context.Context, recordId TimeRec
 // Corresponds with POST /time-records/{recordId}:correct (the `CorrectTimeRecord` operationId).
 func (c *Client) CorrectTimeRecord(ctx context.Context, recordId TimeRecordId, body CorrectTimeRecordJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewCorrectTimeRecordRequest(c.Server, recordId, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// RestoreTimeRecord Bring a record of one's own back from the trash
+//
+// While its day lies outside the locked period and in an open or a sent-back week, as when it was written (`time.period_locked`, `time.week_not_open`). Another person's record is not found.
+//
+// Corresponds with POST /time-records/{recordId}:restore (the `RestoreTimeRecord` operationId).
+func (c *Client) RestoreTimeRecord(ctx context.Context, recordId TimeRecordId, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewRestoreTimeRecordRequest(c.Server, recordId)
 	if err != nil {
 		return nil, err
 	}
@@ -72042,7 +72072,7 @@ func (c *Client) WithdrawTimesheet(ctx context.Context, week WeekOfTimesheet, re
 // ListTrash What is in the trash
 //
 // One entry per deletion, newest first - not one per deleted row. A hub with two hundred entries under it went into the trash as one act and comes back as one act, so what is listed is the root of each deletion: the thing somebody deleted. The batch beside it is what took the rest, and restoring the root brings all of it back.
-// It is the one trash: hubs, collections, entries, pages, whiteboards, goals, dashboards, sprints and releases, each with the same `purge_after` and `held`, and restored through its own kind's `:restore`. A dashboard not shared with its place is listed to its owner alone. `kind` narrows it to one kind; a hub's trashed pages are the same list narrowed to that kind.
+// It is the one trash: hubs, collections, entries, pages, whiteboards, goals, dashboards, sprints, releases and time records, each with the same `purge_after` and `held`, and restored through its own kind's `:restore`. A dashboard not shared with its place is listed to its owner alone, a time record to its person alone. `kind` narrows it to one kind; a hub's trashed pages are the same list narrowed to that kind.
 // The list spans hubs, so it is narrowed to what the caller may see rather than refused: an entry deleted out of a hub the caller has no access to is not in the page. Pages can therefore be shorter than the requested size; walk on until has_more is false. A restricted page is listed only to the people its restriction admits.
 //
 // Corresponds with GET /trash (the `ListTrash` operationId).
@@ -114126,6 +114156,40 @@ func NewCorrectTimeRecordRequestWithBody(server string, recordId TimeRecordId, c
 	return req, nil
 }
 
+// NewRestoreTimeRecordRequest constructs an http.Request for the RestoreTimeRecord method
+func NewRestoreTimeRecordRequest(server string, recordId TimeRecordId) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "recordId", recordId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/time-records/%s:restore", pathParam0)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
 // NewExportTimeRecordsRequest calls the generic ExportTimeRecords builder with application/json body
 func NewExportTimeRecordsRequest(server string, body ExportTimeRecordsJSONRequestBody) (*http.Request, error) {
 	var bodyReader io.Reader
@@ -129578,9 +129642,9 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with POST /time-records (the `LogTime` operationId).
 	LogTimeWithResponse(ctx context.Context, body LogTimeJSONRequestBody, reqEditors ...RequestEditorFn) (*LogTimeResult, error)
 
-	// DeleteTimeRecordWithResponse Remove a record of one's own
+	// DeleteTimeRecordWithResponse Put a record of one's own in the trash
 	//
-	// While its day lies outside the locked period and in an open or a sent-back week. The version read goes as If-Match.
+	// While its day lies outside the locked period and in an open or a sent-back week; until the workspace's trash period ends, no sum, report or export counts it. The version read goes as If-Match.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -129622,6 +129686,15 @@ type ClientWithResponsesInterface interface {
 	//
 	// Corresponds with POST /time-records/{recordId}:correct (the `CorrectTimeRecord` operationId).
 	CorrectTimeRecordWithResponse(ctx context.Context, recordId TimeRecordId, body CorrectTimeRecordJSONRequestBody, reqEditors ...RequestEditorFn) (*CorrectTimeRecordResult, error)
+
+	// RestoreTimeRecordWithResponse Bring a record of one's own back from the trash
+	//
+	// While its day lies outside the locked period and in an open or a sent-back week, as when it was written (`time.period_locked`, `time.week_not_open`). Another person's record is not found.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /time-records/{recordId}:restore (the `RestoreTimeRecord` operationId).
+	RestoreTimeRecordWithResponse(ctx context.Context, recordId TimeRecordId, reqEditors ...RequestEditorFn) (*RestoreTimeRecordResult, error)
 
 	// ExportTimeRecordsWithBodyWithResponse Hand time records to accounting
 	//
@@ -129822,7 +129895,7 @@ type ClientWithResponsesInterface interface {
 	// ListTrashWithResponse What is in the trash
 	//
 	// One entry per deletion, newest first - not one per deleted row. A hub with two hundred entries under it went into the trash as one act and comes back as one act, so what is listed is the root of each deletion: the thing somebody deleted. The batch beside it is what took the rest, and restoring the root brings all of it back.
-	// It is the one trash: hubs, collections, entries, pages, whiteboards, goals, dashboards, sprints and releases, each with the same `purge_after` and `held`, and restored through its own kind's `:restore`. A dashboard not shared with its place is listed to its owner alone. `kind` narrows it to one kind; a hub's trashed pages are the same list narrowed to that kind.
+	// It is the one trash: hubs, collections, entries, pages, whiteboards, goals, dashboards, sprints, releases and time records, each with the same `purge_after` and `held`, and restored through its own kind's `:restore`. A dashboard not shared with its place is listed to its owner alone, a time record to its person alone. `kind` narrows it to one kind; a hub's trashed pages are the same list narrowed to that kind.
 	// The list spans hubs, so it is narrowed to what the caller may see rather than refused: an entry deleted out of a hub the caller has no access to is not in the page. Pages can therefore be shorter than the requested size; walk on until has_more is false. A restricted page is listed only to the people its restriction admits.
 	//
 	// Returns a wrapper object for the known response body format(s).
@@ -172844,6 +172917,54 @@ func (r CorrectTimeRecordResult) ContentType() string {
 	return ""
 }
 
+type RestoreTimeRecordResult struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *TimeRecord
+	// ApplicationproblemJSON4XX the response for an HTTP 4XX `application/problem+json` response
+	ApplicationproblemJSON4XX *Problem
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r RestoreTimeRecordResult) GetJSON200() *TimeRecord {
+	return r.JSON200
+}
+
+// GetApplicationproblemJSON4XX returns the response for an HTTP 4XX `application/problem+json` response
+func (r RestoreTimeRecordResult) GetApplicationproblemJSON4XX() *Problem {
+	return r.ApplicationproblemJSON4XX
+}
+
+// GetBody returns the raw response body bytes
+func (r RestoreTimeRecordResult) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r RestoreTimeRecordResult) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r RestoreTimeRecordResult) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r RestoreTimeRecordResult) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
 // ExportTimeRecordsResult200Headers the declared response headers of an HTTP 200 response for ExportTimeRecords
 type ExportTimeRecordsResult200Headers struct {
 	ExportTruncated *bool
@@ -195912,9 +196033,9 @@ func (c *ClientWithResponses) LogTimeWithResponse(ctx context.Context, body LogT
 	return ParseLogTimeResult(rsp)
 }
 
-// DeleteTimeRecordWithResponse Remove a record of one's own
+// DeleteTimeRecordWithResponse Put a record of one's own in the trash
 //
-// While its day lies outside the locked period and in an open or a sent-back week. The version read goes as If-Match.
+// While its day lies outside the locked period and in an open or a sent-back week; until the workspace's trash period ends, no sum, report or export counts it. The version read goes as If-Match.
 //
 // Returns a wrapper object for the known response body format(s).
 //
@@ -195985,6 +196106,21 @@ func (c *ClientWithResponses) CorrectTimeRecordWithResponse(ctx context.Context,
 		return nil, err
 	}
 	return ParseCorrectTimeRecordResult(rsp)
+}
+
+// RestoreTimeRecordWithResponse Bring a record of one's own back from the trash
+//
+// While its day lies outside the locked period and in an open or a sent-back week, as when it was written (`time.period_locked`, `time.week_not_open`). Another person's record is not found.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /time-records/{recordId}:restore (the `RestoreTimeRecord` operationId).
+func (c *ClientWithResponses) RestoreTimeRecordWithResponse(ctx context.Context, recordId TimeRecordId, reqEditors ...RequestEditorFn) (*RestoreTimeRecordResult, error) {
+	rsp, err := c.RestoreTimeRecord(ctx, recordId, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseRestoreTimeRecordResult(rsp)
 }
 
 // ExportTimeRecordsWithBodyWithResponse Hand time records to accounting
@@ -196318,7 +196454,7 @@ func (c *ClientWithResponses) WithdrawTimesheetWithResponse(ctx context.Context,
 // ListTrashWithResponse What is in the trash
 //
 // One entry per deletion, newest first - not one per deleted row. A hub with two hundred entries under it went into the trash as one act and comes back as one act, so what is listed is the root of each deletion: the thing somebody deleted. The batch beside it is what took the rest, and restoring the root brings all of it back.
-// It is the one trash: hubs, collections, entries, pages, whiteboards, goals, dashboards, sprints and releases, each with the same `purge_after` and `held`, and restored through its own kind's `:restore`. A dashboard not shared with its place is listed to its owner alone. `kind` narrows it to one kind; a hub's trashed pages are the same list narrowed to that kind.
+// It is the one trash: hubs, collections, entries, pages, whiteboards, goals, dashboards, sprints, releases and time records, each with the same `purge_after` and `held`, and restored through its own kind's `:restore`. A dashboard not shared with its place is listed to its owner alone, a time record to its person alone. `kind` narrows it to one kind; a hub's trashed pages are the same list narrowed to that kind.
 // The list spans hubs, so it is narrowed to what the caller may see rather than refused: an entry deleted out of a hub the caller has no access to is not in the page. Pages can therefore be shorter than the requested size; walk on until has_more is false. A restricted page is listed only to the people its restriction admits.
 //
 // Returns a wrapper object for the known response body format(s).
@@ -227349,6 +227485,39 @@ func ParseCorrectTimeRecordResult(rsp *http.Response) (*CorrectTimeRecordResult,
 			return nil, err
 		}
 		response.JSON201 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode/100 == 4:
+		var dest Problem
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON4XX = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseRestoreTimeRecordResult parses an HTTP response from a RestoreTimeRecordWithResponse call
+func ParseRestoreTimeRecordResult(rsp *http.Response) (*RestoreTimeRecordResult, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &RestoreTimeRecordResult{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest TimeRecord
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode/100 == 4:
 		var dest Problem

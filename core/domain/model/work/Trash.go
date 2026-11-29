@@ -26,12 +26,13 @@ const (
 	TrashDashboardKind  TrashKind = "DASHBOARD"
 	TrashSprintKind     TrashKind = "SPRINT"
 	TrashReleaseKind    TrashKind = "RELEASE"
+	TrashTimeRecordKind TrashKind = "TIME_RECORD"
 )
 
 // TrashKinds is every kind the trash lists, in the contract's order.
 var TrashKinds = []TrashKind{
 	TrashContainerKind, TrashItemKind, TrashPageKind, TrashWhiteboardKind, TrashGoalKind,
-	TrashDashboardKind, TrashSprintKind, TrashReleaseKind,
+	TrashDashboardKind, TrashSprintKind, TrashReleaseKind, TrashTimeRecordKind,
 }
 
 // ParseTrashKind answers the kind a filter names; empty is no filter. Anything else is refused,

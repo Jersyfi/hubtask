@@ -217,6 +217,11 @@ func (h ListTrash) heldBatches(
 			case domain.TrashSprintKind, domain.TrashReleaseKind:
 				// By its hub, and a sprint by its collection too.
 				target = lifecycle.Target{ContainerIDs: presentIDs(member.HubID, member.CollectionID)}
+			case domain.TrashTimeRecordKind:
+				// By its entry's hub and collection, and by its person.
+				target = lifecycle.Target{
+					ContainerIDs: presentIDs(member.HubID, member.CollectionID), Contributors: member.Contributors,
+				}
 			case domain.TrashItemKind:
 				target = lifecycle.Target{
 					ItemID:          member.ID,
@@ -355,8 +360,10 @@ func trashEntryPath(entry domain.TrashEntry) []identity.Scope {
 
 	switch {
 	case entry.Kind == domain.TrashPageKind || entry.Kind == domain.TrashWhiteboardKind ||
-		entry.Kind == domain.TrashGoalKind || entry.Kind == domain.TrashDashboardKind:
-		// Read on its hub, or at the workspace without one, as its own endpoints ask.
+		entry.Kind == domain.TrashGoalKind || entry.Kind == domain.TrashDashboardKind ||
+		entry.Kind == domain.TrashTimeRecordKind:
+		// Read on its hub, or at the workspace without one, as its own endpoints ask; a time
+		// record is listed to its person alone and names no place.
 	case entry.Kind == domain.TrashContainerKind && entry.HubID.IsZero():
 		// A hub. It is the level itself rather than something inside one.
 		path = append(path, identity.HubScope(entry.ID))
@@ -394,7 +401,7 @@ func (h ListTrash) Descriptor() usecase.Descriptor {
 			{
 				Name: "kind", Kind: usecase.KindString,
 				Description: "Only deletions of this kind: CONTAINER, ITEM, PAGE, WHITEBOARD, GOAL, " +
-					"DASHBOARD, SPRINT or RELEASE. Omitted lists every kind.",
+					"DASHBOARD, SPRINT, RELEASE or TIME_RECORD. Omitted lists every kind.",
 			},
 		},
 		Audit: usecase.AuditDeclaration{

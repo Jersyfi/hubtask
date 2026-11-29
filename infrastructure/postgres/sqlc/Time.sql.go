@@ -24,25 +24,6 @@ func (q *Queries) CountTimesheetsReach(ctx context.Context) (int32, error) {
 	return timesheets, err
 }
 
-const deleteTimeRecord = `-- name: DeleteTimeRecord :execrows
-DELETE FROM time_record
-WHERE tenant_id = current_tenant_id() AND id = $1::uuid
-  AND version = $2::int
-`
-
-type DeleteTimeRecordParams struct {
-	ID              pgtype.UUID
-	ExpectedVersion int32
-}
-
-func (q *Queries) DeleteTimeRecord(ctx context.Context, arg DeleteTimeRecordParams) (int64, error) {
-	result, err := q.db.Exec(ctx, deleteTimeRecord, arg.ID, arg.ExpectedVersion)
-	if err != nil {
-		return 0, err
-	}
-	return result.RowsAffected(), nil
-}
-
 const deleteTimeTimer = `-- name: DeleteTimeTimer :execrows
 DELETE FROM time_timer WHERE tenant_id = current_tenant_id() AND account_id = $1::uuid
 `
@@ -88,7 +69,7 @@ const findTimeRecord = `-- name: FindTimeRecord :one
 SELECT id, account_id, entry_id, work_type, day, started_at, minutes, note, billable, source,
   corrects, created_at, updated_at, version
 FROM time_record
-WHERE tenant_id = current_tenant_id() AND id = $1::uuid
+WHERE tenant_id = current_tenant_id() AND id = $1::uuid AND deleted_at IS NULL
 `
 
 type FindTimeRecordRow struct {
@@ -201,6 +182,53 @@ func (q *Queries) FindTimesheet(ctx context.Context, arg FindTimesheetParams) (F
 		&i.DecidedAt,
 		&i.DecidedBy,
 		&i.Reason,
+		&i.Version,
+	)
+	return i, err
+}
+
+const findTrashedTimeRecord = `-- name: FindTrashedTimeRecord :one
+SELECT id, account_id, entry_id, work_type, day, started_at, minutes, note, billable, source,
+  corrects, created_at, updated_at, version
+FROM time_record
+WHERE tenant_id = current_tenant_id() AND id = $1::uuid AND deleted_at IS NOT NULL
+`
+
+type FindTrashedTimeRecordRow struct {
+	ID        pgtype.UUID
+	AccountID pgtype.UUID
+	EntryID   pgtype.UUID
+	WorkType  string
+	Day       pgtype.Date
+	StartedAt pgtype.Timestamptz
+	Minutes   int32
+	Note      string
+	Billable  bool
+	Source    string
+	Corrects  pgtype.UUID
+	CreatedAt pgtype.Timestamptz
+	UpdatedAt pgtype.Timestamptz
+	Version   int32
+}
+
+// A record in the trash, read for its restore.
+func (q *Queries) FindTrashedTimeRecord(ctx context.Context, id pgtype.UUID) (FindTrashedTimeRecordRow, error) {
+	row := q.db.QueryRow(ctx, findTrashedTimeRecord, id)
+	var i FindTrashedTimeRecordRow
+	err := row.Scan(
+		&i.ID,
+		&i.AccountID,
+		&i.EntryID,
+		&i.WorkType,
+		&i.Day,
+		&i.StartedAt,
+		&i.Minutes,
+		&i.Note,
+		&i.Billable,
+		&i.Source,
+		&i.Corrects,
+		&i.CreatedAt,
+		&i.UpdatedAt,
 		&i.Version,
 	)
 	return i, err
@@ -347,7 +375,7 @@ SELECT r.id, r.account_id, r.entry_id, r.work_type, r.day, r.started_at, r.minut
 FROM time_record r
 LEFT JOIN work_item wi ON wi.tenant_id = r.tenant_id AND wi.id = r.entry_id
 LEFT JOIN container c ON c.tenant_id = wi.tenant_id AND c.id = wi.collection_id
-WHERE r.tenant_id = current_tenant_id()
+WHERE r.tenant_id = current_tenant_id() AND r.deleted_at IS NULL
   AND r.day BETWEEN $1::date AND $2::date
   AND ($3::uuid IS NULL OR r.account_id = $3::uuid)
   AND ($4::uuid IS NULL OR r.entry_id = $4::uuid)
@@ -574,11 +602,29 @@ func (q *Queries) LockTimesheetWeek(ctx context.Context, arg LockTimesheetWeekPa
 	return err
 }
 
+const restoreTimeRecord = `-- name: RestoreTimeRecord :execrows
+UPDATE time_record SET deleted_at = NULL, updated_at = $1, version = version + 1
+WHERE tenant_id = current_tenant_id() AND id = $2::uuid AND deleted_at IS NOT NULL
+`
+
+type RestoreTimeRecordParams struct {
+	At pgtype.Timestamptz
+	ID pgtype.UUID
+}
+
+func (q *Queries) RestoreTimeRecord(ctx context.Context, arg RestoreTimeRecordParams) (int64, error) {
+	result, err := q.db.Exec(ctx, restoreTimeRecord, arg.At, arg.ID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
 const sumTimeCorrections = `-- name: SumTimeCorrections :one
 SELECT coalesce(sum(minutes), 0)::bigint AS minutes
 FROM time_record
 WHERE tenant_id = current_tenant_id() AND account_id = $1::uuid
-  AND corrects = $2::uuid
+  AND deleted_at IS NULL AND corrects = $2::uuid
 `
 
 type SumTimeCorrectionsParams struct {
@@ -600,7 +646,7 @@ SELECT r.account_id, r.entry_id, wi.collection_id, c.parent_id AS hub_id, r.work
 FROM time_record r
 LEFT JOIN work_item wi ON wi.tenant_id = r.tenant_id AND wi.id = r.entry_id
 LEFT JOIN container c ON c.tenant_id = wi.tenant_id AND c.id = wi.collection_id
-WHERE r.tenant_id = current_tenant_id()
+WHERE r.tenant_id = current_tenant_id() AND r.deleted_at IS NULL
   AND r.day BETWEEN $1::date AND $2::date
   AND ($3::uuid IS NULL OR r.account_id = $3::uuid)
   AND ($4::uuid IS NULL OR wi.collection_id = $4::uuid)
@@ -677,7 +723,7 @@ const sumTimeOfWeek = `-- name: SumTimeOfWeek :one
 SELECT coalesce(sum(minutes), 0)::bigint AS minutes
 FROM time_record
 WHERE tenant_id = current_tenant_id() AND account_id = $1::uuid
-  AND day BETWEEN $2::date AND $3::date
+  AND deleted_at IS NULL AND day BETWEEN $2::date AND $3::date
 `
 
 type SumTimeOfWeekParams struct {
@@ -696,7 +742,8 @@ func (q *Queries) SumTimeOfWeek(ctx context.Context, arg SumTimeOfWeekParams) (i
 const sumTimeOnEntries = `-- name: SumTimeOnEntries :many
 SELECT entry_id, sum(minutes)::bigint AS minutes
 FROM time_record
-WHERE tenant_id = current_tenant_id() AND entry_id = ANY($1::uuid[])
+WHERE tenant_id = current_tenant_id() AND deleted_at IS NULL
+  AND entry_id = ANY($1::uuid[])
 GROUP BY entry_id
 `
 
@@ -724,6 +771,27 @@ func (q *Queries) SumTimeOnEntries(ctx context.Context, entryIds []pgtype.UUID) 
 		return nil, err
 	}
 	return items, nil
+}
+
+const trashTimeRecord = `-- name: TrashTimeRecord :execrows
+UPDATE time_record SET deleted_at = $1, updated_at = $1, version = version + 1
+WHERE tenant_id = current_tenant_id() AND id = $2::uuid AND deleted_at IS NULL
+  AND version = $3::int
+`
+
+type TrashTimeRecordParams struct {
+	At              pgtype.Timestamptz
+	ID              pgtype.UUID
+	ExpectedVersion int32
+}
+
+// Puts a record in the trash: no sum, report or export counts it while it is there.
+func (q *Queries) TrashTimeRecord(ctx context.Context, arg TrashTimeRecordParams) (int64, error) {
+	result, err := q.db.Exec(ctx, trashTimeRecord, arg.At, arg.ID, arg.ExpectedVersion)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
 }
 
 const updateTimePolicy = `-- name: UpdateTimePolicy :execrows
@@ -761,7 +829,7 @@ UPDATE time_record SET
   started_at = $4, minutes = $5,
   note = normalize($6::text, NFC), billable = $7,
   updated_at = $8, version = version + 1
-WHERE tenant_id = current_tenant_id() AND id = $9::uuid
+WHERE tenant_id = current_tenant_id() AND id = $9::uuid AND deleted_at IS NULL
   AND version = $10::int
 `
 

@@ -3320,7 +3320,12 @@ var generatedCommands = []door{
 			{Name: "to", Kind: "string", Help: "", Required: true},
 		},
 		HasBody: true, BodyRequired: true, IfMatch: false, StepUp: false, List: false, Columns: []string{"minutes", "withheld_groups", "withheld_minutes", "withheld_minutes_hidden"}},
-	{Group: "time", Verb: "rm", OperationID: "deleteTimeRecord", Method: "DELETE", Path: "/time-records/{recordId}", Summary: "Remove a record of one's own",
+	{Group: "time", Verb: "restore", OperationID: "restoreTimeRecord", Method: "POST", Path: "/time-records/{recordId}:restore", Summary: "Bring a record of one's own back from the trash",
+		PathParams: []doorParam{
+			{Name: "recordId", Kind: "uuid", Help: "A time record", Required: true},
+		},
+		HasBody: false, BodyRequired: false, IfMatch: false, StepUp: false, List: false, Columns: []string{"id", "version"}},
+	{Group: "time", Verb: "rm", OperationID: "deleteTimeRecord", Method: "DELETE", Path: "/time-records/{recordId}", Summary: "Put a record of one's own in the trash",
 		PathParams: []doorParam{
 			{Name: "recordId", Kind: "uuid", Help: "A time record", Required: true},
 		},

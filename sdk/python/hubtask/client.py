@@ -534,8 +534,12 @@ class Client:
         return self._call("PATCH", "/time-records/{recordId}", {"recordId": record_id}, None, {"If-Match": if_match}, body, "json", "application/json", "json")
 
     def delete_time_record(self, record_id: str, *, if_match: str | None = None) -> None:
-        """Remove a record of one's own"""
+        """Put a record of one's own in the trash"""
         return self._call("DELETE", "/time-records/{recordId}", {"recordId": record_id}, None, {"If-Match": if_match}, None, "none", None, "void")
+
+    def restore_time_record(self, record_id: str) -> "TimeRecord":
+        """Bring a record of one's own back from the trash"""
+        return self._call("POST", "/time-records/{recordId}:restore", {"recordId": record_id}, None, {}, None, "none", None, "json")
 
     def correct_time_record(self, record_id: str, body: dict[str, Any]) -> "TimeRecord":
         """Correct an approved record"""

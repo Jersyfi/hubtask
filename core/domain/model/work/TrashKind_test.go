@@ -25,6 +25,7 @@ func TestATrashFilterNamesAKindTheTrashLists(t *testing.T) {
 		{raw: "DASHBOARD", want: TrashDashboardKind, ok: true},
 		{raw: "SPRINT", want: TrashSprintKind, ok: true},
 		{raw: "RELEASE", want: TrashReleaseKind, ok: true},
+		{raw: "TIME_RECORD", want: TrashTimeRecordKind, ok: true},
 		{raw: "page"},
 		{raw: "LABEL"},
 	} {

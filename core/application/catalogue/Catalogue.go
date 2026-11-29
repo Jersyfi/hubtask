@@ -290,6 +290,7 @@ func Descriptors() []usecase.Descriptor {
 		timeservice.LogTime{}.Descriptor(),
 		timeservice.UpdateTimeRecord{}.Descriptor(),
 		timeservice.DeleteTimeRecord{}.Descriptor(),
+		timeservice.RestoreTimeRecord{}.Descriptor(),
 		timeservice.CorrectTimeRecord{}.Descriptor(),
 		timeservice.ListTimeRecords{}.Descriptor(),
 		timeservice.StartTimer{}.Descriptor(),

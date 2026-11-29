@@ -690,6 +690,7 @@ var restDoors = map[string]restDoor{
 	"restorePageVersion":                {UseCase: "RestorePageVersion", Status: 200, Query: []string(nil), IfMatch: true, IfMatchAs: "", StepUp: false, BodyRequired: false, ETag: "version", BodyAs: "", Location: "", NullClears: false, Integers: []string(nil)},
 	"restoreRelease":                    {UseCase: "RestoreRelease", Status: 200, Query: []string(nil), IfMatch: false, IfMatchAs: "", StepUp: false, BodyRequired: false, ETag: "version", BodyAs: "", Location: "", NullClears: false, Integers: []string(nil)},
 	"restoreSprint":                     {UseCase: "RestoreSprint", Status: 200, Query: []string(nil), IfMatch: false, IfMatchAs: "", StepUp: false, BodyRequired: false, ETag: "version", BodyAs: "", Location: "", NullClears: false, Integers: []string(nil)},
+	"restoreTimeRecord":                 {UseCase: "RestoreTimeRecord", Status: 200, Query: []string(nil), IfMatch: false, IfMatchAs: "", StepUp: false, BodyRequired: false, ETag: "version", BodyAs: "", Location: "", NullClears: false, Integers: []string(nil)},
 	"restoreWhiteboard":                 {UseCase: "RestoreWhiteboard", Status: 200, Query: []string(nil), IfMatch: false, IfMatchAs: "", StepUp: false, BodyRequired: false, ETag: "version", BodyAs: "", Location: "", NullClears: false, Integers: []string(nil)},
 	"restoreWorkItem":                   {UseCase: "RestoreWorkItem", Status: 200, Query: []string(nil), IfMatch: true, IfMatchAs: "", StepUp: false, BodyRequired: false, ETag: "version", BodyAs: "", Location: "", NullClears: false, Integers: []string(nil)},
 	"restrictPage":                      {UseCase: "RestrictPage", Status: 200, Query: []string(nil), IfMatch: false, IfMatchAs: "", StepUp: false, BodyRequired: true, ETag: "version", BodyAs: "", Location: "", NullClears: false, Integers: []string(nil)},
@@ -5304,6 +5305,12 @@ func (c *RestController) RestoreRelease(w http.ResponseWriter, r *http.Request, 
 func (c *RestController) RestoreSprint(w http.ResponseWriter, r *http.Request, sprintId openapi.SprintId) {
 	var answer openapi.Sprint
 	c.door(w, r, restDoors["restoreSprint"], usecase.Input{"sprint_id": sprintId.String()}, nil, nil, &answer)
+}
+
+// RestoreTimeRecord answers POST /time-records/{recordId}:restore by the generated mapping.
+func (c *RestController) RestoreTimeRecord(w http.ResponseWriter, r *http.Request, recordId openapi.TimeRecordId) {
+	var answer openapi.TimeRecord
+	c.door(w, r, restDoors["restoreTimeRecord"], usecase.Input{"record_id": recordId.String()}, nil, nil, &answer)
 }
 
 // RestoreWhiteboard answers POST /whiteboards/{whiteboardId}:restore by the generated mapping.

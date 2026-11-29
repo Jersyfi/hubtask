@@ -165,6 +165,20 @@ FROM (
   FROM release r
   WHERE r.tenant_id = current_tenant_id()
     AND r.deleted_at IS NOT NULL
+
+  UNION ALL
+
+  -- A time record is its person's alone (T-04): listed to them, judged at the workspace as its
+  -- own endpoints are, and named by its note rather than its entry, whose place the person may no
+  -- longer read.
+  SELECT
+    'TIME_RECORD'::text, t.id, t.id, t.deleted_at, NULL::text, NULL::uuid,
+    t.note, 'TIME_RECORD'::text,
+    NULL::uuid, NULL::uuid, NULL::uuid, t.version
+  FROM time_record t
+  WHERE t.tenant_id = current_tenant_id()
+    AND t.deleted_at IS NOT NULL
+    AND t.account_id = $1::uuid
 ) entries
 WHERE (
   $2::timestamptz IS NULL
@@ -600,6 +614,14 @@ FROM release r
 WHERE r.tenant_id = current_tenant_id()
   AND r.deleted_at IS NOT NULL
   AND r.id = ANY($1::uuid[])
+UNION ALL
+SELECT 'TIME_RECORD'::text, t.id, t.id, tc.parent_id, ti.collection_id, ''::text, ARRAY[t.account_id]::uuid[]
+FROM time_record t
+LEFT JOIN work_item ti ON ti.tenant_id = t.tenant_id AND ti.id = t.entry_id
+LEFT JOIN container tc ON tc.tenant_id = ti.tenant_id AND tc.id = ti.collection_id
+WHERE t.tenant_id = current_tenant_id()
+  AND t.deleted_at IS NOT NULL
+  AND t.id = ANY($1::uuid[])
 `
 
 type TrashBatchMembersRow struct {
@@ -623,6 +645,7 @@ type TrashBatchMembersRow struct {
 // A page's deletion is keyed on the page: its members are it and every trashed page below it,
 // since the pass removes a page only once nothing is left under it (DocumentRetention.sql). The
 // contributors are the pass's own: the creator and the authors of its versions and comments.
+// A time record is held by its entry's place and by its person.
 func (q *Queries) TrashBatchMembers(ctx context.Context, batchIds []pgtype.UUID) ([]TrashBatchMembersRow, error) {
 	rows, err := q.db.Query(ctx, trashBatchMembers, batchIds)
 	if err != nil {
