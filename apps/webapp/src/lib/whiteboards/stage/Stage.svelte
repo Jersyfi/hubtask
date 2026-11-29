@@ -9,7 +9,7 @@
   // arrows move the chosen one, N puts a sticky note in the middle, Enter edits its words, V votes,
   // Ctrl or ⌘ with C, X, V and D copy, cut, paste and duplicate, Delete takes it off; the choice is
   // announced.
-  import { tick as settled, untrack } from 'svelte';
+  import { onDestroy, tick as settled, untrack } from 'svelte';
   import { tokens } from '@hubtask/design-system';
   import { VisuallyHidden, type HandleId } from '@hubtask/design-system/components';
   import {
@@ -114,6 +114,8 @@
     holdTimer = undefined;
     longTimer = undefined;
   }
+  // A board left while a finger is held: its timers would run on a stage that is gone.
+  onDestroy(stopTimers);
   function startTimers(event: PointerEvent) {
     stopTimers();
     holdTimer = setTimeout(() => { router = held(router); store.gesture = router.gesture; }, HOLD_MS);
