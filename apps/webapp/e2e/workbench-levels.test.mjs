@@ -3,7 +3,8 @@
 
 // No use case check: a part that shares a composite's reason is refused as one with its own
 // reason is (design-system.md §4, "A control that cannot be used now"). A locked or not-allowed
-// option's switch (`OptionRow`) does not flip on a click or on Space. Walked in the built
+// option's switch (`OptionRow`) does not flip on a click or on Space, and a full ladder's insert
+// and add buttons (`LadderEditor`) add no rung on a click, Enter or Space. Walked in the built
 // workbench under the product's `style-src 'self'`. Chromium only.
 
 import { test } from 'node:test';
@@ -42,6 +43,24 @@ test('a part under a composite’s reason does not change, in chromium', { timeo
       }
       assert.equal(await page.locator('.host [role="tooltip"]:visible').count(), 0, `${story}: a switch drew a bubble beside its row's reason`);
     }
+
+    await page.goto(`${server.origin}/?story=wave-3-domain-ladder-editor--eight`);
+    const rungs = page.locator('.host .rung');
+    await rungs.first().waitFor();
+    assert.equal(await rungs.count(), 8);
+    const refused = page.locator('.host button[aria-disabled="true"]');
+    // Eight inserts and the foot's add.
+    assert.equal(await refused.count(), 9, 'not every way to add a rung is unavailable');
+    for (let index = 0; index < 9; index += 1) {
+      const each = refused.nth(index);
+      const rect = await each.boundingBox();
+      await page.mouse.click(rect.x + rect.width / 2, rect.y + rect.height / 2);
+      await each.focus();
+      await page.keyboard.press('Enter');
+      await page.keyboard.press(' ');
+      assert.equal(await rungs.count(), 8, `button ${index} added a ninth rung`);
+    }
+    assert.equal(await page.locator('.host [role="tooltip"]:visible').count(), 0, 'a button drew a bubble beside the ladder’s reason');
   } finally {
     await browser.close();
     await server.close();

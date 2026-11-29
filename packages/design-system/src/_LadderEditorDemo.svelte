@@ -64,6 +64,11 @@
   fullReason="A ninth level cannot be added to this ladder. A breakdown has one to eight levels."
   refusal={mode === 'refusal' ? 'Story is a Work level and cannot stand under Work package, a Part level. Shapes only get smaller downwards: Work, Part, Step.' : undefined}
   source={sourceOf}
+  onInsert={(index) => {
+    const name = `Level ${rungs.length + 1}`;
+    const added: Rung = { key: `new-${rungs.length + 1}`, name, shape: 'TASK', colorToken: 'slate', canStandAlone: true, canNest: false, isBoard: false, insertLabel: `Insert a level above ${name}`, removeLabel: `Take ${name} out of this ladder` };
+    rungs = [...rungs.slice(0, index), added, ...rungs.slice(index)];
+  }}
   onRemove={(key) => (rungs = rungs.filter((rung) => rung.key !== key))}
   onStandAlone={(key, value) => set(key, { canStandAlone: value })}
   onNest={(key, value) => set(key, { canNest: value })}

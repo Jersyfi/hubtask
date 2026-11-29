@@ -16,7 +16,7 @@
   import VisuallyHidden from './VisuallyHidden.svelte';
   import type { IconName } from './icons/index.ts';
   import type { Busyable, ButtonTone, ControlSize, Disableable } from './control.ts';
-  import { sharedReason } from './reason.ts';
+  import { guard, sharedReason } from './reason.ts';
 
   interface Props extends Omit<HTMLButtonAttributes, 'disabled'>, Disableable, Busyable {
     tone?: ButtonTone;
@@ -77,11 +77,15 @@
   // prerendered page is identical between builds and a hydrated one matches its markup.
   const instanceId = $props.id();
   // Inside a composite that states this same reason once, the button points at that one and
-  // draws no bubble of its own; the composite's guard stands over it (reason.ts).
+  // draws no bubble of its own, so it refuses itself: no bubble's guard stands over it (reason.ts).
   const shared = sharedReason();
   const groupReasonId = $derived(shared(disabledReason));
   const reasonId = $derived(unavailable ? (groupReasonId ?? `reason-${instanceId}`) : undefined);
   let button = $state<HTMLButtonElement | null>(null);
+  $effect(() => {
+    if (!unavailable || !groupReasonId) return;
+    return guard([button], () => {});
+  });
 </script>
 
 <button
