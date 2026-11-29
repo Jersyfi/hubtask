@@ -6,7 +6,7 @@
   // An object of a kind this client does not know is drawn as its place.
   import type { Component } from 'svelte';
   import type { WhiteboardComment } from '@hubtask/sync-engine';
-  import type { Element, Guide, Pen, Point, Viewport } from '@hubtask/whiteboard';
+  import type { Element, ElementKind, Guide, Pen, Point, Viewport } from '@hubtask/whiteboard';
 
   import { t } from '../../i18n/i18n.svelte.ts';
   import type { Peer } from '../peers.ts';
@@ -19,6 +19,7 @@
   import Handles from './render/Handles.svelte';
   import Link from './render/Link.svelte';
   import Overlays from './render/Overlays.svelte';
+  import { rendererOf } from './render/pick.ts';
   import Picture from './render/Picture.svelte';
   import Shape from './render/Shape.svelte';
   import Sticky from './render/Sticky.svelte';
@@ -53,7 +54,7 @@
     view, isGridOn, shown, ctx, votes, voteX, guides, drafting, pen, connecting, handled, onconnect, onresize, onneighbour, pins, openThread, onpin, peers,
   }: Props = $props();
 
-  const RENDERERS: Record<string, Component<{ element: Element; ctx: RenderContext }>> = {
+  const RENDERERS: Record<ElementKind, Component<{ element: Element; ctx: RenderContext }>> = {
     FRAME: Frame, CONNECTOR: Connector, STROKE: Stroke, LINK: Link, IMAGE: Picture, FILE: File, CARD: Card, STICKY: Sticky, SHAPE: Shape, TEXT: Text,
   };
 </script>
@@ -70,7 +71,7 @@
   <!-- The dots are the surface's texture; the grid switched on is what objects snap to. -->
   <rect class="grid" class:on={isGridOn} x={view.x} y={view.y} width={view.width / view.zoom} height={view.height / view.zoom} fill="url(#wb-grid)" />
   {#each shown as e (e.id)}
-    {@const Renderer = RENDERERS[e.kind] ?? Unknown}
+    {@const Renderer = rendererOf(e.kind, RENDERERS, Unknown)}
     <Renderer element={e} {ctx} />
     {#if votes.get(e.id)}
       <g class="votes" aria-label={t('app.whiteboards.votes_on', { count: String(votes.get(e.id)) })}>
