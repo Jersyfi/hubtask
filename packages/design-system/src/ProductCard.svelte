@@ -39,12 +39,14 @@
     status?: Snippet;
     /** What a settings page shows of it: its switch, its core, its options. */
     children?: Snippet;
+    /** Whether it is the one card the screen points at - the first of *Most used*, the one unfolded: edged in the accent. */
+    isFocal?: boolean;
   }
 
-  const { name, line, icon, product, colorToken, need, sidebarLabel, sidebarName, addLabel, onAdd, isAdded = false, addedLabel, status, children }: Props = $props();
+  const { name, line, icon, product, colorToken, need, sidebarLabel, sidebarName, addLabel, onAdd, isAdded = false, addedLabel, status, children, isFocal = false }: Props = $props();
 </script>
 
-<article class="product-card" data-added={isAdded ? '' : undefined}>
+<article class="product-card" data-added={isAdded ? '' : undefined} data-focal={isFocal ? '' : undefined}>
   <header class="head">
     <ProductTile {icon} {product} color={colorToken} size="lg" />
     <span class="words">
@@ -74,16 +76,18 @@
 </article>
 
 <style>
-  /* The scenes' card: raised on the page, the head with the tile and words, a hairline over the foot. */
+  /* The scenes' card: flat on the page with a hairline, as a sheet of eleven is (§6 rule 1); the
+     head with the tile and words, a hairline over the foot. The one card the screen points at is
+     edged in the accent, as #s10e and #s10h draw it, and stays flat. */
   .product-card {
     display: flex;
     flex-direction: column;
     min-inline-size: 0;
     border: var(--bw-hairline) solid var(--border-subtle);
     border-radius: var(--r-lg);
-    background: var(--bg-raised);
-    box-shadow: var(--shadow-raised);
+    background: var(--bg-surface);
   }
+  .product-card[data-focal] { border-color: var(--accent-primary); }
 
   .head {
     display: flex;

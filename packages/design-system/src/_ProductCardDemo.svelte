@@ -15,7 +15,7 @@
     <ProductCard name="Planning" line="Projects with dates, sprints or both." icon="calendar" product="plans" sidebarLabel="Adds to the sidebar:" sidebarName="Planning" addLabel="Add" onAdd={() => {}} />
     <ProductCard name="Goals" line="Goals, key results, portfolios and a roadmap." icon="flag" product="goals" />
   {:else if mode === 'need'}
-    <ProductCard name="Posts" line="Announcements people confirm they read." icon="send" colorToken="magenta" need="Needs nothing more" sidebarLabel="Adds to the sidebar:" sidebarName="Posts" addLabel="Add" onAdd={() => {}} />
+    <ProductCard name="Posts" line="Announcements people confirm they read." icon="send" colorToken="magenta" isFocal need="Needs nothing more" sidebarLabel="Adds to the sidebar:" sidebarName="Posts" addLabel="Add" onAdd={() => {}} />
     <ProductCard name="Service desk" line="Answering requests through a portal and queues." icon="inbox" product="desk" need="Also adds Workflows" sidebarLabel="Adds to the sidebar:" sidebarName="Service desk" addLabel="Add" onAdd={() => {}} />
   {:else}
     <ProductCard name="Posts" line="Announcements people confirm they read." icon="send" colorToken="magenta" sidebarLabel="Adds to the sidebar:" sidebarName="Posts" addLabel="Add" onAdd={() => (added = [...added, 'posts'])} isAdded={added.includes('posts')} addedLabel="Added" />

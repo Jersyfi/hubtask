@@ -19,7 +19,7 @@ export const plain: Story = {
 
 export const need: Story = {
   name: 'With need',
-  about: 'What adding it brings along, said before it acts: *Also adds Workflows* as a lozenge under the head; *Needs nothing more* where it brings nothing.',
+  about: 'What adding it brings along, said before it acts: *Also adds Workflows* as a lozenge under the head; *Needs nothing more* where it brings nothing. Every card is flat with a hairline; Posts, the first of *Most used*, is the one card the sheet points at and is edged in the accent (`isFocal`).',
   args: { mode: 'need' },
 };
 
