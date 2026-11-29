@@ -141,7 +141,7 @@
     {:else if id === 'colour' || id === 'shape.fill'}
       <Popover label={t('app.whiteboards.colour')} bind:isOpen={isColouring} placement={{ side: 'block-start', align: 'start' }}>
         {#snippet trigger(props)}
-          <button type="button" class="swatch" class:square={id === 'shape.fill'} class:foot={isFoot} data-token={colourNow} aria-label={`${t('app.whiteboards.colour')}: ${t(`app.colour.${colourNow}`)}`} {...props}><i></i></button>
+          <button type="button" class="swatch" class:square={id === 'shape.fill'} class:thumb={isFoot} data-token={colourNow} aria-label={`${t('app.whiteboards.colour')}: ${t(`app.colour.${colourNow}`)}`} {...props}><i></i></button>
         {/snippet}
         <SwatchGroup label={t('app.whiteboards.colour')} value={chosen?.color_token ?? undefined}
           options={BOARD_COLOURS.map((each) => ({ value: each, label: t(`app.colour.${each}`), token: each }))}
@@ -246,5 +246,5 @@
     pointer-events: none;
   }
   .foot :global([data-floating-toolbar]) { pointer-events: auto; z-index: var(--z-raised); }
-  .swatch.foot { inline-size: var(--layout-target); block-size: var(--layout-target); }
+  .swatch.thumb { inline-size: var(--layout-target); block-size: var(--layout-target); }
 </style>

@@ -184,6 +184,13 @@ test('chromium 390 px: Properties shows the chosen note\'s bar at the foot above
   const dock = await page.getByRole('toolbar', { name: 'Drawing tools' }).boundingBox();
   assert.ok(foot.box.bottom <= dock.y, `the foot bar stands on the dock: its foot ${foot.box.bottom}, its top ${foot.box.y}, the dock's top ${dock.y}`);
   assert.ok(foot.box.x >= 0 && foot.box.right <= 390, 'the foot bar leaves the window');
+  // Every act stands inside the bar, the colour's swatch first among them.
+  const outside = await page.locator('[data-board-bar]').evaluate((bar) => {
+    const r = bar.getBoundingClientRect();
+    return [...bar.querySelectorAll('button')].filter((b) => !b.closest('[hidden]')).map((b) => [b.getAttribute('aria-label'), b.getBoundingClientRect(), getComputedStyle(b).position, b.parentElement?.className])
+      .filter(([, b]) => b.left < r.left - 1 || b.right > r.right + 1 || b.top < r.top - 1 || b.bottom > r.bottom + 1).map(([name, b, pos, parent]) => `${name} at ${Math.round(b.left)},${Math.round(b.top)} ${pos} in ${parent}`);
+  });
+  assert.deepEqual(outside, [], 'an act of the foot bar stands outside it');
   assert.deepEqual(failures, []);
 });
 
