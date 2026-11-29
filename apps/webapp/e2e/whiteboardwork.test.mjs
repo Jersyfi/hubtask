@@ -563,6 +563,10 @@ test('chromium 820 px: on a tablet the board reaches the window\'s foot, the cor
   const dock = await box(page.locator('[data-board-tools]'));
   const corner = await box(page.locator('.corner'));
   assert.ok(corner.y + corner.height <= dock.y, 'the corner does not stand above the dock');
+  // The touch hint is under no island: above the raised corner, and the seams stay hairlines.
+  const hint = await box(page.locator('[data-board-touch-hint]'));
+  assert.ok(hint.y + hint.height <= corner.y, 'the touch hint lies under the view\'s corner');
+  for (const seam of await page.locator('[data-bar-seam]').all()) assert.ok((await seam.boundingBox()).width <= 1, 'a seam is drawn wider than a hairline');
   // No bottom bar on a tablet, so the board reaches the window's foot.
   const stage = await box(page.locator('.stage'));
   assert.ok(Math.abs(stage.y + stage.height - 1180) <= 1, `the board ends ${1180 - (stage.y + stage.height)} px above the window's foot`);

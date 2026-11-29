@@ -17,9 +17,10 @@
 {/if}
 
 <style>
+  /* Above the view's corner, which a tablet raises over the dock's row: the hint is never under it. */
   .touch-hint {
     position: absolute;
-    inset-block-end: calc(var(--sp-200) + var(--density-control-md-min) + var(--sp-300));
+    inset-block-end: calc(var(--sp-200) + 2 * var(--density-control-md-min) + var(--sp-300) + var(--sp-200));
     inset-inline: 0;
     display: flex;
     align-items: center;
