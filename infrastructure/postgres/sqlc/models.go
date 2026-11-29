@@ -1662,6 +1662,7 @@ type Dashboard struct {
 	Version   int32
 	GroupIds  []pgtype.UUID
 	Filter    string
+	DeletedAt pgtype.Timestamptz
 }
 
 type DashboardDigest struct {
@@ -1955,6 +1956,7 @@ type Goal struct {
 	UpdatedAt   pgtype.Timestamptz
 	UpdatedBy   pgtype.UUID
 	Version     int32
+	DeletedAt   pgtype.Timestamptz
 }
 
 type GoalCheckIn struct {
@@ -2967,6 +2969,7 @@ type Release struct {
 	CreatedBy   pgtype.UUID
 	UpdatedAt   pgtype.Timestamptz
 	Version     int32
+	DeletedAt   pgtype.Timestamptz
 }
 
 type ReleaseEntry struct {
@@ -3299,6 +3302,7 @@ type Sprint struct {
 	CreatedBy      pgtype.UUID
 	UpdatedAt      pgtype.Timestamptz
 	Version        int32
+	DeletedAt      pgtype.Timestamptz
 }
 
 type SprintEntry struct {
@@ -3491,6 +3495,7 @@ type TimeRecord struct {
 	CreatedAt pgtype.Timestamptz
 	UpdatedAt pgtype.Timestamptz
 	Version   int32
+	DeletedAt pgtype.Timestamptz
 }
 
 type TimeTimer struct {

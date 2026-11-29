@@ -6441,11 +6441,13 @@ CREATE TABLE sprint (
   created_by      uuid,
   updated_at      timestamptz NOT NULL,
   version         integer NOT NULL DEFAULT 1,
+  deleted_at      timestamptz,
   UNIQUE (tenant_id, id),
   CHECK (end_on >= start_on AND end_on - start_on < 92),
   CONSTRAINT sprint_collection_fkey
     FOREIGN KEY (tenant_id, collection_id) REFERENCES container (tenant_id, id) ON DELETE CASCADE
 );
+CREATE INDEX sprint_trashed_idx ON sprint (tenant_id, deleted_at) WHERE deleted_at IS NOT NULL;
 CREATE INDEX sprint_collection_idx ON sprint (tenant_id, collection_id, start_on);
 CREATE UNIQUE INDEX sprint_one_active_idx ON sprint (tenant_id, collection_id)
   WHERE state = 'ACTIVE';
@@ -6533,9 +6535,11 @@ CREATE TABLE time_record (
   created_at timestamptz NOT NULL,
   updated_at timestamptz NOT NULL,
   version    integer NOT NULL DEFAULT 1,
+  deleted_at timestamptz,
   CHECK ((source = 'CORRECTION') = (corrects IS NOT NULL)),
   CHECK (source = 'CORRECTION' OR minutes > 0)
 );
+CREATE INDEX time_record_trashed_idx ON time_record (tenant_id, deleted_at) WHERE deleted_at IS NOT NULL;
 CREATE INDEX time_record_person_idx ON time_record (tenant_id, account_id, day);
 CREATE INDEX time_record_day_idx ON time_record (tenant_id, day);
 CREATE INDEX time_record_entry_idx ON time_record (tenant_id, entry_id) WHERE entry_id IS NOT NULL;
@@ -6750,12 +6754,14 @@ CREATE TABLE goal (
   updated_at  timestamptz NOT NULL,
   updated_by  uuid,
   version     integer NOT NULL DEFAULT 1,
+  deleted_at  timestamptz,
   UNIQUE (tenant_id, id),
   CONSTRAINT goal_period_fkey
     FOREIGN KEY (tenant_id, period_id) REFERENCES goal_period (tenant_id, id),
   CONSTRAINT goal_hub_fkey
     FOREIGN KEY (tenant_id, hub_id) REFERENCES container (tenant_id, id) ON DELETE CASCADE
 );
+CREATE INDEX goal_trashed_idx ON goal (tenant_id, deleted_at) WHERE deleted_at IS NOT NULL;
 CREATE INDEX goal_period_idx ON goal (tenant_id, period_id);
 CREATE INDEX goal_parent_idx ON goal (tenant_id, parent_id) WHERE parent_id IS NOT NULL;
 ALTER TABLE goal ENABLE ROW LEVEL SECURITY;
@@ -6895,11 +6901,13 @@ CREATE TABLE dashboard (
   updated_at timestamptz NOT NULL,
   updated_by uuid,
   version    integer NOT NULL DEFAULT 1,
+  deleted_at timestamptz,
   -- The groups a GROUPS dashboard is shared with (migration 0281).
   group_ids  uuid[] NOT NULL DEFAULT '{}' CHECK (cardinality(group_ids) <= 20),
   CONSTRAINT dashboard_hub_fkey
     FOREIGN KEY (tenant_id, hub_id) REFERENCES container (tenant_id, id) ON DELETE CASCADE
 );
+CREATE INDEX dashboard_trashed_idx ON dashboard (tenant_id, deleted_at) WHERE deleted_at IS NOT NULL;
 CREATE INDEX dashboard_hub_idx ON dashboard (tenant_id, hub_id);
 CREATE UNIQUE INDEX dashboard_tenant_id_uq ON dashboard (tenant_id, id);
 ALTER TABLE dashboard ENABLE ROW LEVEL SECURITY;
@@ -7675,11 +7683,13 @@ CREATE TABLE release (
   created_by    uuid,
   updated_at    timestamptz NOT NULL,
   version       integer NOT NULL DEFAULT 1,
+  deleted_at    timestamptz,
   UNIQUE (tenant_id, id),
   CHECK ((state = 'RELEASED') = (released_at IS NOT NULL)),
   CONSTRAINT release_hub_fkey
     FOREIGN KEY (tenant_id, hub_id) REFERENCES container (tenant_id, id) ON DELETE CASCADE
 );
+CREATE INDEX release_trashed_idx ON release (tenant_id, deleted_at) WHERE deleted_at IS NOT NULL;
 CREATE INDEX release_hub_idx ON release (tenant_id, hub_id, release_on);
 ALTER TABLE release ENABLE ROW LEVEL SECURITY;
 ALTER TABLE release FORCE ROW LEVEL SECURITY;
