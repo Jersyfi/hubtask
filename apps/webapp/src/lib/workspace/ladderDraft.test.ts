@@ -9,7 +9,7 @@ import assert from 'node:assert/strict';
 
 import type { EffectiveStructure, LadderLevel, Level } from '@hubtask/sync-engine';
 
-import { addRung, belowOf, chooseBoard, ladderOfPreset, nameRung, removeRung, removedLevels, sourceOf, switchRung } from './ladderDraft.ts';
+import { addRung, belowOf, chooseBoard, ladderOfPreset, moveTargets, nameRung, removeRung, removedLevels, sourceOf, switchRung, withRemoved } from './ladderDraft.ts';
 import { changeOf, setValue, startDraft } from './structureDraft.ts';
 
 const level = (key: string, shape: string, extra: Partial<Level> = {}): Level =>
@@ -107,4 +107,17 @@ test('an unchanged ladder is not sent, and a locked one never', () => {
   assert.equal(changeOf(startDraft(STRUCTURE), STRUCTURE, undefined), undefined);
   const locked = { ...STRUCTURE, locks: { levels: { origin: 'WORKSPACE', locked_by: 'x' } } } as unknown as EffectiveStructure;
   assert.equal(changeOf(setValue(startDraft(locked), 'ladder', [LADDER[0]!]), locked, undefined), undefined);
+});
+
+test('a removed level offers a move only to a level of its shape the new ladder keeps', () => {
+  const before: LadderLevel[] = [...LADDER, { key: 'task', shape: 'TASK' }, { key: 'subtask', shape: 'WORK_PACKAGE' }];
+  const after = before.filter((rung) => rung.key !== 'story');
+  assert.deepEqual(moveTargets('story', before, after), ['epic', 'task']);
+  assert.deepEqual(moveTargets('subtask', before, after.filter((rung) => rung.key !== 'subtask')), []);
+});
+
+test('the change names each removed level, hidden or moved', () => {
+  const change = withRemoved({ settings: { ladder: [LADDER[0]!] } }, { story: 'epic', bug: 'HIDE' });
+  assert.deepEqual(change.removed_levels, { story: 'epic', bug: 'HIDE' });
+  assert.deepEqual(withRemoved({ preset: 'LIST' }, {}), { preset: 'LIST' });
 });

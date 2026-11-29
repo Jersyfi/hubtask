@@ -1,0 +1,229 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright (c) 2026 Jérôme Bastian Winkel
+
+// A hub's and a collection's ladder in their settings (scene #s4): UC-WRK-47 checks 5 and 6.
+// The ladder starts from a preset or the workspace's levels, names a level for its place, and is
+// sent whole as `ladder`; a level taken out first says what it reaches, then hides its entries or
+// moves them, a move the server refuses is said and held, and the level can be put back. The
+// refusal of an old write is said under the ladder.
+
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { fileURLToPath } from 'node:url';
+import { join, dirname } from 'node:path';
+
+import { sharedChromium } from './browser.mjs';
+import { serve } from './serve.mjs';
+import { COLLECTION, HUB } from './fixture.mjs';
+import { productWalk } from './productwalk.mjs';
+
+const DIST = join(dirname(fileURLToPath(import.meta.url)), '..', 'dist');
+const served = await serve(DIST);
+test.after(() => served.close());
+
+const level = (key, shape, extra = {}) => ({
+  key, shape, system: false, name: key[0].toUpperCase() + key.slice(1).replace('_', '-'), plural_name: null, translations: {}, icon: 'flag',
+  rank: 0, children: [], standalone: false, nests: 0, board: false, hub_id: null, archived: false, version: 1, ...extra,
+});
+const system = (key, shape) => level(key, shape, { system: true, name: null, version: 0 });
+const LEVELS = [
+  level('epic', 'TASK', { standalone: true, children: ['story'] }), level('feature', 'TASK'), level('story', 'TASK', { standalone: true, children: ['sub_task'] }),
+  system('task', 'TASK'), system('work_package', 'WORK_PACKAGE'), level('sub_task', 'WORK_PACKAGE'), system('activity', 'ACTIVITY'),
+].map((each, rank) => ({ ...each, rank }));
+const option = (name, on) => ({
+  module: 'WORKFLOWS', option: name, setting: `module.workflows.${name}`, kind: 'CHOICE', collection: false, standard: false,
+  needs: [], value: on ? 'ON' : 'OFF', on, source: 'WORKSPACE',
+});
+const problem = (code, params = {}) => ({
+  status: 409, contentType: 'application/problem+json',
+  json: { type: 'about:blank', title: code, status: 409, code: 'conflict', detail_code: code, params },
+});
+
+const HUB_LADDER = [
+  { key: 'epic', shape: 'TASK', name: null, standalone: true, nests: 0, board: false },
+  { key: 'story', shape: 'TASK', name: null, standalone: true, nests: 0, board: true },
+  { key: 'sub_task', shape: 'WORK_PACKAGE', name: null, standalone: false, nests: 0, board: false },
+];
+const structureOf = (ladder, source = 'HUB') => ({
+  preset: null,
+  settings: {
+    levels: [{ type: 'TASK', name: null }], fields: { TASK: { capabilities: ['COMPLETION'] } }, ladder,
+    views: { offered: ['LIST_COLLAPSED', 'KANBAN'], default: 'LIST_COLLAPSED' }, counts: { figure: 'OPEN', field_key: null },
+    completion: 'MANUAL', capture: [], celebration: 'ALL', automation: [],
+  },
+  sources: { levels: source }, locks: {}, counts_clipped: null,
+});
+
+/**
+ * A walk of one place's settings at *Types & forms*, its ladder kept by the walk: `preview` and
+ * `save` answer the structure's preview and write, given what the client sent.
+ */
+async function place(t, { container, ladder, preview = () => undefined, save = () => undefined, width, height, isMobile } = {}) {
+  const browser = await sharedChromium(t);
+  let shown = { ...container, structure: structureOf(ladder, container.type === 'HUB' ? 'HUB' : 'COLLECTION') };
+  const base = `/containers/${container.id}`;
+  const walk = await productWalk(browser, {
+    modules: ['WORKFLOWS'], width, height, isMobile,
+    answer: (method, path, query, body) => {
+      if (path === '/levels' && method === 'GET') return { json: { data: LEVELS, release_waiting: false } };
+      if (path === '/tenant/modules/WORKFLOWS/options' && method === 'GET') return { json: { data: [option('own_levels', true)] } };
+      if (path === base && method === 'GET') return { json: shown };
+      if (path === '/containers' && query.get('type') === 'HUB' && container.type === 'HUB') return { json: { data: [shown], items: [], page: { next_cursor: null, has_more: false } } };
+      if (path === '/containers' && query.get('parent_id') === container.parent_id && container.type === 'COLLECTION') return { json: { data: [shown], items: [], page: { next_cursor: null, has_more: false } } };
+      if (path === `${base}/structure:preview` && method === 'POST') {
+        return preview(body) ?? { json: { narrows: false, relevel: [], levels: [], fields: [], views: [], automation: [], keeping: [], flatten: { entries: 0 } } };
+      }
+      if (path === `${base}/structure` && method === 'PATCH') {
+        const own = save(body);
+        if (own) return own;
+        shown = { ...shown, version: shown.version + 1, structure: structureOf(body.settings?.ladder ?? ladder, shown.structure.sources.levels) };
+        return { json: shown };
+      }
+      return undefined;
+    },
+  });
+  t.after(walk.close);
+  const kind = container.type === 'HUB' ? 'hubs' : 'collections';
+  await walk.page.goto(`${served.origin}/${kind}/${container.id}/settings/types`);
+  const ladderBox = walk.page.locator('[data-ladder]');
+  await ladderBox.getByRole('group', { name: ladder[0].name ?? LEVELS.find((each) => each.key === ladder[0].key).name ?? 'Task' }).waitFor({ timeout: 10_000 });
+  return { ...walk, ladderBox };
+}
+
+const rungNames = async (ladderBox) => (await ladderBox.locator('ol > li[role="group"]').evaluateAll((rows) => rows.map((row) => row.getAttribute('aria-labelledby') && document.getElementById(row.getAttribute('aria-labelledby')).innerText.trim())));
+/** Does `act` and waits for the structure's write it makes to be answered. */
+async function saved(page, act) {
+  const answered = page.waitForResponse((response) => response.request().method() === 'PATCH' && response.url().endsWith('/structure'), { timeout: 10_000 });
+  await act();
+  await answered;
+}
+const patches = (written, id) => written.filter((each) => each.method === 'PATCH' && each.path === `/containers/${id}/structure`);
+
+test('chromium: a hub adds a level of the workspace in its place and names one for itself, by the keyboard (UC-WRK-47 check 5)', async (t) => {
+  const hub = { ...HUB, name: 'Mobile app' };
+  const { page, ladderBox, written, errors } = await place(t, { container: hub, ladder: HUB_LADDER });
+  assert.deepEqual(await rungNames(ladderBox), ['Epic', 'Story', 'Sub-task'], 'the ladder in the rank order');
+  await ladderBox.getByText('This hub chose its own ladder. Another hub\'s ladder does not change.').waitFor({ timeout: 5_000 });
+  assert.equal(await ladderBox.getByText('3 of 8 levels in this ladder').count(), 1);
+
+  // Feature goes in between Epic and Story, where the rank puts it.
+  await ladderBox.getByRole('button', { name: 'Add a level from the workspace' }).click();
+  await page.getByRole('menuitem', { name: 'Feature' }).click();
+  assert.deepEqual(await rungNames(ladderBox), ['Epic', 'Feature', 'Story', 'Sub-task']);
+
+  // Story is called Ticket here: the grip's menu, by the keyboard.
+  const grip = ladderBox.getByRole('button', { name: 'More for Story' });
+  await grip.focus();
+  await page.keyboard.press('Enter');
+  const nameItem = page.getByRole('menuitem', { name: 'Name it here' });
+  await nameItem.waitFor({ timeout: 5_000 });
+  await nameItem.focus();
+  await page.keyboard.press('Enter');
+  const field = page.getByRole('textbox', { name: 'What Story is called here' });
+  await field.waitFor({ timeout: 5_000 });
+  assert.equal(await field.evaluate((element) => element === document.activeElement), true, 'the field takes the focus');
+  await page.keyboard.type('Ticket');
+  assert.deepEqual(await rungNames(ladderBox), ['Epic', 'Feature', 'Ticket', 'Sub-task']);
+
+  await saved(page, () => page.getByRole('button', { name: 'Save', exact: true }).click());
+  const sent = patches(written, hub.id);
+  assert.equal(sent.length, 1, 'one write of the hub, no other place');
+  assert.deepEqual(sent[0].body.settings.ladder.map((rung) => [rung.key, rung.name ?? null]), [['epic', null], ['feature', null], ['story', 'Ticket'], ['sub_task', null]]);
+  assert.equal(sent[0].body.settings.levels, undefined, 'the old members are not sent beside the ladder');
+  assert.equal(written.some((each) => each.method !== 'GET' && each.path.startsWith('/containers/') && !each.path.startsWith(`/containers/${hub.id}`)), false, 'another place is not written');
+  assert.deepEqual(errors(), []);
+});
+
+test('chromium: a collection starts its ladder from a preset, and names the task level its own way (UC-WRK-47 check 5)', async (t) => {
+  const ladder = [{ key: 'task', shape: 'TASK', name: 'Story', standalone: true, nests: 0, board: true }];
+  const { page, ladderBox, written } = await place(t, { container: COLLECTION, ladder });
+  assert.deepEqual(await rungNames(ladderBox), ['Story'], 'task reads Story in this collection');
+  await ladderBox.getByText('This collection chose its own ladder. Another collection\'s ladder does not change.').waitFor({ timeout: 5_000 });
+
+  await ladderBox.getByRole('button', { name: 'Project' }).click();
+  await page.waitForFunction(() => document.querySelector('[data-ladder]')?.textContent?.includes('3 of 8'), null, { timeout: 5_000 });
+  assert.deepEqual(await rungNames(ladderBox), ['Task', 'Work package', 'Activity'], 'the preset\'s ladder, its levels by the workspace\'s words');
+  assert.equal(await ladderBox.getByRole('radio', { name: 'A preset' }).isChecked(), true);
+
+  await saved(page, () => page.getByRole('button', { name: 'Save', exact: true }).click());
+  const sent = patches(written, COLLECTION.id);
+  assert.equal(sent.length, 1);
+  assert.deepEqual(sent[0].body.settings.ladder.map((rung) => rung.key), ['task', 'work_package', 'activity']);
+});
+
+test('chromium: a level taken out says what it reaches, refuses a move its children do not allow, and hides them (UC-WRK-47 check 6)', async (t) => {
+  const hub = { ...HUB, name: 'Mobile app' };
+  const asked = [];
+  const { page, ladderBox, written, errors } = await place(t, {
+    container: hub, ladder: HUB_LADDER,
+    preview: (body) => {
+      asked.push(body);
+      if (body.removed_levels?.story === 'epic') return problem('levels.move_refuses_children', { level: 'epic' });
+      return { json: { narrows: true, relevel: [{ from: 'story', to: null, entries: 42, children: 12 }], levels: [], fields: [], views: [], automation: [], keeping: [], flatten: { entries: 0 } } };
+    },
+  });
+  await ladderBox.getByRole('button', { name: 'Take Story out of this ladder' }).click();
+  assert.deepEqual(await rungNames(ladderBox), ['Epic', 'Sub-task']);
+  await page.getByRole('button', { name: 'Save', exact: true }).click();
+
+  const dialog = page.getByRole('dialog', { name: 'Take the level Story out of this hub?' });
+  await dialog.waitFor({ timeout: 5_000 });
+  await dialog.getByText('42 entries on Story are reached.').waitFor();
+  await dialog.getByText('12 of them have entries below.').waitFor();
+  await dialog.getByText('Nothing is deleted.').waitFor();
+  assert.equal(await dialog.getByRole('radio', { name: 'Hide' }).isChecked(), true, 'Hide is the default');
+
+  // Moving them to Epic is asked first, and refused: said, and the save held.
+  await dialog.getByRole('radio', { name: 'Move to …' }).check();
+  await dialog.getByRole('list', { name: 'Before saving' }).getByText('Epic does not allow the entries below them. Hide them instead, or choose another level.').waitFor({ timeout: 5_000 });
+  assert.equal(asked.at(-1).removed_levels.story, 'epic', 'the move was asked of the server');
+  assert.equal(await dialog.getByRole('button', { name: 'Move and save' }).getAttribute('aria-disabled'), 'true');
+
+  await dialog.getByRole('button', { name: 'Hide them instead' }).click();
+  await saved(page, () => dialog.getByRole('button', { name: 'Hide the level' }).click());
+  await dialog.waitFor({ state: 'detached', timeout: 5_000 });
+  const sent = patches(written, hub.id);
+  assert.equal(sent.length, 1);
+  assert.deepEqual(sent[0].body.removed_levels, { story: 'HIDE' });
+  assert.deepEqual(sent[0].body.settings.ladder.map((rung) => rung.key), ['epic', 'sub_task']);
+  assert.deepEqual(await rungNames(ladderBox), ['Epic', 'Sub-task']);
+  // The refused move's 409 is the walk's own answer; nothing else may fail.
+  assert.deepEqual(errors().filter((row) => !String(row.message).includes('Conflict')), []);
+});
+
+test('chromium: a level taken out moves its entries to a level of its shape, or is put back (UC-WRK-47 check 6)', async (t) => {
+  const hub = { ...HUB, name: 'Mobile app' };
+  const ladder = [...HUB_LADDER.slice(0, 2), { key: 'task', shape: 'TASK', name: null, standalone: true, nests: 0, board: false }, HUB_LADDER[2]];
+  const { page, ladderBox, written } = await place(t, {
+    container: hub, ladder,
+    preview: () => ({ json: { narrows: true, relevel: [{ from: 'story', to: null, entries: 1, children: 0 }], levels: [], fields: [], views: [], automation: [], keeping: [], flatten: { entries: 0 } } }),
+  });
+  // Put back: the dialog closes, the level is in the ladder again as it was, nothing is written.
+  await ladderBox.getByRole('button', { name: 'Take Story out of this ladder' }).click();
+  await page.getByRole('button', { name: 'Save', exact: true }).click();
+  let dialog = page.getByRole('dialog', { name: 'Take the level Story out of this hub?' });
+  await dialog.getByRole('button', { name: 'Put Story back' }).click();
+  await dialog.waitFor({ state: 'detached', timeout: 5_000 });
+  assert.deepEqual(await rungNames(ladderBox), ['Epic', 'Story', 'Task', 'Sub-task']);
+  assert.equal(await ladderBox.getByRole('group', { name: 'Story' }).getByText('Board level').count(), 1, 'in the columns again');
+  assert.equal(patches(written, hub.id).length, 0);
+
+  // Move to Task.
+  await ladderBox.getByRole('button', { name: 'Take Story out of this ladder' }).click();
+  await page.getByRole('button', { name: 'Save', exact: true }).click();
+  dialog = page.getByRole('dialog', { name: 'Take the level Story out of this hub?' });
+  await dialog.getByRole('radio', { name: 'Move to …' }).check();
+  await dialog.getByRole('combobox', { name: 'The level the entries on Story move to' }).selectOption('task');
+  await dialog.getByText('1 entry moves to Task.').waitFor({ timeout: 5_000 });
+  await saved(page, () => dialog.getByRole('button', { name: 'Move and save' }).click());
+  assert.deepEqual(patches(written, hub.id)[0].body.removed_levels, { story: 'task' });
+});
+
+test('chromium: an old write that meets a ladder with levels of the workspace\'s own is said under the ladder (structure.ladder_required)', async (t) => {
+  const hub = { ...HUB, name: 'Mobile app' };
+  const { page, ladderBox } = await place(t, { container: hub, ladder: HUB_LADDER, save: () => problem('structure.ladder_required') });
+  await ladderBox.getByRole('switch', { name: 'Under itself' }).first().click();
+  await page.getByRole('button', { name: 'Save', exact: true }).click();
+  await ladderBox.getByText('This place works with levels of its own. Change its levels in the ladder.').waitFor({ timeout: 5_000 });
+});
+

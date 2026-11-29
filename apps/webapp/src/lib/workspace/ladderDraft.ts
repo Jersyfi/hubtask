@@ -7,7 +7,7 @@
  * what each says here, the one level in the columns. Pure; the server decides the rest.
  */
 
-import type { LadderLevel, Level, StructureSettings } from '@hubtask/sync-engine';
+import type { LadderLevel, Level, StructureChange, StructureSettings } from '@hubtask/sync-engine';
 
 /** A ladder holds one to eight levels (`levels.ladder_too_long`). */
 export const LADDER_MAX = 8;
@@ -96,4 +96,18 @@ export function sourceOf(rung: LadderLevel, column: 'below' | 'standalone' | 'ne
 export function removedLevels(before: readonly LadderLevel[], after: readonly LadderLevel[]): string[] {
   const kept = new Set(after.map((rung) => rung.key));
   return before.map((rung) => rung.key).filter((key) => !kept.has(key));
+}
+
+/**
+ * The levels a removed level's entries may move to: those of its shape the new ladder keeps
+ * (`StructureChange.removed_levels`); whether they allow the entries' children the server says.
+ */
+export function moveTargets(removed: string, before: readonly LadderLevel[], after: readonly LadderLevel[]): string[] {
+  const shape = before.find((rung) => rung.key === removed)?.shape;
+  return after.filter((rung) => rung.shape === shape && rung.key !== removed).map((rung) => rung.key);
+}
+
+/** The change with what happens to each removed level's entries: `HIDE`, or the level they move to. */
+export function withRemoved(change: StructureChange, choices: Readonly<Record<string, string>>): StructureChange {
+  return Object.keys(choices).length === 0 ? change : { ...change, removed_levels: { ...choices } };
 }

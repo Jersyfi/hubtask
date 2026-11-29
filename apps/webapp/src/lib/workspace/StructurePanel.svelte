@@ -23,7 +23,7 @@
   import { Banner, Button, Checkbox, DataTable, Input, MultiSelect, SaveBar, Select, SettingRow, SettingsLayout, SettingsSection, SourceChip } from '@hubtask/design-system/components';
   import type { ChoiceGroup, ChoiceOption, MultiSelectPresentation } from '@hubtask/design-system/components';
   import type { DataColumn, PageHead, SectionLink } from '@hubtask/design-system/components';
-  import type { Container, CustomFieldDefinition, EffectiveStructure, EntryType, StructureChange, StructurePreview, StructureSettings, Workflow } from '@hubtask/sync-engine';
+  import type { Container, CustomFieldDefinition, EffectiveStructure, EntryType, StructureChange, StructurePreview, StructureSettings, TransportError, Workflow } from '@hubtask/sync-engine';
 
   import { announcer } from '../announce.svelte.ts';
   import { accounts } from '../data/accounts.svelte.ts';
@@ -38,7 +38,10 @@
   import { shippedCopy, workflowCopyKey, workflowFor, workflows, workflowsAtHub } from '../data/workflows.svelte.ts';
   import CategoriesDialog from '../entries/CategoriesDialog.svelte';
   import LadderSection from './LadderSection.svelte';
-  import NarrowingDialog from './NarrowingDialog.svelte';
+  import NarrowingDialog, { type Relevel } from './NarrowingDialog.svelte';
+  import { levelLabel, namedParams } from '../data/levelorder.ts';
+  import { levelRows } from '../data/levelrows.svelte.ts';
+  import { addRung, chooseBoard, moveTargets, withRemoved } from './ladderDraft.ts';
   import { reachOf } from '../settings/reach.ts';
   import SavePresetDialog from './SavePresetDialog.svelte';
   import UnusedColumnsHint from './UnusedColumnsHint.svelte';
@@ -545,7 +548,7 @@
     try {
       const preview = await containers.previewStructure(container.id, wanted);
       if (behind) return;
-      if (preview.narrows) {
+      if (preview.narrows || (preview.relevel ?? []).length > 0) {
         narrowing = { change: wanted, preview, version };
         return;
       }
@@ -566,7 +569,7 @@
     document.querySelector<HTMLElement>('[data-setting="views"] [aria-invalid="true"]')?.focus();
   }
 
-  async function confirmNarrowing(choice: 'HIDE' | 'FLATTEN') {
+  async function confirmNarrowing(choice: 'HIDE' | 'FLATTEN', removed: Readonly<Record<string, string>> = {}) {
     if (!narrowing || isSaving) return;
     if (behind) {
       narrowing = undefined;
@@ -575,7 +578,7 @@
     isSaving = true;
     failure = undefined;
     try {
-      await write({ ...narrowing.change, narrowing: choice }, narrowing.version);
+      await write(withRemoved({ ...narrowing.change, narrowing: choice }, removed), narrowing.version);
       narrowing = undefined;
     } catch (error) {
       narrowing = undefined;
@@ -595,6 +598,49 @@
   }
 
   const titleOf = (setting: SettingName): string => t(`app.structure.setting.${setting}`);
+
+  // ---------------------------------------------------------------------------------------------
+  // A level taken out of the ladder (UC-WRK-47 check 6)
+  // ---------------------------------------------------------------------------------------------
+
+  /** A level's name for this place: the ladder's own, else the workspace's in the reader's language. */
+  function rungName(key: string): string {
+    const named = [...(values.ladder ?? []), ...(structure?.settings.ladder ?? [])].find((rung) => rung.key === key)?.name?.trim();
+    if (named) return named;
+    const level = levelRows.inUse.find((each) => each.key === key);
+    return level ? levelLabel(level, messages.locale, t) : key;
+  }
+
+  /** A refusal in words, each level key it carries said by the level's name. */
+  function sayRefusal(error: unknown): string {
+    const problem = error as TransportError;
+    const params = problem?.params ? namedParams(problem.params as Record<string, string>, levelRows.inUse, messages.locale, t) : undefined;
+    return renderProblem((params ? { ...problem, params } : problem) as TransportError, messages).message;
+  }
+
+  const relevel = $derived<Relevel | undefined>(
+    narrowing && structure?.settings.ladder && values.ladder
+      ? {
+          nameOf: rungName,
+          targetsOf: (key) => moveTargets(key, structure?.settings.ladder ?? [], values.ladder ?? []),
+          isHub,
+          check: (choices) => {
+            const asked = narrowing?.change;
+            if (!asked) return Promise.resolve(undefined);
+            return containers.previewStructure(container.id, withRemoved(asked, choices)).then(() => undefined, sayRefusal);
+          },
+          onputback: (key) => {
+            const level = levelRows.inUse.find((each) => each.key === key);
+            narrowing = undefined;
+            const was = structure?.settings.ladder?.find((rung) => rung.key === key);
+            if (!draft || !level || !was) return;
+            // Back as it was here, its name and answers kept, in the columns again where it stood there.
+            const back = addRung(values.ladder ?? [], level, levelRows.inUse).map((rung) => (rung.key === key ? { ...was } : rung));
+            draft = setValue(draft, 'ladder', was.board ? chooseBoard(back, key) : back);
+          },
+        }
+      : undefined,
+  );
 
   /** A refusal of the ladder is said under it, where it was made (`structure.ladder_required` among them). */
   const LADDER_CODES = ['structure.ladder_required', 'structure.board_level_invalid'];
@@ -1146,7 +1192,8 @@
     preview={narrowing.preview}
     settings={structure?.settings}
     {isSaving}
-    onconfirm={(choice) => void confirmNarrowing(choice)}
+    {relevel}
+    onconfirm={(choice, removed) => void confirmNarrowing(choice, removed)}
     oncancel={() => (narrowing = undefined)}
   />
 {/if}
