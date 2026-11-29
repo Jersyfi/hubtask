@@ -1066,7 +1066,7 @@ func (h ResolveReferences) visibleContainers(
 }
 
 // visiblePages answers the pages among ids the reader may read: READ at the page's hub, the
-// knowledge module's rule.
+// Knowledge context's rule.
 func (l Linking) visiblePages(
 	ctx context.Context, actor appshared.ActorContext, ids []shared.ID, action audit.Action,
 ) (map[shared.ID]knowledgerepo.Summary, error) {

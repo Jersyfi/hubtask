@@ -1682,7 +1682,7 @@ CREATE INDEX realtime_snapshot_superseded_idx ON realtime_snapshot (tenant_id, s
   WHERE superseded_at IS NOT NULL;
 GRANT SELECT, INSERT, UPDATE, DELETE ON realtime_snapshot TO hubtask_app;
 
--- Pages of the knowledge module (migration 0238, M3).
+-- Pages of the Knowledge context (migration 0238, M3).
 CREATE TABLE page (
   id               uuid PRIMARY KEY,
   tenant_id        uuid NOT NULL REFERENCES tenant(id) ON DELETE CASCADE,

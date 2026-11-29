@@ -258,7 +258,7 @@ besides an entry field and buckets by the record's `day` besides an entry timest
 workspace shows other people's time only as sums, `person` is `time.aggregated_only` and a group
 of fewer than three people, the caller alone aside, is left out by a `HAVING` the statement
 carries. Time on no entry is not in any scope. `source: pages` counts the pages of a hub's space,
-or of every space the caller may read pages in for `scope_workspace` (the knowledge module's
+or of every space the caller may read pages in for `scope_workspace` (the Knowledge context's
 question, `PageReach`, bound as an array); a collection or an entry holds no space
 (`query.aggregate_pages_hub_scope`) and the entries' filter is refused
 (`query.aggregate_pages_unfiltered`); a `COUNT` only (`query.aggregate_pages_count_only`), grouped

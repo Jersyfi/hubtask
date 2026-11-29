@@ -693,7 +693,7 @@ var entities = []Entity{
 		Keys:  []string{"document_id", "kind", "up_to_seq"},
 		ByKey: realtimeHead,
 	},
-	// The knowledge module's pages, their versions and comments (migration 0238, M3). Whole: a
+	// The Knowledge context's pages, their versions and comments (migration 0238, M3). Whole: a
 	// version carries no change stamp, and a page and a comment leave without a marker when their
 	// hub is purged. A page's parent is checked at the commit, so the pages go in identifier order.
 	{

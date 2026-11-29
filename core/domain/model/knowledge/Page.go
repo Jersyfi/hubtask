@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 Jérôme Bastian Winkel
 
-// Package knowledge is the suite's knowledge module (M3): a hub's pages, the tree they form, their
+// Package knowledge is the Knowledge context (M3): a hub's pages, the tree the Wiki gives them, their
 // versions and the comments beside them.
 //
 // A hub is a space (products.md, M3): its pages form a tree under it and inherit its memberships,

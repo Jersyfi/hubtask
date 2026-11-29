@@ -261,7 +261,7 @@ func TestADocumentServerEditsAFileThroughTheWopiHost(t *testing.T) {
 	}
 }
 
-// writesOnlyAuthorizer is writesOnly as the knowledge module asks it, one place at a time.
+// writesOnlyAuthorizer is writesOnly as the Knowledge context asks it, one place at a time.
 type writesOnlyAuthorizer struct{ writesOnly }
 
 func (w writesOnlyAuthorizer) Permits(ctx context.Context, actor appshared.ActorContext, request access.Request) (bool, error) {

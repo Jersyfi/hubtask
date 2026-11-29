@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 Jérôme Bastian Winkel
 
-// Package knowledge is the storage port of the knowledge module's pages (M3). Every method runs
+// Package knowledge is the storage port of the Knowledge context's pages (M3). Every method runs
 // inside the caller's transaction, under the tenant it names (rule 3); another workspace's page is
 // not found.
 package knowledge

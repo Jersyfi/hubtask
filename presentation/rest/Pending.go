@@ -2099,7 +2099,7 @@ func (pending) PreviewModuleReach(w http.ResponseWriter, r *http.Request, _ open
 	notAvailable(w, r)
 }
 
-// The knowledge module's pages.
+// The Knowledge context's pages.
 
 func (pending) AddPageComment(w http.ResponseWriter, r *http.Request, _ openapi.PageId) {
 	notAvailable(w, r)

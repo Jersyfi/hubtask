@@ -727,7 +727,7 @@ LIMIT 50
 `
 
 // The pages that hold an object, for GetMedia's authorisation: whoever may read one of those pages
-// may read the object, which the knowledge module decides. A trashed page serves nothing until it
+// may read the object, which the Knowledge context decides. A trashed page serves nothing until it
 // is restored.
 func (q *Queries) ListMediaReferencingPages(ctx context.Context, mediaID pgtype.UUID) ([]pgtype.UUID, error) {
 	rows, err := q.db.Query(ctx, listMediaReferencingPages, mediaID)

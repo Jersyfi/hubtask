@@ -2127,7 +2127,7 @@ func run() error {
 		Permits: authorizer, Events: outbox, Audit: auditSink, UnitOfWork: unitOfWork,
 		Clock: clockadapter.System{}, IDs: ids, Changes: changes, HLC: hybrid, Activity: journal,
 	}
-	// The knowledge module's pages (M3): a hub's space, judged at the hub.
+	// The Knowledge context's pages (M3): a hub's notes, judged at the hub.
 	// A verified page's review clock (UC-DOC-12 check 4): a durable timer, its firing told to the
 	// page's owner by the timer pass below.
 	reviewClocks := calendarservice.Clocks{

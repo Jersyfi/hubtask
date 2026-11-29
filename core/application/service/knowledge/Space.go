@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 Jérôme Bastian Winkel
 
-// Package knowledge is the knowledge module's use cases (M3): writing, finding, moving, versioning,
-// commenting and exporting a hub's pages.
+// Package knowledge is the Knowledge context's use cases (M3): writing, finding, moving, versioning,
+// commenting and exporting a hub's pages - the notes of the base and the Wiki's tree of them.
 //
 // A page is judged at its hub: reading needs READ there, writing and commenting WRITE_ITEMS, so a
 // page inherits the hub's memberships and a private hub's pages are its owner's alone (ADR-0073).
