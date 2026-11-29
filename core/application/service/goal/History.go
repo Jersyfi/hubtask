@@ -11,6 +11,7 @@ import (
 	"github.com/Jersyfi/hubtask/core/application/usecase"
 	"github.com/Jersyfi/hubtask/core/domain/model/shared"
 	"github.com/Jersyfi/hubtask/core/domain/service"
+	"github.com/Jersyfi/hubtask/core/port/audit"
 )
 
 const (
@@ -33,7 +34,7 @@ func (h ListGoalHistory) Execute(ctx context.Context, actor appshared.ActorConte
 	if err != nil {
 		return trail.Page{}, err
 	}
-	return h.Steward.history(ctx, actor, h.History, goalTarget, g.ID, cursor, size)
+	return h.Steward.history(ctx, actor, h.History, goalTarget, g.ID, nil, cursor, size)
 }
 
 // Descriptor is the catalogue entry.
@@ -61,15 +62,15 @@ func (h ListDashboardHistory) Execute(ctx context.Context, actor appshared.Actor
 	if err != nil {
 		return trail.Page{}, err
 	}
-	return h.Steward.history(ctx, actor, h.History, dashboardTarget, d.ID, cursor, size)
+	return h.Steward.history(ctx, actor, h.History, dashboardTarget, d.ID, dashboardSettingActs, cursor, size)
 }
 
 // Descriptor is the catalogue entry.
 func (h ListDashboardHistory) Descriptor() usecase.Descriptor {
 	return descriptorInsight(usecase.Descriptor{
 		Name: ListDashboardHistoryName, Permission: service.PermissionRead, ReadOnly: true, InTrash: true,
-		Summary: "A dashboard's history, newest first: who made, changed, trashed or restored it and set its " +
-			"digests, and when." + historyNote + " One the caller does not see answers not found.",
+		Summary: "A dashboard's history, newest first: who made, changed, trashed or restored it, and when; not " +
+			"who subscribed to its digest or removed one." + historyNote + " One the caller does not see answers not found.",
 		SideEffects: "None. Reads only.", TokenScope: containersRead,
 		Input:   trail.HistoryFields(usecase.Field{Name: "dashboard_id", Kind: usecase.KindID, Required: true, Description: "The dashboard."}),
 		Audit:   usecase.AuditDeclaration{Action: DashboardReadAction},
@@ -77,15 +78,23 @@ func (h ListDashboardHistory) Descriptor() usecase.Descriptor {
 	}, dashboardTarget)
 }
 
-// history reads the object's page of the trail in a read-only transaction.
+// dashboardSettingActs are a dashboard's own acts. A digest is a reader's own setting, so who
+// subscribed to one or removed it stays out of the dashboard's history, as a post's readers stay
+// out of the post's.
+var dashboardSettingActs = []audit.Action{
+	DashboardCreatedAction, DashboardUpdatedAction, DashboardDeletedAction, DashboardRestoredAction,
+}
+
+// history reads the object's page of the trail in a read-only transaction; empty actions read
+// every act on it.
 func (s Steward) history(
 	ctx context.Context, actor appshared.ActorContext, history trail.ObjectHistory, target string, id shared.ID,
-	cursor string, size int,
+	actions []audit.Action, cursor string, size int,
 ) (trail.Page, error) {
 	var page trail.Page
 	err := s.UnitOfWork.WithinReadOnly(ctx, actor.PersistenceScope(), func(ctx context.Context) error {
 		var err error
-		page, err = history.Read(ctx, trail.HistoryQuery{TargetType: target, TargetID: id, Cursor: cursor, Size: size})
+		page, err = history.Read(ctx, trail.HistoryQuery{TargetType: target, TargetID: id, Actions: actions, Cursor: cursor, Size: size})
 		return err
 	})
 	return page, err

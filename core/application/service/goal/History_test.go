@@ -6,6 +6,7 @@ package goal
 import (
 	"context"
 	"errors"
+	"slices"
 	"testing"
 
 	auditrepo "github.com/Jersyfi/hubtask/core/application/repository/audit"
@@ -66,5 +67,24 @@ func TestADashboardsHistoryIsRefusedWhereTheDashboardIs(t *testing.T) {
 	}
 	if _, err := history.Execute(t.Context(), as(ana), shared.MustParseID(mine.String("id")), "", 0); err != nil || len(asked.asked) != 1 {
 		t.Errorf("Ana did not read her dashboard's history: %v, asked %+v", err, asked.asked)
+	}
+}
+
+// A dashboard's history is its settings, as a post's is: a digest is a reader's own setting, so
+// who subscribed to it or removed one stays out of it, the reader's own acts included.
+func TestADashboardsHistoryLeavesTheDigestsOut(t *testing.T) {
+	s, _, _, _ := newSteward(t)
+	asked := &askedTrail{}
+	history := ListDashboardHistory{Steward: s, History: trail.ObjectHistory{Trail: asked}}
+	mine := ok(t, CreateDashboard{s}.Descriptor(), ana, usecase.Input{"name": "Mine", "hub_id": hubA.String()})
+	if _, err := history.Execute(t.Context(), as(ana), shared.MustParseID(mine.String("id")), "", 0); err != nil || len(asked.asked) != 1 {
+		t.Fatalf("Ana did not read her dashboard's history: %v, asked %+v", err, asked.asked)
+	}
+	filter := asked.asked[0]
+	got := append([]string{filter.ActionPrefix}, filter.ActionAlso...)
+	slices.Sort(got)
+	want := []string{string(DashboardCreatedAction), string(DashboardDeletedAction), string(DashboardRestoredAction), string(DashboardUpdatedAction)}
+	if !slices.Equal(got, want) {
+		t.Errorf("the history asked for %v, want %v and no digest act", got, want)
 	}
 }

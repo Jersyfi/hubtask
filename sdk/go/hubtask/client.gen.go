@@ -40255,7 +40255,7 @@ type ClientInterface interface {
 
 	// ListDashboardHistory A dashboard's history
 	//
-	// The dashboard's history, newest first: who made, changed, trashed or restored it and set its digests, and when. Read from the audit trail: the successful acts on it, without the request's context, and no more of a value than the entry itself holds. Readable by whoever sees the dashboard; one the caller does not see answers not found.
+	// The dashboard's history, newest first: who made, changed, trashed or restored it, and when - not who subscribed to its digest or removed one, a reader's own setting. Read from the audit trail: the successful acts on it, without the request's context, and no more of a value than the entry itself holds. Readable by whoever sees the dashboard; one the caller does not see answers not found.
 	//
 	// Corresponds with GET /dashboards/{dashboardId}/history (the `ListDashboardHistory` operationId).
 	ListDashboardHistory(ctx context.Context, dashboardId DashboardId, params *ListDashboardHistoryParams, reqEditors ...RequestEditorFn) (*http.Response, error)
@@ -58032,7 +58032,7 @@ func (c *Client) DraftDashboardFigures(ctx context.Context, dashboardId Dashboar
 
 // ListDashboardHistory A dashboard's history
 //
-// The dashboard's history, newest first: who made, changed, trashed or restored it and set its digests, and when. Read from the audit trail: the successful acts on it, without the request's context, and no more of a value than the entry itself holds. Readable by whoever sees the dashboard; one the caller does not see answers not found.
+// The dashboard's history, newest first: who made, changed, trashed or restored it, and when - not who subscribed to its digest or removed one, a reader's own setting. Read from the audit trail: the successful acts on it, without the request's context, and no more of a value than the entry itself holds. Readable by whoever sees the dashboard; one the caller does not see answers not found.
 //
 // Corresponds with GET /dashboards/{dashboardId}/history (the `ListDashboardHistory` operationId).
 func (c *Client) ListDashboardHistory(ctx context.Context, dashboardId DashboardId, params *ListDashboardHistoryParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -123654,7 +123654,7 @@ type ClientWithResponsesInterface interface {
 
 	// ListDashboardHistoryWithResponse A dashboard's history
 	//
-	// The dashboard's history, newest first: who made, changed, trashed or restored it and set its digests, and when. Read from the audit trail: the successful acts on it, without the request's context, and no more of a value than the entry itself holds. Readable by whoever sees the dashboard; one the caller does not see answers not found.
+	// The dashboard's history, newest first: who made, changed, trashed or restored it, and when - not who subscribed to its digest or removed one, a reader's own setting. Read from the audit trail: the successful acts on it, without the request's context, and no more of a value than the entry itself holds. Readable by whoever sees the dashboard; one the caller does not see answers not found.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -186194,7 +186194,7 @@ func (c *ClientWithResponses) DraftDashboardFiguresWithResponse(ctx context.Cont
 
 // ListDashboardHistoryWithResponse A dashboard's history
 //
-// The dashboard's history, newest first: who made, changed, trashed or restored it and set its digests, and when. Read from the audit trail: the successful acts on it, without the request's context, and no more of a value than the entry itself holds. Readable by whoever sees the dashboard; one the caller does not see answers not found.
+// The dashboard's history, newest first: who made, changed, trashed or restored it, and when - not who subscribed to its digest or removed one, a reader's own setting. Read from the audit trail: the successful acts on it, without the request's context, and no more of a value than the entry itself holds. Readable by whoever sees the dashboard; one the caller does not see answers not found.
 //
 // Returns a wrapper object for the known response body format(s).
 //

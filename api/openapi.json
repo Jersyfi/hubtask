@@ -3301,7 +3301,7 @@
         "x-hubtask-rest": "generated",
         "x-hubtask-cli": "dashboard history",
         "summary": "A dashboard's history",
-        "description": "The dashboard's history, newest first: who made, changed, trashed or restored it and set its digests, and when. Read from the audit trail: the successful acts on it, without the request's context, and no more of a value than the entry itself holds. Readable by whoever sees the dashboard; one the caller does not see answers not found.\n",
+        "description": "The dashboard's history, newest first: who made, changed, trashed or restored it, and when - not who subscribed to its digest or removed one, a reader's own setting. Read from the audit trail: the successful acts on it, without the request's context, and no more of a value than the entry itself holds. Readable by whoever sees the dashboard; one the caller does not see answers not found.\n",
         "parameters": [
           {
             "$ref": "#/components/parameters/Cursor"
