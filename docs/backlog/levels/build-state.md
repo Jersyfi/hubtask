@@ -77,9 +77,9 @@ Never two full verification runs at once; nothing runs beside `make gate-selftes
 | S13 Coherence pass | open | | |
 | S14 Presentation | open | | |
 
-**Next step (S5):** P7, `WorkItemCard` with the parent chip and the children's count and bar,
-then P8-P10 and P11, as [`stages/s5.md`](./stages/s5.md) cuts them; P1-P6 are done and recorded
-there. The owner's open items stand under [*Decisions*](#decisions). S3's R15 moves to S13.
+**Next step (S5):** the S5 checkpoint, which the steering session runs itself; the cut P1-P11 is
+complete and recorded in [`stages/s5.md`](./stages/s5.md). The owner's open items stand under
+[*Decisions*](#decisions). S3's R15 moves to S13.
 
 ## Decisions
 
