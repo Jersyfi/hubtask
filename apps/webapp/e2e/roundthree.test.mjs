@@ -123,7 +123,7 @@ test('chromium: the twist only on an entry with parts, and a list grouped by col
 
     // Grouped by column in the one panel *View* (E-21), which replaced the Group menu.
     await page.locator('[data-opener="view"]').click();
-    await page.locator('[data-view-panel] [data-grouping="column"]').click();
+    await page.locator('[data-view-panel]').getByRole('group', { name: 'Group by', exact: true }).getByRole('radio', { name: 'Column', exact: true }).check();
     await page.keyboard.press('Escape');
     await page.waitForTimeout(400);
     // Each column's group ends in its own add, said with the column (L-2, L-6); no second add at

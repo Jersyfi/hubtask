@@ -39,7 +39,7 @@ test('chromium: 1280 px - fields stand in columns, the panel groups by column, d
   assert.equal(await page.locator('[data-row] .cell[data-field="people"]').count(), 0, 'the column stayed');
 
   // Grouped by column: one head per column with its count, the column-less last.
-  await panel.locator('[data-grouping="column"]').click();
+  await panel.getByRole('group', { name: 'Group by', exact: true }).getByRole('radio', { name: 'Column', exact: true }).check();
   const groups = await page.locator('.level h2.group-head > span:first-child').allInnerTexts();
   assert.deepEqual(groups, [...BUCKETS.map((bucket) => bucket.name).filter((name) => groups.includes(name)), 'No column']);
   assert.equal(await page.locator('[data-grip]').count(), 0, 'a grouped list is dragged as if it were its manual order');

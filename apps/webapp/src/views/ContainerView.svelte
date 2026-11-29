@@ -1150,7 +1150,7 @@
   function groupingLabel(grouping: ListGrouping): string {
     if (!isParentGrouping(grouping)) return t(`app.list.group_${grouping}`);
     const named = looks.get(groupingLevel(grouping, aboveShown) ?? '')?.name ?? '';
-    return grouping === 'parent' ? t('app.view.group_parent', { level: named }) : t('app.view.group_ancestor', { level: named });
+    return grouping === 'parent' ? t('app.view.group_parent', { level: named }) : named;
   }
   /** Names typed into the line, looked up among what this reader already holds (ADR-0102). */
   const names: Names = {
@@ -1800,7 +1800,7 @@
       changed={viewChanged}
       layouts={panelLayouts}
       {levelChoices}
-      groupings={listOffer ? offeredGroupings(listOffer).map((each) => ({ value: each, label: groupingLabel(each), ...(isParentGrouping(each) ? { icon: looks.get(groupingLevel(each, aboveShown) ?? '')?.icon } : {}) })) : []}
+      groupings={listOffer ? offeredGroupings(listOffer).map((each) => ({ value: each, label: groupingLabel(each), ...(isParentGrouping(each) ? { icon: looks.get(groupingLevel(each, aboveShown) ?? '')?.icon } : {}), ...(each.startsWith('ancestor.') ? { hint: t('app.view.level_above') } : {}) })) : []}
       sortFields={sortFields.map((field) => ({ value: field, label: fieldLabel(field) }))}
       fields={listOffer ? offeredFields(listOffer).map((each) => ({ value: each, label: columnLabel(each), isNew: each === 'requester' || each === 'priority' || each === 'sla' || each.startsWith('cf.') })) : []}
       boardFields={boardFields}

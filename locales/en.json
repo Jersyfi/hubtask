@@ -6934,7 +6934,7 @@
   "app.view.show_tree": "Everything as a tree",
   "app.view.show_plural": "{shape, select, TASK {Tasks} WORK_PACKAGE {Work packages} ACTIVITY {Activities} other {Entries}}",
   "app.view.group_parent": "Parent ({level})",
-  "app.view.group_ancestor": "{level} · a level above",
+  "app.view.level_above": "a level above",
   "app.view.without_level": "Without {level}",
   "app.view.not_available": "Not available",
   "app.view.open": "Open",

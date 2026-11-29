@@ -178,6 +178,9 @@ test('chromium: 390 × 844 — Show is a page of the sheet that names what is sh
   assert.ok(reads.some((body) => levelOf(body.filter) === 'sub_task'), 'the read asks for the sub-tasks');
 });
 
+/** The answers of a radio group, by their labels, in their order. */
+const answers = (group) => group.getByRole('radio').evaluateAll((inputs) => inputs.map((input) => input.labels?.[0]?.textContent.trim()));
+
 /** The view panel opened on one level, by the keyboard. */
 async function showLevel(page, name) {
   await page.locator('[data-opener="view"]:visible').click();
@@ -190,10 +193,10 @@ test('chromium: stories grouped by their epic, each head the epic with its progr
   const { page, reads, errors } = await collection(t);
   await showLevel(page, 'Stories');
   const groupings = page.getByRole('group', { name: 'Group by', exact: true });
-  assert.deepEqual(await groupings.getByRole('button').allTextContents(), ['Not grouped', 'Type', 'Column', 'Parent (Epic)'], 'the stories\' parent is the one level above them, after what the list groups by itself');
+  assert.deepEqual(await answers(groupings), ['Not grouped', 'Type', 'Column', 'Parent (Epic)'], 'the stories\' parent is the one level above them, after what the list groups by itself, as radios');
   const before = reads.length;
-  await groupings.getByRole('button', { name: 'Parent (Epic)' }).focus();
-  await page.keyboard.press('Enter');
+  await groupings.getByRole('radio', { name: 'Parent (Epic)' }).focus();
+  await page.keyboard.press('Space');
   const heads = page.getByRole('heading', { level: 2 }).filter({ has: page.locator('.title') });
   await heads.filter({ hasText: 'Without Epic' }).waitFor({ timeout: 5_000 });
   const asked = reads.slice(before).find((body) => body.group_by);
@@ -223,10 +226,12 @@ test('chromium: sub-tasks grouped by the epic two levels up, a level above (UC-W
   const { page, reads, errors } = await collection(t);
   await showLevel(page, 'Sub-tasks');
   const groupings = page.getByRole('group', { name: 'Group by', exact: true });
-  assert.deepEqual(await groupings.getByRole('button').allTextContents(), ['Not grouped', 'Type', 'Column', 'Parent (Story)', 'Epic · a level above']);
+  assert.deepEqual(await answers(groupings), ['Not grouped', 'Type', 'Column', 'Parent (Story)', 'Epic']);
+  const epic = groupings.getByRole('radio', { name: 'Epic', exact: true });
+  assert.equal(await epic.evaluate((input) => document.getElementById(input.getAttribute('aria-describedby') ?? '')?.textContent.trim()), 'a level above', 'the level further up says so beneath its name');
   const before = reads.length;
-  await groupings.getByRole('button', { name: 'Epic · a level above' }).focus();
-  await page.keyboard.press('Enter');
+  await epic.focus();
+  await page.keyboard.press('Space');
   const heads = page.getByRole('heading', { level: 2 }).filter({ has: page.locator('.title') });
   await heads.filter({ hasText: 'Without Epic' }).waitFor({ timeout: 5_000 });
   const asked = reads.slice(before).find((body) => body.group_by);

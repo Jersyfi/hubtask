@@ -24,7 +24,7 @@
   import ViewSide from './ViewSide.svelte';
   import { holdsLevel, showLine, shownLevel, type ShowChoice } from './viewshow.ts';
 
-  type Option = { readonly value: string; readonly label: string; readonly isNew?: boolean; readonly icon?: IconName };
+  type Option = { readonly value: string; readonly label: string; readonly isNew?: boolean; readonly icon?: IconName; readonly hint?: string };
 
   interface Props {
     isOpen?: boolean;
@@ -262,12 +262,12 @@
       <section aria-labelledby="viewcfg-order">
         <h3 id="viewcfg-order">{t('app.viewcfg.order')}</h3>
         {#if isList && groupings.length > 1}
-          <p class="label">{t('app.viewcfg.group_by')}</p>
-          <div class="chips" role="group" aria-label={t('app.viewcfg.group_by')}>
-            {#each groupings as each (each.value)}
-              <button type="button" class="chip" aria-pressed={setup.grouping === each.value} data-grouping={each.value} onclick={() => (setup = { ...setup, grouping: each.value })}>{#if each.icon}<Icon name={each.icon} size="sm" />{/if}{each.label}</button>
-            {/each}
-          </div>
+          <p class="label" id="viewcfg-group">{t('app.viewcfg.group_by')}</p>
+          <Radio
+            labelledBy="viewcfg-group"
+            options={groupings.map((each) => ({ value: each.value, label: each.label, ...(each.icon ? { icon: each.icon } : {}), ...(each.hint ? { hint: each.hint } : {}) }))}
+            bind:value={() => setup.grouping, (grouping) => (setup = { ...setup, grouping })}
+          />
         {/if}
         <div class="sort">
           <Select label={t('app.viewcfg.sort_by')} options={[{ value: '', label: t('app.query.sort_manual') }, ...sortFields]} value={setup.order?.field ?? ''} onchange={(event) => { const field = (event.currentTarget as HTMLSelectElement).value; setup = { ...setup, order: field ? { field, dir: setup.order?.dir ?? 'ASC' } : undefined }; }} />
@@ -382,7 +382,6 @@
   .layout[aria-pressed='true'] { border-color: var(--accent-primary); background: var(--accent-primary-subtle); box-shadow: inset 0 0 0 var(--bw-hairline) var(--accent-primary); }
   .chips { display: flex; flex-wrap: wrap; gap: var(--sp-100); }
   .chip { min-block-size: var(--layout-target); padding-inline: var(--sp-150); font-size: var(--fs-075); color: var(--text-primary); background: var(--bg-surface); border: var(--bw-hairline) solid var(--border-default); border-radius: var(--r-md); cursor: pointer; }
-  .chip:has(:global(svg)) { display: inline-flex; align-items: center; gap: var(--sp-050); }
   .chip[aria-pressed='true'] { color: var(--text-brand); border-color: var(--accent-primary); background: var(--accent-primary-subtle); }
   .sort { display: flex; flex-wrap: wrap; align-items: flex-end; gap: var(--sp-100); }
   .new { font-weight: var(--fw-semibold); font-size: var(--fs-065); color: var(--text-brand); background: var(--accent-primary-subtle); border-radius: var(--r-full); padding-inline: var(--sp-100); }
