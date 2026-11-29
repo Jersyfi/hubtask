@@ -81,7 +81,8 @@ class Page {
     };
   }
 
-  #note = $state<PageNote | undefined>(undefined);
+  // Raw: the cleanup compares the note it set, which a deep proxy would never equal.
+  #note = $state.raw<PageNote | undefined>(undefined);
 
   /** What the phone bar says under the title, where the page has a state worth seeing there. */
   get note(): PageNote | undefined {
