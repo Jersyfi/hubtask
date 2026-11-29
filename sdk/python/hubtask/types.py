@@ -6584,7 +6584,7 @@ class Whiteboard(TypedDict, total=False):
     order_key: str | None
 
 class WhiteboardRead(TypedDict, total=False):
-    """A board with its objects and whether the reader may draw on it."""
+    """A board with its objects, how full it is and whether the reader may draw on it."""
     id: Required[str]
     hub_id: Required[str]
     title: Required[str]
@@ -6599,6 +6599,8 @@ class WhiteboardRead(TypedDict, total=False):
     parent_page_id: str | None
     order_key: str | None
     writable: Required[bool]
+    scene_bytes: Required[int]
+    file_count: Required[int]
 
 class CiAttribute(TypedDict, total=False):
     key: Required[str]

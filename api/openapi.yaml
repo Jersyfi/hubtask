@@ -25772,7 +25772,9 @@ paths:
       summary: Make a new whiteboard
       description: >
         Makes a board in the hub, empty or with objects - a template's, or the `elements` of a
-        board exported before, which reads the export back. Needs WRITE_ITEMS on the hub.
+        board exported before, which reads the export back. Objects whose stored form is larger
+        than max_board_scene_bytes (/meta/capabilities) are refused with
+        `whiteboards.scene_too_large`. Needs WRITE_ITEMS on the hub.
       requestBody:
         required: true
         content:
@@ -25819,7 +25821,9 @@ paths:
       summary: Rename a whiteboard or save its objects
       description: >
         Writes the title, or the board's objects sent whole in drawing order - what the editors of
-        the live document save beside it. Without `If-Match` the write lands on what stands. Needs
+        the live document save beside it. Without `If-Match` the write lands on what stands.
+        Objects whose stored form is larger than max_board_scene_bytes (/meta/capabilities) are
+        refused with `whiteboards.scene_too_large`, its params `maximum` and `size`. Needs
         WRITE_ITEMS on the hub.
       parameters:
         - $ref: "#/components/parameters/IfMatch"
@@ -43614,6 +43618,10 @@ components:
           items: { $ref: "#/components/schemas/RoleDescription" }
         limits:
           type: object
+          description: >
+            The installation's bounds a client reads instead of being refused - among them a
+            whiteboard's: max_board_elements objects, max_board_scene_bytes bytes of objects as
+            stored, and max_board_files files placed on it.
           additionalProperties: true
         features:
           type: object
@@ -44872,13 +44880,15 @@ components:
             after the keyed ones, by title, until it is moved.
 
     WhiteboardRead:
-      description: A board with its objects and whether the reader may draw on it.
+      description: A board with its objects, how full it is and whether the reader may draw on it.
       allOf:
         - $ref: "#/components/schemas/Whiteboard"
         - type: object
-          required: [elements, writable]
+          required: [elements, writable, scene_bytes, file_count]
           properties:
             writable: { type: boolean, description: "The reader may draw on the board." }
+            scene_bytes: { type: integer, description: "The stored objects' size in bytes; at most max_board_scene_bytes (/meta/capabilities)." }
+            file_count: { type: integer, description: "How many files are placed on the board; at most max_board_files." }
 
     CiAttribute:
       type: object

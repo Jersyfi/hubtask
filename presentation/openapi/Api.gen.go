@@ -15279,7 +15279,9 @@ type Capabilities struct {
 
 	// Legal The four links this installation is obliged to show, resolved for the caller's workspace or - where the caller has none - for the installation itself.
 	// Here as well as on `GET /auth/sign-in-rules`, and not by duplication: that route is what a signed-out card reads, and a footer inside the application needs the same four without asking a sign-in route for them. A link the installation never set is **absent**, not empty: a private installation owes nobody an imprint, and four links pointing nowhere are worse than none.
-	Legal  *LegalLinks             `json:"legal,omitempty"`
+	Legal *LegalLinks `json:"legal,omitempty"`
+
+	// Limits The installation's bounds a client reads instead of being refused - among them a whiteboard's: max_board_elements objects, max_board_scene_bytes bytes of objects as stored, and max_board_files files placed on it.
 	Limits *map[string]interface{} `json:"limits,omitempty"`
 
 	// ModulesOn The modules on at the caller's workspace, in the order of `Module`; empty in a new workspace. Caller-scoped like `workspace_permissions`: absent for an anonymous caller. A client shows a module's screens, menus, fields and words only where it is listed here; an operation of a module that is off is refused through every door with `403 module.off`, the module as its parameter.
@@ -28324,7 +28326,7 @@ type WhiteboardMove struct {
 	ParentPageId *openapi_types.UUID `json:"parent_page_id,omitempty"`
 }
 
-// WhiteboardRead A board with its objects and whether the reader may draw on it.
+// WhiteboardRead A board with its objects, how full it is and whether the reader may draw on it.
 type WhiteboardRead struct {
 	CreatedAt time.Time          `json:"created_at"`
 	CreatedBy openapi_types.UUID `json:"created_by"`
@@ -28332,6 +28334,9 @@ type WhiteboardRead struct {
 	// ElementCount How many objects the board holds.
 	ElementCount int                 `json:"element_count"`
 	Elements     []WhiteboardElement `json:"elements"`
+
+	// FileCount How many files are placed on the board; at most max_board_files.
+	FileCount int `json:"file_count"`
 
 	// HubId The hub the board belongs to.
 	HubId openapi_types.UUID `json:"hub_id"`
@@ -28342,10 +28347,13 @@ type WhiteboardRead struct {
 
 	// ParentPageId The page of the same hub the board stands under in the content tree; null for the top of the space. A board has no children of its own, and its access stays its hub's.
 	ParentPageId *openapi_types.UUID `json:"parent_page_id,omitempty"`
-	Title        string              `json:"title"`
-	TrashedAt    *time.Time          `json:"trashed_at"`
-	UpdatedAt    time.Time           `json:"updated_at"`
-	UpdatedBy    openapi_types.UUID  `json:"updated_by"`
+
+	// SceneBytes The stored objects' size in bytes; at most max_board_scene_bytes (/meta/capabilities).
+	SceneBytes int                `json:"scene_bytes"`
+	Title      string             `json:"title"`
+	TrashedAt  *time.Time         `json:"trashed_at"`
+	UpdatedAt  time.Time          `json:"updated_at"`
+	UpdatedBy  openapi_types.UUID `json:"updated_by"`
 
 	// Version The optimistic lock.
 	Version int `json:"version"`
