@@ -237,6 +237,12 @@
     ),
   );
 
+  // Workflows' options decide the administration rows an option brings (*Levels*), so the palette
+  // reads them while it is open, as the frame does while the administration is.
+  $effect(() => {
+    if (isOpen && reach.isAdministrationReachable) return untrack(() => levelRows.watchOptions());
+  });
+
   /**
    * Every catalogue setting at each level the reader reaches (configuration/ui.md A7), read only
    * while the palette is open for somebody who reaches a settings screen of the catalogue.

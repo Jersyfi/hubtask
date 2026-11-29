@@ -257,3 +257,14 @@ test('chromium: a level\'s panel says its switches for the level, the switch aft
   assert.ok((await alone.boundingBox()).x > (await label.boundingBox()).x, 'the switch stands after its label, as the scene draws it');
   assert.equal(await panel.getByText('Skipping is a choice', { exact: false }).count(), 1, 'a work level says how skipping works');
 });
+
+test('chromium: the palette finds Levels before the administration was opened (UC-WRK-47 check 2)', async (t) => {
+  const { page } = await editor(t, { path: '/' });
+  await page.getByRole('main').waitFor({ timeout: 10_000 });
+  await page.evaluate(() => (document.activeElement instanceof HTMLElement ? document.activeElement.blur() : undefined));
+  await page.keyboard.press('Control+k');
+  await page.getByRole('listbox').first().waitFor({ timeout: 5_000 });
+  await page.keyboard.type('Levels');
+  const found = await page.getByRole('option').filter({ hasText: 'Go to Levels' }).first().waitFor({ timeout: 5_000 }).then(() => true, () => false);
+  assert.equal(found, true, 'the palette offers Levels');
+});
