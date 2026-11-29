@@ -2168,6 +2168,7 @@ type JumbleEntry struct {
 	MeantForKind *string
 	MeantForID   pgtype.UUID
 	IntakeReason *string
+	TargetPageID pgtype.UUID
 }
 
 type JumbleIntake struct {

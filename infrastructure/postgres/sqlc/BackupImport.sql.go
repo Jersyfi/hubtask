@@ -6439,6 +6439,7 @@ INSERT INTO jumble_entry (
   suggestion,
   status,
   target_item_id,
+  target_page_id,
   received_at,
   processed_at,
   created_by
@@ -6457,6 +6458,7 @@ SELECT
   r.suggestion,
   r.status,
   r.target_item_id,
+  r.target_page_id,
   r.received_at,
   r.processed_at,
   r.created_by
@@ -6477,6 +6479,7 @@ ON CONFLICT (id) DO UPDATE SET
   suggestion = EXCLUDED.suggestion,
   status = EXCLUDED.status,
   target_item_id = EXCLUDED.target_item_id,
+  target_page_id = EXCLUDED.target_page_id,
   received_at = EXCLUDED.received_at,
   processed_at = EXCLUDED.processed_at,
   created_by = EXCLUDED.created_by

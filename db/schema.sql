@@ -2612,6 +2612,8 @@ CREATE TABLE jumble_entry (
   suggestion   jsonb,
   status       text NOT NULL DEFAULT 'NEW' CHECK (status IN ('NEW','PROCESSED','DISMISSED')),
   target_item_id uuid,
+  -- The note a captured line was filed as (migration 0462), as target_item_id names the item.
+  target_page_id uuid,
   received_at  timestamptz NOT NULL DEFAULT now(),
   processed_at timestamptz,
   -- The account that submitted the entry, where an account did; empty for a mail or a webhook
