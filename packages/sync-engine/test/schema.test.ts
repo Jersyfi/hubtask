@@ -2,8 +2,10 @@
 // Copyright (c) 2026 Jérôme Bastian Winkel
 
 // The change records the replica holds for levels, entries and settings, as contract §16 writes
-// them. The types are the subject: `pnpm typecheck` refuses a record these shapes do not admit,
-// and the assertions read the members a client draws from.
+// them. The types are the subject: `pnpm typecheck` refuses a record these shapes do not admit.
+// The assertions only read back the members a client draws from - nothing reads these records at
+// run time yet, so a type change breaks the typecheck here, not a run. The replica's mapping of a
+// level record, which will, comes with the levels' screens (the levels specification's clients.md §5).
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
