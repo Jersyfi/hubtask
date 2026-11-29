@@ -9,6 +9,7 @@ import { TransportError } from '@hubtask/sync-engine';
 import { formatDateTime } from './i18n/datetime.ts';
 import { createMessages } from './i18n/messages.ts';
 import { SOURCE } from './i18n/source.ts';
+import GERMAN from '../../../../locales/de.json' with { type: 'json' };
 import { isNoSuchObject, isObjectId, needsConnection, renderProblem, renderRefusal } from './problem.ts';
 
 const messages = createMessages({ locale: 'en', catalogues: [SOURCE], onProblem: () => {} });
@@ -340,10 +341,21 @@ test('a write refused for want of a connection is told apart from a refusal', ()
   assert.equal(needsConnection(new TransportError('problem', { status: 409, code: 'conflict', detailCode: 'pages.parent_other_space' })), false);
 });
 
-test('a board refused as too large names both sizes as a person reads them, not in bytes', () => {
+// Two sizes a few kilobytes apart read the same at one decimal ("at most 4.2 MB; these take
+// 4.2 MB"): the sentence names the limit and how far the board is over it.
+test('a board refused as too large names the limit and the excess as a person reads them, not in bytes', () => {
   const rendered = renderProblem(
     new TransportError('problem', { status: 422, code: 'validation_failed', detailCode: 'whiteboards.scene_too_large', params: { maximum: '4194304', size: '4200311' } }),
     messages,
   );
-  assert.equal(rendered.message, 'A whiteboard\'s objects may take at most 4.2 MB; these take 4.2 MB.');
+  assert.equal(rendered.message, 'A whiteboard\'s objects may take at most 4.2 MB; these take 6 kB more.');
+});
+
+test('the German sentence names the limit and the excess too', () => {
+  const german = createMessages({ locale: 'de', catalogues: [GERMAN as Record<string, string>, SOURCE], onProblem: () => {} });
+  const rendered = renderProblem(
+    new TransportError('problem', { status: 422, code: 'validation_failed', detailCode: 'whiteboards.scene_too_large', params: { maximum: '4194304', size: '4200311' } }),
+    german,
+  );
+  assert.equal(rendered.message, 'Die Objekte eines Whiteboards dürfen höchstens 4,2 MB belegen; diese belegen 6 kB mehr.');
 });

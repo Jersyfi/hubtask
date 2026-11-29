@@ -74,9 +74,19 @@ const KIND_CODES = {
  * Refusals whose parameters are sizes in bytes: the server's sentence names the unit, so the web
  * app says them in its own words, the sizes written as a file's size is.
  */
-const IN_BYTES: Readonly<Record<string, { code: string; params: readonly string[] }>> = {
-  'whiteboards.scene_too_large': { code: 'app.whiteboards.scene_too_large', params: ['maximum', 'size'] },
+const IN_BYTES: Readonly<Record<string, { code: string; params: readonly string[]; over?: readonly [size: string, maximum: string] }>> = {
+  // The two sizes lie a few kilobytes apart and read alike at one decimal: the sentence says the
+  // limit and the excess, `over`.
+  'whiteboards.scene_too_large': { code: 'app.whiteboards.scene_too_large', params: ['maximum', 'size', 'over'], over: ['size', 'maximum'] },
 };
+
+/** The refusal's parameters with its excess, `over`, where its entry names one. */
+function withExcess(params: Readonly<Record<string, string>> | undefined, detailCode: string | undefined): Readonly<Record<string, string>> | undefined {
+  const over = detailCode ? IN_BYTES[detailCode]?.over : undefined;
+  if (!over || !params) return params;
+  const excess = Number(params[over[0]]) - Number(params[over[1]]);
+  return Number.isFinite(excess) && excess > 0 ? { ...params, over: String(excess) } : params;
+}
 
 /** The codes to try, most specific first. */
 function candidates(error: TransportError): string[] {
@@ -146,7 +156,7 @@ export function renderProblem(error: TransportError, messages: Messages, now: nu
   // inside its own sentence. Where it does, showing it again beneath would say it twice.
   const params: MessageParams = {
     retry_at: retryAt(error, messages, now),
-    ...readable(error.params, messages, (error.detailCode ? IN_BYTES[error.detailCode]?.params : undefined) ?? []),
+    ...readable(withExcess(error.params, error.detailCode), messages, (error.detailCode ? IN_BYTES[error.detailCode]?.params : undefined) ?? []),
     ...(error.requestId ? { request_id: error.requestId } : {}),
   };
 

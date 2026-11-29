@@ -12255,7 +12255,7 @@
   "app.whiteboards.ungroup": "Undo the group",
   "app.whiteboards.ungrouped": "The group is undone.",
   "app.whiteboards.results": "Results, most votes first",
-  "app.whiteboards.scene_too_large": "A whiteboard's objects may take at most {maximum}; these take {size}.",
+  "app.whiteboards.scene_too_large": "A whiteboard's objects may take at most {maximum}; these take {over} more.",
   "app.whiteboards.save_failed_title": "Saving failed.",
   "app.whiteboards.save_failed_detail": "Your changes stay on this device, and the next change tries again.",
   "app.whiteboards.save_retry": "Try again",

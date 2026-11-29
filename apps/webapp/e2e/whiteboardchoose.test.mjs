@@ -462,7 +462,7 @@ test('chromium: a save the server refuses as too large is said on the screen, an
   assert.equal(await status.getAttribute('data-tone'), 'danger');
   const note = page.locator('[data-board-save-failed]');
   // Said once, in the note, the sizes as a person reads them; no toast says it again (scene states).
-  assert.match(await note.textContent(), /Saving failed\.\s*A whiteboard's objects may take at most 4\.2 MB; these take 4\.2 MB\.\s*Your changes stay on this device/u);
+  assert.match(await note.textContent(), /Saving failed\.\s*A whiteboard's objects may take at most 4\.2 MB; these take 6 kB more\.\s*Your changes stay on this device/u);
   assert.equal(await page.locator('.toast[data-tone=danger]').count(), 0, 'a toast says the failed save a second time');
   const asked = saved.length;
   await note.getByRole('button', { name: 'Try again' }).click();
