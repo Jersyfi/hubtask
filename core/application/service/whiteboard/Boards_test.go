@@ -577,3 +577,23 @@ func TestATrashBeyondAPageNamesTheNextPage(t *testing.T) {
 		t.Fatalf("the last page names a next one: %v, %v", next, err)
 	}
 }
+
+// UC-WRK-50 check 18: a board is exported within the reader's rights - one who may not read its hub
+// gets it as not found, and nothing is recorded as an export.
+func TestABoardIsNotExportedToAReaderWithoutRead(t *testing.T) {
+	s, _, sink := studio(gate{})
+	board, err := CreateWhiteboard{Studio: s}.Execute(context.Background(), actor(anna), CreateWhiteboardCommand{HubID: private, Title: "Mine"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	before := len(sink.entries)
+	export := ExportWhiteboard{Studio: s}.Descriptor().Handler
+	if _, err := export.Invoke(context.Background(), actor(bert), usecase.Input{"whiteboard_id": board.ID.String()}); !errors.Is(err, shared.ErrNotFound) {
+		t.Errorf("a reader without READ exported the board: %v", err)
+	}
+	for _, entry := range sink.entries[before:] {
+		if entry.Action == BoardExportedAction {
+			t.Error("a refused export was recorded as an export")
+		}
+	}
+}

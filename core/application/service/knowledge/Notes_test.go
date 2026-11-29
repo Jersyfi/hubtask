@@ -212,3 +212,16 @@ func TestAPostsPageIsExportedByItsAudience(t *testing.T) {
 		t.Errorf("a reader without READ exported the post: %v", err)
 	}
 }
+
+// UC-WRK-50 check 18: with the Wiki off a note is exported within the reader's rights alone.
+func TestANoteIsNotExportedToAReaderWithoutRead(t *testing.T) {
+	f := newFixture()
+	f.space.Options = wikiOff{}
+	note := f.create(t, anna, private, "", "Mine", "x")
+	if _, err := (ExportPage{Space: f.space}).Execute(context.Background(), as(bert), note.ID, false, domain.FormatMarkdown); !errors.Is(err, shared.ErrNotFound) {
+		t.Errorf("a reader without READ exported the note: %v", err)
+	}
+	if files, err := (ExportPage{Space: f.space}).Execute(context.Background(), as(anna), note.ID, false, domain.FormatMarkdown); err != nil || len(files) != 1 {
+		t.Errorf("its writer exports %+v, %v", files, err)
+	}
+}
