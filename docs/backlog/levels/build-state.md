@@ -65,22 +65,23 @@ Never two full verification runs at once; nothing runs beside `make gate-selftes
 | S1 Server: levels and hierarchy | closed (checkpoint green, review fixed) | in the record | Levels, the ladder and the hierarchy on the server: migrations 0451-0458, measured at 10⁶; the record is [`stages/s1.md`](./stages/s1.md). |
 | S2 Server: views and grouping | closed (checkpoint green, review fixed) | in the record | Views and grouping on the server, cut into P1-P11; the record is [`stages/s2.md`](./stages/s2.md). |
 | S3 Server: products and options | closed (checkpoint green, review fixed) | in the record | Products and options on the server, cut into P1-P11; the record is [`stages/s3.md`](./stages/s3.md). |
-| S4 Server: the base | in progress | in the record | The base on the server, notes and the functions of every object, with F-2 and F-3 (choice 8), cut into P1-P17; the record is [`stages/s4.md`](./stages/s4.md). |
+| S4 Server: the base | closed (checkpoint green, review fixed) | in the record | The base on the server, notes and the functions of every object, with F-2 and F-3 (choice 8), cut into P1-P17; the record is [`stages/s4.md`](./stages/s4.md). |
 | S5 Design-system foundation | open | | |
 | S6 Family: structure | open | | |
 | S7 Family: views | open | | |
 | S8 Family: parents across places | open | | |
-| S9 Family: products and options | open | | |
+| S9 Family: products and options | open | | S9 draws *Drafts* and *Verification* as two options, by decision #251, where the mockups still show one switch. |
 | S10 Family: the base and the start | open | | |
 | S11 Templates | open | | |
 | S12 Words | open | | |
 | S13 Coherence pass | open | | |
 | S14 Presentation | open | | |
 
-**Next step (S4):** the S4 checkpoint, which the steering session runs itself; 170's second
-measurement (choice 415) is done and its index kept (choice 423). The [S4 record](./stages/s4.md)
-holds P1-P17, done, and the cut is complete. The owner's open items stand under
-[*Decisions*](#decisions). R15 moves to S13.
+**Next step (S5):** the design-system foundation, as
+[`specification/build.md`](./specification/build.md) §3 cuts it under *S5 — Design-system
+foundation*: the components of [`clients.md`](./specification/clients.md) §3 with their stories,
+and the replica's types of §5. S4 is closed; its record is [`stages/s4.md`](./stages/s4.md). The
+owner's open items stand under [*Decisions*](#decisions). S3's R15 moves to S13.
 
 ## Decisions
 
