@@ -944,9 +944,9 @@ ignores unknown members (`api-guidelines.md` §1.2, item 3).
         scene_version: { type: integer, enum: [1, 2], description: "The version of the scene the client writes; 1 when not sent. A save of objects that does not name version 2 is refused with whiteboards.scene_version_old while the board's saved objects hold tables, the new outlines, heads, lines, rotation, text sizes or page and board cards, since it would drop what it does not know." }
     # WhiteboardRead gains, required: scene_version, scene_bytes, file_count; optional: unplaced_media
         scene_version: { type: integer, enum: [1, 2], description: "The version of the stored scene." }
-        scene_bytes: { type: integer, description: "The stored scene's size in bytes; at most max_board_scene_bytes (/meta/capabilities)." }
+        scene_bytes: { type: integer, description: "The stored objects' size in bytes. A save larger than max_board_scene_bytes (/meta/capabilities) is refused; a board stored before that limit existed may be larger." }
         file_count: { type: integer, description: "How many files are placed on the board; at most max_board_files." }
-        unplaced_media: { type: array, items: { type: string, format: uuid }, description: "Only in the answer to a save: files the saved objects name that are not placed on the board and were not the caller's to place; they draw as their place until placed." }
+        unplaced_media: { type: array, items: { type: string, format: uuid }, description: "Only in the answer to a make or a save, and only when there are any: files the saved objects name that are not placed on the board and were not the caller's own to place; they draw as their place until placed." }
     # WhiteboardExport:
         version: { type: integer, enum: [1, 2] }        # answered 2 from this release
         files:

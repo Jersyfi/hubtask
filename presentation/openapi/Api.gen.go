@@ -28348,12 +28348,12 @@ type WhiteboardRead struct {
 	// ParentPageId The page of the same hub the board stands under in the content tree; null for the top of the space. A board has no children of its own, and its access stays its hub's.
 	ParentPageId *openapi_types.UUID `json:"parent_page_id,omitempty"`
 
-	// SceneBytes The stored objects' size in bytes; at most max_board_scene_bytes (/meta/capabilities).
+	// SceneBytes The stored objects' size in bytes. A save larger than max_board_scene_bytes (/meta/capabilities) is refused; a board stored before that limit existed may be larger.
 	SceneBytes int        `json:"scene_bytes"`
 	Title      string     `json:"title"`
 	TrashedAt  *time.Time `json:"trashed_at"`
 
-	// UnplacedMedia Only in the answer to a make or a save, and only when there are any: files the saved objects name that are not placed on the board and were not the caller's own to place. They draw as their place until placed (attachWhiteboardMedia). The caller's own confirmed uploads are placed by the save itself.
+	// UnplacedMedia Only in the answer to a make or a save, and only when there are any: files the saved objects name that are not placed on the board and were not the caller's own to place. They draw as their place until placed (attachWhiteboardMedia). The caller's own confirmed uploads staged as attachments are placed by the save itself.
 	UnplacedMedia *[]openapi_types.UUID `json:"unplaced_media,omitempty"`
 	UpdatedAt     time.Time             `json:"updated_at"`
 	UpdatedBy     openapi_types.UUID    `json:"updated_by"`
