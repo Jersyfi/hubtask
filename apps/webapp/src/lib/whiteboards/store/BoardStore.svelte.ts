@@ -814,13 +814,6 @@ export class BoardStore {
     announcer.say(t('app.whiteboards.connected'));
   }
 
-  /** An arrow from the chosen object: the next press on another object ends it. */
-  arrowFrom(): void {
-    if (!this.chosen) return;
-    this.pickTool('CONNECTOR', false);
-    announcer.say(t('app.whiteboards.connect_hint_pointer'));
-  }
-
   /** The objects a picker offers: every one but connectors, strokes and those left out. */
   others(leaveOut: readonly string[]): { value: string; label: string }[] {
     return this.elements
