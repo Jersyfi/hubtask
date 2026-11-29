@@ -1995,6 +1995,7 @@ func run() error {
 		Journal:  postgres.NewInstanceJournal(cursors),
 		Accounts: accounts, Redemption: signInStore, Grants: grants,
 		Containers: containers, Buckets: buckets, Labels: labels, Structure: structures,
+		Notes:  postgres.NewPageRepository(),
 		Events: outbox, Changes: changes, Audit: auditSink, Renderer: renderer,
 		Domains: domains, Text: forms,
 		UnitOfWork: unitOfWork, Clock: clockadapter.System{}, IDs: ids, HLC: hybrid,

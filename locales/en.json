@@ -14056,6 +14056,8 @@
   "app.notes.shared": "Shared with you",
   "app.notes.shared_none": "Nothing shared with you yet",
   "app.notes.shared_none_body": "When somebody shares a page with you, it is listed here to read.",
+  "app.notes.seed_title": "A first note",
+  "app.notes.seed_body": "Notes stand beside your lists. Write down what you want to keep: a quote, a meeting, an idea. When a line becomes work, make an entry of it.",
   "app.time.first_record": "Record the first time",
   "app.time.empty_side_kinds": "Set up kinds of work",
   "app.time.empty_side": "Set your capacity",

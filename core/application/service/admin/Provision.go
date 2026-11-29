@@ -21,11 +21,13 @@ import (
 	identityrepo "github.com/Jersyfi/hubtask/core/application/repository/identity"
 	"github.com/Jersyfi/hubtask/core/application/repository/outbox"
 	changelog "github.com/Jersyfi/hubtask/core/application/repository/sync"
+	knowledgeservice "github.com/Jersyfi/hubtask/core/application/service/knowledge"
 	"github.com/Jersyfi/hubtask/core/application/service/platform"
 	appshared "github.com/Jersyfi/hubtask/core/application/shared"
 	"github.com/Jersyfi/hubtask/core/application/usecase"
 	"github.com/Jersyfi/hubtask/core/domain/event"
 	domain "github.com/Jersyfi/hubtask/core/domain/model/identity"
+	knowledge "github.com/Jersyfi/hubtask/core/domain/model/knowledge"
 	"github.com/Jersyfi/hubtask/core/domain/model/shared"
 	work "github.com/Jersyfi/hubtask/core/domain/model/work"
 	"github.com/Jersyfi/hubtask/core/domain/service"
@@ -84,6 +86,11 @@ type (
 	}
 	LabelSeeder interface {
 		Insert(ctx context.Context, label work.Label) error
+	}
+	// NoteSeeder is the page store's write of a note and of its first version.
+	NoteSeeder interface {
+		Insert(ctx context.Context, page knowledge.Page) error
+		InsertVersion(ctx context.Context, version knowledge.Version) error
 	}
 	// StructureInForce is the resolver every reader of a structure uses (the work service's
 	// StructureResolver), asked inside the provisioning transaction.
@@ -158,6 +165,9 @@ type ProvisionTenant struct {
 	Containers ContainerSeeder
 	Buckets    BucketSeeder
 	Labels     LabelSeeder
+	// Notes writes the seeded hub's one note (UC-WRK-50 check 1). Nil is a build without the page
+	// store, which only a test makes: the hub then starts without a note.
+	Notes NoteSeeder
 	// Structure answers the structure in force for the example collection, whose columns follow
 	// the rule every new collection's do (work.StartingColumns, UC-WRK-31 check 1). Nil is a build
 	// without the resolver, which only a test makes: the collection then starts without columns,
@@ -492,7 +502,61 @@ func (h ProvisionTenant) seedStructure(
 		}
 	}
 
+	if err := h.seedNote(ctx, tenant, owner, actor, hub.ID, name, now); err != nil {
+		return "", "", err
+	}
 	return hub.ID, collection.ID, nil
+}
+
+// The seeded note's codes. Rendered once, in the workspace's language: the owner's redemption
+// renames the structure (LocaliseSeed), not a note, whose words are its writer's from then on.
+const (
+	seedNoteTitle = "app.notes.seed_title"
+	seedNoteBody  = "app.notes.seed_body"
+)
+
+// seedNote writes the hub's one note as a written note stands: its first version, its change
+// entry for the hub's devices and its trail entry, the words as fingerprints (rule 10).
+func (h ProvisionTenant) seedNote(
+	ctx context.Context, tenant domain.Tenant, owner domain.Account, actor appshared.ActorContext,
+	hubID shared.ID, name func(string) string, now time.Time,
+) error {
+	if h.Notes == nil {
+		return nil
+	}
+	note, err := knowledge.NewPage(knowledge.NewPageInput{
+		ID: h.IDs.NewID(), TenantID: tenant.ID, HubID: hubID,
+		Title: name(seedNoteTitle), Body: name(seedNoteBody), OrderKey: firstOrderKey(),
+		CreatedBy: owner.ID, Now: now, Text: h.Text,
+	})
+	if err != nil {
+		return err
+	}
+	if err := h.Notes.Insert(ctx, note); err != nil {
+		return err
+	}
+	version, _ := knowledge.Snapshot(nil, note, owner.ID, now)
+	if err := h.Notes.InsertVersion(ctx, version); err != nil {
+		return err
+	}
+	if err := h.Changes.Record(ctx, changelog.Change{
+		TenantID: tenant.ID, Entity: knowledge.DocumentKind, EntityID: note.ID,
+		Op: changelog.Upsert, ContainerID: hubID, ActorID: owner.ID,
+		HLC: h.HLC.Next(), Payload: knowledgeservice.PageOutput(note, true, now),
+	}); err != nil {
+		return err
+	}
+	return h.Audit.Append(ctx, audit.Entry{
+		TenantID: tenant.ID, OccurredAt: now, Action: knowledgeservice.PageCreatedAction,
+		Outcome: audit.OutcomeSuccess, Severity: audit.SeverityInfo,
+		ActorKind: actor.Kind, ActorID: actor.AccountID, ActorLabel: actor.AccountName,
+		TargetType: knowledge.DocumentKind, TargetID: note.ID,
+		Context: audit.Context{RequestID: correlation.RequestIDFrom(ctx)},
+		Changes: audit.Changes(
+			audit.Change{Field: knowledge.FieldTitle, Classification: audit.Sensitive, To: note.Title},
+			audit.Change{Field: knowledge.FieldBody, Classification: audit.Sensitive, To: note.Body},
+		),
+	})
 }
 
 func (h ProvisionTenant) seedContainer(

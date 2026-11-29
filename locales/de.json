@@ -14056,6 +14056,8 @@
   "app.notes.shared": "Mit dir geteilt",
   "app.notes.shared_none": "Noch nichts mit dir geteilt",
   "app.notes.shared_none_body": "Teilt jemand eine Seite mit dir, steht sie hier zum Lesen.",
+  "app.notes.seed_title": "Eine erste Notiz",
+  "app.notes.seed_body": "Notizen stehen neben deinen Listen. Schreib auf, was du behalten willst: ein Angebot, ein Treffen, eine Idee. Wird aus einer Zeile Arbeit, mach einen Eintrag daraus.",
   "app.time.first_record": "Erste Zeit erfassen",
   "app.time.empty_side_kinds": "Tätigkeiten einrichten",
   "app.time.empty_side": "Kapazität festlegen",
