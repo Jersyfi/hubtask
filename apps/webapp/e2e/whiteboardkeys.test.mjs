@@ -448,6 +448,14 @@ test('chromium: Ctrl or ⌘ with + − 0 zoom, Shift+1 and Shift+2 fit, the arro
   await page.waitForResponse((response) => response.request().method() === 'PATCH' && response.url().endsWith(BOARD_ID), { timeout: 10_000 });
   const note = saved.at(-1)?.elements?.find((e) => e.id === 's1') ?? {};
   assert.deepEqual([note.width, note.height], [190, 200], 'the save does not carry the new size');
+  // Shift+F10 and the context-menu key open the chosen object's menu.
+  for (const key of ['Shift+F10', 'ContextMenu']) {
+    await page.keyboard.press(key);
+    const menu = page.getByRole('menu', { name: 'Sticky note' });
+    await menu.waitFor({ timeout: 5_000 });
+    await page.keyboard.press('Escape');
+    await menu.waitFor({ state: 'detached', timeout: 5_000 });
+  }
   assert.deepEqual(failures, []);
 });
 

@@ -33,6 +33,7 @@
   import FirstUse from './chrome/FirstUse.svelte';
   import FollowNote from './chrome/FollowNote.svelte';
   import FullnessNote from './chrome/FullnessNote.svelte';
+  import ObjectMenu from './chrome/ObjectMenu.svelte';
   import FramePager from './chrome/FramePager.svelte';
   import AddressDialog from './chrome/dialogs/AddressDialog.svelte';
   import ConnectDialog from './chrome/dialogs/ConnectDialog.svelte';
@@ -184,6 +185,7 @@
   >
     <Stage {store} {presence} {sessionState} />
     <SelectionBar {store} {collections} />
+    <ObjectMenu {store} />
     <TextEditor {store} />
     <FirstUse {store} {onbegin} />
 

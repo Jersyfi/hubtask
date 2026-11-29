@@ -166,3 +166,36 @@ test('chromium: from four fifths of a limit the board says how full it is, in wo
   assert.equal(saved.at(-1).elements.length, 3, 'the save does not carry the board without the two notes');
   assert.deepEqual(failures, []);
 });
+
+test('chromium: a right click and Shift+F10 open the object\'s menu, each act with its key, and an act runs and is saved (UC-CNV-04 check 9)', async (t) => {
+  const browser = await sharedChromium(t);
+  const { page, context, failures, saved, canvas } = await open(browser);
+  t.after(() => context.close());
+  const objects = await canvas.locator('g.object').count();
+  const at = await screenOf(page, 80, 70);
+  await page.mouse.click(at.x, at.y, { button: 'right' });
+  const menu = page.getByRole('menu', { name: 'Sticky note' });
+  await menu.waitFor({ timeout: 5_000 });
+  assert.deepEqual(await chosen(canvas), ['Pairing'], 'the right click did not choose the note it pressed');
+  const items = await menu.getByRole('menuitem').evaluateAll((all) => all.map((item) => [item.querySelector('.label').textContent, item.getAttribute('aria-keyshortcuts')]));
+  const named = Object.fromEntries(items);
+  assert.equal(named.Copy, 'Meta+C Control+C', 'Copy does not carry its keys');
+  assert.equal(named.Duplicate, 'Meta+D Control+D');
+  assert.equal(named['Take off'], 'Delete Backspace');
+  for (const act of ['Comment', 'Connect to', 'Lock in place']) assert.ok(act in named, `the menu lacks ${act}: ${Object.keys(named).join(', ')}`);
+  assert.ok(await menu.getByRole('menuitem').first().evaluate((item) => item === document.activeElement), 'the first item is not focused');
+  await menu.getByRole('menuitem', { name: 'Duplicate' }).click();
+  await menu.waitFor({ state: 'detached', timeout: 5_000 });
+  assert.equal(await canvas.locator('g.object').count(), objects + 1, 'Duplicate from the menu did not put a copy');
+  await page.waitForResponse((response) => response.request().method() === 'PATCH' && response.url().endsWith(BOARD_ID), { timeout: 10_000 });
+  assert.equal(saved.at(-1).elements.length, ELEMENTS.length + 1, 'the save does not carry the copy');
+
+  // The keyboard's way: Shift+F10 on the chosen object, Escape closes it and the board keeps the focus.
+  await canvas.focus();
+  await page.keyboard.press('Shift+F10');
+  await menu.waitFor({ timeout: 5_000 });
+  await page.keyboard.press('Escape');
+  await menu.waitFor({ state: 'detached', timeout: 5_000 });
+  assert.ok(await canvas.evaluate((surface) => surface === document.activeElement), 'Escape did not give the focus back to the board');
+  assert.deepEqual(failures, []);
+});

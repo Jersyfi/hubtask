@@ -7,13 +7,14 @@
   import { untrack } from 'svelte';
   import { tokens } from '@hubtask/design-system';
   import { Button, FloatingBar, IconButton, Menu, Select, type MenuItem } from '@hubtask/design-system/components';
-  import { DEFAULT_SIZE, ROUTES, SHAPES, bounds, connectorPoints, type Element, type Shape } from '@hubtask/whiteboard';
+  import { DEFAULT_SIZE, bounds, connectorPoints, isKnownKind, type Element } from '@hubtask/whiteboard';
 
   import { manifest } from '../../data/capabilities.svelte.ts';
   import { entryTypes, entryTypesOffered, offeredTypes, typesShown } from '../../data/entrytypes.svelte.ts';
   import { BOARD_COLOURS, notesInFrame } from '../../data/whiteboards.svelte.ts';
   import { viewport } from '../../frame/viewport.svelte.ts';
   import { t } from '../../i18n/i18n.svelte.ts';
+  import { actsOf, runAct, unknownActs } from '../objectacts.ts';
   import type { BoardStore, Size } from '../store/BoardStore.svelte.ts';
 
   interface Props {
@@ -78,38 +79,7 @@
     const ratio = chosen.width / base;
     return ratio < 0.875 ? 'S' : ratio > 1.25 ? 'L' : 'M';
   });
-  const isGrouped = $derived(store.selected.some((id) => !!byId.get(id)?.group));
-  const moreItems = $derived<MenuItem[]>([
-    ...(chosen && chosen.kind !== 'CARD' && chosen.kind !== 'CONNECTOR' && chosen.kind !== 'STROKE' && chosen.kind !== 'LINK' ? [{ id: 'edit', label: t('app.whiteboards.edit_words'), icon: 'pencil' as const }] : []),
-    ...(chosen?.kind === 'CARD' && store.cardOf(chosen)?.available ? [{ id: 'open', label: t('app.whiteboards.card_open_entry'), icon: 'arrow-right' as const }] : []),
-    ...(chosen?.kind === 'FILE' ? [{ id: 'file', label: t('app.whiteboards.file_open_button'), icon: 'file-text' as const }] : []),
-    ...(chosen?.kind === 'SHAPE' ? SHAPES.map((each) => ({ id: `shape:${each}`, label: t(`app.whiteboards.shape_${each.toLowerCase()}`), icon: 'shapes' as const })) : []),
-    ...(chosen?.kind === 'CONNECTOR' ? ROUTES.map((each) => ({ id: `route:${each}`, label: t(`app.whiteboards.route_${each.toLowerCase()}`), icon: 'move-up-right' as const })) : []),
-    ...(chosen?.kind === 'LINK' ? [{ id: 'address', label: t('app.whiteboards.link_address'), icon: 'link' as const }] : []),
-    ...(chosen?.kind === 'CONNECTOR' ? [] : [{ id: 'connect', label: t('app.whiteboards.connect_to'), icon: 'move-up-right' as const, hasSeparatorBefore: true }]),
-    { id: 'add', label: t('app.whiteboards.add_to_selection'), icon: 'plus' },
-    ...(isGrouped ? [{ id: 'ungroup', label: t('app.whiteboards.ungroup'), icon: 'group' as const }] : store.selected.length > 1 ? [{ id: 'group', label: t('app.whiteboards.group'), icon: 'group' as const }] : []),
-    { id: 'duplicate', label: t('app.whiteboards.duplicate'), icon: 'copy' },
-    ...(chosen ? [{ id: 'front', label: t('app.whiteboards.front'), icon: 'layers' as const }, { id: 'back', label: t('app.whiteboards.back'), icon: 'layers' as const }] : []),
-    { id: 'remove', label: t('app.whiteboards.remove'), icon: 'trash', isDestructive: true, hasSeparatorBefore: true },
-  ]);
-  /** The ⋯ of the bar, and the keyboard's way to connect and to add to the choice (WCAG 2.5.7). */
-  function moreChose(id: string) {
-    const one = chosen;
-    const { model } = store;
-    if (id === 'edit' && one) store.edit(one.id);
-    else if (id === 'open' && one) store.openCard(one);
-    else if (id === 'file' && one) void store.openFile(one.media_id);
-    else if (id.startsWith('shape:') && one) model.update(one.id, { shape: id.slice(6) as Shape });
-    else if (id.startsWith('route:') && one) model.update(one.id, { route: id.slice(6) as Element['route'] });
-    else if (id === 'connect' || id === 'add' || id === 'address') { store.picking = id; store.pickedId = id === 'address' ? one?.url ?? '' : ''; }
-    else if (id === 'group') store.group();
-    else if (id === 'ungroup') store.ungroup();
-    else if (id === 'duplicate') store.duplicate();
-    else if (id === 'front' && one) model.front(one.id);
-    else if (id === 'back' && one) model.back(one.id);
-    else if (id === 'remove') store.remove();
-  }
+  const moreItems = $derived<MenuItem[]>(chosen && !isKnownKind(chosen.kind) ? unknownActs() : actsOf(store, false));
 </script>
 
 {#if showsBar && store.writable && selectionOnScreen}
@@ -157,7 +127,7 @@
         {notesToTurn.length > 1 || chosen?.kind === 'FRAME' ? t('app.whiteboards.make_entries', { count: String(notesToTurn.length) }) : t('app.whiteboards.make_entry')}
       </Button>
     {/if}
-    <Menu label={t('app.whiteboards.more')} items={moreItems} onselect={moreChose} placement={{ side: 'block-start', align: 'end' }}>
+    <Menu label={t('app.whiteboards.more')} items={moreItems} onselect={(id: string) => runAct(store, id)} placement={{ side: 'block-start', align: 'end' }}>
       {#snippet trigger(props)}
         <IconButton size="sm" icon="ellipsis" label={t('app.whiteboards.more')} data-bar="more" {...props} />
       {/snippet}
