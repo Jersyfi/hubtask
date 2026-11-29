@@ -6,7 +6,7 @@ The rules are `docs/backlog/README.md`, "A concept built whole", and
 `.agents/skills/build-concept/SKILL.md`. This file holds what is particular to this concept.
 
 **State:** released by the owner on 2026-11-29 with D-1 to D-11 as proposed. F1, F2, F3 and F4
-are closed; the foundation stands. **A.1 is built and awaits its review (§5).** Built: the selection box on the empty board and a
+are closed; the foundation stands. **A.1 is built and its two reviews' findings are fixed but for these, the next step: L4's frame glyph before a chosen frame's name (the same sizing question as T4), L1 (the lock mark's bubble as the design system's `Tooltip`), L2 (the unknown kind's place as the scene draws it, board, embed and export), L8's rest (the phone's foot bar about 315 px wide; the size control's and the unknown kind's ⋯ pressed in the accent tint), L9 (the zoom island at 820 and 390 against scene `board`) and T4 (`HandleSet`'s turn and plus glyphs from the icon set: an `Icon` nested in the SVG is drawn at the whole drawing's size, since a nested `svg` takes no width from a stylesheet rule, so it needs another way to be sized by tokens).** Built: the selection box on the empty board and a
 frame's body, a frame taken by its name or edge band, the middle button's pan, the touch rules of
 `C` §5.3 with Alt and a drag putting a copy and a double click on the empty board a note; the zoom,
 fit and view keys, Alt+arrows resizing and Shift+F10 of `C` §11.4; Tab keeping the chosen object
