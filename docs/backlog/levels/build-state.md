@@ -95,11 +95,28 @@ governs, and named here.
 **Triage of 2026-11-29** (every choice marked for the owner up to S4 P12, each checked against the
 code, the specification, the concept and the use cases):
 
-- *For the owner* (open): 196 (built as its proposal, choice 287; the specification's sentence
-  waits for the answer), 251, 286 with 291, 305, 325, and premise 185 of S4 (UC-IMP-04 check 4
-  against UC-WRK-48 check 6; the concept's reading is built).
-- *Answered by the owner* on 2026-11-29: 337 and 349, each the proposal, both built as they stand
-  (emptying the trash takes only what the emptier may see and write).
+- *For the owner* (open): premise 185 of S4 (UC-IMP-04 check 4 against UC-WRK-48 check 6; the
+  concept's reading is built).
+- *Answered by the owner* on 2026-11-29, each carried as stated:
+  - 337 and 349: the proposal; built as they stand (emptying the trash takes only what the
+    emptier may see and write).
+  - 196: the proposal, kept as built; application §3.2 and concept §7.6 gain the sentence that an
+    operation which by its kind names no collection is judged at its hub or the workspace, and the
+    architecture test lists those operations by name. To build in S4.
+  - 251: two separate options, not the proposal. The Wiki's *Drafts* and *Verification* are each
+    an option; *Verification* is in the standard set and can be left out (a person's private wiki
+    has no use for it), *Drafts* stays as it is; a hub that holds the joined option today keeps
+    both (data §6.2). Verifying a page and its reminder ask *Verification*; publishing and drafts
+    ask *Drafts*. To build in S4, test first, with the catalogue table of application §3.1.
+  - 286: the proposal; the structure previews take the plan's new levels as known, so a template
+    that creates a level and names it in a ladder applies in one step. To build in S11 after its
+    own design brief.
+  - 305: the proposal; UC-INS-21's *Goal* drops its list and says "product" (`decision` of
+    2026-11-29). To land in S12.
+  - 325: the proposal; goal, dashboard, sprint, release and time_record gain the pair
+    `deleted_by_type`/`deleted_by_id` by an additive migration, written by each trash, emptied by
+    an account's erasure as for pages, in the data catalogue; `TrashEntry.deleted_by` is answered
+    for all five. To build in S4, test first.
 - *Decided by the steering session*, kept as built: 130, 211, 213, 225 with 239, 230, 262 (the
   sentence of application §3.6 is corrected to "`NEVER` stays refused"), 283, 299 with 301, 330,
   347, 354, 355, 363 and 378.
