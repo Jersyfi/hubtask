@@ -83,6 +83,24 @@ test('V votes during a vote and chooses select otherwise; N puts a note; a tool\
   assert.equal(act(key('Delete'), board({ isEditing: true })), undefined, 'the field takes the keys');
 });
 
+test('Ctrl or ⌘ with a letter acts only with the modifiers §11.4\'s table gives it', () => {
+  const reader = board({ isWritable: false });
+  for (const [each, name] of [
+    [key('A', { ctrl: true, shift: true }), 'Ctrl+Shift+A'], [key('A', { meta: true, shift: true }), '⌘+Shift+A'], [key('a', { ctrl: true, alt: true }), 'Ctrl+Alt+A'],
+    [key('D', { ctrl: true, shift: true }), 'Ctrl+Shift+D'], [key('D', { meta: true, shift: true }), '⌘+Shift+D'], [key('d', { meta: true, alt: true }), '⌘+Alt+D'],
+    [key('z', { ctrl: true, alt: true }), 'Ctrl+Alt+Z'], [key('Z', { ctrl: true, alt: true, shift: true }), 'Ctrl+Alt+Shift+Z'], [key('y', { ctrl: true, alt: true }), 'Ctrl+Alt+Y'],
+  ] as const) {
+    assert.equal(act(each), undefined, `${name} acts on a writer's board`);
+    assert.equal(act(each, reader), undefined, `${name} acts on a reader's board`);
+  }
+});
+
+test('the arrows move the choice without Ctrl or ⌘; Alt+arrows move it until they resize (§11.4)', () => {
+  assert.equal(act(key('ArrowLeft', { ctrl: true })), undefined, 'Ctrl+arrow is no key of §11.4\'s table');
+  assert.equal(act(key('ArrowUp', { meta: true, shift: true })), undefined, '⌘+Shift+arrow is no key of §11.4\'s table');
+  assert.deepEqual(act(key('ArrowRight', { alt: true })), { id: 'move.by', dx: NUDGE, dy: 0 });
+});
+
 test('the guard on a letter with a modifier refuses letters only, never another character key', () => {
   assert.equal(isModifiedLetter(key('N', { shift: true })), true);
   assert.equal(isModifiedLetter(key('r', { alt: true })), true);

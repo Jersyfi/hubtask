@@ -73,7 +73,9 @@ export function keyAct(key: KeyInfo, s: KeyContext): { act: KeyAct; prevents: bo
   if (key.key === ' ' && !(s.isWritable && s.chosen === 'CARD')) return does({ id: 'hand.hold' });
   const mod = key.ctrl || key.meta;
   const letter = key.key.toLowerCase();
-  if (mod && letter === 'a' && s.order.length > 0) return does({ id: 'choose.all' });
+  /** Ctrl or ⌘ with the letter, with Shift only where the table says so, never with Alt. */
+  const command = (wanted: string, shift = false) => mod && !key.alt && key.shift === shift && letter === wanted;
+  if (command('a') && s.order.length > 0) return does({ id: 'choose.all' });
   if (key.key === 'Enter' && s.chosen === 'CARD') return does({ id: 'card.open' });
   if (key.key === 'Enter' && s.chosen === 'FILE') return does({ id: 'file.open' });
   if (!s.isWritable) {
@@ -81,15 +83,15 @@ export function keyAct(key: KeyInfo, s: KeyContext): { act: KeyAct; prevents: bo
     const tool = mod ? undefined : toolOfKey(key.key, key.alt || key.shift);
     return tool === 'select' || tool === 'HAND' ? does({ id: 'tool.pick', tool }) : undefined;
   }
-  if (mod && letter === 'z') return does({ id: key.shift ? 'history.redo' : 'history.undo' });
-  // Ctrl/⌘ Y redoes; with Shift it is no key of §11.4's table.
-  if (mod && letter === 'y' && !key.shift) return does({ id: 'history.redo' });
+  if (command('z')) return does({ id: 'history.undo' });
+  if (command('z', true) || command('y')) return does({ id: 'history.redo' });
   if (key.key === ' ' && s.chosen === 'CARD') return does({ id: 'card.tick' });
-  if (mod && letter === 'd' && s.selected.length > 0) return does({ id: 'duplicate' });
+  if (command('d') && s.selected.length > 0) return does({ id: 'duplicate' });
   const step = key.shift ? NUDGE * 5 : NUDGE;
   const moves: Record<string, [number, number]> = { ArrowLeft: [-step, 0], ArrowRight: [step, 0], ArrowUp: [0, -step], ArrowDown: [0, step] };
   const by = moves[key.key];
-  if (by && s.selected.length > 0) return does({ id: 'move.by', dx: by[0], dy: by[1] });
+  // Alt+arrows move as the arrows do until they resize, with the selection's handles (§11.4).
+  if (by && !mod && s.selected.length > 0) return does({ id: 'move.by', dx: by[0], dy: by[1] });
   if ((key.key === 'Delete' || key.key === 'Backspace') && s.selected.length > 0) return does({ id: 'remove' });
   if (key.key === 'Enter' && s.chosen !== undefined) return does({ id: 'edit' });
   if (isModifiedLetter(key)) return undefined;
