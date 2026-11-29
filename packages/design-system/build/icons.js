@@ -68,6 +68,7 @@ export const DECLARED = {
     'circle-alert': 'circle-exclamation-point',
     'triangle-alert': 'triangle-exclamation-point',
     'info': 'info',
+    'circle-help': 'circle-question-mark',
     'loader-circle': 'loader-circle',
     'ban': 'ban',
     'eye': 'eye',
