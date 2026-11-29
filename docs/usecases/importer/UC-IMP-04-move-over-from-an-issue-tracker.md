@@ -5,7 +5,7 @@ context: importer
 actors: [PE-admin, PE-planner, PE-scripter]
 deployments: [D1, D2, D3, D4, D5, D6, D7]
 serves: [P-03, P-09, P-12, P-18]
-state: verified
+state: partial
 tasks: []
 checked_by: [infrastructure/importer/IssueTracker_test.go, test/integration/import_tracker_test.go, core/application/service/importer/Import_test.go, core/application/service/importer/Hold_test.go, core/application/service/work/FormGate_test.go, infrastructure/importer/Csv_test.go, apps/webapp/src/lib/data/imports.test.ts]
 ---
@@ -68,3 +68,7 @@ move.
 * Only an import into an existing collection is held to forms: an import that creates its
   collections brings its types with an empty form, and a type the import brings is not held to
   the system type's. No form default fills what the source left empty.
+
+## Today
+
+* Check 4: not met — an issue under an epic of the same project now arrives as its child, and an epic in another project stays an `implements` link; the check's wording waits for the owner's decision on S4 premise 185.
