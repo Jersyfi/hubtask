@@ -455,12 +455,14 @@ already there, the templates offered, the first act, and what stays folded until
 | Product | Already there on first use | Templates offered first | First act | Folded until needed |
 |---|---|---|---|---|
 | Pages | A space per hub with a home page; the template's guide pages | Handbook, How-to, Meeting notes, Decision log, Onboarding | *New page* in the space | Drafts and publishing, page review, public link, templates of pages |
+| Workflows | — | — | *New workflow* | Approvals (the option *Approvals*), own levels |
 | Whiteboards | — | Retrospective, Brainstorm, User story map, Kanban sketch, Blank — a sheet of previews on the new board | *New whiteboard*, which opens the board at once | Voting, timer, history, backlinks, export (side sheets) |
-| Service desk | A desk collection with the ITIL or basic workflow, queues as saved views, a portal, a business calendar Mon–Fri 8–18, P1–P4 SLAs | ITIL service desk, Internal IT, Facility, HR, Customer support | *Open the portal* to see what requesters see; *New request* | Intake mail, organisations, canned replies, approvals, CMDB links |
+| Service desk | A desk collection with the ITIL or basic workflow, queues as saved views, a portal, a business calendar Mon–Fri 8–18, P1–P4 SLAs | ITIL service desk, Internal IT, Facility, HR, Customer support | *Open the portal* to see what requesters see; *New request* | Intake mail, organisations, canned replies, CMDB links |
 | Plans | A plan over the hub's dated entries; today marked | Classic project, Hybrid project, Scrum team, Scaled agile | *Add a phase* / *Plan a sprint* | Tolerances, baselines, critical path, cost |
 | Time | The reader's week; the workspace's kinds of work | — (the defaults are the template's) | *Start a timer* / *Record time* | Approval of weeks, rates, export |
 | Inventory | An inventory with the shipped object types (laptop, server, licence, service) | IT inventory, Internal IT | *New object* / *Import* | Connectors, discovery runs, duplicates, campaigns, software register |
-| Goals | **The current quarter as the default period**, created on first visit by a holder or offered in one press, editable | Quarterly OKRs, Delivery dashboard, Portfolio | *New goal* | Check-in rhythm, weighting, public roadmap link |
+| Goals | **The current quarter as the default period**, created on first visit by a holder or offered in one press, editable | Quarterly OKRs, Portfolio | *New goal* | Check-in rhythm, weighting, public roadmap link |
+| Insight | — | Delivery dashboard | *New dashboard* | Digests |
 | Agents | — | The shipped agent roles (triage, summariser) | *Add an agent* | Budgets, registered-only, run traces |
 
 A product's empty home is §5.5's empty state; its templates come from the catalogue, filtered by
