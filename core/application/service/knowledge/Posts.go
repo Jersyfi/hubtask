@@ -124,8 +124,14 @@ func (s Space) postReader(ctx context.Context, actor appshared.ActorContext, hub
 // hidePosts refuses a post's page to a reader the post is not for, as if it were not there: every
 // read of a page passes here, so a scheduled post's words reach its writers alone (B-3).
 func (s Space) hidePosts(ctx context.Context, actor appshared.ActorContext, page domain.Page) error {
+	_, err := s.seesPost(ctx, actor, page)
+	return err
+}
+
+// seesPost is hidePosts that also says whether the page is a post.
+func (s Space) seesPost(ctx context.Context, actor appshared.ActorContext, page domain.Page) (bool, error) {
 	if s.Posting.Posts == nil {
-		return nil
+		return false, nil
 	}
 	var post domain.Post
 	err := s.UnitOfWork.WithinReadOnly(ctx, actor.PersistenceScope(), func(ctx context.Context) error {
@@ -134,19 +140,19 @@ func (s Space) hidePosts(ctx context.Context, actor appshared.ActorContext, page
 		return err
 	})
 	if errors.Is(err, shared.ErrNotFound) {
-		return nil
+		return false, nil
 	}
 	if err != nil {
-		return err
+		return false, err
 	}
 	reader, err := s.postReader(ctx, actor, page.HubID)
 	if err != nil {
-		return err
+		return true, err
 	}
 	if !post.Sees(reader, s.Clock.Now()) {
-		return shared.ErrNotFound.WithDetail("pages.not_found")
+		return true, shared.ErrNotFound.WithDetail("pages.not_found")
 	}
-	return nil
+	return true, nil
 }
 
 // readersOf keeps the people who read the hub, each judged by the authoriser as themselves.

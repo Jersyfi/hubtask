@@ -589,6 +589,17 @@ func TestAScheduledPostsLiveDocumentIsItsWritersAlone(t *testing.T) {
 	}
 }
 
+// A post's live document asks Posts at the post's hub on the realtime door, as the post's
+// operations do, so its words do not stay open through it where Posts is off.
+func TestAPostsLiveDocumentAsksPosts(t *testing.T) {
+	f := newPostFixture()
+	id := f.post(t, usecase.Input{})
+	place, err := (Locator{Space: f.space}).Locate(context.Background(), actorOf(writer), id)
+	if err != nil || place.Product != module.Posts || place.HubID != hub {
+		t.Fatalf("the post's live document sits at %q of %v (%v), want POSTS at its hub", place.Product, place.HubID, err)
+	}
+}
+
 // B-5: a person follows a hub's posts or stops, for themselves alone - an agent or a service
 // account is refused, and nobody without READ on the hub follows it. A post that asks for it tells
 // its hub's followers within its audience, never beyond it (UC-DOC-17 check 5).
