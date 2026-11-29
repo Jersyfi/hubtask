@@ -144,6 +144,23 @@ test('chromium: Help and shortcuts lists the board\'s keys by where they act, fr
   await page.keyboard.press('Escape');
   await dialog.waitFor({ state: 'detached', timeout: 5_000 });
   assert.ok(await helpButton.evaluate((button) => button === document.activeElement), 'focus did not return to the corner');
+
+  // Asked again while the closed dialog's own close event is still on its way: that event belongs
+  // to the dialog that closed and does not close the one that opened.
+  await page.keyboard.press('Enter');
+  await dialog.waitFor({ timeout: 5_000 });
+  const stays = await helpButton.evaluate(async (button) => {
+    const closing = document.querySelector('dialog[open]');
+    const closed = new Promise((resolve) => closing.addEventListener('close', resolve, { once: true }));
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    for (let i = 0; i < 5 && document.querySelector('dialog[open]'); i += 1) await Promise.resolve();
+    if (document.querySelector('dialog[open]')) return 'the dialog did not close';
+    button.click();
+    await closed;
+    for (let i = 0; i < 5; i += 1) await Promise.resolve();
+    return document.querySelector('dialog[open]') ? 'open' : 'closed by the old close event';
+  });
+  assert.equal(stays, 'open');
   assert.deepEqual(failures, []);
 });
 

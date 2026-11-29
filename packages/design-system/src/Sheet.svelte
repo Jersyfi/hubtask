@@ -78,6 +78,14 @@
     isOpen = false;
   }
 
+  /** This instance closed the element: the close event that follows is its echo (as `Dialog`). */
+  let isClosedHere = false;
+  function shut(element: HTMLDialogElement) {
+    if (!element.open) return;
+    isClosedHere = true;
+    element.close();
+  }
+
   function grab(event: PointerEvent) {
     pullFrom = event.clientY;
     pulled = 0;
@@ -108,7 +116,7 @@
     const sheet = node;
     if (!sheet) return;
     if (!isOpen) {
-      if (sheet.open) sheet.close();
+      shut(sheet);
       return;
     }
     opener = document.activeElement;
@@ -125,7 +133,7 @@
     return () => {
       document.removeEventListener('keydown', onKeydown);
       handle.release();
-      if (sheet.open) sheet.close();
+      shut(sheet);
       focusReturn(opener);
       onClose?.();
     };
@@ -151,7 +159,8 @@
   aria-labelledby={titleId}
   oncancel={(event) => event.preventDefault()}
   onclose={(event) => {
-    if (!event.currentTarget.open) close();
+    if (isClosedHere) isClosedHere = false;
+    else if (!event.currentTarget.open) close();
   }}
   onclick={(event) => {
     if (event.target === node) close();
