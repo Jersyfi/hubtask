@@ -2036,8 +2036,8 @@ New checks:
 20. Words are never cut: a note, a shape and a text whose words outgrow them grow downwards, and
     every word typed is drawn and exported.
 21. On the *Whiteboard* screen, dragging on the empty board draws a selection box that chooses
-    every object it touches; the board moves with the wheel, the held space bar, the middle button
-    and the hand.
+    every object wholly inside it, and with Ctrl or ⌘ held every object it touches; the board
+    moves with the wheel, the held space bar, the middle button and the hand.
 22. On a touch screen two fingers move and zoom the board, one finger on the empty board moves it,
     and a cancelled touch leaves no gesture open.
 23. Find on the board (Ctrl or ⌘ + F, or its button in the bottom-right island) finds the objects

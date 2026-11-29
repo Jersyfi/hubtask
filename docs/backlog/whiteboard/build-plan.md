@@ -248,3 +248,12 @@ overrule each; a worker does not add one without a reason a rule gives.
 | `keys` | *Redo* lists ⌘ Y and Ctrl Y beside ⌘ Shift Z and Ctrl Shift Z; the scene draws the Shift Z ways only | `specification-client.md` §11.4's table holds Ctrl/⌘ Y for redo, and the keymap runs it |
 | `board` | A note is drawn flat, without its shadow, where the board is zoomed out so far that a note's words at the default size stand under 6 screen pixels (below 43 %); the scene draws every note lifted | On 5,000 objects zoomed out the shadow cost the slowest twentieth of frames: 95th percentile 66.6 ms against 16.8 ms (`whiteboardframes`). While the view is dragged a note keeps its shadow: on 5,000 objects at 116 % and at 48 %, the farthest step that lifts, the drag measured median 16.7 ms and 95th percentile 16.8 ms, as without the shadow |
 | `board` (phone) | The bar's way back names the level above and the bar keeps the frame's connection mark; the scene draws a bare chevron and no mark | The phone's bar is the frame's on every deeper screen (`PhoneBar`), and the connection mark says offline on each of them |
+
+## 9. Use-case wordings corrected during the build
+
+Each is a `correction` in the pull request: the use case had copied a wording that
+`specification-client.md` and the concept do not hold.
+
+| Check | Was | Now | Reason |
+|---|---|---|---|
+| UC-CNV-01 check 21 | the selection box "chooses every object it touches" | it chooses every object wholly inside it, and with Ctrl or ⌘ held every object it touches | `specification-client.md` §5.2 chooses what lies wholly inside and what the box touches only with Ctrl/⌘; the `arrange` scene's note says "what lies in it is chosen"; the concept's §6.2 names no other rule. The same sentence in `specification.md` §9 is corrected with it |
