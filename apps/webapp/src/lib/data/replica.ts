@@ -62,8 +62,18 @@ export interface BoundType {
 /** A container's structure in force, as far as the mark reads it: its levels and fields. */
 export interface StructureShape {
   readonly levels?: readonly { readonly type?: string }[];
+  /** The whole ladder, where the structure answers one; `levels` then shows its system levels only. */
+  readonly ladder?: readonly { readonly shape?: string }[];
   readonly fields?: Readonly<Record<string, { readonly capabilities?: readonly string[] } | undefined>>;
 }
+
+/**
+ * The shapes the structure offers: every rung's of its ladder, else those of its levels. The server
+ * offers by shape over the whole ladder (`NewOffered`), so an entry on a level of the workspace's
+ * own is shown where its shape is held.
+ */
+const offeredShapes = (structure: StructureShape): Set<string | undefined> =>
+  new Set(structure.ladder ? structure.ladder.map((rung) => rung.shape) : (structure.levels ?? []).map((level) => level.type));
 
 /** `WorkItem.hidden`, as the server answers it on every read the replica stands in for. */
 export interface EntryHidden {
@@ -97,7 +107,7 @@ export function belowOf(
 ): number {
   if (hiddenOf(entry.type, ancestors, structure, types).level) return 0;
   const held = new Set(types.map((row) => row.type));
-  const levels = new Set((structure.levels ?? []).map((level) => level.type));
+  const levels = offeredShapes(structure);
   const hides = (type: string) => held.has(type) && !levels.has(type);
   let count = 0;
   const walk = (id: string, hidden: boolean, depth: number): void => {
@@ -137,7 +147,7 @@ export function hiddenOf(
   types: readonly BoundType[],
 ): EntryHidden {
   const held = new Map(types.filter((row) => typeof row.type === 'string').map((row) => [row.type as string, row]));
-  const levels = new Set((structure.levels ?? []).map((level) => level.type));
+  const levels = offeredShapes(structure);
   const level = [type, ...ancestors].some((each) => held.has(each) && !levels.has(each));
   const offered = structure.fields?.[type]?.capabilities;
   const capabilities = offered === undefined
@@ -149,7 +159,7 @@ export function hiddenOf(
 /** The structure in force a container's record carries, or `undefined` for one from before it. */
 function structureOf(container: Document | undefined): StructureShape | undefined {
   const structure = container?.structure as { settings?: StructureShape } | undefined;
-  return structure?.settings?.levels ? structure.settings : undefined;
+  return structure?.settings?.levels || structure?.settings?.ladder ? structure.settings : undefined;
 }
 
 /**
@@ -354,6 +364,42 @@ async function board(storage: Storage, containerId: string): Promise<unknown> {
   const loose = rows.filter((row) => !row.bucket_id || !buckets.some((bucket) => bucket.id === row.bucket_id));
   groups.push({ key: null as unknown as string, count: loose.length, data: loose, page: { next_cursor: null, has_more: false } });
   return { data: [], groups, page: { next_cursor: null, has_more: false }, total: rows.length };
+}
+
+/**
+ * The three levels Hubtask ships, as `GET /levels` lists them where the workspace holds no row of
+ * its own (`SystemLevels` in `Level.go`); once it holds one, the rows arrive with it.
+ */
+const SYSTEM_LEVELS: readonly Document[] = [
+  { key: 'task', shape: 'TASK', icon: 'task', rank_key: 'a0', children: ['work_package', 'activity'], standalone: true, board: true },
+  { key: 'work_package', shape: 'WORK_PACKAGE', icon: 'work-package', rank_key: 'a4', children: ['activity'], standalone: false, board: false },
+  { key: 'activity', shape: 'ACTIVITY', icon: 'activity', rank_key: 'a8', children: [], standalone: false, board: false },
+].map((level) => ({ system: true, name: null, plural_name: null, translations: {}, nests: 0, hub_id: null, archived: false, version: 0, ...level }));
+
+/** `rank_key ASC` by code unit, as the server orders the keys `orderKeyBetween` mints. */
+const byRankKey = (a: Document, b: Document): number => {
+  const x = String(a.rank_key ?? '');
+  const y = String(b.rank_key ?? '');
+  return x < y ? -1 : x > y ? 1 : 0;
+};
+
+/**
+ * `GET /levels` from the copy (UC-WRK-47 check 1, clients.md §5): the workspace's levels and, with
+ * a hub, that hub's own, in the order of their rank keys, each with its rank among the levels in
+ * use, as `ListLevels` answers. Levels are written online only, so whether own levels wait for the
+ * next update is the server's to say: offline it is not claimed.
+ */
+async function levelsHeld(storage: Storage, hubId: string | null, withArchived: boolean): Promise<unknown> {
+  const held = await documents(storage, 'levels');
+  const shown = (held.length > 0 ? held : SYSTEM_LEVELS)
+    .filter((level) => level.hub_id === null || level.hub_id === undefined || (hubId !== null && level.hub_id === hubId))
+    .sort((a, b) => byRankKey(a, b) || (String(a.key) < String(b.key) ? -1 : 1));
+  const inUse = shown.filter((level) => level.archived !== true);
+  const data = (withArchived ? shown : inUse).map(({ rank_key: _rank, ...level }) => ({
+    ...level,
+    rank: (level.archived === true ? shown : inUse).findIndex((each) => each.key === level.key),
+  }));
+  return { data, release_waiting: false, page: { next_cursor: null, has_more: false } };
 }
 
 /** What a request's path says, split from its query. */
@@ -849,6 +895,8 @@ export async function storeFor(request: ResourceRequest, storage: Storage): Prom
     if (!board || board.trashed_at) return undefined;
     return { ...board, writable: false };
   }
+
+  if (pathname === '/levels') return levelsHeld(storage, query.get('hub_id'), query.get('include_archived') === 'true');
 
   if (pathname === '/entry-types') {
     // The server's order: by level as the levels run, then position, then key.

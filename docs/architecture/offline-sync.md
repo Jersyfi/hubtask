@@ -407,8 +407,10 @@ every member as `ListWorkflows` does), recorded whenever a hub or collection tak
 and carrying the shipped workflow as the domain defines it, so a device that holds no row of it still
 knows its statuses; the shipped workflow's first row, stored when it is first used, is recorded as a
 `workflow` too. The workspace's **levels** travel as the entity `level` (walk kind `level`, the
-record `ListLevels` answers): a workspace's level reaches every member, as an entry type does, and
-a hub's own is filed under its hub, so the stream decides it by the hub. Custom field definitions and the
+record `ListLevels` answers with the rank's key `rank_key` in place of the rank, so a device orders
+them as the server does): a workspace's level reaches every member, as an entry type does, and a
+hub's own is filed under its hub, so the stream decides it by the hub. The web app holds them under
+`levels` and answers `GET /levels` from them. Custom field definitions and the
 levels are in the replica but have no entity mutation (`sync.entity_unknown`); they, grants of a
 role, the configuration document and settings - a ladder among them - are written online.
 

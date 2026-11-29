@@ -9,7 +9,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 
-import { MemoryStorage, type StoredRecord } from '@hubtask/sync-engine';
+import { MemoryStorage, SyncEngine, TransportError, type Response, type StoredRecord, type SyncMutation, type Transport } from '@hubtask/sync-engine';
 
 import { belowOf, fetchStructureAfresh, hiddenOf, mondayOf, storeFor, useBound, type BoundType, type EntryHidden, type HeldEntry, type StructureShape } from './replica.ts';
 
@@ -316,6 +316,7 @@ test('the writes the queue does not carry, and why', async () => {
     ['PUT', '/entry-types/bug/form', 'a type\'s form has no entity mutation'],
     ['POST', '/role-grants', 'a grant is who holds what - a permission (§4.3)'],
     ['POST', '/custom-fields', 'a field\'s definition is not in the replica'],
+    ['PUT', '/items/i-1/level', 'a level is changed online only (clients.md §5)'],
   ] as const) {
     assert.equal(await mutationFor(method, path, {}, h), undefined, `${method} ${path}: ${why}`);
   }
@@ -922,4 +923,122 @@ test('the workflows and the scheme are answered from the copy', async () => {
   const stored = await storeFor({ path: '/workflows' }, storage) as { data: Record<string, unknown>[] };
   assert.deepEqual(stored.data.map((row) => [row.key, row.version, row.system]), [['default', 2, true], ['release', 1, false], ['support', 3, false]],
     'the shipped workflow\'s stored row, still the shipped one');
+});
+
+// UC-WRK-47 offline with a four-level ladder (concept §10.4, clients.md §5): the levels are answered
+// from the copy in the rank order, an entry made offline on each level is shown on it and under its
+// parent, and the push's answers leave the same tree.
+
+/** The levels as their change records carry them: the rank's key in place of the rank. */
+const levelRecord = (key: string, shape: string, rankKey: string, extra: Record<string, unknown> = {}) => record({
+  key, shape, system: false, name: key[0]!.toUpperCase() + key.slice(1).replace('_', '-'), plural_name: null, translations: {}, icon: 'flag',
+  rank_key: rankKey, children: [], standalone: false, nests: 0, board: false, hub_id: null, archived: false, version: 1, ...extra,
+});
+
+/** A transport the server is away from until `down` is false; then `/sync:push` applies each create. */
+class LadderTransport implements Transport {
+  down = true;
+  readonly pushed: SyncMutation[] = [];
+  async get<T>(path: string): Promise<Response<T>> {
+    if (this.down) throw new TransportError('offline');
+    throw new Error(`not read here: ${path}`);
+  }
+  async send<T>(_method: string, path: string, body: unknown): Promise<Response<T>> {
+    if (this.down) throw new TransportError('offline');
+    if (path !== '/sync:push') throw new Error(`not sent here: ${path}`);
+    const mutations = (body as { mutations: SyncMutation[] }).mutations;
+    this.pushed.push(...mutations);
+    const results = mutations.map((mutation, index) => ({
+      op_id: mutation.op_id, result: 'APPLIED', entity_id: mutation.item_id,
+      server_state: { ...(mutation.payload ?? {}), id: mutation.item_id, version: 1, order_key: `a${index}` },
+    }));
+    return { status: 200, body: { results, cursor: 'c-after-push' } as T };
+  }
+  stream(): never {
+    throw new TransportError('offline');
+  }
+  snapshot(): never {
+    throw new TransportError('offline');
+  }
+  transfer(): never {
+    throw new Error('not transferred here');
+  }
+  receive(): never {
+    throw new Error('not received here');
+  }
+  document(): never {
+    throw new Error('not documented here');
+  }
+  documentTo(): never {
+    throw new Error('not documented here');
+  }
+}
+
+test('offline with a four-level ladder: the levels from the copy, an entry on each level, the same tree after the push', async () => {
+  const storage = new MemoryStorage();
+  const LADDER = [
+    { key: 'initiative', shape: 'TASK', name: null, children: ['epic'], standalone: true, nests: 0, board: false },
+    { key: 'epic', shape: 'TASK', name: null, children: ['story'], standalone: false, nests: 0, board: false },
+    { key: 'story', shape: 'TASK', name: null, children: ['sub_task'], standalone: false, nests: 0, board: true },
+    { key: 'sub_task', shape: 'WORK_PACKAGE', name: null, children: [], standalone: false, nests: 0, board: false },
+  ];
+  // The old member shows the system levels the ladder holds: none.
+  const structure = { preset: null, settings: { levels: [], fields: {}, ladder: LADDER }, sources: { levels: 'COLLECTION' }, locks: {} };
+  await storage.put('containers', HUB, record({ id: HUB, type: 'HUB', name: 'Mobile app', parent_id: null, order_key: 'a0' }));
+  await storage.put('containers', COLLECTION, record({ id: COLLECTION, type: 'COLLECTION', name: 'Roadmap', parent_id: HUB, order_key: 'a0', structure }));
+  for (const [id, row] of [
+    ['lv-1', levelRecord('initiative', 'TASK', 'Zw', { standalone: true, children: ['epic'] })],
+    ['lv-2', levelRecord('epic', 'TASK', 'Zx', { children: ['story'] })],
+    ['lv-3', levelRecord('story', 'TASK', 'Zy', { children: ['sub_task'] })],
+    ['lv-4', levelRecord('task', 'TASK', 'a0', { system: true, name: null, icon: 'task', standalone: true, board: true, children: ['work_package', 'activity'] })],
+    ['lv-5', levelRecord('work_package', 'WORK_PACKAGE', 'a4', { system: true, name: null, icon: 'work-package', children: ['activity'] })],
+    ['lv-6', levelRecord('sub_task', 'WORK_PACKAGE', 'a5')],
+    ['lv-7', levelRecord('activity', 'ACTIVITY', 'a8', { system: true, name: null, icon: 'activity' })],
+    ['lv-8', levelRecord('feature', 'TASK', 'Zz', { archived: true })],
+    ['lv-9', levelRecord('theme', 'TASK', 'Zv', { hub_id: HUB })],
+  ] as const) await storage.put('levels', id, row);
+
+  const levels = await storeFor({ path: '/levels' }, storage) as { data: Record<string, unknown>[]; release_waiting: boolean };
+  assert.notEqual(levels, undefined, 'the copy answers the levels');
+  assert.deepEqual(levels.data.map((row) => [row.key, row.rank]), [['initiative', 0], ['epic', 1], ['story', 2], ['task', 3], ['work_package', 4], ['sub_task', 5], ['activity', 6]],
+    'the workspace\'s levels in the rank order, the archived and a hub\'s own left out');
+  assert.equal(levels.data.some((row) => 'rank_key' in row), false, 'the rank, not its key');
+  assert.equal(levels.release_waiting, false);
+  const hub = await storeFor({ path: `/levels?hub_id=${HUB}` }, storage) as { data: Record<string, unknown>[] };
+  assert.deepEqual(hub.data.map((row) => row.key).slice(0, 2), ['theme', 'initiative'], 'with the hub, its own in their place');
+  const archived = await storeFor({ path: '/levels?include_archived=true' }, storage) as { data: Record<string, unknown>[] };
+  assert.equal(archived.data.find((row) => row.key === 'feature')?.archived, true);
+
+  const transport = new LadderTransport();
+  const engine = new SyncEngine({ transport, mutationFor, storeFor });
+  await engine.attach(storage, { platform: 'web', displayName: 'test' });
+  const made: string[] = [];
+  for (const rung of LADDER) {
+    const created = await engine.mutate<{ id: string }>('POST', '/items', {
+      type: rung.shape, level: rung.key, collection_id: COLLECTION, parent_id: made.at(-1) ?? null, title: `On ${rung.key}`,
+    });
+    made.push(created.id);
+  }
+  assert.equal(engine.queueState.count, 4, 'each entry is queued');
+
+  const tree = async () => {
+    const top = await storeFor({ path: '/items:query', body: { scope: { container_id: COLLECTION }, sort: [{ field: 'order_key', dir: 'ASC' }] } }, storage) as { data: Record<string, unknown>[] };
+    const under = await storeFor({ path: '/items:query', body: { scope: { item_id: made[0], include_descendants: true } } }, storage) as { data: Record<string, unknown>[] };
+    return [...top.data, ...under.data].map((row) => [row.id, row.level, row.parent_id ?? null, (row.hidden as EntryHidden | undefined)?.level]);
+  };
+  useBound(hiddenFixture.bound);
+  try {
+    const offline = await tree();
+    assert.deepEqual(offline, made.map((id, index) => [id, LADDER[index]!.key, made[index - 1] ?? null, false]),
+      'offline each entry stands on its level under its parent, none hidden by the ladder');
+
+    transport.down = false;
+    await engine.push();
+    assert.equal(engine.queueState.count, 0);
+    assert.deepEqual(transport.pushed.map((mutation) => [mutation.kind, mutation.item_id, (mutation.payload as { level?: string }).level]),
+      made.map((id, index) => ['ITEM_CREATE', id, LADDER[index]!.key]), 'pushed in order, under the minted identities');
+    assert.deepEqual(await tree(), offline, 'the same tree after the push');
+  } finally {
+    useBound(undefined);
+  }
 });
