@@ -274,3 +274,36 @@ func TestASaveDoesNotPlaceAnUploadStagedForAnotherUse(t *testing.T) {
 		t.Errorf("placed %v, want the picture alone", got)
 	}
 }
+
+// A save that would place more files than a board holds is refused whole, as attaching is: the
+// scene is not stored and nothing is placed. Up to the limit it lands.
+func TestASavePastTheFilesLimitIsRefused(t *testing.T) {
+	s, boards, _ := studio(gate{})
+	s.Media = uploads{}
+	ctx := context.Background()
+	board, _, err := CreateWhiteboard{Studio: s}.Execute(ctx, actor(anna), CreateWhiteboardCommand{HubID: hub, Title: "Moodboard"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if boards.media == nil {
+		boards.media = map[shared.ID][]shared.ID{}
+	}
+	ids := counter{n: 900}
+	for range domain.MaxFiles - 1 {
+		boards.media[board.ID] = append(boards.media[board.ID], ids.NewID())
+	}
+	save := UpdateWhiteboard{Studio: s}.Descriptor().Handler
+	_, err = save.Invoke(ctx, actor(anna), usecase.Input{"whiteboard_id": board.ID.String(), "elements": pictures(annasPicture, privatePic)})
+	if detail(err) != "whiteboards.media_full" {
+		t.Fatalf("a save past the limit answered %v", err)
+	}
+	if got := boards.media[board.ID]; len(got) != domain.MaxFiles-1 || len(boards.boards[board.ID].Scene.Elements) != 0 {
+		t.Fatalf("the refused save placed %d files and stored %d objects", len(got), len(boards.boards[board.ID].Scene.Elements))
+	}
+	if _, err := save.Invoke(ctx, actor(anna), usecase.Input{"whiteboard_id": board.ID.String(), "elements": pictures(annasPicture)}); err != nil {
+		t.Fatalf("a save up to the limit answered %v", err)
+	}
+	if got := boards.media[board.ID]; len(got) != domain.MaxFiles {
+		t.Errorf("%d files held, want %d", len(got), domain.MaxFiles)
+	}
+}
