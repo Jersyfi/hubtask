@@ -597,6 +597,12 @@ A page or a whiteboard is edited by several people at once (F-8). It is not an e
 travel through §3: its content is a CRDT, merged by the editors, and the server's part is to keep
 it, order it and decide who may touch it.
 
+A page reaches a device through the initial synchronisation and the change log, judged by its
+hub's read permission, whether or not the hub uses the Wiki (`KNOWLEDGE`): a note is read offline.
+A page is not in the vocabulary written offline (§4.4), so a note is written online, through the
+page operations or its live document, and a client without a connection says that the note waits
+for one.
+
 * **The store** (migration 0251): per document a head (`realtime_document`: the last place given,
   the place the newest snapshot covers), an append-only log of updates (`realtime_update`, each at
   most 1 MiB, with its author) and snapshots (`realtime_snapshot`, at most 16 MiB). The server never
