@@ -18,7 +18,7 @@ import type {
   ReferenceTarget, WhiteboardBacklinkList, WhiteboardComment, WhiteboardRead, WhiteboardVersion,
 } from '@hubtask/sync-engine';
 import {
-  FAILURES_BEFORE_SILENCE, LEAVE_SAVE_MS, WRITES, WRITES_FIELD, isKnownKind, isSaver, withGroups, type Element, type ElementKind, type Point, type Shape, type Viewport,
+  FAILURES_BEFORE_SILENCE, LEAVE_SAVE_MS, WRITES, WRITES_FIELD, DEFAULT_SIZE, bounds, copy, elementId, isKnownKind, isSaver, paste, withGroups, type Element, type ElementKind, type Point, type Shape, type Viewport,
 } from '@hubtask/whiteboard';
 
 import { announcer } from '../../announce.svelte.ts';
@@ -30,7 +30,7 @@ import { resolveRequest } from '../../data/links.svelte.ts';
 import { media } from '../../data/media.svelte.ts';
 import { unsentDocuments } from '../../data/unsentdocs.ts';
 import { liveKeeper } from '../../data/unsentkeeper.ts';
-import { cardEntries, pinOf, threadsOf, whiteboards } from '../../data/whiteboards.svelte.ts';
+import { BOARD_COLOURS, cardEntries, entryOfNote, linkAddress, pinOf, threadsOf, whiteboards } from '../../data/whiteboards.svelte.ts';
 import { toast } from '../../frame/toasts.svelte.ts';
 import { firstPageOf, type FirstPage } from '../../files/firstPage.ts';
 import { viewer } from '../../files/viewer.svelte.ts';
@@ -53,6 +53,13 @@ const PICTURES = new Set(['image/png', 'image/jpeg', 'image/gif', 'image/webp', 
 /** The one-time hint (scene `wbfiles`): what happens to a dropped file, once per device. */
 const FILE_HINT = 'hubtask.board.file-hint';
 
+/** The sizes the bar offers, as factors of the kind's default size. */
+export const SIZES = { S: 0.75, M: 1, L: 1.5 } as const;
+export type Size = keyof typeof SIZES;
+
+/** An entry type a note is made an entry of. */
+type EntryKind = Parameters<typeof entryOfNote>[2];
+
 /** A pause in the drawing before the scene is saved beside the live document. */
 const SAVE_AFTER = 1200;
 
@@ -63,6 +70,7 @@ export class BoardStore {
   readonly board: WhiteboardRead;
   readonly writable: boolean;
   readonly scene: LiveScene;
+  readonly #navigate: (path: string) => void;
 
   /** The objects in drawing order: a new array per change, unchanged objects keep their identity. */
   elements = $state.raw<readonly Element[]>([]);
@@ -105,6 +113,9 @@ export class BoardStore {
   linkAt = $state<Point | undefined>(undefined);
   /** On a phone the selection bar waits to be asked for; elsewhere it stands above the selection. */
   isBarAsked = $state(false);
+  /** The ⋯'s dialog that picks an object to connect to or add, or a link's address, and what was picked. */
+  picking = $state<'connect' | 'add' | 'address' | undefined>(undefined);
+  pickedId = $state('');
 
   /** A file on its way up; the file hint shown; a PDF card's first page and page count, drawn once per file. */
   isUploading = $state(false);
@@ -155,8 +166,9 @@ export class BoardStore {
   /** Saves that failed in a row; at `FAILURES_BEFORE_SILENCE` this writer stops announcing that it writes. */
   #failures = 0;
 
-  constructor(board: WhiteboardRead) {
+  constructor(board: WhiteboardRead, navigate: (path: string) => void) {
     this.board = board;
+    this.#navigate = navigate;
     this.writable = board.writable;
     this.#saved = (board.elements ?? []) as Element[];
     this.#held = sceneKey(this.#saved);
@@ -639,5 +651,131 @@ export class BoardStore {
     const size = formatFileSize(record.size, messages.locale, t);
     const pages = this.firstPages[record.id]?.pages;
     return pages ? `${t('app.whiteboards.file_pages', { count: String(pages) })} · ${size}` : size;
+  }
+
+  // --- What the bar and the keys do to the chosen objects (W-4) ------------------------------------
+
+  /** Opens a card's entry, which is what its ↗ does for a pointer. */
+  openCard(e: Element): void {
+    const target = this.cardOf(e);
+    if (target?.available) this.#navigate(`/items/${target.id}`);
+  }
+
+  openEntry(id: string): void {
+    this.#navigate(`/items/${id}`);
+  }
+
+  /** Draws a connector between two objects, as dragging from one to the other does. */
+  connectTo(from: string, to: string): void {
+    if (!to || to === from) return;
+    this.model.add({ id: elementId(), kind: 'CONNECTOR', from, to, route: 'STRAIGHT', start: 'NONE', end: 'ARROW', x: 0, y: 0, width: 0, height: 0 });
+    announcer.say(t('app.whiteboards.connected'));
+  }
+
+  /** An arrow from the chosen object: the next press on another object ends it. */
+  arrowFrom(): void {
+    if (!this.chosen) return;
+    this.pickTool('CONNECTOR', false);
+    announcer.say(t('app.whiteboards.connect_hint_pointer'));
+  }
+
+  /** The objects a picker offers: every one but connectors, strokes and those left out. */
+  others(leaveOut: readonly string[]): { value: string; label: string }[] {
+    return this.elements
+      .filter((e) => e.kind !== 'CONNECTOR' && e.kind !== 'STROKE' && !leaveOut.includes(e.id))
+      .map((e) => ({ value: e.id, label: `${t(`app.whiteboards.kind_${e.kind.toLowerCase()}`)}: ${this.wordsOf(e)}` }));
+  }
+
+  duplicate(): void {
+    const copied = copy(this.elements, this.selected);
+    const area = bounds(copied.elements);
+    if (!area) return;
+    const pasted = paste(copied, { x: (area.left + area.right) / 2 + 24, y: (area.top + area.bottom) / 2 + 24 }, () => elementId());
+    this.putAll(pasted, t('app.whiteboards.pasted', { count: String(pasted.length) }));
+  }
+
+  group(): void {
+    this.model.group(this.selected, elementId());
+    announcer.say(t('app.whiteboards.grouped', { count: String(this.selected.length) }));
+  }
+
+  ungroup(): void {
+    this.model.group(this.selected, null);
+    announcer.say(t('app.whiteboards.ungrouped'));
+  }
+
+  sizeTo(size: Size): void {
+    const { chosen } = this;
+    if (!chosen) return;
+    const base = DEFAULT_SIZE[chosen.kind];
+    this.model.update(chosen.id, { width: Math.round(base.width * SIZES[size]), height: Math.round(base.height * SIZES[size]) });
+  }
+
+  colourAll(chosen: readonly Element[], colour: (typeof BOARD_COLOURS)[number]): void {
+    for (const e of chosen) if (!e.locked) this.model.update(e.id, { color_token: colour });
+  }
+
+  lockAll(chosen: readonly Element[]): void {
+    const locking = chosen.some((e) => !e.locked);
+    for (const e of chosen) this.model.update(e.id, { locked: locking });
+    announcer.say(t(locking ? 'app.whiteboards.locked' : 'app.whiteboards.unlocked'));
+  }
+
+  /** Lines the chosen objects up along the first one's top edge. */
+  alignTop(chosen: readonly Element[]): void {
+    const top = Math.min(...chosen.map((e) => e.y));
+    for (const e of chosen) if (!e.locked && e.y !== top) this.model.move([e.id], 0, top - e.y);
+  }
+
+  /** Lays the chosen notes out in rows, a gap between, from where the first stands. */
+  arrangeGrid(chosen: readonly Element[]): void {
+    const notes = chosen.filter((e) => e.kind !== 'CONNECTOR' && e.kind !== 'FRAME' && !e.locked);
+    if (notes.length < 2) return;
+    const columns = Math.ceil(Math.sqrt(notes.length));
+    const left = Math.min(...notes.map((e) => e.x));
+    const top = Math.min(...notes.map((e) => e.y));
+    const w = Math.max(...notes.map((e) => e.width)) + 20;
+    const h = Math.max(...notes.map((e) => e.height)) + 20;
+    notes.forEach((e, i) => this.model.move([e.id], left + (i % columns) * w - e.x, top + Math.floor(i / columns) * h - e.y));
+  }
+
+  /** What the ⋯'s dialog picked: the object to connect to or add, or the link's address. */
+  picked(): void {
+    const kind = this.picking;
+    const { chosen, pickedId } = this;
+    this.picking = undefined;
+    if (kind === 'connect' && chosen) this.connectTo(chosen.id, pickedId);
+    else if (kind === 'add' && pickedId) this.choose([...this.selected, pickedId]);
+    else if (kind === 'address' && chosen) {
+      const url = linkAddress(pickedId);
+      if (url) this.model.update(chosen.id, { url });
+      else toast.show({ text: t('whiteboards.link_url_invalid'), tone: 'danger' });
+    }
+  }
+
+  /** Makes each note an entry of the collection, of the type given, and the note its card (UC-CNV-02). */
+  async makeEntries(notes: readonly Element[], collectionId: string, kind: EntryKind): Promise<void> {
+    if (!collectionId) return;
+    if (notes.length === 0 || notes.every((note) => !(note.text ?? '').trim())) {
+      toast.show({ text: t('app.whiteboards.entry_needs_words'), tone: 'warning' });
+      return;
+    }
+    let made = 0;
+    let lastTitle = '';
+    for (const note of notes) {
+      const body = entryOfNote(collectionId, note.text ?? '', kind);
+      if (!body) continue;
+      try {
+        const entry = await items.create(body as never, crypto.randomUUID());
+        this.model.toCard(note.id, entry.id);
+        made += 1;
+        lastTitle = entry.title;
+      } catch (error) {
+        toast.show({ text: t('app.whiteboards.entry_failed', { reason: renderProblem(error as never, messages).message }), tone: 'danger' });
+        break;
+      }
+    }
+    if (made === 1) toast.show({ text: t('app.whiteboards.entry_made', { title: lastTitle }), tone: 'success' });
+    else if (made > 1) toast.show({ text: t('app.whiteboards.entries_made', { count: String(made) }), tone: 'success' });
   }
 }

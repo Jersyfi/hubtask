@@ -22,16 +22,16 @@
   import { tick as settled, untrack, type Snippet } from 'svelte';
   import { tokens } from '@hubtask/design-system';
   import {
-    Button, Dialog, FloatingBar, Icon, IconButton, Input, Kbd, Menu, ProductTile, Select, VisuallyHidden, type MenuItem,
+    Button, Dialog, FloatingBar, Icon, IconButton, Input, Kbd, ProductTile, Select, VisuallyHidden, type MenuItem,
   } from '@hubtask/design-system/components';
   import type {
     WhiteboardCommentList, WhiteboardRead, WorkItem,
   } from '@hubtask/sync-engine';
   import {
-    DEFAULT_SIZE, ROUTES, SHAPES, bounds, box, copy,
-    connectorPoints, elementId, fit, fromMinimap, minimap, paste, readCopied,
+    bounds, box, copy,
+    elementId, fit, fromMinimap, minimap, paste, readCopied,
     strokesOf, template, toBoard, zoomAt,
-    type Element, type ElementKind, type Pen, type Point, type Shape, type TemplateName,
+    type Element, type ElementKind, type Pen, type Point, type TemplateName,
   } from '@hubtask/whiteboard';
 
   import { announcer } from '../announce.svelte.ts';
@@ -50,6 +50,7 @@
   import BoardTemplates, { templateOf, type BoardStart } from './BoardTemplates.svelte';
   import BoardSvg from './stage/BoardSvg.svelte';
   import BoardDock from './chrome/BoardDock.svelte';
+  import SelectionBar from './chrome/SelectionBar.svelte';
   import BoardPane from './chrome/panes/BoardPane.svelte';
   import SessionStrip from './chrome/SessionStrip.svelte';
   import StepsIsland from './chrome/StepsIsland.svelte';
@@ -58,20 +59,16 @@
   import type { RenderContext } from './stage/render/context.ts';
   import { actor } from '../data/account.svelte.ts';
   import { accounts } from '../data/accounts.svelte.ts';
-  import { manifest } from '../data/capabilities.svelte.ts';
   import { engine } from '../data/engine.ts';
-  import { entryTypes, entryTypesOffered, offeredTypes, typesShown } from '../data/entrytypes.svelte.ts';
-  import { items } from '../data/items.svelte.ts';
   import { media } from '../data/media.svelte.ts';
   import {
-    BOARD_COLOURS, linkAddress, boardCommentsPath, cardEntries, entryOfNote, notesInFrame, peerColour, 
+    BOARD_COLOURS, linkAddress, boardCommentsPath, cardEntries, peerColour, 
     placeCarried, whiteboards,
   } from '../data/whiteboards.svelte.ts';
   import { toast } from '../frame/toasts.svelte.ts';
   import { viewport } from '../frame/viewport.svelte.ts';
   import { formatDateTime } from '../i18n/datetime.ts';
   import { messages, t } from '../i18n/i18n.svelte.ts';
-  import { renderProblem } from '../problem.ts';
 
   interface Props {
     board: WhiteboardRead;
@@ -97,7 +94,7 @@
 
   const MAP = { width: 224, height: 128 };
 
-  const store = new BoardStore(untrack(() => board));
+  const store = new BoardStore(untrack(() => board), (path) => onnavigate(path));
   // One pane open at a time beside the canvas, closed until its control opens it; a thread asked for opens the comments.
   if (untrack(() => thread)) store.pane = 'comments';
   store.openThread = untrack(() => thread);
@@ -120,8 +117,6 @@
     return !title || !people || isLevelWithIslands(store.view.width, sessionWidth, [titleWidth, peopleWidth], Math.min(title.offsetLeft, people.offsetLeft));
   });
   let picked = $state<WorkItem | undefined>(undefined);
-  let isMakingEntry = $state(false);
-  let entryKind = $state<string>('');
   let templateStart = $state<BoardStart>('RETRO_START_STOP_CONTINUE');
   /** The new board's sheet (scene wnew): open on a board just made and still empty. */
   let isBeginning = $state(untrack(() => isNew && writable && saved.length === 0));
@@ -266,7 +261,7 @@
         break;
       }
       case 'connector.add':
-        if (effect.args.announce) connectTo(effect.args.from, effect.args.to);
+        if (effect.args.announce) store.connectTo(effect.args.from, effect.args.to);
         else model.add({ id: elementId(), kind: 'CONNECTOR', from: effect.args.from, to: effect.args.to, route: 'STRAIGHT', start: 'NONE', end: 'ARROW', x: 0, y: 0, width: 0, height: 0 });
         break;
       case 'strokes.add': {
@@ -364,12 +359,12 @@
         store.choose(order.map((e) => e.id));
         announcer.say(t('app.whiteboards.chose_all', { count: String(store.selected.length) }));
         break;
-      case 'card.open': if (chosen) openCard(chosen); break;
+      case 'card.open': if (chosen) store.openCard(chosen); break;
       case 'file.open': if (chosen) void store.openFile(chosen.media_id); break;
       case 'history.undo': store.undo(); break;
       case 'history.redo': store.redo(); break;
       case 'card.tick': if (chosen) void tick(chosen); break;
-      case 'duplicate': duplicate(); break;
+      case 'duplicate': store.duplicate(); break;
       case 'move.by': model.move(store.selected, act.dx, act.dy); break;
       case 'remove': store.remove(); break;
       case 'edit': if (chosen) edit(chosen.id); break;
@@ -381,34 +376,6 @@
 
   function keyUp(event: KeyboardEvent) {
     if (event.key === ' ') store.spaceHeld = false;
-  }
-
-  /** Opens a card's entry, which is what its ↗ does for a pointer. */
-  function openCard(e: Element) {
-    const target = cardOf(e);
-    if (target?.available) onnavigate(`/items/${target.id}`);
-  }
-
-  /** Draws a connector between the chosen object and another, as dragging from one to the other does. */
-  function connectTo(from: string, to: string) {
-    if (!to || to === from) return;
-    model.add({ id: elementId(), kind: 'CONNECTOR', from, to, route: 'STRAIGHT', start: 'NONE', end: 'ARROW', x: 0, y: 0, width: 0, height: 0 });
-    announcer.say(t('app.whiteboards.connected'));
-  }
-
-  /** The objects a picker in the side panel offers: every one but connectors, strokes and those left out. */
-  function others(leaveOut: readonly string[]) {
-    return elements
-      .filter((e) => e.kind !== 'CONNECTOR' && e.kind !== 'STROKE' && !leaveOut.includes(e.id))
-      .map((e) => ({ value: e.id, label: `${t(`app.whiteboards.kind_${e.kind.toLowerCase()}`)}: ${wordsOf(e)}` }));
-  }
-
-  function duplicate() {
-    const copied = copy(elements, store.selected);
-    const area = bounds(copied.elements);
-    if (!area) return;
-    const pasted = paste(copied, { x: (area.left + area.right) / 2 + 24, y: (area.top + area.bottom) / 2 + 24 }, () => elementId());
-    store.putAll(pasted, t('app.whiteboards.pasted', { count: String(pasted.length) }));
   }
 
   const focused = () => !!surface && document.activeElement === surface && !store.editing;
@@ -435,18 +402,6 @@
   async function carry(next: readonly Element[]) {
     const failed = await placeCarried(next, (id) => whiteboards.placeMedia(board.id, id));
     if (failed.length > 0) toast.show({ text: t('app.whiteboards.carried_unplaced', { count: String(failed.length) }), tone: 'warning' });
-  }
-
-  // --- Groups --------------------------------------------------------------------------------------
-
-  const isGrouped = $derived(store.selected.some((id) => !!byId.get(id)?.group));
-  function group() {
-    model.group(store.selected, elementId());
-    announcer.say(t('app.whiteboards.grouped', { count: String(store.selected.length) }));
-  }
-  function ungroup() {
-    model.group(store.selected, null);
-    announcer.say(t('app.whiteboards.ungrouped'));
   }
 
   // --- Web links -----------------------------------------------------------------------------------
@@ -480,49 +435,6 @@
   }
 
   // --- A sticky note made an entry; a frame of them at once; an entry put on the board (UC-CNV-02) -
-
-  /** The entry types a collection offers at the task level, where the workflows module is on (UC-FLW-01). */
-  $effect(() => untrack(() => (writable ? entryTypes.open() : undefined)));
-  const kindsIn = (collectionId: string) => {
-    if (!typesShown(manifest.value)) return [];
-    const collection = collections.find((each) => each.id === collectionId);
-    return offeredTypes(entryTypes.all, 'TASK', entryTypesOffered(collection?.settings, 'TASK'), board.hub_id);
-  };
-  let entryCollection = $state<string>('');
-  const kinds = $derived(entryCollection ? kindsIn(entryCollection) : []);
-  const notesToTurn = $derived(
-    chosen?.kind === 'FRAME' ? notesInFrame(elements, chosen)
-    : store.selected.map((id) => byId.get(id)).filter((e): e is Element => !!e && (e.kind === 'STICKY' || e.kind === 'SHAPE') && !!(e.text ?? '').trim()),
-  );
-
-  async function makeEntries() {
-    isMakingEntry = false;
-    const notes = notesToTurn;
-    const collectionId = entryCollection;
-    if (!collectionId) return;
-    if (notes.length === 0 || notes.every((note) => !(note.text ?? '').trim())) {
-      toast.show({ text: t('app.whiteboards.entry_needs_words'), tone: 'warning' });
-      return;
-    }
-    const kind = kinds.find((each) => each.key === entryKind) ?? kinds[0];
-    let made = 0;
-    let lastTitle = '';
-    for (const note of notes) {
-      const body = entryOfNote(collectionId, note.text ?? '', kind);
-      if (!body) continue;
-      try {
-        const entry = await items.create(body as never, crypto.randomUUID());
-        model.toCard(note.id, entry.id);
-        made += 1;
-        lastTitle = entry.title;
-      } catch (error) {
-        toast.show({ text: t('app.whiteboards.entry_failed', { reason: renderProblem(error as never, messages).message }), tone: 'danger' });
-        break;
-      }
-    }
-    if (made === 1) toast.show({ text: t('app.whiteboards.entry_made', { title: lastTitle }), tone: 'success' });
-    else if (made > 1) toast.show({ text: t('app.whiteboards.entries_made', { count: String(made) }), tone: 'success' });
-  }
 
   function putEntry() {
     const entry = picked;
@@ -573,116 +485,6 @@
 
   // --- The side sheet and the menus (user-experience.md §7.2) --------------------------------------
 
-  $effect(() => { if (store.selected.length === 0) untrack(() => { store.isBarAsked = false; isMakingEntry = false; }); });
-
-  // --- The selection bar (W-4, W-6) ---------------------------------------------------------------
-
-  const chosenAll = $derived(store.selected.map((id) => byId.get(id)).filter((e): e is Element => !!e));
-  const showsBar = $derived(
-    store.mode === 'surface' && chosenAll.length > 0 && !store.editing && gesture?.kind !== 'move' && gesture?.kind !== 'resize' && (!viewport.isCompact || store.isBarAsked),
-  );
-  /** Where the selection stands on the screen: the bar sits above it, centred. */
-  const selectionOnScreen = $derived.by(() => {
-    // A connector chosen alone stands where its line runs, between the objects it joins.
-    const lines = chosenAll.filter((e) => e.kind === 'CONNECTOR').flatMap((e) => connectorPoints(e, byId));
-    const area = bounds(chosenAll.filter((e) => e.kind !== 'CONNECTOR'))
-      ?? bounds(lines.map((p, i): Element => ({ id: `line-${i}`, kind: 'TEXT', x: p.x, y: p.y, width: 0, height: 0 })));
-    if (!area) return undefined;
-    return {
-      x: ((area.left + area.right) / 2 - store.view.x) * store.view.zoom,
-      top: (area.top - store.view.y) * store.view.zoom,
-      bottom: (area.bottom - store.view.y) * store.view.zoom,
-    };
-  });
-  let barWidth = $state(0);
-  const colourable = $derived(chosenAll.length > 0 && chosenAll.every((e) => e.kind === 'STICKY' || e.kind === 'SHAPE' || e.kind === 'STROKE'));
-  const sizeable = $derived(chosen && (chosen.kind === 'STICKY' || chosen.kind === 'SHAPE' || chosen.kind === 'TEXT'));
-  const SIZES = { S: 0.75, M: 1, L: 1.5 } as const;
-  type Size = keyof typeof SIZES;
-  const sizeNow = $derived.by<Size>(() => {
-    if (!chosen) return 'M';
-    const base = DEFAULT_SIZE[chosen.kind].width || 1;
-    const ratio = chosen.width / base;
-    return ratio < 0.875 ? 'S' : ratio > 1.25 ? 'L' : 'M';
-  });
-  function sizeTo(size: Size) {
-    if (!chosen) return;
-    const base = DEFAULT_SIZE[chosen.kind];
-    model.update(chosen.id, { width: Math.round(base.width * SIZES[size]), height: Math.round(base.height * SIZES[size]) });
-  }
-  function colourAll(colour: (typeof BOARD_COLOURS)[number]) {
-    for (const e of chosenAll) if (!e.locked) model.update(e.id, { color_token: colour });
-  }
-  /** An arrow from the chosen object: the next press on another object ends it. */
-  function arrowFrom() {
-    if (!chosen) return;
-    store.pickTool('CONNECTOR', false);
-    announcer.say(t('app.whiteboards.connect_hint_pointer'));
-  }
-  function lockAll() {
-    const locking = chosenAll.some((e) => !e.locked);
-    for (const e of chosenAll) model.update(e.id, { locked: locking });
-    announcer.say(t(locking ? 'app.whiteboards.locked' : 'app.whiteboards.unlocked'));
-  }
-  /** Lines the chosen objects up along the first one's top edge. */
-  function alignTop() {
-    const top = Math.min(...chosenAll.map((e) => e.y));
-    for (const e of chosenAll) if (!e.locked && e.y !== top) model.move([e.id], 0, top - e.y);
-  }
-  /** Lays the chosen notes out in rows, a gap between, from where the first stands. */
-  function arrangeGrid() {
-    const notes = chosenAll.filter((e) => e.kind !== 'CONNECTOR' && e.kind !== 'FRAME' && !e.locked);
-    if (notes.length < 2) return;
-    const columns = Math.ceil(Math.sqrt(notes.length));
-    const left = Math.min(...notes.map((e) => e.x));
-    const top = Math.min(...notes.map((e) => e.y));
-    const w = Math.max(...notes.map((e) => e.width)) + 20;
-    const h = Math.max(...notes.map((e) => e.height)) + 20;
-    notes.forEach((e, i) => model.move([e.id], left + (i % columns) * w - e.x, top + Math.floor(i / columns) * h - e.y));
-  }
-  const moreItems = $derived<MenuItem[]>([
-    ...(chosen && chosen.kind !== 'CARD' && chosen.kind !== 'CONNECTOR' && chosen.kind !== 'STROKE' && chosen.kind !== 'LINK' ? [{ id: 'edit', label: t('app.whiteboards.edit_words'), icon: 'pencil' as const }] : []),
-    ...(chosen?.kind === 'CARD' && cardOf(chosen)?.available ? [{ id: 'open', label: t('app.whiteboards.card_open_entry'), icon: 'arrow-right' as const }] : []),
-    ...(chosen?.kind === 'FILE' ? [{ id: 'file', label: t('app.whiteboards.file_open_button'), icon: 'file-text' as const }] : []),
-    ...(chosen?.kind === 'SHAPE' ? SHAPES.map((each) => ({ id: `shape:${each}`, label: t(`app.whiteboards.shape_${each.toLowerCase()}`), icon: 'shapes' as const })) : []),
-    ...(chosen?.kind === 'CONNECTOR' ? ROUTES.map((each) => ({ id: `route:${each}`, label: t(`app.whiteboards.route_${each.toLowerCase()}`), icon: 'move-up-right' as const })) : []),
-    ...(chosen?.kind === 'LINK' ? [{ id: 'address', label: t('app.whiteboards.link_address'), icon: 'link' as const }] : []),
-    ...(chosen?.kind === 'CONNECTOR' ? [] : [{ id: 'connect', label: t('app.whiteboards.connect_to'), icon: 'move-up-right' as const, hasSeparatorBefore: true }]),
-    { id: 'add', label: t('app.whiteboards.add_to_selection'), icon: 'plus' },
-    ...(isGrouped ? [{ id: 'ungroup', label: t('app.whiteboards.ungroup'), icon: 'group' as const }] : store.selected.length > 1 ? [{ id: 'group', label: t('app.whiteboards.group'), icon: 'group' as const }] : []),
-    { id: 'duplicate', label: t('app.whiteboards.duplicate'), icon: 'copy' },
-    ...(chosen ? [{ id: 'front', label: t('app.whiteboards.front'), icon: 'layers' as const }, { id: 'back', label: t('app.whiteboards.back'), icon: 'layers' as const }] : []),
-    { id: 'remove', label: t('app.whiteboards.remove'), icon: 'trash', isDestructive: true, hasSeparatorBefore: true },
-  ]);
-  /** The ⋯ of the bar, and the keyboard's way to connect and to add to the choice (WCAG 2.5.7). */
-  let picking = $state<'connect' | 'add' | 'address' | undefined>(undefined);
-  let pickedId = $state('');
-  function moreChose(id: string) {
-    const one = chosen;
-    if (id === 'edit' && one) edit(one.id);
-    else if (id === 'open' && one) openCard(one);
-    else if (id === 'file' && one) void store.openFile(one.media_id);
-    else if (id.startsWith('shape:') && one) model.update(one.id, { shape: id.slice(6) as Shape });
-    else if (id.startsWith('route:') && one) model.update(one.id, { route: id.slice(6) as Element['route'] });
-    else if (id === 'connect' || id === 'add' || id === 'address') { picking = id; pickedId = id === 'address' ? one?.url ?? '' : ''; }
-    else if (id === 'group') group();
-    else if (id === 'ungroup') ungroup();
-    else if (id === 'duplicate') duplicate();
-    else if (id === 'front' && one) model.front(one.id);
-    else if (id === 'back' && one) model.back(one.id);
-    else if (id === 'remove') store.remove();
-  }
-  function picked2() {
-    const kind = picking;
-    picking = undefined;
-    if (kind === 'connect' && chosen) connectTo(chosen.id, pickedId);
-    else if (kind === 'add' && pickedId) store.choose([...store.selected, pickedId]);
-    else if (kind === 'address' && chosen) {
-      const url = linkAddress(pickedId);
-      if (url) model.update(chosen.id, { url });
-      else toast.show({ text: t('whiteboards.link_url_invalid'), tone: 'danger' });
-    }
-  }
 
   // --- Following and the frames paged on a phone (W-5, §7) ----------------------------------------
 
@@ -783,81 +585,7 @@
         peers={presence.peers}
       />
     </svg>
-    {#if showsBar && writable && selectionOnScreen}
-      <!-- The bar above the selection, in a fixed order (W-4): colour, size, arrow, comment, lock, task from it, ⋯. -->
-      <FloatingBar
-        class={['selbar', selectionOnScreen.top < 120 && 'below']}
-        role="toolbar"
-        aria-label={store.selected.length > 1 ? t('app.whiteboards.several', { count: String(store.selected.length) }) : t(`app.whiteboards.kind_${chosen?.kind.toLowerCase() ?? 'sticky'}`)}
-        bind:width={barWidth}
-        at={{ inlineStart: `${Math.min(Math.max(selectionOnScreen.x, barWidth / 2 + 8), store.view.width - barWidth / 2 - 8)}px`, blockStart: `${selectionOnScreen.top < 120 ? selectionOnScreen.bottom + 16 : selectionOnScreen.top - 16}px` }}
-        data-board-bar
-      >
-        {#if store.selected.length > 1}
-          <span class="bar-words">{t('app.whiteboards.several', { count: String(store.selected.length) })}</span>
-          <span class="seam" aria-hidden="true"></span>
-        {/if}
-        {#if colourable}
-          <div class="swatches" role="radiogroup" aria-label={t('app.whiteboards.colour')}>
-            {#each BOARD_COLOURS as colour (colour)}
-              <button type="button" role="radio" aria-checked={chosen?.color_token === colour} aria-label={t(`app.colour.${colour}`)} class="swatch" style:background={tokens.label[colour].bg} onclick={() => colourAll(colour)}></button>
-            {/each}
-          </div>
-          <span class="seam" aria-hidden="true"></span>
-        {/if}
-        {#if sizeable}
-          <Menu label={t('app.whiteboards.size')} items={(['S', 'M', 'L'] as const).map((each) => ({ id: each, label: t(`app.whiteboards.size_${each.toLowerCase()}`) }))} onselect={(id: string) => sizeTo(id as 'S' | 'M' | 'L')} placement={{ side: 'block-start', align: 'center' }}>
-            {#snippet trigger(props)}
-              <Button size="sm" tone="subtle" icon="type" data-bar="size" {...props}>{sizeNow}</Button>
-            {/snippet}
-          </Menu>
-        {/if}
-        {#if chosen && chosen.kind !== 'CONNECTOR' && chosen.kind !== 'STROKE'}
-          <IconButton size="sm" icon="move-up-right" label={t('app.whiteboards.arrow_from')} data-bar="arrow" onclick={arrowFrom} />
-        {/if}
-        <IconButton size="sm" icon="message-circle" label={t('app.whiteboards.comment_here')} data-bar="comment" onclick={() => store.commentHere()} />
-        <IconButton size="sm" icon="lock" tone="subtle" aria-pressed={chosenAll.every((e) => e.locked)} label={t(chosenAll.every((e) => e.locked) ? 'app.whiteboards.unlock' : 'app.whiteboards.lock')} data-bar="lock" onclick={lockAll} />
-        {#if store.selected.length > 1}
-          <IconButton size="sm" icon="align-start-vertical" label={t('app.whiteboards.align_top')} onclick={alignTop} />
-          <IconButton size="sm" icon="layout-grid" label={t('app.whiteboards.arrange')} onclick={arrangeGrid} />
-        {/if}
-        {#if notesToTurn.length > 0}
-          <span class="seam" aria-hidden="true"></span>
-          <Button size="sm" tone={isMakingEntry ? 'primary' : 'secondary'} icon="square-check" aria-expanded={isMakingEntry} data-bar="task"
-            onclick={() => { isMakingEntry = !isMakingEntry; entryCollection = entryCollection || collections[0]?.id || ''; entryKind = ''; }}>
-            {notesToTurn.length > 1 || chosen?.kind === 'FRAME' ? t('app.whiteboards.make_entries', { count: String(notesToTurn.length) }) : t('app.whiteboards.make_entry')}
-          </Button>
-        {/if}
-        <Menu label={t('app.whiteboards.more')} items={moreItems} onselect={moreChose} placement={{ side: 'block-start', align: 'end' }}>
-          {#snippet trigger(props)}
-            <IconButton size="sm" icon="ellipsis" label={t('app.whiteboards.more')} data-bar="more" {...props} />
-          {/snippet}
-        </Menu>
-        {#if isMakingEntry}
-          <!-- Task from it asks collection and type (W-6): the words become the title, the note the card. -->
-          <div class="make" role="group" aria-labelledby="board-make-title" data-board-make>
-            <p class="make-title" id="board-make-title">{notesToTurn.length > 1 ? t('app.whiteboards.make_entries_title', { count: String(notesToTurn.length) }) : t('app.whiteboards.make_entry_title')}</p>
-            <p class="quiet small">{t('app.whiteboards.make_entry_hint')}</p>
-            {#if collections.length === 0}
-              <p class="quiet">{t('app.whiteboards.no_collections')}</p>
-            {:else}
-              <Select size="sm" label={t('app.whiteboards.entry_in')} bind:value={entryCollection} options={collections.map((each) => ({ value: each.id, label: each.name }))} />
-              {#if kinds.length > 1}
-                <div class="kinds" role="radiogroup" aria-label={t('app.whiteboards.entry_type')}>
-                  {#each kinds as each, i (each.key)}
-                    <button type="button" role="radio" class="kind" aria-checked={entryKind ? entryKind === each.key : i === 0} onclick={() => (entryKind = each.key)}>{each.name ?? t('app.whiteboards.entry_type_task')}</button>
-                  {/each}
-                </div>
-              {/if}
-              <div class="make-foot">
-                <Button size="sm" tone="subtle" onclick={() => (isMakingEntry = false)}>{t('app.links.cancel')}</Button>
-                <Button size="sm" tone="primary" onclick={() => void makeEntries()}>{notesToTurn.length > 1 ? t('app.whiteboards.make_entries_confirm', { count: String(notesToTurn.length) }) : t('app.whiteboards.make_entry_confirm')}</Button>
-              </div>
-            {/if}
-          </div>
-        {/if}
-      </FloatingBar>
-    {/if}
+    <SelectionBar {store} {collections} isGesturing={gesture?.kind === 'move' || gesture?.kind === 'resize'} />
     {#if editingElement}
       <textarea
         class="editor"
@@ -1016,16 +744,16 @@
   </Dialog>
 {/if}
 
-{#if picking}
-  <Dialog size="s" isOpen={true} title={t(picking === 'connect' ? 'app.whiteboards.connect_to' : picking === 'add' ? 'app.whiteboards.add_to_selection' : 'app.whiteboards.link_address')} dismissLabel={t('app.links.cancel')} onClose={() => (picking = undefined)}>
-    {#if picking === 'address'}
-      <Input label={t('app.whiteboards.link_address')} type="url" bind:value={pickedId} placeholder="https://" />
+{#if store.picking}
+  <Dialog size="s" isOpen={true} title={t(store.picking === 'connect' ? 'app.whiteboards.connect_to' : store.picking === 'add' ? 'app.whiteboards.add_to_selection' : 'app.whiteboards.link_address')} dismissLabel={t('app.links.cancel')} onClose={() => (store.picking = undefined)}>
+    {#if store.picking === 'address'}
+      <Input label={t('app.whiteboards.link_address')} type="url" bind:value={store.pickedId} placeholder="https://" />
     {:else}
-      <Select label={t(picking === 'connect' ? 'app.whiteboards.connect_to' : 'app.whiteboards.add_to_selection')} placeholder={t('app.whiteboards.connect_to_choose')} bind:value={pickedId} options={others(picking === 'connect' && chosen ? [chosen.id] : store.selected)} />
+      <Select label={t(store.picking === 'connect' ? 'app.whiteboards.connect_to' : 'app.whiteboards.add_to_selection')} placeholder={t('app.whiteboards.connect_to_choose')} bind:value={store.pickedId} options={store.others(store.picking === 'connect' && chosen ? [chosen.id] : store.selected)} />
     {/if}
     {#snippet actions()}
-      <Button tone="secondary" onclick={() => (picking = undefined)}>{t('app.links.cancel')}</Button>
-      <Button tone="primary" disabledReason={pickedId ? undefined : t('app.links.choose_first')} onclick={picked2}>{t('app.whiteboards.pick_confirm')}</Button>
+      <Button tone="secondary" onclick={() => (store.picking = undefined)}>{t('app.links.cancel')}</Button>
+      <Button tone="primary" disabledReason={store.pickedId ? undefined : t('app.links.choose_first')} onclick={() => store.picked()}>{t('app.whiteboards.pick_confirm')}</Button>
     {/snippet}
   </Dialog>
 {/if}
@@ -1061,8 +789,6 @@
   .board :global(.top-left) { inset-block-start: var(--sp-200); inset-inline-start: var(--sp-200); max-inline-size: calc(50% - var(--sp-300)); }
   .board :global(.top-right) { inset-block-start: var(--sp-200); inset-inline-end: var(--sp-200); }
   .board :global(.bottom-left) { inset-block-end: var(--sp-200); inset-inline-start: var(--sp-200); }
-  .seam { align-self: stretch; inline-size: var(--bw-hairline); margin-inline: var(--sp-050); background: var(--border-subtle); }
-  .small { font-size: var(--fs-075); }
   .follow-note {
     position: absolute;
     inset-block-start: 0;
@@ -1136,29 +862,6 @@
   /* The bar above the selection (W-4), its foot on the selection's top edge. */
   .board :global(.selbar) { translate: -50% -100%; z-index: 1; white-space: nowrap; }
   .board :global(.selbar.below) { translate: -50% 0; }
-  /* The bar's one primary act, tinted as the brand while its form is shut (scene wsel). */
-  .bar-words { padding-inline: var(--sp-050); font-size: var(--fs-075); font-weight: var(--fw-semibold); }
-  .make {
-    position: absolute;
-    inset-block-start: calc(100% + var(--sp-100));
-    inset-inline-end: 0;
-    inline-size: var(--layout-pane-width);
-    max-inline-size: 90vw;
-    display: grid;
-    gap: var(--sp-100);
-    padding: var(--sp-150);
-    border: var(--bw-hairline) solid var(--border-subtle);
-    border-radius: var(--r-lg);
-    background: var(--bg-raised);
-    box-shadow: var(--shadow-overlay);
-    white-space: normal;
-  }
-  .make-title { margin: 0; font-weight: var(--fw-semibold); }
-  .make-foot { display: flex; justify-content: end; gap: var(--sp-100); }
-  .kinds { display: flex; padding: var(--sp-025); border-radius: var(--r-md); background: var(--bg-surface-sunken); }
-  .kind { all: unset; flex: 1 1 0; text-align: center; padding: var(--sp-050); border-radius: var(--r-sm); font-size: var(--fs-075); cursor: pointer; }
-  .kind[aria-checked='true'] { background: var(--bg-raised); font-weight: var(--fw-semibold); box-shadow: var(--shadow-raised); }
-  .kind:focus-visible { outline: var(--bw-ring) solid var(--focus-ring); }
 
   /* An empty board says what to do in its middle, where the eye is. */
   .blank {
@@ -1205,7 +908,4 @@
     resize: none;
   }
   .quiet { margin: 0; color: var(--text-secondary); }
-  .swatches { display: flex; gap: var(--sp-050); padding-inline: var(--sp-050); }
-  .swatch { inline-size: var(--sp-200); block-size: var(--sp-200); padding: 0; border: var(--bw-hairline) solid var(--border-default); border-radius: var(--r-full); cursor: pointer; }
-  .swatch[aria-checked='true'] { outline: var(--bw-ring) solid var(--accent-primary); outline-offset: var(--bw-hairline); }
 </style>
