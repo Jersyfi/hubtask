@@ -1,0 +1,27 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright (c) 2026 Jérôme Bastian Winkel
+
+/**
+ * The view that shows an object in the room the islands leave (WCAG 2.4.11, `specification-client.md`
+ * §13): when the focus or the choice moves to an object under an island, the bar's band or the
+ * dock, the board moves the least way that puts its box inside the room. Pure, so the rule is
+ * tested without a screen.
+ */
+
+import type { Box, Viewport } from '@hubtask/whiteboard';
+
+/** The view moved so the board box lies in the room (stage pixels), or `undefined` where it does already. */
+export function revealed(view: Viewport, box: Box, room: Box): Viewport | undefined {
+  const z = view.zoom;
+  const left = (box.left - view.x) * z;
+  const right = (box.right - view.x) * z;
+  const top = (box.top - view.y) * z;
+  const bottom = (box.bottom - view.y) * z;
+  // A box wider or taller than the room shows its start, where its words begin.
+  const along = (start: number, end: number, from: number, to: number) =>
+    end - start > to - from || start < from ? start - from : end > to ? end - to : 0;
+  const dx = along(left, right, room.left, room.right);
+  const dy = along(top, bottom, room.top, room.bottom);
+  if (dx === 0 && dy === 0) return undefined;
+  return { ...view, x: view.x + dx / z, y: view.y + dy / z };
+}

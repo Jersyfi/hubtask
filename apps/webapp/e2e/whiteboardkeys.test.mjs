@@ -498,3 +498,30 @@ test('chromium: Enter on a chosen card opens its entry (§11.4)', async (t) => {
   await page.waitForURL((url) => url.pathname === `/items/${ITEMS[0].id}`, { timeout: 5_000 });
   assert.deepEqual(failures, []);
 });
+
+test('chromium: Tab to an object under the dock moves the board so the object lies in the room, under no island (§13 2.4.11)', async (t) => {
+  const browser = await sharedChromium(t);
+  const under = { id: 's2', kind: 'STICKY', x: 0, y: 260, width: 180, height: 150, text: 'Under the dock', color_token: 'amber' };
+  const { page, context, failures } = await open(browser, { elements: [...ELEMENTS, under] });
+  t.after(() => context.close());
+  const canvas = page.getByRole('application');
+  const note = canvas.locator('g.object', { hasText: 'Under the dock' });
+  const dock = await page.getByRole('toolbar', { name: 'Drawing tools' }).boundingBox();
+  // The wheel moves the board until the note's top stands inside the dock's band.
+  const before = await note.boundingBox();
+  const area = await canvas.boundingBox();
+  await page.mouse.move(area.x + 40, area.y + area.height / 2);
+  await page.mouse.wheel(0, before.y - (dock.y + 8));
+  await page.waitForFunction(([y]) => {
+    const box = [...document.querySelectorAll('svg[role=application] g.object')].find((g) => g.textContent.includes('Under the dock'))?.getBoundingClientRect();
+    return box && Math.abs(box.y - y) < 2;
+  }, [dock.y + 8], { timeout: 5_000 });
+  await canvas.focus();
+  for (let i = 0; i < 3; i += 1) await page.keyboard.press('Tab');
+  assert.equal(await canvas.locator('g.chosen').textContent(), 'Under the dock', 'Tab did not reach the note');
+  const shown = await note.boundingBox();
+  const title = await page.locator('[data-board-island=title]').boundingBox();
+  assert.ok(shown.y + shown.height <= dock.y, `the note still lies under the dock: its foot ${shown.y + shown.height}, the dock's top ${dock.y}`);
+  assert.ok(shown.y >= title.y + title.height, 'the note lies under the title island');
+  assert.deepEqual(failures, []);
+});

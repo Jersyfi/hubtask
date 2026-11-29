@@ -14,7 +14,7 @@
   import { VisuallyHidden, type HandleId } from '@hubtask/design-system/components';
   import {
     MEMBER_DEFAULTS, bounds, box, copy, elementId, fit, paste, readCopied, strokesOf, toBoard,
-    type Element, type Pen, type Point,
+    type Box, type Element, type Pen, type Point,
   } from '@hubtask/whiteboard';
 
   import { announcer } from '../../announce.svelte.ts';
@@ -27,6 +27,7 @@
   import { t } from '../../i18n/i18n.svelte.ts';
   import { ZOOM_STEP } from '../commands.ts';
   import { keyAct } from '../keymap.ts';
+  import { revealed } from '../store/reveal.ts';
   import type { BoardStore } from '../store/BoardStore.svelte.ts';
   import type { Presence } from '../store/presence.svelte.ts';
   import type { SessionState } from '../store/sessionstate.svelte.ts';
@@ -253,6 +254,21 @@
 
   // --- Keyboard and clipboard ----------------------------------------------------------------------
 
+  /** The stage's room in its own pixels: below the top islands, above the dock and the view's corner. */
+  function room(): Box {
+    const surface = store.parts.surface?.getBoundingClientRect();
+    if (!surface) return { left: 0, top: 0, right: store.view.width, bottom: store.view.height };
+    const rect = (element: HTMLElement | null | undefined) => element?.getBoundingClientRect();
+    const tops = [store.islands.title, store.islands.people].map(rect).filter((r): r is DOMRect => !!r && r.height > 0);
+    const feet = [store.parts.tools, store.parts.zoombar].map(rect).filter((r): r is DOMRect => !!r && r.height > 0);
+    return {
+      left: 0,
+      top: Math.max(0, ...tops.map((r) => r.bottom - surface.top)),
+      right: surface.width,
+      bottom: Math.min(surface.height, ...feet.map((r) => r.top - surface.top)),
+    };
+  }
+
   function key(event: KeyboardEvent) {
     const order = elements.filter((e) => e.kind !== 'CONNECTOR');
     const asked = keyAct(
@@ -268,11 +284,9 @@
         if (!next) break;
         store.selected = [next.id];
         store.choose([next.id]);
-        const b = box(next);
-        const seen = { x: store.view.x, y: store.view.y, w: store.view.width / store.view.zoom, h: store.view.height / store.view.zoom };
-        if (b.left < seen.x || b.top < seen.y || b.right > seen.x + seen.w || b.bottom > seen.y + seen.h) {
-          store.view = { ...store.view, x: b.left - seen.w / 4, y: b.top - seen.h / 4 };
-        }
+        // Never under an island or the dock (2.4.11): the view moves the least way into the room.
+        const shown = revealed(store.view, box(next), room());
+        if (shown) store.view = shown;
         break;
       }
       case 'escape':
