@@ -237,8 +237,8 @@
 
   .board :global(.file-hint) { inset-inline-start: var(--sp-200); inset-block-end: calc(var(--sp-1000) + var(--sp-200)); align-items: start; max-inline-size: calc(var(--sp-1600) * 5); padding: var(--sp-150); }
   .board :global(.file-hint p) { margin: var(--sp-050) 0 0; color: var(--text-secondary); font-size: var(--fs-090); }
-  /* The islands are CanvasIslands, placed by their corners; the bar, the pager and the hints are
-     FloatingBars placed here. */
+  /* The islands and the phone's pager are CanvasIslands, placed by their corners; the bar and the
+     hints are FloatingBars placed here. */
   .board :global(:is(.island, .selbar)) { position: absolute; }
   .board :global(.top-left) { max-inline-size: calc(50% - var(--sp-300)); }
   .board :global(.session-bar) {
@@ -256,7 +256,6 @@
     inset-inline-end: calc(var(--sp-200) + min(var(--layout-pane-width), calc(100% - 2 * var(--sp-200))) + var(--sp-200));
     max-inline-size: calc(100% - min(var(--layout-pane-width), calc(100% - 2 * var(--sp-200))) - 4 * var(--sp-200));
   }
-  .board :global(.pager) { inset-block-start: calc(var(--sp-100) + var(--density-control-md-min) + var(--sp-200)); inset-inline: 0; margin-inline: auto; inline-size: fit-content; }
 
   /* The bar above the selection (W-4), its foot on the selection's top edge. */
   /* One above the islands' layer until stage A.1 keeps the bar inside its room (§11.2). */

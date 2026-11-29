@@ -16406,6 +16406,7 @@
   "app.whiteboards.frame_next": "Nächster Rahmen",
   "app.whiteboards.frame_first": "Das ist der erste Rahmen",
   "app.whiteboards.frame_last": "Das ist der letzte Rahmen",
+  "app.whiteboards.frame_at": "{at} von {count}",
   "app.whiteboards.timer_minute": "1 Min.",
   "app.whiteboards.vote_bar": "Abstimmung",
   "app.whiteboards.vote_bar_anonymous": "Abstimmung · anonym",

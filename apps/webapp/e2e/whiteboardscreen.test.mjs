@@ -27,6 +27,7 @@ const ELEMENTS = [
   { id: 'f1', kind: 'FRAME', x: 0, y: 0, width: 420, height: 720, text: 'Went well' },
   { id: 's1', kind: 'STICKY', x: 40, y: 40, width: 160, height: 160, text: 'Pairing', color_token: 'green' },
   { id: 's2', kind: 'STICKY', x: 2400, y: 1600, width: 160, height: 160, text: 'Far away', color_token: 'amber' },
+  { id: 'f2', kind: 'FRAME', x: 2360, y: 1560, width: 240, height: 240, text: 'Later' },
 ];
 const BOARD = {
   id: BOARD_ID, hub_id: HUB.id, title: 'Retro', element_count: ELEMENTS.length, elements: ELEMENTS, writable: true, trashed_at: null,
@@ -135,9 +136,25 @@ test('chromium: on a phone the name and star stand once, and the list, the histo
   const drawn = (selector) => page.locator(selector).evaluateAll((all) => all.filter((each) => each.getClientRects().length > 0 && each.closest('.visually-hidden, [data-visually-hidden]') === null && each.getBoundingClientRect().width > 1).length);
   assert.equal(await drawn('[data-board-island="title"] [aria-label^="Back"]'), 0, 'the island draws a second way back');
   assert.equal(await page.getByRole('heading', { level: 1, name: 'Retro' }).count(), 1);
+  // The phone's bar holds the way back, the name, the saving state, the star and ⋯ (scene board,
+  // L-11); no title island stands on the canvas.
+  const bar = page.locator('[data-phone-bar]');
+  assert.equal(await bar.locator('[data-bar="title"]').textContent(), 'Retro');
+  assert.ok((await bar.locator('[data-bar="note"]').textContent()).trim().length > 0, 'the bar does not say the saving state');
+  assert.equal(await drawn('[data-board-island="title"]'), 0, 'a title island stands on the phone\'s canvas');
+  // On the canvas: the frame pager at the top start, faces and comments at the top end, each 44 px.
+  const pager = await page.locator('[data-board-pager]').boundingBox();
+  const people = await page.locator('[data-board-island="people"]').boundingBox();
+  assert.ok(pager && people && pager.x < people.x && Math.abs(pager.y - people.y) < 2, 'the pager and the faces do not share the top');
+  for (const control of await page.locator('[data-board-pager] button, [data-board-island="people"] button').all()) {
+    const at = await control.boundingBox();
+    assert.ok(at.width >= 44 && at.height >= 44, `a control of the phone's islands is ${at.width}×${at.height}`);
+  }
+  await page.getByRole('button', { name: 'Next frame' }).click();
+  await page.locator('[data-board-pager]', { hasText: 'Later' }).waitFor({ timeout: 5_000 });
 
   const menu = async () => {
-    await page.locator('[data-board-menu]').click();
+    await bar.locator('[data-opener="board-menu"]').click();
     return page.getByRole('menu', { name: 'More on this board' });
   };
   await (await menu()).getByRole('menuitem', { name: 'Show as a list' }).click();

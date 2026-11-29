@@ -2,12 +2,15 @@
      Copyright (c) 2026 Jérôme Bastian Winkel -->
 <script lang="ts">
   // The island at the top start (W-1): the way back, the board's name and star, whether it is saved
-  // in a glyph and a word, and the board's menu, which also switches between surface and list.
+  // in a glyph and a word, and the board's menu, which also switches between surface and list. On a
+  // phone the frame's bar holds them all (scene board, L-11): the island hands the menu and the
+  // saving state to the bar and keeps only the heading, which is read there, not drawn.
   import type { Snippet } from 'svelte';
-  import { BarSeam, CanvasIsland, Icon, IconButton, Menu, type MenuItem } from '@hubtask/design-system/components';
+  import { BarSeam, CanvasIsland, Icon, IconButton, Menu, VisuallyHidden, type MenuItem } from '@hubtask/design-system/components';
 
   import { live } from '../../data/live.svelte.ts';
   import { isLiveUnreachable } from '../../data/liveunreachable.ts';
+  import { page } from '../../frame/page.svelte.ts';
   import { viewport } from '../../frame/viewport.svelte.ts';
   import { t } from '../../i18n/i18n.svelte.ts';
   import type { BoardStore, Pane } from '../store/BoardStore.svelte.ts';
@@ -63,25 +66,39 @@
     if (id === 'template') store.isTemplating = true;
     else if (id === 'grid') store.isGridOn = !store.isGridOn;
     else if (id === 'mode:list' || id === 'mode:surface') store.mode = id === 'mode:list' ? 'list' : 'surface';
-    else if (id === 'frames' || id === 'links' || id === 'export' || id === 'session' || id === 'history') void store.togglePane(id as Pane, document.querySelector<HTMLElement>('[data-board-menu]'));
+    else if (id === 'frames' || id === 'links' || id === 'export' || id === 'session' || id === 'history') void store.togglePane(id as Pane, document.querySelector<HTMLElement>('[data-board-menu], [data-opener="board-menu"]'));
     else boardMenu?.onselect(id);
   }
+
+  // On a phone the bar's ⋯ is the board's menu and the line under its title the saving state.
+  $effect(() => {
+    if (!viewport.isCompact) return;
+    page.offer({ label: t('app.whiteboards.board_menu'), items: menuItems, onselect: menuChose, opener: 'board-menu' });
+    return () => page.offer(undefined);
+  });
+  $effect(() => (viewport.isCompact ? page.annotate({ text: statusText, icon: glyph }) : undefined));
 </script>
 
-<CanvasIsland corner="top-start" class="island top-left" label={t('app.whiteboards.island_title')} data-board-island="title" bind:element={store.islands.title} bind:width={store.islands.titleWidth}>
-  <!-- On a phone the bar carries the way back, the name and the star (§7): they stand once. -->
-  {#if back && !viewport.isCompact}<IconButton size="sm" icon="chevron-left" tone="subtle" label={t('app.whiteboards.back_to_boards')} onclick={() => onnavigate(back)} />{/if}
-  <div class="name">{@render heading()}</div>
-  <span class="status" class:saved={isSaved} aria-live="polite" data-board-status data-glyph={glyph}>
-    {#if glyph}<Icon name={glyph} size="sm" />{/if}{statusText}
-  </span>
-  {#if !viewport.isCompact}<BarSeam />{/if}
-  <Menu label={t('app.whiteboards.board_menu')} items={menuItems} onselect={menuChose} placement={{ side: 'block-end', align: 'end' }}>
-    {#snippet trigger(props)}
-      <IconButton size="sm" icon="ellipsis" tone="subtle" label={t('app.whiteboards.board_menu')} data-board-menu {...props} />
-    {/snippet}
-  </Menu>
-</CanvasIsland>
+{#if viewport.isCompact}
+  <div class="phone-heading">
+    {@render heading()}
+    <VisuallyHidden><span aria-live="polite" data-board-status data-glyph={glyph}>{statusText}</span></VisuallyHidden>
+  </div>
+{:else}
+  <CanvasIsland corner="top-start" class="island top-left" label={t('app.whiteboards.island_title')} data-board-island="title" bind:element={store.islands.title} bind:width={store.islands.titleWidth}>
+    {#if back}<IconButton size="sm" icon="chevron-left" tone="subtle" label={t('app.whiteboards.back_to_boards')} onclick={() => onnavigate(back)} />{/if}
+    <div class="name">{@render heading()}</div>
+    <span class="status" class:saved={isSaved} aria-live="polite" data-board-status data-glyph={glyph}>
+      {#if glyph}<Icon name={glyph} size="sm" />{/if}{statusText}
+    </span>
+    <BarSeam />
+    <Menu label={t('app.whiteboards.board_menu')} items={menuItems} onselect={menuChose} placement={{ side: 'block-end', align: 'end' }}>
+      {#snippet trigger(props)}
+        <IconButton size="sm" icon="ellipsis" tone="subtle" label={t('app.whiteboards.board_menu')} data-board-menu {...props} />
+      {/snippet}
+    </Menu>
+  </CanvasIsland>
+{/if}
 
 <style>
   .name { min-inline-size: 0; flex: 0 1 auto; padding-inline: var(--sp-050); }
@@ -90,9 +107,4 @@
   /* The glyph and the word say it in the secondary tone: a status colour stands only on its surface
      (rule 3), so the scene's success colour on the cloud is not taken (build-plan.md §8). */
   .status :global(.icon) { flex: none; }
-
-  /* design-system-lint-ignore: `primitive.breakpoint.medium` (600px); a media query cannot read a custom property. */
-  @media (width < 600px) {
-    .status { display: none; }
-  }
 </style>
