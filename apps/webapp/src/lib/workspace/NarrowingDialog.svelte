@@ -232,20 +232,22 @@
   .narrowing { max-width: 64ch; }
   .hint { margin: 0; color: var(--text-secondary); }
   .lost { margin: 0; padding-inline-start: var(--sp-300); display: grid; gap: var(--sp-050); }
-  .relevel { display: grid; gap: var(--sp-100); justify-items: start; }
+  /* The message and the choices one width, as in #s4; the way back stands at the start. */
+  .relevel { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--sp-100); }
+  .relevel > :global(button) { justify-self: start; }
   /* The scene's neutral message: what the removal reaches, before the choice. */
   .reach {
     display: flex;
     gap: var(--sp-100);
     align-items: flex-start;
+    max-inline-size: none;
     margin: 0;
     padding: var(--sp-100) var(--sp-150);
     border-radius: var(--r-md);
     background: var(--status-neutral-surface);
     color: var(--status-neutral-text);
-    justify-self: stretch;
   }
-  .choices { display: grid; gap: var(--sp-100); justify-self: stretch; }
+  .choices { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--sp-100); }
   .choice {
     display: flex;
     gap: var(--sp-150);
