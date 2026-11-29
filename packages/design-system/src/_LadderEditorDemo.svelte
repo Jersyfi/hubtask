@@ -27,7 +27,8 @@
       return {
         ...level,
         below: next ? { name: next.name, shape: next.shape, colorToken: next.colorToken } : undefined,
-        canStandAlone: index > 0,
+        // #s4: every level stands alone but the last of several; none nests under itself.
+        canStandAlone: keys.length === 1 || index < keys.length - 1,
         canNest: false,
         isBoard: key === board,
         insertLabel: `Insert a level above ${level.name}`,
@@ -49,8 +50,12 @@
 
 {#snippet sourceOf(rung: Rung, column: string)}
   {#if mode === 'four' || mode === 'refusal'}
-    {@const isHere = column === 'below' && rung.key !== 'story' || column === 'board'}
-    <SourceChip label={isHere ? 'Decided here' : 'From the workspace'} isSetHere={isHere} detailsLabel="Where this comes from" value={rung.name} source={isHere ? 'Set in this hub.' : 'Set by the workspace Juniper Works.'} />
+    <!-- #s4's sources: what may stand below is decided here for Epic and Sub-task, the level in
+         the columns for the rung that holds it; the rest comes from the workspace. -->
+    {@const isHere = (column === 'below' && (rung.key === 'epic' || rung.key === 'subtask')) || column === 'board'}
+    {#if column !== 'board' || rung.isBoard}
+      <SourceChip label={isHere ? 'Decided here' : 'From the workspace'} isSetHere={isHere} detailsLabel="Where this comes from" value={rung.name} source={isHere ? 'Set in this hub.' : 'Set by the workspace Juniper Works.'} />
+    {/if}
   {/if}
 {/snippet}
 

@@ -20,7 +20,7 @@ export const one: Story = {
 export const four: Story = {
   name: '4 rungs',
   about:
-    'Scene #s4: each rung’s level with its shape mark, what may stand directly below, whether it stands alone and under itself, and the one level in the columns - a Part or Step level says *Work levels only* there. Each answer carries where it comes from (`SourceChip`). A level goes in above any rung, so above or between, or below the last through the foot.',
+    'Scene #s4’s ladder, its values and sources, under an Initiative: each rung’s level with its shape mark, what may stand directly below, whether it stands alone and under itself, and the one level in the columns - a Part or Step level says *Work levels only* there. Each answer carries where it comes from (`SourceChip`). A level goes in above any rung, so above or between, or below the last through the foot.',
 };
 
 export const eight: Story = {
