@@ -3181,7 +3181,7 @@ class ModuleReach(TypedDict, total=False):
     rules: int
     option: str
     collection_id: str
-    objects: list[dict[str, Any]]
+    held: list[dict[str, Any]]
 
 class CustomFieldReach(TypedDict, total=False):
     field_id: Required[str]

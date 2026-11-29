@@ -41,7 +41,7 @@ type OptionReach struct {
 	HubID, CollectionID shared.ID
 	On                  bool
 	People              int
-	Objects             map[string]int
+	Held                map[string]int
 }
 
 // Execute counts in one read-only transaction, asked as the option's read is.
@@ -75,7 +75,7 @@ func (h PreviewModuleOptionReach) Execute(
 	if !collectionID.IsZero() && hubID.IsZero() {
 		hubID = where.walk[1].ScopeID
 	}
-	reach := OptionReach{Option: ref, HubID: hubID, CollectionID: collectionID, Objects: map[string]int{}}
+	reach := OptionReach{Option: ref, HubID: hubID, CollectionID: collectionID, Held: map[string]int{}}
 	err = m.UnitOfWork.WithinReadOnly(ctx, actor.PersistenceScope(), func(ctx context.Context) error {
 		layers, err := m.layers(ctx, where.walk, flagsOf(ref.Module)...)
 		if err != nil {
@@ -90,7 +90,7 @@ func (h PreviewModuleOptionReach) Execute(
 		if reach.People, err = h.People.PeopleReaching(ctx, hubID); err != nil {
 			return err
 		}
-		reach.Objects, err = h.Objects.CountOptionReach(ctx, ref, hubID, collectionID)
+		reach.Held, err = h.Objects.CountOptionReach(ctx, ref, hubID, collectionID)
 		return err
 	})
 	return reach, err
@@ -135,13 +135,13 @@ func (h PreviewModuleOptionReach) Descriptor() usecase.Descriptor {
 			if err != nil {
 				return nil, err
 			}
-			objects := make([]usecase.Output, 0, len(reach.Objects))
-			for _, kind := range slices.Sorted(maps.Keys(reach.Objects)) {
-				objects = append(objects, usecase.Output{"kind": kind, "count": reach.Objects[kind]})
+			held := make([]usecase.Output, 0, len(reach.Held))
+			for _, kind := range slices.Sorted(maps.Keys(reach.Held)) {
+				held = append(held, usecase.Output{"kind": kind, "count": reach.Held[kind]})
 			}
 			out := usecase.Output{
 				"module": string(reach.Option.Module), "option": reach.Option.Option, "on": reach.On,
-				"people": reach.People, "objects": objects,
+				"people": reach.People, "held": held,
 			}
 			if !reach.HubID.IsZero() {
 				out["hub_id"] = reach.HubID.String()

@@ -22178,18 +22178,18 @@ type ModuleOptionValue string
 // ModuleReach defines model for ModuleReach.
 type ModuleReach struct {
 	CollectionId *openapi_types.UUID `json:"collection_id,omitempty"`
-	HubId        *openapi_types.UUID `json:"hub_id,omitempty"`
 
-	// Module A module of the suite - a family of building blocks switched on for a place.
-	Module Module `json:"module"`
-
-	// Objects For an option's preview, how many objects of each kind it holds at the place while it is in use there; empty where it is out of use.
-	Objects *[]struct {
+	// Held For an option's preview, how many objects of each kind it holds at the place while it is in use there; empty where it is out of use.
+	Held *[]struct {
 		Count int `json:"count"`
 
 		// Kind Examples: levels, entries
 		Kind string `json:"kind"`
-	} `json:"objects,omitempty"`
+	} `json:"held,omitempty"`
+	HubId *openapi_types.UUID `json:"hub_id,omitempty"`
+
+	// Module A module of the suite - a family of building blocks switched on for a place.
+	Module Module `json:"module"`
 
 	// On Whether the module is on at the place now.
 	On bool `json:"on"`
@@ -46153,7 +46153,7 @@ type ClientInterface interface {
 
 	// PreviewModuleOptionReach What leaving an option out would hide
 	//
-	// What leaving the option out at the workspace, at one hub with `hub_id`, or at one collection with `collection_id` would hide, before the write: how many people reach the place while the option is in use there (`people`), and how many objects of each kind it holds (`objects`) - for own levels, the own levels there and the entries at them outside the trash. Nothing where the option is out of use already. A collection is named only for an option it may leave out (`module.option_hub_only`). Counts, never who. Needs the right to change the shape of the place, or to read its configuration.
+	// What leaving the option out at the workspace, at one hub with `hub_id`, or at one collection with `collection_id` would hide, before the write: how many people reach the place while the option is in use there (`people`), and how many objects of each kind it holds (`held`) - for own levels, the own levels there and the entries at them outside the trash. Nothing where the option is out of use already. A collection is named only for an option it may leave out (`module.option_hub_only`). Counts, never who. Needs the right to change the shape of the place, or to read its configuration.
 	//
 	// Corresponds with GET /tenant/modules/{module}/options/{option}/reach (the `PreviewModuleOptionReach` operationId).
 	PreviewModuleOptionReach(ctx context.Context, module Module, option string, params *PreviewModuleOptionReachParams, reqEditors ...RequestEditorFn) (*http.Response, error)
@@ -70688,7 +70688,7 @@ func (c *Client) SetModuleOption(ctx context.Context, module Module, option stri
 
 // PreviewModuleOptionReach What leaving an option out would hide
 //
-// What leaving the option out at the workspace, at one hub with `hub_id`, or at one collection with `collection_id` would hide, before the write: how many people reach the place while the option is in use there (`people`), and how many objects of each kind it holds (`objects`) - for own levels, the own levels there and the entries at them outside the trash. Nothing where the option is out of use already. A collection is named only for an option it may leave out (`module.option_hub_only`). Counts, never who. Needs the right to change the shape of the place, or to read its configuration.
+// What leaving the option out at the workspace, at one hub with `hub_id`, or at one collection with `collection_id` would hide, before the write: how many people reach the place while the option is in use there (`people`), and how many objects of each kind it holds (`held`) - for own levels, the own levels there and the entries at them outside the trash. Nothing where the option is out of use already. A collection is named only for an option it may leave out (`module.option_hub_only`). Counts, never who. Needs the right to change the shape of the place, or to read its configuration.
 //
 // Corresponds with GET /tenant/modules/{module}/options/{option}/reach (the `PreviewModuleOptionReach` operationId).
 func (c *Client) PreviewModuleOptionReach(ctx context.Context, module Module, option string, params *PreviewModuleOptionReachParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -128922,7 +128922,7 @@ type ClientWithResponsesInterface interface {
 
 	// PreviewModuleOptionReachWithResponse What leaving an option out would hide
 	//
-	// What leaving the option out at the workspace, at one hub with `hub_id`, or at one collection with `collection_id` would hide, before the write: how many people reach the place while the option is in use there (`people`), and how many objects of each kind it holds (`objects`) - for own levels, the own levels there and the entries at them outside the trash. Nothing where the option is out of use already. A collection is named only for an option it may leave out (`module.option_hub_only`). Counts, never who. Needs the right to change the shape of the place, or to read its configuration.
+	// What leaving the option out at the workspace, at one hub with `hub_id`, or at one collection with `collection_id` would hide, before the write: how many people reach the place while the option is in use there (`people`), and how many objects of each kind it holds (`held`) - for own levels, the own levels there and the entries at them outside the trash. Nothing where the option is out of use already. A collection is named only for an option it may leave out (`module.option_hub_only`). Counts, never who. Needs the right to change the shape of the place, or to read its configuration.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -194764,7 +194764,7 @@ func (c *ClientWithResponses) SetModuleOptionWithResponse(ctx context.Context, m
 
 // PreviewModuleOptionReachWithResponse What leaving an option out would hide
 //
-// What leaving the option out at the workspace, at one hub with `hub_id`, or at one collection with `collection_id` would hide, before the write: how many people reach the place while the option is in use there (`people`), and how many objects of each kind it holds (`objects`) - for own levels, the own levels there and the entries at them outside the trash. Nothing where the option is out of use already. A collection is named only for an option it may leave out (`module.option_hub_only`). Counts, never who. Needs the right to change the shape of the place, or to read its configuration.
+// What leaving the option out at the workspace, at one hub with `hub_id`, or at one collection with `collection_id` would hide, before the write: how many people reach the place while the option is in use there (`people`), and how many objects of each kind it holds (`held`) - for own levels, the own levels there and the entries at them outside the trash. Nothing where the option is out of use already. A collection is named only for an option it may leave out (`module.option_hub_only`). Counts, never who. Needs the right to change the shape of the place, or to read its configuration.
 //
 // Returns a wrapper object for the known response body format(s).
 //

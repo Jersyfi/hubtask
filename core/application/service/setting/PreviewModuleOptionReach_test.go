@@ -47,7 +47,7 @@ func TestThePreviewCountsWhatHidingAnOptionHides(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if reach.On || reach.People != 0 || len(reach.Objects) != 0 {
+	if reach.On || reach.People != 0 || len(reach.Held) != 0 {
 		t.Errorf("a hub not using own levels counts %+v, want nothing", reach)
 	}
 	store.rows[hubAt] = map[domain.Key]domain.Entry{ownLevelsKey: {Value: module.ValueOn, Hold: domain.HoldSet}}
@@ -57,15 +57,15 @@ func TestThePreviewCountsWhatHidingAnOptionHides(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	objects := out["objects"].([]usecase.Output)
-	if out["on"] != true || out["people"] != 7 || len(objects) != 2 || objects[0]["kind"] != "entries" ||
-		objects[0]["count"] != 12 || objects[1]["kind"] != "levels" || objects[1]["count"] != 1 {
+	held := out["held"].([]usecase.Output)
+	if out["on"] != true || out["people"] != 7 || len(held) != 2 || held[0]["kind"] != "entries" ||
+		held[0]["count"] != 12 || held[1]["kind"] != "levels" || held[1]["count"] != 1 {
 		t.Errorf("the hub's preview reads %v", out)
 	}
 	if len(people.asked) != 1 || people.asked[0] != hub {
 		t.Errorf("the people were counted for %v, want the hub", people.asked)
 	}
-	if reach, err = preview.Execute(ctx, actor(), module.OwnLevels, "", ""); err != nil || !reach.On || reach.Objects["levels"] != 3 {
+	if reach, err = preview.Execute(ctx, actor(), module.OwnLevels, "", ""); err != nil || !reach.On || reach.Held["levels"] != 3 {
 		t.Errorf("the workspace's preview = %+v, %v", reach, err)
 	}
 

@@ -22172,18 +22172,18 @@ type ModuleOptionValue string
 // ModuleReach defines model for ModuleReach.
 type ModuleReach struct {
 	CollectionId *openapi_types.UUID `json:"collection_id,omitempty"`
-	HubId        *openapi_types.UUID `json:"hub_id,omitempty"`
 
-	// Module A module of the suite - a family of building blocks switched on for a place.
-	Module Module `json:"module"`
-
-	// Objects For an option's preview, how many objects of each kind it holds at the place while it is in use there; empty where it is out of use.
-	Objects *[]struct {
+	// Held For an option's preview, how many objects of each kind it holds at the place while it is in use there; empty where it is out of use.
+	Held *[]struct {
 		Count int `json:"count"`
 
 		// Kind Examples: levels, entries
 		Kind string `json:"kind"`
-	} `json:"objects,omitempty"`
+	} `json:"held,omitempty"`
+	HubId *openapi_types.UUID `json:"hub_id,omitempty"`
+
+	// Module A module of the suite - a family of building blocks switched on for a place.
+	Module Module `json:"module"`
 
 	// On Whether the module is on at the place now.
 	On bool `json:"on"`

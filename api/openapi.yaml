@@ -20592,7 +20592,7 @@ paths:
       description: >
         What leaving the option out at the workspace, at one hub with `hub_id`, or at one collection
         with `collection_id` would hide, before the write: how many people reach the place while the
-        option is in use there (`people`), and how many objects of each kind it holds (`objects`) -
+        option is in use there (`people`), and how many objects of each kind it holds (`held`) -
         for own levels, the own levels there and the entries at them outside the trash. Nothing
         where the option is out of use already. A collection is named only for an option it may
         leave out (`module.option_hub_only`). Counts, never who. Needs the right to change the shape
@@ -35921,7 +35921,7 @@ components:
           type: string
           description: For an option's preview, the option's key.
         collection_id: { type: string, format: uuid }
-        objects:
+        held:
           type: array
           description: >
             For an option's preview, how many objects of each kind it holds at the place while it is
