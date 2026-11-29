@@ -77,8 +77,8 @@ Never two full verification runs at once; nothing runs beside `make gate-selftes
 | S13 Coherence pass | open | | |
 | S14 Presentation | open | | |
 
-**Next step (S7):** P1 of [`stages/s7.md`](./stages/s7.md), the view panel's *Show*. The owner's
-open items stand under [*Decisions*](#decisions). S3's R15 moves to S13.
+**Next step (S7):** P2 of [`stages/s7.md`](./stages/s7.md), the list grouped by parent. The
+owner's open items stand under [*Decisions*](#decisions). S3's R15 moves to S13.
 
 ## Decisions
 

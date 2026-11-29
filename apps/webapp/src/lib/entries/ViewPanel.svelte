@@ -12,7 +12,7 @@
   // back to where the pane was opened from.
   //
   // It holds no query of its own: `setup` is the caller's, and the caller turns it into the read.
-  import { Button, Drawer, Icon, Input, MultiSelect, QueryLine, Select, Sheet, Switch, lineText, type QueryToken } from '@hubtask/design-system/components';
+  import { Button, Drawer, Icon, Input, MultiSelect, QueryLine, Radio, Select, Sheet, Switch, lineText, type QueryToken } from '@hubtask/design-system/components';
   import { createCatalogue, type CountedValue, type QueryKey } from '@hubtask/query';
   import type { IconName } from '@hubtask/design-system/icons';
 
@@ -22,6 +22,7 @@
   import type { ViewSetup } from '../data/viewquery.ts';
   import { language, wording } from './viewLanguage.ts';
   import ViewSide from './ViewSide.svelte';
+  import { holdsLevel, showLine, shownLevel, type ShowChoice } from './viewshow.ts';
 
   type Option = { readonly value: string; readonly label: string; readonly isNew?: boolean };
 
@@ -33,6 +34,8 @@
     baseName: string;
     changed: number;
     layouts: readonly string[];
+    /** The place's levels, which *Show* offers beside *Everything as a tree*; none where it has one. */
+    levelChoices?: readonly ShowChoice[];
     groupings: readonly Option[];
     sortFields: readonly Option[];
     fields: readonly Option[];
@@ -68,6 +71,7 @@
     baseName,
     changed,
     layouts,
+    levelChoices = [],
     groupings,
     sortFields,
     fields,
@@ -141,6 +145,17 @@
   }
 
   const isList = $derived(setup.layout.startsWith('LIST_'));
+  // The tree's value cannot be a level's key, which starts with a letter.
+  const TREE = '#tree';
+  const shown = $derived(shownLevel(setup.line));
+  const showsLevels = $derived(levelChoices.length > 1);
+  const showLabel = $derived(levelChoices.find((each) => each.key === shown)?.label ?? t('app.view.show_tree'));
+  /** A level is the line's `level:` piece (choice 497); the tree is the line without one, opened (choice 498). */
+  function show(value: string) {
+    const key = value === TREE ? undefined : value;
+    if (key === shown) return;
+    setup = { ...setup, line: showLine(setup.line, key), ...(key === undefined && isList ? { layout: 'LIST_EXPANDED' } : {}) };
+  }
   const isBoard = $derived(setup.layout === 'KANBAN');
   const conditions = $derived(tokens.length);
   let copied = $state(false);
@@ -157,6 +172,7 @@
   let phonePage = $state<string | undefined>(undefined);
   const isPhone = $derived(viewport.isCompact);
   const pages = $derived([
+    ...(showsLevels ? [{ id: 'show', icon: 'list' as IconName, label: t('app.view.show_level', { level: showLabel }) }] : []),
     { id: 'layout', icon: 'list' as IconName, label: t('app.viewcfg.page_layout', { layout: t(`app.view.${setup.layout}`) }) },
     { id: 'query', icon: 'funnel' as IconName, label: t('app.viewcfg.page_query', { count: String(conditions) }) },
     { id: 'order', icon: 'chevrons-up-down' as IconName, label: t('app.viewcfg.page_order') },
@@ -185,6 +201,15 @@
       <p class="quiet">{t('app.viewcfg.phone_hint')}</p>
     {/if}
 
+    {#if showsLevels && shows('show')}
+      <section data-view-show>
+        <Radio
+          label={t('app.view.show')}
+          options={[...levelChoices.map((each) => ({ value: each.key, label: each.label })), { value: TREE, label: t('app.view.show_tree') }]}
+          bind:value={() => shown ?? (holdsLevel(setup.line) ? '' : TREE), show}
+        />
+      </section>
+    {/if}
     {#if shows('layout')}
       <section aria-labelledby="viewcfg-layout">
         <h3 id="viewcfg-layout">{t('app.viewcfg.layout')}</h3>

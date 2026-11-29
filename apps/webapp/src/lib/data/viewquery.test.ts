@@ -123,6 +123,16 @@ test('a chip shows the name where its piece holds an id, and the piece itself ot
   assert.equal(spokenPiece('passkey', planned), 'passkey');
 });
 
+// UC-WRK-47 check 7: the filter chip names the level; the line keeps its key.
+test('a chip names a level by its name, and keeps a key nobody names', () => {
+  const levelled: Names = { ...names, nameOf: (field, key) => (field === 'level' ? ({ story: 'Story', work_package: 'Work package' })[key] : undefined) };
+  assert.equal(spokenPiece('level: story', levelled), 'level: Story');
+  assert.equal(spokenPiece('level: story, work_package', levelled), 'level: Story, "Work package"');
+  assert.equal(spokenPiece('-level: story', levelled), '-level: Story');
+  assert.equal(spokenPiece('level: chore', levelled), 'level: chore');
+  assert.equal(readQuery('level: story', levelled).ok && JSON.stringify(readQuery('level: story', levelled)), JSON.stringify(readQuery('level: story', names)));
+});
+
 // UC-GOL-04 check 18: a dashboard's filter names people as a collection's line does - "who: Amelia"
 // is the person of that name among those who may be named there, whatever the case typed.
 test('a person is named in a dashboard filter as in a collection', () => {

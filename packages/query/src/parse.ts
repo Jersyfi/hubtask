@@ -49,7 +49,7 @@ const GOAL_STATES = ['NONE', 'ON_TRACK', 'AT_RISK', 'OFF_TRACK', 'DONE', 'DROPPE
 const FIELDS: readonly Field[] = [
   { name: 'type', kind: 'enum', values: ['TASK', 'WORK_PACKAGE', 'ACTIVITY'], sortable: true },
   { name: 'entry_type', kind: 'string' }, { name: 'parent_id', kind: 'id' }, { name: 'collection_id', kind: 'id' },
-  { name: 'bucket_id', kind: 'id' }, { name: 'status', kind: 'string' }, { name: 'is_completed', kind: 'boolean', sortable: true },
+  { name: 'bucket_id', kind: 'id' }, { name: 'status', kind: 'string' }, { name: 'level', kind: 'string' }, { name: 'is_completed', kind: 'boolean', sortable: true },
   { name: 'title', kind: 'string', sortable: true }, { name: 'notes', kind: 'text' }, { name: 'depth', kind: 'integer', sortable: true },
   { name: 'order_key', kind: 'string', sortable: true }, { name: 'created_by', kind: 'id' },
   { name: 'created_at', kind: 'timestamp', sortable: true }, { name: 'updated_at', kind: 'timestamp', sortable: true },
@@ -74,7 +74,7 @@ const KIND_KEYS = ['asset.class', 'asset.stage', 'asset.owner', 'asset.location'
 const LOWERED_ENUMS = new Set(['sla_standing', 'asset.stage', 'goal.state']);
 
 export const READER_KEYS: Readonly<Record<string, string>> = {
-  status: 'status', type: 'type', who: 'assignee_id', with: 'members', by: 'created_by', in: 'collection_id',
+  status: 'status', level: 'level', type: 'type', who: 'assignee_id', with: 'members', by: 'created_by', in: 'collection_id',
   label: 'labels', created: 'created_at', updated: 'updated_at', due: 'due_at', start: 'start_at',
   done: 'completed_at', title: 'title', text: 'text', note: 'notes', linked: 'linked_to', parent: 'parent_id',
   'desk.sla': 'sla_due', 'desk.standing': 'sla_standing', 'desk.satisfaction': 'satisfaction',

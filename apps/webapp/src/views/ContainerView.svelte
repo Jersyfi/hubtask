@@ -143,6 +143,8 @@
   import { messages, t } from '../lib/i18n/i18n.svelte.ts';
   import { renderProblem } from '../lib/problem.ts';
   import BoardPlacing from '../lib/levels/BoardPlacing.svelte';
+  import { levelRows } from '../lib/data/levelrows.svelte.ts';
+  import { showChoices } from '../lib/entries/viewshow.ts';
 
   interface Props {
     id: string;
@@ -1125,6 +1127,13 @@
     collectionIds: container?.type === 'COLLECTION' ? [container.id] : [],
     wanted: namesPlan(line),
   }));
+  // The levels by the reader's words: *Show* offers the ladder's, and a chip names a level (UC-WRK-47 check 7).
+  $effect(() => {
+    const at = container?.type === 'COLLECTION' ? (container.parent_id ?? undefined) : undefined;
+    if (container?.type !== 'COLLECTION') return;
+    return untrack(() => levelRows.open(at));
+  });
+  const levelChoices = $derived(showChoices(container?.structure?.settings.ladder ?? [], levelRows.inUse, messages.locale, t));
   /** Names typed into the line, looked up among what this reader already holds (ADR-0102). */
   const names: Names = {
     release: planned.release,
@@ -1133,7 +1142,8 @@
     label: (name) => labelStore.of(id).find((each) => each.name.toLowerCase() === name.toLowerCase())?.id,
     collection: (name) => (container?.parent_id ? containers.collectionsOf(container.parent_id) : []).find((each) => each.name.toLowerCase() === name.toLowerCase())?.id,
     nameOf: (field, value) =>
-      field === 'labels' ? labelStore.of(id).find((each) => each.id === value)?.name
+      field === 'level' ? levelChoices.find((each) => each.key === value)?.label
+      : field === 'labels' ? labelStore.of(id).find((each) => each.id === value)?.name
         : field === 'collection_id' ? containers.find(value)?.name
           : field === 'release_id' ? planned.releaseName(value)
             : field === 'sprint_id' ? planned.sprintName(value)
@@ -1765,6 +1775,7 @@
       baseName={baseName}
       changed={viewChanged}
       layouts={panelLayouts}
+      {levelChoices}
       groupings={listOffer ? offeredGroupings(listOffer).map((each) => ({ value: each, label: t(`app.list.group_${each}`) })) : []}
       sortFields={sortFields.map((field) => ({ value: field, label: fieldLabel(field) }))}
       fields={listOffer ? offeredFields(listOffer).map((each) => ({ value: each, label: columnLabel(each), isNew: each === 'requester' || each === 'priority' || each === 'sla' || each.startsWith('cf.') })) : []}
