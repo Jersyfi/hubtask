@@ -52,7 +52,10 @@ type hubMove struct {
 	// restrictions are the own restrictions the move rewrites, by page; never empty, since an
 	// empty list would lift a restriction rather than keep it closed.
 	restrictions map[shared.ID][]shared.ID
-	preview      MovePreview
+	// added and narrowed name the pages whose restriction the move writes anew, for the trail: a
+	// page that carries the restriction above it as its own, and one that loses people.
+	added, narrowed []shared.ID
+	preview         MovePreview
 	// refusal is the first obstacle as the error the move answers.
 	refusal error
 }
@@ -250,12 +253,25 @@ func (s Space) accessAfterHubMove(ctx context.Context, actor appshared.ActorCont
 	}
 	if combined.Restricted {
 		keep(move.page.ID, combined.Accounts)
+		if !move.page.Restricted {
+			move.added = append(move.added, move.page.ID)
+		} else {
+			before, err := s.Pages.RestrictedTo(ctx, move.page.ID)
+			if err != nil {
+				return err
+			}
+			if len(move.restrictions[move.page.ID]) < len(before) {
+				move.narrowed = append(move.narrowed, move.page.ID)
+			}
+		}
 	}
 	for page, accounts := range own {
 		if slices.ContainsFunc(accounts, func(id shared.ID) bool { return !readsTarget(id) }) {
 			keep(page, accounts)
+			move.narrowed = append(move.narrowed, page)
 		}
 	}
+	slices.Sort(move.narrowed)
 
 	now, err := s.readersOf(ctx, actor.TenantID, hubPath(move.page.HubID), people)
 	if err != nil {
@@ -387,10 +403,17 @@ func (h MovePageToHub) write(ctx context.Context, actor appshared.ActorContext, 
 			return err
 		}
 	}
-	return s.record(ctx, actor, PageMovedToHubAction, pageTarget, move.page.ID, []audit.Change{
+	changes := []audit.Change{
 		{Field: "hub_id", Classification: audit.Open, From: move.page.HubID.String(), To: target.String()},
 		{Field: "parent_id", Classification: audit.Open, From: idOrNil(move.page.ParentID), To: nil},
-	}, now)
+	}
+	// The pages alone, never whom a restriction names (rule 10).
+	for field, pages := range map[string][]shared.ID{"restriction_added": move.added, "restriction_narrowed": move.narrowed} {
+		if len(pages) > 0 {
+			changes = append(changes, audit.Change{Field: field, Classification: audit.Open, To: idStrings(pages)})
+		}
+	}
+	return s.record(ctx, actor, PageMovedToHubAction, pageTarget, move.page.ID, changes, now)
 }
 
 var moveToHubInput = []usecase.Field{

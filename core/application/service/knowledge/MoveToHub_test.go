@@ -312,3 +312,59 @@ func (s *store) MoveToHub(ctx context.Context, id, hubID, by shared.ID, at time.
 	}
 	return len(pages), nil
 }
+
+// A move's audit entry names the restrictions it rewrote, by page: one narrowed to the target's
+// readers and one newly restricted with the restriction above it - no account and no title
+// (rule 10).
+func TestAMovesAuditEntryNamesTheRestrictionsItRewrote(t *testing.T) {
+	ctx := context.Background()
+	f := newFixture()
+	root := f.create(t, anna, hub, "", "Salaries", "")
+	child := f.create(t, anna, hub, root.ID, "Band A", "")
+	open := f.create(t, anna, hub, root.ID, "Band B", "")
+	if _, err := (RestrictPage{Space: f.space}).Execute(ctx, as(anna), RestrictPageCommand{PageID: root.ID, AccountIDs: []shared.ID{anna, bert}}); err != nil {
+		t.Fatal(err)
+	}
+	changes := func(t *testing.T) map[string]any {
+		t.Helper()
+		last := f.trail.entries[len(f.trail.entries)-1]
+		if last.Action != PageMovedToHubAction {
+			t.Fatalf("the last audit entry is %s", last.Action)
+		}
+		return last.Changes
+	}
+	ids := func(change any) []string {
+		entry, _ := change.(map[string]any)
+		list, _ := entry["to"].([]string)
+		return list
+	}
+
+	if _, err := (MovePageToHub{Space: f.space}).Execute(ctx, as(anna), MovePageToHubCommand{PageID: child.ID, TargetHubID: private}); err != nil {
+		t.Fatal(err)
+	}
+	moved := changes(t)
+	if got := ids(moved["restriction_added"]); !slices.Equal(got, []string{child.ID.String()}) {
+		t.Errorf("restriction_added = %v, want the moved page that carries the restriction above it", moved["restriction_added"])
+	}
+	if _, held := moved["restriction_narrowed"]; held {
+		t.Errorf("restriction_narrowed = %v, want none", moved["restriction_narrowed"])
+	}
+
+	if _, err := (MovePageToHub{Space: f.space}).Execute(ctx, as(anna), MovePageToHubCommand{PageID: root.ID, TargetHubID: private}); err != nil {
+		t.Fatal(err)
+	}
+	moved = changes(t)
+	if got := ids(moved["restriction_narrowed"]); !slices.Equal(got, []string{root.ID.String()}) {
+		t.Errorf("restriction_narrowed = %v, want the page whose restriction lost Bert", moved["restriction_narrowed"])
+	}
+	if _, held := moved["restriction_added"]; held {
+		t.Errorf("restriction_added = %v, want none", moved["restriction_added"])
+	}
+	for field, change := range moved {
+		for _, id := range ids(change) {
+			if id == anna.String() || id == bert.String() || id == open.ID.String() {
+				t.Errorf("%s names %s", field, id)
+			}
+		}
+	}
+}
