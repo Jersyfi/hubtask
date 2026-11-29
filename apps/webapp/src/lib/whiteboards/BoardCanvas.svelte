@@ -37,9 +37,10 @@
 
   import { announcer } from '../announce.svelte.ts';
   import EntryPicker from '../entries/EntryPicker.svelte';
-  import { keyboardTool, tabTarget } from './keys.ts';
+  import { keyboardTool } from './keys.ts';
+  import { keyAct } from './keymap.ts';
   import { isLevelWithIslands } from './islands.ts';
-  import { DOCK, PHONE_DOCK, afterUse, neighbourOf, toolOfKey } from './dock.ts';
+  import { DOCK, PHONE_DOCK, afterUse, neighbourOf } from './dock.ts';
   import { keepThenReplace } from './restore.ts';
   import { BoardStore } from './store/BoardStore.svelte.ts';
   import { wheeled } from './tools/hand.ts';
@@ -101,7 +102,6 @@
   const { board, collections, onnavigate, heading, back, boardMenu, isNew = false, onbegin, thread }: Props = $props();
 
 
-  const NUDGE = 10;
   const MAP = { width: 224, height: 128 };
 
   const store = new BoardStore(untrack(() => board), { wordsOf: (e) => wordsOf(e) });
@@ -413,15 +413,18 @@
   // --- Keyboard and clipboard ----------------------------------------------------------------------
 
   function key(event: KeyboardEvent) {
-    if (editing) return;
     const order = elements.filter((e) => e.kind !== 'CONNECTOR');
-    if (event.key === 'Tab') {
-      const nextId = tabTarget(order.map((e) => e.id), store.selected[0], event.shiftKey);
-      // Past the last object (or before the first) Tab is the page's again: focus leaves the board.
-      if (nextId === undefined) return;
-      event.preventDefault();
-      const next = byId.get(nextId);
-      if (next) {
+    const asked = keyAct(
+      { key: event.key, shift: event.shiftKey, ctrl: event.ctrlKey, meta: event.metaKey, alt: event.altKey },
+      { isWritable: writable, isEditing: !!editing, order: order.map((e) => e.id), selected: store.selected, chosen: chosen?.kind, tool, isVoting: !!sessionState.voting?.open },
+    );
+    if (!asked) return;
+    if (asked.prevents) event.preventDefault();
+    const { act } = asked;
+    switch (act.id) {
+      case 'choose.next': {
+        const next = byId.get(act.target);
+        if (!next) break;
         store.selected = [next.id];
         store.choose([next.id]);
         const b = box(next);
@@ -429,52 +432,30 @@
         if (b.left < seen.x || b.top < seen.y || b.right > seen.x + seen.w || b.bottom > seen.y + seen.h) {
           view = { ...view, x: b.left - seen.w / 4, y: b.top - seen.h / 4 };
         }
+        break;
       }
-      return;
+      case 'escape':
+        if (act.leavesBoard) (toolbar ?? zoombar)?.querySelector<HTMLElement>('button, select, input')?.focus();
+        store.selected = []; tool = 'select'; held = false; presence.following = undefined; commentAt = undefined;
+        break;
+      case 'hand.hold': spaceHeld = true; break;
+      case 'choose.all':
+        store.choose(order.map((e) => e.id));
+        announcer.say(t('app.whiteboards.chose_all', { count: String(store.selected.length) }));
+        break;
+      case 'card.open': if (chosen) openCard(chosen); break;
+      case 'file.open': if (chosen) void openFile(chosen.media_id); break;
+      case 'history.undo': store.undo(); break;
+      case 'history.redo': store.redo(); break;
+      case 'card.tick': if (chosen) void tick(chosen); break;
+      case 'duplicate': duplicate(); break;
+      case 'move.by': model.move(store.selected, act.dx, act.dy); break;
+      case 'remove': store.remove(); break;
+      case 'edit': if (chosen) edit(chosen.id); break;
+      case 'vote': if (chosen) sessionState.vote(chosen.id); break;
+      case 'note.put': { const id = put('STICKY', centre()); if (id) edit(id); break; }
+      case 'tool.pick': pickTool(act.tool, false); break;
     }
-    if (event.key === 'Escape') {
-      // Esc always leads back (W-3): a tool to select, a choice to none, then out to the dock.
-      if (store.selected.length === 0 && tool === 'select') (toolbar ?? zoombar)?.querySelector<HTMLElement>('button, select, input')?.focus();
-      store.selected = []; tool = 'select'; held = false; presence.following = undefined; commentAt = undefined; return;
-    }
-    if (event.key === ' ' && !(writable && chosen?.kind === 'CARD')) {
-      event.preventDefault();
-      spaceHeld = true;
-      return;
-    }
-    const mod = event.ctrlKey || event.metaKey;
-    if (mod && (event.key === 'a' || event.key === 'A') && order.length > 0) {
-      event.preventDefault();
-      store.choose(order.map((e) => e.id));
-      announcer.say(t('app.whiteboards.chose_all', { count: String(store.selected.length) }));
-      return;
-    }
-    if (event.key === 'Enter' && chosen?.kind === 'CARD') { event.preventDefault(); openCard(chosen); return; }
-    if (event.key === 'Enter' && chosen?.kind === 'FILE') { event.preventDefault(); void openFile(chosen.media_id); return; }
-    if (!writable) return;
-    if (mod && (event.key === 'z' || event.key === 'Z' || event.key === 'y' || event.key === 'Y')) {
-      event.preventDefault();
-      if (event.key === 'y' || event.key === 'Y' || event.shiftKey) store.redo();
-      else store.undo();
-      return;
-    }
-    if (event.key === ' ' && chosen?.kind === 'CARD') { event.preventDefault(); void tick(chosen); return; }
-    if (mod && (event.key === 'd' || event.key === 'D') && store.selected.length > 0) {
-      event.preventDefault();
-      duplicate();
-      return;
-    }
-    const step = event.shiftKey ? NUDGE * 5 : NUDGE;
-    const moves: Record<string, [number, number]> = { ArrowLeft: [-step, 0], ArrowRight: [step, 0], ArrowUp: [0, -step], ArrowDown: [0, step] };
-    const by = moves[event.key];
-    if (by && store.selected.length > 0) { event.preventDefault(); model.move(store.selected, by[0], by[1]); return; }
-    if ((event.key === 'Delete' || event.key === 'Backspace') && store.selected.length > 0) { event.preventDefault(); store.remove(); return; }
-    if (event.key === 'Enter' && chosen) { event.preventDefault(); edit(chosen.id); return; }
-    if (mod) return;
-    if ((event.key === 'v' || event.key === 'V') && chosen && sessionState.voting?.open) { event.preventDefault(); sessionState.vote(chosen.id); return; }
-    if (event.key === 'n' || event.key === 'N') { event.preventDefault(); const id = put('STICKY', centre()); if (id) edit(id); return; }
-    const next = toolOfKey(event.key, event.altKey || event.shiftKey);
-    if (next) { event.preventDefault(); pickTool(next, false); }
   }
 
   function keyUp(event: KeyboardEvent) {
