@@ -102,6 +102,18 @@ test('an object of a kind this client does not know is drawn as its dashed place
   assert.doesNotMatch(svg, /amber-colour|Hidden|Risk/);
 });
 
+test('a frame of a colour draws its edge in that colour\'s ink, as the board does; one without in the line', () => {
+  const coloured: Element = { id: 'f1', kind: 'FRAME', x: 0, y: 0, width: 200, height: 100, color_token: 'teal', text: 'Ideas' };
+  const plain: Element = { id: 'f2', kind: 'FRAME', x: 300, y: 0, width: 200, height: 100, text: 'Rest' };
+  const svg = toSvg([coloured, plain], {
+    title: 'Frames', unavailable: '-', margin: 0,
+    colours: { paper: 'paper', ink: 'ink', line: 'line', surface: 'surface', label: () => 'teal-fill', labelInk: (token) => (token === 'teal' ? 'teal-ink' : undefined) },
+  });
+  assert.match(svg, /<path d="M 0 0 H 200 V 100 H 0 Z" fill="none" stroke="teal-ink" stroke-dasharray="8 6"\/>/);
+  assert.match(svg, /<path d="M 300 0 H 500 V 100 H 300 Z" fill="none" stroke="line" stroke-dasharray="8 6"\/>/);
+  assert.doesNotMatch(svg, /teal-fill/);
+});
+
 test('a connector leaves an ellipse or a diamond at its outline, not at its box', () => {
   const diamond: Element = { id: 'd', kind: 'SHAPE', shape: 'DIAMOND', x: 0, y: 0, width: 120, height: 120 };
   const ellipse: Element = { id: 'e', kind: 'SHAPE', shape: 'ELLIPSE', x: 0, y: 0, width: 120, height: 120 };

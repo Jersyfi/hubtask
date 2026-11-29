@@ -40,6 +40,7 @@ export function pictureColours(): Colours {
     line: light.text.secondary,
     surface: light.bg.raised,
     label: (token) => (BOARD_COLOURS as readonly string[]).includes(token) ? light.label[token as LabelName].bg : undefined,
+    labelInk: (token) => (BOARD_COLOURS as readonly string[]).includes(token) ? light.label[token as LabelName].fg : undefined,
   };
 }
 

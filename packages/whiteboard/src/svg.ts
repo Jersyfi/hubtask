@@ -53,6 +53,8 @@ export interface Colours {
   surface: string;
   /** A label token's colour by its name. */
   label: (token: string) => string | undefined;
+  /** A label token's ink by its name: the edge of a frame of that colour. */
+  labelInk?: (token: string) => string | undefined;
 }
 
 /** What a card shows in a picture: the entry as the reader sees it. */
@@ -176,7 +178,8 @@ export function toSvg(elements: readonly Element[], options: PictureOptions): st
     const fill = (e.color_token && colours.label(e.color_token)) || colours.surface;
     switch (e.kind) {
       case 'FRAME':
-        parts.push(`<path d="${outlinePath(e)}" fill="none" stroke="${colours.line}" stroke-dasharray="8 6"/>`);
+        // A frame's colour is its edge's (`specification.md` §2.3), in the label's ink as on the board.
+        parts.push(`<path d="${outlinePath(e)}" fill="none" stroke="${(e.color_token && colours.labelInk?.(e.color_token)) || colours.line}" stroke-dasharray="8 6"/>`);
         parts.push(words(e.text ?? '', e.x, e.y - 24, e.width, 14, colours.ink));
         break;
       case 'CONNECTOR': {

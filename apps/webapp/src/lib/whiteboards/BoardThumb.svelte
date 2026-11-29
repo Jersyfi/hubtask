@@ -20,20 +20,20 @@
   const area = $derived(bounds(elements));
   const pad = $derived(area ? Math.max(24, (area.right - area.left) * 0.04) : 0);
   const viewBox = $derived(area ? `${area.left - pad} ${area.top - pad} ${area.right - area.left + 2 * pad} ${area.bottom - area.top + 2 * pad}` : '0 0 100 50');
-  const fill = (e: Element) =>
-    e.color_token && (BOARD_COLOURS as readonly string[]).includes(e.color_token) ? tokens.label[e.color_token as (typeof BOARD_COLOURS)[number]].bg : undefined;
+  const colour = (e: Element, part: 'bg' | 'fg') =>
+    e.color_token && (BOARD_COLOURS as readonly string[]).includes(e.color_token) ? tokens.label[e.color_token as (typeof BOARD_COLOURS)[number]][part] : undefined;
 </script>
 
 <svg class="thumb" {viewBox} preserveAspectRatio="xMidYMid meet" aria-hidden="true" focusable="false">
   {#each elements as e (e.id)}
     {#if e.kind === 'FRAME'}
-      <path class="frame" d={outlinePath(e)} vector-effect="non-scaling-stroke" />
+      <path class="frame" d={outlinePath(e)} style:stroke={colour(e, 'fg')} vector-effect="non-scaling-stroke" />
     {:else if e.kind === 'CONNECTOR'}
       <path class="line" d={connectorPath(e, byId)} vector-effect="non-scaling-stroke" />
     {:else if e.kind === 'STROKE'}
       <path class="line" d={strokePath(e)} vector-effect="non-scaling-stroke" />
     {:else if e.kind !== 'TEXT'}
-      <path class={`object ${e.kind.toLowerCase()}`} d={outlinePath(e)} style:fill={fill(e)} vector-effect="non-scaling-stroke" />
+      <path class={`object ${e.kind.toLowerCase()}`} d={outlinePath(e)} style:fill={colour(e, 'bg')} vector-effect="non-scaling-stroke" />
     {/if}
   {/each}
 </svg>

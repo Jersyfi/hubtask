@@ -122,7 +122,7 @@
           {#if !isKnownKind(e.kind)}
             <Unknown element={e} ctx={NONE_CHOSEN} isQuiet />
           {:else if e.kind === 'FRAME'}
-            <path class="frame" d={outlinePath(e)} />
+            <path class="frame" d={outlinePath(e)} style:stroke={colour(e, 'fg')} />
             <text x={e.x} y={e.y - 8} class="frame-name">{e.text}</text>
           {:else if e.kind === 'CONNECTOR'}
             <path class="connector" d={connectorPath(e, byId)} marker-end={e.end === 'NONE' ? undefined : `url(#wbv-arrow-${boardId})`} />
