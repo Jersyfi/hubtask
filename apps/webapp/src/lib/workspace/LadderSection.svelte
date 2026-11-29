@@ -21,6 +21,7 @@
   import { containers } from '../data/containers.svelte.ts';
   import { workspaceLook } from '../data/workspacelook.svelte.ts';
   import { messages, t } from '../i18n/i18n.svelte.ts';
+  import ContainerMark from './ContainerMark.svelte';
   import { addRung, belowOf, chooseBoard, LADDER_MAX, ladderOfPreset, nameRung, removeRung, sourceOf, switchRung } from './ladderDraft.ts';
 
   interface Props {
@@ -236,11 +237,11 @@
       </li>
       <li class="arrow" aria-hidden="true"><Icon name="arrow-right" size="sm" /></li>
       {#if isHub}
-        <li class="step" aria-current="true">{t('app.structure.ladder.this_hub')} <small>{t('app.structure.ladder.chooses_here')}</small></li>
+        <li class="step" aria-current="true"><ContainerMark look={container} size="sm" hasDefaultTile />{t('app.structure.ladder.this_hub')} <small>{t('app.structure.ladder.chooses_here')}</small></li>
         <li class="arrow" aria-hidden="true"><Icon name="arrow-right" size="sm" /></li>
         <li class="step soft">{t('app.structure.ladder.its_collections')} <small>{t('app.structure.ladder.inherit')}</small></li>
       {:else}
-        <li class="step soft">{hub ? t('app.structure.ladder.the_hub', { name: hub.name }) : t('app.structure.ladder.this_hub')} <small>{t('app.structure.ladder.hub_about')}</small></li>
+        <li class="step soft">{#if hub}<ContainerMark look={hub} size="sm" hasDefaultTile />{/if}{hub ? t('app.structure.ladder.the_hub', { name: hub.name }) : t('app.structure.ladder.this_hub')} <small>{t('app.structure.ladder.hub_about')}</small></li>
         <li class="arrow" aria-hidden="true"><Icon name="arrow-right" size="sm" /></li>
         <li class="step" aria-current="true">{t('app.structure.ladder.this_collection')} <small>{t('app.structure.ladder.chooses_here')}</small></li>
       {/if}
