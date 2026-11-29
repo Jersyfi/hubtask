@@ -29,8 +29,8 @@
   } from '@hubtask/sync-engine';
   import {
     bounds, box, copy,
-    elementId, fit, fromMinimap, minimap, paste, readCopied,
-    strokesOf, template, toBoard, zoomAt,
+    elementId, fit, paste, readCopied,
+    strokesOf, template, toBoard, 
     type Element, type ElementKind, type Pen, type Point, type TemplateName,
   } from '@hubtask/whiteboard';
 
@@ -50,6 +50,7 @@
   import BoardTemplates, { templateOf, type BoardStart } from './BoardTemplates.svelte';
   import BoardSvg from './stage/BoardSvg.svelte';
   import BoardDock from './chrome/BoardDock.svelte';
+  import ViewIsland from './chrome/ViewIsland.svelte';
   import SelectionBar from './chrome/SelectionBar.svelte';
   import BoardPane from './chrome/panes/BoardPane.svelte';
   import SessionStrip from './chrome/SessionStrip.svelte';
@@ -92,7 +93,6 @@
   const { board, collections, onnavigate, heading, back, boardMenu, isNew = false, onbegin, thread }: Props = $props();
 
 
-  const MAP = { width: 224, height: 128 };
 
   const store = new BoardStore(untrack(() => board), (path) => onnavigate(path));
   // One pane open at a time beside the canvas, closed until its control opens it; a thread asked for opens the comments.
@@ -106,9 +106,7 @@
   const isLive = $derived(store.isLive);
   const pen = $derived<Pen>(store.tool === 'HIGHLIGHTER' ? 'HIGHLIGHTER' : 'PEN');
   let surface = $state<SVGSVGElement | undefined>(undefined);
-  let zoombar = $state<HTMLElement | null>(null);
   /** A tablet: the frame's middle widths, where the dock and the corner share the foot only one above the other. */
-  const isTablet = $derived(!viewport.isCompact && viewport.isBelowExpanded);
   /** On a touch screen the pen, finger and two-finger tap are said once above the dock, until first used. */
   let hasTouched = $state(false);
   /** The session bar stands level with the top islands at the centre, below them where it would touch one (W-5). */
@@ -351,7 +349,7 @@
         break;
       }
       case 'escape':
-        if (act.leavesBoard) (store.parts.tools ?? zoombar)?.querySelector<HTMLElement>('button, select, input')?.focus();
+        if (act.leavesBoard) (store.parts.tools ?? store.parts.zoombar)?.querySelector<HTMLElement>('button, select, input')?.focus();
         store.selected = []; store.tool = 'select'; store.held = false; presence.following = undefined; store.commentAt = undefined;
         break;
       case 'hand.hold': store.spaceHeld = true; break;
@@ -462,17 +460,6 @@
   /** The objects a comment is pinned to: their vote count steps aside from the pin at the same corner. */
   const pinned = $derived(new Set(pins.map((pin) => pin.thread.element_id).filter((id): id is string => !!id)));
   const voteX = (e: { id: string; x: number; width: number }) => e.x + e.width - (pinned.has(e.id) ? 36 / store.view.zoom : 0);
-
-  // --- The minimap ---------------------------------------------------------------------------------
-
-  const map = $derived(store.isMapShown && elements.length > 0 ? minimap(elements, store.view, MAP) : undefined);
-  function mapClick(event: MouseEvent) {
-    const target = event.currentTarget as SVGSVGElement;
-    const rect = target.getBoundingClientRect();
-    if (!map || rect.width === 0) return;
-    presence.following = undefined;
-    store.view = fromMinimap(map, store.view, { x: ((event.clientX - rect.x) / rect.width) * MAP.width, y: ((event.clientY - rect.y) / rect.height) * MAP.height });
-  }
 
   const fillOf = (e: Element) =>
     e.color_token && (BOARD_COLOURS as readonly string[]).includes(e.color_token)
@@ -685,29 +672,7 @@
       <p class="touch-hint" data-board-touch-hint><Icon name="pencil" size="sm" />{t('app.whiteboards.touch_hint')}</p>
     {/if}
 
-    <div class="corner" class:raised={isTablet}>
-      {#if map}
-        <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_noninteractive_element_interactions -->
-        <svg class="minimap" role="img" aria-label={t('app.whiteboards.minimap')} viewBox={`0 0 ${MAP.width} ${MAP.height}`} onclick={mapClick}>
-          {#each map.boxes as b (b.id)}
-            <path class={`mini ${b.kind.toLowerCase()}`} d={b.path} />
-          {/each}
-          <rect class="mini-view" x={map.view.left} y={map.view.top} width={map.view.width} height={map.view.height} />
-        </svg>
-      {/if}
-      <FloatingBar class="island zoombar" role="group" aria-label={t('app.whiteboards.view_controls')} bind:element={zoombar}>
-        {#if !viewport.isCompact && store.view.width >= 1100}
-          <Button size="sm" tone="subtle" icon="frame" aria-pressed={store.pane === 'frames'} data-board-sheet="frames" onclick={() => store.togglePane('frames')}>{t('app.whiteboards.tool_frame')}</Button>
-        {:else if !viewport.isCompact}
-          <IconButton size="sm" icon="frame" tone="subtle" aria-pressed={store.pane === 'frames'} label={t('app.whiteboards.frames')} data-board-sheet="frames" onclick={() => store.togglePane('frames')} />
-        {/if}
-        <IconButton size="sm" icon="minus" label={t('app.whiteboards.zoom_out')} onclick={() => (store.view = zoomAt(store.view, { x: store.view.width / 2, y: store.view.height / 2 }, 1 / 1.25))} />
-        <span class="zoom">{Math.round(store.view.zoom * 100)} %</span>
-        <IconButton size="sm" icon="plus" label={t('app.whiteboards.zoom_in')} onclick={() => (store.view = zoomAt(store.view, { x: store.view.width / 2, y: store.view.height / 2 }, 1.25))} />
-        <IconButton size="sm" icon="maximize-2" label={t('app.whiteboards.fit')} onclick={() => { const all = bounds(elements); if (all) store.view = fit(store.view, all); }} />
-        <IconButton size="sm" icon="map" tone="subtle" aria-pressed={store.isMapShown} label={t('app.whiteboards.minimap')} onclick={() => (store.isMapShown = !store.isMapShown)} />
-      </FloatingBar>
-    </div>
+    <ViewIsland {store} {presence} />
 
     <BoardPane {store} {sessionState} {presence} />
   </div>
@@ -820,17 +785,6 @@
   .board :global(.pager) { inset-block-start: calc(var(--sp-100) + var(--density-control-md-min) + var(--sp-200)); inset-inline: 0; margin-inline: auto; inline-size: fit-content; }
   .pager-name { font-size: var(--fs-075); padding-inline: var(--sp-050); }
 
-  .corner {
-    position: absolute;
-    inset-block-end: var(--sp-200);
-    inset-inline-end: var(--sp-200);
-    display: grid;
-    justify-items: end;
-    gap: var(--sp-100);
-  }
-  .corner :global(.island) { position: static; }
-  /* On a tablet the dock takes the foot's middle and the corner stands above it. */
-  .corner.raised { inset-block-end: calc(var(--sp-200) + var(--density-control-md-min) + var(--sp-300)); }
   .touch-hint {
     position: absolute;
     inset-block-end: calc(var(--sp-200) + var(--density-control-md-min) + var(--sp-300));
@@ -848,16 +802,7 @@
     font-size: var(--fs-075);
     pointer-events: none;
   }
-  .zoom { min-inline-size: var(--sp-500); text-align: center; color: var(--text-primary); font-size: var(--fs-075); font-variant-numeric: tabular-nums; }
-  .minimap {
-    inline-size: var(--layout-gallery-card);
-    block-size: var(--sp-1600);
-    border: var(--bw-hairline) solid var(--border-default);
-    border-radius: var(--r-md);
-    background: var(--bg-raised);
-    box-shadow: var(--shadow-raised);
-    cursor: pointer;
-  }
+
 
   /* The bar above the selection (W-4), its foot on the selection's top edge. */
   .board :global(.selbar) { translate: -50% -100%; z-index: 1; white-space: nowrap; }
@@ -888,15 +833,11 @@
     .board :global(.top-left) { inset-block-start: var(--sp-100); inset-inline-start: var(--sp-100); max-inline-size: calc(100% - 2 * var(--sp-100) - var(--sp-1600)); }
     .board :global(.top-right) { inset-block-start: var(--sp-100); inset-inline-end: var(--sp-100); }
     .board :global(.bottom-left) { display: none; }
-    .corner { inset-block-end: calc(var(--sp-100) + var(--density-control-md-min) + var(--sp-300)); inset-inline-end: var(--sp-100); }
   }
   .canvas { display: block; inline-size: 100%; block-size: 100%; touch-action: none; cursor: grab; }
   .canvas.drawing { cursor: crosshair; }
   .canvas.panning { cursor: grab; }
   .canvas:focus-visible { outline: var(--bw-ring) solid var(--focus-ring); outline-offset: calc(-1 * var(--bw-ring)); }
-  .mini { fill: var(--border-strong); }
-  .mini.frame { fill: none; stroke: var(--border-default); }
-  .mini-view { fill: none; stroke: var(--accent-primary); stroke-width: 2; }
   .editor {
     position: absolute;
     box-sizing: border-box;

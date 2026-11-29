@@ -154,7 +154,7 @@ export class BoardStore {
   backlinks = $state<WhiteboardBacklinkList['data'] | undefined>(undefined);
 
   /** The elements the screen's parts are placed by or hand the focus to. */
-  parts = $state<{ surface?: SVGSVGElement; tools?: HTMLDivElement; zoombar?: HTMLElement | null; editor?: HTMLTextAreaElement }>({});
+  parts = $state<{ surface?: SVGSVGElement; tools?: HTMLDivElement; zoombar: HTMLElement | null; editor?: HTMLTextAreaElement }>({ zoombar: null });
 
   connection: LiveDocument | undefined;
   #timer: ReturnType<typeof setTimeout> | undefined;
