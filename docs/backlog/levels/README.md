@@ -763,7 +763,9 @@ further.
   only narrows: it never uses what its hub does not (`module.option_not_in_hub`). This is the one
   place where a switch reaches a collection; a product itself stays a hub's (ADR-0100: a hub's
   shape is recognisable). Where the gate cannot tell which collection a call reaches, an option
-  marked *collection* is refused, never judged at the workspace.
+  marked *collection* is refused, never judged at the workspace. An operation that by its kind
+  names no collection - a workspace's or a hub's types, a person's approvals across hubs, the
+  sprints running anywhere - is judged at its hub or the workspace.
 * **Where the gate judges.** At the place the call names: a hub, a collection, an entry, and also a
   sprint and an approval, each resolved to its collection, and a release and a dashboard, each
   resolved to its hub — today those are judged at the workspace (`setting/Modules.go:801-858`), a

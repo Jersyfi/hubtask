@@ -44,7 +44,7 @@ func TestEveryGatedOperationIsLocatedOrJudgedAtTheWorkspace(t *testing.T) {
 // aboveTheCollections are the operations carrying an option a collection may leave out that act
 // above the collections - a workspace's or a hub's types, a person's approvals and delegations
 // across hubs, the sprints running anywhere, a plan's estimates over its collections. The gate
-// judges them at their hub or the workspace (choice 196's proposal, for the owner).
+// judges them at their hub or the workspace (application §3.2).
 var aboveTheCollections = map[string]bool{
 	"ListEntryTypes": true, "CreateEntryType": true, "ChangeEntryType": true, "DeleteEntryType": true,
 	"CopyEntryTypeHere": true, "SetEntryTypeForm": true, "ListMyApprovals": true,

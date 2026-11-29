@@ -311,8 +311,11 @@ configuration document. It changes so:
   `schema.sql:7464`), `entry_id` / `item_id` to the collection, and `release_id`,
   `dashboard_id`, `timesheet_id`, `view_id` each to its hub (decided);
 - **every option lookup that cannot resolve refuses** `module.option_off` (closed, decided): an
-  unknown object, a lookup error, an option marked *collection* whose call names no collection. A
-  module without an option keeps today's rule. A dashboard of the workspace, which has no hub, is
+  unknown object, a lookup error, an option marked *collection* whose call names no collection. An
+  operation which by its kind names no collection - a workspace's or a hub's types, a person's
+  approvals and delegations across hubs, the sprints running anywhere, a plan's estimates over its
+  collections - is judged at its hub or the workspace (the owner's word of 2026-11-29). A module
+  without an option keeps today's rule. A dashboard of the workspace, which has no hub, is
   judged by the workspace's value of `INSIGHT` (decided);
 - one read: the prefix read of `module.%` for workspace, hub and collection (`Modules.go:146-155`)
   returns modules and options together, once per call;
@@ -323,9 +326,11 @@ configuration document. It changes so:
 An architecture test asserts that every descriptor with `Module` or `Option` declares an input the
 gate resolves, or `JudgedAt: workspace` with a reason; that every descriptor or field carrying an
 option marked *collection* declares an input the object map resolves **to a collection** — never
-to a hub alone (decided); and that every option of §3.1 gates at least one descriptor or field,
-except *Sessions* and *Every act approved*, which are read in the use case (§3.6, §3.7). It is
-built with the gate in stage S1 and holds every descriptor the later stages add.
+to a hub alone (decided), except the operations that by their kind name no collection, which it
+lists by name (`aboveTheCollections`) and holds both ways; and that every option of §3.1 gates at
+least one descriptor or field, except *Sessions* and *Every act approved*, which are read in the
+use case (§3.6, §3.7). It is built with the gate in stage S1 and holds every descriptor the later
+stages add.
 
 ### 3.3 Notes in the base: the Knowledge split
 
