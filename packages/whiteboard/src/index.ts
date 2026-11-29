@@ -12,6 +12,9 @@ export {
   Board, BoardHistory, DEFAULT_SIZE, KNOWN_KINDS, MAX_ELEMENTS, MAX_SIZE, MEMBER_DEFAULTS, ROUTES, SCENE_VERSION, SHAPES, elementId, isDefaultMember, isKnownKind, wire,
 } from './scene.ts';
 export type { Element, ElementKind, Head, Pen, Route, Shape } from './scene.ts';
+export { SceneIndex } from './sceneindex.ts';
+export type { Ranked } from './sceneindex.ts';
+export { GridIndex } from './spatial.ts';
 export { MAX_STROKE_POINTS, PEN_WIDTH, simplify, strokePath, strokePoints, strokesOf, touches } from './draw.ts';
 export { align, fromMinimap, minimap } from './guides.ts';
 export type { Alignment, Guide, Minimap } from './guides.ts';

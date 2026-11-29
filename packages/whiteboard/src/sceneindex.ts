@@ -1,0 +1,115 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright (c) 2026 Jérôme Bastian Winkel
+
+/**
+ * A board's objects in drawing order, kept up to date by the objects that changed instead of a
+ * full sort per change (`specification-client.md` §5.9, A-6). The order is the live document's:
+ * by `z`, ties broken by identifier, the last on top - the order `Board.elements()` answers.
+ */
+
+import type { Element } from './scene.ts';
+
+/** An object and its place in the order, as the live document holds it. */
+export interface Ranked { element: Element; z: number }
+
+function before(a: Ranked, b: Ranked): number {
+  return a.z - b.z || (a.element.id < b.element.id ? -1 : a.element.id > b.element.id ? 1 : 0);
+}
+
+export class SceneIndex {
+  #rows: Ranked[];
+  readonly #byId = new Map<string, Ranked>();
+  #rank: Map<string, number> | undefined;
+  #ordered: readonly Element[] | undefined;
+  #attached: Map<string, string[]> | undefined;
+
+  constructor(entries: readonly Ranked[]) {
+    this.#rows = [...entries].sort(before);
+    for (const row of this.#rows) this.#byId.set(row.element.id, row);
+  }
+
+  /**
+   * Takes the changed objects in: an object answers its new state, `undefined` that it is gone. An
+   * object whose `z` stays keeps its place; any other change moves only that object.
+   */
+  apply(changed: ReadonlyMap<string, Ranked | undefined>): void {
+    if (changed.size === 0) return;
+    const rows = this.#rows.slice();
+    const moving = new Set<string>();
+    const inserts: Ranked[] = [];
+    for (const [id, next] of changed) {
+      const was = this.#byId.get(id);
+      if (next && was && next.z === was.z) {
+        rows[this.#rankOf(id)] = next;
+        this.#byId.set(id, next);
+        continue;
+      }
+      if (was) moving.add(id);
+      if (next) {
+        inserts.push(next);
+        this.#byId.set(id, next);
+      } else this.#byId.delete(id);
+    }
+    let kept = moving.size === 0 ? rows : rows.filter((row) => !moving.has(row.element.id));
+    for (const row of inserts) {
+      if (kept === rows) kept = rows.slice();
+      let low = 0;
+      let high = kept.length;
+      while (low < high) {
+        const mid = (low + high) >> 1;
+        if (before(kept[mid] as Ranked, row) < 0) low = mid + 1;
+        else high = mid;
+      }
+      kept.splice(low, 0, row);
+    }
+    this.#rows = kept;
+    if (moving.size > 0 || inserts.length > 0) this.#rank = undefined;
+    this.#ordered = undefined;
+    this.#attached = undefined;
+  }
+
+  /** Every object in drawing order, the last on top: a new array after every change that was applied. */
+  get ordered(): readonly Element[] {
+    return (this.#ordered ??= this.#rows.map((row) => row.element));
+  }
+
+  get size(): number {
+    return this.#rows.length;
+  }
+
+  get(id: string): Element | undefined {
+    return this.#byId.get(id)?.element;
+  }
+
+  /** The object's position in `ordered`; -1 for one not on the board. */
+  rankOf(id: string): number {
+    return this.#byId.has(id) ? this.#rankOf(id) : -1;
+  }
+
+  /** The connectors one of whose ends is attached to the object. */
+  connectorsOf(id: string): readonly string[] {
+    if (!this.#attached) {
+      const attached = new Map<string, string[]>();
+      for (const { element } of this.#rows) {
+        if (element.kind !== 'CONNECTOR') continue;
+        for (const end of [element.from, element.to]) {
+          if (!end) continue;
+          const list = attached.get(end);
+          if (list) list.push(element.id);
+          else attached.set(end, [element.id]);
+        }
+      }
+      this.#attached = attached;
+    }
+    return this.#attached.get(id) ?? [];
+  }
+
+  #rankOf(id: string): number {
+    if (!this.#rank) {
+      const rank = new Map<string, number>();
+      this.#rows.forEach((row, i) => rank.set(row.element.id, i));
+      this.#rank = rank;
+    }
+    return this.#rank.get(id) ?? -1;
+  }
+}

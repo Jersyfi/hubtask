@@ -17,6 +17,8 @@
 
 import * as Y from 'yjs';
 
+import { SceneIndex, type Ranked } from './sceneindex.ts';
+
 export type ElementKind = 'STICKY' | 'SHAPE' | 'TEXT' | 'CONNECTOR' | 'FRAME' | 'CARD' | 'STROKE' | 'LINK' | 'IMAGE' | 'FILE';
 
 /** The kinds this client draws; any other is an object from a newer Hubtask, drawn as its place. */
@@ -214,12 +216,22 @@ export class Board {
 
   /** Every object in drawing order, the last on top. */
   elements(): Element[] {
-    const rows: { z: number; element: Element }[] = [];
+    return new SceneIndex(this.entries()).ordered.slice();
+  }
+
+  /** Every object standing on the board with its place in the order, unordered. */
+  entries(): Ranked[] {
+    const rows: Ranked[] = [];
     this.#map.forEach((stored, id) => {
       if (this.#attached(stored)) rows.push({ z: Number(stored.get('z') ?? 0), element: read(id, stored) });
     });
-    rows.sort((a, b) => a.z - b.z || (a.element.id < b.element.id ? -1 : a.element.id > b.element.id ? 1 : 0));
-    return rows.map((row) => row.element);
+    return rows;
+  }
+
+  /** One object with its place in the order; undefined where it does not stand on the board. */
+  entry(id: string): Ranked | undefined {
+    const stored = this.#map.get(id);
+    return stored && this.#attached(stored) ? { z: Number(stored.get('z') ?? 0), element: read(id, stored) } : undefined;
   }
 
   /** The account that put the object on the board, when the live document knows it. */
@@ -431,9 +443,34 @@ export class Board {
     return new BoardHistory(new Y.UndoManager(this.#map, { captureTimeout: CAPTURE_MS }));
   }
 
-  /** Calls back after every change, local or another writer's; answers the unsubscription. */
-  observe(changed: () => void): () => void {
-    const handler = () => changed();
+  /**
+   * Calls back after every change, local or another writer's, with the objects it touched;
+   * `structural` where an object came or went. A connector whose end came or went is among the
+   * touched, since whether it stands on the board follows its ends (`#attached`). Answers the
+   * unsubscription.
+   */
+  observe(changed: (ids: ReadonlySet<string>, structural: boolean) => void): () => void {
+    const handler = (events: Y.YEvent<Y.AbstractType<unknown>>[]) => {
+      const ids = new Set<string>();
+      let structural = false;
+      for (const event of events) {
+        if (event.target === this.#map) {
+          structural = true;
+          for (const key of event.changes.keys.keys()) ids.add(key);
+        } else {
+          const first = event.path[0];
+          if (typeof first === 'string') ids.add(first);
+        }
+      }
+      if (structural) {
+        const came = new Set(ids);
+        this.#map.forEach((stored, id) => {
+          if (stored.get('kind') !== 'CONNECTOR') return;
+          if (came.has(String(stored.get('from') ?? '')) || came.has(String(stored.get('to') ?? ''))) ids.add(id);
+        });
+      }
+      changed(ids, structural);
+    };
     this.#map.observeDeep(handler);
     return () => this.#map.unobserveDeep(handler);
   }
