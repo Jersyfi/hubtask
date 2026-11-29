@@ -86,3 +86,14 @@ test('C and Q both open Erstellen, never inside a field (C-5)', () => {
   assert.equal(intentOf(press('q'), where), 'capture');
   assert.equal(intentOf(press('c'), { ...where, isTextField: true }), null);
 });
+
+test('the board\'s keys are listed under the board\'s scope, the comment tool on C among them (§11.4)', () => {
+  const board = SHORTCUTS.filter((each) => each.scope === 'board');
+  assert.ok(board.length > 0);
+  assert.deepEqual(drawnKeysOf('board.tool.comment'), ['C']);
+  assert.deepEqual(ariaKeysOf('board.history.redo'), ['Meta+Shift+Z', 'Control+Shift+Z', 'Control+Y']);
+});
+
+test('on a board C is the comment tool: the canvas takes the press, and capture leaves it (§11.4)', () => {
+  assert.equal(intentOf(press('c', { defaultPrevented: true }), PAGE), null);
+});

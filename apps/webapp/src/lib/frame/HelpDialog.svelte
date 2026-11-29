@@ -14,7 +14,7 @@
   import { people } from '../data/people.svelte.ts';
   import { mayReadWorkspace } from '../data/capability.svelte.ts';
   import { workspace } from '../data/workspace.svelte.ts';
-  import { SHORTCUTS, type Scope } from '../shortcuts.ts';
+  import { BOARD_SHORTCUTS, SHORTCUTS, type BoardPlace, type Scope, type Shortcut } from '../shortcuts.ts';
   import { recentReferences, supportDetails } from '../support.ts';
   import { messages, t } from '../i18n/i18n.svelte.ts';
   import { toast } from './toasts.svelte.ts';
@@ -33,6 +33,8 @@
   const productRow = $derived(product ? productOf(product) : undefined);
 
   const SCOPES: readonly Scope[] = ['everywhere', 'palette', 'list', 'selection'];
+  /** The board's keys under the places they act, as the `keys` scene draws them (W-12). */
+  const PLACES: readonly BoardPlace[] = ['tools', 'board', 'chosen', 'writing'];
 
   // Where this workspace's people ask and read, set by the workspace or the installation above it;
   // a contact is a page or an address to write to.
@@ -98,6 +100,22 @@
   }
 </script>
 
+{#snippet list(shortcuts: readonly Shortcut[])}
+  <dl class="list">
+    {#each shortcuts as shortcut (shortcut.id)}
+      <div class="row">
+        <dt>{t(shortcut.code)}</dt>
+        <dd>
+          {#each shortcut.drawn as keys, index (keys)}
+            {#if index > 0}<span class="or">{t('app.shortcuts.or')}</span>{/if}
+            <Kbd>{keys}</Kbd>
+          {/each}
+        </dd>
+      </div>
+    {/each}
+  </dl>
+{/snippet}
+
 <Dialog size="l" title={t('app.help.label')} dismissLabel={t('app.palette.close')} bind:isOpen>
   <Stack gap="300">
     <section aria-labelledby="help-support">
@@ -126,21 +144,21 @@
     {#each SCOPES as scope (scope)}
       <section aria-labelledby={`shortcuts-${scope}`}>
         <h3 class="group" id={`shortcuts-${scope}`}>{t(`app.shortcuts.group.${scope}`)}</h3>
-        <dl class="list">
-          {#each SHORTCUTS.filter((each) => each.scope === scope) as shortcut (shortcut.id)}
-            <div class="row">
-              <dt>{t(shortcut.code)}</dt>
-              <dd>
-                {#each shortcut.drawn as keys, index (keys)}
-                  {#if index > 0}<span class="or">{t('app.shortcuts.or')}</span>{/if}
-                  <Kbd>{keys}</Kbd>
-                {/each}
-              </dd>
-            </div>
-          {/each}
-        </dl>
+        {@render list(SHORTCUTS.filter((each) => each.scope === scope))}
       </section>
     {/each}
+    <section aria-labelledby="shortcuts-board" data-help-board>
+      <h3 class="board" id="shortcuts-board">{t('app.shortcuts.group.board')}</h3>
+      <div class="places">
+        {#each PLACES as place (place)}
+          <section aria-labelledby={`shortcuts-board-${place}`}>
+            <h4 class="group" id={`shortcuts-board-${place}`}>{t(`app.shortcuts.place.${place}`)}</h4>
+            {#if place === 'tools'}<p class="body note">{t('app.shortcuts.board_c_note')}</p>{/if}
+            {@render list(BOARD_SHORTCUTS.filter((each) => each.place === place))}
+          </section>
+        {/each}
+      </div>
+    </section>
     <div class="tours">
       <Button icon="compass" onclick={takeTour}>{t('app.help.tour_again')}</Button>
       {#if productRow && onproducttour}
@@ -154,6 +172,10 @@
 
 <style>
   .tours { display: flex; flex-wrap: wrap; gap: var(--sp-100); }
+  .board { margin: 0 0 var(--sp-150); font-size: var(--fs-200); font-weight: var(--fw-semibold); }
+  /* The board's places side by side where the dialog is wide, one under another where it is not. */
+  .places { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, var(--layout-pane-width)), 1fr)); gap: var(--sp-300); align-items: start; }
+  .note { margin-block-end: var(--sp-100); }
   .group {
     margin: 0 0 var(--sp-050);
     font-size: var(--fs-075);

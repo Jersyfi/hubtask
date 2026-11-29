@@ -22,7 +22,13 @@
  */
 
 /** Where a shortcut applies, which is how *Help and shortcuts* groups them. */
-export type Scope = 'everywhere' | 'palette' | 'list' | 'selection';
+export type Scope = 'everywhere' | 'palette' | 'list' | 'selection' | 'board';
+
+/**
+ * Where on a board a key acts (`specification-client.md` §11.4, its *Where* column): the headings
+ * of the board's part of *Help and shortcuts*.
+ */
+export type BoardPlace = 'tools' | 'board' | 'chosen' | 'writing';
 
 export interface Shortcut {
   readonly id: string;
@@ -33,7 +39,49 @@ export interface Shortcut {
   readonly drawn: readonly string[];
   /** The same as `aria-keyshortcuts` writes them. */
   readonly aria: readonly string[];
+  /** On a board, where it acts. */
+  readonly place?: BoardPlace;
 }
+
+/** A key of the board: one entry of the one list, under the board's scope. */
+const board = (id: string, place: BoardPlace, drawn: readonly string[], aria: readonly string[]): Shortcut =>
+  ({ id: `board.${id}`, scope: 'board', place, code: `app.shortcuts.board_${id.replace(/\./g, '_')}`, drawn, aria });
+
+/**
+ * The board's keys that exist today, as `specification-client.md` §11.4 holds them; a family that
+ * builds a new act adds its key here. The tools' letters are `dock.ts`'s, and the canvas's keydown
+ * (`keymap.ts`) is what acts on them.
+ */
+export const BOARD_SHORTCUTS: readonly Shortcut[] = [
+  board('tool.select', 'tools', ['V'], ['V']),
+  board('tool.hand', 'tools', ['H'], ['H']),
+  board('tool.sticky', 'tools', ['N'], ['N']),
+  board('tool.shape', 'tools', ['R'], ['R']),
+  board('tool.text', 'tools', ['T'], ['T']),
+  board('tool.connector', 'tools', ['L'], ['L']),
+  board('tool.frame', 'tools', ['F'], ['F']),
+  board('tool.stroke', 'tools', ['P'], ['P']),
+  board('tool.highlighter', 'tools', ['M'], ['M']),
+  board('tool.eraser', 'tools', ['E'], ['E']),
+  board('tool.comment', 'tools', ['C'], ['C']),
+  board('hand.hold', 'tools', ['Space'], ['Space']),
+  board('escape', 'board', ['Esc'], ['Escape']),
+  board('choose.next', 'board', ['Tab', 'Shift Tab'], ['Tab', 'Shift+Tab']),
+  board('choose.all', 'board', ['⌘A', 'Ctrl A'], ['Meta+A', 'Control+A']),
+  board('clipboard.copy', 'board', ['⌘C', 'Ctrl C'], ['Meta+C', 'Control+C']),
+  board('clipboard.cut', 'board', ['⌘X', 'Ctrl X'], ['Meta+X', 'Control+X']),
+  board('clipboard.paste', 'board', ['⌘V', 'Ctrl V'], ['Meta+V', 'Control+V']),
+  board('duplicate', 'board', ['⌘D', 'Ctrl D'], ['Meta+D', 'Control+D']),
+  board('history.undo', 'board', ['⌘Z', 'Ctrl Z'], ['Meta+Z', 'Control+Z']),
+  board('history.redo', 'board', ['⌘ Shift Z', 'Ctrl Shift Z', 'Ctrl Y'], ['Meta+Shift+Z', 'Control+Shift+Z', 'Control+Y']),
+  board('edit', 'chosen', ['Enter'], ['Enter']),
+  board('remove', 'chosen', ['Delete', 'Backspace'], ['Delete', 'Backspace']),
+  board('move.step', 'chosen', ['← ↑ → ↓'], ['ArrowLeft', 'ArrowUp', 'ArrowRight', 'ArrowDown']),
+  board('move.far', 'chosen', ['Shift ← ↑ → ↓'], ['Shift+ArrowLeft', 'Shift+ArrowUp', 'Shift+ArrowRight', 'Shift+ArrowDown']),
+  board('field.line', 'writing', ['Enter'], ['Enter']),
+  board('field.done', 'writing', ['Esc'], ['Escape']),
+  board('field.neighbour', 'writing', ['Tab'], ['Tab']),
+];
 
 export const SHORTCUTS: readonly Shortcut[] = [
   { id: 'palette', scope: 'everywhere', code: 'app.shortcuts.palette', drawn: ['⌘K', 'Ctrl K', '/'], aria: ['Meta+K', 'Control+K', '/'] },
@@ -49,6 +97,7 @@ export const SHORTCUTS: readonly Shortcut[] = [
   { id: 'select-one', scope: 'selection', code: 'app.shortcuts.select_one', drawn: ['Ctrl click', '⌘ click'], aria: [] },
   { id: 'select-range', scope: 'selection', code: 'app.shortcuts.select_range', drawn: ['Shift click'], aria: [] },
   { id: 'select-end', scope: 'selection', code: 'app.shortcuts.select_end', drawn: ['Esc'], aria: ['Escape'] },
+  ...BOARD_SHORTCUTS,
 ];
 
 /** The keys of a shortcut as drawn; nothing for an id the list does not hold. */

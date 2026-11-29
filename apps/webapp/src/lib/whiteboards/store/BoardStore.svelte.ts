@@ -18,7 +18,7 @@ import type {
   ReferenceTarget, WhiteboardBacklinkList, WhiteboardComment, WhiteboardRead, WhiteboardVersion,
 } from '@hubtask/sync-engine';
 import {
-  FAILURES_BEFORE_SILENCE, LEAVE_SAVE_MS, WRITES, WRITES_FIELD, DEFAULT_SIZE, bounds, box, copy, elementId, fit, isKnownKind, isSaver, owesSave, paste, template, withGroups, type Element, type ElementKind, type Point, type Shape, type TemplateName, type Viewport,
+  zoomAt, FAILURES_BEFORE_SILENCE, LEAVE_SAVE_MS, WRITES, WRITES_FIELD, DEFAULT_SIZE, bounds, box, copy, elementId, fit, isKnownKind, isSaver, owesSave, paste, template, withGroups, type Element, type ElementKind, type Point, type Shape, type TemplateName, type Viewport,
 } from '@hubtask/whiteboard';
 
 import { announcer } from '../../announce.svelte.ts';
@@ -164,7 +164,7 @@ export class BoardStore {
   backlinks = $state<WhiteboardBacklinkList['data'] | undefined>(undefined);
 
   /** The elements the screen's parts are placed by or hand the focus to. */
-  parts = $state<{ surface?: SVGSVGElement; tools?: HTMLDivElement; zoombar: HTMLElement | null; editor?: HTMLTextAreaElement }>({ zoombar: null });
+  parts = $state<{ surface?: SVGSVGElement; tools: HTMLElement | null; zoombar: HTMLElement | null; editor?: HTMLTextAreaElement }>({ tools: null, zoombar: null });
 
   connection: LiveDocument | undefined;
   #timer: ReturnType<typeof setTimeout> | undefined;
@@ -456,6 +456,28 @@ export class BoardStore {
     if (this.pane === 'links' && !this.backlinks) void this.openBacklinks();
     await tick();
     document.getElementById('board-sheet-title')?.focus();
+  }
+
+  // --- The view, from the corner's controls (`commands.ts`) ---------------------------------------
+
+  /** Zooms about the view's centre. */
+  zoomBy(factor: number): void {
+    this.view = zoomAt(this.view, { x: this.view.width / 2, y: this.view.height / 2 }, factor);
+  }
+
+  /** The board at its own size, about the view's centre. */
+  zoomReset(): void {
+    this.zoomBy(1 / this.view.zoom);
+  }
+
+  /** Everything the board holds in the view. */
+  fitAll(): void {
+    const all = bounds(this.elements);
+    if (all) this.view = fit(this.view, all);
+  }
+
+  toggleMap(): void {
+    this.isMapShown = !this.isMapShown;
   }
 
   async openPane(next: Pane): Promise<void> {
