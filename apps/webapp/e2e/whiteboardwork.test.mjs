@@ -570,6 +570,10 @@ test('chromium 820 px: on a tablet the board reaches the window\'s foot, the cor
   // The touch hint is under no island: above the raised corner, and the seams stay hairlines.
   const hint = await box(page.locator('[data-board-touch-hint]'));
   assert.ok(hint.y + hint.height <= corner.y, 'the touch hint lies under the view\'s corner');
+  // It is an island as the others are: a named group, rounded as the title island is, no pill.
+  const radius = (locator) => locator.evaluate((element) => getComputedStyle(element).borderStartStartRadius);
+  assert.equal(await page.getByRole('group', { name: 'Touch' }).count(), 1, 'the touch hint is not a named island');
+  assert.equal(await radius(page.locator('[data-board-touch-hint]')), await radius(page.locator('[data-board-island=title]')), 'the touch hint is not rounded as the islands are');
   // With the map shown the corner stands taller, and the hint above it still.
   await page.getByRole('button', { name: 'Map of the whiteboard' }).first().click();
   await page.locator('button[data-board-map]').waitFor({ timeout: 5_000 });
