@@ -301,6 +301,7 @@
     countLabel={t('app.structure.ladder.count', { count: String(ladder.length), max: String(LADDER_MAX) })}
     fullReason={t('app.structure.ladder.full')}
     disabledReason={lockReason}
+    lastReason={t('app.structure.ladder.last')}
     {refusal}
     source={sourceOfRung}
     grip={gripOf}

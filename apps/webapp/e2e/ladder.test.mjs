@@ -286,3 +286,16 @@ test('chromium: a refusal of the ladder names its levels by their names, at the 
   assert.equal(patches(written, hub.id).length, 1, 'the write was sent and refused');
   assert.equal(await ladderBox.getByText(/sub_task|\bepic\b|\bstory\b/).count(), 0, 'a level is said by its key');
 });
+
+test('chromium: the last level of a ladder is not taken out, and the remove mark says why in words', async (t) => {
+  const hub = { ...HUB, name: 'Mobile app' };
+  const { page, ladderBox, written } = await place(t, { container: hub, ladder: [HUB_LADDER[1]] });
+  const remove = ladderBox.getByRole('button', { name: 'Take Story out of this ladder' });
+  assert.equal(await remove.getAttribute('aria-disabled'), 'true', 'the last rung\'s remove mark is held');
+  await ladderBox.getByText('A ladder keeps at least one level.').waitFor({ timeout: 5_000 });
+  assert.equal(await ladderBox.getByText('A ladder keeps at least one level.').isVisible(), true, 'the reason is drawn as text');
+  await remove.click({ force: true });
+  assert.deepEqual(await rungNames(ladderBox), ['Story']);
+  assert.equal(await page.getByText('1 change').count(), 0, 'nothing to save');
+  assert.equal(patches(written, hub.id).length, 0);
+});

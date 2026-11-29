@@ -72,6 +72,8 @@
     grip?: Snippet<[Rung, number]>;
     /** Why nothing of the ladder can be changed here - a lock above, said by the caller as text. */
     disabledReason?: string;
+    /** Why the only rung cannot be taken out; its remove mark is held and the reason said in the foot. */
+    lastReason?: string;
     /** The foot's act in place of the button, given the reason a ninth level is refused: a menu of levels to add. */
     add?: Snippet<[string | undefined]>;
     onInsert?: (index: number) => void;
@@ -81,13 +83,15 @@
     onBoard?: (key: string) => void;
   }
 
-  const { rungs, heads, nothingLabel, boardOnlyLabel, boardLevelLabel, addLabel, countLabel, fullReason, refusal, source, grip, add, disabledReason, onInsert, onRemove, onStandAlone, onNest, onBoard }: Props = $props();
+  const { rungs, heads, nothingLabel, boardOnlyLabel, boardLevelLabel, addLabel, countLabel, fullReason, refusal, source, grip, add, disabledReason, lastReason, onInsert, onRemove, onStandAlone, onNest, onBoard }: Props = $props();
 
   const instanceId = $props.id();
   const uid = `ladder-${instanceId}`;
   const fullId = `${uid}-full`;
   const isFull = $derived(!canAddRung(rungs.length));
   const refusedFor = $derived(disabledReason ?? (isFull ? fullReason : undefined));
+  const isLast = $derived(disabledReason === undefined && rungs.length <= 1 && lastReason !== undefined);
+  const removeReason = $derived(disabledReason ?? (isLast ? lastReason : undefined));
   provideReasonGroup(() => ({ id: fullId, reason: refusedFor }));
 </script>
 
@@ -133,7 +137,7 @@
           {/if}
           {#if source && isBoardShape(rung.shape)}{@render source(rung, 'board')}{/if}
         </span>
-        <span class="remove"><IconButton icon="x" label={rung.removeLabel} size="sm" {disabledReason} onclick={() => onRemove?.(rung.key)} /></span>
+        <span class="remove"><IconButton icon="x" label={rung.removeLabel} size="sm" disabledReason={removeReason} onclick={() => onRemove?.(rung.key)} /></span>
       </li>
     {/each}
   </ol>
@@ -141,6 +145,7 @@
   <div class="foot">
     {#if add}{@render add(refusedFor)}{:else}<Button size="sm" icon="plus" disabledReason={refusedFor} onclick={() => onInsert?.(rungs.length)}>{addLabel}</Button>{/if}
     <span class="count">{countLabel}</span>
+    {#if isLast}<span class="count">{lastReason}</span>{/if}
   </div>
   {#if disabledReason !== undefined}<div id={fullId}><Callout tone="info" icon="lock">{disabledReason}</Callout></div>
   {:else if isFull}<div id={fullId}><Callout tone="danger">{fullReason}</Callout></div>{/if}
