@@ -587,7 +587,6 @@ func (WhiteboardRepository) HoldsMedia(ctx context.Context, boardID, mediaID sha
 	return held, nil
 }
 
-// CountMedia answers how many media objects a board holds.
 // PlacedMedia answers the media a board holds.
 func (WhiteboardRepository) PlacedMedia(ctx context.Context, boardID shared.ID) ([]shared.ID, error) {
 	queries, err := queriesFrom(ctx)
@@ -613,6 +612,7 @@ func (WhiteboardRepository) PlacedMedia(ctx context.Context, boardID shared.ID) 
 	return out, nil
 }
 
+// CountMedia answers how many media objects a board holds.
 func (WhiteboardRepository) CountMedia(ctx context.Context, boardID shared.ID) (int, error) {
 	queries, err := queriesFrom(ctx)
 	if err != nil {
