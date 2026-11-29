@@ -445,6 +445,47 @@ func (q *Queries) LastWhiteboardVersion(ctx context.Context, whiteboardID pgtype
 	return i, err
 }
 
+const listBoardFiles = `-- name: ListBoardFiles :many
+SELECT m.id, m.file_name, m.mime_type, m.byte_size
+FROM whiteboard_media b JOIN media_object m ON m.tenant_id = b.tenant_id AND m.id = b.media_id
+WHERE b.tenant_id = current_tenant_id() AND b.whiteboard_id = $1::uuid
+  AND m.deleted_at IS NULL
+ORDER BY m.id
+`
+
+type ListBoardFilesRow struct {
+	ID       pgtype.UUID
+	FileName *string
+	MimeType string
+	ByteSize int64
+}
+
+// The files placed on a board with what the native file names of each.
+func (q *Queries) ListBoardFiles(ctx context.Context, whiteboardID pgtype.UUID) ([]ListBoardFilesRow, error) {
+	rows, err := q.db.Query(ctx, listBoardFiles, whiteboardID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListBoardFilesRow{}
+	for rows.Next() {
+		var i ListBoardFilesRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.FileName,
+			&i.MimeType,
+			&i.ByteSize,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listHubWhiteboards = `-- name: ListHubWhiteboards :many
 SELECT w.id, w.hub_id, w.title, jsonb_array_length(w.scene)::int AS elements, w.deleted_at,
        w.created_by, w.created_at, w.updated_by, w.updated_at, w.version, w.parent_page_id, w.order_key

@@ -561,6 +561,14 @@ func (s *store) CountMedia(_ context.Context, boardID shared.ID) (int, error) {
 	return len(s.media[boardID]), nil
 }
 
+func (s *store) Files(_ context.Context, boardID shared.ID) ([]repository.BoardFile, error) {
+	out := make([]repository.BoardFile, 0, len(s.media[boardID]))
+	for _, id := range s.media[boardID] {
+		out = append(out, repository.BoardFile{MediaID: id, Name: "file-" + id.String(), ContentType: "image/png", ByteSize: 10})
+	}
+	return out, nil
+}
+
 // A trash holding more than a page answers the next page's cursor, and none on the last.
 func TestATrashBeyondAPageNamesTheNextPage(t *testing.T) {
 	s, boards, _ := studio(gate{})

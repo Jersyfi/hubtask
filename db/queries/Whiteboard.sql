@@ -136,6 +136,14 @@ SELECT EXISTS (
 SELECT media_id FROM whiteboard_media
 WHERE tenant_id = current_tenant_id() AND whiteboard_id = sqlc.arg('whiteboard_id')::uuid;
 
+-- name: ListBoardFiles :many
+-- The files placed on a board with what the native file names of each.
+SELECT m.id, m.file_name, m.mime_type, m.byte_size
+FROM whiteboard_media b JOIN media_object m ON m.tenant_id = b.tenant_id AND m.id = b.media_id
+WHERE b.tenant_id = current_tenant_id() AND b.whiteboard_id = sqlc.arg('whiteboard_id')::uuid
+  AND m.deleted_at IS NULL
+ORDER BY m.id;
+
 -- name: CountWhiteboardMedia :one
 SELECT count(*)::int FROM whiteboard_media
 WHERE tenant_id = current_tenant_id() AND whiteboard_id = sqlc.arg('whiteboard_id');

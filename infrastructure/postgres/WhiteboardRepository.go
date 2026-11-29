@@ -645,6 +645,35 @@ func (WhiteboardRepository) PlacedMedia(ctx context.Context, boardID shared.ID) 
 	return out, nil
 }
 
+// Files answers the files placed on a board with their names, types and sizes.
+func (WhiteboardRepository) Files(ctx context.Context, boardID shared.ID) ([]repository.BoardFile, error) {
+	queries, err := queriesFrom(ctx)
+	if err != nil {
+		return nil, err
+	}
+	board, err := uuidOf(boardID)
+	if err != nil {
+		return nil, err
+	}
+	rows, err := queries.ListBoardFiles(ctx, board)
+	if err != nil {
+		return nil, boardFailed("reading the board's files", err)
+	}
+	out := make([]repository.BoardFile, 0, len(rows))
+	for _, row := range rows {
+		id, err := idFrom(row.ID)
+		if err != nil {
+			return nil, err
+		}
+		file := repository.BoardFile{MediaID: id, ContentType: row.MimeType, ByteSize: row.ByteSize}
+		if row.FileName != nil {
+			file.Name = *row.FileName
+		}
+		out = append(out, file)
+	}
+	return out, nil
+}
+
 // CountMedia answers how many media objects a board holds.
 func (WhiteboardRepository) CountMedia(ctx context.Context, boardID shared.ID) (int, error) {
 	queries, err := queriesFrom(ctx)
