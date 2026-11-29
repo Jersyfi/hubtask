@@ -3,9 +3,11 @@
 
 // The board without a mouse (specification-client.md §11.4, §13), the part of UC-CNV-01 check 11
 // built so far: the dock is one stop with the arrows inside and each tool names its key, the keys
-// of today do their acts, Help and shortcuts lists them, a pane takes the focus and gives it back
-// on Escape, the map takes the arrows, and a chosen text shows its box. Every family adds its own
-// keys here. Keyboard only; Chromium.
+// of today do their acts and the board saves what they did, no key outside the table acts, Help
+// and shortcuts lists them, a pane takes the focus and gives it back on Escape, the map takes the
+// arrows, a chosen text shows its box, and a reader keeps select and hand. Every family adds its
+// own keys here; 2.4.11 on Tab comes with the selection bar's room in stage A.1. Keyboard only;
+// Chromium.
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -32,10 +34,15 @@ const board = { id: BOARD_ID, hub_id: HUB.id, title: 'Keys', element_count: ELEM
 
 async function open(browser, { writable = true } = {}) {
   const { page, context, failures } = await signedIn(browser, 1440, 900);
+  const saved = [];
   await context.routeWebSocket(/\/realtime\/documents\/whiteboard\//, (ws) => { ws.onMessage(() => {}); ws.send(Buffer.from([0, 1, 2, 0, 0])); ws.send(Buffer.from([0, 0, 1, 0])); });
   await context.unroute('**/api/v1/**');
   await context.route('**/api/v1/**', (route) => {
     const at = new URL(route.request().url()).pathname;
+    if (at.endsWith(`/whiteboards/${BOARD_ID}`) && route.request().method() === 'PATCH') {
+      saved.push(route.request().postDataJSON());
+      return route.fulfill({ json: { ...board, writable, elements: route.request().postDataJSON().elements ?? ELEMENTS } });
+    }
     if (at.endsWith(`/whiteboards/${BOARD_ID}`)) return route.fulfill({ json: { ...board, writable } });
     if (at.endsWith(`/whiteboards/${BOARD_ID}/comments`)) return route.fulfill({ json: { data: [] } });
     if (at.endsWith('/meta/capabilities')) return route.fulfill({ json: { ...MANIFEST, modules_on: [...(MANIFEST.modules_on ?? []), 'WHITEBOARD'] } });
@@ -44,7 +51,7 @@ async function open(browser, { writable = true } = {}) {
   });
   await page.goto(`${served.origin}/whiteboards/${BOARD_ID}`);
   await page.getByRole('application').locator('g.object').first().waitFor({ timeout: 20_000 });
-  return { page, context, failures };
+  return { page, context, failures, saved };
 }
 
 const focused = (page) => page.evaluate(() => {
@@ -108,7 +115,7 @@ test('chromium: the keys of today act on the focused board, and Escape leads bac
   // A note lifts off the board with the raised shadow (L-11).
   assert.match(await canvas.locator('g.sticky > path').first().evaluate((path) => getComputedStyle(path).filter), /drop-shadow\(.*\) drop-shadow\(/u);
   await canvas.focus();
-  for (const [key, id] of [['r', 'SHAPE'], ['t', 'TEXT'], ['l', 'CONNECTOR'], ['f', 'FRAME'], ['p', 'STROKE'], ['m', 'HIGHLIGHTER'], ['e', 'ERASER'], ['c', 'COMMENT'], ['h', 'HAND']]) {
+  for (const [key, id] of [['r', 'SHAPE'], ['t', 'TEXT'], ['l', 'CONNECTOR'], ['f', 'FRAME'], ['p', 'STROKE'], ['m', 'HIGHLIGHTER'], ['e', 'ERASER'], ['v', 'select'], ['c', 'COMMENT'], ['h', 'HAND']]) {
     await page.keyboard.press(key);
     assert.equal(await tool(page, id).getAttribute('aria-pressed'), 'true', `${key} did not choose ${id}`);
   }
@@ -132,8 +139,10 @@ test('chromium: the keys of today act on the focused board, and Escape leads bac
   });
   assert.equal(stroke.drawn, stroke.accent, 'the chosen text\'s box is not in the accent');
   assert.equal(stroke.width, '2px');
-  // Ctrl+A chooses everything; Escape chooses nothing and the box goes.
+  // Ctrl+A chooses everything: both objects, where Tab had chosen one; Escape chooses nothing and the box goes.
+  assert.equal(await canvas.locator('g.object.chosen').count(), 1);
   await page.keyboard.press('Control+a');
+  assert.equal(await canvas.locator('g.object.chosen').count(), 2, 'Ctrl+A did not choose both objects');
   await page.keyboard.press('Escape');
   await outline.waitFor({ state: 'detached', timeout: 5_000 });
   assert.deepEqual(failures, []);
@@ -255,5 +264,111 @@ test('chromium: a reader\'s dock holds select and hand and ends there (§11.6)',
   assert.equal(await page.getByRole('application').locator('g.object').count(), 2, 'N put a note for a reader');
   await page.keyboard.press('v');
   assert.equal(await tool(page, 'select').getAttribute('aria-pressed'), 'true', 'V did not choose select');
+  assert.deepEqual(failures, []);
+});
+
+test('chromium: the keys of a chosen object and of the board do their acts, and the board saves them (§11.4, §15.2)', async (t) => {
+  const browser = await sharedChromium(t);
+  const { page, context, failures, saved } = await open(browser);
+  t.after(() => context.close());
+  await context.grantPermissions(['clipboard-read', 'clipboard-write'], { origin: served.origin });
+  const canvas = page.getByRole('application');
+  const objects = () => canvas.locator('g.object').count();
+  const note = () => canvas.locator('g.sticky > path').first().evaluate((path) => { const b = path.getBBox(); return { x: b.x, y: b.y }; });
+  /** Nothing chosen, the board focused, then Tab: the first object chosen. Escape with nothing chosen leaves the board. */
+  const chooseFirst = async () => {
+    await canvas.focus();
+    if (await canvas.locator('g.object.chosen').count() > 0) await page.keyboard.press('Escape');
+    await canvas.focus();
+    await page.keyboard.press('Tab');
+  };
+  await page.waitForFunction(() => document.querySelector('[data-board-status]')?.textContent.includes('Saved'), null, { timeout: 5_000 });
+  await canvas.focus();
+
+  // Space held is the hand, let go it is not.
+  await page.keyboard.down(' ');
+  assert.match(await canvas.getAttribute('class'), /\bpanning\b/u, 'Space held is not the hand');
+  await page.keyboard.up(' ');
+  assert.doesNotMatch(await canvas.getAttribute('class'), /\bpanning\b/u, 'the hand stayed after Space');
+
+  // Tab chooses the note; the arrows move it by 10, with Shift by 50.
+  await page.keyboard.press('Tab');
+  const at = await note();
+  await page.keyboard.press('ArrowRight');
+  await page.keyboard.press('Shift+ArrowDown');
+  assert.deepEqual(await note(), { x: at.x + 10, y: at.y + 50 }, 'the arrows did not move the chosen note');
+
+  // Duplicate, undo, redo by both keys.
+  await page.keyboard.press('ControlOrMeta+d');
+  assert.equal(await objects(), 3, 'Ctrl/⌘ D did not duplicate');
+  await page.keyboard.press('ControlOrMeta+z');
+  assert.equal(await objects(), 2, 'Ctrl/⌘ Z did not undo the duplicate');
+  await page.keyboard.press('ControlOrMeta+Shift+z');
+  assert.equal(await objects(), 3, 'Ctrl/⌘ Shift+Z did not redo');
+  await page.keyboard.press('ControlOrMeta+z');
+  await page.keyboard.press('ControlOrMeta+y');
+  assert.equal(await objects(), 3, 'Ctrl/⌘ Y did not redo');
+  await page.keyboard.press('ControlOrMeta+z');
+  assert.equal(await objects(), 2);
+
+  // Copy and paste put a copy; cut takes the chosen off and paste brings it back.
+  await chooseFirst();
+  await page.keyboard.press('ControlOrMeta+c');
+  await page.keyboard.press('ControlOrMeta+v');
+  await page.waitForFunction(() => document.querySelectorAll('[role="application"] g.object').length === 3, null, { timeout: 5_000 });
+  await page.keyboard.press('ControlOrMeta+x');
+  await page.waitForFunction(() => document.querySelectorAll('[role="application"] g.object').length === 2, null, { timeout: 5_000 });
+  await page.keyboard.press('ControlOrMeta+v');
+  await page.waitForFunction(() => document.querySelectorAll('[role="application"] g.object').length === 3, null, { timeout: 5_000 });
+
+  // Delete and Backspace take the chosen off.
+  await page.keyboard.press('Delete');
+  assert.equal(await objects(), 2, 'Delete did not take the chosen off');
+  await chooseFirst();
+  await page.keyboard.press('Backspace');
+  assert.equal(await objects(), 1, 'Backspace did not take the chosen off');
+  await page.keyboard.press('ControlOrMeta+z');
+  assert.equal(await objects(), 2);
+
+  // N puts a note and opens its words; Escape leaves the field.
+  await canvas.focus();
+  await page.keyboard.press('n');
+  assert.equal(await objects(), 3, 'N did not put a note');
+  await page.getByRole('textbox').first().waitFor({ timeout: 5_000 });
+  await page.keyboard.press('Escape');
+  await canvas.focus();
+  // Enter on a chosen note opens its words.
+  await chooseFirst();
+  await page.keyboard.press('Enter');
+  await page.getByRole('textbox').first().waitFor({ timeout: 5_000 });
+  await page.keyboard.press('Escape');
+
+  // The board saves what the keys did: a request left with the three objects.
+  await page.waitForFunction(() => document.querySelector('[data-board-status]')?.textContent.includes('Saved'), null, { timeout: 10_000 });
+  // Each save that leaves is read until one carries the board as the keys left it.
+  for (let more = 0; more < 5 && !saved.some((body) => body.elements?.length === 3); more += 1) {
+    await page.waitForRequest((request) => request.method() === 'PATCH' && request.url().endsWith(BOARD_ID), { timeout: 10_000 });
+    await page.waitForResponse((response) => response.request().method() === 'PATCH', { timeout: 10_000 }).catch(() => undefined);
+  }
+  assert.ok(saved.some((body) => body.elements?.length === 3), 'no save left with what the keys did');
+  assert.deepEqual(failures, []);
+});
+
+test('chromium: no key outside the table acts on the board (§11.4)', async (t) => {
+  const browser = await sharedChromium(t);
+  const { page, context, failures } = await open(browser);
+  t.after(() => context.close());
+  const canvas = page.getByRole('application');
+  await canvas.focus();
+  await page.keyboard.press('Tab');
+  const before = { view: await canvas.getAttribute('viewBox'), objects: await canvas.locator('g.object').count(), chosen: await canvas.locator('g.object.chosen').count() };
+  // Letters and figures the table does not hold, alone and with Shift or Alt. Q, S, / and ? stay
+  // the page's (the conflicts table); V votes and Space ticks a card are stage G's (build-plan.md §4).
+  for (const key of ['b', 'g', 'i', 'j', 'k', 'o', 'u', 'w', 'x', 'y', 'z', '1', '2', 'Shift+N', 'Alt+R', 'Home', 'End', 'PageDown']) {
+    await page.keyboard.press(key);
+    assert.equal(await tool(page, 'select').getAttribute('aria-pressed'), 'true', `${key} changed the tool`);
+    assert.equal(await page.getByRole('dialog').count(), 0, `${key} opened a dialog`);
+  }
+  assert.deepEqual({ view: await canvas.getAttribute('viewBox'), objects: await canvas.locator('g.object').count(), chosen: await canvas.locator('g.object.chosen').count() }, before);
   assert.deepEqual(failures, []);
 });
