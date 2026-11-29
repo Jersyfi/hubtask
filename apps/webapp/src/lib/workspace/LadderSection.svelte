@@ -110,6 +110,17 @@
   let startedFrom = $state<string | undefined>(untrack(() => structure.preset ?? structure.preset_id ?? undefined));
   const startName = $props.id();
 
+  /** The chosen preset's levels in this workspace's words, said under its chips (UC-WRK-47 check 5). */
+  const chosenPreset = $derived(start === 'preset' ? presets.find(startedFrom) : undefined);
+  const presetBrings = $derived(
+    chosenPreset
+      ? t('app.structure.ladder.preset_brings', {
+          preset: presetName(chosenPreset),
+          levels: new Intl.ListFormat(language, { type: 'conjunction' }).format(ladderOfPreset(chosenPreset.settings).map(nameOf)),
+        })
+      : undefined,
+  );
+
   function startFrom(preset: Preset) {
     if (isLocked) return;
     startedFrom = presetValue(preset);
@@ -244,9 +255,10 @@
         <span class="chips">
           {#each builtIn as preset (presetValue(preset))}
             {@const isChosen = start === 'preset' && startedFrom === presetValue(preset)}
-            <button type="button" class="chip" aria-pressed={isChosen} aria-label={isChosen ? t('app.structure.ladder.preset_chosen', { preset: presetName(preset) }) : undefined} aria-disabled={isLocked ? 'true' : undefined} onclick={() => startFrom(preset)}>{presetName(preset)}</button>
+            <button type="button" class="chip" aria-pressed={isChosen} aria-label={isChosen ? t('app.structure.ladder.preset_chosen', { preset: presetName(preset) }) : undefined} aria-describedby={isChosen && presetBrings ? `${startName}-brings` : undefined} aria-disabled={isLocked ? 'true' : undefined} onclick={() => startFrom(preset)}>{presetName(preset)}</button>
           {/each}
         </span>
+        {#if presetBrings}<small id={`${startName}-brings`}>{presetBrings}</small>{/if}
       </div>
       <div class="card" data-on={start === 'template' ? '' : undefined}>
         <label class="head">

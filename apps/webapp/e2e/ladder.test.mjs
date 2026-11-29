@@ -145,6 +145,9 @@ test('chromium: a collection starts its ladder from a preset, and names the task
   await page.waitForFunction(() => document.querySelector('[data-ladder]')?.textContent?.includes('3 of 8'), null, { timeout: 5_000 });
   assert.deepEqual(await rungNames(ladderBox), ['Task', 'Work package', 'Activity'], 'the preset\'s ladder, its levels by the workspace\'s words');
   assert.equal(await ladderBox.getByRole('radio', { name: 'A preset' }).isChecked(), true);
+  const brings = ladderBox.getByText('Project brings Task, Work package, and Activity.');
+  assert.equal(await brings.count(), 1, 'the card names the preset\'s levels in the workspace\'s words');
+  assert.equal(await ladderBox.getByRole('button', { name: 'Project, chosen' }).getAttribute('aria-describedby'), await brings.getAttribute('id'), 'the chosen preset is described by its levels');
 
   await saved(page, () => page.getByRole('button', { name: 'Save', exact: true }).click());
   const sent = patches(written, COLLECTION.id);

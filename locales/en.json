@@ -9635,6 +9635,7 @@
   "app.structure.ladder.chosen_collection": "This collection chose its own ladder. Another collection's ladder does not change.",
   "app.structure.ladder.from_preset": "A preset",
   "app.structure.ladder.preset_chosen": "{preset}, chosen",
+  "app.structure.ladder.preset_brings": "{preset} brings {levels}.",
   "app.structure.ladder.from_template": "From a template",
   "app.structure.ladder.template_choose": "Choose a template",
   "app.structure.ladder.template_none": "No template has been saved in this workspace yet.",
