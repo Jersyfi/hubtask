@@ -6,10 +6,11 @@
   import IconButton from './IconButton.svelte';
   import Inline from './Inline.svelte';
   import LabelChip from './LabelChip.svelte';
+  import ParentChip from './ParentChip.svelte';
   import ViewSwitcher, { type View } from './ViewSwitcher.svelte';
   import WorkItemCard from './WorkItemCard.svelte';
 
-  const { mode = 'board' }: { mode?: 'board' | 'overLimit' | 'covers' | 'long' | 'phone' | 'beside' | 'zones' } = $props();
+  const { mode = 'board' }: { mode?: 'board' | 'overLimit' | 'covers' | 'long' | 'phone' | 'beside' | 'zones' | 'withParent' | 'withChildren' | 'both' | 'neither' } = $props();
 
   // The card open beside the board: a plain press on a title opens it here rather than following
   // the link; a press with a modifier still opens the link in a new tab.
@@ -27,7 +28,25 @@
     due?: string;
     counts?: string;
     people?: string[];
+    /** The entry's level as a tile, its parent as a chip ('none' for *No parent*), its children. */
+    level?: 'story' | 'bug';
+    parent?: string | 'none';
+    children?: [number, number];
   }
+
+  // Scene #s5: Stories on a board, each with its parent epic and its sub-tasks done of all.
+  const LEVEL_LOOK = { story: { icon: 'file-text', token: 'green' }, bug: { icon: 'circle-alert', token: 'red' } } as const;
+  const scrum: Card[] = [
+    { id: 's1', level: 'story', title: 'Split payment between two cards', parent: 'Checkout redesign', children: [0, 2] },
+    { id: 's2', level: 'story', title: 'Pay with a saved card', parent: 'Checkout redesign', children: [2, 3], people: ['MK'] },
+    { id: 's3', level: 'bug', title: 'Total is wrong after a coupon is removed', parent: 'Checkout redesign', children: [1, 1], people: ['TB'] },
+    { id: 's4', level: 'bug', title: 'Keyboard covers the pay button', parent: 'Checkout redesign' },
+    { id: 's5', level: 'story', title: 'Update the store screenshots', parent: 'none', children: [1, 2], people: ['TB'] },
+  ];
+  const levelColumn = (cards: Card[]): Column[] => [{ id: 'progress', name: 'In progress', cards }];
+  const withParent = levelColumn(scrum.map(({ children: _children, ...card }) => card));
+  const withChildren = levelColumn(scrum.map(({ parent: _parent, ...card }) => card));
+  const neither = levelColumn(scrum.map(({ parent: _parent, children: _children, ...card }) => card));
 
   // The card's zones, sparse and full side by side: a title alone, a date and a person, everything.
   const zones: Column[] = [
@@ -124,7 +143,8 @@
   ];
 
   const all = $derived(
-    mode === 'overLimit' ? overLimit : mode === 'covers' ? covers : mode === 'long' ? long : mode === 'zones' ? zones : columns,
+    mode === 'overLimit' ? overLimit : mode === 'covers' ? covers : mode === 'long' ? long : mode === 'zones' ? zones :
+    mode === 'withParent' ? withParent : mode === 'withChildren' ? withChildren : mode === 'both' ? levelColumn(scrum) : mode === 'neither' ? neither : columns,
   );
 
   // On a phone the board is one column at a time (ADR-0061 decision 4): the strip above says which
@@ -156,7 +176,20 @@
       {/snippet}
 
       {#each column.cards as card (card.id)}
+        {#snippet parentChip()}
+          {#if card.parent === 'none'}
+            <ParentChip title="No parent" variant="none" />
+          {:else}
+            <ParentChip title={card.parent ?? ''} icon="zap" colorToken="violet" href="#epic" />
+          {/if}
+        {/snippet}
         <WorkItemCard
+          levelIcon={card.level ? LEVEL_LOOK[card.level].icon : undefined}
+          levelColorToken={card.level ? LEVEL_LOOK[card.level].token : undefined}
+          parent={card.parent ? parentChip : undefined}
+          done={card.children?.[0]}
+          total={card.children?.[1]}
+          progressLabel={card.children ? `${card.children[0]} of ${card.children[1]}` : undefined}
           title={card.title}
           href={`/items/${card.id}`}
           onOpen={mode === 'beside' ? () => (current = card.id) : undefined}

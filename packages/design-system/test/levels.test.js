@@ -6,7 +6,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
-import { labelTokenOr, parentLink, progressOf, shapeMark } from '../src/levels.ts';
+import { cardProgressOf, labelTokenOr, parentLink, progressOf, shapeMark } from '../src/levels.ts';
 
 test('each of the three shapes has its own mark', () => {
   // The scenes' marks: a task's shape a filled square, a work package's half filled, an
@@ -42,4 +42,12 @@ test('progress is a whole percentage of the children done', () => {
 test('a parent without children is at nothing, and not done', () => {
   // 0 of 0 is an empty bar: nothing to finish is not the same as finished.
   assert.deepEqual(progressOf(0, 0), { percent: 0, isDone: false });
+});
+
+test('a card draws its children’s count only where it has children', () => {
+  // Scene #s5: a card without children shows no "0 of 0" and no bar, where a group's head does.
+  assert.equal(cardProgressOf(0, 0), undefined);
+  assert.equal(cardProgressOf(undefined, 3), undefined);
+  assert.deepEqual(cardProgressOf(0, 2), { percent: 0, isDone: false });
+  assert.deepEqual(cardProgressOf(4, 4), { percent: 100, isDone: true });
 });

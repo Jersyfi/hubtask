@@ -48,3 +48,8 @@ export function progressOf(done: number, total: number): Progress {
   if (total <= 0) return { percent: 0, isDone: false };
   return { percent: Math.round((done / total) * 100), isDone: done === total };
 }
+
+/** A card's progress: none at all for an entry without children, where a head says *0 of 0*. */
+export function cardProgressOf(done: number | undefined, total: number | undefined): Progress | undefined {
+  return done === undefined || total === undefined || total <= 0 ? undefined : progressOf(done, total);
+}
