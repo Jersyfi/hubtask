@@ -33,7 +33,9 @@ func boardFailed(what string, err error) error {
 }
 
 // sceneElement is an object as the `scene` column stores it: the contract's shape (schema
-// WhiteboardElement), which the trigger of migration 0240 reads for `kind`, `text` and `target`.
+// WhiteboardElement), which the triggers of migrations 0240 and 0452 read for `kind`, `text`,
+// `cells` and `target`. A member of version 2 is left out where it holds its absent value, so a
+// scene of version 1 is stored byte for byte as before.
 type sceneElement struct {
 	ID         string       `json:"id"`
 	Kind       string       `json:"kind"`
@@ -56,12 +58,32 @@ type sceneElement struct {
 	URL        string       `json:"url,omitempty"`
 	Group      string       `json:"group,omitempty"`
 	MediaID    string       `json:"media_id,omitempty"`
+
+	StrokeToken string     `json:"stroke_token,omitempty"`
+	StrokeWidth string     `json:"stroke_width,omitempty"`
+	StrokeStyle string     `json:"stroke_style,omitempty"`
+	Fill        string     `json:"fill,omitempty"`
+	Rotation    float64    `json:"rotation,omitempty"`
+	TextSize    int        `json:"text_size,omitempty"`
+	TextAlign   string     `json:"text_align,omitempty"`
+	FromSide    string     `json:"from_side,omitempty"`
+	ToSide      string     `json:"to_side,omitempty"`
+	Rows        int        `json:"rows,omitempty"`
+	Cols        int        `json:"cols,omitempty"`
+	Cells       [][]string `json:"cells,omitempty"`
+	ColWidths   []float64  `json:"col_widths,omitempty"`
+	Head        *bool      `json:"head,omitempty"`
+	Slide       int        `json:"slide,omitempty"`
 }
 
 type sceneTarget struct {
-	Kind string `json:"kind"`
-	ID   string `json:"id"`
+	Kind   string `json:"kind"`
+	ID     string `json:"id"`
+	Anchor string `json:"anchor,omitempty"`
 }
+
+// noHead is how a table without a head row is stored; a table with one leaves `head` out.
+var noHead = false
 
 // EncodeScene is the scene as the column and the archive store it.
 func EncodeScene(scene whiteboard.Scene) ([]byte, error) {
@@ -71,13 +93,19 @@ func EncodeScene(scene whiteboard.Scene) ([]byte, error) {
 			ID: e.ID, Kind: string(e.Kind), X: e.X, Y: e.Y, Width: e.Width, Height: e.Height, Text: e.Text,
 			ColorToken: string(e.Colour), Shape: string(e.Shape), From: e.From, To: e.To, Route: string(e.Route),
 			Start: string(e.Start), End: string(e.End), Locked: e.Locked, Pen: string(e.Pen), URL: e.URL, Group: e.Group,
-			MediaID: e.Media.String(),
+			MediaID: e.Media.String(), StrokeToken: string(e.StrokeColour), StrokeWidth: string(e.StrokeWidth),
+			StrokeStyle: string(e.StrokeStyle), Fill: string(e.Fill), Rotation: e.Rotation, TextSize: e.TextSize,
+			TextAlign: string(e.TextAlign), FromSide: string(e.FromSide), ToSide: string(e.ToSide), Rows: e.Rows, Cols: e.Cols,
+			Cells: e.Cells, ColWidths: e.ColWidths, Slide: e.Slide,
 		}
 		for _, point := range e.Points {
 			out[i].Points = append(out[i].Points, point.X, point.Y)
 		}
 		if e.Kind == whiteboard.KindCard {
-			out[i].Target = &sceneTarget{Kind: string(e.Target.Kind), ID: e.Target.ID.String()}
+			out[i].Target = &sceneTarget{Kind: string(e.Target.Kind), ID: e.Target.ID.String(), Anchor: e.Target.Anchor}
+		}
+		if e.NoHead {
+			out[i].Head = &noHead
 		}
 	}
 	return json.Marshal(out)
@@ -106,6 +134,11 @@ func DecodeScene(raw []byte) (whiteboard.Scene, error) {
 			Colour: shared.LabelToken(e.ColorToken), Shape: whiteboard.Shape(e.Shape), From: e.From, To: e.To,
 			Route: whiteboard.Route(e.Route), Start: whiteboard.Head(e.Start), End: whiteboard.Head(e.End), Locked: e.Locked,
 			Pen: whiteboard.Pen(e.Pen), URL: e.URL, Group: e.Group, Media: shared.ID(e.MediaID),
+			StrokeColour: shared.LabelToken(e.StrokeToken), StrokeWidth: whiteboard.StrokeWidth(e.StrokeWidth),
+			StrokeStyle: whiteboard.StrokeStyle(e.StrokeStyle), Fill: whiteboard.Fill(e.Fill), Rotation: e.Rotation,
+			TextSize: e.TextSize, TextAlign: whiteboard.Align(e.TextAlign), FromSide: whiteboard.Side(e.FromSide),
+			ToSide: whiteboard.Side(e.ToSide), Rows: e.Rows, Cols: e.Cols, Cells: e.Cells, ColWidths: e.ColWidths,
+			NoHead: e.Head != nil && !*e.Head, Slide: e.Slide,
 		}
 		for j := 0; j+1 < len(e.Points); j += 2 {
 			scene.Elements[i].Points = append(scene.Elements[i].Points, whiteboard.Point{X: e.Points[j], Y: e.Points[j+1]})
@@ -115,7 +148,7 @@ func DecodeScene(raw []byte) (whiteboard.Scene, error) {
 			if err != nil {
 				return whiteboard.Scene{}, shared.ErrInternal.WithDetail("postgres.scene_unreadable").WithCause(err)
 			}
-			scene.Elements[i].Target = reference.Reference{Kind: reference.Kind(e.Target.Kind), ID: id}
+			scene.Elements[i].Target = reference.Reference{Kind: reference.Kind(e.Target.Kind), ID: id, Anchor: e.Target.Anchor}
 		}
 	}
 	return scene, nil
