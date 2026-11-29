@@ -41,6 +41,18 @@ const (
 	MaxStrokePoints = 1000
 	// MaxURLLength bounds a web link's address.
 	MaxURLLength = 2048
+	// MinTextSize and MaxTextSize bound the words' size in board units; DefaultTextSize is the size
+	// every object had before the size was a member.
+	MinTextSize     = 12
+	MaxTextSize     = 144
+	DefaultTextSize = 14
+	// MaxTableRows and MaxTableCols bound a table; MinColumnWidth keeps a column wide enough to
+	// take a pointer.
+	MaxTableRows   = 100
+	MaxTableCols   = 20
+	MinColumnWidth = 24
+	// MaxSlide bounds a frame's place among the slides; it is the board's object limit.
+	MaxSlide = MaxElements
 )
 
 // CheckSceneSize refuses a scene whose stored form is larger than MaxSceneBytes, naming both
@@ -78,9 +90,12 @@ const (
 	// media object the board holds, read by whoever may read the board (UC-CNV-08).
 	KindImage Kind = "IMAGE"
 	KindFile  Kind = "FILE"
+	// KindTable is a grid of cells, each holding words as a note does; a table is of the scene's
+	// version 2.
+	KindTable Kind = "TABLE"
 )
 
-var kinds = []Kind{KindSticky, KindShape, KindText, KindConnector, KindFrame, KindCard, KindStroke, KindLink, KindImage, KindFile}
+var kinds = []Kind{KindSticky, KindShape, KindText, KindConnector, KindFrame, KindCard, KindStroke, KindLink, KindImage, KindFile, KindTable}
 
 // Kinds are every kind of object.
 func Kinds() []string { return names(kinds) }
@@ -95,9 +110,31 @@ const (
 	ShapeDiamond       Shape = "DIAMOND"
 	ShapeParallelogram Shape = "PARALLELOGRAM"
 	ShapeTriangle      Shape = "TRIANGLE"
+	// The outlines of the scene's version 2.
+	ShapePentagon     Shape = "PENTAGON"
+	ShapeHexagon      Shape = "HEXAGON"
+	ShapeOctagon      Shape = "OCTAGON"
+	ShapeStar         Shape = "STAR"
+	ShapeCross        Shape = "CROSS"
+	ShapeArrowRight   Shape = "ARROW_RIGHT"
+	ShapeArrowLeft    Shape = "ARROW_LEFT"
+	ShapeSpeechBubble Shape = "SPEECH_BUBBLE"
+	ShapeCloud        Shape = "CLOUD"
+	ShapePill         Shape = "PILL"
+	ShapeDocument     Shape = "DOCUMENT"
+	ShapeCylinder     Shape = "CYLINDER"
+	ShapeTrapezoid    Shape = "TRAPEZOID"
+	ShapeSubprocess   Shape = "SUBPROCESS"
 )
 
-var shapes = []Shape{ShapeRectangle, ShapeRounded, ShapeEllipse, ShapeDiamond, ShapeParallelogram, ShapeTriangle}
+// firstShapes are the outlines of the scene's version 1.
+var firstShapes = []Shape{ShapeRectangle, ShapeRounded, ShapeEllipse, ShapeDiamond, ShapeParallelogram, ShapeTriangle}
+
+var shapes = []Shape{
+	ShapeRectangle, ShapeRounded, ShapeEllipse, ShapeTriangle, ShapeDiamond, ShapePentagon, ShapeHexagon, ShapeOctagon,
+	ShapeStar, ShapeCross, ShapeArrowRight, ShapeArrowLeft, ShapeSpeechBubble, ShapeCloud,
+	ShapePill, ShapeParallelogram, ShapeDocument, ShapeCylinder, ShapeTrapezoid, ShapeSubprocess,
+}
 
 // Shapes are every outline.
 func Shapes() []string { return names(shapes) }
@@ -122,9 +159,17 @@ type Head string
 const (
 	HeadNone  Head = "NONE"
 	HeadArrow Head = "ARROW"
+	// The heads of the scene's version 2.
+	HeadTriangle Head = "TRIANGLE"
+	HeadCircle   Head = "CIRCLE"
+	HeadDiamond  Head = "DIAMOND"
+	HeadBar      Head = "BAR"
 )
 
-var heads = []Head{HeadNone, HeadArrow}
+// firstHeads are the heads of the scene's version 1.
+var firstHeads = []Head{HeadNone, HeadArrow}
+
+var heads = []Head{HeadNone, HeadArrow, HeadTriangle, HeadCircle, HeadDiamond, HeadBar}
 
 // Heads are every end.
 func Heads() []string { return names(heads) }
@@ -141,6 +186,77 @@ var pens = []Pen{PenPen, PenHighlighter}
 
 // Pens are every pen.
 func Pens() []string { return names(pens) }
+
+// Side is the side of its object a connector's attached end keeps; none chooses it anew as the
+// objects move.
+type Side string
+
+const (
+	SideTop    Side = "TOP"
+	SideRight  Side = "RIGHT"
+	SideBottom Side = "BOTTOM"
+	SideLeft   Side = "LEFT"
+)
+
+var sides = []Side{SideTop, SideRight, SideBottom, SideLeft}
+
+// Sides are every side.
+func Sides() []string { return names(sides) }
+
+// StrokeWidth is how wide a line is drawn; the pixels are the client's (rule 15).
+type StrokeWidth string
+
+const (
+	StrokeThin   StrokeWidth = "THIN"
+	StrokeMedium StrokeWidth = "MEDIUM"
+	StrokeThick  StrokeWidth = "THICK"
+)
+
+var strokeWidths = []StrokeWidth{StrokeThin, StrokeMedium, StrokeThick}
+
+// StrokeWidths are every width.
+func StrokeWidths() []string { return names(strokeWidths) }
+
+// StrokeStyle is how a line is drawn.
+type StrokeStyle string
+
+const (
+	StrokeSolid  StrokeStyle = "SOLID"
+	StrokeDashed StrokeStyle = "DASHED"
+	StrokeDotted StrokeStyle = "DOTTED"
+)
+
+var strokeStyles = []StrokeStyle{StrokeSolid, StrokeDashed, StrokeDotted}
+
+// StrokeStyles are every style.
+func StrokeStyles() []string { return names(strokeStyles) }
+
+// Fill is how a shape is filled: with its colour, or not at all.
+type Fill string
+
+const (
+	FillSolid Fill = "SOLID"
+	FillNone  Fill = "NONE"
+)
+
+var fills = []Fill{FillSolid, FillNone}
+
+// Fills are every fill.
+func Fills() []string { return names(fills) }
+
+// Align is how an object's words stand in their box.
+type Align string
+
+const (
+	AlignLeft   Align = "LEFT"
+	AlignCenter Align = "CENTER"
+	AlignRight  Align = "RIGHT"
+)
+
+var aligns = []Align{AlignLeft, AlignCenter, AlignRight}
+
+// Aligns are every alignment.
+func Aligns() []string { return names(aligns) }
 
 // Point is a stroke's point, relative to the stroke's position.
 type Point struct{ X, Y float64 }
@@ -178,11 +294,39 @@ type Element struct {
 	Group string
 	// Media is the uploaded object an image or a file draws.
 	Media shared.ID
+
+	// The members of the scene's version 2 (specification §2.1). Each holds its zero value when it
+	// is absent - its kind's default - which CheckScene also writes for a value equal to that
+	// default, so that the stored form and Version see one absence.
+
+	// StrokeColour is a shape's outline colour, a label token; empty for the ink.
+	StrokeColour shared.LabelToken
+	// StrokeWidth and StrokeStyle are the line of a shape, a connector, a stroke and a frame.
+	StrokeWidth StrokeWidth
+	StrokeStyle StrokeStyle
+	// Fill is a shape's fill.
+	Fill Fill
+	// Rotation is degrees clockwise about the centre of a note, a shape, a text or a picture.
+	Rotation float64
+	// TextSize is the words' size in board units; TextAlign how they stand.
+	TextSize  int
+	TextAlign Align
+	// FromSide and ToSide are the sides an attached connector's ends keep.
+	FromSide, ToSide Side
+	// Rows, Cols and Cells are a table's grid, row by row; ColWidths its columns' widths, none for
+	// the width shared evenly; NoHead a table whose first row is not its head.
+	Rows, Cols int
+	Cells      [][]string
+	ColWidths  []float64
+	NoHead     bool
+	// Slide is a frame's place among the slides, zero for reading order.
+	Slide int
 }
 
 // Equal reports whether two objects are the same.
 func (e Element) Equal(other Element) bool {
-	if !slices.Equal(e.Points, other.Points) {
+	if !slices.Equal(e.Points, other.Points) || !slices.Equal(e.ColWidths, other.ColWidths) ||
+		!slices.EqualFunc(e.Cells, other.Cells, slices.Equal[[]string]) {
 		return false
 	}
 	e.Points, other.Points = nil, nil
@@ -203,9 +347,31 @@ func (e Element) comparable() any {
 		Locked                         bool
 		Pen                            Pen
 		Media                          shared.ID
+		StrokeColour                   shared.LabelToken
+		StrokeWidth                    StrokeWidth
+		StrokeStyle                    StrokeStyle
+		Fill                           Fill
+		Rotation                       float64
+		TextSize, Rows, Cols, Slide    int
+		TextAlign                      Align
+		FromSide, ToSide               Side
+		NoHead                         bool
 	}
 	return flat{e.ID, e.Text, e.From, e.To, e.URL, e.Group, e.Kind, e.X, e.Y, e.Width, e.Height, e.Colour, e.Shape,
-		e.Route, e.Start, e.End, e.Target, e.Locked, e.Pen, e.Media}
+		e.Route, e.Start, e.End, e.Target, e.Locked, e.Pen, e.Media, e.StrokeColour, e.StrokeWidth, e.StrokeStyle,
+		e.Fill, e.Rotation, e.TextSize, e.Rows, e.Cols, e.Slide, e.TextAlign, e.FromSide, e.ToSide, e.NoHead}
+}
+
+// Words are the object's words: its text, and a table's cells row by row.
+func (e Element) Words() []string {
+	if e.Kind != KindTable {
+		return []string{e.Text}
+	}
+	var out []string
+	for _, row := range e.Cells {
+		out = append(out, row...)
+	}
+	return out
 }
 
 // Scene is the board's objects in drawing order, the last on top.
@@ -271,12 +437,13 @@ func box(e Element) (left, top, right, bottom float64) {
 }
 
 // References are what the scene points at: each card's object, and the `hubtask:` links of its
-// texts, once each, the strongest drawing winning. A link back to the board itself is left out.
+// texts and a table's cells, once each, the strongest drawing winning. A link back to the board
+// itself is left out; one to a frame of it is kept, as the trigger of migration 0452 keeps it.
 func (s Scene) References(self shared.ID) []reference.Found {
 	var found []reference.Found
 	index := map[reference.Reference]int{}
 	add := func(f reference.Found) {
-		if f.Reference.Kind == reference.KindWhiteboard && f.Reference.ID == self {
+		if f.Reference.Kind == reference.KindWhiteboard && f.Reference.ID == self && f.Reference.Anchor == "" {
 			return
 		}
 		if at, seen := index[f.Reference]; seen {
@@ -294,11 +461,85 @@ func (s Scene) References(self shared.ID) []reference.Found {
 		}
 	}
 	for _, element := range s.Elements {
-		for _, f := range reference.Extract(element.Text) {
-			add(f)
+		for _, words := range element.Words() {
+			for _, f := range reference.Extract(words) {
+				add(f)
+			}
 		}
 	}
 	return found
+}
+
+// Version is the version of the scene its objects need: 2 while one object holds a table, an
+// outline or a head of version 2, a card of anything but an entry or of a frame, or a member of
+// version 2 set to anything but its kind's default; 1 otherwise. It is derived from what the scene
+// holds, never stored, so a board whose last such object is gone reads as version 1 again.
+func (s Scene) Version() int {
+	for _, e := range s.Elements {
+		if e.secondVersion() {
+			return 2
+		}
+	}
+	return 1
+}
+
+func (e Element) secondVersion() bool {
+	switch {
+	case e.Kind == KindTable:
+		return true
+	case e.Shape != "" && !slices.Contains(firstShapes, e.Shape):
+		return true
+	case (e.Start != "" && !slices.Contains(firstHeads, e.Start)) || (e.End != "" && !slices.Contains(firstHeads, e.End)):
+		return true
+	case e.Kind == KindCard && ((e.Target.Kind != "" && e.Target.Kind != reference.KindEntry) || e.Target.Anchor != ""):
+		return true
+	}
+	return e.StrokeColour != "" || (e.StrokeWidth != "" && e.StrokeWidth != strokeWidthOf(e.Kind)) ||
+		(e.StrokeStyle != "" && e.StrokeStyle != StrokeSolid) || (e.Fill != "" && e.Fill != FillSolid) ||
+		e.Rotation != 0 || (e.TextSize != 0 && e.TextSize != DefaultTextSize) ||
+		(e.TextAlign != "" && e.TextAlign != alignOf(e.Kind)) || e.FromSide != "" || e.ToSide != "" || e.Slide != 0
+}
+
+// strokeWidthOf is a kind's line when none is named: a connector's and a stroke's medium, a
+// shape's and a frame's thin.
+func strokeWidthOf(kind Kind) StrokeWidth {
+	if kind == KindConnector || kind == KindStroke {
+		return StrokeMedium
+	}
+	return StrokeThin
+}
+
+// alignOf is how a kind's words stand when no alignment is named: a shape's centred, every
+// other's to the left.
+func alignOf(kind Kind) Align {
+	if kind == KindShape {
+		return AlignCenter
+	}
+	return AlignLeft
+}
+
+// StrokeWidthOf answers an object's line width, its kind's default where none is named.
+func (e Element) StrokeWidthOf() StrokeWidth {
+	if e.StrokeWidth == "" {
+		return strokeWidthOf(e.Kind)
+	}
+	return e.StrokeWidth
+}
+
+// TextAlignOf answers how an object's words stand, its kind's default where none is named.
+func (e Element) TextAlignOf() Align {
+	if e.TextAlign == "" {
+		return alignOf(e.Kind)
+	}
+	return e.TextAlign
+}
+
+// TextSizeOf answers an object's text size, the default where none is named.
+func (e Element) TextSizeOf() int {
+	if e.TextSize == 0 {
+		return DefaultTextSize
+	}
+	return e.TextSize
 }
 
 // Media are the uploaded objects the board's images and files draw, in drawing order, each once.
@@ -328,7 +569,9 @@ var elementID = regexp.MustCompile(`^[A-Za-z0-9_-]{1,64}$`)
 // CheckScene brings a scene to its stored form and judges it: identifiers unique and shaped as a
 // reference's anchor, every kind, outline, route and end known, coordinates and sizes in bounds,
 // words in normal form C and bounded, colours label tokens, a connector's ends objects of the
-// board that are not connectors, a card's target a well-formed reference to an entry.
+// board that are not connectors, a card's target a well-formed reference to an entry, a page or a
+// board, and the members of version 2 within their bounds (specification §2.7). Today's rules run
+// first, then those of version 2, element by element; the first refusal answers.
 func CheckScene(scene Scene, form text.Normalizer) (Scene, error) {
 	if len(scene.Elements) > MaxElements {
 		return Scene{}, invalid("/elements", "whiteboards.too_many_elements").WithParams(map[string]string{"maximum": "5000"})
@@ -463,10 +706,17 @@ func checkElement(e Element, kindOf map[string]Kind, path string, form text.Norm
 		e.Media = ""
 	}
 	if e.Kind == KindCard {
-		if e.Target.Kind != reference.KindEntry {
+		if !slices.Contains(cardTargets, e.Target.Kind) {
 			return Element{}, invalid(path+"/target", "whiteboards.card_target_unsupported")
 		}
-		target, err := reference.New(e.Target.Kind, e.Target.ID, "")
+		anchor := e.Target.Anchor
+		if e.Target.Kind != reference.KindWhiteboard {
+			// Only a board has frames to name; an entry's or a page's anchor is not carried.
+			anchor = ""
+		} else if anchor != "" && !elementID.MatchString(anchor) {
+			return Element{}, invalid(path+"/target/anchor", "whiteboards.card_anchor_malformed")
+		}
+		target, err := reference.New(e.Target.Kind, e.Target.ID, anchor)
 		if err != nil {
 			return Element{}, invalid(path+"/target", "whiteboards.card_target_malformed")
 		}
@@ -474,7 +724,172 @@ func checkElement(e Element, kindOf map[string]Kind, path string, form text.Norm
 	} else {
 		e.Target = reference.Reference{}
 	}
+	return checkSecond(e, path, form)
+}
+
+// cardTargets are what a card may draw.
+var cardTargets = []reference.Kind{reference.KindEntry, reference.KindPage, reference.KindWhiteboard}
+
+// carries answers whether a kind carries a member of version 2 (specification §2.3).
+func carries(kind Kind, kinds ...Kind) bool { return slices.Contains(kinds, kind) }
+
+// checkSecond judges the members of version 2 an object's kind carries and clears the rest; a
+// value equal to the kind's default is written as absent.
+func checkSecond(e Element, path string, form text.Normalizer) (Element, error) {
+	if carries(e.Kind, KindSticky, KindShape, KindText, KindImage) {
+		if math.IsNaN(e.Rotation) || e.Rotation < 0 || e.Rotation >= 360 {
+			return Element{}, invalid(path+"/rotation", "whiteboards.element_rotation_invalid")
+		}
+	} else {
+		e.Rotation = 0
+	}
+	if carries(e.Kind, KindSticky, KindShape, KindText, KindConnector, KindFrame, KindTable) {
+		if e.TextSize != 0 && (e.TextSize < MinTextSize || e.TextSize > MaxTextSize) {
+			return Element{}, TextSizeInvalid(path + "/text_size")
+		}
+		if e.TextSize == DefaultTextSize {
+			e.TextSize = 0
+		}
+	} else {
+		e.TextSize = 0
+	}
+	if carries(e.Kind, KindSticky, KindShape, KindText, KindTable) {
+		if e.TextAlign != "" && !slices.Contains(aligns, e.TextAlign) {
+			return Element{}, invalid(path+"/text_align", "whiteboards.element_align_unknown")
+		}
+		if e.TextAlign == alignOf(e.Kind) {
+			e.TextAlign = ""
+		}
+	} else {
+		e.TextAlign = ""
+	}
+	if carries(e.Kind, KindShape, KindConnector, KindStroke, KindFrame) {
+		if e.StrokeWidth != "" && !slices.Contains(strokeWidths, e.StrokeWidth) {
+			return Element{}, invalid(path+"/stroke_width", "whiteboards.element_stroke_unknown")
+		}
+		if e.StrokeStyle != "" && !slices.Contains(strokeStyles, e.StrokeStyle) {
+			return Element{}, invalid(path+"/stroke_style", "whiteboards.element_stroke_unknown")
+		}
+		if e.StrokeWidth == strokeWidthOf(e.Kind) {
+			e.StrokeWidth = ""
+		}
+		if e.StrokeStyle == StrokeSolid {
+			e.StrokeStyle = ""
+		}
+	} else {
+		e.StrokeWidth, e.StrokeStyle = "", ""
+	}
+	if e.Kind == KindShape {
+		if e.StrokeColour != "" && !shared.IsLabelToken(string(e.StrokeColour)) {
+			return Element{}, invalid(path+"/stroke_token", "whiteboards.element_colour_unknown")
+		}
+		if e.Fill != "" && !slices.Contains(fills, e.Fill) {
+			return Element{}, invalid(path+"/fill", "whiteboards.element_fill_unknown")
+		}
+		if e.Fill == FillSolid {
+			e.Fill = ""
+		}
+	} else {
+		e.StrokeColour, e.Fill = "", ""
+	}
+	if e.Kind == KindConnector {
+		for _, side := range []struct {
+			field string
+			side  *Side
+			end   string
+		}{{"/from_side", &e.FromSide, e.From}, {"/to_side", &e.ToSide, e.To}} {
+			if *side.side != "" && !slices.Contains(sides, *side.side) {
+				return Element{}, invalid(path+side.field, "whiteboards.connector_side_unknown")
+			}
+			if side.end == "" {
+				// A free end is a point; it has no side to keep.
+				*side.side = ""
+			}
+		}
+	} else {
+		e.FromSide, e.ToSide = "", ""
+	}
+	if e.Kind == KindTable {
+		checked, err := checkTable(e, path, form)
+		if err != nil {
+			return Element{}, err
+		}
+		e = checked
+	} else {
+		e.Rows, e.Cols, e.Cells, e.ColWidths, e.NoHead = 0, 0, nil, nil, false
+	}
+	if e.Kind == KindFrame {
+		if e.Slide != 0 && (e.Slide < 1 || e.Slide > MaxSlide) {
+			return Element{}, SlideInvalid(path + "/slide")
+		}
+	} else {
+		e.Slide = 0
+	}
 	return e, nil
+}
+
+// checkTable judges a table's grid: its shape within the bounds, every row as wide as the table,
+// every cell's words as an object's words are judged.
+func checkTable(e Element, path string, form text.Normalizer) (Element, error) {
+	if e.Rows < 1 || e.Rows > MaxTableRows || e.Cols < 1 || e.Cols > MaxTableCols || len(e.Cells) != e.Rows {
+		return Element{}, TableShapeInvalid(path + "/cells")
+	}
+	for _, row := range e.Cells {
+		if len(row) != e.Cols {
+			return Element{}, TableShapeInvalid(path + "/cells")
+		}
+	}
+	if e.ColWidths != nil {
+		if len(e.ColWidths) != e.Cols {
+			return Element{}, TableShapeInvalid(path + "/col_widths")
+		}
+		for _, width := range e.ColWidths {
+			if math.IsNaN(width) || width < MinColumnWidth || width > MaxSize {
+				return Element{}, TableShapeInvalid(path + "/col_widths")
+			}
+		}
+	}
+	cells := make([][]string, len(e.Cells))
+	for r, row := range e.Cells {
+		cells[r] = make([]string, len(row))
+		for c, cell := range row {
+			at := map[string]string{"row": strconv.Itoa(r + 1), "col": strconv.Itoa(c + 1)}
+			words, err := shared.NFC(cell, form)
+			if err != nil {
+				return Element{}, err
+			}
+			if utf8.RuneCountInString(words) > MaxTextLength {
+				at["maximum"] = strconv.Itoa(MaxTextLength)
+				return Element{}, invalid(path+"/cells", "whiteboards.table_cell_too_long").WithParams(at)
+			}
+			if !utf8.ValidString(words) || strings.ContainsRune(words, 0) {
+				return Element{}, invalid(path+"/cells", "whiteboards.table_cell_malformed").WithParams(at)
+			}
+			cells[r][c] = words
+		}
+	}
+	e.Cells = cells
+	// A table's words are its cells; it carries no text of its own.
+	e.Text = ""
+	return e, nil
+}
+
+// TextSizeInvalid is the refusal of a text size outside its bounds or not a whole number; a door
+// that reads a fraction answers it as the domain does.
+func TextSizeInvalid(path string) *shared.Error {
+	return invalid(path, "whiteboards.element_text_size_invalid").
+		WithParams(map[string]string{"minimum": strconv.Itoa(MinTextSize), "maximum": strconv.Itoa(MaxTextSize)})
+}
+
+// TableShapeInvalid is the refusal of a table's grid outside its bounds or not whole.
+func TableShapeInvalid(path string) *shared.Error {
+	return invalid(path, "whiteboards.table_shape_invalid").
+		WithParams(map[string]string{"max_rows": strconv.Itoa(MaxTableRows), "max_cols": strconv.Itoa(MaxTableCols)})
+}
+
+// SlideInvalid is the refusal of a frame's slide outside its bounds or not a whole number.
+func SlideInvalid(path string) *shared.Error {
+	return invalid(path, "whiteboards.frame_slide_invalid")
 }
 
 func names[T ~string](values []T) []string {
