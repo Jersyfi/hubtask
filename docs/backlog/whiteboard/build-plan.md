@@ -5,8 +5,11 @@ inventory, the stages in order, what closes a stage, and where each part of the 
 The rules are `docs/backlog/README.md`, "A concept built whole", and
 `.agents/skills/build-concept/SKILL.md`. This file holds what is particular to this concept.
 
-**State:** released by the owner on 2026-11-29 with D-1 to D-11 as proposed. F1 is closed. F2 is
-closed; next stage: F3. A large saved scene seeds its live document in parts under
+**State:** released by the owner on 2026-11-29 with D-1 to D-11 as proposed. F1 and F2 are
+closed. F3 is under way and was handed over at a green commit: R-1 (`SceneIndex`, `GridIndex`),
+R-2 (`store/BoardStore.svelte.ts`, `store/livescene.ts`) and A-4's saver are built; the next step
+is R-3 of `specification-client.md` §2.7 (`presence.svelte.ts`, `sessionstate.svelte.ts`), then
+R-4 to R-8. A large saved scene seeds its live document in parts under
 the update bound (`specification.md` §2.6). Open from F1, for the owner: a sync step 2 or a 1008
 close past that bound (`specification.md` §12.3).
 
