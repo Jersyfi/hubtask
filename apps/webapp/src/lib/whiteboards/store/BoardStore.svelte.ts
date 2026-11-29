@@ -12,20 +12,30 @@
  * reconnects.
  */
 
+import { tick } from 'svelte';
 import { LiveDocument, type LiveSocket, type LiveStatus } from '@hubtask/editor';
-import type { WhiteboardRead } from '@hubtask/sync-engine';
+import type {
+  ReferenceTarget, WhiteboardBacklinkList, WhiteboardComment, WhiteboardRead, WhiteboardVersion,
+} from '@hubtask/sync-engine';
 import {
   FAILURES_BEFORE_SILENCE, LEAVE_SAVE_MS, WRITES, WRITES_FIELD, isSaver, withGroups, type Element, type ElementKind, type Point, type Shape, type Viewport,
 } from '@hubtask/whiteboard';
 
 import { announcer } from '../../announce.svelte.ts';
 import { actor } from '../../data/account.svelte.ts';
+import { accounts } from '../../data/accounts.svelte.ts';
+import { engine } from '../../data/engine.ts';
+import { items } from '../../data/items.svelte.ts';
+import { resolveRequest } from '../../data/links.svelte.ts';
+import { media } from '../../data/media.svelte.ts';
 import { unsentDocuments } from '../../data/unsentdocs.ts';
 import { liveKeeper } from '../../data/unsentkeeper.ts';
-import { whiteboards } from '../../data/whiteboards.svelte.ts';
+import { cardEntries, pinOf, threadsOf, whiteboards } from '../../data/whiteboards.svelte.ts';
 import { toast } from '../../frame/toasts.svelte.ts';
+import { formatDateTime } from '../../i18n/datetime.ts';
 import { messages, t } from '../../i18n/i18n.svelte.ts';
 import { renderProblem } from '../../problem.ts';
+import { keepThenReplace } from '../restore.ts';
 import { sceneKey } from '../scene.ts';
 import type { Tool } from '../tools/types.ts';
 import { placed } from './commands.ts';
@@ -37,16 +47,10 @@ const SAVE_AFTER = 1200;
 /** The one pane open beside the board at a time; `links` is *Pointing here*. */
 export type Pane = 'session' | 'comments' | 'history' | 'links' | 'frames' | 'export';
 
-export interface BoardStoreOptions {
-  /** The words an object is announced by when it is chosen. */
-  wordsOf: (e: Element) => string;
-}
-
 export class BoardStore {
   readonly board: WhiteboardRead;
   readonly writable: boolean;
   readonly scene: LiveScene;
-  readonly #wordsOf: (e: Element) => string;
 
   /** The objects in drawing order: a new array per change, unchanged objects keep their identity. */
   elements = $state.raw<readonly Element[]>([]);
@@ -81,6 +85,36 @@ export class BoardStore {
   editing = $state<string | undefined>(undefined);
   draft = $state('');
 
+  /** The one object chosen, where exactly one is. */
+  chosen = $derived(this.selected.length === 1 ? this.byId.get(this.selected[0] ?? '') : undefined);
+  frames = $derived(this.elements.filter((e) => e.kind === 'FRAME'));
+
+  /** The entries the cards name, resolved for the reader (P-19), by lower-case identifier. */
+  cards = $state<Map<string, ReferenceTarget>>(new Map());
+  #resolving = 0;
+
+  /** The board's comments; the thread open in the pane; whether resolved threads are shown. */
+  comments = $state<WhiteboardComment[]>([]);
+  openThread = $state<string | undefined>(undefined);
+  withResolved = $state(false);
+  /** Where the comment tool was pressed: the next thread stands there. */
+  commentAt = $state<Point | undefined>(undefined);
+  pins = $derived(threadsOf(this.comments, this.withResolved).map(({ thread, replies }) => ({ thread, count: 1 + replies.length, at: pinOf(thread, this.byId) })));
+  openThreads = $derived(threadsOf(this.comments, false).length);
+
+  /** The board's versions, newest first, once asked for; the one being named and its name. */
+  versions = $state<readonly WhiteboardVersion[] | undefined>(undefined);
+  namingSeq = $state<number | undefined>(undefined);
+  nameDraft = $state('');
+  /** The version a person asked to bring back, while they confirm it replaces the board for everyone. */
+  restoring = $state<WhiteboardVersion | undefined>(undefined);
+  isRestoreAsked = $state(false);
+  /** What points at the board (UC-CNV-07), once asked for. */
+  backlinks = $state<WhiteboardBacklinkList['data'] | undefined>(undefined);
+
+  /** The elements the screen's parts are placed by or hand the focus to. */
+  parts = $state<{ surface?: SVGSVGElement; tools?: HTMLDivElement; zoombar?: HTMLElement | null; editor?: HTMLTextAreaElement }>({});
+
   connection: LiveDocument | undefined;
   #timer: ReturnType<typeof setTimeout> | undefined;
   /** The scene the server holds: a save of the same again is not sent, so opening and leaving a board write nothing. */
@@ -91,12 +125,11 @@ export class BoardStore {
   /** Saves that failed in a row; at `FAILURES_BEFORE_SILENCE` this writer stops announcing that it writes. */
   #failures = 0;
 
-  constructor(board: WhiteboardRead, options: BoardStoreOptions) {
+  constructor(board: WhiteboardRead) {
     this.board = board;
     this.writable = board.writable;
     this.#saved = (board.elements ?? []) as Element[];
     this.#held = sceneKey(this.#saved);
-    this.#wordsOf = options.wordsOf;
     this.scene = new LiveScene(this.#saved, !this.writable);
     this.elements = this.scene.elements;
   }
@@ -271,7 +304,7 @@ export class BoardStore {
   choose(ids: string[]): void {
     this.selected = withGroups(this.model.elements(), ids);
     const one = ids.length === 1 ? this.model.get(ids[0] ?? '') : undefined;
-    if (one) announcer.say(t('app.whiteboards.chosen', { kind: t(`app.whiteboards.kind_${one.kind.toLowerCase()}`), text: this.#wordsOf(one) }));
+    if (one) announcer.say(t('app.whiteboards.chosen', { kind: t(`app.whiteboards.kind_${one.kind.toLowerCase()}`), text: this.wordsOf(one) }));
   }
 
   /** Takes the chosen objects off the board as one step, and offers the way back. */
@@ -294,5 +327,158 @@ export class BoardStore {
   redo(): void {
     this.selected = [];
     announcer.say(t(this.history.redo() ? 'app.whiteboards.redone' : 'app.whiteboards.nothing_to_redo'));
+  }
+
+  /** The words an object is read and announced by. */
+  wordsOf(e: Element): string {
+    if (e.kind === 'CARD') return this.cardOf(e)?.title ?? t('app.whiteboards.card_unavailable');
+    if (e.kind === 'LINK') return e.url ?? '';
+    if (e.kind === 'IMAGE' || e.kind === 'FILE') return e.text || media.fileNameOf(e.media_id) || '';
+    return e.text ?? '';
+  }
+
+  // --- Cards, resolved for the reader --------------------------------------------------------------
+
+  cardOf(e: Element): ReferenceTarget | undefined {
+    return e.target ? this.cards.get(e.target.id.toLowerCase()) : undefined;
+  }
+
+  async resolveCards(ids: string[]): Promise<void> {
+    const mine = (this.#resolving += 1);
+    const state = await engine.refresh<{ data: ReferenceTarget[] }>(resolveRequest(ids.map((id) => ({ kind: 'ENTRY' as const, id }))));
+    if (mine !== this.#resolving || state.status !== 'ready') return;
+    this.cards = new Map(state.data.data.map((target) => [target.id.toLowerCase(), target]));
+    accounts.resolve(state.data.data.map((target) => target.assignee_id));
+  }
+
+  /** The name at a note's foot: the first word of its maker's, as the board says people. */
+  makerName(e: Element): string {
+    return (accounts.nameOf(this.makers.get(e.id)) ?? '').trim().split(/\s+/)[0] ?? '';
+  }
+
+  /** Ticks a card's entry, or opens it again. */
+  async tick(e: Element): Promise<void> {
+    const target = this.cardOf(e);
+    if (!target?.available || !e.target) return;
+    try {
+      await items.setCompleted(e.target.id, !target.completed, crypto.randomUUID());
+      await this.resolveCards(cardEntries(this.elements));
+    } catch (error) {
+      toast.show({ text: t('app.whiteboards.card_failed', { reason: renderProblem(error as never, messages).message }), tone: 'danger' });
+    }
+  }
+
+  // --- The pane beside the board (user-experience.md §7.2) ---------------------------------------
+
+  async togglePane(next: Pane): Promise<void> {
+    this.pane = this.pane === next ? undefined : next;
+    if (!this.pane) return;
+    if (this.pane === 'history' && !this.versions) void this.openHistory();
+    if (this.pane === 'links' && !this.backlinks) void this.openBacklinks();
+    await tick();
+    document.getElementById('board-sheet-title')?.focus();
+  }
+
+  async openPane(next: Pane): Promise<void> {
+    if (this.pane !== next) await this.togglePane(next);
+  }
+
+  /** Closes the pane and hands the focus back to what opened it, or to the board. */
+  closePane(): void {
+    const was = this.pane;
+    this.pane = undefined;
+    const opener = document.querySelector<HTMLElement>(`[data-board-sheet="${was}"]`);
+    if (opener) opener.focus();
+    else this.parts.surface?.focus();
+  }
+
+  // --- Comments pinned to objects and places (UC-CNV-09) -----------------------------------------
+
+  /** Opens the comments for a new thread, at the chosen object or the view. */
+  commentHere(): void {
+    this.commentAt = undefined;
+    this.openThread = undefined;
+    void this.openPane('comments');
+  }
+
+  /** A new thread stands at the chosen object's corner, or in the middle of the view. */
+  pinHere(): { element_id?: string; x: number; y: number } {
+    const { chosen } = this;
+    if (chosen) {
+      const at = pinOf({ id: '', parent_id: null, element_id: chosen.id, x: 0, y: 0, resolved: false, deleted: false }, this.byId);
+      return { element_id: chosen.id, x: Math.round(at.x), y: Math.round(at.y) };
+    }
+    const at = this.commentAt ?? this.centre();
+    return { x: Math.round(at.x), y: Math.round(at.y) };
+  }
+
+  /** Brings a thread's place into the middle of the view, its object chosen; `stopFollowing` ends a follow. */
+  showThread(comment: WhiteboardComment, stopFollowing: () => void): void {
+    const at = pinOf(comment, this.byId);
+    stopFollowing();
+    const { view } = this;
+    this.view = { ...view, x: at.x - view.width / view.zoom / 2, y: at.y - view.height / view.zoom / 2 };
+    if (comment.element_id && this.byId.has(comment.element_id)) this.choose([comment.element_id]);
+  }
+
+  // --- The history (UC-CNV-06) and what points here (UC-CNV-07) -----------------------------------
+
+  async openHistory(): Promise<void> {
+    try {
+      this.versions = await whiteboards.versions(this.board.id);
+    } catch (error) {
+      toast.show({ text: renderProblem(error as never, messages).message, tone: 'danger' });
+    }
+  }
+
+  /**
+   * An older version brought back: its objects in place of the scene, for everyone drawing. What
+   * stood is saved and named first, so a later save of the same drawing session cannot fold over
+   * it in the history; and the change is one step to undo.
+   */
+  async bringBack(seq: number): Promise<void> {
+    const { board, model, history } = this;
+    this.isRestoreAsked = false;
+    this.restoring = undefined;
+    try {
+      const version = await whiteboards.version(board.id, seq);
+      const when = formatDateTime(version.created_at, messages.locale);
+      const back = await keepThenReplace({
+        // Not save(), which reports and goes on: a state that could not be kept is not replaced.
+        save: () => this.keep(),
+        versions: () => whiteboards.versions(board.id),
+        name: (kept, name) => whiteboards.nameVersion(board.id, kept, name),
+        replace: () => {
+          history.stopCapturing();
+          const replaced = model.replace((version.elements ?? []) as Element[]);
+          history.stopCapturing();
+          return replaced;
+        },
+      }, seq, t('app.whiteboards.before_restore', { when }));
+      if (!back) return;
+      this.selected = [];
+      toast.show({ text: t('app.whiteboards.version_back', { when }), tone: 'success', undo: () => this.undo() });
+      await this.openHistory();
+    } catch (error) {
+      toast.show({ text: renderProblem(error as never, messages).message, tone: 'danger' });
+    }
+  }
+
+  async nameVersion(seq: number): Promise<void> {
+    this.namingSeq = undefined;
+    try {
+      await whiteboards.nameVersion(this.board.id, seq, this.nameDraft);
+      await this.openHistory();
+    } catch (error) {
+      toast.show({ text: renderProblem(error as never, messages).message, tone: 'danger' });
+    }
+  }
+
+  async openBacklinks(): Promise<void> {
+    try {
+      this.backlinks = await whiteboards.backlinks(this.board.id);
+    } catch (error) {
+      toast.show({ text: renderProblem(error as never, messages).message, tone: 'danger' });
+    }
   }
 }

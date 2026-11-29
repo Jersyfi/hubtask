@@ -22,15 +22,15 @@
   import { tick as settled, untrack, type Snippet } from 'svelte';
   import { tokens } from '@hubtask/design-system';
   import {
-    Avatar, AvatarGroup, Button, Checkbox, Dialog, FloatingBar, Icon, IconButton, Inline, Input, Kbd, Menu, Popover, ProductTile, Select, Stack, VisuallyHidden, type MenuItem,
+    Avatar, AvatarGroup, Button, Dialog, FloatingBar, Icon, IconButton, Input, Kbd, Menu, Popover, ProductTile, Select, VisuallyHidden, type MenuItem,
   } from '@hubtask/design-system/components';
   import type {
-    ReferenceTarget, WhiteboardBacklinkList, WhiteboardComment, WhiteboardCommentList, WhiteboardRead, WhiteboardVersion, WorkItem,
+    WhiteboardCommentList, WhiteboardRead, WorkItem,
   } from '@hubtask/sync-engine';
   import {
     DEFAULT_SIZE, ROUTES, SHAPES, bounds, box, copy,
-    connectorPoints, elementId, fit, fromMinimap, isKnownKind, minimap, paste, pdfOfJpeg, readCopied,
-    strokesOf, template, toBoard, toSvg, withinFrame, zoomAt,
+    connectorPoints, elementId, fit, fromMinimap, isKnownKind, minimap, paste, readCopied,
+    strokesOf, template, toBoard, zoomAt,
     type Element, type ElementKind, type Pen, type Point, type Shape, type TemplateName,
   } from '@hubtask/whiteboard';
   import type { IconName } from '@hubtask/design-system/icons';
@@ -41,7 +41,6 @@
   import { keyAct } from './keymap.ts';
   import { isLevelWithIslands } from './islands.ts';
   import { DOCK, PHONE_DOCK, afterUse, neighbourOf } from './dock.ts';
-  import { keepThenReplace } from './restore.ts';
   import { BoardStore, type Pane } from './store/BoardStore.svelte.ts';
   import { wheeled } from './tools/hand.ts';
   import { IDLE, handleDown, pointerDown, pointerMove, pointerUp, type RouterState } from './tools/router.ts';
@@ -49,11 +48,10 @@
   import { viewCentre } from './peers.ts';
   import { Presence } from './store/presence.svelte.ts';
   import { SessionState } from './store/sessionstate.svelte.ts';
-  import { topResults } from './store/votes.ts';
-  import BoardComments from './BoardComments.svelte';
   import BoardList from './BoardList.svelte';
   import BoardTemplates, { templateOf, type BoardStart } from './BoardTemplates.svelte';
   import BoardSvg from './stage/BoardSvg.svelte';
+  import BoardPane from './chrome/panes/BoardPane.svelte';
   import SessionStrip from './chrome/SessionStrip.svelte';
   import StepsIsland from './chrome/StepsIsland.svelte';
   import type { RenderContext } from './stage/render/context.ts';
@@ -68,10 +66,9 @@
   import { viewer } from '../files/viewer.svelte.ts';
   import { viewOf as fileViewOf } from '../files/viewing.ts';
   import { formatFileSize } from '../i18n/bytes.ts';
-  import { resolveRequest } from '../data/links.svelte.ts';
   import {
-    BOARD_COLOURS, backlinkHref, linkAddress, boardCommentsPath, boardFileName, cardEntries, clockOf, entryOfNote, notesInFrame, peerColour, pictureColours, pinOf,
-    placeCarried, threadsOf, whiteboards,
+    BOARD_COLOURS, linkAddress, boardCommentsPath, cardEntries, entryOfNote, notesInFrame, peerColour, 
+    placeCarried, whiteboards,
   } from '../data/whiteboards.svelte.ts';
   import { toast } from '../frame/toasts.svelte.ts';
   import { viewport } from '../frame/viewport.svelte.ts';
@@ -79,7 +76,6 @@
   import { isLiveUnreachable } from '../data/liveunreachable.ts';
   import { formatDateTime } from '../i18n/datetime.ts';
   import { messages, t } from '../i18n/i18n.svelte.ts';
-  import { platform } from '../platform/index.ts';
   import { renderProblem } from '../problem.ts';
 
   interface Props {
@@ -106,11 +102,11 @@
 
   const MAP = { width: 224, height: 128 };
 
-  const store = new BoardStore(untrack(() => board), { wordsOf: (e) => wordsOf(e) });
+  const store = new BoardStore(untrack(() => board));
   // One pane open at a time beside the canvas, closed until its control opens it; a thread asked for opens the comments.
   if (untrack(() => thread)) store.pane = 'comments';
+  store.openThread = untrack(() => thread);
   const { writable, model, doc, session } = store;
-  const undoable = store.history;
   const saved = untrack(() => (board.elements ?? []) as Element[]);
   const elements = $derived(store.elements);
   const makers = $derived(store.makers);
@@ -120,8 +116,6 @@
   const isLive = $derived(store.isLive);
   const canRedo = $derived(store.canRedo);
   const pen = $derived<Pen>(store.tool === 'HIGHLIGHTER' ? 'HIGHLIGHTER' : 'PEN');
-  /** Where the comment tool was pressed: the next thread stands there. */
-  let commentAt = $state<Point | undefined>(undefined);
   let surface = $state<SVGSVGElement | undefined>(undefined);
   let toolbar = $state<HTMLDivElement | undefined>(undefined);
   let zoombar = $state<HTMLElement | null>(null);
@@ -138,7 +132,6 @@
   const isSessionLevel = $derived(
     !titleIsland || !peopleIsland || isLevelWithIslands(store.view.width, sessionWidth, [titleWidth, peopleWidth], Math.min(titleIsland.offsetLeft, peopleIsland.offsetLeft)),
   );
-  let cards = $state<Map<string, ReferenceTarget>>(new Map());
   let isPickingEntry = $state(false);
   let picked = $state<WorkItem | undefined>(undefined);
   let isMakingEntry = $state(false);
@@ -159,8 +152,8 @@
 
   const byId = $derived(store.byId);
   const shown = $derived(store.shown(store.view, 200));
-  const frames = $derived(elements.filter((e) => e.kind === 'FRAME'));
-  const chosen = $derived(store.selected.length === 1 ? byId.get(store.selected[0] ?? '') : undefined);
+  const frames = $derived(store.frames);
+  const chosen = $derived(store.chosen);
   const viewBox = $derived(`${store.view.x} ${store.view.y} ${store.view.width / store.view.zoom} ${store.view.height / store.view.zoom}`);
 
   // A board opens showing all it holds, never larger than its own size, once the stage has been
@@ -217,38 +210,17 @@
   $effect(() => {
     const ids = entryIds;
     if (!ids) return;
-    untrack(() => void resolveCards(ids.split(',')));
+    untrack(() => void store.resolveCards(ids.split(',')));
   });
-
-  let resolving = 0;
-  async function resolveCards(ids: string[]) {
-    const mine = (resolving += 1);
-    const state = await engine.refresh<{ data: ReferenceTarget[] }>(resolveRequest(ids.map((id) => ({ kind: 'ENTRY' as const, id }))));
-    if (mine !== resolving || state.status !== 'ready') return;
-    cards = new Map(state.data.data.map((target) => [target.id.toLowerCase(), target]));
-    accounts.resolve(state.data.data.map((target) => target.assignee_id));
-  }
 
   const makerIds = $derived([...new Set(makers.values())].sort().join(','));
   $effect(() => {
     const ids = makerIds;
     if (ids) untrack(() => accounts.resolve(ids.split(',')));
   });
-  /** The name at a note's foot: the first word of its maker's, as the board says people. */
-  const makerName = (e: Element) => (accounts.nameOf(makers.get(e.id)) ?? '').trim().split(/\s+/)[0] ?? '';
-
-  const cardOf = (e: Element) => (e.target ? cards.get(e.target.id.toLowerCase()) : undefined);
-
-  async function tick(e: Element) {
-    const target = cardOf(e);
-    if (!target?.available || !e.target) return;
-    try {
-      await items.setCompleted(e.target.id, !target.completed, crypto.randomUUID());
-      await resolveCards(cardEntries(elements));
-    } catch (error) {
-      toast.show({ text: t('app.whiteboards.card_failed', { reason: renderProblem(error as never, messages).message }), tone: 'danger' });
-    }
-  }
+  const makerName = (e: Element) => store.makerName(e);
+  const cardOf = (e: Element) => store.cardOf(e);
+  const tick = (e: Element) => store.tick(e);
 
   // --- Drawing -------------------------------------------------------------------------------------
 
@@ -260,12 +232,7 @@
     return store.put(kind, at, extra);
   }
 
-  function wordsOf(e: Element): string {
-    if (e.kind === 'CARD') return cardOf(e)?.title ?? t('app.whiteboards.card_unavailable');
-    if (e.kind === 'LINK') return e.url ?? '';
-    if (e.kind === 'IMAGE' || e.kind === 'FILE') return e.text || media.fileNameOf(e.media_id) || '';
-    return e.text ?? '';
-  }
+  const wordsOf = (e: Element) => store.wordsOf(e);
 
   let editor = $state<HTMLTextAreaElement | undefined>(undefined);
   function edit(id: string) {
@@ -344,9 +311,9 @@
       }
       case 'strokes.erase': model.remove(effect.args.ids); break;
       case 'comment.place':
-        commentAt = effect.args.at;
-        openThread = undefined;
-        void openPane('comments');
+        store.commentAt = effect.args.at;
+        store.openThread = undefined;
+        void store.openPane('comments');
         break;
       case 'link.ask':
         linkAt = effect.args.at;
@@ -425,7 +392,7 @@
       }
       case 'escape':
         if (act.leavesBoard) (toolbar ?? zoombar)?.querySelector<HTMLElement>('button, select, input')?.focus();
-        store.selected = []; store.tool = 'select'; store.held = false; presence.following = undefined; commentAt = undefined;
+        store.selected = []; store.tool = 'select'; store.held = false; presence.following = undefined; store.commentAt = undefined;
         break;
       case 'hand.hold': store.spaceHeld = true; break;
       case 'choose.all':
@@ -468,8 +435,8 @@
     if (!byKeyboard) return;
     if (next === 'COMMENT') {
       store.tool = 'select';
-      commentAt = undefined;
-      void openPane('comments');
+      store.commentAt = undefined;
+      void store.openPane('comments');
       return;
     }
     const action = keyboardTool(next);
@@ -698,232 +665,21 @@
   const voting = $derived(sessionState.voting);
   const results = $derived(sessionState.results);
   const timerState = $derived(sessionState.timer);
-  const remaining = $derived(sessionState.remaining);
-  const votesLeft = $derived(sessionState.votesLeft);
-  const resultsShown = $derived(topResults(results.counts, byId));
-
-  // --- Export (UC-CNV-03) --------------------------------------------------------------------------
-
-  type Which = 'board' | 'frame' | 'selection';
-  const which = $derived<Which>(chosen?.kind === 'FRAME' ? 'frame' : store.selected.length > 1 ? 'selection' : 'board');
-
-  function picture(part: Which): readonly Element[] {
-    if (part === 'frame' && chosen?.kind === 'FRAME') return withinFrame(elements, chosen);
-    if (part === 'selection' && store.selected.length > 0) {
-      const ids = new Set(store.selected);
-      return elements.filter((e) => ids.has(e.id) || (e.kind === 'CONNECTOR' && ids.has(e.from ?? '') && ids.has(e.to ?? '')));
-    }
-    return elements;
-  }
-
-  /**
-   * The pictures of an export as their own bytes (`data:`), so the file stands on its own and the
-   * canvas a PNG or PDF is drawn on is not tainted. A picture the browser may not read back - a
-   * storage of another origin that does not allow it - is left out and drawn as its place and name.
-   */
-  async function inlined(part: readonly Element[]): Promise<Map<string, string>> {
-    const out = new Map<string, string>();
-    const ids = [...new Set(part.flatMap((e) => (e.kind === 'IMAGE' && e.media_id ? [e.media_id] : [])))];
-    await Promise.all(ids.map(async (id) => {
-      try {
-        const url = await media.downloadUrl(id, Date.now());
-        if (!url) return;
-        const image = new Image();
-        image.crossOrigin = 'anonymous';
-        await new Promise<void>((resolve, reject) => {
-          image.onload = () => resolve();
-          image.onerror = () => reject(new Error('picture'));
-          image.src = url;
-        });
-        const canvas = document.createElement('canvas');
-        canvas.width = image.naturalWidth;
-        canvas.height = image.naturalHeight;
-        canvas.getContext('2d')?.drawImage(image, 0, 0);
-        out.set(id, canvas.toDataURL('image/png'));
-      } catch {
-        // Unreadable here: the export draws its place and name.
-      }
-    }));
-    return out;
-  }
-
-  async function svgOf(part: Which): Promise<string> {
-    const shown = picture(part);
-    const pictures = await inlined(shown);
-    return toSvg(shown, {
-      title: board.title, colours: pictureColours(), unavailable: t('app.whiteboards.card_unavailable'), unknown: t('app.whiteboards.kind_unknown'),
-      media: (id) => ({ href: pictures.get(id), name: media.fileNameOf(id) }),
-      card: (id) => {
-        const target = cards.get(id.toLowerCase());
-        return target?.available ? { title: target.title ?? '', key: target.key ?? null, completed: target.completed ?? false } : undefined;
-      },
-    });
-  }
-
-  async function saveSvg(part: Which) {
-    platform.saveFile(new Blob([await svgOf(part)], { type: 'image/svg+xml' }), boardFileName(board.title, 'svg'));
-  }
-
-  /** The picture drawn on a canvas at twice its size, for PNG and PDF. */
-  async function rendered(part: Which): Promise<{ canvas: HTMLCanvasElement; width: number; height: number }> {
-    const url = URL.createObjectURL(new Blob([await svgOf(part)], { type: 'image/svg+xml' }));
-    try {
-      const image = new Image();
-      await new Promise<void>((resolve, reject) => {
-        image.onload = () => resolve();
-        image.onerror = () => reject(new Error('picture'));
-        image.src = url;
-      });
-      const canvas = document.createElement('canvas');
-      const scale = 2;
-      canvas.width = image.width * scale;
-      canvas.height = image.height * scale;
-      const context = canvas.getContext('2d');
-      context?.scale(scale, scale);
-      context?.drawImage(image, 0, 0);
-      return { canvas, width: image.width, height: image.height };
-    } finally {
-      URL.revokeObjectURL(url);
-    }
-  }
-
-  async function savePng(part: Which) {
-    try {
-      const { canvas } = await rendered(part);
-      const png = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, 'image/png'));
-      if (png) platform.saveFile(png, boardFileName(board.title, 'png'));
-    } catch {
-      toast.show({ text: t('app.whiteboards.export_failed'), tone: 'danger' });
-    }
-  }
-
-  async function savePdf(part: Which) {
-    try {
-      const { canvas, width, height } = await rendered(part);
-      const jpeg = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, 'image/jpeg', 0.92));
-      if (!jpeg) throw new Error('picture');
-      const bytes = pdfOfJpeg(new Uint8Array(await jpeg.arrayBuffer()), canvas.width, canvas.height, board.title, { width, height });
-      platform.saveFile(new Blob([bytes as BlobPart], { type: 'application/pdf' }), boardFileName(board.title, 'pdf'));
-    } catch {
-      toast.show({ text: t('app.whiteboards.export_failed'), tone: 'danger' });
-    }
-  }
-
-  async function saveNative() {
-    try {
-      const native = await whiteboards.exportNative(board.id, chosen?.kind === 'FRAME' ? chosen.id : undefined);
-      platform.saveFile(new Blob([JSON.stringify(native, null, 2)], { type: 'application/json' }), boardFileName(board.title, 'json'));
-    } catch (error) {
-      toast.show({ text: renderProblem(error as never, messages).message, tone: 'danger' });
-    }
-  }
-
-  // --- The history (UC-CNV-06) --------------------------------------------------------------------
-
-  let history = $state<readonly WhiteboardVersion[] | undefined>(undefined);
-  let namingSeq = $state<number | undefined>(undefined);
-  let nameDraft = $state('');
-
-  async function openHistory() {
-    try {
-      history = await whiteboards.versions(board.id);
-    } catch (error) {
-      toast.show({ text: renderProblem(error as never, messages).message, tone: 'danger' });
-    }
-  }
-
-  /** The version a person asked to bring back, while they confirm it replaces the board for everyone. */
-  let restoring = $state<WhiteboardVersion | undefined>(undefined);
-  let isRestoreAsked = $state(false);
-
-  /**
-   * An older version brought back: its objects in place of the scene, for everyone drawing. What
-   * stood is saved and named first, so a later save of the same drawing session cannot fold over
-   * it in the history; and the change is one step to undo.
-   */
-  async function bringBack(seq: number) {
-    isRestoreAsked = false;
-    restoring = undefined;
-    try {
-      const version = await whiteboards.version(board.id, seq);
-      const when = formatDateTime(version.created_at, messages.locale);
-      const back = await keepThenReplace({
-        // Not save(), which reports and goes on: a state that could not be kept is not replaced.
-        save: () => store.keep(),
-        versions: () => whiteboards.versions(board.id),
-        name: (kept, name) => whiteboards.nameVersion(board.id, kept, name),
-        replace: () => {
-          undoable.stopCapturing();
-          const replaced = model.replace((version.elements ?? []) as Element[]);
-          undoable.stopCapturing();
-          return replaced;
-        },
-      }, seq, t('app.whiteboards.before_restore', { when }));
-      if (!back) return;
-      store.selected = [];
-      toast.show({ text: t('app.whiteboards.version_back', { when }), tone: 'success', undo: () => store.undo() });
-      await openHistory();
-    } catch (error) {
-      toast.show({ text: renderProblem(error as never, messages).message, tone: 'danger' });
-    }
-  }
-
-  async function nameVersion(seq: number) {
-    namingSeq = undefined;
-    try {
-      await whiteboards.nameVersion(board.id, seq, nameDraft);
-      await openHistory();
-    } catch (error) {
-      toast.show({ text: renderProblem(error as never, messages).message, tone: 'danger' });
-    }
-  }
-
-  // --- What points at the board (UC-CNV-07) ------------------------------------------------------
-
-  let backlinks = $state<WhiteboardBacklinkList['data'] | undefined>(undefined);
-
-  async function openBacklinks() {
-    try {
-      backlinks = await whiteboards.backlinks(board.id);
-    } catch (error) {
-      toast.show({ text: renderProblem(error as never, messages).message, tone: 'danger' });
-    }
-  }
 
   // --- Comments pinned to objects and places (UC-CNV-09) -----------------------------------------
 
-  let comments = $state<WhiteboardComment[]>([]);
-  let openThread = $state<string | undefined>(untrack(() => thread));
-  let withResolved = $state(false);
   $effect(() => {
     const id = board.id;
     return untrack(() =>
       engine.subscribe<WhiteboardCommentList>({ path: boardCommentsPath(id) }, (next) => {
-        if (next.status === 'ready') comments = next.data.data;
+        if (next.status === 'ready') store.comments = next.data.data;
       }),
     );
   });
-  const pins = $derived(threadsOf(comments, withResolved).map(({ thread, replies }) => ({ thread, count: 1 + replies.length, at: pinOf(thread, byId) })));
+  const pins = $derived(store.pins);
   /** The objects a comment is pinned to: their vote count steps aside from the pin at the same corner. */
   const pinned = $derived(new Set(pins.map((pin) => pin.thread.element_id).filter((id): id is string => !!id)));
   const voteX = (e: { id: string; x: number; width: number }) => e.x + e.width - (pinned.has(e.id) ? 36 / store.view.zoom : 0);
-
-  /** A new thread stands at the chosen object's corner, or in the middle of the view. */
-  function pinHere(): { element_id?: string; x: number; y: number } {
-    if (chosen) {
-      const at = pinOf({ id: '', parent_id: null, element_id: chosen.id, x: 0, y: 0, resolved: false, deleted: false }, byId);
-      return { element_id: chosen.id, x: Math.round(at.x), y: Math.round(at.y) };
-    }
-    const at = commentAt ?? centre();
-    return { x: Math.round(at.x), y: Math.round(at.y) };
-  }
-
-  function showThread(comment: WhiteboardComment) {
-    const at = pinOf(comment, byId);
-    presence.following = undefined;
-    store.view = { ...store.view, x: at.x - store.view.width / store.view.zoom / 2, y: at.y - store.view.height / store.view.zoom / 2 };
-    if (comment.element_id && byId.has(comment.element_id)) store.choose([comment.element_id]);
-  }
 
   // --- The minimap ---------------------------------------------------------------------------------
 
@@ -957,32 +713,9 @@
 
   // --- The side sheet and the menus (user-experience.md §7.2) --------------------------------------
 
-  let sheetTitle = $state<HTMLHeadingElement | undefined>(undefined);
   /** On a phone the selection bar waits to be asked for; elsewhere it stands above the selection. */
   let barAsked = $state(false);
   $effect(() => { if (store.selected.length === 0) untrack(() => { barAsked = false; isMakingEntry = false; }); });
-  const openThreads = $derived(threadsOf(comments, false).length);
-
-  async function togglePane(next: Pane) {
-    store.pane = store.pane === next ? undefined : next;
-    if (!store.pane) return;
-    if (store.pane === 'history' && !history) void openHistory();
-    if (store.pane === 'links' && !backlinks) void openBacklinks();
-    await settled();
-    sheetTitle?.focus();
-  }
-
-  async function openPane(next: Pane) {
-    if (store.pane !== next) await togglePane(next);
-  }
-
-  function closePane() {
-    const was = store.pane;
-    store.pane = undefined;
-    const opener = document.querySelector<HTMLElement>(`[data-board-sheet="${was}"]`);
-    if (opener) opener.focus();
-    else surface?.focus();
-  }
 
   const menuItems = $derived<MenuItem[]>([
     ...(writable ? [{ id: 'template', label: t('app.whiteboards.template_put_menu'), icon: 'layout-template' as const }] : []),
@@ -1009,7 +742,7 @@
     if (id === 'template') isTemplating = true;
     else if (id === 'grid') store.isGridOn = !store.isGridOn;
     else if (id === 'mode:list' || id === 'mode:surface') store.mode = id === 'mode:list' ? 'list' : 'surface';
-    else if (id === 'frames' || id === 'links' || id === 'export' || id === 'session' || id === 'history') void togglePane(id as Pane);
+    else if (id === 'frames' || id === 'links' || id === 'export' || id === 'session' || id === 'history') void store.togglePane(id as Pane);
     else boardMenu?.onselect(id);
   }
 
@@ -1100,11 +833,6 @@
     if (!chosen) return;
     pickTool('CONNECTOR', false);
     announcer.say(t('app.whiteboards.connect_hint_pointer'));
-  }
-  function commentHere() {
-    commentAt = undefined;
-    openThread = undefined;
-    void openPane('comments');
   }
   function lockAll() {
     const locking = chosenAll.some((e) => !e.locked);
@@ -1266,8 +994,8 @@
         onresize={resizeStart}
         onneighbour={addNeighbour}
         {pins}
-        {openThread}
-        onpin={(id) => { openThread = id; store.pane = 'comments'; }}
+        openThread={store.openThread}
+        onpin={(id) => { store.openThread = id; store.pane = 'comments'; }}
         peers={presence.peers}
       />
     </svg>
@@ -1303,7 +1031,7 @@
         {#if chosen && chosen.kind !== 'CONNECTOR' && chosen.kind !== 'STROKE'}
           <IconButton size="sm" icon="move-up-right" label={t('app.whiteboards.arrow_from')} data-bar="arrow" onclick={arrowFrom} />
         {/if}
-        <IconButton size="sm" icon="message-circle" label={t('app.whiteboards.comment_here')} data-bar="comment" onclick={commentHere} />
+        <IconButton size="sm" icon="message-circle" label={t('app.whiteboards.comment_here')} data-bar="comment" onclick={() => store.commentHere()} />
         <IconButton size="sm" icon="lock" tone="subtle" aria-pressed={chosenAll.every((e) => e.locked)} label={t(chosenAll.every((e) => e.locked) ? 'app.whiteboards.unlock' : 'app.whiteboards.lock')} data-bar="lock" onclick={lockAll} />
         {#if store.selected.length > 1}
           <IconButton size="sm" icon="align-start-vertical" label={t('app.whiteboards.align_top')} onclick={alignTop} />
@@ -1461,15 +1189,15 @@
         <span class="seam" aria-hidden="true"></span>
       {/if}
       {#if !viewport.isCompact || voting || timerState}
-        <Button size="sm" tone="subtle" icon="timer" aria-label={viewport.isCompact || isTablet ? t('app.whiteboards.moderate') : undefined} aria-pressed={store.pane === 'session'} data-board-sheet="session" onclick={() => togglePane('session')}>
+        <Button size="sm" tone="subtle" icon="timer" aria-label={viewport.isCompact || isTablet ? t('app.whiteboards.moderate') : undefined} aria-pressed={store.pane === 'session'} data-board-sheet="session" onclick={() => store.togglePane('session')}>
           {viewport.isCompact || isTablet ? '' : t('app.whiteboards.moderate')}
         </Button>
       {/if}
-      <Button size="sm" tone="subtle" icon="message-square" aria-pressed={store.pane === 'comments'} aria-label={openThreads > 0 ? t('app.whiteboards.comments_open', { count: openThreads }) : t('app.whiteboards.comments_button')} data-board-sheet="comments" onclick={() => togglePane('comments')}>
-        {openThreads > 0 ? String(openThreads) : ''}
+      <Button size="sm" tone="subtle" icon="message-square" aria-pressed={store.pane === 'comments'} aria-label={store.openThreads > 0 ? t('app.whiteboards.comments_open', { count: store.openThreads }) : t('app.whiteboards.comments_button')} data-board-sheet="comments" onclick={() => store.togglePane('comments')}>
+        {store.openThreads > 0 ? String(store.openThreads) : ''}
       </Button>
       {#if !viewport.isCompact}
-        <IconButton size="sm" icon="rotate-ccw-clock" tone="subtle" aria-pressed={store.pane === 'history'} label={t('app.whiteboards.history')} data-board-sheet="history" onclick={() => togglePane('history')} />
+        <IconButton size="sm" icon="rotate-ccw-clock" tone="subtle" aria-pressed={store.pane === 'history'} label={t('app.whiteboards.history')} data-board-sheet="history" onclick={() => store.togglePane('history')} />
       {/if}
     </FloatingBar>
 
@@ -1562,9 +1290,9 @@
       {/if}
       <FloatingBar class="island zoombar" role="group" aria-label={t('app.whiteboards.view_controls')} bind:element={zoombar}>
         {#if !viewport.isCompact && store.view.width >= 1100}
-          <Button size="sm" tone="subtle" icon="frame" aria-pressed={store.pane === 'frames'} data-board-sheet="frames" onclick={() => togglePane('frames')}>{t('app.whiteboards.tool_frame')}</Button>
+          <Button size="sm" tone="subtle" icon="frame" aria-pressed={store.pane === 'frames'} data-board-sheet="frames" onclick={() => store.togglePane('frames')}>{t('app.whiteboards.tool_frame')}</Button>
         {:else if !viewport.isCompact}
-          <IconButton size="sm" icon="frame" tone="subtle" aria-pressed={store.pane === 'frames'} label={t('app.whiteboards.frames')} data-board-sheet="frames" onclick={() => togglePane('frames')} />
+          <IconButton size="sm" icon="frame" tone="subtle" aria-pressed={store.pane === 'frames'} label={t('app.whiteboards.frames')} data-board-sheet="frames" onclick={() => store.togglePane('frames')} />
         {/if}
         <IconButton size="sm" icon="minus" label={t('app.whiteboards.zoom_out')} onclick={() => (store.view = zoomAt(store.view, { x: store.view.width / 2, y: store.view.height / 2 }, 1 / 1.25))} />
         <span class="zoom">{Math.round(store.view.zoom * 100)} %</span>
@@ -1574,163 +1302,7 @@
       </FloatingBar>
     </div>
 
-    {#if store.pane}
-      <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
-      <aside class="sheet" class:at-corner={store.pane === 'frames'} aria-label={t('app.whiteboards.side')} data-board-side onkeydown={(event) => { if (event.key === 'Escape' && store.pane) { event.stopPropagation(); closePane(); } }}>
-        {#if store.pane}
-          <section class="part" aria-labelledby="board-sheet-title" data-board-part={store.pane}>
-            <div class="part-head">
-              <h2 class="part-title" id="board-sheet-title" tabindex="-1" bind:this={sheetTitle}>{t(`app.whiteboards.sheet_${store.pane}`)}</h2>
-              <IconButton size="sm" icon="x" label={t('app.whiteboards.sheet_close')} onclick={closePane} />
-            </div>
-            {#if store.pane === 'session'}
-              <Stack gap="150">
-                {#if voting || writable}
-                  <Stack gap="050">
-                    <h3 class="heading">{t('app.whiteboards.voting')}</h3>
-                    {#if voting?.open}
-                      <p class="quiet">{t(voting.anonymous ? 'app.whiteboards.voting_open_anonymous' : 'app.whiteboards.voting_open', { remaining: String(votesLeft), count: String(voting.perPerson) })}</p>
-                      {#if writable && chosen}
-                        <Inline gap="050">
-                          <Button size="sm" tone="secondary" icon="star" disabledReason={votesLeft > 0 ? undefined : t('app.whiteboards.no_votes_left')} onclick={() => sessionState.vote(chosen.id)}>{t('app.whiteboards.vote')}</Button>
-                          {#if sessionState.myVotes.includes(chosen.id)}
-                            <Button size="sm" tone="subtle" onclick={() => sessionState.unvote(chosen.id)}>{t('app.whiteboards.unvote')}</Button>
-                          {/if}
-                        </Inline>
-                      {/if}
-                      {#if writable}<Button size="sm" tone="subtle" onclick={() => session.endVoting()}>{t('app.whiteboards.voting_end')}</Button>{/if}
-                    {:else if writable}
-                      <Inline gap="050" align="end">
-                        <Select size="sm" label={t('app.whiteboards.votes_per_person')} bind:value={sessionState.votesPerPerson} options={['1', '2', '3', '5', '10'].map((n) => ({ value: n, label: n }))} />
-                        <Checkbox label={t('app.whiteboards.anonymous')} bind:checked={sessionState.isAnonymous} />
-                      </Inline>
-                      <Button size="sm" tone="secondary" icon="star" onclick={() => sessionState.startVoting()}>{t('app.whiteboards.voting_start')}</Button>
-                    {/if}
-                    {#if voting}
-                      <p class="quiet">{t('app.whiteboards.voters', { count: String(results.voters) })}</p>
-                      <ol class="choices" aria-label={t('app.whiteboards.results')}>
-                        {#each resultsShown as row (row.id)}
-                          <li><button type="button" class="choice" onclick={() => row.element && store.choose([row.element.id])}>{row.count} · {wordsOf(row.element as Element) || t(`app.whiteboards.kind_${(row.element as Element).kind.toLowerCase()}`)}</button></li>
-                        {/each}
-                      </ol>
-                      {#if writable && !voting.open}<Button size="sm" tone="subtle" onclick={() => session.clearVoting()}>{t('app.whiteboards.voting_clear')}</Button>{/if}
-                    {/if}
-                  </Stack>
-                {/if}
-                {#if timerState || writable}
-                  <Stack gap="050">
-                    <h3 class="heading">{t('app.whiteboards.timer')}</h3>
-                    {#if remaining}
-                      <p class="quiet">{remaining.running ? t('app.whiteboards.timer_left', { time: clockOf(remaining.left) }) : remaining.left === 0 ? t('app.whiteboards.time_up') : t('app.whiteboards.timer_paused', { time: clockOf(remaining.left) })}</p>
-                    {/if}
-                    {#if writable}
-                      <Inline gap="050" align="end">
-                        {#if !remaining || (!remaining.running && remaining.left === 0)}
-                          <Select size="sm" label={t('app.whiteboards.timer_minutes')} bind:value={sessionState.timerMinutes} options={['1', '3', '5', '10', '15', '30'].map((n) => ({ value: n, label: n }))} />
-                          <Button size="sm" tone="secondary" icon="clock" onclick={() => session.startTimer(Number(sessionState.timerMinutes) * 60 * 1000, Date.now())}>{t('app.whiteboards.timer_start')}</Button>
-                        {:else if remaining.running}
-                          <Button size="sm" tone="subtle" icon="pause" onclick={() => session.pauseTimer(Date.now())}>{t('app.whiteboards.timer_pause')}</Button>
-                        {:else}
-                          <Button size="sm" tone="subtle" icon="play" onclick={() => session.resumeTimer(Date.now())}>{t('app.whiteboards.timer_resume')}</Button>
-                        {/if}
-                        {#if remaining}<Button size="sm" tone="subtle" onclick={() => session.stopTimer()}>{t('app.whiteboards.timer_stop')}</Button>{/if}
-                      </Inline>
-                    {/if}
-                  </Stack>
-                {/if}
-              </Stack>
-            {:else if store.pane === 'comments'}
-              <BoardComments
-                boardId={board.id}
-                {writable}
-                {comments}
-                pin={pinHere}
-                pinLabel={chosen ? t('app.whiteboards.comment_at_object', { kind: t(`app.whiteboards.kind_${chosen.kind.toLowerCase()}`) }) : t('app.whiteboards.comment_at_view')}
-                bind:open={openThread}
-                bind:withResolved
-                onshow={showThread}
-              />
-            {:else if store.pane === 'history'}
-              <!-- A log as the page system draws one: newest first, a named version bold, its verbs under ⋯. -->
-              {#if !history}
-                <Button size="sm" tone="subtle" icon="clock" onclick={() => void openHistory()}>{t('app.whiteboards.history_show')}</Button>
-              {:else}
-                <ol class="rows" aria-label={t('app.whiteboards.history')}>
-                  {#each history as version (version.seq)}
-                    <li class="row version" data-board-version={version.seq}>
-                      <Icon name={version.name ? 'tag' : 'clock'} size="sm" />
-                      <span class="row-text">
-                        <span class="row-name">{version.name ?? formatDateTime(version.created_at, messages.locale)}</span>
-                        <span class="quiet small">{version.name ? `${formatDateTime(version.created_at, messages.locale)} · ` : ''}{t('app.whiteboards.objects', { count: String(version.element_count) })}</span>
-                      </span>
-                      {#if writable && isLive}
-                        <Menu label={t('app.whiteboards.version_more')}
-                          items={[{ id: 'restore', label: t('app.whiteboards.version_restore'), icon: 'rotate-ccw' }, { id: 'name', label: t('app.whiteboards.version_name'), icon: 'tag' }]}
-                          onselect={(id) => { if (id === 'restore') { restoring = version; isRestoreAsked = true; } else { namingSeq = version.seq; nameDraft = version.name ?? ''; } }}>
-                          {#snippet trigger(props)}<IconButton {...props} size="sm" tone="subtle" icon="ellipsis" label={t('app.whiteboards.version_more')} />{/snippet}
-                        </Menu>
-                      {/if}
-                      {#if namingSeq === version.seq}
-                        <span class="row-form">
-                          <Input size="sm" label={t('app.whiteboards.version_name')} bind:value={nameDraft} maxlength={120} />
-                          <Button size="sm" tone="primary" onclick={() => void nameVersion(version.seq)}>{t('app.whiteboards.version_name_save')}</Button>
-                        </span>
-                      {/if}
-                    </li>
-                  {:else}
-                    <li class="quiet none">{t('app.whiteboards.history_empty')}</li>
-                  {/each}
-                </ol>
-              {/if}
-            {:else if store.pane === 'links'}
-              <Stack gap="050">
-                {#if !backlinks}
-                  <Button size="sm" tone="subtle" icon="link" onclick={() => void openBacklinks()}>{t('app.whiteboards.backlinks_show')}</Button>
-                {:else}
-                  <ul class="choices" aria-label={t('app.whiteboards.backlinks')}>
-                    {#each backlinks as link (link.source_kind + link.source_id)}
-                      <li>
-                        <a href={backlinkHref(link)}>{link.title}</a>
-                        <span class="quiet">{t(`app.whiteboards.backlink.${link.source_kind}`)} · {t(`app.whiteboards.strength.${link.strength}`)}</span>
-                      </li>
-                    {:else}
-                      <li class="quiet">{t('app.whiteboards.no_backlinks')}</li>
-                    {/each}
-                  </ul>
-                {/if}
-              </Stack>
-            {:else if store.pane === 'frames'}
-              <!-- The frames in reading order, numbered as the phone pages them; a press fits one. -->
-              <ol class="rows" aria-label={t('app.whiteboards.frames')}>
-                {#each frames as frame, at (frame.id)}
-                  <li>
-                    <button type="button" class="row choice" class:current={store.selected.includes(frame.id)} data-board-frame-row={frame.id} onclick={() => { store.view = fit(store.view, box(frame)); store.choose([frame.id]); }}>
-                      <span class="number">{at + 1}</span>
-                      <span class="row-text">
-                        <span class="row-name">{frame.text || t('app.whiteboards.kind_frame')}</span>
-                        <span class="quiet small">{t('app.whiteboards.objects', { count: String(withinFrame(elements, frame).length - 1) })}</span>
-                      </span>
-                    </button>
-                  </li>
-                {:else}
-                  <li class="quiet none">{t('app.whiteboards.no_frames')}</li>
-                {/each}
-              </ol>
-            {:else if store.pane === 'export'}
-              <Stack gap="050">
-                <Inline gap="050">
-                  <Button size="sm" tone="subtle" onclick={() => void saveSvg(which)}>SVG</Button>
-                  <Button size="sm" tone="subtle" onclick={() => void savePng(which)}>PNG</Button>
-                  <Button size="sm" tone="subtle" onclick={() => void savePdf(which)}>PDF</Button>
-                  <Button size="sm" tone="subtle" onclick={() => void saveNative()}>{t('app.whiteboards.export_native')}</Button>
-                </Inline>
-                <p class="quiet">{t(which === 'frame' ? 'app.whiteboards.export_frame' : which === 'selection' ? 'app.whiteboards.export_selection' : 'app.whiteboards.export_board')}</p>
-              </Stack>
-            {/if}
-          </section>
-        {/if}
-      </aside>
-    {/if}
+    <BoardPane {store} {sessionState} {presence} />
   </div>
 </div>
 
@@ -1744,13 +1316,13 @@
   </Dialog>
 {/if}
 
-{#if restoring && isRestoreAsked}
-  {@const asked = restoring}
-  <Dialog size="s" bind:isOpen={isRestoreAsked} title={t('app.whiteboards.restore_title')} dismissLabel={t('app.links.cancel')} onClose={() => (restoring = undefined)}>
+{#if store.restoring && store.isRestoreAsked}
+  {@const asked = store.restoring}
+  <Dialog size="s" bind:isOpen={store.isRestoreAsked} title={t('app.whiteboards.restore_title')} dismissLabel={t('app.links.cancel')} onClose={() => (store.restoring = undefined)}>
     <p>{t('app.whiteboards.restore_body', { when: formatDateTime(asked.created_at, messages.locale) })}</p>
     {#snippet actions()}
-      <Button tone="secondary" onclick={() => { isRestoreAsked = false; restoring = undefined; }}>{t('app.links.cancel')}</Button>
-      <Button tone="primary" onclick={() => void bringBack(asked.seq)}>{t('app.whiteboards.restore_confirm')}</Button>
+      <Button tone="secondary" onclick={() => { store.isRestoreAsked = false; store.restoring = undefined; }}>{t('app.links.cancel')}</Button>
+      <Button tone="primary" onclick={() => void store.bringBack(asked.seq)}>{t('app.whiteboards.restore_confirm')}</Button>
     {/snippet}
   </Dialog>
 {/if}
@@ -1997,45 +1569,6 @@
   .keys { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: var(--sp-050); }
   .begin { display: grid; gap: var(--sp-200); }
 
-  /* The sheet lies over the canvas below the top-right island, so opening it never moves the board. */
-  .sheet {
-    position: absolute;
-    inset-block-start: calc(var(--sp-200) + var(--density-control-md-min) + var(--sp-200));
-    inset-inline-end: var(--sp-200);
-    max-block-size: calc(100% - 2 * var(--sp-200) - 2 * var(--density-control-md-min) - 3 * var(--sp-200));
-    box-sizing: border-box;
-    inline-size: min(var(--layout-pane-width), calc(100% - 2 * var(--sp-200)));
-    display: grid;
-    align-content: start;
-    gap: var(--sp-200);
-    padding: var(--sp-200);
-    overflow-y: auto;
-    border: var(--bw-hairline) solid var(--border-subtle);
-    border-radius: var(--r-lg);
-    background: var(--bg-raised);
-    box-shadow: var(--shadow-overlay);
-    z-index: 2;
-  }
-  .sheet.at-corner {
-    inset-block: auto calc(var(--sp-200) + var(--density-control-md-min) + var(--sp-200));
-    inline-size: min(calc(var(--layout-pane-width) * 0.8), calc(100% - 2 * var(--sp-200)));
-  }
-  .part { display: grid; gap: var(--sp-150); }
-  .rows { display: grid; gap: var(--sp-025); margin: 0; padding: 0; list-style: none; }
-  .row { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: var(--sp-100); padding: var(--sp-100); border-radius: var(--r-md); color: var(--text-secondary); }
-  .row.choice { inline-size: 100%; border: 0; background: none; font: inherit; text-align: start; cursor: pointer; }
-  .row.choice:hover { background: var(--bg-surface-hover); }
-  .row.choice.current { background: var(--accent-primary-subtle); }
-  .row-text { display: grid; min-inline-size: 0; }
-  .row-name { overflow: hidden; color: var(--text-primary); font-weight: var(--fw-semibold); text-overflow: ellipsis; white-space: nowrap; }
-  .row-form { display: flex; grid-column: 1 / -1; align-items: end; gap: var(--sp-050); }
-  .number { display: inline-grid; place-items: center; inline-size: var(--sp-300); block-size: var(--sp-300); border-radius: var(--r-md); background: var(--bg-surface-sunken); color: var(--text-primary); font-size: var(--fs-075); font-weight: var(--fw-semibold); font-variant-numeric: tabular-nums; }
-  .small { font-size: var(--fs-075); }
-  .none { padding: var(--sp-200) 0; text-align: center; }
-  .part-head { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-100); }
-  .part-title { margin: 0; font-size: var(--fs-200); font-weight: var(--fw-semibold); }
-  .part-title:focus { outline: none; }
-
   /* design-system-lint-ignore: `primitive.breakpoint.medium` (600px); a media query cannot read a custom property. */
   @media (width < 600px) {
     .board :global(.top-left) { inset-block-start: var(--sp-100); inset-inline-start: var(--sp-100); max-inline-size: calc(100% - 2 * var(--sp-100) - var(--sp-1600)); }
@@ -2044,13 +1577,6 @@
     .dock { inset-block-end: var(--sp-100); }
     .board :global(.bottom-left) { display: none; }
     .corner { inset-block-end: calc(var(--sp-100) + var(--density-control-md-min) + var(--sp-300)); inset-inline-end: var(--sp-100); }
-    .sheet {
-      inset-block: auto 0;
-      inset-inline: 0;
-      inline-size: auto;
-      max-block-size: 60%;
-      border-radius: var(--r-xl) var(--r-xl) 0 0;
-    }
   }
   .canvas { display: block; inline-size: 100%; block-size: 100%; touch-action: none; cursor: grab; }
   .canvas.drawing { cursor: crosshair; }
@@ -2069,12 +1595,8 @@
     font: inherit;
     resize: none;
   }
-  .heading { margin: 0; font-size: var(--fs-100); font-weight: var(--fw-semibold); }
   .quiet { margin: 0; color: var(--text-secondary); }
   .swatches { display: flex; gap: var(--sp-050); padding-inline: var(--sp-050); }
   .swatch { inline-size: var(--sp-200); block-size: var(--sp-200); padding: 0; border: var(--bw-hairline) solid var(--border-default); border-radius: var(--r-full); cursor: pointer; }
   .swatch[aria-checked='true'] { outline: var(--bw-ring) solid var(--accent-primary); outline-offset: var(--bw-hairline); }
-  .choices { margin: 0; padding: 0; list-style: none; display: grid; gap: var(--sp-025); }
-  .choice:not(.row) { all: unset; cursor: pointer; padding: var(--sp-050); border-radius: var(--r-sm); color: var(--text-primary); }
-  .choice:hover, .choice:focus-visible { background: var(--bg-surface-hover); }
 </style>
