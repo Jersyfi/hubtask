@@ -603,3 +603,23 @@ func TestTheShowcaseKeepsTheAbsencesAndRatesAnEarlierRunWrote(t *testing.T) {
 		t.Errorf("a refused absence was taken as kept")
 	}
 }
+
+// The showcase makes dashboards, which are Insight's, not Goals': it switches Insight on with the
+// other products, or a fresh workspace refuses every dashboard with module.off.
+func TestTheShowcaseSwitchesOnInsightForItsDashboards(t *testing.T) {
+	s := serveShowcase(t)
+	if code, out, errOut := invoke(t, s.env(), "", "workspace", "demo", "--workspace", "nordlicht"); code != exitOK {
+		t.Fatalf("exit %d: %s %s", code, out, errOut)
+	}
+	switched := map[string]bool{}
+	for _, c := range s.changes {
+		if strings.HasPrefix(c.path, "PUT /tenant/modules/") && c.body["switch"] == "ON" {
+			switched[strings.TrimPrefix(c.path, "PUT /tenant/modules/")] = true
+		}
+	}
+	for _, product := range []string{"GOALS", "INSIGHT"} {
+		if !switched[product] {
+			t.Errorf("the showcase did not switch %s on: %v", product, switched)
+		}
+	}
+}
