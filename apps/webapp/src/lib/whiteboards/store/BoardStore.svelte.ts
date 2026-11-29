@@ -90,6 +90,8 @@ export class BoardStore {
   unsent = $state(0);
   /** The last save failed and none has succeeded since: the title island says so, with *Try again* (§3.5). */
   saveFailed = $state(false);
+  /** Why the server refused the last save, where it said; empty where it failed for no reason given. */
+  saveFailedReason = $state('');
   isLive = $state(false);
   canUndo = $state(false);
   canRedo = $state(false);
@@ -198,7 +200,6 @@ export class BoardStore {
   /** Saves that failed in a row; at `FAILURES_BEFORE_SILENCE` this writer stops announcing that it writes. */
   #failures = 0;
   /** The reasons of failed saves already said in a toast, until a save succeeds: each is said once (§3.5). */
-  readonly #told = new Set<string>();
   readonly #size: SceneSize;
   /** When the first change the server has not had was taken in: no change waits more than the longest wait. */
   #firstUnsaved: number | undefined;
@@ -348,15 +349,17 @@ export class BoardStore {
     return isSaver(live.awareness.getStates(), this.doc.clientID, this.#failures >= FAILURES_BEFORE_SILENCE);
   }
 
-  /** Saves the scene beside the live document where it differs from what the server holds; a failure is said. */
+  /**
+   * Saves the scene beside the live document where it differs from what the server holds; a
+   * failure is said once, in the note below the title island, with the server's reason where it
+   * refused (scene states).
+   */
   async save(): Promise<void> {
     try {
       await this.keep();
     } catch (error) {
-      const reason = renderProblem(error as never, messages).message;
-      if (this.#told.has(reason)) return;
-      this.#told.add(reason);
-      toast.show({ text: t('app.whiteboards.save_failed', { reason }), tone: 'danger' });
+      const rendered = renderProblem(error as never, messages);
+      this.saveFailedReason = rendered.isServerFault ? '' : rendered.sentence ?? rendered.message;
     }
   }
 
@@ -379,7 +382,7 @@ export class BoardStore {
     if (this.#failures >= FAILURES_BEFORE_SILENCE) this.connection?.awareness.setLocalStateField(WRITES_FIELD, WRITES);
     this.#failures = 0;
     this.saveFailed = false;
-    this.#told.clear();
+    this.saveFailedReason = '';
     this.#held = key;
     // The server's measure, until the next change re-measures what it touched.
     if (typeof stored.scene_bytes === 'number' && this.version === asked) {

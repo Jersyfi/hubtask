@@ -339,3 +339,11 @@ test('a write refused for want of a connection is told apart from a refusal', ()
   assert.equal(needsConnection(new TransportError('timeout', {})), false);
   assert.equal(needsConnection(new TransportError('problem', { status: 409, code: 'conflict', detailCode: 'pages.parent_other_space' })), false);
 });
+
+test('a board refused as too large names both sizes as a person reads them, not in bytes', () => {
+  const rendered = renderProblem(
+    new TransportError('problem', { status: 422, code: 'validation_failed', detailCode: 'whiteboards.scene_too_large', params: { maximum: '4194304', size: '4200311' } }),
+    messages,
+  );
+  assert.equal(rendered.message, 'A whiteboard\'s objects may take at most 4.2 MB; these take 4.2 MB.');
+});

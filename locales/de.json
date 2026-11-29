@@ -12255,7 +12255,7 @@
   "app.whiteboards.ungroup": "Gruppe auflösen",
   "app.whiteboards.ungrouped": "Die Gruppe ist aufgelöst.",
   "app.whiteboards.results": "Ergebnisse, die meisten Stimmen zuerst",
-  "app.whiteboards.save_failed": "Das Whiteboard konnte nicht gespeichert werden: {reason}",
+  "app.whiteboards.scene_too_large": "Die Objekte eines Whiteboards dürfen höchstens {maximum} belegen; diese belegen {size}.",
   "app.whiteboards.save_failed_title": "Speichern ist fehlgeschlagen.",
   "app.whiteboards.save_failed_detail": "Deine Änderungen bleiben auf diesem Gerät, und die nächste Änderung versucht es erneut.",
   "app.whiteboards.save_retry": "Erneut versuchen",

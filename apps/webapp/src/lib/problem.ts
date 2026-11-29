@@ -25,6 +25,7 @@
 
 import type { TransportError } from '@hubtask/sync-engine';
 
+import { formatFileSize } from './i18n/bytes.ts';
 import { formatDateTime, formatRelative } from './i18n/datetime.ts';
 import type { MessageParams } from './i18n/format.ts';
 import type { Messages } from './i18n/messages.ts';
@@ -69,9 +70,19 @@ const KIND_CODES = {
   malformed: 'app.answer_unreadable',
 } as const;
 
+/**
+ * Refusals whose parameters are sizes in bytes: the server's sentence names the unit, so the web
+ * app says them in its own words, the sizes written as a file's size is.
+ */
+const IN_BYTES: Readonly<Record<string, { code: string; params: readonly string[] }>> = {
+  'whiteboards.scene_too_large': { code: 'app.whiteboards.scene_too_large', params: ['maximum', 'size'] },
+};
+
 /** The codes to try, most specific first. */
 function candidates(error: TransportError): string[] {
   const out: string[] = [];
+  const own = error.detailCode ? IN_BYTES[error.detailCode] : undefined;
+  if (own) out.push(own.code);
   if (error.detailCode) out.push(error.detailCode);
   if (error.code) {
     // The contract's codes are bare - `validation_failed` - and the catalogue keys them under
@@ -94,10 +105,11 @@ function candidates(error: TransportError): string[] {
  * names it, a rate limit's `level` by what it guards (user-experience.md §5.8); a key this build has
  * no name for stays as it arrived, which is still truer than nothing.
  */
-function readable(params: Readonly<Record<string, string>> | undefined, messages: Messages): MessageParams {
+function readable(params: Readonly<Record<string, string>> | undefined, messages: Messages, bytes: readonly string[] = []): MessageParams {
   const out: Record<string, string> = {};
   for (const [name, value] of Object.entries(params ?? {})) {
-    out[name] = name.endsWith('_at') ? formatDateTime(value, messages.locale)
+    out[name] = bytes.includes(name) && Number.isFinite(Number(value)) ? formatFileSize(Number(value), messages.locale, (code, p) => messages.t(code, p))
+      : name.endsWith('_at') ? formatDateTime(value, messages.locale)
       : name === 'permission' ? named(messages, `app.permissions.name.${value.toLowerCase()}`, value)
       : name === 'level' ? named(messages, `app.limit_level.${value}`, value)
       : value;
@@ -134,7 +146,7 @@ export function renderProblem(error: TransportError, messages: Messages, now: nu
   // inside its own sentence. Where it does, showing it again beneath would say it twice.
   const params: MessageParams = {
     retry_at: retryAt(error, messages, now),
-    ...readable(error.params, messages),
+    ...readable(error.params, messages, (error.detailCode ? IN_BYTES[error.detailCode]?.params : undefined) ?? []),
     ...(error.requestId ? { request_id: error.requestId } : {}),
   };
 

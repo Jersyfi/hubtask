@@ -658,8 +658,8 @@ member ship in stage F2 (`build-plan.md` §4), before any stage writes a version
   error) stops announcing `writes: 2` after its second failure in a row, so the next lowest writer
   saves; it announces it again after its next successful save. While no other writer announces, it
   still saves, or nobody would. This keeps the work of everyone present from waiting on one
-  failing client. A refused save shows its toast once per board and
-  reason until a save succeeds.
+  failing client. A failed save is said once, in the note below the title island with the
+  server's reason where it refused (scene `states`), until a save succeeds; no toast repeats it.
 
 ### 3.6 Undo of commands with several objects
 

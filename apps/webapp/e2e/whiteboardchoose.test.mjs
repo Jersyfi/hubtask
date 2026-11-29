@@ -445,23 +445,21 @@ test('chromium: a save the server refuses as too large is said on the screen, an
   const refused = await page.waitForResponse((response) => response.request().method() === 'PATCH' && response.url().endsWith(BOARD_ID), { timeout: 10_000 });
   assert.equal(refused.status(), 422);
   assert.equal(saved.at(-1).elements.length, ELEMENTS.length - 1, 'the save did not carry the change');
-  const said = page.locator('.toast[data-tone=danger]', { hasText: 'could not be saved' });
-  await said.waitFor({ timeout: 5_000 });
-  assert.match(await said.textContent(), /The whiteboard could not be saved: A whiteboard's objects may take at most .+; these take .+\./u);
   assert.equal(await canvas.locator('g.object').count(), ELEMENTS.length - 1, 'the board lost the change the server refused');
   // The title island says the save failed, on its surface; the note below names the consequence and offers Try again (scene states).
   const status = page.locator('[data-board-status]');
   await page.waitForFunction(() => document.querySelector('[data-board-status]')?.textContent.trim() === 'Not saved', null, { timeout: 5_000 });
   assert.equal(await status.getAttribute('data-tone'), 'danger');
   const note = page.locator('[data-board-save-failed]');
-  assert.match(await note.textContent(), /Saving failed\.\s*Your changes stay on this device/u);
+  // Said once, in the note, the sizes as a person reads them; no toast says it again (scene states).
+  assert.match(await note.textContent(), /Saving failed\.\s*A whiteboard's objects may take at most 4\.2 MB; these take 4\.2 MB\.\s*Your changes stay on this device/u);
+  assert.equal(await page.locator('.toast[data-tone=danger]').count(), 0, 'a toast says the failed save a second time');
   const asked = saved.length;
   await note.getByRole('button', { name: 'Try again' }).click();
   await page.waitForResponse((response) => response.request().method() === 'PATCH' && response.url().endsWith(BOARD_ID), { timeout: 10_000 });
   assert.equal(saved.length, asked + 1, 'Try again sent no save');
-  // Refused again for the same reason: the toast is not said twice (§3.5).
   await status.waitFor();
-  assert.ok(await page.locator('.toast[data-tone=danger]', { hasText: 'could not be saved' }).count() <= 1, 'the same refusal was said twice');
+  assert.equal(await page.locator('.toast[data-tone=danger]').count(), 0, 'Try again\'s refusal was said as a toast');
   assert.deepEqual(failures, []);
 });
 
