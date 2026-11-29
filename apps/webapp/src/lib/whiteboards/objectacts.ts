@@ -51,11 +51,11 @@ export function actsOf(store: BoardStore): MenuItem[] {
     return [
       { id: 'lock', label: t('app.whiteboards.unlock'), icon: 'lock-open' as const, shortcut: keys('lock') },
       { id: 'copy', label: t('app.whiteboards.copy'), icon: 'copy', shortcut: keys('clipboard.copy') },
-      ...(chosen && isKnown(chosen) && chosen.kind !== 'CONNECTOR' ? [{ id: 'connect', label: t('app.whiteboards.connect_to'), icon: 'move-up-right' as const }] : []),
+      ...(chosen && isKnown(chosen) && chosen.kind !== 'CONNECTOR' ? [{ id: 'connect', label: t('app.whiteboards.connect_to_act'), icon: 'move-up-right' as const }] : []),
       { id: 'comment', label: t('app.whiteboards.comment_here'), icon: 'message-circle' },
     ];
   }
-  if (all.length === 1 && chosen && !isKnown(chosen)) return [{ id: 'remove', label: t('app.whiteboards.remove'), icon: 'trash', isDestructive: true }];
+  if (all.length === 1 && chosen && !isKnown(chosen)) return [{ id: 'remove', label: t('app.whiteboards.remove_unknown'), icon: 'trash', isDestructive: true }];
   return [
     { id: 'copy', label: t('app.whiteboards.copy'), icon: 'copy' as const, shortcut: keys('clipboard.copy') },
     { id: 'duplicate', label: t('app.whiteboards.duplicate'), icon: 'copy' as const, shortcut: keys('duplicate') },
@@ -67,7 +67,7 @@ export function actsOf(store: BoardStore): MenuItem[] {
     ...(chosen?.kind === 'SHAPE' ? SHAPES.map((each) => ({ id: `shape:${each}`, label: t(`app.whiteboards.shape_${each.toLowerCase()}`), icon: 'shapes' as const })) : []),
     ...(chosen?.kind === 'CONNECTOR' ? ROUTES.map((each) => ({ id: `route:${each}`, label: t(`app.whiteboards.route_${each.toLowerCase()}`), icon: 'move-up-right' as const })) : []),
     ...(chosen?.kind === 'LINK' ? [{ id: 'address', label: t('app.whiteboards.link_address'), icon: 'link' as const }] : []),
-    ...(chosen?.kind === 'CONNECTOR' || (chosen && !isKnown(chosen)) ? [] : [{ id: 'connect', label: t('app.whiteboards.connect_to'), icon: 'move-up-right' as const, hasSeparatorBefore: true }]),
+    ...(chosen?.kind === 'CONNECTOR' || (chosen && !isKnown(chosen)) ? [] : [{ id: 'connect', label: t('app.whiteboards.connect_to_act'), icon: 'move-up-right' as const, hasSeparatorBefore: true }]),
     { id: 'add', label: t('app.whiteboards.add_to_selection'), icon: 'plus' },
     ...(all.length > 1 ? [{ id: 'grid', label: t('app.whiteboards.arrange'), icon: 'layout-grid' as const }] : []),
     ...(isGrouped ? [{ id: 'ungroup', label: t('app.whiteboards.ungroup'), icon: 'group' as const }] : all.length > 1 ? [{ id: 'group', label: t('app.whiteboards.group'), icon: 'group' as const }] : []),

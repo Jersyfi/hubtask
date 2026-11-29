@@ -232,12 +232,12 @@ test('chromium: a right click and Shift+F10 open the object\'s menu, each act wi
   assert.equal(named.Copy, 'Meta+C Control+C', 'Copy does not carry its keys');
   // The keys drawn once, key by key, as the palette draws a row's: the list's first way (scene arrange).
   assert.deepEqual(await menu.getByRole('menuitem', { name: /^Copy/u }).locator('kbd').allTextContents(), ['⌘', 'C']);
-  assert.deepEqual(await menu.getByRole('menuitem', { name: /^Take off/u }).locator('kbd').allTextContents(), ['Delete']);
+  assert.deepEqual(await menu.getByRole('menuitem', { name: /^Delete/u }).locator('kbd').allTextContents(), ['Delete']);
   assert.equal(named['Lock in place'], 'Meta+Shift+L Control+Shift+L', 'Lock does not carry its keys');
   assert.ok('Task from it' in named, `the menu lacks Task from it: ${Object.keys(named).join(', ')}`);
   assert.equal(named.Duplicate, 'Meta+D Control+D');
-  assert.equal(named['Take off'], 'Delete Backspace');
-  for (const act of ['Comment', 'Connect to', 'Lock in place']) assert.ok(act in named, `the menu lacks ${act}: ${Object.keys(named).join(', ')}`);
+  assert.equal(named.Delete, 'Delete Backspace');
+  for (const act of ['Comment', 'Connect to…', 'Lock in place']) assert.ok(act in named, `the menu lacks ${act}: ${Object.keys(named).join(', ')}`);
   assert.ok(await menu.getByRole('menuitem').first().evaluate((item) => item === document.activeElement), 'the first item is not focused');
   await menu.getByRole('menuitem', { name: 'Duplicate' }).click();
   await menu.waitFor({ state: 'detached', timeout: 5_000 });
@@ -613,7 +613,7 @@ test('chromium: the bar holds each kind\'s row in the concept\'s order, the lock
   await page.locator('[data-board-bar]').getByRole('button', { name: 'More' }).click();
   const more = page.getByRole('menu', { name: 'More' });
   await more.waitFor({ timeout: 5_000 });
-  assert.deepEqual((await more.getByRole('menuitem').allTextContents()).map((each) => each.trim()), ['Take off']);
+  assert.deepEqual((await more.getByRole('menuitem').allTextContents()).map((each) => each.trim()), ['Remove']);
   await page.keyboard.press('Escape');
   // ⋯ opens the object's menu whole, the same list a right click opens (§11.3); a locked object
   // from a newer Hubtask has the locked bar's acts in both, as LOCKED replaces a kind's bar.
