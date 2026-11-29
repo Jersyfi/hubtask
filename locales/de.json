@@ -11655,6 +11655,7 @@
   "pages.move_same_hub": "Die Notiz ist schon in diesem Hub.",
   "pages.move_is_post": "Ein Beitrag bleibt bei den Beiträgen seines Hubs.",
   "pages.move_is_article": "Eine als Artikel veröffentlichte Seite bleibt in ihrem Hub. Nimm sie zuerst aus der Wissensdatenbank.",
+  "pages.move_has_variants": "{count, plural, one {# Sprachverknüpfung würde} other {# Sprachverknüpfungen würden}} getrennt: Eine Seite und ihre Sprachfassungen bleiben in einem Hub. Verschiebe sie zusammen oder löse die Verknüpfung zuerst.",
   "pages.move_loses_access": "{count, plural, one {# Person kann} other {# Personen können}} sie dann nicht mehr lesen.",
   "pages.move_takes_subpages": "{count, plural, one {# Seite darunter wandert} other {# Seiten darunter wandern}} mit.",
   "pages.move_drops_restriction": "Ihre Einschränkung nennt Personen außerhalb dieses Hubs; diese verlieren sie.",

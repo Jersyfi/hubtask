@@ -534,6 +534,13 @@ WHERE tenant_id = current_tenant_id() AND language_source_id = sqlc.arg('source_
   AND deleted_at IS NULL AND language_variant IS NOT NULL
 ORDER BY lower(language_variant), id;
 
+-- name: CountPageLanguageLinksAcross :one
+-- The language links, trashed pages included, between a page among the ids and one outside them:
+-- a variant outside them of a page among them, or a page among them whose source is outside.
+SELECT count(*)::int FROM page p
+WHERE p.tenant_id = current_tenant_id() AND p.language_source_id IS NOT NULL
+  AND (p.id = ANY(sqlc.arg('ids')::uuid[])) <> (p.language_source_id = ANY(sqlc.arg('ids')::uuid[]));
+
 -- name: SetPageLanguageLink :execrows
 -- Links a page to its source under a tag, or unlinks it with both null.
 UPDATE page SET language_source_id = sqlc.narg('source_id'), language_variant = sqlc.narg('language')

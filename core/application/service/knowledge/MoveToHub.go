@@ -125,6 +125,18 @@ func (s Space) planHubMove(ctx context.Context, actor appshared.ActorContext, cm
 			}
 		}
 	}
+	if s.Variants != nil {
+		// A variant and its source stand in one hub (pages.variant_other_space); a portal of the
+		// source's hub would otherwise answer a page of another hub in its place.
+		across, err := s.Variants.LinksAcross(ctx, ids)
+		if err != nil {
+			return hubMove{}, err
+		}
+		if across > 0 {
+			count := map[string]string{"count": strconv.Itoa(across)}
+			move.obstacle(shared.ErrConflict.WithDetail("pages.move_has_variants").WithParams(count), count)
+		}
+	}
 	held, err := s.Pages.Count(ctx, target.ID)
 	if err != nil {
 		return hubMove{}, err

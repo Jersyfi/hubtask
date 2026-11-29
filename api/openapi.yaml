@@ -25285,8 +25285,9 @@ paths:
         pages above it as its own; a daily note becomes an ordinary note there. Refused with the
         obstacles `:move-to-hub-preview` names: `access.not_permitted` (403),
         `pages.move_same_hub` and `pages.move_is_post` (422), `pages.move_is_article` (409, a page
-        published as an article stays with its hub) and `pages.space_full` (409). Needs WRITE_ITEMS
-        on the page's hub and on the target hub.
+        published as an article stays with its hub), `pages.move_has_variants` (409, `count`: a
+        language variant and its source stand in one hub, and one of them would stay) and
+        `pages.space_full` (409). Needs WRITE_ITEMS on the page's hub and on the target hub.
       parameters:
         - $ref: "#/components/parameters/IdempotencyKey"
         - $ref: "#/components/parameters/IfMatch"
@@ -25319,7 +25320,7 @@ paths:
         Takes the body `:move-to-hub` takes and writes nothing. Answers whether the move can be
         made, its obstacles - the codes `:move-to-hub` refuses with (`access.not_permitted` for a
         target hub where the caller lacks WRITE_ITEMS, `pages.move_same_hub`, `pages.move_is_post`,
-        `pages.move_is_article`, `pages.space_full`) - and its consequences:
+        `pages.move_is_article`, `pages.move_has_variants`, `pages.space_full`) - and its consequences:
         `pages.move_takes_subpages` (`count`, the pages under it that go with it),
         `pages.move_loses_access` (`count` and `account_ids`, the people who would no longer read
         it), `pages.move_drops_restriction` (`count` and `account_ids`, the people a restriction

@@ -282,6 +282,9 @@ type LanguageVariants interface {
 	SourceOf(ctx context.Context, pageID shared.ID) (shared.ID, string, error)
 	// VariantsOf answers a page's variants that are not trashed, by tag.
 	VariantsOf(ctx context.Context, sourceID shared.ID) ([]knowledge.LanguageVariant, error)
+	// LinksAcross counts the language links, trashed pages included, between a page among the
+	// identifiers and one outside them: what a move of those pages alone would split.
+	LinksAcross(ctx context.Context, ids []shared.ID) (int, error)
 	// Link links the page to its source under the tag, replacing a link it had; a tag another
 	// variant took meanwhile is refused as pages.variant_language_taken.
 	Link(ctx context.Context, link knowledge.LanguageLink) error

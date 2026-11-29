@@ -189,6 +189,21 @@ func (q *Queries) CountPageCommentsReach(ctx context.Context, hubID pgtype.UUID)
 	return i, err
 }
 
+const countPageLanguageLinksAcross = `-- name: CountPageLanguageLinksAcross :one
+SELECT count(*)::int FROM page p
+WHERE p.tenant_id = current_tenant_id() AND p.language_source_id IS NOT NULL
+  AND (p.id = ANY($1::uuid[])) <> (p.language_source_id = ANY($1::uuid[]))
+`
+
+// The language links, trashed pages included, between a page among the ids and one outside them:
+// a variant outside them of a page among them, or a page among them whose source is outside.
+func (q *Queries) CountPageLanguageLinksAcross(ctx context.Context, ids []pgtype.UUID) (int32, error) {
+	row := q.db.QueryRow(ctx, countPageLanguageLinksAcross, ids)
+	var column_1 int32
+	err := row.Scan(&column_1)
+	return column_1, err
+}
+
 const countPageMedia = `-- name: CountPageMedia :one
 SELECT count(*)::int FROM page_media
 WHERE tenant_id = current_tenant_id() AND page_id = $1

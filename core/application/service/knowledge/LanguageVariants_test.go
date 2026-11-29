@@ -46,6 +46,15 @@ func (t *tongues) VariantsOf(_ context.Context, source shared.ID) ([]domain.Lang
 	slices.SortFunc(out, func(a, b domain.LanguageVariant) int { return strings.Compare(a.Language, b.Language) })
 	return out, nil
 }
+func (t *tongues) LinksAcross(_ context.Context, ids []shared.ID) (int, error) {
+	count := 0
+	for _, link := range t.links {
+		if slices.Contains(ids, link.PageID) != slices.Contains(ids, link.SourceID) {
+			count++
+		}
+	}
+	return count, nil
+}
 func (t *tongues) Link(_ context.Context, link domain.LanguageLink) error {
 	t.links[link.PageID] = link
 	return nil

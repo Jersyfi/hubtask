@@ -204,6 +204,54 @@ func TestThePagesUnderAMovedPageGoWithIt(t *testing.T) {
 	}
 }
 
+// A page and its language variants stand in one hub (pages.variant_other_space): a move that would
+// part a variant from its source is refused, either way round and a trashed variant included,
+// while a source moving with its variant under it moves.
+func TestAMoveThatWouldPartALanguageVariantFromItsSourceIsRefused(t *testing.T) {
+	ctx := context.Background()
+	f := newFixture()
+	links := &tongues{links: map[shared.ID]domain.LanguageLink{}, pages: f.store}
+	f.space.Variants, f.space.Text = links, plain{}
+	source := f.create(t, anna, hub, "", "Reset your password", "")
+	german := f.create(t, anna, hub, "", "Passwort zurücksetzen", "")
+	french := f.create(t, anna, hub, "", "Mot de passe", "")
+	guide := f.create(t, anna, hub, "", "Guide", "")
+	underIt := f.create(t, anna, hub, guide.ID, "Guide (de)", "")
+	links.links[german.ID] = domain.LanguageLink{PageID: german.ID, SourceID: source.ID, Language: "de"}
+	links.links[french.ID] = domain.LanguageLink{PageID: french.ID, SourceID: source.ID, Language: "fr"}
+	links.links[underIt.ID] = domain.LanguageLink{PageID: underIt.ID, SourceID: guide.ID, Language: "de"}
+	if _, err := (TrashPage{Space: f.space}).Execute(ctx, as(anna), french.ID); err != nil {
+		t.Fatal(err)
+	}
+
+	for _, tc := range []struct {
+		name  string
+		page  shared.ID
+		count string
+	}{{"the source", source.ID, "2"}, {"a variant", german.ID, "1"}} {
+		preview, err := (PreviewPageMoveToHub{Space: f.space}).Execute(ctx, as(anna), MovePageToHubCommand{PageID: tc.page, TargetHubID: private})
+		if err != nil {
+			t.Fatal(err)
+		}
+		got, found := findingOf(preview.Obstacles, "pages.move_has_variants")
+		if !found || got.Params["count"] != tc.count {
+			t.Errorf("moving %s: the obstacles %v, want pages.move_has_variants with count %s", tc.name, preview.Obstacles, tc.count)
+		}
+		if _, err := (MovePageToHub{Space: f.space}).Execute(ctx, as(anna), MovePageToHubCommand{PageID: tc.page, TargetHubID: private}); code(err) != "pages.move_has_variants" {
+			t.Errorf("moving %s answered %v", tc.name, err)
+		}
+		if f.store.pages[tc.page].HubID != hub {
+			t.Errorf("%s moved", tc.name)
+		}
+	}
+	if _, err := (MovePageToHub{Space: f.space}).Execute(ctx, as(anna), MovePageToHubCommand{PageID: guide.ID, TargetHubID: private}); err != nil {
+		t.Fatalf("a source with its variant under it: %v", err)
+	}
+	if f.store.pages[underIt.ID].HubID != private {
+		t.Error("the variant under the moved source stayed")
+	}
+}
+
 func (s *store) MoveToHub(ctx context.Context, id, hubID, by shared.ID, at time.Time) (int, error) {
 	pages, _ := s.Subtree(ctx, id, true, domain.MaxPagesPerHub)
 	for _, page := range pages {
