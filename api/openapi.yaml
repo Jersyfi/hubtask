@@ -44595,9 +44595,12 @@ components:
           type: array
           description: >
             The rows that did not land, by their number in the source and the code that says why:
-            one the converter could not read, or - for an import into a collection - an entry its
-            type's form refuses, with the entries under it. The rest of the file lands; a file
-            that is not the kind it claims to be fails the import instead.
+            one the converter could not read, an entry no level of its place takes
+            (`imports.row_level_refused`), or - for an import into a collection - an entry its
+            type's form refuses, with the entries under it. A row that landed on another level or
+            under another parent than the file gave it, because its place does not take it there,
+            is named too, as `imports.row_relevelled` with the level in `fields`. The rest of the
+            file lands; a file that is not the kind it claims to be fails the import instead.
           items:
             type: object
             required: [row, code]

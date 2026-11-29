@@ -5,3 +5,6 @@ package importer
 
 // WithoutDropped is withoutDropped, for the external tests.
 var WithoutDropped = withoutDropped
+
+// Relevel is relevel, for the external tests.
+var Relevel = relevel

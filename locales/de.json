@@ -1413,6 +1413,8 @@
   "imports.row_form_refused": "Dieser Eintrag erfüllt das Formular seines Typs nicht: Ein Pflichtfeld ist leer oder eine Prüfung trifft nicht zu.",
   "imports.row_channel_closed": "Der Typ dieses Eintrags nimmt keine Einträge aus einem Import an.",
   "imports.row_parent_refused": "Dieser Eintrag liegt unter einem abgelehnten und hat darum keinen Platz.",
+  "imports.row_relevelled": "Dieser Eintrag ist auf einer anderen Ebene gelandet, als die Datei ihm gab, oder neben seinem Übergeordneten, weil sein Ort ihn dort nicht aufnimmt.",
+  "imports.row_level_refused": "Keine Ebene seines Orts nimmt diesen Eintrag dort auf, wo die Datei ihn hinstellt, oder sein Übergeordneter an einem anderen Ort stünde nicht mehr über ihm; er ist nicht gelandet.",
   "imports.collection_exists": "Eine Sammlung, die diese Datei anlegen würde, gibt es in diesem Hub schon unter demselben Namen. Nichts wurde importiert: Benenne die bestehende Sammlung um, benenne die Sammlungen in der Datei anders oder importiere in einen anderen Hub.",
   "imports.run_abandoned": "Der Import ließ sich nicht ausführen: Jeder Versuch schlug fehl, und es wird nichts mehr versucht. Lade die Datei erneut hoch und importiere sie, sobald der Dienst wieder da ist.",
   "imports.mapping_unknown": "Die Zuordnung nennt ein Feld oder eine Spalte, die die Datei nicht hat.",

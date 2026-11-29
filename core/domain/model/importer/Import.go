@@ -186,6 +186,13 @@ const (
 	CodeRowChannelClosed = "imports.row_channel_closed"
 	// CodeRowParentRefused is an entry under one that was refused: it has nowhere to land.
 	CodeRowParentRefused = "imports.row_parent_refused"
+	// CodeRowRelevelled is an entry that landed on another level than the file gave it, or under
+	// another parent: deeper than the depth allows, or on a level its place leaves out. It lands;
+	// the report names the level in its fields.
+	CodeRowRelevelled = "imports.row_relevelled"
+	// CodeRowLevelRefused is an entry no level of its place can take, or whose parent in another
+	// place would no longer rank above it, or it above its parts.
+	CodeRowLevelRefused = "imports.row_level_refused"
 	// CodeArchiveUnreadable is a ZIP the converter cannot open, or one holding no document it reads.
 	CodeArchiveUnreadable = "imports.archive_unreadable"
 )

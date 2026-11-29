@@ -48,6 +48,9 @@ type Runner struct {
 	// Forms holds what an import into an existing collection would create to its types' forms;
 	// nil holds nothing, as a build without forms does.
 	Forms FormHolder
+	// Ladders holds every entry the file brings to the ladder of the collection it lands in; nil
+	// holds nothing, as a build without the hierarchy factory does.
+	Ladders Hierarchies
 	// Statuses settles each collection a landed import wrote entries into where its workflows
 	// stand: the rows carry no status of their own. Nil settles nothing.
 	Statuses   StatusSettler
@@ -239,6 +242,9 @@ func (r Runner) perform(
 	})
 	if err != nil {
 		return backupdomain.Report{}, nil, nil, err
+	}
+	if err := r.relevelAll(ctx, persistence.Scope{TenantID: in.TenantID}, run, collection, &result); err != nil {
+		return backupdomain.Report{}, result.Refused, nil, err
 	}
 	if target != nil {
 		if err := r.hold(ctx, persistence.Scope{TenantID: in.TenantID}, run, collection, &result); err != nil {

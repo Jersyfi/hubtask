@@ -2476,6 +2476,8 @@
   "imports.row_form_refused": "This entry does not meet its type's form: a required field is empty or a check does not hold.",
   "imports.row_channel_closed": "This entry's type takes no entries from an import.",
   "imports.row_parent_refused": "This entry sits under one that was refused, so it has nowhere to land.",
+  "imports.row_relevelled": "This entry landed on another level than the file gave it, or beside its parent, since its place does not take it there.",
+  "imports.row_level_refused": "No level of its place takes this entry where the file puts it, or its parent in another place would no longer rank above it, so it did not land.",
   "imports.collection_exists": "A collection this file would create already exists in that hub under the same name. Nothing was imported: rename the existing collection, name the collections in the file differently, or import into another hub.",
   "imports.run_abandoned": "The import could not be run: every attempt failed, and nothing more will be tried. Upload the file again and import it once the service is back.",
   "imports.mapping_unknown": "The mapping names a field or a column the file does not have.",
