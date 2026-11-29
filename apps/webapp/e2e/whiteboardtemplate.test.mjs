@@ -48,10 +48,12 @@ test('chromium: choosing templates in the gallery puts nothing; the button puts 
   await page.getByRole('menuitem', { name: 'Put a template on the board…' }).click();
   const dialog = page.getByRole('dialog', { name: 'Put a template on the board…' });
   await dialog.waitFor({ timeout: 5_000 });
-  assert.equal(await dialog.locator('[data-board-start=BLANK]').count(), 0, 'a board already open offers no blank start');
-  for (const each of ['BRAINSTORM', 'FLOWCHART', 'USER_STORY_MAP']) {
-    await dialog.locator(`[data-board-start=${each}] button`).click();
-    assert.equal(await dialog.locator(`[data-board-start=${each}] button`).getAttribute('aria-pressed'), 'true');
+  // The gallery is a choice: radios, one checked at a time (#1910).
+  assert.equal(await dialog.getByRole('radio', { name: 'Blank' }).count(), 0, 'a board already open offers no blank start');
+  for (const each of ['Brainstorm', 'Flowchart', 'User story map']) {
+    await dialog.getByRole('radio', { name: each }).check();
+    assert.equal(await dialog.getByRole('radio', { name: each }).isChecked(), true);
+    assert.equal(await dialog.getByRole('radio', { checked: true }).count(), 1, 'more than one template is chosen');
   }
   await page.waitForTimeout(300);
   assert.equal(await objects(), 0, 'choosing in the gallery put a template on the board');

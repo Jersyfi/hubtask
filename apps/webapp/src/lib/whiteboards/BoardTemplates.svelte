@@ -19,14 +19,13 @@
 </script>
 
 <script lang="ts">
-  // The board templates (user-experience.md §5.2, §7.2) in two looks. As a gallery that is a choice
-  // (`gallery`): pressing a card only chooses it, nothing lands until the dialog's own act (SC 3.2.2).
-  // `TemplateCard` rather than `ChoiceCards`, the named exception of design-system.md §4: the cards
-  // are told apart by their drawings, and a `ChoiceCards` tile has no place for one.
-  // As tiles (`tiles`, scenes whome and wnew): each card is one button whose press is the act -
-  // the sheet of a new board and the home's row, where choosing and starting are one thing.
+  // The board templates (user-experience.md §5.2, §7.2) in three looks. As a gallery that is a
+  // choice (`gallery` without `onpick`): radios drawn as `ChoiceCards` tiles with their drawings,
+  // and nothing lands until the dialog's own act (SC 3.2.2, #1910). As a gallery whose card carries
+  // its act (`onpick`): `TemplateCard`s. As tiles (`tiles`, scenes whome and wnew): each card is one
+  // button whose press is the act - the sheet of a new board and the home's row.
 
-  import { Button, TemplateCard, TemplateGallery, VisuallyHidden } from '@hubtask/design-system/components';
+  import { Button, ChoiceCards, TemplateCard, TemplateGallery, VisuallyHidden } from '@hubtask/design-system/components';
 
   import { t } from '../i18n/i18n.svelte.ts';
   import BoardThumb from './BoardThumb.svelte';
@@ -70,30 +69,38 @@
       </li>
     {/each}
   </ul>
-{:else}
+{:else if onpick}
 <div class="templates">
   <TemplateGallery label={t('app.whiteboards.templates')} isLabelHidden>
     {#each offered as each (each)}
       {@const objects = previews.get(each) ?? []}
-      <TemplateCard name={nameOf(each)} summary={hintOf(each)} isChosen={!onpick && chosen === each} isCompact={!onpick} data-board-start={each}>
+      <TemplateCard name={nameOf(each)} summary={hintOf(each)} data-board-start={each}>
         {#snippet preview()}
           {#if objects.length > 0}<BoardThumb elements={objects} />{/if}
         {/snippet}
         {#snippet action()}
-          {#if onpick}
-            <Button size="sm" tone={each === 'BLANK' ? 'secondary' : 'primary'} onclick={() => onpick(each)}>
-              {t('app.whiteboards.start_use')}<VisuallyHidden>{` ${nameOf(each)}`}</VisuallyHidden>
-            </Button>
-          {:else}
-            <Button size="sm" tone="secondary" icon={chosen === each ? 'check' : undefined} aria-pressed={chosen === each} onclick={() => (chosen = each)}>
-              {t('app.whiteboards.start_pick')}<VisuallyHidden>{` ${nameOf(each)}`}</VisuallyHidden>
-            </Button>
-          {/if}
+          <Button size="sm" tone={each === 'BLANK' ? 'secondary' : 'primary'} onclick={() => onpick(each)}>
+            {t('app.whiteboards.start_use')}<VisuallyHidden>{` ${nameOf(each)}`}</VisuallyHidden>
+          </Button>
         {/snippet}
       </TemplateCard>
     {/each}
   </TemplateGallery>
 </div>
+{:else}
+  <ChoiceCards
+    label={t('app.whiteboards.templates')}
+    isLabelHidden
+    mark="tick"
+    layout="grid"
+    options={offered.map((each) => ({ value: each, label: nameOf(each), summary: hintOf(each), isBlank: each === 'BLANK' }))}
+    bind:value={() => chosen, (next) => (chosen = next as BoardStart)}
+  >
+    {#snippet picture(value)}
+      {@const objects = previews.get(value as BoardStart) ?? []}
+      {#if objects.length > 0}<BoardThumb elements={objects} />{/if}
+    {/snippet}
+  </ChoiceCards>
 {/if}
 
 <style>

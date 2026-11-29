@@ -15595,7 +15595,6 @@
   "app.whiteboards.start_flowchart_hint": "Schritte, Entscheidung, zwei Wege.",
   "app.whiteboards.start_kanban": "Kanban-Skizze",
   "app.whiteboards.start_kanban_hint": "Zu tun, in Arbeit, erledigt.",
-  "app.whiteboards.start_pick": "Wählen",
   "app.whiteboards.start_use": "Verwenden",
   "app.whiteboards.start_user_story_map": "User-Story-Map",
   "app.whiteboards.start_user_story_map_hint": "Aktivitäten oben, Storys je Release.",
