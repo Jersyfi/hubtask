@@ -7,19 +7,21 @@ The rules are `docs/backlog/README.md`, "A concept built whole", and
 
 **State:** released by the owner on 2026-11-29 with D-1 to D-11 as proposed. F1 and F2 are
 closed. F3 is under way and was handed over at a green commit: R-1 to R-6 of
-`specification-client.md` §2.7 and A-4's saver are built (`SceneIndex`, `GridIndex`; the board
-store, `store/livescene.ts`, `store/presence.svelte.ts`, `store/sessionstate.svelte.ts`;
-`stage/BoardSvg.svelte` and `stage/render/*`; `tools/*` and the router; `keymap.ts`), and R-7 has
-begun with `chrome/StepsIsland.svelte` and `chrome/SessionStrip.svelte`. The next step is the rest
-of R-7 — the title and people islands, the dock with the shape fan, the selection bar, the zoom
-corner with the map, the pane and its parts, the dialogs, the editing field — then R-8: the shell
-under 400 lines with no state of its own, and the dead helpers removed in their own commit. Moved
-markup takes the canvas's scoped rules it matched, those of other parts too (the dock's `.key`
-gave a card's quiet line `pointer-events: none`), and its state reaches it as props or `$bindable`
-until R-8 moves what is shared into the store. A large
-saved scene seeds its live document in parts under
-the update bound (`specification.md` §2.6). Open from F1, for the owner: a sync step 2 or a 1008
-close past that bound (`specification.md` §12.3).
+`specification-client.md` §2.7 and A-4's saver are built, and of R-7 every chrome part but one:
+the screen's state, the panes' reads and the bar's acts live in `store/BoardStore.svelte.ts`;
+`chrome/` holds the steps, session, title and people islands, the dock with the fan, the
+selection bar, the zoom corner, `panes/*`, `dialogs/*` and `FirstUse.svelte`; the export is
+`export/exports.ts`. The next step is the last of R-7, `chrome/TextEditor.svelte` (the field,
+with "+" and Tab's neighbour as `store.addNeighbour`); then R-8: `stage/Stage.svelte` takes the
+SVG, the pointer, wheel, key and clipboard routing and the render context, writing the router's
+gesture to the store for the bar; the shell keeps only composition, the effects that connect and
+resolve, the phone's frame pager, the follow note and the file and touch hints, with their state
+in the store; then `sizeOf`, `shortcutOf` and `coverOf` with their tests in their own commit.
+`scene()` is not dead: it is the save's projection through `wire`. A `$bindable` with a default,
+such as `FloatingBar`'s `element`, refuses a binding that starts `undefined`: start it `null`.
+A large saved scene seeds its live document in parts under the update bound
+(`specification.md` §2.6). Open from F1, for the owner: a sync step 2 or a 1008 close past that
+bound (`specification.md` §12.3).
 
 ## 1. The cut checklist
 
