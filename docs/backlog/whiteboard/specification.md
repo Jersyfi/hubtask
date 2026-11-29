@@ -261,11 +261,15 @@ the stored form leaves out (§2.8) and must never refuse a scene the limit accep
 of strokes; 4,185,302 bytes of half notes, half strokes), seeded and moved 10,000 times, encodes
 to 6,275,897 and 6,208,558 bytes (`packages/whiteboard/test/fullness.test.ts`): under 12 MiB, so
 the limit stays 4 MiB. The live document has a second bound this rule does not name: one update
-is at most 1 MiB (`MaxUpdateBytes`, `core/domain/model/realtime/Document.go:57`), and the first
-writer seeds an empty live document from the saved scene in one update
-(`packages/whiteboard/src/scene.ts`, `seed`). Measured, that update is 1,300,259 bytes for 5,000
-typical notes (0.87 MiB stored) and 4,320,079 bytes for 5,000 typical strokes, so such a seed is
-refused `realtime.update_too_large` — today already for the notes. Open in §12.3.
+is at most 1 MiB (`MaxUpdateBytes`, `core/domain/model/realtime/Document.go:57`). The first writer
+seeds an empty live document from the saved scene in parts (`packages/whiteboard/src/scene.ts`,
+`seed`): each part holds objects in their order up to 256 KiB of their JSON and is one update. An
+update is about 1.45 times its objects' JSON, so a part is near 0.4 MiB. An object is never split;
+the largest one the rules allow (a stroke of 1,000 points, 2,000 runes of words, a 2,048-byte
+address) is a few tens of KiB, so no part passes the bound. Measured on scenes of 5,000 objects
+just under 4 MiB (`packages/whiteboard/test/fullness.test.ts`): notes with long words in 16
+updates, the largest 287,150 bytes; strokes in 16, the largest 380,273 bytes; half and half in 17,
+the largest 374,631 bytes. What remains of this bound is open in §12.3.
 
 **How full.** Every answer that carries a board's scene (`readWhiteboard`, `updateWhiteboard`,
 `createWhiteboard`) answers `scene_bytes` (the stored form's length) and `file_count` (its
@@ -2480,7 +2484,8 @@ follows it.
 | Unknown | Resolved by |
 |---|---|
 | The live document's size for a 4 MiB scene | measured in F1 (§2.6): 6.0 MiB, the limit holds |
-| Seeding a live document from a saved scene over about 0.7 MiB: the one update is past the 1 MiB update bound (§2.6) | not resolved in F1; a seed written in several updates under the bound, or a snapshot, is the client's and the live document's decision |
+| Seeding a live document from a saved scene over about 0.7 MiB | resolved in F1: the seed is written in parts, each one update under half the 1 MiB bound (§2.6) |
+| Two messages a writer sends whole, past the 1 MiB update bound | **open, for the owner.** (1) The answer to the server's state vector is one sync step 2 of everything the server lacks (`packages/editor/src/live.ts`, `#answerStep1`, `writeSyncStep2`): a seed broken off by a lost connection, or more than 1 MiB drawn offline (`#onUpdate` merges unsent updates into one), comes back as one message the server refuses (`core/domain/model/realtime/Document.go`, `CheckUpdate`). (2) The server closes such a connection 1008 with `realtime.update_too_large` (`presentation/realtime/Handler.go`, `ending`), and the client retries every close but `CLOSE_ACCESS_ENDED` and `CLOSE_TOO_FAST` for ever (`live.ts`, `onclose`, `#retry`), sending the same message again. Meanwhile the REST save of two writers overwrites the other's. Not built in F1; resolving it changes the sync protocol (a step 2 in parts, or a refusal the client stops on) |
 | Whether 512 KiB of a board's words fit one `tsvector` | `TestTheWordsOfAFullBoardFitTheIndex` in F2, with §3.3's rule |
 | How long the words' backfill takes | measured in F2 (§3.2) |
 | Ingest time on an operator's object store | the 25 s deadline answers `convert_timeout` honestly; the budget is measured on local storage |
