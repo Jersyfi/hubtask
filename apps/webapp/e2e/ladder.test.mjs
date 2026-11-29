@@ -292,8 +292,9 @@ test('chromium: the last level of a ladder is not taken out, and the remove mark
   const { page, ladderBox, written } = await place(t, { container: hub, ladder: [HUB_LADDER[1]] });
   const remove = ladderBox.getByRole('button', { name: 'Take Story out of this ladder' });
   assert.equal(await remove.getAttribute('aria-disabled'), 'true', 'the last rung\'s remove mark is held');
-  await ladderBox.getByText('A ladder keeps at least one level.').waitFor({ timeout: 5_000 });
-  assert.equal(await ladderBox.getByText('A ladder keeps at least one level.').isVisible(), true, 'the reason is drawn as text');
+  // Drawn in the foot, beside the remove mark's own bubble that shows on focus.
+  const said = ladderBox.getByText('A ladder keeps at least one level.').filter({ visible: true });
+  assert.equal(await said.count(), 1, 'the reason is drawn as text');
   await remove.click({ force: true });
   assert.deepEqual(await rungNames(ladderBox), ['Story']);
   assert.equal(await page.getByText('1 change').count(), 0, 'nothing to save');
@@ -314,7 +315,7 @@ test('chromium: the workspace\'s lock holds the ladder, every control held and t
     ladderBox.getByRole('button', { name: 'Project' }),
   ];
   for (const control of held) assert.equal(await control.getAttribute('aria-disabled'), 'true', `${await control.getAttribute('aria-label') ?? await control.textContent()} is held`);
-  assert.equal(await ladderBox.getByText(reason, { exact: true }).count(), 1, 'the lock\'s reason is said as text');
+  assert.equal(await ladderBox.getByText(reason, { exact: true }).filter({ visible: true }).count(), 1, 'the lock\'s reason is said as text');
   await held[0].click({ force: true });
   await held[3].click({ force: true });
   await held[5].click({ force: true });
