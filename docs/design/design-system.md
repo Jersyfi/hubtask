@@ -631,7 +631,8 @@ otherwise.
 `StateLozenge` · `StatusButton` · `StateMark` · `ObjectHead` · `Property` · `PropertyRail` · `JumpMarks` ·
 `StepBar` · `FoldingSection` · `ProductBand` · `Card` · `Widget` · `WidgetStrip` · `SummaryStrip` · `Composer` · `QueryLine` · `PriorityMark` ·
 `DeadlineBar` · `DeadlineList` · `DensitySwitch` · `TrustLine` · `PageOutline` · `FloatingBar` · `FloatingToolbar` ·
-`BlockHandle` · `BoxPopover` · `InsertList` · `LiveBlock` · `Dock` · `CanvasIsland` · `CanvasPane` · `BarSeam` · `ContextMenu`
+`BlockHandle` · `BoxPopover` · `InsertList` · `LiveBlock` · `Dock` · `CanvasIsland` · `CanvasPane` · `BarSeam` · `ContextMenu` ·
+`SwatchGroup` · `HandleSet`
 
 The shared blocks of the work-surface concept ([`docs/backlog/work-surface/`](../backlog/work-surface/README.md)
 §5; its mockups are the look), built before any screen uses them so that one pattern looks the same
@@ -790,7 +791,12 @@ bar - at `r-lg` on `bg-raised`.
   `shortcut` draws its keys at its end and names them in `aria-keyshortcuts`. `BarSeam` is the
   hairline between the groups of a raised strip; `FloatingBar`'s thumb target leaves it a hairline
   on a coarse pointer and below `medium`. A `Dock` narrower than its tools scrolls inside its bar,
-  so the bar's shadow is never cut.
+  so the bar's shadow is never cut. `SwatchGroup` is a choice of one colour: a radio group of round
+  swatches, each a 24 px target (`layout.target` on a coarse pointer) with its colour inside as
+  `data-token`, its word under it, the chosen one ringed and ticked. `HandleSet` is the box round
+  what a canvas has chosen, drawn in its SVG at the screen's size: the outline, eight resize
+  handles (`layout.handle`), the turn and the quick handles; handles are pointer marks, their
+  keyboard way the caller's, and a locked choice draws the box dashed without them.
 The status sheet's rows are 64 px with hairlines.
 
 **The work surface's tokens.** `product.<id>.surface` and `.ink` for the eight products alias the
