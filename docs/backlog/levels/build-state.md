@@ -49,6 +49,13 @@ Never two full verification runs at once; nothing runs beside `make gate-selftes
 - Interface work orients on the Adobe (Spectrum) and Atlassian design systems and matches
   [`mockups.html`](./mockups.html) — the mockups are the specification.
 - Before about 250 000 tokens of context: commit, write the next step under *Steps* below, stop.
+- A choice goes "for the owner" only when it is an item of `AGENTS.md`, "What you do not decide
+  yourself", or is large and changes what a person observes in a use case (the owner's word of
+  2026-11-29). Everything else the worker decides, builds and records with its reason. Nothing is
+  built against a race, an edge case or a failure that no run, test, caller or measurement shows
+  (`AGENTS.md`, "Style"). The steering session triages every choice a worker marks for the owner
+  and keeps the owner's open items on one decision page outside the repository; the answers land
+  here under *Decisions*.
 
 ## Steps
 
@@ -74,14 +81,31 @@ Never two full verification runs at once; nothing runs beside `make gate-selftes
 test first; then P14 (the issue tracker's epic as parent, `IssueTracker.go` at `r.epics` and
 `trackerRun.links`, where an epic may stand in another project and so another collection,
 re-levelling rows deeper than 12, the options asked, the project-file import's depth) and P15.
-`make gate-integration` ran green after P12's change of `Jumble.sql`. New for the owner: choice 378. Open
-for the owner from S4: choices 325, 330, 337, 347, 349, 354, 355 and 363. Open for the owner from
-S2: choice 170, with the choices the S2 record names for the owner or the reviewer; from S3, choices
-196 (built as its proposal, choice 287), 211, 213, 225 (with choice 239's question), 230, 251, 262
-(each built, open to overrule), 273 (built as the specification reads, with a proposal), 283 (built,
-open to overrule), 286 (a proposal, the narrower rule built; still open, choice 291), 290 (the
-narrower rule built, with a proposal), 299 (built as its proposal, choice 301) and 305 (a proposal
-for UC-INS-21's *Goal*). R15 moves to S13.
+`make gate-integration` ran green after P12's change of `Jumble.sql`. The owner's open items
+and the choices to build before the push stand under [*Decisions*](#decisions). R15 moves to S13.
+
+## Decisions
+
+The owner's open items, the steering session's triage of every choice marked for the owner, and
+the owner's answers once given. Each answer is carried into the stage file and the code it
+governs, and named here.
+
+**Triage of 2026-11-29** (every choice marked for the owner up to S4 P12, each checked against the
+code, the specification, the concept and the use cases):
+
+- *For the owner* (open): 196 (built as its proposal, choice 287; the specification's sentence
+  waits for the answer), 251, 286 with 291, 305, 325, 337 and 349 (both built as their
+  proposals).
+- *Decided by the steering session*, kept as built: 130, 211, 213, 225 with 239, 230, 262 (the
+  sentence of application §3.6 is corrected to "`NEVER` stays refused"), 283, 299 with 301, 330,
+  347, 354, 355, 363 and 378.
+- *Decided by the steering session*, to be built before the push, each test first: 170 (the index
+  as the next free migration, measured at 10⁶ before and after; kept only where it brings the
+  ancestor grouping under 200 ms P95, otherwise removed and the deviation recorded with its
+  measurement in `observability-reliability.md` §13.2), 273 (a post's live document asks POSTS on
+  the realtime door), 290 (a form refuses a portal channel for a type a collection offers that
+  leaves *Types and forms* out, `module.needed`).
+- *Dropped*: 171 (no run or caller shows two simultaneous column writes).
 
 ## Stage records
 
