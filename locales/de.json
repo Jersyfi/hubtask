@@ -15448,7 +15448,7 @@
   "app.releases.no_collections": "Dieser Hub hat keine Sammlung, deren Einträge hinzukommen könnten.",
   "app.releases.all_in": "Jeder Eintrag dieser Sammlung ist in einem Release.",
   "app.releases.delete_title": "Das Release „{name}“ löschen?",
-  "app.releases.delete_cost": "{count, plural, =0 {Es enthält keine Einträge. Es kommt in den Papierkorb.} one {Sein # Eintrag ist danach in keinem Release, auch wenn du das Release aus dem Papierkorb wiederherstellst.} other {Seine # Einträge sind danach in keinem Release, auch wenn du das Release aus dem Papierkorb wiederherstellst.}}",
+  "app.releases.delete_cost": "{count, plural, =0 {Es enthält keine Einträge. Es kommt in den Papierkorb.} one {Sein # Eintrag ist danach in keinem Release. Eine Wiederherstellung aus dem Papierkorb holt ihn nicht zurück.} other {Seine # Einträge sind danach in keinem Release. Eine Wiederherstellung aus dem Papierkorb holt sie nicht zurück.}}",
   "app.releases.keep": "Behalten",
   "app.releases.name_needed": "Gib dem Release einen Namen.",
   "app.releases.day_needed": "Wähle den Tag, an dem es erscheinen soll.",

@@ -368,7 +368,7 @@ test('chromium: 1280 px — a release takes an entry of the hub and goes out wit
   assert.equal(await axis.locator(`[data-release-mark="${COMING.id}"]`).getAttribute('aria-pressed'), 'true');
   assert.equal(await page.locator('[data-release-card]').count(), 3);
 
-  // A release has no trash: deleting it asks, naming it, and keeping it sends nothing (§5.9).
+  // Deleting a release asks, naming it and what it costs, and keeping it sends nothing (§5.9).
   await page.getByRole('button', { name: 'More for this release' }).click();
   await page.getByRole('menuitem', { name: 'Delete' }).click();
   const asked = page.getByRole('dialog', { name: 'Delete the release "1.1"?' });

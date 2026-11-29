@@ -15448,7 +15448,7 @@
   "app.releases.no_collections": "This hub has no collection whose entries could join.",
   "app.releases.all_in": "Every entry of this collection is in a release.",
   "app.releases.delete_title": "Delete the release \"{name}\"?",
-  "app.releases.delete_cost": "{count, plural, =0 {It holds no entries. It goes to the trash.} one {Its # entry is in no release afterwards, also once the release is restored from the trash.} other {Its # entries are in no release afterwards, also once the release is restored from the trash.}}",
+  "app.releases.delete_cost": "{count, plural, =0 {It holds no entries. It goes to the trash.} one {Its # entry is in no release afterwards. A restore from the trash does not bring it back.} other {Its # entries are in no release afterwards. A restore from the trash does not bring them back.}}",
   "app.releases.keep": "Keep it",
   "app.releases.name_needed": "Give the release a name.",
   "app.releases.day_needed": "Pick the day it is meant to go out.",

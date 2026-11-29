@@ -4,7 +4,8 @@
   // *Releases* of a hub (M2, UC-PLN-08, scene planrel): the head says what is coming, the next one
   // and the sprint running; the releases stand on an axis of months, listed beside the chosen one,
   // which carries *Publish*, how much is done, its entries and *Add entries* from every collection
-  // of the hub. A release has no trash, so deleting it - under the head's ⋯ - asks (§5.9).
+  // of the hub. Deleting a release - under the head's ⋯ - takes its entries out of it, so it asks
+  // (§5.9).
   //
   // **The server ships; this screen picks and writes.** What is done, where open work goes and
   // the notes page are the answers of `/releases/{id}` and `:publish`; the release is read again
@@ -179,7 +180,8 @@
     }, t('app.releases.planned', { name: fields.name }), close);
   }
 
-  // A release has no trash to come back from, so its deletion asks, naming what it costs (§5.9).
+  // A restore from the trash brings no entry back into the release, so its deletion asks, naming
+  // what it costs (§5.9).
   let isDeleting = $state(false);
   function remove() {
     const gone = chosen;
