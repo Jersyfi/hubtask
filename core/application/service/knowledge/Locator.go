@@ -8,13 +8,15 @@ import (
 
 	"github.com/Jersyfi/hubtask/core/application/service/realtime"
 	appshared "github.com/Jersyfi/hubtask/core/application/shared"
+	"github.com/Jersyfi/hubtask/core/domain/model/module"
 	"github.com/Jersyfi/hubtask/core/domain/model/shared"
 	"github.com/Jersyfi/hubtask/core/domain/service"
 )
 
 // Locator says where a page's live document sits for the realtime service (kind `page`): at the
-// page's hub, read with READ and written with WRITE_ITEMS, as the page itself (UC-DOC-02). A page
-// in the trash has no live document to open, and a restricted one none for a reader it keeps out.
+// page's hub, read with READ and written with WRITE_ITEMS, as the page itself (UC-DOC-02), while the
+// knowledge module is on there - a post needs it too (module.Posts.Needs). A page in the trash has
+// no live document to open, and a restricted one none for a reader it keeps out.
 type Locator struct{ Space Space }
 
 // Locate answers the page's place. It runs inside the realtime service's read-only transaction.
@@ -41,5 +43,8 @@ func (l Locator) Locate(ctx context.Context, actor appshared.ActorContext, id sh
 	if drafts {
 		read = service.PermissionWriteItems
 	}
-	return realtime.Place{Path: hubPath(page.HubID), Read: read, Write: service.PermissionWriteItems}, nil
+	return realtime.Place{
+		Path: hubPath(page.HubID), Read: read, Write: service.PermissionWriteItems,
+		Module: module.Knowledge, HubID: page.HubID,
+	}, nil
 }

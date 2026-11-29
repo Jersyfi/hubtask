@@ -18,6 +18,7 @@ import (
 	appshared "github.com/Jersyfi/hubtask/core/application/shared"
 	"github.com/Jersyfi/hubtask/core/domain/model/identity"
 	domain "github.com/Jersyfi/hubtask/core/domain/model/knowledge"
+	"github.com/Jersyfi/hubtask/core/domain/model/module"
 	"github.com/Jersyfi/hubtask/core/domain/model/shared"
 	"github.com/Jersyfi/hubtask/core/domain/model/work"
 	"github.com/Jersyfi/hubtask/core/domain/service"
@@ -475,7 +476,8 @@ func TestAPagesLiveDocumentSitsAtItsHub(t *testing.T) {
 	page := f.create(t, anna, private, "", "Notes", "")
 	place, err := (Locator{Space: f.space}).Locate(context.Background(), as(anna), page.ID)
 	if err != nil || len(place.Path) != 2 || place.Path[1].ID != private ||
-		place.Read != service.PermissionRead || place.Write != service.PermissionWriteItems {
+		place.Read != service.PermissionRead || place.Write != service.PermissionWriteItems ||
+		place.Module != module.Knowledge || place.HubID != private {
 		t.Fatalf("place %+v, %v", place, err)
 	}
 }
