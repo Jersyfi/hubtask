@@ -375,7 +375,7 @@ func (q *Queries) DeleteTrashedWhiteboards(ctx context.Context, arg DeleteTrashe
 }
 
 const expiredTrashedDashboards = `-- name: ExpiredTrashedDashboards :many
-SELECT d.id, d.hub_id
+SELECT d.id, d.hub_id, (CASE WHEN d.sharing = 'SCOPE' THEN NULL ELSE d.owner_id END)::uuid AS owner_id
 FROM dashboard d
 WHERE d.tenant_id = current_tenant_id()
   AND d.deleted_at IS NOT NULL AND d.deleted_at < $1::timestamptz
@@ -392,10 +392,12 @@ type ExpiredTrashedDashboardsParams struct {
 }
 
 type ExpiredTrashedDashboardsRow struct {
-	ID    pgtype.UUID
-	HubID pgtype.UUID
+	ID      pgtype.UUID
+	HubID   pgtype.UUID
+	OwnerID pgtype.UUID
 }
 
+// One not shared with its place is its owner's alone, who alone empties it from the trash.
 func (q *Queries) ExpiredTrashedDashboards(ctx context.Context, arg ExpiredTrashedDashboardsParams) ([]ExpiredTrashedDashboardsRow, error) {
 	rows, err := q.db.Query(ctx, expiredTrashedDashboards, arg.Cutoff, arg.Passed, arg.Batch)
 	if err != nil {
@@ -405,7 +407,7 @@ func (q *Queries) ExpiredTrashedDashboards(ctx context.Context, arg ExpiredTrash
 	items := []ExpiredTrashedDashboardsRow{}
 	for rows.Next() {
 		var i ExpiredTrashedDashboardsRow
-		if err := rows.Scan(&i.ID, &i.HubID); err != nil {
+		if err := rows.Scan(&i.ID, &i.HubID, &i.OwnerID); err != nil {
 			return nil, err
 		}
 		items = append(items, i)

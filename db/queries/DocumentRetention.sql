@@ -87,7 +87,8 @@ WHERE g.tenant_id = current_tenant_id() AND g.id = ANY(sqlc.arg('ids')::uuid[])
   AND g.deleted_at IS NOT NULL AND g.deleted_at < sqlc.arg('cutoff')::timestamptz;
 
 -- name: ExpiredTrashedDashboards :many
-SELECT d.id, d.hub_id
+-- One not shared with its place is its owner's alone, who alone empties it from the trash.
+SELECT d.id, d.hub_id, (CASE WHEN d.sharing = 'SCOPE' THEN NULL ELSE d.owner_id END)::uuid AS owner_id
 FROM dashboard d
 WHERE d.tenant_id = current_tenant_id()
   AND d.deleted_at IS NOT NULL AND d.deleted_at < sqlc.arg('cutoff')::timestamptz

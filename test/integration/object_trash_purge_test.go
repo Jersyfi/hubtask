@@ -101,7 +101,7 @@ func TestTheOtherKindsAreDeletedForGoodAfterTheTrashPeriod(t *testing.T) {
 		}
 		want := map[shared.ID]lifecycle.TrashedDocument{
 			g.ID:      {Entity: "goal", ID: g.ID, HubID: hub, Told: true},
-			d.ID:      {Entity: "dashboard", ID: d.ID, Told: true},
+			d.ID:      {Entity: "dashboard", ID: d.ID, Told: true, PersonID: author},
 			s.ID:      {Entity: "sprint", ID: s.ID, HubID: hub, CollectionID: collection, Told: true},
 			r.ID:      {Entity: "release", ID: r.ID, HubID: hub, Told: true},
 			record.ID: {Entity: "time_record", ID: record.ID, HubID: hub, CollectionID: collection, Contributors: []shared.ID{author}, Told: true, PersonID: author},

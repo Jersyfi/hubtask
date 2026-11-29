@@ -84,8 +84,8 @@ type documentPass struct {
 	cutoff, now         time.Time
 	reason              domain.DeletionReason
 	observeRestrictions bool
-	// emptiedBy is the person emptying the trash; another person's time records stay to the
-	// period, since a record is written by its person alone (T-04).
+	// emptiedBy is the person emptying the trash; another person's own rows stay to the period: a
+	// time record, written by its person alone (T-04), and a dashboard nobody else sees.
 	emptiedBy shared.ID
 }
 
@@ -160,7 +160,7 @@ func sweepDocuments(ctx context.Context, purger Purger, documents DocumentSweep,
 	return outcome, nil
 }
 
-// ownRecordsOnly leaves out the time records of anybody but the person emptying the trash, and
+// ownRecordsOnly leaves out the rows that are another person's own (TrashedDocument.PersonID), and
 // passes over them in the next rounds; the automatic pass, emptied by nobody, keeps them all.
 func ownRecordsOnly(expired []TrashedDocument, emptiedBy shared.ID, passed *[]shared.ID) []TrashedDocument {
 	if emptiedBy.IsZero() {

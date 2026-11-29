@@ -92,7 +92,9 @@ func expiredOthers(
 	ctx context.Context, queries *sqlc.Queries, documents []lifecycle.TrashedDocument, cutoff time.Time,
 	skip []pgtype.UUID, batch int,
 ) ([]lifecycle.TrashedDocument, error) {
-	type row struct{ id, hub, collection, person pgtype.UUID }
+	// person is a time record's, whose own words go with it; owner a dashboard's not shared with its
+	// place. Only either empties the row from the trash.
+	type row struct{ id, hub, collection, person, owner pgtype.UUID }
 	kinds := []struct {
 		entity string
 		read   func(limit int32) ([]row, error)
@@ -109,7 +111,7 @@ func expiredOthers(
 			rows, err := queries.ExpiredTrashedDashboards(ctx, sqlc.ExpiredTrashedDashboardsParams{Cutoff: timestampOf(cutoff), Passed: skip, Batch: limit})
 			out := make([]row, 0, len(rows))
 			for _, r := range rows {
-				out = append(out, row{id: r.ID, hub: r.HubID})
+				out = append(out, row{id: r.ID, hub: r.HubID, owner: r.OwnerID})
 			}
 			return out, err
 		}},
@@ -166,6 +168,13 @@ func expiredOthers(
 					return nil, err
 				}
 				document.Contributors, document.PersonID = []shared.ID{person}, person
+			}
+			if r.owner.Valid {
+				owner, err := idFrom(r.owner)
+				if err != nil {
+					return nil, err
+				}
+				document.PersonID = owner
 			}
 			documents = append(documents, document)
 		}
