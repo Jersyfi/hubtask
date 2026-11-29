@@ -33,6 +33,8 @@
         canStandAlone: keys.length === 1 || index < keys.length - 1,
         canNest: false,
         isBoard: key === board,
+        // #s4: Story offers its own type and Bug.
+        types: key === 'story' ? [{ key: 'story', name: 'Story', icon: 'star', colorToken: 'green' }, { key: 'bug', name: 'Bug', icon: 'circle-alert', colorToken: 'red' }] : undefined,
         insertLabel: `Insert a level above ${level.name}`,
         removeLabel: `Take ${level.name} out of this ladder`,
       };

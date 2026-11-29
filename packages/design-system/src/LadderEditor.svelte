@@ -1,6 +1,8 @@
 <!-- SPDX-License-Identifier: Apache-2.0
      Copyright (c) 2026 Jérôme Bastian Winkel -->
 <script module lang="ts">
+  import type { IconName } from './icons/index.ts';
+
   /** A level on the ladder, its answers and its controls' names, resolved. */
   export interface Rung {
     key: string;
@@ -9,6 +11,8 @@
     shape: string;
     /** One of the ten label tokens, the caller's (premise 227). */
     colorToken?: string;
+    /** The entry types the level offers, as tiles beside it (scene #s4's Story); absent, none are drawn. */
+    types?: readonly { key: string; name: string; icon: IconName; colorToken?: string }[];
     /** The level allowed directly below; absent, nothing is. */
     below?: { name: string; shape: string; colorToken?: string };
     canStandAlone: boolean;
@@ -35,10 +39,11 @@
   import type { Snippet } from 'svelte';
   import Button from './Button.svelte';
   import Callout from './Callout.svelte';
+  import Icon from './Icon.svelte';
   import IconButton from './IconButton.svelte';
   import LevelChip from './LevelChip.svelte';
   import Switch from './Switch.svelte';
-  import { canAddRung, isBoardShape } from './levels.ts';
+  import { canAddRung, isBoardShape, labelTokenOr } from './levels.ts';
   import { provideReasonGroup } from './reason.ts';
 
   interface Props {
@@ -97,7 +102,10 @@
         <span class="insert">
           {#if grip}{@render grip(rung, index)}{:else}<IconButton icon="plus" label={rung.insertLabel} size="sm" disabledReason={refusedFor} onclick={() => onInsert?.(index)} />{/if}
         </span>
-        <span class="level" id={`${uid}-${rung.key}`}><LevelChip name={rung.name} shape={rung.shape} colorToken={rung.colorToken} /></span>
+        <span class="level">
+          <span id={`${uid}-${rung.key}`}><LevelChip name={rung.name} shape={rung.shape} colorToken={rung.colorToken} /></span>
+          {#each rung.types ?? [] as type (type.key)}<span class="type" data-token={labelTokenOr(type.colorToken)} role="img" aria-label={type.name}><Icon name={type.icon} size="sm" /></span>{/each}
+        </span>
         <span class="cell" data-column="below">
           <span class="cell-head">{heads.below}</span>
           {#if rung.below}<LevelChip name={rung.below.name} shape={rung.below.shape} colorToken={rung.below.colorToken} />{:else}<span class="quiet">{nothingLabel}</span>{/if}
@@ -185,7 +193,27 @@
   .rung:last-child { border-block-end: 0; }
   .rung[data-board] { background: var(--accent-primary-subtle); }
 
-  .level { display: inline-flex; min-inline-size: 0; }
+  .level { display: inline-flex; flex-wrap: wrap; align-items: center; gap: var(--sp-050); min-inline-size: 0; }
+  /* A type the level offers: a tile in the type's colour, its name for a reader (scene #s4). */
+  .type {
+    display: inline-grid;
+    place-items: center;
+    inline-size: var(--sp-250);
+    block-size: var(--sp-250);
+    border-radius: var(--r-xs);
+    background: var(--type-bg);
+    color: var(--type-fg);
+  }
+  .type[data-token='slate'] { --type-bg: var(--label-slate-bg); --type-fg: var(--label-slate-fg); }
+  .type[data-token='blue'] { --type-bg: var(--label-blue-bg); --type-fg: var(--label-blue-fg); }
+  .type[data-token='teal'] { --type-bg: var(--label-teal-bg); --type-fg: var(--label-teal-fg); }
+  .type[data-token='green'] { --type-bg: var(--label-green-bg); --type-fg: var(--label-green-fg); }
+  .type[data-token='lime'] { --type-bg: var(--label-lime-bg); --type-fg: var(--label-lime-fg); }
+  .type[data-token='amber'] { --type-bg: var(--label-amber-bg); --type-fg: var(--label-amber-fg); }
+  .type[data-token='orange'] { --type-bg: var(--label-orange-bg); --type-fg: var(--label-orange-fg); }
+  .type[data-token='red'] { --type-bg: var(--label-red-bg); --type-fg: var(--label-red-fg); }
+  .type[data-token='magenta'] { --type-bg: var(--label-magenta-bg); --type-fg: var(--label-magenta-fg); }
+  .type[data-token='violet'] { --type-bg: var(--label-violet-bg); --type-fg: var(--label-violet-fg); }
 
   /* The answer, and where it comes from under it. */
   .cell { display: flex; flex-direction: column; align-items: flex-start; gap: var(--sp-050); min-inline-size: 0; padding-block: var(--sp-100); }
@@ -236,6 +264,9 @@
   }
 
   .remove { display: inline-flex; justify-content: flex-end; }
+  /* The scene's remove marks stand quiet but the one of the rung at hand: full under the pointer
+     and while focus is in the rung. */
+  .rung:not(:hover):not(:focus-within) .remove :global(.icon-button:not([aria-disabled='true'])) { color: var(--text-subtle); }
 
   .foot { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-100) var(--sp-150); }
   .count { color: var(--text-secondary); font-size: var(--fs-075); }
