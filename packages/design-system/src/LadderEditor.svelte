@@ -88,7 +88,7 @@
         <span class="insert"><IconButton icon="plus" label={rung.insertLabel} size="sm" disabledReason={refusedFor} onclick={() => onInsert?.(index)} /></span>
         <span class="level" id={`${uid}-${rung.key}`}><LevelChip name={rung.name} shape={rung.shape} colorToken={rung.colorToken} /></span>
         <span class="cell" data-column="below">
-          <span class="cell-head" aria-hidden="true">{heads.below}</span>
+          <span class="cell-head">{heads.below}</span>
           {#if rung.below}<LevelChip name={rung.below.name} shape={rung.below.shape} colorToken={rung.below.colorToken} />{:else}<span class="quiet">{nothingLabel}</span>{/if}
           {#if source}{@render source(rung, 'below')}{/if}
         </span>
@@ -177,7 +177,17 @@
 
   /* The answer, and where it comes from under it. */
   .cell { display: flex; flex-direction: column; align-items: flex-start; gap: var(--sp-050); min-inline-size: 0; padding-block: var(--sp-100); }
-  .cell-head { display: none; }
+  /* The column's name: drawn on a phone; above that the table's head shows it, and the name stays
+     for a reader only where the answer is no control that names itself (Allowed below). */
+  .cell-head {
+    position: absolute;
+    inline-size: var(--sp-025);
+    block-size: var(--sp-025);
+    margin: calc(var(--sp-025) * -1);
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
   .quiet { color: var(--text-secondary); font-size: var(--fs-075); }
 
   .choice { display: inline-flex; align-items: center; gap: var(--sp-100); }
@@ -245,6 +255,6 @@
       min-block-size: var(--density-control-md-min);
       padding-block: 0;
     }
-    .cell-head { display: block; color: var(--text-secondary); font-size: var(--fs-075); }
+    .cell-head { position: static; inline-size: auto; block-size: auto; margin: 0; overflow: visible; clip-path: none; white-space: normal; color: var(--text-secondary); font-size: var(--fs-075); }
   }
 </style>

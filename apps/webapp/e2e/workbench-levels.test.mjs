@@ -4,7 +4,8 @@
 // No use case check: a part that shares a composite's reason is refused as one with its own
 // reason is (design-system.md §4, "A control that cannot be used now"). A locked or not-allowed
 // option's switch (`OptionRow`) does not flip on a click or on Space, and a full ladder's insert
-// and add buttons (`LadderEditor`) add no rung on a click, Enter or Space. Walked in the built
+// and add buttons (`LadderEditor`) add no rung on a click, Enter or Space. A rung's *Allowed below*
+// answer is heard with its column's name, at a desk and on a phone. Walked in the built
 // workbench under the product's `style-src 'self'`. Chromium only.
 
 import { test } from 'node:test';
@@ -61,6 +62,15 @@ test('a part under a composite’s reason does not change, in chromium', { timeo
       assert.equal(await rungs.count(), 8, `button ${index} added a ninth rung`);
     }
     assert.equal(await page.locator('.host [role="tooltip"]:visible').count(), 0, 'a button drew a bubble beside the ladder’s reason');
+
+    // The answer below is a chip, no control that names itself: its column's name goes with it.
+    for (const width of [1400, 390]) {
+      await page.setViewportSize({ width, height: 1000 });
+      await page.goto(`${server.origin}/?story=wave-3-domain-ladder-editor--four`);
+      const below = page.locator('.host .cell[data-column="below"]').first();
+      await below.waitFor();
+      assert.match(await below.ariaSnapshot(), /Allowed below/, `at ${width}: the answer below is heard without its column`);
+    }
   } finally {
     await browser.close();
     await server.close();
