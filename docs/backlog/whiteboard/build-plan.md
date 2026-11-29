@@ -255,6 +255,7 @@ overrule each; a worker does not add one without a reason a rule gives.
 | `select`, `states` | The lock mark's glyph stands in the subtle text tone; the scene draws it in the secondary tone | `specification-client.md` §5.4 names `text.subtle` for the mark |
 | `states` | The failed save's note says "the next change tries again" and holds *Try again* under its words; the scene says Hubtask keeps trying and draws the button at the row's end | `specification-client.md` §3.5 retries a failed save with the next change and names no timed retry; the note is the design system's `Banner`, whose action stands under its words (`design-system.md` §4) |
 | `states` | The offline bubble says the changes wait on this device and go out once connected, without the hour the connection was lost | The live document reports no time of loss (`packages/editor/src/live.ts`); the bubble keeps the sentence `app.whiteboards.status_unsent` already said |
+| `arrange` | The object's menu draws the Shift key as the word "Shift"; the scene draws ⇧ | The menu draws its keys from the one table `shortcuts.ts` holds, as *Help and shortcuts* does, and both the `keys` scene and *Help* write the word; the two would disagree otherwise |
 | `states` | The fullness and failed-save notes are the design system's `Banner`, with its border and its padding; the scene draws a borderless banner | Shared looks are fixed in the design system, not on the board (§7) |
 
 ## 9. Use-case wordings corrected during the build
