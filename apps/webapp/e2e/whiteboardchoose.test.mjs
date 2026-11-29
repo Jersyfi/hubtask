@@ -252,6 +252,10 @@ test('chromium: a right click and Shift+F10 open the object\'s menu, each act wi
   await page.keyboard.press('Escape');
   await menu.waitFor({ state: 'detached', timeout: 5_000 });
   assert.ok(await canvas.evaluate((surface) => surface === document.activeElement), 'Escape did not give the focus back to the board');
+  // A right click on the empty board opens no menu, also while something is chosen (§5.3).
+  const empty = await screenOf(page, 500, 400);
+  await page.mouse.click(empty.x, empty.y, { button: 'right' });
+  assert.equal(await page.getByRole('menu').count(), 0, 'a right click on the empty board opened a menu');
   assert.deepEqual(failures, []);
 });
 

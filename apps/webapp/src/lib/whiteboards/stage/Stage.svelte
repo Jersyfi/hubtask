@@ -234,8 +234,9 @@
     if (event.button !== 2) return;
     // A long press on a touch screen opens the menu by its own timer; the browser's event after it is the same act.
     if ((event as PointerEvent).pointerType === 'touch') return;
+    // The empty board has no menu (§5.3), whatever is chosen.
     const target = store.hitAt(pointOf(event));
-    openMenu({ x: event.clientX, y: event.clientY }, target?.id);
+    if (target) openMenu({ x: event.clientX, y: event.clientY }, target.id);
   }
 
   /** A handle of the selection's box pressed: a grip sizes the choice, a quick handle draws an arrow or puts a neighbour. */
