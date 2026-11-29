@@ -5,7 +5,9 @@
 // reason is (design-system.md §4, "A control that cannot be used now"). A locked or not-allowed
 // option's switch (`OptionRow`) does not flip on a click or on Space, and a full ladder's insert
 // and add buttons (`LadderEditor`) add no rung on a click, Enter or Space. A rung's *Allowed below*
-// answer is heard with its column's name, at a desk and on a phone. Walked in the built
+// answer is heard with its column's name, at a desk and on a phone. A product card locked by the
+// plan (`ProductCard`) states its reason once, as a sentence its switch points at, and the switch
+// does not flip. Walked in the built
 // workbench under the product's `style-src 'self'`. Chromium only.
 
 import { test } from 'node:test';
@@ -19,6 +21,17 @@ import { chromium } from 'playwright';
 import { serve } from './serve.mjs';
 
 const WORKBENCH = join(dirname(fileURLToPath(import.meta.url)), '..', '..', '..', 'packages', 'design-system', 'dist', 'workbench');
+
+/** The ids an element's description names, resolved to their text. */
+async function description(locator) {
+  return locator.evaluate((node) =>
+    (node.getAttribute('aria-describedby') ?? '')
+      .split(' ')
+      .filter(Boolean)
+      .map((id) => document.getElementById(id)?.textContent ?? '')
+      .join(' '),
+  );
+}
 
 test('a part under a composite’s reason does not change, in chromium', { timeout: 5 * 60_000 }, async () => {
   assert.ok(existsSync(join(WORKBENCH, 'index.html')), 'no built workbench: run `make workbench-build` first');
@@ -62,6 +75,18 @@ test('a part under a composite’s reason does not change, in chromium', { timeo
       assert.equal(await rungs.count(), 8, `button ${index} added a ninth rung`);
     }
     assert.equal(await page.locator('.host [role="tooltip"]:visible').count(), 0, 'a button drew a bubble beside the ladder’s reason');
+
+    await page.goto(`${server.origin}/?story=wave-3-domain-product-card--locked`);
+    const held = page.locator('.host [role="switch"][aria-disabled="true"]');
+    await held.waitFor();
+    assert.match(await description(held), /plan does not include Whiteboards/, 'the locked switch is not described by the card’s reason');
+    const before = await held.isChecked();
+    const box = await held.boundingBox();
+    await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+    await held.focus();
+    await page.keyboard.press(' ');
+    assert.equal(await held.isChecked(), before, 'the locked product’s switch flipped');
+    assert.equal(await page.locator('.host [role="tooltip"]:visible').count(), 0, 'the locked switch drew a bubble beside the card’s reason');
 
     // The answer below is a chip, no control that names itself: its column's name goes with it.
     for (const width of [1400, 390]) {

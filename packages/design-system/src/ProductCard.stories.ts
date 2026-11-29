@@ -28,3 +28,21 @@ export const added: Story = {
   about: 'Once the hub has it, the button gives way to *Added*, the done lozenge; press *Add* on Time to see it change.',
   args: { mode: 'added' },
 };
+
+export const feet: Story = {
+  name: 'Administration feet',
+  about: 'Administration → Products (scene #s10h): a card that adds nothing to a sidebar says in its foot how far it is used (`footNote`: *In use in 6 hubs*, *In every hub*) and carries the caller’s act at the end (`footAct`: *Options*, which unfolds the card). Lists is always on: a tag at the head’s end and no switch.',
+  args: { mode: 'feet' },
+};
+
+export const back: Story = {
+  name: 'Back to the standard set',
+  about: 'A hub’s Settings → Products (scene #s10f): the Wiki with its two changes as a tag, its options in the body, and the way back as the foot’s only act, at the foot’s start.',
+  args: { mode: 'back' },
+};
+
+export const locked: Story = {
+  name: 'Locked by the plan',
+  about: 'Scene #s10h’s Whiteboards: the provider’s plan does not include it. The name is greyed, the tag with its lock says what holds it, and the reason stands as a sentence under the switch (`reason`); the switch points at that sentence, draws no bubble and does not move.',
+  args: { mode: 'locked' },
+};
