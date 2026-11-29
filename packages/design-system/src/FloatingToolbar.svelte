@@ -50,14 +50,18 @@
   let folded = $state<readonly string[]>([]);
   const host = $derived(room ?? container);
 
-  /** The box inside the room: a selection taller or wider than the room is clipped to it. */
+  /**
+   * The box inside the room: a selection taller or wider than the room is clipped to it, and one
+   * partly or wholly beyond an edge is held at that edge, so the bar never stands outside the room.
+   */
   function within(next: Box | undefined): Box | undefined {
     if (!next || !room) return next;
     const r = room.getBoundingClientRect();
-    const top = Math.max(next.top, r.top);
-    const left = Math.max(next.left, r.left);
-    const bottom = Math.min(next.top + next.height, r.bottom);
-    const right = Math.min(next.left + next.width, r.right);
+    const clamp = (v: number, from: number, to: number) => Math.min(to, Math.max(from, v));
+    const top = clamp(next.top, r.top, r.bottom);
+    const left = clamp(next.left, r.left, r.right);
+    const bottom = clamp(next.top + next.height, r.top, r.bottom);
+    const right = clamp(next.left + next.width, r.left, r.right);
     return { top, left, width: Math.max(0, right - left), height: Math.max(0, bottom - top) };
   }
 

@@ -318,6 +318,13 @@ test('chromium: a note put by its key lands where the pointer last was, and a se
     const note = await canvas.locator('g.object.sticky.chosen').boundingBox();
     assert.ok(note.x >= svg.x && note.x + note.width <= svg.x + svg.width + 1 && note.y + note.height <= dock.y, `note ${i + 1} landed out of the visible room: ${JSON.stringify(note)}`);
   }
+  // The board moved until the chosen note stands beyond either edge: its bar stays inside its room.
+  for (const dx of [-1600, 3200]) {
+    await page.mouse.move(svg.x + svg.width / 2, svg.y + svg.height / 2);
+    await page.mouse.wheel(dx, 0);
+    await page.waitForFunction(() => { const b = document.querySelector('[data-board-bar]')?.getBoundingClientRect(); const r = document.querySelector('[data-board-room]')?.getBoundingClientRect(); return b && r && b.x >= r.x - 1 && b.right <= r.right + 1; }, null, { timeout: 5_000 })
+      .catch(async () => assert.fail(`the bar left its room: ${JSON.stringify([await page.locator('[data-board-bar]').boundingBox(), await page.locator('[data-board-room]').boundingBox()])}`));
+  }
   assert.deepEqual(failures, []);
 });
 
