@@ -18,8 +18,8 @@ too. One mechanism serves all three.
   §5), workspace, hub. A workspace document
   contains its hubs' and collections' configuration; a hub document its own. A hub's and its
   collections' blocks are read and applied as the hub's document (`hub_id`): a collection's own
-  structure settings, time tolerance, shared views, rules and custom fields in the `collection_*`
-  sections, and its key prefix as `collection_attributes.<handle>.key_prefix` (written through the
+  structure settings, time tolerance, shared views, rules, custom fields and the options it leaves
+  out in the `collection_*` sections, and its key prefix as `collection_attributes.<handle>.key_prefix` (written through the
   rename, never removed by a document: an older export applied whole would turn its keys back to
   the handle's - `config.not_removable`), each
   block under the collection's handle, a dot and the block's key (`collection_views.network.open`);
@@ -93,6 +93,16 @@ the workspace has the module on. The apply of the workspace's document takes `mo
 existing hubs to switch the module on in as well - the hub a template is taken for, so that its
 workspace part does not leave that very hub without the module its hub part builds on. The hubs are
 no part of the document or its plan; a proposal carries none.
+
+**A module's block carries its options.** Besides its `switch`, a `modules` block names the options
+the place decides itself under `options`, by the option's key: `ON`, `AVAILABLE` or `OFF` at the
+workspace, `ON` or `OFF` at a hub (`modules.workflows.options.approvals`); an option the block no
+longer names is left to the level above. The apply writes a switch on before the options it allows
+and a switch off after them. A flag option is no member of `options`: it travels as its setting.
+A collection's options are the hub document's `collection_options` section, a block per collection
+handle, module and option (`collection_options.network.workflows.types_forms`) with the
+collection's own `ON` or `OFF`, and only for an option marked *collection*. A key the product does
+not have is refused at its path.
 
 **Apply is all or nothing,** carries the version it was planned against (`If-Match`; a configuration
 somebody changed since is refused with `version_conflict`), writes one configuration version and
@@ -305,6 +315,17 @@ from.
   place changed itself. Each change is taken or left one by one; a change the place made itself is
   never overwritten without being shown. Taking changes is a plan and an apply like any other
   (§2).
+* **A bundle on an existing hub.** Taking a template into a hub that has things of its own may add
+  only what the hub lacks (`add_only`): a change to a value the hub has, or a removal, is left out
+  of the plan and answered `KEPT`, and a product the template switches on counts as lacking and is
+  added. The plan names what it adds by section and key (`adds`) and, per level its ladder leaves
+  out where entries stand, where those entries go (`relevel`), each keeping its rank to a parent in
+  another place and to its parts or the plan is refused `links.part_of_level`. Afterwards a hub's
+  modules name the template whose part switched each product on (`bundle`).
+* **A version that waits for the release.** A version of one of Hubtask's own templates may need a
+  migration (`requires_floor`); until every server of the installation runs it, the list answers
+  the newest version that can be taken now with `update_waiting`, and taking the newer one by its
+  version is refused `levels.release_incomplete`.
 * A template is linted before it is published (§11); a broken template is not offered.
 
 ## 9. Hubtask's catalogue (the direction it gives)
