@@ -30,6 +30,7 @@ const (
 	ListSprintsName          = "ListSprints"
 	ReadSprintName           = "ReadSprint"
 	DeleteSprintName         = "DeleteSprint"
+	RestoreSprintName        = "RestoreSprint"
 	AddSprintEntriesName     = "AddSprintEntries"
 	RemoveSprintEntriesName  = "RemoveSprintEntries"
 	StartSprintName          = "StartSprint"
@@ -47,6 +48,7 @@ const (
 	SprintCreatedAction        audit.Action = "sprint.created"
 	SprintUpdatedAction        audit.Action = "sprint.updated"
 	SprintDeletedAction        audit.Action = "sprint.deleted"
+	SprintRestoredAction       audit.Action = "sprint.restored"
 	SprintStartedAction        audit.Action = "sprint.started"
 	SprintClosedAction         audit.Action = "sprint.closed"
 	SprintEntriesAddedAction   audit.Action = "sprint.entries_added"
@@ -698,11 +700,11 @@ func (h ListMyRunningSprints) Descriptor() usecase.Descriptor {
 	}, sprintTarget)
 }
 
-// DeleteSprint removes a planned sprint; its entries return to the backlog untouched (PLN-06). A
-// running or closed sprint is the team's record and stays.
+// DeleteSprint puts a planned sprint in the trash; its entries return to the backlog untouched
+// (PLN-06). A running or closed sprint is the team's record and stays.
 type DeleteSprint struct{ Planner Planner }
 
-// Execute deletes it.
+// Execute trashes it.
 func (h DeleteSprint) Execute(ctx context.Context, actor appshared.ActorContext, id shared.ID) error {
 	sprint, err := h.Planner.sprint(ctx, actor, id, service.PermissionWriteItems, SprintDeletedAction, itemsWrite)
 	if err != nil {
@@ -724,7 +726,7 @@ func (h DeleteSprint) Execute(ctx context.Context, actor appshared.ActorContext,
 		if err != nil {
 			return err
 		}
-		if err := h.Planner.Sprints.Delete(ctx, sprint.ID); err != nil {
+		if err := h.Planner.Sprints.Trash(ctx, sprint.ID, now); err != nil {
 			return err
 		}
 		if err := h.Planner.membershipsChanged(ctx, actor, sprint.CollectionID, "", false, entryIDs(open)); err != nil {
@@ -743,9 +745,9 @@ func (h DeleteSprint) Descriptor() usecase.Descriptor {
 	return descriptor(usecase.Descriptor{
 		Name: DeleteSprintName, Permission: service.PermissionWriteItems,
 		Option: module.Sprints,
-		Summary: "Deletes a planned sprint; its entries go back to the backlog unchanged. A running or closed " +
-			"sprint is the team's record and is not deleted (sprints.not_planned).",
-		SideEffects: "Deletes the sprint with its memberships and writes an audit entry.",
+		Summary: "Puts a planned sprint in the trash; its entries go back to the backlog unchanged. A running " +
+			"or closed sprint is the team's record and is not deleted (sprints.not_planned).",
+		SideEffects: "Trashes the sprint, ends its memberships and writes an audit entry.",
 		TokenScope:  itemsWrite,
 		Input: []usecase.Field{
 			{Name: "sprint_id", Kind: usecase.KindID, Required: true, Description: "The sprint."},
@@ -758,6 +760,72 @@ func (h DeleteSprint) Descriptor() usecase.Descriptor {
 				return nil, err
 			}
 			return usecase.Output{}, h.Execute(ctx, actor, id)
+		}),
+	}, sprintTarget)
+}
+
+// RestoreSprint brings a trashed sprint back, planned and without the entries it held: they went
+// back to the backlog when it went.
+type RestoreSprint struct{ Planner Planner }
+
+// Execute restores it.
+func (h RestoreSprint) Execute(ctx context.Context, actor appshared.ActorContext, id shared.ID) (domain.Sprint, error) {
+	if id.IsZero() {
+		return domain.Sprint{}, invalid("/sprint_id", "sprints.id_required")
+	}
+	var sprint domain.Sprint
+	if err := h.Planner.UnitOfWork.WithinReadOnly(ctx, actor.PersistenceScope(), func(ctx context.Context) error {
+		found, err := h.Planner.Sprints.Trashed(ctx, id)
+		sprint = found
+		return err
+	}); err != nil {
+		return domain.Sprint{}, err
+	}
+	if _, err := h.Planner.plan(ctx, actor, sprint.CollectionID, service.PermissionWriteItems, SprintRestoredAction, itemsWrite); err != nil {
+		return domain.Sprint{}, err
+	}
+	now := h.Planner.Clock.Now()
+	sprint.Version++
+	err := h.Planner.UnitOfWork.Within(ctx, actor.PersistenceScope(), func(ctx context.Context) error {
+		if err := h.Planner.Sprints.Restore(ctx, sprint.ID, now); err != nil {
+			return err
+		}
+		if err := h.Planner.changed(ctx, actor, SprintEntity, sprint.ID, sprint.CollectionID, SprintOutput(sprint)); err != nil {
+			return err
+		}
+		return h.Planner.record(ctx, actor, SprintRestoredAction, sprintTarget, sprint.ID, now,
+			audit.Change{Field: "collection_id", Classification: audit.Open, To: sprint.CollectionID.String()})
+	})
+	if err != nil {
+		return domain.Sprint{}, err
+	}
+	return sprint, nil
+}
+
+// Descriptor is the catalogue entry.
+func (h RestoreSprint) Descriptor() usecase.Descriptor {
+	return descriptor(usecase.Descriptor{
+		Name: RestoreSprintName, Permission: service.PermissionWriteItems,
+		Option: module.Sprints,
+		Summary: "Brings a sprint back from the trash, planned and without entries: the entries it held " +
+			"went back to the backlog when it went.",
+		SideEffects: "Restores the sprint and writes an audit entry.",
+		TokenScope:  itemsWrite,
+		Input: []usecase.Field{
+			{Name: "sprint_id", Kind: usecase.KindID, Required: true, Description: "The sprint."},
+		},
+		Audit:    usecase.AuditDeclaration{Action: SprintRestoredAction},
+		Activity: usecase.ActivityDeclaration{Exempt: "restoring a sprint changes no entry."},
+		Handler: usecase.HandlerFunc(func(ctx context.Context, actor appshared.ActorContext, in usecase.Input) (usecase.Output, error) {
+			id, err := in.ID("sprint_id")
+			if err != nil {
+				return nil, err
+			}
+			sprint, err := h.Execute(ctx, actor, id)
+			if err != nil {
+				return nil, err
+			}
+			return SprintOutput(sprint), nil
 		}),
 	}, sprintTarget)
 }

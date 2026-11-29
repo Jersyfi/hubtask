@@ -2556,6 +2556,9 @@ func (pending) UpdateSprint(w http.ResponseWriter, r *http.Request, _ openapi.Sp
 func (pending) DeleteSprint(w http.ResponseWriter, r *http.Request, _ openapi.SprintId) {
 	notAvailable(w, r)
 }
+func (pending) RestoreSprint(w http.ResponseWriter, r *http.Request, _ openapi.SprintId) {
+	notAvailable(w, r)
+}
 func (pending) StartSprint(w http.ResponseWriter, r *http.Request, _ openapi.SprintId) {
 	notAvailable(w, r)
 }
@@ -3251,6 +3254,9 @@ func (pending) UpdateRelease(w http.ResponseWriter, r *http.Request, _ openapi.R
 	notAvailable(w, r)
 }
 func (pending) DeleteRelease(w http.ResponseWriter, r *http.Request, _ openapi.ReleaseId) {
+	notAvailable(w, r)
+}
+func (pending) RestoreRelease(w http.ResponseWriter, r *http.Request, _ openapi.ReleaseId) {
 	notAvailable(w, r)
 }
 func (pending) PublishRelease(w http.ResponseWriter, r *http.Request, _ openapi.ReleaseId) {

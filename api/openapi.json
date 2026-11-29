@@ -980,11 +980,43 @@
         "operationId": "deleteRelease",
         "x-hubtask-rest": "generated",
         "x-hubtask-cli": "release rm",
-        "summary": "Delete a planned release",
-        "description": "Its entries are in no release afterwards and otherwise unchanged. A released one is the hub's record and stays (`releases.released`). Needs WRITE_ITEMS at the hub and Planning's option *Releases* in use there (`module.option_off`).\n",
+        "summary": "Put a planned release in the trash",
+        "description": "Until the workspace's trash period ends. Its entries are in no release afterwards and otherwise unchanged. A released one is the hub's record and stays (`releases.released`). Needs WRITE_ITEMS at the hub and Planning's option *Releases* in use there (`module.option_off`).\n",
         "responses": {
           "204": {
             "description": "Deleted"
+          },
+          "4XX": {
+            "$ref": "#/components/responses/Problem"
+          }
+        }
+      }
+    },
+    "/releases/{releaseId}:restore": {
+      "parameters": [
+        {
+          "$ref": "#/components/parameters/ReleaseId"
+        }
+      ],
+      "post": {
+        "tags": [
+          "planning"
+        ],
+        "operationId": "restoreRelease",
+        "x-hubtask-rest": "generated",
+        "x-hubtask-cli": "release restore",
+        "summary": "Bring a release back from the trash",
+        "description": "Planned and without entries: the entries it held left it when it went. Needs WRITE_ITEMS at the hub and Planning's option *Releases* in use there (`module.option_off`).\n",
+        "responses": {
+          "200": {
+            "description": "Restored",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Release"
+                }
+              }
+            }
           },
           "4XX": {
             "$ref": "#/components/responses/Problem"
@@ -1481,11 +1513,43 @@
         "operationId": "deleteSprint",
         "x-hubtask-rest": "generated",
         "x-hubtask-cli": "sprint rm",
-        "summary": "Delete a planned sprint",
-        "description": "Its entries go back to the backlog unchanged. A running or closed sprint is the team's record and stays (`sprints.not_planned`). Needs WRITE_ITEMS at the collection. Needs Planning's option *Sprints* in use at the collection's hub (`module.option_off`).\n",
+        "summary": "Put a planned sprint in the trash",
+        "description": "Until the workspace's trash period ends. Its entries go back to the backlog unchanged. A running or closed sprint is the team's record and stays (`sprints.not_planned`). Needs WRITE_ITEMS at the collection. Needs Planning's option *Sprints* in use at the collection's hub (`module.option_off`).\n",
         "responses": {
           "204": {
             "description": "Deleted"
+          },
+          "4XX": {
+            "$ref": "#/components/responses/Problem"
+          }
+        }
+      }
+    },
+    "/sprints/{sprintId}:restore": {
+      "parameters": [
+        {
+          "$ref": "#/components/parameters/SprintId"
+        }
+      ],
+      "post": {
+        "tags": [
+          "planning"
+        ],
+        "operationId": "restoreSprint",
+        "x-hubtask-rest": "generated",
+        "x-hubtask-cli": "sprint restore",
+        "summary": "Bring a sprint back from the trash",
+        "description": "Planned and without entries: the entries it held went back to the backlog when it went. Needs WRITE_ITEMS at the collection. Needs Planning's option *Sprints* in use at the collection's hub (`module.option_off`).\n",
+        "responses": {
+          "200": {
+            "description": "Restored",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Sprint"
+                }
+              }
+            }
           },
           "4XX": {
             "$ref": "#/components/responses/Problem"
@@ -16213,7 +16277,7 @@
         "x-hubtask-rest": "generated",
         "x-hubtask-rest-answer": "trashEntryResponse",
         "summary": "What is in the trash",
-        "description": "One entry per deletion, newest first - not one per deleted row. A hub with two hundred entries under it went into the trash as one act and comes back as one act, so what is listed is the root of each deletion: the thing somebody deleted. The batch beside it is what took the rest, and restoring the root brings all of it back.\nIt is the one trash: hubs, collections, entries, pages, whiteboards, goals and dashboards, each with the same `purge_after` and `held`, and restored through its own kind's `:restore`. A dashboard not shared with its place is listed to its owner alone. `kind` narrows it to one kind; a hub's trashed pages are the same list narrowed to that kind.\nThe list spans hubs, so it is narrowed to what the caller may see rather than refused: an entry deleted out of a hub the caller has no access to is not in the page. Pages can therefore be shorter than the requested size; walk on until has_more is false. A restricted page is listed only to the people its restriction admits.\n",
+        "description": "One entry per deletion, newest first - not one per deleted row. A hub with two hundred entries under it went into the trash as one act and comes back as one act, so what is listed is the root of each deletion: the thing somebody deleted. The batch beside it is what took the rest, and restoring the root brings all of it back.\nIt is the one trash: hubs, collections, entries, pages, whiteboards, goals, dashboards, sprints and releases, each with the same `purge_after` and `held`, and restored through its own kind's `:restore`. A dashboard not shared with its place is listed to its owner alone. `kind` narrows it to one kind; a hub's trashed pages are the same list narrowed to that kind.\nThe list spans hubs, so it is narrowed to what the caller may see rather than refused: an entry deleted out of a hub the caller has no access to is not in the page. Pages can therefore be shorter than the requested size; walk on until has_more is false. A restricted page is listed only to the people its restriction admits.\n",
         "parameters": [
           {
             "$ref": "#/components/parameters/Cursor"
@@ -16234,7 +16298,9 @@
                 "PAGE",
                 "WHITEBOARD",
                 "GOAL",
-                "DASHBOARD"
+                "DASHBOARD",
+                "SPRINT",
+                "RELEASE"
               ]
             }
           }
@@ -71483,9 +71549,11 @@
               "PAGE",
               "WHITEBOARD",
               "GOAL",
-              "DASHBOARD"
+              "DASHBOARD",
+              "SPRINT",
+              "RELEASE"
             ],
-            "description": "Which endpoint restores it: a container's, an entry's, a page's, a whiteboard's, a goal's or a dashboard's `:restore`. A client meeting a kind it does not know shows the entry without a restore.\n"
+            "description": "Which endpoint restores it: a container's, an entry's, a page's, a whiteboard's, a goal's, a dashboard's, a sprint's or a release's `:restore`. A client meeting a kind it does not know shows the entry without a restore.\n"
           },
           "id": {
             "type": "string",
@@ -71494,7 +71562,7 @@
           "trash_batch_id": {
             "type": "string",
             "format": "uuid",
-            "description": "The deletion every row of one act shares. It is what a restore is keyed on, and what tells a client that two entries went together. A page's or a whiteboard's is its own identifier: a page goes with the pages under it that were trashed at the same moment, and its restore brings back exactly those. A goal's and a dashboard's is its own identifier too: each goes alone.\n"
+            "description": "The deletion every row of one act shares. It is what a restore is keyed on, and what tells a client that two entries went together. A page's or a whiteboard's is its own identifier: a page goes with the pages under it that were trashed at the same moment, and its restore brings back exactly those. A goal's, a dashboard's, a sprint's and a release's is its own identifier too: each goes alone.\n"
           },
           "deleted_at": {
             "type": "string",
@@ -71531,15 +71599,15 @@
                 "type": "null"
               }
             ],
-            "description": "Who put it there. Null for a goal and a dashboard, and for anything deleted before the columns existed: those rows were never asked who, and answering from the audit trail would be taking a fact out of a source behind a permission most members do not hold - which is the whole reason this field is on the projection rather than left to a client to join.\n"
+            "description": "Who put it there. Null for a goal, a dashboard, a sprint and a release, and for anything deleted before the columns existed: those rows were never asked who, and answering from the audit trail would be taking a fact out of a source behind a permission most members do not hold - which is the whole reason this field is on the projection rather than left to a client to join.\n"
           },
           "title": {
             "type": "string",
-            "description": "The container's name, the entry's, the page's, the whiteboard's or the goal's title, the dashboard's name."
+            "description": "The container's name, the entry's, the page's, the whiteboard's or the goal's title, the dashboard's, the sprint's or the release's name.\n"
           },
           "subtype": {
             "type": "string",
-            "description": "HUB or COLLECTION for a container, TASK, WORK_PACKAGE or ACTIVITY for an entry, PAGE for a page, WHITEBOARD for a whiteboard, GOAL for a goal and DASHBOARD for a dashboard.\n"
+            "description": "HUB or COLLECTION for a container, TASK, WORK_PACKAGE or ACTIVITY for an entry, PAGE for a page, WHITEBOARD for a whiteboard, GOAL for a goal, DASHBOARD for a dashboard, SPRINT for a sprint and RELEASE for a release.\n"
           },
           "hub_id": {
             "type": [
@@ -71547,7 +71615,7 @@
               "null"
             ],
             "format": "uuid",
-            "description": "The hub it sits under, a page's and a whiteboard's included. Null for a hub, which is its own level, and for a goal or a dashboard of the workspace. Required and nullable rather than optional, like the two below it: this list mixes kinds by design, so a field that appeared only for some rows would be one a client could not read unconditionally.\n"
+            "description": "The hub it sits under, a page's and a whiteboard's included. Null for a hub, which is its own level, and for a goal or a dashboard of the workspace; a sprint's is its collection's hub. Required and nullable rather than optional, like the two below it: this list mixes kinds by design, so a field that appeared only for some rows would be one a client could not read unconditionally.\n"
           },
           "collection_id": {
             "type": [
@@ -71555,7 +71623,7 @@
               "null"
             ],
             "format": "uuid",
-            "description": "The collection an entry belongs to. Null for a container, a page, a whiteboard, a goal and a dashboard."
+            "description": "The collection an entry or a sprint belongs to. Null for a container, a page, a whiteboard, a goal, a dashboard and a release.\n"
           },
           "parent_id": {
             "type": [
@@ -71563,7 +71631,7 @@
               "null"
             ],
             "format": "uuid",
-            "description": "Where it would go back to - the hub of a collection, the entry above an entry, the page above a page, the goal above a goal. Null for a whiteboard and a dashboard, which sit in their hub.\n"
+            "description": "Where it would go back to - the hub of a collection, the entry above an entry, the page above a page, the goal above a goal. Null for a whiteboard, a dashboard and a release, which sit in their hub, and for a sprint, which sits in its collection.\n"
           },
           "version": {
             "type": "integer",

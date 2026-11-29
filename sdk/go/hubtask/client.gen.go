@@ -11417,6 +11417,8 @@ const (
 	TrashEntryKindGOAL       TrashEntryKind = "GOAL"
 	TrashEntryKindITEM       TrashEntryKind = "ITEM"
 	TrashEntryKindPAGE       TrashEntryKind = "PAGE"
+	TrashEntryKindRELEASE    TrashEntryKind = "RELEASE"
+	TrashEntryKindSPRINT     TrashEntryKind = "SPRINT"
 	TrashEntryKindWHITEBOARD TrashEntryKind = "WHITEBOARD"
 )
 
@@ -11432,6 +11434,10 @@ func (e TrashEntryKind) Valid() bool {
 	case TrashEntryKindITEM:
 		return true
 	case TrashEntryKindPAGE:
+		return true
+	case TrashEntryKindRELEASE:
+		return true
+	case TrashEntryKindSPRINT:
 		return true
 	case TrashEntryKindWHITEBOARD:
 		return true
@@ -13073,6 +13079,8 @@ const (
 	ListTrashParamsKindGOAL       ListTrashParamsKind = "GOAL"
 	ListTrashParamsKindITEM       ListTrashParamsKind = "ITEM"
 	ListTrashParamsKindPAGE       ListTrashParamsKind = "PAGE"
+	ListTrashParamsKindRELEASE    ListTrashParamsKind = "RELEASE"
+	ListTrashParamsKindSPRINT     ListTrashParamsKind = "SPRINT"
 	ListTrashParamsKindWHITEBOARD ListTrashParamsKind = "WHITEBOARD"
 )
 
@@ -13088,6 +13096,10 @@ func (e ListTrashParamsKind) Valid() bool {
 	case ListTrashParamsKindITEM:
 		return true
 	case ListTrashParamsKindPAGE:
+		return true
+	case ListTrashParamsKindRELEASE:
+		return true
+	case ListTrashParamsKindSPRINT:
 		return true
 	case ListTrashParamsKindWHITEBOARD:
 		return true
@@ -28165,13 +28177,13 @@ type TotpEnrollmentStart struct {
 
 // TrashEntry One deletion, as the trash lists it. A projection rather than the object: it carries what the view shows and what restoring it needs, and reading the entry back in full is a second request to the object's own endpoint.
 type TrashEntry struct {
-	// CollectionId The collection an entry belongs to. Null for a container, a page, a whiteboard, a goal and a dashboard.
+	// CollectionId The collection an entry or a sprint belongs to. Null for a container, a page, a whiteboard, a goal, a dashboard and a release.
 	CollectionId *openapi_types.UUID `json:"collection_id"`
 
 	// DeletedAt When it went in, and the moment the retention period runs from.
 	DeletedAt time.Time `json:"deleted_at"`
 
-	// DeletedBy Who put it there. Null for a goal and a dashboard, and for anything deleted before the columns existed: those rows were never asked who, and answering from the audit trail would be taking a fact out of a source behind a permission most members do not hold - which is the whole reason this field is on the projection rather than left to a client to join.
+	// DeletedBy Who put it there. Null for a goal, a dashboard, a sprint and a release, and for anything deleted before the columns existed: those rows were never asked who, and answering from the audit trail would be taking a fact out of a source behind a permission most members do not hold - which is the whole reason this field is on the projection rather than left to a client to join.
 	DeletedBy *Actor `json:"deleted_by"`
 
 	// Held Whether a legal hold or a restriction of processing keeps this deletion: a hold names the workspace, its hub or collection, the entry or one above or below it in the same deletion, or a person whose own data is in it; a restriction is on a person whose own data is in it. While it stands the automatic removal does not take the deletion, so `purge_after` is not when it goes - it goes at the first run after it ends and the moment has passed. `held_by` says which; which hold, and why, is the legal holds' to say. Deleting it for good or emptying the trash is a person's own act, and a restriction does not stop it.
@@ -28180,26 +28192,26 @@ type TrashEntry struct {
 	// HeldBy What keeps the deletion while `held` is true - a legal hold before a restriction where both apply - and null while it is not held.
 	HeldBy *TrashEntryHeldBy `json:"held_by,omitempty"`
 
-	// HubId The hub it sits under, a page's and a whiteboard's included. Null for a hub, which is its own level, and for a goal or a dashboard of the workspace. Required and nullable rather than optional, like the two below it: this list mixes kinds by design, so a field that appeared only for some rows would be one a client could not read unconditionally.
+	// HubId The hub it sits under, a page's and a whiteboard's included. Null for a hub, which is its own level, and for a goal or a dashboard of the workspace; a sprint's is its collection's hub. Required and nullable rather than optional, like the two below it: this list mixes kinds by design, so a field that appeared only for some rows would be one a client could not read unconditionally.
 	HubId *openapi_types.UUID `json:"hub_id"`
 	Id    openapi_types.UUID  `json:"id"`
 
-	// Kind Which endpoint restores it: a container's, an entry's, a page's, a whiteboard's, a goal's or a dashboard's `:restore`. A client meeting a kind it does not know shows the entry without a restore.
+	// Kind Which endpoint restores it: a container's, an entry's, a page's, a whiteboard's, a goal's, a dashboard's, a sprint's or a release's `:restore`. A client meeting a kind it does not know shows the entry without a restore.
 	Kind TrashEntryKind `json:"kind"`
 
-	// ParentId Where it would go back to - the hub of a collection, the entry above an entry, the page above a page, the goal above a goal. Null for a whiteboard and a dashboard, which sit in their hub.
+	// ParentId Where it would go back to - the hub of a collection, the entry above an entry, the page above a page, the goal above a goal. Null for a whiteboard, a dashboard and a release, which sit in their hub, and for a sprint, which sits in its collection.
 	ParentId *openapi_types.UUID `json:"parent_id"`
 
 	// PurgeAfter The earliest moment the automatic removal takes it, unless a legal hold or a restriction of processing keeps it (`held`): the workspace's trash period from `deleted_at`, and never sooner than the longest a device may stay offline, so that every device has learnt of the deletion first. The removal runs on its own schedule, so it goes at the first run after this moment. Deleting it for good or emptying the trash takes it at once.
 	PurgeAfter time.Time `json:"purge_after"`
 
-	// Subtype HUB or COLLECTION for a container, TASK, WORK_PACKAGE or ACTIVITY for an entry, PAGE for a page, WHITEBOARD for a whiteboard, GOAL for a goal and DASHBOARD for a dashboard.
+	// Subtype HUB or COLLECTION for a container, TASK, WORK_PACKAGE or ACTIVITY for an entry, PAGE for a page, WHITEBOARD for a whiteboard, GOAL for a goal, DASHBOARD for a dashboard, SPRINT for a sprint and RELEASE for a release.
 	Subtype string `json:"subtype"`
 
-	// Title The container's name, the entry's, the page's, the whiteboard's or the goal's title, the dashboard's name.
+	// Title The container's name, the entry's, the page's, the whiteboard's or the goal's title, the dashboard's, the sprint's or the release's name.
 	Title string `json:"title"`
 
-	// TrashBatchId The deletion every row of one act shares. It is what a restore is keyed on, and what tells a client that two entries went together. A page's or a whiteboard's is its own identifier: a page goes with the pages under it that were trashed at the same moment, and its restore brings back exactly those. A goal's and a dashboard's is its own identifier too: each goes alone.
+	// TrashBatchId The deletion every row of one act shares. It is what a restore is keyed on, and what tells a client that two entries went together. A page's or a whiteboard's is its own identifier: a page goes with the pages under it that were trashed at the same moment, and its restore brings back exactly those. A goal's, a dashboard's, a sprint's and a release's is its own identifier too: each goes alone.
 	TrashBatchId openapi_types.UUID `json:"trash_batch_id"`
 
 	// Version The row's version, so a restore can be sent with the version it was read at.
@@ -28209,7 +28221,7 @@ type TrashEntry struct {
 // TrashEntryHeldBy What keeps the deletion while `held` is true - a legal hold before a restriction where both apply - and null while it is not held.
 type TrashEntryHeldBy string
 
-// TrashEntryKind Which endpoint restores it: a container's, an entry's, a page's, a whiteboard's, a goal's or a dashboard's `:restore`. A client meeting a kind it does not know shows the entry without a restore.
+// TrashEntryKind Which endpoint restores it: a container's, an entry's, a page's, a whiteboard's, a goal's, a dashboard's, a sprint's or a release's `:restore`. A client meeting a kind it does not know shows the entry without a restore.
 type TrashEntryKind string
 
 // TrashPage defines model for TrashPage.
@@ -44743,9 +44755,9 @@ type ClientInterface interface {
 	// Corresponds with POST /references:resolve (the `ResolveReferences` operationId).
 	ResolveReferences(ctx context.Context, body ResolveReferencesJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
-	// DeleteRelease Delete a planned release
+	// DeleteRelease Put a planned release in the trash
 	//
-	// Its entries are in no release afterwards and otherwise unchanged. A released one is the hub's record and stays (`releases.released`). Needs WRITE_ITEMS at the hub and Planning's option *Releases* in use there (`module.option_off`).
+	// Until the workspace's trash period ends. Its entries are in no release afterwards and otherwise unchanged. A released one is the hub's record and stays (`releases.released`). Needs WRITE_ITEMS at the hub and Planning's option *Releases* in use there (`module.option_off`).
 	//
 	// Corresponds with DELETE /releases/{releaseId} (the `DeleteRelease` operationId).
 	DeleteRelease(ctx context.Context, releaseId ReleaseId, reqEditors ...RequestEditorFn) (*http.Response, error)
@@ -44828,6 +44840,13 @@ type ClientInterface interface {
 	//
 	// Corresponds with POST /releases/{releaseId}:publish (the `PublishRelease` operationId).
 	PublishRelease(ctx context.Context, releaseId ReleaseId, body PublishReleaseJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// RestoreRelease Bring a release back from the trash
+	//
+	// Planned and without entries: the entries it held left it when it went. Needs WRITE_ITEMS at the hub and Planning's option *Releases* in use there (`module.option_off`).
+	//
+	// Corresponds with POST /releases/{releaseId}:restore (the `RestoreRelease` operationId).
+	RestoreRelease(ctx context.Context, releaseId ReleaseId, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// ListReplyTemplates The workspace's canned replies
 	//
@@ -45597,9 +45616,9 @@ type ClientInterface interface {
 	// Corresponds with GET /sprints (the `ListMyRunningSprints` operationId).
 	ListMyRunningSprints(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
 
-	// DeleteSprint Delete a planned sprint
+	// DeleteSprint Put a planned sprint in the trash
 	//
-	// Its entries go back to the backlog unchanged. A running or closed sprint is the team's record and stays (`sprints.not_planned`). Needs WRITE_ITEMS at the collection. Needs Planning's option *Sprints* in use at the collection's hub (`module.option_off`).
+	// Until the workspace's trash period ends. Its entries go back to the backlog unchanged. A running or closed sprint is the team's record and stays (`sprints.not_planned`). Needs WRITE_ITEMS at the collection. Needs Planning's option *Sprints* in use at the collection's hub (`module.option_off`).
 	//
 	// Corresponds with DELETE /sprints/{sprintId} (the `DeleteSprint` operationId).
 	DeleteSprint(ctx context.Context, sprintId SprintId, reqEditors ...RequestEditorFn) (*http.Response, error)
@@ -45682,6 +45701,13 @@ type ClientInterface interface {
 	//
 	// Corresponds with POST /sprints/{sprintId}:close (the `CloseSprint` operationId).
 	CloseSprint(ctx context.Context, sprintId SprintId, body CloseSprintJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// RestoreSprint Bring a sprint back from the trash
+	//
+	// Planned and without entries: the entries it held went back to the backlog when it went. Needs WRITE_ITEMS at the collection. Needs Planning's option *Sprints* in use at the collection's hub (`module.option_off`).
+	//
+	// Corresponds with POST /sprints/{sprintId}:restore (the `RestoreSprint` operationId).
+	RestoreSprint(ctx context.Context, sprintId SprintId, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// StartSprint Start a sprint
 	//
@@ -46743,7 +46769,7 @@ type ClientInterface interface {
 	// ListTrash What is in the trash
 	//
 	// One entry per deletion, newest first - not one per deleted row. A hub with two hundred entries under it went into the trash as one act and comes back as one act, so what is listed is the root of each deletion: the thing somebody deleted. The batch beside it is what took the rest, and restoring the root brings all of it back.
-	// It is the one trash: hubs, collections, entries, pages, whiteboards, goals and dashboards, each with the same `purge_after` and `held`, and restored through its own kind's `:restore`. A dashboard not shared with its place is listed to its owner alone. `kind` narrows it to one kind; a hub's trashed pages are the same list narrowed to that kind.
+	// It is the one trash: hubs, collections, entries, pages, whiteboards, goals, dashboards, sprints and releases, each with the same `purge_after` and `held`, and restored through its own kind's `:restore`. A dashboard not shared with its place is listed to its owner alone. `kind` narrows it to one kind; a hub's trashed pages are the same list narrowed to that kind.
 	// The list spans hubs, so it is narrowed to what the caller may see rather than refused: an entry deleted out of a hub the caller has no access to is not in the page. Pages can therefore be shorter than the requested size; walk on until has_more is false. A restricted page is listed only to the people its restriction admits.
 	//
 	// Corresponds with GET /trash (the `ListTrash` operationId).
@@ -67882,9 +67908,9 @@ func (c *Client) ResolveReferences(ctx context.Context, body ResolveReferencesJS
 	return c.Client.Do(req)
 }
 
-// DeleteRelease Delete a planned release
+// DeleteRelease Put a planned release in the trash
 //
-// Its entries are in no release afterwards and otherwise unchanged. A released one is the hub's record and stays (`releases.released`). Needs WRITE_ITEMS at the hub and Planning's option *Releases* in use there (`module.option_off`).
+// Until the workspace's trash period ends. Its entries are in no release afterwards and otherwise unchanged. A released one is the hub's record and stays (`releases.released`). Needs WRITE_ITEMS at the hub and Planning's option *Releases* in use there (`module.option_off`).
 //
 // Corresponds with DELETE /releases/{releaseId} (the `DeleteRelease` operationId).
 func (c *Client) DeleteRelease(ctx context.Context, releaseId ReleaseId, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -68058,6 +68084,23 @@ func (c *Client) PublishReleaseWithBody(ctx context.Context, releaseId ReleaseId
 // Corresponds with POST /releases/{releaseId}:publish (the `PublishRelease` operationId).
 func (c *Client) PublishRelease(ctx context.Context, releaseId ReleaseId, body PublishReleaseJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewPublishReleaseRequest(c.Server, releaseId, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// RestoreRelease Bring a release back from the trash
+//
+// Planned and without entries: the entries it held left it when it went. Needs WRITE_ITEMS at the hub and Planning's option *Releases* in use there (`module.option_off`).
+//
+// Corresponds with POST /releases/{releaseId}:restore (the `RestoreRelease` operationId).
+func (c *Client) RestoreRelease(ctx context.Context, releaseId ReleaseId, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewRestoreReleaseRequest(c.Server, releaseId)
 	if err != nil {
 		return nil, err
 	}
@@ -69646,9 +69689,9 @@ func (c *Client) ListMyRunningSprints(ctx context.Context, reqEditors ...Request
 	return c.Client.Do(req)
 }
 
-// DeleteSprint Delete a planned sprint
+// DeleteSprint Put a planned sprint in the trash
 //
-// Its entries go back to the backlog unchanged. A running or closed sprint is the team's record and stays (`sprints.not_planned`). Needs WRITE_ITEMS at the collection. Needs Planning's option *Sprints* in use at the collection's hub (`module.option_off`).
+// Until the workspace's trash period ends. Its entries go back to the backlog unchanged. A running or closed sprint is the team's record and stays (`sprints.not_planned`). Needs WRITE_ITEMS at the collection. Needs Planning's option *Sprints* in use at the collection's hub (`module.option_off`).
 //
 // Corresponds with DELETE /sprints/{sprintId} (the `DeleteSprint` operationId).
 func (c *Client) DeleteSprint(ctx context.Context, sprintId SprintId, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -69822,6 +69865,23 @@ func (c *Client) CloseSprintWithBody(ctx context.Context, sprintId SprintId, con
 // Corresponds with POST /sprints/{sprintId}:close (the `CloseSprint` operationId).
 func (c *Client) CloseSprint(ctx context.Context, sprintId SprintId, body CloseSprintJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewCloseSprintRequest(c.Server, sprintId, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// RestoreSprint Bring a sprint back from the trash
+//
+// Planned and without entries: the entries it held went back to the backlog when it went. Needs WRITE_ITEMS at the collection. Needs Planning's option *Sprints* in use at the collection's hub (`module.option_off`).
+//
+// Corresponds with POST /sprints/{sprintId}:restore (the `RestoreSprint` operationId).
+func (c *Client) RestoreSprint(ctx context.Context, sprintId SprintId, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewRestoreSprintRequest(c.Server, sprintId)
 	if err != nil {
 		return nil, err
 	}
@@ -71982,7 +72042,7 @@ func (c *Client) WithdrawTimesheet(ctx context.Context, week WeekOfTimesheet, re
 // ListTrash What is in the trash
 //
 // One entry per deletion, newest first - not one per deleted row. A hub with two hundred entries under it went into the trash as one act and comes back as one act, so what is listed is the root of each deletion: the thing somebody deleted. The batch beside it is what took the rest, and restoring the root brings all of it back.
-// It is the one trash: hubs, collections, entries, pages, whiteboards, goals and dashboards, each with the same `purge_after` and `held`, and restored through its own kind's `:restore`. A dashboard not shared with its place is listed to its owner alone. `kind` narrows it to one kind; a hub's trashed pages are the same list narrowed to that kind.
+// It is the one trash: hubs, collections, entries, pages, whiteboards, goals, dashboards, sprints and releases, each with the same `purge_after` and `held`, and restored through its own kind's `:restore`. A dashboard not shared with its place is listed to its owner alone. `kind` narrows it to one kind; a hub's trashed pages are the same list narrowed to that kind.
 // The list spans hubs, so it is narrowed to what the caller may see rather than refused: an entry deleted out of a hub the caller has no access to is not in the page. Pages can therefore be shorter than the requested size; walk on until has_more is false. A restricted page is listed only to the people its restriction admits.
 //
 // Corresponds with GET /trash (the `ListTrash` operationId).
@@ -108434,6 +108494,40 @@ func NewPublishReleaseRequestWithBody(server string, releaseId ReleaseId, conten
 	return req, nil
 }
 
+// NewRestoreReleaseRequest constructs an http.Request for the RestoreRelease method
+func NewRestoreReleaseRequest(server string, releaseId ReleaseId) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "releaseId", releaseId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/releases/%s:restore", pathParam0)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
 // NewListReplyTemplatesRequest constructs an http.Request for the ListReplyTemplates method
 func NewListReplyTemplatesRequest(server string) (*http.Request, error) {
 	var err error
@@ -111148,6 +111242,40 @@ func NewCloseSprintRequestWithBody(server string, sprintId SprintId, contentType
 	}
 
 	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewRestoreSprintRequest constructs an http.Request for the RestoreSprint method
+func NewRestoreSprintRequest(server string, sprintId SprintId) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "sprintId", sprintId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/sprints/%s:restore", pathParam0)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
 
 	return req, nil
 }
@@ -127524,9 +127652,9 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with POST /references:resolve (the `ResolveReferences` operationId).
 	ResolveReferencesWithResponse(ctx context.Context, body ResolveReferencesJSONRequestBody, reqEditors ...RequestEditorFn) (*ResolveReferencesResult, error)
 
-	// DeleteReleaseWithResponse Delete a planned release
+	// DeleteReleaseWithResponse Put a planned release in the trash
 	//
-	// Its entries are in no release afterwards and otherwise unchanged. A released one is the hub's record and stays (`releases.released`). Needs WRITE_ITEMS at the hub and Planning's option *Releases* in use there (`module.option_off`).
+	// Until the workspace's trash period ends. Its entries are in no release afterwards and otherwise unchanged. A released one is the hub's record and stays (`releases.released`). Needs WRITE_ITEMS at the hub and Planning's option *Releases* in use there (`module.option_off`).
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -127613,6 +127741,15 @@ type ClientWithResponsesInterface interface {
 	//
 	// Corresponds with POST /releases/{releaseId}:publish (the `PublishRelease` operationId).
 	PublishReleaseWithResponse(ctx context.Context, releaseId ReleaseId, body PublishReleaseJSONRequestBody, reqEditors ...RequestEditorFn) (*PublishReleaseResult, error)
+
+	// RestoreReleaseWithResponse Bring a release back from the trash
+	//
+	// Planned and without entries: the entries it held left it when it went. Needs WRITE_ITEMS at the hub and Planning's option *Releases* in use there (`module.option_off`).
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /releases/{releaseId}:restore (the `RestoreRelease` operationId).
+	RestoreReleaseWithResponse(ctx context.Context, releaseId ReleaseId, reqEditors ...RequestEditorFn) (*RestoreReleaseResult, error)
 
 	// ListReplyTemplatesWithResponse The workspace's canned replies
 	//
@@ -128444,9 +128581,9 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with GET /sprints (the `ListMyRunningSprints` operationId).
 	ListMyRunningSprintsWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*ListMyRunningSprintsResult, error)
 
-	// DeleteSprintWithResponse Delete a planned sprint
+	// DeleteSprintWithResponse Put a planned sprint in the trash
 	//
-	// Its entries go back to the backlog unchanged. A running or closed sprint is the team's record and stays (`sprints.not_planned`). Needs WRITE_ITEMS at the collection. Needs Planning's option *Sprints* in use at the collection's hub (`module.option_off`).
+	// Until the workspace's trash period ends. Its entries go back to the backlog unchanged. A running or closed sprint is the team's record and stays (`sprints.not_planned`). Needs WRITE_ITEMS at the collection. Needs Planning's option *Sprints* in use at the collection's hub (`module.option_off`).
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -128533,6 +128670,15 @@ type ClientWithResponsesInterface interface {
 	//
 	// Corresponds with POST /sprints/{sprintId}:close (the `CloseSprint` operationId).
 	CloseSprintWithResponse(ctx context.Context, sprintId SprintId, body CloseSprintJSONRequestBody, reqEditors ...RequestEditorFn) (*CloseSprintResult, error)
+
+	// RestoreSprintWithResponse Bring a sprint back from the trash
+	//
+	// Planned and without entries: the entries it held went back to the backlog when it went. Needs WRITE_ITEMS at the collection. Needs Planning's option *Sprints* in use at the collection's hub (`module.option_off`).
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /sprints/{sprintId}:restore (the `RestoreSprint` operationId).
+	RestoreSprintWithResponse(ctx context.Context, sprintId SprintId, reqEditors ...RequestEditorFn) (*RestoreSprintResult, error)
 
 	// StartSprintWithResponse Start a sprint
 	//
@@ -129676,7 +129822,7 @@ type ClientWithResponsesInterface interface {
 	// ListTrashWithResponse What is in the trash
 	//
 	// One entry per deletion, newest first - not one per deleted row. A hub with two hundred entries under it went into the trash as one act and comes back as one act, so what is listed is the root of each deletion: the thing somebody deleted. The batch beside it is what took the rest, and restoring the root brings all of it back.
-	// It is the one trash: hubs, collections, entries, pages, whiteboards, goals and dashboards, each with the same `purge_after` and `held`, and restored through its own kind's `:restore`. A dashboard not shared with its place is listed to its owner alone. `kind` narrows it to one kind; a hub's trashed pages are the same list narrowed to that kind.
+	// It is the one trash: hubs, collections, entries, pages, whiteboards, goals, dashboards, sprints and releases, each with the same `purge_after` and `held`, and restored through its own kind's `:restore`. A dashboard not shared with its place is listed to its owner alone. `kind` narrows it to one kind; a hub's trashed pages are the same list narrowed to that kind.
 	// The list spans hubs, so it is narrowed to what the caller may see rather than refused: an entry deleted out of a hub the caller has no access to is not in the page. Pages can therefore be shorter than the requested size; walk on until has_more is false. A restricted page is listed only to the people its restriction admits.
 	//
 	// Returns a wrapper object for the known response body format(s).
@@ -166922,6 +167068,54 @@ func (r PublishReleaseResult) ContentType() string {
 	return ""
 }
 
+type RestoreReleaseResult struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *Release
+	// ApplicationproblemJSON4XX the response for an HTTP 4XX `application/problem+json` response
+	ApplicationproblemJSON4XX *Problem
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r RestoreReleaseResult) GetJSON200() *Release {
+	return r.JSON200
+}
+
+// GetApplicationproblemJSON4XX returns the response for an HTTP 4XX `application/problem+json` response
+func (r RestoreReleaseResult) GetApplicationproblemJSON4XX() *Problem {
+	return r.ApplicationproblemJSON4XX
+}
+
+// GetBody returns the raw response body bytes
+func (r RestoreReleaseResult) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r RestoreReleaseResult) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r RestoreReleaseResult) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r RestoreReleaseResult) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
 type ListReplyTemplatesResult struct {
 	Body         []byte
 	HTTPResponse *http.Response
@@ -169765,6 +169959,54 @@ func (r CloseSprintResult) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r CloseSprintResult) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type RestoreSprintResult struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *Sprint
+	// ApplicationproblemJSON4XX the response for an HTTP 4XX `application/problem+json` response
+	ApplicationproblemJSON4XX *Problem
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r RestoreSprintResult) GetJSON200() *Sprint {
+	return r.JSON200
+}
+
+// GetApplicationproblemJSON4XX returns the response for an HTTP 4XX `application/problem+json` response
+func (r RestoreSprintResult) GetApplicationproblemJSON4XX() *Problem {
+	return r.ApplicationproblemJSON4XX
+}
+
+// GetBody returns the raw response body bytes
+func (r RestoreSprintResult) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r RestoreSprintResult) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r RestoreSprintResult) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r RestoreSprintResult) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -192634,9 +192876,9 @@ func (c *ClientWithResponses) ResolveReferencesWithResponse(ctx context.Context,
 	return ParseResolveReferencesResult(rsp)
 }
 
-// DeleteReleaseWithResponse Delete a planned release
+// DeleteReleaseWithResponse Put a planned release in the trash
 //
-// Its entries are in no release afterwards and otherwise unchanged. A released one is the hub's record and stays (`releases.released`). Needs WRITE_ITEMS at the hub and Planning's option *Releases* in use there (`module.option_off`).
+// Until the workspace's trash period ends. Its entries are in no release afterwards and otherwise unchanged. A released one is the hub's record and stays (`releases.released`). Needs WRITE_ITEMS at the hub and Planning's option *Releases* in use there (`module.option_off`).
 //
 // Returns a wrapper object for the known response body format(s).
 //
@@ -192782,6 +193024,21 @@ func (c *ClientWithResponses) PublishReleaseWithResponse(ctx context.Context, re
 		return nil, err
 	}
 	return ParsePublishReleaseResult(rsp)
+}
+
+// RestoreReleaseWithResponse Bring a release back from the trash
+//
+// Planned and without entries: the entries it held left it when it went. Needs WRITE_ITEMS at the hub and Planning's option *Releases* in use there (`module.option_off`).
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /releases/{releaseId}:restore (the `RestoreRelease` operationId).
+func (c *ClientWithResponses) RestoreReleaseWithResponse(ctx context.Context, releaseId ReleaseId, reqEditors ...RequestEditorFn) (*RestoreReleaseResult, error) {
+	rsp, err := c.RestoreRelease(ctx, releaseId, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseRestoreReleaseResult(rsp)
 }
 
 // ListReplyTemplatesWithResponse The workspace's canned replies
@@ -194100,9 +194357,9 @@ func (c *ClientWithResponses) ListMyRunningSprintsWithResponse(ctx context.Conte
 	return ParseListMyRunningSprintsResult(rsp)
 }
 
-// DeleteSprintWithResponse Delete a planned sprint
+// DeleteSprintWithResponse Put a planned sprint in the trash
 //
-// Its entries go back to the backlog unchanged. A running or closed sprint is the team's record and stays (`sprints.not_planned`). Needs WRITE_ITEMS at the collection. Needs Planning's option *Sprints* in use at the collection's hub (`module.option_off`).
+// Until the workspace's trash period ends. Its entries go back to the backlog unchanged. A running or closed sprint is the team's record and stays (`sprints.not_planned`). Needs WRITE_ITEMS at the collection. Needs Planning's option *Sprints* in use at the collection's hub (`module.option_off`).
 //
 // Returns a wrapper object for the known response body format(s).
 //
@@ -194248,6 +194505,21 @@ func (c *ClientWithResponses) CloseSprintWithResponse(ctx context.Context, sprin
 		return nil, err
 	}
 	return ParseCloseSprintResult(rsp)
+}
+
+// RestoreSprintWithResponse Bring a sprint back from the trash
+//
+// Planned and without entries: the entries it held went back to the backlog when it went. Needs WRITE_ITEMS at the collection. Needs Planning's option *Sprints* in use at the collection's hub (`module.option_off`).
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /sprints/{sprintId}:restore (the `RestoreSprint` operationId).
+func (c *ClientWithResponses) RestoreSprintWithResponse(ctx context.Context, sprintId SprintId, reqEditors ...RequestEditorFn) (*RestoreSprintResult, error) {
+	rsp, err := c.RestoreSprint(ctx, sprintId, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseRestoreSprintResult(rsp)
 }
 
 // StartSprintWithResponse Start a sprint
@@ -196046,7 +196318,7 @@ func (c *ClientWithResponses) WithdrawTimesheetWithResponse(ctx context.Context,
 // ListTrashWithResponse What is in the trash
 //
 // One entry per deletion, newest first - not one per deleted row. A hub with two hundred entries under it went into the trash as one act and comes back as one act, so what is listed is the root of each deletion: the thing somebody deleted. The batch beside it is what took the rest, and restoring the root brings all of it back.
-// It is the one trash: hubs, collections, entries, pages, whiteboards, goals and dashboards, each with the same `purge_after` and `held`, and restored through its own kind's `:restore`. A dashboard not shared with its place is listed to its owner alone. `kind` narrows it to one kind; a hub's trashed pages are the same list narrowed to that kind.
+// It is the one trash: hubs, collections, entries, pages, whiteboards, goals, dashboards, sprints and releases, each with the same `purge_after` and `held`, and restored through its own kind's `:restore`. A dashboard not shared with its place is listed to its owner alone. `kind` narrows it to one kind; a hub's trashed pages are the same list narrowed to that kind.
 // The list spans hubs, so it is narrowed to what the caller may see rather than refused: an entry deleted out of a hub the caller has no access to is not in the page. Pages can therefore be shorter than the requested size; walk on until has_more is false. A restricted page is listed only to the people its restriction admits.
 //
 // Returns a wrapper object for the known response body format(s).
@@ -223037,6 +223309,39 @@ func ParsePublishReleaseResult(rsp *http.Response) (*PublishReleaseResult, error
 	return response, nil
 }
 
+// ParseRestoreReleaseResult parses an HTTP response from a RestoreReleaseWithResponse call
+func ParseRestoreReleaseResult(rsp *http.Response) (*RestoreReleaseResult, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &RestoreReleaseResult{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest Release
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode/100 == 4:
+		var dest Problem
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON4XX = &dest
+
+	}
+
+	return response, nil
+}
+
 // ParseListReplyTemplatesResult parses an HTTP response from a ListReplyTemplatesWithResponse call
 func ParseListReplyTemplatesResult(rsp *http.Response) (*ListReplyTemplatesResult, error) {
 	bodyBytes, err := io.ReadAll(rsp.Body)
@@ -225002,6 +225307,39 @@ func ParseCloseSprintResult(rsp *http.Response) (*CloseSprintResult, error) {
 	switch {
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
 		var dest SprintClosure
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode/100 == 4:
+		var dest Problem
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON4XX = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseRestoreSprintResult parses an HTTP response from a RestoreSprintWithResponse call
+func ParseRestoreSprintResult(rsp *http.Response) (*RestoreSprintResult, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &RestoreSprintResult{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest Sprint
 		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}

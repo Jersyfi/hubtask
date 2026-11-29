@@ -18,7 +18,7 @@ UPDATE sprint SET
   completed_value = sqlc.arg('completed_value'), completed_count = sqlc.arg('completed_count'),
   started_at = sqlc.narg('started_at'), closed_at = sqlc.narg('closed_at'),
   updated_at = sqlc.arg('updated_at'), version = version + 1
-WHERE tenant_id = current_tenant_id() AND id = sqlc.arg('id')::uuid
+WHERE tenant_id = current_tenant_id() AND id = sqlc.arg('id')::uuid AND deleted_at IS NULL
   AND version = sqlc.arg('expected_version')::int;
 
 -- name: FindSprint :one
@@ -26,7 +26,15 @@ SELECT id, collection_id, name, goal, start_on, end_on, state, unit, committed_v
   committed_count, completed_value, completed_count, started_at, closed_at, created_at,
   created_by, updated_at, version
 FROM sprint
-WHERE tenant_id = current_tenant_id() AND id = sqlc.arg('id')::uuid;
+WHERE tenant_id = current_tenant_id() AND id = sqlc.arg('id')::uuid AND deleted_at IS NULL;
+
+-- name: FindTrashedSprint :one
+-- A sprint in the trash, read for its restore.
+SELECT id, collection_id, name, goal, start_on, end_on, state, unit, committed_value,
+  committed_count, completed_value, completed_count, started_at, closed_at, created_at,
+  created_by, updated_at, version
+FROM sprint
+WHERE tenant_id = current_tenant_id() AND id = sqlc.arg('id')::uuid AND deleted_at IS NOT NULL;
 
 -- name: LockSprint :one
 -- A sprint read under its row lock, so that a change of its entries or state waits for a start,
@@ -35,7 +43,7 @@ SELECT id, collection_id, name, goal, start_on, end_on, state, unit, committed_v
   committed_count, completed_value, completed_count, started_at, closed_at, created_at,
   created_by, updated_at, version
 FROM sprint
-WHERE tenant_id = current_tenant_id() AND id = sqlc.arg('id')::uuid
+WHERE tenant_id = current_tenant_id() AND id = sqlc.arg('id')::uuid AND deleted_at IS NULL
 FOR UPDATE;
 
 -- name: CountSprintEntries :one
@@ -57,12 +65,27 @@ SELECT id, collection_id, name, goal, start_on, end_on, state, unit, committed_v
   created_by, updated_at, version
 FROM sprint
 WHERE tenant_id = current_tenant_id() AND collection_id = sqlc.arg('collection_id')::uuid
+  AND deleted_at IS NULL
   AND (sqlc.arg('state')::text = '' OR state = sqlc.arg('state')::text)
 ORDER BY start_on DESC, id
 LIMIT sqlc.arg('max')::int;
 
--- name: DeleteSprint :execrows
-DELETE FROM sprint WHERE tenant_id = current_tenant_id() AND id = sqlc.arg('id')::uuid;
+-- name: TrashSprint :execrows
+-- Puts a planned sprint in the trash; a running or closed one is the team's record and stays.
+UPDATE sprint SET deleted_at = sqlc.arg('at'), updated_at = sqlc.arg('at'), version = version + 1
+WHERE tenant_id = current_tenant_id() AND id = sqlc.arg('id')::uuid AND deleted_at IS NULL
+  AND state = 'PLANNED';
+
+-- name: EndOpenSprintEntries :exec
+-- A trashed sprint's open memberships end at its trash, so its entries are back in the backlog at
+-- once and a restore brings the sprint back without them.
+UPDATE sprint_entry SET removed_at = sqlc.arg('at')
+WHERE tenant_id = current_tenant_id() AND sprint_id = sqlc.arg('sprint_id')::uuid
+  AND removed_at IS NULL AND outcome IS NULL;
+
+-- name: RestoreSprint :execrows
+UPDATE sprint SET deleted_at = NULL, updated_at = sqlc.arg('at'), version = version + 1
+WHERE tenant_id = current_tenant_id() AND id = sqlc.arg('id')::uuid AND deleted_at IS NOT NULL;
 
 -- name: ListSprintEntries :many
 -- A sprint's memberships with each entry's completion, the open ones and its history; a trashed
@@ -160,7 +183,7 @@ WHERE x.tenant_id = current_tenant_id() AND wi.deleted_at IS NULL
 -- and the entries outside the trash in them now.
 WITH sprints AS MATERIALIZED (
   SELECT sp.id FROM sprint sp
-  WHERE sp.tenant_id = current_tenant_id()
+  WHERE sp.tenant_id = current_tenant_id() AND sp.deleted_at IS NULL
     AND (sqlc.narg('hub_id')::uuid IS NULL OR sp.collection_id IN (
       SELECT c.id FROM container c
       WHERE c.tenant_id = current_tenant_id() AND c.parent_id = sqlc.narg('hub_id')::uuid))

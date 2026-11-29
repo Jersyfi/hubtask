@@ -2846,7 +2846,12 @@ var generatedCommands = []door{
 			{Name: "item_ids", Kind: "strings", Help: "", Required: true},
 		},
 		HasBody: true, BodyRequired: true, IfMatch: false, StepUp: false, List: false, Columns: []string{"id", "name", "state", "version"}},
-	{Group: "release", Verb: "rm", OperationID: "deleteRelease", Method: "DELETE", Path: "/releases/{releaseId}", Summary: "Delete a planned release",
+	{Group: "release", Verb: "restore", OperationID: "restoreRelease", Method: "POST", Path: "/releases/{releaseId}:restore", Summary: "Bring a release back from the trash",
+		PathParams: []doorParam{
+			{Name: "releaseId", Kind: "uuid", Help: "", Required: true},
+		},
+		HasBody: false, BodyRequired: false, IfMatch: false, StepUp: false, List: false, Columns: []string{"id", "name", "state", "version"}},
+	{Group: "release", Verb: "rm", OperationID: "deleteRelease", Method: "DELETE", Path: "/releases/{releaseId}", Summary: "Put a planned release in the trash",
 		PathParams: []doorParam{
 			{Name: "releaseId", Kind: "uuid", Help: "", Required: true},
 		},
@@ -3189,7 +3194,12 @@ var generatedCommands = []door{
 			{Name: "item_ids", Kind: "strings", Help: "", Required: true},
 		},
 		HasBody: true, BodyRequired: true, IfMatch: false, StepUp: false, List: false, Columns: []string{"id", "name", "state", "version"}},
-	{Group: "sprint", Verb: "rm", OperationID: "deleteSprint", Method: "DELETE", Path: "/sprints/{sprintId}", Summary: "Delete a planned sprint",
+	{Group: "sprint", Verb: "restore", OperationID: "restoreSprint", Method: "POST", Path: "/sprints/{sprintId}:restore", Summary: "Bring a sprint back from the trash",
+		PathParams: []doorParam{
+			{Name: "sprintId", Kind: "uuid", Help: "", Required: true},
+		},
+		HasBody: false, BodyRequired: false, IfMatch: false, StepUp: false, List: false, Columns: []string{"id", "name", "state", "version"}},
+	{Group: "sprint", Verb: "rm", OperationID: "deleteSprint", Method: "DELETE", Path: "/sprints/{sprintId}", Summary: "Put a planned sprint in the trash",
 		PathParams: []doorParam{
 			{Name: "sprintId", Kind: "uuid", Help: "", Required: true},
 		},

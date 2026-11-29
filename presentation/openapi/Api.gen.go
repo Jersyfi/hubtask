@@ -11411,6 +11411,8 @@ const (
 	TrashEntryKindGOAL       TrashEntryKind = "GOAL"
 	TrashEntryKindITEM       TrashEntryKind = "ITEM"
 	TrashEntryKindPAGE       TrashEntryKind = "PAGE"
+	TrashEntryKindRELEASE    TrashEntryKind = "RELEASE"
+	TrashEntryKindSPRINT     TrashEntryKind = "SPRINT"
 	TrashEntryKindWHITEBOARD TrashEntryKind = "WHITEBOARD"
 )
 
@@ -11426,6 +11428,10 @@ func (e TrashEntryKind) Valid() bool {
 	case TrashEntryKindITEM:
 		return true
 	case TrashEntryKindPAGE:
+		return true
+	case TrashEntryKindRELEASE:
+		return true
+	case TrashEntryKindSPRINT:
 		return true
 	case TrashEntryKindWHITEBOARD:
 		return true
@@ -13067,6 +13073,8 @@ const (
 	ListTrashParamsKindGOAL       ListTrashParamsKind = "GOAL"
 	ListTrashParamsKindITEM       ListTrashParamsKind = "ITEM"
 	ListTrashParamsKindPAGE       ListTrashParamsKind = "PAGE"
+	ListTrashParamsKindRELEASE    ListTrashParamsKind = "RELEASE"
+	ListTrashParamsKindSPRINT     ListTrashParamsKind = "SPRINT"
 	ListTrashParamsKindWHITEBOARD ListTrashParamsKind = "WHITEBOARD"
 )
 
@@ -13082,6 +13090,10 @@ func (e ListTrashParamsKind) Valid() bool {
 	case ListTrashParamsKindITEM:
 		return true
 	case ListTrashParamsKindPAGE:
+		return true
+	case ListTrashParamsKindRELEASE:
+		return true
+	case ListTrashParamsKindSPRINT:
 		return true
 	case ListTrashParamsKindWHITEBOARD:
 		return true
@@ -28159,13 +28171,13 @@ type TotpEnrollmentStart struct {
 
 // TrashEntry One deletion, as the trash lists it. A projection rather than the object: it carries what the view shows and what restoring it needs, and reading the entry back in full is a second request to the object's own endpoint.
 type TrashEntry struct {
-	// CollectionId The collection an entry belongs to. Null for a container, a page, a whiteboard, a goal and a dashboard.
+	// CollectionId The collection an entry or a sprint belongs to. Null for a container, a page, a whiteboard, a goal, a dashboard and a release.
 	CollectionId *openapi_types.UUID `json:"collection_id"`
 
 	// DeletedAt When it went in, and the moment the retention period runs from.
 	DeletedAt time.Time `json:"deleted_at"`
 
-	// DeletedBy Who put it there. Null for a goal and a dashboard, and for anything deleted before the columns existed: those rows were never asked who, and answering from the audit trail would be taking a fact out of a source behind a permission most members do not hold - which is the whole reason this field is on the projection rather than left to a client to join.
+	// DeletedBy Who put it there. Null for a goal, a dashboard, a sprint and a release, and for anything deleted before the columns existed: those rows were never asked who, and answering from the audit trail would be taking a fact out of a source behind a permission most members do not hold - which is the whole reason this field is on the projection rather than left to a client to join.
 	DeletedBy *Actor `json:"deleted_by"`
 
 	// Held Whether a legal hold or a restriction of processing keeps this deletion: a hold names the workspace, its hub or collection, the entry or one above or below it in the same deletion, or a person whose own data is in it; a restriction is on a person whose own data is in it. While it stands the automatic removal does not take the deletion, so `purge_after` is not when it goes - it goes at the first run after it ends and the moment has passed. `held_by` says which; which hold, and why, is the legal holds' to say. Deleting it for good or emptying the trash is a person's own act, and a restriction does not stop it.
@@ -28174,26 +28186,26 @@ type TrashEntry struct {
 	// HeldBy What keeps the deletion while `held` is true - a legal hold before a restriction where both apply - and null while it is not held.
 	HeldBy *TrashEntryHeldBy `json:"held_by,omitempty"`
 
-	// HubId The hub it sits under, a page's and a whiteboard's included. Null for a hub, which is its own level, and for a goal or a dashboard of the workspace. Required and nullable rather than optional, like the two below it: this list mixes kinds by design, so a field that appeared only for some rows would be one a client could not read unconditionally.
+	// HubId The hub it sits under, a page's and a whiteboard's included. Null for a hub, which is its own level, and for a goal or a dashboard of the workspace; a sprint's is its collection's hub. Required and nullable rather than optional, like the two below it: this list mixes kinds by design, so a field that appeared only for some rows would be one a client could not read unconditionally.
 	HubId *openapi_types.UUID `json:"hub_id"`
 	Id    openapi_types.UUID  `json:"id"`
 
-	// Kind Which endpoint restores it: a container's, an entry's, a page's, a whiteboard's, a goal's or a dashboard's `:restore`. A client meeting a kind it does not know shows the entry without a restore.
+	// Kind Which endpoint restores it: a container's, an entry's, a page's, a whiteboard's, a goal's, a dashboard's, a sprint's or a release's `:restore`. A client meeting a kind it does not know shows the entry without a restore.
 	Kind TrashEntryKind `json:"kind"`
 
-	// ParentId Where it would go back to - the hub of a collection, the entry above an entry, the page above a page, the goal above a goal. Null for a whiteboard and a dashboard, which sit in their hub.
+	// ParentId Where it would go back to - the hub of a collection, the entry above an entry, the page above a page, the goal above a goal. Null for a whiteboard, a dashboard and a release, which sit in their hub, and for a sprint, which sits in its collection.
 	ParentId *openapi_types.UUID `json:"parent_id"`
 
 	// PurgeAfter The earliest moment the automatic removal takes it, unless a legal hold or a restriction of processing keeps it (`held`): the workspace's trash period from `deleted_at`, and never sooner than the longest a device may stay offline, so that every device has learnt of the deletion first. The removal runs on its own schedule, so it goes at the first run after this moment. Deleting it for good or emptying the trash takes it at once.
 	PurgeAfter time.Time `json:"purge_after"`
 
-	// Subtype HUB or COLLECTION for a container, TASK, WORK_PACKAGE or ACTIVITY for an entry, PAGE for a page, WHITEBOARD for a whiteboard, GOAL for a goal and DASHBOARD for a dashboard.
+	// Subtype HUB or COLLECTION for a container, TASK, WORK_PACKAGE or ACTIVITY for an entry, PAGE for a page, WHITEBOARD for a whiteboard, GOAL for a goal, DASHBOARD for a dashboard, SPRINT for a sprint and RELEASE for a release.
 	Subtype string `json:"subtype"`
 
-	// Title The container's name, the entry's, the page's, the whiteboard's or the goal's title, the dashboard's name.
+	// Title The container's name, the entry's, the page's, the whiteboard's or the goal's title, the dashboard's, the sprint's or the release's name.
 	Title string `json:"title"`
 
-	// TrashBatchId The deletion every row of one act shares. It is what a restore is keyed on, and what tells a client that two entries went together. A page's or a whiteboard's is its own identifier: a page goes with the pages under it that were trashed at the same moment, and its restore brings back exactly those. A goal's and a dashboard's is its own identifier too: each goes alone.
+	// TrashBatchId The deletion every row of one act shares. It is what a restore is keyed on, and what tells a client that two entries went together. A page's or a whiteboard's is its own identifier: a page goes with the pages under it that were trashed at the same moment, and its restore brings back exactly those. A goal's, a dashboard's, a sprint's and a release's is its own identifier too: each goes alone.
 	TrashBatchId openapi_types.UUID `json:"trash_batch_id"`
 
 	// Version The row's version, so a restore can be sent with the version it was read at.
@@ -28203,7 +28215,7 @@ type TrashEntry struct {
 // TrashEntryHeldBy What keeps the deletion while `held` is true - a legal hold before a restriction where both apply - and null while it is not held.
 type TrashEntryHeldBy string
 
-// TrashEntryKind Which endpoint restores it: a container's, an entry's, a page's, a whiteboard's, a goal's or a dashboard's `:restore`. A client meeting a kind it does not know shows the entry without a restore.
+// TrashEntryKind Which endpoint restores it: a container's, an entry's, a page's, a whiteboard's, a goal's, a dashboard's, a sprint's or a release's `:restore`. A client meeting a kind it does not know shows the entry without a restore.
 type TrashEntryKind string
 
 // TrashPage defines model for TrashPage.
@@ -37112,7 +37124,7 @@ type ServerInterface interface {
 	// ResolveReferences Resolve references for the caller
 	// (POST /references:resolve)
 	ResolveReferences(w http.ResponseWriter, r *http.Request)
-	// DeleteRelease Delete a planned release
+	// DeleteRelease Put a planned release in the trash
 	// (DELETE /releases/{releaseId})
 	DeleteRelease(w http.ResponseWriter, r *http.Request, releaseId ReleaseId)
 	// ReadRelease A release with its entries
@@ -37130,6 +37142,9 @@ type ServerInterface interface {
 	// PublishRelease Release it
 	// (POST /releases/{releaseId}:publish)
 	PublishRelease(w http.ResponseWriter, r *http.Request, releaseId ReleaseId)
+	// RestoreRelease Bring a release back from the trash
+	// (POST /releases/{releaseId}:restore)
+	RestoreRelease(w http.ResponseWriter, r *http.Request, releaseId ReleaseId)
 	// ListReplyTemplates The workspace's canned replies
 	// (GET /reply-templates)
 	ListReplyTemplates(w http.ResponseWriter, r *http.Request)
@@ -37289,7 +37304,7 @@ type ServerInterface interface {
 	// ListMyRunningSprints The running sprints I am in
 	// (GET /sprints)
 	ListMyRunningSprints(w http.ResponseWriter, r *http.Request)
-	// DeleteSprint Delete a planned sprint
+	// DeleteSprint Put a planned sprint in the trash
 	// (DELETE /sprints/{sprintId})
 	DeleteSprint(w http.ResponseWriter, r *http.Request, sprintId SprintId)
 	// ReadSprint A sprint with its entries and burndown
@@ -37307,6 +37322,9 @@ type ServerInterface interface {
 	// CloseSprint Close a sprint
 	// (POST /sprints/{sprintId}:close)
 	CloseSprint(w http.ResponseWriter, r *http.Request, sprintId SprintId)
+	// RestoreSprint Bring a sprint back from the trash
+	// (POST /sprints/{sprintId}:restore)
+	RestoreSprint(w http.ResponseWriter, r *http.Request, sprintId SprintId)
 	// StartSprint Start a sprint
 	// (POST /sprints/{sprintId}:start)
 	StartSprint(w http.ResponseWriter, r *http.Request, sprintId SprintId)
@@ -62925,6 +62943,32 @@ func (siw *ServerInterfaceWrapper) PublishRelease(w http.ResponseWriter, r *http
 	handler.ServeHTTP(w, r)
 }
 
+// RestoreRelease operation middleware
+func (siw *ServerInterfaceWrapper) RestoreRelease(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "releaseId" -------------
+	var releaseId ReleaseId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "releaseId", r.PathValue("releaseId"), &releaseId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "releaseId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.RestoreRelease(w, r, releaseId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // ListReplyTemplates operation middleware
 func (siw *ServerInterfaceWrapper) ListReplyTemplates(w http.ResponseWriter, r *http.Request) {
 
@@ -64691,6 +64735,32 @@ func (siw *ServerInterfaceWrapper) CloseSprint(w http.ResponseWriter, r *http.Re
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.CloseSprint(w, r, sprintId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// RestoreSprint operation middleware
+func (siw *ServerInterfaceWrapper) RestoreSprint(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "sprintId" -------------
+	var sprintId SprintId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "sprintId", r.PathValue("sprintId"), &sprintId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "sprintId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.RestoreSprint(w, r, sprintId)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -68698,6 +68768,7 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/releases/{releaseId}", wrapper.DeleteRelease)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/releases/{releaseId}", wrapper.ReadRelease)
 	m.HandleFunc(http.MethodPatch+" "+options.BaseURL+"/releases/{releaseId}", wrapper.UpdateRelease)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/releases/{releaseId}:restore", wrapper.RestoreRelease)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/releases/{releaseId}:publish", wrapper.PublishRelease)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/releases/{releaseId}/entries", wrapper.AddReleaseEntries)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/releases/{releaseId}/entries:remove", wrapper.RemoveReleaseEntries)
@@ -68709,6 +68780,7 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/sprints/{sprintId}", wrapper.DeleteSprint)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/sprints/{sprintId}", wrapper.ReadSprint)
 	m.HandleFunc(http.MethodPatch+" "+options.BaseURL+"/sprints/{sprintId}", wrapper.UpdateSprint)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/sprints/{sprintId}:restore", wrapper.RestoreSprint)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/sprints/{sprintId}:start", wrapper.StartSprint)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/sprints/{sprintId}:close", wrapper.CloseSprint)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/sprints/{sprintId}/entries", wrapper.AddSprintEntries)

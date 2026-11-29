@@ -37,6 +37,8 @@ type sprintStore struct {
 	// mine is what Mine answers, by the account asked for.
 	mine    map[shared.ID][]planrepo.MySprint
 	mineMax int
+	// bin holds the trashed sprints, which no other read answers.
+	bin map[shared.ID]domain.Sprint
 }
 
 func newSprintStore() *sprintStore {
@@ -44,6 +46,7 @@ func newSprintStore() *sprintStore {
 		sprints: map[shared.ID]domain.Sprint{}, members: map[shared.ID][]planrepo.SprintMember{},
 		estimates: map[shared.ID]domain.Estimate{}, done: map[shared.ID]*time.Time{},
 		stale: map[shared.ID]domain.Sprint{}, trashed: map[shared.ID]bool{},
+		bin: map[shared.ID]domain.Sprint{},
 	}
 }
 
@@ -112,9 +115,37 @@ func (s *sprintStore) Mine(_ context.Context, account shared.ID, limit int) ([]p
 	return s.mine[account], nil
 }
 
-func (s *sprintStore) Delete(_ context.Context, id shared.ID) error {
+func (s *sprintStore) Trash(_ context.Context, id shared.ID, at time.Time) error {
+	sprint, ok := s.sprints[id]
+	if !ok || sprint.State != domain.SprintPlanned {
+		return shared.ErrNotFound.WithDetail("sprints.not_found")
+	}
+	for i, m := range s.members[id] {
+		if m.RemovedAt == nil && m.Outcome == "" {
+			s.members[id][i].RemovedAt = &at
+		}
+	}
+	sprint.Version++
+	s.bin[id] = sprint
 	delete(s.sprints, id)
-	delete(s.members, id)
+	return nil
+}
+
+func (s *sprintStore) Trashed(_ context.Context, id shared.ID) (domain.Sprint, error) {
+	if sprint, ok := s.bin[id]; ok {
+		return sprint, nil
+	}
+	return domain.Sprint{}, shared.ErrNotFound.WithDetail("sprints.not_found")
+}
+
+func (s *sprintStore) Restore(_ context.Context, id shared.ID, _ time.Time) error {
+	sprint, ok := s.bin[id]
+	if !ok {
+		return shared.ErrNotFound.WithDetail("sprints.not_found")
+	}
+	sprint.Version++
+	s.sprints[id] = sprint
+	delete(s.bin, id)
 	return nil
 }
 
@@ -388,6 +419,45 @@ func TestAPlannedSprintIsDeletedAndItsEntriesGoBack(t *testing.T) {
 	next := planSprint(t, f, "Sprint 2", "2026-11-16")
 	if _, err := (AddSprintEntries{Planner: f.planner}).Execute(ctx, actor(), next.ID, []shared.ID{design, build}); err != nil {
 		t.Errorf("the entries back in the backlog did not join the next sprint: %v", err)
+	}
+}
+
+// UC-PLN-06: a trashed sprint leaves its entries in the backlog at once and comes back planned,
+// without them; a sprint outside the trash is not restored.
+func TestATrashedSprintComesBackPlannedWithoutItsEntries(t *testing.T) {
+	f, store := sprintFixture()
+	ctx := context.Background()
+	sprint := planSprint(t, f, "Sprint 1", "2026-11-02")
+	if _, err := (AddSprintEntries{Planner: f.planner}).Execute(ctx, actor(), sprint.ID, []shared.ID{design, build}); err != nil {
+		t.Fatal(err)
+	}
+	if err := (DeleteSprint{Planner: f.planner}).Execute(ctx, actor(), sprint.ID); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := (ReadSprint{Planner: f.planner}).Execute(ctx, actor(), sprint.ID, "", ""); !errors.Is(err, shared.ErrNotFound) {
+		t.Errorf("a trashed sprint read as %v, want not found", err)
+	}
+	if _, err := (RestoreSprint{Planner: f.planner}).Execute(ctx, actor(), design); !errors.Is(err, shared.ErrNotFound) {
+		t.Errorf("restoring what is not in the trash answered %v, want not found", err)
+	}
+	restored, err := (RestoreSprint{Planner: f.planner}).Execute(ctx, actor(), sprint.ID)
+	if err != nil {
+		t.Fatalf("restoring a trashed sprint: %v", err)
+	}
+	if restored.State != domain.SprintPlanned || restored.Name != "Sprint 1" {
+		t.Errorf("restored = %+v, want the planned sprint", restored)
+	}
+	if _, ok := store.sprints[sprint.ID]; !ok {
+		t.Error("the sprint is not back")
+	}
+	if open, _ := store.OpenMemberships(ctx, []shared.ID{design, build}); len(open) != 0 {
+		t.Errorf("the restored sprint holds entries again: %+v", open)
+	}
+	if last := f.audit.entries[len(f.audit.entries)-1]; last.Action != SprintRestoredAction {
+		t.Errorf("the last audit entry is %s, want %s", last.Action, SprintRestoredAction)
+	}
+	if _, err := (RestoreSprint{Planner: f.planner}).Execute(ctx, actor(), sprint.ID); !errors.Is(err, shared.ErrNotFound) {
+		t.Errorf("a second restore answered %v, want not found", err)
 	}
 }
 

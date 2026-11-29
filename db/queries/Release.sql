@@ -16,14 +16,21 @@ UPDATE release SET
   release_on = sqlc.arg('release_on'), state = sqlc.arg('state'),
   released_at = sqlc.narg('released_at'), notes_page_id = sqlc.narg('notes_page_id'),
   updated_at = sqlc.arg('updated_at'), version = version + 1
-WHERE tenant_id = current_tenant_id() AND id = sqlc.arg('id')::uuid
+WHERE tenant_id = current_tenant_id() AND id = sqlc.arg('id')::uuid AND deleted_at IS NULL
   AND version = sqlc.arg('expected_version')::int;
 
 -- name: FindRelease :one
 SELECT id, hub_id, name, description, release_on, state, released_at, notes_page_id, created_at,
   created_by, updated_at, version
 FROM release
-WHERE tenant_id = current_tenant_id() AND id = sqlc.arg('id')::uuid;
+WHERE tenant_id = current_tenant_id() AND id = sqlc.arg('id')::uuid AND deleted_at IS NULL;
+
+-- name: FindTrashedRelease :one
+-- A release in the trash, read for its restore.
+SELECT id, hub_id, name, description, release_on, state, released_at, notes_page_id, created_at,
+  created_by, updated_at, version
+FROM release
+WHERE tenant_id = current_tenant_id() AND id = sqlc.arg('id')::uuid AND deleted_at IS NOT NULL;
 
 -- name: LockRelease :one
 -- A release read under its row lock, so that a change of its entries or state waits for a publish
@@ -31,7 +38,7 @@ WHERE tenant_id = current_tenant_id() AND id = sqlc.arg('id')::uuid;
 SELECT id, hub_id, name, description, release_on, state, released_at, notes_page_id, created_at,
   created_by, updated_at, version
 FROM release
-WHERE tenant_id = current_tenant_id() AND id = sqlc.arg('id')::uuid
+WHERE tenant_id = current_tenant_id() AND id = sqlc.arg('id')::uuid AND deleted_at IS NULL
 FOR UPDATE;
 
 -- name: ListReleases :many
@@ -39,13 +46,26 @@ FOR UPDATE;
 SELECT id, hub_id, name, description, release_on, state, released_at, notes_page_id, created_at,
   created_by, updated_at, version
 FROM release
-WHERE tenant_id = current_tenant_id() AND hub_id = sqlc.arg('hub_id')::uuid
+WHERE tenant_id = current_tenant_id() AND hub_id = sqlc.arg('hub_id')::uuid AND deleted_at IS NULL
   AND (sqlc.arg('state')::text = '' OR state = sqlc.arg('state')::text)
 ORDER BY release_on DESC, id
 LIMIT sqlc.arg('max')::int;
 
--- name: DeleteRelease :execrows
-DELETE FROM release WHERE tenant_id = current_tenant_id() AND id = sqlc.arg('id')::uuid;
+-- name: TrashRelease :execrows
+-- Puts a planned release in the trash; a released one is the hub's record and stays.
+UPDATE release SET deleted_at = sqlc.arg('at'), updated_at = sqlc.arg('at'), version = version + 1
+WHERE tenant_id = current_tenant_id() AND id = sqlc.arg('id')::uuid AND deleted_at IS NULL
+  AND state = 'PLANNED';
+
+-- name: RemoveAllReleaseEntries :exec
+-- A trashed release holds no entry, so each is free to join another release at once and a restore
+-- brings the release back without them.
+DELETE FROM release_entry
+WHERE tenant_id = current_tenant_id() AND release_id = sqlc.arg('release_id')::uuid;
+
+-- name: RestoreRelease :execrows
+UPDATE release SET deleted_at = NULL, updated_at = sqlc.arg('at'), version = version + 1
+WHERE tenant_id = current_tenant_id() AND id = sqlc.arg('id')::uuid AND deleted_at IS NOT NULL;
 
 -- name: ListReleaseEntries :many
 -- A release's entries with what its notes and a reader's view need: the title, the type's name,
@@ -98,7 +118,7 @@ WHERE tenant_id = current_tenant_id() AND release_id = sqlc.arg('release_id')::u
 -- outside the trash in them.
 SELECT
   (SELECT count(*) FROM release r
-    WHERE r.tenant_id = current_tenant_id()
+    WHERE r.tenant_id = current_tenant_id() AND r.deleted_at IS NULL
       AND (sqlc.narg('hub_id')::uuid IS NULL OR r.hub_id = sqlc.narg('hub_id')::uuid))::int AS releases,
   (SELECT count(*) FROM release_entry e
     JOIN release r ON r.tenant_id = e.tenant_id AND r.id = e.release_id

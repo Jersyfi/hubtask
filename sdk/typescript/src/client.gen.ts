@@ -199,9 +199,14 @@ export class HubtaskClient {
     return this.call("PATCH", "/releases/{releaseId}", { "releaseId": releaseId }, undefined, { "If-Match": options.ifMatch }, body, "json", "application/json", "json", options.signal);
   }
 
-  /** Delete a planned release */
+  /** Put a planned release in the trash */
   deleteRelease(releaseId: string, options: CallOptions = {}): Promise<void> {
     return this.call("DELETE", "/releases/{releaseId}", { "releaseId": releaseId }, undefined, {  }, undefined, "none", undefined, "void", options.signal);
+  }
+
+  /** Bring a release back from the trash */
+  restoreRelease(releaseId: string, options: CallOptions = {}): Promise<operations["restoreRelease"]['responses'][200]['content']["application/json"]> {
+    return this.call("POST", "/releases/{releaseId}:restore", { "releaseId": releaseId }, undefined, {  }, undefined, "none", undefined, "json", options.signal);
   }
 
   /** Release it */
@@ -254,9 +259,14 @@ export class HubtaskClient {
     return this.call("PATCH", "/sprints/{sprintId}", { "sprintId": sprintId }, undefined, { "If-Match": options.ifMatch }, body, "json", "application/json", "json", options.signal);
   }
 
-  /** Delete a planned sprint */
+  /** Put a planned sprint in the trash */
   deleteSprint(sprintId: string, options: CallOptions = {}): Promise<void> {
     return this.call("DELETE", "/sprints/{sprintId}", { "sprintId": sprintId }, undefined, {  }, undefined, "none", undefined, "void", options.signal);
+  }
+
+  /** Bring a sprint back from the trash */
+  restoreSprint(sprintId: string, options: CallOptions = {}): Promise<operations["restoreSprint"]['responses'][200]['content']["application/json"]> {
+    return this.call("POST", "/sprints/{sprintId}:restore", { "sprintId": sprintId }, undefined, {  }, undefined, "none", undefined, "json", options.signal);
   }
 
   /** Start a sprint */

@@ -107,8 +107,10 @@ type Sprints interface {
 	// Update writes a sprint held to the version read, or reports ErrVersionConflict; a second
 	// running sprint of one collection is ErrConflict.
 	Update(ctx context.Context, sprint planning.Sprint, expected int) error
-	// Find returns a sprint, or ErrNotFound.
+	// Find returns a sprint outside the trash, or ErrNotFound.
 	Find(ctx context.Context, id shared.ID) (planning.Sprint, error)
+	// Trashed returns a sprint in the trash, or ErrNotFound.
+	Trashed(ctx context.Context, id shared.ID) (planning.Sprint, error)
 	// Lock returns a sprint read under its row lock until the transaction ends, or ErrNotFound.
 	Lock(ctx context.Context, id shared.ID) (planning.Sprint, error)
 	// Count answers how many membership rows a sprint holds, open and past.
@@ -120,8 +122,11 @@ type Sprints interface {
 	// Mine returns the running sprints holding an entry assigned to the account, the soonest to
 	// end first, at most limit.
 	Mine(ctx context.Context, accountID shared.ID, limit int) ([]MySprint, error)
-	// Delete removes a sprint and its memberships, or reports ErrNotFound.
-	Delete(ctx context.Context, id shared.ID) error
+	// Trash puts a planned sprint in the trash and ends its open memberships, or reports
+	// ErrNotFound.
+	Trash(ctx context.Context, id shared.ID, at time.Time) error
+	// Restore brings a trashed sprint back, or reports ErrNotFound.
+	Restore(ctx context.Context, id shared.ID, at time.Time) error
 	// Entries returns a sprint's memberships, open and past, at most max.
 	Entries(ctx context.Context, sprintID shared.ID, limit int) ([]SprintMember, error)
 	// OpenMemberships answers the open sprint each of the entries is in.
@@ -175,14 +180,19 @@ type Releases interface {
 	Insert(ctx context.Context, release planning.Release) error
 	// Update writes a release held to the version read, or reports ErrVersionConflict.
 	Update(ctx context.Context, release planning.Release, expected int) error
-	// Find returns a release, or ErrNotFound.
+	// Find returns a release outside the trash, or ErrNotFound.
 	Find(ctx context.Context, id shared.ID) (planning.Release, error)
+	// Trashed returns a release in the trash, or ErrNotFound.
+	Trashed(ctx context.Context, id shared.ID) (planning.Release, error)
 	// Lock returns a release read under its row lock until the transaction ends, or ErrNotFound.
 	Lock(ctx context.Context, id shared.ID) (planning.Release, error)
 	// List returns a hub's releases, the latest day first, of one state or all, at most max.
 	List(ctx context.Context, hubID shared.ID, state planning.ReleaseState, limit int) ([]planning.Release, error)
-	// Delete removes a release and its entries' membership, or reports ErrNotFound.
-	Delete(ctx context.Context, id shared.ID) error
+	// Trash puts a planned release in the trash and removes its entries' membership, or reports
+	// ErrNotFound.
+	Trash(ctx context.Context, id shared.ID, at time.Time) error
+	// Restore brings a trashed release back, or reports ErrNotFound.
+	Restore(ctx context.Context, id shared.ID, at time.Time) error
 	// Entries returns a release's entries that are not trashed, at most max.
 	Entries(ctx context.Context, releaseID shared.ID, limit int) ([]ReleaseMember, error)
 	// MemberStates returns the entries of the releases that are not trashed, at most max.

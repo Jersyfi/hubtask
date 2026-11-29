@@ -262,6 +262,29 @@ FROM (
   WHERE d.tenant_id = current_tenant_id()
     AND d.deleted_at IS NOT NULL
     AND (d.sharing = 'SCOPE' OR d.owner_id = sqlc.narg('reader_id')::uuid)
+
+  UNION ALL
+
+  -- A sprint goes alone, only while planned, and sits in its collection; its hub is the
+  -- collection's.
+  SELECT
+    'SPRINT'::text, s.id, s.id, s.deleted_at, NULL::text, NULL::uuid,
+    s.name, 'SPRINT'::text,
+    sc.parent_id, s.collection_id, NULL::uuid, s.version
+  FROM sprint s
+  JOIN container sc ON sc.tenant_id = s.tenant_id AND sc.id = s.collection_id
+  WHERE s.tenant_id = current_tenant_id()
+    AND s.deleted_at IS NOT NULL
+
+  UNION ALL
+
+  SELECT
+    'RELEASE'::text, r.id, r.id, r.deleted_at, NULL::text, NULL::uuid,
+    r.name, 'RELEASE'::text,
+    r.hub_id, NULL::uuid, NULL::uuid, r.version
+  FROM release r
+  WHERE r.tenant_id = current_tenant_id()
+    AND r.deleted_at IS NOT NULL
 ) entries
 WHERE (
   sqlc.narg('cursor_deleted_at')::timestamptz IS NULL
@@ -402,7 +425,20 @@ SELECT 'DASHBOARD'::text, d.id, d.id, d.hub_id, NULL::uuid, ''::text, '{}'::uuid
 FROM dashboard d
 WHERE d.tenant_id = current_tenant_id()
   AND d.deleted_at IS NOT NULL
-  AND d.id = ANY(sqlc.arg('batch_ids')::uuid[]);
+  AND d.id = ANY(sqlc.arg('batch_ids')::uuid[])
+UNION ALL
+SELECT 'SPRINT'::text, s.id, s.id, sc.parent_id, s.collection_id, ''::text, '{}'::uuid[]
+FROM sprint s
+JOIN container sc ON sc.tenant_id = s.tenant_id AND sc.id = s.collection_id
+WHERE s.tenant_id = current_tenant_id()
+  AND s.deleted_at IS NOT NULL
+  AND s.id = ANY(sqlc.arg('batch_ids')::uuid[])
+UNION ALL
+SELECT 'RELEASE'::text, r.id, r.id, r.hub_id, NULL::uuid, ''::text, '{}'::uuid[]
+FROM release r
+WHERE r.tenant_id = current_tenant_id()
+  AND r.deleted_at IS NOT NULL
+  AND r.id = ANY(sqlc.arg('batch_ids')::uuid[]);
 
 -- name: TrashKeptBelow :many
 -- What stays below each of these when a purge removes only the rows it was handed

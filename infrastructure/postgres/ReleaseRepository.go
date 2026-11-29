@@ -148,8 +148,28 @@ func (PlanningReleases) List(ctx context.Context, hubID shared.ID, state plannin
 	return out, nil
 }
 
-// Delete removes a release; its memberships go with it.
-func (PlanningReleases) Delete(ctx context.Context, id shared.ID) error {
+// Trashed returns a release in the trash.
+func (PlanningReleases) Trashed(ctx context.Context, id shared.ID) (planning.Release, error) {
+	queries, err := queriesFrom(ctx)
+	if err != nil {
+		return planning.Release{}, err
+	}
+	key, err := uuidOf(id)
+	if err != nil {
+		return planning.Release{}, err
+	}
+	row, err := queries.FindTrashedRelease(ctx, key)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return planning.Release{}, shared.ErrNotFound.WithDetail("releases.not_found")
+	}
+	if err != nil {
+		return planning.Release{}, planningError(err, "reading a trashed release")
+	}
+	return releaseFrom(sqlc.FindReleaseRow(row))
+}
+
+// Trash puts a planned release in the trash and removes its memberships.
+func (PlanningReleases) Trash(ctx context.Context, id shared.ID, at time.Time) error {
 	queries, err := queriesFrom(ctx)
 	if err != nil {
 		return err
@@ -158,9 +178,32 @@ func (PlanningReleases) Delete(ctx context.Context, id shared.ID) error {
 	if err != nil {
 		return err
 	}
-	affected, err := queries.DeleteRelease(ctx, key)
+	affected, err := queries.TrashRelease(ctx, sqlc.TrashReleaseParams{At: timestampOf(at), ID: key})
 	if err != nil {
-		return planningError(err, "deleting a release")
+		return planningError(err, "trashing a release")
+	}
+	if affected == 0 {
+		return shared.ErrNotFound.WithDetail("releases.not_found")
+	}
+	if err := queries.RemoveAllReleaseEntries(ctx, key); err != nil {
+		return planningError(err, "removing a trashed release's entries")
+	}
+	return nil
+}
+
+// Restore brings a trashed release back.
+func (PlanningReleases) Restore(ctx context.Context, id shared.ID, at time.Time) error {
+	queries, err := queriesFrom(ctx)
+	if err != nil {
+		return err
+	}
+	key, err := uuidOf(id)
+	if err != nil {
+		return err
+	}
+	affected, err := queries.RestoreRelease(ctx, sqlc.RestoreReleaseParams{At: timestampOf(at), ID: key})
+	if err != nil {
+		return planningError(err, "restoring a release")
 	}
 	if affected == 0 {
 		return shared.ErrNotFound.WithDetail("releases.not_found")

@@ -225,8 +225,8 @@ var optionRows = map[module.OptionRef][]string{
 		"ReadApprovalDelegation", "EndApprovalDelegation",
 	},
 	module.Releases: {
-		"ListReleases", "ReadRelease", "CreateRelease", "UpdateRelease", "DeleteRelease", "PublishRelease",
-		"AddReleaseEntries", "RemoveReleaseEntries",
+		"ListReleases", "ReadRelease", "CreateRelease", "UpdateRelease", "DeleteRelease", "RestoreRelease",
+		"PublishRelease", "AddReleaseEntries", "RemoveReleaseEntries",
 	},
 	module.Baselines: {
 		"TakeBaseline", "ListBaselines", "CompareBaseline", "DeleteBaseline", "ReadPlanTolerance", "SetPlanTolerance",
@@ -284,7 +284,8 @@ var optionRows = map[module.OptionRef][]string{
 	module.PublicForms:    {"CreatePublicForm", "ReadPublicForm", "DeletePublicForm"},
 	module.Sprints: {
 		"CreateSprint", "UpdateSprint", "ListSprints", "ReadSprint", "ListMyRunningSprints", "DeleteSprint",
-		"AddSprintEntries", "RemoveSprintEntries", "StartSprint", "CloseSprint", "ReadSprintBacklog", "ReadVelocity",
+		"RestoreSprint", "AddSprintEntries", "RemoveSprintEntries", "StartSprint", "CloseSprint", "ReadSprintBacklog",
+		"ReadVelocity",
 	},
 }
 

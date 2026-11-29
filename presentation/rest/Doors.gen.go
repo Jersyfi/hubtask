@@ -688,6 +688,8 @@ var restDoors = map[string]restDoor{
 	"restoreLabel":                      {UseCase: "RestoreLabel", Status: 200, Query: []string(nil), IfMatch: false, IfMatchAs: "", StepUp: false, BodyRequired: false, ETag: "version", BodyAs: "", Location: "", NullClears: false, Integers: []string(nil)},
 	"restorePage":                       {UseCase: "RestorePage", Status: 200, Query: []string(nil), IfMatch: false, IfMatchAs: "", StepUp: false, BodyRequired: false, ETag: "version", BodyAs: "", Location: "", NullClears: false, Integers: []string(nil)},
 	"restorePageVersion":                {UseCase: "RestorePageVersion", Status: 200, Query: []string(nil), IfMatch: true, IfMatchAs: "", StepUp: false, BodyRequired: false, ETag: "version", BodyAs: "", Location: "", NullClears: false, Integers: []string(nil)},
+	"restoreRelease":                    {UseCase: "RestoreRelease", Status: 200, Query: []string(nil), IfMatch: false, IfMatchAs: "", StepUp: false, BodyRequired: false, ETag: "version", BodyAs: "", Location: "", NullClears: false, Integers: []string(nil)},
+	"restoreSprint":                     {UseCase: "RestoreSprint", Status: 200, Query: []string(nil), IfMatch: false, IfMatchAs: "", StepUp: false, BodyRequired: false, ETag: "version", BodyAs: "", Location: "", NullClears: false, Integers: []string(nil)},
 	"restoreWhiteboard":                 {UseCase: "RestoreWhiteboard", Status: 200, Query: []string(nil), IfMatch: false, IfMatchAs: "", StepUp: false, BodyRequired: false, ETag: "version", BodyAs: "", Location: "", NullClears: false, Integers: []string(nil)},
 	"restoreWorkItem":                   {UseCase: "RestoreWorkItem", Status: 200, Query: []string(nil), IfMatch: true, IfMatchAs: "", StepUp: false, BodyRequired: false, ETag: "version", BodyAs: "", Location: "", NullClears: false, Integers: []string(nil)},
 	"restrictPage":                      {UseCase: "RestrictPage", Status: 200, Query: []string(nil), IfMatch: false, IfMatchAs: "", StepUp: false, BodyRequired: true, ETag: "version", BodyAs: "", Location: "", NullClears: false, Integers: []string(nil)},
@@ -5290,6 +5292,18 @@ func (c *RestController) RestorePage(w http.ResponseWriter, r *http.Request, pag
 func (c *RestController) RestorePageVersion(w http.ResponseWriter, r *http.Request, pageId openapi.PageId, seq int, params openapi.RestorePageVersionParams) {
 	var answer openapi.Page
 	c.door(w, r, restDoors["restorePageVersion"], usecase.Input{"page_id": pageId.String(), "seq": seq}, params, nil, &answer)
+}
+
+// RestoreRelease answers POST /releases/{releaseId}:restore by the generated mapping.
+func (c *RestController) RestoreRelease(w http.ResponseWriter, r *http.Request, releaseId openapi.ReleaseId) {
+	var answer openapi.Release
+	c.door(w, r, restDoors["restoreRelease"], usecase.Input{"release_id": releaseId.String()}, nil, nil, &answer)
+}
+
+// RestoreSprint answers POST /sprints/{sprintId}:restore by the generated mapping.
+func (c *RestController) RestoreSprint(w http.ResponseWriter, r *http.Request, sprintId openapi.SprintId) {
+	var answer openapi.Sprint
+	c.door(w, r, restDoors["restoreSprint"], usecase.Input{"sprint_id": sprintId.String()}, nil, nil, &answer)
 }
 
 // RestoreWhiteboard answers POST /whiteboards/{whiteboardId}:restore by the generated mapping.

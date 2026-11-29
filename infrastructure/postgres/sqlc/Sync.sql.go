@@ -2963,7 +2963,7 @@ const snapshotReleases = `-- name: SnapshotReleases :many
 SELECT id, hub_id, name, description, release_on, state, released_at, notes_page_id, created_at,
   created_by, updated_at, version
 FROM release
-WHERE tenant_id = current_tenant_id() AND id > $1
+WHERE tenant_id = current_tenant_id() AND deleted_at IS NULL AND id > $1
 ORDER BY id
 LIMIT $2
 `
@@ -3255,7 +3255,7 @@ SELECT id, collection_id, name, goal, start_on, end_on, state, unit, committed_v
   committed_count, completed_value, completed_count, started_at, closed_at, created_at,
   created_by, updated_at, version
 FROM sprint
-WHERE tenant_id = current_tenant_id() AND id > $1
+WHERE tenant_id = current_tenant_id() AND deleted_at IS NULL AND id > $1
 ORDER BY id
 LIMIT $2
 `

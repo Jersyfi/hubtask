@@ -649,7 +649,7 @@ SELECT r.id, r.hub_id, r.name, r.state, r.updated_at,
        coalesce(strpos(lower(r.name), ($1::text[])[1]) = 1, false) AS leads
 FROM release r
 JOIN container h ON h.tenant_id = r.tenant_id AND h.id = r.hub_id AND h.deleted_at IS NULL
-WHERE r.tenant_id = current_tenant_id()
+WHERE r.tenant_id = current_tenant_id() AND r.deleted_at IS NULL
   AND ($2::uuid IS NULL OR r.hub_id = $2::uuid)
   AND NOT EXISTS (SELECT 1 FROM unnest($1::text[]) t WHERE strpos(lower(r.name), t) = 0)
 ORDER BY leads DESC, r.updated_at DESC, r.id
@@ -703,7 +703,7 @@ SELECT s.id, c.parent_id AS hub_id, s.collection_id, s.name, s.state, s.updated_
        coalesce(strpos(lower(s.name), ($1::text[])[1]) = 1, false) AS leads
 FROM sprint s
 JOIN container c ON c.tenant_id = s.tenant_id AND c.id = s.collection_id AND c.deleted_at IS NULL
-WHERE s.tenant_id = current_tenant_id()
+WHERE s.tenant_id = current_tenant_id() AND s.deleted_at IS NULL
   AND ($2::uuid IS NULL OR c.parent_id = $2::uuid)
   AND NOT EXISTS (SELECT 1 FROM unnest($1::text[]) t WHERE strpos(lower(s.name), t) = 0)
 ORDER BY leads DESC, s.updated_at DESC, s.id

@@ -32,12 +32,14 @@ type releaseStore struct {
 	done     map[shared.ID]bool
 	// stale is what a read outside a transaction answers: the release before a concurrent change.
 	stale map[shared.ID]domain.Release
+	// bin holds the trashed releases, which no other read answers.
+	bin map[shared.ID]domain.Release
 }
 
 func newReleaseStore() *releaseStore {
 	return &releaseStore{
 		releases: map[shared.ID]domain.Release{}, members: map[shared.ID][]planrepo.ReleaseMember{}, done: map[shared.ID]bool{},
-		stale: map[shared.ID]domain.Release{},
+		stale: map[shared.ID]domain.Release{}, bin: map[shared.ID]domain.Release{},
 	}
 }
 
@@ -82,9 +84,33 @@ func (s *releaseStore) List(_ context.Context, hub shared.ID, state domain.Relea
 	return out, nil
 }
 
-func (s *releaseStore) Delete(_ context.Context, id shared.ID) error {
+func (s *releaseStore) Trash(_ context.Context, id shared.ID, _ time.Time) error {
+	r, ok := s.releases[id]
+	if !ok || r.State != domain.ReleasePlanned {
+		return shared.ErrNotFound.WithDetail("releases.not_found")
+	}
+	r.Version++
+	s.bin[id] = r
 	delete(s.releases, id)
 	delete(s.members, id)
+	return nil
+}
+
+func (s *releaseStore) Trashed(_ context.Context, id shared.ID) (domain.Release, error) {
+	if r, ok := s.bin[id]; ok {
+		return r, nil
+	}
+	return domain.Release{}, shared.ErrNotFound.WithDetail("releases.not_found")
+}
+
+func (s *releaseStore) Restore(_ context.Context, id shared.ID, _ time.Time) error {
+	r, ok := s.bin[id]
+	if !ok {
+		return shared.ErrNotFound.WithDetail("releases.not_found")
+	}
+	r.Version++
+	s.releases[id] = r
+	delete(s.bin, id)
 	return nil
 }
 
@@ -210,6 +236,42 @@ func TestAReleaseCollectsEntriesOfItsHub(t *testing.T) {
 	}
 	if err := (DeleteRelease{Planner: f.planner}).Execute(ctx, actor(), other.ID); err != nil {
 		t.Errorf("a planned release was not deleted: %v", err)
+	}
+}
+
+// UC-PLN-08: a trashed release frees its entries at once and comes back planned, without them; a
+// release outside the trash is not restored.
+func TestATrashedReleaseComesBackPlannedWithoutItsEntries(t *testing.T) {
+	f, store := releaseFixture()
+	ctx := context.Background()
+	release := planRelease(t, f, "2.4")
+	if _, err := (AddReleaseEntries{Planner: f.planner}).Execute(ctx, actor(), release.ID, []shared.ID{design}); err != nil {
+		t.Fatal(err)
+	}
+	if err := (DeleteRelease{Planner: f.planner}).Execute(ctx, actor(), release.ID); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := (ReadRelease{Planner: f.planner}).Execute(ctx, actor(), release.ID); !errors.Is(err, shared.ErrNotFound) {
+		t.Errorf("a trashed release read as %v, want not found", err)
+	}
+	if _, err := (RestoreRelease{Planner: f.planner}).Execute(ctx, actor(), design); !errors.Is(err, shared.ErrNotFound) {
+		t.Errorf("restoring what is not in the trash answered %v, want not found", err)
+	}
+	restored, err := (RestoreRelease{Planner: f.planner}).Execute(ctx, actor(), release.ID)
+	if err != nil {
+		t.Fatalf("restoring a trashed release: %v", err)
+	}
+	if restored.State != domain.ReleasePlanned || restored.Name != "2.4" {
+		t.Errorf("restored = %+v, want the planned release", restored)
+	}
+	if n, _ := store.Count(ctx, release.ID); n != 0 {
+		t.Errorf("the restored release holds %d entries, want none", n)
+	}
+	if last := f.audit.entries[len(f.audit.entries)-1]; last.Action != ReleaseRestoredAction {
+		t.Errorf("the last audit entry is %s, want %s", last.Action, ReleaseRestoredAction)
+	}
+	if _, err := (RestoreRelease{Planner: f.planner}).Execute(ctx, actor(), release.ID); !errors.Is(err, shared.ErrNotFound) {
+		t.Errorf("a second restore answered %v, want not found", err)
 	}
 }
 

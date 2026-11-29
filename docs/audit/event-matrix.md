@@ -1078,6 +1078,7 @@ prompts and responses. The `changes` of an entry are masked per field classifica
 | `release.published` | PublishRelease | `release` | INFO | Every time |
 | `release.read` | ListReleases | `release` | INFO | When refused |
 | `release.read` | ReadRelease | `release` | INFO | When refused |
+| `release.restored` | RestoreRelease | `release` | INFO | Every time |
 | `release.updated` | UpdateRelease | `release` | INFO | Every time |
 
 ## Reply_template
@@ -1160,6 +1161,7 @@ prompts and responses. The `changes` of an entry are masked per field classifica
 | `sprint.read` | ListSprints | `sprint` | INFO | When refused |
 | `sprint.read` | ReadSprint | `sprint` | INFO | When refused |
 | `sprint.read` | ReadSprintBacklog | `sprint` | INFO | When refused |
+| `sprint.restored` | RestoreSprint | `sprint` | INFO | Every time |
 | `sprint.started` | StartSprint | `sprint` | INFO | Every time |
 | `sprint.updated` | UpdateSprint | `sprint` | INFO | Every time |
 | `sprint.velocity_read` | ReadVelocity | `sprint` | INFO | When refused |

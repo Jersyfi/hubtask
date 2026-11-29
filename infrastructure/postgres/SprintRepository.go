@@ -233,8 +233,28 @@ func (PlanningSprints) Mine(ctx context.Context, accountID shared.ID, limit int)
 	return out, nil
 }
 
-// Delete removes a sprint and its memberships.
-func (PlanningSprints) Delete(ctx context.Context, id shared.ID) error {
+// Trashed returns a sprint in the trash.
+func (PlanningSprints) Trashed(ctx context.Context, id shared.ID) (planning.Sprint, error) {
+	queries, err := queriesFrom(ctx)
+	if err != nil {
+		return planning.Sprint{}, err
+	}
+	key, err := uuidOf(id)
+	if err != nil {
+		return planning.Sprint{}, err
+	}
+	row, err := queries.FindTrashedSprint(ctx, key)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return planning.Sprint{}, shared.ErrNotFound.WithDetail("sprints.not_found")
+	}
+	if err != nil {
+		return planning.Sprint{}, planningError(err, "reading a trashed sprint")
+	}
+	return sprintFrom(sqlc.FindSprintRow(row))
+}
+
+// Trash puts a planned sprint in the trash and ends its open memberships.
+func (PlanningSprints) Trash(ctx context.Context, id shared.ID, at time.Time) error {
 	queries, err := queriesFrom(ctx)
 	if err != nil {
 		return err
@@ -243,9 +263,32 @@ func (PlanningSprints) Delete(ctx context.Context, id shared.ID) error {
 	if err != nil {
 		return err
 	}
-	affected, err := queries.DeleteSprint(ctx, key)
+	affected, err := queries.TrashSprint(ctx, sqlc.TrashSprintParams{At: timestampOf(at), ID: key})
 	if err != nil {
-		return planningError(err, "deleting a sprint")
+		return planningError(err, "trashing a sprint")
+	}
+	if affected == 0 {
+		return shared.ErrNotFound.WithDetail("sprints.not_found")
+	}
+	if err := queries.EndOpenSprintEntries(ctx, sqlc.EndOpenSprintEntriesParams{At: timestampOf(at), SprintID: key}); err != nil {
+		return planningError(err, "ending a trashed sprint's memberships")
+	}
+	return nil
+}
+
+// Restore brings a trashed sprint back.
+func (PlanningSprints) Restore(ctx context.Context, id shared.ID, at time.Time) error {
+	queries, err := queriesFrom(ctx)
+	if err != nil {
+		return err
+	}
+	key, err := uuidOf(id)
+	if err != nil {
+		return err
+	}
+	affected, err := queries.RestoreSprint(ctx, sqlc.RestoreSprintParams{At: timestampOf(at), ID: key})
+	if err != nil {
+		return planningError(err, "restoring a sprint")
 	}
 	if affected == 0 {
 		return shared.ErrNotFound.WithDetail("sprints.not_found")

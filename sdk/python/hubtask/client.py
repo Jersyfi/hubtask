@@ -174,8 +174,12 @@ class Client:
         return self._call("PATCH", "/releases/{releaseId}", {"releaseId": release_id}, None, {"If-Match": if_match}, body, "json", "application/json", "json")
 
     def delete_release(self, release_id: str) -> None:
-        """Delete a planned release"""
+        """Put a planned release in the trash"""
         return self._call("DELETE", "/releases/{releaseId}", {"releaseId": release_id}, None, {}, None, "none", None, "void")
+
+    def restore_release(self, release_id: str) -> "Release":
+        """Bring a release back from the trash"""
+        return self._call("POST", "/releases/{releaseId}:restore", {"releaseId": release_id}, None, {}, None, "none", None, "json")
 
     def publish_release(self, release_id: str, body: dict[str, Any]) -> "Release":
         """Release it"""
@@ -218,8 +222,12 @@ class Client:
         return self._call("PATCH", "/sprints/{sprintId}", {"sprintId": sprint_id}, None, {"If-Match": if_match}, body, "json", "application/json", "json")
 
     def delete_sprint(self, sprint_id: str) -> None:
-        """Delete a planned sprint"""
+        """Put a planned sprint in the trash"""
         return self._call("DELETE", "/sprints/{sprintId}", {"sprintId": sprint_id}, None, {}, None, "none", None, "void")
+
+    def restore_sprint(self, sprint_id: str) -> "Sprint":
+        """Bring a sprint back from the trash"""
+        return self._call("POST", "/sprints/{sprintId}:restore", {"sprintId": sprint_id}, None, {}, None, "none", None, "json")
 
     def start_sprint(self, sprint_id: str) -> "Sprint":
         """Start a sprint"""

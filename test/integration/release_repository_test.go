@@ -112,8 +112,8 @@ func TestAReleaseStaysInItsWorkspace(t *testing.T) {
 		if _, err := releases.Lock(ctx, first.ID); !errors.Is(err, shared.ErrNotFound) {
 			t.Errorf("the other workspace locked the release: %v", err)
 		}
-		return releases.Delete(ctx, first.ID)
+		return releases.Trash(ctx, first.ID, now)
 	}); !errors.Is(err, shared.ErrNotFound) {
-		t.Errorf("the other workspace deleted the release: %v", err)
+		t.Errorf("the other workspace trashed the release: %v", err)
 	}
 }

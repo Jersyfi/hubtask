@@ -214,6 +214,9 @@ func (h ListTrash) heldBatches(
 				target = lifecycle.Target{
 					ContainerIDs: presentIDs(member.HubID), Contributors: member.Contributors,
 				}
+			case domain.TrashSprintKind, domain.TrashReleaseKind:
+				// By its hub, and a sprint by its collection too.
+				target = lifecycle.Target{ContainerIDs: presentIDs(member.HubID, member.CollectionID)}
 			case domain.TrashItemKind:
 				target = lifecycle.Target{
 					ItemID:          member.ID,
@@ -390,9 +393,8 @@ func (h ListTrash) Descriptor() usecase.Descriptor {
 			},
 			{
 				Name: "kind", Kind: usecase.KindString,
-				Description: "Only deletions of this kind: CONTAINER, ITEM, PAGE, WHITEBOARD, GOAL or " +
-					"DASHBOARD. " +
-					"Omitted lists every kind.",
+				Description: "Only deletions of this kind: CONTAINER, ITEM, PAGE, WHITEBOARD, GOAL, " +
+					"DASHBOARD, SPRINT or RELEASE. Omitted lists every kind.",
 			},
 		},
 		Audit: usecase.AuditDeclaration{
