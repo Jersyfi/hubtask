@@ -15,6 +15,7 @@ import (
 	"github.com/Jersyfi/hubtask/core/application/usecase"
 	"github.com/Jersyfi/hubtask/core/domain/model/identity"
 	domain "github.com/Jersyfi/hubtask/core/domain/model/knowledge"
+	"github.com/Jersyfi/hubtask/core/domain/model/module"
 	"github.com/Jersyfi/hubtask/core/domain/model/shared"
 	"github.com/Jersyfi/hubtask/core/domain/model/work"
 	"github.com/Jersyfi/hubtask/core/domain/service"
@@ -57,6 +58,40 @@ func (g collectionGate) Permitted(_ context.Context, actor appshared.ActorContex
 		out[i] = g.allows(actor, request)
 	}
 	return out, nil
+}
+
+// UC-DOC-19 check 1: with the Wiki off a note is written, found by search, trashed and restored,
+// and none of the four use cases is switched by a product or held by an option.
+func TestANoteIsWrittenFoundTrashedAndRestoredWithoutTheWiki(t *testing.T) {
+	for _, d := range []usecase.Descriptor{
+		(CreatePage{}).Descriptor(), (SearchPages{}).Descriptor(), (TrashPage{}).Descriptor(), (RestorePage{}).Descriptor(),
+	} {
+		if d.Module != "" || d.Option != (module.OptionRef{}) {
+			t.Errorf("%s is switched by %q %v, want neither: notes are the base", d.Name, d.Module, d.Option)
+		}
+	}
+
+	f := newFixture()
+	f.space.Options = wikiOff{}
+	ctx := context.Background()
+	note := f.create(t, anna, hub, "", "Plumber", "the plumber's quote")
+
+	hits, err := (SearchPages{Space: f.space}).Execute(ctx, as(anna), SearchPagesQuery{Text: "plumber", HubID: hub})
+	if err != nil || len(hits) != 1 || hits[0].ID != note.ID {
+		t.Fatalf("the search answered %+v, %v, want the note", hits, err)
+	}
+	if _, err := (TrashPage{Space: f.space}).Execute(ctx, as(anna), note.ID); err != nil {
+		t.Fatalf("trashing the note: %v", err)
+	}
+	if _, err := (ReadPage{Space: f.space}).Execute(ctx, as(anna), note.ID); err == nil {
+		t.Error("the trashed note is still read")
+	}
+	if _, err := (RestorePage{Space: f.space}).Execute(ctx, as(anna), note.ID); err != nil {
+		t.Fatalf("restoring the note: %v", err)
+	}
+	if read, err := (ReadPage{Space: f.space}).Execute(ctx, as(anna), note.ID); err != nil || read.Page.Body != note.Body {
+		t.Errorf("the restored note reads %+v, %v", read, err)
+	}
 }
 
 // UC-DOC-19 check 7: a hub's notes are read by whoever may read the hub and written by whoever may
