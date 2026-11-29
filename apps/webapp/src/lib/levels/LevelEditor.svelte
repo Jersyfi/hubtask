@@ -354,7 +354,7 @@
                     </span>
                   {/each}
                 </div>
-                <p class="why">{t('app.levels.children_about')}</p>
+                {#if current.shape !== 'ACTIVITY'}<p class="why">{t('app.levels.children_about')}</p>{/if}
               </fieldset>
             {/if}
             <div><Button tone="primary" isBusy={isSaving} busyLabel={t('app.levels.save')} onclick={save}>{t('app.levels.save')}</Button></div>

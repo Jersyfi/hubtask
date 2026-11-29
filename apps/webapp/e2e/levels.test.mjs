@@ -211,3 +211,24 @@ test('chromium: a hub\'s settings offer no levels where Own levels is not in use
   await page.getByRole('link', { name: 'Templates and presets' }).or(page.getByRole('button', { name: 'Templates and presets' })).first().waitFor({ timeout: 10_000 });
   assert.equal(await page.getByRole('link', { name: 'Levels', exact: true }).or(page.getByRole('button', { name: 'Levels', exact: true })).count(), 0, 'the hub offers a level editor');
 });
+
+/** The editor with Story under Epic and a step level of the workspace's own, Check. */
+const withStory = (t) => editor(t, {
+  answer: (method, path, body, levels) => {
+    if (!levels.some((each) => each.key === 'story')) {
+      levels[0].children = ['story'];
+      levels.splice(1, 0, level('story', 'TASK', { children: ['check'] }));
+      levels.push(level('check', 'ACTIVITY'));
+    }
+    return undefined;
+  },
+});
+
+test('chromium: a step level\'s panel says nothing about skipping (scene #s3)', async (t) => {
+  const { page } = await withStory(t);
+  const table = page.getByRole('table', { name: 'Levels' });
+  await table.getByRole('button', { name: 'Check', exact: true }).click();
+  const step = page.getByRole('region', { name: 'Check' });
+  await step.getByText('A Step level has nothing below it.').waitFor({ timeout: 5_000 });
+  assert.equal(await step.getByText('Skipping is a choice', { exact: false }).count(), 0, 'a step level says nothing about skipping');
+});
