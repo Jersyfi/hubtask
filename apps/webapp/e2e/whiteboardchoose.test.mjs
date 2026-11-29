@@ -539,6 +539,11 @@ test('chromium: the bar holds each kind\'s row in the concept\'s order, the lock
     assert.deepEqual(bar.folded, [], `${what}: something folded at 1440 px`);
     assert.equal(bar.name, name, `${what}: the bar is not named by its object`);
   }
+  // A file's and a card's open act reads Open, as the scene draws it; its name keeps the object.
+  await page.keyboard.press('Escape');
+  await click(580, 320);
+  const opens = page.locator('[data-bar="file.open"] button');
+  assert.deepEqual([(await opens.textContent()).trim(), await opens.getAttribute('aria-label')], ['Open', 'Open the file']);
   // A note's bar stands clear of its quick handles; a text has none, an object from a newer Hubtask no handle at all.
   await page.keyboard.press('Escape');
   await click(80, 70);

@@ -179,9 +179,10 @@
     {:else if id === 'task.make'}
       <Button size="sm" tone="secondary" icon="square-check" onclick={() => (store.isMakingTask = true)}>{taskWordsNow}</Button>
     {:else if (id === 'file.open' || id === 'card.open') && isFoot}
-      <IconButton icon="arrow-right" label={t(id === 'file.open' ? 'app.whiteboards.file_open_button' : 'app.whiteboards.card_open_entry')} onclick={() => run(id)} />
+      <IconButton icon="external-link" label={t(id === 'file.open' ? 'app.whiteboards.file_open_button' : 'app.whiteboards.card_open_entry')} onclick={() => run(id)} />
     {:else if id === 'file.open' || id === 'card.open'}
-      <Button size="sm" tone="subtle" icon="arrow-right" onclick={() => run(id)}>{t(id === 'file.open' ? 'app.whiteboards.file_open_button' : 'app.whiteboards.card_open_entry')}</Button>
+      <!-- The scene's word alone; the name keeps the object it opens, beginning with that word. -->
+      <Button size="sm" tone="subtle" icon="external-link" aria-label={t(id === 'file.open' ? 'app.whiteboards.file_open_button' : 'app.whiteboards.card_open_entry')} onclick={() => run(id)}>{t('app.whiteboards.open')}</Button>
     {:else if id === 'link.address' && isFoot}
       <IconButton icon="link" label={t('app.whiteboards.link_address')} onclick={() => run(id)} />
     {:else if id === 'link.address'}

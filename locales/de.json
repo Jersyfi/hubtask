@@ -12362,6 +12362,7 @@
   "app.whiteboards.card_open_entry": "Eintrag öffnen",
   "app.whiteboards.card_done": "Als erledigt markieren",
   "app.whiteboards.card_undone": "Als nicht erledigt markieren",
+  "app.whiteboards.open": "Öffnen",
   "app.whiteboards.file_open_button": "Datei öffnen",
   "app.whiteboards.canvas_live": "Whiteboard „{title}“, {count} Objekte, live gezeichnet.",
   "app.whiteboards.board_in_words": "Das Board in Worten",
