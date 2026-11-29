@@ -631,7 +631,7 @@ otherwise.
 `StateLozenge` · `StatusButton` · `StateMark` · `ObjectHead` · `Property` · `PropertyRail` · `JumpMarks` ·
 `StepBar` · `FoldingSection` · `ProductBand` · `Card` · `Widget` · `WidgetStrip` · `SummaryStrip` · `Composer` · `QueryLine` · `PriorityMark` ·
 `DeadlineBar` · `DeadlineList` · `DensitySwitch` · `TrustLine` · `PageOutline` · `FloatingBar` · `FloatingToolbar` ·
-`BlockHandle` · `BoxPopover` · `InsertList` · `LiveBlock` · `Dock` · `CanvasIsland` · `CanvasPane` · `BarSeam`
+`BlockHandle` · `BoxPopover` · `InsertList` · `LiveBlock` · `Dock` · `CanvasIsland` · `CanvasPane` · `BarSeam` · `ContextMenu`
 
 The shared blocks of the work-surface concept ([`docs/backlog/work-surface/`](../backlog/work-surface/README.md)
 §5; its mockups are the look), built before any screen uses them so that one pattern looks the same

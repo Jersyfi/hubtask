@@ -297,6 +297,7 @@ export { default as CanvasIsland, type CanvasCorner } from './CanvasIsland.svelt
 export { default as CanvasPane } from './CanvasPane.svelte';
 export { default as BlockHandle } from './BlockHandle.svelte';
 export { default as BoxPopover } from './BoxPopover.svelte';
+export { default as ContextMenu } from './ContextMenu.svelte';
 export { default as InsertList } from './InsertList.svelte';
 export type { InsertChoice, InsertGroup } from './InsertList.svelte';
 export { default as LiveBlock } from './LiveBlock.svelte';
