@@ -140,6 +140,12 @@ test('chromium: a drag on the empty board draws the selection box and chooses wh
   // From the empty board inside the frame round the first two notes: the box is drawn while the pointer moves.
   let release = await drag(page, { x: -20, y: -20 }, { x: 400, y: 160 });
   assert.equal(await canvas.locator('[data-board-marquee]').count(), 1, 'no selection box is drawn while dragging');
+  // Its tint lies under the notes, its line over them (scene arrange).
+  assert.ok(await canvas.evaluate((svg) => {
+    const tint = svg.querySelector('.marquee-tint');
+    const note = svg.querySelector('g.object.sticky');
+    return !!tint && !!note && !!(tint.compareDocumentPosition(note) & Node.DOCUMENT_POSITION_FOLLOWING);
+  }), 'the selection box\'s tint lies over the notes');
   await release();
   assert.equal(await canvas.locator('[data-board-marquee]').count(), 0, 'the box stays after the release');
   assert.deepEqual(await chosen(canvas), ['Dark mode', 'Pairing'], 'the box did not choose the two notes wholly inside it');

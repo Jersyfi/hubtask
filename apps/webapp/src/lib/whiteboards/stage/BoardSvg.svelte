@@ -79,6 +79,10 @@
   </defs>
   <!-- The dots are the surface's texture; the grid switched on is what objects snap to. -->
   <rect class="grid" class:on={isGridOn} x={view.x} y={view.y} width={view.width / view.zoom} height={view.height / view.zoom} fill="url(#wb-grid)" />
+  <!-- The selection box's tint lies under the objects, its line over them (scene arrange). -->
+  {#if marquee}
+    <rect class="marquee-tint" x={Math.min(marquee.from.x, marquee.to.x)} y={Math.min(marquee.from.y, marquee.to.y)} width={Math.abs(marquee.to.x - marquee.from.x)} height={Math.abs(marquee.to.y - marquee.from.y)} />
+  {/if}
   {#each shown as e (e.id)}
     {@const Renderer = rendererOf(e.kind, RENDERERS, Unknown)}
     <Renderer element={e} {ctx} />
@@ -132,7 +136,8 @@
     .tick text { fill: var(--text-primary); font-size: var(--fs-100); }
     .connector.chosen path { stroke: var(--accent-primary); stroke-width: 3; }
     .text-box { fill: none; stroke: var(--accent-primary); stroke-width: 2; vector-effect: non-scaling-stroke; pointer-events: none; }
-    .marquee { fill: var(--accent-primary-subtle); fill-opacity: 0.5; stroke: var(--accent-primary); stroke-width: 1; stroke-dasharray: 4 3; vector-effect: non-scaling-stroke; }
+    .marquee-tint { fill: var(--accent-primary-subtle); fill-opacity: 0.5; pointer-events: none; }
+    .marquee { fill: none; stroke: var(--accent-primary); stroke-width: 1; stroke-dasharray: 4 3; vector-effect: non-scaling-stroke; }
     .drafting { fill: none; stroke: var(--accent-primary); stroke-dasharray: 4 4; stroke-width: 2; }
     .guide { stroke: var(--accent-primary); stroke-width: 1; stroke-dasharray: 4 3; pointer-events: none; }
 
