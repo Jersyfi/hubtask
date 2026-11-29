@@ -77,11 +77,11 @@ Never two full verification runs at once; nothing runs beside `make gate-selftes
 | S13 Coherence pass | open | | |
 | S14 Presentation | open | | |
 
-**Next step (S4):** in the [S4 record](./stages/s4.md): 170 (measure the ancestor grouping at
-10⁶, add the index as migration 0465, measure again, keep or drop it), 290 (choice 409), the pages
-of application §5 that arrive flat where the Wiki is not in use (premise 194), then P17, the
-documents. 251, 325, 273 and 196 are built; the record names each test and how it was seen red.
-The owner's open items stand under [*Decisions*](#decisions). R15 moves to S13.
+**Next step (S4):** in the [S4 record](./stages/s4.md): P17, the documents, item by item as the
+record's *Next* names them, then `make gate-integration` and `make gate-data`; after that the S4
+checkpoint, which the steering session runs itself. 170 and 290 are settled; the record names
+each test and how it was seen red. The owner's open items stand under
+[*Decisions*](#decisions). R15 moves to S13.
 
 ## Decisions
 
@@ -121,9 +121,10 @@ code, the specification, the concept and the use cases):
 - *Decided by the steering session*, to be built before the push, each test first: 170 (the index
   as the next free migration, measured at 10⁶ before and after; kept only where it brings the
   ancestor grouping under 200 ms P95, otherwise removed and the deviation recorded with its
-  measurement in `observability-reliability.md` §13.2), 273 (a post's live document asks POSTS on
+  measurement in `observability-reliability.md` §13.2; measured and dropped in
+  `b17031a21`), 273 (a post's live document asks POSTS on
   the realtime door; built in `d2aefe5e1`), 290 (a form refuses a portal channel for a type a
-  collection offers that leaves *Types and forms* out, `module.needed`).
+  collection offers that leaves *Types and forms* out, `module.needed`; built in `5356d60a0`).
 - *Dropped*: 171 (no run or caller shows two simultaneous column writes).
 
 ## Stage records
