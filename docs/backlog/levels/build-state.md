@@ -77,10 +77,10 @@ Never two full verification runs at once; nothing runs beside `make gate-selftes
 | S13 Coherence pass | open | | |
 | S14 Presentation | open | | |
 
-**Next step (S6):** P1, P2 with its differences from #s3, and P3 of
-[`stages/s6.md`](./stages/s6.md) are done. Next: P4, the ladder in a hub's settings and a
-collection's *Customise* with `LadderEditor`, then P5 and the walk `ladder.test.mjs`. The owner's
-open items stand under [*Decisions*](#decisions). S3's R15 moves to S13.
+**Next step (S6):** P1 to P6 of [`stages/s6.md`](./stages/s6.md) are done, the walks `ladder`
+and `boardlevels` green. Next: P7, the presets' ladders in the person's words, then P8 and P9,
+which closes the differences from #s4 the record names. The owner's open items stand under
+[*Decisions*](#decisions). S3's R15 moves to S13.
 
 ## Decisions
 
