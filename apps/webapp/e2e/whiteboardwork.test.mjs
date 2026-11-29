@@ -133,6 +133,22 @@ test('chromium: a chosen note carries the bar above it in its order, and the car
 
 // A click on a connector inside a frame chose the frame behind it, so its route and its removal
 // were out of reach.
+test('chromium: an object of a kind the board does not know is drawn as its place, never its members (A-10)', async (t) => {
+  const browser = await sharedChromium(t);
+  const table = {
+    id: 't1', kind: 'TABLE', x: 0, y: 500, width: 320, height: 80, color_token: null, locked: false, text_size: 14, text_align: 'LEFT',
+    rows: 1, cols: 2, head: true, cells: [['Risk', 'Owner']],
+  };
+  const { page, context, failures } = await open(browser, { elements: [...ELEMENTS.filter((e) => e.kind !== 'CARD'), table] });
+  t.after(() => context.close());
+  const canvas = page.getByRole('application');
+  const place = canvas.locator('g.unknown[data-unknown-kind=TABLE]');
+  await place.waitFor({ timeout: 20_000 });
+  assert.equal(await place.locator('text').textContent(), 'An object from a newer Hubtask');
+  assert.equal(await canvas.getByText('Risk').count(), 0, 'the place draws a member of the object');
+  assert.deepEqual(failures, []);
+});
+
 test('chromium: a connector inside a frame is chosen by a click, its bar offers its routes and its removal', async (t) => {
   const browser = await sharedChromium(t);
   const elements = [

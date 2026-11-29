@@ -16672,5 +16672,6 @@
   "whiteboards.scene_version_old": "Dieses Whiteboard enthält Objekte, die diese App noch nicht kennt. Lade neu, um es zu speichern, ohne sie zu verlieren.",
   "whiteboards.table_cell_malformed": "Die Zelle einer Tabelle in Zeile {row}, Spalte {col} enthält Zeichen, die nicht gespeichert werden können.",
   "whiteboards.table_cell_too_long": "Eine Zelle einer Tabelle darf höchstens {maximum} Zeichen enthalten; die in Zeile {row}, Spalte {col} enthält mehr.",
-  "whiteboards.table_shape_invalid": "Eine Tabelle braucht 1 bis {max_rows} Zeilen und 1 bis {max_cols} Spalten, jede Zeile mit einer Zelle je Spalte."
+  "whiteboards.table_shape_invalid": "Eine Tabelle braucht 1 bis {max_rows} Zeilen und 1 bis {max_cols} Spalten, jede Zeile mit einer Zelle je Spalte.",
+  "app.whiteboards.kind_unknown": "Ein Objekt aus einem neueren Hubtask"
 }

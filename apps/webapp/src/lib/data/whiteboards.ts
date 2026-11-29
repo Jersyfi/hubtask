@@ -36,11 +36,14 @@ export function boardFileName(title: string, extension: 'svg' | 'png' | 'pdf' | 
   return `${base}.${extension}`;
 }
 
-/** What a native document holds: the title and the objects, or nothing for a file that is not one. */
+/**
+ * What a native document holds: the title and the objects, or nothing for a file that is not one.
+ * Version 1 and version 2 are read; version 2's objects keep the members this client does not know.
+ */
 export function readNative(text: string): { title: string; elements: Element[] } | undefined {
   try {
     const parsed = JSON.parse(text) as { format?: unknown; version?: unknown; title?: unknown; elements?: unknown };
-    if (parsed.format !== 'hubtask.whiteboard' || parsed.version !== 1 || !Array.isArray(parsed.elements)) return undefined;
+    if (parsed.format !== 'hubtask.whiteboard' || (parsed.version !== 1 && parsed.version !== 2) || !Array.isArray(parsed.elements)) return undefined;
     return { title: typeof parsed.title === 'string' ? parsed.title : '', elements: parsed.elements as Element[] };
   } catch {
     return undefined;

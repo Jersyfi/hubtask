@@ -30,7 +30,7 @@
   } from '@hubtask/sync-engine';
   import {
     Board, DEFAULT_SIZE, Doc, Facilitation, PEN_WIDTH, ROUTES, SHAPES, align, bounds, box, connectorPath, copy, culled,
-    connectorPoints, elementId, fit, fromMinimap, hit, labelPoint, lines, linkHost, minimap, outlinePath, paste, pdfOfJpeg, shapeWords, readCopied, snap, strokePath,
+    connectorPoints, elementId, fit, fromMinimap, hit, isKnownKind, labelPoint, lines, linkHost, minimap, outlinePath, paste, pdfOfJpeg, shapeWords, readCopied, snap, strokePath,
     strokesOf, template, toBoard, toSvg, touches, withGroups, withinFrame, zoomAt,
     type Element, type ElementKind, type Guide, type Pen, type Point, type Shape, type TemplateName, type Viewport,
   } from '@hubtask/whiteboard';
@@ -401,7 +401,8 @@
   let editor = $state<HTMLTextAreaElement | undefined>(undefined);
   function edit(id: string) {
     const e = model.get(id);
-    if (!writable || !e || e.kind === 'CARD' || e.kind === 'CONNECTOR' || e.kind === 'STROKE' || e.kind === 'LINK' || e.locked) return;
+    // An object from a newer Hubtask is never changed here: its words may be members this client does not know.
+    if (!writable || !e || !isKnownKind(e.kind) || e.kind === 'CARD' || e.kind === 'CONNECTOR' || e.kind === 'STROKE' || e.kind === 'LINK' || e.locked) return;
     editing = id;
     draft = e.text ?? '';
   }
@@ -1693,6 +1694,12 @@
               <text x={e.x + 12} y={e.y + 30} class="words quiet">{t('app.whiteboards.card_unavailable')}</text>
             {/if}
           </g>
+        {:else if !isKnownKind(e.kind)}
+          <!-- An object from a newer Hubtask: its place, never its members (specification-client.md §3.4). -->
+          <g class="object unknown" class:chosen={selected.includes(e.id)} class:locked={e.locked} data-unknown-kind={e.kind}>
+            <rect class="place" x={e.x} y={e.y} width={Math.max(0, e.width)} height={Math.max(0, e.height)} />
+            <text x={e.x + 12} y={e.y + 24} class="words quiet">{t('app.whiteboards.kind_unknown')}</text>
+          </g>
         {:else}
           <g class={`object ${e.kind.toLowerCase()}`} class:chosen={selected.includes(e.id)} class:locked={e.locked}>
             {#if e.kind !== 'TEXT'}<path d={outlinePath(e)} style:fill={e.kind === 'STICKY' || e.color_token ? fillOf(e) : undefined} />{/if}
@@ -2616,6 +2623,7 @@
   .maker { fill: var(--text-secondary); font-size: var(--fs-065); }
   .card path { fill: var(--bg-raised); stroke: var(--border-default); }
   .card path.pending { stroke-dasharray: 4 4; }
+  .unknown .place { fill: none; stroke: var(--border-default); stroke-dasharray: 4 4; }
   .card .file-top { fill: var(--bg-surface-sunken); }
   .card .file-mark { fill: var(--bg-emphasis); }
   .card .file-mark-text { fill: var(--text-inverse); font-size: var(--fs-065); font-weight: var(--fw-bold); }

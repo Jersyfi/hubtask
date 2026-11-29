@@ -161,6 +161,7 @@ test('chromium: an empty hub starts a board from a template in one press, named 
 
   assert.equal(posted.length, 1);
   assert.equal(posted[0].title, 'Mad, sad, glad');
+  assert.equal(posted[0].scene_version, 2, 'the make does not name the version of the scene it writes');
   const frames = posted[0].elements.filter((e) => e.kind === 'FRAME').map((e) => e.text);
   assert.deepEqual(frames, ['Mad', 'Sad', 'Glad'], 'the board was not made from the chosen questions');
   assert.ok(!page.url().includes('new=1'), 'a board made from a template asked again what to start with');

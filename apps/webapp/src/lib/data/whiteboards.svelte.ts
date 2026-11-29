@@ -14,6 +14,7 @@ import type {
   Whiteboard, WhiteboardChange, WhiteboardCreate, WhiteboardExport, WhiteboardRead, WhiteboardVersionList, WhiteboardVersionRead,
   WhiteboardBacklinkList, WhiteboardComment, WhiteboardCommentCreate, WhiteboardMove,
 } from '@hubtask/sync-engine';
+import { SCENE_VERSION } from '@hubtask/whiteboard';
 
 import { engine, INTENT } from './engine.ts';
 import { liveBoardPath } from './whiteboards.ts';
@@ -29,8 +30,9 @@ export const newBoardPath = (boardId: string) => `/whiteboards/${boardId}?new=1`
 const touched = (hubId: string, boardId: string) => [boardPath(boardId), boardsPath(hubId)];
 
 class Whiteboards {
+  /** Makes a board; every make names the version of the scene this client writes. */
   create(hubId: string, body: WhiteboardCreate): Promise<WhiteboardRead> {
-    return engine.mutate<WhiteboardRead>('POST', boardsPath(hubId), body, {
+    return engine.mutate<WhiteboardRead>('POST', boardsPath(hubId), { ...body, scene_version: SCENE_VERSION }, {
       idempotencyKey: INTENT,
       invalidates: [boardsPath(hubId)],
     });
@@ -46,10 +48,13 @@ class Whiteboards {
 
   /**
    * The canvas's scene, saved beside the live document. It invalidates the hub's list only: the
-   * board itself is not read again, or the screen would draw a scene over the one being drawn.
+   * board itself is not read again, or the screen would draw a scene over the one being drawn. It
+   * names the version of the scene this client writes, so the server never takes a scene from a
+   * client that would drop what it does not know (`whiteboards.scene_version_old`).
    */
   saveScene(board: Whiteboard, elements: NonNullable<WhiteboardChange['elements']>): Promise<WhiteboardRead> {
-    return engine.mutate<WhiteboardRead>('PATCH', boardPath(board.id), { elements }, {
+    const change: WhiteboardChange = { elements, scene_version: SCENE_VERSION };
+    return engine.mutate<WhiteboardRead>('PATCH', boardPath(board.id), change, {
       invalidates: [boardsPath(board.hub_id)],
     });
   }

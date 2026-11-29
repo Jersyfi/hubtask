@@ -16672,5 +16672,6 @@
   "whiteboards.scene_version_old": "This whiteboard holds objects this app does not know yet. Reload to save it without losing them.",
   "whiteboards.table_cell_malformed": "A table's cell in row {row}, column {col} holds characters that cannot be stored.",
   "whiteboards.table_cell_too_long": "A table's cell may hold at most {maximum} characters; the one in row {row}, column {col} holds more.",
-  "whiteboards.table_shape_invalid": "A table needs 1 to {max_rows} rows and 1 to {max_cols} columns, every row with a cell for each column."
+  "whiteboards.table_shape_invalid": "A table needs 1 to {max_rows} rows and 1 to {max_cols} columns, every row with a cell for each column.",
+  "app.whiteboards.kind_unknown": "An object from a newer Hubtask"
 }

@@ -25,6 +25,13 @@ test('an export is saved under the board title, and a native document is read ba
   assert.equal(boardFileName('***', 'json'), 'whiteboard.json');
   const doc = JSON.stringify({ format: 'hubtask.whiteboard', version: 1, title: 'Retro', elements: [{ id: 'a', kind: 'STICKY', x: 0, y: 0, width: 1, height: 1 }] });
   assert.equal(readNative(doc)?.elements.length, 1);
+  const second = JSON.stringify({
+    format: 'hubtask.whiteboard', version: 2, title: 'Retro', files: [],
+    elements: [{ id: 't', kind: 'TABLE', x: 0, y: 0, width: 100, height: 40, rows: 1, cols: 1, cells: [['Risk']] }],
+  });
+  assert.deepEqual(readNative(second)?.elements[0], { id: 't', kind: 'TABLE', x: 0, y: 0, width: 100, height: 40, rows: 1, cols: 1, cells: [['Risk']] },
+    'version 2 is read with the members this client does not know');
+  assert.equal(readNative(JSON.stringify({ format: 'hubtask.whiteboard', version: 3, elements: [] })), undefined);
   assert.equal(readNative('{"format":"other"}'), undefined);
   assert.equal(readNative('not json'), undefined);
 });
