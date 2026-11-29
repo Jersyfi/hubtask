@@ -1230,8 +1230,8 @@ paths:
       operationId: deleteGoal
       x-hubtask-rest: generated
       x-hubtask-cli: "goal rm"
-      summary: Delete a goal
-      description: With its links and check-ins; the goals under it move up to its parent and the entries stay. Needs WRITE_ITEMS at the goal's place.
+      summary: Put a goal in the trash
+      description: With its links and check-ins, until the workspace's trash period ends; the goals under it move up to its parent and the entries stay. Needs WRITE_ITEMS at the goal's place.
       parameters:
         - $ref: "#/components/parameters/IfMatch"
       responses:

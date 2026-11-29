@@ -2165,7 +2165,7 @@ func (q *Queries) SnapshotFileLinks(ctx context.Context, arg SnapshotFileLinksPa
 const snapshotGoalCheckIns = `-- name: SnapshotGoalCheckIns :many
 SELECT c.id, c.goal_id, c.author_id, c.status, c.confidence, c.note, c."values", c.created_at, g.hub_id
 FROM goal_check_in c
-JOIN goal g ON g.tenant_id = c.tenant_id AND g.id = c.goal_id
+JOIN goal g ON g.tenant_id = c.tenant_id AND g.id = c.goal_id AND g.deleted_at IS NULL
 WHERE c.tenant_id = current_tenant_id() AND c.id > $1
 ORDER BY c.id
 LIMIT $2
@@ -2273,7 +2273,7 @@ const snapshotGoals = `-- name: SnapshotGoals :many
 SELECT id, period_id, hub_id, parent_id, title, description, owner_id, status, confidence,
        key_results, grade, version
 FROM goal
-WHERE tenant_id = current_tenant_id() AND id > $1
+WHERE tenant_id = current_tenant_id() AND deleted_at IS NULL AND id > $1
 ORDER BY id
 LIMIT $2
 `

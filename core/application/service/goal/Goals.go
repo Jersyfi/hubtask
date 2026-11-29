@@ -763,16 +763,17 @@ func (h UpdateGoal) Descriptor() usecase.Descriptor {
 	}, goalTarget)
 }
 
-// DeleteGoal removes a goal with its links and check-ins; the goals under it move to its parent.
+// DeleteGoal puts a goal in the trash with its links and check-ins; the goals under it move to its
+// parent.
 type DeleteGoal struct{ Steward Steward }
 
 // Descriptor is the catalogue entry.
 func (h DeleteGoal) Descriptor() usecase.Descriptor {
 	return descriptor(usecase.Descriptor{
 		Name: DeleteGoalName, Permission: service.PermissionWriteItems, Destructive: true,
-		Summary: "Deletes a goal, its links to entries and its check-ins, held to the version read; the goals " +
-			"under it move up to its parent. The entries stay. Needs WRITE_ITEMS at the goal's place.",
-		SideEffects: "Deletes the goal and writes an audit entry.", TokenScope: itemsWrite,
+		Summary: "Puts a goal in the trash with its links to entries and its check-ins, held to the version " +
+			"read; the goals under it move up to its parent. The entries stay. Needs WRITE_ITEMS at the goal's place.",
+		SideEffects: "Trashes the goal and writes an audit entry.", TokenScope: itemsWrite,
 		Input: []usecase.Field{
 			{Name: "goal_id", Kind: usecase.KindID, Required: true, Description: "The goal."},
 			{Name: "expected_version", Kind: usecase.KindAny, Required: true, CallerOnly: true, Description: "The version read."},
@@ -799,7 +800,7 @@ func (h DeleteGoal) Descriptor() usecase.Descriptor {
 				if err != nil {
 					return err
 				}
-				if err := s.Store.DeleteGoal(ctx, g, expected); err != nil {
+				if err := s.Store.TrashGoal(ctx, g, expected, now); err != nil {
 					return err
 				}
 				if err := s.changed(ctx, actor, GoalEntity, id, g.HubID, nil); err != nil {

@@ -278,7 +278,7 @@ class Client:
         return self._call("PUT", "/goals/{goalId}", {"goalId": goal_id}, None, {"If-Match": if_match}, body, "json", "application/json", "json")
 
     def delete_goal(self, goal_id: str, *, if_match: str | None = None) -> None:
-        """Delete a goal"""
+        """Put a goal in the trash"""
         return self._call("DELETE", "/goals/{goalId}", {"goalId": goal_id}, None, {"If-Match": if_match}, None, "none", None, "void")
 
     def link_goal_entries(self, goal_id: str, body: dict[str, Any]) -> "Goal":

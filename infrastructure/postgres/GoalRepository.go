@@ -494,8 +494,8 @@ func (GoalRepository) UpdateGoal(ctx context.Context, g domain.Goal, expected in
 	return conflictOrGone(affected, "goals.version_conflict", expected)
 }
 
-// DeleteGoal removes a goal and hands its goals to its parent.
-func (GoalRepository) DeleteGoal(ctx context.Context, g domain.Goal, expected int) error {
+// TrashGoal puts a goal in the trash and hands its goals to its parent.
+func (GoalRepository) TrashGoal(ctx context.Context, g domain.Goal, expected int, at time.Time) error {
 	queries, err := queriesFrom(ctx)
 	if err != nil {
 		return err
@@ -508,11 +508,31 @@ func (GoalRepository) DeleteGoal(ctx context.Context, g domain.Goal, expected in
 		return goalError(err, "handing on a goal's goals")
 	}
 	//nolint:gosec // G115: a version is bounded by the row
-	affected, err := queries.DeleteGoal(ctx, sqlc.DeleteGoalParams{ID: keys[0], ExpectedVersion: int32(expected)})
+	affected, err := queries.TrashGoal(ctx, sqlc.TrashGoalParams{At: timestampOf(at), ID: keys[0], ExpectedVersion: int32(expected)})
 	if err != nil {
-		return goalError(err, "deleting a goal")
+		return goalError(err, "trashing a goal")
 	}
 	return conflictOrGone(affected, "goals.version_conflict", expected)
+}
+
+// RestoreGoal brings a trashed goal back; one outside the trash is not found.
+func (GoalRepository) RestoreGoal(ctx context.Context, id shared.ID, at time.Time) error {
+	queries, err := queriesFrom(ctx)
+	if err != nil {
+		return err
+	}
+	key, err := uuidOf(id)
+	if err != nil {
+		return err
+	}
+	affected, err := queries.RestoreGoal(ctx, sqlc.RestoreGoalParams{At: timestampOf(at), ID: key})
+	if err != nil {
+		return goalError(err, "restoring a goal")
+	}
+	if affected == 0 {
+		return shared.ErrNotFound
+	}
+	return nil
 }
 
 // LinkedEntries answers the entries linked to each goal.

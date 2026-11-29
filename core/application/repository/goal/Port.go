@@ -46,8 +46,12 @@ type Store interface {
 	Goal(ctx context.Context, id shared.ID) (domain.Goal, error)
 	InsertGoal(ctx context.Context, g domain.Goal, by shared.ID, at time.Time) error
 	UpdateGoal(ctx context.Context, g domain.Goal, expected int, by shared.ID, at time.Time) error
-	// DeleteGoal removes a goal, its links and check-ins, and hands the goals under it to its parent.
-	DeleteGoal(ctx context.Context, g domain.Goal, expected int) error
+	// TrashGoal puts a goal in the trash with its links and check-ins, and hands the goals under it
+	// to its parent.
+	TrashGoal(ctx context.Context, g domain.Goal, expected int, at time.Time) error
+	// RestoreGoal brings a trashed goal back under its parent, or at the top where the parent is
+	// trashed or gone; a goal outside the trash is shared.ErrNotFound.
+	RestoreGoal(ctx context.Context, id shared.ID, at time.Time) error
 
 	// LinkedEntries answers the entries linked to each goal.
 	LinkedEntries(ctx context.Context, goals []shared.ID) (map[shared.ID][]shared.ID, error)

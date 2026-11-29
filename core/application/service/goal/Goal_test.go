@@ -586,6 +586,7 @@ func TestADashboardSharedWithGroupsReachesTheirMembers(t *testing.T) {
 type memory struct {
 	periods    map[shared.ID]domain.Period
 	goals      map[shared.ID]domain.Goal
+	trashed    map[shared.ID]domain.Goal
 	order      []shared.ID
 	links      map[shared.ID][]shared.ID
 	checkIns   []domain.CheckIn
@@ -714,8 +715,22 @@ func (m *memory) UpdateGoal(_ context.Context, g domain.Goal, expected int, _ sh
 	return nil
 }
 
-func (m *memory) DeleteGoal(_ context.Context, g domain.Goal, _ int) error {
+func (m *memory) TrashGoal(_ context.Context, g domain.Goal, _ int, _ time.Time) error {
+	if m.trashed == nil {
+		m.trashed = map[shared.ID]domain.Goal{}
+	}
+	m.trashed[g.ID] = m.goals[g.ID]
 	delete(m.goals, g.ID)
+	return nil
+}
+
+func (m *memory) RestoreGoal(_ context.Context, id shared.ID, _ time.Time) error {
+	g, ok := m.trashed[id]
+	if !ok {
+		return shared.ErrNotFound
+	}
+	delete(m.trashed, id)
+	m.goals[id] = g
 	return nil
 }
 

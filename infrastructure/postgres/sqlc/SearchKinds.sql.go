@@ -366,7 +366,7 @@ const searchGoalNames = `-- name: SearchGoalNames :many
 SELECT g.id, g.hub_id, g.title, g.status, g.updated_at,
        coalesce(strpos(lower(g.title), ($1::text[])[1]) = 1, false) AS leads
 FROM goal g
-WHERE g.tenant_id = current_tenant_id()
+WHERE g.tenant_id = current_tenant_id() AND g.deleted_at IS NULL
   AND ($2::uuid IS NULL OR g.hub_id = $2::uuid)
   AND ($3::boolean IS NULL
        OR coalesce(g.status = ANY($4::text[]), false) <> $3::boolean)

@@ -36000,7 +36000,7 @@ type ServerInterface interface {
 	// CreateGoal Set a goal
 	// (POST /goals)
 	CreateGoal(w http.ResponseWriter, r *http.Request)
-	// DeleteGoal Delete a goal
+	// DeleteGoal Put a goal in the trash
 	// (DELETE /goals/{goalId})
 	DeleteGoal(w http.ResponseWriter, r *http.Request, goalId GoalId, params DeleteGoalParams)
 	// ReadGoal A goal

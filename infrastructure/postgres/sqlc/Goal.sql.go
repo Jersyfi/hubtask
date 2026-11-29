@@ -50,7 +50,7 @@ func (q *Queries) CloseGoalPeriod(ctx context.Context, arg CloseGoalPeriodParams
 }
 
 const countGoals = `-- name: CountGoals :one
-SELECT count(*)::int FROM goal WHERE tenant_id = current_tenant_id()
+SELECT count(*)::int FROM goal WHERE tenant_id = current_tenant_id() AND deleted_at IS NULL
 `
 
 func (q *Queries) CountGoals(ctx context.Context) (int32, error) {
@@ -118,25 +118,6 @@ type DeleteDashboardDigestParams struct {
 
 func (q *Queries) DeleteDashboardDigest(ctx context.Context, arg DeleteDashboardDigestParams) (int64, error) {
 	result, err := q.db.Exec(ctx, deleteDashboardDigest, arg.DashboardID, arg.AccountID)
-	if err != nil {
-		return 0, err
-	}
-	return result.RowsAffected(), nil
-}
-
-const deleteGoal = `-- name: DeleteGoal :execrows
-DELETE FROM goal
-WHERE tenant_id = current_tenant_id() AND id = $1::uuid
-  AND version = $2::int
-`
-
-type DeleteGoalParams struct {
-	ID              pgtype.UUID
-	ExpectedVersion int32
-}
-
-func (q *Queries) DeleteGoal(ctx context.Context, arg DeleteGoalParams) (int64, error) {
-	result, err := q.db.Exec(ctx, deleteGoal, arg.ID, arg.ExpectedVersion)
 	if err != nil {
 		return 0, err
 	}
@@ -289,7 +270,7 @@ const findGoal = `-- name: FindGoal :one
 SELECT id, period_id, hub_id, parent_id, title, description, owner_id, status, confidence,
        key_results, grade, version
 FROM goal
-WHERE tenant_id = current_tenant_id() AND id = $1::uuid
+WHERE tenant_id = current_tenant_id() AND id = $1::uuid AND deleted_at IS NULL
 `
 
 type FindGoalRow struct {
@@ -869,7 +850,7 @@ const listGoals = `-- name: ListGoals :many
 SELECT id, period_id, hub_id, parent_id, title, description, owner_id, status, confidence,
        key_results, grade, version
 FROM goal
-WHERE tenant_id = current_tenant_id()
+WHERE tenant_id = current_tenant_id() AND deleted_at IS NULL
   AND ($1::uuid IS NULL OR period_id = $1::uuid)
   AND ($2::uuid IS NULL OR parent_id = $2::uuid)
   AND ($3::uuid IS NULL OR owner_id = $3::uuid)
@@ -1266,6 +1247,50 @@ type ReparentPortfoliosParams struct {
 func (q *Queries) ReparentPortfolios(ctx context.Context, arg ReparentPortfoliosParams) error {
 	_, err := q.db.Exec(ctx, reparentPortfolios, arg.NewParentID, arg.ParentID)
 	return err
+}
+
+const restoreGoal = `-- name: RestoreGoal :execrows
+UPDATE goal g SET deleted_at = NULL, updated_at = $1, version = g.version + 1,
+  parent_id = CASE WHEN EXISTS (
+    SELECT 1 FROM goal p WHERE p.tenant_id = g.tenant_id AND p.id = g.parent_id AND p.deleted_at IS NULL
+  ) THEN g.parent_id END
+WHERE g.tenant_id = current_tenant_id() AND g.id = $2::uuid AND g.deleted_at IS NOT NULL
+`
+
+type RestoreGoalParams struct {
+	At pgtype.Timestamptz
+	ID pgtype.UUID
+}
+
+// Brings a trashed goal back under its parent, or at the top where the parent is no longer
+// outside the trash: the goals under it moved up when it went, so no loop can arise.
+func (q *Queries) RestoreGoal(ctx context.Context, arg RestoreGoalParams) (int64, error) {
+	result, err := q.db.Exec(ctx, restoreGoal, arg.At, arg.ID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const trashGoal = `-- name: TrashGoal :execrows
+UPDATE goal SET deleted_at = $1, updated_at = $1, version = version + 1
+WHERE tenant_id = current_tenant_id() AND id = $2::uuid AND deleted_at IS NULL
+  AND version = $3::int
+`
+
+type TrashGoalParams struct {
+	At              pgtype.Timestamptz
+	ID              pgtype.UUID
+	ExpectedVersion int32
+}
+
+// Puts a goal in the trash with its links and check-ins, which the purge removes with it.
+func (q *Queries) TrashGoal(ctx context.Context, arg TrashGoalParams) (int64, error) {
+	result, err := q.db.Exec(ctx, trashGoal, arg.At, arg.ID, arg.ExpectedVersion)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
 }
 
 const unlinkGoalEntry = `-- name: UnlinkGoalEntry :execrows

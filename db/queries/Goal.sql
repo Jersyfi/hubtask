@@ -49,7 +49,7 @@ WHERE tenant_id = current_tenant_id() AND id = sqlc.arg('id')::uuid AND grade IS
 SELECT id, period_id, hub_id, parent_id, title, description, owner_id, status, confidence,
        key_results, grade, version
 FROM goal
-WHERE tenant_id = current_tenant_id()
+WHERE tenant_id = current_tenant_id() AND deleted_at IS NULL
   AND (sqlc.narg('period_id')::uuid IS NULL OR period_id = sqlc.narg('period_id')::uuid)
   AND (sqlc.narg('parent_id')::uuid IS NULL OR parent_id = sqlc.narg('parent_id')::uuid)
   AND (sqlc.narg('owner_id')::uuid IS NULL OR owner_id = sqlc.narg('owner_id')::uuid)
@@ -61,7 +61,7 @@ LIMIT sqlc.arg('max')::int;
 SELECT id, period_id, hub_id, parent_id, title, description, owner_id, status, confidence,
        key_results, grade, version
 FROM goal
-WHERE tenant_id = current_tenant_id() AND id = sqlc.arg('id')::uuid;
+WHERE tenant_id = current_tenant_id() AND id = sqlc.arg('id')::uuid AND deleted_at IS NULL;
 
 -- name: LockGoals :exec
 -- Taken before the workspace's goals are counted against their ceiling, for the rest of the
@@ -69,7 +69,7 @@ WHERE tenant_id = current_tenant_id() AND id = sqlc.arg('id')::uuid;
 SELECT pg_advisory_xact_lock(hashtextextended('goals/' || current_tenant_id()::text, 0));
 
 -- name: CountGoals :one
-SELECT count(*)::int FROM goal WHERE tenant_id = current_tenant_id();
+SELECT count(*)::int FROM goal WHERE tenant_id = current_tenant_id() AND deleted_at IS NULL;
 
 -- name: InsertGoal :exec
 INSERT INTO goal (id, tenant_id, period_id, hub_id, parent_id, title, description, owner_id, status,
@@ -91,10 +91,20 @@ WHERE tenant_id = current_tenant_id() AND id = sqlc.arg('id')::uuid
 UPDATE goal SET parent_id = sqlc.narg('new_parent_id')::uuid, version = version + 1
 WHERE tenant_id = current_tenant_id() AND parent_id = sqlc.arg('parent_id')::uuid;
 
--- name: DeleteGoal :execrows
-DELETE FROM goal
-WHERE tenant_id = current_tenant_id() AND id = sqlc.arg('id')::uuid
+-- name: TrashGoal :execrows
+-- Puts a goal in the trash with its links and check-ins, which the purge removes with it.
+UPDATE goal SET deleted_at = sqlc.arg('at'), updated_at = sqlc.arg('at'), version = version + 1
+WHERE tenant_id = current_tenant_id() AND id = sqlc.arg('id')::uuid AND deleted_at IS NULL
   AND version = sqlc.arg('expected_version')::int;
+
+-- name: RestoreGoal :execrows
+-- Brings a trashed goal back under its parent, or at the top where the parent is no longer
+-- outside the trash: the goals under it moved up when it went, so no loop can arise.
+UPDATE goal g SET deleted_at = NULL, updated_at = sqlc.arg('at'), version = g.version + 1,
+  parent_id = CASE WHEN EXISTS (
+    SELECT 1 FROM goal p WHERE p.tenant_id = g.tenant_id AND p.id = g.parent_id AND p.deleted_at IS NULL
+  ) THEN g.parent_id END
+WHERE g.tenant_id = current_tenant_id() AND g.id = sqlc.arg('id')::uuid AND g.deleted_at IS NOT NULL;
 
 -- name: ListGoalEntries :many
 SELECT goal_id, entry_id

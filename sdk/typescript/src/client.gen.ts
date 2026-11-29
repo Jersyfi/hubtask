@@ -329,7 +329,7 @@ export class HubtaskClient {
     return this.call("PUT", "/goals/{goalId}", { "goalId": goalId }, undefined, { "If-Match": options.ifMatch }, body, "json", "application/json", "json", options.signal);
   }
 
-  /** Delete a goal */
+  /** Put a goal in the trash */
   deleteGoal(goalId: string, options: CallOptions & { readonly ifMatch?: string } = {}): Promise<void> {
     return this.call("DELETE", "/goals/{goalId}", { "goalId": goalId }, undefined, { "If-Match": options.ifMatch }, undefined, "none", undefined, "void", options.signal);
   }

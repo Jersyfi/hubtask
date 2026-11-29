@@ -23,7 +23,7 @@ LIMIT sqlc.arg('batch');
 SELECT g.id, g.hub_id, g.title, g.status, g.updated_at,
        coalesce(strpos(lower(g.title), (sqlc.arg('terms')::text[])[1]) = 1, false) AS leads
 FROM goal g
-WHERE g.tenant_id = current_tenant_id()
+WHERE g.tenant_id = current_tenant_id() AND g.deleted_at IS NULL
   AND (sqlc.narg('hub_id')::uuid IS NULL OR g.hub_id = sqlc.narg('hub_id')::uuid)
   AND (sqlc.narg('state_negated')::boolean IS NULL
        OR coalesce(g.status = ANY(sqlc.arg('state_values')::text[]), false) <> sqlc.narg('state_negated')::boolean)

@@ -40337,9 +40337,9 @@ type ClientInterface interface {
 	// Corresponds with POST /goals (the `CreateGoal` operationId).
 	CreateGoal(ctx context.Context, body CreateGoalJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
-	// DeleteGoal Delete a goal
+	// DeleteGoal Put a goal in the trash
 	//
-	// With its links and check-ins; the goals under it move up to its parent and the entries stay. Needs WRITE_ITEMS at the goal's place.
+	// With its links and check-ins, until the workspace's trash period ends; the goals under it move up to its parent and the entries stay. Needs WRITE_ITEMS at the goal's place.
 	//
 	// Corresponds with DELETE /goals/{goalId} (the `DeleteGoal` operationId).
 	DeleteGoal(ctx context.Context, goalId GoalId, params *DeleteGoalParams, reqEditors ...RequestEditorFn) (*http.Response, error)
@@ -58323,9 +58323,9 @@ func (c *Client) CreateGoal(ctx context.Context, body CreateGoalJSONRequestBody,
 	return c.Client.Do(req)
 }
 
-// DeleteGoal Delete a goal
+// DeleteGoal Put a goal in the trash
 //
-// With its links and check-ins; the goals under it move up to its parent and the entries stay. Needs WRITE_ITEMS at the goal's place.
+// With its links and check-ins, until the workspace's trash period ends; the goals under it move up to its parent and the entries stay. Needs WRITE_ITEMS at the goal's place.
 //
 // Corresponds with DELETE /goals/{goalId} (the `DeleteGoal` operationId).
 func (c *Client) DeleteGoal(ctx context.Context, goalId GoalId, params *DeleteGoalParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -122530,9 +122530,9 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with POST /goals (the `CreateGoal` operationId).
 	CreateGoalWithResponse(ctx context.Context, body CreateGoalJSONRequestBody, reqEditors ...RequestEditorFn) (*CreateGoalResult, error)
 
-	// DeleteGoalWithResponse Delete a goal
+	// DeleteGoalWithResponse Put a goal in the trash
 	//
-	// With its links and check-ins; the goals under it move up to its parent and the entries stay. Needs WRITE_ITEMS at the goal's place.
+	// With its links and check-ins, until the workspace's trash period ends; the goals under it move up to its parent and the entries stay. Needs WRITE_ITEMS at the goal's place.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -184442,9 +184442,9 @@ func (c *ClientWithResponses) CreateGoalWithResponse(ctx context.Context, body C
 	return ParseCreateGoalResult(rsp)
 }
 
-// DeleteGoalWithResponse Delete a goal
+// DeleteGoalWithResponse Put a goal in the trash
 //
-// With its links and check-ins; the goals under it move up to its parent and the entries stay. Needs WRITE_ITEMS at the goal's place.
+// With its links and check-ins, until the workspace's trash period ends; the goals under it move up to its parent and the entries stay. Needs WRITE_ITEMS at the goal's place.
 //
 // Returns a wrapper object for the known response body format(s).
 //
