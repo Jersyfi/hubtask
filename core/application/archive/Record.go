@@ -1025,10 +1025,11 @@ var entities = []Entity{
 	{
 		Name: "cmdb_software_aliases", Table: "cmdb_software_alias", Whole: true, Unmarked: true, Later: true, Keys: []string{"id"},
 	},
-	// The service desk's business calendars, SLA policies and what became of each goal on an entry
-	// (migration 0247). Whole: each is deleted without a marker. A calendar precedes the policies
-	// that name it by key; a duplicate skips a key the workspace holds, and its policies then name
-	// that calendar. The clocks are timers, which a restore does not carry (§8.4).
+	// The business calendars of the working hours, a base setting, then the service desk's SLA
+	// policies and what became of each goal on an entry (migration 0247). Whole: each is deleted
+	// without a marker. A calendar precedes the policies that name it by key; a duplicate skips a
+	// key the workspace holds, and its policies then name that calendar. The clocks are timers,
+	// which a restore does not carry (§8.4).
 	{
 		Name: "business_calendars", Table: "business_calendar", Whole: true, Unmarked: true, Later: true,
 		Keys: []string{"id"}, Duplicable: true, Unique: []UniqueField{{Field: "key", Rule: UniqueSkip}},
