@@ -14,7 +14,7 @@
   import { people } from '../data/people.svelte.ts';
   import { mayReadWorkspace } from '../data/capability.svelte.ts';
   import { workspace } from '../data/workspace.svelte.ts';
-  import { BOARD_SHORTCUTS, SHORTCUTS, type BoardPlace, type Scope, type Shortcut } from '../shortcuts.ts';
+  import { BOARD_SHORTCUTS, SHORTCUTS, keyNameCode, type BoardPlace, type Scope, type Shortcut } from '../shortcuts.ts';
   import { recentReferences, supportDetails } from '../support.ts';
   import { messages, t } from '../i18n/i18n.svelte.ts';
   import { toast } from './toasts.svelte.ts';
@@ -94,6 +94,12 @@
       });
   }
 
+  /** A key as drawn, its name in the reader's language where it is a word. */
+  function keyName(key: string): string {
+    const code = keyNameCode(key);
+    return code ? t(code) : key;
+  }
+
   function takeTour() {
     isOpen = false;
     // After the dialog has returned focus: the tour's first step takes it from there.
@@ -116,7 +122,7 @@
             {#if index > 0}<span class="or">{t('app.shortcuts.or')}</span>{/if}
             {#if isKeyByKey}
               <!-- The board's ways are drawn a key at a time, as the `keys` scene draws them. -->
-              <span class="way">{#each keys.split(' ') as key, at (at)}<Kbd>{key}</Kbd>{/each}</span>
+              <span class="way">{#each keys.split(' ') as key, at (at)}<Kbd>{keyName(key)}</Kbd>{/each}</span>
             {:else}
               <Kbd>{keys}</Kbd>
             {/if}

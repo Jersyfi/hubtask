@@ -101,6 +101,22 @@ export const SHORTCUTS: readonly Shortcut[] = [
   ...BOARD_SHORTCUTS,
 ];
 
+/**
+ * The keys drawn by a word that is named in the reader's language (the `keys` scene draws
+ * Leertaste and Entf), as message codes; every other key is drawn as it stands.
+ * `aria-keyshortcuts` keeps the standard names.
+ */
+const KEY_NAMES: Readonly<Record<string, string>> = {
+  Space: 'app.shortcuts.key_space',
+  Delete: 'app.shortcuts.key_delete',
+  Backspace: 'app.shortcuts.key_backspace',
+};
+
+/** The message code that names a drawn key, or undefined for a key drawn as it stands. */
+export function keyNameCode(key: string): string | undefined {
+  return Object.hasOwn(KEY_NAMES, key) ? KEY_NAMES[key] : undefined;
+}
+
 /** The keys of a shortcut as drawn; nothing for an id the list does not hold. */
 export function drawnKeysOf(id: string): readonly string[] {
   return SHORTCUTS.find((each) => each.id === id)?.drawn ?? [];
