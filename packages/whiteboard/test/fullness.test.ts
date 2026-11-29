@@ -97,3 +97,47 @@ for (const [name, notes] of [
     assert.ok(live < LIVE_BUDGET_BYTES, `the live document is ${live} bytes, over ${LIVE_BUDGET_BYTES}`);
   });
 }
+
+/** The server's bound of one update (`realtime.update_too_large`). */
+const MAX_UPDATE_BYTES = 1024 * 1024;
+/** What every update of a seed must stay under: half the server's bound. */
+const SEED_UPDATE_BUDGET = MAX_UPDATE_BYTES / 2;
+
+/** 5,000 notes whose words are long enough to fill the size limit. */
+function fullOfNotes(): Element[] {
+  const random = sequence(3);
+  const words = (length: number) => 'Book the train early and ask the team who joins in spring. '.repeat(40).slice(0, length);
+  const notes = (length: number) => Array.from({ length: MAX_ELEMENTS }, (_, i) => ({ ...note(i, random), text: words(length) }));
+  let fits = 1;
+  let over = 2000;
+  while (over - fits > 1) {
+    const middle = Math.floor((fits + over) / 2);
+    if (storedBytes(notes(middle)) <= MAX_SCENE_BYTES) fits = middle;
+    else over = middle;
+  }
+  return notes(fits);
+}
+
+for (const [name, scene] of [
+  ['notes only', () => fullOfNotes()],
+  ['strokes only', () => fullScene(0)],
+  ['half notes, half strokes', () => fullScene(MAX_ELEMENTS / 2)],
+] as const) {
+  test(`a full scene of 4 MiB, ${name}, seeds its live document in updates the server takes, in its order`, (t) => {
+    const elements = scene();
+    const stored = storedBytes(elements);
+    assert.ok(stored <= MAX_SCENE_BYTES && stored > MAX_SCENE_BYTES * 0.99, `the scene is ${stored} bytes, want just under the limit`);
+    const doc = new Y.Doc();
+    const updates: number[] = [];
+    doc.on('update', (update: Uint8Array) => updates.push(update.byteLength));
+    const board = new Board(doc);
+    assert.ok(board.seed(elements));
+    const largest = Math.max(...updates);
+    t.diagnostic(`stored ${stored} bytes, ${updates.length} updates, the largest ${largest} bytes`);
+    assert.ok(largest < SEED_UPDATE_BUDGET, `an update of ${largest} bytes, over ${SEED_UPDATE_BUDGET}`);
+
+    const peer = new Y.Doc();
+    Y.applyUpdate(peer, Y.encodeStateAsUpdate(doc));
+    assert.deepEqual(new Board(peer).scene(), elements, 'the seeded document is the scene, in its order');
+  });
+}

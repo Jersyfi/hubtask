@@ -79,6 +79,12 @@ type Stored = Y.Map<unknown>;
 const SEEDED = Symbol('seeded');
 
 /**
+ * The JSON of one seed's update at most. Measured, an update is about 1.45 times its objects' JSON
+ * (`test/fullness.test.ts`), so a part of 256 KiB stays near 0.4 MiB, under half the 1 MiB bound.
+ */
+const SEED_PART_BYTES = 256 * 1024;
+
+/**
  * Who put an object on the board: the account's identifier, beside `z` in the object's own map and
  * never in the saved scene - the contract has no author per object, so the board says it from the
  * live document alone. An object seeded from a saved scene has none.
@@ -319,17 +325,38 @@ export class Board {
     return true;
   }
 
-  /** Writes a saved scene into an empty document - the first writer's job, which nobody undoes. */
+  /**
+   * Writes a saved scene into an empty document - the first writer's job, which nobody undoes. It
+   * is written in parts of at most `SEED_PART_BYTES` of the objects' JSON, each its own update, so
+   * that no update reaches the server's 1 MiB bound (`specification.md` §2.6). An object is never
+   * split; one larger than a part goes alone.
+   */
   seed(elements: readonly Element[]): boolean {
     if (this.#map.size > 0 || elements.length === 0) return false;
-    this.doc.transact(() => {
-      elements.slice(0, MAX_ELEMENTS).forEach((element, index) => {
-        const stored = new Y.Map<unknown>();
-        write(stored, element);
-        stored.set('z', index);
-        this.#map.set(element.id, stored);
-      });
-    }, SEEDED);
+    const all = elements.slice(0, MAX_ELEMENTS);
+    const encoder = new TextEncoder();
+    let start = 0;
+    while (start < all.length) {
+      let end = start;
+      let bytes = 0;
+      while (end < all.length) {
+        const size = encoder.encode(JSON.stringify(all[end])).byteLength;
+        if (end > start && bytes + size > SEED_PART_BYTES) break;
+        bytes += size;
+        end++;
+      }
+      const from = start;
+      this.doc.transact(() => {
+        for (let index = from; index < end; index++) {
+          const element = all[index] as Element;
+          const stored = new Y.Map<unknown>();
+          write(stored, element);
+          stored.set('z', index);
+          this.#map.set(element.id, stored);
+        }
+      }, SEEDED);
+      start = end;
+    }
     return true;
   }
 
