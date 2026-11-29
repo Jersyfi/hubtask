@@ -90,7 +90,7 @@ func TestAPagesOwnerIsRemindedWhenItFallsDue(t *testing.T) {
 	}
 
 	notified := &told{}
-	elapsed := PageReviewElapsed{Pages: f.store, Timers: timers, Notify: notified, Clock: f.clock, Options: verifying{hub: true}}
+	elapsed := PageReviewElapsed{Pages: f.store, Timers: timers, Notify: notified, Clock: f.clock, Options: verifying{hub: true}, Readers: f.space}
 	f.clock.at = later
 	delete(timers.live, page.ID)
 	if err := elapsed.Elapsed(context.Background(), as(anna), calendar.Timer{TenantID: tenant, SubjectID: page.ID}); err != nil {
@@ -162,5 +162,43 @@ func TestAReviewIsToldOnlyWhereItsHubUsesVerification(t *testing.T) {
 		if len(notified.pages) != 0 {
 			t.Errorf("%s: the owner was told %v", name, notified.pages)
 		}
+	}
+}
+
+// A review is told only to an owner who reads the page where it stands: a page moved to a hub its
+// owner does not read names its title to nobody of the hub it left, nor does a restriction that
+// keeps the owner out (UC-DOC-12, contract §8).
+func TestAReviewIsToldOnlyToAnOwnerWhoReadsThePage(t *testing.T) {
+	ctx := context.Background()
+	f := newFixture()
+	timers := &clocks{live: map[shared.ID]calendar.Timer{}}
+	f.space.Reviews = timers
+	moved := f.create(t, anna, hub, "", "Salaries", "Bands")
+	closed := f.create(t, anna, hub, "", "Reviews", "Notes")
+	due := start.AddDate(0, 1, 0)
+	for _, page := range []domain.Page{moved, closed} {
+		if _, err := (VerifyPage{Space: f.space}).Execute(ctx, as(anna), VerifyPageCommand{
+			PageID: page.ID, OwnerID: bert, Until: &due,
+		}); err != nil {
+			t.Fatalf("VerifyPage: %v", err)
+		}
+	}
+	if _, err := (MovePageToHub{Space: f.space}).Execute(ctx, as(anna), MovePageToHubCommand{PageID: moved.ID, TargetHubID: private}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := (RestrictPage{Space: f.space}).Execute(ctx, as(anna), RestrictPageCommand{PageID: closed.ID, AccountIDs: []shared.ID{anna}}); err != nil {
+		t.Fatal(err)
+	}
+	f.clock.at = due
+	notified := &told{}
+	elapsed := PageReviewElapsed{Pages: f.store, Timers: timers, Notify: notified, Clock: f.clock,
+		Options: verifying{hub: true, private: true}, Readers: f.space}
+	for _, page := range []domain.Page{moved, closed} {
+		if err := elapsed.Elapsed(ctx, as(anna), calendar.Timer{TenantID: tenant, SubjectID: page.ID}); err != nil {
+			t.Fatalf("Elapsed: %v", err)
+		}
+	}
+	if len(notified.pages) != 0 {
+		t.Errorf("Bert was told of %v, which he does not read", notified.pages)
 	}
 }

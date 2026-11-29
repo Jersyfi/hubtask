@@ -5620,6 +5620,7 @@ func run() error {
 				},
 				calendardomain.PurposePageReview: knowledgeservice.PageReviewElapsed{
 					Pages: postgres.NewPageRepository(), Timers: reviewClocks, Clock: clockadapter.System{}, Options: modules,
+					Readers: pageSpace,
 					Notify: notification.RecordPageReview{
 						Notifications: notifications, Accounts: accounts, Preferences: notificationPreferences,
 						Jobs: jobs, Clock: clockadapter.System{}, IDs: ids, Signals: metrics,

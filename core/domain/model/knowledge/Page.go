@@ -97,6 +97,15 @@ func (p Page) DueForReview(now time.Time) bool {
 	return p.VerifiedUntil != nil && !now.Before(*p.VerifiedUntil)
 }
 
+// ReviewedBy is whom a review that fell due is told: the owner, else whoever verified the page;
+// zero for neither.
+func (p Page) ReviewedBy() shared.ID {
+	if p.OwnerID.IsZero() {
+		return p.VerifiedBy
+	}
+	return p.OwnerID
+}
+
 // References are the objects the body points at, the strongest drawing winning.
 func (p Page) References() []reference.Found { return reference.Extract(p.Body) }
 
