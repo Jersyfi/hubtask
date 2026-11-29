@@ -7,12 +7,12 @@
   import { isKnownKind } from '@hubtask/whiteboard';
 
   import { t } from '../../i18n/i18n.svelte.ts';
-  import { actsOf, runAct, unknownActs } from '../objectacts.ts';
+  import { actsOf, runAct } from '../objectacts.ts';
   import type { BoardStore } from '../store/BoardStore.svelte.ts';
 
   const { store }: { store: BoardStore } = $props();
   const chosen = $derived(store.chosen);
-  const items = $derived(store.menu ? (chosen && !isKnownKind(chosen.kind) ? unknownActs() : actsOf(store, true)) : []);
+  const items = $derived(store.menu ? actsOf(store) : []);
   const label = $derived(store.selected.length > 1
     ? t('app.whiteboards.several', { count: String(store.selected.length) })
     : t(`app.whiteboards.kind_${chosen && isKnownKind(chosen.kind) ? chosen.kind.toLowerCase() : 'unknown'}`));

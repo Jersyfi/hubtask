@@ -36,28 +36,31 @@ export function taskNotes(store: BoardStore): Element[] {
   return store.selected.map((id) => byId.get(id)).filter((e): e is Element => !!e && !e.locked && (e.kind === 'STICKY' || e.kind === 'SHAPE') && !!(e.text ?? '').trim());
 }
 
-/** The menu's acts for what is chosen now; the object's menu adds the bar's own in front (`withBar`). */
-export function actsOf(store: BoardStore, withBar: boolean): MenuItem[] {
+/**
+ * The object's acts for what is chosen now: the one list the bar's ⋯, a right click, a long press
+ * and Shift+F10 open (§11.3). A locked choice keeps what still applies and nothing that would
+ * change it (W-10, §5.4); `LOCKED` replaces a kind's bar, so it also replaces the newer kind's
+ * *Remove*, which a locked object would refuse.
+ */
+export function actsOf(store: BoardStore): MenuItem[] {
   const { chosen, byId } = store;
   const all = store.selected.map((id) => byId.get(id)).filter((e): e is Element => !!e);
   const isGrouped = all.some((e) => !!e.group);
   const allLocked = all.length > 0 && all.every((e) => e.locked);
-  // A locked choice keeps what still applies, and nothing that would change it (W-10, §5.4).
   if (allLocked) {
     return [
-      ...(withBar ? [{ id: 'lock', label: t('app.whiteboards.unlock'), icon: 'lock-open' as const, shortcut: keys('lock') }] : []),
+      { id: 'lock', label: t('app.whiteboards.unlock'), icon: 'lock-open' as const, shortcut: keys('lock') },
       { id: 'copy', label: t('app.whiteboards.copy'), icon: 'copy', shortcut: keys('clipboard.copy') },
       ...(chosen && isKnown(chosen) && chosen.kind !== 'CONNECTOR' ? [{ id: 'connect', label: t('app.whiteboards.connect_to'), icon: 'move-up-right' as const }] : []),
       { id: 'comment', label: t('app.whiteboards.comment_here'), icon: 'message-circle' },
     ];
   }
+  if (all.length === 1 && chosen && !isKnown(chosen)) return [{ id: 'remove', label: t('app.whiteboards.remove'), icon: 'trash', isDestructive: true }];
   return [
-    ...(withBar ? [
-      { id: 'copy', label: t('app.whiteboards.copy'), icon: 'copy' as const, shortcut: keys('clipboard.copy') },
-      { id: 'duplicate', label: t('app.whiteboards.duplicate'), icon: 'copy' as const, shortcut: keys('duplicate') },
-      ...(taskNotes(store).length > 0 ? [{ id: 'task', label: taskWords(store), icon: 'square-check' as const, hasSeparatorBefore: true }] : []),
-      { id: 'comment', label: t('app.whiteboards.comment_here'), icon: 'message-circle' as const, hasSeparatorBefore: taskNotes(store).length === 0 },
-    ] : []),
+    { id: 'copy', label: t('app.whiteboards.copy'), icon: 'copy' as const, shortcut: keys('clipboard.copy') },
+    { id: 'duplicate', label: t('app.whiteboards.duplicate'), icon: 'copy' as const, shortcut: keys('duplicate') },
+    ...(taskNotes(store).length > 0 ? [{ id: 'task', label: taskWords(store), icon: 'square-check' as const, hasSeparatorBefore: true }] : []),
+    { id: 'comment', label: t('app.whiteboards.comment_here'), icon: 'message-circle' as const, hasSeparatorBefore: taskNotes(store).length === 0 },
     ...(chosen && chosen.kind !== 'CARD' && chosen.kind !== 'CONNECTOR' && chosen.kind !== 'STROKE' && chosen.kind !== 'LINK' && isKnown(chosen) ? [{ id: 'edit', label: t('app.whiteboards.edit_words'), icon: 'pencil' as const, shortcut: keys('edit') }] : []),
     ...(chosen?.kind === 'CARD' && store.cardOf(chosen)?.available ? [{ id: 'open', label: t('app.whiteboards.card_open_entry'), icon: 'arrow-right' as const, shortcut: keys('edit') }] : []),
     ...(chosen?.kind === 'FILE' ? [{ id: 'file', label: t('app.whiteboards.file_open_button'), icon: 'file-text' as const, shortcut: keys('edit') }] : []),
@@ -68,9 +71,8 @@ export function actsOf(store: BoardStore, withBar: boolean): MenuItem[] {
     { id: 'add', label: t('app.whiteboards.add_to_selection'), icon: 'plus' },
     ...(all.length > 1 ? [{ id: 'grid', label: t('app.whiteboards.arrange'), icon: 'layout-grid' as const }] : []),
     ...(isGrouped ? [{ id: 'ungroup', label: t('app.whiteboards.ungroup'), icon: 'group' as const }] : all.length > 1 ? [{ id: 'group', label: t('app.whiteboards.group'), icon: 'group' as const }] : []),
-    ...(withBar ? [] : [{ id: 'duplicate', label: t('app.whiteboards.duplicate'), icon: 'copy' as const, shortcut: keys('duplicate') }]),
     ...(chosen ? [{ id: 'front', label: t('app.whiteboards.front'), icon: 'layers' as const }, { id: 'back', label: t('app.whiteboards.back'), icon: 'layers' as const }] : []),
-    ...(withBar ? [{ id: 'lock', label: t('app.whiteboards.lock'), icon: 'lock' as const, hasSeparatorBefore: true, shortcut: keys('lock') }] : []),
+    { id: 'lock', label: t('app.whiteboards.lock'), icon: 'lock' as const, hasSeparatorBefore: true, shortcut: keys('lock') },
     { id: 'remove', label: t('app.whiteboards.remove'), icon: 'trash', isDestructive: true, hasSeparatorBefore: true, shortcut: keys('remove') },
   ];
 }
@@ -79,11 +81,6 @@ export function actsOf(store: BoardStore, withBar: boolean): MenuItem[] {
 export function taskWords(store: BoardStore): string {
   const notes = taskNotes(store);
   return notes.length > 1 || store.chosen?.kind === 'FRAME' ? t('app.whiteboards.make_entries', { count: String(notes.length) }) : t('app.whiteboards.make_entry');
-}
-
-/** The menu of an object from a newer Hubtask: it is kept whole, and only taken off (§11.3). */
-export function unknownActs(): MenuItem[] {
-  return [{ id: 'remove', label: t('app.whiteboards.remove'), icon: 'trash', isDestructive: true }];
 }
 
 const isKnown = (e: Element) => isKnownKind(e.kind);

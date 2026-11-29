@@ -91,7 +91,7 @@
   $effect(() => palette.provide('whiteboard', {
     rows: (words) => boardRows([
       ...offeredActs(store, t),
-      ...(store.writable && store.selected.length > 0 ? menuActs(actsOf(store, true), (id) => runAct(store, id)) : []),
+      ...(store.writable && store.selected.length > 0 ? menuActs(actsOf(store), (id) => runAct(store, id)) : []),
     ], words, t('app.whiteboards.palette_heading')),
   }));
   const saved = untrack(() => (board.elements ?? []) as Element[]);

@@ -44,6 +44,7 @@ const KINDS = [
   { id: 'k-card', kind: 'CARD', x: 0, y: 460, width: 240, height: 140, target: { kind: 'ENTRY', id: ITEMS[0].id } },
   { id: 'k-locked', kind: 'STICKY', x: 320, y: 460, width: 160, height: 140, text: 'Locked', color_token: 'violet', locked: true },
   { id: 'k-newer', kind: 'HOLOGRAM', x: 560, y: 460, width: 160, height: 120 },
+  { id: 'k-newer-locked', kind: 'HOLOGRAM', x: 800, y: 460, width: 160, height: 120, locked: true },
 ];
 const CARD_TARGET = {
   kind: 'ENTRY', id: ITEMS[0].id, anchor: null, available: true, title: ITEMS[0].title, key: 'TAMA-31', number: 31, level: 'TASK',
@@ -511,7 +512,7 @@ test('chromium: the bar holds each kind\'s row in the concept\'s order, the lock
   const unlock = page.locator('[data-board-bar]').getByRole('button', { name: 'Unlock' });
   assert.equal(await unlock.getAttribute('aria-pressed'), 'true', 'the locked bar\'s lock is not pressed');
   assert.equal((await unlock.textContent()).trim(), 'Unlock', 'the locked bar does not say Unlock');
-  const lockMark = canvas.getByRole('img', { name: 'Locked' });
+  const lockMark = canvas.getByRole('img', { name: 'Locked' }).first();
   const mark = await lockMark.locator('circle').boundingBox();
   const glyph = await lockMark.locator('svg').boundingBox();
   const corner = await screenOf(page, 480, 460);
@@ -560,6 +561,24 @@ test('chromium: the bar holds each kind\'s row in the concept\'s order, the lock
   await more.waitFor({ timeout: 5_000 });
   assert.deepEqual((await more.getByRole('menuitem').allTextContents()).map((each) => each.trim()), ['Take off']);
   await page.keyboard.press('Escape');
+  // ⋯ opens the object's menu whole, the same list a right click opens (§11.3); a locked object
+  // from a newer Hubtask has the locked bar's acts in both, as LOCKED replaces a kind's bar.
+  const labels = (menu) => menu.getByRole('menuitem').evaluateAll((all) => all.map((item) => item.querySelector('.label')?.textContent.trim()));
+  for (const [what, x, y, expected] of [['a note', 80, 70], ['a locked object from a newer Hubtask', 880, 520, ['Unlock', 'Copy', 'Comment']]]) {
+    await page.keyboard.press('Escape');
+    await click(x, y, undefined, what);
+    await page.locator('[data-board-bar]').getByRole('button', { name: 'More' }).click();
+    await more.waitFor({ timeout: 5_000 });
+    const fromBar = await labels(more);
+    await page.keyboard.press('Escape');
+    const at = await screenOf(page, x, y);
+    await page.mouse.click(at.x, at.y, { button: 'right' });
+    const menu = page.locator('[role=menu]').last();
+    await menu.waitFor({ timeout: 5_000 });
+    assert.deepEqual(fromBar, await labels(menu), `${what}: ⋯ and the object's menu differ`);
+    if (expected) assert.deepEqual(fromBar, expected, `${what}: the menu's acts`);
+    await page.keyboard.press('Escape');
+  }
   // Several: the note, Shift and the shape.
   await page.keyboard.press('Escape');
   await click(80, 70);

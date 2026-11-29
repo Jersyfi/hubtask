@@ -16,7 +16,7 @@
   import { viewport } from '../../frame/viewport.svelte.ts';
   import { t } from '../../i18n/i18n.svelte.ts';
   import { barKind, barOf } from '../bars.ts';
-  import { actsOf, keys, runAct, taskNotes, taskWords, unknownActs } from '../objectacts.ts';
+  import { actsOf, keys, runAct, taskNotes, taskWords } from '../objectacts.ts';
   import { FRAME_NAME } from '../tools/select.ts';
   import type { BoardStore, Size } from '../store/BoardStore.svelte.ts';
   import TaskDialog from './dialogs/TaskDialog.svelte';
@@ -107,11 +107,10 @@
   const label = $derived(store.selected.length > 1
     ? t('app.whiteboards.several', { count: String(store.selected.length) })
     : t(`app.whiteboards.kind_${chosen && isKnownKind(chosen.kind) ? chosen.kind.toLowerCase() : 'unknown'}`));
-  /** ⋯: what folded out of the row first, then the object's acts; for an unknown kind *Remove* only. */
+  /** ⋯: what folded out of the row first, then the object's menu whole, as a right click opens it (§11.3). */
   function moreOf(folded: readonly string[]): MenuItem[] {
-    if (kind === 'UNKNOWN') return unknownActs();
     const out: MenuItem[] = folded.map((id, i) => ({ id: `bar:${id}`, label: t(LABELS[id] ?? 'app.whiteboards.more'), hasSeparatorBefore: i === 0 ? false : undefined }));
-    const acts = actsOf(store, false);
+    const acts = actsOf(store);
     if (out.length > 0 && acts[0]) acts[0] = { ...acts[0], hasSeparatorBefore: true };
     return [...out, ...acts];
   }
