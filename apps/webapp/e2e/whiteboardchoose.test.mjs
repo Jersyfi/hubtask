@@ -5,6 +5,8 @@
 // (a drag on the empty board draws the selection box; the board moves with the wheel, the held
 // space bar and the middle button), UC-CNV-01 check 24 (from four fifths of a limit the board
 // says how full it is), UC-CNV-04 check 9 (the object's menu). Mouse and keyboard; Chromium.
+// The looks of scenes select and states the walks hold: the locked mark and the Unlock word, a
+// stroke's grips, a chosen connector's head in the accent, the saving state's words.
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -208,6 +210,11 @@ test('chromium: a right click and Shift+F10 open the object\'s menu, each act wi
   const items = await menu.getByRole('menuitem').evaluateAll((all) => all.map((item) => [item.querySelector('.label').textContent, item.getAttribute('aria-keyshortcuts')]));
   const named = Object.fromEntries(items);
   assert.equal(named.Copy, 'Meta+C Control+C', 'Copy does not carry its keys');
+  // The keys drawn once, key by key, as the palette draws a row's: the list's first way (scene arrange).
+  assert.deepEqual(await menu.getByRole('menuitem', { name: /^Copy/u }).locator('kbd').allTextContents(), ['⌘', 'C']);
+  assert.deepEqual(await menu.getByRole('menuitem', { name: /^Take off/u }).locator('kbd').allTextContents(), ['Delete']);
+  assert.equal(named['Lock in place'], 'Meta+Shift+L Control+Shift+L', 'Lock does not carry its keys');
+  assert.ok('Task from it' in named, `the menu lacks Task from it: ${Object.keys(named).join(', ')}`);
   assert.equal(named.Duplicate, 'Meta+D Control+D');
   assert.equal(named['Take off'], 'Delete Backspace');
   for (const act of ['Comment', 'Connect to', 'Lock in place']) assert.ok(act in named, `the menu lacks ${act}: ${Object.keys(named).join(', ')}`);
@@ -393,7 +400,7 @@ test('chromium: the bar holds each kind\'s row in the concept\'s order, the lock
   const rows = [
     ['a note', 80, 70, 'Sticky note', ['colour', 'text.size', 'comment', 'lock', 'task.make', 'more']],
     ['a shape', 320, 50, 'Shape', ['shape.outline', 'shape.fill', 'text.size', 'comment', 'lock', 'task.make', 'more']],
-    ['a text', 580, 20, 'Text', ['text.size', 'comment', 'lock', 'more']],
+    ['a text', 580, 20, 'Text', ['text.size', 'colour', 'comment', 'lock', 'more']],
     ['a connector', 200, 60, 'Connector', ['connector.route', 'comment', 'lock', 'more']],
     ['a frame by its name', 1100, -12, 'Frame', ['task.make', 'comment', 'lock', 'more']],
     ['a stroke', 100, 300, 'Drawing', ['colour', 'comment', 'lock', 'more']],
@@ -425,11 +432,53 @@ test('chromium: the bar holds each kind\'s row in the concept\'s order, the lock
   await page.keyboard.press('Escape');
   await click(640, 520);
   assert.equal(await canvas.locator('[data-handle]').count(), 0, 'an object from a newer Hubtask has handles');
-  // The locked bar: its lock pressed, reading Unlock.
+  // The locked bar: its lock pressed, reading Unlock in a word; the locked note carries its mark, named Locked (scene select).
   await page.keyboard.press('Escape');
   await click(400, 530);
   const unlock = page.locator('[data-board-bar]').getByRole('button', { name: 'Unlock' });
   assert.equal(await unlock.getAttribute('aria-pressed'), 'true', 'the locked bar\'s lock is not pressed');
+  assert.equal((await unlock.textContent()).trim(), 'Unlock', 'the locked bar does not say Unlock');
+  const lockMark = canvas.getByRole('img', { name: 'Locked' });
+  const mark = await lockMark.locator('circle').boundingBox();
+  const glyph = await lockMark.locator('svg').boundingBox();
+  const corner = await screenOf(page, 480, 460);
+  const centred = (b) => Math.abs(b.x + b.width / 2 - corner.x) < 2 && Math.abs(b.y + b.height / 2 - corner.y) < 2;
+  assert.ok(centred(mark) && centred(glyph) && glyph.width < mark.width, `the lock mark does not stand at the top end corner: ${JSON.stringify({ mark, glyph, corner })}`);
+  // A stroke has its eight grips, and keeps its ink; a chosen connector draws its head in the accent, as its line.
+  await page.keyboard.press('Escape');
+  await click(100, 300);
+  assert.equal(await canvas.locator('[data-handle]').count(), 8, 'a stroke has no grips');
+  await page.keyboard.press('Escape');
+  await click(200, 60);
+  const line = canvas.locator('g.connector.chosen path').first();
+  assert.equal(await line.getAttribute('marker-end'), 'url(#wb-arrow-chosen)');
+  assert.equal(await canvas.locator('#wb-arrow-chosen path').evaluate((p) => getComputedStyle(p).fill), await line.evaluate((p) => getComputedStyle(p).stroke), 'the head is not drawn in the line\'s accent');
+  // The route item carries a caret and its menu marks the route that holds.
+  await page.locator('[data-bar="connector.route"] button').click();
+  const routes = page.getByRole('menu', { name: 'Route' });
+  await routes.waitFor({ timeout: 5_000 });
+  assert.equal(await routes.getByRole('menuitemradio', { name: 'Straight' }).getAttribute('aria-checked'), 'true');
+  await page.keyboard.press('Escape');
+  // A text's colour is its words': choosing one colours them.
+  await page.keyboard.press('Escape');
+  await click(580, 20);
+  await page.locator('[data-bar="colour"] button').click();
+  const colours = page.locator('[data-board-colours]');
+  await colours.waitFor({ timeout: 5_000 });
+  assert.match(await colours.textContent(), /^\s*Colour Ink/u, 'the colour popover has no heading naming the colour');
+  assert.deepEqual(await colours.getByRole('radio').evaluateAll((all) => all.map((r) => r.getAttribute('aria-label'))), ['Amber', 'Orange', 'Red', 'Magenta', 'Violet', 'Blue', 'Teal', 'Green', 'Lime', 'Slate']);
+  await colours.getByRole('radio', { name: 'Blue' }).click();
+  await page.waitForFunction(() => document.querySelector('[role=application] g.text.chosen .words')?.style.fill.includes('label-blue'), null, { timeout: 5_000 });
+  await page.keyboard.press('Escape');
+  // The size item carries a caret, and its menu marks the size that holds.
+  await page.keyboard.press('Escape');
+  await click(80, 70);
+  assert.equal(await page.locator('[data-bar="text.size"] .caret').count(), 1, 'the size item has no caret');
+  await page.locator('[data-bar="text.size"] button').click();
+  const sizes = page.getByRole('menu', { name: 'Size' });
+  await sizes.waitFor({ timeout: 5_000 });
+  assert.equal(await sizes.getByRole('menuitemradio', { name: 'Medium' }).getAttribute('aria-checked'), 'true', 'the size menu does not mark the size that holds');
+  await page.keyboard.press('Escape');
   // The newer kind's ⋯ holds Remove alone.
   await page.keyboard.press('Escape');
   await click(640, 520);
@@ -445,6 +494,11 @@ test('chromium: the bar holds each kind\'s row in the concept\'s order, the lock
   const several = await barOf(page);
   assert.deepEqual(several.shown, ['several.count', 'colour', 'arrange.align', 'group', 'task.make', 'comment', 'lock', 'more'], 'several: the bar\'s row');
   assert.equal(several.name, 'Several chosen · 2');
+  // The count in the secondary tone, a seam after it (scene select).
+  const count = page.locator('[data-bar="several.count"]');
+  assert.equal((await count.textContent()).trim(), '2 chosen');
+  assert.equal(await count.locator('.seam').count(), 1, 'no seam after the count');
+  assert.equal(await count.locator('.bar-words').evaluate((e) => getComputedStyle(e).color), await page.evaluate(() => { const probe = document.createElement('span'); probe.style.color = 'var(--text-secondary)'; document.body.append(probe); const c = getComputedStyle(probe).color; probe.remove(); return c; }), 'the count is not in the secondary tone');
   // Shift and a click choose; they select none of the words drawn as the page's text.
   assert.equal(await page.evaluate(() => String(window.getSelection()).trim()), '', 'choosing selected the words as text');
   assert.equal(await canvas.locator('[data-handle-set]').count(), 1);

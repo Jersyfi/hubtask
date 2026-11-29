@@ -5,6 +5,8 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
 import {
+  BOARD_COLOURS,
+  SWATCH_COLOURS,
   backlinkHref, linkAddress, placeCarried, boardFileName, boardInWords, cardEntries, clockOf, commentParts, entryOfNote, liveBoardPath, mentionOf, notesInFrame, peerColour, pictureColours, pinOf, readNative,
   openToYou, sceneChange, threadsOf, voterKey,
 } from './whiteboards.ts';
@@ -171,4 +173,9 @@ test('the home lists the open threads in which someone else names you, the newes
   const listed = openToYou(comments, me);
   assert.deepEqual(listed.map((each) => [each.thread.id, each.said.id]), [['t2', 'r2'], ['t1', 't1']]);
   assert.equal(listed[1]?.words, 'Hi @Ann, can you book it?');
+});
+
+test('the colour popover lays out the ten label colours once each, warm to cool, slate last (scene select)', () => {
+  assert.deepEqual([...SWATCH_COLOURS].sort(), [...BOARD_COLOURS].sort());
+  assert.deepEqual(SWATCH_COLOURS, ['amber', 'orange', 'red', 'magenta', 'violet', 'blue', 'teal', 'green', 'lime', 'slate']);
 });

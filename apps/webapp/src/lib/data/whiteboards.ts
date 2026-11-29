@@ -28,6 +28,9 @@ export const BOARD_COLOURS = ['amber', 'lime', 'green', 'teal', 'blue', 'violet'
 
 type LabelName = (typeof BOARD_COLOURS)[number];
 
+/** The same ten as the colour popover lays them out, warm to cool and slate last (scene select). */
+export const SWATCH_COLOURS: readonly LabelName[] = ['amber', 'orange', 'red', 'magenta', 'violet', 'blue', 'teal', 'green', 'lime', 'slate'];
+
 /** The colours of an exported picture. */
 export function pictureColours(): Colours {
   const light = values.light;

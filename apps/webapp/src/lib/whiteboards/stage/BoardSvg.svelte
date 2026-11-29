@@ -19,6 +19,7 @@
   import Frame from './render/Frame.svelte';
   import Handles from './render/Handles.svelte';
   import Link from './render/Link.svelte';
+  import LockMark from './render/LockMark.svelte';
   import Overlays from './render/Overlays.svelte';
   import { rendererOf } from './render/pick.ts';
   import Picture from './render/Picture.svelte';
@@ -81,6 +82,7 @@
   {#each shown as e (e.id)}
     {@const Renderer = rendererOf(e.kind, RENDERERS, Unknown)}
     <Renderer element={e} {ctx} />
+    {#if e.locked && e.kind !== 'CONNECTOR'}<LockMark element={e} zoom={view.zoom} />{/if}
     {#if votes.get(e.id)}
       <g class="votes" aria-label={t('app.whiteboards.votes_on', { count: String(votes.get(e.id)) })}>
         <circle cx={voteX(e)} cy={e.y} r={14 / view.zoom} />

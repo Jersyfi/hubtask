@@ -8,15 +8,15 @@
   // not fit folds under ⋯. On a phone it stands at the foot above the dock, once *Properties*
   // asks for it.
   import { untrack } from 'svelte';
-  import { Button, FloatingToolbar, IconButton, Menu, Popover, SwatchGroup, type MenuItem } from '@hubtask/design-system/components';
+  import { Button, FloatingToolbar, Icon, IconButton, Menu, Popover, SwatchGroup, type MenuItem } from '@hubtask/design-system/components';
   import { DEFAULT_SIZE, ROUTES, SHAPES, bounds, connectorPoints, isKnownKind, type Element, type Shape } from '@hubtask/whiteboard';
 
   import { entryTypes } from '../../data/entrytypes.svelte.ts';
-  import { BOARD_COLOURS, notesInFrame } from '../../data/whiteboards.svelte.ts';
+  import { SWATCH_COLOURS } from '../../data/whiteboards.svelte.ts';
   import { viewport } from '../../frame/viewport.svelte.ts';
   import { t } from '../../i18n/i18n.svelte.ts';
   import { barKind, barOf } from '../bars.ts';
-  import { actsOf, runAct, unknownActs } from '../objectacts.ts';
+  import { actsOf, keys, runAct, taskNotes, taskWords, unknownActs } from '../objectacts.ts';
   import { FRAME_NAME } from '../tools/select.ts';
   import type { BoardStore, Size } from '../store/BoardStore.svelte.ts';
   import TaskDialog from './dialogs/TaskDialog.svelte';
@@ -34,7 +34,6 @@
   const byId = $derived(store.byId);
   const view = $derived(store.view);
 
-  let isMakingEntry = $state(false);
   let isColouring = $state(false);
   let room = $state<HTMLElement | null>(null);
   let foot = $state<HTMLElement | null>(null);
@@ -45,19 +44,17 @@
     // design-system-lint-ignore: a box in the window, as getBoundingClientRect answers it.
     return r ? { left: r.left, top: r.bottom, width: r.width, height: 0 } : undefined;
   });
-  $effect(() => { if (store.selected.length === 0) untrack(() => { store.isBarAsked = false; isMakingEntry = false; }); });
+  $effect(() => { if (store.selected.length === 0) untrack(() => { store.isBarAsked = false; store.isMakingTask = false; }); });
 
   /** The entry types a collection offers at the task level, where the workflows module is on (UC-FLW-01). */
   $effect(() => untrack(() => (store.writable ? entryTypes.open() : undefined)));
-  const notesToTurn = $derived(
-    chosen?.kind === 'FRAME' ? notesInFrame(store.elements, chosen)
-    : store.selected.map((id) => byId.get(id)).filter((e): e is Element => !!e && (e.kind === 'STICKY' || e.kind === 'SHAPE') && !!(e.text ?? '').trim()),
-  );
+  const notesToTurn = $derived.by(() => { void store.version; void store.selected; return taskNotes(store); });
 
   const chosenAll = $derived(store.selected.map((id) => byId.get(id)).filter((e): e is Element => !!e));
   const kind = $derived(barKind(chosenAll));
   const allLocked = $derived(chosenAll.length > 0 && chosenAll.every((e) => e.locked));
-  const colourable = $derived(chosenAll.length > 0 && chosenAll.every((e) => e.kind === 'STICKY' || e.kind === 'SHAPE' || e.kind === 'STROKE'));
+  // A text's colour is its words' (`specification.md` §2.3, `color_token`; `specification-client.md` §11.3's row).
+  const colourable = $derived(chosenAll.length > 0 && chosenAll.every((e) => e.kind === 'STICKY' || e.kind === 'SHAPE' || e.kind === 'STROKE' || e.kind === 'TEXT'));
   const sizeable = $derived(chosen && (chosen.kind === 'STICKY' || chosen.kind === 'SHAPE' || chosen.kind === 'TEXT'));
   const row = $derived(kind ? barOf(kind, (id) => {
     if (id === 'colour' || id === 'shape.fill') return colourable;
@@ -104,8 +101,9 @@
     const ratio = chosen.width / base;
     return ratio < 0.875 ? 'S' : ratio > 1.25 ? 'L' : 'M';
   });
-  const colourNow = $derived(chosenAll.find((e) => e.color_token)?.color_token ?? 'amber');
-  const taskWords = $derived(notesToTurn.length > 1 || chosen?.kind === 'FRAME' ? t('app.whiteboards.make_entries', { count: String(notesToTurn.length) }) : t('app.whiteboards.make_entry'));
+  /** The swatch shows the choice's colour; a text without one is drawn in ink, the words' own. */
+  const colourNow = $derived(chosenAll.find((e) => e.color_token)?.color_token ?? (chosenAll.every((e) => e.kind === 'TEXT') ? 'ink' : 'amber'));
+  const taskWordsNow = $derived.by(() => { void notesToTurn; return taskWords(store); });
   const label = $derived(store.selected.length > 1
     ? t('app.whiteboards.several', { count: String(store.selected.length) })
     : t(`app.whiteboards.kind_${chosen && isKnownKind(chosen.kind) ? chosen.kind.toLowerCase() : 'unknown'}`));
@@ -127,14 +125,14 @@
     if (!id.startsWith('bar:')) { runAct(store, id); return; }
     const act = id.slice(4);
     if (act === 'colour' || act === 'shape.fill') isColouring = true;
-    else if (act === 'task.make') isMakingEntry = true;
+    else if (act === 'task.make') store.isMakingTask = true;
     else if (act === 'text.size') store.sizeTo(sizeNow === 'L' ? 'S' : sizeNow === 'M' ? 'L' : 'M');
     else run(act);
   }
   function run(act: string) {
     if (act === 'comment') store.commentHere();
     else if (act === 'lock') store.lockAll(chosenAll);
-    else if (act === 'task.make') isMakingEntry = true;
+    else if (act === 'task.make') store.isMakingTask = true;
     else if (act === 'file.open' && chosen) void store.openFile(chosen.media_id);
     else if (act === 'link.address') runAct(store, 'address');
     else if (act === 'card.open' && chosen) store.openCard(chosen);
@@ -143,35 +141,40 @@
   }
 </script>
 
+{#snippet caret()}<span class="caret"><Icon name="chevron-down" size="sm" /></span>{/snippet}
+
 {#snippet item(id: string, isFoot = false)}
   <span data-toolbar-item={id} data-bar={id}>
     {#if id === 'several.count'}
-      <span class="bar-words">{t('app.whiteboards.several', { count: String(store.selected.length) })}</span>
+      <span class="bar-words">{t('app.whiteboards.several_count', { count: String(store.selected.length) })}</span>{#if !isFoot}<span class="seam" aria-hidden="true"></span>{/if}
     {:else if id === 'colour' || id === 'shape.fill'}
       <Popover label={t('app.whiteboards.colour')} bind:isOpen={isColouring} placement={{ side: 'block-start', align: 'start' }}>
         {#snippet trigger(props)}
           <button type="button" class="swatch" class:square={id === 'shape.fill'} class:thumb={isFoot} data-token={colourNow} aria-label={`${t('app.whiteboards.colour')}: ${t(`app.colour.${colourNow}`)}`} {...props}><i></i></button>
         {/snippet}
-        <SwatchGroup label={t('app.whiteboards.colour')} value={chosen?.color_token ?? undefined}
-          options={BOARD_COLOURS.map((each) => ({ value: each, label: t(`app.colour.${each}`), token: each }))}
-          onchange={(next) => store.colourAll(chosenAll, next as (typeof BOARD_COLOURS)[number])} />
+        <div class="colours" data-board-colours>
+          <p class="colours-head" aria-hidden="true">{t('app.whiteboards.colour')} <span>{t(`app.colour.${colourNow}`)}</span></p>
+          <SwatchGroup label={t('app.whiteboards.colour')} value={chosen?.color_token ?? undefined}
+            options={SWATCH_COLOURS.map((each) => ({ value: each, label: t(`app.colour.${each}`), token: each }))}
+            onchange={(next) => store.colourAll(chosenAll, next as (typeof SWATCH_COLOURS)[number])} />
+        </div>
       </Popover>
     {:else if id === 'text.size'}
-      <Menu label={t('app.whiteboards.size')} items={(['S', 'M', 'L'] as const).map((each) => ({ id: each, label: t(`app.whiteboards.size_${each.toLowerCase()}`) }))} onselect={(next: string) => store.sizeTo(next as Size)} placement={{ side: 'block-start', align: 'center' }}>
-        {#snippet trigger(props)}{#if isFoot}<IconButton icon="type" label={`${t('app.whiteboards.size')}: ${sizeNow}`} {...props} />{:else}<Button size="sm" tone="subtle" icon="type" {...props}>{sizeNow}</Button>{/if}{/snippet}
+      <Menu label={t('app.whiteboards.size')} items={(['S', 'M', 'L'] as const).map((each) => ({ id: each, label: t(`app.whiteboards.size_${each.toLowerCase()}`), isChecked: each === sizeNow }))} onselect={(next: string) => store.sizeTo(next as Size)} placement={{ side: 'block-start', align: 'center' }}>
+        {#snippet trigger(props)}{#if isFoot}<IconButton icon="type" label={`${t('app.whiteboards.size')}: ${sizeNow}`} {...props} />{:else}<Button size="sm" tone="subtle" icon="type" aria-label={`${t('app.whiteboards.size')}: ${sizeNow}`} {...props}>{sizeNow}{@render caret()}</Button>{/if}{/snippet}
       </Menu>
     {:else if id === 'shape.outline' && chosen}
-      <Menu label={t('app.whiteboards.shape')} items={SHAPES.map((each) => ({ id: each, label: t(`app.whiteboards.shape_${each.toLowerCase()}`) }))} onselect={(next: string) => store.model.update(chosen.id, { shape: next as Shape })} placement={{ side: 'block-start', align: 'start' }}>
-        {#snippet trigger(props)}<IconButton size={isFoot ? 'md' : 'sm'} icon="shapes" label={t('app.whiteboards.shape')} {...props} />{/snippet}
+      <Menu label={t('app.whiteboards.shape')} items={SHAPES.map((each) => ({ id: each, label: t(`app.whiteboards.shape_${each.toLowerCase()}`), isChecked: each === (chosen.shape ?? 'RECTANGLE') }))} onselect={(next: string) => store.model.update(chosen.id, { shape: next as Shape })} placement={{ side: 'block-start', align: 'start' }}>
+        {#snippet trigger(props)}{#if isFoot}<IconButton icon="shapes" label={t('app.whiteboards.shape')} {...props} />{:else}<Button size="sm" tone="subtle" icon="shapes" aria-label={t('app.whiteboards.shape')} {...props}>{@render caret()}</Button>{/if}{/snippet}
       </Menu>
     {:else if id === 'connector.route' && chosen}
-      <Menu label={t('app.whiteboards.route')} items={ROUTES.map((each) => ({ id: each, label: t(`app.whiteboards.route_${each.toLowerCase()}`) }))} onselect={(next: string) => store.model.update(chosen.id, { route: next as Element['route'] })} placement={{ side: 'block-start', align: 'start' }}>
-        {#snippet trigger(props)}{#if isFoot}<IconButton icon="move-up-right" label={`${t('app.whiteboards.route')}: ${t(`app.whiteboards.route_${(chosen.route ?? 'STRAIGHT').toLowerCase()}`)}`} {...props} />{:else}<Button size="sm" tone="subtle" icon="move-up-right" {...props}>{t(`app.whiteboards.route_${(chosen.route ?? 'STRAIGHT').toLowerCase()}`)}</Button>{/if}{/snippet}
+      <Menu label={t('app.whiteboards.route')} items={ROUTES.map((each) => ({ id: each, label: t(`app.whiteboards.route_${each.toLowerCase()}`), isChecked: each === (chosen.route ?? 'STRAIGHT') }))} onselect={(next: string) => store.model.update(chosen.id, { route: next as Element['route'] })} placement={{ side: 'block-start', align: 'start' }}>
+        {#snippet trigger(props)}{#if isFoot}<IconButton icon="move-up-right" label={`${t('app.whiteboards.route')}: ${t(`app.whiteboards.route_${(chosen.route ?? 'STRAIGHT').toLowerCase()}`)}`} {...props} />{:else}<Button size="sm" tone="subtle" icon="move-up-right" {...props}>{t(`app.whiteboards.route_${(chosen.route ?? 'STRAIGHT').toLowerCase()}`)}{@render caret()}</Button>{/if}{/snippet}
       </Menu>
     {:else if id === 'task.make' && isFoot}
-      <IconButton icon="square-check" label={taskWords} onclick={() => (isMakingEntry = true)} />
+      <IconButton icon="square-check" label={taskWordsNow} onclick={() => (store.isMakingTask = true)} />
     {:else if id === 'task.make'}
-      <Button size="sm" tone="secondary" icon="square-check" onclick={() => (isMakingEntry = true)}>{taskWords}</Button>
+      <Button size="sm" tone="secondary" icon="square-check" onclick={() => (store.isMakingTask = true)}>{taskWordsNow}</Button>
     {:else if (id === 'file.open' || id === 'card.open') && isFoot}
       <IconButton icon="arrow-right" label={t(id === 'file.open' ? 'app.whiteboards.file_open_button' : 'app.whiteboards.card_open_entry')} onclick={() => run(id)} />
     {:else if id === 'file.open' || id === 'card.open'}
@@ -186,8 +189,11 @@
       <IconButton size={isFoot ? 'md' : 'sm'} icon="group" label={t(chosenAll.some((e) => !!e.group) ? 'app.whiteboards.ungroup' : 'app.whiteboards.group')} onclick={() => run(id)} />
     {:else if id === 'comment'}
       <IconButton size={isFoot ? 'md' : 'sm'} icon="message-circle" label={t('app.whiteboards.comment_here')} onclick={() => run(id)} />
+    {:else if id === 'lock' && allLocked && !isFoot}
+      <!-- The locked bar says what its lock does now in a word: Unlock, pressed (W-10, scene select). -->
+      <Button size="sm" tone="subtle" icon="lock-open" aria-pressed="true" aria-keyshortcuts={keys('lock')?.aria} onclick={() => run(id)}>{t('app.whiteboards.unlock')}</Button>
     {:else if id === 'lock'}
-      <IconButton size={isFoot ? 'md' : 'sm'} icon="lock" tone="subtle" aria-pressed={allLocked} label={t(allLocked ? 'app.whiteboards.unlock' : 'app.whiteboards.lock')} onclick={() => run(id)} />
+      <IconButton size={isFoot ? 'md' : 'sm'} icon={allLocked ? 'lock-open' : 'lock'} tone="subtle" aria-pressed={allLocked} aria-keyshortcuts={keys('lock')?.aria} label={t(allLocked ? 'app.whiteboards.unlock' : 'app.whiteboards.lock')} onclick={() => run(id)} />
     {/if}
   </span>
 {/snippet}
@@ -217,7 +223,7 @@
     </div>
   {/if}
 {/if}
-<TaskDialog {store} {collections} notes={notesToTurn} bind:isOpen={isMakingEntry} />
+<TaskDialog {store} {collections} notes={notesToTurn} bind:isOpen={store.isMakingTask} />
 
 <style>
   /* The room between the top islands' band and the dock's band (§11.2): the bar never leaves it,
@@ -231,12 +237,19 @@
   .room :global([data-floating-toolbar]) { pointer-events: auto; z-index: var(--z-raised); }
   [data-toolbar-item] { display: inline-flex; align-items: center; }
   .seam { align-self: stretch; inline-size: var(--bw-hairline); margin-inline: var(--sp-050); background: var(--border-subtle); }
-  .bar-words { padding-inline: var(--sp-050); font-size: var(--fs-075); font-weight: var(--fw-semibold); }
+  /* The count says what the bar acts on, not an act: the secondary tone, a seam after it (scene select). */
+  .bar-words { padding-inline: var(--sp-100) var(--sp-050); color: var(--text-secondary); font-size: var(--fs-075); font-weight: var(--fw-semibold); white-space: nowrap; }
+  .caret { display: inline-flex; margin-inline-start: var(--sp-025); }
+  .caret :global(svg) { inline-size: var(--fs-075); block-size: var(--fs-075); }
+  .colours { display: grid; gap: var(--sp-100); }
+  .colours-head { margin: 0; font-size: var(--fs-090); font-weight: var(--fw-semibold); }
+  .colours-head span { color: var(--text-secondary); font-weight: var(--fw-regular); }
   .swatch { all: unset; display: inline-grid; place-items: center; inline-size: var(--density-control-sm-min); block-size: var(--density-control-sm-min); border-radius: var(--r-md); cursor: pointer; }
   .swatch i { inline-size: var(--fs-300); block-size: var(--fs-300); border-radius: var(--r-full); background: var(--swatch); box-shadow: inset 0 0 0 var(--bw-hairline) var(--border-default); }
   .swatch.square i { border-radius: var(--r-xs); }
   .swatch:focus-visible { outline: var(--bw-ring) solid var(--focus-ring); outline-offset: var(--sp-025); }
   .swatch[data-token='slate'] { --swatch: var(--label-slate-bg); }
+  .swatch[data-token='ink'] { --swatch: var(--text-primary); }
   .swatch[data-token='blue'] { --swatch: var(--label-blue-bg); }
   .swatch[data-token='teal'] { --swatch: var(--label-teal-bg); }
   .swatch[data-token='green'] { --swatch: var(--label-green-bg); }

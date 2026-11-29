@@ -132,6 +132,8 @@ export class BoardStore {
   isLinkAside = false;
   /** On a phone the selection bar waits to be asked for; elsewhere it stands above the selection. */
   isBarAsked = $state(false);
+  /** *Task from it*'s dialog, open from the bar or the object's menu. */
+  isMakingTask = $state(false);
   /** The ⋯'s dialog that picks an object to connect to or add, or a link's address, and what was picked. */
   picking = $state<'connect' | 'add' | 'address' | undefined>(undefined);
   pickedId = $state('');
