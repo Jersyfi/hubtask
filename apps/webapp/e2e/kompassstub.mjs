@@ -133,7 +133,7 @@ export function boardRead(found, writable = true) {
   const sticky = (n, x, text) => ({ id: `s${n}`, kind: 'STICKY', x, y: 80, width: 180, height: 120, text, color_token: null });
   const elements = [sticky(1, 80, 'What went well'), sticky(2, 320, 'What to change')];
   return {
-    element_count: elements.length, elements, trashed_at: null, created_by: ACCOUNT.id, created_at: '2026-11-01T08:00:00Z', updated_by: ACCOUNT.id,
+    element_count: elements.length, elements, scene_bytes: JSON.stringify(elements).length, file_count: 0, trashed_at: null, created_by: ACCOUNT.id, created_at: '2026-11-01T08:00:00Z', updated_by: ACCOUNT.id,
     updated_at: '2026-11-06T10:00:00Z', parent_page_id: null, order_key: null, ...found, writable,
   };
 }

@@ -22,7 +22,7 @@ test.after(() => served.close());
 
 const BOARD_ID = '01a0e2e0-0000-7000-8000-00000000b0e1';
 const BOARD = {
-  id: BOARD_ID, hub_id: HUB.id, title: 'Retro', element_count: 1, writable: false, trashed_at: null,
+  id: BOARD_ID, hub_id: HUB.id, title: 'Retro', element_count: 1, writable: false, trashed_at: null, scene_bytes: 108, file_count: 0,
   elements: [{ id: 's1', kind: 'STICKY', x: 40, y: 40, width: 160, height: 160, text: 'Pairing', color_token: 'green' }],
   created_by: ACCOUNT.id, created_at: '2026-10-30T09:00:00Z', updated_by: ACCOUNT.id, updated_at: '2026-10-30T09:00:00Z', version: 1,
 };

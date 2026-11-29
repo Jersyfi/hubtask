@@ -29,6 +29,7 @@ const BOARD_ID = '01a0e2e0-0000-7000-8000-00000000b1f1';
 const ELEMENTS = [{ id: 's1', kind: 'STICKY', x: 20, y: 30, width: 180, height: 150, text: 'Pairing worked', color_token: 'green' }];
 const BOARD = {
   id: BOARD_ID, hub_id: HUB.id, title: 'Retro', element_count: ELEMENTS.length, elements: ELEMENTS, writable: true, trashed_at: null,
+  scene_bytes: JSON.stringify(ELEMENTS).length, file_count: 0,
   created_by: ACCOUNT.id, created_at: '2026-10-30T09:00:00Z', updated_by: OTHER.id, updated_at: '2026-10-30T09:00:00Z', version: 1,
 };
 
