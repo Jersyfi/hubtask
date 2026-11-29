@@ -17,7 +17,7 @@
   // **What the reader may never do is not drawn** (P-05): without STRUCTURE where the levels belong
   // the editor lists them and offers no control.
 
-  import { untrack } from 'svelte';
+  import { tick, untrack } from 'svelte';
   import {
     Button, Callout, Checkbox, EmptyState, Icon, IconButton, Input, LevelChip, Menu, Select, Spinner,
     StateLozenge, Switch, type MenuItem,
@@ -89,11 +89,14 @@
   let newShape = $state('TASK');
   const offeredShapes = $derived(inserting === undefined ? [] : shapesAt(levels, inserting));
 
-  function insertAt(position: number) {
+  /** The insert row opens and its name field takes the focus, from the foot and from a grip's menu alike. */
+  async function insertAt(position: number) {
     failure = undefined;
     inserting = position;
     newName = '';
     newShape = shapesAt(levels, position)[0] ?? 'TASK';
+    await tick();
+    document.querySelector<HTMLInputElement>('[data-level-new]')?.focus();
   }
 
   let isAdding = $state(false);
@@ -149,8 +152,8 @@
 
   function onRowMenu(level: Level, index: number, id: string) {
     if (id === 'open') selected = level.key;
-    else if (id === 'above') insertAt(index);
-    else if (id === 'below') insertAt(index + 1);
+    else if (id === 'above') void insertAt(index);
+    else if (id === 'below') void insertAt(index + 1);
     else if (id === 'up') void move(level, -1);
     else if (id === 'down') void move(level, 1);
   }
@@ -268,7 +271,7 @@
 
         {#if mayShape}
           <div class="foot">
-            <Button icon="plus" disabledReason={isWaiting ? t('app.levels.gate_add_reason') : levels.length >= MAXIMUM ? t('app.levels.count', { count: String(levels.length), maximum: String(MAXIMUM) }) : undefined} onclick={() => insertAt(levels.length)}>{t('app.levels.add')}</Button>
+            <Button icon="plus" disabledReason={isWaiting ? t('app.levels.gate_add_reason') : levels.length >= MAXIMUM ? t('app.levels.count', { count: String(levels.length), maximum: String(MAXIMUM) }) : undefined} onclick={() => void insertAt(levels.length)}>{t('app.levels.add')}</Button>
             {#if isWaiting}
               <span class="why">{t('app.levels.gate_add_reason')}</span>
             {:else}
@@ -366,8 +369,7 @@
     <span role="cell"><StateLozenge shape="tag" label={t('app.levels.new_tag')} /></span>
     <span role="cell" class="tt">
       <Icon name={DEFAULT_ICON[newShape] ?? 'tag'} size="sm" />
-      <!-- svelte-ignore a11y_autofocus -->
-      <Input label={t('app.levels.new_name')} isLabelHidden bind:value={newName} autofocus onkeydown={(event: KeyboardEvent) => { if (event.key === 'Enter') void add(); if (event.key === 'Escape') inserting = undefined; }} />
+      <Input label={t('app.levels.new_name')} isLabelHidden bind:value={newName} data-level-new onkeydown={(event: KeyboardEvent) => { if (event.key === 'Enter') void add(); if (event.key === 'Escape') inserting = undefined; }} />
     </span>
     <span role="cell"><Select label={t('app.levels.column_shape')} isLabelHidden options={offeredShapes.map((shape) => ({ value: shape, label: t(SHAPE_WORD[shape] ?? '') }))} bind:value={newShape} /></span>
     <span role="cell" class="acts">

@@ -78,12 +78,21 @@ test('chromium: a level is inserted between two others with the shapes the rank 
   const nav = page.getByRole('link', { name: 'Levels', exact: true });
   await nav.waitFor({ timeout: 5_000 });
 
-  // Below Task the rank allows Work and Part: Task is a Work level, Work package a Part one.
-  await table.getByRole('row').filter({ hasText: 'Task' }).getByRole('button', { name: 'More for Task' }).click();
-  await page.getByRole('menuitem', { name: 'Insert a level below' }).click();
+  // Below Task the rank allows Work and Part: Task is a Work level, Work package a Part one. By the
+  // keyboard: the grip's menu inserts, and the new name field takes the focus.
+  await table.getByRole('row').filter({ hasText: 'Task' }).getByRole('button', { name: 'More for Task' }).focus();
+  await page.keyboard.press('Enter');
+  const below = page.getByRole('menuitem', { name: 'Insert a level below' });
+  await below.waitFor({ timeout: 5_000 });
+  await below.focus();
+  await page.keyboard.press('Enter');
+  const newName = table.getByRole('textbox', { name: 'Name of the new level' });
+  await newName.waitFor({ timeout: 5_000 });
+  const isFocused = await page.waitForFunction((field) => field === document.activeElement, await newName.elementHandle(), { timeout: 3_000 }).then(() => true, () => false);
+  assert.equal(isFocused, true, 'the new name field takes the focus');
   const shape = table.getByRole('combobox', { name: 'Shape' });
   assert.deepEqual(await shape.locator('option').allInnerTexts(), ['Work', 'Part']);
-  await table.getByRole('textbox', { name: 'Name of the new level' }).fill('Story');
+  await page.keyboard.type('Story');
   await shape.selectOption({ label: 'Work' });
   await table.getByRole('button', { name: 'Add here' }).click();
 
