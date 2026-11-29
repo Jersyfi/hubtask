@@ -74,9 +74,10 @@ are there.
     leaves out *Types and forms* keeps every entry's type, marked hidden, and gives new entries the
     system type; where its types carry a portal channel and the desk is on, leaving out *Types and
     forms* is refused (`module.needed`).
-17. *Sharing outside*, *Drafts and verification*, *Public forms* and *Public roadmaps* are the
-    settings `knowledge.public_links`, `knowledge.drafts`, `servicedesk.public_forms` and
-    `goals.public_roadmaps`; a value stored before this release is in force afterwards.
+17. *Sharing outside*, *Drafts*, *Public forms* and *Public roadmaps* are the settings
+    `knowledge.public_links`, `knowledge.drafts`, `servicedesk.public_forms` and
+    `goals.public_roadmaps`, and *Verification* is an option of its own; a value stored before this
+    release is in force afterwards, and a hub that held *Drafts and verification* holds both.
 18. *Administration → Products* and *Settings → Products* show Lists and Notes first, *Always on*,
     without a switch, and the ＋ Add sheet does not list them. A note and a board are exported,
     copied and moved to another hub after a pre-check that names what would change; an object is
