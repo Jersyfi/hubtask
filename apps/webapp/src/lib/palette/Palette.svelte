@@ -238,9 +238,11 @@
   );
 
   // Workflows' options decide the administration rows an option brings (*Levels*), so the palette
-  // reads them while it is open, as the frame does while the administration is.
+  // reads them while it is open, as the frame does while the administration is. Through a boolean:
+  // `reach` holds the options, and an effect that read it would read them again on each answer.
+  const isReadingOptions = $derived(isOpen && reach.isAdministrationReachable);
   $effect(() => {
-    if (isOpen && reach.isAdministrationReachable) return untrack(() => levelRows.watchOptions());
+    if (isReadingOptions) return untrack(() => levelRows.watchOptions());
   });
 
   /**

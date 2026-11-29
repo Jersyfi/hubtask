@@ -265,6 +265,6 @@ test('chromium: the palette finds Levels before the administration was opened (U
   await page.keyboard.press('Control+k');
   await page.getByRole('listbox').first().waitFor({ timeout: 5_000 });
   await page.keyboard.type('Levels');
-  const found = await page.getByRole('option').filter({ hasText: 'Go to Levels' }).first().waitFor({ timeout: 5_000 }).then(() => true, () => false);
+  const found = await page.getByRole('option').filter({ hasText: 'Levels' }).filter({ hasText: 'Administration' }).first().waitFor({ timeout: 5_000 }).then(() => true, () => false);
   assert.equal(found, true, 'the palette offers Levels');
 });
