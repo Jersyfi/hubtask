@@ -89,6 +89,40 @@ func TestABundleEndsWhereALaterUseSwitchesTheProductOff(t *testing.T) {
 	}
 }
 
+// Choices 275 and 276: a later use taken with add_only whose block switches a product OFF keeps the
+// place's switch ON, so the bundle of the template that switched it on still stands. The fixture's
+// world answers Workflows alone, so Workflows stands for the product.
+func TestABundleStandsWhereALaterUseAddedOnlyKeptTheSwitch(t *testing.T) {
+	f := newFixture()
+	f.world.workflowsOff = true
+	take := func(key string, block map[string]any, addOnly bool) {
+		t.Helper()
+		invoke(t, PublishConfigTemplate{f.desk}.Descriptor(), person, usecase.Input{
+			"key": key, "name": key, "document": map[string]any{
+				"modules": map[string]any{"workflows": block},
+				"types":   map[string]any{key: map[string]any{"name": key, "level": "TASK"}},
+			},
+		})
+		out := invoke(t, PlanConfigTemplate{f.desk}.Descriptor(), person, usecase.Input{"key": key, "add_only": addOnly})
+		invoke(t, ApplyConfig{f.desk}.Descriptor(), person, usecase.Input{
+			"document": out["document"], "mode": "MERGE", "plan_hash": out["plan_hash"], "acknowledge": true,
+			"template": key + "@1",
+		})
+	}
+	take("a", map[string]any{"switch": "ON"}, false)
+	take("b", map[string]any{"switch": "OFF"}, true)
+	if f.world.workflowsOff {
+		t.Fatal("added only, b switched Workflows off")
+	}
+	bundles, err := TakenTemplates{Store: f.store}.Bundles(t.Context(), "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(bundles) != 1 || bundles[module.Workflows] != "a@1" {
+		t.Fatalf("bundles %v, want Workflows by a@1: b's OFF was kept, not written", bundles)
+	}
+}
+
 // Contract §10, concept §7.8: a bundle added with add_only adds what the place lacks and overwrites
 // nothing. A change to a value the place has is left out of the plan as KEPT, a product it
 // switches on is added, and the plan names what it adds.

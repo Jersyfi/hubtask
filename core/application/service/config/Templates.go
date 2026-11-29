@@ -747,8 +747,10 @@ func (t TakenTemplates) TemplatesTaken(ctx context.Context, place shared.ID) ([]
 
 // Bundles names, per product, the template@version whose applied part switched it on at a hub or,
 // with a zero place, at the workspace (contract §10, ModuleState.bundle): the latest such part,
-// read from the recorded use, unless a later use switched it OFF or INHERIT. A switch made by hand
-// is not in the uses, so it is not seen here. It authorises nothing, as TemplatesTaken.
+// read from the recorded use, unless a later use switched it OFF or INHERIT. A use records the
+// template's document, the base of its next upgrade, so whether its apply wrote such a switch or
+// add_only kept the place's is read from the version that apply left. A switch made by hand is
+// not in the uses, so it is not seen here. It authorises nothing, as TemplatesTaken.
 func (t TakenTemplates) Bundles(ctx context.Context, place shared.ID) (map[module.Key]string, error) {
 	uses, err := t.Store.TemplateUses(ctx, place)
 	if err != nil {
@@ -757,20 +759,58 @@ func (t TakenTemplates) Bundles(ctx context.Context, place shared.ID) (map[modul
 	slices.SortStableFunc(uses, func(a, b domain.TemplateUse) int { return a.At.Compare(b.At) })
 	bundles := map[module.Key]string{}
 	for _, use := range uses {
+		label := domain.Provenance(use.TemplateKey, use.Version)
+		var left domain.Document
 		for name, block := range use.Document[sectionModules] {
 			key, err := module.Parse(strings.ToUpper(name))
 			if err != nil {
 				continue
 			}
-			switch text(block[switchAttribute]) {
+			switch state := text(block[switchAttribute]); state {
 			case "ON":
-				bundles[key] = use.TemplateKey + "@" + strconv.Itoa(use.Version)
+				bundles[key] = label
 			case "OFF", "INHERIT":
-				delete(bundles, key)
+				if _, named := bundles[key]; !named {
+					continue
+				}
+				if left == nil {
+					if left, err = t.leftBy(ctx, place, label); err != nil {
+						return nil, err
+					}
+				}
+				if wrote, read := left[sectionModules][name]; !read || text(wrote[switchAttribute]) == state {
+					delete(bundles, key)
+				}
 			}
 		}
 	}
 	return bundles, nil
+}
+
+// leftBy is the place's document as the latest apply that took the template version left it;
+// an empty document where no version records one, so the use's own switch is taken as written.
+func (t TakenTemplates) leftBy(ctx context.Context, place shared.ID, label string) (domain.Document, error) {
+	const page = 50
+	before := 0
+	for {
+		versions, err := t.Store.List(ctx, place, before, page)
+		if err != nil {
+			return nil, err
+		}
+		for _, version := range versions {
+			if version.Template == label {
+				revision, err := t.Store.Find(ctx, version.Version)
+				if err != nil {
+					return nil, err
+				}
+				return revision.Document, nil
+			}
+			before = version.Version
+		}
+		if len(versions) < page {
+			return domain.Document{}, nil
+		}
+	}
 }
 
 // addedOnly is a bundle's document that adds what the place lacks and overwrites nothing (concept
