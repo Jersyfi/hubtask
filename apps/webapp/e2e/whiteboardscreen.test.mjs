@@ -97,6 +97,13 @@ test('chromium: the board has no head; islands in the four corners and the dock 
   await page.keyboard.press('Escape');
   await side.waitFor({ state: 'detached', timeout: 5_000 });
   assert.equal(await page.evaluate(() => document.activeElement?.getAttribute('data-board-sheet')), 'comments', 'focus did not return to the sheet’s control');
+  // A sheet opened from the board's menu has no control of its own: closing it returns to the board.
+  await page.locator('[data-board-menu]').click();
+  await page.getByRole('menu', { name: 'More on this board' }).getByRole('menuitem', { name: 'Pointing here' }).click();
+  await side.waitFor({ timeout: 5_000 });
+  await page.keyboard.press('Escape');
+  await side.waitFor({ state: 'detached', timeout: 5_000 });
+  assert.equal(await page.evaluate(() => document.activeElement?.getAttribute('role')), 'application', 'focus did not return to the board');
   assert.equal(await page.evaluate(() => document.scrollingElement.scrollWidth - innerWidth), 0);
   assert.deepEqual(failures, []);
 });

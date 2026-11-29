@@ -44,7 +44,7 @@ import { afterUse, neighbourOf } from '../dock.ts';
 import { keepThenReplace } from '../restore.ts';
 import { sceneKey } from '../scene.ts';
 import type { BoardStart } from '../BoardTemplates.svelte';
-import type { Tool } from '../tools/types.ts';
+import type { Gesture, Tool } from '../tools/types.ts';
 import { placed } from './commands.ts';
 import { LiveScene } from './livescene.ts';
 
@@ -96,6 +96,8 @@ export class BoardStore {
   held = $state(false);
   /** The held space bar is the hand for as long as it is down. */
   spaceHeld = $state(false);
+  /** The gesture a pointer is in on the stage, between its press and its release. */
+  gesture = $state.raw<Gesture | undefined>(undefined);
   /** The surface or the same board as a list, for the keyboard and screen readers (§3). */
   mode = $state<'surface' | 'list'>('surface');
   pane = $state<Pane | undefined>(undefined);

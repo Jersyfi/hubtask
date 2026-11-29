@@ -5,7 +5,7 @@
   // notes, shapes, text, connectors attached to objects, frames, cards of entries, freehand strokes
   // and web links, bound to the board's live document, so several people draw at once and see each
   // other's cursors. A reader is connected read-only: they see the drawing live and draw nothing.
-  // Only what the viewport shows is drawn (`culled`).
+  // The shell composes the store, the stage and the chrome (`specification-client.md` §2.1).
   //
   // **A card is never a copy** (P-19): it names its entry, and what it shows is resolved for the
   // reader; ticking it completes the entry. A sticky note becomes an entry through the ordinary
@@ -13,40 +13,21 @@
   //
   // **Votes and the timer** live in the live document beside the objects (`Facilitation`), never in
   // the saved scene; an anonymous session keeps each person's votes under a key their device minted.
-  //
-  // The keyboard reaches everything (research §4.7): Tab and Shift+Tab walk the objects, the
-  // arrows move the chosen one, N puts a sticky note in the middle, Enter edits its words, V votes,
-  // Ctrl or ⌘ with C, X, V and D copy, cut, paste and duplicate, Delete takes it off; the choice is
-  // announced.
 
-  import { tick as settled, untrack, type Snippet } from 'svelte';
+  import { untrack, type Snippet } from 'svelte';
   import { tokens } from '@hubtask/design-system';
-  import {
-    VisuallyHidden, type MenuItem,
-  } from '@hubtask/design-system/components';
-  import type {
-    WhiteboardCommentList, WhiteboardRead,
-  } from '@hubtask/sync-engine';
-  import {
-    bounds, box, copy,
-    elementId, fit, paste, readCopied,
-    strokesOf, toBoard, 
-    type Element, type ElementKind, type Pen, type Point, 
-  } from '@hubtask/whiteboard';
+  import type { MenuItem } from '@hubtask/design-system/components';
+  import type { WhiteboardCommentList, WhiteboardRead } from '@hubtask/sync-engine';
+  import { box, fit, type Element } from '@hubtask/whiteboard';
 
-  import { announcer } from '../announce.svelte.ts';
-  import { keyAct } from './keymap.ts';
   import { isLevelWithIslands } from './islands.ts';
-    import { BoardStore } from './store/BoardStore.svelte.ts';
-  import { wheeled } from './tools/hand.ts';
-  import { IDLE, handleDown, pointerDown, pointerMove, pointerUp, type RouterState } from './tools/router.ts';
-  import type { CommandEffect, PointerInfo, Step, World } from './tools/types.ts';
+  import { BoardStore } from './store/BoardStore.svelte.ts';
   import { viewCentre } from './peers.ts';
   import { Presence } from './store/presence.svelte.ts';
   import { SessionState } from './store/sessionstate.svelte.ts';
   import BoardList from './BoardList.svelte';
   import { type BoardStart } from './BoardTemplates.svelte';
-  import BoardSvg from './stage/BoardSvg.svelte';
+  import Stage from './stage/Stage.svelte';
   import BoardDock from './chrome/BoardDock.svelte';
   import FileHint from './chrome/FileHint.svelte';
   import FirstUse from './chrome/FirstUse.svelte';
@@ -66,18 +47,12 @@
   import TitleIsland from './chrome/TitleIsland.svelte';
   import TextEditor from './chrome/TextEditor.svelte';
   import TouchHint from './chrome/TouchHint.svelte';
-  import type { RenderContext } from './stage/render/context.ts';
   import { actor } from '../data/account.svelte.ts';
   import { accounts } from '../data/accounts.svelte.ts';
   import { engine } from '../data/engine.ts';
   import { media } from '../data/media.svelte.ts';
-  import {
-    BOARD_COLOURS, boardCommentsPath, cardEntries, peerColour, 
-    placeCarried, whiteboards,
-  } from '../data/whiteboards.svelte.ts';
-  import { toast } from '../frame/toasts.svelte.ts';
+  import { boardCommentsPath, cardEntries, peerColour } from '../data/whiteboards.svelte.ts';
   import { viewport } from '../frame/viewport.svelte.ts';
-  import { t } from '../i18n/i18n.svelte.ts';
 
   interface Props {
     board: WhiteboardRead;
@@ -100,8 +75,6 @@
 
   const { board, collections, onnavigate, heading, back, boardMenu, isNew = false, onbegin, thread }: Props = $props();
 
-
-
   const store = new BoardStore(untrack(() => board), (path) => onnavigate(path));
   // One pane open at a time beside the canvas, closed until its control opens it; a thread asked for opens the comments.
   if (untrack(() => thread)) store.pane = 'comments';
@@ -109,8 +82,6 @@
   const { writable, model, doc, session } = store;
   const saved = untrack(() => (board.elements ?? []) as Element[]);
   const elements = $derived(store.elements);
-  const makers = $derived(store.makers);
-  const pen = $derived<Pen>(store.tool === 'HIGHLIGHTER' ? 'HIGHLIGHTER' : 'PEN');
   /** The session bar stands level with the top islands at the centre, below them where it would touch one (W-5). */
   const isSessionLevel = $derived.by(() => {
     const { title, people, titleWidth, peopleWidth, sessionWidth } = store.islands;
@@ -118,29 +89,6 @@
   });
   /** The new board's sheet (scene wnew): open on a board just made and still empty. */
   store.isBeginning = untrack(() => isNew) && writable && saved.length === 0;
-
-  const byId = $derived(store.byId);
-  const shown = $derived(store.shown(store.view, 200));
-  const frames = $derived(store.frames);
-  const chosen = $derived(store.chosen);
-  const viewBox = $derived(`${store.view.x} ${store.view.y} ${store.view.width / store.view.zoom} ${store.view.height / store.view.zoom}`);
-
-  // A board opens showing all it holds, never larger than its own size, once the stage has been
-  // measured - unless its address names a frame, which the live document's sync then opens on.
-  let isFitted = false;
-  $effect(() => {
-    if (isFitted || store.view.width <= 1 || store.view.height <= 1) return;
-    untrack(() => {
-      isFitted = true;
-      if (location.hash.length > 1) return;
-      const first = viewport.isCompact ? elements.find((e) => e.kind === 'FRAME') : undefined;
-      if (first) { store.view = fit(store.view, box(first)); return; }
-      const all = bounds(elements);
-      if (!all) return;
-      const fitted = fit(store.view, all);
-      store.view = fitted.zoom <= 1 ? fitted : { ...store.view, zoom: 1, x: (all.left + all.right) / 2 - store.view.width / 2, y: (all.top + all.bottom) / 2 - store.view.height / 2 };
-    });
-  });
 
   // --- The live document ---------------------------------------------------------------------------
 
@@ -167,6 +115,7 @@
   // --- Who else is here (research §4.1: cursors, presence, follow) ---------------------------------
 
   const presence = new Presence(() => store.connection, doc.clientID, store);
+  const followed = $derived(presence.followed);
 
   $effect(() => {
     void store.view.x; void store.view.y; void store.view.zoom;
@@ -182,215 +131,11 @@
     untrack(() => void store.resolveCards(ids.split(',')));
   });
 
-  const makerIds = $derived([...new Set(makers.values())].sort().join(','));
+  const makerIds = $derived([...new Set(store.makers.values())].sort().join(','));
   $effect(() => {
     const ids = makerIds;
     if (ids) untrack(() => accounts.resolve(ids.split(',')));
   });
-  const makerName = (e: Element) => store.makerName(e);
-  const cardOf = (e: Element) => store.cardOf(e);
-  const tick = (e: Element) => store.tick(e);
-
-  // --- Drawing -------------------------------------------------------------------------------------
-
-  function centre(): Point {
-    return { x: store.view.x + store.view.width / store.view.zoom / 2, y: store.view.y + store.view.height / store.view.zoom / 2 };
-  }
-
-  function put(kind: ElementKind, at: Point, extra: Partial<Element> = {}): string | undefined {
-    return store.put(kind, at, extra);
-  }
-
-  const wordsOf = (e: Element) => store.wordsOf(e);
-
-  const edit = (id: string) => store.edit(id);
-  const commitEdit = () => store.commitEdit();
-
-  // --- Pointer: the tools' reducers decide, this carries out what they answer (tools/router.ts) -----
-
-  let router = $state.raw<RouterState>(IDLE);
-  const gesture = $derived(router.gesture);
-  const guides = $derived(gesture?.kind === 'move' ? gesture.guides : []);
-
-  function pointOf(event: PointerEvent | WheelEvent | MouseEvent): Point {
-    const rect = store.parts.surface?.getBoundingClientRect();
-    return toBoard(store.view, { x: event.clientX - (rect?.x ?? 0), y: event.clientY - (rect?.y ?? 0) });
-  }
-
-  function pointerOf(event: PointerEvent): PointerInfo {
-    return { id: event.pointerId, type: event.pointerType, client: { x: event.clientX, y: event.clientY }, at: pointOf(event), shift: event.shiftKey, time: performance.now() };
-  }
-
-  const world = (): World => ({
-    tool: store.tool, isWritable: writable, spaceHeld: store.spaceHeld, isGridOn: store.isGridOn, view: store.view, selected: store.selected, shown, hitAt: (at) => store.hitAt(at), get: (id) => model.get(id),
-  });
-
-  function run(step: Step<RouterState>, event: Event) {
-    router = step.state;
-    for (const effect of step.effects) {
-      if (effect.kind === 'view') store.view = effect.view;
-      else if (effect.kind === 'keep-focus') event.preventDefault();
-      else if (effect.kind === 'command') perform(effect);
-      else if (effect.kind === 'release') { try { store.parts.surface?.releasePointerCapture(effect.pointer); } catch { /* never captured */ } }
-      else if (effect.isTried) { try { store.parts.surface?.setPointerCapture(effect.pointer); } catch { /* ended already */ } }
-      else store.parts.surface?.setPointerCapture(effect.pointer);
-    }
-  }
-
-  function perform(effect: CommandEffect) {
-    switch (effect.id) {
-      case 'select.choose': store.choose([...effect.args.ids]); break;
-      case 'select.set': store.selected = [...effect.args.ids]; break;
-      case 'move.by': model.move(effect.args.ids, effect.args.dx, effect.args.dy); break;
-      case 'resize.to': model.update(effect.args.id, { width: effect.args.width, height: effect.args.height }); break;
-      case 'object.put': {
-        const id = put(effect.args.kind, effect.args.at);
-        if (id && (model.get(id)?.kind ?? '') !== 'FRAME') {
-          edit(id);
-          void settled().then(() => store.parts.editor?.focus());
-        }
-        break;
-      }
-      case 'connector.add':
-        if (effect.args.announce) store.connectTo(effect.args.from, effect.args.to);
-        else model.add({ id: elementId(), kind: 'CONNECTOR', from: effect.args.from, to: effect.args.to, route: 'STRAIGHT', start: 'NONE', end: 'ARROW', x: 0, y: 0, width: 0, height: 0 });
-        break;
-      case 'strokes.add': {
-        const strokes = strokesOf(effect.args.points, pen, () => elementId(), pen === 'HIGHLIGHTER' ? 'amber' : undefined);
-        if (!model.addAll(strokes, actor.account?.id)) toast.show({ text: t('whiteboards.too_many_elements', { maximum: '5000' }), tone: 'danger' });
-        break;
-      }
-      case 'strokes.erase': model.remove(effect.args.ids); break;
-      case 'comment.place':
-        store.commentAt = effect.args.at;
-        store.openThread = undefined;
-        void store.openPane('comments');
-        break;
-      case 'link.ask':
-        store.linkAt = effect.args.at;
-        store.linkDraft = '';
-        store.isLinking = true;
-        break;
-      case 'history.undo': store.undo(); break;
-      case 'tool.used': store.used(); break;
-    }
-  }
-
-  function down(event: PointerEvent) {
-    if (event.pointerType !== 'mouse') store.hasTouched = true;
-    if (store.editing) commitEdit();
-    if (presence.following !== undefined) presence.following = undefined;
-    run(pointerDown(router, pointerOf(event), world()), event);
-  }
-
-  function moveTo(event: PointerEvent) {
-    const pointer = pointerOf(event);
-    presence.tell(pointer.at);
-    run(pointerMove(router, pointer, world()), event);
-  }
-
-  function up(event: PointerEvent) {
-    run(pointerUp(router, pointerOf(event), world()), event);
-  }
-
-  /** Dragging one of the chosen object's edge handles draws an arrow to where it is let go (W-4); the corner sizes it. */
-  function handleStart(event: PointerEvent, e: Element) {
-    event.stopPropagation();
-    run(handleDown(router, pointerOf(event), 'connect', e), event);
-  }
-
-  function resizeStart(event: PointerEvent, e: Element) {
-    event.stopPropagation();
-    run(handleDown(router, pointerOf(event), 'resize', e), event);
-  }
-
-  function wheel(event: WheelEvent) {
-    event.preventDefault();
-    presence.following = undefined;
-    const rect = store.parts.surface?.getBoundingClientRect();
-    store.view = wheeled(store.view, { x: event.clientX - (rect?.x ?? 0), y: event.clientY - (rect?.y ?? 0) }, { deltaX: event.deltaX, deltaY: event.deltaY, zooms: event.ctrlKey || event.metaKey });
-  }
-
-  // --- Keyboard and clipboard ----------------------------------------------------------------------
-
-  function key(event: KeyboardEvent) {
-    const order = elements.filter((e) => e.kind !== 'CONNECTOR');
-    const asked = keyAct(
-      { key: event.key, shift: event.shiftKey, ctrl: event.ctrlKey, meta: event.metaKey, alt: event.altKey },
-      { isWritable: writable, isEditing: !!store.editing, order: order.map((e) => e.id), selected: store.selected, chosen: chosen?.kind, tool: store.tool, isVoting: !!sessionState.voting?.open },
-    );
-    if (!asked) return;
-    if (asked.prevents) event.preventDefault();
-    const { act } = asked;
-    switch (act.id) {
-      case 'choose.next': {
-        const next = byId.get(act.target);
-        if (!next) break;
-        store.selected = [next.id];
-        store.choose([next.id]);
-        const b = box(next);
-        const seen = { x: store.view.x, y: store.view.y, w: store.view.width / store.view.zoom, h: store.view.height / store.view.zoom };
-        if (b.left < seen.x || b.top < seen.y || b.right > seen.x + seen.w || b.bottom > seen.y + seen.h) {
-          store.view = { ...store.view, x: b.left - seen.w / 4, y: b.top - seen.h / 4 };
-        }
-        break;
-      }
-      case 'escape':
-        if (act.leavesBoard) (store.parts.tools ?? store.parts.zoombar)?.querySelector<HTMLElement>('button, select, input')?.focus();
-        store.selected = []; store.tool = 'select'; store.held = false; presence.following = undefined; store.commentAt = undefined;
-        break;
-      case 'hand.hold': store.spaceHeld = true; break;
-      case 'choose.all':
-        store.choose(order.map((e) => e.id));
-        announcer.say(t('app.whiteboards.chose_all', { count: String(store.selected.length) }));
-        break;
-      case 'card.open': if (chosen) store.openCard(chosen); break;
-      case 'file.open': if (chosen) void store.openFile(chosen.media_id); break;
-      case 'history.undo': store.undo(); break;
-      case 'history.redo': store.redo(); break;
-      case 'card.tick': if (chosen) void tick(chosen); break;
-      case 'duplicate': store.duplicate(); break;
-      case 'move.by': model.move(store.selected, act.dx, act.dy); break;
-      case 'remove': store.remove(); break;
-      case 'edit': if (chosen) edit(chosen.id); break;
-      case 'vote': if (chosen) sessionState.vote(chosen.id); break;
-      case 'note.put': { const id = put('STICKY', centre()); if (id) edit(id); break; }
-      case 'tool.pick': store.pickTool(act.tool, false); break;
-    }
-  }
-
-  function keyUp(event: KeyboardEvent) {
-    if (event.key === ' ') store.spaceHeld = false;
-  }
-
-  const focused = () => !!store.parts.surface && document.activeElement === store.parts.surface && !store.editing;
-
-  function copied(event: ClipboardEvent, cut: boolean) {
-    if (!focused() || store.selected.length === 0 || !event.clipboardData) return;
-    event.preventDefault();
-    event.clipboardData.setData('text/plain', JSON.stringify(copy(elements, store.selected)));
-    announcer.say(t('app.whiteboards.copied', { count: String(store.selected.length) }));
-    if (cut && writable) store.remove();
-  }
-
-  function pasted(event: ClipboardEvent) {
-    if (!focused() || !writable) return;
-    const what = readCopied(event.clipboardData?.getData('text/plain') ?? '');
-    if (!what) return;
-    event.preventDefault();
-    const next = paste(what, centre(), () => elementId());
-    store.putAll(next, t('app.whiteboards.pasted', { count: String(next.length) }));
-    void carry(next);
-  }
-
-  /** Pictures and files pasted from another board are placed on this one, or its readers read none. */
-  async function carry(next: readonly Element[]) {
-    const failed = await placeCarried(next, (id) => whiteboards.placeMedia(board.id, id));
-    if (failed.length > 0) toast.show({ text: t('app.whiteboards.carried_unplaced', { count: String(failed.length) }), tone: 'warning' });
-  }
-
-  // --- Web links -----------------------------------------------------------------------------------
-
 
   // --- Pictures and files (UC-CNV-08) -------------------------------------------------------------
 
@@ -401,14 +146,9 @@
   // A PDF card shows its first page and its page count, drawn once per file.
   $effect(() => store.readFirstPages());
 
-  // --- Templates (research §4.3) -------------------------------------------------------------------
-
-  // --- A sticky note made an entry; a frame of them at once; an entry put on the board (UC-CNV-02) -
-
   // --- Voting and the timer (research §4.2) --------------------------------------------------------
 
   const sessionState = new SessionState(session);
-  const results = $derived(sessionState.results);
 
   // --- Comments pinned to objects and places (UC-CNV-09) -----------------------------------------
 
@@ -420,59 +160,16 @@
       }),
     );
   });
-  const pins = $derived(store.pins);
-  /** The objects a comment is pinned to: their vote count steps aside from the pin at the same corner. */
-  const pinned = $derived(new Set(pins.map((pin) => pin.thread.element_id).filter((id): id is string => !!id)));
-  const voteX = (e: { id: string; x: number; width: number }) => e.x + e.width - (pinned.has(e.id) ? 36 / store.view.zoom : 0);
 
-  const fillOf = (e: Element) =>
-    e.color_token && (BOARD_COLOURS as readonly string[]).includes(e.color_token)
-      ? tokens.label[e.color_token as (typeof BOARD_COLOURS)[number]].bg
-      : tokens.bg.raised;
-  const inkOf = (e: Element) =>
-    e.color_token && (BOARD_COLOURS as readonly string[]).includes(e.color_token)
-      ? tokens.label[e.color_token as (typeof BOARD_COLOURS)[number]].fg
-      : tokens.text.primary;
-
-  // --- The side sheet and the menus (user-experience.md §7.2) --------------------------------------
-
-
-  // --- Following (W-5) ---------------------------------------------------------------------------
-
-  const followed = $derived(presence.followed);
-
-  const drafting = $derived(gesture?.kind === 'draw' ? gesture.points : undefined);
-  const connecting = $derived.by(() => {
-    const from = gesture?.kind === 'connect' ? byId.get(gesture.from) : undefined;
-    return from && gesture?.kind === 'connect' ? { from, endX: gesture.endX, endY: gesture.endY } : undefined;
-  });
-
-  // What the renderers read besides their object: one object whose members read the board as it stands.
-  const chosenSet = $derived(new Set(store.selected));
-  const ctx: RenderContext = {
-    get byId() { return byId; },
-    get chosen() { return chosenSet; },
-    get editing() { return store.editing; },
-    isWritable: writable,
-    fillOf: (e) => fillOf(e),
-    inkOf: (e) => inkOf(e),
-    makerName: (e) => makerName(e),
-    makerOf: (id) => makers.get(id),
-    wordsOf: (e) => wordsOf(e),
-    card: (e) => cardOf(e),
-    personName: (account) => accounts.nameOf(account) ?? '',
-    cover: (id) => media.coverUrl(id, Date.now()),
-    record: (id) => media.recordOf(id),
-    fileName: (id) => media.fileNameOf(id),
-    firstPage: (id) => store.firstPages[id],
-    fileLine: (id) => store.fileLineOf(id),
-    openEntry: (id) => onnavigate(`/items/${id}`),
-    tick: (e) => void tick(e),
-    openFile: (id) => store.openFile(id),
-  };
+  /** A row of the list shown on the surface: chosen, and the view fitted to it with room around. */
+  function showListed(id: string) {
+    store.mode = 'surface';
+    const e = store.byId.get(id);
+    if (!e) return;
+    store.choose([id]);
+    store.view = fit(store.view, box(e.kind === 'FRAME' ? e : { ...e, x: e.x - 200, y: e.y - 200, width: e.width + 400, height: e.height + 400 }));
+  }
 </script>
-
-<svelte:window onkeyup={keyUp} onblur={() => (store.spaceHeld = false)} oncopy={(event) => copied(event, false)} oncut={(event) => copied(event, true)} onpaste={pasted} />
 
 <div class="board" data-board data-page-kind="work">
   <div
@@ -484,59 +181,14 @@
     bind:clientWidth={store.view.width}
     bind:clientHeight={store.view.height}
   >
-    <!-- svelte-ignore a11y_no_noninteractive_tabindex, a11y_no_noninteractive_element_interactions -->
-    <svg
-      bind:this={store.parts.surface}
-      class="canvas"
-      class:drawing={store.tool !== 'select' && store.tool !== 'HAND' && !store.spaceHeld}
-      class:panning={store.tool === 'HAND' || store.spaceHeld}
-      role="application"
-      aria-label={t('app.whiteboards.canvas', { title: board.title, count: String(elements.length) })}
-      aria-roledescription={t('app.whiteboards.canvas_role')}
-      aria-describedby="board-canvas-hint"
-      tabindex="0"
-      {viewBox}
-      onpointerdown={down}
-      onpointermove={moveTo}
-      onpointerup={up}
-      onwheel={wheel}
-      onkeydown={key}
-      ondblclick={(event) => {
-        const target = store.hitAt(pointOf(event));
-        if (target && (target.kind === 'FILE' || target.kind === 'IMAGE')) store.openFile(target.media_id);
-        else if (target) edit(target.id);
-      }}
-    >
-      <BoardSvg
-        view={store.view}
-        isGridOn={store.isGridOn}
-        {shown}
-        {ctx}
-        votes={results.counts}
-        {voteX}
-        {guides}
-        {drafting}
-        {pen}
-        connecting={connecting}
-        handled={writable && chosen && chosen.kind !== 'CONNECTOR' && chosen.kind !== 'STROKE' && !chosen.locked ? chosen : undefined}
-        onconnect={handleStart}
-        onresize={resizeStart}
-        onneighbour={(e) => store.addNeighbour(e)}
-        {pins}
-        openThread={store.openThread}
-        onpin={(id) => { store.openThread = id; store.pane = 'comments'; }}
-        peers={presence.peers}
-      />
-    </svg>
-    <SelectionBar {store} {collections} isGesturing={gesture?.kind === 'move' || gesture?.kind === 'resize'} />
+    <Stage {store} {presence} {sessionState} />
+    <SelectionBar {store} {collections} />
     <TextEditor {store} />
-    <VisuallyHidden><span id="board-canvas-hint">{t(writable ? 'app.whiteboards.hint_write' : 'app.whiteboards.hint_read')}</span></VisuallyHidden>
     <FirstUse {store} {onbegin} />
 
     {#if store.mode === 'list'}
-      <BoardList {elements} {frames} cardOf={cardOf} votes={results.counts} {pins} {writable} {wordsOf}
-        onshow={(id) => { store.mode = 'surface'; const e = byId.get(id); if (e) { store.choose([id]); store.view = fit(store.view, box(e.kind === 'FRAME' ? e : { ...e, x: e.x - 200, y: e.y - 200, width: e.width + 400, height: e.height + 400 })); } }}
-        ontick={(e) => void tick(e)} />
+      <BoardList {elements} frames={store.frames} cardOf={(e) => store.cardOf(e)} votes={sessionState.results.counts} pins={store.pins} {writable} wordsOf={(e) => store.wordsOf(e)}
+        onshow={showListed} ontick={(e) => void store.tick(e)} />
     {/if}
 
     <!-- The four islands and the dock (W-1): no head above the board. -->
@@ -607,8 +259,6 @@
   }
   .board :global(.pager) { inset-block-start: calc(var(--sp-100) + var(--density-control-md-min) + var(--sp-200)); inset-inline: 0; margin-inline: auto; inline-size: fit-content; }
 
-
-
   /* The bar above the selection (W-4), its foot on the selection's top edge. */
   .board :global(.selbar) { translate: -50% -100%; z-index: 1; white-space: nowrap; }
   .board :global(.selbar.below) { translate: -50% 0; }
@@ -619,8 +269,4 @@
     .board :global(.top-right) { inset-block-start: var(--sp-100); inset-inline-end: var(--sp-100); }
     .board :global(.bottom-left) { display: none; }
   }
-  .canvas { display: block; inline-size: 100%; block-size: 100%; touch-action: none; cursor: grab; }
-  .canvas.drawing { cursor: crosshair; }
-  .canvas.panning { cursor: grab; }
-  .canvas:focus-visible { outline: var(--bw-ring) solid var(--focus-ring); outline-offset: calc(-1 * var(--bw-ring)); }
 </style>

@@ -20,11 +20,11 @@
     store: BoardStore;
     /** The hub's collections, offered to hold a sticky note made an entry (UC-CNV-02). */
     collections: readonly { id: string; name: string; settings?: { entry_types?: Record<string, readonly string[]> } }[];
-    /** A move or a resize is under way: the bar steps out of its way. */
-    isGesturing: boolean;
   }
 
-  const { store, collections, isGesturing }: Props = $props();
+  const { store, collections }: Props = $props();
+  /** A move or a resize is under way: the bar steps out of its way. */
+  const isGesturing = $derived(store.gesture?.kind === 'move' || store.gesture?.kind === 'resize');
   const chosen = $derived(store.chosen);
   const byId = $derived(store.byId);
   const view = $derived(store.view);
