@@ -165,7 +165,7 @@ func expiredOthers(
 				if err != nil {
 					return nil, err
 				}
-				document.Contributors = []shared.ID{person}
+				document.Contributors, document.PersonID = []shared.ID{person}, person
 			}
 			documents = append(documents, document)
 		}

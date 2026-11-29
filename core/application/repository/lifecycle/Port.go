@@ -470,4 +470,6 @@ type TrashedDocument struct {
 	Contributors []shared.ID
 	// Told is true when its trash already sent its devices a delete, so its removal tells none.
 	Told bool
+	// PersonID is a time record's person, the one who empties it from the trash (T-04).
+	PersonID shared.ID
 }

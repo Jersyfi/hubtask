@@ -84,6 +84,9 @@ type documentPass struct {
 	cutoff, now         time.Time
 	reason              domain.DeletionReason
 	observeRestrictions bool
+	// emptiedBy is the person emptying the trash; another person's time records stay to the
+	// period, since a record is written by its person alone (T-04).
+	emptiedBy shared.ID
 }
 
 // sweepDocuments removes the trashed objects the pass reaches; a page with a page under it waits
@@ -119,8 +122,12 @@ func sweepDocuments(ctx context.Context, purger Purger, documents DocumentSweep,
 		if err != nil {
 			return outcome, err
 		}
+		expired, skipped := ownRecordsOnly(expired, pass.emptiedBy, &passed)
 		going := judgeDocuments(expired, holds, restricted, &outcome, &passed)
 		if len(going) == 0 {
+			if skipped {
+				continue
+			}
 			break
 		}
 		removals := make([]domain.Removal, 0, len(going))
@@ -146,6 +153,25 @@ func sweepDocuments(ctx context.Context, purger Purger, documents DocumentSweep,
 		}
 	}
 	return outcome, nil
+}
+
+// ownRecordsOnly leaves out the time records of anybody but the person emptying the trash, and
+// passes over them in the next rounds; the automatic pass, emptied by nobody, keeps them all.
+func ownRecordsOnly(expired []TrashedDocument, emptiedBy shared.ID, passed *[]shared.ID) ([]TrashedDocument, bool) {
+	if emptiedBy.IsZero() {
+		return expired, false
+	}
+	kept := expired[:0:0]
+	skipped := false
+	for _, document := range expired {
+		if !document.PersonID.IsZero() && document.PersonID != emptiedBy {
+			*passed = append(*passed, document.ID)
+			skipped = true
+			continue
+		}
+		kept = append(kept, document)
+	}
+	return kept, skipped
 }
 
 // judgeDocuments answers which documents of a round may go; the others join passed, so the next

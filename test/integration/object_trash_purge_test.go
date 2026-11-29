@@ -104,14 +104,14 @@ func TestTheOtherKindsAreDeletedForGoodAfterTheTrashPeriod(t *testing.T) {
 			d.ID:      {Entity: "dashboard", ID: d.ID, Told: true},
 			s.ID:      {Entity: "sprint", ID: s.ID, HubID: hub, CollectionID: collection, Told: true},
 			r.ID:      {Entity: "release", ID: r.ID, HubID: hub, Told: true},
-			record.ID: {Entity: "time_record", ID: record.ID, HubID: hub, CollectionID: collection, Contributors: []shared.ID{author}, Told: true},
+			record.ID: {Entity: "time_record", ID: record.ID, HubID: hub, CollectionID: collection, Contributors: []shared.ID{author}, Told: true, PersonID: author},
 		}
 		if len(expired) != len(want) {
 			t.Errorf("expired = %+v, want the five", expired)
 		}
 		for id, w := range want {
 			e := byID[id]
-			if e.Entity != w.Entity || e.HubID != w.HubID || e.CollectionID != w.CollectionID || !e.Told ||
+			if e.Entity != w.Entity || e.HubID != w.HubID || e.CollectionID != w.CollectionID || !e.Told || e.PersonID != w.PersonID ||
 				len(e.Contributors) != len(w.Contributors) || (len(w.Contributors) == 1 && e.Contributors[0] != w.Contributors[0]) {
 				t.Errorf("expired %s = %+v, want %+v", w.Entity, e, w)
 			}
