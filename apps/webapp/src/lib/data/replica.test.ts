@@ -1042,3 +1042,32 @@ test('offline with a four-level ladder: the levels from the copy, an entry on ea
     useBound(undefined);
   }
 });
+
+test('offline the ladder decides where an entry is made: outside it, or where it does not allow it, a create is refused and not queued', async () => {
+  const storage = new MemoryStorage();
+  const LADDER = [
+    { key: 'epic', shape: 'TASK', name: null, children: ['story'], standalone: true, nests: 0, board: false },
+    { key: 'story', shape: 'TASK', name: null, children: [], standalone: false, nests: 2, board: true },
+  ];
+  const structure = { preset: null, settings: { levels: [], fields: {}, ladder: LADDER }, sources: { levels: 'COLLECTION' }, locks: {} };
+  await storage.put('containers', HUB, record({ id: HUB, type: 'HUB', name: 'Mobile app', parent_id: null, order_key: 'a0' }));
+  await storage.put('containers', COLLECTION, record({ id: COLLECTION, type: 'COLLECTION', name: 'Roadmap', parent_id: HUB, order_key: 'a0', structure }));
+  const engine = new SyncEngine({ transport: new LadderTransport(), mutationFor, storeFor });
+  await engine.attach(storage, { platform: 'web', displayName: 'test' });
+  const create = (level: string, parent: string | null) =>
+    engine.mutate<{ id: string }>('POST', '/items', { type: 'TASK', level, collection_id: COLLECTION, parent_id: parent, title: `On ${level}` });
+
+  const epic = await create('epic', null);
+  assert.equal(engine.queueState.count, 1, 'an epic stands alone on the ladder');
+  for (const [level, parent, why] of [
+    ['feature', null, 'a level the ladder leaves out'],
+    ['story', null, 'a level that does not stand alone, made without a parent'],
+    ['epic', epic.id, 'under a parent whose level does not allow it'],
+  ] as const) {
+    await assert.rejects(create(level, parent), (error: unknown) => error instanceof TransportError, why);
+    assert.equal(engine.queueState.count, 1, `${why}: queued`);
+  }
+  const story = await create('story', epic.id);
+  await create('story', story.id);
+  assert.equal(engine.queueState.count, 3, 'a story under its epic, and one under a story where the level nests');
+});

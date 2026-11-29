@@ -1121,8 +1121,9 @@ async function cmdbFor(pathname: string, query: URLSearchParams, storage: Storag
  * write that cannot be made offline and goes straight to the server as before. The kinds
  * (`offline-sync.md` §3.2, §4.2):
  *
- * - `POST /items` is an `ITEM_CREATE` with an identifier the client mints (§9.1: final). The
- *   direct path keeps the server's identifier, because a direct create is not a mutation.
+ * - `POST /items` is an `ITEM_CREATE` with an identifier the client mints (§9.1: final), where the
+ *   ladder offers its level there (`ladderAllows`). The direct path keeps the server's
+ *   identifier, because a direct create is not a mutation.
  * - `PATCH /items/{id}`, `:complete`, `:reopen`, `:assign`, `:unassign`, the due date set or
  *   cleared, and a custom field written are an `ITEM_PATCH`, one clock per field.
  * - `:move` and `:reorder` are a `MOVE`: the parent, and the rank as a key minted between the
@@ -1144,6 +1145,38 @@ async function cmdbFor(pathname: string, query: URLSearchParams, storage: Storag
  * container's structure, policies, privacy and place, a template's definition and views stay
  * online; and the administration's writes are §1's right column.
  */
+interface HeldRung {
+  readonly key?: string;
+  readonly children?: readonly string[] | null;
+  readonly standalone?: boolean | null;
+  readonly nests?: number | null;
+}
+
+/**
+ * Whether the ladder of the collection an entry is made in offers its level there (UC-WRK-47
+ * check 4, clients.md §5): on a rung, under a parent whose rung allows it or where the level nests,
+ * alone only where it stands alone. What the copy does not hold - no ladder, a parent or its level
+ * unknown, a rung's answer missing - is left to the server. A create it refuses is not queued, so
+ * offline it is refused where it is made, and online the server says why.
+ */
+async function ladderAllows(fields: Record<string, unknown>, storage: Storage): Promise<boolean> {
+  const level = text(fields.level);
+  if (!level) return true;
+  const parentId = text(fields.parent_id);
+  const parent = parentId ? (await storage.get<StoredRecord<Document>>('items', parentId))?.document : undefined;
+  const collectionId = text(fields.collection_id) ?? text(parent?.collection_id);
+  const container = collectionId ? (await storage.get<StoredRecord<Document>>('containers', collectionId))?.document : undefined;
+  const ladder = (container?.structure as { settings?: { ladder?: readonly HeldRung[] } } | undefined)?.settings?.ladder;
+  if (!ladder) return true;
+  const rung = ladder.find((each) => each.key === level);
+  if (!rung) return false;
+  if (!parentId) return rung.standalone !== false;
+  const above = ladder.find((each) => each.key === text(parent?.level));
+  if (!above) return true;
+  if (above.key === level && (rung.nests ?? 0) > 0) return true;
+  return !Array.isArray(above.children) || above.children.includes(level);
+}
+
 export async function mutationFor(
   method: 'POST' | 'PATCH' | 'PUT' | 'DELETE',
   path: string,
@@ -1154,6 +1187,7 @@ export async function mutationFor(
   const fields = (body ?? {}) as Record<string, unknown>;
 
   if (method === 'POST' && pathname === '/items') {
+    if (!(await ladderAllows(fields, helpers.storage))) return undefined;
     return { kind: 'ITEM_CREATE', itemId: helpers.mintId(), payload: fields };
   }
 
