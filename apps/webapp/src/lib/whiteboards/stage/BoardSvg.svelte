@@ -5,6 +5,7 @@
   // object shown by the renderer of its kind with its votes, then what lies over the objects.
   // An object of a kind this client does not know is drawn as its place.
   import type { Component } from 'svelte';
+  import type { HandleId } from '@hubtask/design-system/components';
   import type { WhiteboardComment } from '@hubtask/sync-engine';
   import type { Element, ElementKind, Guide, Pen, Point, Viewport } from '@hubtask/whiteboard';
 
@@ -43,11 +44,10 @@
     marquee: { from: Point; to: Point } | undefined;
     pen: Pen;
     connecting: { from: Element; endX: number; endY: number } | undefined;
-    /** The chosen object that carries handles, if any. */
-    handled: Element | undefined;
-    onconnect: (event: PointerEvent, e: Element) => void;
-    onresize: (event: PointerEvent, e: Element) => void;
-    onneighbour: (e: Element) => void;
+    /** The chosen objects, whose box and handles are drawn; none while nothing is chosen or they move. */
+    handled: readonly string[] | undefined;
+    isWritable: boolean;
+    onhandle: (event: PointerEvent, handle: HandleId) => void;
     pins: readonly { thread: WhiteboardComment; count: number; at: Point }[];
     openThread: string | undefined;
     onpin: (thread: string) => void;
@@ -55,7 +55,7 @@
   }
 
   const {
-    view, isLifted, isGridOn, shown, ctx, votes, voteX, guides, drafting, marquee, pen, connecting, handled, onconnect, onresize, onneighbour, pins, openThread, onpin, peers,
+    view, isLifted, isGridOn, shown, ctx, votes, voteX, guides, drafting, marquee, pen, connecting, handled, isWritable, onhandle, pins, openThread, onpin, peers,
   }: Props = $props();
 
   const RENDERERS: Record<ElementKind, Component<{ element: Element; ctx: RenderContext }>> = {
@@ -86,7 +86,7 @@
   {/each}
   <Overlays zoom={view.zoom} {guides} {drafting} {marquee} {pen} {connecting} {pins} {openThread} {onpin} {peers}>
     {#if handled}
-      <Handles element={handled} zoom={view.zoom} {onconnect} {onresize} {onneighbour} />
+      <Handles chosen={handled.map((id) => ctx.byId.get(id)).filter((e): e is Element => !!e)} {view} {isWritable} {onhandle} />
     {/if}
   </Overlays>
 </g>
@@ -124,17 +124,12 @@
     .tick rect { fill: var(--bg-surface); stroke: var(--border-strong); }
     .tick.done rect { stroke: var(--text-primary); }
     .tick text { fill: var(--text-primary); font-size: var(--fs-100); }
-    .chosen path { stroke: var(--accent-primary); stroke-width: 3; }
+    .connector.chosen path { stroke: var(--accent-primary); stroke-width: 3; }
     .text-box { fill: none; stroke: var(--accent-primary); stroke-width: 2; vector-effect: non-scaling-stroke; pointer-events: none; }
     .marquee { fill: var(--accent-primary-subtle); fill-opacity: 0.5; stroke: var(--accent-primary); stroke-width: 1; stroke-dasharray: 4 3; vector-effect: non-scaling-stroke; }
     .drafting { fill: none; stroke: var(--accent-primary); stroke-dasharray: 4 4; stroke-width: 2; }
     .guide { stroke: var(--accent-primary); stroke-width: 1; stroke-dasharray: 4 3; pointer-events: none; }
-    .handle { fill: var(--accent-primary); cursor: nwse-resize; }
-    .dot-handle { fill: var(--bg-raised); stroke: var(--accent-primary); stroke-width: 1.5; cursor: crosshair; }
-    .plus { cursor: pointer; }
-    .plus .plus-hit { fill: transparent; stroke: none; }
-    .plus circle { fill: var(--accent-primary-subtle); stroke: var(--accent-primary); }
-    .plus path { stroke: var(--accent-primary); stroke-width: 1.5; }
+
     .card-top { fill: var(--accent-primary); }
     .state rect { fill: var(--bg-surface-sunken); stroke: var(--border-default); }
     .state text { fill: var(--text-primary); font-size: var(--fs-075); font-weight: var(--fw-semibold); }
@@ -157,9 +152,4 @@
      shape takes. A filter on thousands of shapes costs frames, so it is drawn only where the
      words are (§4.7). */
   .layers.lifted :global(.sticky > path:first-child) { filter: drop-shadow(var(--shadow-lift-near)) drop-shadow(var(--shadow-lift-far)); }
-  /* A thumb's target (§7): the plus is pressed in a circle of layout.target, drawn as small as the mockup. */
-  /* design-system-lint-ignore: `primitive.breakpoint.medium` (600px); a media query cannot read a custom property. */
-  @media (pointer: coarse), (width < 600px) {
-    .layers :global(.plus .plus-hit) { r: calc(var(--layout-target) / 2); }
-  }
 </style>

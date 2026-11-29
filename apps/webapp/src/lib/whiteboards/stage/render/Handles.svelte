@@ -1,34 +1,40 @@
 <!-- SPDX-License-Identifier: Apache-2.0
      Copyright (c) 2026 Jérôme Bastian Winkel -->
 <script lang="ts">
-  // The chosen object's handles (W-4): drag an edge's dot to draw an arrow, the corner to size it;
-  // "+" beside a note or a shape adds its neighbour. Drawn at the screen's size whatever the zoom.
-  import type { Element } from '@hubtask/whiteboard';
-
-  import { t } from '../../../i18n/i18n.svelte.ts';
+  // The selection's box (§5.2): one box round what is chosen, drawn by `HandleSet` at the screen's
+  // size whatever the zoom. A writer's box has its eight grips, and one object its quick handles
+  // beside its sides: dragged they draw an arrow, pressed they put the neighbour (W-4). A reader's
+  // box and a locked choice have none; a locked one is dashed (W-10). The turn waits for rotation.
+  import { HandleSet, type HandleId, type HandleKind } from '@hubtask/design-system/components';
+  import { bounds, type Element, type Viewport } from '@hubtask/whiteboard';
 
   interface Props {
-    element: Element;
-    zoom: number;
-    onconnect: (event: PointerEvent, e: Element) => void;
-    onresize: (event: PointerEvent, e: Element) => void;
-    onneighbour: (e: Element) => void;
+    chosen: readonly Element[];
+    view: Viewport;
+    isWritable: boolean;
+    onhandle: (event: PointerEvent, handle: HandleId) => void;
   }
 
-  const { element: chosen, zoom, onconnect, onresize, onneighbour }: Props = $props();
-  const r = $derived(5 / zoom);
+  const { chosen, view, isWritable, onhandle }: Props = $props();
+  /** A connector shows its own line chosen; the box stands round the rest. */
+  const boxed = $derived(chosen.filter((e) => e.kind !== 'CONNECTOR'));
+  const area = $derived(bounds(boxed));
+  const isLocked = $derived(boxed.length > 0 && boxed.every((e) => e.locked));
+  const one = $derived(boxed.length === 1 ? boxed[0] : undefined);
+  const handles = $derived<HandleKind[]>(
+    !isWritable || boxed.some((e) => e.locked) || (one && one.kind === 'STROKE') ? []
+    : one && one.kind !== 'FRAME' ? ['corners', 'sides', 'quick']
+    : ['corners', 'sides'],
+  );
+  // Drawn in the screen's pixels: the group turns the view's origin and zoom back.
+  const box = $derived(area && {
+    x: (area.left - view.x) * view.zoom, y: (area.top - view.y) * view.zoom,
+    width: (area.right - area.left) * view.zoom, height: (area.bottom - area.top) * view.zoom,
+  });
 </script>
 
-<!-- The plus before the handles: its wider press on a phone lies under the edge's dot and the corner. -->
-{#if chosen.kind === 'STICKY' || chosen.kind === 'SHAPE'}
-  <g class="plus" role="button" tabindex="-1" aria-label={t('app.whiteboards.add_neighbour')} transform={`translate(${chosen.x + chosen.width + 14 / zoom} ${chosen.y + chosen.height / 2}) scale(${1 / zoom})`}
-    onpointerdown={(event) => { event.stopPropagation(); onneighbour(chosen); }} data-board-plus>
-    <circle class="plus-hit" r="10" /><circle r="10" /><path d="M -5 0 H 5 M 0 -5 V 5" />
+{#if box}
+  <g transform={`translate(${view.x} ${view.y}) scale(${1 / view.zoom})`} data-board-box>
+    <HandleSet {box} {handles} {isLocked} ondown={onhandle} />
   </g>
 {/if}
-{#if chosen.kind !== 'FRAME'}
-  {#each [[chosen.x + chosen.width / 2, chosen.y], [chosen.x + chosen.width, chosen.y + chosen.height / 2], [chosen.x + chosen.width / 2, chosen.y + chosen.height], [chosen.x, chosen.y + chosen.height / 2]] as [cx, cy], i (i)}
-    <circle class="dot-handle" {cx} {cy} {r} onpointerdown={(event) => onconnect(event, chosen)} role="presentation" data-board-handle />
-  {/each}
-{/if}
-<rect class="handle" x={chosen.x + chosen.width - r} y={chosen.y + chosen.height - r} width={2 * r} height={2 * r} onpointerdown={(event) => onresize(event, chosen)} role="presentation" />

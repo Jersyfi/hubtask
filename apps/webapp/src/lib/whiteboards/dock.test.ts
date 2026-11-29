@@ -29,4 +29,6 @@ test('springs back to select after one use unless held', () => {
 test('puts the neighbour beside the note, its centre a gap away', () => {
   assert.deepEqual(neighbourOf({ x: 0, y: 0, width: 160, height: 120 }), { x: 260, y: 60 });
   assert.deepEqual(neighbourOf({ x: 0, y: 0, width: 160, height: 120 }, 'below'), { x: 80, y: 200 });
+  assert.deepEqual(neighbourOf({ x: 0, y: 0, width: 160, height: 120 }, 'left'), { x: -100, y: 60 });
+  assert.deepEqual(neighbourOf({ x: 0, y: 0, width: 160, height: 120 }, 'above'), { x: 80, y: -80 });
 });

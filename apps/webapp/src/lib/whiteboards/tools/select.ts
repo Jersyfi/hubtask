@@ -13,7 +13,7 @@ import { align, bounds, box, connectorPoints, snap, type Box, type Element, type
 
 import { GRID } from '../store/placing.ts';
 import { panFrom } from './hand.ts';
-import { command, type Effect, type Gesture, type PointerInfo, type Step, type World } from './types.ts';
+import { command, type Effect, type Gesture, type Grip, type PointerInfo, type Step, type World } from './types.ts';
 
 /** How near another object's edge or centre a moved choice lines up with it, in screen pixels. */
 const ALIGN_REACH = 6;
@@ -155,17 +155,38 @@ export function moved(g: Extract<Gesture, { kind: 'move' }>, at: Point, world: W
   return { state: guides === g.guides ? g : { ...g, guides }, effects };
 }
 
-export function resizeFrom(e: Element): Gesture {
-  return { kind: 'resize', id: e.id, originX: e.x, originY: e.y };
+/** A grip pressed on the chosen objects: their boxes and their common box are held for the drag. */
+export function resizeFrom(grip: Grip, chosen: readonly Element[]): Gesture | undefined {
+  const items = chosen.filter((e) => e.kind !== 'CONNECTOR' && !e.locked).map(({ id, x, y, width, height }) => ({ id, x, y, width, height }));
+  const area = bounds(chosen.filter((e) => items.some((each) => each.id === e.id)));
+  return area ? { kind: 'resize', grip, area, items } : undefined;
 }
 
-/** The object sized to the pointer from its own corner, at least a handle's side, on the grid's step when it is on. */
+/**
+ * The grip's side follows the pointer, on the grid's step when it is on, and the opposite side
+ * stays (§5.2): each box is scaled from it by the same factor, so several keep their places
+ * within their common box. No side falls under a handle's side.
+ */
 export function resized(g: Extract<Gesture, { kind: 'resize' }>, at: Point, world: World): readonly Effect[] {
-  const w = Math.max(LEAST_SIDE, Math.round(at.x - g.originX));
-  const h = Math.max(LEAST_SIDE, Math.round(at.y - g.originY));
-  return [command('resize.to', {
-    id: g.id,
-    width: world.isGridOn ? Math.max(GRID, snap(w, GRID)) : w,
-    height: world.isGridOn ? Math.max(GRID, snap(h, GRID)) : h,
-  })];
+  const { area, grip } = g;
+  const step = (v: number) => (world.isGridOn ? snap(v, GRID) : v);
+  const least = world.isGridOn ? Math.max(GRID, LEAST_SIDE) : LEAST_SIDE;
+  let { left, top, right, bottom } = area;
+  if (grip.includes('e')) right = Math.max(left + least, step(at.x));
+  if (grip.includes('w')) left = Math.min(right - least, step(at.x));
+  if (grip.includes('s')) bottom = Math.max(top + least, step(at.y));
+  if (grip.includes('n')) top = Math.min(bottom - least, step(at.y));
+  const sx = (right - left) / Math.max(1, area.right - area.left);
+  const sy = (bottom - top) / Math.max(1, area.bottom - area.top);
+  const holdX = grip.includes('w') ? area.right : area.left;
+  const holdY = grip.includes('n') ? area.bottom : area.top;
+  const fromX = grip.includes('w') ? right : left;
+  const fromY = grip.includes('n') ? bottom : top;
+  const boxes = g.items.map((e) => {
+    // Scaled from the held side: the far edge of each box keeps its share of the common box.
+    const x = Math.round(fromX + (e.x - holdX) * sx);
+    const y = Math.round(fromY + (e.y - holdY) * sy);
+    return { id: e.id, x, y, width: Math.max(1, Math.round(e.width * sx)), height: Math.max(1, Math.round(e.height * sy)) };
+  });
+  return [command('resize.boxes', { boxes })];
 }

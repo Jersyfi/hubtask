@@ -70,14 +70,28 @@ test('the connector tool joins the object pressed to the one let go on, and is u
   assert.equal(pointerDown(IDLE, pointer({ x: 2000, y: 2000 }), world('CONNECTOR')).state.gesture?.kind, 'box', 'a press on nothing is select\'s');
 });
 
-test('an edge handle draws a connector that says it connected; the corner sizes the object', () => {
-  const connecting = handleDown(IDLE, pointer({ x: 100, y: 50 }), 'connect', NOTE);
+test('a quick handle draws a connector that says it connected, or puts the neighbour when let go still; a grip sizes', () => {
+  const connecting = handleDown(IDLE, pointer({ x: 100, y: 50 }), 'quick-e', [NOTE]);
   assert.deepEqual(connecting.effects, [{ kind: 'capture', pointer: 1, isTried: false }]);
   const up = pointerUp(connecting.state, pointer({ x: 350, y: 50 }), world('select'));
   assert.deepEqual(up.effects.at(-1), { kind: 'command', id: 'connector.add', args: { from: 'n1', to: 'n2', announce: true } });
-  const sizing = handleDown(IDLE, pointer({ x: 100, y: 100 }), 'resize', NOTE);
-  assert.deepEqual(pointerMove(sizing.state, pointer({ x: 10, y: 133.4 }), world('select')).effects, [{ kind: 'command', id: 'resize.to', args: { id: 'n1', width: 24, height: 133 } }]);
-  assert.deepEqual(pointerMove(sizing.state, pointer({ x: 131, y: 109 }), world('select', { isGridOn: true })).effects, [{ kind: 'command', id: 'resize.to', args: { id: 'n1', width: 140, height: 100 } }]);
+  assert.deepEqual(pointerUp(connecting.state, pointer({ x: 102, y: 51 }), world('select')).effects.at(-1), { kind: 'command', id: 'neighbour.put', args: { of: 'n1', side: 'e' } });
+  const sizing = handleDown(IDLE, pointer({ x: 100, y: 100 }), 'se', [NOTE]);
+  assert.deepEqual(pointerMove(sizing.state, pointer({ x: 10, y: 133.4 }), world('select')).effects, [{ kind: 'command', id: 'resize.boxes', args: { boxes: [{ id: 'n1', x: 0, y: 0, width: 24, height: 133 }] } }]);
+  assert.deepEqual(pointerMove(sizing.state, pointer({ x: 131, y: 109 }), world('select', { isGridOn: true })).effects, [{ kind: 'command', id: 'resize.boxes', args: { boxes: [{ id: 'n1', x: 0, y: 0, width: 140, height: 100 }] } }]);
+  // The top start grip holds the bottom end corner.
+  const fromNw = handleDown(IDLE, pointer({ x: 0, y: 0 }), 'nw', [NOTE]);
+  assert.deepEqual(pointerMove(fromNw.state, pointer({ x: -50, y: 20 }), world('select')).effects, [{ kind: 'command', id: 'resize.boxes', args: { boxes: [{ id: 'n1', x: -50, y: 20, width: 150, height: 80 }] } }]);
+});
+
+test('a grip sizes several together from the common opposite side; a locked one stays (§5.2, W-10)', () => {
+  // NOTE 0–100 and OTHER 300–400: their common box is 0–400 wide, its end side doubled to 800.
+  const sizing = handleDown(IDLE, pointer({ x: 400, y: 50 }), 'e', [NOTE, OTHER, { ...FRAME, locked: true }]);
+  assert.deepEqual(pointerMove(sizing.state, pointer({ x: 800, y: 70 }), world('select')).effects, [{ kind: 'command', id: 'resize.boxes', args: { boxes: [
+    { id: 'n1', x: 0, y: 0, width: 200, height: 100 },
+    { id: 'n2', x: 600, y: 0, width: 200, height: 100 },
+  ] } }]);
+  assert.deepEqual(handleDown(IDLE, pointer({ x: 0, y: 0 }), 'se', [{ ...NOTE, locked: true }]).effects, [], 'a locked object is sized');
 });
 
 test('a placing tool puts its object at the press and keeps the focus; a reader\'s press is select\'s', () => {

@@ -48,9 +48,13 @@ export function afterUse(tool: DockTool, held: boolean): DockTool {
   return tool === 'HAND' || tool === 'STROKE' || tool === 'HIGHLIGHTER' || tool === 'ERASER' ? tool : 'select';
 }
 
-/** Where "+" or Tab puts the neighbour of a note: beside it to the right, its own size, a gap between. */
-export function neighbourOf(of: Pick<Element, 'x' | 'y' | 'width' | 'height'>, side: 'right' | 'below' = 'right', gap = 20): { x: number; y: number } {
-  return side === 'right'
-    ? { x: of.x + of.width + gap + of.width / 2, y: of.y + of.height / 2 }
-    : { x: of.x + of.width / 2, y: of.y + of.height + gap + of.height / 2 };
+/** Where a quick handle or Tab puts the neighbour of a note: beside it on a side, its own size, a gap between. */
+export function neighbourOf(of: Pick<Element, 'x' | 'y' | 'width' | 'height'>, side: 'right' | 'below' | 'left' | 'above' = 'right', gap = 20): { x: number; y: number } {
+  const across = of.width + gap;
+  const down = of.height + gap;
+  const cx = of.x + of.width / 2;
+  const cy = of.y + of.height / 2;
+  if (side === 'right') return { x: cx + across, y: cy };
+  if (side === 'left') return { x: cx - across, y: cy };
+  return { x: cx, y: side === 'below' ? cy + down : cy - down };
 }

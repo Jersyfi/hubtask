@@ -19,7 +19,7 @@ import * as draw from './draw.ts';
 import { panFrom, panned } from './hand.ts';
 import * as place from './place.ts';
 import * as select from './select.ts';
-import { command, type Effect, type Gesture, type PointerInfo, type Step, type World } from './types.ts';
+import { command, type Effect, type Gesture, type Grip, type PointerInfo, type Side, type Step, type World } from './types.ts';
 
 /** Two touches that lift within this way and time of their press are a tap. */
 const TAP_REACH = 12;
@@ -83,7 +83,7 @@ export function pointerMove(s0: RouterState, pointer: PointerInfo, world: World)
   const g = s.gesture;
   if (!g) return { state: s, effects: [] };
   const at: Point = pointer.at;
-  const away = Math.hypot(pointer.client.x - ('startX' in g ? g.startX : 0), pointer.client.y - ('startY' in g ? g.startY : 0)) > select.STILL_REACH;
+  const away = Math.hypot(pointer.client.x - ('startX' in g ? g.startX ?? 0 : 0), pointer.client.y - ('startY' in g ? g.startY ?? 0 : 0)) > select.STILL_REACH;
   switch (g.kind) {
     case 'pinch': {
       const a = s.touches.get(g.ids[0])?.now;
@@ -170,13 +170,24 @@ export function pointerUp(s: RouterState, pointer: PointerInfo, world: World): S
   const g = s.gesture;
   const effects: Effect[] = [{ kind: 'release', pointer: pointer.id, isTried: true }];
   if (g?.kind === 'draw') effects.push(command('strokes.add', { points: g.points }));
-  else if (g?.kind === 'connect') effects.push(...connect.up(g, world.hitAt(pointer.at)));
+  else if (g?.kind === 'connect') {
+    const still = g.startX !== undefined && Math.hypot(pointer.client.x - g.startX, pointer.client.y - (g.startY ?? 0)) <= select.STILL_REACH;
+    effects.push(...connect.up(g, world.hitAt(pointer.at), still));
+  }
   else if (g?.kind === 'box') effects.push(...select.boxed({ ...g, to: pointer.at }, pointer.ctrl, world));
   return { state: { ...s, touches, gesture: undefined }, effects };
 }
 
-/** A press on one of the chosen object's handles: the corner sizes it, an edge's dot draws a connector. */
-export function handleDown(s: RouterState, pointer: PointerInfo, handle: 'connect' | 'resize', e: Element): Step<RouterState> {
-  const gesture = handle === 'connect' ? connect.fromHandle(pointer, e) : select.resizeFrom(e);
+/**
+ * A press on a handle of the selection's box (`HandleSet`): a grip sizes the chosen objects, a
+ * quick handle beside a side draws a connector from the one chosen, or puts its neighbour there
+ * when let go without a drag.
+ */
+export function handleDown(s: RouterState, pointer: PointerInfo, handle: Grip | `quick-${Side}`, chosen: readonly Element[]): Step<RouterState> {
+  const one = chosen[0];
+  const gesture = handle.startsWith('quick-')
+    ? one && connect.fromHandle(pointer, one, handle.slice(6) as Side)
+    : select.resizeFrom(handle as Grip, chosen);
+  if (!gesture) return { state: s, effects: [] };
   return { state: { ...s, gesture }, effects: [{ kind: 'capture', pointer: pointer.id, isTried: false }] };
 }

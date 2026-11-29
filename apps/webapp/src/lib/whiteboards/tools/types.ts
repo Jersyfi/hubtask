@@ -7,11 +7,18 @@
  * stage carries out come out, so every gesture is a node test.
  */
 
-import type { Element, ElementKind, Guide, Point, Viewport } from '@hubtask/whiteboard';
+import type { Box, Element, ElementKind, Guide, Point, Viewport } from '@hubtask/whiteboard';
 
 import type { DockTool } from '../dock.ts';
 
 export type Tool = DockTool | 'LINK';
+
+/** A resize handle by its compass point, as `HandleSet` names it. */
+export type Grip = 'nw' | 'n' | 'ne' | 'e' | 'se' | 's' | 'sw' | 'w';
+/** A side of an object, where a quick handle stands. */
+export type Side = 'n' | 'e' | 's' | 'w';
+/** An object's box as a resize writes it. */
+export interface Placed { id: string; x: number; y: number; width: number; height: number }
 
 /** The gesture a pointer is in, between its press and its release. */
 export type Gesture =
@@ -24,8 +31,10 @@ export type Gesture =
   /** Two fingers: the board point under their start midpoint stays under their midpoint. */
   | { kind: 'pinch'; ids: readonly [number, number]; distance: number; mid: Point; view: Viewport }
   | { kind: 'move'; startX: number; startY: number; anchor: string; originX: number; originY: number; guides: readonly Guide[] }
-  | { kind: 'resize'; id: string; originX: number; originY: number }
-  | { kind: 'connect'; from: string; endX: number; endY: number; byHandle?: boolean }
+  /** A grip dragged: the chosen boxes at the press and their common box, which the grip's opposite side holds. */
+  | { kind: 'resize'; grip: Grip; area: Box; items: readonly Placed[] }
+  /** `side`: drawn from a quick handle, whose press without a drag puts the neighbour there. */
+  | { kind: 'connect'; from: string; endX: number; endY: number; byHandle?: boolean; side?: Side; startX?: number; startY?: number }
   | { kind: 'draw'; points: Point[] }
   | { kind: 'erase' };
 
@@ -71,7 +80,10 @@ export interface CommandArgs {
   /** Sets the choice as it is, saying nothing. */
   'select.set': { ids: readonly string[] };
   'move.by': { ids: readonly string[]; dx: number; dy: number };
-  'resize.to': { id: string; width: number; height: number };
+  /** The chosen objects' boxes after a grip's drag, written as one step. */
+  'resize.boxes': { boxes: readonly Placed[] };
+  /** A quick handle pressed and let go: the object's neighbour on that side. */
+  'neighbour.put': { of: string; side: Side };
   /** An object of a kind put at a board point, its words then edited. */
   'object.put': { kind: ElementKind; at: Point };
   /** A connector the tool drew; `announce` where it came from a handle's drag. */

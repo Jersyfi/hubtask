@@ -11,7 +11,7 @@
   // announced.
   import { tick as settled, untrack } from 'svelte';
   import { tokens } from '@hubtask/design-system';
-  import { VisuallyHidden } from '@hubtask/design-system/components';
+  import { VisuallyHidden, type HandleId } from '@hubtask/design-system/components';
   import {
     MEMBER_DEFAULTS, bounds, box, copy, elementId, fit, paste, readCopied, strokesOf, toBoard,
     type Element, type Pen, type Point,
@@ -139,7 +139,16 @@
       case 'select.choose': store.choose([...effect.args.ids]); break;
       case 'select.set': store.selected = [...effect.args.ids]; break;
       case 'move.by': store.model.move(effect.args.ids, effect.args.dx, effect.args.dy); break;
-      case 'resize.to': store.model.update(effect.args.id, { width: effect.args.width, height: effect.args.height }); break;
+      case 'resize.boxes': {
+        const { boxes } = effect.args;
+        store.model.doc.transact(() => { for (const { id, ...placed } of boxes) store.model.update(id, placed); });
+        break;
+      }
+      case 'neighbour.put': {
+        const of = store.model.get(effect.args.of);
+        if (of && (of.kind === 'STICKY' || of.kind === 'SHAPE')) store.addNeighbour(of, ({ n: 'above', e: 'right', s: 'below', w: 'left' } as const)[effect.args.side]);
+        break;
+      }
       case 'object.put': {
         const id = store.put(effect.args.kind, effect.args.at);
         if (id && (store.model.get(id)?.kind ?? '') !== 'FRAME') {
@@ -216,15 +225,11 @@
     openMenu({ x: event.clientX, y: event.clientY }, target?.id);
   }
 
-  /** Dragging one of the chosen object's edge handles draws an arrow to where it is let go (W-4); the corner sizes it. */
-  function handleStart(event: PointerEvent, e: Element) {
-    event.stopPropagation();
-    run(handleDown(router, pointerOf(event), 'connect', e), event);
-  }
-
-  function resizeStart(event: PointerEvent, e: Element) {
-    event.stopPropagation();
-    run(handleDown(router, pointerOf(event), 'resize', e), event);
+  /** A handle of the selection's box pressed: a grip sizes the choice, a quick handle draws an arrow or puts a neighbour. */
+  function handleStart(event: PointerEvent, handle: HandleId) {
+    if (handle === 'rotate') return;
+    const chosenAll = store.selected.map((id) => store.model.get(id)).filter((e): e is Element => !!e);
+    run(handleDown(router, pointerOf(event), handle, chosenAll), event);
   }
 
   function wheel(event: WheelEvent) {
@@ -409,10 +414,9 @@
     {marquee}
     {pen}
     {connecting}
-    handled={store.writable && chosen && chosen.kind !== 'CONNECTOR' && chosen.kind !== 'STROKE' && !chosen.locked ? chosen : undefined}
-    onconnect={handleStart}
-    onresize={resizeStart}
-    onneighbour={(e) => store.addNeighbour(e)}
+    handled={store.selected.length > 0 && !store.editing && gesture?.kind !== 'move' ? store.selected : undefined}
+    isWritable={store.writable}
+    onhandle={handleStart}
     {pins}
     openThread={store.openThread}
     onpin={(id) => { store.openThread = id; store.pane = 'comments'; }}

@@ -126,7 +126,8 @@
   .quick:hover .glyph { stroke: var(--text-inverse); }
 
   /* A thumb's target (§7): every handle's hit area grows to layout.target. */
-  @media (pointer: coarse) {
+  /* design-system-lint-ignore: `primitive.breakpoint.medium` (600px); a media query cannot read a custom property. */
+  @media (pointer: coarse), (width < 600px) {
     .grip .hit { x: calc(var(--layout-target) / -2); y: calc(var(--layout-target) / -2); width: var(--layout-target); height: var(--layout-target); }
     .turn .hit, .quick .hit { r: calc(var(--layout-target) / 2); }
   }

@@ -674,9 +674,9 @@ export class BoardStore {
     this.editing = undefined;
   }
 
-  /** "+" beside a note, or Tab while writing in it: the next note, the same colour, and its words. */
-  addNeighbour(of: Element): void {
-    const id = this.put(of.kind === 'SHAPE' ? 'SHAPE' : 'STICKY', neighbourOf(of), { color_token: of.color_token, width: of.width, height: of.height });
+  /** A quick handle beside a note, or Tab while writing in it: the next note on that side, the same colour, and its words. */
+  addNeighbour(of: Element, side: 'right' | 'below' | 'left' | 'above' = 'right'): void {
+    const id = this.put(of.kind === 'SHAPE' ? 'SHAPE' : 'STICKY', neighbourOf(of, side), { color_token: of.color_token, width: of.width, height: of.height });
     if (id) this.edit(id);
   }
 

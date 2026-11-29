@@ -228,3 +228,45 @@ test('chromium: a note put by its key lands where the pointer last was, and a se
   assert.equal(second.y, first.y);
   assert.deepEqual(failures, []);
 });
+
+test('chromium: several chosen have one box with eight grips; a grip sizes them together from the opposite side; a quick handle puts a neighbour (§5.2)', async (t) => {
+  const browser = await sharedChromium(t);
+  const { page, context, failures, saved, canvas } = await open(browser);
+  t.after(() => context.close());
+  // One note: eight grips and three quick handles, the top one waiting for the turn's place.
+  let at = await screenOf(page, 80, 70);
+  await page.mouse.click(at.x, at.y);
+  const set = canvas.locator('[data-handle-set]');
+  await set.waitFor({ timeout: 5_000 });
+  assert.equal(await set.count(), 1);
+  assert.deepEqual(await set.locator('[data-handle]').evaluateAll((all) => all.map((h) => h.getAttribute('data-handle')).sort()),
+    ['e', 'n', 'ne', 'nw', 'quick-e', 'quick-n', 'quick-s', 'quick-w', 's', 'se', 'sw', 'w']);
+
+  // Two notes boxed: one box round both, its grips and no quick handle.
+  // From below the end of the two, where the bar above the first does not stand.
+  const release = await drag(page, { x: 400, y: 160 }, { x: -20, y: -20 });
+  await release();
+  assert.equal(await set.count(), 1, 'several chosen do not share one box');
+  assert.deepEqual(await set.locator('[data-handle]').evaluateAll((all) => all.map((h) => h.getAttribute('data-handle')).sort()), ['e', 'n', 'ne', 'nw', 's', 'se', 'sw', 'w']);
+  // The end grip of the box 0–380 dragged to 760: both double in width, the second moves out to 440.
+  const grip = await set.locator('[data-handle=e]').boundingBox();
+  const to = await screenOf(page, 760, 70);
+  await page.mouse.move(grip.x + grip.width / 2, grip.y + grip.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(to.x, to.y, { steps: 6 });
+  await page.mouse.up();
+  await page.waitForResponse((response) => response.request().method() === 'PATCH' && response.url().endsWith(BOARD_ID), { timeout: 10_000 });
+  const byId = Object.fromEntries(saved.at(-1).elements.map((e) => [e.id, e]));
+  assert.deepEqual([byId.n1.x, byId.n1.width], [0, 320], 'the first note was not sized from the held side');
+  assert.deepEqual([byId.n2.x, byId.n2.width], [440, 320], 'the second note did not keep its share of the box');
+  assert.deepEqual([byId.n1.height, byId.n2.height], [140, 140], 'a side grip changed the height');
+
+  // A quick handle pressed and let go without a drag puts the note's neighbour on that side.
+  at = await screenOf(page, 80, 400);
+  await page.mouse.click(at.x, at.y);
+  const objects = await canvas.locator('g.object').count();
+  const quick = await set.locator('[data-handle=quick-s]').boundingBox();
+  await page.mouse.click(quick.x + quick.width / 2, quick.y + quick.height / 2);
+  await page.waitForFunction((n) => document.querySelectorAll('svg[role=application] g.object').length === n, objects + 1, { timeout: 5_000 });
+  assert.deepEqual(failures, []);
+});
