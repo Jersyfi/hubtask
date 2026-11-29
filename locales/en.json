@@ -9554,6 +9554,8 @@
   "app.level.shape_activity": "Step",
   "app.levels.title": "Levels",
   "app.levels.intro": "The levels work breaks down into in this workspace, in rank order. A hub or a collection chooses its ladder from them.",
+  "app.levels.hub_intro": "This hub's levels in the workspace's rank order. A level added here belongs to this hub alone.",
+  "app.levels.hub_own": "This hub's own",
   "app.levels.reading": "Reading the levels…",
   "app.levels.column_rank": "#",
   "app.levels.column_level": "Level",

@@ -25,6 +25,8 @@
   import { modules, modulesHere } from '../lib/data/modules.svelte.ts';
   import { people } from '../lib/data/people.svelte.ts';
   import { entryTypes } from '../lib/data/entrytypes.svelte.ts';
+  import { levelRows } from '../lib/data/levelrows.svelte.ts';
+  import LevelEditor from '../lib/levels/LevelEditor.svelte';
   import { entryTypesOffered } from '../lib/data/entrytypes.ts';
   import { deskLogoPath } from '../lib/data/portal.svelte.ts';
   import { resourceWhen } from '../lib/data/resource.svelte.ts';
@@ -78,6 +80,12 @@
     return untrack(() => containers.openLevel(wanted));
   });
   const collections = $derived(container?.type === 'HUB' ? containers.collectionsOf(id) : []);
+
+  // A hub's own levels, where Own levels is in use (UC-WRK-47 check 2).
+  $effect(() => {
+    if (container?.type !== 'HUB') return;
+    return untrack(() => levelRows.watchOptions());
+  });
 
   // A desk's logo is part of its look, set here rather than on the portal it is drawn on
   // (UC-SVC-05 check 9); asked only of a collection that acts as a desk.
@@ -188,6 +196,9 @@
   {#snippet chatTab()}
     <LazyView load={settingsParts.ChatBots} props={{ hubId: container.id, collections }} />
   {/snippet}
+  {#snippet levelsTab()}
+    <LevelEditor hubId={container.id} {mayShape} />
+  {/snippet}
   {#snippet peopleTab()}
     <PlacePeople scope={memberScope} path={containerPath} />
   {/snippet}
@@ -215,6 +226,7 @@
       : [
           { id: 'modules', label: t('app.settings.section_products'), body: modulesTab, status: t('app.settings.status_on', { count: modulesOn.length }) },
           { id: 'template', label: t('app.settings.section_template'), body: presetsTab },
+          ...(levelRows.isOwnLevelsOn ? [{ id: 'levels', label: t('app.levels.title'), body: levelsTab }] : []),
           // A hub's own working hours, where the service desk is on (UC-SVC-01 check 5).
           ...(modulesOn.includes('SERVICE_DESK') ? [{ id: 'calendars', label: t('app.desk.hub_section'), body: calendarsTab }] : []),
           // The forges that post its code (UC-INT-13 check 1).

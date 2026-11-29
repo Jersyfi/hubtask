@@ -15,7 +15,7 @@ import { join, dirname } from 'node:path';
 
 import { sharedChromium } from './browser.mjs';
 import { serve } from './serve.mjs';
-import { MANIFEST } from './fixture.mjs';
+import { HUB, MANIFEST } from './fixture.mjs';
 import { productWalk } from './productwalk.mjs';
 
 const DIST = join(dirname(fileURLToPath(import.meta.url)), '..', 'dist');
@@ -38,7 +38,7 @@ const problem = (code, params) => ({
 });
 
 /** A walk of the editor over a list the walk keeps, with Own levels on or off and the gate open or not. */
-async function editor(t, { ownLevels = true, waiting = false, permissions, answer = () => undefined, width, height, isMobile } = {}) {
+async function editor(t, { ownLevels = true, waiting = false, permissions, answer = () => undefined, width, height, isMobile, path = '/administration/levels' } = {}) {
   const browser = await sharedChromium(t);
   const levels = [level('epic', 'TASK', { standalone: true }), ...SYSTEM];
   const walk = await productWalk(browser, {
@@ -47,10 +47,13 @@ async function editor(t, { ownLevels = true, waiting = false, permissions, answe
     answer: (method, path, query, body) => {
       const own = answer(method, path, body, levels);
       if (own) return own;
-      if (path === '/levels' && method === 'GET') return { json: { data: levels.map((each, rank) => ({ ...each, rank })), release_waiting: waiting } };
+      if (path === '/levels' && method === 'GET') {
+        const shown = levels.filter((each) => each.hub_id === null || each.hub_id === query.get('hub_id'));
+        return { json: { data: shown.map((each, rank) => ({ ...each, rank })), release_waiting: waiting } };
+      }
       if (path === '/tenant/modules/WORKFLOWS/options' && method === 'GET') return { json: { data: [option('own_levels', ownLevels), option('drafts', true)] } };
       if (path === '/levels' && method === 'POST') {
-        const made = level(body.key, body.shape, { name: body.name, icon: body.icon, standalone: body.standalone });
+        const made = level(body.key, body.shape, { name: body.name, icon: body.icon, standalone: body.standalone, hub_id: body.hub_id ?? null });
         levels.splice(body.position, 0, made);
         return { status: 201, json: made };
       }
@@ -58,7 +61,7 @@ async function editor(t, { ownLevels = true, waiting = false, permissions, answe
     },
   });
   t.after(walk.close);
-  await walk.page.goto(`${served.origin}/administration/levels`);
+  await walk.page.goto(`${served.origin}${path}`);
   return walk;
 }
 
@@ -161,4 +164,36 @@ test('chromium: at 390×844 the levels and the insert row fit the phone', async 
   await table.getByRole('textbox', { name: 'Name of the new level' }).waitFor({ timeout: 5_000 });
   const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
   assert.equal(overflow, 0, 'the page scrolls sideways');
+});
+
+test('chromium: a hub adds a level of its own beside the workspace\'s, which it reads and does not change (UC-WRK-47 check 2)', async (t) => {
+  const { page, written, errors } = await editor(t, { path: `/hubs/${HUB.id}/settings` });
+  const section = page.getByRole('link', { name: 'Levels', exact: true }).or(page.getByRole('button', { name: 'Levels', exact: true }));
+  await page.getByRole('link', { name: 'Templates and presets' }).or(page.getByRole('button', { name: 'Templates and presets' })).first().waitFor({ timeout: 10_000 });
+  assert.equal(await section.count(), 1, 'the hub\'s settings offer no levels');
+  await section.click();
+  const table = page.getByRole('table', { name: 'Levels' });
+  await table.getByRole('row').filter({ hasText: 'Epic' }).waitFor({ timeout: 10_000 });
+  await page.getByText('A level added here belongs to this hub alone', { exact: false }).waitFor({ timeout: 5_000 });
+  // The workspace's levels stand in the rank, read-only here: no menu and no panel.
+  assert.equal(await table.getByRole('button', { name: /^More for/ }).count(), 0, 'a workspace level offers a change in a hub');
+
+  await page.getByRole('button', { name: 'Add level' }).click();
+  await table.getByRole('textbox', { name: 'Name of the new level' }).fill('Chore');
+  await table.getByRole('combobox', { name: 'Shape' }).selectOption({ label: 'Step' });
+  await table.getByRole('button', { name: 'Add here' }).click();
+
+  const row = table.getByRole('row').filter({ hasText: 'Chore' });
+  await row.waitFor({ timeout: 5_000 });
+  const sent = written.find((each) => each.method === 'POST' && each.path === '/levels');
+  assert.equal(sent?.body.hub_id, HUB.id, 'the level was not added for the hub');
+  assert.match(await row.innerText(), /this hub's own/i);
+  assert.equal(await row.getByRole('button', { name: 'More for Chore' }).count(), 1, 'the hub\'s own level offers no change');
+  assert.deepEqual(errors(), []);
+});
+
+test('chromium: a hub\'s settings offer no levels where Own levels is not in use (UC-WRK-47 check 2)', async (t) => {
+  const { page } = await editor(t, { ownLevels: false, path: `/hubs/${HUB.id}/settings` });
+  await page.getByRole('link', { name: 'Templates and presets' }).or(page.getByRole('button', { name: 'Templates and presets' })).first().waitFor({ timeout: 10_000 });
+  assert.equal(await page.getByRole('link', { name: 'Levels', exact: true }).or(page.getByRole('button', { name: 'Levels', exact: true })).count(), 0, 'the hub offers a level editor');
 });

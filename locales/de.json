@@ -9554,6 +9554,8 @@
   "app.level.shape_activity": "Schritt",
   "app.levels.title": "Ebenen",
   "app.levels.intro": "Die Ebenen, in die sich die Arbeit in diesem Arbeitsbereich gliedert, in ihrer Rangfolge. Ein Hub oder eine Sammlung wählt seine Leiter daraus.",
+  "app.levels.hub_intro": "Die Ebenen dieses Hubs in der Rangfolge des Arbeitsbereichs. Eine hier hinzugefügte gehört nur diesem Hub.",
+  "app.levels.hub_own": "Eigene dieses Hubs",
   "app.levels.reading": "Die Ebenen werden gelesen …",
   "app.levels.column_rank": "#",
   "app.levels.column_level": "Ebene",
