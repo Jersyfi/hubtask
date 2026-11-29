@@ -156,9 +156,15 @@ export function moved(g: Extract<Gesture, { kind: 'move' }>, at: Point, world: W
   return { state: guides === g.guides ? g : { ...g, guides }, effects };
 }
 
+/** A stroke's points, each relative to its box, scaled by the box's factors. */
+export function scaledPoints(points: readonly number[], sx: number, sy: number): number[] {
+  return points.map((v, i) => Math.round((i % 2 === 0 ? v * sx : v * sy) * 10) / 10);
+}
+
 /** A grip pressed on the chosen objects: their boxes and their common box are held for the drag. */
 export function resizeFrom(grip: Grip, chosen: readonly Element[]): Gesture | undefined {
-  const items = chosen.filter((e) => e.kind !== 'CONNECTOR' && !e.locked).map(({ id, x, y, width, height }) => ({ id, x, y, width, height }));
+  const items = chosen.filter((e) => e.kind !== 'CONNECTOR' && !e.locked)
+    .map(({ id, kind, x, y, width, height, points }) => ({ id, x, y, width, height, ...(kind === 'STROKE' && points ? { points } : {}) }));
   const area = bounds(chosen.filter((e) => items.some((each) => each.id === e.id)));
   return area ? { kind: 'resize', grip, area, items } : undefined;
 }
@@ -187,7 +193,9 @@ export function resized(g: Extract<Gesture, { kind: 'resize' }>, at: Point, worl
     // Scaled from the held side: the far edge of each box keeps its share of the common box.
     const x = Math.round(fromX + (e.x - holdX) * sx);
     const y = Math.round(fromY + (e.y - holdY) * sy);
-    return { id: e.id, x, y, width: Math.max(1, Math.round(e.width * sx)), height: Math.max(1, Math.round(e.height * sy)) };
+    const box = { id: e.id, x, y, width: Math.max(1, Math.round(e.width * sx)), height: Math.max(1, Math.round(e.height * sy)) };
+    // A stroke's points stand relative to its box: they scale as it does.
+    return e.points ? { ...box, points: scaledPoints(e.points, sx, sy) } : box;
   });
   return [command('resize.boxes', { boxes })];
 }

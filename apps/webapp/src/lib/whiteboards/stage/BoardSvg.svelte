@@ -68,6 +68,10 @@
     <marker id="wb-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
       <path d="M 0 0 L 10 5 L 0 10 z" class="head" />
     </marker>
+    <!-- A chosen connector draws its line and its head in the accent; C's heads keep one marker per kind and colour (§6.3). -->
+    <marker id="wb-arrow-chosen" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
+      <path d="M 0 0 L 10 5 L 0 10 z" class="head chosen" />
+    </marker>
     <pattern id="wb-grid" width={GRID} height={GRID} patternUnits="userSpaceOnUse">
       <circle cx="1" cy="1" r="1" class="dot" />
     </pattern>
@@ -102,9 +106,9 @@
     .connector path { fill: none; stroke: var(--text-secondary); stroke-width: 2; }
     .connector .label { fill: var(--text-secondary); font-size: var(--fs-075); }
     .head { fill: var(--text-secondary); }
+    .head.chosen { fill: var(--accent-primary); }
     .stroke { fill: none; stroke: var(--text-primary); stroke-linecap: round; stroke-linejoin: round; }
     .stroke.highlighter { stroke-opacity: 0.4; }
-    .stroke.chosen { stroke: var(--accent-primary); }
     .object path { stroke: none; }
     .object.shape path { fill: var(--bg-raised); stroke: var(--text-primary); stroke-width: 1.5; }
     .words { fill: var(--text-primary); font-size: var(--fs-100); }

@@ -3,8 +3,9 @@
 <script lang="ts">
   // The selection's box (§5.2): one box round what is chosen, drawn by `HandleSet` at the screen's
   // size whatever the zoom. A writer's box has its eight grips, and one object its quick handles
-  // beside its sides: dragged they draw an arrow, pressed they put the neighbour (W-4). A reader's
-  // box and a locked choice have none; a locked one is dashed (W-10). The turn waits for rotation.
+  // beside its sides: dragged they draw an arrow, pressed they put the neighbour (W-4). A stroke's
+  // grips scale its points (scene select). A reader's box and a locked choice have none; a locked
+  // one is dashed (W-10). The turn waits for rotation. A connector's end handles are stage C's (§6.5).
   import { HandleSet, type HandleId, type HandleKind } from '@hubtask/design-system/components';
   import { bounds, isKnownKind, type Element, type Viewport } from '@hubtask/whiteboard';
 
@@ -22,7 +23,7 @@
   const isLocked = $derived(boxed.length > 0 && boxed.every((e) => e.locked));
   const one = $derived(boxed.length === 1 ? boxed[0] : undefined);
   const handles = $derived<HandleKind[]>(
-    !isWritable || boxed.some((e) => e.locked) || (one && (one.kind === 'STROKE' || !isKnownKind(one.kind))) ? []
+    !isWritable || boxed.some((e) => e.locked) || (one && !isKnownKind(one.kind)) ? []
     // The quick handles put a note's or a shape's next object (§5.8); another kind has none.
     : one && (one.kind === 'STICKY' || one.kind === 'SHAPE') ? ['corners', 'sides', 'quick']
     : ['corners', 'sides'],

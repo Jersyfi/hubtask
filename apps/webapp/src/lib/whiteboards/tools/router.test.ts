@@ -94,6 +94,14 @@ test('a grip sizes several together from the common opposite side; a locked one 
   assert.deepEqual(handleDown(IDLE, pointer({ x: 0, y: 0 }), 'se', [{ ...NOTE, locked: true }]).effects, [], 'a locked object is sized');
 });
 
+test('a grip sizes a stroke as a box and scales its points with it (scene select, a pen stroke)', () => {
+  const STROKE = { id: 's1', kind: 'STROKE' as const, x: 0, y: 0, width: 200, height: 100, points: [0, 0, 100, 100, 200, 50] };
+  const sizing = handleDown(IDLE, pointer({ x: 200, y: 100 }), 'se', [STROKE]);
+  assert.deepEqual(pointerMove(sizing.state, pointer({ x: 100, y: 200 }), world('select')).effects, [{ kind: 'command', id: 'resize.boxes', args: { boxes: [
+    { id: 's1', x: 0, y: 0, width: 100, height: 200, points: [0, 0, 50, 200, 100, 100] },
+  ] } }]);
+});
+
 test('a placing tool puts its object at the press and keeps the focus; a reader\'s press is select\'s', () => {
   const step = pointerDown(IDLE, pointer({ x: 500, y: 500 }), world('STICKY'));
   assert.deepEqual(step.effects.slice(1), [{ kind: 'keep-focus' }, { kind: 'command', id: 'object.put', args: { kind: 'STICKY', at: { x: 500, y: 500 } } }, { kind: 'command', id: 'tool.used', args: {} }]);

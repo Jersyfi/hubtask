@@ -18,7 +18,8 @@ export type Grip = 'nw' | 'n' | 'ne' | 'e' | 'se' | 's' | 'sw' | 'w';
 /** A side of an object, where a quick handle stands. */
 export type Side = 'n' | 'e' | 's' | 'w';
 /** An object's box as a resize writes it. */
-export interface Placed { id: string; x: number; y: number; width: number; height: number }
+/** A box put; a stroke's points with it, scaled as its box is. */
+export interface Placed { id: string; x: number; y: number; width: number; height: number; points?: number[] }
 
 /** The gesture a pointer is in, between its press and its release. */
 export type Gesture =

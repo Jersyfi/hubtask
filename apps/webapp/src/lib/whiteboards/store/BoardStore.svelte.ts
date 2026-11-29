@@ -45,6 +45,7 @@ import { afterUse, neighbourOf } from '../dock.ts';
 import { keepThenReplace } from '../restore.ts';
 import { sceneKey } from '../scene.ts';
 import type { BoardStart } from '../BoardTemplates.svelte';
+import { scaledPoints } from '../tools/select.ts';
 import type { Gesture, Tool } from '../tools/types.ts';
 import { clearOf, landingPoint, placed } from './placing.ts';
 import { SceneSize, fullnessOf, limitsOf } from './size.ts';
@@ -544,8 +545,12 @@ export class BoardStore {
     model.doc.transact(() => {
       for (const id of this.selected) {
         const e = model.get(id);
-        if (!e || e.locked || e.kind === 'CONNECTOR' || e.kind === 'STROKE') continue;
-        model.update(id, { width: Math.max(LEAST_SIDE, e.width + dw), height: Math.max(LEAST_SIDE, e.height + dh) });
+        if (!e || e.locked || e.kind === 'CONNECTOR') continue;
+        const width = Math.max(LEAST_SIDE, e.width + dw);
+        const height = Math.max(LEAST_SIDE, e.height + dh);
+        // A stroke's points scale with its box, as a grip scales them.
+        const points = e.kind === 'STROKE' && e.points ? { points: scaledPoints(e.points, width / Math.max(1, e.width), height / Math.max(1, e.height)) } : {};
+        model.update(id, { width, height, ...points });
       }
     });
     history.stopCapturing();
