@@ -53,3 +53,16 @@ export function progressOf(done: number, total: number): Progress {
 export function cardProgressOf(done: number | undefined, total: number | undefined): Progress | undefined {
   return done === undefined || total === undefined || total <= 0 ? undefined : progressOf(done, total);
 }
+
+/** The most rungs a ladder holds: a breakdown has one to eight levels (L-1). */
+export const LADDER_MAX = 8;
+
+/** Whether a ladder of `count` rungs takes one more. */
+export function canAddRung(count: number): boolean {
+  return count < LADDER_MAX;
+}
+
+/** Whether a level of this shape may be the level in the columns: the work shape only. */
+export function isBoardShape(shape: string): boolean {
+  return shape === 'TASK';
+}

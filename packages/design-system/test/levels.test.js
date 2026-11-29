@@ -6,7 +6,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
-import { cardProgressOf, labelTokenOr, parentLink, progressOf, shapeMark } from '../src/levels.ts';
+import { LADDER_MAX, canAddRung, cardProgressOf, isBoardShape, labelTokenOr, parentLink, progressOf, shapeMark } from '../src/levels.ts';
 
 test('each of the three shapes has its own mark', () => {
   // The scenes' marks: a task's shape a filled square, a work package's half filled, an
@@ -50,4 +50,20 @@ test('a card draws its children’s count only where it has children', () => {
   assert.equal(cardProgressOf(undefined, 3), undefined);
   assert.deepEqual(cardProgressOf(0, 2), { percent: 0, isDone: false });
   assert.deepEqual(cardProgressOf(4, 4), { percent: 100, isDone: true });
+});
+
+test('a ladder takes a rung up to eight and refuses a ninth', () => {
+  // A breakdown has one to eight levels (L-1; scene #s4's refusal).
+  assert.equal(LADDER_MAX, 8);
+  assert.equal(canAddRung(0), true);
+  assert.equal(canAddRung(7), true);
+  assert.equal(canAddRung(8), false);
+  assert.equal(canAddRung(9), false);
+});
+
+test('only a level of the work shape may be the level in the columns', () => {
+  // Scene #s4: a Part or a Step level says "Work levels only" where the board's choice stands.
+  assert.equal(isBoardShape('TASK'), true);
+  assert.equal(isBoardShape('WORK_PACKAGE'), false);
+  assert.equal(isBoardShape('ACTIVITY'), false);
 });

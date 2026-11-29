@@ -1,0 +1,71 @@
+<!-- SPDX-License-Identifier: Apache-2.0
+     Copyright (c) 2026 Jérôme Bastian Winkel -->
+<script lang="ts">
+  import LadderEditor, { type Rung } from './LadderEditor.svelte';
+  import { LADDER_MAX } from './levels.ts';
+  import SourceChip from './SourceChip.svelte';
+  import { untrack } from 'svelte';
+
+  const { mode = 'four' }: { mode?: 'one' | 'four' | 'eight' | 'refusal' } = $props();
+
+  // The workspace's levels of scene #s3, top to bottom, in the colours the caller hands in.
+  const LEVELS = [
+    { key: 'initiative', name: 'Initiative', shape: 'TASK', colorToken: 'magenta' },
+    { key: 'epic', name: 'Epic', shape: 'TASK', colorToken: 'violet' },
+    { key: 'feature', name: 'Feature', shape: 'TASK', colorToken: 'blue' },
+    { key: 'story', name: 'Story', shape: 'TASK', colorToken: 'green' },
+    { key: 'task', name: 'Task', shape: 'TASK', colorToken: 'slate' },
+    { key: 'wp', name: 'Work package', shape: 'WORK_PACKAGE', colorToken: 'teal' },
+    { key: 'subtask', name: 'Sub-task', shape: 'WORK_PACKAGE', colorToken: 'lime' },
+    { key: 'activity', name: 'Activity', shape: 'ACTIVITY', colorToken: 'amber' },
+  ];
+
+  const ladderOf = (keys: string[], board: string): Rung[] =>
+    keys.map((key, index) => {
+      const level = LEVELS.find((candidate) => candidate.key === key)!;
+      const next = LEVELS.find((candidate) => candidate.key === keys[index + 1]);
+      return {
+        ...level,
+        below: next ? { name: next.name, shape: next.shape, colorToken: next.colorToken } : undefined,
+        canStandAlone: index > 0,
+        canNest: false,
+        isBoard: key === board,
+        insertLabel: `Insert a level above ${level.name}`,
+        removeLabel: `Take ${level.name} out of this ladder`,
+      };
+    });
+
+  // Each story mounts its own demo, so the mode it starts in is the one it keeps.
+  const startMode = untrack(() => mode);
+  const initial =
+    startMode === 'one' ? ladderOf(['task'], 'task')
+    : startMode === 'eight' ? ladderOf(LEVELS.map((level) => level.key), 'story')
+    : ladderOf(['epic', 'story', 'subtask'], 'story');
+  let rungs = $state<Rung[]>(initial);
+
+  const set = (key: string, change: Partial<Rung>) => (rungs = rungs.map((rung) => (rung.key === key ? { ...rung, ...change } : rung)));
+</script>
+
+{#snippet sourceOf(rung: Rung, column: string)}
+  {#if mode === 'four' || mode === 'refusal'}
+    {@const isHere = column === 'below' && rung.key !== 'story' || column === 'board'}
+    <SourceChip label={isHere ? 'Decided here' : 'From the workspace'} isSetHere={isHere} detailsLabel="Where this comes from" value={rung.name} source={isHere ? 'Set in this hub.' : 'Set by the workspace Juniper Works.'} />
+  {/if}
+{/snippet}
+
+<LadderEditor
+  {rungs}
+  heads={{ level: 'Level', below: 'Allowed below', standalone: 'Stands alone', nests: 'Under itself', board: 'In the columns' }}
+  nothingLabel="nothing"
+  boardOnlyLabel="Work levels only"
+  boardLevelLabel="Board level"
+  addLabel="Add a level from the workspace"
+  countLabel={`${rungs.length} of ${LADDER_MAX} levels in this ladder`}
+  fullReason="A ninth level cannot be added to this ladder. A breakdown has one to eight levels."
+  refusal={mode === 'refusal' ? 'Story is a Work level and cannot stand under Work package, a Part level. Shapes only get smaller downwards: Work, Part, Step.' : undefined}
+  source={sourceOf}
+  onRemove={(key) => (rungs = rungs.filter((rung) => rung.key !== key))}
+  onStandAlone={(key, value) => set(key, { canStandAlone: value })}
+  onNest={(key, value) => set(key, { canNest: value })}
+  onBoard={(key) => (rungs = rungs.map((rung) => ({ ...rung, isBoard: rung.key === key })))}
+/>
