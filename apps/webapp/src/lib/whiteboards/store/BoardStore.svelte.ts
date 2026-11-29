@@ -18,7 +18,7 @@ import type {
   ReferenceTarget, WhiteboardBacklinkList, WhiteboardComment, WhiteboardRead, WhiteboardVersion,
 } from '@hubtask/sync-engine';
 import {
-  FAILURES_BEFORE_SILENCE, LEAVE_SAVE_MS, WRITES, WRITES_FIELD, DEFAULT_SIZE, bounds, copy, elementId, isKnownKind, isSaver, paste, withGroups, type Element, type ElementKind, type Point, type Shape, type Viewport,
+  FAILURES_BEFORE_SILENCE, LEAVE_SAVE_MS, WRITES, WRITES_FIELD, DEFAULT_SIZE, bounds, copy, elementId, fit, isKnownKind, isSaver, paste, template, withGroups, type Element, type ElementKind, type Point, type Shape, type TemplateName, type Viewport,
 } from '@hubtask/whiteboard';
 
 import { announcer } from '../../announce.svelte.ts';
@@ -43,6 +43,7 @@ import { keyboardTool } from '../keys.ts';
 import { afterUse } from '../dock.ts';
 import { keepThenReplace } from '../restore.ts';
 import { sceneKey } from '../scene.ts';
+import type { BoardStart } from '../BoardTemplates.svelte';
 import type { Tool } from '../tools/types.ts';
 import { placed } from './commands.ts';
 import { LiveScene } from './livescene.ts';
@@ -105,6 +106,9 @@ export class BoardStore {
   editing = $state<string | undefined>(undefined);
   draft = $state('');
 
+  /** The new board's sheet (scene wnew): open on a board just made and still empty; the template chosen in it and in the template dialog. */
+  isBeginning = $state(false);
+  templateStart = $state<BoardStart>('RETRO_START_STOP_CONTINUE');
   /** The template dialog, open; the entry picker; the web link's dialog with its address and its place. */
   isTemplating = $state(false);
   isPickingEntry = $state(false);
@@ -777,5 +781,30 @@ export class BoardStore {
     }
     if (made === 1) toast.show({ text: t('app.whiteboards.entry_made', { title: lastTitle }), tone: 'success' });
     else if (made > 1) toast.show({ text: t('app.whiteboards.entries_made', { count: String(made) }), tone: 'success' });
+  }
+
+  // --- What the dialogs put on the board ----------------------------------------------------------
+
+  /** A template's objects at the centre of the view, in the putter's words, and the view fitted to them (research §4.3). */
+  putTemplate(name: TemplateName): void {
+    this.isTemplating = false;
+    const next = template(name, { at: this.centre(), words: (word) => t(`app.whiteboards.word_${word}`), newId: () => elementId() });
+    this.putAll(next, t('app.whiteboards.template_put', { name: t(`app.whiteboards.template_${name.toLowerCase()}`) }));
+    const area = bounds(next);
+    if (area) this.view = fit(this.view, area);
+  }
+
+  /** The web link the dialog was given, where it was asked for. */
+  putLink(): void {
+    const url = linkAddress(this.linkDraft);
+    this.isLinking = false;
+    if (!url) return;
+    this.put('LINK', this.linkAt ?? this.centre(), { url });
+  }
+
+  /** An entry's card at the centre of the view (UC-CNV-02). */
+  putEntry(entry: { id: string } | undefined): void {
+    this.isPickingEntry = false;
+    if (entry) this.put('CARD', this.centre(), { target: { kind: 'ENTRY', id: entry.id } });
   }
 }

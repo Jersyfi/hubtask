@@ -102,7 +102,7 @@ test('the date, person and labels pickers open from the ⋯ as the rail opens th
 });
 
 test('the board’s start is the ladder’s dialog, not a panel of its own (D-4)', () => {
-  const text = sources.find(({ path }) => path === 'lib/whiteboards/BoardCanvas.svelte')?.text ?? '';
+  const text = sources.find(({ path }) => path === 'lib/whiteboards/chrome/FirstUse.svelte')?.text ?? '';
   assert.doesNotMatch(text, /role="dialog"/u);
   assert.match(text, /<Dialog size="l" isOpen=\{true\} title=\{t\('app\.whiteboards\.begin_title'\)\}/u);
 });

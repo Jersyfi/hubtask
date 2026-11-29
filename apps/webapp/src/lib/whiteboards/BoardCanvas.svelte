@@ -22,20 +22,19 @@
   import { tick as settled, untrack, type Snippet } from 'svelte';
   import { tokens } from '@hubtask/design-system';
   import {
-    Button, Dialog, FloatingBar, Icon, IconButton, Input, Kbd, ProductTile, Select, VisuallyHidden, type MenuItem,
+    FloatingBar, Icon, IconButton, VisuallyHidden, type MenuItem,
   } from '@hubtask/design-system/components';
   import type {
-    WhiteboardCommentList, WhiteboardRead, WorkItem,
+    WhiteboardCommentList, WhiteboardRead,
   } from '@hubtask/sync-engine';
   import {
     bounds, box, copy,
     elementId, fit, paste, readCopied,
-    strokesOf, template, toBoard, 
-    type Element, type ElementKind, type Pen, type Point, type TemplateName,
+    strokesOf, toBoard, 
+    type Element, type ElementKind, type Pen, type Point, 
   } from '@hubtask/whiteboard';
 
   import { announcer } from '../announce.svelte.ts';
-  import EntryPicker from '../entries/EntryPicker.svelte';
   import { keyAct } from './keymap.ts';
   import { isLevelWithIslands } from './islands.ts';
   import { neighbourOf } from './dock.ts';
@@ -47,9 +46,15 @@
   import { Presence } from './store/presence.svelte.ts';
   import { SessionState } from './store/sessionstate.svelte.ts';
   import BoardList from './BoardList.svelte';
-  import BoardTemplates, { templateOf, type BoardStart } from './BoardTemplates.svelte';
+  import { type BoardStart } from './BoardTemplates.svelte';
   import BoardSvg from './stage/BoardSvg.svelte';
   import BoardDock from './chrome/BoardDock.svelte';
+  import FirstUse from './chrome/FirstUse.svelte';
+  import AddressDialog from './chrome/dialogs/AddressDialog.svelte';
+  import ConnectDialog from './chrome/dialogs/ConnectDialog.svelte';
+  import EntryDialog from './chrome/dialogs/EntryDialog.svelte';
+  import RestoreDialog from './chrome/dialogs/RestoreDialog.svelte';
+  import TemplateDialog from './chrome/dialogs/TemplateDialog.svelte';
   import ViewIsland from './chrome/ViewIsland.svelte';
   import SelectionBar from './chrome/SelectionBar.svelte';
   import BoardPane from './chrome/panes/BoardPane.svelte';
@@ -63,13 +68,12 @@
   import { engine } from '../data/engine.ts';
   import { media } from '../data/media.svelte.ts';
   import {
-    BOARD_COLOURS, linkAddress, boardCommentsPath, cardEntries, peerColour, 
+    BOARD_COLOURS, boardCommentsPath, cardEntries, peerColour, 
     placeCarried, whiteboards,
   } from '../data/whiteboards.svelte.ts';
   import { toast } from '../frame/toasts.svelte.ts';
   import { viewport } from '../frame/viewport.svelte.ts';
-  import { formatDateTime } from '../i18n/datetime.ts';
-  import { messages, t } from '../i18n/i18n.svelte.ts';
+  import { t } from '../i18n/i18n.svelte.ts';
 
   interface Props {
     board: WhiteboardRead;
@@ -102,8 +106,6 @@
   const saved = untrack(() => (board.elements ?? []) as Element[]);
   const elements = $derived(store.elements);
   const makers = $derived(store.makers);
-  const status = $derived(store.status);
-  const isLive = $derived(store.isLive);
   const pen = $derived<Pen>(store.tool === 'HIGHLIGHTER' ? 'HIGHLIGHTER' : 'PEN');
   let surface = $state<SVGSVGElement | undefined>(undefined);
   /** A tablet: the frame's middle widths, where the dock and the corner share the foot only one above the other. */
@@ -114,16 +116,8 @@
     const { title, people, titleWidth, peopleWidth, sessionWidth } = store.islands;
     return !title || !people || isLevelWithIslands(store.view.width, sessionWidth, [titleWidth, peopleWidth], Math.min(title.offsetLeft, people.offsetLeft));
   });
-  let picked = $state<WorkItem | undefined>(undefined);
-  let templateStart = $state<BoardStart>('RETRO_START_STOP_CONTINUE');
   /** The new board's sheet (scene wnew): open on a board just made and still empty. */
-  let isBeginning = $state(untrack(() => isNew && writable && saved.length === 0));
-  function begin(choice: BoardStart) {
-    isBeginning = false;
-    const name = templateOf(choice);
-    if (name) putTemplate(name);
-    onbegin?.(choice);
-  }
+  store.isBeginning = untrack(() => isNew) && writable && saved.length === 0;
 
   const byId = $derived(store.byId);
   const shown = $derived(store.shown(store.view, 200));
@@ -404,14 +398,6 @@
 
   // --- Web links -----------------------------------------------------------------------------------
 
-  const linkError = $derived(!store.linkDraft.trim() || linkAddress(store.linkDraft) ? undefined : t('whiteboards.link_url_invalid'));
-
-  function putLink() {
-    const url = linkAddress(store.linkDraft);
-    store.isLinking = false;
-    if (!url) return;
-    put('LINK', store.linkAt ?? centre(), { url });
-  }
 
   // --- Pictures and files (UC-CNV-08) -------------------------------------------------------------
 
@@ -424,22 +410,7 @@
 
   // --- Templates (research §4.3) -------------------------------------------------------------------
 
-  function putTemplate(name: TemplateName) {
-    store.isTemplating = false;
-    const next = template(name, { at: centre(), words: (word) => t(`app.whiteboards.word_${word}`), newId: () => elementId() });
-    store.putAll(next, t('app.whiteboards.template_put', { name: t(`app.whiteboards.template_${name.toLowerCase()}`) }));
-    const area = bounds(next);
-    if (area) store.view = fit(store.view, area);
-  }
-
   // --- A sticky note made an entry; a frame of them at once; an entry put on the board (UC-CNV-02) -
-
-  function putEntry() {
-    const entry = picked;
-    store.isPickingEntry = false;
-    picked = undefined;
-    if (entry) put('CARD', centre(), { target: { kind: 'ENTRY', id: entry.id } });
-  }
 
   // --- Voting and the timer (research §4.2) --------------------------------------------------------
 
@@ -597,40 +568,7 @@
       ></textarea>
     {/if}
     <VisuallyHidden><span id="board-canvas-hint">{t(writable ? 'app.whiteboards.hint_write' : 'app.whiteboards.hint_read')}</span></VisuallyHidden>
-    {#if elements.length === 0 && (isLive || status !== 'connecting')}
-      <div class="blank" class:beginning={isBeginning} data-board-blank>
-        {#if writable}
-          <!-- The first use's hint (scene wnew 2): the three ways in, as keys. -->
-          <span class="blank-mark"><ProductTile icon="layout-template" product="whiteboards" size="md" /></span>
-          <p class="blank-title">{t('app.whiteboards.first_title')}</p>
-          {#if viewport.isCompact}
-            <p class="quiet">{t('app.whiteboards.first_phone')}</p>
-          {:else}
-            <p class="quiet keys" data-board-first-use>
-              <Kbd>N</Kbd> {t('app.whiteboards.first_note')} · <Kbd>{t('app.whiteboards.first_double')}</Kbd> {t('app.whiteboards.first_double_does')} · <Kbd>{t('app.whiteboards.first_space')}</Kbd> {t('app.whiteboards.first_space_does')}
-            </p>
-          {/if}
-          {#if !isBeginning}
-            <Button size="sm" tone="secondary" icon="layout-template" onclick={() => (store.isTemplating = true)}>{t('app.whiteboards.template_put_menu')}</Button>
-          {/if}
-        {:else}
-          <p class="blank-title">{t('app.whiteboards.blank_read')}</p>
-        {/if}
-      </div>
-    {/if}
-    {#if isBeginning}
-      <!-- The overlay ladder's own dialog: closing it without a choice leaves the board empty. -->
-      <Dialog size="l" isOpen={true} title={t('app.whiteboards.begin_title')} dismissLabel={t('app.whiteboards.begin_leave_empty')}
-        onClose={() => { if (isBeginning) begin('BLANK'); }}>
-        <div class="begin" data-board-begin>
-          <p class="quiet">{t('app.whiteboards.begin_body')}</p>
-          <BoardTemplates look="tiles" bind:chosen={templateStart} onpick={begin} />
-        </div>
-        {#snippet actions()}
-          <Button tone="secondary" onclick={() => begin('BLANK')}>{t('app.whiteboards.begin_leave_empty')}</Button>
-        {/snippet}
-      </Dialog>
-    {/if}
+    <FirstUse {store} {onbegin} />
 
     {#if store.mode === 'list'}
       <BoardList {elements} {frames} cardOf={cardOf} votes={results.counts} {pins} {writable} {wordsOf}
@@ -678,60 +616,11 @@
   </div>
 </div>
 
-{#if store.isPickingEntry}
-  <Dialog size="l" bind:isOpen={store.isPickingEntry} title={t('app.whiteboards.put_entry')} dismissLabel={t('app.links.cancel')} onClose={() => (picked = undefined)}
-    primary={{ label: t('app.whiteboards.put_entry_confirm'), disabledReason: picked ? undefined : t('app.links.choose_first'), onclick: putEntry }}>
-    <EntryPicker chosen={picked} onchoose={(item) => (picked = item)} />
-    {#snippet actions()}
-      <Button tone="secondary" onclick={() => (store.isPickingEntry = false)}>{t('app.links.cancel')}</Button>
-    {/snippet}
-  </Dialog>
-{/if}
-
-{#if store.restoring && store.isRestoreAsked}
-  {@const asked = store.restoring}
-  <Dialog size="s" bind:isOpen={store.isRestoreAsked} title={t('app.whiteboards.restore_title')} dismissLabel={t('app.links.cancel')} onClose={() => (store.restoring = undefined)}>
-    <p>{t('app.whiteboards.restore_body', { when: formatDateTime(asked.created_at, messages.locale) })}</p>
-    {#snippet actions()}
-      <Button tone="secondary" onclick={() => { store.isRestoreAsked = false; store.restoring = undefined; }}>{t('app.links.cancel')}</Button>
-      <Button tone="primary" onclick={() => void store.bringBack(asked.seq)}>{t('app.whiteboards.restore_confirm')}</Button>
-    {/snippet}
-  </Dialog>
-{/if}
-
-{#if store.isTemplating}
-  <Dialog size="l" bind:isOpen={store.isTemplating} title={t('app.whiteboards.template_put_menu')} dismissLabel={t('app.links.cancel')}
-    primary={{ label: t('app.whiteboards.template_put_button'), onclick: () => { const name = templateOf(templateStart); if (name) putTemplate(name); } }}>
-    <BoardTemplates bind:chosen={templateStart} withBlank={false} />
-    {#snippet actions()}
-      <Button tone="secondary" onclick={() => (store.isTemplating = false)}>{t('app.links.cancel')}</Button>
-    {/snippet}
-  </Dialog>
-{/if}
-
-{#if store.picking}
-  <Dialog size="s" isOpen={true} title={t(store.picking === 'connect' ? 'app.whiteboards.connect_to' : store.picking === 'add' ? 'app.whiteboards.add_to_selection' : 'app.whiteboards.link_address')} dismissLabel={t('app.links.cancel')} onClose={() => (store.picking = undefined)}>
-    {#if store.picking === 'address'}
-      <Input label={t('app.whiteboards.link_address')} type="url" bind:value={store.pickedId} placeholder="https://" />
-    {:else}
-      <Select label={t(store.picking === 'connect' ? 'app.whiteboards.connect_to' : 'app.whiteboards.add_to_selection')} placeholder={t('app.whiteboards.connect_to_choose')} bind:value={store.pickedId} options={store.others(store.picking === 'connect' && chosen ? [chosen.id] : store.selected)} />
-    {/if}
-    {#snippet actions()}
-      <Button tone="secondary" onclick={() => (store.picking = undefined)}>{t('app.links.cancel')}</Button>
-      <Button tone="primary" disabledReason={store.pickedId ? undefined : t('app.links.choose_first')} onclick={() => store.picked()}>{t('app.whiteboards.pick_confirm')}</Button>
-    {/snippet}
-  </Dialog>
-{/if}
-
-{#if store.isLinking}
-  <Dialog size="s" bind:isOpen={store.isLinking} title={t('app.whiteboards.link_put')} dismissLabel={t('app.links.cancel')}>
-    <Input label={t('app.whiteboards.link_address')} type="url" bind:value={store.linkDraft} error={linkError} placeholder="https://" />
-    {#snippet actions()}
-      <Button tone="secondary" onclick={() => (store.isLinking = false)}>{t('app.links.cancel')}</Button>
-      <Button tone="primary" disabledReason={store.linkDraft.trim() && !linkError ? undefined : t('whiteboards.link_url_invalid')} onclick={putLink}>{t('app.whiteboards.link_put_confirm')}</Button>
-    {/snippet}
-  </Dialog>
-{/if}
+{#if store.isPickingEntry}<EntryDialog {store} />{/if}
+{#if store.restoring && store.isRestoreAsked}<RestoreDialog {store} asked={store.restoring} />{/if}
+{#if store.isTemplating}<TemplateDialog {store} />{/if}
+{#if store.picking}<ConnectDialog {store} picking={store.picking} />{/if}
+{#if store.isLinking}<AddressDialog {store} />{/if}
 
 <style>
   /* The board is the screen and belongs to its content (W-1): no head above it; the controls are
@@ -808,26 +697,6 @@
   .board :global(.selbar) { translate: -50% -100%; z-index: 1; white-space: nowrap; }
   .board :global(.selbar.below) { translate: -50% 0; }
 
-  /* An empty board says what to do in its middle, where the eye is. */
-  .blank {
-    position: absolute;
-    inset: 0;
-    margin: auto;
-    inline-size: fit-content;
-    block-size: fit-content;
-    display: grid;
-    justify-items: center;
-    gap: var(--sp-100);
-    max-inline-size: min(calc(100% - 2 * var(--sp-300)), var(--layout-pane-width));
-    text-align: center;
-    pointer-events: none;
-  }
-  .blank :global(button) { pointer-events: auto; }
-  .blank-title { margin: 0; font-size: var(--fs-300); font-weight: var(--fw-semibold); color: var(--text-primary); }
-  .blank.beginning { inset-block: calc(var(--sp-1600) + var(--sp-400)) auto; margin-block: 0; }
-  .keys { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: var(--sp-050); }
-  .begin { display: grid; gap: var(--sp-200); }
-
   /* design-system-lint-ignore: `primitive.breakpoint.medium` (600px); a media query cannot read a custom property. */
   @media (width < 600px) {
     .board :global(.top-left) { inset-block-start: var(--sp-100); inset-inline-start: var(--sp-100); max-inline-size: calc(100% - 2 * var(--sp-100) - var(--sp-1600)); }
@@ -848,5 +717,4 @@
     font: inherit;
     resize: none;
   }
-  .quiet { margin: 0; color: var(--text-secondary); }
 </style>
