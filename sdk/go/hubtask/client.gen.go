@@ -33257,6 +33257,21 @@ type ListWhiteboardVersionsParams struct {
 	Limit  *int `form:"limit,omitempty" json:"limit,omitempty"`
 }
 
+// CopyWhiteboardJSONBody defines parameters for CopyWhiteboard.
+type CopyWhiteboardJSONBody struct {
+	// TargetHubId The hub the copy goes to; omitted keeps the board's.
+	TargetHubId *openapi_types.UUID `json:"target_hub_id,omitempty"`
+
+	// Title The copy's title; omitted keeps the board's.
+	Title *string `json:"title,omitempty"`
+}
+
+// CopyWhiteboardParams defines parameters for CopyWhiteboard.
+type CopyWhiteboardParams struct {
+	// IdempotencyKey A UUID; identical requests return the same result for 24 h. Two answers are not kept: a `5xx`, and `403 auth.step_up_required` - neither is an outcome of the request, so the repeat reaches the operation again. A client that is asked for a proof retries with the proof under the same key.
+	IdempotencyKey *IdempotencyKey `json:"Idempotency-Key,omitempty"`
+}
+
 // MoveWhiteboardParams defines parameters for MoveWhiteboard.
 type MoveWhiteboardParams struct {
 	// IfMatch The ETag of the state last read (optimistic locking).
@@ -34567,6 +34582,9 @@ type AttachWhiteboardMediaJSONRequestBody = WhiteboardMediaPlacement
 
 // NameWhiteboardVersionApplicationMergePatchPlusJSONRequestBody defines body for NameWhiteboardVersion for application/merge-patch+json ContentType.
 type NameWhiteboardVersionApplicationMergePatchPlusJSONRequestBody = PageVersionName
+
+// CopyWhiteboardJSONRequestBody defines body for CopyWhiteboard for application/json ContentType.
+type CopyWhiteboardJSONRequestBody CopyWhiteboardJSONBody
 
 // ExportWhiteboardJSONRequestBody defines body for ExportWhiteboard for application/json ContentType.
 type ExportWhiteboardJSONRequestBody = WhiteboardExportRequest
@@ -47346,6 +47364,24 @@ type ClientInterface interface {
 	//
 	// Corresponds with PATCH /whiteboards/{whiteboardId}/versions/{seq} (the `NameWhiteboardVersion` operationId).
 	NameWhiteboardVersionWithApplicationMergePatchPlusJSONBody(ctx context.Context, whiteboardId WhiteboardId, seq int, body NameWhiteboardVersionApplicationMergePatchPlusJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// CopyWhiteboardWithBody Copy a whiteboard
+	//
+	// Draws a new board with the board's objects, in the board's hub right after it, or at the end of the top of `target_hub_id`'s space. The files and pictures it draws come along, so every reader of the copy reads them; its versions and comments are not copied. The title is the board's unless one is given: the server invents no "Copy of". Needs READ on the board and WRITE_ITEMS at the hub the copy goes to, where Whiteboard is in use (`module.off`); a hub that holds 1000 boards takes no copy (409).
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /whiteboards/{whiteboardId}:copy (the `CopyWhiteboard` operationId).
+	CopyWhiteboardWithBody(ctx context.Context, whiteboardId WhiteboardId, params *CopyWhiteboardParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// CopyWhiteboard Copy a whiteboard
+	//
+	// Draws a new board with the board's objects, in the board's hub right after it, or at the end of the top of `target_hub_id`'s space. The files and pictures it draws come along, so every reader of the copy reads them; its versions and comments are not copied. The title is the board's unless one is given: the server invents no "Copy of". Needs READ on the board and WRITE_ITEMS at the hub the copy goes to, where Whiteboard is in use (`module.off`); a hub that holds 1000 boards takes no copy (409).
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /whiteboards/{whiteboardId}:copy (the `CopyWhiteboard` operationId).
+	CopyWhiteboard(ctx context.Context, whiteboardId WhiteboardId, params *CopyWhiteboardParams, body CopyWhiteboardJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// ExportWhiteboardWithBody Export a whiteboard
 	//
@@ -73233,6 +73269,44 @@ func (c *Client) NameWhiteboardVersionWithBody(ctx context.Context, whiteboardId
 // Corresponds with PATCH /whiteboards/{whiteboardId}/versions/{seq} (the `NameWhiteboardVersion` operationId).
 func (c *Client) NameWhiteboardVersionWithApplicationMergePatchPlusJSONBody(ctx context.Context, whiteboardId WhiteboardId, seq int, body NameWhiteboardVersionApplicationMergePatchPlusJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewNameWhiteboardVersionRequestWithApplicationMergePatchPlusJSONBody(c.Server, whiteboardId, seq, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// CopyWhiteboardWithBody Copy a whiteboard
+//
+// Draws a new board with the board's objects, in the board's hub right after it, or at the end of the top of `target_hub_id`'s space. The files and pictures it draws come along, so every reader of the copy reads them; its versions and comments are not copied. The title is the board's unless one is given: the server invents no "Copy of". Needs READ on the board and WRITE_ITEMS at the hub the copy goes to, where Whiteboard is in use (`module.off`); a hub that holds 1000 boards takes no copy (409).
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /whiteboards/{whiteboardId}:copy (the `CopyWhiteboard` operationId).
+func (c *Client) CopyWhiteboardWithBody(ctx context.Context, whiteboardId WhiteboardId, params *CopyWhiteboardParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewCopyWhiteboardRequestWithBody(c.Server, whiteboardId, params, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// CopyWhiteboard Copy a whiteboard
+//
+// Draws a new board with the board's objects, in the board's hub right after it, or at the end of the top of `target_hub_id`'s space. The files and pictures it draws come along, so every reader of the copy reads them; its versions and comments are not copied. The title is the board's unless one is given: the server invents no "Copy of". Needs READ on the board and WRITE_ITEMS at the hub the copy goes to, where Whiteboard is in use (`module.off`); a hub that holds 1000 boards takes no copy (409).
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /whiteboards/{whiteboardId}:copy (the `CopyWhiteboard` operationId).
+func (c *Client) CopyWhiteboard(ctx context.Context, whiteboardId WhiteboardId, params *CopyWhiteboardParams, body CopyWhiteboardJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewCopyWhiteboardRequest(c.Server, whiteboardId, params, body)
 	if err != nil {
 		return nil, err
 	}
@@ -117254,6 +117328,68 @@ func NewNameWhiteboardVersionRequestWithBody(server string, whiteboardId Whitebo
 	return req, nil
 }
 
+// NewCopyWhiteboardRequest calls the generic CopyWhiteboard builder with application/json body
+func NewCopyWhiteboardRequest(server string, whiteboardId WhiteboardId, params *CopyWhiteboardParams, body CopyWhiteboardJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := json.Marshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewCopyWhiteboardRequestWithBody(server, whiteboardId, params, "application/json", bodyReader)
+}
+
+// NewCopyWhiteboardRequestWithBody constructs an http.Request for the CopyWhiteboard method, with any body, and a specified content type
+func NewCopyWhiteboardRequestWithBody(server string, whiteboardId WhiteboardId, params *CopyWhiteboardParams, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "whiteboardId", whiteboardId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/whiteboards/%s:copy", pathParam0)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	if params != nil {
+
+		if params.IdempotencyKey != nil {
+			var headerParam0 string
+
+			headerParam0, err = runtime.StyleParamWithOptions("simple", false, "Idempotency-Key", *params.IdempotencyKey, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: "uuid"})
+			if err != nil {
+				return nil, err
+			}
+
+			req.Header.Set("Idempotency-Key", headerParam0)
+		}
+
+	}
+
+	return req, nil
+}
+
 // NewExportWhiteboardRequest calls the generic ExportWhiteboard builder with application/json body
 func NewExportWhiteboardRequest(server string, whiteboardId WhiteboardId, body ExportWhiteboardJSONRequestBody) (*http.Request, error) {
 	var bodyReader io.Reader
@@ -131445,6 +131581,24 @@ type ClientWithResponsesInterface interface {
 	//
 	// Corresponds with PATCH /whiteboards/{whiteboardId}/versions/{seq} (the `NameWhiteboardVersion` operationId).
 	NameWhiteboardVersionWithApplicationMergePatchPlusJSONBodyWithResponse(ctx context.Context, whiteboardId WhiteboardId, seq int, body NameWhiteboardVersionApplicationMergePatchPlusJSONRequestBody, reqEditors ...RequestEditorFn) (*NameWhiteboardVersionResult, error)
+
+	// CopyWhiteboardWithBodyWithResponse Copy a whiteboard
+	//
+	// Draws a new board with the board's objects, in the board's hub right after it, or at the end of the top of `target_hub_id`'s space. The files and pictures it draws come along, so every reader of the copy reads them; its versions and comments are not copied. The title is the board's unless one is given: the server invents no "Copy of". Needs READ on the board and WRITE_ITEMS at the hub the copy goes to, where Whiteboard is in use (`module.off`); a hub that holds 1000 boards takes no copy (409).
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /whiteboards/{whiteboardId}:copy (the `CopyWhiteboard` operationId).
+	CopyWhiteboardWithBodyWithResponse(ctx context.Context, whiteboardId WhiteboardId, params *CopyWhiteboardParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*CopyWhiteboardResult, error)
+
+	// CopyWhiteboardWithResponse Copy a whiteboard
+	//
+	// Draws a new board with the board's objects, in the board's hub right after it, or at the end of the top of `target_hub_id`'s space. The files and pictures it draws come along, so every reader of the copy reads them; its versions and comments are not copied. The title is the board's unless one is given: the server invents no "Copy of". Needs READ on the board and WRITE_ITEMS at the hub the copy goes to, where Whiteboard is in use (`module.off`); a hub that holds 1000 boards takes no copy (409).
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /whiteboards/{whiteboardId}:copy (the `CopyWhiteboard` operationId).
+	CopyWhiteboardWithResponse(ctx context.Context, whiteboardId WhiteboardId, params *CopyWhiteboardParams, body CopyWhiteboardJSONRequestBody, reqEditors ...RequestEditorFn) (*CopyWhiteboardResult, error)
 
 	// ExportWhiteboardWithBodyWithResponse Export a whiteboard
 	//
@@ -176672,6 +176826,54 @@ func (r NameWhiteboardVersionResult) ContentType() string {
 	return ""
 }
 
+type CopyWhiteboardResult struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON201 the response for an HTTP 201 `application/json` response
+	JSON201 *WhiteboardRead
+	// ApplicationproblemJSON4XX the response for an HTTP 4XX `application/problem+json` response
+	ApplicationproblemJSON4XX *Problem
+}
+
+// GetJSON201 returns the response for an HTTP 201 `application/json` response
+func (r CopyWhiteboardResult) GetJSON201() *WhiteboardRead {
+	return r.JSON201
+}
+
+// GetApplicationproblemJSON4XX returns the response for an HTTP 4XX `application/problem+json` response
+func (r CopyWhiteboardResult) GetApplicationproblemJSON4XX() *Problem {
+	return r.ApplicationproblemJSON4XX
+}
+
+// GetBody returns the raw response body bytes
+func (r CopyWhiteboardResult) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r CopyWhiteboardResult) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r CopyWhiteboardResult) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r CopyWhiteboardResult) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
 type ExportWhiteboardResult struct {
 	Body         []byte
 	HTTPResponse *http.Response
@@ -198856,6 +199058,36 @@ func (c *ClientWithResponses) NameWhiteboardVersionWithApplicationMergePatchPlus
 		return nil, err
 	}
 	return ParseNameWhiteboardVersionResult(rsp)
+}
+
+// CopyWhiteboardWithBodyWithResponse Copy a whiteboard
+//
+// Draws a new board with the board's objects, in the board's hub right after it, or at the end of the top of `target_hub_id`'s space. The files and pictures it draws come along, so every reader of the copy reads them; its versions and comments are not copied. The title is the board's unless one is given: the server invents no "Copy of". Needs READ on the board and WRITE_ITEMS at the hub the copy goes to, where Whiteboard is in use (`module.off`); a hub that holds 1000 boards takes no copy (409).
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /whiteboards/{whiteboardId}:copy (the `CopyWhiteboard` operationId).
+func (c *ClientWithResponses) CopyWhiteboardWithBodyWithResponse(ctx context.Context, whiteboardId WhiteboardId, params *CopyWhiteboardParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*CopyWhiteboardResult, error) {
+	rsp, err := c.CopyWhiteboardWithBody(ctx, whiteboardId, params, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseCopyWhiteboardResult(rsp)
+}
+
+// CopyWhiteboardWithResponse Copy a whiteboard
+//
+// Draws a new board with the board's objects, in the board's hub right after it, or at the end of the top of `target_hub_id`'s space. The files and pictures it draws come along, so every reader of the copy reads them; its versions and comments are not copied. The title is the board's unless one is given: the server invents no "Copy of". Needs READ on the board and WRITE_ITEMS at the hub the copy goes to, where Whiteboard is in use (`module.off`); a hub that holds 1000 boards takes no copy (409).
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /whiteboards/{whiteboardId}:copy (the `CopyWhiteboard` operationId).
+func (c *ClientWithResponses) CopyWhiteboardWithResponse(ctx context.Context, whiteboardId WhiteboardId, params *CopyWhiteboardParams, body CopyWhiteboardJSONRequestBody, reqEditors ...RequestEditorFn) (*CopyWhiteboardResult, error) {
+	rsp, err := c.CopyWhiteboard(ctx, whiteboardId, params, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseCopyWhiteboardResult(rsp)
 }
 
 // ExportWhiteboardWithBodyWithResponse Export a whiteboard
@@ -231136,6 +231368,39 @@ func ParseNameWhiteboardVersionResult(rsp *http.Response) (*NameWhiteboardVersio
 			return nil, err
 		}
 		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode/100 == 4:
+		var dest Problem
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON4XX = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseCopyWhiteboardResult parses an HTTP response from a CopyWhiteboardWithResponse call
+func ParseCopyWhiteboardResult(rsp *http.Response) (*CopyWhiteboardResult, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &CopyWhiteboardResult{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 201:
+		var dest WhiteboardRead
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON201 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode/100 == 4:
 		var dest Problem

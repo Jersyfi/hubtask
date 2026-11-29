@@ -3617,3 +3617,7 @@ func (pending) CopyGoal(w http.ResponseWriter, r *http.Request, _ openapi.GoalId
 func (pending) CopyCi(w http.ResponseWriter, r *http.Request, _ openapi_types.UUID, _ openapi.CopyCiParams) {
 	notAvailable(w, r)
 }
+
+func (pending) CopyWhiteboard(w http.ResponseWriter, r *http.Request, _ openapi.WhiteboardId, _ openapi.CopyWhiteboardParams) {
+	notAvailable(w, r)
+}

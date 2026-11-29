@@ -27174,6 +27174,51 @@ paths:
         "4XX":
           $ref: "#/components/responses/Problem"
 
+  /whiteboards/{whiteboardId}:copy:
+    parameters:
+      - $ref: "#/components/parameters/WhiteboardId"
+    post:
+      tags: [whiteboards]
+      operationId: copyWhiteboard
+      x-hubtask-rest: generated
+      x-hubtask-rest-location: /whiteboards/{id}
+      x-hubtask-cli: "whiteboard copy"
+      summary: Copy a whiteboard
+      description: >
+        Draws a new board with the board's objects, in the board's hub right after it, or at the
+        end of the top of `target_hub_id`'s space. The files and pictures it draws come along, so
+        every reader of the copy reads them; its versions and comments are not copied. The title
+        is the board's unless one is given: the server invents no "Copy of". Needs READ on the
+        board and WRITE_ITEMS at the hub the copy goes to, where Whiteboard is in use
+        (`module.off`); a hub that holds 1000 boards takes no copy (409).
+      parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                target_hub_id:
+                  type: string
+                  format: uuid
+                  description: The hub the copy goes to; omitted keeps the board's.
+                title:
+                  type: string
+                  minLength: 1
+                  maxLength: 200
+                  description: The copy's title; omitted keeps the board's.
+      responses:
+        "201":
+          description: Copied
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WhiteboardRead"
+        "4XX":
+          $ref: "#/components/responses/Problem"
+
   /whiteboards/{whiteboardId}:export:
     parameters:
       - $ref: "#/components/parameters/WhiteboardId"

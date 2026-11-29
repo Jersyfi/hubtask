@@ -1392,6 +1392,7 @@ prompts and responses. The `changes` of an entry are masked per field classifica
 | Action | Use case | Target | Severity | Recorded |
 |---|---|---|---|---|
 | `whiteboard.changed` | UpdateWhiteboard | `whiteboard` | INFO | Every time |
+| `whiteboard.copied` | CopyWhiteboard | `whiteboard` | INFO | Every time |
 | `whiteboard.created` | CreateWhiteboard | `whiteboard` | INFO | Every time |
 | `whiteboard.exported` | ExportWhiteboard | `whiteboard` | INFO | Every time |
 | `whiteboard.media_placed` | AttachWhiteboardMedia | `whiteboard` | INFO | Every time |

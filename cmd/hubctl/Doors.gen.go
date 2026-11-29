@@ -3638,6 +3638,15 @@ var generatedCommands = []door{
 			{Name: "whiteboardId", Kind: "uuid", Help: "", Required: true},
 		},
 		HasBody: false, BodyRequired: false, IfMatch: false, StepUp: false, List: true, Columns: []string{"id", "version"}},
+	{Group: "whiteboard", Verb: "copy", OperationID: "copyWhiteboard", Method: "POST", Path: "/whiteboards/{whiteboardId}:copy", Summary: "Copy a whiteboard",
+		PathParams: []doorParam{
+			{Name: "whiteboardId", Kind: "uuid", Help: "", Required: true},
+		},
+		Body: []doorParam{
+			{Name: "target_hub_id", Kind: "uuid", Help: "The hub the copy goes to; omitted keeps the board's", Required: false},
+			{Name: "title", Kind: "string", Help: "The copy's title; omitted keeps the board's", Required: false},
+		},
+		HasBody: true, BodyRequired: false, IfMatch: false, StepUp: false, List: false, Columns: []string{}},
 	{Group: "whiteboard", Verb: "create", OperationID: "createWhiteboard", Method: "POST", Path: "/hubs/{hubId}/whiteboards", Summary: "Make a new whiteboard",
 		PathParams: []doorParam{
 			{Name: "hubId", Kind: "uuid", Help: "", Required: true},

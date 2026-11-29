@@ -33251,6 +33251,21 @@ type ListWhiteboardVersionsParams struct {
 	Limit  *int `form:"limit,omitempty" json:"limit,omitempty"`
 }
 
+// CopyWhiteboardJSONBody defines parameters for CopyWhiteboard.
+type CopyWhiteboardJSONBody struct {
+	// TargetHubId The hub the copy goes to; omitted keeps the board's.
+	TargetHubId *openapi_types.UUID `json:"target_hub_id,omitempty"`
+
+	// Title The copy's title; omitted keeps the board's.
+	Title *string `json:"title,omitempty"`
+}
+
+// CopyWhiteboardParams defines parameters for CopyWhiteboard.
+type CopyWhiteboardParams struct {
+	// IdempotencyKey A UUID; identical requests return the same result for 24 h. Two answers are not kept: a `5xx`, and `403 auth.step_up_required` - neither is an outcome of the request, so the repeat reaches the operation again. A client that is asked for a proof retries with the proof under the same key.
+	IdempotencyKey *IdempotencyKey `json:"Idempotency-Key,omitempty"`
+}
+
 // MoveWhiteboardParams defines parameters for MoveWhiteboard.
 type MoveWhiteboardParams struct {
 	// IfMatch The ETag of the state last read (optimistic locking).
@@ -34561,6 +34576,9 @@ type AttachWhiteboardMediaJSONRequestBody = WhiteboardMediaPlacement
 
 // NameWhiteboardVersionApplicationMergePatchPlusJSONRequestBody defines body for NameWhiteboardVersion for application/merge-patch+json ContentType.
 type NameWhiteboardVersionApplicationMergePatchPlusJSONRequestBody = PageVersionName
+
+// CopyWhiteboardJSONRequestBody defines body for CopyWhiteboard for application/json ContentType.
+type CopyWhiteboardJSONRequestBody CopyWhiteboardJSONBody
 
 // ExportWhiteboardJSONRequestBody defines body for ExportWhiteboard for application/json ContentType.
 type ExportWhiteboardJSONRequestBody = WhiteboardExportRequest
@@ -37835,6 +37853,9 @@ type ServerInterface interface {
 	// NameWhiteboardVersion Name a version of a whiteboard
 	// (PATCH /whiteboards/{whiteboardId}/versions/{seq})
 	NameWhiteboardVersion(w http.ResponseWriter, r *http.Request, whiteboardId WhiteboardId, seq int)
+	// CopyWhiteboard Copy a whiteboard
+	// (POST /whiteboards/{whiteboardId}:copy)
+	CopyWhiteboard(w http.ResponseWriter, r *http.Request, whiteboardId WhiteboardId, params CopyWhiteboardParams)
 	// ExportWhiteboard Export a whiteboard
 	// (POST /whiteboards/{whiteboardId}:export)
 	ExportWhiteboard(w http.ResponseWriter, r *http.Request, whiteboardId WhiteboardId)
@@ -68807,6 +68828,56 @@ func (siw *ServerInterfaceWrapper) NameWhiteboardVersion(w http.ResponseWriter, 
 	handler.ServeHTTP(w, r)
 }
 
+// CopyWhiteboard operation middleware
+func (siw *ServerInterfaceWrapper) CopyWhiteboard(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "whiteboardId" -------------
+	var whiteboardId WhiteboardId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "whiteboardId", r.PathValue("whiteboardId"), &whiteboardId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "whiteboardId", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params CopyWhiteboardParams
+
+	headers := r.Header
+
+	// ------------- Optional header parameter "Idempotency-Key" -------------
+	if valueList, found := headers[http.CanonicalHeaderKey("Idempotency-Key")]; found {
+		var IdempotencyKey IdempotencyKey
+		n := len(valueList)
+		if n != 1 {
+			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "Idempotency-Key", Count: n})
+			return
+		}
+
+		err = runtime.BindStyledParameterWithOptions("simple", "Idempotency-Key", valueList[0], &IdempotencyKey, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: "uuid"})
+		if err != nil {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "Idempotency-Key", Err: err})
+			return
+		}
+
+		params.IdempotencyKey = &IdempotencyKey
+
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.CopyWhiteboard(w, r, whiteboardId, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // ExportWhiteboard operation middleware
 func (siw *ServerInterfaceWrapper) ExportWhiteboard(w http.ResponseWriter, r *http.Request) {
 
@@ -70399,6 +70470,7 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodPatch+" "+options.BaseURL+"/whiteboards/{whiteboardId}", wrapper.UpdateWhiteboard)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/whiteboards/{whiteboardId}:move", wrapper.MoveWhiteboard)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/whiteboards/{whiteboardId}:restore", wrapper.RestoreWhiteboard)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/whiteboards/{whiteboardId}:copy", wrapper.CopyWhiteboard)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/whiteboards/{whiteboardId}:export", wrapper.ExportWhiteboard)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/whiteboards/{whiteboardId}/backlinks", wrapper.ListWhiteboardBacklinks)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/whiteboards/{whiteboardId}/comments", wrapper.ListWhiteboardComments)

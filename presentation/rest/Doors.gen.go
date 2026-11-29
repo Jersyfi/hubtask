@@ -136,6 +136,7 @@ var restDoors = map[string]restDoor{
 	"copyPage":                          {UseCase: "CopyPage", Status: 201, Query: []string(nil), IfMatch: false, IfMatchAs: "", StepUp: false, BodyRequired: false, ETag: "version", BodyAs: "", Location: "/pages/{id}", NullClears: false, Integers: []string(nil)},
 	"copySlaPolicyHere":                 {UseCase: "CopySlaPolicyHere", Status: 201, Query: []string(nil), IfMatch: false, IfMatchAs: "", StepUp: false, BodyRequired: true, ETag: "version", BodyAs: "", Location: "", NullClears: false, Integers: []string(nil)},
 	"copyTimesheetWeek":                 {UseCase: "CopyTimesheetWeek", Status: 200, Query: []string(nil), IfMatch: false, IfMatchAs: "", StepUp: false, BodyRequired: false, ETag: "", BodyAs: "", Location: "", NullClears: false, Integers: []string(nil)},
+	"copyWhiteboard":                    {UseCase: "CopyWhiteboard", Status: 201, Query: []string(nil), IfMatch: false, IfMatchAs: "", StepUp: false, BodyRequired: false, ETag: "version", BodyAs: "", Location: "/whiteboards/{id}", NullClears: false, Integers: []string(nil)},
 	"copyWorkflowHere":                  {UseCase: "CopyWorkflowHere", Status: 201, Query: []string(nil), IfMatch: false, IfMatchAs: "", StepUp: false, BodyRequired: true, ETag: "version", BodyAs: "", Location: "", NullClears: false, Integers: []string(nil)},
 	"correctTimeRecord":                 {UseCase: "CorrectTimeRecord", Status: 201, Query: []string(nil), IfMatch: false, IfMatchAs: "", StepUp: false, BodyRequired: true, ETag: "version", BodyAs: "", Location: "", NullClears: false, Integers: []string{"minutes"}},
 	"countAccountsWithoutProvider":      {UseCase: "CountAccountsWithoutProvider", Status: 200, Query: []string(nil), IfMatch: false, IfMatchAs: "", StepUp: false, BodyRequired: false, ETag: "", BodyAs: "", Location: "", NullClears: false, Integers: []string(nil)},
@@ -1694,6 +1695,13 @@ func (c *RestController) CopySlaPolicyHere(w http.ResponseWriter, r *http.Reques
 // CopyTimesheetWeek answers POST /timesheets/{week}:copy-previous by the generated mapping.
 func (c *RestController) CopyTimesheetWeek(w http.ResponseWriter, r *http.Request, week openapi.WeekOfTimesheet) {
 	c.door(w, r, restDoors["copyTimesheetWeek"], usecase.Input{"week": week.String()}, nil, nil, nil)
+}
+
+// CopyWhiteboard answers POST /whiteboards/{whiteboardId}:copy by the generated mapping.
+func (c *RestController) CopyWhiteboard(w http.ResponseWriter, r *http.Request, whiteboardId openapi.WhiteboardId, params openapi.CopyWhiteboardParams) {
+	var body openapi.CopyWhiteboardJSONRequestBody
+	var answer openapi.WhiteboardRead
+	c.door(w, r, restDoors["copyWhiteboard"], usecase.Input{"whiteboard_id": whiteboardId.String()}, params, &body, &answer)
 }
 
 // CopyWorkflowHere answers POST /workflows/{workflowKey}:copy-here by the generated mapping.

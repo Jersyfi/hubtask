@@ -2180,6 +2180,8 @@ func run() error {
 		Changes: changes, HLC: hybrid,
 		// The people a comment names who read the board are told (UC-CNV-09).
 		People: authorizer,
+		// A copy's target hub, which the gate does not read from the input, is judged here.
+		Products: modules,
 		Mentions: notification.RecordWhiteboardMention{
 			Notifications: notifications, Accounts: accounts, Preferences: notificationPreferences,
 			Jobs: jobs, IDs: ids, Signals: metrics,
@@ -2700,6 +2702,7 @@ func run() error {
 		whiteboardservice.UpdateWhiteboard{Studio: boardStudio}.Descriptor(),
 		whiteboardservice.TrashWhiteboard{Studio: boardStudio}.Descriptor(),
 		whiteboardservice.RestoreWhiteboard{Studio: boardStudio}.Descriptor(),
+		whiteboardservice.CopyWhiteboard{Studio: boardStudio}.Descriptor(),
 		whiteboardservice.ExportWhiteboard{Studio: boardStudio}.Descriptor(),
 		whiteboardservice.ListWhiteboardVersions{Studio: boardStudio}.Descriptor(),
 		whiteboardservice.ReadWhiteboardVersion{Studio: boardStudio}.Descriptor(),

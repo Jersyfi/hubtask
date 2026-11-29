@@ -3837,6 +3837,10 @@ class Client:
         """Bring a whiteboard back from the trash"""
         return self._call("POST", "/whiteboards/{whiteboardId}:restore", {"whiteboardId": whiteboard_id}, None, {}, None, "none", None, "json")
 
+    def copy_whiteboard(self, whiteboard_id: str, body: dict[str, Any], *, idempotency_key: str | None = None) -> "WhiteboardRead":
+        """Copy a whiteboard"""
+        return self._call("POST", "/whiteboards/{whiteboardId}:copy", {"whiteboardId": whiteboard_id}, None, {"Idempotency-Key": idempotency_key}, body, "json", "application/json", "json")
+
     def export_whiteboard(self, whiteboard_id: str, body: "WhiteboardExportRequest") -> "WhiteboardExport":
         """Export a whiteboard"""
         return self._call("POST", "/whiteboards/{whiteboardId}:export", {"whiteboardId": whiteboard_id}, None, {}, body, "json", "application/json", "json")

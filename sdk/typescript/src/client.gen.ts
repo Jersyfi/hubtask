@@ -4836,6 +4836,11 @@ export class HubtaskClient {
     return this.call("POST", "/whiteboards/{whiteboardId}:restore", { "whiteboardId": whiteboardId }, undefined, {  }, undefined, "none", undefined, "json", options.signal);
   }
 
+  /** Copy a whiteboard */
+  copyWhiteboard(whiteboardId: string, body: NonNullable<operations["copyWhiteboard"]['requestBody']>['content']["application/json"], options: CallOptions & { readonly idempotencyKey?: string } = {}): Promise<operations["copyWhiteboard"]['responses'][201]['content']["application/json"]> {
+    return this.call("POST", "/whiteboards/{whiteboardId}:copy", { "whiteboardId": whiteboardId }, undefined, { "Idempotency-Key": options.idempotencyKey }, body, "json", "application/json", "json", options.signal);
+  }
+
   /** Export a whiteboard */
   exportWhiteboard(whiteboardId: string, body: NonNullable<operations["exportWhiteboard"]['requestBody']>['content']["application/json"], options: CallOptions = {}): Promise<operations["exportWhiteboard"]['responses'][200]['content']["application/json"]> {
     return this.call("POST", "/whiteboards/{whiteboardId}:export", { "whiteboardId": whiteboardId }, undefined, {  }, body, "json", "application/json", "json", options.signal);
