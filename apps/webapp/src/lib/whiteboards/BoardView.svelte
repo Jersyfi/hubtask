@@ -12,7 +12,7 @@
   import { LiveDocument, type LiveSocket } from '@hubtask/editor';
   import type { ReferenceTarget, WhiteboardRead } from '@hubtask/sync-engine';
   import {
-    Board, Doc, PEN_WIDTH, bounds, connectorPath, lines, linkHost, outlinePath, strokePath, withinFrame, type Element,
+    Board, Doc, PEN_WIDTH, bounds, connectorPath, isKnownKind, lines, linkHost, outlinePath, strokePath, withinFrame, type Element,
   } from '@hubtask/whiteboard';
 
   import { engine } from '../data/engine.ts';
@@ -115,7 +115,13 @@
           </marker>
         </defs>
         {#each elements as e (e.id)}
-          {#if e.kind === 'FRAME'}
+          {#if !isKnownKind(e.kind)}
+            <!-- An object from a newer Hubtask: its place, never its members (specification-client.md §3.4). -->
+            <g data-unknown-kind={e.kind}>
+              <path class="place" d={outlinePath(e)} />
+              <text x={e.x + 12} y={e.y + 24} class="words place-words">{t('app.whiteboards.kind_unknown')}</text>
+            </g>
+          {:else if e.kind === 'FRAME'}
             <path class="frame" d={outlinePath(e)} />
             <text x={e.x} y={e.y - 8} class="frame-name">{e.text}</text>
           {:else if e.kind === 'CONNECTOR'}
@@ -166,7 +172,9 @@
   .object { fill: var(--bg-raised); }
   .object.shape { stroke: var(--text-primary); stroke-width: 1.5; }
   .card { fill: var(--bg-raised); stroke: var(--border-default); }
+  .place { fill: none; stroke: var(--border-default); stroke-dasharray: 4 4; }
   .words { fill: var(--text-primary); font-size: var(--fs-100); }
+  .words.place-words { fill: var(--text-secondary); }
   .said { font-size: var(--fs-075); color: var(--text-secondary); }
   .said summary { cursor: pointer; }
   .part { margin: var(--sp-100) 0 0; font-size: var(--fs-075); font-weight: var(--fw-semibold); color: var(--text-primary); }

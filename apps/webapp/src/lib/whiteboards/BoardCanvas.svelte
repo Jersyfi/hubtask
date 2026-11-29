@@ -1084,7 +1084,7 @@
     const shown = picture(part);
     const pictures = await inlined(shown);
     return toSvg(shown, {
-      title: board.title, colours: pictureColours(), unavailable: t('app.whiteboards.card_unavailable'),
+      title: board.title, colours: pictureColours(), unavailable: t('app.whiteboards.card_unavailable'), unknown: t('app.whiteboards.kind_unknown'),
       media: (id) => ({ href: pictures.get(id), name: media.fileNameOf(id) }),
       card: (id) => {
         const target = cards.get(id.toLowerCase());

@@ -10,7 +10,7 @@
 
 import { PEN_WIDTH, strokePath } from './draw.ts';
 import { bounds, connectorPath, labelPoint } from './geometry.ts';
-import type { Element } from './scene.ts';
+import { isKnownKind, type Element } from './scene.ts';
 
 /** The outline of a sticky note, a shape, a frame or a card, as an SVG path. */
 export function outlinePath(e: Element): string {
@@ -67,6 +67,8 @@ export interface PictureOptions {
   unavailable: string;
   /** A picture's or a file's upload as the reader has it: the picture's address and the file's name. */
   media?: (mediaId: string) => { href?: string; name?: string } | undefined;
+  /** The words an object of a kind this client does not know is drawn with, in its place. */
+  unknown?: string;
   margin?: number;
 }
 
@@ -165,6 +167,12 @@ export function toSvg(elements: readonly Element[], options: PictureOptions): st
   const byId = new Map(elements.map((e) => [e.id, e]));
   const parts: string[] = [];
   for (const e of elements) {
+    if (!isKnownKind(e.kind)) {
+      // An object from a newer Hubtask: its place, never its members (specification-client.md §3.4).
+      parts.push(`<path d="${outlinePath(e)}" fill="none" stroke="${colours.line}" stroke-dasharray="4 4"/>`);
+      if (options.unknown) parts.push(words(options.unknown, e.x + 12, e.y + 4, e.width - 24, 12, colours.line));
+      continue;
+    }
     const fill = (e.color_token && colours.label(e.color_token)) || colours.surface;
     switch (e.kind) {
       case 'FRAME':

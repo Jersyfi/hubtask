@@ -92,6 +92,16 @@ test('a picture is drawn from its upload, a file as its name, and one out of rea
   assert.match(svg, /Not available/);
 });
 
+test('an object of a kind this client does not know is drawn as its dashed place with its words, never its members (specification-client §3.4)', () => {
+  const table = { id: 't', kind: 'TABLE', x: 10, y: 20, width: 300, height: 80, color_token: 'amber', text: 'Hidden', cells: [['Risk']] } as unknown as Element;
+  const svg = toSvg([table], {
+    title: 'Grid', colours: { paper: 'paper', ink: 'ink', line: 'line', surface: 'surface', label: () => 'amber-colour' }, unavailable: '-', unknown: 'An object from a newer Hubtask', margin: 0,
+  });
+  assert.match(svg, /<path d="M 10 20 H 310 V 100 H 10 Z" fill="none" stroke="line" stroke-dasharray="4 4"\/>/);
+  assert.match(svg, /An object from a newer Hubtask/);
+  assert.doesNotMatch(svg, /amber-colour|Hidden|Risk/);
+});
+
 test('a connector leaves an ellipse or a diamond at its outline, not at its box', () => {
   const diamond: Element = { id: 'd', kind: 'SHAPE', shape: 'DIAMOND', x: 0, y: 0, width: 120, height: 120 };
   const ellipse: Element = { id: 'e', kind: 'SHAPE', shape: 'ELLIPSE', x: 0, y: 0, width: 120, height: 120 };
