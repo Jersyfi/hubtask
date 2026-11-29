@@ -77,10 +77,12 @@ Never two full verification runs at once; nothing runs beside `make gate-selftes
 | S13 Coherence pass | open | | |
 | S14 Presentation | open | | |
 
-**Next step (S6):** P1 to P6 of [`stages/s6.md`](./stages/s6.md) are done, the walks `ladder`
-and `boardlevels` green. Next: P7, the presets' ladders in the person's words, then P8 and P9,
-which closes the differences from #s4 the record names. The owner's open items stand under
-[*Decisions*](#decisions). S3's R15 moves to S13.
+**Next step (S6):** P1 to P8 of [`stages/s6.md`](./stages/s6.md) are done, and of P9 the
+differences from #s3 and #s4, the screenshots and `user-experience.md`. Next: P9's runs -
+`make e2e SUITES="levels ladder boardlevels"`, the full `pnpm -r` chain, `make gate-integration`
+once - then the cut is marked complete and this step becomes the S6 checkpoint, which the steering
+session runs itself. The owner's open items stand under [*Decisions*](#decisions). S3's R15 moves
+to S13.
 
 ## Decisions
 

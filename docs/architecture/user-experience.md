@@ -1357,7 +1357,9 @@ The six groups of `configuration/ui.md` §1 stay. Inside them:
   time's and the agents' screens move from the administration column to their product home's
   last tab, their old addresses replaced by the tab (`movedTo`). *How we work* keeps *Templates*,
   *Modules* (each module's switch, its card of §2.8, and *Settings* linking to the product's tab),
-  *Types & workflows*, *Calendars & SLAs* where shared by several products, *Rules*.
+  *Types & workflows*, *Calendars & SLAs* where shared by several products, *Rules*. The level
+  editor, *Levels*, stands after *Workflows* where Workflows' option *Own levels* is in use
+  (UC-WRK-47); a hub's own levels are a section of the hub's settings.
 * **Every row is drawn** in its group — link types, rule runs, presets, limits, machines and
   apps, voice and webhooks included; no row hides under a *More* (§8.9).
 
