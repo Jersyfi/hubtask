@@ -315,13 +315,14 @@
               </fieldset>
             {/if}
             <!-- The shape is fixed once a level is made (LevelChange), so the three are drawn as the
-                 scene's cards with the level's own marked, and no control: the reason is the line below. -->
+                 scene's cards with the level's own marked by a check, not a radio's ring (choice
+                 489): nothing here looks as if it could be chosen. The reason is the line below. -->
             <div class="group">
               <p class="lbl" id="level-shape">{t('app.levels.shape')}</p>
               <ul class="shapes" aria-labelledby="level-shape">
                 {#each ['TASK', 'WORK_PACKAGE', 'ACTIVITY'] as shape (shape)}
                   <li class="opt" data-chosen={current.shape === shape ? '' : undefined} aria-current={current.shape === shape ? 'true' : undefined}>
-                    <span class="rd" aria-hidden="true"></span>
+                    <span class="mk" aria-hidden="true">{#if current.shape === shape}<Icon name="check" size="sm" />{/if}</span>
                     <span><strong class="optname"><span class="sh" data-shape={shape} aria-hidden="true"></span>{t(SHAPE_WORD[shape] ?? '')}</strong><small>{t(SHAPE_ABOUT[shape] ?? '')}</small></span>
                   </li>
                 {/each}
@@ -460,8 +461,10 @@
   .opt[data-chosen] { border-color: var(--accent-primary); background: var(--accent-primary-subtle); }
   .opt small { display: block; color: var(--text-secondary); font-size: var(--fs-075); }
   .optname { display: inline-flex; align-items: center; gap: var(--sp-100); }
-  .rd { flex: none; inline-size: var(--sp-200); block-size: var(--sp-200); margin-block-start: var(--sp-025); border: var(--bw-thick) solid var(--border-strong); border-radius: var(--r-full); }
-  .opt[data-chosen] .rd { border: calc(var(--sp-050) + var(--bw-hairline)) solid var(--accent-primary); }
+  .opt:not([data-chosen]) { color: var(--text-secondary); }
+  .mk { display: inline-grid; place-items: center; flex: none; box-sizing: border-box; inline-size: var(--sp-200); block-size: var(--sp-200); margin-block-start: var(--sp-025); border-radius: var(--r-full); }
+  .opt[data-chosen] .mk { background: var(--accent-primary); color: var(--text-inverse); }
+  .mk :global(svg) { inline-size: var(--sp-150); block-size: var(--sp-150); }
   .below { display: flex; flex-wrap: wrap; gap: var(--sp-100) var(--sp-200); }
   .belowone { display: inline-flex; align-items: center; gap: var(--sp-050); }
   .group { display: grid; gap: var(--sp-100); margin: 0; padding: 0; border: 0; }
