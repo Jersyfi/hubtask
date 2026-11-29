@@ -88,6 +88,8 @@ export class BoardStore {
   failedAttempts = $state(0);
   /** Local changes the server has not had yet, kept on the device meanwhile (unsentdocs.ts). */
   unsent = $state(0);
+  /** The last save failed and none has succeeded since: the title island says so, with *Try again* (§3.5). */
+  saveFailed = $state(false);
   isLive = $state(false);
   canUndo = $state(false);
   canRedo = $state(false);
@@ -195,6 +197,8 @@ export class BoardStore {
   #ownAt = Number.NEGATIVE_INFINITY;
   /** Saves that failed in a row; at `FAILURES_BEFORE_SILENCE` this writer stops announcing that it writes. */
   #failures = 0;
+  /** The reasons of failed saves already said in a toast, until a save succeeds: each is said once (§3.5). */
+  readonly #told = new Set<string>();
   readonly #size: SceneSize;
   /** When the first change the server has not had was taken in: no change waits more than the longest wait. */
   #firstUnsaved: number | undefined;
@@ -349,7 +353,10 @@ export class BoardStore {
     try {
       await this.keep();
     } catch (error) {
-      toast.show({ text: t('app.whiteboards.save_failed', { reason: renderProblem(error as never, messages).message }), tone: 'danger' });
+      const reason = renderProblem(error as never, messages).message;
+      if (this.#told.has(reason)) return;
+      this.#told.add(reason);
+      toast.show({ text: t('app.whiteboards.save_failed', { reason }), tone: 'danger' });
     }
   }
 
@@ -365,11 +372,14 @@ export class BoardStore {
       stored = await whiteboards.saveScene(this.board, scene as never);
     } catch (error) {
       this.#failures += 1;
+      this.saveFailed = true;
       if (this.#failures === FAILURES_BEFORE_SILENCE) this.connection?.awareness.setLocalStateField(WRITES_FIELD, undefined);
       throw error;
     }
     if (this.#failures >= FAILURES_BEFORE_SILENCE) this.connection?.awareness.setLocalStateField(WRITES_FIELD, WRITES);
     this.#failures = 0;
+    this.saveFailed = false;
+    this.#told.clear();
     this.#held = key;
     // The server's measure, until the next change re-measures what it touched.
     if (typeof stored.scene_bytes === 'number' && this.version === asked) {

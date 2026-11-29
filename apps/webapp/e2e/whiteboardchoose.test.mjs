@@ -60,7 +60,13 @@ async function open(browser, { elements = ELEMENTS, limits = {}, width = 1440, h
   const { page, context, failures } = await signedIn(browser, width, height);
   const saved = [];
   // An empty drawing, then an empty state vector, which a writer answers and so turns live: the board seeds its saved objects.
-  await context.routeWebSocket(/\/realtime\/documents\/whiteboard\//, (ws) => { ws.onMessage(() => {}); ws.send(Buffer.from([0, 1, 2, 0, 0])); ws.send(Buffer.from([0, 0, 1, 0])); });
+  // The live document's socket; `isDown` keeps it closed, as a lost network would.
+  const socket = { isDown: false, close: () => {} };
+  await context.routeWebSocket(/\/realtime\/documents\/whiteboard\//, (ws) => {
+    if (socket.isDown) { ws.close(); return; }
+    socket.close = () => ws.close();
+    ws.onMessage(() => {}); ws.send(Buffer.from([0, 1, 2, 0, 0])); ws.send(Buffer.from([0, 0, 1, 0]));
+  });
   await context.unroute('**/api/v1/**');
   await context.route('**/api/v1/**', (route) => {
     const at = new URL(route.request().url()).pathname;
@@ -87,7 +93,7 @@ async function open(browser, { elements = ELEMENTS, limits = {}, width = 1440, h
   const canvas = page.getByRole('application');
   await canvas.locator('g.object').first().waitFor({ timeout: 20_000 });
   await page.waitForFunction(() => document.querySelector('[data-board-status]')?.textContent.includes('Saved'), null, { timeout: 10_000 });
-  return { page, context, failures, saved, canvas };
+  return { page, context, failures, saved, canvas, socket };
 }
 
 /** The window point of a board point. */
@@ -184,6 +190,11 @@ test('chromium: from four fifths of a limit the board says how full it is, in wo
   const note = page.locator('[data-board-fullness]');
   await note.waitFor({ timeout: 5_000 });
   assert.match(await note.textContent(), /This whiteboard is 83 % full\.\s*5 of 6 objects\./u);
+  // One line, its first sentence bold (scene states).
+  assert.equal((await note.locator('strong').textContent()).trim(), 'This whiteboard is 83 % full.');
+  assert.ok(Number(await note.locator('strong').evaluate((b) => getComputedStyle(b).fontWeight)) >= 700, 'the first sentence is not bold');
+  const words = await note.locator('strong').evaluate((b) => { const p = b.parentElement; return { h: p.getBoundingClientRect().height, line: Number.parseFloat(getComputedStyle(p).lineHeight) || Number.parseFloat(getComputedStyle(p).fontSize) * 1.6 }; });
+  assert.ok(words.h < words.line * 1.5, `the note wraps onto a second line: ${words.h} for a line of ${words.line}`);
   // Two notes off: 3 of 6 is below four fifths, and the board says nothing.
   await canvas.focus();
   await page.keyboard.press('Tab');
@@ -362,7 +373,38 @@ test('chromium: a save the server refuses as too large is said on the screen, an
   await said.waitFor({ timeout: 5_000 });
   assert.match(await said.textContent(), /The whiteboard could not be saved: A whiteboard's objects may take at most .+; these take .+\./u);
   assert.equal(await canvas.locator('g.object').count(), ELEMENTS.length - 1, 'the board lost the change the server refused');
+  // The title island says the save failed, on its surface; the note below names the consequence and offers Try again (scene states).
+  const status = page.locator('[data-board-status]');
+  await page.waitForFunction(() => document.querySelector('[data-board-status]')?.textContent.trim() === 'Not saved', null, { timeout: 5_000 });
+  assert.equal(await status.getAttribute('data-tone'), 'danger');
+  const note = page.locator('[data-board-save-failed]');
+  assert.match(await note.textContent(), /Saving failed\.\s*Your changes stay on this device/u);
+  const asked = saved.length;
+  await note.getByRole('button', { name: 'Try again' }).click();
+  await page.waitForResponse((response) => response.request().method() === 'PATCH' && response.url().endsWith(BOARD_ID), { timeout: 10_000 });
+  assert.equal(saved.length, asked + 1, 'Try again sent no save');
+  // Refused again for the same reason: the toast is not said twice (§3.5).
+  await status.waitFor();
+  assert.ok(await page.locator('.toast[data-tone=danger]', { hasText: 'could not be saved' }).count() <= 1, 'the same refusal was said twice');
   assert.deepEqual(failures, []);
+});
+
+test('chromium: offline, the title island counts the changes not sent yet, on its warning surface (scene states)', async (t) => {
+  const browser = await sharedChromium(t);
+  const { page, context, failures, canvas, socket } = await open(browser);
+  t.after(() => context.close());
+  socket.isDown = true;
+  socket.close();
+  await page.waitForFunction(() => /Not connected/u.test(document.querySelector('[data-board-status]')?.textContent ?? ''), null, { timeout: 10_000 });
+  await canvas.focus();
+  await page.keyboard.press('Tab');
+  await page.keyboard.press('ArrowRight');
+  await page.keyboard.press('ArrowRight');
+  const status = page.locator('[data-board-status]');
+  await page.waitForFunction(() => /^\d+ changes not sent yet$/u.test(document.querySelector('[data-board-status]')?.textContent.trim() ?? ''), null, { timeout: 5_000 });
+  assert.equal(await status.getAttribute('data-tone'), 'warning');
+  assert.equal(await status.getAttribute('data-glyph'), 'cloud-off');
+  assert.deepEqual(failures.filter((each) => !/WebSocket/u.test(each)), []);
 });
 
 test('chromium 390 px: on a phone the bar\'s line says how full the board is, and the banner its title alone (W-14, scene states)', async (t) => {

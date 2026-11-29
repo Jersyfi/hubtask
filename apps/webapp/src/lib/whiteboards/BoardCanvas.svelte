@@ -32,7 +32,7 @@
   import FileHint from './chrome/FileHint.svelte';
   import FirstUse from './chrome/FirstUse.svelte';
   import FollowNote from './chrome/FollowNote.svelte';
-  import FullnessNote from './chrome/FullnessNote.svelte';
+  import BoardNotes from './chrome/BoardNotes.svelte';
   import ObjectMenu from './chrome/ObjectMenu.svelte';
   import FramePager from './chrome/FramePager.svelte';
   import AddressDialog from './chrome/dialogs/AddressDialog.svelte';
@@ -201,7 +201,7 @@
 
     <FollowNote {presence} />
 
-    <FullnessNote {store} />
+    <BoardNotes {store} />
 
     <FramePager {store} />
 

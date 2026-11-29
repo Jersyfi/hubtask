@@ -6,7 +6,8 @@
   // phone the frame's bar holds them all (scene board, L-11): the island hands the menu and the
   // saving state to the bar and keeps only the heading, which is read there, not drawn.
   import type { Snippet } from 'svelte';
-  import { BarSeam, CanvasIsland, Icon, IconButton, Menu, VisuallyHidden, type MenuItem } from '@hubtask/design-system/components';
+  import { BarSeam, CanvasIsland, Icon, IconButton, Menu, Tooltip, VisuallyHidden, type MenuItem } from '@hubtask/design-system/components';
+  import type { IconName } from '@hubtask/design-system/icons';
 
   import { live } from '../../data/live.svelte.ts';
   import { isLiveUnreachable } from '../../data/liveunreachable.ts';
@@ -26,19 +27,24 @@
   const { store, heading, back, onnavigate, boardMenu }: Props = $props();
   const writable = $derived(store.writable);
 
-  const statusText = $derived(
-    store.status === 'refused' ? t('app.whiteboards.status_refused')
-    : store.unsent > 0 ? t('app.whiteboards.status_unsent', { count: String(store.unsent) })
-    : isLiveUnreachable(store.status, store.failedAttempts, live.state) ? t('app.whiteboards.status_unreachable')
-    : store.status === 'offline' ? t('app.whiteboards.status_offline')
-    : !store.isLive ? t('app.whiteboards.status_connecting')
-    : writable ? t('app.whiteboards.status_saved')
-    : t('app.whiteboards.status_reading'),
-  );
-  /** Everything is saved and the board is live: the tick and the word, never a colour alone (rule 3). */
-  const isSaved = $derived(store.isLive && store.unsent === 0 && store.status !== 'offline' && store.status !== 'refused');
-  /** A writer's board saved shows the scene's cloud; a reader's, live, the eye with "you can look" (scene states). */
-  const glyph = $derived(isSaved ? (writable ? 'cloud-check' : 'eye') : undefined);
+  /**
+   * The saving state in a few words, its sentence in the bubble (scene states): unsent changes and a
+   * failed save in their status surface with a glyph, so the words never rest on a colour alone.
+   */
+  const state = $derived.by<{ word: string; detail?: string; tone?: 'warning' | 'danger'; glyph?: IconName }>(() => {
+    if (store.status === 'refused') return { word: t('app.whiteboards.status_refused') };
+    if (writable && store.unsent > 0) return { word: t('app.whiteboards.status_unsent_short', { count: String(store.unsent) }), detail: t('app.whiteboards.status_unsent', { count: String(store.unsent) }), tone: 'warning', glyph: 'cloud-off' };
+    if (isLiveUnreachable(store.status, store.failedAttempts, live.state)) return { word: t('app.whiteboards.status_unreachable') };
+    if (store.status === 'offline') return { word: t('app.whiteboards.status_offline') };
+    if (!store.isLive) return { word: t('app.whiteboards.status_connecting') };
+    if (!writable) return { word: t('app.whiteboards.status_read_only'), detail: t('app.whiteboards.status_reading'), glyph: 'eye' };
+    if (store.saveFailed) return { word: t('app.whiteboards.status_failed'), detail: t('app.whiteboards.save_failed_detail'), tone: 'danger', glyph: 'circle-alert' };
+    return { word: t('app.whiteboards.status_saved'), glyph: 'cloud-check' };
+  });
+  const statusText = $derived(state.word);
+  /** Everything is saved and the board is live: the cloud and the word, never a colour alone (rule 3). */
+  const isSaved = $derived(writable && store.isLive && store.unsent === 0 && store.status !== 'offline' && store.status !== 'refused' && !store.saveFailed);
+  const glyph = $derived(state.glyph);
 
   const menuItems = $derived<MenuItem[]>([
     ...(writable ? [{ id: 'template', label: t('app.whiteboards.template_put_menu'), icon: 'layout-template' as const }] : []),
@@ -82,6 +88,12 @@
   $effect(() => (viewport.isCompact ? page.annotate({ text: phoneLine, icon: glyph }) : undefined));
 </script>
 
+{#snippet status()}
+  <span class="status" class:saved={isSaved} data-tone={state.tone} aria-live="polite" data-board-status data-glyph={glyph}>
+    {#if glyph}<Icon name={glyph} size="sm" />{/if}{statusText}
+  </span>
+{/snippet}
+
 {#if viewport.isCompact}
   <div class="phone-heading">
     {@render heading()}
@@ -91,9 +103,11 @@
   <CanvasIsland corner="top-start" class="island top-left" label={t('app.whiteboards.island_title')} data-board-island="title" bind:element={store.islands.title} bind:width={store.islands.titleWidth}>
     {#if back}<IconButton size="sm" icon="chevron-left" tone="subtle" label={t('app.whiteboards.back_to_boards')} onclick={() => onnavigate(back)} />{/if}
     <div class="name">{@render heading()}</div>
-    <span class="status" class:saved={isSaved} aria-live="polite" data-board-status data-glyph={glyph}>
-      {#if glyph}<Icon name={glyph} size="sm" />{/if}{statusText}
-    </span>
+    {#if state.detail}
+      <Tooltip text={statusText} detail={state.detail} placement={{ side: 'block-end', align: 'start' }}>{@render status()}</Tooltip>
+    {:else}
+      {@render status()}
+    {/if}
     <BarSeam />
     <Menu label={t('app.whiteboards.board_menu')} items={menuItems} onselect={menuChose} placement={{ side: 'block-end', align: 'end' }}>
       {#snippet trigger(props)}
@@ -110,4 +124,7 @@
   /* The glyph and the word say it in the secondary tone: a status colour stands only on its
      surface (design-system.md §6 rule 3, which lint-status holds), so no success colour on the cloud. */
   .status :global(.icon) { flex: none; }
+  /* Unsent changes and a failed save stand on their status surface, glyph and word in its text tone. */
+  .status[data-tone='warning'] { padding-block: var(--sp-025); border-radius: var(--r-sm); background: var(--status-warning-surface); color: var(--status-warning-text); }
+  .status[data-tone='danger'] { padding-block: var(--sp-025); border-radius: var(--r-sm); background: var(--status-danger-surface); color: var(--status-danger-text); }
 </style>

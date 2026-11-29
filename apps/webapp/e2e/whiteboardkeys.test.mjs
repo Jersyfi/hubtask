@@ -276,9 +276,9 @@ test('chromium: a reader\'s dock holds select and hand and ends there (§11.6)',
   // Nothing after hand: no Insert, and no seam before nothing.
   assert.equal(await dock.locator('[data-bar-seam]').count(), 0, 'a seam stands in a reader\'s dock');
   assert.equal(await dock.getByRole('button', { name: 'Insert' }).count(), 0);
-  // The status says the reader may look, with the eye, not the writer's saved glyph (scene states).
+  // The status says the reader may look, in the short word with the eye, not the writer's saved glyph (scene states).
   const status = page.locator('[data-board-status]');
-  await page.waitForFunction(() => document.querySelector('[data-board-status]')?.textContent.includes('You can look at this whiteboard.'), null, { timeout: 5_000 });
+  await page.waitForFunction(() => document.querySelector('[data-board-status]')?.textContent.trim() === 'Read only', null, { timeout: 5_000 });
   assert.equal(await status.getAttribute('data-glyph'), 'eye');
   // The two tools the dock holds answer their keys; another tool's letter does nothing.
   await page.getByRole('application').focus();
