@@ -30,7 +30,8 @@ export type Gesture =
   | { kind: 'box'; from: Point; to: Point; base: readonly string[] }
   /** Two fingers: the board point under their start midpoint stays under their midpoint. */
   | { kind: 'pinch'; ids: readonly [number, number]; distance: number; mid: Point; view: Viewport }
-  | { kind: 'move'; startX: number; startY: number; anchor: string; originX: number; originY: number; guides: readonly Guide[] }
+  /** `copies`: pressed with Alt, the first drag past the still reach puts a copy of the choice, which then moves (§5.3). */
+  | { kind: 'move'; startX: number; startY: number; anchor: string; originX: number; originY: number; guides: readonly Guide[]; copies?: true }
   /** A grip dragged: the chosen boxes at the press and their common box, which the grip's opposite side holds. */
   | { kind: 'resize'; grip: Grip; area: Box; items: readonly Placed[] }
   /** `side`: drawn from a quick handle, whose press without a drag puts the neighbour there. */
@@ -51,6 +52,7 @@ export interface PointerInfo {
   shift: boolean;
   /** Ctrl or ⌘. */
   ctrl: boolean;
+  alt: boolean;
   /** The button pressed: 0 the main one, 1 the middle, 2 the secondary. */
   button: number;
   /** When, in milliseconds of the page's clock. */
@@ -84,6 +86,10 @@ export interface CommandArgs {
   'resize.boxes': { boxes: readonly Placed[] };
   /** A quick handle pressed and let go: the object's neighbour on that side. */
   'neighbour.put': { of: string; side: Side };
+  /** The choice copied where it stands, the copies chosen; the move under way then carries them. */
+  'choice.copy': { ids: readonly string[] };
+  /** A double click on an object: its words edited, its file opened. */
+  'object.open': { id: string };
   /** An object of a kind put at a board point, its words then edited. */
   'object.put': { kind: ElementKind; at: Point };
   /** A connector the tool drew; `announce` where it came from a handle's drag. */

@@ -241,7 +241,6 @@ test('chromium: several chosen have one box with eight grips; a grip sizes them 
   assert.equal(await set.count(), 1);
   assert.deepEqual(await set.locator('[data-handle]').evaluateAll((all) => all.map((h) => h.getAttribute('data-handle')).sort()),
     ['e', 'n', 'ne', 'nw', 'quick-e', 'quick-n', 'quick-s', 'quick-w', 's', 'se', 'sw', 'w']);
-
   // Two notes boxed: one box round both, its grips and no quick handle.
   // From below the end of the two, where the bar above the first does not stand.
   const release = await drag(page, { x: 400, y: 160 }, { x: -20, y: -20 });
@@ -268,5 +267,40 @@ test('chromium: several chosen have one box with eight grips; a grip sizes them 
   const quick = await set.locator('[data-handle=quick-s]').boundingBox();
   await page.mouse.click(quick.x + quick.width / 2, quick.y + quick.height / 2);
   await page.waitForFunction((n) => document.querySelectorAll('svg[role=application] g.object').length === n, objects + 1, { timeout: 5_000 });
+  assert.deepEqual(failures, []);
+});
+
+test('chromium: Alt and a drag put a copy and move it, the original stays; a double click on the empty board puts a note there, editing (§5.3)', async (t) => {
+  const browser = await sharedChromium(t);
+  const { page, context, failures, saved, canvas } = await open(browser);
+  t.after(() => context.close());
+  // The lone note below, dragged 300 to the end with Alt held.
+  const release = await drag(page, { x: 80, y: 400 }, { x: 380, y: 400 }, 'Alt');
+  await release();
+  await page.waitForResponse((response) => response.request().method() === 'PATCH' && response.url().endsWith(BOARD_ID), { timeout: 10_000 });
+  let elements = saved.at(-1).elements;
+  assert.equal(elements.length, ELEMENTS.length + 1, 'Alt and a drag did not put a copy');
+  const original = elements.find((e) => e.id === 'n4');
+  const copied = elements.find((e) => !ELEMENTS.some((each) => each.id === e.id));
+  assert.deepEqual([original.x, original.y], [0, 320], 'the original moved');
+  assert.deepEqual([copied.text, copied.x, copied.y], ['Flaky tests', 300, 320], 'the copy was not moved by the drag');
+  // The copy names its maker, who made it now.
+  const choice = await chosen(canvas);
+  assert.ok(choice.length === 1 && choice[0].startsWith('Flaky tests') && choice[0] !== 'Flaky tests', `the copy is not the choice: ${choice}`);
+
+  // A double click on the empty board: a note at that point, its field open.
+  const at = await screenOf(page, 600, 500);
+  await page.mouse.dblclick(at.x, at.y);
+  const field = page.locator('textarea.editor');
+  await field.waitFor({ timeout: 5_000 });
+  await field.fill('Double');
+  await page.keyboard.press('Escape');
+  await field.waitFor({ state: 'detached', timeout: 5_000 });
+  await page.waitForResponse((response) => response.request().method() === 'PATCH' && (response.request().postData() ?? '').includes('"Double"'), { timeout: 10_000 });
+  elements = saved.at(-1).elements;
+  const note = elements.find((e) => e.text === 'Double');
+  assert.ok(note, 'the double click put no note');
+  assert.equal(note.kind, 'STICKY');
+  assert.deepEqual([note.x + note.width / 2, note.y + note.height / 2], [600, 500], 'the note is not where the double click was');
   assert.deepEqual(failures, []);
 });

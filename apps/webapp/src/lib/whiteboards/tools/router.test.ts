@@ -7,7 +7,7 @@ import assert from 'node:assert/strict';
 import { hit, type Element, type Point } from '@hubtask/whiteboard';
 
 import { wheeled } from './hand.ts';
-import { IDLE, handleDown, held, longPressed, pointerCancel, pointerDown, pointerMove, pointerUp, type RouterState } from './router.ts';
+import { IDLE, doubleClicked, handleDown, held, longPressed, pointerCancel, pointerDown, pointerMove, pointerUp, type RouterState } from './router.ts';
 import type { Effect, PointerInfo, Tool, World } from './types.ts';
 
 const NOTE: Element = { id: 'n1', kind: 'STICKY', x: 0, y: 0, width: 100, height: 100, text: 'One' };
@@ -22,7 +22,7 @@ function world(tool: Tool, extra: Partial<World> = {}): World {
     hitAt: (p) => hit(ELEMENTS, p, byId), get: (id) => byId.get(id), all: () => ELEMENTS, ...extra,
   };
 }
-const pointer = (at: Point, extra: Partial<PointerInfo> = {}): PointerInfo => ({ id: 1, type: 'mouse', client: at, screen: at, at, shift: false, ctrl: false, button: 0, time: 0, ...extra });
+const pointer = (at: Point, extra: Partial<PointerInfo> = {}): PointerInfo => ({ id: 1, type: 'mouse', client: at, screen: at, at, shift: false, ctrl: false, alt: false, button: 0, time: 0, ...extra });
 const ids = (effects: readonly Effect[]) => effects.map((e) => (e.kind === 'command' ? e.id : e.kind));
 
 test('a press is captured, and select takes what no other tool takes', () => {
@@ -189,4 +189,28 @@ test('a cancelled pointer ends the gesture where it stands and drops what it dre
     const cancelled = pointerCancel(s, 1);
     assert.deepEqual([cancelled.state.gesture, cancelled.effects], [undefined, []], `${tool}: nothing is put`);
   }
+});
+
+test('Alt and a drag put a copy of the choice and move the copy; Alt and a click put nothing (§5.3)', () => {
+  const w = world('select', { selected: ['n1'] });
+  const down = pointerDown(IDLE, pointer({ x: 50, y: 50 }, { alt: true }), w);
+  assert.equal(down.state.gesture?.kind === 'move' && down.state.gesture.copies, true);
+  assert.deepEqual(ids(down.effects), ['capture'], 'the press alone puts a copy');
+  assert.deepEqual(ids(pointerUp(down.state, pointer({ x: 50, y: 50 }, { alt: true }), w).effects), ['release'], 'a click with Alt put a copy');
+  const near = pointerMove(down.state, pointer({ x: 52, y: 51 }, { alt: true }), w);
+  assert.deepEqual(near.effects, [], 'a move within the still reach put a copy');
+  const away = pointerMove(down.state, pointer({ x: 80, y: 50 }, { alt: true }), w);
+  assert.deepEqual(away.effects, [{ kind: 'command', id: 'choice.copy', args: { ids: ['n1'] } }]);
+  assert.equal(away.state.gesture?.kind === 'move' && away.state.gesture.copies, undefined, 'the copy is put once');
+  assert.equal(pointerDown(IDLE, pointer({ x: 50, y: 50 }, { alt: true }), world('select', { isWritable: false })).state.gesture, undefined, 'a reader copies');
+});
+
+test('a double click on the empty board puts a note there; on an object it edits it or opens its file (§5.3, S-12)', () => {
+  assert.deepEqual(doubleClicked(pointer({ x: 2000, y: 2000 }), world('select')), [{ kind: 'command', id: 'object.put', args: { kind: 'STICKY', at: { x: 2000, y: 2000 } } }]);
+  // A frame's empty body is the empty board; its name is the frame.
+  assert.deepEqual(doubleClicked(pointer({ x: 200, y: 300 }), world('select')), [{ kind: 'command', id: 'object.put', args: { kind: 'STICKY', at: { x: 200, y: 300 } } }]);
+  assert.deepEqual(doubleClicked(pointer({ x: 200, y: -60 }), world('select')), [{ kind: 'command', id: 'object.open', args: { id: 'f1' } }]);
+  assert.deepEqual(doubleClicked(pointer({ x: 50, y: 50 }), world('select')), [{ kind: 'command', id: 'object.open', args: { id: 'n1' } }]);
+  assert.deepEqual(doubleClicked(pointer({ x: 2000, y: 2000 }), world('select', { isWritable: false })), [], 'a reader put a note');
+  assert.deepEqual(doubleClicked(pointer({ x: 2000, y: 2000 }), world('STROKE')), [], 'a pen put a note');
 });

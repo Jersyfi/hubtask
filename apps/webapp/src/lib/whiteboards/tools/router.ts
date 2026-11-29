@@ -110,6 +110,12 @@ export function pointerMove(s0: RouterState, pointer: PointerInfo, world: World)
     case 'box':
       return { state: { ...s, gesture: { ...g, to: at } }, effects: [] };
     case 'move': {
+      if (g.copies) {
+        // Alt held: the first drag puts the copy, which the gesture moves from here on.
+        if (Math.hypot(at.x - g.startX, at.y - g.startY) * world.view.zoom <= select.STILL_REACH) return { state: s, effects: [] };
+        const { copies: _, ...moving } = g;
+        return { state: { ...s, gesture: moving }, effects: [command('choice.copy', { ids: world.selected })] };
+      }
       const step = select.moved(g, at, world);
       return { state: step.state === g ? s : { ...s, gesture: step.state }, effects: step.effects };
     }
@@ -146,6 +152,15 @@ export function longPressed(s: RouterState, world: World): Step<RouterState> {
   }
   if (g?.kind === 'press') return { state: { ...s, gesture: undefined }, effects: [{ kind: 'menu', at: { x: g.startX, y: g.startY }, target: g.target }] };
   return { state: s, effects: [] };
+}
+
+/** A double click with select: on the empty board, a frame's body included, a note there; on an object its words or its file. */
+export function doubleClicked(pointer: PointerInfo, world: World): readonly Effect[] {
+  if (world.tool !== 'select') return [];
+  const hitTarget = world.hitAt(pointer.at);
+  const target = hitTarget?.kind === 'FRAME' ? select.frameAt(world, pointer.at) : hitTarget ?? select.frameAt(world, pointer.at);
+  if (target) return [command('object.open', { id: target.id })];
+  return world.isWritable ? [command('object.put', { kind: 'STICKY', at: pointer.at })] : [];
 }
 
 /** A pointer the browser took back (`pointercancel`, `lostpointercapture`). */

@@ -32,7 +32,7 @@
   import type { SessionState } from '../store/sessionstate.svelte.ts';
   import { wheeled } from '../tools/hand.ts';
   import { HOLD_MS, LONG_PRESS_MS } from '../tools/select.ts';
-  import { IDLE, handleDown, held, longPressed, pointerCancel, pointerDown, pointerMove, pointerUp, type RouterState } from '../tools/router.ts';
+  import { IDLE, doubleClicked, handleDown, held, longPressed, pointerCancel, pointerDown, pointerMove, pointerUp, type RouterState } from '../tools/router.ts';
   import type { CommandEffect, PointerInfo, Step, World } from '../tools/types.ts';
   import BoardSvg from './BoardSvg.svelte';
   import type { RenderContext } from './render/context.ts';
@@ -92,10 +92,10 @@
     return toBoard(store.view, screenOf(event));
   }
 
-  function pointerOf(event: PointerEvent): PointerInfo {
+  function pointerOf(event: PointerEvent | MouseEvent): PointerInfo {
     return {
-      id: event.pointerId, type: event.pointerType, client: { x: event.clientX, y: event.clientY }, screen: screenOf(event), at: pointOf(event),
-      shift: event.shiftKey, ctrl: event.ctrlKey || event.metaKey, button: event.button, time: performance.now(),
+      id: 'pointerId' in event ? event.pointerId : 0, type: 'pointerType' in event ? event.pointerType : 'mouse', client: { x: event.clientX, y: event.clientY }, screen: screenOf(event), at: pointOf(event),
+      shift: event.shiftKey, ctrl: event.ctrlKey || event.metaKey, alt: event.altKey, button: event.button, time: performance.now(),
     };
   }
 
@@ -147,6 +147,18 @@
       case 'neighbour.put': {
         const of = store.model.get(effect.args.of);
         if (of && (of.kind === 'STICKY' || of.kind === 'SHAPE')) store.addNeighbour(of, ({ n: 'above', e: 'right', s: 'below', w: 'left' } as const)[effect.args.side]);
+        break;
+      }
+      case 'choice.copy': {
+        const copies = store.copyInPlace(effect.args.ids);
+        const g = router.gesture;
+        if (g?.kind === 'move') router = { ...router, gesture: { ...g, anchor: copies.get(g.anchor) ?? g.anchor } };
+        break;
+      }
+      case 'object.open': {
+        const target = store.model.get(effect.args.id);
+        if (target && (target.kind === 'FILE' || target.kind === 'IMAGE')) void store.openFile(target.media_id);
+        else if (target) store.edit(target.id);
         break;
       }
       case 'object.put': {
@@ -395,11 +407,7 @@
   oncontextmenu={contextMenu}
   onwheel={wheel}
   onkeydown={key}
-  ondblclick={(event) => {
-    const target = store.hitAt(pointOf(event));
-    if (target && (target.kind === 'FILE' || target.kind === 'IMAGE')) store.openFile(target.media_id);
-    else if (target) store.edit(target.id);
-  }}
+  ondblclick={(event) => run({ state: router, effects: doubleClicked(pointerOf(event), world()) }, event)}
 >
   <BoardSvg
     view={store.view}

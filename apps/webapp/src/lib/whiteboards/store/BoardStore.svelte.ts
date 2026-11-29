@@ -829,6 +829,16 @@ export class BoardStore {
     this.putAll(pasted, t('app.whiteboards.pasted', { count: String(pasted.length) }));
   }
 
+  /** The chosen objects copied where they stand and chosen (Alt and a drag); answers each original's copy. */
+  copyInPlace(ids: readonly string[]): Map<string, string> {
+    const copied = copy(this.elements, ids);
+    const area = bounds(copied.elements);
+    if (!area) return new Map();
+    const pasted = paste(copied, { x: (area.left + area.right) / 2, y: (area.top + area.bottom) / 2 }, () => elementId());
+    this.putAll(pasted, t('app.whiteboards.pasted', { count: String(pasted.length) }));
+    return new Map(copied.elements.map((e, i) => [e.id, pasted[i]?.id ?? e.id]));
+  }
+
   group(): void {
     this.model.group(this.selected, elementId());
     announcer.say(t('app.whiteboards.grouped', { count: String(this.selected.length) }));

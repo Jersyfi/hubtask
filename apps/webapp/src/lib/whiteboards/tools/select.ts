@@ -40,7 +40,7 @@ export function takesFrame(frame: Element, at: Point, zoom: number): boolean {
 }
 
 /** The frame whose name or edge band lies under a point, the topmost first. */
-function frameAt(world: World, at: Point): Element | undefined {
+export function frameAt(world: World, at: Point): Element | undefined {
   for (let i = world.shown.length - 1; i >= 0; i -= 1) {
     const e = world.shown[i];
     if (e?.kind === 'FRAME' && takesFrame(e, at, world.view.zoom)) return e;
@@ -62,8 +62,9 @@ export function down(pointer: PointerInfo, world: World, hitTarget: Element | un
     else if (!selected.includes(target.id)) effects.push(command('select.choose', { ids: [target.id] }));
     // A connector follows the objects it joins: chosen, it is changed from the bar, not dragged.
     const moves = world.isWritable && target.kind !== 'CONNECTOR';
+    const copies = pointer.alt && !target.locked ? { copies: true as const } : {};
     return {
-      state: moves ? { kind: 'move', startX: pointer.at.x, startY: pointer.at.y, anchor: target.id, originX: target.x, originY: target.y, guides: [] } : undefined,
+      state: moves ? { kind: 'move', startX: pointer.at.x, startY: pointer.at.y, anchor: target.id, originX: target.x, originY: target.y, guides: [], ...copies } : undefined,
       effects,
     };
   }
