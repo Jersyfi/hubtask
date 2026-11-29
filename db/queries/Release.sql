@@ -53,7 +53,8 @@ LIMIT sqlc.arg('max')::int;
 
 -- name: TrashRelease :execrows
 -- Puts a planned release in the trash; a released one is the hub's record and stays.
-UPDATE release SET deleted_at = sqlc.arg('at'), updated_at = sqlc.arg('at'), version = version + 1
+UPDATE release SET deleted_at = sqlc.arg('at'), updated_at = sqlc.arg('at'), version = version + 1,
+  deleted_by_type = NULLIF(sqlc.arg('by_type')::text, ''), deleted_by_id = sqlc.narg('by')::uuid
 WHERE tenant_id = current_tenant_id() AND id = sqlc.arg('id')::uuid AND deleted_at IS NULL
   AND state = 'PLANNED';
 
@@ -64,7 +65,8 @@ DELETE FROM release_entry
 WHERE tenant_id = current_tenant_id() AND release_id = sqlc.arg('release_id')::uuid;
 
 -- name: RestoreRelease :execrows
-UPDATE release SET deleted_at = NULL, updated_at = sqlc.arg('at'), version = version + 1
+UPDATE release SET deleted_at = NULL, updated_at = sqlc.arg('at'), version = version + 1,
+  deleted_by_type = NULL, deleted_by_id = NULL
 WHERE tenant_id = current_tenant_id() AND id = sqlc.arg('id')::uuid AND deleted_at IS NOT NULL;
 
 -- name: ListReleaseEntries :many

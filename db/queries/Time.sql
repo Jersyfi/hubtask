@@ -34,12 +34,14 @@ WHERE tenant_id = current_tenant_id() AND id = sqlc.arg('id')::uuid AND deleted_
 
 -- name: TrashTimeRecord :execrows
 -- Puts a record in the trash: no sum, report or export counts it while it is there.
-UPDATE time_record SET deleted_at = sqlc.arg('at'), updated_at = sqlc.arg('at'), version = version + 1
+UPDATE time_record SET deleted_at = sqlc.arg('at'), updated_at = sqlc.arg('at'), version = version + 1,
+  deleted_by_type = NULLIF(sqlc.arg('by_type')::text, ''), deleted_by_id = sqlc.narg('by')::uuid
 WHERE tenant_id = current_tenant_id() AND id = sqlc.arg('id')::uuid AND deleted_at IS NULL
   AND version = sqlc.arg('expected_version')::int;
 
 -- name: RestoreTimeRecord :execrows
-UPDATE time_record SET deleted_at = NULL, updated_at = sqlc.arg('at'), version = version + 1
+UPDATE time_record SET deleted_at = NULL, updated_at = sqlc.arg('at'), version = version + 1,
+  deleted_by_type = NULL, deleted_by_id = NULL
 WHERE tenant_id = current_tenant_id() AND id = sqlc.arg('id')::uuid AND deleted_at IS NOT NULL;
 
 -- name: FindTimeRecord :one

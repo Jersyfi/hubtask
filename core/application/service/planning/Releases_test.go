@@ -27,9 +27,10 @@ var (
 
 // releaseStore keeps releases in memory with the table's index: one release per entry.
 type releaseStore struct {
-	releases map[shared.ID]domain.Release
-	members  map[shared.ID][]planrepo.ReleaseMember
-	done     map[shared.ID]bool
+	trashedBy shared.ID
+	releases  map[shared.ID]domain.Release
+	members   map[shared.ID][]planrepo.ReleaseMember
+	done      map[shared.ID]bool
 	// stale is what a read outside a transaction answers: the release before a concurrent change.
 	stale map[shared.ID]domain.Release
 	// bin holds the trashed releases, which no other read answers.
@@ -84,7 +85,8 @@ func (s *releaseStore) List(_ context.Context, hub shared.ID, state domain.Relea
 	return out, nil
 }
 
-func (s *releaseStore) Trash(_ context.Context, id shared.ID, _ time.Time) error {
+func (s *releaseStore) Trash(_ context.Context, id, by shared.ID, _ shared.ActorKind, _ time.Time) error {
+	s.trashedBy = by
 	r, ok := s.releases[id]
 	if !ok || r.State != domain.ReleasePlanned {
 		return shared.ErrNotFound.WithDetail("releases.not_found")
@@ -250,6 +252,9 @@ func TestATrashedReleaseComesBackPlannedWithoutItsEntries(t *testing.T) {
 	}
 	if err := (DeleteRelease{Planner: f.planner}).Execute(ctx, actor(), release.ID); err != nil {
 		t.Fatal(err)
+	}
+	if store.trashedBy != accountID {
+		t.Errorf("the release is trashed by %s, want the caller", store.trashedBy)
 	}
 	if _, err := (ReadRelease{Planner: f.planner}).Execute(ctx, actor(), release.ID); !errors.Is(err, shared.ErrNotFound) {
 		t.Errorf("a trashed release read as %v, want not found", err)

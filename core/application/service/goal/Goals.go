@@ -807,7 +807,7 @@ func (h DeleteGoal) Descriptor() usecase.Descriptor {
 				if err != nil {
 					return err
 				}
-				if err := s.Store.TrashGoal(ctx, g, expected, now); err != nil {
+				if err := s.Store.TrashGoal(ctx, g, expected, actor.AccountID, actor.Kind, now); err != nil {
 					return err
 				}
 				if err := s.changed(ctx, actor, GoalEntity, id, g.HubID, nil); err != nil {

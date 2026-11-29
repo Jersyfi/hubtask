@@ -44811,9 +44811,8 @@ components:
             - $ref: "#/components/schemas/Actor"
             - type: "null"
           description: >
-            Who put it there. Null for a goal, a dashboard, a sprint, a release and a time record,
-            whose rows keep no such column, and for anything deleted before the columns existed:
-            answering from the audit trail would be taking a fact out of a source behind a
+            Who put it there, for every kind. Null for anything deleted before its kind kept who
+            did it: answering from the audit trail would be taking a fact out of a source behind a
             permission most members do not hold - which is the whole reason this field is on the
             projection rather than left to a client to join.
         title:

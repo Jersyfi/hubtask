@@ -122,9 +122,9 @@ type Sprints interface {
 	// Mine returns the running sprints holding an entry assigned to the account, the soonest to
 	// end first, at most limit.
 	Mine(ctx context.Context, accountID shared.ID, limit int) ([]MySprint, error)
-	// Trash puts a planned sprint in the trash and ends its open memberships, or reports
-	// ErrNotFound.
-	Trash(ctx context.Context, id shared.ID, at time.Time) error
+	// Trash puts a planned sprint in the trash, by whom, and ends its open memberships, or
+	// reports ErrNotFound.
+	Trash(ctx context.Context, id, by shared.ID, kind shared.ActorKind, at time.Time) error
 	// Restore brings a trashed sprint back, or reports ErrNotFound.
 	Restore(ctx context.Context, id shared.ID, at time.Time) error
 	// Entries returns a sprint's memberships, open and past, at most max.
@@ -188,9 +188,9 @@ type Releases interface {
 	Lock(ctx context.Context, id shared.ID) (planning.Release, error)
 	// List returns a hub's releases, the latest day first, of one state or all, at most max.
 	List(ctx context.Context, hubID shared.ID, state planning.ReleaseState, limit int) ([]planning.Release, error)
-	// Trash puts a planned release in the trash and removes its entries' membership, or reports
-	// ErrNotFound.
-	Trash(ctx context.Context, id shared.ID, at time.Time) error
+	// Trash puts a planned release in the trash, by whom, and removes its entries' membership, or
+	// reports ErrNotFound.
+	Trash(ctx context.Context, id, by shared.ID, kind shared.ActorKind, at time.Time) error
 	// Restore brings a trashed release back, or reports ErrNotFound.
 	Restore(ctx context.Context, id shared.ID, at time.Time) error
 	// Entries returns a release's entries that are not trashed, at most max.

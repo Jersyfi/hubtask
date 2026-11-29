@@ -515,7 +515,7 @@ func (h DeleteDashboard) Descriptor() usecase.Descriptor {
 			}
 			now := s.Clock.Now()
 			if err := s.UnitOfWork.Within(ctx, actor.PersistenceScope(), func(ctx context.Context) error {
-				if err := s.Store.TrashDashboard(ctx, id, expected, now); err != nil {
+				if err := s.Store.TrashDashboard(ctx, id, expected, actor.AccountID, actor.Kind, now); err != nil {
 					return err
 				}
 				if err := s.changed(ctx, actor, DashboardEntity, id, current.HubID, nil); err != nil {

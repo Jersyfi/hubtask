@@ -168,8 +168,8 @@ func (PlanningReleases) Trashed(ctx context.Context, id shared.ID) (planning.Rel
 	return releaseFrom(sqlc.FindReleaseRow(row))
 }
 
-// Trash puts a planned release in the trash and removes its memberships.
-func (PlanningReleases) Trash(ctx context.Context, id shared.ID, at time.Time) error {
+// Trash puts a planned release in the trash, by whom, and removes its memberships.
+func (PlanningReleases) Trash(ctx context.Context, id, by shared.ID, kind shared.ActorKind, at time.Time) error {
 	queries, err := queriesFrom(ctx)
 	if err != nil {
 		return err
@@ -178,7 +178,11 @@ func (PlanningReleases) Trash(ctx context.Context, id shared.ID, at time.Time) e
 	if err != nil {
 		return err
 	}
-	affected, err := queries.TrashRelease(ctx, sqlc.TrashReleaseParams{At: timestampOf(at), ID: key})
+	actor, err := optionalUUID(by)
+	if err != nil {
+		return err
+	}
+	affected, err := queries.TrashRelease(ctx, sqlc.TrashReleaseParams{At: timestampOf(at), ID: key, By: actor, ByType: string(kind)})
 	if err != nil {
 		return planningError(err, "trashing a release")
 	}

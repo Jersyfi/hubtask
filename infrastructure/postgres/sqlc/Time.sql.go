@@ -603,7 +603,8 @@ func (q *Queries) LockTimesheetWeek(ctx context.Context, arg LockTimesheetWeekPa
 }
 
 const restoreTimeRecord = `-- name: RestoreTimeRecord :execrows
-UPDATE time_record SET deleted_at = NULL, updated_at = $1, version = version + 1
+UPDATE time_record SET deleted_at = NULL, updated_at = $1, version = version + 1,
+  deleted_by_type = NULL, deleted_by_id = NULL
 WHERE tenant_id = current_tenant_id() AND id = $2::uuid AND deleted_at IS NOT NULL
 `
 
@@ -774,20 +775,29 @@ func (q *Queries) SumTimeOnEntries(ctx context.Context, entryIds []pgtype.UUID) 
 }
 
 const trashTimeRecord = `-- name: TrashTimeRecord :execrows
-UPDATE time_record SET deleted_at = $1, updated_at = $1, version = version + 1
-WHERE tenant_id = current_tenant_id() AND id = $2::uuid AND deleted_at IS NULL
-  AND version = $3::int
+UPDATE time_record SET deleted_at = $1, updated_at = $1, version = version + 1,
+  deleted_by_type = NULLIF($2::text, ''), deleted_by_id = $3::uuid
+WHERE tenant_id = current_tenant_id() AND id = $4::uuid AND deleted_at IS NULL
+  AND version = $5::int
 `
 
 type TrashTimeRecordParams struct {
 	At              pgtype.Timestamptz
+	ByType          string
+	By              pgtype.UUID
 	ID              pgtype.UUID
 	ExpectedVersion int32
 }
 
 // Puts a record in the trash: no sum, report or export counts it while it is there.
 func (q *Queries) TrashTimeRecord(ctx context.Context, arg TrashTimeRecordParams) (int64, error) {
-	result, err := q.db.Exec(ctx, trashTimeRecord, arg.At, arg.ID, arg.ExpectedVersion)
+	result, err := q.db.Exec(ctx, trashTimeRecord,
+		arg.At,
+		arg.ByType,
+		arg.By,
+		arg.ID,
+		arg.ExpectedVersion,
+	)
 	if err != nil {
 		return 0, err
 	}

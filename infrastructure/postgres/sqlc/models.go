@@ -1649,20 +1649,22 @@ type CustomRoleGrant struct {
 }
 
 type Dashboard struct {
-	ID        pgtype.UUID
-	TenantID  pgtype.UUID
-	HubID     pgtype.UUID
-	OwnerID   pgtype.UUID
-	Name      string
-	Sharing   string
-	Widgets   []byte
-	CreatedAt pgtype.Timestamptz
-	UpdatedAt pgtype.Timestamptz
-	UpdatedBy pgtype.UUID
-	Version   int32
-	GroupIds  []pgtype.UUID
-	Filter    string
-	DeletedAt pgtype.Timestamptz
+	ID            pgtype.UUID
+	TenantID      pgtype.UUID
+	HubID         pgtype.UUID
+	OwnerID       pgtype.UUID
+	Name          string
+	Sharing       string
+	Widgets       []byte
+	CreatedAt     pgtype.Timestamptz
+	UpdatedAt     pgtype.Timestamptz
+	UpdatedBy     pgtype.UUID
+	Version       int32
+	GroupIds      []pgtype.UUID
+	Filter        string
+	DeletedAt     pgtype.Timestamptz
+	DeletedByType *string
+	DeletedByID   pgtype.UUID
 }
 
 type DashboardDigest struct {
@@ -1939,24 +1941,26 @@ type FileStoreConnection struct {
 }
 
 type Goal struct {
-	ID          pgtype.UUID
-	TenantID    pgtype.UUID
-	PeriodID    pgtype.UUID
-	HubID       pgtype.UUID
-	ParentID    pgtype.UUID
-	Title       string
-	Description string
-	OwnerID     pgtype.UUID
-	Status      string
-	Confidence  int32
-	KeyResults  []byte
-	Grade       *float64
-	CreatedAt   pgtype.Timestamptz
-	CreatedBy   pgtype.UUID
-	UpdatedAt   pgtype.Timestamptz
-	UpdatedBy   pgtype.UUID
-	Version     int32
-	DeletedAt   pgtype.Timestamptz
+	ID            pgtype.UUID
+	TenantID      pgtype.UUID
+	PeriodID      pgtype.UUID
+	HubID         pgtype.UUID
+	ParentID      pgtype.UUID
+	Title         string
+	Description   string
+	OwnerID       pgtype.UUID
+	Status        string
+	Confidence    int32
+	KeyResults    []byte
+	Grade         *float64
+	CreatedAt     pgtype.Timestamptz
+	CreatedBy     pgtype.UUID
+	UpdatedAt     pgtype.Timestamptz
+	UpdatedBy     pgtype.UUID
+	Version       int32
+	DeletedAt     pgtype.Timestamptz
+	DeletedByType *string
+	DeletedByID   pgtype.UUID
 }
 
 type GoalCheckIn struct {
@@ -2957,20 +2961,22 @@ type RecurrenceRule struct {
 }
 
 type Release struct {
-	ID          pgtype.UUID
-	TenantID    pgtype.UUID
-	HubID       pgtype.UUID
-	Name        string
-	Description string
-	ReleaseOn   pgtype.Date
-	State       string
-	ReleasedAt  pgtype.Timestamptz
-	NotesPageID pgtype.UUID
-	CreatedAt   pgtype.Timestamptz
-	CreatedBy   pgtype.UUID
-	UpdatedAt   pgtype.Timestamptz
-	Version     int32
-	DeletedAt   pgtype.Timestamptz
+	ID            pgtype.UUID
+	TenantID      pgtype.UUID
+	HubID         pgtype.UUID
+	Name          string
+	Description   string
+	ReleaseOn     pgtype.Date
+	State         string
+	ReleasedAt    pgtype.Timestamptz
+	NotesPageID   pgtype.UUID
+	CreatedAt     pgtype.Timestamptz
+	CreatedBy     pgtype.UUID
+	UpdatedAt     pgtype.Timestamptz
+	Version       int32
+	DeletedAt     pgtype.Timestamptz
+	DeletedByType *string
+	DeletedByID   pgtype.UUID
 }
 
 type ReleaseEntry struct {
@@ -3304,6 +3310,8 @@ type Sprint struct {
 	UpdatedAt      pgtype.Timestamptz
 	Version        int32
 	DeletedAt      pgtype.Timestamptz
+	DeletedByType  *string
+	DeletedByID    pgtype.UUID
 }
 
 type SprintEntry struct {
@@ -3481,22 +3489,24 @@ type TimePolicy struct {
 }
 
 type TimeRecord struct {
-	ID        pgtype.UUID
-	TenantID  pgtype.UUID
-	AccountID pgtype.UUID
-	EntryID   pgtype.UUID
-	WorkType  string
-	Day       pgtype.Date
-	StartedAt pgtype.Timestamptz
-	Minutes   int32
-	Note      string
-	Billable  bool
-	Source    string
-	Corrects  pgtype.UUID
-	CreatedAt pgtype.Timestamptz
-	UpdatedAt pgtype.Timestamptz
-	Version   int32
-	DeletedAt pgtype.Timestamptz
+	ID            pgtype.UUID
+	TenantID      pgtype.UUID
+	AccountID     pgtype.UUID
+	EntryID       pgtype.UUID
+	WorkType      string
+	Day           pgtype.Date
+	StartedAt     pgtype.Timestamptz
+	Minutes       int32
+	Note          string
+	Billable      bool
+	Source        string
+	Corrects      pgtype.UUID
+	CreatedAt     pgtype.Timestamptz
+	UpdatedAt     pgtype.Timestamptz
+	Version       int32
+	DeletedAt     pgtype.Timestamptz
+	DeletedByType *string
+	DeletedByID   pgtype.UUID
 }
 
 type TimeTimer struct {

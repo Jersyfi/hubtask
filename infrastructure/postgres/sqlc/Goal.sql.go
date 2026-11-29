@@ -1310,7 +1310,8 @@ func (q *Queries) ReparentPortfolios(ctx context.Context, arg ReparentPortfolios
 }
 
 const restoreDashboard = `-- name: RestoreDashboard :execrows
-UPDATE dashboard SET deleted_at = NULL, updated_at = $1, version = version + 1
+UPDATE dashboard SET deleted_at = NULL, updated_at = $1, version = version + 1,
+  deleted_by_type = NULL, deleted_by_id = NULL
 WHERE tenant_id = current_tenant_id() AND id = $2::uuid AND deleted_at IS NOT NULL
 `
 
@@ -1329,6 +1330,7 @@ func (q *Queries) RestoreDashboard(ctx context.Context, arg RestoreDashboardPara
 
 const restoreGoal = `-- name: RestoreGoal :execrows
 UPDATE goal g SET deleted_at = NULL, updated_at = $1, version = g.version + 1,
+  deleted_by_type = NULL, deleted_by_id = NULL,
   parent_id = CASE WHEN EXISTS (
     SELECT 1 FROM goal p WHERE p.tenant_id = g.tenant_id AND p.id = g.parent_id AND p.deleted_at IS NULL
   ) THEN g.parent_id END
@@ -1351,20 +1353,29 @@ func (q *Queries) RestoreGoal(ctx context.Context, arg RestoreGoalParams) (int64
 }
 
 const trashDashboard = `-- name: TrashDashboard :execrows
-UPDATE dashboard SET deleted_at = $1, updated_at = $1, version = version + 1
-WHERE tenant_id = current_tenant_id() AND id = $2::uuid AND deleted_at IS NULL
-  AND version = $3::int
+UPDATE dashboard SET deleted_at = $1, updated_at = $1, version = version + 1,
+  deleted_by_type = NULLIF($2::text, ''), deleted_by_id = $3::uuid
+WHERE tenant_id = current_tenant_id() AND id = $4::uuid AND deleted_at IS NULL
+  AND version = $5::int
 `
 
 type TrashDashboardParams struct {
 	At              pgtype.Timestamptz
+	ByType          string
+	By              pgtype.UUID
 	ID              pgtype.UUID
 	ExpectedVersion int32
 }
 
 // Puts a dashboard in the trash with its digests, which skip it while it is there.
 func (q *Queries) TrashDashboard(ctx context.Context, arg TrashDashboardParams) (int64, error) {
-	result, err := q.db.Exec(ctx, trashDashboard, arg.At, arg.ID, arg.ExpectedVersion)
+	result, err := q.db.Exec(ctx, trashDashboard,
+		arg.At,
+		arg.ByType,
+		arg.By,
+		arg.ID,
+		arg.ExpectedVersion,
+	)
 	if err != nil {
 		return 0, err
 	}
@@ -1372,20 +1383,29 @@ func (q *Queries) TrashDashboard(ctx context.Context, arg TrashDashboardParams) 
 }
 
 const trashGoal = `-- name: TrashGoal :execrows
-UPDATE goal SET deleted_at = $1, updated_at = $1, version = version + 1
-WHERE tenant_id = current_tenant_id() AND id = $2::uuid AND deleted_at IS NULL
-  AND version = $3::int
+UPDATE goal SET deleted_at = $1, updated_at = $1, version = version + 1,
+  deleted_by_type = NULLIF($2::text, ''), deleted_by_id = $3::uuid
+WHERE tenant_id = current_tenant_id() AND id = $4::uuid AND deleted_at IS NULL
+  AND version = $5::int
 `
 
 type TrashGoalParams struct {
 	At              pgtype.Timestamptz
+	ByType          string
+	By              pgtype.UUID
 	ID              pgtype.UUID
 	ExpectedVersion int32
 }
 
 // Puts a goal in the trash with its links and check-ins, which the purge removes with it.
 func (q *Queries) TrashGoal(ctx context.Context, arg TrashGoalParams) (int64, error) {
-	result, err := q.db.Exec(ctx, trashGoal, arg.At, arg.ID, arg.ExpectedVersion)
+	result, err := q.db.Exec(ctx, trashGoal,
+		arg.At,
+		arg.ByType,
+		arg.By,
+		arg.ID,
+		arg.ExpectedVersion,
+	)
 	if err != nil {
 		return 0, err
 	}

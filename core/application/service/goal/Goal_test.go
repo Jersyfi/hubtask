@@ -589,9 +589,10 @@ func TestADashboardSharedWithGroupsReachesTheirMembers(t *testing.T) {
 
 // memory is the store in memory.
 type memory struct {
-	periods map[shared.ID]domain.Period
-	goals   map[shared.ID]domain.Goal
-	trashed map[shared.ID]domain.Goal
+	trashedBy shared.ID
+	periods   map[shared.ID]domain.Period
+	goals     map[shared.ID]domain.Goal
+	trashed   map[shared.ID]domain.Goal
 	// trashedDashboards are the dashboards in the trash.
 	trashedDashboards map[shared.ID]domain.Dashboard
 	order             []shared.ID
@@ -722,7 +723,8 @@ func (m *memory) UpdateGoal(_ context.Context, g domain.Goal, expected int, _ sh
 	return nil
 }
 
-func (m *memory) TrashGoal(_ context.Context, g domain.Goal, _ int, _ time.Time) error {
+func (m *memory) TrashGoal(_ context.Context, g domain.Goal, _ int, by shared.ID, _ shared.ActorKind, _ time.Time) error {
+	m.trashedBy = by
 	if m.trashed == nil {
 		m.trashed = map[shared.ID]domain.Goal{}
 	}
@@ -882,7 +884,8 @@ func (m *memory) UpdateDashboard(_ context.Context, d domain.Dashboard, expected
 	return nil
 }
 
-func (m *memory) TrashDashboard(_ context.Context, id shared.ID, _ int, _ time.Time) error {
+func (m *memory) TrashDashboard(_ context.Context, id shared.ID, _ int, by shared.ID, _ shared.ActorKind, _ time.Time) error {
+	m.trashedBy = by
 	if m.trashedDashboards == nil {
 		m.trashedDashboards = map[shared.ID]domain.Dashboard{}
 	}

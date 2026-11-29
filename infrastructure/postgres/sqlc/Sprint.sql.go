@@ -677,7 +677,8 @@ func (q *Queries) RemoveSprintEntry(ctx context.Context, arg RemoveSprintEntryPa
 }
 
 const restoreSprint = `-- name: RestoreSprint :execrows
-UPDATE sprint SET deleted_at = NULL, updated_at = $1, version = version + 1
+UPDATE sprint SET deleted_at = NULL, updated_at = $1, version = version + 1,
+  deleted_by_type = NULL, deleted_by_id = NULL
 WHERE tenant_id = current_tenant_id() AND id = $2::uuid AND deleted_at IS NOT NULL
 `
 
@@ -725,19 +726,27 @@ func (q *Queries) SetSprintEntryOutcomes(ctx context.Context, arg SetSprintEntry
 }
 
 const trashSprint = `-- name: TrashSprint :execrows
-UPDATE sprint SET deleted_at = $1, updated_at = $1, version = version + 1
-WHERE tenant_id = current_tenant_id() AND id = $2::uuid AND deleted_at IS NULL
+UPDATE sprint SET deleted_at = $1, updated_at = $1, version = version + 1,
+  deleted_by_type = NULLIF($2::text, ''), deleted_by_id = $3::uuid
+WHERE tenant_id = current_tenant_id() AND id = $4::uuid AND deleted_at IS NULL
   AND state = 'PLANNED'
 `
 
 type TrashSprintParams struct {
-	At pgtype.Timestamptz
-	ID pgtype.UUID
+	At     pgtype.Timestamptz
+	ByType string
+	By     pgtype.UUID
+	ID     pgtype.UUID
 }
 
 // Puts a planned sprint in the trash; a running or closed one is the team's record and stays.
 func (q *Queries) TrashSprint(ctx context.Context, arg TrashSprintParams) (int64, error) {
-	result, err := q.db.Exec(ctx, trashSprint, arg.At, arg.ID)
+	result, err := q.db.Exec(ctx, trashSprint,
+		arg.At,
+		arg.ByType,
+		arg.By,
+		arg.ID,
+	)
 	if err != nil {
 		return 0, err
 	}

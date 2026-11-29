@@ -44,28 +44,28 @@ func TestTheOtherKindsAreDeletedForGoodAfterTheTrashPeriod(t *testing.T) {
 		if err := goals.InsertGoal(ctx, g, author, trashedAt); err != nil {
 			return err
 		}
-		if err := goals.TrashGoal(ctx, g, 1, trashedAt); err != nil {
+		if err := goals.TrashGoal(ctx, g, 1, "", "", trashedAt); err != nil {
 			return err
 		}
 		if err := goals.InsertDashboard(ctx, d, trashedAt); err != nil {
 			return err
 		}
-		if err := goals.TrashDashboard(ctx, d.ID, 1, trashedAt); err != nil {
+		if err := goals.TrashDashboard(ctx, d.ID, 1, "", "", trashedAt); err != nil {
 			return err
 		}
 		if err := planningRepo.Sprints().Insert(ctx, s); err != nil {
 			return err
 		}
-		if err := planningRepo.Sprints().Trash(ctx, s.ID, trashedAt); err != nil {
+		if err := planningRepo.Sprints().Trash(ctx, s.ID, "", "", trashedAt); err != nil {
 			return err
 		}
 		if err := planningRepo.Releases().Insert(ctx, r); err != nil {
 			return err
 		}
-		if err := planningRepo.Releases().Trash(ctx, r.ID, trashedAt); err != nil {
+		if err := planningRepo.Releases().Trash(ctx, r.ID, "", "", trashedAt); err != nil {
 			return err
 		}
-		return times.TrashRecord(ctx, record.ID, 1, trashedAt)
+		return times.TrashRecord(ctx, record.ID, 1, "", "", trashedAt)
 	}); err != nil {
 		t.Fatalf("trash: %v", err)
 	}

@@ -726,7 +726,7 @@ func (h DeleteSprint) Execute(ctx context.Context, actor appshared.ActorContext,
 		if err != nil {
 			return err
 		}
-		if err := h.Planner.Sprints.Trash(ctx, sprint.ID, now); err != nil {
+		if err := h.Planner.Sprints.Trash(ctx, sprint.ID, actor.AccountID, actor.Kind, now); err != nil {
 			return err
 		}
 		if err := h.Planner.membershipsChanged(ctx, actor, sprint.CollectionID, "", false, entryIDs(open)); err != nil {

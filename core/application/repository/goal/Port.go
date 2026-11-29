@@ -48,7 +48,7 @@ type Store interface {
 	UpdateGoal(ctx context.Context, g domain.Goal, expected int, by shared.ID, at time.Time) error
 	// TrashGoal puts a goal in the trash with its links and check-ins, and hands the goals under it
 	// to its parent.
-	TrashGoal(ctx context.Context, g domain.Goal, expected int, at time.Time) error
+	TrashGoal(ctx context.Context, g domain.Goal, expected int, by shared.ID, kind shared.ActorKind, at time.Time) error
 	// TrashedGoal reads a goal in the trash; one outside it is shared.ErrNotFound.
 	TrashedGoal(ctx context.Context, id shared.ID) (domain.Goal, error)
 	// RestoreGoal brings a trashed goal back under its parent, or at the top where the parent is
@@ -78,8 +78,8 @@ type Store interface {
 	Dashboard(ctx context.Context, id shared.ID) (domain.Dashboard, error)
 	InsertDashboard(ctx context.Context, d domain.Dashboard, at time.Time) error
 	UpdateDashboard(ctx context.Context, d domain.Dashboard, expected int, by shared.ID, at time.Time) error
-	// TrashDashboard puts a dashboard in the trash, held to the version read.
-	TrashDashboard(ctx context.Context, id shared.ID, expected int, at time.Time) error
+	// TrashDashboard puts a dashboard in the trash, by whom, held to the version read.
+	TrashDashboard(ctx context.Context, id shared.ID, expected int, by shared.ID, kind shared.ActorKind, at time.Time) error
 	// TrashedDashboard reads a dashboard in the trash; one outside it is shared.ErrNotFound.
 	TrashedDashboard(ctx context.Context, id shared.ID) (domain.Dashboard, error)
 	// RestoreDashboard brings a trashed dashboard back; one outside the trash is

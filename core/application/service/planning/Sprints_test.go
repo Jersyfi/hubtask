@@ -25,6 +25,7 @@ import (
 // sprintStore keeps sprints in memory, with the two indexes the table holds: one running sprint per
 // collection, one open membership per entry.
 type sprintStore struct {
+	trashedBy shared.ID
 	sprints   map[shared.ID]domain.Sprint
 	members   map[shared.ID][]planrepo.SprintMember
 	estimates map[shared.ID]domain.Estimate
@@ -115,7 +116,8 @@ func (s *sprintStore) Mine(_ context.Context, account shared.ID, limit int) ([]p
 	return s.mine[account], nil
 }
 
-func (s *sprintStore) Trash(_ context.Context, id shared.ID, at time.Time) error {
+func (s *sprintStore) Trash(_ context.Context, id, by shared.ID, _ shared.ActorKind, at time.Time) error {
+	s.trashedBy = by
 	sprint, ok := s.sprints[id]
 	if !ok || sprint.State != domain.SprintPlanned {
 		return shared.ErrNotFound.WithDetail("sprints.not_found")
@@ -433,6 +435,9 @@ func TestATrashedSprintComesBackPlannedWithoutItsEntries(t *testing.T) {
 	}
 	if err := (DeleteSprint{Planner: f.planner}).Execute(ctx, actor(), sprint.ID); err != nil {
 		t.Fatal(err)
+	}
+	if store.trashedBy != accountID {
+		t.Errorf("the sprint is trashed by %s, want the caller", store.trashedBy)
 	}
 	if _, err := (ReadSprint{Planner: f.planner}).Execute(ctx, actor(), sprint.ID, "", ""); !errors.Is(err, shared.ErrNotFound) {
 		t.Errorf("a trashed sprint read as %v, want not found", err)

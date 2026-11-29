@@ -563,7 +563,7 @@ func (h DeleteRelease) Execute(ctx context.Context, actor appshared.ActorContext
 		if err != nil {
 			return err
 		}
-		if err := h.Planner.Releases.Trash(ctx, release.ID, now); err != nil {
+		if err := h.Planner.Releases.Trash(ctx, release.ID, actor.AccountID, actor.Kind, now); err != nil {
 			return err
 		}
 		if err := h.Planner.releaseMembersChanged(ctx, actor, release.HubID, "", memberIDs(members)); err != nil {

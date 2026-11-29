@@ -253,8 +253,8 @@ func (PlanningSprints) Trashed(ctx context.Context, id shared.ID) (planning.Spri
 	return sprintFrom(sqlc.FindSprintRow(row))
 }
 
-// Trash puts a planned sprint in the trash and ends its open memberships.
-func (PlanningSprints) Trash(ctx context.Context, id shared.ID, at time.Time) error {
+// Trash puts a planned sprint in the trash, by whom, and ends its open memberships.
+func (PlanningSprints) Trash(ctx context.Context, id, by shared.ID, kind shared.ActorKind, at time.Time) error {
 	queries, err := queriesFrom(ctx)
 	if err != nil {
 		return err
@@ -263,7 +263,11 @@ func (PlanningSprints) Trash(ctx context.Context, id shared.ID, at time.Time) er
 	if err != nil {
 		return err
 	}
-	affected, err := queries.TrashSprint(ctx, sqlc.TrashSprintParams{At: timestampOf(at), ID: key})
+	actor, err := optionalUUID(by)
+	if err != nil {
+		return err
+	}
+	affected, err := queries.TrashSprint(ctx, sqlc.TrashSprintParams{At: timestampOf(at), ID: key, By: actor, ByType: string(kind)})
 	if err != nil {
 		return planningError(err, "trashing a sprint")
 	}

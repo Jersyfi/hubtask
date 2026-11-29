@@ -81,12 +81,12 @@ func TestATrashedSprintLeavesTheReadsAndComesBackWithoutEntries(t *testing.T) {
 		if _, err := sprints.Trashed(ctx, s.ID); !errors.Is(err, shared.ErrNotFound) {
 			t.Errorf("a sprint outside the trash read as trashed: %v", err)
 		}
-		return sprints.Trash(ctx, s.ID, now)
+		return sprints.Trash(ctx, s.ID, "", "", now)
 	}); err != nil {
 		t.Fatalf("trash: %v", err)
 	}
 	if err := write(ctx, t, tenant, func(ctx context.Context) error {
-		return sprints.Trash(ctx, running.ID, now)
+		return sprints.Trash(ctx, running.ID, "", "", now)
 	}); !errors.Is(err, shared.ErrNotFound) {
 		t.Errorf("a running sprint was trashed: %v", err)
 	}
@@ -175,12 +175,12 @@ func TestATrashedReleaseLeavesTheReadsAndComesBackWithoutEntries(t *testing.T) {
 		if _, err := releases.Trashed(ctx, r.ID); !errors.Is(err, shared.ErrNotFound) {
 			t.Errorf("a release outside the trash read as trashed: %v", err)
 		}
-		return releases.Trash(ctx, r.ID, now)
+		return releases.Trash(ctx, r.ID, "", "", now)
 	}); err != nil {
 		t.Fatalf("trash: %v", err)
 	}
 	if err := write(ctx, t, tenant, func(ctx context.Context) error {
-		return releases.Trash(ctx, shipped.ID, now)
+		return releases.Trash(ctx, shipped.ID, "", "", now)
 	}); !errors.Is(err, shared.ErrNotFound) {
 		t.Errorf("a released release was trashed: %v", err)
 	}
@@ -262,20 +262,20 @@ func TestThePlanningTrashCannotReachAnotherTenant(t *testing.T) {
 		t.Fatal(err)
 	}
 	if err := write(ctx, t, other, func(ctx context.Context) error {
-		return sprints.Trash(ctx, s.ID, now)
+		return sprints.Trash(ctx, s.ID, "", "", now)
 	}); !errors.Is(err, shared.ErrNotFound) {
 		t.Errorf("another workspace trashes the sprint: %v", err)
 	}
 	if err := write(ctx, t, other, func(ctx context.Context) error {
-		return releases.Trash(ctx, r.ID, now)
+		return releases.Trash(ctx, r.ID, "", "", now)
 	}); !errors.Is(err, shared.ErrNotFound) {
 		t.Errorf("another workspace trashes the release: %v", err)
 	}
 	if err := write(ctx, t, tenant, func(ctx context.Context) error {
-		if err := sprints.Trash(ctx, s.ID, now); err != nil {
+		if err := sprints.Trash(ctx, s.ID, "", "", now); err != nil {
 			return err
 		}
-		return releases.Trash(ctx, r.ID, now)
+		return releases.Trash(ctx, r.ID, "", "", now)
 	}); err != nil {
 		t.Fatal(err)
 	}

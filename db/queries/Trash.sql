@@ -240,9 +240,9 @@ FROM (
   UNION ALL
 
   -- A goal goes alone, its goals moving up to its parent, so each trashed goal is a root keyed on
-  -- itself. Who trashed it stays in the audit trail, which this list does not read.
+  -- itself.
   SELECT
-    'GOAL'::text, g.id, g.id, g.deleted_at, NULL::text, NULL::uuid,
+    'GOAL'::text, g.id, g.id, g.deleted_at, g.deleted_by_type, g.deleted_by_id,
     g.title, 'GOAL'::text,
     g.hub_id, NULL::uuid, g.parent_id, g.version
   FROM goal g
@@ -255,7 +255,7 @@ FROM (
   -- as it is seen outside the trash; one shared with groups too, since who is in them is not
   -- this list's to read.
   SELECT
-    'DASHBOARD'::text, d.id, d.id, d.deleted_at, NULL::text, NULL::uuid,
+    'DASHBOARD'::text, d.id, d.id, d.deleted_at, d.deleted_by_type, d.deleted_by_id,
     d.name, 'DASHBOARD'::text,
     d.hub_id, NULL::uuid, NULL::uuid, d.version
   FROM dashboard d
@@ -268,7 +268,7 @@ FROM (
   -- A sprint goes alone, only while planned, and sits in its collection; its hub is the
   -- collection's.
   SELECT
-    'SPRINT'::text, s.id, s.id, s.deleted_at, NULL::text, NULL::uuid,
+    'SPRINT'::text, s.id, s.id, s.deleted_at, s.deleted_by_type, s.deleted_by_id,
     s.name, 'SPRINT'::text,
     sc.parent_id, s.collection_id, NULL::uuid, s.version
   FROM sprint s
@@ -279,7 +279,7 @@ FROM (
   UNION ALL
 
   SELECT
-    'RELEASE'::text, r.id, r.id, r.deleted_at, NULL::text, NULL::uuid,
+    'RELEASE'::text, r.id, r.id, r.deleted_at, r.deleted_by_type, r.deleted_by_id,
     r.name, 'RELEASE'::text,
     r.hub_id, NULL::uuid, NULL::uuid, r.version
   FROM release r
@@ -292,7 +292,7 @@ FROM (
   -- endpoints are, and named by its note rather than its entry, whose place the person may no
   -- longer read.
   SELECT
-    'TIME_RECORD'::text, t.id, t.id, t.deleted_at, NULL::text, NULL::uuid,
+    'TIME_RECORD'::text, t.id, t.id, t.deleted_at, t.deleted_by_type, t.deleted_by_id,
     t.note, 'TIME_RECORD'::text,
     NULL::uuid, NULL::uuid, NULL::uuid, t.version
   FROM time_record t

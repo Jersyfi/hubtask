@@ -160,16 +160,16 @@ func TestTheGateFindsTheTrashedObjectsInTheDatabase(t *testing.T) {
 			if err := plans.Releases().Insert(ctx, r); err != nil {
 				return err
 			}
-			if err := goals.TrashGoal(ctx, g, 1, now); err != nil {
+			if err := goals.TrashGoal(ctx, g, 1, "", "", now); err != nil {
 				return err
 			}
-			if err := goals.TrashDashboard(ctx, d.ID, 1, now); err != nil {
+			if err := goals.TrashDashboard(ctx, d.ID, 1, "", "", now); err != nil {
 				return err
 			}
-			if err := plans.Sprints().Trash(ctx, s.ID, now); err != nil {
+			if err := plans.Sprints().Trash(ctx, s.ID, "", "", now); err != nil {
 				return err
 			}
-			return plans.Releases().Trash(ctx, r.ID, now)
+			return plans.Releases().Trash(ctx, r.ID, "", "", now)
 		})
 		return trashedFixture{goal: g.ID, dashboard: d.ID, sprint: s.ID, release: r.ID}
 	}

@@ -512,7 +512,7 @@ func (GoalRepository) UpdateGoal(ctx context.Context, g domain.Goal, expected in
 }
 
 // TrashGoal puts a goal in the trash and hands its goals to its parent.
-func (GoalRepository) TrashGoal(ctx context.Context, g domain.Goal, expected int, at time.Time) error {
+func (GoalRepository) TrashGoal(ctx context.Context, g domain.Goal, expected int, by shared.ID, kind shared.ActorKind, at time.Time) error {
 	queries, err := queriesFrom(ctx)
 	if err != nil {
 		return err
@@ -524,8 +524,14 @@ func (GoalRepository) TrashGoal(ctx context.Context, g domain.Goal, expected int
 	if err := queries.ReparentGoals(ctx, sqlc.ReparentGoalsParams{NewParentID: keys[1], ParentID: keys[0]}); err != nil {
 		return goalError(err, "handing on a goal's goals")
 	}
+	actor, err := optionalUUID(by)
+	if err != nil {
+		return err
+	}
 	//nolint:gosec // G115: a version is bounded by the row
-	affected, err := queries.TrashGoal(ctx, sqlc.TrashGoalParams{At: timestampOf(at), ID: keys[0], ExpectedVersion: int32(expected)})
+	affected, err := queries.TrashGoal(ctx, sqlc.TrashGoalParams{
+		At: timestampOf(at), ID: keys[0], ExpectedVersion: int32(expected), By: actor, ByType: string(kind),
+	})
 	if err != nil {
 		return goalError(err, "trashing a goal")
 	}
@@ -1042,7 +1048,7 @@ func (GoalRepository) UpdateDashboard(ctx context.Context, d domain.Dashboard, e
 }
 
 // TrashDashboard puts a dashboard in the trash, held to its version.
-func (GoalRepository) TrashDashboard(ctx context.Context, id shared.ID, expected int, at time.Time) error {
+func (GoalRepository) TrashDashboard(ctx context.Context, id shared.ID, expected int, by shared.ID, kind shared.ActorKind, at time.Time) error {
 	queries, err := queriesFrom(ctx)
 	if err != nil {
 		return err
@@ -1051,8 +1057,14 @@ func (GoalRepository) TrashDashboard(ctx context.Context, id shared.ID, expected
 	if err != nil {
 		return err
 	}
+	actor, err := optionalUUID(by)
+	if err != nil {
+		return err
+	}
 	//nolint:gosec // G115: a version is bounded by the row
-	affected, err := queries.TrashDashboard(ctx, sqlc.TrashDashboardParams{At: timestampOf(at), ID: key, ExpectedVersion: int32(expected)})
+	affected, err := queries.TrashDashboard(ctx, sqlc.TrashDashboardParams{
+		At: timestampOf(at), ID: key, ExpectedVersion: int32(expected), By: actor, ByType: string(kind),
+	})
 	if err != nil {
 		return goalError(err, "trashing a dashboard")
 	}

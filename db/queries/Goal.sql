@@ -100,7 +100,8 @@ WHERE tenant_id = current_tenant_id() AND parent_id = sqlc.arg('parent_id')::uui
 
 -- name: TrashGoal :execrows
 -- Puts a goal in the trash with its links and check-ins, which the purge removes with it.
-UPDATE goal SET deleted_at = sqlc.arg('at'), updated_at = sqlc.arg('at'), version = version + 1
+UPDATE goal SET deleted_at = sqlc.arg('at'), updated_at = sqlc.arg('at'), version = version + 1,
+  deleted_by_type = NULLIF(sqlc.arg('by_type')::text, ''), deleted_by_id = sqlc.narg('by')::uuid
 WHERE tenant_id = current_tenant_id() AND id = sqlc.arg('id')::uuid AND deleted_at IS NULL
   AND version = sqlc.arg('expected_version')::int;
 
@@ -108,6 +109,7 @@ WHERE tenant_id = current_tenant_id() AND id = sqlc.arg('id')::uuid AND deleted_
 -- Brings a trashed goal back under its parent, or at the top where the parent is no longer
 -- outside the trash: the goals under it moved up when it went, so no loop can arise.
 UPDATE goal g SET deleted_at = NULL, updated_at = sqlc.arg('at'), version = g.version + 1,
+  deleted_by_type = NULL, deleted_by_id = NULL,
   parent_id = CASE WHEN EXISTS (
     SELECT 1 FROM goal p WHERE p.tenant_id = g.tenant_id AND p.id = g.parent_id AND p.deleted_at IS NULL
   ) THEN g.parent_id END
@@ -243,12 +245,14 @@ WHERE tenant_id = current_tenant_id() AND id = sqlc.arg('id')::uuid AND deleted_
 
 -- name: TrashDashboard :execrows
 -- Puts a dashboard in the trash with its digests, which skip it while it is there.
-UPDATE dashboard SET deleted_at = sqlc.arg('at'), updated_at = sqlc.arg('at'), version = version + 1
+UPDATE dashboard SET deleted_at = sqlc.arg('at'), updated_at = sqlc.arg('at'), version = version + 1,
+  deleted_by_type = NULLIF(sqlc.arg('by_type')::text, ''), deleted_by_id = sqlc.narg('by')::uuid
 WHERE tenant_id = current_tenant_id() AND id = sqlc.arg('id')::uuid AND deleted_at IS NULL
   AND version = sqlc.arg('expected_version')::int;
 
 -- name: RestoreDashboard :execrows
-UPDATE dashboard SET deleted_at = NULL, updated_at = sqlc.arg('at'), version = version + 1
+UPDATE dashboard SET deleted_at = NULL, updated_at = sqlc.arg('at'), version = version + 1,
+  deleted_by_type = NULL, deleted_by_id = NULL
 WHERE tenant_id = current_tenant_id() AND id = sqlc.arg('id')::uuid AND deleted_at IS NOT NULL;
 
 -- name: FindDashboardDigest :one

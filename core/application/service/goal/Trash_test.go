@@ -22,10 +22,13 @@ func trashed(t *testing.T, s Steward, hub shared.ID) string {
 // A trashed goal comes back as a goal, is read again, tells the devices by an upsert and leaves an
 // audit entry (trash and restore of every object, concept §7.3).
 func TestARestoredGoalComesBackAndTellsTheDevices(t *testing.T) {
-	s, _, _, _ := newSteward(t)
+	s, store, _, _ := newSteward(t)
 	log := &changes{}
 	s.Changes, s.HLC = log, stamps{}
 	id := trashed(t, s, hubA)
+	if store.trashedBy != ana {
+		t.Errorf("the goal is trashed by %s, want the caller", store.trashedBy)
+	}
 	if _, err := call(t, ReadGoal{s}.Descriptor(), ana, usecase.Input{"goal_id": id}); code(err) != "goals.not_found" {
 		t.Fatalf("a trashed goal is read: %v", err)
 	}
@@ -85,6 +88,9 @@ func TestARestoredDashboardComesBackToWhoMayChangeIt(t *testing.T) {
 	d := ok(t, CreateDashboard{s}.Descriptor(), ana, usecase.Input{"name": "Mine", "hub_id": hubA.String()})
 	id := d.String("id")
 	ok(t, DeleteDashboard{s}.Descriptor(), ana, usecase.Input{"dashboard_id": id, "expected_version": 1})
+	if store.trashedBy != ana {
+		t.Errorf("the dashboard is trashed by %s, want the caller", store.trashedBy)
+	}
 	if listed := ok(t, ListDashboards{s}.Descriptor(), ana, usecase.Input{}); len(listed["data"].([]usecase.Output)) != 0 {
 		t.Fatalf("a trashed dashboard is listed: %v", listed)
 	}

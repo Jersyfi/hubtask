@@ -182,11 +182,12 @@ func (estimates) Estimates(context.Context, []shared.ID) (map[shared.ID]planning
 
 // store keeps the module's rows in memory.
 type store struct {
-	records map[shared.ID]domain.Record
-	sheets  map[string]domain.Timesheet
-	timers  map[shared.ID]domain.Timer
-	policy  domain.Policy
-	kinds   []domain.WorkType
+	trashedBy shared.ID
+	records   map[shared.ID]domain.Record
+	sheets    map[string]domain.Timesheet
+	timers    map[shared.ID]domain.Timer
+	policy    domain.Policy
+	kinds     []domain.WorkType
 	// steps logs the week locks and the week reads, in their order.
 	steps []string
 	// bin holds the trashed records, which no other read answers.
@@ -225,11 +226,12 @@ func (s *store) UpdateRecord(_ context.Context, r domain.Record, expected int) e
 	s.records[r.ID] = r
 	return nil
 }
-func (s *store) TrashRecord(_ context.Context, id shared.ID, expected int, _ time.Time) error {
+func (s *store) TrashRecord(_ context.Context, id shared.ID, expected int, by shared.ID, _ shared.ActorKind, _ time.Time) error {
 	r, ok := s.records[id]
 	if !ok || r.Version != expected {
 		return shared.ErrVersionConflict
 	}
+	s.trashedBy = by
 	r.Version++
 	s.bin[id] = r
 	delete(s.records, id)
@@ -500,6 +502,9 @@ func TestATrashedRecordComesBackToItsPersonWhileItsWeekIsOpen(t *testing.T) {
 	r := f.log(t, ana, checkout, "2026-11-02", 90)
 	if err := (DeleteTimeRecord{Keeper: f.keeper}).Execute(ctx, as(ana), r.ID, 1); err != nil {
 		t.Fatal(err)
+	}
+	if f.store.trashedBy != ana {
+		t.Errorf("the record is trashed by %s, want its person", f.store.trashedBy)
 	}
 	if w, err := (ReadTimesheet{Keeper: f.keeper}).Execute(ctx, as(ana), "", r.Day); err != nil || w.Minutes != 0 {
 		t.Errorf("the week counts %+v %v, want nothing of the trashed record", w, err)

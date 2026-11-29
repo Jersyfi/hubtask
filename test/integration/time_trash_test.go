@@ -56,7 +56,7 @@ func TestATrashedTimeRecordLeavesEverySumAndComesBack(t *testing.T) {
 		if _, err := store.TrashedRecord(ctx, gone.ID); !errors.Is(err, shared.ErrNotFound) {
 			t.Errorf("a record outside the trash read as trashed: %v", err)
 		}
-		return store.TrashRecord(ctx, gone.ID, 1, now)
+		return store.TrashRecord(ctx, gone.ID, 1, "", "", now)
 	}); err != nil {
 		t.Fatalf("trash: %v", err)
 	}
@@ -158,7 +158,7 @@ func TestATrashedCorrectionCountsNoMore(t *testing.T) {
 		if err := store.InsertRecord(ctx, correction); err != nil {
 			return err
 		}
-		return store.TrashRecord(ctx, correction.ID, 1, now)
+		return store.TrashRecord(ctx, correction.ID, 1, "", "", now)
 	}); err != nil {
 		t.Fatal(err)
 	}
@@ -184,12 +184,12 @@ func TestTheTimeTrashCannotReachAnotherTenant(t *testing.T) {
 	now := time.Date(2026, 11, 29, 9, 0, 0, 0, time.UTC)
 	r := seedTimeRecord(ctx, t, tenant, person, tasks[0], day, 45, "Mine")
 	if err := write(ctx, t, other, func(ctx context.Context) error {
-		return store.TrashRecord(ctx, r.ID, 1, now)
+		return store.TrashRecord(ctx, r.ID, 1, "", "", now)
 	}); !errors.Is(err, shared.ErrVersionConflict) {
 		t.Errorf("another workspace trashes the record: %v", err)
 	}
 	if err := write(ctx, t, tenant, func(ctx context.Context) error {
-		return store.TrashRecord(ctx, r.ID, 1, now)
+		return store.TrashRecord(ctx, r.ID, 1, "", "", now)
 	}); err != nil {
 		t.Fatal(err)
 	}

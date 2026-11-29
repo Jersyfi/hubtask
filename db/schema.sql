@@ -6444,6 +6444,9 @@ CREATE TABLE sprint (
   updated_at      timestamptz NOT NULL,
   version         integer NOT NULL DEFAULT 1,
   deleted_at      timestamptz,
+  -- Who trashed it (migration 0464), as on page.
+  deleted_by_type text,
+  deleted_by_id uuid,
   UNIQUE (tenant_id, id),
   CHECK (end_on >= start_on AND end_on - start_on < 92),
   CONSTRAINT sprint_collection_fkey
@@ -6538,6 +6541,9 @@ CREATE TABLE time_record (
   updated_at timestamptz NOT NULL,
   version    integer NOT NULL DEFAULT 1,
   deleted_at timestamptz,
+  -- Who trashed it (migration 0464), as on page.
+  deleted_by_type text,
+  deleted_by_id uuid,
   CHECK ((source = 'CORRECTION') = (corrects IS NOT NULL)),
   CHECK (source = 'CORRECTION' OR minutes > 0)
 );
@@ -6757,6 +6763,9 @@ CREATE TABLE goal (
   updated_by  uuid,
   version     integer NOT NULL DEFAULT 1,
   deleted_at  timestamptz,
+  -- Who trashed it (migration 0464), as on page.
+  deleted_by_type text,
+  deleted_by_id uuid,
   UNIQUE (tenant_id, id),
   CONSTRAINT goal_period_fkey
     FOREIGN KEY (tenant_id, period_id) REFERENCES goal_period (tenant_id, id),
@@ -6904,6 +6913,9 @@ CREATE TABLE dashboard (
   updated_by uuid,
   version    integer NOT NULL DEFAULT 1,
   deleted_at timestamptz,
+  -- Who trashed it (migration 0464), as on page.
+  deleted_by_type text,
+  deleted_by_id uuid,
   -- The groups a GROUPS dashboard is shared with (migration 0281).
   group_ids  uuid[] NOT NULL DEFAULT '{}' CHECK (cardinality(group_ids) <= 20),
   CONSTRAINT dashboard_hub_fkey
@@ -7686,6 +7698,9 @@ CREATE TABLE release (
   updated_at    timestamptz NOT NULL,
   version       integer NOT NULL DEFAULT 1,
   deleted_at    timestamptz,
+  -- Who trashed it (migration 0464), as on page.
+  deleted_by_type text,
+  deleted_by_id uuid,
   UNIQUE (tenant_id, id),
   CHECK ((state = 'RELEASED') = (released_at IS NOT NULL)),
   CONSTRAINT release_hub_fkey

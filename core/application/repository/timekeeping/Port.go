@@ -44,8 +44,8 @@ type Store interface {
 	InsertRecord(ctx context.Context, r domain.Record) error
 	// UpdateRecord writes a record held to the version read.
 	UpdateRecord(ctx context.Context, r domain.Record, expected int) error
-	// TrashRecord puts a record in the trash, held to the version read.
-	TrashRecord(ctx context.Context, id shared.ID, expected int, at time.Time) error
+	// TrashRecord puts a record in the trash, by whom, held to the version read.
+	TrashRecord(ctx context.Context, id shared.ID, expected int, by shared.ID, kind shared.ActorKind, at time.Time) error
 	// TrashedRecord answers a record in the trash; one outside it is shared.ErrNotFound.
 	TrashedRecord(ctx context.Context, id shared.ID) (domain.Record, error)
 	// RestoreRecord brings a trashed record back; one outside the trash is shared.ErrNotFound.

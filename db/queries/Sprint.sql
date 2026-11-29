@@ -72,7 +72,8 @@ LIMIT sqlc.arg('max')::int;
 
 -- name: TrashSprint :execrows
 -- Puts a planned sprint in the trash; a running or closed one is the team's record and stays.
-UPDATE sprint SET deleted_at = sqlc.arg('at'), updated_at = sqlc.arg('at'), version = version + 1
+UPDATE sprint SET deleted_at = sqlc.arg('at'), updated_at = sqlc.arg('at'), version = version + 1,
+  deleted_by_type = NULLIF(sqlc.arg('by_type')::text, ''), deleted_by_id = sqlc.narg('by')::uuid
 WHERE tenant_id = current_tenant_id() AND id = sqlc.arg('id')::uuid AND deleted_at IS NULL
   AND state = 'PLANNED';
 
@@ -84,7 +85,8 @@ WHERE tenant_id = current_tenant_id() AND sprint_id = sqlc.arg('sprint_id')::uui
   AND removed_at IS NULL AND outcome IS NULL;
 
 -- name: RestoreSprint :execrows
-UPDATE sprint SET deleted_at = NULL, updated_at = sqlc.arg('at'), version = version + 1
+UPDATE sprint SET deleted_at = NULL, updated_at = sqlc.arg('at'), version = version + 1,
+  deleted_by_type = NULL, deleted_by_id = NULL
 WHERE tenant_id = current_tenant_id() AND id = sqlc.arg('id')::uuid AND deleted_at IS NOT NULL;
 
 -- name: ListSprintEntries :many

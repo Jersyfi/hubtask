@@ -35,7 +35,7 @@ func TestATrashedDashboardLeavesTheReadsAndARestoreBringsItBack(t *testing.T) {
 		if _, err := store.TrashedDashboard(ctx, d.ID); !errors.Is(err, shared.ErrNotFound) {
 			t.Errorf("a dashboard outside the trash read as trashed: %v", err)
 		}
-		return store.TrashDashboard(ctx, d.ID, 1, now)
+		return store.TrashDashboard(ctx, d.ID, 1, "", "", now)
 	}); err != nil {
 		t.Fatalf("trash: %v", err)
 	}
@@ -103,7 +103,7 @@ func TestATrashedPrivateDashboardIsListedToItsOwnerAlone(t *testing.T) {
 		if err := store.InsertDashboard(ctx, d, now); err != nil {
 			return err
 		}
-		return store.TrashDashboard(ctx, d.ID, 1, now)
+		return store.TrashDashboard(ctx, d.ID, 1, "", "", now)
 	}); err != nil {
 		t.Fatal(err)
 	}
@@ -146,12 +146,12 @@ func TestTheDashboardTrashCannotReachAnotherTenant(t *testing.T) {
 		t.Fatal(err)
 	}
 	if err := write(ctx, t, other, func(ctx context.Context) error {
-		return store.TrashDashboard(ctx, d.ID, 1, now)
+		return store.TrashDashboard(ctx, d.ID, 1, "", "", now)
 	}); err == nil {
 		t.Error("another workspace trashes the dashboard")
 	}
 	if err := write(ctx, t, tenant, func(ctx context.Context) error {
-		return store.TrashDashboard(ctx, d.ID, 1, now)
+		return store.TrashDashboard(ctx, d.ID, 1, "", "", now)
 	}); err != nil {
 		t.Fatal(err)
 	}
@@ -182,7 +182,7 @@ func TestTheErasureTakesATrashedPrivateDashboard(t *testing.T) {
 		if err := store.InsertDashboard(ctx, d, now); err != nil {
 			return err
 		}
-		if err := store.TrashDashboard(ctx, d.ID, 1, now); err != nil {
+		if err := store.TrashDashboard(ctx, d.ID, 1, "", "", now); err != nil {
 			return err
 		}
 		_, err := privacyRepo().DiscardArrangements(ctx, author)

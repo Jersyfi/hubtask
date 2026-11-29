@@ -343,7 +343,7 @@ func (h DeleteTimeRecord) Execute(ctx context.Context, actor appshared.ActorCont
 		if err := h.Keeper.mayWrite(ctx, policy, actor.AccountID, r.Day); err != nil {
 			return err
 		}
-		if err := h.Keeper.Store.TrashRecord(ctx, id, expected, now); err != nil {
+		if err := h.Keeper.Store.TrashRecord(ctx, id, expected, actor.AccountID, actor.Kind, now); err != nil {
 			return err
 		}
 		if err := h.Keeper.recordRemoved(ctx, actor, id, r.AccountID); err != nil {

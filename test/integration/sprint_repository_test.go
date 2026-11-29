@@ -153,7 +153,7 @@ func TestASprintStaysInItsWorkspace(t *testing.T) {
 		t.Fatal(err)
 	}
 	if err := write(ctx, t, tenantB, func(ctx context.Context) error {
-		return sprints.Trash(ctx, first.ID, now)
+		return sprints.Trash(ctx, first.ID, "", "", now)
 	}); !errors.Is(err, shared.ErrNotFound) {
 		t.Errorf("the other workspace trashed the sprint: %v", err)
 	}

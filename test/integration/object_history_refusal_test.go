@@ -151,16 +151,16 @@ func TestTheHistoriesCannotReachAnotherTenantOrTheTrash(t *testing.T) {
 	}
 
 	if err := write(ctx, t, tenant, func(ctx context.Context) error {
-		if err := goals.TrashGoal(ctx, g, 1, now); err != nil {
+		if err := goals.TrashGoal(ctx, g, 1, "", "", now); err != nil {
 			return err
 		}
-		if err := goals.TrashDashboard(ctx, d.ID, 1, now); err != nil {
+		if err := goals.TrashDashboard(ctx, d.ID, 1, "", "", now); err != nil {
 			return err
 		}
-		if err := plans.Sprints().Trash(ctx, s.ID, now); err != nil {
+		if err := plans.Sprints().Trash(ctx, s.ID, "", "", now); err != nil {
 			return err
 		}
-		if err := plans.Releases().Trash(ctx, r.ID, now); err != nil {
+		if err := plans.Releases().Trash(ctx, r.ID, "", "", now); err != nil {
 			return err
 		}
 		_, err := pages.Trash(ctx, post, author, shared.ActorUser, now)

@@ -40,7 +40,7 @@ func TestATrashedGoalLeavesTheReadsAndARestoreBringsItBack(t *testing.T) {
 				return err
 			}
 		}
-		return store.TrashGoal(ctx, middle, 1, now)
+		return store.TrashGoal(ctx, middle, 1, "", "", now)
 	}); err != nil {
 		t.Fatalf("trash: %v", err)
 	}
@@ -63,7 +63,7 @@ func TestATrashedGoalLeavesTheReadsAndARestoreBringsItBack(t *testing.T) {
 		t.Fatal(err)
 	}
 	if err := write(ctx, t, tenant, func(ctx context.Context) error {
-		if err := store.TrashGoal(ctx, top, 1, now); err != nil {
+		if err := store.TrashGoal(ctx, top, 1, "", "", now); err != nil {
 			return err
 		}
 		return store.RestoreGoal(ctx, middle.ID, now.Add(time.Minute))
@@ -104,7 +104,7 @@ func TestTheGoalTrashCannotReachAnotherTenant(t *testing.T) {
 		t.Fatal(err)
 	}
 	if err := write(ctx, t, other, func(ctx context.Context) error {
-		return store.TrashGoal(ctx, g, 1, now)
+		return store.TrashGoal(ctx, g, 1, "", "", now)
 	}); err == nil {
 		t.Error("another workspace trashes the goal")
 	}
@@ -112,7 +112,7 @@ func TestTheGoalTrashCannotReachAnotherTenant(t *testing.T) {
 		if _, err := store.Goal(ctx, g.ID); err != nil {
 			return err
 		}
-		return store.TrashGoal(ctx, g, 1, now)
+		return store.TrashGoal(ctx, g, 1, "", "", now)
 	}); err != nil {
 		t.Fatal(err)
 	}
@@ -142,7 +142,7 @@ func TestATrashedGoalIsFoundForItsRestore(t *testing.T) {
 		if _, err := store.TrashedGoal(ctx, g.ID); !errors.Is(err, shared.ErrNotFound) {
 			t.Errorf("a goal outside the trash read as trashed: %v", err)
 		}
-		return store.TrashGoal(ctx, g, 1, now)
+		return store.TrashGoal(ctx, g, 1, "", "", now)
 	}); err != nil {
 		t.Fatal(err)
 	}
@@ -185,7 +185,7 @@ func TestATrashedGoalIsInTheOneTrash(t *testing.T) {
 				return err
 			}
 		}
-		return store.TrashGoal(ctx, g, 1, now)
+		return store.TrashGoal(ctx, g, 1, "", "", now)
 	}); err != nil {
 		t.Fatal(err)
 	}

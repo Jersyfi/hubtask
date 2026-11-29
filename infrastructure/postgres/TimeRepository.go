@@ -150,7 +150,7 @@ func recordConflict(id shared.ID, expected int) error {
 }
 
 // TrashRecord puts a record in the trash, held to the version read.
-func (TimeRepository) TrashRecord(ctx context.Context, id shared.ID, expected int, at time.Time) error {
+func (TimeRepository) TrashRecord(ctx context.Context, id shared.ID, expected int, by shared.ID, kind shared.ActorKind, at time.Time) error {
 	queries, err := queriesFrom(ctx)
 	if err != nil {
 		return err
@@ -159,8 +159,14 @@ func (TimeRepository) TrashRecord(ctx context.Context, id shared.ID, expected in
 	if err != nil {
 		return err
 	}
+	actor, err := optionalUUID(by)
+	if err != nil {
+		return err
+	}
 	//nolint:gosec // G115: a version is bounded by the row
-	affected, err := queries.TrashTimeRecord(ctx, sqlc.TrashTimeRecordParams{At: timestampOf(at), ID: key, ExpectedVersion: int32(expected)})
+	affected, err := queries.TrashTimeRecord(ctx, sqlc.TrashTimeRecordParams{
+		At: timestampOf(at), ID: key, ExpectedVersion: int32(expected), By: actor, ByType: string(kind),
+	})
 	if err != nil {
 		return timeError(err, "trashing a time record")
 	}

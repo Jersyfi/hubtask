@@ -40,7 +40,7 @@ func TestATrashedDashboardNamesItsOwnerUnlessSharedWithItsPlace(t *testing.T) {
 			if err := goals.InsertDashboard(ctx, d, trashedAt); err != nil {
 				return err
 			}
-			if err := goals.TrashDashboard(ctx, d.ID, 1, trashedAt); err != nil {
+			if err := goals.TrashDashboard(ctx, d.ID, 1, "", "", trashedAt); err != nil {
 				return err
 			}
 		}

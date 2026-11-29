@@ -469,7 +469,8 @@ func (q *Queries) RemoveReleaseEntry(ctx context.Context, arg RemoveReleaseEntry
 }
 
 const restoreRelease = `-- name: RestoreRelease :execrows
-UPDATE release SET deleted_at = NULL, updated_at = $1, version = version + 1
+UPDATE release SET deleted_at = NULL, updated_at = $1, version = version + 1,
+  deleted_by_type = NULL, deleted_by_id = NULL
 WHERE tenant_id = current_tenant_id() AND id = $2::uuid AND deleted_at IS NOT NULL
 `
 
@@ -487,19 +488,27 @@ func (q *Queries) RestoreRelease(ctx context.Context, arg RestoreReleaseParams) 
 }
 
 const trashRelease = `-- name: TrashRelease :execrows
-UPDATE release SET deleted_at = $1, updated_at = $1, version = version + 1
-WHERE tenant_id = current_tenant_id() AND id = $2::uuid AND deleted_at IS NULL
+UPDATE release SET deleted_at = $1, updated_at = $1, version = version + 1,
+  deleted_by_type = NULLIF($2::text, ''), deleted_by_id = $3::uuid
+WHERE tenant_id = current_tenant_id() AND id = $4::uuid AND deleted_at IS NULL
   AND state = 'PLANNED'
 `
 
 type TrashReleaseParams struct {
-	At pgtype.Timestamptz
-	ID pgtype.UUID
+	At     pgtype.Timestamptz
+	ByType string
+	By     pgtype.UUID
+	ID     pgtype.UUID
 }
 
 // Puts a planned release in the trash; a released one is the hub's record and stays.
 func (q *Queries) TrashRelease(ctx context.Context, arg TrashReleaseParams) (int64, error) {
-	result, err := q.db.Exec(ctx, trashRelease, arg.At, arg.ID)
+	result, err := q.db.Exec(ctx, trashRelease,
+		arg.At,
+		arg.ByType,
+		arg.By,
+		arg.ID,
+	)
 	if err != nil {
 		return 0, err
 	}
