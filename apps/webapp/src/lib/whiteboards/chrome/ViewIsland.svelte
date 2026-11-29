@@ -4,7 +4,7 @@
   // The corner at the foot's end (W-1): the frames, the zoom with its menu, *Fit*, the small map
   // and *Help and shortcuts*. The map comes on request; pressed it moves the view there, focused
   // the arrows move the view.
-  import { Button, CanvasIsland, IconButton, Menu, Tooltip, type MenuItem } from '@hubtask/design-system/components';
+  import { Button, CanvasIsland, Icon, IconButton, Menu, Tooltip, type MenuItem } from '@hubtask/design-system/components';
   import { fromMinimap, minimap } from '@hubtask/whiteboard';
 
   import { help } from '../../frame/help.svelte.ts';
@@ -69,7 +69,7 @@
     {/if}
     <Menu label={t('app.whiteboards.zoom_menu')} items={zoomItems} onselect={(id) => command(id).run(store)} placement={{ side: 'block-start', align: 'end' }}>
       {#snippet trigger(props)}
-        <Button size="sm" tone="subtle" aria-label={`${t('app.whiteboards.zoom_menu')}: ${Math.round(view.zoom * 100)} %`} data-board-zoom {...props}><span class="zoom">{Math.round(view.zoom * 100)} %</span></Button>
+        <Button size="sm" tone="subtle" aria-label={`${t('app.whiteboards.zoom_menu')}: ${Math.round(view.zoom * 100)} %`} data-board-zoom {...props}><span class="zoom">{Math.round(view.zoom * 100)} %</span><Icon name="chevron-up" size="sm" /></Button>
       {/snippet}
     </Menu>
     <Tooltip text={t('app.whiteboards.fit')}>

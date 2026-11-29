@@ -1,0 +1,189 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright (c) 2026 Jérôme Bastian Winkel
+
+// The board without a mouse (specification-client.md §11.4, §13), the part of UC-CNV-01 check 11
+// built so far: the dock is one stop with the arrows inside and each tool names its key, the keys
+// of today do their acts, Help and shortcuts lists them, a pane takes the focus and gives it back
+// on Escape, the map takes the arrows, and a chosen text shows its box. Every family adds its own
+// keys here. Keyboard only; Chromium.
+
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { fileURLToPath } from 'node:url';
+import { join, dirname } from 'node:path';
+
+import { sharedChromium } from './browser.mjs';
+import { serve } from './serve.mjs';
+import { ACCOUNT, HUB, MANIFEST, OTHER, signedIn, stub } from './fixture.mjs';
+
+const DIST = join(dirname(fileURLToPath(import.meta.url)), '..', 'dist');
+const served = await serve(DIST);
+test.after(() => served.close());
+
+const BOARD_ID = '01a0e2e0-0000-7000-8000-00000000b0f9';
+const ELEMENTS = [
+  { id: 's1', kind: 'STICKY', x: 0, y: 0, width: 180, height: 150, text: 'Pairing worked', color_token: 'green' },
+  { id: 't1', kind: 'TEXT', x: 240, y: 0, width: 220, height: 40, text: 'Sign-in with passkey' },
+];
+const board = { id: BOARD_ID, hub_id: HUB.id, title: 'Keys', element_count: ELEMENTS.length, elements: ELEMENTS, writable: true, trashed_at: null,
+  scene_bytes: JSON.stringify(ELEMENTS).length, file_count: 0, created_by: ACCOUNT.id, created_at: '2026-10-30T09:00:00Z', updated_by: OTHER.id, updated_at: '2026-10-30T09:00:00Z', version: 1 };
+
+async function open(browser) {
+  const { page, context, failures } = await signedIn(browser, 1440, 900);
+  await context.routeWebSocket(/\/realtime\/documents\/whiteboard\//, (ws) => { ws.onMessage(() => {}); ws.send(Buffer.from([0, 1, 2, 0, 0])); });
+  await context.unroute('**/api/v1/**');
+  await context.route('**/api/v1/**', (route) => {
+    const at = new URL(route.request().url()).pathname;
+    if (at.endsWith(`/whiteboards/${BOARD_ID}`)) return route.fulfill({ json: board });
+    if (at.endsWith(`/whiteboards/${BOARD_ID}/comments`)) return route.fulfill({ json: { data: [] } });
+    if (at.endsWith('/meta/capabilities')) return route.fulfill({ json: { ...MANIFEST, modules_on: [...(MANIFEST.modules_on ?? []), 'WHITEBOARD'] } });
+    if (/\/containers\/[^/]+\/modules$/.test(at)) return route.fulfill({ json: { modules_on: [...(MANIFEST.modules_on ?? []), 'WHITEBOARD'] } });
+    return stub(route);
+  });
+  await page.goto(`${served.origin}/whiteboards/${BOARD_ID}`);
+  await page.getByRole('application').locator('g.object').first().waitFor({ timeout: 20_000 });
+  return { page, context, failures };
+}
+
+const focused = (page) => page.evaluate(() => {
+  const at = document.activeElement;
+  return { tag: at?.tagName, role: at?.getAttribute('role'), name: at?.getAttribute('aria-label'), tool: at?.getAttribute('data-tool'), id: at?.id };
+});
+const tool = (page, id) => page.getByRole('toolbar', { name: 'Drawing tools' }).locator(`[data-tool=${id}]`);
+
+test('chromium: the dock is one stop, the arrows walk it, and each tool names its key apart from its name (§11.1)', async (t) => {
+  const browser = await sharedChromium(t);
+  const { page, context, failures } = await open(browser);
+  t.after(() => context.close());
+  const dock = page.getByRole('toolbar', { name: 'Drawing tools' });
+  // One tool in the tab order, the rest reached by the arrows.
+  assert.equal(await dock.locator('button[data-tool][tabindex="0"]').count(), 1);
+  await dock.locator('button[data-tool][tabindex="0"]').focus();
+  assert.equal((await focused(page)).tool, 'select');
+  await page.keyboard.press('ArrowRight');
+  assert.equal((await focused(page)).tool, 'HAND');
+  await page.keyboard.press('ArrowRight');
+  const note = await focused(page);
+  assert.equal(note.tool, 'STICKY');
+  assert.equal(note.name, 'Sticky note', 'the key is part of the tool\'s name');
+  assert.equal(await tool(page, 'STICKY').getAttribute('aria-keyshortcuts'), 'N');
+  // Focus shows the tooltip at once: the name, its key and a few words.
+  const tip = page.getByRole('tooltip').filter({ hasText: 'Click places a note' });
+  await tip.waitFor({ timeout: 5_000 });
+  assert.match(await tip.textContent(), /Sticky note\s*N/u);
+  // Enter picks the focused tool.
+  await page.keyboard.press('Home');
+  await page.keyboard.press('ArrowRight');
+  await page.keyboard.press('Enter');
+  assert.equal(await tool(page, 'HAND').getAttribute('aria-pressed'), 'true');
+  assert.deepEqual(failures, []);
+});
+
+test('chromium: the keys of today act on the focused board, and Escape leads back (§11.4)', async (t) => {
+  const browser = await sharedChromium(t);
+  const { page, context, failures } = await open(browser);
+  t.after(() => context.close());
+  const canvas = page.getByRole('application');
+  await canvas.focus();
+  for (const [key, id] of [['r', 'SHAPE'], ['t', 'TEXT'], ['l', 'CONNECTOR'], ['f', 'FRAME'], ['p', 'STROKE'], ['m', 'HIGHLIGHTER'], ['e', 'ERASER'], ['c', 'COMMENT'], ['h', 'HAND']]) {
+    await page.keyboard.press(key);
+    assert.equal(await tool(page, id).getAttribute('aria-pressed'), 'true', `${key} did not choose ${id}`);
+  }
+  // C on the board is the comment tool, not capture: no capture field opened.
+  assert.equal(await page.getByRole('dialog').count(), 0, 'C opened a dialog');
+  await page.keyboard.press('Escape');
+  assert.equal(await tool(page, 'select').getAttribute('aria-pressed'), 'true', 'Escape did not lead back to select');
+
+  // Tab walks the objects; a chosen text shows its box in the accent (L-11, 2.4.7).
+  await page.keyboard.press('Tab');
+  await page.keyboard.press('Tab');
+  const outline = canvas.locator('[data-text-box]');
+  await outline.waitFor({ timeout: 5_000 });
+  const stroke = await outline.evaluate((box) => {
+    const probe = document.createElementNS('http://www.w3.org/2000/svg', 'rect');
+    box.after(probe);
+    probe.style.stroke = 'var(--accent-primary)';
+    const accent = getComputedStyle(probe).stroke;
+    probe.remove();
+    return { drawn: getComputedStyle(box).stroke, accent, width: getComputedStyle(box).strokeWidth };
+  });
+  assert.equal(stroke.drawn, stroke.accent, 'the chosen text\'s box is not in the accent');
+  assert.equal(stroke.width, '2px');
+  // Ctrl+A chooses everything; Escape chooses nothing and the box goes.
+  await page.keyboard.press('Control+a');
+  await page.keyboard.press('Escape');
+  await outline.waitFor({ state: 'detached', timeout: 5_000 });
+  assert.deepEqual(failures, []);
+});
+
+test('chromium: Help and shortcuts lists the board\'s keys by where they act, from ? and from the corner (W-12)', async (t) => {
+  const browser = await sharedChromium(t);
+  const { page, context, failures } = await open(browser);
+  t.after(() => context.close());
+  await page.getByRole('application').focus();
+  await page.keyboard.press('Shift+?');
+  const dialog = page.getByRole('dialog', { name: 'Help and shortcuts' });
+  await dialog.waitFor({ timeout: 5_000 });
+  const section = dialog.getByRole('region', { name: 'On a whiteboard' }).or(dialog.locator('[data-help-board]'));
+  await section.first().waitFor();
+  const headings = await dialog.locator('[data-help-board] h4').allTextContents();
+  assert.deepEqual(headings, ['Tools', 'On the board', 'Chosen objects', 'While writing']);
+  const listed = await dialog.locator('[data-help-board] dt').allTextContents();
+  for (const row of ['Select', 'Hand', 'Note', 'Shape', 'Text', 'Line', 'Frame', 'Pen', 'Marker', 'Eraser', 'Comment', 'Hand, while held', 'Select all', 'Undo', 'Redo', 'Duplicate', 'Delete', 'Move by 10', 'Move by 50']) {
+    assert.ok(listed.includes(row), `${row} is not listed`);
+  }
+  assert.ok((await dialog.locator('[data-help-board]').textContent()).includes('On a whiteboard, C is the comment tool.'));
+  await page.keyboard.press('Escape');
+  await dialog.waitFor({ state: 'detached', timeout: 5_000 });
+
+  // The corner's button opens the same list, and the focus comes back to it.
+  const helpButton = page.getByRole('button', { name: 'Help and shortcuts' });
+  await helpButton.focus();
+  await page.keyboard.press('Enter');
+  await dialog.waitFor({ timeout: 5_000 });
+  await page.keyboard.press('Escape');
+  await dialog.waitFor({ state: 'detached', timeout: 5_000 });
+  assert.ok(await helpButton.evaluate((button) => button === document.activeElement), 'focus did not return to the corner');
+  assert.deepEqual(failures, []);
+});
+
+test('chromium: a pane takes the focus to its heading and gives it back on Escape; the map takes the arrows (§13 2.4.3)', async (t) => {
+  const browser = await sharedChromium(t);
+  const { page, context, failures } = await open(browser);
+  t.after(() => context.close());
+  const history = page.getByRole('button', { name: 'History' });
+  await history.focus();
+  await page.keyboard.press('Enter');
+  const pane = page.getByRole('complementary', { name: 'History' });
+  await pane.waitFor({ timeout: 5_000 });
+  await page.waitForFunction(() => document.activeElement?.id === 'board-sheet-title', null, { timeout: 5_000 });
+  await page.keyboard.press('Escape');
+  await pane.waitFor({ state: 'detached', timeout: 5_000 });
+  assert.ok(await history.evaluate((button) => button === document.activeElement), 'focus did not return to the pane\'s button');
+
+  // The map, shown and focused, moves the view by its arrows.
+  await page.getByRole('button', { name: 'Map of the whiteboard' }).first().focus();
+  await page.keyboard.press('Enter');
+  const map = page.locator('button[data-board-map]');
+  await map.waitFor({ timeout: 5_000 });
+  await map.focus();
+  const canvas = page.getByRole('application');
+  const before = (await canvas.getAttribute('viewBox')).split(/\s+/).map(Number);
+  await page.keyboard.press('ArrowRight');
+  await page.keyboard.press('ArrowDown');
+  const after = (await canvas.getAttribute('viewBox')).split(/\s+/).map(Number);
+  assert.ok(after[0] > before[0] && after[1] > before[1], 'the arrows on the map did not move the view');
+
+  // The zoom's menu is reached and chosen by the keyboard.
+  const zoom = page.getByRole('button', { name: /^Zoom: / });
+  const percent = async () => Number.parseInt(/(\d+) %/u.exec(await zoom.getAttribute('aria-label'))[1], 10);
+  const was = await percent();
+  await zoom.focus();
+  await page.keyboard.press('ArrowDown');
+  const menu = page.getByRole('menu', { name: 'Zoom' });
+  await menu.waitFor({ timeout: 5_000 });
+  await page.keyboard.press('Enter');
+  await menu.waitFor({ state: 'detached', timeout: 5_000 });
+  assert.ok(await percent() > was, 'Zoom in from the menu did not zoom');
+  assert.deepEqual(failures, []);
+});
