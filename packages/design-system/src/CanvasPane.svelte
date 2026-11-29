@@ -1,0 +1,107 @@
+<!-- SPDX-License-Identifier: Apache-2.0
+     Copyright (c) 2026 Jérôme Bastian Winkel -->
+<script lang="ts">
+  // One pane beside a canvas (a board's comments, history, frames …): a complementary region on the
+  // raised surface at the end side, under the top islands, so opening it never moves the canvas.
+  // Below `medium` it is a sheet from the foot with its grabber.
+  //
+  // **Not modal.** The canvas under it stays live - people keep drawing while a reader reads the
+  // comments - so it traps no focus and takes no place in the layer register; `Escape` inside it
+  // closes it, and only that `Escape`.
+  //
+  // Focus goes to its heading when it opens. Where focus goes when it closes is the caller's: only
+  // the caller knows whether the control that opened it still stands.
+  import type { Snippet } from 'svelte';
+  import { tick } from 'svelte';
+  import type { HTMLAttributes } from 'svelte/elements';
+
+  import IconButton from './IconButton.svelte';
+  import { scrollEdges } from './scrollEdges.ts';
+
+  interface Props extends HTMLAttributes<HTMLElement> {
+    title: string;
+    closeLabel: string;
+    isOpen: boolean;
+    onClose: () => void;
+    /** The heading's id, for whoever names the pane's content by it. */
+    headingId?: string;
+    /** Buttons beside the close control in the head. */
+    actions?: Snippet;
+    children: Snippet;
+  }
+
+  const instanceId = $props.id();
+  const { title, closeLabel, isOpen, onClose, headingId = `canvas-pane-${instanceId}`, actions, children, ...rest }: Props = $props();
+
+  let heading = $state<HTMLElement | null>(null);
+
+  $effect(() => {
+    if (!isOpen) return;
+    void tick().then(() => heading?.focus());
+  });
+
+  function onkeydown(event: KeyboardEvent) {
+    if (event.key !== 'Escape') return;
+    event.stopPropagation();
+    onClose();
+  }
+</script>
+
+{#if isOpen}
+  <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
+  <aside class="canvas-pane" aria-labelledby={headingId} {onkeydown} {...rest}>
+    <span class="grabber" aria-hidden="true"></span>
+    <div class="head">
+      <h2 class="title" id={headingId} tabindex="-1" bind:this={heading}>{title}</h2>
+      {#if actions}{@render actions()}{/if}
+      <IconButton size="sm" icon="x" label={closeLabel} onclick={onClose} />
+    </div>
+    <div class="body" {@attach scrollEdges}>{@render children()}</div>
+  </aside>
+{/if}
+
+<style>
+  .canvas-pane {
+    position: absolute;
+    z-index: var(--z-raised);
+    inset-block-start: calc(var(--sp-200) + var(--density-control-md-min) + var(--sp-200));
+    inset-inline-end: var(--sp-200);
+    box-sizing: border-box;
+    inline-size: min(var(--layout-pane-width), calc(100% - 2 * var(--sp-200)));
+    max-block-size: calc(100% - 2 * var(--sp-200) - 2 * var(--density-control-md-min) - 3 * var(--sp-200));
+    display: flex;
+    flex-direction: column;
+    border: var(--bw-hairline) solid var(--border-subtle);
+    border-radius: var(--r-lg);
+    background: var(--bg-raised);
+    color: var(--text-primary);
+    box-shadow: var(--shadow-overlay);
+    overflow: clip;
+  }
+  .grabber { display: none; }
+  .head { display: flex; align-items: center; gap: var(--sp-100); padding: var(--sp-200) var(--sp-200) var(--sp-150); }
+  .title { flex: 1 1 auto; margin: 0; font-size: var(--fs-200); font-weight: var(--fw-semibold); }
+  .title:focus { outline: none; }
+  .title:focus-visible { outline: var(--bw-ring) solid var(--focus-ring); outline-offset: var(--sp-025); }
+  .body { display: grid; align-content: start; gap: var(--sp-150); min-block-size: 0; padding: 0 var(--sp-200) var(--sp-200); overflow-y: auto; overscroll-behavior: contain; }
+
+  /* design-system-lint-ignore: `primitive.breakpoint.medium` (600px); a media query cannot read a custom property. */
+  @media (width < 600px) {
+    .canvas-pane {
+      inset-block: auto 0;
+      inset-inline: 0;
+      inline-size: auto;
+      max-block-size: 60%;
+      border-radius: var(--r-xl) var(--r-xl) 0 0;
+    }
+    .grabber {
+      display: block;
+      align-self: center;
+      inline-size: var(--sp-500);
+      block-size: var(--sp-050);
+      margin-block-start: var(--sp-100);
+      border-radius: var(--r-full);
+      background: var(--border-strong);
+    }
+  }
+</style>

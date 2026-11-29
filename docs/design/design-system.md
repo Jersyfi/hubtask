@@ -631,7 +631,7 @@ otherwise.
 `StateLozenge` · `StatusButton` · `StateMark` · `ObjectHead` · `Property` · `PropertyRail` · `JumpMarks` ·
 `StepBar` · `FoldingSection` · `ProductBand` · `Card` · `Widget` · `WidgetStrip` · `SummaryStrip` · `Composer` · `QueryLine` · `PriorityMark` ·
 `DeadlineBar` · `DeadlineList` · `DensitySwitch` · `TrustLine` · `PageOutline` · `FloatingBar` · `FloatingToolbar` ·
-`BlockHandle` · `BoxPopover` · `InsertList` · `LiveBlock`
+`BlockHandle` · `BoxPopover` · `InsertList` · `LiveBlock` · `Dock` · `CanvasIsland` · `CanvasPane`
 
 The shared blocks of the work-surface concept ([`docs/backlog/work-surface/`](../backlog/work-surface/README.md)
 §5; its mockups are the look), built before any screen uses them so that one pattern looks the same
@@ -774,6 +774,20 @@ is one type size; its deadline chip shows a clock until breached. `FoldingSectio
 lines. The `Composer` takes `format`, a formatting bar inside its frame, and grows with its text.
 `FloatingBar` is the one floating surface - `FloatingToolbar`, a board's islands and its selection
 bar - at `r-lg` on `bg-raised`.
+
+* **`Dock`**, **`CanvasIsland`**, **`CanvasPane`** — a canvas's chrome (the whiteboard's W-15): the
+  board styles only what it draws. `Dock` is the tools at the foot on `FloatingBar` and `Toolbar`:
+  groups split by seams, one tab stop with the arrows inside, each tool its glyph over its key in
+  mono, the pressed look `IconButton`'s tint and edge, a dot for a held tool, a corner mark for a
+  fan; the key is never in the name but in `aria-keyshortcuts` and the tooltip, which names the
+  tool, says in a few words what it does and shows the key (`Tooltip`'s `keys` and `detail`). Below
+  `medium` the tools grow to `layout.target` and lose their keys. `CanvasIsland` is a group of
+  controls in a corner of the canvas or at its top centre, named, placed by its corner and raised
+  by the `raised` layer, never by a `z-index` at the call site. `CanvasPane` is the one pane beside
+  the canvas: a complementary region named by its heading, under the top islands, focus on the
+  heading when it opens, `Escape` inside it closing it; not modal, because the canvas beside it
+  stays live; below `medium` a sheet from the foot with its grabber. A `MenuItem` with a
+  `shortcut` draws its keys at its end and names them in `aria-keyshortcuts`.
 The status sheet's rows are 64 px with hairlines.
 
 **The work surface's tokens.** `product.<id>.surface` and `.ink` for the eight products alias the

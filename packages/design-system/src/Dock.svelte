@@ -1,0 +1,164 @@
+<!-- SPDX-License-Identifier: Apache-2.0
+     Copyright (c) 2026 Jérôme Bastian Winkel -->
+<script lang="ts" module>
+  import type { IconName } from './icons/index.ts';
+
+  export interface DockTool {
+    readonly id: string;
+    /** The tool's name, without its key: the key is the tooltip's and `aria-keyshortcuts`'. */
+    readonly label: string;
+    readonly icon: IconName;
+    /** The key as drawn under the glyph and in the tooltip: one letter. */
+    readonly key?: string;
+    /** What the tool does, in a few words, under its name in the tooltip. */
+    readonly detail?: string;
+    readonly isPressed?: boolean;
+    /** Held by a double click: it stays after one use, and a dot says so. */
+    readonly isHeld?: boolean;
+    /** It opens more of its kind above the dock (a fan): a small corner mark says so. */
+    readonly hasFan?: boolean;
+  }
+
+  export interface DockGroup {
+    readonly id: string;
+    readonly label: string;
+    readonly tools: readonly DockTool[];
+  }
+
+  /** How a tool was picked: a click, a double click that holds it, or a key press on it. */
+  export type DockPick = 'once' | 'hold' | 'keyboard';
+</script>
+
+<script lang="ts">
+  // A canvas's tools at its foot (a board's dock, W-2): one raised strip in groups split by seams,
+  // each tool a glyph with its key under it in a few pixels of its own, never touching the glyph.
+  //
+  // **One stop in the tab order.** `Toolbar` owns the roving `tabindex` and the arrows, so a reader
+  // reaches the canvas past fifteen tools in one press of Tab.
+  //
+  // **The key is not in the name.** A name that ends in "(N)" is read as part of the tool's name;
+  // the key is `aria-keyshortcuts` for a screen reader and the tooltip's `Kbd` for the eye.
+  //
+  // Below `medium` a phone's dock is a row of thumb targets without keys: a phone has no keyboard
+  // to press them on.
+
+  import type { Snippet } from 'svelte';
+
+  import FloatingBar from './FloatingBar.svelte';
+  import Icon from './Icon.svelte';
+  import Toolbar from './Toolbar.svelte';
+  import Tooltip from './Tooltip.svelte';
+
+  interface Props {
+    /** What the tools are called: the toolbar's name. */
+    label: string;
+    groups: readonly DockGroup[];
+    onpick: (id: string, how: DockPick) => void;
+    /** After the last group, past a seam: what the tools leave out (*Insert*). */
+    end?: Snippet;
+    /** The dock's element, for whoever measures or focuses it. */
+    element?: HTMLElement | null;
+  }
+
+  let { label, groups, onpick, end, element = $bindable(null) }: Props = $props();
+
+  function pick(event: MouseEvent, id: string) {
+    // A click the keyboard made has no pointer detail; a second click of a double click holds.
+    onpick(id, event.detail === 0 ? 'keyboard' : event.detail === 2 ? 'hold' : 'once');
+  }
+</script>
+
+<FloatingBar class="dock" bind:element data-dock>
+  <Toolbar {label}>
+    {#each groups as group, g (group.id)}
+      {#if g > 0}<span class="seam" aria-hidden="true"></span>{/if}
+      <div class="group" role="group" aria-label={group.label} data-dock-group={group.id}>
+        {#each group.tools as tool (tool.id)}
+          <Tooltip text={tool.label} keys={tool.key ? [tool.key] : undefined} detail={tool.detail} placement={{ side: 'block-start', align: 'center' }}>
+            <button
+              type="button"
+              class="tool"
+              aria-label={tool.label}
+              aria-pressed={tool.isPressed ? 'true' : 'false'}
+              aria-keyshortcuts={tool.key}
+              data-tool={tool.id}
+              onclick={(event) => pick(event, tool.id)}
+            >
+              <Icon name={tool.icon} />
+              {#if tool.key}<kbd class="key" aria-hidden="true">{tool.key}</kbd>{/if}
+              {#if tool.isHeld}<span class="held" aria-hidden="true"></span>{/if}
+              {#if tool.hasFan}<span class="fan" aria-hidden="true"></span>{/if}
+            </button>
+          </Tooltip>
+        {/each}
+      </div>
+    {/each}
+    {#if end}
+      <span class="seam" aria-hidden="true"></span>
+      {@render end()}
+    {/if}
+  </Toolbar>
+</FloatingBar>
+
+<style>
+  :global(.floating-bar[data-dock] > .toolbar) { flex-wrap: nowrap; gap: var(--sp-025); }
+  .group { display: flex; gap: var(--sp-025); }
+  .seam { align-self: stretch; flex: none; inline-size: var(--bw-hairline); margin-inline: var(--sp-025); background: var(--border-subtle); }
+
+  /* A tool is a control of the dock's own size (40 px high), its glyph over its key. */
+  .tool {
+    position: relative;
+    display: inline-flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: var(--sp-025);
+    box-sizing: border-box;
+    inline-size: calc(var(--sp-400) + var(--sp-050));
+    block-size: var(--density-control-md-min);
+    padding: 0;
+    border: var(--bw-hairline) solid transparent;
+    border-radius: var(--r-md);
+    background: transparent;
+    color: var(--text-secondary);
+    font: inherit;
+    cursor: pointer;
+  }
+  .tool:hover { background: var(--bg-surface-hover); color: var(--text-primary); }
+  /* The pressed look is IconButton's: tint and edge, never a filled square. */
+  .tool[aria-pressed='true'] { border-color: var(--accent-primary); background: var(--accent-primary-subtle); color: var(--text-brand); }
+  .tool:focus-visible { outline: var(--bw-ring) solid var(--focus-ring); outline-offset: var(--sp-025); }
+
+  .key {
+    font-family: var(--font-mono);
+    font-size: var(--fs-065);
+    font-weight: var(--fw-medium);
+    line-height: 1;
+    color: var(--text-subtle);
+  }
+  .tool[aria-pressed='true'] .key { color: var(--text-brand); }
+
+  .held {
+    position: absolute;
+    inset-block-start: var(--sp-050);
+    inset-inline-end: var(--sp-050);
+    inline-size: var(--sp-050);
+    block-size: var(--sp-050);
+    border-radius: var(--r-full);
+    background: var(--accent-primary);
+  }
+  .fan {
+    position: absolute;
+    inset-block-end: var(--sp-025);
+    inset-inline-end: var(--sp-025);
+    border-inline-start: var(--sp-050) solid transparent;
+    border-block-end: var(--sp-050) solid currentColor;
+    opacity: 0.6;
+  }
+
+  /* design-system-lint-ignore: `primitive.breakpoint.medium` (600px); a media query cannot read a custom property. */
+  @media (width < 600px) {
+    .tool { inline-size: var(--layout-target); block-size: var(--layout-target); }
+    .key { display: none; }
+  }
+</style>

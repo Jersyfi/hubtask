@@ -1,0 +1,26 @@
+<!-- SPDX-License-Identifier: Apache-2.0
+     Copyright (c) 2026 Jérôme Bastian Winkel -->
+<script lang="ts">
+  import { untrack } from 'svelte';
+  import Button from './Button.svelte';
+  import CanvasPane from './CanvasPane.svelte';
+
+  const { isShut = false }: { isShut?: boolean } = $props();
+  let isOpen = $state(untrack(() => !isShut));
+  let opener = $state<HTMLElement | null>(null);
+</script>
+
+<div class="canvas">
+  <div class="opener" bind:this={opener}><Button size="sm" onclick={() => (isOpen = !isOpen)}>Comments</Button></div>
+  <CanvasPane title="Comments" closeLabel="Close" {isOpen} onClose={() => { isOpen = false; opener?.querySelector('button')?.focus(); }}>
+    {#each ['Flaky tests cost half a day', 'Who books the room?', 'Move the review to Tuesday'] as thread (thread)}
+      <p class="thread">{thread}</p>
+    {/each}
+  </CanvasPane>
+</div>
+
+<style>
+  .canvas { position: relative; block-size: calc(var(--sp-1600) * 4); background: var(--bg-canvas); overflow: hidden; }
+  .opener { position: absolute; inset-block-start: var(--sp-200); inset-inline-end: var(--sp-200); }
+  .thread { margin: 0; padding: var(--sp-150); border: var(--bw-hairline) solid var(--border-subtle); border-radius: var(--r-md); background: var(--bg-surface); }
+</style>
