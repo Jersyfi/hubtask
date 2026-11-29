@@ -3609,3 +3609,7 @@ func (pending) ListPostHistory(w http.ResponseWriter, r *http.Request, _ openapi
 func (pending) ExportCis(w http.ResponseWriter, r *http.Request, _ openapi.HubId, _ openapi.ExportCisParams) {
 	notAvailable(w, r)
 }
+
+func (pending) CopyGoal(w http.ResponseWriter, r *http.Request, _ openapi.GoalId, _ openapi.CopyGoalParams) {
+	notAvailable(w, r)
+}

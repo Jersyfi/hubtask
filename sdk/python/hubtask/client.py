@@ -305,6 +305,10 @@ class Client:
         """Bring a goal back from the trash"""
         return self._call("POST", "/goals/{goalId}:restore", {"goalId": goal_id}, None, {}, None, "none", None, "json")
 
+    def copy_goal(self, goal_id: str, body: dict[str, Any], *, idempotency_key: str | None = None) -> "Goal":
+        """Copy a goal"""
+        return self._call("POST", "/goals/{goalId}:copy", {"goalId": goal_id}, None, {"Idempotency-Key": idempotency_key}, body, "json", "application/json", "json")
+
     def link_goal_entries(self, goal_id: str, body: dict[str, Any]) -> "Goal":
         """Link entries to a goal"""
         return self._call("POST", "/goals/{goalId}/entries", {"goalId": goal_id}, None, {}, body, "json", "application/json", "json")

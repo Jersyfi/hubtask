@@ -31283,6 +31283,24 @@ type ListGoalHistoryParams struct {
 	Size   *PageSize `form:"size,omitempty" json:"size,omitempty"`
 }
 
+// CopyGoalJSONBody defines parameters for CopyGoal.
+type CopyGoalJSONBody struct {
+	// PeriodId The copy's period; omitted keeps the goal's.
+	PeriodId *openapi_types.UUID `json:"period_id,omitempty"`
+
+	// Title The copy's title; omitted keeps the goal's.
+	Title *string `json:"title,omitempty"`
+
+	// WithKeyResults Whether the key results come along.
+	WithKeyResults *bool `json:"with_key_results,omitempty"`
+}
+
+// CopyGoalParams defines parameters for CopyGoal.
+type CopyGoalParams struct {
+	// IdempotencyKey A UUID; identical requests return the same result for 24 h. Two answers are not kept: a `5xx`, and `403 auth.step_up_required` - neither is an outcome of the request, so the repeat reaches the operation again. A client that is asked for a proof retries with the proof under the same key.
+	IdempotencyKey *IdempotencyKey `json:"Idempotency-Key,omitempty"`
+}
+
 // ListGroupsParams defines parameters for ListGroups.
 type ListGroupsParams struct {
 	Cursor *Cursor   `form:"cursor,omitempty" json:"cursor,omitempty"`
@@ -33838,6 +33856,9 @@ type CheckInGoalJSONRequestBody CheckInGoalJSONBody
 
 // LinkGoalEntriesJSONRequestBody defines body for LinkGoalEntries for application/json ContentType.
 type LinkGoalEntriesJSONRequestBody LinkGoalEntriesJSONBody
+
+// CopyGoalJSONRequestBody defines body for CopyGoal for application/json ContentType.
+type CopyGoalJSONRequestBody CopyGoalJSONBody
 
 // CreateGroupJSONRequestBody defines body for CreateGroup for application/json ContentType.
 type CreateGroupJSONRequestBody = GroupCreate
@@ -40607,6 +40628,24 @@ type ClientInterface interface {
 	//
 	// Corresponds with GET /goals/{goalId}/history (the `ListGoalHistory` operationId).
 	ListGoalHistory(ctx context.Context, goalId GoalId, params *ListGoalHistoryParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// CopyGoalWithBody Copy a goal
+	//
+	// Sets a new goal beside the goal, in its hub and under its parent, for its period or the one given, owned by the copier and without a status. The key results come along with new identifiers, each back at its start value, unless `with_key_results` is false; the goal's check-ins and linked entries are not copied. The title is the goal's unless one is given: the server invents no "Copy of". Needs READ on the goal and what setting a goal needs: WRITE_ITEMS at its place, an open period (`goal_periods.closed`) and room under the workspace's ceiling (`goals.limit`).
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /goals/{goalId}:copy (the `CopyGoal` operationId).
+	CopyGoalWithBody(ctx context.Context, goalId GoalId, params *CopyGoalParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// CopyGoal Copy a goal
+	//
+	// Sets a new goal beside the goal, in its hub and under its parent, for its period or the one given, owned by the copier and without a status. The key results come along with new identifiers, each back at its start value, unless `with_key_results` is false; the goal's check-ins and linked entries are not copied. The title is the goal's unless one is given: the server invents no "Copy of". Needs READ on the goal and what setting a goal needs: WRITE_ITEMS at its place, an open period (`goal_periods.closed`) and room under the workspace's ceiling (`goals.limit`).
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /goals/{goalId}:copy (the `CopyGoal` operationId).
+	CopyGoal(ctx context.Context, goalId GoalId, params *CopyGoalParams, body CopyGoalJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// RestoreGoal Bring a goal back from the trash
 	//
@@ -58809,6 +58848,44 @@ func (c *Client) UnlinkGoalEntry(ctx context.Context, goalId GoalId, entryId ope
 // Corresponds with GET /goals/{goalId}/history (the `ListGoalHistory` operationId).
 func (c *Client) ListGoalHistory(ctx context.Context, goalId GoalId, params *ListGoalHistoryParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewListGoalHistoryRequest(c.Server, goalId, params)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// CopyGoalWithBody Copy a goal
+//
+// Sets a new goal beside the goal, in its hub and under its parent, for its period or the one given, owned by the copier and without a status. The key results come along with new identifiers, each back at its start value, unless `with_key_results` is false; the goal's check-ins and linked entries are not copied. The title is the goal's unless one is given: the server invents no "Copy of". Needs READ on the goal and what setting a goal needs: WRITE_ITEMS at its place, an open period (`goal_periods.closed`) and room under the workspace's ceiling (`goals.limit`).
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /goals/{goalId}:copy (the `CopyGoal` operationId).
+func (c *Client) CopyGoalWithBody(ctx context.Context, goalId GoalId, params *CopyGoalParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewCopyGoalRequestWithBody(c.Server, goalId, params, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// CopyGoal Copy a goal
+//
+// Sets a new goal beside the goal, in its hub and under its parent, for its period or the one given, owned by the copier and without a status. The key results come along with new identifiers, each back at its start value, unless `with_key_results` is false; the goal's check-ins and linked entries are not copied. The title is the goal's unless one is given: the server invents no "Copy of". Needs READ on the goal and what setting a goal needs: WRITE_ITEMS at its place, an open period (`goal_periods.closed`) and room under the workspace's ceiling (`goals.limit`).
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /goals/{goalId}:copy (the `CopyGoal` operationId).
+func (c *Client) CopyGoal(ctx context.Context, goalId GoalId, params *CopyGoalParams, body CopyGoalJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewCopyGoalRequest(c.Server, goalId, params, body)
 	if err != nil {
 		return nil, err
 	}
@@ -91821,6 +91898,68 @@ func NewListGoalHistoryRequest(server string, goalId GoalId, params *ListGoalHis
 	return req, nil
 }
 
+// NewCopyGoalRequest calls the generic CopyGoal builder with application/json body
+func NewCopyGoalRequest(server string, goalId GoalId, params *CopyGoalParams, body CopyGoalJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := json.Marshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewCopyGoalRequestWithBody(server, goalId, params, "application/json", bodyReader)
+}
+
+// NewCopyGoalRequestWithBody constructs an http.Request for the CopyGoal method, with any body, and a specified content type
+func NewCopyGoalRequestWithBody(server string, goalId GoalId, params *CopyGoalParams, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "goalId", goalId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/goals/%s:copy", pathParam0)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	if params != nil {
+
+		if params.IdempotencyKey != nil {
+			var headerParam0 string
+
+			headerParam0, err = runtime.StyleParamWithOptions("simple", false, "Idempotency-Key", *params.IdempotencyKey, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: "uuid"})
+			if err != nil {
+				return nil, err
+			}
+
+			req.Header.Set("Idempotency-Key", headerParam0)
+		}
+
+	}
+
+	return req, nil
+}
+
 // NewRestoreGoalRequest constructs an http.Request for the RestoreGoal method
 func NewRestoreGoalRequest(server string, goalId GoalId) (*http.Request, error) {
 	var err error
@@ -123805,6 +123944,24 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with GET /goals/{goalId}/history (the `ListGoalHistory` operationId).
 	ListGoalHistoryWithResponse(ctx context.Context, goalId GoalId, params *ListGoalHistoryParams, reqEditors ...RequestEditorFn) (*ListGoalHistoryResult, error)
 
+	// CopyGoalWithBodyWithResponse Copy a goal
+	//
+	// Sets a new goal beside the goal, in its hub and under its parent, for its period or the one given, owned by the copier and without a status. The key results come along with new identifiers, each back at its start value, unless `with_key_results` is false; the goal's check-ins and linked entries are not copied. The title is the goal's unless one is given: the server invents no "Copy of". Needs READ on the goal and what setting a goal needs: WRITE_ITEMS at its place, an open period (`goal_periods.closed`) and room under the workspace's ceiling (`goals.limit`).
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /goals/{goalId}:copy (the `CopyGoal` operationId).
+	CopyGoalWithBodyWithResponse(ctx context.Context, goalId GoalId, params *CopyGoalParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*CopyGoalResult, error)
+
+	// CopyGoalWithResponse Copy a goal
+	//
+	// Sets a new goal beside the goal, in its hub and under its parent, for its period or the one given, owned by the copier and without a status. The key results come along with new identifiers, each back at its start value, unless `with_key_results` is false; the goal's check-ins and linked entries are not copied. The title is the goal's unless one is given: the server invents no "Copy of". Needs READ on the goal and what setting a goal needs: WRITE_ITEMS at its place, an open period (`goal_periods.closed`) and room under the workspace's ceiling (`goals.limit`).
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /goals/{goalId}:copy (the `CopyGoal` operationId).
+	CopyGoalWithResponse(ctx context.Context, goalId GoalId, params *CopyGoalParams, body CopyGoalJSONRequestBody, reqEditors ...RequestEditorFn) (*CopyGoalResult, error)
+
 	// RestoreGoalWithResponse Bring a goal back from the trash
 	//
 	// With its links and check-ins, under its parent where that parent is outside the trash, else at the top; the goals that moved up when it went stay where they are. Needs WRITE_ITEMS at the goal's place. A workspace that holds as many goals as its ceiling takes none back (409 `goals.limit`).
@@ -150475,6 +150632,54 @@ func (r ListGoalHistoryResult) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r ListGoalHistoryResult) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type CopyGoalResult struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON201 the response for an HTTP 201 `application/json` response
+	JSON201 *Goal
+	// ApplicationproblemJSON4XX the response for an HTTP 4XX `application/problem+json` response
+	ApplicationproblemJSON4XX *Problem
+}
+
+// GetJSON201 returns the response for an HTTP 201 `application/json` response
+func (r CopyGoalResult) GetJSON201() *Goal {
+	return r.JSON201
+}
+
+// GetApplicationproblemJSON4XX returns the response for an HTTP 4XX `application/problem+json` response
+func (r CopyGoalResult) GetApplicationproblemJSON4XX() *Problem {
+	return r.ApplicationproblemJSON4XX
+}
+
+// GetBody returns the raw response body bytes
+func (r CopyGoalResult) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r CopyGoalResult) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r CopyGoalResult) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r CopyGoalResult) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -186495,6 +186700,36 @@ func (c *ClientWithResponses) ListGoalHistoryWithResponse(ctx context.Context, g
 	return ParseListGoalHistoryResult(rsp)
 }
 
+// CopyGoalWithBodyWithResponse Copy a goal
+//
+// Sets a new goal beside the goal, in its hub and under its parent, for its period or the one given, owned by the copier and without a status. The key results come along with new identifiers, each back at its start value, unless `with_key_results` is false; the goal's check-ins and linked entries are not copied. The title is the goal's unless one is given: the server invents no "Copy of". Needs READ on the goal and what setting a goal needs: WRITE_ITEMS at its place, an open period (`goal_periods.closed`) and room under the workspace's ceiling (`goals.limit`).
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /goals/{goalId}:copy (the `CopyGoal` operationId).
+func (c *ClientWithResponses) CopyGoalWithBodyWithResponse(ctx context.Context, goalId GoalId, params *CopyGoalParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*CopyGoalResult, error) {
+	rsp, err := c.CopyGoalWithBody(ctx, goalId, params, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseCopyGoalResult(rsp)
+}
+
+// CopyGoalWithResponse Copy a goal
+//
+// Sets a new goal beside the goal, in its hub and under its parent, for its period or the one given, owned by the copier and without a status. The key results come along with new identifiers, each back at its start value, unless `with_key_results` is false; the goal's check-ins and linked entries are not copied. The title is the goal's unless one is given: the server invents no "Copy of". Needs READ on the goal and what setting a goal needs: WRITE_ITEMS at its place, an open period (`goal_periods.closed`) and room under the workspace's ceiling (`goals.limit`).
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /goals/{goalId}:copy (the `CopyGoal` operationId).
+func (c *ClientWithResponses) CopyGoalWithResponse(ctx context.Context, goalId GoalId, params *CopyGoalParams, body CopyGoalJSONRequestBody, reqEditors ...RequestEditorFn) (*CopyGoalResult, error) {
+	rsp, err := c.CopyGoal(ctx, goalId, params, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseCopyGoalResult(rsp)
+}
+
 // RestoreGoalWithResponse Bring a goal back from the trash
 //
 // With its links and check-ins, under its parent where that parent is outside the trash, else at the top; the goals that moved up when it went stay where they are. Needs WRITE_ITEMS at the goal's place. A workspace that holds as many goals as its ceiling takes none back (409 `goals.limit`).
@@ -212305,6 +212540,39 @@ func ParseListGoalHistoryResult(rsp *http.Response) (*ListGoalHistoryResult, err
 			return nil, err
 		}
 		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode/100 == 4:
+		var dest Problem
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON4XX = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseCopyGoalResult parses an HTTP response from a CopyGoalWithResponse call
+func ParseCopyGoalResult(rsp *http.Response) (*CopyGoalResult, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &CopyGoalResult{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 201:
+		var dest Goal
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON201 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode/100 == 4:
 		var dest Problem

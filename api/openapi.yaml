@@ -1379,6 +1379,44 @@ paths:
               schema: { $ref: "#/components/schemas/Goal" }
         "4XX":
           $ref: "#/components/responses/Problem"
+  /goals/{goalId}:copy:
+    parameters:
+      - $ref: "#/components/parameters/GoalId"
+    post:
+      tags: [goals]
+      operationId: copyGoal
+      x-hubtask-rest: generated
+      x-hubtask-rest-location: /goals/{id}
+      x-hubtask-cli: "goal copy"
+      summary: Copy a goal
+      description: >
+        Sets a new goal beside the goal, in its hub and under its parent, for its period or the
+        one given, owned by the copier and without a status. The key results come along with new
+        identifiers, each back at its start value, unless `with_key_results` is false; the goal's
+        check-ins and linked entries are not copied. The title is the goal's unless one is given:
+        the server invents no "Copy of". Needs READ on the goal and what setting a goal needs:
+        WRITE_ITEMS at its place, an open period (`goal_periods.closed`) and room under the
+        workspace's ceiling (`goals.limit`).
+      parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                period_id: { type: string, format: uuid, description: "The copy's period; omitted keeps the goal's." }
+                title: { type: string, minLength: 1, maxLength: 200, description: "The copy's title; omitted keeps the goal's." }
+                with_key_results: { type: boolean, default: true, description: "Whether the key results come along." }
+      responses:
+        "201":
+          description: Copied
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Goal" }
+        "4XX":
+          $ref: "#/components/responses/Problem"
   /goals/{goalId}/entries:
     parameters:
       - $ref: "#/components/parameters/GoalId"

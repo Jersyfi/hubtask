@@ -364,6 +364,11 @@ export class HubtaskClient {
     return this.call("POST", "/goals/{goalId}:restore", { "goalId": goalId }, undefined, {  }, undefined, "none", undefined, "json", options.signal);
   }
 
+  /** Copy a goal */
+  copyGoal(goalId: string, body: NonNullable<operations["copyGoal"]['requestBody']>['content']["application/json"], options: CallOptions & { readonly idempotencyKey?: string } = {}): Promise<operations["copyGoal"]['responses'][201]['content']["application/json"]> {
+    return this.call("POST", "/goals/{goalId}:copy", { "goalId": goalId }, undefined, { "Idempotency-Key": options.idempotencyKey }, body, "json", "application/json", "json", options.signal);
+  }
+
   /** Link entries to a goal */
   linkGoalEntries(goalId: string, body: NonNullable<operations["linkGoalEntries"]['requestBody']>['content']["application/json"], options: CallOptions = {}): Promise<operations["linkGoalEntries"]['responses'][200]['content']["application/json"]> {
     return this.call("POST", "/goals/{goalId}/entries", { "goalId": goalId }, undefined, {  }, body, "json", "application/json", "json", options.signal);

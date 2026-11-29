@@ -131,6 +131,7 @@ var restDoors = map[string]restDoor{
 	"convertJumbleEntry":                {UseCase: "ConvertJumbleEntry", Status: 200, Query: []string(nil), IfMatch: false, IfMatchAs: "", StepUp: false, BodyRequired: true, ETag: "", BodyAs: "", Location: "", NullClears: false, Integers: []string(nil)},
 	"copyCustomFieldHere":               {UseCase: "CopyCustomFieldHere", Status: 201, Query: []string(nil), IfMatch: false, IfMatchAs: "", StepUp: false, BodyRequired: true, ETag: "version", BodyAs: "", Location: "", NullClears: false, Integers: []string(nil)},
 	"copyEntryTypeHere":                 {UseCase: "CopyEntryTypeHere", Status: 201, Query: []string(nil), IfMatch: false, IfMatchAs: "", StepUp: false, BodyRequired: true, ETag: "version", BodyAs: "", Location: "", NullClears: false, Integers: []string(nil)},
+	"copyGoal":                          {UseCase: "CopyGoal", Status: 201, Query: []string(nil), IfMatch: false, IfMatchAs: "", StepUp: false, BodyRequired: false, ETag: "version", BodyAs: "", Location: "/goals/{id}", NullClears: false, Integers: []string(nil)},
 	"copyPage":                          {UseCase: "CopyPage", Status: 201, Query: []string(nil), IfMatch: false, IfMatchAs: "", StepUp: false, BodyRequired: false, ETag: "version", BodyAs: "", Location: "/pages/{id}", NullClears: false, Integers: []string(nil)},
 	"copySlaPolicyHere":                 {UseCase: "CopySlaPolicyHere", Status: 201, Query: []string(nil), IfMatch: false, IfMatchAs: "", StepUp: false, BodyRequired: true, ETag: "version", BodyAs: "", Location: "", NullClears: false, Integers: []string(nil)},
 	"copyTimesheetWeek":                 {UseCase: "CopyTimesheetWeek", Status: 200, Query: []string(nil), IfMatch: false, IfMatchAs: "", StepUp: false, BodyRequired: false, ETag: "", BodyAs: "", Location: "", NullClears: false, Integers: []string(nil)},
@@ -1659,6 +1660,13 @@ func (c *RestController) CopyEntryTypeHere(w http.ResponseWriter, r *http.Reques
 	var body openapi.CopyEntryTypeHereJSONRequestBody
 	var answer openapi.EntryType
 	c.door(w, r, restDoors["copyEntryTypeHere"], usecase.Input{"source_key": key}, nil, &body, &answer)
+}
+
+// CopyGoal answers POST /goals/{goalId}:copy by the generated mapping.
+func (c *RestController) CopyGoal(w http.ResponseWriter, r *http.Request, goalId openapi.GoalId, params openapi.CopyGoalParams) {
+	var body openapi.CopyGoalJSONRequestBody
+	var answer openapi.Goal
+	c.door(w, r, restDoors["copyGoal"], usecase.Input{"goal_id": goalId.String()}, params, &body, &answer)
 }
 
 // CopyPage answers POST /pages/{pageId}:copy by the generated mapping.

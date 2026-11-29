@@ -1575,6 +1575,16 @@ var generatedCommands = []door{
 			{Name: "goalId", Kind: "uuid", Help: "A goal", Required: true},
 		},
 		HasBody: false, BodyRequired: false, IfMatch: false, StepUp: false, List: true, Columns: []string{"id", "status"}},
+	{Group: "goal", Verb: "copy", OperationID: "copyGoal", Method: "POST", Path: "/goals/{goalId}:copy", Summary: "Copy a goal",
+		PathParams: []doorParam{
+			{Name: "goalId", Kind: "uuid", Help: "A goal", Required: true},
+		},
+		Body: []doorParam{
+			{Name: "period_id", Kind: "uuid", Help: "The copy's period; omitted keeps the goal's", Required: false},
+			{Name: "title", Kind: "string", Help: "The copy's title; omitted keeps the goal's", Required: false},
+			{Name: "with_key_results", Kind: "boolean", Help: "Whether the key results come along", Required: false},
+		},
+		HasBody: true, BodyRequired: false, IfMatch: false, StepUp: false, List: false, Columns: []string{"id", "title", "status", "version"}},
 	{Group: "goal", Verb: "get", OperationID: "readGoal", Method: "GET", Path: "/goals/{goalId}", Summary: "A goal",
 		PathParams: []doorParam{
 			{Name: "goalId", Kind: "uuid", Help: "A goal", Required: true},

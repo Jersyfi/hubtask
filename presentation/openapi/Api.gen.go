@@ -31277,6 +31277,24 @@ type ListGoalHistoryParams struct {
 	Size   *PageSize `form:"size,omitempty" json:"size,omitempty"`
 }
 
+// CopyGoalJSONBody defines parameters for CopyGoal.
+type CopyGoalJSONBody struct {
+	// PeriodId The copy's period; omitted keeps the goal's.
+	PeriodId *openapi_types.UUID `json:"period_id,omitempty"`
+
+	// Title The copy's title; omitted keeps the goal's.
+	Title *string `json:"title,omitempty"`
+
+	// WithKeyResults Whether the key results come along.
+	WithKeyResults *bool `json:"with_key_results,omitempty"`
+}
+
+// CopyGoalParams defines parameters for CopyGoal.
+type CopyGoalParams struct {
+	// IdempotencyKey A UUID; identical requests return the same result for 24 h. Two answers are not kept: a `5xx`, and `403 auth.step_up_required` - neither is an outcome of the request, so the repeat reaches the operation again. A client that is asked for a proof retries with the proof under the same key.
+	IdempotencyKey *IdempotencyKey `json:"Idempotency-Key,omitempty"`
+}
+
 // ListGroupsParams defines parameters for ListGroups.
 type ListGroupsParams struct {
 	Cursor *Cursor   `form:"cursor,omitempty" json:"cursor,omitempty"`
@@ -33833,6 +33851,9 @@ type CheckInGoalJSONRequestBody CheckInGoalJSONBody
 // LinkGoalEntriesJSONRequestBody defines body for LinkGoalEntries for application/json ContentType.
 type LinkGoalEntriesJSONRequestBody LinkGoalEntriesJSONBody
 
+// CopyGoalJSONRequestBody defines body for CopyGoal for application/json ContentType.
+type CopyGoalJSONRequestBody CopyGoalJSONBody
+
 // CreateGroupJSONRequestBody defines body for CreateGroup for application/json ContentType.
 type CreateGroupJSONRequestBody = GroupCreate
 
@@ -36198,6 +36219,9 @@ type ServerInterface interface {
 	// ListGoalHistory A goal's history
 	// (GET /goals/{goalId}/history)
 	ListGoalHistory(w http.ResponseWriter, r *http.Request, goalId GoalId, params ListGoalHistoryParams)
+	// CopyGoal Copy a goal
+	// (POST /goals/{goalId}:copy)
+	CopyGoal(w http.ResponseWriter, r *http.Request, goalId GoalId, params CopyGoalParams)
 	// RestoreGoal Bring a goal back from the trash
 	// (POST /goals/{goalId}:restore)
 	RestoreGoal(w http.ResponseWriter, r *http.Request, goalId GoalId)
@@ -50582,6 +50606,56 @@ func (siw *ServerInterfaceWrapper) ListGoalHistory(w http.ResponseWriter, r *htt
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.ListGoalHistory(w, r, goalId, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// CopyGoal operation middleware
+func (siw *ServerInterfaceWrapper) CopyGoal(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "goalId" -------------
+	var goalId GoalId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "goalId", r.PathValue("goalId"), &goalId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "goalId", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params CopyGoalParams
+
+	headers := r.Header
+
+	// ------------- Optional header parameter "Idempotency-Key" -------------
+	if valueList, found := headers[http.CanonicalHeaderKey("Idempotency-Key")]; found {
+		var IdempotencyKey IdempotencyKey
+		n := len(valueList)
+		if n != 1 {
+			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "Idempotency-Key", Count: n})
+			return
+		}
+
+		err = runtime.BindStyledParameterWithOptions("simple", "Idempotency-Key", valueList[0], &IdempotencyKey, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: "uuid"})
+		if err != nil {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "Idempotency-Key", Err: err})
+			return
+		}
+
+		params.IdempotencyKey = &IdempotencyKey
+
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.CopyGoal(w, r, goalId, params)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -69374,6 +69448,7 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/goals/{goalId}", wrapper.UpdateGoal)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/goals/{goalId}/history", wrapper.ListGoalHistory)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/goals/{goalId}:restore", wrapper.RestoreGoal)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/goals/{goalId}:copy", wrapper.CopyGoal)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/goals/{goalId}/entries", wrapper.LinkGoalEntries)
 	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/goals/{goalId}/entries/{entryId}", wrapper.UnlinkGoalEntry)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/goals/{goalId}/check-ins", wrapper.ListGoalCheckIns)

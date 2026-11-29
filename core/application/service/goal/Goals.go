@@ -611,54 +611,60 @@ func (h CreateGoal) Descriptor() usecase.Descriptor {
 			if err != nil {
 				return nil, err
 			}
-			if err := s.hub(ctx, actor, f.HubID); err != nil {
-				return nil, err
-			}
-			if err := s.authorize(ctx, actor, service.PermissionWriteItems, placePath(f.HubID), GoalCreatedAction, itemsWrite, goalTarget, ""); err != nil {
-				return nil, err
-			}
-			id := s.IDs.NewID()
-			if err := s.period(ctx, actor, f.PeriodID); err != nil {
-				return nil, err
-			}
-			if err := s.parent(ctx, actor, id, f.ParentID); err != nil {
-				return nil, err
-			}
-			if err := s.sources(ctx, actor, f.KeyResults); err != nil {
-				return nil, err
-			}
-			g := domain.Goal{
-				ID: id, PeriodID: f.PeriodID, HubID: f.HubID, ParentID: f.ParentID, Title: f.Title,
-				Description: f.Description, OwnerID: f.OwnerID, Status: f.Status, Confidence: -1, KeyResults: f.KeyResults,
-			}
-			if g.OwnerID.IsZero() {
-				g.OwnerID = actor.AccountID
-			}
-			now := s.Clock.Now()
-			if err := s.UnitOfWork.Within(ctx, actor.PersistenceScope(), func(ctx context.Context) error {
-				if err := s.stillOpen(ctx, g.PeriodID); err != nil {
-					return err
-				}
-				held, err := s.Store.CountGoals(ctx)
-				if err != nil {
-					return err
-				}
-				if held >= maxGoals {
-					return shared.ErrConflict.WithDetail("goals.limit").WithParams(map[string]string{"maximum": strconv.Itoa(maxGoals)})
-				}
-				if err := s.Store.InsertGoal(ctx, g, actor.AccountID, now); err != nil {
-					return err
-				}
-				if err := s.goalsChanged(ctx, actor, id); err != nil {
-					return err
-				}
-				return s.record(ctx, actor, GoalCreatedAction, goalTarget, id, now)
-			}); err != nil {
-				return nil, err
-			}
-			return h.Steward.answer(ctx, actor, id)
+			return s.create(ctx, actor, f, GoalCreatedAction)
 		}),
 	}, goalTarget)
+}
+
+// create sets a goal from its fields as a new goal: WRITE_ITEMS at its place, an open period, a
+// parent and sources the writer reads, room under the ceiling; recorded under the action given.
+func (s Steward) create(ctx context.Context, actor appshared.ActorContext, f domain.GoalFields, action audit.Action, changes ...audit.Change) (usecase.Output, error) {
+	if err := s.hub(ctx, actor, f.HubID); err != nil {
+		return nil, err
+	}
+	if err := s.authorize(ctx, actor, service.PermissionWriteItems, placePath(f.HubID), action, itemsWrite, goalTarget, ""); err != nil {
+		return nil, err
+	}
+	id := s.IDs.NewID()
+	if err := s.period(ctx, actor, f.PeriodID); err != nil {
+		return nil, err
+	}
+	if err := s.parent(ctx, actor, id, f.ParentID); err != nil {
+		return nil, err
+	}
+	if err := s.sources(ctx, actor, f.KeyResults); err != nil {
+		return nil, err
+	}
+	g := domain.Goal{
+		ID: id, PeriodID: f.PeriodID, HubID: f.HubID, ParentID: f.ParentID, Title: f.Title,
+		Description: f.Description, OwnerID: f.OwnerID, Status: f.Status, Confidence: -1, KeyResults: f.KeyResults,
+	}
+	if g.OwnerID.IsZero() {
+		g.OwnerID = actor.AccountID
+	}
+	now := s.Clock.Now()
+	if err := s.UnitOfWork.Within(ctx, actor.PersistenceScope(), func(ctx context.Context) error {
+		if err := s.stillOpen(ctx, g.PeriodID); err != nil {
+			return err
+		}
+		held, err := s.Store.CountGoals(ctx)
+		if err != nil {
+			return err
+		}
+		if held >= maxGoals {
+			return shared.ErrConflict.WithDetail("goals.limit").WithParams(map[string]string{"maximum": strconv.Itoa(maxGoals)})
+		}
+		if err := s.Store.InsertGoal(ctx, g, actor.AccountID, now); err != nil {
+			return err
+		}
+		if err := s.goalsChanged(ctx, actor, id); err != nil {
+			return err
+		}
+		return s.record(ctx, actor, action, goalTarget, id, now, changes...)
+	}); err != nil {
+		return nil, err
+	}
+	return s.answer(ctx, actor, id)
 }
 
 // answer is a goal as its writer sees it after the write.

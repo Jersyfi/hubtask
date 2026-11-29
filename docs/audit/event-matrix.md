@@ -617,6 +617,7 @@ prompts and responses. The `changes` of an entry are masked per field classifica
 | Action | Use case | Target | Severity | Recorded |
 |---|---|---|---|---|
 | `goal.checked_in` | CheckInGoal | `goal` | INFO | Every time |
+| `goal.copied` | CopyGoal | `goal` | INFO | Every time |
 | `goal.created` | CreateGoal | `goal` | INFO | Every time |
 | `goal.deleted` | DeleteGoal | `goal` | INFO | Every time |
 | `goal.entries_linked` | LinkGoalEntries | `goal` | INFO | Every time |
