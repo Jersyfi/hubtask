@@ -45,7 +45,7 @@ import { keepThenReplace } from '../restore.ts';
 import { sceneKey } from '../scene.ts';
 import type { BoardStart } from '../BoardTemplates.svelte';
 import type { Gesture, Tool } from '../tools/types.ts';
-import { placed } from './commands.ts';
+import { placed } from './placing.ts';
 import { LiveScene } from './livescene.ts';
 
 /** What lies on the board as a picture (F-4); every other file is a card. */

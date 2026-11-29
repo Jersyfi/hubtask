@@ -10,7 +10,7 @@
 
   import { t } from '../../i18n/i18n.svelte.ts';
   import type { Peer } from '../peers.ts';
-  import { GRID } from '../store/commands.ts';
+  import { GRID } from '../store/placing.ts';
   import Card from './render/Card.svelte';
   import Connector from './render/Connector.svelte';
   import type { RenderContext } from './render/context.ts';

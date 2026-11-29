@@ -9,7 +9,7 @@
 
 import { align, bounds, snap, type Element, type Point } from '@hubtask/whiteboard';
 
-import { GRID } from '../store/commands.ts';
+import { GRID } from '../store/placing.ts';
 import { panFrom } from './hand.ts';
 import { command, type Effect, type Gesture, type PointerInfo, type Step, type World } from './types.ts';
 
