@@ -96,8 +96,10 @@ governs, and named here.
 code, the specification, the concept and the use cases):
 
 - *For the owner* (open): 196 (built as its proposal, choice 287; the specification's sentence
-  waits for the answer), 251, 286 with 291, 305, 325, 337 and 349 (both built as their
-  proposals).
+  waits for the answer), 251, 286 with 291, 305, 325, and premise 185 of S4 (UC-IMP-04 check 4
+  against UC-WRK-48 check 6; the concept's reading is built).
+- *Answered by the owner* on 2026-11-29: 337 and 349, each the proposal, both built as they stand
+  (emptying the trash takes only what the emptier may see and write).
 - *Decided by the steering session*, kept as built: 130, 211, 213, 225 with 239, 230, 262 (the
   sentence of application §3.6 is corrected to "`NEVER` stays refused"), 283, 299 with 301, 330,
   347, 354, 355, 363 and 378.
