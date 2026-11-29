@@ -83,7 +83,8 @@ func TestTheWorkspacesLookReachesItsMembersAsItsSettingRecord(t *testing.T) {
 	if received == nil {
 		t.Fatal("the workspace's member was not sent the workspace's record")
 	}
-	if _, carries := received.Payload["modules"]; !carries || len(received.Payload) != 2 || received.Payload["hub_id"] != nil {
+	if _, carries := received.Payload["modules"]; !carries || len(received.Payload) != 3 || received.Payload["hub_id"] != nil ||
+		received.Payload["collection_id"] != nil {
 		t.Errorf("the record carries %v, want the workspace's switches alone", received.Payload)
 	}
 
