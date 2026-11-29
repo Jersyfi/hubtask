@@ -9,6 +9,7 @@ import assert from 'node:assert/strict';
 import type { Capabilities, EffectiveStructure, Preset } from '@hubtask/sync-engine';
 
 import {
+  afterJob,
   afterSave,
   bothChanged,
   changeOf,
@@ -195,6 +196,17 @@ test('a just-saved draft is not rolled back while the structure in force is stil
   assert.equal(followStructure(saved, refreshed, undefined, project).from, refreshed);
 });
 
+test('a save answered by a job starts again from the structure that follows it, not taken for a change elsewhere', () => {
+  const edited = setValue(startDraft(project), 'celebration', 'SUBTLE');
+  const waiting = afterJob(edited);
+  assert.equal(followStructure(waiting, project, undefined, project), waiting, 'kept while the structure in force is the one before');
+  const placed = { ...project, settings: { ...project.settings, celebration: 'SUBTLE' } } as unknown as EffectiveStructure;
+  const followed = followStructure(waiting, placed, undefined, project);
+  assert.equal(followed.from, placed);
+  assert.equal(isBehind(followed, placed, undefined), false);
+  assert.equal(changeOf(followed, placed, undefined), undefined, 'nothing left to save');
+});
+
 test('an edit undone after a change elsewhere follows the structure in force', () => {
   const changed = { ...project, settings: { ...project.settings, completion: 'MANUAL' } } as unknown as EffectiveStructure;
   const edited = setValue(startDraft(project), 'celebration', 'SUBTLE');
@@ -244,6 +256,16 @@ test("behind, only the reader's own change is counted, and nothing is offered to
   assert.equal(toSave(edited, changed, undefined), undefined, 'a save would write the foreign settings back');
   assert.deepEqual(toSave(edited, project, undefined), { settings: { celebration: 'SUBTLE' } });
   assert.deepEqual(changedElsewhere(project, changed), ['completion', 'capture']);
+});
+
+test('a ladder changed elsewhere is the levels changed meanwhile, though the old member is unchanged (UC-WRK-23 check 10)', () => {
+  const rung = (key: string, shape: 'TASK' | 'WORK_PACKAGE') => ({ key, shape, name: null, standalone: key === 'epic', nests: 0, board: key === 'story' });
+  const before = elsewhere({ levels: [], ladder: [rung('epic', 'TASK'), rung('story', 'TASK')] });
+  const after = elsewhere({ levels: [], ladder: [rung('epic', 'TASK'), rung('feature', 'TASK'), rung('story', 'TASK')] });
+  assert.deepEqual(changedElsewhere(before, after), ['levels']);
+  const edited = setValue(startDraft(before), 'ladder', [rung('epic', 'TASK'), rung('story', 'TASK'), rung('sub_task', 'WORK_PACKAGE')]);
+  assert.equal(isBehind(edited, after, undefined), true, 'a save would write the other ladder away');
+  assert.deepEqual(bothChanged(edited, after, 'COLLECTION', undefined), ['levels'], 'both changed the ladder');
 });
 
 test("the re-base keeps the change made elsewhere and the reader's own (UC-WRK-23 check 10)", () => {

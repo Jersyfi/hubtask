@@ -38,6 +38,8 @@ export interface Draft {
   readonly from?: EffectiveStructure;
   /** Started from a save's answer the structure in force has not caught up with yet. */
   readonly answered?: true;
+  /** Saved, answered by a job: the next structure in force is the save's own. */
+  readonly awaiting?: true;
 }
 
 /** The source of a value the container sets itself: a collection's own, or a hub's. */
@@ -74,6 +76,14 @@ export function afterSave(answer: EffectiveStructure, before: EffectiveStructure
 }
 
 /**
+ * The draft once a save is answered by a job (`202`): the answer carries no structure, so the next
+ * structure in force is the save's own and the draft starts again from it (premise 256).
+ */
+export function afterJob(draft: Draft): Draft {
+  return { ...draft, answered: undefined, awaiting: true };
+}
+
+/**
  * The draft once the structure in force changed while the panel is open - another tab, another
  * device, a template applied. A draft the reader has not changed starts again from it, so a change
  * made elsewhere is never counted as theirs. One they changed is kept as it is and is then
@@ -83,6 +93,7 @@ export function afterSave(answer: EffectiveStructure, before: EffectiveStructure
  */
 export function followStructure(draft: Draft, structure: EffectiveStructure, chosen: Preset | undefined, seen?: EffectiveStructure): Draft {
   if (draft.from === undefined || draft.from === structure) return draft;
+  if (draft.awaiting) return startDraft(structure);
   if (draft.answered && seen === structure) return draft;
   if (changeOf(draft, draft.from, chosen) === undefined) return startDraft(structure);
   return draft.answered ? { ...draft, answered: undefined } : draft;
@@ -135,6 +146,14 @@ function canonical(value: unknown, key = ''): unknown {
   return value ?? null;
 }
 const same = (a: unknown, b: unknown, key: string): boolean => JSON.stringify(canonical(a, key)) === JSON.stringify(canonical(b, key));
+
+/**
+ * Whether one setting says the same in two sets of values. The levels setting is its old member
+ * and its ladder: the old member shows the system levels only, so a ladder of the workspace's own
+ * levels changes while it stays the same.
+ */
+const sameSetting = (a: Record<string, unknown>, b: Record<string, unknown>, setting: SettingName): boolean =>
+  same(a[setting], b[setting], setting) && (setting !== 'levels' || same(a.ladder, b.ladder, 'levels'));
 
 /**
  * A changed ladder is sent instead of the old members, never beside them
@@ -203,7 +222,7 @@ function locksOf(structure: EffectiveStructure, setting: SettingName): string {
 export function changedElsewhere(from: EffectiveStructure, structure: EffectiveStructure): SettingName[] {
   const before = from.settings as Record<string, unknown>;
   const now = structure.settings as Record<string, unknown>;
-  return SETTINGS.filter((setting) => !same(before[setting], now[setting], setting) || locksOf(from, setting) !== locksOf(structure, setting));
+  return SETTINGS.filter((setting) => !sameSetting(before, now, setting) || locksOf(from, setting) !== locksOf(structure, setting));
 }
 
 /** The reader's own change: measured against the structure the draft started from. */
@@ -250,7 +269,7 @@ export function bothChanged(draft: Draft, structure: EffectiveStructure, contain
   const rebased = rebase(draft, structure, containerType, chosen);
   const values = rebased.values as Record<string, unknown>;
   const now = structure.settings as Record<string, unknown>;
-  return changedElsewhere(draft.from, structure).filter((setting) => rebased.reset.includes(setting) || !same(values[setting], now[setting], setting));
+  return changedElsewhere(draft.from, structure).filter((setting) => rebased.reset.includes(setting) || !sameSetting(values, now, setting));
 }
 
 // -------------------------------------------------------------------------------------------------

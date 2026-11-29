@@ -74,6 +74,7 @@
     chooseFieldsOf,
     setValue,
     startDraft,
+    afterJob,
     afterSave,
     followStructure,
     toggleLevel,
@@ -599,6 +600,7 @@
     const before = structure;
     const answered = await containers.setStructure(container.id, change, version);
     if (answered.structure) draft = afterSave(answered.structure, before, structure);
+    else if (draft) draft = afterJob(draft);
     const kept = answered.kept_by_lock ?? [];
     announcer.say(t('app.structure.saved_announced'));
     if (kept.length > 0) toast.show({ text: t('app.structure.kept_by_lock', { count: String(kept.length) }) });
