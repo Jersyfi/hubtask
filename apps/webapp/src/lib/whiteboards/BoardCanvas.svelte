@@ -107,7 +107,6 @@
   const elements = $derived(store.elements);
   const makers = $derived(store.makers);
   const pen = $derived<Pen>(store.tool === 'HIGHLIGHTER' ? 'HIGHLIGHTER' : 'PEN');
-  let surface = $state<SVGSVGElement | undefined>(undefined);
   /** A tablet: the frame's middle widths, where the dock and the corner share the foot only one above the other. */
   /** On a touch screen the pen, finger and two-finger tap are said once above the dock, until first used. */
   let hasTouched = $state(false);
@@ -214,7 +213,7 @@
   const guides = $derived(gesture?.kind === 'move' ? gesture.guides : []);
 
   function pointOf(event: PointerEvent | WheelEvent | MouseEvent): Point {
-    const rect = surface?.getBoundingClientRect();
+    const rect = store.parts.surface?.getBoundingClientRect();
     return toBoard(store.view, { x: event.clientX - (rect?.x ?? 0), y: event.clientY - (rect?.y ?? 0) });
   }
 
@@ -232,9 +231,9 @@
       if (effect.kind === 'view') store.view = effect.view;
       else if (effect.kind === 'keep-focus') event.preventDefault();
       else if (effect.kind === 'command') perform(effect);
-      else if (effect.kind === 'release') { try { surface?.releasePointerCapture(effect.pointer); } catch { /* never captured */ } }
-      else if (effect.isTried) { try { surface?.setPointerCapture(effect.pointer); } catch { /* ended already */ } }
-      else surface?.setPointerCapture(effect.pointer);
+      else if (effect.kind === 'release') { try { store.parts.surface?.releasePointerCapture(effect.pointer); } catch { /* never captured */ } }
+      else if (effect.isTried) { try { store.parts.surface?.setPointerCapture(effect.pointer); } catch { /* ended already */ } }
+      else store.parts.surface?.setPointerCapture(effect.pointer);
     }
   }
 
@@ -314,7 +313,7 @@
   function wheel(event: WheelEvent) {
     event.preventDefault();
     presence.following = undefined;
-    const rect = surface?.getBoundingClientRect();
+    const rect = store.parts.surface?.getBoundingClientRect();
     store.view = wheeled(store.view, { x: event.clientX - (rect?.x ?? 0), y: event.clientY - (rect?.y ?? 0) }, { deltaX: event.deltaX, deltaY: event.deltaY, zooms: event.ctrlKey || event.metaKey });
   }
 
@@ -370,7 +369,7 @@
     if (event.key === ' ') store.spaceHeld = false;
   }
 
-  const focused = () => !!surface && document.activeElement === surface && !store.editing;
+  const focused = () => !!store.parts.surface && document.activeElement === store.parts.surface && !store.editing;
 
   function copied(event: ClipboardEvent, cut: boolean) {
     if (!focused() || store.selected.length === 0 || !event.clipboardData) return;
@@ -501,7 +500,7 @@
   >
     <!-- svelte-ignore a11y_no_noninteractive_tabindex, a11y_no_noninteractive_element_interactions -->
     <svg
-      bind:this={surface}
+      bind:this={store.parts.surface}
       class="canvas"
       class:drawing={store.tool !== 'select' && store.tool !== 'HAND' && !store.spaceHeld}
       class:panning={store.tool === 'HAND' || store.spaceHeld}
@@ -556,7 +555,7 @@
         bind:value={store.draft}
         onblur={commitEdit}
         onkeydown={(event) => {
-          if (event.key === 'Escape') { event.preventDefault(); commitEdit(); surface?.focus(); }
+          if (event.key === 'Escape') { event.preventDefault(); commitEdit(); store.parts.surface?.focus(); }
           else if (event.key === 'Tab' && !event.shiftKey && (editingElement.kind === 'STICKY' || editingElement.kind === 'SHAPE')) {
             event.preventDefault();
             const from = editingElement;
