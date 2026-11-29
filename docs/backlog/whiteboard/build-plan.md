@@ -6,34 +6,32 @@ The rules are `docs/backlog/README.md`, "A concept built whole", and
 `.agents/skills/build-concept/SKILL.md`. This file holds what is particular to this concept.
 
 **State:** released by the owner on 2026-11-29 with D-1 to D-11 as proposed. F1, F2, F3 and F4
-are closed; the foundation stands. **A.1 is under way, handed over a second time at a green
-commit.** Built: the selection box on the empty board and a frame's body, a frame taken by its name
-or edge band, the middle button's pan, the touch rules of `C` §5.3; the zoom, fit and view keys,
-Alt+arrows resizing and Shift+F10 of `C` §11.4; the scene's size as a sum, `pauseFor` and the
-longest wait; the fullness message (W-14); `ContextMenu` and the object's menu (`objectacts.ts`,
-with the locked choice's short list and *Tidy in a grid* for several); §8.1's placement
-(`store/placing.ts`: `landingPoint`, `clearOf`) for N, *Insert*, a file, an entry, a link, a
-template and a paste; `SwatchGroup`, `HandleSet` (token `layout.handle`) and `FloatingToolbar`'s
-`room` and overflow (`rowfit.ts`) in the design system; the board's box on `HandleSet` with eight
-grips round one or several, sized together, the quick handles taking today's dots and plus;
-`bars.ts` and the bar on `FloatingToolbar` in its room (the colour swatch opening `SwatchGroup`,
-the locked and the unknown bar), *Task from it* as a `Dialog` S (`chrome/dialogs/TaskDialog.svelte`).
-**Next step, in this order:** the phone's bar shows at the foot as the `select` scene draws it
-(decide the *Properties* toggle against `C` §11.2, which keeps it) and a reader's phone dock with
-the hand (`dock.ts` `PHONE_DOCK` reads `writable`); the touch hint as a `CanvasIsland`; 2.4.11 (Tab
-to an object under an island moves the view into the room, asserted in `whiteboardkeys`); Alt+drag
-puts a copy and a double click on the empty board puts a note (both rows of `C` §5.3); the
-palette's board rows (`C` §11.4, `SourcedRow.keys`); a walk that a save refused with
-`whiteboards.scene_too_large` is said (UC-CNV-01 check 24) and the phone bar's "84 % full";
-walks for the bar per kind, locked, unknown and the overflow at a narrow width; then the scenes
-`select`, `arrange` (box, menu) and `states` compared side by side at 1440, 820 and 390, light and
-dark, against `make dev`. F4 built `Dock`, `CanvasIsland`, `CanvasPane`,
+are closed; the foundation stands. **A.1 is built and awaits its review (§5).** Built: the selection box on the empty board and a
+frame's body, a frame taken by its name or edge band, the middle button's pan, the touch rules of
+`C` §5.3 with Alt and a drag putting a copy and a double click on the empty board a note; the zoom,
+fit and view keys, Alt+arrows resizing and Shift+F10 of `C` §11.4; Tab keeping the chosen object
+out from under an island (2.4.11, `store/reveal.ts`); the scene's size as a sum, `pauseFor` and the
+longest wait; the fullness message (W-14), on a phone in the bar's line, and a save refused as too
+large said on the screen; `ContextMenu` and the object's menu (`objectacts.ts`); §8.1's placement
+(`store/placing.ts`); `SwatchGroup`, `HandleSet` (its outline a space step outside the box) and
+`FloatingToolbar`'s `room` and overflow; `bars.ts` and the bar on `FloatingToolbar`, clear of the
+quick handles, which stand on a note and a shape only; on a phone the bar at the foot after
+*Properties*, glyphs on thumb targets folding under ⋯, and the dock by `phoneDock(writable)`; the
+touch hint as a `CanvasIsland`; *Task from it* as a `Dialog` S. The palette's board rows wait: `C`
+§11.4 names no stage for them. **Found comparing the scenes `select`, `arrange` and `states` with
+the running app and not yet fixed, for the review to settle:** the locked object's corner mark and
+the bar's *Unlock* word; a chosen connector's end handles and its head in the accent; a chosen
+stroke's grips; *colour* in a text's bar (`colourable` leaves text out, the contract has it); the
+title island's offline count and its refused state with *Retry*; the fullness banner on one line
+with its first sentence bold; a reader's "Read only" word; the object's menu without *Task from
+it*, with each key drawn once for the platform, and *Lock* without Ctrl/⌘ Shift+L; the text size
+menu's current size marked; the colour popover's heading and the scene's colour order; a caret on
+the size, outline and route items; the count of several in the secondary tone with its seam. F4 built `Dock`, `CanvasIsland`, `CanvasPane`,
 `BarSeam`, `Tooltip`'s keys, `MenuItem`'s shortcut, `IconButton`'s count, `ChoiceCards`' picture
 (#1910) and the lift shadow in the design system; the board's frame on them, the phone's top in the
 frame's bar; `whiteboards/commands.ts`; the board's keys of today in `shortcuts.ts`, *Help and
 shortcuts* and the walk `whiteboardkeys`; and its review's findings fixed. Left to their stages:
-`SwatchGroup`, `SessionBar`, `ContextMenu`, `HandleSet` and `FloatingToolbar`'s room with 2.4.11
-(A.1, G), the phone's dock with the hand for a reader (A.1), the palette's board rows. What the board
+`SessionBar` (G), the palette's board rows. What the board
 draws apart from a scene on purpose is §8. The screen's state, the panes' reads, the bar's acts and
 the gesture under way live in `store/BoardStore.svelte.ts`; `stage/Stage.svelte` holds the SVG and
 routes the pointer, wheel, keys and clipboard; `chrome/` holds every island, the dock, the selection
