@@ -912,7 +912,7 @@ line is the first study of 2026-11-21, kept beside this file at the build's star
 | Root | `README.md:3, 7-8, 65-66`; `AGENTS.md:8` | sentence, model line; "new levels are configuration" becomes true |
 | Vision | `docs/vision/vision.md:10-13` | the model line — **the owner's file** |
 | Architecture | `arc42.md:37-38, 51, 78, 193, 631-637`; `domain-model.md` §1, §2, §3.4; `user-experience.md:47` | goal, hierarchy row, quality goal, the generalisation row, glossary, the model |
-| Design | `docs/design/voice-and-tone.md:72`; `docs/design/design-system.md:337` | "any of five levels"; the breadcrumb's collapse rule |
+| Design | `docs/design/voice-and-tone.md:72`; `docs/design/design-system.md` §4 Wave 2 (`Breadcrumb`) | "any of five levels"; the breadcrumb's collapse rule |
 | Use cases | UC-FLW-01:31, 51; UC-TIM-01:18 | §9 |
 | ADRs | 0006, 0027, 0028, 0030, 0015 | a new ADR supersedes 0006's level list; the old ones stay as history |
 | Website | home (title, description, hero, the *5* figure, "Five levels, one shape", the five cards), footer, product page, `Levels.svelte` | rewritten around "a list and a note, then what you need, where you need it"; the chips become the three ladders |

@@ -32,7 +32,7 @@ content, and names every difference as a finding.
 | 14 Base and products | `#s10b` | website and help | stage S12 | — |
 | 15 A board beside the plain list | `#s10c` | `lib/workspace/placeViews.ts:89-115` (`collectionViews`), the view bar's ＋ (`ViewBar`) | every layout offered on every collection; *For me* (`PRIVATE`) or *For everyone* (`SCOPE`, needs the right to shape); a board without columns opens grouped by *Open / Done*; grouped by due date, *This week* ends on the week's last working day by the hub's own calendar where it has one, else by the workspace's working hours, and the group says which | WRK-50/2, 3, 11 |
 | 16 Columns are the list's structure | `#s10d` | the board's panel and *Customise*; `BoardLevelDialog.svelte`, `boardlevel.ts` | *Give this list columns* (`addColumns`) and *Remove columns* (`removeColumns`); the list and every view stay | WRK-50/4 |
-| 17 Posts without the Wiki; the ＋ Add sheet | `#s10e` | `views/PostsView.svelte`, `PostView.svelte`; `lib/navigation.ts` `posts` row; a sheet (`Sheet`, `ProductTile`, `SearchField`) opened from the last row of the hub's level in the sidebar | no Knowledge requirement; the sheet lists the products not yet in use, *Add* an explicit button, *Also adds Workflows* on the Service desk, Lists and Notes not listed; *Most used* is Hubtask's fixed order — Posts, Whiteboards, Planning, those not in use and allowed — written in the client, not measured; after adding, the product's card *Find it here*, *Start with…* | WRK-50/5, 6, 18 |
+| 17 Posts without the Wiki; the ＋ Add sheet | `#s10e` | `views/PostsView.svelte`, `PostView.svelte`; `lib/navigation.ts` `posts` row; a sheet (`Sheet`, `ProductCard`, `SearchField`) opened from the last row of the hub's level in the sidebar | no Knowledge requirement; the sheet lists the products not yet in use, *Add* an explicit button, *Also adds Workflows* on the Service desk, Lists and Notes not listed; *Most used* is Hubtask's fixed order — Posts, Whiteboards, Planning, those not in use and allowed — written in the client, not measured; after adding, the product's card *Find it here*, *Start with…* | WRK-50/5, 6, 18 |
 | 18 Settings → Products, *Hide Sprints?* | `#s10f` | `lib/workspace/ModuleSwitches.svelte` → *Started from: <template>* read from the hub's applied-template record (`config_hub_template_use`) and its changes since from the three-way comparison; products as cards with *On in this hub*, options as switches, lozenge *Standard set* or *n changes*, *Back to the standard set*; an option not allowed greyed with its reason beside it; Lists and Notes as cards without a switch, lozenge *Always on*, first; each product's line *Core: …* above its options, without a switch; the confirm *Hide <option>* says nothing is deleted | WRK-50/6, 8, 11, 18 |
 | 19 The catalogue | `#s10g` | no screen of its own: the picture of concept §7.5 that scenes 17, 18 and 20 draw from — Lists and Notes *Always on*, the band *Every object can* (an entry, a note, a post, a board, an object, a goal, a dashboard, a sprint, a time record), per product its core line and options | the cards of scenes 17, 18 and 20 carry the same names, cores and options | WRK-50/6, 18 |
 | 20 Administration → Products | `#s10h` | `views/ModulesView.svelte` becomes *Products* | a card per product with *Allowed*, the number of hubs using it (`ModuleState.hubs_using`), a lock lozenge with its reason as text; *Options* unfolds: each option with its own *Allowed* switch acting at once; under the heading *Standard set for new hubs* the allowed options as checkboxes (`CheckboxGroup`) with their own *Save* (`SaveBar`, `setModuleStandardSet`); Lists and Notes first, as cards with the lozenge *Always on* and no switch; each product's line *Core: …*; the beside-panel ＋ Add lists no base product | WRK-50/9, 10, 18 |
@@ -77,9 +77,10 @@ Screens without a scene, mapped to a rule:
 
 ## 3. Design-system components (`packages/design-system/src`)
 
-Reused as they are: `Switch`, `StateLozenge`, `Card`, `ProductBand`, `MultiSelect`, `EmptyState`,
+Reused as they are: `Switch`, `Card`, `ProductBand`, `ProductTile`, `MultiSelect`, `EmptyState`,
 `Sheet`, `ProgressBar`, `MoveCheck`, `CheckboxGroup`, `SaveBar`, `ViewBar`, `BucketColumn`,
-`SettingRow`, `InsertList`, `TemplateCard`, `SearchField`. Every value comes from
+`SettingRow`, `InsertList`, `TemplateCard`, `SearchField`. `ProductTile` stays a product's mark
+and nothing else; the card around it is the new `ProductCard`. Every value comes from
 `packages/design-system/tokens/tokens.json` (rule 15). Each new or changed component has its
 `.stories.ts` beside it with the states the table names, full and empty, light and dark, at 390 px.
 
@@ -88,12 +89,13 @@ Reused as they are: `Switch`, `StateLozenge`, `Card`, `ProductBand`, `MultiSelec
 | `LevelChip` | new | the level's icon and name; a hidden mark | system level, own level, hidden, long name |
 | `ParentChip` | new | the parent's title and place; *Not available* with neither link nor id; trashed; hidden | tree parent, parent in another place, not available, trashed |
 | `GroupHead` | new | the parent as a group's head: type icon, title, status, `ProgressBar`, opens it; *Without <level>*; *Not available* | with progress, 0 of 0, without, not available |
-| `OptionRow` | new | a switch, its name and one line, the reason beside it as text (never a tooltip), greyed with the reason where not allowed, the lozenge of the level that locked it | on, off, locked on, locked off, not allowed |
+| `OptionRow` | new | a switch, its name and one line, the reason beside it as text (never a tooltip), greyed with the reason where not allowed, the tag of the level that locked it; a need on the name's line and the column's word after the switch | on, off, locked on, locked off, not allowed, allowed in a table |
 | `LadderEditor` | new | ordered rungs with shape markers; children, standalone, nests, board per rung; insert above, between, below | 1 rung, 4 rungs, 8 rungs, a refusal |
 | `TaskRow` | changed | depth to 12 with an indent cap and numbering | 12 levels, numbered |
-| `Breadcrumb` | changed | the collapse rule beyond five (`docs/design/design-system.md:337`) | 3, 6, 12 crumbs |
+| `Breadcrumb` | changed | the collapse rule beyond five (`docs/design/design-system.md` §4 Wave 2, `Breadcrumb`) | 3, 6, 12 crumbs, with marks |
 | `WorkItemCard` | changed | the parent chip, the children's count and bar | with parent, with children, both, neither |
-| `ProductTile` | changed | *Add* as an explicit button, an *Also adds …* line, a lozenge | plain, with need, added |
+| `ProductCard` | new | the product's `ProductTile`, its name and one line, *Add* as an explicit button, an *Also adds …* tag, a status tag; the feet of the settings pages; a product the plan locks | plain, with need, added, administration feet, back to the standard set, locked by the plan |
+| `StateLozenge` | changed | the round form of a group's head and the tag of a setting's mark (§4 Wave 7) | round, tag |
 
 `docs/design/design-system.md` gains each new component with its rule, in the stage that builds it
 (S5).
