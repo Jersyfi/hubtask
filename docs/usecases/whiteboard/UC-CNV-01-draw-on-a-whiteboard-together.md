@@ -5,7 +5,7 @@ context: whiteboard
 actors: [PE-member, PE-person]
 deployments: [D1, D2, D3, D4, D5, D6, D7]
 serves: [P-01, P-05, P-18, P-19]
-state: built
+state: partial
 tasks: []
 checked_by: [core/domain/model/whiteboard/Scene_test.go, packages/whiteboard/test/tools.test.ts, core/application/service/whiteboard/Boards_test.go, test/integration/whiteboard_repository_test.go, packages/whiteboard/test/scene.test.ts, packages/whiteboard/test/geometry.test.ts, core/application/service/whiteboard/Changes_test.go, core/application/service/sync/InitialSyncWhiteboards_test.go, apps/webapp/src/lib/data/replica.test.ts, apps/webapp/e2e/whiteboardframes.test.mjs, apps/webapp/e2e/whiteboardwork.test.mjs, apps/webapp/e2e/whiteboardscreen.test.mjs, apps/webapp/src/lib/whiteboards/dock.test.ts, apps/webapp/src/lib/whiteboards/list.test.ts]
 ---
@@ -32,13 +32,77 @@ The team's retrospective runs on a board in the team's hub. Anna draws three fra
 8. Whoever may write the board draws freehand strokes with the pen or the highlighter, puts web links (http or https) drawn as their card, and groups objects; reading the board back answers each stroke's line, each link's address and each group as drawn, and a link to anything but a web address is refused with `whiteboards.link_url_invalid`.
 9. A reader of the hub reads its boards and their objects while the server is away, a board they never opened included, and draws nothing on one read from the copy; a board in a hub they may not read never reaches their device.
 10. A board of 5,000 objects opens with its objects drawn in less than 3 seconds, and is carried and zoomed in the browser at 50 frames a second or more in the middle of the gesture, at its own size and zoomed out as far as the view goes, with none of the slowest twentieth of its frames over a tenth of a second.
-11. On the board the tools stand in a dock at its foot, grouped move · create · draw · conversation, each showing its key (V, H, N, R, T, L, F, P, M, E, C); a placing tool springs back to select after one object, a double click holds it, the pen stays after a stroke, and Esc leads back to select.
+11. On the board the tools stand in a dock at its foot, grouped move · create · draw ·
+    conversation · *Insert*, each showing its key (V, H, N, R, T, L, F, P, M, E, C) in its tooltip;
+    a placing tool springs back to select after one object, a double click holds it, the pen stays
+    after a stroke, and Esc leads back to select. Ctrl or ⌘ with + and − zoom and with 0 shows 100 %,
+    Shift+1 fits the board and Shift+2 the chosen objects; Ctrl or ⌘ with F finds on the board, with
+    G groups, with Shift+G ungroups and with Shift+L locks; `]` and `[` bring forward and send
+    backward, with Shift to the front and to the back; Alt with the arrows resizes; while a vote
+    runs, + and − give and take back a vote on the chosen object; and Shift+F10 opens the chosen
+    object's menu; *Help and shortcuts* lists every one.
 12. A board made from the *Create* button, the home or the hub's *Whiteboards* screen opens at once; an empty one offers the templates as a sheet and the keys of the first use, a template card puts its template, and *Leave empty* closes the sheet.
 13. The board reads as a list by frame in reading order, each frame with the objects in it.
 14. A sticky note put on the board names at its foot the person who put it there, on every device that draws it.
+15. Whoever may write the board rotates a note, a shape, a text or a picture, in steps of 15° with
+    Shift held and by *Rotate by 90°*; reading the board back answers each `rotation` as drawn.
+16. Whoever may write the board gives a shape, a connector, a stroke and a frame a line width
+    (thin, medium, thick) and style (solid, dashed, dotted); a shape an outline colour and a fill
+    of a label colour, paper or none; and a connector, a stroke and a frame their one colour;
+    reading the board back answers each as drawn.
+17. The shape tool offers twenty outlines in two groups, basic and flowchart, drawn as outlines;
+    a shape's outline is changed in the bar, and reading the board back answers each.
+18. Whoever may write the board puts a table of up to 20 columns and 100 rows, writes in its cells,
+    moves between them with Tab and the arrows, adds and removes rows and columns and switches the
+    head row; a table of 21 columns is refused with `whiteboards.table_shape_invalid`.
+19. A note, a shape, a text and a table have a text size, a whole number from 12 to 144, and an
+    alignment; their words can be bold, italic, struck through and a link, and lines a bulleted or
+    a numbered list of one level; reading the board back answers the size and the words as
+    Markdown.
+20. Words are never cut: a note, a shape and a text whose words outgrow them grow downwards, and
+    every word typed is drawn and exported.
+21. On the *Whiteboard* screen, dragging on the empty board draws a selection box that chooses
+    every object it touches; the board moves with the wheel, the held space bar, the middle button
+    and the hand.
+22. On a touch screen two fingers move and zoom the board, one finger on the empty board moves it,
+    and a cancelled touch leaves no gesture open.
+23. Find on the board (Ctrl or ⌘ + F, or its button in the bottom-right island) finds the objects
+    whose words hold what is typed — a table's cells, a connector's label, a frame's name and a
+    caption included, the comments not — counts them and moves the board to each in turn.
+24. From four fifths of a board's limits — 4,000 objects, 3.2 MiB of objects, 400 files — the
+    board says in words how full it is; a save past 4 MiB is refused with
+    `whiteboards.scene_too_large` and the board says so; a board of 5,000 typical notes or 5,000
+    typical strokes saves in one request.
+25. Search finds a board by the words on its objects and in its tables' cells, for a reader of its
+    hub, with the passage that holds them; a reader who may not read the hub finds nothing.
+26. With the module off at a hub, its *Contents*, the *Create* menu and the whiteboards' home offer
+    nothing of whiteboards, its boards are refused `module.off`, and their live documents are
+    refused alike, at the opening and on the next update of an open one.
+27. A save that does not name `scene_version` 2 is refused `whiteboards.scene_version_old` while
+    the board's saved objects hold anything of version 2, and they keep every member as the last
+    version-2 save wrote them; once nothing of version 2 is left, such a save is accepted again.
 
 ## Where it ends
 
 * Pictures and files on a board are UC-CNV-08, comments pinned to its objects UC-CNV-09.
 * A web link is drawn as its card; the board never loads the page (no frame of another origin).
 * Offline, an open board keeps being drawn on and merges when the connection is back; a board read from the copy is read only, and the trash is read online.
+* The limits are 5,000 objects, 4 MiB of objects and 500 files a board; past them nothing is cut,
+  the change is refused.
+
+## Today
+
+* Check 11: not met — not every key and tooltip this check names is built; the whiteboard concept builds it in stages F4 and A.1 (`docs/backlog/whiteboard/build-plan.md` §4).
+* Check 15: not met — objects have no rotation; the whiteboard concept builds it in stage A.2 (`docs/backlog/whiteboard/build-plan.md` §4).
+* Check 16: not met — line width, line style, outline colour and fill are not built; the whiteboard concept builds it in stage C (`docs/backlog/whiteboard/build-plan.md` §4).
+* Check 17: not met — the shape tool offers six outlines, not twenty; the whiteboard concept builds it in stage C (`docs/backlog/whiteboard/build-plan.md` §4).
+* Check 18: not met — a board holds no table; the whiteboard concept builds it in stage D (`docs/backlog/whiteboard/build-plan.md` §4).
+* Check 19: not met — text size, alignment and formatted words are not built; the whiteboard concept builds it in stage B (`docs/backlog/whiteboard/build-plan.md` §4).
+* Check 20: not met — words that outgrow their object are not grown into; the whiteboard concept builds it in stage B (`docs/backlog/whiteboard/build-plan.md` §4).
+* Check 21: not met — dragging on the empty board draws no selection box; the whiteboard concept builds it in stage A.1 (`docs/backlog/whiteboard/build-plan.md` §4).
+* Check 22: not met — two fingers do not zoom the board; the whiteboard concept builds it in stage A.1 (`docs/backlog/whiteboard/build-plan.md` §4).
+* Check 23: not met — there is no find on the board; the whiteboard concept builds it in stage I (`docs/backlog/whiteboard/build-plan.md` §4).
+* Check 24: not met — the board does not say how full it is, and no 4 MiB limit is held; the whiteboard concept builds it in stages F1 and A.1 (`docs/backlog/whiteboard/build-plan.md` §4).
+* Check 25: not met — search does not find a board by its words; the whiteboard concept builds it in stage I (`docs/backlog/whiteboard/build-plan.md` §4).
+* Check 26: not met — a board's live document does not ask the module switch; the whiteboard concept builds it in stages F1 and I (`docs/backlog/whiteboard/build-plan.md` §4).
+* Check 27: not met — a save names no `scene_version`; the whiteboard concept builds it in stage F2 (`docs/backlog/whiteboard/build-plan.md` §4).

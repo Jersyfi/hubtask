@@ -5,7 +5,7 @@ context: whiteboard
 actors: [PE-member]
 deployments: [D1, D2, D3, D4, D5, D6, D7]
 serves: [P-03, P-05, P-18]
-state: verified
+state: partial
 tasks: []
 checked_by: [core/domain/model/whiteboard/Version_test.go, core/domain/model/lifecycle/Rule_test.go, core/application/service/lifecycle/DocumentRetention_test.go, test/integration/document_retention_test.go, core/application/service/whiteboard/Boards_test.go, test/integration/whiteboard_repository_test.go, packages/whiteboard/test/tools.test.ts, packages/whiteboard/test/scene.test.ts, apps/webapp/src/lib/whiteboards/restore.test.ts]
 ---
@@ -31,9 +31,16 @@ After the workshop the board is crowded. Carla names the version from the mornin
    day (UTC); a thread resolved before the period goes with its replies only under that rule. A
    rule that only announces or is switched off removes nothing, and a named version, an open
    thread and whatever a hold or a restricted author covers stay.
+6. A reader of the hub looks at a version on the *Whiteboard* screen — the board drawn read-only as
+   it stood, with *Bring this back* for whoever may write and *Back to now* — before anything is
+   brought back.
 
 ## Where it ends
 
 * Two versions are not drawn side by side or as a difference.
 * A board's history follows the workspace's own rule, never a hub's; without one its threads are
   kept whole.
+
+## Today
+
+* Check 6: not met — a version is not drawn on the *Whiteboard* screen before it is brought back; the whiteboard concept builds it in stage H (`docs/backlog/whiteboard/build-plan.md` §4).

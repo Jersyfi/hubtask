@@ -5,7 +5,7 @@ context: whiteboard
 actors: [PE-member]
 deployments: [D1, D2, D3, D4, D5, D6, D7]
 serves: [P-05, P-18, P-19]
-state: built
+state: partial
 tasks: []
 checked_by: [packages/whiteboard/test/scene.test.ts, apps/webapp/src/lib/data/whiteboards.test.ts, core/application/service/work/LinksWhiteboard_test.go, test/integration/whiteboard_repository_test.go, core/domain/model/whiteboard/Scene_test.go, core/application/service/work/Links_test.go, test/integration/entry_link_test.go, apps/webapp/e2e/whiteboardwork.test.mjs]
 ---
@@ -31,9 +31,25 @@ At the end of the retro, Anna turns the note "Book the room earlier" into a task
 7. A frame's sticky notes with words are turned into entries at once, each becoming its entry's card in its place; a refusal stops the turning and is shown in words.
 8. A shape with words is turned into an entry as a sticky note is, and becomes its entry's card in its place.
 9. A card shows the person its entry is on beside its key, and its status in the words of the workflow in force (`ReferenceTarget.assignee_id`).
+10. Whoever may write the board puts a page or another board — or one frame of it — as a card,
+    and the card shows its title as the reader may see it, or that it is not available.
+11. A Hubtask address of an entry, a page or a board pasted on the board becomes its card.
+12. *Put entries* puts several chosen entries at once as cards in a grid.
+13. Between two entry cards, the connector's menu offers *Make it a dependency* to whoever may
+    write the start's entry and read the end's; it links the two entries (`blocks`, the end waiting
+    for the start), says so with *Undo*, and the connector stays a line. Where either card is not an
+    entry, or the link is refused, nothing is offered or the refusal is shown in words.
 
 ## Where it ends
 
 * A note becomes an entry of the task level; a level above or below is not offered on the board.
 * A column's notes are not mapped to statuses when they are turned.
-* A connector between two cards is a line on the board, not a dependency between the entries.
+* A connector between two cards is a line on the board; *Make it a dependency* links the entries,
+  and the board draws no dependency of its own.
+
+## Today
+
+* Check 10: not met — a card names an entry only; the whiteboard concept builds it in stage H (`docs/backlog/whiteboard/build-plan.md` §4).
+* Check 11: not met — a pasted address does not become a card; the whiteboard concept builds it in stage H (`docs/backlog/whiteboard/build-plan.md` §4).
+* Check 12: not met — entries are put one at a time; the whiteboard concept builds it in stage H (`docs/backlog/whiteboard/build-plan.md` §4).
+* Check 13: not met — the connector's menu offers no *Make it a dependency*; the whiteboard concept builds it in stage H (`docs/backlog/whiteboard/build-plan.md` §4).

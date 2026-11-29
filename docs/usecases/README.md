@@ -304,6 +304,8 @@ use case's state is its file's `state:` and nowhere else.
 | [UC-CNV-08](./whiteboard/UC-CNV-08-put-pictures-and-files-on-a-whiteboard.md) | Put pictures and files on a whiteboard | whiteboard |
 | [UC-CNV-09](./whiteboard/UC-CNV-09-discuss-a-whiteboard-where-it-is-drawn.md) | Discuss a whiteboard where it is drawn | whiteboard |
 | [UC-CNV-10](./whiteboard/UC-CNV-10-keep-whiteboards-beside-the-pages.md) | Keep whiteboards beside the pages | whiteboard |
+| [UC-CNV-11](./whiteboard/UC-CNV-11-bring-a-board-in-from-a-file.md) | Bring a board in from a file | whiteboard |
+| [UC-CNV-12](./whiteboard/UC-CNV-12-keep-the-workspaces-templates.md) | Keep the workspace's templates | whiteboard |
 | [UC-AST-01](./assets/UC-AST-01-keep-an-inventory-of-what-our-services-run-on.md) | Keep an inventory of what our services run on | assets |
 | [UC-AST-02](./assets/UC-AST-02-let-every-source-write-through-one-reconciliation.md) | Let every source write through one reconciliation | assets |
 | [UC-AST-03](./assets/UC-AST-03-merge-duplicate-configuration-items-without-losing-one.md) | Merge duplicate objects without losing one | assets |
