@@ -6,7 +6,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
-import { labelTokenOr, shapeMark } from '../src/levels.ts';
+import { labelTokenOr, parentLink, shapeMark } from '../src/levels.ts';
 
 test('each of the three shapes has its own mark', () => {
   // The scenes' marks: a task's shape a filled square, a work package's half filled, an
@@ -24,4 +24,11 @@ test('a colour outside the ten falls back to slate', () => {
   assert.equal(labelTokenOr('violet'), 'violet');
   assert.equal(labelTokenOr('crimson'), 'slate');
   assert.equal(labelTokenOr(undefined), 'slate');
+});
+
+test('a parent the reader may not read never becomes a link, whatever the caller hands in', () => {
+  // UC-WRK-48: *Not available* carries neither a link nor an id.
+  assert.equal(parentLink('parent', '/items/p-1'), '/items/p-1');
+  assert.equal(parentLink('not-available', '/items/p-1'), undefined);
+  assert.equal(parentLink('none', '/items/p-1'), undefined);
 });
