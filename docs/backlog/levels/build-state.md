@@ -78,8 +78,9 @@ Never two full verification runs at once; nothing runs beside `make gate-selftes
 | S14 Presentation | open | | |
 
 **Next step (S4):** the S4 checkpoint, which the steering session runs itself; 170's second
-measurement (choice 415) first. The [S4 record](./stages/s4.md) holds P1-P17, done, and the cut is
-complete. The owner's open items stand under [*Decisions*](#decisions). R15 moves to S13.
+measurement (choice 415) is done and its index kept (choice 423). The [S4 record](./stages/s4.md)
+holds P1-P17, done, and the cut is complete. The owner's open items stand under
+[*Decisions*](#decisions). R15 moves to S13.
 
 ## Decisions
 
@@ -120,9 +121,10 @@ code, the specification, the concept and the use cases):
   as the next free migration, measured at 10⁶ before and after; kept only where it brings the
   ancestor grouping under 200 ms P95, otherwise removed and the deviation recorded with its
   measurement in `observability-reliability.md` §13.2; measured and dropped in
-  `b17031a21`), 273 (a post's live document asks POSTS on
-  the realtime door; built in `d2aefe5e1`), 290 (a form refuses a portal channel for a type a
-  collection offers that leaves *Types and forms* out, `module.needed`; built in `5356d60a0`).
+  `b17031a21`; measured again and built in `dca1e7c95`, migration 0465), 273 (a post's live
+  document asks POSTS on the realtime door; built in `d2aefe5e1`), 290 (a form refuses a portal
+  channel for a type a collection offers that leaves *Types and forms* out, `module.needed`; built
+  in `5356d60a0`).
 - *Dropped*: 171 (no run or caller shows two simultaneous column writes).
 
 ## Stage records
