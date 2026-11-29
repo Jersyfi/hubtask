@@ -124,7 +124,7 @@
     // A list of actions is a menu: focus starts on its first row, not on the grabber or the close
     // button, so the arrows move among the rows at once - never on a destructive one.
     if (untrack(() => (items?.length ?? 0) > 0)) {
-      const rows = [...sheet.querySelectorAll<HTMLElement>('[role="menuitem"]')];
+      const rows = [...sheet.querySelectorAll<HTMLElement>('[role^="menuitem"]')];
       (rows.find((row) => !row.hasAttribute('data-destructive') && row.getAttribute('aria-disabled') !== 'true') ?? rows[0])?.focus();
     }
     const handle = layers.open(untrack(() => layer), close);
@@ -141,7 +141,7 @@
 
   /** Up, Down, Home and End move among the action rows, the ends wrapping round. */
   function moveAmongItems(event: KeyboardEvent): void {
-    const rows = [...(event.currentTarget as HTMLElement).querySelectorAll<HTMLElement>('[role="menuitem"]')];
+    const rows = [...(event.currentTarget as HTMLElement).querySelectorAll<HTMLElement>('[role^="menuitem"]')];
     const at = rows.indexOf(document.activeElement as HTMLElement);
     const to = event.key === 'ArrowDown' ? (at + 1) % rows.length
       : event.key === 'ArrowUp' ? (at - 1 + rows.length) % rows.length
@@ -206,7 +206,8 @@
             <li role="none">
               <button
                 type="button"
-                role="menuitem"
+                role={item.isChecked === undefined ? 'menuitem' : 'menuitemradio'}
+                aria-checked={item.isChecked}
                 class="item"
                 data-destructive={item.isDestructive ? '' : undefined}
                 data-separated={item.hasSeparatorBefore ? '' : undefined}
@@ -220,7 +221,8 @@
                   <span class="label">{item.label}</span>
                   {#if item.description}<span class="description" id={`${titleId}-${item.id}-description`}>{item.description}</span>{/if}
                 </span>
-                {#if locked}<span class="mark" data-reason-mark="" aria-hidden="true"><Icon name="info" size="sm" /></span>{/if}
+                {#if locked}<span class="mark" data-reason-mark="" aria-hidden="true"><Icon name="info" size="sm" /></span>
+                {:else if item.isChecked}<span class="mark tick" aria-hidden="true"><Icon name="check" size="sm" /></span>{/if}
               </button>
             </li>
           {/each}
@@ -402,6 +404,7 @@
   .description { font-size: var(--fs-075); color: var(--text-secondary); }
   /* The ⓘ at the row's end: there is a reason, and a tap says it. */
   .mark { display: inline-flex; flex: none; color: var(--text-subtle); }
+  .mark.tick { color: var(--text-brand); }
 
   .actions { display: flex; gap: var(--sp-150); margin-block-start: var(--sp-150); }
   .actions :global(> :last-child) { flex: 1; }

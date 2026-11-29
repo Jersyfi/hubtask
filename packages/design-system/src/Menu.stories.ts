@@ -24,6 +24,13 @@ export const long: Story = {
   args: { mode: 'long' },
 };
 
+export const pick: Story = {
+  name: 'One of several, the current ticked',
+  about:
+    'A menu that picks one value, such as a text size: each item is a `menuitemradio`, the one that holds now has `aria-checked` and a tick at its end in the brand tone, so the choice is never told by colour alone. Pick another and the tick moves.',
+  args: { mode: 'pick' },
+};
+
 export const outside: Story = {
   name: 'Opened from the row it belongs to',
   about:

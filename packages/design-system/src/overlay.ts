@@ -82,4 +82,9 @@ export interface MenuItem {
    * Both, because a drawn key ("⌘ Shift Z") is not the attribute's grammar ("Meta+Shift+Z").
    */
   readonly shortcut?: { readonly drawn: readonly string[]; readonly aria: string };
+  /**
+   * Whether this is the choice that holds now, in a menu that picks one of several (a size): set,
+   * the item is a `menuitemradio` and the chosen one carries a tick at its end. Left out, an action.
+   */
+  readonly isChecked?: boolean;
 }

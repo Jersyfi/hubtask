@@ -161,7 +161,7 @@
   // places that change it, and four of them would eventually forget.
   $effect(() => {
     if (!isOpen || isSheet || !list || active < 0) return;
-    list.querySelectorAll<HTMLElement>('[role="menuitem"]')[active]?.focus();
+    list.querySelectorAll<HTMLElement>('[role^="menuitem"]')[active]?.focus();
   });
 
   $effect(() => {
@@ -208,7 +208,8 @@
       <button
         type="button"
         class="item"
-        role="menuitem"
+        role={item.isChecked === undefined ? 'menuitem' : 'menuitemradio'}
+        aria-checked={item.isChecked}
         data-destructive={item.isDestructive ? 'true' : undefined}
         tabindex={index === active ? 0 : -1}
         aria-disabled={locked ? 'true' : undefined}
@@ -223,6 +224,8 @@
           <span class="mark" data-reason-mark="" aria-hidden="true"><Icon name="info" size="sm" /></span>
         {:else if item.shortcut}
           <span class="shortcut" aria-hidden="true">{#each item.shortcut.drawn as key (key)}<Kbd size="sm">{key}</Kbd>{/each}</span>
+        {:else if item.isChecked}
+          <span class="tick" aria-hidden="true"><Icon name="check" size="sm" /></span>
         {/if}
         {#if item.description}<span id={`${id}-${item.id}-description`} class="description">{item.description}</span>{/if}
       </button>
@@ -385,6 +388,9 @@
     gap: var(--sp-025);
     padding-inline-start: var(--sp-200);
   }
+
+  /* The choice that holds now, ticked at its end in the brand's tone: never the colour alone. */
+  .tick { grid-column: 3; grid-row: 1; display: inline-flex; color: var(--text-brand); }
 
   /* Whole and wrapped, never cut: the words are what tells two such items apart. */
   .description {

@@ -12,7 +12,7 @@
   import type { MenuItem } from './overlay.ts';
   import { scrollEdges } from './scrollEdges.ts';
 
-  const { mode = 'actions' }: { mode?: 'actions' | 'long' | 'outside' | 'foot' | 'dialog' | 'edges' } = $props();
+  const { mode = 'actions' }: { mode?: 'actions' | 'long' | 'outside' | 'foot' | 'dialog' | 'edges' | 'pick' } = $props();
 
   // What the application sets once in its language; a menu becomes a sheet on a phone only with it.
   $effect(() => {
@@ -57,6 +57,10 @@
     },
   ];
 
+  // One of several: the size that holds now is ticked, and picking another moves the tick.
+  let size = $state('m');
+  const sizes = $derived<MenuItem[]>(([['s', 'Small'], ['m', 'Medium'], ['l', 'Large']] as const).map(([id, label]) => ({ id, label, isChecked: id === size })));
+
   // Named apart: inside the dialog, `actions` is its foot.
   const stepItems = actions;
 
@@ -100,6 +104,12 @@
       </section>
     {/each}
   </div>
+{:else if mode === 'pick'}
+  <Menu label="Text size" items={sizes} onselect={(id) => (size = id)}>
+    {#snippet trigger(props)}
+      <Button {...props}>Size</Button>
+    {/snippet}
+  </Menu>
 {:else if mode === 'outside'}
   <Stack gap="200">
     <Inline gap="150" align="center">
