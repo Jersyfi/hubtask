@@ -27,9 +27,11 @@
     busyLabel?: string;
     hint?: string;
     checked?: boolean;
+    /** The box after the label and its hint, as a settings panel draws it (scene #s3); else before. */
+    isControlAtEnd?: boolean;
   }
 
-  let { label, isLabelHidden = false, hint, disabledReason, isBusy = false, busyLabel, checked = $bindable(false), ...rest }: Props = $props();
+  let { label, isLabelHidden = false, hint, disabledReason, isBusy = false, busyLabel, checked = $bindable(false), isControlAtEnd = false, ...rest }: Props = $props();
 
   // Svelte's own id, not a random one: unique per instance and the same on every render, so a
   // prerendered page is identical between builds and a hydrated one matches its markup.
@@ -64,7 +66,7 @@
   });
 </script>
 
-<div class="switch">
+<div class="switch" class:at-end={isControlAtEnd}>
   <div class="row">
     <span class="control">
       <input
@@ -217,6 +219,13 @@
     font-size: var(--fs-075);
     text-align: start;
   }
+
+  /* The box at the end: the label over its hint in the first column, the box beside both. */
+  .switch.at-end { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: var(--sp-150); row-gap: var(--sp-025); }
+  .at-end .row { display: contents; }
+  .at-end .control { grid-column: 2; grid-row: 1 / span 2; align-self: center; }
+  .at-end .label { grid-column: 1; grid-row: 1; }
+  .at-end .message { grid-column: 1; grid-row: 2; margin-inline-start: 0; }
 
   @media (prefers-reduced-motion: reduce) {
     .track, .knob { transition-duration: var(--dur-instant); }
