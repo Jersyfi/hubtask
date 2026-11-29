@@ -221,7 +221,38 @@ func TestOptionsAtScale(t *testing.T) {
 			}
 		}
 	}
+	if os.Getenv(envExplain) != "" {
+		for _, over := range overBudget(finding.Paths, finding.Budgets) {
+			t.Error(over)
+		}
+	} else {
+		t.Log("the budgets are database time: asserted only with " + envExplain)
+	}
 	writeEvidence(t, fmt.Sprintf("options-%d.json", items), finding)
+}
+
+// overBudget names each budgeted path whose slowest statement took longer than its budget, or whose
+// statements were not read: data.md §9's budgets are database time, so an end-to-end figure
+// cannot meet one.
+func overBudget(paths []ViewsPath, budgets map[string]float64) []string {
+	var over []string
+	for _, path := range paths {
+		budget, budgeted := budgets[path.Name]
+		if !budgeted {
+			continue
+		}
+		if len(path.Statements) == 0 {
+			over = append(over, fmt.Sprintf("%s: no statement read against its budget of %.0f ms", path.Name, budget))
+			continue
+		}
+		for _, statement := range path.Statements {
+			if statement.SlowestMS > budget {
+				over = append(over, fmt.Sprintf("%s: %.1f ms over its budget of %.0f ms: %s", path.Name,
+					statement.SlowestMS, budget, statement.Query))
+			}
+		}
+	}
+	return over
 }
 
 // seedModulesOn stores, before 0460, Workflows, Planning, Goals and the desk on at every workspace
@@ -356,4 +387,24 @@ func walkStatements(ctx context.Context, t *testing.T, container *tcpostgres.Pos
 	defer func() { _ = logs.Close() }()
 	plans, err := splitStatements(logs)
 	return plans["walk"], err
+}
+
+// data.md §9: a path whose slowest statement exceeds its budget fails the run, as does one whose
+// statements were not read; a path without a budget asks nothing.
+func TestAnOptionsPathOverItsBudgetIsReported(t *testing.T) {
+	path := func(name string, slowest ...float64) ViewsPath {
+		p := ViewsPath{CapacityPath: CapacityPath{Name: name}}
+		for _, ms := range slowest {
+			p.Statements = append(p.Statements, ViewsStatement{Query: "SELECT", Runs: 5, SlowestMS: ms})
+		}
+		return p
+	}
+	budgets := map[string]float64{"hubs_using": 20, "option_reach_own_levels": 100, "option_reach_approvals": 100}
+	over := overBudget([]ViewsPath{
+		path("hubs_using", 0.2, 20.5), path("option_reach_own_levels", 0.6, 99), path("option_reach_approvals"),
+		path("set_option_hub", 400),
+	}, budgets)
+	if len(over) != 2 {
+		t.Fatalf("reported %q, want hubs_using over its budget and option_reach_approvals unread", over)
+	}
 }
