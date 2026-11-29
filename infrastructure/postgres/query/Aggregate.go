@@ -60,7 +60,8 @@ func Aggregate(
 		b.write(` JOIN entry_link lk ON lk.tenant_id = wi.tenant_id AND lk.source_id = wi.id`)
 	}
 	if aggregation.CountsTime() {
-		b.write(` JOIN time_record tr ON tr.tenant_id = wi.tenant_id AND tr.entry_id = wi.id`)
+		// A trashed record counts in no sum and as none of the people a withheld group waits for.
+		b.write(` JOIN time_record tr ON tr.tenant_id = wi.tenant_id AND tr.entry_id = wi.id AND tr.deleted_at IS NULL`)
 	}
 	b.write(` WHERE `)
 	b.predicates(search)

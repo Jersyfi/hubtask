@@ -1325,7 +1325,8 @@ func (b *builder) affects(node view.Node) {
 // timeLogged writes the minutes on the entry the asker may see, compared with the value: the
 // asker's own records, and other people's only on entries of the collections the use case found
 // the time module shows them in (rule 2) - where the workspace shows only sums, only on an entry
-// three or more people worked on, as a time summary withholds a smaller group (UC-TIM-04).
+// three or more people worked on, as a time summary withholds a smaller group (UC-TIM-04). A
+// trashed record counts in neither.
 func (b *builder) timeLogged(node view.Node) {
 	if node.Asked == nil {
 		b.fail(errNotAnswered(node.Field))
@@ -1333,14 +1334,14 @@ func (b *builder) timeLogged(node view.Node) {
 	}
 	sight := node.Asked.Sight
 	b.write(`(SELECT coalesce(sum(tl.minutes), 0) FROM time_record tl`)
-	b.write(` WHERE tl.tenant_id = wi.tenant_id AND tl.entry_id = wi.id AND (tl.account_id = `)
+	b.write(` WHERE tl.tenant_id = wi.tenant_id AND tl.entry_id = wi.id AND tl.deleted_at IS NULL AND (tl.account_id = `)
 	b.param(sight.Reader.String())
 	b.write(`::uuid OR (wi.collection_id = ANY(`)
 	b.param(identifiers(sight.Shown))
 	b.write(`::uuid[])`)
 	if sight.Withhold {
 		b.write(` AND (SELECT count(DISTINCT tp.account_id) FROM time_record tp`)
-		b.write(` WHERE tp.tenant_id = wi.tenant_id AND tp.entry_id = wi.id) >= 3`)
+		b.write(` WHERE tp.tenant_id = wi.tenant_id AND tp.entry_id = wi.id AND tp.deleted_at IS NULL) >= 3`)
 	}
 	b.write(`)))`)
 	switch node.Op {
