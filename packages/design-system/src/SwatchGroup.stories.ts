@@ -1,0 +1,23 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright (c) 2026 Jérôme Bastian Winkel
+
+import type { Story, StoryMeta } from '../workbench/lib/story.ts';
+import Demo from './_SwatchGroupDemo.svelte';
+
+export default {
+  title: 'Wave 7 · Work surface/SwatchGroup',
+  component: Demo,
+  status: 'draft',
+  axes: ['theme', 'dir', 'text', 'zoom'],
+} satisfies StoryMeta;
+
+export const labels: Story = {
+  name: 'The ten labels',
+  about: 'A radio group of round swatches, each a 24 px target with its colour inside and its word under it; the chosen one is ringed and ticked, so colour is never the only sign. One tab stop: the arrows walk and choose, Home and End jump. On a coarse pointer each swatch grows to layout.target.',
+};
+
+export const paperAndNone: Story = {
+  name: 'Paper and none',
+  about: 'The ten labels, then paper (the raised surface) and none (drawn with a cross), as a fill offers them.',
+  args: { withPaper: true },
+};
