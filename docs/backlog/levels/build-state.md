@@ -77,9 +77,9 @@ Never two full verification runs at once; nothing runs beside `make gate-selftes
 | S13 Coherence pass | open | | |
 | S14 Presentation | open | | |
 
-**Next step (S6):** P1 of [`stages/s6.md`](./stages/s6.md), the release gate's answer
-`LevelList.release_waiting`, contract first. The owner's open items stand under
-[*Decisions*](#decisions). S3's R15 moves to S13.
+**Next step (S6):** P1 and P2 of [`stages/s6.md`](./stages/s6.md) are done. Next: P2's open
+differences from #s3 listed there, then P3, a hub's own levels. The owner's open items stand
+under [*Decisions*](#decisions). S3's R15 moves to S13.
 
 ## Decisions
 
