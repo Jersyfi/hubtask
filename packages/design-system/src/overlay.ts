@@ -77,4 +77,9 @@ export interface MenuItem {
   readonly isDestructive?: boolean;
   /** Draws a divider above this item. A group of related actions, not decoration. */
   readonly hasSeparatorBefore?: boolean;
+  /**
+   * The item's keys: `drawn` as `Kbd` at its end, `aria` as its `aria-keyshortcuts` writes them.
+   * Both, because a drawn key ("⌘ Shift Z") is not the attribute's grammar ("Meta+Shift+Z").
+   */
+  readonly shortcut?: { readonly drawn: readonly string[]; readonly aria: string };
 }

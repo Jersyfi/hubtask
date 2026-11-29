@@ -29,6 +29,7 @@
   // stands"): as wide as its words up to `layout.tooltip.max`, so on a side too narrow it overflows
   // and turns rather than squeezing into a column of broken words, with a tip at what it describes.
 
+  import Kbd from './Kbd.svelte';
   import { anchorTo, type Placement } from './anchor.ts';
   import { claimBubble, graceOf, guard, intentOf, isWarm, releaseBubble, type GuardOptions } from './reason.ts';
 
@@ -57,6 +58,10 @@
     aim?: HTMLElement | null;
     /** Whether it spans the window less its edges: a sheet's row on a phone. */
     isFullWidth?: boolean;
+    /** A tooltip's keys, drawn after its words; the control says them in `aria-keyshortcuts`. */
+    keys?: readonly string[];
+    /** A tooltip's few words on what the control does, a quieter line under its name. */
+    detail?: string;
   }
 
   const {
@@ -70,6 +75,8 @@
     placement = { side: 'block-start', align: 'start' },
     aim,
     isFullWidth = false,
+    keys = [],
+    detail,
   }: Props = $props();
 
   let bubble = $state<HTMLElement | null>(null);
@@ -217,7 +224,7 @@
 
 <!-- The bubble is left-to-right and only its text follows the control's direction: where it stands,
      and which edge it lines up with, is anchor.ts's, decided in the window's own terms. -->
-<span {id} class="bubble" role="tooltip" dir="ltr" data-full-width={isFullWidth ? '' : undefined} hidden={!isShowing} bind:this={bubble}><span class="text" dir={direction}>{text}</span></span>
+<span {id} class="bubble" role="tooltip" dir="ltr" data-full-width={isFullWidth ? '' : undefined} hidden={!isShowing} bind:this={bubble}><span class="text" dir={direction} data-named={detail ? '' : undefined}>{text}{#if keys.length > 0}<span class="keys" aria-hidden="true">{#each keys as key (key)}<Kbd size="sm" isOnFill>{key}</Kbd>{/each}</span>{/if}</span>{#if detail}<span class="detail" dir={direction}>{detail}</span>{/if}</span>
 
 <style>
   .bubble {
@@ -261,6 +268,12 @@
   }
 
   .bubble[hidden] { display: none; }
+
+  /* A tooltip with keys or a detail: the name and its keys on one line, the detail quieter under it. */
+  .text:has(> .keys), .text[data-named] { display: flex; align-items: center; gap: var(--sp-100); }
+  .text[data-named] { font-weight: var(--fw-semibold); }
+  .keys { display: inline-flex; gap: var(--sp-025); margin-inline-start: auto; }
+  .detail { display: block; margin-block-start: var(--sp-025); opacity: 0.85; }
 
   /* The tip: a square turned a quarter of the way, in the bubble's colour, its centre on the edge
      where anchor.ts put it. Under the words, which it may reach. */

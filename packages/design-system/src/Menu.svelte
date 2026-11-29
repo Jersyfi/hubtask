@@ -17,6 +17,7 @@
   import type { Snippet } from 'svelte';
 
   import Icon from './Icon.svelte';
+  import Kbd from './Kbd.svelte';
   import Reason from './_Reason.svelte';
   import Sheet from './Sheet.svelte';
   import { isCompactWidth, closeName } from './media.ts';
@@ -211,6 +212,7 @@
         data-destructive={item.isDestructive ? 'true' : undefined}
         tabindex={index === active ? 0 : -1}
         aria-disabled={locked ? 'true' : undefined}
+        aria-keyshortcuts={item.shortcut?.aria}
         aria-describedby={[locked ? `${id}-${item.id}-reason` : undefined, item.description ? `${id}-${item.id}-description` : undefined].filter(Boolean).join(' ') || undefined}
         onclick={() => select(item)}
         bind:this={rows[item.id]}
@@ -219,6 +221,8 @@
         <span class="label">{item.label}</span>
         {#if locked}
           <span class="mark" data-reason-mark="" aria-hidden="true"><Icon name="info" size="sm" /></span>
+        {:else if item.shortcut}
+          <span class="shortcut" aria-hidden="true">{#each item.shortcut.drawn as key (key)}<Kbd size="sm">{key}</Kbd>{/each}</span>
         {/if}
         {#if item.description}<span id={`${id}-${item.id}-description`} class="description">{item.description}</span>{/if}
       </button>
@@ -371,6 +375,15 @@
     grid-row: 1;
     display: inline-flex;
     color: var(--text-subtle);
+  }
+
+  /* The item's keys at its end, on its first line, in the mark's column. */
+  .shortcut {
+    grid-column: 3;
+    grid-row: 1;
+    display: inline-flex;
+    gap: var(--sp-025);
+    padding-inline-start: var(--sp-200);
   }
 
   /* Whole and wrapped, never cut: the words are what tells two such items apart. */

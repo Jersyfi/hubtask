@@ -7,7 +7,7 @@
   import Tooltip from './Tooltip.svelte';
   import type { Placement } from './anchor.ts';
 
-  const { mode = 'row' }: { mode?: 'row' | 'edges' } = $props();
+  const { mode = 'row' }: { mode?: 'row' | 'edges' | 'keys' } = $props();
 
   const sides: Placement[] = [
     { side: 'block-start', align: 'center' },
@@ -17,7 +17,17 @@
   ];
 </script>
 
-{#if mode === 'edges'}
+{#if mode === 'keys'}
+  <!-- A tool with its key: the name and the key on one line, what it does under them. -->
+  <Inline gap="200" align="center">
+    <Tooltip text="Note" keys={['N']} detail="Click places a note. Double click holds the tool.">
+      <IconButton icon="sticky-note" label="Note" aria-keyshortcuts="N" />
+    </Tooltip>
+    <Tooltip text="Redo" keys={['⌘ Shift Z', 'Ctrl Shift Z']}>
+      <IconButton icon="redo-2" label="Redo" aria-keyshortcuts="Meta+Shift+Z Control+Shift+Z" />
+    </Tooltip>
+  </Inline>
+{:else if mode === 'edges'}
   <!-- Against the edge of the viewport, which is where a positioner is worth having: the bubble
        flips to the other side rather than being cut off (ADR-0039). Scroll the pane if the
        trigger is not near an edge yet. -->

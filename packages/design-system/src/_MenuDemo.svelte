@@ -40,7 +40,7 @@
 
   const actions: MenuItem[] = [
     { id: 'edit', label: 'Rename', icon: 'pencil' },
-    { id: 'copy', label: 'Duplicate', icon: 'copy' },
+    { id: 'copy', label: 'Duplicate', icon: 'copy', shortcut: { drawn: ['⌘ D', 'Ctrl D'], aria: 'Meta+D Control+D' } },
     { id: 'link', label: 'Copy link', icon: 'link' },
     {
       id: 'macro',

@@ -25,13 +25,20 @@
   interface Props {
     /** The description. Resolved text (ADR-0011), and short: this is not a place for a paragraph. */
     text: string;
+    /**
+     * The control's keys as drawn (tier E: a tooltip carries a shortcut). The caller also writes
+     * them as the control's `aria-keyshortcuts`; here they are decoration.
+     */
+    keys?: readonly string[];
+    /** A few words on what the control does, under its name: a board's tool (W-12). */
+    detail?: string;
     /** Where it sits. Logical, so it follows the writing direction (ADR-0039). */
     placement?: Placement;
     /** The control being described. */
     children: Snippet;
   }
 
-  const { text, placement = { side: 'block-start', align: 'start' }, children }: Props = $props();
+  const { text, keys, detail, placement = { side: 'block-start', align: 'start' }, children }: Props = $props();
 
   // Svelte's own id, not a random one: unique per instance and the same on every render, so a
   // prerendered page is identical between builds and a hydrated one matches its markup.
@@ -56,7 +63,7 @@
 
 <span class="wrapper" bind:this={wrapper}>
   {@render children()}
-  <Reason {id} {text} {control} {placement} isGuarding={false} />
+  <Reason {id} {text} {keys} {detail} {control} {placement} isGuarding={false} />
 </span>
 
 <style>
