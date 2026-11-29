@@ -40,6 +40,7 @@
   const initial =
     startMode === 'one' ? ladderOf(['task'], 'task')
     : startMode === 'eight' ? ladderOf(LEVELS.map((level) => level.key), 'story')
+    : startMode === 'four' ? ladderOf(['initiative', 'epic', 'story', 'subtask'], 'story')
     : ladderOf(['epic', 'story', 'subtask'], 'story');
   let rungs = $state<Rung[]>(initial);
 
