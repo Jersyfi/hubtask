@@ -34,3 +34,10 @@ export const refusal: Story = {
   about: 'What the caller was refused, said under the ladder in the words it came in, naming its rule (scene #s3): a Work level cannot stand under a Part level.',
   args: { mode: 'refusal' },
 };
+
+export const grip: Story = {
+  name: 'A place’s ladder',
+  about:
+    'Scene #s4 in a hub’s or a collection’s settings: the ladder keeps the workspace’s rank order, so each rung starts with a grip whose menu holds its acts - naming the level for this place, taking it out - and the foot adds a level of the workspace in its place.',
+  args: { mode: 'grip' },
+};

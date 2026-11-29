@@ -60,6 +60,15 @@
     refusal?: string;
     /** Where each answer comes from, after its control: a `SourceChip`. */
     source?: Snippet<[Rung, RungColumn]>;
+    /**
+     * The rung's start where the ladder's order is not the caller's to change: a grip whose menu
+     * holds the rung's acts (scene #s4). Without it, the start inserts a level above the rung.
+     */
+    grip?: Snippet<[Rung, number]>;
+    /** Why nothing of the ladder can be changed here - a lock above, said by the caller as text. */
+    disabledReason?: string;
+    /** The foot's act in place of the button, given the reason a ninth level is refused: a menu of levels to add. */
+    add?: Snippet<[string | undefined]>;
     onInsert?: (index: number) => void;
     onRemove?: (key: string) => void;
     onStandAlone?: (key: string, value: boolean) => void;
@@ -67,13 +76,13 @@
     onBoard?: (key: string) => void;
   }
 
-  const { rungs, heads, nothingLabel, boardOnlyLabel, boardLevelLabel, addLabel, countLabel, fullReason, refusal, source, onInsert, onRemove, onStandAlone, onNest, onBoard }: Props = $props();
+  const { rungs, heads, nothingLabel, boardOnlyLabel, boardLevelLabel, addLabel, countLabel, fullReason, refusal, source, grip, add, disabledReason, onInsert, onRemove, onStandAlone, onNest, onBoard }: Props = $props();
 
   const instanceId = $props.id();
   const uid = `ladder-${instanceId}`;
   const fullId = `${uid}-full`;
   const isFull = $derived(!canAddRung(rungs.length));
-  const refusedFor = $derived(isFull ? fullReason : undefined);
+  const refusedFor = $derived(disabledReason ?? (isFull ? fullReason : undefined));
   provideReasonGroup(() => ({ id: fullId, reason: refusedFor }));
 </script>
 
@@ -85,7 +94,9 @@
   <ol class="rungs">
     {#each rungs as rung, index (rung.key)}
       <li class="rung" data-board={rung.isBoard ? '' : undefined} role="group" aria-labelledby={`${uid}-${rung.key}`}>
-        <span class="insert"><IconButton icon="plus" label={rung.insertLabel} size="sm" disabledReason={refusedFor} onclick={() => onInsert?.(index)} /></span>
+        <span class="insert">
+          {#if grip}{@render grip(rung, index)}{:else}<IconButton icon="plus" label={rung.insertLabel} size="sm" disabledReason={refusedFor} onclick={() => onInsert?.(index)} />{/if}
+        </span>
         <span class="level" id={`${uid}-${rung.key}`}><LevelChip name={rung.name} shape={rung.shape} colorToken={rung.colorToken} /></span>
         <span class="cell" data-column="below">
           <span class="cell-head">{heads.below}</span>
@@ -94,19 +105,19 @@
         </span>
         <span class="cell" data-column="standalone">
           <span class="cell-head" aria-hidden="true">{heads.standalone}</span>
-          <Switch label={heads.standalone} isLabelHidden checked={rung.canStandAlone} onchange={(event) => onStandAlone?.(rung.key, (event.currentTarget as HTMLInputElement).checked)} />
+          <Switch label={heads.standalone} isLabelHidden {disabledReason} checked={rung.canStandAlone} onchange={(event) => onStandAlone?.(rung.key, (event.currentTarget as HTMLInputElement).checked)} />
           {#if source}{@render source(rung, 'standalone')}{/if}
         </span>
         <span class="cell" data-column="nests">
           <span class="cell-head" aria-hidden="true">{heads.nests}</span>
-          <Switch label={heads.nests} isLabelHidden checked={rung.canNest} onchange={(event) => onNest?.(rung.key, (event.currentTarget as HTMLInputElement).checked)} />
+          <Switch label={heads.nests} isLabelHidden {disabledReason} checked={rung.canNest} onchange={(event) => onNest?.(rung.key, (event.currentTarget as HTMLInputElement).checked)} />
           {#if source}{@render source(rung, 'nests')}{/if}
         </span>
         <span class="cell" data-column="board">
           <span class="cell-head" aria-hidden="true">{heads.board}</span>
           {#if isBoardShape(rung.shape)}
             <label class="choice">
-              <input class="board" type="radio" name={`${uid}-board`} aria-label={heads.board} checked={rung.isBoard} onchange={() => onBoard?.(rung.key)} />
+              <input class="board" type="radio" name={`${uid}-board`} aria-label={heads.board} aria-disabled={disabledReason === undefined ? undefined : 'true'} aria-describedby={disabledReason === undefined ? undefined : fullId} checked={rung.isBoard} onclick={(event) => { if (disabledReason !== undefined) event.preventDefault(); }} onchange={() => onBoard?.(rung.key)} />
               {#if rung.isBoard}<b aria-hidden="true">{boardLevelLabel}</b>{/if}
             </label>
           {:else}
@@ -114,16 +125,17 @@
           {/if}
           {#if source && isBoardShape(rung.shape)}{@render source(rung, 'board')}{/if}
         </span>
-        <span class="remove"><IconButton icon="x" label={rung.removeLabel} size="sm" onclick={() => onRemove?.(rung.key)} /></span>
+        <span class="remove"><IconButton icon="x" label={rung.removeLabel} size="sm" {disabledReason} onclick={() => onRemove?.(rung.key)} /></span>
       </li>
     {/each}
   </ol>
   </div>
   <div class="foot">
-    <Button size="sm" icon="plus" disabledReason={refusedFor} onclick={() => onInsert?.(rungs.length)}>{addLabel}</Button>
+    {#if add}{@render add(refusedFor)}{:else}<Button size="sm" icon="plus" disabledReason={refusedFor} onclick={() => onInsert?.(rungs.length)}>{addLabel}</Button>{/if}
     <span class="count">{countLabel}</span>
   </div>
-  {#if isFull}<div id={fullId}><Callout tone="danger">{fullReason}</Callout></div>{/if}
+  {#if disabledReason !== undefined}<div id={fullId}><Callout tone="info" icon="lock">{disabledReason}</Callout></div>
+  {:else if isFull}<div id={fullId}><Callout tone="danger">{fullReason}</Callout></div>{/if}
   {#if refusal}<Callout tone="danger">{refusal}</Callout>{/if}
 </div>
 

@@ -156,6 +156,8 @@ export const DECLARED = {
     // turning anything: `shield` was taken by the operator register, and two sections' rows must
     // not share a glyph where they sit in one column.
     'lock': 'lock',
+    // A ladder the workspace has not locked (scene #s4): the lock's own glyph, open.
+    'lock-open': 'lock-open',
   },
   'A hub or collection of its own': {
     // The symbols a person chooses for a hub or a collection (UC-WRK-33): areas of a life and of
