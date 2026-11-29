@@ -39,9 +39,11 @@
     /** The ⋯ at the row's end, handed the ids of the items folded into it. */
     overflow?: Snippet<[folded: readonly string[]]>;
     children: Snippet;
+    /** A walk's or a stylesheet's mark on the bar. */
+    [data: `data-${string}`]: unknown;
   }
 
-  const { label, container, room, box, placement = { side: 'block-start', align: 'center' }, isHidden = false, overflow, children }: Props = $props();
+  const { label, container, room, box, placement = { side: 'block-start', align: 'center' }, isHidden = false, overflow, children, ...marks }: Props = $props();
 
   let bar = $state<HTMLElement | null>(null);
   let anchor = $state<RectAnchor | undefined>(undefined);
@@ -113,7 +115,7 @@
 
 {#if box}
   <!-- svelte-ignore a11y_no_static_element_interactions -->
-  <FloatingBar bind:element={bar} class={[isHidden && 'is-hidden']} onpointerdown={keep} onmousedown={keep as never} data-floating-toolbar data-contained={room ? '' : undefined}>
+  <FloatingBar bind:element={bar} class={[isHidden && 'is-hidden']} onpointerdown={keep} onmousedown={keep as never} data-floating-toolbar data-contained={room ? '' : undefined} {...marks}>
     <Toolbar {label}>
       {@render children()}
       {#if overflow}<span class="more" data-toolbar-more>{@render overflow(folded)}</span>{/if}

@@ -159,14 +159,18 @@ test('chromium: a chosen note carries the bar above it in its order, and the car
   await page.mouse.click(note.x, note.y);
   const bar = page.locator('[data-board-bar]');
   await bar.waitFor({ timeout: 5_000 });
-  const order = await bar.locator('[role=radiogroup], [data-bar]').evaluateAll((parts) => parts.map((part) => part.getAttribute('data-bar') ?? 'colour'));
-  assert.deepEqual(order, ['colour', 'size', 'arrow', 'comment', 'lock', 'task', 'more'], 'the bar is not in its order');
+  // §11.3's note bar, as far as its commands are built: the words' formats come with the text.
+  const order = await bar.locator('[data-bar]').evaluateAll((parts) => parts.map((part) => part.getAttribute('data-bar')));
+  assert.deepEqual(order, ['colour', 'text.size', 'comment', 'lock', 'task.make', 'more'], 'the bar is not in its order');
   const above = await box(bar);
   assert.ok(above.y + above.height <= note.y, 'the bar is not above the selection');
   // Its act is a secondary like every bar's, never a brand tint of its own (B-3).
-  assert.equal(await bar.locator('[data-bar=task]').getAttribute('data-tone'), 'secondary', 'Make a task is not the bar\'s secondary');
-  await bar.locator('[data-bar=task]').click();
-  await page.locator('[data-board-make]').waitFor({ timeout: 5_000 });
+  const task = bar.locator('[data-bar="task.make"] button');
+  assert.equal(await task.getAttribute('data-tone'), 'secondary', 'Make a task is not the bar\'s secondary');
+  // *Task from it* creates, so it is a dialog of size S (G6, L-7).
+  await task.click();
+  const dialog = page.getByRole('dialog', { name: 'Make a task from it' });
+  await dialog.locator('[data-board-make]').waitFor({ timeout: 5_000 });
   assert.deepEqual(failures, []);
 });
 

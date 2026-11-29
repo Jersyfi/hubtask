@@ -244,7 +244,7 @@
   .board :global(.file-hint p) { margin: var(--sp-050) 0 0; color: var(--text-secondary); font-size: var(--fs-090); }
   /* The islands and the phone's pager are CanvasIslands, placed by their corners; the bar and the
      hints are FloatingBars placed here. */
-  .board :global(:is(.island, .selbar)) { position: absolute; }
+  .board :global(.island) { position: absolute; }
   .board :global(.top-left) { max-inline-size: calc(50% - var(--sp-300)); }
   .board :global(.session-bar) {
     inset-block-start: var(--sp-200);
@@ -262,10 +262,6 @@
     max-inline-size: calc(100% - min(var(--layout-pane-width), calc(100% - 2 * var(--sp-200))) - 4 * var(--sp-200));
   }
 
-  /* The bar above the selection (W-4), its foot on the selection's top edge. */
-  /* One above the islands' layer until stage A.1 keeps the bar inside its room (§11.2). */
-  .board :global(.selbar) { translate: -50% -100%; z-index: calc(var(--z-raised) + 1); white-space: nowrap; }
-  .board :global(.selbar.below) { translate: -50% 0; }
 
   /* design-system-lint-ignore: `primitive.breakpoint.medium` (600px); a media query cannot read a custom property. */
   @media (width < 600px) {

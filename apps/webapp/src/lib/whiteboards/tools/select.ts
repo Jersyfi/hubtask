@@ -27,7 +27,7 @@ export const STILL_REACH = 4;
 /** A frame is taken by the band along its edge this wide, in screen pixels. */
 const FRAME_EDGE = 8;
 /** The band above a frame where its name stands, in board units: the name's baseline is 8 above it. */
-const FRAME_NAME = 26;
+export const FRAME_NAME = 26;
 
 /** Whether a point takes a frame: its name above it or the band along its edge; its body is the empty board. */
 export function takesFrame(frame: Element, at: Point, zoom: number): boolean {

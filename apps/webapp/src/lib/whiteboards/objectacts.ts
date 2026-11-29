@@ -26,6 +26,15 @@ export function actsOf(store: BoardStore, withBar: boolean): MenuItem[] {
   const all = store.selected.map((id) => byId.get(id)).filter((e): e is Element => !!e);
   const isGrouped = all.some((e) => !!e.group);
   const allLocked = all.length > 0 && all.every((e) => e.locked);
+  // A locked choice keeps what still applies, and nothing that would change it (W-10, §5.4).
+  if (allLocked) {
+    return [
+      ...(withBar ? [{ id: 'lock', label: t('app.whiteboards.unlock'), icon: 'lock' as const, shortcut: keys('lock') }] : []),
+      { id: 'copy', label: t('app.whiteboards.copy'), icon: 'copy', shortcut: keys('clipboard.copy') },
+      ...(chosen && isKnown(chosen) && chosen.kind !== 'CONNECTOR' ? [{ id: 'connect', label: t('app.whiteboards.connect_to'), icon: 'move-up-right' as const }] : []),
+      { id: 'comment', label: t('app.whiteboards.comment_here'), icon: 'message-circle' },
+    ];
+  }
   return [
     ...(withBar ? [
       { id: 'copy', label: t('app.whiteboards.copy'), icon: 'copy' as const, shortcut: keys('clipboard.copy') },
@@ -40,6 +49,7 @@ export function actsOf(store: BoardStore, withBar: boolean): MenuItem[] {
     ...(chosen?.kind === 'LINK' ? [{ id: 'address', label: t('app.whiteboards.link_address'), icon: 'link' as const }] : []),
     ...(chosen?.kind === 'CONNECTOR' || (chosen && !isKnown(chosen)) ? [] : [{ id: 'connect', label: t('app.whiteboards.connect_to'), icon: 'move-up-right' as const, hasSeparatorBefore: true }]),
     { id: 'add', label: t('app.whiteboards.add_to_selection'), icon: 'plus' },
+    ...(all.length > 1 ? [{ id: 'grid', label: t('app.whiteboards.arrange'), icon: 'layout-grid' as const }] : []),
     ...(isGrouped ? [{ id: 'ungroup', label: t('app.whiteboards.ungroup'), icon: 'group' as const }] : all.length > 1 ? [{ id: 'group', label: t('app.whiteboards.group'), icon: 'group' as const }] : []),
     ...(withBar ? [] : [{ id: 'duplicate', label: t('app.whiteboards.duplicate'), icon: 'copy' as const, shortcut: keys('duplicate') }]),
     ...(chosen ? [{ id: 'front', label: t('app.whiteboards.front'), icon: 'layers' as const }, { id: 'back', label: t('app.whiteboards.back'), icon: 'layers' as const }] : []),
@@ -71,6 +81,7 @@ export function runAct(store: BoardStore, id: string): void {
   else if (id.startsWith('route:') && one) model.update(one.id, { route: id.slice(6) as Element['route'] });
   else if (id === 'connect' || id === 'add' || id === 'address') { store.picking = id; store.pickedId = id === 'address' ? one?.url ?? '' : ''; }
   else if (id === 'group') store.group();
+  else if (id === 'grid') store.arrangeGrid(store.selected.map((each) => store.byId.get(each)).filter((e): e is Element => !!e));
   else if (id === 'ungroup') store.ungroup();
   else if (id === 'duplicate') store.duplicate();
   else if (id === 'front' && one) model.front(one.id);

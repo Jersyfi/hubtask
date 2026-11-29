@@ -1,0 +1,32 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright (c) 2026 Jérôme Bastian Winkel
+
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+
+import { BARS, barKind, barOf } from './bars.ts';
+
+const all = () => true;
+
+test('each kind\'s bar is §11.3\'s row, in its order, as far as its commands are built', () => {
+  assert.deepEqual(barOf('STICKY', all), ['colour', 'text.size', '|', 'comment', 'lock', 'task.make', 'more']);
+  assert.deepEqual(barOf('SHAPE', all), ['shape.outline', 'shape.fill', 'text.size', '|', 'comment', 'lock', 'task.make', 'more']);
+  assert.deepEqual(barOf('CONNECTOR', all), ['connector.route', '|', 'comment', 'lock', 'more']);
+  assert.deepEqual(barOf('SEVERAL', all), ['several.count', 'colour', 'arrange.align', 'group', 'task.make', '|', 'comment', 'lock', 'more']);
+  assert.deepEqual(barOf('IMAGE', all), ['comment', 'lock', 'more'], 'a seam stands before nothing');
+  for (const row of Object.values(BARS)) assert.equal(row.at(-1), 'more', 'a bar does not end with ⋯');
+});
+
+test('what does not apply is left out, and seams only stand between items', () => {
+  assert.deepEqual(barOf('STICKY', (id) => id !== 'task.make' && id !== 'colour' && id !== 'text.size'), ['comment', 'lock', 'more']);
+});
+
+test('the locked bar replaces a kind\'s when every chosen object is locked; an unknown kind has lock and ⋯ (W-10, A-10)', () => {
+  assert.equal(barKind([{ kind: 'STICKY', locked: true }, { kind: 'SHAPE', locked: true }]), 'LOCKED');
+  assert.equal(barKind([{ kind: 'STICKY', locked: true }, { kind: 'SHAPE' }]), 'SEVERAL');
+  assert.deepEqual(barOf('LOCKED', all), ['lock', '|', 'comment', 'more']);
+  assert.equal(barKind([{ kind: 'HOLOGRAM' as never }]), 'UNKNOWN');
+  assert.deepEqual(barOf('UNKNOWN', all), ['lock', 'more']);
+  assert.equal(barKind([]), undefined);
+  assert.equal(barKind([{ kind: 'FRAME' }]), 'FRAME');
+});
