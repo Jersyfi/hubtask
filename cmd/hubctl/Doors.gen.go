@@ -3385,6 +3385,7 @@ var generatedCommands = []door{
 			{Name: "elements", Kind: "json", Help: "", Required: false},
 			{Name: "id", Kind: "uuid", Help: "An identifier the client minted", Required: false},
 			{Name: "parent_page_id", Kind: "uuid", Help: "The page of the same hub the board stands under; absent or null for the top of the space", Required: false},
+			{Name: "scene_version", Kind: "integer", Help: "The version of the scene the client writes (the whiteboard's scene, version 2, adds tables, …", Required: false},
 			{Name: "title", Kind: "string", Help: "", Required: true},
 		},
 		HasBody: true, BodyRequired: true, IfMatch: false, StepUp: false, List: false, Columns: []string{}},
@@ -3445,6 +3446,7 @@ var generatedCommands = []door{
 		},
 		Body: []doorParam{
 			{Name: "elements", Kind: "json", Help: "The board's objects, sent whole in drawing order, the last on top", Required: false},
+			{Name: "scene_version", Kind: "integer", Help: "The version of the scene the client writes; 1 when not sent", Required: false},
 			{Name: "title", Kind: "string", Help: "", Required: false},
 		},
 		HasBody: true, BodyRequired: true, IfMatch: true, StepUp: false, List: false, Columns: []string{}},

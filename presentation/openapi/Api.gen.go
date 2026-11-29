@@ -11587,10 +11587,50 @@ func (e WhiteboardBacklinkListDataStrength) Valid() bool {
 	}
 }
 
+// Defines values for WhiteboardChangeSceneVersion.
+const (
+	WhiteboardChangeSceneVersionN1 WhiteboardChangeSceneVersion = 1
+	WhiteboardChangeSceneVersionN2 WhiteboardChangeSceneVersion = 2
+)
+
+// Valid indicates whether the value is a known member of the WhiteboardChangeSceneVersion enum.
+func (e WhiteboardChangeSceneVersion) Valid() bool {
+	switch e {
+	case WhiteboardChangeSceneVersionN1:
+		return true
+	case WhiteboardChangeSceneVersionN2:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for WhiteboardCreateSceneVersion.
+const (
+	WhiteboardCreateSceneVersionN1 WhiteboardCreateSceneVersion = 1
+	WhiteboardCreateSceneVersionN2 WhiteboardCreateSceneVersion = 2
+)
+
+// Valid indicates whether the value is a known member of the WhiteboardCreateSceneVersion enum.
+func (e WhiteboardCreateSceneVersion) Valid() bool {
+	switch e {
+	case WhiteboardCreateSceneVersionN1:
+		return true
+	case WhiteboardCreateSceneVersionN2:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for WhiteboardElementEnd.
 const (
-	WhiteboardElementEndARROW WhiteboardElementEnd = "ARROW"
-	WhiteboardElementEndNONE  WhiteboardElementEnd = "NONE"
+	WhiteboardElementEndARROW    WhiteboardElementEnd = "ARROW"
+	WhiteboardElementEndBAR      WhiteboardElementEnd = "BAR"
+	WhiteboardElementEndCIRCLE   WhiteboardElementEnd = "CIRCLE"
+	WhiteboardElementEndDIAMOND  WhiteboardElementEnd = "DIAMOND"
+	WhiteboardElementEndNONE     WhiteboardElementEnd = "NONE"
+	WhiteboardElementEndTRIANGLE WhiteboardElementEnd = "TRIANGLE"
 )
 
 // Valid indicates whether the value is a known member of the WhiteboardElementEnd enum.
@@ -11598,7 +11638,57 @@ func (e WhiteboardElementEnd) Valid() bool {
 	switch e {
 	case WhiteboardElementEndARROW:
 		return true
+	case WhiteboardElementEndBAR:
+		return true
+	case WhiteboardElementEndCIRCLE:
+		return true
+	case WhiteboardElementEndDIAMOND:
+		return true
 	case WhiteboardElementEndNONE:
+		return true
+	case WhiteboardElementEndTRIANGLE:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for WhiteboardElementFill.
+const (
+	WhiteboardElementFillNONE  WhiteboardElementFill = "NONE"
+	WhiteboardElementFillSOLID WhiteboardElementFill = "SOLID"
+)
+
+// Valid indicates whether the value is a known member of the WhiteboardElementFill enum.
+func (e WhiteboardElementFill) Valid() bool {
+	switch e {
+	case WhiteboardElementFillNONE:
+		return true
+	case WhiteboardElementFillSOLID:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for WhiteboardElementFromSide.
+const (
+	WhiteboardElementFromSideBOTTOM WhiteboardElementFromSide = "BOTTOM"
+	WhiteboardElementFromSideLEFT   WhiteboardElementFromSide = "LEFT"
+	WhiteboardElementFromSideRIGHT  WhiteboardElementFromSide = "RIGHT"
+	WhiteboardElementFromSideTOP    WhiteboardElementFromSide = "TOP"
+)
+
+// Valid indicates whether the value is a known member of the WhiteboardElementFromSide enum.
+func (e WhiteboardElementFromSide) Valid() bool {
+	switch e {
+	case WhiteboardElementFromSideBOTTOM:
+		return true
+	case WhiteboardElementFromSideLEFT:
+		return true
+	case WhiteboardElementFromSideRIGHT:
+		return true
+	case WhiteboardElementFromSideTOP:
 		return true
 	default:
 		return false
@@ -11616,6 +11706,7 @@ const (
 	WhiteboardElementKindSHAPE     WhiteboardElementKind = "SHAPE"
 	WhiteboardElementKindSTICKY    WhiteboardElementKind = "STICKY"
 	WhiteboardElementKindSTROKE    WhiteboardElementKind = "STROKE"
+	WhiteboardElementKindTABLE     WhiteboardElementKind = "TABLE"
 	WhiteboardElementKindTEXT      WhiteboardElementKind = "TEXT"
 )
 
@@ -11639,6 +11730,8 @@ func (e WhiteboardElementKind) Valid() bool {
 	case WhiteboardElementKindSTICKY:
 		return true
 	case WhiteboardElementKindSTROKE:
+		return true
+	case WhiteboardElementKindTABLE:
 		return true
 	case WhiteboardElementKindTEXT:
 		return true
@@ -11688,28 +11781,70 @@ func (e WhiteboardElementRoute) Valid() bool {
 
 // Defines values for WhiteboardElementShape.
 const (
-	DIAMOND       WhiteboardElementShape = "DIAMOND"
-	ELLIPSE       WhiteboardElementShape = "ELLIPSE"
-	PARALLELOGRAM WhiteboardElementShape = "PARALLELOGRAM"
-	RECTANGLE     WhiteboardElementShape = "RECTANGLE"
-	ROUNDED       WhiteboardElementShape = "ROUNDED"
-	TRIANGLE      WhiteboardElementShape = "TRIANGLE"
+	WhiteboardElementShapeARROWLEFT     WhiteboardElementShape = "ARROW_LEFT"
+	WhiteboardElementShapeARROWRIGHT    WhiteboardElementShape = "ARROW_RIGHT"
+	WhiteboardElementShapeCLOUD         WhiteboardElementShape = "CLOUD"
+	WhiteboardElementShapeCROSS         WhiteboardElementShape = "CROSS"
+	WhiteboardElementShapeCYLINDER      WhiteboardElementShape = "CYLINDER"
+	WhiteboardElementShapeDIAMOND       WhiteboardElementShape = "DIAMOND"
+	WhiteboardElementShapeDOCUMENT      WhiteboardElementShape = "DOCUMENT"
+	WhiteboardElementShapeELLIPSE       WhiteboardElementShape = "ELLIPSE"
+	WhiteboardElementShapeHEXAGON       WhiteboardElementShape = "HEXAGON"
+	WhiteboardElementShapeOCTAGON       WhiteboardElementShape = "OCTAGON"
+	WhiteboardElementShapePARALLELOGRAM WhiteboardElementShape = "PARALLELOGRAM"
+	WhiteboardElementShapePENTAGON      WhiteboardElementShape = "PENTAGON"
+	WhiteboardElementShapePILL          WhiteboardElementShape = "PILL"
+	WhiteboardElementShapeRECTANGLE     WhiteboardElementShape = "RECTANGLE"
+	WhiteboardElementShapeROUNDED       WhiteboardElementShape = "ROUNDED"
+	WhiteboardElementShapeSPEECHBUBBLE  WhiteboardElementShape = "SPEECH_BUBBLE"
+	WhiteboardElementShapeSTAR          WhiteboardElementShape = "STAR"
+	WhiteboardElementShapeSUBPROCESS    WhiteboardElementShape = "SUBPROCESS"
+	WhiteboardElementShapeTRAPEZOID     WhiteboardElementShape = "TRAPEZOID"
+	WhiteboardElementShapeTRIANGLE      WhiteboardElementShape = "TRIANGLE"
 )
 
 // Valid indicates whether the value is a known member of the WhiteboardElementShape enum.
 func (e WhiteboardElementShape) Valid() bool {
 	switch e {
-	case DIAMOND:
+	case WhiteboardElementShapeARROWLEFT:
 		return true
-	case ELLIPSE:
+	case WhiteboardElementShapeARROWRIGHT:
 		return true
-	case PARALLELOGRAM:
+	case WhiteboardElementShapeCLOUD:
 		return true
-	case RECTANGLE:
+	case WhiteboardElementShapeCROSS:
 		return true
-	case ROUNDED:
+	case WhiteboardElementShapeCYLINDER:
 		return true
-	case TRIANGLE:
+	case WhiteboardElementShapeDIAMOND:
+		return true
+	case WhiteboardElementShapeDOCUMENT:
+		return true
+	case WhiteboardElementShapeELLIPSE:
+		return true
+	case WhiteboardElementShapeHEXAGON:
+		return true
+	case WhiteboardElementShapeOCTAGON:
+		return true
+	case WhiteboardElementShapePARALLELOGRAM:
+		return true
+	case WhiteboardElementShapePENTAGON:
+		return true
+	case WhiteboardElementShapePILL:
+		return true
+	case WhiteboardElementShapeRECTANGLE:
+		return true
+	case WhiteboardElementShapeROUNDED:
+		return true
+	case WhiteboardElementShapeSPEECHBUBBLE:
+		return true
+	case WhiteboardElementShapeSTAR:
+		return true
+	case WhiteboardElementShapeSUBPROCESS:
+		return true
+	case WhiteboardElementShapeTRAPEZOID:
+		return true
+	case WhiteboardElementShapeTRIANGLE:
 		return true
 	default:
 		return false
@@ -11718,8 +11853,12 @@ func (e WhiteboardElementShape) Valid() bool {
 
 // Defines values for WhiteboardElementStart.
 const (
-	WhiteboardElementStartARROW WhiteboardElementStart = "ARROW"
-	WhiteboardElementStartNONE  WhiteboardElementStart = "NONE"
+	WhiteboardElementStartARROW    WhiteboardElementStart = "ARROW"
+	WhiteboardElementStartBAR      WhiteboardElementStart = "BAR"
+	WhiteboardElementStartCIRCLE   WhiteboardElementStart = "CIRCLE"
+	WhiteboardElementStartDIAMOND  WhiteboardElementStart = "DIAMOND"
+	WhiteboardElementStartNONE     WhiteboardElementStart = "NONE"
+	WhiteboardElementStartTRIANGLE WhiteboardElementStart = "TRIANGLE"
 )
 
 // Valid indicates whether the value is a known member of the WhiteboardElementStart enum.
@@ -11727,7 +11866,57 @@ func (e WhiteboardElementStart) Valid() bool {
 	switch e {
 	case WhiteboardElementStartARROW:
 		return true
+	case WhiteboardElementStartBAR:
+		return true
+	case WhiteboardElementStartCIRCLE:
+		return true
+	case WhiteboardElementStartDIAMOND:
+		return true
 	case WhiteboardElementStartNONE:
+		return true
+	case WhiteboardElementStartTRIANGLE:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for WhiteboardElementStrokeStyle.
+const (
+	WhiteboardElementStrokeStyleDASHED WhiteboardElementStrokeStyle = "DASHED"
+	WhiteboardElementStrokeStyleDOTTED WhiteboardElementStrokeStyle = "DOTTED"
+	WhiteboardElementStrokeStyleSOLID  WhiteboardElementStrokeStyle = "SOLID"
+)
+
+// Valid indicates whether the value is a known member of the WhiteboardElementStrokeStyle enum.
+func (e WhiteboardElementStrokeStyle) Valid() bool {
+	switch e {
+	case WhiteboardElementStrokeStyleDASHED:
+		return true
+	case WhiteboardElementStrokeStyleDOTTED:
+		return true
+	case WhiteboardElementStrokeStyleSOLID:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for WhiteboardElementStrokeWidth.
+const (
+	MEDIUM WhiteboardElementStrokeWidth = "MEDIUM"
+	THICK  WhiteboardElementStrokeWidth = "THICK"
+	THIN   WhiteboardElementStrokeWidth = "THIN"
+)
+
+// Valid indicates whether the value is a known member of the WhiteboardElementStrokeWidth enum.
+func (e WhiteboardElementStrokeWidth) Valid() bool {
+	switch e {
+	case MEDIUM:
+		return true
+	case THICK:
+		return true
+	case THIN:
 		return true
 	default:
 		return false
@@ -11736,13 +11925,64 @@ func (e WhiteboardElementStart) Valid() bool {
 
 // Defines values for WhiteboardElementTargetKind.
 const (
-	WhiteboardElementTargetKindENTRY WhiteboardElementTargetKind = "ENTRY"
+	WhiteboardElementTargetKindENTRY      WhiteboardElementTargetKind = "ENTRY"
+	WhiteboardElementTargetKindPAGE       WhiteboardElementTargetKind = "PAGE"
+	WhiteboardElementTargetKindWHITEBOARD WhiteboardElementTargetKind = "WHITEBOARD"
 )
 
 // Valid indicates whether the value is a known member of the WhiteboardElementTargetKind enum.
 func (e WhiteboardElementTargetKind) Valid() bool {
 	switch e {
 	case WhiteboardElementTargetKindENTRY:
+		return true
+	case WhiteboardElementTargetKindPAGE:
+		return true
+	case WhiteboardElementTargetKindWHITEBOARD:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for WhiteboardElementTextAlign.
+const (
+	WhiteboardElementTextAlignCENTER WhiteboardElementTextAlign = "CENTER"
+	WhiteboardElementTextAlignLEFT   WhiteboardElementTextAlign = "LEFT"
+	WhiteboardElementTextAlignRIGHT  WhiteboardElementTextAlign = "RIGHT"
+)
+
+// Valid indicates whether the value is a known member of the WhiteboardElementTextAlign enum.
+func (e WhiteboardElementTextAlign) Valid() bool {
+	switch e {
+	case WhiteboardElementTextAlignCENTER:
+		return true
+	case WhiteboardElementTextAlignLEFT:
+		return true
+	case WhiteboardElementTextAlignRIGHT:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for WhiteboardElementToSide.
+const (
+	WhiteboardElementToSideBOTTOM WhiteboardElementToSide = "BOTTOM"
+	WhiteboardElementToSideLEFT   WhiteboardElementToSide = "LEFT"
+	WhiteboardElementToSideRIGHT  WhiteboardElementToSide = "RIGHT"
+	WhiteboardElementToSideTOP    WhiteboardElementToSide = "TOP"
+)
+
+// Valid indicates whether the value is a known member of the WhiteboardElementToSide enum.
+func (e WhiteboardElementToSide) Valid() bool {
+	switch e {
+	case WhiteboardElementToSideBOTTOM:
+		return true
+	case WhiteboardElementToSideLEFT:
+		return true
+	case WhiteboardElementToSideRIGHT:
+		return true
+	case WhiteboardElementToSideTOP:
 		return true
 	default:
 		return false
@@ -11766,13 +12006,34 @@ func (e WhiteboardExportFormat) Valid() bool {
 
 // Defines values for WhiteboardExportVersion.
 const (
-	N1 WhiteboardExportVersion = 1
+	WhiteboardExportVersionN1 WhiteboardExportVersion = 1
+	WhiteboardExportVersionN2 WhiteboardExportVersion = 2
 )
 
 // Valid indicates whether the value is a known member of the WhiteboardExportVersion enum.
 func (e WhiteboardExportVersion) Valid() bool {
 	switch e {
-	case N1:
+	case WhiteboardExportVersionN1:
+		return true
+	case WhiteboardExportVersionN2:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for WhiteboardReadSceneVersion.
+const (
+	WhiteboardReadSceneVersionN1 WhiteboardReadSceneVersion = 1
+	WhiteboardReadSceneVersionN2 WhiteboardReadSceneVersion = 2
+)
+
+// Valid indicates whether the value is a known member of the WhiteboardReadSceneVersion enum.
+func (e WhiteboardReadSceneVersion) Valid() bool {
+	switch e {
+	case WhiteboardReadSceneVersionN1:
+		return true
+	case WhiteboardReadSceneVersionN2:
 		return true
 	default:
 		return false
@@ -28142,8 +28403,14 @@ type WhiteboardBacklinkListDataStrength string
 type WhiteboardChange struct {
 	// Elements The board's objects, sent whole in drawing order, the last on top.
 	Elements *[]WhiteboardElement `json:"elements,omitempty"`
-	Title    *string              `json:"title,omitempty"`
+
+	// SceneVersion The version of the scene the client writes; 1 when not sent. A save of objects that does not name version 2 is refused with whiteboards.scene_version_old while the board's saved objects hold tables, the new outlines, heads, lines, rotation, text sizes or page and board cards, since it would drop what it does not know.
+	SceneVersion *WhiteboardChangeSceneVersion `json:"scene_version,omitempty"`
+	Title        *string                       `json:"title,omitempty"`
 }
+
+// WhiteboardChangeSceneVersion The version of the scene the client writes; 1 when not sent. A save of objects that does not name version 2 is refused with whiteboards.scene_version_old while the board's saved objects hold tables, the new outlines, heads, lines, rotation, text sizes or page and board cards, since it would drop what it does not know.
+type WhiteboardChangeSceneVersion int
 
 // WhiteboardComment defines model for WhiteboardComment.
 type WhiteboardComment struct {
@@ -28203,58 +28470,111 @@ type WhiteboardCreate struct {
 
 	// ParentPageId The page of the same hub the board stands under; absent or null for the top of the space. Another hub's page is refused `whiteboards.parent_other_space`, a board `whiteboards.no_children`.
 	ParentPageId *openapi_types.UUID `json:"parent_page_id,omitempty"`
-	Title        string              `json:"title"`
+
+	// SceneVersion The version of the scene the client writes (the whiteboard's scene, version 2, adds tables, outlines, heads, lines, rotation and text sizes); 1 when not sent.
+	SceneVersion *WhiteboardCreateSceneVersion `json:"scene_version,omitempty"`
+	Title        string                        `json:"title"`
 }
 
-// WhiteboardElement One object of a board. A connector's ends are the objects it is attached to (`from`, `to`) and follow them; an end attached to nothing is a point - the start at (x, y), the end at (x + width, y + height), so a connector's width and height may be negative. Members another kind does not draw are dropped.
+// WhiteboardCreateSceneVersion The version of the scene the client writes (the whiteboard's scene, version 2, adds tables, outlines, heads, lines, rotation and text sizes); 1 when not sent.
+type WhiteboardCreateSceneVersion int
+
+// WhiteboardElement One object of a board. A connector's ends are the objects it is attached to (`from`, `to`) and follow them; an end attached to nothing is a point - the start at (x, y), the end at (x + width, y + height), so a connector's width and height may be negative. Members another kind does not draw are dropped. An answer writes every member of the object's kind; a member not sent takes the value the description names.
 type WhiteboardElement struct {
-	// ColorToken One of the ten label colour tokens, never a colour value; null for the kind's own.
+	// Cells A table's words, row by row, each row `cols` cells in the Markdown subset, at most 2000 characters each.
+	Cells *[][]string `json:"cells,omitempty"`
+
+	// ColWidths A table's column widths; the width shared evenly when not sent.
+	ColWidths *[]float32 `json:"col_widths,omitempty"`
+
+	// ColorToken The object's colour: one of the ten label colour tokens, never a colour value; null for the kind's own. A shape's fill, a stroke's ink, a connector's line, a text's words, a table's head row.
 	ColorToken *string `json:"color_token,omitempty"`
+
+	// Cols A table's columns.
+	Cols *int `json:"cols,omitempty"`
 
 	// End A connector's end head; ARROW when not sent.
 	End *WhiteboardElementEnd `json:"end,omitempty"`
 
+	// Fill A shape's fill: its colour (or paper), or none. SOLID when not sent.
+	Fill *WhiteboardElementFill `json:"fill,omitempty"`
+
 	// From A connector's start: the object it is attached to.
 	From *string `json:"from,omitempty"`
 
+	// FromSide The side of its object an attached start keeps; chosen anew as the objects move when not sent.
+	FromSide *WhiteboardElementFromSide `json:"from_side,omitempty"`
+
 	// Group The group the object belongs to: chosen, moved and copied together.
-	Group  *string  `json:"group,omitempty"`
+	Group *string `json:"group,omitempty"`
+
+	// Head Whether a table's first row is its head; true when not sent.
+	Head   *bool    `json:"head,omitempty"`
 	Height *float32 `json:"height,omitempty"`
 
 	// Id Unique on the board; a reference's anchor names a frame by it.
 	Id   string                `json:"id"`
 	Kind WhiteboardElementKind `json:"kind"`
 
-	// Locked Not moved or changed by a pointer until unlocked.
+	// Locked Not moved, changed or deleted until unlocked.
 	Locked *bool `json:"locked,omitempty"`
 
-	// MediaId The uploaded file a picture or a file draws, placed on the board first (attachWhiteboardMedia).
+	// MediaId The uploaded file a picture or a file draws; a save places the caller's own (attachWhiteboardMedia places any other).
 	MediaId *openapi_types.UUID `json:"media_id,omitempty"`
 
 	// Pen What a stroke is drawn with; PEN when not sent.
 	Pen *WhiteboardElementPen `json:"pen,omitempty"`
 
 	// Points A stroke's line, x and y after each other, relative to (x, y) and within its width and height; at most 1000 points.
-	Points *[]float32              `json:"points,omitempty"`
-	Route  *WhiteboardElementRoute `json:"route,omitempty"`
+	Points *[]float32 `json:"points,omitempty"`
+
+	// Rotation Degrees clockwise about the object's centre, for a sticky note, shape, text or picture; 0 when not sent.
+	Rotation *float32                `json:"rotation,omitempty"`
+	Route    *WhiteboardElementRoute `json:"route,omitempty"`
+
+	// Rows A table's rows.
+	Rows *int `json:"rows,omitempty"`
 
 	// Shape A shape's outline; RECTANGLE when not sent.
 	Shape *WhiteboardElementShape `json:"shape,omitempty"`
 
+	// Slide A frame's place among the slides of a presentation; frames without one follow in reading order.
+	Slide *int `json:"slide,omitempty"`
+
 	// Start A connector's start head; NONE when not sent.
 	Start *WhiteboardElementStart `json:"start,omitempty"`
 
-	// Target What a card draws - an entry, resolved for each reader.
+	// StrokeStyle SOLID when not sent.
+	StrokeStyle *WhiteboardElementStrokeStyle `json:"stroke_style,omitempty"`
+
+	// StrokeToken A shape's outline colour, a label colour token; null for the ink.
+	StrokeToken *string `json:"stroke_token,omitempty"`
+
+	// StrokeWidth The line of a shape, connector, stroke or frame. THIN for a shape and a frame, MEDIUM for a connector and a stroke when not sent.
+	StrokeWidth *WhiteboardElementStrokeWidth `json:"stroke_width,omitempty"`
+
+	// Target What a card draws - an entry, a page or a whiteboard (one frame of it with `anchor`), resolved for each reader.
 	Target *struct {
-		Id   openapi_types.UUID          `json:"id"`
-		Kind WhiteboardElementTargetKind `json:"kind"`
+		// Anchor A frame of the whiteboard; only with kind WHITEBOARD.
+		Anchor *string                     `json:"anchor,omitempty"`
+		Id     openapi_types.UUID          `json:"id"`
+		Kind   WhiteboardElementTargetKind `json:"kind"`
 	} `json:"target,omitempty"`
 
-	// Text A sticky note's or shape's words, a text, a connector's label, a frame's name. `hubtask:` links are references.
+	// Text A sticky note's, shape's or text's words, a connector's label, a frame's name, a picture's or file's caption, in the Markdown subset the whiteboard draws. `hubtask:` links are references.
 	Text *string `json:"text,omitempty"`
+
+	// TextAlign CENTER for a shape, LEFT otherwise, when not sent.
+	TextAlign *WhiteboardElementTextAlign `json:"text_align,omitempty"`
+
+	// TextSize The words' size in board units; 14 when not sent.
+	TextSize *int `json:"text_size,omitempty"`
 
 	// To A connector's end: the object it is attached to.
 	To *string `json:"to,omitempty"`
+
+	// ToSide The side of its object an attached end keeps; chosen anew when not sent.
+	ToSide *WhiteboardElementToSide `json:"to_side,omitempty"`
 
 	// Url A web link's address, http or https. The board draws its card and never loads the page.
 	Url   *string  `json:"url,omitempty"`
@@ -28265,6 +28585,12 @@ type WhiteboardElement struct {
 
 // WhiteboardElementEnd A connector's end head; ARROW when not sent.
 type WhiteboardElementEnd string
+
+// WhiteboardElementFill A shape's fill: its colour (or paper), or none. SOLID when not sent.
+type WhiteboardElementFill string
+
+// WhiteboardElementFromSide The side of its object an attached start keeps; chosen anew as the objects move when not sent.
+type WhiteboardElementFromSide string
 
 // WhiteboardElementKind defines model for WhiteboardElement.Kind.
 type WhiteboardElementKind string
@@ -28281,16 +28607,36 @@ type WhiteboardElementShape string
 // WhiteboardElementStart A connector's start head; NONE when not sent.
 type WhiteboardElementStart string
 
+// WhiteboardElementStrokeStyle SOLID when not sent.
+type WhiteboardElementStrokeStyle string
+
+// WhiteboardElementStrokeWidth The line of a shape, connector, stroke or frame. THIN for a shape and a frame, MEDIUM for a connector and a stroke when not sent.
+type WhiteboardElementStrokeWidth string
+
 // WhiteboardElementTargetKind defines model for WhiteboardElement.Target.Kind.
 type WhiteboardElementTargetKind string
 
+// WhiteboardElementTextAlign CENTER for a shape, LEFT otherwise, when not sent.
+type WhiteboardElementTextAlign string
+
+// WhiteboardElementToSide The side of its object an attached end keeps; chosen anew when not sent.
+type WhiteboardElementToSide string
+
 // WhiteboardExport defines model for WhiteboardExport.
 type WhiteboardExport struct {
-	Elements   []WhiteboardElement     `json:"elements"`
-	ExportedAt time.Time               `json:"exported_at"`
-	Format     WhiteboardExportFormat  `json:"format"`
-	Title      string                  `json:"title"`
-	Version    WhiteboardExportVersion `json:"version"`
+	Elements   []WhiteboardElement `json:"elements"`
+	ExportedAt time.Time           `json:"exported_at"`
+
+	// Files The files the exported objects name, as the board holds them.
+	Files *[]struct {
+		ByteSize    int                `json:"byte_size"`
+		ContentType string             `json:"content_type"`
+		MediaId     openapi_types.UUID `json:"media_id"`
+		Name        *string            `json:"name"`
+	} `json:"files,omitempty"`
+	Format  WhiteboardExportFormat  `json:"format"`
+	Title   string                  `json:"title"`
+	Version WhiteboardExportVersion `json:"version"`
 }
 
 // WhiteboardExportFormat defines model for WhiteboardExport.Format.
@@ -28349,9 +28695,12 @@ type WhiteboardRead struct {
 	ParentPageId *openapi_types.UUID `json:"parent_page_id,omitempty"`
 
 	// SceneBytes The stored objects' size in bytes. A save larger than max_board_scene_bytes (/meta/capabilities) is refused; a board stored before that limit existed may be larger.
-	SceneBytes int        `json:"scene_bytes"`
-	Title      string     `json:"title"`
-	TrashedAt  *time.Time `json:"trashed_at"`
+	SceneBytes int `json:"scene_bytes"`
+
+	// SceneVersion The version of the stored scene.
+	SceneVersion WhiteboardReadSceneVersion `json:"scene_version"`
+	Title        string                     `json:"title"`
+	TrashedAt    *time.Time                 `json:"trashed_at"`
 
 	// UnplacedMedia Only in the answer to a make or a save, and only when there are any: files the saved objects name that are not placed on the board and were not the caller's own to place. They draw as their place until placed (attachWhiteboardMedia). The caller's own confirmed uploads staged as attachments are placed by the save itself.
 	UnplacedMedia *[]openapi_types.UUID `json:"unplaced_media,omitempty"`
@@ -28364,6 +28713,9 @@ type WhiteboardRead struct {
 	// Writable The reader may draw on the board.
 	Writable bool `json:"writable"`
 }
+
+// WhiteboardReadSceneVersion The version of the stored scene.
+type WhiteboardReadSceneVersion int
 
 // WhiteboardVersion defines model for WhiteboardVersion.
 type WhiteboardVersion struct {

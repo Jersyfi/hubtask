@@ -37489,7 +37489,7 @@
         "x-hubtask-rest-location": "/whiteboards/{id}",
         "x-hubtask-cli": "whiteboard create",
         "summary": "Make a new whiteboard",
-        "description": "Makes a board in the hub, empty or with objects - a template's, or the `elements` of a board exported before, which reads the export back. Objects whose stored form is larger than max_board_scene_bytes (/meta/capabilities) are refused with `whiteboards.scene_too_large`. The caller's own uploads staged as attachments that the objects name are placed on the board. Needs WRITE_ITEMS on the hub.\n",
+        "description": "Makes a board in the hub, empty or with objects - a template's, or the `elements` of a board exported before, which reads the export back. Objects whose stored form is larger than max_board_scene_bytes (/meta/capabilities) are refused with `whiteboards.scene_too_large`. `scene_version` names the version of the scene the client writes. The caller's own uploads staged as attachments that the objects name are placed on the board. Needs WRITE_ITEMS on the hub.\n",
         "requestBody": {
           "required": true,
           "content": {
@@ -37531,7 +37531,7 @@
         "x-hubtask-rest": "generated",
         "x-hubtask-cli": "whiteboard get",
         "summary": "Read a whiteboard",
-        "description": "The board with its objects in drawing order and whether the reader may draw on it. A card names its entry only: what it shows is resolved for each reader (`/references:resolve`). A board in the trash is not found. Needs READ on the board's hub.\n",
+        "description": "The board with its objects in drawing order and whether the reader may draw on it. A card names its entry, page or board only: what it shows is resolved for each reader (`/references:resolve`). A board in the trash is not found. Needs READ on the board's hub.\n",
         "responses": {
           "200": {
             "description": "The board",
@@ -37556,7 +37556,7 @@
         "x-hubtask-rest": "generated",
         "x-hubtask-cli": "whiteboard set",
         "summary": "Rename a whiteboard or save its objects",
-        "description": "Writes the title, or the board's objects sent whole in drawing order - what the editors of the live document save beside it. Without `If-Match` the write lands on what stands. Objects whose stored form is larger than max_board_scene_bytes (/meta/capabilities) are refused with `whiteboards.scene_too_large`, its params `maximum` and `size`. The caller's own uploads staged as attachments that the objects name are placed on the board; any other file they name is answered in `unplaced_media`, not refused. Needs WRITE_ITEMS on the hub.\n",
+        "description": "Writes the title, or the board's objects sent whole in drawing order - what the editors of the live document save beside it. Without `If-Match` the write lands on what stands. Objects whose stored form is larger than max_board_scene_bytes (/meta/capabilities) are refused with `whiteboards.scene_too_large`, its params `maximum` and `size`. A save of objects that does not name `scene_version` 2 is refused with `whiteboards.scene_version_old` (409, param `version`) while the board's saved objects hold anything of version 2, and nothing is stored; a rename is not refused. The caller's own uploads staged as attachments that the objects name are placed on the board; any other file they name is answered in `unplaced_media`, not refused. Needs WRITE_ITEMS on the hub.\n",
         "parameters": [
           {
             "$ref": "#/components/parameters/IfMatch"
@@ -37707,7 +37707,7 @@
         "x-hubtask-rest": "generated",
         "x-hubtask-cli": "whiteboard export",
         "summary": "Export a whiteboard",
-        "description": "The board - or, with `frame`, the objects inside one of its frames - as the native document (`hubtask.whiteboard`, version 1), whose `title` and `elements` make a new board again. A card exports the entry it names, not the entry's words. Pictures (SVG, PNG) are drawn by the client. The export is recorded in the audit trail. Needs READ on the hub.\n",
+        "description": "The board - or, with `frame`, the objects inside one of its frames - as the native document (`hubtask.whiteboard`, version 2, with the files it names), whose `title` and `elements` make a new board again. A card exports what it names, not its words. Pictures (SVG, PNG) are drawn by the client. The export is recorded in the audit trail. Needs READ on the hub.\n",
         "requestBody": {
           "required": false,
           "content": {
@@ -74455,6 +74455,7 @@
             "required": [
               "elements",
               "writable",
+              "scene_version",
               "scene_bytes",
               "file_count"
             ],
@@ -74462,6 +74463,14 @@
               "writable": {
                 "type": "boolean",
                 "description": "The reader may draw on the board."
+              },
+              "scene_version": {
+                "type": "integer",
+                "enum": [
+                  1,
+                  2
+                ],
+                "description": "The version of the stored scene."
               },
               "scene_bytes": {
                 "type": "integer",
@@ -78761,7 +78770,7 @@
       },
       "WhiteboardElement": {
         "type": "object",
-        "description": "One object of a board. A connector's ends are the objects it is attached to (`from`, `to`) and follow them; an end attached to nothing is a point - the start at (x, y), the end at (x + width, y + height), so a connector's width and height may be negative. Members another kind does not draw are dropped.\n",
+        "description": "One object of a board. A connector's ends are the objects it is attached to (`from`, `to`) and follow them; an end attached to nothing is a point - the start at (x, y), the end at (x + width, y + height), so a connector's width and height may be negative. Members another kind does not draw are dropped. An answer writes every member of the object's kind; a member not sent takes the value the description names.\n",
         "required": [
           "id",
           "kind"
@@ -78784,7 +78793,8 @@
               "STROKE",
               "LINK",
               "IMAGE",
-              "FILE"
+              "FILE",
+              "TABLE"
             ]
           },
           "x": {
@@ -78810,14 +78820,68 @@
           "text": {
             "type": "string",
             "maxLength": 2000,
-            "description": "A sticky note's or shape's words, a text, a connector's label, a frame's name. `hubtask:` links are references."
+            "description": "A sticky note's, shape's or text's words, a connector's label, a frame's name, a picture's or file's caption, in the Markdown subset the whiteboard draws. `hubtask:` links are references."
           },
           "color_token": {
             "type": [
               "string",
               "null"
             ],
-            "description": "One of the ten label colour tokens, never a colour value; null for the kind's own."
+            "description": "The object's colour: one of the ten label colour tokens, never a colour value; null for the kind's own. A shape's fill, a stroke's ink, a connector's line, a text's words, a table's head row."
+          },
+          "stroke_token": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "A shape's outline colour, a label colour token; null for the ink."
+          },
+          "stroke_width": {
+            "type": "string",
+            "enum": [
+              "THIN",
+              "MEDIUM",
+              "THICK"
+            ],
+            "description": "The line of a shape, connector, stroke or frame. THIN for a shape and a frame, MEDIUM for a connector and a stroke when not sent."
+          },
+          "stroke_style": {
+            "type": "string",
+            "enum": [
+              "SOLID",
+              "DASHED",
+              "DOTTED"
+            ],
+            "description": "SOLID when not sent."
+          },
+          "fill": {
+            "type": "string",
+            "enum": [
+              "SOLID",
+              "NONE"
+            ],
+            "description": "A shape's fill: its colour (or paper), or none. SOLID when not sent."
+          },
+          "rotation": {
+            "type": "number",
+            "minimum": 0,
+            "exclusiveMaximum": 360,
+            "description": "Degrees clockwise about the object's centre, for a sticky note, shape, text or picture; 0 when not sent."
+          },
+          "text_size": {
+            "type": "integer",
+            "minimum": 12,
+            "maximum": 144,
+            "description": "The words' size in board units; 14 when not sent."
+          },
+          "text_align": {
+            "type": "string",
+            "enum": [
+              "LEFT",
+              "CENTER",
+              "RIGHT"
+            ],
+            "description": "CENTER for a shape, LEFT otherwise, when not sent."
           },
           "shape": {
             "type": "string",
@@ -78825,9 +78889,23 @@
               "RECTANGLE",
               "ROUNDED",
               "ELLIPSE",
+              "TRIANGLE",
               "DIAMOND",
+              "PENTAGON",
+              "HEXAGON",
+              "OCTAGON",
+              "STAR",
+              "CROSS",
+              "ARROW_RIGHT",
+              "ARROW_LEFT",
+              "SPEECH_BUBBLE",
+              "CLOUD",
+              "PILL",
               "PARALLELOGRAM",
-              "TRIANGLE"
+              "DOCUMENT",
+              "CYLINDER",
+              "TRAPEZOID",
+              "SUBPROCESS"
             ],
             "description": "A shape's outline; RECTANGLE when not sent."
           },
@@ -78845,6 +78923,26 @@
             ],
             "description": "A connector's end: the object it is attached to."
           },
+          "from_side": {
+            "type": "string",
+            "enum": [
+              "TOP",
+              "RIGHT",
+              "BOTTOM",
+              "LEFT"
+            ],
+            "description": "The side of its object an attached start keeps; chosen anew as the objects move when not sent."
+          },
+          "to_side": {
+            "type": "string",
+            "enum": [
+              "TOP",
+              "RIGHT",
+              "BOTTOM",
+              "LEFT"
+            ],
+            "description": "The side of its object an attached end keeps; chosen anew when not sent."
+          },
           "route": {
             "type": "string",
             "enum": [
@@ -78857,7 +78955,11 @@
             "type": "string",
             "enum": [
               "NONE",
-              "ARROW"
+              "ARROW",
+              "TRIANGLE",
+              "CIRCLE",
+              "DIAMOND",
+              "BAR"
             ],
             "description": "A connector's start head; NONE when not sent."
           },
@@ -78865,13 +78967,17 @@
             "type": "string",
             "enum": [
               "NONE",
-              "ARROW"
+              "ARROW",
+              "TRIANGLE",
+              "CIRCLE",
+              "DIAMOND",
+              "BAR"
             ],
             "description": "A connector's end head; ARROW when not sent."
           },
           "target": {
             "type": "object",
-            "description": "What a card draws - an entry, resolved for each reader.",
+            "description": "What a card draws - an entry, a page or a whiteboard (one frame of it with `anchor`), resolved for each reader.",
             "required": [
               "kind",
               "id"
@@ -78880,18 +78986,25 @@
               "kind": {
                 "type": "string",
                 "enum": [
-                  "ENTRY"
+                  "ENTRY",
+                  "PAGE",
+                  "WHITEBOARD"
                 ]
               },
               "id": {
                 "type": "string",
                 "format": "uuid"
+              },
+              "anchor": {
+                "type": "string",
+                "pattern": "^[A-Za-z0-9_-]{1,64}$",
+                "description": "A frame of the whiteboard; only with kind WHITEBOARD."
               }
             }
           },
           "locked": {
             "type": "boolean",
-            "description": "Not moved or changed by a pointer until unlocked."
+            "description": "Not moved, changed or deleted until unlocked."
           },
           "pen": {
             "type": "string",
@@ -78922,7 +79035,52 @@
           "media_id": {
             "type": "string",
             "format": "uuid",
-            "description": "The uploaded file a picture or a file draws, placed on the board first (attachWhiteboardMedia)."
+            "description": "The uploaded file a picture or a file draws; a save places the caller's own (attachWhiteboardMedia places any other)."
+          },
+          "rows": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100,
+            "description": "A table's rows."
+          },
+          "cols": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 20,
+            "description": "A table's columns."
+          },
+          "cells": {
+            "type": "array",
+            "maxItems": 100,
+            "description": "A table's words, row by row, each row `cols` cells in the Markdown subset, at most 2000 characters each.",
+            "items": {
+              "type": "array",
+              "maxItems": 20,
+              "items": {
+                "type": "string",
+                "maxLength": 2000
+              }
+            }
+          },
+          "col_widths": {
+            "type": "array",
+            "maxItems": 20,
+            "items": {
+              "type": "number",
+              "minimum": 24,
+              "maximum": 100000
+            },
+            "description": "A table's column widths; the width shared evenly when not sent."
+          },
+          "head": {
+            "type": "boolean",
+            "description": "Whether a table's first row is its head; true when not sent."
+          },
+          "slide": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 5000,
+            "description": "A frame's place among the slides of a presentation; frames without one follow in reading order."
           }
         }
       },
@@ -78964,6 +79122,14 @@
             ],
             "format": "uuid",
             "description": "The sibling page or board it follows; absent or null for after the last."
+          },
+          "scene_version": {
+            "type": "integer",
+            "enum": [
+              1,
+              2
+            ],
+            "description": "The version of the scene the client writes (the whiteboard's scene, version 2, adds tables, outlines, heads, lines, rotation and text sizes); 1 when not sent."
           }
         }
       },
@@ -79003,6 +79169,14 @@
             "items": {
               "$ref": "#/components/schemas/WhiteboardElement"
             }
+          },
+          "scene_version": {
+            "type": "integer",
+            "enum": [
+              1,
+              2
+            ],
+            "description": "The version of the scene the client writes; 1 when not sent. A save of objects that does not name version 2 is refused with whiteboards.scene_version_old while the board's saved objects hold tables, the new outlines, heads, lines, rotation, text sizes or page and board cards, since it would drop what it does not know."
           }
         }
       },
@@ -79110,7 +79284,8 @@
           "version": {
             "type": "integer",
             "enum": [
-              1
+              1,
+              2
             ]
           },
           "title": {
@@ -79124,6 +79299,37 @@
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/WhiteboardElement"
+            }
+          },
+          "files": {
+            "type": "array",
+            "description": "The files the exported objects name, as the board holds them.",
+            "items": {
+              "type": "object",
+              "required": [
+                "media_id",
+                "name",
+                "content_type",
+                "byte_size"
+              ],
+              "properties": {
+                "media_id": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "name": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "content_type": {
+                  "type": "string"
+                },
+                "byte_size": {
+                  "type": "integer"
+                }
+              }
             }
           }
         }

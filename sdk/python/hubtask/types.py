@@ -6599,6 +6599,7 @@ class WhiteboardRead(TypedDict, total=False):
     parent_page_id: str | None
     order_key: str | None
     writable: Required[bool]
+    scene_version: Required[int]
     scene_bytes: Required[int]
     file_count: Required[int]
     unplaced_media: list[str]
@@ -7398,19 +7399,28 @@ class WhiteboardList(TypedDict, total=False):
 
 WhiteboardElement = TypedDict("WhiteboardElement", {
     "id": Required[str],
-    "kind": Required[Literal["STICKY", "SHAPE", "TEXT", "CONNECTOR", "FRAME", "CARD", "STROKE", "LINK", "IMAGE", "FILE"]],
+    "kind": Required[Literal["STICKY", "SHAPE", "TEXT", "CONNECTOR", "FRAME", "CARD", "STROKE", "LINK", "IMAGE", "FILE", "TABLE"]],
     "x": float,
     "y": float,
     "width": float,
     "height": float,
     "text": str,
     "color_token": str | None,
-    "shape": Literal["RECTANGLE", "ROUNDED", "ELLIPSE", "DIAMOND", "PARALLELOGRAM", "TRIANGLE"],
+    "stroke_token": str | None,
+    "stroke_width": Literal["THIN", "MEDIUM", "THICK"],
+    "stroke_style": Literal["SOLID", "DASHED", "DOTTED"],
+    "fill": Literal["SOLID", "NONE"],
+    "rotation": float,
+    "text_size": int,
+    "text_align": Literal["LEFT", "CENTER", "RIGHT"],
+    "shape": Literal["RECTANGLE", "ROUNDED", "ELLIPSE", "TRIANGLE", "DIAMOND", "PENTAGON", "HEXAGON", "OCTAGON", "STAR", "CROSS", "ARROW_RIGHT", "ARROW_LEFT", "SPEECH_BUBBLE", "CLOUD", "PILL", "PARALLELOGRAM", "DOCUMENT", "CYLINDER", "TRAPEZOID", "SUBPROCESS"],
     "from": str | None,
     "to": str | None,
+    "from_side": Literal["TOP", "RIGHT", "BOTTOM", "LEFT"],
+    "to_side": Literal["TOP", "RIGHT", "BOTTOM", "LEFT"],
     "route": Literal["STRAIGHT", "ELBOW", "CURVED"],
-    "start": Literal["NONE", "ARROW"],
-    "end": Literal["NONE", "ARROW"],
+    "start": Literal["NONE", "ARROW", "TRIANGLE", "CIRCLE", "DIAMOND", "BAR"],
+    "end": Literal["NONE", "ARROW", "TRIANGLE", "CIRCLE", "DIAMOND", "BAR"],
     "target": dict[str, Any],
     "locked": bool,
     "pen": Literal["PEN", "HIGHLIGHTER"],
@@ -7418,6 +7428,12 @@ WhiteboardElement = TypedDict("WhiteboardElement", {
     "url": str,
     "group": str,
     "media_id": str,
+    "rows": int,
+    "cols": int,
+    "cells": list[list[str]],
+    "col_widths": list[float],
+    "head": bool,
+    "slide": int,
 }, total=False)
 
 class WhiteboardCreate(TypedDict, total=False):
@@ -7426,6 +7442,7 @@ class WhiteboardCreate(TypedDict, total=False):
     id: str
     parent_page_id: str | None
     after_id: str | None
+    scene_version: int
 
 class WhiteboardMove(TypedDict, total=False):
     parent_page_id: str | None
@@ -7434,6 +7451,7 @@ class WhiteboardMove(TypedDict, total=False):
 class WhiteboardChange(TypedDict, total=False):
     title: str
     elements: list["WhiteboardElement"]
+    scene_version: int
 
 class WhiteboardVersion(TypedDict, total=False):
     seq: Required[int]
@@ -7464,3 +7482,4 @@ class WhiteboardExport(TypedDict, total=False):
     title: Required[str]
     exported_at: Required[str]
     elements: Required[list["WhiteboardElement"]]
+    files: list[dict[str, Any]]
