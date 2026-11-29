@@ -6,7 +6,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
-import { labelTokenOr, parentLink, shapeMark } from '../src/levels.ts';
+import { labelTokenOr, parentLink, progressOf, shapeMark } from '../src/levels.ts';
 
 test('each of the three shapes has its own mark', () => {
   // The scenes' marks: a task's shape a filled square, a work package's half filled, an
@@ -31,4 +31,15 @@ test('a parent the reader may not read never becomes a link, whatever the caller
   assert.equal(parentLink('parent', '/items/p-1'), '/items/p-1');
   assert.equal(parentLink('not-available', '/items/p-1'), undefined);
   assert.equal(parentLink('none', '/items/p-1'), undefined);
+});
+
+test('progress is a whole percentage of the children done', () => {
+  assert.deepEqual(progressOf(5, 8), { percent: 63, isDone: false });
+  assert.deepEqual(progressOf(2, 3), { percent: 67, isDone: false });
+  assert.deepEqual(progressOf(3, 3), { percent: 100, isDone: true });
+});
+
+test('a parent without children is at nothing, and not done', () => {
+  // 0 of 0 is an empty bar: nothing to finish is not the same as finished.
+  assert.deepEqual(progressOf(0, 0), { percent: 0, isDone: false });
 });

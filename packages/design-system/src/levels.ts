@@ -33,3 +33,18 @@ export type ParentVariant = 'parent' | 'not-available' | 'none';
 export function parentLink(variant: ParentVariant, href: string | undefined): string | undefined {
   return variant === 'parent' ? href : undefined;
 }
+
+/** A bar's fill and whether it is drawn as done. */
+export interface Progress {
+  readonly percent: number;
+  readonly isDone: boolean;
+}
+
+/**
+ * How far a parent is, from the counts the server answered for this reader (UC-WRK-48 check 3).
+ * A parent with no children is at nothing and not done: nothing to finish is not finished.
+ */
+export function progressOf(done: number, total: number): Progress {
+  if (total <= 0) return { percent: 0, isDone: false };
+  return { percent: Math.round((done / total) * 100), isDone: done === total };
+}
