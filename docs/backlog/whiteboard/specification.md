@@ -257,6 +257,16 @@ under 12 MiB**, and F1's worker changes this table, §9, the concept's A-3 and t
 fullness thresholds with it. Why the body bound is twice the limit: the request carries members
 the stored form leaves out (§2.8) and must never refuse a scene the limit accepts.
 
+**Measured in F1.** A scene of 5,000 objects filled to just under 4 MiB stored (4,185,544 bytes
+of strokes; 4,185,302 bytes of half notes, half strokes), seeded and moved 10,000 times, encodes
+to 6,275,897 and 6,208,558 bytes (`packages/whiteboard/test/fullness.test.ts`): under 12 MiB, so
+the limit stays 4 MiB. The live document has a second bound this rule does not name: one update
+is at most 1 MiB (`MaxUpdateBytes`, `core/domain/model/realtime/Document.go:57`), and the first
+writer seeds an empty live document from the saved scene in one update
+(`packages/whiteboard/src/scene.ts`, `seed`). Measured, that update is 1,300,259 bytes for 5,000
+typical notes (0.87 MiB stored) and 4,320,079 bytes for 5,000 typical strokes, so such a seed is
+refused `realtime.update_too_large` — today already for the notes. Open in §12.3.
+
 **How full.** Every answer that carries a board's scene (`readWhiteboard`, `updateWhiteboard`,
 `createWhiteboard`) answers `scene_bytes` (the stored form's length) and `file_count` (its
 placements) beside today's `element_count`. `/meta/capabilities` answers the limits under
@@ -2469,7 +2479,8 @@ follows it.
 
 | Unknown | Resolved by |
 |---|---|
-| The live document's size for a 4 MiB scene | `TestAFullSceneFitsTheLiveDocument` in F1, with §2.6's rule |
+| The live document's size for a 4 MiB scene | measured in F1 (§2.6): 6.0 MiB, the limit holds |
+| Seeding a live document from a saved scene over about 0.7 MiB: the one update is past the 1 MiB update bound (§2.6) | not resolved in F1; a seed written in several updates under the bound, or a snapshot, is the client's and the live document's decision |
 | Whether 512 KiB of a board's words fit one `tsvector` | `TestTheWordsOfAFullBoardFitTheIndex` in F2, with §3.3's rule |
 | How long the words' backfill takes | measured in F2 (§3.2) |
 | Ingest time on an operator's object store | the 25 s deadline answers `convert_timeout` honestly; the budget is measured on local storage |
