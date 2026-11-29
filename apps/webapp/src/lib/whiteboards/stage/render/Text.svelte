@@ -10,6 +10,8 @@
 </script>
 
 <g class="object text" class:chosen={ctx.chosen.has(e.id)} class:locked={e.locked}>
+  <!-- A text has no fill to mark, so a chosen one shows its box (L-11). -->
+  {#if ctx.chosen.has(e.id)}<rect class="text-box" x={e.x} y={e.y} width={e.width} height={e.height} data-text-box />{/if}
   {#if ctx.editing !== e.id}
     {#each lines(e.text ?? '', e.width - 24, 14).slice(0, Math.max(1, Math.floor((e.height - 12) / 18))) as row, i (i)}
       <text x={e.x + 12} y={e.y + 24 + i * 18} class="words">{row}</text>

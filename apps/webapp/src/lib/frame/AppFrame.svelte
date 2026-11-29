@@ -41,6 +41,7 @@
   import { listenForShortcuts } from './keys.ts';
   import { stars } from '../data/stars.svelte.ts';
   import HelpDialog from './HelpDialog.svelte';
+  import { help } from './help.svelte.ts';
   import UnsentChangesDialog from './UnsentChangesDialog.svelte';
   import AskDialog from '../ask/AskDialog.svelte';
   import { offersAsk } from '../ask/answer.ts';
@@ -681,6 +682,10 @@
 
   /** *Help and shortcuts*, open: from the account group, the palette, or `?`. */
   let isHelpOpen = $state(false);
+  // A part of the page asked for the dialog (a board's corner); the first run, before any ask, opens nothing.
+  $effect(() => {
+    if (help.asked > 0) untrack(() => (isHelpOpen = true));
+  });
 
   /**
    * *Ask* in the palette (UC-AI-08): one row for the words typed, only where the workspace has

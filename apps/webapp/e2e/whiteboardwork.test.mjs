@@ -378,13 +378,16 @@ test('chromium: the board reads as a list by frame in reading order (UC-CNV-01 c
   const { page, context, failures } = await open(browser);
   t.after(() => context.close());
   await page.getByRole('application').locator('g.object').first().waitFor({ timeout: 20_000 });
-  await page.locator('[data-board-mode=list]').click();
+  // Surface or list is a row of the board's menu (the concept's §6.1).
+  await page.locator('[data-board-menu]').click();
+  await page.getByRole('menu', { name: 'More on this board' }).getByRole('menuitem', { name: 'Show as a list' }).click();
   const groups = page.locator('[data-board-list] section, .list section');
   await groups.first().waitFor({ timeout: 5_000 });
   const heads = await groups.locator('h2, h3').allTextContents();
   assert.deepEqual(heads.slice(0, 2).map((each) => each.trim().replace(/\s*\d+$/u, '')), ['Went well', 'Next time'], 'the frames are not in reading order');
   assert.ok((await groups.first().textContent()).includes('Pairing worked'), 'a frame does not list its note');
-  await page.locator('[data-board-mode=surface]').click();
+  await page.locator('[data-board-menu]').click();
+  await page.getByRole('menu', { name: 'More on this board' }).getByRole('menuitem', { name: 'Show as a surface' }).click();
   await page.getByRole('application').waitFor();
   assert.deepEqual(failures, []);
 });

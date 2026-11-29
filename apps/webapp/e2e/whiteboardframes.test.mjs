@@ -129,8 +129,12 @@ test('chromium: panning and zooming a board of 5,000 objects keeps its frames co
   // what the view shows is drawn. The view is brought to 100 % the way a person does, step by step.
   assert.match((await canvas.getAttribute('aria-label')) ?? '', /5000/u);
   const opensWhole = await canvas.locator('g').count();
-  const zoomIn = page.getByRole('button', { name: 'Zoom in' });
-  for (let step = 0; step < 30 && Number.parseInt((await page.locator('.zoom').textContent()) ?? '0', 10) < 100; step += 1) await zoomIn.click();
+  // Zoom in is a row of the zoom's menu in the view's corner (I-29).
+  const zoomIn = async () => {
+    await page.getByRole('button', { name: /^Zoom: / }).click();
+    await page.getByRole('menu', { name: 'Zoom' }).getByRole('menuitem', { name: 'Zoom in' }).click();
+  };
+  for (let step = 0; step < 30 && Number.parseInt((await page.locator('.zoom').textContent()) ?? '0', 10) < 100; step += 1) await zoomIn();
   await page.mouse.move(centre.x, centre.y);
   await page.waitForTimeout(300);
   const near = await canvas.locator('g').count();

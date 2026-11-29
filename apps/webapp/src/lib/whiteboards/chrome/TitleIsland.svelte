@@ -2,9 +2,9 @@
      Copyright (c) 2026 Jérôme Bastian Winkel -->
 <script lang="ts">
   // The island at the top start (W-1): the way back, the board's name and star, whether it is saved
-  // and live, the surface or the list, and the board's menu.
+  // in a glyph and a word, and the board's menu, which also switches between surface and list.
   import type { Snippet } from 'svelte';
-  import { FloatingBar, Icon, IconButton, Menu, VisuallyHidden, type MenuItem } from '@hubtask/design-system/components';
+  import { CanvasIsland, Icon, IconButton, Menu, type MenuItem } from '@hubtask/design-system/components';
 
   import { live } from '../../data/live.svelte.ts';
   import { isLiveUnreachable } from '../../data/liveunreachable.ts';
@@ -29,9 +29,11 @@
     : isLiveUnreachable(store.status, store.failedAttempts, live.state) ? t('app.whiteboards.status_unreachable')
     : store.status === 'offline' ? t('app.whiteboards.status_offline')
     : !store.isLive ? t('app.whiteboards.status_connecting')
-    : writable ? t('app.whiteboards.status_live')
+    : writable ? t('app.whiteboards.status_saved')
     : t('app.whiteboards.status_reading'),
   );
+  /** Everything is saved and the board is live: the tick and the word, never a colour alone (rule 3). */
+  const isSaved = $derived(store.isLive && store.unsent === 0 && store.status !== 'offline' && store.status !== 'refused');
 
   const menuItems = $derived<MenuItem[]>([
     ...(writable ? [{ id: 'template', label: t('app.whiteboards.template_put_menu'), icon: 'layout-template' as const }] : []),
@@ -39,13 +41,14 @@
     { id: 'links', label: t('app.whiteboards.backlinks'), icon: 'link' },
     // No export on a phone (§7 Whiteboard).
     ...(viewport.isCompact ? [] : [{ id: 'export', label: t('app.whiteboards.export'), icon: 'external-link' as const }]),
-    // A phone draws neither the mode switch nor the history and moderation buttons: they are rows
-    // here, so the list, the history, a vote and the timer stay reachable (§7, WCAG 2.5.7).
+    // Surface or list is a row here at every width (the concept's §6.1). A phone draws neither the
+    // history nor the moderation buttons: they are rows too, so the history, a vote and the timer
+    // stay reachable (§7, WCAG 2.5.7).
+    store.mode === 'list'
+      ? { id: 'mode:surface', label: t('app.whiteboards.show_surface'), icon: 'layout-template' as const, hasSeparatorBefore: true }
+      : { id: 'mode:list', label: t('app.whiteboards.show_list'), icon: 'list' as const, hasSeparatorBefore: true },
     ...(viewport.isCompact
       ? [
-          store.mode === 'list'
-            ? { id: 'mode:surface', label: t('app.whiteboards.show_surface'), icon: 'layout-template' as const, hasSeparatorBefore: true }
-            : { id: 'mode:list', label: t('app.whiteboards.show_list'), icon: 'list' as const, hasSeparatorBefore: true },
           { id: 'session', label: t('app.whiteboards.moderate'), icon: 'timer' as const },
           { id: 'history', label: t('app.whiteboards.history'), icon: 'rotate-ccw-clock' as const },
         ]
@@ -63,48 +66,31 @@
   }
 </script>
 
-<FloatingBar class="island top-left" data-board-island="title" bind:element={store.islands.title} bind:width={store.islands.titleWidth}>
+<CanvasIsland corner="top-start" class="island top-left" label={t('app.whiteboards.island_title')} data-board-island="title" bind:element={store.islands.title} bind:width={store.islands.titleWidth}>
   <!-- On a phone the bar carries the way back, the name and the star (§7): they stand once. -->
-  {#if back && !viewport.isCompact}<IconButton size="sm" icon="chevron-left" label={t('app.whiteboards.back_to_boards')} onclick={() => onnavigate(back)} />{/if}
+  {#if back && !viewport.isCompact}<IconButton size="sm" icon="chevron-left" tone="subtle" label={t('app.whiteboards.back_to_boards')} onclick={() => onnavigate(back)} />{/if}
   <div class="name">{@render heading()}</div>
-  <span class="status" class:live={store.isLive && store.unsent === 0 && store.status !== 'offline'} aria-live="polite" data-board-status>
-    {#if store.isLive && store.unsent === 0 && store.status !== 'offline' && store.status !== 'refused'}<Icon name="check" size="sm" /><VisuallyHidden>{statusText}</VisuallyHidden>{:else}{statusText}{/if}
+  <span class="status" class:saved={isSaved} aria-live="polite" data-board-status>
+    {#if isSaved}<Icon name="check" size="sm" />{/if}{statusText}
   </span>
-  {#if !viewport.isCompact}
-    <div class="modes" role="group" aria-label={t('app.whiteboards.mode')}>
-      <button type="button" class="mode" aria-pressed={store.mode === 'surface'} onclick={() => (store.mode = 'surface')} data-board-mode="surface"><Icon name="layout-template" size="sm" />{t('app.whiteboards.mode_surface')}</button>
-      <button type="button" class="mode" aria-pressed={store.mode === 'list'} onclick={() => (store.mode = 'list')} data-board-mode="list"><Icon name="list" size="sm" />{t('app.whiteboards.mode_list')}</button>
-    </div>
-  {/if}
+  <span class="seam" aria-hidden="true"></span>
   <Menu label={t('app.whiteboards.board_menu')} items={menuItems} onselect={menuChose} placement={{ side: 'block-end', align: 'end' }}>
     {#snippet trigger(props)}
-      <IconButton size="sm" icon="ellipsis" label={t('app.whiteboards.board_menu')} data-board-menu {...props} />
+      <IconButton size="sm" icon="ellipsis" tone="subtle" label={t('app.whiteboards.board_menu')} data-board-menu {...props} />
     {/snippet}
   </Menu>
-</FloatingBar>
+</CanvasIsland>
 
 <style>
   .name { min-inline-size: 0; flex: 0 1 auto; padding-inline: var(--sp-050); }
   /* A long status gives way before the board's name does. */
-  .status { display: inline-block; flex: 0 100 auto; min-inline-size: 0; overflow: hidden; color: var(--text-secondary); font-size: var(--fs-075); text-overflow: ellipsis; white-space: nowrap; }
-  .status.live { color: var(--text-success); }
-  .modes { display: inline-flex; padding: var(--sp-025); border-radius: var(--r-md); background: var(--bg-surface-sunken); }
-  .mode {
-    all: unset;
-    display: inline-flex;
-    align-items: center;
-    gap: var(--sp-050);
-    padding: var(--sp-025) var(--sp-100);
-    border-radius: var(--r-sm);
-    color: var(--text-secondary);
-    font-size: var(--fs-075);
-    cursor: pointer;
-  }
-  .mode[aria-pressed='true'] { background: var(--bg-raised); color: var(--text-primary); font-weight: var(--fw-semibold); box-shadow: var(--shadow-raised); }
-  .mode:focus-visible { outline: var(--bw-ring) solid var(--focus-ring); }
+  .status { display: inline-flex; align-items: center; gap: var(--sp-050); flex: 0 100 auto; min-inline-size: 0; overflow: hidden; padding-inline: var(--sp-050) var(--sp-100); color: var(--text-secondary); font-size: var(--fs-075); text-overflow: ellipsis; white-space: nowrap; }
+  /* The tick and the word say it in the secondary tone: a status colour stands only on its surface (rule 3). */
+  .status :global(.icon) { flex: none; }
+  .seam { align-self: stretch; flex: none; inline-size: var(--bw-hairline); margin: var(--sp-050); background: var(--border-subtle); }
 
   /* design-system-lint-ignore: `primitive.breakpoint.medium` (600px); a media query cannot read a custom property. */
   @media (width < 600px) {
-    .status { display: none; }
+    .status, .seam { display: none; }
   }
 </style>

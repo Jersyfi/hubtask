@@ -121,6 +121,7 @@
     .tick.done rect { stroke: var(--text-primary); }
     .tick text { fill: var(--text-primary); font-size: var(--fs-100); }
     .chosen path { stroke: var(--accent-primary); stroke-width: 3; }
+    .text-box { fill: none; stroke: var(--accent-primary); stroke-width: 2; vector-effect: non-scaling-stroke; pointer-events: none; }
     .drafting { fill: none; stroke: var(--accent-primary); stroke-dasharray: 4 4; stroke-width: 2; }
     .guide { stroke: var(--accent-primary); stroke-width: 1; stroke-dasharray: 4 3; pointer-events: none; }
     .handle { fill: var(--accent-primary); cursor: nwse-resize; }

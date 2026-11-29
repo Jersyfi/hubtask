@@ -231,17 +231,16 @@
   @media (width < 905px) {
     .board { block-size: calc(100dvh - var(--layout-appbar-height)); }
   }
-  .stage { position: relative; block-size: 100%; min-block-size: 0; overflow: hidden; background: var(--bg-surface-sunken); }
+  .stage { position: relative; block-size: 100%; min-block-size: 0; overflow: hidden; background: var(--bg-canvas); }
   /* Following someone: a frame in their colour round the board (W-5). */
   .stage.following { box-shadow: inset 0 0 0 var(--bw-ring) var(--follow); }
 
   .board :global(.file-hint) { inset-inline-start: var(--sp-200); inset-block-end: calc(var(--sp-1000) + var(--sp-200)); align-items: start; max-inline-size: calc(var(--sp-1600) * 5); padding: var(--sp-150); }
   .board :global(.file-hint p) { margin: var(--sp-050) 0 0; color: var(--text-secondary); font-size: var(--fs-090); }
-  /* The islands and the selection bar are the one FloatingBar; here only where they stand. */
+  /* The islands are CanvasIslands, placed by their corners; the bar, the pager and the hints are
+     FloatingBars placed here. */
   .board :global(:is(.island, .selbar)) { position: absolute; }
-  .board :global(.top-left) { inset-block-start: var(--sp-200); inset-inline-start: var(--sp-200); max-inline-size: calc(50% - var(--sp-300)); }
-  .board :global(.top-right) { inset-block-start: var(--sp-200); inset-inline-end: var(--sp-200); }
-  .board :global(.bottom-left) { inset-block-end: var(--sp-200); inset-inline-start: var(--sp-200); }
+  .board :global(.top-left) { max-inline-size: calc(50% - var(--sp-300)); }
   .board :global(.session-bar) {
     inset-block-start: var(--sp-200);
     inset-inline: 0;
@@ -260,13 +259,13 @@
   .board :global(.pager) { inset-block-start: calc(var(--sp-100) + var(--density-control-md-min) + var(--sp-200)); inset-inline: 0; margin-inline: auto; inline-size: fit-content; }
 
   /* The bar above the selection (W-4), its foot on the selection's top edge. */
-  .board :global(.selbar) { translate: -50% -100%; z-index: 1; white-space: nowrap; }
+  /* One above the islands' layer until stage A.1 keeps the bar inside its room (§11.2). */
+  .board :global(.selbar) { translate: -50% -100%; z-index: calc(var(--z-raised) + 1); white-space: nowrap; }
   .board :global(.selbar.below) { translate: -50% 0; }
 
   /* design-system-lint-ignore: `primitive.breakpoint.medium` (600px); a media query cannot read a custom property. */
   @media (width < 600px) {
-    .board :global(.top-left) { inset-block-start: var(--sp-100); inset-inline-start: var(--sp-100); max-inline-size: calc(100% - 2 * var(--sp-100) - var(--sp-1600)); }
-    .board :global(.top-right) { inset-block-start: var(--sp-100); inset-inline-end: var(--sp-100); }
+    .board :global(.top-left) { max-inline-size: calc(100% - 2 * var(--sp-100) - var(--sp-1600)); }
     .board :global(.bottom-left) { display: none; }
   }
 </style>

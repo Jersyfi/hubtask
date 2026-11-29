@@ -3,7 +3,7 @@
 <script lang="ts">
   // The island at the top end (W-1, W-5): who else is here, to follow; the session, the comments
   // and the history, each opening its part of the pane.
-  import { Avatar, AvatarGroup, Button, FloatingBar, IconButton, Popover, VisuallyHidden } from '@hubtask/design-system/components';
+  import { Avatar, AvatarGroup, Button, CanvasIsland, IconButton, Popover, Tooltip, VisuallyHidden } from '@hubtask/design-system/components';
 
   import { actor } from '../../data/account.svelte.ts';
   import { viewport } from '../../frame/viewport.svelte.ts';
@@ -18,7 +18,7 @@
   let isPeopleOpen = $state(false);
 </script>
 
-<FloatingBar class="island top-right" data-board-island="people" bind:element={store.islands.people} bind:width={store.islands.peopleWidth}>
+<CanvasIsland corner="top-end" class="island top-right" label={t('app.whiteboards.island_people')} data-board-island="people" bind:element={store.islands.people} bind:width={store.islands.peopleWidth}>
   {#if presence.peers.length > 0}
     <Popover label={t('app.whiteboards.here_now')} bind:isOpen={isPeopleOpen} placement={{ side: 'block-end', align: 'end' }}>
       {#snippet trigger(props)}
@@ -50,19 +50,22 @@
     <Button size="sm" tone="subtle" icon="timer" aria-label={viewport.isCompact || isTablet ? t('app.whiteboards.moderate') : undefined} aria-pressed={store.pane === 'session'} data-board-sheet="session" onclick={() => store.togglePane('session')}>
       {viewport.isCompact || isTablet ? '' : t('app.whiteboards.moderate')}
     </Button>
+    <span class="seam" aria-hidden="true"></span>
   {/if}
   <Button size="sm" tone="subtle" icon="message-square" aria-pressed={store.pane === 'comments'} aria-label={store.openThreads > 0 ? t('app.whiteboards.comments_open', { count: store.openThreads }) : t('app.whiteboards.comments_button')} data-board-sheet="comments" onclick={() => store.togglePane('comments')}>
     {store.openThreads > 0 ? String(store.openThreads) : ''}
   </Button>
   {#if !viewport.isCompact}
-    <IconButton size="sm" icon="rotate-ccw-clock" tone="subtle" aria-pressed={store.pane === 'history'} label={t('app.whiteboards.history')} data-board-sheet="history" onclick={() => store.togglePane('history')} />
+    <Tooltip text={t('app.whiteboards.history')}>
+      <IconButton size="sm" icon="rotate-ccw-clock" tone="subtle" aria-pressed={store.pane === 'history'} label={t('app.whiteboards.history')} data-board-sheet="history" onclick={() => store.togglePane('history')} />
+    </Tooltip>
   {/if}
-</FloatingBar>
+</CanvasIsland>
 
 <style>
-  .seam { align-self: stretch; inline-size: var(--bw-hairline); margin-inline: var(--sp-050); background: var(--border-subtle); }
+  .seam { align-self: stretch; flex: none; inline-size: var(--bw-hairline); margin: var(--sp-050); background: var(--border-subtle); }
   .faces { all: unset; display: inline-flex; cursor: pointer; border-radius: var(--r-md); padding: var(--sp-025); }
-  .faces:focus-visible { outline: var(--bw-ring) solid var(--focus-ring); }
+  .faces:focus-visible { outline: var(--bw-ring) solid var(--focus-ring); outline-offset: var(--sp-025); }
   .people { display: grid; gap: var(--sp-100); min-inline-size: var(--layout-gallery-card); }
   .people-title { margin: 0; font-weight: var(--fw-semibold); }
   .person { display: flex; align-items: center; gap: var(--sp-100); }
