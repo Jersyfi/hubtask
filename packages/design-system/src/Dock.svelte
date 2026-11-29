@@ -44,6 +44,7 @@
 
   import type { Snippet } from 'svelte';
 
+  import BarSeam from './BarSeam.svelte';
   import FloatingBar from './FloatingBar.svelte';
   import Icon from './Icon.svelte';
   import Toolbar from './Toolbar.svelte';
@@ -71,7 +72,7 @@
 <FloatingBar class="dock" bind:element data-dock>
   <Toolbar {label}>
     {#each groups as group, g (group.id)}
-      {#if g > 0}<span class="seam" aria-hidden="true"></span>{/if}
+      {#if g > 0}<BarSeam />{/if}
       <div class="group" role="group" aria-label={group.label} data-dock-group={group.id}>
         {#each group.tools as tool (tool.id)}
           <Tooltip text={tool.label} keys={tool.key ? [tool.key] : undefined} detail={tool.detail} placement={{ side: 'block-start', align: 'center' }}>
@@ -94,7 +95,7 @@
       </div>
     {/each}
     {#if end}
-      <span class="seam" aria-hidden="true"></span>
+      <BarSeam />
       {@render end()}
     {/if}
   </Toolbar>
@@ -103,7 +104,7 @@
 <style>
   :global(.floating-bar[data-dock] > .toolbar) { flex-wrap: nowrap; gap: var(--sp-025); }
   .group { display: flex; gap: var(--sp-025); }
-  .seam { align-self: stretch; flex: none; inline-size: var(--bw-hairline); margin-inline: var(--sp-025); background: var(--border-subtle); }
+  :global(.floating-bar[data-dock] .bar-seam) { margin-inline: var(--sp-025); }
 
   /* A tool is a control of the dock's own size (40 px high), its glyph over its key. */
   .tool {

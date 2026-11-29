@@ -4,7 +4,7 @@
   // The corner at the foot's end (W-1): the frames, the zoom with its menu, *Fit*, the small map
   // and *Help and shortcuts*. The map comes on request; pressed it moves the view there, focused
   // the arrows move the view.
-  import { Button, CanvasIsland, Icon, IconButton, Menu, Tooltip, type MenuItem } from '@hubtask/design-system/components';
+  import { BarSeam, Button, CanvasIsland, Icon, IconButton, Menu, Tooltip, type MenuItem } from '@hubtask/design-system/components';
   import { fromMinimap, minimap } from '@hubtask/whiteboard';
 
   import { help } from '../../frame/help.svelte.ts';
@@ -65,7 +65,7 @@
       <Tooltip text={t('app.whiteboards.frames')}>
         <IconButton size="sm" icon="frame" tone="subtle" aria-pressed={store.pane === 'frames'} label={t('app.whiteboards.frames')} data-board-sheet="frames" onclick={() => store.togglePane('frames')} />
       </Tooltip>
-      <span class="seam" aria-hidden="true"></span>
+      <BarSeam />
     {/if}
     <Menu label={t('app.whiteboards.zoom_menu')} items={zoomItems} onselect={(id) => command(id).run(store)} placement={{ side: 'block-start', align: 'end' }}>
       {#snippet trigger(props)}
@@ -75,7 +75,7 @@
     <Tooltip text={t('app.whiteboards.fit')}>
       <IconButton size="sm" icon="maximize-2" tone="subtle" label={t('app.whiteboards.fit')} onclick={() => command('view.fit').run(store)} />
     </Tooltip>
-    {#if !viewport.isCompact}<span class="seam" aria-hidden="true"></span>{/if}
+    {#if !viewport.isCompact}<BarSeam />{/if}
     <Tooltip text={t(map_.label)}>
       <IconButton size="sm" icon={map_.icon} tone="subtle" aria-pressed={store.isMapShown} label={t(map_.label)} onclick={() => map_.run(store)} />
     </Tooltip>
@@ -101,7 +101,6 @@
   .corner :global(.canvas-island.zoombar) { position: static; }
   /* On a tablet the dock takes the foot's middle and the corner stands above it. */
   .corner.raised { inset-block-end: calc(var(--sp-200) + var(--density-control-md-min) + var(--sp-300)); }
-  .seam { align-self: stretch; flex: none; inline-size: var(--bw-hairline); margin: var(--sp-050); background: var(--border-subtle); }
   .zoom { min-inline-size: var(--sp-500); text-align: center; font-family: var(--font-mono); font-size: var(--fs-075); font-variant-numeric: tabular-nums; }
   .minimap {
     display: block;

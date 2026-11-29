@@ -3,7 +3,7 @@
 <script lang="ts">
   // The island at the top end (W-1, W-5): who else is here, to follow; the session, the comments
   // and the history, each opening its part of the pane.
-  import { Avatar, AvatarGroup, Button, CanvasIsland, IconButton, Popover, Tooltip, VisuallyHidden } from '@hubtask/design-system/components';
+  import { BarSeam, Avatar, AvatarGroup, Button, CanvasIsland, IconButton, Popover, Tooltip, VisuallyHidden } from '@hubtask/design-system/components';
 
   import { actor } from '../../data/account.svelte.ts';
   import { viewport } from '../../frame/viewport.svelte.ts';
@@ -44,13 +44,13 @@
         <p class="quiet small">{t('app.whiteboards.follow_ends')}</p>
       </div>
     </Popover>
-    <span class="seam" aria-hidden="true"></span>
+    <BarSeam />
   {/if}
   {#if !viewport.isCompact || sessionState.voting || sessionState.timer}
     <Button size="sm" tone="subtle" icon="timer" aria-label={viewport.isCompact || isTablet ? t('app.whiteboards.moderate') : undefined} aria-pressed={store.pane === 'session'} data-board-sheet="session" onclick={() => store.togglePane('session')}>
       {viewport.isCompact || isTablet ? '' : t('app.whiteboards.moderate')}
     </Button>
-    <span class="seam" aria-hidden="true"></span>
+    <BarSeam />
   {/if}
   <Button size="sm" tone="subtle" icon="message-square" aria-pressed={store.pane === 'comments'} aria-label={store.openThreads > 0 ? t('app.whiteboards.comments_open', { count: store.openThreads }) : t('app.whiteboards.comments_button')} data-board-sheet="comments" onclick={() => store.togglePane('comments')}>
     {store.openThreads > 0 ? String(store.openThreads) : ''}
@@ -63,7 +63,6 @@
 </CanvasIsland>
 
 <style>
-  .seam { align-self: stretch; flex: none; inline-size: var(--bw-hairline); margin: var(--sp-050); background: var(--border-subtle); }
   .faces { all: unset; display: inline-flex; cursor: pointer; border-radius: var(--r-md); padding: var(--sp-025); }
   .faces:focus-visible { outline: var(--bw-ring) solid var(--focus-ring); outline-offset: var(--sp-025); }
   .people { display: grid; gap: var(--sp-100); min-inline-size: var(--layout-gallery-card); }

@@ -4,7 +4,7 @@
   // The island at the top start (W-1): the way back, the board's name and star, whether it is saved
   // in a glyph and a word, and the board's menu, which also switches between surface and list.
   import type { Snippet } from 'svelte';
-  import { CanvasIsland, Icon, IconButton, Menu, type MenuItem } from '@hubtask/design-system/components';
+  import { BarSeam, CanvasIsland, Icon, IconButton, Menu, type MenuItem } from '@hubtask/design-system/components';
 
   import { live } from '../../data/live.svelte.ts';
   import { isLiveUnreachable } from '../../data/liveunreachable.ts';
@@ -73,7 +73,7 @@
   <span class="status" class:saved={isSaved} aria-live="polite" data-board-status>
     {#if isSaved}<Icon name="check" size="sm" />{/if}{statusText}
   </span>
-  <span class="seam" aria-hidden="true"></span>
+  {#if !viewport.isCompact}<BarSeam />{/if}
   <Menu label={t('app.whiteboards.board_menu')} items={menuItems} onselect={menuChose} placement={{ side: 'block-end', align: 'end' }}>
     {#snippet trigger(props)}
       <IconButton size="sm" icon="ellipsis" tone="subtle" label={t('app.whiteboards.board_menu')} data-board-menu {...props} />
@@ -87,10 +87,9 @@
   .status { display: inline-flex; align-items: center; gap: var(--sp-050); flex: 0 100 auto; min-inline-size: 0; overflow: hidden; padding-inline: var(--sp-050) var(--sp-100); color: var(--text-secondary); font-size: var(--fs-075); text-overflow: ellipsis; white-space: nowrap; }
   /* The tick and the word say it in the secondary tone: a status colour stands only on its surface (rule 3). */
   .status :global(.icon) { flex: none; }
-  .seam { align-self: stretch; flex: none; inline-size: var(--bw-hairline); margin: var(--sp-050); background: var(--border-subtle); }
 
   /* design-system-lint-ignore: `primitive.breakpoint.medium` (600px); a media query cannot read a custom property. */
   @media (width < 600px) {
-    .status, .seam { display: none; }
+    .status { display: none; }
   }
 </style>

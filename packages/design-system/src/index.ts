@@ -290,6 +290,7 @@ export { default as QueryLine } from './QueryLine.svelte';
 export { default as TrustLine } from './TrustLine.svelte';
 export { default as PageOutline } from './PageOutline.svelte';
 export { default as FloatingBar } from './FloatingBar.svelte';
+export { default as BarSeam } from './BarSeam.svelte';
 export { default as FloatingToolbar } from './FloatingToolbar.svelte';
 export { default as Dock, type DockGroup, type DockTool, type DockPick } from './Dock.svelte';
 export { default as CanvasIsland, type CanvasCorner } from './CanvasIsland.svelte';
