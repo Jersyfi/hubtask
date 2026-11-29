@@ -77,12 +77,14 @@ Never two full verification runs at once; nothing runs beside `make gate-selftes
 | S13 Coherence pass | open | | |
 | S14 Presentation | open | | |
 
-**Next step (S4):** P13 of the [S4 record](./stages/s4.md) (the seed's note, `Provision_test.go`),
-test first; then P14 (the issue tracker's epic as parent, `IssueTracker.go` at `r.epics` and
-`trackerRun.links`, where an epic may stand in another project and so another collection,
-re-levelling rows deeper than 12, the options asked, the project-file import's depth) and P15.
-`make gate-integration` ran green after P12's change of `Jumble.sql`. The owner's open items
-and the choices to build before the push stand under [*Decisions*](#decisions). R15 moves to S13.
+**Next step (S4):** the rest of P14 of the [S4 record](./stages/s4.md), test first: the runner
+asks the options for what the file brings (sprints, estimates, types; `module.Sprints`,
+`module.Estimates`, `module.TypesForms` at the hub) and leaves out and names a part the place does
+not use; the project-file import (`planning/Import.go`, which already calls `CreateWorkItem`) maps
+depth to the ladder instead of the three shapes; the converters' root depth of 0 (premise 186).
+Then P15 and P16. P13 and the epic and the re-levelling of P14 are done; `make gate-integration`
+ran green on `05bd24c50`. The owner's open items and the choices to build before the push stand
+under [*Decisions*](#decisions). R15 moves to S13.
 
 ## Decisions
 
