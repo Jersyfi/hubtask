@@ -215,5 +215,13 @@ test('chromium: a reader\'s dock holds select and hand and ends there (§11.6)',
   // Nothing after hand: no Insert, and no seam before nothing.
   assert.equal(await dock.locator('[data-bar-seam]').count(), 0, 'a seam stands in a reader\'s dock');
   assert.equal(await dock.getByRole('button', { name: 'Insert' }).count(), 0);
+  // The two tools the dock holds answer their keys; another tool's letter does nothing.
+  await page.getByRole('application').focus();
+  await page.keyboard.press('h');
+  assert.equal(await tool(page, 'HAND').getAttribute('aria-pressed'), 'true', 'H did not choose the hand');
+  await page.keyboard.press('n');
+  assert.equal(await page.getByRole('application').locator('g.object').count(), 2, 'N put a note for a reader');
+  await page.keyboard.press('v');
+  assert.equal(await tool(page, 'select').getAttribute('aria-pressed'), 'true', 'V did not choose select');
   assert.deepEqual(failures, []);
 });

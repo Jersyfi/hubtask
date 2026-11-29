@@ -6,7 +6,8 @@
  * reads it without a screen. Tab and Shift+Tab walk the objects and leave the board past either
  * end; Escape leads back; the space bar is the hand; Ctrl or ⌘ with A, Z, Y and D choose all, undo,
  * redo and duplicate; the arrows move the choice; Delete takes it off; Enter edits or opens; V
- * votes, N puts a note, and a tool's letter chooses it. A reader's keys only look.
+ * votes, N puts a note, and a tool's letter chooses it. A reader's keys only look: choose all, open,
+ * and the select and hand tools.
  */
 
 import type { ElementKind } from '@hubtask/whiteboard';
@@ -67,7 +68,11 @@ export function keyAct(key: KeyInfo, s: KeyContext): { act: KeyAct; prevents: bo
   if (mod && letter === 'a' && s.order.length > 0) return does({ id: 'choose.all' });
   if (key.key === 'Enter' && s.chosen === 'CARD') return does({ id: 'card.open' });
   if (key.key === 'Enter' && s.chosen === 'FILE') return does({ id: 'file.open' });
-  if (!s.isWritable) return undefined;
+  if (!s.isWritable) {
+    // A reader keeps the tools that only look (§11.6): select and hand.
+    const tool = mod ? undefined : toolOfKey(key.key, key.alt || key.shift);
+    return tool === 'select' || tool === 'HAND' ? does({ id: 'tool.pick', tool }) : undefined;
+  }
   if (mod && (letter === 'z' || letter === 'y')) return does({ id: letter === 'y' || key.shift ? 'history.redo' : 'history.undo' });
   if (key.key === ' ' && s.chosen === 'CARD') return does({ id: 'card.tick' });
   if (mod && letter === 'd' && s.selected.length > 0) return does({ id: 'duplicate' });

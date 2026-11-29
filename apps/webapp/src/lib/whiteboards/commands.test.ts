@@ -98,6 +98,16 @@ for (const [id, press, where, act] of AGREES) {
   });
 }
 
+test('keys: a reader\'s V and H choose the tools the reader\'s dock holds, and no other letter acts (§11.6)', () => {
+  const reader = { ...BOARD, isWritable: false };
+  const offered = COMMANDS.filter((each) => each.id.startsWith('tool.') && each.applies(host({ writable: false })));
+  for (const { tool, key } of DOCK.flatMap((group) => group.tools)) {
+    const act = keyAct(at(key.toLowerCase()), reader)?.act;
+    if (offered.some((each) => each.id === toolCommand(tool))) assert.deepEqual(act, { id: 'tool.pick', tool }, key);
+    else assert.equal(act, undefined, `a reader's ${key} acted`);
+  }
+});
+
 test('keys: an arrow moves by 10 and with Shift by 50, as the list says', () => {
   assert.deepEqual(keyAct(at('ArrowRight'), CHOSEN)?.act, { id: 'move.by', dx: 10, dy: 0 });
   assert.deepEqual(keyAct(at('ArrowUp', { shift: true }), CHOSEN)?.act, { id: 'move.by', dx: 0, dy: -50 });

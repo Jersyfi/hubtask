@@ -39,9 +39,18 @@ test('a reader chooses all, opens a card or a file, and changes nothing', () => 
   assert.equal(act(key('a', { ctrl: true }), board({ order: [] })), undefined, 'an empty board has nothing to choose');
   assert.deepEqual(act(key('Enter'), board({ isWritable: false, chosen: 'CARD' })), { id: 'card.open' });
   assert.deepEqual(act(key('Enter'), board({ isWritable: false, chosen: 'FILE' })), { id: 'file.open' });
-  for (const each of [key('z', { ctrl: true }), key('d', { ctrl: true }), key('ArrowLeft'), key('Delete'), key('Enter'), key('n'), key('r')]) {
+  for (const each of [key('z', { ctrl: true }), key('d', { ctrl: true }), key('ArrowLeft'), key('Delete'), key('Enter'), key('n'), key('r'), key('t'), key('c'), key('e')]) {
     assert.equal(act(each, reader), undefined, `a reader's ${each.key} changed the board`);
   }
+});
+
+test('a reader keeps the select and hand tools and no other (§11.6)', () => {
+  const reader = board({ isWritable: false });
+  assert.deepEqual(act(key('v'), reader), { id: 'tool.pick', tool: 'select' });
+  assert.deepEqual(act(key('H'), reader), { id: 'tool.pick', tool: 'HAND' });
+  assert.equal(act(key('v', { ctrl: true }), reader), undefined, 'Ctrl+V pastes nothing for a reader');
+  assert.equal(act(key('h', { alt: true }), reader), undefined);
+  assert.deepEqual(act(key('v'), board({ isWritable: false, isVoting: true })), { id: 'tool.pick', tool: 'select' }, 'a reader does not vote');
 });
 
 test('a writer undoes, redoes, duplicates, nudges, removes and edits', () => {
