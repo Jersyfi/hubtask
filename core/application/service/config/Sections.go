@@ -97,8 +97,8 @@ const (
 	sectionWorkflows = "workflows"
 	sectionSettings  = "settings"
 	sectionStructure = "structure"
-	// The service desk's blocks (M5): calendars before the policies that name them, both after the
-	// types a policy measures.
+	// Business calendars before the desk's policies that name them, both after the types a policy
+	// measures.
 	sectionCalendars = "business_calendars"
 	sectionPolicies  = "sla_policies"
 	sectionReplies   = "reply_templates"
@@ -188,7 +188,7 @@ func sections() []section {
 		},
 		// Each is defined whole under its key - the same use case creates and replaces it.
 		{
-			name: sectionCalendars, module: module.ServiceDesk, list: "ListBusinessCalendars", rows: "data", key: "key",
+			name: sectionCalendars, list: "ListBusinessCalendars", rows: "data", key: "key",
 			attributes: []string{"name", "zone", "hours", "holidays"},
 			create:     "DefineBusinessCalendar", change: "DefineBusinessCalendar", remove: "DeleteBusinessCalendar",
 			locate: "key", locateFrom: "key", changeable: []string{"name", "zone", "hours", "holidays"}, whole: true,

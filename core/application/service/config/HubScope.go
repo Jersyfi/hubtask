@@ -117,7 +117,7 @@ func hubSections(hub shared.ID) []section {
 		{
 			// The hub's own version of a workspace calendar, under the workspace's key (UC-SVC-01
 			// check 5); after the scheme, as the workspace's calendars follow its types.
-			name: sectionCalendars, module: module.ServiceDesk, list: "ListHubCalendars", listInput: usecase.Input{"hub_id": id},
+			name: sectionCalendars, list: "ListHubCalendars", listInput: usecase.Input{"hub_id": id},
 			rows: "data", key: "key", scope: usecase.Input{"hub_id": id},
 			attributes: []string{"name", "zone", "hours", "holidays"},
 			create:     "DefineHubCalendar", change: "DefineHubCalendar", remove: "DeleteHubCalendar",
