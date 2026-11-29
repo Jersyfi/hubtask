@@ -5,7 +5,9 @@ inventory, the stages in order, what closes a stage, and where each part of the 
 The rules are `docs/backlog/README.md`, "A concept built whole", and
 `.agents/skills/build-concept/SKILL.md`. This file holds what is particular to this concept.
 
-**State:** released by the owner on 2026-11-29 with D-1 to D-11 as proposed. Next stage: F0.
+**State:** released by the owner on 2026-11-29 with D-1 to D-11 as proposed. F1 is built and
+awaits its review; then F2. Open from F1: seeding a live document from a large saved scene
+(`specification.md` §2.6, §12.3).
 
 ## 1. The cut checklist
 
