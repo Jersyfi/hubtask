@@ -239,6 +239,8 @@
     pointer-events: none;
   }
   .room :global([data-floating-toolbar]) { pointer-events: auto; z-index: var(--z-raised); }
+  /* The scene's air between the bar and the box: clear of the top grip and the lock mark. */
+  .room :global(.floating-bar[data-floating-toolbar][data-contained]) { margin-block: var(--sp-250); }
   [data-toolbar-item] { display: inline-flex; align-items: center; }
   .seam { align-self: stretch; inline-size: var(--bw-hairline); margin-inline: var(--sp-050); background: var(--border-subtle); }
   /* The count says what the bar acts on, not an act: the secondary tone, a seam after it (scene select). */

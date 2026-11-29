@@ -574,6 +574,10 @@ test('chromium: the bar holds each kind\'s row in the concept\'s order, the lock
   const corner = await screenOf(page, 480, 460);
   const centred = (b) => Math.abs(b.x + b.width / 2 - corner.x) < 2 && Math.abs(b.y + b.height / 2 - corner.y) < 2;
   assert.ok(centred(mark) && centred(glyph) && glyph.width < mark.width, `the lock mark does not stand at the top end corner: ${JSON.stringify({ mark, glyph, corner })}`);
+  // The bar keeps the scene's air above the box: it covers neither the mark nor the box's top (scene select).
+  const lockedBar = await page.locator('[data-board-bar]').boundingBox();
+  assert.ok(lockedBar.y + lockedBar.height <= mark.y, `the bar covers the lock mark: ${JSON.stringify([lockedBar, mark])}`);
+  assert.ok(corner.y - (lockedBar.y + lockedBar.height) >= 18, `the bar stands ${corner.y - (lockedBar.y + lockedBar.height)} px above the box`);
   // A stroke has its eight grips, and keeps its ink; a chosen connector draws its head in the accent, as its line.
   await page.keyboard.press('Escape');
   await click(100, 300);
