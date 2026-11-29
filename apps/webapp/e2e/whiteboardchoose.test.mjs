@@ -13,7 +13,7 @@ import { join, dirname } from 'node:path';
 
 import { sharedChromium } from './browser.mjs';
 import { serve } from './serve.mjs';
-import { ACCOUNT, HUB, MANIFEST, OTHER, signedIn, stub } from './fixture.mjs';
+import { ACCOUNT, HUB, ITEMS, MANIFEST, OTHER, signedIn, stub } from './fixture.mjs';
 
 const DIST = join(dirname(fileURLToPath(import.meta.url)), '..', 'dist');
 const served = await serve(DIST);
@@ -28,6 +28,26 @@ const ELEMENTS = [
   { id: 'n3', kind: 'STICKY', x: 640, y: 0, width: 160, height: 140, text: 'Review demo', color_token: 'lime' },
   { id: 'n4', kind: 'STICKY', x: 0, y: 320, width: 160, height: 140, text: 'Flaky tests', color_token: 'red' },
 ];
+// One object of each kind the bar knows, and one from a newer Hubtask, apart from each other.
+const KINDS = [
+  { id: 'k-frame', kind: 'FRAME', x: 1000, y: 0, width: 300, height: 220, text: 'Frame' },
+  { id: 'k-inframe', kind: 'STICKY', x: 1040, y: 40, width: 120, height: 100, text: 'In the frame', color_token: 'blue' },
+  { id: 'k-note', kind: 'STICKY', x: 0, y: 0, width: 160, height: 140, text: 'Note', color_token: 'amber' },
+  { id: 'k-shape', kind: 'SHAPE', shape: 'RECTANGLE', x: 240, y: 0, width: 160, height: 100, text: 'Shape', color_token: 'blue' },
+  { id: 'k-text', kind: 'TEXT', x: 480, y: 0, width: 200, height: 40, text: 'Text' },
+  { id: 'k-line', kind: 'CONNECTOR', from: 'k-note', to: 'k-shape', route: 'STRAIGHT', start: 'NONE', end: 'ARROW', x: 0, y: 0, width: 0, height: 0 },
+  { id: 'k-stroke', kind: 'STROKE', x: 0, y: 300, width: 200, height: 0, points: [0, 0, 200, 0], color_token: 'violet' },
+  { id: 'k-image', kind: 'IMAGE', x: 240, y: 260, width: 160, height: 120, media_id: '01a0e2e0-0000-7000-8000-0000000f0001' },
+  { id: 'k-file', kind: 'FILE', x: 480, y: 260, width: 200, height: 120, media_id: '01a0e2e0-0000-7000-8000-0000000f0002' },
+  { id: 'k-card', kind: 'CARD', x: 0, y: 460, width: 240, height: 140, target: { kind: 'ENTRY', id: ITEMS[0].id } },
+  { id: 'k-locked', kind: 'STICKY', x: 320, y: 460, width: 160, height: 140, text: 'Locked', color_token: 'violet', locked: true },
+  { id: 'k-newer', kind: 'HOLOGRAM', x: 560, y: 460, width: 160, height: 120 },
+];
+const CARD_TARGET = {
+  kind: 'ENTRY', id: ITEMS[0].id, anchor: null, available: true, title: ITEMS[0].title, key: 'TAMA-31', number: 31, level: 'TASK',
+  entry_type: 'task', completed: false, archived: false, collection_id: ITEMS[0].collection_id, assignee_id: null,
+  status_name: 'To do', status_category: 'TODO', start_at: null, due_at: null,
+};
 const boardOf = (elements) => ({
   id: BOARD_ID, hub_id: HUB.id, title: 'Choose', element_count: elements.length, elements, writable: true, trashed_at: null,
   scene_bytes: JSON.stringify(elements).length, file_count: 0, created_by: ACCOUNT.id, created_at: '2026-11-29T09:00:00Z',
@@ -56,6 +76,7 @@ async function open(browser, { elements = ELEMENTS, limits = {}, width = 1440, h
     }
     if (at.endsWith(`/whiteboards/${BOARD_ID}`)) return route.fulfill({ json: boardOf(elements) });
     if (at.endsWith(`/whiteboards/${BOARD_ID}/comments`)) return route.fulfill({ json: { data: [] } });
+    if (at.endsWith('/references:resolve')) return route.fulfill({ json: { data: elements.some((e) => e.kind === 'CARD') ? [CARD_TARGET] : [] } });
     if (at.endsWith('/meta/capabilities')) return route.fulfill({ json: { ...MANIFEST, limits: { ...MANIFEST.limits, ...limits }, modules_on: [...(MANIFEST.modules_on ?? []), 'WHITEBOARD'] } });
     if (/\/containers\/[^/]+\/modules$/.test(at)) return route.fulfill({ json: { modules_on: [...(MANIFEST.modules_on ?? []), 'WHITEBOARD'] } });
     return stub(route);
@@ -349,5 +370,67 @@ test('chromium 390 px: on a phone the bar\'s line says how full the board is, an
   const box = await note.boundingBox();
   const stage = await page.getByRole('application').boundingBox();
   assert.ok(box.width > stage.width - 40, `the banner does not stand across the top: ${box.width} of ${stage.width}`);
+  assert.deepEqual(failures, []);
+});
+
+/** The bar's items in their order, as `data-bar` names them; those folded under ⋯ apart. */
+const barOf = (page) => page.locator('[data-board-bar]').evaluate((bar) => {
+  const all = [...bar.querySelectorAll('[data-bar]')];
+  return { shown: all.filter((e) => !e.closest('[hidden]')).map((e) => e.dataset.bar), folded: all.filter((e) => e.closest('[hidden]')).map((e) => e.dataset.bar), name: bar.querySelector('[role=toolbar]')?.getAttribute('aria-label') };
+});
+
+test('chromium: the bar holds each kind\'s row in the concept\'s order, the locked bar, the newer kind\'s, and several\'s (§11.3)', async (t) => {
+  const browser = await sharedChromium(t);
+  const { page, context, failures, canvas } = await open(browser, { elements: KINDS });
+  t.after(() => context.close());
+  const click = async (x, y, modifiers, what = '') => {
+    const at = await screenOf(page, x, y);
+    if (modifiers) await page.keyboard.down(modifiers);
+    await page.mouse.click(at.x, at.y);
+    if (modifiers) await page.keyboard.up(modifiers);
+    await page.locator('[data-board-bar]').waitFor({ timeout: 5_000 }).catch(() => assert.fail(`${what}: no bar after the click at ${x},${y}`));
+  };
+  const rows = [
+    ['a note', 80, 70, 'Sticky note', ['colour', 'text.size', 'comment', 'lock', 'task.make', 'more']],
+    ['a shape', 320, 50, 'Shape', ['shape.outline', 'shape.fill', 'text.size', 'comment', 'lock', 'task.make', 'more']],
+    ['a text', 580, 20, 'Text', ['text.size', 'comment', 'lock', 'more']],
+    ['a connector', 200, 60, 'Connector', ['connector.route', 'comment', 'lock', 'more']],
+    ['a frame by its name', 1100, -12, 'Frame', ['task.make', 'comment', 'lock', 'more']],
+    ['a stroke', 100, 300, 'Drawing', ['colour', 'comment', 'lock', 'more']],
+    ['a picture', 320, 320, 'Picture', ['comment', 'lock', 'more']],
+    ['a file', 580, 320, 'File', ['file.open', 'comment', 'lock', 'more']],
+    ['a card', 120, 530, 'Card', ['card.open', 'comment', 'lock', 'more']],
+    ['a locked note', 400, 530, 'Sticky note', ['lock', 'comment', 'more']],
+    ['an object from a newer Hubtask', 640, 520, 'An object from a newer Hubtask', ['lock', 'more']],
+  ];
+  for (const [what, x, y, name, row] of rows) {
+    await page.keyboard.press('Escape');
+    await click(x, y, undefined, what);
+    const bar = await barOf(page);
+    assert.deepEqual(bar.shown, row, `${what}: the bar's row`);
+    assert.deepEqual(bar.folded, [], `${what}: something folded at 1440 px`);
+    assert.equal(bar.name, name, `${what}: the bar is not named by its object`);
+  }
+  // The locked bar: its lock pressed, reading Unlock.
+  await page.keyboard.press('Escape');
+  await click(400, 530);
+  const unlock = page.locator('[data-board-bar]').getByRole('button', { name: 'Unlock' });
+  assert.equal(await unlock.getAttribute('aria-pressed'), 'true', 'the locked bar\'s lock is not pressed');
+  // The newer kind's ⋯ holds Remove alone.
+  await page.keyboard.press('Escape');
+  await click(640, 520);
+  await page.locator('[data-board-bar]').getByRole('button', { name: 'More' }).click();
+  const more = page.getByRole('menu', { name: 'More' });
+  await more.waitFor({ timeout: 5_000 });
+  assert.deepEqual((await more.getByRole('menuitem').allTextContents()).map((each) => each.trim()), ['Take off']);
+  await page.keyboard.press('Escape');
+  // Several: the note, Shift and the shape.
+  await page.keyboard.press('Escape');
+  await click(80, 70);
+  await click(320, 50, 'Shift');
+  const several = await barOf(page);
+  assert.deepEqual(several.shown, ['several.count', 'colour', 'arrange.align', 'group', 'task.make', 'comment', 'lock', 'more'], 'several: the bar\'s row');
+  assert.equal(several.name, 'Several chosen · 2');
+  assert.equal(await canvas.locator('[data-handle-set]').count(), 1);
   assert.deepEqual(failures, []);
 });
