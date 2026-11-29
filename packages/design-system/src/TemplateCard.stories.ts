@@ -24,7 +24,7 @@ export const long: Story = {
 };
 
 export const choice: Story = {
-  name: 'A choice with previews',
-  about: 'A create dialog’s gallery: each card shows a drawing of what it makes in place of the mark, and the chosen one has a thicker brand edge and says *Chosen* on its act.',
+  name: 'Cards with previews',
+  about: 'Each card shows a drawing of what it makes in place of the mark and carries its own act. A gallery that is a choice is `ChoiceCards` with a `picture` instead.',
   args: { mode: 'choice' },
 };
