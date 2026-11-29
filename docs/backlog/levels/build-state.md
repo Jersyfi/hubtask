@@ -58,7 +58,7 @@ Never two full verification runs at once; nothing runs beside `make gate-selftes
 | S1 Server: levels and hierarchy | closed (checkpoint green, review fixed) | in the record | Levels, the ladder and the hierarchy on the server: migrations 0451-0458, measured at 10⁶; the record is [`stages/s1.md`](./stages/s1.md). |
 | S2 Server: views and grouping | closed (checkpoint green, review fixed) | in the record | Views and grouping on the server, cut into P1-P11; the record is [`stages/s2.md`](./stages/s2.md). |
 | S3 Server: products and options | closed (checkpoint green, review fixed) | in the record | Products and options on the server, cut into P1-P11; the record is [`stages/s3.md`](./stages/s3.md). |
-| S4 Server: the base | open | | also closes F-2 and F-3 (choice 8): a trash with restore for goals, dashboards, sprints, releases and time records by an additive, rolling-safe migration; their history shown from the audit trail of the object where no versions exist |
+| S4 Server: the base | in progress | in the record | The base on the server, notes and the functions of every object, with F-2 and F-3 (choice 8), cut into P1-P17; the record is [`stages/s4.md`](./stages/s4.md). |
 | S5 Design-system foundation | open | | |
 | S6 Family: structure | open | | |
 | S7 Family: views | open | | |
@@ -70,9 +70,8 @@ Never two full verification runs at once; nothing runs beside `make gate-selftes
 | S13 Coherence pass | open | | |
 | S14 Presentation | open | | |
 
-**Next step (S4):** S4 Server: the base, as [`specification/build.md`](./specification/build.md) §3,
-"S4 — Server: the base — notes and the functions of every object", cuts it, with F-2 and F-3 (choice
-8) and the notes' wording choice 307 of the [S3 record](./stages/s3.md) lists. Open for the owner
+**Next step (S4):** P1 of the [S4 record](./stages/s4.md): migration 0461, `deleted_at` on
+`goal`, `dashboard`, `sprint`, `release` and `time_record` (F-2, choice 8). Open for the owner
 from S2: choice 170, with the choices the S2 record names for the owner or the reviewer; from S3,
 choices 196 (built as its proposal, choice 287), 211, 213, 225 (with choice 239's question), 230,
 251, 262 (each built, open to overrule), 273 (built as the specification reads, with a proposal),
@@ -90,6 +89,7 @@ writes premises and choices there, numbered on from the highest number in any st
 - [S1 Server: levels and hierarchy](./stages/s1.md)
 - [S2 Server: views and grouping](./stages/s2.md)
 - [S3 Server: products and options](./stages/s3.md)
+- [S4 Server: the base, notes and the functions of every object](./stages/s4.md)
 
 ## Reviews
 
