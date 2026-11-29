@@ -134,6 +134,9 @@ type Pages interface {
 	// trashed at that moment. Each answers how many pages it touched.
 	Trash(ctx context.Context, id, by shared.ID, kind shared.ActorKind, at time.Time) (int, error)
 	Restore(ctx context.Context, id, by shared.ID, trashedAt, at time.Time) (int, error)
+	// MoveToHub writes another hub on a page and every page under it, trashed ones included, and
+	// makes a daily note among them an ordinary note; it answers how many pages it touched.
+	MoveToHub(ctx context.Context, id, hubID, by shared.ID, at time.Time) (int, error)
 	PageSearcher
 	// Labels answers the labels of each page among the identifiers, alphabetical.
 	Labels(ctx context.Context, ids []shared.ID) (map[shared.ID][]string, error)

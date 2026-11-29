@@ -858,6 +858,8 @@ prompts and responses. The `changes` of an entry are masked per field classifica
 | `page.language_unlinked` | UnlinkPageLanguageVariant | `page` | INFO | Every time |
 | `page.media_attached` | AttachPageMedia | `page` | INFO | Every time |
 | `page.moved` | MovePage | `page` | INFO | Every time |
+| `page.moved_to_hub` | MovePageToHub | `page` | INFO | Every time |
+| `page.moved_to_hub` | PreviewPageMoveToHub | `page` |  | When refused |
 | `page.public_link_created` | CreatePagePublicLink | `page` | NOTICE | Every time |
 | `page.public_link_deleted` | DeletePagePublicLink | `page` | NOTICE | Every time |
 | `page.published` | PublishPage | `page` | INFO | Every time |

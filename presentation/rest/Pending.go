@@ -3621,3 +3621,11 @@ func (pending) CopyCi(w http.ResponseWriter, r *http.Request, _ openapi_types.UU
 func (pending) CopyWhiteboard(w http.ResponseWriter, r *http.Request, _ openapi.WhiteboardId, _ openapi.CopyWhiteboardParams) {
 	notAvailable(w, r)
 }
+
+func (pending) MovePageToHub(w http.ResponseWriter, r *http.Request, _ openapi.PageId, _ openapi.MovePageToHubParams) {
+	notAvailable(w, r)
+}
+
+func (pending) PreviewPageMoveToHub(w http.ResponseWriter, r *http.Request, _ openapi.PageId) {
+	notAvailable(w, r)
+}

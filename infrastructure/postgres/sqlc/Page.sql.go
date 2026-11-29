@@ -1198,6 +1198,40 @@ func (q *Queries) ListTrashedHubPages(ctx context.Context, arg ListTrashedHubPag
 	return items, nil
 }
 
+const movePageSubtreeToHub = `-- name: MovePageSubtreeToHub :execrows
+WITH RECURSIVE down (id, depth) AS (
+  SELECT p.id, 0 FROM page p WHERE p.tenant_id = current_tenant_id() AND p.id = $4
+  UNION ALL
+  SELECT p.id, down.depth + 1 FROM page p JOIN down ON p.parent_id = down.id
+   WHERE p.tenant_id = current_tenant_id() AND down.depth < 16
+)
+UPDATE page AS t SET hub_id = $1, daily_for = NULL, updated_by = $2,
+  updated_at = $3, version = t.version + 1
+WHERE t.tenant_id = current_tenant_id() AND t.id IN (SELECT id FROM down)
+`
+
+type MovePageSubtreeToHubParams struct {
+	HubID pgtype.UUID
+	By    pgtype.UUID
+	At    pgtype.Timestamptz
+	ID    pgtype.UUID
+}
+
+// Writes the target hub on the page and every page under it, trashed ones included, so that none is
+// left in a space its parent has left; a daily note is one of its old space alone.
+func (q *Queries) MovePageSubtreeToHub(ctx context.Context, arg MovePageSubtreeToHubParams) (int64, error) {
+	result, err := q.db.Exec(ctx, movePageSubtreeToHub,
+		arg.HubID,
+		arg.By,
+		arg.At,
+		arg.ID,
+	)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
 const namePageVersion = `-- name: NamePageVersion :execrows
 UPDATE page_version SET name = $1
 WHERE tenant_id = current_tenant_id() AND page_id = $2 AND seq = $3

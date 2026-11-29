@@ -25268,6 +25268,79 @@ paths:
         "4XX":
           $ref: "#/components/responses/Problem"
 
+  /pages/{pageId}:move-to-hub:
+    parameters:
+      - $ref: "#/components/parameters/PageId"
+    post:
+      tags: [pages]
+      operationId: movePageToHub
+      x-hubtask-rest: generated
+      x-hubtask-cli: "page move-to-hub"
+      summary: Move a page to another hub
+      description: >
+        Moves the page, with the pages under it, to the top of `target_hub_id`'s space, after
+        `after_id` or first. The pages keep their ids, versions, comments and references. The
+        whiteboards under them stay in the hub they leave, where the page stood. A restriction keeps
+        only the people who read the target hub, and the moved page carries the restriction of the
+        pages above it as its own; a daily note becomes an ordinary note there. Refused with the
+        obstacles `:move-to-hub-preview` names: `access.not_permitted` (403),
+        `pages.move_same_hub` and `pages.move_is_post` (422), `pages.move_is_article` (409, a page
+        published as an article stays with its hub) and `pages.space_full` (409). Needs WRITE_ITEMS
+        on the page's hub and on the target hub.
+      parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
+        - $ref: "#/components/parameters/IfMatch"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PageMoveToHub"
+      responses:
+        "200":
+          description: Moved
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Page"
+        "4XX":
+          $ref: "#/components/responses/Problem"
+
+  /pages/{pageId}:move-to-hub-preview:
+    parameters:
+      - $ref: "#/components/parameters/PageId"
+    post:
+      tags: [pages]
+      operationId: previewPageMoveToHub
+      x-hubtask-rest: generated
+      x-hubtask-cli: "page move-to-hub preview"
+      summary: Preview a page's move to another hub
+      description: >
+        Takes the body `:move-to-hub` takes and writes nothing. Answers whether the move can be
+        made, its obstacles - the codes `:move-to-hub` refuses with (`access.not_permitted` for a
+        target hub where the caller lacks WRITE_ITEMS, `pages.move_same_hub`, `pages.move_is_post`,
+        `pages.move_is_article`, `pages.space_full`) - and its consequences:
+        `pages.move_takes_subpages` (`count`, the pages under it that go with it),
+        `pages.move_loses_access` (`count` and `account_ids`, the people who would no longer read
+        it), `pages.move_drops_restriction` (`count` and `account_ids`, the people a restriction
+        names who do not read the target hub) and `pages.move_leaves_boards` (`count`, the
+        whiteboards under it that stay). Needs WRITE_ITEMS on the page's hub.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PageMoveToHub"
+      responses:
+        "200":
+          description: What the move would meet
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ContainerMovePreview"
+        "4XX":
+          $ref: "#/components/responses/Problem"
+
   /pages/{pageId}:copy:
     parameters:
       - $ref: "#/components/parameters/PageId"
@@ -45996,6 +46069,13 @@ components:
       properties:
         parent_id: { type: string, format: uuid, description: "The page it moves under; absent for the top of the space. A whiteboard is refused `whiteboards.no_children`." }
         after_id: { type: string, format: uuid, description: "The sibling page or whiteboard it follows; absent to place it first." }
+
+    PageMoveToHub:
+      type: object
+      required: [target_hub_id]
+      properties:
+        target_hub_id: { type: string, format: uuid, description: "The hub the page moves to." }
+        after_id: { type: string, format: uuid, description: "The page or whiteboard at the top of the target space it follows; absent to place it first." }
 
     PageVerify:
       type: object

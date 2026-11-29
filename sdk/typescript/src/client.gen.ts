@@ -4460,6 +4460,16 @@ export class HubtaskClient {
     return this.call("POST", "/pages/{pageId}:move", { "pageId": pageId }, undefined, { "If-Match": options.ifMatch }, body, "json", "application/json", "json", options.signal);
   }
 
+  /** Move a page to another hub */
+  movePageToHub(pageId: string, body: NonNullable<operations["movePageToHub"]['requestBody']>['content']["application/json"], options: CallOptions & { readonly idempotencyKey?: string; readonly ifMatch?: string } = {}): Promise<operations["movePageToHub"]['responses'][200]['content']["application/json"]> {
+    return this.call("POST", "/pages/{pageId}:move-to-hub", { "pageId": pageId }, undefined, { "Idempotency-Key": options.idempotencyKey, "If-Match": options.ifMatch }, body, "json", "application/json", "json", options.signal);
+  }
+
+  /** Preview a page's move to another hub */
+  previewPageMoveToHub(pageId: string, body: NonNullable<operations["previewPageMoveToHub"]['requestBody']>['content']["application/json"], options: CallOptions = {}): Promise<operations["previewPageMoveToHub"]['responses'][200]['content']["application/json"]> {
+    return this.call("POST", "/pages/{pageId}:move-to-hub-preview", { "pageId": pageId }, undefined, {  }, body, "json", "application/json", "json", options.signal);
+  }
+
   /** Copy a page */
   copyPage(pageId: string, body: NonNullable<operations["copyPage"]['requestBody']>['content']["application/json"], options: CallOptions = {}): Promise<operations["copyPage"]['responses'][201]['content']["application/json"]> {
     return this.call("POST", "/pages/{pageId}:copy", { "pageId": pageId }, undefined, {  }, body, "json", "application/json", "json", options.signal);

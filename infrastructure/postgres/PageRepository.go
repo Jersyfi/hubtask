@@ -315,6 +315,25 @@ func (PageRepository) Trash(ctx context.Context, id, by shared.ID, kind shared.A
 	return int(rows), nil
 }
 
+// MoveToHub writes another hub on a page and the pages under it.
+func (PageRepository) MoveToHub(ctx context.Context, id, hubID, by shared.ID, at time.Time) (int, error) {
+	queries, err := queriesFrom(ctx)
+	if err != nil {
+		return 0, err
+	}
+	ids, err := pageUUIDs(id, hubID, by)
+	if err != nil {
+		return 0, err
+	}
+	rows, err := queries.MovePageSubtreeToHub(ctx, sqlc.MovePageSubtreeToHubParams{
+		ID: ids[0], HubID: ids[1], By: ids[2], At: timestampOf(at),
+	})
+	if err != nil {
+		return 0, pageFailed("moving the pages to another hub", err)
+	}
+	return int(rows), nil
+}
+
 // Restore brings back the pages trashed with a page.
 func (PageRepository) Restore(ctx context.Context, id, by shared.ID, trashedAt, at time.Time) (int, error) {
 	queries, err := queriesFrom(ctx)

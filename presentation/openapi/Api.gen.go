@@ -23220,6 +23220,15 @@ type PageMove struct {
 	ParentId *openapi_types.UUID `json:"parent_id,omitempty"`
 }
 
+// PageMoveToHub defines model for PageMoveToHub.
+type PageMoveToHub struct {
+	// AfterId The page or whiteboard at the top of the target space it follows; absent to place it first.
+	AfterId *openapi_types.UUID `json:"after_id,omitempty"`
+
+	// TargetHubId The hub the page moves to.
+	TargetHubId openapi_types.UUID `json:"target_hub_id"`
+}
+
 // PagePublicLink defines model for PagePublicLink.
 type PagePublicLink struct {
 	CreatedAt time.Time           `json:"created_at"`
@@ -32330,6 +32339,15 @@ type MovePageParams struct {
 	IfMatch *IfMatch `json:"If-Match,omitempty"`
 }
 
+// MovePageToHubParams defines parameters for MovePageToHub.
+type MovePageToHubParams struct {
+	// IdempotencyKey A UUID; identical requests return the same result for 24 h. Two answers are not kept: a `5xx`, and `403 auth.step_up_required` - neither is an outcome of the request, so the repeat reaches the operation again. A client that is asked for a proof retries with the proof under the same key.
+	IdempotencyKey *IdempotencyKey `json:"Idempotency-Key,omitempty"`
+
+	// IfMatch The ETag of the state last read (optimistic locking).
+	IfMatch *IfMatch `json:"If-Match,omitempty"`
+}
+
 // PublishPageParams defines parameters for PublishPage.
 type PublishPageParams struct {
 	// IfMatch The ETag of the state last read (optimistic locking).
@@ -34228,6 +34246,12 @@ type SetPageLabelsJSONRequestBody SetPageLabelsJSONBody
 
 // MovePageJSONRequestBody defines body for MovePage for application/json ContentType.
 type MovePageJSONRequestBody = PageMove
+
+// MovePageToHubJSONRequestBody defines body for MovePageToHub for application/json ContentType.
+type MovePageToHubJSONRequestBody = PageMoveToHub
+
+// PreviewPageMoveToHubJSONRequestBody defines body for PreviewPageMoveToHub for application/json ContentType.
+type PreviewPageMoveToHubJSONRequestBody = PageMoveToHub
 
 // RestrictPageJSONRequestBody defines body for RestrictPage for application/json ContentType.
 type RestrictPageJSONRequestBody = PageRestrict
@@ -37079,6 +37103,12 @@ type ServerInterface interface {
 	// MovePage Move a page
 	// (POST /pages/{pageId}:move)
 	MovePage(w http.ResponseWriter, r *http.Request, pageId PageId, params MovePageParams)
+	// MovePageToHub Move a page to another hub
+	// (POST /pages/{pageId}:move-to-hub)
+	MovePageToHub(w http.ResponseWriter, r *http.Request, pageId PageId, params MovePageToHubParams)
+	// PreviewPageMoveToHub Preview a page's move to another hub
+	// (POST /pages/{pageId}:move-to-hub-preview)
+	PreviewPageMoveToHub(w http.ResponseWriter, r *http.Request, pageId PageId)
 	// PublishPage Publish what waits on a page
 	// (POST /pages/{pageId}:publish)
 	PublishPage(w http.ResponseWriter, r *http.Request, pageId PageId, params PublishPageParams)
@@ -60745,6 +60775,101 @@ func (siw *ServerInterfaceWrapper) MovePage(w http.ResponseWriter, r *http.Reque
 	handler.ServeHTTP(w, r)
 }
 
+// MovePageToHub operation middleware
+func (siw *ServerInterfaceWrapper) MovePageToHub(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "pageId" -------------
+	var pageId PageId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "pageId", r.PathValue("pageId"), &pageId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "pageId", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params MovePageToHubParams
+
+	headers := r.Header
+
+	// ------------- Optional header parameter "Idempotency-Key" -------------
+	if valueList, found := headers[http.CanonicalHeaderKey("Idempotency-Key")]; found {
+		var IdempotencyKey IdempotencyKey
+		n := len(valueList)
+		if n != 1 {
+			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "Idempotency-Key", Count: n})
+			return
+		}
+
+		err = runtime.BindStyledParameterWithOptions("simple", "Idempotency-Key", valueList[0], &IdempotencyKey, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: "uuid"})
+		if err != nil {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "Idempotency-Key", Err: err})
+			return
+		}
+
+		params.IdempotencyKey = &IdempotencyKey
+
+	}
+
+	// ------------- Optional header parameter "If-Match" -------------
+	if valueList, found := headers[http.CanonicalHeaderKey("If-Match")]; found {
+		var IfMatch IfMatch
+		n := len(valueList)
+		if n != 1 {
+			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "If-Match", Count: n})
+			return
+		}
+
+		err = runtime.BindStyledParameterWithOptions("simple", "If-Match", valueList[0], &IfMatch, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""})
+		if err != nil {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "If-Match", Err: err})
+			return
+		}
+
+		params.IfMatch = &IfMatch
+
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.MovePageToHub(w, r, pageId, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// PreviewPageMoveToHub operation middleware
+func (siw *ServerInterfaceWrapper) PreviewPageMoveToHub(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "pageId" -------------
+	var pageId PageId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "pageId", r.PathValue("pageId"), &pageId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "pageId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.PreviewPageMoveToHub(w, r, pageId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // PublishPage operation middleware
 func (siw *ServerInterfaceWrapper) PublishPage(w http.ResponseWriter, r *http.Request) {
 
@@ -70396,6 +70521,8 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/pages/{pageId}", wrapper.ReadPage)
 	m.HandleFunc(http.MethodPatch+" "+options.BaseURL+"/pages/{pageId}", wrapper.UpdatePage)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/pages/{pageId}:move", wrapper.MovePage)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/pages/{pageId}:move-to-hub", wrapper.MovePageToHub)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/pages/{pageId}:move-to-hub-preview", wrapper.PreviewPageMoveToHub)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/pages/{pageId}:copy", wrapper.CopyPage)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/pages/{pageId}:restore", wrapper.RestorePage)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/pages/{pageId}:verify", wrapper.VerifyPage)

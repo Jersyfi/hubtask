@@ -502,6 +502,7 @@ var restDoors = map[string]restDoor{
 	"moveCiAsset":                       {UseCase: "MoveCiAsset", Status: 200, Query: []string(nil), IfMatch: true, IfMatchAs: "", StepUp: false, BodyRequired: true, ETag: "version", BodyAs: "", Location: "", NullClears: false, Integers: []string(nil)},
 	"moveContainer":                     {UseCase: "MoveContainer", Status: 200, Query: []string(nil), IfMatch: false, IfMatchAs: "", StepUp: false, BodyRequired: true, ETag: "version", BodyAs: "", Location: "", NullClears: false, Integers: []string(nil)},
 	"movePage":                          {UseCase: "MovePage", Status: 200, Query: []string(nil), IfMatch: true, IfMatchAs: "", StepUp: false, BodyRequired: true, ETag: "version", BodyAs: "", Location: "", NullClears: false, Integers: []string(nil)},
+	"movePageToHub":                     {UseCase: "MovePageToHub", Status: 200, Query: []string(nil), IfMatch: true, IfMatchAs: "", StepUp: false, BodyRequired: true, ETag: "version", BodyAs: "", Location: "", NullClears: false, Integers: []string(nil)},
 	"moveTenantPlan":                    {UseCase: "MoveTenantPlan", Status: 200, Query: []string(nil), IfMatch: false, IfMatchAs: "", StepUp: false, BodyRequired: true, ETag: "", BodyAs: "", Location: "", NullClears: false, Integers: []string{"expected_version"}},
 	"moveWhiteboard":                    {UseCase: "MoveWhiteboard", Status: 200, Query: []string(nil), IfMatch: true, IfMatchAs: "", StepUp: false, BodyRequired: true, ETag: "version", BodyAs: "", Location: "", NullClears: false, Integers: []string(nil)},
 	"moveWorkItem":                      {UseCase: "MoveWorkItem", Status: 200, Query: []string(nil), IfMatch: false, IfMatchAs: "", StepUp: false, BodyRequired: true, ETag: "item.version", BodyAs: "", Location: "", NullClears: true, Integers: []string(nil)},
@@ -526,6 +527,7 @@ var restDoors = map[string]restDoor{
 	"previewLevelChange":                {UseCase: "PreviewLevelChange", Status: 200, Query: []string(nil), IfMatch: false, IfMatchAs: "", StepUp: false, BodyRequired: true, ETag: "", BodyAs: "", Location: "", NullClears: false, Integers: []string{"nests", "position"}},
 	"previewModuleOptionReach":          {UseCase: "PreviewModuleOptionReach", Status: 200, Query: []string{"collection_id", "hub_id"}, IfMatch: false, IfMatchAs: "", StepUp: false, BodyRequired: false, ETag: "", BodyAs: "", Location: "", NullClears: false, Integers: []string(nil)},
 	"previewModuleReach":                {UseCase: "PreviewModuleReach", Status: 200, Query: []string{"hub_id", "switch"}, IfMatch: false, IfMatchAs: "", StepUp: false, BodyRequired: false, ETag: "", BodyAs: "", Location: "", NullClears: false, Integers: []string(nil)},
+	"previewPageMoveToHub":              {UseCase: "PreviewPageMoveToHub", Status: 200, Query: []string(nil), IfMatch: false, IfMatchAs: "", StepUp: false, BodyRequired: true, ETag: "", BodyAs: "", Location: "", NullClears: false, Integers: []string(nil)},
 	"previewRetentionPolicy":            {UseCase: "PreviewRetentionPolicy", Status: 200, Query: []string(nil), IfMatch: false, IfMatchAs: "", StepUp: false, BodyRequired: false, ETag: "", BodyAs: "", Location: "", NullClears: false, Integers: []string(nil)},
 	"previewWorkflowPublish":            {UseCase: "PreviewWorkflowPublish", Status: 200, Query: []string(nil), IfMatch: false, IfMatchAs: "", StepUp: false, BodyRequired: false, ETag: "", BodyAs: "", Location: "", NullClears: false, Integers: []string(nil)},
 	"previewWorkflowScheme":             {UseCase: "PreviewWorkflowScheme", Status: 200, Query: []string(nil), IfMatch: false, IfMatchAs: "", StepUp: false, BodyRequired: true, ETag: "", BodyAs: "", Location: "", NullClears: false, Integers: []string(nil)},
@@ -4129,6 +4131,13 @@ func (c *RestController) MovePage(w http.ResponseWriter, r *http.Request, pageId
 	c.door(w, r, restDoors["movePage"], usecase.Input{"page_id": pageId.String()}, params, &body, &answer)
 }
 
+// MovePageToHub answers POST /pages/{pageId}:move-to-hub by the generated mapping.
+func (c *RestController) MovePageToHub(w http.ResponseWriter, r *http.Request, pageId openapi.PageId, params openapi.MovePageToHubParams) {
+	var body openapi.MovePageToHubJSONRequestBody
+	var answer openapi.Page
+	c.door(w, r, restDoors["movePageToHub"], usecase.Input{"page_id": pageId.String()}, params, &body, &answer)
+}
+
 // MoveTenantPlan answers POST /admin/tenants/{tenantId}:move-plan by the generated mapping.
 func (c *RestController) MoveTenantPlan(w http.ResponseWriter, r *http.Request, tenantId openapi.AdminTenantId, params openapi.MoveTenantPlanParams) {
 	var body openapi.MoveTenantPlanJSONRequestBody
@@ -4306,6 +4315,13 @@ func (c *RestController) PreviewModuleOptionReach(w http.ResponseWriter, r *http
 func (c *RestController) PreviewModuleReach(w http.ResponseWriter, r *http.Request, module openapi.Module, params openapi.PreviewModuleReachParams) {
 	var answer openapi.ModuleReach
 	c.door(w, r, restDoors["previewModuleReach"], usecase.Input{"module": string(module)}, params, nil, &answer)
+}
+
+// PreviewPageMoveToHub answers POST /pages/{pageId}:move-to-hub-preview by the generated mapping.
+func (c *RestController) PreviewPageMoveToHub(w http.ResponseWriter, r *http.Request, pageId openapi.PageId) {
+	var body openapi.PreviewPageMoveToHubJSONRequestBody
+	var answer openapi.ContainerMovePreview
+	c.door(w, r, restDoors["previewPageMoveToHub"], usecase.Input{"page_id": pageId.String()}, nil, &body, &answer)
 }
 
 // PreviewRetentionPolicy answers POST /retention-policies/{policyId}:preview by the generated mapping.

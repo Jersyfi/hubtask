@@ -3541,6 +3541,14 @@ class Client:
         """Move a page"""
         return self._call("POST", "/pages/{pageId}:move", {"pageId": page_id}, None, {"If-Match": if_match}, body, "json", "application/json", "json")
 
+    def move_page_to_hub(self, page_id: str, body: "PageMoveToHub", *, idempotency_key: str | None = None, if_match: str | None = None) -> "Page":
+        """Move a page to another hub"""
+        return self._call("POST", "/pages/{pageId}:move-to-hub", {"pageId": page_id}, None, {"Idempotency-Key": idempotency_key, "If-Match": if_match}, body, "json", "application/json", "json")
+
+    def preview_page_move_to_hub(self, page_id: str, body: "PageMoveToHub") -> "ContainerMovePreview":
+        """Preview a page's move to another hub"""
+        return self._call("POST", "/pages/{pageId}:move-to-hub-preview", {"pageId": page_id}, None, {}, body, "json", "application/json", "json")
+
     def copy_page(self, page_id: str, body: dict[str, Any]) -> "Page":
         """Copy a page"""
         return self._call("POST", "/pages/{pageId}:copy", {"pageId": page_id}, None, {}, body, "json", "application/json", "json")

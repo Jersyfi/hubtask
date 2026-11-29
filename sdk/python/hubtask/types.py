@@ -6364,6 +6364,10 @@ class PageMove(TypedDict, total=False):
     parent_id: str
     after_id: str
 
+class PageMoveToHub(TypedDict, total=False):
+    target_hub_id: Required[str]
+    after_id: str
+
 class PageVerify(TypedDict, total=False):
     verified_until: str
     owner_id: str

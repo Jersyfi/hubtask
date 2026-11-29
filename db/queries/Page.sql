@@ -121,6 +121,19 @@ UPDATE page AS t SET deleted_at = sqlc.arg('at'), updated_by = sqlc.arg('by'), u
   deleted_by_type = NULLIF(sqlc.arg('by_type')::text, ''), deleted_by_id = sqlc.arg('by'), version = t.version + 1
 WHERE t.tenant_id = current_tenant_id() AND t.id IN (SELECT id FROM down) AND t.deleted_at IS NULL;
 
+-- name: MovePageSubtreeToHub :execrows
+-- Writes the target hub on the page and every page under it, trashed ones included, so that none is
+-- left in a space its parent has left; a daily note is one of its old space alone.
+WITH RECURSIVE down (id, depth) AS (
+  SELECT p.id, 0 FROM page p WHERE p.tenant_id = current_tenant_id() AND p.id = sqlc.arg('id')
+  UNION ALL
+  SELECT p.id, down.depth + 1 FROM page p JOIN down ON p.parent_id = down.id
+   WHERE p.tenant_id = current_tenant_id() AND down.depth < 16
+)
+UPDATE page AS t SET hub_id = sqlc.arg('hub_id'), daily_for = NULL, updated_by = sqlc.arg('by'),
+  updated_at = sqlc.arg('at'), version = t.version + 1
+WHERE t.tenant_id = current_tenant_id() AND t.id IN (SELECT id FROM down);
+
 -- name: RestorePageSubtree :execrows
 -- Brings back the page and the pages trashed with it - at the same moment - and not a page under
 -- it that was trashed on its own before.

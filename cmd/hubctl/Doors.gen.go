@@ -2312,6 +2312,24 @@ var generatedCommands = []door{
 			{Name: "parent_id", Kind: "uuid", Help: "The page it moves under; absent for the top of the space", Required: false},
 		},
 		HasBody: true, BodyRequired: true, IfMatch: true, StepUp: false, List: false, Columns: []string{"id", "title", "version"}},
+	{Group: "page", Verb: "move-to-hub", OperationID: "movePageToHub", Method: "POST", Path: "/pages/{pageId}:move-to-hub", Summary: "Move a page to another hub",
+		PathParams: []doorParam{
+			{Name: "pageId", Kind: "uuid", Help: "", Required: true},
+		},
+		Body: []doorParam{
+			{Name: "after_id", Kind: "uuid", Help: "The page or whiteboard at the top of the target space it follows; absent to place it first", Required: false},
+			{Name: "target_hub_id", Kind: "uuid", Help: "The hub the page moves to", Required: true},
+		},
+		HasBody: true, BodyRequired: true, IfMatch: true, StepUp: false, List: false, Columns: []string{"id", "title", "version"}},
+	{Group: "page", Verb: "move-to-hub preview", OperationID: "previewPageMoveToHub", Method: "POST", Path: "/pages/{pageId}:move-to-hub-preview", Summary: "Preview a page's move to another hub",
+		PathParams: []doorParam{
+			{Name: "pageId", Kind: "uuid", Help: "", Required: true},
+		},
+		Body: []doorParam{
+			{Name: "after_id", Kind: "uuid", Help: "The page or whiteboard at the top of the target space it follows; absent to place it first", Required: false},
+			{Name: "target_hub_id", Kind: "uuid", Help: "The hub the page moves to", Required: true},
+		},
+		HasBody: true, BodyRequired: true, IfMatch: false, StepUp: false, List: false, Columns: []string{"movable"}},
 	{Group: "page", Verb: "personal", OperationID: "readPersonalSpace", Method: "GET", Path: "/pages:personal", Summary: "My own notes' space",
 		HasBody: false, BodyRequired: false, IfMatch: false, StepUp: false, List: false, Columns: []string{"hub_id"}},
 	{Group: "page", Verb: "publish", OperationID: "publishPageToPortal", Method: "POST", Path: "/pages/{pageId}/articles", Summary: "Publish a page to a service's portal",

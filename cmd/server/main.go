@@ -2638,6 +2638,8 @@ func run() error {
 		knowledgeservice.ListPages{Space: pageSpace}.Descriptor(),
 		knowledgeservice.UpdatePage{Space: pageSpace}.Descriptor(),
 		knowledgeservice.MovePage{Space: pageSpace}.Descriptor(),
+		knowledgeservice.MovePageToHub{Space: pageSpace}.Descriptor(),
+		knowledgeservice.PreviewPageMoveToHub{Space: pageSpace}.Descriptor(),
 		knowledgeservice.TrashPage{Space: pageSpace}.Descriptor(),
 		knowledgeservice.RestorePage{Space: pageSpace}.Descriptor(),
 		knowledgeservice.ListTrashedPages{Space: pageSpace}.Descriptor(),

@@ -135,6 +135,8 @@ func Descriptors() []usecase.Descriptor {
 		knowledgeservice.ListPages{}.Descriptor(),
 		knowledgeservice.UpdatePage{}.Descriptor(),
 		knowledgeservice.MovePage{}.Descriptor(),
+		knowledgeservice.MovePageToHub{}.Descriptor(),
+		knowledgeservice.PreviewPageMoveToHub{}.Descriptor(),
 		knowledgeservice.TrashPage{}.Descriptor(),
 		knowledgeservice.RestorePage{}.Descriptor(),
 		knowledgeservice.ListTrashedPages{}.Descriptor(),

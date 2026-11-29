@@ -23226,6 +23226,15 @@ type PageMove struct {
 	ParentId *openapi_types.UUID `json:"parent_id,omitempty"`
 }
 
+// PageMoveToHub defines model for PageMoveToHub.
+type PageMoveToHub struct {
+	// AfterId The page or whiteboard at the top of the target space it follows; absent to place it first.
+	AfterId *openapi_types.UUID `json:"after_id,omitempty"`
+
+	// TargetHubId The hub the page moves to.
+	TargetHubId openapi_types.UUID `json:"target_hub_id"`
+}
+
 // PagePublicLink defines model for PagePublicLink.
 type PagePublicLink struct {
 	CreatedAt time.Time           `json:"created_at"`
@@ -32336,6 +32345,15 @@ type MovePageParams struct {
 	IfMatch *IfMatch `json:"If-Match,omitempty"`
 }
 
+// MovePageToHubParams defines parameters for MovePageToHub.
+type MovePageToHubParams struct {
+	// IdempotencyKey A UUID; identical requests return the same result for 24 h. Two answers are not kept: a `5xx`, and `403 auth.step_up_required` - neither is an outcome of the request, so the repeat reaches the operation again. A client that is asked for a proof retries with the proof under the same key.
+	IdempotencyKey *IdempotencyKey `json:"Idempotency-Key,omitempty"`
+
+	// IfMatch The ETag of the state last read (optimistic locking).
+	IfMatch *IfMatch `json:"If-Match,omitempty"`
+}
+
 // PublishPageParams defines parameters for PublishPage.
 type PublishPageParams struct {
 	// IfMatch The ETag of the state last read (optimistic locking).
@@ -34234,6 +34252,12 @@ type SetPageLabelsJSONRequestBody SetPageLabelsJSONBody
 
 // MovePageJSONRequestBody defines body for MovePage for application/json ContentType.
 type MovePageJSONRequestBody = PageMove
+
+// MovePageToHubJSONRequestBody defines body for MovePageToHub for application/json ContentType.
+type MovePageToHubJSONRequestBody = PageMoveToHub
+
+// PreviewPageMoveToHubJSONRequestBody defines body for PreviewPageMoveToHub for application/json ContentType.
+type PreviewPageMoveToHubJSONRequestBody = PageMoveToHub
 
 // RestrictPageJSONRequestBody defines body for RestrictPage for application/json ContentType.
 type RestrictPageJSONRequestBody = PageRestrict
@@ -43945,6 +43969,42 @@ type ClientInterface interface {
 	//
 	// Corresponds with POST /pages/{pageId}:move (the `MovePage` operationId).
 	MovePage(ctx context.Context, pageId PageId, params *MovePageParams, body MovePageJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// MovePageToHubWithBody Move a page to another hub
+	//
+	// Moves the page, with the pages under it, to the top of `target_hub_id`'s space, after `after_id` or first. The pages keep their ids, versions, comments and references. The whiteboards under them stay in the hub they leave, where the page stood. A restriction keeps only the people who read the target hub, and the moved page carries the restriction of the pages above it as its own; a daily note becomes an ordinary note there. Refused with the obstacles `:move-to-hub-preview` names: `access.not_permitted` (403), `pages.move_same_hub` and `pages.move_is_post` (422), `pages.move_is_article` (409, a page published as an article stays with its hub) and `pages.space_full` (409). Needs WRITE_ITEMS on the page's hub and on the target hub.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /pages/{pageId}:move-to-hub (the `MovePageToHub` operationId).
+	MovePageToHubWithBody(ctx context.Context, pageId PageId, params *MovePageToHubParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// MovePageToHub Move a page to another hub
+	//
+	// Moves the page, with the pages under it, to the top of `target_hub_id`'s space, after `after_id` or first. The pages keep their ids, versions, comments and references. The whiteboards under them stay in the hub they leave, where the page stood. A restriction keeps only the people who read the target hub, and the moved page carries the restriction of the pages above it as its own; a daily note becomes an ordinary note there. Refused with the obstacles `:move-to-hub-preview` names: `access.not_permitted` (403), `pages.move_same_hub` and `pages.move_is_post` (422), `pages.move_is_article` (409, a page published as an article stays with its hub) and `pages.space_full` (409). Needs WRITE_ITEMS on the page's hub and on the target hub.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /pages/{pageId}:move-to-hub (the `MovePageToHub` operationId).
+	MovePageToHub(ctx context.Context, pageId PageId, params *MovePageToHubParams, body MovePageToHubJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// PreviewPageMoveToHubWithBody Preview a page's move to another hub
+	//
+	// Takes the body `:move-to-hub` takes and writes nothing. Answers whether the move can be made, its obstacles - the codes `:move-to-hub` refuses with (`access.not_permitted` for a target hub where the caller lacks WRITE_ITEMS, `pages.move_same_hub`, `pages.move_is_post`, `pages.move_is_article`, `pages.space_full`) - and its consequences: `pages.move_takes_subpages` (`count`, the pages under it that go with it), `pages.move_loses_access` (`count` and `account_ids`, the people who would no longer read it), `pages.move_drops_restriction` (`count` and `account_ids`, the people a restriction names who do not read the target hub) and `pages.move_leaves_boards` (`count`, the whiteboards under it that stay). Needs WRITE_ITEMS on the page's hub.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /pages/{pageId}:move-to-hub-preview (the `PreviewPageMoveToHub` operationId).
+	PreviewPageMoveToHubWithBody(ctx context.Context, pageId PageId, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// PreviewPageMoveToHub Preview a page's move to another hub
+	//
+	// Takes the body `:move-to-hub` takes and writes nothing. Answers whether the move can be made, its obstacles - the codes `:move-to-hub` refuses with (`access.not_permitted` for a target hub where the caller lacks WRITE_ITEMS, `pages.move_same_hub`, `pages.move_is_post`, `pages.move_is_article`, `pages.space_full`) - and its consequences: `pages.move_takes_subpages` (`count`, the pages under it that go with it), `pages.move_loses_access` (`count` and `account_ids`, the people who would no longer read it), `pages.move_drops_restriction` (`count` and `account_ids`, the people a restriction names who do not read the target hub) and `pages.move_leaves_boards` (`count`, the whiteboards under it that stay). Needs WRITE_ITEMS on the page's hub.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /pages/{pageId}:move-to-hub-preview (the `PreviewPageMoveToHub` operationId).
+	PreviewPageMoveToHub(ctx context.Context, pageId PageId, body PreviewPageMoveToHubJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// PublishPage Publish what waits on a page
 	//
@@ -66110,6 +66170,82 @@ func (c *Client) MovePageWithBody(ctx context.Context, pageId PageId, params *Mo
 // Corresponds with POST /pages/{pageId}:move (the `MovePage` operationId).
 func (c *Client) MovePage(ctx context.Context, pageId PageId, params *MovePageParams, body MovePageJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewMovePageRequest(c.Server, pageId, params, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// MovePageToHubWithBody Move a page to another hub
+//
+// Moves the page, with the pages under it, to the top of `target_hub_id`'s space, after `after_id` or first. The pages keep their ids, versions, comments and references. The whiteboards under them stay in the hub they leave, where the page stood. A restriction keeps only the people who read the target hub, and the moved page carries the restriction of the pages above it as its own; a daily note becomes an ordinary note there. Refused with the obstacles `:move-to-hub-preview` names: `access.not_permitted` (403), `pages.move_same_hub` and `pages.move_is_post` (422), `pages.move_is_article` (409, a page published as an article stays with its hub) and `pages.space_full` (409). Needs WRITE_ITEMS on the page's hub and on the target hub.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /pages/{pageId}:move-to-hub (the `MovePageToHub` operationId).
+func (c *Client) MovePageToHubWithBody(ctx context.Context, pageId PageId, params *MovePageToHubParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewMovePageToHubRequestWithBody(c.Server, pageId, params, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// MovePageToHub Move a page to another hub
+//
+// Moves the page, with the pages under it, to the top of `target_hub_id`'s space, after `after_id` or first. The pages keep their ids, versions, comments and references. The whiteboards under them stay in the hub they leave, where the page stood. A restriction keeps only the people who read the target hub, and the moved page carries the restriction of the pages above it as its own; a daily note becomes an ordinary note there. Refused with the obstacles `:move-to-hub-preview` names: `access.not_permitted` (403), `pages.move_same_hub` and `pages.move_is_post` (422), `pages.move_is_article` (409, a page published as an article stays with its hub) and `pages.space_full` (409). Needs WRITE_ITEMS on the page's hub and on the target hub.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /pages/{pageId}:move-to-hub (the `MovePageToHub` operationId).
+func (c *Client) MovePageToHub(ctx context.Context, pageId PageId, params *MovePageToHubParams, body MovePageToHubJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewMovePageToHubRequest(c.Server, pageId, params, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// PreviewPageMoveToHubWithBody Preview a page's move to another hub
+//
+// Takes the body `:move-to-hub` takes and writes nothing. Answers whether the move can be made, its obstacles - the codes `:move-to-hub` refuses with (`access.not_permitted` for a target hub where the caller lacks WRITE_ITEMS, `pages.move_same_hub`, `pages.move_is_post`, `pages.move_is_article`, `pages.space_full`) - and its consequences: `pages.move_takes_subpages` (`count`, the pages under it that go with it), `pages.move_loses_access` (`count` and `account_ids`, the people who would no longer read it), `pages.move_drops_restriction` (`count` and `account_ids`, the people a restriction names who do not read the target hub) and `pages.move_leaves_boards` (`count`, the whiteboards under it that stay). Needs WRITE_ITEMS on the page's hub.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /pages/{pageId}:move-to-hub-preview (the `PreviewPageMoveToHub` operationId).
+func (c *Client) PreviewPageMoveToHubWithBody(ctx context.Context, pageId PageId, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewPreviewPageMoveToHubRequestWithBody(c.Server, pageId, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// PreviewPageMoveToHub Preview a page's move to another hub
+//
+// Takes the body `:move-to-hub` takes and writes nothing. Answers whether the move can be made, its obstacles - the codes `:move-to-hub` refuses with (`access.not_permitted` for a target hub where the caller lacks WRITE_ITEMS, `pages.move_same_hub`, `pages.move_is_post`, `pages.move_is_article`, `pages.space_full`) - and its consequences: `pages.move_takes_subpages` (`count`, the pages under it that go with it), `pages.move_loses_access` (`count` and `account_ids`, the people who would no longer read it), `pages.move_drops_restriction` (`count` and `account_ids`, the people a restriction names who do not read the target hub) and `pages.move_leaves_boards` (`count`, the whiteboards under it that stay). Needs WRITE_ITEMS on the page's hub.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /pages/{pageId}:move-to-hub-preview (the `PreviewPageMoveToHub` operationId).
+func (c *Client) PreviewPageMoveToHub(ctx context.Context, pageId PageId, body PreviewPageMoveToHubJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewPreviewPageMoveToHubRequest(c.Server, pageId, body)
 	if err != nil {
 		return nil, err
 	}
@@ -105426,6 +105562,126 @@ func NewMovePageRequestWithBody(server string, pageId PageId, params *MovePagePa
 	return req, nil
 }
 
+// NewMovePageToHubRequest calls the generic MovePageToHub builder with application/json body
+func NewMovePageToHubRequest(server string, pageId PageId, params *MovePageToHubParams, body MovePageToHubJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := json.Marshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewMovePageToHubRequestWithBody(server, pageId, params, "application/json", bodyReader)
+}
+
+// NewMovePageToHubRequestWithBody constructs an http.Request for the MovePageToHub method, with any body, and a specified content type
+func NewMovePageToHubRequestWithBody(server string, pageId PageId, params *MovePageToHubParams, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "pageId", pageId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/pages/%s:move-to-hub", pathParam0)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	if params != nil {
+
+		if params.IdempotencyKey != nil {
+			var headerParam0 string
+
+			headerParam0, err = runtime.StyleParamWithOptions("simple", false, "Idempotency-Key", *params.IdempotencyKey, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: "uuid"})
+			if err != nil {
+				return nil, err
+			}
+
+			req.Header.Set("Idempotency-Key", headerParam0)
+		}
+
+		if params.IfMatch != nil {
+			var headerParam1 string
+
+			headerParam1, err = runtime.StyleParamWithOptions("simple", false, "If-Match", *params.IfMatch, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return nil, err
+			}
+
+			req.Header.Set("If-Match", headerParam1)
+		}
+
+	}
+
+	return req, nil
+}
+
+// NewPreviewPageMoveToHubRequest calls the generic PreviewPageMoveToHub builder with application/json body
+func NewPreviewPageMoveToHubRequest(server string, pageId PageId, body PreviewPageMoveToHubJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := json.Marshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewPreviewPageMoveToHubRequestWithBody(server, pageId, "application/json", bodyReader)
+}
+
+// NewPreviewPageMoveToHubRequestWithBody constructs an http.Request for the PreviewPageMoveToHub method, with any body, and a specified content type
+func NewPreviewPageMoveToHubRequestWithBody(server string, pageId PageId, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "pageId", pageId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/pages/%s:move-to-hub-preview", pathParam0)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
 // NewPublishPageRequest constructs an http.Request for the PublishPage method
 func NewPublishPageRequest(server string, pageId PageId, params *PublishPageParams) (*http.Request, error) {
 	var err error
@@ -127850,6 +128106,42 @@ type ClientWithResponsesInterface interface {
 	//
 	// Corresponds with POST /pages/{pageId}:move (the `MovePage` operationId).
 	MovePageWithResponse(ctx context.Context, pageId PageId, params *MovePageParams, body MovePageJSONRequestBody, reqEditors ...RequestEditorFn) (*MovePageResult, error)
+
+	// MovePageToHubWithBodyWithResponse Move a page to another hub
+	//
+	// Moves the page, with the pages under it, to the top of `target_hub_id`'s space, after `after_id` or first. The pages keep their ids, versions, comments and references. The whiteboards under them stay in the hub they leave, where the page stood. A restriction keeps only the people who read the target hub, and the moved page carries the restriction of the pages above it as its own; a daily note becomes an ordinary note there. Refused with the obstacles `:move-to-hub-preview` names: `access.not_permitted` (403), `pages.move_same_hub` and `pages.move_is_post` (422), `pages.move_is_article` (409, a page published as an article stays with its hub) and `pages.space_full` (409). Needs WRITE_ITEMS on the page's hub and on the target hub.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /pages/{pageId}:move-to-hub (the `MovePageToHub` operationId).
+	MovePageToHubWithBodyWithResponse(ctx context.Context, pageId PageId, params *MovePageToHubParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*MovePageToHubResult, error)
+
+	// MovePageToHubWithResponse Move a page to another hub
+	//
+	// Moves the page, with the pages under it, to the top of `target_hub_id`'s space, after `after_id` or first. The pages keep their ids, versions, comments and references. The whiteboards under them stay in the hub they leave, where the page stood. A restriction keeps only the people who read the target hub, and the moved page carries the restriction of the pages above it as its own; a daily note becomes an ordinary note there. Refused with the obstacles `:move-to-hub-preview` names: `access.not_permitted` (403), `pages.move_same_hub` and `pages.move_is_post` (422), `pages.move_is_article` (409, a page published as an article stays with its hub) and `pages.space_full` (409). Needs WRITE_ITEMS on the page's hub and on the target hub.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /pages/{pageId}:move-to-hub (the `MovePageToHub` operationId).
+	MovePageToHubWithResponse(ctx context.Context, pageId PageId, params *MovePageToHubParams, body MovePageToHubJSONRequestBody, reqEditors ...RequestEditorFn) (*MovePageToHubResult, error)
+
+	// PreviewPageMoveToHubWithBodyWithResponse Preview a page's move to another hub
+	//
+	// Takes the body `:move-to-hub` takes and writes nothing. Answers whether the move can be made, its obstacles - the codes `:move-to-hub` refuses with (`access.not_permitted` for a target hub where the caller lacks WRITE_ITEMS, `pages.move_same_hub`, `pages.move_is_post`, `pages.move_is_article`, `pages.space_full`) - and its consequences: `pages.move_takes_subpages` (`count`, the pages under it that go with it), `pages.move_loses_access` (`count` and `account_ids`, the people who would no longer read it), `pages.move_drops_restriction` (`count` and `account_ids`, the people a restriction names who do not read the target hub) and `pages.move_leaves_boards` (`count`, the whiteboards under it that stay). Needs WRITE_ITEMS on the page's hub.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /pages/{pageId}:move-to-hub-preview (the `PreviewPageMoveToHub` operationId).
+	PreviewPageMoveToHubWithBodyWithResponse(ctx context.Context, pageId PageId, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*PreviewPageMoveToHubResult, error)
+
+	// PreviewPageMoveToHubWithResponse Preview a page's move to another hub
+	//
+	// Takes the body `:move-to-hub` takes and writes nothing. Answers whether the move can be made, its obstacles - the codes `:move-to-hub` refuses with (`access.not_permitted` for a target hub where the caller lacks WRITE_ITEMS, `pages.move_same_hub`, `pages.move_is_post`, `pages.move_is_article`, `pages.space_full`) - and its consequences: `pages.move_takes_subpages` (`count`, the pages under it that go with it), `pages.move_loses_access` (`count` and `account_ids`, the people who would no longer read it), `pages.move_drops_restriction` (`count` and `account_ids`, the people a restriction names who do not read the target hub) and `pages.move_leaves_boards` (`count`, the whiteboards under it that stay). Needs WRITE_ITEMS on the page's hub.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /pages/{pageId}:move-to-hub-preview (the `PreviewPageMoveToHub` operationId).
+	PreviewPageMoveToHubWithResponse(ctx context.Context, pageId PageId, body PreviewPageMoveToHubJSONRequestBody, reqEditors ...RequestEditorFn) (*PreviewPageMoveToHubResult, error)
 
 	// PublishPageWithResponse Publish what waits on a page
 	//
@@ -164379,6 +164671,102 @@ func (r MovePageResult) ContentType() string {
 	return ""
 }
 
+type MovePageToHubResult struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *Page
+	// ApplicationproblemJSON4XX the response for an HTTP 4XX `application/problem+json` response
+	ApplicationproblemJSON4XX *Problem
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r MovePageToHubResult) GetJSON200() *Page {
+	return r.JSON200
+}
+
+// GetApplicationproblemJSON4XX returns the response for an HTTP 4XX `application/problem+json` response
+func (r MovePageToHubResult) GetApplicationproblemJSON4XX() *Problem {
+	return r.ApplicationproblemJSON4XX
+}
+
+// GetBody returns the raw response body bytes
+func (r MovePageToHubResult) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r MovePageToHubResult) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r MovePageToHubResult) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r MovePageToHubResult) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type PreviewPageMoveToHubResult struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *ContainerMovePreview
+	// ApplicationproblemJSON4XX the response for an HTTP 4XX `application/problem+json` response
+	ApplicationproblemJSON4XX *Problem
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r PreviewPageMoveToHubResult) GetJSON200() *ContainerMovePreview {
+	return r.JSON200
+}
+
+// GetApplicationproblemJSON4XX returns the response for an HTTP 4XX `application/problem+json` response
+func (r PreviewPageMoveToHubResult) GetApplicationproblemJSON4XX() *Problem {
+	return r.ApplicationproblemJSON4XX
+}
+
+// GetBody returns the raw response body bytes
+func (r PreviewPageMoveToHubResult) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r PreviewPageMoveToHubResult) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r PreviewPageMoveToHubResult) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r PreviewPageMoveToHubResult) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
 type PublishPageResult struct {
 	Body         []byte
 	HTTPResponse *http.Response
@@ -193083,6 +193471,66 @@ func (c *ClientWithResponses) MovePageWithResponse(ctx context.Context, pageId P
 		return nil, err
 	}
 	return ParseMovePageResult(rsp)
+}
+
+// MovePageToHubWithBodyWithResponse Move a page to another hub
+//
+// Moves the page, with the pages under it, to the top of `target_hub_id`'s space, after `after_id` or first. The pages keep their ids, versions, comments and references. The whiteboards under them stay in the hub they leave, where the page stood. A restriction keeps only the people who read the target hub, and the moved page carries the restriction of the pages above it as its own; a daily note becomes an ordinary note there. Refused with the obstacles `:move-to-hub-preview` names: `access.not_permitted` (403), `pages.move_same_hub` and `pages.move_is_post` (422), `pages.move_is_article` (409, a page published as an article stays with its hub) and `pages.space_full` (409). Needs WRITE_ITEMS on the page's hub and on the target hub.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /pages/{pageId}:move-to-hub (the `MovePageToHub` operationId).
+func (c *ClientWithResponses) MovePageToHubWithBodyWithResponse(ctx context.Context, pageId PageId, params *MovePageToHubParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*MovePageToHubResult, error) {
+	rsp, err := c.MovePageToHubWithBody(ctx, pageId, params, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseMovePageToHubResult(rsp)
+}
+
+// MovePageToHubWithResponse Move a page to another hub
+//
+// Moves the page, with the pages under it, to the top of `target_hub_id`'s space, after `after_id` or first. The pages keep their ids, versions, comments and references. The whiteboards under them stay in the hub they leave, where the page stood. A restriction keeps only the people who read the target hub, and the moved page carries the restriction of the pages above it as its own; a daily note becomes an ordinary note there. Refused with the obstacles `:move-to-hub-preview` names: `access.not_permitted` (403), `pages.move_same_hub` and `pages.move_is_post` (422), `pages.move_is_article` (409, a page published as an article stays with its hub) and `pages.space_full` (409). Needs WRITE_ITEMS on the page's hub and on the target hub.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /pages/{pageId}:move-to-hub (the `MovePageToHub` operationId).
+func (c *ClientWithResponses) MovePageToHubWithResponse(ctx context.Context, pageId PageId, params *MovePageToHubParams, body MovePageToHubJSONRequestBody, reqEditors ...RequestEditorFn) (*MovePageToHubResult, error) {
+	rsp, err := c.MovePageToHub(ctx, pageId, params, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseMovePageToHubResult(rsp)
+}
+
+// PreviewPageMoveToHubWithBodyWithResponse Preview a page's move to another hub
+//
+// Takes the body `:move-to-hub` takes and writes nothing. Answers whether the move can be made, its obstacles - the codes `:move-to-hub` refuses with (`access.not_permitted` for a target hub where the caller lacks WRITE_ITEMS, `pages.move_same_hub`, `pages.move_is_post`, `pages.move_is_article`, `pages.space_full`) - and its consequences: `pages.move_takes_subpages` (`count`, the pages under it that go with it), `pages.move_loses_access` (`count` and `account_ids`, the people who would no longer read it), `pages.move_drops_restriction` (`count` and `account_ids`, the people a restriction names who do not read the target hub) and `pages.move_leaves_boards` (`count`, the whiteboards under it that stay). Needs WRITE_ITEMS on the page's hub.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /pages/{pageId}:move-to-hub-preview (the `PreviewPageMoveToHub` operationId).
+func (c *ClientWithResponses) PreviewPageMoveToHubWithBodyWithResponse(ctx context.Context, pageId PageId, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*PreviewPageMoveToHubResult, error) {
+	rsp, err := c.PreviewPageMoveToHubWithBody(ctx, pageId, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParsePreviewPageMoveToHubResult(rsp)
+}
+
+// PreviewPageMoveToHubWithResponse Preview a page's move to another hub
+//
+// Takes the body `:move-to-hub` takes and writes nothing. Answers whether the move can be made, its obstacles - the codes `:move-to-hub` refuses with (`access.not_permitted` for a target hub where the caller lacks WRITE_ITEMS, `pages.move_same_hub`, `pages.move_is_post`, `pages.move_is_article`, `pages.space_full`) - and its consequences: `pages.move_takes_subpages` (`count`, the pages under it that go with it), `pages.move_loses_access` (`count` and `account_ids`, the people who would no longer read it), `pages.move_drops_restriction` (`count` and `account_ids`, the people a restriction names who do not read the target hub) and `pages.move_leaves_boards` (`count`, the whiteboards under it that stay). Needs WRITE_ITEMS on the page's hub.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /pages/{pageId}:move-to-hub-preview (the `PreviewPageMoveToHub` operationId).
+func (c *ClientWithResponses) PreviewPageMoveToHubWithResponse(ctx context.Context, pageId PageId, body PreviewPageMoveToHubJSONRequestBody, reqEditors ...RequestEditorFn) (*PreviewPageMoveToHubResult, error) {
+	rsp, err := c.PreviewPageMoveToHub(ctx, pageId, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParsePreviewPageMoveToHubResult(rsp)
 }
 
 // PublishPageWithResponse Publish what waits on a page
@@ -222633,6 +223081,72 @@ func ParseMovePageResult(rsp *http.Response) (*MovePageResult, error) {
 	switch {
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
 		var dest Page
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode/100 == 4:
+		var dest Problem
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON4XX = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseMovePageToHubResult parses an HTTP response from a MovePageToHubWithResponse call
+func ParseMovePageToHubResult(rsp *http.Response) (*MovePageToHubResult, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &MovePageToHubResult{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest Page
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode/100 == 4:
+		var dest Problem
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON4XX = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParsePreviewPageMoveToHubResult parses an HTTP response from a PreviewPageMoveToHubWithResponse call
+func ParsePreviewPageMoveToHubResult(rsp *http.Response) (*PreviewPageMoveToHubResult, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &PreviewPageMoveToHubResult{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest ContainerMovePreview
 		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
