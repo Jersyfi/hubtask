@@ -671,7 +671,7 @@ func (m Modules) record(
 		TenantID: actor.TenantID, Entity: Entity, EntityID: target, Op: changelog.Upsert,
 		ActorID: actor.AccountID, HLC: m.HLC.Next(), Payload: payload,
 	}
-	if at.Level == domain.LevelHub {
+	if at.Level == domain.LevelHub || at.Level == domain.LevelCollection {
 		change.ContainerID = target
 	}
 	return m.Changes.Record(ctx, change)
@@ -724,21 +724,57 @@ func (m Modules) announceHubs(ctx context.Context, actor appshared.ActorContext,
 // or locked a module is ListModules' to answer, to whoever may shape the place. layers run from
 // the installation to the place, the flag options' keys among them.
 func SwitchesRecord(at settingrepo.Place, states []module.State, layers []domain.Layer) map[string]any {
+	out := map[string]any{"hub_id": nil, "collection_id": nil, "modules": moduleRows(states, layers, nil)}
+	if at.Level == domain.LevelHub {
+		out["hub_id"] = at.ScopeID.String()
+	}
+	return out
+}
+
+// CollectionRecord is a collection's switches as a device holds them, filed under the collection
+// and naming its hub: each module as the collection resolves it, with only the options a
+// collection may decide (contract §16 of the levels concept); the rest it answers as its hub.
+func CollectionRecord(hubID, collectionID shared.ID, states []module.State, layers []domain.Layer) map[string]any {
+	return map[string]any{
+		"hub_id": hubID.String(), "collection_id": collectionID.String(),
+		"modules": moduleRows(states, layers, func(option module.Option) bool { return option.Collection }),
+	}
+}
+
+// moduleRows is each module with whether it is on and its options with whether each is in use,
+// the options kept by keep where it is given.
+func moduleRows(states []module.State, layers []domain.Layer, keep func(module.Option) bool) []any {
 	rows := make([]any, 0, len(states))
 	for _, state := range states {
 		options := make([]any, 0, len(state.Module.Options()))
 		for _, option := range state.Module.Options() {
+			if keep != nil && !keep(option) {
+				continue
+			}
 			options = append(options, map[string]any{
 				"option": option.Key, "on": module.ResolveOption(option, state.On(), layers...).InUse,
 			})
 		}
 		rows = append(rows, map[string]any{"module": string(state.Module), "on": state.On(), "options": options})
 	}
-	out := map[string]any{"hub_id": nil, "collection_id": nil, "modules": rows}
-	if at.Level == domain.LevelHub {
-		out["hub_id"] = at.ScopeID.String()
+	return rows
+}
+
+// announcePlace records the switches of the place an option's write changed, as they now stand.
+func (m Modules) announcePlace(ctx context.Context, actor appshared.ActorContext, where place) error {
+	if m.Changes == nil {
+		return nil
 	}
-	return out
+	layers, err := m.layers(ctx, where.walk, flagsOf()...)
+	if err != nil {
+		return err
+	}
+	states := module.Resolve(layers...)
+	payload := SwitchesRecord(where.at, states, layers)
+	if where.at.Level == domain.LevelCollection {
+		payload = CollectionRecord(where.collection.ParentID, where.target, states, layers)
+	}
+	return m.record(ctx, actor, where.target, where.at, payload)
 }
 
 // Records answers the switches' record of the workspace and of each hub named, keyed by the

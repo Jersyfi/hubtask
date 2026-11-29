@@ -192,8 +192,11 @@ place's identifier: the workspace's under no container, reaching every member an
 the capabilities' `modules_on` does; a hub's filed under the hub, reaching whoever may read it, as
 `ListContainerModules` answers. A record carries each module and whether it is on there, each of its
 options and whether it is in use there, and `collection_id` null - keys and booleans, never which
-level decided or locked it, which `ListModules` answers whoever may shape the place. `SetModule` records the place it wrote - with a workspace's switch also each hub it wrote
-a value into, the hubs chosen and the hubs given their state as their own. A change of the
+level decided or locked it, which `ListModules` answers whoever may shape the place. A
+collection's record is filed under the collection, names its hub and itself, and carries only the
+options a collection may decide; the rest it answers as its hub. `SetModule`, `SetModuleOption`
+and `SetModuleStandardSet` record the place they wrote - with a workspace's write also each hub it
+wrote a value into, the hubs chosen and the hubs given their state as their own. A change of the
 workspace's name or look - its name, its pictures, what its header shows, or whether it may show
 its own name and logo (UC-INS-22) - writes the workspace's record as well, as it stands, in the
 change's transaction ([ADR-0112](../adr/ADR-0112-a-workspace-shows-its-own-name-and-logo.md)): same

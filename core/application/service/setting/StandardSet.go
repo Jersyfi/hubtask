@@ -95,7 +95,7 @@ func (h SetModuleStandardSet) Execute(
 			}
 		}
 		changes := []audit.Change{}
-		kept := 0
+		var kept []shared.ID
 		for _, option := range options {
 			from, to := optionResolution(option, before).Effective, optionResolution(option, layers).Effective
 			if from != to {
@@ -105,12 +105,18 @@ func (h SetModuleStandardSet) Execute(
 			if err != nil {
 				return err
 			}
-			kept += len(pinned)
+			kept = append(kept, pinned...)
 		}
-		if kept > 0 {
-			changes = append(changes, audit.Change{Field: "hubs_kept", Classification: audit.Open, To: kept})
+		if len(kept) > 0 {
+			changes = append(changes, audit.Change{Field: "hubs_kept", Classification: audit.Open, To: len(kept)})
 		}
 		rows = optionRows(key, layers)
+		if err := m.announcePlace(ctx, actor, where); err != nil {
+			return err
+		}
+		if err := m.announceHubs(ctx, actor, kept); err != nil {
+			return err
+		}
 		return m.Audit.Append(ctx, audit.Entry{
 			TenantID: actor.TenantID, OccurredAt: now, Action: StandardSetChangedAction,
 			Outcome: audit.OutcomeSuccess, Severity: audit.SeverityInfo,

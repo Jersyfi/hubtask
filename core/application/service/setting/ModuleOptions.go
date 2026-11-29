@@ -220,8 +220,14 @@ func (h SetModuleOption) Execute(ctx context.Context, actor appshared.ActorConte
 		}
 		rows = optionRows(option.Module, after)
 		before := optionResolution(option, layers).Effective
-		return m.recordOptionAudit(ctx, actor, where, option, before, optionResolution(option, after).Effective,
-			reach{pinned: kept, chosen: chosen}, now)
+		if err := m.recordOptionAudit(ctx, actor, where, option, before, optionResolution(option, after).Effective,
+			reach{pinned: kept, chosen: chosen}, now); err != nil {
+			return err
+		}
+		if err := m.announcePlace(ctx, actor, where); err != nil {
+			return err
+		}
+		return m.announceHubs(ctx, actor, kept, chosen)
 	})
 	return rows, err
 }
