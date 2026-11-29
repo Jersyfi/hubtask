@@ -6,7 +6,22 @@ The rules are `docs/backlog/README.md`, "A concept built whole", and
 `.agents/skills/build-concept/SKILL.md`. This file holds what is particular to this concept.
 
 **State:** released by the owner on 2026-11-29 with D-1 to D-11 as proposed. F1, F2, F3 and F4
-are closed; the foundation stands; next stage: A.1. F4 built `Dock`, `CanvasIsland`, `CanvasPane`,
+are closed; the foundation stands. **A.1 is under way, handed over at a green commit.** Built: the
+selection box on the empty board and a frame's body, a frame taken by its name or edge band, the
+middle button's pan, the touch rules of `C` §5.3 (one finger pans, a hold arms a move, pinch and
+two-finger pan, the long press's box and menu, `pointercancel`); the zoom, fit and view keys,
+Alt+arrows resizing and Shift+F10 of `C` §11.4; the scene's size as a sum, `pauseFor` and the
+longest wait; the fullness message (W-14); `ContextMenu` in the design system and the object's
+menu (`objectacts.ts`, shared with the bar's ⋯); the walks `whiteboardchoose` and
+`whiteboardtouch`. `store.lastPoint` is kept but not yet read. **Next step:** §8.1's placement
+(`store/placing.ts`: `lastPoint` in view, else the centre; the collision rule of `C` §5.6) for N,
+*Insert*, a file, an entry, a link and a paste; then `HandleSet` and `SwatchGroup` in the design
+system; `bars.ts` with `C` §11.3's rows as far as today's members go, the locked and the unknown
+bar, `FloatingToolbar`'s `room` and the bar's placement of `C` §11.2 (no script pixels), *Task
+from it* as a `Dialog` S (which changes `whiteboardwork`'s bar-order walk, `C` §15.4); the phone's
+dock with ＋ (`C` §11.5); 2.4.11 on Tab; the palette's board rows; a walk that a save refused with
+`whiteboards.scene_too_large` is said (UC-CNV-01 check 24); then the scenes `select`, `arrange`
+and `states` compared side by side. F4 built `Dock`, `CanvasIsland`, `CanvasPane`,
 `BarSeam`, `Tooltip`'s keys, `MenuItem`'s shortcut, `IconButton`'s count, `ChoiceCards`' picture
 (#1910) and the lift shadow in the design system; the board's frame on them, the phone's top in the
 frame's bar; `whiteboards/commands.ts`; the board's keys of today in `shortcuts.ts`, *Help and
