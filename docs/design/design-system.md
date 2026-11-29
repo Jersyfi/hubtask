@@ -466,7 +466,7 @@ the rows and fields under it say nothing about it.
 | `LabelChip` + `LabelPicker` | Ten `colorToken` values, each a **pair** (`bg`, `fg`) measured together. The picker is handed one collection's labels; the tick, not the colour, says which are on the entry |
 | `LevelChip` | A level named where an entry, a ladder or a view says which: the mark of its **shape** (a filled square for a task's, half filled for a work package's, a ring for an activity's; `shapeMark` in `levels.ts`) and the name, in a label pair the caller hands in, because a level carries no colour of its own. A shape the client does not know gets the whole square. A level the place hides is drawn quiet with a dashed edge and the struck eye, and says so to a screen reader (`hiddenLabel`), never by colour alone |
 | `ParentChip` | An entry's parent on a card, a row or the entry's field: the type's tile and the title, a link to it; a parent in **another place** is the same chip with its place after a rule and the link mark, one field for both. A parent the reader may not read is *Not available* - dashed, the struck eye, **no link and no id**, whatever the caller hands in (`parentLink` in `levels.ts`, UC-WRK-48) -, and an entry without one says *No parent* in the same quiet shape. A trashed parent keeps its chip with the title struck; one whose level the place hides is dashed; each is announced after the title |
-| `GroupHead` | The head of a group whose key is a parent - a board's lane, a list's group: the twist, the parent's tile, its title as a link that opens it, its status as a `StateLozenge`, and at the end how far it is - a bar with *n of m* (`progressOf` in `levels.ts`; the success accent once every child is done, the count saying it in words) - and what the group sums. *0 of 0* is an empty bar, not a done one. *Without <level>* and *Not available* are groups too, quiet and opening nothing. On a phone the status and the figures take a second line under the title |
+| `GroupHead` | The head of a group whose key is a parent - a board's lane, a list's group: the twist, the parent's tile, its title as a link that opens it, its status as a round `StateLozenge` (`shape="round"`), and at the end how far it is - a bar with *n of m* (`progressOf` in `levels.ts`; the success accent once every child is done, the count saying it in words) - and what the group sums. *0 of 0* is an empty bar, not a done one. *Without <level>* and *Not available* are groups too, quiet and opening nothing. On a phone the status and the figures take a second line under the title |
 | `AssigneeControl` | `assigneeId` **or** `members[]`, by capability, drawn as *Responsible* and *Also on it* (§11.8) |
 | `DueDateControl` | `dueDateOnly` (all-day) vs. timed vs. differing `dueTimeZone`; it holds the start and the due together |
 | `RecurrenceEditor` | RRULE, `ON_SCHEDULE` vs. `ON_COMPLETION`. It shows the rule; no client expands an RRULE |
@@ -643,14 +643,16 @@ work surface extends them rather than drawing its own. Every string is the calle
 and every behaviour a test can hold lives in a module beside them: `lozenge.ts`, `steps.ts`,
 `fold.ts`, `swipe.ts`, `density.ts`, `query.ts`.
 
-* **`StateLozenge`** — one square-cornered shape for every vocabulary of states: the status
+* **`StateLozenge`** — one shape for every vocabulary of states: the status
   categories, SLA, goal, health, agent, rule, release and sync. The tone and the glyph of a state
   are decided once in `lozenge.ts` (`LOZENGE_VOCABULARIES`); the word is the caller's. A neutral
   state carries no glyph, every other one does (UX-7). `bold` for the one state a screen must show
   first, `md` where it stands alone, and a `brand` tone for the reader's own work (*Mine*), which
   is no status. `hasChevron` draws a chevron after the word, inside its edge, where the lozenge is
-  the face of a control that opens the choices (a row's or a card's state chip). `Badge` stays the
-  system's vocabulary about itself.
+  the face of a control that opens the choices (a row's or a card's state chip). `shape="round"`
+  is the one other form: a pill without an edge, a dot of the tone in place of the glyph, for a
+  parent's status at the head of its group (`GroupHead`); the word still says the state. `Badge`
+  stays the system's vocabulary about itself.
 * **`StatusButton`** — the status as a lozenge button in its category's tone. Pressed (or ↓), it
   opens "from *X* on" (E-23): every allowed step with its target lozenge and what it asks, the
   steps the reader may not take as rows with their reason (focusable, `aria-disabled`, never

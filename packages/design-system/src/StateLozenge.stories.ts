@@ -27,3 +27,9 @@ export const long: Story = {
   about: 'A lozenge never wraps; in a narrow column it ends in an ellipsis and keeps its glyph.',
   args: { mode: 'long' },
 };
+
+export const round: Story = {
+  name: 'Round, at a group’s head',
+  about: 'A parent’s status at the head of its group (GroupHead; scenes #s5, #s6): a pill without an edge and a dot of the tone where the glyph stands. The word says the state, so the dot is never alone (rule 3).',
+  args: { mode: 'round' },
+};

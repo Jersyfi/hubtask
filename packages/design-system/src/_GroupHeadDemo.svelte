@@ -9,7 +9,7 @@
   let isOpen = $state(true);
 </script>
 
-{#snippet inProgress()}<StateLozenge label="In progress" vocabulary="category" state="progress" />{/snippet}
+{#snippet inProgress()}<StateLozenge label="In progress" vocabulary="category" state="progress" shape="round" />{/snippet}
 {#snippet subtasks()}<span>4 sub-tasks</span>{/snippet}
 {#snippet points()}<span><b>34</b> points</span><span>12 Jan – 27 Feb</span>{/snippet}
 {#snippet twoStories()}<span>2 stories</span>{/snippet}

@@ -34,7 +34,7 @@
     isExpanded?: boolean;
     toggleLabel?: string;
     onToggle?: () => void;
-    /** The parent's status, as a `StateLozenge`. */
+    /** The parent's status, as a round `StateLozenge` (`shape="round"`). */
     status?: Snippet;
     /** What the group sums: "4 sub-tasks", points, dates. */
     summary?: Snippet;

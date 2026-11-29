@@ -30,17 +30,22 @@
     size?: 'sm' | 'mark' | 'md';
     /** Whether it is the face of a control that opens the choices: a chevron after the word, inside its edge. */
     hasChevron?: boolean;
+    /**
+     * `round` is a group's head: a pill with a dot of the tone before the word, in place of the
+     * glyph, as the scenes draw a parent's status above its children (GroupHead).
+     */
+    shape?: 'square' | 'round';
   }
 
-  const { label, vocabulary, state, tone, icon, emphasis = 'subtle', size = 'sm', hasChevron = false }: Props = $props();
+  const { label, vocabulary, state, tone, icon, emphasis = 'subtle', size = 'sm', hasChevron = false, shape = 'square' }: Props = $props();
 
   const look = $derived(vocabulary && state !== undefined ? lozengeLook(vocabulary, state) : undefined);
   const drawnTone = $derived<LozengeTone>(tone ?? look?.tone ?? 'neutral');
   const mark = $derived<IconName | undefined>(icon ?? look?.icon);
 </script>
 
-<span class="lozenge" data-tone={drawnTone} data-emphasis={emphasis} data-size={size}>
-  {#if mark}<Icon name={mark} size="sm" />{/if}
+<span class="lozenge" data-tone={drawnTone} data-emphasis={emphasis} data-size={size} data-shape={shape}>
+  {#if shape === 'round'}<span class="dot" aria-hidden="true"></span>{:else if mark}<Icon name={mark} size="sm" />{/if}
   <span class="word">{label}</span>
   {#if hasChevron}<span class="chevron" aria-hidden="true"><Icon name="chevron-down" size="sm" /></span>{/if}
 </span>
@@ -133,6 +138,25 @@
     --lozenge-border: var(--accent-primary-subtle);
     --lozenge-text: var(--text-brand);
     --lozenge-accent: var(--accent-primary);
+  }
+
+  /* The round form: no edge, the word a step lighter, a dot of the word's colour where the glyph
+     stands - the word still says the state, so colour is never alone (rule 3). */
+  .lozenge[data-shape='round'] {
+    gap: var(--sp-050);
+    padding: 0 var(--sp-100);
+    border-color: transparent;
+    border-radius: var(--r-full);
+    font-weight: var(--fw-medium);
+    line-height: var(--sp-250);
+  }
+
+  .dot {
+    flex: none;
+    inline-size: calc(var(--sp-050) + var(--sp-025));
+    block-size: calc(var(--sp-050) + var(--sp-025));
+    border-radius: var(--r-full);
+    background: currentColor;
   }
 
   .lozenge[data-emphasis='bold'] {

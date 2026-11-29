@@ -5,7 +5,7 @@
   import { LOZENGE_VOCABULARIES, type LozengeVocabulary } from './lozenge.ts';
 
   interface Props {
-    mode?: 'vocabularies' | 'emphasis' | 'long';
+    mode?: 'vocabularies' | 'emphasis' | 'long' | 'round';
   }
 
   const { mode = 'vocabularies' }: Props = $props();
@@ -38,6 +38,12 @@
     <p><StateLozenge vocabulary="goal" state="atRisk" label="At risk" size="md" /> <StateLozenge vocabulary="category" state="progress" label="In progress" size="md" /></p>
     <p><StateLozenge vocabulary="category" state="progress" label="In progress" hasChevron /> <StateLozenge vocabulary="category" state="done" label="Done" hasChevron /></p>
   </div>
+{:else if mode === 'round'}
+  <p class="line">
+    <StateLozenge vocabulary="category" state="todo" label="To do" shape="round" />
+    <StateLozenge vocabulary="category" state="progress" label="In progress" shape="round" />
+    <StateLozenge vocabulary="category" state="done" label="Done" shape="round" />
+  </p>
 {:else}
   <div class="narrow">
     <StateLozenge vocabulary="sla" state="atRisk" label="Next reply due within the business hours of the requester's organisation" />
@@ -49,5 +55,6 @@
   dt { color: var(--text-secondary); font-family: var(--font-mono); font-size: var(--fs-075); }
   dd { display: flex; flex-wrap: wrap; gap: var(--sp-100); margin: 0; }
   .rows p { display: flex; flex-wrap: wrap; gap: var(--sp-100); margin: 0 0 var(--sp-150); }
+  .line { display: flex; flex-wrap: wrap; gap: var(--sp-100); margin: 0; }
   .narrow { inline-size: var(--sp-1600); }
 </style>
