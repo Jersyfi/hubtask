@@ -34,8 +34,8 @@ const boardOf = (elements) => ({
   updated_by: OTHER.id, updated_at: '2026-11-29T09:00:00Z', version: 1, scene_version: 2,
 });
 
-async function open(browser, { elements = ELEMENTS, limits = {} } = {}) {
-  const { page, context, failures } = await signedIn(browser, 1440, 900);
+async function open(browser, { elements = ELEMENTS, limits = {}, width = 1440, height = 900, refuses = false } = {}) {
+  const { page, context, failures } = await signedIn(browser, width, height);
   const saved = [];
   // An empty drawing, then an empty state vector, which a writer answers and so turns live: the board seeds its saved objects.
   await context.routeWebSocket(/\/realtime\/documents\/whiteboard\//, (ws) => { ws.onMessage(() => {}); ws.send(Buffer.from([0, 1, 2, 0, 0])); ws.send(Buffer.from([0, 0, 1, 0])); });
@@ -45,6 +45,13 @@ async function open(browser, { elements = ELEMENTS, limits = {} } = {}) {
     if (at.endsWith(`/whiteboards/${BOARD_ID}`) && route.request().method() === 'PATCH') {
       const body = route.request().postDataJSON();
       saved.push(body);
+      // The server measures the stored scene; past its limit it refuses the save whole.
+      if (refuses) {
+        return route.fulfill({ status: 422, contentType: 'application/problem+json', body: JSON.stringify({
+          type: 'about:blank', title: 'validation.failed', status: 422, code: 'validation.failed', detail_code: 'whiteboards.scene_too_large',
+          params: { maximum: '4194304', size: '4200311' }, field_errors: [{ path: '/elements', code: 'whiteboards.scene_too_large' }],
+        }) });
+      }
       return route.fulfill({ json: boardOf(body.elements ?? elements) });
     }
     if (at.endsWith(`/whiteboards/${BOARD_ID}`)) return route.fulfill({ json: boardOf(elements) });
@@ -302,5 +309,37 @@ test('chromium: Alt and a drag put a copy and move it, the original stays; a dou
   assert.ok(note, 'the double click put no note');
   assert.equal(note.kind, 'STICKY');
   assert.deepEqual([note.x + note.width / 2, note.y + note.height / 2], [600, 500], 'the note is not where the double click was');
+  assert.deepEqual(failures, []);
+});
+
+test('chromium: a save the server refuses as too large is said on the screen, and the board keeps the change (UC-CNV-01 check 24)', async (t) => {
+  const browser = await sharedChromium(t);
+  const { page, context, failures, saved, canvas } = await open(browser, { refuses: true });
+  t.after(() => context.close());
+  await canvas.focus();
+  await page.keyboard.press('Tab');
+  await page.keyboard.press('Delete');
+  const refused = await page.waitForResponse((response) => response.request().method() === 'PATCH' && response.url().endsWith(BOARD_ID), { timeout: 10_000 });
+  assert.equal(refused.status(), 422);
+  assert.equal(saved.at(-1).elements.length, ELEMENTS.length - 1, 'the save did not carry the change');
+  const said = page.locator('.toast[data-tone=danger]', { hasText: 'could not be saved' });
+  await said.waitFor({ timeout: 5_000 });
+  assert.match(await said.textContent(), /The whiteboard could not be saved: A whiteboard's objects may take at most .+; these take .+\./u);
+  assert.equal(await canvas.locator('g.object').count(), ELEMENTS.length - 1, 'the board lost the change the server refused');
+  assert.deepEqual(failures, []);
+});
+
+test('chromium 390 px: on a phone the bar\'s line says how full the board is, and the banner its title alone (W-14, scene states)', async (t) => {
+  const browser = await sharedChromium(t);
+  const { page, context, failures } = await open(browser, { limits: { max_board_elements: 6 }, width: 390, height: 844 });
+  t.after(() => context.close());
+  const line = page.locator('[data-bar=note]');
+  await page.waitForFunction(() => document.querySelector('[data-bar=note]')?.textContent.includes('full'), null, { timeout: 10_000 });
+  assert.match(await line.textContent(), /^Saved · 83 % full$/u);
+  const note = page.locator('[data-board-fullness]');
+  assert.equal((await note.textContent()).trim(), 'This whiteboard is 83 % full.', 'the phone\'s banner carries more than its title');
+  const box = await note.boundingBox();
+  const stage = await page.getByRole('application').boundingBox();
+  assert.ok(box.width > stage.width - 40, `the banner does not stand across the top: ${box.width} of ${stage.width}`);
   assert.deepEqual(failures, []);
 });

@@ -70,13 +70,16 @@
     else boardMenu?.onselect(id);
   }
 
+  /** On a phone the line under the title also says how full the board is, from four fifths on (W-14). */
+  const phoneLine = $derived(store.fullness ? t('app.whiteboards.status_full', { status: statusText, percent: String(store.fullness.percent) }) : statusText);
+
   // On a phone the bar's ⋯ is the board's menu and the line under its title the saving state.
   $effect(() => {
     if (!viewport.isCompact) return;
     page.offer({ label: t('app.whiteboards.board_menu'), items: menuItems, onselect: menuChose, opener: 'board-menu' });
     return () => page.offer(undefined);
   });
-  $effect(() => (viewport.isCompact ? page.annotate({ text: statusText, icon: glyph }) : undefined));
+  $effect(() => (viewport.isCompact ? page.annotate({ text: phoneLine, icon: glyph }) : undefined));
 </script>
 
 {#if viewport.isCompact}

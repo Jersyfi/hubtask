@@ -12336,6 +12336,7 @@
   "app.whiteboards.chose_all": "{count} objects chosen",
   "app.whiteboards.copy": "Copy",
   "app.whiteboards.full_title": "This whiteboard is {percent} % full.",
+  "app.whiteboards.status_full": "{status} · {percent} % full",
   "app.whiteboards.full_elements": "{used} of {maximum} objects.",
   "app.whiteboards.full_bytes": "Its content takes {used} of {maximum}.",
   "app.whiteboards.full_files": "{used} of {maximum} files.",
