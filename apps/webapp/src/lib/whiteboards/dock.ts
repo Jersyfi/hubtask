@@ -39,11 +39,6 @@ export function toolOfKey(key: string, modified: boolean): DockTool | undefined 
   return undefined;
 }
 
-export function shortcutOf(tool: DockTool): string {
-  for (const group of DOCK) for (const each of group.tools) if (each.tool === tool) return each.key;
-  return '';
-}
-
 /**
  * The tool after one use (W-3): a placing tool springs back to select unless it is held (a double
  * click held it); the hand, the pens and the eraser stay, as one stroke is rarely all.
@@ -58,11 +53,4 @@ export function neighbourOf(of: Pick<Element, 'x' | 'y' | 'width' | 'height'>, s
   return side === 'right'
     ? { x: of.x + of.width + gap + of.width / 2, y: of.y + of.height / 2 }
     : { x: of.x + of.width / 2, y: of.y + of.height + gap + of.height / 2 };
-}
-
-/** The share of the surface the controls cover (W-1: under 8 %). */
-export function coverOf(surface: { width: number; height: number }, controls: readonly { width: number; height: number }[]): number {
-  const area = surface.width * surface.height;
-  if (area <= 0) return 0;
-  return controls.reduce((sum, each) => sum + each.width * each.height, 0) / area;
 }
