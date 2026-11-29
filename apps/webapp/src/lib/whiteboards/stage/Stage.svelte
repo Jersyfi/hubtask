@@ -13,7 +13,7 @@
   import { tokens } from '@hubtask/design-system';
   import { VisuallyHidden } from '@hubtask/design-system/components';
   import {
-    bounds, box, copy, elementId, fit, paste, readCopied, strokesOf, toBoard,
+    MEMBER_DEFAULTS, bounds, box, copy, elementId, fit, paste, readCopied, strokesOf, toBoard,
     type Element, type Pen, type Point,
   } from '@hubtask/whiteboard';
 
@@ -65,8 +65,14 @@
 
   let router: RouterState = IDLE;
   const gesture = $derived(store.gesture);
-  /** Far out a note's words are under 6 screen pixels (specification-client.md §4.7): it is drawn flat. */
-  const LIFTED_FROM = 6 / 14;
+  /** Words under this many screen pixels are drawn far out (specification-client.md §4.7). */
+  const FAR_OUT_PX = 6;
+  /**
+   * Notes are drawn flat below the zoom at which a note's words at the kind's default size fall
+   * under the far-out size: there a shadow on thousands of notes costs frames. One zoom for the
+   * whole board, so it is tied to the default and never to a note's own size.
+   */
+  const LIFTED_FROM = FAR_OUT_PX / Number(MEMBER_DEFAULTS.STICKY?.text_size);
   const guides = $derived(gesture?.kind === 'move' ? gesture.guides : []);
   const drafting = $derived(gesture?.kind === 'draw' ? gesture.points : undefined);
   const connecting = $derived.by(() => {
@@ -317,7 +323,7 @@
 >
   <BoardSvg
     view={store.view}
-    isLifted={store.view.zoom >= LIFTED_FROM && gesture?.kind !== 'pan'}
+    isLifted={store.view.zoom >= LIFTED_FROM}
     isGridOn={store.isGridOn}
     {shown}
     {ctx}

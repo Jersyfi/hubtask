@@ -78,8 +78,20 @@ test('chromium: panning and zooming a board of 5,000 objects keeps its frames co
   assert.ok(box, 'the canvas is drawn');
   const centre = { x: box.x + box.width / 2, y: box.y + box.height / 2 };
 
-  /** The frames painted while the hand carries the view across the board and the wheel moves it. */
-  async function measured() {
+  /** The hand carries the view across the board by a drag. */
+  async function drag() {
+    await page.mouse.move(centre.x, centre.y);
+    await page.mouse.down();
+    for (let step = 1; step <= 60; step += 1) await page.mouse.move(centre.x - step * 6, centre.y - step * 3);
+    await page.mouse.up();
+  }
+  /** The hand's drag, then the wheel moves the view. */
+  async function dragAndWheel() {
+    await drag();
+    for (let step = 0; step < 10; step += 1) await page.mouse.wheel(0, step < 5 ? 120 : -120);
+  }
+  /** The frames painted while the gesture moves the view. */
+  async function measured(gesture) {
     await page.evaluate(() => {
       const probe = { frames: [], running: true };
       const tick = (at) => {
@@ -89,11 +101,7 @@ test('chromium: panning and zooming a board of 5,000 objects keeps its frames co
       requestAnimationFrame(tick);
       globalThis.__frames = probe;
     });
-    await page.mouse.move(centre.x, centre.y);
-    await page.mouse.down();
-    for (let step = 1; step <= 60; step += 1) await page.mouse.move(centre.x - step * 6, centre.y - step * 3);
-    await page.mouse.up();
-    for (let step = 0; step < 10; step += 1) await page.mouse.wheel(0, step < 5 ? 120 : -120);
+    await gesture();
     await page.waitForTimeout(300);
     const frames = await page.evaluate(() => {
       globalThis.__frames.running = false;
@@ -114,10 +122,10 @@ test('chromium: panning and zooming a board of 5,000 objects keeps its frames co
   const STALL = 100 + 0.5;
   const smooth = (m, least) => m.frames >= least && m.median <= 1000 / 50 && m.worst <= STALL;
   /** The best of up to three measurements, each said. */
-  async function best(name, drawn, least) {
+  async function best(name, drawn, least, gesture = dragAndWheel) {
     let chosen;
     for (let round = 1; round <= 3; round += 1) {
-      const m = await measured();
+      const m = await measured(gesture);
       said(`${name} (${round})`, drawn, m);
       if (!chosen || m.worst < chosen.worst) chosen = m;
       if (smooth(m, least)) return m;
@@ -144,6 +152,31 @@ test('chromium: panning and zooming a board of 5,000 objects keeps its frames co
   assert.ok(close.frames >= 20, `only ${close.frames} frames were painted while the board moved`);
   assert.ok(close.median <= 1000 / 50, `the median frame took ${close.median.toFixed(1)} ms`);
   assert.ok(close.worst <= STALL, `the slowest frames took ${close.worst.toFixed(1)} ms`);
+
+  // The drag alone, the notes keeping their shadow while the hand carries the view: at 100 % and
+  // at the farthest step of the zoom's menu where notes are still lifted, the most shadows at once.
+  const percent = async () => Number.parseInt((await page.locator('.zoom').textContent()) ?? '0', 10);
+  async function dragLifted(name) {
+    await page.mouse.move(centre.x, centre.y);
+    const drawn = await canvas.locator('g').count();
+    await page.mouse.down();
+    await page.mouse.move(centre.x - 30, centre.y - 15);
+    const carried = await canvas.locator('g.sticky > path').first().evaluate((shape) => getComputedStyle(shape).filter);
+    await page.mouse.up();
+    assert.match(carried, /drop-shadow/u, `${name}, a note is drawn with ${carried} while the view is carried`);
+    const panned = await best(name, drawn, 20, drag);
+    assert.ok(panned.frames >= 20, `${name}, only ${panned.frames} frames were painted while the drag carried the board`);
+    assert.ok(panned.median <= 1000 / 50, `${name}, the median frame of the drag took ${panned.median.toFixed(1)} ms`);
+    assert.ok(panned.worst <= STALL, `${name}, the slowest frames of the drag took ${panned.worst.toFixed(1)} ms`);
+  }
+  await dragLifted(`Dragged at ${await percent()} %`);
+  const zoomOut = async () => {
+    await page.getByRole('button', { name: /^Zoom: / }).click();
+    await page.getByRole('menu', { name: 'Zoom' }).getByRole('menuitem', { name: 'Zoom out' }).click();
+  };
+  // Notes are flat below the zoom at which their default words, 14 px, are under 6 (§4.7): 43 %.
+  for (let step = 0; step < 30 && await percent() > 50; step += 1) await zoomOut();
+  await dragLifted(`Dragged at ${await percent()} %`);
 
   // The board zoomed out as far as the view goes: the most of it drawn at once, the worst a board of
   // 5,000 asks.

@@ -29,7 +29,7 @@
 
   interface Props {
     view: Viewport;
-    /** Notes are drawn lifted, with their shadow: not far out and not while the view is carried. */
+    /** Notes are drawn lifted, with their shadow: everywhere but far out. */
     isLifted: boolean;
     isGridOn: boolean;
     shown: readonly Element[];
@@ -152,7 +152,7 @@
   }
   /* A note lifts off the board as a board card does (L-11): the raised shadow as a filter an SVG
      shape takes. A filter on thousands of shapes costs frames, so it is drawn only where the
-     words are (§4.7) and not while the view is carried. */
+     words are (§4.7). */
   .layers.lifted :global(.sticky > path:first-child) { filter: drop-shadow(var(--shadow-lift-near)) drop-shadow(var(--shadow-lift-far)); }
   /* A thumb's target (§7): the plus is pressed in a circle of layout.target, drawn as small as the mockup. */
   /* design-system-lint-ignore: `primitive.breakpoint.medium` (600px); a media query cannot read a custom property. */
