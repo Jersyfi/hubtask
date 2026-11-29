@@ -2,7 +2,8 @@
 -- The backfill is a keyset walk over the primary key, one transaction per batch, as 0219's: no
 -- lock on the board table outlives a batch, a run killed between batches resumes after the last
 -- one it committed (migration_cursor), and a migrator without BYPASSRLS gives itself a policy for
--- the walk. Neither scene nor title is written, so no other trigger fires and no version moves.
+-- the walk; a killed run leaves that policy committed, so a rerun drops it before making it again.
+-- Neither scene nor title is written, so no other trigger fires and no version moves.
 -- The index is built CONCURRENTLY, so the table is never locked against writes; an interrupted
 -- build leaves an invalid index that IF NOT EXISTS would skip - drop it and run again.
 
@@ -20,6 +21,7 @@ BEGIN
   cursor_id := coalesce(cursor_id, '00000000-0000-0000-0000-000000000000');
   SELECT rolsuper OR rolbypassrls INTO unrestricted FROM pg_roles WHERE rolname = current_user;
   IF NOT unrestricted THEN
+    EXECUTE 'DROP POLICY IF EXISTS search_words_backfill ON whiteboard';
     EXECUTE 'CREATE POLICY search_words_backfill ON whiteboard TO CURRENT_USER USING (true) WITH CHECK (true)';
   END IF;
 
