@@ -806,7 +806,7 @@ func (h RestoreSprint) Execute(ctx context.Context, actor appshared.ActorContext
 func (h RestoreSprint) Descriptor() usecase.Descriptor {
 	return descriptor(usecase.Descriptor{
 		Name: RestoreSprintName, Permission: service.PermissionWriteItems,
-		Option: module.Sprints,
+		Option: module.Sprints, InTrash: true,
 		Summary: "Brings a sprint back from the trash, planned and without entries: the entries it held " +
 			"went back to the backlog when it went.",
 		SideEffects: "Restores the sprint and writes an audit entry.",

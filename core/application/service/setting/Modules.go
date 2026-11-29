@@ -1145,6 +1145,10 @@ type ModuleGate struct {
 	// Objects finds the container a module's own object is in by the input field naming it, read
 	// after the places: one entry per key of GateObjectFields.
 	Objects map[string]GateObject
+	// Trashed finds the container of an object in the trash, for an operation that names one there
+	// (usecase.Descriptor.InTrash): one entry per key of GateTrashFields. The other operations'
+	// lookups keep the trash out, so a trashed object stays unfound to them.
+	Trashed map[string]GateObject
 }
 
 // GateObject answers the container an object is in: its hub, or its collection where it belongs
@@ -1188,6 +1192,12 @@ var objectFields = []struct {
 	{"connector_id", false, module.Assets}, {"run_id", false, module.Assets}, {"hold_id", false, module.Assets},
 	{"duplicate_id", false, module.Assets}, {"campaign_id", false, module.Assets},
 }
+
+// trashFields are the objects of objectFields the composition root's Trashed finds in the trash.
+var trashFields = []string{"goal_id", "dashboard_id", "sprint_id", "release_id"}
+
+// GateTrashFields is the keys Trashed must answer.
+func GateTrashFields() []string { return slices.Clone(trashFields) }
 
 // GateObjectKey is the key of Objects that resolves the field for an operation of the module: the
 // field's name, or for a field of one module's objects alone the module and the name.
@@ -1277,6 +1287,9 @@ func (g ModuleGate) placeOf(ctx context.Context, descriptor usecase.Descriptor, 
 			return GatePlace{}, false
 		}
 		container, err := find(ctx, id)
+		if trashed, ok := g.trashedFind(descriptor, field.Name); err != nil && ok {
+			container, err = trashed(ctx, id)
+		}
 		if err != nil {
 			return GatePlace{}, false
 		}
@@ -1286,6 +1299,19 @@ func (g ModuleGate) placeOf(ctx context.Context, descriptor usecase.Descriptor, 
 		return g.containerPlace(ctx, container)
 	}
 	return GatePlace{}, true
+}
+
+// trashedFind is the lookup of a trashed object the field names, for an operation that declares
+// it reaches the trash.
+func (g ModuleGate) trashedFind(descriptor usecase.Descriptor, field string) (GateObject, bool) {
+	if !descriptor.InTrash {
+		return nil, false
+	}
+	find, ok := g.Trashed[GateObjectKey(descriptor.Module, field)]
+	if !ok {
+		find, ok = g.Trashed[field]
+	}
+	return find, ok
 }
 
 func (g ModuleGate) containerPlace(ctx context.Context, id shared.ID) (GatePlace, bool) {

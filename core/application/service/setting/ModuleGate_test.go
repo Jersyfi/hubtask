@@ -505,3 +505,18 @@ func TestAnOptionIsAskedWhereAnActsInputPlacesIt(t *testing.T) {
 		})
 	}
 }
+
+// An operation that reaches the trash names an object the gate can find there: otherwise its
+// option would be refused as a place nobody could find.
+func TestEveryOperationInTheTrashNamesAnObjectTheGateFindsThere(t *testing.T) {
+	for _, descriptor := range usecases.Descriptors() {
+		if !descriptor.InTrash {
+			continue
+		}
+		if !slices.ContainsFunc(descriptor.Input, func(field usecase.Field) bool {
+			return slices.Contains(settingservice.GateTrashFields(), field.Name)
+		}) {
+			t.Errorf("%s reaches the trash and names no object of %v", descriptor.Name, settingservice.GateTrashFields())
+		}
+	}
+}

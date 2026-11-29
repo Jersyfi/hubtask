@@ -23,3 +23,15 @@ func TestTheGateResolvesEveryObjectItDeclares(t *testing.T) {
 		t.Fatalf("wired %v, declared %v", wired, declared)
 	}
 }
+
+// A restore or a history the gate cannot find in the trash is refused where its option is asked,
+// and judged at the workspace where only its product is.
+func TestTheGateFindsEveryTrashedObjectItDeclares(t *testing.T) {
+	wired := slices.Collect(maps.Keys(trashedObjects()))
+	declared := settingservice.GateTrashFields()
+	slices.Sort(wired)
+	slices.Sort(declared)
+	if !slices.Equal(wired, declared) {
+		t.Fatalf("wired %v, declared %v", wired, declared)
+	}
+}

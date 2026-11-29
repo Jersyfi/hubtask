@@ -2303,7 +2303,7 @@ func run() error {
 		Shared: postgres.NewMembershipRepository(), Workflows: workflows, Time: timeservice.TimeReach{Keeper: keeper, Modules: modules},
 		Pages: knowledgeservice.PageReach{Space: pageSpace},
 	}
-	moduleGate := settingservice.ModuleGate{Modules: modules, Items: items, Objects: moduleObjects(items)}
+	moduleGate := settingservice.ModuleGate{Modules: modules, Items: items, Objects: moduleObjects(items), Trashed: trashedObjects()}
 	steward := goalservice.Steward{
 		Store: postgres.NewGoalRepository(), References: entryLinks, Containers: containers, Workflows: workflows,
 		Summaries: goalSummaries.Descriptor().Handler,
@@ -6440,6 +6440,29 @@ func moduleObjects(items settingservice.GateItems) map[string]settingservice.Gat
 			}
 			item, err := items.Find(ctx, found.ItemID)
 			return item.CollectionID, err
+		},
+	}
+}
+
+// trashedObjects finds the hub or collection of an object in the trash, for its restore and its
+// history, so that both are judged where the object was rather than refused as unfound.
+func trashedObjects() map[string]settingservice.GateObject {
+	return map[string]settingservice.GateObject{
+		"goal_id": func(ctx context.Context, id shared.ID) (shared.ID, error) {
+			found, err := postgres.NewGoalRepository().TrashedGoal(ctx, id)
+			return found.HubID, err
+		},
+		"dashboard_id": func(ctx context.Context, id shared.ID) (shared.ID, error) {
+			found, err := postgres.NewGoalRepository().TrashedDashboard(ctx, id)
+			return found.HubID, err
+		},
+		"sprint_id": func(ctx context.Context, id shared.ID) (shared.ID, error) {
+			found, err := postgres.NewPlanningRepository().Sprints().Trashed(ctx, id)
+			return found.CollectionID, err
+		},
+		"release_id": func(ctx context.Context, id shared.ID) (shared.ID, error) {
+			found, err := postgres.NewPlanningRepository().Releases().Trashed(ctx, id)
+			return found.HubID, err
 		},
 	}
 }

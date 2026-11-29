@@ -704,7 +704,7 @@ func (h RestoreRelease) Execute(ctx context.Context, actor appshared.ActorContex
 func (h RestoreRelease) Descriptor() usecase.Descriptor {
 	return descriptor(usecase.Descriptor{
 		Name: RestoreReleaseName, Permission: service.PermissionWriteItems,
-		Option: module.Releases,
+		Option: module.Releases, InTrash: true,
 		Summary: "Brings a release back from the trash, planned and without entries: the entries it held " +
 			"left it when it went.",
 		SideEffects: "Restores the release and writes an audit entry.",

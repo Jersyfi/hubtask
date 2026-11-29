@@ -130,6 +130,10 @@ type Descriptor struct {
 	// module is judged at the workspace; empty where an input locates it. The architecture test
 	// holds every descriptor with a Module or an Option to one of the two.
 	JudgedAtWorkspace string
+	// InTrash says the operation names an object the trash may hold - its restore, its history -
+	// so the module gate finds that object's place in the trash as well. Every other operation's
+	// gate leaves a trashed object unfound.
+	InTrash bool
 	// Permission is the catalogue's permission the use case asks for at the place it acts on
 	// (F-7): what *who may do what* and *view as* read (A6, A11). The handler still asks it, at
 	// the path the input names - an answer that depends on the entry or the place stays there.
