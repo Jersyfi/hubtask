@@ -59,6 +59,23 @@ const EMPTY_DRAWING = Buffer.from([0, 1, ...varUint(2), 0, 0]);
 
 // The Yjs the board package draws with, as its own module: a second copy would not read its documents.
 const Y = await import(pathToFileURL(createRequire(import.meta.resolve('@hubtask/whiteboard')).resolve('yjs').replace(/\.cjs$/, '.mjs')).href);
+// The awareness framing the editor's live document reads (`packages/editor/src/live.ts`), from its own copy of y-protocols.
+const awarenessAt = createRequire(import.meta.resolve('@hubtask/editor')).resolve('y-protocols/awareness').replace(/dist\/awareness\.cjs$/, 'awareness.js');
+const { Awareness, encodeAwarenessUpdate } = await import(pathToFileURL(awarenessAt).href);
+/**
+ * Another client's awareness as the server relays it: a message of kind 1 holding the update of
+ * `clientID`, its state `state` (null: it has left), at the awareness clock `clock`.
+ */
+function awarenessOf(clientID, state, clock) {
+  const doc = new Y.Doc();
+  doc.clientID = clientID;
+  const awareness = new Awareness(doc);
+  for (let i = 0; i < clock; i += 1) awareness.setLocalState(state);
+  const update = encodeAwarenessUpdate(awareness, [clientID]);
+  awareness.destroy();
+  doc.destroy();
+  return Buffer.from([1, ...varUint(update.length), ...update]);
+}
 /**
  * A live document that already holds these objects, as the server hands it out: its updates, then
  * its state vector - a writer is live once it has answered the vector (`LiveDocument`).
@@ -74,7 +91,9 @@ function drawingOf(elements) {
 async function open(browser, { width = 1280, height = 860, elements = ELEMENTS, path = `/whiteboards/${BOARD_ID}`, hasTouch = false, comments = [], boards, drawing = EMPTY_DRAWING, clock = false } = {}) {
   const { page, context, failures } = await signedIn(browser, width, height, { hasTouch });
   if (clock) await page.clock.install();
+  const sockets = [];
   await context.routeWebSocket(/\/realtime\/documents\/whiteboard\//, (ws) => {
+    sockets.push(ws);
     ws.onMessage(() => {});
     for (const message of [drawing].flat()) ws.send(message);
   });
@@ -96,7 +115,7 @@ async function open(browser, { width = 1280, height = 860, elements = ELEMENTS, 
     return stub(route);
   });
   await page.goto(`${served.origin}${path}`);
-  return { page, context, failures, saved };
+  return { page, context, failures, saved, sockets };
 }
 
 const box = (locator) => locator.boundingBox();
@@ -203,6 +222,38 @@ test('chromium: opening a board whose live document holds the scene the server a
   assert.equal(saved.length, 1, 'opening the board saved its scene again');
   assert.ok(!saved[0].elements.some((e) => e.id === 's1'), 'the save is not the change');
   assert.equal(await canvas.getByText('Pairing worked').count(), 0, 'the removed note is still drawn');
+  assert.deepEqual(failures, []);
+});
+
+// Every writer saved after each pause, so a board with ten people on it was written ten times (A-4).
+test('chromium: a writer with a lower live identifier saves the board, so this one sends no save; once it leaves, this one saves', async (t) => {
+  const browser = await sharedChromium(t);
+  const elements = ELEMENTS.filter((e) => e.kind !== 'CARD');
+  const { page, context, failures, saved, sockets } = await open(browser, { elements, drawing: drawingOf(elements), clock: true });
+  t.after(() => context.close());
+  const canvas = page.getByRole('application');
+  await canvas.locator('g.object.sticky').first().waitFor({ timeout: 20_000 });
+  // Client identifier 0 is lower than any this page draws; `writes: 2` is how a writer announces itself.
+  sockets[0].send(awarenessOf(0, { name: 'Ada', writes: 2 }, 1));
+  await page.locator('[data-board-here]').waitFor({ timeout: 5_000 });
+  const note = await screenOf(page, 110, 105);
+  await page.mouse.click(note.x, note.y);
+  await page.keyboard.press('Delete');
+  await canvas.getByText('Pairing worked').waitFor({ state: 'detached', timeout: 5_000 });
+  await page.clock.runFor(15_000);
+  assert.equal(saved.length, 0, 'a writer that is not the saver saved the board');
+
+  sockets[0].send(awarenessOf(0, null, 2));
+  await page.locator('[data-board-here]').waitFor({ state: 'detached', timeout: 5_000 });
+  const other = await screenOf(page, 570, 105);
+  await page.mouse.click(other.x, other.y);
+  const answered = page.waitForResponse((response) => response.request().method() === 'PATCH' && response.url().endsWith(`/whiteboards/${BOARD_ID}`), { timeout: 10_000 });
+  await page.keyboard.press('Delete');
+  await page.clock.runFor(5_000);
+  await answered;
+  assert.equal(saved.length, 1, 'the writer left alone did not save once');
+  assert.ok(!saved[0].elements.some((e) => e.id === 's1' || e.id === 's2'), 'the save is not the board as it now stands');
+  assert.equal(await canvas.getByText('Review earlier').count(), 0, 'the removed note is still drawn');
   assert.deepEqual(failures, []);
 });
 
