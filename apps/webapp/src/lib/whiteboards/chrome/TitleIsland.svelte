@@ -34,8 +34,8 @@
   );
   /** Everything is saved and the board is live: the tick and the word, never a colour alone (rule 3). */
   const isSaved = $derived(store.isLive && store.unsent === 0 && store.status !== 'offline' && store.status !== 'refused');
-  /** A writer's board saved shows the tick; a reader's, live, the eye with "you can look" (scene states). */
-  const glyph = $derived(isSaved ? (writable ? 'check' : 'eye') : undefined);
+  /** A writer's board saved shows the scene's cloud; a reader's, live, the eye with "you can look" (scene states). */
+  const glyph = $derived(isSaved ? (writable ? 'cloud-check' : 'eye') : undefined);
 
   const menuItems = $derived<MenuItem[]>([
     ...(writable ? [{ id: 'template', label: t('app.whiteboards.template_put_menu'), icon: 'layout-template' as const }] : []),
@@ -87,7 +87,8 @@
   .name { min-inline-size: 0; flex: 0 1 auto; padding-inline: var(--sp-050); }
   /* A long status gives way before the board's name does. */
   .status { display: inline-flex; align-items: center; gap: var(--sp-050); flex: 0 100 auto; min-inline-size: 0; overflow: hidden; padding-inline: var(--sp-050) var(--sp-100); color: var(--text-secondary); font-size: var(--fs-075); text-overflow: ellipsis; white-space: nowrap; }
-  /* The tick and the word say it in the secondary tone: a status colour stands only on its surface (rule 3). */
+  /* The glyph and the word say it in the secondary tone: a status colour stands only on its surface
+     (rule 3), so the scene's success colour on the cloud is not taken (build-plan.md §8). */
   .status :global(.icon) { flex: none; }
 
   /* design-system-lint-ignore: `primitive.breakpoint.medium` (600px); a media query cannot read a custom property. */

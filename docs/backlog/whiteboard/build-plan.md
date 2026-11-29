@@ -221,3 +221,12 @@ outgrows it is handed over at a commit, with the next step named in this file's 
 | A full board that is slow | The extended performance walk in Z2 and after B and D, the two families that add drawing cost |
 | A save that writes too much on a large board | The pause that grows with the scene (`C` §3.5); `S` §11.2 counts it; `TestAFullBoardSavesInTime` |
 | The build spends its budget on bookkeeping | This file's *State* line and the stage table are the only record; no per-step documents |
+
+## 8. Differences from the scenes, for the owner
+
+Where the built board differs from a binding scene on purpose, with the reason. The owner may
+overrule each; a worker does not add one without a reason a rule gives.
+
+| Scene | What differs | Why |
+|---|---|---|
+| `board`, `states` | The saved state's cloud and word stand in the secondary tone; the scene colours the cloud with the success status colour | The design system's lint refuses a status colour without its surface ("Status is a surface, not a text colour", `docs/design/design-system.md` §1); a green glyph on the raised island would break it |

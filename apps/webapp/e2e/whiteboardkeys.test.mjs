@@ -21,6 +21,8 @@ const served = await serve(DIST);
 test.after(() => served.close());
 
 const BOARD_ID = '01a0e2e0-0000-7000-8000-00000000b0f9';
+// The realtime socket hands out an empty drawing and then an empty state vector, which a writer
+// answers and so turns live: the board seeds its saved objects and says it is saved.
 const ELEMENTS = [
   { id: 's1', kind: 'STICKY', x: 0, y: 0, width: 180, height: 150, text: 'Pairing worked', color_token: 'green' },
   { id: 't1', kind: 'TEXT', x: 240, y: 0, width: 220, height: 40, text: 'Sign-in with passkey' },
@@ -30,7 +32,7 @@ const board = { id: BOARD_ID, hub_id: HUB.id, title: 'Keys', element_count: ELEM
 
 async function open(browser, { writable = true } = {}) {
   const { page, context, failures } = await signedIn(browser, 1440, 900);
-  await context.routeWebSocket(/\/realtime\/documents\/whiteboard\//, (ws) => { ws.onMessage(() => {}); ws.send(Buffer.from([0, 1, 2, 0, 0])); });
+  await context.routeWebSocket(/\/realtime\/documents\/whiteboard\//, (ws) => { ws.onMessage(() => {}); ws.send(Buffer.from([0, 1, 2, 0, 0])); ws.send(Buffer.from([0, 0, 1, 0])); });
   await context.unroute('**/api/v1/**');
   await context.route('**/api/v1/**', (route) => {
     const at = new URL(route.request().url()).pathname;
@@ -100,6 +102,9 @@ test('chromium: the keys of today act on the focused board, and Escape leads bac
   const { page, context, failures } = await open(browser);
   t.after(() => context.close());
   const canvas = page.getByRole('application');
+  // A writer's saved board says so with the scene's cloud and the word.
+  await page.waitForFunction(() => document.querySelector('[data-board-status]')?.textContent.includes('Saved'), null, { timeout: 5_000 });
+  assert.equal(await page.locator('[data-board-status]').getAttribute('data-glyph'), 'cloud-check');
   await canvas.focus();
   for (const [key, id] of [['r', 'SHAPE'], ['t', 'TEXT'], ['l', 'CONNECTOR'], ['f', 'FRAME'], ['p', 'STROKE'], ['m', 'HIGHLIGHTER'], ['e', 'ERASER'], ['c', 'COMMENT'], ['h', 'HAND']]) {
     await page.keyboard.press(key);
