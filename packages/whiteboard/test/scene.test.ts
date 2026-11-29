@@ -182,3 +182,63 @@ test('a file is put on the board as a card with room for its first page', () => 
   const { width, height } = DEFAULT_SIZE.FILE;
   assert.ok(height >= 160 && height <= width, `${width} × ${height}`);
 });
+
+/** An object written by a newer client: members and a kind this one does not know. */
+const newer = {
+  note: { id: 'n', kind: 'STICKY', x: 0, y: 0, width: 160, height: 160, text: 'Ship', rotation: 15, text_size: 24, text_align: 'CENTER' } as unknown as Element,
+  table: {
+    id: 't', kind: 'TABLE', x: 0, y: 300, width: 320, height: 80, rows: 1, cols: 2, cells: [['Risk', 'Owner']], col_widths: [160, 160], head: true,
+  } as unknown as Element,
+  card: { id: 'k', kind: 'CARD', x: 400, y: 0, width: 260, height: 112, target: { kind: 'WHITEBOARD', id: 'b1', anchor: 'f1' } } as Element,
+};
+
+const unknownOf = (element: Element | undefined): Record<string, unknown> => ({ ...element?.extra });
+
+test('keeps members it does not know (A-10): read, update, elements, replace, seed, copy and paste', async () => {
+  const { copy, paste, readCopied } = await import('../src/index.ts');
+  const seeded = new Board(new Y.Doc());
+  assert.equal(seeded.seed([newer.note, newer.table, newer.card]), true);
+  assert.deepEqual(unknownOf(seeded.get('n')), { rotation: 15, text_size: 24, text_align: 'CENTER' });
+  seeded.update('n', { text: 'Ship it', x: 10 });
+  const saved = seeded.scene();
+  assert.deepEqual(saved[0], { ...newer.note, text: 'Ship it', x: 10 });
+  assert.deepEqual(saved[1], newer.table);
+  assert.deepEqual(saved[2], newer.card, 'a card keeps its target as it was written, a frame of a board');
+  assert.equal(JSON.stringify(saved).includes('"extra"'), false, 'the saved scene carries the members, not the client\'s envelope');
+
+  const restored = new Board(new Y.Doc());
+  restored.add(sticky('old'));
+  assert.equal(restored.replace(saved), true);
+  assert.deepEqual(restored.scene(), saved, 'a version brought back keeps every member');
+
+  const [anna, bert] = pair();
+  anna.seed(saved);
+  assert.deepEqual(bert.scene(), saved, 'another device reads what it does not know as well');
+
+  const text = JSON.stringify(copy(seeded.elements(), ['n', 't']));
+  const copied = readCopied(text);
+  assert.ok(copied);
+  assert.deepEqual(copied.elements.map((e) => e.kind), ['STICKY', 'TABLE']);
+  let next = 0;
+  const pasted = paste(copied, { x: 1000, y: 1000 }, () => `p${(next += 1)}`);
+  const target = new Board(new Y.Doc());
+  assert.equal(target.addAll(pasted), true);
+  const [note, grid] = target.scene();
+  assert.equal(grid?.kind, 'TABLE');
+  assert.deepEqual((grid as unknown as { cells: unknown }).cells, [['Risk', 'Owner']]);
+  assert.equal((note as unknown as { text_size: unknown }).text_size, 24);
+  assert.equal((note as unknown as { rotation: unknown }).rotation, 15);
+});
+
+test('keeps a kind it does not know with all its members, and never changes them', () => {
+  const board = new Board(new Y.Doc());
+  board.seed([newer.table]);
+  const read = board.get('t');
+  assert.equal(read?.kind, 'TABLE');
+  assert.deepEqual(unknownOf(read), { rows: 1, cols: 2, cells: [['Risk', 'Owner']], col_widths: [160, 160], head: true });
+  board.move(['t'], 20, 0);
+  board.update('t', { locked: true });
+  assert.deepEqual(board.scene()[0], { ...newer.table, x: 20, locked: true });
+  board.remove(['t']);
+  assert.equal(board.size, 0);
+});

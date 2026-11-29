@@ -10,7 +10,7 @@
 
 import { bounds, type Point } from './geometry.ts';
 import { MAX_STROKE_POINTS } from './draw.ts';
-import { MAX_ELEMENTS, MAX_SIZE, type Element, type ElementKind } from './scene.ts';
+import { MAX_ELEMENTS, MAX_SIZE, wire, type Element } from './scene.ts';
 
 /** The most characters one object's words keep (`whiteboards.element_text_too_long`). */
 const MAX_TEXT = 2000;
@@ -32,7 +32,7 @@ export const CLIPBOARD_FORMAT = 'hubtask.whiteboard';
 
 export interface Copied {
   format: typeof CLIPBOARD_FORMAT;
-  version: 1;
+  version: 1 | 2;
   elements: Element[];
 }
 
@@ -50,12 +50,13 @@ export function copy(elements: readonly Element[], ids: readonly string[]): Copi
   const out = elements.filter((e) =>
     e.kind === 'CONNECTOR' ? chosen.has(e.id) || (chosen.has(e.from ?? '') && chosen.has(e.to ?? '')) : chosen.has(e.id),
   );
-  return { format: CLIPBOARD_FORMAT, version: 1, elements: out.map((e) => structuredClone(e)) };
+  return { format: CLIPBOARD_FORMAT, version: 2, elements: out.map((e) => structuredClone(wire(e))) };
 }
 
-const KINDS: readonly ElementKind[] = ['STICKY', 'SHAPE', 'TEXT', 'CONNECTOR', 'FRAME', 'CARD', 'STROKE', 'LINK', 'IMAGE', 'FILE'];
-
-/** Reads copied objects from the clipboard's words; undefined for anything else. */
+/**
+ * Reads copied objects from the clipboard's words; undefined for anything else. An object of a
+ * kind or with members this client does not know - copied on a newer one - is kept whole.
+ */
 export function readCopied(text: string): Copied | undefined {
   let value: unknown;
   try {
@@ -67,11 +68,11 @@ export function readCopied(text: string): Copied | undefined {
   if (!raw || raw.format !== CLIPBOARD_FORMAT || !Array.isArray(raw.elements)) return undefined;
   const elements = (raw.elements as unknown[]).filter((e): e is Element => {
     const element = e as Partial<Element>;
-    return typeof element?.id === 'string' && KINDS.includes(element.kind as ElementKind) &&
+    return typeof element?.id === 'string' && typeof element.kind === 'string' && (element.kind as string) !== '' &&
       [element.x ?? 0, element.y ?? 0, element.width ?? 0, element.height ?? 0].every((n) => typeof n === 'number' && Number.isFinite(n)) &&
       keepable(element as Element);
   });
-  return { format: CLIPBOARD_FORMAT, version: 1, elements: elements.slice(0, MAX_ELEMENTS) };
+  return { format: CLIPBOARD_FORMAT, version: 2, elements: elements.slice(0, MAX_ELEMENTS) };
 }
 
 /**

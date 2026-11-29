@@ -9,11 +9,26 @@
  *
  * The projection - `scene()` - is the contract's `WhiteboardElement[]` the board saves beside the
  * live document; `seed()` writes one into an empty document, the first writer's job.
+ *
+ * A member or a kind this client does not know - written by a newer one - is kept as it stands:
+ * `read` puts such members into `extra`, `write` and the saved scene write them back, so that
+ * nothing a newer client drew is lost by this one (`specification-client.md` §3.4).
  */
 
 import * as Y from 'yjs';
 
 export type ElementKind = 'STICKY' | 'SHAPE' | 'TEXT' | 'CONNECTOR' | 'FRAME' | 'CARD' | 'STROKE' | 'LINK' | 'IMAGE' | 'FILE';
+
+/** The kinds this client draws; any other is an object from a newer Hubtask, drawn as its place. */
+export const KNOWN_KINDS: readonly ElementKind[] = ['STICKY', 'SHAPE', 'TEXT', 'CONNECTOR', 'FRAME', 'CARD', 'STROKE', 'LINK', 'IMAGE', 'FILE'];
+
+/** Whether this client knows how to draw and edit an object's kind. */
+export function isKnownKind(kind: string): kind is ElementKind {
+  return (KNOWN_KINDS as readonly string[]).includes(kind);
+}
+
+/** The version of the scene this client writes (`scene_version`, specification §2.10). */
+export const SCENE_VERSION = 2;
 export type Pen = 'PEN' | 'HIGHLIGHTER';
 export type Shape = 'RECTANGLE' | 'ROUNDED' | 'ELLIPSE' | 'DIAMOND' | 'PARALLELOGRAM' | 'TRIANGLE';
 export type Route = 'STRAIGHT' | 'ELBOW' | 'CURVED';
@@ -35,7 +50,8 @@ export interface Element {
   route?: Route;
   start?: Head;
   end?: Head;
-  target?: { kind: 'ENTRY'; id: string };
+  /** What a card draws; an anchor names a frame of a board. */
+  target?: { kind: string; id: string; anchor?: string };
   locked?: boolean;
   /** A stroke's line: x and y after each other, relative to (x, y). */
   points?: number[];
@@ -46,6 +62,11 @@ export interface Element {
   group?: string | null;
   /** The upload a picture or a file draws, placed on the board first. */
   media_id?: string;
+  /**
+   * The members this client does not know, as the live document holds them: written back as they
+   * are, never changed here.
+   */
+  extra?: Record<string, unknown>;
 }
 
 /** The first release's hard limit of one board (`whiteboards.too_many_elements`). */
@@ -72,6 +93,11 @@ export const DEFAULT_SIZE: Record<ElementKind, { width: number; height: number }
 };
 
 const FIELDS = ['kind', 'x', 'y', 'width', 'height', 'text', 'color_token', 'shape', 'from', 'to', 'route', 'start', 'end', 'target', 'locked', 'points', 'pen', 'url', 'group', 'media_id'] as const;
+
+/** The keys of the live document alone, never in the saved scene: order, maker, private mode's cover. */
+const LIVE_ONLY: ReadonlySet<string> = new Set(['z', 'by', 'covered']);
+
+const KNOWN: ReadonlySet<string> = new Set(['id', 'extra', ...FIELDS]);
 
 type Stored = Y.Map<unknown>;
 
@@ -188,9 +214,12 @@ export class Board {
     });
   }
 
-  /** The projection the board saves: the objects in drawing order, in the contract's shape. */
+  /**
+   * The projection the board saves: the objects in drawing order, in the contract's shape, the
+   * members this client does not know among them.
+   */
   scene(): Element[] {
-    return this.elements();
+    return this.elements().map(wire);
   }
 
   /** Puts an object on top of the others, made by `by` when named. Refused past the board's limit. */
@@ -389,6 +418,24 @@ function write(stored: Stored, fields: Partial<Element>): void {
     if (value === null || value === undefined) stored.delete(field);
     else stored.set(field, value);
   }
+  // A member this client does not know - in `extra`, or as a scene or a paste carries it - is
+  // kept as it came.
+  const unknown: Record<string, unknown> = { ...fields.extra };
+  for (const [key, value] of Object.entries(fields)) {
+    if (!KNOWN.has(key)) unknown[key] = value;
+  }
+  for (const [key, value] of Object.entries(unknown)) {
+    if (LIVE_ONLY.has(key) || KNOWN.has(key)) continue;
+    if (value === undefined) stored.delete(key);
+    else stored.set(key, value);
+  }
+}
+
+/** An object as the contract carries it: the members this client does not know beside the others. */
+export function wire(element: Element): Element {
+  if (!element.extra) return element;
+  const { extra, ...known } = element;
+  return { ...extra, ...known } as Element;
 }
 
 function read(id: string, stored: Stored): Element {
@@ -404,11 +451,20 @@ function read(id: string, stored: Stored): Element {
     const value = stored.get(field);
     if (typeof value === 'string') (element as unknown as Record<string, unknown>)[field] = value;
   }
-  const target = stored.get('target') as { kind?: string; id?: string } | undefined;
-  if (target && typeof target.id === 'string') element.target = { kind: 'ENTRY', id: target.id };
+  const target = stored.get('target') as { kind?: string; id?: string; anchor?: string } | undefined;
+  if (target && typeof target.id === 'string') {
+    element.target = { kind: typeof target.kind === 'string' ? target.kind : 'ENTRY', id: target.id };
+    if (typeof target.anchor === 'string') element.target.anchor = target.anchor;
+  }
   if (stored.get('locked') === true) element.locked = true;
   const points = stored.get('points');
   if (Array.isArray(points)) element.points = points.map(Number);
+  let extra: Record<string, unknown> | undefined;
+  stored.forEach((value, key) => {
+    if (KNOWN.has(key) || LIVE_ONLY.has(key)) return;
+    (extra ??= {})[key] = value;
+  });
+  if (extra) element.extra = extra;
   return element;
 }
 
