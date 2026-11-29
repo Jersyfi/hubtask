@@ -16,6 +16,11 @@ export const MAX_STROKE_POINTS = 1000;
 /** How wide each pen draws, in board units. */
 export const PEN_WIDTH: Record<Pen, number> = { PEN: 3, HIGHLIGHTER: 16 };
 
+/** How wide a stroke draws: a pen this client does not know - the live document's word - draws as the pen. */
+export function penWidth(pen: string | undefined): number {
+  return pen === 'HIGHLIGHTER' ? PEN_WIDTH.HIGHLIGHTER : PEN_WIDTH.PEN;
+}
+
 /** Drops the points that bend a line by less than a tolerance (Ramer-Douglas-Peucker). */
 export function simplify(points: readonly Point[], tolerance = 1.5): Point[] {
   if (points.length < 3) return [...points];
@@ -94,7 +99,7 @@ export function strokePath(e: Element): string {
 /** Whether the eraser at a point, of a radius, touches a stroke. */
 export function touches(e: Element, at: Point, radius: number): boolean {
   if (e.kind !== 'STROKE') return false;
-  const reach = radius + PEN_WIDTH[e.pen ?? 'PEN'] / 2;
+  const reach = radius + penWidth(e.pen) / 2;
   if (at.x < e.x - reach || at.x > e.x + e.width + reach || at.y < e.y - reach || at.y > e.y + e.height + reach) return false;
   const points = strokePoints(e);
   if (points.length === 1) return Math.hypot(at.x - (points[0] as Point).x, at.y - (points[0] as Point).y) <= reach;

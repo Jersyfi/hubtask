@@ -16,7 +16,7 @@ export { FAILURES_BEFORE_SILENCE, LEAVE_SAVE_MS, WRITES, WRITES_FIELD, isSaver }
 export { SceneIndex } from './sceneindex.ts';
 export type { Ranked } from './sceneindex.ts';
 export { GridIndex } from './spatial.ts';
-export { MAX_STROKE_POINTS, PEN_WIDTH, simplify, strokePath, strokePoints, strokesOf, touches } from './draw.ts';
+export { MAX_STROKE_POINTS, PEN_WIDTH, penWidth, simplify, strokePath, strokePoints, strokesOf, touches } from './draw.ts';
 export { align, fromMinimap, minimap } from './guides.ts';
 export type { Alignment, Guide, Minimap } from './guides.ts';
 export { CLIPBOARD_FORMAT, copy, paste, readCopied, withGroups } from './clipboard.ts';

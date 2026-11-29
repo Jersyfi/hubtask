@@ -8,7 +8,7 @@ import * as Y from 'yjs';
 
 import {
   Board, Facilitation, MAX_STROKE_POINTS, TEMPLATES, TEMPLATE_WORDS, align, copy, fromMinimap, hit, minimap, paste, pdfOfJpeg, readCopied,
-  strokePath, strokesOf, template, toSvg, touches, withGroups, type Element,
+  penWidth, strokePath, strokesOf, template, toSvg, touches, withGroups, type Element,
 } from '../src/index.ts';
 
 const sticky = (id: string, x = 0, y = 0, group?: string): Element => ({ id, kind: 'STICKY', x, y, width: 100, height: 100, text: id, ...(group ? { group } : {}) });
@@ -34,6 +34,14 @@ test('a drawn line becomes strokes in their own boxes, and the eraser touches th
   assert.ok(touches(straight, { x: 50, y: 6 }, 2), 'the highlighter is wide');
   assert.ok(!touches(straight, { x: 50, y: 40 }, 2));
   assert.equal(hit([straight], { x: 50, y: 40 }), undefined, 'a stroke is hit on its line, not its box');
+});
+
+test('a pen the live document names that this client does not know draws as the pen, never by a key every object has', () => {
+  assert.equal(penWidth('HIGHLIGHTER'), 16);
+  for (const pen of [undefined, 'PEN', 'constructor', 'toString', '__proto__', 'BRUSH']) assert.equal(penWidth(pen), 3, String(pen));
+  const odd = { id: 'o', kind: 'STROKE', x: 0, y: 0, width: 100, height: 1, points: [0, 0, 100, 0], pen: 'constructor' } as unknown as Element;
+  assert.ok(touches(odd, { x: 50, y: 2 }, 2), 'the eraser misses a stroke of an unknown pen');
+  assert.match(toSvg([odd], { title: 'x', unavailable: '-', colours: { paper: 'p', ink: 'i', line: 'l', surface: 's', label: () => undefined } }), /stroke-width="3"/);
 });
 
 test('a moving object snaps to the edges and centres near it, and the guide is drawn (UC-CNV-04 check 2)', () => {

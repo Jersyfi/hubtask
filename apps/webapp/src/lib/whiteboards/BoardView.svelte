@@ -12,7 +12,7 @@
   import { LiveDocument, type LiveSocket } from '@hubtask/editor';
   import type { ReferenceTarget, WhiteboardRead } from '@hubtask/sync-engine';
   import {
-    Board, Doc, PEN_WIDTH, bounds, connectorPath, isKnownKind, lines, linkHost, outlinePath, strokePath, withinFrame, type Element,
+    Board, Doc, bounds, connectorPath, isKnownKind, lines, linkHost, outlinePath, penWidth, strokePath, withinFrame, type Element,
   } from '@hubtask/whiteboard';
 
   import { engine } from '../data/engine.ts';
@@ -127,7 +127,7 @@
           {:else if e.kind === 'CONNECTOR'}
             <path class="connector" d={connectorPath(e, byId)} marker-end={e.end === 'NONE' ? undefined : `url(#wbv-arrow-${boardId})`} />
           {:else if e.kind === 'STROKE'}
-            <path class="stroke" class:highlighter={e.pen === 'HIGHLIGHTER'} d={strokePath(e)} style:stroke={colour(e, 'fg')} style:stroke-width={String(PEN_WIDTH[e.pen ?? 'PEN'])} />
+            <path class="stroke" class:highlighter={e.pen === 'HIGHLIGHTER'} d={strokePath(e)} style:stroke={colour(e, 'fg')} style:stroke-width={String(penWidth(e.pen))} />
           {:else if e.kind === 'CARD' || e.kind === 'LINK'}
             {@const target = e.target ? cards.get(e.target.id.toLowerCase()) : undefined}
             <path class="card" d={outlinePath(e)} />

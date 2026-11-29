@@ -8,7 +8,7 @@
  * card's words are what the reader sees of its entry, resolved before the export.
  */
 
-import { PEN_WIDTH, strokePath } from './draw.ts';
+import { penWidth, strokePath } from './draw.ts';
 import { bounds, connectorPath, labelPoint } from './geometry.ts';
 import { isKnownKind, type Element } from './scene.ts';
 
@@ -204,7 +204,7 @@ export function toSvg(elements: readonly Element[], options: PictureOptions): st
         const pen = e.pen ?? 'PEN';
         const ink = (e.color_token && colours.label(e.color_token)) || colours.ink;
         const opacity = pen === 'HIGHLIGHTER' ? ' stroke-opacity="0.4"' : '';
-        parts.push(`<path d="${strokePath(e)}" fill="none" stroke="${ink}" stroke-width="${PEN_WIDTH[pen]}" stroke-linecap="round" stroke-linejoin="round"${opacity}/>`);
+        parts.push(`<path d="${strokePath(e)}" fill="none" stroke="${ink}" stroke-width="${penWidth(pen)}" stroke-linecap="round" stroke-linejoin="round"${opacity}/>`);
         break;
       }
       case 'LINK': {
