@@ -2,10 +2,11 @@
      Copyright (c) 2026 Jérôme Bastian Winkel -->
 <script lang="ts">
   import Breadcrumb from './Breadcrumb.svelte';
+  import ProductTile from './ProductTile.svelte';
   import type { Crumb } from './structure.ts';
   import Stack from './Stack.svelte';
 
-  const { mode = 'six' }: { mode?: 'three' | 'six' | 'twelve' | 'long' } = $props();
+  const { mode = 'six' }: { mode?: 'three' | 'six' | 'twelve' | 'long' | 'marks' } = $props();
 
   // A hub, a collection and the levels of a product team's ladder (scene #s7).
   const three: Crumb[] = [
@@ -29,6 +30,15 @@
     { id: 'activity', label: 'Label the crates by room' },
   ];
 
+  // Scene #s7's trail into a story: the hub's tile before the hub, the epic's level tile before
+  // the epic.
+  const marked: Crumb[] = [
+    { id: 'hub', label: 'Mobile app', href: '/hubs/mobile' },
+    { id: 'collection', label: 'App development', href: '/collections/app' },
+    { id: 'epic', label: 'Checkout redesign', href: '/items/epic' },
+    { id: 'story', label: 'Pay with a saved card' },
+  ];
+
   // German, and every label at its longest: rule 4's growth applied to the component whose whole
   // job is to fit a path into one line.
   const long: Crumb[] = [
@@ -41,8 +51,15 @@
   ];
 </script>
 
+{#snippet markOf(crumb: Crumb)}
+  {#if crumb.id === 'hub'}<ProductTile icon="house" color="orange" size="sm" />
+  {:else if crumb.id === 'epic'}<ProductTile icon="zap" color="violet" size="sm" />{/if}
+{/snippet}
+
 <Stack gap="200">
-  {#if mode === 'three'}
+  {#if mode === 'marks'}
+    <Breadcrumb label="Where you are" trail={marked} expandLabel="Show the levels in between" mark={markOf} />
+  {:else if mode === 'three'}
     <Breadcrumb label="Where you are" trail={three} expandLabel="Show the levels in between" />
   {:else if mode === 'twelve'}
     <Breadcrumb label="Where you are" trail={twelve} expandLabel="Show the levels in between" />

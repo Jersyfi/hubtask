@@ -31,6 +31,13 @@ export const twelve: Story = {
   args: { mode: 'twelve' },
 };
 
+export const marks: Story = {
+  name: 'With marks',
+  about:
+    'Scene #s7’s trail: the hub’s tile before the hub and the epic’s level tile before the epic, drawn by the caller (`mark`) and hidden from a reader, since the name says it. A crumb without a mark draws none. The scene’s hub tile carries the hub’s initial; the design system has no letter tile, so the story draws the hub’s house (S6 hands the hub’s own mark in).',
+  args: { mode: 'marks' },
+};
+
 export const long: Story = {
   name: 'The same depth in German',
   about:
