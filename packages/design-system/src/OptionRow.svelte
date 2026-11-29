@@ -5,8 +5,8 @@
   // wave 3; scenes #s10f, #s10h, #s10j).
   //
   // Where the option cannot be changed here, the row says why in words under its name, never in a
-  // bubble: a level above that locked it carries its lozenge with a lock, and an option this
-  // place may not use is greyed with the same lozenge and reason. The switch stays focusable and
+  // bubble: a level above that locked it carries its tag with a lock, and an option this place may
+  // not use is greyed with the same tag and reason. The switch stays focusable and
   // points at that sentence (the reason group of reason.ts), so it draws no bubble of its own.
   import StateLozenge from './StateLozenge.svelte';
   import Switch from './Switch.svelte';
@@ -19,7 +19,7 @@
     help?: string;
     checked?: boolean;
     onchange?: (checked: boolean) => void;
-    /** The lozenge of what holds the value: *Locked by the workspace*, *Not allowed*. */
+    /** The mark of what holds the value, drawn as a tag with a lock: *Locked by the workspace*, *Not allowed*. */
     lockLabel?: string;
     /** Why it cannot be changed here, a sentence shown beside the switch. With it, the switch is unavailable. */
     reason?: string;
@@ -41,7 +41,7 @@
   <div class="text">
     <span class="head">
       <span class="name">{label}</span>
-      {#if lockLabel}<StateLozenge label={lockLabel} icon="lock" />{/if}
+      {#if lockLabel}<StateLozenge label={lockLabel} icon="lock" shape="tag" />{/if}
     </span>
     {#if help}<span id={helpId} class="line">{help}</span>{/if}
     {#if reason !== undefined}<span id={reasonId} class="line reason">{reason}</span>{/if}

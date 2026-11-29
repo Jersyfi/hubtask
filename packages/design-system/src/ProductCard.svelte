@@ -5,7 +5,7 @@
   // Administration → Products share it (design-system.md §4, wave 3; scenes #s10e, #s10f, #s10h).
   //
   // The product's own tile (`ProductTile`, unchanged: the one mark of a product everywhere), its
-  // name and one line; what it brings with it as a lozenge; at the foot what it adds to the
+  // name and one line; what it brings with it as a tag; at the foot what it adds to the
   // sidebar and *Add* as an explicit button, never a press on the whole card. Once added, the
   // button gives way to *Added*. What a settings page shows of the product - its switch, its
   // options - is the caller's, in the body.
@@ -24,7 +24,7 @@
     icon: IconName;
     product?: ProductId;
     colorToken?: string;
-    /** What adding it brings along, as a lozenge: *Also adds Workflows*, *Needs nothing more*. */
+    /** What adding it brings along, as a tag: *Also adds Workflows*, *Needs nothing more*. */
     need?: string;
     /** What it adds to the sidebar, its words resolved: "Adds to the sidebar:" and "Posts". */
     sidebarLabel?: string;
@@ -35,7 +35,7 @@
     /** Whether the hub has it already: the button gives way to `addedLabel`, *Added*. */
     isAdded?: boolean;
     addedLabel?: string;
-    /** A lozenge at the head's end: *Standard set*, *Always on*, *Locked by the plan*. */
+    /** A tag at the head's end (`StateLozenge shape="tag"`): *Standard set*, *Always on*, *Locked by the plan*. */
     status?: Snippet;
     /** What a settings page shows of it: its switch, its core, its options. */
     children?: Snippet;
@@ -57,7 +57,7 @@
   </header>
   {#if need || children}
     <div class="body">
-      {#if need}<span class="need"><StateLozenge label={need} tone="success" icon="plus" /></span>{/if}
+      {#if need}<span class="need"><StateLozenge label={need} tone="success" shape="tag" /></span>{/if}
       {#if children}{@render children()}{/if}
     </div>
   {/if}

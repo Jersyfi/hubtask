@@ -659,7 +659,13 @@ and every behaviour a test can hold lives in a module beside them: `lozenge.ts`,
     a control that opens the choices (a row's or a card's state chip);
   * the **round form** (`round`): a pill without an edge and a dot of the tone in place of the
     glyph, for a parent's status at the head of its group (`GroupHead`, scene `#s5`). The scenes
-    draw a dot there; the glyph is left out because the word beside the dot carries the state.
+    draw a dot there; the glyph is left out because the word beside the dot carries the state;
+  * the **tag** (`tag`): mono capitals on the tone's surface, without an edge or the vocabulary's
+    glyph, for what a setting or a product stands under or brings - *Always on*, *Standard set*,
+    *2 changes*, *Locked by the plan*, *Not allowed*, *Needs nothing more*, *Also adds …* (scenes
+    `#s4`, `#s10e`, `#s10f`, `#s10h`). A lock goes before the word where the mark names a hold,
+    the caller's `icon`; the word carries the mark otherwise, and a reader hears it in its own
+    case.
 
   `Badge` stays the system's vocabulary about itself.
 * **`StatusButton`** — the status as a lozenge button in its category's tone. Pressed (or ↓), it
