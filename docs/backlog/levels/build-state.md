@@ -77,10 +77,11 @@ Never two full verification runs at once; nothing runs beside `make gate-selftes
 | S13 Coherence pass | open | | |
 | S14 Presentation | open | | |
 
-**Next step (S4):** P17 of the [S4 record](./stages/s4.md), the documents, and the pages of
-application §5 that arrive flat where the Wiki is not in use (premise 194), test first. P14, P15
-and P16 are done; the record names each test and how it was seen red. The owner's open items and
-the choices to build before the push stand under [*Decisions*](#decisions). R15 moves to S13.
+**Next step (S4):** in the [S4 record](./stages/s4.md): 170 (measure the ancestor grouping at
+10⁶, add the index as migration 0465, measure again, keep or drop it), 290 (choice 409), the pages
+of application §5 that arrive flat where the Wiki is not in use (premise 194), then P17, the
+documents. 251, 325, 273 and 196 are built; the record names each test and how it was seen red.
+The owner's open items stand under [*Decisions*](#decisions). R15 moves to S13.
 
 ## Decisions
 
@@ -98,12 +99,13 @@ code, the specification, the concept and the use cases):
     emptier may see and write).
   - 196: the proposal, kept as built; application §3.2 and concept §7.6 gain the sentence that an
     operation which by its kind names no collection is judged at its hub or the workspace, and the
-    architecture test lists those operations by name. To build in S4.
+    architecture test lists those operations by name. To build in S4; built in `387d32b5c`.
   - 251: two separate options, not the proposal. The Wiki's *Drafts* and *Verification* are each
     an option; *Verification* is in the standard set and can be left out (a person's private wiki
     has no use for it), *Drafts* stays as it is; a hub that holds the joined option today keeps
     both (data §6.2). Verifying a page and its reminder ask *Verification*; publishing and drafts
-    ask *Drafts*. To build in S4, test first, with the catalogue table of application §3.1.
+    ask *Drafts*. To build in S4, test first, with the catalogue table of application §3.1; built in
+    `65b1aedd9`.
   - 286: the proposal; the structure previews take the plan's new levels as known, so a template
     that creates a level and names it in a ladder applies in one step. To build in S11 after its
     own design brief.
@@ -112,7 +114,7 @@ code, the specification, the concept and the use cases):
   - 325: the proposal; goal, dashboard, sprint, release and time_record gain the pair
     `deleted_by_type`/`deleted_by_id` by an additive migration, written by each trash, emptied by
     an account's erasure as for pages, in the data catalogue; `TrashEntry.deleted_by` is answered
-    for all five. To build in S4, test first.
+    for all five. To build in S4, test first; built in `5d6b8adcd`.
 - *Decided by the steering session*, kept as built: 130, 211, 213, 225 with 239, 230, 262 (the
   sentence of application §3.6 is corrected to "`NEVER` stays refused"), 283, 299 with 301, 330,
   347, 354, 355, 363 and 378.
@@ -120,8 +122,8 @@ code, the specification, the concept and the use cases):
   as the next free migration, measured at 10⁶ before and after; kept only where it brings the
   ancestor grouping under 200 ms P95, otherwise removed and the deviation recorded with its
   measurement in `observability-reliability.md` §13.2), 273 (a post's live document asks POSTS on
-  the realtime door), 290 (a form refuses a portal channel for a type a collection offers that
-  leaves *Types and forms* out, `module.needed`).
+  the realtime door; built in `d2aefe5e1`), 290 (a form refuses a portal channel for a type a
+  collection offers that leaves *Types and forms* out, `module.needed`).
 - *Dropped*: 171 (no run or caller shows two simultaneous column writes).
 
 ## Stage records
