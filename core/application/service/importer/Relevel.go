@@ -64,12 +64,11 @@ func (r Runner) relevelAll(
 	return nil
 }
 
-// placedEntry is an entry where the pass put it: as the hierarchy reads it, the hierarchy of its
-// place, and its depth as the converters store it.
+// placedEntry is an entry where the pass put it: as the hierarchy reads it, and the hierarchy of
+// its place.
 type placedEntry struct {
 	item   work.WorkItem
 	ladder service.Hierarchy
-	stored int
 }
 
 // relevel places each entry, parents first, on its place's ladder. One deeper than MaxDepth stands
@@ -119,9 +118,6 @@ func relevel(
 			},
 			ladder: h,
 		}
-		if above != nil {
-			placed.stored = above.stored + 1
-		}
 		at[id] = placed
 		if rehung || standsOn != level || shape != work.ItemType(text("type")) {
 			moved[id] = true
@@ -136,7 +132,7 @@ func relevel(
 			if stored := work.StoredLevel(standsOn); stored != "" {
 				data["level"] = stored
 			}
-			data["parent_id"], data["path"], data["depth"] = nil, placed.item.Path, placed.stored
+			data["parent_id"], data["path"], data["depth"] = nil, placed.item.Path, placed.item.Depth
 			if !spot.ParentID.IsZero() {
 				data["parent_id"] = spot.ParentID.String()
 			}

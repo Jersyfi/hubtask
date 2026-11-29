@@ -71,7 +71,7 @@ func TestTakeoutBecomesOneCollectionPerListWithItsNesting(t *testing.T) {
 		t.Errorf("children = %v", children)
 	}
 	slot := titled(items, "Book the slot")
-	if slot["is_completed"] != true || slot["completed_at"] != "2026-09-03T10:00:00Z" || slot["depth"] != 1 {
+	if slot["is_completed"] != true || slot["completed_at"] != "2026-09-03T10:00:00Z" || slot["depth"] != 2 {
 		t.Errorf("slot = %v", slot)
 	}
 	// The work under a task, not a second task: `TASK` and a parent are what the model refuses

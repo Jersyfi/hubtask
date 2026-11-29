@@ -380,7 +380,7 @@ func (r *trackerRun) parentHere(key string, collection shared.ID, subtask bool) 
 	if !known || r.b.itemData[parent.id.String()]["collection_id"] != collection.String() {
 		return entry{}, false
 	}
-	return parent, subtask || parent.depth == 0
+	return parent, subtask || parent.depth == 1
 }
 
 func (r *trackerRun) issueType(index int) trackerNamed {
@@ -730,7 +730,7 @@ func (r *trackerRun) issue(index int, collection shared.ID, statusKeys map[strin
 	level := work.ItemTask
 	if above, here := r.parentHere(parent.Key, collection, kind.Subtask); parent.Key != "" && here {
 		item.ParentKey, level = "issue:"+parent.Key, work.ItemWorkPackage
-		if above.depth > 0 {
+		if above.depth > 1 {
 			level = work.ItemActivity
 		}
 		item.Type = string(level)

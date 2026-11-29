@@ -40,7 +40,7 @@ func entryID(n int) string { return fmt.Sprintf("0192f000-0000-7000-8000-%012d",
 func entryRecord(n int, collection string, parent map[string]any, shape work.ItemType, level string) archive.Record {
 	id := entryID(n)
 	data := map[string]any{"id": id, "collection_id": collection, "type": string(shape), "level": nil,
-		"parent_id": nil, "path": "/" + id + "/", "depth": 0, "part_of_id": nil}
+		"parent_id": nil, "path": "/" + id + "/", "depth": 1, "part_of_id": nil}
 	if level != "" {
 		data["level"] = level
 	}
@@ -83,7 +83,7 @@ func TestAnImportOfRowsDeeperThanTwelveIsRelevelled(t *testing.T) {
 	for _, n := range []int{13, 14} {
 		row := records[n-1].Data
 		if row["parent_id"] != twelfth["id"] || !strings.HasPrefix(row["path"].(string), twelfth["path"].(string)) ||
-			row["depth"] != twelfth["depth"].(int)+1 {
+			row["depth"] != twelfth["depth"].(int)+1 || row["depth"] != service.MaxDepth {
 			t.Errorf("row %d stands under %v at %v depth %v, want under row 11", n, row["parent_id"], row["path"], row["depth"])
 		}
 	}
