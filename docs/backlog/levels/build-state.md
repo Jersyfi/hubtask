@@ -77,11 +77,9 @@ Never two full verification runs at once; nothing runs beside `make gate-selftes
 | S13 Coherence pass | open | | |
 | S14 Presentation | open | | |
 
-**Next step (S4):** in the [S4 record](./stages/s4.md): P17, the documents, item by item as the
-record's *Next* names them, then `make gate-integration` and `make gate-data`; after that the S4
-checkpoint, which the steering session runs itself. 170 and 290 are settled; the record names
-each test and how it was seen red. The owner's open items stand under
-[*Decisions*](#decisions). R15 moves to S13.
+**Next step (S4):** the S4 checkpoint, which the steering session runs itself; 170's second
+measurement (choice 415) first. The [S4 record](./stages/s4.md) holds P1-P17, done, and the cut is
+complete. The owner's open items stand under [*Decisions*](#decisions). R15 moves to S13.
 
 ## Decisions
 
