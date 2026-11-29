@@ -41,3 +41,9 @@ export const busy: Story = {
   about: 'The spinner takes the icon’s place, so the button keeps its size.',
   args: { mode: 'busy' },
 };
+
+export const count: Story = {
+  name: 'With a count',
+  about: 'A count worth seeing before pressing: a mark at the glyph\'s end corner. The label says the count; the mark is not read out.',
+  args: { mode: 'count' },
+};

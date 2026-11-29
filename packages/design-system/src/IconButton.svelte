@@ -25,6 +25,11 @@
     label: string;
     tone?: ButtonTone;
     size?: ControlSize;
+    /**
+     * A count worth seeing before pressing it, drawn as a mark at the glyph's end corner (a
+     * board's open comments). It is not read out: the label says it.
+     */
+    count?: number;
   }
 
   const {
@@ -35,6 +40,7 @@
     isBusy = false,
     disabledReason,
     type = 'button',
+    count,
     ...rest
   }: Props = $props();
 
@@ -67,6 +73,7 @@
   {:else}
     <Icon name={icon} size={size === 'sm' ? 'sm' : 'md'} />
   {/if}
+  {#if count}<span class="count" aria-hidden="true">{count}</span>{/if}
   <VisuallyHidden>{label}</VisuallyHidden>
 </button>
 {#if unavailable && reasonId && !groupReasonId}
@@ -75,6 +82,7 @@
 
 <style>
   .icon-button {
+    position: relative;
     display: inline-flex;
     /* Never squeezed by a crowded row: its size is its target (§7). */
     flex: none;
@@ -130,6 +138,23 @@
     color: var(--text-brand);
   }
   .icon-button[aria-pressed='true']:hover:not([aria-disabled='true']) { background: var(--accent-primary-subtle); color: var(--text-brand); }
+
+  .count {
+    position: absolute;
+    inset-block-start: calc(-1 * var(--sp-050));
+    inset-inline-end: calc(-1 * var(--sp-050));
+    box-sizing: border-box;
+    min-inline-size: var(--sp-200);
+    block-size: var(--sp-200);
+    padding-inline: var(--sp-050);
+    border-radius: var(--r-full);
+    background: var(--accent-primary);
+    color: var(--text-inverse);
+    font-size: var(--fs-050);
+    font-weight: var(--fw-bold);
+    line-height: var(--sp-200);
+    text-align: center;
+  }
 
   .icon-button[aria-disabled='true'] {
     background: var(--bg-surface-sunken);

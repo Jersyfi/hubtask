@@ -62,6 +62,7 @@ export const DECLARED = {
     'panel-left': 'panel-left',
     'panel-right': 'panel-right',
     'maximize-2': 'maximize-2',
+    'scan': 'scan', // fit what the canvas holds in the view
   },
   'State and feedback': {
     'circle-check': 'circle-check',
