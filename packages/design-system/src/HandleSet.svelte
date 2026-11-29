@@ -48,7 +48,9 @@
 </script>
 
 <g class="handle-set" class:locked={isLocked} transform={rotation ? `rotate(${rotation} ${x + w / 2} ${y + h / 2})` : undefined} data-handle-set>
-  <rect class="outline" {x} {y} width={w} height={h} />
+  <!-- The outline stands a space step outside the box, clear of the object's own edge; the inner
+       drawing's size is the box's, so the step is the stylesheet's. -->
+  <svg class="frame" {x} {y} width={w} height={h} overflow="visible"><rect class="outline" /></svg>
   {#if has('rotate')}
     <g transform={`translate(${x + w / 2} ${y})`}>
       <g class="turn" role="presentation" onpointerdown={press('rotate')} data-handle="rotate">
@@ -75,7 +77,18 @@
 
 <style>
   /* The drawing's units are the screen's pixels here; every length is a token. */
-  .outline { fill: none; stroke: var(--accent-primary); stroke-width: var(--bw-ring); pointer-events: none; }
+  .frame { pointer-events: none; }
+  .outline {
+    x: calc(-1 * var(--sp-025));
+    y: calc(-1 * var(--sp-025));
+    width: calc(100% + 2 * var(--sp-025));
+    height: calc(100% + 2 * var(--sp-025));
+    rx: var(--r-xs);
+    fill: none;
+    stroke: var(--accent-primary);
+    stroke-width: var(--bw-ring);
+    pointer-events: none;
+  }
   .locked .outline { stroke-width: var(--bw-thick); stroke-dasharray: var(--sp-050) var(--sp-050); }
 
   .grip .mark {

@@ -248,6 +248,14 @@ test('chromium: several chosen have one box with eight grips; a grip sizes them 
   assert.equal(await set.count(), 1);
   assert.deepEqual(await set.locator('[data-handle]').evaluateAll((all) => all.map((h) => h.getAttribute('data-handle')).sort()),
     ['e', 'n', 'ne', 'nw', 'quick-e', 'quick-n', 'quick-s', 'quick-w', 's', 'se', 'sw', 'w']);
+  // The outline stands 2 px outside the note's edge, clear of it; the grips stand on the edge (scene select).
+  const corner = await screenOf(page, 0, 0);
+  const outline = await set.locator('rect.outline').boundingBox();
+  // Its box holds half its 2 px stroke: the line's middle stands 2 px out, its outer edge 3 px.
+  assert.ok(Math.abs(outline.x - (corner.x - 3)) < 0.6 && Math.abs(outline.y - (corner.y - 3)) < 0.6, `the outline does not stand 2 px outside the note: ${outline.x},${outline.y} against ${corner.x},${corner.y}`);
+  const nw = await set.locator('[data-handle=nw] .mark').boundingBox();
+  assert.ok(Math.abs(nw.x + nw.width / 2 - corner.x) < 0.6, 'the corner grip does not stand on the note\'s corner');
+
   // Two notes boxed: one box round both, its grips and no quick handle.
   // From below the end of the two, where the bar above the first does not stand.
   const release = await drag(page, { x: 400, y: 160 }, { x: -20, y: -20 });
