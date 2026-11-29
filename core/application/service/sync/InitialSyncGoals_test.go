@@ -203,3 +203,48 @@ func TestADashboardSharedWithGroupsReachesTheirMembersDevices(t *testing.T) {
 		t.Errorf("dashboards delivered %v, want the one shared with the reader's group", got)
 	}
 }
+
+// Premise 80, offline-sync.md §8: every module but Goals narrows nothing in the copy, so Assets' and
+// Time's records reach a device by the stream whatever the switches - the client hides them - and
+// no switch is asked for them.
+func TestAssetsAndTimeRecordsStayInTheCopyWhateverTheSwitches(t *testing.T) {
+	underHub := []string{entityCI, entityCIRelation, entityCIAffected, entityCIGroup, entityCIAsset, entityBudget}
+	workspaceWide := []string{
+		entityCICatalogue, entityTimeRecord, entityTimer, entityWorkTypes, entityTimePolicy,
+		entityTimesheet, entityCapacities, entityAbsence, entityCostRates,
+	}
+	sent := func(on module.Set) ([]string, int) {
+		var changes []repository.Recorded
+		for i, kind := range append(slices.Clone(underHub), workspaceWide...) {
+			container := shared.ID("")
+			if i < len(underHub) {
+				container = hub
+			}
+			change := entry(int64(i+1), container)
+			change.Entity = kind
+			change.Payload = map[string]any{"owner_id": account.String(), "account_id": account.String()}
+			changes = append(changes, change)
+		}
+		pull, f := pulling(t, changes...)
+		f.auth.workspace, f.auth.costs = true, map[shared.ID]bool{"": true, hub: true}
+		switches := &modulesOn{on: on}
+		pull.Stream.Modules, pull.Stream.Batch = switches, len(changes)
+		batch, err := pull.Stream.Next(t.Context(), actor(), Position{IssuedAt: now})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return entities(batch.Records), switches.asked
+	}
+	off, asked := sent(nil)
+	if asked != 0 {
+		t.Errorf("the stream asked a switch %d times for Assets' and Time's records", asked)
+	}
+	for _, kind := range append(slices.Clone(underHub), workspaceWide...) {
+		if !slices.Contains(off, kind) {
+			t.Errorf("every module off, the stream withheld %s", kind)
+		}
+	}
+	if on, _ := sent(module.Keys()); !slices.Equal(off, on) {
+		t.Errorf("the stream sent %v with every module off and %v with every one on", off, on)
+	}
+}
