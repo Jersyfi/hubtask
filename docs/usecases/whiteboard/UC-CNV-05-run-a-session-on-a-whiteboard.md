@@ -35,4 +35,4 @@ Bert opens the retro board; the cursors of Anna and Carla move across it with th
 
 ## Today
 
-* Check 5: not met — votes and the timer come with every board today; the option *Sessions* is built by the levels concept, stages S3 and S9.
+* Check 5: not met — the web app offers votes and the timer whether or not *Sessions* is in use, levels concept stage S9; the server cannot hold the option (`known-traps.md`).
