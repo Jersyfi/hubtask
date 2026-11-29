@@ -511,7 +511,7 @@ stage.
 | R-5 | tools and router as reducers reproducing today's gestures (`CANVAS:446-634`) | `tools/*.test.ts` |
 | R-6 | `keymap.ts` reproducing `CANVAS:638-743` | `keymap.test.ts` |
 | R-7 | chrome components, still today's markup and design | the five walks |
-| R-8 | `BoardCanvas.svelte` is the shell, under 400 lines; dead helpers removed in their own commit (`WB/keys.ts:50-53` `sizeOf`, `WB/dock.ts:42-45` `shortcutOf`, `PKG/scene.ts:186-188` `scene()` once its callers use `elements()`) | `pnpm -r lint` |
+| R-8 | `BoardCanvas.svelte` is the shell, under 400 lines; dead helpers removed in their own commit (`WB/keys.ts:50-53` `sizeOf`, `WB/dock.ts:42-45` `shortcutOf`, `WB/dock.ts` `coverOf`). `PKG/scene.ts` `scene()` stays: since F2 it is the projection the save sends, `elements()` passed through `wire`, not a second name for `elements()` | `pnpm -r lint` |
 
 Behaviour changes start after R-8, each with its walk written to fail before it (e2e `AGENTS.md`).
 
