@@ -647,16 +647,21 @@ work surface extends them rather than drawing its own. Every string is the calle
 and every behaviour a test can hold lives in a module beside them: `lozenge.ts`, `steps.ts`,
 `fold.ts`, `swipe.ts`, `density.ts`, `query.ts`.
 
-* **`StateLozenge`** — one shape for every vocabulary of states: the status
-  categories, SLA, goal, health, agent, rule, release and sync. The tone and the glyph of a state
-  are decided once in `lozenge.ts` (`LOZENGE_VOCABULARIES`); the word is the caller's. A neutral
-  state carries no glyph, every other one does (UX-7). `bold` for the one state a screen must show
-  first, `md` where it stands alone, and a `brand` tone for the reader's own work (*Mine*), which
-  is no status. `hasChevron` draws a chevron after the word, inside its edge, where the lozenge is
-  the face of a control that opens the choices (a row's or a card's state chip). `shape="round"`
-  is the one other form: a pill without an edge, a dot of the tone in place of the glyph, for a
-  parent's status at the head of its group (`GroupHead`); the word still says the state. `Badge`
-  stays the system's vocabulary about itself.
+* **`StateLozenge`** — one component for every vocabulary of states: the status categories, SLA,
+  goal, health, agent, rule, release and sync. The tone and the glyph of a state are decided once
+  in `lozenge.ts` (`LOZENGE_VOCABULARIES`); the word is the caller's and always drawn, so a state
+  never rests on its colour (UX-7). A state keeps its tone in every form; its form says where it
+  stands (`shape`):
+  * the **lozenge** (`square`, the default): an edged chip with the state's glyph before the word,
+    a neutral state without one. `bold` for the one state a screen must show first, `md` where it
+    stands alone, and a `brand` tone for the reader's own work (*Mine*), which is no status.
+    `hasChevron` draws a chevron after the word, inside its edge, where the lozenge is the face of
+    a control that opens the choices (a row's or a card's state chip);
+  * the **round form** (`round`): a pill without an edge and a dot of the tone in place of the
+    glyph, for a parent's status at the head of its group (`GroupHead`, scene `#s5`). The scenes
+    draw a dot there; the glyph is left out because the word beside the dot carries the state.
+
+  `Badge` stays the system's vocabulary about itself.
 * **`StatusButton`** — the status as a lozenge button in its category's tone. Pressed (or ↓), it
   opens "from *X* on" (E-23): every allowed step with its target lozenge and what it asks, the
   steps the reader may not take as rows with their reason (focusable, `aria-disabled`, never

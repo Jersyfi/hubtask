@@ -1,11 +1,13 @@
 <!-- SPDX-License-Identifier: Apache-2.0
      Copyright (c) 2026 Jérôme Bastian Winkel -->
 <script lang="ts">
-  // A state, in one shape for every vocabulary (work-surface concept §5): a status and its
+  // A state, in one component for every vocabulary (work-surface concept §5): a status and its
   // category, a deadline, a goal, a configuration item's health, an agent, a rule, a release, the
-  // device's sync. The word is the caller's; the tone and glyph come from `lozenge.ts`, so one
-  // state never looks two ways. A square-cornered sibling of `Badge`, which stays the system's own
-  // vocabulary about itself; this one is the vocabulary of the work.
+  // device's sync. The word is the caller's; the tone and glyph come from `lozenge.ts`, so a state
+  // has one tone wherever it stands. Its form says where it stands (design-system.md §4, wave 7):
+  // the edged lozenge with its glyph, or the round form of a group's head, a dot in the glyph's
+  // place. A sibling of `Badge`, which stays the system's own vocabulary about itself; this one is
+  // the vocabulary of the work.
   import Icon from './Icon.svelte';
   import type { IconName } from './icons/index.ts';
   import { lozengeLook, type LozengeTone, type LozengeVocabulary } from './lozenge.ts';
