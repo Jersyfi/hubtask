@@ -411,7 +411,7 @@ Nothing is lost:
 | Case | What happens |
 |---|---|
 | A client of today saves a board that holds only version-1 content | accepted, as today |
-| A client of today saves a board whose stored scene holds version-2 content | refused 409; the client of today shows its save-failed message (`specification-client.md` §1.4); its drawing is in the live document, and the next save of a new client stores it with everything |
+| A client of today saves a board whose stored scene holds version-2 content | refused 409; where the board holds a table, which that client saves stripped of its grid, the scene's check refuses it first, `whiteboards.table_shape_invalid` 422, before the board is read (§5.2). Either way nothing is stored; the client of today shows its save-failed message (`specification-client.md` §1.4); its drawing is in the live document, and the next save of a new client stores it with everything |
 | A client of today saves a new TABLE it met as an unknown kind, before anything of version 2 was stored | the TABLE lacks `rows`, `cols`, `cells`: refused `whiteboards.table_shape_invalid` 422; nothing stored is touched |
 | A client of today saves a card of a page, which it read as an entry | only possible once a page card exists, which is version-2 content stored by the new client's save: refused 409 |
 | A new client saves to a pod of today | the pod's registry refuses `scene_version` (`usecase.field_unknown`, 400); the client keeps its unsaved state and saves again at its next tick (`specification-client.md` §3.5), when the answer carries another build (`X-Hubtask-Build`) it shows nothing |
@@ -530,7 +530,8 @@ writes.
 -- scene: a card's anchor and a table's cells. search_words is every text of the scene in drawing
 -- order, a table's cells row by row, bounded so that its tsvector stays under PostgreSQL's limit;
 -- search_document is the title (A) and the words (B) under 'simple', since a board has no
--- content language. Both are the trigger's; nothing writes them by hand. Expand only (rule 12).
+-- content language. Both are the trigger's; nothing writes them by hand but 0453's backfill of
+-- the boards written before. Expand only (rule 12).
 -- +goose Up
 ALTER TABLE whiteboard ADD COLUMN IF NOT EXISTS search_words text NOT NULL DEFAULT '';
 ALTER TABLE whiteboard ADD COLUMN IF NOT EXISTS search_document tsvector;
@@ -578,13 +579,6 @@ END $$;
 DROP TRIGGER IF EXISTS whiteboard_search_document ON whiteboard;
 CREATE TRIGGER whiteboard_search_document BEFORE INSERT OR UPDATE OF title, scene ON whiteboard
   FOR EACH ROW EXECUTE FUNCTION whiteboard_search_document();
-
--- Every board as it stands; neither scene nor title is written, so no other trigger fires and no
--- version moves (the precedent: 0390_whiteboard_place.sql's backfill).
-UPDATE whiteboard SET
-  search_words = whiteboard_words_of(scene),
-  search_document = setweight(to_tsvector('simple', title), 'A')
-                 || setweight(to_tsvector('simple', whiteboard_words_of(scene)), 'B');
 
 -- The prefix query of the search's lowered words, every one required; a word without a letter
 -- or a digit is left out. Built from bound values, so no byte of them becomes SQL text (rule 9).
@@ -640,21 +634,28 @@ Why the self-reference rule changes: a card of one of the board's own frames is 
 anchor; a reference to the board itself without an anchor stays left out, as today
 (`0240_whiteboard.sql:85`).
 
-The backfill `UPDATE` runs over every board in the migration's one transaction. Its duration is
-not known; stage F2 measures it on the fixture of `TestTheWordsSearchAnswersInTime` (2,000 boards
-of 1,000 notes, §10.4) and states it in the pull request.
+The boards written before the trigger get their words in 0453, not here: a transaction that alters
+a released table must not also rewrite its rows, since the `ALTER`'s lock would hold every reader
+and writer of `whiteboard` for the whole backfill
+(`test/architecture/migrationlocks_test.go`, `TestNoMigrationBackfillsInsideTheTransactionThatAltersAReleasedTable`).
+Measured in F2 (`TestTheWordsBackfillIsMeasured`): 200 boards of 1,000 notes take 1.1 s, 5.5 ms a
+board, so the 2,000 boards of §10.4's fixture take about 11 s, extrapolated, not measured.
 
-### 3.3 `0453_whiteboard_search_index.sql` — the index
+### 3.3 `0453_whiteboard_search_index.sql` — the backfill and the index
+
+Without a transaction: first the words of every board written before 0452's trigger, as a keyset
+walk over the primary key in batches of 200 boards, one transaction each, resumable through
+`migration_cursor`, with a policy of its own for a migrator without `BYPASSRLS` — the pattern of
+`0219_entry_field_value_backfill.sql`; neither scene nor title is written, so no other trigger
+fires and no version moves. Then the index:
 
 ```sql
--- The words on a board are found through this index (0452). CONCURRENTLY, so the table is never
--- locked against writes; a file of its own because CONCURRENTLY runs outside a transaction. An
--- interrupted build leaves an invalid index that IF NOT EXISTS would skip - drop it and run again.
--- +goose NO TRANSACTION
--- +goose Up
 CREATE INDEX CONCURRENTLY IF NOT EXISTS whiteboard_search_idx
   ON whiteboard USING gin (search_document) WHERE deleted_at IS NULL;
 ```
+
+CONCURRENTLY, so the table is never locked against writes; an interrupted build leaves an invalid
+index that `IF NOT EXISTS` would skip — drop it and run again.
 
 **Search, how it stores and reads, and what a save costs.** Words are stored as on pages (a
 `tsvector` a trigger fills, `0238_knowledge_page.sql:42, 56, 69-81`), with `'simple'` only. They
@@ -665,7 +666,9 @@ notes holds about 285,000 characters (57 × 5,000, §1.2's note with its line br
 its last few hundred objects in drawing order would not be found; no content is lost, the scene
 keeps them. F2 measures `TestTheWordsOfAFullBoardFitTheIndex`: when 524,288 characters of distinct
 words still give a `tsvector` under 1 MB, the bound is 524,288; otherwise it stays and check 25 is
-met for the first 262,144 characters, which §9.1 then says.
+met for the first 262,144 characters, which §9.1 then says. **Measured in F2:** 262,144 characters
+of distinct words give a `tsvector` of 630,258 bytes, 524,288 characters one of 1,241,932 bytes,
+over 1 MB; the bound stays 262,144.
 
 **What a save costs the search.** Every save runs the trigger once: one pass over the scene's
 objects to gather the words. Only when the words or the title changed does it run `to_tsvector`
@@ -710,8 +713,9 @@ New in `db/queries/Whiteboard.sql`:
 
 ```sql
 -- name: ListBoardFiles :many
--- The files placed on a board with what the native file names of each (§2.9).
-SELECT m.id, m.file_name, m.content_type, m.byte_size
+-- The files placed on a board with what the native file names of each (§2.9); a file's type is
+-- `media_object.mime_type`, answered as `content_type`.
+SELECT m.id, m.file_name, m.mime_type, m.byte_size
 FROM whiteboard_media b JOIN media_object m ON m.tenant_id = b.tenant_id AND m.id = b.media_id
 WHERE b.tenant_id = current_tenant_id() AND b.whiteboard_id = sqlc.arg('whiteboard_id')::uuid
   AND m.deleted_at IS NULL
@@ -824,8 +828,8 @@ answered `whiteboards.template_name_taken` (§4.4).
 
 | Entity (`core/application/archive/Record.go`) | Declared as | `tenant-export.md` |
 |---|---|---|
-| `whiteboard_templates` | `{Name: "whiteboard_templates", Table: "whiteboard_template", Whole: true, Unmarked: true, Later: true, Keys: []string{"id"}, References: created_by and updated_by → account, Clearable}` — the flags of `whiteboards` (`Record.go:837`) | row 154, `whiteboard_templates`, `whiteboard_template`, `id` |
-| `whiteboard_template_media` | `{Name: "whiteboard_template_media", Table: "whiteboard_template_media", Whole: true, Later: true, Keys: {"template_id","media_id"}, References: template_id → whiteboard_template, media_id → media_object}` — the flags of `whiteboard_media` (`Record.go:841`) | row 155 |
+| `whiteboard_templates` | `{Name: "whiteboard_templates", Table: "whiteboard_template", Whole: true, Unmarked: true, Later: true, Keys: []string{"id"}}` — the flags of `whiteboards` (`Record.go:837`), which declares no reference for `created_by` and `updated_by` either: neither column has a foreign key | row 152, `whiteboard_templates`, `whiteboard_template`, `id` |
+| `whiteboard_template_media` | `{Name: "whiteboard_template_media", Table: "whiteboard_template_media", Whole: true, Later: true, Keys: {"template_id","media_id"}, References: template_id → whiteboard_template, media_id → media_object}` — the flags of `whiteboard_media` (`Record.go:841`) | row 153 |
 
 Files the two entities touch, as for every archived table (`research/server-inventory.md` §6 and the
 archive's tests): `Record.go`; `infrastructure/postgres/BackupImportTables.go` (import, holds,
@@ -2493,8 +2497,8 @@ follows it.
 | The live document's size for a 4 MiB scene | measured in F1 (§2.6): 6.0 MiB, the limit holds |
 | Seeding a live document from a saved scene over about 0.7 MiB | resolved in F1: the seed is written in parts, each one update under half the 1 MiB bound (§2.6) |
 | Two messages a writer sends whole, past the 1 MiB update bound | **open, for the owner.** (1) The answer to the server's state vector is one sync step 2 of everything the server lacks (`packages/editor/src/live.ts`, `#answerStep1`, `writeSyncStep2`): a seed broken off by a lost connection, or more than 1 MiB drawn offline (`#onUpdate` merges unsent updates into one), comes back as one message the server refuses (`core/domain/model/realtime/Document.go`, `CheckUpdate`). (2) The server closes such a connection 1008 with `realtime.update_too_large` (`presentation/realtime/Handler.go`, `ending`), and the client retries every close but `CLOSE_ACCESS_ENDED` and `CLOSE_TOO_FAST` for ever (`live.ts`, `onclose`, `#retry`), sending the same message again. Meanwhile the REST save of two writers overwrites the other's. Not built in F1; resolving it changes the sync protocol (a step 2 in parts, or a refusal the client stops on) |
-| Whether 512 KiB of a board's words fit one `tsvector` | `TestTheWordsOfAFullBoardFitTheIndex` in F2, with §3.3's rule |
-| How long the words' backfill takes | measured in F2 (§3.2) |
+| Whether 512 KiB of a board's words fit one `tsvector` | resolved in F2: they do not (§3.3); the bound stays 256 KiB |
+| How long the words' backfill takes | measured in F2: 5.5 ms a board of 1,000 notes (§3.2) |
 | Ingest time on an operator's object store | the 25 s deadline answers `convert_timeout` honestly; the budget is measured on local storage |
 | A frame's name on a card of a board's frame | `references:resolve` echoes the anchor and looks up no frame (`core/application/service/work/Links.go:974-980`; `LinksWhiteboard.go:118-127` answers title, hub and `element_count`); the card shows the board's glyph, title and count. Answering a frame's name would decode the scene per card; left out, named here, no contract change |
 | tldraw's newer stroke encoding | read where it is a list of points; otherwise left out and reported (`unknown_element_left_out`, `sources: draw`) |
