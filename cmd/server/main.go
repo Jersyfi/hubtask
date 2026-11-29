@@ -4348,6 +4348,7 @@ func run() error {
 						domainwork.PresenceKind:       work.PresenceLocator{Items: items, Containers: containers},
 					},
 					Authorizer: authorizer, UnitOfWork: unitOfWork, Clock: clockadapter.System{},
+					Modules: modules,
 				},
 				Wakeups:         changeListener,
 				DocumentWakeups: changeListener,

@@ -17,6 +17,7 @@ import (
 	"github.com/Jersyfi/hubtask/core/application/service/access"
 	appshared "github.com/Jersyfi/hubtask/core/application/shared"
 	"github.com/Jersyfi/hubtask/core/domain/model/identity"
+	"github.com/Jersyfi/hubtask/core/domain/model/module"
 	domain "github.com/Jersyfi/hubtask/core/domain/model/realtime"
 	"github.com/Jersyfi/hubtask/core/domain/model/shared"
 	"github.com/Jersyfi/hubtask/core/domain/service"
@@ -53,6 +54,11 @@ type Place struct {
 	// PresenceOnly is a document that carries awareness alone - who is here, who is replying -
 	// and never an update or a snapshot: nothing of it is stored.
 	PresenceOnly bool
+	// Module is the module the document's kind belongs to, asked at HubID before anything else:
+	// a document of a module switched off is refused there as the module's operations are. Empty
+	// asks nothing.
+	Module module.Key
+	HubID  shared.ID
 }
 
 // Locator is a kind's answer to "where does this document sit". It runs inside a read-only
@@ -69,6 +75,11 @@ type Authorizer interface {
 	Permits(ctx context.Context, actor appshared.ActorContext, request access.Request) (bool, error)
 }
 
+// Modules answers the modules on at a hub, in the transaction the caller runs in.
+type Modules interface {
+	On(ctx context.Context, actor appshared.ActorContext, hubID shared.ID) (module.Set, error)
+}
+
 // Documents is the service.
 type Documents struct {
 	Store      repository.Documents
@@ -76,6 +87,9 @@ type Documents struct {
 	Authorizer Authorizer
 	UnitOfWork persistence.UnitOfWork
 	Clock      clock.Clock
+	// Modules refuses a document whose kind's module is off at its hub (module.off); nil asks
+	// nothing.
+	Modules Modules
 }
 
 // Opened is what a connection starts from: the snapshot, the updates after it, where the log
@@ -289,8 +303,10 @@ func (d Documents) mayWrite(ctx context.Context, actor appshared.ActorContext, r
 	return d.Authorizer.Permits(ctx, actor, d.request(ref, place, place.Write, DocumentWriteAction, documentsWrite))
 }
 
-// locate asks the document's kind where it sits. An unknown kind is not found: a client cannot
-// tell a kind this build does not serve from a document that is not there.
+// locate asks the document's kind where it sits, and its module whether it is on there. An
+// unknown kind is not found: a client cannot tell a kind this build does not serve from a document
+// that is not there. Open and Since both pass here, so a module switched off refuses the next
+// opening and ends a connection at its next catch-up.
 func (d Documents) locate(ctx context.Context, actor appshared.ActorContext, ref domain.Ref) (Place, error) {
 	locator, known := d.Kinds[ref.Kind]
 	if !known {
@@ -299,8 +315,14 @@ func (d Documents) locate(ctx context.Context, actor appshared.ActorContext, ref
 	var place Place
 	err := d.UnitOfWork.WithinReadOnly(ctx, actor.PersistenceScope(), func(ctx context.Context) error {
 		var err error
-		place, err = locator.Locate(ctx, actor, ref.ID)
-		return err
+		if place, err = locator.Locate(ctx, actor, ref.ID); err != nil || place.Module == "" || d.Modules == nil {
+			return err
+		}
+		on, err := d.Modules.On(ctx, actor, place.HubID)
+		if err != nil {
+			return err
+		}
+		return on.Require(place.Module)
 	})
 	return place, err
 }

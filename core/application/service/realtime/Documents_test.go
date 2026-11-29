@@ -14,6 +14,7 @@ import (
 	"github.com/Jersyfi/hubtask/core/application/service/access"
 	appshared "github.com/Jersyfi/hubtask/core/application/shared"
 	"github.com/Jersyfi/hubtask/core/domain/model/identity"
+	"github.com/Jersyfi/hubtask/core/domain/model/module"
 	domain "github.com/Jersyfi/hubtask/core/domain/model/realtime"
 	"github.com/Jersyfi/hubtask/core/domain/model/shared"
 	"github.com/Jersyfi/hubtask/core/domain/service"
@@ -418,5 +419,97 @@ func TestAnUpdateTheEditorsCouldNotReadIsNotStored(t *testing.T) {
 	store.updates = append(store.updates, domain.Update{Seq: 1, Data: []byte{1}})
 	if err := docs.Compact(t.Context(), reader(), page, 1, state(0)); err != nil {
 		t.Fatalf("an unreadable row asked something of the snapshot: %v", err)
+	}
+}
+
+// boardLocator places a document in a hub under the whiteboard module.
+type boardLocator struct{}
+
+func (boardLocator) Locate(context.Context, appshared.ActorContext, shared.ID) (Place, error) {
+	return Place{
+		Path: []identity.Scope{identity.TenantScope()}, Read: service.PermissionRead, Write: service.PermissionWriteItems,
+		Module: module.Whiteboard, HubID: hubOfBoard,
+	}, nil
+}
+
+var hubOfBoard = shared.MustParseID("01936f2a-7c1e-7000-8000-00000000a004")
+
+// switches answers the modules on at a hub, and which hubs were asked.
+type switches struct {
+	on    module.Set
+	asked []shared.ID
+}
+
+func (s *switches) On(_ context.Context, _ appshared.ActorContext, hubID shared.ID) (module.Set, error) {
+	s.asked = append(s.asked, hubID)
+	return s.on, nil
+}
+
+func boardDocuments(on ...module.Key) (Documents, *switches, *gate) {
+	docs, _, g := documents(service.PermissionRead, service.PermissionWriteItems)
+	s := &switches{on: on}
+	docs.Kinds = map[domain.Kind]Locator{"whiteboard": boardLocator{}, "page": pageLocator{}}
+	docs.Modules = s
+	return docs, s, g
+}
+
+var board = domain.Ref{Kind: "whiteboard", ID: document}
+
+func codeOf(err error) string {
+	if coded := shared.AsError(err); coded != nil {
+		return coded.DetailCode
+	}
+	return ""
+}
+
+// UC-CNV-01 check 26: a board's live document is not opened while the whiteboard module is off at
+// its hub - refused module.off before the reader is asked, as every board operation is - and a
+// document of a kind without a module asks no switch.
+func TestADocumentWhoseModuleIsOffIsNotOpened(t *testing.T) {
+	docs, s, g := boardDocuments(module.Knowledge)
+
+	_, err := docs.Open(t.Context(), reader(), board)
+	if !errors.Is(err, shared.ErrForbidden) || codeOf(err) != module.OffCode ||
+		shared.AsError(err).Params["module"] != string(module.Whiteboard) {
+		t.Fatalf("opening answered %v, want module.off for WHITEBOARD", err)
+	}
+	if len(s.asked) != 1 || s.asked[0] != hubOfBoard {
+		t.Errorf("asked the switches at %v, want the board's hub once", s.asked)
+	}
+	if len(g.asked) != 0 {
+		t.Errorf("the reader was asked %v before the module", g.asked)
+	}
+	if _, err := docs.Append(t.Context(), reader(), board, edit(0)); codeOf(err) != module.OffCode {
+		t.Errorf("an update answered %v, want module.off", err)
+	}
+
+	if _, err := docs.Open(t.Context(), reader(), page); err != nil {
+		t.Errorf("a page's document, whose place names no module, answered %v", err)
+	}
+	if len(s.asked) != 2 {
+		t.Errorf("the switches were asked %d times, want only for the two board requests", len(s.asked))
+	}
+
+	on, _, _ := boardDocuments(module.Whiteboard)
+	if _, err := on.Open(t.Context(), reader(), board); err != nil {
+		t.Errorf("with the module on, opening answered %v", err)
+	}
+}
+
+// UC-CNV-01 check 26: a connected reader's next catch-up after the module is switched off is
+// refused module.off, which ends the connection.
+func TestAnOpenDocumentEndsWhenItsModuleIsSwitchedOff(t *testing.T) {
+	docs, s, _ := boardDocuments(module.Whiteboard)
+	if _, err := docs.Append(t.Context(), reader(), board, edit(0)); err != nil {
+		t.Fatal(err)
+	}
+	if updates, err := docs.Since(t.Context(), reader(), board, 0); err != nil || len(updates) != 1 {
+		t.Fatalf("catching up answered %v, %v", updates, err)
+	}
+
+	s.on = nil
+	_, err := docs.Since(t.Context(), reader(), board, 0)
+	if !errors.Is(err, shared.ErrForbidden) || codeOf(err) != module.OffCode {
+		t.Errorf("catching up after the switch answered %v, want module.off", err)
 	}
 }
