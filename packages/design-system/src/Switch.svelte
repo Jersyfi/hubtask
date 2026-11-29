@@ -55,6 +55,13 @@
     if (!isBusy || unavailable) return;
     return guard([native, labelElement], () => {});
   });
+
+  // Off for a reason its composite states once (an option's row, a ladder) it draws no bubble, so
+  // nothing else guards it: refused here, or it would flip while its row says it cannot (reason.ts).
+  $effect(() => {
+    if (!unavailable || !groupReasonId) return;
+    return guard([native, labelElement], () => {});
+  });
 </script>
 
 <div class="switch">
