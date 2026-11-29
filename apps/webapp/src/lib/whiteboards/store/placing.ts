@@ -33,30 +33,61 @@ export const PLACE_GAP = 24;
 /** How often a placed thing steps aside before it stays where the last step put it. */
 const PLACE_STEPS = 50;
 
+/** The room the islands and the dock leave (`room`, stage pixels) in board units; the whole view without one. */
+export function boardRoom(view: Viewport, room?: Box): Box {
+  const r = room ?? { left: 0, top: 0, right: view.width, bottom: view.height };
+  return { left: view.x + r.left / view.zoom, top: view.y + r.top / view.zoom, right: view.x + r.right / view.zoom, bottom: view.y + r.bottom / view.zoom };
+}
+
 /**
  * Where a thing put without a press lands (`specification-client.md` §8.1): at the last board
- * point the person pressed or hovered while it lies in view, else at the view's centre.
+ * point the person pressed or hovered while it lies in the visible room, else at its centre.
  */
-export function landingPoint(view: Viewport, last: Point | undefined): Point {
-  const w = view.width / view.zoom;
-  const h = view.height / view.zoom;
-  if (last && last.x >= view.x && last.x <= view.x + w && last.y >= view.y && last.y <= view.y + h) return last;
-  return { x: view.x + w / 2, y: view.y + h / 2 };
+export function landingPoint(view: Viewport, last: Point | undefined, room?: Box): Point {
+  const r = boardRoom(view, room);
+  if (last && last.x >= r.left && last.x <= r.right && last.y >= r.top && last.y <= r.bottom) return last;
+  return { x: (r.left + r.right) / 2, y: (r.top + r.bottom) / 2 };
 }
 
 const overlaps = (a: Box, b: Box) => a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom;
 
-/**
- * How far a box moves to the right so that it stands on none of the others (§5.6's collision
- * rule): each step its own width and the gap, at most fifty, then it stays where the last put it.
- */
-export function clearOf(placing: Box, others: readonly Box[]): number {
-  const step = placing.right - placing.left + PLACE_GAP;
-  let dx = 0;
-  for (let i = 0; i < PLACE_STEPS; i += 1) {
-    const moved = { ...placing, left: placing.left + dx, right: placing.right + dx };
-    if (!others.some((other) => overlaps(moved, other))) return dx;
-    dx += step;
+/** Steps of a ring round the start, nearest first: right, below, left, above, then the corners. */
+function* steps(): Generator<[number, number]> {
+  yield [0, 0];
+  for (let r = 1; ; r += 1) {
+    const ring: [number, number][] = [];
+    for (let i = -r; i <= r; i += 1) for (let j = -r; j <= r; j += 1) if (Math.max(Math.abs(i), Math.abs(j)) === r) ring.push([i, j]);
+    const angle = ([i, j]: [number, number]) => (Math.atan2(j, i) + 2 * Math.PI) % (2 * Math.PI);
+    ring.sort((a, b) => Math.abs(a[0]) + Math.abs(a[1]) - Math.abs(b[0]) - Math.abs(b[1]) || angle(a) - angle(b));
+    yield* ring;
   }
-  return dx;
+}
+
+/**
+ * How far a placed box moves so that it stands on none of the others (§5.6's collision rule): by
+ * its own size and the gap, the nearest place first, at most fifty tries. With a `room` (board
+ * units, the visible room) it is first moved inside it and only tries places inside it, so a thing
+ * put by an act never lands out of view (§8.1); where none is free it stays inside, where it was put.
+ */
+export function clearOf(placing: Box, others: readonly Box[], room?: Box): { dx: number; dy: number } {
+  const width = placing.right - placing.left;
+  const height = placing.bottom - placing.top;
+  const into = (start: number, size: number, from: number, to: number) => (size > to - from || start < from ? from - start : start + size > to ? to - start - size : 0);
+  const x0 = room ? into(placing.left, width, room.left, room.right) : 0;
+  const y0 = room ? into(placing.top, height, room.top, room.bottom) : 0;
+  let tried = 0;
+  for (const [i, j] of steps()) {
+    const dx = x0 + i * (width + PLACE_GAP);
+    const dy = y0 + j * (height + PLACE_GAP);
+    const moved = { left: placing.left + dx, top: placing.top + dy, right: placing.right + dx, bottom: placing.bottom + dy };
+    if (room && (moved.left < room.left || moved.right > room.right || moved.top < room.top || moved.bottom > room.bottom)) {
+      // The rings have left the room on every side: nothing more inside it.
+      if (Math.abs(i) * (width + PLACE_GAP) > room.right - room.left && Math.abs(j) * (height + PLACE_GAP) > room.bottom - room.top) break;
+      continue;
+    }
+    if (!others.some((other) => overlaps(moved, other))) return { dx, dy };
+    tried += 1;
+    if (tried >= PLACE_STEPS) break;
+  }
+  return { dx: x0, dy: y0 };
 }

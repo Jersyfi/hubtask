@@ -305,6 +305,19 @@ test('chromium: a note put by its key lands where the pointer last was, and a se
   assert.equal(first.y + first.height / 2, 400);
   assert.ok(second.x >= first.x + first.width, `the second note stands on the first: ${first.x} and ${second.x}`);
   assert.equal(second.y, first.y);
+  // Near the room's end, three notes put by the key stay in the visible room: no step aside leaves it (§8.1).
+  const svg = await canvas.boundingBox();
+  const dock = await page.getByRole('toolbar').filter({ has: page.getByRole('button', { name: /^Sticky note/u }) }).first().boundingBox();
+  await page.mouse.move(svg.x + svg.width - 100, svg.y + svg.height / 2);
+  for (let i = 0; i < 3; i += 1) {
+    await canvas.focus();
+    await page.keyboard.press('n');
+    await page.locator('textarea.editor').fill(`Edge ${i + 1}`);
+    await page.keyboard.press('Escape');
+    await page.locator('textarea.editor').waitFor({ state: 'detached', timeout: 5_000 });
+    const note = await canvas.locator('g.object.sticky.chosen').boundingBox();
+    assert.ok(note.x >= svg.x && note.x + note.width <= svg.x + svg.width + 1 && note.y + note.height <= dock.y, `note ${i + 1} landed out of the visible room: ${JSON.stringify(note)}`);
+  }
   assert.deepEqual(failures, []);
 });
 

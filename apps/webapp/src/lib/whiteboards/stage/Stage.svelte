@@ -14,7 +14,7 @@
   import { VisuallyHidden, type HandleId } from '@hubtask/design-system/components';
   import {
     MEMBER_DEFAULTS, bounds, box, copy, elementId, fit, paste, readCopied, strokesOf, toBoard,
-    type Box, type Element, type Pen, type Point,
+    type Element, type Pen, type Point,
   } from '@hubtask/whiteboard';
 
   import { announcer } from '../../announce.svelte.ts';
@@ -255,24 +255,6 @@
 
   // --- Keyboard and clipboard ----------------------------------------------------------------------
 
-  /** The stage's room in its own pixels: below the top islands, above the dock and the view's corner. */
-  function room(): Box {
-    const surface = store.parts.surface?.getBoundingClientRect();
-    // design-system-lint-ignore: a box on the stage, as getBoundingClientRect answers it.
-    if (!surface) return { left: 0, top: 0, right: store.view.width, bottom: store.view.height };
-    const rect = (element: HTMLElement | null | undefined) => element?.getBoundingClientRect();
-    const tops = [store.islands.title, store.islands.people].map(rect).filter((r): r is DOMRect => !!r && r.height > 0);
-    const feet = [store.parts.tools, store.parts.zoombar].map(rect).filter((r): r is DOMRect => !!r && r.height > 0);
-    return {
-      // design-system-lint-ignore: a box on the stage, as getBoundingClientRect answers it.
-      left: 0,
-      top: Math.max(0, ...tops.map((r) => r.bottom - surface.top)),
-      // design-system-lint-ignore: a box on the stage, as getBoundingClientRect answers it.
-      right: surface.width,
-      bottom: Math.min(surface.height, ...feet.map((r) => r.top - surface.top)),
-    };
-  }
-
   function key(event: KeyboardEvent) {
     const order = elements.filter((e) => e.kind !== 'CONNECTOR');
     const asked = keyAct(
@@ -289,7 +271,7 @@
         store.selected = [next.id];
         store.choose([next.id]);
         // Never under an island or the dock (2.4.11): the view moves the least way into the room.
-        const shown = revealed(store.view, box(next), room());
+        const shown = revealed(store.view, box(next), store.room());
         if (shown) store.view = shown;
         break;
       }

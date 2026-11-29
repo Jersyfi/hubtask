@@ -47,7 +47,7 @@ import { sceneKey } from '../scene.ts';
 import type { BoardStart } from '../BoardTemplates.svelte';
 import { scaledPoints } from '../tools/select.ts';
 import type { Gesture, Tool } from '../tools/types.ts';
-import { clearOf, landingPoint, placed } from './placing.ts';
+import { boardRoom, clearOf, landingPoint, placed } from './placing.ts';
 import { SceneSize, fullnessOf, limitsOf } from './size.ts';
 import { LiveScene } from './livescene.ts';
 
@@ -388,15 +388,33 @@ export class BoardStore {
     }
   }
 
-  /** Where a thing put without a press lands: the last point in view, else the view's centre (§8.1). */
-  landing(): Point {
-    return landingPoint(this.view, this.lastPoint);
+  /** The stage's room in its own pixels: below the top islands, above the dock and the view's corner. */
+  room(): Box {
+    const surface = this.parts.surface?.getBoundingClientRect();
+    // design-system-lint-ignore: a box on the stage, as getBoundingClientRect answers it.
+    if (!surface) return { left: 0, top: 0, right: this.view.width, bottom: this.view.height };
+    const rect = (element: HTMLElement | null | undefined) => element?.getBoundingClientRect();
+    const tops = [this.islands.title, this.islands.people].map(rect).filter((r): r is DOMRect => !!r && r.height > 0);
+    const feet = [this.parts.tools, this.parts.zoombar].map(rect).filter((r): r is DOMRect => !!r && r.height > 0);
+    return {
+      // design-system-lint-ignore: a box on the stage, as getBoundingClientRect answers it.
+      left: 0,
+      top: Math.max(0, ...tops.map((r) => r.bottom - surface.top)),
+      // design-system-lint-ignore: a box on the stage, as getBoundingClientRect answers it.
+      right: surface.width,
+      bottom: Math.min(surface.height, ...feet.map((r) => r.top - surface.top)),
+    };
   }
 
-  /** How far a box put by an act steps aside so it stands on nothing; a frame may lie under notes, a note in a frame. */
-  #aside(placing: Box, isFrame: boolean): number {
+  /** Where a thing put without a press lands: the last point in the visible room, else its centre (§8.1). */
+  landing(): Point {
+    return landingPoint(this.view, this.lastPoint, this.room());
+  }
+
+  /** How far a box put by an act steps aside, inside the visible room, so it stands on nothing; a frame may lie under notes, a note in a frame. */
+  #aside(placing: Box, isFrame: boolean): { dx: number; dy: number } {
     const others = this.elements.filter((e) => e.kind !== 'CONNECTOR' && (isFrame || e.kind !== 'FRAME')).map((e) => box(e));
-    return clearOf(placing, others);
+    return clearOf(placing, others, boardRoom(this.view, this.room()));
   }
 
   /** Shows the frame at a place in the frames' order, as the phone's pager does. */
@@ -415,7 +433,11 @@ export class BoardStore {
   put(kind: ElementKind, at: Point, extra: Partial<Element> = {}, aside = false): string | undefined {
     const frames = this.elements.filter((e) => e.kind === 'FRAME').length;
     const element = placed(kind, at, { shape: this.shape, isGridOn: this.isGridOn, frameName: t('app.whiteboards.frame_name', { n: String(frames + 1) }) }, extra);
-    if (aside) element.x += this.#aside(box(element), kind === 'FRAME');
+    if (aside) {
+      const { dx, dy } = this.#aside(box(element), kind === 'FRAME');
+      element.x += dx;
+      element.y += dy;
+    }
     if (!this.model.add(element, actor.account?.id)) {
       toast.show({ text: t('whiteboards.too_many_elements', { maximum: '5000' }), tone: 'danger' });
       return undefined;
@@ -427,8 +449,8 @@ export class BoardStore {
   /** Puts several objects at once, chooses them and says `said`; nothing where the board would overflow. Put by an act (`aside`), they step aside together. */
   putAll(next0: Element[], said: string, aside = false): void {
     const area = aside ? bounds(next0) : undefined;
-    const dx = area ? this.#aside(area, next0.some((e) => e.kind === 'FRAME')) : 0;
-    const next = dx === 0 ? next0 : next0.map((e) => ({ ...e, x: e.x + dx }));
+    const { dx, dy } = area ? this.#aside(area, next0.some((e) => e.kind === 'FRAME')) : { dx: 0, dy: 0 };
+    const next = dx === 0 && dy === 0 ? next0 : next0.map((e) => ({ ...e, x: e.x + dx, y: e.y + dy }));
     if (next.length === 0) return;
     if (!this.model.addAll(next, actor.account?.id)) {
       toast.show({ text: t('whiteboards.too_many_elements', { maximum: '5000' }), tone: 'danger' });
