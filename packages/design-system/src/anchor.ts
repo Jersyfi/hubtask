@@ -128,6 +128,11 @@ export interface AnchorOptions {
   readonly standalone?: boolean;
   /** An overlay already in the top layer - a modal dialog - is tied, not raised a second time. */
   readonly isInTopLayer?: boolean;
+  /**
+   * An overlay kept inside its containing block - a canvas's bar inside the room between its
+   * islands: not raised, positioned in that block, so the flips and the shift stay inside it.
+   */
+  readonly isContained?: boolean;
   /** A surface with a tip pointing at its anchor: placed by `placeWithTip`, not by the engine. */
   readonly tip?: TipOptions;
 }
@@ -336,7 +341,7 @@ export function raiseToTopLayer(overlay: HTMLElement): () => void {
  * Ties an overlay to its trigger and returns the function that unties it: two declarations and no
  * listeners, the flip done by the engine during layout rather than a frame after it.
  */
-export function anchorTo(trigger: HTMLElement, overlay: HTMLElement, { placement, standalone = false, isInTopLayer = false, tip }: AnchorOptions): () => void {
+export function anchorTo(trigger: HTMLElement, overlay: HTMLElement, { placement, standalone = false, isInTopLayer = false, isContained = false, tip }: AnchorOptions): () => void {
   if (tip) return tipTo(trigger, overlay, placement, tip, isInTopLayer);
   const id = `hbt-anchor-${++sequence}`;
   trigger.dataset.hbtAnchor = id;
@@ -345,7 +350,8 @@ export function anchorTo(trigger: HTMLElement, overlay: HTMLElement, { placement
   const target = stylesheet();
   const anchorRule = ruleFor(target, `[data-hbt-anchor='${id}']`);
   const overlayRule = ruleFor(target, `[data-hbt-anchored='${id}']`);
-  const lower = isInTopLayer ? () => {} : raiseToTopLayer(overlay);
+  const lower = isInTopLayer || isContained ? () => {} : raiseToTopLayer(overlay);
+  if (isContained) overlayRule.style.setProperty('position', 'absolute');
 
   // The user agent gives a `[popover]` element `inset: 0` and centres it with `margin: auto`; the
   // rule below says where the overlay goes, so it has to say that it means it.
@@ -556,7 +562,7 @@ let hosting: WeakMap<HTMLElement, number> | undefined;
  * rather than hidden: an overlay whose anchor has `visibility: hidden` is not drawn
  * (`position-visibility: anchors-visible`, the engines' default).
  */
-export function rectAnchor(container: HTMLElement): RectAnchor {
+export function rectAnchor(container: HTMLElement, { isFirst = false }: { isFirst?: boolean } = {}): RectAnchor {
   const id = `hbt-rect-${++sequence}`;
   const target = stylesheet();
   const boxRule = ruleFor(target, `[data-hbt-rect='${id}']`);
@@ -576,7 +582,9 @@ export function rectAnchor(container: HTMLElement): RectAnchor {
   phantom.setAttribute('aria-hidden', 'true');
   phantom.dataset.hbtRect = id;
   container.dataset.hbtRectHost = '';
-  container.append(phantom);
+  // An overlay positioned in the same block accepts only an anchor before it in the tree.
+  if (isFirst) container.prepend(phantom);
+  else container.append(phantom);
 
   return {
     element: phantom,

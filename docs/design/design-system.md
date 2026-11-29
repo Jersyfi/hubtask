@@ -797,6 +797,9 @@ bar - at `r-lg` on `bg-raised`.
   what a canvas has chosen, drawn in its SVG at the screen's size: the outline, eight resize
   handles (`layout.handle`), the turn and the quick handles; handles are pointer marks, their
   keyboard way the caller's, and a locked choice draws the box dashed without them.
+  `FloatingToolbar` takes a `room`: the bar and its anchor lie in that element, are not raised to the
+  top layer, and flip and shift inside it, so a canvas's bar never covers its islands or its dock;
+  what does not fit the room's width folds, in order, under the `overflow` snippet's ⋯.
 The status sheet's rows are 64 px with hairlines.
 
 **The work surface's tokens.** `product.<id>.surface` and `.ink` for the eight products alias the
