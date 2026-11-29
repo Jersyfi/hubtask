@@ -65,6 +65,8 @@
 
   let router: RouterState = IDLE;
   const gesture = $derived(store.gesture);
+  /** Far out a note's words are under 6 screen pixels (specification-client.md §4.7): it is drawn flat. */
+  const LIFTED_FROM = 6 / 14;
   const guides = $derived(gesture?.kind === 'move' ? gesture.guides : []);
   const drafting = $derived(gesture?.kind === 'draw' ? gesture.points : undefined);
   const connecting = $derived.by(() => {
@@ -315,6 +317,7 @@
 >
   <BoardSvg
     view={store.view}
+    isLifted={store.view.zoom >= LIFTED_FROM && gesture?.kind !== 'pan'}
     isGridOn={store.isGridOn}
     {shown}
     {ctx}

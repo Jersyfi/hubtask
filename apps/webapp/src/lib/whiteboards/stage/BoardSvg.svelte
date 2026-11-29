@@ -29,6 +29,8 @@
 
   interface Props {
     view: Viewport;
+    /** Notes are drawn lifted, with their shadow: not far out and not while the view is carried. */
+    isLifted: boolean;
     isGridOn: boolean;
     shown: readonly Element[];
     ctx: RenderContext;
@@ -51,7 +53,7 @@
   }
 
   const {
-    view, isGridOn, shown, ctx, votes, voteX, guides, drafting, pen, connecting, handled, onconnect, onresize, onneighbour, pins, openThread, onpin, peers,
+    view, isLifted, isGridOn, shown, ctx, votes, voteX, guides, drafting, pen, connecting, handled, onconnect, onresize, onneighbour, pins, openThread, onpin, peers,
   }: Props = $props();
 
   const RENDERERS: Record<ElementKind, Component<{ element: Element; ctx: RenderContext }>> = {
@@ -59,7 +61,7 @@
   };
 </script>
 
-<g class="layers">
+<g class="layers" class:lifted={isLifted}>
   <defs>
     <marker id="wb-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
       <path d="M 0 0 L 10 5 L 0 10 z" class="head" />
@@ -148,6 +150,10 @@
     .peer path { fill: currentColor; stroke: var(--bg-surface); stroke-width: 1; }
     .peer text { fill: currentColor; font-size: var(--fs-075); font-weight: var(--fw-semibold); }
   }
+  /* A note lifts off the board as a board card does (L-11): the raised shadow as a filter an SVG
+     shape takes. A filter on thousands of shapes costs frames, so it is drawn only where the
+     words are (§4.7) and not while the view is carried. */
+  .layers.lifted :global(.sticky > path:first-child) { filter: drop-shadow(var(--shadow-lift-near)) drop-shadow(var(--shadow-lift-far)); }
   /* A thumb's target (§7): the plus is pressed in a circle of layout.target, drawn as small as the mockup. */
   /* design-system-lint-ignore: `primitive.breakpoint.medium` (600px); a media query cannot read a custom property. */
   @media (pointer: coarse), (width < 600px) {

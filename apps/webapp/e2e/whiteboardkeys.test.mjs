@@ -105,6 +105,8 @@ test('chromium: the keys of today act on the focused board, and Escape leads bac
   // A writer's saved board says so with the scene's cloud and the word.
   await page.waitForFunction(() => document.querySelector('[data-board-status]')?.textContent.includes('Saved'), null, { timeout: 5_000 });
   assert.equal(await page.locator('[data-board-status]').getAttribute('data-glyph'), 'cloud-check');
+  // A note lifts off the board with the raised shadow (L-11).
+  assert.match(await canvas.locator('g.sticky > path').first().evaluate((path) => getComputedStyle(path).filter), /drop-shadow\(.*\) drop-shadow\(/u);
   await canvas.focus();
   for (const [key, id] of [['r', 'SHAPE'], ['t', 'TEXT'], ['l', 'CONNECTOR'], ['f', 'FRAME'], ['p', 'STROKE'], ['m', 'HIGHLIGHTER'], ['e', 'ERASER'], ['c', 'COMMENT'], ['h', 'HAND']]) {
     await page.keyboard.press(key);
