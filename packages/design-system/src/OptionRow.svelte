@@ -25,22 +25,31 @@
     reason?: string;
     /** Whether this place may use the option at all. Not allowed, the row is greyed. */
     isAllowed?: boolean;
+    /** What it needs, resolved with its dash, after the name on the same line: *— needs Estimates* (#s10h). */
+    need?: string;
+    /** The column's word after the switch, where a table of options heads it: *Allowed* (#s10h). */
+    switchWord?: string;
   }
 
-  let { label, help, checked = $bindable(false), onchange, lockLabel, reason, isAllowed = true }: Props = $props();
+  let { label, help, checked = $bindable(false), onchange, lockLabel, reason, isAllowed = true, need, switchWord }: Props = $props();
 
   const instanceId = $props.id();
   const uid = `option-${instanceId}`;
   const helpId = `${uid}-help`;
   const reasonId = `${uid}-reason`;
+  const needId = `${uid}-need`;
+  const wordId = `${uid}-word`;
   provideReasonGroup(() => ({ id: reasonId, reason }));
-  const describedBy = $derived([help ? helpId : undefined, reason !== undefined ? reasonId : undefined].filter(Boolean).join(' ') || undefined);
+  const describedBy = $derived(
+    [switchWord ? wordId : undefined, need ? needId : undefined, help ? helpId : undefined, reason !== undefined ? reasonId : undefined].filter(Boolean).join(' ') || undefined,
+  );
 </script>
 
 <div class="option-row" data-not-allowed={isAllowed ? undefined : ''}>
   <div class="text">
     <span class="head">
       <span class="name">{label}</span>
+      {#if need}<span id={needId} class="need">{need}</span>{/if}
       {#if lockLabel}<StateLozenge label={lockLabel} icon="lock" shape="tag" />{/if}
     </span>
     {#if help}<span id={helpId} class="line">{help}</span>{/if}
@@ -55,6 +64,7 @@
       aria-describedby={describedBy}
       onchange={(event) => onchange?.((event.currentTarget as HTMLInputElement).checked)}
     />
+    {#if switchWord}<span id={wordId} class="word">{switchWord}</span>{/if}
   </span>
 </div>
 
@@ -90,7 +100,12 @@
     line-height: var(--lh-snug);
   }
 
-  .control { display: inline-flex; flex: none; margin-inline-start: auto; }
+  .control { display: inline-flex; flex: none; align-items: center; gap: var(--sp-100); margin-inline-start: auto; }
+
+  /* The need on the name's line, quiet; the column's word after the switch, as #s10h draws both. */
+  .need { color: var(--text-secondary); font-size: var(--fs-090); }
+  .word { color: var(--text-primary); font-size: var(--fs-090); }
+  .option-row[data-not-allowed] .word { color: var(--text-subtle); }
 
   /* Not allowed here: the name greyed, the lozenge and the reason say why in words (rule 3). */
   .option-row[data-not-allowed] .name { color: var(--text-subtle); }

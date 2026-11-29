@@ -42,3 +42,10 @@ export const notAllowed: Story = {
     'An option this place may not use stays visible, greyed, with *Not allowed* and the reason beside it (scene #s10f, UC-WRK-50): a person learns that it exists and whom to ask.',
   args: { mode: 'notAllowed' },
 };
+
+export const table: Story = {
+  name: 'Allowed, in a table',
+  about:
+    'Administration → Products (scene #s10h): Planning’s options, each with the column’s word after its switch (`switchWord`: *Allowed*) and what it needs on its name’s line (`need`: *— needs Estimates*). A reader hears both with the switch, which keeps the option’s name.',
+  args: { mode: 'table' },
+};
