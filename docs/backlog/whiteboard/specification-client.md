@@ -1,0 +1,1905 @@
+# The whiteboard, grown up — the client's specification
+
+**For** the worker who builds the concept's client in concept mode: `packages/whiteboard`,
+`apps/webapp/src/lib/whiteboards`, the board's data layer and the design-system blocks the board
+needs. **Read before it:** the concept [`README.md`](./README.md) (the product decision), the
+mockups (the look; this file says behaviour and structure, never pixels), and
+[`specification.md`](./specification.md) (the scene's wire format §2, the contract, the server's
+conversion §4). Where this file needs a wire detail it says "as `specification.md` §2 sets it"
+and invents none.
+
+Every statement about today's code was read in the code at `4ef5b1b9a` and is cited `path:line`.
+`CANVAS` is `apps/webapp/src/lib/whiteboards/BoardCanvas.svelte`, `PKG` is
+`packages/whiteboard/src/`, `WB` is `apps/webapp/src/lib/whiteboards/`. The research the concept
+rests on is in [`research/`](./research/): `client-inventory.md`, `design.md`, `issues.md`,
+`market.md`, `user-reports.md`, `walk.md`.
+
+The owner's bar holds for every section: nothing is left for the builder to guess, the
+performance is planned, and no concurrency case is handled that does not occur in practice.
+
+---
+
+## 1. Premises
+
+Each statement the concept makes about today's client, where it was checked, and what holds.
+
+### 1.1 The concept's §2.2 findings
+
+| # | Verdict | Where checked | What is true |
+|---|---|---|---|
+| S-1 | holds | `CANVAS:2615` (`.words` at `--fs-100`, 14 units), `CANVAS:1429-1433` (`sizeTo` writes width and height only), `CANVAS:526-530` (resize writes the box) | Also: the export draws a TEXT at 16 (`PKG/svg.ts:185`), every other text at 14, so an exported text is larger than on the screen today |
+| S-2 | holds | `PKG/svg.ts:77-92` (characters per line `width / (size·0.55)`), `CANVAS:1706` (`slice` to the rows the height holds) | Words beyond the box are cut with no mark |
+| S-3 | holds | `CANVAS:1858-1861` (box scaled by zoom), `CANVAS:2673` (`font: inherit`, not scaled) | |
+| S-4 | server | — | `specification.md` |
+| S-5 | holds | `CANVAS:1056-1080` (`inlined`, `crossOrigin = 'anonymous'`, every failure swallowed at `:1075-1077`), `apps/webapp/src/lib/data/whiteboards.ts:29` (label `bg` in the export) against `CANVAS:1289-1292` (label `fg` on the screen) | The marker is made amber (`CANVAS:590`) and exported in amber's `bg` too, so it is lighter (L-2) |
+| S-6 | holds | `CANVAS:759-766`, `PKG/scene.ts:251-261` (no `locked` check); no `.locked` rule in `CANVAS:2331-2684` though the class is set at `CANVAS:1697` | `sizeTo` (`CANVAS:1429`), the outline and route items of ⋯ (`CANVAS:1491-1492`) and `group` (`PKG/scene.ts:227`) change a locked object as well |
+| S-7 | holds | `CANVAS:505-514` (a press on a frame chooses it and pans) | `PKG/scene.ts:239-248` moves only the ids it is given |
+| S-8 | holds | `CANVAS:512-514` | `inside` exists (`PKG/geometry.ts:220`) and is used only by `withinFrame` |
+| S-9 | holds | `CANVAS:450-453` (a second touch drops the gesture), `CANVAS:1556-1559` (no `onpointercancel`, no `onlostpointercapture`) | |
+| S-10 | holds | `CANVAS:404` (no edit of a connector), `CANVAS:1470` (no *Edit words* for it), `CANVAS:508-509` (not dragged), `PKG/geometry.ts:96-104` (ends aim at the other centre, so they move round the outline) | Only `NONE` and `ARROW` exist (`PKG/scene.ts:20`) |
+| S-11 | holds | `PKG/scene.ts:70` (320 × 200), `CANVAS:841-857` (one file, at the view's centre), `CANVAS:1370-1378` (no `multiple`); no drop handler in any board file; `CANVAS:797-805` reads `text/plain` only | |
+| S-12 | holds | `CANVAS:1886-1888` draws the hint; `CANVAS:1561-1565` edits only a hit object | |
+| S-13 | holds | `CANVAS:697` runs before `toolOfKey` at `CANVAS:699` | |
+| S-14 | holds | `WB/BoardView.svelte:131-136` | Also: no start head (`:122`), no connector label, shapes' words left-aligned |
+| S-15, S-17, S-18 | server | — | `specification.md` |
+| S-16 | holds for the client | `CANVAS:212-214` (every writable live client schedules a save) | |
+| S-19 | holds | `CANVAS:205-211` (`model.elements()` sorts every object on every change), `CANVAS:179-181` (`byId`, `culled`, `frames` rebuilt), `CANVAS:455` (`hit` over all objects) | `culled` builds its own `byId` per call (`PKG/geometry.ts:146`) |
+| S-20 | holds | 2,684 lines; no component test exists because the web app has no component harness: `apps/webapp/package.json:20` runs `node --test` over `*.test.ts`, and no DOM or Svelte test library is a dependency | §2.6 says how modules are tested without one |
+| S-21 | holds | dock and fan restyled locally (`CANVAS:2349-2360`); two local switches `.modes`, `.kinds` (`CANVAS:2368-2381`, `:2515-2518`); focus rings without offset (`CANVAS:2381, 2384, 2452, 2518`); swatches 16 px (`CANVAS:2679`); no `Tooltip` imported (`CANVAS:25`); no board scope in `apps/webapp/src/lib/shortcuts.ts:25` | |
+| S-22 | server | — | `specification.md` |
+| S-23 | holds | `WB/BoardTemplates.svelte:24-25, 74-95` | |
+
+### 1.2 The concept's §2.3 walk (L-1 … L-12), checked in the code
+
+| # | Verdict | What the code shows |
+|---|---|---|
+| L-1 | holds as far as the code can say | `media.downloadUrl` mints the address (`apps/webapp/src/lib/data/media.svelte.ts:112-123`), the picture is read with a CORS request (`CANVAS:1064`). On local storage the target is minted on the page's own host (`core/port/storage/Port.go:110-118`), so no CORS is asked and it works, as the walk saw. With object storage the bucket must answer GET with the page's origin; Hubtask writes that rule (`infrastructure/storage/BucketCORS.go:190-196`), an operator's own bucket may not hold it |
+| L-2 | holds | first page: the export's FILE draws name and caption only (`PKG/svg.ts:219-224`); makers: `toSvg` takes no maker; marker colour: S-5; frames dashed: `PKG/svg.ts:171`; order: both use `elements()` order, but the screen draws pins, votes and handles after every object (`CANVAS:1713-1776`) and a frame's fill is half transparent on the screen (`CANVAS:2605`) and none in the export — the order of objects is the same, what lies over what looks different |
+| L-3 | partly holds | *Create* offers a whiteboard only where the reader stands in a hub (`apps/webapp/src/lib/create/kinds.ts:53`) and names it `app.create.untitled` (`apps/webapp/src/lib/create/CreateMenu.svelte:145-147`); *Contents* has a dialog with a title (`apps/webapp/src/views/ContentsView.svelte:180-200`); the home has tiles (`apps/webapp/src/views/ProductHomeView.svelte:388`) |
+| L-4 | could not determine | the template's words are taken with `t` at the moment of putting (`CANVAS:910`, `WB/make.ts:16`), so in the putter's interface language. Why the walk saw German titles with English words is not visible in the code; the seeded demo boards may have been made by the server. §12.1 sets the rule and its test |
+| L-5 | holds | `putFile` (`CANVAS:842`), `putEntry` (`CANVAS:965`) and `putLink` from the menu (`CANVAS:735`) use `centre()`. For the comment tool the code keeps the click (`CANVAS:478`) and `pinHere` uses it (`CANVAS:1253`); why the walk saw the pin at the centre could not be determined from the code — §12.1 adds the walk that holds it |
+| L-6 | holds | the frame tool puts a default 800 × 560 frame at the press (`CANVAS:493-497`, `PKG/scene.ts:66`) on top of everything (`PKG/scene.ts:196`) |
+| L-7 | holds | the bar is placed by script pixels (`CANVAS:1781-1785`) with no knowledge of the dock or of a frame's name above the frame (`CANVAS:1581`); the *Task from it* part is an absolute box `layout.pane.width` wide at the bar's end (`CANVAS:2498-2512`) holding a radio per entry type (`CANVAS:1838-1842`) |
+| L-8 | holds | no `oncontextmenu` on the canvas (`CANVAS:1556-1565`); the fan draws words (`CANVAS:2082`); the bar's arrow act (`app.whiteboards.arrow_from`, `CANVAS:1807-1809`) picks the connector tool (`CANVAS:1438-1442`), whose gesture starts on the object pressed (`CANVAS:464-465`), so a click on the target makes it both ends and `CANVAS:601` refuses it |
+| L-9 | client part holds | §12.2 |
+| L-10 | partly false | A page **does** draw a board live where its Markdown holds `![](hubtask:whiteboard/<id>#<frame>)`: `apps/webapp/src/lib/pages/PageEditor.svelte:146-149` mounts `LiveEmbed`, which draws `BoardView` (`apps/webapp/src/lib/pages/LiveEmbed.svelte:80`). What is missing is the way in: the "/" list has no board (`PageEditor.svelte:527-555`), and no paste rule turns a board's address into the block (no hit for a paste of an address in `PageEditor.svelte` or `packages/editor/src/editor.ts`). The only insert of an address is the mention dialog's (`PageEditor.svelte:776-782`) |
+| L-11, L-12 | not the code's to say | look and tour; §11 and the mockups |
+
+### 1.3 Statements of the concept's §5–§8 and §11 about today
+
+| Statement | Verdict | Where |
+|---|---|---|
+| "M is what every object has today" (§5.2) | holds on the screen (14 units, `CANVAS:2615`); false for the export of a TEXT (16, `PKG/svg.ts:185`) | |
+| Tab while typing puts a neighbour today (§5.6) | holds only **inside the editing field of a STICKY or a SHAPE** (`CANVAS:1866-1871`, an unconnected neighbour). In a TEXT's field Tab is not handled: the browser moves the focus on, and the field's blur commits the words (`CANVAS:1863`). On a chosen object outside the field Tab walks the objects (`CANVAS:641-656`, `WB/keys.ts:16-22`) and Enter edits (`CANVAS:695`) | §5.6 of this file keeps all three; the concept says so (§5.6) |
+| "A connector is drawn with *Connect to…* as today" (§6.11) | holds (`CANVAS:1476, 1493, 2307-2319`) | its picker lists every object in a native select (`CANVAS:753-757`), 5,000 rows on a full board; §5.9 replaces it with a searchable list |
+| "Moving shows the guides of today" (§6.2) | holds (`CANVAS:544-572`, `PKG/guides.ts:29-64`) | frames and strokes are left out of guides (`CANVAS:563`) |
+| "The list view and the keyboard walk exist" (§3) | holds (`WB/BoardList.svelte`, `WB/list.ts`, `CANVAS:641-656`) | |
+| "Voting (open or anonymous), a timer, both in the live document" (§2.1) | holds (`PKG/facilitation.ts:56-57`) | votes are visible while the vote runs (`CANVAS:1713`) |
+| "saved whole … 1.2 seconds after the drawing rests" (§2.1) | holds (`CANVAS:102, 212-214`); a drawing that never rests 1.2 s is never saved while it goes on (`clearTimeout` at `CANVAS:213`) | §3.5 adds a longest wait |
+| A-1 "5,000 objects are measured at 60 frames a second (QS-32)" | the walk asserts a median frame of at most 20 ms, that is 50 frames a second, and a 95th percentile of at most 100.5 ms (`apps/webapp/e2e/whiteboardframes.test.mjs:113-114`). QS-32 was not read. The walk opens the board as a **reader** (`writable: false`, `:49`) and pans by a mouse drag on the empty board (`:91-94`); it measures no drag of objects and no writer | §15.3 extends it |
+| A-6 / S-19 "every press tests every object" | holds (`CANVAS:455`) | |
+| The live document's awareness limit of 16 KiB | **holds and is enforced.** `MaxAwarenessBytes = 16 << 10` (`core/domain/model/realtime/Document.go:59`); `CheckAwareness` refuses an empty or larger message (`Document.go:149-155`), called for every awareness message (`core/application/service/realtime/Documents.go:272`; `presentation/realtime/Handler.go:452-455`), as `specification.md` §1.4 cites. The 16 MiB read limit (`Handler.go:156`) is the frame's, set for snapshots | §3.7 keeps each state under 2 KiB, inside the bound |
+| The emoji picker (§5.2) | holds as the web app's: `apps/webapp/src/lib/pages/EmojiPicker.svelte` (`specification.md` §1.4); `@hubtask/editor` exports shortcodes only | the format bar and *Insert* use the web app's picker (§4.5) |
+| *Make it a dependency* needs the planning module (§5.9) | **false**: `LinkEntries` declares no module (`core/application/service/work/Links.go:438-466`, `specification.md` §1.4) | offered without a module (§11.6) |
+
+### 1.4 What the build depends on, checked
+
+**An unknown kind or member in the live document.**
+
+| Where | Today | Code |
+|---|---|---|
+| `Board.elements()` | An unknown **kind** is kept: `kind` is read as any string (`PKG/scene.ts:370`). An unknown **member** is dropped from the projection: `read` copies a fixed list of fields (`PKG/scene.ts:376-385`) | |
+| The live document | An unknown member stays in the object's `Y.Map`: `update` writes only `FIELDS` (`PKG/scene.ts:74, 358-365`) and nothing deletes other keys — except `replace` (restoring a version), which builds every map anew from the projection (`PKG/scene.ts:309-317`) and so drops them | |
+| The renderer | An unknown kind falls into the generic branch (`CANVAS:1696-1711`): its box outline with no fill and its words, cut to the box | |
+| The save | `save` sends `model.scene()` = `elements()` (`CANVAS:221`, `PKG/scene.ts:186-188`). **A save by a client of today drops every member it does not know**, and keeps an unknown kind with only the members it knows | |
+| Paste | `readCopied` refuses an unknown kind (`PKG/clipboard.ts:56, 70`) | |
+
+Consequence for the build (A-10): the new client reads and writes members it does not know
+(§3.4), from stage F2 on. Every client of today that is still open — a tab left open over the
+update, an installed app not yet updated — keeps saving a scene without the new members, and
+names no scene version. The server refuses such a save while the board's saved scene holds
+anything of version 2 (`specification.md` §2.10, the concept's D-10), so it is never stored; the
+old client shows its save-failed toast (`CANVAS:227`). The live document keeps everything, and the
+new saver's next save stores it whole.
+
+**What `@hubtask/editor` offers for words edited in place.**
+
+| Offer | Where | Use here |
+|---|---|---|
+| `parseInline(text)`: bold (`**`, `__`), italic (`*`, `_`), strike (`~~`), code, links, references `[…](hubtask:<kind>/<id>)` as `reference` nodes, hard breaks, `:date[…]`, `:status[…]{…}` | `packages/editor/src/markdown.ts:499-605`; pure, imports nothing | the tokeniser of §4.1 |
+| `fromMarkdown` / `toMarkdown` for lists, paragraphs | `markdown.ts:74, 267` | the in-place editor's seed and its result |
+| `Reference` inline node, `EmojiShortcodes` | `packages/editor/src/editor.ts:93`, `packages/editor/src/emoji.ts:66-75` | the in-place editor |
+| `StarterKit` with link, lists, no underline | `editor.ts:458-464` | the in-place editor |
+| `createPageEditor` | `editor.ts:454` | **not** used: it carries page blocks, block ids and the page's live document |
+| The emoji picker | the web app's (`apps/webapp/package.json` carries `emojibase-data`); `emoji.ts:8-9` names "the application's emoji picker" | offered in the format bar and under *Insert* (§4.5) |
+
+`@hubtask/editor` exports `.` and `./libraries` only (`packages/editor/package.json:8-11`).
+`packages/whiteboard` may depend on it (`build/lint-workspace-map.mjs:11`: package to package,
+acyclic; the editor depends on no board). The build adds the subpath export
+`"./markdown": "./src/markdown.ts"`, so the board's pure code and its node tests load the pure
+grammar without TipTap.
+
+**Reading a picture's bytes for an export (#1921).** The engine already reads a download's
+bytes: `engine.receive({ url, timeoutMs })` answers a `Blob` (`packages/sync-engine/src/SyncEngine.ts:955-960`),
+a `GET` with `credentials: 'omit'` (`packages/sync-engine/src/FetchTransport.ts:291-305`). The board
+uses it today for a PDF's first page (`apps/webapp/src/lib/files/firstPage.ts:33-35`). The
+policy's `connect-src` holds the media origin where media lives elsewhere
+(`presentation/webui/Handler.go:67-75`).
+
+| Cause candidate of #1921 | Read | Verdict |
+|---|---|---|
+| A bucket that answers a CORS read without the page's origin; `crossOrigin = 'anonymous'` then fails the load | `CANVAS:1064`; the rule Hubtask writes allows GET (`infrastructure/storage/BucketCORS.go:190-196`) | the likely trigger (L-1) |
+| `Content-Disposition: attachment` on the download | signed into the target (`core/port/storage/Port.go:103-106`) | does not stop an image or a `fetch` |
+| The policy's `img-src` | includes the media origin (`Handler.go:67-75`) | the screen shows the picture, so not the cause |
+| An installed app on another origin than local storage | not read | could not determine |
+
+**The fix, and why it is safe in every configuration:** read the bytes with `engine.receive` and
+turn the `Blob` into a `data:` address with `FileReader.readAsDataURL`, in its own encoding; no
+`<img crossOrigin>`, no canvas read-back. On local storage it is a same-origin read. On object
+storage with Hubtask's rule it is an allowed CORS read. On a bucket without the rule it fails —
+**and says so** (§9.2): the picture is named in a message, never silently dropped. A read that
+works on every bucket needs the server to pass the bytes through its own origin; that is
+`specification.md`'s to decide (O-2).
+
+**The content security policy** (`presentation/webui/Handler.go:35-54`): `style-src 'self'`,
+`img-src 'self' data: blob:` (+ media origin), `worker-src 'self' blob:`, `connect-src 'self'`
+(+ media origin), no `'unsafe-inline'`, no `'unsafe-eval'`.
+
+| What this file uses | Allowed | Why |
+|---|---|---|
+| Svelte `style:` directives in the web app (positions of the editing field, stroke colours) | yes | Svelte 5.59 writes them through the CSSOM: `element.style.cssText` or `style.setProperty` (`node_modules/.pnpm/svelte@5.59.1/node_modules/svelte/src/internal/client/dom/operations.js:711-735`); the policy governs style attributes in markup and style elements, which `apps/webapp/build/check-csp.js:31-35` refuses in the bundle. The board uses them today (`CANVAS:1538, 1597, 1858`). Design-system components keep their own rule: no inline style, a `data-` attribute or the constructed stylesheet (`packages/design-system/AGENTS.md`) |
+| `blob:` and `data:` addresses for pictures | yes | `img-src` |
+| A `<style>` with `@font-face` inside an **exported** SVG | yes | an SVG loaded as an image is its own document; the policy protects the page (`apps/webapp/build/check-csp.js:65-67`) |
+| `OffscreenCanvas` | no directive governs it | used for measuring only where `document` is absent; §4.2 measures on the main thread |
+| A worker | `'self'` and `blob:` | **not used**: layout at 5,000 objects is measured to fit the main thread (§4.8); pdf.js keeps its own worker (`apps/webapp/src/lib/files/pdf.ts:18`) |
+| `navigator.clipboard.write` with an image | no directive | §9.6 |
+
+---
+
+## 2. Module structure (A-5)
+
+### 2.1 The cut, and which way it depends
+
+```text
+packages/whiteboard/src/      pure: no DOM, no Svelte, node-tested
+  scene.ts        Board over Y.Doc (extended), members pass-through
+  members.ts      known kinds, members, bounds as the client knows them
+  sceneindex.ts   incremental order, byId, attachments
+  spatial.ts      the grid that answers "what is here" and "what is in view"
+  rotation.ts     local and world frames, rotated boxes
+  shapes.ts       the twenty outlines: path, polygon, inner box
+  sides.ts        sides, anchor points, automatic side choice
+  route.ts        straight, angled, curved paths with sides; label point
+  text.ts         runs, layout, the Measurer interface
+  table.ts        table layout, TSV and table grids
+  arrange.ts      align, distribute, grid, equal gaps
+  tree.ts         tidy as tree
+  facilitation.ts votes (+ shown at the end), timer, private mode
+  saver.ts        who saves (A-4)
+  svg.ts          the export drawing, from the same layout
+  pdf.ts          pages of JPEG pictures
+  zip.ts csv.ts   the native package, notes as values
+  clipboard.ts draw.ts guides.ts templates.ts geometry.ts   (as today, extended)
+
+apps/webapp/src/lib/whiteboards/
+  BoardCanvas.svelte            the shell: composes store, stage, chrome (kept at this path)
+  store/BoardStore.svelte.ts    the board's state and its commands
+  store/saving.svelte.ts        A-4's schedule
+  store/presence.svelte.ts      awareness: peers, follow, summon, trail, editing
+  store/sessionstate.svelte.ts  votes, timer, private mode for the screen
+  stage/Stage.svelte            the SVG, the viewport, pointer and key routing
+  stage/BoardSvg.svelte         the layers; also drawn by BoardView
+  stage/render/*.svelte         one renderer per kind + Words, Overlays, Handles
+  stage/measure.ts              the canvas measurer, font readiness
+  tools/*.ts                    one state machine per tool, the router, gestures
+  keymap.ts                     every key of the board → a command id
+  commands.ts                   the command registry (bar, menu, palette, keys)
+  bars.ts                       §6.3's bar as data
+  chrome/*.svelte               islands, dock, bar, panes, dialogs, find, presenter
+  media/*.ts                    drop, paste, choose, proportions, PDF pages
+  export/*.ts                   bytes, raster, PDF, package, CSV, clipboard
+  import/*.ts, chrome/ImportDialog.svelte
+```
+
+Direction: `chrome/*` and `stage/*` → `store/*` and `commands.ts` → `packages/whiteboard`.
+`tools/*` → `store/*` (they call commands) and `packages/whiteboard` (geometry). A renderer reads
+its element and a render context and calls nothing. Nothing in `store/` imports a component.
+`BoardView.svelte` → `stage/BoardSvg.svelte` → `stage/render/*`.
+
+### 2.2 `packages/whiteboard` — the pure modules
+
+Signatures are the public API; every function is pure unless it names a `Y.Doc`.
+
+```ts
+// members.ts
+export const KNOWN_KINDS: readonly ElementKind[];          // the ten of today + 'TABLE'
+export const LIVE_ONLY = ['z', 'by', 'covered'] as const;  // never in the saved scene (§3.1)
+export function isKnownKind(kind: string): kind is ElementKind;
+
+// scene.ts (extended; today's API stays)
+export interface Element { /* today's members + §3.1's; plus */ extra?: Record<string, unknown> }
+export class Board {
+  elements(): Element[];                       // stays: full projection, in drawing order (§3.3)
+  get(id: string): Element | undefined;
+  add(e: Element, by?: string, covered?: boolean): boolean;
+  addAll(es: readonly Element[], by?: string, covered?: boolean): boolean;
+  update(id: string, patch: Partial<Omit<Element, 'id'>>): void;   // refuses a locked object unless patch is { locked }
+  move(ids: readonly string[], dx: number, dy: number): void;      // skips locked (today)
+  remove(ids: readonly string[]): string[];    // answers what it removed; skips locked; frees a locked connector's end
+  setZ(id: string, z: number): void;
+  table(id: string): TableCells | undefined;   // §3.2
+  setCells(id: string, cells: ReadonlyMap<string, string>): void;
+  observe(changed: (ids: ReadonlySet<string>, structural: boolean) => void): () => void;
+  history(): BoardHistory;                     // + hold() / release() (§3.6)
+}
+
+// sceneindex.ts
+export interface Placed { element: Element; layer: 0 | 1; rank: number }   // layer 0 frames, 1 the rest
+export class SceneIndex {
+  constructor(elements: readonly Element[]);
+  apply(changed: ReadonlyMap<string, Element | undefined>): void;   // undefined = removed
+  readonly ordered: readonly Element[];          // drawing order, frames first (§3.3)
+  get(id: string): Element | undefined;
+  rankOf(id: string): number;                    // position in `ordered`
+  connectorsOf(id: string): readonly string[];   // connectors attached to an object
+  framesHolding(box: Box): readonly Element[];
+}
+
+// spatial.ts
+export class GridIndex {
+  constructor(cell?: number);                    // 512 board units
+  put(id: string, box: Box): void;               // replaces the id's former box
+  delete(id: string): void;
+  at(point: Point, reach: number): readonly string[];   // candidates, unordered
+  within(box: Box): readonly string[];
+}
+
+// rotation.ts
+export function toLocal(e: Element, p: Point): Point;
+export function toWorld(e: Element, p: Point): Point;
+export function worldBox(e: Element): Box;       // axis-aligned box of the rotated object
+export function cornersOf(e: Element): [Point, Point, Point, Point];
+
+// shapes.ts
+export const OUTLINES: readonly Shape[];         // the twenty of the concept's §5.4, in its order
+export const OUTLINE_GROUPS: Record<'basic' | 'flowchart', readonly Shape[]>;
+export function outlinePath(e: Element): string; // replaces svg.ts's, same name
+export function polygonOf(e: Element): Point[] | undefined;   // straight-edged outlines, local frame
+export function innerBox(e: Element): Box;       // where the words stand, local frame
+
+// sides.ts
+export type Side = 'TOP' | 'RIGHT' | 'BOTTOM' | 'LEFT';
+export function anchorOf(e: Element, side: Side): { at: Point; normal: Point };  // world
+export function autoSides(a: Element, b: Element): [Side, Side];
+export function nearestSide(e: Element, p: Point): { side: Side; distance: number };
+
+// route.ts
+export interface Path { d: string; points: Point[]; length: number }
+export function routeOf(c: Element, byId: ReadonlyMap<string, Element>): Path;
+export function pointAlong(path: Path, t: number): Point;      // the label's place, t = 0.5
+
+// text.ts — §4
+export interface Measurer { width(text: string, font: FontKey): number; epoch: number }
+export function runsOf(markdown: string): Paragraph[];
+export function layoutText(markdown: string, box: TextBox, measure: Measurer): TextLayout;
+
+// arrange.ts — §5.7
+export function alignBoxes(boxes: readonly Item[], how: Align): Map<string, Point>;
+export function distribute(boxes: readonly Item[], axis: 'x' | 'y'): Map<string, Point>;
+export function tidyGrid(boxes: readonly Item[], gap: number): Map<string, Point>;
+export function equalGaps(moving: Box, others: readonly Box[], tolerance: number): GapSnap;
+
+// tree.ts — §5.6
+export function tidyTree(root: string, elements: readonly Element[], direction: TreeDirection): Map<string, Point>;
+
+// saver.ts — §3.5
+export function isSaver(states: ReadonlyMap<number, unknown>, self: number): boolean;
+export function pauseFor(sceneBytes: number): number;   // ms: 1,200 up to 1 MiB, evenly to 10,000 at 4 MiB
+
+// zip.ts, csv.ts, pdf.ts — §9
+export function zipStore(files: readonly { name: string; bytes: Uint8Array; modified: Date }[]): Uint8Array;
+export function notesCsv(rows: readonly NoteRow[]): string;
+export function pdfOfPages(pages: readonly PdfPage[], title: string): Uint8Array;
+```
+
+### 2.3 The board store
+
+`store/BoardStore.svelte.ts` owns the `Y.Doc`, the `Board`, the `BoardHistory`, the
+`Facilitation`, the `LiveDocument`, the `SceneIndex`, the `GridIndex`, and the screen's state.
+
+| State (runes) | Type | Today at |
+|---|---|---|
+| `elements` | `$state.raw<readonly Element[]>` — `index.ordered`, a new array per flush, unchanged objects keep their identity | `CANVAS:117, 205-211` |
+| `version` | `$state(0)`, bumped per flush | — |
+| `selected` | `$state<readonly string[]>` | `CANVAS:136` |
+| `editing` | `$state<{ id: string; cell?: string } | undefined>` | `CANVAS:137-138` |
+| `view` | `$state<Viewport>` | `CANVAS:139` |
+| `tool`, `held`, `spaceHeld`, `shape` | as today | `CANVAS:125-130` |
+| `status`, `unsent`, `isLive`, `failedAttempts` | as today | `CANVAS:120-124` |
+| `canUndo`, `canRedo` | as today | `CANVAS:114-115` |
+| `mode` | `'surface' | 'list'` | `CANVAS:133` |
+| `pane` | `'comments' | 'history' | 'frames' | 'session' | 'pointing' | 'export' | 'import'` or `undefined` | `CANVAS:1297-1298` |
+| `isGridOn`, `isMapShown` | as today | `CANVAS:164-166` |
+| `lastPoint` | `Point | undefined` — the last board point the person pressed or hovered, for §8.1's placement | — |
+
+**Commands.** Every change is a command: `store.run(id: CommandId, args)`. A command that writes
+runs as **one undoable step**: `history.stopCapturing()`, one `doc.transact`, `stopCapturing()`
+again. A command refuses — and answers `{ refused: messageCode }`, which the caller shows as a
+toast (G5) — where W-10 or a limit forbids it. The registry `commands.ts` is the one list the
+bar (§11.3), the object's menu, the keymap (§11.5) and the palette read:
+
+```ts
+export interface Command {
+  id: CommandId;                       // e.g. 'order.front', 'align.left', 'text.bold'
+  label: string;                       // message code
+  icon?: IconName;
+  keys?: readonly string[];            // as drawn; the keymap holds the binding
+  applies(s: BoardStore): boolean;     // whether it is offered now (absent where false: P-05)
+  reason?(s: BoardStore): string | undefined;   // offered but not now: the disabledReason
+  run(s: BoardStore, args?: unknown): Promise<void> | void;
+  isDestructive?: boolean;
+}
+```
+
+**What moves into the store from today's component:** the live document and save
+(`CANVAS:108-123, 202-279`), put and choose (`:352-412`), remove, undo, redo, duplicate, clipboard
+(`:759-811`), groups (`:813-823`), links (`:825-834`), files (`:836-904`), templates (`:906-914`),
+entries (`:916-966`), voting and timer (`:968-1035` into `sessionstate.svelte.ts`), history
+(`:1153-1215`), backlinks (`:1217-1227`), comments' subscription and pins (`:1229-1262`), the bar's
+acts (`:1429-1511`). Presence (`:281-311, 1513-1523`) moves into `presence.svelte.ts`.
+
+**The flush.** `Board.observe` collects the ids every transaction touched (the first key of each
+`observeDeep` event's path, and the keys of the top map's own events). On `afterTransaction` the
+store re-reads only those ids, applies them to `SceneIndex` and `GridIndex`, and schedules one
+flush in the next animation frame; several transactions in one frame are one flush (A-6, "the
+changes of one frame are drawn once"). The flush sets `elements` and bumps `version`. Saving,
+presence and announcements never wait for an animation frame: a hidden tab gets none, and the
+board must still save there.
+
+### 2.4 One renderer per kind
+
+`stage/BoardSvg.svelte` draws the layers; each kind has one component with one prop shape:
+
+```ts
+interface RenderProps { element: Element; ctx: RenderContext }
+interface RenderContext {
+  byId: (id: string) => Element | undefined;
+  zoom: number;                          // for marks drawn at screen size and A-7's detail
+  chosen: ReadonlySet<string>;
+  editing?: { id: string; cell?: string };
+  layout: (e: Element) => TextLayout;    // cached per element and measurer epoch (§4.2)
+  media: (id: string) => { href?: string; small?: string; name?: string; pages?: number; firstPage?: string };
+  card: (target: Element['target']) => ReferenceTarget | undefined;
+  maker: (id: string) => string | undefined;   // the first name
+  covered: (e: Element) => boolean;      // private mode (§10.2)
+  isInteractive: boolean;                // false in BoardView and the import preview
+  colours: 'screen' | Colours;           // custom properties on the screen; values for a picture
+}
+```
+
+| Component | Draws | Today at | Class kept for the walks |
+|---|---|---|---|
+| `render/Frame.svelte` | outline, fill in its colour, name above (as a `Words` at the frame's `text_size`, 14 by default) | `CANVAS:1578-1582` | `g.frame` |
+| `render/Connector.svelte` | path, heads, label | `CANVAS:1583-1590` | `g.connector` |
+| `render/Stroke.svelte` | the stroke | `CANVAS:1591-1599` | `path.stroke` |
+| `render/Link.svelte` | the web link's card | `CANVAS:1600-1608` | `g.card` |
+| `render/Picture.svelte` | the picture, its caption | `CANVAS:1609-1621` | `g.card` |
+| `render/File.svelte` | the file's card with its first page | `CANVAS:1622-1648` | `g.card.file`, `[data-board-file]` |
+| `render/Card.svelte` | an entry, page or board card | `CANVAS:1649-1695` | `g.card`, `[data-card-person]`, `.open-key`, `g.state` |
+| `render/Sticky.svelte` | the note, its words, its maker | `CANVAS:1696-1711` | `g.object.sticky`, `[data-note-maker]` |
+| `render/Shape.svelte` | the outline, fill, line, words | same | `g.object.shape` |
+| `render/Text.svelte` | words only; when chosen its box outline | same | `g.object.text` |
+| `render/Table.svelte` | §7 | — | `g.object.table` |
+| `render/Unknown.svelte` | an unknown kind: its world box dashed in `border.default`, the words "An object from a newer Hubtask" (`app.whiteboards.kind_unknown`), never its members | — | `g.object.unknown` |
+| `render/Words.svelte` | a `TextLayout` as `<text>` lines with `<tspan>` runs, chips, bars far out | `CANVAS:1699-1709` | `.words` |
+| `render/Overlays.svelte` | votes, pins, peers' cursors and trails, guides, drafts | `CANVAS:1713-1776` | `g.votes`, `g.pin`, `g.peer`, `.guide`, `.drafting` |
+| `render/Handles.svelte` | the selection's box and its handles (§5.2, design-system `HandleSet` §11.1) | `CANVAS:1734-1750` | `.handle`, `.dot-handle`, `[data-board-handle]`, `[data-board-plus]` |
+
+Every object `<g>` carries `transform="rotate(r cx cy)"` when rotated (§5.1) and the classes
+`chosen` and `locked`. `BoardView.svelte` draws `BoardSvg` with `isInteractive: false` (§8.6).
+
+### 2.5 One state machine per tool
+
+Each tool is a pure reducer in `tools/<name>.ts`:
+
+```ts
+type Step<S> = { state: S; effects: readonly Effect[] };
+type Effect =
+  | { kind: 'command'; id: CommandId; args?: unknown }
+  | { kind: 'view'; view: Viewport }
+  | { kind: 'draft'; draft: Draft | undefined }   // what the stage draws while the gesture runs
+  | { kind: 'capture' | 'release'; pointer: number }
+  | { kind: 'menu'; at: Point; target?: string } | { kind: 'announce'; code: string };
+interface Tool<S> { initial: S; on(state: S, event: ToolEvent, world: World): Step<S> }
+type ToolEvent =
+  | { kind: 'down' | 'move' | 'up'; pointer: PointerInfo } | { kind: 'cancel'; pointerId: number }
+  | { kind: 'hold' /* 300 ms still, coarse */ } | { kind: 'longpress' /* 500 ms still */ }
+  | { kind: 'key'; key: KeyInfo } | { kind: 'wheel'; wheel: WheelInfo };
+```
+
+`World` is read-only: the index, the grid, the view, the selection, `isWritable`, the locked
+test. The stage turns DOM events into `ToolEvent`s and effects into store calls. Because the
+reducers are pure, every table below is a node test.
+
+**`select`** (V)
+
+| State | Event | Condition | Next | Effects |
+|---|---|---|---|---|
+| idle | down | on a handle | resizing / rotating / reattaching | capture |
+| idle | down | on an object, not locked-only | pressing(target) | choose per §5.3 |
+| idle | down | on a frame's name or edge band | pressing(frame) | choose frame |
+| idle | down | empty, fine pointer | boxing(start) | clear unless Shift |
+| idle | down | empty, touch | panning(start) | — |
+| panning | longpress | touch, not moved more than 4 screen px since down | boxing(start) | clear unless Shift; announce |
+| panning | up / cancel | — | idle | — |
+| pressing | move > 4 screen px | fine pointer, writable | moving | `history.hold()`, carry set (§5.5) |
+| pressing | move > 4 screen px | touch, before `hold` | panning | — |
+| pressing | hold | touch | armed | — |
+| armed | move | writable | moving | as above |
+| pressing / armed | longpress | touch | idle | menu at the point |
+| pressing | up | — | idle | (choice already made) |
+| moving | move | — | moving | `move.by` (one write per frame), guides draft |
+| moving | up / cancel | — | idle | `history.release()`, clear draft |
+| boxing | move | — | boxing | draft rectangle |
+| boxing | up | — | idle | choose what the box holds (§5.2) |
+| boxing | cancel | — | idle | clear draft |
+| resizing / rotating | move | — | same | `resize.to` / `rotate.to`, one write per frame |
+| resizing / rotating | up / cancel | — | idle | release |
+| any | key Escape | — | idle | clear draft; a running gesture ends where it stands |
+
+**`hand`** (H), the held space bar, the middle button: idle → panning on down; panning → idle on
+up or cancel; the view moves by the pointer's delta divided by the zoom (`CANVAS:523`).
+
+**`place`** (N, R, T, F, and *Insert*'s table): idle --down--> placing(start); placing --move
+> 4 px--> sizing (F and the table only: a dragged rectangle, at least the kind's minimum);
+placing/sizing --up--> idle with `put` at the press (or the dragged box) and editing opened for
+N, R, T; the tool springs back unless held (`WB/dock.ts:51-54`).
+
+**`connect`** (L) and a handle's drag (§6.1): idle --down--> drafting(from: hit object or the free
+point); drafting --move--> drafting (draft line, target highlighted within the snap radius);
+drafting --up on an object--> idle, `connector.add` attached; --up on empty, started from a
+handle--> menu at the point (§5.8); --up on empty, started with L--> idle, a line with a free end;
+--cancel--> idle. Without a drag, *Connect to…* in the object's menu joins the chosen object to
+another chosen from a list (§5.9), and the four handles of §5.8 draw from it (L-8).
+
+**`draw`** (P, M) and **`erase`** (E): as today (`CANVAS:468-476, 589-593`); `cancel` drops the
+stroke being drawn.
+
+**`comment`** (C): down → idle with `comment.place` at the press point or at the object; the pane
+opens with a new thread there (L-5).
+
+**The router** (`tools/router.ts`) applies §5.3's table before the tool sees the event: two
+touches go to `gestures.ts` (pinch and two-finger pan) whatever the tool; a pen with select or
+hand is `draw`; the right button and the context-menu key open the menu.
+
+### 2.6 The chrome components
+
+| File | Holds | Today at |
+|---|---|---|
+| `chrome/TitleIsland.svelte` | back, title and star (the `heading` snippet), saving state, board menu | `CANVAS:1919-1937` |
+| `chrome/PeopleIsland.svelte` | faces with follow, *Present*, *Session*, *Comments*, *History* | `CANVAS:1939-1978` |
+| `chrome/BoardDock.svelte` | the `Dock` (§11.1) with the tools and *Insert* | `CANVAS:2038-2086` |
+| `chrome/SelectionBar.svelte` | the bar from `bars.ts` | `CANVAS:1778-1852` |
+| `chrome/StepsIsland.svelte` | undo, redo | `CANVAS:2031-2036` |
+| `chrome/ViewIsland.svelte` | find, frames, zoom with *Fit*, map, *Help and shortcuts* | `CANVAS:2092-2114` |
+| `chrome/SessionStrip.svelte` | the `SessionBar` (§11.1) | `CANVAS:1993-2023` |
+| `chrome/panes/*.svelte` | one per pane, in `CanvasPane` | `CANVAS:2116-2272` |
+| `chrome/dialogs/*.svelte` | connect, address, entry, template, restore, task, import, who can see | `CANVAS:2276-2329` |
+| `chrome/TextEditor.svelte` | the field of §4.5 | `CANVAS:1853-1875` |
+| `chrome/FindBar.svelte`, `chrome/Presenter.svelte`, `chrome/FirstUse.svelte` | §12.4, §10.3, §6.4 | `CANVAS:1877-1910` |
+
+### 2.7 The order of the restructuring
+
+The first stage changes no behaviour (A-5) and keeps every class and `data-` attribute the five
+walks find (§2.4's last column; and `[data-board-bar]`, `[data-bar=…]`, `[data-board-island]`,
+`[data-board-tools]`, `[data-tool]`, `[data-board-sheet]`, `[data-board-side]`,
+`[data-board-part]`, `[data-board-session]`, `[data-board-insert]`, `[data-board-menu]`,
+`[data-board-begin]`, `[data-board-first-use]`, `[data-board-start]`, `[data-board-here]`,
+`[data-board-people]`, `[data-board-following]`, `[data-board-mode]`, `[data-board-list]`,
+`[data-board-make]`, `[data-board-status]`, `[data-board-blank]`, `textarea.editor`, `.stage`,
+`.corner`, `.zoombar`, `.zoom`). Each step is one commit; after each,
+`make e2e SUITES="whiteboardwork whiteboardscreen whiteboardpeers whiteboardtemplate"` and
+`pnpm --filter @hubtask/webapp test` are green, and `whiteboardframes` is run at the end of the
+stage.
+
+| Step | Moves | Test added beside it |
+|---|---|---|
+| R-1 | `SceneIndex`, `GridIndex` in `packages/whiteboard`; `Board.observe` reports ids. `BoardCanvas` keeps calling `elements()` | `test/sceneindex.test.ts`, `test/spatial.test.ts` (§15.1) |
+| R-2 | `BoardStore` with the live document, save, put, choose, remove, undo; `BoardCanvas` reads the store | `store/commands.test.ts` against a `Y.Doc` without a socket |
+| R-3 | `presence.svelte.ts`, `sessionstate.svelte.ts` | `peers.test.ts` extended |
+| R-4 | `BoardSvg` and the renderers, drawing exactly today's markup | the five walks |
+| R-5 | tools and router as reducers reproducing today's gestures (`CANVAS:446-634`) | `tools/*.test.ts` |
+| R-6 | `keymap.ts` reproducing `CANVAS:638-743` | `keymap.test.ts` |
+| R-7 | chrome components, still today's markup and design | the five walks |
+| R-8 | `BoardCanvas.svelte` is the shell, under 400 lines; dead helpers removed in their own commit (`WB/keys.ts:50-53` `sizeOf`, `WB/dock.ts:42-45` `shortcutOf`, `PKG/scene.ts:186-188` `scene()` once its callers use `elements()`) | `pnpm -r lint` |
+
+Behaviour changes start after R-8, each with its walk written to fail before it (e2e `AGENTS.md`).
+
+---
+
+## 3. The live document, version 2
+
+### 3.1 The shape of every kind
+
+The top map `elements` holds one `Y.Map` per object, keyed by its identifier, as today
+(`PKG/scene.ts:142`). Keys are the wire members `specification.md` §2 sets, plus three live-only
+keys. `specification.md` §2.1 is the authority for every wire name; this table follows it.
+
+| Key | Kinds | Value in the map | Live only |
+|---|---|---|---|
+| today's members | as today | as today (`PKG/scene.ts:23-49`) | — |
+| `text_size` | STICKY, SHAPE, TEXT, CONNECTOR (label), FRAME (name), TABLE | an integer from 12 to 144; absent is 14 for every kind | — |
+| `text_align` | STICKY, SHAPE, TEXT, TABLE | `'LEFT' | 'CENTER' | 'RIGHT'` | — |
+| `rotation` | STICKY, SHAPE, TEXT, IMAGE | number, degrees | — |
+| `color_token` | every kind | the object's one colour, as today: a connector's, a stroke's and a frame's line colour too | — |
+| `stroke_token` | SHAPE only | its outline colour, beside its fill (`color_token`) | — |
+| `stroke_width`, `stroke_style` | SHAPE, CONNECTOR, STROKE, FRAME | as `specification.md` §2 | — |
+| `fill` | SHAPE | as `specification.md` §2 | — |
+| `from_side`, `to_side` | CONNECTOR | `Side` or absent (automatic) | — |
+| `shape` | SHAPE | the twenty values | — |
+| `rows`, `cols`, `col_widths`, `head` | TABLE | numbers, number array, boolean | — |
+| `cells` | TABLE | **a nested `Y.Map<string>`** keyed `"<row>:<col>"` (§3.2) | — |
+| `slide` | FRAME | number | — |
+| `z` | all | number | yes |
+| `by` | all | account id | yes |
+| `covered` | STICKY, SHAPE, TEXT | `true` while private mode covers it (§10.2) | yes |
+| any other key | any | kept as it is | — |
+
+**Text stays a plain string per object** (and per cell), written whole when the editing field
+commits. No `Y.Text`: a board's words are told to the others once written, not while typed — the
+rule comments already follow (`docs/backlog/work-surface/README.md` §6.7, "told … once written,
+not while typed") — and a plain string keeps the projection, the save and the undo step one value.
+Two people who edit the same object's words at once each commit their own; the later commit wins
+whole, and the earlier writer finds their words in their own undo. To make that rare and visible,
+the editing person's awareness carries `editing: <id>` (§3.7), and every other client draws that
+person's name at the object while it stands open; a second person may still open it.
+
+### 3.2 A table's cells
+
+A table's cells are **one nested `Y.Map` per table**, keyed by the cell's place `"r:c"`, each value
+the cell's Markdown. A flat array of cells, written whole, would make two people who type in two
+cells at once overwrite each other — the case a team filling a table in a meeting has. A nested
+map merges them, because each cell is its own key. Adding or removing a row or a column is one
+transaction that re-keys the cells after it; a cell typed by another person during that same
+second lands at its former place. That case needs two people to change the table's shape and its
+words in the same second; it is accepted, not built against.
+
+### 3.3 Order, `z`, and the saved scene
+
+* **Drawing order** is two layers: every frame (by `z`, then id), then every other object (by
+  `z`, then id). A frame therefore lies under what it holds whenever it is drawn (§5.7, L-6). A
+  frame put round other frames takes `z = min(z of the frames it wholly holds) − 1`, so an inner
+  frame stays over the outer one.
+* **The saved scene** is the objects in drawing order, without `z`, `by` and `covered`, with every
+  other key as the live document holds it — the known members and any member or kind the client
+  does not know (A-10). A nested `cells` map is written as `specification.md` §2 sets the wire
+  `cells`.
+* **Seeding** a version-1 scene (`Board.seed`, `PKG/scene.ts:323-334`): every member as it stands,
+  `z` = the array index. A version-2 scene seeds the same way; its array order already is the
+  drawing order. A member absent from a version-1 object means its default (`text_size` M,
+  `text_align` as the kind draws it today, no rotation, today's line and fill).
+* `replace` (restoring a version) builds every map from the scene's objects with all their keys,
+  so a restore no longer drops what it does not know.
+
+### 3.4 Reading and writing what the client does not know
+
+`read` copies every key but the live-only ones into the element: the known ones typed, the rest
+into `extra`. `write` writes the known ones and, for an element carrying `extra`, those keys as
+they are. `seed`, `replace` and paste (`readCopied`, which refuses an unknown kind today,
+`PKG/clipboard.ts:56, 70`) keep every key and every kind. A kind not in `KNOWN_KINDS` is an object
+from a newer Hubtask: `render/Unknown.svelte` draws its place; it can be chosen, moved, locked and
+removed, and offers nothing else (its bar, §11.3); its members are never changed by this client.
+Every create and save sends `scene_version: 2` (`specification.md` §2.10). This section and that
+member ship in stage F2 (`build-plan.md` §4), before any stage writes a version-2 member.
+
+### 3.5 Who saves (A-4)
+
+* **The saver** is the writer whose live document connection is up and whose awareness client
+  identifier (`Y.Doc.clientID`, the key of `awareness.getStates()`) is the lowest among the states
+  that say `writes: 2`. A writer announces `writes: 2` in its awareness at connect; a reader
+  announces nothing of the kind. `isSaver(states, self)` is that test, pure.
+* **When:** the saver waits for a pause after the last change. The pause grows with the scene's
+  size: 1,200 ms (as today) up to 1 MiB, then evenly up to 10 s at 4 MiB — `1.2 s + 8.8 s ×
+  (size − 1 MiB) / 3 MiB`. It saves **at the latest 10 seconds after the first unsaved change**,
+  at every size, so a drawing that never rests is still saved and no change waits longer than
+  10 seconds. `specification.md` §11.2 counts what this writes. Only a scene whose `sceneKey`
+  differs from the last one the server holds is sent (`WB/scene.ts`).
+* **The size it knows:** the store keeps each object's length in compact JSON in a `Map` from id
+  to bytes, and their sum plus the array's commas and brackets. The flush (§2.3) re-measures only
+  the objects that changed, by `JSON.stringify` of that one object; the whole scene is never
+  encoded between saves. `sceneKey` and the request body are computed at the save only. Each
+  save's answer, `scene_bytes`, sets the sum to the server's measure; the fullness message (W-14)
+  and the pause read the sum.
+* **The others** save only when they leave with changes of their own the saver may not have had:
+  on leaving, a writer that is not the saver saves once if it made a change in the last 10 seconds.
+* **The saver leaves:** a clean leave removes its awareness state at once
+  (`packages/editor/src/live.ts:176`); a lost connection removes it after the awareness timeout.
+  The next lowest writer is the saver from then on and saves its next change.
+* **One writer** is its own saver.
+* **No election is needed:** every client reads the same awareness states, and the lowest
+  identifier is a fact of them. For the moment two clients disagree — one has seen a newcomer's
+  state and the other has not yet — both save; two saves of the same scene are harmless, because a
+  save replaces the scene whole and the server answers both. That is the only case of two savers,
+  and it ends with the next awareness update.
+* **Offline:** a client whose connection is down is not a saver; its changes reach the saver when
+  it reconnects. It never sends a save while `status !== 'live'`.
+* **An old client** (§1.4) announces nothing and saves as today. Over a board whose saved scene
+  holds anything of version 2 its saves are refused (`specification.md` §2.10) and store nothing;
+  over a board of version 1 they store what it knows, which is all the board holds.
+* **A saver whose saves fail** (a session that ran out while the socket stayed up, a server
+  error) stops announcing `writes: 2` after its second failure in a row, so the next lowest writer
+  saves; it announces it again after its next successful save. This keeps the work of everyone
+  present from waiting on one failing client. A refused save shows its toast once per board and
+  reason until a save succeeds.
+
+### 3.6 Undo of commands with several objects
+
+Every command is one transaction between two `stopCapturing()` calls (§2.3), so *Align*, *Tidy as
+tree*, a paste, a template, an import put on the board, a PDF's pages and a frame carried with its
+content are one step each. A gesture (move, resize, rotate, a column's width) holds the capture
+open for as long as it runs: `BoardHistory.hold()` sets the `Y.UndoManager`'s `captureTimeout` to
+`Number.MAX_SAFE_INTEGER` after a `stopCapturing()`, and `release()` sets it back to 500 ms and
+stops capturing, so a slow drag with pauses is still one step. Votes, the timer and private mode
+stay out of undo (separate maps, `PKG/facilitation.ts:56-57`).
+
+### 3.7 The facilitation map and awareness
+
+**The `facilitation` map gains:**
+
+| Key | Value | Written by |
+|---|---|---|
+| `voting.shownAtEnd` | boolean in the `voting` object; `true` by default when started from the pane | the starter |
+| `private` | `{ on: true, by: account, since: epoch ms }` or absent | a writer |
+
+**Awareness, the local state of each client** (`CANVAS:263` today: `name`, `view`, `cursor`):
+
+| Field | Value | Bound | Sent |
+|---|---|---|---|
+| `name` | display name | 120 characters | at connect |
+| `view` | `{ x, y, zoom }` | — | as today, every 50 ms at most |
+| `cursor` | `{ x, y }` integers | — | as today |
+| `writes` | `2` for a writer | — | at connect |
+| `editing` | object id, or the table's id and `cell` | 64 + 16 characters | at open and close of the field |
+| `presenting` | `{ frame: id }` while presenting | 64 characters | at each frame |
+| `trail` | `number[]`, x and y pairs, the pointer's last 24 positions in the last 600 ms, while presenting | 48 numbers | with the cursor, every 50 ms at most |
+| `summon` | `{ seq: number }` — *Bring everyone to me* asked for the seq-th time | — | on the act |
+
+A state stays under 2 KiB, inside the server's enforced bound of 16 KiB per awareness message
+(`core/domain/model/realtime/Document.go:59`, §1.3); the client trims `name` and drops `trail`
+before it sends one larger.
+
+---
+
+## 4. Text
+
+### 4.1 Runs
+
+`runsOf(markdown)` reads a text into paragraphs of runs:
+
+The grammar is `specification.md` §2.4; this section reads it and adds nothing.
+
+1. Split into lines at `\n`. A line starting with `- ` is a bulleted item; one starting with
+   `<n>. ` a numbered item (its number kept). There is one level: leading spaces before `- ` or
+   `<n>. ` are read as that one level.
+2. Each line's rest goes through `parseInline` from `@hubtask/editor/markdown` (§1.4). A `text`
+   node becomes a run with its marks `bold`, `italic`, `strike` and `link`; a `code` mark, and
+   bold or italic written with `_` or `__`, are dropped and their words drawn plain
+   (`specification.md` §2.4); a `reference` becomes a chip run (`{ chip: ref }`); a `hardBreak`
+   ends the visual line; `date` and `status` nodes become plain runs of their words.
+3. A run is cut into tokens at break opportunities: after a run of spaces, after a hyphen or an en
+   dash that follows a letter, and between two ideographs. Spaces stay with the word before them.
+
+```ts
+interface Run { text: string; bold?: true; italic?: true; strike?: true; href?: string; chip?: ReferenceAttrs }
+interface Paragraph { list?: { kind: 'bullet' | 'number'; n: number }; runs: Run[] }
+```
+
+The size steps: `S 12`, `M 14`, `L 18`, `XL 24`, then `32, 48, 64, 96, 144` (the concept's "larger
+steps to 144"). M is the default. The line height is `1.3 × size` (as `PKG/svg.ts:128`).
+
+### 4.2 Measuring
+
+* **One measurer for the screen and the export:** `stage/measure.ts` builds a `Measurer` on one
+  `CanvasRenderingContext2D` of a detached canvas. `width(text, font)` sets `ctx.font` to the
+  font's string at a **reference size of 100 px** and answers `measureText(text).width × size /
+  100`. The font family is read once from the custom property `--font-ui`
+  (`getComputedStyle(document.documentElement)`), weight 450 for words and 600 for bold (the
+  tokens' `fw` values), italic for italic.
+* **Cache:** a `Map` keyed `fontKey + '\u0000' + token`, holding the width at 100 px. At 20,000
+  entries it is cleared whole. A board of 5,000 notes of 30 words measures about 40,000 distinct
+  tokens once; after that a re-layout is additions.
+* **Fonts loaded:** layout waits for `document.fonts.ready` before its first measure. When
+  `document.fonts` fires `loadingdone`, the cache is cleared, `measurer.epoch` rises and every
+  layout is computed again in the next flush — a fallback font never leaves wrong lines behind.
+* **Layout cache:** `layout(e)` is cached per element by `(text, size, align, inner width, epoch)`;
+  a moved object keeps its layout.
+
+### 4.3 Wrapping, lists, links, chips, alignment
+
+`layoutText(markdown, box, measure)` with `box = { width, size, align, padding }`:
+
+1. For each paragraph, the available width is `width − 2·padding − indent`, where `indent` is
+   `1.5 × size` for a list item plus the marker's width (`•` or `n.`).
+2. Greedy wrapping: tokens are added to the line while their summed width fits. A token wider than
+   a whole line is broken between graphemes (`Intl.Segmenter` with `granularity: 'grapheme'`).
+   Trailing spaces do not count towards the fit.
+3. A chip is one token: its width is the measured name plus `size × 0.8` of padding; the name is
+   the reference's resolved title (`resolveRequest`, as cards do, `CANVAS:323-329`), else
+   `app.whiteboards.reference_unavailable`.
+4. Each line gets `x` by `align`: left at `padding + indent`, centre at `(width − lineWidth) / 2`,
+   right at `width − padding − lineWidth`. Its baseline is `padding + size + i × 1.3 × size`.
+5. The result:
+
+```ts
+interface TextLayout {
+  lines: { x: number; baseline: number; width: number; runs: { text: string; x: number; run: Run }[]; marker?: string }[];
+  height: number;   // 2·padding + lines·1.3·size
+}
+```
+
+Links are drawn in `text.brand` with an underline and are an `<a>` on the screen only where the
+object is not being edited; a chip is a rounded rect in `bg.surface-sunken` with its name.
+
+### 4.4 Growing and sizing
+
+| Kind | Grows | Minimum | Corner drag | Side drag |
+|---|---|---|---|---|
+| STICKY | downwards: `height = max(height, layout.height + maker line)` after each commit | 80 × 80 | scales box **and** `text_size` by the same factor; `text_size` is the nearest integer, clamped to 12–144, and the drag stops where it would leave them | changes width; height grows or stays |
+| SHAPE | downwards, keeping the outline's inner box round the words | 48 × 32 | as STICKY | width or height |
+| TEXT | downwards; its width is what it was put or dragged to (240 when put, `PKG/scene.ts:64`) | 40 × one line | **scales the words** (#1919): §4.4's maths | re-wraps, words keep their size |
+| CONNECTOR label | to its lines, no box | — | — | — |
+| FRAME name | one line, cut never: the name's box is as wide as its words | — | — | — |
+| TABLE cell | the row (§7.2) | — | — | — |
+
+Nothing shrinks by itself: a text that loses words keeps its height until a person drags it
+smaller; the drag stops at `layout.height`.
+
+**Corner-scaling a TEXT**, in the object's own frame (§5.1). With the opposite corner `O` fixed,
+the pointer at `P`, the start box `w0 × h0` and size `s0`:
+
+```text
+factor = max( |P.x − O.x| / w0 , |P.y − O.y| / h0 )    (Shift: free, the ratio kept anyway)
+factor = clamp(factor, 12 / s0, 144 / s0)                 (the drag stops at the bounds)
+size = clamp(round(s0 · factor), 12, 144)                 (an integer, shown live and stored)
+w = max(min width, w0 · factor)
+h = layoutText(text, { width: w, size }).height
+```
+
+On release `text_size` takes that integer, the one the wire carries (`specification.md` §2.1); a
+fraction is never written, so a corner drag can never make the server refuse the save. The bar's
+size control shows the nearest step. The size control itself (§6.3) sets a step and keeps the
+width; the height follows the layout.
+
+**Side-resizing a TEXT** sets `width = max(min, |P.x − O.x|)` in the local frame; `size` stays;
+`height = layout.height`.
+
+### 4.5 Editing in place
+
+* **The component** is `chrome/TextEditor.svelte` over a new export of `@hubtask/editor`:
+  `createTextEditor(element, { markdown, size, align, onChange?, words })` — TipTap with
+  `StarterKit` (headings, code blocks, quotes and rules off; lists, bold, italic, strike, link on;
+  its own undo while the field is open), `Reference`, `EmojiShortcodes`; no collaboration. It
+  seeds with `fromMarkdown(markdown)` and answers `markdownOf()` (`packages/editor/src/editor.ts:566`).
+* **Placed to match the drawing:** the field is laid out at **one board unit per CSS pixel** —
+  `font-size: <size>px`, `line-height: 1.3`, its width the object's inner width, the same padding
+  and font — and then transformed: `transform: translate(screen x, screen y) rotate(r) scale(zoom)`
+  with `transform-origin: 0 0`, through Svelte `style:` (CSP-safe, §1.4). Its lines are therefore
+  the lines of zoom 1, at every zoom and rotation. The board's own drawing of that object is hidden
+  while the field is open.
+* **Its size while typing:** the field's height follows its content; the object's height in the
+  document changes only on commit (§4.4).
+* **Keys** (all in §11.4's table): the marks are TipTap's own keys, as in a page — Ctrl/⌘ B bold
+  (`Mod-b`), I italic (`Mod-i`), Shift+S strike (`Mod-Shift-s`, `@tiptap/extension-strike`
+  `strike.ts:113`), Shift+8 bullets and Shift+7 numbers (`@tiptap/extension-list`
+  `bullet-list.ts:127`, `ordered-list.ts:288`); Ctrl/⌘ K link, bound by this field (TipTap binds
+  none), opens a small address field in the format bar. Enter is a new line. Escape commits and
+  returns focus to the board with the object chosen. In a STICKY's or a SHAPE's field, Tab commits
+  and puts a connected child and Ctrl/⌘ Enter commits and puts a connected sibling (§5.6). In a
+  TEXT's field Tab is not bound: the browser moves the focus on and the blur commits, as today
+  (`CANVAS:1863-1871`). In a table's cell Tab commits and goes to the next cell (§7.3). A list
+  item's own Tab and Shift+Tab (nest and lift) are switched off, since a list has one level.
+* **The format bar** is a `FloatingToolbar` above the field (it anchors to the field's box):
+  size, bold, italic, strike, list, align, link, emoji. It never takes focus from the field on a
+  pointer press (`FloatingToolbar.svelte`'s `keep`).
+* **Commit and cancel:** blur, Escape, a press on the board, Tab and Ctrl/⌘ Enter commit. A commit
+  writes `text` (and the grown height) in one step; nothing is written while typing. The text is
+  bounded to the members' limit (`specification.md` §2); the field refuses input past it and says
+  so under the field.
+* **IME:** no key above acts while `event.isComposing` or the editor's view is composing; blur
+  during composition waits for `compositionend` before it commits.
+* **An emoji alone** from *Insert* puts a TEXT at size 48 with that character.
+
+### 4.6 The export draws the same lines
+
+`toSvg` takes the same `TextLayout` (computed by the screen's measurer) and writes each line as a
+`<text x y>` with one `<tspan>` per run (`font-weight`, `font-style`, `text-decoration`), chips as
+`<rect>` + `<text>`. The SVG embeds the font faces it uses as `@font-face` with `data:` sources in
+a `<style>` element (the `IBM Plex Sans` latin and latin-ext, normal and italic, from
+`@hubtask/design-system/fonts/*`, `packages/design-system/package.json:20`; about 45 KB and 31 KB
+each), so a PNG or PDF drawn from it, and the SVG opened elsewhere, wraps at the same places.
+
+**#1919, as acceptance:** on a TEXT chosen alone, the size control L makes the drawn words 18/14 as
+large and keeps the width; dragging its corner to twice the width makes `text_size` twice as large;
+dragging its side makes it re-wrap with the size unchanged; the export draws the same lines at the
+same size.
+
+### 4.7 Far out (A-7)
+
+"Far out" means zoomed out so far that an object's words would be drawn smaller than 6 screen
+pixels. The thresholds are in screen pixels, `size × zoom`:
+
+| Screen size of the words | Drawn |
+|---|---|
+| ≥ 6 px | the words |
+| < 6 px | each line as a bar: a rect `lineWidth × 0.5·size` at its place, `text.primary` at `0.35` fill opacity |
+| object < 4 px on screen | its box only |
+
+Pictures: below 96 screen pixels of width, `render/Picture.svelte` draws a small copy made once per
+picture (a 128 px wide bitmap from `createImageBitmap(blob, { resizeWidth: 128 })`, kept as a
+`blob:` address); at or above it, the picture itself.
+
+### 4.8 What it costs
+
+At 5,000 objects of 30 words the first layout is about 150,000 token look-ups and 40,000 measures;
+it runs before the first draw only for the objects in view, and for the rest when they enter the
+view. The perf walk of §15.3 holds the opening under 3 seconds with such a board.
+
+---
+
+## 5. Geometry and gestures
+
+### 5.1 Rotation
+
+* `rotation` turns an object round its centre. **Hit-testing** turns the point into the object's
+  frame (`toLocal`) and tests the unrotated outline. **The world box** (`worldBox`, the box of
+  the four turned corners) is what the grid, culling, frames' containment, guides and the
+  selection box use.
+* **Handles** stand in the object's frame: the eight resize handles at its turned corners and
+  sides, the rotate handle `24 screen px` beyond the top side's middle. **Resize in the turned
+  frame:** the pointer is turned into the local frame, the new local box is computed with the
+  opposite handle fixed, and the new centre is `toWorld(fixed) + R(θ)·(newHalf)`.
+* **Rotating:** the angle from the centre to the pointer, minus the angle at the press, added to
+  the start rotation; with Shift held, snapped to 15°; *Rotate by 90°* in the object's menu adds
+  90 (it has no key of its own, §11.4).
+* **Guides and snapping** with turned objects use their world boxes.
+* **Connectors** attach to the turned side's middle; the side's normal is turned with it, and the
+  angled router (§6.2) takes the axis nearest that normal.
+
+### 5.2 Choosing
+
+* **The selection box (W-11).** A drag on the empty board with the select tool and a fine pointer
+  draws it; on touch, a long press on the empty board starts it. On release it chooses every object
+  whose world box lies **wholly** inside; with Ctrl/⌘ held, every object it **touches**. Shift adds
+  to the choice. A locked object is chosen (so it can be unlocked) and is not moved. A connector is
+  chosen when both its ends are chosen or, with Ctrl/⌘, when its path crosses the box. WCAG 2.5.7's
+  alternative: Ctrl/⌘ A, Tab with Shift+click, *Add to the choice…* (§5.9).
+* **Several chosen** draw one box round their world boxes with eight handles and the rotate
+  handle; scaling several scales each box from the common opposite corner and each text with it.
+
+### 5.3 Every pointer rule, as one table
+
+| Target | Tool | Pointer | Modifier | Gesture |
+|---|---|---|---|---|
+| empty | select | mouse, left | — | selection box |
+| empty | select | mouse, left | Shift | selection box, added |
+| empty | any | mouse, middle | — | pan |
+| empty | any | any | Space held | pan |
+| empty | select | touch, one finger | — | pan |
+| empty | select | touch, long press 500 ms without moving | — | selection box from there (§2.5, `panning` → `boxing`) |
+| empty | select | mouse, double click | — | a note there, editing (S-12) |
+| object | select | mouse, left | — | choose (its group); drag moves the choice |
+| object | select | mouse, left | Shift | add or take away; drag moves the choice |
+| object | select | mouse, left | Alt | drag puts a copy and moves it |
+| object | select | touch | — | tap chooses; a drag pans; a hold of 300 ms then a drag moves (design-system.md §11.9) |
+| object | select | touch, long press 500 ms | — | the object's menu |
+| object | select | tap or click, while a vote runs | — | chooses it; its bar starts with *Vote* (＋) and, where the person has votes on it, *Take back* (−) (§10.2) |
+| object | select | any, double click / double tap | — | edit its words, open its file, enter a table's cell |
+| object | any | mouse, right / context-menu key / Shift+F10 | — | the object's menu at the point |
+| frame's name or edge band (8 screen px) | select | any | — | as an object: choose, drag carries (§5.5) |
+| frame's body, empty | select | any | — | as empty (so a box can choose inside a frame) |
+| handle | select | any | — | resize / rotate / a connector's end / quick create (§5.8) |
+| any | hand | one pointer | — | pan |
+| any | pen, marker | mouse, pen, one finger | — | draw |
+| any | select or hand | pen | — | draw (`CANVAS:458-460`, kept) |
+| any | eraser | any | — | erase strokes touched |
+| any | any | two touches | — | pinch zoom and two-finger pan; a still two-finger tap undoes (`CANVAS:577-583`, kept) |
+| any | any | wheel | Ctrl/⌘ or trackpad pinch | zoom at the pointer (`CANVAS:632`) |
+| any | any | wheel | — | pan (`CANVAS:633`) |
+
+**Pinch and two-finger pan:** with two touches down, the gesture keeps both start points; each
+move sets `zoom = startZoom × distance / startDistance` (bounded by `MIN_ZOOM`, `MAX_ZOOM`) and puts
+the board point under the start midpoint under the current midpoint. A third touch is ignored.
+When one touch lifts, the other does not start a pan until it lifts too.
+
+**`pointercancel` and `lostpointercapture`** end the gesture: a pan, a move, a resize and a rotate
+end where they stand (one step, released); a stroke, a connector's draft, a selection box and a
+pinch are dropped. The stage registers both on the SVG.
+
+### 5.4 Locked objects (W-10)
+
+| Command | On a locked object |
+|---|---|
+| move (drag, arrows, align, distribute, tidy, carried by a frame) | stays; the others move |
+| resize, rotate, change words, colour, line, fill, size, outline, route, heads, table cells (a range cleared by Delete included) | refused: `app.whiteboards.locked_refused` |
+| remove, cut | stays; the others go; the toast says how many stayed |
+| order (front, forward, backward, back) | refused |
+| group, ungroup | the locked ones keep their group |
+| *Task from it* | refused |
+| a connector attached to it | may be drawn and removed; the locked object does not change |
+| a locked connector whose end is removed | its end becomes free at the point it last had (`remove` answers this) |
+| restore a version | replaces it (a version restores the whole board) |
+| unlock | always |
+
+**The mark:** a lock glyph (`lock`, 12 screen px, `text.subtle`) at the world box's top end corner,
+drawn at every zoom where the object is drawn and not as bars. Its name is *Locked*; it names no
+person, because `locked` is a boolean and nobody's lock is stored (`specification.md` §2.1).
+**The bar of a locked object** holds *Unlock* (the lock, pressed), comment and ⋯; ⋯ holds what
+still applies (copy, *Connect to…*, comment) and nothing that would change it (§11.3).
+
+### 5.5 Frames
+
+* **What a frame holds** is computed when its drag or its keyboard move starts: every object
+  whose world box lies wholly in the frame's box, frames included, and then what those frames hold
+  — so nested frames come along. A connector moves with its ends; a free end inside the frame moves
+  too (as `withinFrame`, `PKG/geometry.ts:232-240`).
+* **Dragged by its name or its edge band** (§5.3), it carries what it holds in the same step;
+  a locked object it holds stays.
+* **Drawn by dragging** with F (L-6); a click puts the default 800 × 560; the drawn frame keeps its
+  size. A frame drawn round objects lies under them (§3.3).
+* **Colour:** `color_token` fills it at the label's `bg` at `0.35` fill opacity; none is
+  `bg.canvas` at `0.6` as today (`CANVAS:2605`).
+
+### 5.6 Order, Tab and Enter
+
+**Order commands** (one layer each: frames among frames, the rest among the rest): *To front*
+`z = top + 1`; *To back* `z = low − 1`; *Forward* puts it just above the next object above it whose
+world box overlaps it (`z = (z(next) + z(after next)) / 2`, or `z(next) + 1` at the top); *Backward*
+the mirror. Keys `]`, `[`, Shift+`]`, Shift+`[` by `event.code` (`BracketRight`, `BracketLeft`),
+§11.4.
+
+**Tab and Enter for trees (§5.6 of the concept), decided:** on a chosen object outside its
+editing field, Tab keeps walking the objects (WCAG 2.1.1, `WB/keys.ts:16-22`) and Enter keeps
+opening the field. Inside the field of a STICKY or a SHAPE, Tab commits and puts a **connected
+child**, Ctrl/⌘ Enter commits and puts a **connected sibling**, each with its field open. Enter
+alone stays a new line in the words. In a TEXT's field Tab is not bound and leaves the field, as
+today (§4.5). This is the only way the keys can mean both a walk and a tree; the concept says so
+(§5.6).
+
+* **The child** is the same kind, colour, size and outline, placed in the tree's direction: the
+  direction of the parent's existing children (the side most of its outgoing connectors leave
+  from), else to the right; `80` units beyond the parent; along the cross axis below its last
+  child (`+24`), else centred on the parent. The connector: `ELBOW`, head `ARROW` at the end, sides
+  facing.
+* **The sibling** is placed after the current object along the cross axis (`+24`), connected to
+  the current object's parent; without a parent it is the current object's child.
+* **Collision rule** (also for §5.8): the new box is moved further along its direction by its own
+  size plus `24` until its world box overlaps no object (at most 50 steps; then it stands where the
+  last step put it).
+
+### 5.7 Align, distribute, equal gaps, grid
+
+* **Align** (six ways) moves each unlocked chosen object's world box to the choice's left, centre,
+  right, top, middle or bottom.
+* **Distribute** across an axis: sort by box start; the first and the last stay; the gap is
+  `(span − Σ sizes) / (n − 1)`; each box goes after the previous one plus the gap.
+* **Tidy in a grid:** today's `arrangeGrid` (`CANVAS:1459-1468`) with the gap `24`, columns
+  `ceil(√n)`, in reading order (`WB/list.ts:20-30`).
+* **Equal gaps while moving:** among the shown objects whose box overlaps the moving box's band on
+  the cross axis, take the nearest neighbour on each side and the gaps between neighbours already
+  standing; if the moving box's gap to a neighbour is within `6 / zoom` of a standing gap, or the
+  two gaps either side of it are within that of each other, snap to make them equal and draw both
+  gaps with their measure marks.
+
+### 5.8 Making the next object from the chosen one
+
+The four quick-create handles stand `16 screen px` outside the middle of each side of a single
+chosen STICKY, SHAPE, TEXT or CARD (replacing today's "+" at the right, `CANVAS:1738-1743`). They
+stand on a **chosen** object, never on hover: a touch screen has no hover, and one rule serves
+both pointers. An object that can be turned (STICKY, SHAPE, TEXT) has three: right, bottom and
+left. Its top side's middle belongs to the rotate handle (§5.1), and a child above is made by
+dragging a connector upwards or from the object's menu.
+
+* **A click** puts a copy (kind, colour, size, outline; no words) `80` units beyond that side,
+  moved by the collision rule, connected (`ELBOW`, arrow at the end, sides facing), its field open.
+* **A drag** draws a connector from that side. Released on an object, it attaches (the side under
+  the pointer within `12 screen px` of a side's middle, else automatic). Released on the empty
+  board, a small menu at the point offers *Note*, *Shape* (the last outline), *Text*, *Copy of this*,
+  *Just the line*; the arrows choose, Enter puts, Escape leaves the line with a free end. The new
+  object is centred on the release point.
+* **Keyboard:** the object's menu has *Add after* with four directions; it has no key of its own
+  (§11.4).
+
+### 5.9 The spatial index, order and frame batching (A-6)
+
+* **Order:** `SceneIndex` keeps the drawing order as one array and a map from id to its place. A
+  change that does not touch `z` or `kind` replaces the element in place, O(1); a change of `z`, an
+  addition or a removal moves one element, O(n) array shift — at 5,000 a few microseconds.
+* **The grid:** `GridIndex` hashes each world box into square cells of 512 units; a cell holds a
+  set of ids. An object covering more than 64 cells (a large frame) goes into a list of its own
+  that every query also tests. A move re-hashes only the moved objects and their connectors
+  (`connectorsOf`). A board of 5,000 objects across 22,000 × 11,000 units (the perf walk's grid,
+  `apps/webapp/e2e/whiteboardframes.test.mjs:35-37`) fills about 950 cells with five objects each.
+* **A press** asks the grid for the cell's ids and the large list, tests each precisely (turned
+  outline, connector path within `8 screen px`, `22` for a coarse pointer), and takes the one with
+  the highest rank: well under 4 ms (§15.3).
+* **Culling** asks the grid for the view plus a margin of 200 units (`CANVAS:180`) and sorts the
+  answer by rank.
+* **Frame batching:** pointer moves are coalesced to one write per animation frame
+  (`getCoalescedEvents` is not needed: the last position wins); the store's flush draws once per
+  frame (§2.3).
+* **The pickers** (*Connect to…*, *Add to the choice…*) become a searchable `MultiSelect`-style
+  list in a dialog (`presentation="field"`, filter from eight options) instead of a native select of
+  every object (`CANVAS:2312`).
+
+---
+
+## 6. Connectors
+
+### 6.1 Ends, sides and the automatic choice
+
+* An end is **attached** (`from`/`to` an object id) or **free** (the point `(x, y)` for the start,
+  `(x + width, y + height)` for the end, as today, `PKG/geometry.ts:96-104`).
+* An attached end has a **side** (`from_side`, `to_side`) or none (automatic). Its point is the
+  side's middle (`anchorOf`), turned with the object; for an ellipse, a diamond and every
+  straight-edged outline it is where the side's axis meets the outline (`polygonOf`, the ellipse
+  analytically, as `PKG/geometry.ts:58-89`).
+* **Automatic:** `autoSides(a, b)`: with `d` the vector between the centres, the side pair is
+  RIGHT/LEFT (or LEFT/RIGHT) when `|d.x| ≥ |d.y|`, else BOTTOM/TOP (or TOP/BOTTOM). A straight
+  connector with automatic ends keeps today's look: from the outline toward the other centre
+  (`outline`, `PKG/geometry.ts:58`), so existing boards look as they did.
+* **Once set, kept:** dropping an end within `12 screen px` of a side's middle sets that side; the
+  side stays through moves, resizes, turns and reloads; *Automatic* in the end's menu clears it.
+
+### 6.2 The routes
+
+**Straight:** a line from end to end. **Curved:** a cubic Bézier with its control points
+`k` beyond each end along its side's normal, `k = max(40, distance / 2)`; a free or automatic end
+takes the normal toward the other end's dominant axis. **Angled** (`ELBOW`), deterministic, no
+obstacle avoidance. With `s`, `e` the end points, `ns`, `ne` their outward normals (axis-aligned:
+the turned normal snapped to the nearest axis), stub `L = 24`, `s1 = s + ns·L`, `e1 = e + ne·L`:
+
+| Case | Condition | Points |
+|---|---|---|
+| facing, room between | `ns = −ne`, and `(e − s)·ns > 2L` | `s, m1, m2, e` with the mid-line half way: horizontal `ns`: `m1 = (mx, s.y)`, `m2 = (mx, e.y)`, `mx = (s.x + e.x)/2`; vertical the same in y |
+| facing, no room | `ns = −ne`, `(e − s)·ns ≤ 2L` | `s, s1, (s1 ⟂ mid), (e1 ⟂ mid), e1, e`, the mid-line half way between the two objects' boxes on the cross axis; where both boxes overlap on it, the line runs `L` beyond the larger box's far edge |
+| perpendicular, direct | `ns ⟂ ne`, `e` lies ahead of `s` along `ns` and `s` ahead of `e` along `ne` | `s, corner, e` (one bend) |
+| perpendicular, round | `ns ⟂ ne`, otherwise | `s, s1, (s1 and e1 joined by one bend), e1, e` |
+| same way | `ns = ne` | `s, s1′, e1′, e` with `s1′`, `e1′` both at the farther of `s1`, `e1` along `ns` |
+| a free end | — | the free end's normal points toward the other end along the dominant axis, then the table above |
+
+Points in a row on one line are merged; segments shorter than `0.5` are dropped. Today's
+`ELBOW` (`PKG/geometry.ts:111-114`) equals the first row with automatic horizontal sides, so a
+connector saved by today's client keeps its route.
+
+### 6.3 Heads
+
+Heads at each end: none, arrow, triangle, circle, diamond, bar (`specification.md` §2's values).
+They are SVG markers with `orient="auto-start-reverse"` and `markerUnits="strokeWidth"`, so one
+marker serves both ends and every width. **One marker per head kind and colour actually used**,
+defined in the layer's `<defs>` and named `wb-head-<kind>-<colour>`: a marker's fill cannot follow
+the line's colour through `context-stroke` in every engine of the support row, and eleven colours
+by five kinds are at most fifty-five small definitions. The export writes the same definitions.
+
+### 6.4 The label
+
+* Its place is half way along the path's length (`pointAlong(path, 0.5)`); its text is laid out at
+  `text_size` (14 by default, as for every kind) with a maximum width of 240 units, centred, on a pill of the canvas's
+  colour so the line does not cross the words.
+* It is edited like any text: double click on the connector, or Enter on the chosen connector
+  (S-10); the field of §4.5 opens at the label's place, empty for a connector without one.
+
+### 6.5 Choosing, dragging, re-attaching
+
+* **Choosing:** a press within `8 screen px` of the path (`22` coarse) chooses it; objects win over
+  connectors and connectors over frames, as today (`PKG/geometry.ts:183-200`).
+* **Chosen,** it shows a handle at each end and one at the label's place. Dragging an end moves it:
+  within `24 screen px` of an object the object's outline is drawn in `accent.primary` and the end
+  attaches on release (side as §6.1); elsewhere it stays free; Ctrl/⌘ held keeps it free. Dragging
+  the middle of a connector with two free ends moves it; with an attached end it does nothing.
+* **The bar** (§11.3): line (its one colour, `color_token`, and its width and style), route, the
+  two heads, label, comment, lock, ⋯ (with *Automatic sides*, *Swap ends*, *Make it a dependency*
+  between two entry cards, §11.6).
+* **The line tool** draws a line with two free ends; starting on an object attaches the start.
+
+### 6.6 When an end's object changes
+
+| The object | The connector |
+|---|---|
+| is deleted | is deleted with it (today, `PKG/scene.ts:250-261`), unless the connector is locked: then that end becomes free where it stood (§5.4) |
+| is turned | its side turns with it |
+| becomes a card (`Board.toCard`, `PKG/scene.ts:280-294`) | stays attached: the id stays; its sides stay |
+| is moved by another person while I drag the connector's end | my end follows the new outline on release |
+
+---
+
+## 7. Tables
+
+### 7.1 Drawing
+
+A TABLE is a box at `(x, y)` with `cols` widths (`col_widths`, each at least 24 as
+`specification.md` §2.1 bounds it, so a file brought in may hold narrow columns; a drag on the
+screen stops at 48) and rows whose
+heights follow their words. The renderer draws the cell lines in `border.default`, the head row
+(`head`) on `bg.surface-sunken` in bold, and each cell's words through `render/Words.svelte` with
+the table's `text_size` and `text_align`. Far out, cells draw as bars like any text (§4.7).
+
+### 7.2 Layout
+
+`tableLayout(t, measure)` in `table.ts`: for each cell, `layoutText(cell, { width: col_width − 16,
+size, align, padding: 8 })`; the row's height is the largest cell height, at least `2·8 + 1.3·size`;
+the table's `height` is the sum. It is written to the element on each commit, so the saved scene's
+box is the drawn box.
+
+### 7.3 Choosing and keys
+
+| State | Keys | Pointer |
+|---|---|---|
+| table chosen | Enter: the first cell chosen; arrows move the table; Delete removes it | a press on the table chooses it |
+| cell chosen | arrows: the next cell; Shift+arrows: a range; Tab / Shift+Tab: the next / previous cell, Tab in the last cell adds a row; Enter or typing: edit; Delete: clears the range; Escape: the table | a press on a cell of a chosen table chooses the cell; a drag across cells a range |
+| cell editing | the field of §4.5 inside the cell; Tab commits and goes to the next cell; Escape commits and chooses the cell | — |
+
+Ctrl/⌘ C on a range copies it as TSV and as an HTML table; Ctrl/⌘ V into a chosen cell fills cells
+from there (§7.5).
+
+### 7.4 Rows and columns
+
+* **Add:** a "+" at the edge between two rows (or columns) when the table is chosen and the pointer
+  is near that edge, and at the end of the last; `table.insertRow(at)` / `insertCol(at)`.
+* **Remove, and the rest:** a small handle at the start of each row and the top of each column opens
+  its menu: *Insert above*, *Insert below* (or left, right), *Remove row* (column), *Head row on*
+  (rows only, first row). None of them has a key of its own (§11.4); the menu and the table's bar
+  reach them.
+* **Width:** a column's right line is a drag handle (8 screen px); Alt with ← or → on a chosen cell
+  narrows or widens its column by 8 (WCAG 2.5.7) — the board's resize key, applied to the cell's
+  column.
+* **Limits:** at most 20 columns and 100 rows (the concept's §5.5); the "+" offers no more, with the
+  reason as its bubble.
+
+### 7.5 Paste from a spreadsheet
+
+| Clipboard holds | Read |
+|---|---|
+| `text/html` with a `<table>` | parsed with `DOMParser` into an inert document (no script runs, nothing is loaded); the first table's rows (`tr`) and cells (`td`, `th`), each cell's `textContent` trimmed; `colspan`/`rowspan` repeat the text; markup is not carried |
+| else `text/plain` with a tab in a line | TSV: lines by `\r?\n`, cells by `\t`, a cell quoted in `"` with `""` inside unquoted as spreadsheets write it |
+| else | as today (§8.2) |
+
+On the empty board, the paste's own small menu opens at the paste point with three choices, the
+three of `values_as` (`specification.md` §4.3): *As a table* (a TABLE with the head row on), *One
+note per row* (its non-empty cells as lines) and *One note per cell*, the notes laid out as the
+grid. Escape closes the menu and pastes nothing. Into a chosen cell the values fill from there and
+the table grows within its limits. A grid larger than the limits is not cut (W-8): the menu says
+"This holds 140 rows; a table takes 100" and offers the two kinds of notes only, or nothing where
+the notes too pass the board's limit.
+
+### 7.6 The list view
+
+`WB/BoardList.svelte` draws a table as a `<table>` with `<th scope="col">` in its head row (where
+`head` is on) and `<td>` cells, under the frame it stands in; *Show* returns to it on the board.
+
+---
+
+## 8. Media
+
+### 8.1 Where things land (L-5)
+
+Everything put is put **where the person pointed**: at the press for a tool, at the drop, at the
+paste's pointer if the pointer is over the board, else at `lastPoint` (§2.3) when it lies in view,
+else at the view's centre. Several things put in one act are laid out as a grid from there
+(columns `ceil(√n)`, gap 24, in the order given). A thing put beside what the same act put before
+never stands on it: the collision rule of §5.6 applies to every placement. A comment's pin stands
+where the comment tool was pressed.
+
+### 8.2 Drop, paste and choosing several
+
+| Way | Events | Read |
+|---|---|---|
+| drop | `dragover` on the stage: `preventDefault` when `dataTransfer.types` includes `Files`, the stage draws a drop outline; `drop`: `dataTransfer.files` | every file |
+| paste | the window's `paste` (`CANVAS:1532`) while the board has focus: `clipboardData.files` first; then the board's own format (`readCopied`, `PKG/clipboard.ts:59`); then a Hubtask address alone (§8.7); then a spreadsheet (§7.5); then plain text: one note per line | |
+| choose | *Insert* › *Picture or file* opens the platform's chooser with `multiple` (`CANVAS:1371-1373` today without it), no `accept`, so a phone offers the camera and the photos | |
+
+A file of a picture type (`image/png`, `jpeg`, `gif`, `webp`, `svg+xml`, `CANVAS:857`) becomes an
+IMAGE; a PDF opens the small menu *As its card* / *As its pages* (§8.4); every other file a FILE —
+a HEIC photo from a phone included, since it is none of these types.
+
+### 8.3 Proportions and the upload's states
+
+* **Natural size,** read from the `File` before the upload: `createImageBitmap(file)` (its width
+  and height, then `close()`); an SVG through an `Image` on a `blob:` address of the file
+  (`naturalWidth`, `naturalHeight`), 320 × 200 where it gives none. The box keeps the proportion,
+  its longer side `min(480, natural)`, at least 48.
+* **Resizing** a picture by a corner keeps its proportion; Shift frees it.
+* **While it uploads,** a placeholder that is not in the live document stands at the box: the file's
+  name, a `ProgressBar` from `onProgress` (`apps/webapp/src/lib/data/media.svelte.ts:44-45`) and
+  *Cancel* (the `signal`). On success the object is put in one step (`placeMedia` first, as
+  `CANVAS:845-847`). On failure the placeholder shows the reason (`renderProblem`) with *Try again*
+  and *Remove*; nothing else of the board waits for it.
+* The hint "Dropping a file" (`CANVAS:2025-2030`) is now true; it stays a one-time hint.
+
+### 8.4 A PDF as its pages
+
+* **Read** from the `File` itself (no download): `openPdf(await file.arrayBuffer())`
+  (`apps/webapp/src/lib/files/pdf.ts:25`), which is the reader the file viewer uses.
+* **Limit:** 50 pages. A longer PDF shows, in the small menu, "This file has 120 pages; the first
+  50 can be put as pages" and offers *As its card* and *The first 50 pages*; nothing is cut
+  without that sentence (W-8).
+* **Each page,** one after the other: `drawPage(document, n, canvas, 1200)` on one reused canvas
+  (`pdf.ts:42`, at a device ratio of 1 for this use, so a page is 1,200 pixels wide), then
+  `canvas.toBlob('image/jpeg', 0.85)`, a `File` named `<name> – <n>.jpg`, uploaded as `ATTACHMENT`
+  and placed; `page.cleanup()` after each, `document.destroy()` at the end. One page is drawn while
+  at most two uploads run.
+* **Layout:** one FRAME per page, in a row from the drop point, gap 40; the frame is the picture's
+  box plus 24 on every side and is named with `app.whiteboards.pdf_page` ("Page 3"); the IMAGE
+  stands in it. Everything is put in **one step** once every page is uploaded.
+* **Cancelling:** the progress placeholder's *Cancel* aborts drawing and uploads; nothing is put.
+  Uploads that finished stay unreferenced until the reconciliation takes them, as an abandoned
+  upload does today (`media.svelte.ts:13-17`).
+
+### 8.5 A file's card
+
+As today (`CANVAS:1622-1648`) with its first page (`firstPageOf`, `apps/webapp/src/lib/files/firstPage.ts`);
+the export draws that first page too (L-2, §9.2).
+
+### 8.6 The embed (`BoardView`) draws what the board draws
+
+`WB/BoardView.svelte` keeps its connection and its words (`:40-61, 84-95`) and draws through
+`stage/BoardSvg.svelte` with `isInteractive: false` and a fitted view: pictures, file cards with
+their first page, every kind and every new member, heads at both ends, labels — the same
+renderers as the board, so the embed can never draw less than the board (S-14). Pictures are
+asked for with `media.resolve` as the board does (`CANVAS:874-876`).
+
+### 8.7 An address pasted on the board
+
+A pasted text that is only one Hubtask address — `hubtask:<kind>/<id>(#anchor)` (`parseAddress`,
+`packages/editor/src/markdown.ts:60`) or this installation's own link to an entry, a page or a
+board — becomes its card (the concept's §5.9; card kinds and members as `specification.md` §2 sets
+them).
+
+**What a card shows** is what `references:resolve` answers today, and nothing more: a page's card
+its icon and title (`specification.md` §1.4); a board's card the board's glyph, its title and how
+many objects it holds (`core/application/service/work/LinksWhiteboard.go:118-127`). A board's card
+draws no picture of the board, and no frame's name: the resolver echoes the anchor and looks up no
+frame (`core/application/service/work/Links.go:974-980`). No contract change is made for it.
+
+---
+
+## 9. Import and export on the screen
+
+### 9.1 The import dialog
+
+`chrome/ImportDialog.svelte`, a `Dialog` of size L, opened from *Insert* › *Import…*, from the
+board-making sheet (§12.1) and from the home.
+
+| State | Shows | Events → next |
+|---|---|---|
+| `source` | tiles (`ChoiceCards` with pictures, §11.1) for a file and for each tool people leave; a tool without an open format shows the honest way (which export to take there, what arrives) | choose a tile → `file`; Cancel → closed |
+| `file` | `UploadField` (`variant="target"`), the kinds it reads | a file → `converting`; pictures or a PDF → closed, handed to the board's placing (below) |
+| `converting` | the upload's `ProgressBar`, then *Reading…* | done → `preview`; refused → `failed` |
+| `preview` | the objects drawn small (`BoardSvg`, `isInteractive: false`), their number by kind, the report's three groups with counts and sentences, a choice where the kind asks one (*a table*, *one note per row* or *one note per cell*; *this board or a new one*) | *Put on the board* or *Make the board* → `done`; Back → `file` |
+| `failed` | the reason (`renderProblem`), *Choose another file* | → `file` |
+| `done` | closes; the board opens or stays, fitted to what came in; the report stays in the import pane until closed | — |
+
+The upload and the conversion are called as `specification.md` §4 sets them; the client sends the
+file's bytes once and gets objects and a report back. A file that holds more than a board holds is
+not cut: the preview says the number and offers no *Put*.
+
+**Pictures and a PDF are not converted by the server.** The dialog recognises them by their type
+as §8.2 does and hands the `File`s to the board's own placing: pictures as §8.2 and §8.3 put them,
+a PDF through §8.4's small menu (*As its card* / *As its pages*). On *New whiteboard* the board is
+made empty first and the files are then placed on it. `convertWhiteboardFile` is not called for
+them; its answer for a picture or a PDF serves the doors without a screen.
+
+**Putting on the open board** is one command: the objects get new identifiers (`paste`,
+`PKG/clipboard.ts:82`), are centred on §8.1's point, their uploads are placed (`placeCarried`,
+`apps/webapp/src/lib/data/whiteboards.ts:56-60`) before they are put, and they are put with
+`addAll` in one step that *Undo* takes back.
+
+### 9.2 Pictures in every export (#1921)
+
+`export/pictures.ts`:
+
+```ts
+export async function pictureBytes(ids: readonly string[]): Promise<{ hrefs: Map<string, string>; unread: string[] }>;
+```
+
+For each picture and each file card with a first page: `media.downloadUrl(id, Date.now())`, then
+`engine.receive({ url, timeoutMs: transferTimeoutFor(size) })`, then `FileReader.readAsDataURL`
+— the bytes in their own encoding (a JPEG stays a JPEG). Four at a time. Any failure puts the id in
+`unread`. The export then draws each unread picture as its place and name **and** says so in a
+toast and in the export pane: "2 pictures could not be included: photo.jpg, plan.png"
+(`app.whiteboards.export_pictures_unread`), with the reason where it is the storage's
+("the storage did not allow this page to read them").
+
+**L-2, as acceptance:** an export holds the pictures, the first page of a PDF's card, the makers'
+names at the foot of the notes, the marker in the colour the screen draws (the label's `fg`, at the
+marker's opacity), frames drawn as the screen draws them (fill and line, not dashed), and the
+objects in the screen's order (§3.3), pins, votes and handles left out.
+
+### 9.3 Options
+
+The export pane offers: *What* — the whole board, the chosen frame, the selection, every frame;
+*Scale* — 1, 2, 4; *Background* — light, dark, none. Dark draws with `values.dark`
+(`apps/webapp/AGENTS.md`: values for what a custom property cannot reach), none leaves out the
+paper (a PNG then has a transparent background; a PDF, which holds a JPEG, is white). The choices
+are kept on the device (`localStorage`, `hubtask.board.export`).
+
+### 9.4 PDF with a page per frame
+
+`pdfOfPages(pages, title)` extends `PKG/pdf.ts`: a `/Pages` with `n` kids; per page a page object,
+an image XObject (DCTDecode, the JPEG passed through) and its content stream; the cross-reference
+table grows to `3 + 3n` objects; the title stays UTF-16BE (`pdf.ts:62-67`). *Every frame* makes one
+page per frame in slide order (§10.3), each the frame's picture at the chosen scale; otherwise one
+page as today.
+
+### 9.5 SVG, notes as values, the native package
+
+* **SVG** carries the board it was drawn from: the native document of the drawn part in a
+  `<metadata>` element, as `specification.md` §2 sets it, so an import reads it back.
+* **Notes as values** (`notesCsv`): a rendering of the native export, like the pictures, made on
+  the screen from the document `exportWhiteboard` answers, so its facts are those every door reads
+  (`specification.md` §4.5). RFC 4180, UTF-8 with a byte-order mark (a spreadsheet then reads the
+  umlauts), three columns: words (plain, the Markdown's marks removed), colour (its word in the
+  reader's language), frame (the first frame holding it, `boardInWords`'s rule,
+  `apps/webapp/src/lib/data/whiteboards.ts:91-112`). No author: the saved scene stores none
+  (`PKG/scene.ts:80-85`).
+* **The native package** (`zipStore`): a zip written by hand — local file headers, the central
+  directory and its end record, **stored** (no compression; pictures are compressed already), CRC-32
+  by the table method, UTF-8 names (general purpose flag bit 11), no ZIP64: a package past 4 GiB is
+  refused with a sentence. Its layout (the document's name, the pictures' folder and names) is as
+  `specification.md` §2 sets it. The document comes from the server's export; the pictures' bytes
+  from §9.2.
+
+### 9.6 Copy as picture
+
+`navigator.clipboard.write([new ClipboardItem({ 'image/png': pngPromise })])` inside the person's
+press (the promise form keeps the press's activation while the PNG is drawn). Where the API is
+missing or refuses, a toast says it could not copy and offers *Save as PNG*.
+
+---
+
+## 10. Sessions
+
+### 10.1 The pane and the bar
+
+*Session* in the top right opens the session pane: timer, vote, private mode, *Bring everyone to
+me*. It is drawn for whoever may write the board; a reader has no *Session* (§11.6). What runs stands in the `SessionBar` at the top centre for everyone (W-5), level with the
+islands where it clears them (`WB/islands.ts:9-12`, kept).
+
+### 10.2 Votes shown at the end, and private mode
+
+**Votes shown at the end** (`voting.shownAtEnd`):
+
+| While the vote | Each client draws |
+|---|---|
+| runs, shown at the end | on each object, only **my** votes' count; in the bar "12 people voted · 2 of 5 left" |
+| runs, shown live (switched off at the start) | every object's count, as today (`CANVAS:1713-1718`) |
+| has ended | every object's count and the results list (as today) |
+
+**Giving a vote**, with every pointer and by key. Today a writer votes on the chosen object with
+the session sheet's *Vote* and *Take back* (`CANVAS:2132-2137`), and with V (`CANVAS:697`). While a
+vote runs:
+
+| Way | Act |
+|---|---|
+| tap or click an object | chooses it, as at any time |
+| the chosen object's bar | starts with *Vote* (＋, `vote.give`) and, where the person has votes on it, *Take back* (−, `vote.take`); *Vote* carries the reason "no votes left" when none are left |
+| + / − on the chosen object | the same two acts (§11.4) |
+| the object's vote mark | shows the person's own count while the votes are shown at the end, everyone's count otherwise |
+
+Whoever may write the board votes, as today; a reader sees the session bar and the results.
+
+The votes are in the live document every participant holds; the pane says so in one sentence.
+
+**Private mode** (`private.on`):
+
+* **What is covered:** every STICKY, SHAPE and TEXT put while private mode is on gets `covered`
+  (live only, §3.1) in the same transaction that puts it. A covered object's words are drawn only on
+  the device whose account is its maker (`by`); everyone else sees the object, its colour and size,
+  with its words drawn as bars (§4.7) and the mark `eye-off`. The list view, *Find on the board*, the
+  embed and every export of a person who is not the maker cover them too.
+* **Who:** whoever may write the board switches it on and off; the people who may only read see it
+  covered like everyone else.
+* **Reveal:** one command removes `covered` from every object and deletes `private`, in one
+  transaction everyone sees at once.
+* **New joiners** see covered objects covered; their own new notes are covered while it is on.
+* **The honest sentence** in the pane: "The words are in the board's document on every
+  participant's device, in its saved copy and in search. Covering is a courtesy of the screen, not a
+  secret." (`app.whiteboards.private_honest`)
+
+### 10.3 Presenting
+
+* **Order:** frames by `slide`, then the frames without one in reading order
+  (`WB/list.ts:20-30`). The frames pane writes `slide` when a row is dragged, when *Move up* or
+  *Move down* in a row's ⋯ is chosen, and when Alt+↑ or Alt+↓ is pressed on the focused row, the
+  sidebar's keys (`docs/design/design-system.md:1914`). Inside the pane Alt with the arrows
+  resizes nothing, so the keys mean one thing there (WCAG 2.5.7).
+* **Full screen:** `stage.requestFullscreen()`; where it is missing or refused (a phone's browser
+  without element full screen), the chrome is hidden in the page and the board fills the window.
+  Leaving full screen by the browser (`fullscreenchange`) ends presenting.
+* **Keys:** → , Space, Page Down next; ←, Page Up previous; Home, End; Escape ends. A counter "3 / 12"
+  stands at the foot, with previous and next as buttons.
+* **Each frame** is fitted with the glide of the `reorder` motion role, none under reduced motion;
+  `presenting.frame` is sent in awareness.
+
+### 10.4 Bring everyone to me
+
+The act sets `summon: { seq: seq + 1 }` in the caller's awareness. Every other client that sees a
+writer's `summon.seq` rise starts following that writer (today's following, `WB/peers.ts:39-46`)
+and says "You follow Ada" with *Stop*. A participant leaves by moving their board or pressing *Stop*
+(today's rule, `CANVAS:449, 629`). A reader can be brought; only a writer brings.
+
+### 10.5 The trail
+
+While presenting, the presenter's pointer positions of the last 600 ms (at most 24) go out as
+`trail`; every client draws them as a line from old to new, its opacity falling with age, in the
+presenter's colour (`peerColour`); under reduced motion it is the last point only.
+
+### 10.6 The timer's sound
+
+At the end of a running timer, every client that has not muted it plays three short tones through
+WebAudio: one `AudioContext`, made or resumed on the person's first press on the board (the
+browsers' rule on sound without a gesture), an `OscillatorNode` at a fixed pitch with a gain
+envelope; no sound file. Its lengths come from a token (§16, O-5). *Mute* in the session pane is
+kept on the device (`localStorage`, `hubtask.board.timer-sound`).
+
+---
+
+## 11. Chrome and the design system
+
+### 11.1 Components to add or extend
+
+Each is its own design-system task with a story (`packages/design-system/AGENTS.md`), built
+before the board uses it, in wave 7 (`docs/design/design-system.md` §4).
+
+| Component | Props and slots | States, keys | Accessibility | Story | Removes (design.md §1.13) |
+|---|---|---|---|---|---|
+| `Dock` (new, on `FloatingBar` + `Toolbar`) | `label`; `groups: { id, label, tools: { id, label, icon, keys, isPressed, isHeld, detail } [] }[]`; `onpick(id, how: 'once' | 'hold' | 'keyboard')`; `end` snippet (*Insert*); `fan` snippet over a tool | one tab stop, arrows inside; a double click holds; the held dot | `role="toolbar"`, each tool `aria-pressed`, `aria-keyshortcuts`; the key is **not** in the name; its tooltip names the tool, what it does in a few words and its key; whether the letter is also drawn on the tool, and where, is the `dock` scene's | `Dock` with groups, held, a fan, compact | 1, 6, 8 (the pressed look is the mockups') |
+| `CanvasIsland` (new) | `corner: 'top-start' | 'top-end' | 'bottom-start' | 'bottom-end' | 'top-center'`; `label`; children | — | `role="group"` with its label | four corners and the centre over a canvas | 3 (no `z-index` at a call site) |
+| `SessionBar` (new, on `CanvasIsland` top-center) | `timer?`, `vote?` snippets; `isBelow` | — | `role="group"`, the clock `role="timer"` | running, paused, vote | — |
+| `FloatingToolbar` (extend) | + `items` overflow: an `overflow` snippet drawn as ⋯ `Menu`; + `room?: HTMLElement` — the element whose box the bar must stay inside (its containing block) | hides while a gesture runs (`isHidden`), comes back with the `attach` role | Tab from the focused object enters it, Escape returns | above, flipped below, with overflow | 9 |
+| `Tooltip` (extend) | + `keys?: readonly string[]`, drawn as `Kbd sm isOnFill` after the words | — | the keys also as the control's `aria-keyshortcuts` (the caller's) | a tool with its key | 6 |
+| `MenuItem` (extend, `overlay.ts:67-80`) | + `shortcut?: readonly string[]`, drawn as `Kbd sm` at the item's end | — | `aria-keyshortcuts` on the item | a menu with keys | 6 |
+| `ContextMenu` (new, shares `overlay.ts` with `Menu`) | `label`, `items`, `point: { x, y }` (viewport), `isOpen`, `onselect`, `onClose` | arrows, Home, End, type-ahead, Escape | `role="menu"` at a `rectAnchor` of a zero box at the point | at a point near each edge | — |
+| `ChoiceCards` (extend, #1910) | + `picture?: Snippet<[value: string]>`, drawn in a picture region at the tile's top in `layout="grid"` | — | the picture is `aria-hidden`; the tile's name and summary carry it | a gallery of board templates | — (and `design-system.md:275-277, 491` lose the exception) |
+| `SwatchGroup` (new) | `label`, `value`, `options: { value, label, token | 'paper' | 'none' }[]`, `onchange` | arrows walk and choose | a radio group; each swatch a **24 px** target (44 coarse) with the colour inside, chosen = ring plus tick glyph; named by its colour's word (`app.colour.*`) | ten labels, paper, none | 5, 10 (a `data-token` the stylesheet selects, no inline style) |
+| `CanvasPane` (new) | `title`, `closeLabel`, `isOpen`, `onClose`, children, `actions` | Escape closes, focus to the heading on open and back to the opener on close | `role="complementary"` with its heading; below `medium` it is a `Sheet` with its grabber | each pane kind, phone | 4 |
+| `HandleSet` (new, SVG) | `box` (screen px), `rotation`, `handles: ('corners' | 'sides' | 'rotate' | 'quick')[]`, events per handle | — | handles are pointer marks; their keyboard way is Alt+arrows and the object's menu (2.5.7) | a turned box | — |
+| `ViewSwitcher` (use) | *Surface | List*, the task kinds | — | — | exists | 2 |
+| `Kbd`, `Popover`, `Dialog`, `Sheet`, `UploadField`, `ProgressBar`, `Toolbar`, `HelpTip` | used as they are | | | | 11 (the map gets a focusable button and arrows), 12 (the saving state as glyph and word), 13 (the touch hint is a `CanvasIsland`) |
+
+### 11.2 Where the selection bar stands (L-7)
+
+* The bar is a `FloatingToolbar` anchored to the selection's screen box through `rectAnchor`
+  (`packages/design-system/src/anchor.ts:559`), never by script pixels (today `CANVAS:1781-1785`).
+* Its **room** is an element laid over the stage between the top islands' band and the dock's band
+  (the islands' heights are tokens: `--density-control-md-min` plus `--sp-200`, as
+  `CANVAS:2412, 2445` use them). Anchor positioning flips and shifts the bar inside that room, so it
+  never covers an island or the dock.
+* The box it anchors to is the selection's box **with a chosen frame's name included**, so the bar
+  never covers that name; for a selection taller than the room, the box is clipped to the room and
+  the bar stands at the room's top.
+* It hides while a gesture runs and while the field is open (today `CANVAS:1402-1404`), and comes
+  back with the `attach` role.
+* **One row:** the registry's items in order; below `expanded` width the items marked
+  `isFolded: 'narrow'` move into ⋯; on a phone the bar stands at the foot above the dock
+  (the build's *Properties*, `CANVAS:2074-2076`, kept).
+* ***Task from it*** opens a `Dialog` of size S (G6: a dialog creates): the collection as a
+  `Select`, the entry type as a `Select` when there are more than four, as `Radio` when four or
+  fewer, the notes' count, *Make the task* / *Make 3 tasks*. With 22 entry types it is one select
+  and fits every width (L-7).
+
+### 11.3 The bar's contents, as data
+
+`bars.ts` holds the concept's §6.3 as a registry of command ids; the bar draws what `applies`.
+
+```ts
+export const BARS: Record<BarKind, readonly (CommandId | '|' )[]> = {
+  STICKY: ['colour', 'text.size', 'text.bold', 'text.italic', 'text.list', 'text.align', '|', 'comment', 'lock', 'task.make', 'more'],
+  SHAPE: ['shape.outline', 'shape.fill', 'line.style', 'text.size', 'text.bold', 'text.italic', 'text.align', '|', 'comment', 'lock', 'task.make', 'more'],
+  TEXT: ['text.size', 'text.bold', 'text.italic', 'text.list', 'text.align', 'colour', '|', 'comment', 'lock', 'more'],
+  CONNECTOR: ['line.style', 'connector.route', 'connector.head.start', 'connector.head.end', 'connector.label', '|', 'comment', 'lock', 'more'],
+  FRAME: ['colour', 'line.style', 'task.make', '|', 'comment', 'lock', 'more'],
+  TABLE: ['table.head', 'text.size', 'table.row.add', 'table.col.add', '|', 'comment', 'lock', 'more'],
+  IMAGE: ['picture.replace', 'picture.caption', '|', 'comment', 'lock', 'more'],
+  FILE: ['file.open', 'file.caption', '|', 'comment', 'lock', 'more'],
+  LINK: ['link.address', '|', 'comment', 'lock', 'more'],
+  CARD: ['card.open', '|', 'comment', 'lock', 'more'],
+  STROKE: ['colour', 'line.style', '|', 'comment', 'lock', 'more'],
+  SEVERAL: ['several.count', 'colour', 'arrange.align', 'arrange.distribute', 'group', 'task.make', '|', 'comment', 'lock', 'more'],
+  LOCKED: ['lock', '|', 'comment', 'more'],
+  UNKNOWN: ['lock', 'more'],
+};
+/** While a vote runs, the bar of a single chosen object starts with these (§10.2). */
+export const VOTING: readonly CommandId[] = ['vote.give', 'vote.take'];
+```
+
+* `line.style` opens the line's popover with what `specification.md` §2.3 carries for the kind: a
+  shape's outline colour (`stroke_token`), width and style; a connector's colour (its one colour,
+  `color_token`), width and style; a frame's and a stroke's width and style, their colour being
+  the bar's `colour`.
+* `task.make` on several objects is *n tasks from it*: it applies where notes or shapes with words
+  are chosen, as today (`CANVAS:927-930, 1816-1821`).
+* `LOCKED` replaces a kind's bar when every chosen object is locked; `lock` is then pressed and
+  reads *Unlock*.
+* `UNKNOWN` is the bar of an object from a newer Hubtask (§3.4); its ⋯ holds *Remove* only.
+* `link.address` opens the web link's address in a popover that changes that one value (G6).
+
+`more` opens the object's menu: every command of the object, the bar's included, each with its
+key where §11.4 gives it one — the same list the right click, the long press and Shift+F10 open
+(the concept's §6.2). The walk's order assertion (§15.4) reads the bar's `data-bar` values in this
+order.
+
+### 11.4 Keys of the board — the one table
+
+This table is every key of the board, the existing ones, the changed ones and the new ones; no
+other section, scene or test may name a key it does not hold. A key is in it only where the
+concept names it or every leading board has it; every other act is reached by the bar, the
+object's menu and the palette. The keys are registered in `apps/webapp/src/lib/shortcuts.ts` under
+a new scope `board` with the places of the table's *Where* column as its groups (so *Help and
+shortcuts* lists them under the headings the `keys` scene draws, UC-CNV-01 check 11) and handled by
+`keymap.ts` on the focused canvas. A single character acts only where nothing is typed
+(`shortcuts.ts:18-21`).
+
+| Keys | Where | Act | Today |
+|---|---|---|---|
+| V H N R T L F P M E C | the board | the tools: select, hand, note, shape, text, line, frame, pen, marker, eraser, comment | kept (`WB/dock.ts:18-29`) |
+| Space held | the board | the hand while held | kept |
+| Escape | the board | ends a gesture where it stands, closes the field, the select tool | kept, extended |
+| Tab / Shift+Tab | the board | walk the objects; past the ends, leave the board | kept |
+| Enter | a chosen object | edit its words; open a card or a file; a table's first cell; a connector's label | extended |
+| Delete, Backspace | chosen objects | remove what is not locked | changed (W-10) |
+| Ctrl/⌘ A, C, X, V, D | the board | choose all, copy, cut, paste, duplicate | kept |
+| Ctrl/⌘ Z; Ctrl/⌘ Shift+Z, Ctrl/⌘ Y | the board | undo; redo | kept |
+| Ctrl/⌘ + (or =), Ctrl/⌘ −, Ctrl/⌘ 0 | the board | zoom in, zoom out, 100 % | new |
+| Shift+1, Shift+2 | the board | fit the board, fit the chosen objects (`event.code` `Digit1`, `Digit2`) | new |
+| arrows; Shift+arrows | the board | move the choice by 10, by 50; with nothing chosen, the board by 50 or 250 screen px | extended |
+| Alt+arrows; Alt+Shift+arrows | chosen objects; a chosen table cell | resize by 10, by 50; on a chosen cell, its column's width by 8 (§7.4) | new |
+| `]`, `[`; Shift+`]`, Shift+`[` | chosen objects | forward, backward; to the front, to the back (`event.code` `BracketRight`, `BracketLeft`) | new |
+| Ctrl/⌘ G; Ctrl/⌘ Shift+G | chosen objects | group; ungroup | new |
+| Ctrl/⌘ Shift+L | chosen objects | lock or unlock | new |
+| + ; − | a chosen object while a vote runs | give a vote; take one back (§10.2) | new; V votes today (`CANVAS:697`) |
+| Shift+F10, the context-menu key | a chosen object | the object's menu | new |
+| Ctrl/⌘ F | the board | find on the board (§12.4) | new |
+| Enter; Shift+Enter; Escape | the find field | next hit; previous hit; close | new |
+| arrows; Shift+arrows; Tab, Shift+Tab; Enter; Delete; Escape | a chosen table cell | next cell; a range; next and previous cell, Tab in the last cell adds a row; edit; clear the range; back to the table (§7.3) | new |
+| Ctrl/⌘ B, I, Shift+S, Shift+8, Shift+7, K | the editing field | bold, italic, strike, bullets, numbers (TipTap's own keys, as in a page); link (§4.5) | new |
+| Enter | the editing field | a new line | kept |
+| Escape | the editing field | commit, back to the board with the object chosen | kept |
+| Tab | the field of a note or a shape | commit and put a connected child (§5.6) | changed: today an unconnected neighbour (`CANVAS:1866-1871`) |
+| Ctrl/⌘ Enter | the field of a note or a shape | commit and put a connected sibling | new |
+| Tab | the field of a text | not bound: the browser moves the focus on and the blur commits (`CANVAS:1863`) | kept |
+| Tab | the field of a table cell | commit and go to the next cell | new |
+| arrows | the map, focused | move the view | new |
+| Alt+↑, Alt+↓ | a focused row of the frames pane | move the frame up, down (§10.3) | new |
+| →, Space, Page Down; ←, Page Up; Home, End; Escape | presenting | next; previous; first, last; end (§10.3) | new |
+
+**Acts without a key**, reached by the bar, the object's menu and the palette: *Tidy as tree*,
+*Tidy in a grid*, *Align* and *Distribute*, every act of a table's rows and columns, the text
+size steps, *Rotate by 90°*, *Add after*, *Connect to…*, *Task from it*, *Make it a dependency*,
+*Present*, *Export*, *Import…* and every other entry of *Insert*. None of them is named by the
+concept with a key, and none has a key that every leading board shares.
+
+**Conflicts, resolved:**
+
+| Key | Elsewhere | On the focused board |
+|---|---|---|
+| C | global *capture* (`shortcuts.ts:41`) | the comment tool: the board's keydown calls `preventDefault` (`CANVAS:700`) and the global listener then ignores the press (`shortcuts.ts:106`, `apps/webapp/src/lib/frame/keys.ts:37-50`). Kept; *Help and shortcuts* says "on a board, C is the comment tool" |
+| Q, S, /, ? | capture, star, palette, help (`shortcuts.ts:39-42`) | stay global: the board binds none of them alone (Shift+S binds only in the field, with Ctrl/⌘) |
+| Ctrl/⌘ K | the palette; `⌘K` acts even in a field (`shortcuts.ts:114-119`) | in the editing field it is the link: the field calls `preventDefault`, so the palette does not open (`shortcuts.ts:106`); everywhere else on the board it stays the palette |
+| Ctrl [ | the sidebar (`shortcuts.ts:43`) | stays global: the order keys take no Ctrl |
+| Alt ↑ / ↓ | a list's rank keys (`shortcuts.ts:47-48`) | on the board Alt with an arrow resizes; inside the frames pane, which is a list, Alt ↑ / ↓ moves the row, as a list's rank keys do. Nothing else on the board uses Alt with an arrow |
+| + on a German keyboard | the `+` key is the key at `BracketRight`, the order key `]` | while a vote runs and an object is chosen, the key whose `event.key` is `+` votes; otherwise `BracketRight` orders. On a layout where both meet on one key, it votes during a vote and orders the rest of the time |
+| Ctrl/⌘ + − 0, Ctrl/⌘ F, Ctrl/⌘ G, Ctrl/⌘ Shift+G, Alt+← | the browser's zoom, find, find next, find previous, back | taken by the board only while the canvas has focus (`preventDefault`); `whiteboardkeys` checks each in Chromium. The browser keeps the keys it does not let a page take: Ctrl/⌘ N, T, W and their Shift forms, and Ctrl+Tab; the board binds none of them |
+| V during a vote | votes (`CANVAS:697`) | the select tool (S-13); the vote moves to + |
+
+The walks run in Chromium (§15.2). In another browser a key the browser keeps for itself may win;
+every act of the table is also in the bar, the object's menu or the palette.
+
+**Keys the mockups must show** (the `keys` scene and every tooltip, menu row and hint that names a
+key draws these and no other): V H N R T L F P M E C · Space held · Escape · Tab, Shift+Tab ·
+Enter · Delete · Ctrl/⌘ A, C, X, V, D · Ctrl/⌘ Z, Ctrl/⌘ Shift+Z · Ctrl/⌘ +, −, 0 · Shift+1,
+Shift+2 · arrows, Shift+arrows · Alt+arrows, Alt+Shift+arrows · `]`, `[`, Shift+`]`, Shift+`[` ·
+Ctrl/⌘ G, Ctrl/⌘ Shift+G · Ctrl/⌘ Shift+L · + and − during a vote · Shift+F10 · Ctrl/⌘ F, and in
+its field Enter, Shift+Enter, Escape · in the editing field Ctrl/⌘ B, I, Shift+S, Shift+8,
+Shift+7, K, Enter, Escape, Tab (a note's or a shape's child), Ctrl/⌘ Enter (a sibling) · in a
+table cell the arrows, Tab, Enter, Delete, Escape · Alt+↑, Alt+↓ in the frames pane · presenting
+→, Space, ←, Home, End, Escape.
+
+**The palette** (`apps/webapp/src/lib/palette/palette.svelte.ts:109`): the board calls
+`palette.provide('whiteboard', source)` while it is open. `rows(words)` answers the commands of
+`commands.ts` that apply now — the tools, *Insert*'s items, the board's menu, the view's acts, and
+the selection's acts when something is chosen — whose label holds the words. `SourcedRow` gains
+`keys?: readonly string[]` so the palette draws each row's key (today it has `id`, `label`, `run`
+only, `palette.svelte.ts:20-25`).
+
+### 11.5 The surface's other parts
+
+* **The dock** (§6.1 of the concept): move · create · draw · conversation · *Insert*. The shape tool
+  opens a `Popover` of outlines **drawn as outlines** in two groups (L-8), as a radio group.
+* **The dock on a phone** holds today's four tools — select, note, text, comment
+  (`WB/dock.ts:32`) — and ＋, which opens *Insert*'s items and the tools the phone's dock leaves
+  out.
+* **The pane** on the right is one `CanvasPane` at a time: comments, history, frames, session,
+  *Pointing here*, export, the import report.
+* **The first minute** (§6.4 of the concept): the empty board's three hints are the dock's keys,
+  "drop a picture or a file" and "double click for a note"; the walk asserts their keys
+  (§15.4).
+* **The object's menu** is a `ContextMenu` at the pointer (right click, long press) or at the
+  object's top end corner (Shift+F10).
+* **Drawn distances and gesture thresholds** (rule 15): what the screen draws at a distance takes
+  the space tokens — 8 px `sp-100`, 12 px `sp-150`, 16 px `sp-200`, 24 px `sp-300`
+  (`packages/design-system/tokens/tokens.json`, `primitive.space`), read as their custom
+  properties. A gesture's thresholds — a move of 4 px, a hold of 300 ms, a long press of 500 ms, a
+  trail of 600 ms, a send every 50 ms, a hit reach of 8 or 22 px — are interaction constants in
+  `tools/*.ts`, as `docs/design/design-system.md:1905-1916` writes the sidebar's 4 px and 600 ms;
+  they are not drawn.
+
+### 11.6 Who sees which control
+
+The screen draws a control only where the person may use it (P-05). The three roles a check names:
+
+| Control | A reader of the hub | A writer of the hub | Whoever may shape the workspace | Read from |
+|---|---|---|---|---|
+| The dock's tools that make or change, *Insert*, the selection bar | absent; the select and hand tools stay. The comment tool is absent too: adding a comment needs WRITE_ITEMS (`core/application/service/whiteboard/Comments.go:222`); a reader reads the comments in their pane | shown | shown | the board's `writable` (`api/openapi.yaml:44879-44881`; `CANVAS:108`) |
+| *Session* (the session pane; the mockups draw it *Moderieren*) | absent; the session bar at the top centre shows what runs | shown | shown | `writable` |
+| *Vote*, *Take back*, + and − | absent | shown while a vote runs | shown while a vote runs | `writable` (as today, `CANVAS:2132`) |
+| *Save as template* in the board's menu | absent | absent unless also below | shown | `workspace_permissions` holds `STRUCTURE` (`api/openapi.yaml:43693-43711`), read with `holdsHere('STRUCTURE')` (`apps/webapp/src/lib/data/capability.svelte.ts:104-105`), as the template gallery does (`apps/webapp/src/lib/settings/TemplatesGallery.svelte:56`) |
+| *Manage templates* (the link to the module's page) and *Remove* there | absent | absent | shown | the same |
+| *Import…* | absent | shown | shown | `writable` of the board; on *New whiteboard*, the hubs the person may write (§12.1) |
+| *Make it a dependency* | absent | shown where the person may write the start card's entry and the end card is available | the same | no entry answer carries a writable flag (`WorkItem`, `api/openapi.yaml:40031`; `ReferenceTarget`, `api/openapi.yaml:33861-33899`). The client reads the person's role along the start entry's path — its collection from the card's `collection_id` — with `people.roleOf` (`apps/webapp/src/lib/data/people.svelte.ts:112`) and `holds(role, 'WRITE_ITEMS')` (`capability.svelte.ts:100-101`), as `TemplateDialog.svelte:60` reads STRUCTURE on a hub. While the role is unknown the act is not shown. The server asks WRITE_ITEMS at the source and READ at the target (`core/application/service/work/Links.go:261, 272`); a refusal is shown in words. No module is needed (§1.3) |
+
+---
+
+## 12. Screens outside the board
+
+### 12.1 One way to make a board (L-3, L-4)
+
+* *Create*, the whiteboards' home, *Contents* and ＋ on a page open the **same sheet**:
+  `chrome/NewBoard.svelte` — a `Dialog` (a `Sheet` below `medium`) with the templates as
+  `ChoiceCards` with pictures (the workspace's first, then the shipped ones), *Leave empty* and
+  *Import…*. It replaces today's three: the begin dialog (`CANVAS:1898-1910`), the contents dialog
+  (`apps/webapp/src/views/ContentsView.svelte:180-200`, kept only for a board under a page) and the
+  home's tiles (which open the sheet with that template chosen).
+* **The hub:** the one the person stands in; where they stand in none (global *Create*), the sheet
+  asks for the hub first (a `Select` of the hubs where the module is on and they may write), so
+  *Create* offers a whiteboard everywhere (`apps/webapp/src/lib/create/kinds.ts:53` today offers it
+  in a hub only).
+* **The name:** a template's name (`app.whiteboards.start_*`); an empty board "Whiteboard,
+  28 November" (`app.whiteboards.default_name` with the day in the person's language). The board
+  opens with its title's field open in the top-left island and its words selected, ready to be
+  typed over.
+* **A template's words** are taken with `t` in the putter's language when it is put (as today,
+  `CANVAS:910`); the walk of §15.4 holds that a German interface puts German words (L-4).
+
+### 12.2 With the module off (L-9)
+
+Nothing of whiteboards is drawn where the module is off at the place (P-17): the Create kind (as
+today, `kinds.ts:53`), the home's row of templates, *Contents*' *New whiteboard*, its templates
+(L-9 found them drawn), the page's "/" item and ＋. The source is the same as *Create*'s: the
+modules on at the container (the `/containers/{id}/modules` read the walks stub,
+`apps/webapp/e2e/whiteboardwork.test.mjs:74`).
+
+### 12.3 The home, the templates tab, the administration
+
+* **Home:** keeps *For you · All · Templates* (`apps/webapp/src/views/ProductHomeView.svelte`).
+  *Templates* lists the workspace's own templates first, then the shipped fifteen, each a card with
+  its drawing; a press opens §12.1's sheet with it chosen.
+* **The administration's whiteboard page**, a route of its own beside the module pages of today
+  (`apps/webapp/src/lib/routes.ts:144-150` names such pages, e.g. `/administration/time`):
+  `/administration/whiteboards`, in a `SettingsLayout`, with four rows:
+
+| Row | Data from |
+|---|---|
+| The switch | the modules' state and who locked it, as `/administration/modules` reads it (`routes.ts:140`), in words, with a link to that page, where the switch is changed (P-06) |
+| History | the retention rule `WHITEBOARD_HISTORY`, linked to `/administration/retention/<its section>` (`routes.ts:165-166`); where the workspace wrote none, "90 days", the default (`core/domain/model/lifecycle/Catalogue.go:423-425`) |
+| Templates | the workspace's templates, as `specification.md` §4.4 sets their operations: name, who made it, when; *Remove*, which asks first in a confirmation that names the template (P-04, the concept's D-11) |
+| Limits | the manifest's `limits` (`api/openapi.yaml:43615-43617`, open keys) under the keys `specification.md` §2.6 names, as sentences: 5,000 objects, 4 MiB of saved objects, 500 files a board; and `max_upload_bytes`, the installation's own (64 MiB by default, `infrastructure/environment/EnvConfig.go:164`). The page draws the values the manifest answers, never written-in numbers |
+
+### 12.4 Find on the board, and search
+
+* **Find on the board** (Ctrl/⌘ F, or its button in the bottom-right view island): the field opens
+  in a `CanvasIsland` at the top centre, below the band of the top islands (and under the
+  session bar when one runs), with "3 of 12",
+  previous, next, close. It searches, as the person types, the words on the objects — every
+  object's `text` with the Markdown's marks removed (a caption, a connector's label and a frame's
+  name are such a `text`) and every table cell — case and accents folded (`localeCompare` base
+  sensitivity). It does not search comments, card titles or file names, which are not words on
+  the board, and never the covered words of others (§10.2). These are the words `specification.md`
+  §3.2 gathers for search. The hits are in reading order (`WB/list.ts:20-30`); Enter steps, the
+  board fits each hit and marks it; the count is announced.
+* **Search** (S-22): a hit for a board's words draws today's row with its snippet
+  (`apps/webapp/src/lib/search/HitRow.svelte:69-79`); its link names the object
+  (`/whiteboards/<id>#<element>`), and the board opens on it: today the address opens a frame only
+  (`CANVAS:256-259`); it opens any object, fitted and chosen.
+
+### 12.5 *Who can see this*, and a board in a page (L-10)
+
+* **Who can see this** in the board's menu opens a `Dialog` of size S: one sentence — the board is
+  read by everyone who may read its hub, and written by everyone who may write it — and a link to the
+  hub's settings (`/hubs/<id>/settings`, `routes.ts:330`), the section listing its people. Which
+  section that is was not determined; the builder links the one the hub's settings name for people.
+* **"/" in a page** offers *Whiteboard* in the Hubtask group (`apps/webapp/src/lib/pages/PageEditor.svelte:527-535`):
+  a dialog lists the hub's boards (and, after choosing one, its frames, *Whole board* first) and
+  inserts the block with `insertReference(editor, { kind: 'whiteboard', id, anchor }, true)`
+  (`packages/editor/src/editor.ts:571`).
+* **A pasted address on a line of its own** — this installation's `/whiteboards/<id>(#frame)` or
+  `hubtask:whiteboard/<id>(#frame)` — pasted into an empty paragraph becomes the same block; pasted
+  inside words it stays a link. The rule lives in the page editor's paste handling.
+
+---
+
+## 13. Accessibility (WCAG 2.2 AA)
+
+| Criterion | How the board meets it | Proven by |
+|---|---|---|
+| 2.1.1 Keyboard | every act is a command with a key or an entry of the object's menu (§11.3–§11.4); objects walked by Tab; the selection box's equivalent is Ctrl/⌘ A and *Add to the choice…*; drawing by hand is the criterion's exception | `keymap.test.ts` (every command reachable); walk `whiteboardkeys` |
+| 2.4.3 Focus order | Tab walks objects in drawing order (kept); a dialog returns focus to its opener; the field returns focus to the board with the object chosen | walk `whiteboardkeys` |
+| 2.4.7 Focus visible | the canvas's ring (`CANVAS:2600`); the chosen object's outline is drawn in `accent.primary` 2 px with an offset (a text's box too, L-11), distinct from the focus ring | walk measures the outline on a chosen text |
+| 2.4.11 Focus not obscured | when focus or choice moves to an object under an island, the bar, the pane or the dock, the view moves so its world box lies inside the room (§11.2) | walk: Tab to an object under the dock, its box lies inside the room |
+| 2.5.7 Dragging | move: arrows; resize: Alt+arrows; rotate: *Rotate by 90°* in the menu; connect: *Connect to…*; order: keys; column width: Alt+←/→ on a chosen cell; the frames' order: *Move up*, *Move down* and Alt+↑/↓ in the frames pane; pan: arrows, map; a frame's content: carried by keys too | `keymap.test.ts`; walk |
+| 2.5.8 Target size | swatches, handles and tools at 24 px, 44 px on a coarse pointer (`layout.target`); the pins' 44 px hit (`CANVAS:1764`, kept) | design-system layout walks for `SwatchGroup`, `Dock`; walk at 820 px with touch |
+| 1.4.3 Contrast | chrome from the design system's measured pairs (`packages/design-system/test/contrast.test.js`); words on a note are `text.primary` on the label's `bg` — a pair the contrast test gains for each of the ten labels in both modes | `contrast.test.js` with the new pairs |
+| 1.4.11 Non-text contrast | the chosen outline and the handles ≥ 3:1 against `bg.canvas` and every label `bg`; handles two-tone (`bg.raised` fill, `accent.primary` edge, as `.dot-handle`, `CANVAS:2635`) | `contrast.test.js` gains `accent.primary` against each label `bg` |
+| 1.4.13 Content on hover or focus | tooltips are the design system's (dismissed by Escape, hoverable) | design-system bubble walks |
+| 4.1.2 Name, role, value | canvas `role="application"` with its role description (kept); the dock a toolbar; swatches radios; the bar a toolbar named by its object; pane a complementary region | walk reads roles and names |
+| 4.1.3 Status messages | the announcer (`apps/webapp/src/lib/announce.svelte.ts`) says choices, moves by key, votes, the saving state's change, find's count, what a paste or an import could not carry | `announcer` assertions in the walk |
+
+**The list view gains:** tables as tables (§7.6), connectors as "A → B: label" rows under the frame
+of their start, rotation and lock said in each row's meta, covered words said as "covered".
+
+---
+
+## 14. Locales
+
+* **Namespace:** the board's words are `app.whiteboards.*` in `locales/en.json` and
+  `locales/de.json` (362 such keys today); the help list's lines are `app.shortcuts.board_*`
+  beside the global ones (`shortcuts.ts:31`); server codes stay `whiteboards.*` (set by
+  `specification.md`).
+* **Naming:** a prefix per area, then the thing: `app.whiteboards.text_size_l`,
+  `app.whiteboards.connector_head_diamond`, `app.whiteboards.table_row_insert_above`,
+  `app.whiteboards.import_report_left_out`, `app.whiteboards.export_pictures_unread`,
+  `app.whiteboards.private_honest`, `app.whiteboards.present_counter`,
+  `app.whiteboards.find_count`, `app.whiteboards.outline_<shape>`; a text behind an ⓘ is its
+  visible text's code with `_more` (`docs/design/design-system.md:394`).
+* **Both locales** in the same commit; `make locales` holds completeness.
+* **Voice** (`docs/design/voice-and-tone.md`, summed up in `research/design.md` §1.3): sentence case;
+  buttons are the verb, one or two words, no full stop; second person, present tense, German *du*;
+  no exclamation marks, no "please"; an error says fault, consequence, fix in at most two short
+  sentences; counts through the plural rules (the walk saw "1 people voted", `research/walk.md`
+  rough edge 20, so `app.whiteboards.voters` gets its plural forms).
+* **No sentence in a component:** every string through `t(code, params)`; design-system components
+  take resolved text.
+
+---
+
+## 15. Tests
+
+### 15.1 Unit tests (`node --test`)
+
+| File | Name (abridged) | Asserts |
+|---|---|---|
+| `packages/whiteboard/test/sceneindex.test.ts` | keeps drawing order incrementally | after random moves, adds, removals and `z` changes, `ordered` equals a full sort; frames first |
+| `…/spatial.test.ts` | finds what a point and a box hit | equals a linear scan for 5,000 random boxes; a large frame in the list; a press under 4 ms (measured, judged by the best of three) |
+| `…/scene.test.ts` (extended) | keeps members it does not know | a key set by a newer client survives `read`, `update`, `elements`, `replace`, `seed` and a copy and paste; an unknown kind is projected with all its keys (stage F2) |
+| | refuses a locked object | `update` (but `locked`), `remove`, order, group leave it; a locked connector's end becomes free |
+| | one step per command | `addAll`, align, carry: one undo restores all; `hold`/`release` make a slow drag one step |
+| `…/table.test.ts` | two cells at once | two docs editing two cells, synced, keep both |
+| | reads a spreadsheet | TSV with quotes; an HTML table grid with colspan (the grid only; parsing is the web app's) |
+| `…/text.test.ts` | wraps by measuring | with a fixed-width measurer: lines, list indents, chips, alignment; a long word breaks between graphemes; nothing dropped |
+| | grows, never cuts | `height` covers every line |
+| | #1919 | corner factor 2 doubles `text_size`; a side drag keeps it |
+| | a corner drag stores a whole size within the bounds | from 14, every factor of a drag gives an integer `text_size`; a factor that would pass 144 or fall under 12 stops at 144 and 12, and the box stops with it; no fraction is ever written |
+| | one level of list, the board's marks only | a pasted list of three levels becomes one level in order; a code span, `__` and `_` draw their words plain; a typed `_` and `` ` `` are written escaped |
+| `…/route.test.ts` | every case of §6.2 | the segment lists of the table; today's ELBOW unchanged for automatic sides |
+| `…/rotation.test.ts` | hits and boxes turned objects | a point in a turned corner; `worldBox`; resize keeps the opposite corner |
+| `…/arrange.test.ts`, `…/tree.test.ts` | align, distribute, equal gaps; tidy as tree | deterministic layouts in three directions; a cycle and a node reached twice placed once |
+| `…/saver.test.ts` | one saver | lowest `writes: 2`; a reader never; one writer; the saver leaves; a saver failing twice stops announcing |
+| | the pause grows with the size | `pauseFor` is 1,200 up to 1 MiB, 10,000 at 4 MiB and evenly between; the longest wait is 10 s at every size |
+| `apps/webapp/src/lib/whiteboards/store/size.test.ts` | the size is a sum kept up to date | after random adds, changes and removals the sum equals `JSON.stringify` of the whole scene's length; a change re-measures only its object |
+| `…/facilitation.test.ts` (extended) | shown at the end; private | counts hidden from others while open; reveal clears every `covered` in one transaction |
+| `…/tools.test.ts` (extended) | PDF pages, zip, CSV | a two-page PDF's xref offsets; a zip that `unzip -t` reads (bytes compared with a fixture); CSV quoting and the BOM |
+| `…/geometry.test.ts` (extended) | SVG export | the same lines as the layout; pictures as `data:`; markers per kind and colour; frames not dashed; makers drawn |
+| `apps/webapp/src/lib/whiteboards/tools/*.test.ts` | every row of §2.5's tables and §5.3's table | events in, state and effects out |
+| `…/keymap.test.ts` | every command has a key or a menu entry; no key bound twice in a scope; the conflicts of §11.4; no key outside §11.4's table | |
+| `…/bars.test.ts` | each kind's bar in §11.3's order | |
+| `…/store/commands.test.ts` | commands against a `Y.Doc` | refusals with their codes; placement by §8.1; collision rule |
+| `apps/webapp/src/lib/shortcuts.test.ts` (extended) | the board scope | listed; C on the board not taken by capture |
+
+The web app has no component harness (§1.1, S-20) and none is added (A-11). A component's
+behaviour is held by the pure module beside it and by the walks; a design-system component by its
+story and the workbench walks (`apps/webapp/e2e/workbench-*.test.mjs`).
+
+### 15.2 Walks (`apps/webapp/e2e`, Chromium)
+
+| Suite (new unless named) | Walks |
+|---|---|
+| `whiteboardtext.test.mjs` | #1919 by the size control and by the corner; a corner drag's saved `text_size` is an integer within 12–144; the field's lines equal the drawing's at 50 % and 200 % zoom and at 30° (`getBoundingClientRect` of the field's lines against the SVG's `<text>` lines); bold by Ctrl+B; a note grows; Tab in a text's field leaves it with the words kept |
+| `whiteboardchoose.test.mjs` | selection box (whole, touching with Ctrl); locked: Delete, cut, drag, size refused, the mark *Locked* drawn, the locked bar; a frame carries its content; a frame drawn by dragging keeps its size and lies under its notes; the frames pane reorders by *Move up* and by Alt+↓ |
+| `whiteboardconnect.test.mjs` | handles on a chosen object: click puts a connected copy, drag to empty opens the menu; *Connect to…* from ⋯ joins two objects (L-8); re-attach an end; label edited; heads changed |
+| `whiteboardtable.test.mjs` | a table put, cells typed, Tab to the next, a row added, a spreadsheet pasted as a table, one note per row and one note per cell, Escape pastes nothing, the list view's `<table>` |
+| `whiteboardmedia.test.mjs` | three pictures dropped (a `DataTransfer` built in the page) land in a grid at the drop point in proportion; a pasted picture; a two-page PDF as pages; an upload refused shows its reason |
+| `whiteboardexport.test.mjs` | SVG download holds `<image href="data:image/`; an unreadable picture (its download answered 403) is named in the toast; a PDF of every frame has as many pages as frames; the CSV's three columns: words, colour, frame |
+| `whiteboardsession.test.mjs` | votes shown at the end (two clients through the faked socket); a vote given and taken back by the bar's *Vote* and *Take back* and by + and −; private mode covers and reveals; presenting with keys; *Bring everyone to me*; a reader sees no *Session* |
+| `whiteboardkeys.test.mjs` | every key of §11.4 does its act, each family adding its own; *Help and shortcuts* lists them; no key outside the table; 2.4.11 on Tab |
+| `whiteboardtouch.test.mjs` | pinch zoom and two-finger pan through CDP touch; `pointercancel` ends a move; a long press on an object opens the menu; a long press on the empty board starts the selection box |
+| `whiteboardnew.test.mjs` | one sheet from Create, home, Contents; the default name; German words in a German interface; module off: nothing offered |
+| `pagewhiteboard.test.mjs` | "/" › *Whiteboard* inserts the live board; a pasted address on its own line becomes it; inside words it stays a link |
+| `whiteboardimport.test.mjs` | the dialog's four steps with a draw.io file: preview, counts, the report's groups, *Make the board*; a file too large refused with its number; pictures and a PDF handed to the board's placing without a conversion request |
+| `whiteboardcards.test.mjs` | a page and a board as a card (title and count, no frame name); an address pasted; several entries at once; "a connector between two entry cards makes a dependency and undoes it" (`specification.md` §10.1); a comment rewritten; a version looked at |
+| `whiteboardfind.test.mjs` | Ctrl+F and the view island's button open the field at the top centre; cells, labels, frame names and captions found, comments not; the board fits each hit; search finds a board by its words and opens it on the object |
+
+Each walk asserts the request that left (the scene's PATCH, the upload) and what the screen shows
+(e2e `AGENTS.md`, "No write asserted once"), finds controls by role and name, and waits for what a
+person sees.
+
+### 15.3 The performance walk
+
+`whiteboardframes.test.mjs` is extended, still run by `test:performance` only
+(`apps/webapp/package.json:22`):
+
+* **The board:** 5,000 objects — 2,000 notes with 20 to 40 words of which a third carry bold and a
+  list, 1,000 shapes over the twenty outlines with words, 500 texts at four sizes, 300 turned
+  objects, 50 tables of 5 × 8 cells, 100 frames, 150 pictures (one 200 KB picture answered for all),
+  900 connectors over the three routes with labels. As a writer, with the socket faked.
+* **Thresholds:** opens with its objects drawn in under 3 seconds; pan and zoom at 100 % and
+  zoomed out: median frame ≤ 20 ms and the 95th percentile ≤ 100.5 ms (today's, `:113-114`);
+  **dragging 50 chosen objects** across the board with the same thresholds; a press finds its
+  object in under 4 ms (measured in the page round `hitAt`, best of three); one save of the full
+  board is one request.
+* **The pan** is done with the space bar held, since a mouse drag on the empty board draws a
+  selection box (W-11).
+
+### 15.4 Tests that change, and why
+
+| Test | Change | Reason |
+|---|---|---|
+| `whiteboardwork` "a chosen note carries the bar above it in its order" (`:100-131`) | the asserted order becomes §11.3's note bar (`colour, text.size, text.bold, …, task.make, more`); *Task from it* opens a dialog, not `[data-board-make]` | the bar's contents change on purpose (concept §6.3, L-7) |
+| `whiteboardwork` "a board just made opens with its templates as a sheet" (`:286-301`) | the first-use keys become the three hints of §11.5; the sheet's cards are radios (`ChoiceCards`) | §6.4, #1910 |
+| `whiteboardtemplate` (`:52-55`) | `aria-pressed` on buttons becomes `aria-checked` on radios; extended by the workspace's templates: *Save as template* with its words kept, the module's page lists them, *Remove* asks and names the template, a member who may not shape the workspace sees neither | #1910: the gallery is a choice; UC-CNV-12 |
+| `whiteboardscreen` "an empty hub starts a board from a template in one press" (`:145-166`) | a press on a template opens §12.1's sheet with it chosen; *Make the board* makes it | one way to make a board (L-3) |
+| `whiteboardframes` (`:91-94`) | pans with the space bar held | W-11 changes what a drag on the empty board does |
+| `whiteboardpeers` (`:94-99`) | the reader moves the board with the wheel instead of a drag | W-11; the assertion (following ends when the reader moves) is unchanged |
+| `whiteboardwork` "the dock answers its keys" (`:172-174`) | unchanged; the accessible names lose " (N)" (the key moves to the tooltip and stays in `aria-keyshortcuts`) | §11.1 `Dock` |
+| `WB/keys.test.ts:34` (`sizeOf`), `WB/dock.test.ts` (`shortcutOf`, `coverOf` if unused) | removed with the helpers | the helpers are unused (`research/client-inventory.md` §6 item 15); removed in their own commit |
+
+No other test is weakened.
+
+---
+
+## 16. Open points
+
+**The concept, corrected or completed** (each now stands in the concept):
+
+| # | Point | Where it stands |
+|---|---|---|
+| C-1 | Tab and Enter on a chosen note make the tree; outside the field Tab walks the objects (WCAG 2.1.1) and Enter edits | inside the field: Tab a child, Ctrl/⌘ Enter a sibling; in a text's field Tab leaves (§5.6; the concept's §5.6) |
+| C-2 | §11.1 A-1 names 60 frames a second; the walk holds 50 | "50 frames a second or more", the concept's §11.1 and §11.2 |
+| C-3 | L-10 says a page offers no way to embed; a page does draw an embedded board (§1.2) | the way in is what is missing (`specification.md` C-S4) |
+| C-4 | `]` and `[` with Ctrl collide with the sidebar's Ctrl [ | plain and with Shift only (§11.4) |
+| C-5 | V votes; S-13 says V should choose select | votes by + and − and the bar's *Vote* (§10.2, §11.4) |
+
+**Decided here, where the concept left it open:** cells as a nested map (§3.2); text a plain
+string (§3.1); the saver by awareness, its pause growing with the scene and its longest wait
+10 seconds (§3.5); the scene's size as a sum per object (§3.5); frames as a layer under the rest
+(§3.3); a dragged frame carries what is wholly in it at the start (§5.5); the in-place editor is
+TipTap from `@hubtask/editor` without collaboration (§4.5); the font embedded in the SVG (§4.6);
+markers per kind and colour (§6.3); a PDF's 50-page limit (§8.4); no component harness (§15.1);
+*Task from it* as a dialog (§11.2); one table of keys (§11.4); who sees which control (§11.6).
+
+**Settled with `specification.md`:**
+
+| # | Point | Settled |
+|---|---|---|
+| O-1 | An open client of today saves scenes without the new members (§1.4) | the server refuses such a save while the board holds anything of version 2 (`specification.md` §2.10, the concept's D-10) |
+| O-3 | The awareness bound | 16 KiB, enforced (§1.3); the client keeps 2 KiB per state (§3.7) |
+| O-4 | The wire values of `fill`, `stroke_*`, heads, the twenty `shape` values, `cells`, `col_widths`, the card targets and the package's layout | `specification.md` §2's; this file names none of them beyond the members |
+
+**Still open:**
+
+| # | Point |
+|---|---|
+| O-2 | A picture's bytes on a bucket without Hubtask's CORS rule cannot be read by the page (§1.4). A server route that passes them through the page's origin would make every export whole; that is a contract change and the owner's (`specification.md` §12.4) |
+| O-5 | The timer's tones need lengths; rule 15 puts every duration in `tokens.json`. A token `sound.tone` (and its gap) is added there with `make tokens`, in stage G |
+| O-6 | The section of a hub's settings that lists its people (§12.5) was not determined; the builder links the one the hub's settings name for people |
+
+**No new third-party dependency** is needed (A-11): pdf.js, TipTap, Yjs and `emojibase-data` are
+already the web app's; zip, CSV, PDF and the router are written here.

@@ -1,0 +1,204 @@
+# Build plan — the whiteboard, grown up
+
+How the concept ([`README.md`](./README.md)) is built: what is checked before the build, the
+inventory, the stages in order, what closes a stage, and where each part of the concept lands.
+The rules are `docs/backlog/README.md`, "A concept built whole", and
+`.agents/skills/build-concept/SKILL.md`. This file holds what is particular to this concept.
+
+**State:** released by the owner on 2026-11-29 with D-1 to D-11 as proposed. Next stage: F0.
+
+## 1. The cut checklist
+
+Items 1–7, 9 and 10 of `docs/backlog/README.md`, "Cutting a milestone".
+
+| # | Item | State |
+|---|---|---|
+| 1 | What it delivers | The new checks of UC-CNV-01…09 and the new UC-CNV-11 and UC-CNV-12 are written out in `specification.md` §9, walked through D1–D7. They enter `docs/usecases/` in the first commit of the build |
+| 2 | Principles | Checked against each "Broken when" line in `specification.md` §9. P-03 and P-11: W-8, W-13, W-14. P-05: *Save as template* absent for whoever may not shape the workspace. P-08 and P-18: the conversion is one use case behind every door. P-09: the native file carries its pictures; no importer calls out. P-14: no AI. P-17: L-9 and S-17 are repaired. P-19: page and board cards |
+| 3 | The matrix | Door × capability is `specification.md` §5. No new kind of account and no new state of a board. A reader, a writer and whoever shapes the workspace are the three roles a check names |
+| 4 | The premise | Every statement about today's system is checked in `specification.md` §1 and `specification-client.md` §1. The false ones are corrected in the concept |
+| 5 | Decisions | D-1 to D-11 of the concept are the owner's. Everything else is decided in the two specifications, each with its reason |
+| 6 | The rules | The sections of `domain-model.md` §3.9, `offline-sync.md` §13, `design-system.md`, `user-experience.md` §7.2, `security.md` §9 and `work-surface/README.md` §6.7 that change are named per stage below and change in the stage's commits. An ADR records A-2, A-4, A-8 and A-10 and is named to the owner |
+| 7 | Findings | #1919, #1920, #1921, #1922 and #1910 are taken in. #1905 by D-6. #1897 and #1810 stay out by D-7, each with its reason on the issue |
+| 9 | The standing rules | Rule 11: the contract first in every stage that touches it. Rule 12: the scene's new members are accepted by the server one step before a client writes them (`specification.md` §2, the order of shipping). Rule 15: every new colour, width and tone is a token. Rule 8 and 10: the import report is codes and counts; the audit entry of a conversion holds no word of the file. `known-traps.md`: a write outside the unit of work (#1920) is the first repair |
+| 10 | A look before the build | [`mockups/index.html`](./mockups/index.html), 26 scenes, shown to the owner with the concept. Where a scene and the specifications differ, the specifications hold until the scene is redrawn |
+
+## 2. How this build runs
+
+The owner's word for this concept, 2026-11-28, changes four things of the usual order:
+
+* **One branch, no pull request until the owner has seen the result.** Workers commit one after
+  another to `claude/whiteboard-product-improvement-32a0c3`. The design brief is the two
+  specifications; it enters the pull request's description when the pull request is opened.
+* **No run on GitHub during the build.** The checkpoint's fourth check, the CI run started by
+  hand, is left out. Its place is taken by `make verify` at the end of the foundation and before
+  the presentation.
+* **Local checks only where they prove something.** A stage runs `make check` and its own walks.
+  Never more than one full local run at a time.
+* **The presentation comes before the pull request.** The app runs locally with the demo content;
+  the owner receives the address and the credentials in the conversation and gives feedback.
+  Feedback is part of the build. The one pull request and its CI run follow the owner's release.
+
+One session steers. It builds nothing. Each stage goes to one fresh worker; the session runs the
+stage's checks itself; a reviewer that is not the builder reads the stage's diff and compares each
+screen with its rendered scene at the same width, region by region. A difference from a scene
+stays only with a reason the owner accepts. Nothing is reported that was not run or read.
+
+## 3. The inventory
+
+Every view, menu, dialog and deeper page in scope, each mapped to a scene or a rule. The captures
+of today are taken from `main` in stage F0 at 1440, 820 and 390 px, light and dark, and are kept
+outside the repository (`docs/evidence/README.md`).
+
+| # | Today | Where | Becomes | Scene or rule |
+|---|---|---|---|---|
+| I-1 | The board: four islands, dock | `BoardCanvas.svelte` | The same frame from design-system components | `board`, `dark` |
+| I-2 | Dock, shape fan, *Insert* menu | `BoardCanvas.svelte`, `dock.ts` | Dock, outline popover, *Insert* with import | `dock` |
+| I-3 | Selection bar, size menu, ⋯ menu | `BoardCanvas.svelte` | The bar per kind, its popovers | `select` |
+| I-4 | *Task from it* pop-out | `BoardCanvas.svelte` | A `Dialog` of size S (G6: a dialog creates), one select of the entry types, fits every width | `select`, `cards` |
+| I-5 | Words edited in a field | `BoardCanvas.svelte` | Editing in place with formats | `text` |
+| I-6 | Edge dots, connector tool, *Connect to…* | `BoardCanvas.svelte` | Handles, sides, heads, label | `connect` |
+| I-7 | — | — | Table | `table` |
+| I-8 | The neighbour "+" | `BoardCanvas.svelte` | Tree keys, *Tidy as tree* | `tree` |
+| I-9 | Frames sheet, phone's frame pager | `BoardCanvas.svelte` | Frames pane, frames carry content | `frames` |
+| I-10 | *Picture or file*, the file hint | `BoardCanvas.svelte` | Drop, paste, several, PDF as pages | `media` |
+| I-11 | Guides, *Align top*, *Arrange in a grid* | `BoardCanvas.svelte`, `guides.ts` | Selection box, align, distribute, equal gaps, object menu | `arrange` |
+| I-12 | — | — | Find on the board | `find` |
+| I-13 | Import of the native file in *Contents* | `ContentsView.svelte` | The import dialog, everywhere a board is made | `import` |
+| I-14 | Export sheet | `BoardCanvas.svelte` | Export pane with options | `export` |
+| I-15 | Session sheet, session bar | `BoardCanvas.svelte`, `islands.ts` | Session pane and bar, votes at the end, private mode | `session` |
+| I-16 | — | — | Presenting, *Bring everyone to me* | `present` |
+| I-17 | Comments sheet, pins | `BoardComments.svelte` | The pane, a comment rewritten | `comments` |
+| I-18 | History sheet, restore dialog | `BoardCanvas.svelte`, `restore.ts` | A version looked at | `history` |
+| I-19 | Entry card, entry picker | `BoardCanvas.svelte` | Entry, page and board cards, several entries, dependency | `cards` |
+| I-20 | Template dialog, template tiles, *Put a template* | `BoardTemplates.svelte` | One sheet, choice cards with pictures, *Save as template* | `templates`, `empty` |
+| I-21 | Three ways to make a board | `make.ts`, `ContentsView.svelte`, `BoardsForYou.svelte` | One way | `empty`, `home` |
+| I-22 | Whiteboards' home: *For you · All · Templates* | `ProductHomeView.svelte`, `BoardsForYou.svelte` | The same, with the workspace's templates and *Import…* | `home` |
+| I-23 | Board card, thumbnail | `BoardCard.svelte`, `BoardThumbnail.svelte` | Thumbnails draw the new kinds | W-7 |
+| I-24 | List view of a board | `BoardList.svelte` | Reads tables as tables | `specification-client.md` §13 |
+| I-25 | Reader's board, offline status, refusals | `BoardCanvas.svelte` | The states, with fullness | `states` |
+| I-26 | A board in a page | `LiveEmbed.svelte`, `BoardView.svelte` | Draws every kind; "/" offers it | `embed` |
+| I-27 | *Pointing here* sheet | `BoardCanvas.svelte` | In the pane, unchanged in content | `board` (pane) |
+| I-28 | Board menu | `BoardCanvas.svelte`, `WhiteboardsView.svelte` | Gains *Who can see this*, *Save as template*, *Surface · List* | `export`, `states` |
+| I-29 | Minimap, zoom bar | `BoardCanvas.svelte` | Zoom menu, map taking the arrows | `board` |
+| I-30 | *Help and shortcuts* | `shortcuts.ts` | The board's keys listed | `keys` |
+| I-31 | Administration → Modules; hub settings → Products | settings views | The module's page with four rows | `admin` |
+| I-32 | Search results | search views | A board found by its words | `specification-client.md` §12 |
+| I-33 | *Contents* with the module off | `ContentsView.svelte` | Nothing of whiteboards (L-9) | P-17 |
+| I-34 | *Create* | `kinds.ts` | Offers *Whiteboard* | `empty` |
+
+## 4. The stages
+
+The order follows the rule for a concept with screens: the inventory, the foundation, the shared
+server capability, then families of screens, each built whole. `S` is `specification.md`, `C` is
+`specification-client.md`. The suites are the files of `apps/webapp/e2e/`, named without
+`.test.mjs`: the five that exist today are `whiteboardwork`, `whiteboardscreen`,
+`whiteboardpeers`, `whiteboardtemplate` and `whiteboardframes`; the new ones are those of `C`
+§15.2. A stage runs the suites it names at its checkpoint (§5).
+
+| Stage | What is built | From | Scenes | Suites | Closed when |
+|---|---|---|---|---|---|
+| **F0 Inventory** | The captures of §3 from `main`. The use-case texts of `S` §9 enter `docs/usecases/`: the changed checks in their use cases, and UC-CNV-11 and UC-CNV-12 with `state: specified` | §3, `S` §9 | — | — | Every row of §3 has its captures; `make gate-docs` green. On 2026-11-28 it names 29 problems in this folder: the checks and use cases cited before they exist, which this stage adds, and eleven `hubtask:` addresses written as links, which this stage rewrites as code |
+| **F1 Repairs and limits** | #1920 with its integration test. The live document's door asks the module switch. The save's own request bound (8 MiB) and the scene's size limit (4 MiB), with `scene_bytes`, `file_count` and the capabilities' `limits` in the contract; `TestAFullSceneFitsTheLiveDocument` run, and `S` §2.6's rule applied if it fails. A save places its files. #1905 (D-6). L-9 | `S` §1, §2.6, §4.2, §5.3–§5.6, §8.5 | — | `whiteboardwork` | `make check`; the integration tests of `S` §10; the suite |
+| **F2 The scene, version 2** | Server: the contract, `CheckScene`, `Scene.Version()`, the repository's encoding, the three migrations of `S` §3, the native file version 2, `scene_version` and its refusal (D-10). Client: it keeps what it does not know — unknown members and kinds survive `read`, `seed`, `replace` and paste — draws an unknown kind as its place, and sends `scene_version: 2` (`C` §3.4) | `S` §2, §3, §4.1–§4.2; `C` §3.3–§3.4 | — | `whiteboardwork`, `whiteboardscreen` | `make generate` leaves no diff; table tests per rule; the cross-tenant tests; a version-1 scene reads and saves unchanged; `scene.test.ts` "keeps members it does not know" |
+| **F3 The editor cut apart** | The board store, renderers, tools and helpers of `C` §2, in the order of `C` §2.7. No behaviour changes | `C` §2 | — | `whiteboardwork`, `whiteboardscreen`, `whiteboardpeers`, `whiteboardtemplate` at every commit; `whiteboardframes` at the end | The suites green at every commit; the unit tests of `C` §15 for each module; `BoardCanvas.svelte` holds no state of its own |
+| **F4 The chrome** | The design-system components of `C` §11 with their stories. The board's frame moved onto them. The keys of `C` §11.4 that exist today, in `shortcuts.ts`. #1910 | `C` §11, W-15 | `board`, `dock`, `dark`, `keys` | the five of today; `whiteboardkeys` (new) | The scenes compared; the thirteen points of `research/design.md` §1.13 each gone or answered; `make verify` (the end of the foundation) |
+| **A.1 Choosing and the bar** | W-11, touch (pinch, two fingers, the long press's selection box and menu), the zoom and fit keys, the selection box with handles, the bar's placement and its rows' rules (the locked bar, the unknown kind's bar), the object's menu, the phone's dock, where things land, the scene's size sum with the fullness message (W-14) and the save's pause that grows with it | `C` §2.5, §3.5, §5.2–§5.3, §8.1, §11.2–§11.3, §11.5–§11.6 | `select`, `arrange` (box, menu), `states` | `whiteboardchoose` (new), `whiteboardtouch` (new), `whiteboardwork`, `whiteboardpeers`, `whiteboardframes` | Checkpoint (§5) |
+| **A.2 Arranging** | Rotation, order, lock, frames that carry, the frames pane with *Move up*, *Move down* and Alt+↑/↓, align, distribute, equal gaps, tidy in a grid | `C` §5.1, §5.4–§5.7, §10.3 (the pane) | `arrange`, `frames`, `states` | `whiteboardchoose`, `whiteboardkeys` | Checkpoint |
+| **B Text** | Size as an integer, alignment, formats of `S` §2.4, measured lines, nothing cut, editing in place, far-out drawing. #1919 | `C` §4 | `text` | `whiteboardtext` (new), `whiteboardframes` (performance, after the stage) | Checkpoint |
+| **C Connectors, outlines, trees** | Sides, routes, heads, labels, free ends, re-attaching, the handles on a chosen object, *Connect to…*, the twenty outlines, line and fill, tree keys, *Tidy as tree* | `C` §5.6, §5.8, §6 | `connect`, `dock` (outlines), `tree` | `whiteboardconnect` (new) | Checkpoint |
+| **D Tables** | The kind, its cells, paste from a spreadsheet in three ways, the list view | `C` §7 | `table` | `whiteboardtable` (new), `whiteboardframes` (performance, after the stage) | Checkpoint |
+| **E.1 Pictures, files, the embed** | Drop, paste, several, proportions, a PDF as its pages, the embed draws every kind, "/" and a pasted address in a page (L-10) | `C` §8, §12.5 | `media`, `embed` | `whiteboardmedia` (new), `pagewhiteboard` (new) | Checkpoint |
+| **E.2 Export** | Pictures in every export (#1921), the options, a page per frame, the native package, the SVG that carries its board, notes as values, copy as picture | `C` §9.2–§9.6 | `export` | `whiteboardexport` (new) | Checkpoint |
+| **F-1 The conversion** | The use case `ConvertWhiteboardFile` and its four doors, the bounds, detection, the native file and package, Hubtask's SVG, plain text, values, the outlines (Markdown, OPML, FreeMind, XMind) with `LayOutTree`, pictures and PDF as cards, the hue table; `hubctl whiteboard import` end to end | `S` §4.3, §5.8, §6.1–§6.3, §6.4.0–§6.4.2, §6.4.7–§6.4.10, §6.5–§6.7 | — | — (server tests) | The table, fuzz and hostile tests of `S` §6.8 for these formats; `hubctl` imports a file end to end |
+| **F-2 Diagram formats** | Excalidraw and its clipboard, draw.io, tldraw, JSON Canvas, with `Html.go` | `S` §6.4.3–§6.4.6 | — | — (server tests) | Their table and fuzz tests (`S` §10.3) |
+| **F-3 The import on the screen** | The import dialog, the preview, the report on the screen and in the pane; pictures and PDFs handed to the board's placing | `C` §9.1 | `import` | `whiteboardimport` (new) | Checkpoint |
+| **G Sessions** | The pane and bar, votes at the end, voting by the bar and by + and −, private mode, presenting, *Bring everyone to me*, the trail, the sound and its token | `C` §10 | `session`, `present` | `whiteboardsession` (new) | Checkpoint |
+| **H Cards, comments, history** | Page and board cards, an address pasted, several entries, *Make it a dependency*, a comment rewritten, a version looked at | `C` §8.7, §11.6, §12; `S` §5 | `cards`, `comments`, `history` | `whiteboardcards` (new) | Checkpoint |
+| **I Making, finding, governing** | One way to make a board, the fifteen templates, the workspace's templates, the home, find on the board, search by a board's words, *Who can see this*, the administration's rows | `S` §3.3–§3.4, §4.4, §7; `C` §12 | `templates`, `empty`, `home`, `find`, `admin` | `whiteboardnew` (new), `whiteboardfind` (new), `whiteboardtemplate`, `whiteboardscreen` | Checkpoint |
+| **Z1 Coherence** | One fresh reviewer walks the whole inventory at three widths, light and dark, as a reader, a writer and an administrator, and as a newcomer | §3 | all | — | Every finding fixed or answered |
+| **Z2 Close** | `make verify`; the performance walk of `C` §15.3; the use cases' `state`, `checked_by` and *Today*; the subject documents; the ADR; the before-and-after captures | — | — | `whiteboardframes` (`test:performance`) | Green, and every budget of the concept's §11.2 measured |
+| **Z3 Presentation** | `make dev`; the address and the credentials handed to the owner in the conversation; feedback built in | §2 | — | — | The owner's release. Then one pull request, its CI, the merge on the owner's word |
+
+Each of F2 to I is one worker's context; A, E and F are split so that each part is. F0 to F4 are the foundation; F-1 to F-3 are the import's three stages. A stage that
+outgrows it is handed over at a commit, with the next step named in this file's *State* line.
+
+## 5. A family's checkpoint
+
+1. `make check`.
+2. The family's walks: `make e2e SUITES="<the suites the stage names>"`.
+3. The independent review of the family's diff (`.agents/skills/review-change/SKILL.md`), with
+   each screen compared to its scene at 1440 px, and at 820 and 390 px where the scene is drawn
+   there.
+4. The steering session reruns 1 and 2 itself and reads the review. Findings are fixed before the
+   next family starts.
+
+## 6. Where each part of the concept lands
+
+| Concept | Stage |
+|---|---|
+| §5.1 rotation, order, lock | A.2 |
+| §5.1 line and fill | C |
+| §5.2 text | B |
+| §5.3 connectors and lines | C |
+| §5.4 outlines | C |
+| §5.5 tables | D |
+| §5.6 trees | C |
+| §5.7 frames | A.2 |
+| §5.8 pictures, files, pages | E.1 |
+| §5.9 cards | H |
+| §6.1 the frame of the board | F4 |
+| §6.2 moving, zooming, choosing | A.1 (box, touch, zoom, menu); A.2 (align, distribute, equal gaps) |
+| §6.3 the bar at the selection | A.1 (the bar, its rules, the locked and unknown bars), then each family adds its kind's row; the vote's acts in G |
+| §6.4 the first minute | I |
+| §6.5 finding | I |
+| §6.6 frames pane | A.2 |
+| §6.7 comments | H |
+| §6.8 who can see this | I |
+| §6.9 history | H |
+| §6.10 devices | A.1 (touch, the phone's dock), then each family at its widths |
+| §6.11 without a mouse | F4 (the keys of today), then each family its own keys of `C` §11.4; the focused object kept out from under an island in A.1 |
+| §7.1–§7.3 import | F-1 (the conversion and its doors), F-2 (the diagram formats), F-3 (the dialog) |
+| §7.4 export | E.2 |
+| §8 sessions | G |
+| §9.1 templates | I |
+| §9.2 administration | I |
+| §10 doors | F1, F2, F-1, F-2, I |
+| §11 A-1, A-6, A-7 | F3, B |
+| §11 A-2, A-3, A-9 | F1 |
+| §11 A-4 | F3 (the saver), A.1 (the pause that grows with the scene, from the size sum the fullness message reads) |
+| §11 A-5 | F3 |
+| §11 A-8 | F-1 |
+| §11 A-10 | F2, the server's refusal and the client's keeping of what it does not know |
+| §11 A-11 | every stage |
+| §11.2 budgets | Z2, each also in the stage that builds it |
+| §12 issues | F1 (#1920, #1905), B (#1919), E.2 (#1921), F-1 to F-3 (#1922), F4 (#1910) |
+| §15 D-10 | F2 |
+| §15 D-11 | I |
+| W-8 | B, E.1, E.2, F-1 to F-3 |
+| W-9 | B |
+| W-10 | A.2 (the rules), A.1 (the locked bar) |
+| W-11 | A.1 |
+| W-12 | F4, then each family |
+| W-13 | F-1, F-3 |
+| W-14 | F1 (the server's answer), A.1 (the message) |
+| W-15 | F4 |
+| L-1, L-2 | E.2 |
+| L-3, L-4, L-9 | I (L-9's server part in F1) |
+| L-5, L-6, L-7, L-8 | A.1 (L-5, L-7), A.2 (L-6), C (L-8: the handles, *Connect to…* and the outline pictures) |
+| L-10 | E.1 |
+| L-11 | F4 |
+| L-12 | Named in the pull request as a side finding; not built here |
+
+## 7. What can go wrong, and what holds it
+
+| Risk | What holds it |
+|---|---|
+| Cutting the editor apart changes behaviour | F3 changes nothing a walk can see, and the five walks run at every commit |
+| A build that drifts from the scenes | The reviewer compares rendered scenes with the running app, per family; shared looks are fixed in the design system, not on the board |
+| An older client saves over new content | The rule of `S` §2; a test that saves a version-1 scene over a version-2 board |
+| A hostile file | The bounds and tests of `S` §6; every converter is fuzzed to refuse rather than fail |
+| The text's lines differ between screen and export | One measurer for both (`C` §4.2); a test that compares the lines |
+| A full board that is slow | The extended performance walk in Z2 and after B and D, the two families that add drawing cost |
+| A save that writes too much on a large board | The pause that grows with the scene (`C` §3.5); `S` §11.2 counts it; `TestAFullBoardSavesInTime` |
+| The build spends its budget on bookkeeping | This file's *State* line and the stage table are the only record; no per-step documents |
