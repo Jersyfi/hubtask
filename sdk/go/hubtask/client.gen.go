@@ -30698,6 +30698,18 @@ type ReadCiImpactParams struct {
 // ReadCiImpactParamsDirection defines parameters for ReadCiImpact.
 type ReadCiImpactParamsDirection string
 
+// CopyCiJSONBody defines parameters for CopyCi.
+type CopyCiJSONBody struct {
+	// Name The copy's name; omitted keeps the object's.
+	Name *string `json:"name,omitempty"`
+}
+
+// CopyCiParams defines parameters for CopyCi.
+type CopyCiParams struct {
+	// IdempotencyKey A UUID; identical requests return the same result for 24 h. Two answers are not kept: a `5xx`, and `403 auth.step_up_required` - neither is an outcome of the request, so the repeat reaches the operation again. A client that is asked for a proof retries with the proof under the same key.
+	IdempotencyKey *IdempotencyKey `json:"Idempotency-Key,omitempty"`
+}
+
 // DeliverCiAlertsJSONBody defines parameters for DeliverCiAlerts.
 type DeliverCiAlertsJSONBody map[string]interface{}
 
@@ -33655,6 +33667,9 @@ type SetCiComplianceJSONRequestBody = CiCompliance
 
 // ConfirmCiJSONRequestBody defines body for ConfirmCi for application/json ContentType.
 type ConfirmCiJSONRequestBody = CiConfirm
+
+// CopyCiJSONRequestBody defines body for CopyCi for application/json ContentType.
+type CopyCiJSONRequestBody CopyCiJSONBody
 
 // SetCiConnectorCredentialJSONRequestBody defines body for SetCiConnectorCredential for application/json ContentType.
 type SetCiConnectorCredentialJSONRequestBody = CiConnectorCredential
@@ -39038,6 +39053,24 @@ type ClientInterface interface {
 	//
 	// Corresponds with POST /cis/{ciId}:confirm (the `ConfirmCi` operationId).
 	ConfirmCi(ctx context.Context, ciId openapi_types.UUID, body ConfirmCiJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// CopyCiWithBody Copy an object
+	//
+	// Makes a new object of the object's type in its hub by hand, as `POST /hubs/{hubId}/cis` makes one, with the object's name unless one is given and the attributes that no identifier rule of its type names: an identifying value names one object, so it is not copied. Its relations are not copied either. When the hub already holds an object the copy's identifiers name - a name that identifies, say - nothing is made and the problem names that object (`cmdb.ci_exists`). Needs READ on the object and WRITE_ITEMS on the hub.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /cis/{ciId}:copy (the `CopyCi` operationId).
+	CopyCiWithBody(ctx context.Context, ciId openapi_types.UUID, params *CopyCiParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// CopyCi Copy an object
+	//
+	// Makes a new object of the object's type in its hub by hand, as `POST /hubs/{hubId}/cis` makes one, with the object's name unless one is given and the attributes that no identifier rule of its type names: an identifying value names one object, so it is not copied. Its relations are not copied either. When the hub already holds an object the copy's identifiers name - a name that identifies, say - nothing is made and the problem names that object (`cmdb.ci_exists`). Needs READ on the object and WRITE_ITEMS on the hub.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /cis/{ciId}:copy (the `CopyCi` operationId).
+	CopyCi(ctx context.Context, ciId openapi_types.UUID, params *CopyCiParams, body CopyCiJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// SetCiConnectorCredentialWithBody Set a connector's credential
 	//
@@ -55278,6 +55311,44 @@ func (c *Client) ConfirmCiWithBody(ctx context.Context, ciId openapi_types.UUID,
 // Corresponds with POST /cis/{ciId}:confirm (the `ConfirmCi` operationId).
 func (c *Client) ConfirmCi(ctx context.Context, ciId openapi_types.UUID, body ConfirmCiJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewConfirmCiRequest(c.Server, ciId, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// CopyCiWithBody Copy an object
+//
+// Makes a new object of the object's type in its hub by hand, as `POST /hubs/{hubId}/cis` makes one, with the object's name unless one is given and the attributes that no identifier rule of its type names: an identifying value names one object, so it is not copied. Its relations are not copied either. When the hub already holds an object the copy's identifiers name - a name that identifies, say - nothing is made and the problem names that object (`cmdb.ci_exists`). Needs READ on the object and WRITE_ITEMS on the hub.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /cis/{ciId}:copy (the `CopyCi` operationId).
+func (c *Client) CopyCiWithBody(ctx context.Context, ciId openapi_types.UUID, params *CopyCiParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewCopyCiRequestWithBody(c.Server, ciId, params, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// CopyCi Copy an object
+//
+// Makes a new object of the object's type in its hub by hand, as `POST /hubs/{hubId}/cis` makes one, with the object's name unless one is given and the attributes that no identifier rule of its type names: an identifying value names one object, so it is not copied. Its relations are not copied either. When the hub already holds an object the copy's identifiers name - a name that identifies, say - nothing is made and the problem names that object (`cmdb.ci_exists`). Needs READ on the object and WRITE_ITEMS on the hub.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /cis/{ciId}:copy (the `CopyCi` operationId).
+func (c *Client) CopyCi(ctx context.Context, ciId openapi_types.UUID, params *CopyCiParams, body CopyCiJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewCopyCiRequest(c.Server, ciId, params, body)
 	if err != nil {
 		return nil, err
 	}
@@ -85230,6 +85301,68 @@ func NewConfirmCiRequestWithBody(server string, ciId openapi_types.UUID, content
 	}
 
 	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewCopyCiRequest calls the generic CopyCi builder with application/json body
+func NewCopyCiRequest(server string, ciId openapi_types.UUID, params *CopyCiParams, body CopyCiJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := json.Marshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewCopyCiRequestWithBody(server, ciId, params, "application/json", bodyReader)
+}
+
+// NewCopyCiRequestWithBody constructs an http.Request for the CopyCi method, with any body, and a specified content type
+func NewCopyCiRequestWithBody(server string, ciId openapi_types.UUID, params *CopyCiParams, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "ciId", ciId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/cis/%s:copy", pathParam0)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	if params != nil {
+
+		if params.IdempotencyKey != nil {
+			var headerParam0 string
+
+			headerParam0, err = runtime.StyleParamWithOptions("simple", false, "Idempotency-Key", *params.IdempotencyKey, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: "uuid"})
+			if err != nil {
+				return nil, err
+			}
+
+			req.Header.Set("Idempotency-Key", headerParam0)
+		}
+
+	}
 
 	return req, nil
 }
@@ -122196,6 +122329,24 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with POST /cis/{ciId}:confirm (the `ConfirmCi` operationId).
 	ConfirmCiWithResponse(ctx context.Context, ciId openapi_types.UUID, body ConfirmCiJSONRequestBody, reqEditors ...RequestEditorFn) (*ConfirmCiResult, error)
 
+	// CopyCiWithBodyWithResponse Copy an object
+	//
+	// Makes a new object of the object's type in its hub by hand, as `POST /hubs/{hubId}/cis` makes one, with the object's name unless one is given and the attributes that no identifier rule of its type names: an identifying value names one object, so it is not copied. Its relations are not copied either. When the hub already holds an object the copy's identifiers name - a name that identifies, say - nothing is made and the problem names that object (`cmdb.ci_exists`). Needs READ on the object and WRITE_ITEMS on the hub.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /cis/{ciId}:copy (the `CopyCi` operationId).
+	CopyCiWithBodyWithResponse(ctx context.Context, ciId openapi_types.UUID, params *CopyCiParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*CopyCiResult, error)
+
+	// CopyCiWithResponse Copy an object
+	//
+	// Makes a new object of the object's type in its hub by hand, as `POST /hubs/{hubId}/cis` makes one, with the object's name unless one is given and the attributes that no identifier rule of its type names: an identifying value names one object, so it is not copied. Its relations are not copied either. When the hub already holds an object the copy's identifiers name - a name that identifies, say - nothing is made and the problem names that object (`cmdb.ci_exists`). Needs READ on the object and WRITE_ITEMS on the hub.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /cis/{ciId}:copy (the `CopyCi` operationId).
+	CopyCiWithResponse(ctx context.Context, ciId openapi_types.UUID, params *CopyCiParams, body CopyCiJSONRequestBody, reqEditors ...RequestEditorFn) (*CopyCiResult, error)
+
 	// SetCiConnectorCredentialWithBodyWithResponse Set a connector's credential
 	//
 	// Sealed at rest and never answered again. A pull takes the secret its program gave; an alert intake draws its own and answers it once in `secret`, which the monitoring program presents as a bearer token or signs each delivery with. Needs STRUCTURE in the workspace. Needs Assets' option *Discovery* in use at the connector's hub (`module.option_off`).
@@ -144232,6 +144383,54 @@ func (r ConfirmCiResult) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r ConfirmCiResult) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type CopyCiResult struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON201 the response for an HTTP 201 `application/json` response
+	JSON201 *ConfigurationItem
+	// ApplicationproblemJSON4XX the response for an HTTP 4XX `application/problem+json` response
+	ApplicationproblemJSON4XX *Problem
+}
+
+// GetJSON201 returns the response for an HTTP 201 `application/json` response
+func (r CopyCiResult) GetJSON201() *ConfigurationItem {
+	return r.JSON201
+}
+
+// GetApplicationproblemJSON4XX returns the response for an HTTP 4XX `application/problem+json` response
+func (r CopyCiResult) GetApplicationproblemJSON4XX() *Problem {
+	return r.ApplicationproblemJSON4XX
+}
+
+// GetBody returns the raw response body bytes
+func (r CopyCiResult) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r CopyCiResult) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r CopyCiResult) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r CopyCiResult) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -183764,6 +183963,36 @@ func (c *ClientWithResponses) ConfirmCiWithResponse(ctx context.Context, ciId op
 	return ParseConfirmCiResult(rsp)
 }
 
+// CopyCiWithBodyWithResponse Copy an object
+//
+// Makes a new object of the object's type in its hub by hand, as `POST /hubs/{hubId}/cis` makes one, with the object's name unless one is given and the attributes that no identifier rule of its type names: an identifying value names one object, so it is not copied. Its relations are not copied either. When the hub already holds an object the copy's identifiers name - a name that identifies, say - nothing is made and the problem names that object (`cmdb.ci_exists`). Needs READ on the object and WRITE_ITEMS on the hub.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /cis/{ciId}:copy (the `CopyCi` operationId).
+func (c *ClientWithResponses) CopyCiWithBodyWithResponse(ctx context.Context, ciId openapi_types.UUID, params *CopyCiParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*CopyCiResult, error) {
+	rsp, err := c.CopyCiWithBody(ctx, ciId, params, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseCopyCiResult(rsp)
+}
+
+// CopyCiWithResponse Copy an object
+//
+// Makes a new object of the object's type in its hub by hand, as `POST /hubs/{hubId}/cis` makes one, with the object's name unless one is given and the attributes that no identifier rule of its type names: an identifying value names one object, so it is not copied. Its relations are not copied either. When the hub already holds an object the copy's identifiers name - a name that identifies, say - nothing is made and the problem names that object (`cmdb.ci_exists`). Needs READ on the object and WRITE_ITEMS on the hub.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /cis/{ciId}:copy (the `CopyCi` operationId).
+func (c *ClientWithResponses) CopyCiWithResponse(ctx context.Context, ciId openapi_types.UUID, params *CopyCiParams, body CopyCiJSONRequestBody, reqEditors ...RequestEditorFn) (*CopyCiResult, error) {
+	rsp, err := c.CopyCi(ctx, ciId, params, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseCopyCiResult(rsp)
+}
+
 // SetCiConnectorCredentialWithBodyWithResponse Set a connector's credential
 //
 // Sealed at rest and never answered again. A pull takes the secret its program gave; an alert intake draws its own and answers it once in `secret`, which the monitoring program presents as a bearer token or signs each delivery with. Needs STRUCTURE in the workspace. Needs Assets' option *Discovery* in use at the connector's hub (`module.option_off`).
@@ -207931,6 +208160,39 @@ func ParseConfirmCiResult(rsp *http.Response) (*ConfirmCiResult, error) {
 			return nil, err
 		}
 		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode/100 == 4:
+		var dest Problem
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON4XX = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseCopyCiResult parses an HTTP response from a CopyCiWithResponse call
+func ParseCopyCiResult(rsp *http.Response) (*CopyCiResult, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &CopyCiResult{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 201:
+		var dest ConfigurationItem
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON201 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode/100 == 4:
 		var dest Problem

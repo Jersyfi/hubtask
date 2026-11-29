@@ -3613,3 +3613,7 @@ func (pending) ExportCis(w http.ResponseWriter, r *http.Request, _ openapi.HubId
 func (pending) CopyGoal(w http.ResponseWriter, r *http.Request, _ openapi.GoalId, _ openapi.CopyGoalParams) {
 	notAvailable(w, r)
 }
+
+func (pending) CopyCi(w http.ResponseWriter, r *http.Request, _ openapi_types.UUID, _ openapi.CopyCiParams) {
+	notAvailable(w, r)
+}

@@ -1288,6 +1288,11 @@ export class HubtaskClient {
     return this.call("PATCH", "/cis/{ciId}", { "ciId": ciId }, undefined, { "If-Match": options.ifMatch }, body, "json", "application/json", "json", options.signal);
   }
 
+  /** Copy an object */
+  copyCi(ciId: string, body: NonNullable<operations["copyCi"]['requestBody']>['content']["application/json"], options: CallOptions & { readonly idempotencyKey?: string } = {}): Promise<operations["copyCi"]['responses'][201]['content']["application/json"]> {
+    return this.call("POST", "/cis/{ciId}:copy", { "ciId": ciId }, undefined, { "Idempotency-Key": options.idempotencyKey }, body, "json", "application/json", "json", options.signal);
+  }
+
   /** Confirm an object is as recorded */
   confirmCi(ciId: string, body: NonNullable<operations["confirmCi"]['requestBody']>['content']["application/json"], options: CallOptions = {}): Promise<operations["confirmCi"]['responses'][200]['content']["application/json"]> {
     return this.call("POST", "/cis/{ciId}:confirm", { "ciId": ciId }, undefined, {  }, body, "json", "application/json", "json", options.signal);

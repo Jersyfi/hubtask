@@ -865,6 +865,14 @@ var generatedCommands = []door{
 			{Name: "review_months", Kind: "integer", Help: "How far the next review moves on from today; 12 when not given", Required: false},
 		},
 		HasBody: true, BodyRequired: false, IfMatch: false, StepUp: false, List: false, Columns: []string{"id", "name", "status", "version"}},
+	{Group: "ci", Verb: "copy", OperationID: "copyCi", Method: "POST", Path: "/cis/{ciId}:copy", Summary: "Copy an object",
+		PathParams: []doorParam{
+			{Name: "ciId", Kind: "uuid", Help: "", Required: true},
+		},
+		Body: []doorParam{
+			{Name: "name", Kind: "string", Help: "The copy's name; omitted keeps the object's", Required: false},
+		},
+		HasBody: true, BodyRequired: false, IfMatch: false, StepUp: false, List: false, Columns: []string{"id", "name", "status", "version"}},
 	{Group: "ci", Verb: "create", OperationID: "createCi", Method: "POST", Path: "/hubs/{hubId}/cis", Summary: "Make an object by hand",
 		PathParams: []doorParam{
 			{Name: "hubId", Kind: "uuid", Help: "", Required: true},

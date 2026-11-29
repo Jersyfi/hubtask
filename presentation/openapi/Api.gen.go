@@ -30692,6 +30692,18 @@ type ReadCiImpactParams struct {
 // ReadCiImpactParamsDirection defines parameters for ReadCiImpact.
 type ReadCiImpactParamsDirection string
 
+// CopyCiJSONBody defines parameters for CopyCi.
+type CopyCiJSONBody struct {
+	// Name The copy's name; omitted keeps the object's.
+	Name *string `json:"name,omitempty"`
+}
+
+// CopyCiParams defines parameters for CopyCi.
+type CopyCiParams struct {
+	// IdempotencyKey A UUID; identical requests return the same result for 24 h. Two answers are not kept: a `5xx`, and `403 auth.step_up_required` - neither is an outcome of the request, so the repeat reaches the operation again. A client that is asked for a proof retries with the proof under the same key.
+	IdempotencyKey *IdempotencyKey `json:"Idempotency-Key,omitempty"`
+}
+
 // DeliverCiAlertsJSONBody defines parameters for DeliverCiAlerts.
 type DeliverCiAlertsJSONBody map[string]interface{}
 
@@ -33650,6 +33662,9 @@ type SetCiComplianceJSONRequestBody = CiCompliance
 // ConfirmCiJSONRequestBody defines body for ConfirmCi for application/json ContentType.
 type ConfirmCiJSONRequestBody = CiConfirm
 
+// CopyCiJSONRequestBody defines body for CopyCi for application/json ContentType.
+type CopyCiJSONRequestBody CopyCiJSONBody
+
 // SetCiConnectorCredentialJSONRequestBody defines body for SetCiConnectorCredential for application/json ContentType.
 type SetCiConnectorCredentialJSONRequestBody = CiConnectorCredential
 
@@ -35826,6 +35841,9 @@ type ServerInterface interface {
 	// ConfirmCi Confirm an object is as recorded
 	// (POST /cis/{ciId}:confirm)
 	ConfirmCi(w http.ResponseWriter, r *http.Request, ciId openapi_types.UUID)
+	// CopyCi Copy an object
+	// (POST /cis/{ciId}:copy)
+	CopyCi(w http.ResponseWriter, r *http.Request, ciId openapi_types.UUID, params CopyCiParams)
 	// SetCiConnectorCredential Set a connector's credential
 	// (PUT /cmdb-connectors/{connectorId}/credential)
 	SetCiConnectorCredential(w http.ResponseWriter, r *http.Request, connectorId openapi_types.UUID)
@@ -45586,6 +45604,56 @@ func (siw *ServerInterfaceWrapper) ConfirmCi(w http.ResponseWriter, r *http.Requ
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.ConfirmCi(w, r, ciId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// CopyCi operation middleware
+func (siw *ServerInterfaceWrapper) CopyCi(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "ciId" -------------
+	var ciId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "ciId", r.PathValue("ciId"), &ciId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "ciId", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params CopyCiParams
+
+	headers := r.Header
+
+	// ------------- Optional header parameter "Idempotency-Key" -------------
+	if valueList, found := headers[http.CanonicalHeaderKey("Idempotency-Key")]; found {
+		var IdempotencyKey IdempotencyKey
+		n := len(valueList)
+		if n != 1 {
+			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "Idempotency-Key", Count: n})
+			return
+		}
+
+		err = runtime.BindStyledParameterWithOptions("simple", "Idempotency-Key", valueList[0], &IdempotencyKey, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: "uuid"})
+		if err != nil {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "Idempotency-Key", Err: err})
+			return
+		}
+
+		params.IdempotencyKey = &IdempotencyKey
+
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.CopyCi(w, r, ciId, params)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -69632,6 +69700,7 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/hubs/{hubId}/cmdb-health", wrapper.ReadCmdbHealth)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/cis/{ciId}", wrapper.ReadCi)
 	m.HandleFunc(http.MethodPatch+" "+options.BaseURL+"/cis/{ciId}", wrapper.UpdateCi)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/cis/{ciId}:copy", wrapper.CopyCi)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/cis/{ciId}:confirm", wrapper.ConfirmCi)
 	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/cis/{ciId}/compliance", wrapper.SetCiCompliance)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/cis/{ciId}/impact", wrapper.ReadCiImpact)

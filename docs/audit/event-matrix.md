@@ -297,6 +297,7 @@ prompts and responses. The `changes` of an entry are masked per field classifica
 | `cmdb.ci_changed` | SetCiCompliance | `cmdb_ci` | INFO | Every time |
 | `cmdb.ci_changed` | UpdateCi | `cmdb_ci` | INFO | Every time |
 | `cmdb.ci_confirmed` | ConfirmCi | `cmdb_ci` | INFO | Every time |
+| `cmdb.ci_created` | CopyCi | `cmdb_ci` | INFO | Every time |
 | `cmdb.ci_created` | CreateCi | `cmdb_ci` | INFO | Every time |
 | `cmdb.ci_file_attached` | AttachCiMedia | `cmdb_ci` | INFO | Every time |
 | `cmdb.ci_file_removed` | DetachCiMedia | `cmdb_ci` | INFO | Every time |

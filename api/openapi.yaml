@@ -6058,6 +6058,44 @@ paths:
               schema: { $ref: "#/components/schemas/ConfigurationItem" }
         "4XX":
           $ref: "#/components/responses/Problem"
+  /cis/{ciId}:copy:
+    parameters:
+      - name: ciId
+        in: path
+        required: true
+        schema: { type: string, format: uuid }
+    post:
+      tags: [cmdb]
+      operationId: copyCi
+      x-hubtask-rest: generated
+      x-hubtask-rest-location: /cis/{id}
+      x-hubtask-cli: "ci copy"
+      summary: Copy an object
+      description: >
+        Makes a new object of the object's type in its hub by hand, as `POST /hubs/{hubId}/cis`
+        makes one, with the object's name unless one is given and the attributes that no
+        identifier rule of its type names: an identifying value names one object, so it is not
+        copied. Its relations are not copied either. When the hub already holds an object the
+        copy's identifiers name - a name that identifies, say - nothing is made and the problem
+        names that object (`cmdb.ci_exists`). Needs READ on the object and WRITE_ITEMS on the hub.
+      parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                name: { type: string, minLength: 1, maxLength: 200, description: "The copy's name; omitted keeps the object's." }
+      responses:
+        "201":
+          description: Copied
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ConfigurationItem" }
+        "4XX":
+          $ref: "#/components/responses/Problem"
   /cis/{ciId}:confirm:
     parameters:
       - name: ciId

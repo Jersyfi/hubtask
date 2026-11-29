@@ -129,6 +129,7 @@ var restDoors = map[string]restDoor{
 	"connectFileStore":                  {UseCase: "ConnectFileStore", Status: 200, Query: []string(nil), IfMatch: false, IfMatchAs: "", StepUp: false, BodyRequired: true, ETag: "", BodyAs: "", Location: "", NullClears: false, Integers: []string(nil)},
 	"connectMailbox":                    {UseCase: "ConnectMailbox", Status: 201, Query: []string(nil), IfMatch: false, IfMatchAs: "", StepUp: false, BodyRequired: true, ETag: "", BodyAs: "", Location: "", NullClears: false, Integers: []string{"port"}},
 	"convertJumbleEntry":                {UseCase: "ConvertJumbleEntry", Status: 200, Query: []string(nil), IfMatch: false, IfMatchAs: "", StepUp: false, BodyRequired: true, ETag: "", BodyAs: "", Location: "", NullClears: false, Integers: []string(nil)},
+	"copyCi":                            {UseCase: "CopyCi", Status: 201, Query: []string(nil), IfMatch: false, IfMatchAs: "", StepUp: false, BodyRequired: false, ETag: "version", BodyAs: "", Location: "/cis/{id}", NullClears: false, Integers: []string(nil)},
 	"copyCustomFieldHere":               {UseCase: "CopyCustomFieldHere", Status: 201, Query: []string(nil), IfMatch: false, IfMatchAs: "", StepUp: false, BodyRequired: true, ETag: "version", BodyAs: "", Location: "", NullClears: false, Integers: []string(nil)},
 	"copyEntryTypeHere":                 {UseCase: "CopyEntryTypeHere", Status: 201, Query: []string(nil), IfMatch: false, IfMatchAs: "", StepUp: false, BodyRequired: true, ETag: "version", BodyAs: "", Location: "", NullClears: false, Integers: []string(nil)},
 	"copyGoal":                          {UseCase: "CopyGoal", Status: 201, Query: []string(nil), IfMatch: false, IfMatchAs: "", StepUp: false, BodyRequired: false, ETag: "version", BodyAs: "", Location: "/goals/{id}", NullClears: false, Integers: []string(nil)},
@@ -1647,6 +1648,13 @@ func (c *RestController) ConvertMediaToPdf(w http.ResponseWriter, r *http.Reques
 		return
 	}
 	c.Wopi.ConvertMediaToPdf(w, r, mediaId)
+}
+
+// CopyCi answers POST /cis/{ciId}:copy by the generated mapping.
+func (c *RestController) CopyCi(w http.ResponseWriter, r *http.Request, ciId openapi_types.UUID, params openapi.CopyCiParams) {
+	var body openapi.CopyCiJSONRequestBody
+	var answer openapi.ConfigurationItem
+	c.door(w, r, restDoors["copyCi"], usecase.Input{"ci_id": ciId.String()}, params, &body, &answer)
 }
 
 // CopyCustomFieldHere answers POST /custom-fields/{fieldId}:copy-here by the generated mapping.

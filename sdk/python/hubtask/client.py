@@ -1041,6 +1041,10 @@ class Client:
         """Change an object by hand"""
         return self._call("PATCH", "/cis/{ciId}", {"ciId": ci_id}, None, {"If-Match": if_match}, body, "json", "application/json", "json")
 
+    def copy_ci(self, ci_id: str, body: dict[str, Any], *, idempotency_key: str | None = None) -> "ConfigurationItem":
+        """Copy an object"""
+        return self._call("POST", "/cis/{ciId}:copy", {"ciId": ci_id}, None, {"Idempotency-Key": idempotency_key}, body, "json", "application/json", "json")
+
     def confirm_ci(self, ci_id: str, body: "CiConfirm") -> "ConfigurationItem":
         """Confirm an object is as recorded"""
         return self._call("POST", "/cis/{ciId}:confirm", {"ciId": ci_id}, None, {}, body, "json", "application/json", "json")
