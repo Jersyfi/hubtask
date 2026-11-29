@@ -224,6 +224,12 @@ Icon · Button · IconButton · Input · CodeField · Textarea · Select · Chec
 Tooltip · HelpTip · Menu · Popover · Dialog · Toast · Banner · Avatar · AvatarGroup · Badge · Spinner ·
 ProgressBar · Kbd
 
+`Radio` is one of a few answers, all visible, as a fieldset of native radios of one name. Its
+legend asks the question; where a panel already asks it as a section heading, `labelledBy` names
+the group by that heading and no legend is drawn, so the panel keeps one heading style. An answer
+of another kind than its neighbours (*Everything as a tree* below the levels) carries a symbol
+before its label. The chosen answer reads in semibold, not only by its dot.
+
 `CheckboxGroup` is the fieldset `Radio` is, for several answers: a question that needs at least one
 is wrong as a group, so its error is said once under the group and every box is `aria-invalid`,
 which is where a form moves focus (case 3 below). Its boxes are `MultiSelect`'s inline ticks, so the

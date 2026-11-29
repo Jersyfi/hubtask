@@ -8,19 +8,28 @@
   // the caller does not give one, so two groups on one page cannot silently become one.
 
   import type { Disableable } from './control.ts';
+  import Icon from './Icon.svelte';
+  import type { IconName } from './icons/index.ts';
   import { sharedReason } from './reason.ts';
 
   export interface RadioOption {
     readonly value: string;
     /** Display text: a resolved message code (ADR-0011). */
     readonly label: string;
+    /** A symbol before the label, where the answers differ in kind and not only in name. */
+    readonly icon?: IconName;
     readonly hint?: string;
     readonly disabledReason?: string;
   }
 
   interface Props extends Disableable {
-    /** The question the options answer. Rendered as the group's accessible name. */
-    label: string;
+    /** The question the options answer. Rendered as the group's legend and accessible name. */
+    label?: string;
+    /**
+     * The id of a heading already on the page that asks the question, in place of `label`: the
+     * group is named by it and draws no legend, so a panel's sections keep one heading style.
+     */
+    labelledBy?: string;
     options: readonly RadioOption[];
     hint?: string;
     error?: string;
@@ -34,6 +43,7 @@
   const instanceId = $props.id();
   let {
     label,
+    labelledBy,
     options,
     hint,
     error,
@@ -55,8 +65,8 @@
 
 <!-- No `aria-invalid`: a fieldset's implicit `group` role does not support it, so the error is
      carried by `aria-describedby` and by the message below, which is where a person reads it. -->
-<fieldset class="group" aria-describedby={describedBy}>
-  <legend class="legend">{label}</legend>
+<fieldset class="group" aria-labelledby={labelledBy} aria-describedby={describedBy}>
+  {#if !labelledBy}<legend class="legend">{label}</legend>{/if}
 
   {#each options as option (option.value)}
     {@const optionId = `${uid}-${option.value}`}
@@ -75,7 +85,7 @@
         />
         <span class="dot" aria-hidden="true"></span>
       </span>
-      <label class="label" for={optionId}>{option.label}</label>
+      <label class="label" class:marked={option.icon !== undefined} for={optionId}>{#if option.icon}<Icon name={option.icon} size="sm" />{/if}{option.label}</label>
       {#if option.disabledReason}
         <p id={`${optionId}-reason`} class="message">{option.disabledReason}</p>
       {:else if option.hint}
@@ -178,6 +188,15 @@
     cursor: pointer;
     overflow-wrap: anywhere;
   }
+
+  .label.marked {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--sp-100);
+  }
+
+  /* The chosen answer reads first in a column of them, not only by its dot. */
+  .row:has(.native:checked) .label { font-weight: var(--fw-semibold); }
 
   .row:has(.native:disabled) .label { color: var(--text-subtle); cursor: not-allowed; }
 

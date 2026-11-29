@@ -222,6 +222,8 @@ export const DECLARED = {
     'at-sign': 'at-sign',
     // *All deadlines as a table* (ET-6).
     'table': 'table',
+    // *Everything as a tree*, a view's Show (scene #s5).
+    'tree': 'list-tree',
   },
   'The whiteboard': {
     // The dock's tools and the selection bar (work surface W-2, W-4): a tool bar of icon buttons
