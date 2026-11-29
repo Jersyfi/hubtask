@@ -61,8 +61,8 @@ type DocumentSweep struct {
 	HLC     clock.HLCSource
 }
 
-// documentRounds bounds the rounds of one pass: a page tree is at most 16 deep (PageSubtree), so a
-// due tree goes whole in one pass, and a pass that removes nothing in a round stops.
+// documentRounds bounds the rounds of one pass that remove something: a page tree is at most 16 deep
+// (PageSubtree), so a due tree goes whole in one pass.
 const documentRounds = 17
 
 // sweepTrashedDocuments removes the trashed pages, boards and the other kinds that go on their own
@@ -110,7 +110,7 @@ func sweepDocuments(ctx context.Context, purger Purger, documents DocumentSweep,
 	var outcome Outcome
 	var passed []shared.ID
 	batch := purger.BatchSize
-	for round := 0; round < documentRounds; round++ {
+	for round := 0; round < documentRounds; {
 		room := batch
 		if batch > 0 {
 			room = batch - outcome.Removed
@@ -122,14 +122,19 @@ func sweepDocuments(ctx context.Context, purger Purger, documents DocumentSweep,
 		if err != nil {
 			return outcome, err
 		}
-		expired, skipped := ownRecordsOnly(expired, pass.emptiedBy, &passed)
+		read := len(expired)
+		expired = ownRecordsOnly(expired, pass.emptiedBy, &passed)
 		going := judgeDocuments(expired, holds, restricted, &outcome, &passed)
 		if len(going) == 0 {
-			if skipped {
-				continue
+			// Every row read is held or another person's, and each joined passed: a full page of
+			// them reads on to the rows behind without spending a round, so held rows older than
+			// the rest never keep those from any pass; a short page is the end of the trash.
+			if room <= 0 || read < room {
+				break
 			}
-			break
+			continue
 		}
+		round++
 		removals := make([]domain.Removal, 0, len(going))
 		for _, document := range going {
 			removals = append(removals, domain.Removal{
@@ -157,21 +162,19 @@ func sweepDocuments(ctx context.Context, purger Purger, documents DocumentSweep,
 
 // ownRecordsOnly leaves out the time records of anybody but the person emptying the trash, and
 // passes over them in the next rounds; the automatic pass, emptied by nobody, keeps them all.
-func ownRecordsOnly(expired []TrashedDocument, emptiedBy shared.ID, passed *[]shared.ID) ([]TrashedDocument, bool) {
+func ownRecordsOnly(expired []TrashedDocument, emptiedBy shared.ID, passed *[]shared.ID) []TrashedDocument {
 	if emptiedBy.IsZero() {
-		return expired, false
+		return expired
 	}
 	kept := expired[:0:0]
-	skipped := false
 	for _, document := range expired {
 		if !document.PersonID.IsZero() && document.PersonID != emptiedBy {
 			*passed = append(*passed, document.ID)
-			skipped = true
 			continue
 		}
 		kept = append(kept, document)
 	}
-	return kept, skipped
+	return kept
 }
 
 // judgeDocuments answers which documents of a round may go; the others join passed, so the next

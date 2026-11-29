@@ -203,6 +203,25 @@ func TestAHoldKeepsATrashedPage(t *testing.T) {
 	}
 }
 
+// A batch of held pages older than the rest does not keep the one behind them: the pass reads past
+// the held rows rather than stopping at a round that removes nothing.
+func TestABatchOfHeldPagesDoesNotKeepTheOneBehindThem(t *testing.T) {
+	h, store, _ := documentHarness(trashedPage(1, 50, "", accountID), trashedPage(2, 45, "", accountID), trashedPage(3, 35, ""))
+	h.run.Purger.BatchSize = 2
+	h.holds.holds = domain.Holds{{ID: holdID, Scope: domain.HoldAccount, ScopeID: accountID, Reason: "Litigation"}}
+
+	outcome, err := h.run.Execute(t.Context(), actor())
+	if err != nil {
+		t.Fatalf("the run failed: %v", err)
+	}
+	if slices.ContainsFunc(store.rows, func(r documentRow) bool { return r.doc.ID == docID(3) }) {
+		t.Fatalf("the unheld page behind the held batch stayed (left %d, outcome %+v)", len(store.rows), outcome)
+	}
+	if len(store.rows) != 2 {
+		t.Errorf("left %d, want the two held pages", len(store.rows))
+	}
+}
+
 // pageVersionStore stands in for the thinning statement: it records what the pass kept back.
 type pageVersionStore struct {
 	due      int
