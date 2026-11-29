@@ -35,11 +35,13 @@
     settings: StructureSettings | undefined;
     isSaving: boolean;
     relevel?: Relevel;
+    /** The level in the columns changes (UC-WRK-47 check 13): the one leaving and the one entering, by name. */
+    board?: { readonly leaving?: string; readonly entering: string };
     onconfirm: (narrowing: 'HIDE' | 'FLATTEN', removed: Readonly<Record<string, string>>) => void;
     oncancel: () => void;
   }
 
-  let { preview, settings, isSaving, relevel, onconfirm, oncancel }: Props = $props();
+  let { preview, settings, isSaving, relevel, board, onconfirm, oncancel }: Props = $props();
 
   let isOpen = $state(true);
   let narrowing = $state<'HIDE' | 'FLATTEN'>('HIDE');
@@ -75,7 +77,11 @@
     choices = { ...choices, [key]: choice };
   }
 
+  /** Only the level in the columns changes: nothing is hidden, the dialog is the board's preview. */
+  const isBoardOnly = $derived(board !== undefined && removed.length === 0 && !preview.narrows);
+
   const title = $derived.by(() => {
+    if (isBoardOnly) return t('app.structure.ladder.board_change_title');
     if (!relevel || removed.length === 0) return t('app.structure.narrowing.title');
     const place = relevel.isHub ? 'hub' : 'collection';
     return removed.length === 1
@@ -95,7 +101,9 @@
   ]);
 
   const primaryLabel = $derived(
-    removed.length === 0
+    isBoardOnly
+      ? t('app.structure.ladder.board_confirm')
+      : removed.length === 0
       ? t(narrowing === 'FLATTEN' ? 'app.structure.narrowing.confirm_flatten' : 'app.structure.narrowing.confirm_hide')
       : isMoving
         ? t('app.structure.ladder.confirm_move')
@@ -149,9 +157,16 @@
           {/if}
         </section>
       {/each}
+      {#if board}
+        <section class="board" data-board-change aria-label={t('app.structure.ladder.board_change_title')}>
+          <p class="reach"><Icon name="layout-grid" size="sm" /><span>
+            {#if board.leaving}<b>{t('app.structure.ladder.board_leaving', { level: board.leaving })}</b>{/if}
+            {t('app.structure.ladder.board_entering', { level: board.entering })}</span></p>
+        </section>
+      {/if}
       {#if removed.length > 0}
         <MoveCheck label={t('app.structure.ladder.check_label')} items={checks} toneLabels={{ ok: t('app.move.tone_ok'), obstacle: t('app.move.tone_obstacle'), warning: t('app.move.tone_warning') }} />
-      {:else}
+      {:else if !isBoardOnly}
         <p class="hint">{t('app.structure.narrowing.intro')}</p>
       {/if}
       <ul class="lost">
@@ -189,7 +204,7 @@
           {/each}
         </ul>
       {/if}
-      {#if removed.length === 0}
+      {#if removed.length === 0 && !isBoardOnly}
       <Radio
         label={t('app.structure.narrowing.choice')}
         options={[

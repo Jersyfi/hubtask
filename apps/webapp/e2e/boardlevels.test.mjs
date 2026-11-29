@@ -7,7 +7,9 @@
 // name the statuses they show, the statuses no column shows stand folded in *Ohne Spalte*; a drop
 // several steps reach asks which (`CHOOSE`); a column a carried card may not enter dims with its
 // reason; the done column stands folded. Columns a collection keeps without offering a board are
-// named in its settings with *Remove columns*, confirmed as final (UC-WRK-05 check 13).
+// named in its settings with *Remove columns*, confirmed as final (UC-WRK-05 check 13). While a new
+// board level's entries are placed, the board says so and the unplaced ones stand in *Without
+// column* (UC-WRK-47 check 13).
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -44,7 +46,7 @@ const WORKFLOW = {
 };
 
 /** The fixture's collection at a level, with every write recorded and `:drop` answered by `drop`. */
-async function at(browser, level, { width = 1280, view = 'List', drop, workflowsOn = level === 'WORKFLOW', answer, types = {}, columnless = [] } = {}) {
+async function at(browser, level, { width = 1280, view = 'List', drop, workflowsOn = level === 'WORKFLOW', answer, types = {}, columnless = [], structure } = {}) {
   const written = [];
   const tab = await signedIn(browser, width, 900);
   const columns = level === 'WORKFLOW'
@@ -58,7 +60,7 @@ async function at(browser, level, { width = 1280, view = 'List', drop, workflows
     if (request.method() !== 'GET') written.push({ method: request.method(), path, query: new URL(request.url()).search, body: request.postDataJSON() });
     const particular = answer?.(request, path);
     if (particular) return route.fulfill(particular);
-    if (request.method() === 'GET' && path === `/containers/${COLLECTION.id}`) return route.fulfill({ json: { ...COLLECTION, state_mode: level } });
+    if (request.method() === 'GET' && path === `/containers/${COLLECTION.id}`) return route.fulfill({ json: { ...COLLECTION, state_mode: level, ...(structure ? { structure } : {}) } });
     if (workflowsOn && request.method() === 'GET' && path === '/meta/capabilities') {
       return route.fulfill({ json: { ...MANIFEST, modules_on: [...(MANIFEST.modules_on ?? []), 'WORKFLOWS'], workspace_permissions: PERMISSIONS.OWNER } });
     }
@@ -91,7 +93,7 @@ async function at(browser, level, { width = 1280, view = 'List', drop, workflows
     const placed = (value) => Array.isArray(value)
       ? value.map(placed)
       : value && typeof value === 'object'
-        ? Object.fromEntries(Object.entries(byId.has(value.id) ? { ...value, bucket_id: byId.get(value.id).bucket_id, status: byId.get(value.id).status, entry_type: byId.get(value.id).entry_type ?? value.entry_type } : value).map(([key, each]) => [key, placed(each)]))
+        ? Object.fromEntries(Object.entries(byId.has(value.id) ? { ...value, bucket_id: byId.get(value.id).bucket_id, status: byId.get(value.id).status, entry_type: byId.get(value.id).entry_type ?? value.entry_type } : structure && value.id === COLLECTION.id && value.type === 'COLLECTION' ? { ...value, structure } : value).map(([key, each]) => [key, placed(each)]))
         : value;
     return stub(new Proxy(route, { get: (target, name) => name === 'fulfill' ? (answer) => target.fulfill(answer?.json ? { ...answer, json: placed(answer.json) } : answer) : target[name].bind(target) }));
   });
@@ -463,6 +465,21 @@ test('chromium: L1 - Alt and an arrow carry a card into the next column by keybo
 });
 
 /** Opens the collection's own menu and one of its items. */
+// UC-WRK-47 check 13: the ladder's level in the columns changed, and the server is placing its
+// entries (`board_placing`); the board says so, and an entry not yet placed has no column.
+test('chromium: L1 - while a new board level is placed the board says so, the unplaced entries in Without column', async (t) => {
+  const browser = await sharedChromium(t);
+  const settings = { ...COLLECTION.structure.settings, ladder: [{ key: 'story', shape: 'TASK', name: 'Story', board: true }], board_placing: true };
+  const { page, context } = await at(browser, 'COLUMNS', { view: 'Board', columnless: [ITEMS[1].id], structure: { ...COLLECTION.structure, settings } });
+  t.after(() => context.close());
+  const notice = page.locator('[data-board-placing]');
+  await notice.getByText('Placing the entries on Story in the columns.').waitFor({ timeout: 15_000 });
+  await notice.getByText('The board shows the entries not yet placed in Without column.').waitFor();
+  const unplaced = page.locator('[data-column-zone="none"]');
+  await unplaced.waitFor({ timeout: 5_000 });
+  assert.match((await unplaced.textContent()) ?? '', /Without column/);
+});
+
 async function fromPlaceMenu(page, item) {
   await page.getByRole('button', { name: `Actions for ${COLLECTION.name}` }).click();
   await page.getByRole('menuitem', { name: item }).click();

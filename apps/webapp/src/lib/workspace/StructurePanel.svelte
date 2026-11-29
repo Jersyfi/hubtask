@@ -528,6 +528,13 @@
   /** A change that would stop showing something, waiting for the person's choice (UC-WRK-24 check 2). */
   let narrowing = $state<{ change: StructureChange; preview: StructurePreview; version: number } | undefined>();
 
+  /** The level in the columns before and after the draft, where the draft changes it (UC-WRK-47 check 13). */
+  const boardChange = $derived.by(() => {
+    const before = structure?.settings.ladder?.find((rung) => rung.board)?.key;
+    const after = values.ladder?.find((rung) => rung.board)?.key;
+    return after !== undefined && after !== before ? { leaving: before === undefined ? undefined : rungName(before), entering: rungName(after) } : undefined;
+  });
+
   /**
    * Saves a change that offers as much or more at once (check 1); one that would stop showing
    * something is previewed first and waits for *Hide* or *Flatten*.
@@ -548,7 +555,7 @@
     try {
       const preview = await containers.previewStructure(container.id, wanted);
       if (behind) return;
-      if (preview.narrows || (preview.relevel ?? []).length > 0) {
+      if (preview.narrows || (preview.relevel ?? []).length > 0 || boardChange) {
         narrowing = { change: wanted, preview, version };
         return;
       }
@@ -1193,6 +1200,7 @@
     settings={structure?.settings}
     {isSaving}
     {relevel}
+    board={boardChange}
     onconfirm={(choice, removed) => void confirmNarrowing(choice, removed)}
     oncancel={() => (narrowing = undefined)}
   />

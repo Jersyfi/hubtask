@@ -1,11 +1,12 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 Jérôme Bastian Winkel
 
-// A hub's and a collection's ladder in their settings (scene #s4): UC-WRK-47 checks 5 and 6.
+// A hub's and a collection's ladder in their settings (scene #s4): UC-WRK-47 checks 5, 6 and 13.
 // The ladder starts from a preset or the workspace's levels, names a level for its place, and is
 // sent whole as `ladder`; a level taken out first says what it reaches, then hides its entries or
-// moves them, a move the server refuses is said and held, and the level can be put back. The
-// refusal of an old write is said under the ladder.
+// moves them, a move the server refuses is said and held, and the level can be put back; a change
+// of the level in the columns says first which level leaves and which enters. The refusal of an
+// old write is said under the ladder.
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -75,9 +76,9 @@ async function place(t, { container, ladder, preview = () => undefined, save = (
       }
       if (path === `${base}/structure` && method === 'PATCH') {
         const own = save(body);
-        if (own) return own;
+        if (own?.status === 409) return own;
         shown = { ...shown, version: shown.version + 1, structure: structureOf(body.settings?.ladder ?? ladder, shown.structure.sources.levels) };
-        return { json: shown };
+        return own ?? { json: shown };
       }
       return undefined;
     },
@@ -227,3 +228,23 @@ test('chromium: an old write that meets a ladder with levels of the workspace\'s
   await ladderBox.getByText('This place works with levels of its own. Change its levels in the ladder.').waitFor({ timeout: 5_000 });
 });
 
+test('chromium: changing the level in the columns says which level leaves and which enters, then saves (UC-WRK-47 check 13)', async (t) => {
+  const hub = { ...HUB, name: 'Mobile app' };
+  // More entries than one request places: the write is answered by a job (202).
+  const job = { status: 202, json: { job_id: '01a0e2e0-0000-7000-8000-0000000000f2', status: 'QUEUED', progress: null, result_url: null } };
+  const { page, ladderBox, written } = await place(t, { container: hub, ladder: HUB_LADDER, save: () => job });
+  await ladderBox.getByRole('group', { name: 'Epic' }).getByRole('radio', { name: 'In the columns' }).check();
+  assert.equal(await ladderBox.getByRole('group', { name: 'Epic' }).getByText('Board level').count(), 1);
+  await page.getByRole('button', { name: 'Save', exact: true }).click();
+  const dialog = page.getByRole('dialog', { name: 'Change the level in the columns?' });
+  await dialog.waitFor({ timeout: 5_000 });
+  await dialog.getByText('Story leaves the columns; its entries keep whether they are done and their status.').waitFor();
+  await dialog.getByText('Epic enters the columns', { exact: false }).waitFor();
+  assert.equal(patches(written, hub.id).length, 0, 'nothing is written before the preview is confirmed');
+  await saved(page, () => dialog.getByRole('button', { name: 'Change and save' }).click());
+  assert.deepEqual(patches(written, hub.id)[0].body.settings.ladder.map((rung) => [rung.key, rung.board]), [['epic', true], ['story', false], ['sub_task', false]]);
+  // The job's answer carries no structure: the panel starts again from the one read after it.
+  await ladderBox.getByRole('group', { name: 'Epic' }).getByText('Board level').waitFor({ timeout: 5_000 });
+  assert.equal(await page.getByText('The settings were changed meanwhile').count(), 0, 'the own write is not taken for one made elsewhere');
+  assert.equal(await page.getByText('1 change').count(), 0, 'nothing is left to save');
+});

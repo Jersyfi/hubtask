@@ -19,6 +19,7 @@
     Button,
     DetailPane,
     Dialog,
+    Callout,
     DensitySwitch,
     EmptyState,
     Icon,
@@ -1661,6 +1662,14 @@
           {#if layout === 'CALENDAR'}
             <CalendarView collectionId={container.id} {query} dateField={dateField} onopen={(itemId) => (opensBeside ? openBeside(itemId) : onnavigate(`/items/${itemId}`))} />
           {:else if layout === 'KANBAN'}
+            <!-- While a new board level's entries are placed, the board says so; the ones not yet
+                 placed stand in the column-less column (UC-WRK-47 check 13). -->
+            {#if container.structure?.settings.board_placing}
+              {@const placing = container.structure.settings.ladder?.find((rung) => rung.board)?.name?.trim()}
+              <div class="placing" data-board-placing>
+                <Callout tone="info" icon="layout-grid" title={placing ? t('app.view.board_placing_named', { level: placing }) : t('app.view.board_placing')}>{t('app.view.board_placing_rest')}</Callout>
+              </div>
+            {/if}
             <Board
               collectionId={container.id}
               isReadOnly={isReadOnly}
@@ -1927,6 +1936,7 @@
   .split { display: flex; align-items: flex-start; gap: var(--sp-300); min-width: 0; }
 
   .entries { flex: 1; min-width: 0; }
+  .placing { margin-block-end: var(--sp-150); }
 
 
 
