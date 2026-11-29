@@ -15,11 +15,12 @@ import (
 	"github.com/Jersyfi/hubtask/core/port/clock"
 )
 
-// TrashedDocument is a trashed page or board whose time in the trash is up.
+// TrashedDocument is a trashed object of its own whose time in the trash is up.
 type TrashedDocument = repository.TrashedDocument
 
-// TrashedDocuments is the knowledge and whiteboard modules' trash, read and removed by the pass
-// (TRASH, accepted.md B).
+// TrashedDocuments is the trash of everything that goes on its own rather than with an entry's
+// batch - pages, boards, goals, dashboards, sprints, releases and time records - read and removed by
+// the pass (TRASH, accepted.md B).
 //
 // Expired answers only pages with no page left under them, so removing one never cascades to a
 // page the pass did not judge; a tree goes leaf by leaf over the rounds of one pass. Remove repeats
@@ -64,9 +65,9 @@ type DocumentSweep struct {
 // due tree goes whole in one pass, and a pass that removes nothing in a round stops.
 const documentRounds = 17
 
-// sweepTrashedDocuments removes the trashed pages and boards past the trash period, judging each
-// as the entries' trash is judged: a hold on the workspace, the hub or a contributor keeps it, and
-// so does a restricted contributor. The journal and the tombstone are written before the rows go.
+// sweepTrashedDocuments removes the trashed pages, boards and the other kinds that go on their own
+// past the trash period, judging each as the entries' trash is judged: a hold on the workspace, the
+// hub, the collection or a contributor keeps it, and so does a restricted contributor. The journal and the tombstone are written before the rows go.
 func (h RunRetention) sweepTrashedDocuments(
 	ctx context.Context, tenantID shared.ID, cutoff, now time.Time,
 ) (Outcome, error) {
@@ -85,8 +86,8 @@ type documentPass struct {
 	observeRestrictions bool
 }
 
-// sweepDocuments removes the trashed pages and boards the pass reaches; a page with a page under
-// it waits for the next round.
+// sweepDocuments removes the trashed objects the pass reaches; a page with a page under it waits
+// for the next round.
 func sweepDocuments(ctx context.Context, purger Purger, documents DocumentSweep, pass documentPass) (Outcome, error) {
 	if documents.Trash == nil {
 		return Outcome{}, nil
@@ -157,7 +158,7 @@ func judgeDocuments(
 	for _, document := range expired {
 		outcome.Matched++
 		if _, held := holds.Blocking(domain.Target{
-			ContainerIDs: nonZero(document.HubID), Contributors: document.Contributors,
+			ContainerIDs: nonZero(document.HubID, document.CollectionID), Contributors: document.Contributors,
 		}); held {
 			outcome.blocked(BlockedByLegalHold)
 			outcome.Held++
@@ -176,12 +177,15 @@ func judgeDocuments(
 }
 
 // announceGone records a delete per removed page or board, filed under its hub, so a device drops
-// its copy.
+// its copy; what its trash already told is not told again.
 func announceGone(ctx context.Context, documents DocumentSweep, tenantID shared.ID, gone []TrashedDocument) error {
 	if documents.Changes == nil || documents.HLC == nil {
 		return nil
 	}
 	for _, document := range gone {
+		if document.Told {
+			continue
+		}
 		if err := documents.Changes.Record(ctx, changelog.Change{
 			TenantID: tenantID, Entity: document.Entity, EntityID: document.ID, Op: changelog.Delete,
 			ContainerID: document.HubID, HLC: documents.HLC.Next(),

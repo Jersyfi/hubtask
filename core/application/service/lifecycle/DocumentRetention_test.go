@@ -116,6 +116,42 @@ func TestATrashedPageGoesAfterTheTrashPeriod(t *testing.T) {
 	}
 }
 
+// The trash of every object: a goal, a dashboard, a sprint, a release and a time record go after the
+// trash period, journalled; their devices dropped them at the trash, so none is told again. A hold
+// on a sprint's collection keeps it.
+func TestTheOtherKindsGoAfterTheTrashPeriodAndAreNotToldTwice(t *testing.T) {
+	collection := shared.MustParseID("0192f000-0000-7000-8000-0000000000c1")
+	kind := func(n int, entity string) documentRow {
+		return documentRow{
+			doc:       TrashedDocument{Entity: entity, ID: docID(n), HubID: hubID, CollectionID: collection, Told: true},
+			deletedAt: now.AddDate(0, 0, -31),
+		}
+	}
+	h, store, changes := documentHarness(kind(1, "goal"), kind(2, "dashboard"), kind(3, "sprint"),
+		kind(4, "release"), kind(5, "time_record"))
+	if _, err := h.run.Execute(t.Context(), actor()); err != nil {
+		t.Fatalf("the run failed: %v", err)
+	}
+	if len(store.rows) != 0 {
+		t.Fatalf("left %+v, want all five gone", store.rows)
+	}
+	if len(h.removals.recorded) != 5 {
+		t.Errorf("journalled %+v, want five", h.removals.recorded)
+	}
+	if len(changes.recorded) != 0 {
+		t.Errorf("devices were told again %+v", changes.recorded)
+	}
+
+	h, store, _ = documentHarness(kind(3, "sprint"))
+	h.holds.holds = domain.Holds{{ID: holdID, Scope: domain.HoldContainer, ScopeID: collection, Reason: "Litigation"}}
+	if _, err := h.run.Execute(t.Context(), actor()); err != nil {
+		t.Fatalf("the run failed: %v", err)
+	}
+	if len(store.rows) != 1 {
+		t.Errorf("a hold on its collection did not keep the sprint")
+	}
+}
+
 // A page goes only with everything below it: a trashed tree goes leaf by leaf in one pass, and a
 // page under it that is not due keeps its parents.
 func TestATrashedTreeGoesFromTheLeavesAndALivingChildKeepsItsParents(t *testing.T) {

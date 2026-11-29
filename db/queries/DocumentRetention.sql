@@ -1,5 +1,6 @@
 -- What the retention pass removes of the knowledge and whiteboard modules (data-retention.md §3):
--- trashed pages and boards past the trash period (TRASH) and page versions thinned out
+-- trashed pages and boards past the trash period (TRASH), with goals, dashboards, sprints,
+-- releases and time records trashed on their own, and page versions thinned out
 -- (PAGE_VERSION). The tenant is the transaction's in every statement (ADR-0010).
 --
 -- A page is removed from the bottom up: one with a page under it - trashed or not, due or not -
@@ -64,6 +65,92 @@ FOR UPDATE OF w SKIP LOCKED;
 DELETE FROM whiteboard w
 WHERE w.tenant_id = current_tenant_id() AND w.id = ANY(sqlc.arg('ids')::uuid[])
   AND w.deleted_at IS NOT NULL AND w.deleted_at < sqlc.arg('cutoff')::timestamptz;
+
+-- The five kinds trashed on their own beside pages and boards (concept §7.3): each read with the
+-- hub, and a sprint's or a time record's collection, that a hold names it by; the delete repeats the
+-- read's conditions, so one restored meanwhile stays.
+
+-- name: ExpiredTrashedGoals :many
+SELECT g.id, g.hub_id
+FROM goal g
+WHERE g.tenant_id = current_tenant_id()
+  AND g.deleted_at IS NOT NULL AND g.deleted_at < sqlc.arg('cutoff')::timestamptz
+  AND NOT (g.id = ANY(coalesce(sqlc.narg('passed')::uuid[], '{}')))
+ORDER BY g.deleted_at, g.id
+LIMIT sqlc.arg('batch')::int
+FOR UPDATE OF g SKIP LOCKED;
+
+-- name: DeleteTrashedGoals :execrows
+-- Takes its check-ins and its links to entries with it (cascades).
+DELETE FROM goal g
+WHERE g.tenant_id = current_tenant_id() AND g.id = ANY(sqlc.arg('ids')::uuid[])
+  AND g.deleted_at IS NOT NULL AND g.deleted_at < sqlc.arg('cutoff')::timestamptz;
+
+-- name: ExpiredTrashedDashboards :many
+SELECT d.id, d.hub_id
+FROM dashboard d
+WHERE d.tenant_id = current_tenant_id()
+  AND d.deleted_at IS NOT NULL AND d.deleted_at < sqlc.arg('cutoff')::timestamptz
+  AND NOT (d.id = ANY(coalesce(sqlc.narg('passed')::uuid[], '{}')))
+ORDER BY d.deleted_at, d.id
+LIMIT sqlc.arg('batch')::int
+FOR UPDATE OF d SKIP LOCKED;
+
+-- name: DeleteTrashedDashboards :execrows
+-- Takes its digests with it (cascade).
+DELETE FROM dashboard d
+WHERE d.tenant_id = current_tenant_id() AND d.id = ANY(sqlc.arg('ids')::uuid[])
+  AND d.deleted_at IS NOT NULL AND d.deleted_at < sqlc.arg('cutoff')::timestamptz;
+
+-- name: ExpiredTrashedSprints :many
+SELECT s.id, c.parent_id AS hub_id, s.collection_id
+FROM sprint s
+JOIN container c ON c.tenant_id = s.tenant_id AND c.id = s.collection_id
+WHERE s.tenant_id = current_tenant_id()
+  AND s.deleted_at IS NOT NULL AND s.deleted_at < sqlc.arg('cutoff')::timestamptz
+  AND NOT (s.id = ANY(coalesce(sqlc.narg('passed')::uuid[], '{}')))
+ORDER BY s.deleted_at, s.id
+LIMIT sqlc.arg('batch')::int
+FOR UPDATE OF s SKIP LOCKED;
+
+-- name: DeleteTrashedSprints :execrows
+-- Takes its ended memberships with it (cascade).
+DELETE FROM sprint s
+WHERE s.tenant_id = current_tenant_id() AND s.id = ANY(sqlc.arg('ids')::uuid[])
+  AND s.deleted_at IS NOT NULL AND s.deleted_at < sqlc.arg('cutoff')::timestamptz;
+
+-- name: ExpiredTrashedReleases :many
+SELECT r.id, r.hub_id
+FROM release r
+WHERE r.tenant_id = current_tenant_id()
+  AND r.deleted_at IS NOT NULL AND r.deleted_at < sqlc.arg('cutoff')::timestamptz
+  AND NOT (r.id = ANY(coalesce(sqlc.narg('passed')::uuid[], '{}')))
+ORDER BY r.deleted_at, r.id
+LIMIT sqlc.arg('batch')::int
+FOR UPDATE OF r SKIP LOCKED;
+
+-- name: DeleteTrashedReleases :execrows
+DELETE FROM release r
+WHERE r.tenant_id = current_tenant_id() AND r.id = ANY(sqlc.arg('ids')::uuid[])
+  AND r.deleted_at IS NOT NULL AND r.deleted_at < sqlc.arg('cutoff')::timestamptz;
+
+-- name: ExpiredTrashedTimeRecords :many
+-- A record is its person's own words, and lies where its entry lies.
+SELECT t.id, t.account_id, tc.parent_id AS hub_id, ti.collection_id
+FROM time_record t
+LEFT JOIN work_item ti ON ti.tenant_id = t.tenant_id AND ti.id = t.entry_id
+LEFT JOIN container tc ON tc.tenant_id = ti.tenant_id AND tc.id = ti.collection_id
+WHERE t.tenant_id = current_tenant_id()
+  AND t.deleted_at IS NOT NULL AND t.deleted_at < sqlc.arg('cutoff')::timestamptz
+  AND NOT (t.id = ANY(coalesce(sqlc.narg('passed')::uuid[], '{}')))
+ORDER BY t.deleted_at, t.id
+LIMIT sqlc.arg('batch')::int
+FOR UPDATE OF t SKIP LOCKED;
+
+-- name: DeleteTrashedTimeRecords :execrows
+DELETE FROM time_record t
+WHERE t.tenant_id = current_tenant_id() AND t.id = ANY(sqlc.arg('ids')::uuid[])
+  AND t.deleted_at IS NOT NULL AND t.deleted_at < sqlc.arg('cutoff')::timestamptz;
 
 -- name: DeleteThinnedPageVersions :execrows
 -- Page versions past the period that are neither named nor the newest of their day (UTC), oldest
