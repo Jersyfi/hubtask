@@ -35,8 +35,11 @@ const BOARD = {
   created_by: ACCOUNT.id, created_at: '2026-10-30T09:00:00Z', updated_by: ACCOUNT.id, updated_at: '2026-10-30T09:00:00Z', version: 1,
 };
 
-async function open(browser, width, height, path, { boards = [], posted } = {}) {
+async function open(browser, width, height, path, { boards = [], posted, live = false } = {}) {
   const { page, context, failures } = await signedIn(browser, width, height);
+  // Live: the realtime socket hands out an empty drawing and then an empty state vector, which a
+  // writer answers and so turns live: the board seeds its saved objects and says it is saved.
+  if (live) await context.routeWebSocket(/\/realtime\/documents\/whiteboard\//, (ws) => { ws.onMessage(() => {}); ws.send(Buffer.from([0, 1, 2, 0, 0])); ws.send(Buffer.from([0, 0, 1, 0])); });
   await context.unroute('**/api/v1/**');
   await context.route('**/api/v1/**', (route) => {
     const request = route.request();
@@ -130,7 +133,7 @@ test('chromium: on a phone the tools are at the foot of the board, all on the sc
 
 test('chromium: on a phone the name and star stand once, and the list, the history and moderation are rows of the board menu (§7, WCAG 2.5.7)', async (t) => {
   const browser = await sharedChromium(t);
-  const { page, context, failures } = await open(browser, 390, 844, `/whiteboards/${BOARD_ID}`);
+  const { page, context, failures } = await open(browser, 390, 844, `/whiteboards/${BOARD_ID}`, { live: true });
   t.after(() => context.close());
   await page.getByRole('application').locator('g.object').first().waitFor({ timeout: 20_000 });
   const drawn = (selector) => page.locator(selector).evaluateAll((all) => all.filter((each) => each.getClientRects().length > 0 && each.closest('.visually-hidden, [data-visually-hidden]') === null && each.getBoundingClientRect().width > 1).length);
@@ -140,7 +143,10 @@ test('chromium: on a phone the name and star stand once, and the list, the histo
   // L-11); no title island stands on the canvas.
   const bar = page.locator('[data-phone-bar]');
   assert.equal(await bar.locator('[data-bar="title"]').textContent(), 'Retro');
-  assert.ok((await bar.locator('[data-bar="note"]').textContent()).trim().length > 0, 'the bar does not say the saving state');
+  // The saving state, in the words and the glyph the title island says it with at a wider width.
+  await bar.locator('[data-bar="note"]', { hasText: 'Saved' }).waitFor({ timeout: 5_000 });
+  assert.equal((await bar.locator('[data-bar="note"]').textContent()).trim(), 'Saved', 'the bar does not say the saving state');
+  assert.equal(await bar.locator('[data-bar="note"] .icon').count(), 1, 'the saving state has no glyph');
   assert.equal(await drawn('[data-board-island="title"]'), 0, 'a title island stands on the phone\'s canvas');
   // On the canvas: the frame pager at the top start, faces and comments at the top end, each 44 px.
   const pager = await page.locator('[data-board-pager]').boundingBox();
@@ -164,6 +170,14 @@ test('chromium: on a phone the name and star stand once, and the list, the histo
   await (await menu()).getByRole('menuitem', { name: 'Moderate' }).click();
   await page.locator('[data-board-sheet-body="session"], [role="dialog"], aside').first().waitFor({ timeout: 5_000 });
   assert.ok(await page.getByRole('button', { name: /vot/i }).count() > 0, 'no way to start a vote');
+
+  // Left by the bar's way back, the board takes its note along: the hub's boards say none.
+  await page.keyboard.press('Escape');
+  await bar.locator('[data-back]').click();
+  await page.waitForURL((url) => !url.pathname.startsWith('/whiteboards/'), { timeout: 5_000 });
+  await bar.locator('[data-bar="title"]').waitFor({ timeout: 5_000 });
+  const left = await bar.locator('[data-bar="note"]').allTextContents();
+  assert.deepEqual(left, [], `another screen's bar still says ${left.join(', ')}`);
   assert.deepEqual(failures, []);
 });
 
