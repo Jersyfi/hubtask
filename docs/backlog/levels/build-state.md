@@ -70,16 +70,17 @@ Never two full verification runs at once; nothing runs beside `make gate-selftes
 | S13 Coherence pass | open | | |
 | S14 Presentation | open | | |
 
-**Next step (S4):** first choice 362 of the [S4 record](./stages/s4.md) (language variants of a note
-moved to another hub), test first; then P10 (the preview's pre-checks first), contract first and
-test first, then P11 and P12. New for the owner: choices 354 and 355. Open for the owner from S4:
-choices 325, 330, 337, 347 and 349. Open for the owner from S2: choice 170, with the choices the S2
-record names for the owner or the reviewer; from S3, choices 196 (built as its proposal, choice
-287), 211, 213, 225 (with choice 239's question), 230, 251, 262 (each built, open to overrule), 273
-(built as the specification reads, with a proposal), 283 (built, open to overrule), 286 (a proposal,
-the narrower rule built; still open, choice 291), 290 (the narrower rule built, with a proposal),
-299 (built as its proposal, choice 301) and 305 (a proposal for UC-INS-21's *Goal*). R15 moves to
-S13.
+**Next step (S4):** P12 of the [S4 record](./stages/s4.md) (a note and an entry), contract first and
+test first: first `JumbleEntryConvert` gaining `level` and `parent_id`, passed to `CreateWorkItem`,
+which holds the ladder; then `fileJumbleEntryAsNote` on 0462, `makeEntryFromNote` and
+`writeNoteAboutEntry` (choice 372); then P13 and P14. New for the owner: choice 363. Open for the
+owner from S4: choices 325, 330, 337, 347, 349, 354 and 355. Open for the owner from S2: choice 170,
+with the choices the S2 record names for the owner or the reviewer; from S3, choices 196 (built as
+its proposal, choice 287), 211, 213, 225 (with choice 239's question), 230, 251, 262 (each built,
+open to overrule), 273 (built as the specification reads, with a proposal), 283 (built, open to
+overrule), 286 (a proposal, the narrower rule built; still open, choice 291), 290 (the narrower rule
+built, with a proposal), 299 (built as its proposal, choice 301) and 305 (a proposal for UC-INS-21's
+*Goal*). R15 moves to S13.
 
 ## Stage records
 
