@@ -51,23 +51,23 @@ const HUB_LADDER = [
   { key: 'story', shape: 'TASK', name: null, standalone: true, nests: 0, board: true },
   { key: 'sub_task', shape: 'WORK_PACKAGE', name: null, standalone: false, nests: 0, board: false },
 ];
-const structureOf = (ladder, source = 'HUB') => ({
+const structureOf = (ladder, source = 'HUB', locks = {}) => ({
   preset: null,
   settings: {
     levels: [{ type: 'TASK', name: null }], fields: { TASK: { capabilities: ['COMPLETION'] } }, ladder,
     views: { offered: ['LIST_COLLAPSED', 'KANBAN'], default: 'LIST_COLLAPSED' }, counts: { figure: 'OPEN', field_key: null },
     completion: 'MANUAL', capture: [], celebration: 'ALL', automation: [],
   },
-  sources: { levels: source }, locks: {}, counts_clipped: null,
+  sources: { levels: source }, locks, counts_clipped: null,
 });
 
 /**
  * A walk of one place's settings at *Types & forms*, its ladder kept by the walk: `preview` and
  * `save` answer the structure's preview and write, given what the client sent.
  */
-async function place(t, { container, ladder, preview = () => undefined, save = () => undefined, width, height, isMobile } = {}) {
+async function place(t, { container, ladder, locks, preview = () => undefined, save = () => undefined, width, height, isMobile } = {}) {
   const browser = await sharedChromium(t);
-  let shown = { ...container, structure: structureOf(ladder, container.type === 'HUB' ? 'HUB' : 'COLLECTION') };
+  let shown = { ...container, structure: structureOf(ladder, container.type === 'HUB' ? 'HUB' : 'COLLECTION', locks) };
   const base = `/containers/${container.id}`;
   const walk = await productWalk(browser, {
     modules: ['WORKFLOWS'], width, height, isMobile,
@@ -84,7 +84,7 @@ async function place(t, { container, ladder, preview = () => undefined, save = (
       if (path === `${base}/structure` && method === 'PATCH') {
         const own = save(body);
         if (own?.status === 409) return own;
-        shown = { ...shown, version: shown.version + 1, structure: structureOf(body.settings?.ladder ?? ladder, shown.structure.sources.levels) };
+        shown = { ...shown, version: shown.version + 1, structure: structureOf(body.settings?.ladder ?? ladder, shown.structure.sources.levels, locks) };
         return own ?? { json: shown };
       }
       return undefined;
@@ -296,6 +296,29 @@ test('chromium: the last level of a ladder is not taken out, and the remove mark
   assert.equal(await ladderBox.getByText('A ladder keeps at least one level.').isVisible(), true, 'the reason is drawn as text');
   await remove.click({ force: true });
   assert.deepEqual(await rungNames(ladderBox), ['Story']);
+  assert.equal(await page.getByText('1 change').count(), 0, 'nothing to save');
+  assert.equal(patches(written, hub.id).length, 0);
+});
+
+test('chromium: the workspace\'s lock holds the ladder, every control held and the reason said (UC-WRK-47 check 9)', async (t) => {
+  const hub = { ...HUB, name: 'Mobile app' };
+  const { page, ladderBox, written } = await place(t, { container: hub, ladder: HUB_LADDER, locks: { levels: { origin: 'WORKSPACE', locked_by: null } } });
+  const reason = 'Locked by an administrator of this workspace';
+  assert.equal(await ladderBox.getByText('locked', { exact: true }).count(), 1, 'the workspace\'s step says locked');
+  const held = [
+    ladderBox.getByRole('switch', { name: 'Under itself' }).first(),
+    ladderBox.getByRole('switch', { name: 'Stands alone' }).first(),
+    ladderBox.getByRole('radio', { name: 'In the columns' }).first(),
+    ladderBox.getByRole('button', { name: 'Take Story out of this ladder' }),
+    ladderBox.getByRole('button', { name: 'Add a level from the workspace' }),
+    ladderBox.getByRole('button', { name: 'Project' }),
+  ];
+  for (const control of held) assert.equal(await control.getAttribute('aria-disabled'), 'true', `${await control.getAttribute('aria-label') ?? await control.textContent()} is held`);
+  assert.equal(await ladderBox.getByText(reason, { exact: true }).count(), 1, 'the lock\'s reason is said as text');
+  await held[0].click({ force: true });
+  await held[3].click({ force: true });
+  await held[5].click({ force: true });
+  assert.deepEqual(await rungNames(ladderBox), ['Epic', 'Story', 'Sub-task'], 'the ladder did not change');
   assert.equal(await page.getByText('1 change').count(), 0, 'nothing to save');
   assert.equal(patches(written, hub.id).length, 0);
 });
