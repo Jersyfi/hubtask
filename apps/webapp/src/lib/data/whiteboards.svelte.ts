@@ -17,7 +17,7 @@ import type {
 import { SCENE_VERSION } from '@hubtask/whiteboard';
 
 import { engine, INTENT } from './engine.ts';
-import { liveBoardPath } from './whiteboards.ts';
+import { liveBoardPath, sceneChange } from './whiteboards.ts';
 
 export * from './whiteboards.ts';
 
@@ -47,14 +47,12 @@ class Whiteboards {
   }
 
   /**
-   * The canvas's scene, saved beside the live document. It invalidates the hub's list only: the
-   * board itself is not read again, or the screen would draw a scene over the one being drawn. It
-   * names the version of the scene this client writes, so the server never takes a scene from a
-   * client that would drop what it does not know (`whiteboards.scene_version_old`).
+   * The canvas's scene, saved beside the live document (`sceneChange`). It invalidates the hub's
+   * list only: the board itself is not read again, or the screen would draw a scene over the one
+   * being drawn.
    */
   saveScene(board: Whiteboard, elements: NonNullable<WhiteboardChange['elements']>): Promise<WhiteboardRead> {
-    const change: WhiteboardChange = { elements, scene_version: SCENE_VERSION };
-    return engine.mutate<WhiteboardRead>('PATCH', boardPath(board.id), change, {
+    return engine.mutate<WhiteboardRead>('PATCH', boardPath(board.id), sceneChange(elements), {
       invalidates: [boardsPath(board.hub_id)],
     });
   }

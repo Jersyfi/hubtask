@@ -6,11 +6,16 @@ import { test } from 'node:test';
 
 import {
   backlinkHref, linkAddress, placeCarried, boardFileName, boardInWords, cardEntries, clockOf, commentParts, entryOfNote, liveBoardPath, mentionOf, notesInFrame, peerColour, pictureColours, pinOf, readNative,
-  openToYou, threadsOf, voterKey,
+  openToYou, sceneChange, threadsOf, voterKey,
 } from './whiteboards.ts';
 
 test('a board lives at its own live document', () => {
   assert.equal(liveBoardPath('b1'), '/realtime/documents/whiteboard/b1');
+});
+
+test('a save of the scene names version 2, so the server never takes it for a client that drops what it does not know', () => {
+  const elements = [{ id: 'a', kind: 'STICKY' as const, x: 0, y: 0, width: 160, height: 160 }];
+  assert.deepEqual(sceneChange(elements), { elements, scene_version: 2 });
 });
 
 test('an exported picture is drawn in the design system values, a label by its name (rule 15)', () => {

@@ -9,9 +9,19 @@
  */
 
 import { values } from '@hubtask/design-system';
-import { box, withinFrame, type Colours, type Element } from '@hubtask/whiteboard';
+import type { WhiteboardChange } from '@hubtask/sync-engine';
+import { SCENE_VERSION, box, withinFrame, type Colours, type Element } from '@hubtask/whiteboard';
 
 export const liveBoardPath = (boardId: string) => `/realtime/documents/whiteboard/${encodeURIComponent(boardId)}`;
+
+/**
+ * The body of a scene's save: the objects and the version of the scene this client writes, so the
+ * server never takes a scene from a client that would drop what it does not know
+ * (`whiteboards.scene_version_old`).
+ */
+export function sceneChange(elements: NonNullable<WhiteboardChange['elements']>): WhiteboardChange {
+  return { elements, scene_version: SCENE_VERSION };
+}
 
 /** The ten label colours a sticky note or shape may take, in the design system's order. */
 export const BOARD_COLOURS = ['amber', 'lime', 'green', 'teal', 'blue', 'violet', 'magenta', 'red', 'orange', 'slate'] as const;
