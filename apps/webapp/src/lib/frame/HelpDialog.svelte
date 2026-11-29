@@ -36,7 +36,8 @@
   /**
    * The board's keys under the places they act, in the columns the `keys` scene draws them (W-12):
    * the tools and the board, the chosen objects, the writing field. The dialog is an L (the
-   * dialog ladder ends there), so the columns stand side by side as far as its width holds them.
+   * dialog ladder ends there), too narrow for three: two stand side by side where two fit, the
+   * third under the first, and one under another below that.
    */
   const COLUMNS: readonly (readonly BoardPlace[])[] = [['tools', 'board'], ['chosen'], ['writing']];
   /** A line under a place's heading, where the scene draws one. */
@@ -195,8 +196,14 @@
 <style>
   .tours { display: flex; flex-wrap: wrap; gap: var(--sp-100); }
   .board { margin: 0 0 var(--sp-150); font-size: var(--fs-200); font-weight: var(--fw-semibold); }
-  /* The board's columns side by side as far as the dialog's width holds them, one under another on a phone. */
-  .places { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, calc(var(--layout-dialog-l) / 3)), 1fr)); gap: var(--sp-300); align-items: start; }
+  /* At most two columns, each at least a third of an L dialog: two where the width holds two, one
+     under another below that, as on a phone. */
+  .places {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, max(calc(var(--layout-dialog-l) / 3), calc((100% - var(--sp-300)) / 2))), 1fr));
+    gap: var(--sp-300);
+    align-items: start;
+  }
   /* Each row sized by itself, as the scene draws it; a long way to press wraps rather than
      squeezing what it does. */
   .places .list { display: block; }
