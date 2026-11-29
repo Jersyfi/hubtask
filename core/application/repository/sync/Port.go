@@ -225,8 +225,8 @@ type Snapshot interface {
 	// CIs pages the workspace's configuration items that are not merged away, for reading a
 	// hub's inventory offline (M6).
 	CIs(ctx context.Context, after shared.ID, batch int) ([]cmdb.CI, error)
-	// GoalPeriods, Goals, GoalCheckIns and Dashboards page the goals module's rows (M8): a goal
-	// as its definition, a check-in with its goal's hub, a dashboard as its widgets' queries.
+	// GoalPeriods, Goals, GoalCheckIns and Dashboards page the rows of Goals and Insight (M8): a
+	// goal as its definition, a check-in with its goal's hub, a dashboard as its widgets' queries.
 	GoalPeriods(ctx context.Context, after shared.ID, batch int) ([]goal.Period, error)
 	Goals(ctx context.Context, after shared.ID, batch int) ([]goal.Goal, error)
 	GoalCheckIns(ctx context.Context, after shared.ID, batch int) ([]GoalCheckIn, error)

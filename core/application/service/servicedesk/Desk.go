@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 Jérôme Bastian Winkel
 
-// Package servicedesk is the service desk's use cases (M5): a workspace's business calendars and
-// SLA policies (UC-SVC-01, UC-SVC-02), the clocks that measure an entry against its policy, and
-// how an entry's goals stand.
+// Package servicedesk is a workspace's business calendars, which need no product, and the service
+// desk's use cases (M5): SLA policies (UC-SVC-01, UC-SVC-02), the clocks that measure an entry
+// against its policy, and how an entry's goals stand.
 //
 // Calendars and policies are the workspace's configuration: written with STRUCTURE at the
 // workspace, as link types and workflows are, and read by any member. An entry's SLA is read by
