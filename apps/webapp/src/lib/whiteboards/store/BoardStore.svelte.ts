@@ -85,6 +85,13 @@ export class BoardStore {
   editing = $state<string | undefined>(undefined);
   draft = $state('');
 
+  /** The template dialog, open. */
+  isTemplating = $state(false);
+  /** The top islands and the session bar as drawn: the bar stands level with the islands where it fits (W-5). */
+  islands = $state<{ title: HTMLElement | null; people: HTMLElement | null; titleWidth: number; peopleWidth: number; sessionWidth: number }>({
+    title: null, people: null, titleWidth: 0, peopleWidth: 0, sessionWidth: 0,
+  });
+
   /** The one object chosen, where exactly one is. */
   chosen = $derived(this.selected.length === 1 ? this.byId.get(this.selected[0] ?? '') : undefined);
   frames = $derived(this.elements.filter((e) => e.kind === 'FRAME'));

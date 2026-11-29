@@ -22,7 +22,7 @@
   import { tick as settled, untrack, type Snippet } from 'svelte';
   import { tokens } from '@hubtask/design-system';
   import {
-    Avatar, AvatarGroup, Button, Dialog, FloatingBar, Icon, IconButton, Input, Kbd, Menu, Popover, ProductTile, Select, VisuallyHidden, type MenuItem,
+    Button, Dialog, FloatingBar, Icon, IconButton, Input, Kbd, Menu, ProductTile, Select, VisuallyHidden, type MenuItem,
   } from '@hubtask/design-system/components';
   import type {
     WhiteboardCommentList, WhiteboardRead, WorkItem,
@@ -41,7 +41,7 @@
   import { keyAct } from './keymap.ts';
   import { isLevelWithIslands } from './islands.ts';
   import { DOCK, PHONE_DOCK, afterUse, neighbourOf } from './dock.ts';
-  import { BoardStore, type Pane } from './store/BoardStore.svelte.ts';
+  import { BoardStore } from './store/BoardStore.svelte.ts';
   import { wheeled } from './tools/hand.ts';
   import { IDLE, handleDown, pointerDown, pointerMove, pointerUp, type RouterState } from './tools/router.ts';
   import type { CommandEffect, PointerInfo, Step, Tool, World } from './tools/types.ts';
@@ -54,6 +54,8 @@
   import BoardPane from './chrome/panes/BoardPane.svelte';
   import SessionStrip from './chrome/SessionStrip.svelte';
   import StepsIsland from './chrome/StepsIsland.svelte';
+  import PeopleIsland from './chrome/PeopleIsland.svelte';
+  import TitleIsland from './chrome/TitleIsland.svelte';
   import type { RenderContext } from './stage/render/context.ts';
   import { actor } from '../data/account.svelte.ts';
   import { accounts } from '../data/accounts.svelte.ts';
@@ -72,8 +74,6 @@
   } from '../data/whiteboards.svelte.ts';
   import { toast } from '../frame/toasts.svelte.ts';
   import { viewport } from '../frame/viewport.svelte.ts';
-  import { live } from '../data/live.svelte.ts';
-  import { isLiveUnreachable } from '../data/liveunreachable.ts';
   import { formatDateTime } from '../i18n/datetime.ts';
   import { messages, t } from '../i18n/i18n.svelte.ts';
   import { renderProblem } from '../problem.ts';
@@ -111,8 +111,6 @@
   const elements = $derived(store.elements);
   const makers = $derived(store.makers);
   const status = $derived(store.status);
-  const failedAttempts = $derived(store.failedAttempts);
-  const unsent = $derived(store.unsent);
   const isLive = $derived(store.isLive);
   const canRedo = $derived(store.canRedo);
   const pen = $derived<Pen>(store.tool === 'HIGHLIGHTER' ? 'HIGHLIGHTER' : 'PEN');
@@ -124,14 +122,10 @@
   /** On a touch screen the pen, finger and two-finger tap are said once above the dock, until first used. */
   let hasTouched = $state(false);
   /** The session bar stands level with the top islands at the centre, below them where it would touch one (W-5). */
-  let titleIsland = $state<HTMLElement | null>(null);
-  let peopleIsland = $state<HTMLElement | null>(null);
-  let titleWidth = $state(0);
-  let peopleWidth = $state(0);
-  let sessionWidth = $state(0);
-  const isSessionLevel = $derived(
-    !titleIsland || !peopleIsland || isLevelWithIslands(store.view.width, sessionWidth, [titleWidth, peopleWidth], Math.min(titleIsland.offsetLeft, peopleIsland.offsetLeft)),
-  );
+  const isSessionLevel = $derived.by(() => {
+    const { title, people, titleWidth, peopleWidth, sessionWidth } = store.islands;
+    return !title || !people || isLevelWithIslands(store.view.width, sessionWidth, [titleWidth, peopleWidth], Math.min(title.offsetLeft, people.offsetLeft));
+  });
   let isPickingEntry = $state(false);
   let picked = $state<WorkItem | undefined>(undefined);
   let isMakingEntry = $state(false);
@@ -139,7 +133,6 @@
   let isLinking = $state(false);
   let linkDraft = $state('');
   let linkAt = $state<Point | undefined>(undefined);
-  let isTemplating = $state(false);
   let templateStart = $state<BoardStart>('RETRO_START_STOP_CONTINUE');
   /** The new board's sheet (scene wnew): open on a board just made and still empty. */
   let isBeginning = $state(untrack(() => isNew && writable && saved.length === 0));
@@ -600,7 +593,7 @@
   // --- Templates (research §4.3) -------------------------------------------------------------------
 
   function putTemplate(name: TemplateName) {
-    isTemplating = false;
+    store.isTemplating = false;
     const next = template(name, { at: centre(), words: (word) => t(`app.whiteboards.word_${word}`), newId: () => elementId() });
     store.putAll(next, t('app.whiteboards.template_put', { name: t(`app.whiteboards.template_${name.toLowerCase()}`) }));
     const area = bounds(next);
@@ -662,9 +655,7 @@
   // --- Voting and the timer (research §4.2) --------------------------------------------------------
 
   const sessionState = new SessionState(session);
-  const voting = $derived(sessionState.voting);
   const results = $derived(sessionState.results);
-  const timerState = $derived(sessionState.timer);
 
   // --- Comments pinned to objects and places (UC-CNV-09) -----------------------------------------
 
@@ -692,16 +683,6 @@
     store.view = fromMinimap(map, store.view, { x: ((event.clientX - rect.x) / rect.width) * MAP.width, y: ((event.clientY - rect.y) / rect.height) * MAP.height });
   }
 
-  const statusText = $derived(
-    status === 'refused' ? t('app.whiteboards.status_refused')
-    : unsent > 0 ? t('app.whiteboards.status_unsent', { count: String(unsent) })
-    : isLiveUnreachable(status, failedAttempts, live.state) ? t('app.whiteboards.status_unreachable')
-    : status === 'offline' ? t('app.whiteboards.status_offline')
-    : !isLive ? t('app.whiteboards.status_connecting')
-    : writable ? t('app.whiteboards.status_live')
-    : t('app.whiteboards.status_reading'),
-  );
-
   const fillOf = (e: Element) =>
     e.color_token && (BOARD_COLOURS as readonly string[]).includes(e.color_token)
       ? tokens.label[e.color_token as (typeof BOARD_COLOURS)[number]].bg
@@ -716,35 +697,6 @@
   /** On a phone the selection bar waits to be asked for; elsewhere it stands above the selection. */
   let barAsked = $state(false);
   $effect(() => { if (store.selected.length === 0) untrack(() => { barAsked = false; isMakingEntry = false; }); });
-
-  const menuItems = $derived<MenuItem[]>([
-    ...(writable ? [{ id: 'template', label: t('app.whiteboards.template_put_menu'), icon: 'layout-template' as const }] : []),
-    { id: 'frames', label: t('app.whiteboards.frames'), icon: 'frame' },
-    { id: 'links', label: t('app.whiteboards.backlinks'), icon: 'link' },
-    // No export on a phone (§7 Whiteboard).
-    ...(viewport.isCompact ? [] : [{ id: 'export', label: t('app.whiteboards.export'), icon: 'external-link' as const }]),
-    // A phone draws neither the mode switch nor the history and moderation buttons: they are rows
-    // here, so the list, the history, a vote and the timer stay reachable (§7, WCAG 2.5.7).
-    ...(viewport.isCompact
-      ? [
-          store.mode === 'list'
-            ? { id: 'mode:surface', label: t('app.whiteboards.show_surface'), icon: 'layout-template' as const, hasSeparatorBefore: true }
-            : { id: 'mode:list', label: t('app.whiteboards.show_list'), icon: 'list' as const, hasSeparatorBefore: true },
-          { id: 'session', label: t('app.whiteboards.moderate'), icon: 'timer' as const },
-          { id: 'history', label: t('app.whiteboards.history'), icon: 'rotate-ccw-clock' as const },
-        ]
-      : []),
-    { id: 'grid', label: t(store.isGridOn ? 'app.whiteboards.grid_off' : 'app.whiteboards.grid_on'), icon: 'columns-3', hasSeparatorBefore: true },
-    ...(boardMenu?.items ?? []).map((item, i) => (i === 0 ? { ...item, hasSeparatorBefore: true } : item)),
-  ]);
-
-  function menuChose(id: string) {
-    if (id === 'template') isTemplating = true;
-    else if (id === 'grid') store.isGridOn = !store.isGridOn;
-    else if (id === 'mode:list' || id === 'mode:surface') store.mode = id === 'mode:list' ? 'list' : 'surface';
-    else if (id === 'frames' || id === 'links' || id === 'export' || id === 'session' || id === 'history') void store.togglePane(id as Pane);
-    else boardMenu?.onselect(id);
-  }
 
   const ICONS: Record<Tool, IconName> = {
     select: 'mouse-pointer-2', HAND: 'hand', STICKY: 'sticky-note', SHAPE: 'shapes', TEXT: 'type', CONNECTOR: 'move-up-right',
@@ -788,7 +740,7 @@
     else if (id === 'redo') store.redo();
     else if (id === 'file') chooseFile();
     else if (id === 'entry') isPickingEntry = true;
-    else if (id === 'template') isTemplating = true;
+    else if (id === 'template') store.isTemplating = true;
   }
   // --- The selection bar (W-4, W-6) ---------------------------------------------------------------
 
@@ -901,7 +853,6 @@
 
   // --- Following and the frames paged on a phone (W-5, §7) ----------------------------------------
 
-  let isPeopleOpen = $state(false);
   const followed = $derived(presence.followed);
   let framePage = $state(0);
   function showFrame(i: number) {
@@ -1112,7 +1063,7 @@
             </p>
           {/if}
           {#if !isBeginning}
-            <Button size="sm" tone="secondary" icon="layout-template" onclick={() => (isTemplating = true)}>{t('app.whiteboards.template_put_menu')}</Button>
+            <Button size="sm" tone="secondary" icon="layout-template" onclick={() => (store.isTemplating = true)}>{t('app.whiteboards.template_put_menu')}</Button>
           {/if}
         {:else}
           <p class="blank-title">{t('app.whiteboards.blank_read')}</p>
@@ -1140,66 +1091,9 @@
     {/if}
 
     <!-- The four islands and the dock (W-1): no head above the board. -->
-    <FloatingBar class="island top-left" data-board-island="title" bind:element={titleIsland} bind:width={titleWidth}>
-      <!-- On a phone the bar carries the way back, the name and the star (§7): they stand once. -->
-      {#if back && !viewport.isCompact}<IconButton size="sm" icon="chevron-left" label={t('app.whiteboards.back_to_boards')} onclick={() => onnavigate(back)} />{/if}
-      <div class="name">{@render heading()}</div>
-      <span class="status" class:live={isLive && unsent === 0 && status !== 'offline'} aria-live="polite" data-board-status>
-        {#if isLive && unsent === 0 && status !== 'offline' && status !== 'refused'}<Icon name="check" size="sm" /><VisuallyHidden>{statusText}</VisuallyHidden>{:else}{statusText}{/if}
-      </span>
-      {#if !viewport.isCompact}
-        <div class="modes" role="group" aria-label={t('app.whiteboards.mode')}>
-          <button type="button" class="mode" aria-pressed={store.mode === 'surface'} onclick={() => (store.mode = 'surface')} data-board-mode="surface"><Icon name="layout-template" size="sm" />{t('app.whiteboards.mode_surface')}</button>
-          <button type="button" class="mode" aria-pressed={store.mode === 'list'} onclick={() => (store.mode = 'list')} data-board-mode="list"><Icon name="list" size="sm" />{t('app.whiteboards.mode_list')}</button>
-        </div>
-      {/if}
-      <Menu label={t('app.whiteboards.board_menu')} items={menuItems} onselect={menuChose} placement={{ side: 'block-end', align: 'end' }}>
-        {#snippet trigger(props)}
-          <IconButton size="sm" icon="ellipsis" label={t('app.whiteboards.board_menu')} data-board-menu {...props} />
-        {/snippet}
-      </Menu>
-    </FloatingBar>
+    <TitleIsland {store} {heading} {back} {onnavigate} {boardMenu} />
 
-    <FloatingBar class="island top-right" data-board-island="people" bind:element={peopleIsland} bind:width={peopleWidth}>
-      {#if presence.peers.length > 0}
-        <Popover label={t('app.whiteboards.here_now')} bind:isOpen={isPeopleOpen} placement={{ side: 'block-end', align: 'end' }}>
-          {#snippet trigger(props)}
-            <button type="button" class="faces" data-board-here {...props}>
-              <AvatarGroup people={presence.peers.map((peer) => ({ name: peer.name }))} max={3} size="sm" overflowLabel={t('app.whiteboards.here_more', { count: Math.max(0, presence.peers.length - 3) })} />
-              <VisuallyHidden>{t('app.whiteboards.here_now')}: {presence.peers.map((peer) => peer.name).join(', ')}</VisuallyHidden>
-            </button>
-          {/snippet}
-          <div class="people" data-board-people>
-            <p class="people-title">{t('app.whiteboards.here_count', { count: String(presence.peers.length + 1) })}</p>
-            {#each presence.peers as peer (peer.id)}
-              <div class="person">
-                <Avatar name={peer.name} size="sm" />
-                <span class="person-name">{peer.name}</span>
-                {#if peer.view}
-                  <Button size="sm" tone="subtle" aria-pressed={presence.following === peer.id} onclick={() => presence.follow(peer.id)}>
-                    {t(presence.following === peer.id ? 'app.whiteboards.following_you' : 'app.whiteboards.follow')}
-                  </Button>
-                {/if}
-              </div>
-            {/each}
-            <div class="person"><Avatar name={actor.account?.display_name ?? ''} size="sm" /><span class="person-name">{t('app.whiteboards.you')}</span></div>
-            <p class="quiet small">{t('app.whiteboards.follow_ends')}</p>
-          </div>
-        </Popover>
-        <span class="seam" aria-hidden="true"></span>
-      {/if}
-      {#if !viewport.isCompact || voting || timerState}
-        <Button size="sm" tone="subtle" icon="timer" aria-label={viewport.isCompact || isTablet ? t('app.whiteboards.moderate') : undefined} aria-pressed={store.pane === 'session'} data-board-sheet="session" onclick={() => store.togglePane('session')}>
-          {viewport.isCompact || isTablet ? '' : t('app.whiteboards.moderate')}
-        </Button>
-      {/if}
-      <Button size="sm" tone="subtle" icon="message-square" aria-pressed={store.pane === 'comments'} aria-label={store.openThreads > 0 ? t('app.whiteboards.comments_open', { count: store.openThreads }) : t('app.whiteboards.comments_button')} data-board-sheet="comments" onclick={() => store.togglePane('comments')}>
-        {store.openThreads > 0 ? String(store.openThreads) : ''}
-      </Button>
-      {#if !viewport.isCompact}
-        <IconButton size="sm" icon="rotate-ccw-clock" tone="subtle" aria-pressed={store.pane === 'history'} label={t('app.whiteboards.history')} data-board-sheet="history" onclick={() => store.togglePane('history')} />
-      {/if}
-    </FloatingBar>
+    <PeopleIsland {store} {presence} {sessionState} />
 
     {#if followed}
       <p class="follow-note" data-board-following>{t('app.whiteboards.following_note', { name: followed.name })}</p>
@@ -1214,7 +1108,7 @@
       </FloatingBar>
     {/if}
 
-    <SessionStrip {sessionState} {writable} isBeside={!!store.pane && store.pane !== 'frames' && !viewport.isCompact} isLevel={isSessionLevel} bind:width={sessionWidth} />
+    <SessionStrip {sessionState} {writable} isBeside={!!store.pane && store.pane !== 'frames' && !viewport.isCompact} isLevel={isSessionLevel} bind:width={store.islands.sessionWidth} />
 
     {#if isFileHintShown}
       <FloatingBar class="island file-hint" role="status" data-board-file-hint>
@@ -1327,12 +1221,12 @@
   </Dialog>
 {/if}
 
-{#if isTemplating}
-  <Dialog size="l" bind:isOpen={isTemplating} title={t('app.whiteboards.template_put_menu')} dismissLabel={t('app.links.cancel')}
+{#if store.isTemplating}
+  <Dialog size="l" bind:isOpen={store.isTemplating} title={t('app.whiteboards.template_put_menu')} dismissLabel={t('app.links.cancel')}
     primary={{ label: t('app.whiteboards.template_put_button'), onclick: () => { const name = templateOf(templateStart); if (name) putTemplate(name); } }}>
     <BoardTemplates bind:chosen={templateStart} withBlank={false} />
     {#snippet actions()}
-      <Button tone="secondary" onclick={() => (isTemplating = false)}>{t('app.links.cancel')}</Button>
+      <Button tone="secondary" onclick={() => (store.isTemplating = false)}>{t('app.links.cancel')}</Button>
     {/snippet}
   </Dialog>
 {/if}
@@ -1394,31 +1288,7 @@
   .board :global(.top-left) { inset-block-start: var(--sp-200); inset-inline-start: var(--sp-200); max-inline-size: calc(50% - var(--sp-300)); }
   .board :global(.top-right) { inset-block-start: var(--sp-200); inset-inline-end: var(--sp-200); }
   .board :global(.bottom-left) { inset-block-end: var(--sp-200); inset-inline-start: var(--sp-200); }
-  .name { min-inline-size: 0; flex: 0 1 auto; padding-inline: var(--sp-050); }
-  /* A long status gives way before the board's name does. */
-  .status { display: inline-block; flex: 0 100 auto; min-inline-size: 0; overflow: hidden; color: var(--text-secondary); font-size: var(--fs-075); text-overflow: ellipsis; white-space: nowrap; }
-  .status.live { color: var(--text-success); }
-  .modes { display: inline-flex; padding: var(--sp-025); border-radius: var(--r-md); background: var(--bg-surface-sunken); }
-  .mode {
-    all: unset;
-    display: inline-flex;
-    align-items: center;
-    gap: var(--sp-050);
-    padding: var(--sp-025) var(--sp-100);
-    border-radius: var(--r-sm);
-    color: var(--text-secondary);
-    font-size: var(--fs-075);
-    cursor: pointer;
-  }
-  .mode[aria-pressed='true'] { background: var(--bg-raised); color: var(--text-primary); font-weight: var(--fw-semibold); box-shadow: var(--shadow-raised); }
-  .mode:focus-visible { outline: var(--bw-ring) solid var(--focus-ring); }
   .seam { align-self: stretch; inline-size: var(--bw-hairline); margin-inline: var(--sp-050); background: var(--border-subtle); }
-  .faces { all: unset; display: inline-flex; cursor: pointer; border-radius: var(--r-md); padding: var(--sp-025); }
-  .faces:focus-visible { outline: var(--bw-ring) solid var(--focus-ring); }
-  .people { display: grid; gap: var(--sp-100); min-inline-size: var(--layout-gallery-card); }
-  .people-title { margin: 0; font-weight: var(--fw-semibold); }
-  .person { display: flex; align-items: center; gap: var(--sp-100); }
-  .person-name { flex: 1 1 auto; }
   .small { font-size: var(--fs-075); }
   .follow-note {
     position: absolute;
@@ -1573,7 +1443,6 @@
   @media (width < 600px) {
     .board :global(.top-left) { inset-block-start: var(--sp-100); inset-inline-start: var(--sp-100); max-inline-size: calc(100% - 2 * var(--sp-100) - var(--sp-1600)); }
     .board :global(.top-right) { inset-block-start: var(--sp-100); inset-inline-end: var(--sp-100); }
-    .status { display: none; }
     .dock { inset-block-end: var(--sp-100); }
     .board :global(.bottom-left) { display: none; }
     .corner { inset-block-end: calc(var(--sp-100) + var(--density-control-md-min) + var(--sp-300)); inset-inline-end: var(--sp-100); }
