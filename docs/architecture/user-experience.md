@@ -1673,8 +1673,8 @@ The role reviews and the walks of 2026-10-31 and 2026-11-01, by number.
 | 96 — tables scroll sideways on phones | §5.12 |
 | 97 — reserved short names said only after submit | §5.10 |
 
-Nothing in the findings is left unanswered. One suggestion is answered differently, with its
-reason: dashboards stay in the Goals module (§2.2).
+Nothing in the findings is left unanswered. Dashboards leave Goals for the product Insight
+(§2.2).
 
 ---
 
