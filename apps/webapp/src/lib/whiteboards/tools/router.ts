@@ -165,6 +165,8 @@ export function doubleClicked(pointer: PointerInfo, world: World): readonly Effe
 
 /** A pointer the browser took back (`pointercancel`, `lostpointercapture`). */
 export function pointerCancel(s: RouterState, pointerId: number): Step<RouterState> {
+  // A finger the pinch does not hold, a third, was ignored when it came and is when it goes.
+  if (s.twoFinger && !s.touches.has(pointerId)) return { state: s, effects: [] };
   const touches = new Map(s.touches);
   touches.delete(pointerId);
   // A cancelled finger of two is no tap; the other starts nothing until it lifts.
@@ -173,6 +175,7 @@ export function pointerCancel(s: RouterState, pointerId: number): Step<RouterSta
 
 export function pointerUp(s: RouterState, pointer: PointerInfo, world: World): Step<RouterState> {
   const touch = s.touches.get(pointer.id);
+  if (s.twoFinger && !touch) return { state: s, effects: [] };
   const touches = new Map(s.touches);
   touches.delete(pointer.id);
   if (s.twoFinger) {

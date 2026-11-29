@@ -158,6 +158,17 @@ test('two fingers zoom by their distance and keep the board point under their mi
   assert.deepEqual([one.gesture, pointerMove(one, touch({ x: 300, y: 300 }), world('STROKE')).effects], [undefined, []], 'the finger left starts nothing');
 });
 
+test('a third finger down and up leaves the pinch running (§5.3)', () => {
+  let s = pointerDown(IDLE, touch({ x: 100, y: 100 }), world('select')).state;
+  s = pointerDown(s, touch({ x: 200, y: 100 }, 2), world('select')).state;
+  s = pointerDown(s, touch({ x: 400, y: 400 }, 3), world('select')).state;
+  for (const lift of [pointerUp(s, touch({ x: 400, y: 400 }, 3, 100), world('select')).state, pointerCancel(s, 3).state]) {
+    assert.equal(lift.gesture?.kind, 'pinch', 'the third finger ended the pinch');
+    const step = pointerMove(lift, touch({ x: 250, y: 100 }, 2), world('select'));
+    assert.equal(step.effects[0]?.kind, 'view', 'the two fingers left no longer move the board');
+  }
+});
+
 test('a long press on the empty board starts the box there; a drag first moves the board', () => {
   let s = pointerDown(IDLE, touch({ x: 900, y: 900 }), world('select')).state;
   const boxing = longPressed(s, world('select'));
