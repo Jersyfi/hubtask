@@ -428,7 +428,12 @@ held 22 to 29 ms; its statement took 13.8 to 23.5 ms under auto_explain's instru
 ms against 23 without, grouped by labels 83 ms (statement 37.6 ms), grouped by due bucket 15 ms.
 Migration 0459 rewrote the views of 800 containers and 200 workspaces in under 0.1 s. Every
 statement held its database budget; end to end, the grouping by ancestor and both groupings across
-the wide hub did not. The server's share there - the heads read with their progress, the rows, the
+the wide hub did not. **An index for the grouping by ancestor was measured on 2026-11-29 and not
+built** ([evidence](../evidence/levels-s4-1000000-2026-11-29.md)), a deviation from its rule of
+200 ms P95: with `wi_on_level_path_idx` (level, path range) the grouping held 246 ms P95 end to
+end, its statement 134.7 ms; without it 561 and 696 ms beside another session's load, its
+statement 161.1 and 117.6 ms. The planner left the index unused and the statement read the same
+177 251 buffers, so it was dropped, and the grouping by ancestor stays over SLO-2 end to end. The server's share there - the heads read with their progress, the rows, the
 readable collections read over 2 000 collections - is *not measured* call by call. *Without
 <level>* on an ancestor grouping's last page and the views at 10⁷ are *not measured*. A connector's reconciliation at volume is *not measured*. Every
 ceiling the code enforces stands beside the largest size measured in
