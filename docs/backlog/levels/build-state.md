@@ -70,14 +70,14 @@ Never two full verification runs at once; nothing runs beside `make gate-selftes
 | S13 Coherence pass | open | | |
 | S14 Presentation | open | | |
 
-**Next step (S4):** P1 of the [S4 record](./stages/s4.md): migration 0461, `deleted_at` on
-`goal`, `dashboard`, `sprint`, `release` and `time_record` (F-2, choice 8). Open for the owner
-from S2: choice 170, with the choices the S2 record names for the owner or the reviewer; from S3,
-choices 196 (built as its proposal, choice 287), 211, 213, 225 (with choice 239's question), 230,
-251, 262 (each built, open to overrule), 273 (built as the specification reads, with a proposal),
-283 (built, open to overrule), 286 (a proposal, the narrower rule built; still open, choice 291),
-290 (the narrower rule built, with a proposal), 299 (built as its proposal, choice 301) and 305 (a
-proposal for UC-INS-21's *Goal*). R15 moves to S13.
+**Next step (S4):** the rest of P2 of the [S4 record](./stages/s4.md): `FindTrashedGoal`, the
+`RestoreGoal` use case and `restoreGoal`, then dashboards in the trash the same way. Open for the
+owner from S2: choice 170, with the choices the S2 record names for the owner or the reviewer; from
+S3, choices 196 (built as its proposal, choice 287), 211, 213, 225 (with choice 239's question),
+230, 251, 262 (each built, open to overrule), 273 (built as the specification reads, with a
+proposal), 283 (built, open to overrule), 286 (a proposal, the narrower rule built; still open,
+choice 291), 290 (the narrower rule built, with a proposal), 299 (built as its proposal, choice 301)
+and 305 (a proposal for UC-INS-21's *Goal*). R15 moves to S13.
 
 ## Stage records
 
