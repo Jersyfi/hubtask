@@ -46804,7 +46804,7 @@ type ClientInterface interface {
 
 	// MarkWorkspaceSampleWithBody Mark an object as sample content
 	//
-	// Marks one object as sample content under a key of the workspace. Marking the same object under the same key again changes nothing; a key that marks another object is refused (`config.sample_taken`). `version` is the object's version as it was made: a goal, a portfolio, a dashboard or a time record has no trash, and removing the samples deletes it only while it still stands at that version - one changed since, or marked without a version, is kept. Needs STRUCTURE on the workspace.
+	// Marks one object as sample content under a key of the workspace. Marking the same object under the same key again changes nothing; a key that marks another object is refused (`config.sample_taken`). `version` is the object's version as it was made: removing the samples takes a goal, a portfolio, a dashboard or a time record only while it still stands at that version - one changed since, or marked without a version, is kept. A goal, a dashboard and a time record go to the trash; a portfolio is deleted. Needs STRUCTURE on the workspace.
 	//
 	// Takes any type of body and a specified content type.
 	//
@@ -46813,7 +46813,7 @@ type ClientInterface interface {
 
 	// MarkWorkspaceSample Mark an object as sample content
 	//
-	// Marks one object as sample content under a key of the workspace. Marking the same object under the same key again changes nothing; a key that marks another object is refused (`config.sample_taken`). `version` is the object's version as it was made: a goal, a portfolio, a dashboard or a time record has no trash, and removing the samples deletes it only while it still stands at that version - one changed since, or marked without a version, is kept. Needs STRUCTURE on the workspace.
+	// Marks one object as sample content under a key of the workspace. Marking the same object under the same key again changes nothing; a key that marks another object is refused (`config.sample_taken`). `version` is the object's version as it was made: removing the samples takes a goal, a portfolio, a dashboard or a time record only while it still stands at that version - one changed since, or marked without a version, is kept. A goal, a dashboard and a time record go to the trash; a portfolio is deleted. Needs STRUCTURE on the workspace.
 	//
 	// Takes a body of the `application/json` content type.
 	//
@@ -71986,7 +71986,7 @@ func (c *Client) ListWorkspaceSamples(ctx context.Context, reqEditors ...Request
 
 // MarkWorkspaceSampleWithBody Mark an object as sample content
 //
-// Marks one object as sample content under a key of the workspace. Marking the same object under the same key again changes nothing; a key that marks another object is refused (`config.sample_taken`). `version` is the object's version as it was made: a goal, a portfolio, a dashboard or a time record has no trash, and removing the samples deletes it only while it still stands at that version - one changed since, or marked without a version, is kept. Needs STRUCTURE on the workspace.
+// Marks one object as sample content under a key of the workspace. Marking the same object under the same key again changes nothing; a key that marks another object is refused (`config.sample_taken`). `version` is the object's version as it was made: removing the samples takes a goal, a portfolio, a dashboard or a time record only while it still stands at that version - one changed since, or marked without a version, is kept. A goal, a dashboard and a time record go to the trash; a portfolio is deleted. Needs STRUCTURE on the workspace.
 //
 // Takes any type of body and a specified content type.
 //
@@ -72005,7 +72005,7 @@ func (c *Client) MarkWorkspaceSampleWithBody(ctx context.Context, contentType st
 
 // MarkWorkspaceSample Mark an object as sample content
 //
-// Marks one object as sample content under a key of the workspace. Marking the same object under the same key again changes nothing; a key that marks another object is refused (`config.sample_taken`). `version` is the object's version as it was made: a goal, a portfolio, a dashboard or a time record has no trash, and removing the samples deletes it only while it still stands at that version - one changed since, or marked without a version, is kept. Needs STRUCTURE on the workspace.
+// Marks one object as sample content under a key of the workspace. Marking the same object under the same key again changes nothing; a key that marks another object is refused (`config.sample_taken`). `version` is the object's version as it was made: removing the samples takes a goal, a portfolio, a dashboard or a time record only while it still stands at that version - one changed since, or marked without a version, is kept. A goal, a dashboard and a time record go to the trash; a portfolio is deleted. Needs STRUCTURE on the workspace.
 //
 // Takes a body of the `application/json` content type.
 //
@@ -131765,7 +131765,7 @@ type ClientWithResponsesInterface interface {
 
 	// MarkWorkspaceSampleWithBodyWithResponse Mark an object as sample content
 	//
-	// Marks one object as sample content under a key of the workspace. Marking the same object under the same key again changes nothing; a key that marks another object is refused (`config.sample_taken`). `version` is the object's version as it was made: a goal, a portfolio, a dashboard or a time record has no trash, and removing the samples deletes it only while it still stands at that version - one changed since, or marked without a version, is kept. Needs STRUCTURE on the workspace.
+	// Marks one object as sample content under a key of the workspace. Marking the same object under the same key again changes nothing; a key that marks another object is refused (`config.sample_taken`). `version` is the object's version as it was made: removing the samples takes a goal, a portfolio, a dashboard or a time record only while it still stands at that version - one changed since, or marked without a version, is kept. A goal, a dashboard and a time record go to the trash; a portfolio is deleted. Needs STRUCTURE on the workspace.
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -131774,7 +131774,7 @@ type ClientWithResponsesInterface interface {
 
 	// MarkWorkspaceSampleWithResponse Mark an object as sample content
 	//
-	// Marks one object as sample content under a key of the workspace. Marking the same object under the same key again changes nothing; a key that marks another object is refused (`config.sample_taken`). `version` is the object's version as it was made: a goal, a portfolio, a dashboard or a time record has no trash, and removing the samples deletes it only while it still stands at that version - one changed since, or marked without a version, is kept. Needs STRUCTURE on the workspace.
+	// Marks one object as sample content under a key of the workspace. Marking the same object under the same key again changes nothing; a key that marks another object is refused (`config.sample_taken`). `version` is the object's version as it was made: removing the samples takes a goal, a portfolio, a dashboard or a time record only while it still stands at that version - one changed since, or marked without a version, is kept. A goal, a dashboard and a time record go to the trash; a portfolio is deleted. Needs STRUCTURE on the workspace.
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -199191,7 +199191,7 @@ func (c *ClientWithResponses) ListWorkspaceSamplesWithResponse(ctx context.Conte
 
 // MarkWorkspaceSampleWithBodyWithResponse Mark an object as sample content
 //
-// Marks one object as sample content under a key of the workspace. Marking the same object under the same key again changes nothing; a key that marks another object is refused (`config.sample_taken`). `version` is the object's version as it was made: a goal, a portfolio, a dashboard or a time record has no trash, and removing the samples deletes it only while it still stands at that version - one changed since, or marked without a version, is kept. Needs STRUCTURE on the workspace.
+// Marks one object as sample content under a key of the workspace. Marking the same object under the same key again changes nothing; a key that marks another object is refused (`config.sample_taken`). `version` is the object's version as it was made: removing the samples takes a goal, a portfolio, a dashboard or a time record only while it still stands at that version - one changed since, or marked without a version, is kept. A goal, a dashboard and a time record go to the trash; a portfolio is deleted. Needs STRUCTURE on the workspace.
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
@@ -199206,7 +199206,7 @@ func (c *ClientWithResponses) MarkWorkspaceSampleWithBodyWithResponse(ctx contex
 
 // MarkWorkspaceSampleWithResponse Mark an object as sample content
 //
-// Marks one object as sample content under a key of the workspace. Marking the same object under the same key again changes nothing; a key that marks another object is refused (`config.sample_taken`). `version` is the object's version as it was made: a goal, a portfolio, a dashboard or a time record has no trash, and removing the samples deletes it only while it still stands at that version - one changed since, or marked without a version, is kept. Needs STRUCTURE on the workspace.
+// Marks one object as sample content under a key of the workspace. Marking the same object under the same key again changes nothing; a key that marks another object is refused (`config.sample_taken`). `version` is the object's version as it was made: removing the samples takes a goal, a portfolio, a dashboard or a time record only while it still stands at that version - one changed since, or marked without a version, is kept. A goal, a dashboard and a time record go to the trash; a portfolio is deleted. Needs STRUCTURE on the workspace.
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //

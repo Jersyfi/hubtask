@@ -27207,7 +27207,7 @@
         "x-hubtask-rest": "generated",
         "x-hubtask-cli": "workspace sample-mark",
         "summary": "Mark an object as sample content",
-        "description": "Marks one object as sample content under a key of the workspace. Marking the same object under the same key again changes nothing; a key that marks another object is refused (`config.sample_taken`). `version` is the object's version as it was made: a goal, a portfolio, a dashboard or a time record has no trash, and removing the samples deletes it only while it still stands at that version - one changed since, or marked without a version, is kept. Needs STRUCTURE on the workspace.\n",
+        "description": "Marks one object as sample content under a key of the workspace. Marking the same object under the same key again changes nothing; a key that marks another object is refused (`config.sample_taken`). `version` is the object's version as it was made: removing the samples takes a goal, a portfolio, a dashboard or a time record only while it still stands at that version - one changed since, or marked without a version, is kept. A goal, a dashboard and a time record go to the trash; a portfolio is deleted. Needs STRUCTURE on the workspace.\n",
         "requestBody": {
           "required": true,
           "content": {
