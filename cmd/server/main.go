@@ -5578,7 +5578,7 @@ func run() error {
 			Runs: importRuns, Objects: mediaObjects, Store: mediaStore, Converters: importConverters,
 			Containers: containers, Buckets: buckets, Labels: labels, Items: items,
 			Applier: backupApplier, Forms: entryGate.Forms, UnitOfWork: unitOfWork, Clock: clockadapter.System{},
-			Ladders:  work.Ladders{Profiles: profiles, Structure: structures},
+			Ladders: work.Ladders{Profiles: profiles, Structure: structures}, Options: modules,
 			MaxBytes: cfg.Request.MaxUploadBytes, SchemaVersion: schemaVersion(), ProductVersion: version,
 			Statuses: work.StatusSettler{
 				Workflow: workflowGate,

@@ -51,6 +51,8 @@ type Runner struct {
 	// Ladders holds every entry the file brings to the ladder of the collection it lands in; nil
 	// holds nothing, as a build without the hierarchy factory does.
 	Ladders Hierarchies
+	// Options asks whether the place uses what the file brings; nil asks nothing.
+	Options OptionAsker
 	// Statuses settles each collection a landed import wrote entries into where its workflows
 	// stand: the rows carry no status of their own. Nil settles nothing.
 	Statuses   StatusSettler
@@ -243,6 +245,10 @@ func (r Runner) perform(
 	if err != nil {
 		return backupdomain.Report{}, nil, nil, err
 	}
+	left, err := r.leaveOut(ctx, run, collection, &result)
+	if err != nil {
+		return backupdomain.Report{}, result.Refused, nil, err
+	}
 	if err := r.relevelAll(ctx, persistence.Scope{TenantID: in.TenantID}, run, collection, &result); err != nil {
 		return backupdomain.Report{}, result.Refused, nil, err
 	}
@@ -288,6 +294,13 @@ func (r Runner) perform(
 	}
 	// What the source carried and the product has no place for is counted with the rest of
 	// what did not land, by reason, so that the person reads one report rather than two.
+	// A part its place does not use is named beside them, under the option's part.
+	for what, n := range left {
+		if report.Withheld == nil {
+			report.Withheld = map[string]int{}
+		}
+		report.Withheld[what] += n
+	}
 	for what, n := range result.Unmapped {
 		if n == 0 {
 			continue
