@@ -37,8 +37,7 @@
   import { announcer } from '../announce.svelte.ts';
   import { keyAct } from './keymap.ts';
   import { isLevelWithIslands } from './islands.ts';
-  import { neighbourOf } from './dock.ts';
-  import { BoardStore } from './store/BoardStore.svelte.ts';
+    import { BoardStore } from './store/BoardStore.svelte.ts';
   import { wheeled } from './tools/hand.ts';
   import { IDLE, handleDown, pointerDown, pointerMove, pointerUp, type RouterState } from './tools/router.ts';
   import type { CommandEffect, PointerInfo, Step, World } from './tools/types.ts';
@@ -62,6 +61,7 @@
   import StepsIsland from './chrome/StepsIsland.svelte';
   import PeopleIsland from './chrome/PeopleIsland.svelte';
   import TitleIsland from './chrome/TitleIsland.svelte';
+  import TextEditor from './chrome/TextEditor.svelte';
   import type { RenderContext } from './stage/render/context.ts';
   import { actor } from '../data/account.svelte.ts';
   import { accounts } from '../data/accounts.svelte.ts';
@@ -202,7 +202,6 @@
 
   const wordsOf = (e: Element) => store.wordsOf(e);
 
-  let editor = $state<HTMLTextAreaElement | undefined>(undefined);
   const edit = (id: string) => store.edit(id);
   const commitEdit = () => store.commitEdit();
 
@@ -247,7 +246,7 @@
         const id = put(effect.args.kind, effect.args.at);
         if (id && (model.get(id)?.kind ?? '') !== 'FRAME') {
           edit(id);
-          void settled().then(() => editor?.focus());
+          void settled().then(() => store.parts.editor?.focus());
         }
         break;
       }
@@ -302,12 +301,6 @@
   function resizeStart(event: PointerEvent, e: Element) {
     event.stopPropagation();
     run(handleDown(router, pointerOf(event), 'resize', e), event);
-  }
-
-  /** "+" beside a note, or Tab while writing in it: the next note, the same colour, and its words. */
-  function addNeighbour(of: Element) {
-    const id = put(of.kind === 'SHAPE' ? 'SHAPE' : 'STICKY', neighbourOf(of), { color_token: of.color_token, width: of.width, height: of.height });
-    if (id) edit(id);
   }
 
   function wheel(event: WheelEvent) {
@@ -454,7 +447,6 @@
     store.view = fit(store.view, box(frame));
   }
 
-  const editingElement = $derived(store.editing ? byId.get(store.editing) : undefined);
   const drafting = $derived(gesture?.kind === 'draw' ? gesture.points : undefined);
   const connecting = $derived.by(() => {
     const from = gesture?.kind === 'connect' ? byId.get(gesture.from) : undefined;
@@ -535,7 +527,7 @@
         handled={writable && chosen && chosen.kind !== 'CONNECTOR' && chosen.kind !== 'STROKE' && !chosen.locked ? chosen : undefined}
         onconnect={handleStart}
         onresize={resizeStart}
-        onneighbour={addNeighbour}
+        onneighbour={(e) => store.addNeighbour(e)}
         {pins}
         openThread={store.openThread}
         onpin={(id) => { store.openThread = id; store.pane = 'comments'; }}
@@ -543,29 +535,7 @@
       />
     </svg>
     <SelectionBar {store} {collections} isGesturing={gesture?.kind === 'move' || gesture?.kind === 'resize'} />
-    {#if editingElement}
-      <textarea
-        class="editor"
-        bind:this={editor}
-        aria-label={t('app.whiteboards.words')}
-        style:inset-inline-start={`${(editingElement.x - store.view.x) * store.view.zoom}px`}
-        style:inset-block-start={`${(editingElement.y - store.view.y) * store.view.zoom}px`}
-        style:inline-size={`${editingElement.width * store.view.zoom}px`}
-        style:block-size={`${editingElement.height * store.view.zoom}px`}
-        bind:value={store.draft}
-        onblur={commitEdit}
-        onkeydown={(event) => {
-          if (event.key === 'Escape') { event.preventDefault(); commitEdit(); store.parts.surface?.focus(); }
-          else if (event.key === 'Tab' && !event.shiftKey && (editingElement.kind === 'STICKY' || editingElement.kind === 'SHAPE')) {
-            event.preventDefault();
-            const from = editingElement;
-            commitEdit();
-            addNeighbour(model.get(from.id) ?? from);
-          }
-        }}
-        maxlength="2000"
-      ></textarea>
-    {/if}
+    <TextEditor {store} />
     <VisuallyHidden><span id="board-canvas-hint">{t(writable ? 'app.whiteboards.hint_write' : 'app.whiteboards.hint_read')}</span></VisuallyHidden>
     <FirstUse {store} {onbegin} />
 
@@ -706,14 +676,4 @@
   .canvas.drawing { cursor: crosshair; }
   .canvas.panning { cursor: grab; }
   .canvas:focus-visible { outline: var(--bw-ring) solid var(--focus-ring); outline-offset: calc(-1 * var(--bw-ring)); }
-  .editor {
-    position: absolute;
-    box-sizing: border-box;
-    padding: var(--sp-100);
-    border: var(--bw-hairline) solid var(--accent-primary);
-    background: var(--bg-raised);
-    color: var(--text-primary);
-    font: inherit;
-    resize: none;
-  }
 </style>

@@ -40,7 +40,7 @@ import { formatDateTime } from '../../i18n/datetime.ts';
 import { messages, t } from '../../i18n/i18n.svelte.ts';
 import { renderProblem } from '../../problem.ts';
 import { keyboardTool } from '../keys.ts';
-import { afterUse } from '../dock.ts';
+import { afterUse, neighbourOf } from '../dock.ts';
 import { keepThenReplace } from '../restore.ts';
 import { sceneKey } from '../scene.ts';
 import type { BoardStart } from '../BoardTemplates.svelte';
@@ -541,6 +541,12 @@ export class BoardStore {
   commitEdit(): void {
     if (this.editing) this.model.update(this.editing, { text: this.draft });
     this.editing = undefined;
+  }
+
+  /** "+" beside a note, or Tab while writing in it: the next note, the same colour, and its words. */
+  addNeighbour(of: Element): void {
+    const id = this.put(of.kind === 'SHAPE' ? 'SHAPE' : 'STICKY', neighbourOf(of), { color_token: of.color_token, width: of.width, height: of.height });
+    if (id) this.edit(id);
   }
 
   // --- The tools ---------------------------------------------------------------------------------
