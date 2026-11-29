@@ -61,7 +61,8 @@ work-surface README says "Once released, the mockups are the binding look"
   functions.
 * **Work-surface rules for boards** (`docs/backlog/work-surface/README.md:314-330`):
   W-1 the surface belongs to the content — islands in four corners + a dock at the foot, together
-  **under 8 % of the surface** (measured by `coverOf` in `apps/webapp/src/lib/whiteboards/dock.ts:62-67`);
+  **under 8 % of the surface** (measured in the browser by the first walk of
+  `apps/webapp/e2e/whiteboardscreen.test.mjs`, which sums the boxes of the islands and the dock);
   W-2 one dock, grouped move · create · draw · conversation · insert, every tool shows its shortcut
   (V, H, N, R, T, L, F, P, M, E, C), shapes in a fan at the tool; W-3 tools spring back, double click
   holds, held space = hand, Esc leads back; W-4 a bar above the selection in a fixed order: colour,

@@ -60,39 +60,41 @@ stays only with a reason the owner accepts. Nothing is reported that was not run
 
 Every view, menu, dialog and deeper page in scope, each mapped to a scene or a rule. The captures
 of today are taken from `main` in stage F0 at 1440, 820 and 390 px, light and dark, and are kept
-outside the repository (`docs/evidence/README.md`).
+outside the repository (`docs/evidence/README.md`). *Where* names where each part lives since F3
+cut the editor apart; the paths under `chrome/`, `stage/` and `store/` are relative to
+`apps/webapp/src/lib/whiteboards/`.
 
 | # | Today | Where | Becomes | Scene or rule |
 |---|---|---|---|---|
-| I-1 | The board: four islands, dock | `BoardCanvas.svelte` | The same frame from design-system components | `board`, `dark` |
-| I-2 | Dock, shape fan, *Insert* menu | `BoardCanvas.svelte`, `dock.ts` | Dock, outline popover, *Insert* with import | `dock` |
-| I-3 | Selection bar, size menu, ⋯ menu | `BoardCanvas.svelte` | The bar per kind, its popovers | `select` |
-| I-4 | *Task from it* pop-out | `BoardCanvas.svelte` | A `Dialog` of size S (G6: a dialog creates), one select of the entry types, fits every width | `select`, `cards` |
-| I-5 | Words edited in a field | `BoardCanvas.svelte` | Editing in place with formats | `text` |
-| I-6 | Edge dots, connector tool, *Connect to…* | `BoardCanvas.svelte` | Handles, sides, heads, label | `connect` |
+| I-1 | The board: four islands, dock | `BoardCanvas.svelte` (the shell), `chrome/*Island.svelte`, `stage/` | The same frame from design-system components | `board`, `dark` |
+| I-2 | Dock, shape fan, *Insert* menu | `chrome/BoardDock.svelte`, `dock.ts` | Dock, outline popover, *Insert* with import | `dock` |
+| I-3 | Selection bar, size menu, ⋯ menu | `chrome/SelectionBar.svelte` | The bar per kind, its popovers | `select` |
+| I-4 | *Task from it* pop-out | `chrome/SelectionBar.svelte` | A `Dialog` of size S (G6: a dialog creates), one select of the entry types, fits every width | `select`, `cards` |
+| I-5 | Words edited in a field | `chrome/TextEditor.svelte` | Editing in place with formats | `text` |
+| I-6 | Edge dots, connector tool, *Connect to…* | `stage/render/Handles.svelte`, `tools/connect.ts`, `chrome/dialogs/ConnectDialog.svelte` | Handles, sides, heads, label | `connect` |
 | I-7 | — | — | Table | `table` |
-| I-8 | The neighbour "+" | `BoardCanvas.svelte` | Tree keys, *Tidy as tree* | `tree` |
-| I-9 | Frames sheet, phone's frame pager | `BoardCanvas.svelte` | Frames pane, frames carry content | `frames` |
-| I-10 | *Picture or file*, the file hint | `BoardCanvas.svelte` | Drop, paste, several, PDF as pages | `media` |
-| I-11 | Guides, *Align top*, *Arrange in a grid* | `BoardCanvas.svelte`, `guides.ts` | Selection box, align, distribute, equal gaps, object menu | `arrange` |
+| I-8 | The neighbour "+" | `stage/render/Handles.svelte`, `store/BoardStore.svelte.ts` | Tree keys, *Tidy as tree* | `tree` |
+| I-9 | Frames sheet, phone's frame pager | `chrome/panes/FramesPane.svelte`, `chrome/FramePager.svelte` | Frames pane, frames carry content | `frames` |
+| I-10 | *Picture or file*, the file hint | `chrome/BoardDock.svelte`, `chrome/FileHint.svelte`, `store/BoardStore.svelte.ts` | Drop, paste, several, PDF as pages | `media` |
+| I-11 | Guides, *Align top*, *Arrange in a grid* | `stage/render/Overlays.svelte`, `chrome/SelectionBar.svelte`, `guides.ts` | Selection box, align, distribute, equal gaps, object menu | `arrange` |
 | I-12 | — | — | Find on the board | `find` |
 | I-13 | Import of the native file in *Contents* | `ContentsView.svelte` | The import dialog, everywhere a board is made | `import` |
-| I-14 | Export sheet | `BoardCanvas.svelte` | Export pane with options | `export` |
-| I-15 | Session sheet, session bar | `BoardCanvas.svelte`, `islands.ts` | Session pane and bar, votes at the end, private mode | `session` |
+| I-14 | Export sheet | `chrome/panes/ExportPane.svelte` | Export pane with options | `export` |
+| I-15 | Session sheet, session bar | `chrome/panes/SessionPane.svelte`, `chrome/SessionStrip.svelte`, `store/sessionstate.svelte.ts`, `islands.ts` | Session pane and bar, votes at the end, private mode | `session` |
 | I-16 | — | — | Presenting, *Bring everyone to me* | `present` |
 | I-17 | Comments sheet, pins | `BoardComments.svelte` | The pane, a comment rewritten | `comments` |
-| I-18 | History sheet, restore dialog | `BoardCanvas.svelte`, `restore.ts` | A version looked at | `history` |
-| I-19 | Entry card, entry picker | `BoardCanvas.svelte` | Entry, page and board cards, several entries, dependency | `cards` |
+| I-18 | History sheet, restore dialog | `chrome/panes/HistoryPane.svelte`, `chrome/dialogs/RestoreDialog.svelte`, `restore.ts` | A version looked at | `history` |
+| I-19 | Entry card, entry picker | `stage/render/Card.svelte`, `chrome/dialogs/EntryDialog.svelte` | Entry, page and board cards, several entries, dependency | `cards` |
 | I-20 | Template dialog, template tiles, *Put a template* | `BoardTemplates.svelte` | One sheet, choice cards with pictures, *Save as template* | `templates`, `empty` |
 | I-21 | Three ways to make a board | `make.ts`, `ContentsView.svelte`, `BoardsForYou.svelte` | One way | `empty`, `home` |
 | I-22 | Whiteboards' home: *For you · All · Templates* | `ProductHomeView.svelte`, `BoardsForYou.svelte` | The same, with the workspace's templates and *Import…* | `home` |
 | I-23 | Board card, thumbnail | `BoardCard.svelte`, `BoardThumbnail.svelte` | Thumbnails draw the new kinds | W-7 |
 | I-24 | List view of a board | `BoardList.svelte` | Reads tables as tables | `specification-client.md` §13 |
-| I-25 | Reader's board, offline status, refusals | `BoardCanvas.svelte` | The states, with fullness | `states` |
+| I-25 | Reader's board, offline status, refusals | `chrome/TitleIsland.svelte`, `store/BoardStore.svelte.ts` | The states, with fullness | `states` |
 | I-26 | A board in a page | `LiveEmbed.svelte`, `BoardView.svelte` | Draws every kind; "/" offers it | `embed` |
-| I-27 | *Pointing here* sheet | `BoardCanvas.svelte` | In the pane, unchanged in content | `board` (pane) |
-| I-28 | Board menu | `BoardCanvas.svelte`, `WhiteboardsView.svelte` | Gains *Who can see this*, *Save as template*, *Surface · List* | `export`, `states` |
-| I-29 | Minimap, zoom bar | `BoardCanvas.svelte` | Zoom menu, map taking the arrows | `board` |
+| I-27 | *Pointing here* sheet | `chrome/panes/PointingPane.svelte` | In the pane, unchanged in content | `board` (pane) |
+| I-28 | Board menu | `chrome/TitleIsland.svelte`, `WhiteboardsView.svelte` | Gains *Who can see this*, *Save as template*, *Surface · List* | `export`, `states` |
+| I-29 | Minimap, zoom bar | `chrome/ViewIsland.svelte` | Zoom menu, map taking the arrows | `board` |
 | I-30 | *Help and shortcuts* | `shortcuts.ts` | The board's keys listed | `keys` |
 | I-31 | Administration → Modules; hub settings → Products | settings views | The module's page with four rows | `admin` |
 | I-32 | Search results | search views | A board found by its words | `specification-client.md` §12 |
@@ -117,7 +119,7 @@ server capability, then families of screens, each built whole. `S` is `specifica
 | **F4 The chrome** | The design-system components of `C` §11 with their stories. The board's frame moved onto them. The keys of `C` §11.4 that exist today, in `shortcuts.ts`. #1910 | `C` §11, W-15 | `board`, `dock`, `dark`, `keys` | the five of today; `whiteboardkeys` (new) | The scenes compared; the thirteen points of `research/design.md` §1.13 each gone or answered; `make verify` (the end of the foundation) |
 | **A.1 Choosing and the bar** | W-11, touch (pinch, two fingers, the long press's selection box and menu), the zoom and fit keys, the selection box with handles, the bar's placement and its rows' rules (the locked bar, the unknown kind's bar), the object's menu, the phone's dock, where things land, the scene's size sum with the fullness message (W-14) and the save's pause that grows with it | `C` §2.5, §3.5, §5.2–§5.3, §8.1, §11.2–§11.3, §11.5–§11.6 | `select`, `arrange` (box, menu), `states` | `whiteboardchoose` (new), `whiteboardtouch` (new), `whiteboardwork`, `whiteboardpeers`, `whiteboardframes` | Checkpoint (§5) |
 | **A.2 Arranging** | Rotation, order, lock, frames that carry, the frames pane with *Move up*, *Move down* and Alt+↑/↓, align, distribute, equal gaps, tidy in a grid | `C` §5.1, §5.4–§5.7, §10.3 (the pane) | `arrange`, `frames`, `states` | `whiteboardchoose`, `whiteboardkeys` | Checkpoint |
-| **B Text** | Size as an integer, alignment, formats of `S` §2.4, measured lines, nothing cut, editing in place, far-out drawing. #1919 | `C` §4 | `text` | `whiteboardtext` (new), `whiteboardframes` (performance, after the stage) | Checkpoint |
+| **B Text** | Size as an integer, alignment, formats of `S` §2.4, measured lines, nothing cut, editing in place, far-out drawing. #1919. Today, kept by F3: N places a note and opens its field without focusing it, so typing goes to the board's keys; editing in place puts it right | `C` §4 | `text` | `whiteboardtext` (new), `whiteboardframes` (performance, after the stage) | Checkpoint |
 | **C Connectors, outlines, trees** | Sides, routes, heads, labels, free ends, re-attaching, the handles on a chosen object, *Connect to…*, the twenty outlines, line and fill, tree keys, *Tidy as tree* | `C` §5.6, §5.8, §6 | `connect`, `dock` (outlines), `tree` | `whiteboardconnect` (new) | Checkpoint |
 | **D Tables** | The kind, its cells, paste from a spreadsheet in three ways, the list view | `C` §7 | `table` | `whiteboardtable` (new), `whiteboardframes` (performance, after the stage) | Checkpoint |
 | **E.1 Pictures, files, the embed** | Drop, paste, several, proportions, a PDF as its pages, the embed draws every kind, "/" and a pasted address in a page (L-10) | `C` §8, §12.5 | `media`, `embed` | `whiteboardmedia` (new), `pagewhiteboard` (new) | Checkpoint |
@@ -126,7 +128,7 @@ server capability, then families of screens, each built whole. `S` is `specifica
 | **F-2 Diagram formats** | Excalidraw and its clipboard, draw.io, tldraw, JSON Canvas, with `Html.go` | `S` §6.4.3–§6.4.6 | — | — (server tests) | Their table and fuzz tests (`S` §10.3) |
 | **F-3 The import on the screen** | The import dialog, the preview, the report on the screen and in the pane; pictures and PDFs handed to the board's placing | `C` §9.1 | `import` | `whiteboardimport` (new) | Checkpoint |
 | **G Sessions** | The pane and bar, votes at the end, voting by the bar and by + and −, private mode, presenting, *Bring everyone to me*, the trail, the sound and its token | `C` §10 | `session`, `present` | `whiteboardsession` (new) | Checkpoint |
-| **H Cards, comments, history** | Page and board cards, an address pasted, several entries, *Make it a dependency*, a comment rewritten, a version looked at | `C` §8.7, §11.6, §12; `S` §5 | `cards`, `comments`, `history` | `whiteboardcards` (new) | Checkpoint |
+| **H Cards, comments, history** | Page and board cards, an address pasted, several entries, *Make it a dependency*, a comment rewritten, a version looked at. Today, kept by F3: a card's key link cannot be clicked, as `.card .key` carries `pointer-events: none` | `C` §8.7, §11.6, §12; `S` §5 | `cards`, `comments`, `history` | `whiteboardcards` (new) | Checkpoint |
 | **I Making, finding, governing** | One way to make a board, the fifteen templates, the workspace's templates, the home, find on the board, search by a board's words, *Who can see this*, the administration's rows | `S` §3.3–§3.4, §4.4, §7; `C` §12 | `templates`, `empty`, `home`, `find`, `admin` | `whiteboardnew` (new), `whiteboardfind` (new), `whiteboardtemplate`, `whiteboardscreen` | Checkpoint |
 | **Z1 Coherence** | One fresh reviewer walks the whole inventory at three widths, light and dark, as a reader, a writer and an administrator, and as a newcomer | §3 | all | — | Every finding fixed or answered |
 | **Z2 Close** | `make verify`; the performance walk of `C` §15.3; the use cases' `state`, `checked_by` and *Today*; the subject documents; the ADR; the before-and-after captures | — | — | `whiteboardframes` (`test:performance`) | Green, and every budget of the concept's §11.2 measured |

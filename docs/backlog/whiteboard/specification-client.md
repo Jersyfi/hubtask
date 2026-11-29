@@ -183,8 +183,9 @@ packages/whiteboard/src/      pure: no DOM, no Svelte, node-tested
 
 apps/webapp/src/lib/whiteboards/
   BoardCanvas.svelte            the shell: composes store, stage, chrome (kept at this path)
-  store/BoardStore.svelte.ts    the board's state and its commands
-  store/saving.svelte.ts        A-4's schedule
+  store/BoardStore.svelte.ts    the board's state and its commands; A-4's save and its schedule
+  store/livescene.ts            the scene over the live document: its index, a press, the culling
+  store/placing.ts              where a new object lands, and the grid's step
   store/presence.svelte.ts      awareness: peers, follow, summon, trail, editing
   store/sessionstate.svelte.ts  votes, timer, private mode for the screen
   stage/Stage.svelte            the SVG, the viewport, pointer and key routing
@@ -193,7 +194,7 @@ apps/webapp/src/lib/whiteboards/
   stage/measure.ts              the canvas measurer, font readiness
   tools/*.ts                    one state machine per tool, the router, gestures
   keymap.ts                     every key of the board → a command id
-  commands.ts                   the command registry (bar, menu, palette, keys)
+  commands.ts                   the command registry (bar, menu, palette, keys), from F4
   bars.ts                       §6.3's bar as data
   chrome/*.svelte               islands, dock, bar, panes, dialogs, find, presenter
   media/*.ts                    drop, paste, choose, proportions, PDF pages
@@ -205,6 +206,16 @@ Direction: `chrome/*` and `stage/*` → `store/*` and `commands.ts` → `package
 `tools/*` → `store/*` (they call commands) and `packages/whiteboard` (geometry). A renderer reads
 its element and a render context and calls nothing. Nothing in `store/` imports a component.
 `BoardView.svelte` → `stage/BoardSvg.svelte` → `stage/render/*`.
+
+**As F3 built it.** The save's schedule lives in `BoardStore` beside the live document, with no
+`store/saving.svelte.ts`: the schedule needs the connection, the awareness and the scene the
+store already holds, and `saver.ts` keeps the decisions pure (`isSaver`, `owesSave`). The command
+registry `commands.ts` of this tree comes with the chrome in F4, at `whiteboards/commands.ts`;
+until then the store's methods are its commands, and `store/placing.ts` holds the one pure part
+they share today, `placed()` and `GRID`. `stage/measure.ts`, `bars.ts`, `media/`, `export/` and
+`import/` come with the stages that need them (B, A.1, E.1, E.2, F-3). `BoardView.svelte` draws
+`BoardSvg` from stage E.1 on; until then it draws its own SVG and shares only `render/Unknown.svelte`
+(§2.4).
 
 ### 2.2 `packages/whiteboard` — the pure modules
 
@@ -293,7 +304,8 @@ export function equalGaps(moving: Box, others: readonly Box[], tolerance: number
 export function tidyTree(root: string, elements: readonly Element[], direction: TreeDirection): Map<string, Point>;
 
 // saver.ts — §3.5
-export function isSaver(states: ReadonlyMap<number, unknown>, self: number): boolean;
+export function isSaver(states: ReadonlyMap<number, unknown>, self: number, silenced?: boolean): boolean;
+export function owesSave(saver: { was: boolean; now: boolean; reconnected: boolean }, scene: () => string, held: string): boolean;
 export function pauseFor(sceneBytes: number): number;   // ms: 1,200 up to 1 MiB, evenly to 10,000 at 4 MiB
 
 // zip.ts, csv.ts, pdf.ts — §9
@@ -396,7 +408,18 @@ interface RenderContext {
 | `render/Handles.svelte` | the selection's box and its handles (§5.2, design-system `HandleSet` §11.1) | `CANVAS:1734-1750` | `.handle`, `.dot-handle`, `[data-board-handle]`, `[data-board-plus]` |
 
 Every object `<g>` carries `transform="rotate(r cx cy)"` when rotated (§5.1) and the classes
-`chosen` and `locked`. `BoardView.svelte` draws `BoardSvg` with `isInteractive: false` (§8.6).
+`chosen` and `locked`. `BoardView.svelte` draws `BoardSvg` with `isInteractive: false` (§8.6),
+from stage E.1 on.
+
+**As F3 built it.** `stage/render/context.ts` holds the `RenderContext` today's markup needs:
+`byId` as a `ReadonlyMap`, `chosen`, `editing` as an id, `isWritable`, and functions for a fill
+and an ink, a note's maker, its words, a card's target, a person's name, a picture's cover, a
+file's record, name, first page and second line, and the three presses a renderer hands back
+(open an entry, tick it, open a file). `zoom`, `layout`, `covered`, `isInteractive` and `colours`
+join it with the stages that draw by them. `BoardSvg` picks a renderer by
+`rendererOf` (`stage/render/pick.ts`): a kind the client does not know (`isKnownKind`) is drawn
+by `Unknown`, whatever its word. `Unknown` takes `isQuiet`, which the read-only embed sets: there
+its words stand in `text.secondary`, on the board in `text.primary`, as before F3.
 
 ### 2.5 One state machine per tool
 
@@ -505,7 +528,7 @@ stage.
 | Step | Moves | Test added beside it |
 |---|---|---|
 | R-1 | `SceneIndex`, `GridIndex` in `packages/whiteboard`; `Board.observe` reports ids. `BoardCanvas` keeps calling `elements()` | `test/sceneindex.test.ts`, `test/spatial.test.ts` (§15.1) |
-| R-2 | `BoardStore` with the live document, save, put, choose, remove, undo; `BoardCanvas` reads the store | `store/commands.test.ts` against a `Y.Doc` without a socket |
+| R-2 | `BoardStore` with the live document, save, put, choose, remove, undo; `BoardCanvas` reads the store | `store/livescene.test.ts` and `store/placing.test.ts` against a `Y.Doc` without a socket |
 | R-3 | `presence.svelte.ts`, `sessionstate.svelte.ts` | `peers.test.ts` extended |
 | R-4 | `BoardSvg` and the renderers, drawing exactly today's markup | the five walks |
 | R-5 | tools and router as reducers reproducing today's gestures (`CANVAS:446-634`) | `tools/*.test.ts` |
