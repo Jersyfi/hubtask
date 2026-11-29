@@ -67,7 +67,7 @@ Never two full verification runs at once; nothing runs beside `make gate-selftes
 | S3 Server: products and options | closed (checkpoint green, review fixed) | in the record | Products and options on the server, cut into P1-P11; the record is [`stages/s3.md`](./stages/s3.md). |
 | S4 Server: the base | closed (checkpoint green, review fixed) | in the record | The base on the server, notes and the functions of every object, with F-2 and F-3 (choice 8), cut into P1-P17; the record is [`stages/s4.md`](./stages/s4.md). |
 | S5 Design-system foundation | closed (checkpoint green, review fixed) | in the record | The design-system foundation, cut into P1-P11; the record is [`stages/s5.md`](./stages/s5.md). |
-| S6 Family: structure | open | | |
+| S6 Family: structure | in progress | in the record | The structure family, scenes #s3 and #s4, cut into P1-P9; the record is [`stages/s6.md`](./stages/s6.md). |
 | S7 Family: views | open | | |
 | S8 Family: parents across places | open | | |
 | S9 Family: products and options | open | | S9 draws *Drafts* and *Verification* as two options, by decision #251, where the mockups still show one switch. |
@@ -77,10 +77,9 @@ Never two full verification runs at once; nothing runs beside `make gate-selftes
 | S13 Coherence pass | open | | |
 | S14 Presentation | open | | |
 
-**Next step (S6):** S6, the structure family, as
-[`specification/build.md`](./specification/build.md) §3 "S6" cuts it; S5's record is
-[`stages/s5.md`](./stages/s5.md). The owner's open items stand under [*Decisions*](#decisions).
-S3's R15 moves to S13.
+**Next step (S6):** P1 of [`stages/s6.md`](./stages/s6.md), the release gate's answer
+`LevelList.release_waiting`, contract first. The owner's open items stand under
+[*Decisions*](#decisions). S3's R15 moves to S13.
 
 ## Decisions
 
@@ -140,6 +139,7 @@ writes premises and choices there, numbered on from the highest number in any st
 - [S3 Server: products and options](./stages/s3.md)
 - [S4 Server: the base, notes and the functions of every object](./stages/s4.md)
 - [S5 Design-system foundation](./stages/s5.md)
+- [S6 Family: structure](./stages/s6.md)
 
 ## Reviews
 
