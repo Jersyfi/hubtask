@@ -13,16 +13,23 @@ import (
 
 const countHubsUsingModules = `-- name: CountHubsUsingModules :many
 SELECT k.key::text AS key,
-  count(sv.scope_id) FILTER (WHERE sv.value = 'true'::jsonb) AS stored_on,
-  count(sv.scope_id) FILTER (WHERE sv.value = 'false'::jsonb) AS stored_off,
-  count(*) AS hubs
-FROM container c
-CROSS JOIN unnest($1::text[]) AS k(key)
-LEFT JOIN setting_value sv
-  ON sv.tenant_id = current_tenant_id() AND sv.level = 'HUB' AND sv.scope_id = c.id AND sv.key = k.key
-WHERE c.tenant_id = current_tenant_id() AND c.type = 'HUB'
-  AND c.deleted_at IS NULL AND c.archived_at IS NULL
-GROUP BY k.key
+  coalesce(s.stored_on, 0)::bigint AS stored_on,
+  coalesce(s.stored_off, 0)::bigint AS stored_off,
+  (SELECT count(*) FROM container h
+    WHERE h.tenant_id = current_tenant_id() AND h.type = 'HUB'
+      AND h.deleted_at IS NULL AND h.archived_at IS NULL)::bigint AS hubs
+FROM unnest($1::text[]) AS k(key)
+LEFT JOIN (
+  SELECT sv.key,
+    count(*) FILTER (WHERE sv.value = 'true'::jsonb) AS stored_on,
+    count(*) FILTER (WHERE sv.value = 'false'::jsonb) AS stored_off
+  FROM setting_value sv
+  JOIN container c ON c.id = sv.scope_id
+  WHERE sv.tenant_id = current_tenant_id() AND sv.level = 'HUB' AND sv.key = ANY($1::text[])
+    AND c.tenant_id = current_tenant_id() AND c.type = 'HUB'
+    AND c.deleted_at IS NULL AND c.archived_at IS NULL
+  GROUP BY sv.key
+) s ON s.key = k.key
 ORDER BY k.key
 `
 
@@ -35,7 +42,8 @@ type CountHubsUsingModulesRow struct {
 
 // Per key, how many of the workspace's live hubs store true, how many false, and how many hubs
 // there are; the caller resolves a hub storing nothing through the levels above. Archived and
-// trashed hubs use nothing.
+// trashed hubs use nothing. The stored rows are narrowed to the keys before they meet the hubs:
+// a hub's options outnumber its switches, and hubs times keys is never built.
 func (q *Queries) CountHubsUsingModules(ctx context.Context, keys []string) ([]CountHubsUsingModulesRow, error) {
 	rows, err := q.db.Query(ctx, countHubsUsingModules, keys)
 	if err != nil {
