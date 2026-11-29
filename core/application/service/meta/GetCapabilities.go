@@ -22,6 +22,7 @@ import (
 	"github.com/Jersyfi/hubtask/core/domain/model/notification"
 	"github.com/Jersyfi/hubtask/core/domain/model/shared"
 	"github.com/Jersyfi/hubtask/core/domain/model/view"
+	"github.com/Jersyfi/hubtask/core/domain/model/whiteboard"
 	"github.com/Jersyfi/hubtask/core/domain/model/work"
 	"github.com/Jersyfi/hubtask/core/domain/service"
 	aiprovider "github.com/Jersyfi/hubtask/core/port/ai"
@@ -586,6 +587,11 @@ func (g GetCapabilities) Execute(ctx context.Context, actor appshared.ActorConte
 			// What one :export answers at most. A client that offers "download this view"
 			// reads it here rather than discovering the bound from a truncated file.
 			"max_export_rows": int64(view.MaxExportRows),
+			// A whiteboard's limits (W-14): a board says how full it is from four fifths of
+			// each, before the limit refuses a save.
+			"max_board_elements":    int64(whiteboard.MaxElements),
+			"max_board_scene_bytes": int64(whiteboard.MaxSceneBytes),
+			"max_board_files":       int64(whiteboard.MaxFiles),
 		},
 		Features: map[string]bool{
 			// What is configured, not what is implemented. A client uses this to decide whether
