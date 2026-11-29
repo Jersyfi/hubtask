@@ -100,6 +100,5 @@ The team's retrospective runs on a board in the team's hub. Anna draws three fra
 * Check 19: not met — text size, alignment and formatted words are not built; the whiteboard concept builds it in stage B (`docs/backlog/whiteboard/build-plan.md` §4).
 * Check 20: not met — words that outgrow their object are not grown into; the whiteboard concept builds it in stage B (`docs/backlog/whiteboard/build-plan.md` §4).
 * Check 23: not met — there is no find on the board; the whiteboard concept builds it in stage I (`docs/backlog/whiteboard/build-plan.md` §4).
-* Check 24: not met — the board says how full it is from four fifths of a limit (`whiteboardchoose`), but no walk yet proves that a save refused with `whiteboards.scene_too_large` is said on the screen; the whiteboard concept builds it in stage A.1 (`docs/backlog/whiteboard/build-plan.md` §4).
 * Check 25: not met — search does not find a board by its words; the whiteboard concept builds it in stage I (`docs/backlog/whiteboard/build-plan.md` §4).
 * Check 26: not met — with the module off, *Contents* still offers the templates; the whiteboard concept builds it in stage I (`docs/backlog/whiteboard/build-plan.md` §4).
