@@ -7,7 +7,7 @@ deployments: [D1, D2, D3, D4, D5, D6, D7]
 serves: [P-03, P-18]
 state: partial
 tasks: []
-checked_by: [core/application/service/whiteboard/Boards_test.go, packages/whiteboard/test/tools.test.ts, packages/whiteboard/test/geometry.test.ts, apps/webapp/src/lib/data/whiteboards.test.ts, core/application/archive/Carried_test.go, test/integration/whiteboard_export_test.go]
+checked_by: [core/application/service/whiteboard/Boards_test.go, packages/whiteboard/test/tools.test.ts, packages/whiteboard/test/geometry.test.ts, apps/webapp/src/lib/data/whiteboards.test.ts, core/application/archive/Carried_test.go, test/integration/whiteboard_export_test.go, core/application/service/whiteboard/SceneVersion_test.go, test/integration/whiteboard_scene_version_test.go]
 ---
 
 # Take a whiteboard out again
@@ -49,7 +49,6 @@ Carla needs the flowchart of the onboarding board in a slide, so she saves its "
 
 ## Today
 
-* Check 1: not met — the native file is version 1; the whiteboard concept builds it in stage F2 (`docs/backlog/whiteboard/build-plan.md` §4).
 * Check 7: not met — an export can leave out a picture without saying so (#1921); the whiteboard concept builds it in stage E.2 (`docs/backlog/whiteboard/build-plan.md` §4).
 * Check 8: not met — not every option this check names is offered; the whiteboard concept builds it in stage E.2 (`docs/backlog/whiteboard/build-plan.md` §4).
 * Check 9: not met — the PDF is one page; the whiteboard concept builds it in stage E.2 (`docs/backlog/whiteboard/build-plan.md` §4).
