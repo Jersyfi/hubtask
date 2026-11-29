@@ -9590,6 +9590,7 @@
   "app.levels.shape_activity_about": "Done, a date, a reminder, one person.",
   "app.levels.shape_fixed": "A level's shape is fixed once it is made.",
   "app.levels.answer": "The workspace's answer — a ladder may decide differently for its place",
+  "app.levels.answer_hub": "This hub's answer — a collection's ladder may decide differently for its place",
   "app.levels.standalone": "May stand without a parent",
   "app.levels.standalone_about": "An entry of this level may stand on its own.",
   "app.levels.nests": "May stand under its own level",

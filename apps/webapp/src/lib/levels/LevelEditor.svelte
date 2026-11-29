@@ -325,7 +325,7 @@
               </ul>
               <p class="why">{t('app.levels.shape_fixed')}</p>
             </div>
-            <p class="lbl">{t('app.levels.answer')}</p>
+            <p class="lbl">{t(current.hub_id ? 'app.levels.answer_hub' : 'app.levels.answer')}</p>
             {#if current.system}
               <p class="why">{t('app.levels.system_fixed')}</p>
             {:else}

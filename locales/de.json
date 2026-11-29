@@ -9590,6 +9590,7 @@
   "app.levels.shape_activity_about": "Erledigt, ein Datum, eine Erinnerung, eine Person.",
   "app.levels.shape_fixed": "Die Form einer Ebene steht fest, sobald sie angelegt ist.",
   "app.levels.answer": "Die Antwort des Arbeitsbereichs — eine Leiter kann für ihren Ort anders entscheiden",
+  "app.levels.answer_hub": "Die Antwort dieses Hubs — die Leiter einer Sammlung kann für ihren Ort anders entscheiden",
   "app.levels.standalone": "Darf ohne übergeordneten Eintrag stehen",
   "app.levels.standalone_about": "Ein Eintrag dieser Ebene darf für sich stehen.",
   "app.levels.nests": "Darf unter der eigenen Ebene stehen",

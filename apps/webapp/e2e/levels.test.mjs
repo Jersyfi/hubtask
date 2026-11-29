@@ -189,6 +189,11 @@ test('chromium: a hub adds a level of its own beside the workspace\'s, which it 
   assert.equal(sent?.body.hub_id, HUB.id, 'the level was not added for the hub');
   assert.match(await row.innerText(), /this hub's own/i);
   assert.equal(await row.getByRole('button', { name: 'More for Chore' }).count(), 1, 'the hub\'s own level offers no change');
+  // Its panel says whose answer it holds: the hub's, not the workspace's.
+  await row.getByRole('button', { name: 'Chore', exact: true }).click();
+  await page.getByText('Shape', { exact: true }).first().waitFor({ timeout: 5_000 });
+  assert.equal(await page.getByText('This hub\'s answer — a collection\'s ladder may decide differently for its place').count(), 1, 'the panel names the hub\'s answer');
+  assert.equal(await page.getByText('The workspace\'s answer', { exact: false }).count(), 0);
   assert.deepEqual(errors(), []);
 });
 
