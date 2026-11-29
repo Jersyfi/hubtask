@@ -984,7 +984,7 @@
         "description": "Until the workspace's trash period ends. Its entries are in no release afterwards and otherwise unchanged. A released one is the hub's record and stays (`releases.released`). Needs WRITE_ITEMS at the hub and Planning's option *Releases* in use there (`module.option_off`).\n",
         "responses": {
           "204": {
-            "description": "Deleted"
+            "description": "Trashed"
           },
           "4XX": {
             "$ref": "#/components/responses/Problem"
@@ -1557,7 +1557,7 @@
         "description": "Until the workspace's trash period ends. Its entries go back to the backlog unchanged. A running or closed sprint is the team's record and stays (`sprints.not_planned`). Needs WRITE_ITEMS at the collection. Needs Planning's option *Sprints* in use at the collection's hub (`module.option_off`).\n",
         "responses": {
           "204": {
-            "description": "Deleted"
+            "description": "Trashed"
           },
           "4XX": {
             "$ref": "#/components/responses/Problem"
@@ -2292,7 +2292,7 @@
         ],
         "responses": {
           "204": {
-            "description": "Deleted"
+            "description": "Trashed"
           },
           "4XX": {
             "$ref": "#/components/responses/Problem"
@@ -3279,7 +3279,7 @@
         ],
         "responses": {
           "204": {
-            "description": "Deleted"
+            "description": "Trashed"
           },
           "4XX": {
             "$ref": "#/components/responses/Problem"
@@ -4835,7 +4835,7 @@
         ],
         "responses": {
           "204": {
-            "description": "Removed"
+            "description": "Trashed"
           },
           "4XX": {
             "$ref": "#/components/responses/Problem"
@@ -72073,7 +72073,7 @@
                 "type": "null"
               }
             ],
-            "description": "Who put it there. Null for a goal, a dashboard, a sprint, a release and a time record, and for anything deleted before the columns existed: those rows were never asked who, and answering from the audit trail would be taking a fact out of a source behind a permission most members do not hold - which is the whole reason this field is on the projection rather than left to a client to join.\n"
+            "description": "Who put it there. Null for a goal, a dashboard, a sprint, a release and a time record, whose rows keep no such column, and for anything deleted before the columns existed: answering from the audit trail would be taking a fact out of a source behind a permission most members do not hold - which is the whole reason this field is on the projection rather than left to a client to join.\n"
           },
           "title": {
             "type": "string",

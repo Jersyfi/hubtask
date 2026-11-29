@@ -436,7 +436,8 @@ The person's own time records are the second: `time_record` (user-experience.md 
 records time through `LogTime` - its key is the identifier the device minted, which the server's
 answer replaces - or, carrying `corrects`, records a correction of that record through
 `CorrectTimeRecord`; a patch changes the record its key names through `UpdateTimeRecord`, a deletion
-deletes it through `DeleteTimeRecord`, each at the version the copy holds as `base_version`. A
+puts it in the trash through `DeleteTimeRecord`, each at the version the copy holds as
+`base_version`. A
 change or a deletion of a record the copy does not hold goes online. A refusal (a locked period, a
 week handed in) is kept and opens as a draft at `/time`. A record recorded and then changed before
 one push still names the minted identifier in its change, which the server does not hold; that
