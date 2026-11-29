@@ -7,10 +7,14 @@ package integration
 
 import (
 	"context"
+	"slices"
 	"testing"
 
+	whiteboardservice "github.com/Jersyfi/hubtask/core/application/service/whiteboard"
+	"github.com/Jersyfi/hubtask/core/application/usecase"
 	domain "github.com/Jersyfi/hubtask/core/domain/model/privacy"
 	"github.com/Jersyfi/hubtask/core/domain/model/shared"
+	"github.com/Jersyfi/hubtask/infrastructure/postgres"
 )
 
 // shownPicture seeds a confirmed PNG the subject uploaded for a usage, to be shown by something
@@ -146,5 +150,41 @@ func TestAnErasureKeepsTheFilesABoardAPageAndAnObjectShow(t *testing.T) {
 			subject.tenant.String(), picture.String()); rows != 1 {
 			t.Errorf("%s no longer names its picture after its uploader's erasure", table)
 		}
+	}
+}
+
+// UC-CNV-08 check 8 and UC-INS-22 check 1: the person's avatar, named by a board they save, is not
+// placed - a board places only uploads staged as attachments - so it stays theirs, and their
+// erasure removes it.
+func TestAnErasureRemovesAnAvatarAWhiteboardSaveDidNotPlace(t *testing.T) {
+	ctx := context.Background()
+	subject := seedSubject(ctx, t, "fritz-"+freshID(t).String()+"@example.org")
+	avatar := shownPicture(ctx, t, subject, "AVATAR")
+	board := freshID(t)
+	if _, err := adminPool(ctx, t).Exec(ctx, `
+		INSERT INTO whiteboard (id, tenant_id, hub_id, title, created_by, created_at, updated_by, updated_at)
+		VALUES ($1, $2, $3, 'Team', $4, now(), $4, now())`,
+		board.String(), subject.tenant.String(), subject.hub.String(), subject.account.String()); err != nil {
+		t.Fatalf("seeding the board: %v", err)
+	}
+	studio := boardStudio(ctx, t)
+	studio.Media = postgres.NewMediaRepository(pageCursors())
+	studio.Sizer = postgres.WhiteboardSceneSizer{}
+	out, err := whiteboardservice.UpdateWhiteboard{Studio: studio}.Descriptor().Handler.Invoke(ctx,
+		writer(subject.tenant, subject.account), usecase.Input{"whiteboard_id": board.String(), "elements": picturesOf(avatar)})
+	if err != nil {
+		t.Fatalf("saving: %v", err)
+	}
+	if got, _ := out["unplaced_media"].([]string); !slices.Equal(got, []string{avatar.String()}) {
+		t.Errorf("unplaced %v, want the avatar", out["unplaced_media"])
+	}
+	if rows := countIn(ctx, t, `SELECT count(*) FROM whiteboard_media WHERE whiteboard_id = $1`, board.String()); rows != 0 {
+		t.Fatalf("%d files placed on the board, want none", rows)
+	}
+
+	fullyErase(t, subject)
+
+	if rows := countIn(ctx, t, `SELECT count(*) FROM media_object WHERE id = $1`, avatar.String()); rows != 0 {
+		t.Error("the erasure kept the avatar a board names")
 	}
 }

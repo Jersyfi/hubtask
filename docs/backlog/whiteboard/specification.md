@@ -1374,12 +1374,16 @@ integration test is §10.1's `TestABoardIsExportedAgainstTheDatabase`.
 
 For every media id the incoming scene names (`Scene.Media()`) that `PlacedBoardMedia` does not
 hold: read them at once (`FindMediaObjects`); an object that is the caller's own
-(`created_by = actor`), READY and not deleted is placed (`AttachMedia`), within the 500 (beyond:
+(`created_by = actor`), READY, not deleted and staged as an attachment
+(`media.Object.Attachable(media.UsageAttachment)`, as an item's attachments and an inventory
+object's files require) is placed (`AttachMedia`), within the 500 (beyond:
 `whiteboards.media_full` 409, the whole save refused, as attaching would be). With `template_id`
 on create, the template's media (`WhiteboardTemplateMedia`) are placed as well. Every other id is
 **not refused**: it is answered in `unplaced_media`. Why not refused: with one saver (A-4), the
 person who put a picture is often not the one who saves; their client places it itself
-(`attachWhiteboardMedia`), and a refusal would refuse every save of the board until then. One
+(`attachWhiteboardMedia`), and a refusal would refuse every save of the board until then. An
+upload staged for another use - an avatar, an import, a workspace's picture - is answered there
+too; `attachWhiteboardMedia` refuses it `media.usage_mismatch`, as an item's attachments do. One
 `whiteboard.media_placed` entry per save that placed anything, its change `placed` the count
 (classification Open). The same transaction; at most two queries.
 

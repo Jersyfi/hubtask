@@ -19,19 +19,23 @@ var (
 	annasPicture = shared.MustParseID("01936f2a-7c1e-7000-8000-00000000c201")
 	privatePic   = shared.MustParseID("01936f2a-7c1e-7000-8000-00000000c202")
 	pending      = shared.MustParseID("01936f2a-7c1e-7000-8000-00000000c203")
+	annasAvatar  = shared.MustParseID("01936f2a-7c1e-7000-8000-00000000c204")
 )
 
-// uploads holds Anna's picture, one on a board of the private hub, and an upload not confirmed.
+// uploads holds Anna's picture, one on a board of the private hub, an upload not confirmed and
+// Anna's own picture of herself, uploaded as her avatar.
 type uploads struct{}
 
 func (uploads) Find(_ context.Context, id shared.ID) (media.Object, error) {
 	switch id {
 	case annasPicture:
-		return media.Object{ID: id, Status: media.StatusReady, CreatedBy: anna}, nil
+		return media.Object{ID: id, Status: media.StatusReady, Usage: media.UsageAttachment, CreatedBy: anna}, nil
 	case privatePic:
-		return media.Object{ID: id, Status: media.StatusReady, CreatedBy: anna}, nil
+		return media.Object{ID: id, Status: media.StatusReady, Usage: media.UsageAttachment, CreatedBy: anna}, nil
 	case pending:
-		return media.Object{ID: id, Status: media.StatusPending, CreatedBy: bert}, nil
+		return media.Object{ID: id, Status: media.StatusPending, Usage: media.UsageAttachment, CreatedBy: bert}, nil
+	case annasAvatar:
+		return media.Object{ID: id, Status: media.StatusReady, Usage: media.UsageAvatar, CreatedBy: anna}, nil
 	}
 	return media.Object{}, shared.ErrNotFound.WithDetail("media.not_found")
 }
@@ -95,6 +99,13 @@ func TestAPictureIsPlacedOnABoard(t *testing.T) {
 	}
 	if err := (AttachWhiteboardMedia{Studio: s}).Execute(context.Background(), actor(anna), other.ID, annasPicture); err != nil {
 		t.Fatalf("the uploader copied: %v", err)
+	}
+	// An upload staged for another use is refused as an item's attachments refuse it.
+	if err := (AttachWhiteboardMedia{Studio: s}).Execute(context.Background(), actor(anna), other.ID, annasAvatar); detail(err) != "media.usage_mismatch" {
+		t.Errorf("the uploader's avatar was placed: %v", err)
+	}
+	if slices.Contains(boards.media[other.ID], annasAvatar) {
+		t.Error("the avatar is held by the board")
 	}
 	for _, c := range []struct {
 		name   string
@@ -237,5 +248,29 @@ func TestASaveAnswersTheFilesItCouldNotPlace(t *testing.T) {
 	if len(boards.media[board.ID]) != 0 || saved["file_count"] != 0 || len(boards.boards[board.ID].Scene.Elements) != 3 {
 		t.Errorf("placed %v, answered %v files, saved %d objects; want nothing placed and the three saved",
 			boards.media[board.ID], saved["file_count"], len(boards.boards[board.ID].Scene.Elements))
+	}
+}
+
+// UC-CNV-08 check 8: the saver's own upload staged for another use - here her avatar - is not
+// placed and not refused; the save names it among the files it could not place.
+func TestASaveDoesNotPlaceAnUploadStagedForAnotherUse(t *testing.T) {
+	s, boards, _ := studio(gate{})
+	s.Media = uploads{}
+	ctx := context.Background()
+	board, _, err := CreateWhiteboard{Studio: s}.Execute(ctx, actor(anna), CreateWhiteboardCommand{HubID: hub, Title: "Team"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	saved, err := UpdateWhiteboard{Studio: s}.Descriptor().Handler.Invoke(ctx, actor(anna), usecase.Input{
+		"whiteboard_id": board.ID.String(), "elements": pictures(annasPicture, annasAvatar),
+	})
+	if err != nil {
+		t.Fatalf("a save naming the saver's avatar was refused: %v", err)
+	}
+	if got, _ := saved["unplaced_media"].([]string); !slices.Equal(got, []string{annasAvatar.String()}) {
+		t.Errorf("unplaced %v, want the avatar alone", saved["unplaced_media"])
+	}
+	if got := boards.media[board.ID]; !slices.Equal(got, []shared.ID{annasPicture}) {
+		t.Errorf("placed %v, want the picture alone", got)
 	}
 }

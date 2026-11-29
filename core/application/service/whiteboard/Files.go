@@ -82,6 +82,10 @@ func (h AttachWhiteboardMedia) Execute(ctx context.Context, actor appshared.Acto
 			return shared.ErrNotFound.WithDetail("whiteboards.media_not_found")
 		}
 	}
+	// An avatar or an import is not a board's to show, and an erasure would keep it once placed.
+	if err := object.Attachable(media.UsageAttachment); err != nil {
+		return err
+	}
 	return h.Studio.UnitOfWork.Within(ctx, actor.PersistenceScope(), func(ctx context.Context) error {
 		if _, err := h.Studio.find(ctx, board.ID, true, false); err != nil {
 			return err
@@ -150,7 +154,7 @@ func (h AttachWhiteboardMedia) Descriptor() usecase.Descriptor {
 }
 
 // placeNamed places the files a saved scene names that the board does not hold yet, where they
-// are the saver's own confirmed uploads (S-18). Every other one is answered, not refused: with one
+// are the saver's own confirmed uploads staged as attachments (S-18). Every other one is answered, not refused: with one
 // saver, the person who put a picture is often not the one who saves, and their client places it
 // itself. It runs in the save's transaction, after the board's row is written or locked.
 func (s Studio) placeNamed(ctx context.Context, actor appshared.ActorContext, board domain.Board, scene domain.Scene) ([]shared.ID, error) {
@@ -177,7 +181,7 @@ func (s Studio) placeNamed(ctx context.Context, actor appshared.ActorContext, bo
 	}
 	own := map[shared.ID]bool{}
 	for _, object := range objects {
-		if object.CreatedBy == actor.AccountID && object.Status == media.StatusReady && object.DeletedAt == nil {
+		if object.CreatedBy == actor.AccountID && object.Status == media.StatusReady && object.Attachable(media.UsageAttachment) == nil {
 			own[object.ID] = true
 		}
 	}
