@@ -17,16 +17,17 @@
 
   import { untrack } from 'svelte';
   import {
-    Button, Callout, Checkbox, DetailPage, EmptyState, Icon, IconButton, Input, Menu, Radio, Select, Spinner,
+    Button, Callout, Checkbox, DetailPage, EmptyState, Icon, IconButton, Input, LevelChip, Menu, Select, Spinner,
     StateLozenge, Switch, type MenuItem,
   } from '@hubtask/design-system/components';
+  import { labelTokens } from '@hubtask/design-system';
   import type { IconName } from '@hubtask/design-system/icons';
   import type { Level, LevelChange, TransportError } from '@hubtask/sync-engine';
 
   import { adminTrail } from '../lib/administration/trail.ts';
   import { holdsHere } from '../lib/data/capability.svelte.ts';
   import { entryTypes, keyFrom, TYPE_ICONS } from '../lib/data/entrytypes.svelte.ts';
-  import { canSwap, childChoices, levelLabel, namedParams, shapesAt } from '../lib/data/levelorder.ts';
+  import { canSwap, childChoices, levelColour, levelLabel, namedParams, shapesAt } from '../lib/data/levelorder.ts';
   import { levelRows } from '../lib/data/levelrows.svelte.ts';
   import FailureNote from '../lib/frame/FailureNote.svelte';
   import { page } from '../lib/frame/page.svelte.ts';
@@ -60,6 +61,7 @@
   const labelOf = (level: Level) => levelLabel(level, language, t);
   const iconOf = (level: Level) => ((TYPE_ICONS as readonly string[]).includes(level.icon) ? level.icon : DEFAULT_ICON[level.shape] ?? 'tag') as IconName;
   const typesOn = (level: Level) => entryTypes.all.filter((type) => !type.archived && (type.level_key ?? type.level) === (level.system ? level.shape : level.key));
+  const colourOf = (level: Level) => levelColour(level, typesOn(level), labelTokens);
 
   let failure = $state<string | undefined>(undefined);
 
@@ -123,7 +125,7 @@
     }
   }
 
-  function rowMenu(level: Level, index: number): MenuItem[] {
+  function rowMenu(level: Level): MenuItem[] {
     const reason = t('app.levels.move_within_shape');
     return [
       { id: 'open', label: t('app.levels.open', { level: labelOf(level) }) },
@@ -131,7 +133,7 @@
       { id: 'below', label: t('app.levels.insert_below'), disabledReason: isWaiting ? t('app.levels.gate_add_reason') : undefined },
       { id: 'up', label: t('app.levels.move_up'), hasSeparatorBefore: true, disabledReason: canSwap(levels, level.key, -1) ? undefined : reason },
       { id: 'down', label: t('app.levels.move_down'), disabledReason: canSwap(levels, level.key, 1) ? undefined : reason },
-    ].map((item) => (index < 0 ? item : item));
+    ];
   }
 
   function onRowMenu(level: Level, index: number, id: string) {
@@ -187,7 +189,7 @@
     }
   }
 
-  const iconOptions = TYPE_ICONS.map((icon) => ({ value: icon, label: icon }));
+  const iconItems: MenuItem[] = TYPE_ICONS.map((icon) => ({ id: icon, label: icon, icon }));
 
   const head = $derived({
     title: t('app.levels.title'),
@@ -222,10 +224,18 @@
           {#each levels as level, index (level.key)}
             {#if inserting === index}{@render insertRow()}{/if}
             <div class="tr" role="row" data-level={level.key} data-selected={selected === level.key ? '' : undefined}>
-              {#if mayShape && !isWaiting}<span role="cell" class="grip" aria-hidden="true"><Icon name="grip-vertical" size="sm" /></span>{/if}
+              {#if mayShape && !isWaiting}
+                <!-- The grip is the keyboard's way to what a drag would do (choice 458): its menu
+                     inserts beside the level and moves it within its shape. -->
+                <span role="cell" class="grip">
+                  <Menu label={t('app.page.more_for', { name: labelOf(level) })} items={rowMenu(level)} onselect={(id) => onRowMenu(level, index, id)}>
+                    {#snippet trigger(props)}<IconButton icon="grip-vertical" size="sm" tone="subtle" label={t('app.page.more_for', { name: labelOf(level) })} {...props} />{/snippet}
+                  </Menu>
+                </span>
+              {/if}
               <span role="cell" class="num">{index + 1}</span>
               <span role="cell" class="tt">
-                <span class="ti" aria-hidden="true"><Icon name={iconOf(level)} size="sm" /></span>
+                <span class="ti" data-token={colourOf(level)} aria-hidden="true"><Icon name={iconOf(level)} size="sm" /></span>
                 {#if mayShape && !isWaiting}
                   <button type="button" class="name" onclick={() => (selected = level.key)} aria-expanded={selected === level.key}>{labelOf(level)}</button>
                 {:else}
@@ -240,11 +250,7 @@
                 {:else}<span class="dim" aria-hidden="true">—</span>{/each}
               </span>
               {#if mayShape && !isWaiting}
-                <span role="cell" class="more">
-                  <Menu label={t('app.page.more_for', { name: labelOf(level) })} items={rowMenu(level, index)} onselect={(id) => onRowMenu(level, index, id)}>
-                    {#snippet trigger(props)}<IconButton icon="ellipsis" size="sm" tone="subtle" label={t('app.page.more_for', { name: labelOf(level) })} {...props} />{/snippet}
-                  </Menu>
-                </span>
+                <span role="cell" class="more" aria-hidden="true"><Icon name="chevron-right" size="sm" /></span>
               {/if}
             </div>
           {/each}
@@ -272,17 +278,23 @@
   {#if current && draft}
         <section class="panel" aria-label={labelOf(current)}>
           <header class="ph">
-            <Icon name={iconOf(current)} size="sm" /><strong>{labelOf(current)}</strong>
+            <span class="ti" data-token={colourOf(current)} aria-hidden="true"><Icon name={iconOf(current)} size="sm" /></span><strong>{labelOf(current)}</strong>
             <span class="sp"><IconButton icon="x" size="sm" tone="subtle" label={t('app.levels.close', { level: labelOf(current) })} onclick={() => (selected = undefined)} /></span>
           </header>
           <div class="pad">
             <div class="fld">
               <Input label={t('app.levels.name')} bind:value={draft.name} />
               <Input label={t('app.levels.plural_name')} bind:value={draft.plural} />
-              <Select label={t('app.levels.icon')} options={iconOptions} bind:value={draft.icon} />
+              <div class="iconrow">
+                <span class="lbltext" aria-hidden="true">{t('app.levels.icon')}</span>
+                <span class="ti md" data-token={colourOf(current)} aria-hidden="true"><Icon name={draft.icon as IconName} size="md" /></span>
+                <Menu label={t('app.levels.icon_of', { level: labelOf(current) })} items={iconItems} onselect={(id) => { if (draft) draft.icon = id; }}>
+                  {#snippet trigger(props)}<Button size="sm" {...props} aria-label={t('app.levels.icon_change_for', { level: labelOf(current) })}>{t('app.levels.icon_change')}</Button>{/snippet}
+                </Menu>
+              </div>
             </div>
             {#if others.length > 0}
-              <fieldset class="group">
+              <fieldset class="group fld">
                 <legend class="lbl">{t('app.levels.translations')}</legend>
                 {#each others as locale (locale)}
                   <Input label={t('app.levels.translation_name', { language: locale })} bind:value={draft.translations[locale]!.name} />
@@ -290,13 +302,19 @@
                 {/each}
               </fieldset>
             {/if}
-            <div>
-              <Radio
-                label={t('app.levels.shape')}
-                value={current.shape}
-                disabledReason={t('app.levels.shape_fixed')}
-                options={['TASK', 'WORK_PACKAGE', 'ACTIVITY'].map((shape) => ({ value: shape, label: t(SHAPE_WORD[shape] ?? ''), hint: t(SHAPE_ABOUT[shape] ?? '') }))}
-              />
+            <!-- The shape is fixed once a level is made (LevelChange), so the three are drawn as the
+                 scene's cards with the level's own marked, and no control: the reason is the line below. -->
+            <div class="group">
+              <p class="lbl" id="level-shape">{t('app.levels.shape')}</p>
+              <ul class="shapes" aria-labelledby="level-shape">
+                {#each ['TASK', 'WORK_PACKAGE', 'ACTIVITY'] as shape (shape)}
+                  <li class="opt" data-chosen={current.shape === shape ? '' : undefined} aria-current={current.shape === shape ? 'true' : undefined}>
+                    <span class="rd" aria-hidden="true"></span>
+                    <span><strong class="optname"><span class="sh" data-shape={shape} aria-hidden="true"></span>{t(SHAPE_WORD[shape] ?? '')}</strong><small>{t(SHAPE_ABOUT[shape] ?? '')}</small></span>
+                  </li>
+                {/each}
+              </ul>
+              <p class="why">{t('app.levels.shape_fixed')}</p>
             </div>
             <p class="lbl">{t('app.levels.answer')}</p>
             {#if current.system}
@@ -308,16 +326,22 @@
               <fieldset class="group">
                 <legend class="lbl">{t('app.levels.children')}</legend>
                 {#if current.shape === 'ACTIVITY'}<p class="why">{t('app.levels.children_step')}</p>{/if}
-                {#each childChoices(levels, current.key) as child (child.key)}
-                  <Checkbox
-                    label={labelOf(child)}
-                    checked={draft.children.includes(child.key)}
-                    onchange={(event) => {
-                      const on = (event.currentTarget as HTMLInputElement).checked;
-                      if (draft) draft.children = on ? [...draft.children, child.key] : draft.children.filter((key) => key !== child.key);
-                    }}
-                  />
-                {/each}
+                <div class="below">
+                  {#each childChoices(levels, current.key) as child (child.key)}
+                    <span class="belowone">
+                      <Checkbox
+                        label={labelOf(child)}
+                        isLabelHidden
+                        checked={draft.children.includes(child.key)}
+                        onchange={(event) => {
+                          const on = (event.currentTarget as HTMLInputElement).checked;
+                          if (draft) draft.children = on ? [...draft.children, child.key] : draft.children.filter((key) => key !== child.key);
+                        }}
+                      />
+                      <span aria-hidden="true"><LevelChip name={labelOf(child)} shape={child.shape} colorToken={colourOf(child)} /></span>
+                    </span>
+                  {/each}
+                </div>
                 <p class="why">{t('app.levels.children_about')}</p>
               </fieldset>
             {/if}
@@ -378,25 +402,52 @@
   .types { display: inline-flex; flex-wrap: wrap; gap: var(--sp-050); min-inline-size: 0; }
   .pc { display: inline-flex; align-items: center; gap: var(--sp-050); padding-inline: var(--sp-100); border: var(--bw-hairline) solid var(--border-default); border-radius: var(--r-full); font-size: var(--fs-075); }
   .acts { display: inline-flex; gap: var(--sp-100); }
-  .more { justify-self: end; }
+  .more { justify-self: end; display: inline-flex; color: var(--text-subtle); }
+  .tr[data-selected] .more { color: var(--text-primary); }
 
   .foot { display: flex; flex-wrap: wrap; align-items: flex-start; gap: var(--sp-150); margin-block-start: var(--sp-150); }
   .foot .why { flex: 1 1 var(--layout-field-sm); margin-block-start: var(--sp-100); }
   .foot .dim { flex: 1 1 var(--layout-field-sm); margin-block-start: var(--sp-100); font-size: var(--fs-075); }
-  .ti { display: inline-grid; place-items: center; flex: none; inline-size: var(--sp-300); block-size: var(--sp-300); border-radius: var(--r-sm); background: var(--bg-surface-sunken); color: var(--text-secondary); }
+  .ti { display: inline-grid; place-items: center; flex: none; inline-size: var(--sp-250); block-size: var(--sp-250); border-radius: var(--r-sm); background: var(--tile-bg, var(--bg-surface-sunken)); color: var(--tile-fg, var(--text-secondary)); }
+  .ti.md { inline-size: var(--layout-level-tile); block-size: var(--layout-level-tile); border-radius: var(--r-md); }
+  .ti[data-token='slate'] { --tile-bg: var(--label-slate-bg); --tile-fg: var(--label-slate-fg); }
+  .ti[data-token='blue'] { --tile-bg: var(--label-blue-bg); --tile-fg: var(--label-blue-fg); }
+  .ti[data-token='teal'] { --tile-bg: var(--label-teal-bg); --tile-fg: var(--label-teal-fg); }
+  .ti[data-token='green'] { --tile-bg: var(--label-green-bg); --tile-fg: var(--label-green-fg); }
+  .ti[data-token='lime'] { --tile-bg: var(--label-lime-bg); --tile-fg: var(--label-lime-fg); }
+  .ti[data-token='amber'] { --tile-bg: var(--label-amber-bg); --tile-fg: var(--label-amber-fg); }
+  .ti[data-token='orange'] { --tile-bg: var(--label-orange-bg); --tile-fg: var(--label-orange-fg); }
+  .ti[data-token='red'] { --tile-bg: var(--label-red-bg); --tile-fg: var(--label-red-fg); }
+  .ti[data-token='magenta'] { --tile-bg: var(--label-magenta-bg); --tile-fg: var(--label-magenta-fg); }
+  .ti[data-token='violet'] { --tile-bg: var(--label-violet-bg); --tile-fg: var(--label-violet-fg); }
 
   .panel { border: var(--bw-hairline) solid var(--border-default); border-radius: var(--r-lg); background: var(--bg-surface); }
   .ph { display: flex; align-items: center; gap: var(--sp-100); padding: var(--sp-150) var(--sp-200); border-block-end: var(--bw-hairline) solid var(--border-subtle); }
   .sp { margin-inline-start: auto; }
   .pad { display: grid; gap: var(--sp-200); padding: var(--sp-200); }
-  .fld { display: grid; gap: var(--sp-150); }
+  /* The scene's field grid: each label in a column beside its field. */
+  .fld { display: grid; gap: var(--sp-100); }
+  .fld :global(.field) { display: grid; grid-template-columns: var(--layout-level-label) minmax(0, 1fr); align-items: center; column-gap: var(--sp-150); }
+  .fld :global(.field > .label), .lbltext { color: var(--text-subtle); font-size: var(--fs-075); font-weight: var(--fw-regular); }
+  .iconrow { display: grid; grid-template-columns: var(--layout-level-label) auto auto; justify-content: start; align-items: center; gap: var(--sp-150); }
+  .shapes { display: grid; gap: var(--sp-100); margin: 0; padding: 0; list-style: none; }
+  .opt { display: flex; gap: var(--sp-150); align-items: flex-start; padding: var(--sp-150); border: var(--bw-hairline) solid var(--border-default); border-radius: var(--r-md); }
+  .opt[data-chosen] { border-color: var(--accent-primary); background: var(--accent-primary-subtle); }
+  .opt small { display: block; color: var(--text-secondary); font-size: var(--fs-075); }
+  .optname { display: inline-flex; align-items: center; gap: var(--sp-100); }
+  .rd { flex: none; inline-size: var(--sp-200); block-size: var(--sp-200); margin-block-start: var(--sp-025); border: var(--bw-thick) solid var(--border-strong); border-radius: var(--r-full); }
+  .opt[data-chosen] .rd { border: calc(var(--sp-050) + var(--bw-hairline)) solid var(--accent-primary); }
+  .below { display: flex; flex-wrap: wrap; gap: var(--sp-100) var(--sp-200); }
+  .belowone { display: inline-flex; align-items: center; gap: var(--sp-050); }
   .group { display: grid; gap: var(--sp-100); margin: 0; padding: 0; border: 0; }
+  legend.lbl { padding: 0; margin-block-end: var(--sp-100); }
 
   /* design-system-lint-ignore: `primitive.breakpoint.medium` (600px); a media query cannot read a custom property. */
   @media (width < 600px) {
     .tr, .tbl[data-shaping] .tr { grid-template-columns: var(--sp-300) minmax(0, 1fr) auto; padding-inline: var(--sp-150); }
-    .tbl[data-shaping] .tr { grid-template-columns: var(--sp-300) minmax(0, 1fr) auto var(--sp-400); }
-    .grip, .types { display: none; }
+    .tbl[data-shaping] .tr { grid-template-columns: var(--sp-300) var(--sp-200) minmax(0, 1fr) auto var(--sp-200); }
+    .types { display: none; }
+    .tt { flex-wrap: wrap; row-gap: var(--sp-025); padding-block: var(--sp-100); }
     .insert { grid-template-columns: minmax(0, 1fr); padding-block: var(--sp-100); }
   }
 </style>

@@ -70,3 +70,25 @@ export function namedParams(
   }
   return out;
 }
+
+/** Hubtask's own three in the colours the scenes give them, where no type on them says another. */
+const SYSTEM_COLOURS: Readonly<Record<string, string>> = { TASK: 'blue', WORK_PACKAGE: 'teal', ACTIVITY: 'slate' };
+
+/**
+ * The label colour a level is drawn in. A level carries no colour of its own (choice 461): it
+ * wears the colour of the first type on it, as Story wears its type's green; else Hubtask's own
+ * level its shape's colour, and any other the colour its key picks from the palette, so it is the
+ * same on every screen.
+ */
+export function levelColour(
+  level: Pick<Level, 'key' | 'shape' | 'system'>,
+  types: readonly { color_token: string; position: number }[],
+  palette: readonly string[],
+): string {
+  const first = [...types].filter((each) => each.color_token.trim() !== '').sort((a, b) => a.position - b.position)[0];
+  if (first) return first.color_token.replace(/^label\./, '');
+  if (level.system) return SYSTEM_COLOURS[level.shape] ?? 'slate';
+  let sum = 0;
+  for (const char of level.key) sum = (sum * 31 + char.charCodeAt(0)) % 9973;
+  return palette[sum % palette.length] ?? 'slate';
+}

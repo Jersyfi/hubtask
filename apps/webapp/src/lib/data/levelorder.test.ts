@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 
 import type { Level } from '@hubtask/sync-engine';
 
-import { canSwap, childChoices, levelLabel, namedParams, shapesAt } from './levelorder.ts';
+import { canSwap, childChoices, levelColour, levelLabel, namedParams, shapesAt } from './levelorder.ts';
 
 const level = (key: string, shape: Level['shape'], extra: Partial<Level> = {}): Level => ({
   key, shape, system: false, name: key[0]?.toUpperCase() + key.slice(1), plural_name: null, translations: {}, icon: 'tag',
@@ -55,4 +55,18 @@ test('a refusal names its levels by their names, never by their keys (UC-WRK-47 
     level: 'app.item.type_name{"type":"WORK_PACKAGE"}', child_level: 'Epic', maximum: '8',
   });
   assert.deepEqual(namedParams({ level: 'unknown' }, ranked, 'en', words), { level: 'unknown' });
+});
+
+const PALETTE = ['slate', 'blue', 'teal', 'green', 'lime', 'amber', 'orange', 'red', 'magenta', 'violet'];
+
+test('a level wears the colour of the first type on it, else one its key always picks (choice 461)', () => {
+  assert.equal(levelColour(sys('work_package', 'WORK_PACKAGE'), [], PALETTE), 'teal', 'Hubtask\'s own levels keep the scene\'s colours');
+  assert.equal(levelColour(sys('activity', 'ACTIVITY'), [], PALETTE), 'slate');
+  assert.equal(levelColour(sys('task', 'TASK'), [{ color_token: 'violet', position: 0 }], PALETTE), 'violet', 'a type on it comes first');
+  assert.equal(levelColour(level('story', 'TASK'), [{ color_token: 'red', position: 3 }, { color_token: 'green', position: 2 }], PALETTE), 'green');
+  assert.equal(levelColour(level('story', 'TASK'), [{ color_token: '', position: 0 }, { color_token: 'label.amber', position: 1 }], PALETTE), 'amber');
+  const picked = levelColour(level('feature', 'TASK'), [], PALETTE);
+  assert.ok(PALETTE.includes(picked));
+  assert.equal(levelColour(level('feature', 'TASK'), [], PALETTE), picked, 'the same key, the same colour');
+  assert.notEqual(new Set(['initiative', 'epic', 'feature', 'phase', 'capability'].map((key) => levelColour(level(key, 'TASK'), [], PALETTE))).size, 1, 'every level the same colour');
 });
