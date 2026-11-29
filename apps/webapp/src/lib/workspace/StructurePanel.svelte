@@ -332,7 +332,7 @@
     try {
       await entryTypes.copyHere(type.key, container.id, copyKeyFor(entryTypes.all, type.key), type.name ?? levelName(type.level));
     } catch (error) {
-      failure = renderProblem(error as never, messages);
+      failure = problemOf(error);
     } finally {
       copying = undefined;
     }
@@ -346,7 +346,7 @@
     try {
       await customFields.copyHere(definition.id, container.id);
     } catch (error) {
-      failure = renderProblem(error as never, messages);
+      failure = problemOf(error);
     } finally {
       copying = undefined;
     }
@@ -365,7 +365,7 @@
         await workflows.copyHere(workflow.key, container.id, key);
       }
     } catch (error) {
-      failure = renderProblem(error as never, messages);
+      failure = problemOf(error);
     } finally {
       copying = undefined;
     }
@@ -562,7 +562,7 @@
       }
       await write(wanted, version);
     } catch (error) {
-      failure = renderProblem(error as never, messages);
+      failure = problemOf(error);
     } finally {
       isSaving = false;
     }
@@ -590,7 +590,7 @@
       narrowing = undefined;
     } catch (error) {
       narrowing = undefined;
-      failure = renderProblem(error as never, messages);
+      failure = problemOf(error);
     } finally {
       isSaving = false;
     }
@@ -620,12 +620,13 @@
     return level ? levelLabel(level, messages.locale, t) : key;
   }
 
-  /** A refusal in words, each level key it carries said by the level's name. */
-  function sayRefusal(error: unknown): string {
+  /** A refusal in words, each level key it carries said by the level's name (UC-WRK-47 check 7). */
+  function problemOf(error: unknown) {
     const problem = error as TransportError;
     const params = problem?.params ? namedParams(problem.params as Record<string, string>, levelRows.inUse, messages.locale, t) : undefined;
-    return renderProblem((params ? { ...problem, params } : problem) as TransportError, messages).message;
+    return renderProblem((params ? { ...problem, params } : problem) as TransportError, messages);
   }
+  const sayRefusal = (error: unknown): string => problemOf(error).message;
 
   const relevel = $derived<Relevel | undefined>(
     narrowing && structure?.settings.ladder && values.ladder

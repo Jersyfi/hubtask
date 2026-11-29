@@ -263,3 +263,26 @@ test('chromium: changing the level in the columns says which level leaves and wh
   assert.equal(await page.getByText('The settings were changed meanwhile').count(), 0, 'the own write is not taken for one made elsewhere');
   assert.equal(await page.getByText('1 change').count(), 0, 'nothing is left to save');
 });
+
+test('chromium: a refusal of the ladder names its levels by their names, at the preview and at the write (UC-WRK-47 check 7)', async (t) => {
+  const hub = { ...HUB, name: 'Mobile app' };
+  let refusedAt = 'preview';
+  const { page, ladderBox, written } = await place(t, {
+    container: hub, ladder: HUB_LADDER,
+    preview: () => (refusedAt === 'preview' ? problem('levels.shape_order', { level: 'sub_task', child_level: 'story' }) : undefined),
+    save: () => (refusedAt === 'save' ? problem('levels.shape_order', { level: 'epic', child_level: 'sub_task' }) : undefined),
+  });
+  await ladderBox.getByRole('switch', { name: 'Under itself' }).first().click();
+  await page.getByRole('button', { name: 'Save', exact: true }).click();
+  const refusal = ladderBox.getByText('cannot stand under', { exact: false });
+  await refusal.waitFor({ timeout: 5_000 });
+  assert.match(await refusal.textContent(), /^Story cannot stand under Sub-task: a level below carries no more than the one above/, 'the preview\'s refusal names its levels');
+  assert.equal(patches(written, hub.id).length, 0, 'a refused preview writes nothing');
+
+  refusedAt = 'save';
+  await saved(page, () => page.getByRole('button', { name: 'Save', exact: true }).click());
+  await page.waitForFunction(() => /cannot stand under/.test(document.querySelector('[data-ladder]')?.textContent ?? '') && !/Story cannot stand under Sub-task|story cannot stand under sub_task/.test(document.querySelector('[data-ladder]')?.textContent ?? ''), null, { timeout: 5_000 }).catch(() => undefined);
+  assert.match(await refusal.textContent(), /^Sub-task cannot stand under Epic: a level below carries no more than the one above/, 'the write\'s refusal names its levels');
+  assert.equal(patches(written, hub.id).length, 1, 'the write was sent and refused');
+  assert.equal(await ladderBox.getByText(/sub_task|\bepic\b|\bstory\b/).count(), 0, 'a level is said by its key');
+});
