@@ -553,6 +553,10 @@ func (s *store) HoldsMedia(_ context.Context, boardID, mediaID shared.ID) (bool,
 	return slices.Contains(s.media[boardID], mediaID), nil
 }
 
+func (s *store) PlacedMedia(_ context.Context, boardID shared.ID) ([]shared.ID, error) {
+	return slices.Clone(s.media[boardID]), nil
+}
+
 func (s *store) CountMedia(_ context.Context, boardID shared.ID) (int, error) {
 	return len(s.media[boardID]), nil
 }

@@ -19,6 +19,13 @@ SELECT id, tenant_id, storage_key, file_name, mime_type, byte_size, checksum, us
 FROM media_object
 WHERE id = $1;
 
+-- name: FindMediaObjects :many
+-- Several objects at once, for a board's save that places the saver's own; at most a board's 500.
+SELECT id, tenant_id, storage_key, file_name, mime_type, byte_size, checksum, usage, status,
+       ref_count, created_by, created_at, deleted_at
+FROM media_object
+WHERE tenant_id = current_tenant_id() AND id = ANY(sqlc.arg('ids')::uuid[]);
+
 -- name: SealMediaObject :execrows
 -- The confirmation's write: PENDING becomes READY - or PENDING_SCAN, held for a scanner that could
 -- not answer - carrying the judged type and the measured size. Matches only a live PENDING row,

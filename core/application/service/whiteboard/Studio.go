@@ -108,6 +108,13 @@ type Fullness struct {
 	Files      int
 }
 
+// Saved is what a make or a save answers beside the board: how full it is, and the files its
+// objects name that are not placed on it and were not the saver's to place.
+type Saved struct {
+	Fullness
+	Unplaced []shared.ID
+}
+
 // sceneBytes measures a scene as stored; zero without a Sizer.
 func (s Studio) sceneBytes(scene domain.Scene) (int, error) {
 	if s.Sizer == nil {
@@ -127,6 +134,12 @@ func (s Studio) checkSize(scene *domain.Scene) (int, error) {
 		return 0, err
 	}
 	return size, domain.CheckSceneSize(size)
+}
+
+// savedOutput adds how full the board is and what it could not place to a make's or a save's
+// answer.
+func savedOutput(out usecase.Output, saved Saved) usecase.Output {
+	return unplacedOutput(withFullness(out, saved.Fullness), saved.Unplaced)
 }
 
 // withFullness adds how full the board is to an answer that carries its scene.

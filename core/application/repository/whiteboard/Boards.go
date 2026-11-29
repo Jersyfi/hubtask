@@ -91,6 +91,8 @@ type Boards interface {
 	// HoldsMedia answers whether a board holds a media object already: placing it again is a retry.
 	HoldsMedia(ctx context.Context, boardID, mediaID shared.ID) (bool, error)
 	CountMedia(ctx context.Context, boardID shared.ID) (int, error)
+	// PlacedMedia answers the media a board holds, for a save that places what its objects name.
+	PlacedMedia(ctx context.Context, boardID shared.ID) ([]shared.ID, error)
 	// InsertComment, FindComment, Comments and UpdateComment keep a board's comments (UC-CNV-09);
 	// Comments answers them oldest first, UpdateComment writes at the version expected.
 	InsertComment(ctx context.Context, comment whiteboard.Comment) error

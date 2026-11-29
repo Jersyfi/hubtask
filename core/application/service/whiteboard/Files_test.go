@@ -5,6 +5,8 @@ package whiteboard
 
 import (
 	"context"
+	"slices"
+	"strconv"
 	"testing"
 
 	"github.com/Jersyfi/hubtask/core/application/usecase"
@@ -32,6 +34,16 @@ func (uploads) Find(_ context.Context, id shared.ID) (media.Object, error) {
 		return media.Object{ID: id, Status: media.StatusPending, CreatedBy: bert}, nil
 	}
 	return media.Object{}, shared.ErrNotFound.WithDetail("media.not_found")
+}
+
+func (u uploads) FindMany(ctx context.Context, ids []shared.ID) ([]media.Object, error) {
+	var out []media.Object
+	for _, id := range ids {
+		if object, err := u.Find(ctx, id); err == nil {
+			out = append(out, object)
+		}
+	}
+	return out, nil
 }
 
 func (uploads) ReferencingBoards(_ context.Context, id shared.ID) ([]shared.ID, error) {
@@ -135,5 +147,95 @@ func TestPlacingWhatABoardHoldsAgainIsARetry(t *testing.T) {
 	}
 	if err := (AttachWhiteboardMedia{Studio: s}).Execute(ctx, actor(anna), board.ID, privatePic); detail(err) != "whiteboards.media_full" {
 		t.Fatalf("a new file on a full board answered %v", err)
+	}
+}
+
+func pictures(ids ...shared.ID) []any {
+	out := make([]any, len(ids))
+	for i, id := range ids {
+		out[i] = map[string]any{"id": "i" + strconv.Itoa(i), "kind": "IMAGE", "width": 320.0, "height": 200.0, "media_id": id.String()}
+	}
+	return out
+}
+
+// UC-CNV-08 check 8: a save places the saver's own confirmed uploads its objects name, with one
+// whiteboard.media_placed entry for the save, and a make places them as well.
+func TestASavePlacesTheSaversOwnFiles(t *testing.T) {
+	s, boards, sink := studio(gate{})
+	s.Media = uploads{}
+	ctx := context.Background()
+	made, err := CreateWhiteboard{Studio: s}.Descriptor().Handler.Invoke(ctx, actor(anna), usecase.Input{
+		"hub_id": hub.String(), "title": "Moodboard", "elements": pictures(annasPicture),
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	id := shared.ID(made["id"].(string))
+	if !slices.Contains(boards.media[id], annasPicture) || made["file_count"] != 1 || made["unplaced_media"] != nil {
+		t.Errorf("making placed %v, answered %v files and %v unplaced; want Anna's picture placed", boards.media[id], made["file_count"], made["unplaced_media"])
+	}
+
+	empty, _, err := CreateWhiteboard{Studio: s}.Execute(ctx, actor(anna), CreateWhiteboardCommand{HubID: hub, Title: "Later"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	before := len(sink.entries)
+	saved, err := UpdateWhiteboard{Studio: s}.Descriptor().Handler.Invoke(ctx, actor(anna), usecase.Input{
+		"whiteboard_id": empty.ID.String(), "elements": pictures(annasPicture),
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !slices.Contains(boards.media[empty.ID], annasPicture) || saved["file_count"] != 1 {
+		t.Errorf("saving placed %v and answered %v files", boards.media[empty.ID], saved["file_count"])
+	}
+	placed := 0
+	for _, entry := range sink.entries[before:] {
+		if entry.Action == BoardMediaPlacedAction {
+			placed++
+		}
+	}
+	if placed != 1 {
+		t.Errorf("%d placing entries for the save, want 1", placed)
+	}
+
+	// Saving again places nothing more and writes no placing entry.
+	before = len(sink.entries)
+	if _, err := (UpdateWhiteboard{Studio: s}).Descriptor().Handler.Invoke(ctx, actor(anna), usecase.Input{
+		"whiteboard_id": empty.ID.String(), "elements": pictures(annasPicture),
+	}); err != nil {
+		t.Fatal(err)
+	}
+	for _, entry := range sink.entries[before:] {
+		if entry.Action == BoardMediaPlacedAction {
+			t.Error("a save of what the board holds wrote a placing entry")
+		}
+	}
+}
+
+// UC-CNV-08 check 8: a file the saver did not upload, an unconfirmed one and one that does not
+// exist are not placed and not refused: the save lands and names them in unplaced_media.
+func TestASaveAnswersTheFilesItCouldNotPlace(t *testing.T) {
+	s, boards, _ := studio(gate{})
+	s.Media = uploads{}
+	ctx := context.Background()
+	board, _, err := CreateWhiteboard{Studio: s}.Execute(ctx, actor(bert), CreateWhiteboardCommand{HubID: hub, Title: "Shared"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	unknown := shared.MustParseID("01936f2a-7c1e-7000-8000-00000000c2ff")
+	saved, err := UpdateWhiteboard{Studio: s}.Descriptor().Handler.Invoke(ctx, actor(bert), usecase.Input{
+		"whiteboard_id": board.ID.String(), "elements": pictures(annasPicture, pending, unknown),
+	})
+	if err != nil {
+		t.Fatalf("a save naming files that are not the saver's was refused: %v", err)
+	}
+	want := []string{annasPicture.String(), pending.String(), unknown.String()}
+	if got, _ := saved["unplaced_media"].([]string); !slices.Equal(got, want) {
+		t.Errorf("unplaced %v, want %v", saved["unplaced_media"], want)
+	}
+	if len(boards.media[board.ID]) != 0 || saved["file_count"] != 0 || len(boards.boards[board.ID].Scene.Elements) != 3 {
+		t.Errorf("placed %v, answered %v files, saved %d objects; want nothing placed and the three saved",
+			boards.media[board.ID], saved["file_count"], len(boards.boards[board.ID].Scene.Elements))
 	}
 }

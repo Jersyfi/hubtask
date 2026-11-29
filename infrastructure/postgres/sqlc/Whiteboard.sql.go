@@ -731,6 +731,32 @@ func (q *Queries) NameWhiteboardVersion(ctx context.Context, arg NameWhiteboardV
 	return result.RowsAffected(), nil
 }
 
+const placedBoardMedia = `-- name: PlacedBoardMedia :many
+SELECT media_id FROM whiteboard_media
+WHERE tenant_id = current_tenant_id() AND whiteboard_id = $1::uuid
+`
+
+// The media a board holds, for a save that places the files its objects name.
+func (q *Queries) PlacedBoardMedia(ctx context.Context, whiteboardID pgtype.UUID) ([]pgtype.UUID, error) {
+	rows, err := q.db.Query(ctx, placedBoardMedia, whiteboardID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []pgtype.UUID{}
+	for rows.Next() {
+		var media_id pgtype.UUID
+		if err := rows.Scan(&media_id); err != nil {
+			return nil, err
+		}
+		items = append(items, media_id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const updateWhiteboard = `-- name: UpdateWhiteboard :execrows
 UPDATE whiteboard SET
   title = $1, scene = $2, deleted_at = $3,

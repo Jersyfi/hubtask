@@ -131,6 +131,11 @@ SELECT EXISTS (
   WHERE tenant_id = current_tenant_id() AND whiteboard_id = sqlc.arg('whiteboard_id') AND media_id = sqlc.arg('media_id')
 ) AS held;
 
+-- name: PlacedBoardMedia :many
+-- The media a board holds, for a save that places the files its objects name.
+SELECT media_id FROM whiteboard_media
+WHERE tenant_id = current_tenant_id() AND whiteboard_id = sqlc.arg('whiteboard_id')::uuid;
+
 -- name: CountWhiteboardMedia :one
 SELECT count(*)::int FROM whiteboard_media
 WHERE tenant_id = current_tenant_id() AND whiteboard_id = sqlc.arg('whiteboard_id');

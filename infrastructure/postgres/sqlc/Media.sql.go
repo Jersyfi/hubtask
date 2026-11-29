@@ -204,6 +204,64 @@ func (q *Queries) FindMediaObject(ctx context.Context, id pgtype.UUID) (FindMedi
 	return i, err
 }
 
+const findMediaObjects = `-- name: FindMediaObjects :many
+SELECT id, tenant_id, storage_key, file_name, mime_type, byte_size, checksum, usage, status,
+       ref_count, created_by, created_at, deleted_at
+FROM media_object
+WHERE tenant_id = current_tenant_id() AND id = ANY($1::uuid[])
+`
+
+type FindMediaObjectsRow struct {
+	ID         pgtype.UUID
+	TenantID   pgtype.UUID
+	StorageKey string
+	FileName   *string
+	MimeType   string
+	ByteSize   int64
+	Checksum   *string
+	Usage      string
+	Status     string
+	RefCount   int32
+	CreatedBy  pgtype.UUID
+	CreatedAt  pgtype.Timestamptz
+	DeletedAt  pgtype.Timestamptz
+}
+
+// Several objects at once, for a board's save that places the saver's own; at most a board's 500.
+func (q *Queries) FindMediaObjects(ctx context.Context, ids []pgtype.UUID) ([]FindMediaObjectsRow, error) {
+	rows, err := q.db.Query(ctx, findMediaObjects, ids)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []FindMediaObjectsRow{}
+	for rows.Next() {
+		var i FindMediaObjectsRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.TenantID,
+			&i.StorageKey,
+			&i.FileName,
+			&i.MimeType,
+			&i.ByteSize,
+			&i.Checksum,
+			&i.Usage,
+			&i.Status,
+			&i.RefCount,
+			&i.CreatedBy,
+			&i.CreatedAt,
+			&i.DeletedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const insertCiMedia = `-- name: InsertCiMedia :execrows
 INSERT INTO cmdb_ci_media (tenant_id, ci_id, media_id)
 VALUES (current_tenant_id(), $1, $2)

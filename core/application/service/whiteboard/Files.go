@@ -6,6 +6,7 @@ package whiteboard
 import (
 	"context"
 	"errors"
+	"slices"
 	"strconv"
 
 	appshared "github.com/Jersyfi/hubtask/core/application/shared"
@@ -15,6 +16,7 @@ import (
 	domain "github.com/Jersyfi/hubtask/core/domain/model/whiteboard"
 	"github.com/Jersyfi/hubtask/core/domain/service"
 	"github.com/Jersyfi/hubtask/core/port/audit"
+	"github.com/Jersyfi/hubtask/core/shared/correlation"
 )
 
 // AttachWhiteboardMediaName is the use case's name (UC-CNV-08).
@@ -26,6 +28,8 @@ const BoardMediaPlacedAction audit.Action = "whiteboard.media_placed"
 // MediaObjects reads the uploads a board's files are.
 type MediaObjects interface {
 	Find(ctx context.Context, id shared.ID) (media.Object, error)
+	// FindMany answers the objects of these identifiers the workspace holds, leaving out the rest.
+	FindMany(ctx context.Context, ids []shared.ID) ([]media.Object, error)
 	// ReferencingBoards answers the hubs of the boards that already hold an object.
 	ReferencingBoards(ctx context.Context, mediaID shared.ID) ([]shared.ID, error)
 }
@@ -143,4 +147,78 @@ func (h AttachWhiteboardMedia) Descriptor() usecase.Descriptor {
 			return usecase.Output{"media_id": object.String()}, nil
 		}),
 	})
+}
+
+// placeNamed places the files a saved scene names that the board does not hold yet, where they
+// are the saver's own confirmed uploads (S-18). Every other one is answered, not refused: with one
+// saver, the person who put a picture is often not the one who saves, and their client places it
+// itself. It runs in the save's transaction, after the board's row is written or locked.
+func (s Studio) placeNamed(ctx context.Context, actor appshared.ActorContext, board domain.Board, scene domain.Scene) ([]shared.ID, error) {
+	named := scene.Media()
+	if len(named) == 0 || s.Media == nil {
+		return nil, nil
+	}
+	held, err := s.Boards.PlacedMedia(ctx, board.ID)
+	if err != nil {
+		return nil, err
+	}
+	missing := make([]shared.ID, 0, len(named))
+	for _, id := range named {
+		if !slices.Contains(held, id) {
+			missing = append(missing, id)
+		}
+	}
+	if len(missing) == 0 {
+		return nil, nil
+	}
+	objects, err := s.Media.FindMany(ctx, missing)
+	if err != nil {
+		return nil, err
+	}
+	own := map[shared.ID]bool{}
+	for _, object := range objects {
+		if object.CreatedBy == actor.AccountID && object.Status == media.StatusReady && object.DeletedAt == nil {
+			own[object.ID] = true
+		}
+	}
+	var unplaced, placing []shared.ID
+	for _, id := range missing {
+		if own[id] {
+			placing = append(placing, id)
+		} else {
+			unplaced = append(unplaced, id)
+		}
+	}
+	if len(placing) == 0 {
+		return unplaced, nil
+	}
+	if len(held)+len(placing) > domain.MaxFiles {
+		return nil, shared.ErrConflict.WithDetail("whiteboards.media_full").
+			WithParams(map[string]string{"maximum": strconv.Itoa(domain.MaxFiles)})
+	}
+	for _, id := range placing {
+		if err := s.Boards.AttachMedia(ctx, board.ID, id); err != nil {
+			return nil, err
+		}
+	}
+	return unplaced, s.Audit.Append(ctx, audit.Entry{
+		TenantID: actor.TenantID, OccurredAt: s.Clock.Now(), Action: BoardMediaPlacedAction,
+		Outcome: audit.OutcomeSuccess, Severity: audit.SeverityInfo,
+		ActorKind: actor.Kind, ActorID: actor.AccountID, ActorLabel: actor.AccountName,
+		TargetType: boardTarget, TargetID: board.ID,
+		Context: audit.Context{RequestID: correlation.RequestIDFrom(ctx)},
+		Changes: audit.Changes(audit.Change{Field: "placed", Classification: audit.Open, To: len(placing)}),
+	})
+}
+
+// unplacedOutput names the files a save could not place, only when there are any.
+func unplacedOutput(out usecase.Output, unplaced []shared.ID) usecase.Output {
+	if len(unplaced) > 0 {
+		ids := make([]string, len(unplaced))
+		for i, id := range unplaced {
+			ids[i] = id.String()
+		}
+		out["unplaced_media"] = ids
+	}
+	return out
 }
