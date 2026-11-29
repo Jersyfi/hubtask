@@ -7,7 +7,7 @@ deployments: [D1, D2, D3, D4, D5, D6, D7]
 serves: [P-11, P-18]
 state: partial
 tasks: []
-checked_by: [core/domain/model/servicedesk/Approval_test.go, core/application/service/servicedesk/Approvals_test.go, test/integration/service_desk_approval_test.go, apps/webapp/src/lib/servicedesk/approvals.test.ts, core/application/service/servicedesk/Delegation_test.go]
+checked_by: [core/domain/model/servicedesk/Approval_test.go, core/application/service/servicedesk/Approvals_test.go, test/integration/service_desk_approval_test.go, apps/webapp/src/lib/servicedesk/approvals.test.ts, core/application/service/servicedesk/Delegation_test.go, core/application/service/setting/ModuleGate_test.go]
 ---
 
 # Hand my approvals to someone while I am away
@@ -34,4 +34,4 @@ Mehmet is on leave for two weeks and hands his approvals to Lena from Monday to 
 
 ## Today
 
-* Check 3: not met — approvals need the Service desk today; the option of Workflows is built by the levels concept, stages S3 and S9.
+* Check 3: not met — the web app still offers the delegation only where the Service desk is on, levels concept stage S9.

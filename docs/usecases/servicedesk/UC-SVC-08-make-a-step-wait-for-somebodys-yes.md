@@ -7,7 +7,7 @@ deployments: [D1, D2, D3, D4, D5, D6, D7]
 serves: [P-11, P-18]
 state: partial
 tasks: []
-checked_by: [core/domain/model/work/Workflow_test.go, core/domain/model/servicedesk/Approval_test.go, core/application/service/workflow/Approval_test.go, core/application/service/servicedesk/Approvals_test.go, infrastructure/postgres/WorkflowApproval_test.go, test/integration/service_desk_approval_test.go, core/application/service/servicedesk/ApprovalReminders_test.go, apps/webapp/src/lib/data/workflows.test.ts, core/application/service/privacy/Carried_test.go]
+checked_by: [core/domain/model/work/Workflow_test.go, core/domain/model/servicedesk/Approval_test.go, core/application/service/workflow/Approval_test.go, core/application/service/servicedesk/Approvals_test.go, infrastructure/postgres/WorkflowApproval_test.go, test/integration/service_desk_approval_test.go, core/application/service/servicedesk/ApprovalReminders_test.go, apps/webapp/src/lib/data/workflows.test.ts, core/application/service/privacy/Carried_test.go, core/application/service/setting/ModuleGate_test.go, core/application/service/work/TakeStep_test.go, core/application/service/workflow/WorkflowApprovals_test.go]
 ---
 
 # Make a step wait for somebody's yes
@@ -37,4 +37,4 @@ Lena's workflow for purchases has a step *Approve* from *Asked* to *Ordered*. Sh
 
 ## Today
 
-* Check 7: not met — approvals need the Service desk today; the option of Workflows is built by the levels concept, stages S3 and S9.
+* Check 7: not met — the web app's workflow designer offers an approval whether or not *Approvals* is in use, levels concept stage S9.
