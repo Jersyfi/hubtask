@@ -52,9 +52,8 @@
     </Button>
     <BarSeam />
   {/if}
-  <Button size="sm" tone="subtle" icon="message-square" aria-pressed={store.pane === 'comments'} aria-label={store.openThreads > 0 ? t('app.whiteboards.comments_open', { count: store.openThreads }) : t('app.whiteboards.comments_button')} data-board-sheet="comments" onclick={() => store.togglePane('comments')}>
-    {store.openThreads > 0 ? String(store.openThreads) : ''}
-  </Button>
+  <!-- The open threads' count is a mark on the glyph, as the scene draws it; the name says it. -->
+  <IconButton size="sm" icon="message-circle" tone="subtle" count={store.openThreads > 0 ? store.openThreads : undefined} aria-pressed={store.pane === 'comments'} label={store.openThreads > 0 ? t('app.whiteboards.comments_open', { count: store.openThreads }) : t('app.whiteboards.comments_button')} data-board-sheet="comments" onclick={() => store.togglePane('comments')} />
   {#if !viewport.isCompact}
     <Tooltip text={t('app.whiteboards.history')}>
       <IconButton size="sm" icon="rotate-ccw-clock" tone="subtle" aria-pressed={store.pane === 'history'} label={t('app.whiteboards.history')} data-board-sheet="history" onclick={() => store.togglePane('history')} />

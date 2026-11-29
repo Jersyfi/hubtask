@@ -89,7 +89,7 @@ export const COMMANDS: readonly Command[] = [
   { id: 'view.zoom_in', label: 'app.whiteboards.zoom_in', icon: 'plus', keys: [], aria: undefined, applies: () => true, run: (s) => s.zoomBy(ZOOM_STEP) },
   { id: 'view.zoom_out', label: 'app.whiteboards.zoom_out', icon: 'minus', keys: [], aria: undefined, applies: () => true, run: (s) => s.zoomBy(1 / ZOOM_STEP) },
   { id: 'view.zoom_reset', label: 'app.whiteboards.zoom_reset', icon: 'search', keys: [], aria: undefined, applies: () => true, run: (s) => s.zoomReset() },
-  { id: 'view.fit', label: 'app.whiteboards.fit', icon: 'maximize-2', keys: [], aria: undefined, applies: () => true, run: (s) => s.fitAll() },
+  { id: 'view.fit', label: 'app.whiteboards.fit', icon: 'scan', keys: [], aria: undefined, applies: () => true, run: (s) => s.fitAll() },
   { id: 'view.map', label: 'app.whiteboards.minimap', icon: 'map', keys: [], aria: undefined, applies: () => true, run: (s) => s.toggleMap() },
 ];
 

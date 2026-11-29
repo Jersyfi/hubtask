@@ -73,7 +73,7 @@
       {/snippet}
     </Menu>
     <Tooltip text={t('app.whiteboards.fit')}>
-      <IconButton size="sm" icon="maximize-2" tone="subtle" label={t('app.whiteboards.fit')} onclick={() => command('view.fit').run(store)} />
+      <IconButton size="sm" icon={command('view.fit').icon} tone="subtle" label={t('app.whiteboards.fit')} onclick={() => command('view.fit').run(store)} />
     </Tooltip>
     {#if !viewport.isCompact}<BarSeam />{/if}
     <Tooltip text={t(map_.label)}>

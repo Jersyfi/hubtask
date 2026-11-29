@@ -53,6 +53,8 @@ test('a step that cannot be taken says why; the view\'s commands act on the view
   for (const id of ['view.zoom_in', 'view.zoom_out', 'view.zoom_reset', 'view.fit', 'view.map']) command(id).run(s);
   assert.deepEqual(s.calls, [`zoom ${ZOOM_STEP}`, `zoom ${1 / ZOOM_STEP}`, 'reset', 'fit', 'map']);
   assert.throws(() => command('nothing'));
+  // Fit is drawn as the scene's corner frame.
+  assert.equal(command('view.fit').icon, 'scan');
 });
 
 test('the board\'s keys: unique ids, a place each, and no key bound twice in one place', () => {
