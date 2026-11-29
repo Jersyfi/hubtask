@@ -159,6 +159,8 @@
   aria-labelledby={titleId}
   oncancel={(event) => event.preventDefault()}
   onclose={(event) => {
+    // A task after the element closed: the echo of this sheet's own close is ignored; any other
+    // counts only while the element is still closed, as it may have opened again in between.
     if (isClosedHere) isClosedHere = false;
     else if (!event.currentTarget.open) close();
   }}

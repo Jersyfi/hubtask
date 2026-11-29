@@ -266,8 +266,9 @@
 <!-- `oncancel` is refused rather than allowed: the platform would close this dialog, and the rule
      is that `Escape` closes the topmost layer, which may be a popover opened from inside it. The
      keydown handler above has already asked the register by the time this fires.
-     `close` is queued as a task after the element closes, so it can arrive after the dialog was
-     opened again within that task; only an element still closed means it was closed. -->
+     `close` comes a task after the element closed. The one after this dialog's own close is its
+     echo and is ignored; any other counts only while the element is still closed, since the
+     dialog may have been opened again in between. -->
 <dialog
   class="dialog"
   data-wide={isWide && !size ? '' : undefined}

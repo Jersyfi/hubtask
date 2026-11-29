@@ -192,8 +192,8 @@
   aria-labelledby={titleId}
   oncancel={(event) => event.preventDefault()}
   onclose={(event) => {
-    // Queued as a task after the element closes: it can arrive after the drawer was opened again
-    // within that task, and only an element still closed means it was closed.
+    // A task after the element closed: the echo of this drawer's own close is ignored; any other
+    // counts only while the element is still closed, as it may have opened again in between.
     if (isClosedHere) isClosedHere = false;
     else if (!event.currentTarget.open) close();
   }}
