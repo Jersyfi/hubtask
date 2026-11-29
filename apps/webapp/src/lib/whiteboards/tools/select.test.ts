@@ -28,7 +28,7 @@ test('a press on an object chooses it, Shift adds it or takes it out, and the ch
   assert.deepEqual(down(pointer({ x: 5, y: 5 }), world({ selected: ['n1'] }), NOTE).effects, [], 'a chosen object stays chosen with the rest');
   assert.deepEqual(down(pointer({ x: 5, y: 5 }, true), world({ selected: ['n2'] }), NOTE).effects[0], { kind: 'command', id: 'select.choose', args: { ids: ['n2', 'n1'] } });
   assert.deepEqual(down(pointer({ x: 5, y: 5 }, true), world({ selected: ['n1', 'n2'] }), NOTE).effects[0], { kind: 'command', id: 'select.choose', args: { ids: ['n2'] } });
-  assert.deepEqual(down(pointer({ x: 5, y: 5 }), world(), NOTE).state, { kind: 'move', startX: 5, startY: 5, anchor: 'n1', originX: 0, originY: 0, guides: [] });
+  assert.deepEqual(down(pointer({ x: 5, y: 5 }), world(), NOTE).state, { kind: 'move', startX: 5, startY: 5, anchor: 'n1', originX: 0, originY: 0, guides: [], isStill: true });
 });
 
 test('a connector is chosen, not dragged; a reader drags nothing', () => {

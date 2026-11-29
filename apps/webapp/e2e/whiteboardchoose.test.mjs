@@ -255,6 +255,26 @@ test('chromium: a right click and Shift+F10 open the object\'s menu, each act wi
   assert.deepEqual(failures, []);
 });
 
+test('chromium: a click that jitters 3 px on a note moves nothing and saves nothing (§2.5)', async (t) => {
+  const browser = await sharedChromium(t);
+  const { page, context, failures, saved, canvas } = await open(browser);
+  t.after(() => context.close());
+  const at = await screenOf(page, 80, 70);
+  await page.mouse.move(at.x, at.y);
+  await page.mouse.down();
+  await page.mouse.move(at.x + 3, at.y, { steps: 3 });
+  await page.mouse.up();
+  assert.deepEqual(await chosen(canvas), ['Pairing'], 'the click did not choose the note');
+  // Another note taken off makes a save: it carries the first where it stood, and one step undoes the taking off.
+  const other = await screenOf(page, 80, 390);
+  await page.mouse.click(other.x, other.y);
+  await page.keyboard.press('Delete');
+  await page.waitForResponse((response) => response.request().method() === 'PATCH' && response.url().endsWith(BOARD_ID), { timeout: 10_000 });
+  const first = saved.at(-1).elements.find((e) => e.id === 'n1');
+  assert.deepEqual([first.x, first.y], [0, 0], 'the click that jittered moved the note');
+  assert.deepEqual(failures, []);
+});
+
 test('chromium: a note put by its key lands where the pointer last was, and a second never stands on the first (§8.1, L-5)', async (t) => {
   const browser = await sharedChromium(t);
   const { page, context, failures, saved, canvas } = await open(browser);

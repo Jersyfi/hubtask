@@ -29,7 +29,7 @@
 
   const { store, collections }: Props = $props();
   /** A move or a resize is under way: the bar steps out of its way. */
-  const isGesturing = $derived(store.gesture?.kind === 'move' || store.gesture?.kind === 'resize');
+  const isGesturing = $derived((store.gesture?.kind === 'move' && !store.gesture.isStill) || store.gesture?.kind === 'resize');
   const chosen = $derived(store.chosen);
   const byId = $derived(store.byId);
   const view = $derived(store.view);

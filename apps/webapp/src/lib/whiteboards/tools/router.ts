@@ -110,11 +110,13 @@ export function pointerMove(s0: RouterState, pointer: PointerInfo, world: World)
     case 'box':
       return { state: { ...s, gesture: { ...g, to: at } }, effects: [] };
     case 'move': {
-      if (g.copies) {
-        // Alt held: the first drag puts the copy, which the gesture moves from here on.
+      if (g.isStill) {
         if (Math.hypot(at.x - g.startX, at.y - g.startY) * world.view.zoom <= select.STILL_REACH) return { state: s, effects: [] };
-        const { copies: _, ...moving } = g;
-        return { state: { ...s, gesture: moving }, effects: [command('choice.copy', { ids: world.selected })] };
+        const { copies, isStill: _, ...moving } = g;
+        // Alt held: the first drag puts the copy, which the gesture moves from here on.
+        if (copies) return { state: { ...s, gesture: moving }, effects: [command('choice.copy', { ids: world.selected })] };
+        const step = select.moved(moving, at, world);
+        return { state: { ...s, gesture: step.state }, effects: step.effects };
       }
       const step = select.moved(g, at, world);
       return { state: step.state === g ? s : { ...s, gesture: step.state }, effects: step.effects };

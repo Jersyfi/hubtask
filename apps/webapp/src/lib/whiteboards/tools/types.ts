@@ -32,7 +32,7 @@ export type Gesture =
   /** Two fingers: the board point under their start midpoint stays under their midpoint. */
   | { kind: 'pinch'; ids: readonly [number, number]; distance: number; mid: Point; view: Viewport }
   /** `copies`: pressed with Alt, the first drag past the still reach puts a copy of the choice, which then moves (§5.3). */
-  | { kind: 'move'; startX: number; startY: number; anchor: string; originX: number; originY: number; guides: readonly Guide[]; copies?: true }
+  | { kind: 'move'; startX: number; startY: number; anchor: string; originX: number; originY: number; guides: readonly Guide[]; copies?: true; isStill?: true }
   /** A grip dragged: the chosen boxes at the press and their common box, which the grip's opposite side holds. */
   | { kind: 'resize'; grip: Grip; area: Box; items: readonly Placed[] }
   /** `side`: drawn from a quick handle, whose press without a drag puts the neighbour there. */

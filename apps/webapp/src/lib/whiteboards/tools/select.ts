@@ -64,7 +64,8 @@ export function down(pointer: PointerInfo, world: World, hitTarget: Element | un
     const moves = world.isWritable && target.kind !== 'CONNECTOR';
     const copies = pointer.alt && !target.locked ? { copies: true as const } : {};
     return {
-      state: moves ? { kind: 'move', startX: pointer.at.x, startY: pointer.at.y, anchor: target.id, originX: target.x, originY: target.y, guides: [], ...copies } : undefined,
+      // Still until the pointer has gone more than 4 screen px: a click that jitters moves nothing (§2.5).
+      state: moves ? { kind: 'move', startX: pointer.at.x, startY: pointer.at.y, anchor: target.id, originX: target.x, originY: target.y, guides: [], isStill: true, ...copies } : undefined,
       effects,
     };
   }

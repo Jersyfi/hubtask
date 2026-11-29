@@ -233,3 +233,16 @@ test('a double click on the empty board puts a note there; on an object it edits
   assert.deepEqual(doubleClicked(pointer({ x: 2000, y: 2000 }), world('select', { isWritable: false })), [], 'a reader put a note');
   assert.deepEqual(doubleClicked(pointer({ x: 2000, y: 2000 }), world('STROKE')), [], 'a pen put a note');
 });
+
+test('a mouse press on an object moves it only past 4 screen px; a click that jitters moves nothing (§2.5)', () => {
+  const w = world('select', { selected: ['n1'], view: { x: 0, y: 0, zoom: 2, width: 800, height: 600 } });
+  const down = pointerDown(IDLE, pointer({ x: 50, y: 50 }), w);
+  // At zoom 2 a board step of 1.5 is 3 screen px: still a click.
+  const jitter = pointerMove(down.state, pointer({ x: 51.5, y: 50 }), w);
+  assert.deepEqual(ids(jitter.effects), [], 'a jitter of 3 px moved the object');
+  assert.deepEqual(ids(pointerUp(jitter.state, pointer({ x: 51.5, y: 50 }), w).effects), ['release']);
+  const drag = pointerMove(down.state, pointer({ x: 53, y: 50 }), w);
+  assert.deepEqual(ids(drag.effects), ['move.by'], 'a drag of 6 px did not move the object');
+  const back = pointerMove(drag.state, pointer({ x: 51, y: 50 }), w);
+  assert.deepEqual(ids(back.effects), ['move.by'], 'once moving, a step back within 4 px stopped the move');
+});
