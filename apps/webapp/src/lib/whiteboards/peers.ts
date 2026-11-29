@@ -4,7 +4,7 @@
 // Who else is on a board (UC-CNV-05 check 3): the others' awareness states read as people with a
 // name, a cursor and the middle of their view, and the view of the one being followed.
 
-import type { Point } from '@hubtask/whiteboard';
+import type { Point, Viewport } from '@hubtask/whiteboard';
 
 /** The middle of a person's view and its zoom: what a follower centres on. */
 export interface PeerView { x: number; y: number; zoom: number }
@@ -43,4 +43,9 @@ export function followedViewport(
   if (!leader?.view) return undefined;
   const zoom = leader.view.zoom;
   return { zoom, x: leader.view.x - size.width / zoom / 2, y: leader.view.y - size.height / zoom / 2 };
+}
+
+/** What this device tells of its view: the board point at its middle, and its zoom. */
+export function viewCentre(view: Viewport): PeerView {
+  return { x: view.x + view.width / view.zoom / 2, y: view.y + view.height / view.zoom / 2, zoom: view.zoom };
 }

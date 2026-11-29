@@ -43,7 +43,10 @@
   import { keepThenReplace } from './restore.ts';
   import { BoardStore } from './store/BoardStore.svelte.ts';
 import { GRID } from './store/commands.ts';
-  import { followedViewport, peersOf, stillFollowing, type Peer } from './peers.ts';
+  import { viewCentre } from './peers.ts';
+  import { Presence } from './store/presence.svelte.ts';
+  import { SessionState } from './store/sessionstate.svelte.ts';
+  import { topResults } from './store/votes.ts';
   import BoardComments from './BoardComments.svelte';
   import BoardList from './BoardList.svelte';
   import BoardTemplates, { templateOf, type BoardStart } from './BoardTemplates.svelte';
@@ -62,7 +65,7 @@ import { GRID } from './store/commands.ts';
   import { resolveRequest } from '../data/links.svelte.ts';
   import {
     BOARD_COLOURS, backlinkHref, linkAddress, boardCommentsPath, boardFileName, cardEntries, clockOf, entryOfNote, notesInFrame, peerColour, pictureColours, pinOf,
-    placeCarried, threadsOf, voterKey, whiteboards,
+    placeCarried, threadsOf, whiteboards,
   } from '../data/whiteboards.svelte.ts';
   import { toast } from '../frame/toasts.svelte.ts';
   import { viewport } from '../frame/viewport.svelte.ts';
@@ -97,7 +100,6 @@ import { GRID } from './store/commands.ts';
   type Tool = DockTool | 'LINK';
 
   const NUDGE = 10;
-  const CURSOR_EVERY = 50;
   const MAP = { width: 224, height: 128 };
 
   const store = new BoardStore(untrack(() => board), { wordsOf: (e) => wordsOf(e) });
@@ -192,10 +194,10 @@ import { GRID } from './store/commands.ts';
 
   $effect(() => {
     return untrack(() => {
-      const stopSession = session.observe(sessionChanged);
+      const stopSession = session.observe(sessionState.changed);
       const disconnect = store.connect({
-        awareness: { name: actor.account?.display_name ?? '', view: viewOf() },
-        onPeers: peersChanged,
+        awareness: { name: actor.account?.display_name ?? '', view: viewCentre(view) },
+        onPeers: presence.changed,
         onSynced: () => {
           // An address naming a frame (`/whiteboards/<id>#<frame>`, a page's embed) opens on it.
           const named = decodeURIComponent(location.hash.slice(1));
@@ -212,34 +214,11 @@ import { GRID } from './store/commands.ts';
 
   // --- Who else is here (research §4.1: cursors, presence, follow) ---------------------------------
 
-  let peers = $state<Peer[]>([]);
-  let following = $state<number | undefined>(undefined);
-  let cursorSent = 0;
-
-  const viewOf = () => ({ x: view.x + view.width / view.zoom / 2, y: view.y + view.height / view.zoom / 2, zoom: view.zoom });
-
-  function peersChanged() {
-    const live = store.connection;
-    if (!live) return;
-    const next = peersOf(live.awareness.getStates(), doc.clientID, t('app.whiteboards.someone'));
-    peers = next;
-    following = stillFollowing(next, following);
-    const centred = followedViewport(next, following, view);
-    if (centred) view = { ...view, ...centred };
-  }
-
-  function tellWhere(at?: Point) {
-    const live = store.connection;
-    const now = performance.now();
-    if (!live || now - cursorSent < CURSOR_EVERY) return;
-    cursorSent = now;
-    live.awareness.setLocalStateField('view', viewOf());
-    if (at) live.awareness.setLocalStateField('cursor', { x: Math.round(at.x), y: Math.round(at.y) });
-  }
+  const presence = new Presence(() => store.connection, doc.clientID, { get view() { return view; }, set view(next) { view = next; } });
 
   $effect(() => {
     void view.x; void view.y; void view.zoom;
-    untrack(() => tellWhere());
+    untrack(() => presence.tell());
   });
 
   // --- Cards, resolved for the reader --------------------------------------------------------------
@@ -347,7 +326,7 @@ import { GRID } from './store/commands.ts';
   function down(event: PointerEvent) {
     if (event.pointerType !== 'mouse') hasTouched = true;
     if (editing) commitEdit();
-    if (following !== undefined) following = undefined;
+    if (presence.following !== undefined) presence.following = undefined;
     if (event.pointerType === 'touch') {
       touches2.set(event.pointerId, { x: event.clientX, y: event.clientY, at: performance.now() });
       if (touches2.size === 2) { twoFinger = true; gesture = undefined; return; }
@@ -417,7 +396,7 @@ import { GRID } from './store/commands.ts';
 
   function moveTo(event: PointerEvent) {
     const at = pointOf(event);
-    tellWhere(at);
+    presence.tell(at);
     const g = gesture;
     if (!g) return;
     if (g.kind === 'pan') {
@@ -527,7 +506,7 @@ import { GRID } from './store/commands.ts';
 
   function wheel(event: WheelEvent) {
     event.preventDefault();
-    following = undefined;
+    presence.following = undefined;
     const rect = surface?.getBoundingClientRect();
     const screen = { x: event.clientX - (rect?.x ?? 0), y: event.clientY - (rect?.y ?? 0) };
     if (event.ctrlKey || event.metaKey) view = zoomAt(view, screen, event.deltaY < 0 ? 1.1 : 1 / 1.1);
@@ -559,7 +538,7 @@ import { GRID } from './store/commands.ts';
     if (event.key === 'Escape') {
       // Esc always leads back (W-3): a tool to select, a choice to none, then out to the dock.
       if (store.selected.length === 0 && tool === 'select') (toolbar ?? zoombar)?.querySelector<HTMLElement>('button, select, input')?.focus();
-      store.selected = []; tool = 'select'; held = false; following = undefined; commentAt = undefined; return;
+      store.selected = []; tool = 'select'; held = false; presence.following = undefined; commentAt = undefined; return;
     }
     if (event.key === ' ' && !(writable && chosen?.kind === 'CARD')) {
       event.preventDefault();
@@ -595,7 +574,7 @@ import { GRID } from './store/commands.ts';
     if ((event.key === 'Delete' || event.key === 'Backspace') && store.selected.length > 0) { event.preventDefault(); store.remove(); return; }
     if (event.key === 'Enter' && chosen) { event.preventDefault(); edit(chosen.id); return; }
     if (mod) return;
-    if ((event.key === 'v' || event.key === 'V') && chosen && voting?.open) { event.preventDefault(); vote(chosen.id); return; }
+    if ((event.key === 'v' || event.key === 'V') && chosen && sessionState.voting?.open) { event.preventDefault(); sessionState.vote(chosen.id); return; }
     if (event.key === 'n' || event.key === 'N') { event.preventDefault(); const id = put('STICKY', centre()); if (id) edit(id); return; }
     const next = toolOfKey(event.key, event.altKey || event.shiftKey);
     if (next) { event.preventDefault(); pickTool(next, false); }
@@ -848,72 +827,13 @@ import { GRID } from './store/commands.ts';
 
   // --- Voting and the timer (research §4.2) --------------------------------------------------------
 
-  let voting = $state(untrack(() => session.voting));
-  let results = $state(untrack(() => session.results()));
-  let timerState = $state(untrack(() => session.timer));
-  let now = $state(Date.now());
-  let votesPerPerson = $state('3');
-  let isAnonymous = $state(false);
-  let timerMinutes = $state('5');
-  let wasRunning = false;
-
-  function sessionChanged() {
-    voting = session.voting;
-    results = session.results();
-    timerState = session.timer;
-  }
-
-  const minted = new Map<string, string>();
-  function myKey(): string {
-    const current = voting;
-    const account = actor.account?.id ?? '';
-    if (!current) return account;
-    let kept = minted.get(current.id);
-    if (current.anonymous && !kept) {
-      try { kept = localStorage.getItem(`hubtask.board.voter.${current.id}`) ?? undefined; } catch { kept = undefined; }
-    }
-    const key = voterKey(current.anonymous, account, () => crypto.randomUUID(), kept);
-    if (current.anonymous && key !== kept) {
-      minted.set(current.id, key);
-      try { localStorage.setItem(`hubtask.board.voter.${current.id}`, key); } catch { /* a private window keeps the key for this visit only */ }
-    }
-    return key;
-  }
-
-  const myVotes = $derived(voting ? (void results, session.votesOf(myKey())) : []);
-  const votesLeft = $derived(voting ? Math.max(0, voting.perPerson - myVotes.length) : 0);
-
-  function vote(id: string) {
-    if (session.vote(myKey(), id)) announcer.say(t('app.whiteboards.voted', { remaining: String(Math.max(0, votesLeft - 1)) }));
-    else announcer.say(t('app.whiteboards.no_votes_left'));
-  }
-
-  function unvote(id: string) {
-    if (session.unvote(myKey(), id)) announcer.say(t('app.whiteboards.unvoted'));
-  }
-
-  function startVoting() {
-    session.startVoting({ id: elementId(), perPerson: Number(votesPerPerson), anonymous: isAnonymous, startedBy: actor.account?.id ?? '' });
-    announcer.say(t('app.whiteboards.voting_started'));
-  }
-
-  const remaining = $derived(timerState ? session.remaining(now) : undefined);
-  $effect(() => {
-    if (!timerState?.endsAt) return;
-    const every = setInterval(() => (now = Date.now()), 250);
-    return () => clearInterval(every);
-  });
-  $effect(() => {
-    const running = remaining?.running ?? false;
-    untrack(() => {
-      if (wasRunning && !running && timerState?.endsAt !== undefined) announcer.say(t('app.whiteboards.time_up'));
-      wasRunning = running;
-    });
-  });
-
-  const resultsShown = $derived(
-    [...results.counts].slice(0, 10).map(([id, count]) => ({ id, count, element: byId.get(id) })).filter((row) => row.element),
-  );
+  const sessionState = new SessionState(session);
+  const voting = $derived(sessionState.voting);
+  const results = $derived(sessionState.results);
+  const timerState = $derived(sessionState.timer);
+  const remaining = $derived(sessionState.remaining);
+  const votesLeft = $derived(sessionState.votesLeft);
+  const resultsShown = $derived(topResults(results.counts, byId));
 
   // --- Export (UC-CNV-03) --------------------------------------------------------------------------
 
@@ -1133,7 +1053,7 @@ import { GRID } from './store/commands.ts';
 
   function showThread(comment: WhiteboardComment) {
     const at = pinOf(comment, byId);
-    following = undefined;
+    presence.following = undefined;
     view = { ...view, x: at.x - view.width / view.zoom / 2, y: at.y - view.height / view.zoom / 2 };
     if (comment.element_id && byId.has(comment.element_id)) store.choose([comment.element_id]);
   }
@@ -1145,7 +1065,7 @@ import { GRID } from './store/commands.ts';
     const target = event.currentTarget as SVGSVGElement;
     const rect = target.getBoundingClientRect();
     if (!map || rect.width === 0) return;
-    following = undefined;
+    presence.following = undefined;
     view = fromMinimap(map, view, { x: ((event.clientX - rect.x) / rect.width) * MAP.width, y: ((event.clientY - rect.y) / rect.height) * MAP.height });
   }
 
@@ -1390,16 +1310,13 @@ import { GRID } from './store/commands.ts';
   // --- Following and the frames paged on a phone (W-5, §7) ----------------------------------------
 
   let isPeopleOpen = $state(false);
-  const followed = $derived(following === undefined ? undefined : peers.find((peer) => peer.id === following));
+  const followed = $derived(presence.followed);
   let framePage = $state(0);
   function showFrame(i: number) {
     const frame = frames[i];
     if (!frame) return;
     framePage = i;
     view = fit(view, box(frame));
-  }
-  function addMinute() {
-    session.extendTimer(60_000, Date.now());
   }
 
   const editingElement = $derived(editing ? byId.get(editing) : undefined);
@@ -1649,7 +1566,7 @@ import { GRID } from './store/commands.ts';
           <text x="17" y="-12" text-anchor="middle">{pin.count}</text>
         </g>
       {/each}
-      {#each peers as peer (peer.id)}
+      {#each presence.peers as peer (peer.id)}
         {#if peer.cursor}
           <g class="peer" transform={`translate(${peer.cursor.x} ${peer.cursor.y}) scale(${1 / view.zoom})`} style:color={tokens.label[peerColour(peer.id)].fg}>
             <path d="M 0 0 L 0 16 L 4 12 L 8 20 L 11 19 L 7 11 L 12 11 Z" />
@@ -1820,23 +1737,23 @@ import { GRID } from './store/commands.ts';
     </FloatingBar>
 
     <FloatingBar class="island top-right" data-board-island="people" bind:element={peopleIsland} bind:width={peopleWidth}>
-      {#if peers.length > 0}
+      {#if presence.peers.length > 0}
         <Popover label={t('app.whiteboards.here_now')} bind:isOpen={isPeopleOpen} placement={{ side: 'block-end', align: 'end' }}>
           {#snippet trigger(props)}
             <button type="button" class="faces" data-board-here {...props}>
-              <AvatarGroup people={peers.map((peer) => ({ name: peer.name }))} max={3} size="sm" overflowLabel={t('app.whiteboards.here_more', { count: Math.max(0, peers.length - 3) })} />
-              <VisuallyHidden>{t('app.whiteboards.here_now')}: {peers.map((peer) => peer.name).join(', ')}</VisuallyHidden>
+              <AvatarGroup people={presence.peers.map((peer) => ({ name: peer.name }))} max={3} size="sm" overflowLabel={t('app.whiteboards.here_more', { count: Math.max(0, presence.peers.length - 3) })} />
+              <VisuallyHidden>{t('app.whiteboards.here_now')}: {presence.peers.map((peer) => peer.name).join(', ')}</VisuallyHidden>
             </button>
           {/snippet}
           <div class="people" data-board-people>
-            <p class="people-title">{t('app.whiteboards.here_count', { count: String(peers.length + 1) })}</p>
-            {#each peers as peer (peer.id)}
+            <p class="people-title">{t('app.whiteboards.here_count', { count: String(presence.peers.length + 1) })}</p>
+            {#each presence.peers as peer (peer.id)}
               <div class="person">
                 <Avatar name={peer.name} size="sm" />
                 <span class="person-name">{peer.name}</span>
                 {#if peer.view}
-                  <Button size="sm" tone="subtle" aria-pressed={following === peer.id} onclick={() => { following = following === peer.id ? undefined : peer.id; peersChanged(); }}>
-                    {t(following === peer.id ? 'app.whiteboards.following_you' : 'app.whiteboards.follow')}
+                  <Button size="sm" tone="subtle" aria-pressed={presence.following === peer.id} onclick={() => presence.follow(peer.id)}>
+                    {t(presence.following === peer.id ? 'app.whiteboards.following_you' : 'app.whiteboards.follow')}
                   </Button>
                 {/if}
               </div>
@@ -1885,7 +1802,7 @@ import { GRID } from './store/commands.ts';
             {:else if remaining.left > 0}
               <IconButton size="sm" icon="play" label={t('app.whiteboards.timer_resume')} onclick={() => session.resumeTimer(Date.now())} />
             {/if}
-            <Button size="sm" tone="subtle" icon="plus" onclick={() => addMinute()}>{t('app.whiteboards.timer_minute')}</Button>
+            <Button size="sm" tone="subtle" icon="plus" onclick={() => sessionState.addMinute()}>{t('app.whiteboards.timer_minute')}</Button>
             <IconButton size="sm" icon="x" label={t('app.whiteboards.timer_stop')} onclick={() => session.stopTimer()} />
           {/if}
         {/if}
@@ -2014,19 +1931,19 @@ import { GRID } from './store/commands.ts';
                       <p class="quiet">{t(voting.anonymous ? 'app.whiteboards.voting_open_anonymous' : 'app.whiteboards.voting_open', { remaining: String(votesLeft), count: String(voting.perPerson) })}</p>
                       {#if writable && chosen}
                         <Inline gap="050">
-                          <Button size="sm" tone="secondary" icon="star" disabledReason={votesLeft > 0 ? undefined : t('app.whiteboards.no_votes_left')} onclick={() => vote(chosen.id)}>{t('app.whiteboards.vote')}</Button>
-                          {#if myVotes.includes(chosen.id)}
-                            <Button size="sm" tone="subtle" onclick={() => unvote(chosen.id)}>{t('app.whiteboards.unvote')}</Button>
+                          <Button size="sm" tone="secondary" icon="star" disabledReason={votesLeft > 0 ? undefined : t('app.whiteboards.no_votes_left')} onclick={() => sessionState.vote(chosen.id)}>{t('app.whiteboards.vote')}</Button>
+                          {#if sessionState.myVotes.includes(chosen.id)}
+                            <Button size="sm" tone="subtle" onclick={() => sessionState.unvote(chosen.id)}>{t('app.whiteboards.unvote')}</Button>
                           {/if}
                         </Inline>
                       {/if}
                       {#if writable}<Button size="sm" tone="subtle" onclick={() => session.endVoting()}>{t('app.whiteboards.voting_end')}</Button>{/if}
                     {:else if writable}
                       <Inline gap="050" align="end">
-                        <Select size="sm" label={t('app.whiteboards.votes_per_person')} bind:value={votesPerPerson} options={['1', '2', '3', '5', '10'].map((n) => ({ value: n, label: n }))} />
-                        <Checkbox label={t('app.whiteboards.anonymous')} bind:checked={isAnonymous} />
+                        <Select size="sm" label={t('app.whiteboards.votes_per_person')} bind:value={sessionState.votesPerPerson} options={['1', '2', '3', '5', '10'].map((n) => ({ value: n, label: n }))} />
+                        <Checkbox label={t('app.whiteboards.anonymous')} bind:checked={sessionState.isAnonymous} />
                       </Inline>
-                      <Button size="sm" tone="secondary" icon="star" onclick={startVoting}>{t('app.whiteboards.voting_start')}</Button>
+                      <Button size="sm" tone="secondary" icon="star" onclick={() => sessionState.startVoting()}>{t('app.whiteboards.voting_start')}</Button>
                     {/if}
                     {#if voting}
                       <p class="quiet">{t('app.whiteboards.voters', { count: String(results.voters) })}</p>
@@ -2048,8 +1965,8 @@ import { GRID } from './store/commands.ts';
                     {#if writable}
                       <Inline gap="050" align="end">
                         {#if !remaining || (!remaining.running && remaining.left === 0)}
-                          <Select size="sm" label={t('app.whiteboards.timer_minutes')} bind:value={timerMinutes} options={['1', '3', '5', '10', '15', '30'].map((n) => ({ value: n, label: n }))} />
-                          <Button size="sm" tone="secondary" icon="clock" onclick={() => session.startTimer(Number(timerMinutes) * 60 * 1000, Date.now())}>{t('app.whiteboards.timer_start')}</Button>
+                          <Select size="sm" label={t('app.whiteboards.timer_minutes')} bind:value={sessionState.timerMinutes} options={['1', '3', '5', '10', '15', '30'].map((n) => ({ value: n, label: n }))} />
+                          <Button size="sm" tone="secondary" icon="clock" onclick={() => session.startTimer(Number(sessionState.timerMinutes) * 60 * 1000, Date.now())}>{t('app.whiteboards.timer_start')}</Button>
                         {:else if remaining.running}
                           <Button size="sm" tone="subtle" icon="pause" onclick={() => session.pauseTimer(Date.now())}>{t('app.whiteboards.timer_pause')}</Button>
                         {:else}
