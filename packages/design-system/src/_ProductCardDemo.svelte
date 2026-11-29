@@ -28,14 +28,14 @@
     <ProductCard name="Service desk" line="Answering requests through a portal and queues." icon="inbox" product="desk" need="Also adds Workflows" sidebarLabel="Adds to the sidebar:" sidebarName="Service desk" addLabel="Add" onAdd={() => {}} />
   {:else if mode === 'feet'}
     <!-- Administration → Products, scene #s10h: what is always there, and what hubs may switch on. -->
-    <ProductCard name="Lists" line="Entries, levels, dates, people, fields, columns, every view." icon="list" colorToken="slate" footNote="In every hub">
+    <ProductCard level={2} name="Lists" line="Entries, levels, dates, people, fields, columns, every view." icon="list" colorToken="slate" footNote="In every hub">
       {#snippet status()}<StateLozenge label="Always on" shape="tag" />{/snippet}
     </ProductCard>
-    <ProductCard name="Workflows" line="Your own kinds of work and the rules of moving it." icon="git-branch" colorToken="violet" footNote="In use in 6 hubs">
+    <ProductCard level={2} name="Workflows" line="Your own kinds of work and the rules of moving it." icon="git-branch" colorToken="violet" footNote="In use in 6 hubs">
       <Switch label="Allowed" hint="Hubs may switch it on." checked />
       {#snippet footAct()}<Button size="sm" aria-expanded="false">Options <Icon name="chevron-down" size="sm" /></Button>{/snippet}
     </ProductCard>
-    <ProductCard name="Posts" line="Announcements people confirm they read." icon="send" colorToken="magenta" footNote="In use in 2 hubs">
+    <ProductCard level={2} name="Posts" line="Announcements people confirm they read." icon="send" colorToken="magenta" footNote="In use in 2 hubs">
       <Switch label="Allowed" hint="Hubs may switch it on." checked />
     </ProductCard>
   {:else if mode === 'back'}
@@ -52,11 +52,11 @@
     </ProductCard>
   {:else if mode === 'locked'}
     <!-- Administration → Products, scene #s10h: Whiteboards locked off by the provider's plan. -->
-    <ProductCard name="Whiteboards" line="Drawing, retrospectives, workshops." icon="frame" product="whiteboards" footNote="In use in no hub" reason={planReason}>
+    <ProductCard level={2} name="Whiteboards" line="Drawing, retrospectives, workshops." icon="frame" product="whiteboards" footNote="In use in no hub" reason={planReason}>
       {#snippet status()}<StateLozenge label="Locked by the plan" icon="lock" shape="tag" />{/snippet}
       <Switch label="Allowed" checked={false} disabledReason={planReason} />
     </ProductCard>
-    <ProductCard name="Service desk" line="Answering requests through a portal and queues." icon="inbox" product="desk" footNote="In use in 1 hub">
+    <ProductCard level={2} name="Service desk" line="Answering requests through a portal and queues." icon="inbox" product="desk" footNote="In use in 1 hub">
       <Switch label="Allowed" hint="Hubs may switch it on." checked />
       {#snippet footAct()}<Button size="sm" aria-expanded="false">Options <Icon name="chevron-down" size="sm" /></Button>{/snippet}
     </ProductCard>

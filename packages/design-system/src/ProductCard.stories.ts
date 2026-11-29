@@ -31,7 +31,7 @@ export const added: Story = {
 
 export const feet: Story = {
   name: 'Administration feet',
-  about: 'Administration → Products (scene #s10h): a card that adds nothing to a sidebar says in its foot how far it is used (`footNote`: *In use in 6 hubs*, *In every hub*) and carries the caller’s act at the end (`footAct`: *Options*, which unfolds the card). Lists is always on: a tag at the head’s end and no switch.',
+  about: 'Administration → Products (scene #s10h): a card that adds nothing to a sidebar says in its foot how far it is used (`footNote`: *In use in 6 hubs*, *In every hub*) and carries the caller’s act at the end (`footAct`: *Options*, which unfolds the card). Lists is always on: a tag at the head’s end and no switch. The cards are the page’s first level under its title, so their names are second-level headings (`level`).',
   args: { mode: 'feet' },
 };
 

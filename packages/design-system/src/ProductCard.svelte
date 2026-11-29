@@ -52,9 +52,11 @@
      * the same reason as its `disabledReason` points at this sentence and draws no bubble.
      */
     reason?: string;
+    /** The name's heading level under the page's own: 3 in a sheet under its title, 2 where the cards are the page's first level. */
+    level?: 2 | 3 | 4;
   }
 
-  const { name, line, icon, product, colorToken, need, sidebarLabel, sidebarName, addLabel, onAdd, isAdded = false, addedLabel, status, children, isFocal = false, footNote, footAct, reason }: Props = $props();
+  const { name, line, icon, product, colorToken, need, sidebarLabel, sidebarName, addLabel, onAdd, isAdded = false, addedLabel, status, children, isFocal = false, footNote, footAct, reason, level = 3 }: Props = $props();
 
   const instanceId = $props.id();
   const reasonId = `product-${instanceId}-reason`;
@@ -65,7 +67,7 @@
   <header class="head">
     <ProductTile {icon} {product} color={colorToken} size="lg" />
     <span class="words">
-      <h3 class="name">{name}</h3>
+      <svelte:element this={`h${level}`} class="name">{name}</svelte:element>
       <span class="line">{line}</span>
     </span>
     {#if status}<span class="status">{@render status()}</span>{/if}
