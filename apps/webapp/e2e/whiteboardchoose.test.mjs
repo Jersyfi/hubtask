@@ -548,6 +548,13 @@ test('chromium: the bar holds each kind\'s row in the concept\'s order, the lock
   assert.equal(await canvas.locator('[data-handle]').count(), 8, 'a stroke has no grips');
   await page.keyboard.press('Escape');
   await click(200, 60);
+  // The connector's bar stands clear of the objects it joins, over neither's words (scene select).
+  const lineBar = await page.locator('[data-board-bar]').boundingBox();
+  for (const [x0, y0, x1, y1] of [[0, 0, 160, 140], [240, 0, 400, 100]]) {
+    const a = await screenOf(page, x0, y0);
+    const b = await screenOf(page, x1, y1);
+    assert.ok(lineBar.y + lineBar.height <= a.y || lineBar.y >= b.y || lineBar.x + lineBar.width <= a.x || lineBar.x >= b.x, `the connector's bar covers an end at ${x0},${y0}`);
+  }
   const line = canvas.locator('g.connector.chosen path').first();
   assert.equal(await line.getAttribute('marker-end'), 'url(#wb-arrow-chosen)');
   assert.equal(await canvas.locator('#wb-arrow-chosen path').evaluate((p) => getComputedStyle(p).fill), await line.evaluate((p) => getComputedStyle(p).stroke), 'the head is not drawn in the line\'s accent');

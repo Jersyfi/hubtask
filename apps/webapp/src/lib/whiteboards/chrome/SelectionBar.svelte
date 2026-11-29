@@ -72,9 +72,13 @@
     const surface = store.parts.surface?.getBoundingClientRect();
     void view.x; void view.y; void view.zoom; void store.version;
     if (!surface) return undefined;
-    const lines = chosenAll.filter((e) => e.kind === 'CONNECTOR').flatMap((e) => connectorPoints(e, byId));
+    const connectors = chosenAll.filter((e) => e.kind === 'CONNECTOR');
+    const lines = connectors.flatMap((e) => connectorPoints(e, byId));
+    // A connector alone: its line and the objects it joins, so the bar stands above them all and
+    // covers neither end's words (scene select).
+    const ends = connectors.flatMap((e) => [e.from, e.to]).map((id) => (id ? byId.get(id) : undefined)).filter((e): e is Element => !!e);
     const area = bounds(chosenAll.filter((e) => e.kind !== 'CONNECTOR'))
-      ?? bounds(lines.map((p, i): Element => ({ id: `line-${i}`, kind: 'TEXT', x: p.x, y: p.y, width: 0, height: 0 })));
+      ?? bounds([...ends, ...lines.map((p, i): Element => ({ id: `line-${i}`, kind: 'TEXT', x: p.x, y: p.y, width: 0, height: 0 }))]);
     if (!area) return undefined;
     // A frame's name stands above its box; the bar keeps clear of it.
     const name = chosenAll.some((e) => e.kind === 'FRAME' && e.y === area.top) ? FRAME_NAME : 0;
