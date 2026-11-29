@@ -2727,6 +2727,50 @@ SELECT EXISTS (
 -- name: ClearWhiteboardMedia :execrows
 DELETE FROM whiteboard_media;
 
+-- name: ImportWhiteboardTemplate :execrows
+INSERT INTO whiteboard_template (id, tenant_id, name, description, scene, created_by, created_at, updated_by, updated_at,
+                                 deleted_at, version)
+SELECT r.id, r.tenant_id, r.name, r.description, r.scene, r.created_by, r.created_at, r.updated_by, r.updated_at,
+       r.deleted_at, r.version
+FROM jsonb_populate_record(
+  NULL::whiteboard_template,
+  sqlc.arg('payload')::jsonb || jsonb_build_object('tenant_id', current_tenant_id())
+) r
+ON CONFLICT (id) DO UPDATE SET
+  name = EXCLUDED.name,
+  description = EXCLUDED.description,
+  scene = EXCLUDED.scene,
+  updated_by = EXCLUDED.updated_by,
+  updated_at = EXCLUDED.updated_at,
+  deleted_at = EXCLUDED.deleted_at,
+  version = EXCLUDED.version
+WHERE sqlc.arg('overwrite')::boolean;
+
+-- name: HoldsWhiteboardTemplate :one
+SELECT EXISTS (SELECT 1 FROM whiteboard_template WHERE id = (sqlc.arg('payload')::jsonb->>'id')::uuid) AS held;
+
+-- name: ClearWhiteboardTemplate :execrows
+DELETE FROM whiteboard_template;
+
+-- name: ImportWhiteboardTemplateMedia :execrows
+INSERT INTO whiteboard_template_media (tenant_id, template_id, media_id)
+SELECT r.tenant_id, r.template_id, r.media_id
+FROM jsonb_populate_record(
+  NULL::whiteboard_template_media,
+  sqlc.arg('payload')::jsonb || jsonb_build_object('tenant_id', current_tenant_id())
+) r
+ON CONFLICT (tenant_id, template_id, media_id) DO NOTHING;
+
+-- name: HoldsWhiteboardTemplateMedia :one
+SELECT EXISTS (
+  SELECT 1 FROM whiteboard_template_media
+  WHERE template_id = (sqlc.arg('payload')::jsonb->>'template_id')::uuid
+    AND media_id = (sqlc.arg('payload')::jsonb->>'media_id')::uuid
+) AS held;
+
+-- name: ClearWhiteboardTemplateMedia :execrows
+DELETE FROM whiteboard_template_media;
+
 
 -- name: ImportCmdbClass :execrows
 INSERT INTO cmdb_class (id, tenant_id, key, parent_key, name, icon, abstract, attributes, rules, required, staleness_days, archived_at, created_at, updated_at, version)

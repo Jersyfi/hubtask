@@ -844,6 +844,17 @@ var entities = []Entity{
 			{Field: "media_id", Table: "media_object"},
 		},
 	},
+	// A workspace's own whiteboard templates (migration 0451, UC-CNV-12), shaped as its boards,
+	// then the files placed on them, after the objects they name.
+	{Name: "whiteboard_templates", Table: "whiteboard_template", Whole: true, Unmarked: true, Later: true, Keys: []string{"id"}},
+	{
+		Name: "whiteboard_template_media", Table: "whiteboard_template_media", Whole: true, Later: true,
+		Keys: []string{"template_id", "media_id"},
+		References: []Reference{
+			{Field: "template_id", Table: "whiteboard_template"},
+			{Field: "media_id", Table: "media_object"},
+		},
+	},
 	// A file's versions saved from a document server (migration 0410), after the objects they
 	// name: the earlier bytes are media objects of their own.
 	{
