@@ -6,22 +6,18 @@ The rules are `docs/backlog/README.md`, "A concept built whole", and
 `.agents/skills/build-concept/SKILL.md`. This file holds what is particular to this concept.
 
 **State:** released by the owner on 2026-11-29 with D-1 to D-11 as proposed. F1 and F2 are
-closed. F3 is under way and was handed over at a green commit: R-1 to R-6 of
-`specification-client.md` §2.7 and A-4's saver are built, and of R-7 every chrome part but one:
-the screen's state, the panes' reads and the bar's acts live in `store/BoardStore.svelte.ts`;
-`chrome/` holds the steps, session, title and people islands, the dock with the fan, the
-selection bar, the zoom corner, `panes/*`, `dialogs/*` and `FirstUse.svelte`; the export is
-`export/exports.ts`. The next step is the last of R-7, `chrome/TextEditor.svelte` (the field,
-with "+" and Tab's neighbour as `store.addNeighbour`); then R-8: `stage/Stage.svelte` takes the
-SVG, the pointer, wheel, key and clipboard routing and the render context, writing the router's
-gesture to the store for the bar; the shell keeps only composition, the effects that connect and
-resolve, the phone's frame pager, the follow note and the file and touch hints, with their state
-in the store; then `sizeOf`, `shortcutOf` and `coverOf` with their tests in their own commit.
-`scene()` is not dead: it is the save's projection through `wire`. A `$bindable` with a default,
-such as `FloatingBar`'s `element`, refuses a binding that starts `undefined`: start it `null`.
-A large saved scene seeds its live document in parts under the update bound
-(`specification.md` §2.6). Open from F1, for the owner: a sync step 2 or a 1008 close past that
-bound (`specification.md` §12.3).
+closed. F3 is built and awaits its review: R-1 to R-8 of `specification-client.md` §2.7 and A-4's
+saver. The screen's state, the panes' reads, the bar's acts and the gesture under way live in
+`store/BoardStore.svelte.ts`; `stage/Stage.svelte` holds the SVG and routes the pointer, wheel,
+keys and clipboard; `chrome/` holds every island, the dock, the selection bar, the editing field,
+the frame pager, the follow note, the file and touch hints, `panes/*` and `dialogs/*`.
+`BoardCanvas.svelte` is the shell, 272 lines with no state of its own. `sizeOf`, `shortcutOf` and
+`coverOf` are removed with their tests; `scene()` stays, the save's projection through `wire`.
+The four walks and `whiteboardframes` are green at the stage's last code commit. The next step is
+the stage's independent review, then F4. A `$bindable` with a default, such as `FloatingBar`'s
+`element`, refuses a binding that starts `undefined`: start it `null`. A large saved scene seeds
+its live document in parts under the update bound (`specification.md` §2.6). Open from F1, for
+the owner: a sync step 2 or a 1008 close past that bound (`specification.md` §12.3).
 
 ## 1. The cut checklist
 
