@@ -61,5 +61,11 @@
   /* The words read in the reading colour, the first sentence bold (scene states). */
   .note :global(.text) { color: var(--text-primary); }
   .note strong { font-weight: var(--fw-bold); }
-  .notes.compact { inset-block-start: var(--sp-100); inset-inline: var(--sp-100); max-inline-size: none; justify-items: stretch; }
+  /* On a phone below the top islands, a thumb target with its frame, as the scene draws it. */
+  .notes.compact {
+    inset-block-start: calc(var(--sp-100) + var(--layout-target) + 2 * var(--sp-050) + 2 * var(--bw-hairline) + var(--sp-100));
+    inset-inline: var(--sp-100);
+    max-inline-size: none;
+    justify-items: stretch;
+  }
 </style>

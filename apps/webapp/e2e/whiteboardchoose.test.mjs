@@ -493,6 +493,11 @@ test('chromium 390 px: on a phone the bar\'s line says how full the board is, an
   const box = await note.boundingBox();
   const stage = await page.getByRole('application').boundingBox();
   assert.ok(box.width > stage.width - 40, `the banner does not stand across the top: ${box.width} of ${stage.width}`);
+  // It stands below the top islands, never over one (scene states).
+  for (const island of await page.locator('[data-board-island]').all()) {
+    const at = await island.boundingBox();
+    if (at && at.height > 0) assert.ok(box.y >= at.y + at.height, `the banner covers an island: ${JSON.stringify([box, at])}`);
+  }
   assert.deepEqual(failures, []);
 });
 
