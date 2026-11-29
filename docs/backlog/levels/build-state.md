@@ -66,7 +66,7 @@ Never two full verification runs at once; nothing runs beside `make gate-selftes
 | S2 Server: views and grouping | closed (checkpoint green, review fixed) | in the record | Views and grouping on the server, cut into P1-P11; the record is [`stages/s2.md`](./stages/s2.md). |
 | S3 Server: products and options | closed (checkpoint green, review fixed) | in the record | Products and options on the server, cut into P1-P11; the record is [`stages/s3.md`](./stages/s3.md). |
 | S4 Server: the base | closed (checkpoint green, review fixed) | in the record | The base on the server, notes and the functions of every object, with F-2 and F-3 (choice 8), cut into P1-P17; the record is [`stages/s4.md`](./stages/s4.md). |
-| S5 Design-system foundation | in progress | in the record | The design-system foundation, cut into P1-P11; the record is [`stages/s5.md`](./stages/s5.md). |
+| S5 Design-system foundation | closed (checkpoint green, review fixed) | in the record | The design-system foundation, cut into P1-P11; the record is [`stages/s5.md`](./stages/s5.md). |
 | S6 Family: structure | open | | |
 | S7 Family: views | open | | |
 | S8 Family: parents across places | open | | |
@@ -77,9 +77,10 @@ Never two full verification runs at once; nothing runs beside `make gate-selftes
 | S13 Coherence pass | open | | |
 | S14 Presentation | open | | |
 
-**Next step (S5):** the S5 checkpoint, which the steering session runs itself; the cut P1-P11 is
-complete and recorded in [`stages/s5.md`](./stages/s5.md). The owner's open items stand under
-[*Decisions*](#decisions). S3's R15 moves to S13.
+**Next step (S6):** S6, the structure family, as
+[`specification/build.md`](./specification/build.md) §3 "S6" cuts it; S5's record is
+[`stages/s5.md`](./stages/s5.md). The owner's open items stand under [*Decisions*](#decisions).
+S3's R15 moves to S13.
 
 ## Decisions
 
