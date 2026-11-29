@@ -140,10 +140,11 @@ export function visibleBox(view: Viewport): Box {
  * The objects a viewport shows, in drawing order: those whose box meets it, and the connectors
  * with an end among them or running across it. Everything else is not drawn at all.
  */
-export function culled(elements: readonly Element[], view: Viewport, margin = 0): Element[] {
+export function culled(
+  elements: readonly Element[], view: Viewport, margin = 0, byId: ReadonlyMap<string, Element> = new Map(elements.map((e) => [e.id, e])),
+): Element[] {
   const seen = visibleBox(view);
   const area = { left: seen.left - margin, top: seen.top - margin, right: seen.right + margin, bottom: seen.bottom + margin };
-  const byId = new Map(elements.map((e) => [e.id, e]));
   return elements.filter((e) => {
     if (e.kind !== 'CONNECTOR') return overlaps(box(e), area);
     const [a, b] = ends(e, byId);
@@ -184,10 +185,11 @@ export const CONNECTOR_REACH = 8;
  * The top-most object under a point; else a connector whose line the point lies on, so an object
  * keeps its edge where a connector leaves it; a frame only where nothing else is.
  */
-export function hit(elements: readonly Element[], point: Point): Element | undefined {
+export function hit(
+  elements: readonly Element[], point: Point, byId: ReadonlyMap<string, Element> = new Map(elements.map((each) => [each.id, each])),
+): Element | undefined {
   const object = objectAt(elements, point);
   if (object && object.kind !== 'FRAME') return object;
-  const byId = new Map(elements.map((each) => [each.id, each]));
   for (let i = elements.length - 1; i >= 0; i--) {
     const e = elements[i];
     if (e?.kind !== 'CONNECTOR') continue;

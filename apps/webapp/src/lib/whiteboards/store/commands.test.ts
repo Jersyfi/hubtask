@@ -1,0 +1,97 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright (c) 2026 Jérôme Bastian Winkel
+
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+
+import { culled, hit, type Element, type Viewport } from '@hubtask/whiteboard';
+
+import { GRID, placed } from './commands.ts';
+import { LiveScene } from './livescene.ts';
+
+const HOW = { shape: 'ELLIPSE' as const, isGridOn: false, frameName: 'Frame 1' };
+
+function seeded(seed: number): () => number {
+  let s = seed;
+  return () => {
+    s = (s * 1103515245 + 12345) % 2147483648;
+    return s / 2147483648;
+  };
+}
+
+/** A board of every kind the canvas presses on: notes, shapes, frames, strokes and connectors between them. */
+function scattered(random: () => number, count: number): Element[] {
+  const out: Element[] = [];
+  for (let i = 0; i < count; i++) {
+    const x = Math.round(random() * 6000);
+    const y = Math.round(random() * 4000);
+    const pick = i % 7;
+    if (pick === 6 && i > 2) {
+      out.push({ id: `e${i}`, kind: 'CONNECTOR', from: `e${i - 1}`, to: `e${i - 3}`, route: (['STRAIGHT', 'ELBOW', 'CURVED'] as const)[i % 3], x: 0, y: 0, width: 0, height: 0 });
+    } else if (pick === 5) {
+      out.push({ id: `e${i}`, kind: 'STROKE', x, y, width: 120, height: 40, points: [0, 0, 60, 40, 120, 0], pen: i % 2 ? 'PEN' : 'HIGHLIGHTER' });
+    } else if (pick === 4) {
+      out.push({ id: `e${i}`, kind: 'FRAME', x, y, width: 900, height: 600, text: 'Frame' });
+    } else {
+      out.push({ id: `e${i}`, kind: pick % 2 ? 'SHAPE' : 'STICKY', x, y, width: 160, height: 120, text: `Idea ${i}` });
+    }
+  }
+  return out;
+}
+
+test('a placed object stands centred at the press, at its kind\'s size, on the grid\'s step while the grid is on', () => {
+  const note = placed('STICKY', { x: 100, y: 100 }, HOW, {}, 'n');
+  assert.deepEqual(note, { id: 'n', kind: 'STICKY', x: 20, y: 20, width: 160, height: 160, color_token: 'amber', text: '' });
+  const shape = placed('SHAPE', { x: 0, y: 0 }, HOW, { color_token: 'teal' }, 's');
+  assert.equal(shape.shape, 'ELLIPSE');
+  assert.equal(shape.color_token, 'teal');
+  assert.equal(placed('FRAME', { x: 0, y: 0 }, HOW, {}, 'f').text, 'Frame 1');
+  const snapped = placed('TEXT', { x: 13, y: 7 }, { ...HOW, isGridOn: true }, {}, 't');
+  assert.ok(snapped.x % GRID === 0 && snapped.y % GRID === 0);
+});
+
+test('a press and the culling answer what a pass over every object answers, after changes taken in one by one', () => {
+  const random = seeded(5);
+  const scene = new LiveScene([], false);
+  scene.model.addAll(scattered(random, 600));
+  scene.refresh();
+  scene.model.observe((ids) => scene.refresh(ids));
+  for (let round = 0; round < 40; round++) {
+    const all = scene.model.elements();
+    const one = all[Math.floor(random() * all.length)] as Element;
+    const what = random();
+    if (what < 0.4) scene.model.move([one.id], Math.round(random() * 800 - 400), Math.round(random() * 800 - 400));
+    else if (what < 0.6) scene.model.remove([one.id]);
+    else if (what < 0.8) scene.model.front(one.id);
+    else scene.model.add({ id: `n${round}`, kind: 'STICKY', x: Math.round(random() * 6000), y: Math.round(random() * 4000), width: 160, height: 160 });
+    const truth = scene.model.elements();
+    assert.deepEqual(scene.elements.map((e) => e.id), truth.map((e) => e.id));
+    for (let q = 0; q < 30; q++) {
+      const point = { x: random() * 6000, y: random() * 4000 };
+      assert.equal(scene.hitAt(point)?.id, hit(truth, point)?.id);
+    }
+    const view: Viewport = { x: random() * 5000, y: random() * 3000, zoom: 0.5 + random(), width: 1440, height: 900 };
+    assert.deepEqual(scene.shown(view, 200).map((e) => e.id), culled(truth, view, 200).map((e) => e.id));
+  }
+  scene.destroy();
+});
+
+test('a reader whose board has no live document yet sees the scene as last saved, then the document once it fills', () => {
+  const saved: Element[] = [{ id: 's', kind: 'STICKY', x: 0, y: 0, width: 160, height: 160, text: 'Saved' }];
+  const scene = new LiveScene(saved, true);
+  scene.refresh();
+  assert.deepEqual(scene.elements.map((e) => e.id), ['s']);
+  assert.equal(scene.hitAt({ x: 10, y: 10 })?.id, 's');
+  scene.model.observe((ids) => scene.refresh(ids));
+  scene.model.add({ id: 'live', kind: 'SHAPE', x: 500, y: 0, width: 100, height: 100 });
+  assert.deepEqual(scene.elements.map((e) => e.id), ['live']);
+  assert.equal(scene.hitAt({ x: 10, y: 10 }), undefined);
+  scene.destroy();
+});
+
+test('a writer\'s board is the live document\'s from the first change, the saved scene not mixed in', () => {
+  const scene = new LiveScene([{ id: 's', kind: 'STICKY', x: 0, y: 0, width: 160, height: 160 }], false);
+  scene.refresh();
+  assert.deepEqual(scene.elements, []);
+  scene.destroy();
+});

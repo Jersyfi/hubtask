@@ -24,14 +24,13 @@
   import {
     Avatar, AvatarGroup, Button, Checkbox, Dialog, FloatingBar, Icon, IconButton, Inline, Input, Kbd, Menu, Popover, ProductTile, Select, Stack, VisuallyHidden, type MenuItem,
   } from '@hubtask/design-system/components';
-  import { LiveDocument, type LiveSocket, type LiveStatus } from '@hubtask/editor';
   import type {
     ReferenceTarget, WhiteboardBacklinkList, WhiteboardComment, WhiteboardCommentList, WhiteboardRead, WhiteboardVersion, WorkItem,
   } from '@hubtask/sync-engine';
   import {
-    Board, DEFAULT_SIZE, Doc, Facilitation, PEN_WIDTH, ROUTES, SHAPES, align, bounds, box, connectorPath, copy, culled,
-    connectorPoints, elementId, fit, fromMinimap, hit, isKnownKind, labelPoint, lines, linkHost, minimap, outlinePath, paste, pdfOfJpeg, shapeWords, readCopied, snap, strokePath,
-    strokesOf, template, toBoard, toSvg, touches, withGroups, withinFrame, zoomAt,
+    DEFAULT_SIZE, PEN_WIDTH, ROUTES, SHAPES, align, bounds, box, connectorPath, copy,
+    connectorPoints, elementId, fit, fromMinimap, isKnownKind, labelPoint, lines, linkHost, minimap, outlinePath, paste, pdfOfJpeg, shapeWords, readCopied, snap, strokePath,
+    strokesOf, template, toBoard, toSvg, touches, withinFrame, zoomAt,
     type Element, type ElementKind, type Guide, type Pen, type Point, type Shape, type TemplateName, type Viewport,
   } from '@hubtask/whiteboard';
   import type { IconName } from '@hubtask/design-system/icons';
@@ -42,7 +41,8 @@
   import { isLevelWithIslands } from './islands.ts';
   import { DOCK, PHONE_DOCK, afterUse, neighbourOf, toolOfKey, type DockTool } from './dock.ts';
   import { keepThenReplace } from './restore.ts';
-  import { sceneKey } from './scene.ts';
+  import { BoardStore } from './store/BoardStore.svelte.ts';
+import { GRID } from './store/commands.ts';
   import { followedViewport, peersOf, stillFollowing, type Peer } from './peers.ts';
   import BoardComments from './BoardComments.svelte';
   import BoardList from './BoardList.svelte';
@@ -72,8 +72,6 @@
   import { messages, t } from '../i18n/i18n.svelte.ts';
   import { platform } from '../platform/index.ts';
   import { renderProblem } from '../problem.ts';
-  import { unsentDocuments } from '../data/unsentdocs.ts';
-  import { liveKeeper } from '../data/unsentkeeper.ts';
 
   interface Props {
     board: WhiteboardRead;
@@ -98,30 +96,22 @@
 
   type Tool = DockTool | 'LINK';
 
-  // A pause in the drawing before the scene is saved beside the live document.
-  const SAVE_AFTER = 1200;
   const NUDGE = 10;
-  const GRID = 20;
   const CURSOR_EVERY = 50;
   const MAP = { width: 224, height: 128 };
 
-  const writable = untrack(() => board.writable);
+  const store = new BoardStore(untrack(() => board), { wordsOf: (e) => wordsOf(e) });
+  const { writable, model, doc, session } = store;
+  const undoable = store.history;
   const saved = untrack(() => (board.elements ?? []) as Element[]);
-  const doc = new Doc();
-  const model = new Board(doc);
-  // This device's own changes only: another participant's are never undone here.
-  const undoable = model.history();
-  let canUndo = $state(false);
-  let canRedo = $state(false);
-  const session = new Facilitation(doc);
-  let elements = $state<Element[]>(untrack(() => saved));
-  // Who put each note on the board, by account, as the live document knows it (`Board.makerOf`).
-  let makers = $state<Map<string, string>>(new Map());
-  let status = $state<LiveStatus | 'reading'>('connecting');
-  let failedAttempts = $state(0);
-  // Local changes the server has not had yet, kept on the device meanwhile (unsentdocs.ts).
-  let unsent = $state(0);
-  let isLive = $state(false);
+  const elements = $derived(store.elements);
+  const makers = $derived(store.makers);
+  const status = $derived(store.status);
+  const failedAttempts = $derived(store.failedAttempts);
+  const unsent = $derived(store.unsent);
+  const isLive = $derived(store.isLive);
+  const canUndo = $derived(store.canUndo);
+  const canRedo = $derived(store.canRedo);
   let tool = $state<Tool>('select');
   let shape = $state<Shape>('RECTANGLE');
   // A double click on a tool holds it; otherwise it springs back to select after one use (W-3).
@@ -133,7 +123,6 @@
   let mode = $state<'surface' | 'list'>('surface');
   /** Where the comment tool was pressed: the next thread stands there. */
   let commentAt = $state<Point | undefined>(undefined);
-  let selected = $state<string[]>([]);
   let editing = $state<string | undefined>(undefined);
   let draft = $state('');
   let view = $state<Viewport>({ x: -80, y: -80, zoom: 1, width: 1, height: 1 });
@@ -176,10 +165,10 @@
     onbegin?.(choice);
   }
 
-  const byId = $derived(new Map(elements.map((e) => [e.id, e])));
-  const shown = $derived(culled(elements, view, 200));
+  const byId = $derived(store.byId);
+  const shown = $derived(store.shown(view, 200));
   const frames = $derived(elements.filter((e) => e.kind === 'FRAME'));
-  const chosen = $derived(selected.length === 1 ? byId.get(selected[0] ?? '') : undefined);
+  const chosen = $derived(store.selected.length === 1 ? byId.get(store.selected[0] ?? '') : undefined);
   const viewBox = $derived(`${view.x} ${view.y} ${view.width / view.zoom} ${view.height / view.zoom}`);
 
   // A board opens showing all it holds, never larger than its own size, once the stage has been
@@ -201,79 +190,22 @@
 
   // --- The live document ---------------------------------------------------------------------------
 
-  let timer: ReturnType<typeof setTimeout> | undefined;
-  function changed() {
-    // A reader whose board has no live document yet sees the scene as last saved.
-    elements = !writable && model.size === 0 ? saved : model.elements();
-    makers = new Map(elements.flatMap((e) => {
-      const by = e.kind === 'STICKY' ? model.makerOf(e.id) : undefined;
-      return by ? [[e.id, by] as const] : [];
-    }));
-    if (!writable || !isLive) return;
-    clearTimeout(timer);
-    timer = setTimeout(() => void save(), SAVE_AFTER);
-  }
-
-  // The scene the server holds: a save of the same again is not sent, so opening and leaving a
-  // board write nothing (`sceneKey`).
-  let heldScene = untrack(() => sceneKey(saved));
-  async function save() {
-    const scene = model.scene();
-    const key = sceneKey(scene);
-    if (key === heldScene) return;
-    try {
-      await whiteboards.saveScene(board, scene as never);
-      heldScene = key;
-    } catch (error) {
-      toast.show({ text: t('app.whiteboards.save_failed', { reason: renderProblem(error as never, messages).message }), tone: 'danger' });
-    }
-  }
-
-  let connection: LiveDocument | undefined;
   $effect(() => {
     return untrack(() => {
-      const stop = model.observe(changed);
-      const stopHistory = undoable.observe(() => { canUndo = undoable.canUndo; canRedo = undoable.canRedo; });
       const stopSession = session.observe(sessionChanged);
-      connection = new LiveDocument(doc, {
-        open: () => whiteboards.liveSocket(board.id) as unknown as LiveSocket,
-        writable,
-        onStatus: (next) => {
-          status = next;
-          failedAttempts = connection?.failedAttempts ?? 0;
-        },
-        keep: writable ? liveKeeper('whiteboard', board.id) : undefined,
-        onUnsent: (count) => {
-          unsent = count;
-          unsentDocuments.set(`whiteboard:${board.id}`, count);
-        },
+      const disconnect = store.connect({
+        awareness: { name: actor.account?.display_name ?? '', view: viewOf() },
+        onPeers: peersChanged,
         onSynced: () => {
-          if (isLive) return;
-          isLive = true;
-          // A board with a saved scene and no live document yet: the first writer seeds it.
-          if (writable) model.seed(saved);
-          changed();
           // An address naming a frame (`/whiteboards/<id>#<frame>`, a page's embed) opens on it.
           const named = decodeURIComponent(location.hash.slice(1));
           const target = named ? model.get(named) : undefined;
-          if (target?.kind === 'FRAME') { view = fit(view, box(target)); selected = [target.id]; }
+          if (target?.kind === 'FRAME') { view = fit(view, box(target)); store.selected = [target.id]; }
         },
       });
-      const live = connection;
-      live.awareness.setLocalState({ name: actor.account?.display_name ?? '', view: viewOf() });
-      live.awareness.on('change', peersChanged);
       return () => {
-        clearTimeout(timer);
-        if (isLive && writable) void save();
-        stop();
-        stopHistory();
-        undoable.destroy();
         stopSession();
-        live.awareness.off('change', peersChanged);
-        live.destroy();
-        unsentDocuments.forget(`whiteboard:${board.id}`);
-        connection = undefined;
-        doc.destroy();
+        disconnect();
       };
     });
   });
@@ -287,7 +219,7 @@
   const viewOf = () => ({ x: view.x + view.width / view.zoom / 2, y: view.y + view.height / view.zoom / 2, zoom: view.zoom });
 
   function peersChanged() {
-    const live = connection;
+    const live = store.connection;
     if (!live) return;
     const next = peersOf(live.awareness.getStates(), doc.clientID, t('app.whiteboards.someone'));
     peers = next;
@@ -297,7 +229,7 @@
   }
 
   function tellWhere(at?: Point) {
-    const live = connection;
+    const live = store.connection;
     const now = performance.now();
     if (!live || now - cursorSent < CURSOR_EVERY) return;
     cursorSent = now;
@@ -356,39 +288,7 @@
   }
 
   function put(kind: ElementKind, at: Point, extra: Partial<Element> = {}): string | undefined {
-    const size = DEFAULT_SIZE[kind];
-    const left = Math.round(at.x - size.width / 2);
-    const top = Math.round(at.y - size.height / 2);
-    const element: Element = {
-      id: elementId(), kind, x: isGridOn ? snap(left, GRID) : left, y: isGridOn ? snap(top, GRID) : top, ...size,
-      ...(kind === 'STICKY' ? { color_token: 'amber', text: '' } : {}),
-      ...(kind === 'SHAPE' ? { shape, text: '' } : {}),
-      ...(kind === 'TEXT' ? { text: '' } : {}),
-      ...(kind === 'FRAME' ? { text: t('app.whiteboards.frame_name', { n: String(frames.length + 1) }) } : {}),
-      ...extra,
-    };
-    if (!model.add(element, actor.account?.id)) {
-      toast.show({ text: t('whiteboards.too_many_elements', { maximum: '5000' }), tone: 'danger' });
-      return undefined;
-    }
-    choose([element.id]);
-    return element.id;
-  }
-
-  function putAll(next: Element[], said: string): void {
-    if (next.length === 0) return;
-    if (!model.addAll(next, actor.account?.id)) {
-      toast.show({ text: t('whiteboards.too_many_elements', { maximum: '5000' }), tone: 'danger' });
-      return;
-    }
-    selected = next.filter((e) => e.kind !== 'CONNECTOR').map((e) => e.id);
-    announcer.say(said);
-  }
-
-  function choose(ids: string[]) {
-    selected = withGroups(model.elements(), ids);
-    const one = ids.length === 1 ? model.get(ids[0] ?? '') : undefined;
-    if (one) announcer.say(t('app.whiteboards.chosen', { kind: t(`app.whiteboards.kind_${one.kind.toLowerCase()}`), text: wordsOf(one) }));
+    return store.put(kind, at, { shape, isGridOn }, extra);
   }
 
   function wordsOf(e: Element): string {
@@ -453,7 +353,7 @@
       if (touches2.size === 2) { twoFinger = true; gesture = undefined; return; }
     }
     const at = pointOf(event);
-    const target = hit(elements, at);
+    const target = store.hitAt(at);
     // A pointer that has already ended cannot be captured; the gesture goes on without it.
     try { surface?.setPointerCapture(event.pointerId); } catch { /* ended already */ }
     // On a tablet the pen draws whatever tool is chosen; the finger selects and pans (§7).
@@ -477,8 +377,8 @@
     }
     if (tool === 'COMMENT') {
       commentAt = target ? undefined : at;
-      if (target) choose([target.id]);
-      else selected = [];
+      if (target) store.choose([target.id]);
+      else store.selected = [];
       openThread = undefined;
       void openSheet('comments');
       used();
@@ -504,14 +404,14 @@
       return;
     }
     if (target && target.kind !== 'FRAME') {
-      if (event.shiftKey) choose(selected.includes(target.id) ? selected.filter((id) => id !== target.id) : [...selected, target.id]);
-      else if (!selected.includes(target.id)) choose([target.id]);
+      if (event.shiftKey) store.choose(store.selected.includes(target.id) ? store.selected.filter((id) => id !== target.id) : [...store.selected, target.id]);
+      else if (!store.selected.includes(target.id)) store.choose([target.id]);
       // A connector follows the objects it joins: chosen, it is changed from the bar, not dragged.
       if (writable && target.kind !== 'CONNECTOR') gesture = { kind: 'move', startX: at.x, startY: at.y, anchor: target.id, originX: target.x, originY: target.y };
       return;
     }
-    if (target && !event.shiftKey) choose([target.id]);
-    else if (!target) selected = [];
+    if (target && !event.shiftKey) store.choose([target.id]);
+    else if (!target) store.selected = [];
     gesture = { kind: 'pan', startX: event.clientX, startY: event.clientY, viewX: view.x, viewY: view.y };
   }
 
@@ -552,8 +452,8 @@
       y = snap(y, GRID);
       guides = [];
     } else {
-      const moving = new Set(selected);
-      const all = selected.map((id) => model.get(id)).filter((e): e is Element => !!e && e.kind !== 'CONNECTOR');
+      const moving = new Set(store.selected);
+      const all = store.selected.map((id) => model.get(id)).filter((e): e is Element => !!e && e.kind !== 'CONNECTOR');
       const area = bounds(all);
       if (area) {
         const dx = x - anchor.x;
@@ -569,7 +469,7 @@
         guides = aligned.guides;
       }
     }
-    if (x !== anchor.x || y !== anchor.y) model.move(selected, x - anchor.x, y - anchor.y);
+    if (x !== anchor.x || y !== anchor.y) model.move(store.selected, x - anchor.x, y - anchor.y);
   }
 
   function up(event: PointerEvent) {
@@ -579,7 +479,7 @@
       const still = touch && Math.hypot(event.clientX - touch.x, event.clientY - touch.y) < 12 && performance.now() - touch.at < 400;
       if (touches2.size === 0) {
         twoFinger = false;
-        if (still && writable) undo();
+        if (still && writable) store.undo();
       }
       return;
     }
@@ -593,12 +493,12 @@
       return;
     }
     if (g?.kind === 'connect' && g.byHandle) {
-      const target = hit(elements, pointOf(event));
+      const target = store.hitAt(pointOf(event));
       if (target && target.kind !== 'CONNECTOR' && target.id !== g.from) connectTo(g.from, target.id);
       return;
     }
     if (g?.kind !== 'connect') return;
-    const target = hit(elements, pointOf(event));
+    const target = store.hitAt(pointOf(event));
     if (target && target.kind !== 'CONNECTOR' && target.id !== g.from) {
       model.add({ id: elementId(), kind: 'CONNECTOR', from: g.from, to: target.id, route: 'STRAIGHT', start: 'NONE', end: 'ARROW', x: 0, y: 0, width: 0, height: 0 });
     }
@@ -640,14 +540,14 @@
     if (editing) return;
     const order = elements.filter((e) => e.kind !== 'CONNECTOR');
     if (event.key === 'Tab') {
-      const nextId = tabTarget(order.map((e) => e.id), selected[0], event.shiftKey);
+      const nextId = tabTarget(order.map((e) => e.id), store.selected[0], event.shiftKey);
       // Past the last object (or before the first) Tab is the page's again: focus leaves the board.
       if (nextId === undefined) return;
       event.preventDefault();
       const next = byId.get(nextId);
       if (next) {
-        selected = [next.id];
-        choose([next.id]);
+        store.selected = [next.id];
+        store.choose([next.id]);
         const b = box(next);
         const seen = { x: view.x, y: view.y, w: view.width / view.zoom, h: view.height / view.zoom };
         if (b.left < seen.x || b.top < seen.y || b.right > seen.x + seen.w || b.bottom > seen.y + seen.h) {
@@ -658,8 +558,8 @@
     }
     if (event.key === 'Escape') {
       // Esc always leads back (W-3): a tool to select, a choice to none, then out to the dock.
-      if (selected.length === 0 && tool === 'select') (toolbar ?? zoombar)?.querySelector<HTMLElement>('button, select, input')?.focus();
-      selected = []; tool = 'select'; held = false; following = undefined; commentAt = undefined; return;
+      if (store.selected.length === 0 && tool === 'select') (toolbar ?? zoombar)?.querySelector<HTMLElement>('button, select, input')?.focus();
+      store.selected = []; tool = 'select'; held = false; following = undefined; commentAt = undefined; return;
     }
     if (event.key === ' ' && !(writable && chosen?.kind === 'CARD')) {
       event.preventDefault();
@@ -669,8 +569,8 @@
     const mod = event.ctrlKey || event.metaKey;
     if (mod && (event.key === 'a' || event.key === 'A') && order.length > 0) {
       event.preventDefault();
-      choose(order.map((e) => e.id));
-      announcer.say(t('app.whiteboards.chose_all', { count: String(selected.length) }));
+      store.choose(order.map((e) => e.id));
+      announcer.say(t('app.whiteboards.chose_all', { count: String(store.selected.length) }));
       return;
     }
     if (event.key === 'Enter' && chosen?.kind === 'CARD') { event.preventDefault(); openCard(chosen); return; }
@@ -678,12 +578,12 @@
     if (!writable) return;
     if (mod && (event.key === 'z' || event.key === 'Z' || event.key === 'y' || event.key === 'Y')) {
       event.preventDefault();
-      if (event.key === 'y' || event.key === 'Y' || event.shiftKey) redo();
-      else undo();
+      if (event.key === 'y' || event.key === 'Y' || event.shiftKey) store.redo();
+      else store.undo();
       return;
     }
     if (event.key === ' ' && chosen?.kind === 'CARD') { event.preventDefault(); void tick(chosen); return; }
-    if (mod && (event.key === 'd' || event.key === 'D') && selected.length > 0) {
+    if (mod && (event.key === 'd' || event.key === 'D') && store.selected.length > 0) {
       event.preventDefault();
       duplicate();
       return;
@@ -691,8 +591,8 @@
     const step = event.shiftKey ? NUDGE * 5 : NUDGE;
     const moves: Record<string, [number, number]> = { ArrowLeft: [-step, 0], ArrowRight: [step, 0], ArrowUp: [0, -step], ArrowDown: [0, step] };
     const by = moves[event.key];
-    if (by && selected.length > 0) { event.preventDefault(); model.move(selected, by[0], by[1]); return; }
-    if ((event.key === 'Delete' || event.key === 'Backspace') && selected.length > 0) { event.preventDefault(); remove(); return; }
+    if (by && store.selected.length > 0) { event.preventDefault(); model.move(store.selected, by[0], by[1]); return; }
+    if ((event.key === 'Delete' || event.key === 'Backspace') && store.selected.length > 0) { event.preventDefault(); store.remove(); return; }
     if (event.key === 'Enter' && chosen) { event.preventDefault(); edit(chosen.id); return; }
     if (mod) return;
     if ((event.key === 'v' || event.key === 'V') && chosen && voting?.open) { event.preventDefault(); vote(chosen.id); return; }
@@ -757,42 +657,22 @@
       .map((e) => ({ value: e.id, label: `${t(`app.whiteboards.kind_${e.kind.toLowerCase()}`)}: ${wordsOf(e)}` }));
   }
 
-  function remove() {
-    undoable.stopCapturing();
-    model.remove(selected);
-    undoable.stopCapturing();
-    selected = [];
-    // Everyone drawing sees it gone at once, so the way back is offered where it happened.
-    toast.show({ text: t('app.whiteboards.removed'), tone: 'info', undo: () => undo() });
-  }
-
-  /** Takes back this device's last change, for everyone drawing. */
-  function undo() {
-    selected = [];
-    announcer.say(t(undoable.undo() ? 'app.whiteboards.undone' : 'app.whiteboards.nothing_to_undo'));
-  }
-
-  function redo() {
-    selected = [];
-    announcer.say(t(undoable.redo() ? 'app.whiteboards.redone' : 'app.whiteboards.nothing_to_redo'));
-  }
-
   function duplicate() {
-    const copied = copy(elements, selected);
+    const copied = copy(elements, store.selected);
     const area = bounds(copied.elements);
     if (!area) return;
     const pasted = paste(copied, { x: (area.left + area.right) / 2 + 24, y: (area.top + area.bottom) / 2 + 24 }, () => elementId());
-    putAll(pasted, t('app.whiteboards.pasted', { count: String(pasted.length) }));
+    store.putAll(pasted, t('app.whiteboards.pasted', { count: String(pasted.length) }));
   }
 
   const focused = () => !!surface && document.activeElement === surface && !editing;
 
   function copied(event: ClipboardEvent, cut: boolean) {
-    if (!focused() || selected.length === 0 || !event.clipboardData) return;
+    if (!focused() || store.selected.length === 0 || !event.clipboardData) return;
     event.preventDefault();
-    event.clipboardData.setData('text/plain', JSON.stringify(copy(elements, selected)));
-    announcer.say(t('app.whiteboards.copied', { count: String(selected.length) }));
-    if (cut && writable) remove();
+    event.clipboardData.setData('text/plain', JSON.stringify(copy(elements, store.selected)));
+    announcer.say(t('app.whiteboards.copied', { count: String(store.selected.length) }));
+    if (cut && writable) store.remove();
   }
 
   function pasted(event: ClipboardEvent) {
@@ -801,7 +681,7 @@
     if (!what) return;
     event.preventDefault();
     const next = paste(what, centre(), () => elementId());
-    putAll(next, t('app.whiteboards.pasted', { count: String(next.length) }));
+    store.putAll(next, t('app.whiteboards.pasted', { count: String(next.length) }));
     void carry(next);
   }
 
@@ -813,13 +693,13 @@
 
   // --- Groups --------------------------------------------------------------------------------------
 
-  const isGrouped = $derived(selected.some((id) => !!byId.get(id)?.group));
+  const isGrouped = $derived(store.selected.some((id) => !!byId.get(id)?.group));
   function group() {
-    model.group(selected, elementId());
-    announcer.say(t('app.whiteboards.grouped', { count: String(selected.length) }));
+    model.group(store.selected, elementId());
+    announcer.say(t('app.whiteboards.grouped', { count: String(store.selected.length) }));
   }
   function ungroup() {
-    model.group(selected, null);
+    model.group(store.selected, null);
     announcer.say(t('app.whiteboards.ungrouped'));
   }
 
@@ -909,7 +789,7 @@
   function putTemplate(name: TemplateName) {
     isTemplating = false;
     const next = template(name, { at: centre(), words: (word) => t(`app.whiteboards.word_${word}`), newId: () => elementId() });
-    putAll(next, t('app.whiteboards.template_put', { name: t(`app.whiteboards.template_${name.toLowerCase()}`) }));
+    store.putAll(next, t('app.whiteboards.template_put', { name: t(`app.whiteboards.template_${name.toLowerCase()}`) }));
     const area = bounds(next);
     if (area) view = fit(view, area);
   }
@@ -927,7 +807,7 @@
   const kinds = $derived(entryCollection ? kindsIn(entryCollection) : []);
   const notesToTurn = $derived(
     chosen?.kind === 'FRAME' ? notesInFrame(elements, chosen)
-    : selected.map((id) => byId.get(id)).filter((e): e is Element => !!e && (e.kind === 'STICKY' || e.kind === 'SHAPE') && !!(e.text ?? '').trim()),
+    : store.selected.map((id) => byId.get(id)).filter((e): e is Element => !!e && (e.kind === 'STICKY' || e.kind === 'SHAPE') && !!(e.text ?? '').trim()),
   );
 
   async function makeEntries() {
@@ -1038,12 +918,12 @@
   // --- Export (UC-CNV-03) --------------------------------------------------------------------------
 
   type Which = 'board' | 'frame' | 'selection';
-  const which = $derived<Which>(chosen?.kind === 'FRAME' ? 'frame' : selected.length > 1 ? 'selection' : 'board');
+  const which = $derived<Which>(chosen?.kind === 'FRAME' ? 'frame' : store.selected.length > 1 ? 'selection' : 'board');
 
-  function picture(part: Which): Element[] {
+  function picture(part: Which): readonly Element[] {
     if (part === 'frame' && chosen?.kind === 'FRAME') return withinFrame(elements, chosen);
-    if (part === 'selection' && selected.length > 0) {
-      const ids = new Set(selected);
+    if (part === 'selection' && store.selected.length > 0) {
+      const ids = new Set(store.selected);
       return elements.filter((e) => ids.has(e.id) || (e.kind === 'CONNECTOR' && ids.has(e.from ?? '') && ids.has(e.to ?? '')));
     }
     return elements;
@@ -1182,11 +1062,7 @@
       const when = formatDateTime(version.created_at, messages.locale);
       const back = await keepThenReplace({
         // Not save(), which reports and goes on: a state that could not be kept is not replaced.
-        save: async () => {
-          const scene = model.scene();
-          await whiteboards.saveScene(board, scene as never);
-          heldScene = sceneKey(scene);
-        },
+        save: () => store.keep(),
         versions: () => whiteboards.versions(board.id),
         name: (kept, name) => whiteboards.nameVersion(board.id, kept, name),
         replace: () => {
@@ -1197,8 +1073,8 @@
         },
       }, seq, t('app.whiteboards.before_restore', { when }));
       if (!back) return;
-      selected = [];
-      toast.show({ text: t('app.whiteboards.version_back', { when }), tone: 'success', undo: () => undo() });
+      store.selected = [];
+      toast.show({ text: t('app.whiteboards.version_back', { when }), tone: 'success', undo: () => store.undo() });
       await openHistory();
     } catch (error) {
       toast.show({ text: renderProblem(error as never, messages).message, tone: 'danger' });
@@ -1259,7 +1135,7 @@
     const at = pinOf(comment, byId);
     following = undefined;
     view = { ...view, x: at.x - view.width / view.zoom / 2, y: at.y - view.height / view.zoom / 2 };
-    if (comment.element_id && byId.has(comment.element_id)) choose([comment.element_id]);
+    if (comment.element_id && byId.has(comment.element_id)) store.choose([comment.element_id]);
   }
 
   // --- The minimap ---------------------------------------------------------------------------------
@@ -1300,7 +1176,7 @@
   let sheetTitle = $state<HTMLHeadingElement | undefined>(undefined);
   /** On a phone the selection bar waits to be asked for; elsewhere it stands above the selection. */
   let barAsked = $state(false);
-  $effect(() => { if (selected.length === 0) untrack(() => { barAsked = false; isMakingEntry = false; }); });
+  $effect(() => { if (store.selected.length === 0) untrack(() => { barAsked = false; isMakingEntry = false; }); });
   const openThreads = $derived(threadsOf(comments, false).length);
 
   async function toggleSheet(next: Sheet) {
@@ -1392,14 +1268,14 @@
 
   function insertChose(id: string) {
     if (id.startsWith('tool:')) pickTool(id.slice(5) as Tool, false);
-    else if (id === 'redo') redo();
+    else if (id === 'redo') store.redo();
     else if (id === 'file') chooseFile();
     else if (id === 'entry') isPickingEntry = true;
     else if (id === 'template') isTemplating = true;
   }
   // --- The selection bar (W-4, W-6) ---------------------------------------------------------------
 
-  const chosenAll = $derived(selected.map((id) => byId.get(id)).filter((e): e is Element => !!e));
+  const chosenAll = $derived(store.selected.map((id) => byId.get(id)).filter((e): e is Element => !!e));
   const showsBar = $derived(
     mode === 'surface' && chosenAll.length > 0 && !editing && gesture?.kind !== 'move' && gesture?.kind !== 'resize' && (!viewport.isCompact || barAsked),
   );
@@ -1476,7 +1352,7 @@
     ...(chosen?.kind === 'LINK' ? [{ id: 'address', label: t('app.whiteboards.link_address'), icon: 'link' as const }] : []),
     ...(chosen?.kind === 'CONNECTOR' ? [] : [{ id: 'connect', label: t('app.whiteboards.connect_to'), icon: 'move-up-right' as const, hasSeparatorBefore: true }]),
     { id: 'add', label: t('app.whiteboards.add_to_selection'), icon: 'plus' },
-    ...(isGrouped ? [{ id: 'ungroup', label: t('app.whiteboards.ungroup'), icon: 'group' as const }] : selected.length > 1 ? [{ id: 'group', label: t('app.whiteboards.group'), icon: 'group' as const }] : []),
+    ...(isGrouped ? [{ id: 'ungroup', label: t('app.whiteboards.ungroup'), icon: 'group' as const }] : store.selected.length > 1 ? [{ id: 'group', label: t('app.whiteboards.group'), icon: 'group' as const }] : []),
     { id: 'duplicate', label: t('app.whiteboards.duplicate'), icon: 'copy' },
     ...(chosen ? [{ id: 'front', label: t('app.whiteboards.front'), icon: 'layers' as const }, { id: 'back', label: t('app.whiteboards.back'), icon: 'layers' as const }] : []),
     { id: 'remove', label: t('app.whiteboards.remove'), icon: 'trash', isDestructive: true, hasSeparatorBefore: true },
@@ -1497,13 +1373,13 @@
     else if (id === 'duplicate') duplicate();
     else if (id === 'front' && one) model.front(one.id);
     else if (id === 'back' && one) model.back(one.id);
-    else if (id === 'remove') remove();
+    else if (id === 'remove') store.remove();
   }
   function picked2() {
     const kind = picking;
     picking = undefined;
     if (kind === 'connect' && chosen) connectTo(chosen.id, pickedId);
-    else if (kind === 'add' && pickedId) choose([...selected, pickedId]);
+    else if (kind === 'add' && pickedId) store.choose([...store.selected, pickedId]);
     else if (kind === 'address' && chosen) {
       const url = linkAddress(pickedId);
       if (url) model.update(chosen.id, { url });
@@ -1560,7 +1436,7 @@
       onwheel={wheel}
       onkeydown={key}
       ondblclick={(event) => {
-        const target = hit(elements, pointOf(event));
+        const target = store.hitAt(pointOf(event));
         if (target && (target.kind === 'FILE' || target.kind === 'IMAGE')) openFile(target.media_id);
         else if (target) edit(target.id);
       }}
@@ -1577,12 +1453,12 @@
       <rect class="grid" class:on={isGridOn} x={view.x} y={view.y} width={view.width / view.zoom} height={view.height / view.zoom} fill="url(#wb-grid)" />
       {#each shown as e (e.id)}
         {#if e.kind === 'FRAME'}
-          <g class="frame" class:chosen={selected.includes(e.id)}>
+          <g class="frame" class:chosen={store.selected.includes(e.id)}>
             <path d={outlinePath(e)} />
             <text x={e.x} y={e.y - 8} class="frame-name">{e.text}</text>
           </g>
         {:else if e.kind === 'CONNECTOR'}
-          <g class="connector" class:chosen={selected.includes(e.id)}>
+          <g class="connector" class:chosen={store.selected.includes(e.id)}>
             <path d={connectorPath(e, byId)} marker-end={e.end === 'NONE' ? undefined : 'url(#wb-arrow)'} marker-start={e.start === 'ARROW' ? 'url(#wb-arrow)' : undefined} />
             {#if e.text}
               {@const at = labelPoint(e, byId)}
@@ -1593,13 +1469,13 @@
           <path
             class="stroke"
             class:highlighter={e.pen === 'HIGHLIGHTER'}
-            class:chosen={selected.includes(e.id)}
+            class:chosen={store.selected.includes(e.id)}
             d={strokePath(e)}
             style:stroke={inkOf(e)}
             style:stroke-width={String(PEN_WIDTH[e.pen ?? 'PEN'])}
           />
         {:else if e.kind === 'LINK'}
-          <g class="card" class:chosen={selected.includes(e.id)}>
+          <g class="card" class:chosen={store.selected.includes(e.id)}>
             <path d={outlinePath(e)} />
             <text x={e.x + 12} y={e.y + 24} class="words">{linkHost(e.url ?? '')}</text>
             <text x={e.x + 12} y={e.y + 46} class="key">{lines(e.url ?? '', e.width - 48, 11)[0] ?? ''}</text>
@@ -1609,7 +1485,7 @@
           </g>
         {:else if e.kind === 'IMAGE'}
           {@const href = media.coverUrl(e.media_id, Date.now())}
-          <g class="card" class:chosen={selected.includes(e.id)}>
+          <g class="card" class:chosen={store.selected.includes(e.id)}>
             {#if href}
               <image {href} x={e.x} y={e.y} width={e.width} height={e.height} preserveAspectRatio="xMidYMid meet">
                 <title>{wordsOf(e)}</title>
@@ -1626,7 +1502,7 @@
           {@const foot = Math.min(e.height * 0.4, 64)}
           {@const mark = record ? markOf(record) : ''}
           <!-- The scene's file card: the first page above, the mark, the name and pages · size below (F-4). -->
-          <g class="card file" class:chosen={selected.includes(e.id)} data-board-file={record ? fileViewOf(record) : 'card'}>
+          <g class="card file" class:chosen={store.selected.includes(e.id)} data-board-file={record ? fileViewOf(record) : 'card'}>
             <path d={outlinePath(e)} />
             <rect x={e.x + 1} y={e.y + 1} width={Math.max(e.width - 2, 0)} height={Math.max(e.height - foot - 1, 0)} class="file-top" />
             {#if page}
@@ -1649,7 +1525,7 @@
           </g>
         {:else if e.kind === 'CARD'}
           {@const target = cardOf(e)}
-          <g class="card" class:chosen={selected.includes(e.id)} class:done={target?.completed}>
+          <g class="card" class:chosen={store.selected.includes(e.id)} class:done={target?.completed}>
             <path d={outlinePath(e)} />
             {#if target?.available}
               {@const state = target.status_name ?? t(`app.whiteboards.card_state_${(target.status_category ?? (target.completed ? 'DONE' : 'TODO')).toLowerCase()}`)}
@@ -1696,12 +1572,12 @@
           </g>
         {:else if !isKnownKind(e.kind)}
           <!-- An object from a newer Hubtask: its place, never its members (specification-client.md §3.4). -->
-          <g class="object unknown" class:chosen={selected.includes(e.id)} class:locked={e.locked} data-unknown-kind={e.kind}>
+          <g class="object unknown" class:chosen={store.selected.includes(e.id)} class:locked={e.locked} data-unknown-kind={e.kind}>
             <rect class="place" x={e.x} y={e.y} width={Math.max(0, e.width)} height={Math.max(0, e.height)} />
             <text x={e.x + 12} y={e.y + 24} class="words quiet">{t('app.whiteboards.kind_unknown')}</text>
           </g>
         {:else}
-          <g class={`object ${e.kind.toLowerCase()}`} class:chosen={selected.includes(e.id)} class:locked={e.locked}>
+          <g class={`object ${e.kind.toLowerCase()}`} class:chosen={store.selected.includes(e.id)} class:locked={e.locked}>
             {#if e.kind !== 'TEXT'}<path d={outlinePath(e)} style:fill={e.kind === 'STICKY' || e.color_token ? fillOf(e) : undefined} />{/if}
             {#if editing !== e.id && e.kind === 'SHAPE'}
               {@const placed = shapeWords(e, e.text ?? '', 14)}
@@ -1787,13 +1663,13 @@
       <FloatingBar
         class={['selbar', selectionOnScreen.top < 120 && 'below']}
         role="toolbar"
-        aria-label={selected.length > 1 ? t('app.whiteboards.several', { count: String(selected.length) }) : t(`app.whiteboards.kind_${chosen?.kind.toLowerCase() ?? 'sticky'}`)}
+        aria-label={store.selected.length > 1 ? t('app.whiteboards.several', { count: String(store.selected.length) }) : t(`app.whiteboards.kind_${chosen?.kind.toLowerCase() ?? 'sticky'}`)}
         bind:width={barWidth}
         at={{ inlineStart: `${Math.min(Math.max(selectionOnScreen.x, barWidth / 2 + 8), view.width - barWidth / 2 - 8)}px`, blockStart: `${selectionOnScreen.top < 120 ? selectionOnScreen.bottom + 16 : selectionOnScreen.top - 16}px` }}
         data-board-bar
       >
-        {#if selected.length > 1}
-          <span class="bar-words">{t('app.whiteboards.several', { count: String(selected.length) })}</span>
+        {#if store.selected.length > 1}
+          <span class="bar-words">{t('app.whiteboards.several', { count: String(store.selected.length) })}</span>
           <span class="seam" aria-hidden="true"></span>
         {/if}
         {#if colourable}
@@ -1816,7 +1692,7 @@
         {/if}
         <IconButton size="sm" icon="message-circle" label={t('app.whiteboards.comment_here')} data-bar="comment" onclick={commentHere} />
         <IconButton size="sm" icon="lock" tone="subtle" aria-pressed={chosenAll.every((e) => e.locked)} label={t(chosenAll.every((e) => e.locked) ? 'app.whiteboards.unlock' : 'app.whiteboards.lock')} data-bar="lock" onclick={lockAll} />
-        {#if selected.length > 1}
+        {#if store.selected.length > 1}
           <IconButton size="sm" icon="align-start-vertical" label={t('app.whiteboards.align_top')} onclick={alignTop} />
           <IconButton size="sm" icon="layout-grid" label={t('app.whiteboards.arrange')} onclick={arrangeGrid} />
         {/if}
@@ -1918,7 +1794,7 @@
 
     {#if mode === 'list'}
       <BoardList {elements} {frames} cardOf={cardOf} votes={results.counts} {pins} {writable} {wordsOf}
-        onshow={(id) => { mode = 'surface'; const e = byId.get(id); if (e) { choose([id]); view = fit(view, box(e.kind === 'FRAME' ? e : { ...e, x: e.x - 200, y: e.y - 200, width: e.width + 400, height: e.height + 400 })); } }}
+        onshow={(id) => { mode = 'surface'; const e = byId.get(id); if (e) { store.choose([id]); view = fit(view, box(e.kind === 'FRAME' ? e : { ...e, x: e.x - 200, y: e.y - 200, width: e.width + 400, height: e.height + 400 })); } }}
         ontick={(e) => void tick(e)} />
     {/if}
 
@@ -2037,8 +1913,8 @@
     {/if}
     {#if writable}
       <FloatingBar class="island bottom-left" role="group" aria-label={t('app.whiteboards.history_steps')}>
-        <IconButton size="sm" icon="undo-2" label={t('app.whiteboards.undo')} aria-keyshortcuts="Control+Z Meta+Z" disabledReason={canUndo ? undefined : t('app.whiteboards.nothing_to_undo')} onclick={undo} />
-        {#if !viewport.isCompact}<IconButton size="sm" icon="redo-2" label={t('app.whiteboards.redo')} aria-keyshortcuts="Control+Shift+Z Meta+Shift+Z" disabledReason={canRedo ? undefined : t('app.whiteboards.nothing_to_redo')} onclick={redo} />{/if}
+        <IconButton size="sm" icon="undo-2" label={t('app.whiteboards.undo')} aria-keyshortcuts="Control+Z Meta+Z" disabledReason={canUndo ? undefined : t('app.whiteboards.nothing_to_undo')} onclick={() => store.undo()} />
+        {#if !viewport.isCompact}<IconButton size="sm" icon="redo-2" label={t('app.whiteboards.redo')} aria-keyshortcuts="Control+Shift+Z Meta+Shift+Z" disabledReason={canRedo ? undefined : t('app.whiteboards.nothing_to_redo')} onclick={() => store.redo()} />{/if}
       </FloatingBar>
     {/if}
 
@@ -2078,7 +1954,7 @@
             {/snippet}
           </Menu>
         {/if}
-        {#if viewport.isCompact && selected.length > 0 && writable}
+        {#if viewport.isCompact && store.selected.length > 0 && writable}
           <IconButton icon="sliders-horizontal" label={t('app.whiteboards.properties')} onclick={() => (barAsked = !barAsked)} />
         {/if}
       </div>
@@ -2156,7 +2032,7 @@
                       <p class="quiet">{t('app.whiteboards.voters', { count: String(results.voters) })}</p>
                       <ol class="choices" aria-label={t('app.whiteboards.results')}>
                         {#each resultsShown as row (row.id)}
-                          <li><button type="button" class="choice" onclick={() => row.element && choose([row.element.id])}>{row.count} · {wordsOf(row.element as Element) || t(`app.whiteboards.kind_${(row.element as Element).kind.toLowerCase()}`)}</button></li>
+                          <li><button type="button" class="choice" onclick={() => row.element && store.choose([row.element.id])}>{row.count} · {wordsOf(row.element as Element) || t(`app.whiteboards.kind_${(row.element as Element).kind.toLowerCase()}`)}</button></li>
                         {/each}
                       </ol>
                       {#if writable && !voting.open}<Button size="sm" tone="subtle" onclick={() => session.clearVoting()}>{t('app.whiteboards.voting_clear')}</Button>{/if}
@@ -2250,7 +2126,7 @@
               <ol class="rows" aria-label={t('app.whiteboards.frames')}>
                 {#each frames as frame, at (frame.id)}
                   <li>
-                    <button type="button" class="row choice" class:current={selected.includes(frame.id)} data-board-frame-row={frame.id} onclick={() => { view = fit(view, box(frame)); choose([frame.id]); }}>
+                    <button type="button" class="row choice" class:current={store.selected.includes(frame.id)} data-board-frame-row={frame.id} onclick={() => { view = fit(view, box(frame)); store.choose([frame.id]); }}>
                       <span class="number">{at + 1}</span>
                       <span class="row-text">
                         <span class="row-name">{frame.text || t('app.whiteboards.kind_frame')}</span>
@@ -2316,7 +2192,7 @@
     {#if picking === 'address'}
       <Input label={t('app.whiteboards.link_address')} type="url" bind:value={pickedId} placeholder="https://" />
     {:else}
-      <Select label={t(picking === 'connect' ? 'app.whiteboards.connect_to' : 'app.whiteboards.add_to_selection')} placeholder={t('app.whiteboards.connect_to_choose')} bind:value={pickedId} options={others(picking === 'connect' && chosen ? [chosen.id] : selected)} />
+      <Select label={t(picking === 'connect' ? 'app.whiteboards.connect_to' : 'app.whiteboards.add_to_selection')} placeholder={t('app.whiteboards.connect_to_choose')} bind:value={pickedId} options={others(picking === 'connect' && chosen ? [chosen.id] : store.selected)} />
     {/if}
     {#snippet actions()}
       <Button tone="secondary" onclick={() => (picking = undefined)}>{t('app.links.cancel')}</Button>

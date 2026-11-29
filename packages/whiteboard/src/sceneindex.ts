@@ -22,6 +22,7 @@ export class SceneIndex {
   #rank: Map<string, number> | undefined;
   #ordered: readonly Element[] | undefined;
   #attached: Map<string, string[]> | undefined;
+  #elementsById: Map<string, Element> | undefined;
 
   constructor(entries: readonly Ranked[]) {
     this.#rows = [...entries].sort(before);
@@ -66,6 +67,7 @@ export class SceneIndex {
     if (moving.size > 0 || inserts.length > 0) this.#rank = undefined;
     this.#ordered = undefined;
     this.#attached = undefined;
+    this.#elementsById = undefined;
   }
 
   /** Every object in drawing order, the last on top: a new array after every change that was applied. */
@@ -75,6 +77,11 @@ export class SceneIndex {
 
   get size(): number {
     return this.#rows.length;
+  }
+
+  /** Every object by its identifier: a new map after every change that was applied. */
+  get byId(): ReadonlyMap<string, Element> {
+    return (this.#elementsById ??= new Map(this.#rows.map((row) => [row.element.id, row.element])));
   }
 
   get(id: string): Element | undefined {

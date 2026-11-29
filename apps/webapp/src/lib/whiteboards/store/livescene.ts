@@ -1,0 +1,131 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright (c) 2026 Jérôme Bastian Winkel
+
+/**
+ * A board's live document and what the screen asks of it, without a screen: the objects in
+ * drawing order, kept from the objects each change touched (`SceneIndex`), and which of them lie
+ * at a point or in view (`GridIndex`), so a press and the culling test the objects near them and
+ * not every object (`specification-client.md` §2.3, §5.9). The board store holds one; a test
+ * drives one against a `Doc` without a socket.
+ */
+
+import {
+  Board, CONNECTOR_REACH, Doc, Facilitation, GridIndex, PEN_WIDTH, SceneIndex, box, connectorPoints, culled, hit, visibleBox,
+  type Box, type Element, type Point, type Ranked, type Viewport,
+} from '@hubtask/whiteboard';
+
+/** How far from its box a press may still hit an object: a stroke's reach or a connector's. */
+const REACH = Math.max(CONNECTOR_REACH, 6 + Math.max(...Object.values(PEN_WIDTH)) / 2);
+
+export class LiveScene {
+  readonly doc = new Doc();
+  readonly model = new Board(this.doc);
+  /** This device's own changes only: another participant's are never undone here. */
+  readonly history = this.model.history();
+  readonly session = new Facilitation(this.doc);
+  readonly #saved: readonly Element[];
+  readonly #showsSaved: boolean;
+  #index: SceneIndex;
+  #grid = new GridIndex();
+  /** Whether the index holds the saved scene rather than the live document's. */
+  #holdsSaved: boolean;
+
+  /**
+   * `showsSaved`: a reader whose board has no live document yet sees the scene as last saved.
+   */
+  constructor(saved: readonly Element[], showsSaved: boolean) {
+    this.#saved = saved;
+    this.#showsSaved = showsSaved;
+    this.#holdsSaved = true;
+    this.#index = new SceneIndex(saved.map((element, z) => ({ element, z })));
+    this.#rebuildGrid();
+  }
+
+  /** The objects in drawing order, the last on top: a new array after every change taken in. */
+  get elements(): readonly Element[] {
+    return this.#index.ordered;
+  }
+
+  get byId(): ReadonlyMap<string, Element> {
+    return this.#index.byId;
+  }
+
+  /**
+   * Takes a change of the live document in: the objects it touched are read again. Before the live
+   * document holds anything, a reader keeps the saved scene; the first change that fills it, or
+   * any change after the saved scene was shown, reads the document whole.
+   */
+  refresh(ids?: ReadonlySet<string>): void {
+    if (this.#showsSaved && this.model.size === 0) {
+      if (!this.#holdsSaved) {
+        this.#index = new SceneIndex(this.#saved.map((element, z) => ({ element, z })));
+        this.#holdsSaved = true;
+        this.#rebuildGrid();
+      }
+      return;
+    }
+    if (this.#holdsSaved || !ids) {
+      this.#index = new SceneIndex(this.model.entries());
+      this.#holdsSaved = false;
+      this.#rebuildGrid();
+      return;
+    }
+    const changed = new Map<string, Ranked | undefined>();
+    for (const id of ids) changed.set(id, this.model.entry(id));
+    this.#index.apply(changed);
+    const placed = new Set(ids);
+    for (const id of ids) for (const line of this.#index.connectorsOf(id)) placed.add(line);
+    for (const id of placed) this.#place(id);
+  }
+
+  /** The object a press at a board point hits: the same answer `hit` gives over every object. */
+  hitAt(point: Point): Element | undefined {
+    return hit(this.#ranked(this.#grid.at(point, REACH)), point, this.byId);
+  }
+
+  /** The objects a viewport shows with a margin around it: the same answer `culled` gives over every object. */
+  shown(view: Viewport, margin = 0): Element[] {
+    const seen = visibleBox(view);
+    const area = { left: seen.left - margin, top: seen.top - margin, right: seen.right + margin, bottom: seen.bottom + margin };
+    return culled(this.#ranked(this.#grid.within(area)), view, margin, this.byId);
+  }
+
+  #ranked(ids: readonly string[]): Element[] {
+    return ids
+      .map((id) => ({ id, rank: this.#index.rankOf(id) }))
+      .filter((each) => each.rank >= 0)
+      .sort((a, b) => a.rank - b.rank)
+      .map((each) => this.#index.get(each.id) as Element);
+  }
+
+  #rebuildGrid(): void {
+    this.#grid = new GridIndex();
+    for (const e of this.#index.ordered) this.#place(e.id);
+  }
+
+  /** Puts an object in the grid at the box it may be found in: a connector's at its line's. */
+  #place(id: string): void {
+    const e = this.#index.get(id);
+    if (!e) this.#grid.delete(id);
+    else this.#grid.put(id, e.kind === 'CONNECTOR' ? lineBox(connectorPoints(e, this.byId)) : box(e));
+  }
+
+  destroy(): void {
+    this.history.destroy();
+    this.doc.destroy();
+  }
+}
+
+function lineBox(points: readonly Point[]): Box {
+  let left = Number.POSITIVE_INFINITY;
+  let top = Number.POSITIVE_INFINITY;
+  let right = Number.NEGATIVE_INFINITY;
+  let bottom = Number.NEGATIVE_INFINITY;
+  for (const p of points) {
+    left = Math.min(left, p.x);
+    top = Math.min(top, p.y);
+    right = Math.max(right, p.x);
+    bottom = Math.max(bottom, p.y);
+  }
+  return { left, top, right, bottom };
+}
