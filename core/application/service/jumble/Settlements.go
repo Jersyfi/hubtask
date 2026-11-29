@@ -138,12 +138,7 @@ func (h ConvertJumbleEntry) Execute(
 		// A mail sorted in keeps what it said and what it carried, as one delivered straight to
 		// the collection would (ADR-0092 decision 6).
 		if entry.Channel == domain.ChannelEmail {
-			notes := strings.TrimSpace(domain.CutQuotedReply(entry.RawBody))
-			if entry.Sender != "" {
-				// Who sent it, above what they wrote: the entry is the settler's, the words are not.
-				notes = strings.TrimSpace("From: " + entry.Sender + "\n\n" + notes)
-			}
-			if notes != "" {
+			if notes := textOf(entry); notes != "" {
 				input["notes"] = notes
 			}
 		}

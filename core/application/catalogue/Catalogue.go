@@ -884,6 +884,7 @@ func Descriptors() []usecase.Descriptor {
 		jumbleservice.ListJumbleEntries{}.Descriptor(),
 		jumbleservice.GetJumbleEntry{}.Descriptor(),
 		jumbleservice.ConvertJumbleEntry{}.Descriptor(),
+		jumbleservice.FileJumbleEntryAsNote{}.Descriptor(),
 		jumbleservice.DismissJumbleEntry{}.Descriptor(),
 		jumbleservice.SuggestFromJumbleEntry{}.Descriptor(),
 		jumbleservice.RotateJumbleIntake{}.Descriptor(),

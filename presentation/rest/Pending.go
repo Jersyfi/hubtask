@@ -3637,3 +3637,9 @@ func (pending) MoveWhiteboardToHub(w http.ResponseWriter, r *http.Request, _ ope
 func (pending) PreviewWhiteboardMoveToHub(w http.ResponseWriter, r *http.Request, _ openapi.WhiteboardId) {
 	notAvailable(w, r)
 }
+
+func (pending) FileJumbleEntryAsNote(
+	w http.ResponseWriter, r *http.Request, _ openapi_types.UUID, _ openapi.FileJumbleEntryAsNoteParams,
+) {
+	notAvailable(w, r)
+}

@@ -1895,6 +1895,15 @@ var generatedCommands = []door{
 			{Name: "status", Kind: "string", Help: "Narrow to one state", Required: false},
 		},
 		HasBody: false, BodyRequired: false, IfMatch: false, StepUp: false, List: true, Columns: []string{"id", "channel", "sender", "raw_subject", "status"}},
+	{Group: "jumble", Verb: "note", OperationID: "fileJumbleEntryAsNote", Method: "POST", Path: "/jumble/entries/{entryId}:file-as-note", Summary: "File an entry as a note",
+		PathParams: []doorParam{
+			{Name: "entryId", Kind: "uuid", Help: "", Required: true},
+		},
+		Body: []doorParam{
+			{Name: "hub_id", Kind: "uuid", Help: "The hub the note joins", Required: true},
+			{Name: "title", Kind: "string", Help: "The note's title", Required: false},
+		},
+		HasBody: true, BodyRequired: true, IfMatch: false, StepUp: false, List: false, Columns: []string{"id", "status", "target_page_id"}},
 	{Group: "jumble", Verb: "submit", OperationID: "submitJumbleEntry", Method: "POST", Path: "/jumble/entries", Summary: "Put something in the jumble",
 		Body: []doorParam{
 			{Name: "attachments", Kind: "strings", Help: "Sealed media objects to carry", Required: false},

@@ -4485,6 +4485,7 @@ class JumbleEntry(TypedDict, total=False):
     attachments: Required[list[str]]
     status: Required[Literal["NEW", "PROCESSED", "DISMISSED"]]
     target_item_id: str | None
+    target_page_id: str | None
     received_at: Required[str]
     settled_at: str | None
     meant_for_kind: Literal["COLLECTION", "ITEM"]
@@ -4684,6 +4685,11 @@ class JumbleEntryConvert(TypedDict, total=False):
     type: Literal["TASK", "WORK_PACKAGE", "ACTIVITY"]
     level: str
     parent_id: str
+
+class JumbleEntryFile(TypedDict, total=False):
+    """The hub the entry is filed in as a note, and what the note is called."""
+    hub_id: Required[str]
+    title: str
 
 class JumbleEntryPage(TypedDict, total=False):
     data: Required[list["JumbleEntry"]]

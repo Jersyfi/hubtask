@@ -3552,6 +3552,7 @@ func run() error {
 		jumbleservice.ConvertJumbleEntry{
 			Writer: jumbleWriter, Catalogue: ruleCatalogue, Origins: items,
 		}.Descriptor(),
+		jumbleservice.FileJumbleEntryAsNote{Writer: jumbleWriter, Catalogue: ruleCatalogue}.Descriptor(),
 		jumbleservice.DismissJumbleEntry{Writer: jumbleWriter}.Descriptor(),
 		jumbleservice.SuggestFromJumbleEntry{
 			Writer: jumbleWriter,

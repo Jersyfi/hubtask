@@ -1261,6 +1261,10 @@ class Client:
         """Turn an entry into work"""
         return self._call("POST", "/jumble/entries/{entryId}:convert", {"entryId": entry_id}, None, {"Idempotency-Key": idempotency_key}, body, "json", "application/json", "json")
 
+    def file_jumble_entry_as_note(self, entry_id: str, body: "JumbleEntryFile", *, idempotency_key: str | None = None) -> "JumbleEntry":
+        """File an entry as a note"""
+        return self._call("POST", "/jumble/entries/{entryId}:file-as-note", {"entryId": entry_id}, None, {"Idempotency-Key": idempotency_key}, body, "json", "application/json", "json")
+
     def suggest_from_jumble_entry(self, entry_id: str, *, idempotency_key: str | None = None) -> "JobRef":
         """Ask AI what this entry should become"""
         return self._call("POST", "/jumble/entries/{entryId}:suggest", {"entryId": entry_id}, None, {"Idempotency-Key": idempotency_key}, None, "none", None, "json")

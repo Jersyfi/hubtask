@@ -21012,6 +21012,9 @@ type JumbleEntry struct {
 
 	// TargetItemId The item a conversion produced. The other half of the provenance pair.
 	TargetItemId *openapi_types.UUID `json:"target_item_id,omitempty"`
+
+	// TargetPageId The note a filing produced.
+	TargetPageId *openapi_types.UUID `json:"target_page_id,omitempty"`
 }
 
 // JumbleEntryChannel defines model for JumbleEntry.Channel.
@@ -21050,6 +21053,15 @@ type JumbleEntryConvert struct {
 
 // JumbleEntryConvertType defines model for JumbleEntryConvert.Type.
 type JumbleEntryConvertType string
+
+// JumbleEntryFile The hub the entry is filed in as a note, and what the note is called.
+type JumbleEntryFile struct {
+	// HubId The hub the note joins. The caller's rights there are checked by the note create.
+	HubId openapi_types.UUID `json:"hub_id"`
+
+	// Title The note's title. Defaults to the entry's subject, then to the first line of its body; required for an entry with no text.
+	Title *string `json:"title,omitempty"`
+}
 
 // JumbleEntryPage defines model for JumbleEntryPage.
 type JumbleEntryPage struct {
@@ -32136,6 +32148,12 @@ type DismissJumbleEntryParams struct {
 	IdempotencyKey *IdempotencyKey `json:"Idempotency-Key,omitempty"`
 }
 
+// FileJumbleEntryAsNoteParams defines parameters for FileJumbleEntryAsNote.
+type FileJumbleEntryAsNoteParams struct {
+	// IdempotencyKey A UUID; identical requests return the same result for 24 h. Two answers are not kept: a `5xx`, and `403 auth.step_up_required` - neither is an outcome of the request, so the repeat reaches the operation again. A client that is asked for a proof retries with the proof under the same key.
+	IdempotencyKey *IdempotencyKey `json:"Idempotency-Key,omitempty"`
+}
+
 // SuggestFromJumbleEntryParams defines parameters for SuggestFromJumbleEntry.
 type SuggestFromJumbleEntryParams struct {
 	// IdempotencyKey A UUID; identical requests return the same result for 24 h. Two answers are not kept: a `5xx`, and `403 auth.step_up_required` - neither is an outcome of the request, so the repeat reaches the operation again. A client that is asked for a proof retries with the proof under the same key.
@@ -34165,6 +34183,9 @@ type CommentJumbleEntryJSONRequestBody = JumbleEntryComment
 
 // ConvertJumbleEntryJSONRequestBody defines body for ConvertJumbleEntry for application/json ContentType.
 type ConvertJumbleEntryJSONRequestBody = JumbleEntryConvert
+
+// FileJumbleEntryAsNoteJSONRequestBody defines body for FileJumbleEntryAsNote for application/json ContentType.
+type FileJumbleEntryAsNoteJSONRequestBody = JumbleEntryFile
 
 // StartJumbleIntakeJSONRequestBody defines body for StartJumbleIntake for application/json ContentType.
 type StartJumbleIntakeJSONRequestBody = JumbleIntakeDelivery
@@ -42921,6 +42942,26 @@ type ClientInterface interface {
 	//
 	// Corresponds with POST /jumble/entries/{entryId}:dismiss (the `DismissJumbleEntry` operationId).
 	DismissJumbleEntry(ctx context.Context, entryId openapi_types.UUID, params *DismissJumbleEntryParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// FileJumbleEntryAsNoteWithBody File an entry as a note
+	//
+	// Writes a note in the named hub - through the same use case a plain note goes through, with the hub's rights checked there - from the entry's text, names it on the entry (`target_page_id`), settles the entry as `PROCESSED` and announces `jumble.entry_filed`. Exactly once: an entry already converted, filed or dismissed is refused and no note is written.
+	// The title defaults to the entry's subject, then to the first line of its body. An entry with no text needs a title in the request.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /jumble/entries/{entryId}:file-as-note (the `FileJumbleEntryAsNote` operationId).
+	FileJumbleEntryAsNoteWithBody(ctx context.Context, entryId openapi_types.UUID, params *FileJumbleEntryAsNoteParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// FileJumbleEntryAsNote File an entry as a note
+	//
+	// Writes a note in the named hub - through the same use case a plain note goes through, with the hub's rights checked there - from the entry's text, names it on the entry (`target_page_id`), settles the entry as `PROCESSED` and announces `jumble.entry_filed`. Exactly once: an entry already converted, filed or dismissed is refused and no note is written.
+	// The title defaults to the entry's subject, then to the first line of its body. An entry with no text needs a title in the request.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /jumble/entries/{entryId}:file-as-note (the `FileJumbleEntryAsNote` operationId).
+	FileJumbleEntryAsNote(ctx context.Context, entryId openapi_types.UUID, params *FileJumbleEntryAsNoteParams, body FileJumbleEntryAsNoteJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// SuggestFromJumbleEntry Ask AI what this entry should become
 	//
@@ -63928,6 +63969,46 @@ func (c *Client) ConvertJumbleEntry(ctx context.Context, entryId openapi_types.U
 // Corresponds with POST /jumble/entries/{entryId}:dismiss (the `DismissJumbleEntry` operationId).
 func (c *Client) DismissJumbleEntry(ctx context.Context, entryId openapi_types.UUID, params *DismissJumbleEntryParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewDismissJumbleEntryRequest(c.Server, entryId, params)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// FileJumbleEntryAsNoteWithBody File an entry as a note
+//
+// Writes a note in the named hub - through the same use case a plain note goes through, with the hub's rights checked there - from the entry's text, names it on the entry (`target_page_id`), settles the entry as `PROCESSED` and announces `jumble.entry_filed`. Exactly once: an entry already converted, filed or dismissed is refused and no note is written.
+// The title defaults to the entry's subject, then to the first line of its body. An entry with no text needs a title in the request.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /jumble/entries/{entryId}:file-as-note (the `FileJumbleEntryAsNote` operationId).
+func (c *Client) FileJumbleEntryAsNoteWithBody(ctx context.Context, entryId openapi_types.UUID, params *FileJumbleEntryAsNoteParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewFileJumbleEntryAsNoteRequestWithBody(c.Server, entryId, params, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// FileJumbleEntryAsNote File an entry as a note
+//
+// Writes a note in the named hub - through the same use case a plain note goes through, with the hub's rights checked there - from the entry's text, names it on the entry (`target_page_id`), settles the entry as `PROCESSED` and announces `jumble.entry_filed`. Exactly once: an entry already converted, filed or dismissed is refused and no note is written.
+// The title defaults to the entry's subject, then to the first line of its body. An entry with no text needs a title in the request.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /jumble/entries/{entryId}:file-as-note (the `FileJumbleEntryAsNote` operationId).
+func (c *Client) FileJumbleEntryAsNote(ctx context.Context, entryId openapi_types.UUID, params *FileJumbleEntryAsNoteParams, body FileJumbleEntryAsNoteJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewFileJumbleEntryAsNoteRequest(c.Server, entryId, params, body)
 	if err != nil {
 		return nil, err
 	}
@@ -101783,6 +101864,68 @@ func NewDismissJumbleEntryRequest(server string, entryId openapi_types.UUID, par
 	return req, nil
 }
 
+// NewFileJumbleEntryAsNoteRequest calls the generic FileJumbleEntryAsNote builder with application/json body
+func NewFileJumbleEntryAsNoteRequest(server string, entryId openapi_types.UUID, params *FileJumbleEntryAsNoteParams, body FileJumbleEntryAsNoteJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := json.Marshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewFileJumbleEntryAsNoteRequestWithBody(server, entryId, params, "application/json", bodyReader)
+}
+
+// NewFileJumbleEntryAsNoteRequestWithBody constructs an http.Request for the FileJumbleEntryAsNote method, with any body, and a specified content type
+func NewFileJumbleEntryAsNoteRequestWithBody(server string, entryId openapi_types.UUID, params *FileJumbleEntryAsNoteParams, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "entryId", entryId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/jumble/entries/%s:file-as-note", pathParam0)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	if params != nil {
+
+		if params.IdempotencyKey != nil {
+			var headerParam0 string
+
+			headerParam0, err = runtime.StyleParamWithOptions("simple", false, "Idempotency-Key", *params.IdempotencyKey, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: "uuid"})
+			if err != nil {
+				return nil, err
+			}
+
+			req.Header.Set("Idempotency-Key", headerParam0)
+		}
+
+	}
+
+	return req, nil
+}
+
 // NewSuggestFromJumbleEntryRequest constructs an http.Request for the SuggestFromJumbleEntry method
 func NewSuggestFromJumbleEntryRequest(server string, entryId openapi_types.UUID, params *SuggestFromJumbleEntryParams) (*http.Request, error) {
 	var err error
@@ -127182,6 +127325,26 @@ type ClientWithResponsesInterface interface {
 	//
 	// Corresponds with POST /jumble/entries/{entryId}:dismiss (the `DismissJumbleEntry` operationId).
 	DismissJumbleEntryWithResponse(ctx context.Context, entryId openapi_types.UUID, params *DismissJumbleEntryParams, reqEditors ...RequestEditorFn) (*DismissJumbleEntryResult, error)
+
+	// FileJumbleEntryAsNoteWithBodyWithResponse File an entry as a note
+	//
+	// Writes a note in the named hub - through the same use case a plain note goes through, with the hub's rights checked there - from the entry's text, names it on the entry (`target_page_id`), settles the entry as `PROCESSED` and announces `jumble.entry_filed`. Exactly once: an entry already converted, filed or dismissed is refused and no note is written.
+	// The title defaults to the entry's subject, then to the first line of its body. An entry with no text needs a title in the request.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /jumble/entries/{entryId}:file-as-note (the `FileJumbleEntryAsNote` operationId).
+	FileJumbleEntryAsNoteWithBodyWithResponse(ctx context.Context, entryId openapi_types.UUID, params *FileJumbleEntryAsNoteParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*FileJumbleEntryAsNoteResult, error)
+
+	// FileJumbleEntryAsNoteWithResponse File an entry as a note
+	//
+	// Writes a note in the named hub - through the same use case a plain note goes through, with the hub's rights checked there - from the entry's text, names it on the entry (`target_page_id`), settles the entry as `PROCESSED` and announces `jumble.entry_filed`. Exactly once: an entry already converted, filed or dismissed is refused and no note is written.
+	// The title defaults to the entry's subject, then to the first line of its body. An entry with no text needs a title in the request.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /jumble/entries/{entryId}:file-as-note (the `FileJumbleEntryAsNote` operationId).
+	FileJumbleEntryAsNoteWithResponse(ctx context.Context, entryId openapi_types.UUID, params *FileJumbleEntryAsNoteParams, body FileJumbleEntryAsNoteJSONRequestBody, reqEditors ...RequestEditorFn) (*FileJumbleEntryAsNoteResult, error)
 
 	// SuggestFromJumbleEntryWithResponse Ask AI what this entry should become
 	//
@@ -160749,6 +160912,54 @@ func (r DismissJumbleEntryResult) ContentType() string {
 	return ""
 }
 
+type FileJumbleEntryAsNoteResult struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *JumbleEntry
+	// ApplicationproblemJSON4XX the response for an HTTP 4XX `application/problem+json` response
+	ApplicationproblemJSON4XX *Problem
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r FileJumbleEntryAsNoteResult) GetJSON200() *JumbleEntry {
+	return r.JSON200
+}
+
+// GetApplicationproblemJSON4XX returns the response for an HTTP 4XX `application/problem+json` response
+func (r FileJumbleEntryAsNoteResult) GetApplicationproblemJSON4XX() *Problem {
+	return r.ApplicationproblemJSON4XX
+}
+
+// GetBody returns the raw response body bytes
+func (r FileJumbleEntryAsNoteResult) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r FileJumbleEntryAsNoteResult) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r FileJumbleEntryAsNoteResult) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r FileJumbleEntryAsNoteResult) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
 type SuggestFromJumbleEntryResult struct {
 	Body         []byte
 	HTTPResponse *http.Response
@@ -191943,6 +192154,38 @@ func (c *ClientWithResponses) DismissJumbleEntryWithResponse(ctx context.Context
 	return ParseDismissJumbleEntryResult(rsp)
 }
 
+// FileJumbleEntryAsNoteWithBodyWithResponse File an entry as a note
+//
+// Writes a note in the named hub - through the same use case a plain note goes through, with the hub's rights checked there - from the entry's text, names it on the entry (`target_page_id`), settles the entry as `PROCESSED` and announces `jumble.entry_filed`. Exactly once: an entry already converted, filed or dismissed is refused and no note is written.
+// The title defaults to the entry's subject, then to the first line of its body. An entry with no text needs a title in the request.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /jumble/entries/{entryId}:file-as-note (the `FileJumbleEntryAsNote` operationId).
+func (c *ClientWithResponses) FileJumbleEntryAsNoteWithBodyWithResponse(ctx context.Context, entryId openapi_types.UUID, params *FileJumbleEntryAsNoteParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*FileJumbleEntryAsNoteResult, error) {
+	rsp, err := c.FileJumbleEntryAsNoteWithBody(ctx, entryId, params, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseFileJumbleEntryAsNoteResult(rsp)
+}
+
+// FileJumbleEntryAsNoteWithResponse File an entry as a note
+//
+// Writes a note in the named hub - through the same use case a plain note goes through, with the hub's rights checked there - from the entry's text, names it on the entry (`target_page_id`), settles the entry as `PROCESSED` and announces `jumble.entry_filed`. Exactly once: an entry already converted, filed or dismissed is refused and no note is written.
+// The title defaults to the entry's subject, then to the first line of its body. An entry with no text needs a title in the request.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /jumble/entries/{entryId}:file-as-note (the `FileJumbleEntryAsNote` operationId).
+func (c *ClientWithResponses) FileJumbleEntryAsNoteWithResponse(ctx context.Context, entryId openapi_types.UUID, params *FileJumbleEntryAsNoteParams, body FileJumbleEntryAsNoteJSONRequestBody, reqEditors ...RequestEditorFn) (*FileJumbleEntryAsNoteResult, error) {
+	rsp, err := c.FileJumbleEntryAsNote(ctx, entryId, params, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseFileJumbleEntryAsNoteResult(rsp)
+}
+
 // SuggestFromJumbleEntryWithResponse Ask AI what this entry should become
 //
 // Asks the workspace's AI provider to propose a title, notes, a due date, the steps the material implies and the collection it fits best for one entry - the collection chosen from those everybody who may convert may write in. It **proposes** and changes nothing: what comes back is a suggestion, read through `GET /suggestions`, and it becomes a work item only when somebody accepts it or converts the entry.
@@ -220559,6 +220802,39 @@ func ParseDismissJumbleEntryResult(rsp *http.Response) (*DismissJumbleEntryResul
 	}
 
 	response := &DismissJumbleEntryResult{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest JumbleEntry
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode/100 == 4:
+		var dest Problem
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON4XX = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseFileJumbleEntryAsNoteResult parses an HTTP response from a FileJumbleEntryAsNoteWithResponse call
+func ParseFileJumbleEntryAsNoteResult(rsp *http.Response) (*FileJumbleEntryAsNoteResult, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &FileJumbleEntryAsNoteResult{
 		Body:         bodyBytes,
 		HTTPResponse: rsp,
 	}

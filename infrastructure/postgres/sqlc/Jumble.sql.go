@@ -70,7 +70,7 @@ func (q *Queries) DeleteExpiredJumbleEntries(ctx context.Context, arg DeleteExpi
 const findJumbleEntry = `-- name: FindJumbleEntry :one
 SELECT e.id, e.tenant_id, e.channel, e.sender, e.raw_subject, e.raw_body, e.attachments, e.status,
        e.target_item_id, e.received_at, e.processed_at, e.created_by,
-       e.meant_for_kind, e.meant_for_id, e.intake_reason,
+       e.meant_for_kind, e.meant_for_id, e.intake_reason, e.target_page_id,
        (SELECT j.id FROM job j
         WHERE e.status = 'NEW' AND j.tenant_id = current_tenant_id() AND j.kind = 'ai.suggest_arrival'
           AND j.dedupe_key = e.id::text AND j.state IN ('PENDING', 'RUNNING', 'FAILED')
@@ -95,6 +95,7 @@ type FindJumbleEntryRow struct {
 	MeantForKind *string
 	MeantForID   pgtype.UUID
 	IntakeReason *string
+	TargetPageID pgtype.UUID
 	ArrivalJobID pgtype.UUID
 }
 
@@ -119,6 +120,7 @@ func (q *Queries) FindJumbleEntry(ctx context.Context, id pgtype.UUID) (FindJumb
 		&i.MeantForKind,
 		&i.MeantForID,
 		&i.IntakeReason,
+		&i.TargetPageID,
 		&i.ArrivalJobID,
 	)
 	return i, err
@@ -213,7 +215,7 @@ func (q *Queries) InsertJumbleEntry(ctx context.Context, arg InsertJumbleEntryPa
 const listJumbleEntries = `-- name: ListJumbleEntries :many
 SELECT e.id, e.tenant_id, e.channel, e.sender, e.raw_subject, e.raw_body, e.attachments, e.status,
        e.target_item_id, e.received_at, e.processed_at, e.created_by,
-       e.meant_for_kind, e.meant_for_id, e.intake_reason,
+       e.meant_for_kind, e.meant_for_id, e.intake_reason, e.target_page_id,
        (SELECT j.id FROM job j
         WHERE e.status = 'NEW' AND j.tenant_id = current_tenant_id() AND j.kind = 'ai.suggest_arrival'
           AND j.dedupe_key = e.id::text AND j.state IN ('PENDING', 'RUNNING', 'FAILED')
@@ -249,6 +251,7 @@ type ListJumbleEntriesRow struct {
 	MeantForKind *string
 	MeantForID   pgtype.UUID
 	IntakeReason *string
+	TargetPageID pgtype.UUID
 	ArrivalJobID pgtype.UUID
 }
 
@@ -296,6 +299,7 @@ func (q *Queries) ListJumbleEntries(ctx context.Context, arg ListJumbleEntriesPa
 			&i.MeantForKind,
 			&i.MeantForID,
 			&i.IntakeReason,
+			&i.TargetPageID,
 			&i.ArrivalJobID,
 		); err != nil {
 			return nil, err
@@ -331,13 +335,15 @@ const settleJumbleEntry = `-- name: SettleJumbleEntry :execrows
 UPDATE jumble_entry
 SET status         = $1,
     target_item_id = $2,
-    processed_at   = $3
-WHERE id = $4 AND status = 'NEW'
+    target_page_id = $3,
+    processed_at   = $4
+WHERE id = $5 AND status = 'NEW'
 `
 
 type SettleJumbleEntryParams struct {
 	Status       string
 	TargetItemID pgtype.UUID
+	TargetPageID pgtype.UUID
 	SettledAt    pgtype.Timestamptz
 	ID           pgtype.UUID
 }
@@ -350,6 +356,7 @@ func (q *Queries) SettleJumbleEntry(ctx context.Context, arg SettleJumbleEntryPa
 	result, err := q.db.Exec(ctx, settleJumbleEntry,
 		arg.Status,
 		arg.TargetItemID,
+		arg.TargetPageID,
 		arg.SettledAt,
 		arg.ID,
 	)

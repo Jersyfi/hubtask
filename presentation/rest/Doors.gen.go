@@ -283,6 +283,7 @@ var restDoors = map[string]restDoor{
 	"exportWhiteboard":                  {UseCase: "ExportWhiteboard", Status: 200, Query: []string(nil), IfMatch: false, IfMatchAs: "", StepUp: false, BodyRequired: false, ETag: "version", BodyAs: "", Location: "", NullClears: false, Integers: []string(nil)},
 	"extendDataSubjectRequest":          {UseCase: "ExtendDataSubjectRequest", Status: 200, Query: []string(nil), IfMatch: false, IfMatchAs: "", StepUp: false, BodyRequired: true, ETag: "", BodyAs: "", Location: "", NullClears: false, Integers: []string(nil)},
 	"fetchCoverImage":                   {UseCase: "FetchCoverImage", Status: 200, Query: []string(nil), IfMatch: false, IfMatchAs: "", StepUp: false, BodyRequired: false, ETag: "", BodyAs: "", Location: "", NullClears: false, Integers: []string(nil)},
+	"fileJumbleEntryAsNote":             {UseCase: "FileJumbleEntryAsNote", Status: 200, Query: []string(nil), IfMatch: false, IfMatchAs: "", StepUp: false, BodyRequired: true, ETag: "", BodyAs: "", Location: "", NullClears: false, Integers: []string(nil)},
 	"findDuplicatesByTitle":             {UseCase: "FindDuplicatesByTitle", Status: 200, Query: []string(nil), IfMatch: false, IfMatchAs: "", StepUp: false, BodyRequired: true, ETag: "", BodyAs: "", Location: "", NullClears: false, Integers: []string(nil), NoStore: true},
 	"followHubPosts":                    {UseCase: "FollowHubPosts", Status: 200, Query: []string(nil), IfMatch: false, IfMatchAs: "", StepUp: false, BodyRequired: true, ETag: "", BodyAs: "", Location: "", NullClears: false, Integers: []string(nil)},
 	"forgetPassword":                    {UseCase: "ForgetPassword", Status: 202, Query: []string(nil), IfMatch: false, IfMatchAs: "", StepUp: false, BodyRequired: true, ETag: "", BodyAs: "", Location: "", NullClears: false, Integers: []string(nil), Request: []string{"host", "tenant_header"}, Empty: true},
@@ -2686,6 +2687,12 @@ func (c *RestController) ExtendDataSubjectRequest(w http.ResponseWriter, r *http
 func (c *RestController) FetchCoverImage(w http.ResponseWriter, r *http.Request, pageId openapi.PageId, pictureId string) {
 	var answer openapi.CoverImageFetched
 	c.door(w, r, restDoors["fetchCoverImage"], usecase.Input{"page_id": pageId.String(), "picture_id": pictureId}, nil, nil, &answer)
+}
+
+// FileJumbleEntryAsNote answers POST /jumble/entries/{entryId}:file-as-note by the generated mapping.
+func (c *RestController) FileJumbleEntryAsNote(w http.ResponseWriter, r *http.Request, entryId openapi_types.UUID, params openapi.FileJumbleEntryAsNoteParams) {
+	var body openapi.FileJumbleEntryAsNoteJSONRequestBody
+	c.door(w, r, restDoors["fileJumbleEntryAsNote"], usecase.Input{"entry_id": entryId.String()}, params, &body, answerBy(jumbleEntryResponse))
 }
 
 // FindDuplicatesByTitle answers POST /items:duplicates by the generated mapping.

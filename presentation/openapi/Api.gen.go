@@ -21006,6 +21006,9 @@ type JumbleEntry struct {
 
 	// TargetItemId The item a conversion produced. The other half of the provenance pair.
 	TargetItemId *openapi_types.UUID `json:"target_item_id,omitempty"`
+
+	// TargetPageId The note a filing produced.
+	TargetPageId *openapi_types.UUID `json:"target_page_id,omitempty"`
 }
 
 // JumbleEntryChannel defines model for JumbleEntry.Channel.
@@ -21044,6 +21047,15 @@ type JumbleEntryConvert struct {
 
 // JumbleEntryConvertType defines model for JumbleEntryConvert.Type.
 type JumbleEntryConvertType string
+
+// JumbleEntryFile The hub the entry is filed in as a note, and what the note is called.
+type JumbleEntryFile struct {
+	// HubId The hub the note joins. The caller's rights there are checked by the note create.
+	HubId openapi_types.UUID `json:"hub_id"`
+
+	// Title The note's title. Defaults to the entry's subject, then to the first line of its body; required for an entry with no text.
+	Title *string `json:"title,omitempty"`
+}
 
 // JumbleEntryPage defines model for JumbleEntryPage.
 type JumbleEntryPage struct {
@@ -32130,6 +32142,12 @@ type DismissJumbleEntryParams struct {
 	IdempotencyKey *IdempotencyKey `json:"Idempotency-Key,omitempty"`
 }
 
+// FileJumbleEntryAsNoteParams defines parameters for FileJumbleEntryAsNote.
+type FileJumbleEntryAsNoteParams struct {
+	// IdempotencyKey A UUID; identical requests return the same result for 24 h. Two answers are not kept: a `5xx`, and `403 auth.step_up_required` - neither is an outcome of the request, so the repeat reaches the operation again. A client that is asked for a proof retries with the proof under the same key.
+	IdempotencyKey *IdempotencyKey `json:"Idempotency-Key,omitempty"`
+}
+
 // SuggestFromJumbleEntryParams defines parameters for SuggestFromJumbleEntry.
 type SuggestFromJumbleEntryParams struct {
 	// IdempotencyKey A UUID; identical requests return the same result for 24 h. Two answers are not kept: a `5xx`, and `403 auth.step_up_required` - neither is an outcome of the request, so the repeat reaches the operation again. A client that is asked for a proof retries with the proof under the same key.
@@ -34159,6 +34177,9 @@ type CommentJumbleEntryJSONRequestBody = JumbleEntryComment
 
 // ConvertJumbleEntryJSONRequestBody defines body for ConvertJumbleEntry for application/json ContentType.
 type ConvertJumbleEntryJSONRequestBody = JumbleEntryConvert
+
+// FileJumbleEntryAsNoteJSONRequestBody defines body for FileJumbleEntryAsNote for application/json ContentType.
+type FileJumbleEntryAsNoteJSONRequestBody = JumbleEntryFile
 
 // StartJumbleIntakeJSONRequestBody defines body for StartJumbleIntake for application/json ContentType.
 type StartJumbleIntakeJSONRequestBody = JumbleIntakeDelivery
@@ -36866,6 +36887,9 @@ type ServerInterface interface {
 	// DismissJumbleEntry Decide against an entry
 	// (POST /jumble/entries/{entryId}:dismiss)
 	DismissJumbleEntry(w http.ResponseWriter, r *http.Request, entryId openapi_types.UUID, params DismissJumbleEntryParams)
+	// FileJumbleEntryAsNote File an entry as a note
+	// (POST /jumble/entries/{entryId}:file-as-note)
+	FileJumbleEntryAsNote(w http.ResponseWriter, r *http.Request, entryId openapi_types.UUID, params FileJumbleEntryAsNoteParams)
 	// SuggestFromJumbleEntry Ask AI what this entry should become
 	// (POST /jumble/entries/{entryId}:suggest)
 	SuggestFromJumbleEntry(w http.ResponseWriter, r *http.Request, entryId openapi_types.UUID, params SuggestFromJumbleEntryParams)
@@ -58051,6 +58075,56 @@ func (siw *ServerInterfaceWrapper) DismissJumbleEntry(w http.ResponseWriter, r *
 	handler.ServeHTTP(w, r)
 }
 
+// FileJumbleEntryAsNote operation middleware
+func (siw *ServerInterfaceWrapper) FileJumbleEntryAsNote(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "entryId" -------------
+	var entryId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "entryId", r.PathValue("entryId"), &entryId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "entryId", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params FileJumbleEntryAsNoteParams
+
+	headers := r.Header
+
+	// ------------- Optional header parameter "Idempotency-Key" -------------
+	if valueList, found := headers[http.CanonicalHeaderKey("Idempotency-Key")]; found {
+		var IdempotencyKey IdempotencyKey
+		n := len(valueList)
+		if n != 1 {
+			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "Idempotency-Key", Count: n})
+			return
+		}
+
+		err = runtime.BindStyledParameterWithOptions("simple", "Idempotency-Key", valueList[0], &IdempotencyKey, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: "uuid"})
+		if err != nil {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "Idempotency-Key", Err: err})
+			return
+		}
+
+		params.IdempotencyKey = &IdempotencyKey
+
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.FileJumbleEntryAsNote(w, r, entryId, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // SuggestFromJumbleEntry operation middleware
 func (siw *ServerInterfaceWrapper) SuggestFromJumbleEntry(w http.ResponseWriter, r *http.Request) {
 
@@ -70079,6 +70153,7 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/jumble/destinations", wrapper.ListJumbleDestinations)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/jumble/entries/{entryId}", wrapper.GetJumbleEntry)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/jumble/entries/{entryId}:convert", wrapper.ConvertJumbleEntry)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/jumble/entries/{entryId}:file-as-note", wrapper.FileJumbleEntryAsNote)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/jumble/entries/{entryId}:suggest", wrapper.SuggestFromJumbleEntry)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/jumble/entries/{entryId}:dismiss", wrapper.DismissJumbleEntry)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/jumble/entries/{entryId}:comment", wrapper.CommentJumbleEntry)

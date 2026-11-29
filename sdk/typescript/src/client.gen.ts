@@ -1563,6 +1563,11 @@ export class HubtaskClient {
     return this.call("POST", "/jumble/entries/{entryId}:convert", { "entryId": entryId }, undefined, { "Idempotency-Key": options.idempotencyKey }, body, "json", "application/json", "json", options.signal);
   }
 
+  /** File an entry as a note */
+  fileJumbleEntryAsNote(entryId: string, body: NonNullable<operations["fileJumbleEntryAsNote"]['requestBody']>['content']["application/json"], options: CallOptions & { readonly idempotencyKey?: string } = {}): Promise<operations["fileJumbleEntryAsNote"]['responses'][200]['content']["application/json"]> {
+    return this.call("POST", "/jumble/entries/{entryId}:file-as-note", { "entryId": entryId }, undefined, { "Idempotency-Key": options.idempotencyKey }, body, "json", "application/json", "json", options.signal);
+  }
+
   /** Ask AI what this entry should become */
   suggestFromJumbleEntry(entryId: string, options: CallOptions & { readonly idempotencyKey?: string } = {}): Promise<operations["suggestFromJumbleEntry"]['responses'][202]['content']["application/json"]> {
     return this.call("POST", "/jumble/entries/{entryId}:suggest", { "entryId": entryId }, undefined, { "Idempotency-Key": options.idempotencyKey }, undefined, "none", undefined, "json", options.signal);

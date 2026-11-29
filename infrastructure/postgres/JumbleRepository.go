@@ -185,6 +185,10 @@ func (r JumbleRepository) Settle(ctx context.Context, entry domain.Entry) (bool,
 	if err != nil {
 		return false, err
 	}
+	page, err := optionalUUID(entry.TargetPageID)
+	if err != nil {
+		return false, err
+	}
 	if entry.SettledAt == nil {
 		// The aggregate stamps every settlement; a decision with no moment is a programming error
 		// rather than a row to write.
@@ -192,7 +196,7 @@ func (r JumbleRepository) Settle(ctx context.Context, entry domain.Entry) (bool,
 	}
 
 	changed, err := queries.SettleJumbleEntry(ctx, sqlc.SettleJumbleEntryParams{
-		ID: id, Status: string(entry.Status), TargetItemID: target,
+		ID: id, Status: string(entry.Status), TargetItemID: target, TargetPageID: page,
 		SettledAt: timestampOf(*entry.SettledAt),
 	})
 	if err != nil {
@@ -242,6 +246,9 @@ func entryFrom(row sqlc.ListJumbleEntriesRow) (domain.Entry, error) {
 		Status:       domain.Status(row.Status),
 		TargetItemID: target,
 		ReceivedAt:   timeFrom(row.ReceivedAt),
+	}
+	if entry.TargetPageID, err = optionalID(row.TargetPageID); err != nil {
+		return domain.Entry{}, err
 	}
 	if entry.ArrivalJobID, err = optionalID(row.ArrivalJobID); err != nil {
 		return domain.Entry{}, err

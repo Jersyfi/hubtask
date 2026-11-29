@@ -7580,6 +7580,47 @@ paths:
         "4XX":
           $ref: "#/components/responses/Problem"
 
+  /jumble/entries/{entryId}:file-as-note:
+    parameters:
+      - name: entryId
+        in: path
+        required: true
+        schema: { type: string, format: uuid }
+    post:
+      tags: [jumble]
+      operationId: fileJumbleEntryAsNote
+      x-hubtask-cli: "jumble note"
+      x-hubtask-cli-columns: [id, status, target_page_id]
+      x-hubtask-rest: generated
+      x-hubtask-rest-answer: jumbleEntryResponse
+      summary: File an entry as a note
+      description: >
+        Writes a note in the named hub - through the same use case a plain note goes through, with
+        the hub's rights checked there - from the entry's text, names it on the entry
+        (`target_page_id`), settles the entry as `PROCESSED` and announces `jumble.entry_filed`.
+        Exactly once: an entry already converted, filed or dismissed is refused and no note is
+        written.
+
+        The title defaults to the entry's subject, then to the first line of its body. An entry
+        with no text needs a title in the request.
+      parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/JumbleEntryFile"
+      responses:
+        "200":
+          description: Filed, with the note on the entry
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/JumbleEntry"
+        "4XX":
+          $ref: "#/components/responses/Problem"
+
   /jumble/entries/{entryId}:suggest:
     parameters:
       - name: entryId
@@ -40456,6 +40497,10 @@ components:
           type: [string, "null"]
           format: uuid
           description: The item a conversion produced. The other half of the provenance pair.
+        target_page_id:
+          type: [string, "null"]
+          format: uuid
+          description: The note a filing produced.
         received_at: { type: string, format: date-time }
         settled_at:
           type: [string, "null"]
@@ -40936,6 +40981,22 @@ components:
           description: >
             The entry the item sits under, in the destination collection; the item create checks
             it against the ladder.
+
+    JumbleEntryFile:
+      type: object
+      description: The hub the entry is filed in as a note, and what the note is called.
+      required: [hub_id]
+      properties:
+        hub_id:
+          type: string
+          format: uuid
+          description: The hub the note joins. The caller's rights there are checked by the note create.
+        title:
+          type: string
+          maxLength: 500
+          description: >
+            The note's title. Defaults to the entry's subject, then to the first line of its
+            body; required for an entry with no text.
 
     JumbleEntryPage:
       type: object
