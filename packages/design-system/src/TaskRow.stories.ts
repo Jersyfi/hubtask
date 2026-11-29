@@ -83,6 +83,6 @@ export const twelve: Story = {
 export const numbered: Story = {
   name: 'Numbered',
   about:
-    'The classic project tree of scene #s9: each row’s outline number (`outlineNumber`) in a column of its own before the indent, so the titles of a level line up however long the numbers grow; a number too long for the column loses its end and keeps its whole text as the title.',
+    'The classic project tree of scene #s9: each row’s outline number (`outlineNumber`) in a column of its own before the indent, so the titles of a level line up however long the numbers grow; a number too long for the column loses its end and keeps its whole text as the title. Each row draws its level’s tile in the colour the caller gives (`colorToken`); without one, the grey mark below the top.',
   args: { mode: 'numbered' },
 };

@@ -21,6 +21,7 @@
   import Icon from './Icon.svelte';
   import IconButton from './IconButton.svelte';
   import ListRow from './ListRow.svelte';
+  import ProductTile from './ProductTile.svelte';
   import StateMark from './StateMark.svelte';
   import type { IconName } from './icons/index.ts';
   import { rowIndentOf } from './structure.ts';
@@ -89,6 +90,11 @@
      * the indent, where the tree is numbered (scene #s9). Absent, the row draws no column.
      */
     outlineNumber?: string;
+    /**
+     * The level's colour, one of the ten label tokens: the mark becomes the level's coloured tile
+     * on every row, the top included, as scene #s9 draws it. Absent, the grey mark below the top.
+     */
+    colorToken?: string;
   }
 
   const {
@@ -113,6 +119,7 @@
     isRuled = false,
     entryKey,
     outlineNumber,
+    colorToken,
   }: Props = $props();
 
   const indent = $derived(rowIndentOf(depth));
@@ -164,7 +171,8 @@
       {/if}
       <!-- The level's mark below the top only: a top-level row is the collection's own kind, and
            its indent and twist already say where a nested one stands. -->
-      {#if depth > 0}<span class="mark" aria-hidden="true"><Icon name={mark} size="sm" /></span>{/if}
+      {#if colorToken}<span class="tile"><ProductTile icon={mark} color={colorToken} /></span>
+      {:else if depth > 0}<span class="mark" aria-hidden="true"><Icon name={mark} size="sm" /></span>{/if}
     {/snippet}
 
     {#if entryKey}<span class="key" data-entry-key>{entryKey}</span>{/if}
@@ -277,6 +285,7 @@
   .mark { display: inline-flex; flex: none; width: var(--sp-300); justify-content: center; }
 
   .mark { color: var(--text-subtle); }
+  .tile { display: inline-flex; flex: none; }
 
   /* A title takes a few lines and then loses its end: the row is a row, and the whole
      text is on the entry's own page. The prefixed form is what every engine on the browser row

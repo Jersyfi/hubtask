@@ -61,6 +61,9 @@
     { id: 'z', type: 'ACTIVITY', title: 'Label the crates by room', depth: 11, expansion: 'leaf' as const },
   ];
 
+  // The levels' colours as the caller hands them, here the scene's: phase, work package, activity.
+  const LEVEL_COLOURS: Record<string, string> = { TASK: 'amber', WORK_PACKAGE: 'teal', ACTIVITY: 'slate' };
+
   // The classic project tree of scene #s9: phases, work packages and activities, numbered.
   const numbered = [
     { id: 'n1', type: 'TASK', title: 'Preparation', depth: 0, expansion: 'expanded' as const, number: [1] },
@@ -116,6 +119,7 @@
       hasTwist={mode !== 'anywhere'}
       entryKey={mode === 'anywhere' ? `SA-${row.id.charCodeAt(0) - 90}` : undefined}
       outlineNumber={row.number ? outlineNumber(row.number) : undefined}
+      colorToken={mode === 'numbered' || mode === 'twelve' ? LEVEL_COLOURS[row.type] : undefined}
       onToggleComplete={() =>
         (done = done.includes(row.id) ? done.filter((id) => id !== row.id) : [...done, row.id])}
     >
