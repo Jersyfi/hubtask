@@ -1,0 +1,27 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright (c) 2026 Jérôme Bastian Winkel
+
+// The marks of a level (design-system.md §4, wave 3: LevelChip), checked without a browser.
+
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+
+import { labelTokenOr, shapeMark } from '../src/levels.ts';
+
+test('each of the three shapes has its own mark', () => {
+  // The scenes' marks: a task's shape a filled square, a work package's half filled, an
+  // activity's a ring - so a level's place in the ladder reads without its name.
+  assert.equal(shapeMark('TASK'), 'whole');
+  assert.equal(shapeMark('WORK_PACKAGE'), 'half');
+  assert.equal(shapeMark('ACTIVITY'), 'ring');
+});
+
+test('a shape this client does not know is drawn as a whole one rather than not at all', () => {
+  assert.equal(shapeMark('PHASE'), 'whole');
+});
+
+test('a colour outside the ten falls back to slate', () => {
+  assert.equal(labelTokenOr('violet'), 'violet');
+  assert.equal(labelTokenOr('crimson'), 'slate');
+  assert.equal(labelTokenOr(undefined), 'slate');
+});
