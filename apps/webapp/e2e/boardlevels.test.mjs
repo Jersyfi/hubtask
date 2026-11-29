@@ -464,7 +464,6 @@ test('chromium: L1 - Alt and an arrow carry a card into the next column by keybo
   assert.equal(await card.getByRole('checkbox', { name: `Mark ${ITEMS[0].title} as done` }).count(), 1, 'the card has no mark');
 });
 
-/** Opens the collection's own menu and one of its items. */
 // UC-WRK-47 check 13: the ladder's level in the columns changed, and the server is placing its
 // entries (`board_placing`); the board says so, and an entry not yet placed has no column.
 test('chromium: L1 - while a new board level is placed the board says so, the unplaced entries in Without column', async (t) => {
@@ -488,6 +487,7 @@ test('chromium: L1 - while a new board level is placed the board says so, the un
   assert.match((await unplaced.textContent()) ?? '', /Without column/);
 });
 
+/** Opens the collection's own menu and one of its items. */
 async function fromPlaceMenu(page, item) {
   await page.getByRole('button', { name: `Actions for ${COLLECTION.name}` }).click();
   await page.getByRole('menuitem', { name: item }).click();
