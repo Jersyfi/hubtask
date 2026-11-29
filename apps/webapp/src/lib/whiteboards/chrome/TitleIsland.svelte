@@ -104,7 +104,7 @@
   .name { min-inline-size: 0; flex: 0 1 auto; padding-inline: var(--sp-050); }
   /* A long status gives way before the board's name does. */
   .status { display: inline-flex; align-items: center; gap: var(--sp-050); flex: 0 100 auto; min-inline-size: 0; overflow: hidden; padding-inline: var(--sp-050) var(--sp-100); color: var(--text-secondary); font-size: var(--fs-075); text-overflow: ellipsis; white-space: nowrap; }
-  /* The glyph and the word say it in the secondary tone: a status colour stands only on its surface
-     (rule 3), so the scene's success colour on the cloud is not taken (build-plan.md §8). */
+  /* The glyph and the word say it in the secondary tone: a status colour stands only on its
+     surface (design-system.md §6 rule 3, which lint-status holds), so no success colour on the cloud. */
   .status :global(.icon) { flex: none; }
 </style>
