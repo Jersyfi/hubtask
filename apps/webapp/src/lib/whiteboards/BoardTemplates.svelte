@@ -21,7 +21,7 @@
 <script lang="ts">
   // The board templates (user-experience.md §5.2, §7.2) in three looks. As a gallery that is a
   // choice (`gallery` without `onpick`): radios drawn as `ChoiceCards` tiles with their drawings,
-  // and nothing lands until the dialog's own act (SC 3.2.2, #1910). As a gallery whose card carries
+  // and nothing lands until the dialog's own act (SC 3.2.2). As a gallery whose card carries
   // its act (`onpick`): `TemplateCard`s. As tiles (`tiles`, scenes whome and wnew): each card is one
   // button whose press is the act - the sheet of a new board and the home's row.
 
