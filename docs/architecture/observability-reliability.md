@@ -427,13 +427,13 @@ held 22 to 29 ms; its statement took 13.8 to 23.5 ms under auto_explain's instru
 506 ms, their statements 33.4 to 42.4 and 124.1 to 138.8 ms. Measured once: `expand=progress` 28
 ms against 23 without, grouped by labels 83 ms (statement 37.6 ms), grouped by due bucket 15 ms.
 Migration 0459 rewrote the views of 800 containers and 200 workspaces in under 0.1 s. Every
-statement held its database budget; end to end, the grouping by ancestor and both groupings across
-the wide hub did not. **An index for the grouping by ancestor was measured on 2026-11-29 and not
-built** ([evidence](../evidence/levels-s4-1000000-2026-11-29.md)), a deviation from its rule of
-200 ms P95: with `wi_on_level_path_idx` (level, path range) the grouping held 246 ms P95 end to
-end, its statement 134.7 ms; without it 561 and 696 ms beside another session's load, its
-statement 161.1 and 117.6 ms. The planner left the index unused and the statement read the same
-177 251 buffers, so it was dropped, and the grouping by ancestor stays over SLO-2 end to end. The server's share there - the heads read with their progress, the rows, the
+statement held its database budget; end to end, both groupings across the wide hub did not, and
+the grouping by ancestor met SLO-2 only with **an index of its own, built on 2026-11-29**
+([evidence](../evidence/levels-s4-1000000-2026-11-29.md)): with `wi_by_level_path_idx` (migration
+0465: the level and the path range, the type only included) it held 189 ms P95 end to end, its
+statement 70.9 ms over 113 723 buffers, where without it the statement read 177 251 buffers and
+the grouping held 561 ms beside another session's load. Over the wide hub it held 403 ms.
+The server's share there - the heads read with their progress, the rows, the
 readable collections read over 2 000 collections - is *not measured* call by call. *Without
 <level>* on an ancestor grouping's last page and the views at 10⁷ are *not measured*. A connector's reconciliation at volume is *not measured*. Every
 ceiling the code enforces stands beside the largest size measured in
