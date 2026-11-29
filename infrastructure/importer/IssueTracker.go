@@ -29,9 +29,12 @@ import (
 // definitions with their values, labels, comments, links, the change log as each entry's history
 // and, from a ZIP that carries them under `attachments/<id>/`, the attachments.
 //
-// A ZIP's other `.json` members are further pages of the same answer. Sub-tasks are the work under
-// their issue; an issue under an epic is linked to it as `implements`, because both are top-level
-// work here. People are no accounts: their names travel in text fields, comments and the history.
+// A ZIP's other `.json` members are further pages of the same answer. An issue under an epic of its
+// own project is the work package under it, and its sub-tasks the activities under that
+// (UC-WRK-48 check 6); a sub-task of any other issue is the work package under it. An epic in
+// another project stands in another collection on the task level, as its issue does, and the rank
+// refuses a parent in another place on the child's own level: the issue implements it. People are
+// no accounts: their names travel in text fields, comments and the history.
 //
 // Identities derive from the projects' keys, so that a fresh export of the same projects into the
 // same hub lands on the rows the first one made and creates nothing twice.
@@ -347,11 +350,9 @@ func (r *trackerRun) project(key string, indexes []int) {
 
 	_, refs := r.fieldsOf(indexes, collection)
 
-	// Top-level issues first, so that a sub-task finds its parent.
+	// Epics first, then the issues, then the sub-tasks, so that each finds its parent.
 	ordered := append([]int(nil), indexes...)
-	sort.SliceStable(ordered, func(i, j int) bool {
-		return !r.issueType(ordered[i]).Subtask && r.issueType(ordered[j]).Subtask
-	})
+	sort.SliceStable(ordered, func(i, j int) bool { return r.tier(ordered[i]) < r.tier(ordered[j]) })
 	for _, index := range ordered {
 		r.issue(index, collection, statusKeys, refs)
 	}
@@ -359,6 +360,27 @@ func (r *trackerRun) project(key string, indexes []int) {
 	if statusKeys != nil {
 		r.boardViews(key, collection)
 	}
+}
+
+// tier orders an issue among its project's: an epic, an issue, a sub-task.
+func (r *trackerRun) tier(index int) int {
+	switch kind := r.issueType(index); {
+	case kind.Subtask:
+		return 2
+	case kind.HierarchyLevel > 0:
+		return 0
+	}
+	return 1
+}
+
+// parentHere answers the entry an issue stands under in its own collection: a sub-task's issue
+// always, an issue's epic where it is a top-level entry of the same collection.
+func (r *trackerRun) parentHere(key string, collection shared.ID, subtask bool) (entry, bool) {
+	parent, known := r.b.entries["issue:"+key]
+	if !known || r.b.itemData[parent.id.String()]["collection_id"] != collection.String() {
+		return entry{}, false
+	}
+	return parent, subtask || parent.depth == 0
 }
 
 func (r *trackerRun) issueType(index int) trackerNamed {
@@ -703,12 +725,18 @@ func (r *trackerRun) issue(index int, collection shared.ID, statusKeys map[strin
 	}
 	var parent trackerParent
 	_ = json.Unmarshal(issue.Fields["parent"], &parent)
-	if kind.Subtask {
-		if _, known := b.entries["issue:"+parent.Key]; parent.Key == "" || !known {
-			r.refused = append(r.refused, refusal{row: row, code: domain.CodeRowParentUnknown})
-			return
+	// The shape follows the depth: a task at the top, the work package under it, the activity
+	// under that - the system ladder the converter writes for.
+	level := work.ItemTask
+	if above, here := r.parentHere(parent.Key, collection, kind.Subtask); parent.Key != "" && here {
+		item.ParentKey, level = "issue:"+parent.Key, work.ItemWorkPackage
+		if above.depth > 0 {
+			level = work.ItemActivity
 		}
-		item.ParentKey, item.Type = "issue:"+parent.Key, string(work.ItemWorkPackage)
+		item.Type = string(level)
+	} else if kind.Subtask {
+		r.refused = append(r.refused, refusal{row: row, code: domain.CodeRowParentUnknown})
+		return
 	} else if parent.Key != "" {
 		r.epics[issue.Key] = parent.Key
 	}
@@ -733,11 +761,11 @@ func (r *trackerRun) issue(index int, collection shared.ID, statusKeys map[strin
 	}
 	r.entries[issue.Key] = id
 
-	// The type: the issue type's own, at the level the entry sits.
-	level := work.ItemTask
-	icon := "square-check"
+	// The type: the issue type's own, at the level the entry sits. A type stands on one level, so
+	// an issue type met below its own level - a story under an epic - is a type of its own there.
+	icon, natural := "square-check", work.ItemTask
 	if kind.Subtask {
-		level, icon = work.ItemWorkPackage, "check"
+		icon, natural = "check", work.ItemWorkPackage
 	} else if kind.HierarchyLevel > 0 {
 		icon = "zap"
 	} else if strings.EqualFold(kind.Name, "bug") {
@@ -748,6 +776,8 @@ func (r *trackerRun) issue(index int, collection shared.ID, statusKeys map[strin
 		if typeKey == work.SystemEntryTypeKey(work.ItemTask) || typeKey == work.SystemEntryTypeKey(work.ItemWorkPackage) ||
 			typeKey == work.SystemEntryTypeKey(work.ItemActivity) {
 			typeKey = work.SystemEntryTypeKey(level)
+		} else if level != natural {
+			typeKey = keyOf(kind.Name + " " + work.SystemLevelKey(level))
 		}
 		r.position++
 		b.entryType(typeKey, kind.Name, icon, level, b.source.Into == nil, r.position)
