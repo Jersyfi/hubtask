@@ -1869,11 +1869,15 @@ CREATE TABLE whiteboard (
   updated_by uuid NOT NULL,
   updated_at timestamptz NOT NULL,
   version    integer NOT NULL DEFAULT 1,
+  -- The words on the board and their search document, filled by a trigger (migration 0452).
+  search_words    text NOT NULL DEFAULT '',
+  search_document tsvector,
   UNIQUE (tenant_id, id),
   CONSTRAINT whiteboard_hub_fkey FOREIGN KEY (tenant_id, hub_id)
     REFERENCES container (tenant_id, id) ON DELETE CASCADE
 );
 CREATE INDEX whiteboard_hub_idx ON whiteboard (tenant_id, hub_id, updated_at DESC);
+CREATE INDEX whiteboard_search_idx ON whiteboard USING gin (search_document) WHERE deleted_at IS NULL;
 
 ALTER TABLE whiteboard ENABLE ROW LEVEL SECURITY;
 ALTER TABLE whiteboard FORCE ROW LEVEL SECURITY;
@@ -2242,6 +2246,51 @@ ALTER TABLE whiteboard_media FORCE ROW LEVEL SECURITY;
 CREATE POLICY tenant_isolation ON whiteboard_media
   USING (tenant_id = current_tenant_id()) WITH CHECK (tenant_id = current_tenant_id());
 GRANT SELECT, INSERT, DELETE ON whiteboard_media TO hubtask_app;
+
+-- A workspace's own whiteboard templates and the files placed on them (migration 0451, UC-CNV-12).
+CREATE TABLE whiteboard_template (
+  id          uuid PRIMARY KEY,
+  tenant_id   uuid NOT NULL REFERENCES tenant(id) ON DELETE CASCADE,
+  name        text NOT NULL CHECK (char_length(name) BETWEEN 1 AND 120),
+  description text NOT NULL DEFAULT '' CHECK (char_length(description) <= 500),
+  scene       jsonb NOT NULL CHECK (jsonb_typeof(scene) = 'array'
+                                    AND jsonb_array_length(scene) BETWEEN 1 AND 5000),
+  created_by  uuid NOT NULL,
+  created_at  timestamptz NOT NULL,
+  updated_by  uuid NOT NULL,
+  updated_at  timestamptz NOT NULL,
+  deleted_at  timestamptz,
+  version     integer NOT NULL DEFAULT 1,
+  UNIQUE (tenant_id, id)
+);
+CREATE UNIQUE INDEX whiteboard_template_name_uq
+  ON whiteboard_template (tenant_id, lower(name)) WHERE deleted_at IS NULL;
+CREATE INDEX whiteboard_template_list_idx
+  ON whiteboard_template (tenant_id, lower(name), id) WHERE deleted_at IS NULL;
+CREATE INDEX whiteboard_template_created_by_ref_idx ON whiteboard_template (tenant_id, created_by);
+CREATE INDEX whiteboard_template_updated_by_ref_idx ON whiteboard_template (tenant_id, updated_by);
+ALTER TABLE whiteboard_template ENABLE ROW LEVEL SECURITY;
+ALTER TABLE whiteboard_template FORCE ROW LEVEL SECURITY;
+CREATE POLICY tenant_isolation ON whiteboard_template
+  USING (tenant_id = current_tenant_id()) WITH CHECK (tenant_id = current_tenant_id());
+GRANT SELECT, INSERT, UPDATE, DELETE ON whiteboard_template TO hubtask_app;
+
+CREATE TABLE whiteboard_template_media (
+  tenant_id   uuid NOT NULL,
+  template_id uuid NOT NULL,
+  media_id    uuid NOT NULL,
+  PRIMARY KEY (tenant_id, template_id, media_id),
+  CONSTRAINT whiteboard_template_media_template_fkey FOREIGN KEY (tenant_id, template_id)
+    REFERENCES whiteboard_template (tenant_id, id) ON DELETE CASCADE,
+  CONSTRAINT whiteboard_template_media_object_fkey FOREIGN KEY (tenant_id, media_id)
+    REFERENCES media_object (tenant_id, id) ON DELETE CASCADE
+);
+CREATE INDEX whiteboard_template_media_object_idx ON whiteboard_template_media (tenant_id, media_id);
+ALTER TABLE whiteboard_template_media ENABLE ROW LEVEL SECURITY;
+ALTER TABLE whiteboard_template_media FORCE ROW LEVEL SECURITY;
+CREATE POLICY tenant_isolation ON whiteboard_template_media
+  USING (tenant_id = current_tenant_id()) WITH CHECK (tenant_id = current_tenant_id());
+GRANT SELECT, INSERT, DELETE ON whiteboard_template_media TO hubtask_app;
 
 -- The WOPI host (migration 0410, UC-MED-06): a workspace's document server, a document server's
 -- lock on a file, and a file's earlier versions - each an object of its own.
