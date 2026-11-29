@@ -484,3 +484,43 @@ func TestAWhiteboardsLiveDocumentIsRefusedWhereWhiteboardsIsOff(t *testing.T) {
 		t.Errorf("a board with nobody to ask answered %v, want refused", err)
 	}
 }
+
+// switchable answers a product on until off is set, as a hub whose Whiteboards goes off while a
+// board is open.
+type switchable struct{ off bool }
+
+func (s *switchable) RequireOption(_ context.Context, _ appshared.ActorContext, _, _ shared.ID, ref module.OptionRef) error {
+	if s.off {
+		return module.Set{}.Require(ref.Module)
+	}
+	return nil
+}
+
+// Application §6: an open board stops receiving updates once Whiteboards goes off at its hub; the
+// next catch-up is refused module.off, as an opening is.
+func TestAnOpenBoardStopsOnceWhiteboardsGoesOff(t *testing.T) {
+	docs, _, _ := documents(service.PermissionRead, service.PermissionWriteItems)
+	products := &switchable{}
+	docs.Modules = products
+	docs.Kinds["whiteboard"] = boardLocator{hub: shared.MustParseID("01936f2a-7c1e-7000-8000-00000000a005")}
+	ref := domain.Ref{Kind: "whiteboard", ID: document}
+	if _, err := docs.Open(t.Context(), reader(), ref); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := docs.Append(t.Context(), reader(), ref, edit(0)); err != nil {
+		t.Fatal(err)
+	}
+	if updates, err := docs.Since(t.Context(), reader(), ref, 0); err != nil || len(updates) != 1 {
+		t.Fatalf("with Whiteboards on the catch-up answered %d updates (%v), want 1", len(updates), err)
+	}
+
+	products.off = true
+	var refusal *shared.Error
+	updates, err := docs.Since(t.Context(), reader(), ref, 0)
+	if !errors.As(err, &refusal) || refusal.DetailCode != module.OffCode || refusal.Params["module"] != string(module.Whiteboard) {
+		t.Fatalf("with Whiteboards off the catch-up answered %v, want module.off for WHITEBOARD", err)
+	}
+	if len(updates) != 0 {
+		t.Errorf("a refused catch-up handed out %d updates", len(updates))
+	}
+}

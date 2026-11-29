@@ -143,13 +143,17 @@ func (d Documents) Open(ctx context.Context, actor appshared.ActorContext, ref d
 }
 
 // Since answers the updates after a place, for a connection woken by a write or catching up. The
-// reader is asked again, without a record: access ended while connected ends the connection on
-// the next update rather than at the next opening.
+// product and the reader are asked again, the reader without a record: a product switched off or
+// access ended while connected ends the connection on the next update rather than at the next
+// opening.
 func (d Documents) Since(
 	ctx context.Context, actor appshared.ActorContext, ref domain.Ref, after int64,
 ) ([]domain.Update, error) {
 	place, err := d.locate(ctx, actor, ref)
 	if err != nil {
+		return nil, err
+	}
+	if err := d.productOn(ctx, actor, place); err != nil {
 		return nil, err
 	}
 	may, err := d.Authorizer.Permits(ctx, actor, d.request(ref, place, place.Read, DocumentReadAction, documentsRead))
