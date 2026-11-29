@@ -7,13 +7,18 @@
 // status and tick, a new board that opens with its templates as a sheet, the home's comments to
 // the reader, and on a tablet the pen that draws while a finger moves the board.
 //
-// The realtime socket is played by the test (an empty drawing), so the board is live and writable
-// and the saved objects are what it draws. Chromium only: what this asserts is the rendered board.
+// The realtime socket is played by the test. Most walks get an empty drawing and no state vector,
+// so a writer never turns live and the saved objects are what the board draws; the walk of opening
+// without a save gets the server's whole hand-out, a drawing and its state vector, so the board is
+// live. Chromium only: what this asserts is the rendered board.
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { fileURLToPath } from 'node:url';
+import { createRequire } from 'node:module';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import { join, dirname } from 'node:path';
+
+import { Board, Doc } from '@hubtask/whiteboard';
 
 import { sharedChromium } from './browser.mjs';
 
@@ -52,11 +57,26 @@ function varUint(n) {
 }
 const EMPTY_DRAWING = Buffer.from([0, 1, ...varUint(2), 0, 0]);
 
-async function open(browser, { width = 1280, height = 860, elements = ELEMENTS, path = `/whiteboards/${BOARD_ID}`, hasTouch = false, comments = [], boards } = {}) {
+// The Yjs the board package draws with, as its own module: a second copy would not read its documents.
+const Y = await import(pathToFileURL(createRequire(import.meta.resolve('@hubtask/whiteboard')).resolve('yjs').replace(/\.cjs$/, '.mjs')).href);
+/**
+ * A live document that already holds these objects, as the server hands it out: its updates, then
+ * its state vector - a writer is live once it has answered the vector (`LiveDocument`).
+ */
+function drawingOf(elements) {
+  const doc = new Doc();
+  new Board(doc).seed(elements);
+  const update = Y.encodeStateAsUpdate(doc);
+  const vector = Y.encodeStateVector(doc);
+  return [Buffer.from([0, 1, ...varUint(update.length), ...update]), Buffer.from([0, 0, ...varUint(vector.length), ...vector])];
+}
+
+async function open(browser, { width = 1280, height = 860, elements = ELEMENTS, path = `/whiteboards/${BOARD_ID}`, hasTouch = false, comments = [], boards, drawing = EMPTY_DRAWING, clock = false } = {}) {
   const { page, context, failures } = await signedIn(browser, width, height, { hasTouch });
+  if (clock) await page.clock.install();
   await context.routeWebSocket(/\/realtime\/documents\/whiteboard\//, (ws) => {
     ws.onMessage(() => {});
-    ws.send(EMPTY_DRAWING);
+    for (const message of [drawing].flat()) ws.send(message);
   });
   const saved = [];
   await context.unroute('**/api/v1/**');
@@ -146,6 +166,42 @@ test('chromium: an object of a kind the board does not know is drawn as its plac
   await place.waitFor({ timeout: 20_000 });
   assert.equal(await place.locator('text').textContent(), 'An object from a newer Hubtask');
   assert.equal(await canvas.getByText('Risk').count(), 0, 'the place draws a member of the object');
+  assert.deepEqual(failures, []);
+});
+
+// The answer of scene version 2 writes every member at its kind's default; a live document written
+// before it holds none of them. Opening such a board saved it again and re-read the hub's list.
+test('chromium: opening a board whose live document holds the scene the server answers sends no save; a change sends one', async (t) => {
+  const browser = await sharedChromium(t);
+  const answered = [
+    { ...ELEMENTS[0], color_token: null, locked: false, text_size: 14, stroke_width: 'THIN', stroke_style: 'SOLID' },
+    { ...ELEMENTS[2], locked: false, rotation: 0, text_size: 14, text_align: 'LEFT' },
+    { id: 'h1', kind: 'SHAPE', x: 220, y: 220, width: 160, height: 100, text: 'Start', color_token: null, locked: false, shape: 'RECTANGLE', stroke_token: null,
+      fill: 'SOLID', rotation: 0, text_size: 14, text_align: 'CENTER', stroke_width: 'THIN', stroke_style: 'SOLID' },
+    { id: 'k1', kind: 'CONNECTOR', x: 0, y: 0, width: 0, height: 0, text: '', color_token: null, locked: false, from: 's1', to: 'h1', route: 'STRAIGHT', start: 'NONE',
+      end: 'ARROW', text_size: 14, stroke_width: 'MEDIUM', stroke_style: 'SOLID' },
+  ];
+  const before = [
+    { id: 'f1', kind: 'FRAME', x: 0, y: 0, width: 420, height: 440, text: 'Went well' },
+    { id: 's1', kind: 'STICKY', x: 20, y: 30, width: 180, height: 150, text: 'Pairing worked', color_token: 'green' },
+    { id: 'h1', kind: 'SHAPE', x: 220, y: 220, width: 160, height: 100, text: 'Start', shape: 'RECTANGLE' },
+    { id: 'k1', kind: 'CONNECTOR', x: 0, y: 0, width: 0, height: 0, from: 's1', to: 'h1' },
+  ];
+  const { page, context, failures, saved } = await open(browser, { elements: answered, drawing: drawingOf(before), clock: true });
+  t.after(() => context.close());
+  const canvas = page.getByRole('application');
+  await canvas.locator('g.connector').waitFor({ timeout: 20_000 });
+  // Past the pause after which a changed scene is saved.
+  await page.clock.runFor(5_000);
+  const note = await screenOf(page, 110, 105);
+  await page.mouse.click(note.x, note.y);
+  const removed = page.waitForRequest((request) => request.method() === 'PATCH' && request.url().endsWith(`/whiteboards/${BOARD_ID}`), { timeout: 10_000 });
+  await page.keyboard.press('Delete');
+  await page.clock.runFor(5_000);
+  await removed;
+  assert.equal(saved.length, 1, 'opening the board saved its scene again');
+  assert.ok(!saved[0].elements.some((e) => e.id === 's1'), 'the save is not the change');
+  assert.equal(await canvas.getByText('Pairing worked').count(), 0, 'the removed note is still drawn');
   assert.deepEqual(failures, []);
 });
 

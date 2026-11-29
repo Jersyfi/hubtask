@@ -92,6 +92,40 @@ export const DEFAULT_SIZE: Record<ElementKind, { width: number; height: number }
   FILE: { width: 240, height: 184 },
 };
 
+/** What every kind holds when it says nothing: no words, the kind's own colour, not locked. */
+const COMMON_DEFAULTS = { text: '', color_token: null, locked: false } as const;
+
+/**
+ * The value each member stands at when an object does not carry it, per kind, as the scene of
+ * version 2 sets them (`specification.md` §2.1, §2.3): a member absent and a member at its default
+ * mean the same object. The server writes them in its answer; a live document leaves them out.
+ */
+export const MEMBER_DEFAULTS: Readonly<Record<string, Readonly<Record<string, unknown>>>> = {
+  STICKY: { ...COMMON_DEFAULTS, rotation: 0, text_size: 14, text_align: 'LEFT' },
+  SHAPE: {
+    ...COMMON_DEFAULTS, shape: 'RECTANGLE', stroke_token: null, stroke_width: 'THIN', stroke_style: 'SOLID', fill: 'SOLID', rotation: 0, text_size: 14,
+    text_align: 'CENTER',
+  },
+  TEXT: { ...COMMON_DEFAULTS, rotation: 0, text_size: 14, text_align: 'LEFT' },
+  CONNECTOR: {
+    ...COMMON_DEFAULTS, from: null, to: null, route: 'STRAIGHT', start: 'NONE', end: 'ARROW', text_size: 14, stroke_width: 'MEDIUM', stroke_style: 'SOLID',
+    from_side: null, to_side: null,
+  },
+  FRAME: { ...COMMON_DEFAULTS, text_size: 14, stroke_width: 'THIN', stroke_style: 'SOLID', slide: null },
+  CARD: COMMON_DEFAULTS,
+  STROKE: { ...COMMON_DEFAULTS, pen: 'PEN', stroke_width: 'MEDIUM', stroke_style: 'SOLID' },
+  LINK: COMMON_DEFAULTS,
+  IMAGE: { ...COMMON_DEFAULTS, rotation: 0 },
+  FILE: COMMON_DEFAULTS,
+  TABLE: { ...COMMON_DEFAULTS, text_size: 14, text_align: 'LEFT', head: true, col_widths: null },
+};
+
+/** Whether a member of an object holds its kind's default; a kind or a member not in the table never does. */
+export function isDefaultMember(kind: string, member: string, value: unknown): boolean {
+  const defaults = Object.hasOwn(MEMBER_DEFAULTS, kind) ? MEMBER_DEFAULTS[kind] : undefined;
+  return defaults !== undefined && Object.hasOwn(defaults, member) && defaults[member] === value;
+}
+
 const FIELDS = ['kind', 'x', 'y', 'width', 'height', 'text', 'color_token', 'shape', 'from', 'to', 'route', 'start', 'end', 'target', 'locked', 'points', 'pen', 'url', 'group', 'media_id'] as const;
 
 /** The keys of the live document alone, never in the saved scene: order, maker, private mode's cover. */
