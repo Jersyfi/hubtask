@@ -598,6 +598,25 @@ with its own audit entry; where that one is locked off, the switch is refused an
 The other way round, switching the needed module off - or back to the level above - while the one
 that needs it is on there is refused with `409 module.needed` (`module.Unmet`), nothing written.
 
+**Options** (UC-WRK-50, `module.Option`) are the parts of a product a place may leave out, each a
+catalogue entry `module.<name>.<option>`: Workflows' *Approvals*, *Own levels* and *Types and
+forms*, Planning's *Sprints* or *Releases*, the Service desk's *Promises*, and the others of the
+catalogue. A product's core is never an option. Above a hub an option is `ON` (allowed and in the
+standard set a hub gets when it adds the product), `AVAILABLE` (allowed, outside the standard set)
+or `OFF` (allowed nowhere); a hub stores `ON` or `OFF` inside what the workspace allows, and a
+collection may leave out an option marked *collection* that its hub uses but never use one its hub
+does not (`module.option_not_in_hub`). The installation and a plan lock an option as they lock a
+product. Where a hub switches a product on, `SetModule` stores each option's value the hub then has
+as the hub's own, and a workspace's change of an option or of its standard set stores the value
+each hub storing nothing had, so no hub that uses the product changes. An operation or an input
+field that belongs to an option declares it (`usecase.Descriptor.Option`, `usecase.Field.Option`),
+and the registry refuses it with `403 module.option_off` where the option is out of use at the
+place its input names - a product that is off answers `module.off` first. An option that needs
+another (`Option.Needs`) or a product that needs an option (the desk needs *Types and forms*) is
+held as a module that needs another is (`module.needed`). Four flags are options decided as the
+flags they were: `knowledge.public_links`, `knowledge.drafts`, `servicedesk.public_forms` and
+`goals.public_roadmaps`. Leaving an option out hides what it holds and deletes nothing.
+
 ---
 
 ## 3. Aggregates and entities
@@ -1090,7 +1109,9 @@ timer: a `RELATIVE_DATE` trigger anchored on the completion or on a date field (
   clock already running. Durable: a row in `durable_timer`, fired by the `timer.fire` job of its
   tenant, never a sleeping process.
 * **`Calendar`** (`core/domain/model/servicedesk`, UC-SVC-01): a workspace's business calendar
-  under a key (`business_calendar`). A calendar an SLA policy names cannot be deleted. A hub may
+  under a key (`business_calendar`). Business calendars belong to no product: they are read and
+  written whether the Service desk is on or off, writing with `STRUCTURE` at the workspace or the
+  hub. A calendar an SLA policy names cannot be deleted. A hub may
   keep its own version of one under the same key (`hub_business_calendar`, `HubID` set): a policy
   naming the key arms the goals of the hub's entries on it, and a workspace calendar a hub keeps
   its own version of cannot be deleted either. The installation offers calendars of its own in the
@@ -1436,6 +1457,11 @@ nothing. A dashboard's **filter** is a Hubtask query (api-guidelines.md §3.1) e
 inherits: its top-level conditions are AND-ed with the widget's own, except on the fields a widget
 releases, and the result is read by the one parser and bound like any filter (`goal.inherited`).
 
+Dashboards, their widgets and their digests belong to the product Insight (`INSIGHT`), not to
+Goals: where Insight is off at a dashboard's place, the dashboard is not read and no digest is
+mailed, and a dashboard without a hub is judged by the workspace's Insight. A goals widget alone
+needs Goals and answers `module.off` with `GOALS` where Goals is off.
+
 ---
 
 ### 3.12 Governed agents (context: Agent, M9)
@@ -1637,6 +1663,7 @@ choice is not the obvious one:
 | Backup | Creating a target asks for `DELETE_CONTAINER`: a target is a channel the data leaves by. Listing targets, what is at one, and restores asks for `STRUCTURE`. The connection test writes, reads back and deletes, and answers a result rather than an error. Restore modes: [backup-restore.md](./backup-restore.md) §8.2 |
 | Jobs | `GetJob` asks for `READ`, `CancelJob` for `STRUCTURE`, both at the tenant (a job belongs to no container). A job answers its status, its progress where computable, a result reference and the last failure's code — never the payload, attempts, lease or deduplication key |
 | Automation | [automation.md](./automation.md) §2.1 |
+| Products and options | `ListModuleOptions`, `SetModuleOption` and `PreviewModuleOptionReach` ask for `STRUCTURE` at the place they read or write - the workspace, a hub or a collection -, and `SetModuleStandardSet` for `STRUCTURE` at the workspace. A flag option is decided as its flag, and an agent never switches one (`module.agent_decides_flag_not`) |
 | Private hubs | `CreateContainer` with `private: true` asks no `STRUCTURE`: any person holding a role anywhere in the workspace makes one and owns it. `SetHubPrivacy` (`PUT /containers/{id}/privacy`) marks with `STRUCTURE` on the workspace and `OWNER` on the hub itself, unmarks with that `OWNER` alone. `ListPrivateHubs` asks for `MANAGE_MEMBERS` and names no hub ([identity.md](./identity.md) §22) |
 
 ---
