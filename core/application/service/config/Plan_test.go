@@ -136,6 +136,68 @@ func TestABundleAddedOnlySwitchesOnTheProductsThePlaceLacks(t *testing.T) {
 	}
 }
 
+// Concept §7.8, choice 276: with add_only a module's block whose switch stays ON keeps every option
+// the place stores and adds only the options it lacks; an option the template sets differently is
+// KEPT, as a switch is.
+func TestABundleAddedOnlyKeepsThePlacesOwnOptions(t *testing.T) {
+	f := newFixture()
+	f.world.moduleOptions = []any{
+		map[string]any{"module": "WORKFLOWS", "option": "approvals", "kind": "CHOICE", "value": "ON", "source": "WORKSPACE"},
+		map[string]any{"module": "WORKFLOWS", "option": "own_levels", "kind": "CHOICE", "value": "ON", "source": "WORKSPACE"},
+	}
+	invoke(t, PublishConfigTemplate{f.desk}.Descriptor(), person, usecase.Input{
+		"key": "options", "name": "Options", "document": map[string]any{
+			"modules": map[string]any{"workflows": map[string]any{
+				"switch": "ON", "options": map[string]any{"approvals": "OFF", "types_forms": "AVAILABLE"},
+			}},
+		},
+	})
+	out := invoke(t, PlanConfigTemplate{f.desk}.Descriptor(), person, usecase.Input{"key": "options", "add_only": true})
+	block, _ := out["document"].(map[string]any)["modules"].(map[string]any)["workflows"].(map[string]any)
+	options, _ := block["options"].(map[string]any)
+	if block["switch"] != "ON" || len(options) != 3 || options["approvals"] != "ON" || options["own_levels"] != "ON" ||
+		options["types_forms"] != "AVAILABLE" {
+		t.Fatalf("added only, the Workflows block is %v, want the place's two options and types_forms added", block)
+	}
+	kept := 0
+	for _, row := range out["upgrade"].([]usecase.Output) {
+		if row["state"] == "KEPT" && row["path"] == "modules.workflows" && row["removed"] == false {
+			kept++
+		}
+	}
+	if kept != 1 {
+		t.Errorf("the template's other approvals is not answered KEPT once: %v", out["upgrade"])
+	}
+	invoke(t, ApplyConfig{f.desk}.Descriptor(), person, usecase.Input{
+		"document": out["document"], "mode": "MERGE", "plan_hash": out["plan_hash"], "acknowledge": true,
+	})
+	written := map[string]string{}
+	for _, in := range f.world.inputs["SetModuleOption"] {
+		written[in.String("option")] = in.String("value")
+	}
+	if len(written) != 1 || written["types_forms"] != "AVAILABLE" {
+		t.Errorf("added only, the options were written %v, want types_forms AVAILABLE alone", written)
+	}
+
+	// A template saved from the configuration in force carries the options the place decides; a
+	// place that since decides one otherwise keeps its own, and one it does not name is not written.
+	f.world.types = map[string]map[string]any{}
+	saved := invoke(t, PublishConfigTemplate{f.desk}.Descriptor(), person, usecase.Input{"key": "in_force", "name": "In force"})
+	if saved["key"] != "in_force" {
+		t.Fatalf("saving the configuration in force answers %v", saved)
+	}
+	f.world.moduleOptions = []any{
+		map[string]any{"module": "WORKFLOWS", "option": "approvals", "kind": "CHOICE", "value": "OFF", "source": "WORKSPACE"},
+		map[string]any{"module": "WORKFLOWS", "option": "types_forms", "kind": "CHOICE", "value": "ON", "source": "WORKSPACE"},
+	}
+	out = invoke(t, PlanConfigTemplate{f.desk}.Descriptor(), person, usecase.Input{"key": "in_force", "add_only": true})
+	block, _ = out["document"].(map[string]any)["modules"].(map[string]any)["workflows"].(map[string]any)
+	options, _ = block["options"].(map[string]any)
+	if len(options) != 3 || options["approvals"] != "OFF" || options["types_forms"] != "ON" || options["own_levels"] != "ON" {
+		t.Errorf("added only, the saved template's Workflows block is %v, want the place's options and own_levels added", block)
+	}
+}
+
 // floorAt answers the release gate as open or not, recording the migration asked.
 type floorAt struct {
 	reached bool

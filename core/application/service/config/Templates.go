@@ -788,7 +788,12 @@ func addedOnly(changes []domain.BlockChange, document domain.Document) (domain.D
 		case change.Op == domain.OpRemove:
 			delete(out[change.Section], change.Key)
 			keep()
-		case change.Section == sectionModules && text(change.After[switchAttribute]) == "ON":
+		case change.Section == sectionModules:
+			block, overwrites := moduleAddedOnly(change)
+			out[change.Section][change.Key] = block
+			if overwrites {
+				keep()
+			}
 		default:
 			block := maps.Clone(out[change.Section][change.Key])
 			overwrites := false
@@ -805,6 +810,37 @@ func addedOnly(changes []domain.BlockChange, document domain.Document) (domain.D
 		}
 	}
 	return out, kept
+}
+
+// moduleAddedOnly is a module's block that adds what the place lacks (choice 276): a switch ON
+// stays, another switch goes back to the place's own, and the options are the place's with only
+// those it lacks added. It reports whether the template set anything the place has differently.
+func moduleAddedOnly(change domain.BlockChange) (domain.Block, bool) {
+	block := maps.Clone(change.After)
+	overwrites := false
+	if had, held := change.Before[switchAttribute]; held && had != nil && slices.Contains(change.Fields, switchAttribute) &&
+		text(change.After[switchAttribute]) != "ON" {
+		block[switchAttribute] = had
+		overwrites = true
+	}
+	before, _ := change.Before[optionsAttribute].(map[string]any)
+	after, _ := change.After[optionsAttribute].(map[string]any)
+	options := maps.Clone(before)
+	if options == nil {
+		options = map[string]any{}
+	}
+	for key, value := range after {
+		if had, held := before[key]; held {
+			overwrites = overwrites || text(had) != text(value)
+			continue
+		}
+		options[key] = value
+	}
+	delete(block, optionsAttribute)
+	if len(options) > 0 {
+		block[optionsAttribute] = options
+	}
+	return block, overwrites
 }
 
 // relevelOf answers what the plan's ladder writes do with the levels they leave out where entries
