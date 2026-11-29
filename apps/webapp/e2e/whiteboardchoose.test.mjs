@@ -475,7 +475,7 @@ test('chromium: offline, the title island counts the changes not sent yet, on it
   await page.keyboard.press('ArrowRight');
   await page.keyboard.press('ArrowRight');
   const status = page.locator('[data-board-status]');
-  await page.waitForFunction(() => /^\d+ changes not sent yet$/u.test(document.querySelector('[data-board-status]')?.textContent.trim() ?? ''), null, { timeout: 5_000 });
+  await page.waitForFunction(() => /^\d+ changes? not sent yet$/u.test(document.querySelector('[data-board-status]')?.textContent.trim() ?? ''), null, { timeout: 5_000 });
   assert.equal(await status.getAttribute('data-tone'), 'warning');
   assert.equal(await status.getAttribute('data-glyph'), 'cloud-off');
   assert.deepEqual(failures.filter((each) => !/WebSocket/u.test(each)), []);
