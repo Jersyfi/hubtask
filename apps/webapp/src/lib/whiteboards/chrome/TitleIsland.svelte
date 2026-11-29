@@ -61,7 +61,7 @@
     if (id === 'template') store.isTemplating = true;
     else if (id === 'grid') store.isGridOn = !store.isGridOn;
     else if (id === 'mode:list' || id === 'mode:surface') store.mode = id === 'mode:list' ? 'list' : 'surface';
-    else if (id === 'frames' || id === 'links' || id === 'export' || id === 'session' || id === 'history') void store.togglePane(id as Pane);
+    else if (id === 'frames' || id === 'links' || id === 'export' || id === 'session' || id === 'history') void store.togglePane(id as Pane, document.querySelector<HTMLElement>('[data-board-menu]'));
     else boardMenu?.onselect(id);
   }
 </script>

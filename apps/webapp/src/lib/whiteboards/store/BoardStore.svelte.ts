@@ -449,8 +449,12 @@ export class BoardStore {
 
   // --- The pane beside the board (user-experience.md §7.2) ---------------------------------------
 
-  async togglePane(next: Pane): Promise<void> {
+  /** What opened the pane where the pane has no button of its own (the board's menu, §11.1). */
+  private paneOpener: HTMLElement | undefined;
+
+  async togglePane(next: Pane, opener?: HTMLElement | null): Promise<void> {
     this.pane = this.pane === next ? undefined : next;
+    this.paneOpener = this.pane ? opener ?? undefined : undefined;
     if (!this.pane) return;
     if (this.pane === 'history' && !this.versions) void this.openHistory();
     if (this.pane === 'links' && !this.backlinks) void this.openBacklinks();
@@ -488,7 +492,8 @@ export class BoardStore {
   closePane(): void {
     const was = this.pane;
     this.pane = undefined;
-    const opener = document.querySelector<HTMLElement>(`[data-board-sheet="${was}"]`);
+    const opener = (this.paneOpener?.isConnected ? this.paneOpener : undefined) ?? document.querySelector<HTMLElement>(`[data-board-sheet="${was}"]`);
+    this.paneOpener = undefined;
     if (opener) opener.focus();
     else this.parts.surface?.focus();
   }
