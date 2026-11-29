@@ -77,14 +77,10 @@ Never two full verification runs at once; nothing runs beside `make gate-selftes
 | S13 Coherence pass | open | | |
 | S14 Presentation | open | | |
 
-**Next step (S4):** the rest of P14 of the [S4 record](./stages/s4.md), test first: the runner
-asks the options for what the file brings (sprints, estimates, types; `module.Sprints`,
-`module.Estimates`, `module.TypesForms` at the hub) and leaves out and names a part the place does
-not use; the project-file import (`planning/Import.go`, which already calls `CreateWorkItem`) maps
-depth to the ladder instead of the three shapes; the converters' root depth of 0 (premise 186).
-Then P15 and P16. P13 and the epic and the re-levelling of P14 are done; `make gate-integration`
-ran green on `05bd24c50`. The owner's open items and the choices to build before the push stand
-under [*Decisions*](#decisions). R15 moves to S13.
+**Next step (S4):** P17 of the [S4 record](./stages/s4.md), the documents, and the pages of
+application §5 that arrive flat where the Wiki is not in use (premise 194), test first. P14, P15
+and P16 are done; the record names each test and how it was seen red. The owner's open items and
+the choices to build before the push stand under [*Decisions*](#decisions). R15 moves to S13.
 
 ## Decisions
 
