@@ -70,16 +70,15 @@ Never two full verification runs at once; nothing runs beside `make gate-selftes
 | S13 Coherence pass | open | | |
 | S14 Presentation | open | | |
 
-**Next step (S4):** first the finding of premise 157, test first: `sweepDocuments`
-(`lifecycle/DocumentRetention.go`) goes on past a round in which every row is held rather than
-stopping, so held rows older than the rest never block the pass; then P6 of the [S4
-record](./stages/s4.md): F-3, each of the five kinds' history and a post's settings read from the
-audit trail at the object's own read permission (premise 140, `listCiHistory` its pattern), contract
-first. New for the owner: choices 330 and 337. Open for the owner from S4: choice 325. Open for the
-owner from S2: choice 170, with the choices the S2 record names for the owner or the reviewer; from
-S3, choices 196 (built as its proposal, choice 287), 211, 213, 225 (with choice 239's question),
-230, 251, 262 (each built, open to overrule), 273 (built as the specification reads, with a
-proposal), 283 (built, open to overrule), 286 (a proposal, the narrower rule built; still open,
+**Next step (S4):** first tests of the refusals of `listGoalHistory`, `listDashboardHistory`,
+`listSprintHistory`, `listReleaseHistory` and `listPostHistory` (a reader without the object's read
+gets not found or refused, and the trail is not asked), as `timekeeping/History_test.go` does for
+the time record; then P7 of the [S4 record](./stages/s4.md): `exportCis` (contract §8), contract
+first; then P8. New for the owner: choices 330 and 337. Open for the owner from S4: choice 325. Open
+for the owner from S2: choice 170, with the choices the S2 record names for the owner or the
+reviewer; from S3, choices 196 (built as its proposal, choice 287), 211, 213, 225 (with choice 239's
+question), 230, 251, 262 (each built, open to overrule), 273 (built as the specification reads, with
+a proposal), 283 (built, open to overrule), 286 (a proposal, the narrower rule built; still open,
 choice 291), 290 (the narrower rule built, with a proposal), 299 (built as its proposal, choice 301)
 and 305 (a proposal for UC-INS-21's *Goal*). R15 moves to S13.
 
