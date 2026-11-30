@@ -172,8 +172,10 @@ export class LiveDocument {
     this.#cancelRetry?.();
     this.#cancelDeadline?.();
     this.doc.off('update', this.#onUpdate);
-    this.awareness.off('update', this.#onAwareness);
+    // Removed while still heard, so the removal is sent: the others see this device leave now, not
+    // after the awareness timeout, and the next writer saves at once (specification-client §3.5).
     awarenessProtocol.removeAwarenessStates(this.awareness, [this.doc.clientID], 'destroy');
+    this.awareness.off('update', this.#onAwareness);
     this.#socket?.close(1000);
     this.#socket = undefined;
     this.awareness.destroy();

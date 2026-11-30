@@ -61,7 +61,7 @@ const EMPTY_DRAWING = Buffer.from([0, 1, ...varUint(2), 0, 0]);
 const Y = await import(pathToFileURL(createRequire(import.meta.resolve('@hubtask/whiteboard')).resolve('yjs').replace(/\.cjs$/, '.mjs')).href);
 // The awareness framing the editor's live document reads (`packages/editor/src/live.ts`), from its own copy of y-protocols.
 const awarenessAt = createRequire(import.meta.resolve('@hubtask/editor')).resolve('y-protocols/awareness').replace(/dist\/awareness\.cjs$/, 'awareness.js');
-const { Awareness, encodeAwarenessUpdate } = await import(pathToFileURL(awarenessAt).href);
+const { Awareness, applyAwarenessUpdate, encodeAwarenessUpdate } = await import(pathToFileURL(awarenessAt).href);
 /**
  * Another client's awareness as the server relays it: a message of kind 1 holding the update of
  * `clientID`, its state `state` (null: it has left), at the awareness clock `clock`.
@@ -307,6 +307,56 @@ test('chromium: a writer with a lower live identifier saves the board, so this o
   assert.equal(await canvas.getByText('Review earlier').count(), 0, 'the removed note is still drawn');
   assert.deepEqual(failures, []);
 });
+
+for (const isSaver of [true, false]) {
+  test(`chromium: ${isSaver ? 'the saver' : 'a writer that is not the saver'} leaving the board within the pause saves its change and closes the live socket (specification-client §3.5)`, async (t) => {
+    const browser = await sharedChromium(t);
+    const elements = ELEMENTS.filter((e) => e.kind !== 'CARD');
+    const { page, context, failures, saved, connection } = await open(browser, { elements, drawing: drawingOf(elements), clock: true });
+    t.after(() => context.close());
+    const canvas = page.getByRole('application');
+    await canvas.locator('g.object.sticky').first().waitFor({ timeout: 20_000 });
+    const socket = await connection;
+    // What this device tells the others: its awareness, as another device reads it from the relay.
+    const heard = new Awareness(new Y.Doc());
+    heard.setLocalState(null);
+    t.after(() => heard.destroy());
+    let isClosed = false;
+    let wasHeardAtClose = false;
+    socket.onMessage((message) => {
+      const bytes = typeof message === 'string' ? Buffer.from(message) : message;
+      if (bytes[0] !== 1) return;
+      let at = 1;
+      let length = 0;
+      for (let shift = 0; ; shift += 7) { const byte = bytes[at++]; length += (byte & 0x7f) * 2 ** shift; if (byte < 0x80) break; }
+      applyAwarenessUpdate(heard, bytes.subarray(at, at + length), 'relay');
+    });
+    socket.onClose(() => { isClosed = true; wasHeardAtClose = heard.getStates().size > 0; });
+    if (!isSaver) {
+      // Client identifier 0 is lower than any this page draws: that writer is the saver.
+      socket.send(awarenessOf(0, { name: 'Ada', writes: 2 }, 1));
+      await page.locator('[data-board-here]').waitFor({ timeout: 5_000 });
+    }
+    const note = await screenOf(page, 110, 105);
+    await page.mouse.click(note.x, note.y);
+    await page.keyboard.press('Delete');
+    await canvas.getByText('Pairing worked').waitFor({ state: 'detached', timeout: 5_000 });
+    // Within the pause: no save yet, and the person leaves for the hub's boards.
+    await page.clock.runFor(200);
+    assert.equal(saved.length, 0, 'the board saved before its pause');
+    assert.ok(heard.getStates().size > 0, 'this device told the others nothing');
+    const leaving = page.waitForRequest((request) => request.method() === 'PATCH' && request.url().endsWith(`/whiteboards/${BOARD_ID}`), { timeout: 5_000 });
+    await page.getByRole('button', { name: 'Back to the boards' }).click();
+    await canvas.waitFor({ state: 'detached', timeout: 5_000 });
+    await leaving;
+    assert.equal(saved.length, 1, 'leaving did not save the change once');
+    assert.ok(!saved[0].elements.some((e) => e.id === 's1'), 'the save is not the board as it was left');
+    await page.clock.runFor(1_000);
+    assert.ok(isClosed, 'the live socket stayed open after leaving');
+    assert.equal(wasHeardAtClose, false, 'the others still see this device after it left');
+    assert.deepEqual(failures, []);
+  });
+}
 
 test('chromium: a connector inside a frame is chosen by a click, its bar offers its routes and its removal', async (t) => {
   const browser = await sharedChromium(t);

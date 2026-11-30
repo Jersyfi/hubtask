@@ -6,6 +6,7 @@ import { test } from 'node:test';
 
 import * as decoding from 'lib0/decoding';
 import * as encoding from 'lib0/encoding';
+import * as awarenessProtocol from 'y-protocols/awareness';
 import * as Y from 'yjs';
 
 import { LiveDocument, type LiveSocket } from '../src/live.ts';
@@ -268,4 +269,34 @@ test('a socket held without an answer is given up at its deadline and counted as
   expire();
   assert.equal(live.status, 'connected', 'the deadline of an opened socket changes nothing');
   live.destroy();
+});
+
+test('leaving cleanly tells the others at once that this device is gone, then closes the socket (specification-client §3.5)', async () => {
+  const socket = new FakeSocket();
+  const doc = new Y.Doc();
+  const live = new LiveDocument(doc, { open: () => socket, writable: true });
+  await flush();
+  socket.open();
+  live.awareness.setLocalState({ name: 'Ada' });
+  // Another device, as the server relays this one's awareness to it.
+  const other = new awarenessProtocol.Awareness(new Y.Doc());
+  const relay = () => {
+    for (const message of socket.sent) {
+      const decoder = decoding.createDecoder(message);
+      if (decoding.readVarUint(decoder) === 1) awarenessProtocol.applyAwarenessUpdate(other, decoding.readVarUint8Array(decoder), 'server');
+    }
+    socket.sent.length = 0;
+  };
+  relay();
+  assert.deepEqual(other.getStates().get(doc.clientID), { name: 'Ada' });
+  let sentWhileOpen = false;
+  const send = socket.send.bind(socket);
+  socket.send = (data) => { sentWhileOpen ||= socket.readyState === 1; send(data); };
+  live.destroy();
+  assert.ok(sentWhileOpen, 'nothing was sent before the socket closed');
+  relay();
+  const isGone = !other.getStates().has(doc.clientID);
+  other.destroy();
+  assert.ok(isGone, 'the others still see this device');
+  assert.equal(socket.readyState, 3);
 });

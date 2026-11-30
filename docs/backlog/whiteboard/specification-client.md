@@ -638,7 +638,7 @@ member ship in stage F2 (`build-plan.md` §4), before any stage writes a version
 * **The others** save only when they leave with changes of their own the saver may not have had:
   on leaving, a writer that is not the saver saves once if it made a change in the last 10 seconds.
 * **The saver leaves:** a clean leave removes its awareness state at once
-  (`packages/editor/src/live.ts:176`); a lost connection removes it after the awareness timeout.
+  (`packages/editor/src/live.ts:177`), sent to the others before the socket closes; a lost connection removes it after the awareness timeout.
   The next lowest writer is the saver from then on. It does not wait for its next change: when
   the peers change or its connection comes back and it is the saver only now, it compares the
   scene's `sceneKey` with the one last saved and, where they differ, saves after the usual pause.
