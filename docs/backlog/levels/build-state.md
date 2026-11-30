@@ -77,10 +77,10 @@ Never two full verification runs at once; nothing runs beside `make gate-selftes
 | S13 Coherence pass | open | | |
 | S14 Presentation | open | | |
 
-**Next step (S7):** P8's rest of [`stages/s7.md`](./stages/s7.md), #s6c's *Story* column, as its
-*Next step* describes, then P9; P1 to P7, P8's cards and #s6d's sprint column *Parent*, P6's
-differences against #s9 (the twist, the tag, *from its parts*, the phone, the numbered list tree),
-premise 283 and P11's drop (the walk `boarddrops`) are done.
+**Next step (S7):** P9 and P10 of [`stages/s7.md`](./stages/s7.md), the view bar's ＋ with every
+layout and *For me* / *For everyone*, with the walk `freeviews`, as its *Next step* describes; P1 to
+P8, #s6d's layout and its sprint columns *Parent* and *Status*, #s6c's *Story* column, P6's
+differences against #s9, premise 283 and P11's drop (the walk `boarddrops`) are done.
 The owner's open items stand under [*Decisions*](#decisions). S3's R15 moves to S13.
 
 ## Decisions
