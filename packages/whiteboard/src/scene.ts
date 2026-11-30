@@ -69,6 +69,10 @@ export interface Element {
   rotation?: number;
   /** A frame's place among the slides, a whole number from 1; frames without one follow in reading order. */
   slide?: number;
+  /** The words' size in board units, a whole number from 12 to 144; 14 where absent (`specification.md` §2.1). */
+  text_size?: number;
+  /** How the words stand in their box; the kind's own where absent. */
+  text_align?: 'LEFT' | 'CENTER' | 'RIGHT';
   /**
    * The members this client does not know, as the live document holds them: written back as they
    * are, never changed here.
@@ -133,7 +137,7 @@ export function isDefaultMember(kind: string, member: string, value: unknown): b
   return defaults !== undefined && Object.hasOwn(defaults, member) && defaults[member] === value;
 }
 
-const FIELDS = ['kind', 'x', 'y', 'width', 'height', 'text', 'color_token', 'shape', 'from', 'to', 'route', 'start', 'end', 'target', 'locked', 'points', 'pen', 'url', 'group', 'media_id', 'rotation', 'slide'] as const;
+const FIELDS = ['kind', 'x', 'y', 'width', 'height', 'text', 'color_token', 'shape', 'from', 'to', 'route', 'start', 'end', 'target', 'locked', 'points', 'pen', 'url', 'group', 'media_id', 'rotation', 'slide', 'text_size', 'text_align'] as const;
 
 /** The keys of the live document alone, never in the saved scene: order, maker, private mode's cover. */
 const LIVE_ONLY: ReadonlySet<string> = new Set(['z', 'by', 'covered']);
@@ -541,11 +545,11 @@ function read(id: string, stored: Stored): Element {
     width: Number(stored.get('width') ?? 0),
     height: Number(stored.get('height') ?? 0),
   };
-  for (const field of ['text', 'color_token', 'shape', 'from', 'to', 'route', 'start', 'end', 'pen', 'url', 'group', 'media_id'] as const) {
+  for (const field of ['text', 'color_token', 'shape', 'from', 'to', 'route', 'start', 'end', 'pen', 'url', 'group', 'media_id', 'text_align'] as const) {
     const value = stored.get(field);
     if (typeof value === 'string') (element as unknown as Record<string, unknown>)[field] = value;
   }
-  for (const field of ['rotation', 'slide'] as const) {
+  for (const field of ['rotation', 'slide', 'text_size'] as const) {
     const value = stored.get(field);
     if (typeof value === 'number' && Number.isFinite(value)) element[field] = value;
   }

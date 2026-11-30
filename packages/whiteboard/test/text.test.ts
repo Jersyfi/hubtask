@@ -1,0 +1,191 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright (c) 2026 Jérôme Bastian Winkel
+
+// UC-CNV-01 checks 19 and 20: a text's size, alignment and formats, and words that are never cut
+// (specification-client.md §4, §15.1).
+
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+
+import {
+  MAX_TEXT_RUNES, TEXT_SIZES, docOfText, grownHeight, layoutOf, layoutText, nearestStep, runeCount, runsOf, scaledSize, stepped, storedText, textOfDoc,
+  type Element, type Measurer, type TextLayout,
+} from '../src/index.ts';
+
+/** Every grapheme half the size wide, a bold one a tenth wider: lines that can be counted by hand. */
+const fixed: Measurer = {
+  epoch: 0,
+  width: (text, font) => [...new Intl.Segmenter(undefined, { granularity: 'grapheme' }).segment(text)].length * font.size * (font.bold ? 0.55 : 0.5),
+};
+
+const box = (width: number, size = 10, align: 'LEFT' | 'CENTER' | 'RIGHT' = 'LEFT') => ({ width, size, align, padding: 10 });
+const words = (layout: TextLayout) => layout.lines.map((line) => line.runs.map((run) => run.text).join(''));
+
+test('wraps by measuring: each line holds what fits, and no word is dropped', () => {
+  // 100 wide, padding 10 each side: 80 of room, 16 characters of 5 at size 10.
+  const layout = layoutText('Mittwoch ohne Termine ab Sprint 25 ausprobieren', box(100), fixed);
+  assert.deepEqual(words(layout), ['Mittwoch ohne ', 'Termine ab ', 'Sprint 25 ', 'ausprobieren']);
+  for (const line of layout.lines) assert.ok(line.width <= 80, `${line.width} fits 80`);
+  assert.equal(words(layout).join(''), 'Mittwoch ohne Termine ab Sprint 25 ausprobieren', 'every character stands on a line');
+  assert.equal(layout.lines[0]?.width, 13 * 5, 'a trailing space is not part of the width the alignment places');
+});
+
+test('a word wider than a line is broken between graphemes, never inside one', () => {
+  const layout = layoutText('Donaudampfschifffahrtsgesellschaft', box(60), fixed);
+  // 40 of room: eight graphemes a line.
+  assert.deepEqual(words(layout), ['Donaudam', 'pfschiff', 'fahrtsge', 'sellscha', 'ft']);
+  const family = '👩‍👩‍👧‍👦';
+  const marked = 'é';
+  const mixed = layoutText(`${family.repeat(10)}${marked.repeat(10)}`, box(60), fixed);
+  for (const line of mixed.lines) {
+    for (const run of line.runs) assert.doesNotMatch(run.text, /^‍|‍$|^́/u, 'no line starts inside a grapheme');
+  }
+  assert.equal(words(mixed).join(''), `${family.repeat(10)}${marked.repeat(10)}`);
+});
+
+test('ideographs break between each other, a hyphen after a letter, a soft hyphen with a hyphen drawn', () => {
+  assert.deepEqual(words(layoutText('会議は水曜日に行います', box(60), fixed)), ['会議は水曜日に行', 'います']);
+  assert.deepEqual(words(layoutText('Release-Termin', box(70), fixed)), ['Release-', 'Termin']);
+  // Unbroken, the soft hyphen draws nothing; broken at it, a hyphen ends the line.
+  assert.deepEqual(words(layoutText('Kalen­der', box(100), fixed)), ['Kalender']);
+  assert.deepEqual(words(layoutText('Teamkalen­derwoche', box(70), fixed)), ['Teamkalen-', 'derwoche']);
+});
+
+test('an explicit line break starts a line, and an empty line is kept', () => {
+  const layout = layoutText('Eins\n\nZwei', box(200), fixed);
+  assert.deepEqual(words(layout), ['Eins', '', 'Zwei']);
+  assert.equal(layout.lines[2]?.baseline, 10 + 10 + 2 * 13);
+});
+
+test('each format of the board is read into its run; what the board does not draw is drawn plain', () => {
+  const [line] = runsOf('**fett** *kursiv* ~~durch~~ [Retro](https://example.org/retro) `code` __zwei__ _eins_ [x](ftp://host) a_b');
+  assert.deepEqual(line?.runs, [
+    { text: 'fett', bold: true },
+    { text: ' ' },
+    { text: 'kursiv', italic: true },
+    { text: ' ' },
+    { text: 'durch', strike: true },
+    { text: ' ' },
+    { text: 'Retro', href: 'https://example.org/retro' },
+    { text: ' code zwei eins [x](ftp://host) a_b' },
+  ]);
+  const [chips] = runsOf('[](hubtask:entry/0b6f6c3c-2a7e-4b8e-9d55-4c1f0f3f1a2b) bucht');
+  assert.deepEqual(chips?.runs[0], { text: '', chip: { kind: 'entry', id: '0b6f6c3c-2a7e-4b8e-9d55-4c1f0f3f1a2b', anchor: null } });
+  const drawn = layoutText('[](hubtask:entry/0b6f6c3c-2a7e-4b8e-9d55-4c1f0f3f1a2b) bucht', box(400), fixed, () => 'TAMA-31');
+  assert.equal(drawn.lines[0]?.runs[0]?.text, 'TAMA-31', 'a chip draws its resolved name');
+  assert.equal(drawn.lines[0]?.runs[0]?.width, 7 * 5 + 10 * 0.8, 'a chip is its name and its padding wide');
+  const bold = layoutText('**ab** cd', box(400), fixed);
+  assert.equal(bold.lines[0]?.runs[1]?.x, 10 + 2 * 5.5, 'a bold run is measured in the bold face');
+});
+
+test('list items: one level, the marker before the indent, the number kept', () => {
+  const paragraphs = runsOf('Anmelden mit\n- Passkey\n   - QR-Code\n3. Passwort');
+  assert.deepEqual(paragraphs.map((p) => p.list), [undefined, { kind: 'bullet', n: 0 }, { kind: 'bullet', n: 0 }, { kind: 'number', n: 3 }]);
+  const layout = layoutText('- Passkey\n3. Passwort', box(200), fixed);
+  assert.equal(layout.lines[0]?.marker, '•');
+  assert.equal(layout.lines[0]?.markerX, 10);
+  assert.equal(layout.lines[0]?.x, 10 + 15, 'the words stand 1.5 sizes in');
+  assert.equal(layout.lines[1]?.marker, '3.');
+  // A wrapped item's next line keeps the indent and has no marker.
+  const long = layoutText('- eins zwei drei vier fünf sechs', box(100), fixed);
+  assert.ok(long.lines.length > 1);
+  assert.equal(long.lines[1]?.marker, undefined);
+  assert.equal(long.lines[1]?.x, 25);
+});
+
+test('alignment places each line: at the start, in the middle, at the end', () => {
+  const at = (align: 'LEFT' | 'CENTER' | 'RIGHT') => layoutText('Aa Retro', box(200, 10, align), fixed).lines[0]?.x;
+  assert.equal(at('LEFT'), 10);
+  assert.equal(at('CENTER'), (200 - 40) / 2);
+  assert.equal(at('RIGHT'), 200 - 10 - 40);
+});
+
+test('every size from 12 to 144 lays out its lines 1.3 sizes apart, and the height holds them all', () => {
+  for (let size = 12; size <= 144; size++) {
+    const layout = layoutText('Was lief gut?\nWas nicht?', { width: 10_000, size, align: 'LEFT', padding: 12 }, fixed);
+    assert.equal(layout.lines.length, 2);
+    assert.equal(layout.lines[0]?.baseline, 12 + size);
+    assert.ok(Math.abs((layout.lines[1]?.baseline ?? 0) - (12 + size + 1.3 * size)) < 1e-9);
+    assert.ok(Math.abs(layout.height - (24 + 2 * 1.3 * size)) < 1e-9);
+  }
+  assert.deepEqual(TEXT_SIZES, [12, 14, 18, 24, 32, 48, 64, 96, 144]);
+  assert.equal(stepped(14, 1), 18);
+  assert.equal(stepped(14, -1), 12);
+  assert.equal(stepped(144, 1), 144);
+  assert.equal(stepped(12, -1), 12);
+  assert.equal(stepped(26, 1), 32, 'a dragged size steps to the next step');
+  assert.equal(nearestStep(26), 24);
+});
+
+test('grows, never cuts: a note, a shape and a text are as tall as their lines', () => {
+  const long = 'Review-Termin kollidierte mit dem Release. Nächstes Mal den Termin eine Woche vorher abstimmen.';
+  for (const kind of ['STICKY', 'SHAPE', 'TEXT'] as const) {
+    const e: Element = { id: kind, kind, x: 0, y: 0, width: 160, height: 60, text: long, ...(kind === 'SHAPE' ? { shape: 'ELLIPSE' as const } : {}) };
+    const layout = layoutOf(e, fixed);
+    const grown = { ...e, height: grownHeight(e, layout, kind === 'STICKY') };
+    assert.ok(grown.height > e.height, `${kind} grew`);
+    const again = layoutOf(grown, fixed);
+    if (kind === 'SHAPE') {
+      // The ellipse's inner box holds every line once it has grown.
+      const inner = grown.height / Math.SQRT2;
+      assert.ok(again.height <= inner + 1, `${again.height} in ${inner}`);
+    } else assert.ok(grown.height >= again.height, `${kind}: ${again.height} in ${grown.height}`);
+    assert.equal(grownHeight({ ...grown, text: 'kurz' }, layoutOf({ ...grown, text: 'kurz' }, fixed), kind === 'STICKY'), grown.height, 'nothing shrinks by itself');
+  }
+});
+
+test('a text has its own size: a corner drag of factor 2 doubles the size; the size stays whole within its bounds', () => {
+  assert.deepEqual(scaledSize(14, 2), { size: 28, factor: 2 });
+  for (let factor = 0.1; factor < 12; factor += 0.037) {
+    const { size, factor: held } = scaledSize(14, factor);
+    assert.ok(Number.isInteger(size), `${size} is whole`);
+    assert.ok(size >= 12 && size <= 144);
+    assert.ok(held >= 12 / 14 - 1e-9 && held <= 144 / 14 + 1e-9, 'the box stops where the size stops');
+  }
+  assert.equal(scaledSize(14, 20).size, 144);
+  assert.equal(scaledSize(14, 0.2).size, 12);
+});
+
+test('one level of list and the board\'s marks only: the field\'s document and the text round trip', () => {
+  const texts = [
+    'Mittwoch ohne Termine – **ab Sprint 25** ausprobieren',
+    '**Anmelden mit**\n- Passkey\n- QR-Code fürs Handy\n- Passwort, als letzter Weg',
+    '1. eins\n2. *zwei*\n3. ~~drei~~',
+    'Siehe [die Retro](https://example.org/retro) und [](hubtask:entry/0b6f6c3c-2a7e-4b8e-9d55-4c1f0f3f1a2b)',
+    'snake\\_case und \\`tick\\` und 3 \\* 4',
+    '\\- kein Punkt\n1\\. keine Zahl',
+    'Zeile eins\n\nZeile drei',
+  ];
+  for (const text of texts) assert.equal(textOfDoc(docOfText(text)), text, text);
+  // A typed underscore and backtick are written escaped, so they stay characters.
+  const typed = { type: 'doc', content: [{ type: 'paragraph', content: [{ type: 'text', text: 'a_b `c` - d' }] }] };
+  assert.equal(textOfDoc(typed), 'a\\_b \\`c\\` - d');
+  assert.deepEqual(runsOf(textOfDoc(typed))[0]?.runs, [{ text: 'a_b `c` - d' }]);
+  // A pasted list of three levels becomes one level, every item in its order.
+  const nested = {
+    type: 'doc', content: [{
+      type: 'bulletList', content: [
+        { type: 'listItem', content: [{ type: 'paragraph', content: [{ type: 'text', text: 'eins' }] }, {
+          type: 'bulletList', content: [{ type: 'listItem', content: [{ type: 'paragraph', content: [{ type: 'text', text: 'zwei' }] }, {
+            type: 'orderedList', attrs: { start: 1 }, content: [{ type: 'listItem', content: [{ type: 'paragraph', content: [{ type: 'text', text: 'drei' }] }] }],
+          }] }],
+        }] },
+        { type: 'listItem', content: [{ type: 'paragraph', content: [{ type: 'text', text: 'vier' }] }] },
+      ],
+    }],
+  };
+  assert.equal(textOfDoc(nested), '- eins\n- zwei\n1. drei\n- vier');
+  // A heading pasted is a line of its words; bold beside italic writes marks the reader reads back.
+  const mixed = { type: 'doc', content: [{ type: 'heading', attrs: { level: 1 }, content: [{ type: 'text', text: 'Titel' }] }, {
+    type: 'paragraph', content: [{ type: 'text', text: 'a', marks: [{ type: 'bold' }] }, { type: 'text', text: 'b', marks: [{ type: 'bold' }, { type: 'italic' }] }, { type: 'text', text: 'c', marks: [{ type: 'bold' }] }],
+  }] };
+  assert.equal(textOfDoc(mixed), 'Titel\n**a*b*c**');
+  assert.deepEqual(runsOf('**a*b*c**')[0]?.runs, [{ text: 'a', bold: true }, { text: 'b', bold: true, italic: true }, { text: 'c', bold: true }]);
+});
+
+test('words as the server stores them: normal form, LF, no NUL, counted in characters', () => {
+  assert.equal(storedText('Café\r\nzwei\u0000'), 'Café\nzwei');
+  assert.equal(runeCount('Café👩‍👩‍👧‍👦'), 4 + 7);
+  assert.equal(MAX_TEXT_RUNES, 2000);
+  assert.equal(runeCount('é'.repeat(2000)), 2000, 'a combining mark counts after the normal form joins it');
+});

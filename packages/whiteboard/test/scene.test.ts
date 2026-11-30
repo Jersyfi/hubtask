@@ -185,7 +185,7 @@ test('a file is put on the board as a card with room for its first page', () => 
 
 /** An object written by a newer client: members and a kind this one does not know. */
 const newer = {
-  note: { id: 'n', kind: 'STICKY', x: 0, y: 0, width: 160, height: 160, text: 'Ship', rotation: 15, text_size: 24, text_align: 'CENTER' } as unknown as Element,
+  note: { id: 'n', kind: 'STICKY', x: 0, y: 0, width: 160, height: 160, text: 'Ship', rotation: 15, text_size: 24, text_align: 'CENTER', glow: 'soft' } as unknown as Element,
   table: {
     id: 't', kind: 'TABLE', x: 0, y: 300, width: 320, height: 80, rows: 1, cols: 2, cells: [['Risk', 'Owner']], col_widths: [160, 160], head: true,
   } as unknown as Element,
@@ -198,9 +198,11 @@ test('keeps members it does not know (A-10): read, update, elements, replace, se
   const { copy, paste, readCopied } = await import('../src/index.ts');
   const seeded = new Board(new Y.Doc());
   assert.equal(seeded.seed([newer.note, newer.table, newer.card]), true);
-  // Rotation is a member this client knows since it turns objects (§5.1); the others it keeps unread.
-  assert.deepEqual(unknownOf(seeded.get('n')), { text_size: 24, text_align: 'CENTER' });
+  // Rotation, the size and the alignment are members this client knows (§5.1, §4); the others it keeps unread.
+  assert.deepEqual(unknownOf(seeded.get('n')), { glow: 'soft' });
   assert.equal(seeded.get('n')?.rotation, 15);
+  assert.equal(seeded.get('n')?.text_size, 24);
+  assert.equal(seeded.get('n')?.text_align, 'CENTER');
   seeded.update('n', { text: 'Ship it', x: 10 });
   const saved = seeded.scene();
   assert.deepEqual(saved[0], { ...newer.note, text: 'Ship it', x: 10 });
@@ -230,6 +232,7 @@ test('keeps members it does not know (A-10): read, update, elements, replace, se
   assert.deepEqual((grid as unknown as { cells: unknown }).cells, [['Risk', 'Owner']]);
   assert.equal((note as unknown as { text_size: unknown }).text_size, 24);
   assert.equal((note as unknown as { rotation: unknown }).rotation, 15);
+  assert.equal((note as unknown as { glow: unknown }).glow, 'soft');
 });
 
 test('keeps a kind it does not know with all its members, and never changes them', () => {
