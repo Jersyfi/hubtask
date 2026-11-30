@@ -190,6 +190,64 @@ test('two people typing in two cells at once keep both; in the same cell both se
   assert.equal(one.get('t')?.cells?.[1]?.[1], 'Bert');
 });
 
+test('one inserts a row while the other types below it at once: the words land at their former place, as §3.2 accepts', () => {
+  // Offline at once, then merged, both orders of the two devices' ids. Rows: the head, "a", "b".
+  for (const [annaId, bertId] of [[1, 2], [2, 1]] as const) {
+    const a = new Y.Doc(); a.clientID = annaId;
+    const b = new Y.Doc(); b.clientID = bertId;
+    const anna = new Board(a);
+    anna.add({ ...table(3, 2), cells: [['Was', 'Wer'], ['a', ''], ['b', '']] });
+    Y.applyUpdate(b, Y.encodeStateAsUpdate(a));
+    const bert = new Board(b);
+    const before = anna.get('t') as Element;
+    // Anna puts a row above "a"; Bert types beside "b", in a cell that was empty.
+    anna.update('t', insertRow(before, 1) ?? {});
+    const typed = (bert.get('t')?.cells ?? []).map((row) => row.slice());
+    (typed[2] as string[])[1] = 'Bert';
+    bert.update('t', { cells: typed });
+    Y.applyUpdate(b, Y.encodeStateAsUpdate(a));
+    Y.applyUpdate(a, Y.encodeStateAsUpdate(b));
+    const merged = anna.get('t') as Element;
+    assert.deepEqual(bert.get('t'), merged, 'the two devices differ');
+    assert.ok(serverTakes(merged), 'the merged table is no table the server takes');
+    assert.equal(merged.rows, 4);
+    // "b" moved down a row with Anna's insert; Bert's words stayed at the place he typed them, now
+    // beside "a" - the case §3.2 accepts and does not build against. Nothing is lost here.
+    assert.deepEqual(merged.cells, [['Was', 'Wer'], ['', ''], ['a', 'Bert'], ['b', '']]);
+  }
+});
+
+test('one inserts a row while the other rewrites a cell below it at once: one of the two words at that place is kept', () => {
+  // Beyond §3.2's sentence: where the moved row brings words to the place the other wrote, the two
+  // writes meet at one key and one of them is kept - "x" of the moved row or Bert's word, by the
+  // devices' ids; the other is gone. The shape stays valid and both devices agree.
+  const kept = new Set<string>();
+  for (const [annaId, bertId] of [[1, 2], [2, 1]] as const) {
+    const a = new Y.Doc(); a.clientID = annaId;
+    const b = new Y.Doc(); b.clientID = bertId;
+    const anna = new Board(a);
+    anna.add({ ...table(3, 2), cells: [['Was', 'Wer'], ['a', 'x'], ['b', 'y']] });
+    Y.applyUpdate(b, Y.encodeStateAsUpdate(a));
+    const bert = new Board(b);
+    anna.update('t', insertRow(anna.get('t') as Element, 1) ?? {});
+    const typed = (bert.get('t')?.cells ?? []).map((row) => row.slice());
+    (typed[2] as string[])[1] = 'Bert';
+    bert.update('t', { cells: typed });
+    Y.applyUpdate(b, Y.encodeStateAsUpdate(a));
+    Y.applyUpdate(a, Y.encodeStateAsUpdate(b));
+    const merged = anna.get('t') as Element;
+    assert.deepEqual(bert.get('t'), merged);
+    assert.ok(serverTakes(merged));
+    assert.deepEqual(merged.cells?.map((row) => row[0]), ['Was', '', 'a', 'b']);
+    const at = merged.cells?.[2]?.[1] ?? '';
+    assert.ok(['x', 'Bert'].includes(at), at);
+    kept.add(at);
+    // "y" moved to the row below with "b", whoever's write is kept at the place above.
+    assert.equal(merged.cells?.[3]?.[1], 'y');
+  }
+  assert.equal(kept.size, 2, 'the kept write follows the devices\' ids, so each order keeps the other');
+});
+
 test('a table\'s change is one step to undo, its cells and its shape together', () => {
   const board = new Board(new Y.Doc());
   board.add(table(2, 2));
