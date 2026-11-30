@@ -104,7 +104,6 @@
     {:else}
       <Renderer element={e} {ctx} />
     {/if}
-    {#if e.locked && e.kind !== 'CONNECTOR'}<LockMark element={e} zoom={view.zoom} />{/if}
     {#if votes.get(e.id)}
       <g class="votes" aria-label={t('app.whiteboards.votes_on', { count: String(votes.get(e.id)) })}>
         <circle cx={voteX(e)} cy={box(e).top} r={14 / view.zoom} />
@@ -120,6 +119,10 @@
       <Handles chosen={handled.map((id) => ctx.byId.get(id)).filter((e): e is Element => !!e)} {view} {isWritable} {onhandle} />
     {/if}
   </Overlays>
+  <!-- Over the chosen box's dashed line, so the line stops at the mark's disc (scene select). -->
+  {#each shown as e (e.id)}
+    {#if e.locked && e.kind !== 'CONNECTOR'}<LockMark element={e} zoom={view.zoom} />{/if}
+  {/each}
 </g>
 
 <style>

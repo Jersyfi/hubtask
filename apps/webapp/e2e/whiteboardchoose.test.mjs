@@ -670,6 +670,12 @@ test('chromium: the bar holds each kind\'s row in the concept\'s order, the lock
   assert.ok(said.y >= mark.y + mark.height - 1 && Math.abs(said.x + said.width / 2 - corner.x) < 2, `the lock's bubble does not stand under its mark: ${JSON.stringify([said, mark])}`);
   assert.equal(await lockMark.getAttribute('aria-describedby'), await bubble.getAttribute('id'));
   assert.equal(await canvas.locator('[data-lock-mark] title').count(), 0, 'the mark keeps a native title beside its bubble');
+  // The chosen box's dashed line stops at the mark's disc: the mark is drawn over it.
+  assert.ok(await canvas.evaluate((svg) => {
+    const box = svg.querySelector('[data-handle-set]');
+    const lock = svg.querySelector('[data-lock-mark]');
+    return !!box && !!lock && !!(box.compareDocumentPosition(lock) & Node.DOCUMENT_POSITION_FOLLOWING);
+  }), 'the chosen box\'s line runs over the lock mark');
   // A stroke has its eight grips, and keeps its ink; a chosen connector draws its head in the accent, as its line.
   await page.keyboard.press('Escape');
   await click(100, 300);
