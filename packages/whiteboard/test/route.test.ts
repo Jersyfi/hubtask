@@ -237,3 +237,16 @@ test('a side of a curved outline is met on the line drawn, not on its box (§6.1
   const corner = outline(shape('s', 0, 0, { shape: 'PILL', width: 200, height: 120 }), { x: 1000, y: 1000 });
   assert.ok(corner.x < 199 && corner.y < 119, JSON.stringify(corner));
 });
+
+test('facing sides closer than two stubs meet with one bend half way between them, as scene connect draws an elbow', () => {
+  for (const gap of [5, 15, 30, 47]) {
+    const a = shape('a', 0, 0);
+    const b = shape('b', 100 + gap, 20);
+    const path = routeOf(line({ route: 'ELBOW', from_side: 'RIGHT', to_side: 'LEFT' }), byId(a, b));
+    const mid = 100 + gap / 2;
+    assert.deepEqual(path.points, [{ x: 100, y: 30 }, { x: mid, y: 30 }, { x: mid, y: 50 }, { x: 100 + gap, y: 50 }], `gap ${gap}`);
+    const below = shape('b', 0, 60 + gap);
+    const down = routeOf(line({ route: 'ELBOW', from_side: 'BOTTOM', to_side: 'TOP' }), byId(a, below));
+    assert.equal(down.points.length, 2, `gap ${gap} below: one straight step`);
+  }
+});

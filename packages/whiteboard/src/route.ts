@@ -176,29 +176,34 @@ function leavesAndEnters(points: readonly Point[], s: End, e: End): boolean {
  */
 function elbowRoute(s: End, e: End): Point[] {
   const row = tidied(elbowPoints(s, e));
-  if (!entersEnds(row, s, e)) return row;
   const ns = axis(s.normal);
   const ne = axis(e.normal);
   const a = s.at;
   const b = e.at;
+  // Facing sides closer than two stubs: the row goes round, where one bend half way between them
+  // (scene connect's plain elbow) is shorter; the shorter of the two is taken.
+  const isClose = ns.x === -ne.x && ns.y === -ne.y && dot({ x: b.x - a.x, y: b.y - a.y }, ns) <= 2 * STUB;
+  const rowEnters = entersEnds(row, s, e);
+  if (!rowEnters && !isClose) return row;
   const s1 = plus(a, ns, STUB);
   const e1 = plus(b, ne, STUB);
   const between = (low1: number, high1: number, low2: number, high2: number) =>
     (high1 <= low2 ? [(high1 + low2) / 2] : high2 <= low1 ? [(high2 + low1) / 2] : []);
-  const xs = [s1.x, e1.x, (a.x + b.x) / 2, ...between(s.box.left, s.box.right, e.box.left, e.box.right),
+  const xs = [(a.x + b.x) / 2, s1.x, e1.x, ...between(s.box.left, s.box.right, e.box.left, e.box.right),
     Math.min(s.box.left, e.box.left) - STUB, Math.max(s.box.right, e.box.right) + STUB];
-  const ys = [s1.y, e1.y, (a.y + b.y) / 2, ...between(s.box.top, s.box.bottom, e.box.top, e.box.bottom),
+  const ys = [(a.y + b.y) / 2, s1.y, e1.y, ...between(s.box.top, s.box.bottom, e.box.top, e.box.bottom),
     Math.min(s.box.top, e.box.top) - STUB, Math.max(s.box.bottom, e.box.bottom) + STUB];
-  let best: { points: Point[]; score: number } | undefined;
-  for (const from of [s1, a]) {
-    for (const to of [e1, b]) {
+  const scored = (points: Point[]) => lengthOf(points) + STUB * (points.length - 2);
+  let best: { points: Point[]; score: number } | undefined = rowEnters ? undefined : { points: row, score: scored(row) };
+  for (const from of [a, s1]) {
+    for (const to of [b, e1]) {
       const joins: Point[][] = [[{ x: from.x, y: to.y }], [{ x: to.x, y: from.y }],
         ...xs.map((x) => [{ x, y: from.y }, { x, y: to.y }]), ...ys.map((y) => [{ x: from.x, y }, { x: to.x, y }]),
         ...xs.flatMap((x) => ys.flatMap((y) => [[{ x: from.x, y }, { x, y }, { x, y: to.y }], [{ x, y: from.y }, { x, y }, { x: to.x, y }]]))];
       for (const join of joins) {
         const points = tidied([a, ...(from === a ? [] : [from]), ...join, ...(to === b ? [] : [to]), b]);
         if (points.length < 2 || entersEnds(points, s, e) || !leavesAndEnters(points, s, e)) continue;
-        const score = lengthOf(points) + STUB * (points.length - 2);
+        const score = scored(points);
         if (!best || score < best.score - 1e-9) best = { points, score };
       }
     }
