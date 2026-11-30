@@ -889,7 +889,8 @@ export function createTextEditor(options: TextEditorOptions): Editor {
     // Bold and italic from `_` and `__` would make marks a board's words do not have: only `boardMarks`' rules make them.
     enableInputRules: rulesBut(extensions, ['bold', 'italic']),
     enablePasteRules: rulesBut(extensions, ['bold', 'italic']),
-    editorProps: { attributes: { class: 'board-field', role: 'textbox', 'aria-multiline': 'true', ...(options.label ? { 'aria-label': options.label } : {}) } },
+    // The field never scrolls the page: the board moves its view to keep the caret in sight (`onCaret`).
+    editorProps: { attributes: { class: 'board-field', role: 'textbox', 'aria-multiline': 'true', ...(options.label ? { 'aria-label': options.label } : {}) }, handleScrollToSelection: () => true },
     onUpdate: ({ editor: current }) => options.onChange?.(current.getJSON() as DocNode),
   });
   made = editor;

@@ -252,7 +252,8 @@
   @media (width < 905px) {
     .board { block-size: calc(100dvh - var(--layout-appbar-height)); }
   }
-  .stage { position: relative; block-size: 100%; min-block-size: 0; overflow: hidden; background: var(--bg-canvas); }
+  /* Clipped, not hidden: nothing in it - a tall field's caret - scrolls the board's frame away. */
+  .stage { position: relative; block-size: 100%; min-block-size: 0; overflow: clip; background: var(--bg-canvas); }
   /* Following someone: a frame in their colour round the board (W-5). */
   .stage.following { box-shadow: inset 0 0 0 var(--bw-ring) var(--follow); }
 

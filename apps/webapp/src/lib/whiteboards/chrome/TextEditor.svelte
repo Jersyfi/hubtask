@@ -19,6 +19,7 @@
   import type { BoardStore } from '../store/BoardStore.svelte.ts';
   import { keys } from '../objectacts.ts';
   import { measurer } from '../stage/measure.ts';
+  import { revealed } from '../store/reveal.ts';
   import { linkAddress } from '../../data/whiteboards.ts';
   import { ALIGN_GLYPHS } from './textbar.ts';
   import TextSize from './TextSize.svelte';
@@ -47,7 +48,11 @@
     const element = host;
     if (!id || !element) return;
     untrack(() => open(element));
-    return () => { editor?.destroy(); editor = undefined; isFull = false; isLinking = false; };
+    return () => {
+      // The field taken away with its words unwritten - the board left, the page changed - writes them, as a press beside it does (§4.5).
+      if (store.editing === id) store.commitEdit();
+      editor?.destroy(); editor = undefined; isFull = false; isLinking = false;
+    };
   });
 
   // A size chosen while the field is open moves the list markers' indent with it.
@@ -85,9 +90,27 @@
     });
     // A transaction can come while the field is taken down: the toggles read it after.
     editor.on('transaction', () => queueMicrotask(() => { version += 1; }));
+    // The caret kept in the room the islands leave (2.4.11): the board's view moves, never the page.
+    editor.on('selectionUpdate', () => queueMicrotask(caretInSight));
+    editor.on('update', () => queueMicrotask(caretInSight));
     store.parts.editor = editor.view.dom as HTMLElement;
     // Focused once drawn: N, Enter, a double click and Tab's neighbour all type into it at once.
     void tick().then(() => editor?.commands.focus('end'));
+  }
+
+  /** Moves the board's view the least way that shows the caret in the room between the islands. */
+  function caretInSight() {
+    const surface = store.parts.surface;
+    if (!editor || editor.isDestroyed || !surface || !editor.isFocused) return;
+    const caret = editor.view.coordsAtPos(editor.state.selection.head);
+    const stage = surface.getBoundingClientRect();
+    const { view } = store;
+    const at = (x: number, y: number) => ({ x: view.x + (x - stage.left) / view.zoom, y: view.y + (y - stage.top) / view.zoom });
+    const from = at(caret.left, caret.top);
+    const to = at(caret.right, caret.bottom);
+    // design-system-lint-ignore: a box on the board, as `revealed` takes it.
+    const next = revealed(view, { left: from.x, top: from.y, right: to.x, bottom: to.y }, store.room());
+    if (next) store.view = next;
   }
 
   function done() {
@@ -283,11 +306,11 @@
     outline: var(--bw-ring) solid var(--accent-primary);
     outline-offset: var(--bw-ring);
     border-radius: var(--r-sm);
-    z-index: var(--z-raised);
   }
   .field.shape { display: flex; flex-direction: column; justify-content: center; }
   .field :global(.board-field) { outline: none; white-space: pre-wrap; overflow-wrap: anywhere; }
-  .field :global(.board-field p) { margin: 0; }
+  /* The board's words' colour: a page paragraph's quieter tone would make the field lighter than the drawing. */
+  .field :global(.board-field p) { margin: 0; color: inherit; }
   .field :global(.board-field strong) { font-weight: var(--fw-semibold); }
   .field :global(.board-field a) { color: var(--text-brand); }
   /* A chip as the board draws it (`render/Words.svelte`): its name on a sunken pill. */
