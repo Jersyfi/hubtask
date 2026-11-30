@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 Jérôme Bastian Winkel
 
-// A board of 5,000 objects, 300 of them turned and 900 of them connectors, stays smooth (UC-CNV-01 check 10): the canvas draws only
+// A board of 5,000 objects, 300 of them turned, 53 of them tables and 900 of them connectors, stays smooth (UC-CNV-01 check 10): the canvas draws only
 // what the view shows, so panning and zooming over the largest board a scene holds keeps its frames
 // coming. Measured in a real browser, because the frame rate is the browser's: requestAnimationFrame
 // counts the frames painted while the view is carried across the board.
@@ -30,10 +30,12 @@ const BOARD_ID = '01a0e2e0-0000-7000-8000-00000000b0a1';
 const COLOURS = ['amber', 'lime', 'green', 'teal', 'blue', 'violet', 'magenta', 'red', 'orange', 'slate'];
 
 /**
- * The largest board a scene holds: 5,000 objects in a grid, notes, shapes, text and 900 connectors
- * over the three routes with labels and their heads (specification-client.md §15.3), joining objects
- * beside, below and far from each other; 300 of the notes, shapes and texts turned, as the build
- * plan's Z2 measures rotation's cost. The first object carries nine connectors, which a writer drags.
+ * The largest board a scene holds: 5,000 objects in a grid, notes, shapes, text, 50 tables of 5 × 8
+ * cells and 900 connectors over the three routes with labels and their heads (specification-client.md
+ * §15.3), joining objects beside, below and far from each other; 300 of the notes, shapes and texts
+ * turned, as the build plan's Z2 measures rotation's cost; below the grid three tables at the limit,
+ * 20 × 100 with words in every cell, the last in the board's order. The first object carries nine
+ * connectors, which a writer drags.
  */
 function largestBoard(writable = false) {
   const elements = [];
@@ -41,7 +43,15 @@ function largestBoard(writable = false) {
   const ROUTES = ['STRAIGHT', 'ELBOW', 'CURVED'];
   const HEADS = ['ARROW', 'TRIANGLE', 'CIRCLE', 'DIAMOND', 'BAR'];
   const OBJECTS = 4100;
-  for (let k = 0; k < OBJECTS; k += 1) {
+  const tableOf = (id, x, y, rows, cols, width, words) => ({
+    id, kind: 'TABLE', x, y, width: cols * width, height: Math.ceil(rows * (16 + 1.3 * 14)), rows, cols, col_widths: Array(cols).fill(width),
+    cells: Array.from({ length: rows }, (_, r) => Array.from({ length: cols }, (__, c) => words(r, c))),
+  });
+  for (let k = 0; k < OBJECTS - 3; k += 1) {
+    if (k % 82 === 41) {
+      elements.push(tableOf(`e${k}`, (k % 100) * 220, Math.floor(k / 100) * 220, 5, 8, 60, (r, c) => `${r}.${c}`));
+      continue;
+    }
     const kind = k % 3 === 0 ? 'SHAPE' : k % 3 === 1 ? 'STICKY' : 'TEXT';
     elements.push({
       id: `e${k}`, kind, x: (k % 100) * 220, y: Math.floor(k / 100) * 220, width: 160, height: 120, text: `Idea ${k}`,
@@ -49,6 +59,7 @@ function largestBoard(writable = false) {
       ...(k % 13 === 1 && turned < 300 ? { rotation: [15, 30, 45, 90, 330][(turned += 1) % 5] } : {}),
     });
   }
+  for (let n = 0; n < 3; n += 1) elements.push(tableOf(`zt${n}`, n * 2600, 41 * 220, 100, 20, 120, (r, c) => `Row ${r} column ${c}`));
   // Each line joins an object to the one beside it, the one below it or one two rows down and three across.
   for (let c = 0; c < 900; c += 1) {
     const from = c < 9 ? 0 : (c * 37) % (OBJECTS - 300);
@@ -286,5 +297,89 @@ test('chromium: a writer drags an object that carries nine connectors on a board
   assert.ok(chosen.frames >= 20, `only ${chosen.frames} frames were painted while the object moved`);
   assert.ok(chosen.median <= 1000 / 50, `the median frame of the drag took ${chosen.median.toFixed(1)} ms`);
   assert.ok(chosen.worst <= STALL, `the slowest frames of the drag took ${chosen.worst.toFixed(1)} ms`);
+  assert.deepEqual(failures, []);
+});
+
+/** The frames painted while a gesture runs and until eighteen more have come after it. */
+async function framesWhile(page, gesture) {
+  await page.evaluate(() => {
+    const probe = { frames: [], running: true };
+    const tick = (stamp) => { probe.frames.push(stamp); if (probe.running) requestAnimationFrame(tick); };
+    requestAnimationFrame(tick);
+    globalThis.__frames = probe;
+  });
+  await gesture();
+  const frames = await page.evaluate(() => new Promise((done) => {
+    const start = globalThis.__frames.frames.length;
+    const wait = () => { if (globalThis.__frames.frames.length >= start + 18) { globalThis.__frames.running = false; done(globalThis.__frames.frames); } else requestAnimationFrame(wait); };
+    requestAnimationFrame(wait);
+  }));
+  const gaps = frames.slice(1).map((stamp, i) => stamp - frames[i]).sort((a, b) => a - b);
+  return { frames: gaps.length, median: gaps[Math.floor(gaps.length / 2)] ?? Number.POSITIVE_INFINITY, worst: gaps[Math.floor(gaps.length * 0.95)] ?? Number.POSITIVE_INFINITY };
+}
+
+test('chromium: a writer pans across a table of 20 × 100 cells and types in one of its cells on a board of 5,000 objects, and its frames keep coming', async (t) => {
+  const browser = await sharedChromium(t);
+  const { page, context, failures } = await signedIn(browser, 1440, 900);
+  t.after(() => context.close());
+  const board = largestBoard(true);
+  await context.routeWebSocket(/\/realtime\/documents\/whiteboard\//, (ws) => {
+    ws.onMessage(() => {}); ws.send(Buffer.from([0, 1, 2, 0, 0])); ws.send(Buffer.from([0, 0, 1, 0]));
+  });
+  await context.unroute('**/api/v1/**');
+  await context.route('**/api/v1/**', (route) => {
+    const path = new URL(route.request().url()).pathname;
+    if (path.endsWith(`/whiteboards/${BOARD_ID}`) && route.request().method() === 'PATCH') return route.fulfill({ json: { ...board, elements: route.request().postDataJSON().elements ?? board.elements } });
+    if (path.endsWith(`/whiteboards/${BOARD_ID}`)) return route.fulfill({ json: board });
+    if (path.endsWith(`/whiteboards/${BOARD_ID}/comments`)) return route.fulfill({ json: { data: [] } });
+    if (path.endsWith(`/hubs/${HUB.id}/whiteboards`)) return route.fulfill({ json: { data: [] } });
+    return stub(route);
+  });
+  await page.goto(`${served.origin}/whiteboards/${BOARD_ID}`);
+  const canvas = page.getByRole('application');
+  await canvas.locator('g.object').first().waitFor({ timeout: 20_000 });
+  await page.waitForFunction(() => document.querySelector('[data-board-status]')?.textContent.includes('Saved'), null, { timeout: 20_000 });
+
+  // The last object of the board's order is the last table at the limit: chosen, fitted, at 100 %.
+  await canvas.focus();
+  await page.keyboard.press('Shift+Tab');
+  await page.keyboard.press('Shift+Digit2');
+  await page.keyboard.press('ControlOrMeta+Digit0');
+  const table = canvas.locator('g.object.table[data-id="zt2"]');
+  await table.waitFor();
+  const box = await canvas.boundingBox();
+  const centre = { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+  const STALL = 100 + 0.5;
+  const judged = async (name, gesture) => {
+    let chosen;
+    for (let round = 1; round <= 3; round += 1) {
+      const m = await framesWhile(page, () => gesture(round));
+      t.diagnostic(`${name} (${round}): ${m.frames} frames, median ${m.median.toFixed(1)} ms (${(1000 / m.median).toFixed(0)} fps), 95th percentile ${m.worst.toFixed(1)} ms`);
+      if (!chosen || m.worst < chosen.worst) chosen = m;
+      if (m.frames >= 20 && m.median <= 1000 / 50 && m.worst <= STALL) break;
+    }
+    assert.ok(chosen.frames >= 20, `${name}: only ${chosen.frames} frames were painted`);
+    assert.ok(chosen.median <= 1000 / 50, `${name}: the median frame took ${chosen.median.toFixed(1)} ms`);
+    assert.ok(chosen.worst <= STALL, `${name}: the slowest frames took ${chosen.worst.toFixed(1)} ms`);
+  };
+  // The hand carries the view across the table's cells, there and back.
+  await judged('Across a table of 20 × 100 cells at 100 %', async (round) => {
+    const sign = round % 2 === 0 ? -1 : 1;
+    await page.keyboard.down(' ');
+    await page.mouse.move(centre.x, centre.y);
+    await page.mouse.down();
+    for (let step = 1; step <= 60; step += 1) await page.mouse.move(centre.x - sign * step * 8, centre.y - sign * step * 5);
+    await page.mouse.up();
+    await page.keyboard.up(' ');
+  });
+  // Enter chooses its first cell, Enter opens the cell's field; the words typed into it.
+  await page.keyboard.press('Enter');
+  await page.locator('[data-board-cells="0:0-0:0"]').waitFor({ timeout: 5_000 });
+  await page.keyboard.press('Enter');
+  await page.locator('[data-board-field]').waitFor({ timeout: 5_000 });
+  await judged('Typing in a cell of a table of 20 × 100 cells', () => page.keyboard.type(' and more words typed here', { delay: 25 }));
+  const written = page.waitForRequest((request) => request.method() === 'PATCH' && (request.postDataJSON().elements ?? []).some((e) => e.id === 'zt2' && e.cells?.[0]?.[0]?.endsWith('typed here')), { timeout: 20_000 });
+  await page.keyboard.press('Escape');
+  await written;
   assert.deepEqual(failures, []);
 });
