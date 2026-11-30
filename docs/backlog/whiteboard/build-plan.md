@@ -6,7 +6,7 @@ The rules are `docs/backlog/README.md`, "A concept built whole", and
 `.agents/skills/build-concept/SKILL.md`. This file holds what is particular to this concept.
 
 **State:** released by the owner on 2026-11-29 with D-1 to D-11 as proposed. F1, F2, F3 and F4
-are closed; the foundation stands. A.1 is closed. **A.2 is closed; next stage: B.** A.2 built (D1–D14, O1–O4, W1–W9): turn, order
+are closed; the foundation stands. A.1 is closed. A.2 is closed. **B is built and awaits its review; its step 2 (the scenes `text` and `select` rendered beside the running app at 1440, 820 and 390, light and dark, and a few minutes' use) was not done and is the next step, then the checkpoint (§5).** B built: a text's size as a whole number and its alignment, the formats of `S` §2.4 read, drawn, edited and stored, one measurer for the screen, the read-only view and the export, nothing cut (a note, a shape and a text grow), editing in place on TipTap (`createTextEditor`), turned and scaled with the object, far-out bars, the size popover, bold, italic, list and alignment on the bar, a corner scaling the words (`C` §4, As B built it). The performance walk after B opened in 449–451 ms in three runs (A.2: 400–417 ms) with every step at median 16.7 ms and 95th percentile 16.7–16.8 ms; the 30–50 ms more at opening is not yet attributed (laying out the 2,333 drawn notes measures 7–9 ms in node) and is the review's to look at. A.2 built (D1–D14, O1–O4, W1–W9): turn, order
 and group keys, the lock's rules, frames that carry and are drawn by dragging, the frames pane's
 order by a row's grip (mouse and finger), *Move up*, *Move down* and Alt+↑/↓, align, distribute,
 equal gaps, tidy in a grid; each pane's head carries its scene's glyph (`CanvasPane`'s `icon`).
