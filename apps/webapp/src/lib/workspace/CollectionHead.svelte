@@ -39,7 +39,7 @@
      */
     place?: PlaceActions;
     /** ＋ at the bar's end, and the tools there from `medium` up. */
-    add?: { readonly label: string; readonly onselect: () => void };
+    add?: { readonly label: string; readonly onselect?: () => void; readonly menu?: Snippet<[{ close: () => void }]> };
     tools?: Snippet;
     /** On a phone, what stands on the chip's line instead of the tools. */
     compactTools?: Snippet;

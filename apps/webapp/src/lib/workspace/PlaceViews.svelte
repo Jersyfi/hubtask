@@ -32,8 +32,8 @@
     /** The current view is changed and not saved: what its dot says (scene viewcfg 1). */
     changed?: string;
     onnavigate: (path: string) => void;
-    /** ＋ at the bar's end: a new view, where the screen can make one. */
-    add?: { readonly label: string; readonly onselect: () => void };
+    /** ＋ at the bar's end: a new view, where the screen can make one - an action, or a menu at the ＋. */
+    add?: { readonly label: string; readonly onselect?: () => void; readonly menu?: Snippet<[{ close: () => void }]> };
     /** *Filter* and the like, at the bar's end. */
     tools?: Snippet;
   }
@@ -99,7 +99,7 @@
         ? collectionViews({
             id: placeId, modulesOn, isDesk, layouts: layouts.length > 0 ? layouts : undefined,
             runsSprints: sprintsRun || current === 'sprint' || current === 'backlog', sprintName,
-            saved: savedViews.of(placeId).map((view) => ({ id: view.id, name: view.name })),
+            saved: savedViews.of(placeId).map((view) => ({ id: view.id, name: view.name, layout: view.layout })),
           })
         : toolViews(placeId, tool ?? '', { mayCost, runsSprints: hubRunsSprints || current === 'sprints' }),
   );
@@ -111,6 +111,7 @@
     label={place.name}
     addLabel={add?.label}
     onadd={add?.onselect}
+    addMenu={add?.menu}
     {tools}
     toolsLabel={t('app.nav.view_tools')}
     {views}

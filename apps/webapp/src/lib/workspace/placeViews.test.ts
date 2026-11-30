@@ -4,7 +4,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
-import { collectionViews, hubPlaceOf, hubPlaces, layoutOfView, toolViews, viewOfLayout } from './placeViews.ts';
+import { ADDABLE_LAYOUTS, collectionViews, freeName, hubPlaceOf, hubPlaces, layoutOfView, newViewOf, toolViews, viewOfLayout } from './placeViews.ts';
 import { placeMenu } from './placeMenu.ts';
 import { HUB_TOOLS } from '../navigation.ts';
 
@@ -20,6 +20,34 @@ test('a collection draws one view bar: list, board, timeline, time and its saved
   assert.equal(collectionViews({ id: 'c', modulesOn: [] }).find((view) => view.id === 'timeline')?.href, '/collections/c/timeline');
   assert.deepEqual(ids(collectionViews({ id: 'c', modulesOn: [], layouts: ['LIST_COLLAPSED'] })), ['list']);
   assert.equal(collectionViews({ id: 'c', modulesOn: ALL, saved }).at(-1)?.href, '/collections/c?view=v1');
+});
+
+test('the ＋ offers every layout in the order scene #s10c draws them, each by its mark (UC-WRK-50 check 2)', () => {
+  assert.deepEqual(ADDABLE_LAYOUTS.map((each) => each.layout), ['LIST_COLLAPSED', 'KANBAN', 'TIMELINE', 'CALENDAR', 'LIST_EXPANDED']);
+  assert.deepEqual(ADDABLE_LAYOUTS.map((each) => each.icon), ['list', 'columns-3', 'gantt', 'calendar', 'tree']);
+});
+
+test('a saved view in the bar carries its layout\'s mark, as the scenes draw them', () => {
+  const views = collectionViews({ id: 'c', modulesOn: [], layouts: ['LIST_COLLAPSED'], saved: [{ id: 'b', name: 'Board', layout: 'KANBAN' }, { id: 'o', name: 'Old', layout: 'GALLERY' }] });
+  assert.deepEqual(views.map((view) => view.icon), ['list', 'columns-3', 'star']);
+});
+
+test('a view added is named by its layout\'s word, numbered where the name is taken', () => {
+  const numbered = (n: number) => `Board ${n}`;
+  assert.equal(freeName('Board', ['List'], numbered), 'Board');
+  assert.equal(freeName('Board', ['List', 'Board'], numbered), 'Board 2');
+  assert.equal(freeName('Board', ['Board', 'Board 2'], numbered), 'Board 3');
+});
+
+test('a board added to a list without columns is grouped by open and done; with columns by them (premise 271)', () => {
+  const plain = newViewOf({ collectionId: 'c', layout: 'KANBAN', name: 'Board', sharing: 'PRIVATE', hasColumns: false });
+  assert.deepEqual(plain, {
+    scope_type: 'COLLECTION', scope_id: 'c', name: 'Board', layout: 'KANBAN', sharing: 'PRIVATE',
+    query: { scope_container_id: 'c', include_descendants: false }, grouping: { field: 'is_completed', limit_per_group: 50 },
+  });
+  assert.deepEqual(newViewOf({ collectionId: 'c', layout: 'KANBAN', name: 'Board', sharing: 'SCOPE', hasColumns: true }).grouping, { field: 'bucket_id', limit_per_group: 50 });
+  assert.deepEqual(newViewOf({ collectionId: 'c', layout: 'CALENDAR', name: 'Calendar', sharing: 'SCOPE', hasColumns: false }).grouping, {});
+  assert.equal(newViewOf({ collectionId: 'c', layout: 'CALENDAR', name: 'Calendar', sharing: 'SCOPE', hasColumns: false }).sharing, 'SCOPE');
 });
 
 // UC-PLN-02 check 10: what a collection runs decides its views, as it decides the hub plan's Sprints.

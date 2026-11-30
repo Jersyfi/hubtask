@@ -105,7 +105,8 @@
   import { placeMenu } from '../lib/workspace/placeMenu.ts';
   import { collectionViews } from '../lib/workspace/placeViews.ts';
   import CollectionHead from '../lib/workspace/CollectionHead.svelte';
-  import { isOwnPage, layoutOfView, viewOfLayout } from '../lib/workspace/placeViews.ts';
+  import AddViewMenu from '../lib/workspace/AddViewMenu.svelte';
+  import { freeName, isOwnPage, layoutOfView, newViewOf, viewOfLayout } from '../lib/workspace/placeViews.ts';
   import CollectionCards from '../lib/workspace/CollectionCards.svelte';
   import HubProductLines from '../lib/workspace/HubProductLines.svelte';
   import HubActivity from '../lib/workspace/HubActivity.svelte';
@@ -1379,6 +1380,27 @@
     void savingView(() => savedViews.update(view.id, { layout, query: queryDocumentOf(query, container.id), grouping: groupingOf(setup), visible_fields: [...setup.fields] } as never, view.version));
   }
 
+  /**
+   * The view bar's ＋ (scene #s10c 1, UC-WRK-50 check 2): a layout chosen is written as a saved view
+   * of the collection, named by the layout's word where no view of the bar carries it yet, and
+   * opened. A board of a collection without columns is grouped by open and done (premise 271).
+   */
+  async function addView(layout: string, sharing: 'PRIVATE' | 'SCOPE') {
+    if (container?.type !== 'COLLECTION') return;
+    const at = container.id;
+    const word = t(layout === 'LIST_EXPANDED' ? 'app.views.add_tree' : `app.view.${layout}`);
+    const taken = [...heldViews.map((view) => view.name), ...offeredLayouts.map((each) => t(isListLayout(each) ? 'app.view.LIST_COLLAPSED' : `app.view.${each}`))];
+    const name = freeName(word, taken, (number) => t('app.views.add_numbered', { name: word, number: String(number) }));
+    failure = undefined;
+    try {
+      const created = await savedViews.create(newViewOf({ collectionId: at, layout, name, sharing, hasColumns: buckets.of(at).length > 0 }) as never, crypto.randomUUID());
+      announcer.say(t('app.views.added_announced', { name }));
+      onnavigate(`/collections/${at}?view=${encodeURIComponent(created.id)}`);
+    } catch (error) {
+      failure = renderProblem(error as TransportError, messages);
+    }
+  }
+
   /** The filter's words: how many conditions hold, or the plain verb. */
   const filterLabel = $derived(viewChanged > 0 ? t('app.viewcfg.button_changed', { count: String(viewChanged) }) : t('app.viewcfg.button'));
   /** Whether the toolbar offers the selection mode, where a screen's verbs are (ADR-0063 decision 8). */
@@ -1509,6 +1531,9 @@
       <Button size="sm" tone="secondary" icon="square-check" data-opener="select" onclick={() => { isFilterOpen = false; selection.start(); }}>{t('app.bulk.select_mode')}</Button>
     {/if}
   {/snippet}
+  {#snippet addViewMenu({ close }: { close: () => void })}
+    <AddViewMenu isCompact={viewport.isCompact} onchoose={(layout, sharing) => { close(); void addView(layout, sharing); }} />
+  {/snippet}
   {#snippet headNotices()}
     <!-- The two archive states say different things and offer different controls, which is the
          whole reason `archivalOf` distinguishes them. -->
@@ -1582,7 +1607,7 @@
       figure={container.figure || hasAi || hasMilestone ? collectionFigure : undefined}
       primary={newMenu}
       place={{ items: placeItems, onselect: choseFromMenu }}
-      add={{ label: t('app.views.menu_save'), onselect: () => choseView('save') }}
+      add={{ label: t('app.views.add'), menu: addViewMenu }}
       tools={barTools}
       {compactTools}
       notices={headNotices}

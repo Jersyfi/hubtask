@@ -86,9 +86,9 @@ test('chromium: 1280 px — the head, the menu in three groups, and every dialog
       .catch(async () => assert.fail(`${item}: focus did not return to the menu but sits on ${await page.evaluate(() => document.activeElement?.outerHTML.slice(0, 80))}`));
   }
 
-  // The daily ways: ＋ in the view bar saves a view, the faces open the people.
-  await viewBar(page).getByRole('button', { name: 'Save this view…' }).click();
-  await page.locator('dialog[open]').getByRole('heading', { name: /Save this view/ }).waitFor({ timeout: 5_000 });
+  // The daily ways: ＋ in the view bar adds a view, the faces open the people.
+  await viewBar(page).getByRole('button', { name: 'Add a view' }).click();
+  await page.getByRole('dialog', { name: 'Add a view' }).waitFor({ timeout: 5_000 });
   await page.keyboard.press('Escape');
   await page.getByRole('button', { name: 'People' }).click();
   await page.locator('dialog[open]').getByRole('heading', { name: /People/ }).waitFor({ timeout: 5_000 });

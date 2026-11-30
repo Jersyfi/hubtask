@@ -2,7 +2,7 @@
 // Copyright (c) 2026 Jérôme Bastian Winkel
 
 // The collection's saved views without a menu of their own (work-surface §6.2, scene viewcfg): each
-// a tab of the bar, opened with its query and layout; ＋ saves what is on screen; the panel *View*
+// a tab of the bar, opened with its query and layout; ＋ adds a view (freeviews); the panel *View*
 // changes a view, exports the list as it is filtered without saving a view first and holds the
 // calendar subscriptions. The page menu carries no second way to the views. Chromium only.
 
@@ -103,7 +103,7 @@ test('chromium: 1280 px — a saved view is a tab; the View panel exports the fi
   await page.keyboard.press('Escape');
   await dialog.waitFor({ state: 'hidden', timeout: 5_000 });
 
-  // Changing and the subscriptions each open their own dialog from the panel; ＋ in the bar saves.
+  // Changing and the subscriptions each open their own dialog from the panel; ＋ in the bar adds a view.
   for (const [row, title] of [['Rename, share or delete a view…', 'Saved views'], ['Calendar subscriptions…', 'Calendar subscriptions']]) {
     await openPanel();
     await panel.getByRole('button', { name: row }).click();
@@ -112,9 +112,9 @@ test('chromium: 1280 px — a saved view is a tab; the View panel exports the fi
     await page.keyboard.press('Escape');
     await opened.waitFor({ state: 'hidden', timeout: 5_000 });
   }
-  await page.getByRole('navigation', { name: COLLECTION.name }).getByRole('button', { name: 'Save this view…' }).click();
-  const saving = page.getByRole('dialog', { name: 'Save this view' });
-  await saving.waitFor({ timeout: 5_000 }).catch(() => assert.fail('＋ opened no Save this view'));
+  await page.getByRole('navigation', { name: COLLECTION.name }).getByRole('button', { name: 'Add a view' }).click();
+  const adding = page.getByRole('dialog', { name: 'Add a view' });
+  await adding.waitFor({ timeout: 5_000 }).catch(() => assert.fail('＋ opened no Add a view'));
   await page.keyboard.press('Escape');
   assert.deepEqual(failures, []);
 });

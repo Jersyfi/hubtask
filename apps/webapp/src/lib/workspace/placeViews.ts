@@ -71,8 +71,8 @@ export interface CollectionInput {
   readonly runsSprints?: boolean;
   /** The running sprint's name, which its view carries; *Sprint* while none runs. */
   readonly sprintName?: string;
-  /** The collection's saved views, in their order. */
-  readonly saved?: readonly { readonly id: string; readonly name: string }[];
+  /** The collection's saved views, in their order, each with the layout it is drawn in. */
+  readonly saved?: readonly { readonly id: string; readonly name: string; readonly layout?: string }[];
 }
 
 /** A collection's view as the bar names it: a code to translate, or a saved view's own name. */
@@ -93,12 +93,12 @@ export function collectionViews(input: CollectionInput): readonly CollectionView
   const base = `/collections/${input.id}`;
   const layouts = input.layouts ?? ['LIST_COLLAPSED', 'KANBAN', 'TIMELINE'];
   const has = (layout: string) => layouts.includes(layout);
-  const list: CollectionView = { id: 'list', code: 'app.view.LIST_COLLAPSED', icon: 'square-check', href: `${base}?layout=list` };
+  const list: CollectionView = { id: 'list', code: 'app.view.LIST_COLLAPSED', icon: 'list', href: `${base}?layout=list` };
   const board: CollectionView[] = has('KANBAN') ? [{ id: 'board', code: 'app.view.KANBAN', icon: 'columns-3', href: `${base}?layout=board` }] : [];
   // One address for the timeline (§6.3, E-16): the plan's schedule where the plan is on, else the
   // timeline presentation - no layout of the collection's own screen.
   const timeline: CollectionView[] = on('PLANNING') || has('TIMELINE')
-    ? [{ id: 'timeline', code: 'app.view.TIMELINE', icon: 'calendar', href: `${base}/timeline` }]
+    ? [{ id: 'timeline', code: 'app.view.TIMELINE', icon: 'gantt', href: `${base}/timeline` }]
     : [];
   const sprint: CollectionView[] = on('PLANNING') && input.runsSprints
     ? [
@@ -107,10 +107,57 @@ export function collectionViews(input: CollectionInput): readonly CollectionView
       ]
     : [];
   const time: CollectionView[] = on('TIME') ? [{ id: 'time', code: 'app.nav.view_time', icon: 'clock', href: `${base}/time` }] : [];
-  const saved: CollectionView[] = (input.saved ?? []).map((view) => ({ id: `view:${view.id}`, name: view.name, icon: 'star', href: `${base}?view=${view.id}` }));
+  const saved: CollectionView[] = (input.saved ?? []).map((view) => ({ id: `view:${view.id}`, name: view.name, icon: iconOfLayout(view.layout), href: `${base}?view=${view.id}` }));
   if (input.isDesk && on('SERVICE_DESK')) return [list, ...board, ...saved];
   if (sprint.length > 0) return [...board, ...sprint, list, ...timeline, ...time, ...saved];
   return [list, ...board, ...timeline, ...time, ...saved];
+}
+
+/**
+ * The layouts the view bar's ＋ adds on every collection, in the order scene #s10c draws them
+ * (UC-WRK-50 check 2): the tree is the expanded list, named as the scene names it.
+ */
+export const ADDABLE_LAYOUTS: readonly { readonly layout: string; readonly code: string; readonly icon: IconName }[] = [
+  { layout: 'LIST_COLLAPSED', code: 'app.view.LIST_COLLAPSED', icon: 'list' },
+  { layout: 'KANBAN', code: 'app.view.KANBAN', icon: 'columns-3' },
+  { layout: 'TIMELINE', code: 'app.view.TIMELINE', icon: 'gantt' },
+  { layout: 'CALENDAR', code: 'app.view.CALENDAR', icon: 'calendar' },
+  { layout: 'LIST_EXPANDED', code: 'app.views.add_tree', icon: 'tree' },
+];
+
+/** A saved view's mark in the bar: its layout's, else the star of a view of no known layout. */
+export const iconOfLayout = (layout: string | undefined): IconName =>
+  ADDABLE_LAYOUTS.find((each) => each.layout === layout)?.icon ?? 'star';
+
+/** The name of a view added: the layout's word, else the first `numbered(n)` from 2 not taken. */
+export function freeName(word: string, taken: readonly string[], numbered: (n: number) => string): string {
+  if (!taken.includes(word)) return word;
+  let n = 2;
+  while (taken.includes(numbered(n))) n += 1;
+  return numbered(n);
+}
+
+/**
+ * The saved view the ＋ writes: the collection's whole content in the layout chosen, for the
+ * reader (`PRIVATE`) or for everyone who reads the place (`SCOPE`). A board of a collection
+ * without columns is grouped by open and done (premise 271), so a plain list gets no columns.
+ */
+export function newViewOf(input: {
+  readonly collectionId: string;
+  readonly layout: string;
+  readonly name: string;
+  readonly sharing: 'PRIVATE' | 'SCOPE';
+  readonly hasColumns: boolean;
+}) {
+  return {
+    scope_type: 'COLLECTION' as const,
+    scope_id: input.collectionId,
+    name: input.name,
+    layout: input.layout,
+    sharing: input.sharing,
+    query: { scope_container_id: input.collectionId, include_descendants: false },
+    grouping: input.layout === 'KANBAN' ? { field: input.hasColumns ? 'bucket_id' : 'is_completed', limit_per_group: 50 } : {},
+  };
 }
 
 /** Whether a view is a screen of its own, which the palette offers as *Go to*; a layout or a saved view is the collection's own screen. */
