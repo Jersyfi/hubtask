@@ -228,10 +228,28 @@ test('a double click on the empty board puts a note there; on an object it edits
   assert.deepEqual(doubleClicked(pointer({ x: 2000, y: 2000 }), world('select')), [{ kind: 'command', id: 'object.put', args: { kind: 'STICKY', at: { x: 2000, y: 2000 } } }]);
   // A frame's empty body is the empty board; its name is the frame.
   assert.deepEqual(doubleClicked(pointer({ x: 200, y: 300 }), world('select')), [{ kind: 'command', id: 'object.put', args: { kind: 'STICKY', at: { x: 200, y: 300 } } }]);
-  assert.deepEqual(doubleClicked(pointer({ x: 200, y: -60 }), world('select')), [{ kind: 'command', id: 'object.open', args: { id: 'f1' } }]);
-  assert.deepEqual(doubleClicked(pointer({ x: 50, y: 50 }), world('select')), [{ kind: 'command', id: 'object.open', args: { id: 'n1' } }]);
+  assert.deepEqual(doubleClicked(pointer({ x: 200, y: -60 }), world('select')), [{ kind: 'command', id: 'object.edit', args: { id: 'f1' } }]);
+  assert.deepEqual(doubleClicked(pointer({ x: 50, y: 50 }), world('select')), [{ kind: 'command', id: 'object.edit', args: { id: 'n1' } }]);
   assert.deepEqual(doubleClicked(pointer({ x: 2000, y: 2000 }), world('select', { isWritable: false })), [], 'a reader put a note');
   assert.deepEqual(doubleClicked(pointer({ x: 2000, y: 2000 }), world('STROKE')), [], 'a pen put a note');
+});
+
+test('a double click on each kind: a file and a picture open the viewer, every other object its words (§5.3)', () => {
+  const kinds: readonly [Element, Effect[]][] = [
+    [{ id: 'd1', kind: 'FILE', x: 0, y: 0, width: 100, height: 100, media_id: 'm1' }, [{ kind: 'command', id: 'file.open', args: { mediaId: 'm1' } }]],
+    [{ id: 'p1', kind: 'IMAGE', x: 0, y: 0, width: 100, height: 100, media_id: 'm2' }, [{ kind: 'command', id: 'file.open', args: { mediaId: 'm2' } }]],
+    [{ id: 'd2', kind: 'FILE', x: 0, y: 0, width: 100, height: 100 }, []],
+    [{ id: 'c1', kind: 'CARD', x: 0, y: 0, width: 100, height: 100 }, [{ kind: 'command', id: 'object.edit', args: { id: 'c1' } }]],
+    [{ id: 'n1', kind: 'STICKY', x: 0, y: 0, width: 100, height: 100 }, [{ kind: 'command', id: 'object.edit', args: { id: 'n1' } }]],
+    [{ id: 's1', kind: 'SHAPE', x: 0, y: 0, width: 100, height: 100 }, [{ kind: 'command', id: 'object.edit', args: { id: 's1' } }]],
+    [{ id: 't1', kind: 'TEXT', x: 0, y: 0, width: 100, height: 100 }, [{ kind: 'command', id: 'object.edit', args: { id: 't1' } }]],
+  ];
+  for (const [element, effects] of kinds) {
+    // The object is drawn from the saved scene and the live document holds nothing yet: `get` finds nothing.
+    const drawn = world('select', { shown: [element], hitAt: (p) => hit([element], p, new Map([[element.id, element]])), get: () => undefined, all: () => [element] });
+    assert.deepEqual(doubleClicked(pointer({ x: 50, y: 50 }), drawn), effects, element.kind);
+    assert.deepEqual(doubleClicked(pointer({ x: 50, y: 50 }), { ...drawn, isWritable: false }), effects, `a reader's ${element.kind}`);
+  }
 });
 
 test('a mouse press on an object moves it only past 4 screen px; a click that jitters moves nothing (§2.5)', () => {

@@ -57,7 +57,14 @@ const boardOf = (elements) => ({
   updated_by: OTHER.id, updated_at: '2026-11-29T09:00:00Z', version: 1, scene_version: 2,
 });
 
-async function open(browser, { elements = ELEMENTS, limits = {}, width = 1440, height = 900, refuses = false } = {}) {
+// The file card's record, which a double click on the card opens the viewer on.
+const FILE_RECORD = {
+  id: '01a0e2e0-0000-7000-8000-0000000f0002', file_name: 'survey.dwg', content_type: 'application/octet-stream', size: 2048, usage: 'ATTACHMENT',
+  status: 'READY', ref_count: 1, created_by: OTHER.id, created_at: '2026-11-29T09:00:00Z', inline: false, office: false, editable: false,
+};
+
+/** `isLive: false`: the live document never answers, so the board stays drawn from the scene the server saved. */
+async function open(browser, { elements = ELEMENTS, limits = {}, width = 1440, height = 900, refuses = false, isLive = true } = {}) {
   const { page, context, failures } = await signedIn(browser, width, height);
   const saved = [];
   // An empty drawing, then an empty state vector, which a writer answers and so turns live: the board seeds its saved objects.
@@ -65,6 +72,7 @@ async function open(browser, { elements = ELEMENTS, limits = {}, width = 1440, h
   const socket = { isDown: false, close: () => {} };
   await context.routeWebSocket(/\/realtime\/documents\/whiteboard\//, (ws) => {
     if (socket.isDown) { ws.close(); return; }
+    if (!isLive) { ws.onMessage(() => {}); return; }
     socket.close = () => ws.close();
     ws.onMessage(() => {}); ws.send(Buffer.from([0, 1, 2, 0, 0])); ws.send(Buffer.from([0, 0, 1, 0]));
   });
@@ -93,6 +101,9 @@ async function open(browser, { elements = ELEMENTS, limits = {}, width = 1440, h
     }
     if (at.endsWith(`/whiteboards/${BOARD_ID}`)) return route.fulfill({ json: boardOf(elements) });
     if (at.endsWith(`/whiteboards/${BOARD_ID}/comments`)) return route.fulfill({ json: { data: [] } });
+    if (at.endsWith(`/media/${FILE_RECORD.id}`)) {
+      return route.fulfill({ json: { ...FILE_RECORD, download: { url: `${served.origin}/api/v1/e2e-content/${FILE_RECORD.id}`, method: 'GET', expires_at: '2099-01-01T00:00:00Z' } } });
+    }
     if (at.endsWith('/references:resolve')) return route.fulfill({ json: { data: elements.some((e) => e.kind === 'CARD') ? [CARD_TARGET] : [] } });
     if (at.endsWith('/meta/capabilities')) return route.fulfill({ json: { ...MANIFEST, limits: { ...MANIFEST.limits, ...limits }, modules_on: [...(MANIFEST.modules_on ?? []), 'WHITEBOARD'] } });
     if (/\/containers\/[^/]+\/modules$/.test(at)) return route.fulfill({ json: { modules_on: [...(MANIFEST.modules_on ?? []), 'WHITEBOARD'] } });
@@ -101,7 +112,7 @@ async function open(browser, { elements = ELEMENTS, limits = {}, width = 1440, h
   await page.goto(`${served.origin}/whiteboards/${BOARD_ID}`);
   const canvas = page.getByRole('application');
   await canvas.locator('g.object').first().waitFor({ timeout: 20_000 });
-  await page.waitForFunction(() => document.querySelector('[data-board-status]')?.textContent.includes('Saved'), null, { timeout: 10_000 });
+  if (isLive) await page.waitForFunction(() => document.querySelector('[data-board-status]')?.textContent.includes('Saved'), null, { timeout: 10_000 });
   return { page, context, failures, saved, canvas, socket };
 }
 
@@ -442,6 +453,20 @@ test('chromium: Alt and a drag put a copy and move it, the original stays; a dou
   assert.ok(note, 'the double click put no note');
   assert.equal(note.kind, 'STICKY');
   assert.deepEqual([note.x + note.width / 2, note.y + note.height / 2], [600, 500], 'the note is not where the double click was');
+  assert.deepEqual(failures, []);
+});
+
+test('chromium: a double click on a file card opens the viewer on its file, before the live document holds the board too (§5.3)', async (t) => {
+  const browser = await sharedChromium(t);
+  const { page, context, failures, canvas } = await open(browser, { elements: KINDS, isLive: false });
+  t.after(() => context.close());
+  await canvas.locator('g.card.file').getByText('survey.dwg').waitFor({ state: 'attached', timeout: 10_000 });
+  const at = await screenOf(page, 580, 320);
+  await page.mouse.dblclick(at.x, at.y);
+  const viewer = page.getByRole('dialog', { name: 'File viewer' });
+  await viewer.waitFor({ timeout: 5_000 });
+  assert.equal((await viewer.getByRole('heading', { level: 2 }).textContent()).trim(), 'survey.dwg');
+  assert.equal(await page.locator('textarea.editor').count(), 0, 'the double click put a note as well');
   assert.deepEqual(failures, []);
 });
 

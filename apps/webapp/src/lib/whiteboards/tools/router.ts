@@ -156,12 +156,14 @@ export function longPressed(s: RouterState, world: World): Step<RouterState> {
   return { state: s, effects: [] };
 }
 
-/** A double click with select: on the empty board, a frame's body included, a note there; on an object its words or its file. */
+/** A double click with select: on the empty board, a frame's body included, a note there; on a picture or a file the viewer, on any other object its words. */
 export function doubleClicked(pointer: PointerInfo, world: World): readonly Effect[] {
   if (world.tool !== 'select') return [];
   const hitTarget = world.hitAt(pointer.at);
   const target = hitTarget?.kind === 'FRAME' ? select.frameAt(world, pointer.at) : hitTarget ?? select.frameAt(world, pointer.at);
-  if (target) return [command('object.open', { id: target.id })];
+  // Decided on the object drawn: before the live document holds anything, it is the saved scene's.
+  if (target?.kind === 'FILE' || target?.kind === 'IMAGE') return target.media_id ? [command('file.open', { mediaId: target.media_id })] : [];
+  if (target) return [command('object.edit', { id: target.id })];
   return world.isWritable ? [command('object.put', { kind: 'STICKY', at: pointer.at })] : [];
 }
 

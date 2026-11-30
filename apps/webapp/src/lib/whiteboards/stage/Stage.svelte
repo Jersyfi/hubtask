@@ -158,12 +158,8 @@
         if (g?.kind === 'move') router = { ...router, gesture: { ...g, anchor: copies.get(g.anchor) ?? g.anchor } };
         break;
       }
-      case 'object.open': {
-        const target = store.model.get(effect.args.id);
-        if (target && (target.kind === 'FILE' || target.kind === 'IMAGE')) void store.openFile(target.media_id);
-        else if (target) store.edit(target.id);
-        break;
-      }
+      case 'file.open': store.openFile(effect.args.mediaId); break;
+      case 'object.edit': store.edit(effect.args.id); break;
       case 'object.put': {
         const id = store.put(effect.args.kind, effect.args.at);
         if (id && (store.model.get(id)?.kind ?? '') !== 'FRAME') {

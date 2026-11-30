@@ -89,8 +89,10 @@ export interface CommandArgs {
   'neighbour.put': { of: string; side: Side };
   /** The choice copied where it stands, the copies chosen; the move under way then carries them. */
   'choice.copy': { ids: readonly string[] };
-  /** A double click on an object: its words edited, its file opened. */
-  'object.open': { id: string };
+  /** A double click on a picture or a file: the viewer on its file. */
+  'file.open': { mediaId: string };
+  /** A double click on any other object: its words edited. */
+  'object.edit': { id: string };
   /** An object of a kind put at a board point, its words then edited. */
   'object.put': { kind: ElementKind; at: Point };
   /** A connector the tool drew; `announce` where it came from a handle's drag. */
