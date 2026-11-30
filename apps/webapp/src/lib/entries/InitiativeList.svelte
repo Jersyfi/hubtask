@@ -4,15 +4,18 @@
   // A collection of one level whose work stands in other places (scene #s8, UC-WRK-48 check 3): each
   // entry with its status, its progress from its parts and the hubs its parts stand in, unfolding
   // into the parts with their place. Progress and the hubs come from the server, for this reader
-  // (`expand=progress,parts_in`): a hub the reader may not open is counted, never named.
+  // (`expand=progress,parts_in`): a hub the reader may not open is counted, never named. The
+  // device's copy does not hold the list, so offline it says it needs a connection (clients.md §5).
   import { untrack } from 'svelte';
 
-  import { Icon, LoadMore, ProductTile, ProgressBar, StateLozenge, progressOf, type IconName } from '@hubtask/design-system/components';
+  import { Icon, LoadMore, ProductTile, ProgressBar, Skeleton, StateLozenge, progressOf, type IconName } from '@hubtask/design-system/components';
   import type { WorkItem } from '@hubtask/sync-engine';
 
   import { resource } from '../data/resource.svelte.ts';
+  import FailureState from '../frame/FailureState.svelte';
   import { workflows } from '../data/workflows.svelte.ts';
-  import { t } from '../i18n/i18n.svelte.ts';
+  import { messages, t } from '../i18n/i18n.svelte.ts';
+  import { renderProblem } from '../problem.ts';
   import ContainerMark from '../workspace/ContainerMark.svelte';
   import { entryStateOf } from './entrystate.ts';
   import PartsList from './PartsList.svelte';
@@ -38,6 +41,7 @@
 
   const page = resource<Page>({ path: untrack(() => `/items?collection_id=${encodeURIComponent(collectionId)}&expand=progress,parts_in`) });
   const rows = $derived(page.state.status === 'ready' ? (page.state.data.data ?? []) : []);
+  const failure = $derived(page.state.status === 'failed' ? renderProblem(page.state.error, messages) : undefined);
   const hasMore = $derived(page.state.status === 'ready' && (page.state.data.page?.has_more ?? false));
   $effect(() => untrack(() => workflows.open()));
 
@@ -59,9 +63,13 @@
   }
 </script>
 
-{#if page.state.status === 'ready' && rows.length === 0}
+{#if page.state.status === 'idle' || page.state.status === 'loading'}
+  <div aria-busy="true"><Skeleton lines={4} /></div>
+{:else if failure}
+  <FailureState problem={failure} onRetry={() => void page.refresh()} />
+{:else if rows.length === 0}
   <p class="empty">{t('app.level.portfolio_empty')}</p>
-{:else if rows.length > 0}
+{:else}
   <div class="table">
     <div class="head">
       <span>{look?.name ?? t('app.list.col_title')}</span>

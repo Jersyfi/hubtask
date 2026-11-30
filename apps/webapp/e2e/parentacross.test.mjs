@@ -359,7 +359,11 @@ const ROW = {
 };
 const QUIET = { ...INITIATIVE, id: '01a0e2e0-0000-7000-8000-000000004a21', title: 'Readable for everyone', order_key: 'a1', progress: { done: 0, total: 0 } };
 
-async function portfolio(t, rows) {
+/**
+ * #s8's collection opened. `onList` answers the list instead of `rows`; `before` runs before the
+ * page opens; `from` opens another address first and leaves the walk to go on from there.
+ */
+async function portfolio(t, rows, { onList, before, from } = {}) {
   const asked = [];
   const walk = await productWalk(await sharedChromium(t), {
     modules: ['WORKFLOWS'],
@@ -367,8 +371,9 @@ async function portfolio(t, rows) {
       if (method !== 'GET') return undefined;
       if (path === '/items' && query.get('collection_id') === INITIATIVES.id) {
         asked.push(query.get('expand') ?? '');
-        return { json: { data: rows, page: { next_cursor: null, has_more: false } } };
+        return onList ? onList() : { json: { data: rows, page: { next_cursor: null, has_more: false } } };
       }
+      if (path === `/items/${INITIATIVE_ID}`) return { json: OPENED_INITIATIVE };
       if (path === `/items/${INITIATIVE_ID}/parts`) return { json: { data: [PART], page: { next_cursor: null, has_more: false } } };
       if (path === '/levels') return { json: { data: LEVELS, release_waiting: false } };
       if (path === `/containers/${INITIATIVES.id}`) return { json: PORTFOLIO_LIST };
@@ -379,8 +384,9 @@ async function portfolio(t, rows) {
     },
   });
   t.after(walk.close);
-  await walk.page.goto(`${served.origin}/collections/${INITIATIVES.id}`);
-  await walk.page.getByRole('heading', { name: INITIATIVES.name }).first().waitFor({ timeout: 10_000 });
+  if (before) await before(walk);
+  await walk.page.goto(`${served.origin}${from ?? `/collections/${INITIATIVES.id}`}`);
+  if (!from) await walk.page.getByRole('heading', { name: INITIATIVES.name }).first().waitFor({ timeout: 10_000 });
   return { ...walk, asked };
 }
 
@@ -429,6 +435,59 @@ test('chromium: a list of initiatives offers no selection, density or View, whic
   assert.equal(await main.getByLabel('Density').count(), 0, 'its rows take no density');
   assert.equal(await main.getByRole('button', { name: 'View', exact: true }).count(), 0, 'it takes no View panel');
   assert.deepEqual(errors(), []);
+});
+
+test('chromium: a list of initiatives shows that it is being read, then its rows (scene #s8)', async (t) => {
+  let release;
+  const held = new Promise((resolve) => (release = resolve));
+  const { page, errors } = await portfolio(t, [ROW, QUIET], {
+    before: ({ context }) => context.route(/\/api\/v1\/items\?collection_id=/, async (route) => { await held; await route.fallback(); }),
+  });
+  const main = page.getByRole('main');
+  const busy = main.locator('[aria-busy="true"]');
+  await busy.waitFor({ timeout: 5_000 }).catch(() => {});
+  assert.equal(await busy.count(), 1, 'while the list is read, the place of its rows says it is busy');
+  release();
+  await main.getByRole('progressbar', { name: '0 of 3' }).waitFor({ timeout: 5_000 }).catch(() => {});
+  assert.equal(await main.getByRole('progressbar', { name: '0 of 3' }).count(), 1, 'the rows follow');
+  assert.equal(await busy.count(), 0, 'and nothing says busy any more');
+  assert.deepEqual(errors(), []);
+});
+
+test('chromium: a list of initiatives that cannot be read says why and offers to try again (scene #s8)', async (t) => {
+  let refused = true;
+  const { page, asked } = await portfolio(t, [ROW], {
+    onList: () => (refused ? { status: 403, contentType: 'application/problem+json', json: { status: 403, code: 'forbidden' } } : { json: { data: [ROW], page: { next_cursor: null, has_more: false } } }),
+  });
+  const main = page.getByRole('main');
+  const why = main.getByText('You do not have permission for this action.');
+  await why.waitFor({ timeout: 5_000 }).catch(() => {});
+  assert.equal(await why.count(), 1, 'the reason the server gave');
+  refused = false;
+  await main.getByRole('button', { name: 'Try again' }).click();
+  await main.getByRole('progressbar', { name: '0 of 3' }).waitFor({ timeout: 5_000 }).catch(() => {});
+  assert.equal(await main.getByRole('progressbar', { name: '0 of 3' }).count(), 1, 'trying again reads the list');
+  assert.equal(asked.length, 2, `the list is asked again, asked ${asked.length} times`);
+});
+
+test('chromium: offline, a list of initiatives says it needs a connection (scene #s8, clients.md §5)', async (t) => {
+  // The browser's offline mode does not stop the walk's own answers, so the list's read fails as
+  // the network fails a device without one.
+  let isOffline = false;
+  const { page, asked } = await portfolio(t, [ROW], {
+    from: `/items/${INITIATIVE_ID}`,
+    before: ({ context }) => context.route(/\/api\/v1\/items\?collection_id=/, (route) => (isOffline ? route.abort('internetdisconnected') : route.fallback())),
+  });
+  await page.getByRole('heading', { name: INITIATIVE.title }).first().waitFor({ timeout: 10_000 });
+  await page.context().setOffline(true);
+  isOffline = true;
+  await page.getByRole('link', { name: INITIATIVES.name }).first().click();
+  const main = page.getByRole('main');
+  const why = main.getByText('This needs a connection.', { exact: false });
+  await why.waitFor({ timeout: 10_000 }).catch(() => {});
+  assert.equal((await why.first().textContent().catch(() => '')).trim(), 'This needs a connection. It is not kept on this device, and the server cannot be reached right now.', 'the offline notice, where the rows would be');
+  assert.deepEqual(asked, [], 'nothing reached the server');
+  await page.context().setOffline(false);
 });
 
 test('chromium: an empty list of initiatives says so (UC-WRK-48 check 3, scene #s8)', async (t) => {
