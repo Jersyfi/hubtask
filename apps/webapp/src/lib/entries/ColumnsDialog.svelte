@@ -8,7 +8,7 @@
   // no entry moves. A write after `columns:add` that fails is named, and what was made stays: the
   // columns exist, and undoing them silently would lose what the person saw being made.
   import { untrack } from 'svelte';
-  import { Callout, Dialog, IconButton, Input, Menu, type MenuItem } from '@hubtask/design-system/components';
+  import { Button, Callout, Dialog, IconButton, Input, Menu, type MenuItem } from '@hubtask/design-system/components';
   import type { BoardSwitch, Bucket } from '@hubtask/sync-engine';
 
   import { announcer } from '../announce.svelte.ts';
@@ -143,6 +143,7 @@
   dismissLabel={t(isMade ? 'app.sheet_close' : 'app.workspace.cancel')}
   {primary}
 >
+  {#snippet actions()}{#if !isMade}<Button onclick={onclose}>{t('app.workspace.cancel')}</Button>{/if}{/snippet}
   <p class="lead">{t(asked === 'give' ? 'app.view.columns_give_lead' : 'app.view.columns_remove_lead')}</p>
   {#if asked === 'give'}
     <ol class="stages" aria-label={t('app.view.columns_stages')}>

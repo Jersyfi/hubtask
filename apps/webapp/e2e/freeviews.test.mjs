@@ -245,6 +245,7 @@ test('chromium: the board\'s panel gives a plain list columns of its own stages,
   assert.equal(await doneRadios.nth(2).isChecked(), true, 'Done means done');
   assert.equal(await dialog.getByText('The list and every view stay as they are.').count(), 1);
   assert.equal(await dialog.getByText('The columns can be taken away again. Every entry keeps whether it is done or open.').count(), 1);
+  assert.deepEqual((await dialog.locator('footer').getByRole('button').allTextContents()).map((each) => each.trim()), ['Cancel', 'Add columns'], 'Cancel stands beside Add columns, as #s10d draws');
   // By the keyboard: the grip moves a stage, and each stage takes a name.
   await dialog.getByRole('button', { name: 'Move Waiting for someone' }).focus();
   await page.keyboard.press('Enter');
