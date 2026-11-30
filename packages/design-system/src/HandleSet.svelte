@@ -73,7 +73,9 @@
   {#each quick as [id, px, py] (id)}
     <g transform={`translate(${px} ${py})`}>
       <g class="quick" data-side={id.slice(6)} role="presentation" onpointerdown={press(id)} data-handle={id}>
-        <circle class="hit" /><circle class="disc" /><DrawnIcon name="plus" side="--fs-300" class="glyph" />
+        <circle class="hit" /><circle class="disc" />
+        <!-- The plus stays upright on a turned box, where it would read as a cross. -->
+        <g transform={`rotate(${-rotation})`} data-upright><DrawnIcon name="plus" side="--fs-300" class="glyph" /></g>
       </g>
     </g>
   {/each}
@@ -137,12 +139,12 @@
   .turn .hit { r: var(--sp-150); }
   .turn :global(.glyph) { color: var(--accent-primary); stroke-width: calc(var(--bw-ring) + var(--bw-hairline)); }
 
-  /* A quick handle stands a space step beyond its side's middle. */
+  /* A quick handle stands beyond its side's middle, clear of an arrowhead ending there. */
   .quick { cursor: copy; }
-  .quick[data-side='n'] { transform: translateY(calc(-1 * (var(--sp-300) + var(--sp-025)))); }
-  .quick[data-side='e'] { transform: translateX(calc(var(--sp-300) + var(--sp-025))); }
-  .quick[data-side='s'] { transform: translateY(calc(var(--sp-300) + var(--sp-025))); }
-  .quick[data-side='w'] { transform: translateX(calc(-1 * (var(--sp-300) + var(--sp-025)))); }
+  .quick[data-side='n'] { transform: translateY(calc(-1 * var(--layout-quick))); }
+  .quick[data-side='e'] { transform: translateX(var(--layout-quick)); }
+  .quick[data-side='s'] { transform: translateY(var(--layout-quick)); }
+  .quick[data-side='w'] { transform: translateX(calc(-1 * var(--layout-quick))); }
   .quick .disc { r: var(--sp-150); fill: var(--accent-primary-subtle); stroke: var(--accent-primary); stroke-width: var(--bw-hairline); }
   .quick .hit { r: calc(var(--sp-300) / 2 + var(--sp-050)); }
   .quick :global(.glyph) { color: var(--text-brand); stroke-width: calc(var(--bw-ring) + var(--bw-hairline)); }

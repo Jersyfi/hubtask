@@ -1091,12 +1091,14 @@ frames pane they do nothing; after a rename by Enter or Escape the focus is back
 
 ### 5.8 Making the next object from the chosen one
 
-The four quick-create handles stand `16 screen px` outside the middle of each side of a single
-chosen STICKY, SHAPE, TEXT or CARD (replacing today's "+" at the right, `CANVAS:1738-1743`). They
+The four quick-create handles stand with their centre `layout.quick` (32 screen px) beyond the middle
+of each side of a single chosen STICKY, SHAPE, TEXT or CARD (replacing today's "+" at the right, `CANVAS:1738-1743`). They
 stand on a **chosen** object, never on hover: a touch screen has no hover, and one rule serves
 both pointers. An object that can be turned (STICKY, SHAPE, TEXT) has three: right, bottom and
 left. Its top side's middle belongs to the rotate handle (§5.1), and a child above is made by
-dragging a connector upwards or from the object's menu.
+dragging a connector upwards or from the object's menu. A handle stands that far so the arrowhead
+of a medium line at full size that ends on its side stays visible; on a turned object its plus
+stays upright, where it would read as a cross.
 
 * **A click** puts a copy (kind, colour, size, outline; no words) `80` units beyond that side,
   moved by the collision rule, connected (`ELBOW`, arrow at the end, sides facing), its field open.

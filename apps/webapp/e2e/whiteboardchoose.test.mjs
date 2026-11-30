@@ -807,6 +807,8 @@ test('chromium: the turn turns a note a quarter, with Shift in steps of 15°, an
   assert.match(await note.getAttribute('transform'), /^rotate\(90(\.\d+)? 720 70\)$/u, 'the note is not drawn turned about its centre');
   // Turned, the box and its grips turn with it.
   assert.match(await canvas.locator('[data-handle-set]').getAttribute('transform'), /^rotate\(90/u, 'the selection box did not turn with the note');
+  // A quick handle's plus stays upright, so it never reads as a cross (§5.8).
+  assert.match(await canvas.locator('[data-handle="quick-e"] [data-upright]').getAttribute('transform'), /^rotate\(-90(\.\d+)?\)$/u, 'a quick handle\'s plus turned with the note');
 
   // A press below its unturned foot, inside the turned note, chooses it; one beside its unturned side does not.
   await page.keyboard.press('Escape');

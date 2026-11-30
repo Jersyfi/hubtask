@@ -132,6 +132,13 @@ test('chromium: a quick handle\'s click puts a connected copy beyond its side, i
   const line = elements.find((e) => e.kind === 'CONNECTOR' && e.to === copy.id);
   assert.equal(line?.from, 's1', 'the copy is not connected to the shape it came from');
   assert.equal(line?.route, 'ELBOW');
+  // A shape's quick handle stands clear of the arrowhead that ends on its side (§5.8): the head runs
+  // 15 of the shape's units back from the side at a medium width.
+  await clickAt(page, 480, 50);
+  const goal = await canvas.locator('g.object[data-id="s2"] > path').boundingBox();
+  const disc = await page.locator('[data-handle="quick-w"] .disc').boundingBox();
+  const head = (15 * goal.width) / 160;
+  assert.ok(disc.x + disc.width <= goal.x - head, `the quick handle covers the arrowhead: ${disc.x + disc.width} against ${goal.x - head}`);
   assert.deepEqual(failures, []);
 });
 

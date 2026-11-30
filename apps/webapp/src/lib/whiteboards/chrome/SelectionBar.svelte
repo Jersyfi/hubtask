@@ -123,10 +123,10 @@
     };
   });
 
-  /** How far a quick handle reaches beyond its side, read from the space steps `HandleSet` draws it by. */
+  /** How far a quick handle reaches beyond its side: its centre's distance and its disc, the tokens `HandleSet` draws it by. */
   function quickReach(): number {
     const style = getComputedStyle(document.documentElement);
-    return ['--sp-300', '--sp-025', '--sp-150'].reduce((sum, name) => sum + (Number.parseFloat(style.getPropertyValue(name)) || 0), 0);
+    return ['--layout-quick', '--sp-150'].reduce((sum, name) => sum + (Number.parseFloat(style.getPropertyValue(name)) || 0), 0);
   }
 
   const sizeNow = $derived(chosen ? textSizeOf(chosen) : 14);
