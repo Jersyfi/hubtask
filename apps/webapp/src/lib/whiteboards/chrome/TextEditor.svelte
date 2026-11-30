@@ -48,12 +48,13 @@
     const element = host;
     if (!id || !element) return;
     untrack(() => open(element));
-    return () => {
-      // The field taken away with its words unwritten - the board left, the page changed - writes them, as a press beside it does (§4.5).
-      if (store.editing === id) store.commitEdit();
-      editor?.destroy(); editor = undefined; isFull = false; isLinking = false;
-    };
+    return () => { editor?.destroy(); editor = undefined; isFull = false; isLinking = false; };
   });
+
+  // The field taken away with its words unwritten - the board left, the page changed - writes them,
+  // as a press beside it does (§4.5). Not in the opening's teardown: `{#key}` gives the next object
+  // a new host, which tears down that object's own first opening while it is still being edited.
+  $effect(() => () => untrack(() => { if (store.editing) store.commitEdit(); }));
 
   // A size chosen while the field is open moves the list markers' indent with it.
   $effect(() => {
