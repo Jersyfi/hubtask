@@ -168,6 +168,12 @@ test('chromium: 390 × 844 — Show is a page of the sheet that names what is sh
   await page.getByRole('radio', { name: 'Sub-tasks' }).check();
   await asked;
   assert.ok(reads.some((body) => levelOf(body.filter) === 'sub_task'), 'the read asks for the sub-tasks');
+  // The strip's chip over the list names the level as the Show does, not by its key.
+  const strip = page.locator('[data-query-strip]');
+  await strip.getByText(/level/).first().waitFor({ timeout: 5_000 });
+  const chip = (await strip.textContent()).replace(/\s+/gu, ' ');
+  assert.match(chip, /Sub-tasks/u, `the chip names the level: ${chip}`);
+  assert.doesNotMatch(chip, /sub_task/u, `the chip shows no key: ${chip}`);
 });
 
 /** The answers of a radio group, by their labels, in their order. */

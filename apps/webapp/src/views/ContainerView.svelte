@@ -1708,7 +1708,7 @@
       <div class="list-tools" role="group" aria-label={t('app.list.tools')} data-bare={viewport.isCompact && queryPieces.length === 0 ? '' : undefined}>
         {#if viewport.isCompact}
           <!-- A phone: the strip with "+n" and the filter sheet (scene qline 5). -->
-          <QueryStrip {line} keys={queryKeys} total={lineCount} values={(key) => valueCounts[key] ?? []} ontyping={(key) => (typingKey = key)} onchange={(next) => { line = next; if (next.trim() === '') kept = undefined; }} bind:isSheetOpen={isPhoneFilterOpen} sheetEnd={phoneViewRow} />
+          <QueryStrip {line} keys={queryKeys} total={lineCount} values={(key) => valueCounts[key] ?? []} ontyping={(key) => (typingKey = key)} onchange={(next) => { line = next; if (next.trim() === '') kept = undefined; }} bind:isSheetOpen={isPhoneFilterOpen} sheetEnd={phoneViewRow} nameOf={(key, value) => (key === 'level' ? names.nameOf?.(key, value) : undefined)} />
         {:else}
           <QueryChips {line} {names} onchange={(next) => (line = next)} />
         {/if}

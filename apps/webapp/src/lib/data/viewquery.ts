@@ -13,7 +13,7 @@
  * searched as words rather than refused, and the chip says so (Q-2, never "too complex").
  */
 
-import { formatQuery, parseQuery, segments, type Query, type QueryError } from '@hubtask/query';
+import { formatQuery, parseQuery, segments, type Query, type QueryError, type Wording } from '@hubtask/query';
 import type { FilterNode } from '@hubtask/sync-engine';
 
 import type { ItemsQuery } from './items.svelte.ts';
@@ -136,6 +136,11 @@ export function spokenPiece(piece: string, names: Names): string {
   return formatQuery({ filter: namedBack(parsed.query.filter as FilterNode, names) }) ?? piece;
 }
 const LEVEL_IN = /^-?level:/u;
+
+/** The query line's wording with the values a place names spoken by their names, as a chip says them. */
+export function naming(words: Wording, nameOf: (key: string, value: string) => string | undefined): Wording {
+  return { ...words, value: (key, value) => nameOf(key, value) ?? words.value?.(key, value) ?? value };
+}
 function levelsNamed(node: FilterNode, names: Names): FilterNode {
   if (Array.isArray(node['nodes'])) return { ...node, nodes: (node['nodes'] as FilterNode[]).map((each) => levelsNamed(each, names)) };
   if (node['field'] !== 'level') return node;

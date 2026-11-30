@@ -11,7 +11,7 @@
   import { createCatalogue, relabelled, type CountedValue, type QueryKey } from '@hubtask/query';
 
   import { t } from '../i18n/i18n.svelte.ts';
-  import { language, wording } from './viewLanguage.ts';
+  import { language as plain, languageNaming, wording } from './viewLanguage.ts';
 
   interface Props {
     line: string;
@@ -24,9 +24,12 @@
     isSheetOpen?: boolean;
     /** Under the sheet's conditions: the way on to the panel. */
     sheetEnd?: Snippet;
+    /** A value's name where the place has one: a level is spoken by the Show's word (UC-WRK-47 check 7). */
+    nameOf?: (key: string, value: string) => string | undefined;
   }
 
-  let { line, keys, total, values, ontyping, onchange, isSheetOpen = $bindable(false), sheetEnd }: Props = $props();
+  let { line, keys, total, values, ontyping, onchange, isSheetOpen = $bindable(false), sheetEnd, nameOf }: Props = $props();
+  const language = $derived(nameOf ? languageNaming(nameOf) : plain);
 
   const catalogue = $derived(createCatalogue(keys, wording, values));
   let tokens = $state<readonly QueryToken[]>([]);
