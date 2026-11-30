@@ -12,7 +12,7 @@
   import type { StatusRef, WorkflowStep } from './steps.ts';
 
   interface Props {
-    mode?: 'grammar' | 'story' | 'ticket' | 'empty' | 'readonly' | 'long';
+    mode?: 'grammar' | 'story' | 'ticket' | 'empty' | 'readonly' | 'long' | 'level';
   }
 
   const { mode = 'grammar' }: Props = $props();
@@ -71,6 +71,17 @@
       </ObjectHead>
     </section>
   </div>
+{:else if mode === 'level'}
+  <ObjectHead
+    objectKey={{ label: 'TAMA-18', icon: 'square-check' }}
+    mark={{ icon: 'square-check', color: 'green' }}
+    title="Pay with a saved card"
+    titleLabel="Title"
+    next={{ label: 'Request review', onclick: () => {} }}
+    person={{ name: 'Amelia Hughes' }}
+  >
+    {#snippet status()}{@render stepButton(IN_PROGRESS, STORY_STEPS)}{/snippet}
+  </ObjectHead>
 {:else if mode === 'story' || mode === 'long'}
   <ObjectHead
     objectKey={{ label: 'TAMA-18', icon: 'square-check' }}

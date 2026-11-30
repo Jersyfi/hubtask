@@ -696,7 +696,8 @@ and every behaviour a test can hold lives in a module beside them: `lozenge.ts`,
   menu beside it; a mark alone in a list walks to the next row's mark instead.
 * **`ObjectHead`** — one head for entry, ticket, inventory object, goal, release, agent and
   portfolio (WB-1): the breadcrumb and the tools (hidden on a phone, where the bar carries them), the
-  key with its product's tile, the type lozenge and a meta line, the title edited in place (the
+  key with its product's tile, the type lozenge and a meta line, an entry's level as its symbol
+  before the title (`mark`, scene #s7; not read aloud), the title edited in place (the
   words or the pencil; Enter keeps, Escape gives the old title back, blur keeps), and the action
   bar — the status, the next step as the one primary, a second step the workflow offers (or
   *Reopen* with its arrow back once done; either step with its reason where it cannot be taken now), a

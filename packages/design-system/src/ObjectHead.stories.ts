@@ -22,6 +22,12 @@ export const story: Story = {
   args: { mode: 'story' },
 };
 
+export const level: Story = {
+  name: 'An entry on its level (scene #s7)',
+  about: 'The level’s symbol in its colour before the title, where a place has levels; no type lozenge beside the key, since the level says what the entry is. The symbol is not read aloud: the field Level names it.',
+  args: { mode: 'level' },
+};
+
 export const ticket: Story = {
   name: 'A ticket with a breached deadline (scene deskentry)',
   about: 'Two steps the workflow offers, and one chip: what is breached and the next deadline (ET-6).',
