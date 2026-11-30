@@ -234,3 +234,22 @@ test('Alt and an arrow grow a turned object where the arrow points, its far side
   assert.deepEqual(sizedByKey(note, 10, 0), { x: 0, y: 0, width: 210, height: 100 }, 'an unturned note grows from its corner, as before');
   assert.deepEqual(sizedByKey(note, -500, 0).width, 24, 'a note shrank under a handle\'s side');
 });
+
+test('a side drag stops at the kind\'s least box: a note 80 × 80, a shape 48 × 32, a text 40 wide (§4.4)', () => {
+  const boxOf = (effects: readonly unknown[]) => ((effects[0] as { args: { boxes: { width: number; height: number }[] } }).args.boxes[0]);
+  const text: Element = { id: 't', kind: 'TEXT', x: 0, y: 0, width: 240, height: 48, text: 'Was lief gut?' };
+  const shape: Element = { id: 's', kind: 'SHAPE', shape: 'ROUNDED', x: 0, y: 0, width: 160, height: 100, text: 'Form' };
+  for (const [e, width, height] of [[text, 40, undefined], [NOTE, 80, 80], [shape, 48, 32]] as const) {
+    const side = resizeFrom('e', [e]);
+    assert.ok(side && side.kind === 'resize');
+    assert.equal(boxOf(resized(side, { x: -500, y: 0 }, world()))?.width, width, `${e.kind} width`);
+    if (height !== undefined) {
+      const foot = resizeFrom('s', [e]);
+      assert.ok(foot && foot.kind === 'resize');
+      assert.equal(boxOf(resized(foot, { x: 0, y: -500 }, world()))?.height, height, `${e.kind} height`);
+    }
+    const turnedSide = resizeFrom('e', [{ ...e, rotation: 30 }]);
+    assert.ok(turnedSide && turnedSide.kind === 'resize');
+    assert.equal(boxOf(resized(turnedSide, { x: -500, y: 0 }, world()))?.width, width, `${e.kind} turned width`);
+  }
+});

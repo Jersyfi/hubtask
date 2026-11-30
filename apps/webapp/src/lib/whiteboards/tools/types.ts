@@ -50,7 +50,7 @@ export type Gesture =
    * A grip dragged: the chosen boxes at the press and their common box, which the grip's opposite side holds.
    * `turn`: one turned object, sized in its own frame; `area` is then its box unturned.
    */
-  | { kind: 'resize'; grip: Grip; area: Box; items: readonly Placed[]; turn?: number }
+  | { kind: 'resize'; grip: Grip; area: Box; items: readonly Placed[]; turn?: number; least?: { width: number; height: number } }
   /** The turn dragged: the angle from the centre to the press, and each chosen object's centre and turn at the press. */
   | { kind: 'rotate'; centre: Point; start: number; items: readonly Turning[] }
   /** A frame drawn by dragging with its tool, from the press to the pointer (L-6). */

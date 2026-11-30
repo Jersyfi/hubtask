@@ -10,7 +10,7 @@
  */
 
 import {
-  SIZED_KINDS, TURNING, TURN_STEP, align, bounds, box, connectorPoints, equalGaps, localBox, normalTurn, scaledSize, snap, textSizeOf, turnOf, turned, type Box, type Element, type Point,
+  LEAST_BOX, SIZED_KINDS, TURNING, TURN_STEP, align, bounds, box, connectorPoints, equalGaps, localBox, normalTurn, scaledSize, snap, textSizeOf, turnOf, turned, type Box, type Element, type Point,
 } from '@hubtask/whiteboard';
 
 import { GRID } from '../store/placing.ts';
@@ -197,9 +197,11 @@ export function resizeFrom(grip: Grip, chosen: readonly Element[]): Gesture | un
     ...(SIZED_KINDS.has(e.kind) ? { text_size: textSizeOf(e) } : {}),
   }));
   const [one] = sized;
-  if (one && sized.length === 1 && turnOf(one) !== 0) return { kind: 'resize', grip, area: localBox(one), items, turn: turnOf(one) };
+  // One object stops at its kind's least box (§4.4); several scale together.
+  const least = one && sized.length === 1 ? LEAST_BOX[one.kind] : undefined;
+  if (one && sized.length === 1 && turnOf(one) !== 0) return { kind: 'resize', grip, area: localBox(one), items, turn: turnOf(one), ...(least ? { least } : {}) };
   const area = bounds(sized);
-  return area ? { kind: 'resize', grip, area, items } : undefined;
+  return area ? { kind: 'resize', grip, area, items, ...(least ? { least } : {}) } : undefined;
 }
 
 /**
@@ -216,10 +218,12 @@ function resizedTurned(g: Extract<Gesture, { kind: 'resize' }>, at: Point): read
   let right = area.right - c.x;
   let top = area.top - c.y;
   let bottom = area.bottom - c.y;
-  if (grip.includes('e')) right = Math.max(left + LEAST_SIDE, p.x);
-  if (grip.includes('w')) left = Math.min(right - LEAST_SIDE, p.x);
-  if (grip.includes('s')) bottom = Math.max(top + LEAST_SIDE, p.y);
-  if (grip.includes('n')) top = Math.min(bottom - LEAST_SIDE, p.y);
+  const leastW = Math.max(LEAST_SIDE, g.least?.width ?? 0);
+  const leastH = Math.max(LEAST_SIDE, g.least?.height ?? 0);
+  if (grip.includes('e')) right = Math.max(left + leastW, p.x);
+  if (grip.includes('w')) left = Math.min(right - leastW, p.x);
+  if (grip.includes('s')) bottom = Math.max(top + leastH, p.y);
+  if (grip.includes('n')) top = Math.min(bottom - leastH, p.y);
   // A corner scales the object and its words by one factor (§4.4), held where the size stops.
   const words = grip.length === 2 && e.text_size !== undefined ? scaledSize(e.text_size, Math.max((right - left) / (area.right - area.left), (bottom - top) / (area.bottom - area.top))) : undefined;
   if (words) {
@@ -306,10 +310,12 @@ export function resized(g: Extract<Gesture, { kind: 'resize' }>, at: Point, worl
   const step = (v: number) => (world.isGridOn ? snap(v, GRID) : v);
   const least = world.isGridOn ? Math.max(GRID, LEAST_SIDE) : LEAST_SIDE;
   let { left, top, right, bottom } = area;
-  if (grip.includes('e')) right = Math.max(left + least, step(at.x));
-  if (grip.includes('w')) left = Math.min(right - least, step(at.x));
-  if (grip.includes('s')) bottom = Math.max(top + least, step(at.y));
-  if (grip.includes('n')) top = Math.min(bottom - least, step(at.y));
+  const leastW = Math.max(least, g.least?.width ?? 0);
+  const leastH = Math.max(least, g.least?.height ?? 0);
+  if (grip.includes('e')) right = Math.max(left + leastW, step(at.x));
+  if (grip.includes('w')) left = Math.min(right - leastW, step(at.x));
+  if (grip.includes('s')) bottom = Math.max(top + leastH, step(at.y));
+  if (grip.includes('n')) top = Math.min(bottom - leastH, step(at.y));
   let sx = (right - left) / Math.max(1, area.right - area.left);
   let sy = (bottom - top) / Math.max(1, area.bottom - area.top);
   // A corner scales words with their boxes (§4.4, W-9): one object by one factor, the larger of

@@ -43,6 +43,13 @@ export const FAR_OUT_PX = 6;
 /** An object smaller than this many screen pixels draws its box and no words (§4.7). */
 export const BOX_ONLY_PX = 4;
 
+/** The least box a person drags a note, a shape and a text to (§4.4); a text's height is its lines'. */
+export const LEAST_BOX: Readonly<Record<string, { width: number; height: number }>> = {
+  STICKY: { width: 80, height: 80 },
+  SHAPE: { width: 48, height: 32 },
+  TEXT: { width: 40, height: 0 },
+};
+
 /** The kinds whose words carry a size and an alignment of their own. */
 export const SIZED_KINDS: ReadonlySet<string> = new Set(['STICKY', 'SHAPE', 'TEXT']);
 
