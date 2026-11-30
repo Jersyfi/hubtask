@@ -197,8 +197,13 @@ func TestAChangeOfLevelWritesTheLevelAndItsRecords(t *testing.T) {
 		h.changes.recorded[0].Payload["level"] != "epic" {
 		t.Errorf("recorded %+v", h.changes.recorded)
 	}
-	if entry := h.history.only(t); entry.Verb != activity.ItemLevelChanged {
+	// The history line keeps both levels by key; the client names them (UC-WRK-47 check 7).
+	entry := h.history.only(t)
+	if entry.Verb != activity.ItemLevelChanged {
 		t.Errorf("the history wrote %s", entry.Verb)
+	}
+	if moved, _ := entry.ChangeSet["level"].(map[string]any); moved["from"] != "task" || moved["to"] != "epic" {
+		t.Errorf("the history kept the level as %+v, want from task to epic", entry.ChangeSet)
 	}
 	if len(h.audit.entries) != 1 || h.audit.entries[0].Action != ItemLevelChangedAction {
 		t.Errorf("audited %+v", h.audit.entries)

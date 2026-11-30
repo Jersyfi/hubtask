@@ -926,6 +926,12 @@
       : formatDateTime(value, messages.locale);
   }
 
+  /** A level the history keeps by its key, by the reader's name for it (UC-WRK-47 check 7). */
+  function levelNamed(value: string | undefined, field: string): string | undefined {
+    if (value === undefined || field !== 'level') return value;
+    return levelLooksHere.get(value)?.name ?? value;
+  }
+
   function detailOf(
     change: ReturnType<typeof changesOf>[number],
     zone: string | undefined = undefined,
@@ -933,8 +939,8 @@
     // A field whose values the history does not keep says so and nothing else. A note is the
     // worked example, and looking for its text would be looking for what ADR-0017 kept out.
     if (change.isOpaque) return t('app.activity.changed');
-    const from = instantOf(fileOf(personOf(change.from, change.field), change.field), change.field, zone);
-    const to = instantOf(fileOf(personOf(change.to, change.field), change.field), change.field, zone);
+    const from = levelNamed(instantOf(fileOf(personOf(change.from, change.field), change.field), change.field, zone), change.field);
+    const to = levelNamed(instantOf(fileOf(personOf(change.to, change.field), change.field), change.field, zone), change.field);
     // Handing an entry from one person to another is one step with both sides, which is what the
     // model says a hand-over is (domain-model.md §3.5) rather than an unassignment and an
     // assignment that happen to be adjacent.

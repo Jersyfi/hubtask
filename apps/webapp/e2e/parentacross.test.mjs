@@ -11,6 +11,8 @@
 // `test/integration/part_of_doors_test.go`. *Change level* (UC-WRK-47 check 11) offers the other
 // levels of the entry's shape, writes the one chosen, says a refusal by the levels' names, and
 // offline is disabled with its reason beside it; the server's half is `ChangeEntryLevel_test.go`.
+// The history line of a change of level names both levels by the reader's names (UC-WRK-47 check
+// 7); the server's half, the line kept with both keys, is `ChangeEntryLevel_test.go`.
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -71,6 +73,11 @@ const STORIES = [
 ];
 /** The initiative's part, as listEntryParts answers it: in the mobile hub, with its own progress. */
 const PART = { ...CHECKOUT, progress: { done: 5, total: 8 } };
+/** The epic's history: it was a story until a planner changed its level. */
+const LEVEL_STEP = {
+  id: '01a0e2e0-0000-7000-8000-000000004a20', code: 'activity.item_level_changed', actor: { kind: 'USER', id: '01a0e2e0-0000-7000-8000-000000000001' },
+  occurred_at: '2026-11-20T09:00:00Z', change_set: { level: { from: 'story', to: 'epic' } },
+};
 const ENTRIES = [CHECKOUT, PAYMENT, OLD, STORY, VEILED, LONE, OPENED_INITIATIVE, COUNTED];
 
 async function opened(t, entryId, { onLevel, onPartOf } = {}) {
@@ -84,6 +91,7 @@ async function opened(t, entryId, { onLevel, onPartOf } = {}) {
       if (path === '/items:query' && method === 'POST' && body?.scope?.item_id === COUNTED.id) {
         return { json: { data: STORIES, groups: [], page: { next_cursor: null, has_more: false }, total: STORIES.length } };
       }
+      if (path === `/items/${CHECKOUT.id}/activity` && method === 'GET') return { json: { data: [LEVEL_STEP], page: { next_cursor: null, has_more: false } } };
       if (path === `/items/${INITIATIVE_ID}/parts` && method === 'GET') return { json: { data: [PART], page: { next_cursor: null, has_more: false } } };
       if (path === '/search' && method === 'POST') return { json: { data: [INITIATIVE, NEARBY], page: { next_cursor: null, has_more: false } } };
       if (method !== 'GET') return undefined;
@@ -415,5 +423,17 @@ test('chromium: an empty list of initiatives says so (UC-WRK-48 check 3, scene #
   const main = page.getByRole('main');
   await main.getByText('Nothing stands in this list yet.').waitFor({ timeout: 5_000 }).catch(() => {});
   assert.equal(await main.getByText('Nothing stands in this list yet.').count(), 1, 'the empty list says so');
+  assert.deepEqual(errors(), []);
+});
+
+test('chromium: the history line of a change of level names both levels (UC-WRK-47 check 7, scene #s7)', async (t) => {
+  const { page, errors } = await opened(t, CHECKOUT.id);
+  await page.getByRole('tablist', { name: 'Conversation' }).getByRole('tab', { name: /^History/ }).click();
+  const line = page.locator('#entry-conversation').getByText('changed the level', { exact: false }).first();
+  await line.waitFor({ timeout: 5_000 }).catch(() => {});
+  assert.equal(await line.count(), 1, 'the history has no line for the change of level');
+  const feed = await page.locator('#entry-conversation').innerText();
+  assert.match(feed, /Story → Epic/u, 'the line does not name the levels');
+  assert.doesNotMatch(feed, /story → epic/u, 'the line names the levels by their keys');
   assert.deepEqual(errors(), []);
 });
