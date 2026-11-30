@@ -283,16 +283,33 @@ const IN_BACKLOG = [
   [entry('35', 'Update the store screenshots', 'story'), null, 3],
 ];
 
+/** The stories in the sprint: one under each epic, one without. */
+const IN_SPRINT = [
+  entry('41', 'Pay with a saved card', 'story', { parent_id: CHECKOUT.id, depth: 1 }),
+  entry('42', 'Resolve an edit made twice', 'story', { parent_id: '01a0e2e0-0000-7000-8000-000000004998', depth: 1 }),
+  entry('43', 'Rename the app', 'story'),
+];
+
 async function sprintBacklog(t, { isEmpty = false, width = 1440, height = 900, isMobile = false } = {}) {
   const browser = await sharedChromium(t);
   const rows = isEmpty ? [] : IN_BACKLOG;
+  const reads = [];
   const walk = await productWalk(browser, {
     modules: ['WORKFLOWS', 'PLANNING'], width, height, isMobile,
     answer: (method, path, query, body) => {
       if (path === '/levels' && method === 'GET') return { json: { data: LEVELS, release_waiting: false } };
       if (path === `/containers/${APP.id}` && method === 'GET') return { json: APP };
       if (path === '/containers' && query.get('parent_id') === APP.parent_id) return { json: { data: [APP], items: [], page: { next_cursor: null, has_more: false } } };
-      if (path === '/items:query' && body?.scope?.container_id === APP.id) return page([CHECKOUT, OFFLINE, ...rows.map(([row]) => row)]);
+      if (path === '/items:query' && body?.scope?.container_id === APP.id) {
+        reads.push(body);
+        const stories = [...rows.map(([row]) => row), ...(isEmpty ? [] : IN_SPRINT)];
+        // The heads of the stories' parents, one row a group: the epics, then the hidden ones.
+        if (body.group_by?.field === 'parent') {
+          const groups = [CHECKOUT, OFFLINE].map((epic) => group(epic.id, stories.filter((row) => row.parent_id === epic.id).slice(0, 1), head(epic, 5, 8))).filter((each) => each.data.length > 0);
+          return { json: { data: [], groups: [...groups, group('UNAVAILABLE', stories.filter((row) => row.parent_id && ![CHECKOUT.id, OFFLINE.id].includes(row.parent_id)).slice(0, 1))], groups_page: { next_cursor: null, has_more: false }, page: { next_cursor: null, has_more: false }, total: null } };
+        }
+        return page([CHECKOUT, OFFLINE, ...stories]);
+      }
       if (path === `/collections/${APP.id}/sprints` && method === 'GET') return { json: { data: [SPRINT], runs_sprints: true } };
       if (path === `/collections/${APP.id}/sprint-backlog` && method === 'GET') {
         return {
@@ -303,7 +320,10 @@ async function sprintBacklog(t, { isEmpty = false, width = 1440, height = 900, i
         };
       }
       if (path === `/collections/${APP.id}/velocity` && method === 'GET') return { json: { unit: 'POINTS', average: 18, sprints: [] } };
-      if (path === `/sprints/${SPRINT.id}` && method === 'GET') return { json: { sprint: SPRINT, entries: [], burndown: [] } };
+      if (path === `/sprints/${SPRINT.id}` && method === 'GET') {
+        const entries = (isEmpty ? [] : IN_SPRINT).map((row) => ({ item_id: row.id, title: row.title, added_at: '2026-02-01T08:00:00Z', removed_at: null, committed: true, outcome: null, done: false, started: false, completed_at: null, estimate: { unit: 'POINTS', value: 3, size: null } }));
+        return { json: { sprint: SPRINT, entries, burndown: [] } };
+      }
       const ranked = /^\/items\/([^/:]+):reorder$/.exec(path);
       if (ranked && method === 'POST') return { json: { ...rows.find(([row]) => row.id === ranked[1])[0], version: 2 } };
       return undefined;
@@ -312,7 +332,7 @@ async function sprintBacklog(t, { isEmpty = false, width = 1440, height = 900, i
   t.after(walk.close);
   await walk.page.goto(`${served.origin}/collections/${APP.id}/backlog`);
   await walk.page.locator('[data-backlog-figure]').waitFor({ timeout: 10_000 });
-  return walk;
+  return { ...walk, reads };
 }
 
 test('chromium: the sprint backlog offers the stories grouped by their epic, Not available without a link, Without Epic last, and keeps its rank (UC-WRK-49 check 6)', async (t) => {
@@ -355,5 +375,25 @@ test('chromium: an empty sprint backlog says so and draws no group (UC-WRK-49 ch
   const backlog = page.locator('[data-backlog]');
   await backlog.getByText('Every open entry is in a sprint.', { exact: true }).waitFor({ timeout: 5_000 });
   assert.equal(await backlog.getByRole('heading', { level: 3 }).count(), 0, 'no group without entries');
+  assert.deepEqual(errors(), []);
+});
+
+test('chromium: a story in the sprint names its epic in the same chip as a card, Not available without a link (UC-WRK-49 checks 4 and 6, scene #s6d)', async (t) => {
+  const { page, reads, errors } = await sprintBacklog(t);
+  const sprint = page.locator('[data-planned]');
+  await sprint.getByRole('link', { name: 'Pay with a saved card', exact: true }).waitFor({ timeout: 5_000 });
+  await sprint.locator('.parent-chip').first().waitFor({ timeout: 5_000 }).catch(() => undefined);
+  const chips = await sprint.locator('[data-card]').evaluateAll((rows) => rows.map((row) => {
+    const chip = row.querySelector('.parent-chip');
+    return [row.querySelector('a.title')?.textContent.trim(), chip?.textContent.trim() ?? null, chip?.getAttribute('href') ?? null];
+  }));
+  assert.deepEqual(chips, [
+    ['Pay with a saved card', 'Checkout redesign', `/items/${CHECKOUT.id}`],
+    ['Resolve an edit made twice', 'Not available', null],
+    ['Rename the app', 'No parent', null],
+  ], 'each story its parent, as the reader may read it (P-05)');
+  const asked = reads.find((body) => body.group_by?.field === 'parent');
+  assert.equal(asked?.group_by.limit_per_group, 1, 'one read of the parents\' heads');
+  assert.deepEqual(asked.filter, { field: 'level', op: 'EQ', value: 'story' }, 'of the board\'s level');
   assert.deepEqual(errors(), []);
 });

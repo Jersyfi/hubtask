@@ -14,7 +14,7 @@
 
   import FailureNote from '../lib/frame/FailureNote.svelte';
   import {
-    Button, GroupHead, Icon, IconButton, Inline, Input, ProgressBar, Select, Skeleton, Textarea,
+    Button, GroupHead, Icon, IconButton, Inline, Input, ParentChip, ProgressBar, Select, Skeleton, Textarea,
     hasLeftTheHandle, rankIntent, WorkPage,
   } from '@hubtask/design-system/components';
   import type { Estimate, Sprint, SprintBacklog, SprintDetail, SprintList, Velocity, WorkItem } from '@hubtask/sync-engine';
@@ -47,7 +47,8 @@
   import { createPlaces } from '../lib/product/places.svelte.ts';
   import { levelRows } from '../lib/data/levelrows.svelte.ts';
   import { levelColour } from '../lib/data/levelorder.ts';
-  import { levelLooks } from '../lib/entries/viewshow.ts';
+  import { levelLooks, shapeIcon } from '../lib/entries/viewshow.ts';
+  import { cardParentOf } from '../lib/entries/cardparent.ts';
   import { labelTokens } from '@hubtask/design-system';
 
   interface Props {
@@ -204,6 +205,15 @@
     const without = { key: null, head: undefined, entries: shownBacklog.filter((entry) => !entry.group || !known.has(entry.group)) };
     return [...served, without].filter((section) => section.entries.length > 0);
   });
+  // The sprint's *Parent* column (#s6d): the chip a card carries, from one read of the heads of
+  // the board level's parents (choice 542); a sprint holds entries the backlog's groups do not.
+  $effect(() => {
+    const id = collectionId;
+    const key = isGrouped ? ladder[boardAt]?.key : undefined;
+    if (!key) return;
+    return untrack(() => items.openParents(id, { filter: { field: 'level', op: 'EQ', value: key } }));
+  });
+  const parentHeads = $derived(isGrouped ? items.boardParents(collectionId) : undefined);
   let folded = $state<readonly (string | null)[]>([]);
   const toggleFold = (key: string | null) => (folded = folded.includes(key) ? folded.filter((each) => each !== key) : [...folded, key]);
   /** *1 Story · 8 pt*: the group's count by the board level's name, its estimate strong. */
@@ -330,13 +340,24 @@
   const startSprint = (sprint: Sprint) => void act(() => sprints.start(collectionId, zone, sprint.id), t('app.sprints.started', { name: sprint.name }));
 </script>
 
-{#snippet rowParts(entry: { item_id: string; title: string; estimate: Estimate | null | undefined })}
+{#snippet rowParts(entry: { item_id: string; title: string; estimate: Estimate | null | undefined }, withParent = false)}
   <!-- The row as scene backlog 4 draws it: the type's mark and the key, the title, then the type,
        the points chip and the person at its end. -->
   {@const item = itemOf(entry.item_id)}
   {@const type = item ? typeOf(entryTypes.all, item.type, item.entry_type ?? undefined) : undefined}
   <span class="mark"><Icon name={type ? iconOf(type) : 'square-check'} size="sm" />{#if item}<EntryKey collection={place} number={item.number} />{/if}</span>
   <a class="title" href={`/items/${entry.item_id}`}>{entry.title}</a>
+  {#if withParent && item && parentHeads}
+    {@const named = cardParentOf(item, parentHeads.groups, parentHeads.isComplete)}
+    <span class="parent">
+      {#if named?.variant === 'parent'}
+        {@const parentLook = named.level ? looks.get(named.level) : undefined}
+        <ParentChip title={named.title} icon={parentLook?.icon ?? shapeIcon(named.type)} colorToken={parentLook?.colorToken} href={`/items/${named.id}`} onOpen={() => onnavigate(`/items/${named.id}`)} />
+      {:else if named}
+        <ParentChip variant={named.variant} title={t(named.variant === 'none' ? 'app.view.no_parent' : 'app.view.not_available')} />
+      {/if}
+    </span>
+  {/if}
   {#if typeName(item)}<span class="type" data-type>{typeName(item)}</span>{/if}
   <PointsChip title={entry.title} estimate={entry.estimate} isEditable={mayWrite} onsave={(input) => saveEstimate(entry.item_id, entry.title, input)} />
   <span class="person">{#if item?.assignee_id}<PeopleMarks assigneeId={item.assignee_id} />{/if}</span>
@@ -434,7 +455,7 @@
               <li class="row" data-card={entry.item_id} data-dragging={dragging?.id === entry.item_id ? '' : undefined}
                 onpointerdown={mayWrite ? (event) => beginDrag(event, entry.item_id, 'sprint') : undefined}>
                 <span class="handle-space" aria-hidden="true"></span>
-                {@render rowParts(entry)}
+                {@render rowParts(entry, true)}
                 {#if mayWrite}
                   <IconButton size="sm" icon="arrow-down" label={t('app.sprints.to_backlog_of', { title: entry.title })} onclick={() => takeOut(entry.item_id)} />
                 {/if}
@@ -579,10 +600,15 @@
   .capture { padding: var(--sp-100) var(--sp-200) var(--sp-150); border-block-start: var(--bw-hairline) solid var(--border-subtle); }
   .quiet { margin: 0; color: var(--text-secondary); font-size: var(--fs-075); }
   .figure { color: var(--text-primary); font-weight: var(--fw-semibold); }
+  /* The sprint's *Parent* column (#s6d): one width down the rows; a long title loses its end. */
+  .parent { display: inline-flex; flex: 0 0 var(--layout-field-md); min-inline-size: 0; }
   .failure { margin: 0; color: var(--text-danger); font-size: var(--fs-075); }
   /* design-system-lint-ignore: `primitive.breakpoint.medium` (600px); a media query cannot read a custom property. */
   @media (width < 600px) {
     .head, .row { padding-inline: var(--sp-150); }
+    /* On a phone the parent takes a line of its own under the row, so the title keeps its room. */
+    .row:has(.parent) { flex-wrap: wrap; }
+    .parent { order: 1; flex-basis: 100%; padding-inline-start: var(--sp-300); }
     .hint { text-align: start; }
     .row :global(button) { min-inline-size: var(--layout-target); min-block-size: var(--layout-target); }
   }
