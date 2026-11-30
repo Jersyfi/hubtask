@@ -86,3 +86,10 @@ export const numbered: Story = {
     'The classic project tree of scene #s9: each row’s outline number (`outlineNumber`) in a column of its own before the indent, so the titles of a level line up however long the numbers grow; a number too long for the column loses its end and keeps its whole text as the title. Each row draws its level’s tile in the colour the caller gives (`colorToken`); without one, the grey mark below the top. As #s9 draws it, the rows are a flat table ruled across the number too (`isRuled`) and a phase’s title is bold (`hasStrongTitle`). Unlike #s9 every row keeps its round state mark, which wave 7 puts on every level (`StateMark`); the timeline beside it is the view’s.',
   args: { mode: 'numbered' },
 };
+
+export const scrum: Story = {
+  name: 'Levels with their own symbols',
+  about:
+    'Scene #s6c: a Scrum list of an epic, its stories and a story’s sub-tasks. Each row draws its level’s tile, the level’s own symbol (`icon`) in the level’s colour (`colorToken`), on every row the top included, so an epic and a story read apart though both are tasks underneath. Without `icon` the tile holds the type’s mark.',
+  args: { mode: 'scrum' },
+};

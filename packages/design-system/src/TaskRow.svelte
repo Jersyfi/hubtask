@@ -95,6 +95,8 @@
      * on every row, the top included, as scene #s9 draws it. Absent, the grey mark below the top.
      */
     colorToken?: string;
+    /** The level's own symbol in its tile, as #s6 draws an epic and a story apart; without it, the type's mark. */
+    icon?: IconName;
     /** Whether the title is set bold: the level that holds the others' plan, a phase of scene #s9. */
     hasStrongTitle?: boolean;
   }
@@ -122,6 +124,7 @@
     entryKey,
     outlineNumber,
     colorToken,
+    icon,
     hasStrongTitle = false,
   }: Props = $props();
 
@@ -174,7 +177,7 @@
       {/if}
       <!-- The level's mark below the top only: a top-level row is the collection's own kind, and
            its indent and twist already say where a nested one stands. -->
-      {#if colorToken}<span class="tile"><ProductTile icon={mark} color={colorToken} /></span>
+      {#if colorToken}<span class="tile"><ProductTile icon={icon ?? mark} color={colorToken} /></span>
       {:else if depth > 0}<span class="mark" aria-hidden="true"><Icon name={mark} size="sm" /></span>{/if}
     {/snippet}
 

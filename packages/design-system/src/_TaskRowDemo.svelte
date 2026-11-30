@@ -1,6 +1,7 @@
 <!-- SPDX-License-Identifier: Apache-2.0
      Copyright (c) 2026 Jérôme Bastian Winkel -->
 <script lang="ts">
+  import type { IconName } from './icons/index.ts';
   import InContext from './_InContext.svelte';
   import Badge from './Badge.svelte';
   import IconButton from './IconButton.svelte';
@@ -8,7 +9,7 @@
   import TaskRow from './TaskRow.svelte';
   import { outlineNumber } from './structure.ts';
 
-  const { mode = 'levels' }: { mode?: 'levels' | 'collapsed' | 'unknown' | 'long' | 'phone' | 'subtree' | 'beside' | 'table' | 'anywhere' | 'twelve' | 'numbered' } = $props();
+  const { mode = 'levels' }: { mode?: 'levels' | 'collapsed' | 'unknown' | 'long' | 'phone' | 'subtree' | 'beside' | 'table' | 'anywhere' | 'twelve' | 'numbered' | 'scrum' } = $props();
 
   // The three levels of domain-model.md §3.4, at the depths they sit at.
   const levels = [
@@ -76,8 +77,17 @@
     { id: 'n8', type: 'TASK', title: 'The move', depth: 0, expansion: 'collapsed' as const, number: [2] },
   ];
 
-  const rows: { id: string; type: string; title: string; depth: number; expansion: 'expanded' | 'collapsed' | 'leaf'; number?: number[] }[] = $derived(
-    mode === 'twelve' ? twelve : mode === 'numbered' ? numbered :
+  // A Scrum list of scene #s6c: an epic, its stories and a story's sub-tasks, each level its own
+  // symbol and colour as the caller hands them; the epic and the story share a shape.
+  const scrum = [
+    { id: 's1', type: 'TASK', title: 'Checkout redesign', depth: 0, expansion: 'expanded' as const, icon: 'zap' as const, colour: 'violet' },
+    { id: 's2', type: 'TASK', title: 'Pay with a saved card', depth: 1, expansion: 'expanded' as const, icon: 'square-check' as const, colour: 'green' },
+    { id: 's3', type: 'WORK_PACKAGE', title: 'Store the card token', depth: 2, expansion: 'leaf' as const, icon: 'list-checks' as const, colour: 'teal' },
+    { id: 's4', type: 'TASK', title: 'Address autocomplete', depth: 1, expansion: 'collapsed' as const, icon: 'square-check' as const, colour: 'green' },
+  ];
+
+  const rows: { id: string; type: string; title: string; depth: number; expansion: 'expanded' | 'collapsed' | 'leaf'; number?: number[]; icon?: IconName; colour?: string }[] = $derived(
+    mode === 'twelve' ? twelve : mode === 'numbered' ? numbered : mode === 'scrum' ? scrum :
     mode === 'collapsed' ? collapsed : mode === 'unknown' ? unknown : mode === 'long' ? long : mode === 'phone' ? phone : mode === 'subtree' ? subtree : levels,
   );
 
@@ -122,7 +132,8 @@
       hasTwist={mode !== 'anywhere'}
       entryKey={mode === 'anywhere' ? `SA-${row.id.charCodeAt(0) - 90}` : undefined}
       outlineNumber={row.number ? outlineNumber(row.number) : undefined}
-      colorToken={mode === 'numbered' || mode === 'twelve' ? LEVEL_COLOURS[row.type] : undefined}
+      colorToken={mode === 'numbered' || mode === 'twelve' ? LEVEL_COLOURS[row.type] : row.colour}
+      icon={row.icon}
       isRuled={mode === 'numbered'}
       hasStrongTitle={mode === 'numbered' && row.type === 'TASK'}
       onToggleComplete={() =>
