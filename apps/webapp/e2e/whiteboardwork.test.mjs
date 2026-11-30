@@ -417,7 +417,9 @@ test('chromium: a connector inside a frame is chosen by a click, its bar offers 
   const bar = page.locator('[data-board-bar]');
   await bar.waitFor({ timeout: 5_000 });
   await bar.locator('[data-bar=more]').click();
-  for (const route of ['Straight', 'Elbow', 'Curved']) await page.getByRole('menuitem', { name: route }).waitFor({ timeout: 5_000 });
+  // The routes are a choice, the one the line takes ticked (menuitemradio, scene connect).
+  for (const route of ['Straight', 'Elbow', 'Curved']) await page.getByRole('menuitemradio', { name: route }).waitFor({ timeout: 5_000 });
+  assert.equal(await page.getByRole('menuitemradio', { name: 'Straight' }).getAttribute('aria-checked'), 'true', 'the line\'s route is not ticked');
   assert.equal(await page.getByRole('menuitem', { name: /^Delete/u }).count(), 1, 'the connector cannot be removed from its bar');
   assert.equal(await page.getByRole('menuitem', { name: /^Connect to/u }).count(), 0, 'a connector offers to connect');
   assert.deepEqual(failures, []);
