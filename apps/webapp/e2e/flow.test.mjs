@@ -78,9 +78,9 @@ test('chromium: UC-WRK-31 check 1 — a flow opens on the board, its states the 
   // *Doing* shows its count and, beside it, the count against its limit; *Done* is the column that completes.
   const doing = page.locator(`[data-column-zone="${BUCKETS[1].id}"] .count`);
   assert.equal((await doing.textContent())?.replace(/\s+/g, ''), '1·WIP1/1', 'the count, and the limit as the concept draws it (WIP n / m)');
-  // The done column says so in words in its head (#s10d, *means done*).
-  assert.equal(await page.locator(`[data-column-zone="${BUCKETS[2].id}"]`).getByText('means done', { exact: true }).count(), 1);
-  assert.equal(await page.locator(`[data-column-zone="${BUCKETS[0].id}"]`).getByText('means done', { exact: true }).count(), 0);
+  // The done column carries its mark; *means done* in words is a list's given columns' alone (#s10d).
+  assert.equal(await page.locator(`[data-column-zone="${BUCKETS[2].id}"]`).getByTitle('Entries moved here are marked as done.').count(), 1);
+  assert.equal(await page.locator('[data-column-zone]').getByText('means done', { exact: true }).count(), 0);
   // And an entry put in it is moved there by the column write; the server completes it (build-plan
   // §5, UC-WRK-05 check 6), the client sends no completion of its own.
   const dropped = page.waitForRequest((request) => request.method() === 'PATCH' && request.url().endsWith(`/items/${ACCEPTED.id}`));

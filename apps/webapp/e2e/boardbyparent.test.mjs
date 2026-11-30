@@ -251,6 +251,7 @@ test('chromium: the columns\' heads stand once above the lanes, each lane only c
     assert.deepEqual(lane.cells.map(({ x, width }) => ({ x, width })), placed.heads, 'each cell stands under its column\'s head');
   }
   assert.equal(placed.lanes[0].cells[0].name, `${BUCKETS[0].name} in Checkout redesign`, 'a cell is named by its column and its lane');
+  assert.equal(await page.getByText('means done', { exact: true }).count(), 0, 'the laned board draws no tag on its done column (#s5)');
   assert.deepEqual(errors(), []);
 });
 
