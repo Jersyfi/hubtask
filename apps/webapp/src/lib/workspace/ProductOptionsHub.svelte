@@ -172,7 +172,7 @@
     padding: var(--sp-100) var(--sp-150);
     border-radius: var(--r-md);
     background: var(--status-info-surface);
-    color: var(--text-primary);
+    color: var(--status-info-text);
     font-size: var(--fs-090);
   }
   .asks .mark { display: inline-flex; margin-block-start: var(--sp-025); color: var(--status-info-accent); }
