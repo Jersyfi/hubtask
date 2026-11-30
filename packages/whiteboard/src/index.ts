@@ -9,7 +9,7 @@
 
 export { Doc } from 'yjs';
 export {
-  Board, BoardHistory, DEFAULT_SIZE, KNOWN_KINDS, MAX_ELEMENTS, MAX_SIZE, MEMBER_DEFAULTS, ROUTES, SCENE_VERSION, SHAPES, elementId, isDefaultMember, isKnownKind, wire,
+  Board, BoardHistory, DEFAULT_SIZE, KNOWN_KINDS, MAX_ELEMENTS, MAX_SIZE, MEMBER_DEFAULTS, ROUTES, SCENE_VERSION, SHAPES, elementId, isDefaultMember, isKnownKind, lineLook, wire,
 } from './scene.ts';
 export type { Element, ElementKind, Head, Pen, Route, Shape, StrokeStyle, StrokeWidth } from './scene.ts';
 export { normalised, normaliseMembers } from './normal.ts';
@@ -26,7 +26,7 @@ export { TURNING, TURN_STEP, cornersOf, normalTurn, toLocal, toWorld, turnOf, tu
 export { ALIGNS, alignBoxes, distribute, equalGaps, tidyGrid } from './arrange.ts';
 export type { Align, Gap, GapSnap, Item, Moves } from './arrange.ts';
 export { GridIndex } from './spatial.ts';
-export { MAX_STROKE_POINTS, PEN_WIDTH, penWidth, simplify, strokePath, strokePoints, strokesOf, touches } from './draw.ts';
+export { MAX_STROKE_POINTS, PEN_WIDTH, penWidth, simplify, strokeWidthOf, strokePath, strokePoints, strokesOf, touches } from './draw.ts';
 export { align, fromMinimap, minimap } from './guides.ts';
 export type { Alignment, Guide, Minimap } from './guides.ts';
 export { CLIPBOARD_FORMAT, copy, paste, readCopied, withGroups } from './clipboard.ts';

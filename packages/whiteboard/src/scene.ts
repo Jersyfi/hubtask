@@ -146,6 +146,18 @@ export const MEMBER_DEFAULTS: Readonly<Record<string, Readonly<Record<string, un
   TABLE: { ...COMMON_DEFAULTS, text_size: 14, text_align: 'LEFT', head: true, col_widths: null },
 };
 
+/**
+ * A line's width and style as drawn: the object's own, else its kind's default (`MEMBER_DEFAULTS`),
+ * so the screen, the bar, the export, the thumbnail and the embed read one default per kind.
+ */
+export function lineLook(e: Pick<Element, 'kind' | 'stroke_width' | 'stroke_style'>): { width: StrokeWidth; style: StrokeStyle } {
+  const defaults = Object.hasOwn(MEMBER_DEFAULTS, e.kind) ? MEMBER_DEFAULTS[e.kind] : undefined;
+  return {
+    width: e.stroke_width ?? (defaults?.stroke_width as StrokeWidth | undefined) ?? 'MEDIUM',
+    style: e.stroke_style ?? (defaults?.stroke_style as StrokeStyle | undefined) ?? 'SOLID',
+  };
+}
+
 /** Whether a member of an object holds its kind's default; a kind or a member not in the table never does. */
 export function isDefaultMember(kind: string, member: string, value: unknown): boolean {
   const defaults = Object.hasOwn(MEMBER_DEFAULTS, kind) ? MEMBER_DEFAULTS[kind] : undefined;

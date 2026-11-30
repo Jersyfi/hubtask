@@ -9,7 +9,7 @@
   // asks for it.
   import { untrack } from 'svelte';
   import { Button, FloatingToolbar, Icon, IconButton, Menu, Popover, SwatchGroup, type MenuItem } from '@hubtask/design-system/components';
-  import { ALIGNS, ROUTES, SIZED_KINDS, TEXT_ALIGNS, bounds, connectorPoints, isKnownKind, outlineName, textAlignOf, textSizeOf, type Element, type TextAlign } from '@hubtask/whiteboard';
+  import { ALIGNS, ROUTES, SIZED_KINDS, TEXT_ALIGNS, bounds, connectorPoints, isKnownKind, lineLook, outlineName, textAlignOf, textSizeOf, type Element, type TextAlign } from '@hubtask/whiteboard';
 
   import { entryTypes } from '../../data/entrytypes.svelte.ts';
   import { SWATCH_COLOURS } from '../../data/whiteboards.svelte.ts';
@@ -250,7 +250,7 @@
         <OutlinePicker heading={t('app.whiteboards.shape')} value={chosen.shape ?? 'RECTANGLE'} onpick={(next) => { isOutlining = false; store.restyle({ shape: next }); }} />
       </Popover>
     {:else if id === 'line.style' && chosen}
-      {@const width = chosen.stroke_width ?? (chosen.kind === 'CONNECTOR' || chosen.kind === 'STROKE' ? 'MEDIUM' : 'THIN')}
+      {@const width = lineLook(chosen).width}
       {@const style = chosen.stroke_style ?? 'SOLID'}
       <Popover label={t('app.whiteboards.line')} bind:isOpen={isLining} placement={{ side: 'block-start', align: 'start' }}>
         {#snippet trigger(props)}<IconButton size="sm" icon="pen-line" label={`${t('app.whiteboards.line')}: ${t(`app.whiteboards.line_width_${width.toLowerCase()}`)}, ${t(`app.whiteboards.line_style_${style.toLowerCase()}`)}`} {...props} />{/snippet}

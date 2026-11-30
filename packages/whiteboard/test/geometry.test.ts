@@ -62,7 +62,7 @@ test('zooming keeps the point under the pointer, and fitting shows a box whole',
 });
 
 test('a board, a frame or a selection is drawn as an SVG document with its words escaped (UC-CNV-03 check 2)', () => {
-  const svg = toSvg([{ ...a, text: 'Fish & <chips>', color_token: 'amber' }, b, link, { id: 'c', kind: 'CARD', x: 0, y: 300, width: 260, height: 112, target: { kind: 'ENTRY', id: 'e1' } }], {
+  const svg = toSvg([{ ...a, text: 'Fish & <chips>', color_token: 'amber' }, b, link, { id: 'c', kind: 'CARD', x: 0, y: 300, width: 260, height: 112, target: { kind: 'ENTRY', id: 'e1' } }], { widths: { THIN: 1.5, MEDIUM: 1.75, THICK: 3 },
     title: 'Retro',
     colours: { paper: 'paper', ink: 'ink', line: 'line', surface: 'surface', label: (token) => (token === 'amber' ? 'amber-colour' : undefined) },
     card: (id) => (id === 'e1' ? { title: 'Book the train', key: 'trv-12', completed: true } : undefined),
@@ -83,7 +83,7 @@ test('a picture is drawn from its upload, a file as its name, and one out of rea
   const picture: Element = { id: 'i', kind: 'IMAGE', x: 0, y: 0, width: 320, height: 200, media_id: 'm1', text: 'The site' };
   const file: Element = { id: 'f', kind: 'FILE', x: 0, y: 300, width: 280, height: 72, media_id: 'm2' };
   const lost: Element = { id: 'l', kind: 'IMAGE', x: 400, y: 0, width: 320, height: 200, media_id: 'm3' };
-  const svg = toSvg([picture, file, lost], {
+  const svg = toSvg([picture, file, lost], { widths: { THIN: 1.5, MEDIUM: 1.75, THICK: 3 },
     title: 'Moodboard',
     colours: { paper: 'paper', ink: 'ink', line: 'line', surface: 'surface', label: () => undefined },
     unavailable: 'Not available',
@@ -97,7 +97,7 @@ test('a picture is drawn from its upload, a file as its name, and one out of rea
 
 test('an object of a kind this client does not know is drawn as its filled place with its words centred, never its members (specification-client §3.4)', () => {
   const table = { id: 't', kind: 'TABLE', x: 10, y: 20, width: 300, height: 80, color_token: 'amber', text: 'Hidden', cells: [['Risk']] } as unknown as Element;
-  const svg = toSvg([table], {
+  const svg = toSvg([table], { widths: { THIN: 1.5, MEDIUM: 1.75, THICK: 3 },
     title: 'Grid', colours: { paper: 'paper', ink: 'ink', line: 'line', surface: 'surface', label: () => 'amber-colour' }, unavailable: '-', unknown: 'An object from a newer Hubtask', margin: 0,
   });
   // Scene select: a filled surface with a solid edge, its words in the middle.
@@ -110,12 +110,12 @@ test('an object of a kind this client does not know is drawn as its filled place
 test('a frame of a colour draws its edge in that colour\'s ink, as the board does; one without in the line', () => {
   const coloured: Element = { id: 'f1', kind: 'FRAME', x: 0, y: 0, width: 200, height: 100, color_token: 'teal', text: 'Ideas' };
   const plain: Element = { id: 'f2', kind: 'FRAME', x: 300, y: 0, width: 200, height: 100, text: 'Rest' };
-  const svg = toSvg([coloured, plain], {
+  const svg = toSvg([coloured, plain], { widths: { THIN: 1.5, MEDIUM: 1.75, THICK: 3 },
     title: 'Frames', unavailable: '-', margin: 0,
     colours: { paper: 'paper', ink: 'ink', line: 'line', surface: 'surface', label: () => 'teal-fill', labelInk: (token) => (token === 'teal' ? 'teal-ink' : undefined) },
   });
-  assert.match(svg, /<path d="M 0 0 H 200 V 100 H 0 Z" fill="none" stroke="teal-ink" stroke-dasharray="8 6"\/>/);
-  assert.match(svg, /<path d="M 300 0 H 500 V 100 H 300 Z" fill="none" stroke="line" stroke-dasharray="8 6"\/>/);
+  assert.match(svg, /<path d="M 0 0 H 200 V 100 H 0 Z" fill="none" stroke="teal-ink" stroke-width="1.5"\/>/);
+  assert.match(svg, /<path d="M 300 0 H 500 V 100 H 300 Z" fill="none" stroke="line" stroke-width="1.5"\/>/);
   assert.doesNotMatch(svg, /teal-fill/);
 });
 
@@ -146,7 +146,7 @@ test('a shape\'s words stand centred inside its outline, on the screen and in th
   const top = wordsTop(diamond, laid);
   assert.ok(top + laid.lines[0]!.baseline > 40 && top + laid.lines.at(-1)!.baseline < 100, 'centred down');
   const ellipse: Element = { id: 'e', kind: 'SHAPE', shape: 'ELLIPSE', x: 0, y: -360, width: 180, height: 90, text: 'Kunde öffnet App' };
-  const svg = toSvg([ellipse], { title: 't', colours: { paper: 'p', ink: 'i', line: 'l', surface: 's', label: () => undefined }, unavailable: '-', margin: 0, layout: (e) => layoutOf(e, counted) });
+  const svg = toSvg([ellipse], { widths: { THIN: 1.5, MEDIUM: 1.75, THICK: 3 }, title: 't', colours: { paper: 'p', ink: 'i', line: 'l', surface: 's', label: () => undefined }, unavailable: '-', margin: 0, layout: (e) => layoutOf(e, counted) });
   const ellipseLaid = layoutOf(ellipse, counted);
   const first = ellipseLaid.lines[0]!;
   assert.match(svg, new RegExp(`<text y="${Math.round((wordsTop(ellipse, ellipseLaid) + first.baseline) * 10) / 10}" font-size="14"[^>]*><tspan x="${Math.round((wordsBox(ellipse).left + first.x) * 10) / 10}">Kunde`), 'the export draws the layout\'s lines where the screen draws them');
@@ -181,6 +181,37 @@ test('the export draws a connector\'s width, style, heads and labelled pill, and
   assert.match(svg, /<marker id="wb-head-circle-red" [^>]*><path d="[^"]+" fill="red-ink"\/>/u);
   assert.match(svg, /<rect x="[\d.]+" y="[\d.]+" width="[\d.]+" height="[\d.]+" rx="7" fill="paper"\/><text[^>]*><tspan[^>]*>yes</u, 'the label stands on no pill, or not at its size');
   assert.match(svg, /<path d="[^"]+" fill="none" stroke="teal-ink" stroke-width="3" stroke-dasharray="0 5.3" stroke-linecap="round"\/>/u, 'the shape\'s line is not drawn');
+});
+
+test('the export draws a frame\'s and a stroke\'s width and style, and each kind without them at its default, as the screen does', async () => {
+  const { lineLook, strokeWidthOf } = await import('../src/index.ts');
+  const plain: Element = { id: 'f', kind: 'FRAME', x: 0, y: 0, width: 300, height: 200, text: 'Plain' };
+  const styled: Element = { id: 'g', kind: 'FRAME', x: 400, y: 0, width: 300, height: 200, stroke_width: 'THICK', stroke_style: 'DASHED' };
+  const pen: Element = { id: 's', kind: 'STROKE', x: 0, y: 300, width: 100, height: 40, points: [0, 0, 50, 40, 100, 0], stroke_width: 'THIN', stroke_style: 'DOTTED' };
+  const marker: Element = { id: 'h', kind: 'STROKE', x: 200, y: 300, width: 100, height: 40, points: [0, 0, 50, 40, 100, 0], pen: 'HIGHLIGHTER' };
+  // One default per kind, the table's (MEMBER_DEFAULTS): what the screen, the bar and the export read.
+  assert.deepEqual([plain, pen, marker, { ...plain, kind: 'SHAPE' as const }, { ...plain, kind: 'CONNECTOR' as const }].map(lineLook), [
+    { width: 'THIN', style: 'SOLID' }, { width: 'THIN', style: 'DOTTED' }, { width: 'MEDIUM', style: 'SOLID' }, { width: 'THIN', style: 'SOLID' }, { width: 'MEDIUM', style: 'SOLID' },
+  ]);
+  assert.deepEqual([strokeWidthOf(pen), strokeWidthOf(marker)], [1.5, 16], 'a stroke\'s width is its pen\'s, halved or doubled');
+  const svg = toSvg([plain, styled, pen, marker], {
+    title: 't', colours: { paper: 'paper', ink: 'ink', line: 'line', surface: 'surface', label: () => undefined }, unavailable: '-', margin: 0,
+    widths: { THIN: 1.5, MEDIUM: 1.75, THICK: 3 },
+  });
+  assert.match(svg, /<path d="[^"]+" fill="none" stroke="line" stroke-width="1.5"\/>/u, 'a frame without a width is not drawn thin and solid');
+  assert.match(svg, /<path d="[^"]+" fill="none" stroke="line" stroke-width="3" stroke-dasharray="7 5.3"\/>/u, 'a frame\'s width and style are not drawn');
+  assert.match(svg, /stroke="ink" stroke-width="1.5" stroke-dasharray="0 5.3" stroke-linecap="round" stroke-linejoin="round"\/>/u, 'a stroke\'s width and style are not drawn');
+  assert.match(svg, /stroke="ink" stroke-width="16" stroke-linecap="round" stroke-linejoin="round" stroke-opacity="0.4"\/>/u, 'a highlighter is not drawn at its pen\'s width');
+  assert.doesNotMatch(svg, /stroke-dasharray="8 6"/u, 'a frame is dashed where the screen draws it solid');
+});
+
+test('the export sizes a connector\'s heads for the medium width it is given, as the screen sizes them for layout.line.medium', () => {
+  const line: Element = { id: 'l', kind: 'CONNECTOR', from: 'a', to: 'b', x: 0, y: 0, width: 0, height: 0 };
+  const svg = toSvg([a, b, line], {
+    title: 't', colours: { paper: 'paper', ink: 'ink', line: 'line', surface: 'surface', label: () => undefined }, unavailable: '-', margin: 0,
+    widths: { THIN: 1, MEDIUM: 2, THICK: 4 },
+  });
+  assert.match(svg, /<marker id="wb-head-arrow-ink" [^>]*markerWidth="8" markerHeight="8"[^>]*><path d="[^"]+" fill="none" stroke="line" stroke-width="2" /u);
 });
 
 test('a connector chosen alone has the box of the route it is drawn along, not its stored place at the origin', async () => {

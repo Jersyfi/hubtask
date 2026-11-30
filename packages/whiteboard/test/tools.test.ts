@@ -41,7 +41,7 @@ test('a pen the live document names that this client does not know draws as the 
   for (const pen of [undefined, 'PEN', 'constructor', 'toString', '__proto__', 'BRUSH']) assert.equal(penWidth(pen), 3, String(pen));
   const odd = { id: 'o', kind: 'STROKE', x: 0, y: 0, width: 100, height: 1, points: [0, 0, 100, 0], pen: 'constructor' } as unknown as Element;
   assert.ok(touches(odd, { x: 50, y: 2 }, 2), 'the eraser misses a stroke of an unknown pen');
-  assert.match(toSvg([odd], { title: 'x', unavailable: '-', colours: { paper: 'p', ink: 'i', line: 'l', surface: 's', label: () => undefined } }), /stroke-width="3"/);
+  assert.match(toSvg([odd], { widths: { THIN: 1.5, MEDIUM: 1.75, THICK: 3 }, title: 'x', unavailable: '-', colours: { paper: 'p', ink: 'i', line: 'l', surface: 's', label: () => undefined } }), /stroke-width="3"/);
 });
 
 test('a moving object snaps to the edges and centres near it, and the guide is drawn (UC-CNV-04 check 2)', () => {
@@ -183,7 +183,7 @@ test('a stroke and a web link are drawn in the picture', () => {
       strokesOf([{ x: 0, y: 0 }, { x: 40, y: 40 }], 'HIGHLIGHTER', newId)[0] as Element,
       { id: 'w', kind: 'LINK', x: 0, y: 80, width: 280, height: 72, url: 'https://example.org/plan?a=1&b=2' },
     ],
-    { title: 'x', unavailable: '-', colours: { paper: 'p', ink: 'i', line: 'l', surface: 's', label: () => undefined } },
+    { widths: { THIN: 1.5, MEDIUM: 1.75, THICK: 3 }, title: 'x', unavailable: '-', colours: { paper: 'p', ink: 'i', line: 'l', surface: 's', label: () => undefined } },
   );
   assert.match(svg, /stroke-opacity="0.4"/);
   assert.match(svg, />example.org</);

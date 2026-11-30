@@ -8,7 +8,7 @@
  */
 
 import type { Point } from './geometry.ts';
-import type { Element, Pen } from './scene.ts';
+import { lineLook, type Element, type Pen } from './scene.ts';
 
 /** The most points one stroke keeps; a longer line becomes several strokes. */
 export const MAX_STROKE_POINTS = 1000;
@@ -19,6 +19,14 @@ export const PEN_WIDTH: Record<Pen, number> = { PEN: 3, HIGHLIGHTER: 16 };
 /** How wide a stroke draws: a pen this client does not know - the live document's word - draws as the pen. */
 export function penWidth(pen: string | undefined): number {
   return pen === 'HIGHLIGHTER' ? PEN_WIDTH.HIGHLIGHTER : PEN_WIDTH.PEN;
+}
+
+/** A stroke's width is its pen's, halved or doubled (`specification.md` §2.1: MEDIUM is the pen's own). */
+const WIDTH_SHARE = { THIN: 0.5, MEDIUM: 1, THICK: 2 } as const;
+
+/** How wide a stroke draws, its pen's width by its own `stroke_width`. */
+export function strokeWidthOf(e: Pick<Element, 'kind' | 'pen' | 'stroke_width' | 'stroke_style'>): number {
+  return penWidth(e.pen) * WIDTH_SHARE[lineLook(e).width];
 }
 
 /** Drops the points that bend a line by less than a tolerance (Ramer-Douglas-Peucker). */

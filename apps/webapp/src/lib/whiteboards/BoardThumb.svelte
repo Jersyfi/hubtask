@@ -35,7 +35,7 @@
     {:else if e.kind === 'STROKE'}
       <path class="line" d={strokePath(e)} vector-effect="non-scaling-stroke" />
     {:else if e.kind !== 'TEXT'}
-      <path class={`object ${e.kind.toLowerCase()}`} d={outlinePath(e)} style:fill={colour(e, 'bg')} vector-effect="non-scaling-stroke" transform={turnTransform(e)} />
+      <path class={`object ${e.kind.toLowerCase()}`} class:unfilled={e.kind === 'SHAPE' && e.fill === 'NONE'} d={outlinePath(e)} style:fill={e.fill === 'NONE' ? undefined : colour(e, 'bg')} vector-effect="non-scaling-stroke" transform={turnTransform(e)} />
     {/if}
   {/each}
 </svg>
@@ -46,4 +46,5 @@
   .line { fill: none; stroke: var(--text-subtle); stroke-width: 1.5; }
   .object { fill: var(--bg-raised); stroke: var(--border-default); stroke-width: 1; }
   .object.sticky { stroke: none; }
+  .object.unfilled { fill: none; }
 </style>

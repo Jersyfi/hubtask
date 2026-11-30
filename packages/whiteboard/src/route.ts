@@ -357,8 +357,11 @@ export const HEAD_SHAPES: Readonly<Record<Exclude<Head, 'NONE'>, { d: string; is
   BAR: { d: 'M -1 -7 V 7', isOpen: true },
 };
 
-/** The box a head's marker draws in, around its tip (`viewBox`), and the width it was drawn for. */
-export const HEAD_VIEW = { box: '-15 -8 16 16', size: 16, width: 1.75 } as const;
+/**
+ * The box a head's marker draws in, around its tip (`viewBox`), and its size at a line of the
+ * medium width (`layout.line.medium`), which the drawer reads from the tokens and scales the marker by.
+ */
+export const HEAD_VIEW = { box: '-15 -8 16 16', size: 16 } as const;
 
 /** A head's marker's name, one per head kind and colour used (§6.3). */
 export function headId(head: Head, colour: string): string {

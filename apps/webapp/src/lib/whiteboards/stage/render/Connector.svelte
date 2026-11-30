@@ -4,7 +4,7 @@
   // A connector: its route between its ends (§6.2), in its colour, width and style, a head at
   // each end by the marker of its kind and colour (§6.3), and its label half way along on a pill
   // of the canvas's colour, so the line does not cross the words (§6.4).
-  import { NOTE_PADDING, headId, labelBox, plainOf, pointAlong, routeOf, textSizeOf, type Element, type Head } from '@hubtask/whiteboard';
+  import { NOTE_PADDING, headId, labelBox, lineLook, plainOf, pointAlong, routeOf, textSizeOf, type Element, type Head } from '@hubtask/whiteboard';
 
   import type { RenderContext } from './context.ts';
   import Words from './Words.svelte';
@@ -32,7 +32,7 @@
 <g class="connector" class:chosen={isChosen} class:locked={e.locked} data-id={e.id}>
   <path
     d={path.d}
-    class={`line width-${(e.stroke_width ?? 'MEDIUM').toLowerCase()} style-${(e.stroke_style ?? 'SOLID').toLowerCase()}`}
+    class={`line width-${lineLook(e).width.toLowerCase()} style-${lineLook(e).style.toLowerCase()}`}
     style:stroke={isChosen ? undefined : ctx.tokenInk(e.color_token)}
     marker-start={marker(e.start ?? 'NONE')}
     marker-end={marker(e.end ?? 'ARROW')}

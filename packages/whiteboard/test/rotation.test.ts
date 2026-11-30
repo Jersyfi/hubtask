@@ -44,6 +44,6 @@ test('a connector attached to a turned object ends on its turned outline', () =>
 });
 
 test('the export draws a turned object turned about its centre', () => {
-  const svg = toSvg([note(30)], { title: 't', unavailable: '', colours: { paper: 'paper', surface: 'surface', ink: 'ink', line: 'line', label: () => undefined } });
+  const svg = toSvg([note(30)], { widths: { THIN: 1.5, MEDIUM: 1.75, THICK: 3 }, title: 't', unavailable: '', colours: { paper: 'paper', surface: 'surface', ink: 'ink', line: 'line', label: () => undefined } });
   assert.match(svg, /<g transform="rotate\(30 100 50\)"><path/);
 });

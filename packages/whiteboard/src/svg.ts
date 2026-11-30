@@ -8,12 +8,12 @@
  * card's words are what the reader sees of its entry, resolved before the export.
  */
 
-import { penWidth, strokePath } from './draw.ts';
+import { strokePath, strokeWidthOf } from './draw.ts';
 import { bounds } from './geometry.ts';
 import { turnTransform } from './rotation.ts';
 import { outlinePath } from './shapes.ts';
 import { HEAD_SHAPES, HEAD_VIEW, headId, labelBox, pointAlong, routeOf } from './route.ts';
-import { isKnownKind, type Element, type Head } from './scene.ts';
+import { isKnownKind, lineLook, type Element, type Head } from './scene.ts';
 import { CHIP_INSET, CHIP_ROUND, NOTE_PADDING, layoutOf, wordsBox, wordsTop, type Measurer, type TextLayout } from './text.ts';
 
 /** The colours a picture of the board is drawn in, from the design system's values. */
@@ -62,10 +62,10 @@ export interface PictureOptions {
   /** The font family the words are drawn in, the screen's. */
   fontFamily?: string;
   /**
-   * The three widths of a line (`layout.line.*`), as the screen draws a connector's, a shape's, a
-   * frame's and a stroke's `stroke_width`; without them every line is drawn at one width.
+   * The three widths of a line (`layout.line.*`, read from the tokens), as the screen draws a
+   * connector's, a shape's and a frame's `stroke_width`; a dash and a head scale with the medium.
    */
-  widths?: Readonly<Record<'THIN' | 'MEDIUM' | 'THICK', number>>;
+  widths: Readonly<Record<'THIN' | 'MEDIUM' | 'THICK', number>>;
   margin?: number;
 }
 
@@ -152,12 +152,11 @@ export function toSvg(elements: readonly Element[], options: PictureOptions): st
    * A line's width and dashes as the screen draws them (`BoardSvg`): its own width or the kind's,
    * a dash four mediums long with three between, a dot every three mediums.
    */
-  const lineOf = (e: Element, own: 'THIN' | 'MEDIUM') => {
-    const widths = options.widths;
-    const width = widths ? widths[e.stroke_width ?? own] : 2;
-    const step = widths ? widths.MEDIUM : 2;
-    const dash = e.stroke_style === 'DASHED' ? ` stroke-dasharray="${n1(4 * step)} ${n1(3 * step)}"` : e.stroke_style === 'DOTTED' ? ` stroke-dasharray="0 ${n1(3 * step)}" stroke-linecap="round"` : '';
-    return ` stroke-width="${n1(width)}"${dash}`;
+  const lineOf = (e: Element, width?: number) => {
+    const look = lineLook(e);
+    const step = options.widths.MEDIUM;
+    const dash = look.style === 'DASHED' ? ` stroke-dasharray="${n1(4 * step)} ${n1(3 * step)}"` : look.style === 'DOTTED' ? ` stroke-dasharray="0 ${n1(3 * step)}" stroke-linecap="round"` : '';
+    return ` stroke-width="${n1(width ?? options.widths[look.width])}"${dash}`;
   };
   const ownWords = (e: Element, ink: string) => {
     if (!e.text) return;
@@ -186,7 +185,7 @@ export function toSvg(elements: readonly Element[], options: PictureOptions): st
     switch (e.kind) {
       case 'FRAME':
         // A frame's colour is its edge's (`specification.md` §2.3), in the label's ink as on the board.
-        parts.push(`<path d="${outlinePath(e)}" fill="none" stroke="${(e.color_token && colours.labelInk?.(e.color_token)) || colours.line}" stroke-dasharray="8 6"/>`);
+        parts.push(`<path d="${outlinePath(e)}" fill="none" stroke="${(e.color_token && colours.labelInk?.(e.color_token)) || colours.line}"${lineOf(e)}/>`);
         parts.push(words(e.text ?? '', e.x, e.y - 24, e.width, 14, colours.ink));
         break;
       case 'CONNECTOR': {
@@ -200,7 +199,7 @@ export function toSvg(elements: readonly Element[], options: PictureOptions): st
         const start = marker(e.start ?? 'NONE');
         const end = marker(e.end ?? 'ARROW');
         const path = routeOf(e, byId);
-        parts.push(`<path d="${path.d}" fill="none" stroke="${ink}"${lineOf(e, 'MEDIUM')} stroke-linejoin="round"${start ? ` marker-start="${start}"` : ''}${end ? ` marker-end="${end}"` : ''}/>`);
+        parts.push(`<path d="${path.d}" fill="none" stroke="${ink}"${lineOf(e)} stroke-linejoin="round"${start ? ` marker-start="${start}"` : ''}${end ? ` marker-end="${end}"` : ''}/>`);
         if (e.text) {
           // The label as the screen lays it out (§6.4): half way along, on a pill of the paper's colour.
           const at = pointAlong(path, 0.5);
@@ -230,7 +229,8 @@ export function toSvg(elements: readonly Element[], options: PictureOptions): st
         const pen = e.pen ?? 'PEN';
         const ink = (e.color_token && colours.label(e.color_token)) || colours.ink;
         const opacity = pen === 'HIGHLIGHTER' ? ' stroke-opacity="0.4"' : '';
-        parts.push(`<path d="${strokePath(e)}" fill="none" stroke="${ink}" stroke-width="${penWidth(pen)}" stroke-linecap="round" stroke-linejoin="round"${opacity}/>`);
+        const line = lineOf(e, strokeWidthOf(e));
+        parts.push(`<path d="${strokePath(e)}" fill="none" stroke="${ink}"${line}${line.includes('stroke-linecap') ? '' : ' stroke-linecap="round"'} stroke-linejoin="round"${opacity}/>`);
         break;
       }
       case 'LINK': {
@@ -260,7 +260,7 @@ export function toSvg(elements: readonly Element[], options: PictureOptions): st
       case 'SHAPE': {
         // Its outline's colour, width and style, and a fill of none, as the screen draws them.
         const line = (e.stroke_token && colours.labelInk?.(e.stroke_token)) || colours.ink;
-        parts.push(`<path d="${outlinePath(e)}" fill="${e.fill === 'NONE' ? 'none' : fill}" stroke="${line}"${lineOf(e, 'THIN')}/>`);
+        parts.push(`<path d="${outlinePath(e)}" fill="${e.fill === 'NONE' ? 'none' : fill}" stroke="${line}"${lineOf(e)}/>`);
         ownWords(e, colours.ink);
         break;
       }
@@ -271,8 +271,9 @@ export function toSvg(elements: readonly Element[], options: PictureOptions): st
   }
   const markers = [...heads].map(([id, { head, ink }]) => {
     const drawn = HEAD_SHAPES[head];
-    const paint = drawn.isOpen ? `fill="none" stroke="${ink}" stroke-width="${head === 'BAR' ? 2 * HEAD_VIEW.width : HEAD_VIEW.width}" stroke-linecap="round"` : `fill="${ink}"`;
-    return `<marker id="${id}" viewBox="${HEAD_VIEW.box}" refX="0" refY="0" markerWidth="${HEAD_VIEW.size / HEAD_VIEW.width}" markerHeight="${HEAD_VIEW.size / HEAD_VIEW.width}" markerUnits="strokeWidth" orient="auto-start-reverse"><path d="${drawn.d}" ${paint}/></marker>`;
+    const medium = options.widths.MEDIUM;
+    const paint = drawn.isOpen ? `fill="none" stroke="${ink}" stroke-width="${n1(head === 'BAR' ? 2 * medium : medium)}" stroke-linecap="round"` : `fill="${ink}"`;
+    return `<marker id="${id}" viewBox="${HEAD_VIEW.box}" refX="0" refY="0" markerWidth="${n1(HEAD_VIEW.size / medium)}" markerHeight="${n1(HEAD_VIEW.size / medium)}" markerUnits="strokeWidth" orient="auto-start-reverse"><path d="${drawn.d}" ${paint}/></marker>`;
   }).join('');
   return (
     `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${left} ${top} ${width} ${height}" width="${Math.ceil(width)}" height="${Math.ceil(height)}" font-family="${escape(options.fontFamily ?? 'sans-serif')}">` +

@@ -12,7 +12,7 @@
   import { LiveDocument, type LiveSocket } from '@hubtask/editor';
   import type { ReferenceTarget, WhiteboardRead } from '@hubtask/sync-engine';
   import {
-    Board, Doc, SIZED_KINDS, bounds, drawingOrder, isKnownKind, linkHost, outlinePath, penWidth, plainOf, strokePath, turnTransform, withinFrame, wordsBox, wordsTop,
+    Board, Doc, SIZED_KINDS, bounds, drawingOrder, isKnownKind, lineLook, linkHost, outlinePath, plainOf, strokePath, strokeWidthOf, turnTransform, withinFrame, wordsBox, wordsTop,
     type Chip, type Element,
   } from '@hubtask/whiteboard';
 
@@ -181,14 +181,14 @@
           {#if !isKnownKind(e.kind)}
             <Unknown element={e} ctx={NONE_CHOSEN} />
           {:else if e.kind === 'FRAME'}
-            <path class="frame" d={outlinePath(e)} style:stroke={colour(e, 'fg')} />
+            <path class={`frame width-${lineLook(e).width.toLowerCase()} style-${lineLook(e).style.toLowerCase()}`} d={outlinePath(e)} style:stroke={colour(e, 'fg')} />
             <text x={e.x} y={e.y - 8} class="frame-name">{e.text}</text>
           {:else if e.kind === 'CONNECTOR'}
             <Connector element={e} {ctx} />
           {:else if e.kind === 'SHAPE'}
             <Shape element={e} {ctx} />
           {:else if e.kind === 'STROKE'}
-            <path class="stroke" class:highlighter={e.pen === 'HIGHLIGHTER'} d={strokePath(e)} style:stroke={colour(e, 'fg')} style:stroke-width={String(penWidth(e.pen))} />
+            <path class={`stroke style-${lineLook(e).style.toLowerCase()}`} class:highlighter={e.pen === 'HIGHLIGHTER'} d={strokePath(e)} style:stroke={colour(e, 'fg')} style:stroke-width={String(strokeWidthOf(e))} />
           {:else if e.kind === 'CARD' || e.kind === 'LINK'}
             {@const target = e.target ? cards.get(e.target.id.toLowerCase()) : undefined}
             <path class="card" d={outlinePath(e)} />
@@ -227,7 +227,13 @@
   .name { font-weight: var(--fw-semibold); }
   .quiet { margin: 0; color: var(--text-secondary); }
   .picture { inline-size: 100%; max-block-size: calc(var(--sp-1600) * 4); }
-  .frame { fill: none; stroke: var(--border-strong); stroke-dasharray: 8 6; }
+  /* A frame's edge and a stroke's line at their width and style, as the board draws them (BoardSvg). */
+  .frame { fill: none; stroke: var(--border-strong); }
+  .frame.width-thin { stroke-width: var(--layout-line-thin); }
+  .frame.width-medium { stroke-width: var(--layout-line-medium); }
+  .frame.width-thick { stroke-width: var(--layout-line-thick); }
+  :is(.frame, .stroke).style-dashed { stroke-dasharray: calc(4 * var(--layout-line-medium)) calc(3 * var(--layout-line-medium)); }
+  :is(.frame, .stroke).style-dotted { stroke-dasharray: 0 calc(3 * var(--layout-line-medium)); stroke-linecap: round; }
   .frame-name { fill: var(--text-secondary); font-size: var(--fs-100); font-weight: var(--fw-semibold); }
   .stroke { fill: none; stroke: var(--text-primary); stroke-linecap: round; stroke-linejoin: round; }
   .stroke.highlighter { stroke-opacity: 0.4; }

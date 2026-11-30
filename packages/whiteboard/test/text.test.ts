@@ -283,7 +283,7 @@ test('the export draws the lines the screen draws: the same words on the same li
   const { toSvg } = await import('../src/index.ts');
   const note: Element = { id: 'n', kind: 'STICKY', x: 40, y: 60, width: 200, height: 160, text: 'Mittwoch ohne Termine – **ab Sprint 25** ausprobieren und nach zwei Wochen prüfen\n- eins\n- zwei', text_size: 18, text_align: 'CENTER' };
   const screen = layoutOf(note, fixed);
-  const svg = toSvg([note], { title: 't', unavailable: '-', colours: { paper: 'p', ink: 'i', line: 'l', surface: 's', label: () => undefined }, layout: (e) => layoutOf(e, fixed) });
+  const svg = toSvg([note], { widths: { THIN: 1.5, MEDIUM: 1.75, THICK: 3 }, title: 't', unavailable: '-', colours: { paper: 'p', ink: 'i', line: 'l', surface: 's', label: () => undefined }, layout: (e) => layoutOf(e, fixed) });
   const exported = [...svg.matchAll(/<text y="([\d.]+)" font-size="18"[^>]*>(.*?)<\/text>/gu)].map((m) => ({ y: Number(m[1]), words: [...(m[2] ?? '').matchAll(/<tspan x="([\d.]+)"[^>]*>(.*?)<\/tspan>/gu)].map((s) => [Number(s[1]), s[2]]) }));
   assert.equal(exported.length, screen.lines.length);
   screen.lines.forEach((line, i) => {
@@ -293,7 +293,7 @@ test('the export draws the lines the screen draws: the same words on the same li
   assert.match(svg, /<tspan x="[\d.]+" font-weight="600">Sprint 25/u, 'bold is drawn bold');
   // The weights the layout measured at, and a link in the link colour the picture has.
   const linked: Element = { ...note, text: 'Plan [Retro](https://example.org) **fett**' };
-  const weighed = toSvg([linked], { title: 't', unavailable: '-', colours: { paper: 'p', ink: 'i', line: 'l', surface: 's', link: 'L', label: () => undefined }, layout: (e) => layoutOf(e, fixed), weights: { text: '450', bold: '600' } });
+  const weighed = toSvg([linked], { widths: { THIN: 1.5, MEDIUM: 1.75, THICK: 3 }, title: 't', unavailable: '-', colours: { paper: 'p', ink: 'i', line: 'l', surface: 's', link: 'L', label: () => undefined }, layout: (e) => layoutOf(e, fixed), weights: { text: '450', bold: '600' } });
   assert.match(weighed, /<text y="[\d.]+" font-size="18" font-weight="450" fill="i"/u, 'plain words at the measured weight');
   assert.match(weighed, /<tspan x="[\d.]+" text-decoration="underline" fill="L">Retro/u, 'a link in the link colour');
 });
