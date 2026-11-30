@@ -1249,8 +1249,8 @@ the table's `text_size` and `text_align`. Far out, cells draw as bars like any t
 
 ### 7.2 Layout
 
-`tableLayout(t, measure)` in `table.ts`: for each cell, `layoutText(cell, { width: col_width − 16,
-size, align, padding: 8 })`; the row's height is the largest cell height, at least `2·8 + 1.3·size`;
+`tableLayout(t, measure)` in `table.ts`: for each cell, `layoutText(cell, { width: col_width,
+size, align, padding: 8 })`, so its words stand in `col_width − 16`; the row's height is the largest cell height, at least `2·8 + 1.3·size`;
 the table's `height` is the sum. It is written to the element on each commit, so the saved scene's
 box is the drawn box.
 
@@ -1299,6 +1299,24 @@ the notes too pass the board's limit.
 
 `WB/BoardList.svelte` draws a table as a `<table>` with `<th scope="col">` in its head row (where
 `head` is on) and `<td>` cells, under the frame it stands in; *Show* returns to it on the board.
+
+**As D built it.** The store keeps `editing` an object's id and holds the cell beside it
+(`editingCell`), with the chosen cells of the one chosen table (`cells`: the corner a range started
+at and the cell the keys move); the awareness still carries the id. A press on a cell of the chosen
+table chooses the cell, a drag across cells a range, so a chosen table is moved by the arrows or by
+a drag before it is chosen. A character typed on a chosen cell opens its field at the end of its
+words with that character, which keeps the words; Enter opens it without one. Tab in a cell's
+field writes the words and opens the next cell's field in the same flush; Shift+Tab the one
+before. The head row's words are measured and drawn bold. The "+" past the last row and the last
+column stands while the table is chosen, and one at an inner edge where the pointer is near it; a
+column's right line is dragged to its width, a corner grip scales every column together. A value
+pasted is written as its words (`wordsOfValue`): a character the board would read as a mark, or a
+line start that would read as a list item, is escaped, so `2. Dez.` stands as written. The text
+size is the bar's; the field's alignment control sets the table's alignment. The thumbnail draws
+the grid with even rows, as it measures no words. The list view draws a table in ARIA's roles
+(`table`, `row`, `columnheader` for the head row's cells, `cell`) rather than the elements: a
+routed view draws its lists as `DataTable` and no raw table (`apps/webapp/build/pagekinds.test.js`),
+and a screen reader reads the roles as it reads the elements.
 
 ---
 
