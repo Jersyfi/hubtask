@@ -6,7 +6,7 @@ import test from 'node:test';
 
 import * as Y from 'yjs';
 
-import { Board, DEFAULT_SIZE, MAX_ELEMENTS, type Element } from '../src/index.ts';
+import { Board, DEFAULT_SIZE, MAX_ELEMENTS, SceneIndex, type Element } from '../src/index.ts';
 
 const sticky = (id: string, x = 0): Element => ({ id, kind: 'STICKY', x, y: 0, width: 160, height: 160, text: id, color_token: 'amber' });
 
@@ -27,7 +27,7 @@ test('objects are drawn in the order they were put on the board, and to the fron
   board.add({ id: 'b', kind: 'SHAPE', shape: 'DIAMOND', x: 300, y: 0, width: 120, height: 120 });
   board.add({ id: 'l', kind: 'CONNECTOR', from: 'a', to: 'b', route: 'ELBOW', end: 'ARROW', x: 0, y: 0, width: 0, height: 0 });
   assert.deepEqual(board.elements().map((e) => e.id), ['a', 'b', 'l']);
-  board.front('a');
+  board.setZ('a', new SceneIndex(board.entries()).zFor('a', 'front') as number);
   assert.deepEqual(board.scene().map((e) => e.id), ['b', 'l', 'a']);
   assert.equal(board.get('b')?.shape, 'DIAMOND');
   assert.equal(board.get('l')?.from, 'a');

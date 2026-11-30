@@ -371,21 +371,6 @@ export class Board {
     return [...gone];
   }
 
-  /** On top of its layer: frames among frames, the rest among the rest (§3.3). */
-  front(id: string): void {
-    const stored = this.#map.get(id);
-    if (stored) stored.set('z', this.#top() + 1);
-  }
-
-  /** Under everything else of its layer. */
-  back(id: string): void {
-    const stored = this.#map.get(id);
-    if (!stored) return;
-    let low = 0;
-    this.#map.forEach((other) => (low = Math.min(low, Number(other.get('z') ?? 0))));
-    stored.set('z', low - 1);
-  }
-
   /** Sets an object's place in the drawing order of its layer (`SceneIndex.zFor`). */
   setZ(id: string, z: number): void {
     this.#map.get(id)?.set('z', z);

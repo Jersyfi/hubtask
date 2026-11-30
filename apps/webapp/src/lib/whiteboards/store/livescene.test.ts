@@ -48,7 +48,10 @@ test('a press and the culling answer what a pass over every object answers, afte
     const what = random();
     if (what < 0.4) scene.model.move([one.id], Math.round(random() * 800 - 400), Math.round(random() * 800 - 400));
     else if (what < 0.6) scene.model.remove([one.id]);
-    else if (what < 0.8) scene.model.front(one.id);
+    else if (what < 0.8) {
+      const z = scene.zFor(one.id, 'front');
+      if (z !== undefined) scene.model.setZ(one.id, z);
+    }
     else scene.model.add({ id: `n${round}`, kind: 'STICKY', x: Math.round(random() * 6000), y: Math.round(random() * 4000), width: 160, height: 160 });
     const truth = scene.model.elements();
     assert.deepEqual(scene.elements.map((e) => e.id), truth.map((e) => e.id));

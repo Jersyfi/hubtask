@@ -103,7 +103,7 @@ test('the board reports the objects each change touched, and the index follows i
   board.add(note('b'));
   board.add({ id: 'l', kind: 'CONNECTOR', from: 'a', to: 'b', x: 0, y: 0, width: 0, height: 0 });
   board.move(['a'], 10, 0);
-  board.front('a');
+  board.setZ('a', new SceneIndex(board.entries()).zFor('a', 'front') as number);
   assert.deepEqual(seen.slice(0, 3).map((s) => s.structural), [true, true, true]);
   assert.deepEqual(seen[3], { ids: ['a'], structural: false });
   assert.deepEqual(index.ordered.map((e) => e.id), board.elements().map((e) => e.id));

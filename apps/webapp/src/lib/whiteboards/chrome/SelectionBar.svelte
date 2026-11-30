@@ -212,7 +212,7 @@
       <Button size="sm" tone="subtle" icon="link" onclick={() => run(id)}>{t('app.whiteboards.link_address')}</Button>
     {:else if id === 'arrange.align' || id === 'arrange.distribute'}
       {@const isAlign = id === 'arrange.align'}
-      {@const icon = isAlign ? ALIGN_ICONS[ALIGNS[0] ?? "top"] : DISTRIBUTE_ICONS.x}
+      {@const icon = isAlign ? ALIGN_ICONS[ALIGNS[0] as keyof typeof ALIGN_ICONS] : DISTRIBUTE_ICONS.x}
       {@const name = t(isAlign ? 'app.whiteboards.align' : 'app.whiteboards.distribute')}
       {#if isAlign}
         <Popover label={name} bind:isOpen={isAligning} placement={{ side: 'block-end', align: 'start' }}>
