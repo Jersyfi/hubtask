@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 
 import {
-  HEADS, MAX_SIZE, OUTLINES, SIDES, anchorOf, autoSides, connectorPoints, elbowPoints, hit, placeOfEnds, nearestSide, outlinePath, pointAlong, polygonOf, routeOf, tidied,
+  HEADS, MAX_SIZE, OUTLINES, SIDES, anchorOf, outline, autoSides, connectorPoints, elbowPoints, hit, placeOfEnds, nearestSide, outlinePath, pointAlong, polygonOf, routeOf, tidied,
   type Element, type End, type Point, type Side,
 } from '../src/index.ts';
 
@@ -224,4 +224,15 @@ test('a straight line is one segment from outline to outline, whatever the objec
   assert.equal(path.points.length, 2);
   assert.match(path.d, /^M [\d.]+ [\d.]+ L [\d.]+ [\d.]+$/u);
   assert.equal(routeOf(line(), byId(a, b)).points.length, 2, 'a line without a route is straight');
+});
+
+test('a side of a curved outline is met on the line drawn, not on its box (§6.1)', () => {
+  const at = (outline: Element['shape'], side: Side) => anchorOf(shape('s', 0, 0, { shape: outline, width: 200, height: 120 }), side).at;
+  assert.ok(at('CLOUD', 'TOP').y > 0.15 * 120, `the cloud's top: ${at('CLOUD', 'TOP').y}`);
+  assert.ok(Math.abs(at('SPEECH_BUBBLE', 'BOTTOM').y - 90) < 0.5, `the speech bubble's body ends at 90: ${at('SPEECH_BUBBLE', 'BOTTOM').y}`);
+  assert.ok(Math.abs(at('DOCUMENT', 'BOTTOM').y - 108) < 0.5, `the document's wave at its middle: ${at('DOCUMENT', 'BOTTOM').y}`);
+  assert.deepEqual(at('ROUNDED', 'RIGHT'), { x: 200, y: 60 });
+  // A line toward a rounded corner ends on the curve, inside the box's corner.
+  const corner = outline(shape('s', 0, 0, { shape: 'PILL', width: 200, height: 120 }), { x: 1000, y: 1000 });
+  assert.ok(corner.x < 199 && corner.y < 119, JSON.stringify(corner));
 });

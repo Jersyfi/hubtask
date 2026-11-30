@@ -136,6 +136,88 @@ function rounded(b: Box, r: number): string {
     `V ${n(y + r)} Q ${n(x)} ${n(y)} ${n(x + r)} ${n(y)} Z`;
 }
 
+/** The outlines drawn with curves whose edge leaves the box somewhere, followed by a connector's end as a polygon. */
+const CURVED: ReadonlySet<Shape> = new Set(['ROUNDED', 'PILL', 'SPEECH_BUBBLE', 'CLOUD', 'DOCUMENT', 'CYLINDER']);
+
+/** The steps a curve of an outline is followed in. */
+const CURVE_STEPS = 12;
+
+/**
+ * An outline's edge as a polygon, unturned: a straight-edged one's corners, a curved one's path
+ * followed in short steps - the same path `shapePath` draws, its first figure, so a connector's
+ * end meets the line a person sees (`specification-client.md` §6.1). Undefined for the box and the
+ * ellipse, which are met exactly.
+ */
+export function edgeOf(e: Pick<Element, 'kind' | 'shape' | 'x' | 'y' | 'width' | 'height'>): Point[] | undefined {
+  const shape = shapeOf(e);
+  if (!CURVED.has(shape)) return polygonOf(e);
+  return flatten(shapePath(shape, e));
+}
+
+/** The first figure of a path of M, L, H, V, Q, C, A and Z, as points along it. */
+function flatten(d: string): Point[] {
+  const tokens = d.match(/[MLHVQCAZ]|-?[\d.]+(?:e-?\d+)?/giu) ?? [];
+  const out: Point[] = [];
+  let at: Point = { x: 0, y: 0 };
+  let i = 0;
+  const num = () => Number(tokens[i++]);
+  const curve = (point: (t: number) => Point) => {
+    for (let k = 1; k <= CURVE_STEPS; k++) out.push(point(k / CURVE_STEPS));
+  };
+  while (i < tokens.length) {
+    const command = tokens[i++];
+    if (command === 'Z' || (command === 'M' && out.length > 0)) break;
+    if (command === 'M' || command === 'L') at = { x: num(), y: num() };
+    else if (command === 'H') at = { x: num(), y: at.y };
+    else if (command === 'V') at = { x: at.x, y: num() };
+    else if (command === 'Q') {
+      const from = at;
+      const c = { x: num(), y: num() };
+      const to = { x: num(), y: num() };
+      curve((t) => ({ x: (1 - t) ** 2 * from.x + 2 * (1 - t) * t * c.x + t * t * to.x, y: (1 - t) ** 2 * from.y + 2 * (1 - t) * t * c.y + t * t * to.y }));
+      at = to;
+      continue;
+    } else if (command === 'C') {
+      const from = at;
+      const c1 = { x: num(), y: num() };
+      const c2 = { x: num(), y: num() };
+      const to = { x: num(), y: num() };
+      curve((t) => {
+        const u = 1 - t;
+        return { x: u ** 3 * from.x + 3 * u * u * t * c1.x + 3 * u * t * t * c2.x + t ** 3 * to.x, y: u ** 3 * from.y + 3 * u * u * t * c1.y + 3 * u * t * t * c2.y + t ** 3 * to.y };
+      });
+      at = to;
+      continue;
+    } else if (command === 'A') {
+      const [rx, ry] = [num(), num()];
+      i += 1;
+      const [large, sweep] = [num(), num()];
+      const to = { x: num(), y: num() };
+      curve(arc(at, to, rx, ry, large === 1, sweep === 1));
+      at = to;
+      continue;
+    }
+    out.push(at);
+  }
+  return out;
+}
+
+/** An unturned elliptical arc as a function of its share, by the endpoint form of SVG's arc (rx, ry large enough). */
+function arc(from: Point, to: Point, rx: number, ry: number, large: boolean, sweep: boolean): (t: number) => Point {
+  const mx = (from.x - to.x) / 2;
+  const my = (from.y - to.y) / 2;
+  const scale = Math.max(1, Math.sqrt((mx * mx) / (rx * rx) + (my * my) / (ry * ry)));
+  const [ax, ay] = [rx * scale, ry * scale];
+  const root = Math.sqrt(Math.max(0, (ax * ax * ay * ay - ax * ax * my * my - ay * ay * mx * mx) / (ax * ax * my * my + ay * ay * mx * mx))) * (large === sweep ? -1 : 1);
+  const cx = (from.x + to.x) / 2 + (root * ax * my) / ay;
+  const cy = (from.y + to.y) / 2 - (root * ay * mx) / ax;
+  const start = Math.atan2((from.y - cy) / ay, (from.x - cx) / ax);
+  let span = Math.atan2((to.y - cy) / ay, (to.x - cx) / ax) - start;
+  if (sweep && span < 0) span += 2 * Math.PI;
+  if (!sweep && span > 0) span -= 2 * Math.PI;
+  return (t) => ({ x: cx + ax * Math.cos(start + span * t), y: cy + ay * Math.sin(start + span * t) });
+}
+
 /** The outline of a sticky note, a shape, a frame or a card, as an SVG path. */
 export function outlinePath(e: Element): string {
   return shapePath(shapeOf(e), e);

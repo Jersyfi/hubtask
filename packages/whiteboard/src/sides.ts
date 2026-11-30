@@ -24,8 +24,8 @@ export function isSide(value: unknown): value is Side {
 }
 
 /**
- * A side's point on the board and the way it faces: the middle of the side unturned, or where the
- * side's axis meets an ellipse's or a straight-edged outline, turned with the object.
+ * A side's point on the board and the way it faces: where the side's axis meets the outline drawn
+ * (the box, an ellipse, a straight-edged or a curved outline's edge), turned with the object.
  */
 export function anchorOf(e: Element, side: Side): { at: Point; normal: Point } {
   const c = center(e);

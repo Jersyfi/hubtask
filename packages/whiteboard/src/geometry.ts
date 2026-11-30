@@ -10,7 +10,7 @@
 import { toSegment, touches } from './draw.ts';
 import { toLocal, toWorld, turnOf, worldBox } from './rotation.ts';
 import { endsOf, pointAlong, routeOf } from './route.ts';
-import { polygonOf } from './shapes.ts';
+import { edgeOf } from './shapes.ts';
 import type { Element } from './scene.ts';
 
 export interface Point { x: number; y: number }
@@ -40,14 +40,14 @@ export function center(e: Element): Point {
   return { x: e.x + e.width / 2, y: e.y + e.height / 2 };
 }
 
-/** The corners of a straight-edged outline that is not its box (`polygonOf`); undefined for the rest. */
+/** The edge of an outline that is not its box or an ellipse, as a polygon (`edgeOf`); undefined for the rest. */
 export function corners(e: Element): Point[] | undefined {
-  return polygonOf(e);
+  return edgeOf(e);
 }
 
 /**
- * Where the line from an object's centre toward a point leaves its outline: the ellipse's or the
- * polygon's of a shape drawn so, the box's of everything else.
+ * Where the line from an object's centre toward a point leaves its outline: the ellipse's, or the
+ * edge of a shape drawn with straight or curved lines, the box's of everything else.
  */
 export function outline(e: Element, toward: Point): Point {
   // A turned object is crossed in its own frame, and the crossing turned back onto the board.

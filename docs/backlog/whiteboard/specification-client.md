@@ -1209,6 +1209,22 @@ by five kinds are at most fifty-five small definitions. The export writes the sa
 | becomes a card (`Board.toCard`, `PKG/scene.ts:280-294`) | stays attached: the id stays; its sides stay |
 | is moved by another person while I drag the connector's end | my end follows the new outline on release |
 
+**As C built it.** §6.1 named the ellipse and the straight-edged outlines; a curved outline's end
+was met on its box, so a line ended in the air beside a cloud (its top about 0.2·h inside the box)
+or a speech bubble (its body ends at 0.75·h). Every outline's end is met on the line drawn:
+`edgeOf` (`PKG/shapes.ts`) follows a curved outline's path, the one `shapePath` draws, as a
+polygon. §6.2's table is kept, and a route never enters its own end objects: where a row's points
+would (facing sides closer than `2L`, a perpendicular row's bend through the other object), the
+angled route is the shortest one at right angles, with up to three bends between the stubs, that
+leaves and enters along the sides' normals and keeps out of both objects; where none does
+(overlapping objects), the row. A curve whose cubic would enter an end object (sides that face away
+from each other) follows that angled route with its corners rounded. A curve is sampled at most 8
+units apart, so a press on the drawn curve is within reach of it. Every write of a connector's
+place passes `placeOfEnds`, within the server's 100,000, and every object written passes
+`normalised` (`PKG/normal.ts`), the client's copy of the server's `CheckScene`. *Swap ends* runs the
+line the other way: the ends trade objects, sides and free points, and the heads, which belong to
+the start and the end, now point at the other object.
+
 ---
 
 ## 7. Tables
