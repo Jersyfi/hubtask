@@ -10,7 +10,7 @@
   import { actsOf, runAct } from '../objectacts.ts';
   import type { BoardStore } from '../store/BoardStore.svelte.ts';
 
-  const { store }: { store: BoardStore } = $props();
+  const { store, room }: { store: BoardStore; room: HTMLElement | null } = $props();
   const chosen = $derived(store.chosen);
   const items = $derived(store.menu ? actsOf(store) : []);
   const label = $derived(store.selected.length > 1
@@ -18,5 +18,5 @@
     : t(`app.whiteboards.kind_${chosen && isKnownKind(chosen.kind) ? chosen.kind.toLowerCase() : 'unknown'}`));
 </script>
 
-<ContextMenu {label} {items} point={store.menu?.at ?? { x: 0, y: 0 }} isByKeyboard={!!store.menu?.isByKeyboard} isOpen={!!store.menu && store.writable && store.selected.length > 0}
+<ContextMenu {label} {items} point={store.menu?.at ?? { x: 0, y: 0 }} isByKeyboard={!!store.menu?.isByKeyboard} isOpen={!!store.menu && store.writable && store.selected.length > 0} {room}
   onselect={(id) => runAct(store, id)} onClose={() => (store.menu = undefined)} />

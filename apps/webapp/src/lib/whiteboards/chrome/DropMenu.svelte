@@ -10,7 +10,7 @@
   import { t } from '../../i18n/i18n.svelte.ts';
   import type { BoardStore } from '../store/BoardStore.svelte.ts';
 
-  const { store }: { store: BoardStore } = $props();
+  const { store, room }: { store: BoardStore; room: HTMLElement | null } = $props();
 
   const items = $derived<MenuItem[]>([
     { id: 'STICKY', label: t('app.whiteboards.drop_note'), icon: 'sticky-note' },
@@ -27,6 +27,7 @@
   {items}
   point={store.dropping?.client ?? { x: 0, y: 0 }}
   isOpen={!!store.dropping && store.writable}
+  {room}
   onselect={(id) => store.dropPut(id as 'STICKY' | 'SHAPE' | 'TEXT' | 'COPY' | 'LINE')}
   onClose={() => {
     // A choice closes the menu first and then puts; Escape or a press elsewhere only closes it.

@@ -5,11 +5,14 @@
   // something that is no element of its own - an object on a board. The point is a zero box laid
   // out by `rectAnchor`, and the surface takes `openOverlay` as `Menu` does: a place in the layers'
   // register, `Escape`, a press outside. The keys are `Menu`'s: arrows, Home, End, type-ahead; Tab
-  // closes it and moves on. On a phone's width it is a sheet from the foot, as `Menu` is.
+  // closes it and moves on. On a phone's width it is a sheet from the foot, as `Menu` is. Given a
+  // `room` - a canvas's room between its islands - it stays inside that element's box: opened lower
+  // or further along than the room holds, it moves up and back, and a menu taller than the room
+  // scrolls inside it (`pointWithin`).
   import Icon from './Icon.svelte';
   import Kbd from './Kbd.svelte';
   import Sheet from './Sheet.svelte';
-  import { rectAnchor } from './anchor.ts';
+  import { holdBlockSize, pointWithin, rectAnchor } from './anchor.ts';
   import { focusReturn, rovingIndex, typeAheadIndex } from './focus.ts';
   import { closeName, isCompactWidth } from './media.ts';
   import { openOverlay, type MenuItem } from './overlay.ts';
@@ -33,9 +36,11 @@
      * it until a key moves it, as `Popover` does.
      */
     isByKeyboard?: boolean;
+    /** The element whose box the menu stays inside; without it, the viewport. */
+    room?: HTMLElement | null;
   }
 
-  const { label, isLabelShown = false, items, point, isOpen, onselect, onClose, isByKeyboard = false }: Props = $props();
+  const { label, isLabelShown = false, items, point, isOpen, onselect, onClose, isByKeyboard = false, room = null }: Props = $props();
   const uid = $props.id();
   const id = `context-menu-${uid}`;
 
@@ -89,11 +94,24 @@
     const panel = surface;
     if (!isOpen || isSheet || !at || !panel) return;
     const anchor = rectAnchor(at);
+    let opensAt = point;
+    let release = () => {};
+    if (room) {
+      // Held to the room and measured before it is tied, so the engine's first place is inside it.
+      const within = room.getBoundingClientRect();
+      const style = getComputedStyle(panel);
+      const px = (value: string) => Number.parseFloat(value) || 0;
+      release = holdBlockSize(panel, within.height - px(style.marginBlockStart) - px(style.marginBlockEnd));
+      const box = panel.getBoundingClientRect();
+      const size = { width: box.width + px(style.marginInlineStart) + px(style.marginInlineEnd), height: box.height + px(style.marginBlockStart) + px(style.marginBlockEnd) };
+      opensAt = pointWithin(point, size, within, getComputedStyle(room).direction === 'rtl' ? 'rtl' : 'ltr');
+    }
     // design-system-lint-ignore: a viewport box, measured from the viewport's left as the browser gives it.
-    anchor.place({ top: point.y, left: point.x, width: 0, height: 0 });
+    anchor.place({ top: opensAt.y, left: opensAt.x, width: 0, height: 0 });
     const shut = openOverlay({ layer: 'popover', trigger: anchor.element, surface: panel, placement: { side: 'block-end', align: 'start' }, onDismiss: () => close() });
     return () => {
       shut();
+      release();
       anchor.release();
     };
   });

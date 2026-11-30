@@ -368,6 +368,30 @@ test('chromium: a quick handle\'s drag let go on the empty board opens the small
   assert.deepEqual(failures, []);
 });
 
+test('chromium: a connector\'s menu opened low on the board stays inside the room between the islands, never over the top bar', async (t) => {
+  const browser = await sharedChromium(t);
+  const tall = [
+    { id: 'top', kind: 'SHAPE', shape: 'RECTANGLE', x: 0, y: 0, width: 160, height: 100, text: 'Top' },
+    { id: 'foot', kind: 'SHAPE', shape: 'RECTANGLE', x: 0, y: 1400, width: 160, height: 100, text: 'Foot' },
+    { id: 'down', kind: 'CONNECTOR', from: 'top', to: 'foot', route: 'STRAIGHT', start: 'NONE', end: 'ARROW', x: 0, y: 0, width: 0, height: 0 },
+  ];
+  const { page, context, failures } = await open(browser, tall);
+  t.after(() => context.close());
+  await clickAt(page, 80, 1320, { button: 'right' });
+  const menu = page.locator('[data-context-menu]');
+  await menu.waitFor({ timeout: 5_000 });
+  const drawn = await menu.boundingBox();
+  for (const island of await page.locator('[data-board-island]').all()) {
+    const at = await island.boundingBox();
+    if (!at || at.height === 0) continue;
+    const overlaps = drawn.x < at.x + at.width && at.x < drawn.x + drawn.width && drawn.y < at.y + at.height && at.y < drawn.y + drawn.height;
+    assert.ok(!overlaps, `the menu covers an island: ${JSON.stringify([drawn, at])}`);
+  }
+  const bar = await page.locator('header, [role=banner]').first().boundingBox();
+  if (bar) assert.ok(drawn.y >= bar.y + bar.height, `the menu opens over the top bar: ${drawn.y} above ${bar.y + bar.height}`);
+  assert.deepEqual(failures, []);
+});
+
 test('chromium: a locked connector has no end handles; an end let go on a locked object attaches there, which does not change it (W-10, §5.4)', async (t) => {
   const browser = await sharedChromium(t);
   const lockedLine = ELEMENTS.map((e) => (e.id === 'c1' ? { ...e, locked: true } : e));

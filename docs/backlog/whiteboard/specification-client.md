@@ -1597,7 +1597,9 @@ before the board uses it, in wave 7 (`docs/design/design-system.md` §4).
 * Its **room** is an element laid over the stage between the top islands' band and the dock's band
   (the islands' heights are tokens: `--density-control-md-min` plus `--sp-200`, as
   `CANVAS:2412, 2445` use them). Anchor positioning flips and shifts the bar inside that room, so it
-  never covers an island or the dock.
+  never covers an island or the dock. The object's menu and the small menu at a line's free end
+  (`ContextMenu`) stay inside the same room: opened lower or further along than it holds, they
+  move up and back, and one taller than the room scrolls inside it (`pointWithin`).
 * The box it anchors to is the selection's box **with a chosen frame's name included**, so the bar
   never covers that name; for a selection taller than the room, the box is clipped to the room and
   the bar stands at the room's top.

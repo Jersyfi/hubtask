@@ -565,6 +565,40 @@ export function boxWithin(box: Box, frame: Frame, dir: 'ltr' | 'rtl' = 'ltr'): P
   return { blockStart, inlineStart, inlineSize: box.width, blockSize: box.height };
 }
 
+/**
+ * Where a menu opened at a point inside a room - a canvas's room between its islands - opens so its
+ * box stays in the room: at the point where it fits below and after it, else moved up and back
+ * until it meets the room's foot and end edge, never past the room's top and start. A menu taller
+ * than the room opens at the room's top, its block size held to the room (`holdBlockSize`).
+ */
+export function pointWithin(
+  point: { x: number; y: number },
+  size: { width: number; height: number },
+  room: { top: number; left: number; right: number; bottom: number },
+  dir: 'ltr' | 'rtl',
+): { x: number; y: number } {
+  const clamp = (v: number, low: number, high: number) => Math.max(low, Math.min(high, v));
+  const y = clamp(point.y, room.top, Math.max(room.top, room.bottom - size.height));
+  const x = dir === 'rtl'
+    ? clamp(point.x, Math.min(room.right, room.left + size.width), room.right)
+    : clamp(point.x, room.left, Math.max(room.left, room.right - size.width));
+  return { x, y };
+}
+
+/** Holds an overlay's block size to at most a length, so it scrolls inside past it; answers the release. */
+export function holdBlockSize(overlay: HTMLElement, size: number): () => void {
+  const id = `hbt-held-${++sequence}`;
+  overlay.dataset.hbtHeld = id;
+  const target = stylesheet();
+  const rule = ruleFor(target, `[data-hbt-held='${id}']`);
+  // Above the surface's own cap, which a component's stylesheet sets for the viewport.
+  rule.style.setProperty('max-block-size', `${Math.max(0, size)}px`, 'important');
+  return () => {
+    drop(target, rule);
+    delete overlay.dataset.hbtHeld;
+  };
+}
+
 export interface RectAnchor {
   /** The element an overlay is anchored to with `anchorTo`. */
   readonly element: HTMLElement;

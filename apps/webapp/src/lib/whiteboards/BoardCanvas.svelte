@@ -186,6 +186,7 @@
     store.choose([id]);
     store.view = fit(store.view, box(e.kind === 'FRAME' ? e : { ...e, x: e.x - 200, y: e.y - 200, width: e.width + 400, height: e.height + 400 }));
   }
+  let menuRoom = $state<HTMLElement | null>(null);
 </script>
 
 <div class="board" data-board data-page-kind="work">
@@ -200,8 +201,11 @@
   >
     <Stage {store} {presence} {sessionState} />
     <SelectionBar {store} {collections} />
-    <ObjectMenu {store} />
-    <DropMenu {store} />
+    <!-- The room between the top islands' band and the dock's band, as the bar's (§11.2): the object's
+         menu and the small menu stay inside it, never over an island. -->
+    <div class="menu-room" bind:this={menuRoom} aria-hidden="true" data-beside-pane={store.pane === undefined ? undefined : ''}></div>
+    <ObjectMenu {store} room={menuRoom} />
+    <DropMenu {store} room={menuRoom} />
     <TextEditor {store} />
     <FirstUse {store} {onbegin} />
 
@@ -256,6 +260,13 @@
   }
   /* Clipped, not hidden: nothing in it - a tall field's caret - scrolls the board's frame away. */
   .stage { position: relative; block-size: 100%; min-block-size: 0; overflow: clip; background: var(--bg-canvas); }
+  .menu-room {
+    position: absolute;
+    inset-inline: var(--sp-100);
+    inset-block: calc(var(--sp-200) + var(--density-control-md-min));
+    pointer-events: none;
+  }
+  .menu-room[data-beside-pane] { inset-inline-end: calc(var(--sp-200) + min(var(--layout-pane-width), 100% - 2 * var(--sp-200)) + var(--sp-100)); }
   /* Following someone: a frame in their colour round the board (W-5). */
   .stage.following { box-shadow: inset 0 0 0 var(--bw-ring) var(--follow); }
 

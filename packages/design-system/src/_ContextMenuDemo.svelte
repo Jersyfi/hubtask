@@ -4,7 +4,7 @@
   import ContextMenu from './ContextMenu.svelte';
   import type { MenuItem } from './overlay.ts';
 
-  const { corner = 'none', isPutting = false }: { corner?: 'none' | 'top-start' | 'top-end' | 'bottom-start' | 'bottom-end'; isPutting?: boolean } = $props();
+  const { corner = 'none', isPutting = false, isInRoom = false }: { corner?: 'none' | 'top-start' | 'top-end' | 'bottom-start' | 'bottom-end'; isPutting?: boolean; isInRoom?: boolean } = $props();
 
   /** A canvas's small menu of what to put at a point: its name as its head, a line under two items. */
   const PUT: MenuItem[] = [
@@ -46,7 +46,7 @@
   <p>Right-click anywhere here.</p>
   {#if chosen}<p>Chosen: {chosen}</p>{/if}
 </div>
-<ContextMenu label={isPutting ? 'Put here' : 'Note'} isLabelShown={isPutting} items={isPutting ? PUT : ACTS} point={open ?? { x: 0, y: 0 }} isOpen={!!open} onselect={(id) => (chosen = id)} onClose={() => (open = undefined)} />
+<ContextMenu label={isPutting ? 'Put here' : 'Note'} isLabelShown={isPutting} items={isPutting ? PUT : ACTS} point={open ?? { x: 0, y: 0 }} isOpen={!!open} room={isInRoom ? area : null} onselect={(id) => (chosen = id)} onClose={() => (open = undefined)} />
 
 <style>
   .area {
