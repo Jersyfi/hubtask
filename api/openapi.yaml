@@ -42257,6 +42257,19 @@ components:
         progress:
           $ref: "#/components/schemas/EntryProgress"
           description: On a group's head only, and only where available.
+        rollup:
+          type: object
+          additionalProperties:
+            type: [string, "null"]
+            description: A decimal, a moment, or null.
+          description: >
+            On a group's head only, on a query with `rollup`, and only where available: the figures
+            asked over what lies below the head, as each entry of the query answers them.
+        rollup_truncated:
+          type: boolean
+          description: >
+            On a group's head only, beside `rollup`: true where more than 10 000 entries lie below
+            the head; `rollup` then covers the first 10 000 in tree order.
 
     EntryProgress:
       type: object

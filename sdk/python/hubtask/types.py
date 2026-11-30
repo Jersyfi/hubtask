@@ -5118,6 +5118,8 @@ class EntryParentRef(TypedDict, total=False):
     is_completed: bool
     trashed: bool
     progress: "EntryProgress"
+    rollup: dict[str, Any]
+    rollup_truncated: bool
 
 class EntryProgress(TypedDict, total=False):
     """How many of the entry's children in the tree and its parts in other places, one level down, neither archived nor trashed, are done - counting only those the reader may read. Computed at the read, never stored or synchronised. On a read of one entry and on the parts `listEntryParts` answers."""

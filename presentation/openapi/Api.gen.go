@@ -19017,9 +19017,15 @@ type EntryParentRef struct {
 
 	// Progress On a group's head only, and only where available.
 	Progress *EntryProgress `json:"progress,omitempty"`
-	Status   *string        `json:"status,omitempty"`
-	Title    *string        `json:"title,omitempty"`
-	Trashed  *bool          `json:"trashed,omitempty"`
+
+	// Rollup On a group's head only, on a query with `rollup`, and only where available: the figures asked over what lies below the head, as each entry of the query answers them.
+	Rollup *map[string]*string `json:"rollup,omitempty"`
+
+	// RollupTruncated On a group's head only, beside `rollup`: true where more than 10 000 entries lie below the head; `rollup` then covers the first 10 000 in tree order.
+	RollupTruncated *bool   `json:"rollup_truncated,omitempty"`
+	Status          *string `json:"status,omitempty"`
+	Title           *string `json:"title,omitempty"`
+	Trashed         *bool   `json:"trashed,omitempty"`
 
 	// Type Extensible; /meta/capabilities returns the valid values.
 	Type *ItemType `json:"type,omitempty"`
