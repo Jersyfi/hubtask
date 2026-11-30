@@ -93,10 +93,10 @@ export const DESTINATIONS: readonly Destination[] = [
   // lists places, not acts (`primary`'s `hasCapture`).
   { id: 'capture', group: 'primary', icon: 'plus', code: 'app.nav.capture', target: { kind: 'capture' }, routes: [] },
   { id: 'jumble', group: 'primary', icon: 'jumble', code: 'app.nav.jumble', target: { kind: 'route', path: '/jumble' }, routes: ['jumble'], words: 'app.nav.words_jumble' },
-  // What waits for the reader's yes (UC-SVC-09 check 1): a place of the column, where the service
-  // desk is on - the approvals are the desk's (user-experience.md §2.1). The phone reaches it
-  // through *More*.
-  { id: 'approvals', group: 'primary', icon: 'user-check', code: 'app.nav.approvals', target: { kind: 'route', path: '/approvals' }, routes: ['approvals'], module: 'SERVICE_DESK', isOffBar: true },
+  // What waits for the reader's yes (UC-SVC-09 check 1): a place of the column, where Workflows is
+  // on - approvals are Workflows' option, with or without the desk (UC-WRK-50 check 15). The phone
+  // reaches it through *More*.
+  { id: 'approvals', group: 'primary', icon: 'user-check', code: 'app.nav.approvals', target: { kind: 'route', path: '/approvals' }, routes: ['approvals'], module: 'WORKFLOWS', isOffBar: true },
   // The account group: what the avatar opens. Reachable from every screen, because the profile
   // is where somebody goes when the product is speaking to them in the wrong language — which is
   // exactly the moment a buried link is no use.

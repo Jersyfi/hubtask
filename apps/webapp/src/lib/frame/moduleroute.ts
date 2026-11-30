@@ -22,7 +22,7 @@ const ROUTE_MODULES: Readonly<Record<string, string>> = {
   'assets-sources': 'ASSETS',
   'assets-settings': 'ASSETS',
   'assets-settings-section': 'ASSETS',
-  approvals: 'SERVICE_DESK',
+  approvals: 'WORKFLOWS',
   notes: 'KNOWLEDGE',
   'hub-posts': 'POSTS',
   // The hub tools' pages (the navigation concept §2.4): an old link to a tool switched off says so.

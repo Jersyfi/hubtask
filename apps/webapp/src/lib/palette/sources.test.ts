@@ -243,7 +243,7 @@ test('a collection named in the palette offers its views as Go to, by what its h
 // §6.11: before anything is typed, *Schnell* goes to Today, the inbox, what waits for one's yes
 // and each product switched on, by the routes the column uses.
 test('the quick go-tos are Today, the inbox, the approvals and the products on', () => {
-  const offers = goToOffers({ ...MEMBER_REACH, modulesOn: ['SERVICE_DESK', 'KNOWLEDGE', 'GOALS'] }, t);
+  const offers = goToOffers({ ...MEMBER_REACH, modulesOn: ['WORKFLOWS', 'SERVICE_DESK', 'KNOWLEDGE', 'GOALS'] }, t);
   assert.deepEqual(ids(offers), ['goto:workspace', 'goto:jumble', 'goto:approvals', 'goto:product:pages', 'goto:product:desk', 'goto:product:goals']);
   assert.ok(offers.every((offer) => offer.kind === 'action'));
   assert.deepEqual(offers.map((offer) => (offer.target.kind === 'route' ? offer.target.path : '')), ['/', '/jumble', '/approvals', '/pages', '/desk', '/goals']);
