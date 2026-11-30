@@ -77,8 +77,9 @@ Never two full verification runs at once; nothing runs beside `make gate-selftes
 | S13 Coherence pass | open | | |
 | S14 Presentation | open | | |
 
-**Next step (S8):** P1 of [`stages/s8.md`](./stages/s8.md), the field *Parent* on an opened
-entry. The owner's open items stand under [*Decisions*](#decisions). R15 of S3 moves to S13.
+**Next step (S8):** P2 of [`stages/s8.md`](./stages/s8.md), giving and clearing a parent in
+another place, after the two differences of the details rail its record names; P1 and P3 are done.
+The owner's open items stand under [*Decisions*](#decisions). R15 of S3 moves to S13.
 
 ## Decisions
 
