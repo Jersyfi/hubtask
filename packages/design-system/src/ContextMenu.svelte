@@ -27,9 +27,15 @@
     onselect: (id: string) => void;
     /** Called by Escape, a press outside, Tab and every choice. */
     onClose: () => void;
+    /**
+     * Whether a key opened it (Shift+F10, the menu key): its first item wears the keyboard's ring.
+     * Opened by a pointer - a right click, a long press, a drag let go - it takes the focus without
+     * it until a key moves it, as `Popover` does.
+     */
+    isByKeyboard?: boolean;
   }
 
-  const { label, isLabelShown = false, items, point, isOpen, onselect, onClose }: Props = $props();
+  const { label, isLabelShown = false, items, point, isOpen, onselect, onClose, isByKeyboard = false }: Props = $props();
   const uid = $props.id();
   const id = `context-menu-${uid}`;
 
@@ -46,7 +52,7 @@
   $effect(() => {
     if (!isOpen) return;
     opener = document.activeElement;
-    isPointed = !(opener instanceof HTMLElement || opener instanceof SVGElement) || !opener.matches(':focus-visible');
+    isPointed = !isByKeyboard;
     active = 0;
   });
 
@@ -75,7 +81,7 @@
 
   $effect(() => {
     if (!isOpen || isSheet || !list) return;
-    list.querySelectorAll<HTMLElement>('[role="menuitem"]')[active]?.focus(isPointed ? { focusVisible: false } : undefined);
+    list.querySelectorAll<HTMLElement>('[role^="menuitem"]')[active]?.focus(isPointed ? { focusVisible: false } : undefined);
   });
 
   $effect(() => {
@@ -106,7 +112,8 @@
         <button
           type="button"
           class="item"
-          role="menuitem"
+          role={item.isChecked === undefined ? 'menuitem' : 'menuitemradio'}
+          aria-checked={item.isChecked}
           data-destructive={item.isDestructive ? 'true' : undefined}
           tabindex={index === active ? 0 : -1}
           aria-disabled={item.disabledReason !== undefined ? 'true' : undefined}
@@ -118,6 +125,8 @@
           <span class="label">{item.label}</span>
           {#if item.shortcut}
             <span class="shortcut" aria-hidden="true">{#each item.shortcut.drawn as key (key)}<Kbd size="sm">{key}</Kbd>{/each}</span>
+          {:else if item.isChecked}
+            <span class="tick" aria-hidden="true"><Icon name="check" size="sm" /></span>
           {/if}
           {#if item.description}<span id={`${id}-${item.id}-description`} class="description">{item.description}</span>{/if}
           {#if item.disabledReason !== undefined}<span id={`${id}-${item.id}-reason`} class="reason">{item.disabledReason}</span>{/if}
@@ -173,6 +182,7 @@
   .item[aria-disabled='true'] { color: var(--text-subtle); cursor: not-allowed; }
   .label { grid-column: 2; overflow-wrap: anywhere; }
   .shortcut { grid-column: 3; display: inline-flex; gap: var(--sp-025); padding-inline-start: var(--sp-200); }
+  .tick { grid-column: 3; display: inline-flex; padding-inline-start: var(--sp-200); color: var(--text-brand); }
   .reason { grid-column: 2; color: var(--text-secondary); font-size: var(--fs-075); }
   /* A quieter line under the label, as Menu draws it. */
   .description { grid-column: 2; color: var(--text-secondary); font-size: var(--fs-075); overflow-wrap: anywhere; }

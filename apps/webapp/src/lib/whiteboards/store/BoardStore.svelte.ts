@@ -110,7 +110,8 @@ export class BoardStore {
   /** A popover of the bar the object's menu asks for: the bar opens it and clears this. */
   asked = $state<'shape.outline' | undefined>(undefined);
   /** The object's menu, open at a point of the window (client pixels). */
-  menu = $state<{ at: Point } | undefined>(undefined);
+  /** The object's menu: where it opens, and whether a key opened it (its first row then wears the keyboard's ring). */
+  menu = $state<{ at: Point; isByKeyboard?: boolean } | undefined>(undefined);
   /**
    * A quick handle's line let go on the empty board (§5.8): the object it leaves, its side, the
    * board point it ends at and the window point the small menu opens at. The line is drawn as a

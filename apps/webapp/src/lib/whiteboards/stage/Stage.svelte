@@ -237,10 +237,10 @@
   }
 
   /** The object's menu at a point of the window: at the pointer, or at the chosen object's top end corner. */
-  function openMenu(at: Point, target?: string) {
+  function openMenu(at: Point, target?: string, isByKeyboard = false) {
     if (target && !store.selected.includes(target)) store.choose([target]);
     if (store.selected.length === 0 || !store.writable) return;
-    store.menu = { at };
+    store.menu = { at, isByKeyboard };
   }
 
   function contextMenu(event: MouseEvent) {
@@ -320,7 +320,7 @@
         // At the choice's top end corner, as the pointer is not where the keyboard acts.
         const area = bounds(store.selected.map((id) => byId.get(id)).filter((e): e is Element => !!e), byId);
         const rect = store.parts.surface?.getBoundingClientRect();
-        if (area && rect) openMenu({ x: rect.x + (area.right - store.view.x) * store.view.zoom, y: rect.y + (area.top - store.view.y) * store.view.zoom });
+        if (area && rect) openMenu({ x: rect.x + (area.right - store.view.x) * store.view.zoom, y: rect.y + (area.top - store.view.y) * store.view.zoom }, undefined, true);
         break;
       }
       case 'remove': store.remove(); break;

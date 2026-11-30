@@ -18,5 +18,5 @@
     : t(`app.whiteboards.kind_${chosen && isKnownKind(chosen.kind) ? chosen.kind.toLowerCase() : 'unknown'}`));
 </script>
 
-<ContextMenu {label} {items} point={store.menu?.at ?? { x: 0, y: 0 }} isOpen={!!store.menu && store.writable && store.selected.length > 0}
+<ContextMenu {label} {items} point={store.menu?.at ?? { x: 0, y: 0 }} isByKeyboard={!!store.menu?.isByKeyboard} isOpen={!!store.menu && store.writable && store.selected.length > 0}
   onselect={(id) => runAct(store, id)} onClose={() => (store.menu = undefined)} />

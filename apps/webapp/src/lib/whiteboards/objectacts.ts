@@ -10,6 +10,9 @@
 import type { MenuItem } from '@hubtask/design-system/components';
 import { ALIGNS, ROUTES, TURNING, copy, isKnownKind, type Align, type Element, type Order, type TreeDirection } from '@hubtask/whiteboard';
 
+/** A route's glyph in the object's menu. */
+const ROUTE_GLYPHS = { STRAIGHT: 'move-up-right', ELBOW: 'corner-down-right', CURVED: 'spline' } as const;
+
 import { announcer } from '../announce.svelte.ts';
 import { notesInFrame } from '../data/whiteboards.ts';
 import { t } from '../i18n/i18n.svelte.ts';
@@ -80,7 +83,8 @@ export function actsOf(store: BoardStore): MenuItem[] {
       ...(chosen?.kind === 'LINK' ? [{ id: 'address', label: t('app.whiteboards.link_address'), icon: 'link' as const }] : []),
       // The twenty outlines are pictures in the bar's popover (L-8): the menu opens it rather than listing them.
       ...(chosen?.kind === 'SHAPE' ? [{ id: 'outline', label: t('app.whiteboards.outline_pick'), icon: 'shapes' as const }] : []),
-      ...(chosen?.kind === 'CONNECTOR' ? ROUTES.map((each) => ({ id: `route:${each}`, label: t(`app.whiteboards.route_${each.toLowerCase()}`), icon: 'move-up-right' as const })) : []),
+      // Each route by its own glyph, the one the line takes ticked.
+      ...(chosen?.kind === 'CONNECTOR' ? ROUTES.map((each) => ({ id: `route:${each}`, label: t(`app.whiteboards.route_${each.toLowerCase()}`), icon: ROUTE_GLYPHS[each], isChecked: each === (chosen.route ?? 'STRAIGHT') })) : []),
       ...(chosen?.kind === 'CONNECTOR' ? [
         { id: 'sides.auto', label: t('app.whiteboards.connector_sides_auto'), icon: 'move-up-right' as const },
         { id: 'swap', label: t('app.whiteboards.connector_swap'), icon: 'move-up-right' as const },

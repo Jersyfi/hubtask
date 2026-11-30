@@ -261,6 +261,7 @@ export const DECLARED = {
     // A line's look, a connector's route and its label on the selection bar (scenes select, connect).
     'pen-line': 'pen-line',
     'spline': 'spline',
+    'corner-down-right': 'corner-down-right', // a connector's angled route in its object's menu
     'captions': 'captions',
     'list-ordered': 'list-ordered',
     smile: 'face-slightly-smiling',
