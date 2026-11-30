@@ -79,6 +79,13 @@ export const gantt: Story = {
   args: { mode: 'gantt' },
 };
 
+export const levels: Story = {
+  name: 'Nested by level, numbered',
+  about:
+    'The classic project tree of scene #s9 on the light look: each row its outline number in a column before the indent, its level’s symbol in the level’s tile, a phase’s title bold. A bar takes its level’s colour; a parent without dates of its own spans what is below it as a hatched, dashed band and cannot be carried, a work package keeps its own dates, an activity with one date is a point (UC-WRK-49 check 5).',
+  args: { mode: 'levels' },
+};
+
 export const yearScale: Story = {
   name: 'Three years, ruled by years',
   about:

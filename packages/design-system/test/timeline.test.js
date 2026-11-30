@@ -1,0 +1,37 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright (c) 2026 Jérôme Bastian Winkel
+
+// Timeline (design-system.md §4), checked without a browser: what a tree nested by level needs of
+// the axis (scene #s9), as a reading of its source - the bargain `conventions.test.js` makes.
+
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const sourceDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', 'src');
+const source = fs.readFileSync(path.join(sourceDir, 'Timeline.svelte'), 'utf8');
+const markup = source.slice(source.lastIndexOf('</script>'), source.indexOf('<style>'));
+const style = source.slice(source.indexOf('<style>'));
+
+test('a row may carry its outline number, its level symbol and colour, and a strong title', () => {
+  assert.match(source, /readonly outlineNumber\?: string;/);
+  assert.match(source, /readonly icon\?: IconName;/);
+  assert.match(source, /readonly colorToken\?: string;/);
+  assert.match(source, /readonly hasStrongTitle\?: boolean;/);
+  assert.match(source, /numberHead\?: string;/);
+});
+
+test('a numbered tree draws the number before the indent, on every row, under its head', () => {
+  assert.match(markup, /\{#if isNumbered\}<span class="number" title=\{entry\.row\.outlineNumber\}>/);
+  assert.match(markup, /<span class="head-number">\{numberHead\}<\/span>/);
+  assert.match(style, /\.lead\[data-numbered\] \{ padding-inline-start: 0; \}/);
+  assert.match(style, /\.lead\[data-numbered\]\[data-depth='4'\] \.number \{ margin-inline-end: var\(--sp-500\); \}/);
+});
+
+test('in the light look a bar takes its level colour, and a span without dates is hatched and dashed', () => {
+  assert.match(markup, /data-color=\{isFilled && !entry\.row\.tone && entry\.row\.colorToken \? entry\.row\.colorToken : undefined\}/);
+  assert.match(style, /\.cell\[data-color='amber'\] \{ --bar-bg: var\(--label-amber-bg\); --bar-fg: var\(--label-amber-fg\); \}/);
+  assert.match(style, /\.cell\[data-filled\]\[data-summary\]\[data-color\] \{[^}]*repeating-linear-gradient\(135deg[^}]*border-block: var\(--bw-thick\) dashed var\(--bar-fg\);/);
+});

@@ -52,7 +52,9 @@
 
   import { HOLD_MS, columnAt, hasLeftTheHandle } from './reorder.ts';
   import VisuallyHidden from './VisuallyHidden.svelte';
+  import ProductTile from './ProductTile.svelte';
   import { rovingIndex } from './focus.ts';
+  import type { IconName } from './icons/index.ts';
 
   /** One entry on the axis. Both dates absent means it cannot be placed and is trayed instead. */
   export interface TimelineRow {
@@ -85,6 +87,20 @@
     readonly note?: string;
     /** A colour of the chart's categorical palette (1-7), when bars are coloured by a field. */
     readonly tone?: number;
+    /**
+     * The row's outline number - "1.1.2", `outlineNumber` in structure.ts - in a column before
+     * the indent, where the tree is numbered (scene #s9).
+     */
+    readonly outlineNumber?: string;
+    /** The level's symbol before the title, in a tile of `colorToken` where one is given. */
+    readonly icon?: IconName;
+    /**
+     * One of the ten label tokens: the level's colour, for the tile and, in the light look, the
+     * bar, unless `tone` colours the bar by a field.
+     */
+    readonly colorToken?: string;
+    /** A title drawn bold, as #s9 draws a phase's. */
+    readonly hasStrongTitle?: boolean;
   }
 
   /** One outline column left of the axis (a Gantt's start, end, duration): its id and its head. */
@@ -196,6 +212,8 @@
     look?: 'light' | 'gantt';
     /** The head over the titles (*Entry*, *Task*); without it the titles have none. */
     titleHead?: string;
+    /** The head over the outline numbers (*No.*), where the rows carry them. */
+    numberHead?: string;
     /** Outline columns between the titles and the axis; their cells are `outlineCell`'s. */
     outline?: readonly TimelineColumn[];
     outlineCell?: Snippet<[string, string]>;
@@ -231,6 +249,7 @@
     resizeLabel,
     look = 'gantt',
     titleHead,
+    numberHead,
     outline = [],
     outlineCell,
     hasWeekends = false,
@@ -296,6 +315,8 @@
     return Number.isNaN(last) || last <= at.last ? undefined : last;
   }
 
+  /** A tree numbered anywhere is numbered in a column on every row, so the titles line up. */
+  const isNumbered = $derived(rows.some((row) => row.outlineNumber !== undefined));
   /** The indent step a depth is drawn at; deeper than four is drawn as four. */
   const depthOf = (row: TimelineRow) => String(Math.min(4, Math.max(0, row.depth ?? 0)));
 
@@ -708,7 +729,7 @@
         <!-- The heads of the titles and the outline columns, in the axis's margin: the axis keeps
              its columns where the tracks have them. -->
         <div class="heads" aria-hidden="true">
-          <span class="head-title">{titleHead ?? ''}</span>
+          <span class="head-title">{#if numberHead && isNumbered}<span class="head-number">{numberHead}</span>{/if}{titleHead ?? ''}</span>
           {#each outline as column (column.id)}<span class="outline-cell" data-narrow={column.isNarrow ? '' : undefined}>{column.label}</span>{/each}
         </div>
       {/if}
@@ -738,10 +759,13 @@
             onfocusin={() => (lit = entry.row.id)}
             onfocusout={() => { if (lit === entry.row.id) lit = undefined; }}
           >
-            <span class="lead" data-depth={depthOf(entry.row)}>
+            <span class="lead" data-depth={depthOf(entry.row)} data-numbered={isNumbered ? '' : undefined}>
+              {#if isNumbered}<span class="number" title={entry.row.outlineNumber}>{entry.row.outlineNumber ?? ''}</span>{/if}
+              {#if entry.row.icon}<span class="tile" aria-hidden="true"><ProductTile icon={entry.row.icon} color={entry.row.colorToken} size="sm" /></span>{/if}
               <button
                 type="button"
                 class="title"
+                data-strong={entry.row.hasStrongTitle ? '' : undefined}
                 data-index={index}
                 data-hold
                 data-current={entry.row.id === currentId ? '' : undefined}
@@ -786,6 +810,7 @@
                   data-critical={isFilled && entry.row.isCritical ? '' : undefined}
                   data-done={isFilled && entry.row.isDone ? '' : undefined}
                   data-tone={isFilled && entry.row.tone ? String(entry.row.tone) : undefined}
+                  data-color={isFilled && !entry.row.tone && entry.row.colorToken ? entry.row.colorToken : undefined}
                   data-weekend={weekendColumns.has(column) ? '' : undefined}
                   data-slack={entry.slack !== undefined && column > entry.at.last && column <= entry.slack ? '' : undefined}
                 >
@@ -1053,6 +1078,33 @@
   .lead[data-depth='2'] { padding-inline-start: var(--sp-300); }
   .lead[data-depth='3'] { padding-inline-start: var(--sp-400); }
   .lead[data-depth='4'] { padding-inline-start: var(--sp-500); }
+
+  /* A numbered tree (scene #s9): the number stands before the indent, so the titles of a level
+     line up however long their numbers grow; the indent is the space after the number. */
+  .lead[data-numbered] { padding-inline-start: 0; }
+  .number,
+  .head-number {
+    flex: none;
+    box-sizing: border-box;
+    inline-size: var(--layout-level-number);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .head-number { display: inline-block; }
+  .number {
+    color: var(--text-subtle);
+    font-family: var(--font-mono);
+    font-size: var(--fs-050);
+    font-weight: var(--fw-semibold);
+    font-variant-numeric: tabular-nums;
+  }
+  .lead[data-numbered][data-depth='1'] .number { margin-inline-end: var(--sp-150); }
+  .lead[data-numbered][data-depth='2'] .number { margin-inline-end: var(--sp-300); }
+  .lead[data-numbered][data-depth='3'] .number { margin-inline-end: var(--sp-400); }
+  .lead[data-numbered][data-depth='4'] .number { margin-inline-end: var(--sp-500); }
+  .tile { display: inline-flex; flex: none; }
+  .title[data-strong] { font-weight: var(--fw-semibold); }
 
   .lanes { display: flex; flex-direction: column; }
 
@@ -1428,6 +1480,40 @@
     box-shadow: inset 0 0 0 var(--bw-hairline) var(--accent-primary);
   }
   .timeline[data-look='light'] .cell[data-filled][data-summary] { background: var(--text-primary); }
+
+  /* In the light look a bar takes its level's colour (scene #s9); a parent without dates of its
+     own spans what is below as a hatched, dashed band, so it does not read as dates set. */
+  .cell[data-color='slate'] { --bar-bg: var(--label-slate-bg); --bar-fg: var(--label-slate-fg); }
+  .cell[data-color='blue'] { --bar-bg: var(--label-blue-bg); --bar-fg: var(--label-blue-fg); }
+  .cell[data-color='teal'] { --bar-bg: var(--label-teal-bg); --bar-fg: var(--label-teal-fg); }
+  .cell[data-color='green'] { --bar-bg: var(--label-green-bg); --bar-fg: var(--label-green-fg); }
+  .cell[data-color='lime'] { --bar-bg: var(--label-lime-bg); --bar-fg: var(--label-lime-fg); }
+  .cell[data-color='amber'] { --bar-bg: var(--label-amber-bg); --bar-fg: var(--label-amber-fg); }
+  .cell[data-color='orange'] { --bar-bg: var(--label-orange-bg); --bar-fg: var(--label-orange-fg); }
+  .cell[data-color='red'] { --bar-bg: var(--label-red-bg); --bar-fg: var(--label-red-fg); }
+  .cell[data-color='magenta'] { --bar-bg: var(--label-magenta-bg); --bar-fg: var(--label-magenta-fg); }
+  .cell[data-color='violet'] { --bar-bg: var(--label-violet-bg); --bar-fg: var(--label-violet-fg); }
+  .timeline[data-look='light'] .cell[data-filled][data-color]:not([data-summary]):not([data-milestone]):not([data-done]) {
+    background: var(--bar-bg);
+    box-shadow: inset 0 var(--bw-hairline) var(--bar-fg), inset 0 calc(-1 * var(--bw-hairline)) var(--bar-fg);
+  }
+  .timeline[data-look='light'] .cell[data-filled][data-color][data-first]:not([data-summary]):not([data-milestone]):not([data-done]) {
+    box-shadow: inset var(--bw-hairline) 0 var(--bar-fg), inset 0 var(--bw-hairline) var(--bar-fg), inset 0 calc(-1 * var(--bw-hairline)) var(--bar-fg);
+  }
+  .timeline[data-look='light'] .cell[data-filled][data-color][data-last]:not([data-summary]):not([data-milestone]):not([data-done]) {
+    box-shadow: inset calc(-1 * var(--bw-hairline)) 0 var(--bar-fg), inset 0 var(--bw-hairline) var(--bar-fg), inset 0 calc(-1 * var(--bw-hairline)) var(--bar-fg);
+  }
+  .timeline[data-look='light'] .cell[data-filled][data-color][data-first][data-last]:not([data-summary]):not([data-milestone]):not([data-done]) {
+    box-shadow: inset 0 0 0 var(--bw-hairline) var(--bar-fg);
+  }
+  .timeline[data-look='light'] .cell[data-filled][data-summary][data-color] {
+    box-sizing: border-box;
+    block-size: var(--sp-150);
+    background: repeating-linear-gradient(135deg, var(--bar-bg) 0 var(--sp-050), transparent var(--sp-050) var(--sp-100));
+    border-block: var(--bw-thick) dashed var(--bar-fg);
+  }
+  .timeline[data-look='light'] .cell[data-filled][data-summary][data-color][data-first] { border-inline-start: var(--bw-thick) dashed var(--bar-fg); border-start-start-radius: var(--r-sm); border-end-start-radius: var(--r-sm); }
+  .timeline[data-look='light'] .cell[data-filled][data-summary][data-color][data-last] { border-inline-end: var(--bw-thick) dashed var(--bar-fg); border-start-end-radius: var(--r-sm); border-end-end-radius: var(--r-sm); }
 
   /* A bar's ends are rounded, so a run of day cells reads as one bar. */
   .cell[data-filled][data-first]:not([data-milestone]):not([data-summary]) { border-start-start-radius: var(--r-sm); border-end-start-radius: var(--r-sm); }

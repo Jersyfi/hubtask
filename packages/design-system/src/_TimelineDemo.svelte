@@ -14,7 +14,7 @@
     mode = 'mixed',
     scale = 'day',
     isTrayFolded = false,
-  }: { isTrayFolded?: boolean; mode?: 'mixed' | 'undatedOnly' | 'empty' | 'locked' | 'actions' | 'dependencies' | 'gantt'; scale?: 'day' | 'week' | 'month' | 'quarter' | 'year' } = $props();
+  }: { isTrayFolded?: boolean; mode?: 'mixed' | 'undatedOnly' | 'empty' | 'locked' | 'actions' | 'dependencies' | 'gantt' | 'levels'; scale?: 'day' | 'week' | 'month' | 'quarter' | 'year' } = $props();
 
   // The entry open beside the timeline, and what a row's menu or a long press last asked for.
   let current = $state<string | undefined>('r2');
@@ -74,6 +74,17 @@
     drawnLinks = [...drawnLinks, { id: `l${drawnLinks.length + 1}`, ...link, label: `${title(link.to)} waits for ${title(link.from)}` }];
   }
 
+  // The classic project tree of scene #s9 on the light look: phases span what is below them
+  // (no dates of their own), work packages carry their own, an activity its one date.
+  const levels: TimelineRow[] = [
+    { id: 'p1', title: 'Preparation', start: '2026-09-07', due: '2026-09-16', kind: 'summary', isLocked: true, outlineNumber: '1', icon: 'flag', colorToken: 'amber', hasStrongTitle: true },
+    { id: 'p2', title: 'Lease and layout', start: '2026-09-07', due: '2026-09-12', kind: 'summary', isLocked: true, depth: 1, outlineNumber: '1.1', icon: 'flag', colorToken: 'amber', hasStrongTitle: true },
+    { id: 'w1', title: 'Sign the lease', start: '2026-09-07', due: '2026-09-10', depth: 2, outlineNumber: '1.1.1', icon: 'work-package', colorToken: 'teal' },
+    { id: 'a1', title: 'Collect the signatures', due: '2026-09-09', depth: 3, outlineNumber: '1.1.1.1', icon: 'activity', colorToken: 'slate' },
+    { id: 'w2', title: 'Order the furniture', start: '2026-09-11', due: '2026-09-16', depth: 1, outlineNumber: '1.2', icon: 'work-package', colorToken: 'teal' },
+    { id: 'p3', title: 'The move', start: '2026-09-17', due: '2026-09-20', outlineNumber: '2', icon: 'flag', colorToken: 'amber', hasStrongTitle: true },
+  ];
+
   // A reader who may change only what is on them: the fit-out and one undated entry are someone
   // else's, so they show where they are and cannot be carried.
   const LOCKED = new Set(['r1', 'r5']);
@@ -86,7 +97,9 @@
           ? rows.map((row) => ({ ...row, isLocked: LOCKED.has(row.id) }))
           : mode === 'gantt'
             ? gantt
-            : rows,
+            : mode === 'levels'
+              ? levels
+              : rows,
   );
 
 
@@ -106,6 +119,9 @@
   to="2026-09-21"
   {scale}
   rows={shown}
+  look={mode === 'levels' ? 'light' : undefined}
+  titleHead={mode === 'levels' ? 'Entry' : undefined}
+  numberHead={mode === 'levels' ? 'No.' : undefined}
   gridlines={mode === 'empty' ? [] : gridlines}
   today="2026-09-11"
   todayLabel="Today is Friday 11 September"
