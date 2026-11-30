@@ -93,9 +93,11 @@ governs, and named here.
 **Triage of 2026-11-29** (every choice marked for the owner up to S4 P12, each checked against the
 code, the specification, the concept and the use cases):
 
-- *For the owner* (open): S9 premise 376, #s10j's one *Customise* panel against design-system.md
-  §11's D-2 (one section per address); D-2 is kept as built until the owner answers.
+- *For the owner* (open): none.
 - *Answered by the owner* on 2026-11-29, each carried as stated:
+  - S9 premise 376, answered on 2026-11-30: the proposal; design-system.md §11's D-2 holds, and
+    *From this hub's products* stays a settings section of its own, not #s10j's one *Customise*
+    panel; built so.
   - S4 premise 185, answered on 2026-11-30: the proposal; UC-IMP-04's *Goal* and check 4 say that
     an issue under an epic of the same project is its child and one under an epic of another
     project implements it (`decision #185`); the import was built so; the use case is `verified`
