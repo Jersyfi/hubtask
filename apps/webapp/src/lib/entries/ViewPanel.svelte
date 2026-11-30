@@ -64,6 +64,9 @@
     onexport: () => void;
     onfeeds: () => void;
     onmanage?: () => void;
+    /** Where the reader may shape a list without a workflow: give it columns, or take its columns off (#s10d). */
+    columns?: 'give' | 'take';
+    oncolumns?: () => void;
   }
 
   let {
@@ -96,6 +99,8 @@
     onexport,
     onfeeds,
     onmanage,
+    columns,
+    oncolumns,
   }: Props = $props();
 
   const LAYOUT_ICONS: Readonly<Record<string, IconName>> = {
@@ -315,6 +320,13 @@
         <Select label={t('app.viewcfg.lanes_by')} options={[{ value: '', label: t('app.viewcfg.no_lanes') }, ...laneParents, ...boardFields]} value={setup.lanesBy} data-lanes-by onchange={(event) => (setup = { ...setup, lanesBy: (event.currentTarget as HTMLSelectElement).value })} />
         <Select label={t('app.viewcfg.columns_by')} options={boardFields} value={setup.columnsBy} onchange={(event) => (setup = { ...setup, columnsBy: (event.currentTarget as HTMLSelectElement).value })} />
         <Switch label={t('app.viewcfg.limits')} checked={setup.limits} onchange={(event) => (setup = { ...setup, limits: (event.currentTarget as HTMLInputElement).checked })} />
+        {#if columns && oncolumns}
+          <!-- The list's own structure, not this view's: under the grouping, as #s10c 2 draws it. -->
+          <button type="button" class="columns" onclick={oncolumns}>
+            <Icon name="columns-3" size="sm" />
+            <span><span class="name">{t(columns === 'give' ? 'app.view.columns_give' : 'app.view.columns_remove')}</span><span class="hint">{t(columns === 'give' ? 'app.view.columns_give_hint' : 'app.view.columns_remove_hint')}</span></span>
+          </button>
+        {/if}
       </section>
     {/if}
     {#if setup.layout === 'CALENDAR' && shows('board')}
@@ -376,6 +388,12 @@
   .panel { display: flex; flex-direction: column; gap: var(--sp-300); }
   section { display: flex; flex-direction: column; gap: var(--sp-150); padding-block-end: var(--sp-300); border-block-end: var(--bw-hairline) solid var(--border-subtle); }
   section:last-child { border-block-end: none; }
+  .columns { display: flex; gap: var(--sp-100); align-items: flex-start; padding: var(--sp-100); padding-block-start: var(--sp-150); border: none; border-block-start: var(--bw-hairline) solid var(--border-subtle); background: none; color: var(--text-subtle); font: inherit; text-align: start; cursor: pointer; }
+  .columns > span { display: grid; }
+  .columns .name { color: var(--text-secondary); }
+  .columns .hint { font-size: var(--fs-075); }
+  .columns:hover { background: var(--bg-surface-hover); }
+  .columns:focus-visible { outline: var(--bw-ring) solid var(--focus-ring); outline-offset: var(--sp-025); }
   h3 { margin: 0; font-weight: var(--fw-semibold); font-size: var(--fs-065); text-transform: uppercase; color: var(--text-secondary); display: flex; align-items: center; gap: var(--sp-100); }
   .heading { display: flex; align-items: baseline; justify-content: space-between; gap: var(--sp-100); }
   .quiet, .label { margin: 0; font-size: var(--fs-075); color: var(--text-secondary); }

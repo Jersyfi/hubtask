@@ -100,6 +100,7 @@
   import CreateCollectionDialog from '../lib/workspace/CreateCollectionDialog.svelte';
   import PositionDialog from '../lib/workspace/PositionDialog.svelte';
   import BoardLevelDialog from '../lib/entries/BoardLevelDialog.svelte';
+  import ColumnsDialog from '../lib/entries/ColumnsDialog.svelte';
   import type { LevelSwitch } from '../lib/entries/boardlevel.ts';
   import { offerUndo } from '../lib/entries/undo.svelte.ts';
   import { placeMenu } from '../lib/workspace/placeMenu.ts';
@@ -762,6 +763,20 @@
             ]
           : [],
   );
+  /**
+   * Columns as the list's own structure (#s10d), from the board's panel: given to a list without
+   * any, taken off where they are not a workflow's, for whoever may shape the collection.
+   */
+  let columnsAsked = $state<'give' | 'take' | undefined>(undefined);
+  const columnsOffer = $derived<'give' | 'take' | undefined>(
+    container?.type !== 'COLLECTION' || !mayShape || isReadOnly ? undefined : stateMode === 'NONE' ? 'give' : stateMode === 'COLUMNS' ? 'take' : undefined,
+  );
+  /** Given columns, the board shows them: the view groups by its columns from then on. */
+  function columnsChanged(asked: 'give' | 'take') {
+    if (asked === 'give') columnsBy = 'bucket_id';
+    else if (columnsBy === 'bucket_id') columnsBy = 'is_completed';
+  }
+
   function levelSwitched(asked: LevelSwitch) {
     if (asked === 'board' && offeredLayouts.includes('KANBAN')) chooseLayout('KANBAN');
     if (asked === 'list') chooseLayout(listLayout);
@@ -1870,6 +1885,8 @@
       onexport={() => { isFilterOpen = false; isExportingFiltered = true; }}
       onfeeds={() => { isFilterOpen = false; subscribing = undefined; isManagingFeeds = true; }}
       onmanage={heldViews.length > 0 ? () => { isFilterOpen = false; viewsIntent = 'manage'; isManagingViews = true; } : undefined}
+      columns={columnsOffer}
+      oncolumns={() => { isFilterOpen = false; columnsAsked = columnsOffer; }}
     />
   {/if}
   </div>
@@ -1944,6 +1961,9 @@
        and a hub composes the workspace and itself. -->
 {/if}
 
+{#if columnsAsked && container}
+  <ColumnsDialog collectionId={container.id} asked={columnsAsked} onclose={() => (columnsAsked = undefined)} ondone={columnsChanged} />
+{/if}
 {#if levelAsked && container}
   <BoardLevelDialog collectionId={container.id} asked={levelAsked} onclose={() => (levelAsked = undefined)} ondone={levelSwitched} />
 {/if}
