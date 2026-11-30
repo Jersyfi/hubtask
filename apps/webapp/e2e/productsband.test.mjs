@@ -248,12 +248,12 @@ async function noSidewaysScroll(page, label) {
 for (const scheme of ['light']) {
   test(`chromium 1280 px, ${scheme}: the products section, in one order, and a product's home with its hubs`, async (t) => {
     const browser = await sharedChromium(t);
-    const { page, failures, close } = await open(browser, { width: 1280, scheme, modulesOn: ['TIME', 'SERVICE_DESK', 'KNOWLEDGE'] });
+    const { page, failures, close } = await open(browser, { width: 1280, scheme, modulesOn: ['TIME', 'WORKFLOWS', 'SERVICE_DESK', 'KNOWLEDGE'] });
     t.after(close);
     const side = page.locator('aside.sidenav');
     await side.getByRole('tree', { name: 'Hubs' }).getByRole('treeitem', { name: new RegExp(HUB.name) }).waitFor({ timeout: 10_000 });
     const first = (texts) => texts.map((row) => row.split('\n')[0].trim());
-    // For you (the approvals where the desk is on), its count beside *Waiting for your yes*; then
+    // For you (the approvals where Workflows is on, as beside the desk), its count beside *Waiting for your yes*; then
     // the products in Module.Keys() order whatever order the manifest answers, then the hubs.
     const top = side.getByRole('list', { name: 'For you' });
     assert.deepEqual(first(await top.getByRole('link').allInnerTexts()), ['Today', 'Inbox', 'Waiting for your yes']);
@@ -315,7 +315,7 @@ test('chromium 1280 px: a product no hub uses says so and offers a hub; with not
 for (const scheme of ['dark']) {
   test(`chromium 375 px, ${scheme}: Browse lists the products, the hub and the foot`, async (t) => {
     const browser = await sharedChromium(t);
-    const { page, failures, close } = await open(browser, { width: 375, scheme, modulesOn: ['SERVICE_DESK', 'ASSETS'] });
+    const { page, failures, close } = await open(browser, { width: 375, scheme, modulesOn: ['WORKFLOWS', 'SERVICE_DESK', 'ASSETS'] });
     t.after(close);
     // Today with *More in Hubtask* fits the phone; on a phone it stands in the overview half.
     await page.getByRole('tab', { name: 'Overview' }).click({ timeout: 10_000 });
