@@ -2,7 +2,8 @@
      Copyright (c) 2026 Jérôme Bastian Winkel -->
 <script lang="ts">
   // Where the frame's passing messages appear: the block end of the window, above the phone's
-  // bottom bar and above an open save bar, on the `toast` layer that nothing covers.
+  // bottom bar and above an open save bar, on a board above its dock, on the `toast` layer that
+  // nothing covers.
   //
   // **Drawn, not announced** (`Toast`'s `isAnnounced`): `toasts.svelte.ts` says each message
   // through the application's one live region, and a second region here would say it twice.
@@ -154,6 +155,16 @@
 
   :global(html:has([data-save-bar][data-open])) .stack[data-above-bar] {
     inset-block-end: calc(var(--sp-200) + 2 * var(--layout-bottombar-height));
+  }
+
+  /* On a board, centred above its dock as scene board draws it: never over the dock or an island. */
+  :global(html:has([data-board-tools])) .stack {
+    inset-block-end: calc(2 * var(--sp-200) + var(--layout-bottombar-height));
+    inset-inline: 0;
+    align-items: center;
+    max-inline-size: none;
+    margin-inline: auto;
+    padding-inline: var(--sp-200);
   }
 
   .link { font-size: var(--fs-075); font-weight: var(--fw-medium); color: var(--text-brand); }

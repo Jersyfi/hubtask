@@ -897,9 +897,18 @@ test('chromium: a locked frame dragged by its name moves nothing, not the notes 
   const before = saved.length;
   // Reported: a drag of 60 on the locked frame's name threw the notes in it 330 away.
   const release = await drag(page, { x: 0, y: -72 }, { x: 60, y: -72 });
-  await page.getByText('Locked: unlock it first to change it.').first().waitFor({ timeout: 5_000 });
+  const said = page.getByText('Locked: unlock it first to change it.').first();
+  await said.waitFor({ timeout: 5_000 });
   await release();
   assert.deepEqual([await placeOf('Pairing'), await placeOf('Dark mode')], [[0, 0], [220, 0]], 'a note in the locked frame moved');
+  // The toast stands above the dock, over none of the board's islands (scene board).
+  const toastBox = await page.locator('[data-tone]', { hasText: 'Locked: unlock it first to change it.' }).first().boundingBox();
+  for (const island of [page.locator('[data-board-tools]'), ...(await page.locator('[data-board-island]').all())]) {
+    const b = await island.boundingBox();
+    if (!b) continue;
+    const apart = toastBox.y + toastBox.height <= b.y || b.y + b.height <= toastBox.y || toastBox.x + toastBox.width <= b.x || b.x + b.width <= toastBox.x;
+    assert.ok(apart, `the toast covers an island: ${JSON.stringify([toastBox, b])}`);
+  }
   // Something else changed and saved, so a save would carry a move had there been one.
   await canvas.focus();
   await page.keyboard.press('Escape');
