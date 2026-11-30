@@ -451,7 +451,8 @@
   /** A chosen table's edges (§7.4): a writer's, while it is chosen alone, unlocked and not being edited or moved. */
   const edges = $derived.by(() => {
     const table = chosen;
-    if (!store.writable || table?.kind !== 'TABLE' || table.locked || store.editing || (gesture && gesture.kind !== 'press')) return undefined;
+    // The held space bar's or the hand's drag moves the board, wherever it starts (§2.5): no edge stands in its way.
+    if (!store.writable || table?.kind !== 'TABLE' || table.locked || store.editing || (gesture && gesture.kind !== 'press') || store.spaceHeld || store.tool === 'HAND') return undefined;
     return {
       table, laid: layouts.table(table, 'words'), zoom: store.view.zoom, hover: store.lastPoint,
       oninsert: (axis: 'row' | 'col', at: number) => store.insertLine(table.id, axis, at),

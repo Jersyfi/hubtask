@@ -246,6 +246,25 @@ test('chromium: rows and columns added at the end and in the middle, removed, th
   assert.deepEqual(failures, []);
 });
 
+test('chromium: with the space bar held a drag that starts on a chosen table\'s column line moves the board, never the column (§2.5 hand)', async (t) => {
+  const { page, context, failures, saved, canvas } = await open(await sharedChromium(t));
+  t.after(() => context.close());
+  const inside = await cellPoint(page, 't1', 1, 1);
+  await page.mouse.click(inside.x, inside.y);
+  const line = await page.locator('[data-board-col-width="0"]').boundingBox();
+  const view = await canvas.getAttribute('viewBox');
+  await canvas.focus();
+  await page.keyboard.down(' ');
+  await page.mouse.move(line.x + line.width / 2, line.y + 20);
+  await page.mouse.down();
+  for (let step = 1; step <= 8; step += 1) await page.mouse.move(line.x + line.width / 2 + step * 20, line.y + 20 + step * 5);
+  await page.mouse.up();
+  await page.keyboard.up(' ');
+  assert.notEqual(await canvas.getAttribute('viewBox'), view, 'the board did not move');
+  assert.equal(saved.filter((body) => (body.elements ?? []).some((e) => e.id === 't1' && e.col_widths?.[0] !== 160)).length, 0, 'the column was dragged');
+  assert.deepEqual(failures, []);
+});
+
 test('chromium: values from a spreadsheet land as a table, a note per row or a note per cell; Escape pastes nothing (§7.5)', async (t) => {
   const { page, context, failures, canvas } = await open(await sharedChromium(t), [ELEMENTS[1]]);
   t.after(() => context.close());
