@@ -371,14 +371,13 @@ test('chromium: a locked connector has no end handles; an end let go on a locked
   assert.deepEqual(first.failures, []);
 
   const lockedNote = ELEMENTS.map((e) => (e.id === 'n1' ? { ...e, locked: true } : e));
-  const { page, context, failures, canvas, saved } = await open(browser, lockedNote);
+  const { page, context, failures, canvas } = await open(browser, lockedNote);
   t.after(() => context.close());
   await clickAt(page, 280, 50);
   const attached = saveWhere(page, (elements) => elements.some((e) => e.id === 'c1' && e.to === 'n1'));
   await dragTo(page, await middleOf(canvas.locator('[data-handle="end-to"]')), 80, 360);
   const note = (await attached).postDataJSON().elements.find((e) => e.id === 'n1');
   assert.deepEqual([note.x, note.y, note.locked], [0, 300, true], 'the locked note changed');
-  assert.ok(saved.length > 0);
   assert.deepEqual(failures, []);
 });
 
