@@ -146,7 +146,6 @@
     "grammar.test.mjs",
     "groupsceiling.test.mjs",
     "helpdetails.test.mjs",
-    "importinto.test.mjs",
     "instancefile.test.mjs",
     "instancejournal.test.mjs",
     "invitehere.test.mjs",

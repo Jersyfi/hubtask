@@ -5254,6 +5254,8 @@
   "app.import.plan_kept_done": "{count, plural, one {# war} other {# waren}} schon da und {count, plural, one {bleibt} other {bleiben}}, wie {count, plural, one {es ist} other {sie sind}}.",
   "app.import.plan_refused_dry": "{count, plural, one {# Zeile käme nicht an} other {# Zeilen kämen nicht an}}; der Rest der Datei schon.",
   "app.import.plan_refused_done": "{count, plural, one {# Zeile ist nicht angekommen} other {# Zeilen sind nicht angekommen}}; der Rest der Datei schon.",
+  "app.import.plan_relevelled_dry": "{count, plural, one {# Zeile käme} other {# Zeilen kämen}} auf einer anderen Ebene an, als die Datei angibt, oder neben dem übergeordneten Eintrag, weil der Ort sie dort nicht aufnimmt.",
+  "app.import.plan_relevelled_done": "{count, plural, one {# Zeile ist} other {# Zeilen sind}} auf einer anderen Ebene angekommen, als die Datei angab, oder neben dem übergeordneten Eintrag, weil der Ort sie dort nicht aufnimmt.",
   "app.import.plan_withheld_unmapped_members": "{count, plural, one {# Mitglied der Quelle wird} other {# Mitglieder der Quelle werden}} nicht übernommen: Ein Import fügt niemanden zu diesem Arbeitsbereich hinzu.",
   "app.import.plan_withheld_orphaned": "{count, plural, one {# Element gehört} other {# Elemente gehören}} zu etwas, das weder die Datei noch dieser Arbeitsbereich enthält, und {count, plural, one {bleibt} other {bleiben}} draußen.",
   "app.import.plan_withheld_media_missing": "{count, plural, one {# Anhang wird} other {# Anhänge werden}} in der Datei genannt, fehlen aber darin; was sie nennt, kommt ohne sie an.",

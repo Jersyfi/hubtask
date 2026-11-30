@@ -6106,6 +6106,8 @@
   "app.import.plan_kept_done": "{count, plural, one {# was} other {# were}} already here and {count, plural, one {is} other {are}} left as they are.",
   "app.import.plan_refused_dry": "{count, plural, one {# row would not land} other {# rows would not land}}; the rest of the file would.",
   "app.import.plan_refused_done": "{count, plural, one {# row did not land} other {# rows did not land}}; the rest of the file did.",
+  "app.import.plan_relevelled_dry": "{count, plural, one {# row would land} other {# rows would land}} on another level than the file gives, or beside the parent, as the place does not take {count, plural, one {it} other {them}} there.",
+  "app.import.plan_relevelled_done": "{count, plural, one {# row landed} other {# rows landed}} on another level than the file gave, or beside the parent, as the place does not take {count, plural, one {it} other {them}} there.",
   "app.import.plan_withheld_unmapped_members": "{count, plural, one {# member of the source is} other {# members of the source are}} not brought over: an import adds nobody to this workspace.",
   "app.import.plan_withheld_orphaned": "{count, plural, one {# thing belongs} other {# things belong}} to something neither the file nor this workspace holds, and {count, plural, one {is} other {are}} left out.",
   "app.import.plan_withheld_media_missing": "{count, plural, one {# attachment is} other {# attachments are}} named in the file but not in it; what names them lands without them.",
