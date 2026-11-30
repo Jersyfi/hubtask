@@ -90,9 +90,12 @@ governs, and named here.
 **Triage of 2026-11-29** (every choice marked for the owner up to S4 P12, each checked against the
 code, the specification, the concept and the use cases):
 
-- *For the owner* (open): premise 185 of S4 (UC-IMP-04 check 4 against UC-WRK-48 check 6; the
-  concept's reading is built).
+- *For the owner* (open): none.
 - *Answered by the owner* on 2026-11-29, each carried as stated:
+  - S4 premise 185, answered on 2026-11-30: the proposal; UC-IMP-04's *Goal* and check 4 say that
+    an issue under an epic of the same project is its child and one under an epic of another
+    project implements it (`decision #185`); the import was built so; the use case is `verified`
+    again.
   - 337 and 349: the proposal; built as they stand (emptying the trash takes only what the
     emptier may see and write).
   - 196: the proposal, kept as built; application §3.2 and concept §7.6 gain the sentence that an
