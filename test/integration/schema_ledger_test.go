@@ -12,6 +12,7 @@ import (
 
 	"github.com/jackc/pgx/v5/pgxpool"
 
+	"github.com/Jersyfi/hubtask/core/port/persistence"
 	dbfiles "github.com/Jersyfi/hubtask/db"
 	"github.com/Jersyfi/hubtask/infrastructure/postgres"
 	"github.com/Jersyfi/hubtask/test/dbtest"
@@ -83,5 +84,30 @@ func TestTheApplicationRoleReadsTheCompatibilityFloor(t *testing.T) {
 	}
 	if floor > slices.Max(dbfiles.Versions()) {
 		t.Fatalf("the floor %d is above this build's newest migration", floor)
+	}
+}
+
+// The release gate is asked from inside a tenant's transaction, as the configuration export reads
+// the levels within its own: the floor belongs to no tenant, and reading it there is no switch.
+func TestTheFloorIsReadInsideATenantsTransaction(t *testing.T) {
+	ctx := context.Background()
+	uow := postgres.NewUnitOfWork(appPool(ctx, t))
+	ledger := postgres.SchemaLedger{UnitOfWork: uow}
+	outside, err := ledger.Floor(ctx)
+	if err != nil {
+		t.Fatalf("reading the floor outside a transaction: %v", err)
+	}
+	err = uow.WithinReadOnly(ctx, persistence.Scope{TenantID: freshID(t)}, func(ctx context.Context) error {
+		inside, err := ledger.Floor(ctx)
+		if err != nil {
+			return err
+		}
+		if inside != outside {
+			t.Errorf("the floor inside a tenant's transaction is %d, outside %d", inside, outside)
+		}
+		return nil
+	})
+	if err != nil {
+		t.Fatalf("reading the floor inside a tenant's transaction: %v", err)
 	}
 }
