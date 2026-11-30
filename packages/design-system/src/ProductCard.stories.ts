@@ -14,7 +14,7 @@ export default {
 export const plain: Story = {
   name: 'Plain',
   about:
-    'A product not yet in use, as the hub’s add sheet lists it (scene #s10e): its own tile, its name and one line, what it adds to the sidebar, and *Add* as an explicit button - the card itself is no button. A card without an act is the head alone.',
+    'A product not yet in use, as the hub’s add sheet lists it (scene #s10e): its own tile, its name and one line, what it adds to the sidebar, and *Add* as an explicit button at the foot’s end, also on a card that adds no sidebar row - the card itself is no button. A card without an act is the head alone.',
 };
 
 export const need: Story = {

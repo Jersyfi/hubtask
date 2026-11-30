@@ -84,7 +84,7 @@
       {#if sidebarLabel}<span class="adds">{sidebarLabel} <b>{sidebarName}</b></span>{/if}
       {#if footNote}<span class="adds">{footNote}</span>{/if}
       {#if footAct}
-        <span class="act">{@render footAct()}</span>
+        <span class="act" data-caller>{@render footAct()}</span>
       {:else if (isAdded && addedLabel) || (addLabel && onAdd)}
         <span class="act">
           {#if isAdded && addedLabel}
@@ -162,8 +162,9 @@
   }
   .adds b { color: var(--text-primary); font-weight: var(--fw-semibold); }
   .act { display: inline-flex; margin-inline-start: auto; }
-  /* An act alone in the foot stands at its start, as #s10f's *Back to the standard set*. */
-  .act:first-child { margin-inline-start: 0; }
+  /* The caller's act alone stands at the foot's start, as #s10f's *Back to the standard set*;
+     *Add* keeps the end on every card, as #s10e draws it. */
+  .act[data-caller]:first-child { margin-inline-start: 0; }
 
   /* Not allowed here (#s10h's Whiteboards): the name greyed, the tag and the sentence say why in
      words (rule 3). The sentence stands under the words of the switch the body starts with. */
