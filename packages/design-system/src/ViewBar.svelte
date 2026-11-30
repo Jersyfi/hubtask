@@ -45,6 +45,11 @@
     /** ＋: a new view. Its words name it, "Add a view". */
     addLabel?: string;
     onadd?: () => void;
+    /**
+     * Instead of `onadd`: the caller's menu, drawn in a `Popover` at the ＋ (scene #s10c 1), on
+     * compact from the sheet's add row. It is handed `close`, which puts focus back on the ＋.
+     */
+    addMenu?: Snippet<[{ close: () => void }]>;
     /** Ordering for everyone (`STRUCTURE`): `to` is the position asked for; the first stays first. */
     onreorder?: (id: string, to: number) => void;
     /**
@@ -66,10 +71,26 @@
     closeLabel?: string;
   }
 
-  const { label, views, current, onnavigate, addLabel, onadd, onreorder, tools, toolsLabel, more, isCompact = false, sheetTitle, closeLabel }: Props = $props();
+  const { label, views, current, onnavigate, addLabel, onadd, addMenu, onreorder, tools, toolsLabel, more, isCompact = false, sheetTitle, closeLabel }: Props = $props();
 
   let list = $state<HTMLUListElement | null>(null);
   let isSheetOpen = $state(false);
+  /** The caller's menu at the ＋, and what it hangs from on compact: the chip. */
+  let isAddOpen = $state(false);
+  let chip = $state<HTMLButtonElement | null>(null);
+  const hasAdd = $derived(Boolean(addLabel) && Boolean(onadd || addMenu));
+
+  function closeAdd() {
+    isAddOpen = false;
+    const back = isCompact ? chip : list?.querySelector<HTMLElement>('.add');
+    back?.focus();
+  }
+
+  function addFromSheet() {
+    isSheetOpen = false;
+    if (addMenu) isAddOpen = true;
+    else onadd?.();
+  }
   const stop = $derived(views.some((view) => view.id === current) ? current : views[0]?.id);
   const shown = $derived(views.find((view) => view.id === current) ?? views[0]);
 
@@ -223,7 +244,7 @@
 
 {#if isCompact}
   <!-- The pill is small, its target a thumb's height (the navigation concept §9: 44 px). -->
-  <button type="button" class="chip" aria-haspopup="dialog" aria-expanded={isSheetOpen} onclick={() => (isSheetOpen = true)}>
+  <button type="button" class="chip" aria-haspopup="dialog" aria-expanded={isSheetOpen} bind:this={chip} onclick={() => (isSheetOpen = true)}>
     <span class="pill">
       {#if shown?.icon}<Icon name={shown.icon} size="sm" />{/if}
       <span>{shown?.label}</span>
@@ -248,20 +269,17 @@
             }}
           />
         {/each}
-        {#if onadd && addLabel}
-          <NavItem
-            label={addLabel}
-            icon="plus"
-            size="touch"
-            onnavigate={() => {
-              isSheetOpen = false;
-              onadd();
-            }}
-          />
+        {#if hasAdd && addLabel}
+          <NavItem label={addLabel} icon="plus" size="touch" onnavigate={addFromSheet} />
         {/if}
       </ul>
     </nav>
   </Sheet>
+  {#if addMenu && addLabel && chip}
+    <Popover label={addLabel} at={chip} bind:isOpen={isAddOpen}>
+      {@render addMenu({ close: closeAdd })}
+    </Popover>
+  {/if}
 {:else}
   <nav class="bar" aria-label={label} bind:this={bar}>
     <!-- The keys move focus between the links of one bar; the links stay the controls. -->
@@ -288,7 +306,18 @@
         </li>
       {/each}
       {#if more}<li class="more">{@render more()}</li>{/if}
-      {#if onadd && addLabel}
+      {#if addMenu && addLabel}
+        <li>
+          <Popover label={addLabel} bind:isOpen={isAddOpen}>
+            {#snippet trigger(props)}
+              <button type="button" class="add" tabindex="-1" aria-label={addLabel} title={addLabel} {...props}>
+                <Icon name="plus" size="sm" />
+              </button>
+            {/snippet}
+            {@render addMenu({ close: closeAdd })}
+          </Popover>
+        </li>
+      {:else if onadd && addLabel}
         <li>
           <button type="button" class="add" tabindex="-1" aria-label={addLabel} title={addLabel} onclick={onadd}>
             <Icon name="plus" size="sm" />
@@ -342,7 +371,6 @@
   /* A view is a control's height and a little more, in either density, so a bar with tools and one
      without stand equally tall. */
   a,
-  .add,
   .more :global(button) {
     box-sizing: border-box;
     min-block-size: calc(var(--density-control-sm-min) + var(--sp-050) + var(--sp-025));
@@ -361,6 +389,34 @@
     white-space: nowrap;
     cursor: pointer;
     transition: color var(--motion-state-duration) var(--motion-state-easing);
+  }
+
+  /* ＋ is the scene's own (#s10c): a square with a dashed edge, solid in the accent while its menu
+     is open, so it never reads as one more view. */
+  .add {
+    box-sizing: border-box;
+    display: inline-grid;
+    place-items: center;
+    flex: none;
+    align-self: center;
+    inline-size: calc(var(--sp-300) + var(--sp-050));
+    block-size: calc(var(--sp-300) + var(--sp-050));
+    margin: 0 var(--sp-050);
+    padding: 0;
+    border: var(--bw-hairline) dashed var(--border-default);
+    border-radius: var(--r-md);
+    background: none;
+    color: var(--text-secondary);
+    font: inherit;
+    cursor: pointer;
+    transition: color var(--motion-state-duration) var(--motion-state-easing);
+  }
+
+  .add[aria-expanded='true'] {
+    border-style: solid;
+    border-color: var(--accent-primary);
+    background: var(--accent-primary-subtle);
+    color: var(--text-brand);
   }
 
   a :global(.icon),

@@ -538,7 +538,10 @@ the mark the bar carries; how the product uses them is §11.
 * **`ViewBar`** — the views of one object (a product's home, a hub tool, a collection) as one bar
   under its head ([`user-experience.md`](../architecture/user-experience.md) §2.4, §5.1): a `nav` of links with `aria-current`, because each switches routes — not `Tabs`, for
   `BottomBar`'s reason. One tab stop, the arrows, Home and End between the links; the first link is
-  fixed, the others are dragged into order where the reader holds `STRUCTURE`; ＋ adds a view; tools
+  fixed, the others are dragged into order where the reader holds `STRUCTURE`; ＋ adds a view, a
+  square with a dashed edge, and with a caller's menu (`addMenu`) opens it in a `Popover` at itself,
+  solid in the accent while open, on `compact` from the sheet's add row; choosing or `Escape` puts
+  focus back on the ＋. Tools
   stand at its end. There is never a second bar. The tools never overlap the views: whole while
   both fit, as their marks - the words their name and tooltip - while the marks leave the views
   `layout.viewbar.views`, behind one ⋯ below that; the bar measures both drawings. A view is a

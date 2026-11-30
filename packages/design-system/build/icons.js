@@ -224,6 +224,8 @@ export const DECLARED = {
     'table': 'table',
     // *Everything as a tree*, a view's Show (scene #s5).
     'tree': 'list-tree',
+    // A timeline among the layouts a view is added in (scene #s10c).
+    'gantt': 'chart-no-axes-gantt',
   },
   'The whiteboard': {
     // The dock's tools and the selection bar (work surface W-2, W-4): a tool bar of icon buttons
