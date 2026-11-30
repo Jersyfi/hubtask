@@ -403,12 +403,14 @@
     untrack(() => layouts.prune((id) => store.byId.has(id)));
   });
 
-  // An object whose words need more height than it stores is drawn, hit and chosen at that height (§4.4).
+  // An object whose words need more height than it stores is drawn, hit and chosen at that height
+  // (§4.4); the one in the field too, whose words the field lays out measured at every zoom.
   $effect(() => {
     const list = shown;
+    const editing = store.editing;
     void fontEpoch; void store.namesEpoch;
     untrack(() => store.fitWords(
-      list.filter((e) => e.text && ctx.detail(textSizeOf(e), Math.min(e.width, e.height)) === 'words'),
+      list.filter((e) => e.text && (e.id === editing || ctx.detail(textSizeOf(e), Math.min(e.width, e.height)) === 'words')),
       (e) => layouts.layout(e, 'words', (ref) => store.chipName(ref), store.namesEpoch),
     ));
   });
