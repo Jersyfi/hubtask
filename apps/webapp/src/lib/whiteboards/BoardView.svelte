@@ -12,7 +12,7 @@
   import { LiveDocument, type LiveSocket } from '@hubtask/editor';
   import type { ReferenceTarget, WhiteboardRead } from '@hubtask/sync-engine';
   import {
-    Board, Doc, SIZED_KINDS, bounds, connectorPath, drawingOrder, isKnownKind, linkHost, outlinePath, penWidth, plainOf, strokePath, turnTransform, withinFrame, wordsBox, wordsTop,
+    Board, Doc, SIZED_KINDS, bounds, drawingOrder, isKnownKind, linkHost, outlinePath, penWidth, plainOf, strokePath, turnTransform, withinFrame, wordsBox, wordsTop,
     type Chip, type Element,
   } from '@hubtask/whiteboard';
 
@@ -24,6 +24,10 @@
   import { messages, t } from '../i18n/i18n.svelte.ts';
   import { renderProblem } from '../problem.ts';
   import { Layouts, measurer } from './stage/measure.ts';
+  import Connector from './stage/render/Connector.svelte';
+  import type { RenderContext } from './stage/render/context.ts';
+  import Heads from './stage/render/Heads.svelte';
+  import Shape from './stage/render/Shape.svelte';
   import Unknown from './stage/render/Unknown.svelte';
   import Words from './stage/render/Words.svelte';
 
@@ -104,6 +108,36 @@
     untrack(() => layouts.prune((id) => present.has(id)));
   });
 
+  /**
+   * What the board's own renderers read here: a connector and a shape are drawn by them, so the
+   * embed draws their routes, heads, lines, labels and outlines as the board does (§8.6). Nothing
+   * is chosen, edited or opened; every word is drawn.
+   */
+  const ctx: RenderContext = {
+    get byId() { return byId; },
+    chosen: NONE_CHOSEN.chosen,
+    editing: undefined,
+    isWritable: false,
+    fillOf: (e) => colour(e, 'bg') ?? tokens.bg.raised,
+    inkOf: (e) => colour(e, 'fg') ?? tokens.text.primary,
+    tokenInk: (token) => (token && (BOARD_COLOURS as readonly string[]).includes(token) ? tokens.label[token as (typeof BOARD_COLOURS)[number]].fg : undefined),
+    makerName: () => '',
+    makerOf: () => undefined,
+    wordsOf: (e) => wordsOf(e),
+    layout: (e) => laidOut(e),
+    detail: () => 'words',
+    card: (e) => (e.target ? cards.get(e.target.id.toLowerCase()) : undefined),
+    personName: (account) => accounts.nameOf(account) ?? '',
+    cover: () => undefined,
+    record: () => undefined,
+    fileName: () => undefined,
+    firstPage: () => undefined,
+    fileLine: () => '',
+    openEntry: () => {},
+    tick: () => {},
+    openFile: () => {},
+  };
+
   const colour = (e: Element, part: 'bg' | 'fg') =>
     e.color_token && (BOARD_COLOURS as readonly string[]).includes(e.color_token) ? tokens.label[e.color_token as (typeof BOARD_COLOURS)[number]][part] : undefined;
   const path = $derived(frameElement ? `/whiteboards/${boardId}#${frameElement.id}` : `/whiteboards/${boardId}`);
@@ -136,21 +170,19 @@
       <p class="quiet">{t('whiteboards.frame_not_found')}</p>
     {:else}
       <svg class="picture" {viewBox} role="img" aria-label={t('app.whiteboards.canvas_live', { title: board.title, count: String(elements.length) })} aria-describedby={said.length > 0 ? wordsId : undefined}>
-        <defs>
-          <marker id={`wbv-arrow-${boardId}`} viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
-            <path d="M 0 0 L 10 5 L 0 10 z" class="head-mark" />
-          </marker>
-        </defs>
+        <defs><Heads {elements} {ctx} /></defs>
         {#each elements as e (e.id)}
-          <!-- A turned object turned about its centre, as the board draws it (§5.1). -->
-          <g transform={turnTransform(e)}>
+          <!-- A turned object turned about its centre, as the board draws it (§5.1); a shape's renderer turns its own. -->
+          <g transform={e.kind === 'SHAPE' ? undefined : turnTransform(e)}>
           {#if !isKnownKind(e.kind)}
             <Unknown element={e} ctx={NONE_CHOSEN} />
           {:else if e.kind === 'FRAME'}
             <path class="frame" d={outlinePath(e)} style:stroke={colour(e, 'fg')} />
             <text x={e.x} y={e.y - 8} class="frame-name">{e.text}</text>
           {:else if e.kind === 'CONNECTOR'}
-            <path class="connector" d={connectorPath(e, byId)} marker-end={e.end === 'NONE' ? undefined : `url(#wbv-arrow-${boardId})`} />
+            <Connector element={e} {ctx} />
+          {:else if e.kind === 'SHAPE'}
+            <Shape element={e} {ctx} />
           {:else if e.kind === 'STROKE'}
             <path class="stroke" class:highlighter={e.pen === 'HIGHLIGHTER'} d={strokePath(e)} style:stroke={colour(e, 'fg')} style:stroke-width={String(penWidth(e.pen))} />
           {:else if e.kind === 'CARD' || e.kind === 'LINK'}
@@ -193,12 +225,9 @@
   .picture { inline-size: 100%; max-block-size: calc(var(--sp-1600) * 4); }
   .frame { fill: none; stroke: var(--border-strong); stroke-dasharray: 8 6; }
   .frame-name { fill: var(--text-secondary); font-size: var(--fs-100); font-weight: var(--fw-semibold); }
-  .connector { fill: none; stroke: var(--text-secondary); stroke-width: 2; }
-  .head-mark { fill: var(--text-secondary); }
   .stroke { fill: none; stroke: var(--text-primary); stroke-linecap: round; stroke-linejoin: round; }
   .stroke.highlighter { stroke-opacity: 0.4; }
   .object { fill: var(--bg-raised); }
-  .object.shape { stroke: var(--text-primary); stroke-width: 1.5; }
   .card { fill: var(--bg-raised); stroke: var(--border-default); }
   .words { fill: var(--text-primary); font-size: var(--fs-100); }
   .picture :global(.laid) { fill: var(--text-primary); font-family: var(--font-ui); font-weight: var(--fw-text); white-space: pre; }

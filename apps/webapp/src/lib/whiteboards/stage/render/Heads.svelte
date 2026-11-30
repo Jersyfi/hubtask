@@ -1,0 +1,37 @@
+<!-- SPDX-License-Identifier: Apache-2.0
+     Copyright (c) 2026 Jérôme Bastian Winkel -->
+<script lang="ts">
+  // The heads the drawn connectors carry, one marker per head kind and colour (§6.3), for a
+  // drawing's defs: a marker's paint cannot follow its line's in every engine. The board and the
+  // embed draw them alike.
+  import { HEAD_SHAPES, HEAD_VIEW, headId, type Element, type Head } from '@hubtask/whiteboard';
+
+  import { headColour } from './Connector.svelte';
+  import type { RenderContext } from './context.ts';
+
+  const { elements, ctx }: { elements: readonly Element[]; ctx: Pick<RenderContext, 'chosen' | 'tokenInk'> } = $props();
+
+  const heads = $derived.by(() => {
+    const out = new Map<string, { head: Exclude<Head, 'NONE'>; colour: string }>();
+    for (const e of elements) {
+      if (e.kind !== 'CONNECTOR') continue;
+      const colour = headColour(e, ctx.chosen.has(e.id));
+      for (const head of [e.start ?? 'NONE', e.end ?? 'ARROW']) if (head !== 'NONE') out.set(headId(head, colour), { head, colour });
+    }
+    return [...out.values()];
+  });
+</script>
+
+{#each heads as m (headId(m.head, m.colour))}
+  {@const drawn = HEAD_SHAPES[m.head]}
+  <marker id={headId(m.head, m.colour)} viewBox={HEAD_VIEW.box} refX="0" refY="0" markerWidth={HEAD_VIEW.size / HEAD_VIEW.width} markerHeight={HEAD_VIEW.size / HEAD_VIEW.width} markerUnits="strokeWidth" orient="auto-start-reverse">
+    <path d={drawn.d} class="head" class:open={drawn.isOpen} class:bar={m.head === 'BAR'} class:chosen={m.colour === 'chosen'} style:color={ctx.tokenInk(m.colour)} />
+  </marker>
+{/each}
+
+<style>
+  .head { color: var(--text-secondary); fill: currentColor; }
+  .head.open { fill: none; stroke: currentColor; stroke-width: var(--layout-line-medium); stroke-linecap: round; stroke-linejoin: round; }
+  .head.bar { stroke-width: calc(2 * var(--layout-line-medium)); }
+  .head.chosen { color: var(--accent-primary); }
+</style>

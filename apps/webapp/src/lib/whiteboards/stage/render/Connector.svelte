@@ -43,3 +43,16 @@
     <Words layout={label} originX={left} originY={at.y - label.height / 2} detail="words" isLive needsModifier={ctx.isWritable} />
   {/if}
 </g>
+
+<style>
+  /* Its line, width and style (§6.5, specification.md §2.1): a dash scales with the medium width. */
+  .line { fill: none; stroke: var(--text-secondary); stroke-width: var(--layout-line-medium); stroke-linejoin: round; }
+  .line.width-thin { stroke-width: var(--layout-line-thin); }
+  .line.width-thick { stroke-width: var(--layout-line-thick); }
+  .line.style-dashed { stroke-dasharray: calc(4 * var(--layout-line-medium)) calc(3 * var(--layout-line-medium)); }
+  .line.style-dotted { stroke-dasharray: 0 calc(3 * var(--layout-line-medium)); stroke-linecap: round; }
+  .label-pill { fill: var(--bg-canvas); }
+  .chosen .line { stroke: var(--accent-primary); }
+  /* Chosen, a label's pill is its handle (§6.5): ringed in the accent. */
+  .chosen .label-pill { stroke: var(--accent-primary); stroke-width: var(--bw-ring); vector-effect: non-scaling-stroke; }
+</style>

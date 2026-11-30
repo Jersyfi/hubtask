@@ -27,3 +27,13 @@
     {/if}
   {/if}
 </g>
+
+<style>
+  /* Its outline's colour, width and style, and its fill or none (specification.md §2.1). */
+  .object.shape > path { fill: var(--bg-raised); stroke: var(--text-primary); stroke-width: var(--layout-line-thin); }
+  .object.shape > path.unfilled { fill: none; }
+  .object.shape > path.width-medium { stroke-width: var(--layout-line-medium); }
+  .object.shape > path.width-thick { stroke-width: var(--layout-line-thick); }
+  .object.shape > path.style-dashed { stroke-dasharray: calc(4 * var(--layout-line-medium)) calc(3 * var(--layout-line-medium)); }
+  .object.shape > path.style-dotted { stroke-dasharray: 0 calc(3 * var(--layout-line-medium)); stroke-linecap: round; }
+</style>
