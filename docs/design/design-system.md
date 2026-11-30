@@ -159,7 +159,8 @@ browser loads only what its text needs (decision #1625).
 | `label` | Plex Sans | 12 / `snug` (1.30) | 600 | Field names in a details column, group titles in a navigation — `text.subtle`, so the name reads as a name beside the value |
 
 The line heights are the four `lineHeight` tokens in `tokens.json`; `loose` (1.65) is for long
-prose on the website, such as the legal pages.
+prose on the website, such as the legal pages. Small capitals over a group, a column or a section
+take their letter spacing from `letterSpacing.caps` (`--ls-caps`), in em so it follows the size.
 
 Font files ship with the product (`THIRD-PARTY-LICENSES.md`), never from Google Fonts: a self-hosted
 Hubtask contacts no foreign domain on load, which `font-src 'self'` enforces.
