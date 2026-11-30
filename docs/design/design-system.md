@@ -608,7 +608,9 @@ Every routed view renders exactly one page kind; the kinds take compositions in 
   the row as a link or a press, one quiet verb and a ⋯ menu, selection with `BulkBar`, rows
   grouped by day, the foot with the count, `LoadMore` and rows per page; list rows on a phone),
   `ResourceGrid` and `ResourceCard` (items flat on the canvas), `SettingsSection` and `SettingRow`
-  (one region of rows, the control at its `layout.field.*` width), `BlockList` (one line per
+  (one region of rows, the control at its `layout.field.*` width; the only section of a page keeps
+  its heading for assistive technology alone, `isTitleHidden`, so the page's title is not said
+  twice), `BlockList` (one line per
   block, a block opens its dialog), `FormLayout` and `FormSection` (one column in a dialog, regions
   of `SettingRow`s on a page), `RecordHead`, `DangerZone` and `SummaryCard`.
 * **L4 page kinds** — `ListPage`, `RecordPage`, `SettingsLayout`, `EditorPage`, `OverviewPage`,

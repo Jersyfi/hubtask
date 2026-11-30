@@ -23,3 +23,10 @@ export const locked: Story = {
     'The lock’s reason beside the control.',
   args: { isLocked: true },
 };
+
+export const titleHidden: Story = {
+  name: 'The only section of its page',
+  about:
+    'Where the page’s own title already names the section, its heading is read by assistive technology only and the sentence stands first; the outline keeps the heading, so the regions below stay third-level.',
+  args: { isTitleHidden: true },
+};

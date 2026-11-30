@@ -12,7 +12,13 @@
   import RegionHead from './_RegionHead.svelte';
 
   interface Props {
+    /** The section's name; the outline always holds it as a heading. */
     title: string;
+    /**
+     * Whether only assistive technology reads the title: for a page of one section, whose own
+     * title already says it (`#s10h`, *Products* under *Products*).
+     */
+    isTitleHidden?: boolean;
     description?: string;
     /** More about it on demand, behind an ⓘ beside the heading (`HelpTip`): the why, not the how. */
     more?: string;
@@ -28,15 +34,14 @@
     save?: Snippet;
   }
 
-  const { title, description, more, status, viewAsFile, children, advanced, save }: Props = $props();
+  const { title, isTitleHidden = false, description, more, status, viewAsFile, children, advanced, save }: Props = $props();
 </script>
 
 <section class="settings-section">
-  <RegionHead {title} note={status} {description} {more}>
-    {#snippet acts()}
-      {#if viewAsFile}<Button tone="subtle" size="sm" onclick={viewAsFile.onclick}>{viewAsFile.label}</Button>{/if}
-    {/snippet}
-  </RegionHead>
+  {#snippet file()}
+    {#if viewAsFile}<Button tone="subtle" size="sm" onclick={viewAsFile.onclick}>{viewAsFile.label}</Button>{/if}
+  {/snippet}
+  <RegionHead {title} {isTitleHidden} note={status} {description} {more} acts={viewAsFile ? file : undefined} />
   <div class="region">
     {@render children()}
     {#if advanced}
