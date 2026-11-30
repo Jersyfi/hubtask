@@ -112,11 +112,6 @@
       {#if offered.length > 0}<SearchField label={t('app.products.add.search')} isLabelHidden placeholder={t('app.products.add.search')} clearLabel={t('app.products.add.clear')} bind:value={query} />{/if}
       <p class="quiet">{t('app.products.add.base')}</p>
       {#if refusal}<p class="refusal" role="alert">{t('app.products.add.refused', { product: nameOf(refusal.module) })} {refusal.message}</p>{/if}
-      {#if offered.length === 0}
-        <p class="quiet" data-add-none>{t('app.products.add.none', { hub: hubName })}</p>
-      {:else if groups.mostUsed.length === 0 && groups.more.length === 0}
-        <p class="quiet" data-add-none>{t('app.products.add.no_match', { query: query.trim() })}</p>
-      {/if}
       {#each [{ id: 'most', label: t('app.products.add.most_used'), list: groups.mostUsed }, { id: 'more', label: t('app.products.add.more'), list: groups.more }] as group (group.id)}
         {#if group.list.length > 0}
           <section class="group" aria-labelledby={`add-${group.id}`}>
@@ -148,11 +143,23 @@
         {/if}
       {/each}
     {/if}
+    <!-- Drawn before the list arrives, so that what it says once read is announced (UC-WRK-50
+         check 6): nothing to offer, or nothing that matches the search. -->
+    <div class="said" role="status">
+      {#if reading.status === 'ready' && !readRefusal}
+        {#if offered.length === 0}
+          <p class="quiet" data-add-none>{t('app.products.add.none', { hub: hubName })}</p>
+        {:else if groups.mostUsed.length === 0 && groups.more.length === 0}
+          <p class="quiet" data-add-none>{t('app.products.add.no_match', { query: query.trim() })}</p>
+        {/if}
+      {/if}
+    </div>
   </div>
 </MainPanel>
 
 <style>
   .sheet { display: grid; gap: var(--sp-150); }
+  .said:empty { display: none; }
   .quiet { display: flex; align-items: center; gap: var(--sp-100); margin: 0; color: var(--text-secondary); font-size: var(--fs-075); }
   .refusal { margin: 0; color: var(--text-danger); }
   .group { display: grid; gap: var(--sp-100); }

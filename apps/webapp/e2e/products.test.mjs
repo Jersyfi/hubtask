@@ -377,8 +377,9 @@ function addBackend() {
   return { states, answer };
 }
 
-async function addSheet(browser, { role = 'OWNER', width } = {}) {
+async function addSheet(browser, { role = 'OWNER', width, isEverythingInUse = false } = {}) {
   const backend = addBackend();
+  if (isEverythingInUse) for (const each of backend.states) if (WORKSPACE_ON.includes(each.module)) each.on = true;
   const walk = await productWalk(browser, {
     modules: WORKSPACE_ON,
     ...(width ? { width } : {}),
@@ -490,6 +491,24 @@ test('chromium: at 390×844 the focus moves into the ＋ Add panel, and back to 
   assert.equal(await sheet.count(), 0, 'Escape does not close the panel');
   assert.equal(await isShown(addRow(page)), true, 'the hub\'s step is not back after the panel');
   assert.equal(await isFocused(addRow(page)), true, 'the focus is lost when the panel closes');
+  assert.deepEqual(walk.errors(), []);
+});
+
+test('chromium: with nothing to offer, the ＋ Add panel still takes the focus and says so (UC-WRK-50 check 6)', async (t) => {
+  // Every product the workspace allows is in use in the hub.
+  const walk = await addSheet(await sharedChromium(t), { width: 1440, isEverythingInUse: true });
+  t.after(walk.close);
+  const { page } = walk;
+  assert.equal(await isShown(addRow(page)), true, 'the hub\'s last row offers no ＋ Add');
+  await addRow(page).focus();
+  await page.keyboard.press('Enter');
+  const sheet = page.getByRole('region', { name: 'Add to House' });
+  const said = sheet.getByRole('status').getByText('Every product this workspace allows is in use in House.', { exact: true });
+  assert.equal(await isShown(said), true, 'the panel does not say that nothing is offered');
+  assert.equal(await sheet.getByRole('searchbox').count(), 0, 'a search is drawn where nothing is offered');
+  assert.equal(await isFocused(sheet.getByRole('heading', { name: 'Add to House', exact: true })), true, 'the panel does not take the focus');
+  await page.keyboard.press('Escape');
+  assert.equal(await isFocused(addRow(page)), true, 'the focus does not go back to ＋ Add');
   assert.deepEqual(walk.errors(), []);
 });
 
