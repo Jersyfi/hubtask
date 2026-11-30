@@ -336,6 +336,7 @@
     const what = readCopied(event.clipboardData?.getData('text/plain') ?? '');
     if (!what) return;
     event.preventDefault();
+    if (what.tooLong) store.refuseLength();
     const next = paste(what, store.landing(), () => elementId());
     store.putAll(next, t('app.whiteboards.pasted', { count: String(next.length) }), true);
     void carry(next);

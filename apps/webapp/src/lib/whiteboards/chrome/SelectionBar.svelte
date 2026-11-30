@@ -9,7 +9,7 @@
   // asks for it.
   import { untrack } from 'svelte';
   import { Button, FloatingToolbar, Icon, IconButton, Menu, Popover, SwatchGroup, type MenuItem } from '@hubtask/design-system/components';
-  import { ALIGNS, ROUTES, SHAPES, SIZED_KINDS, TEXT_ALIGNS, bounds, connectorPoints, docOfText, isKnownKind, textAlignOf, textSizeOf, type Element, type Shape, type TextAlign } from '@hubtask/whiteboard';
+  import { ALIGNS, ROUTES, SHAPES, SIZED_KINDS, TEXT_ALIGNS, bounds, connectorPoints, isKnownKind, textAlignOf, textSizeOf, type Element, type Shape, type TextAlign } from '@hubtask/whiteboard';
 
   import { entryTypes } from '../../data/entrytypes.svelte.ts';
   import { SWATCH_COLOURS } from '../../data/whiteboards.svelte.ts';
@@ -21,7 +21,8 @@
   import type { BoardStore } from '../store/BoardStore.svelte.ts';
   import TaskDialog from './dialogs/TaskDialog.svelte';
   import TextSize from './TextSize.svelte';
-  import { ALIGN_GLYPHS, marked } from './textbar.ts';
+  import { ALIGN_GLYPHS } from './textbar.ts';
+  import { hasMark } from '../store/marks.ts';
 
   interface Props {
     store: BoardStore;
@@ -116,8 +117,8 @@
   const alignNow = $derived<TextAlign>(chosen ? textAlignOf(chosen) : 'LEFT');
   /** Whether every word of the chosen object carries the mark: the bar's toggle is pressed. */
   const markedNow = $derived.by(() => {
-    const doc = docOfText(chosen?.text ?? '');
-    return { bold: marked(doc, 'bold'), italic: marked(doc, 'italic'), list: (doc.content ?? []).length > 0 && (doc.content ?? []).every((n) => n.type === 'bulletList') };
+    const text = chosen?.text ?? '';
+    return { bold: hasMark(text, 'bold'), italic: hasMark(text, 'italic'), list: hasMark(text, 'list') };
   });
   /** The swatch shows the choice's colour; a text without one is drawn in ink, the words' own; a frame without one in slate, square, as the scene draws it. */
   const colourNow = $derived(chosenAll.find((e) => e.color_token)?.color_token ?? (chosenAll.every((e) => e.kind === 'TEXT') ? 'ink' : chosenAll.every((e) => e.kind === 'FRAME') ? 'slate' : 'amber'));

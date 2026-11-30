@@ -20,7 +20,7 @@ import type {
 import {
   zoomAt, FAILURES_BEFORE_SILENCE, LEAVE_SAVE_MS, TURNING, WRITES, WRITES_FIELD, alignBoxes, bounds, box, copy, distribute, elementId, fit, isKnownKind, nestedFrameZ,
   isSaver, normalTurn, owesSave, paste, tidyGrid, turnOf, waitFor, template, withGroups,
-  SIZED_KINDS, docOfText, grownHeight, layoutOf, plainOf, storedText, textOfDoc, wholeSize,
+  MAX_TEXT_RUNES, SIZED_KINDS, docOfText, grownHeight, layoutOf, plainOf, runeCount, storedText, textOfDoc, wholeSize,
   type Align, type Box, type Chip, type Element, type ElementKind, type Measurer, type Moves, type Order, type Point, type Shape, type TemplateName, type TextAlign, type Viewport,
 } from '@hubtask/whiteboard';
 
@@ -36,6 +36,7 @@ import { liveKeeper } from '../../data/unsentkeeper.ts';
 import { manifest } from '../../data/capabilities.svelte.ts';
 import { BOARD_COLOURS, cardEntries, entryOfNote, linkAddress, pinOf, threadsOf, whiteboards } from '../../data/whiteboards.svelte.ts';
 import { toast } from '../../frame/toasts.svelte.ts';
+import { hasMark, withMark } from './marks.ts';
 import { viewport } from '../../frame/viewport.svelte.ts';
 import { firstPageOf, type FirstPage } from '../../files/firstPage.ts';
 import { viewer } from '../../files/viewer.svelte.ts';
@@ -879,6 +880,7 @@ export class BoardStore {
     const text = storedText(this.draft);
     if (text === (e.text ?? '') || textOfDoc(docOfText(text)) === textOfDoc(docOfText(e.text ?? ''))) return;
     if (e.locked) { this.refuse(); return; }
+    if (runeCount(text) > MAX_TEXT_RUNES && runeCount(text) > runeCount(e.text ?? '')) { this.refuseLength(); return; }
     this.#step(() => this.#write(e, { text }));
   }
 
@@ -939,7 +941,15 @@ export class BoardStore {
     const all = this.#worded(ids).filter((e) => !!e.text);
     if (all.length > 0 && all.every((e) => e.locked)) { this.refuse(); return; }
     const on = !all.every((e) => hasMark(e.text ?? '', mark));
-    this.#step(() => { for (const e of all) if (!e.locked) this.#write(e, { text: storedText(withMark(e.text ?? '', mark, on)) }); });
+    const written = all.filter((e) => !e.locked).map((e) => ({ e, text: storedText(withMark(e.text ?? '', mark, on)) }));
+    // The server refuses words past its bound, and a refused save stops every later one: refused here, and said.
+    if (written.some(({ e, text }) => runeCount(text) > MAX_TEXT_RUNES && runeCount(text) > runeCount(e.text ?? ''))) { this.refuseLength(); return; }
+    this.#step(() => { for (const { e, text } of written) this.#write(e, { text }); });
+  }
+
+  /** Words that would pass the server's bound are not written; the toast says why (§4.5). */
+  refuseLength(): void {
+    toast.show({ text: t('app.whiteboards.text_full', { maximum: String(MAX_TEXT_RUNES) }), tone: 'warning' });
   }
 
   /** A quick handle beside a note, or Tab while writing in it: the next note on that side, the same colour, and its words. */
@@ -1194,31 +1204,4 @@ export class BoardStore {
     this.isPickingEntry = false;
     if (entry) this.put('CARD', this.landing(), { target: { kind: 'ENTRY', id: entry.id } }, true);
   }
-}
-
-/** Whether every line or every word of a text carries a mark. */
-function hasMark(text: string, mark: 'bold' | 'italic' | 'list'): boolean {
-  const doc = docOfText(text);
-  if (mark === 'list') return (doc.content ?? []).every((node) => node.type === 'bulletList');
-  const words = (doc.content ?? []).flatMap(function texts(node): { marks?: { type: string }[]; text?: string }[] {
-    return node.type === 'text' ? [node] : (node.content ?? []).flatMap(texts);
-  });
-  return words.length > 0 && words.every((node) => (node.marks ?? []).some((each) => each.type === mark));
-}
-
-/** A text with a mark given to, or taken from, every word; or every line made an item, or plain. */
-function withMark(text: string, mark: 'bold' | 'italic' | 'list', on: boolean): string {
-  if (mark === 'list') {
-    const lines = text.split('\n');
-    return lines.map((line) => (on ? `- ${line.replace(/^ *(- |\d+\. )/u, '')}` : line.replace(/^ *- /u, ''))).join('\n');
-  }
-  const doc = docOfText(text);
-  const marked = (node: ReturnType<typeof docOfText>): ReturnType<typeof docOfText> => {
-    if (node.type !== 'text' && node.type !== 'source') return { ...node, ...(node.content ? { content: node.content.map(marked) } : {}) };
-    const rest = (node.marks ?? []).filter((each) => each.type !== mark);
-    const marks = on ? [...rest, { type: mark }] : rest;
-    const { marks: _old, ...own } = node;
-    return { ...own, ...(marks.length > 0 ? { marks } : {}) };
-  };
-  return textOfDoc(marked(doc));
 }

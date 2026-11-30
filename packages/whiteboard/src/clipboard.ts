@@ -11,9 +11,7 @@
 import { bounds, type Point } from './geometry.ts';
 import { MAX_STROKE_POINTS } from './draw.ts';
 import { MAX_ELEMENTS, MAX_SIZE, wire, type Element } from './scene.ts';
-
-/** The most characters one object's words keep (`whiteboards.element_text_too_long`). */
-const MAX_TEXT = 2000;
+import { MAX_TEXT_RUNES, runeCount } from './text.ts';
 
 /**
  * Whether the board can keep an object pasted from words of unknown origin - an export edited by
@@ -22,7 +20,7 @@ const MAX_TEXT = 2000;
 function keepable(e: Element): boolean {
   const sizes = [e.width ?? 0, e.height ?? 0];
   if (sizes.some((n) => Math.abs(n) > MAX_SIZE || (n < 0 && e.kind !== 'CONNECTOR'))) return false;
-  if (e.text !== undefined && (typeof e.text !== 'string' || [...e.text].length > MAX_TEXT)) return false;
+  if (e.text !== undefined && (typeof e.text !== 'string' || runeCount(e.text) > MAX_TEXT_RUNES)) return false;
   if (e.points !== undefined && (!Array.isArray(e.points) || e.points.length > 2 * MAX_STROKE_POINTS)) return false;
   if (e.kind === 'LINK' && !/^https?:\/\/[^\s]+$/iu.test(e.url ?? '')) return false;
   return true;
@@ -34,6 +32,8 @@ export interface Copied {
   format: typeof CLIPBOARD_FORMAT;
   version: 1 | 2;
   elements: Element[];
+  /** How many objects were left out because their words pass the server's bound, which the board says. */
+  tooLong?: number;
 }
 
 /** The chosen objects together with their groups' other members. */
@@ -66,13 +66,16 @@ export function readCopied(text: string): Copied | undefined {
   }
   const raw = value as { format?: unknown; elements?: unknown };
   if (!raw || raw.format !== CLIPBOARD_FORMAT || !Array.isArray(raw.elements)) return undefined;
+  let tooLong = 0;
   const elements = (raw.elements as unknown[]).filter((e): e is Element => {
     const element = e as Partial<Element>;
-    return typeof element?.id === 'string' && typeof element.kind === 'string' && (element.kind as string) !== '' &&
+    const kept = typeof element?.id === 'string' && typeof element.kind === 'string' && (element.kind as string) !== '' &&
       [element.x ?? 0, element.y ?? 0, element.width ?? 0, element.height ?? 0].every((n) => typeof n === 'number' && Number.isFinite(n)) &&
       keepable(element as Element);
+    if (!kept && typeof element?.text === 'string' && runeCount(element.text) > MAX_TEXT_RUNES) tooLong++;
+    return kept;
   });
-  return { format: CLIPBOARD_FORMAT, version: 2, elements: elements.slice(0, MAX_ELEMENTS) };
+  return { format: CLIPBOARD_FORMAT, version: 2, elements: elements.slice(0, MAX_ELEMENTS), ...(tooLong > 0 ? { tooLong } : {}) };
 }
 
 /**

@@ -224,3 +224,12 @@ test('a copy of a locked object is not locked, so it moves with the rest of the 
   assert.deepEqual(pasted.map((e) => [e.id, e.locked]), [['n1', undefined], ['n2', undefined]]);
   assert.equal(copied.elements[0]?.locked, true, 'the copied words lost the original\'s lock');
 });
+
+test('pasted words are counted as the server counts them: past 2,000 characters after the normal form, the object is left out and counted', () => {
+  const note = (id: string, text: string) => ({ id, kind: 'STICKY', x: 0, y: 0, width: 200, height: 200, text });
+  // 2,000 letters each with a combining mark: 4,000 code points, 2,000 characters once joined.
+  const joined = 'é'.repeat(2000);
+  const copied = readCopied(JSON.stringify({ format: 'hubtask.whiteboard', version: 2, elements: [note('a', joined), note('b', 'x'.repeat(2001)), note('c', 'kurz')] }));
+  assert.deepEqual(copied?.elements.map((e) => e.id), ['a', 'c']);
+  assert.equal(copied?.tooLong, 1);
+});
