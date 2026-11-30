@@ -17,6 +17,10 @@
   // Spalte*); the head is a button that unfolds it. **`refusal`** dims a column a carried card may
   // not enter and says why, in words beside the dimming (rule 3).
   //
+  // **`part`** splits a column across a board's lanes: `head` is the column's head alone, drawn
+  // once above the lanes, and `cell` the column's cards in one lane, without a head - the board's
+  // grid gives both their width, so the heads stand over their cells (scene #s5).
+  //
   // A column is a **region** with an accessible name, and its cards are a list. A board of `div`s
   // is a board a screen reader reads as one long run of titles with no way to tell which column
   // any of them is in.
@@ -27,8 +31,10 @@
   import { arrivals } from './motion.ts';
 
   interface Props {
-    /** The bucket's own name. Content, not a message code. */
+    /** The bucket's own name. Content, not a message code. A cell's name says its lane too. */
     name: string;
+    /** The whole column, its head alone above a board's lanes, or its cards in one lane. */
+    part?: 'column' | 'head' | 'cell';
     /** How many entries the column holds in total, where the query counted them. */
     count?: number | null;
     /** The bucket's limit, or null for none. */
@@ -52,11 +58,13 @@
     actions?: Snippet;
     /** The column's foot: capture in place ("+ entry", C-4). */
     foot?: Snippet;
-    children: Snippet;
+    /** The cards; a head draws none. */
+    children?: Snippet;
   }
 
   const {
     name,
+    part = 'column',
     count,
     wipLimit,
     limitLabel,
@@ -78,7 +86,13 @@
   );
 </script>
 
-{#if isFolded}
+{#if part === 'cell'}
+  <section class="column" data-part="cell" aria-label={name} data-refused={refusal ? '' : undefined}>
+    {#if refusal}<p class="refusal" role="status">{refusal}</p>{/if}
+    <div class="cards" {@attach arrivals}>{@render children?.()}</div>
+    {#if foot}<div class="foot">{@render foot()}</div>{/if}
+  </section>
+{:else if isFolded}
   <section class="column" data-folded="" aria-label={name} data-refused={refusal ? '' : undefined}>
     <button type="button" class="unfold" aria-expanded="false" title={unfoldLabel} onclick={() => onunfold?.()}>
       <span class="name">{name}</span>
@@ -86,10 +100,10 @@
       {#if isDoneBucket}<span class="done" title={doneBucketLabel}><Icon name="circle-check" size="sm" /></span>{/if}
     </button>
     {#if refusal}<p class="refusal">{refusal}</p>{/if}
-    <div class="cards" hidden>{@render children()}</div>
+    <div class="cards" hidden>{@render children?.()}</div>
   </section>
 {:else}
-<section class="column" aria-label={name} data-over={isOverLimit ? '' : undefined} data-refused={refusal ? '' : undefined}>
+<section class="column" data-part={part === 'head' ? 'head' : undefined} aria-label={part === 'head' ? undefined : name} data-over={isOverLimit ? '' : undefined} data-refused={refusal ? '' : undefined}>
   <header class="head">
     <h3 class="name">{name}</h3>
     {#if count !== null && count !== undefined}
@@ -118,8 +132,10 @@
   {/if}
   {#if refusal}<p class="refusal" role="status">{refusal}</p>{/if}
 
-  <div class="cards" {@attach arrivals}>{@render children()}</div>
-  {#if foot}<div class="foot">{@render foot()}</div>{/if}
+  {#if part === 'column'}
+    <div class="cards" {@attach arrivals}>{@render children?.()}</div>
+    {#if foot}<div class="foot">{@render foot()}</div>{/if}
+  {/if}
 </section>
 {/if}
 
@@ -206,6 +222,13 @@
     min-block-size: var(--sp-600);
     overflow-y: auto;
   }
+
+  /* Split across lanes, a head and a cell take the width the board's grid gives them. The head
+     is no box, its name quiet over its cells; a cell is the recessed ground of one lane. */
+  .column[data-part] { inline-size: auto; }
+  .column[data-part='head'] { padding: 0 var(--sp-050) var(--sp-050); background: none; box-shadow: none; }
+  .column[data-part='head'] .name { font-weight: var(--fw-semibold); font-size: var(--fs-075); color: var(--text-secondary); }
+  .column[data-part='cell'] { padding: var(--sp-100); border-radius: var(--r-md); }
 
   /* `display: flex` above would otherwise show a folded column's cards and its add button. */
   .cards[hidden] { display: none; }

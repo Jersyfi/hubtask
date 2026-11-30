@@ -10,7 +10,7 @@
   import ViewSwitcher, { type View } from './ViewSwitcher.svelte';
   import WorkItemCard from './WorkItemCard.svelte';
 
-  const { mode = 'board' }: { mode?: 'board' | 'overLimit' | 'covers' | 'long' | 'phone' | 'beside' | 'zones' | 'withParent' | 'withChildren' | 'both' | 'neither' } = $props();
+  const { mode = 'board' }: { mode?: 'board' | 'overLimit' | 'covers' | 'long' | 'phone' | 'beside' | 'zones' | 'withParent' | 'withChildren' | 'both' | 'neither' | 'lanes' } = $props();
 
   // The card open beside the board: a plain press on a title opens it here rather than following
   // the link; a press with a modifier still opens the link in a new tab.
@@ -152,7 +152,34 @@
   let shownId = $state('todo');
   const strip = $derived<View[]>(all.map((column) => ({ id: column.id, label: `${column.name} · ${column.cards.length}` })));
   const shown = $derived(mode === 'phone' ? all.filter((column) => column.id === shownId) : all);
+
+  // Scene #s5: the columns' heads once above the lanes, each lane only cells, every column an
+  // equal share of the width.
+  const lanes = [
+    { name: 'Checkout redesign', cards: { todo: ['Split payment between two cards'], doing: ['Pay with a saved card'], done: ['Address autocomplete', 'Guest checkout'] } },
+    { name: 'Without Epic', cards: { todo: ['App icon is blurry on tablets'], doing: [], done: [] } },
+  ] as const;
 </script>
+
+{#if mode === 'lanes'}
+  <div class="lanes">
+    {#each columns as column (column.id)}
+      <BucketColumn part="head" name={column.name} count={lanes.reduce((sum, lane) => sum + lane.cards[column.id as 'todo' | 'doing' | 'done'].length, 0)}>
+        {#snippet actions()}<IconButton icon="ellipsis" label={`Actions for ${column.name}`} size="sm" />{/snippet}
+      </BucketColumn>
+    {/each}
+    {#each lanes as lane (lane.name)}
+      <p class="lane">{lane.name}</p>
+      {#each columns as column (column.id)}
+        <BucketColumn part="cell" name={`${column.name}, ${lane.name}`}>
+          {#each lane.cards[column.id as 'todo' | 'doing' | 'done'] as title (title)}
+            <WorkItemCard {title} href="#card" />
+          {/each}
+        </BucketColumn>
+      {/each}
+    {/each}
+  </div>
+{:else}
 
 {#if mode === 'phone'}
   <div class="strip">
@@ -217,8 +244,12 @@
     </div>
   {/each}
 </div>
+{/if}
 
 <style>
+  .lanes { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--sp-100); }
+  .lane { grid-column: 1 / -1; margin: var(--sp-100) 0 0; font-weight: var(--fw-semibold); }
+
   .more { color: var(--text-secondary); font-size: var(--fs-050); }
 
   /* The board scrolls sideways, not the page: a wide board that widened the document would take

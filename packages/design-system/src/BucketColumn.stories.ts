@@ -37,3 +37,10 @@ export const phone: Story = {
     'Below `medium` three columns do not fit and nothing said where the third went (ADR-0061). The board shows one column, the strip above it says which and how many, and a tap — or a swipe across the board, in the product — switches. Each column keeps its own head and its own actions; moving a card between columns is the card’s menu, which it has (SC 2.5.7). Switch the width axis to Compact.',
   args: { mode: 'phone' },
 };
+
+export const lanes: Story = {
+  name: 'Split across lanes',
+  about:
+    'Scene #s5. In lanes the columns’ heads stand **once above the lanes** (`part="head"`) and each lane holds only cells (`part="cell"`): the cards of that column in that lane, without a head, a count or an add row. The board’s grid gives every column an equal share of the width, so a head stands over its cells in every lane. A cell is a region named by its column and its lane; a head is none, since it holds no card.',
+  args: { mode: 'lanes' },
+};
