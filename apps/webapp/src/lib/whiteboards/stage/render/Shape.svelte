@@ -1,7 +1,8 @@
 <!-- SPDX-License-Identifier: Apache-2.0
      Copyright (c) 2026 Jérôme Bastian Winkel -->
 <script lang="ts">
-  // A shape: its outline, its fill where it has a colour, its words in the box its outline holds.
+  // A shape: its outline in its line's colour, width and style, its fill (its colour, paper or
+  // none), its words in the box its outline holds.
   import { outlinePath, textSizeOf, turnTransform, wordsBox, wordsTop, type Element } from '@hubtask/whiteboard';
 
   import type { RenderContext } from './context.ts';
@@ -11,7 +12,13 @@
 </script>
 
 <g class="object shape" class:chosen={ctx.chosen.has(e.id)} class:locked={e.locked} transform={turnTransform(e)} data-id={e.id}>
-  <path d={outlinePath(e)} style:fill={e.color_token ? ctx.fillOf(e) : undefined} />
+  <path
+    d={outlinePath(e)}
+    class={`width-${(e.stroke_width ?? 'THIN').toLowerCase()} style-${(e.stroke_style ?? 'SOLID').toLowerCase()}`}
+    class:unfilled={e.fill === 'NONE'}
+    style:fill={e.color_token && e.fill !== 'NONE' ? ctx.fillOf(e) : undefined}
+    style:stroke={ctx.tokenInk(e.stroke_token)}
+  />
   {#if ctx.editing !== e.id && e.text}
     {@const detail = ctx.detail(textSizeOf(e), Math.min(e.width, e.height))}
     {#if detail !== 'none'}

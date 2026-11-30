@@ -73,7 +73,9 @@ test('a board, a frame or a selection is drawn as an SVG document with its words
   assert.match(svg, /fill="amber-colour"/);
   assert.match(svg, /Book the train/);
   assert.match(svg, /trv-12 ✓/);
-  assert.match(svg, /marker-end="url\(#arrow\)"/);
+  // One marker per head kind and colour, the same the board draws (specification-client.md §6.3).
+  assert.match(svg, /marker-end="url\(#wb-head-arrow-ink\)"/);
+  assert.match(svg, /<marker id="wb-head-arrow-ink" [^>]*orient="auto-start-reverse"/);
   assert.doesNotMatch(svg, /<chips>/);
 });
 

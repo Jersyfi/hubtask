@@ -15,7 +15,7 @@
 
 <g class="frame" class:chosen={ctx.chosen.has(e.id)}>
   <!-- A frame's colour is its edge's (`specification.md` §2.3, `color_token`). -->
-  <path d={outlinePath(e)} style:stroke={e.color_token ? ctx.inkOf(e) : undefined} />
+  <path d={outlinePath(e)} class={[e.stroke_width && `width-${e.stroke_width.toLowerCase()}`, e.stroke_style && `style-${e.stroke_style.toLowerCase()}`]} style:stroke={e.color_token ? ctx.inkOf(e) : undefined} />
   {#if e.text}
     <g transform={`translate(${e.x + side / 2} ${e.y - 8 - side / 3})`} data-frame-glyph><DrawnIcon name="frame" side="--fs-100" class="frame-glyph" /></g>
   {/if}

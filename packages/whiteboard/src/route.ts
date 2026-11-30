@@ -211,3 +211,11 @@ export function freeVector(from: Point, to: Point, max: number): { width: number
   const clamp = (v: number) => (Number.isFinite(v) ? Math.max(-max, Math.min(max, v)) : 0);
   return { width: clamp(to.x - from.x), height: clamp(to.y - from.y) };
 }
+
+/** The widest a connector's label is laid out (§6.4). */
+export const LABEL_WIDTH = 240;
+
+/** A connector as its label is laid out: centred in a box of the label's width, at its own size. */
+export function labelBox(c: Element): Element {
+  return { ...c, width: LABEL_WIDTH, height: 0, text_align: 'CENTER' };
+}

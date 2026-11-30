@@ -1,20 +1,45 @@
 <!-- SPDX-License-Identifier: Apache-2.0
      Copyright (c) 2026 Jérôme Bastian Winkel -->
 <script lang="ts">
-  // A connector: its line between the objects it joins, its heads and its words.
-  import { connectorPath, labelPoint, type Element } from '@hubtask/whiteboard';
+  // A connector: its route between its ends (§6.2), in its colour, width and style, a head at
+  // each end by the marker of its kind and colour (§6.3), and its label half way along on a pill
+  // of the canvas's colour, so the line does not cross the words (§6.4).
+  import { NOTE_PADDING, headId, labelBox, pointAlong, routeOf, type Element, type Head } from '@hubtask/whiteboard';
 
   import type { RenderContext } from './context.ts';
+  import Words from './Words.svelte';
 
   const { element: e, ctx }: { element: Element; ctx: RenderContext } = $props();
-  /** Chosen, its head is the accent's, as its line is. */
-  const head = $derived(ctx.chosen.has(e.id) ? 'url(#wb-arrow-chosen)' : 'url(#wb-arrow)');
+  const isChosen = $derived(ctx.chosen.has(e.id));
+  const path = $derived(routeOf(e, ctx.byId));
+  /** Chosen, the line and its heads stand in the accent. */
+  const colour = $derived(headColour(e, isChosen));
+  const marker = (head: Head | undefined) => (head && head !== 'NONE' ? `url(#${headId(head, colour)})` : undefined);
+  const label = $derived(e.text && ctx.editing !== e.id ? ctx.layout(labelBox(e), 'words') : undefined);
+  const at = $derived(pointAlong(path, 0.5));
+  const wide = $derived(label ? Math.max(0, ...label.lines.map((line) => line.x + line.width)) - Math.min(...label.lines.map((line) => line.x)) : 0);
 </script>
 
-<g class="connector" class:chosen={ctx.chosen.has(e.id)}>
-  <path d={connectorPath(e, ctx.byId)} marker-end={e.end === 'NONE' ? undefined : head} marker-start={e.start === 'ARROW' ? head : undefined} />
-  {#if e.text}
-    {@const at = labelPoint(e, ctx.byId)}
-    <text x={at.x} y={at.y - 6} text-anchor="middle" class="label">{e.text}</text>
+<script lang="ts" module>
+  /** The colour a connector's heads are named by: chosen, its label token, or the ink. */
+  export function headColour(e: Element, isChosen: boolean): string {
+    return isChosen ? 'chosen' : e.color_token ?? 'ink';
+  }
+</script>
+
+<g class="connector" class:chosen={isChosen} class:locked={e.locked} data-id={e.id}>
+  <path
+    d={path.d}
+    class={`line width-${(e.stroke_width ?? 'MEDIUM').toLowerCase()} style-${(e.stroke_style ?? 'SOLID').toLowerCase()}`}
+    style:stroke={isChosen ? undefined : ctx.tokenInk(e.color_token)}
+    marker-start={marker(e.start ?? 'NONE')}
+    marker-end={marker(e.end ?? 'ARROW')}
+  />
+  {#if label}
+    {@const left = at.x - labelBox(e).width / 2}
+    {@const first = Math.min(...label.lines.map((line) => line.x))}
+    {@const inner = label.height - 2 * NOTE_PADDING}
+    <rect class="label-pill" x={left + first - label.size / 2} y={at.y - inner / 2 - label.size / 4} width={wide + label.size} height={inner + label.size / 2} rx={label.size / 2} data-board-label />
+    <Words layout={label} originX={left} originY={at.y - label.height / 2} detail="words" isLive needsModifier={ctx.isWritable} />
   {/if}
 </g>

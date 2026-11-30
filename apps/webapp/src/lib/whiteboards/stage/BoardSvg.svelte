@@ -7,13 +7,13 @@
   import type { Component } from 'svelte';
   import type { HandleId } from '@hubtask/design-system/components';
   import type { WhiteboardComment } from '@hubtask/sync-engine';
-  import { box, type Element, type ElementKind, type Gap, type Guide, type Pen, type Point, type Viewport } from '@hubtask/whiteboard';
+  import { HEAD_SHAPES, HEAD_VIEW, box, headId, type Element, type Head, type ElementKind, type Gap, type Guide, type Pen, type Point, type Viewport } from '@hubtask/whiteboard';
 
   import { t } from '../../i18n/i18n.svelte.ts';
   import type { Peer } from '../peers.ts';
   import { GRID } from '../store/placing.ts';
   import Card from './render/Card.svelte';
-  import Connector from './render/Connector.svelte';
+  import Connector, { headColour } from './render/Connector.svelte';
   import type { RenderContext } from './render/context.ts';
   import File from './render/File.svelte';
   import Frame from './render/Frame.svelte';
@@ -68,6 +68,17 @@
     view, isLifted, isGridOn, moving, shown, ctx, votes, voteX, guides, gaps, framing, drafting, marquee, pen, connecting, handled, isWritable, onhandle, pins, openThread, onpin, peers,
   }: Props = $props();
 
+  /** The heads the shown connectors draw, by kind and colour. */
+  const heads = $derived.by(() => {
+    const out = new Map<string, { head: Exclude<Head, 'NONE'>; colour: string }>();
+    for (const e of shown) {
+      if (e.kind !== 'CONNECTOR') continue;
+      const colour = headColour(e, ctx.chosen.has(e.id));
+      for (const head of [e.start ?? 'NONE', e.end ?? 'ARROW']) if (head !== 'NONE') out.set(headId(head, colour), { head, colour });
+    }
+    return [...out.values()];
+  });
+
   const RENDERERS: Record<ElementKind, Component<{ element: Element; ctx: RenderContext }>> = {
     FRAME: Frame, CONNECTOR: Connector, STROKE: Stroke, LINK: Link, IMAGE: Picture, FILE: File, CARD: Card, STICKY: Sticky, SHAPE: Shape, TEXT: Text,
   };
@@ -75,13 +86,13 @@
 
 <g class="layers" class:lifted={isLifted} class:moving={!!moving}>
   <defs>
-    <marker id="wb-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
-      <path d="M 0 0 L 10 5 L 0 10 z" class="head" />
-    </marker>
-    <!-- A chosen connector draws its line and its head in the accent; C's heads keep one marker per kind and colour (§6.3). -->
-    <marker id="wb-arrow-chosen" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
-      <path d="M 0 0 L 10 5 L 0 10 z" class="head chosen" />
-    </marker>
+    <!-- One marker per head kind and colour drawn (§6.3): a marker's paint cannot follow its line's in every engine. -->
+    {#each heads as m (headId(m.head, m.colour))}
+      {@const drawn = HEAD_SHAPES[m.head]}
+      <marker id={headId(m.head, m.colour)} viewBox={HEAD_VIEW.box} refX="0" refY="0" markerWidth={HEAD_VIEW.size / HEAD_VIEW.width} markerHeight={HEAD_VIEW.size / HEAD_VIEW.width} markerUnits="strokeWidth" orient="auto-start-reverse">
+        <path d={drawn.d} class="head" class:open={drawn.isOpen} class:bar={m.head === 'BAR'} class:chosen={m.colour === 'chosen'} style:color={ctx.tokenInk(m.colour)} />
+      </marker>
+    {/each}
     <pattern id="wb-grid" width={GRID} height={GRID} patternUnits="userSpaceOnUse">
       <circle cx="1" cy="1" r="1" class="dot" />
     </pattern>
@@ -142,14 +153,23 @@
     .frame.chosen .frame-name { fill: var(--accent-primary); }
     .frame-glyph { color: var(--text-secondary); stroke-width: var(--bw-ring); }
     .frame.chosen .frame-glyph { color: var(--accent-primary); }
-    .connector path { fill: none; stroke: var(--text-secondary); stroke-width: 2; }
-    .connector .label { fill: var(--text-secondary); font-size: var(--fs-075); }
-    .head { fill: var(--text-secondary); }
-    .head.chosen { fill: var(--accent-primary); }
+    .connector .line { fill: none; stroke: var(--text-secondary); stroke-width: var(--layout-line-medium); stroke-linejoin: round; }
+    /* The line's width and style (§6.5, specification.md §2.1); a dash scales with its width. */
+    :is(.connector .line, .object.shape > path, .frame > path, .stroke).width-thin { stroke-width: var(--layout-line-thin); }
+    :is(.connector .line, .object.shape > path, .frame > path, .stroke).width-medium { stroke-width: var(--layout-line-medium); }
+    :is(.connector .line, .object.shape > path, .frame > path, .stroke).width-thick { stroke-width: var(--layout-line-thick); }
+    .style-dashed { stroke-dasharray: calc(4 * var(--layout-line-medium)) calc(3 * var(--layout-line-medium)); }
+    .style-dotted { stroke-dasharray: 0 calc(3 * var(--layout-line-medium)); stroke-linecap: round; }
+    .label-pill { fill: var(--bg-canvas); }
+    .head { color: var(--text-secondary); fill: currentColor; }
+    .head.open { fill: none; stroke: currentColor; stroke-width: var(--layout-line-medium); stroke-linecap: round; stroke-linejoin: round; }
+    .head.bar { stroke-width: calc(2 * var(--layout-line-medium)); }
+    .head.chosen { color: var(--accent-primary); }
     .stroke { fill: none; stroke: var(--text-primary); stroke-linecap: round; stroke-linejoin: round; }
     .stroke.highlighter { stroke-opacity: 0.4; }
     .object > path { stroke: none; }
-    .object.shape > path { fill: var(--bg-raised); stroke: var(--text-primary); stroke-width: 1.5; }
+    .object.shape > path { fill: var(--bg-raised); stroke: var(--text-primary); stroke-width: var(--layout-line-thin); }
+    .object.shape > path.unfilled { fill: none; }
     .words { fill: var(--text-primary); font-size: var(--fs-100); }
     /* A laid-out text's size is its object's own; its face is the measurer's (§4.2). */
     .laid { font-family: var(--font-ui); font-weight: var(--fw-text); white-space: pre; }
@@ -177,7 +197,7 @@
     .tick rect { fill: var(--bg-surface); stroke: var(--border-strong); }
     .tick.done rect { stroke: var(--text-primary); }
     .tick text { fill: var(--text-primary); font-size: var(--fs-100); }
-    .connector.chosen path { stroke: var(--accent-primary); stroke-width: 3; }
+    .connector.chosen .line { stroke: var(--accent-primary); }
     .text-box { fill: none; stroke: var(--accent-primary); stroke-width: 2; vector-effect: non-scaling-stroke; pointer-events: none; }
     .marquee-tint { fill: var(--accent-primary-subtle); fill-opacity: 0.5; pointer-events: none; }
     .marquee { fill: none; stroke: var(--accent-primary); stroke-width: 1; stroke-dasharray: 4 3; vector-effect: non-scaling-stroke; }

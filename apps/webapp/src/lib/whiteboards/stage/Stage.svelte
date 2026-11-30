@@ -409,6 +409,7 @@
     get isWritable() { return store.writable; },
     fillOf: (e) => fillOf(e),
     inkOf: (e) => inkOf(e),
+    tokenInk: (token) => (token && (BOARD_COLOURS as readonly string[]).includes(token) ? tokens.label[token as (typeof BOARD_COLOURS)[number]].fg : undefined),
     makerName: (e) => store.makerName(e),
     makerOf: (id) => store.makers.get(id),
     wordsOf: (e) => store.wordsOf(e),

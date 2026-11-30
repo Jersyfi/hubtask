@@ -21,6 +21,8 @@ export interface RenderContext {
   /** A note's or a coloured shape's fill, and a stroke's ink, as custom properties. */
   fillOf(e: Element): string;
   inkOf(e: Element): string;
+  /** A label token's ink as a custom property; undefined for none, which draws the kind's own. */
+  tokenInk(token: string | null | undefined): string | undefined;
   /** The first name of a note's maker, and its account. */
   makerName(e: Element): string;
   makerOf(id: string): string | undefined;

@@ -12,7 +12,8 @@ import { penWidth, strokePath } from './draw.ts';
 import { bounds, connectorPath, labelPoint } from './geometry.ts';
 import { turnTransform } from './rotation.ts';
 import { outlinePath } from './shapes.ts';
-import { isKnownKind, type Element } from './scene.ts';
+import { HEAD_SHAPES, HEAD_VIEW, headId } from './route.ts';
+import { isKnownKind, type Element, type Head } from './scene.ts';
 import { CHIP_INSET, CHIP_ROUND, layoutOf, wordsBox, wordsTop, type Measurer, type TextLayout } from './text.ts';
 
 /** The colours a picture of the board is drawn in, from the design system's values. */
@@ -139,6 +140,8 @@ export function toSvg(elements: readonly Element[], options: PictureOptions): st
   const height = area.bottom - area.top + 2 * margin;
   const byId = new Map(elements.map((e) => [e.id, e]));
   const parts: string[] = [];
+  /** The heads drawn, one marker per kind and colour (specification-client.md §6.3). */
+  const heads = new Map<string, { head: Exclude<Head, 'NONE'>; ink: string }>();
   const layout = options.layout ?? ((e: Element) => layoutOf(e, COUNTED));
   const ownWords = (e: Element, ink: string) => {
     if (!e.text) return;
@@ -171,9 +174,17 @@ export function toSvg(elements: readonly Element[], options: PictureOptions): st
         parts.push(words(e.text ?? '', e.x, e.y - 24, e.width, 14, colours.ink));
         break;
       case 'CONNECTOR': {
-        const marker = e.end === 'NONE' ? '' : ' marker-end="url(#arrow)"';
-        const startMarker = e.start === 'ARROW' ? ' marker-start="url(#arrow-start)"' : '';
-        parts.push(`<path d="${connectorPath(e, byId)}" fill="none" stroke="${colours.line}" stroke-width="2"${marker}${startMarker}/>`);
+        const colour = e.color_token ?? 'ink';
+        const ink = (e.color_token && colours.labelInk?.(e.color_token)) || colours.line;
+        const marker = (head: Head | undefined) => {
+          if (!head || head === 'NONE') return '';
+          heads.set(headId(head, colour), { head, ink });
+          return `url(#${headId(head, colour)})`;
+        };
+        const start = marker(e.start ?? 'NONE');
+        const end = marker(e.end ?? 'ARROW');
+        const dash = e.stroke_style === 'DASHED' ? ' stroke-dasharray="7 5"' : e.stroke_style === 'DOTTED' ? ' stroke-dasharray="0 5" stroke-linecap="round"' : '';
+        parts.push(`<path d="${connectorPath(e, byId)}" fill="none" stroke="${ink}" stroke-width="2"${dash}${start ? ` marker-start="${start}"` : ''}${end ? ` marker-end="${end}"` : ''}/>`);
         if (e.text) {
           const at = labelPoint(e, byId);
           parts.push(words(e.text, at.x, at.y - 20, 200, 12, colours.ink, 'middle'));
@@ -227,12 +238,14 @@ export function toSvg(elements: readonly Element[], options: PictureOptions): st
         ownWords(e, colours.ink);
     }
   }
-  const arrow = (id: string, orient: string) =>
-    `<marker id="${id}" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="${orient}">` +
-    `<path d="M 0 0 L 10 5 L 0 10 z" fill="${colours.line}"/></marker>`;
+  const markers = [...heads].map(([id, { head, ink }]) => {
+    const drawn = HEAD_SHAPES[head];
+    const paint = drawn.isOpen ? `fill="none" stroke="${ink}" stroke-width="${head === 'BAR' ? 2 * HEAD_VIEW.width : HEAD_VIEW.width}" stroke-linecap="round"` : `fill="${ink}"`;
+    return `<marker id="${id}" viewBox="${HEAD_VIEW.box}" refX="0" refY="0" markerWidth="${HEAD_VIEW.size / HEAD_VIEW.width}" markerHeight="${HEAD_VIEW.size / HEAD_VIEW.width}" markerUnits="strokeWidth" orient="auto-start-reverse"><path d="${drawn.d}" ${paint}/></marker>`;
+  }).join('');
   return (
     `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${left} ${top} ${width} ${height}" width="${Math.ceil(width)}" height="${Math.ceil(height)}" font-family="${escape(options.fontFamily ?? 'sans-serif')}">` +
-    `<title>${escape(options.title)}</title><defs>${arrow('arrow', 'auto')}${arrow('arrow-start', 'auto-start-reverse')}</defs>` +
+    `<title>${escape(options.title)}</title><defs>${markers}</defs>` +
     `<rect x="${left}" y="${top}" width="${width}" height="${height}" fill="${colours.paper}"/>${parts.join('')}</svg>`
   );
 }
