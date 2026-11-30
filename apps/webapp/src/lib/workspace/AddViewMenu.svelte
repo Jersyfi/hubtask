@@ -78,6 +78,7 @@
     color: var(--text-subtle);
     font-size: var(--fs-065);
     font-weight: var(--fw-semibold);
+    letter-spacing: var(--ls-caps);
     text-transform: uppercase;
   }
 

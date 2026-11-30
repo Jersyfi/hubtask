@@ -155,7 +155,7 @@
   .refusal { margin: 0; color: var(--text-danger); }
   .group { display: grid; gap: var(--sp-100); }
   /* The scenes' small capitals over a group, as the ladder's and the views' menus draw them. */
-  .label { margin: var(--sp-050) 0 0; color: var(--text-subtle); font-size: var(--fs-065); font-weight: var(--fw-semibold); text-transform: uppercase; }
+  .label { margin: var(--sp-050) 0 0; color: var(--text-subtle); font-size: var(--fs-065); font-weight: var(--fw-semibold); text-transform: uppercase; letter-spacing: var(--ls-caps); }
   /* Most used in three columns, the others in four, as #s10e draws them; narrower, fewer. The
      larger of the card's least width and a share of the row caps how many stand side by side. */
   .grid {

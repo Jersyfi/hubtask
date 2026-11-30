@@ -337,7 +337,7 @@
   .ladder { display: grid; gap: var(--sp-250); min-inline-size: 0; padding: var(--sp-150) var(--sp-250); }
   .part { display: grid; gap: var(--sp-100); min-inline-size: 0; margin: 0; padding: 0; border: 0; }
   /* The scene's small heads over each part. */
-  .label { margin: 0 0 var(--sp-100); padding: 0; color: var(--text-subtle); font-size: var(--fs-065); font-weight: var(--fw-semibold); text-transform: uppercase; }
+  .label { margin: 0 0 var(--sp-100); padding: 0; color: var(--text-subtle); font-size: var(--fs-065); font-weight: var(--fw-semibold); text-transform: uppercase; letter-spacing: var(--ls-caps); }
   .note { margin: 0; color: var(--text-secondary); font-size: var(--fs-075); }
 
   /* The scene's four steps on one line: a step narrows and wraps its own words before the path wraps. */
