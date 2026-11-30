@@ -227,6 +227,13 @@ export const DECLARED = {
     // A timeline among the layouts a view is added in (scene #s10c).
     'gantt': 'chart-no-axes-gantt',
   },
+  'The products': {
+    // A product's one mark (scene #s10g), the same on its catalogue card, its sidebar row and its
+    // home: Posts, the Service desk and Assets. The others take a mark declared above.
+    'megaphone': 'megaphone',
+    'headset': 'headset',
+    'box': 'box',
+  },
   'The whiteboard': {
     // The dock's tools and the selection bar (work surface W-2, W-4): a tool bar of icon buttons
     // reads only where each tool has a glyph of its own, so no two tools share one.

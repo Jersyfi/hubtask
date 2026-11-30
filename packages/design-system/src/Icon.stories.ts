@@ -34,6 +34,13 @@ export const domainMarks: Story = {
   args: { mode: 'custom' },
 };
 
+export const productMarks: Story = {
+  name: 'Each product’s one mark',
+  about:
+    'Scene #s10g: Lists and Notes, then the eleven products, each with the one mark its catalogue card, its sidebar row and its home draw. Posts’ megaphone, the desk’s headset and Assets’ box are in the set for this alone.',
+  args: { mode: 'products' },
+};
+
 export const insideText: Story = {
   name: 'Inside a sentence',
   about:

@@ -2018,6 +2018,8 @@ another device ([`backlog/navigation/README.md`](../backlog/navigation/README.md
   otherwise the row takes the nearest existing mark. It is added by naming it in `build/icons.js`
   under the group that asks for it and running `make icons`; an upstream rename stops the build
   rather than dropping a glyph.
+* **A product has one mark** (scene #s10g): its catalogue card, its sidebar row and its home draw
+  the same glyph, from the group *The products* or one declared before it.
 * **Our own marks are domain nouns** from `domain-model.md`: the levels sharing one aggregate, the
   two container types, the bucket, the jumble, the capability, and the relationships a general set
   has no word for. Where Lucide already says a noun well — a label `tag`, a comment
