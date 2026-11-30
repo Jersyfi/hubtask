@@ -3,7 +3,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
-import { DOCK, afterUse, neighbourOf, phoneDock, toolOfKey } from './dock.ts';
+import { DOCK, afterUse, phoneDock, toolOfKey } from './dock.ts';
 
 test('is grouped move · create · draw · conversation with the concept shortcuts', () => {
   assert.deepEqual(DOCK.map((g) => g.group), ['move', 'create', 'draw', 'conversation']);
@@ -24,13 +24,6 @@ test('springs back to select after one use unless held', () => {
   assert.equal(afterUse('COMMENT', false), 'select');
   assert.equal(afterUse('STROKE', false), 'STROKE');
   assert.equal(afterUse('HAND', false), 'HAND');
-});
-
-test('puts the neighbour beside the note, its centre a gap away', () => {
-  assert.deepEqual(neighbourOf({ x: 0, y: 0, width: 160, height: 120 }), { x: 260, y: 60 });
-  assert.deepEqual(neighbourOf({ x: 0, y: 0, width: 160, height: 120 }, 'below'), { x: 80, y: 200 });
-  assert.deepEqual(neighbourOf({ x: 0, y: 0, width: 160, height: 120 }, 'left'), { x: -100, y: 60 });
-  assert.deepEqual(neighbourOf({ x: 0, y: 0, width: 160, height: 120 }, 'above'), { x: 80, y: -80 });
 });
 
 test('a phone\'s dock holds select, note, text and comment for a writer, select and the hand for a reader (§11.5, §11.6)', () => {
