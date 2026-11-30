@@ -111,3 +111,22 @@ test('a locked frame carries nothing: what it holds stays with it (§5.4)', () =
   assert.deepEqual(scene.carried(['frame']), ['frame']);
   scene.destroy();
 });
+
+test('an object whose words need more height than it stores is drawn, hit and chosen at that height, and nothing is written', () => {
+  const scene = new LiveScene([], false);
+  scene.model.add({ id: 'small', kind: 'STICKY', x: 0, y: 0, width: 160, height: 100, text: '- 1\n- 2\n- 3\n- 4\n- 5\n- 6\n- 7\n- 8\n- 9\n- 10\n- 11\n- 12' });
+  scene.refresh();
+  assert.equal(hit(scene.elements, { x: 80, y: 300 }, scene.byId), undefined);
+  assert.equal(scene.fit(new Map([['small', 340]])), true);
+  assert.equal(scene.byId.get('small')?.height, 340, 'drawn and chosen at the height its words need');
+  assert.equal(scene.hitAt({ x: 80, y: 300 })?.id, 'small', 'a press on its last words hits it');
+  assert.equal(scene.model.get('small')?.height, 100, 'nothing written');
+  assert.equal(scene.stored('small')?.height, 100);
+  assert.equal(scene.fit(new Map([['small', 340]])), false, 'the same answer changes nothing');
+  // A move taken in keeps the height the words need.
+  scene.model.update('small', { x: 20 });
+  scene.refresh(new Set(['small']));
+  assert.equal(scene.byId.get('small')?.height, 340);
+  assert.equal(scene.fit(new Map([['small', undefined]])), true);
+  assert.equal(scene.byId.get('small')?.height, 100);
+});

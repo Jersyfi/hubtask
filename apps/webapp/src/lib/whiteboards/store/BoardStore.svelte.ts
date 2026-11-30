@@ -21,7 +21,7 @@ import {
   zoomAt, FAILURES_BEFORE_SILENCE, LEAVE_SAVE_MS, TURNING, WRITES, WRITES_FIELD, alignBoxes, bounds, box, copy, distribute, elementId, fit, isKnownKind, nestedFrameZ,
   isSaver, normalTurn, owesSave, paste, tidyGrid, turnOf, waitFor, template, withGroups,
   MAX_TEXT_RUNES, SIZED_KINDS, docOfText, grownHeight, layoutOf, plainOf, runeCount, storedText, textOfDoc, wholeSize,
-  type Align, type Box, type Chip, type Element, type ElementKind, type Measurer, type Moves, type Order, type Point, type Shape, type TemplateName, type TextAlign, type Viewport,
+  type Align, type Box, type Chip, type Element, type ElementKind, type Measurer, type Moves, type Order, type Point, type Shape, type TemplateName, type TextAlign, type TextLayout, type Viewport,
 } from '@hubtask/whiteboard';
 
 import { announcer } from '../../announce.svelte.ts';
@@ -884,6 +884,25 @@ export class BoardStore {
     this.#step(() => this.#write(e, { text }));
   }
 
+  /**
+   * Objects drawn as words whose words need more height than they store - a script's save, a long
+   * list in a small note - are drawn, hit and chosen at that height; nothing is written until a
+   * writer changes them, which stores the height (§4.4, "As B built it").
+   */
+  fitWords(shown: readonly Element[], layout: (e: Element) => TextLayout): void {
+    const needs = new Map<string, number | undefined>();
+    for (const drawn of shown) {
+      if (!SIZED_KINDS.has(drawn.kind)) continue;
+      const e = this.scene.stored(drawn.id);
+      if (!e) continue;
+      const need = e.text ? grownHeight(e, layout(e), e.kind === 'STICKY' && !!this.makerName(e)) : e.height;
+      needs.set(e.id, need > e.height ? need : undefined);
+    }
+    if (!this.scene.fit(needs)) return;
+    this.elements = this.scene.elements;
+    this.version += 1;
+  }
+
   #wordedNow(id: string): Element | undefined {
     return this.byId.get(id) ?? (this.writable ? this.model.get(id) : undefined);
   }
@@ -892,7 +911,9 @@ export class BoardStore {
   #write(e: Element, patch: Pick<Partial<Element>, 'text' | 'text_size' | 'text_align' | 'width'>): void {
     const next = { ...e, ...patch };
     const height = SIZED_KINDS.has(e.kind) ? grownHeight(next, layoutOf(next, this.#measure, (ref) => this.chipName(ref)), e.kind === 'STICKY' && !!this.makerName(e)) : e.height;
-    this.model.update(e.id, { ...patch, ...(height !== e.height ? { height } : {}) });
+    // Drawn taller than stored where its words need it (`fitWords`): the first change stores that height.
+    const stored = this.scene.stored(e.id)?.height ?? e.height;
+    this.model.update(e.id, { ...patch, ...(height !== stored ? { height } : {}) });
   }
 
   /**

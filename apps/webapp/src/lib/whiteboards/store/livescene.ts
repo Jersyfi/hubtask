@@ -27,6 +27,11 @@ export class LiveScene {
   readonly #showsSaved: boolean;
   #index: SceneIndex;
   #grid = new GridIndex();
+  /**
+   * Objects whose words need more height than they store (a script's save, a long list in a small
+   * note): drawn, hit and chosen at the height their words need, written only by an edit (§4.4).
+   */
+  readonly #fits = new Map<string, number>();
   /** Whether the index holds the saved scene rather than the live document's. */
   #holdsSaved: boolean;
 
@@ -39,6 +44,42 @@ export class LiveScene {
     this.#holdsSaved = true;
     this.#index = new SceneIndex(saved.map((element, z) => ({ element, z })));
     this.#rebuildGrid();
+  }
+
+  /** An entry at the height its words need, where that is more than it stores. */
+  #fitted(entry: Ranked | undefined): Ranked | undefined {
+    const height = entry ? this.#fits.get(entry.element.id) : undefined;
+    return entry && height !== undefined && height > entry.element.height ? { ...entry, element: { ...entry.element, height } } : entry;
+  }
+
+  /**
+   * The heights the words of shown objects need (`undefined` where what they store suffices): the
+   * objects whose answer changed are drawn, hit and chosen anew. Answers whether any changed.
+   */
+  fit(needs: ReadonlyMap<string, number | undefined>): boolean {
+    const changed = new Map<string, Ranked | undefined>();
+    for (const [id, height] of needs) {
+      if (this.#fits.get(id) === height) continue;
+      if (height === undefined) this.#fits.delete(id);
+      else this.#fits.set(id, height);
+      const entry = this.#holdsSaved ? this.#savedEntry(id) : this.model.entry(id);
+      if (entry) changed.set(id, this.#fitted(entry));
+    }
+    if (changed.size === 0) return false;
+    this.#index.apply(changed);
+    for (const id of changed.keys()) this.#place(id);
+    return true;
+  }
+
+  /** An object as stored, before any height its words need. */
+  stored(id: string): Element | undefined {
+    return (this.#holdsSaved ? this.#savedEntry(id) : this.model.entry(id))?.element;
+  }
+
+  #savedEntry(id: string): Ranked | undefined {
+    const z = this.#saved.findIndex((e) => e.id === id);
+    const element = this.#saved[z];
+    return element ? { element, z } : undefined;
   }
 
   /** The objects in drawing order, the last on top: a new array after every change taken in. */
@@ -58,20 +99,20 @@ export class LiveScene {
   refresh(ids?: ReadonlySet<string>): void {
     if (this.#showsSaved && this.model.size === 0) {
       if (!this.#holdsSaved) {
-        this.#index = new SceneIndex(this.#saved.map((element, z) => ({ element, z })));
+        this.#index = new SceneIndex(this.#saved.map((element, z) => this.#fitted({ element, z }) as Ranked));
         this.#holdsSaved = true;
         this.#rebuildGrid();
       }
       return;
     }
     if (this.#holdsSaved || !ids) {
-      this.#index = new SceneIndex(this.model.entries());
+      this.#index = new SceneIndex(this.model.entries().map((entry) => this.#fitted(entry) as Ranked));
       this.#holdsSaved = false;
       this.#rebuildGrid();
       return;
     }
     const changed = new Map<string, Ranked | undefined>();
-    for (const id of ids) changed.set(id, this.model.entry(id));
+    for (const id of ids) changed.set(id, this.#fitted(this.model.entry(id)));
     this.#index.apply(changed);
     const placed = new Set(ids);
     for (const id of ids) for (const line of this.#index.connectorsOf(id)) placed.add(line);

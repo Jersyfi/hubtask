@@ -13,7 +13,7 @@
   import { tokens } from '@hubtask/design-system';
   import { VisuallyHidden, type HandleId } from '@hubtask/design-system/components';
   import {
-    BOX_ONLY_PX, FAR_OUT_PX, MAX_TEXT_SIZE, MEMBER_DEFAULTS, MIN_TEXT_SIZE, bounds, box, copy, elementId, fit, paste, readCopied, strokesOf, toBoard,
+    BOX_ONLY_PX, FAR_OUT_PX, MAX_TEXT_SIZE, MEMBER_DEFAULTS, MIN_TEXT_SIZE, bounds, textSizeOf, box, copy, elementId, fit, paste, readCopied, strokesOf, toBoard,
     type Element, type Pen, type Point,
   } from '@hubtask/whiteboard';
 
@@ -378,6 +378,16 @@
     document.fonts.addEventListener('loadingdone', again);
     void document.fonts.ready.then(again);
     return () => document.fonts.removeEventListener('loadingdone', again);
+  });
+
+  // An object whose words need more height than it stores is drawn, hit and chosen at that height (§4.4).
+  $effect(() => {
+    const list = shown;
+    void fontEpoch; void store.namesEpoch;
+    untrack(() => store.fitWords(
+      list.filter((e) => e.text && ctx.detail(textSizeOf(e), Math.min(e.width, e.height)) === 'words'),
+      (e) => layouts.layout(e, 'words', (ref) => store.chipName(ref), store.namesEpoch),
+    ));
   });
 
   // One object whose members read the board as it stands.
