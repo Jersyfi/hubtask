@@ -961,6 +961,8 @@ test('chromium: the frames pane presents the frames in order and reorders them b
   const pane = page.locator('[data-board-part=frames]');
   await pane.waitFor({ timeout: 5_000 });
   assert.equal(await page.locator('#board-sheet-title').textContent(), 'Frames · 3');
+  // The frame glyph stands before the heading, as scene frames draws it.
+  assert.equal(await page.locator('[data-board-side] .head .glyph svg').count(), 1, 'the frames pane\'s head has no glyph');
   const names = () => pane.locator('.row-name').allTextContents();
   assert.deepEqual(await names(), ['Alpha', 'Beta', 'Gamma'], 'without slides the frames are not in reading order');
   assert.ok((await pane.locator('[data-board-frame-row=fb]').textContent()).trim().endsWith('1 object'), 'a row does not count what its frame holds, in the singular');

@@ -5,6 +5,7 @@
   // top-right island, so opening it never moves the board; on a phone a sheet from the foot.
   // Escape closes it, and the focus goes back to what opened it, or to the board.
   import { CanvasPane } from '@hubtask/design-system/components';
+  import type { IconName } from '@hubtask/design-system/icons';
 
   import { t } from '../../../i18n/i18n.svelte.ts';
   import BoardComments from '../../BoardComments.svelte';
@@ -19,10 +20,16 @@
 
   const { store, sessionState, presence }: { store: BoardStore; sessionState: SessionState; presence: Presence } = $props();
   const chosen = $derived(store.chosen);
+  // The glyph each pane's scene draws before its heading, the one its opening control carries;
+  // *Pointing here* has none in scene board.
+  const GLYPHS: Partial<Record<NonNullable<BoardStore['pane']>, IconName>> = {
+    frames: 'frame', session: 'timer', comments: 'message-circle', history: 'rotate-ccw-clock', export: 'download',
+  };
 </script>
 
 <CanvasPane
   title={store.pane === 'frames' ? t('app.whiteboards.frames_count', { count: String(store.frames.length) }) : store.pane ? t(`app.whiteboards.sheet_${store.pane}`) : ''}
+  icon={store.pane ? GLYPHS[store.pane] : undefined}
   closeLabel={t('app.whiteboards.sheet_close')}
   isOpen={store.pane !== undefined}
   onClose={() => store.closePane()}
