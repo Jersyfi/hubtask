@@ -16878,5 +16878,6 @@
   "app.whiteboards.connector_head_pick_end": "Spitze am Ende",
   "app.whiteboards.line_of_shape": "Umrandung einer Form",
   "app.whiteboards.quick_tip": "Ziehen verbindet",
-  "app.whiteboards.quick_tip_detail": "Klick setzt eine verbundene Kopie"
+  "app.whiteboards.quick_tip_detail": "Klick setzt eine verbundene Kopie",
+  "app.whiteboards.outline_pick": "Form …"
 }

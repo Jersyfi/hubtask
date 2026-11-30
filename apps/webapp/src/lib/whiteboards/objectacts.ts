@@ -8,7 +8,7 @@
  */
 
 import type { MenuItem } from '@hubtask/design-system/components';
-import { ALIGNS, ROUTES, SHAPES, TURNING, copy, isKnownKind, type Align, type Element, type Order, type Shape, type TreeDirection } from '@hubtask/whiteboard';
+import { ALIGNS, ROUTES, TURNING, copy, isKnownKind, type Align, type Element, type Order, type TreeDirection } from '@hubtask/whiteboard';
 
 import { announcer } from '../announce.svelte.ts';
 import { notesInFrame } from '../data/whiteboards.ts';
@@ -78,7 +78,8 @@ export function actsOf(store: BoardStore): MenuItem[] {
       ...(chosen?.kind === 'CARD' && store.cardOf(chosen)?.available ? [{ id: 'open', label: t('app.whiteboards.card_open_entry'), icon: 'external-link' as const, shortcut: keys('edit') }] : []),
       ...(chosen?.kind === 'FILE' ? [{ id: 'file', label: t('app.whiteboards.file_open_button'), icon: 'external-link' as const, shortcut: keys('edit') }] : []),
       ...(chosen?.kind === 'LINK' ? [{ id: 'address', label: t('app.whiteboards.link_address'), icon: 'link' as const }] : []),
-      ...(chosen?.kind === 'SHAPE' ? SHAPES.map((each) => ({ id: `shape:${each}`, label: t(`app.whiteboards.outline_${each.toLowerCase()}`), icon: 'shapes' as const })) : []),
+      // The twenty outlines are pictures in the bar's popover (L-8): the menu opens it rather than listing them.
+      ...(chosen?.kind === 'SHAPE' ? [{ id: 'outline', label: t('app.whiteboards.outline_pick'), icon: 'shapes' as const }] : []),
       ...(chosen?.kind === 'CONNECTOR' ? ROUTES.map((each) => ({ id: `route:${each}`, label: t(`app.whiteboards.route_${each.toLowerCase()}`), icon: 'move-up-right' as const })) : []),
       ...(chosen?.kind === 'CONNECTOR' ? [
         { id: 'sides.auto', label: t('app.whiteboards.connector_sides_auto'), icon: 'move-up-right' as const },
@@ -135,7 +136,7 @@ export function runAct(store: BoardStore, id: string): void {
   else if (id === 'edit' && one) store.edit(one.id);
   else if (id === 'open' && one) store.openCard(one);
   else if (id === 'file' && one) void store.openFile(one.media_id);
-  else if (id.startsWith('shape:') && one) store.restyle({ shape: id.slice(6) as Shape });
+  else if (id === 'outline') store.asked = 'shape.outline';
   else if (id.startsWith('route:') && one) store.restyle({ route: id.slice(6) as Element['route'] });
   else if (id === 'sides.auto') store.restyle({ from_side: null, to_side: null });
   else if (id === 'swap' && one) store.swapEnds(one);

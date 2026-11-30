@@ -44,6 +44,11 @@
   let isColouring = $state(false);
   let isOutlining = $state(false);
   let isLining = $state(false);
+  // The object's menu asks for the outlines' pictures: they open at the bar.
+  $effect(() => {
+    if (store.asked !== 'shape.outline') return;
+    untrack(() => { isOutlining = true; store.asked = undefined; });
+  });
   /** Which end's heads stand open. */
   const heading = $state({ start: false, end: false });
   const LINE_WIDTHS = ['THIN', 'MEDIUM', 'THICK'] as const;

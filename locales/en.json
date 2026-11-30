@@ -16878,5 +16878,6 @@
   "app.whiteboards.connector_head_pick_end": "Head at the end",
   "app.whiteboards.line_of_shape": "Outline of a shape",
   "app.whiteboards.quick_tip": "Drag to connect",
-  "app.whiteboards.quick_tip_detail": "A click puts a connected copy"
+  "app.whiteboards.quick_tip_detail": "A click puts a connected copy",
+  "app.whiteboards.outline_pick": "Outline …"
 }

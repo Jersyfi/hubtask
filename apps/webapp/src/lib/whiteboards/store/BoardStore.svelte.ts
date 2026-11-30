@@ -107,6 +107,8 @@ export class BoardStore {
   spaceHeld = $state(false);
   /** The gesture a pointer is in on the stage, between its press and its release. */
   gesture = $state.raw<Gesture | undefined>(undefined);
+  /** A popover of the bar the object's menu asks for: the bar opens it and clears this. */
+  asked = $state<'shape.outline' | undefined>(undefined);
   /** The object's menu, open at a point of the window (client pixels). */
   menu = $state<{ at: Point } | undefined>(undefined);
   /**
