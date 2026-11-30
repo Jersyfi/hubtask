@@ -279,8 +279,9 @@ func entryParentRefResponse(ref usecase.Output) *openapi.EntryParentRef {
 	itemType := openapi.ItemType(ref.String("type"))
 	completed, _ := ref["is_completed"].(bool)
 	trashed, _ := ref["trashed"].(bool)
+	hidden, _ := ref["hidden"].(bool)
 	out.Id, out.CollectionId, out.Title, out.Level, out.Type = &id, &collection, &title, &level, &itemType
-	out.IsCompleted, out.Trashed = &completed, &trashed
+	out.IsCompleted, out.Trashed, out.Hidden = &completed, &trashed, &hidden
 	if hub := ref.String("hub_id"); hub != "" {
 		hubID := uuidValue(hub)
 		out.HubId = &hubID

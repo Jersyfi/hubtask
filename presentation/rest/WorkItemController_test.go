@@ -259,3 +259,30 @@ func TestTheColumnTravelsWithTheItemUpdate(t *testing.T) {
 		})
 	}
 }
+
+// UC-WRK-48 check 4: a parent in another place whose own collection hides its level carries the
+// hidden mark, so the part can read it so; an unavailable parent carries nothing but that.
+func TestAParentInAnotherPlaceCarriesItsHiddenMark(t *testing.T) {
+	parent := "0192f000-0000-7000-8000-000000000301"
+	answered := createdItem()
+	answered["part_of"] = usecase.Output{
+		"available": true, "id": parent, "title": "Faster checkout", "collection_id": collectionID,
+		"type": "TASK", "level": "initiative", "is_completed": false, "trashed": false, "hidden": true,
+	}
+	recorder := postItem(t, &catalogue{out: answered}, `{"type":"TASK","collection_id":"`+collectionID+`","title":"Buy milk"}`)
+	var body struct {
+		PartOf map[string]any `json:"part_of"`
+	}
+	if err := json.Unmarshal(recorder.Body.Bytes(), &body); err != nil {
+		t.Fatalf("the response is not JSON: %v", err)
+	}
+	if body.PartOf["hidden"] != true {
+		t.Errorf("part_of = %v, want the hidden mark", body.PartOf)
+	}
+
+	answered["part_of"] = usecase.Output{"available": false}
+	recorder = postItem(t, &catalogue{out: answered}, `{"type":"TASK","collection_id":"`+collectionID+`","title":"Buy milk"}`)
+	if strings.Contains(recorder.Body.String(), `"hidden"`) {
+		t.Errorf("an unavailable parent carried more than that: %s", recorder.Body)
+	}
+}

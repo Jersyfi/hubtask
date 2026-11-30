@@ -35,7 +35,10 @@ type PartsReading struct {
 	// Reader asks a batch of places at once, without writing a refusal.
 	Reader Reader
 	// Figures adds up what lies below a page's entries for `rollup`; unwired, it is refused.
-	Figures    repository.ItemFigures
+	Figures repository.ItemFigures
+	// Gate answers whether a parent's own collection hides its level (UC-WRK-48 check 4); unwired,
+	// no parent reads hidden.
+	Gate       EntryGate
 	UnitOfWork persistence.UnitOfWork
 }
 
@@ -117,11 +120,19 @@ func (r PartsReading) parentsOf(ctx context.Context, actor appshared.ActorContex
 			return nil, err
 		}
 	}
-	seen := map[shared.ID]usecase.Output{}
+	readable := make([]domain.WorkItem, 0, len(ids))
 	for i, id := range ids {
 		if i < len(allowed) && allowed[i] {
-			seen[id] = parentRef(parents[id].parent, parents[id].collection.ParentID)
+			readable = append(readable, parents[id].parent)
 		}
+	}
+	hidden, err := r.hiddenOf(ctx, actor, readable)
+	if err != nil {
+		return nil, err
+	}
+	seen := map[shared.ID]usecase.Output{}
+	for _, parent := range readable {
+		seen[parent.ID] = parentRef(parent, parents[parent.ID].collection.ParentID, hidden[parent.ID])
 	}
 	for _, item := range items {
 		if item.PartOf.IsZero() {
@@ -293,18 +304,33 @@ func (r PartsReading) readableCollectionsIn(
 	return readable, nil
 }
 
-// parentRef is a parent in another place as a reader who may read it sees it (EntryParentRef).
-func parentRef(parent domain.WorkItem, hubID shared.ID) usecase.Output {
+// parentRef is a parent in another place as a reader who may read it sees it (EntryParentRef);
+// hidden is whether its own collection hides its level.
+func parentRef(parent domain.WorkItem, hubID shared.ID, hidden bool) usecase.Output {
 	out := usecase.Output{
 		"available": true, "id": parent.ID.String(), "title": parent.Title,
 		"collection_id": parent.CollectionID.String(), "type": string(parent.Type),
 		"level": parent.EffectiveLevel(), "status": stringOrNil(parent.Status),
-		"is_completed": parent.Completion.IsCompleted, "trashed": parent.DeletedAt != nil,
+		"is_completed": parent.Completion.IsCompleted, "trashed": parent.DeletedAt != nil, "hidden": hidden,
 	}
 	if !hubID.IsZero() {
 		out["hub_id"] = hubID.String()
 	}
 	return out
+}
+
+// hiddenOf answers, for each of parents the reader may read, whether its own collection hides its
+// level - the mark an entry's own read carries as `hidden.level`.
+func (r PartsReading) hiddenOf(ctx context.Context, actor appshared.ActorContext, parents []domain.WorkItem) (map[shared.ID]bool, error) {
+	hidden := make(map[shared.ID]bool, len(parents))
+	marks, err := r.Gate.marksOf(ctx, r.UnitOfWork, actor, parents)
+	if err != nil {
+		return nil, err
+	}
+	for id, mark := range marks {
+		hidden[id] = mark.Level
+	}
+	return hidden, nil
 }
 
 // progressOutput is the progress as the contract spells it (EntryProgress).
@@ -325,8 +351,12 @@ func (r PartsReading) Heads(ctx context.Context, actor appshared.ActorContext, i
 	if err != nil {
 		return nil, err
 	}
+	hidden, err := r.hiddenOf(ctx, actor, seen)
+	if err != nil {
+		return nil, err
+	}
 	for _, head := range seen {
-		ref := parentRef(head, collections[head.CollectionID].ParentID)
+		ref := parentRef(head, collections[head.CollectionID].ParentID, hidden[head.ID])
 		ref["progress"] = progressOutput(progress[head.ID])
 		heads[head.ID] = ref
 	}
@@ -378,9 +408,13 @@ func (r PartsReading) Page(
 		if err != nil {
 			return nil, err
 		}
+		hidden, err := r.hiddenOf(ctx, actor, seen)
+		if err != nil {
+			return nil, err
+		}
 		parents := make(map[shared.ID]usecase.Output, len(seen))
 		for _, parent := range seen {
-			parents[parent.ID] = parentRef(parent, collections[parent.CollectionID].ParentID)
+			parents[parent.ID] = parentRef(parent, collections[parent.CollectionID].ParentID, hidden[parent.ID])
 		}
 		refs = make(map[shared.ID]usecase.Output, len(items))
 		for _, item := range items {

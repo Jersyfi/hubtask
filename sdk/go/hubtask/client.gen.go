@@ -19014,7 +19014,10 @@ type EntryParentRef struct {
 	// Available False for a parent that is not there or out of reach - the two read alike.
 	Available    bool                `json:"available"`
 	CollectionId *openapi_types.UUID `json:"collection_id,omitempty"`
-	HubId        *openapi_types.UUID `json:"hub_id,omitempty"`
+
+	// Hidden True where the parent's own collection does not offer its level (`EntryHidden.level`); the parent stays, and reads with the hidden mark. Only where available.
+	Hidden *bool               `json:"hidden,omitempty"`
+	HubId  *openapi_types.UUID `json:"hub_id,omitempty"`
 
 	// Id Only where available.
 	Id          *openapi_types.UUID `json:"id,omitempty"`

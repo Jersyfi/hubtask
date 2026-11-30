@@ -5117,6 +5117,7 @@ class EntryParentRef(TypedDict, total=False):
     status: str | None
     is_completed: bool
     trashed: bool
+    hidden: bool
     progress: "EntryProgress"
     rollup: dict[str, Any]
     rollup_truncated: bool

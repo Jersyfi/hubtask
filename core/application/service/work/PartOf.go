@@ -468,7 +468,11 @@ func (h ListEntryParts) Descriptor() usecase.Descriptor {
 			if err != nil {
 				return nil, err
 			}
-			ref := parentRef(parent, collection.ParentID)
+			hidden, err := h.Reading.hiddenOf(ctx, actor, []domain.WorkItem{parent})
+			if err != nil {
+				return nil, err
+			}
+			ref := parentRef(parent, collection.ParentID, hidden[parent.ID])
 			rows := make([]usecase.Output, 0, len(page.Items))
 			for _, part := range page.Items {
 				out := ItemOutput(part)

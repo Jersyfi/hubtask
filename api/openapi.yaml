@@ -42254,6 +42254,11 @@ components:
         status: { type: [string, "null"] }
         is_completed: { type: boolean }
         trashed: { type: boolean }
+        hidden:
+          type: boolean
+          description: >
+            True where the parent's own collection does not offer its level (`EntryHidden.level`);
+            the parent stays, and reads with the hidden mark. Only where available.
         progress:
           $ref: "#/components/schemas/EntryProgress"
           description: On a group's head only, and only where available.

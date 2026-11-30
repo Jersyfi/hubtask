@@ -50,7 +50,7 @@ func partOfCatalogueFor(ctx context.Context, t *testing.T) *usecase.Registry {
 		Release: work.LadderGate{Floor: floorAt(true), GateMigration: 451}}
 	reading := work.PartsReading{
 		Items: itemRepo(), Parts: itemRepo(), Containers: containerRepo(), Anchored: authorizer,
-		Reader: authorizer, UnitOfWork: unitOfWork,
+		Reader: authorizer, Gate: gate, UnitOfWork: unitOfWork,
 	}
 	writer := work.PartOfWriter{
 		Items: itemRepo(), Parts: itemRepo(), Containers: containerRepo(), Profiles: profiles, Gate: gate,
@@ -301,5 +301,71 @@ func TestAParentInAnotherPlaceIsWithheldFromAReaderWithoutItsCollection(t *testi
 	}
 	if total := progressOf(levelWriter(tenantB, homeReader)); total != 0 {
 		t.Errorf("the home reader's progress counts %d, want none of the part they may not read", total)
+	}
+}
+
+// UC-WRK-48 check 4 at the server, through REST against the database: a parent in another place
+// whose own collection stops offering its level stays the part's parent and reads with the hidden
+// mark; offered again, it reads without it. Another workspace reads neither the part nor the mark.
+func TestAParentOnAHiddenLevelReadsWithTheHiddenMark(t *testing.T) {
+	ctx := context.Background()
+	seedMemberships(ctx, t)
+	home := collectionFor(ctx, t, tenantB, authorB)
+	away := collectionFor(ctx, t, tenantB, authorB)
+	own := epicLadder(ctx, t, home)
+	registry := partOfCatalogueFor(ctx, t)
+
+	epic := createdID(t, overREST(ctx, t, registry, http.MethodPost, "/items",
+		`{"type":"TASK","collection_id":"`+home.String()+`","level":"`+own+`","title":"Epic"}`).Body.String())
+	task := createdID(t, overREST(ctx, t, registry, http.MethodPost, "/items",
+		`{"type":"TASK","collection_id":"`+away.String()+`","part_of_id":"`+epic+`","title":"Task"}`).Body.String())
+
+	partOf := func() map[string]any {
+		t.Helper()
+		answer := overREST(ctx, t, registry, http.MethodGet, "/items/"+task, "")
+		var read struct {
+			PartOf map[string]any `json:"part_of"`
+		}
+		if err := json.Unmarshal(answer.Body.Bytes(), &read); err != nil || answer.Code != http.StatusOK {
+			t.Fatalf("reading the part answered %d: %s", answer.Code, answer.Body)
+		}
+		return read.PartOf
+	}
+	ladder := func(levels []domain.Level) {
+		t.Helper()
+		if err := write(ctx, t, tenantB, func(ctx context.Context) error {
+			found, err := containerRepo().Find(ctx, home)
+			if err != nil {
+				return err
+			}
+			found.Structure.Values.Levels = levels
+			return postgres.NewStructureRepository().SetContainerStructure(ctx, found, found.Version)
+		}); err != nil {
+			t.Fatalf("changing the parent's ladder: %v", err)
+		}
+	}
+
+	if ref := partOf(); ref["hidden"] != false {
+		t.Errorf("an offered parent read %v, want hidden false", ref)
+	}
+	offered := []domain.Level{
+		{Type: domain.ItemTask, Key: own, Children: []string{"task"}, Standalone: true},
+		{Type: domain.ItemTask, Key: "task", Children: []string{"work_package", "activity"}, Standalone: true, Board: true},
+		{Type: domain.ItemWorkPackage, Key: "work_package", Children: []string{"activity"}},
+		{Type: domain.ItemActivity, Key: "activity", Children: []string{}},
+	}
+	// A collection hides a level by its shape: without a TASK level, the epic's is hidden.
+	ladder(offered[2:])
+	if ref := partOf(); ref["id"] != epic || ref["hidden"] != true {
+		t.Errorf("a parent on a hidden level read %v, want it kept with the hidden mark", ref)
+	}
+	ladder(offered)
+	if ref := partOf(); ref["id"] != epic || ref["hidden"] != false {
+		t.Errorf("a parent offered again read %v, want it without the mark", ref)
+	}
+
+	foreign := overRESTAs(ctx, t, registry, levelWriter(tenantA, authorA), http.MethodGet, "/items/"+task, "")
+	if foreign.Code != http.StatusNotFound || strings.Contains(foreign.Body.String(), `"hidden"`) {
+		t.Errorf("another workspace read the part: %d %s", foreign.Code, foreign.Body)
 	}
 }

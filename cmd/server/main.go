@@ -1014,7 +1014,7 @@ func run() error {
 	// The parent in another place and progress, per reader (UC-WRK-48).
 	partsReading := work.PartsReading{
 		Items: items, Parts: items, Batch: items, Containers: containers, Anchored: authorizer, Reader: authorizer,
-		Figures: items, UnitOfWork: unitOfWork,
+		Figures: items, Gate: entryGate, UnitOfWork: unitOfWork,
 	}
 	partOfWriter := work.PartOfWriter{
 		Items: items, Parts: items, Containers: containers, Profiles: profiles, Gate: entryGate,
