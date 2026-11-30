@@ -49,7 +49,8 @@
     </div>
     <p class="head" id="board-size-titles">{t('app.whiteboards.size_titles')}</p>
     <div class="titles" role="group" aria-labelledby="board-size-titles">
-      {#each TITLES as each (each)}
+      {#each TITLES as each, i (each)}
+        {#if i > 0}<span class="dot" aria-hidden="true">·</span>{/if}
         <button type="button" class="step" aria-pressed={each === size} onclick={() => pick(each)} data-size={each}>{each}</button>
       {/each}
     </div>
@@ -71,19 +72,27 @@
     min-block-size: var(--density-control-md-min); padding-inline: var(--sp-100); border-radius: var(--r-md); cursor: pointer; color: var(--text-primary);
   }
   .row:hover { background: var(--bg-surface-hover); }
-  .row[aria-pressed='true'] { color: var(--text-brand); }
+  .row[aria-pressed='true'] { background: var(--accent-primary-subtle); color: var(--text-brand); }
   .row:focus-visible, .step:focus-visible { outline: var(--bw-ring) solid var(--focus-ring); outline-offset: calc(-1 * var(--bw-ring)); }
   .name { flex: 1; font-size: var(--fs-090); }
   /* Each sample at its step's size, as the scene draws it. */
-  .sample { inline-size: var(--sp-400); font-weight: var(--fw-semibold); line-height: 1; }
+  .sample { inline-size: var(--sp-400); font-weight: var(--fw-text); line-height: 1; }
   .sample[data-name='S'] { font-size: var(--fs-075); }
   .sample[data-name='M'] { font-size: var(--fs-100); }
   .sample[data-name='L'] { font-size: var(--fs-300); }
   .sample[data-name='XL'] { font-size: var(--fs-450); }
-  .head { margin: 0; padding-inline: var(--sp-100); border-block-start: var(--bw-hairline) solid var(--border-subtle); padding-block-start: var(--sp-100); color: var(--text-secondary); font-size: var(--fs-075); font-weight: var(--fw-semibold); }
-  .titles { display: flex; gap: var(--sp-025); padding-inline: var(--sp-050); }
+  /* A group's heading as a menu's (scene select, panel 14). */
+  .head {
+    margin: 0; padding-inline: var(--sp-100); border-block-start: var(--bw-hairline) solid var(--border-subtle); padding-block-start: var(--sp-100);
+    color: var(--text-subtle); font-size: var(--fs-065); font-weight: var(--fw-semibold); text-transform: uppercase;
+    /* design-system-lint-ignore: tracking in em follows the type step it spaces */
+    letter-spacing: 0.08em;
+  }
+  /* The steps for titles in one row after the samples' column, a dot between them. */
+  .titles { display: flex; align-items: center; padding-inline: calc(var(--sp-100) + var(--sp-400)) var(--sp-050); }
+  .dot { color: var(--text-subtle); }
   .step {
-    all: unset; box-sizing: border-box; flex: 1; text-align: center; min-block-size: var(--density-control-sm-min); line-height: var(--density-control-sm-min);
+    all: unset; box-sizing: border-box; padding-inline: var(--sp-050); text-align: center; min-block-size: var(--density-control-sm-min); line-height: var(--density-control-sm-min);
     border-radius: var(--r-md); cursor: pointer; font-size: var(--fs-090); color: var(--text-primary);
   }
   .step:hover { background: var(--bg-surface-hover); }
