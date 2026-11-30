@@ -254,6 +254,12 @@ export const DECLARED = {
     'align-end-horizontal': 'align-end-horizontal', // align the chosen to their bottom
     'align-horizontal-distribute-center': 'align-horizontal-distribute-center', // distribute the chosen across
     'align-vertical-distribute-center': 'align-vertical-distribute-center', // distribute the chosen down
+    // A text's alignment, its numbered list and the emoji of its editing field (scene text).
+    'text-align-start': 'text-align-start',
+    'text-align-center': 'text-align-center',
+    'text-align-end': 'text-align-end',
+    'list-ordered': 'list-ordered',
+    'smile-plus': 'face-slightly-smiling-plus',
   },
 };
 
