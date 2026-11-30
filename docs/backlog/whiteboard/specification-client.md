@@ -893,7 +893,10 @@ reader's workspace does not name draws its own label. Far out the bars' lines ar
 half a size a character, and nothing is measured for them, so a font that arrives lays out the
 words again and never the bars; an object under 4 screen pixels lays out nothing. The per-object
 cache is keyed by the words, size, alignment, inner width and padding, and the measurer's epoch
-for words only (`stage/measure.ts`). *After B's review (the steering session's decision, for the
+for words only (`stage/measure.ts`). The first measure does not wait for `document.fonts.ready`
+(§4.2): measured on the performance walk's opening, `ready` resolves before any face is asked for,
+and the faces that arrive while the board opens find only bars laid out, so waiting would remove no
+second layout; `loadingdone` alone forgets the widths. *After B's review (the steering session's decision, for the
 owner, build-plan §8):* the released text read a board's words with the page's `parseInline`,
 which drops `_` pairs as emphasis and a backslash before any punctuation, so `snake_case_name`
 was drawn `snakecasename` and `C:\Users\me` `C:Usersme`, and an edit of another word stored the
