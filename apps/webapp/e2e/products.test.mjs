@@ -74,7 +74,7 @@ const regionOf = (page, name) => page.getByRole('article').filter({ has: page.ge
 async function products(browser) {
   const walk = await productWalk(browser, { modules: ['WORKFLOWS', 'PLANNING', 'TIME'], answer: productsBackend() });
   await walk.page.goto(`${served.origin}/administration/modules`);
-  await walk.page.locator('[data-module="PLANNING"]').getByRole('switch').waitFor({ timeout: 10_000 });
+  assert.equal(await isShown(walk.page.locator('[data-module="PLANNING"]').getByRole('switch'), 10_000), true, 'the switch is not shown');
   return walk;
 }
 
@@ -106,10 +106,10 @@ test('chromium: each product says how many hubs use it, and a lock says its leve
   const { page } = walk;
   const planning = page.locator('[data-module="PLANNING"]');
   assert.equal(await planning.getByText('In use in 3 hubs', { exact: true }).count(), 1, 'Planning does not say how many hubs use it');
-  await page.locator('[data-module="TIME"]').getByText('In use in 1 hub', { exact: true }).waitFor();
+  assert.equal(await isShown(page.locator('[data-module="TIME"]').getByText('In use in 1 hub', { exact: true })), true, '“In use in 1 hub” is not shown');
   const boards = page.locator('[data-module="WHITEBOARD"]');
-  await boards.getByText('In use in no hub', { exact: true }).waitFor();
-  await boards.getByText('Locked by the plan', { exact: true }).waitFor();
+  assert.equal(await isShown(boards.getByText('In use in no hub', { exact: true })), true, '“In use in no hub” is not shown');
+  assert.equal(await isShown(boards.getByText('Locked by the plan', { exact: true })), true, '“Locked by the plan” is not shown');
   const reason = "Your provider's plan does not include Whiteboards. To use it, ask the provider for a plan that does.";
   assert.equal(await boards.getByText(reason, { exact: true }).isVisible(), true, 'the reason is not drawn as words');
   assert.equal(await boards.getByRole('switch').getAttribute('aria-disabled'), 'true', 'a locked product can be switched');
@@ -127,12 +127,12 @@ test('chromium: an option\'s Allowed switch acts at once, by the keyboard (UC-WR
   await page.keyboard.press('Enter');
   assert.equal(await unfold.getAttribute('aria-expanded'), 'true');
   const sprints = planning.locator('[data-option="sprints"]');
-  await sprints.getByText('— needs Estimates', { exact: true }).waitFor();
+  assert.equal(await isShown(sprints.getByText('— needs Estimates', { exact: true })), true, '“— needs Estimates” is not shown');
   const baselines = planning.locator('[data-option="baselines"]').getByRole('switch');
   assert.equal(await baselines.isChecked(), false);
   await baselines.focus();
   await page.keyboard.press('Space');
-  await page.getByText('Baselines and tolerances is allowed.').first().waitFor({ timeout: 5_000 });
+  assert.equal(await isShown(page.getByText('Baselines and tolerances is allowed.').first()), true, '“Baselines and tolerances is allowed.” is not shown');
   const writes = walk.written.filter((each) => each.path.startsWith('/tenant/modules/PLANNING/options/'));
   assert.deepEqual(writes, [{ method: 'PUT', path: '/tenant/modules/PLANNING/options/baselines', body: { value: 'AVAILABLE' } }]);
   assert.equal(await baselines.isChecked(), true, 'the switch is drawn off after its write');
@@ -147,9 +147,9 @@ test('chromium: the standard set for new hubs is saved with its own Save (UC-WRK
   assert.equal(await planning.getByRole('button', { name: 'Options', exact: true }).count(), 1, 'Planning offers no Options');
   await planning.getByRole('button', { name: 'Options', exact: true }).click();
   const block = planning.locator('[data-standard-set="PLANNING"]');
-  await block.getByRole('checkbox', { name: 'Estimates' }).waitFor();
+  assert.equal(await isShown(block.getByRole('checkbox', { name: 'Estimates' })), true, 'the checkbox Estimates is not shown');
   assert.equal(await block.getByRole('switch').count(), 0, 'the block holds a switch');
-  await block.getByText('Baselines and tolerances — not allowed', { exact: true }).waitFor();
+  assert.equal(await isShown(block.getByText('Baselines and tolerances — not allowed', { exact: true })), true, '“Baselines and tolerances — not allowed” is not shown');
   // #s10h: the options stand in a framed table under a small-capitals head; the block is a dashed
   // frame of stacked boxes, and an option not allowed is a box that cannot be ticked.
   const table = await planning.getByRole('group', { name: /^Option/u }).evaluate((each) => {
@@ -163,10 +163,10 @@ test('chromium: the standard set for new hubs is saved with its own Save (UC-WRK
   assert.equal(await block.getByRole('checkbox', { name: /^Baselines and tolerances/u }).getAttribute('aria-disabled'), 'true', 'an option not allowed is not a box that cannot be ticked');
   assert.equal(await block.getByRole('button', { name: 'Save', exact: true }).count(), 0, 'Save is offered before a change');
   await block.getByRole('checkbox', { name: /^Sprints/u }).check();
-  await block.getByText('Changed', { exact: true }).waitFor();
+  assert.equal(await isShown(block.getByText('Changed', { exact: true })), true, '“Changed” is not shown');
   assert.equal(await block.getByText('Changed', { exact: true }).evaluate((tag) => getComputedStyle(tag).textTransform), 'uppercase', 'Changed is not a tag');
   await block.getByRole('button', { name: 'Save', exact: true }).click();
-  await page.getByText('The standard set of Planning is saved.').first().waitFor({ timeout: 5_000 });
+  assert.equal(await isShown(page.getByText('The standard set of Planning is saved.').first()), true, '“The standard set of Planning is saved.” is not shown');
   const saves = walk.written.filter((each) => each.path.endsWith('/standard-set'));
   assert.deepEqual(saves.map((each) => each.body), [{ options: { estimates: 'ON', sprints: 'ON', releases: 'AVAILABLE' } }]);
   await block.getByRole('button', { name: 'Save', exact: true }).waitFor({ state: 'detached', timeout: 5_000 });
@@ -235,7 +235,7 @@ async function hubProducts(browser) {
     placeModules: () => ['WORKFLOWS', 'PLANNING', 'KNOWLEDGE'],
   });
   await walk.page.goto(`${served.origin}/hubs/${HOUSE}/settings/modules`);
-  await walk.page.locator('[data-module="PLANNING"]').getByRole('switch').first().waitFor({ timeout: 10_000 });
+  assert.equal(await isShown(walk.page.locator('[data-module="PLANNING"]').getByRole('switch').first(), 10_000), true, 'the switch is not shown');
   assert.equal(await walk.page.locator('[data-module="PLANNING"]').getByRole('heading', { level: 3, name: 'Planning' }).count(), 1, 'Planning is not drawn as a card');
   return walk;
 }
@@ -244,7 +244,7 @@ test('chromium: a hub\'s Settings → Products says where it started, Lists and 
   const walk = await hubProducts(await sharedChromium(t));
   t.after(walk.close);
   const { page } = walk;
-  await page.locator('[data-started-from]').getByText('Started from: Kanban team · 2 changes since').waitFor({ timeout: 5_000 });
+  assert.equal(await isShown(page.locator('[data-started-from]').getByText('Started from: Kanban team · 2 changes since')), true, '“Started from: Kanban team · 2 changes since” is not shown');
   // Started from is the scene's neutral message: the neutral surface, no rule at its start (#s10f).
   const started = await page.locator('[data-started-from]').getByRole('note').evaluate((note) => {
     const probe = document.createElement('span');
@@ -266,19 +266,19 @@ test('chromium: a hub\'s Settings → Products says where it started, Lists and 
   assert.equal(await base.getByRole('switch').count(), 0, 'the base offers a switch');
   const planning = page.locator('[data-module="PLANNING"]');
   assert.equal(await planning.getByRole('switch', { name: 'On in this hub' }).isChecked(), true);
-  await planning.getByText('Standard set', { exact: true }).waitFor();
-  await planning.getByText('Needs Estimates.', { exact: true }).waitFor();
+  assert.equal(await isShown(planning.getByText('Standard set', { exact: true })), true, '“Standard set” is not shown');
+  assert.equal(await isShown(planning.getByText('Needs Estimates.', { exact: true })), true, '“Needs Estimates.” is not shown');
   const wiki = page.locator('[data-module="KNOWLEDGE"]');
-  await wiki.getByText('2 changes', { exact: true }).waitFor();
-  await wiki.locator('[data-option="comments"]').getByText('Changed: off here', { exact: true }).waitFor();
-  await wiki.locator('[data-option="verification"]').getByText('Changed: on here', { exact: true }).waitFor();
+  assert.equal(await isShown(wiki.getByText('2 changes', { exact: true })), true, '“2 changes” is not shown');
+  assert.equal(await isShown(wiki.locator('[data-option="comments"]').getByText('Changed: off here', { exact: true })), true, '“Changed: off here” is not shown');
+  assert.equal(await isShown(wiki.locator('[data-option="verification"]').getByText('Changed: on here', { exact: true })), true, '“Changed: on here” is not shown');
   assert.equal(await isShown(wiki.locator('[data-option="help_articles"]').getByText('Needs the Service desk.', { exact: true })), true, 'a product the option needs is not named as #s10f names it');
   // Back to the standard set stands at the foot's start (#s10f), before the bundle's note.
   const back = await wiki.getByRole('button', { name: 'Back to the standard set', exact: true }).boundingBox();
   const note = await wiki.getByText('From Kanban team', { exact: true }).boundingBox();
   assert.ok(back.x < note.x, 'Back to the standard set does not stand at the foot\'s start');
   const goals = page.locator('[data-not-in-use] [data-module="GOALS"]').getByRole('switch', { name: 'On in this hub' });
-  await goals.waitFor();
+  assert.equal(await isShown(goals), true, 'a product the workspace allows is not offered under Not in use here');
   assert.equal(await goals.getAttribute('aria-disabled'), null, 'a product the workspace allows cannot be switched on here');
   assert.deepEqual(walk.errors(), []);
 });
@@ -287,7 +287,7 @@ test('chromium: a hub\'s Settings → Products does not offer a product the work
   const walk = await hubProducts(await sharedChromium(t));
   t.after(walk.close);
   const { page } = walk;
-  await page.locator('[data-not-in-use] [data-module="GOALS"]').waitFor({ timeout: 5_000 });
+  assert.equal(await isShown(page.locator('[data-not-in-use] [data-module="GOALS"]')), true, '[data-not-in-use] [data-module="GOALS"] is not shown');
   const names = await page.getByRole('article').getByRole('heading', { level: 3 }).allTextContents();
   assert.deepEqual(names, ['Lists', 'Notes', 'Workflows', 'Planning', 'Wiki', 'Goals'], 'a product off at the workspace or locked by the plan is offered in the hub');
   assert.equal(await page.locator('[data-module="TIME"], [data-module="WHITEBOARD"]').count(), 0, 'a product the workspace does not allow is drawn in the hub');
@@ -298,7 +298,7 @@ test('chromium: an option the workspace does not allow stays visible in the hub,
   const walk = await hubProducts(await sharedChromium(t));
   t.after(walk.close);
   const row = walk.page.locator('[data-module="KNOWLEDGE"] [data-option="public_links"]');
-  await row.getByText('Not allowed in this workspace — the administrator decided.', { exact: true }).waitFor({ timeout: 5_000 });
+  assert.equal(await isShown(row.getByText('Not allowed in this workspace — the administrator decided.', { exact: true })), true, '“Not allowed in this workspace — the administrator decided.” is not shown');
   assert.equal(await row.getByRole('switch').getAttribute('aria-disabled'), 'true', 'an option not allowed can be switched');
   assert.deepEqual(walk.errors(), []);
 });
@@ -310,7 +310,7 @@ test('chromium: Sprints says it also adds Estimates before it acts, and Add both
   const sprints = page.locator('[data-module="PLANNING"] [data-option="sprints"]');
   await sprints.getByRole('switch').focus();
   await page.keyboard.press('Space');
-  await sprints.getByText('Sprints also adds Estimates.', { exact: true }).waitFor({ timeout: 5_000 });
+  assert.equal(await isShown(sprints.getByText('Sprints also adds Estimates.', { exact: true })), true, '“Sprints also adds Estimates.” is not shown');
   // The question is #s10f's message: the info surface, no rule at its start.
   const asked = await sprints.locator('[data-needing]').evaluate((box) => {
     const surface = box.firstElementChild;
@@ -327,12 +327,12 @@ test('chromium: Sprints says it also adds Estimates before it acts, and Add both
   assert.equal(await sprints.getByRole('switch').isChecked(), false, 'Sprints is drawn on before it was added');
   await sprints.getByRole('button', { name: 'Add both', exact: true }).focus();
   await page.keyboard.press('Enter');
-  await page.getByText('Sprints is on in this hub.').first().waitFor({ timeout: 5_000 });
+  assert.equal(await isShown(page.getByText('Sprints is on in this hub.').first()), true, '“Sprints is on in this hub.” is not shown');
   assert.deepEqual(walk.written.filter((each) => each.method === 'PUT').map((each) => [each.path, each.body]), [
     ['/tenant/modules/PLANNING/options/estimates', { value: 'ON', hub_id: HOUSE }],
     ['/tenant/modules/PLANNING/options/sprints', { value: 'ON', hub_id: HOUSE }],
   ]);
-  await sprints.getByText('Changed: on here', { exact: true }).waitFor({ timeout: 5_000 });
+  assert.equal(await isShown(sprints.getByText('Changed: on here', { exact: true })), true, '“Changed: on here” is not shown');
   assert.equal(await sprints.getByRole('switch').isChecked(), true);
   assert.deepEqual(walk.errors(), []);
 });
@@ -344,19 +344,19 @@ test('chromium: switching an option off asks Hide <option>? with what it holds t
   const verification = page.locator('[data-module="KNOWLEDGE"] [data-option="verification"]').getByRole('switch');
   await verification.click();
   const dialog = page.getByRole('dialog', { name: 'Hide Verification?' });
-  await dialog.getByText('Nothing is deleted; switch it on again to see all of it.').waitFor({ timeout: 5_000 });
+  assert.equal(await isShown(dialog.getByText('Nothing is deleted; switch it on again to see all of it.')), true, '“Nothing is deleted; switch it on again to see all of it.” is not shown');
   assert.deepEqual(walk.written.filter((each) => each.method === 'PUT'), [], 'something was saved before the answer');
   assert.equal(await verification.isChecked(), true, 'the switch is drawn off before the answer');
   await dialog.getByRole('button', { name: 'Hide Verification', exact: true }).click();
-  await page.getByText('Verification is hidden in this hub.').first().waitFor({ timeout: 5_000 });
+  assert.equal(await isShown(page.getByText('Verification is hidden in this hub.').first()), true, '“Verification is hidden in this hub.” is not shown');
   assert.deepEqual(walk.written.filter((each) => each.method === 'PUT').map((each) => [each.path, each.body]), [['/tenant/modules/KNOWLEDGE/options/verification', { value: 'OFF', hub_id: HOUSE }]]);
   // Sprints holds sprints and entries here: the question names them.
   const sprints = page.locator('[data-module="PLANNING"] [data-option="sprints"]');
   await sprints.getByRole('switch').click();
   await page.getByRole('button', { name: 'Add both', exact: true }).click();
-  await page.getByText('Sprints is on in this hub.').first().waitFor({ timeout: 5_000 });
+  assert.equal(await isShown(page.getByText('Sprints is on in this hub.').first()), true, '“Sprints is on in this hub.” is not shown');
   await sprints.getByRole('switch').click();
-  await page.getByRole('dialog', { name: 'Hide Sprints?' }).getByText('12 entries, 3 sprints stay; switch it on again to see them.').waitFor({ timeout: 5_000 });
+  assert.equal(await isShown(page.getByRole('dialog', { name: 'Hide Sprints?' }).getByText('12 entries, 3 sprints stay; switch it on again to see them.')), true, 'the dialog Hide Sprints? is not shown');
   assert.deepEqual(walk.errors(), []);
 });
 
@@ -367,15 +367,15 @@ test('chromium: Back to the standard set asks first where an option in use would
   const wiki = page.locator('[data-module="KNOWLEDGE"]');
   await wiki.getByRole('button', { name: 'Back to the standard set', exact: true }).click();
   const dialog = page.getByRole('dialog', { name: 'Back to the standard set of Wiki?' });
-  await dialog.getByText('Nothing is deleted; switch it on again to see all of it.').waitFor({ timeout: 5_000 });
+  assert.equal(await isShown(dialog.getByText('Nothing is deleted; switch it on again to see all of it.')), true, '“Nothing is deleted; switch it on again to see all of it.” is not shown');
   assert.deepEqual(walk.written.filter((each) => each.method === 'PUT'), [], 'something was saved before the answer');
   await dialog.getByRole('button', { name: 'Back to the standard set', exact: true }).click();
-  await page.getByText('Wiki is back to the standard set.').first().waitFor({ timeout: 5_000 });
+  assert.equal(await isShown(page.getByText('Wiki is back to the standard set.').first()), true, '“Wiki is back to the standard set.” is not shown');
   assert.deepEqual(walk.written.filter((each) => each.method === 'PUT').map((each) => [each.path, each.body]), [
     ['/tenant/modules/KNOWLEDGE/options/comments', { value: 'INHERIT', hub_id: HOUSE }],
     ['/tenant/modules/KNOWLEDGE/options/verification', { value: 'INHERIT', hub_id: HOUSE }],
   ]);
-  await wiki.getByText('Standard set', { exact: true }).waitFor({ timeout: 5_000 });
+  assert.equal(await isShown(wiki.getByText('Standard set', { exact: true })), true, '“Standard set” is not shown');
   assert.deepEqual(walk.errors(), []);
 });
 
@@ -425,14 +425,14 @@ async function addSheet(browser, { role = 'OWNER', width, isEverythingInUse = fa
   const roles = walk.page.waitForResponse((response) => response.url().includes('/api/v1/memberships'));
   await walk.page.goto(`${served.origin}/hubs/${HOUSE}`);
   await roles;
-  await walk.page.getByRole('link', { name: 'Overview', exact: true }).first().waitFor({ timeout: 10_000 });
+  assert.equal(await isShown(walk.page.getByRole('link', { name: 'Overview', exact: true }).first(), 10_000), true, 'the link Overview is not shown');
   return walk;
 }
 
 // The row's list has no name of its own; the level holds other buttons named Add.
 const addRow = (page) => page.locator('[data-add-product]').getByRole('button', { name: 'Add', exact: true });
 /** Whether the locator comes into sight, so a walk fails on its assertion rather than a timeout. */
-const isShown = (locator) => locator.waitFor({ timeout: 5_000 }).then(() => true, () => false);
+const isShown = (locator, timeout = 5_000) => locator.waitFor({ timeout }).then(() => true, () => false);
 
 test('chromium: the hub\'s ＋ Add lists the products it does not use and may add, Most used first, without Lists and Notes (UC-WRK-50 checks 6, 9 and 18)', async (t) => {
   const walk = await addSheet(await sharedChromium(t), { width: 1440 });
@@ -444,12 +444,12 @@ test('chromium: the hub\'s ＋ Add lists the products it does not use and may ad
   const sheet = page.getByRole('region', { name: 'Add to House' });
   assert.equal(await isShown(sheet), true, 'the ＋ Add is not a panel over the main area');
   assert.equal(await page.getByRole('dialog').count(), 0, 'the ＋ Add opens a dialog');
-  await sheet.getByRole('heading', { name: 'Most used' }).waitFor({ timeout: 5_000 });
+  assert.equal(await isShown(sheet.getByRole('heading', { name: 'Most used' })), true, 'the heading Most used is not shown');
   assert.equal(await addRow(page).getAttribute('aria-current'), 'page', 'the row does not say the panel is open');
   assert.equal(await sheet.getByRole('searchbox', { name: 'Search products' }).evaluate((field) => field === document.activeElement), true, 'the search is not focused when the panel opens');
   const names = await sheet.getByRole('article').getByRole('heading').allTextContents();
   assert.deepEqual(names, ['Posts', 'Planning', 'Workflows', 'Service desk'], 'the sheet offers a product in use, a locked one, one the workspace has off, or the base');
-  await sheet.getByText('Lists and Notes are already in every hub.', { exact: true }).waitFor();
+  assert.equal(await isShown(sheet.getByText('Lists and Notes are already in every hub.', { exact: true })), true, '“Lists and Notes are already in every hub.” is not shown');
   const card = (name) => sheet.getByRole('article').filter({ has: page.getByRole('heading', { name, exact: true }) });
   assert.equal(await card('Service desk').getByText('Also adds Workflows', { exact: true }).count(), 1, 'the desk does not say it also adds Workflows');
   assert.equal(await card('Posts').getByText('Needs nothing more', { exact: true }).count(), 1, 'the focal card does not say it needs nothing more');
@@ -477,7 +477,7 @@ test('chromium: Add switches the product on in this hub, by the keyboard, and sa
   const desk = sheet.getByRole('article').filter({ has: page.getByRole('heading', { name: 'Service desk', exact: true }) });
   await desk.getByRole('button', { name: 'Add', exact: true }).focus();
   await page.keyboard.press('Enter');
-  await desk.getByText('Added', { exact: true }).waitFor({ timeout: 5_000 });
+  assert.equal(await isShown(desk.getByText('Added', { exact: true })), true, '“Added” is not shown');
   assert.deepEqual(walk.written.filter((each) => each.method === 'PUT').map((each) => [each.path, each.body]), [['/tenant/modules/SERVICE_DESK', { switch: 'ON', hub_id: HOUSE }]]);
   assert.match(await sheet.locator('[data-product-added]').innerText(), /Service desk is in House\./);
   // What it brought along is in use now and no longer offered.
@@ -648,8 +648,8 @@ test('chromium: a collection lists the options marked collection its hub uses, S
   assert.equal(await isShown(section.getByRole('switch', { name: 'Estimates' })), true, 'the collection does not list its hub\'s options');
   assert.deepEqual(await section.getByRole('switch').evaluateAll((all) => all.map((each) => [each.closest('[data-option]')?.getAttribute('data-option'), each.checked])),
     [['WORKFLOWS.types_forms', true], ['PLANNING.estimates', true], ['PLANNING.sprints', false]]);
-  await section.getByText('Planning · this list leaves it out; the hub keeps it').waitFor({ timeout: 5_000 });
-  await section.getByText('Only the options House uses are listed here.').waitFor();
+  assert.equal(await isShown(section.getByText('Planning · this list leaves it out; the hub keeps it')), true, '“Planning · this list leaves it out; the hub keeps it” is not shown');
+  assert.equal(await isShown(section.getByText('Only the options House uses are listed here.')), true, '“Only the options House uses are listed here.” is not shown');
   assert.deepEqual(walk.errors(), []);
 });
 
@@ -663,15 +663,15 @@ test('chromium: taking Sprints back says it also adds Estimates first; Add both 
   // Estimates left out first, so that Sprints needs it.
   await estimates.focus();
   await page.keyboard.press('Space');
-  await section.locator('[data-option="PLANNING.estimates"]').getByText('Planning · this list leaves it out; the hub keeps it').waitFor({ timeout: 5_000 });
+  assert.equal(await isShown(section.locator('[data-option="PLANNING.estimates"]').getByText('Planning · this list leaves it out; the hub keeps it')), true, '“Planning · this list leaves it out; the hub keeps it” is not shown');
   await section.getByRole('switch', { name: 'Sprints' }).focus();
   await page.keyboard.press('Space');
-  await section.getByText('Sprints also adds Estimates.').waitFor({ timeout: 5_000 });
+  assert.equal(await isShown(section.getByText('Sprints also adds Estimates.')), true, '“Sprints also adds Estimates.” is not shown');
   const puts = () => walk.written.filter((each) => each.method === 'PUT').map((each) => [each.path, each.body]);
   assert.deepEqual(puts(), [['/tenant/modules/PLANNING/options/estimates', { value: 'OFF', collection_id: KITCHEN }]], 'Sprints was written before the answer');
   await section.getByRole('button', { name: 'Add both' }).focus();
   await page.keyboard.press('Enter');
-  await section.locator('[data-option="PLANNING.sprints"]').getByText('Planning', { exact: true }).waitFor({ timeout: 5_000 });
+  assert.equal(await isShown(section.locator('[data-option="PLANNING.sprints"]').getByText('Planning', { exact: true })), true, '“Planning” is not shown');
   assert.deepEqual(puts().slice(1), [
     ['/tenant/modules/PLANNING/options/estimates', { value: 'INHERIT', collection_id: KITCHEN }],
     ['/tenant/modules/PLANNING/options/sprints', { value: 'INHERIT', collection_id: KITCHEN }],
@@ -687,10 +687,10 @@ test('chromium: leaving out Types and forms says first that every entry keeps it
   const types = section.getByRole('switch', { name: 'Types and forms' });
   assert.equal(await isShown(types), true, 'the collection does not list Types and forms');
   await types.click();
-  await section.getByText('Left out here, every entry keeps its type, marked hidden, and new entries take the system type.').waitFor({ timeout: 5_000 });
+  assert.equal(await isShown(section.getByText('Left out here, every entry keeps its type, marked hidden, and new entries take the system type.')), true, '“Left out here, every entry keeps its type, marked hidden, and new entries take the system type.” is not shown');
   assert.deepEqual(walk.written.filter((each) => each.method === 'PUT'), [], 'Types and forms was left out before the answer');
   await section.getByRole('button', { name: 'Leave out' }).click();
-  await section.locator('[data-option="WORKFLOWS.types_forms"]').getByText('Workflows · this list leaves it out; the hub keeps it').waitFor({ timeout: 5_000 });
+  assert.equal(await isShown(section.locator('[data-option="WORKFLOWS.types_forms"]').getByText('Workflows · this list leaves it out; the hub keeps it')), true, '“Workflows · this list leaves it out; the hub keeps it” is not shown');
   assert.deepEqual(walk.written.filter((each) => each.method === 'PUT').map((each) => [each.path, each.body]), [['/tenant/modules/WORKFLOWS/options/types_forms', { value: 'OFF', collection_id: KITCHEN }]]);
   assert.deepEqual(walk.errors(), []);
 });
@@ -706,12 +706,12 @@ test('chromium: the row Workflow names what runs here, and stopping it shows the
   const runs = row.getByRole('combobox', { name: 'Runs in this list' });
   await runs.focus();
   await runs.selectOption({ label: 'Columns, without a workflow' });
-  await row.getByText('Without a workflow the board keeps its columns: To do · Waiting for the customer · Done. Done means done. 1 entry changes column.').waitFor({ timeout: 5_000 });
+  assert.equal(await isShown(row.getByText('Without a workflow the board keeps its columns: To do · Waiting for the customer · Done. Done means done. 1 entry changes column.')), true, '“Without a workflow the board keeps its columns: To do · Waiting for the customer · Done. Done means done. 1 entry changes column.” is not shown');
   const sent = () => walk.written.filter((each) => each.path.startsWith('/workflow-scheme')).map((each) => [each.method, each.path, each.body]);
   assert.deepEqual(sent(), [['POST', '/workflow-scheme:preview', { container_id: KITCHEN }]], 'the workflow stopped before the way back was shown');
   await row.getByRole('button', { name: 'Back to columns' }).focus();
   await page.keyboard.press('Enter');
-  await row.getByText('Workflows · none runs here; the columns are the states').waitFor({ timeout: 5_000 });
+  assert.equal(await isShown(row.getByText('Workflows · none runs here; the columns are the states')), true, '“Workflows · none runs here; the columns are the states” is not shown');
   assert.deepEqual(sent().slice(1), [['PUT', '/workflow-scheme', { container_id: KITCHEN, confirm: true }]]);
   assert.deepEqual(walk.errors(), []);
 });

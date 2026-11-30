@@ -27,6 +27,8 @@ import { serve } from './serve.mjs';
 const DIST = join(dirname(fileURLToPath(import.meta.url)), '..', 'dist');
 
 const served = await serve(DIST);
+/** Whether the locator comes into sight, so a walk fails on its assertion rather than a timeout. */
+const isShown = (locator, timeout = 5_000) => locator.waitFor({ timeout }).then(() => true, () => false);
 test.after(() => served.close());
 
 const GROUP = { id: '01a0e2e0-0000-7000-8000-00000000c501', name: 'Gate keepers', version: 1 };
@@ -153,7 +155,7 @@ async function productSwitches(browser, permissions) {
     await page.waitForLoadState('networkidle');
     assert.equal(await card.getByRole('heading', { name: 'Planning', level: 3 }).count(), 1, 'Planning is not drawn as a card');
     await card.getByRole('button', { name: 'Options', exact: true }).click();
-    await card.locator('[data-standard-set="PLANNING"]').waitFor();
+    assert.equal(await isShown(card.locator('[data-standard-set="PLANNING"]')), true, 'Planning\'s standard set is not shown');
     return {
       switches: await card.getByRole('switch').count(),
       boxes: await card.getByRole('checkbox').count(),

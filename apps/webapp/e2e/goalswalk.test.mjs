@@ -20,6 +20,8 @@ import { chipsOf, describedBy, focused, pick } from './several.mjs';
 
 const DIST = join(dirname(fileURLToPath(import.meta.url)), '..', 'dist');
 const served = await serve(DIST);
+/** Whether the locator comes into sight, so a walk fails on its assertion rather than a timeout. */
+const isShown = (locator, timeout = 5_000) => locator.waitFor({ timeout }).then(() => true, () => false);
 test.after(() => served.close());
 
 /** The goals module's routes, kept in memory as the server would keep them. */
@@ -176,7 +178,7 @@ test('chromium: goals from nothing - a period, a goal, a check-in, a change, a d
   await page.emulateMedia({ colorScheme: 'light' });
 
   await page.goto(`${served.origin}/insight`);
-  await page.getByRole('heading', { level: 1, name: 'Insight' }).waitFor({ timeout: 5_000 });
+  assert.equal(await isShown(page.getByRole('heading', { level: 1, name: 'Insight' })), true, 'the heading Insight is not shown');
   await page.getByText('No dashboard yet.').waitFor({ timeout: 5_000 });
   await page.getByRole('button', { name: 'New dashboard' }).first().click();
   const boardDialog = page.getByRole('dialog', { name: 'New dashboard' });
@@ -206,13 +208,13 @@ test('chromium: a hub without Goals finds its dashboards under Insight, makes on
   t.after(walk.close);
   const { page } = walk;
   await page.goto(`${served.origin}/hubs/${HUB.id}`);
-  await page.getByRole('link', { name: 'Overview', exact: true }).first().waitFor({ timeout: 10_000 });
+  assert.equal(await isShown(page.getByRole('link', { name: 'Overview', exact: true }).first(), 10_000), true, 'the link Overview is not shown');
   const insightRow = page.getByRole('link', { name: 'Insight', exact: true }).first();
   assert.equal(await insightRow.waitFor({ timeout: 5_000 }).then(() => true, () => false), true, 'the hub without Goals draws no Insight row');
   assert.equal(await page.getByRole('link', { name: 'Goals', exact: true }).count(), 0, 'Goals is drawn while it is off');
   await insightRow.click();
   await page.waitForURL(new RegExp(`/hubs/${HUB.id}/insight$`), { timeout: 5_000 });
-  await page.getByRole('heading', { level: 1, name: 'Insight' }).waitFor({ timeout: 5_000 });
+  assert.equal(await isShown(page.getByRole('heading', { level: 1, name: 'Insight' })), true, 'the heading Insight is not shown');
   const list = page.getByRole('list', { name: 'Dashboards' });
   await list.waitFor({ timeout: 5_000 });
   assert.deepEqual(await list.getByRole('link').allInnerTexts().then((texts) => texts.map((each) => each.split('\n')[0])), ['Release health']);
@@ -224,7 +226,7 @@ test('chromium: a hub without Goals finds its dashboards under Insight, makes on
   await page.waitForURL(/\/dashboards\/[0-9a-f-]+$/u, { timeout: 5_000 });
   const made = walk.written.find((each) => each.method === 'POST' && each.path === '/dashboards');
   assert.equal(made?.body?.hub_id, HUB.id, 'the dashboard is not made in the hub');
-  await page.getByRole('heading', { name: 'Sprint review' }).first().waitFor({ timeout: 5_000 });
+  assert.equal(await isShown(page.getByRole('heading', { name: 'Sprint review' }).first()), true, 'the heading Sprint review is not shown');
   // The dashboard's trail leads back to its place's Insight.
   await page.getByRole('navigation', { name: 'Where you are' }).getByRole('link', { name: 'Insight' }).click();
   await page.waitForURL(new RegExp(`/hubs/${HUB.id}/insight$`), { timeout: 5_000 });
@@ -233,7 +235,7 @@ test('chromium: a hub without Goals finds its dashboards under Insight, makes on
   await page.waitForURL(new RegExp(`/hubs/${HUB.id}/insight$`), { timeout: 5_000 });
   await page.goto(`${served.origin}/goals?tab=dashboards`);
   await page.waitForURL(/\/insight$/u, { timeout: 5_000 });
-  await page.getByRole('heading', { level: 1, name: 'Insight' }).waitFor({ timeout: 5_000 });
+  assert.equal(await isShown(page.getByRole('heading', { level: 1, name: 'Insight' })), true, 'the heading Insight is not shown');
   assert.deepEqual(walk.errors(), []);
 });
 
@@ -243,12 +245,12 @@ test('chromium: Goals without Insight draws no dashboards - no tab, no way to th
   t.after(walk.close);
   const { page } = walk;
   await page.goto(`${served.origin}/goals`);
-  await page.getByRole('heading', { level: 1, name: 'Goals' }).waitFor({ timeout: 10_000 });
-  await page.getByRole('link', { name: 'Portfolios' }).first().waitFor({ timeout: 5_000 });
+  assert.equal(await isShown(page.getByRole('heading', { level: 1, name: 'Goals' }), 10_000), true, 'the heading Goals is not shown');
+  assert.equal(await isShown(page.getByRole('link', { name: 'Portfolios' }).first()), true, 'the link Portfolios is not shown');
   assert.equal(await page.getByRole('link', { name: 'Dashboards' }).count(), 0, 'Goals still draws a Dashboards tab');
   assert.equal(await page.getByRole('link', { name: 'Insight', exact: true }).count(), 0, 'Insight is drawn while it is off');
   await page.goto(`${served.origin}/hubs/${HUB.id}/goals`);
-  await page.getByRole('heading', { level: 1, name: 'Goals' }).waitFor({ timeout: 10_000 });
+  assert.equal(await isShown(page.getByRole('heading', { level: 1, name: 'Goals' }), 10_000), true, 'the heading Goals is not shown');
   assert.equal(await page.getByRole('link', { name: 'Dashboards' }).count(), 0, 'the hub\'s Goals still draws a Dashboards tab');
   assert.deepEqual(walk.errors(), []);
 });
