@@ -84,9 +84,12 @@
     const original = store.draft;
     /** How many characters the words hold as they will be stored: a change that does not add any always stands. */
     let held = runeCount(storedText(original));
+    // A label takes no list (§6.4): its `- ` stays the characters typed.
+    const hasLists = from?.kind !== 'CONNECTOR';
     editor = createTextEditor({
       element,
-      doc: docOfText(original, (ref) => store.chipName(ref)),
+      doc: docOfText(original, (ref) => store.chipName(ref), hasLists),
+      hasLists,
       label: t('app.whiteboards.words'),
       onChange: (doc) => { store.draft = textOfDoc(doc, original); held = runeCount(storedText(store.draft)); isFull = false; },
       accepts: (doc) => { const count = runeCount(storedText(textOfDoc(doc, original))); return count <= MAX_TEXT_RUNES || count <= held; },
@@ -235,7 +238,7 @@
       link: () => [{ id: 'link', label: t('app.whiteboards.text_link'), icon: 'link' }],
       emoji: () => [{ id: 'emoji', label: t('app.whiteboards.text_emoji'), icon: 'smile' }],
     };
-    return folded.flatMap((id) => rows[id]?.() ?? []);
+    return folded.filter((id) => !isLabel || (id !== 'list' && id !== 'numbers' && id !== 'align')).flatMap((id) => rows[id]?.() ?? []);
   }
 
   function foldedChosen(id: string) {
@@ -270,14 +273,17 @@
     <span data-toolbar-item="bold"><Tooltip text={t('app.whiteboards.text_bold')} keys={keys('field.bold')?.drawn}><IconButton size="sm" icon="bold" tone="subtle" aria-pressed={active('bold')} aria-keyshortcuts={keys('field.bold')?.aria} label={t('app.whiteboards.text_bold')} onclick={() => run((e) => e.chain().focus().toggleBold().run())} /></Tooltip></span>
     <span data-toolbar-item="italic"><Tooltip text={t('app.whiteboards.text_italic')} keys={keys('field.italic')?.drawn}><IconButton size="sm" icon="italic" tone="subtle" aria-pressed={active('italic')} aria-keyshortcuts={keys('field.italic')?.aria} label={t('app.whiteboards.text_italic')} onclick={() => run((e) => e.chain().focus().toggleItalic().run())} /></Tooltip></span>
     <span data-toolbar-item="strike"><Tooltip text={t('app.whiteboards.text_strike')} keys={keys('field.strike')?.drawn}><IconButton size="sm" icon="strikethrough" tone="subtle" aria-pressed={active('strike')} aria-keyshortcuts={keys('field.strike')?.aria} label={t('app.whiteboards.text_strike')} onclick={() => run((e) => e.chain().focus().toggleStrike().run())} /></Tooltip></span>
+    {#if !isLabel}
     <span class="seam" aria-hidden="true" data-toolbar-item="seam1"></span>
     <span data-toolbar-item="list"><Tooltip text={t('app.whiteboards.text_list')} keys={keys('field.bullets')?.drawn}><IconButton size="sm" icon="list" tone="subtle" aria-pressed={active('bulletList')} aria-keyshortcuts={keys('field.bullets')?.aria} label={t('app.whiteboards.text_list')} onclick={() => run((e) => e.chain().focus().toggleBulletList().run())} /></Tooltip></span>
     <span data-toolbar-item="numbers"><Tooltip text={t('app.whiteboards.text_numbers')} keys={keys('field.numbers')?.drawn}><IconButton size="sm" icon="list-ordered" tone="subtle" aria-pressed={active('orderedList')} aria-keyshortcuts={keys('field.numbers')?.aria} label={t('app.whiteboards.text_numbers')} onclick={() => run((e) => e.chain().focus().toggleOrderedList().run())} /></Tooltip></span>
+    <!-- A label's words stand centred on its pill, as every label's (§6.4): it has no alignment. -->
     <span data-toolbar-item="align">
       <Menu label={t('app.whiteboards.text_align')} items={TEXT_ALIGNS.map((each) => ({ id: each, label: t(`app.whiteboards.text_align_${each.toLowerCase()}`), icon: ALIGN_GLYPHS[each], isChecked: each === align }))} onselect={(next: string) => { if (editing) store.alignWords([editing.id], next as TextAlign); editor?.commands.focus(); }} placement={{ side: 'block-start', align: 'center' }}>
         {#snippet trigger(props)}<IconButton size="sm" icon={ALIGN_GLYPHS[align]} label={`${t('app.whiteboards.text_align')}: ${t(`app.whiteboards.text_align_${align.toLowerCase()}`)}`} {...props} />{/snippet}
       </Menu>
     </span>
+    {/if}
     <span class="seam" aria-hidden="true" data-toolbar-item="seam2"></span>
     <span data-toolbar-item="link">
       <Popover label={t('app.whiteboards.text_link')} bind:isOpen={isLinking} placement={{ side: 'block-start', align: 'center' }}>

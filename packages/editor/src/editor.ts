@@ -728,6 +728,8 @@ export interface TextEditorOptions {
    * pixels: the board's layout decides, so the field breaks and places the lines where it does.
    */
   readonly listIndent?: (marker: string) => number;
+  /** Whether the words take a list; without, `- ` and `1. ` stay the characters typed (a connector's label). */
+  readonly hasLists?: boolean;
 }
 
 /** A list item's marker in the field, as the board draws it: `•`, or its own number, else the one after the item before. */
@@ -816,10 +818,11 @@ export function createTextEditor(options: TextEditorOptions): Editor {
       trailingNode: false,
       link: { openOnClick: false, autolink: false, protocols: [] },
       listItem: false,
+      ...(options.hasLists === false ? { bulletList: false, orderedList: false } : {}),
     }),
     // A board's list has one level: an item splits on Enter and never nests or lifts on Tab. A
     // numbered item keeps the number it was written with; the one Enter makes has none of its own.
-    ListItem.extend({
+    ...(options.hasLists === false ? [] : [ListItem.extend({
       addKeyboardShortcuts() { return { Enter: () => this.editor.commands.splitListItem(this.name) }; },
       addAttributes: () => ({ number: { default: null, keepOnSplit: false, rendered: false } }),
       // The indent the layout gives the item's marker, set through the style object (the policy refuses a style attribute).
@@ -837,7 +840,7 @@ export function createTextEditor(options: TextEditorOptions): Editor {
           ignoreMutation: (mutation) => mutation.type === 'attributes' && mutation.target === dom,
         };
       },
-    }),
+    })]),
     Reference.configure({ fallback: '…' }),
     BoardSource,
     EmojiShortcodes,
