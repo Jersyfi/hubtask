@@ -37,3 +37,8 @@ test('a head draws no cards and is no region of its own', () => {
 test('split across lanes, a head and a cell take the width the board gives them', () => {
   assert.match(style, /\.column\[data-part\] \{ inline-size: auto; \}/);
 });
+
+test('a head may draw its name as the caller does, and a reader still hears the name', () => {
+  assert.match(source, /title\?: Snippet;/);
+  assert.match(markup, /\{#if title\}<VisuallyHidden>\{name\}<\/VisuallyHidden><span aria-hidden="true">\{@render title\(\)\}<\/span>\{:else\}\{name\}\{\/if\}/);
+});

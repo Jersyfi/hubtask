@@ -7,10 +7,11 @@
   import Inline from './Inline.svelte';
   import LabelChip from './LabelChip.svelte';
   import ParentChip from './ParentChip.svelte';
+  import StateLozenge from './StateLozenge.svelte';
   import ViewSwitcher, { type View } from './ViewSwitcher.svelte';
   import WorkItemCard from './WorkItemCard.svelte';
 
-  const { mode = 'board' }: { mode?: 'board' | 'overLimit' | 'covers' | 'long' | 'phone' | 'beside' | 'zones' | 'withParent' | 'withChildren' | 'both' | 'neither' | 'lanes' } = $props();
+  const { mode = 'board' }: { mode?: 'board' | 'overLimit' | 'covers' | 'long' | 'phone' | 'beside' | 'zones' | 'withParent' | 'withChildren' | 'both' | 'neither' | 'lanes' | 'states' } = $props();
 
   // The card open beside the board: a plain press on a title opens it here rather than following
   // the link; a press with a modifier still opens the link in a new tab.
@@ -161,7 +162,17 @@
   ] as const;
 </script>
 
-{#if mode === 'lanes'}
+{#if mode === 'states'}
+  <!-- Scene #s6e: a board of a level that has no columns of its own, grouped by status. -->
+  <div class="lanes">
+    {#each [{ name: 'To do', tone: 'neutral', cards: ['Onboarding in three screens'] }, { name: 'In progress', tone: 'info', cards: ['Checkout redesign', 'Offline mode'] }, { name: 'Done', tone: 'success', cards: ['Dark appearance'] }] as const as state (state.name)}
+      <BucketColumn part="column" name={state.name} count={state.cards.length}>
+        {#snippet title()}<StateLozenge label={state.name} tone={state.tone} />{/snippet}
+        {#each state.cards as cardTitle (cardTitle)}<WorkItemCard title={cardTitle} href="#card" />{/each}
+      </BucketColumn>
+    {/each}
+  </div>
+{:else if mode === 'lanes'}
   <div class="lanes">
     {#each columns as column (column.id)}
       <BucketColumn part="head" name={column.name} count={lanes.reduce((sum, lane) => sum + lane.cards[column.id as 'todo' | 'doing' | 'done'].length, 0)}>

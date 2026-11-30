@@ -17,6 +17,9 @@
   // Spalte*); the head is a button that unfolds it. **`refusal`** dims a column a carried card may
   // not enter and says why, in words beside the dimming (rule 3).
   //
+  // **`title`** draws the head's name, a state's lozenge on a board grouped by status; the region
+  // and a reader keep `name` in words.
+  //
   // **`part`** splits a column across a board's lanes: `head` is the column's head alone, drawn
   // once above the lanes, and `cell` the column's cards in one lane, without a head - the board's
   // grid gives both their width, so the heads stand over their cells (scene #s5).
@@ -28,11 +31,14 @@
   import type { Snippet } from 'svelte';
 
   import Icon from './Icon.svelte';
+  import VisuallyHidden from './VisuallyHidden.svelte';
   import { arrivals } from './motion.ts';
 
   interface Props {
     /** The bucket's own name. Content, not a message code. A cell's name says its lane too. */
     name: string;
+    /** The name as the head draws it, a state's lozenge say; `name` still names the region. */
+    title?: Snippet;
     /** The whole column, its head alone above a board's lanes, or its cards in one lane. */
     part?: 'column' | 'head' | 'cell';
     /** How many entries the column holds in total, where the query counted them. */
@@ -64,6 +70,7 @@
 
   const {
     name,
+    title,
     part = 'column',
     count,
     wipLimit,
@@ -105,7 +112,7 @@
 {:else}
 <section class="column" data-part={part === 'head' ? 'head' : undefined} aria-label={part === 'head' ? undefined : name} data-over={isOverLimit ? '' : undefined} data-refused={refusal ? '' : undefined}>
   <header class="head">
-    <h3 class="name">{name}</h3>
+    <h3 class="name">{#if title}<VisuallyHidden>{name}</VisuallyHidden><span aria-hidden="true">{@render title()}</span>{:else}{name}{/if}</h3>
     {#if count !== null && count !== undefined}
       <!-- The count and the limit together, because a limit with no count is a number nobody can
            act on. `aria-hidden` on the separator only: both numbers are read. -->

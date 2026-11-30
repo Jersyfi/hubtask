@@ -44,3 +44,10 @@ export const lanes: Story = {
     'Scene #s5. In lanes the columns’ heads stand **once above the lanes** (`part="head"`) and each lane holds only cells (`part="cell"`): the cards of that column in that lane, without a head, a count or an add row. The board’s grid gives every column an equal share of the width, so a head stands over its cells in every lane. A cell is a region named by its column and its lane; a head is none, since it holds no card.',
   args: { mode: 'lanes' },
 };
+
+export const states: Story = {
+  name: 'Headed by a state',
+  about:
+    'Scene #s6e. A board of a level that has no columns of its own groups by status: each head draws its status as a `StateLozenge` through `title`, while `name` stays the region’s name and the heading a reader hears.',
+  args: { mode: 'states' },
+};
