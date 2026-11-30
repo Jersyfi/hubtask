@@ -8,6 +8,7 @@
  */
 
 import { toSegment, touches } from './draw.ts';
+import { toLocal, toWorld, turnOf, worldBox } from './rotation.ts';
 import type { Element } from './scene.ts';
 
 export interface Point { x: number; y: number }
@@ -19,7 +20,14 @@ export interface Viewport { x: number; y: number; zoom: number; width: number; h
 export const MIN_ZOOM = 0.1;
 export const MAX_ZOOM = 4;
 
+/** An object's box on the board: a turned object's world box, round its turned corners (§5.1). */
 export function box(e: Element): Box {
+  if (turnOf(e) !== 0) return worldBox(e);
+  return localBox(e);
+}
+
+/** An object's box unturned, in its own frame. */
+export function localBox(e: Element): Box {
   return {
     left: Math.min(e.x, e.x + e.width), top: Math.min(e.y, e.y + e.height),
     right: Math.max(e.x, e.x + e.width), bottom: Math.max(e.y, e.y + e.height),
@@ -56,6 +64,8 @@ export function corners(e: Element): Point[] | undefined {
  * polygon's of a shape drawn so, the box's of everything else.
  */
 export function outline(e: Element, toward: Point): Point {
+  // A turned object is crossed in its own frame, and the crossing turned back onto the board.
+  if (turnOf(e) !== 0) return toWorld(e, outline({ ...e, rotation: 0 }, toLocal(e, toward)));
   const c = center(e);
   const dx = toward.x - c.x;
   const dy = toward.y - c.y;
@@ -210,8 +220,10 @@ function objectAt(elements: readonly Element[], point: Point): Element | undefin
       if (touches(e, point, 6)) return e;
       continue;
     }
-    const b = box(e);
-    if (point.x < b.left || point.x > b.right || point.y < b.top || point.y > b.bottom) continue;
+    // A turned object is hit in its own frame: its turned corners are not its.
+    const p = toLocal(e, point);
+    const b = localBox(e);
+    if (p.x < b.left || p.x > b.right || p.y < b.top || p.y > b.bottom) continue;
     if (e.kind !== 'FRAME') return e;
     frame ??= e;
   }

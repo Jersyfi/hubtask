@@ -64,6 +64,10 @@ export interface Element {
   group?: string | null;
   /** The upload a picture or a file draws, placed on the board first. */
   media_id?: string;
+  /** Degrees clockwise about the centre, in [0, 360): a note's, a shape's, a text's or a picture's (§5.1). */
+  rotation?: number;
+  /** A frame's place among the slides, a whole number from 1; frames without one follow in reading order. */
+  slide?: number;
   /**
    * The members this client does not know, as the live document holds them: written back as they
    * are, never changed here.
@@ -128,7 +132,7 @@ export function isDefaultMember(kind: string, member: string, value: unknown): b
   return defaults !== undefined && Object.hasOwn(defaults, member) && defaults[member] === value;
 }
 
-const FIELDS = ['kind', 'x', 'y', 'width', 'height', 'text', 'color_token', 'shape', 'from', 'to', 'route', 'start', 'end', 'target', 'locked', 'points', 'pen', 'url', 'group', 'media_id'] as const;
+const FIELDS = ['kind', 'x', 'y', 'width', 'height', 'text', 'color_token', 'shape', 'from', 'to', 'route', 'start', 'end', 'target', 'locked', 'points', 'pen', 'url', 'group', 'media_id', 'rotation', 'slide'] as const;
 
 /** The keys of the live document alone, never in the saved scene: order, maker, private mode's cover. */
 const LIVE_ONLY: ReadonlySet<string> = new Set(['z', 'by', 'covered']);
@@ -522,6 +526,10 @@ function read(id: string, stored: Stored): Element {
   for (const field of ['text', 'color_token', 'shape', 'from', 'to', 'route', 'start', 'end', 'pen', 'url', 'group', 'media_id'] as const) {
     const value = stored.get(field);
     if (typeof value === 'string') (element as unknown as Record<string, unknown>)[field] = value;
+  }
+  for (const field of ['rotation', 'slide'] as const) {
+    const value = stored.get(field);
+    if (typeof value === 'number' && Number.isFinite(value)) element[field] = value;
   }
   const target = stored.get('target') as { kind?: string; id?: string; anchor?: string } | undefined;
   if (target && typeof target.id === 'string') {

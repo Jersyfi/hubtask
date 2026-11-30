@@ -15,6 +15,7 @@ export type { Element, ElementKind, Head, Pen, Route, Shape } from './scene.ts';
 export { FAILURES_BEFORE_SILENCE, LEAVE_SAVE_MS, LONGEST_WAIT_MS, PAUSE_MS, WRITES, WRITES_FIELD, isSaver, owesSave, pauseFor, waitFor } from './saver.ts';
 export { SceneIndex } from './sceneindex.ts';
 export type { Ranked } from './sceneindex.ts';
+export { TURNING, TURN_STEP, cornersOf, normalTurn, toLocal, toWorld, turnOf, turnTransform, turned, worldBox } from './rotation.ts';
 export { GridIndex } from './spatial.ts';
 export { MAX_STROKE_POINTS, PEN_WIDTH, penWidth, simplify, strokePath, strokePoints, strokesOf, touches } from './draw.ts';
 export { align, fromMinimap, minimap } from './guides.ts';
@@ -27,7 +28,7 @@ export { Facilitation, MAX_TIMER, MAX_VOTES_PER_PERSON } from './facilitation.ts
 export type { Timer, Voting } from './facilitation.ts';
 export { pdfOfJpeg } from './pdf.ts';
 export {
-  CONNECTOR_REACH, MAX_ZOOM, MIN_ZOOM, bounds, box, center, connectorPath, connectorPoints, corners, culled, ends, fit, hit, inside, labelPoint, outline, snap, toBoard,
+  CONNECTOR_REACH, MAX_ZOOM, MIN_ZOOM, bounds, box, center, connectorPath, connectorPoints, corners, culled, ends, fit, hit, inside, labelPoint, localBox, outline, snap, toBoard,
   visibleBox, withinFrame, zoomAt,
 } from './geometry.ts';
 export type { Box, Point, Viewport } from './geometry.ts';

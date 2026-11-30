@@ -10,6 +10,7 @@
 
 import { penWidth, strokePath } from './draw.ts';
 import { bounds, connectorPath, labelPoint } from './geometry.ts';
+import { turnTransform } from './rotation.ts';
 import { isKnownKind, type Element } from './scene.ts';
 
 /** The outline of a sticky note, a shape, a frame or a card, as an SVG path. */
@@ -169,6 +170,13 @@ export function toSvg(elements: readonly Element[], options: PictureOptions): st
   const byId = new Map(elements.map((e) => [e.id, e]));
   const parts: string[] = [];
   for (const e of elements) {
+    const from = parts.length;
+    drawn(e);
+    // A turned object is drawn turned about its centre, as on the board (§5.1).
+    const turn = turnTransform(e);
+    if (turn && parts.length > from) parts.splice(from, parts.length - from, `<g transform="${turn}">${parts.slice(from).join('')}</g>`);
+  }
+  function drawn(e: Element): void {
     if (!isKnownKind(e.kind)) {
       // An object from a newer Hubtask: its place, never its members (specification-client.md §3.4),
       // filled, its words in the middle, as the board draws it (scene select).
@@ -177,7 +185,7 @@ export function toSvg(elements: readonly Element[], options: PictureOptions): st
         const rows = lines(options.unknown, e.width - 24, 12).length;
         parts.push(words(options.unknown, e.x + e.width / 2, e.y + (e.height - rows * 12 * 1.25) / 2, e.width - 24, 12, colours.line, 'middle'));
       }
-      continue;
+      return;
     }
     const fill = (e.color_token && colours.label(e.color_token)) || colours.surface;
     switch (e.kind) {

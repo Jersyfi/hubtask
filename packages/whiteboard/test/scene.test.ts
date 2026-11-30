@@ -198,7 +198,9 @@ test('keeps members it does not know (A-10): read, update, elements, replace, se
   const { copy, paste, readCopied } = await import('../src/index.ts');
   const seeded = new Board(new Y.Doc());
   assert.equal(seeded.seed([newer.note, newer.table, newer.card]), true);
-  assert.deepEqual(unknownOf(seeded.get('n')), { rotation: 15, text_size: 24, text_align: 'CENTER' });
+  // Rotation is a member this client knows since it turns objects (§5.1); the others it keeps unread.
+  assert.deepEqual(unknownOf(seeded.get('n')), { text_size: 24, text_align: 'CENTER' });
+  assert.equal(seeded.get('n')?.rotation, 15);
   seeded.update('n', { text: 'Ship it', x: 10 });
   const saved = seeded.scene();
   assert.deepEqual(saved[0], { ...newer.note, text: 'Ship it', x: 10 });
