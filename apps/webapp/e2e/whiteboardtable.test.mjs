@@ -2,11 +2,12 @@
 // Copyright (c) 2026 Jérôme Bastian Winkel
 
 // Tables (specification-client.md §7, §11.3, §11.4, §15.2): UC-CNV-01 checks 18 and 19 (a table
-// put from Insert, words written in its cells, Tab and the arrows between them, rows and columns
-// added and removed at an end and in the middle, the head row switched, its text size). Values from
-// a spreadsheet pasted as a table, one note per row and one note per cell, Escape pasting nothing;
-// cells copied out as values; the list view's table; a locked table and a reader that change
-// nothing. Mouse and keyboard; Chromium.
+// put from Insert by a press or drawn by a drag, words written in its cells, Tab and the arrows
+// between them, rows and columns added and removed at an end and in the middle, the head row
+// switched, its text size, a bold word). Values from a spreadsheet pasted as a table, one note per
+// row and one note per cell, Escape pasting nothing; cells copied out as values; the limits said
+// before a write; the list view's table; a board left alone writing nothing; a locked table and a
+// reader that change nothing. Mouse and keyboard; Chromium.
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -33,8 +34,10 @@ const boardOf = (elements, writable = true) => ({
   updated_by: OTHER.id, updated_at: '2026-11-30T09:00:00Z', version: 1, scene_version: 2,
 });
 
-async function open(browser, elements = ELEMENTS, writable = true, drawn = true) {
+async function open(browser, elements = ELEMENTS, writable = true, drawn = true, clock = false) {
   const { page, context, failures } = await signedIn(browser, 1440, 900);
+  // The page's clock, where a walk waits out the save's pause: it runs the pause, not the wall clock.
+  if (clock) await page.clock.install();
   const saved = [];
   await context.routeWebSocket(/\/realtime\/documents\/whiteboard\//, (ws) => {
     ws.onMessage(() => {}); ws.send(Buffer.from([0, 1, 2, 0, 0])); ws.send(Buffer.from([0, 0, 1, 0]));
@@ -319,6 +322,71 @@ test('chromium: the list view reads a table as a table, its head row as column h
   await table.waitFor({ timeout: 5_000 });
   assert.deepEqual(await page.getByRole('columnheader').allTextContents(), ['Was', 'Wer', 'Bis']);
   assert.deepEqual(await table.getByRole('row').nth(1).getByRole('cell').allTextContents(), ['Review', 'Jana', '2. Dez.']);
+  assert.deepEqual(failures, []);
+});
+
+test('chromium: the limits are said on the screen before anything is written: 100 rows, 20 columns, 2,000 characters in a cell, a paste past them (§7.4, §7.5, W-8)', async (t) => {
+  const grid = (rows, cols, word = '') => Array.from({ length: rows }, () => Array.from({ length: cols }, () => word));
+  const full = { id: 'full', kind: 'TABLE', x: 0, y: 0, width: 20 * 60, height: 100 * 35, rows: 100, cols: 20, col_widths: Array(20).fill(60), cells: grid(100, 20, 'v') };
+  const { page, context, failures, saved, canvas } = await open(await sharedChromium(t), [full, { ...TABLE, x: 1400 }]);
+  t.after(() => context.close());
+  const table = canvas.locator('g.object.table[data-id="full"]');
+  await clickAt(page, 30, 17);
+  await page.locator('[data-board-bar]').waitFor({ timeout: 5_000 });
+  await page.getByRole('button', { name: 'Row', exact: true }).click();
+  await page.getByText('A table holds at most 100 rows.').first().waitFor({ timeout: 5_000 });
+  await page.getByRole('button', { name: 'Column', exact: true }).click();
+  await page.getByText('A table holds at most 20 columns.').first().waitFor({ timeout: 5_000 });
+  assert.deepEqual([await table.getAttribute('data-rows'), await table.getAttribute('data-cols')], ['100', '20']);
+  // The menu says why it offers no more: the row's insert disabled with its reason.
+  await canvas.focus();
+  await page.keyboard.press('Enter');
+  await page.locator('[data-board-cells="0:0-0:0"]').waitFor({ timeout: 5_000 });
+  await page.locator('[data-board-row-grip="0"]').dispatchEvent('pointerdown', { button: 0, clientX: 0, clientY: 0 });
+  const above = page.getByRole('menuitem', { name: /Insert row above/u });
+  assert.equal(await above.getAttribute('aria-disabled'), 'true', 'the row menu offers a row past the limit');
+  await page.keyboard.press('Escape');
+  // A paste into a chosen cell that would grow the table past its limits pastes nothing and says so.
+  await canvas.focus();
+  await page.locator('[data-board-cells="0:0-0:0"]').waitFor({ timeout: 5_000 });
+  await pasteData(page, { 'text/plain': Array.from({ length: 101 }, (_, i) => `p${i}\tq`).join('\n') });
+  await page.getByText('The values do not fit', { exact: false }).first().waitFor({ timeout: 5_000 });
+  assert.equal(await table.getAttribute('data-rows'), '100');
+  // A grid of 140 rows on the empty board: the menu says why it offers no table, and the notes still.
+  await page.keyboard.press('Escape');
+  await page.keyboard.press('Escape');
+  await canvas.focus();
+  await pasteData(page, { 'text/plain': Array.from({ length: 140 }, (_, i) => `r${i}\tx`).join('\n') });
+  await page.getByText('This holds 140 rows; a table takes 100.').first().waitFor({ timeout: 5_000 });
+  assert.equal(await page.getByRole('menuitem', { name: /^As a table/u }).getAttribute('aria-disabled'), 'true', 'a table past the limit is offered');
+  assert.equal(await page.getByRole('menuitem', { name: /^One note per row/u }).count(), 1);
+  await page.keyboard.press('Escape');
+  // 2,001 characters in a cell's field: refused before they are written, the field says the limit.
+  const small = await cellPoint(page, 't1', 2, 0);
+  await page.mouse.click(small.x, small.y);
+  await page.mouse.click(small.x, small.y);
+  await page.locator('[data-board-cells="2:0-2:0"]').waitFor({ timeout: 5_000 });
+  await page.keyboard.press('Enter');
+  const field = page.locator('[data-board-field]');
+  await field.waitFor({ timeout: 5_000 });
+  await page.keyboard.insertText('w'.repeat(2001));
+  await page.getByText('2000 characters', { exact: false }).first().waitFor({ timeout: 5_000 });
+  await page.keyboard.press('Escape');
+  assert.ok(saved.every((body) => (body.elements ?? []).every((e) => (e.cells ?? []).flat().every((c) => [...c].length <= 2000))), 'a cell past 2,000 characters was saved');
+  assert.equal(saved.filter((body) => (body.elements ?? []).find((e) => e.id === 'full')?.rows !== 100).length, 0, 'a row past the limit was saved');
+  assert.deepEqual(failures, []);
+});
+
+test('chromium: a board with a table opened and left alone writes nothing for 15 seconds (§3.5)', async (t) => {
+  const { page, context, failures, saved } = await open(await sharedChromium(t), ELEMENTS, true, true, true);
+  t.after(() => context.close());
+  const patches = [];
+  page.on('request', (request) => { if (request.method() === 'PATCH') patches.push(request.url()); });
+  await page.clock.runFor(15_000);
+  await page.reload();
+  await page.getByRole('application').locator('g.object.table').waitFor({ timeout: 20_000 });
+  await page.clock.runFor(15_000);
+  assert.deepEqual([saved.length, patches.length], [0, 0], 'opening a board with a table wrote it');
   assert.deepEqual(failures, []);
 });
 
