@@ -6,12 +6,12 @@ The rules are `docs/backlog/README.md`, "A concept built whole", and
 `.agents/skills/build-concept/SKILL.md`. This file holds what is particular to this concept.
 
 **State:** released by the owner on 2026-11-29 with D-1 to D-11 as proposed. F1, F2, F3 and F4
-are closed; the foundation stands. A.1 is closed. **A.2 is built, reviewed, and its review's
-findings are fixed** (D1–D14, O1–O4, W1–W9): turn, order and group keys, the lock's rules, frames
-that carry and are drawn by dragging, the frames pane's order by a row's grip, *Move up*, *Move
-down* and Alt+↑/↓, align, distribute, equal gaps, tidy in a grid. Left from A.2: the frame glyph
-before "Frames · n" in the pane's head, which needs `CanvasPane` to take a glyph (a design system
-task); then A.2 is closed and B is next. Closed last: the lock mark's bubble as the design system's `Tooltip` (L1); the unknown kind's place as scene select draws it, on the board, in the embed and in the export (L2); `DrawnIcon` for the glyphs inside the board's SVG, `HandleSet`'s turn and plus and a frame's glyph before its name (T4, L4); the phone's foot bar as wide as its targets and an open menu's control pressed (L8); the view's corner on a tablet and a phone as scene board draws it (L9); a refused save names the excess (D8); a frame's colour in the export, the thumbnail and the embed (L10). Built: the selection box on the empty board and a
+are closed; the foundation stands. A.1 is closed. **A.2 is closed; next stage: B.** A.2 built (D1–D14, O1–O4, W1–W9): turn, order
+and group keys, the lock's rules, frames that carry and are drawn by dragging, the frames pane's
+order by a row's grip (mouse and finger), *Move up*, *Move down* and Alt+↑/↓, align, distribute,
+equal gaps, tidy in a grid; each pane's head carries its scene's glyph (`CanvasPane`'s `icon`).
+The performance walk's 300 turned objects cost nothing measurable: three runs each opened in
+394–418 ms without them and 400–417 ms with them (budget 3 s), every gesture at median 16.7 ms. Compared in the running app at 1440 light and dark, 820 and 390 after the review's fixes; fixed then: a frame renamed in the pane takes the focus into its field, and what a drag carries lifts higher than a resting note (`shadow.lift.carried`). Closed last: the lock mark's bubble as the design system's `Tooltip` (L1); the unknown kind's place as scene select draws it, on the board, in the embed and in the export (L2); `DrawnIcon` for the glyphs inside the board's SVG, `HandleSet`'s turn and plus and a frame's glyph before its name (T4, L4); the phone's foot bar as wide as its targets and an open menu's control pressed (L8); the view's corner on a tablet and a phone as scene board draws it (L9); a refused save names the excess (D8); a frame's colour in the export, the thumbnail and the embed (L10). Built: the selection box on the empty board and a
 frame's body, a frame taken by its name or edge band, the middle button's pan, the touch rules of
 `C` §5.3 with Alt and a drag putting a copy and a double click on the empty board a note; the zoom,
 fit and view keys, Alt+arrows resizing and Shift+F10 of `C` §11.4; Tab keeping the chosen object
@@ -28,8 +28,7 @@ connector's head in the accent (its end handles are C's); a text's colour; the t
 count, its failed save with *Try again* and a reader's *Read only*; the fullness note on one line;
 the menu's keys drawn once and Ctrl/⌘ Shift+L; the ticked size, outline and route; the colour
 popover's heading and order; the carets; the count of several; the palette's board rows (`C` §11.4,
-chrome left by F4). Open for the review: the side-by-side comparison of `select`, `arrange` and
-`states` with the running app after these fixes was not made again. F4 built `Dock`, `CanvasIsland`, `CanvasPane`,
+chrome left by F4). F4 built `Dock`, `CanvasIsland`, `CanvasPane`,
 `BarSeam`, `Tooltip`'s keys, `MenuItem`'s shortcut, `IconButton`'s count, `ChoiceCards`' picture
 (#1910) and the lift shadow in the design system; the board's frame on them, the phone's top in the
 frame's bar; `whiteboards/commands.ts`; the board's keys of today in `shortcuts.ts`, *Help and
@@ -265,6 +264,7 @@ overrule each; a worker does not add one without a reason a rule gives.
 | `arrange` | The object's menu draws the Shift key as the word "Shift"; the scene draws ⇧ | The menu draws its keys from the one table `shortcuts.ts` holds, as *Help and shortcuts* does, and both the `keys` scene and *Help* write the word; the two would disagree otherwise |
 | `arrange` | The object's menu holds four order acts, *To the very front* and *To the very back* beside the scene's one layer forward and back | `specification-client.md` §11.4 binds all four keys and the concept's §5.1 names all four acts; the menu holds every act with its key |
 | `frames` | A row's ⋯ holds no *Ab hier präsentieren*, and the pane no button at its foot | Presenting is stage G's (`specification-client.md` §10.3); the pane's order is A.2's |
+| `arrange` | The align and distribute panel holds its controls a space step 200 from its edge; the scene draws 150. Its width, 260 with its border, is the scene's | The panel is the design system's `Popover`, whose padding is its own for every popover (§7: shared looks are fixed in the design system) |
 | `frames` | A row's disabled *Nach unten* (the last row) shows the design system's ⓘ with its reason instead of its key | `MenuItem` draws `disabledReason` so (`design-system.md` §4: what cannot be done now says why) |
 | `states` | The fullness and failed-save notes are the design system's `Banner`, with its border and its padding; the scene draws a borderless banner | Shared looks are fixed in the design system, not on the board (§7) |
 
