@@ -9623,6 +9623,8 @@
   "app.level.shape_work_package": "Part",
   "app.level.shape_activity": "Step",
   "app.level.parent": "Parent",
+  "app.level.parts": "Parts in other places",
+  "app.level.parts_more": "Show more parts",
   "app.level.parent_elsewhere": "{title}, in {place}",
   "app.level.not_available": "Not available",
   "app.level.parent_trashed": "in the trash",

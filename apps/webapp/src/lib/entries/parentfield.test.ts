@@ -4,7 +4,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
-import { parentFieldOf, type ParentField } from './parentfield.ts';
+import { childLevelOf, childrenProgressOf, parentFieldOf, type ParentField } from './parentfield.ts';
 
 const marks = (field: ParentField | undefined) => (field?.variant === 'parent' ? { isTrashed: field.isTrashed, isHidden: field.isHidden } : undefined);
 
@@ -53,4 +53,24 @@ test('an entry without a parent has no field', () => {
 test('a parent in another place on a hidden level reads with the hidden mark', () => {
   const part_of = { id: 'i1', available: true, title: 'Faster checkout everywhere', collection_id: 'c9', hub_id: 'h9', trashed: false, hidden: true };
   assert.deepEqual(marks(parentFieldOf({ part_of }, undefined, placeOf)), { isTrashed: false, isHidden: true });
+});
+
+// UC-WRK-48 check 3 and scene #s7: the children as a checklist, headed by their level, counted.
+test('the children are counted as the server counted them for this reader', () => {
+  const children = [{ completion: { is_completed: true } }, { completion: { is_completed: false } }];
+  assert.deepEqual(childrenProgressOf({ progress: { done: 5, total: 8 } }, children), { done: 5, total: 8 });
+});
+
+test('without the server\'s count, the children held are counted', () => {
+  const children = [{ completion: { is_completed: true } }, { completion: { is_completed: true } }, { completion: { is_completed: false } }];
+  assert.deepEqual(childrenProgressOf({}, children), { done: 2, total: 3 });
+  assert.equal(childrenProgressOf({}, []), undefined, 'nothing to count');
+});
+
+test('the children are headed by the one level the entry\'s level holds', () => {
+  const levels = [{ key: 'epic', children: ['story'] }, { key: 'task', children: ['work_package', 'activity'] }];
+  assert.equal(childLevelOf('epic', levels), 'story');
+  assert.equal(childLevelOf('task', levels), undefined, 'two levels: no one name');
+  assert.equal(childLevelOf('unknown', levels), undefined);
+  assert.equal(childLevelOf(undefined, levels), undefined);
 });

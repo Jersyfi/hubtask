@@ -164,7 +164,8 @@
   import { levelRows } from '../lib/data/levelrows.svelte.ts';
   import { levelColour } from '../lib/data/levelorder.ts';
   import { levelLooks, shapeIcon } from '../lib/entries/viewshow.ts';
-  import { parentFieldOf } from '../lib/entries/parentfield.ts';
+  import { childLevelOf, childrenProgressOf, parentFieldOf } from '../lib/entries/parentfield.ts';
+  import PartsList from '../lib/entries/PartsList.svelte';
   import LevelField from '../lib/entries/LevelField.svelte';
   import ParentEditor from '../lib/entries/ParentEditor.svelte';
   import ParentPanel from '../lib/entries/ParentPanel.svelte';
@@ -680,7 +681,12 @@
   const heldTypes = $derived(item ? offer.childTypes(item.type) : []);
   /** A level as a name standing on its own - a heading, a badge - by the name the collection gave it. */
   const typeName = (type: string) => offer.level(type).label;
-  const subtreeHeading = $derived(heldTypes.length === 1 ? typeName(heldTypes[0] ?? '') : t('app.item.children'));
+  // Scene #s7: the level the children stand on names them, *Sub-tasks*, where the entry's level
+  // holds one; the figures are the server's count for this reader, children and parts.
+  const childLevel = $derived(childLevelOf(item?.level, levelRows.inUse));
+  const subtreeHeading = $derived(
+    (childLevel ? levelLooksHere.get(childLevel)?.plural : undefined) ?? (heldTypes.length === 1 ? typeName(heldTypes[0] ?? '') : t('app.item.children')),
+  );
   let subtree = $state<EntryList | undefined>(undefined);
   let isSubtreeOpen = $state(true);
 
@@ -1239,6 +1245,9 @@
     return untrack(() => items.openSubtree(id));
   });
   const children = $derived(takesChildren ? items.childrenOf(id) : []);
+  // The server's figures stand over the children where there are any, else over the parts alone.
+  const subtreeProgress = $derived(item && children.length > 0 ? childrenProgressOf(item, children) : undefined);
+  const partsProgress = $derived(item?.progress && children.length === 0 && item.progress.total > 0 ? item.progress : undefined);
   /**
    * The title and the notes edited in place: drawn as text until they have focus, saved when the
    * reader leaves them or presses Enter in the title, restored by Escape. Only what moved is
@@ -1780,18 +1789,23 @@
         <!-- The whole subtree (decisions 6 and 7): the same tree the expanded list draws, one level
              down, with the line to type at its foot - the capture field in place (C-4). -->
         <div data-tour="levels">
-          <FoldingSection id="entry-parts" title={subtreeHeading} count={children.length > 0 ? `${children.filter((child) => child.completion?.is_completed).length}/${children.length}` : undefined} actions={partsActions}>
+          <FoldingSection id="entry-parts" title={subtreeHeading} count={subtreeProgress ? t('app.view.progress', { done: String(subtreeProgress.done), total: String(subtreeProgress.total) }) : undefined} progress={subtreeProgress} actions={partsActions}>
             {#if hasAi}
               <AiPlace {item} place="steps" proposals={proposalsAt('steps')} mayChange={isChangeable && !isCollectionArchived} onclose={closeProposal} />
             {/if}
             <EntryList bind:this={subtree} collectionId={item.collection_id} root={item} rowLimit={8} isReadOnly={isCollectionArchived} readOnlyReason={isCollectionArchived ? readOnlyReason : undefined} readOnlyNoticeId={readOnlyNoticeId} {onnavigate} mayShare={mayShareHere} changeRefusal={changeRefusalOf} mayCreate={mayCreateHere} isAddedInPlace />
             {#if mayCreateHere && !isCollectionArchived && item.collection_id}
               <div class="parts-capture" data-parts-capture>
-                <CaptureDialog inPlace={{ collectionId: item.collection_id, parentId: item.id, parentTitle: item.title, types: heldTypes, keepsOpen: true }} inPlaceLabel={heldTypes.length === 1 ? t('app.entries.add_named_in', { name: typeName(heldTypes[0] ?? ''), group: item.title }) : t('app.entries.add_in', { group: item.title })} />
+                <CaptureDialog inPlace={{ collectionId: item.collection_id, parentId: item.id, parentTitle: item.title, types: heldTypes, keepsOpen: true }} inPlaceLabel={childLevel && levelLooksHere.get(childLevel) ? t('app.entries.add_named_in', { name: levelLooksHere.get(childLevel)?.name ?? '', group: item.title }) : heldTypes.length === 1 ? t('app.entries.add_named_in', { name: typeName(heldTypes[0] ?? ''), group: item.title }) : t('app.entries.add_in', { group: item.title })} />
               </div>
             {/if}
           </FoldingSection>
         </div>
+      {/if}
+
+      <!-- The parts in other places (UC-WRK-48 check 3): only where the server answers one. -->
+      {#if isTypeKnown}
+        {#key item.id}<PartsList itemId={item.id} section={{ id: 'entry-parts-elsewhere', title: t('app.level.parts') }} progress={partsProgress} lookOf={(level) => (level ? levelLooksHere.get(level) : undefined)} {onnavigate} />{/key}
       {/if}
 
       <!-- Links from both sides, backlinks and what the notes mention (UC-PLN-01), grouped by
@@ -2258,6 +2272,7 @@
     .entry-main[data-show] > [data-tour='levels'] { display: none; }
     .entry-main[data-show='entry-description'] > :global(#entry-description),
     .entry-main[data-show='entry-parts'] > [data-tour='levels'],
+    .entry-main[data-show='entry-parts'] > :global(#entry-parts-elsewhere),
     .entry-main[data-show='entry-links'] > :global(#entry-links),
     .entry-main[data-show='entry-affected'] > :global(#entry-affected),
     .entry-main[data-show='entry-files'] > :global(#entry-files),

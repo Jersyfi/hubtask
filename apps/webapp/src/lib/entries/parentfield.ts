@@ -49,3 +49,21 @@ export function parentFieldOf(
     isTrashed: other.trashed === true, isHidden: other.hidden === true,
   };
 }
+
+/** The entry's children done and in all, for the bar and *2 of 3* (#s7); undefined with none. */
+export function childrenProgressOf(
+  entry: { readonly progress?: { readonly done: number; readonly total: number } | null },
+  children: readonly { readonly completion?: { readonly is_completed?: boolean } | null }[],
+): { readonly done: number; readonly total: number } | undefined {
+  // The server counts children and parts in other places for this reader; a copy without its
+  // count still knows the children it holds.
+  if (entry.progress) return { done: entry.progress.done, total: entry.progress.total };
+  if (children.length === 0) return undefined;
+  return { done: children.filter((child) => child.completion?.is_completed).length, total: children.length };
+}
+
+/** The level the entry's children stand on, where its level holds exactly one. */
+export function childLevelOf(level: string | undefined, levels: readonly { readonly key: string; readonly children?: readonly string[] | null }[]): string | undefined {
+  const children = levels.find((each) => each.key === level)?.children ?? [];
+  return children.length === 1 ? children[0] : undefined;
+}

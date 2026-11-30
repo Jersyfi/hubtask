@@ -9623,6 +9623,8 @@
   "app.level.shape_work_package": "Teil",
   "app.level.shape_activity": "Schritt",
   "app.level.parent": "Übergeordnet",
+  "app.level.parts": "Teile an anderen Orten",
+  "app.level.parts_more": "Weitere Teile zeigen",
   "app.level.parent_elsewhere": "{title}, in {place}",
   "app.level.not_available": "Nicht verfügbar",
   "app.level.parent_trashed": "im Papierkorb",

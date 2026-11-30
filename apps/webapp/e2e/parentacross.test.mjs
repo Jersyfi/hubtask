@@ -60,7 +60,18 @@ const INITIATIVE = {
 };
 /** An initiative in the epic's own collection: search finds it, the picker never offers it. */
 const NEARBY = { ...INITIATIVE, id: '01a0e2e0-0000-7000-8000-000000004a12', title: 'Faster checkout nearby', collection_id: APP.id };
-const ENTRIES = [CHECKOUT, PAYMENT, OLD, STORY, VEILED, LONE];
+/** The initiative, opened: its one part in another place counted for this reader. */
+const OPENED_INITIATIVE = { ...INITIATIVE, progress: { done: 0, total: 1 } };
+/** An epic with its stories: the server counts two of three done for this reader. */
+const COUNTED = entry('07', 'Counted epic', 'epic', { progress: { done: 2, total: 3 } });
+const STORIES = [
+  entry('21', 'Card picker sheet', 'story', { parent_id: COUNTED.id, depth: 1, completion: { is_completed: true } }),
+  entry('22', 'Ask for the security code again', 'story', { parent_id: COUNTED.id, depth: 1, completion: { is_completed: true } }),
+  entry('23', 'Store the card token safely', 'story', { parent_id: COUNTED.id, depth: 1 }),
+];
+/** The initiative's part, as listEntryParts answers it: in the mobile hub, with its own progress. */
+const PART = { ...CHECKOUT, progress: { done: 5, total: 8 } };
+const ENTRIES = [CHECKOUT, PAYMENT, OLD, STORY, VEILED, LONE, OPENED_INITIATIVE, COUNTED];
 
 async function opened(t, entryId, { onLevel, onPartOf } = {}) {
   const walk = await productWalk(await sharedChromium(t), {
@@ -70,6 +81,10 @@ async function opened(t, entryId, { onLevel, onPartOf } = {}) {
       if (moved && method === 'PUT' && onLevel) return onLevel(ENTRIES.find((each) => each.id === moved[1]), body);
       const parted = /^\/items\/([^/]+)\/part-of$/.exec(path);
       if (parted && onPartOf) return onPartOf(method, ENTRIES.find((each) => each.id === parted[1]), body);
+      if (path === '/items:query' && method === 'POST' && body?.scope?.item_id === COUNTED.id) {
+        return { json: { data: STORIES, groups: [], page: { next_cursor: null, has_more: false }, total: STORIES.length } };
+      }
+      if (path === `/items/${INITIATIVE_ID}/parts` && method === 'GET') return { json: { data: [PART], page: { next_cursor: null, has_more: false } } };
       if (path === '/search' && method === 'POST') return { json: { data: [INITIATIVE, NEARBY], page: { next_cursor: null, has_more: false } } };
       if (method !== 'GET') return undefined;
       if (path === '/levels') return { json: { data: LEVELS, release_waiting: false } };
@@ -286,4 +301,36 @@ test('chromium: offline the field Parent says why and offers nothing; nothing is
   assert.equal(await dialog.getByRole('textbox').count(), 0, 'no search offered');
   assert.deepEqual(written.filter((each) => each.path.endsWith('/part-of')), []);
   await page.context().setOffline(false);
+});
+
+test('chromium: an epic\'s stories stand under their level\'s name with a bar and the count (UC-WRK-48 check 3, scene #s7)', async (t) => {
+  const { page, errors } = await opened(t, COUNTED.id);
+  const section = page.locator('#entry-parts');
+  await section.getByRole('heading', { name: 'Stories' }).waitFor({ timeout: 5_000 }).catch(() => {});
+  assert.equal(await section.getByRole('heading', { name: 'Stories' }).count(), 1, 'headed by the child level\'s plural');
+  assert.equal(await section.getByRole('progressbar', { name: '2 of 3' }).count(), 1, 'the bar, named by the count');
+  assert.match(await section.locator('header').first().textContent(), /Stories\s*2 of 3/, 'the count in words');
+  await section.getByRole('link', { name: 'Store the card token safely' }).waitFor({ timeout: 5_000 });
+  assert.deepEqual(errors(), []);
+});
+
+test('chromium: an initiative lists its parts in other places with their place and progress (UC-WRK-48 check 3, scene #s7)', async (t) => {
+  const { page, errors } = await opened(t, INITIATIVE_ID);
+  const section = page.locator('#entry-parts-elsewhere');
+  await section.waitFor({ timeout: 5_000 }).catch(() => {});
+  assert.equal(await section.getByRole('heading', { name: 'Parts in other places' }).count(), 1, 'the parts are a section of their own');
+  const link = section.getByRole('link', { name: 'Checkout redesign' });
+  assert.equal(await link.getAttribute('href'), `/items/${CHECKOUT.id}`, 'a part opens');
+  // The shared fixture's navigation names the hub of the epic's collection.
+  await section.getByText(`${HUB.name} › App development`).waitFor({ timeout: 5_000 }).catch(() => {});
+  assert.equal(await section.getByText(`${HUB.name} › App development`).count(), 1, 'the part names its hub and collection');
+  assert.equal(await section.getByRole('progressbar', { name: '5 of 8' }).count(), 1, 'its own progress for this reader');
+  assert.equal(await section.getByRole('progressbar', { name: '0 of 1' }).count(), 1, 'the initiative counted over its parts alone');
+  assert.deepEqual(errors(), []);
+});
+
+test('chromium: an entry without parts draws no section for them (UC-WRK-48 check 3)', async (t) => {
+  const { page } = await opened(t, COUNTED.id);
+  await page.locator('#entry-parts').waitFor({ timeout: 5_000 });
+  assert.equal(await page.locator('#entry-parts-elsewhere').count(), 0, 'nothing drawn without a part');
 });
