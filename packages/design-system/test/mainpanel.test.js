@@ -23,6 +23,12 @@ test('the panel is a named region with its heading and a close, never a modal di
   assert.doesNotMatch(source, /showModal|role="dialog"|aria-modal/, 'the sidebar beside it stays usable');
 });
 
+test('where its opener is gone, the focus goes to the control the caller names in its place', () => {
+  assert.match(source, /returnTo\?: string;/);
+  assert.match(source, /const opener = document\.activeElement === document\.body \? null : document\.activeElement;/);
+  assert.match(source, /queueMicrotask\(\(\) => \{[^}]*if \(focusReturn\(opener\)\) return;\s*if \(returnTo\) document\.querySelector<HTMLElement>\(returnTo\)\?\.focus\(\);/);
+});
+
 test('Escape closes it as the weakest layer, after a menu opened inside it', () => {
   assert.match(source, /layers\.open\('overlay', onClose\)/);
 });

@@ -22,3 +22,10 @@ export const long: Story = {
   about: 'Rule 4: a long heading wraps inside the head and the close keeps its place at the end of the line.',
   args: { mode: 'long' },
 };
+
+export const replaced: Story = {
+  name: 'Its opener replaced, as on a phone',
+  about:
+    'On a phone the panel stands in for the Browse step that held the row which opened it, so that row is gone while the panel is open. Closed, the focus goes to the control `returnTo` names once the step is back, never to the page’s start.',
+  args: { mode: 'replaced' },
+};

@@ -10,7 +10,8 @@
   // scrim. `Escape` closes it through the register as the weakest layer, so a menu opened inside
   // it goes first. Where its body holds a field, the field takes the focus once it is drawn - a
   // search that waits for its list included - as `Dialog` does; on close the focus goes back to
-  // what opened it.
+  // what opened it, or, where that is gone - a phone's Browse step the panel stood in for - to
+  // `returnTo` once the page is back, as `focusFirst` does.
   import type { Snippet } from 'svelte';
 
   import IconButton from './IconButton.svelte';
@@ -23,10 +24,12 @@
     /** The name of the control that closes it. Required: a panel is always dismissible. */
     dismissLabel: string;
     onClose: () => void;
+    /** A selector for the control that takes the opener's place where the opener is gone. */
+    returnTo?: string;
     children: Snippet;
   }
 
-  const { title, dismissLabel, onClose, children }: Props = $props();
+  const { title, dismissLabel, onClose, returnTo, children }: Props = $props();
 
   const instanceId = $props.id();
   const titleId = `main-panel-${instanceId}`;
@@ -46,7 +49,7 @@
   $effect(() => {
     const panel = node;
     if (!panel) return;
-    const opener = document.activeElement;
+    const opener = document.activeElement === document.body ? null : document.activeElement;
     // The first field once it is drawn, unless the person has already moved into the panel.
     const focusField = (): boolean => {
       if (panel.contains(document.activeElement)) return true;
@@ -60,7 +63,14 @@
     if (!focusField()) watch.observe(panel, { childList: true, subtree: true });
     return () => {
       watch.disconnect();
-      if (panel.contains(document.activeElement) || document.activeElement === document.body) focusReturn(opener);
+      if (!panel.contains(document.activeElement) && document.activeElement !== document.body) return;
+      if (focusReturn(opener)) return;
+      // A microtask, so that the page the panel stood in for is drawn again first.
+      queueMicrotask(() => {
+        if (document.activeElement !== document.body) return;
+        if (focusReturn(opener)) return;
+        if (returnTo) document.querySelector<HTMLElement>(returnTo)?.focus();
+      });
     };
   });
 </script>

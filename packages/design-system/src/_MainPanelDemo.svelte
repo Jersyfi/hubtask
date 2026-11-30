@@ -6,7 +6,7 @@
   import ProductCard from './ProductCard.svelte';
   import SearchField from './SearchField.svelte';
 
-  const { mode = 'add' }: { mode?: 'add' | 'long' } = $props();
+  const { mode = 'add' }: { mode?: 'add' | 'long' | 'replaced' } = $props();
 
   let isOpen = $state(true);
   let query = $state('');
@@ -21,7 +21,7 @@
   </nav>
   <div class="main">
     {#if isOpen}
-      <MainPanel title={mode === 'long' ? 'Zu Ruderverein am Rhein hinzufügen' : 'Add to Rowing club'} dismissLabel="Close" onClose={() => (isOpen = false)}>
+      <MainPanel title={mode === 'long' ? 'Zu Ruderverein am Rhein hinzufügen' : 'Add to Rowing club'} dismissLabel="Close" onClose={() => (isOpen = false)} returnTo="[data-demo-opener]">
         <div class="stack">
           <SearchField label="Search products" isLabelHidden placeholder="Search products" clearLabel="Clear" bind:value={query} />
           <div class="cards">
@@ -31,6 +31,9 @@
           </div>
         </div>
       </MainPanel>
+    {:else if mode === 'replaced'}
+      <!-- A phone's Browse step: the row that opened the panel stood where the panel now is. -->
+      <Button size="sm" tone="subtle" data-demo-opener onclick={() => (isOpen = true)}>Add</Button>
     {:else}
       <p>The page is back where the panel was.</p>
     {/if}

@@ -581,7 +581,8 @@ the mark the bar carries; how the product uses them is §11.
   the surface raised as an overlay, a head with its heading and a close, and a slot (scene #s10e,
   the hub's ＋ Add). A region with its heading, not a dialog: the sidebar beside it stays usable,
   nothing is inert and there is no scrim. Its first field takes the focus once it is drawn;
-  `Escape` closes it as the weakest layer, and the focus goes back to what opened it.
+  `Escape` closes it as the weakest layer, and the focus goes back to what opened it, or, where
+  that is gone, to the control `returnTo` names in its place once the page is back.
 * **`ResizeHandle`** — the edge a person drags to widen or narrow a region: the navigation column
   and the entry panel. A `separator` with its value; the arrows move it, Home and End go to its
   bounds, a double-click puts the default back. It owns no width: the region does, and the device
