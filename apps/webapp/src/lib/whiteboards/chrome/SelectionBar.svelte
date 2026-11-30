@@ -306,7 +306,8 @@
   .caret { display: inline-flex; margin-inline-start: var(--sp-025); }
   .caret :global(svg) { inline-size: var(--fs-075); block-size: var(--fs-075); }
   .colours { display: grid; gap: var(--sp-100); }
-  .arrange { display: grid; gap: var(--sp-050); }
+  /* The panel as wide as scene arrange's, its popover's padding and border inside that width. */
+  .arrange { display: grid; gap: var(--sp-150); inline-size: calc(var(--layout-arrange-width) - 2 * var(--sp-200) - 2 * var(--bw-hairline)); }
   /* Below the bar, over the choice, as scene arrange draws it; the headings as the colour popover's. */
   .arrange-head { margin: 0; font-size: var(--fs-090); font-weight: var(--fw-semibold); }
   .arrange-row { display: flex; gap: var(--sp-025); }
