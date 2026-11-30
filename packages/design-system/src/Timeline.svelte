@@ -455,7 +455,9 @@
   function onKeydown(event: KeyboardEvent) {
     // The tree's keys on a title (WAI-ARIA's tree pattern): the arrow towards the reading
     // direction opens a folded row, the one against it folds an open one.
-    const row = placed[active]?.row;
+    // The title pressed, not the roving index: focus can arrive by a press or a script.
+    const at = event.currentTarget instanceof HTMLElement ? Number(event.currentTarget.dataset.index) : active;
+    const row = placed[at]?.row;
     if (onFold && row?.isOpen !== undefined && event.currentTarget instanceof HTMLElement) {
       const isRtl = getComputedStyle(event.currentTarget).direction === 'rtl';
       const opens = isRtl ? 'ArrowLeft' : 'ArrowRight';
