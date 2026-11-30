@@ -334,3 +334,86 @@ test('chromium: an entry without parts draws no section for them (UC-WRK-48 chec
   await page.locator('#entry-parts').waitFor({ timeout: 5_000 });
   assert.equal(await page.locator('#entry-parts-elsewhere').count(), 0, 'nothing drawn without a part');
 });
+
+// Scene #s8: the portfolio's collection holds initiatives alone, so its list draws each one's
+// progress from its parts and the hubs they stand in (UC-WRK-48 check 3). The server's half is
+// `TestAListNamesTheHubsAnEntrysPartsStandIn` in `test/integration/part_of_doors_test.go`.
+const PORTFOLIO_LIST = {
+  ...INITIATIVES,
+  structure: { ...APP.structure, settings: { ...APP.structure.settings, ladder: [{ key: 'initiative', shape: 'TASK', name: null, standalone: true, nests: 0, board: false }] } },
+};
+const PLATFORM_ID = '01a0e2e0-0000-7000-8000-000000004a20';
+const ROW = {
+  ...INITIATIVE, progress: { done: 0, total: 3 },
+  parts_in: { hubs: [{ id: MOBILE.id, name: 'Mobile app', icon: null, color_token: null }, { id: PLATFORM_ID, name: 'Platform', icon: null, color_token: null }], others: 1 },
+};
+const QUIET = { ...INITIATIVE, id: '01a0e2e0-0000-7000-8000-000000004a21', title: 'Readable for everyone', order_key: 'a1', progress: { done: 0, total: 0 } };
+
+async function portfolio(t, rows) {
+  const asked = [];
+  const walk = await productWalk(await sharedChromium(t), {
+    modules: ['WORKFLOWS'],
+    answer: (method, path, query) => {
+      if (method !== 'GET') return undefined;
+      if (path === '/items' && query.get('collection_id') === INITIATIVES.id) {
+        asked.push(query.get('expand') ?? '');
+        return { json: { data: rows, page: { next_cursor: null, has_more: false } } };
+      }
+      if (path === `/items/${INITIATIVE_ID}/parts`) return { json: { data: [PART], page: { next_cursor: null, has_more: false } } };
+      if (path === '/levels') return { json: { data: LEVELS, release_waiting: false } };
+      if (path === `/containers/${INITIATIVES.id}`) return { json: PORTFOLIO_LIST };
+      if (path === `/containers/${PORTFOLIO.id}`) return { json: PORTFOLIO };
+      if (path === `/containers/${APP.id}`) return { json: APP };
+      if (path === `/containers/${MOBILE.id}`) return { json: MOBILE };
+      return undefined;
+    },
+  });
+  t.after(walk.close);
+  await walk.page.goto(`${served.origin}/collections/${INITIATIVES.id}`);
+  await walk.page.getByRole('heading', { name: INITIATIVES.name }).first().waitFor({ timeout: 10_000 });
+  return { ...walk, asked };
+}
+
+test('chromium: a list of initiatives shows each one\'s progress from its parts and the hubs they stand in (UC-WRK-48 check 3, scene #s8)', async (t) => {
+  const { page, errors, asked } = await portfolio(t, [ROW, QUIET]);
+  const main = page.getByRole('main');
+  await main.getByText('Progress, from its parts').waitFor({ timeout: 5_000 }).catch(() => {});
+  assert.equal(await main.getByText('Progress, from its parts').count(), 1, 'the list is #s8\'s, headed by progress from its parts');
+  assert.equal(await main.getByText('Parts in', { exact: true }).count(), 1, 'a column names the hubs of the parts');
+  assert.ok(asked.some((expand) => expand.split(',').includes('parts_in') && expand.split(',').includes('progress')), `the list asks progress and parts_in, asked ${JSON.stringify(asked)}`);
+  const link = main.getByRole('link', { name: 'Faster checkout everywhere' });
+  assert.equal(await link.getAttribute('href'), `/items/${INITIATIVE_ID}`, 'an initiative opens');
+  assert.equal(await main.getByRole('progressbar', { name: '0 of 3' }).count(), 1, 'its progress for this reader');
+  const row = main.getByRole('listitem').filter({ has: page.getByRole('link', { name: 'Faster checkout everywhere' }) });
+  assert.match(await row.textContent(), /Mobile app.*Platform/, 'the hubs it may open are named');
+  assert.equal(await row.getByText('and 1 hub you cannot open').count(), 1, 'a hub it may not open is counted, not named');
+  assert.deepEqual(errors(), []);
+});
+
+test('chromium: an initiative unfolds into its parts with their place, by keyboard (UC-WRK-48 check 3, scene #s8)', async (t) => {
+  const { page, errors } = await portfolio(t, [ROW, QUIET]);
+  const main = page.getByRole('main');
+  const twist = main.getByRole('button', { name: 'Show what is inside Faster checkout everywhere' });
+  await twist.waitFor({ timeout: 5_000 }).catch(() => {});
+  assert.equal(await twist.count(), 1, 'an initiative with parts unfolds');
+  assert.equal(await main.getByRole('button', { name: 'Show what is inside Readable for everyone' }).count(), 0, 'one without parts offers nothing to unfold');
+  await twist.focus();
+  await page.keyboard.press('Enter');
+  const part = main.getByRole('link', { name: 'Checkout redesign' });
+  await part.waitFor({ timeout: 5_000 }).catch(() => {});
+  assert.equal(await part.getAttribute('href'), `/items/${CHECKOUT.id}`, 'the part stands under it and opens');
+  // The place is the navigation's name for the part's collection, which the shared fixture holds.
+  const place = main.getByRole('listitem').filter({ has: page.getByRole('link', { name: 'Checkout redesign' }) }).getByText(`${HUB.name} › `);
+  await place.waitFor({ timeout: 5_000 }).catch(() => {});
+  assert.equal(await place.count(), 1, 'the part names its place');
+  assert.equal(await main.getByRole('button', { name: 'Hide what is inside Faster checkout everywhere' }).getAttribute('aria-expanded'), 'true');
+  assert.deepEqual(errors(), []);
+});
+
+test('chromium: an empty list of initiatives says so (UC-WRK-48 check 3, scene #s8)', async (t) => {
+  const { page, errors } = await portfolio(t, []);
+  const main = page.getByRole('main');
+  await main.getByText('Nothing stands in this list yet.').waitFor({ timeout: 5_000 }).catch(() => {});
+  assert.equal(await main.getByText('Nothing stands in this list yet.').count(), 1, 'the empty list says so');
+  assert.deepEqual(errors(), []);
+});

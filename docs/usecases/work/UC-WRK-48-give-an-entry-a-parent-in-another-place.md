@@ -56,4 +56,6 @@ read the portfolio hub sees "Not available" where the epic's parent stands, and 
 
 ## Today
 
-* Check 3: not met — the initiatives' list with progress and parts' places (#s8), stage S8.
+* Check 2: not met — offline, the replica answers no parent in another place (stage S8, P7).
+* Check 3: not met — offline, the replica answers no progress (stage S8, P7).
+* Check 6: not met — the import dialog's walk of an epic and its issues (stage S8, P6).

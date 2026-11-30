@@ -148,6 +148,7 @@
   import { messages, t } from '../lib/i18n/i18n.svelte.ts';
   import { renderProblem } from '../lib/problem.ts';
   import BoardPlacing from '../lib/levels/BoardPlacing.svelte';
+  import InitiativeList from '../lib/entries/InitiativeList.svelte';
   import { levelRows } from '../lib/data/levelrows.svelte.ts';
   import { boardColumnsBy, groupingLevel, levelLooks, levelsAbove, showChoices, shownLevel } from '../lib/entries/viewshow.ts';
   import { levelColour } from '../lib/data/levelorder.ts';
@@ -1203,6 +1204,17 @@
     return untrack(() => labelStore.open(at));
   });
 
+  /**
+   * #s8's list (UC-WRK-48 check 3): a collection whose ladder holds one level, a level that holds
+   * levels of its own, keeps its entries' work in other places, so its list shows each entry's
+   * progress from its parts and the hubs they stand in. A typed line is the query's, as anywhere.
+   */
+  const portfolioLevel = $derived.by(() => {
+    const ladder = container?.structure?.settings.ladder ?? [];
+    if (ladder.length !== 1 || line.trim() !== '') return undefined;
+    const key = ladder[0]?.key ?? '';
+    return (levelRows.inUse.find((each) => each.key === key)?.children?.length ?? 0) > 0 ? key : undefined;
+  });
   /** A list of a place with levels that shows none: everything, as a tree. */
   const readsTree = $derived(levelChoices.length > 0 && shownKey === undefined && isListLayout(layout));
   // A string, so a fresh arrangement with the same grouping does not read the list again.
@@ -1798,6 +1810,8 @@
               columnName={(value) => laneName(boardColumns.field, value)}
               cardLook={(container.structure?.settings.ladder ?? []).length > 0 ? lookOfLevel : undefined}
             />
+          {:else if portfolioLevel}
+            <InitiativeList collectionId={container.id} look={looks.get(portfolioLevel)} lookOf={(key) => looks.get(key ?? '')} {onnavigate} isExpanded={layout === 'LIST_EXPANDED'} />
           {:else}
             <!-- Read-only follows the container: an archived collection's entries are read-only with
                  it (I-C3), and the notice above says so once; the rows say nothing of their own.

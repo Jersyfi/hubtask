@@ -12,10 +12,10 @@
 
   import { containers } from '../data/containers.svelte.ts';
   import { resource } from '../data/resource.svelte.ts';
-  import { boardShapeIn, statusLabel, workflows } from '../data/workflows.svelte.ts';
+  import { workflows } from '../data/workflows.svelte.ts';
   import { t } from '../i18n/i18n.svelte.ts';
-  import { groupTone } from '../servicedesk/queues.ts';
   import ContainerMark from '../workspace/ContainerMark.svelte';
+  import { entryStateOf } from './entrystate.ts';
   import { shapeIcon } from './viewshow.ts';
 
   interface PartsPage {
@@ -61,14 +61,6 @@
     const hub = collection?.parent_id ? containers.find(collection.parent_id) : undefined;
     return { hub, name: collection && hub ? `${hub.name} › ${collection.name}` : collection?.name };
   }
-  function stateOf(part: WorkItem): { readonly label: string; readonly tone: 'success' | 'info' | 'neutral' } {
-    const hubId = part.collection_id ? (containers.find(part.collection_id)?.parent_id ?? undefined) : undefined;
-    const workflow = part.collection_id ? boardShapeIn(workflows.list, part.collection_id, hubId) : undefined;
-    const status = part.status ? workflow?.statuses.find((each) => each.key === part.status) : undefined;
-    if (status) return { label: statusLabel(status, t), tone: groupTone(status.category) };
-    return part.completion?.is_completed ? { label: t('app.view.done'), tone: 'success' } : { label: t('app.view.open'), tone: 'info' };
-  }
-
   let isReadingMore = $state(false);
   async function readMore() {
     isReadingMore = true;
@@ -85,7 +77,7 @@
     {#each parts as part (part.id)}
       {@const look = lookOf?.(part.level)}
       {@const place = placeOf(part)}
-      {@const state = stateOf(part)}
+      {@const state = entryStateOf(part, t)}
       {@const progress = part.progress && part.progress.total > 0 ? progressOf(part.progress.done, part.progress.total) : undefined}
       {@const figures = part.progress ? t('app.view.progress', { done: String(part.progress.done), total: String(part.progress.total) }) : undefined}
       <li class="part">
@@ -149,7 +141,8 @@
     font-size: var(--fs-090);
   }
   .part:last-child { border-block-end: 0; }
-  .parts[data-nested] .part { padding-inline-start: var(--sp-300); }
+  /* Nested, the columns stay the entry's above; only the title steps in, one level down (#s8). */
+  .parts[data-nested] .title { padding-inline-start: calc(var(--sp-300) * 2); }
 
   .title { display: flex; align-items: center; gap: var(--sp-100); min-inline-size: 0; }
   .title a {
@@ -168,8 +161,9 @@
   .progress { display: flex; align-items: center; gap: var(--sp-100); min-inline-size: 0; }
   .meter { display: inline-flex; flex: none; inline-size: var(--layout-field-xs); }
   .meter :global(.progress) { flex: 1 1 auto; }
-  .meter :global(.bar) { block-size: calc(var(--sp-050) + var(--sp-025)); background: var(--bg-recess); }
-  .meter :global(progress.bar::-webkit-progress-bar) { background: var(--bg-recess); }
+  /* The track is the hairline's colour: on a surface, dark's recess is the surface itself. */
+  .meter :global(.bar) { block-size: calc(var(--sp-050) + var(--sp-025)); background: var(--border-subtle); }
+  .meter :global(progress.bar::-webkit-progress-bar) { background: var(--border-subtle); }
   .meter[data-done] :global(.bar::-webkit-progress-value) { background: var(--status-success-accent); }
   .meter[data-done] :global(.bar::-moz-progress-bar) { background: var(--status-success-accent); }
   .figures {
