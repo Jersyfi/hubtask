@@ -91,12 +91,18 @@
     // A transaction can come while the field is taken down: the toggles read it after.
     editor.on('transaction', () => queueMicrotask(() => { version += 1; }));
     // The caret kept in the room the islands leave (2.4.11): the board's view moves, never the page.
-    editor.on('selectionUpdate', () => queueMicrotask(caretInSight));
-    editor.on('update', () => queueMicrotask(caretInSight));
+    // Only once the person moves the caret or types: opening the field never moves the board.
+    keyed = false;
+    editor.view.dom.addEventListener('keydown', () => { keyed = true; });
+    editor.on('selectionUpdate', () => { if (keyed) queueMicrotask(caretInSight); });
+    editor.on('update', () => { if (keyed) queueMicrotask(caretInSight); });
     store.parts.editor = editor.view.dom as HTMLElement;
     // Focused once drawn: N, Enter, a double click and Tab's neighbour all type into it at once.
     void tick().then(() => editor?.commands.focus('end'));
   }
+
+  /** Whether a key was pressed in the field since it opened. */
+  let keyed = false;
 
   /** Moves the board's view the least way that shows the caret in the room between the islands. */
   function caretInSight() {
