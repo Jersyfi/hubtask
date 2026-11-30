@@ -77,10 +77,10 @@ Never two full verification runs at once; nothing runs beside `make gate-selftes
 | S13 Coherence pass | open | | |
 | S14 Presentation | open | | |
 
-**Next step (S7):** P6 of [`stages/s7.md`](./stages/s7.md), the timeline and the roadmap by
-level (#s9), as its *Next step* describes, then P7, the sprint backlog (#s6d); P1 to P5, premise
-283 and P11's drop (the walk `boarddrops`) are done. The owner's open items stand under
-[*Decisions*](#decisions). S3's R15 moves to S13.
+**Next step (S7):** P7 of [`stages/s7.md`](./stages/s7.md), the sprint backlog (#s6d), as its
+*Next step* describes, then P8, the cards; P1 to P6, premise 283 and P11's drop (the walk
+`boarddrops`) are done. The owner's open items stand under [*Decisions*](#decisions). S3's R15
+moves to S13.
 
 ## Decisions
 

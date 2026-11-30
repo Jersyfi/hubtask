@@ -82,11 +82,16 @@
   import PlanViewPanel from '../lib/planning/PlanViewPanel.svelte';
   import { accounts } from '../lib/data/accounts.svelte.ts';
   import { items } from '../lib/data/items.svelte.ts';
+  import { entryTypes } from '../lib/data/entrytypes.svelte.ts';
+  import { levelRows } from '../lib/data/levelrows.svelte.ts';
+  import { levelColour } from '../lib/data/levelorder.ts';
+  import { levelLooks } from '../lib/entries/viewshow.ts';
+  import { labelTokens } from '@hubtask/design-system';
   import { views as savedViews } from '../lib/data/views.svelte.ts';
   import { VIEW_SCOPES, queryDocumentOf, scopeIdOf, type ViewScope } from '../lib/data/views.ts';
   import { readQuery, type Names } from '../lib/data/viewquery.ts';
   import {
-    headParts, isPlanView, keptRows, scheduleOfEntries, planChanges, planGroupingOf, planSetupOf, planViewDefault, slackEnd, tonesOf, type PlanViewSetup,
+    headParts, isPlanView, keptRows, outlineNumbers, scheduleOfEntries, planChanges, planGroupingOf, planSetupOf, planViewDefault, slackEnd, tonesOf, type PlanViewSetup,
   } from '../lib/data/planview.ts';
 
   interface Props {
@@ -347,6 +352,24 @@
       : setup.colourBy === 'assignee' ? tonesOf(rows.map((row) => assigneeOf.get(row.id)))
         : new Map<string, number>(),
   );
+  // The levels of a collection's ladder (scene #s9): each row's symbol and colour, the top level's
+  // titles bold, and outline numbers where a level nests, the classic project's tree.
+  const ladder = $derived(place?.type === 'COLLECTION' ? (place.structure?.settings.ladder ?? []) : []);
+  $effect(() => {
+    if (place?.type !== 'COLLECTION') return;
+    const at = place.parent_id ?? undefined;
+    return untrack(() => levelRows.open(at));
+  });
+  const looks = $derived(levelLooks(
+    ladder, levelRows.inUse, messages.locale, t,
+    (level) => levelColour(level, entryTypes.all.filter((type) => !type.archived && (type.level_key ?? type.level) === (level.system ? level.shape : level.key)), labelTokens),
+  ));
+  const levelOf = $derived(new Map(items.onTimeline(planId).map((each) => [each.id, each.level])));
+  const isNumbered = $derived(setup.groupBy === 'outline' && ladder.some((rung) => (rung.nests ?? 0) > 0));
+  const numbers = $derived(isNumbered ? outlineNumbers(shownRows) : new Map<string, string>());
+  /** Whether a light timeline draws a parent spanning what is below, which the legend then names. */
+  const hasSpans = $derived(isEntriesOnly && ladder.length > 0 && shownRows.some((row) => row.entry.summary));
+  const lookOf = (id: string) => (ladder.length > 0 ? looks.get(levelOf.get(id) ?? '') : undefined);
   const toneOf = (row: (typeof rows)[number]) =>
     setup.colourBy === 'collection' ? tones.get(row.entry.collection_id) : setup.colourBy === 'assignee' ? tones.get(assigneeOf.get(row.id) ?? '') : undefined;
   const shortDay = (day: string | undefined, month: 'numeric' | 'short' = 'numeric') =>
@@ -355,6 +378,7 @@
   function noteOf(row: (typeof rows)[number]): string | undefined {
     const slip = slipOf(row.id) ?? 0;
     if (setup.bars.progress && row.entry.done && row.kind !== 'milestone') return t('app.planning.note_done');
+    if (!isGantt && row.entry.due_only && !row.entry.milestone) return undefined;
     if (row.kind === 'milestone') return slip > 0 ? t('app.planning.note_milestone_late', { date: shortDay(row.due, 'short'), days: String(slip) }) : shortDay(row.due, 'short');
     if (!isGantt) return undefined;
     if (setup.bars.critical && row.isCritical) return slip > 0 ? t('app.planning.note_critical_late', { days: String(slip) }) : t('app.planning.critical_named');
@@ -390,7 +414,8 @@
       title: row.title,
       start: row.entry.due_only ? undefined : row.start,
       due: row.due,
-      kind: row.kind === 'milestone' && !setup.bars.milestones ? undefined : row.kind,
+      // On the light look a date alone is a point, not a milestone's diamond (scene #s9).
+      kind: (row.kind === 'milestone' && !setup.bars.milestones) || (!isGantt && row.entry.due_only && !row.entry.milestone) ? undefined : row.kind,
       isCritical: isGantt && setup.bars.critical && row.isCritical,
       depth: row.depth,
       baseline: isGantt ? row.baseline : undefined,
@@ -399,6 +424,10 @@
       slack: isGantt && setup.bars.slack && !row.isCritical && !row.entry.done && row.kind === undefined ? slackEnd(row.due, row.entry.total_float_days) : undefined,
       note: noteOf(row),
       tone: toneOf(row),
+      outlineNumber: numbers.get(row.id),
+      icon: lookOf(row.id)?.icon,
+      colorToken: lookOf(row.id)?.colorToken,
+      hasStrongTitle: ladder.length > 0 && levelOf.get(row.id) === ladder[0]?.key,
     })),
     ...undated.map((each) => ({ id: each.item_id, title: each.title, isLocked: !mayChange(each.item_id) })),
   ]);
@@ -895,6 +924,7 @@
           rows={chartRows}
           look={isGantt ? 'gantt' : 'light'}
           titleHead={t(isGantt ? 'app.planview.head_task' : 'app.planview.head_entry')}
+          numberHead={t('app.planview.head_number')}
           {outline}
           {outlineCell}
           hasWeekends={setup.bars.weekends}
@@ -919,6 +949,14 @@
           {rowAction}
           onHold={openMenu}
         />
+        {#if hasSpans}
+          <!-- What the bars of a tree by level say (scene #s9), in words beside each mark. -->
+          <ul class="spans-legend" aria-label={t('app.planview.legend_label')}>
+            <li><span class="swatch" data-swatch="span" aria-hidden="true"></span>{t('app.planview.legend_span')}</li>
+            <li><span class="swatch" data-swatch="own" aria-hidden="true"></span>{t('app.planview.legend_own')}</li>
+            <li><span class="swatch" data-swatch="point" aria-hidden="true"></span>{t('app.planview.legend_point')}</li>
+          </ul>
+        {/if}
 
       </div>
       {#if openItemId}
@@ -1409,6 +1447,12 @@
   .baseline { display: flex; align-items: center; gap: var(--sp-100); }
   .grow { display: flex; flex: 1; flex-direction: column; min-inline-size: 0; }
   .window { flex: 1; min-width: 0; }
+  .spans-legend { display: flex; flex-wrap: wrap; gap: var(--sp-100) var(--sp-200); margin: var(--sp-200) 0 0; padding: 0; list-style: none; color: var(--text-secondary); font-size: var(--fs-075); }
+  .spans-legend li { display: inline-flex; align-items: center; gap: var(--sp-100); }
+  .swatch { display: inline-block; box-sizing: border-box; inline-size: var(--sp-400); block-size: var(--sp-150); border-radius: var(--r-sm); }
+  .swatch[data-swatch='span'] { background: repeating-linear-gradient(135deg, var(--bg-surface-sunken) 0 var(--sp-050), transparent var(--sp-050) var(--sp-100)); border: var(--bw-thick) dashed var(--text-subtle); }
+  .swatch[data-swatch='own'] { background: var(--accent-primary-subtle); border: var(--bw-hairline) solid var(--accent-primary); }
+  .swatch[data-swatch='point'] { inline-size: var(--sp-150); border: var(--bw-thick) solid var(--text-subtle); border-radius: var(--r-full); background: var(--bg-surface); }
   .split { display: flex; align-items: flex-start; gap: var(--sp-300); min-width: 0; }
   .block { display: flex; flex-direction: column; gap: var(--sp-250); min-width: 0; }
   .fields { display: grid; gap: var(--sp-150); }

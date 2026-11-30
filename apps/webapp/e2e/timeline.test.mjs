@@ -4,7 +4,9 @@
 // The timeline shows time (ADR-0063 decision 12), not a list with one bar in it: the window is
 // not pinned to the current month, a day's mark is labelled, and a date can be changed from the
 // picture. Without the planning module a collection's *Timeline* is the plan's light presentation
-// drawn from the entries' own dates (E-16). Chromium only, as the other walks.
+// drawn from the entries' own dates (E-16). In a place with levels it nests the bars by level,
+// numbered where a level nests, and a parent without dates spans its children: UC-WRK-49 check 5
+// (scene #s9). Chromium only, as the other walks.
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -14,7 +16,8 @@ import { join, dirname } from 'node:path';
 import { sharedChromium } from './browser.mjs';
 
 import { serve } from './serve.mjs';
-import { ACCOUNT, COLLECTION, ITEMS, OWNER_GRANTS, PAGE, signedIn, stub, chooseView } from './fixture.mjs';
+import { ACCOUNT, COLLECTION, ITEMS, OWNER_GRANTS, PAGE, SCRUM_APP, signedIn, stub, chooseView } from './fixture.mjs';
+import { productWalk } from './productwalk.mjs';
 
 const DIST = join(dirname(fileURLToPath(import.meta.url)), '..', 'dist');
 const served = await serve(DIST);
@@ -435,4 +438,121 @@ test('chromium: 1280 px — a reader who may not change an entry cannot drag it,
     assert.deepEqual(failures, []);
     assert.deepEqual(unstubbed(), []);
   }
+});
+
+// --- The classic project tree by level (scene #s9) ---------------------------------------------
+
+const classicLevel = (key, shape, name, plural, extra = {}) => ({
+  key, shape, system: false, name, plural_name: plural, translations: {}, icon: 'flag', rank: 0,
+  children: [], standalone: false, nests: 0, board: false, hub_id: null, archived: false, version: 1, ...extra,
+});
+const CLASSIC_LEVELS = [
+  classicLevel('phase', 'TASK', 'Phase', 'Phases', { standalone: true, nests: 3, children: ['phase', 'package'], board: true }),
+  classicLevel('package', 'WORK_PACKAGE', 'Work package', 'Work packages', { icon: 'work-package', children: ['step'] }),
+  classicLevel('step', 'ACTIVITY', 'Activity', 'Activities', { icon: 'activity' }),
+].map((each, rank) => ({ ...each, rank }));
+const MOVE_PLAN = {
+  ...SCRUM_APP, name: 'Move plan',
+  structure: {
+    ...SCRUM_APP.structure,
+    settings: {
+      ...SCRUM_APP.structure.settings,
+      views: { offered: ['LIST_COLLAPSED', 'LIST_EXPANDED', 'TIMELINE'], default: 'LIST_EXPANDED' },
+      ladder: [
+        { key: 'phase', shape: 'TASK', name: null, standalone: true, nests: 3, board: true },
+        { key: 'package', shape: 'WORK_PACKAGE', name: null, standalone: false, nests: 0, board: false },
+        { key: 'step', shape: 'ACTIVITY', name: null, standalone: false, nests: 0, board: false },
+      ],
+    },
+  },
+};
+const inDaysAt = (days) => `${new Date(Date.now() + days * DAY).toISOString().slice(0, 10)}T00:00:00Z`;
+const planned = (n, title, levelKey, parent, extra = {}) => ({
+  id: `01a0e2e0-0000-7000-8000-0000000069${n}`, type: levelKey === 'phase' ? 'TASK' : levelKey === 'package' ? 'WORK_PACKAGE' : 'ACTIVITY',
+  level: levelKey, title, collection_id: MOVE_PLAN.id, parent_id: parent?.id ?? null, depth: parent ? parent.depth + 1 : 0,
+  order_key: `a${n}`, version: 1, number: Number(n), completion: { is_completed: false }, labels: [], label_ids: [], ...extra,
+});
+const PREPARATION = planned('01', 'Preparation', 'phase');
+const LEASE = planned('02', 'Lease and layout', 'phase', PREPARATION);
+const SIGN = planned('03', 'Sign the lease', 'package', LEASE, { start_at: inDaysAt(2), due_at: inDaysAt(9) });
+const SIGNATURES = planned('04', 'Collect the signatures', 'step', SIGN, { due_at: inDaysAt(6) });
+const FURNITURE = planned('05', 'Order the furniture', 'package', PREPARATION, { start_at: inDaysAt(12), due_at: inDaysAt(20) });
+const MOVE = planned('06', 'The move', 'phase', undefined, { start_at: inDaysAt(24), due_at: inDaysAt(30) });
+const CLASSIC = [PREPARATION, LEASE, SIGN, SIGNATURES, FURNITURE, MOVE];
+
+/** The collection's timeline without the planning module, its tree by level, with every read kept. */
+async function classicTimeline(t, { width = 1440, height = 900, isMobile = false, empty = false } = {}) {
+  const browser = await sharedChromium(t);
+  const reads = [];
+  const walk = await productWalk(browser, {
+    modules: ['WORKFLOWS'], width, height, isMobile,
+    answer: (method, path, query, body) => {
+      if (path === '/levels' && method === 'GET') return { json: { data: CLASSIC_LEVELS, release_waiting: false } };
+      if (path === `/containers/${MOVE_PLAN.id}` && method === 'GET') return { json: MOVE_PLAN };
+      if (path === '/containers' && query.get('parent_id') === MOVE_PLAN.parent_id) return { json: { data: [MOVE_PLAN], items: [], page: PAGE.page } };
+      if (path === '/items:query' && body?.scope?.container_id === MOVE_PLAN.id) {
+        reads.push(body);
+        // The server's answer to the scope: the top entries alone unless the read asks for every depth.
+        const rows = empty ? [] : body.scope.include_descendants ? CLASSIC : CLASSIC.filter((row) => row.parent_id === null);
+        return { json: { data: rows, groups: [], page: PAGE.page, total: rows.length } };
+      }
+      return undefined;
+    },
+  });
+  t.after(walk.close);
+  await walk.page.goto(`${served.origin}/collections/${MOVE_PLAN.id}`);
+  await chooseView(walk.page, 'Timeline');
+  await walk.page.locator('.timeline').or(walk.page.getByText('Nothing to plan here yet')).first().waitFor({ timeout: 15_000 });
+  return { ...walk, reads };
+}
+
+test('chromium: 1440 px — the timeline nests bars by level, numbered, and a parent without dates spans its children (UC-WRK-49 check 5)', async (t) => {
+  const { page, reads, errors } = await classicTimeline(t);
+
+  // The read asks for every depth, so a phase's parts reach the timeline at all.
+  await page.locator('.timeline .row').first().waitFor({ timeout: 15_000 });
+  assert.equal(reads.at(-1)?.scope?.include_descendants, true, 'the timeline reads its entries at every depth');
+
+  // The tree in its order, each row numbered by its place among its siblings, indented by depth.
+  await page.locator('.timeline .row', { hasText: 'Collect the signatures' }).waitFor({ timeout: 10_000 });
+  const rows = await page.locator('.timeline .rows > .row').evaluateAll((each) => each.map((row) => ({
+    number: row.querySelector('.number')?.textContent?.trim(),
+    title: row.querySelector('.title')?.textContent?.trim(),
+    depth: row.querySelector('.lead')?.getAttribute('data-depth'),
+  })));
+  assert.deepEqual(rows.map((row) => `${row.number} ${row.title}`), [
+    '1 Preparation', '1.1 Lease and layout', '1.1.1 Sign the lease', '1.1.1.1 Collect the signatures', '1.2 Order the furniture', '2 The move',
+  ]);
+  assert.deepEqual(rows.map((row) => row.depth), ['0', '1', '2', '3', '1', '0']);
+  assert.equal(await page.locator('.timeline .heads').textContent().then((text) => text?.includes('No.')), true, 'the numbers have their head');
+
+  // A phase without dates spans its parts: from the first part's start to the last part's end,
+  // drawn as a span and in the level's colour, and it is not trayed as undated.
+  const filled = async (title) => page.locator('.timeline .rows > .row', { hasText: title }).first().locator('.track .cell[data-filled]').count();
+  assert.equal(await filled('Preparation'), 19, 'Preparation spans Sign the lease to Order the furniture');
+  assert.equal(await filled('Lease and layout'), 8, 'Lease and layout spans Sign the lease');
+  assert.equal(await filled('Sign the lease'), 8, 'a work package keeps its own dates');
+  const span = page.locator('.timeline .rows > .row', { hasText: 'Preparation' }).first().locator('.track .cell[data-filled]').first();
+  assert.equal(await span.getAttribute('data-summary'), '', 'the phase is drawn as a span');
+  assert.ok(await span.getAttribute('data-color'), 'the span takes its level colour');
+  assert.equal(await page.locator('[data-undated-open]').count(), 0, 'a spanned phase is not without dates');
+
+  // The phase's title is bold and the level's symbol stands before every title.
+  assert.equal(await page.locator('.timeline .rows > .row', { hasText: 'The move' }).locator('.title[data-strong]').count(), 1);
+  assert.equal(await page.locator('.timeline .rows > .row .lead > .tile').count(), 6);
+
+  // What the bars say, in words under the chart.
+  const legend = page.getByRole('list', { name: 'What the bars say' });
+  assert.deepEqual((await legend.getByRole('listitem').allTextContents()).map((each) => each.trim()), [
+    'No dates of its own: spans what is below', 'Its own dates', 'One date',
+  ]);
+  assert.deepEqual(errors(), []);
+});
+
+test('chromium: 1440 px — an empty tree by level draws no numbers and no legend', async (t) => {
+  const { page, reads } = await classicTimeline(t, { empty: true });
+  await page.getByText('Nothing to plan here yet').waitFor({ timeout: 10_000 });
+  assert.equal(reads.at(-1)?.scope?.include_descendants, true, 'the timeline reads its entries at every depth');
+  assert.equal(await page.locator('.timeline .number').count(), 0);
+  assert.equal(await page.getByRole('list', { name: 'What the bars say' }).count(), 0);
 });

@@ -247,7 +247,8 @@ class Items {
    * that switching layouts does not make the list and the timeline overwrite each other's answer.
    */
   openTimeline(containerId: string, query: ItemsQuery = {}): () => void {
-    return this.#open(`timeline:${containerId}`, level({ container_id: containerId }, query));
+    // Every depth, so the timeline nests bars by level and a parent spans its children (UC-WRK-49 check 5).
+    return this.#open(`timeline:${containerId}`, level({ container_id: containerId }, query, true));
   }
 
   /** The entries a timeline has read. */

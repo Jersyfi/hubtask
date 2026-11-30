@@ -1091,7 +1091,7 @@
     text-overflow: ellipsis;
     white-space: nowrap;
   }
-  .head-number { display: inline-block; }
+  .head-number { display: inline-block; overflow: visible; }
   .number {
     color: var(--text-subtle);
     font-family: var(--font-mono);
@@ -1423,7 +1423,7 @@
   .heads .outline-cell { overflow: visible; }
 
   /* A phase (a summary) is a band across the row, so the outline reads in sections. */
-  .row[data-kind='summary'] { background: var(--bg-surface-sunken); font-weight: var(--fw-medium); }
+  .timeline[data-look='gantt'] .row[data-kind='summary'] { background: var(--bg-surface-sunken); font-weight: var(--fw-medium); }
 
   /* A few words after the bar; they overflow into the free columns and take no pointer. */
   .cell[data-filled]:has(.note) { position: relative; overflow: visible; }
@@ -1493,19 +1493,13 @@
   .cell[data-color='red'] { --bar-bg: var(--label-red-bg); --bar-fg: var(--label-red-fg); }
   .cell[data-color='magenta'] { --bar-bg: var(--label-magenta-bg); --bar-fg: var(--label-magenta-fg); }
   .cell[data-color='violet'] { --bar-bg: var(--label-violet-bg); --bar-fg: var(--label-violet-fg); }
-  .timeline[data-look='light'] .cell[data-filled][data-color]:not([data-summary]):not([data-milestone]):not([data-done]) {
-    background: var(--bar-bg);
-    box-shadow: inset 0 var(--bw-hairline) var(--bar-fg), inset 0 calc(-1 * var(--bw-hairline)) var(--bar-fg);
+  .timeline[data-look='light'] .cell[data-filled][data-color]:not([data-summary]):not([data-milestone]):not([data-done]):not([data-point]) {
+    background: var(--bar-fg);
+    box-shadow: none;
   }
-  .timeline[data-look='light'] .cell[data-filled][data-color][data-first]:not([data-summary]):not([data-milestone]):not([data-done]) {
-    box-shadow: inset var(--bw-hairline) 0 var(--bar-fg), inset 0 var(--bw-hairline) var(--bar-fg), inset 0 calc(-1 * var(--bw-hairline)) var(--bar-fg);
-  }
-  .timeline[data-look='light'] .cell[data-filled][data-color][data-last]:not([data-summary]):not([data-milestone]):not([data-done]) {
-    box-shadow: inset calc(-1 * var(--bw-hairline)) 0 var(--bar-fg), inset 0 var(--bw-hairline) var(--bar-fg), inset 0 calc(-1 * var(--bw-hairline)) var(--bar-fg);
-  }
-  .timeline[data-look='light'] .cell[data-filled][data-color][data-first][data-last]:not([data-summary]):not([data-milestone]):not([data-done]) {
-    box-shadow: inset 0 0 0 var(--bw-hairline) var(--bar-fg);
-  }
+  /* An open point is a ring in its level's colour, as #s9 draws an activity's date. */
+  .timeline[data-look='light'] .cell[data-filled][data-color][data-point] { justify-self: center; inline-size: var(--sp-150); }
+  .timeline[data-look='light'] .cell[data-filled][data-color][data-point]:not([data-done]) { background: var(--bg-surface); box-shadow: inset 0 0 0 var(--bw-thick) var(--bar-fg); }
   .timeline[data-look='light'] .cell[data-filled][data-summary][data-color] {
     box-sizing: border-box;
     block-size: var(--sp-150);
