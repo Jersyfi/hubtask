@@ -2,10 +2,12 @@
 // Copyright (c) 2026 Jérôme Bastian Winkel
 
 // Connectors, outlines and trees (specification-client.md §5.6, §5.8, §6, §11.3, §15.2):
-// UC-CNV-01 check 16 (a connector's and a shape's line, a shape's fill), UC-CNV-01 check 17 (the
-// twenty outlines drawn as outlines), UC-CNV-04 check 10 (Tidy as tree, one step). The quick
-// handle's connected copy, Connect to… (L-8), a label edited in place, the heads, and a lock that
-// refuses (W-10). Mouse and keyboard; Chromium.
+// UC-CNV-01 check 16 (each line's width and style, a shape's outline colour and fill, a
+// connector's colour), UC-CNV-01 check 17 (the twenty outlines in two groups, from the dock and the
+// bar), UC-CNV-04 check 10 (Tidy as tree in three directions, one step). A quick handle's connected
+// copy and its line let go on the empty board (the small menu), Connect to… (L-8), a connector's
+// ends re-attached to a side or left free, the line tool's free ends, a label edited in place, the
+// heads, a lock that refuses (W-10) and a reader who changes nothing. Mouse and keyboard; Chromium.
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -224,6 +226,19 @@ test('chromium: Tidy as tree lays out what is connected to the right as one step
   await page.keyboard.press('ControlOrMeta+z');
   const undone = (await back).postDataJSON().elements;
   assert.equal(undone.find((e) => e.id === 'b').x, 250, 'one undo did not take the whole tidy back');
+  const more = page.locator('[data-board-bar]').getByRole('button', { name: 'More' });
+  const down = saveWhere(page, (elements) => elements.filter((e) => e.id === 'a' || e.id === 'b').every((e) => e.y === 120));
+  await clickAt(page, 50, 20);
+  await more.click();
+  await page.getByRole('menuitem', { name: 'Tidy as tree: downwards' }).click();
+  const below = (await down).postDataJSON().elements;
+  assert.deepEqual(['a', 'b'].map((id) => below.find((e) => e.id === id).x), [-62, 62], 'downwards, the children do not stand side by side, centred under the root');
+  // To both sides: one child a level to the right of the root, the other a level to its left.
+  const both = saveWhere(page, (elements) => elements.filter((e) => e.id === 'a' || e.id === 'b').map((e) => e.x).sort((p, q) => p - q).join() === '-180,180');
+  await clickAt(page, 50, 20);
+  await more.click();
+  await page.getByRole('menuitem', { name: 'Tidy as tree: to both sides' }).click();
+  await both;
   assert.deepEqual(failures, []);
 });
 
@@ -363,5 +378,77 @@ test('chromium: a reader sees every connector drawn and changes none: no handles
   assert.equal(await canvas.locator('[data-board-line-handles], [data-handle]').count(), 0, 'a reader sees handles');
   await dragTo(page, await screenOf(page, 400, 50), 80, 360);
   assert.equal(saved.length, 0, 'a reader saved');
+  assert.deepEqual(failures, []);
+});
+
+// UC-CNV-01 check 16: each line's width and style, a shape's outline colour and fill, a connector's colour.
+const LINES = [
+  ...ELEMENTS.slice(0, 3),
+  { id: 'p1', kind: 'STROKE', pen: 'PEN', x: 0, y: 300, width: 200, height: 10, points: [0, 0, 100, 10, 200, 0] },
+  { id: 'f1', kind: 'FRAME', x: 600, y: 300, width: 300, height: 200, text: 'Frame' },
+];
+
+test('chromium: a shape, a connector, a stroke and a frame take a line width and style, a shape its outline colour and fill, a connector its colour (UC-CNV-01 check 16)', async (t) => {
+  const browser = await sharedChromium(t);
+  const { page, context, failures, canvas } = await open(browser, LINES);
+  t.after(() => context.close());
+  const bar = page.locator('[data-board-bar]');
+  const lineOf = async (pick, colour, width, style) => {
+    await bar.getByRole('button', { name: /^Line: / }).click();
+    const pop = page.locator('[data-board-line]');
+    if (colour) await pop.getByRole('radio', { name: colour }).click();
+    await pop.getByRole('button', { name: width }).click();
+    await pop.getByRole('button', { name: style }).click();
+    await page.keyboard.press('Escape');
+    return pick;
+  };
+  const savedAs = (id, accepts) => saveWhere(page, (elements) => elements.some((e) => e.id === id && accepts(e)));
+
+  await clickAt(page, 80, 50);
+  const shaped = savedAs('s1', (e) => e.stroke_token === 'teal' && e.stroke_width === 'THICK' && e.stroke_style === 'DASHED' && e.fill === 'NONE');
+  await lineOf('s1', 'Teal', 'Thick', 'Dashed');
+  await bar.locator('[data-bar="shape.fill"] button').click();
+  await page.locator('[data-board-colours]').getByRole('radio', { name: 'No fill' }).click();
+  await shaped;
+  const shapePath = canvas.locator('g.object.shape[data-id="s1"] > path');
+  assert.deepEqual(await shapePath.evaluate((path) => [...path.classList].filter((c) => /^(width|style)-|unfilled/u.test(c)).sort()), ['style-dashed', 'unfilled', 'width-thick']);
+  assert.equal(await shapePath.evaluate((path) => getComputedStyle(path).fill), 'none', 'a shape of no fill is filled');
+
+  await clickAt(page, 280, 50);
+  const lined = savedAs('c1', (e) => e.color_token === 'red' && e.stroke_width === 'THIN' && e.stroke_style === 'DOTTED');
+  await lineOf('c1', 'Red', 'Thin', 'Dotted');
+  await lined;
+  const line = canvas.locator('g.connector[data-id="c1"] .line');
+  assert.deepEqual(await line.evaluate((path) => [...path.classList].filter((c) => /^(width|style)-/u.test(c)).sort()), ['style-dotted', 'width-thin']);
+
+  await clickAt(page, 100, 310);
+  const stroked = savedAs('p1', (e) => e.stroke_width === 'THICK' && e.stroke_style === 'DASHED');
+  await lineOf('p1', undefined, 'Thick', 'Dashed');
+  await stroked;
+  assert.ok(await canvas.locator('path.stroke.style-dashed').count() === 1, 'the stroke is not drawn dashed');
+
+  await clickAt(page, 610, 290);
+  const framed = savedAs('f1', (e) => e.stroke_width === 'THICK' && e.stroke_style === 'DOTTED');
+  await lineOf('f1', undefined, 'Thick', 'Dotted');
+  await framed;
+  assert.deepEqual(await canvas.locator('g.frame > path').evaluate((path) => [...path.classList].filter((c) => /^(width|style)-/u.test(c)).sort()), ['style-dotted', 'width-thick']);
+  assert.deepEqual(failures, []);
+});
+
+test('chromium: the shape tool offers twenty outlines in two groups as pictures, and puts the one picked (UC-CNV-01 check 17)', async (t) => {
+  const browser = await sharedChromium(t);
+  const { page, context, failures, canvas } = await open(browser);
+  t.after(() => context.close());
+  await page.getByRole('application').focus();
+  await page.keyboard.press('r');
+  const fan = page.locator('[data-board-fan]');
+  await fan.waitFor({ timeout: 5_000 });
+  assert.equal(await fan.locator('[role="group"], .outlines-group').count() >= 2, true, 'the outlines stand in no groups');
+  assert.equal(await fan.locator('button svg path').count(), 22, 'the fan does not draw fourteen basic and eight flowchart outlines');
+  await fan.getByRole('button', { name: 'Hexagon' }).click();
+  const put = saveWhere(page, (elements) => elements.some((e) => e.kind === 'SHAPE' && e.shape === 'HEXAGON'));
+  await clickAt(page, 700, 200);
+  await put;
+  assert.equal(await canvas.locator('g.object.shape').count(), 3);
   assert.deepEqual(failures, []);
 });
