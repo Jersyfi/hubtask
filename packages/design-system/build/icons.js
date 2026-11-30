@@ -247,6 +247,13 @@ export const DECLARED = {
     'lock-open': 'lock-open', // the locked bar's Unlock (W-10): the lock, open
     'a-large-small': 'a-large-small', // the bar's text size (scene select)
     'rotate-cw': 'rotate-cw', // HandleSet's turn (scene select)
+    'align-center-vertical': 'align-center-vertical', // align the chosen to their centres (scene arrange)
+    'align-end-vertical': 'align-end-vertical', // align the chosen to their end
+    'align-start-horizontal': 'align-start-horizontal', // align the chosen to their top
+    'align-center-horizontal': 'align-center-horizontal', // align the chosen to their middles
+    'align-end-horizontal': 'align-end-horizontal', // align the chosen to their bottom
+    'align-horizontal-distribute-center': 'align-horizontal-distribute-center', // distribute the chosen across
+    'align-vertical-distribute-center': 'align-vertical-distribute-center', // distribute the chosen down
   },
 };
 
