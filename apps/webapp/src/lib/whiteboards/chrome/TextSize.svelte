@@ -69,14 +69,16 @@
   .steps { border-block-start: var(--bw-hairline) solid var(--border-subtle); padding-block-start: var(--sp-050); }
   .row {
     all: unset; box-sizing: border-box; display: flex; align-items: center; gap: var(--sp-100);
-    min-block-size: var(--density-control-md-min); padding-inline: var(--sp-100); border-radius: var(--r-md); cursor: pointer; color: var(--text-primary);
+    min-block-size: var(--density-control-sm-min); padding-inline: var(--sp-100); border-radius: var(--r-md); cursor: pointer; color: var(--text-primary);
   }
   .row:hover { background: var(--bg-surface-hover); }
   .row[aria-pressed='true'] { background: var(--accent-primary-subtle); color: var(--text-brand); }
   .row:focus-visible, .step:focus-visible { outline: var(--bw-ring) solid var(--focus-ring); outline-offset: calc(-1 * var(--bw-ring)); }
   .name { flex: 1; font-size: var(--fs-090); }
+  /* *Larger* and *Smaller*: their glyphs in the secondary tone, as the scene draws them. */
+  .steps .row :global(svg) { color: var(--text-secondary); }
   /* Each sample at its step's size, as the scene draws it. */
-  .sample { inline-size: var(--sp-400); font-weight: var(--fw-text); line-height: 1; }
+  .sample { font-weight: var(--fw-text); line-height: 1; }
   .sample[data-name='S'] { font-size: var(--fs-075); }
   .sample[data-name='M'] { font-size: var(--fs-100); }
   .sample[data-name='L'] { font-size: var(--fs-300); }
