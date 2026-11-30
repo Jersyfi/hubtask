@@ -77,9 +77,9 @@ Never two full verification runs at once; nothing runs beside `make gate-selftes
 | S13 Coherence pass | open | | |
 | S14 Presentation | open | | |
 
-**Next step (S8):** P4 of [`stages/s8.md`](./stages/s8.md), the children as a checklist and an
-entry's parts in other places, on `FoldingSection`'s new bar; then P5 to P9. P1, P2, P3 and the
-hidden mark (premise 323) are done. The owner's open items stand under [*Decisions*](#decisions).
+**Next step (S8):** P5 of [`stages/s8.md`](./stages/s8.md), #s8's list of initiatives in
+`ContainerView`, with the two open points its *Next step* names; then P6 to P9. P1 to P4, the
+hidden mark (premise 323) and the server's test of check 4 (premise 329) are done. The owner's open items stand under [*Decisions*](#decisions).
 R15 of S3 moves to S13.
 
 ## Decisions
