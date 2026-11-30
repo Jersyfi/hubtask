@@ -72,7 +72,7 @@
   }: Props = $props();
 
   const RENDERERS: Record<ElementKind, Component<{ element: Element; ctx: RenderContext }>> = {
-    FRAME: Frame, CONNECTOR: Connector, STROKE: Stroke, LINK: Link, IMAGE: Picture, FILE: File, CARD: Card, STICKY: Sticky, SHAPE: Shape, TEXT: Text,
+    FRAME: Frame, CONNECTOR: Connector, STROKE: Stroke, LINK: Link, IMAGE: Picture, FILE: File, CARD: Card, STICKY: Sticky, SHAPE: Shape, TEXT: Text, TABLE: Unknown,
   };
 </script>
 

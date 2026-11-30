@@ -15,7 +15,7 @@ test('every known kind is drawn by its own renderer', () => {
 });
 
 test('a kind named after a key every object has, or any other word, is drawn as its place', () => {
-  for (const kind of ['constructor', 'toString', '__proto__', 'hasOwnProperty', 'valueOf', 'TABLE', 'sticky', '']) {
+  for (const kind of ['constructor', 'toString', '__proto__', 'hasOwnProperty', 'valueOf', 'HEXGRID', 'sticky', '']) {
     assert.equal(rendererOf(kind, RENDERERS, 'unknown'), 'unknown', kind);
   }
 });

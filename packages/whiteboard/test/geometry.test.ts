@@ -96,7 +96,7 @@ test('a picture is drawn from its upload, a file as its name, and one out of rea
 });
 
 test('an object of a kind this client does not know is drawn as its filled place with its words centred, never its members (specification-client §3.4)', () => {
-  const table = { id: 't', kind: 'TABLE', x: 10, y: 20, width: 300, height: 80, color_token: 'amber', text: 'Hidden', cells: [['Risk']] } as unknown as Element;
+  const table = { id: 't', kind: 'HEXGRID', x: 10, y: 20, width: 300, height: 80, color_token: 'amber', text: 'Hidden', cells: [['Risk']] } as unknown as Element;
   const svg = toSvg([table], { widths: { THIN: 1.5, MEDIUM: 1.75, THICK: 3 },
     title: 'Grid', colours: { paper: 'paper', ink: 'ink', line: 'line', surface: 'surface', label: () => 'amber-colour' }, unavailable: '-', unknown: 'An object from a newer Hubtask', margin: 0,
   });

@@ -25,6 +25,7 @@ function keepable(e: Element): boolean {
   if (e.text !== undefined && (typeof e.text !== 'string' || runeCount(e.text) > MAX_TEXT_RUNES)) return false;
   if (e.points !== undefined && (!Array.isArray(e.points) || e.points.length > 2 * MAX_STROKE_POINTS)) return false;
   if (e.kind === 'LINK' && !/^https?:\/\/[^\s]+$/iu.test(e.url ?? '')) return false;
+  if (e.kind === 'TABLE' && (!Array.isArray(e.cells) || e.cells.some((row) => !Array.isArray(row) || row.some((cell) => typeof cell !== 'string' || runeCount(cell) > MAX_TEXT_RUNES)))) return false;
   return true;
 }
 

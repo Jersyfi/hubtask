@@ -14,6 +14,7 @@ import { turnTransform } from './rotation.ts';
 import { outlinePath } from './shapes.ts';
 import { HEAD_SHAPES, HEAD_VIEW, headId, labelBox, pointAlong, routeOf } from './route.ts';
 import { isKnownKind, lineLook, type Element, type Head } from './scene.ts';
+import { cellLayout, hasHead, tableLayout } from './table.ts';
 import { CHIP_INSET, CHIP_ROUND, NOTE_PADDING, layoutOf, wordsBox, wordsTop, type Measurer, type TextLayout } from './text.ts';
 
 /** The colours a picture of the board is drawn in, from the design system's values. */
@@ -32,6 +33,8 @@ export interface Colours {
   labelInk?: (token: string) => string | undefined;
   /** A link's words, as the screen draws them; the words' ink where it is not given. */
   link?: string;
+  /** A table's head row of no colour of its own (`bg.surface-sunken`); the surface where it is not given. */
+  sunken?: string;
 }
 
 /** The weights the words were measured at (`specification-client.md` §4.2), written so a picture draws them so. */
@@ -59,6 +62,8 @@ export interface PictureOptions {
    * that counts characters lays them out.
    */
   layout?: (e: Element) => TextLayout;
+  /** A table's cell's words laid out as the screen lays them out (§7.2); without it, by a measurer that counts characters. */
+  cellLayout?: (e: Element, text: string, width: number, isHead: boolean) => TextLayout;
   /** The font family the words are drawn in, the screen's. */
   fontFamily?: string;
   /**
@@ -255,6 +260,22 @@ export function toSvg(elements: readonly Element[], options: PictureOptions): st
         parts.push(`<path d="${outlinePath(e)}" fill="${colours.surface}" stroke="${colours.line}"/>`);
         parts.push(words(shown?.name ?? options.unavailable, e.x + 12, e.y + 4, e.width - 24, 14, colours.ink));
         if (e.text) parts.push(words(e.text, e.x + 12, e.y + 26, e.width - 24, 11, colours.line));
+        break;
+      }
+      case 'TABLE': {
+        // The grid as the screen draws it (§7.1): the head row in its colour, the cells' lines, each cell's words.
+        const laid = tableLayout(e, options.cellLayout ? (text, w, isHead) => (options.cellLayout as NonNullable<PictureOptions['cellLayout']>)(e, text, w, isHead) : (text, w, isHead) => cellLayout(e, text, w, isHead, COUNTED));
+        parts.push(`<rect x="${e.x}" y="${e.y}" width="${n1(laid.width)}" height="${n1(laid.height)}" fill="${colours.surface}"/>`);
+        if (hasHead(e)) parts.push(`<rect x="${e.x}" y="${e.y}" width="${n1(laid.width)}" height="${n1(laid.heights[0] ?? 0)}" fill="${(e.color_token && colours.label(e.color_token)) || colours.sunken || colours.surface}"/>`);
+        const grid = [
+          ...laid.lefts.slice(1, -1).map((x) => `M${n1(e.x + x)} ${e.y}V${n1(e.y + laid.height)}`),
+          ...laid.tops.slice(1, -1).map((y) => `M${e.x} ${n1(e.y + y)}H${n1(e.x + laid.width)}`),
+        ].join('');
+        if (grid) parts.push(`<path d="${grid}" fill="none" stroke="${colours.line}" stroke-width="1"/>`);
+        parts.push(`<rect x="${e.x}" y="${e.y}" width="${n1(laid.width)}" height="${n1(laid.height)}" fill="none" stroke="${colours.line}" stroke-width="1"/>`);
+        laid.cells.forEach((row, r) => row.forEach((cell, c) => {
+          if (cell.lines.length > 0) parts.push(laidOut(cell, e.x + (laid.lefts[c] ?? 0), e.y + (laid.tops[r] ?? 0), colours.ink, colours.surface, colours.link ?? colours.ink, options.weights));
+        }));
         break;
       }
       case 'SHAPE': {

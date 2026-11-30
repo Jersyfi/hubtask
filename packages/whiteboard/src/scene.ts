@@ -18,14 +18,16 @@
 import * as Y from 'yjs';
 
 import { normalised, normaliseMembers } from './normal.ts';
+import { tableShape } from './table.ts';
+import { storedText } from './text.ts';
 import { freedEnds } from './route.ts';
 import { SceneIndex, type Ranked } from './sceneindex.ts';
 import type { Side } from './sides.ts';
 
-export type ElementKind = 'STICKY' | 'SHAPE' | 'TEXT' | 'CONNECTOR' | 'FRAME' | 'CARD' | 'STROKE' | 'LINK' | 'IMAGE' | 'FILE';
+export type ElementKind = 'STICKY' | 'SHAPE' | 'TEXT' | 'CONNECTOR' | 'FRAME' | 'CARD' | 'STROKE' | 'LINK' | 'IMAGE' | 'FILE' | 'TABLE';
 
 /** The kinds this client draws; any other is an object from a newer Hubtask, drawn as its place. */
-export const KNOWN_KINDS: readonly ElementKind[] = ['STICKY', 'SHAPE', 'TEXT', 'CONNECTOR', 'FRAME', 'CARD', 'STROKE', 'LINK', 'IMAGE', 'FILE'];
+export const KNOWN_KINDS: readonly ElementKind[] = ['STICKY', 'SHAPE', 'TEXT', 'CONNECTOR', 'FRAME', 'CARD', 'STROKE', 'LINK', 'IMAGE', 'FILE', 'TABLE'];
 
 /** Whether this client knows how to draw and edit an object's kind. */
 export function isKnownKind(kind: string): kind is ElementKind {
@@ -89,6 +91,12 @@ export interface Element {
   text_size?: number;
   /** How the words stand in their box; the kind's own where absent. */
   text_align?: 'LEFT' | 'CENTER' | 'RIGHT';
+  /** A table's grid: its rows and columns, its cells row by row, its columns' widths, and whether its first row is its head (§7). */
+  rows?: number;
+  cols?: number;
+  cells?: string[][];
+  col_widths?: number[] | null;
+  head?: boolean;
   /**
    * The members this client does not know, as the live document holds them: written back as they
    * are, never changed here.
@@ -116,6 +124,7 @@ export const DEFAULT_SIZE: Record<ElementKind, { width: number; height: number }
   LINK: { width: 280, height: 72 },
   IMAGE: { width: 320, height: 200 },
   FILE: { width: 240, height: 184 },
+  TABLE: { width: 480, height: 96 },
 };
 
 /** What every kind holds when it says nothing: no words, the kind's own colour, not locked. */
@@ -165,7 +174,12 @@ export function isDefaultMember(kind: string, member: string, value: unknown): b
 }
 
 const FIELDS = ['kind', 'x', 'y', 'width', 'height', 'text', 'color_token', 'shape', 'from', 'to', 'route', 'start', 'end', 'target', 'locked', 'points', 'pen', 'url', 'group', 'media_id', 'rotation', 'slide', 'text_size', 'text_align',
-  'from_side', 'to_side', 'stroke_token', 'stroke_width', 'stroke_style', 'fill'] as const;
+  'from_side', 'to_side', 'stroke_token', 'stroke_width', 'stroke_style', 'fill', 'rows', 'cols', 'col_widths', 'head'] as const;
+
+/** A table's cells: a nested map keyed by each cell's place, so two people typing in two cells keep both (§3.2). */
+const CELLS = 'cells';
+/** A table's members: on an object of another kind, which a newer client wrote, kept as they are. */
+const TABLE_MEMBERS: ReadonlySet<string> = new Set(['rows', 'cols', 'col_widths', 'head', CELLS]);
 
 /** The keys of the live document alone, never in the saved scene: order, maker, private mode's cover. */
 const LIVE_ONLY: ReadonlySet<string> = new Set(['z', 'by', 'covered']);
@@ -544,6 +558,8 @@ function write(stored: Stored, patch: Partial<Element>): void {
     if (value === null || value === undefined) stored.delete(field);
     else stored.set(field, value);
   }
+  const isTable = (isNew ? fields.kind : stored.get('kind')) === 'TABLE';
+  if (isTable && CELLS in fields) writeCells(stored, fields.cells, isNew);
   // A member this client does not know - in `extra`, or as a scene or a paste carries it - is
   // kept as it came.
   const unknown: Record<string, unknown> = { ...fields.extra };
@@ -551,11 +567,42 @@ function write(stored: Stored, patch: Partial<Element>): void {
     if (!KNOWN.has(key)) unknown[key] = value;
   }
   for (const [key, value] of Object.entries(unknown)) {
-    if (LIVE_ONLY.has(key) || KNOWN.has(key)) continue;
+    if (LIVE_ONLY.has(key) || KNOWN.has(key) || (isTable && key === CELLS)) continue;
     if (value === undefined) stored.delete(key);
     else stored.set(key, value);
   }
   if (!isNew) normaliseMembers(stored);
+}
+
+/**
+ * Writes a table's grid into its nested map: only the cells whose words changed, an empty cell as
+ * no key, a place past the grid taken out. A change of the table's shape rewrites the keys after it
+ * in the same transaction (§3.2).
+ */
+function writeCells(stored: Stored, cells: unknown, isNew: boolean): void {
+  if (!Array.isArray(cells)) { if (cells === null) stored.delete(CELLS); return; }
+  let map = stored.get(CELLS);
+  if (!(map instanceof Y.Map) || isNew) {
+    map = new Y.Map<string>();
+    stored.set(CELLS, map);
+  }
+  const into = map as Y.Map<string>;
+  const wanted = new Map<string, string>();
+  cells.forEach((row: unknown, r) => {
+    if (!Array.isArray(row)) return;
+    row.forEach((value: unknown, c) => { if (typeof value === 'string' && value !== '') wanted.set(`${r}:${c}`, storedText(value)); });
+  });
+  for (const key of [...into.keys()]) if (!wanted.has(key)) into.delete(key);
+  for (const [key, value] of wanted) if (into.get(key) !== value) into.set(key, value);
+}
+
+/** A table's cells as the live document holds them: a grid of its rows and columns, a missing cell empty. */
+function readCells(stored: Stored, rows: number, cols: number): string[][] {
+  const held = stored.get(CELLS);
+  const at = held instanceof Y.Map
+    ? (r: number, c: number) => held.get(`${r}:${c}`)
+    : (r: number, c: number) => (Array.isArray(held) && Array.isArray(held[r]) ? (held[r] as unknown[])[c] : undefined);
+  return Array.from({ length: rows }, (_, r) => Array.from({ length: cols }, (__, c) => { const value = at(r, c); return typeof value === 'string' ? value : ''; }));
 }
 
 /** An object as the contract carries it: the members this client does not know beside the others. */
@@ -590,9 +637,17 @@ function read(id: string, stored: Stored): Element {
   if (stored.get('locked') === true) element.locked = true;
   const points = stored.get('points');
   if (Array.isArray(points)) element.points = points.map(Number);
+  if (element.kind === 'TABLE') {
+    const { rows, cols } = tableShape({ rows: stored.get('rows') as number, cols: stored.get('cols') as number });
+    Object.assign(element, { rows, cols, cells: readCells(stored, rows, cols) });
+    const widths = stored.get('col_widths');
+    if (Array.isArray(widths)) element.col_widths = widths.map(Number);
+    if (stored.get('head') === false) element.head = false;
+  }
   let extra: Record<string, unknown> | undefined;
   stored.forEach((value, key) => {
-    if (KNOWN.has(key) || LIVE_ONLY.has(key)) return;
+    const isTables = TABLE_MEMBERS.has(key);
+    if (LIVE_ONLY.has(key) || (element.kind === 'TABLE' ? KNOWN.has(key) || isTables : KNOWN.has(key) && !isTables)) return;
     (extra ??= {})[key] = value;
   });
   if (extra) element.extra = extra;

@@ -50,3 +50,9 @@ export type { Chip, ChipName, FontKey, Measurer, Paragraph, PlacedRun, Run, Text
 export type { CardWords, Colours, PictureOptions } from './svg.ts';
 export { LEVEL_GAP, SIBLING_GAP, tidyTree, treeSides } from './tree.ts';
 export type { TreeDirection } from './tree.ts';
+export {
+  CELL_PADDING, DRAG_MIN_WIDTH, MAX_COLS, MAX_COL_WIDTH, MAX_ROWS, MIN_COL_WIDTH, NEW_COLS, NEW_COL_WIDTH, NEW_ROWS, WIDTH_STEP, cellAt, cellKey, cellLayout, cellOf, filled, gridOf, gridOfRows, hasHead,
+  htmlTableOf, insertCol, insertRow, isTsv, leastRowHeight, newTable, nextCell, rangeOf, readTsv, removeCol, removeRow, stepCell, tableLayout, tableShape, tsvOf, valuesAs, valuesCount, valuesFit,
+  widthsOf, withWidth, wordsOfValue, columnWidth,
+} from './table.ts';
+export type { Cell, Reshaped, SpannedCell, TableLayout, ValuesAs } from './table.ts';

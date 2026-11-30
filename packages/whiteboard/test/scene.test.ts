@@ -187,7 +187,7 @@ test('a file is put on the board as a card with room for its first page', () => 
 const newer = {
   note: { id: 'n', kind: 'STICKY', x: 0, y: 0, width: 160, height: 160, text: 'Ship', rotation: 15, text_size: 24, text_align: 'CENTER', glow: 'soft' } as unknown as Element,
   table: {
-    id: 't', kind: 'TABLE', x: 0, y: 300, width: 320, height: 80, rows: 1, cols: 2, cells: [['Risk', 'Owner']], col_widths: [160, 160], head: true,
+    id: 't', kind: 'HEXGRID', x: 0, y: 300, width: 320, height: 80, rows: 1, cols: 2, cells: [['Risk', 'Owner']], col_widths: [160, 160], head: true,
   } as unknown as Element,
   card: { id: 'k', kind: 'CARD', x: 400, y: 0, width: 260, height: 112, target: { kind: 'WHITEBOARD', id: 'b1', anchor: 'f1' } } as Element,
 };
@@ -222,13 +222,13 @@ test('keeps members it does not know (A-10): read, update, elements, replace, se
   const text = JSON.stringify(copy(seeded.elements(), ['n', 't']));
   const copied = readCopied(text);
   assert.ok(copied);
-  assert.deepEqual(copied.elements.map((e) => e.kind), ['STICKY', 'TABLE']);
+  assert.deepEqual(copied.elements.map((e) => e.kind), ['STICKY', 'HEXGRID']);
   let next = 0;
   const pasted = paste(copied, { x: 1000, y: 1000 }, () => `p${(next += 1)}`);
   const target = new Board(new Y.Doc());
   assert.equal(target.addAll(pasted), true);
   const [note, grid] = target.scene();
-  assert.equal(grid?.kind, 'TABLE');
+  assert.equal(grid?.kind, 'HEXGRID');
   assert.deepEqual((grid as unknown as { cells: unknown }).cells, [['Risk', 'Owner']]);
   assert.equal((note as unknown as { text_size: unknown }).text_size, 24);
   assert.equal((note as unknown as { rotation: unknown }).rotation, 15);
@@ -239,7 +239,7 @@ test('keeps a kind it does not know with all its members, and never changes them
   const board = new Board(new Y.Doc());
   board.seed([newer.table]);
   const read = board.get('t');
-  assert.equal(read?.kind, 'TABLE');
+  assert.equal(read?.kind, 'HEXGRID');
   assert.deepEqual(unknownOf(read), { rows: 1, cols: 2, cells: [['Risk', 'Owner']], col_widths: [160, 160], head: true });
   board.move(['t'], 20, 0);
   board.update('t', { locked: true });

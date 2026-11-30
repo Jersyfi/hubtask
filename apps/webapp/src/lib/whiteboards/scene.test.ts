@@ -154,8 +154,34 @@ const MEMBERS: Record<string, (r: () => number) => unknown> = {
   url: () => 'https://example.org/',
   media_id: () => 'm1',
   target: (r) => (r() < 0.5 ? { kind: 'ENTRY', id: 'e1', anchor: 'f1' } : { kind: 'WHITEBOARD', id: 'w1', anchor: 'f1' }),
-  rows: () => 1, cols: () => 1, cells: () => [['Risk']], head: (r) => r() < 0.5, col_widths: () => [80],
+  head: (r) => r() < 0.5,
 };
+
+/**
+ * `checkTable` (`core/domain/model/whiteboard/Scene.go`) as the oracle: 1–100 rows, 1–20 columns,
+ * the cells exactly that grid of strings, each NFC within 2,000 characters and without NUL, the
+ * widths absent or one per column within 24 and 100,000.
+ */
+function tableTaken(e: Record<string, unknown>): boolean {
+  const rows = e.rows as number;
+  const cols = e.cols as number;
+  const cells = e.cells as unknown[];
+  const widths = e.col_widths as unknown;
+  if (!Number.isInteger(rows) || rows < 1 || rows > 100 || !Number.isInteger(cols) || cols < 1 || cols > 20) return false;
+  if (!Array.isArray(cells) || cells.length !== rows || cells.some((row) => !Array.isArray(row) || row.length !== cols)) return false;
+  if (widths !== undefined && widths !== null && (!Array.isArray(widths) || widths.length !== cols || widths.some((w) => typeof w !== 'number' || Number.isNaN(w) || w < 24 || w > 100_000))) return false;
+  return (cells as string[][]).every((row) => row.every((cell) => typeof cell === 'string' && cell === cell.normalize('NFC') && [...cell].length <= 2000 && !cell.includes('\u0000')));
+}
+
+/** A table's grid as any client might write it, the shapes and widths the server refuses among them. */
+function anyTable(r: () => number): Record<string, unknown> {
+  const rows = Math.floor(r() * 104) - 2;
+  const cols = Math.floor(r() * 24) - 2;
+  const cellRows = r() < 0.7 ? rows : Math.floor(r() * 5);
+  const cells = Array.from({ length: Math.max(0, cellRows) }, () => Array.from({ length: Math.max(0, r() < 0.8 ? cols : 3) }, () => (r() < 0.5 ? '' : r() < 0.5 ? 'Cafe\u0301' : '**Ana**')));
+  const widths = r() < 0.3 ? undefined : Array.from({ length: Math.max(0, r() < 0.8 ? cols : 2) }, () => Math.round(r() * 300) - 50);
+  return { rows, cols, cells, ...(widths ? { col_widths: widths } : {}) };
+}
 
 test('every object the client writes, of every kind with any members set, is the object the server answers', async () => {
   const { Board, Doc, normalised } = await import('@hubtask/whiteboard');
@@ -171,14 +197,16 @@ test('every object the client writes, of every kind with any members set, is the
     if (kind === 'STROKE') element.points ??= [0, 0, 1, 1];
     if (kind === 'LINK') element.url ??= 'https://example.org/';
     if (kind === 'IMAGE' || kind === 'FILE') element.media_id ??= 'm1';
-    if (kind === 'TABLE') Object.assign(element, { rows: 1, cols: 1, cells: [['Risk']] });
+    if (kind === 'TABLE') Object.assign(element, anyTable(r));
     const written = normalised(element);
     assert.equal(sceneKey([written]), sceneKey([serverAnswer(written)]), JSON.stringify(element));
+    if (kind === 'TABLE') assert.ok(tableTaken(written), JSON.stringify(written));
     // The same through the live document, where the ends must stand on the board.
     const board = new Board(new Doc());
     board.addAll([{ id: 'a', kind: 'STICKY', x: 0, y: 0, width: 10, height: 10 }, { id: 'b', kind: 'STICKY', x: 50, y: 0, width: 10, height: 10 }]);
     board.add(element as never);
     const live = board.scene().find((e) => e.id === 'o') as unknown as Record<string, unknown>;
     assert.equal(sceneKey([live]), sceneKey([serverAnswer(live)]), JSON.stringify(element));
+    if (kind === 'TABLE') assert.ok(tableTaken(live), JSON.stringify(live));
   }
 });

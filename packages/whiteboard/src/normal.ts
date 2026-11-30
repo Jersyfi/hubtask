@@ -9,6 +9,9 @@
  * nothing to save. A default written or left out is one object to the comparison (`sceneKey`).
  */
 
+import { columnWidth, gridOf, tableShape } from './table.ts';
+import { storedText } from './text.ts';
+
 /** The largest width or height an object may have (`whiteboards.element_size_invalid`). */
 export const MAX_SIZE = 100_000;
 
@@ -58,6 +61,7 @@ export function normaliseMembers(m: Members): void {
       m.set('target', rest);
     }
   }
+  if (kind === 'TABLE') { normaliseTable(m); return; }
   if (kind !== 'CONNECTOR') return;
   for (const [end, side] of [['from', 'from_side'], ['to', 'to_side']] as const) {
     const at = m.get(end);
@@ -67,6 +71,30 @@ export function normaliseMembers(m: Members): void {
     const value = m.get(size);
     if (value !== undefined && within(value) !== value) m.set(size, within(value));
   }
+}
+
+/**
+ * A table as `checkTable` takes it (`specification.md` §2.1): its rows and columns whole and within
+ * the bounds, its cells exactly that grid in the stored form of words, its widths one per column within 24 and 100,000 or
+ * none, its head row written only where it is off.
+ */
+function normaliseTable(m: Members): void {
+  const { rows, cols } = tableShape({ rows: m.get('rows') as number, cols: m.get('cols') as number });
+  if (m.get('rows') !== rows) m.set('rows', rows);
+  if (m.get('cols') !== cols) m.set('cols', cols);
+  const cells = m.get('cells');
+  // A live document's cells are a nested map, read as a grid of the table's shape; a plain object's are squared here.
+  if (Array.isArray(cells)) {
+    const grid = gridOf({ rows, cols, cells: cells as string[][] }).map((row) => row.map(storedText));
+    if (JSON.stringify(grid) !== JSON.stringify(cells)) m.set('cells', grid);
+  }
+  const widths = m.get('col_widths');
+  if (widths !== undefined && widths !== null) {
+    const kept = Array.isArray(widths) && widths.length === cols ? widths.map((w) => columnWidth(Number(w))) : undefined;
+    if (!kept) m.delete('col_widths');
+    else if (kept.some((w, i) => w !== (widths as unknown[])[i])) m.set('col_widths', kept);
+  }
+  if (m.get('head') === true) m.delete('head');
 }
 
 /** An object in its stored form, as a copy. */
