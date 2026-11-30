@@ -285,10 +285,24 @@ const IN_BACKLOG = [
 
 /** The stories in the sprint: one under each epic, one without. */
 const IN_SPRINT = [
-  entry('41', 'Pay with a saved card', 'story', { parent_id: CHECKOUT.id, depth: 1 }),
-  entry('42', 'Resolve an edit made twice', 'story', { parent_id: '01a0e2e0-0000-7000-8000-000000004998', depth: 1 }),
-  entry('43', 'Rename the app', 'story'),
+  entry('41', 'Pay with a saved card', 'story', { parent_id: CHECKOUT.id, depth: 1, status: 'in_progress' }),
+  entry('42', 'Resolve an edit made twice', 'story', { parent_id: '01a0e2e0-0000-7000-8000-000000004998', depth: 1, status: 'in_review' }),
+  entry('43', 'Rename the app', 'story', { status: 'todo' }),
 ];
+/** The workflow the place's stories run, so a sprint entry's status has its name. */
+const SCRUM_FLOW = {
+  key: 'scrum', system: false, name: 'Scrum', draft: null, published_at: '2026-01-30T09:00:00Z', version: 1,
+  published: {
+    statuses: [
+      { key: 'todo', name: 'To do', category: 'TODO', color_token: 'slate' },
+      { key: 'in_progress', name: 'In progress', category: 'IN_PROGRESS', color_token: 'blue' },
+      { key: 'in_review', name: 'In review', category: 'IN_PROGRESS', color_token: 'yellow' },
+      { key: 'done', name: 'Done', category: 'DONE', color_token: 'green' },
+    ],
+    initial: 'todo',
+    steps: [{ key: 'review', name: 'Review', from: ['in_progress'], to: 'in_review' }, { key: 'finish', from: [], to: 'done' }],
+  },
+};
 
 async function sprintBacklog(t, { isEmpty = false, width = 1440, height = 900, isMobile = false } = {}) {
   const browser = await sharedChromium(t);
@@ -310,6 +324,7 @@ async function sprintBacklog(t, { isEmpty = false, width = 1440, height = 900, i
         }
         return page([CHECKOUT, OFFLINE, ...stories]);
       }
+      if (path === '/workflows' && method === 'GET') return { json: { data: [SCRUM_FLOW], scheme: [{ container_id: APP.id, entry_type: null, workflow: 'scrum' }] } };
       if (path === `/collections/${APP.id}/sprints` && method === 'GET') return { json: { data: [SPRINT], runs_sprints: true } };
       if (path === `/collections/${APP.id}/sprint-backlog` && method === 'GET') {
         return {
@@ -395,5 +410,32 @@ test('chromium: a story in the sprint names its epic in the same chip as a card,
   const asked = reads.find((body) => body.group_by?.field === 'parent');
   assert.equal(asked?.group_by.limit_per_group, 1, 'one read of the parents\' heads');
   assert.deepEqual(asked.filter, { field: 'level', op: 'EQ', value: 'story' }, 'of the board\'s level');
+  assert.deepEqual(errors(), []);
+});
+
+test('chromium: the sprint stands beside the backlog, each entry with its status (UC-WRK-49 check 6, scene #s6d)', async (t) => {
+  const { page, errors } = await sprintBacklog(t);
+  const sprint = page.locator('[data-planned]');
+  await sprint.getByRole('link', { name: 'Pay with a saved card', exact: true }).waitFor({ timeout: 5_000 });
+  const backlogBox = await page.locator('[data-backlog]').boundingBox();
+  const sprintBox = await sprint.boundingBox();
+  assert.ok(backlogBox.x + backlogBox.width <= sprintBox.x, `the backlog on the left, the sprint on the right (${JSON.stringify([backlogBox, sprintBox])})`);
+  assert.ok(Math.abs(backlogBox.y - sprintBox.y) < 2, 'side by side, at the same height');
+  assert.ok(sprintBox.width > backlogBox.width, 'the sprint the wider of the two, as the scene draws it');
+  await sprint.locator('[data-status]').first().waitFor({ timeout: 5_000 }).catch(() => undefined);
+  const states = await sprint.locator('[data-card]').evaluateAll((rows) => rows.map((row) => row.querySelector('[data-status]')?.textContent.trim() ?? null));
+  assert.deepEqual(states, ['In progress', 'In review', 'To do'], 'each entry\'s status by the workflow\'s name');
+  assert.deepEqual(errors(), []);
+});
+
+test('chromium: 390 × 844 — the backlog and then the sprint, one above the other (UC-WRK-49 check 6, scene #s6d)', async (t) => {
+  const { page, errors } = await sprintBacklog(t, { width: 390, height: 844, isMobile: true });
+  const sprint = page.locator('[data-planned]');
+  await sprint.getByRole('link', { name: 'Pay with a saved card', exact: true }).waitFor({ timeout: 5_000 });
+  const backlogBox = await page.locator('[data-backlog]').boundingBox();
+  const sprintBox = await sprint.boundingBox();
+  assert.ok(backlogBox.y + backlogBox.height <= sprintBox.y, 'the sprint under the backlog, in the reading order of the wide page');
+  assert.ok(Math.abs(backlogBox.width - sprintBox.width) < 2, 'one column, each the page\'s width');
+  assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), true, 'nothing wider than the phone');
   assert.deepEqual(errors(), []);
 });
