@@ -227,6 +227,33 @@ function resizedTurned(g: Extract<Gesture, { kind: 'resize' }>, at: Point): read
 }
 
 /**
+ * An object sized by Alt and an arrow, the grips' keyboard way (§11.4, WCAG 2.5.7): the side that
+ * faces the arrow's axis on the screen moves by the step, and the opposite side stays. A turned
+ * object grows along its own axis nearest the arrow's, so it grows where the arrow points and its
+ * centre moves only by half of what it grew.
+ */
+export function sizedByKey(e: Element, dw: number, dh: number): { x: number; y: number; width: number; height: number } {
+  const r = (turnOf(e) * Math.PI) / 180;
+  const cos = Math.cos(r);
+  const sin = Math.sin(r);
+  // The local axis nearest the screen's across, and its sign; the other one is nearest down.
+  const acrossIsWidth = Math.abs(cos) >= Math.abs(sin);
+  const acrossSign = acrossIsWidth ? Math.sign(cos) : Math.sign(-sin);
+  const downSign = acrossIsWidth ? Math.sign(cos) : Math.sign(sin);
+  const growW = acrossIsWidth ? dw : dh;
+  const growH = acrossIsWidth ? dh : dw;
+  const signW = acrossIsWidth ? acrossSign : downSign;
+  const signH = acrossIsWidth ? downSign : acrossSign;
+  const width = Math.max(LEAST_SIDE, e.width + growW);
+  const height = Math.max(LEAST_SIDE, e.height + growH);
+  const shift = turned({ x: (signW * (width - e.width)) / 2, y: (signH * (height - e.height)) / 2 }, turnOf(e));
+  const tenth = (v: number) => Math.round(v * 10) / 10 + 0;
+  const cx = e.x + e.width / 2 + shift.x;
+  const cy = e.y + e.height / 2 + shift.y;
+  return { x: tenth(cx - width / 2), y: tenth(cy - height / 2), width, height };
+}
+
+/**
  * The turn pressed (§5.1, §5.2): one object turns about its centre; several turn about their
  * common box's centre, each one that turns turned with them, the others only carried round.
  */

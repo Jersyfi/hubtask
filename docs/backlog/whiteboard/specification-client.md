@@ -1030,7 +1030,9 @@ is carried round without turning. Several scaled together, a turned one among th
 centre's share of the common box and scales evenly by the smaller of the two factors: pulled
 unevenly it would no longer be its rectangle, and so it stays inside the box. A copy of a locked
 object — pasted, duplicated or put by Alt and a drag — is not locked (§5.4 rules no copy): the
-lock guards the original, and a locked copy would stay on top of it. `Board.update` takes a locked frame's `slide` beside its lock:
+lock guards the original, and a locked copy would stay on top of it. Alt and an arrow, the grips'
+keyboard way, move the side of a turned object that faces the arrow on the screen, along the
+object's own axis nearest the arrow's, and the opposite side stays (`sizedByKey`). `Board.update` takes a locked frame's `slide` beside its lock:
 the frames' order changes nothing drawn, and a locked frame would otherwise stop the pane from
 numbering the frames. Dragging a row of the frames pane is not built; *Move up*, *Move down* and
 Alt+↑/↓ are.

@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 
 import { box, type Element, type Point } from '@hubtask/whiteboard';
 
-import { boxed, down, moved, resized, resizeFrom, rotateFrom, rotated, scaledPoints, takesFrame } from './select.ts';
+import { boxed, down, moved, resized, resizeFrom, rotateFrom, rotated, scaledPoints, sizedByKey, takesFrame } from './select.ts';
 import { sized } from './place.ts';
 import type { PointerInfo, World } from './types.ts';
 
@@ -214,4 +214,21 @@ test('several scaled together: a turned one scales evenly by the smaller factor 
     const share = (t.x + t.width / 2 - g.area.left) / wide;
     assert.ok(Math.abs((after.x + after.width / 2 - g.area.left) / (2 * wide) - share) < 0.01, `turned ${rotation}°, the centre lost its share`);
   }
+});
+
+test('Alt and an arrow grow a turned object where the arrow points, its far side staying (§11.4)', () => {
+  // Reported: turned a quarter, Alt+→ grew the unturned box from x, y, so it grew downwards and its centre moved.
+  const note: Element = { id: 't', kind: 'STICKY', x: 0, y: 0, width: 200, height: 100 };
+  for (const rotation of [0, 90, 180, 270, 30]) {
+    const t: Element = rotation ? { ...note, rotation } : note;
+    const before = box(t);
+    const right = box({ ...t, ...sizedByKey(t, 10, 0) });
+    assert.ok(Math.abs(right.left - before.left) < 0.2, `turned ${rotation}°, Alt+→ moved the start side`);
+    assert.ok(right.right - before.right > 5, `turned ${rotation}°, Alt+→ did not grow to the end: ${JSON.stringify([before, right])}`);
+    assert.ok(Math.abs(right.top - before.top) < 0.2 && Math.abs(right.bottom - before.bottom) < 0.2 || rotation === 30, `turned ${rotation}°, Alt+→ grew across`);
+    const down = box({ ...t, ...sizedByKey(t, 0, 10) });
+    assert.ok(Math.abs(down.top - before.top) < 0.2 && down.bottom - before.bottom > 5, `turned ${rotation}°, Alt+↓ did not grow downwards`);
+  }
+  assert.deepEqual(sizedByKey(note, 10, 0), { x: 0, y: 0, width: 210, height: 100 }, 'an unturned note grows from its corner, as before');
+  assert.deepEqual(sizedByKey(note, -500, 0).width, 24, 'a note shrank under a handle\'s side');
 });
