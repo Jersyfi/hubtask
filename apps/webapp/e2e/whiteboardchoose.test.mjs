@@ -593,6 +593,16 @@ test('chromium: the bar holds each kind\'s row in the concept\'s order, the lock
   const lockedBar = await page.locator('[data-board-bar]').boundingBox();
   assert.ok(lockedBar.y + lockedBar.height <= mark.y, `the bar covers the lock mark: ${JSON.stringify([lockedBar, mark])}`);
   assert.ok(corner.y - (lockedBar.y + lockedBar.height) >= 18, `the bar stands ${corner.y - (lockedBar.y + lockedBar.height)} px above the box`);
+  // Hovered, the mark says its name and what a lock does in the design system's bubble, under the
+  // mark, and keeps its own name (scenes select and states).
+  await page.mouse.move(mark.x + mark.width / 2, mark.y + mark.height / 2);
+  const bubble = page.getByRole('tooltip').filter({ hasText: 'Not moved, changed or removed until someone unlocks it.' });
+  await bubble.waitFor();
+  assert.match(await bubble.textContent(), /^Locked/u);
+  const said = await bubble.boundingBox();
+  assert.ok(said.y >= mark.y + mark.height - 1 && Math.abs(said.x + said.width / 2 - corner.x) < 2, `the lock's bubble does not stand under its mark: ${JSON.stringify([said, mark])}`);
+  assert.equal(await lockMark.getAttribute('aria-describedby'), await bubble.getAttribute('id'));
+  assert.equal(await canvas.locator('[data-lock-mark] title').count(), 0, 'the mark keeps a native title beside its bubble');
   // A stroke has its eight grips, and keeps its ink; a chosen connector draws its head in the accent, as its line.
   await page.keyboard.press('Escape');
   await click(100, 300);

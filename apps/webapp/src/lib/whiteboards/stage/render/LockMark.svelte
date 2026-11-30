@@ -3,6 +3,8 @@
 <script lang="ts">
   // A locked object's mark (W-10, `specification-client.md` §5.4): the lock at its box's top end
   // corner, the same size on the screen at every zoom. It names no person: a lock is a yes or no.
+  // Its bubble is `chrome/LockTips.svelte`'s: hovered, the disc takes the pointer for it, and a
+  // press still reaches the board below, which picks by the point.
   import { DrawnIcon } from '@hubtask/design-system/components';
   import type { Element } from '@hubtask/whiteboard';
 
@@ -12,7 +14,6 @@
 </script>
 
 <g class="lock-mark" transform={`translate(${e.x + e.width} ${e.y}) scale(${1 / zoom})`} role="img" aria-label={t('app.whiteboards.locked')} data-lock-mark>
-  <title>{t('app.whiteboards.locked')}: {t('app.whiteboards.locked_detail')}</title>
   <circle class="disc" />
   <DrawnIcon name="lock" class="glyph" />
 </g>
@@ -20,6 +21,6 @@
 <style>
   /* Drawn in the screen's pixels: every length is a token. */
   .lock-mark { pointer-events: none; }
-  .disc { r: var(--sp-150); fill: var(--bg-raised); stroke: var(--border-default); stroke-width: var(--bw-hairline); }
+  .disc { pointer-events: auto; r: var(--sp-150); fill: var(--bg-raised); stroke: var(--border-default); stroke-width: var(--bw-hairline); }
   .lock-mark :global(.glyph) { color: var(--text-subtle); stroke-width: var(--bw-ring); }
 </style>

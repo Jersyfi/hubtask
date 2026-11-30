@@ -45,6 +45,7 @@
   import RestoreDialog from './chrome/dialogs/RestoreDialog.svelte';
   import TemplateDialog from './chrome/dialogs/TemplateDialog.svelte';
   import ViewIsland from './chrome/ViewIsland.svelte';
+  import LockTips from './chrome/LockTips.svelte';
   import SelectionBar from './chrome/SelectionBar.svelte';
   import BoardPane from './chrome/panes/BoardPane.svelte';
   import SessionStrip from './chrome/SessionStrip.svelte';
@@ -227,6 +228,8 @@
     <TouchHint {store} />
 
     <ViewIsland {store} {presence} />
+
+    <LockTips {store} />
 
     <BoardPane {store} {sessionState} {presence} />
   </div>
