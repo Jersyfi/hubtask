@@ -27,3 +27,10 @@ test('a card draws the entry\'s state mark before its title, on the title\'s lin
   assert.match(head, /\{#if state\}<span class="state">\{@render state\(\)\}<\/span>\{\/if\}/, 'the mark stands in the head');
   assert.ok(head.indexOf('render state()') < head.indexOf('class="title"'), 'before the title');
 });
+
+test('a card\'s parent takes its own line, and the bar stands under it before the count (scenes #s5, #s6e)', () => {
+  const source = fs.readFileSync(path.join(sourceDir, 'WorkItemCard.svelte'), 'utf8');
+  const markup = source.split('<style>')[0];
+  assert.match(style, /\.parent \{[^}]*flex: 1 0 100%;/, 'the parent fills its line');
+  assert.ok(markup.indexOf('class="meter"') < markup.indexOf('class="count"'), 'the bar first, then the count');
+});

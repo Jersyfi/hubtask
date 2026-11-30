@@ -61,11 +61,11 @@
      * its first line (scene #s10c). A card that carries its level's tile draws none (#s5, #s6e).
      */
     state?: Snippet;
-    /** The entry's parent, a `ParentChip`, first in the footer line (scene #s5). */
+    /** The entry's parent, a `ParentChip`, on the footer's first line, alone (scenes #s5, #s6e). */
     parent?: Snippet;
     /**
-     * The children done and in all, as the server counted them for this reader: the count in
-     * words (`progressLabel`, "2 of 3") and a short bar after the parent. Without children, neither.
+     * The children done and in all, as the server counted them for this reader: a short bar and
+     * the count in words (`progressLabel`, "2 of 3") under the parent. Without children, neither.
      */
     done?: number;
     total?: number;
@@ -142,8 +142,8 @@
       <div class="footer">
         {#if parent}<span class="parent">{@render parent()}</span>{/if}
         {#if progress && progressLabel}
-          <span class="count" aria-hidden="true">{progressLabel}</span>
           <span class="meter" data-done={progress.isDone ? '' : undefined}><ProgressBar label={progressLabel} value={progress.percent} size="sm" /></span>
+          <span class="count" aria-hidden="true">{progressLabel}</span>
         {/if}
         {#if footer}{@render footer()}{/if}
         {#if people}<span class="people">{@render people()}</span>{/if}
@@ -279,8 +279,9 @@
   .head :global(.tile) { margin-block-start: var(--sp-025); }
   .state { display: inline-flex; flex: none; }
 
-  /* The parent gives way first: its title loses its end before the count and the bar move. */
-  .parent { display: inline-flex; flex: 0 1 auto; min-inline-size: 0; max-inline-size: 100%; }
+  /* The parent has the footer's first line to itself; the bar and the count stand under it, as #s5
+     and #s6e draw them. Its title loses its end before the chip leaves the card. */
+  .parent { display: inline-flex; flex: 1 0 100%; min-inline-size: 0; max-inline-size: 100%; }
 
   .count {
     flex: none;

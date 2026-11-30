@@ -41,20 +41,20 @@ export const zones: Story = {
 export const withParent: Story = {
   name: 'With parent',
   about:
-    'Scene #s5: the entry’s level as a tile before its title, and its parent as a `ParentChip` first in the footer line; an entry without one says *No parent* in the dashed chip.',
+    'Scene #s5: the entry’s level as a tile before its title, and its parent as a `ParentChip` on the footer’s first line, alone; an entry without one says *No parent* in the dashed chip.',
   args: { mode: 'withParent' },
 };
 
 export const withChildren: Story = {
   name: 'With children',
   about:
-    'The children done of all as the server counted them for this reader, “2 of 3” and a short bar, in the success accent once every child is done. The track is set into the card, the sunken surface, so a card at “0 of 2” still shows its bar in dark. An entry without children draws neither - no “0 of 0” on a card (`cardProgressOf`).',
+    'The children done of all as the server counted them for this reader, a short bar and “2 of 3”, in the success accent once every child is done. The track is set into the card, the sunken surface, so a card at “0 of 2” still shows its bar in dark. An entry without children draws neither - no “0 of 0” on a card (`cardProgressOf`).',
   args: { mode: 'withChildren' },
 };
 
 export const both: Story = {
   name: 'Both',
-  about: 'Scene #s5 as drawn: the parent, then the count and the bar, the people at the line’s end. The parent’s title loses its end first.',
+  about: 'Scenes #s5 and #s6e as drawn: the parent on a line of its own, under it the bar and the count, the people at that line’s end. The parent’s title loses its end first.',
   args: { mode: 'both' },
 };
 
