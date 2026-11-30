@@ -4,7 +4,7 @@
   // A connector: its route between its ends (§6.2), in its colour, width and style, a head at
   // each end by the marker of its kind and colour (§6.3), and its label half way along on a pill
   // of the canvas's colour, so the line does not cross the words (§6.4).
-  import { NOTE_PADDING, headId, labelBox, pointAlong, routeOf, textSizeOf, type Element, type Head } from '@hubtask/whiteboard';
+  import { NOTE_PADDING, headId, labelBox, plainOf, pointAlong, routeOf, textSizeOf, type Element, type Head } from '@hubtask/whiteboard';
 
   import type { RenderContext } from './context.ts';
   import Words from './Words.svelte';
@@ -41,8 +41,12 @@
     {@const left = at.x - labelBox(e).width / 2}
     {@const first = Math.min(...label.lines.map((line) => line.x))}
     {@const inner = label.height - 2 * NOTE_PADDING}
-    <rect class="label-pill" x={left + first - label.size / 2} y={at.y - inner / 2 - label.size / 4} width={wide + label.size} height={inner + label.size / 2} rx={label.size / 2} data-board-label />
-    <Words layout={label} originX={left} originY={at.y - label.height / 2} {detail} isLive needsModifier={ctx.isWritable} />
+    <!-- A label cut after its third line names its whole words in the pill's tooltip (§6.4). -->
+    <g class="label">
+      {#if label.isCut}<title>{plainOf(e.text ?? '')}</title>{/if}
+      <rect class="label-pill" x={left + first - label.size / 2} y={at.y - inner / 2 - label.size / 4} width={wide + label.size} height={inner + label.size / 2} rx={label.size / 2} data-board-label />
+      <Words layout={label} originX={left} originY={at.y - label.height / 2} {detail} isLive needsModifier={ctx.isWritable} />
+    </g>
   {/if}
 </g>
 

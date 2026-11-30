@@ -44,7 +44,7 @@ export type { Box, Point, Viewport } from './geometry.ts';
 export { linkHost, lines, toSvg } from './svg.ts';
 export {
   BOX_ONLY_PX, CHIP_INSET, CHIP_ROUND, DEFAULT_TEXT_SIZE, LEAST_BOX, FAR_OUT_PX, LINE_HEIGHT, LIST_INDENT, MAKER_LINE, MAX_TEXT_SIZE, MIN_TEXT_SIZE, NOTE_PADDING, SIZED_KINDS, SIZE_NAMES, TEXT_ALIGNS, TEXT_PADDING, TEXT_SIZES,
-  MAX_TEXT_RUNES, detailOf, docOfText, grownHeight, layoutOf, layoutText, nearestStep, plainOf, runeCount, runsOf, scaledSize, storedText, shapeInner, stepped, textAlignOf, textOfDoc, textSizeOf, wholeSize, wordsBox, wordsTop,
+  LABEL_LINES, MAX_TEXT_RUNES, detailOf, docOfText, grownHeight, layoutOf, layoutText, nearestStep, plainOf, runeCount, runsOf, scaledSize, storedText, shapeInner, stepped, textAlignOf, textOfDoc, textSizeOf, wholeSize, wordsBox, wordsTop,
 } from './text.ts';
 export type { Chip, ChipName, FontKey, Measurer, Paragraph, PlacedRun, Run, TextAlign, TextBox, TextLayout, TextLine, WordsBox } from './text.ts';
 export type { CardWords, Colours, PictureOptions } from './svg.ts';

@@ -93,6 +93,10 @@ export interface TextBox {
   size: number;
   align: TextAlign;
   padding: number;
+  /** The most lines drawn; the last of them ends with an ellipsis where the words go on (a label, §6.4). */
+  most?: number;
+  /** Whether a line starting with `- ` or `1. ` is a list item; a label's is drawn as written (§6.4). */
+  hasLists?: boolean;
 }
 
 /** A drawn piece of a line: its words, where it starts from the box's left edge, and its marks. */
@@ -117,6 +121,8 @@ export interface TextLine {
 
 export interface TextLayout {
   lines: TextLine[];
+  /** Words past the most lines, left out and ended with an ellipsis. */
+  isCut?: true;
   /** `2·padding + lines·1.3·size`: every line is inside it. */
   height: number;
   size: number;
@@ -160,14 +166,14 @@ interface Source { source: string; words: string; chip?: Chip }
  * and a backslash escapes only the characters §2.4 lists (`specification.md` §2.4): every other
  * character a person wrote is drawn.
  */
-export function runsOf(markdown: string): Paragraph[] {
-  return linesOf(markdown).map(({ list, rest }) => ({ ...(list ? { list } : {}), runs: inlineRuns(rest, !list) }));
+export function runsOf(markdown: string, hasLists = true): Paragraph[] {
+  return linesOf(markdown, hasLists).map(({ list, rest }) => ({ ...(list ? { list } : {}), runs: inlineRuns(rest, !list) }));
 }
 
-function linesOf(markdown: string): { list?: Paragraph['list']; rest: string }[] {
+function linesOf(markdown: string, hasLists = true): { list?: Paragraph['list']; rest: string }[] {
   return markdown.replace(/\r\n?/gu, '\n').split('\n').map((line) => {
-    const bullet = BULLET.exec(line);
-    const number = bullet ? undefined : NUMBER.exec(line);
+    const bullet = hasLists ? BULLET.exec(line) : null;
+    const number = bullet || !hasLists ? undefined : NUMBER.exec(line);
     const rest = bullet ? bullet[1] ?? '' : number ? number[2] ?? '' : line;
     const list = bullet ? { kind: 'bullet' as const, n: 0 } : number ? { kind: 'number' as const, n: Number(number[1]), digits: number[1] ?? '' } : undefined;
     return { ...(list ? { list } : {}), rest };
@@ -355,7 +361,7 @@ export function layoutText(markdown: string, box: TextBox, measure: Measurer, ch
   const { size, padding, align } = box;
   const step = size * LINE_HEIGHT;
   const lines: TextLine[] = [];
-  for (const paragraph of runsOf(markdown)) {
+  for (const paragraph of runsOf(markdown, box.hasLists ?? true)) {
     const marker = paragraph.list ? markerOf(paragraph.list) : undefined;
     const markerWidth = marker ? measure.width(marker, { size }) : 0;
     const indent = marker ? Math.max(LIST_INDENT * size, markerWidth + 0.5 * size) : 0;
@@ -451,7 +457,41 @@ export function layoutText(markdown: string, box: TextBox, measure: Measurer, ch
     }
     flush(false);
   }
+  if (box.most !== undefined && lines.length > box.most) return cut(lines, box, measure);
   return { lines, height: 2 * padding + lines.length * step, size };
+}
+
+const ELLIPSIS = '…';
+
+/** The first `most` lines, the last ended with an ellipsis inside the box's width. */
+function cut(all: readonly TextLine[], box: TextBox, measure: Measurer): TextLayout {
+  const { size, padding, align } = box;
+  const most = box.most ?? all.length;
+  const lines = all.slice(0, most).map((line) => ({ ...line, runs: line.runs.map((run) => ({ ...run })) }));
+  const last = lines.at(-1) as TextLine;
+  const room = box.width - 2 * padding;
+  const start = last.runs[0]?.x ?? last.x;
+  for (;;) {
+    const tail = last.runs.at(-1);
+    if (!tail) break;
+    const font = fontOf(tail.run, size);
+    const text = tail.text.replace(/\s+$/u, '');
+    const width = measure.width(text + ELLIPSIS, font);
+    if (tail.x - start + width <= room || (text === '' && last.runs.length === 1)) {
+      tail.text = text + ELLIPSIS;
+      tail.width = width;
+      break;
+    }
+    // Shortened by a grapheme, or the run dropped once it is empty.
+    const parts = [...graphemes.segment(text)].map((each) => each.segment);
+    if (parts.length <= 1 && last.runs.length > 1) { last.runs.pop(); continue; }
+    tail.text = parts.slice(0, -1).join('');
+  }
+  const width = last.runs.reduce((end, run) => Math.max(end, run.x - start + run.width), 0);
+  const left = align === 'CENTER' ? (box.width - width) / 2 : align === 'RIGHT' ? box.width - padding - width : last.x;
+  for (const run of last.runs) run.x += left - start;
+  lines[lines.length - 1] = { ...last, x: left, width };
+  return { lines, height: 2 * padding + lines.length * size * LINE_HEIGHT, size, isCut: true };
 }
 
 function trailing(piece: Piece, size: number, measure: Measurer): number {
@@ -525,8 +565,12 @@ export function wordsBox(e: Element): WordsBox {
 /** The layout of an object's words in its box. */
 export function layoutOf(e: Element, measure: Measurer, chipName?: ChipName): TextLayout {
   const box = wordsBox(e);
-  return layoutText(e.text ?? '', { width: box.width, size: textSizeOf(e), align: textAlignOf(e), padding: box.padding }, measure, chipName);
+  const label = e.kind === 'CONNECTOR' ? { most: LABEL_LINES, hasLists: false } : {};
+  return layoutText(e.text ?? '', { width: box.width, size: textSizeOf(e), align: textAlignOf(e), padding: box.padding, ...label }, measure, chipName);
 }
+
+/** A connector's label draws at most three lines, the rest cut with an ellipsis; its field holds it whole (§6.4). */
+export const LABEL_LINES = 3;
 
 /**
  * Where a laid-out text's first line stands from the top of the object: a shape's words are
@@ -592,9 +636,9 @@ export function detailOf(size: number, zoom: number, side: number): 'words' | 'b
  * the field's marks, and every other construct a `source` node that keeps its characters and shows
  * the words the board draws (a chip its name).
  */
-export function docOfText(markdown: string, chipName?: ChipName): DocNode {
+export function docOfText(markdown: string, chipName?: ChipName, hasLists = true): DocNode {
   const content: DocNode[] = [];
-  for (const { list, rest } of linesOf(markdown)) {
+  for (const { list, rest } of linesOf(markdown, hasLists)) {
     const inline = inlineNodes(rest, !list).map((node): DocNode => {
       if (node.type !== 'source') return node;
       const source = node.attrs as unknown as Source;

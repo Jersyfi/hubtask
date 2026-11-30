@@ -1187,6 +1187,13 @@ by five kinds are at most fifty-five small definitions. The export writes the sa
 * It is edited like any text: double click on the connector, or Enter on the chosen connector
   (S-10); the field of §4.5 opens at the label's place, empty for a connector without one.
 
+**As C built it.** §6.4 named the width and not the lines: a long label covered the objects beside
+the line. A label draws at most three lines; where its words go on, the third ends with an
+ellipsis, and the pill names the whole label in its tooltip; the field holds it whole. A label
+takes bold, italic, strike and links, and no list: its field's bar has no list and no alignment
+(a label stands centred), `- ` and `1. ` typed stay those characters, and a label stored with list
+syntax is drawn as written (`layoutOf`, `LABEL_LINES`).
+
 ### 6.5 Choosing, dragging, re-attaching
 
 * **Choosing:** a press within `8 screen px` of the path (`22` coarse) chooses it; objects win over

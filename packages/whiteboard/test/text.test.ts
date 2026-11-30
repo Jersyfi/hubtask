@@ -453,3 +453,20 @@ test('every outline keeps its words inside the line it draws, at two sizes, shor
   }
   assert.deepEqual(out, []);
 });
+
+test('a label draws at most three lines, the last ended with an ellipsis inside its width; a list is drawn as written (§6.4)', async () => {
+  const { labelBox, LABEL_LINES } = await import('../src/index.ts');
+  const connector: Element = { id: 'c', kind: 'CONNECTOR', x: 0, y: 0, width: 0, height: 0 };
+  const long = 'Dies ist eine sehr lange Beschriftung, die nicht mehr in eine Zeile passt und weiter und weiter geht, bis sie wirklich lang ist und noch länger';
+  const cut = layoutOf(labelBox({ ...connector, text: long }), fixed);
+  assert.equal(cut.lines.length, LABEL_LINES);
+  assert.equal(cut.isCut, true);
+  const last = cut.lines.at(-1);
+  assert.ok(last?.runs.at(-1)?.text.endsWith('…'), JSON.stringify(last));
+  for (const line of cut.lines) assert.ok(line.x >= 0 && line.x + line.width <= 240 + 0.5, `${line.x} + ${line.width}`);
+  const short = layoutOf(labelBox({ ...connector, text: 'ja, mit Passkey' }), fixed);
+  assert.equal(short.isCut, undefined);
+  assert.equal(short.lines.length, 1);
+  const listed = layoutOf(labelBox({ ...connector, text: 'fett\n- eins\n1. zwei' }), fixed);
+  assert.deepEqual(listed.lines.map((line) => [line.marker, line.runs.map((run) => run.text).join('')]), [[undefined, 'fett'], [undefined, '- eins'], [undefined, '1. zwei']]);
+});
