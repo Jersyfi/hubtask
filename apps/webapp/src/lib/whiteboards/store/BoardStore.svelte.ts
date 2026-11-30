@@ -18,7 +18,7 @@ import type {
   ReferenceTarget, WhiteboardBacklinkList, WhiteboardComment, WhiteboardRead, WhiteboardVersion,
 } from '@hubtask/sync-engine';
 import {
-  zoomAt, FAILURES_BEFORE_SILENCE, LEAVE_SAVE_MS, TURNING, WRITES, WRITES_FIELD, DEFAULT_SIZE, alignBoxes, bounds, box, copy, distribute, elementId, fit, inside, isKnownKind,
+  zoomAt, FAILURES_BEFORE_SILENCE, LEAVE_SAVE_MS, TURNING, WRITES, WRITES_FIELD, DEFAULT_SIZE, alignBoxes, bounds, box, copy, distribute, elementId, fit, isKnownKind, nestedFrameZ,
   isSaver, normalTurn, owesSave, paste, tidyGrid, turnOf, waitFor, template, withGroups,
   type Align, type Box, type Element, type ElementKind, type Moves, type Order, type Point, type Shape, type TemplateName, type Viewport,
 } from '@hubtask/whiteboard';
@@ -459,10 +459,9 @@ export class BoardStore {
       toast.show({ text: t('whiteboards.too_many_elements', { maximum: '5000' }), tone: 'danger' });
       return undefined;
     }
-    // A frame drawn round other frames lies under them, so an inner frame stays over the outer (§3.3).
-    const held = kind === 'FRAME' ? inside(this.elements.filter((e) => e.kind === 'FRAME' && e.id !== element.id), box(element)) : [];
-    const low = Math.min(...held.map((e) => this.model.entry(e.id)?.z ?? Number.POSITIVE_INFINITY));
-    if (Number.isFinite(low)) this.model.setZ(element.id, low - 1);
+    // A frame drawn round other frames lies under them and over the frames round it (§3.3).
+    const z = kind === 'FRAME' ? nestedFrameZ(box(element), this.model.entries().filter((row) => row.element.id !== element.id)) : undefined;
+    if (z !== undefined) this.model.setZ(element.id, z);
     this.choose([element.id]);
     return element.id;
   }

@@ -6,7 +6,7 @@ import test from 'node:test';
 
 import * as Y from 'yjs';
 
-import { Board, SceneIndex, type Element, type Ranked } from '../src/index.ts';
+import { Board, SceneIndex, box, nestedFrameZ, type Element, type Ranked } from '../src/index.ts';
 
 const note = (id: string, x = 0): Element => ({ id, kind: 'STICKY', x, y: 0, width: 160, height: 160, text: id });
 const frame = (id: string): Element => ({ id, kind: 'FRAME', x: 0, y: 0, width: 800, height: 560, text: id });
@@ -142,4 +142,21 @@ test('names the frames that wholly hold a box, nested ones included', () => {
   const index = new SceneIndex([{ element: outer, z: 1 }, { element: inner, z: 2 }, { element: note('n', 120), z: 3 }]);
   assert.deepEqual(index.framesHolding({ left: 120, top: 120, right: 280, bottom: 280 }).map((e) => e.id), ['outer', 'inner']);
   assert.deepEqual(index.framesHolding({ left: 450, top: 120, right: 610, bottom: 280 }).map((e) => e.id), ['outer'], 'a box across the inner frame\'s edge lies in it');
+});
+
+test('a frame drawn between an outer and an inner frame lies over the outer and under the inner (§3.3)', () => {
+  // Reported: O, then I in it, then M round I took the outer frame's z and fell under it by identifier.
+  const board = new Board(new Y.Doc());
+  board.add({ id: 'O', kind: 'FRAME', x: 0, y: 0, width: 1000, height: 1000 });
+  board.add({ id: 'I', kind: 'FRAME', x: 400, y: 400, width: 100, height: 100 });
+  const middle: Element = { id: 'M', kind: 'FRAME', x: 300, y: 300, width: 300, height: 300 };
+  board.add(middle);
+  const z = nestedFrameZ(box(middle), board.entries().filter((row) => row.element.id !== 'M'));
+  assert.equal(z, 1.5);
+  board.setZ('M', z as number);
+  assert.deepEqual(board.elements().map((e) => e.id), ['O', 'M', 'I']);
+  // Round nothing it is put on top, as any new object.
+  assert.equal(nestedFrameZ({ left: 2000, top: 0, right: 2100, bottom: 100 }, board.entries()), undefined);
+  // Round the outer frame it goes under all.
+  assert.equal(nestedFrameZ({ left: -10, top: -10, right: 1100, bottom: 1100 }, board.entries()), 0);
 });

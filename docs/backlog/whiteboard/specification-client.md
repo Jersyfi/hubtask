@@ -591,8 +591,10 @@ words in the same second; it is accepted, not built against.
 
 * **Drawing order** is two layers: every frame (by `z`, then id), then every other object (by
   `z`, then id). A frame therefore lies under what it holds whenever it is drawn (§5.7, L-6). A
-  frame put round other frames takes `z = min(z of the frames it wholly holds) − 1`, so an inner
-  frame stays over the outer one.
+  frame put round other frames lies under every frame it wholly holds and over every frame that
+  wholly holds it: `z = (max(z of the frames holding it) + min(z of the frames it holds)) / 2`,
+  or `min − 1` where no frame holds it (`nestedFrameZ`), so no tie between nested frames is left
+  to the identifiers and an inner frame stays over the outer one.
 * **The saved scene** is the objects in drawing order, without `z`, `by` and `covered`, with every
   other key as the live document holds it — the known members and any member or kind the client
   does not know (A-10). A nested `cells` map is written as `specification.md` §2 sets the wire

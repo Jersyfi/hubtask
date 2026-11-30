@@ -24,6 +24,26 @@ function before(a: Ranked, b: Ranked): number {
   return layerOf(a.element) - layerOf(b.element) || a.z - b.z || (a.element.id < b.element.id ? -1 : a.element.id > b.element.id ? 1 : 0);
 }
 
+const holds = (outer: Box, inner: Box) => inner.left >= outer.left && inner.top >= outer.top && inner.right <= outer.right && inner.bottom <= outer.bottom;
+
+/**
+ * The `z` of a frame put among other frames (§3.3): over every frame that wholly holds it and under
+ * every frame it wholly holds, strictly, so no tie with either is left to the identifiers;
+ * undefined where it holds no frame and the top of the layer serves.
+ */
+export function nestedFrameZ(own: Box, frames: readonly Ranked[]): number | undefined {
+  let over = Number.NEGATIVE_INFINITY;
+  let under = Number.POSITIVE_INFINITY;
+  for (const { element, z } of frames) {
+    if (element.kind !== 'FRAME') continue;
+    const b = box(element);
+    if (holds(b, own)) over = Math.max(over, z);
+    else if (holds(own, b)) under = Math.min(under, z);
+  }
+  if (!Number.isFinite(under)) return undefined;
+  return Number.isFinite(over) && over < under ? (over + under) / 2 : under - 1;
+}
+
 export class SceneIndex {
   #rows: Ranked[];
   readonly #byId = new Map<string, Ranked>();

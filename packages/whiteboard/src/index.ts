@@ -13,7 +13,7 @@ export {
 } from './scene.ts';
 export type { Element, ElementKind, Head, Pen, Route, Shape } from './scene.ts';
 export { FAILURES_BEFORE_SILENCE, LEAVE_SAVE_MS, LONGEST_WAIT_MS, PAUSE_MS, WRITES, WRITES_FIELD, isSaver, owesSave, pauseFor, waitFor } from './saver.ts';
-export { SceneIndex } from './sceneindex.ts';
+export { SceneIndex, nestedFrameZ } from './sceneindex.ts';
 export type { Order, Ranked } from './sceneindex.ts';
 export { TURNING, TURN_STEP, cornersOf, normalTurn, toLocal, toWorld, turnOf, turnTransform, turned, worldBox } from './rotation.ts';
 export { ALIGNS, alignBoxes, distribute, equalGaps, tidyGrid } from './arrange.ts';
