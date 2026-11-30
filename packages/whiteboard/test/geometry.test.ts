@@ -167,3 +167,18 @@ test('a point on a connector\'s line hits the connector, an object over it and i
   const [middle] = connectorPoints(curved, new Map([a, b, curved].map((e) => [e.id, e]))).slice(8, 9);
   assert.equal(hit([frame, a, b, curved], middle!)?.id, 'l');
 });
+
+test('the export draws a connector\'s width, style, heads and labelled pill, and a shape\'s line and fill, as the screen does', () => {
+  const counted: Measurer = { epoch: 0, width: (text, font) => [...text].length * font.size * 0.55 };
+  const a: Element = { id: 'a', kind: 'SHAPE', x: 0, y: 0, width: 100, height: 60, stroke_width: 'THICK', stroke_style: 'DOTTED', stroke_token: 'teal', fill: 'NONE' };
+  const b: Element = { id: 'b', kind: 'SHAPE', x: 400, y: 0, width: 100, height: 60 };
+  const line: Element = { id: 'l', kind: 'CONNECTOR', from: 'a', to: 'b', route: 'ELBOW', start: 'CIRCLE', end: 'TRIANGLE', stroke_width: 'THICK', stroke_style: 'DASHED', color_token: 'red', text: 'yes', x: 0, y: 0, width: 0, height: 0 };
+  const svg = toSvg([a, b, line], {
+    title: 't', colours: { paper: 'paper', ink: 'ink', line: 'line', surface: 'surface', label: () => undefined, labelInk: (token) => `${token}-ink` }, unavailable: '-', margin: 0,
+    layout: (e) => layoutOf(e, counted), widths: { THIN: 1.5, MEDIUM: 1.75, THICK: 3 },
+  });
+  assert.match(svg, /<path d="M 100 30 L 400 30" fill="none" stroke="red-ink" stroke-width="3" stroke-dasharray="7 5.3" stroke-linejoin="round" marker-start="url\(#wb-head-circle-red\)" marker-end="url\(#wb-head-triangle-red\)"\/>/u);
+  assert.match(svg, /<marker id="wb-head-circle-red" [^>]*><path d="[^"]+" fill="red-ink"\/>/u);
+  assert.match(svg, /<rect x="[\d.]+" y="[\d.]+" width="[\d.]+" height="[\d.]+" rx="7" fill="paper"\/><text[^>]*><tspan[^>]*>yes</u, 'the label stands on no pill, or not at its size');
+  assert.match(svg, /<path d="[^"]+" fill="none" stroke="teal-ink" stroke-width="3" stroke-dasharray="0 5.3" stroke-linecap="round"\/>/u, 'the shape\'s line is not drawn');
+});

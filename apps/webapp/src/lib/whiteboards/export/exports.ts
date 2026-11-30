@@ -6,6 +6,7 @@
  * chosen frame or the selection.
  */
 
+import { tokenLength } from '@hubtask/design-system/components';
 import { layoutOf, pdfOfJpeg, toSvg, withinFrame, type Element } from '@hubtask/whiteboard';
 
 import { media } from '../../data/media.svelte.ts';
@@ -75,6 +76,8 @@ async function svgOf(store: BoardStore, part: Which): Promise<string> {
     // The screen's lines (`specification-client.md` §4.6): laid out by the measurer the board draws with.
     layout: (e) => layoutOf(e, measurer, (ref) => store.chipName(ref)),
     fontFamily: getComputedStyle(document.documentElement).getPropertyValue('--font-ui').trim() || 'sans-serif',
+    // The lines' widths the board draws (`layout.line.*`), read from the page's tokens.
+    widths: { THIN: tokenLength('--layout-line-thin'), MEDIUM: tokenLength('--layout-line-medium'), THICK: tokenLength('--layout-line-thick') },
     card: (id) => {
       const target = store.cards.get(id.toLowerCase());
       return target?.available ? { title: target.title ?? '', key: target.key ?? null, completed: target.completed ?? false } : undefined;
