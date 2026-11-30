@@ -357,6 +357,9 @@ test('chromium: laned by epic, a card shows its epic from the lane\'s head and i
   const pay = cardOf(page, 'Pay with a saved card');
   assert.match(await pay.textContent(), /2 of 3/, 'its children done, in words');
   assert.equal(await pay.getByRole('progressbar', { name: '2 of 3' }).count(), 1, 'and as a bar');
+  // #s5, #s6e: the bar stands under the chip, at the card's start, the count after it.
+  const [chip, bar, words] = [await pay.getByRole('link', { name: 'Checkout redesign', exact: true }).boundingBox(), await pay.getByRole('progressbar', { name: '2 of 3' }).boundingBox(), await pay.getByText('2 of 3', { exact: true }).boundingBox()];
+  assert.ok(bar.y >= chip.y + chip.height && words.y >= chip.y + chip.height && bar.x <= chip.x + 1 && words.x > bar.x, `the bar under the chip, then the count: ${JSON.stringify({ chip, bar, words })}`);
   assert.equal(await cardOf(page, 'Wording of the store page').getByRole('progressbar').count(), 0, 'no bar without children');
   assert.equal(await pay.locator('.footer .count svg').count(), 0, 'the progress, not the parts\' count a second time');
   assert.deepEqual(errors(), []);
