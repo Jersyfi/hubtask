@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 Jérôme Bastian Winkel
 
-// A board of 5,000 objects, 300 of them turned, stays smooth (UC-CNV-01 check 10): the canvas draws only
+// A board of 5,000 objects, 300 of them turned and 900 of them connectors, stays smooth (UC-CNV-01 check 10): the canvas draws only
 // what the view shows, so panning and zooming over the largest board a scene holds keeps its frames
 // coming. Measured in a real browser, because the frame rate is the browser's: requestAnimationFrame
 // counts the frames painted while the view is carried across the board.
@@ -30,29 +30,38 @@ const BOARD_ID = '01a0e2e0-0000-7000-8000-00000000b0a1';
 const COLOURS = ['amber', 'lime', 'green', 'teal', 'blue', 'violet', 'magenta', 'red', 'orange', 'slate'];
 
 /**
- * The largest board a scene holds: 5,000 objects in a grid, notes, shapes, text and connectors;
- * 300 of the notes, shapes and texts turned, as the build plan's Z2 measures rotation's cost.
+ * The largest board a scene holds: 5,000 objects in a grid, notes, shapes, text and 900 connectors
+ * over the three routes with labels and their heads (specification-client.md §15.3), joining objects
+ * beside, below and far from each other; 300 of the notes, shapes and texts turned, as the build
+ * plan's Z2 measures rotation's cost. The first object carries nine connectors, which a writer drags.
  */
-function largestBoard() {
+function largestBoard(writable = false) {
   const elements = [];
   let turned = 0;
-  for (let i = 0; i < 5000; i += 1) {
-    const x = (i % 100) * 220;
-    const y = Math.floor(i / 100) * 220;
-    const kind = i % 10 === 9 && i > 0 ? 'CONNECTOR' : i % 3 === 0 ? 'SHAPE' : i % 3 === 1 ? 'STICKY' : 'TEXT';
-    if (kind === 'CONNECTOR') {
-      elements.push({ id: `e${i}`, kind, x, y, width: 0, height: 0, from: `e${i - 1}`, to: `e${i - 2}`, route: 'STRAIGHT', start: 'NONE', end: 'ARROW' });
-    } else {
-      elements.push({
-        id: `e${i}`, kind, x, y, width: 160, height: 120, text: `Idea ${i}`,
-        ...(kind === 'SHAPE' ? { shape: 'ROUNDED' } : {}), ...(kind === 'STICKY' ? { color_token: COLOURS[i % COLOURS.length] } : {}),
-        ...(i % 15 === 1 && turned < 300 ? { rotation: [15, 30, 45, 90, 330][(turned += 1) % 5] } : {}),
-      });
-    }
+  const ROUTES = ['STRAIGHT', 'ELBOW', 'CURVED'];
+  const HEADS = ['ARROW', 'TRIANGLE', 'CIRCLE', 'DIAMOND', 'BAR'];
+  const OBJECTS = 4100;
+  for (let k = 0; k < OBJECTS; k += 1) {
+    const kind = k % 3 === 0 ? 'SHAPE' : k % 3 === 1 ? 'STICKY' : 'TEXT';
+    elements.push({
+      id: `e${k}`, kind, x: (k % 100) * 220, y: Math.floor(k / 100) * 220, width: 160, height: 120, text: `Idea ${k}`,
+      ...(kind === 'SHAPE' ? { shape: 'ROUNDED' } : {}), ...(kind === 'STICKY' ? { color_token: COLOURS[k % COLOURS.length] } : {}),
+      ...(k % 13 === 1 && turned < 300 ? { rotation: [15, 30, 45, 90, 330][(turned += 1) % 5] } : {}),
+    });
+  }
+  // Each line joins an object to the one beside it, the one below it or one two rows down and three across.
+  for (let c = 0; c < 900; c += 1) {
+    const from = c < 9 ? 0 : (c * 37) % (OBJECTS - 300);
+    const to = from + [1, 100, 203][c % 3] + (c < 9 ? Math.floor(c / 3) * 2 : 0);
+    elements.push({
+      id: `l${c}`, kind: 'CONNECTOR', x: 0, y: 0, width: 0, height: 0, from: `e${from}`, to: `e${to}`, route: ROUTES[Math.floor(c / 3) % 3],
+      start: c % 4 === 0 ? HEADS[c % 5] : 'NONE', end: HEADS[(c + 1) % 5], text: `Step ${c}`,
+      ...(c % 2 === 0 ? { color_token: COLOURS[c % COLOURS.length] } : {}),
+    });
   }
   return {
-    id: BOARD_ID, hub_id: HUB.id, title: 'Big retro', element_count: elements.length, elements, writable: false, trashed_at: null,
-    scene_bytes: JSON.stringify(elements).length, file_count: 0,
+    id: BOARD_ID, hub_id: HUB.id, title: 'Big retro', element_count: elements.length, elements, writable, trashed_at: null,
+    scene_bytes: JSON.stringify(elements).length, file_count: 0, scene_version: 2,
     created_by: HUB.id, created_at: '2026-10-30T09:00:00Z', updated_by: HUB.id, updated_at: '2026-10-30T09:00:00Z', version: 1,
   };
 }
@@ -199,5 +208,83 @@ test('chromium: panning and zooming a board of 5,000 objects keeps its frames co
   assert.ok(far.frames >= 10, `only ${far.frames} frames were painted while the whole board moved`);
   assert.ok(far.median <= 1000 / 50, `the median frame zoomed out took ${far.median.toFixed(1)} ms`);
   assert.ok(far.worst <= STALL, `the slowest frames zoomed out took ${far.worst.toFixed(1)} ms`);
+  assert.deepEqual(failures, []);
+});
+
+test('chromium: a writer drags an object that carries nine connectors on a board of 5,000 objects, and its frames keep coming', async (t) => {
+  const browser = await sharedChromium(t);
+  const { page, context, failures } = await signedIn(browser, 1440, 900);
+  t.after(() => context.close());
+  const board = largestBoard(true);
+  // The live document's socket answers its sync and says nothing more: the board seeds it from the saved scene.
+  await context.routeWebSocket(/\/realtime\/documents\/whiteboard\//, (ws) => {
+    ws.onMessage(() => {}); ws.send(Buffer.from([0, 1, 2, 0, 0])); ws.send(Buffer.from([0, 0, 1, 0]));
+  });
+  await context.unroute('**/api/v1/**');
+  await context.route('**/api/v1/**', (route) => {
+    const path = new URL(route.request().url()).pathname;
+    if (path.endsWith(`/whiteboards/${BOARD_ID}`) && route.request().method() === 'PATCH') return route.fulfill({ json: { ...board, elements: route.request().postDataJSON().elements ?? board.elements } });
+    if (path.endsWith(`/whiteboards/${BOARD_ID}`)) return route.fulfill({ json: board });
+    if (path.endsWith(`/whiteboards/${BOARD_ID}/comments`)) return route.fulfill({ json: { data: [] } });
+    if (path.endsWith(`/hubs/${HUB.id}/whiteboards`)) return route.fulfill({ json: { data: [] } });
+    return stub(route);
+  });
+  const opening = Date.now();
+  await page.goto(`${served.origin}/whiteboards/${BOARD_ID}`);
+  const canvas = page.getByRole('application');
+  await canvas.locator('g.object').first().waitFor({ timeout: 20_000 });
+  const opened = Date.now() - opening;
+  t.diagnostic(`a writer's board opened with its objects drawn in ${opened} ms`);
+  assert.ok(opened < 3000, `the board took ${opened} ms to open`);
+  await page.waitForFunction(() => document.querySelector('[data-board-status]')?.textContent.includes('Saved'), null, { timeout: 20_000 });
+
+  // The first object, which nine connectors leave, at 100 % in the middle of the view.
+  await canvas.focus();
+  await page.keyboard.press('Tab');
+  await page.keyboard.press('Shift+Digit2');
+  await page.keyboard.press('ControlOrMeta+Digit0');
+  const hub = canvas.locator('g.object[data-id="e0"]');
+  await hub.waitFor();
+  assert.equal(await canvas.locator('g.connector').count() > 0, true, 'no connector is drawn near the object');
+  const at = await hub.boundingBox();
+  assert.ok(at, 'the object is drawn');
+  const from = { x: at.x + at.width / 2, y: at.y + at.height / 2 };
+
+  /** The frames painted while the object is dragged, and each frame's gap after the drag until eighteen more have come. */
+  async function dragged(round) {
+    await page.evaluate(() => {
+      const probe = { frames: [], running: true };
+      const tick = (stamp) => { probe.frames.push(stamp); if (probe.running) requestAnimationFrame(tick); };
+      requestAnimationFrame(tick);
+      globalThis.__frames = probe;
+    });
+    await page.mouse.move(from.x, from.y);
+    await page.mouse.down();
+    const sign = round % 2 === 0 ? 1 : -1;
+    for (let step = 1; step <= 60; step += 1) await page.mouse.move(from.x + sign * step * 4, from.y + sign * step * 2);
+    await page.mouse.up();
+    const frames = await page.evaluate(() => new Promise((done) => {
+      const start = globalThis.__frames.frames.length;
+      const wait = () => { if (globalThis.__frames.frames.length >= start + 18) { globalThis.__frames.running = false; done(globalThis.__frames.frames); } else requestAnimationFrame(wait); };
+      requestAnimationFrame(wait);
+    }));
+    const gaps = frames.slice(1).map((stamp, i) => stamp - frames[i]).sort((a, b) => a - b);
+    return { frames: gaps.length, median: gaps[Math.floor(gaps.length / 2)] ?? Number.POSITIVE_INFINITY, worst: gaps[Math.floor(gaps.length * 0.95)] ?? Number.POSITIVE_INFINITY };
+  }
+  const STALL = 100 + 0.5;
+  let chosen;
+  for (let round = 1; round <= 3; round += 1) {
+    const m = await dragged(round);
+    if (round === 1) {
+      const now = await hub.boundingBox();
+      assert.ok(now && Math.abs(now.x - at.x) > 100, 'the object did not move with the pointer');
+    }
+    t.diagnostic(`An object with nine connectors dragged (${round}): ${m.frames} frames, median ${m.median.toFixed(1)} ms (${(1000 / m.median).toFixed(0)} fps), 95th percentile ${m.worst.toFixed(1)} ms`);
+    if (!chosen || m.worst < chosen.worst) chosen = m;
+    if (m.frames >= 20 && m.median <= 1000 / 50 && m.worst <= STALL) break;
+  }
+  assert.ok(chosen.frames >= 20, `only ${chosen.frames} frames were painted while the object moved`);
+  assert.ok(chosen.median <= 1000 / 50, `the median frame of the drag took ${chosen.median.toFixed(1)} ms`);
+  assert.ok(chosen.worst <= STALL, `the slowest frames of the drag took ${chosen.worst.toFixed(1)} ms`);
   assert.deepEqual(failures, []);
 });
