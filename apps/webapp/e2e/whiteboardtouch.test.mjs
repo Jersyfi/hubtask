@@ -6,7 +6,8 @@
 // moves it, a cancelled touch leaves no gesture open) and the long press of UC-CNV-04 check 9 (on
 // an object it opens the object's menu; on the empty board it starts the selection box). A tablet
 // at 820 px, and a phone at 390 and 360 px: its dock, and the selection's bar at the foot
-// (specification-client.md §11.2, §11.5, §11.6). Chromium.
+// (specification-client.md §11.2, §11.5, §11.6). A finger orders the frames pane's rows by a
+// row's grip, as the mouse does (§10.3). Chromium.
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -32,13 +33,20 @@ const board = {
   updated_by: OTHER.id, updated_at: '2026-11-29T09:00:00Z', version: 1, scene_version: 2,
 };
 
-async function open(browser, { width = 820, height = 1100, writable = true } = {}) {
+async function open(browser, { width = 820, height = 1100, writable = true, elements = ELEMENTS } = {}) {
   const { page, context, failures } = await signedIn(browser, width, height, { hasTouch: true });
+  const saved = [];
+  const boardOf = (all) => ({ ...board, elements: all, element_count: all.length, scene_bytes: JSON.stringify(all).length, writable });
   await context.routeWebSocket(/\/realtime\/documents\/whiteboard\//, (ws) => { ws.onMessage(() => {}); ws.send(Buffer.from([0, 1, 2, 0, 0])); ws.send(Buffer.from([0, 0, 1, 0])); });
   await context.unroute('**/api/v1/**');
   await context.route('**/api/v1/**', (route) => {
     const at = new URL(route.request().url()).pathname;
-    if (at.endsWith(`/whiteboards/${BOARD_ID}`)) return route.fulfill({ json: { ...board, writable } });
+    if (at.endsWith(`/whiteboards/${BOARD_ID}`) && route.request().method() === 'PATCH') {
+      const body = route.request().postDataJSON();
+      saved.push(body);
+      return route.fulfill({ json: boardOf(body.elements ?? elements) });
+    }
+    if (at.endsWith(`/whiteboards/${BOARD_ID}`)) return route.fulfill({ json: boardOf(elements) });
     if (at.endsWith(`/whiteboards/${BOARD_ID}/comments`)) return route.fulfill({ json: { data: [] } });
     if (at.endsWith('/meta/capabilities')) return route.fulfill({ json: { ...MANIFEST, modules_on: [...(MANIFEST.modules_on ?? []), 'WHITEBOARD'] } });
     if (/\/containers\/[^/]+\/modules$/.test(at)) return route.fulfill({ json: { modules_on: [...(MANIFEST.modules_on ?? []), 'WHITEBOARD'] } });
@@ -46,10 +54,10 @@ async function open(browser, { width = 820, height = 1100, writable = true } = {
   });
   await page.goto(`${served.origin}/whiteboards/${BOARD_ID}`);
   const canvas = page.getByRole('application');
-  await canvas.locator('g.object').first().waitFor({ timeout: 20_000 });
+  await canvas.locator('g.object, g.frame').first().waitFor({ timeout: 20_000 });
   const cdp = await context.newCDPSession(page);
   const touch = (type, points) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: points.map(([x, y], id) => ({ x, y, id })) });
-  return { page, context, failures, canvas, touch };
+  return { page, context, failures, canvas, touch, saved };
 }
 
 const viewOf = async (canvas) => (await canvas.getAttribute('viewBox')).split(/\s+/u).map(Number);
@@ -217,5 +225,41 @@ test('chromium 360 px: what does not fit the phone\'s foot folds under ⋯, in o
   await more.waitFor({ timeout: 5_000 });
   const first = (await more.getByRole('menuitem').allTextContents()).map((each) => each.trim()).slice(0, foot.folded.length);
   assert.equal(first.length, foot.folded.length, 'the menu does not begin with what folded');
+  assert.deepEqual(failures, []);
+});
+
+test('chromium: a finger drags a frames-pane row by its grip, the row lifted, and the drop writes every slide (§10.3)', async (t) => {
+  const browser = await sharedChromium(t);
+  const frames = [
+    { id: 'fa', kind: 'FRAME', x: 0, y: 0, width: 400, height: 300, text: 'Alpha' },
+    { id: 'fb', kind: 'FRAME', x: 600, y: 0, width: 400, height: 300, text: 'Beta' },
+    { id: 'fc', kind: 'FRAME', x: 1200, y: 0, width: 400, height: 300, text: 'Gamma' },
+  ];
+  const { page, context, failures, canvas, touch, saved } = await open(browser, { elements: frames });
+  t.after(() => context.close());
+  await page.locator('[data-board-sheet=frames]').tap();
+  const pane = page.locator('[data-board-part=frames]');
+  await pane.waitFor({ timeout: 5_000 });
+  const names = () => pane.locator('.row-name').allTextContents();
+  assert.deepEqual(await names(), ['Alpha', 'Beta', 'Gamma']);
+
+  // Gamma's row carried by a finger on its grip above Alpha's.
+  const before = await viewOf(canvas);
+  const grip = await pane.locator('[data-board-frame-grip=fc]').boundingBox();
+  const first = await pane.locator('li').first().boundingBox();
+  const x = grip.x + grip.width / 2;
+  const y = grip.y + grip.height / 2;
+  await touch('touchStart', [[x, y]]);
+  for (let step = 1; step <= 8; step += 1) await touch('touchMove', [[x, y + ((first.y + 4 - y) * step) / 8]]);
+  assert.equal(await pane.locator('li.dragged').count(), 1, 'the row under the finger is not drawn lifted');
+  const writes = page.waitForResponse((response) => response.request().method() === 'PATCH' && response.url().endsWith(BOARD_ID), { timeout: 10_000 });
+  await touch('touchEnd', []);
+  await page.waitForFunction(() => document.querySelector('[data-board-part=frames] .row-name')?.textContent === 'Gamma', null, { timeout: 5_000 });
+  assert.deepEqual(await names(), ['Gamma', 'Alpha', 'Beta']);
+  await writes;
+  const byId = Object.fromEntries(saved.at(-1).elements.map((e) => [e.id, e]));
+  assert.deepEqual([byId.fc.slide, byId.fa.slide, byId.fb.slide], [1, 2, 3], 'the finger\'s drag did not write the slides');
+  // The finger's drag was the row's: the board did not move under the pane.
+  assert.deepEqual(await viewOf(canvas), before, 'the finger on the grip moved the board');
   assert.deepEqual(failures, []);
 });
