@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 Jérôme Bastian Winkel
 
-// A board of 5,000 objects stays smooth (UC-CNV-01 check 10): the canvas draws only
+// A board of 5,000 objects, 300 of them turned, stays smooth (UC-CNV-01 check 10): the canvas draws only
 // what the view shows, so panning and zooming over the largest board a scene holds keeps its frames
 // coming. Measured in a real browser, because the frame rate is the browser's: requestAnimationFrame
 // counts the frames painted while the view is carried across the board.
@@ -29,9 +29,13 @@ test.after(() => served.close());
 const BOARD_ID = '01a0e2e0-0000-7000-8000-00000000b0a1';
 const COLOURS = ['amber', 'lime', 'green', 'teal', 'blue', 'violet', 'magenta', 'red', 'orange', 'slate'];
 
-/** The largest board a scene holds: 5,000 objects in a grid, notes, shapes, text and connectors. */
+/**
+ * The largest board a scene holds: 5,000 objects in a grid, notes, shapes, text and connectors;
+ * 300 of the notes, shapes and texts turned, as the build plan's Z2 measures rotation's cost.
+ */
 function largestBoard() {
   const elements = [];
+  let turned = 0;
   for (let i = 0; i < 5000; i += 1) {
     const x = (i % 100) * 220;
     const y = Math.floor(i / 100) * 220;
@@ -42,6 +46,7 @@ function largestBoard() {
       elements.push({
         id: `e${i}`, kind, x, y, width: 160, height: 120, text: `Idea ${i}`,
         ...(kind === 'SHAPE' ? { shape: 'ROUNDED' } : {}), ...(kind === 'STICKY' ? { color_token: COLOURS[i % COLOURS.length] } : {}),
+        ...(i % 15 === 1 && turned < 300 ? { rotation: [15, 30, 45, 90, 330][(turned += 1) % 5] } : {}),
       });
     }
   }
