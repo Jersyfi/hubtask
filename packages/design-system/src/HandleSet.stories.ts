@@ -25,3 +25,9 @@ export const several: Story = {
 };
 
 export const locked: Story = { name: 'Locked', about: 'A locked choice: the box dashed, no handle.', args: { isLocked: true } };
+
+export const small: Story = {
+  name: 'A small box',
+  about: 'A box too small on the screen for its grips (a note far out): only its four corner grips, outside it, so a press on the box moves it rather than resizing it.',
+  args: { small: true },
+};

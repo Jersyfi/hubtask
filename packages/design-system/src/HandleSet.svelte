@@ -10,6 +10,8 @@
 
 <script lang="ts">
   import DrawnIcon from './DrawnIcon.svelte';
+  import { gripsOf } from './handles.ts';
+  import { isCompactWidth } from './media.ts';
 
   // The box round what is chosen on a canvas (a board's selection, §5.2 of its specification),
   // drawn in an SVG at the screen's size: the outline, eight resize handles at its corners and
@@ -35,8 +37,15 @@
 
   const { x, y, width: w, height: h } = $derived(box);
   const has = (kind: HandleKind) => !isLocked && handles.includes(kind);
-  const corners = $derived<[HandleId, number, number][]>(has('corners') ? [['nw', x, y], ['ne', x + w, y], ['se', x + w, y + h], ['sw', x, y + h]] : []);
-  const sides = $derived<[HandleId, number, number][]>(has('sides') ? [['n', x + w / 2, y], ['e', x + w, y + h / 2], ['s', x + w / 2, y + h], ['w', x, y + h / 2]] : []);
+  /** A grip's target on the screen, from the space scale: a thumb's on a coarse pointer or a phone. */
+  let target = $state(0);
+  $effect(() => {
+    const style = getComputedStyle(document.documentElement);
+    const isCoarse = (typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches) || isCompactWidth();
+    target = Number.parseFloat(style.getPropertyValue(isCoarse ? '--layout-target' : '--sp-300')) || 0;
+  });
+  // A box too small for its grips keeps its corners only, outside it, so a press inside moves it.
+  const grips = $derived(gripsOf(box, target, { corners: has('corners'), sides: has('sides') }));
   // The top quick handle would stand where the turn does; with the turn it is left out.
   const quick = $derived<[HandleId, number, number][]>(has('quick')
     ? ([['quick-n', x + w / 2, y], ['quick-e', x + w, y + h / 2], ['quick-s', x + w / 2, y + h], ['quick-w', x, y + h / 2]] as [HandleId, number, number][])
@@ -68,7 +77,7 @@
       </g>
     </g>
   {/each}
-  {#each [...corners, ...sides] as [id, px, py] (id)}
+  {#each grips.grips as { id, x: px, y: py } (id)}
     <g transform={`translate(${px} ${py})`}>
       <g class="grip" data-at={id} role="presentation" onpointerdown={press(id)} data-handle={id}>
         <rect class="hit" /><rect class="mark" />

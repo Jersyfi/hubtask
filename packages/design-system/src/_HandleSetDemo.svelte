@@ -3,8 +3,8 @@
 <script lang="ts">
   import HandleSet, { type HandleId, type HandleKind } from './HandleSet.svelte';
 
-  const { rotation = 0, handles = ['corners', 'sides', 'rotate', 'quick'], isLocked = false, several = false }:
-    { rotation?: number; handles?: HandleKind[]; isLocked?: boolean; several?: boolean } = $props();
+  const { rotation = 0, handles = ['corners', 'sides', 'rotate', 'quick'], isLocked = false, several = false, small = false }:
+    { rotation?: number; handles?: HandleKind[]; isLocked?: boolean; several?: boolean; small?: boolean } = $props();
   let pressed = $state<HandleId | undefined>(undefined);
 </script>
 
@@ -13,6 +13,9 @@
     {#if several}
       <rect class="note" x="120" y="96" width="100" height="90" /><rect class="note" x="236" y="96" width="100" height="90" /><rect class="note" x="352" y="110" width="100" height="90" />
       <HandleSet box={{ x: 116, y: 92, width: 340, height: 112 }} {handles} {isLocked} ondown={(_, id) => (pressed = id)} />
+    {:else if small}
+      <rect class="note" x="270" y="143" width="20" height="14" />
+      <HandleSet box={{ x: 270, y: 143, width: 20, height: 14 }} {handles} {isLocked} ondown={(_, id) => (pressed = id)} />
     {:else}
       <g transform={rotation ? `rotate(${rotation} 280 150)` : undefined}><rect class="note" x="205" y="90" width="150" height="120" /></g>
       <HandleSet box={{ x: 205, y: 90, width: 150, height: 120 }} {rotation} {handles} {isLocked} ondown={(_, id) => (pressed = id)} />
