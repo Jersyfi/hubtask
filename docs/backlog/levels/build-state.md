@@ -77,10 +77,11 @@ Never two full verification runs at once; nothing runs beside `make gate-selftes
 | S13 Coherence pass | open | | |
 | S14 Presentation | open | | |
 
-**Next step (S9):** P4's open part of [`stages/s9.md`](./stages/s9.md), the row *Workflow*
-with the way back to columns and #s10j's one *Customise* panel; then P5, a bundle on an existing
-hub, with the walk `bundleexisting`; then P6, approvals without the desk.
-R15 of S3 moves to S13.
+**Next step (S9):** P5 of [`stages/s9.md`](./stages/s9.md), a bundle on an existing hub
+(#s10i): `add_only` on a hub's first take, the plan's `adds` and `relevel` shown before *Add*,
+`ModuleState.bundle` on each product card, the walk `bundleexisting`; then P7, Insight's screens.
+For the owner: premise 376, whether D-2 yields to #s10j's one *Customise* panel. The walk
+`kompassfit` fails on R-9, the sidebar's scrollbar gutter, not yet traced. R15 of S3 moves to S13.
 
 ## Decisions
 
