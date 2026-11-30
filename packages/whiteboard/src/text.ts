@@ -14,6 +14,7 @@
 import { parseAddress, parseInline, type DocNode, type ReferenceAttrs } from '@hubtask/editor/markdown';
 
 import type { Element } from './scene.ts';
+import { innerBox, shapeOf as outlineOf } from './shapes.ts';
 
 /** How an object's words stand in their box (`specification.md` §2.2). */
 export type TextAlign = 'LEFT' | 'CENTER' | 'RIGHT';
@@ -506,26 +507,9 @@ export const TEXT_PADDING = 12;
 /** A box in the object's own frame, unturned. */
 export interface WordsBox { left: number; top: number; width: number; height: number; padding: number }
 
-/**
- * Where a shape's words stand: the largest box its outline holds around the middle - for an
- * ellipse the inscribed rectangle, for a diamond its middle half - so no line runs over an edge.
- */
+/** Where a shape's words stand: its outline's inner box (`innerBox`), so no line runs over an edge. */
 export function shapeInner(e: Pick<Element, 'kind' | 'shape' | 'x' | 'y' | 'width' | 'height'>): { left: number; top: number; width: number; height: number } {
-  const { x, y, width: w, height: h } = e;
-  switch (e.kind === 'SHAPE' ? e.shape ?? 'RECTANGLE' : 'RECTANGLE') {
-    case 'ELLIPSE':
-      return { left: x + (w - w / Math.SQRT2) / 2 + 4, top: y + (h - h / Math.SQRT2) / 2, width: w / Math.SQRT2 - 8, height: h / Math.SQRT2 };
-    case 'DIAMOND':
-      return { left: x + w / 4 + 4, top: y + h / 4, width: w / 2 - 8, height: h / 2 };
-    case 'TRIANGLE':
-      return { left: x + w / 4 + 4, top: y + h / 2, width: w / 2 - 8, height: h / 2 - 4 };
-    case 'PARALLELOGRAM': {
-      const slant = Math.min(w / 4, h / 2);
-      return { left: x + slant + 4, top: y + 6, width: w - 2 * slant - 8, height: h - 12 };
-    }
-    default:
-      return { left: x + 12, top: y + 6, width: w - 24, height: h - 12 };
-  }
+  return innerBox(outlineOf(e), e);
 }
 
 /** The box an object's words are laid out in, and its padding: what the screen, the field and the export share. */

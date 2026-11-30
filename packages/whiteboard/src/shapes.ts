@@ -218,6 +218,70 @@ function arc(from: Point, to: Point, rx: number, ry: number, large: boolean, swe
   return (t) => ({ x: cx + ax * Math.cos(start + span * t), y: cy + ay * Math.sin(start + span * t) });
 }
 
+/** A box inside a box: the share of the width and the height each edge stands at, and a margin in units. */
+interface Inner { left: number; top: number; right: number; bottom: number; margin?: number }
+
+/** The gap kept between words and an outline's line, in board units. */
+const WORDS_GAP = 4;
+
+/**
+ * The largest sensible rectangle inside each straight-edged or curved outline, as shares of its
+ * box (`specification-client.md` §2.1): the words are laid out in it, so no glyph stands outside
+ * the line drawn. The box, the rounded box, the ellipse, the speech bubble, the document, the
+ * cylinder, the pill and the subprocess, whose inner box depends on more than a share, are given
+ * in `innerBox` itself.
+ */
+const INNER: Partial<Record<Shape, Inner>> = {
+  TRIANGLE: { left: 0.25, top: 0.5, right: 0.75, bottom: 1 },
+  DIAMOND: { left: 0.25, top: 0.25, right: 0.75, bottom: 0.75 },
+  PENTAGON: { left: 0.19, top: 0.25, right: 0.81, bottom: 1 },
+  HEXAGON: { left: 0.2, top: 0.1, right: 0.8, bottom: 0.9 },
+  OCTAGON: { left: 0.15, top: 0.15, right: 0.85, bottom: 0.85 },
+  STAR: { left: 0.31, top: 0.375, right: 0.69, bottom: 0.62, margin: 1 },
+  CROSS: { left: 0, top: 0.35, right: 1, bottom: 0.65 },
+  ARROW_RIGHT: { left: 0, top: 0.3, right: 0.84, bottom: 0.7 },
+  ARROW_LEFT: { left: 0.16, top: 0.3, right: 1, bottom: 0.7 },
+  TRAPEZOID: { left: 0.16, top: 0, right: 0.84, bottom: 1 },
+  CLOUD: { left: 0.2, top: 0.38, right: 0.84, bottom: 0.9 },
+};
+
+/** The box an outline's words are laid out in, unturned, in board units. */
+export function innerBox(shape: Shape, b: Box): { left: number; top: number; width: number; height: number } {
+  const { x, y, width: w, height: h } = b;
+  const inset = (left: number, top: number, right: number, bottom: number) => ({ left: x + left, top: y + top, width: w - left - right, height: h - top - bottom });
+  const share = INNER[shape];
+  if (share) {
+    const m = share.margin ?? WORDS_GAP;
+    return { left: x + share.left * w + m, top: y + share.top * h + m, width: (share.right - share.left) * w - 2 * m, height: (share.bottom - share.top) * h - 2 * m };
+  }
+  switch (shape) {
+    case 'ELLIPSE':
+      return { left: x + (w - w / Math.SQRT2) / 2 + WORDS_GAP, top: y + (h - h / Math.SQRT2) / 2, width: w / Math.SQRT2 - 2 * WORDS_GAP, height: h / Math.SQRT2 };
+    case 'PARALLELOGRAM': {
+      const slant = Math.min(w / 4, h / 2);
+      return inset(slant + WORDS_GAP, 6, slant + WORDS_GAP, 6);
+    }
+    case 'PILL': {
+      const r = Math.min(w, h) / 2;
+      return inset(r * (1 - Math.SQRT1_2) + WORDS_GAP, r * (1 - Math.SQRT1_2) + WORDS_GAP / 2, r * (1 - Math.SQRT1_2) + WORDS_GAP, r * (1 - Math.SQRT1_2) + WORDS_GAP / 2);
+    }
+    case 'SPEECH_BUBBLE':
+      return inset(12, 6, 12, h * 0.25 + 6);
+    case 'DOCUMENT':
+      return inset(12, 6, 12, h * 0.2 + 2);
+    case 'CYLINDER': {
+      const ry = Math.min(h / 8, w / 4);
+      return inset(8, 2 * ry + WORDS_GAP, 8, ry + WORDS_GAP);
+    }
+    case 'SUBPROCESS': {
+      const bar = Math.min(w / 10, 12);
+      return inset(bar + 8, 6, bar + 8, 6);
+    }
+    default:
+      return inset(12, 6, 12, 6);
+  }
+}
+
 /** The outline of a sticky note, a shape, a frame or a card, as an SVG path. */
 export function outlinePath(e: Element): string {
   return shapePath(shapeOf(e), e);

@@ -14,7 +14,7 @@ export {
 export type { Element, ElementKind, Head, Pen, Route, Shape, StrokeStyle, StrokeWidth } from './scene.ts';
 export { normalised, normaliseMembers } from './normal.ts';
 export type { Members } from './normal.ts';
-export { OUTLINES, OUTLINE_GROUPS, outlineName, outlinePath, polygonOf, shapeOf, shapePath } from './shapes.ts';
+export { OUTLINES, OUTLINE_GROUPS, edgeOf, innerBox, outlineName, outlinePath, polygonOf, shapeOf, shapePath } from './shapes.ts';
 export { SIDES, anchorOf, autoSides, facingSides, isSide, nearestSide } from './sides.ts';
 export type { Side } from './sides.ts';
 export { HEADS, HEAD_SHAPES, HEAD_VIEW, LABEL_WIDTH, STUB, labelBox, elbowPoints, endsOf, freedEnds, headId, placeOfEnds, pointAlong, routeOf, tidied } from './route.ts';

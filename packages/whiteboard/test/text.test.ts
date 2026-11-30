@@ -408,3 +408,48 @@ test('a word wider than a line breaks where the browser breaks it: each line\'s 
   const soft = layoutText('abcdefgh­ij', { width: 42, size: 10, align: 'LEFT', padding: 0 }, fixed);
   for (const line of soft.lines) assert.ok(line.width <= 42 + 1e-9, `${line.runs.map((run) => run.text).join('')} within the box`);
 });
+
+/** Whether a point lies inside a polygon (even-odd). */
+function inPolygon(points: readonly { x: number; y: number }[], p: { x: number; y: number }): boolean {
+  let inside = false;
+  for (let i = 0, j = points.length - 1; i < points.length; j = i++) {
+    const a = points[i] as { x: number; y: number };
+    const b = points[j] as { x: number; y: number };
+    if ((a.y > p.y) !== (b.y > p.y) && p.x < ((b.x - a.x) * (p.y - a.y)) / (b.y - a.y) + a.x) inside = !inside;
+  }
+  return inside;
+}
+
+test('every outline keeps its words inside the line it draws, at two sizes, short and long, grown as it must', async () => {
+  const { OUTLINES, edgeOf, wordsBox, wordsTop } = await import('../src/index.ts');
+  const sentences = ['Angebot prüfen', 'Das Angebot für den neuen Standort prüfen und bis Freitag mit dem Einkauf abstimmen'];
+  const out: string[] = [];
+  for (const shape of OUTLINES) {
+    for (const [width, height] of [[160, 100], [100, 64]] as const) {
+      for (const text of sentences) {
+        const first: Element = { id: 's', kind: 'SHAPE', shape, x: 0, y: 0, width, height, text };
+        const e: Element = { ...first, height: grownHeight(first, layoutOf(first, fixed), false) };
+        const layout = layoutOf(e, fixed);
+        const area = wordsBox(e);
+        const top = wordsTop(e, layout);
+        const edge = edgeOf(e);
+        const holds = (p: { x: number; y: number }) => {
+          if (shape === 'ELLIPSE') return ((p.x - width / 2) / (width / 2)) ** 2 + ((p.y - e.height / 2) / (e.height / 2)) ** 2 <= 1;
+          if (edge) return inPolygon(edge, p);
+          return p.x >= 0 && p.x <= width && p.y >= 0 && p.y <= e.height;
+        };
+        for (const line of layout.lines) {
+          const left = area.left + line.x;
+          const right = left + line.width;
+          // A glyph stands from about a size above its baseline to a quarter below it.
+          const above = top + line.baseline - 14;
+          const below = top + line.baseline + 0.25 * 14;
+          for (const p of [{ x: left, y: above }, { x: right, y: above }, { x: left, y: below }, { x: right, y: below }]) {
+            if (!holds(p)) out.push(`${shape} ${width}×${height} "${text.slice(0, 12)}": ${JSON.stringify(p)} of ${e.height}`);
+          }
+        }
+      }
+    }
+  }
+  assert.deepEqual(out, []);
+});
