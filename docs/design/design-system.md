@@ -632,7 +632,7 @@ otherwise.
 `StepBar` · `FoldingSection` · `ProductBand` · `Card` · `Widget` · `WidgetStrip` · `SummaryStrip` · `Composer` · `QueryLine` · `PriorityMark` ·
 `DeadlineBar` · `DeadlineList` · `DensitySwitch` · `TrustLine` · `PageOutline` · `FloatingBar` · `FloatingToolbar` ·
 `BlockHandle` · `BoxPopover` · `InsertList` · `LiveBlock` · `Dock` · `CanvasIsland` · `CanvasPane` · `BarSeam` · `ContextMenu` ·
-`SwatchGroup` · `HandleSet`
+`SwatchGroup` · `HandleSet` · `DrawnIcon`
 
 The shared blocks of the work-surface concept ([`docs/backlog/work-surface/`](../backlog/work-surface/README.md)
 §5; its mockups are the look), built before any screen uses them so that one pattern looks the same
@@ -796,7 +796,9 @@ bar - at `r-lg` on `bg-raised`.
   `data-token`, its word under it, the chosen one ringed and ticked. `HandleSet` is the box round
   what a canvas has chosen, drawn in its SVG at the screen's size: the outline, eight resize
   handles (`layout.handle`), the turn and the quick handles; handles are pointer marks, their
-  keyboard way the caller's, and a locked choice draws the box dashed without them.
+  keyboard way the caller's, and a locked choice draws the box dashed without them. `DrawnIcon` is
+  an icon of the set inside such an SVG, centred on its group's origin, its side a length token
+  written as the nested drawing's attributes, which take no size from a stylesheet.
   `FloatingToolbar` takes a `room`: the bar and its anchor lie in that element, are not raised to the
   top layer, and flip and shift inside it, so a canvas's bar never covers its islands or its dock;
   what does not fit the room's width folds, in order, under the `overflow` snippet's ⋯.

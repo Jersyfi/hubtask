@@ -425,3 +425,23 @@ test('the insert list is a listbox of options read through aria-activedescendant
   assert.match(list, /aria-activedescendant=/);
   assert.match(list, /<Kbd>↑↓<\/Kbd>/);
 });
+
+// --- DrawnIcon, HandleSet -------------------------------------------------------------------
+
+// A drawing nested in an SVG takes its size from its attributes alone, never from a stylesheet
+// rule: an icon there sized by a class is drawn at the whole drawing's size.
+test('an icon inside an SVG drawing takes its side from a length token, as attributes', () => {
+  const drawn = source('DrawnIcon.svelte');
+  assert.match(drawn, /tokenLength\(side\)/);
+  assert.match(drawn, /getPropertyValue\(name\)/);
+  assert.match(drawn, /width=\{length\}/);
+  assert.match(drawn, /height=\{length\}/);
+  assert.match(drawn, /ICONS\[name\]/);
+});
+
+test('the handle set draws its turn and its quick handles\' plus from the icon set, not as path data', () => {
+  const set = source('HandleSet.svelte');
+  assert.doesNotMatch(set, /class="glyph" d=/);
+  assert.match(set, /<DrawnIcon name="rotate-cw"/);
+  assert.match(set, /<DrawnIcon name="plus"/);
+});

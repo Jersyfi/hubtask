@@ -9,6 +9,8 @@
 </script>
 
 <script lang="ts">
+  import DrawnIcon from './DrawnIcon.svelte';
+
   // The box round what is chosen on a canvas (a board's selection, §5.2 of its specification),
   // drawn in an SVG at the screen's size: the outline, eight resize handles at its corners and
   // sides, the turn above it, and the quick handles beside each side. Its handles are pointer marks
@@ -55,14 +57,14 @@
     <g transform={`translate(${x + w / 2} ${y})`}>
       <g class="turn" role="presentation" onpointerdown={press('rotate')} data-handle="rotate">
         <rect class="stem" />
-        <circle class="hit" /><circle class="knob" /><path class="glyph" d="M -3.5 -1 a 3.6 3.6 0 1 1 1.2 3.4" />
+        <circle class="hit" /><circle class="knob" /><DrawnIcon name="rotate-cw" class="glyph" />
       </g>
     </g>
   {/if}
   {#each quick as [id, px, py] (id)}
     <g transform={`translate(${px} ${py})`}>
       <g class="quick" data-side={id.slice(6)} role="presentation" onpointerdown={press(id)} data-handle={id}>
-        <circle class="hit" /><circle class="disc" /><path class="glyph" d="M -5 0 H 5 M 0 -5 V 5" />
+        <circle class="hit" /><circle class="disc" /><DrawnIcon name="plus" side="--fs-300" class="glyph" />
       </g>
     </g>
   {/each}
@@ -124,7 +126,7 @@
   }
   .turn .knob { r: var(--sp-100); fill: var(--bg-surface); stroke: var(--accent-primary); stroke-width: var(--bw-ring); }
   .turn .hit { r: var(--sp-150); }
-  .turn .glyph { fill: none; stroke: var(--accent-primary); stroke-width: var(--bw-thick); stroke-linecap: round; }
+  .turn :global(.glyph) { color: var(--accent-primary); stroke-width: calc(var(--bw-ring) + var(--bw-hairline)); }
 
   /* A quick handle stands a space step beyond its side's middle. */
   .quick { cursor: copy; }
@@ -134,9 +136,9 @@
   .quick[data-side='w'] { transform: translateX(calc(-1 * (var(--sp-300) + var(--sp-025)))); }
   .quick .disc { r: var(--sp-150); fill: var(--accent-primary-subtle); stroke: var(--accent-primary); stroke-width: var(--bw-hairline); }
   .quick .hit { r: calc(var(--sp-300) / 2 + var(--sp-050)); }
-  .quick .glyph { fill: none; stroke: var(--text-brand); stroke-width: var(--bw-ring); stroke-linecap: round; }
+  .quick :global(.glyph) { color: var(--text-brand); stroke-width: calc(var(--bw-ring) + var(--bw-hairline)); }
   .quick:hover .disc { fill: var(--accent-primary); }
-  .quick:hover .glyph { stroke: var(--text-inverse); }
+  .quick:hover :global(.glyph) { color: var(--text-inverse); }
 
   /* A thumb's target (§7): every handle's hit area grows to layout.target. */
   /* design-system-lint-ignore: `primitive.breakpoint.medium` (600px); a media query cannot read a custom property. */

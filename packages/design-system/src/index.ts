@@ -299,6 +299,7 @@ export { default as BlockHandle } from './BlockHandle.svelte';
 export { default as BoxPopover } from './BoxPopover.svelte';
 export { default as ContextMenu } from './ContextMenu.svelte';
 export { default as HandleSet, type HandleBox, type HandleId, type HandleKind } from './HandleSet.svelte';
+export { default as DrawnIcon, tokenLength } from './DrawnIcon.svelte';
 export { default as SwatchGroup, type Swatch, type SwatchColour } from './SwatchGroup.svelte';
 export { default as InsertList } from './InsertList.svelte';
 export type { InsertChoice, InsertGroup } from './InsertList.svelte';

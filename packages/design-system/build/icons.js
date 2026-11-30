@@ -246,6 +246,7 @@ export const DECLARED = {
     'layers': 'layers', // bring to the front
     'lock-open': 'lock-open', // the locked bar's Unlock (W-10): the lock, open
     'a-large-small': 'a-large-small', // the bar's text size (scene select)
+    'rotate-cw': 'rotate-cw', // HandleSet's turn (scene select)
   },
 };
 
