@@ -6,7 +6,8 @@
 // number within 12–144; dragging its side re-wraps it at the same size; the editing field draws
 // its lines where the board draws them, at 50 % and 200 % and on a turned note; Ctrl+B makes the
 // words bold (Ctrl or ⌘, as the platform has it), and the format bar stands above the field; a note grows with its words; Tab in a text's field leaves it with the words kept;
-// editing a note's words keeps a mention and a link it held; bold and italic on the same words are stored and drawn as both.
+// editing a note's words keeps a mention and a link it held; bold and italic on the same words are stored and drawn as both;
+// keys typed at once into a field that has just opened - by Enter or by N - land in it, before the next frame is drawn.
 // Chromium.
 
 import { test } from 'node:test';
@@ -332,6 +333,49 @@ test('chromium: editing other words keeps a mention and a link; bold and italic 
   assert.equal(both.text, `${HELD} ***heute***`);
   const last = canvas.locator('g.object[data-id="s3"] tspan', { hasText: 'heute' });
   assert.deepEqual(await last.evaluate((span) => [span.classList.contains('bold'), span.classList.contains('italic')]), [true, true], 'the words are not drawn bold and italic');
+  assert.deepEqual(failures, []);
+  await page.close();
+});
+
+/** Frames held back, as on a busy machine: what the page asks to do at the next frame waits until `release`. */
+const holdFrames = (page) => page.evaluate(() => {
+  const held = [];
+  const own = window.requestAnimationFrame;
+  window.requestAnimationFrame = (callback) => held.push(callback);
+  window.releaseFrames = () => { window.requestAnimationFrame = own; for (const callback of held.splice(0)) callback(performance.now()); };
+});
+const releaseFrames = (page) => page.evaluate(() => window.releaseFrames());
+
+test('chromium: keys typed at once into a field just opened by Enter or by N land in it, before the next frame (§4.5)', async (t) => {
+  const { page, canvas, failures, saved } = await open(await sharedChromium(t));
+  await choose(page, canvas, 's1');
+  await holdFrames(page);
+  // Enter, the words typed and the last of them made bold, every key at once.
+  await page.keyboard.press('Enter');
+  await page.keyboard.press('End');
+  await page.keyboard.type(' schnell', { delay: 0 });
+  for (let i = 0; i < 'schnell'.length; i++) await page.keyboard.press('Shift+ArrowLeft');
+  await page.keyboard.press('ControlOrMeta+B');
+  await releaseFrames(page);
+  await page.keyboard.press('Escape');
+  const typed = await savedOf(page, saved, 's1', (e) => (e.text ?? '') !== LONG);
+  assert.equal(typed.text, `${LONG} **schnell**`, 'a key typed before the field was drawn was lost or reached the board');
+  // N puts a note and opens its field; the words typed at once are its.
+  const sent = saved.length;
+  await page.keyboard.press('Escape');
+  await holdFrames(page);
+  await page.keyboard.press('n');
+  await page.keyboard.type('Neu', { delay: 0 });
+  await releaseFrames(page);
+  await page.keyboard.press('Escape');
+  const ids = new Set(ELEMENTS.map((e) => e.id));
+  const deadline = Date.now() + 10_000;
+  let made;
+  while (!(made = saved.slice(sent).flatMap((body) => body.elements ?? []).filter((e) => !ids.has(e.id) && e.kind === 'STICKY').at(-1))?.text && Date.now() < deadline) {
+    await page.waitForResponse((r) => r.request().method() === 'PATCH', { timeout: 10_000 }).catch(() => {});
+  }
+  assert.equal(made?.text, 'Neu', 'a key typed into the new note before it was drawn was lost or reached the board');
+  assert.equal(saved.slice(sent).flatMap((body) => body.elements ?? []).filter((e) => !ids.has(e.id)).length > 0, true);
   assert.deepEqual(failures, []);
   await page.close();
 });

@@ -16,7 +16,7 @@ import Collaboration from '@tiptap/extension-collaboration';
 import CollaborationCaret from '@tiptap/extension-collaboration-caret';
 import { ListItem, TaskItem, TaskList } from '@tiptap/extension-list';
 import { TableKit } from '@tiptap/extension-table';
-import { Plugin, PluginKey } from '@tiptap/pm/state';
+import { Plugin, PluginKey, Selection } from '@tiptap/pm/state';
 import type { Node as PMNode } from '@tiptap/pm/model';
 import { Decoration, DecorationSet } from '@tiptap/pm/view';
 import StarterKit from '@tiptap/starter-kit';
@@ -786,6 +786,17 @@ const BoardSource = Node.create({
 /** The names of every extension but those named: whose input and paste rules stay on. */
 function rulesBut(extensions: Parameters<typeof resolveExtensions>[0], without: readonly string[]): string[] {
   return resolveExtensions(extensions).map((each) => each.name).filter((name) => !without.includes(name));
+}
+
+/**
+ * Puts the caret at the end of the words and the focus in the field, now. The editor's own focus
+ * command waits for a frame and then writes back the selection it had, which undoes a key a fast
+ * typist pressed in between (a Shift+Arrow, a letter).
+ */
+export function focusAtEnd(editor: Editor): void {
+  if (editor.isDestroyed) return;
+  editor.view.dispatch(editor.state.tr.setSelection(Selection.atEnd(editor.state.doc)));
+  editor.view.focus();
 }
 
 export function createTextEditor(options: TextEditorOptions): Editor {

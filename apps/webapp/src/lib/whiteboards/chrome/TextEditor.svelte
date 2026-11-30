@@ -7,9 +7,9 @@
   // are the drawing's at every zoom and turn. The small format bar above it offers the size, the
   // marks, the list, the alignment, a link and an emoji. Escape, Tab, a press on the board and the
   // field losing the focus write the words once, as one step.
-  import { tick, untrack } from 'svelte';
+  import { untrack } from 'svelte';
   import { FloatingToolbar, IconButton, Input, Menu, Popover, Tooltip, type MenuItem } from '@hubtask/design-system/components';
-  import { createTextEditor, type Editor } from '@hubtask/editor';
+  import { createTextEditor, focusAtEnd, type Editor } from '@hubtask/editor';
   import {
     CHIP_INSET, CHIP_ROUND, LINE_HEIGHT, NOTE_PADDING, labelBox, labelPoint, LIST_INDENT, MAX_TEXT_RUNES, TEXT_ALIGNS, docOfText, runeCount, storedText, textAlignOf, textOfDoc, textSizeOf, toWorld, turnOf, wordsBox, type TextAlign,
   } from '@hubtask/whiteboard';
@@ -27,7 +27,9 @@
   const { store }: { store: BoardStore } = $props();
   /** The object whose words are edited; a connector's label as the box it is laid out in, at its place (§6.4). */
   const editing = $derived.by(() => {
-    const e = store.editing ? store.byId.get(store.editing) : undefined;
+    // The object just put (the note tool, Tab's child) is in the model before the next frame draws
+    // it: the field opens with it, so no key typed at once reaches the board.
+    const e = store.editing ? store.byId.get(store.editing) ?? store.wordedNow(store.editing) : undefined;
     if (e?.kind !== 'CONNECTOR') return e;
     const at = labelPoint(e, store.byId);
     const field = labelBox(e);
@@ -111,8 +113,10 @@
     editor.on('selectionUpdate', () => { if (keyed) queueMicrotask(caretInSight); });
     editor.on('update', () => { if (keyed) queueMicrotask(caretInSight); });
     store.parts.editor = editor.view.dom as HTMLElement;
-    // Focused once drawn: N, Enter, a double click and Tab's neighbour all type into it at once.
-    void tick().then(() => editor?.commands.focus('end'));
+    // Focused now, at its end, in the flush that opened it: N, Enter, a double click and Tab's
+    // neighbour type into it at once. Not the editor's own focus, which waits for a frame and then
+    // puts back the selection it had, undoing a key pressed in between.
+    focusAtEnd(editor);
   }
 
   /** Whether a key was pressed in the field since it opened. */

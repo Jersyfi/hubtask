@@ -884,7 +884,7 @@ export class BoardStore {
   edit(id: string): void {
     // The object as drawn - a reader's live document may hold it before the scene is seeded - or,
     // for a writer, the one just put, which is drawn with the next frame.
-    const e = this.#wordedNow(id);
+    const e = this.wordedNow(id);
     if (this.writable && e?.locked) { this.refuse(); return; }
     // An object from a newer Hubtask is never changed here: its words may be members this client does not know.
     // A connector's words are its label, edited at its place (§6.4).
@@ -900,7 +900,7 @@ export class BoardStore {
   commitEdit(): void {
     const id = this.editing;
     this.editing = undefined;
-    const e = id ? this.#wordedNow(id) : undefined;
+    const e = id ? this.wordedNow(id) : undefined;
     if (!e) return;
     const text = storedText(this.draft);
     if (text === (e.text ?? '') || textOfDoc(docOfText(text)) === textOfDoc(docOfText(e.text ?? ''))) return;
@@ -928,7 +928,8 @@ export class BoardStore {
     this.version += 1;
   }
 
-  #wordedNow(id: string): Element | undefined {
+  /** The object as drawn, or a writer's just put, which the next frame draws: its field opens at once. */
+  wordedNow(id: string): Element | undefined {
     return this.byId.get(id) ?? (this.writable ? this.model.get(id) : undefined);
   }
 

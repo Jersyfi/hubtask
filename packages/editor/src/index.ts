@@ -14,7 +14,7 @@ export type { LiveDocumentOptions, LiveSocket, LiveStatus, UpdateKeeper } from '
 export { compareBlocks, compareBodies, MAX_COMPARED_LINES } from './compare.ts';
 export type { BlockMarks, CompareLine } from './compare.ts';
 export {
-  actOnLine, lineAt, createPageEditor, createTextEditor, embedFrame, insertReference, insertWikiBlock, linkLineToEntry, markdownOf, mirrorCompletion, passageTops, replaceFromMarkdown, revealBlock, seedFromMarkdown,
+  actOnLine, lineAt, createPageEditor, createTextEditor, embedFrame, focusAtEnd, insertReference, insertWikiBlock, linkLineToEntry, markdownOf, mirrorCompletion, passageTops, replaceFromMarkdown, revealBlock, seedFromMarkdown,
   setPassages, taskLineOf,
 } from './editor.ts';
 export { lineBelow, lineStart, moveLine, removeLine } from './lines.ts';
