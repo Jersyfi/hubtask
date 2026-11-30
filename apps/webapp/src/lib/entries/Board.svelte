@@ -1872,6 +1872,9 @@
   /* One row that scrolls sideways, as scene board 4 draws it: never wrapped onto a second line. */
   .strip :global(.switcher) { flex-wrap: nowrap; }
 
+  /* The lines under a board run across it (#s6e, #s10c): a paragraph's measure (app.css) held them
+     to a column's width. */
+  .carry, .aside { max-inline-size: none; }
   .carry { display: flex; box-sizing: border-box; inline-size: 100%; align-self: stretch; align-items: flex-start; gap: var(--sp-100); margin: var(--sp-150) 0 0; padding: var(--sp-100) var(--sp-150); border-radius: var(--r-md); font-size: var(--fs-075); color: var(--status-neutral-text); background: var(--status-neutral-surface); }
   .person { display: inline-flex; vertical-align: middle; margin-inline-end: var(--sp-050); }
   .no-drop { margin: 0; font-size: var(--fs-075); color: var(--text-subtle); }

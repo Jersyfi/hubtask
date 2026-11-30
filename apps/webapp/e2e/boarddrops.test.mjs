@@ -178,6 +178,9 @@ test('chromium: grouped by due date, the board says whose calendar ends This wee
     await column(page, 'This week').waitFor({ timeout: 5_000 });
     const notes = await page.getByRole('note').allInnerTexts();
     assert.ok(notes.some((text) => said.test(text.trim())), `the board says which calendar ends the week (${by}): ${JSON.stringify(notes)}`);
+    // #s10c 4: the line runs across the board, from its first column to its last.
+    const [line, first, last] = [await page.getByRole('note').filter({ hasText: said }).boundingBox(), await column(page, 'Overdue').boundingBox(), await column(page, 'No date').boundingBox()];
+    assert.ok(line.x <= first.x + 1 && line.x + line.width >= last.x + last.width - 1, `the line runs across the board: ${JSON.stringify({ line, first, last })}`);
     await close();
   }
 });

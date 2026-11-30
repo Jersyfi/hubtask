@@ -314,6 +314,9 @@ test('chromium: a board of epics has no columns of its own: grouped by open and 
   const asked = reads.findLast((body) => levelOf(body.filter) === 'epic' && body.group_by?.field !== 'parent');
   assert.equal(asked?.group_by?.field, 'is_completed', `without a workflow the epics are grouped by done: ${JSON.stringify(asked?.group_by)}`);
   assert.equal(await page.getByRole('note').filter({ hasText: 'no columns of its own' }).textContent(), 'Grouped by open and done. This board has no columns of its own: the collection\'s columns carry the Stories.');
+  // #s6e: the line runs across the board, from its first column to its last.
+  const [line, first, last] = [await page.getByRole('note').filter({ hasText: 'no columns of its own' }).boundingBox(), await page.getByRole('region', { name: 'Open' }).boundingBox(), await page.getByRole('region', { name: 'Done' }).boundingBox()];
+  assert.ok(line.x <= first.x + 1 && line.x + line.width >= last.x + last.width - 1, `the line runs across the board: ${JSON.stringify({ line, first, last })}`);
   for (const state of ['Open', 'Done']) {
     const head = page.locator('.board').getByRole('heading', { name: state, exact: true });
     assert.equal(await head.count(), 1, `a column for ${state}`);
