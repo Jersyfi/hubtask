@@ -591,8 +591,15 @@ function read(text: string, marks: readonly Mark[], out: DocNode[]): void {
   flush();
 }
 
-/** Where a delimiter closes, skipping escapes and code spans; -1 when it does not. */
+/**
+ * Where a delimiter closes, skipping escapes and code spans; -1 when it does not. In a run of `*`
+ * the mark opened inside closes first: `***` closes bold and italic together, whichever is outer,
+ * and `**` inside an italic run opens or closes bold.
+ */
 function closing(text: string, from: number, delimiter: string): number {
+  const isStar = delimiter === '*' || delimiter === '**';
+  // Whether the other star mark opened inside this one and is still open.
+  let isInnerOpen = false;
   for (let i = from; i < text.length; i++) {
     const ch = text[i];
     if (ch === '\\') {
@@ -604,8 +611,18 @@ function closing(text: string, from: number, delimiter: string): number {
       if (end > 0) i = end;
       continue;
     }
+    if (isStar && ch === '*') {
+      let run = 1;
+      while (text[i + run] === '*') run++;
+      const inner = delimiter === '*' ? 2 : 1;
+      if (run === inner) isInnerOpen = !isInnerOpen;
+      else if (isInnerOpen && run >= inner + delimiter.length) return i + inner;
+      else if (run >= delimiter.length) return i;
+      i += run - 1;
+      continue;
+    }
     if (text.startsWith(delimiter, i)) {
-      // `**` inside a single `*` run is bold, not the close of the italic.
+      // `__` inside a single `_` run is bold, not the close of the italic.
       if (delimiter.length === 1 && text[i + 1] === delimiter) {
         i++;
         continue;

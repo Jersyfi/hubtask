@@ -6,7 +6,7 @@
 // number within 12–144; dragging its side re-wraps it at the same size; the editing field draws
 // its lines where the board draws them, at 50 % and 200 % and on a turned note; Ctrl+B makes the
 // words bold (Ctrl or ⌘, as the platform has it); a note grows with its words; Tab in a text's field leaves it with the words kept;
-// editing a note's words keeps a mention and a link it held.
+// editing a note's words keeps a mention and a link it held; bold and italic on the same words are stored and drawn as both.
 // Chromium.
 
 import { test } from 'node:test';
@@ -242,7 +242,7 @@ test('chromium: Ctrl+B makes the chosen words bold, a note grows with its words,
   await page.close();
 });
 
-test('chromium: editing other words keeps a mention and a link (UC-CNV-01 check 19)', async (t) => {
+test('chromium: editing other words keeps a mention and a link; bold and italic together are stored and drawn as both (UC-CNV-01 check 19)', async (t) => {
   const { page, canvas, failures, saved } = await open(await sharedChromium(t));
   await choose(page, canvas, 's3');
   await page.keyboard.press('Enter');
@@ -256,6 +256,21 @@ test('chromium: editing other words keeps a mention and a link (UC-CNV-01 check 
   const kept = await savedOf(page, saved, 's3', (e) => (e.text ?? '').endsWith('heute'));
   assert.equal(kept.text, `${HELD} heute`, 'editing another word changed the mention or the link');
   assert.equal(await canvas.locator('g.object[data-id="s3"] tspan.link').first().textContent(), 'die Retro');
+
+  // Bold and italic on the last word, by their keys: written so the reader reads both back.
+  const sent = saved.length;
+  await page.keyboard.press('Enter');
+  await field.waitFor({ timeout: 5_000 });
+  await page.waitForFunction(() => !!document.activeElement?.closest('.editor'), null, { timeout: 5_000 });
+  await page.keyboard.press('End');
+  for (let i = 0; i < 'heute'.length; i++) await page.keyboard.press('Shift+ArrowLeft');
+  await page.keyboard.press('ControlOrMeta+B');
+  await page.keyboard.press('ControlOrMeta+I');
+  await page.keyboard.press('Escape');
+  const both = await savedOf(page, saved, 's3', (e) => !(e.text ?? '').endsWith(' heute'), sent);
+  assert.equal(both.text, `${HELD} ***heute***`);
+  const last = canvas.locator('g.object[data-id="s3"] tspan', { hasText: 'heute' });
+  assert.deepEqual(await last.evaluate((span) => [span.classList.contains('bold'), span.classList.contains('italic')]), [true, true], 'the words are not drawn bold and italic');
   assert.deepEqual(failures, []);
   await page.close();
 });

@@ -222,6 +222,56 @@ test('editing keeps everything the words held: a mention\'s and a chip\'s label,
   assert.deepEqual(runsOf('![Bild](https://example.org/b.png)')[0]?.runs, [{ text: '![Bild](https://example.org/b.png)' }]);
 });
 
+/** A small seeded generator, so a failing case can be named and walked again. */
+function seeded(seed: number): () => number {
+  let state = seed >>> 0;
+  return () => {
+    state = (state + 0x6d2b79f5) >>> 0;
+    let x = Math.imul(state ^ (state >>> 15), 1 | state);
+    x ^= x + Math.imul(x ^ (x >>> 7), 61 | x);
+    return ((x ^ (x >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+test('every combination of the formats on overlapping ranges is written so the reader reads it back', () => {
+  const alphabet = 'ab cd*_~[]()\\`-1.';
+  const hrefs = ['https://example.org/a_b', 'https://example.org/x'];
+  const kinds = ['bold', 'italic', 'strike', 'link'] as const;
+  for (let seed = 1; seed <= 4000; seed++) {
+    const random = seeded(seed);
+    const length = 1 + Math.floor(random() * 14);
+    const chars = Array.from({ length }, () => alphabet[Math.floor(random() * alphabet.length)] ?? 'a');
+    // Each format on up to two ranges anywhere, so ranges overlap, nest and touch.
+    const marks = chars.map(() => new Map<string, string>());
+    for (const kind of kinds) {
+      for (let n = Math.floor(random() * 3); n > 0; n--) {
+        const from = Math.floor(random() * length);
+        const to = from + 1 + Math.floor(random() * (length - from));
+        const href = hrefs[Math.floor(random() * hrefs.length)] ?? '';
+        for (let i = from; i < to; i++) marks[i]?.set(kind, kind === 'link' ? href : '');
+      }
+    }
+    const key = (i: number) => kinds.map((kind) => (marks[i]?.has(kind) ? `${kind}=${marks[i]?.get(kind)}` : '')).join('|');
+    const groups: { text: string; at: number }[] = [];
+    chars.forEach((ch, i) => {
+      const last = groups.at(-1);
+      if (last && key(last.at) === key(i)) last.text += ch;
+      else groups.push({ text: ch, at: i });
+    });
+    const content = groups.map(({ text, at }) => {
+      const own = marks[at] ?? new Map<string, string>();
+      const list = kinds.filter((kind) => own.has(kind)).map((kind) => (kind === 'link' ? { type: 'link', attrs: { href: own.get(kind) } } : { type: kind }));
+      return { type: 'text', text, ...(list.length > 0 ? { marks: list } : {}) };
+    });
+    const expected = groups.map(({ text, at }) => {
+      const own = marks[at] ?? new Map<string, string>();
+      return { text, ...(own.has('bold') ? { bold: true } : {}), ...(own.has('italic') ? { italic: true } : {}), ...(own.has('strike') ? { strike: true } : {}), ...(own.has('link') ? { href: own.get('link') } : {}) };
+    });
+    const written = textOfDoc({ type: 'doc', content: [{ type: 'paragraph', content }] });
+    assert.deepEqual(runsOf(written)[0]?.runs, expected, `seed ${seed}: ${written}`);
+  }
+});
+
 test('words as the server stores them: normal form, LF, no NUL, counted in characters', () => {
   assert.equal(storedText('Café\r\nzwei\u0000'), 'Café\nzwei');
   assert.equal(runeCount('Café👩‍👩‍👧‍👦'), 4 + 7);
