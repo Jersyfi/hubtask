@@ -60,3 +60,17 @@ test('a numbered tree widens each title step by the number and the twist, and a 
   assert.match(style, /\.timeline\[data-numbered\]\[data-title='1'\] \{ --title: calc\(var\(--sp-1600\) \+ var\(--layout-level-number\) \+ var\(--sp-300\)\); \}/);
   assert.match(style, /\.tag \{\n    flex: 0 1 auto;\n    min-inline-size: 0;\n    overflow: hidden;\n    text-overflow: ellipsis;/);
 });
+
+test('in the light look a dated bar is filled in its level colour, its end marks drawn only under the pointer', () => {
+  assert.match(style, /\.timeline\[data-look='light'\] \.cell\[data-filled\]\[data-color\]:not\(\[data-summary\]\):not\(\[data-milestone\]\):not\(\[data-done\]\):not\(\[data-point\]\) \{\n    background: var\(--bar-fg\);\n    box-shadow: none;\n  \}/);
+  assert.match(style, /\.timeline\[data-look='light'\] \.cell\[data-filled\]\[data-color\] \.end::before \{ background: var\(--bg-surface\); visibility: hidden; \}/);
+  assert.match(style, /\.timeline\[data-look='light'\] \.cell\[data-filled\]\[data-color\]:hover \.end::before \{ visibility: visible; \}/);
+});
+
+test('in the light look a date alone is a ring in its level colour, and only the Gantt bands a summary row', () => {
+  // As specific as the outlined one-day bar it must win over, or the ring is drawn in the accent.
+  assert.match(style, /\.timeline\[data-look='light'\] \.cell\[data-filled\]\[data-first\]\[data-last\]\[data-color\]\[data-point\]:not\(\[data-done\]\) \{ background: var\(--bg-surface\); box-shadow: inset 0 0 0 var\(--bw-thick\) var\(--bar-fg\); \}/);
+  assert.match(style, /\.timeline\[data-look='light'\] \.cell\[data-filled\]\[data-first\]\[data-last\]\[data-color\]\[data-point\]\[data-done\] \{ background: var\(--bar-fg\); box-shadow: none; \}/);
+  assert.match(style, /\.timeline\[data-look='gantt'\] \.row\[data-kind='summary'\] \{ background: var\(--bg-surface-sunken\);/);
+  assert.doesNotMatch(style, /\n  \.row\[data-kind='summary'\] \{ background/);
+});

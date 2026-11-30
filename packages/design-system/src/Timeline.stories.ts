@@ -86,6 +86,13 @@ export const levels: Story = {
   args: { mode: 'levels' },
 };
 
+export const levelColours: Story = {
+  name: 'Every level colour on the light look',
+  about:
+    'Each of the ten label colours a level may wear, a bar of its own dates filled in that colour as scene #s9 draws a work package, its end marks drawn under the pointer alone, in the surface colour. Then a band spanning its parts, hatched and dashed, and a date alone as a ring, filled once done. Theme Both shows that every colour reads on the surface (UC-WRK-49 check 5).',
+  args: { mode: 'colours' },
+};
+
 export const yearScale: Story = {
   name: 'Three years, ruled by years',
   about:

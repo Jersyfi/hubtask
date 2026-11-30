@@ -14,7 +14,7 @@
     mode = 'mixed',
     scale = 'day',
     isTrayFolded = false,
-  }: { isTrayFolded?: boolean; mode?: 'mixed' | 'undatedOnly' | 'empty' | 'locked' | 'actions' | 'dependencies' | 'gantt' | 'levels'; scale?: 'day' | 'week' | 'month' | 'quarter' | 'year' } = $props();
+  }: { isTrayFolded?: boolean; mode?: 'mixed' | 'undatedOnly' | 'empty' | 'locked' | 'actions' | 'dependencies' | 'gantt' | 'levels' | 'colours'; scale?: 'day' | 'week' | 'month' | 'quarter' | 'year' } = $props();
 
   // The entry open beside the timeline, and what a row's menu or a long press last asked for.
   let current = $state<string | undefined>('r2');
@@ -84,6 +84,15 @@
     { id: 'w2', title: 'Order the furniture', start: '2026-09-11', due: '2026-09-16', depth: 1, outlineNumber: '1.2', icon: 'work-package', colorToken: 'teal' },
     { id: 'p3', title: 'The move', start: '2026-09-17', due: '2026-09-20', outlineNumber: '2', icon: 'flag', colorToken: 'amber', hasStrongTitle: true },
   ];
+  // Every label colour a level may wear, each a bar of its own dates, then a band spanning parts
+  // and an open and a done point: what the light look must keep readable in both themes.
+  const COLOURS = ['slate', 'blue', 'teal', 'green', 'lime', 'amber', 'orange', 'red', 'magenta', 'violet'];
+  const colours: TimelineRow[] = [
+    ...COLOURS.map((colour, at): TimelineRow => ({ id: `c${at}`, title: `A level in ${colour}`, start: `2026-09-${String(8 + at).padStart(2, '0')}`, due: `2026-09-${String(11 + at).padStart(2, '0')}`, icon: 'work-package', colorToken: colour })),
+    { id: 'cs', title: 'Spans its parts', start: '2026-09-08', due: '2026-09-20', kind: 'summary', isLocked: true, icon: 'flag', colorToken: 'amber', note: 'from its parts' },
+    { id: 'cp', title: 'One date, open', due: '2026-09-12', icon: 'activity', colorToken: 'slate' },
+    { id: 'cd', title: 'One date, done', due: '2026-09-14', icon: 'activity', colorToken: 'slate', isDone: true },
+  ];
   // The workbench stands in for the caller, which knows the tree: a folded row hides what is below.
   let folded = $state<string[]>([]);
   const parentOf: Record<string, string> = { p2: 'p1', w1: 'p2', a1: 'w1', w2: 'p1' };
@@ -110,7 +119,9 @@
             ? gantt
             : mode === 'levels'
               ? levelRows
-              : rows,
+              : mode === 'colours'
+                ? colours
+                : rows,
   );
 
 
@@ -130,7 +141,7 @@
   to="2026-09-21"
   {scale}
   rows={shown}
-  look={mode === 'levels' ? 'light' : undefined}
+  look={mode === 'levels' || mode === 'colours' ? 'light' : undefined}
   titleHead={mode === 'levels' ? 'Entry' : undefined}
   numberHead={mode === 'levels' ? 'No.' : undefined}
   onFold={mode === 'levels' ? fold : undefined}

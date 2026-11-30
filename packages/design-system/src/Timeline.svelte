@@ -1572,9 +1572,15 @@
     background: var(--bar-fg);
     box-shadow: none;
   }
-  /* An open point is a ring in its level's colour, as #s9 draws an activity's date. */
+  /* A bar in its level's colour is drawn whole, as #s9 draws it; its ends mark themselves only
+     under the pointer, in the surface's colour so they read on every level's colour. */
+  .timeline[data-look='light'] .cell[data-filled][data-color] .end::before { background: var(--bg-surface); visibility: hidden; }
+  .timeline[data-look='light'] .cell[data-filled][data-color]:hover .end::before { visibility: visible; }
+  /* A point is a ring in its level's colour, filled once done, as #s9 draws an activity's date;
+     as specific as the outlined one-day bar, which it would otherwise lose to. */
   .timeline[data-look='light'] .cell[data-filled][data-color][data-point] { justify-self: center; inline-size: var(--sp-150); }
-  .timeline[data-look='light'] .cell[data-filled][data-color][data-point]:not([data-done]) { background: var(--bg-surface); box-shadow: inset 0 0 0 var(--bw-thick) var(--bar-fg); }
+  .timeline[data-look='light'] .cell[data-filled][data-first][data-last][data-color][data-point]:not([data-done]) { background: var(--bg-surface); box-shadow: inset 0 0 0 var(--bw-thick) var(--bar-fg); }
+  .timeline[data-look='light'] .cell[data-filled][data-first][data-last][data-color][data-point][data-done] { background: var(--bar-fg); box-shadow: none; }
   .timeline[data-look='light'] .cell[data-filled][data-summary][data-color] {
     box-sizing: border-box;
     block-size: var(--sp-150);
