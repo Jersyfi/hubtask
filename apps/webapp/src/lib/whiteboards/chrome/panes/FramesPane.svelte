@@ -190,5 +190,4 @@
   .caps { white-space: nowrap; }
   /* The place stands plain in the secondary tone, as scene frames draws it. */
   .number { inline-size: var(--sp-300); color: var(--text-secondary); font-family: var(--font-mono); font-size: var(--fs-075); text-align: end; font-variant-numeric: tabular-nums; }
-  .item:has(.number + :global(*)) > .number { margin-inline-start: var(--sp-100); }
 </style>
