@@ -254,6 +254,7 @@ test('chromium: a right click and Shift+F10 open the object\'s menu, each act wi
   const menu = page.getByRole('menu', { name: 'Sticky note' });
   await menu.waitFor({ timeout: 5_000 });
   assert.deepEqual(await chosen(canvas), ['Pairing'], 'the right click did not choose the note it pressed');
+  assert.equal(await page.locator('[data-board-bar]').count(), 0, 'the bar stands behind the open menu');
   const items = await menu.getByRole('menuitem').evaluateAll((all) => all.map((item) => [item.querySelector('.label').textContent, item.getAttribute('aria-keyshortcuts')]));
   const named = Object.fromEntries(items);
   // The scene's order and groups (scene arrange); Add to the selection closes the second group,

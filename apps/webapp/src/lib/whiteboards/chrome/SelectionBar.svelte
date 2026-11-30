@@ -72,7 +72,8 @@
   }) : []);
   const items = $derived(row.filter((id) => id !== 'more'));
 
-  const showsBar = $derived(store.mode === 'surface' && chosenAll.length > 0 && !store.editing && store.writable && (!viewport.isCompact || store.isBarAsked));
+  // The object's menu open, the bar steps aside: the menu holds its acts (scene arrange draws none).
+  const showsBar = $derived(store.mode === 'surface' && chosenAll.length > 0 && !store.editing && !store.menu && store.writable && (!viewport.isCompact || store.isBarAsked));
   /** The selection's box in the window, a chosen frame's name included; a connector by its line. */
   const box = $derived.by(() => {
     const surface = store.parts.surface?.getBoundingClientRect();
