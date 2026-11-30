@@ -184,6 +184,9 @@ test('chromium 390 px: Properties shows the chosen note\'s bar at the foot above
   const dock = await page.getByRole('toolbar', { name: 'Drawing tools' }).boundingBox();
   assert.ok(foot.box.bottom <= dock.y, `the foot bar stands on the dock: its foot ${foot.box.bottom}, its top ${foot.box.y}, the dock's top ${dock.y}`);
   assert.ok(foot.box.x >= 0 && foot.box.right <= 390, 'the foot bar leaves the window');
+  // As wide as its targets, set side by side, and in the middle, as the scene draws it.
+  assert.ok(foot.box.right - foot.box.x <= 6 * 44 + 16, `the foot bar is ${foot.box.right - foot.box.x} px wide, more than its six targets`);
+  assert.ok(Math.abs((foot.box.x + foot.box.right) / 2 - 195) < 2, `the foot bar stands off the middle: ${foot.box.x}–${foot.box.right}`);
   // Every act stands inside the bar, the colour's swatch first among them.
   const outside = await page.locator('[data-board-bar]').evaluate((bar) => {
     const r = bar.getBoundingClientRect();

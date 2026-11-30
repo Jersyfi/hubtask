@@ -554,6 +554,31 @@ test('chromium: the bar holds each kind\'s row in the concept\'s order, the lock
     assert.deepEqual(bar.folded, [], `${what}: something folded at 1440 px`);
     assert.equal(bar.name, name, `${what}: the bar is not named by its object`);
   }
+  // A bar's control whose menu is open takes the pressed look, the accent's tint and edge, as the
+  // scene draws the size control and the newer kind's ⋯ (scene select).
+  const openLook = async (control) => {
+    await control.click();
+    await page.getByRole('menu').first().waitFor({ timeout: 5_000 });
+    const look = await control.evaluate((button) => {
+      const probe = document.createElement('i');
+      button.after(probe);
+      probe.style.background = 'var(--accent-primary-subtle)';
+      probe.style.borderColor = 'var(--accent-primary)';
+      const want = getComputedStyle(probe);
+      const got = getComputedStyle(button);
+      const out = { background: got.backgroundColor === want.backgroundColor, edge: got.borderTopColor === want.borderTopColor };
+      probe.remove();
+      return out;
+    });
+    await page.keyboard.press('Escape');
+    return look;
+  };
+  await page.keyboard.press('Escape');
+  await click(640, 520);
+  assert.deepEqual(await openLook(page.locator('[data-board-bar]').getByRole('button', { name: 'More' })), { background: true, edge: true }, 'the newer kind\'s ⋯ open is not pressed');
+  await page.keyboard.press('Escape');
+  await click(80, 70);
+  assert.deepEqual(await openLook(page.locator('[data-bar="text.size"]').getByRole('button', { name: /^Size: /u })), { background: true, edge: true }, 'the size control open is not pressed');
   // A chosen frame: one line, the selection's, and its name in the accent (scene select).
   await page.keyboard.press('Escape');
   await click(1100, -12);

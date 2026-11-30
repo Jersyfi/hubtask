@@ -164,47 +164,47 @@
       </Popover>
     {:else if id === 'text.size'}
       <Menu label={t('app.whiteboards.size')} items={(['S', 'M', 'L'] as const).map((each) => ({ id: each, label: t(`app.whiteboards.size_${each.toLowerCase()}`), isChecked: each === sizeNow }))} onselect={(next: string) => store.sizeTo(next as Size)} placement={{ side: 'block-start', align: 'center' }}>
-        {#snippet trigger(props)}{#if isFoot}<IconButton icon="a-large-small" label={`${t('app.whiteboards.size')}: ${sizeNow}`} {...props} />{:else}<Button size="sm" tone="subtle" icon="a-large-small" aria-label={`${t('app.whiteboards.size')}: ${sizeNow}`} {...props}>{sizeNow}{@render caret()}</Button>{/if}{/snippet}
+        {#snippet trigger(props)}{#if isFoot}<IconButton size="sm" icon="a-large-small" label={`${t('app.whiteboards.size')}: ${sizeNow}`} {...props} />{:else}<Button size="sm" tone="subtle" icon="a-large-small" aria-label={`${t('app.whiteboards.size')}: ${sizeNow}`} {...props}>{sizeNow}{@render caret()}</Button>{/if}{/snippet}
       </Menu>
     {:else if id === 'shape.outline' && chosen}
       <Menu label={t('app.whiteboards.shape')} items={SHAPES.map((each) => ({ id: each, label: t(`app.whiteboards.shape_${each.toLowerCase()}`), isChecked: each === (chosen.shape ?? 'RECTANGLE') }))} onselect={(next: string) => store.model.update(chosen.id, { shape: next as Shape })} placement={{ side: 'block-start', align: 'start' }}>
-        {#snippet trigger(props)}{#if isFoot}<IconButton icon="shapes" label={t('app.whiteboards.shape')} {...props} />{:else}<Button size="sm" tone="subtle" icon="shapes" aria-label={t('app.whiteboards.shape')} {...props}>{@render caret()}</Button>{/if}{/snippet}
+        {#snippet trigger(props)}{#if isFoot}<IconButton size="sm" icon="shapes" label={t('app.whiteboards.shape')} {...props} />{:else}<Button size="sm" tone="subtle" icon="shapes" aria-label={t('app.whiteboards.shape')} {...props}>{@render caret()}</Button>{/if}{/snippet}
       </Menu>
     {:else if id === 'connector.route' && chosen}
       <Menu label={t('app.whiteboards.route')} items={ROUTES.map((each) => ({ id: each, label: t(`app.whiteboards.route_${each.toLowerCase()}`), isChecked: each === (chosen.route ?? 'STRAIGHT') }))} onselect={(next: string) => store.model.update(chosen.id, { route: next as Element['route'] })} placement={{ side: 'block-start', align: 'start' }}>
-        {#snippet trigger(props)}{#if isFoot}<IconButton icon="move-up-right" label={`${t('app.whiteboards.route')}: ${t(`app.whiteboards.route_${(chosen.route ?? 'STRAIGHT').toLowerCase()}`)}`} {...props} />{:else}<Button size="sm" tone="subtle" icon="move-up-right" {...props}>{t(`app.whiteboards.route_${(chosen.route ?? 'STRAIGHT').toLowerCase()}`)}{@render caret()}</Button>{/if}{/snippet}
+        {#snippet trigger(props)}{#if isFoot}<IconButton size="sm" icon="move-up-right" label={`${t('app.whiteboards.route')}: ${t(`app.whiteboards.route_${(chosen.route ?? 'STRAIGHT').toLowerCase()}`)}`} {...props} />{:else}<Button size="sm" tone="subtle" icon="move-up-right" {...props}>{t(`app.whiteboards.route_${(chosen.route ?? 'STRAIGHT').toLowerCase()}`)}{@render caret()}</Button>{/if}{/snippet}
       </Menu>
     {:else if id === 'task.make' && isFoot}
-      <IconButton icon="square-check" label={taskWordsNow} onclick={() => (store.isMakingTask = true)} />
+      <IconButton size="sm" icon="square-check" label={taskWordsNow} onclick={() => (store.isMakingTask = true)} />
     {:else if id === 'task.make'}
       <Button size="sm" tone="subtle" icon="square-check" onclick={() => (store.isMakingTask = true)}>{taskWordsNow}</Button>
     {:else if (id === 'file.open' || id === 'card.open') && isFoot}
-      <IconButton icon="external-link" label={t(id === 'file.open' ? 'app.whiteboards.file_open_button' : 'app.whiteboards.card_open_entry')} onclick={() => run(id)} />
+      <IconButton size="sm" icon="external-link" label={t(id === 'file.open' ? 'app.whiteboards.file_open_button' : 'app.whiteboards.card_open_entry')} onclick={() => run(id)} />
     {:else if id === 'file.open' || id === 'card.open'}
       <!-- The scene's word alone; the name keeps the object it opens, beginning with that word. -->
       <Button size="sm" tone="subtle" icon="external-link" aria-label={t(id === 'file.open' ? 'app.whiteboards.file_open_button' : 'app.whiteboards.card_open_entry')} onclick={() => run(id)}>{t('app.whiteboards.open')}</Button>
     {:else if id === 'link.address' && isFoot}
-      <IconButton icon="link" label={t('app.whiteboards.link_address')} onclick={() => run(id)} />
+      <IconButton size="sm" icon="link" label={t('app.whiteboards.link_address')} onclick={() => run(id)} />
     {:else if id === 'link.address'}
       <Button size="sm" tone="subtle" icon="link" onclick={() => run(id)}>{t('app.whiteboards.link_address')}</Button>
     {:else if id === 'arrange.align'}
-      <IconButton size={isFoot ? 'md' : 'sm'} icon="align-start-vertical" label={t('app.whiteboards.align_top')} onclick={() => run(id)} />
+      <IconButton size="sm" icon="align-start-vertical" label={t('app.whiteboards.align_top')} onclick={() => run(id)} />
     {:else if id === 'group'}
-      <IconButton size={isFoot ? 'md' : 'sm'} icon="group" label={t(chosenAll.some((e) => !!e.group) ? 'app.whiteboards.ungroup' : 'app.whiteboards.group')} onclick={() => run(id)} />
+      <IconButton size="sm" icon="group" label={t(chosenAll.some((e) => !!e.group) ? 'app.whiteboards.ungroup' : 'app.whiteboards.group')} onclick={() => run(id)} />
     {:else if id === 'comment'}
-      <IconButton size={isFoot ? 'md' : 'sm'} icon="message-circle" label={t('app.whiteboards.comment_here')} onclick={() => run(id)} />
+      <IconButton size="sm" icon="message-circle" label={t('app.whiteboards.comment_here')} onclick={() => run(id)} />
     {:else if id === 'lock' && allLocked && !isFoot}
       <!-- The locked bar says what its lock does now in a word: Unlock, pressed (W-10, scene select). -->
       <Button size="sm" tone="subtle" icon="lock-open" aria-pressed="true" aria-keyshortcuts={keys('lock')?.aria} onclick={() => run(id)}>{t('app.whiteboards.unlock')}</Button>
     {:else if id === 'lock'}
-      <IconButton size={isFoot ? 'md' : 'sm'} icon={allLocked ? 'lock-open' : 'lock'} tone="subtle" aria-pressed={allLocked} aria-keyshortcuts={keys('lock')?.aria} label={t(allLocked ? 'app.whiteboards.unlock' : 'app.whiteboards.lock')} onclick={() => run(id)} />
+      <IconButton size="sm" icon={allLocked ? 'lock-open' : 'lock'} tone="subtle" aria-pressed={allLocked} aria-keyshortcuts={keys('lock')?.aria} label={t(allLocked ? 'app.whiteboards.unlock' : 'app.whiteboards.lock')} onclick={() => run(id)} />
     {/if}
   </span>
 {/snippet}
 
-{#snippet row_(folded: readonly string[], isFoot = false)}
+{#snippet row_(folded: readonly string[])}
   <Menu label={t('app.whiteboards.more')} items={moreOf(folded)} onselect={chose} placement={{ side: 'block-start', align: 'end' }}>
-    {#snippet trigger(props)}<IconButton size={isFoot ? 'md' : 'sm'} icon="ellipsis" label={t('app.whiteboards.more')} data-bar="more" {...props} />{/snippet}
+    {#snippet trigger(props)}<IconButton size="sm" icon="ellipsis" label={t('app.whiteboards.more')} data-bar="more" {...props} />{/snippet}
   </Menu>
 {/snippet}
 
@@ -215,7 +215,7 @@
     <div class="foot" bind:this={foot} data-board-room>
       <FloatingToolbar {label} room={foot} box={footBox} isHidden={isGesturing} data-board-bar>
         {#each items as id (id)}{#if id !== '|'}{@render item(id, true)}{/if}{/each}
-        {#snippet overflow(folded)}{@render row_(folded, true)}{/snippet}
+        {#snippet overflow(folded)}{@render row_(folded)}{/snippet}
       </FloatingToolbar>
     </div>
   {:else}
@@ -239,6 +239,13 @@
     pointer-events: none;
   }
   .room :global([data-floating-toolbar]) { pointer-events: auto; z-index: var(--z-raised); }
+  /* A control whose menu is open takes the pressed look, the accent's tint and edge (scene select):
+     the design system draws only a pressed toggle so, and a menu's trigger is no toggle. */
+  :is(.room, .foot) :global([data-floating-toolbar] :is(.button, .icon-button)[aria-expanded='true']) {
+    border-color: var(--accent-primary);
+    background: var(--accent-primary-subtle);
+    color: var(--text-brand);
+  }
   /* The scene's air between the bar and the box: clear of the top grip and the lock mark. */
   .room :global(.floating-bar[data-floating-toolbar][data-contained]) { margin-block: var(--sp-250); }
   [data-toolbar-item] { display: inline-flex; align-items: center; }
@@ -265,7 +272,8 @@
   .swatch[data-token='red'] { --swatch: var(--label-red-bg); }
   .swatch[data-token='magenta'] { --swatch: var(--label-magenta-bg); }
   .swatch[data-token='violet'] { --swatch: var(--label-violet-bg); }
-  /* The phone's foot above the dock: as tall as the bar and its air, as wide as the board. */
+  /* The phone's foot above the dock: as tall as the bar and its air, as wide as the board; the bar
+     in it as wide as its thumb targets, set side by side (scene select). */
   .foot {
     position: absolute;
     inset-inline: 0;
@@ -274,5 +282,6 @@
     pointer-events: none;
   }
   .foot :global([data-floating-toolbar]) { pointer-events: auto; z-index: var(--z-raised); }
+  .foot :global([data-floating-toolbar] [role='toolbar']) { gap: 0; }
   .swatch.thumb { inline-size: var(--layout-target); block-size: var(--layout-target); }
 </style>
