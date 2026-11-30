@@ -16789,6 +16789,7 @@
   "app.whiteboards.rotate_90": "Rotate by 90°",
   "app.whiteboards.locked_refused": "Locked: unlock it first to change it.",
   "app.whiteboards.locked_stayed": "{count, plural, one {# locked object} other {# locked objects}} stayed on the board.",
+  "app.whiteboards.locked_lines_freed": "{count, plural, one {# locked connector keeps a free end} other {# locked connectors keep a free end}} where its object was.",
   "app.whiteboards.align": "Align",
   "app.whiteboards.align_left": "Align left",
   "app.whiteboards.align_center": "Align centres",

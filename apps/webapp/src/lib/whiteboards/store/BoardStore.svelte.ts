@@ -518,13 +518,17 @@ export class BoardStore {
     const { history } = this;
     const stayed = this.selected.filter((id) => this.byId.get(id)?.locked).length;
     if (stayed > 0 && stayed === this.selected.length) { this.refuse(); return; }
+    // A locked connector that loses an end object stays with that end free (§5.4), and is said.
+    const going = new Set(this.selected.filter((id) => !this.byId.get(id)?.locked));
+    const freed = this.elements.filter((c) => c.kind === 'CONNECTOR' && c.locked && !going.has(c.id) && (going.has(c.from ?? '') || going.has(c.to ?? ''))).length;
     history.stopCapturing();
     this.model.remove(this.selected);
     history.stopCapturing();
     this.selected = this.selected.filter((id) => this.byId.get(id)?.locked);
     // Everyone drawing sees it gone at once, so the way back is offered where it happened.
     const removed = t('app.whiteboards.removed');
-    toast.show({ text: stayed > 0 ? `${removed} ${t('app.whiteboards.locked_stayed', { count: String(stayed) })}` : removed, tone: 'info', undo: () => this.undo() });
+    const said = [removed, ...(stayed > 0 ? [t('app.whiteboards.locked_stayed', { count: String(stayed) })] : []), ...(freed > 0 ? [t('app.whiteboards.locked_lines_freed', { count: String(freed) })] : [])];
+    toast.show({ text: said.join(' '), tone: 'info', undo: () => this.undo() });
   }
 
   /** What the person asked for leaves a locked object as it is (W-10, §5.4). */
