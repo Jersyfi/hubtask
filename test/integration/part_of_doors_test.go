@@ -24,8 +24,8 @@ import (
 	"github.com/Jersyfi/hubtask/infrastructure/postgres"
 )
 
-// partOfCatalogueFor wires create, read, and the three operations of the parent in another place
-// to the real adapters.
+// partOfCatalogueFor wires create, read, trash, restore, move and the three operations of the
+// parent in another place to the real adapters.
 func partOfCatalogueFor(ctx context.Context, t *testing.T) *usecase.Registry {
 	t.Helper()
 	unitOfWork := postgres.NewUnitOfWork(appPool(ctx, t))
@@ -57,6 +57,10 @@ func partOfCatalogueFor(ctx context.Context, t *testing.T) *usecase.Registry {
 		Authorizer: authorizer, Permits: authorizer, Reading: reading, Events: outbox, Changes: changes,
 		Audit: sink, Activity: journal, UnitOfWork: unitOfWork, Clock: fixed, IDs: ids, HLC: hybrid,
 	}
+	lifecycle := work.LifecycleWriter{
+		Items: itemRepo(), Containers: containerRepo(), Authorizer: authorizer, Events: outbox, Changes: changes,
+		Audit: sink, Activity: journal, UnitOfWork: unitOfWork, Clock: fixed, IDs: ids, HLC: hybrid, Queue: jobQueue(t),
+	}
 	registry, err := usecase.NewRegistry(nil,
 		work.CreateWorkItem{
 			Structure: resolver, Gate: gate, Items: itemRepo(), Containers: containerRepo(), Profiles: profiles,
@@ -69,6 +73,13 @@ func partOfCatalogueFor(ctx context.Context, t *testing.T) *usecase.Registry {
 		}.Descriptor(),
 		work.SetEntryPartOf{Writer: writer}.Descriptor(),
 		work.ClearEntryPartOf{Writer: writer}.Descriptor(),
+		work.TrashWorkItem{Lifecycle: lifecycle}.Descriptor(),
+		work.RestoreWorkItem{Lifecycle: lifecycle}.Descriptor(),
+		work.MoveWorkItem{Placement: work.PlacementWriter{
+			Gate: gate, Levels: itemRepo(), Items: itemRepo(), Buckets: bucketRepo(), Containers: containerRepo(),
+			Profiles: profiles, Authorizer: authorizer, Events: outbox, Changes: changes, Audit: sink,
+			Activity: journal, UnitOfWork: unitOfWork, Clock: fixed, IDs: ids, HLC: hybrid,
+		}}.Descriptor(),
 		work.ListEntryParts{
 			Items: itemRepo(), Containers: containerRepo(), Authorizer: authorizer, Reading: reading,
 			UnitOfWork: unitOfWork,
@@ -393,5 +404,104 @@ func TestAnEntryWithATreeParentIsRefusedAParentInAnotherPlace(t *testing.T) {
 	}
 	if item := placed(ctx, t, child); !item.PartOf.IsZero() {
 		t.Errorf("the refused parent was stored: %s", item.PartOf)
+	}
+}
+
+// UC-WRK-48 check 4 at the server, through REST against the database: trashing the parent keeps
+// the part's parent, which reads as trashed; restored, it reads as before; moved to another
+// collection, it stays the parent. Another workspace can neither trash, restore nor move the
+// parent, nor read the part.
+func TestAParentInAnotherPlaceSurvivesTrashRestoreAndMove(t *testing.T) {
+	ctx := context.Background()
+	seedMemberships(ctx, t)
+	home := collectionFor(ctx, t, tenantB, authorB)
+	away := collectionFor(ctx, t, tenantB, authorB)
+	elsewhere := collectionFor(ctx, t, tenantB, authorB)
+	own := epicLadder(ctx, t, home)
+	if err := write(ctx, t, tenantB, func(ctx context.Context) error {
+		found, err := containerRepo().Find(ctx, home)
+		if err != nil {
+			return err
+		}
+		target, err := containerRepo().Find(ctx, elsewhere)
+		if err != nil {
+			return err
+		}
+		target.Structure.Values.Levels = found.Structure.Values.Levels
+		return postgres.NewStructureRepository().SetContainerStructure(ctx, target, target.Version)
+	}); err != nil {
+		t.Fatalf("laddering the third collection: %v", err)
+	}
+	registry := partOfCatalogueFor(ctx, t)
+
+	epic := createdID(t, overREST(ctx, t, registry, http.MethodPost, "/items",
+		`{"type":"TASK","collection_id":"`+home.String()+`","level":"`+own+`","title":"Epic"}`).Body.String())
+	task := createdID(t, overREST(ctx, t, registry, http.MethodPost, "/items",
+		`{"type":"TASK","collection_id":"`+away.String()+`","part_of_id":"`+epic+`","title":"Task"}`).Body.String())
+
+	partOf := func() map[string]any {
+		t.Helper()
+		answer := overREST(ctx, t, registry, http.MethodGet, "/items/"+task, "")
+		var read struct {
+			PartOf map[string]any `json:"part_of"`
+		}
+		if err := json.Unmarshal(answer.Body.Bytes(), &read); err != nil || answer.Code != http.StatusOK {
+			t.Fatalf("reading the part answered %d: %s", answer.Code, answer.Body)
+		}
+		return read.PartOf
+	}
+	stored := func(when string) {
+		t.Helper()
+		if item := placed(ctx, t, task); item.PartOf.String() != epic {
+			t.Errorf("%s the part stores the parent %q, want %s", when, item.PartOf, epic)
+		}
+	}
+	foreign := levelWriter(tenantA, authorA)
+
+	for _, attempt := range []struct{ method, path, body string }{
+		{http.MethodDelete, "/items/" + epic, ""},
+		{http.MethodPost, "/items/" + epic + ":move", `{"target_collection_id":"` + elsewhere.String() + `","target_parent_id":null}`},
+	} {
+		if answer := overRESTAs(ctx, t, registry, foreign, attempt.method, attempt.path, attempt.body); answer.Code != http.StatusNotFound {
+			t.Errorf("another workspace's %s %s answered %d: %s", attempt.method, attempt.path, answer.Code, answer.Body)
+		}
+	}
+	stored("after another workspace's attempts")
+
+	if trashed := overREST(ctx, t, registry, http.MethodDelete, "/items/"+epic, ""); trashed.Code != http.StatusNoContent {
+		t.Fatalf("trashing the parent answered %d: %s", trashed.Code, trashed.Body)
+	}
+	stored("with the parent in the trash")
+	if ref := partOf(); ref["id"] != epic || ref["trashed"] != true {
+		t.Errorf("a trashed parent read %v, want it kept and marked trashed", ref)
+	}
+	if answer := overRESTAs(ctx, t, registry, foreign, http.MethodPost, "/items/"+epic+":restore", ""); answer.Code != http.StatusNotFound {
+		t.Errorf("another workspace's restore answered %d: %s", answer.Code, answer.Body)
+	}
+
+	if restored := overREST(ctx, t, registry, http.MethodPost, "/items/"+epic+":restore", ""); restored.Code != http.StatusOK {
+		t.Fatalf("restoring the parent answered %d: %s", restored.Code, restored.Body)
+	}
+	stored("with the parent restored")
+	if ref := partOf(); ref["id"] != epic || ref["trashed"] != false {
+		t.Errorf("a restored parent read %v, want it as before", ref)
+	}
+
+	moved := overREST(ctx, t, registry, http.MethodPost, "/items/"+epic+":move",
+		`{"target_collection_id":"`+elsewhere.String()+`","target_parent_id":null}`)
+	if moved.Code != http.StatusOK {
+		t.Fatalf("moving the parent answered %d: %s", moved.Code, moved.Body)
+	}
+	if parent := placed(ctx, t, epic); parent.CollectionID != elsewhere {
+		t.Fatalf("the parent stands in %s, want %s", parent.CollectionID, elsewhere)
+	}
+	stored("with the parent moved")
+	if ref := partOf(); ref["id"] != epic || ref["trashed"] != false {
+		t.Errorf("a moved parent read %v, want it kept", ref)
+	}
+
+	if answer := overRESTAs(ctx, t, registry, foreign, http.MethodGet, "/items/"+task, ""); answer.Code != http.StatusNotFound ||
+		strings.Contains(answer.Body.String(), epic) {
+		t.Errorf("another workspace read the part: %d %s", answer.Code, answer.Body)
 	}
 }

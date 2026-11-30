@@ -57,4 +57,3 @@ read the portfolio hub sees "Not available" where the epic's parent stands, and 
 ## Today
 
 * Check 3: not met — the parent's parts with their place and its progress in the web app, stage S8.
-* Check 4: not met — trashing, restoring and moving the parent are not proven against the server, stage S8.
