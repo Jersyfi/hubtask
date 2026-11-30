@@ -584,8 +584,10 @@ the cell's Markdown. A flat array of cells, written whole, would make two people
 cells at once overwrite each other — the case a team filling a table in a meeting has. A nested
 map merges them, because each cell is its own key. Adding or removing a row or a column is one
 transaction that re-keys the cells after it; a cell typed by another person during that same
-second lands at its former place. That case needs two people to change the table's shape and its
-words in the same second; it is accepted, not built against.
+second lands at its former place, beside the row or column that moved there; where that row
+brings words to the same place, one of the two writes is kept, by the devices' ids, and the other
+is gone. That case needs two people to change the table's shape and its words before their devices
+meet; it is accepted, not built against (`packages/whiteboard/test/table.test.ts`).
 
 ### 3.3 Order, `z`, and the saved scene
 
@@ -1316,7 +1318,19 @@ size is the bar's; the field's alignment control sets the table's alignment. The
 the grid with even rows, as it measures no words. The list view draws a table in ARIA's roles
 (`table`, `row`, `columnheader` for the head row's cells, `cell`) rather than the elements: a
 routed view draws its lists as `DataTable` and no raw table (`apps/webapp/build/pagekinds.test.js`),
-and a screen reader reads the roles as it reads the elements.
+and a screen reader reads the roles as it reads the elements; `DataTable` does not fit a board's
+table, whose columns have no names or priorities and would give way on a phone, hiding words.
+*Insert* → *Table* waits for the board as the web link does: a press puts it three by three,
+centred there, a drag as many rows and columns of the new width and the least height as the
+rectangle holds (`tableInBox`); the palette, the keyboard's way, puts it at once where things land.
+Alt with ← or → on a chosen cell sizes its column by 8, with Shift by 40, as the board's resize goes
+by 10 and 50; Alt with ↑ or ↓ does nothing on a cell. A chosen table has its corners only; a row's
+and a column's grip stand at the hovered row and column and at the chosen cell's, the "+" past the
+ends at the middle of its side with its word, and the row or column whose menu opens is chosen
+whole. While the space bar is held or the hand is the tool, the edges stand aside. Each cell's
+layout is kept by its words, width and head, so a word typed or a column dragged lays out those
+cells only, and a table draws the rows and columns within the view and its margin; a cell off the
+view is laid out once, for its row's height.
 
 ---
 
