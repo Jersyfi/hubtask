@@ -51,8 +51,16 @@
   function chose(frame: Element, id: string) {
     // A locked frame's name is not changed (W-10): the field is not offered, the refusal said.
     if (id === 'rename' && frame.locked) store.refuse();
-    else if (id === 'rename') { renaming = frame.id; draft = frame.text ?? ''; }
+    else if (id === 'rename') void rename(frame);
     else void move(frame, id === 'up' ? -1 : 1);
+  }
+
+  /** The field stands in the name's place and takes the focus: `autofocus` passed to `Input` only sets the attribute, which a field mounted later ignores. */
+  async function rename(frame: Element) {
+    renaming = frame.id;
+    draft = frame.text ?? '';
+    await tick();
+    list?.querySelector<HTMLInputElement>('.row-text input')?.focus();
   }
 
   function rowKey(event: KeyboardEvent, frame: Element) {
@@ -132,8 +140,7 @@
           <span class="number">{at + 1}</span>
           <span class="picture" aria-hidden="true"><BoardThumb elements={withinFrame(store.elements, frame)} /></span>
           <span class="row-text">
-            <!-- svelte-ignore a11y_autofocus -->
-            <Input size="sm" label={t('app.whiteboards.frame_title')} isLabelHidden bind:value={draft} maxlength={200} autofocus
+            <Input size="sm" label={t('app.whiteboards.frame_title')} isLabelHidden bind:value={draft} maxlength={200}
               onkeydown={(event: KeyboardEvent) => { if (event.key === 'Enter') void renamed(frame, true, true); else if (event.key === 'Escape') { event.stopPropagation(); void renamed(frame, false, true); } }}
               onblur={() => void renamed(frame, true)} />
             <span class="quiet small">{count}</span>

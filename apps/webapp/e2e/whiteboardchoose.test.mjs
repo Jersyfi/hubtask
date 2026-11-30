@@ -1042,7 +1042,16 @@ test('chromium: renaming a locked frame in the frames pane offers no field and s
   assert.equal(await renamingRow.getByRole('button', { name: 'More for Beta' }).count(), 1, 'the renamed row lost its ⋯');
   const label = await renamingRow.getByText('Name of the frame', { exact: true }).boundingBox();
   assert.ok(!label || label.height <= 2, `a label stands above the field: ${JSON.stringify(label)}`);
-  await pane.getByRole('textbox').fill('Gamma');
+  // The field takes the focus, so the new name is typed at once and Escape ends the rename only.
+  await page.waitForFunction(() => document.activeElement?.closest('[data-board-part=frames]') && document.activeElement.tagName === 'INPUT', null, { timeout: 5_000 });
+  await page.keyboard.press('Escape');
+  await pane.getByRole('textbox').waitFor({ state: 'detached', timeout: 5_000 });
+  assert.ok(await pane.isVisible(), 'Escape in the field closed the pane');
+  await pane.getByRole('button', { name: 'More for Beta' }).click();
+  await page.getByRole('menuitem', { name: /^Rename/u }).click();
+  await page.waitForFunction(() => document.activeElement?.tagName === 'INPUT', null, { timeout: 5_000 });
+  await page.keyboard.press('ControlOrMeta+a');
+  await page.keyboard.type('Gamma');
   await page.keyboard.press('Enter');
   await patched(page);
   assert.equal(savedOf(saved).fb.text, 'Gamma', 'the new name was not saved');
