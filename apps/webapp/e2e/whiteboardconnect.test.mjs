@@ -164,6 +164,12 @@ test('chromium: a double click on a connector edits its label in place; the bar 
   await labelled;
   assert.match(await canvas.locator('g.connector').textContent(), /yes/u, 'the label is not drawn');
   assert.equal(await canvas.locator('g.connector [data-board-label]').count(), 1, 'the label stands on no pill');
+  // Half way along the line from the first shape's right side (160, 50) to the second's left (400, 50).
+  const pill = await canvas.locator('g.connector [data-board-label]').evaluate((rect) => {
+    const b = rect.getBBox();
+    return [Math.round(b.x + b.width / 2), Math.round(b.y + b.height / 2)];
+  });
+  assert.deepEqual(pill, [280, 50], 'the label does not stand half way along its line');
 
   await clickAt(page, 280, 50);
   const bar = page.locator('[data-board-bar]');
