@@ -446,10 +446,12 @@ const classicLevel = (key, shape, name, plural, extra = {}) => ({
   key, shape, system: false, name, plural_name: plural, translations: {}, icon: 'flag', rank: 0,
   children: [], standalone: false, nests: 0, board: false, hub_id: null, archived: false, version: 1, ...extra,
 });
+// Scene #s9's ladder: a phase of the workspace's own above Hubtask's own work package and
+// activity, which wear their shapes' colours, teal and slate.
 const CLASSIC_LEVELS = [
-  classicLevel('phase', 'TASK', 'Phase', 'Phases', { standalone: true, nests: 3, children: ['phase', 'package'], board: true }),
-  classicLevel('package', 'WORK_PACKAGE', 'Work package', 'Work packages', { icon: 'work-package', children: ['step'] }),
-  classicLevel('step', 'ACTIVITY', 'Activity', 'Activities', { icon: 'activity' }),
+  classicLevel('phase', 'TASK', 'Phase', 'Phases', { standalone: true, nests: 3, children: ['phase', 'work_package'], board: true }),
+  classicLevel('work_package', 'WORK_PACKAGE', 'Work package', 'Work packages', { system: true, icon: 'work-package', children: ['activity'] }),
+  classicLevel('activity', 'ACTIVITY', 'Activity', 'Activities', { system: true, icon: 'activity' }),
 ].map((each, rank) => ({ ...each, rank }));
 const MOVE_PLAN = {
   ...SCRUM_APP, name: 'Move plan',
@@ -461,23 +463,23 @@ const MOVE_PLAN = {
       views: { offered: ['LIST_COLLAPSED', 'LIST_EXPANDED', 'TIMELINE'], default: 'LIST_EXPANDED' },
       ladder: [
         { key: 'phase', shape: 'TASK', name: null, standalone: true, nests: 3, board: true },
-        { key: 'package', shape: 'WORK_PACKAGE', name: null, standalone: false, nests: 0, board: false },
-        { key: 'step', shape: 'ACTIVITY', name: null, standalone: false, nests: 0, board: false },
+        { key: 'work_package', shape: 'WORK_PACKAGE', name: null, standalone: false, nests: 0, board: false },
+        { key: 'activity', shape: 'ACTIVITY', name: null, standalone: false, nests: 0, board: false },
       ],
     },
   },
 };
 const inDaysAt = (days) => `${new Date(Date.now() + days * DAY).toISOString().slice(0, 10)}T00:00:00Z`;
 const planned = (n, title, levelKey, parent, extra = {}) => ({
-  id: `01a0e2e0-0000-7000-8000-0000000069${n}`, type: levelKey === 'phase' ? 'TASK' : levelKey === 'package' ? 'WORK_PACKAGE' : 'ACTIVITY',
+  id: `01a0e2e0-0000-7000-8000-0000000069${n}`, type: levelKey === 'phase' ? 'TASK' : levelKey === 'work_package' ? 'WORK_PACKAGE' : 'ACTIVITY',
   level: levelKey, title, collection_id: MOVE_PLAN.id, parent_id: parent?.id ?? null, depth: parent ? parent.depth + 1 : 0,
   order_key: `a${n}`, version: 1, number: Number(n), completion: { is_completed: false }, labels: [], label_ids: [], ...extra,
 });
 const PREPARATION = planned('01', 'Preparation', 'phase');
 const LEASE = planned('02', 'Lease and layout', 'phase', PREPARATION);
-const SIGN = planned('03', 'Sign the lease', 'package', LEASE, { start_at: inDaysAt(2), due_at: inDaysAt(9) });
-const SIGNATURES = planned('04', 'Collect the signatures', 'step', SIGN, { due_at: inDaysAt(6) });
-const FURNITURE = planned('05', 'Order the furniture', 'package', PREPARATION, { start_at: inDaysAt(12), due_at: inDaysAt(20) });
+const SIGN = planned('03', 'Sign the lease', 'work_package', LEASE, { start_at: inDaysAt(2), due_at: inDaysAt(9) });
+const SIGNATURES = planned('04', 'Collect the signatures', 'activity', SIGN, { due_at: inDaysAt(6) });
+const FURNITURE = planned('05', 'Order the furniture', 'work_package', PREPARATION, { start_at: inDaysAt(12), due_at: inDaysAt(20) });
 const MOVE = planned('06', 'The move', 'phase', undefined, { start_at: inDaysAt(24), due_at: inDaysAt(30) });
 const CLASSIC = [PREPARATION, LEASE, SIGN, SIGNATURES, FURNITURE, MOVE];
 
@@ -547,6 +549,42 @@ test('chromium: 1440 px — the timeline nests bars by level, numbered, and a pa
   assert.deepEqual((await legend.getByRole('listitem').allTextContents()).map((each) => each.trim()), [
     'No dates of its own: spans what is below', 'Its own dates', 'One date',
   ]);
+  assert.deepEqual(errors(), []);
+});
+
+test('chromium: 1440 px — the bars wear their levels\' colours, a work package teal and filled, an activity\'s date a slate ring (scene #s9)', async (t) => {
+  const { page, errors } = await classicTimeline(t);
+  await page.locator('.timeline .row', { hasText: 'Collect the signatures' }).waitFor({ timeout: 15_000 });
+  const bar = page.locator('.timeline .rows > .row', { hasText: 'Sign the lease' }).locator('.track .cell[data-filled]').first();
+  assert.equal(await bar.getAttribute('data-color'), 'teal', 'a work package is teal');
+  const point = page.locator('.timeline .rows > .row', { hasText: 'Collect the signatures' }).locator('.track .cell[data-point]');
+  assert.equal(await point.getAttribute('data-color'), 'slate', 'an activity is slate');
+  const drawn = await page.evaluate(() => {
+    const css = (selector) => getComputedStyle(document.querySelector(selector));
+    const probe = document.createElement('span');
+    document.querySelector('.timeline').append(probe);
+    probe.style.color = 'var(--label-teal-fg)';
+    const teal = getComputedStyle(probe).color;
+    probe.style.color = 'var(--label-slate-fg)';
+    const slate = getComputedStyle(probe).color;
+    probe.remove();
+    return { teal, slate, bar: css('.row .cell[data-color="teal"][data-filled]').backgroundColor, ring: css('.row .cell[data-point][data-color="slate"]').boxShadow };
+  });
+  assert.equal(drawn.bar, drawn.teal, 'the bar is filled in teal');
+  assert.ok(drawn.ring.startsWith(drawn.slate), `the date is a ring in slate: ${drawn.ring}`);
+  assert.deepEqual(errors(), []);
+});
+
+test('chromium: 1440 px — on a month\'s plan every title reads whole, and no row menu stands over one until asked (scene #s9)', async (t) => {
+  const { page, errors } = await classicTimeline(t);
+  await page.locator('.timeline .row', { hasText: 'Collect the signatures' }).waitFor({ timeout: 15_000 });
+  await page.mouse.move(1, 1);
+  const titles = await page.locator('.timeline .rows > .row .lead .title').evaluateAll((all) => all.map((title) => ({
+    text: title.textContent.trim(), isCut: title.scrollWidth > title.clientWidth,
+  })));
+  assert.deepEqual(titles.filter((each) => each.isCut).map((each) => each.text), [], 'no title is cut');
+  const menus = await page.locator('.timeline .rows > .row .lead .action').evaluateAll((all) => all.map((menu) => menu.getBoundingClientRect().width));
+  assert.ok(menus.length > 0 && menus.every((width) => width <= 2), `no menu is drawn before the pointer or the focus reaches its row: ${menus}`);
   assert.deepEqual(errors(), []);
 });
 
