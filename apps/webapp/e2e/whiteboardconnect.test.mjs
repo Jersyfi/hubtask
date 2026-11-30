@@ -35,13 +35,13 @@ const TREE = [
   { id: 'ra', kind: 'CONNECTOR', from: 'r', to: 'a', route: 'STRAIGHT', start: 'NONE', end: 'ARROW', x: 0, y: 0, width: 0, height: 0 },
   { id: 'rb', kind: 'CONNECTOR', from: 'r', to: 'b', route: 'STRAIGHT', start: 'NONE', end: 'ARROW', x: 0, y: 0, width: 0, height: 0 },
 ];
-const boardOf = (elements) => ({
-  id: BOARD_ID, hub_id: HUB.id, title: 'Connect', element_count: elements.length, elements, writable: true, trashed_at: null,
+const boardOf = (elements, writable = true) => ({
+  id: BOARD_ID, hub_id: HUB.id, title: 'Connect', element_count: elements.length, elements, writable, trashed_at: null,
   scene_bytes: JSON.stringify(elements).length, file_count: 0, created_by: ACCOUNT.id, created_at: '2026-11-30T09:00:00Z',
   updated_by: OTHER.id, updated_at: '2026-11-30T09:00:00Z', version: 1, scene_version: 2,
 });
 
-async function open(browser, elements = ELEMENTS) {
+async function open(browser, elements = ELEMENTS, writable = true) {
   const { page, context, failures } = await signedIn(browser, 1440, 900);
   const saved = [];
   await context.routeWebSocket(/\/realtime\/documents\/whiteboard\//, (ws) => {
@@ -55,7 +55,7 @@ async function open(browser, elements = ELEMENTS) {
       saved.push(body);
       return route.fulfill({ json: boardOf(body.elements ?? elements) });
     }
-    if (at.endsWith(`/whiteboards/${BOARD_ID}`)) return route.fulfill({ json: boardOf(elements) });
+    if (at.endsWith(`/whiteboards/${BOARD_ID}`)) return route.fulfill({ json: boardOf(elements, writable) });
     if (at.endsWith(`/whiteboards/${BOARD_ID}/comments`)) return route.fulfill({ json: { data: [] } });
     if (at.endsWith('/meta/capabilities')) return route.fulfill({ json: { ...MANIFEST, modules_on: [...(MANIFEST.modules_on ?? []), 'WHITEBOARD'] } });
     if (/\/containers\/[^/]+\/modules$/.test(at)) return route.fulfill({ json: { modules_on: [...(MANIFEST.modules_on ?? []), 'WHITEBOARD'] } });
@@ -64,7 +64,8 @@ async function open(browser, elements = ELEMENTS) {
   await page.goto(`${served.origin}/whiteboards/${BOARD_ID}`);
   const canvas = page.getByRole('application');
   await canvas.locator('g.object').first().waitFor({ timeout: 20_000 });
-  await page.waitForFunction(() => document.querySelector('[data-board-status]')?.textContent.includes('Saved'), null, { timeout: 10_000 });
+  const state = writable ? 'Saved' : 'Read only';
+  await page.waitForFunction((word) => document.querySelector('[data-board-status]')?.textContent.includes(word), state, { timeout: 10_000 });
   return { page, context, failures, saved, canvas };
 }
 
@@ -81,6 +82,26 @@ async function screenOf(page, x, y) {
 async function clickAt(page, x, y, options = {}) {
   const p = await screenOf(page, x, y);
   await page.mouse.click(p.x, p.y, options);
+}
+
+/** Drags from a window point to a board point in steps, Ctrl/⌘ held where asked. */
+async function dragTo(page, from, x, y, { ctrl = false, before } = {}) {
+  const to = await screenOf(page, x, y);
+  await page.mouse.move(from.x, from.y);
+  await page.mouse.down();
+  if (ctrl) await page.keyboard.down('ControlOrMeta');
+  await page.mouse.move((from.x + to.x) / 2, (from.y + to.y) / 2, { steps: 4 });
+  await page.mouse.move(to.x, to.y, { steps: 4 });
+  const seen = before ? await before() : undefined;
+  await page.mouse.up();
+  if (ctrl) await page.keyboard.up('ControlOrMeta');
+  return seen;
+}
+
+/** The middle of a handle on the screen. */
+async function middleOf(locator) {
+  const b = await locator.boundingBox();
+  return { x: b.x + b.width / 2, y: b.y + b.height / 2 };
 }
 
 /** Waits for a save whose scene the test accepts, registered before the act that causes it. */
@@ -203,5 +224,144 @@ test('chromium: Tidy as tree lays out what is connected to the right as one step
   await page.keyboard.press('ControlOrMeta+z');
   const undone = (await back).postDataJSON().elements;
   assert.equal(undone.find((e) => e.id === 'b').x, 250, 'one undo did not take the whole tidy back');
+  assert.deepEqual(failures, []);
+});
+
+test('chromium: a chosen connector\'s end dragged onto a side re-attaches there, ringed while it moves (§6.5, §6.1)', async (t) => {
+  const browser = await sharedChromium(t);
+  const { page, context, failures, canvas } = await open(browser);
+  t.after(() => context.close());
+  await clickAt(page, 280, 50);
+  const handles = canvas.locator('[data-board-line-handles]');
+  assert.equal(await handles.locator('[data-handle^="end-"]').count(), 2, 'a chosen connector has no handle at each end');
+  assert.equal(await handles.locator('[data-handle="label"]').count(), 1, 'a chosen connector has no handle at its label\'s place');
+  const moved = saveWhere(page, (elements) => elements.some((e) => e.id === 'c1' && e.to === 'n1' && e.to_side === 'TOP'));
+  // The note's top side's middle is (80, 300): the end let go 4 units above it.
+  const seen = await dragTo(page, await middleOf(handles.locator('[data-handle="end-to"]')), 82, 296, {
+    before: async () => ({ ring: await canvas.locator('[data-board-ring]').getAttribute('data-board-ring'), side: await canvas.locator('[data-board-side]').getAttribute('data-board-side') }),
+  });
+  assert.deepEqual(seen, { ring: 'n1', side: 'TOP' }, 'the target is not ringed and its side not marked while the end moves');
+  const line = (await moved).postDataJSON().elements.find((e) => e.id === 'c1');
+  assert.deepEqual([line.from, line.to, line.to_side], ['s1', 'n1', 'TOP']);
+  assert.equal(await canvas.locator('[data-board-ring]').count(), 0, 'the ring outlives the drag');
+  // The line now ends on the note's top side, not at its centre (360).
+  const end = await canvas.locator('g.connector[data-id="c1"] .line').evaluate((path) => { const at = path.getPointAtLength(path.getTotalLength()); return [Math.round(at.x), Math.round(at.y)]; });
+  assert.deepEqual(end, [80, 300], 'the line does not meet the side it was let go on');
+  assert.deepEqual(failures, []);
+});
+
+test('chromium: an end let go on the empty board, or with Ctrl/⌘ held on an object, stays free; one undo takes it back (§6.5)', async (t) => {
+  const browser = await sharedChromium(t);
+  const { page, context, failures, canvas } = await open(browser);
+  t.after(() => context.close());
+  await clickAt(page, 280, 50);
+  const handles = canvas.locator('[data-board-line-handles]');
+  const freed = saveWhere(page, (elements) => elements.some((e) => e.id === 'c1' && !e.to && e.x + e.width === 600 && e.y + e.height === 250));
+  await dragTo(page, await middleOf(handles.locator('[data-handle="end-to"]')), 600, 250);
+  const line = (await freed).postDataJSON().elements.find((e) => e.id === 'c1');
+  assert.equal(line.from, 's1', 'the other end let go of its object');
+  assert.equal(line.to_side ?? null, null);
+  const held = saveWhere(page, (elements) => elements.some((e) => e.id === 'c1' && !e.to && Math.round(e.x + e.width) === 80 && Math.round(e.y + e.height) === 360));
+  await dragTo(page, await middleOf(handles.locator('[data-handle="end-to"]')), 80, 360, { ctrl: true });
+  await held;
+  const back = saveWhere(page, (elements) => elements.some((e) => e.id === 'c1' && !e.to && e.x + e.width === 600));
+  await page.getByRole('application').focus();
+  await page.keyboard.press('ControlOrMeta+z');
+  await back;
+  assert.deepEqual(failures, []);
+});
+
+test('chromium: the line tool draws a line with free ends on the empty board, chosen; dragged by its middle it moves (§6.5)', async (t) => {
+  const browser = await sharedChromium(t);
+  const { page, context, failures, canvas } = await open(browser);
+  t.after(() => context.close());
+  await page.getByRole('application').focus();
+  await page.keyboard.press('l');
+  const drawn = saveWhere(page, (elements) => elements.some((e) => e.kind === 'CONNECTOR' && !e.from && !e.to && e.x === 700 && e.y === 200));
+  await dragTo(page, await screenOf(page, 700, 200), 900, 300);
+  const line = (await drawn).postDataJSON().elements.find((e) => e.kind === 'CONNECTOR' && !e.from);
+  assert.deepEqual([line.width, line.height, line.end], [200, 100, 'ARROW']);
+  await page.locator('[data-board-bar]').getByRole('button', { name: /Straight/u }).waitFor({ timeout: 5_000 });
+  const moved = saveWhere(page, (elements) => elements.some((e) => e.id === line.id && e.x === 750 && e.y === 200));
+  await dragTo(page, await screenOf(page, 800, 250), 850, 250);
+  await moved;
+  assert.equal(await canvas.locator('g.connector').count(), 2);
+  assert.deepEqual(failures, []);
+});
+
+test('chromium: the line tool from an object to another\'s side attaches both ends, the side kept (§6.5)', async (t) => {
+  const browser = await sharedChromium(t);
+  const { page, context, failures } = await open(browser);
+  t.after(() => context.close());
+  await page.getByRole('application').focus();
+  await page.keyboard.press('l');
+  const drawn = saveWhere(page, (elements) => elements.some((e) => e.kind === 'CONNECTOR' && e.from === 'n1' && e.to === 's2'));
+  // From the note to 6 units left of the second shape's left side's middle (400, 50).
+  await dragTo(page, await screenOf(page, 80, 360), 394, 50);
+  const line = (await drawn).postDataJSON().elements.find((e) => e.from === 'n1');
+  assert.equal(line.to_side, 'LEFT');
+  assert.deepEqual(failures, []);
+});
+
+test('chromium: a quick handle\'s drag let go on the empty board opens the small menu; Enter puts a connected note, Escape leaves a free end (§5.8)', async (t) => {
+  const browser = await sharedChromium(t);
+  const { page, context, failures, canvas } = await open(browser);
+  t.after(() => context.close());
+  await clickAt(page, 80, 360);
+  await dragTo(page, await middleOf(page.locator('[data-handle="quick-e"]')), 500, 360);
+  const menu = page.getByRole('menu', { name: 'Put here' });
+  await menu.waitFor({ timeout: 5_000 });
+  assert.deepEqual((await menu.getByRole('menuitem').allTextContents()).map((each) => each.trim()), ['Note', 'Shape', 'Text', 'Copy of this', 'Just the line']);
+  assert.equal(await canvas.locator('[data-board-draft]').count(), 1, 'the line is not drawn while the menu asks');
+  const put = saveWhere(page, (elements) => elements.filter((e) => e.kind === 'STICKY').length === 2);
+  await page.keyboard.press('Enter');
+  await page.getByRole('textbox', { name: 'Words' }).waitFor({ timeout: 5_000 });
+  await page.keyboard.press('Escape');
+  const elements = (await put).postDataJSON().elements;
+  const note = elements.find((e) => e.kind === 'STICKY' && e.id !== 'n1');
+  assert.deepEqual([note.x + note.width / 2, note.y + note.height / 2], [500, 360], 'the note is not centred on the release');
+  const line = elements.find((e) => e.kind === 'CONNECTOR' && e.to === note.id);
+  assert.deepEqual([line?.from, line?.from_side], ['n1', 'RIGHT'], 'the note is not connected from the handle\'s side');
+
+  await clickAt(page, 80, 360);
+  await dragTo(page, await middleOf(page.locator('[data-handle="quick-s"]')), 80, 600);
+  await menu.waitFor({ timeout: 5_000 });
+  const free = saveWhere(page, (all) => all.some((e) => e.kind === 'CONNECTOR' && e.from === 'n1' && e.from_side === 'BOTTOM' && !e.to));
+  await page.keyboard.press('Escape');
+  const loose = (await free).postDataJSON().elements.find((e) => e.kind === 'CONNECTOR' && e.from_side === 'BOTTOM');
+  assert.deepEqual([loose.x + loose.width, loose.y + loose.height], [80, 600], 'the free end is not where the drag was let go');
+  assert.deepEqual(failures, []);
+});
+
+test('chromium: a locked connector has no end handles; an end let go on a locked object refuses, and says so (W-10)', async (t) => {
+  const browser = await sharedChromium(t);
+  const lockedLine = ELEMENTS.map((e) => (e.id === 'c1' ? { ...e, locked: true } : e));
+  const first = await open(browser, lockedLine);
+  t.after(() => first.context.close());
+  await clickAt(first.page, 280, 50);
+  await first.page.locator('[data-board-bar]').waitFor({ timeout: 5_000 });
+  assert.equal(await first.canvas.locator('[data-board-line-handles]').count(), 0, 'a locked connector shows its end handles');
+  assert.deepEqual(first.failures, []);
+
+  const lockedNote = ELEMENTS.map((e) => (e.id === 'n1' ? { ...e, locked: true } : e));
+  const { page, context, failures, canvas, saved } = await open(browser, lockedNote);
+  t.after(() => context.close());
+  await clickAt(page, 280, 50);
+  await dragTo(page, await middleOf(canvas.locator('[data-handle="end-to"]')), 80, 360);
+  await page.getByRole('paragraph').filter({ hasText: 'Locked: unlock it first to change it.' }).waitFor({ timeout: 5_000 });
+  assert.ok(saved.every((body) => (body.elements ?? []).every((e) => e.id !== 'c1' || e.to === 's2')), 'the end attached to a locked object');
+  assert.deepEqual(failures, []);
+});
+
+test('chromium: a reader sees every connector drawn and changes none: no handles on a chosen one (§6.5)', async (t) => {
+  const browser = await sharedChromium(t);
+  const { page, context, failures, canvas, saved } = await open(browser, ELEMENTS, false);
+  t.after(() => context.close());
+  assert.equal(await canvas.locator('g.connector .line').getAttribute('marker-end'), 'url(#wb-head-arrow-ink)');
+  await clickAt(page, 280, 50);
+  assert.equal(await canvas.locator('g.connector.chosen').count(), 1, 'a reader cannot choose a connector');
+  assert.equal(await canvas.locator('[data-board-line-handles], [data-handle]').count(), 0, 'a reader sees handles');
+  await dragTo(page, await screenOf(page, 400, 50), 80, 360);
+  assert.equal(saved.length, 0, 'a reader saved');
   assert.deepEqual(failures, []);
 });

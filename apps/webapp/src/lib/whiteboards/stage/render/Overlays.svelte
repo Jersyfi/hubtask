@@ -5,8 +5,9 @@
   // then `children` (the handles), then the comments' pins and the others' cursors on top.
   import type { Snippet } from 'svelte';
   import { tokens } from '@hubtask/design-system';
+  import { Icon } from '@hubtask/design-system/components';
   import type { WhiteboardComment } from '@hubtask/sync-engine';
-  import { PEN_WIDTH, type Element, type Gap, type Guide, type Pen, type Point } from '@hubtask/whiteboard';
+  import { PEN_WIDTH, SIDES, anchorOf, turnTransform, type Element, type Gap, type Guide, type Pen, type Point, type Side } from '@hubtask/whiteboard';
 
   import { peerColour } from '../../../data/whiteboards.svelte.ts';
   import { t } from '../../../i18n/i18n.svelte.ts';
@@ -23,14 +24,20 @@
     drafting: readonly Point[] | undefined;
     marquee: { from: Point; to: Point } | undefined;
     pen: Pen;
-    /** The connector being drawn: from an object to the pointer. */
-    connecting: { from: Element; endX: number; endY: number } | undefined;
+    /**
+     * The line a gesture draws (§5.8, §6.5): its path; the object it leaves and that side; the
+     * object it would attach to, ringed, and the side it would keep (scene connect).
+     */
+    connecting: { d: string; from?: Element; fromSide?: Side | null; ring?: Element; side?: Side } | undefined;
     pins: readonly Pin[];
     openThread: string | undefined;
     onpin: (thread: string) => void;
     peers: readonly Peer[];
     children?: Snippet;
   }
+
+  /** The glyph that points the way a side faces. */
+  const SIDE_ICON = { TOP: 'arrow-up', RIGHT: 'arrow-right', BOTTOM: 'arrow-down', LEFT: 'arrow-left' } as const;
 
   const { zoom, guides, gaps, drafting, marquee, pen, connecting, pins, openThread, onpin, peers, children }: Props = $props();
 </script>
@@ -63,8 +70,28 @@
   <polyline class="stroke" class:highlighter={pen === 'HIGHLIGHTER'} points={drafting.map((p) => `${p.x},${p.y}`).join(' ')} style:stroke-width={String(PEN_WIDTH[pen])} />
 {/if}
 {#if connecting}
-  {@const from = connecting.from}
-  <path class="drafting" d={`M ${from.x + from.width / 2} ${from.y + from.height / 2} L ${connecting.endX} ${connecting.endY}`} />
+  <path class="drafting line-draft" d={connecting.d} data-board-draft />
+  {#if connecting.from}
+    {#each SIDES as side (side)}
+      {@const at = anchorOf(connecting.from, side).at}
+      <circle class="side-dot" class:on={side === connecting.fromSide} cx={at.x} cy={at.y} r={(side === connecting.fromSide ? 7 : 5) / zoom} />
+    {/each}
+  {/if}
+  {#if connecting.ring}
+    {@const ring = connecting.ring}
+    {@const pad = 2 / zoom}
+    <rect class="ring" x={ring.x - pad} y={ring.y - pad} width={ring.width + 2 * pad} height={ring.height + 2 * pad} rx={6 / zoom} transform={turnTransform(ring)} data-board-ring={ring.id} />
+    {#if connecting.side}
+      {@const at = anchorOf(ring, connecting.side).at}
+      <circle class="side-dot on" cx={at.x} cy={at.y} r={8 / zoom} data-board-side={connecting.side} />
+      <g class="side-chip" transform={`translate(${ring.x + ring.width / 2} ${ring.y + ring.height + 2 * pad}) scale(${1 / zoom})`}>
+        <!-- The side's name as the chip scene connect draws under the ring: words the page lays out. -->
+        <foreignObject x="-80" y="8" width="160" height="32">
+          <div class="side-chip-row"><span class="side-chip-pill"><Icon name={SIDE_ICON[connecting.side]} size="sm" />{t(`app.whiteboards.side_${connecting.side.toLowerCase()}`)}</span></div>
+        </foreignObject>
+      </g>
+    {/if}
+  {/if}
 {/if}
 {@render children?.()}
 {#each pins as pin (pin.thread.id)}
@@ -95,6 +122,25 @@
 {/each}
 
 <style>
+  .line-draft { stroke-dasharray: 6 4; pointer-events: none; }
+  .ring { fill: none; stroke: var(--accent-primary); stroke-width: var(--bw-ring); vector-effect: non-scaling-stroke; pointer-events: none; }
+  .side-dot { fill: var(--bg-surface); stroke: var(--accent-primary); stroke-width: var(--bw-ring); vector-effect: non-scaling-stroke; pointer-events: none; }
+  .side-dot.on { fill: var(--accent-primary); }
+  .side-chip { pointer-events: none; }
+  .side-chip-row { display: flex; justify-content: center; }
+  .side-chip-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--sp-050);
+    padding: 0 var(--sp-100);
+    border-radius: var(--r-sm);
+    background: var(--bg-surface);
+    border: var(--bw-hairline) solid var(--border-subtle);
+    color: var(--text-secondary);
+    font-size: var(--fs-075);
+    line-height: var(--sp-250);
+    white-space: nowrap;
+  }
   .gap { pointer-events: none; }
   .gap line { stroke: var(--accent-signature); stroke-width: var(--bw-ring); vector-effect: non-scaling-stroke; }
   /* The pill is the text's own wide stroke, drawn under its fill: no box to measure. */

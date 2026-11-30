@@ -16,6 +16,7 @@ import { MAX_ZOOM, MIN_ZOOM, toBoard, type Element, type Point, type Viewport } 
 import * as comment from './comment.ts';
 import * as connect from './connect.ts';
 import * as draw from './draw.ts';
+import { endDown, endMoved, endUp, labelDown, labelMoved, labelUp } from './ends.ts';
 import { panFrom, panned } from './hand.ts';
 import * as place from './place.ts';
 import * as select from './select.ts';
@@ -137,7 +138,13 @@ export function pointerMove(s0: RouterState, pointer: PointerInfo, world: World)
     case 'erase':
       return { state: s, effects: draw.erase(at, world) };
     case 'connect':
-      return { state: { ...s, gesture: { ...g, endX: at.x, endY: at.y } }, effects: [] };
+      return { state: { ...s, gesture: connect.moved(g, pointer, world) }, effects: [] };
+    case 'end':
+      return { state: { ...s, gesture: endMoved(g, pointer, world) }, effects: [] };
+    case 'label': {
+      const step = labelMoved(g, pointer, world);
+      return { state: { ...s, gesture: step.state }, effects: step.effects };
+    }
   }
 }
 
@@ -203,21 +210,29 @@ export function pointerUp(s: RouterState, pointer: PointerInfo, world: World): S
   if (g?.kind === 'draw') effects.push(command('strokes.add', { points: g.points }));
   else if (g?.kind === 'connect') {
     const still = g.startX !== undefined && Math.hypot(pointer.client.x - g.startX, pointer.client.y - (g.startY ?? 0)) <= select.STILL_REACH;
-    effects.push(...connect.up(g, world.hitAt(pointer.at), still));
+    effects.push(...connect.up(g, pointer, still));
   }
+  else if (g?.kind === 'end') effects.push(...endUp(g, world));
+  else if (g?.kind === 'label') effects.push(...labelUp(g, pointer));
   else if (g?.kind === 'box') effects.push(...select.boxed({ ...g, to: pointer.at }, pointer.ctrl, world));
   else if (g?.kind === 'size') effects.push(...place.sized(g, pointer));
   return { state: { ...s, touches, gesture: undefined }, effects };
 }
 
+/** A chosen connector's handles: its two ends and its label's place (§6.5). */
+export type LineHandle = 'end-from' | 'end-to' | 'label';
+
 /**
  * A press on a handle of the selection's box (`HandleSet`): a grip sizes the chosen objects, a
  * quick handle beside a side draws a connector from the one chosen, or puts its neighbour there
- * when let go without a drag.
+ * when let go without a drag. A chosen connector's end handle re-attaches that end, its label's
+ * handle edits the label or drags a free line.
  */
-export function handleDown(s: RouterState, pointer: PointerInfo, handle: Grip | `quick-${Side}` | 'rotate', chosen: readonly Element[]): Step<RouterState> {
+export function handleDown(s: RouterState, pointer: PointerInfo, handle: Grip | `quick-${Side}` | 'rotate' | LineHandle, chosen: readonly Element[]): Step<RouterState> {
   const one = chosen[0];
-  const gesture = handle === 'rotate' ? select.rotateFrom(chosen, pointer.at)
+  const gesture = handle === 'end-from' || handle === 'end-to' ? one && endDown(pointer, one, handle === 'end-from' ? 'from' : 'to')
+    : handle === 'label' ? one && labelDown(pointer, one)
+    : handle === 'rotate' ? select.rotateFrom(chosen, pointer.at)
     : handle.startsWith('quick-')
       ? one && connect.fromHandle(pointer, one, handle.slice(6) as Side)
       : select.resizeFrom(handle as Grip, chosen);

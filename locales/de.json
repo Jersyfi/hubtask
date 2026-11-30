@@ -16859,5 +16859,19 @@
   "app.whiteboards.connector_swap": "Enden tauschen",
   "app.whiteboards.tree_right": "Als Baum ordnen: nach rechts",
   "app.whiteboards.tree_down": "Als Baum ordnen: nach unten",
-  "app.whiteboards.tree_both": "Als Baum ordnen: zu beiden Seiten"
+  "app.whiteboards.tree_both": "Als Baum ordnen: zu beiden Seiten",
+  "app.whiteboards.reattached": "Ende angehängt",
+  "app.whiteboards.end_freed": "Ende frei gelassen",
+  "app.whiteboards.drop_heading": "Hier hinsetzen",
+  "app.whiteboards.drop_note": "Notiz",
+  "app.whiteboards.drop_shape": "Form",
+  "app.whiteboards.drop_shape_last": "die zuletzt gewählte: {outline}",
+  "app.whiteboards.drop_text": "Text",
+  "app.whiteboards.drop_copy": "Kopie davon",
+  "app.whiteboards.drop_line": "Nur die Linie",
+  "app.whiteboards.drop_line_hint": "Das Ende bleibt frei",
+  "app.whiteboards.side_top": "Oben",
+  "app.whiteboards.side_right": "Rechts",
+  "app.whiteboards.side_bottom": "Unten",
+  "app.whiteboards.side_left": "Links"
 }

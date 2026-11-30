@@ -4,7 +4,7 @@
   // The board's layers inside its SVG (specification-client.md §2.4): the dotted ground, each
   // object shown by the renderer of its kind with its votes, then what lies over the objects.
   // An object of a kind this client does not know is drawn as its place.
-  import type { Component } from 'svelte';
+  import type { Component, ComponentProps } from 'svelte';
   import type { HandleId } from '@hubtask/design-system/components';
   import type { WhiteboardComment } from '@hubtask/sync-engine';
   import { HEAD_SHAPES, HEAD_VIEW, box, headId, type Element, type Head, type ElementKind, type Gap, type Guide, type Pen, type Point, type Viewport } from '@hubtask/whiteboard';
@@ -12,6 +12,7 @@
   import { t } from '../../i18n/i18n.svelte.ts';
   import type { Peer } from '../peers.ts';
   import { GRID } from '../store/placing.ts';
+  import type { LineHandle } from '../tools/router.ts';
   import Card from './render/Card.svelte';
   import Connector, { headColour } from './render/Connector.svelte';
   import type { RenderContext } from './render/context.ts';
@@ -53,11 +54,12 @@
     /** The selection box being drawn, its two corners on the board. */
     marquee: { from: Point; to: Point } | undefined;
     pen: Pen;
-    connecting: { from: Element; endX: number; endY: number } | undefined;
+    /** The line a gesture draws, with the object it leaves and the one it would attach to. */
+    connecting: ComponentProps<typeof Overlays>['connecting'];
     /** The chosen objects, whose box and handles are drawn; none while nothing is chosen or they move. */
     handled: readonly string[] | undefined;
     isWritable: boolean;
-    onhandle: (event: PointerEvent, handle: HandleId) => void;
+    onhandle: (event: PointerEvent, handle: HandleId | LineHandle) => void;
     pins: readonly { thread: WhiteboardComment; count: number; at: Point }[];
     openThread: string | undefined;
     onpin: (thread: string) => void;
@@ -127,7 +129,7 @@
   {/if}
   <Overlays zoom={view.zoom} {guides} {gaps} {drafting} {marquee} {pen} {connecting} {pins} {openThread} {onpin} {peers}>
     {#if handled}
-      <Handles chosen={handled.map((id) => ctx.byId.get(id)).filter((e): e is Element => !!e)} {view} {isWritable} {onhandle} />
+      <Handles chosen={handled.map((id) => ctx.byId.get(id)).filter((e): e is Element => !!e)} byId={ctx.byId} {view} {isWritable} {onhandle} />
     {/if}
   </Overlays>
   <!-- Over the chosen box's dashed line, so the line stops at the mark's disc (scene select). -->
@@ -198,6 +200,8 @@
     .tick.done rect { stroke: var(--text-primary); }
     .tick text { fill: var(--text-primary); font-size: var(--fs-100); }
     .connector.chosen .line { stroke: var(--accent-primary); }
+    /* Chosen, a label's pill is its handle (§6.5): ringed in the accent. */
+    .connector.chosen .label-pill { stroke: var(--accent-primary); stroke-width: var(--bw-ring); vector-effect: non-scaling-stroke; }
     .text-box { fill: none; stroke: var(--accent-primary); stroke-width: 2; vector-effect: non-scaling-stroke; pointer-events: none; }
     .marquee-tint { fill: var(--accent-primary-subtle); fill-opacity: 0.5; pointer-events: none; }
     .marquee { fill: none; stroke: var(--accent-primary); stroke-width: 1; stroke-dasharray: 4 3; vector-effect: non-scaling-stroke; }

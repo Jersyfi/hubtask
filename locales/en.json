@@ -16859,5 +16859,19 @@
   "app.whiteboards.connector_swap": "Swap ends",
   "app.whiteboards.tree_right": "Tidy as tree: to the right",
   "app.whiteboards.tree_down": "Tidy as tree: downwards",
-  "app.whiteboards.tree_both": "Tidy as tree: to both sides"
+  "app.whiteboards.tree_both": "Tidy as tree: to both sides",
+  "app.whiteboards.reattached": "End attached",
+  "app.whiteboards.end_freed": "End left free",
+  "app.whiteboards.drop_heading": "Put here",
+  "app.whiteboards.drop_note": "Note",
+  "app.whiteboards.drop_shape": "Shape",
+  "app.whiteboards.drop_shape_last": "The last one chosen: {outline}",
+  "app.whiteboards.drop_text": "Text",
+  "app.whiteboards.drop_copy": "Copy of this",
+  "app.whiteboards.drop_line": "Just the line",
+  "app.whiteboards.drop_line_hint": "The end stays free",
+  "app.whiteboards.side_top": "Top",
+  "app.whiteboards.side_right": "Right",
+  "app.whiteboards.side_bottom": "Bottom",
+  "app.whiteboards.side_left": "Left"
 }

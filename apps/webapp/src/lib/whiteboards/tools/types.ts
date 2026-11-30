@@ -7,7 +7,7 @@
  * stage carries out come out, so every gesture is a node test.
  */
 
-import type { Box, Element, ElementKind, Gap, Guide, Point, Viewport } from '@hubtask/whiteboard';
+import type { Box, Element, ElementKind, Gap, Guide, Point, Side as BoardSide, Viewport } from '@hubtask/whiteboard';
 
 import type { DockTool } from '../dock.ts';
 
@@ -55,8 +55,19 @@ export type Gesture =
   | { kind: 'rotate'; centre: Point; start: number; items: readonly Turning[] }
   /** A frame drawn by dragging with its tool, from the press to the pointer (L-6). */
   | { kind: 'size'; from: Point; to: Point; startX: number; startY: number }
-  /** `side`: drawn from a quick handle, whose press without a drag puts the neighbour there. */
-  | { kind: 'connect'; from: string; endX: number; endY: number; byHandle?: boolean; side?: Side; startX?: number; startY?: number }
+  /**
+   * A line drawn with its tool or from a quick handle: from an object, or from `fromAt` on the empty
+   * board, to the pointer. `side`: the quick handle's, whose press without a drag puts the
+   * neighbour there. `target` and `toSide`: what the pointer would attach the end to (§5.8, §6.5).
+   */
+  | {
+    kind: 'connect'; from: string | undefined; fromAt: Point; endX: number; endY: number; byHandle?: boolean; side?: Side; startX?: number; startY?: number;
+    target?: string; toSide?: BoardSide; isLocked?: true;
+  }
+  /** A chosen connector's end dragged (§6.5): where it is, and what it would attach to. */
+  | { kind: 'end'; id: string; end: 'from' | 'to'; at: Point; startX: number; startY: number; target?: string; side?: BoardSide; isLocked?: true; isMoved?: true }
+  /** A chosen connector's label handle pressed: a press edits the label, a drag moves a free line. */
+  | { kind: 'label'; id: string; at: Point; startX: number; startY: number; isMoved?: true }
   | { kind: 'draw'; points: Point[] }
   | { kind: 'erase' };
 
@@ -121,8 +132,15 @@ export interface CommandArgs {
   'object.edit': { id: string };
   /** An object of a kind put at a board point, its words then edited; `box` where it was drawn by dragging. */
   'object.put': { kind: ElementKind; at: Point; box?: { x: number; y: number; width: number; height: number } };
-  /** A connector the tool drew; `announce` where it came from a handle's drag. */
-  'connector.add': { from: string; to: string; announce: boolean };
+  /**
+   * A line the tool or a quick handle drew: each end an object (with the side it keeps, or none
+   * for the automatic one) or free at its point; `announce` where it came from a handle's drag.
+   */
+  'connector.add': { from: string | null; fromSide: BoardSide | null; fromAt: Point; to: string | null; toSide: BoardSide | null; toAt: Point; announce: boolean };
+  /** A quick handle's drag let go on the empty board: the small menu of what to put there (§5.8). */
+  'drop.menu': { from: string; fromSide: BoardSide; at: Point; client: Point };
+  /** A chosen connector's end let go: attached to `to` with its side, or free at `at` (§6.5). */
+  'connector.end': { id: string; end: 'from' | 'to'; to: string | null; side: BoardSide | null; at: Point };
   'strokes.add': { points: readonly Point[] };
   'strokes.erase': { ids: readonly string[] };
   /** The comments open with a new thread at a board point, or at the chosen object. */

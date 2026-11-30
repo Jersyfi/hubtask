@@ -13,7 +13,7 @@
   import { tokens } from '@hubtask/design-system';
   import { VisuallyHidden, type HandleId } from '@hubtask/design-system/components';
   import {
-    BOX_ONLY_PX, FAR_OUT_PX, MAX_TEXT_SIZE, MEMBER_DEFAULTS, MIN_TEXT_SIZE, bounds, textSizeOf, box, copy, elementId, fit, paste, readCopied, strokesOf, toBoard,
+    BOX_ONLY_PX, FAR_OUT_PX, routeOf, turnOf, MAX_TEXT_SIZE, MEMBER_DEFAULTS, MIN_TEXT_SIZE, bounds, textSizeOf, box, copy, elementId, fit, paste, readCopied, strokesOf, toBoard,
     type Element, type Pen, type Point,
   } from '@hubtask/whiteboard';
 
@@ -33,7 +33,8 @@
   import type { SessionState } from '../store/sessionstate.svelte.ts';
   import { wheeled } from '../tools/hand.ts';
   import { HOLD_MS, LONG_PRESS_MS } from '../tools/select.ts';
-  import { IDLE, doubleClicked, handleDown, held, longPressed, pointerCancel, pointerDown, pointerMove, pointerUp, type RouterState } from '../tools/router.ts';
+  import { IDLE, doubleClicked, handleDown, held, longPressed, pointerCancel, pointerDown, pointerMove, pointerUp, type LineHandle, type RouterState } from '../tools/router.ts';
+  import { HANDLE_SIDE, boardSide, draftOf } from '../tools/ends.ts';
   import type { CommandEffect, PointerInfo, Step, World } from '../tools/types.ts';
   import BoardSvg from './BoardSvg.svelte';
   import { Layouts, measurer } from './measure.ts';
@@ -80,9 +81,12 @@
   const framing = $derived(gesture?.kind === 'size' ? gesture : undefined);
   const drafting = $derived(gesture?.kind === 'draw' ? gesture.points : undefined);
   const marquee = $derived(gesture?.kind === 'box' ? gesture : undefined);
+  /** The line a gesture draws while it runs, the object it would attach to, and the side (§5.8, §6.5). */
   const connecting = $derived.by(() => {
-    const from = gesture?.kind === 'connect' ? byId.get(gesture.from) : undefined;
-    return from && gesture?.kind === 'connect' ? { from, endX: gesture.endX, endY: gesture.endY } : undefined;
+    const draft = draftOf(gesture, store.dropping, byId);
+    if (!draft) return undefined;
+    const from = gesture?.kind === 'connect' && draft.line.from ? byId.get(draft.line.from) : undefined;
+    return { d: routeOf(draft.line, byId).d, from, fromSide: draft.line.from_side, ring: draft.ring, side: draft.side };
   });
 
   function screenOf(event: PointerEvent | WheelEvent | MouseEvent): Point {
@@ -151,9 +155,10 @@
         });
         break;
       case 'neighbour.put': {
-        // Decided on the object drawn (§5.8): a connected copy beyond the handle's side.
+        // Decided on the object drawn (§5.8): a connected copy beyond the handle's side as drawn,
+        // which on a turned object is the board's side nearest its turned side.
         const of = store.byId.get(effect.args.of);
-        if (of && QUICK_KINDS.has(of.kind)) store.grow(of, ({ n: 'TOP', e: 'RIGHT', s: 'BOTTOM', w: 'LEFT' } as const)[effect.args.side]);
+        if (of && QUICK_KINDS.has(of.kind)) store.grow(of, boardSide(HANDLE_SIDE[effect.args.side], turnOf(of)));
         break;
       }
       case 'choice.copy': {
@@ -171,9 +176,14 @@
         }
         break;
       }
-      case 'connector.add':
-        store.connectTo(effect.args.from, effect.args.to, effect.args.announce);
+      case 'connector.add': {
+        const id = store.addLine(effect.args);
+        // Drawn with the tool, the line is chosen: its bar is at hand (scene connect).
+        if (id && !effect.args.announce) store.choose([id]);
         break;
+      }
+      case 'drop.menu': store.dropping = effect.args; break;
+      case 'connector.end': store.reattach(effect.args.id, effect.args.end, effect.args.to, effect.args.side, effect.args.at); break;
       case 'strokes.add': {
         const strokes = strokesOf(effect.args.points, pen, () => elementId(), pen === 'HIGHLIGHTER' ? 'amber' : undefined);
         if (!store.model.addAll(strokes, actor.account?.id)) toast.show({ text: t('whiteboards.too_many_elements', { maximum: '5000' }), tone: 'danger' });
@@ -243,8 +253,8 @@
     if (target) openMenu({ x: event.clientX, y: event.clientY }, target.id);
   }
 
-  /** A handle of the selection's box pressed: a grip sizes the choice, a quick handle draws an arrow or puts a neighbour. */
-  function handleStart(event: PointerEvent, handle: HandleId) {
+  /** A handle of the selection's box pressed: a grip sizes the choice, a quick handle draws an arrow or puts a neighbour; a connector's end re-attaches. */
+  function handleStart(event: PointerEvent, handle: HandleId | LineHandle) {
     const chosenAll = store.selected.map((id) => store.model.get(id)).filter((e): e is Element => !!e);
     run(handleDown(router, pointerOf(event), handle, chosenAll), event);
   }
@@ -471,7 +481,7 @@
     {marquee}
     {pen}
     {connecting}
-    handled={store.selected.length > 0 && !store.editing && gesture?.kind !== 'move' ? store.selected : undefined}
+    handled={store.selected.length > 0 && !store.editing && gesture?.kind !== 'move' && gesture?.kind !== 'connect' && gesture?.kind !== 'end' && !store.dropping ? store.selected : undefined}
     isWritable={store.writable}
     onhandle={handleStart}
     {pins}

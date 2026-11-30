@@ -60,22 +60,38 @@ test('a stroke follows the pointer and is put when it lifts; the eraser takes of
   assert.equal(pointerDown(IDLE, pointer({ x: 610, y: 600 }), world('ERASER', { isWritable: false })).state.gesture?.kind, 'box', 'a reader erases nothing');
 });
 
-test('the connector tool joins the object pressed to the one let go on, and is used once', () => {
+test('the line tool joins the object pressed to the one let go on, draws free ends on the empty board, and is used once (§6.5)', () => {
   const down = pointerDown(IDLE, pointer({ x: 50, y: 50 }), world('CONNECTOR'));
-  assert.deepEqual(down.state.gesture, { kind: 'connect', from: 'n1', endX: 50, endY: 50 });
+  assert.deepEqual(down.state.gesture, { kind: 'connect', from: 'n1', fromAt: { x: 50, y: 50 }, endX: 50, endY: 50, startX: 50, startY: 50 });
   const moved = pointerMove(down.state, pointer({ x: 350, y: 50 }), world('CONNECTOR'));
-  assert.deepEqual(moved.state.gesture, { kind: 'connect', from: 'n1', endX: 350, endY: 50 });
-  assert.deepEqual(ids(pointerUp(moved.state, pointer({ x: 350, y: 50 }), world('CONNECTOR')).effects), ['release', 'connector.add', 'tool.used']);
-  assert.deepEqual(ids(pointerUp(moved.state, pointer({ x: 50, y: 50 }), world('CONNECTOR')).effects), ['release', 'tool.used'], 'an object is not joined to itself');
-  assert.equal(pointerDown(IDLE, pointer({ x: 2000, y: 2000 }), world('CONNECTOR')).state.gesture?.kind, 'box', 'a press on nothing is select\'s');
+  assert.deepEqual(moved.state.gesture, { kind: 'connect', from: 'n1', fromAt: { x: 50, y: 50 }, endX: 350, endY: 50, startX: 50, startY: 50, target: 'n2', toSide: undefined, isLocked: undefined });
+  assert.deepEqual(pointerUp(moved.state, pointer({ x: 350, y: 50 }), world('CONNECTOR')).effects.slice(1), [
+    { kind: 'command', id: 'connector.add', args: { from: 'n1', fromSide: null, fromAt: { x: 50, y: 50 }, to: 'n2', toSide: null, toAt: { x: 350, y: 50 }, announce: false } },
+    { kind: 'command', id: 'tool.used', args: {} },
+  ]);
+  const back = pointerMove(moved.state, pointer({ x: 60, y: 50 }), world('CONNECTOR'));
+  assert.equal(back.state.gesture?.kind === 'connect' && back.state.gesture.target, undefined, 'an object is not joined to itself');
+  const free = pointerDown(IDLE, pointer({ x: 2000, y: 2000 }), world('CONNECTOR'));
+  assert.equal(free.state.gesture?.kind === 'connect' && free.state.gesture.from, undefined, 'a press on nothing starts a free line');
+  const drawn = pointerMove(free.state, pointer({ x: 2300, y: 2100 }), world('CONNECTOR'));
+  assert.deepEqual(pointerUp(drawn.state, pointer({ x: 2300, y: 2100 }), world('CONNECTOR')).effects[1], {
+    kind: 'command', id: 'connector.add', args: { from: null, fromSide: null, fromAt: { x: 2000, y: 2000 }, to: null, toSide: null, toAt: { x: 2300, y: 2100 }, announce: false },
+  });
+  assert.deepEqual(ids(pointerUp(free.state, pointer({ x: 2001, y: 2000 }), world('CONNECTOR')).effects), ['release', 'tool.used'], 'a click draws nothing');
+  assert.deepEqual(ids(pointerDown(IDLE, pointer({ x: 50, y: 50 }), world('CONNECTOR', { get: () => undefined, hitAt: () => ({ ...NOTE, locked: true }) })).effects), ['capture', 'locked.refused']);
 });
 
-test('a quick handle draws a connector that says it connected, or puts the neighbour when let go still; a grip sizes', () => {
+test('a quick handle draws a connector from its side, puts the neighbour when let go still, and asks what to put on the empty board (§5.8); a grip sizes', () => {
   const connecting = handleDown(IDLE, pointer({ x: 100, y: 50 }), 'quick-e', [NOTE]);
   assert.deepEqual(connecting.effects, [{ kind: 'capture', pointer: 1, isTried: false }]);
-  const up = pointerUp(connecting.state, pointer({ x: 350, y: 50 }), world('select'));
-  assert.deepEqual(up.effects.at(-1), { kind: 'command', id: 'connector.add', args: { from: 'n1', to: 'n2', announce: true } });
+  const toOther = pointerMove(connecting.state, pointer({ x: 350, y: 50 }), world('select'));
+  const up = pointerUp(toOther.state, pointer({ x: 350, y: 50 }), world('select'));
+  assert.deepEqual(up.effects.at(-1), { kind: 'command', id: 'connector.add', args: { from: 'n1', fromSide: 'RIGHT', fromAt: { x: 100, y: 50 }, to: 'n2', toSide: null, toAt: { x: 350, y: 50 }, announce: true } });
   assert.deepEqual(pointerUp(connecting.state, pointer({ x: 102, y: 51 }), world('select')).effects.at(-1), { kind: 'command', id: 'neighbour.put', args: { of: 'n1', side: 'e' } });
+  const toEmpty = pointerMove(connecting.state, pointer({ x: 250, y: 500 }), world('select'));
+  assert.deepEqual(pointerUp(toEmpty.state, pointer({ x: 250, y: 500 }), world('select')).effects.at(-1), {
+    kind: 'command', id: 'drop.menu', args: { from: 'n1', fromSide: 'RIGHT', at: { x: 250, y: 500 }, client: { x: 250, y: 500 } },
+  });
   const sizing = handleDown(IDLE, pointer({ x: 100, y: 100 }), 'se', [NOTE]);
   // A corner scales a note and its words by one factor, the larger of the two (§4.4, W-9).
   assert.deepEqual(pointerMove(sizing.state, pointer({ x: 10, y: 133.4 }), world('select')).effects, [{ kind: 'command', id: 'resize.boxes', args: { boxes: [{ id: 'n1', x: 0, y: 0, width: 133, height: 133, text_size: 19 }] } }]);

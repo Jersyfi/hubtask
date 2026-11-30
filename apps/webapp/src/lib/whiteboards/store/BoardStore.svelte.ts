@@ -21,6 +21,7 @@ import {
   zoomAt, ends, FAILURES_BEFORE_SILENCE, LEAVE_SAVE_MS, TURNING, WRITES, WRITES_FIELD, alignBoxes, bounds, box, copy, distribute, elementId, fit, isKnownKind, nestedFrameZ,
   isSaver, normalTurn, owesSave, paste, tidyGrid, tidyTree, turnOf, waitFor, template, withGroups,
   MAX_TEXT_RUNES, SIZED_KINDS, docOfText, grownHeight, layoutOf, plainOf, runeCount, storedText, textOfDoc, wholeSize,
+  MAX_SIZE, freeVector,
   type Align, type Box, type Chip, type Element, type ElementKind, type Measurer, type Moves, type Order, type Point, type Shape, type Side, type TemplateName, type TextAlign, type TextLayout, type TreeDirection, type Viewport,
 } from '@hubtask/whiteboard';
 
@@ -53,6 +54,7 @@ import { keepThenReplace } from '../restore.ts';
 import { sceneKey } from '../scene.ts';
 import type { BoardStart } from '../BoardTemplates.svelte';
 import { scaledPoints, sizedByKey } from '../tools/select.ts';
+import { withEnd } from '../tools/ends.ts';
 import type { Gesture, Tool } from '../tools/types.ts';
 import { boardRoom, clearOf, landingPoint, placed } from './placing.ts';
 import { SceneSize, fullnessOf, limitsOf } from './size.ts';
@@ -107,6 +109,12 @@ export class BoardStore {
   gesture = $state.raw<Gesture | undefined>(undefined);
   /** The object's menu, open at a point of the window (client pixels). */
   menu = $state<{ at: Point } | undefined>(undefined);
+  /**
+   * A quick handle's line let go on the empty board (§5.8): the object it leaves, its side, the
+   * board point it ends at and the window point the small menu opens at. The line is drawn as a
+   * draft until the menu puts an object there or leaves the end free.
+   */
+  dropping = $state.raw<{ from: string; fromSide: Side; at: Point; client: Point } | undefined>(undefined);
   /** The last board point pressed or hovered: where a thing put without a point lands (§8.1). */
   lastPoint = $state.raw<Point | undefined>(undefined);
   /** The surface or the same board as a list, for the keyboard and screen readers (§3). */
@@ -1152,6 +1160,72 @@ export class BoardStore {
     if (this.byId.get(from)?.locked || this.byId.get(to)?.locked) { this.refuse(); return; }
     this.model.add({ id: elementId(), kind: 'CONNECTOR', from, to, route: 'STRAIGHT', start: 'NONE', end: 'ARROW', x: 0, y: 0, width: 0, height: 0 });
     if (announce) announcer.say(t('app.whiteboards.connected'));
+  }
+
+  /**
+   * A line the tool or a quick handle drew (§5.8, §6.5): each end attached, with the side it was
+   * let go on or none, or free at its point. A lock on either object refuses (W-10). Drawn with the
+   * tool, the line is chosen, so its bar is at hand.
+   */
+  addLine(line: { from: string | null; fromSide: Side | null; fromAt: Point; to: string | null; toSide: Side | null; toAt: Point; announce: boolean }, then?: Element): string | undefined {
+    const from = line.from ? this.byId.get(line.from) : undefined;
+    const to = line.to ? this.byId.get(line.to) : undefined;
+    if (from?.locked || to?.locked) { this.refuse(); return undefined; }
+    const tenth = (v: number) => Math.round(v * 10) / 10 + 0;
+    const vector = freeVector(line.fromAt, line.toAt, MAX_SIZE);
+    const id = elementId();
+    const connector: Element = {
+      id, kind: 'CONNECTOR', from: from ? from.id : null, to: to || then ? (to ?? then)?.id ?? null : null, route: 'STRAIGHT', start: 'NONE', end: 'ARROW',
+      ...(from && line.fromSide ? { from_side: line.fromSide } : {}), ...(to && line.toSide ? { to_side: line.toSide } : {}),
+      x: tenth(line.fromAt.x), y: tenth(line.fromAt.y), width: tenth(vector.width), height: tenth(vector.height),
+    };
+    const { history } = this;
+    history.stopCapturing();
+    const added = this.model.addAll(then ? [then, connector] : [connector], actor.account?.id);
+    history.stopCapturing();
+    if (!added) { toast.show({ text: t('whiteboards.too_many_elements', { maximum: '5000' }), tone: 'danger' }); return undefined; }
+    if (line.announce) announcer.say(t('app.whiteboards.connected'));
+    return id;
+  }
+
+  /**
+   * A connector's end let go (§6.5): attached to `to` with its side, or free at `at`, the other end
+   * kept where it is drawn, as one step. A locked connector or a locked object refuses (W-10).
+   * Decided on the objects drawn.
+   */
+  reattach(id: string, end: 'from' | 'to', to: string | null, side: Side | null, at: Point): void {
+    const c = this.byId.get(id);
+    if (!c || c.kind !== 'CONNECTOR') return;
+    if (c.locked || (to && this.byId.get(to)?.locked)) { this.refuse(); return; }
+    const patch = withEnd(c, end, to && this.byId.has(to) ? to : null, side, at, this.byId);
+    this.#step(() => this.model.update(id, patch));
+    announcer.say(t(patch[end] ? 'app.whiteboards.reattached' : 'app.whiteboards.end_freed'));
+  }
+
+  /**
+   * What the small menu of a quick handle's line puts at its end (§5.8): a note, a shape of the last
+   * outline, a text or a copy of the object the line leaves, centred on the end and connected, its
+   * field open, as one step with the line; or the line alone with a free end.
+   */
+  dropPut(what: 'STICKY' | 'SHAPE' | 'TEXT' | 'COPY' | 'LINE'): void {
+    const drop = this.dropping;
+    this.dropping = undefined;
+    const of = drop ? this.byId.get(drop.from) : undefined;
+    if (!drop || !of || !this.writable) return;
+    const line = { from: of.id, fromSide: drop.fromSide, fromAt: drop.at, to: null, toSide: null, toAt: drop.at, announce: true };
+    if (what === 'LINE') { this.addLine(line); return; }
+    const kind: ElementKind = what === 'COPY' ? (of.kind === 'SHAPE' || of.kind === 'TEXT' ? of.kind : 'STICKY') : what;
+    const copyOf = what === 'COPY' ? {
+      width: of.width, height: of.height, ...(of.color_token && kind !== 'TEXT' ? { color_token: of.color_token } : {}), ...(kind === 'SHAPE' && of.shape ? { shape: of.shape } : {}),
+      ...(of.text_size !== undefined && kind === of.kind ? { text_size: of.text_size } : {}),
+    } : {};
+    const size = what === 'COPY' ? { width: of.width, height: of.height } : undefined;
+    const centre = size ? { x: drop.at.x, y: drop.at.y } : drop.at;
+    const next = placed(kind, centre, { shape: this.shape, isGridOn: false, frameName: '' }, copyOf);
+    if (size) { next.x = Math.round(drop.at.x - size.width / 2); next.y = Math.round(drop.at.y - size.height / 2); }
+    if (this.addLine(line, next) === undefined) return;
+    this.choose([next.id]);
+    this.edit(next.id);
   }
 
   /** The objects a picker offers: every one but connectors, strokes and those left out. */

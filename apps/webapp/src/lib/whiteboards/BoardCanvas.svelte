@@ -37,6 +37,7 @@
   import FirstUse from './chrome/FirstUse.svelte';
   import FollowNote from './chrome/FollowNote.svelte';
   import BoardNotes from './chrome/BoardNotes.svelte';
+  import DropMenu from './chrome/DropMenu.svelte';
   import ObjectMenu from './chrome/ObjectMenu.svelte';
   import FramePager from './chrome/FramePager.svelte';
   import AddressDialog from './chrome/dialogs/AddressDialog.svelte';
@@ -200,6 +201,7 @@
     <Stage {store} {presence} {sessionState} />
     <SelectionBar {store} {collections} />
     <ObjectMenu {store} />
+    <DropMenu {store} />
     <TextEditor {store} />
     <FirstUse {store} {onbegin} />
 

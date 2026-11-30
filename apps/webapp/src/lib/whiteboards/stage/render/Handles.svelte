@@ -7,20 +7,36 @@
   // grips scale its points (scene select). A reader's box and a locked choice have none; a locked
   // one is dashed (W-10). One turned object has its box turned with it, its grips at its turned
   // corners; a note, a shape, a text, a picture and several with one of them have the turn above
-  // (§5.1, §5.2). A connector's end handles are stage C's (§6.5).
+  // (§5.1, §5.2). One chosen connector has a handle at each end and one at its label's place
+  // (§6.5): an end dragged re-attaches, the label's opens its field or drags a free line; a reader's
+  // and a locked connector have none.
   import { HandleSet, type HandleId, type HandleKind } from '@hubtask/design-system/components';
-  import { TURNING, bounds, isKnownKind, localBox, turnOf, type Element, type Viewport } from '@hubtask/whiteboard';
+  import { TURNING, bounds, endsOf, isKnownKind, localBox, pointAlong, routeOf, turnOf, type Element, type Point, type Viewport } from '@hubtask/whiteboard';
 
   import { viewport } from '../../../frame/viewport.svelte.ts';
+  import type { LineHandle } from '../../tools/router.ts';
 
   interface Props {
     chosen: readonly Element[];
+    byId: ReadonlyMap<string, Element>;
     view: Viewport;
     isWritable: boolean;
-    onhandle: (event: PointerEvent, handle: HandleId) => void;
+    onhandle: (event: PointerEvent, handle: HandleId | LineHandle) => void;
   }
 
-  const { chosen, view, isWritable, onhandle }: Props = $props();
+  const { chosen, byId, view, isWritable, onhandle }: Props = $props();
+  /** One chosen connector a writer may change: its ends and its label's place on the screen. */
+  const line = $derived.by(() => {
+    const [c] = chosen;
+    if (chosen.length !== 1 || c?.kind !== 'CONNECTOR' || !isWritable || c.locked) return undefined;
+    const [s, e] = endsOf(c, byId);
+    const screen = (p: Point) => ({ x: (p.x - view.x) * view.zoom, y: (p.y - view.y) * view.zoom });
+    return { from: screen(s.at), to: screen(e.at), label: screen(pointAlong(routeOf(c, byId), 0.5)), hasLabel: !!c.text };
+  });
+  const press = (handle: LineHandle) => (event: PointerEvent) => {
+    event.stopPropagation();
+    onhandle(event, handle);
+  };
   const QUICK: ReadonlySet<string> = new Set(['STICKY', 'SHAPE', 'TEXT', 'CARD']);
   /** A connector shows its own line chosen; the box stands round the rest. */
   const boxed = $derived(chosen.filter((e) => e.kind !== 'CONNECTOR'));
@@ -46,8 +62,43 @@
   });
 </script>
 
+{#if line}
+  <g transform={`translate(${view.x} ${view.y}) scale(${1 / view.zoom})`} data-board-line-handles>
+    {#if !line.hasLabel}
+      <g class="line-grip" transform={`translate(${line.label.x} ${line.label.y})`} role="presentation" onpointerdown={press('label')} data-handle="label">
+        <circle class="hit" /><rect class="mark" />
+      </g>
+    {/if}
+    {#each [['end-from', line.from], ['end-to', line.to]] as const as [id, at] (id)}
+      <g class="line-end" transform={`translate(${at.x} ${at.y})`} role="presentation" onpointerdown={press(id)} data-handle={id}>
+        <circle class="hit" /><circle class="mark" />
+      </g>
+    {/each}
+  </g>
+{/if}
 {#if box}
   <g transform={`translate(${view.x} ${view.y}) scale(${1 / view.zoom})`} data-board-box>
     <HandleSet {box} rotation={turn} {handles} {isLocked} ondown={onhandle} />
   </g>
 {/if}
+
+<style>
+  /* A connector's handles at the screen's size, as scene connect draws its ends. */
+  .line-end, .line-grip { cursor: move; }
+  .line-end .mark { r: calc(var(--layout-handle) / 2); fill: var(--bg-surface); stroke: var(--accent-primary); stroke-width: var(--bw-ring); }
+  .line-grip .mark {
+    x: calc(var(--layout-handle) / -2);
+    y: calc(var(--layout-handle) / -2);
+    width: var(--layout-handle);
+    height: var(--layout-handle);
+    rx: var(--sp-025);
+    fill: var(--accent-primary-subtle);
+    stroke: var(--accent-primary);
+    stroke-width: var(--bw-ring);
+  }
+  .line-end .hit, .line-grip .hit { r: var(--sp-150); fill: transparent; }
+  /* design-system-lint-ignore: `primitive.breakpoint.medium` (600px); a media query cannot read a custom property. */
+  @media (pointer: coarse), (width < 600px) {
+    .line-end .hit, .line-grip .hit { r: calc(var(--layout-target) / 2); }
+  }
+</style>

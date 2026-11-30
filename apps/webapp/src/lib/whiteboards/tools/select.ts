@@ -14,6 +14,7 @@ import {
 } from '@hubtask/whiteboard';
 
 import { GRID } from '../store/placing.ts';
+import { isFreeLine } from './ends.ts';
 import { panFrom } from './hand.ts';
 import { command, type Effect, type Gesture, type Grip, type Placed, type PointerInfo, type Step, type Turning, type World } from './types.ts';
 
@@ -62,8 +63,9 @@ export function down(pointer: PointerInfo, world: World, hitTarget: Element | un
     const effects: Effect[] = [];
     if (pointer.shift) effects.push(command('select.choose', { ids: selected.includes(target.id) ? selected.filter((id) => id !== target.id) : [...selected, target.id] }));
     else if (!selected.includes(target.id)) effects.push(command('select.choose', { ids: [target.id] }));
-    // A connector follows the objects it joins: chosen, it is changed from the bar, not dragged.
-    const moves = world.isWritable && target.kind !== 'CONNECTOR';
+    // A connector follows the objects it joins: chosen, it is changed from the bar and its handles;
+    // a line whose two ends are free is dragged by its middle (§6.5).
+    const moves = world.isWritable && (target.kind !== 'CONNECTOR' || isFreeLine(target, world));
     const copies = pointer.alt && !target.locked ? { copies: true as const } : {};
     return {
       // Still until the pointer has gone more than 4 screen px: a click that jitters moves nothing (§2.5).
