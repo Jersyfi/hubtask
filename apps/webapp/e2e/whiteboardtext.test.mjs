@@ -177,6 +177,29 @@ test('chromium: the format bar sets its controls at the bar\'s gap, its size\'s 
   assert.deepEqual(failures, []);
 });
 
+test('chromium: the size popover opened by a press focuses its first row without the ring; opened by the keyboard, with it', async (t) => {
+  const { page, canvas, failures } = await open(await sharedChromium(t));
+  await choose(page, canvas, 't1');
+  await page.keyboard.press('Enter');
+  await page.waitForFunction(() => !!document.activeElement?.closest('.editor'), null, { timeout: 5_000 });
+  // Typed first: the field's focus is a keyboard's, which a press on the bar must not hand on.
+  await page.keyboard.type('x');
+  const first = page.locator('[data-board-sizes] [data-size="12"]');
+  const ringed = () => first.evaluate((row) => row === document.activeElement && row.matches(':focus-visible'));
+  const focused = () => first.evaluate((row) => row === document.activeElement);
+  await page.getByRole('button', { name: 'Size: M' }).click();
+  await first.waitFor({ timeout: 5_000 });
+  assert.ok(await focused(), 'the popover did not take the focus into its first row');
+  assert.equal(await ringed(), false, 'a press drew the keyboard\'s focus ring');
+  await page.keyboard.press('Escape');
+  await first.waitFor({ state: 'detached', timeout: 5_000 });
+  await page.getByRole('button', { name: 'Size: M' }).focus();
+  await page.keyboard.press('Enter');
+  await first.waitFor({ timeout: 5_000 });
+  assert.ok(await ringed(), 'the keyboard\'s focus in the popover draws no ring');
+  assert.deepEqual(failures, []);
+});
+
 test('chromium: a text has its own size — L by the bar keeps the width, a corner doubles it, a side re-wraps it (UC-CNV-01 checks 19 and 20)', async (t) => {
   const { page, canvas, failures, saved } = await open(await sharedChromium(t));
   await choose(page, canvas, 't1');
