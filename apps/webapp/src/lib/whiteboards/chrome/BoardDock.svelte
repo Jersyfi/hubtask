@@ -46,7 +46,8 @@
     ...(viewport.isCompact
       ? [{ id: 'redo', label: t('app.whiteboards.redo'), icon: 'redo-2' as const, disabledReason: store.canRedo ? undefined : t('app.whiteboards.nothing_to_redo') }]
       : []),
-    { id: 'tool:LINK', hasSeparatorBefore: foldedTools.length > 0, label: t('app.whiteboards.tool_link'), icon: 'link' },
+    { id: 'table', hasSeparatorBefore: foldedTools.length > 0, label: t('app.whiteboards.put_table'), icon: 'table' },
+    { id: 'tool:LINK', label: t('app.whiteboards.tool_link'), icon: 'link' },
     { id: 'file', label: store.isUploading ? t('app.whiteboards.uploading') : t('app.whiteboards.put_file'), icon: 'paperclip', disabledReason: store.isUploading ? t('app.whiteboards.uploading') : undefined },
     { id: 'entry', label: t('app.whiteboards.put_entry'), icon: 'square-check' },
     // Templates wait for a larger screen (§7 Whiteboard).
@@ -59,6 +60,7 @@
   function insertChose(id: string) {
     if (id.startsWith('tool:')) store.pickTool(id.slice(5) as Tool, false);
     else if (id === 'redo') store.redo();
+    else if (id === 'table') store.putTable();
     else if (id === 'file') store.chooseFile();
     else if (id === 'entry') store.isPickingEntry = true;
     else if (id === 'template') store.isTemplating = true;

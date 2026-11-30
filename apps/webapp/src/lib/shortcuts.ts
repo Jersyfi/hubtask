@@ -28,7 +28,7 @@ export type Scope = 'everywhere' | 'palette' | 'list' | 'selection' | 'board';
  * Where on a board a key acts (`specification-client.md` §11.4, its *Where* column): the headings
  * of the board's part of *Help and shortcuts*.
  */
-export type BoardPlace = 'tools' | 'board' | 'chosen' | 'writing' | 'frames';
+export type BoardPlace = 'tools' | 'board' | 'chosen' | 'cell' | 'writing' | 'frames';
 
 export interface Shortcut {
   readonly id: string;
@@ -95,6 +95,13 @@ export const BOARD_SHORTCUTS: readonly Shortcut[] = [
   board('order.back', 'chosen', ['Shift ['], ['Shift+[']),
   board('group', 'chosen', ['⌘ G', 'Ctrl G'], ['Meta+G', 'Control+G']),
   board('ungroup', 'chosen', ['⌘ Shift G', 'Ctrl Shift G'], ['Meta+Shift+G', 'Control+Shift+G']),
+  board('cell.move', 'cell', ['←↑↓→'], ['ArrowLeft', 'ArrowUp', 'ArrowRight', 'ArrowDown']),
+  board('cell.range', 'cell', ['Shift ←↑↓→'], ['Shift+ArrowLeft', 'Shift+ArrowUp', 'Shift+ArrowRight', 'Shift+ArrowDown']),
+  board('cell.next', 'cell', ['Tab', 'Shift Tab'], ['Tab', 'Shift+Tab']),
+  board('cell.edit', 'cell', ['Enter'], ['Enter']),
+  board('cell.clear', 'cell', ['Delete', 'Backspace'], ['Delete', 'Backspace']),
+  board('cell.leave', 'cell', ['Esc'], ['Escape']),
+  board('cell.width', 'cell', ['Alt ←', 'Alt →'], ['Alt+ArrowLeft', 'Alt+ArrowRight']),
   board('field.line', 'writing', ['Enter'], ['Enter']),
   board('field.done', 'writing', ['Esc'], ['Escape']),
   board('field.bold', 'writing', ['⌘ B', 'Ctrl B'], ['Meta+B', 'Control+B']),

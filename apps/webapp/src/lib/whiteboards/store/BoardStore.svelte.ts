@@ -22,6 +22,9 @@ import {
   isSaver, normalTurn, owesSave, paste, tidyGrid, tidyTree, treeSides, turnOf, waitFor, template, withGroups,
   MAX_TEXT_RUNES, SIZED_KINDS, docOfText, grownHeight, layoutOf, plainOf, runeCount, storedText, textOfDoc, wholeSize,
   CONNECTOR_REACH, CONNECTOR_REACH_COARSE, placeOfEnds,
+  MAX_COLS, MAX_ROWS, WIDTH_STEP, cellLayout, columnWidth, filled, gridOf, insertCol, insertRow, newTable, nextCell, rangeOf, removeCol, removeRow, stepCell, tableLayout, tableShape, valuesAs,
+  valuesCount, valuesFit, widthsOf, withWidth, wordsOfValue, MAX_ELEMENTS, tableText,
+  type Cell, type Reshaped, type ValuesAs,
   type Align, type Box, type Chip, type Element, type ElementKind, type Measurer, type Moves, type Order, type Point, type Shape, type Side, type TemplateName, type TextAlign, type TextLayout, type TreeDirection, type Viewport,
 } from '@hubtask/whiteboard';
 
@@ -133,6 +136,16 @@ export class BoardStore {
   /** The object whose words stand in the editing field, and the words as typed so far. */
   editing = $state<string | undefined>(undefined);
   draft = $state('');
+  /** With `editing` a table: the cell whose words stand in the field (§7.3). */
+  editingCell = $state.raw<Cell | undefined>(undefined);
+  /** A character typed on a chosen cell that opened its field: the field takes it first (§7.3). */
+  typed = '';
+  /** The chosen cells of the one chosen table: the corner a range started at, and the cell the keys move (§7.3). */
+  cells = $state.raw<{ id: string; anchor: Cell; focus: Cell } | undefined>(undefined);
+  /** A row's or a column's menu, open at a point of the window (§7.4). */
+  tableMenu = $state.raw<{ id: string; axis: 'row' | 'col'; index: number; client: Point } | undefined>(undefined);
+  /** Values pasted on the empty board, waiting for the paste's small menu to say how they land (§7.5). */
+  pastingValues = $state.raw<{ values: string[][]; at: Point; client: Point } | undefined>(undefined);
 
   /** The new board's sheet (scene wnew): open on a board just made and still empty; the template chosen in it and in the template dialog. */
   isBeginning = $state(false);
@@ -172,6 +185,16 @@ export class BoardStore {
 
   /** The one object chosen, where exactly one is. */
   chosen = $derived(this.selected.length === 1 ? this.byId.get(this.selected[0] ?? '') : undefined);
+  /** The chosen cells, where their table is the one object chosen; held inside its grid. */
+  chosenCells = $derived.by(() => {
+    const at = this.cells;
+    const table = this.chosen;
+    if (!at || table?.kind !== 'TABLE' || table.id !== at.id) return undefined;
+    const held = (cell: Cell) => stepCell(table, cell, 0, 0);
+    const anchor = held(at.anchor);
+    const focus = held(at.focus);
+    return { id: at.id, anchor, focus, ...rangeOf(anchor, focus) };
+  });
   /** The frames in the order they are presented and paged: by `slide`, then in reading order (§10.3). */
   frames = $derived(frameOrder(this.elements.filter((e) => e.kind === 'FRAME')));
 
@@ -525,6 +548,7 @@ export class BoardStore {
     if (!one) return;
     // A shape without words is named by its outline, so the sentence never ends on nothing.
     const kind = t(`app.whiteboards.kind_${one.kind.toLowerCase()}`);
+    if (one.kind === 'TABLE') { announcer.say(t('app.whiteboards.chosen_table', { rows: String(tableShape(one).rows), cols: String(tableShape(one).cols) })); return; }
     const text = this.wordsOf(one) || (one.kind === 'SHAPE' ? t(`app.whiteboards.outline_${(one.shape ?? 'RECTANGLE').toLowerCase()}`) : '');
     announcer.say(text ? t('app.whiteboards.chosen', { kind, text }) : t('app.whiteboards.chosen_bare', { kind }));
   }
@@ -678,6 +702,7 @@ export class BoardStore {
     if (e.kind === 'CARD') return this.cardOf(e)?.title ?? t('app.whiteboards.card_unavailable');
     if (e.kind === 'LINK') return e.url ?? '';
     if (e.kind === 'IMAGE' || e.kind === 'FILE') return e.text || media.fileNameOf(e.media_id) || '';
+    if (e.kind === 'TABLE') return tableText(e, (ref) => this.chipName(ref));
     return SIZED_KINDS.has(e.kind) ? plainOf(e.text ?? '', (ref) => this.chipName(ref)) : e.text ?? '';
   }
 
@@ -901,6 +926,8 @@ export class BoardStore {
     // An object from a newer Hubtask is never changed here: its words may be members this client does not know.
     // A connector's words are its label, edited at its place (§6.4).
     if (!this.writable || !e || !isKnownKind(e.kind) || e.kind === 'CARD' || e.kind === 'STROKE' || e.kind === 'LINK' || e.locked) return;
+    // A table's words are its cells: Enter chooses the first (§7.3).
+    if (e.kind === 'TABLE') { this.chooseCell(e.id, { row: 0, col: 0 }); return; }
     this.editing = id;
     this.draft = e.text ?? '';
   }
@@ -911,9 +938,12 @@ export class BoardStore {
    */
   commitEdit(): void {
     const id = this.editing;
+    const cell = this.editingCell;
     this.editing = undefined;
+    this.editingCell = undefined;
     const e = id ? this.wordedNow(id) : undefined;
     if (!e) return;
+    if (e.kind === 'TABLE') { if (cell) this.#commitCell(e, cell); return; }
     const text = storedText(this.draft);
     if (text === (e.text ?? '') || textOfDoc(docOfText(text)) === textOfDoc(docOfText(e.text ?? ''))) return;
     if (e.locked) { this.refuse(); return; }
@@ -926,9 +956,16 @@ export class BoardStore {
    * list in a small note - are drawn, hit and chosen at that height; nothing is written until a
    * writer changes them, which stores the height (§4.4, "As B built it").
    */
-  fitWords(shown: readonly Element[], layout: (e: Element) => TextLayout): void {
+  fitWords(shown: readonly Element[], layout: (e: Element) => TextLayout, tableLayoutOf: (e: Element) => { height: number }): void {
     const needs = new Map<string, number | undefined>();
     for (const drawn of shown) {
+      if (drawn.kind === 'TABLE') {
+        const e = this.scene.stored(drawn.id);
+        if (!e) continue;
+        const need = Math.ceil(tableLayoutOf(e).height);
+        needs.set(e.id, need > e.height ? need : undefined);
+        continue;
+      }
       if (!SIZED_KINDS.has(drawn.kind)) continue;
       const e = this.scene.stored(drawn.id);
       if (!e) continue;
@@ -962,6 +999,7 @@ export class BoardStore {
     this.model.doc.transact(() => {
       for (const { id, text_size: size, ...placed } of boxes) {
         const e = this.byId.get(id);
+        if (e?.kind === 'TABLE') { this.#placeTable(e, placed); continue; }
         const patch = { ...placed, ...(size !== undefined ? { text_size: size === 14 ? undefined : size } : {}) };
         if (!e || !SIZED_KINDS.has(e.kind) || !e.text) { this.model.update(id, patch); continue; }
         const next = { ...e, ...patch };
@@ -974,7 +1012,7 @@ export class BoardStore {
 
   /** The chosen objects whose words have a size and an alignment, as drawn. */
   #worded(ids: readonly string[]): Element[] {
-    return ids.map((id) => this.byId.get(id)).filter((e): e is Element => !!e && SIZED_KINDS.has(e.kind));
+    return ids.map((id) => this.byId.get(id)).filter((e): e is Element => !!e && (SIZED_KINDS.has(e.kind) || e.kind === 'TABLE'));
   }
 
   /** Sets the words' size of objects as one step, keeping their width; each grows to its lines (§4.4). */
@@ -982,7 +1020,13 @@ export class BoardStore {
     const all = this.#worded(ids);
     if (all.length > 0 && all.every((e) => e.locked)) { this.refuse(); return; }
     const whole = wholeSize(size);
-    this.#step(() => { for (const e of all) if (!e.locked) this.#write(e, { text_size: whole === 14 ? undefined : whole }); });
+    this.#step(() => {
+      for (const e of all) {
+        if (e.locked) continue;
+        if (e.kind === 'TABLE') this.#writeTable(e, { text_size: whole === 14 ? undefined : whole });
+        else this.#write(e, { text_size: whole === 14 ? undefined : whole });
+      }
+    });
   }
 
   /** Sets how the words of objects stand, as one step. */
@@ -1004,6 +1048,222 @@ export class BoardStore {
     // The server refuses words past its bound, and a refused save stops every later one: refused here, and said.
     if (written.some(({ e, text }) => runeCount(text) > MAX_TEXT_RUNES && runeCount(text) > runeCount(e.text ?? ''))) { this.refuseLength(); return; }
     this.#step(() => { for (const { e, text } of written) this.#write(e, { text }); });
+  }
+
+  // --- Tables (§7) -----------------------------------------------------------------------------------
+
+  /** A table's layout measured as the board draws it (§7.2). */
+  #tableLayout(e: Element) {
+    return tableLayout(e, (text, width, isHead) => cellLayout(e, text, width, isHead, this.#measure));
+  }
+
+  /** Writes a change of a table with the height its rows need then (§7.2): the saved box is the drawn one. */
+  #writeTable(e: Element, patch: Partial<Omit<Element, 'id' | 'kind'>>): boolean {
+    const height = Math.ceil(this.#tableLayout({ ...e, ...patch }).height);
+    return this.model.update(e.id, { ...patch, ...(height !== e.height ? { height } : {}) });
+  }
+
+  /** A table's corner or side dragged (§5.2): its columns scaled together, its height its rows'. */
+  #placeTable(e: Element, placed: { x: number; y: number; width: number }): void {
+    const widths = widthsOf(e);
+    const ratio = placed.width / Math.max(1, widths.reduce((a, b) => a + b, 0));
+    const scaled = widths.map((w) => Math.round(columnWidth(w * ratio)));
+    this.#writeTable(e, { x: placed.x, y: placed.y, col_widths: scaled, width: scaled.reduce((a, b) => a + b, 0) });
+  }
+
+  /** A table as drawn, or a writer's just put. */
+  tableOf(id: string): Element | undefined {
+    const e = this.wordedNow(id);
+    return e?.kind === 'TABLE' ? e : undefined;
+  }
+
+  /** Puts a new table where things land (§8.1), three by three with its head row, and chooses it. */
+  putTable(): void {
+    const at = this.landing();
+    const { id: _, x: __, y: ___, ...table } = newTable('', at);
+    const id = this.put('TABLE', at, { ...table, height: Math.ceil(this.#tableLayout({ id: '', x: 0, y: 0, ...table }).height) }, true);
+    if (id) announcer.say(t('app.whiteboards.table_put', { rows: String(table.rows), cols: String(table.cols) }));
+  }
+
+  /** Chooses a cell of a table, or stretches the range to it (§7.3), and says it. */
+  chooseCell(id: string, cell: Cell, extend = false): void {
+    const table = this.tableOf(id);
+    if (!table) return;
+    if (this.selected.length !== 1 || this.selected[0] !== id) this.selected = [id];
+    const at = stepCell(table, cell, 0, 0);
+    const anchor = extend && this.cells?.id === id ? this.cells.anchor : at;
+    this.cells = { id, anchor, focus: at };
+    const words = plainOf(gridOf(table)[at.row]?.[at.col] ?? '', (ref) => this.chipName(ref), true);
+    const place = { row: String(at.row + 1), col: String(at.col + 1) };
+    const range = rangeOf(anchor, at);
+    const count = (range.to.row - range.from.row + 1) * (range.to.col - range.from.col + 1);
+    announcer.say(count > 1 ? t('app.whiteboards.table_range', { count: String(count) }) : words ? t('app.whiteboards.table_cell', { ...place, text: words }) : t('app.whiteboards.table_cell_empty', place));
+  }
+
+  /** Back from the cells to the table chosen (Escape, §7.3). */
+  leaveCells(): void {
+    this.cells = undefined;
+  }
+
+  /** Opens a cell's words in the field; a character typed on the chosen cell comes first (§7.3). */
+  editCell(id: string, cell: Cell, typed = ''): void {
+    const table = this.tableOf(id);
+    if (!this.writable || !table) return;
+    if (table.locked) { this.refuse(); return; }
+    const at = stepCell(table, cell, 0, 0);
+    if (this.selected.length !== 1 || this.selected[0] !== id) this.selected = [id];
+    this.cells = { id, anchor: at, focus: at };
+    this.typed = typed;
+    this.editingCell = at;
+    this.editing = id;
+    this.draft = gridOf(table)[at.row]?.[at.col] ?? '';
+  }
+
+  /** The field's words written into their cell as one step; the same words write nothing (§4.5). */
+  #commitCell(e: Element, cell: Cell): void {
+    const grid = gridOf(e);
+    const was = grid[cell.row]?.[cell.col];
+    if (was === undefined) return;
+    const text = storedText(this.draft);
+    if (text === was || textOfDoc(docOfText(text)) === textOfDoc(docOfText(was))) return;
+    if (e.locked) { this.refuse(); return; }
+    if (runeCount(text) > MAX_TEXT_RUNES && runeCount(text) > runeCount(was)) { this.refuseLength(); return; }
+    (grid[cell.row] as string[])[cell.col] = text;
+    this.#step(() => this.#writeTable(e, { cells: grid }));
+  }
+
+  /**
+   * Tab in a cell, chosen or in the field (§7.3): the next cell or the one before; past the last a
+   * row is added first. Answers the cell gone to, undefined where there is none.
+   */
+  nextCellOf(id: string, from: Cell, back: boolean): Cell | undefined {
+    const table = this.tableOf(id);
+    if (!table) return undefined;
+    const next = nextCell(table, from, back);
+    if (next || back || !this.writable) return next;
+    const rows = tableShape(table).rows;
+    if (!this.changeTable(id, (e) => insertRow(e, rows), 'rows')) return undefined;
+    return { row: rows, col: 0 };
+  }
+
+  /**
+   * A change of a table's shape, widths or cells as one step (§7.4): a locked table refuses it
+   * (W-10), a change past the bounds is refused and said before anything is written.
+   */
+  changeTable(id: string, change: (e: Element) => Reshaped | Partial<Element> | undefined, limit: 'rows' | 'cols' | 'least' | 'none' = 'none'): boolean {
+    const table = this.tableOf(id);
+    if (!table || !this.writable) return false;
+    if (table.locked) { this.refuse(); return false; }
+    const patch = change(table);
+    if (!patch) {
+      if (limit === 'rows') toast.show({ text: t('app.whiteboards.table_rows_full', { maximum: String(MAX_ROWS) }), tone: 'warning' });
+      else if (limit === 'cols') toast.show({ text: t('app.whiteboards.table_cols_full', { maximum: String(MAX_COLS) }), tone: 'warning' });
+      else if (limit === 'least') toast.show({ text: t('app.whiteboards.table_least'), tone: 'warning' });
+      return false;
+    }
+    this.#step(() => this.#writeTable(table, patch));
+    return true;
+  }
+
+  /** A row or a column put in before `at`, the chosen cell kept on its words. */
+  insertLine(id: string, axis: 'row' | 'col', at: number): void {
+    if (!this.changeTable(id, (e) => (axis === 'row' ? insertRow(e, at) : insertCol(e, at)), axis === 'row' ? 'rows' : 'cols')) return;
+    announcer.say(t(axis === 'row' ? 'app.whiteboards.table_row_added' : 'app.whiteboards.table_col_added', { at: String(at + 1) }));
+  }
+
+  /** A row or a column taken out; the last one stays. */
+  removeLine(id: string, axis: 'row' | 'col', at: number): void {
+    if (!this.changeTable(id, (e) => (axis === 'row' ? removeRow(e, at) : removeCol(e, at)), 'least')) return;
+    if (this.cells?.id === id) this.cells = undefined;
+    announcer.say(t(axis === 'row' ? 'app.whiteboards.table_row_removed' : 'app.whiteboards.table_col_removed', { at: String(at + 1) }));
+  }
+
+  /** The bar's *Row* and *Column*: after the chosen cell's row or column, else at the end (§11.3). */
+  addTableLine(id: string, axis: 'row' | 'col'): void {
+    const table = this.tableOf(id);
+    if (!table) return;
+    const cells = this.chosenCells?.id === id ? this.chosenCells : undefined;
+    const { rows, cols } = tableShape(table);
+    this.insertLine(id, axis, axis === 'row' ? (cells ? cells.to.row + 1 : rows) : cells ? cells.to.col + 1 : cols);
+  }
+
+  /** The head row on or off. */
+  toggleHead(id: string): void {
+    const table = this.tableOf(id);
+    if (!table) return;
+    this.changeTable(id, () => ({ head: table.head === false ? undefined : false }));
+  }
+
+  /** A column's width while its line is dragged: written at once, one step with the drag's others (the caller ends the step). */
+  dragWidth(id: string, col: number, width: number): void {
+    const table = this.tableOf(id);
+    if (!table || table.locked) return;
+    this.#writeTable(table, withWidth(table, col, width));
+  }
+
+  /** Alt with ← or → on a chosen cell: its column narrower or wider by 8 (§7.4, WCAG 2.5.7). */
+  widenBy(id: string, by: number): void {
+    const cells = this.chosenCells;
+    const table = this.tableOf(id);
+    if (!cells || !table) return;
+    const col = cells.focus.col;
+    this.changeTable(id, (e) => withWidth(e, col, (widthsOf(e)[col] ?? 0) + by * WIDTH_STEP));
+  }
+
+  /** The chosen cells emptied as one step (Delete, §7.3). */
+  clearCells(): void {
+    const cells = this.chosenCells;
+    if (!cells) return;
+    const grid = gridOf(this.tableOf(cells.id) ?? { rows: 1, cols: 1 });
+    let count = 0;
+    for (let r = cells.from.row; r <= cells.to.row; r++) for (let c = cells.from.col; c <= cells.to.col; c++) { if (grid[r]?.[c]) count++; (grid[r] as string[])[c] = ''; }
+    if (count === 0) return;
+    if (this.changeTable(cells.id, () => ({ cells: grid }))) announcer.say(t('app.whiteboards.table_cleared', { count: String(count) }));
+  }
+
+  /** The chosen cells' words as values, row by row: what a copy puts on the clipboard (§7.3). */
+  cellValues(): string[][] | undefined {
+    const cells = this.chosenCells;
+    const table = cells ? this.tableOf(cells.id) : undefined;
+    if (!cells || !table) return undefined;
+    const grid = gridOf(table);
+    return grid.slice(cells.from.row, cells.to.row + 1).map((row) => row.slice(cells.from.col, cells.to.col + 1).map((text) => plainOf(text, (ref) => this.chipName(ref), true)));
+  }
+
+  /**
+   * Values from a spreadsheet (§7.5): into the chosen cell they fill from there and the table grows
+   * within its bounds; on the empty board the paste's small menu asks how they land.
+   */
+  pasteValues(values: string[][], at: Point, client: Point): void {
+    if (values.length === 0) return;
+    if (!valuesFit(values)) { this.refuseLength(); return; }
+    const cells = this.chosenCells;
+    if (cells) {
+      const from = cells.from;
+      if (this.changeTable(cells.id, (e) => filled(e, from, values.map((row) => row.map(wordsOfValue))), 'none')) {
+        announcer.say(t('app.whiteboards.table_filled', { count: String(values.reduce((n, row) => n + row.length, 0)) }));
+      } else if (!this.tableOf(cells.id)?.locked) toast.show({ text: t('app.whiteboards.table_fill_full', { rows: String(MAX_ROWS), cols: String(MAX_COLS) }), tone: 'warning' });
+      return;
+    }
+    this.pastingValues = { values, at, client };
+  }
+
+  /** The paste's small menu chose how the values land (§7.5): a table, a note per row or a note per cell. */
+  pasteValuesAs(how: ValuesAs): void {
+    const pasting = this.pastingValues;
+    this.pastingValues = undefined;
+    if (!pasting) return;
+    const next = valuesAs(how, pasting.values, pasting.at, () => elementId());
+    // A table's height is its rows' as the board lays them out.
+    const laid = next.map((e) => (e.kind === 'TABLE' ? { ...e, height: Math.ceil(this.#tableLayout(e).height) } : e));
+    this.putAll(laid, t('app.whiteboards.pasted', { count: String(laid.length) }), true);
+  }
+
+  /** What the paste's small menu offers for values: what each way makes, and what the board's limits leave. */
+  valuesOffer(values: readonly (readonly string[])[]) {
+    const counted = valuesCount(values);
+    const room = MAX_ELEMENTS - this.elements.length;
+    return { ...counted, rowNotesFit: counted.rowNotes > 0 && counted.rowNotes <= room, cellNotesFit: counted.cellNotes > 0 && counted.cellNotes <= room };
   }
 
   /** Words that would pass the server's bound are not written; the toast says why (§4.5). */

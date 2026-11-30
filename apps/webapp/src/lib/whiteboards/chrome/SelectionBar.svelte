@@ -8,7 +8,7 @@
   // not fit folds under ⋯. On a phone it stands at the foot above the dock, once *Properties*
   // asks for it.
   import { untrack } from 'svelte';
-  import { Button, FloatingToolbar, Icon, IconButton, Menu, Popover, SwatchGroup, type MenuItem } from '@hubtask/design-system/components';
+  import { Button, FloatingToolbar, Icon, IconButton, Menu, Popover, SwatchGroup, Tooltip, type MenuItem } from '@hubtask/design-system/components';
   import { ALIGNS, ROUTES, SIZED_KINDS, TEXT_ALIGNS, bounds, connectorPoints, isKnownKind, lineLook, outlineName, textAlignOf, textSizeOf, type Element, type TextAlign } from '@hubtask/whiteboard';
 
   import { entryTypes } from '../../data/entrytypes.svelte.ts';
@@ -82,7 +82,8 @@
   const sizeable = $derived(!!chosen && SIZED_KINDS.has(chosen.kind));
   const row = $derived(kind ? barOf(kind, (id) => {
     if (id === 'colour' || id === 'shape.fill') return colourable;
-    if (id === 'text.size' || id === 'text.align') return sizeable;
+    if (id === 'text.size') return sizeable || chosen?.kind === 'TABLE';
+    if (id === 'text.align') return sizeable;
     if (id === 'text.bold' || id === 'text.italic' || id === 'text.list') return sizeable && !!chosen?.text;
     if (id === 'task.make') return notesToTurn.length > 0;
     if (id === 'card.open') return !!(chosen && store.cardOf(chosen)?.available);
@@ -155,6 +156,7 @@
     'connector.head.end': 'app.whiteboards.connector_head_end', 'connector.label': 'app.whiteboards.connector_label_edit', 'task.make': 'app.whiteboards.make_entry', 'file.open': 'app.whiteboards.file_open_button',
     'link.address': 'app.whiteboards.link_address', 'card.open': 'app.whiteboards.card_open_entry', 'arrange.align': 'app.whiteboards.align',
     'arrange.distribute': 'app.whiteboards.distribute',
+    'table.head': 'app.whiteboards.table_head', 'table.row.add': 'app.whiteboards.table_row_add', 'table.col.add': 'app.whiteboards.table_col_add',
     group: 'app.whiteboards.group', comment: 'app.whiteboards.comment_here', lock: 'app.whiteboards.lock', 'several.count': 'app.whiteboards.several',
   };
   function chose(id: string) {
@@ -191,6 +193,9 @@
     else if (act === 'link.address') runAct(store, 'address');
     else if (act === 'card.open' && chosen) store.openCard(chosen);
     else if (act === 'group') runAct(store, chosenAll.some((e) => !!e.group) ? 'ungroup' : 'group');
+    else if (act === 'table.head' && chosen) store.toggleHead(chosen.id);
+    else if (act === 'table.row.add' && chosen) store.addTableLine(chosen.id, 'row');
+    else if (act === 'table.col.add' && chosen) store.addTableLine(chosen.id, 'col');
   }
 </script>
 
@@ -333,6 +338,12 @@
           {@render arranging()}
         </Popover>
       {/if}
+    {:else if id === 'table.head' && chosen}
+      <Button size="sm" tone="subtle" icon="table" aria-pressed={chosen.head !== false} onclick={() => run(id)}>{t('app.whiteboards.table_head')}</Button>
+    {:else if (id === 'table.row.add' || id === 'table.col.add') && chosen}
+      <Tooltip text={t(id === 'table.row.add' ? 'app.whiteboards.table_row_add_hint' : 'app.whiteboards.table_col_add_hint')}>
+        <Button size="sm" tone="subtle" icon="plus" onclick={() => run(id)}>{t(LABELS[id] ?? '')}</Button>
+      </Tooltip>
     {:else if id === 'group'}
       <IconButton size="sm" icon="group" label={t(chosenAll.some((e) => !!e.group) ? 'app.whiteboards.ungroup' : 'app.whiteboards.group')} onclick={() => run(id)} />
     {:else if id === 'comment'}

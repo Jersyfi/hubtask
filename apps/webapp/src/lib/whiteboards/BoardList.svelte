@@ -5,7 +5,7 @@
   // in reading order, for the keyboard and a screen reader. *Show* returns to the surface on it.
   import { Button, Checkbox } from '@hubtask/design-system/components';
   import type { ReferenceTarget } from '@hubtask/sync-engine';
-  import type { Element } from '@hubtask/whiteboard';
+  import { gridOf, hasHead, plainOf, type Element } from '@hubtask/whiteboard';
 
   import { t } from '../i18n/i18n.svelte.ts';
   import { listOfBoard } from './list.ts';
@@ -38,6 +38,26 @@
       <ul class="rows">
         {#each group.items as e (e.id)}
           {@const card = e.kind === 'CARD' ? cardOf(e) : undefined}
+          {#if e.kind === 'TABLE'}
+            <!-- A table reads as a table (§7.6): its head row as column headers where it has one. -->
+            {@const grid = gridOf(e)}
+            {@const head = hasHead(e)}
+            <li class="row table-row">
+              <span class="kind">{t('app.whiteboards.kind_table')}</span>
+              <Button size="sm" tone="subtle" onclick={() => onshow(e.id)}>{t('app.whiteboards.list_show')}</Button>
+              <div class="cells-scroll">
+                <!-- A board's own table in ARIA's roles: a routed view draws its lists as DataTable, and this is a board's words, not a list. -->
+                <div class="cells" role="table" aria-label={t('app.whiteboards.kind_table')} data-board-list-table>
+                  {#if head}
+                    <div class="line" role="row">{#each grid[0] ?? [] as cell, c (c)}<span class="cell head" role="columnheader">{plainOf(cell, undefined, true)}</span>{/each}</div>
+                  {/if}
+                  {#each head ? grid.slice(1) : grid as row, r (r)}
+                    <div class="line" role="row">{#each row as cell, c (c)}<span class="cell" role="cell">{plainOf(cell, undefined, true)}</span>{/each}</div>
+                  {/each}
+                </div>
+              </div>
+            </li>
+          {:else}
           <li class="row">
             {#if card?.available && writable}
               <Checkbox label={card.title ?? ''} checked={card.completed ?? false} isLabelHidden onchange={() => ontick(e)} />
@@ -48,6 +68,7 @@
             {#if commentsOn(e.id) > 0}<span class="meta">{t('app.whiteboards.comment_pin', { count: String(commentsOn(e.id)) })}</span>{/if}
             <Button size="sm" tone="subtle" onclick={() => onshow(e.id)}>{t('app.whiteboards.list_show')}</Button>
           </li>
+          {/if}
         {/each}
       </ul>
     </section>
@@ -79,6 +100,12 @@
     border-block-end: var(--bw-hairline) solid var(--border-subtle);
   }
   .kind { color: var(--text-subtle); font-size: var(--fs-075); }
+  .table-row { flex-wrap: wrap; justify-content: space-between; padding-block: var(--sp-100); }
+  .cells-scroll { flex: 1 1 100%; overflow-x: auto; }
+  .cells { display: table; border-collapse: collapse; font-size: var(--fs-090); }
+  .line { display: table-row; }
+  .cell { display: table-cell; padding: var(--sp-050) var(--sp-100); border: var(--bw-hairline) solid var(--border-default); text-align: start; vertical-align: top; white-space: pre-wrap; }
+  .cell.head { background: var(--bg-surface-sunken); font-weight: var(--fw-semibold); }
   .words { flex: 1 1 auto; min-inline-size: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .meta { color: var(--text-secondary); font-size: var(--fs-075); }
   .quiet { margin: 0; color: var(--text-secondary); }

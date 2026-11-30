@@ -14,7 +14,7 @@ export interface ListGroup {
   items: Element[];
 }
 
-const READ: ReadonlySet<string> = new Set(['STICKY', 'SHAPE', 'TEXT', 'CARD', 'LINK', 'IMAGE', 'FILE']);
+const READ: ReadonlySet<string> = new Set(['STICKY', 'SHAPE', 'TEXT', 'CARD', 'LINK', 'IMAGE', 'FILE', 'TABLE']);
 
 /** Reading order: a row is objects whose tops lie within half the first one's height. */
 export function readingOrder(items: readonly Element[]): Element[] {

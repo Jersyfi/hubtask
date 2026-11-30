@@ -40,6 +40,7 @@ export function pictureColours(): Colours {
     link: light.text.brand,
     line: light.text.secondary,
     surface: light.bg.raised,
+    sunken: light.bg.surfaceSunken,
     label: (token) => (BOARD_COLOURS as readonly string[]).includes(token) ? light.label[token as LabelName].bg : undefined,
     labelInk: (token) => (BOARD_COLOURS as readonly string[]).includes(token) ? light.label[token as LabelName].fg : undefined,
   };

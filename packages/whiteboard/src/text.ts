@@ -303,10 +303,11 @@ const sameMarks = (a: Run, b: Run) => a.bold === b.bold && a.italic === b.italic
 
 /**
  * The plain words of a text, its marks and markers left out: what a list and a screen reader read
- * and a search finds. A chip reads as its name, or the label it was written with.
+ * and a search finds. A chip reads as its name, or the label it was written with. With `markers`,
+ * a list item keeps the marker the board draws before it: a table's cell `2. Dez.` reads as drawn.
  */
-export function plainOf(markdown: string, chipName?: ChipName): string {
-  return runsOf(markdown).map((p) => p.runs.map((run) => (run.chip ? chipName?.(run.chip) || run.chip.label || '' : run.text)).join('')).join('\n');
+export function plainOf(markdown: string, chipName?: ChipName, markers = false): string {
+  return runsOf(markdown).map((p) => (markers && p.list ? `${markerOf(p.list)} ` : '') + p.runs.map((run) => (run.chip ? chipName?.(run.chip) || run.chip.label || '' : run.text)).join('')).join('\n');
 }
 
 // --- Lines --------------------------------------------------------------------------------------

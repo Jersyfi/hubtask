@@ -11,6 +11,7 @@
   import { FloatingToolbar, IconButton, Input, Menu, Popover, Tooltip, type MenuItem } from '@hubtask/design-system/components';
   import { createTextEditor, focusAtEnd, type Editor } from '@hubtask/editor';
   import {
+    CELL_PADDING, cellLayout, hasHead, tableLayout,
     CHIP_INSET, CHIP_ROUND, LINE_HEIGHT, NOTE_PADDING, labelBox, labelPoint, LIST_INDENT, MAX_TEXT_RUNES, TEXT_ALIGNS, docOfText, runeCount, storedText, textAlignOf, textOfDoc, textSizeOf, toWorld, turnOf, wordsBox, type TextAlign,
   } from '@hubtask/whiteboard';
 
@@ -39,6 +40,18 @@
   const size = $derived(editing ? textSizeOf(editing) : 14);
   /** A connector's label is edited on its pill. */
   const isLabel = $derived(!!store.editing && store.byId.get(store.editing)?.kind === 'CONNECTOR');
+  /** A table's cell in the field (§7.3): its box in the table as laid out, and whether it is in the head row. */
+  const cell = $derived.by(() => {
+    const at = store.editingCell;
+    if (!at || editing?.kind !== 'TABLE') return undefined;
+    const laid = tableLayout(editing, (text, width, isHead) => cellLayout(editing, text, width, isHead, measurer));
+    return {
+      at, x: editing.x + (laid.lefts[at.col] ?? 0), y: editing.y + (laid.tops[at.row] ?? 0),
+      width: laid.widths[at.col] ?? 0, height: laid.heights[at.row] ?? 0, isHead: hasHead(editing) && at.row === 0,
+    };
+  });
+  /** What the field stands open for: the object, and a table's cell. */
+  const openKey = () => (store.editing ? `${store.editing}${store.editingCell ? `:${store.editingCell.row}:${store.editingCell.col}` : ''}` : undefined);
   const align = $derived<TextAlign>(editing ? textAlignOf(editing) : 'LEFT');
 
   let host = $state<HTMLElement | null>(null);
@@ -79,7 +92,8 @@
 
   function open(element: HTMLElement) {
     const from = editing;
-    openedFor = store.editing;
+    const inCell = store.editingCell;
+    openedFor = openKey();
     // The words as they were: a line left as it was is written as it was (§4.5).
     const original = store.draft;
     /** How many characters the words hold as they will be stored: a change that does not add any always stands. */
@@ -104,6 +118,13 @@
           Tab: () => { done(); store.grow(store.byId.get(from.id) ?? from, 'child'); return true; },
           'Mod-Enter': () => { done(); store.grow(store.byId.get(from.id) ?? from, 'sibling'); return true; },
         } : {}),
+        // In a cell's field Tab writes the words and opens the next cell's, Shift+Tab the one before;
+        // past the last a row is added (§7.3). Escape writes them and chooses the cell.
+        ...(from?.kind === 'TABLE' && inCell ? {
+          Tab: () => { toCell(from.id, inCell, false); return true; },
+          'Shift-Tab': () => { toCell(from.id, inCell, true); return true; },
+          Escape: () => { done(); store.chooseCell(from.id, inCell); store.parts.surface?.focus(); return true; },
+        } : {}),
         'Mod-k': () => { linkAsked(); return true; },
       },
     });
@@ -120,6 +141,16 @@
     // neighbour type into it at once. Not the editor's own focus, which waits for a frame and then
     // puts back the selection it had, undoing a key pressed in between.
     focusAtEnd(editor);
+    // The character that opened a chosen cell's field is its first (§7.3).
+    if (store.typed) { editor.commands.insertContent(store.typed); store.typed = ''; }
+  }
+
+  /** Tab in a cell's field: its words written, the next cell's field opened in the same flush. */
+  function toCell(id: string, from: { row: number; col: number }, back: boolean) {
+    done();
+    const next = store.nextCellOf(id, from, back);
+    if (next) store.editCell(id, next);
+    else { store.chooseCell(id, from); store.parts.surface?.focus(); }
   }
 
   /** Whether a key was pressed in the field since it opened. */
@@ -146,7 +177,7 @@
 
   /** The words written after the event that ended the field, never while the screen is drawn. */
   function doneLater(id: string) {
-    queueMicrotask(() => { if (store.editing === id) store.commitEdit(); });
+    queueMicrotask(() => { if (openKey() === id) store.commitEdit(); });
   }
 
   /** The focus left the field: its words are written, unless it went to the format bar or one of its popovers. */
@@ -156,7 +187,7 @@
     if (isLinking || isPickingEmoji || isSizing) return;
     // The field taken away by a press on the board or another object opened: that wrote it already.
     const id = openedFor;
-    if (!id || store.editing !== id) return;
+    if (!id || openKey() !== id) return;
     // A composition under way (IME) ends before its words are written.
     if (editor?.view.composing) {
       editor.view.dom.addEventListener('compositionend', () => doneLater(id), { once: true });
@@ -204,6 +235,15 @@
         width: 'max-content',
         padding: `${size / 4}px ${size / 2}px`,
         minHeight: '0',
+      };
+    }
+    if (cell) {
+      // A cell's field is the cell (§7.3): its column's width, its padding, at least its row's height.
+      return {
+        transform: `translate(${(cell.x - view.x) * view.zoom}px, ${(cell.y - view.y) * view.zoom}px) scale(${view.zoom})`,
+        width: `${cell.width}px`,
+        padding: `${CELL_PADDING}px`,
+        minHeight: `${cell.height}px`,
       };
     }
     const box = wordsBox(e);
@@ -309,11 +349,13 @@
   </FloatingToolbar>
   </div>
   <!-- A field per object: the next one opened at once (Tab, a held tool) builds its own. -->
-  {#key editing.id}
+  {#key openKey()}
   <div
     class="field"
     class:shape={editing.kind === 'SHAPE'}
     class:label={isLabel}
+    class:cell={!!cell}
+    class:head={!!cell?.isHead}
     bind:this={field}
     style:transform={placed.transform}
     style:inline-size={placed.width}
@@ -351,6 +393,9 @@
     border-radius: var(--r-sm);
   }
   .field.shape { display: flex; flex-direction: column; justify-content: center; }
+  /* A cell's field fills the cell, an accent edge inside it, as scene table draws it. */
+  .field.cell { background: var(--bg-surface); outline-offset: calc(-1 * var(--bw-ring)); border-radius: 0; }
+  .field.head { font-weight: var(--fw-semibold); }
   .field.label { background: var(--bg-surface); min-inline-size: var(--sp-400); max-inline-size: calc(var(--sp-1000) * 3); border-radius: var(--r-xs); }
   .field :global(.board-field) { outline: none; white-space: pre-wrap; overflow-wrap: anywhere; }
   /* The board's words' colour: a page paragraph's quieter tone would make the field lighter than the drawing. */

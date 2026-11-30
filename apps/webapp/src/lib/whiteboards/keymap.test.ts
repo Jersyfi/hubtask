@@ -6,6 +6,7 @@ import assert from 'node:assert/strict';
 
 import { DOCK } from './dock.ts';
 import { NUDGE, PAN_STEP, isModifiedLetter, keyAct, type KeyContext, type KeyInfo } from './keymap.ts';
+import { cellKeyAct } from './tablekeys.ts';
 
 const key = (k: string, extra: Partial<KeyInfo> = {}): KeyInfo => ({ key: k, shift: false, ctrl: false, meta: false, alt: false, ...extra });
 const board = (extra: Partial<KeyContext> = {}): KeyContext => ({
@@ -163,4 +164,33 @@ test('Ctrl or ⌘ G groups several, with Shift ungroups; a reader does neither (
   assert.deepEqual(keyAct(key('G', { ctrl: true, shift: true }), board({ selected: [] })), { act: { id: 'none' }, prevents: true }, 'Shift+G with nothing chosen was left to the browser\'s find previous');
   assert.equal(act(key('g', { ctrl: true }), board({ selected: ['a', 'b'], isWritable: false })), undefined);
   assert.equal(act(key('g', { ctrl: true, alt: true }), two), undefined);
+});
+
+test('a chosen cell: the arrows go to the next cell and with Shift stretch a range, Tab walks, Enter or a character edits, Delete clears, Escape goes back (§7.3)', () => {
+  const press = (key: string, mods: Partial<KeyInfo> = {}, writable = true) => cellKeyAct({ key, shift: false, ctrl: false, meta: false, alt: false, ...mods }, writable);
+  assert.deepEqual(press('ArrowRight'), { id: 'cell.move', dRow: 0, dCol: 1, extend: false });
+  assert.deepEqual(press('ArrowUp', { shift: true }), { id: 'cell.move', dRow: -1, dCol: 0, extend: true });
+  assert.deepEqual(press('Tab'), { id: 'cell.next', back: false });
+  assert.deepEqual(press('Tab', { shift: true }), { id: 'cell.next', back: true });
+  assert.deepEqual(press('Enter'), { id: 'cell.edit', typed: '' });
+  assert.deepEqual(press('x'), { id: 'cell.edit', typed: 'x' });
+  assert.deepEqual(press('Ü', { shift: true }), { id: 'cell.edit', typed: 'Ü' });
+  assert.deepEqual(press('@', { ctrl: true, alt: true }), { id: 'cell.edit', typed: '@' }, 'AltGr types a character');
+  assert.deepEqual(press('Delete'), { id: 'cell.clear' });
+  assert.deepEqual(press('Backspace'), { id: 'cell.clear' });
+  assert.deepEqual(press('Escape'), { id: 'cell.leave' });
+  // Alt with ← or → narrows or widens the column by its step (§7.4); with ↑ or ↓ it does nothing on a cell.
+  assert.deepEqual(press('ArrowLeft', { alt: true }), { id: 'cell.width', by: -1 });
+  assert.deepEqual(press('ArrowRight', { alt: true }), { id: 'cell.width', by: 1 });
+  assert.equal(press('ArrowUp', { alt: true }), undefined);
+  // Ctrl or ⌘ with a letter is the board's: copy, cut, paste and undo go on as they do.
+  for (const letter of ['c', 'x', 'v', 'z']) assert.equal(press(letter, { meta: true }), undefined, letter);
+  // A reader looks: moves and ranges, never edits, clears or widens.
+  assert.deepEqual(press('ArrowDown', {}, false), { id: 'cell.move', dRow: 1, dCol: 0, extend: false });
+  for (const [key, mods] of [['Enter', {}], ['x', {}], ['Delete', {}], ['ArrowLeft', { alt: true }]] as const) assert.equal(press(key, mods, false), undefined, key);
+});
+
+test('Enter on a chosen table chooses its first cell, by the board\'s edit (§11.4)', () => {
+  const act = keyAct({ key: 'Enter', shift: false, ctrl: false, meta: false, alt: false }, { isWritable: true, isEditing: false, order: ['t'], selected: ['t'], chosen: 'TABLE', tool: 'select', isVoting: false });
+  assert.equal(act?.act.id, 'edit');
 });

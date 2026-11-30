@@ -8,7 +8,7 @@
  */
 
 import type { MediaObject, ReferenceTarget } from '@hubtask/sync-engine';
-import type { Element, TextLayout } from '@hubtask/whiteboard';
+import type { Cell, Element, TableLayout, TextLayout } from '@hubtask/whiteboard';
 
 import type { FirstPage } from '../../../files/firstPage.ts';
 
@@ -31,6 +31,11 @@ export interface RenderContext {
   wordsOf(e: Element): string;
   /** An object's words laid out in its box (`specification-client.md` §4.2), kept per object; far out, estimated (§4.7). */
   layout(e: Element, detail: 'words' | 'bars'): TextLayout;
+  /** A table's grid laid out (§7.2), kept per table; far out, estimated (§4.7). */
+  tableLayout(e: Element, detail: 'words' | 'bars'): TableLayout;
+  /** The chosen cells of a table, from one corner to the other; the cell in the field where its words are edited. */
+  cells(id: string): { from: Cell; to: Cell; focus: Cell } | undefined;
+  readonly editingCell: Cell | undefined;
   /** How words of a size on an object whose shorter side is `side` are drawn at the zoom (§4.7). */
   detail(size: number, side: number): 'words' | 'bars' | 'none';
   card(e: Element): ReferenceTarget | undefined;

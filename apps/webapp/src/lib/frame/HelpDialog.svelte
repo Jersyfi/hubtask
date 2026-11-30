@@ -39,7 +39,7 @@
    * dialog ladder ends there), too narrow for three: two stand side by side where two fit, the
    * third under the first, and one under another below that.
    */
-  const COLUMNS: readonly (readonly BoardPlace[])[] = [['tools', 'board'], ['chosen'], ['writing', 'frames']];
+  const COLUMNS: readonly (readonly BoardPlace[])[] = [['tools', 'board'], ['chosen', 'cell'], ['writing', 'frames']];
   /** A line under a place's heading, where the scene draws one. */
   const PLACE_NOTE: Partial<Record<BoardPlace, string>> = { tools: 'app.shortcuts.board_c_note', writing: 'app.shortcuts.board_writing_note' };
 

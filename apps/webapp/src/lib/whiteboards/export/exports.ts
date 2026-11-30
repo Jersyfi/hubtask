@@ -7,7 +7,7 @@
  */
 
 import { tokenLength } from '@hubtask/design-system/components';
-import { layoutOf, pdfOfJpeg, toSvg, withinFrame, type Element } from '@hubtask/whiteboard';
+import { cellLayout, layoutOf, pdfOfJpeg, toSvg, withinFrame, type Element } from '@hubtask/whiteboard';
 
 import { media } from '../../data/media.svelte.ts';
 import { boardFileName, pictureColours, whiteboards } from '../../data/whiteboards.svelte.ts';
@@ -75,6 +75,7 @@ async function svgOf(store: BoardStore, part: Which): Promise<string> {
     media: (id) => ({ href: pictures.get(id), name: media.fileNameOf(id) }),
     // The screen's lines (`specification-client.md` §4.6): laid out by the measurer the board draws with.
     layout: (e) => layoutOf(e, measurer, (ref) => store.chipName(ref)),
+    cellLayout: (e, text, width, isHead) => cellLayout(e, text, width, isHead, measurer),
     fontFamily: getComputedStyle(document.documentElement).getPropertyValue('--font-ui').trim() || 'sans-serif',
     // The lines' widths the board draws (`layout.line.*`), read from the page's tokens.
     widths: { THIN: tokenLength('--layout-line-thin'), MEDIUM: tokenLength('--layout-line-medium'), THICK: tokenLength('--layout-line-thick') },

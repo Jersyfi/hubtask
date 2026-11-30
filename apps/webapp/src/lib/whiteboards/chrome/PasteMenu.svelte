@@ -1,0 +1,41 @@
+<!-- SPDX-License-Identifier: Apache-2.0
+     Copyright (c) 2026 Jérôme Bastian Winkel -->
+<script lang="ts">
+  // The paste's own small menu (§7.5, scene table): values from a spreadsheet pasted on the empty
+  // board land as a table, a note per row or a note per cell, each with what it makes. A grid past a
+  // table's bounds offers the notes only and says why; Escape and a press elsewhere paste nothing.
+  import { ContextMenu, type MenuItem } from '@hubtask/design-system/components';
+  import { MAX_COLS, MAX_ROWS, type ValuesAs } from '@hubtask/whiteboard';
+
+  import { t } from '../../i18n/i18n.svelte.ts';
+  import type { BoardStore } from '../store/BoardStore.svelte.ts';
+
+  const { store, room }: { store: BoardStore; room: HTMLElement | null } = $props();
+
+  const pasting = $derived(store.pastingValues);
+  const offer = $derived(pasting ? store.valuesOffer(pasting.values) : undefined);
+  const items = $derived.by<MenuItem[]>(() => {
+    if (!offer) return [];
+    const why = offer.rows > MAX_ROWS ? t('app.whiteboards.paste_too_many_rows', { rows: String(offer.rows), maximum: String(MAX_ROWS) })
+      : offer.cols > MAX_COLS ? t('app.whiteboards.paste_too_many_cols', { cols: String(offer.cols), maximum: String(MAX_COLS) }) : undefined;
+    return [
+      ...(offer.fitsTable ? [{ id: 'TABLE', label: t('app.whiteboards.paste_as_table'), icon: 'table' as const, description: t('app.whiteboards.paste_as_table_hint', { rows: String(offer.rows), cols: String(offer.cols) }) }]
+        : [{ id: 'none', label: t('app.whiteboards.paste_as_table'), icon: 'table' as const, description: why, disabledReason: why }]),
+      ...(offer.rowNotesFit ? [{ id: 'NOTE_PER_ROW', label: t('app.whiteboards.paste_row_notes'), icon: 'list' as const, description: t('app.whiteboards.paste_notes_count', { count: String(offer.rowNotes) }) }] : []),
+      ...(offer.cellNotesFit ? [{ id: 'NOTE_PER_CELL', label: t('app.whiteboards.paste_cell_notes'), icon: 'layout-grid' as const, description: t('app.whiteboards.paste_cell_notes_count', { count: String(offer.cellNotes) }) }] : []),
+      ...(!offer.rowNotesFit && !offer.cellNotesFit && !offer.fitsTable ? [{ id: 'none-notes', label: t('app.whiteboards.paste_notes_full'), icon: 'sticky-note' as const, disabledReason: t('app.whiteboards.paste_notes_full') }] : []),
+      { id: 'escape', label: t('app.whiteboards.paste_nothing'), icon: 'x', hasSeparatorBefore: true },
+    ];
+  });
+</script>
+
+<ContextMenu
+  label={pasting ? t('app.whiteboards.paste_heading', { rows: String(offer?.rows ?? 0), cols: String(offer?.cols ?? 0) }) : ''}
+  isLabelShown
+  {items}
+  point={pasting?.client ?? { x: 0, y: 0 }}
+  isOpen={!!pasting && store.writable}
+  {room}
+  onselect={(id) => { if (id === 'TABLE' || id === 'NOTE_PER_ROW' || id === 'NOTE_PER_CELL') store.pasteValuesAs(id as ValuesAs); else store.pastingValues = undefined; }}
+  onClose={() => queueMicrotask(() => { store.pastingValues = undefined; })}
+/>

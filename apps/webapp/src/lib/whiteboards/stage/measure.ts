@@ -9,7 +9,7 @@
  * epoch rises.
  */
 
-import { layoutOf, textAlignOf, textSizeOf, wordsBox, type ChipName, type Element, type FontKey, type Measurer, type TextLayout } from '@hubtask/whiteboard';
+import { cellLayout, layoutOf, tableLayout, textAlignOf, textSizeOf, wordsBox, type ChipName, type Element, type FontKey, type Measurer, type TableLayout, type TextLayout } from '@hubtask/whiteboard';
 
 /** The size every word is measured at; any other is that width scaled. */
 const REFERENCE = 100;
@@ -94,10 +94,27 @@ const estimate: Measurer = { epoch: 0, width: (text, font) => [...text].length *
 export class Layouts {
   readonly #kept = new Map<string, { key: string; layout: TextLayout }>();
   readonly #far = new Map<string, { key: string; layout: TextLayout }>();
+  readonly #tables = new Map<string, { e: Element; key: number; layout: TableLayout }>();
+  readonly #farTables = new Map<string, { e: Element; key: number; layout: TableLayout }>();
 
   /** Forgets the layouts of objects no longer on the board. */
   prune(has: (id: string) => boolean): void {
-    for (const kept of [this.#kept, this.#far]) for (const id of kept.keys()) if (!has(id)) kept.delete(id);
+    for (const kept of [this.#kept, this.#far, this.#tables, this.#farTables]) for (const id of kept.keys()) if (!has(id)) kept.delete(id);
+  }
+
+  /**
+   * A table's layout (§7.2): each cell laid out in its column, measured for words, estimated for
+   * bars; kept while the object is the same (a change reads it anew) and the measurer's answers stand.
+   */
+  table(e: Element, detail: 'words' | 'bars'): TableLayout {
+    const isFar = detail === 'bars';
+    const key = isFar ? 0 : measurer.epoch;
+    const kept = (isFar ? this.#farTables : this.#tables).get(e.id);
+    if (kept?.e === e && kept.key === key) return kept.layout;
+    const using = isFar ? estimate : measurer;
+    const layout = tableLayout(e, (text, width, isHead) => cellLayout(e, text, width, isHead, using));
+    (isFar ? this.#farTables : this.#tables).set(e.id, { e, key, layout });
+    return layout;
   }
 
   /** The layout an object's words are drawn by: measured for words, estimated for bars. */

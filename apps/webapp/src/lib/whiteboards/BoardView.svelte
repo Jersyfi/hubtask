@@ -12,7 +12,7 @@
   import { LiveDocument, type LiveSocket } from '@hubtask/editor';
   import type { ReferenceTarget, WhiteboardRead } from '@hubtask/sync-engine';
   import {
-    Board, Doc, SIZED_KINDS, bounds, drawingOrder, isKnownKind, lineLook, linkHost, outlinePath, plainOf, strokePath, strokeWidthOf, turnTransform, withinFrame, wordsBox, wordsTop,
+    Board, Doc, SIZED_KINDS, tableText, bounds, drawingOrder, isKnownKind, lineLook, linkHost, outlinePath, plainOf, strokePath, strokeWidthOf, turnTransform, withinFrame, wordsBox, wordsTop,
     type Chip, type Element,
   } from '@hubtask/whiteboard';
 
@@ -28,6 +28,7 @@
   import type { RenderContext } from './stage/render/context.ts';
   import Heads from './stage/render/Heads.svelte';
   import Shape from './stage/render/Shape.svelte';
+  import Table from './stage/render/Table.svelte';
   import Unknown from './stage/render/Unknown.svelte';
   import Words from './stage/render/Words.svelte';
 
@@ -129,6 +130,9 @@
     makerOf: () => undefined,
     wordsOf: (e) => wordsOf(e),
     layout: (e) => laidOut(e),
+    tableLayout: (e) => { void fontEpoch; return layouts.table(e, 'words'); },
+    cells: () => undefined,
+    editingCell: undefined,
     detail: () => 'words',
     card: (e) => (e.target ? cards.get(e.target.id.toLowerCase()) : undefined),
     personName: (account) => accounts.nameOf(account) ?? '',
@@ -154,6 +158,7 @@
       return (target?.available ? target.title : undefined) ?? t('app.whiteboards.card_unavailable');
     }
     if (e.kind === 'LINK') return linkHost(e.url ?? '');
+    if (e.kind === 'TABLE') return tableText(e, chipName);
     return SIZED_KINDS.has(e.kind) ? plainOf(e.text ?? '', chipName) : e.text ?? '';
   };
   const said = $derived(boardInWords(elements, wordsOf));
@@ -187,6 +192,8 @@
             <Connector element={e} {ctx} />
           {:else if e.kind === 'SHAPE'}
             <Shape element={e} {ctx} />
+          {:else if e.kind === 'TABLE'}
+            <Table element={e} {ctx} />
           {:else if e.kind === 'STROKE'}
             <path class={`stroke style-${lineLook(e).style.toLowerCase()}`} class:highlighter={e.pen === 'HIGHLIGHTER'} d={strokePath(e)} style:stroke={colour(e, 'fg')} style:stroke-width={String(strokeWidthOf(e))} />
           {:else if e.kind === 'CARD' || e.kind === 'LINK'}

@@ -6,7 +6,7 @@
   // so it stays legible at any size and is hidden from a screen reader as decoration.
 
   import { tokens } from '@hubtask/design-system';
-  import { bounds, connectorPath, drawingOrder, outlinePath, strokePath, turnTransform, type Element } from '@hubtask/whiteboard';
+  import { bounds, connectorPath, drawingOrder, hasHead, outlinePath, strokePath, tableShape, turnTransform, widthsOf, type Element } from '@hubtask/whiteboard';
 
   import { BOARD_COLOURS } from '../data/whiteboards.svelte.ts';
 
@@ -34,6 +34,14 @@
       <path class="line" d={connectorPath(e, byId)} vector-effect="non-scaling-stroke" />
     {:else if e.kind === 'STROKE'}
       <path class="line" d={strokePath(e)} vector-effect="non-scaling-stroke" />
+    {:else if e.kind === 'TABLE'}
+      <!-- A table as its grid, its rows evenly: the thumbnail measures no words (W-7). -->
+      {@const shape = tableShape(e)}
+      {@const lefts = widthsOf(e).reduce<number[]>((all, w) => [...all, (all.at(-1) ?? 0) + w], [0])}
+      {@const rowStep = e.height / shape.rows}
+      <rect class="object" x={e.x} y={e.y} width={e.width} height={e.height} vector-effect="non-scaling-stroke" />
+      {#if hasHead(e)}<rect class="table-head" x={e.x} y={e.y} width={e.width} height={rowStep} style:fill={colour(e, 'bg')} />{/if}
+      <path class="grid" d={[...lefts.slice(1, -1).map((x) => `M${e.x + x} ${e.y}V${e.y + e.height}`), ...Array.from({ length: shape.rows - 1 }, (_, r) => `M${e.x} ${e.y + (r + 1) * rowStep}H${e.x + e.width}`)].join('')} vector-effect="non-scaling-stroke" />
     {:else if e.kind !== 'TEXT'}
       <path class={`object ${e.kind.toLowerCase()}`} class:unfilled={e.kind === 'SHAPE' && e.fill === 'NONE'} d={outlinePath(e)} style:fill={e.fill === 'NONE' ? undefined : colour(e, 'bg')} vector-effect="non-scaling-stroke" transform={turnTransform(e)} />
     {/if}
@@ -47,4 +55,6 @@
   .object { fill: var(--bg-raised); stroke: var(--border-default); stroke-width: 1; }
   .object.sticky { stroke: none; }
   .object.unfilled { fill: none; }
+  .table-head { fill: var(--bg-surface-sunken); }
+  .grid { fill: none; stroke: var(--border-default); stroke-width: 1; }
 </style>

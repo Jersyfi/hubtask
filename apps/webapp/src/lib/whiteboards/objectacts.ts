@@ -8,7 +8,7 @@
  */
 
 import type { MenuItem } from '@hubtask/design-system/components';
-import { ALIGNS, ROUTES, TURNING, copy, isKnownKind, type Align, type Element, type Order, type TreeDirection } from '@hubtask/whiteboard';
+import { ALIGNS, MAX_COLS, MAX_ROWS, ROUTES, TURNING, copy, hasHead, isKnownKind, tableShape, type Align, type Element, type Order, type TreeDirection } from '@hubtask/whiteboard';
 
 /** A route's glyph in the object's menu. */
 const ROUTE_GLYPHS = { STRAIGHT: 'move-up-right', ELBOW: 'corner-down-right', CURVED: 'spline' } as const;
@@ -89,6 +89,8 @@ export function actsOf(store: BoardStore): MenuItem[] {
         { id: 'sides.auto', label: t('app.whiteboards.connector_sides_auto'), icon: 'move-up-right' as const },
         { id: 'swap', label: t('app.whiteboards.connector_swap'), icon: 'move-up-right' as const },
       ] : []),
+      // A table's rows and columns (§7.4): around the chosen cell, else at the ends; none has a key.
+      ...(chosen?.kind === 'TABLE' ? tableActs(store, chosen) : []),
       // Tidy as tree, in three directions, where the object holds a tree (§5.6); it has no key.
       ...(chosen && chosen.kind !== 'CONNECTOR' && isKnown(chosen) && store.elements.some((e) => e.kind === 'CONNECTOR' && (e.from === chosen.id || e.to === chosen.id))
         ? TREE_DIRECTIONS.map((how) => ({ id: `tree:${how}`, label: t(`app.whiteboards.tree_${how.toLowerCase()}`), icon: 'git-branch' as const })) : []),
@@ -106,6 +108,48 @@ export function actsOf(store: BoardStore): MenuItem[] {
     [{ id: 'remove', label: t('app.whiteboards.remove'), icon: 'trash', isDestructive: true, shortcut: keys('remove') }],
   ];
   return groups.filter((group) => group.length > 0).flatMap((group, i) => group.map((item, k) => (k === 0 && i > 0 ? { ...item, hasSeparatorBefore: true } : item)));
+}
+
+/** A table's acts in its menu: the head row, a row and a column put in or taken out (§7.4, §11.3). */
+function tableActs(store: BoardStore, table: Element): MenuItem[] {
+  const cells = store.chosenCells?.id === table.id ? store.chosenCells : undefined;
+  const { rows, cols } = tableShape(table);
+  const rowsFull = rows >= MAX_ROWS ? t('app.whiteboards.table_rows_full', { maximum: String(MAX_ROWS) }) : undefined;
+  const colsFull = cols >= MAX_COLS ? t('app.whiteboards.table_cols_full', { maximum: String(MAX_COLS) }) : undefined;
+  const head: MenuItem = { id: 'table:head', label: t('app.whiteboards.table_head'), icon: 'table', isChecked: hasHead(table) };
+  if (!cells) {
+    return [
+      head,
+      { id: 'table:row.end', label: t('app.whiteboards.table_row_add_hint'), icon: 'plus', disabledReason: rowsFull },
+      { id: 'table:col.end', label: t('app.whiteboards.table_col_add_hint'), icon: 'plus', disabledReason: colsFull },
+    ];
+  }
+  return [
+    head,
+    { id: 'table:row.above', label: t('app.whiteboards.table_row_above'), icon: 'chevron-up', disabledReason: rowsFull },
+    { id: 'table:row.below', label: t('app.whiteboards.table_row_below'), icon: 'chevron-down', disabledReason: rowsFull },
+    { id: 'table:col.left', label: t('app.whiteboards.table_col_left'), icon: 'chevron-left', disabledReason: colsFull },
+    { id: 'table:col.right', label: t('app.whiteboards.table_col_right'), icon: 'chevron-right', disabledReason: colsFull },
+    { id: 'table:row.remove', label: t('app.whiteboards.table_row_remove'), icon: 'trash', isDestructive: true, disabledReason: rows <= 1 ? t('app.whiteboards.table_least') : undefined },
+    { id: 'table:col.remove', label: t('app.whiteboards.table_col_remove'), icon: 'trash', isDestructive: true, disabledReason: cols <= 1 ? t('app.whiteboards.table_least') : undefined },
+  ];
+}
+
+/** Runs a table's act of the menu on its chosen cell's row and column, or at its ends. */
+function runTableAct(store: BoardStore, table: Element, act: string): void {
+  const cells = store.chosenCells?.id === table.id ? store.chosenCells : undefined;
+  const { rows, cols } = tableShape(table);
+  const row = cells?.focus.row ?? rows - 1;
+  const col = cells?.focus.col ?? cols - 1;
+  if (act === 'head') store.toggleHead(table.id);
+  else if (act === 'row.end') store.insertLine(table.id, 'row', rows);
+  else if (act === 'col.end') store.insertLine(table.id, 'col', cols);
+  else if (act === 'row.above') store.insertLine(table.id, 'row', row);
+  else if (act === 'row.below') store.insertLine(table.id, 'row', row + 1);
+  else if (act === 'col.left') store.insertLine(table.id, 'col', col);
+  else if (act === 'col.right') store.insertLine(table.id, 'col', col + 1);
+  else if (act === 'row.remove') store.removeLine(table.id, 'row', row);
+  else if (act === 'col.remove') store.removeLine(table.id, 'col', col);
 }
 
 /** *Task from it* in words: one task, or as many as the notes it turns. */
@@ -155,4 +199,5 @@ export function runAct(store: BoardStore, id: string): void {
   else if (id === 'ungroup') store.ungroup();
   else if (id === 'duplicate') store.duplicate();
   else if (id === 'remove') store.remove();
+  else if (id.startsWith('table:') && one?.kind === 'TABLE') runTableAct(store, one, id.slice(6));
 }

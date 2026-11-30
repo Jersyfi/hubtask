@@ -38,6 +38,8 @@
   import FollowNote from './chrome/FollowNote.svelte';
   import BoardNotes from './chrome/BoardNotes.svelte';
   import DropMenu from './chrome/DropMenu.svelte';
+  import PasteMenu from './chrome/PasteMenu.svelte';
+  import TableMenu from './chrome/TableMenu.svelte';
   import ObjectMenu from './chrome/ObjectMenu.svelte';
   import FramePager from './chrome/FramePager.svelte';
   import AddressDialog from './chrome/dialogs/AddressDialog.svelte';
@@ -206,6 +208,8 @@
     <div class="menu-room" bind:this={menuRoom} aria-hidden="true" data-beside-pane={store.pane === undefined ? undefined : ''}></div>
     <ObjectMenu {store} room={menuRoom} />
     <DropMenu {store} room={menuRoom} />
+    <TableMenu {store} room={menuRoom} />
+    <PasteMenu {store} room={menuRoom} />
     <TextEditor {store} />
     <FirstUse {store} {onbegin} />
 

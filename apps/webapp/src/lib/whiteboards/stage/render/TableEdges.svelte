@@ -1,0 +1,125 @@
+<!-- SPDX-License-Identifier: Apache-2.0
+     Copyright (c) 2026 Jérôme Bastian Winkel -->
+<script lang="ts">
+  // A chosen table's edges (specification-client.md §7.4, scene table): a grip at the start of each
+  // row and the top of each column opens its menu; a "+" past the last row and the last column adds
+  // one there, and one at an edge between two the pointer is near puts one in there; a column's
+  // right line is dragged to its width. Drawn at the screen's size; at the limit a "+" is not drawn
+  // and its reason stands in the bar's and the menu's acts.
+  import { DrawnIcon, tokenLength } from '@hubtask/design-system/components';
+  import { MAX_COLS, MAX_ROWS, type Element, type Point, type TableLayout } from '@hubtask/whiteboard';
+
+  import { t } from '../../../i18n/i18n.svelte.ts';
+
+  interface Props {
+    table: Element;
+    laid: TableLayout;
+    zoom: number;
+    /** The board point the pointer hovers, where it is. */
+    hover: Point | undefined;
+    oninsert: (axis: 'row' | 'col', at: number) => void;
+    onmenu: (axis: 'row' | 'col', index: number, client: Point) => void;
+    onwidth: (col: number, phase: 'start' | 'move' | 'end', width: number) => void;
+  }
+
+  const { table: e, laid, zoom, hover, oninsert, onmenu, onwidth }: Props = $props();
+  /** How far from an inner edge the pointer stands for its "+": the drag handle's reach, in screen pixels. */
+  const near = $derived(tokenLength('--sp-100') / zoom);
+  /** How far outside the table the grips and the "+" stand, in screen pixels. */
+  const out = $derived(tokenLength('--sp-200') / zoom);
+  const canRow = $derived(laid.heights.length < MAX_ROWS);
+  const canCol = $derived(laid.widths.length < MAX_COLS);
+  /** The inner edge the pointer is near: a row's (between two rows) or a column's. */
+  const edge = $derived.by(() => {
+    if (!hover) return undefined;
+    const x = hover.x - e.x;
+    const y = hover.y - e.y;
+    if (canRow && x >= -out * 2 && x <= laid.width) {
+      const row = laid.tops.findIndex((top, i) => i > 0 && i < laid.tops.length - 1 && Math.abs(y - top) < near);
+      if (row > 0) return { axis: 'row' as const, at: row };
+    }
+    if (canCol && y >= -out * 2 && y <= laid.height) {
+      const col = laid.lefts.findIndex((left, i) => i > 0 && i < laid.lefts.length - 1 && Math.abs(x - left) < near);
+      if (col > 0) return { axis: 'col' as const, at: col };
+    }
+    return undefined;
+  });
+
+  const at = (x: number, y: number) => `translate(${x} ${y}) scale(${1 / zoom})`;
+  const press = (event: PointerEvent, act: () => void) => { event.stopPropagation(); event.preventDefault(); act(); };
+
+  let dragging: { col: number; from: number; width: number; pointer: number } | undefined;
+  function widthDown(event: PointerEvent, col: number) {
+    event.stopPropagation();
+    event.preventDefault();
+    (event.currentTarget as Element & SVGElement).setPointerCapture(event.pointerId);
+    dragging = { col, from: event.clientX, width: laid.widths[col] ?? 0, pointer: event.pointerId };
+    onwidth(col, 'start', dragging.width);
+  }
+  function widthMove(event: PointerEvent) {
+    if (!dragging || event.pointerId !== dragging.pointer) return;
+    event.stopPropagation();
+    onwidth(dragging.col, 'move', dragging.width + (event.clientX - dragging.from) / zoom);
+  }
+  function widthUp(event: PointerEvent) {
+    if (!dragging || event.pointerId !== dragging.pointer) return;
+    event.stopPropagation();
+    onwidth(dragging.col, 'end', dragging.width + (event.clientX - dragging.from) / zoom);
+    dragging = undefined;
+  }
+</script>
+
+<g class="table-edges" data-board-table-edges>
+  {#each laid.lefts.slice(1) as left, col (col)}
+    <!-- svelte-ignore a11y_no_static_element_interactions -->
+    <rect class="width-handle" x={e.x + left - near / 2} y={e.y} width={near} height={laid.height}
+      onpointerdown={(event) => widthDown(event, col)} onpointermove={widthMove} onpointerup={widthUp} onpointercancel={widthUp} data-board-col-width={col} />
+  {/each}
+  {#each laid.tops.slice(0, -1) as top, row (row)}
+    <g class="grip" transform={at(e.x - out, e.y + top + (laid.heights[row] ?? 0) / 2)} role="button" tabindex="-1" aria-label={t('app.whiteboards.table_row_menu', { n: String(row + 1) })}
+      onpointerdown={(event) => press(event, () => onmenu('row', row, { x: event.clientX, y: event.clientY }))} data-board-row-grip={row}>
+      <circle class="disc" /><DrawnIcon name="grip-vertical" class="glyph" />
+    </g>
+  {/each}
+  {#each laid.lefts.slice(0, -1) as left, col (col)}
+    <g class="grip" transform={`${at(e.x + left + (laid.widths[col] ?? 0) / 2, e.y - out)} rotate(90)`} role="button" tabindex="-1" aria-label={t('app.whiteboards.table_col_menu', { n: String(col + 1) })}
+      onpointerdown={(event) => press(event, () => onmenu('col', col, { x: event.clientX, y: event.clientY }))} data-board-col-grip={col}>
+      <circle class="disc" /><DrawnIcon name="grip-vertical" class="glyph" />
+    </g>
+  {/each}
+  {#if canCol}
+    <g class="plus" transform={at(e.x + laid.width + out, e.y + (laid.heights[0] ?? 0) / 2)} role="button" tabindex="-1" aria-label={t('app.whiteboards.table_col_add_hint')}
+      onpointerdown={(event) => press(event, () => oninsert('col', laid.widths.length))} data-board-col-plus>
+      <circle class="disc" /><DrawnIcon name="plus" class="glyph" />
+    </g>
+  {/if}
+  {#if canRow}
+    <g class="plus" transform={at(e.x + (laid.widths[0] ?? 0) / 2, e.y + laid.height + out)} role="button" tabindex="-1" aria-label={t('app.whiteboards.table_row_add_hint')}
+      onpointerdown={(event) => press(event, () => oninsert('row', laid.heights.length))} data-board-row-plus>
+      <circle class="disc" /><DrawnIcon name="plus" class="glyph" />
+    </g>
+  {/if}
+  {#if edge?.axis === 'row'}
+    <g class="plus" transform={at(e.x - out, e.y + (laid.tops[edge.at] ?? 0))} role="button" tabindex="-1" aria-label={t('app.whiteboards.table_row_insert_here')}
+      onpointerdown={(event) => press(event, () => oninsert('row', edge.at))} data-board-row-insert={edge.at}>
+      <circle class="disc" /><DrawnIcon name="plus" class="glyph" />
+    </g>
+  {:else if edge?.axis === 'col'}
+    <g class="plus" transform={at(e.x + (laid.lefts[edge.at] ?? 0), e.y - out)} role="button" tabindex="-1" aria-label={t('app.whiteboards.table_col_insert_here')}
+      onpointerdown={(event) => press(event, () => oninsert('col', edge.at))} data-board-col-insert={edge.at}>
+      <circle class="disc" /><DrawnIcon name="plus" class="glyph" />
+    </g>
+  {/if}
+</g>
+
+<style>
+  /* Drawn in the screen's pixels: every length is a token. */
+  .width-handle { fill: transparent; cursor: col-resize; }
+  .width-handle:hover { fill: var(--accent-primary); fill-opacity: 0.4; }
+  .grip, .plus { cursor: pointer; }
+  .grip .disc { r: var(--sp-150); fill: var(--bg-raised); stroke: var(--border-default); stroke-width: var(--bw-hairline); }
+  .grip:hover .disc { fill: var(--bg-surface-sunken); }
+  .grip :global(.glyph) { color: var(--text-secondary); stroke-width: var(--bw-ring); }
+  .plus .disc { r: var(--sp-150); fill: var(--accent-primary-subtle); stroke: var(--accent-primary); stroke-width: var(--bw-hairline); }
+  .plus :global(.glyph) { color: var(--text-brand); stroke-width: var(--bw-ring); }
+</style>

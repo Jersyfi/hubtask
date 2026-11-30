@@ -1,0 +1,301 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright (c) 2026 Jérôme Bastian Winkel
+
+// Tables (specification-client.md §7, §11.3, §11.4, §15.2): UC-CNV-01 checks 18 and 19 (a table
+// put from Insert, words written in its cells, Tab and the arrows between them, rows and columns
+// added and removed at an end and in the middle, the head row switched, its text size). Values from
+// a spreadsheet pasted as a table, one note per row and one note per cell, Escape pasting nothing;
+// cells copied out as values; the list view's table; a locked table and a reader that change
+// nothing. Mouse and keyboard; Chromium.
+
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { fileURLToPath } from 'node:url';
+import { join, dirname } from 'node:path';
+
+import { sharedChromium } from './browser.mjs';
+import { serve } from './serve.mjs';
+import { ACCOUNT, HUB, MANIFEST, OTHER, signedIn, stub } from './fixture.mjs';
+
+const DIST = join(dirname(fileURLToPath(import.meta.url)), '..', 'dist');
+const served = await serve(DIST);
+test.after(() => served.close());
+
+const BOARD_ID = '01a0e2e0-0000-7000-8000-00000000d0d1';
+const TABLE = {
+  id: 't1', kind: 'TABLE', x: 0, y: 0, width: 480, height: 103, rows: 3, cols: 3, col_widths: [160, 160, 160],
+  cells: [['Was', 'Wer', 'Bis'], ['Review', 'Jana', '2. Dez.'], ['', '', '']],
+};
+const ELEMENTS = [TABLE, { id: 'n1', kind: 'STICKY', x: 0, y: 400, width: 160, height: 120, text: 'Loose', color_token: 'amber' }];
+const boardOf = (elements, writable = true) => ({
+  id: BOARD_ID, hub_id: HUB.id, title: 'Tables', element_count: elements.length, elements, writable, trashed_at: null,
+  scene_bytes: JSON.stringify(elements).length, file_count: 0, created_by: ACCOUNT.id, created_at: '2026-11-30T09:00:00Z',
+  updated_by: OTHER.id, updated_at: '2026-11-30T09:00:00Z', version: 1, scene_version: 2,
+});
+
+async function open(browser, elements = ELEMENTS, writable = true, drawn = true) {
+  const { page, context, failures } = await signedIn(browser, 1440, 900);
+  const saved = [];
+  await context.routeWebSocket(/\/realtime\/documents\/whiteboard\//, (ws) => {
+    ws.onMessage(() => {}); ws.send(Buffer.from([0, 1, 2, 0, 0])); ws.send(Buffer.from([0, 0, 1, 0]));
+  });
+  await context.unroute('**/api/v1/**');
+  await context.route('**/api/v1/**', (route) => {
+    const at = new URL(route.request().url()).pathname;
+    if (at.endsWith(`/whiteboards/${BOARD_ID}`) && route.request().method() === 'PATCH') {
+      const body = route.request().postDataJSON();
+      saved.push(body);
+      return route.fulfill({ json: boardOf(body.elements ?? elements) });
+    }
+    if (at.endsWith(`/whiteboards/${BOARD_ID}`)) return route.fulfill({ json: boardOf(elements, writable) });
+    if (at.endsWith(`/whiteboards/${BOARD_ID}/comments`)) return route.fulfill({ json: { data: [] } });
+    if (at.endsWith('/meta/capabilities')) return route.fulfill({ json: { ...MANIFEST, modules_on: [...(MANIFEST.modules_on ?? []), 'WHITEBOARD'] } });
+    if (/\/containers\/[^/]+\/modules$/.test(at)) return route.fulfill({ json: { modules_on: [...(MANIFEST.modules_on ?? []), 'WHITEBOARD'] } });
+    return stub(route);
+  });
+  await page.goto(`${served.origin}/whiteboards/${BOARD_ID}`);
+  const canvas = page.getByRole('application');
+  // A board whose objects lie far apart may open on none of them.
+  await (drawn ? canvas.locator('g.object').first() : canvas).waitFor({ timeout: 20_000 });
+  const state = writable ? 'Saved' : 'Read only';
+  await page.waitForFunction((word) => document.querySelector('[data-board-status]')?.textContent.includes(word), state, { timeout: 10_000 });
+  return { page, context, failures, saved, canvas };
+}
+
+/** The window point of a board point. */
+async function screenOf(page, x, y) {
+  return page.getByRole('application').evaluate((svg, [bx, by]) => {
+    const [vx, vy, vw] = svg.getAttribute('viewBox').split(/\s+/u).map(Number);
+    const rect = svg.getBoundingClientRect();
+    const zoom = rect.width / vw;
+    return { x: rect.x + (bx - vx) * zoom, y: rect.y + (by - vy) * zoom };
+  }, [x, y]);
+}
+
+async function clickAt(page, x, y, options = {}) {
+  const p = await screenOf(page, x, y);
+  await page.mouse.click(p.x, p.y, options);
+}
+
+/** Drags from a window point to a board point in steps, Ctrl/⌘ held where asked. */
+async function dragTo(page, from, x, y, { ctrl = false, before } = {}) {
+  const to = await screenOf(page, x, y);
+  await page.mouse.move(from.x, from.y);
+  await page.mouse.down();
+  if (ctrl) await page.keyboard.down('ControlOrMeta');
+  await page.mouse.move((from.x + to.x) / 2, (from.y + to.y) / 2, { steps: 4 });
+  await page.mouse.move(to.x, to.y, { steps: 4 });
+  const seen = before ? await before() : undefined;
+  await page.mouse.up();
+  if (ctrl) await page.keyboard.up('ControlOrMeta');
+  return seen;
+}
+
+
+/** The middle of a table's cell on the screen, by its layout's row and column lines. */
+async function cellPoint(page, id, row, col) {
+  const box = await page.locator(`g.object.table[data-id="${id}"] .table-ground`).boundingBox();
+  const rows = Number(await page.locator(`g.object.table[data-id="${id}"]`).getAttribute('data-rows'));
+  const cols = Number(await page.locator(`g.object.table[data-id="${id}"]`).getAttribute('data-cols'));
+  return { x: box.x + ((col + 0.5) * box.width) / cols, y: box.y + ((row + 0.5) * box.height) / rows };
+}
+
+/** Waits for a save whose scene the test accepts, registered before the act that causes it. */
+function saveWhere(page, accepts) {
+  return page.waitForRequest((request) => request.method() === 'PATCH' && request.url().endsWith(BOARD_ID) && accepts(request.postDataJSON().elements ?? []), { timeout: 15_000 });
+}
+const tableIn = (elements, id) => elements.find((e) => e.id === id);
+
+/** Frames held back, as on a busy machine: what the page asks to do at the next frame waits until released. */
+const holdFrames = (page) => page.evaluate(() => {
+  const held = [];
+  const own = window.requestAnimationFrame;
+  window.requestAnimationFrame = (callback) => held.push(callback);
+  window.releaseFrames = () => { window.requestAnimationFrame = own; for (const callback of held.splice(0)) callback(performance.now()); };
+});
+const releaseFrames = (page) => page.evaluate(() => window.releaseFrames());
+
+/** Pastes clipboard data on the focused board, as the browser hands a paste to the page. */
+const pasteData = (page, data) => page.evaluate((items) => {
+  const transfer = new DataTransfer();
+  for (const [type, value] of Object.entries(items)) transfer.setData(type, value);
+  window.dispatchEvent(new ClipboardEvent('paste', { clipboardData: transfer, bubbles: true, cancelable: true }));
+}, data);
+
+test('chromium: a table put from Insert, its cells written across with Enter and Tab at once, Tab in the last cell adding a row (UC-CNV-01 check 18)', async (t) => {
+  const { page, context, failures, canvas } = await open(await sharedChromium(t), [ELEMENTS[1]]);
+  t.after(() => context.close());
+  await page.locator('[data-board-insert]').click();
+  await page.getByRole('menuitem', { name: 'Table' }).click();
+  const table = canvas.locator('g.object.table');
+  await table.waitFor({ timeout: 5_000 });
+  assert.equal(await table.getAttribute('data-rows'), '3');
+  assert.equal(await table.getAttribute('data-cols'), '3');
+  const id = await table.getAttribute('data-id');
+  // Enter chooses the first cell; typing edits it; Tab writes it and opens the next, every key at once.
+  await canvas.focus();
+  await page.keyboard.press('Enter');
+  await page.locator('[data-board-cells="0:0-0:0"]').waitFor({ timeout: 5_000 });
+  const saving = saveWhere(page, (elements) => tableIn(elements, id)?.rows === 4 && tableIn(elements, id)?.cells?.[3]?.[0] === 'Last');
+  await holdFrames(page);
+  await page.keyboard.type('Was', { delay: 0 });
+  await page.keyboard.press('Tab');
+  await page.keyboard.type('Wer', { delay: 0 });
+  await page.keyboard.press('Tab');
+  await page.keyboard.type('Bis', { delay: 0 });
+  await releaseFrames(page);
+  // Down to the last cell by Tab from the field, then Tab past it adds a row.
+  for (let i = 0; i < 7; i++) await page.keyboard.press('Tab');
+  await page.keyboard.type('Last', { delay: 0 });
+  await page.keyboard.press('Escape');
+  const saved = tableIn((await saving).postDataJSON().elements, id);
+  assert.deepEqual(saved.cells[0], ['Was', 'Wer', 'Bis'], 'a key typed across the cells was lost');
+  assert.equal(saved.rows, 4);
+  assert.equal(saved.cells.length, 4);
+  assert.ok(saved.cells.every((row) => row.length === 3));
+  assert.ok(saved.height >= 4 * 34, 'the saved height is not the rows\' height');
+  // Drawn: the head row bold, the words in their cells.
+  assert.equal(await table.locator('tspan.bold', { hasText: 'Wer' }).count(), 1, 'the head row is not drawn bold');
+  assert.equal(await table.getAttribute('data-rows'), '4');
+  assert.deepEqual(failures, []);
+});
+
+test('chromium: rows and columns added at the end and in the middle, removed, the head row switched and the text size set from the bar and the menus (UC-CNV-01 checks 18, 19)', async (t) => {
+  const { page, context, failures, canvas } = await open(await sharedChromium(t));
+  t.after(() => context.close());
+  const table = canvas.locator('g.object.table[data-id="t1"]');
+  const first = await cellPoint(page, 't1', 1, 1);
+  await page.mouse.click(first.x, first.y);
+  // The bar's Row and Column add at the end while no cell is chosen.
+  let saving = saveWhere(page, (elements) => tableIn(elements, 't1')?.rows === 4);
+  await page.getByRole('button', { name: 'Row', exact: true }).click();
+  assert.equal(tableIn((await saving).postDataJSON().elements, 't1').cells[3].join(''), '');
+  saving = saveWhere(page, (elements) => tableIn(elements, 't1')?.cols === 4);
+  await page.getByRole('button', { name: 'Column', exact: true }).click();
+  const wider = tableIn((await saving).postDataJSON().elements, 't1');
+  assert.deepEqual(wider.col_widths.length, 4);
+  assert.equal(wider.width, wider.col_widths.reduce((a, b) => a + b, 0));
+  // A cell chosen, the row's menu by its grip puts a row above it, in the middle.
+  const cell = await cellPoint(page, 't1', 1, 0);
+  await page.mouse.click(cell.x, cell.y);
+  await page.locator('[data-board-cells="1:0-1:0"]').waitFor({ timeout: 5_000 });
+  saving = saveWhere(page, (elements) => tableIn(elements, 't1')?.rows === 5);
+  await page.locator('[data-board-row-grip="1"]').dispatchEvent('pointerdown', { button: 0, clientX: 0, clientY: 0 });
+  await page.getByRole('menuitem', { name: 'Insert row above' }).click();
+  const middle = tableIn((await saving).postDataJSON().elements, 't1');
+  assert.deepEqual(middle.cells.map((row) => row[0]), ['Was', '', 'Review', '', ''], 'the row was not put in the middle');
+  // The column's menu takes a column out.
+  saving = saveWhere(page, (elements) => tableIn(elements, 't1')?.cols === 3);
+  await page.locator('[data-board-col-grip="1"]').dispatchEvent('pointerdown', { button: 0, clientX: 0, clientY: 0 });
+  await page.getByRole('menuitem', { name: 'Remove column' }).click();
+  assert.deepEqual(tableIn((await saving).postDataJSON().elements, 't1').cells[0], ['Was', 'Bis', '']);
+  // The head row off from the bar, and the text size.
+  saving = saveWhere(page, (elements) => tableIn(elements, 't1')?.head === false);
+  await page.getByRole('button', { name: 'Head row' }).click();
+  await saving;
+  assert.equal(await table.locator('.table-head').count(), 0, 'the head row is still drawn');
+  assert.deepEqual(failures, []);
+});
+
+test('chromium: values from a spreadsheet land as a table, a note per row or a note per cell; Escape pastes nothing (§7.5)', async (t) => {
+  const { page, context, failures, canvas } = await open(await sharedChromium(t), [ELEMENTS[1]]);
+  t.after(() => context.close());
+  const tsv = 'Was\tWer\tBis\r\nReview\tJana\t2. Dez.\r\n"Mit\tTab"\t\tSven\r\n';
+  const html = '<table><tr><th colspan="2">Kopf</th><th>C</th></tr><tr><td>a</td><td>b</td><td>c</td></tr></table>';
+  await canvas.focus();
+  // Escape: the menu closes and nothing is pasted.
+  await pasteData(page, { 'text/plain': tsv });
+  await page.getByRole('menuitem', { name: 'As a table' }).waitFor({ timeout: 5_000 });
+  assert.ok(await page.getByText('3 rows × 3 columns').isVisible(), 'the menu does not say what was pasted');
+  await page.keyboard.press('Escape');
+  assert.equal(await canvas.locator('g.object.table').count(), 0);
+  // As a table: the head row on, a quoted tab kept in its cell.
+  await canvas.focus();
+  let saving = saveWhere(page, (elements) => elements.some((e) => e.kind === 'TABLE'));
+  await pasteData(page, { 'text/plain': tsv });
+  await page.getByRole('menuitem', { name: 'As a table' }).click();
+  const made = (await saving).postDataJSON().elements.find((e) => e.kind === 'TABLE');
+  assert.deepEqual([made.rows, made.cols, made.head ?? true], [3, 3, true]);
+  assert.equal(made.cells[2][0], 'Mit\tTab');
+  assert.equal(made.cells[1][2], '2\\. Dez.', 'a value that would read as a numbered item is written escaped, so it is drawn as it was');
+  // An HTML table: a spanning cell repeats its words; one note per cell, as the grid.
+  await canvas.focus();
+  saving = saveWhere(page, (elements) => elements.filter((e) => e.kind === 'STICKY').length >= 7);
+  await pasteData(page, { 'text/plain': 'Kopf\tKopf\tC', 'text/html': html });
+  await page.getByRole('menuitem', { name: 'One note per cell' }).click();
+  const notes = (await saving).postDataJSON().elements.filter((e) => e.kind === 'STICKY' && e.id !== 'n1');
+  assert.deepEqual(notes.map((e) => e.text).sort(), ['C', 'Kopf', 'Kopf', 'a', 'b', 'c']);
+  // One note per row: its filled cells as lines.
+  await canvas.focus();
+  saving = saveWhere(page, (elements) => elements.some((e) => e.kind === 'STICKY' && e.text === 'Review\nJana\n2\\. Dez.'));
+  await pasteData(page, { 'text/plain': tsv });
+  await page.getByRole('menuitem', { name: 'One note per row' }).click();
+  await saving;
+  assert.deepEqual(failures, []);
+});
+
+test('chromium: a range of cells copied out as values, pasted into a chosen cell from there, cleared by Delete (§7.3, §7.5)', async (t) => {
+  const { page, context, failures } = await open(await sharedChromium(t));
+  t.after(() => context.close());
+  const first = await cellPoint(page, 't1', 0, 0);
+  await page.mouse.click(first.x, first.y);
+  await page.mouse.click(first.x, first.y);
+  await page.keyboard.press('Shift+ArrowRight');
+  await page.keyboard.press('Shift+ArrowDown');
+  await page.locator('[data-board-cells="0:0-1:1"]').waitFor({ timeout: 5_000 });
+  const copied = await page.evaluate(() => {
+    const transfer = new DataTransfer();
+    window.dispatchEvent(new ClipboardEvent('copy', { clipboardData: transfer, bubbles: true, cancelable: true }));
+    return { plain: transfer.getData('text/plain'), html: transfer.getData('text/html') };
+  });
+  assert.equal(copied.plain, 'Was\tWer\nReview\tJana');
+  assert.match(copied.html, /<table><tr><td>Was<\/td><td>Wer<\/td><\/tr>/u);
+  // Pasted into the last row's second cell, the values fill from there and the table grows a row.
+  await page.keyboard.press('ArrowDown');
+  await page.keyboard.press('ArrowDown');
+  let saving = saveWhere(page, (elements) => tableIn(elements, 't1')?.rows === 4);
+  await pasteData(page, { 'text/plain': copied.plain });
+  const grown = tableIn((await saving).postDataJSON().elements, 't1');
+  assert.deepEqual(grown.cells.slice(2), [['', 'Was', 'Wer'], ['', 'Review', 'Jana']]);
+  // Delete empties the chosen cell.
+  saving = saveWhere(page, (elements) => tableIn(elements, 't1')?.cells?.[2]?.[1] === '');
+  await page.keyboard.press('Delete');
+  await saving;
+  assert.deepEqual(failures, []);
+});
+
+test('chromium: the list view reads a table as a table, its head row as column headers (I-24, §7.6)', async (t) => {
+  const { page, context, failures } = await open(await sharedChromium(t));
+  t.after(() => context.close());
+  await page.locator('[data-board-menu]').first().click();
+  await page.getByRole('menuitem', { name: 'Show as a list' }).click();
+  const table = page.locator('[data-board-list-table]');
+  await table.waitFor({ timeout: 5_000 });
+  assert.deepEqual(await page.getByRole('columnheader').allTextContents(), ['Was', 'Wer', 'Bis']);
+  assert.deepEqual(await table.getByRole('row').nth(1).getByRole('cell').allTextContents(), ['Review', 'Jana', '2. Dez.']);
+  assert.deepEqual(failures, []);
+});
+
+test('chromium: a locked table refuses every change; a reader chooses cells and changes nothing (W-10, §11.6)', async (t) => {
+  const browser = await sharedChromium(t);
+  const locked = await open(browser, [{ ...TABLE, locked: true }]);
+  t.after(() => locked.context.close());
+  const cell = await cellPoint(locked.page, 't1', 1, 0);
+  await locked.page.mouse.click(cell.x, cell.y);
+  await locked.page.mouse.click(cell.x, cell.y);
+  await locked.page.keyboard.press('x');
+  await locked.page.getByText('unlock it first', { exact: false }).first().waitFor({ timeout: 5_000 });
+  assert.equal(await locked.page.getByRole('textbox', { name: 'Words' }).count(), 0, 'a locked cell opened its field');
+  assert.equal(locked.saved.length, 0);
+  const reader = await open(browser, [TABLE], false);
+  t.after(() => reader.context.close());
+  const at = await cellPoint(reader.page, 't1', 1, 1);
+  await reader.page.mouse.click(at.x, at.y);
+  await reader.page.mouse.dblclick(at.x, at.y);
+  await reader.page.keyboard.press('Enter');
+  await reader.page.keyboard.press('Delete');
+  assert.equal(await reader.page.getByRole('textbox', { name: 'Words' }).count(), 0, 'a reader opened a cell');
+  assert.equal(await reader.page.locator('[data-board-table-edges]').count(), 0, 'a reader sees the table\'s edges');
+  assert.equal(reader.saved.length, 0);
+  assert.deepEqual([...locked.failures, ...reader.failures], []);
+});

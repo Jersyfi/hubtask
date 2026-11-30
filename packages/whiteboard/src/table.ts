@@ -9,7 +9,7 @@
  */
 
 import type { Element } from './scene.ts';
-import { LINE_HEIGHT, MAX_TEXT_RUNES, runeCount, storedText, textAlignOf, textOfDoc, textSizeOf, type Measurer, type TextLayout, layoutText } from './text.ts';
+import { LINE_HEIGHT, MAX_TEXT_RUNES, plainOf, runeCount, storedText, textAlignOf, textOfDoc, textSizeOf, type ChipName, type Measurer, type TextLayout, layoutText } from './text.ts';
 
 /** A table's bounds (`whiteboards.table_shape_invalid`): the concept's §5.5. */
 export const MAX_ROWS = 100;
@@ -412,4 +412,9 @@ export function valuesAs(how: ValuesAs, values: readonly (readonly string[])[], 
   const left = Math.round(at.x - (across * step - NOTE_GAP) / 2);
   const top = Math.round(at.y - (down * step - NOTE_GAP) / 2);
   return notes.map((n) => ({ id: newId(), kind: 'STICKY', x: left + n.c * step, y: top + n.r * step, width: NOTE_SIDE, height: NOTE_SIDE, text: n.text }));
+}
+
+/** A table's words as one line for a list or a screen reader: each row's filled cells, the rows apart. */
+export function tableText(t: Element, chipName?: ChipName): string {
+  return gridOf(t).map((row) => row.map((cell) => plainOf(cell, chipName, true).replace(/\s+/gu, ' ').trim()).filter(Boolean).join(', ')).filter(Boolean).join('; ');
 }

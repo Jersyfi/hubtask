@@ -13,8 +13,9 @@
   import { tokens } from '@hubtask/design-system';
   import { VisuallyHidden, type HandleId } from '@hubtask/design-system/components';
   import {
+    cellAt, htmlTableOf, stepCell, tsvOf,
     BOX_ONLY_PX, FAR_OUT_PX, routeOf, turnOf, MAX_TEXT_SIZE, MEMBER_DEFAULTS, MIN_TEXT_SIZE, bounds, textSizeOf, box, copy, elementId, fit, paste, readCopied, strokesOf, toBoard,
-    type Element, type Pen, type Point,
+    type Cell, type Element, type Pen, type Point,
   } from '@hubtask/whiteboard';
 
   import { announcer } from '../../announce.svelte.ts';
@@ -27,6 +28,8 @@
   import { t } from '../../i18n/i18n.svelte.ts';
   import { ZOOM_STEP } from '../commands.ts';
   import { keyAct } from '../keymap.ts';
+  import { cellKeyAct, type CellAct } from '../tablekeys.ts';
+  import { clipboardValues } from '../tablepaste.ts';
   import { revealed } from '../store/reveal.ts';
   import type { BoardStore } from '../store/BoardStore.svelte.ts';
   import type { Presence } from '../store/presence.svelte.ts';
@@ -217,6 +220,15 @@
     store.menu = undefined;
     const pointer = pointerOf(event);
     store.lastPoint = pointer.at;
+    // A press on a cell of the chosen table chooses the cell, a drag across cells a range (§7.3).
+    const under = store.tool === 'select' && !store.spaceHeld && event.button === 0 && !event.ctrlKey && !event.metaKey && !event.altKey ? cellUnder(pointer.at) : undefined;
+    if (under && store.selected.length === 1 && store.selected[0] === under.table.id) {
+      stopTimers();
+      store.chooseCell(under.table.id, under.cell, event.shiftKey);
+      ranging = { id: under.table.id, pointer: event.pointerId };
+      try { store.parts.surface?.setPointerCapture(event.pointerId); } catch { /* ended already */ }
+      return;
+    }
     run(pointerDown(router, pointer, world()), event);
     if (router.gesture && (router.gesture.kind === 'press' || (router.gesture.kind === 'pan' && router.gesture.still))) startTimers(event);
     else stopTimers();
@@ -225,6 +237,13 @@
   function moveTo(event: PointerEvent) {
     const pointer = pointerOf(event);
     presence.tell(pointer.at);
+    if (ranging && ranging.pointer === event.pointerId) {
+      const table = byId.get(ranging.id);
+      const cell = table?.kind === 'TABLE' ? cellAt(table, layouts.table(table, 'words'), pointer.at) : undefined;
+      const now = store.chosenCells?.focus;
+      if (cell && (cell.row !== now?.row || cell.col !== now?.col)) store.chooseCell(ranging.id, cell, true);
+      return;
+    }
     if (event.pointerType === 'mouse' && !router.gesture) store.lastPoint = pointer.at;
     run(pointerMove(router, pointer, world()), event);
     const g = router.gesture;
@@ -233,12 +252,46 @@
 
   function up(event: PointerEvent) {
     stopTimers();
+    if (ranging) { ranging = undefined; return; }
     run(pointerUp(router, pointerOf(event), world()), event);
   }
 
   function cancel(event: PointerEvent) {
     stopTimers();
+    ranging = undefined;
     run(pointerCancel(router, event.pointerId), event);
+  }
+
+  /** A drag across a chosen table's cells, choosing a range. */
+  let ranging: { id: string; pointer: number } | undefined;
+
+  /** The table and its cell at a board point, as drawn. */
+  function cellUnder(at: Point): { table: Element; cell: Cell } | undefined {
+    const e = store.hitAt(at);
+    if (e?.kind !== 'TABLE') return undefined;
+    const cell = cellAt(e, layouts.table(e, 'words'), at);
+    return cell ? { table: e, cell } : undefined;
+  }
+
+  /** A double click: a table's cell opens its field there (§5.3); everything else as the tools say. */
+  function doubled(event: MouseEvent) {
+    const under = store.writable && store.tool === 'select' ? cellUnder(pointOf(event)) : undefined;
+    if (under) { store.editCell(under.table.id, under.cell); return; }
+    run({ state: router, effects: doubleClicked(pointerOf(event), world()) }, event);
+  }
+
+  /** A key's act on the chosen cells (§7.3). */
+  function cellAct(act: CellAct, id: string, focus: Cell) {
+    const table = byId.get(id);
+    if (!table) return;
+    switch (act.id) {
+      case 'cell.move': store.chooseCell(id, stepCell(table, focus, act.dRow, act.dCol), act.extend); break;
+      case 'cell.next': { const next = store.nextCellOf(id, focus, act.back); if (next) store.chooseCell(id, next); break; }
+      case 'cell.edit': store.editCell(id, focus, act.typed); break;
+      case 'cell.clear': store.clearCells(); break;
+      case 'cell.leave': store.leaveCells(); store.choose([id]); break;
+      case 'cell.width': store.widenBy(id, act.by); break;
+    }
   }
 
   /** The object's menu at a point of the window: at the pointer, or at the chosen object's top end corner. */
@@ -274,6 +327,13 @@
   // --- Keyboard and clipboard ----------------------------------------------------------------------
 
   function key(event: KeyboardEvent) {
+    const cells = store.editing ? undefined : store.chosenCells;
+    const asCell = cells ? cellKeyAct({ key: event.key, code: event.code, shift: event.shiftKey, ctrl: event.ctrlKey, meta: event.metaKey, alt: event.altKey }, store.writable) : undefined;
+    if (cells && asCell) {
+      event.preventDefault();
+      cellAct(asCell, cells.id, cells.focus);
+      return;
+    }
     const order = elements.filter((e) => e.kind !== 'CONNECTOR');
     const asked = keyAct(
       { key: event.key, code: event.code, shift: event.shiftKey, ctrl: event.ctrlKey, meta: event.metaKey, alt: event.altKey },
@@ -345,6 +405,15 @@
   function copied(event: ClipboardEvent, cut: boolean) {
     if (!focused() || store.selected.length === 0 || !event.clipboardData) return;
     event.preventDefault();
+    // Chosen cells go out as values: tab-separated and as an HTML table (§7.3).
+    const values = store.cellValues();
+    if (values) {
+      event.clipboardData.setData('text/plain', tsvOf(values));
+      event.clipboardData.setData('text/html', htmlTableOf(values));
+      announcer.say(t('app.whiteboards.table_copied', { count: String(values.reduce((n, row) => n + row.length, 0)) }));
+      if (cut && store.writable) store.clearCells();
+      return;
+    }
     event.clipboardData.setData('text/plain', JSON.stringify(copy(elements, store.selected)));
     announcer.say(t('app.whiteboards.copied', { count: String(store.selected.length) }));
     if (cut && store.writable) store.remove();
@@ -352,8 +421,18 @@
 
   function pasted(event: ClipboardEvent) {
     if (!focused() || !store.writable) return;
-    const what = readCopied(event.clipboardData?.getData('text/plain') ?? '');
-    if (!what) return;
+    const plain = event.clipboardData?.getData('text/plain') ?? '';
+    const what = readCopied(plain);
+    if (!what) {
+      // A spreadsheet's values (§7.5): into the chosen cell, or the paste's small menu at the landing point.
+      const values = clipboardValues(event.clipboardData?.getData('text/html') ?? '', plain);
+      if (!values) return;
+      event.preventDefault();
+      const at = store.landing();
+      const rect = store.parts.surface?.getBoundingClientRect();
+      store.pasteValues(values, at, { x: (rect?.x ?? 0) + (at.x - store.view.x) * store.view.zoom, y: (rect?.y ?? 0) + (at.y - store.view.y) * store.view.zoom });
+      return;
+    }
     event.preventDefault();
     if (what.tooLong) store.refuseLength();
     const next = paste(what, store.landing(), () => elementId());
@@ -366,6 +445,22 @@
     const failed = await placeCarried(next, (id) => whiteboards.placeMedia(store.board.id, id));
     if (failed.length > 0) toast.show({ text: t('app.whiteboards.carried_unplaced', { count: String(failed.length) }), tone: 'warning' });
   }
+
+  /** A chosen table's edges (§7.4): a writer's, while it is chosen alone, unlocked and not being edited or moved. */
+  const edges = $derived.by(() => {
+    const table = chosen;
+    if (!store.writable || table?.kind !== 'TABLE' || table.locked || store.editing || (gesture && gesture.kind !== 'press')) return undefined;
+    return {
+      table, laid: layouts.table(table, 'words'), zoom: store.view.zoom, hover: store.lastPoint,
+      oninsert: (axis: 'row' | 'col', at: number) => store.insertLine(table.id, axis, at),
+      onmenu: (axis: 'row' | 'col', index: number, client: Point) => { store.tableMenu = { id: table.id, axis, index, client }; },
+      onwidth: (col: number, phase: 'start' | 'move' | 'end', width: number) => {
+        if (phase === 'start') store.history.stopCapturing();
+        else store.dragWidth(table.id, col, width);
+        if (phase === 'end') store.history.stopCapturing();
+      },
+    };
+  });
 
   /** The kinds a quick handle grows a connected copy from (§5.8). */
   const QUICK_KINDS: ReadonlySet<string> = new Set(['STICKY', 'SHAPE', 'TEXT', 'CARD']);
@@ -415,8 +510,9 @@
     const editing = store.editing;
     void fontEpoch; void store.namesEpoch;
     untrack(() => store.fitWords(
-      list.filter((e) => e.text && (e.id === editing || ctx.detail(textSizeOf(e), Math.min(e.width, e.height)) === 'words')),
+      list.filter((e) => (e.text || e.kind === 'TABLE') && (e.id === editing || ctx.detail(textSizeOf(e), Math.min(e.width, e.height)) === 'words')),
       (e) => layouts.layout(e, 'words', (ref) => store.chipName(ref), store.namesEpoch),
+      (e) => layouts.table(e, 'words'),
     ));
   });
 
@@ -434,6 +530,9 @@
     makerOf: (id) => store.makers.get(id),
     wordsOf: (e) => store.wordsOf(e),
     layout: (e, detail) => { if (detail === 'words') void fontEpoch; return layouts.layout(e, detail, (ref) => store.chipName(ref), store.namesEpoch); },
+    tableLayout: (e, detail) => { if (detail === 'words') void fontEpoch; return layouts.table(e, detail); },
+    cells: (id) => { const at = store.chosenCells; return at && at.id === id && !store.editing ? { from: at.from, to: at.to, focus: at.focus } : undefined; },
+    get editingCell() { return store.editingCell; },
     detail: (size, side) => (side < boxFrom ? 'none' : size < wordsFrom ? 'bars' : 'words'),
     card: (e) => store.cardOf(e),
     personName: (account) => accounts.nameOf(account) ?? '',
@@ -470,7 +569,7 @@
   oncontextmenu={contextMenu}
   onwheel={wheel}
   onkeydown={key}
-  ondblclick={(event) => run({ state: router, effects: doubleClicked(pointerOf(event), world()) }, event)}
+  ondblclick={doubled}
 >
   <BoardSvg
     view={store.view}
@@ -495,6 +594,7 @@
     openThread={store.openThread}
     onpin={(id) => { store.openThread = id; store.pane = 'comments'; }}
     peers={presence.peers}
+    {edges}
   />
 </svg>
 <VisuallyHidden><span id="board-canvas-hint">{t(store.writable ? 'app.whiteboards.hint_write' : 'app.whiteboards.hint_read')}</span></VisuallyHidden>

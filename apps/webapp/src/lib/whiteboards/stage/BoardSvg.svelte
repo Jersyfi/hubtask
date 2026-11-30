@@ -28,6 +28,8 @@
   import Shape from './render/Shape.svelte';
   import Sticky from './render/Sticky.svelte';
   import Stroke from './render/Stroke.svelte';
+  import Table from './render/Table.svelte';
+  import TableEdges from './render/TableEdges.svelte';
   import Text from './render/Text.svelte';
   import Unknown from './render/Unknown.svelte';
 
@@ -65,14 +67,16 @@
     openThread: string | undefined;
     onpin: (thread: string) => void;
     peers: readonly Peer[];
+    /** A chosen table's grips, its "+" and its columns' lines (§7.4), where a writer may change it. */
+    edges: ComponentProps<typeof TableEdges> | undefined;
   }
 
   const {
-    view, isLifted, isGridOn, moving, shown, ctx, votes, voteX, guides, gaps, framing, drafting, marquee, pen, connecting, handled, isWritable, onhandle, pins, openThread, onpin, peers,
+    view, isLifted, isGridOn, moving, shown, ctx, votes, voteX, guides, gaps, framing, drafting, marquee, pen, connecting, handled, isWritable, onhandle, pins, openThread, onpin, peers, edges,
   }: Props = $props();
 
   const RENDERERS: Record<ElementKind, Component<{ element: Element; ctx: RenderContext }>> = {
-    FRAME: Frame, CONNECTOR: Connector, STROKE: Stroke, LINK: Link, IMAGE: Picture, FILE: File, CARD: Card, STICKY: Sticky, SHAPE: Shape, TEXT: Text, TABLE: Unknown,
+    FRAME: Frame, CONNECTOR: Connector, STROKE: Stroke, LINK: Link, IMAGE: Picture, FILE: File, CARD: Card, STICKY: Sticky, SHAPE: Shape, TEXT: Text, TABLE: Table,
   };
 </script>
 
@@ -115,6 +119,7 @@
     {#if handled}
       <Handles chosen={handled.map((id) => ctx.byId.get(id)).filter((e): e is Element => !!e)} byId={ctx.byId} {view} {isWritable} {onhandle} />
     {/if}
+    {#if edges}<TableEdges {...edges} />{/if}
   </Overlays>
   <!-- Over the chosen box's dashed line, so the line stops at the mark's disc (scene select). -->
   {#each shown as e (e.id)}
