@@ -130,3 +130,16 @@ test('an object whose words need more height than it stores is drawn, hit and ch
   assert.equal(scene.fit(new Map([['small', undefined]])), true);
   assert.equal(scene.byId.get('small')?.height, 100);
 });
+
+test('a reader\'s saved scene answers an object by its id without a pass over every object', () => {
+  const saved = scattered(seeded(9), 2000);
+  let reads = 0;
+  // The scene as a reactive store hands it over: each index read is counted.
+  const counted = new Proxy(saved, { get: (target, key, receiver) => { if (typeof key === 'string' && /^\d+$/u.test(key)) reads += 1; return Reflect.get(target, key, receiver); } });
+  const scene = new LiveScene(counted, true);
+  reads = 0;
+  for (const e of saved.slice(-200)) assert.equal(scene.stored(e.id), e);
+  assert.equal(scene.fit(new Map(saved.slice(-200).filter((e) => e.kind === 'STICKY').map((e) => [e.id, 400]))), true);
+  assert.ok(reads < 2000, `${reads} reads of the saved scene for 200 objects`);
+  assert.equal(scene.stored('missing'), undefined);
+});

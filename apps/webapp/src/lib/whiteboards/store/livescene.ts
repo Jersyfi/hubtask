@@ -24,6 +24,8 @@ export class LiveScene {
   readonly history = this.model.history();
   readonly session = new Facilitation(this.doc);
   readonly #saved: readonly Element[];
+  /** Each saved object's place in the saved scene: a shown object's lookup is not a pass over every object. */
+  readonly #savedAt = new Map<string, number>();
   readonly #showsSaved: boolean;
   #index: SceneIndex;
   #grid = new GridIndex();
@@ -40,6 +42,7 @@ export class LiveScene {
    */
   constructor(saved: readonly Element[], showsSaved: boolean) {
     this.#saved = saved;
+    saved.forEach((e, z) => this.#savedAt.set(e.id, z));
     this.#showsSaved = showsSaved;
     this.#holdsSaved = true;
     this.#index = new SceneIndex(saved.map((element, z) => ({ element, z })));
@@ -77,9 +80,9 @@ export class LiveScene {
   }
 
   #savedEntry(id: string): Ranked | undefined {
-    const z = this.#saved.findIndex((e) => e.id === id);
-    const element = this.#saved[z];
-    return element ? { element, z } : undefined;
+    const z = this.#savedAt.get(id);
+    const element = z === undefined ? undefined : this.#saved[z];
+    return element && z !== undefined ? { element, z } : undefined;
   }
 
   /** The objects in drawing order, the last on top: a new array after every change taken in. */
