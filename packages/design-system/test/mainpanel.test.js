@@ -18,7 +18,7 @@ const style = source.slice(source.indexOf('<style>'));
 
 test('the panel is a named region with its heading and a close, never a modal dialog', () => {
   assert.match(markup, /<section class="main-panel" aria-labelledby=\{titleId\}/);
-  assert.match(markup, /<h2 class="title" id=\{titleId\}>\{title\}<\/h2>/);
+  assert.match(markup, /<h2 class="title" id=\{titleId\}[^>]*>\{title\}<\/h2>/);
   assert.match(markup, /<IconButton icon="x" label=\{dismissLabel\}[^>]*onclick=\{onClose\}/);
   assert.doesNotMatch(source, /showModal|role="dialog"|aria-modal/, 'the sidebar beside it stays usable');
 });
@@ -27,6 +27,12 @@ test('where its opener is gone, the focus goes to the control the caller names i
   assert.match(source, /returnTo\?: string;/);
   assert.match(source, /const opener = document\.activeElement === document\.body \? null : document\.activeElement;/);
   assert.match(source, /queueMicrotask\(\(\) => \{[^}]*if \(focusReturn\(opener\)\) return;\s*if \(returnTo\) document\.querySelector<HTMLElement>\(returnTo\)\?\.focus\(\);/);
+});
+
+test('without a field it takes the focus on its heading, and hands it to a field drawn later', () => {
+  assert.match(markup, /<h2 class="title" id=\{titleId\} tabindex="-1" bind:this=\{heading\}>\{title\}<\/h2>/);
+  assert.match(source, /if \(!focusField\(\)\) \{\s*heading\?\.focus\(\);/);
+  assert.match(source, /active !== heading && panel\.contains\(active\)/);
 });
 
 test('Escape closes it as the weakest layer, after a menu opened inside it', () => {

@@ -6,7 +6,7 @@
   import ProductCard from './ProductCard.svelte';
   import SearchField from './SearchField.svelte';
 
-  const { mode = 'add' }: { mode?: 'add' | 'long' | 'replaced' } = $props();
+  const { mode = 'add' }: { mode?: 'add' | 'long' | 'replaced' | 'empty' } = $props();
 
   let isOpen = $state(true);
   let query = $state('');
@@ -22,14 +22,18 @@
   <div class="main">
     {#if isOpen}
       <MainPanel title={mode === 'long' ? 'Zu Ruderverein am Rhein hinzufügen' : 'Add to Rowing club'} dismissLabel="Close" onClose={() => (isOpen = false)} returnTo="[data-demo-opener]">
-        <div class="stack">
-          <SearchField label="Search products" isLabelHidden placeholder="Search products" clearLabel="Clear" bind:value={query} />
-          <div class="cards">
-            <ProductCard name="Posts" line="Announcements people confirm they read." icon="send" colorToken="magenta" isFocal need="Needs nothing more" sidebarLabel="Adds to the sidebar:" sidebarName="Posts" addLabel="Add" onAdd={() => {}} />
-            <ProductCard name="Whiteboards" line="Drawing, retrospectives, workshops." icon="frame" product="whiteboards" sidebarLabel="Adds to the sidebar:" sidebarName="Whiteboards" addLabel="Add" onAdd={() => {}} />
-            <ProductCard name="Planning" line="Projects with dates, sprints or both." icon="calendar" product="plans" sidebarLabel="Adds to the sidebar:" sidebarName="Planning" addLabel="Add" onAdd={() => {}} />
+        {#if mode === 'empty'}
+          <p role="status">Every product this workspace allows is in use in Rowing club.</p>
+        {:else}
+          <div class="stack">
+            <SearchField label="Search products" isLabelHidden placeholder="Search products" clearLabel="Clear" bind:value={query} />
+            <div class="cards">
+              <ProductCard name="Posts" line="Announcements people confirm they read." icon="send" colorToken="magenta" isFocal need="Needs nothing more" sidebarLabel="Adds to the sidebar:" sidebarName="Posts" addLabel="Add" onAdd={() => {}} />
+              <ProductCard name="Whiteboards" line="Drawing, retrospectives, workshops." icon="frame" product="whiteboards" sidebarLabel="Adds to the sidebar:" sidebarName="Whiteboards" addLabel="Add" onAdd={() => {}} />
+              <ProductCard name="Planning" line="Projects with dates, sprints or both." icon="calendar" product="plans" sidebarLabel="Adds to the sidebar:" sidebarName="Planning" addLabel="Add" onAdd={() => {}} />
+            </div>
           </div>
-        </div>
+        {/if}
       </MainPanel>
     {:else if mode === 'replaced'}
       <!-- A phone's Browse step: the row that opened the panel stood where the panel now is. -->

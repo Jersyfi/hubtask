@@ -9,7 +9,8 @@
   // It is a region, not a dialog: nothing behind it is inert, it traps no focus and draws no
   // scrim. `Escape` closes it through the register as the weakest layer, so a menu opened inside
   // it goes first. Where its body holds a field, the field takes the focus once it is drawn - a
-  // search that waits for its list included - as `Dialog` does; on close the focus goes back to
+  // search that waits for its list included - as `Dialog` does; until then, or where none comes,
+  // the heading holds it, so the panel says what it is; on close the focus goes back to
   // what opened it, or, where that is gone - a phone's Browse step the panel stood in for - to
   // `returnTo` once the page is back, as `focusFirst` does.
   import type { Snippet } from 'svelte';
@@ -35,6 +36,7 @@
   const titleId = `main-panel-${instanceId}`;
   const FIELD = 'input:not([type="hidden"]), textarea, select';
   let node = $state<HTMLElement | null>(null);
+  let heading = $state<HTMLHeadingElement | null>(null);
 
   $effect(() => {
     const handle = layers.open('overlay', onClose);
@@ -52,7 +54,8 @@
     const opener = document.activeElement === document.body ? null : document.activeElement;
     // The first field once it is drawn, unless the person has already moved into the panel.
     const focusField = (): boolean => {
-      if (panel.contains(document.activeElement)) return true;
+      const active = document.activeElement;
+      if (active !== heading && panel.contains(active)) return true;
       const field = panel.querySelector<HTMLElement>(FIELD);
       field?.focus();
       return field !== null;
@@ -60,7 +63,10 @@
     const watch = new MutationObserver(() => {
       if (focusField()) watch.disconnect();
     });
-    if (!focusField()) watch.observe(panel, { childList: true, subtree: true });
+    if (!focusField()) {
+      heading?.focus();
+      watch.observe(panel, { childList: true, subtree: true });
+    }
     return () => {
       watch.disconnect();
       if (!panel.contains(document.activeElement) && document.activeElement !== document.body) return;
@@ -77,7 +83,7 @@
 
 <section class="main-panel" aria-labelledby={titleId} bind:this={node}>
   <header class="head">
-    <h2 class="title" id={titleId}>{title}</h2>
+    <h2 class="title" id={titleId} tabindex="-1" bind:this={heading}>{title}</h2>
     <IconButton icon="x" label={dismissLabel} size="sm" onclick={onClose} />
   </header>
   <div class="body">{@render children()}</div>

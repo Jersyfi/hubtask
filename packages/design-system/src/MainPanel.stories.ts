@@ -29,3 +29,10 @@ export const replaced: Story = {
     'On a phone the panel stands in for the Browse step that held the row which opened it, so that row is gone while the panel is open. Closed, the focus goes to the control `returnTo` names once the step is back, never to the page’s start.',
   args: { mode: 'replaced' },
 };
+
+export const empty: Story = {
+  name: 'Nothing to offer',
+  about:
+    'Without a field the panel’s heading takes the focus, so a screen reader says what opened, and the body says why it is empty. A field drawn later - a search waiting for its list - takes the focus from the heading.',
+  args: { mode: 'empty' },
+};
