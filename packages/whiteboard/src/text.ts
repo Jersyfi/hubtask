@@ -414,8 +414,10 @@ export function layoutText(markdown: string, box: TextBox, measure: Measurer, ch
       const tail = last && !last.piece.run.chip ? trailing(last.piece, size, measure) : 0;
       const softTail = last?.piece.text.endsWith(SOFT_HYPHEN) ? measure.width('-', fontOf(last.piece.run, size)) : 0;
       if (line.length > 0 && used + full - tail + softTail > room) flush(true);
-      if (full - tail > room) {
-        // Wider than a whole line: broken between graphemes, as many on each line as fit.
+      if (full - tail + softTail > room) {
+        // Wider than a whole line: broken between graphemes, as many on each line as fit. Each
+        // line's part is measured whole, as the browser measures it (kerning, ligatures), and the
+        // hyphen a soft hyphen at its end draws is kept inside the line.
         for (const piece of pieces) {
           if (piece.piece.run.chip) {
             if (line.length > 0 && used + piece.width > room) flush(true);
@@ -423,12 +425,23 @@ export function layoutText(markdown: string, box: TextBox, measure: Measurer, ch
             used += piece.width;
             continue;
           }
-          for (const { segment } of graphemes.segment(piece.piece.text)) {
-            const w = measure.width(drawn(segment), fontOf(piece.piece.run, size));
-            if (line.length > 0 && used + w > room && !/^\s+$/u.test(segment)) flush(true);
-            line.push({ piece: { text: segment, run: piece.piece.run, breaks: false }, width: w });
+          const font = fontOf(piece.piece.run, size);
+          const segments = [...graphemes.segment(piece.piece.text)].map((each) => each.segment);
+          const hyphen = piece.piece.text.endsWith(SOFT_HYPHEN) ? measure.width('-', font) : 0;
+          let part = '';
+          const put = () => {
+            if (part === '') return;
+            const w = measure.width(drawn(part), font);
+            line.push({ piece: { text: part, run: piece.piece.run, breaks: false }, width: w });
             used += w;
-          }
+            part = '';
+          };
+          segments.forEach((segment, k) => {
+            const w = measure.width(drawn(part + segment), font) + (k === segments.length - 2 ? hyphen : 0);
+            if ((line.length > 0 || part !== '') && used + w > room && !/^\s+$/u.test(segment)) { put(); flush(true); }
+            part += segment;
+          });
+          put();
         }
         continue;
       }

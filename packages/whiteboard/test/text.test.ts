@@ -389,3 +389,17 @@ test('property: any words are drawn whole, opening and leaving the field stores 
     assert.equal(afterLines.filter((line, i) => line !== lines[i]).length <= (changed ? 1 : 0), true, `seed ${seed}: one line changed: ${JSON.stringify([text, after])}`);
   }
 });
+
+test('a word wider than a line breaks where the browser breaks it: each line\'s part measured whole; a soft hyphen\'s hyphen stays inside', () => {
+  // A face that draws `ff` narrower than two `f`s, as a ligature or kerning does.
+  const kerned: Measurer = { epoch: 0, width: (text, font) => text.length * font.size * 0.5 - (text.match(/ff/gu)?.length ?? 0) * font.size * 0.4 };
+  const layout = layoutText('ffffffffffffffffffff', { width: 60, size: 10, align: 'LEFT', padding: 0 }, kerned);
+  for (const line of layout.lines.slice(0, -1)) {
+    const text = line.runs.map((run) => run.text).join('');
+    assert.ok(kerned.width(text, { size: 10 }) <= 60, `${text} fits`);
+    assert.ok(kerned.width(`${text}f`, { size: 10 }) > 60, `${text} holds as much as fits`);
+  }
+  // A piece ending in a soft hyphen that fills a line alone is broken further, its hyphen inside the line.
+  const soft = layoutText('abcdefgh­ij', { width: 42, size: 10, align: 'LEFT', padding: 0 }, fixed);
+  for (const line of soft.lines) assert.ok(line.width <= 42 + 1e-9, `${line.runs.map((run) => run.text).join('')} within the box`);
+});
