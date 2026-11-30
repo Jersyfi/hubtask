@@ -209,6 +209,7 @@ test('chromium: an object of a kind the board does not know is drawn as its plac
       dashed: getComputedStyle(rect).strokeDasharray,
       words: getComputedStyle(text).fill, primary: as('fill', 'var(--text-primary)'), secondary: as('fill', 'var(--text-secondary)'),
       off: Math.abs(words.x + words.width / 2 - (box.x + box.width / 2)),
+      unstroked: [...g.querySelectorAll('[data-drawn-icon=info] *')].filter((part) => getComputedStyle(part).stroke === 'none').length,
       glyph: glyph ? { above: glyph.y + glyph.height <= words.y, off: Math.abs(glyph.x + glyph.width / 2 - (box.x + box.width / 2)), inside: glyph.y >= box.y } : undefined,
     };
     probe.remove();
@@ -219,6 +220,7 @@ test('chromium: an object of a kind the board does not know is drawn as its plac
   assert.notEqual(look.primary, look.secondary);
   assert.equal(look.words, look.secondary, 'the place\'s words are not in the secondary tone');
   assert.ok(look.off < 2, `the place's words are not centred: ${look.off}`);
+  assert.equal(look.unstroked, 0, 'a part of the info glyph is drawn without its stroke');
   assert.ok(look.glyph && look.glyph.above && look.glyph.inside && look.glyph.off < 2, `the info glyph does not stand centred above the words: ${JSON.stringify(look.glyph)}`);
   assert.equal(await canvas.getByText('Risk').count(), 0, 'the place draws a member of the object');
   assert.deepEqual(failures, []);

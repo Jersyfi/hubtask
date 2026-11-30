@@ -120,8 +120,8 @@
     .head.chosen { fill: var(--accent-primary); }
     .stroke { fill: none; stroke: var(--text-primary); stroke-linecap: round; stroke-linejoin: round; }
     .stroke.highlighter { stroke-opacity: 0.4; }
-    .object path { stroke: none; }
-    .object.shape path { fill: var(--bg-raised); stroke: var(--text-primary); stroke-width: 1.5; }
+    .object > path { stroke: none; }
+    .object.shape > path { fill: var(--bg-raised); stroke: var(--text-primary); stroke-width: 1.5; }
     .words { fill: var(--text-primary); font-size: var(--fs-100); }
     .maker { fill: var(--text-secondary); font-size: var(--fs-065); }
     .card path { fill: var(--bg-raised); stroke: var(--border-default); }
