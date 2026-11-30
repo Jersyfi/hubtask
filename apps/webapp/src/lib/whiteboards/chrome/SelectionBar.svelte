@@ -75,6 +75,8 @@
     return true;
   }) : []);
   const items = $derived(row.filter((id) => id !== 'more'));
+  /** On a phone's foot the words' finer acts stand under ⋯, bold stays on a thumb target (scene select). */
+  const FOLDED_ON_PHONE: ReadonlySet<string> = new Set(['text.italic', 'text.list', 'text.align']);
 
   // The object's menu open, the bar steps aside: the menu holds its acts (scene arrange draws none).
   const showsBar = $derived(store.mode === 'surface' && chosenAll.length > 0 && !store.editing && !store.menu && store.writable && (!viewport.isCompact || store.isBarAsked));
@@ -275,8 +277,8 @@
          glyphs alone, named; what does not fit the width folds under ⋯ (§11.2, scene select). -->
     <div class="foot" bind:this={foot} data-board-room>
       <FloatingToolbar {label} room={foot} box={footBox} isHidden={isGesturing} data-board-bar>
-        {#each items as id (id)}{#if id !== '|'}{@render item(id, true)}{/if}{/each}
-        {#snippet overflow(folded)}{@render row_(folded)}{/snippet}
+        {#each items as id (id)}{#if id !== '|' && !FOLDED_ON_PHONE.has(id)}{@render item(id, true)}{/if}{/each}
+        {#snippet overflow(folded)}{@render row_([...items.filter((id) => FOLDED_ON_PHONE.has(id)), ...folded])}{/snippet}
       </FloatingToolbar>
     </div>
   {:else}

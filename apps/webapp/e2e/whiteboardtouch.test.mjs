@@ -184,7 +184,7 @@ test('chromium 390 px: Properties shows the chosen note\'s bar at the foot above
   await page.getByRole('button', { name: 'Properties' }).tap();
   await page.locator('[data-board-bar]').waitFor({ timeout: 5_000 });
   const foot = await footOf(page);
-  assert.deepEqual(foot.shown, ['colour', 'text.size', 'comment', 'lock', 'task.make', 'more'], 'the foot bar\'s row');
+  assert.deepEqual(foot.shown, ['colour', 'text.size', 'text.bold', 'comment', 'lock', 'task.make', 'more'], 'the foot bar\'s row');
   assert.deepEqual(foot.wide, [], `the foot bar draws words: ${foot.wide.join(', ')}`);
   // The view's corner gives the band above the dock to the bar while it stands.
   assert.equal(await page.getByRole('group', { name: 'The view' }).isVisible(), false, 'the view\'s corner stands beside the foot bar');
@@ -192,8 +192,8 @@ test('chromium 390 px: Properties shows the chosen note\'s bar at the foot above
   const dock = await page.getByRole('toolbar', { name: 'Drawing tools' }).boundingBox();
   assert.ok(foot.box.bottom <= dock.y, `the foot bar stands on the dock: its foot ${foot.box.bottom}, its top ${foot.box.y}, the dock's top ${dock.y}`);
   assert.ok(foot.box.x >= 0 && foot.box.right <= 390, 'the foot bar leaves the window');
-  // As wide as its targets, set side by side, and in the middle, as the scene draws it.
-  assert.ok(foot.box.right - foot.box.x <= 6 * 44 + 16, `the foot bar is ${foot.box.right - foot.box.x} px wide, more than its six targets`);
+  // As wide as its seven targets, bold among them, side by side and in the middle, as the scene draws it.
+  assert.ok(foot.box.right - foot.box.x <= 7 * 44 + 16, `the foot bar is ${foot.box.right - foot.box.x} px wide, more than its seven targets`);
   assert.ok(Math.abs((foot.box.x + foot.box.right) / 2 - 195) < 2, `the foot bar stands off the middle: ${foot.box.x}–${foot.box.right}`);
   // Every act stands inside the bar, the colour's swatch first among them.
   const outside = await page.locator('[data-board-bar]').evaluate((bar) => {
