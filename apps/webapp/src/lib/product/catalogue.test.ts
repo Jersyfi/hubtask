@@ -7,6 +7,7 @@ import assert from 'node:assert/strict';
 import type { ModuleOption } from '@hubtask/sync-engine';
 
 import { SOURCE } from '../i18n/source.ts';
+import { HUB_TOOLS, PRODUCTS } from '../navigation.ts';
 import { BASE, allowedWrite, isAllowed, lockOf, markOf, needsOf, productCodes, standardSetBody, standardSetOf, workspaceOptions } from './catalogue.ts';
 
 const option = (key: string, value: ModuleOption['value'], extra: Partial<ModuleOption> = {}): ModuleOption => ({
@@ -52,6 +53,12 @@ test('a need is named as the reader knows it: an option by its name, a product b
 
 // #s10g, the catalogue the three products screens draw from (UC-WRK-50 check 18): the base's marks,
 // and each product's core as the catalogue words it.
+test('each product has one mark: #s10g\'s glyph where the icon set has it, the same on its sidebar row', () => {
+  const glyphs = { PLANNING: 'gantt', POSTS: 'megaphone', WHITEBOARD: 'frame', SERVICE_DESK: 'headset', ASSETS: 'box', TIME: 'clock' } as const;
+  for (const [module, icon] of Object.entries(glyphs)) assert.equal(markOf(module as keyof typeof glyphs).icon, icon, `${module} does not take #s10g's mark`);
+  for (const row of [...PRODUCTS, ...HUB_TOOLS]) assert.equal(row.icon, markOf(row.module as Parameters<typeof markOf>[0]).icon, `${row.module}'s sidebar row draws another mark than its card`);
+});
+
 test('the cards carry the catalogue\'s marks and cores (#s10g)', () => {
   assert.deepEqual(BASE.map((each) => [each.key, each.mark.icon, each.mark.colorToken]), [['lists', 'list', 'slate'], ['notes', 'file-text', 'slate']]);
   assert.equal(markOf('INSIGHT').colorToken, 'lime', 'Insight takes the catalogue\'s lime');

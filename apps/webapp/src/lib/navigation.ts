@@ -183,13 +183,13 @@ export interface ProductRow {
 }
 
 export const PRODUCTS: readonly ProductRow[] = [
-  { id: 'plans', module: 'PLANNING', icon: 'calendar', code: 'app.nav.plans', words: 'app.nav.words_plans', path: '/plans', routes: ['plans-home'], color: 'orange' },
+  { id: 'plans', module: 'PLANNING', icon: 'gantt', code: 'app.nav.plans', words: 'app.nav.words_plans', path: '/plans', routes: ['plans-home'], color: 'orange' },
   // *My notes* is a tab of the pages' home (§2.2); its own address is kept and is this row's.
   { id: 'pages', module: 'KNOWLEDGE', icon: 'book-open', code: 'app.nav.pages', words: 'app.nav.words_pages', path: '/pages', routes: ['pages-home', 'notes'], color: 'teal' },
-  { id: 'posts', module: 'POSTS', icon: 'bell', code: 'app.nav.posts', words: 'app.nav.words_posts', path: '/posts', routes: ['posts-home'], color: 'red' },
-  { id: 'whiteboards', module: 'WHITEBOARD', icon: 'layout-template', code: 'app.nav.whiteboards', words: 'app.nav.words_whiteboards', path: '/whiteboards', routes: ['whiteboards-home'], color: 'amber' },
-  { id: 'desk', module: 'SERVICE_DESK', icon: 'inbox', code: 'app.nav.desk', words: 'app.nav.words_desk', path: '/desk', routes: ['desk-home', 'desk-desks', 'desk-reports', 'desk-settings', 'desk-settings-section'], color: 'magenta' },
-  { id: 'assets', module: 'ASSETS', icon: 'shield', code: 'app.nav.assets', words: 'app.nav.words_assets', path: '/assets', routes: ['assets-home', 'assets-classes', 'assets-class', 'assets-sources', 'assets-settings', 'assets-settings-section'], color: 'slate' },
+  { id: 'posts', module: 'POSTS', icon: 'megaphone', code: 'app.nav.posts', words: 'app.nav.words_posts', path: '/posts', routes: ['posts-home'], color: 'red' },
+  { id: 'whiteboards', module: 'WHITEBOARD', icon: 'frame', code: 'app.nav.whiteboards', words: 'app.nav.words_whiteboards', path: '/whiteboards', routes: ['whiteboards-home'], color: 'amber' },
+  { id: 'desk', module: 'SERVICE_DESK', icon: 'headset', code: 'app.nav.desk', words: 'app.nav.words_desk', path: '/desk', routes: ['desk-home', 'desk-desks', 'desk-reports', 'desk-settings', 'desk-settings-section'], color: 'magenta' },
+  { id: 'assets', module: 'ASSETS', icon: 'box', code: 'app.nav.assets', words: 'app.nav.words_assets', path: '/assets', routes: ['assets-home', 'assets-classes', 'assets-class', 'assets-sources', 'assets-settings', 'assets-settings-section'], color: 'slate' },
   { id: 'time', module: 'TIME', icon: 'clock', code: 'app.nav.time', words: 'app.nav.words_time', path: '/time', routes: ['time', 'time-home-settings', 'time-home-settings-section'], color: 'lime' },
   { id: 'goals', module: 'GOALS', icon: 'flag', code: 'app.nav.goals', words: 'app.nav.words_goals', path: '/goals', routes: ['goals', 'goal', 'goal-results', 'portfolio'], color: 'green' },
   // The dashboards are Insight's own place, so a workspace without Goals reports (UC-WRK-50 check 15).
@@ -736,9 +736,9 @@ export interface HubTool {
 
 /** The fixed order; never reordered and never hidden by a person (recognition before customisation). */
 export const HUB_TOOLS: readonly HubTool[] = [
-  { id: 'queues', module: 'SERVICE_DESK', icon: 'inbox', code: 'app.nav.tool_queues' },
-  { id: 'plan', module: 'PLANNING', icon: 'calendar', code: 'app.nav.tool_plan' },
-  { id: 'inventory', module: 'ASSETS', icon: 'shield', code: 'app.nav.tool_inventory' },
+  { id: 'queues', module: 'SERVICE_DESK', icon: 'headset', code: 'app.nav.tool_queues' },
+  { id: 'plan', module: 'PLANNING', icon: 'gantt', code: 'app.nav.tool_plan' },
+  { id: 'inventory', module: 'ASSETS', icon: 'box', code: 'app.nav.tool_inventory' },
   { id: 'time', module: 'TIME', icon: 'clock', code: 'app.nav.tool_time' },
   { id: 'goals', module: 'GOALS', icon: 'flag', code: 'app.nav.tool_goals' },
   { id: 'insight', module: 'INSIGHT', icon: 'gauge', code: 'app.nav.tool_insight' },

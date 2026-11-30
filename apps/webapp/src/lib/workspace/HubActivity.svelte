@@ -104,7 +104,7 @@
   const TILES: Record<Happening['kind'], { icon: IconName; product?: 'pages' | 'whiteboards' }> = {
     entry: { icon: 'square-check' },
     page: { icon: 'book-open', product: 'pages' },
-    board: { icon: 'layout-template', product: 'whiteboards' },
+    board: { icon: 'frame', product: 'whiteboards' },
   };
   const colourOf = (each: Happening) => (each.collectionId ? containers.find(each.collectionId)?.color_token ?? 'brand' : 'brand');
 </script>

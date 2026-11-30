@@ -185,7 +185,7 @@ export function hubPlaces(hubId: string, modulesOn: readonly string[]): readonly
     ...(modulesOn.includes('KNOWLEDGE') || modulesOn.includes('WHITEBOARD')
       ? [{ id: 'contents', code: 'app.nav.all_contents', icon: 'book-open' as const, href: `/hubs/${hubId}/contents` }]
       : []),
-    ...(modulesOn.includes('POSTS') ? [{ id: 'posts', code: 'app.posts.nav_section', icon: 'bell' as const, href: `/hubs/${hubId}/posts` }] : []),
+    ...(modulesOn.includes('POSTS') ? [{ id: 'posts', code: 'app.posts.nav_section', icon: 'megaphone' as const, href: `/hubs/${hubId}/posts` }] : []),
   ];
 }
 
@@ -193,6 +193,6 @@ export function hubPlaces(hubId: string, modulesOn: readonly string[]): readonly
 export function hubPlaceOf(hubId: string, module: string): PlaceView | undefined {
   const tool = HUB_TOOLS.find((each) => each.module === module);
   if (tool) return { id: tool.id, code: tool.code, icon: tool.icon, href: toolPath(hubId, tool.id) };
-  if (module === 'WHITEBOARD') return { id: 'contents', code: 'app.nav.all_contents', icon: 'layout-template', href: `/hubs/${hubId}/contents?kind=whiteboards` };
+  if (module === 'WHITEBOARD') return { id: 'contents', code: 'app.nav.all_contents', icon: 'frame', href: `/hubs/${hubId}/contents?kind=whiteboards` };
   return hubPlaces(hubId, [module]).find((each) => each.id === 'contents' || each.id === 'posts');
 }

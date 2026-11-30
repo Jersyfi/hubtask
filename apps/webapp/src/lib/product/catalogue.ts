@@ -26,13 +26,13 @@ export const BASE = [
 
 const MARKS: Readonly<Record<ModuleState['module'], ProductMark>> = {
   WORKFLOWS: { icon: 'git-branch', colorToken: 'violet' },
-  PLANNING: { icon: 'calendar', product: 'plans' },
+  PLANNING: { icon: 'gantt', product: 'plans' },
   KNOWLEDGE: { icon: 'book-open', product: 'pages' },
-  POSTS: { icon: 'send', colorToken: 'magenta' },
+  POSTS: { icon: 'megaphone', colorToken: 'magenta' },
   WHITEBOARD: { icon: 'frame', product: 'whiteboards' },
-  SERVICE_DESK: { icon: 'inbox', product: 'desk' },
-  ASSETS: { icon: 'shield', product: 'assets' },
-  TIME: { icon: 'timer', product: 'time' },
+  SERVICE_DESK: { icon: 'headset', product: 'desk' },
+  ASSETS: { icon: 'box', product: 'assets' },
+  TIME: { icon: 'clock', product: 'time' },
   GOALS: { icon: 'flag', product: 'goals' },
   INSIGHT: { icon: 'gauge', colorToken: 'lime' },
   AGENTS: { icon: 'zap', product: 'agents' },
