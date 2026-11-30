@@ -1016,7 +1016,13 @@ test('chromium: renaming a locked frame in the frames pane offers no field and s
   // The unlocked frame is renamed in its row.
   await pane.getByRole('button', { name: 'More for Beta' }).click();
   await page.getByRole('menuitem', { name: /^Rename/u }).click();
-  await pane.getByRole('textbox').waitFor({ timeout: 5_000 });
+  await pane.getByRole('textbox', { name: 'Name of the frame' }).waitFor({ timeout: 5_000 });
+  // The row keeps its number, its count and its ⋯ while renamed, and shows no label above the field (scene frames).
+  const renamingRow = pane.locator('li', { has: page.getByRole('textbox') });
+  assert.ok((await renamingRow.textContent()).includes('1 object'), 'the renamed row lost its count');
+  assert.equal(await renamingRow.getByRole('button', { name: 'More for Beta' }).count(), 1, 'the renamed row lost its ⋯');
+  const label = await renamingRow.getByText('Name of the frame', { exact: true }).boundingBox();
+  assert.ok(!label || label.height <= 2, `a label stands above the field: ${JSON.stringify(label)}`);
   await pane.getByRole('textbox').fill('Gamma');
   await page.keyboard.press('Enter');
   await patched(page);

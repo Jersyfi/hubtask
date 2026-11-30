@@ -117,6 +117,7 @@
 <ol class="rows" aria-label={t('app.whiteboards.frames')} onkeydown={listKey} bind:this={list}>
   {#each frames as frame, at (frame.id)}
     {@const isDragged = dragging?.id === frame.id && dragging.isAway}
+    {@const count = t('app.whiteboards.objects', { count: String(withinFrame(store.elements, frame).length - 1) })}
     <li class="item" class:current={store.selected.includes(frame.id)} class:dragged={isDragged} class:drop-before={!!dragging?.isAway && !isDragged && dragging.to === at && dragging.to < frames.findIndex((e) => e.id === dragging?.id)}
       class:drop-after={!!dragging?.isAway && !isDragged && dragging.to === at && dragging.to > frames.findIndex((e) => e.id === dragging?.id)}
       style:translate={isDragged ? `0 ${dragging?.by ?? 0}px` : undefined}>
@@ -126,11 +127,18 @@
           onpointerdown={(event) => gripDown(event, frame, at)} onpointermove={gripMove} onpointerup={gripUp} onpointercancel={() => (dragging = undefined)}><Icon name="grip-vertical" size="sm" /></span>
       {/if}
       {#if renaming === frame.id}
-        <span class="number">{at + 1}</span>
-        <!-- svelte-ignore a11y_autofocus -->
-        <Input size="sm" label={t('app.whiteboards.frame_title')} bind:value={draft} maxlength={200} autofocus
-          onkeydown={(event: KeyboardEvent) => { if (event.key === 'Enter') void renamed(frame, true, true); else if (event.key === 'Escape') { event.stopPropagation(); void renamed(frame, false, true); } }}
-          onblur={() => void renamed(frame, true)} />
+        <!-- Renamed in place: the row keeps its number, picture, count and ⋯; the field stands in the name's place (scene frames). -->
+        <div class="row">
+          <span class="number">{at + 1}</span>
+          <span class="picture" aria-hidden="true"><BoardThumb elements={withinFrame(store.elements, frame)} /></span>
+          <span class="row-text">
+            <!-- svelte-ignore a11y_autofocus -->
+            <Input size="sm" label={t('app.whiteboards.frame_title')} isLabelHidden bind:value={draft} maxlength={200} autofocus
+              onkeydown={(event: KeyboardEvent) => { if (event.key === 'Enter') void renamed(frame, true, true); else if (event.key === 'Escape') { event.stopPropagation(); void renamed(frame, false, true); } }}
+              onblur={() => void renamed(frame, true)} />
+            <span class="quiet small">{count}</span>
+          </span>
+        </div>
       {:else}
         <button type="button" class="row choice" data-board-frame-row={frame.id} aria-keyshortcuts={store.writable ? 'Alt+ArrowUp Alt+ArrowDown' : undefined}
           onclick={() => { store.view = fit(store.view, box(frame)); store.choose([frame.id]); }} onkeydown={(event) => rowKey(event, frame)}>
@@ -138,14 +146,14 @@
           <span class="picture" aria-hidden="true"><BoardThumb elements={withinFrame(store.elements, frame)} /></span>
           <span class="row-text">
             <span class="row-name">{nameOf(frame)}</span>
-            <span class="quiet small">{t('app.whiteboards.objects', { count: String(withinFrame(store.elements, frame).length - 1) })}</span>
+            <span class="quiet small">{count}</span>
           </span>
         </button>
-        {#if store.writable}
-          <Menu label={t('app.whiteboards.frame_more', { name: nameOf(frame) })} items={actsOf(at)} onselect={(id: string) => chose(frame, id)}>
-            {#snippet trigger(props)}<IconButton {...props} size="sm" tone="subtle" icon="ellipsis" label={t('app.whiteboards.frame_more', { name: nameOf(frame) })} />{/snippet}
-          </Menu>
-        {/if}
+      {/if}
+      {#if store.writable}
+        <Menu label={t('app.whiteboards.frame_more', { name: nameOf(frame) })} items={actsOf(at)} onselect={(id: string) => chose(frame, id)}>
+          {#snippet trigger(props)}<IconButton {...props} size="sm" tone="subtle" icon="ellipsis" label={t('app.whiteboards.frame_more', { name: nameOf(frame) })} />{/snippet}
+        </Menu>
       {/if}
     </li>
   {:else}
@@ -166,7 +174,7 @@
   .item.dragged .grip { cursor: grabbing; }
   .row { display: grid; flex: 1 1 auto; grid-template-columns: auto auto 1fr; align-items: center; gap: var(--sp-100); min-inline-size: 0; padding: var(--sp-100); border-radius: var(--r-md); color: var(--text-secondary); }
   .picture { display: block; inline-size: var(--sp-1000); block-size: var(--sp-600); overflow: hidden; border: var(--bw-hairline) solid var(--border-subtle); border-radius: var(--r-sm); background: var(--bg-canvas); }
-  .row-text { display: grid; min-inline-size: 0; }
+  .row-text { display: grid; gap: var(--sp-025); min-inline-size: 0; }
   .row-name { overflow: hidden; color: var(--text-primary); font-weight: var(--fw-semibold); text-overflow: ellipsis; white-space: nowrap; }
   .quiet { margin: 0; color: var(--text-secondary); }
   .small { font-size: var(--fs-075); }
