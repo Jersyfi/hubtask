@@ -75,7 +75,9 @@ export type KeyAct =
   | { id: 'edit' }
   | { id: 'vote' }
   | { id: 'note.put' }
-  | { id: 'tool.pick'; tool: DockTool };
+  | { id: 'tool.pick'; tool: DockTool }
+  /** A key the board takes from the browser and that does nothing here. */
+  | { id: 'none' };
 
 /** What a key does, and whether the browser's own act for it is kept from happening; undefined: nothing. */
 export function keyAct(key: KeyInfo, s: KeyContext): { act: KeyAct; prevents: boolean } | undefined {
@@ -124,6 +126,8 @@ export function keyAct(key: KeyInfo, s: KeyContext): { act: KeyAct; prevents: bo
   if (command('l', true) && s.selected.length > 0) return does({ id: 'lock' });
   if (command('g') && s.selected.length > 1) return does({ id: 'group' });
   if (command('g', true) && s.selected.length > 0) return does({ id: 'ungroup' });
+  // Too few chosen, the keys still are the board's, not the browser's find next and previous (§11.4).
+  if (command('g') || command('g', true)) return does({ id: 'none' });
   // By the key's place: Shift's character differs by layout, and Ctrl [ is the sidebar's (§11.4).
   const bracket = key.code === 'BracketRight' ? 'up' : key.code === 'BracketLeft' ? 'down' : undefined;
   if (bracket && !mod && !key.alt && s.selected.length > 0) {

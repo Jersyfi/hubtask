@@ -159,7 +159,8 @@ test('Ctrl or ⌘ G groups several, with Shift ungroups; a reader does neither (
   const two = board({ selected: ['a', 'b'], chosen: undefined });
   assert.deepEqual(act(key('g', { ctrl: true }), two), { id: 'group' });
   assert.deepEqual(act(key('G', { meta: true, shift: true }), two), { id: 'ungroup' });
-  assert.equal(act(key('g', { ctrl: true })), undefined, 'one object grouped with itself');
+  assert.deepEqual(act(key('g', { ctrl: true })), { id: 'none' }, 'one object grouped with itself, or the key left to the browser\'s find next');
+  assert.deepEqual(keyAct(key('G', { ctrl: true, shift: true }), board({ selected: [] })), { act: { id: 'none' }, prevents: true }, 'Shift+G with nothing chosen was left to the browser\'s find previous');
   assert.equal(act(key('g', { ctrl: true }), board({ selected: ['a', 'b'], isWritable: false })), undefined);
   assert.equal(act(key('g', { ctrl: true, alt: true }), two), undefined);
 });

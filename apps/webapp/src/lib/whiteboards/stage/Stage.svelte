@@ -299,6 +299,7 @@
       case 'order': store.order(act.how); break;
       case 'group': store.group(); break;
       case 'ungroup': store.ungroup(); break;
+      case 'none': break;
       case 'move.by': store.moveChoice(act.dx, act.dy); break;
       case 'resize.by': store.resizeBy(act.dw, act.dh); break;
       case 'view.pan': store.panBy(act.dx, act.dy); break;
