@@ -192,6 +192,7 @@
       // half way along the line, over it, so the line does not cross the words while they are typed.
       const at = { x: e.x + e.width / 2, y: e.y + e.height / 2 - (LINE_HEIGHT * size) / 2 - size / 4 };
       return {
+        // design-system-lint-ignore: centred on a point of the board, which no writing direction turns.
         transform: `translate(${(at.x - view.x) * view.zoom}px, ${(at.y - view.y) * view.zoom}px) scale(${view.zoom}) translateX(-50%)`,
         width: 'max-content',
         padding: `${size / 4}px ${size / 2}px`,
