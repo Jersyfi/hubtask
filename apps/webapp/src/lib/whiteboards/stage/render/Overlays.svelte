@@ -5,7 +5,7 @@
   // then `children` (the handles), then the comments' pins and the others' cursors on top.
   import type { Snippet } from 'svelte';
   import { tokens } from '@hubtask/design-system';
-  import { Icon } from '@hubtask/design-system/components';
+  import { Icon, tokenLength } from '@hubtask/design-system/components';
   import type { WhiteboardComment } from '@hubtask/sync-engine';
   import { PEN_WIDTH, SIDES, anchorOf, turnTransform, type Element, type Gap, type Guide, type Pen, type Point, type Side } from '@hubtask/whiteboard';
 
@@ -40,6 +40,17 @@
   const SIDE_ICON = { TOP: 'arrow-up', RIGHT: 'arrow-right', BOTTOM: 'arrow-down', LEFT: 'arrow-left' } as const;
 
   const { zoom, guides, gaps, drafting, marquee, pen, connecting, pins, openThread, onpin, peers, children }: Props = $props();
+
+  // The marks a line's drawing puts at the screen's size, from the tokens (rule 15): a side's dot as
+  // a handle, the side it leaves a ring wider, the side it would keep the turn's knob; the ring a
+  // space step off the object; the side's chip under it, as wide as two of the largest space steps.
+  const DOT = tokenLength('--layout-handle') / 2;
+  const LEAVES = DOT + tokenLength('--bw-ring');
+  const KEEPS = tokenLength('--sp-100');
+  const PAD = tokenLength('--sp-025');
+  const ROUND = tokenLength('--r-sm');
+  const TARGET = tokenLength('--layout-target');
+  const CHIP = { width: 2 * tokenLength('--sp-1000'), height: tokenLength('--sp-400'), gap: tokenLength('--sp-100') };
 </script>
 
 {#if marquee}
@@ -74,19 +85,19 @@
   {#if connecting.from}
     {#each SIDES as side (side)}
       {@const at = anchorOf(connecting.from, side).at}
-      <circle class="side-dot" class:on={side === connecting.fromSide} cx={at.x} cy={at.y} r={(side === connecting.fromSide ? 7 : 5) / zoom} />
+      <circle class="side-dot" class:on={side === connecting.fromSide} cx={at.x} cy={at.y} r={(side === connecting.fromSide ? LEAVES : DOT) / zoom} />
     {/each}
   {/if}
   {#if connecting.ring}
     {@const ring = connecting.ring}
-    {@const pad = 2 / zoom}
-    <rect class="ring" x={ring.x - pad} y={ring.y - pad} width={ring.width + 2 * pad} height={ring.height + 2 * pad} rx={6 / zoom} transform={turnTransform(ring)} data-board-ring={ring.id} />
+    {@const pad = PAD / zoom}
+    <rect class="ring" x={ring.x - pad} y={ring.y - pad} width={ring.width + 2 * pad} height={ring.height + 2 * pad} rx={ROUND / zoom} transform={turnTransform(ring)} data-board-ring={ring.id} />
     {#if connecting.side}
       {@const at = anchorOf(ring, connecting.side).at}
-      <circle class="side-dot on" cx={at.x} cy={at.y} r={8 / zoom} data-board-side={connecting.side} />
+      <circle class="side-dot on" cx={at.x} cy={at.y} r={KEEPS / zoom} data-board-side={connecting.side} />
       <g class="side-chip" transform={`translate(${ring.x + ring.width / 2} ${ring.y + ring.height + 2 * pad}) scale(${1 / zoom})`}>
         <!-- The side's name as the chip scene connect draws under the ring: words the page lays out. -->
-        <foreignObject x="-80" y="8" width="160" height="32">
+        <foreignObject x={-CHIP.width / 2} y={CHIP.gap} width={CHIP.width} height={CHIP.height}>
           <div class="side-chip-row"><span class="side-chip-pill"><Icon name={SIDE_ICON[connecting.side]} size="sm" />{t(`app.whiteboards.side_${connecting.side.toLowerCase()}`)}</span></div>
         </foreignObject>
       </g>
@@ -106,8 +117,8 @@
     onpointerdown={(event) => { event.stopPropagation(); onpin(pin.thread.id); }}
     onkeydown={(event) => { if (event.key === 'Enter') onpin(pin.thread.id); }}
   >
-    <!-- Unseen: the pin's press is layout.target square around its drawn mark (§7). -->
-    <rect class="pin-hit" x="-5" y="-39" width="44" height="44" />
+    <!-- Unseen: the pin's press is layout.target square around the middle of its drawn mark (§7). -->
+    <rect class="pin-hit" x={17 - TARGET / 2} y={-17 - TARGET / 2} width={TARGET} height={TARGET} />
     <path d="M 0 0 L 0 -22 Q 0 -30 8 -30 L 26 -30 Q 34 -30 34 -22 L 34 -12 Q 34 -4 26 -4 L 8 -4 Z" />
     <text x="17" y="-12" text-anchor="middle">{pin.count}</text>
   </g>
