@@ -120,6 +120,15 @@ test('a folded section says what it hides and opens when focus arrives inside it
   assert.match(section, /tabindex="-1"/, 'a jump mark can move focus to it');
 });
 
+test('a section done in parts draws a short bar its count names, the success accent once all are done', () => {
+  const section = source('FoldingSection.svelte');
+  assert.match(section, /progress\?: \{ readonly done: number; readonly total: number \}/, 'the prop (scene #s7)');
+  assert.match(section, /<ProgressBar label=\{count\} value=\{meter\.percent\} size="sm" \/>/, 'the count names the bar');
+  assert.match(section, /progress\.total > 0/, 'no bar over none');
+  assert.match(section, /\.meter \{[^}]*inline-size: var\(--layout-level-bar\)/, 'the short bar of a head');
+  assert.match(section, /\.meter\[data-done\] :global\(\.bar::-webkit-progress-value\) \{ background: var\(--status-success-accent\); \}/);
+});
+
 // --- the swipe ------------------------------------------------------------------------------
 
 test('a gesture more upright than level is the page’s scroll, not the row’s swipe', () => {

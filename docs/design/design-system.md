@@ -724,7 +724,10 @@ and every behaviour a test can hold lives in a module beside them: `lozenge.ts`,
 * **`FoldingSection`** — a section of the main column with its heading, count and tools that folds
   itself (ET-3): text clamped to 3, 5, 8 or 12 of its own lines, measured, so a short text shows no
   *Show more*; a list cut to its first rows or its newest ones (`foldWindow`), never hiding a single
-  row. Focus arriving inside the clamped text opens the fold, so it is never hidden (2.4.11).
+  row. Focus arriving inside the clamped text opens the fold, so it is never hidden (2.4.11). A
+  list that is done in parts carries its `progress` (scene #s7): a short bar between the title and
+  the count, which says the same in figures - *2 of 3* - and names the bar; the success accent once
+  all are done, no bar over none.
 * **`ProductBand`** — a product home's head (WB-2, WB-5): `PageHeader` with the product's tile
   (`ProductTile` `xl` through `product.<id>`) as its mark and the figures as its line, the first
   set bold. On a phone the tile is smaller, two figures stay, and the primary floats above the
