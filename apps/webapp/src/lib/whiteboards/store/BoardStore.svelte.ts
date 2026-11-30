@@ -299,6 +299,8 @@ export class BoardStore {
     live.awareness.on('change', peersChanged);
     return () => {
       clearTimeout(this.#timer);
+      // Leaving the board with the field open writes its words, as a press beside it does (§4.5).
+      if (this.editing) this.commitEdit();
       if (this.isLive && writable && (this.#isSaver() || (this.#connected() && Date.now() - this.#ownAt <= LEAVE_SAVE_MS))) void this.save();
       stop();
       stopHistory();
