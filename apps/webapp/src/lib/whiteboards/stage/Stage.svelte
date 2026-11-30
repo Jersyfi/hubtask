@@ -380,6 +380,12 @@
     return () => document.fonts.removeEventListener('loadingdone', again);
   });
 
+  // What leaves the board leaves its layouts behind.
+  $effect(() => {
+    void store.version;
+    untrack(() => layouts.prune((id) => store.byId.has(id)));
+  });
+
   // An object whose words need more height than it stores is drawn, hit and chosen at that height (§4.4).
   $effect(() => {
     const list = shown;

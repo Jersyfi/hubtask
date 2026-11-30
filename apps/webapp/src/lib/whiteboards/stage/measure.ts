@@ -95,6 +95,11 @@ export class Layouts {
   readonly #kept = new Map<string, { key: string; layout: TextLayout }>();
   readonly #far = new Map<string, { key: string; layout: TextLayout }>();
 
+  /** Forgets the layouts of objects no longer on the board. */
+  prune(has: (id: string) => boolean): void {
+    for (const kept of [this.#kept, this.#far]) for (const id of kept.keys()) if (!has(id)) kept.delete(id);
+  }
+
   /** The layout an object's words are drawn by: measured for words, estimated for bars. */
   layout(e: Element, detail: 'words' | 'bars', chipName?: ChipName, names = 0): TextLayout {
     const isFar = detail === 'bars';

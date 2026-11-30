@@ -31,3 +31,14 @@ test('far out the bars are laid out by an estimate: a font that arrives lays out
   assert.equal(layouts.layout(note, 'bars'), bars, 'the bars were laid out again for a font');
   assert.equal(bars.lines[0]?.width, [...'Mittwoch ohne Termine ab'].length * 14 * 0.5, 'a bar is half a size a character wide');
 });
+
+test('an object that leaves the board leaves its layouts behind', () => {
+  const layouts = new Layouts();
+  const first = layouts.layout(note, 'words');
+  layouts.layout(note, 'bars');
+  layouts.prune((id) => id !== note.id);
+  assert.notEqual(layouts.layout(note, 'words'), first, 'laid out anew: nothing was kept for it');
+  const kept = layouts.layout(note, 'words');
+  layouts.prune((id) => id === note.id);
+  assert.equal(layouts.layout(note, 'words'), kept, 'what is still on the board keeps its layout');
+});
