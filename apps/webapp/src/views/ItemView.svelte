@@ -43,6 +43,7 @@
     PriorityMark,
     JumpMarks,
     ObjectHead,
+    ParentChip,
     PropertyRail,
     provideReasonGroup,
     ReadOnlyNotice,
@@ -159,6 +160,11 @@
   import { ticketKeyOf } from '../lib/data/ticket.ts';
   import { announcer } from '../lib/announce.svelte.ts';
   import { entryParts } from '../lib/frame/parts.ts';
+  import { labelTokens } from '@hubtask/design-system';
+  import { levelRows } from '../lib/data/levelrows.svelte.ts';
+  import { levelColour } from '../lib/data/levelorder.ts';
+  import { levelLooks, shapeIcon } from '../lib/entries/viewshow.ts';
+  import { parentFieldOf } from '../lib/entries/parentfield.ts';
   import { messages, t } from '../lib/i18n/i18n.svelte.ts';
   import { languageName } from '../lib/i18n/locale.ts';
   import { renderProblem, type RenderedProblem } from '../lib/problem.ts';
@@ -289,6 +295,42 @@
    */
   const isCollectionArchived = $derived(collection !== undefined && archivalOf(collection) !== 'active');
   const hub = $derived(collection?.parent_id ? containers.find(collection.parent_id) : undefined);
+
+  /*
+   * The field *Parent* (scene #s7, UC-WRK-48 checks 1, 2 and 4): the tree parent is the trail's
+   * first read; a parent in another place is named with its hub and collection, read like the
+   * trail's own. Out of reach it is *Not available*, which carries no id to read.
+   */
+  const partOfCollection = $derived(item?.part_of?.available ? (item.part_of.collection_id ?? undefined) : undefined);
+  const partOfHub = $derived(item?.part_of?.available ? (item.part_of.hub_id ?? undefined) : undefined);
+  $effect(() => {
+    const wanted = partOfCollection;
+    if (!wanted) return;
+    return untrack(() => containers.openSingle(wanted));
+  });
+  $effect(() => {
+    const wanted = partOfHub;
+    if (!wanted) return;
+    return untrack(() => containers.openSingle(wanted));
+  });
+  const placeName = (collectionId: string, hubId?: string): string | undefined => {
+    const named = containers.find(collectionId)?.name;
+    const above = hubId ? containers.find(hubId)?.name : undefined;
+    return named && above ? `${above} › ${named}` : named;
+  };
+  const parentField = $derived(item ? parentFieldOf(item, ancestors.find((each) => each.id === item?.parent_id), placeName) : undefined);
+  // The levels by the reader's words: the place's ladder names its own, every other level the
+  // workspace's - a parent in another place stands on a level this ladder may not hold.
+  $effect(() => {
+    const at = hubIdOfTrail;
+    return untrack(() => levelRows.open(at));
+  });
+  const levelLooksHere = $derived.by(() => {
+    const colour = (level: (typeof levelRows.inUse)[number]) => levelColour(level, entryTypes.all.filter((type) => !type.archived && (type.level_key ?? type.level) === (level.system ? level.shape : level.key)), labelTokens);
+    const everyLevel = levelLooks(levelRows.inUse.map((level) => ({ key: level.key, shape: level.shape })), levelRows.inUse, messages.locale, t, colour);
+    const ladder = levelLooks(collection?.structure?.settings.ladder ?? [], levelRows.inUse, messages.locale, t, colour);
+    return new Map([...everyLevel, ...ladder]);
+  });
   /** The entry's ticket key, `EINKAUF-42` (ADR-0094): what a mail subject quotes to reach it. */
   const ticketKey = $derived(ticketKeyOf(collection, item?.number));
 
@@ -1114,11 +1156,11 @@
       .filter((group) => group.rows.length > 0),
   );
   const emptyCustomRows = $derived(customShown.filter((row) => !isCustomSet(row) && isWritable && !row.readOnly));
-  const setCount = $derived(baseRows.filter((row) => row.isSet).length + customShown.filter(isFieldSet).length);
+  const setCount = $derived(baseRows.filter((row) => row.isSet).length + customShown.filter(isFieldSet).length + (parentField ? 1 : 0));
   const emptyCount = $derived(baseRows.filter((row) => !row.isSet && !row.isReadOnly).length + emptyCustomRows.length);
   /** Whether *Details* holds a row: a value set there - or, while the type is unknown, why there are none. */
   const holdsDetails = $derived(
-    item !== undefined && (!(isTypeKnown && isTypeOffered) || baseRows.some((row) => standsIn('set', row.id)) || customShown.some((row) => !formSectionOf.has(row.key) && isCustomSet(row))),
+    item !== undefined && (!(isTypeKnown && isTypeOffered) || parentField !== undefined || baseRows.some((row) => standsIn('set', row.id)) || customShown.some((row) => !formSectionOf.has(row.key) && isCustomSet(row))),
   );
   /** The translation, open under the head once *Read in another language* was chosen. */
   let isTranslating = $state(false);
@@ -1907,6 +1949,26 @@
 {#snippet labelsAsk()}
   {#if item}<AiAsk {item} place="labels" mayChange={isWritable} choices={aiChoices} standing={standingAt('labels')} />{/if}
 {/snippet}
+{#snippet parentChip()}
+  {#if parentField?.variant === 'parent'}
+    {@const look = parentField.level ? levelLooksHere.get(parentField.level) : undefined}
+    {@const parentId = parentField.id}
+    <ParentChip
+      title={parentField.title}
+      icon={look?.icon ?? shapeIcon(parentField.type)}
+      colorToken={look?.colorToken}
+      place={parentField.place}
+      href={`/items/${parentId}`}
+      onOpen={onnavigate ? () => onnavigate?.(`/items/${parentId}`) : undefined}
+      isTrashed={parentField.isTrashed}
+      trashedLabel={t('app.level.parent_trashed')}
+      isHidden={parentField.isHidden}
+      hiddenLabel={t('app.level.hidden')}
+    />
+  {:else}
+    <ParentChip variant="not-available" title={t('app.level.not_available')} />
+  {/if}
+{/snippet}
 {#snippet labelChips()}
   <span class="chips">{#each carriedLabels as label (label.id)}<LabelChip name={label.name} colorToken={label.color_token} description={label.description} />{/each}</span>
 {/snippet}
@@ -1916,6 +1978,11 @@
 
 {#snippet detailRows(which: 'set' | 'empty')}
   {#if item}
+            {#if which === 'set' && parentField}
+              <DetailRow id="parent" label={t('app.level.parent')} value={parentField.variant === 'parent' ? (parentField.place ? t('app.level.parent_elsewhere', { title: parentField.title, place: parentField.place }) : parentField.title) : t('app.level.not_available')} shown={parentChip} isReadOnly>
+                {#snippet children()}{/snippet}
+              </DetailRow>
+            {/if}
             {#if standsIn(which, 'assignee') && (carries('ASSIGNMENT') || carries('MEMBERS'))}
               <DetailRow id="assignee" label={t('app.people.assignee')} value={item.assignee_id ? (accounts.nameOf(item.assignee_id) ?? t('app.people.unnamed')) : undefined} isReadOnly={!isWritable}>
                 <AssigneePanel {item} path={peoplePath} />
