@@ -23,6 +23,7 @@
 
 <ContextMenu
   label={t('app.whiteboards.drop_heading')}
+  isLabelShown
   {items}
   point={store.dropping?.client ?? { x: 0, y: 0 }}
   isOpen={!!store.dropping && store.writable}
