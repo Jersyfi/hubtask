@@ -492,7 +492,7 @@ export class BoardStore {
   remove(): void {
     const { history } = this;
     const stayed = this.selected.filter((id) => this.byId.get(id)?.locked).length;
-    if (stayed > 0 && stayed === this.selected.length) { this.#refused(); return; }
+    if (stayed > 0 && stayed === this.selected.length) { this.refuse(); return; }
     history.stopCapturing();
     this.model.remove(this.selected);
     history.stopCapturing();
@@ -503,7 +503,7 @@ export class BoardStore {
   }
 
   /** What the person asked for leaves a locked object as it is (W-10, §5.4). */
-  #refused(): void {
+  refuse(): void {
     toast.show({ text: t('app.whiteboards.locked_refused'), tone: 'warning' });
   }
 
@@ -519,14 +519,14 @@ export class BoardStore {
 
   /** Moves the choice by a distance, as one step, a chosen frame with what it holds; a locked one stays. */
   moveChoice(dx: number, dy: number): void {
-    if (this.selected.length > 0 && this.chosenAll().every((e) => e.locked)) { this.#refused(); return; }
+    if (this.selected.length > 0 && this.chosenAll().every((e) => e.locked)) { this.refuse(); return; }
     this.model.move(this.carried(this.selected), dx, dy);
   }
 
   /** Turns the chosen notes, shapes, texts and pictures by degrees about their centres, as one step (§5.1). */
   turnBy(degrees: number): void {
     const turning = this.chosenAll().filter((e) => TURNING.has(e.kind));
-    if (turning.length > 0 && turning.every((e) => e.locked)) { this.#refused(); return; }
+    if (turning.length > 0 && turning.every((e) => e.locked)) { this.refuse(); return; }
     this.#step(() => {
       for (const e of turning) {
         const r = normalTurn(turnOf(e) + degrees);
@@ -538,7 +538,7 @@ export class BoardStore {
   /** Orders the choice within its layer (§5.6): each in turn, so several keep their order among them. */
   order(how: Order): void {
     const all = this.chosenAll();
-    if (all.length > 0 && all.every((e) => e.locked)) { this.#refused(); return; }
+    if (all.length > 0 && all.every((e) => e.locked)) { this.refuse(); return; }
     const rank = (e: Element) => this.elements.indexOf(e);
     // The one nearest the end it goes to moves first, so the others pass it one by one.
     const up = how === 'front' || how === 'forward';
@@ -576,7 +576,7 @@ export class BoardStore {
   /** Aligns the chosen to one edge or centre of the choice's box; a locked one stays and still counts in the box (§5.7). */
   align(how: Align): void {
     const items = this.#items();
-    if (items.length > 0 && items.every((e) => e.locked)) { this.#refused(); return; }
+    if (items.length > 0 && items.every((e) => e.locked)) { this.refuse(); return; }
     const moves = alignBoxes(items, how);
     for (const e of items) if (e.locked) moves.delete(e.id);
     this.#arrange(moves);
@@ -585,7 +585,7 @@ export class BoardStore {
   /** Lays the chosen out with equal gaps across or down; the first and the last stay. */
   distributeAll(axis: 'x' | 'y'): void {
     const items = this.#items();
-    if (items.length > 0 && items.every((e) => e.locked)) { this.#refused(); return; }
+    if (items.length > 0 && items.every((e) => e.locked)) { this.refuse(); return; }
     const moves = distribute(items, axis);
     for (const e of items) if (e.locked) moves.delete(e.id);
     this.#arrange(moves);
@@ -712,7 +712,7 @@ export class BoardStore {
     const { history, model } = this;
     history.stopCapturing();
     model.doc.transact(() => {
-      if (this.chosenAll().every((e) => e.locked)) { this.#refused(); return; }
+      if (this.chosenAll().every((e) => e.locked)) { this.refuse(); return; }
       for (const id of this.selected) {
         const e = model.get(id);
         if (!e || e.locked || e.kind === 'CONNECTOR') continue;
@@ -838,7 +838,7 @@ export class BoardStore {
 
   edit(id: string): void {
     const e = this.model.get(id);
-    if (this.writable && e?.locked) { this.#refused(); return; }
+    if (this.writable && e?.locked) { this.refuse(); return; }
     // An object from a newer Hubtask is never changed here: its words may be members this client does not know.
     if (!this.writable || !e || !isKnownKind(e.kind) || e.kind === 'CARD' || e.kind === 'CONNECTOR' || e.kind === 'STROKE' || e.kind === 'LINK' || e.locked) return;
     this.editing = id;
@@ -1016,7 +1016,7 @@ export class BoardStore {
   }
 
   group(): void {
-    if (this.chosenAll().every((e) => e.locked)) { this.#refused(); return; }
+    if (this.chosenAll().every((e) => e.locked)) { this.refuse(); return; }
     this.model.group(this.selected, elementId());
     announcer.say(t('app.whiteboards.grouped', { count: String(this.selected.length) }));
   }
@@ -1034,7 +1034,7 @@ export class BoardStore {
   }
 
   colourAll(chosen: readonly Element[], colour: (typeof BOARD_COLOURS)[number]): void {
-    if (chosen.every((e) => e.locked)) { this.#refused(); return; }
+    if (chosen.every((e) => e.locked)) { this.refuse(); return; }
     for (const e of chosen) if (!e.locked) this.model.update(e.id, { color_token: colour });
   }
 

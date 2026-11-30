@@ -174,3 +174,21 @@ test('a frame is drawn by dragging with its tool and keeps the size it was drawn
   assert.deepEqual(drawn, { kind: 'FRAME', at: { x: 10, y: 20 }, box: { x: 10, y: 20, width: 400, height: 300 } });
   assert.deepEqual(commandOf(sized(g, pointer({ x: 12, y: 21 })))?.args, { kind: 'FRAME', at: { x: 10, y: 20 } });
 });
+
+test('a drag sends the pointer\'s distance since the press, however the pressed object stands (a peer or a lock holding it still)', () => {
+  // Reported: the press on a frame that never moved threw a note 330 for a drag of 60.
+  const held: Element = { id: 'F', kind: 'FRAME', x: 0, y: 0, width: 800, height: 560 };
+  const note: Element = { id: 'n', kind: 'STICKY', x: 100, y: 100, width: 100, height: 100 };
+  const byKey = new Map([held, note].map((e) => [e.id, e]));
+  const here = world({ selected: ['F'], shown: [held, note], get: (id) => byKey.get(id), isGridOn: true });
+  let g: Extract<ReturnType<typeof moved>['state'], { kind: 'move' }> = { kind: 'move', startX: 10, startY: 10, anchor: 'F', originX: 0, originY: 0, guides: [], ids: ['F', 'n'] };
+  const sent: number[] = [];
+  for (let i = 1; i <= 5; i += 1) {
+    const step = moved(g, { x: 10 + i * 40, y: 10 }, here);
+    g = step.state as typeof g;
+    sent.push(Number((commandOf(step.effects)?.args as { dx?: number } | undefined)?.dx ?? 0));
+  }
+  assert.deepEqual(sent, [40, 40, 40, 40, 40]);
+  assert.equal(sent.reduce((a, b) => a + b, 0), 200, 'the moves add up to the pointer\'s way');
+  assert.deepEqual(moved(g, { x: 210, y: 10 }, here).effects, [], 'a pointer that stays sends nothing more');
+});

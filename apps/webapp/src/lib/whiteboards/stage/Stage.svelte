@@ -144,6 +144,7 @@
       case 'select.choose': store.choose([...effect.args.ids]); break;
       case 'select.set': store.selected = [...effect.args.ids]; break;
       case 'move.by': store.model.move(effect.args.ids, effect.args.dx, effect.args.dy); break;
+      case 'locked.refused': store.refuse(); break;
       case 'resize.boxes': {
         const { boxes } = effect.args;
         store.model.doc.transact(() => { for (const { id, ...placed } of boxes) store.model.update(id, placed); });

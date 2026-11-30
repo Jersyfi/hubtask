@@ -37,10 +37,11 @@ export type Gesture =
   /**
    * `copies`: pressed with Alt, the first drag past the still reach puts a copy of the choice, which then moves (§5.3).
    * `ids`: what moves, taken when the drag starts - the choice and what its frames hold (§5.5). `gaps`: the equal gaps drawn.
+   * `sent`: how far the moves written so far went, so each move is the pointer's distance less it.
    */
   | {
     kind: 'move'; startX: number; startY: number; anchor: string; originX: number; originY: number; guides: readonly Guide[]; copies?: true; isStill?: true;
-    ids?: readonly string[]; gaps?: readonly Gap[];
+    ids?: readonly string[]; gaps?: readonly Gap[]; sent?: Point;
   }
   /**
    * A grip dragged: the chosen boxes at the press and their common box, which the grip's opposite side holds.
@@ -101,6 +102,8 @@ export interface CommandArgs {
   /** Sets the choice as it is, saying nothing. */
   'select.set': { ids: readonly string[] };
   'move.by': { ids: readonly string[]; dx: number; dy: number };
+  /** A drag on a locked object: nothing moves, and the person is told (W-10, §5.4). */
+  'locked.refused': Record<string, never>;
   /** The chosen objects' boxes after a grip's drag, written as one step. */
   'resize.boxes': { boxes: readonly Placed[] };
   /** The chosen objects' places and turns after the turn's drag; no `rotation` where an object does not turn. */

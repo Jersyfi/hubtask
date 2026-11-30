@@ -99,3 +99,12 @@ test('a frame carries what lies wholly in it, nested frames and theirs, and a li
   assert.deepEqual(scene.carried(['in']), ['in'], 'a note carried what it does not hold');
   scene.destroy();
 });
+
+test('a locked frame carries nothing: what it holds stays with it (§5.4)', () => {
+  const scene = new LiveScene([
+    { id: 'frame', kind: 'FRAME', x: 0, y: 0, width: 800, height: 560, locked: true },
+    { id: 'in', kind: 'STICKY', x: 100, y: 100, width: 100, height: 100 },
+  ], false);
+  assert.deepEqual(scene.carried(['frame']), ['frame']);
+  scene.destroy();
+});

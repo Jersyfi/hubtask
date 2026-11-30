@@ -264,3 +264,20 @@ test('a mouse press on an object moves it only past 4 screen px; a click that ji
   const back = pointerMove(drag.state, pointer({ x: 51, y: 50 }), w);
   assert.deepEqual(ids(back.effects), ['move.by'], 'once moving, a step back within 4 px stopped the move');
 });
+
+test('a drag on a locked object, a frame by its name included, moves nothing and is refused (W-10, §5.4)', () => {
+  const lockedFrame: Element = { ...FRAME, locked: true };
+  const lockedNote: Element = { ...NOTE, locked: true };
+  const byId = new Map([lockedFrame, lockedNote, OTHER].map((e) => [e.id, e]));
+  const w = world('select', { shown: [lockedFrame, lockedNote, OTHER], get: (id) => byId.get(id), hitAt: () => undefined, selected: ['f1'], carried: (each) => [...each, 'n2'] });
+  const onName = pointerDown(IDLE, pointer({ x: 10, y: -60 }), w);
+  assert.equal(onName.state.gesture?.kind, 'move');
+  const dragged = pointerMove(onName.state, pointer({ x: 70, y: -60 }), w);
+  assert.deepEqual(ids(dragged.effects), ['locked.refused']);
+  assert.equal(dragged.state.gesture, undefined, 'the drag goes on');
+  assert.deepEqual(ids(pointerMove(dragged.state, pointer({ x: 130, y: -60 }), w).effects), [], 'a later move sends anything');
+  // A finger held on a locked note and then dragged.
+  const wn = world('select', { shown: [lockedNote, OTHER], get: (id) => byId.get(id), hitAt: () => lockedNote, selected: ['n1'] });
+  const pressed = held(pointerDown(IDLE, pointer({ x: 50, y: 50 }, { type: 'touch' }), wn).state);
+  assert.deepEqual(ids(pointerMove(pressed, pointer({ x: 90, y: 50 }, { type: 'touch' }), wn).effects), ['locked.refused']);
+});

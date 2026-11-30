@@ -100,6 +100,7 @@ export function pointerMove(s0: RouterState, pointer: PointerInfo, world: World)
       const target = world.get(g.target);
       // Armed by the hold, the finger moves the choice; before it, the board.
       if (g.isArmed && target && world.isWritable && target.kind !== 'CONNECTOR') {
+        if (target.locked) return { state: { ...s, gesture: undefined }, effects: [command('locked.refused', {})] };
         const moving: Gesture = { kind: 'move', startX: g.at.x, startY: g.at.y, anchor: target.id, originX: target.x, originY: target.y, guides: [], ids: world.carried(world.selected) };
         const step = select.moved(moving, at, world);
         return { state: { ...s, gesture: step.state }, effects: step.effects };
@@ -112,6 +113,8 @@ export function pointerMove(s0: RouterState, pointer: PointerInfo, world: World)
     case 'move': {
       if (g.isStill) {
         if (Math.hypot(at.x - g.startX, at.y - g.startY) * world.view.zoom <= select.STILL_REACH) return { state: s, effects: [] };
+        // A choice dragged by a locked object moves nothing: a locked frame carries nothing (§5.4).
+        if (world.get(g.anchor)?.locked) return { state: { ...s, gesture: undefined }, effects: [command('locked.refused', {})] };
         const { copies, isStill: _, ...still } = g;
         // Alt held: the first drag puts the copy, which the gesture moves from here on.
         if (copies) return { state: { ...s, gesture: still }, effects: [command('choice.copy', { ids: world.selected })] };

@@ -104,7 +104,8 @@ export class LiveScene {
     const out = new Set(ids);
     for (const id of ids) {
       const frame = this.#index.get(id);
-      if (frame?.kind !== 'FRAME') continue;
+      // A locked frame carries nothing: what it holds stays with it (§5.4).
+      if (frame?.kind !== 'FRAME' || frame.locked) continue;
       const area = box(frame);
       const lines: Element[] = [];
       for (const each of this.#grid.within(area)) {

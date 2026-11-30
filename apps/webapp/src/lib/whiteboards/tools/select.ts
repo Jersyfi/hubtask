@@ -125,12 +125,13 @@ function segmentsMeet(a: Point, b: Point, c: Point, d: Point): boolean {
 
 /**
  * The choice dragged with the pointer: the object under it lands on the grid when the grid is
- * on, otherwise aligned to an edge or centre of an object near it, its guide drawn.
+ * on, otherwise aligned to an edge or centre of an object near it, its guide drawn. The move is
+ * the pointer's distance since the press less what was already sent, never read from a live
+ * place: a locked object or a peer's change would hold that place still and the rest would run.
  */
 export function moved(g: Extract<Gesture, { kind: 'move' }>, at: Point, world: World): Step<Gesture> {
-  const anchor = world.get(g.anchor);
-  if (!anchor) return { state: g, effects: [] };
   const ids = g.ids ?? world.selected;
+  const sent = g.sent ?? { x: 0, y: 0 };
   let x = Math.round(g.originX + at.x - g.startX);
   let y = Math.round(g.originY + at.y - g.startY);
   let { guides, gaps } = g;
@@ -141,12 +142,12 @@ export function moved(g: Extract<Gesture, { kind: 'move' }>, at: Point, world: W
     gaps = undefined;
   } else {
     const moving = new Set(ids);
-    // The choice's box: what a frame carries lies inside it.
-    const all = world.selected.map((id) => world.get(id)).filter((e): e is Element => !!e && e.kind !== 'CONNECTOR');
+    // The choice's box as it stands, what stays put left out: what a frame carries lies inside it.
+    const all = world.selected.map((id) => world.get(id)).filter((e): e is Element => !!e && e.kind !== 'CONNECTOR' && !e.locked);
     const area = bounds(all);
     if (area) {
-      const dx = x - anchor.x;
-      const dy = y - anchor.y;
+      const dx = x - g.originX - sent.x;
+      const dy = y - g.originY - sent.y;
       const reach = ALIGN_REACH / world.view.zoom;
       const others = world.shown.filter((e) => !moving.has(e.id) && e.kind !== 'FRAME' && e.kind !== 'STROKE' && e.kind !== 'CONNECTOR');
       // design-system-lint-ignore: a box on the board, not a side of the page.
@@ -162,8 +163,10 @@ export function moved(g: Extract<Gesture, { kind: 'move' }>, at: Point, world: W
       gaps = spaced.gaps.length > 0 ? spaced.gaps : undefined;
     }
   }
-  const effects = x !== anchor.x || y !== anchor.y ? [command('move.by', { ids, dx: x - anchor.x, dy: y - anchor.y })] : [];
-  return { state: guides === g.guides && gaps === g.gaps ? g : { ...g, guides, gaps }, effects };
+  const dx = x - g.originX - sent.x;
+  const dy = y - g.originY - sent.y;
+  if (dx === 0 && dy === 0) return { state: guides === g.guides && gaps === g.gaps ? g : { ...g, guides, gaps }, effects: [] };
+  return { state: { ...g, guides, gaps, sent: { x: sent.x + dx, y: sent.y + dy } }, effects: [command('move.by', { ids, dx, dy })] };
 }
 
 /**
