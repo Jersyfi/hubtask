@@ -234,7 +234,7 @@ export class Board {
   get(id: string): Element | undefined;
   add(e: Element, by?: string, covered?: boolean): boolean;
   addAll(es: readonly Element[], by?: string, covered?: boolean): boolean;
-  update(id: string, patch: Partial<Omit<Element, 'id'>>): void;   // refuses a locked object unless patch is { locked }
+  update(id: string, patch: Partial<Omit<Element, 'id'>>): boolean; // refuses a locked object unless patch is { locked } or a frame's { slide }
   move(ids: readonly string[], dx: number, dy: number): void;      // skips locked (today)
   remove(ids: readonly string[]): string[];    // answers what it removed; skips locked; frees a locked connector's end
   setZ(id: string, z: number): void;
@@ -1018,6 +1018,16 @@ today (§4.5). This is the only way the keys can mean both a walk and a tree; th
   standing; if the moving box's gap to a neighbour is within `6 / zoom` of a standing gap, or the
   two gaps either side of it are within that of each other, snap to make them equal and draw both
   gaps with their measure marks.
+
+**As A.2 built it.** `alignBoxes`, `distribute` and `tidyGrid` answer how far each object moves
+(`Moves`), not where it lands; the store drops a locked object's move after the layout, so a locked
+object stays and still counts in the choice's box. `SceneIndex.zFor` gives the order commands'
+`z`, and `LiveScene.carried` gives what a frame carries by `SceneIndex.framesHolding`. Several
+turned together turn about their common box's centre, and an object of a kind that does not turn
+is carried round without turning. `Board.update` takes a locked frame's `slide` beside its lock:
+the frames' order changes nothing drawn, and a locked frame would otherwise stop the pane from
+numbering the frames. Dragging a row of the frames pane is not built; *Move up*, *Move down* and
+Alt+↑/↓ are.
 
 ### 5.8 Making the next object from the chosen one
 
