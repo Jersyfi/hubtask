@@ -228,6 +228,7 @@ test('chromium: Tidy as tree lays out what is connected to the right as one step
   const laid = (await tidied).postDataJSON().elements;
   const [b, a] = ['b', 'a'].map((id) => laid.find((e) => e.id === id));
   assert.deepEqual([b.y, a.y], [-32, 32], 'the children do not stand one under another, centred on the root, in their order');
+  assert.deepEqual(['ra', 'rb'].map((id) => laid.find((e) => e.id === id)).map((c) => [c.route, c.from_side, c.to_side]), [['STRAIGHT', 'RIGHT', 'LEFT'], ['STRAIGHT', 'RIGHT', 'LEFT']], 'the connectors do not face along the tree, their route kept');
   const back = saveWhere(page, (elements) => elements.some((e) => e.id === 'a' && e.x === -200));
   await page.getByRole('application').focus();
   await page.keyboard.press('ControlOrMeta+z');

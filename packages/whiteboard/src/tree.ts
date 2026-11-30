@@ -13,6 +13,7 @@
 import { box, type Box } from './geometry.ts';
 import type { Moves } from './arrange.ts';
 import type { Element } from './scene.ts';
+import type { Side } from './sides.ts';
 
 export type TreeDirection = 'RIGHT' | 'DOWN' | 'BOTH';
 
@@ -21,18 +22,19 @@ export const LEVEL_GAP = 80;
 /** Between two siblings, across the tree. */
 export const SIBLING_GAP = 24;
 
-interface Node { id: string; box: Box; children: Node[] }
+/** An object of the tree, with the connector that reached it and whether that runs from its parent. */
+interface Node { id: string; box: Box; children: Node[]; line?: { id: string; fromParent: boolean } }
 
 /** The tree reached from the root over connectors with both ends attached, each object once. */
 function treeOf(root: string, elements: readonly Element[]): Node | undefined {
   const objects = new Map(elements.filter((e) => e.kind !== 'CONNECTOR').map((e) => [e.id, e]));
   const start = objects.get(root);
   if (!start) return undefined;
-  const near = new Map<string, string[]>();
+  const near = new Map<string, { id: string; line: string; fromParent: boolean }[]>();
   for (const c of elements) {
     if (c.kind !== 'CONNECTOR' || !c.from || !c.to || !objects.has(c.from) || !objects.has(c.to) || c.from === c.to) continue;
-    near.set(c.from, [...(near.get(c.from) ?? []), c.to]);
-    near.set(c.to, [...(near.get(c.to) ?? []), c.from]);
+    near.set(c.from, [...(near.get(c.from) ?? []), { id: c.to, line: c.id, fromParent: true }]);
+    near.set(c.to, [...(near.get(c.to) ?? []), { id: c.from, line: c.id, fromParent: false }]);
   }
   const seen = new Set([root]);
   const top: Node = { id: root, box: box(start), children: [] };
@@ -40,10 +42,10 @@ function treeOf(root: string, elements: readonly Element[]): Node | undefined {
   while (level.length > 0) {
     const next: Node[] = [];
     for (const node of level) {
-      for (const id of near.get(node.id) ?? []) {
+      for (const { id, line, fromParent } of near.get(node.id) ?? []) {
         if (seen.has(id)) continue;
         seen.add(id);
-        const child: Node = { id, box: box(objects.get(id) as Element), children: [] };
+        const child: Node = { id, box: box(objects.get(id) as Element), children: [], line: { id: line, fromParent } };
         node.children.push(child);
         next.push(child);
       }
@@ -132,3 +134,26 @@ export function tidyTree(root: string, elements: readonly Element[], direction: 
   }
   return moves;
 }
+
+/**
+ * The sides the connectors of a tidied tree keep (§5.6, sides facing): the parent's side toward
+ * its children, the child's toward its parent, in the tree's direction. By connector, its route
+ * left as it is.
+ */
+export function treeSides(root: string, elements: readonly Element[], direction: TreeDirection): Map<string, { from_side: Side; to_side: Side }> {
+  const tree = treeOf(root, elements);
+  const out = new Map<string, { from_side: Side; to_side: Side }>();
+  if (!tree) return out;
+  const half = Math.ceil(tree.children.length / 2);
+  const leftOf = new Set(direction === 'BOTH' ? [...tree.children].sort((a, b) => a.box.top - b.box.top).slice(half) : []);
+  const pending: [Node, Side][] = tree.children.map((child) => [child, direction === 'DOWN' ? 'BOTTOM' : leftOf.has(child) ? 'LEFT' : 'RIGHT']);
+  for (let next = pending.pop(); next; next = pending.pop()) {
+    const [node, away] = next;
+    const back = OPPOSITE[away];
+    if (node.line) out.set(node.line.id, node.line.fromParent ? { from_side: away, to_side: back } : { from_side: back, to_side: away });
+    for (const child of node.children) pending.push([child, away]);
+  }
+  return out;
+}
+
+const OPPOSITE: Readonly<Record<Side, Side>> = { TOP: 'BOTTOM', BOTTOM: 'TOP', LEFT: 'RIGHT', RIGHT: 'LEFT' };

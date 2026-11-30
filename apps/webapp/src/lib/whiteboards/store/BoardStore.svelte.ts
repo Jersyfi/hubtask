@@ -19,7 +19,7 @@ import type {
 } from '@hubtask/sync-engine';
 import {
   zoomAt, ends, FAILURES_BEFORE_SILENCE, LEAVE_SAVE_MS, TURNING, WRITES, WRITES_FIELD, alignBoxes, bounds, box, copy, distribute, elementId, fit, isKnownKind, nestedFrameZ,
-  isSaver, normalTurn, owesSave, paste, tidyGrid, tidyTree, turnOf, waitFor, template, withGroups,
+  isSaver, normalTurn, owesSave, paste, tidyGrid, tidyTree, treeSides, turnOf, waitFor, template, withGroups,
   MAX_TEXT_RUNES, SIZED_KINDS, docOfText, grownHeight, layoutOf, plainOf, runeCount, storedText, textOfDoc, wholeSize,
   CONNECTOR_REACH, CONNECTOR_REACH_COARSE, placeOfEnds,
   type Align, type Box, type Chip, type Element, type ElementKind, type Measurer, type Moves, type Order, type Point, type Shape, type Side, type TemplateName, type TextAlign, type TextLayout, type TreeDirection, type Viewport,
@@ -49,7 +49,7 @@ import { renderProblem } from '../../problem.ts';
 import { keyboardTool } from '../keys.ts';
 import { frameOrder, readingOrder } from '../list.ts';
 import { afterUse } from '../dock.ts';
-import { childPlace, siblingPlace, treeSide } from '../growing.ts';
+import { OPPOSITE_SIDE, childPlace, siblingPlace, treeSide } from '../growing.ts';
 import { keepThenReplace } from '../restore.ts';
 import { sceneKey } from '../scene.ts';
 import type { BoardStart } from '../BoardTemplates.svelte';
@@ -1002,7 +1002,8 @@ export class BoardStore {
    * The next object of a tree from `of`, connected and its field open, as one step (§5.6, §5.8): a
    * child on the tree's side, a sibling after it under the same parent (a child where it has none),
    * or a copy beyond a side a quick handle names. The copy keeps the kind, colour, size and outline,
-   * not the words; the connector is angled with an arrow at its end. A locked object grows too: the
+   * not the words; the connector is angled with an arrow at its end, its sides facing along the
+   * tree (the parent's toward the child, §5.6). A locked object grows too: the
    * connector to it changes nothing it holds (§5.4).
    */
   grow(of: Element, how: 'child' | 'sibling' | Side): void {
@@ -1028,7 +1029,12 @@ export class BoardStore {
       ...(of.color_token && kind !== 'TEXT' ? { color_token: of.color_token } : {}), ...(kind === 'SHAPE' && of.shape ? { shape: of.shape } : {}),
       ...(of.text_size !== undefined && kind === of.kind ? { text_size: of.text_size } : {}),
     };
-    const line: Element = { id: elementId(), kind: 'CONNECTOR', from: from.id, to: next.id, route: 'ELBOW', start: 'NONE', end: 'ARROW', x: 0, y: 0, width: 0, height: 0 };
+    const facing = treeSide(from, childrenOf(from).filter((k) => k.id !== next.id));
+    const away = how === 'child' || how === 'sibling' ? facing : how;
+    const line: Element = {
+      id: elementId(), kind: 'CONNECTOR', from: from.id, to: next.id, route: 'ELBOW', start: 'NONE', end: 'ARROW', from_side: away, to_side: OPPOSITE_SIDE[away],
+      x: 0, y: 0, width: 0, height: 0,
+    };
     const { history } = this;
     history.stopCapturing();
     const added = this.model.addAll([next, line], actor.account?.id);
@@ -1051,7 +1057,17 @@ export class BoardStore {
     const stayed = wanted.filter(isLocked).length;
     if (stayed > 0 && stayed === wanted.length) { this.refuse(); return; }
     const moves = tidyTree(root.id, this.elements, direction, isLocked);
-    this.#arrange(moves);
+    const sides = [...treeSides(root.id, this.elements, direction)].filter(([id, side]) => {
+      const line = this.byId.get(id);
+      return line && !line.locked && (line.from_side !== side.from_side || line.to_side !== side.to_side);
+    });
+    if (moves.size === 0 && sides.length === 0) return;
+    // The objects and their connectors' sides are one step, as the scene draws a tidied tree.
+    this.#step(() => {
+      for (const [id, by] of moves) this.model.move([id], by.x, by.y);
+      for (const [id, side] of sides) this.model.update(id, side);
+    });
+    announcer.say(t('app.whiteboards.arranged', { count: String(moves.size) }));
     if (stayed > 0) toast.show({ text: t('app.whiteboards.locked_stayed_in_place', { count: String(stayed) }), tone: 'info' });
   }
 

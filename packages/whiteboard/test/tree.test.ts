@@ -62,3 +62,16 @@ test('a chain of 2,500 objects is laid out in linear time', () => {
   tidyTree('n0', elements, 'RIGHT');
   assert.ok(performance.now() - started < 200, `${Math.round(performance.now() - started)} ms`);
 });
+
+test('a tidied tree\'s connectors face along its direction: the parent\'s side toward its children, the child\'s toward its parent', async () => {
+  const { treeSides } = await import('../src/index.ts');
+  assert.deepEqual(Object.fromEntries(treeSides('r', scattered, 'RIGHT')), {
+    'r-a': { from_side: 'RIGHT', to_side: 'LEFT' }, 'r-b': { from_side: 'RIGHT', to_side: 'LEFT' }, 'r-d': { from_side: 'RIGHT', to_side: 'LEFT' },
+    'c-r': { from_side: 'LEFT', to_side: 'RIGHT' },
+  });
+  assert.deepEqual(treeSides('r', scattered, 'DOWN').get('r-a'), { from_side: 'BOTTOM', to_side: 'TOP' });
+  const both = treeSides('r', scattered, 'BOTH');
+  assert.deepEqual([both.get('r-b'), both.get('r-d'), both.get('c-r')], [
+    { from_side: 'RIGHT', to_side: 'LEFT' }, { from_side: 'LEFT', to_side: 'RIGHT' }, { from_side: 'RIGHT', to_side: 'LEFT' },
+  ]);
+});

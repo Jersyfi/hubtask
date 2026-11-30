@@ -13,6 +13,9 @@ import { LEVEL_GAP, SIBLING_GAP, box, center, facingSides, type Box, type Elemen
 /** The way a step goes along each side. */
 const WAY: Record<Side, { x: number; y: number }> = { TOP: { x: 0, y: -1 }, RIGHT: { x: 1, y: 0 }, BOTTOM: { x: 0, y: 1 }, LEFT: { x: -1, y: 0 } };
 
+/** The side that faces a side: a child's toward its parent. */
+export const OPPOSITE_SIDE: Readonly<Record<Side, Side>> = { TOP: 'BOTTOM', BOTTOM: 'TOP', LEFT: 'RIGHT', RIGHT: 'LEFT' };
+
 /** How many steps the collision rule takes at most before the box stays where the last put it. */
 const MOST_STEPS = 50;
 

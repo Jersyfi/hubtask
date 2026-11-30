@@ -48,5 +48,5 @@ export {
 } from './text.ts';
 export type { Chip, ChipName, FontKey, Measurer, Paragraph, PlacedRun, Run, TextAlign, TextBox, TextLayout, TextLine, WordsBox } from './text.ts';
 export type { CardWords, Colours, PictureOptions } from './svg.ts';
-export { LEVEL_GAP, SIBLING_GAP, tidyTree } from './tree.ts';
+export { LEVEL_GAP, SIBLING_GAP, tidyTree, treeSides } from './tree.ts';
 export type { TreeDirection } from './tree.ts';
