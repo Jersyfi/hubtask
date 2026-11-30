@@ -525,8 +525,8 @@ dismissed; beside the four status tones it takes `neutral`, a note that reports 
 change reaches, where a hub started from), on the neutral surface without a rule. `ParameterTable` is a **`Table` underneath**, with *required* as a word (rule 3) and a
 deprecated field marked and kept.
 
-### Wave 5 — the shell (17)
-AppBar · NavDrawer · BottomBar · ViewBar · PageHeader · DetailPane · Logo · ResizeHandle · NavItem · NavGroup · NavFlyout · NavLevel · ProductTile · MoveCheck · BrowseStack · Sheet · UnreadDot
+### Wave 5 — the shell (18)
+AppBar · NavDrawer · BottomBar · ViewBar · PageHeader · DetailPane · MainPanel · Logo · ResizeHandle · NavItem · NavGroup · NavFlyout · NavLevel · ProductTile · MoveCheck · BrowseStack · Sheet · UnreadDot
 
 The five that hold every page up ([ADR-0061](../adr/ADR-0061-page-anatomy-and-the-shell.md)), and
 the mark the bar carries; how the product uses them is §11.
@@ -576,6 +576,11 @@ the mark the bar carries; how the product uses them is §11.
 * **`DetailPane`** — the column beside the content from `large` up: a head with the type, a close
   and an "open as a page", and a slot. Below `large` it renders nothing and the caller navigates. An
   `aside` landmark with its own heading; it takes no focus and is not a dialog.
+* **`MainPanel`** — a chooser opened from the sidebar, drawn by the frame where the page would be:
+  the surface raised as an overlay, a head with its heading and a close, and a slot (scene #s10e,
+  the hub's ＋ Add). A region with its heading, not a dialog: the sidebar beside it stays usable,
+  nothing is inert and there is no scrim. Its first field takes the focus once it is drawn;
+  `Escape` closes it as the weakest layer, and the focus goes back to what opened it.
 * **`ResizeHandle`** — the edge a person drags to widen or narrow a region: the navigation column
   and the entry panel. A `separator` with its value; the arrows move it, Home and End go to its
   bounds, a double-click puts the default back. It owns no width: the region does, and the device
