@@ -31,6 +31,7 @@
   import { BASE, lockOf, markOf, productCodes, workspaceOptions } from '../product/catalogue.ts';
   import { changesOf, isChangedHere, startedFrom } from '../product/hub.ts';
   import { bundleFrom } from '../product/bundle.ts';
+  import { isOffered } from '../product/addsheet.ts';
   import ValueSource from './ValueSource.svelte';
   import ViewAsFile from '../settings/ViewAsFile.svelte';
   import SectionFindings from '../settings/SectionFindings.svelte';
@@ -390,7 +391,8 @@
   {:else}
     {#if hubId}
       <!-- A hub's Settings → Products (scene #s10f): where it started, the base first, each product
-           in use a card with its options, then those not in use, which the inventory switched here. -->
+           in use a card with its options, then those not in use and allowed, which the inventory
+           switched here. -->
       {#if started}
         <div data-started-from>
           <Callout tone="neutral" icon="layers">
@@ -412,10 +414,12 @@
           {@render hubCard(state)}
         {/each}
       </div>
-      {#if all.some((state) => !state.on)}
+      <!-- What the workspace does not allow is not offered here, as on ＋ Add (UC-WRK-50 check 9, P-05). -->
+      {@const notInUse = all.filter((state) => isOffered(state, manifest.value?.modules_on))}
+      {#if notInUse.length > 0}
         <p class="label" id="not-in-use">{t('app.products.not_in_use')}</p>
         <div class="grid products" role="group" aria-labelledby="not-in-use" data-not-in-use>
-          {#each all.filter((state) => !state.on) as state (state.module)}
+          {#each notInUse as state (state.module)}
             {@render hubCard(state)}
           {/each}
         </div>

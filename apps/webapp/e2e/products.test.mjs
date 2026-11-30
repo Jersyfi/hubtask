@@ -189,6 +189,8 @@ function hubBackend() {
     { module: 'PLANNING', on: true, source: 'WORKSPACE', options: planning },
     { module: 'KNOWLEDGE', on: true, source: 'WORKSPACE', options: wiki, bundle: 'kanban@2' },
     { module: 'TIME', on: false, source: 'WORKSPACE', options: [] },
+    { module: 'GOALS', on: false, source: 'WORKSPACE', options: [] },
+    { module: 'WHITEBOARD', on: false, source: 'PLAN', locked_by: 'PLAN', options: [] },
   ];
   const templates = [
     { key: 'kanban', version: 2, name: 'Kanban team', origin: 'WORKSPACE', provenance: 'kanban@2', document: {}, created_at: '2026-11-01T00:00:00Z', update_available: false, taken_version: 2 },
@@ -214,7 +216,12 @@ function hubBackend() {
 }
 
 async function hubProducts(browser) {
-  const walk = await productWalk(browser, { modules: ['WORKFLOWS', 'PLANNING', 'KNOWLEDGE'], answer: hubBackend() });
+  // The workspace allows Goals as well; the hub does not use it. Time is off at the workspace and
+  // Whiteboards locked by the plan.
+  const walk = await productWalk(browser, {
+    modules: ['WORKFLOWS', 'PLANNING', 'KNOWLEDGE', 'GOALS'], answer: hubBackend(),
+    placeModules: () => ['WORKFLOWS', 'PLANNING', 'KNOWLEDGE'],
+  });
   await walk.page.goto(`${served.origin}/hubs/${HOUSE}/settings/modules`);
   await walk.page.locator('[data-module="PLANNING"]').getByRole('switch').first().waitFor({ timeout: 10_000 });
   assert.equal(await walk.page.locator('[data-module="PLANNING"]').getByRole('heading', { level: 3, name: 'Planning' }).count(), 1, 'Planning is not drawn as a card');
@@ -253,7 +260,20 @@ test('chromium: a hub\'s Settings → Products says where it started, Lists and 
   await wiki.getByText('2 changes', { exact: true }).waitFor();
   await wiki.locator('[data-option="comments"]').getByText('Changed: off here', { exact: true }).waitFor();
   await wiki.locator('[data-option="verification"]').getByText('Changed: on here', { exact: true }).waitFor();
-  await page.locator('[data-not-in-use] [data-module="TIME"]').getByRole('switch', { name: 'On in this hub' }).waitFor();
+  const goals = page.locator('[data-not-in-use] [data-module="GOALS"]').getByRole('switch', { name: 'On in this hub' });
+  await goals.waitFor();
+  assert.equal(await goals.getAttribute('aria-disabled'), null, 'a product the workspace allows cannot be switched on here');
+  assert.deepEqual(walk.errors(), []);
+});
+
+test('chromium: a hub\'s Settings → Products does not offer a product the workspace does not allow (UC-WRK-50 check 9)', async (t) => {
+  const walk = await hubProducts(await sharedChromium(t));
+  t.after(walk.close);
+  const { page } = walk;
+  await page.locator('[data-not-in-use] [data-module="GOALS"]').waitFor({ timeout: 5_000 });
+  const names = await page.getByRole('article').getByRole('heading', { level: 3 }).allTextContents();
+  assert.deepEqual(names, ['Lists', 'Notes', 'Workflows', 'Planning', 'Wiki', 'Goals'], 'a product off at the workspace or locked by the plan is offered in the hub');
+  assert.equal(await page.locator('[data-module="TIME"], [data-module="WHITEBOARD"]').count(), 0, 'a product the workspace does not allow is drawn in the hub');
   assert.deepEqual(walk.errors(), []);
 });
 
