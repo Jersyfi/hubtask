@@ -4,7 +4,8 @@
 // Choosing on the board (specification-client.md §5.2, §11.2, §11.3, §15.2): UC-CNV-01 check 21
 // (a drag on the empty board draws the selection box; the board moves with the wheel, the held
 // space bar and the middle button), UC-CNV-01 check 24 (from four fifths of a limit the board
-// says how full it is), UC-CNV-04 check 9 (the object's menu). Mouse and keyboard; Chromium.
+// says how full it is), UC-CNV-04 check 9 (the object's menu), UC-CNV-01 check 15 (rotation), UC-CNV-04
+// checks 8, 11 and 12 (align, distribute and equal gaps; a frame that carries; a lock). Mouse and keyboard; Chromium.
 // The looks of scenes select and states the walks hold: the locked mark and the Unlock word, a
 // stroke's grips, a chosen connector's head in the accent, the saving state's words.
 
@@ -85,6 +86,15 @@ async function open(browser, { elements = ELEMENTS, limits = {}, width = 1440, h
       // The server measures the stored scene; past its limit it refuses the save whole.
       // As `Scene.go` does: a stroke's point outside its box is refused.
       const outside = (body.elements ?? []).some((e) => e.kind === 'STROKE' && (e.points ?? []).some((v, i) => v < 0 || v > (i % 2 === 0 ? e.width : e.height)));
+      // As `Scene.go` does: a rotation outside [0, 360) and a slide that is not a whole number from 1 are refused.
+      const turn = (body.elements ?? []).some((e) => e.rotation !== undefined && !(e.rotation >= 0 && e.rotation < 360));
+      const slide = (body.elements ?? []).some((e) => e.slide !== undefined && !(Number.isInteger(e.slide) && e.slide >= 1 && e.slide <= 5000));
+      if (turn || slide) {
+        const code = turn ? 'whiteboards.element_rotation_invalid' : 'whiteboards.frame_slide_invalid';
+        return route.fulfill({ status: 422, contentType: 'application/problem+json', body: JSON.stringify({
+          type: 'about:blank', title: 'validation.failed', status: 422, code: 'validation.failed', detail_code: code, params: {}, field_errors: [{ path: '/elements', code }],
+        }) });
+      }
       if (outside) {
         return route.fulfill({ status: 422, contentType: 'application/problem+json', body: JSON.stringify({
           type: 'about:blank', title: 'validation.failed', status: 422, code: 'validation.failed', detail_code: 'whiteboards.stroke_points_invalid',
@@ -248,7 +258,13 @@ test('chromium: a right click and Shift+F10 open the object\'s menu, each act wi
   const named = Object.fromEntries(items);
   // The scene's order and groups (scene arrange); Add to the selection closes the second group,
   // the note's own act stands before the order.
-  assert.deepEqual(items.map(([label]) => label), ['Copy', 'Duplicate', 'Task from it', 'Comment', 'Connect to…', 'Add to the selection', 'Edit the words', 'To the front', 'To the back', 'Lock in place', 'Delete']);
+  assert.deepEqual(items.map(([label]) => label), [
+    'Copy', 'Duplicate', 'Task from it', 'Comment', 'Connect to…', 'Add to the selection', 'Edit the words',
+    'One layer forward', 'One layer back', 'To the very front', 'To the very back', 'Rotate by 90°', 'Lock in place', 'Delete',
+  ]);
+  // The order acts carry their keys; Rotate by 90° has none (§11.4).
+  assert.deepEqual([named['One layer forward'], named['One layer back'], named['To the very front'], named['To the very back']], [']', '[', 'Shift+]', 'Shift+[']);
+  assert.equal(named['Rotate by 90°'], null);
   assert.equal(await menu.getByRole('separator').count(), 4, 'the menu is not in its five groups');
   assert.equal(named.Copy, 'Meta+C Control+C', 'Copy does not carry its keys');
   // The keys drawn once, key by key, as the palette draws a row's: the list's first way (scene arrange).
@@ -353,14 +369,14 @@ test('chromium: several chosen have one box with eight grips; a grip sizes them 
   const browser = await sharedChromium(t);
   const { page, context, failures, saved, canvas } = await open(browser);
   t.after(() => context.close());
-  // One note: eight grips and three quick handles, the top one waiting for the turn's place.
+  // One note: eight grips, the turn above, and three quick handles: the top side's middle is the turn's (§5.8).
   let at = await screenOf(page, 80, 70);
   await page.mouse.click(at.x, at.y);
   const set = canvas.locator('[data-handle-set]');
   await set.waitFor({ timeout: 5_000 });
   assert.equal(await set.count(), 1);
   assert.deepEqual(await set.locator('[data-handle]').evaluateAll((all) => all.map((h) => h.getAttribute('data-handle')).sort()),
-    ['e', 'n', 'ne', 'nw', 'quick-e', 'quick-n', 'quick-s', 'quick-w', 's', 'se', 'sw', 'w']);
+    ['e', 'n', 'ne', 'nw', 'quick-e', 'quick-s', 'quick-w', 'rotate', 's', 'se', 'sw', 'w']);
   // The outline stands 2 px outside the note's edge, clear of it; the grips stand on the edge (scene select).
   const corner = await screenOf(page, 0, 0);
   const outline = await set.locator('rect.outline').boundingBox();
@@ -369,12 +385,12 @@ test('chromium: several chosen have one box with eight grips; a grip sizes them 
   const nw = await set.locator('[data-handle=nw] .mark').boundingBox();
   assert.ok(Math.abs(nw.x + nw.width / 2 - corner.x) < 0.6, 'the corner grip does not stand on the note\'s corner');
 
-  // Two notes boxed: one box round both, its grips and no quick handle.
+  // Two notes boxed: one box round both, its grips and the turn, and no quick handle (§5.2).
   // From below the end of the two, where the bar above the first does not stand.
   const release = await drag(page, { x: 400, y: 160 }, { x: -20, y: -20 });
   await release();
   assert.equal(await set.count(), 1, 'several chosen do not share one box');
-  assert.deepEqual(await set.locator('[data-handle]').evaluateAll((all) => all.map((h) => h.getAttribute('data-handle')).sort()), ['e', 'n', 'ne', 'nw', 's', 'se', 'sw', 'w']);
+  assert.deepEqual(await set.locator('[data-handle]').evaluateAll((all) => all.map((h) => h.getAttribute('data-handle')).sort()), ['e', 'n', 'ne', 'nw', 'rotate', 's', 'se', 'sw', 'w']);
   // The end grip of the box 0–380 dragged to 760: both double in width, the second moves out to 440.
   const grip = await set.locator('[data-handle=e]').boundingBox();
   const to = await screenOf(page, 760, 70);
@@ -737,5 +753,221 @@ test('chromium: the bar holds each kind\'s row in the concept\'s order, the lock
   // Shift and a click choose; they select none of the words drawn as the page's text.
   assert.equal(await page.evaluate(() => String(window.getSelection()).trim()), '', 'choosing selected the words as text');
   assert.equal(await canvas.locator('[data-handle-set]').count(), 1);
+  assert.deepEqual(failures, []);
+});
+
+const patched = (page) => page.waitForResponse((response) => response.request().method() === 'PATCH' && response.url().endsWith(BOARD_ID), { timeout: 10_000 });
+const savedOf = (saved) => Object.fromEntries(saved.at(-1).elements.map((e) => [e.id, e]));
+
+test('chromium: the turn turns a note a quarter, with Shift in steps of 15°, and Rotate by 90° adds a quarter; the turned note is hit where it is drawn (UC-CNV-01 check 15)', async (t) => {
+  const browser = await sharedChromium(t);
+  const { page, context, failures, saved, canvas } = await open(browser);
+  t.after(() => context.close());
+  // Review demo stands at 640–800 × 0–140, its centre (720, 70).
+  let at = await screenOf(page, 720, 70);
+  await page.mouse.click(at.x, at.y);
+  const turn = canvas.locator('[data-handle=rotate]');
+  await turn.waitFor({ timeout: 5_000 });
+  const knob = await turn.boundingBox();
+  const right = await screenOf(page, 900, 70);
+  await page.mouse.move(knob.x + knob.width / 2, knob.y + knob.height / 2);
+  await page.mouse.down();
+  await page.mouse.move((knob.x + right.x) / 2, (knob.y + right.y) / 2, { steps: 4 });
+  await page.mouse.move(right.x, right.y, { steps: 4 });
+  await page.mouse.up();
+  await patched(page);
+  assert.equal(Math.round(savedOf(saved).n3.rotation), 90, 'the drag from above the centre to its end side was no quarter turn');
+  assert.deepEqual([savedOf(saved).n3.x, savedOf(saved).n3.y], [640, 0], 'a turn moved the note');
+  const note = canvas.locator('g.object.sticky', { hasText: 'Review demo' });
+  assert.match(await note.getAttribute('transform'), /^rotate\(90(\.\d+)? 720 70\)$/u, 'the note is not drawn turned about its centre');
+  // Turned, the box and its grips turn with it.
+  assert.match(await canvas.locator('[data-handle-set]').getAttribute('transform'), /^rotate\(90/u, 'the selection box did not turn with the note');
+
+  // A press below its unturned foot, inside the turned note, chooses it; one beside its unturned side does not.
+  await page.keyboard.press('Escape');
+  at = await screenOf(page, 720, 148);
+  await page.mouse.click(at.x, at.y);
+  assert.deepEqual(await chosen(canvas), ['Review demo'], 'the turned note was not hit where it is drawn');
+  at = await screenOf(page, 795, 10);
+  await page.mouse.click(at.x, at.y);
+  assert.deepEqual(await chosen(canvas), [], 'a press outside the turned note chose it');
+
+  // With Shift the turn snaps to 15°.
+  at = await screenOf(page, 720, 70);
+  await page.mouse.click(at.x, at.y);
+  const knob2 = await turn.boundingBox();
+  const aside = await screenOf(page, 700, 300);
+  await page.mouse.move(knob2.x + knob2.width / 2, knob2.y + knob2.height / 2);
+  await page.keyboard.down('Shift');
+  await page.mouse.down();
+  await page.mouse.move(aside.x, aside.y, { steps: 6 });
+  await page.mouse.up();
+  await page.keyboard.up('Shift');
+  await patched(page);
+  const snapped = savedOf(saved).n3.rotation;
+  assert.ok(snapped % 15 === 0 && snapped >= 0 && snapped < 360, `with Shift the turn stood at ${snapped}`);
+
+  // Rotate by 90° from the object's menu.
+  await page.mouse.click(at.x, at.y, { button: 'right' });
+  await page.getByRole('menuitem', { name: 'Rotate by 90°' }).click();
+  await patched(page);
+  assert.equal(savedOf(saved).n3.rotation, (snapped + 90) % 360, 'Rotate by 90° did not add a quarter');
+  assert.deepEqual(failures, []);
+});
+
+test('chromium: a locked note is not taken off, dragged or moved by key, and says so; taken with another, it stays and the toast counts it (W-10, UC-CNV-04 check 12)', async (t) => {
+  const browser = await sharedChromium(t);
+  const locked = ELEMENTS.map((e) => (e.id === 'n4' ? { ...e, locked: true } : e));
+  const { page, context, failures, saved, canvas } = await open(browser, { elements: locked });
+  t.after(() => context.close());
+  const flaky = canvas.locator('g.object.sticky', { hasText: 'Flaky tests' });
+  const place = () => flaky.locator('path').first().evaluate((path) => { const b = path.getBBox(); return [b.x, b.y]; });
+  assert.equal(await canvas.locator('[data-lock-mark]').count(), 1, 'the lock is not marked');
+  let at = await screenOf(page, 80, 390);
+  await page.mouse.click(at.x, at.y);
+  await canvas.focus();
+  await page.keyboard.press('Delete');
+  await page.getByText('Locked: unlock it first to change it.').first().waitFor({ timeout: 5_000 });
+  assert.equal(await flaky.count(), 1, 'Delete took the locked note off');
+  await page.keyboard.press('ControlOrMeta+x');
+  assert.equal(await flaky.count(), 1, 'Cut took the locked note off');
+  // Its words are not opened to change.
+  await page.mouse.dblclick(at.x, at.y);
+  assert.equal(await page.locator('textarea.editor').count(), 0, 'a double click opened the locked note\'s words');
+  await page.keyboard.press('ArrowRight');
+  assert.deepEqual(await place(), [0, 320], 'an arrow moved the locked note');
+  const release = await drag(page, { x: 80, y: 390 }, { x: 300, y: 500 });
+  await release();
+  assert.deepEqual(await place(), [0, 320], 'a drag moved the locked note');
+
+  // With another chosen, Delete takes the other and leaves the locked one, and says how many stayed.
+  at = await screenOf(page, 720, 70);
+  await page.keyboard.down('Shift');
+  await page.mouse.click(at.x, at.y);
+  await page.keyboard.up('Shift');
+  await canvas.focus();
+  await page.keyboard.press('Delete');
+  await page.getByText('1 locked stayed on the board.').first().waitFor({ timeout: 5_000 });
+  await patched(page);
+  const ids = saved.at(-1).elements.map((e) => e.id);
+  assert.ok(ids.includes('n4') && !ids.includes('n3'), `the save holds ${ids.join(', ')}`);
+  assert.deepEqual(failures, []);
+});
+
+test('chromium: a frame dragged by its name carries what lies wholly in it; a frame drawn by dragging keeps its size and lies under the note in it (UC-CNV-04 check 11, L-6)', async (t) => {
+  const browser = await sharedChromium(t);
+  const { page, context, failures, saved, canvas } = await open(browser);
+  t.after(() => context.close());
+  // The frame's name stands above its box at -40, -60.
+  const release = await drag(page, { x: 0, y: -72 }, { x: 100, y: -22 });
+  await release();
+  await patched(page);
+  let byId = savedOf(saved);
+  assert.deepEqual([byId.f1.x, byId.f1.y], [60, -10], 'the frame did not move with its name');
+  assert.deepEqual([byId.n1.x, byId.n1.y, byId.n2.x, byId.n2.y], [100, 50, 320, 50], 'the notes in the frame did not move with it');
+  assert.deepEqual([byId.n3.x, byId.n4.x], [640, 0], 'what lies outside the frame moved');
+
+  // F, then a drag round the note at 0–160 × 320–460.
+  await canvas.focus();
+  await page.keyboard.press('Escape');
+  await page.keyboard.press('f');
+  const draw = await drag(page, { x: -30, y: 290 }, { x: 300, y: 520 });
+  assert.equal(await canvas.locator('[data-board-framing]').count(), 1, 'the frame being drawn is not shown');
+  await draw();
+  await patched(page);
+  byId = savedOf(saved);
+  const made = saved.at(-1).elements.find((e) => e.kind === 'FRAME' && e.id !== 'f1');
+  assert.deepEqual([made.x, made.y, made.width, made.height], [-30, 290, 330, 230], 'the frame did not keep the size it was drawn to');
+  const order = saved.at(-1).elements.map((e) => e.id);
+  assert.ok(order.indexOf(made.id) < order.indexOf('n4'), 'the new frame is saved over the note it holds');
+  assert.ok(await canvas.evaluate((svg, id) => {
+    const frames = [...svg.querySelectorAll('g.frame')];
+    const note = [...svg.querySelectorAll('g.object.sticky')].find((g) => g.textContent.includes('Flaky tests'));
+    return frames.length === 2 && !!note && frames.every((frame) => !!(frame.compareDocumentPosition(note) & Node.DOCUMENT_POSITION_FOLLOWING));
+  }, made.id), 'a frame is drawn over the note it holds');
+  assert.deepEqual(failures, []);
+});
+
+test('chromium: the frames pane presents the frames in order and reorders them by Move up and by Alt+↓ on a row, writing each slide (§10.3)', async (t) => {
+  const browser = await sharedChromium(t);
+  const frames = [
+    { id: 'fa', kind: 'FRAME', x: 0, y: 0, width: 400, height: 300, text: 'Alpha' },
+    { id: 'fb', kind: 'FRAME', x: 600, y: 0, width: 400, height: 300, text: 'Beta' },
+    { id: 'fc', kind: 'FRAME', x: 1200, y: 0, width: 400, height: 300, text: 'Gamma' },
+    { id: 'in-b', kind: 'STICKY', x: 640, y: 40, width: 160, height: 140, text: 'In Beta', color_token: 'green' },
+  ];
+  const { page, context, failures, saved } = await open(browser, { elements: frames });
+  t.after(() => context.close());
+  await page.locator('[data-board-sheet=frames]').click();
+  const pane = page.locator('[data-board-part=frames]');
+  await pane.waitFor({ timeout: 5_000 });
+  assert.equal(await page.locator('#board-sheet-title').textContent(), 'Frames · 3');
+  const names = () => pane.locator('.row-name').allTextContents();
+  assert.deepEqual(await names(), ['Alpha', 'Beta', 'Gamma'], 'without slides the frames are not in reading order');
+  assert.ok((await pane.locator('[data-board-frame-row=fb]').textContent()).includes('1 objects'), 'a row does not count what its frame holds');
+
+  await pane.getByRole('button', { name: 'More for Gamma' }).click();
+  await page.getByRole('menuitem', { name: /^Move up/u }).click();
+  await patched(page);
+  assert.deepEqual(await names(), ['Alpha', 'Gamma', 'Beta']);
+  let byId = savedOf(saved);
+  assert.deepEqual([byId.fa.slide, byId.fc.slide, byId.fb.slide], [1, 2, 3], 'Move up did not write the slides');
+
+  await pane.locator('[data-board-frame-row=fa]').focus();
+  await page.keyboard.press('Alt+ArrowDown');
+  await page.waitForFunction(() => document.querySelector('[data-board-part=frames] .row-name')?.textContent === 'Gamma', null, { timeout: 5_000 });
+  assert.deepEqual(await names(), ['Gamma', 'Alpha', 'Beta']);
+  assert.equal(await page.evaluate(() => document.activeElement?.getAttribute('data-board-frame-row')), 'fa', 'the focus did not stay on the moved row');
+  await patched(page);
+  byId = savedOf(saved);
+  assert.deepEqual([byId.fc.slide, byId.fa.slide, byId.fb.slide], [1, 2, 3], 'Alt+↓ did not write the slides');
+  // Alt with an arrow in the pane resizes nothing on the board.
+  assert.deepEqual([byId.fa.width, byId.fa.height], [400, 300]);
+  assert.deepEqual(failures, []);
+});
+
+test('chromium: several are distributed and aligned from the bar\'s popover; a dragged note snaps to equal gaps and shows them (UC-CNV-04 check 8)', async (t) => {
+  const browser = await sharedChromium(t);
+  const { page, context, failures, saved } = await open(browser);
+  t.after(() => context.close());
+  // The three notes of the first row, wholly in the box; the frame round two of them is not.
+  const release = await drag(page, { x: 820, y: 170 }, { x: -20, y: -20 });
+  await release();
+  const bar = page.getByRole('toolbar', { name: 'Several chosen · 3' });
+  await bar.waitFor({ timeout: 5_000 });
+  await bar.getByRole('button', { name: 'Distribute' }).click();
+  const panel = page.locator('[data-board-arrange]');
+  await panel.waitFor({ timeout: 5_000 });
+  assert.deepEqual(await panel.getByRole('button').evaluateAll((all) => all.map((each) => each.getAttribute('aria-label') ?? each.textContent.trim())), [
+    'Align left', 'Align centres', 'Align right', 'Align top', 'Align middles', 'Align bottom', 'Distribute across', 'Distribute down',
+  ]);
+  await panel.getByRole('button', { name: 'Distribute across' }).click();
+  await patched(page);
+  assert.equal(savedOf(saved).n2.x, 320, 'the middle note does not stand with equal gaps between the first and the last');
+  await bar.getByRole('button', { name: 'Align' }).click();
+  await panel.getByRole('button', { name: 'Align right' }).click();
+  await patched(page);
+  const byId = savedOf(saved);
+  assert.deepEqual([byId.n1.x, byId.n2.x, byId.n3.x], [640, 640, 640], 'Align right did not line up the ends');
+  assert.deepEqual(failures, []);
+});
+
+test('chromium: a note dragged beside two others snaps to the gap between them and draws both gaps with their measure (UC-CNV-04 check 8)', async (t) => {
+  const browser = await sharedChromium(t);
+  const row = [
+    { id: 'a', kind: 'STICKY', x: 0, y: 0, width: 100, height: 80, text: 'One', color_token: 'green' },
+    { id: 'b', kind: 'STICKY', x: 124, y: 0, width: 100, height: 80, text: 'Two', color_token: 'green' },
+    { id: 'm', kind: 'STICKY', x: 400, y: 200, width: 100, height: 80, text: 'Three', color_token: 'lime' },
+  ];
+  const { page, context, failures, saved, canvas } = await open(browser, { elements: row });
+  t.after(() => context.close());
+  // Dropped 3 past a gap of 24 after Two, and 2 below the row: it snaps to x 248.
+  const release = await drag(page, { x: 450, y: 240 }, { x: 301, y: 42 });
+  const marks = await canvas.locator('[data-board-gap]').evaluateAll((all) => all.map((g) => g.getAttribute('data-board-gap')));
+  assert.deepEqual(marks, ['24', '24'], 'the equal gaps are not drawn while moving');
+  await release();
+  assert.equal(await canvas.locator('[data-board-gap]').count(), 0, 'the gaps stayed after the drop');
+  await patched(page);
+  assert.equal(savedOf(saved).m.x, 248, 'the note did not snap to the equal gap');
   assert.deepEqual(failures, []);
 });

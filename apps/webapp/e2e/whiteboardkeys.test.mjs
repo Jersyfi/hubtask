@@ -7,7 +7,7 @@
 // and shortcuts lists them, a pane takes the focus and gives it back on Escape, the map takes the
 // arrows, a chosen text shows its box, and a reader keeps select and hand. Every family adds its
 // own keys here: the zoom, fit and view keys, Alt+arrows resizing and Shift+F10's menu among
-// them. Keyboard only; Chromium.
+// them, the order keys and the group keys. Keyboard only; Chromium.
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -172,7 +172,7 @@ test('chromium: Help and shortcuts lists the board\'s keys by where they act, fr
   const section = dialog.getByRole('region', { name: 'On a whiteboard' }).or(dialog.locator('[data-help-board]'));
   await section.first().waitFor();
   const headings = await dialog.locator('[data-help-board] h4').allTextContents();
-  assert.deepEqual(headings, ['Tools', 'On the board', 'Chosen objects', 'While writing']);
+  assert.deepEqual(headings, ['Tools', 'On the board', 'Chosen objects', 'While writing', 'In the frames pane']);
   // Every key of today, in the order of the places they act; the keys of each row a key at a time.
   const rows = await dialog.locator('[data-help-board] .row').evaluateAll((all) => all.map((row) => [
     row.querySelector('dt').textContent.trim(), [...row.querySelectorAll('dd kbd')].map((key) => key.textContent.trim()).join(' '),
@@ -186,7 +186,10 @@ test('chromium: Help and shortcuts lists the board\'s keys by where they act, fr
     ['With nothing chosen, move the board by 50 or 250 pixels', '←↑↓→ Shift ←↑↓→'],
     ['Edit the words, open a card or a file', 'Enter'], ['Delete', 'Delete Backspace'], ['Move by 10', '←↑↓→'], ['Move by 50', 'Shift ←↑↓→'],
     ['Resize by 10', 'Alt ←↑↓→'], ['Resize by 50', 'Alt Shift ←↑↓→'], ['Lock or unlock', '⌘ Shift L Ctrl Shift L'], ['The object\'s menu', 'Shift F10 Menu'],
+    ['One layer forward', ']'], ['One layer back', '['], ['To the very front', 'Shift ]'], ['To the very back', 'Shift ['],
+    ['Group', '⌘ G Ctrl G'], ['Undo the group', '⌘ Shift G Ctrl Shift G'],
     ['New line', 'Enter'], ['Done, the object stays chosen', 'Esc'], ['Done, and a note beside it, in a note or a shape', 'Tab'],
+    ['Frame up', 'Alt ↑'], ['Frame down', 'Alt ↓'],
   ]);
   assert.ok((await dialog.locator('[data-help-board]').textContent()).includes('On a whiteboard, C is the comment tool.'));
   assert.ok((await dialog.locator('[data-help-board]').textContent()).includes('In the words of a note, a shape or a text.'));
@@ -591,5 +594,48 @@ test('chromium: the palette lists the board\'s acts with their keys, and a row r
   await lock.waitFor({ timeout: 5_000 });
   assert.equal(await lock.getAttribute('aria-keyshortcuts'), 'Meta+Shift+L Control+Shift+L');
   await page.keyboard.press('Escape');
+  assert.deepEqual(failures, []);
+});
+
+test('chromium: ] and [ order the chosen note past the one it overlaps, Shift to either end; Ctrl or ⌘ G groups and Shift+G ungroups; the board saves each (§11.4)', async (t) => {
+  const browser = await sharedChromium(t);
+  const stack = [
+    { id: 'low', kind: 'STICKY', x: 0, y: 0, width: 180, height: 150, text: 'Under', color_token: 'green' },
+    { id: 'high', kind: 'STICKY', x: 90, y: 60, width: 180, height: 150, text: 'Over', color_token: 'amber' },
+  ];
+  const { page, context, failures, saved } = await open(browser, { elements: stack });
+  t.after(() => context.close());
+  const canvas = page.getByRole('application');
+  const order = () => canvas.locator('g.object.sticky').allTextContents().then((all) => all.map((each) => each.trim()));
+  const savedOrder = () => saved.at(-1).elements.map((e) => e.id);
+  const patched = () => page.waitForResponse((response) => response.request().method() === 'PATCH' && response.url().endsWith(BOARD_ID), { timeout: 10_000 });
+  await page.waitForFunction(() => document.querySelector('[data-board-status]')?.textContent.includes('Saved'), null, { timeout: 5_000 });
+  await canvas.focus();
+  await page.keyboard.press('Tab');
+  assert.deepEqual(await order(), ['Under', 'Over']);
+  await page.keyboard.press(']');
+  assert.deepEqual(await order(), ['Over', 'Under'], '] did not bring the note one layer forward');
+  await patched();
+  assert.deepEqual(savedOrder(), ['high', 'low'], 'the save is not in the new order');
+  await page.keyboard.press('[');
+  assert.deepEqual(await order(), ['Under', 'Over'], '[ did not take the note one layer back');
+  await page.keyboard.press('Shift+]');
+  assert.deepEqual(await order(), ['Over', 'Under'], 'Shift+] did not bring it to the front');
+  await page.keyboard.press('Shift+[');
+  assert.deepEqual(await order(), ['Under', 'Over'], 'Shift+[ did not take it to the back');
+  // Ctrl or ⌘ [ is the sidebar's: it does not order the board.
+  await page.keyboard.press('Control+[');
+  assert.deepEqual(await order(), ['Under', 'Over']);
+  await patched();
+  assert.deepEqual(savedOrder(), ['low', 'high']);
+
+  await page.keyboard.press('ControlOrMeta+a');
+  await page.keyboard.press('ControlOrMeta+g');
+  await patched();
+  const groups = saved.at(-1).elements.map((e) => e.group);
+  assert.ok(groups[0] && groups[0] === groups[1], `Ctrl/⌘ G did not group the two: ${groups.join(', ')}`);
+  await page.keyboard.press('ControlOrMeta+Shift+g');
+  await patched();
+  assert.deepEqual(saved.at(-1).elements.map((e) => e.group ?? null), [null, null], 'Ctrl/⌘ Shift+G did not undo the group');
   assert.deepEqual(failures, []);
 });
