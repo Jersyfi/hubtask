@@ -37,6 +37,7 @@ export function pictureColours(): Colours {
   return {
     paper: light.bg.surface,
     ink: light.text.primary,
+    link: light.text.brand,
     line: light.text.secondary,
     surface: light.bg.raised,
     label: (token) => (BOARD_COLOURS as readonly string[]).includes(token) ? light.label[token as LabelName].bg : undefined,

@@ -57,13 +57,20 @@ export interface Colours {
   label: (token: string) => string | undefined;
   /** A label token's ink by its name: the edge of a frame of that colour. */
   labelInk?: (token: string) => string | undefined;
+  /** A link's words, as the screen draws them; the words' ink where it is not given. */
+  link?: string;
 }
+
+/** The weights the words were measured at (`specification-client.md` §4.2), written so a picture draws them so. */
+export interface Weights { text: string; bold: string }
 
 /** What a card shows in a picture: the entry as the reader sees it. */
 export interface CardWords { title: string; key?: string | null; completed?: boolean }
 
 export interface PictureOptions {
   colours: Colours;
+  /** The words' weights as the layout measured them; without them, plain words and bold at 600. */
+  weights?: Weights;
   title: string;
   /** The words a card shows; a card the reader cannot see is drawn without them. */
   card?: (entryId: string) => CardWords | undefined;
@@ -116,23 +123,24 @@ function words(text: string, x: number, y: number, width: number, size: number, 
 const COUNTED: Measurer = { epoch: 0, width: (text, font) => [...text].length * font.size * (font.bold ? 0.6 : 0.55) };
 
 /** A laid-out text as SVG: one text per line, one span per run at its measured place (§4.6). */
-function laidOut(layout: TextLayout, left: number, top: number, ink: string, sunken: string): string {
+function laidOut(layout: TextLayout, left: number, top: number, ink: string, sunken: string, link: string, weights?: Weights): string {
   const out: string[] = [];
   const size = layout.size;
   for (const line of layout.lines) {
     const y = top + line.baseline;
-    if (line.marker !== undefined && line.markerX !== undefined) out.push(`<text x="${n1(left + line.markerX)}" y="${n1(y)}" font-size="${size}" fill="${ink}">${escape(line.marker)}</text>`);
+    if (line.marker !== undefined && line.markerX !== undefined) out.push(`<text x="${n1(left + line.markerX)}" y="${n1(y)}" font-size="${size}"${weights ? ` font-weight="${escape(weights.text)}"` : ''} fill="${ink}">${escape(line.marker)}</text>`);
     for (const run of line.runs) {
       if (run.run.chip) out.push(`<rect x="${n1(left + run.x)}" y="${n1(y - 0.95 * size)}" width="${n1(run.width)}" height="${n1(1.25 * size)}" rx="${n1(CHIP_ROUND * size)}" fill="${sunken}"/>`);
     }
     const spans = line.runs.map((run) => {
       const marks = [
-        run.run.bold ? ' font-weight="600"' : '', run.run.italic ? ' font-style="italic"' : '',
+        run.run.bold ? ` font-weight="${escape(weights?.bold ?? '600')}"` : '', run.run.italic ? ' font-style="italic"' : '',
         run.run.strike || run.run.href ? ` text-decoration="${run.run.strike ? 'line-through' : 'underline'}"` : '',
+        run.run.href && !run.run.chip ? ` fill="${link}"` : '',
       ].join('');
       return `<tspan x="${n1(left + run.x + (run.run.chip ? CHIP_INSET * size : 0))}"${marks}>${escape(run.text)}</tspan>`;
     }).join('');
-    if (spans) out.push(`<text y="${n1(y)}" font-size="${size}" fill="${ink}" xml:space="preserve">${spans}</text>`);
+    if (spans) out.push(`<text y="${n1(y)}" font-size="${size}"${weights ? ` font-weight="${escape(weights.text)}"` : ''} fill="${ink}" xml:space="preserve">${spans}</text>`);
   }
   return out.join('');
 }
@@ -163,7 +171,7 @@ export function toSvg(elements: readonly Element[], options: PictureOptions): st
   const ownWords = (e: Element, ink: string) => {
     if (!e.text) return;
     const laid = layout(e);
-    parts.push(laidOut(laid, wordsBox(e).left, wordsTop(e, laid), ink, colours.surface));
+    parts.push(laidOut(laid, wordsBox(e).left, wordsTop(e, laid), ink, colours.surface, colours.link ?? ink, options.weights));
   };
   for (const e of elements) {
     const from = parts.length;

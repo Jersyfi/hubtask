@@ -63,6 +63,15 @@ class CanvasMeasurer implements Measurer {
   }
 }
 
+/** The weights words are measured at, from the design system (rule 15): what an exported picture writes. */
+export function faceWeights(): { text: string; bold: string } | undefined {
+  if (typeof document === 'undefined') return undefined;
+  const style = getComputedStyle(document.documentElement);
+  const text = style.getPropertyValue('--fw-text').trim();
+  const bold = style.getPropertyValue('--fw-semibold').trim();
+  return text && bold ? { text, bold } : undefined;
+}
+
 /** The board's measurer, one for the page. */
 export const measurer = new CanvasMeasurer();
 

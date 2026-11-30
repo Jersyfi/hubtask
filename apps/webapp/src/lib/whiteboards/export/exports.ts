@@ -14,7 +14,7 @@ import { toast } from '../../frame/toasts.svelte.ts';
 import { messages, t } from '../../i18n/i18n.svelte.ts';
 import { platform } from '../../platform/index.ts';
 import { renderProblem } from '../../problem.ts';
-import { measurer } from '../stage/measure.ts';
+import { faceWeights, measurer } from '../stage/measure.ts';
 import type { BoardStore } from '../store/BoardStore.svelte.ts';
 
 export type Which = 'board' | 'frame' | 'selection';
@@ -68,8 +68,9 @@ async function inlined(part: readonly Element[]): Promise<Map<string, string>> {
 async function svgOf(store: BoardStore, part: Which): Promise<string> {
   const shown = picture(store, part);
   const pictures = await inlined(shown);
+  const weights = faceWeights();
   return toSvg(shown, {
-    title: store.board.title, colours: pictureColours(), unavailable: t('app.whiteboards.card_unavailable'), unknown: t('app.whiteboards.kind_unknown'),
+    title: store.board.title, colours: pictureColours(), ...(weights ? { weights } : {}), unavailable: t('app.whiteboards.card_unavailable'), unknown: t('app.whiteboards.kind_unknown'),
     media: (id) => ({ href: pictures.get(id), name: media.fileNameOf(id) }),
     // The screen's lines (`specification-client.md` §4.6): laid out by the measurer the board draws with.
     layout: (e) => layoutOf(e, measurer, (ref) => store.chipName(ref)),
