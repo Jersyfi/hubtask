@@ -107,6 +107,11 @@ test('chromium: the ＋ of a plain list offers every layout and adds a board gro
   assert.equal(await bar.getByRole('link', { name: 'List' }).count(), 1, 'the list stays in the bar');
   for (const name of ['Open', 'Done']) await page.getByRole('region', { name, exact: true }).waitFor({ timeout: 5_000 });
   assert.equal(written.filter((each) => each.path.includes('buckets') || each.path.includes('columns')).length, 0, 'the list gets no columns');
+  // Under the board, the line that says the list has no columns of its own (#s10c 2).
+  assert.equal(
+    await page.getByRole('note').filter({ hasText: 'This list has no columns of its own. The board shows whether an entry is done.' }).count(), 1,
+    'the board says the list has no columns of its own',
+  );
   assert.deepEqual(errors(), []);
 });
 

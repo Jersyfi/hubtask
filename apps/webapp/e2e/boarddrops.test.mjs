@@ -2,9 +2,10 @@
 // Copyright (c) 2026 Jérôme Bastian Winkel
 
 // The writing drop (scene #s10c): UC-WRK-50 check 3. A board grouped by done, by person, by label,
-// by due date or by type writes the group a card is dropped on through `:drop-on-group`, by the
-// pointer and by the card's menu; Overdue and Later take no card and say why before anything is
-// written. The parent's drop is walked in boardbyparent.
+// by due date, by type, by a choice field or by the parent writes the group a card is dropped on
+// through `:drop-on-group`, by the pointer and by the card's menu; Overdue and Later take no card
+// and say why before anything is written. Grouped by due date, the board says whose calendar ends
+// This week. The lanes by parent are walked in boardbyparent.
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -21,6 +22,14 @@ const served = await serve(DIST);
 test.after(() => served.close());
 
 const [MATERIALS, URGENT] = LABELS;
+const [KITCHEN, HALL] = [
+  { id: '01a0e2e0-0000-7000-8000-000000006091', title: 'Kitchen works' },
+  { id: '01a0e2e0-0000-7000-8000-000000006092', title: 'Hall works' },
+];
+const ROOM = {
+  id: '01a0e2e0-0000-7000-8000-000000006093', collection_id: COLLECTION.id, key: 'room', name: 'Room', kind: 'SELECT',
+  options: ['Kitchen', 'Hall'], currency: null, is_required: false, applies_to: ['TASK'], version: 1,
+};
 const entry = (n, title, extra = {}) => ({
   id: `01a0e2e0-0000-7000-8000-0000000060${n}`, type: 'TASK', title, collection_id: COLLECTION.id,
   parent_id: null, depth: 0, order_key: `a${n}`, version: 1, number: Number(n), completion: { is_completed: false },
@@ -28,7 +37,7 @@ const entry = (n, title, extra = {}) => ({
 });
 const DUE = { OVERDUE: 'Fix the leak', TODAY: 'Order the tiles', THIS_WEEK: 'Book the electrician', LATER: 'Paint the hall', NONE: 'Measure the wall' };
 const rowsOf = () => [
-  entry('01', 'Order the tiles', { assignee_id: ACCOUNT.id, label_ids: [MATERIALS.id], entry_type: 'task', due: 'TODAY' }),
+  entry('01', 'Order the tiles', { assignee_id: ACCOUNT.id, label_ids: [MATERIALS.id], entry_type: 'task', due: 'TODAY', custom_fields: { room: 'Kitchen' }, parent_id: KITCHEN.id, depth: 1 }),
   entry('02', 'Book the electrician', { assignee_id: OTHER.id, label_ids: [URGENT.id], entry_type: 'bug', due: 'THIS_WEEK' }),
   entry('03', 'Fix the leak', { due: 'OVERDUE', entry_type: 'task' }),
   entry('04', 'Paint the hall', { due: 'LATER', entry_type: 'task' }),
@@ -42,28 +51,41 @@ const KEYS = {
   labels: (row) => (row.label_ids.length > 0 ? row.label_ids : [null]),
   due_bucket: (row) => [row.due],
   entry_type: (row) => [row.entry_type],
+  'custom_fields.room': (row) => [row.custom_fields?.room ?? null],
+  parent: (row) => [row.parent_id ?? null],
 };
-const ORDER = { due_bucket: ['OVERDUE', 'TODAY', 'THIS_WEEK', 'LATER', 'NONE'], is_completed: ['false', 'true'] };
-function grouped(field, rows) {
+const PARENTS = [KITCHEN, HALL];
+/** A parent's head as the server answers it on a group by parent. */
+const headOf = (key) => {
+  const parent = PARENTS.find((each) => each.id === key);
+  return parent ? { available: true, id: parent.id, title: parent.title, collection_id: COLLECTION.id, type: 'TASK', is_completed: false, progress: { done: 0, total: 1 } } : null;
+};
+const ORDER = {
+  due_bucket: ['OVERDUE', 'TODAY', 'THIS_WEEK', 'LATER', 'NONE'], is_completed: ['false', 'true'],
+  'custom_fields.room': ['Kitchen', 'Hall', null], parent: [KITCHEN.id, HALL.id, null],
+};
+function grouped(field, rows, week) {
   const keys = ORDER[field] ?? [...new Set(rows.flatMap(KEYS[field]))];
   const groups = keys.map((key) => {
     const held = rows.filter((row) => KEYS[field](row).includes(key));
-    return { key, head: null, count: held.length, data: held, page: done };
+    return { key, head: field === 'parent' ? headOf(key) : null, count: held.length, data: held, page: done };
   });
-  return { json: { data: [], groups, page: done, total: rows.length } };
+  return { json: { data: [], groups, page: done, total: rows.length, ...(field === 'due_bucket' ? { week } : {}) } };
 }
 const groupable = (field) => ({ field, operators: ['EQ'], sortable: false, groupable: true, nullable: true });
 
 /** The board of a plain collection, its columns by the field given through the view panel. */
-async function board(t, field) {
+async function board(t, field, { week = { ends_on: '2026-11-27', by: 'WORKSPACE' } } = {}) {
   const browser = await sharedChromium(t);
   const rows = rowsOf();
   const walk = await productWalk(browser, {
     // The types are read where Workflows is on (entrytypes.svelte.ts); the place runs no workflow.
     modules: ['WORKFLOWS'], width: 1440, height: 1000,
-    manifest: { query_fields: [...MANIFEST.query_fields, ...Object.keys(KEYS).map(groupable)] },
+    // The choice field is the collection's own, offered by its definition rather than the manifest.
+    manifest: { query_fields: [...MANIFEST.query_fields, ...Object.keys(KEYS).filter((key) => !key.startsWith('custom_fields.')).map(groupable)] },
     answer: (method, path, query, body) => {
-      if (path === '/items:query' && body?.scope?.container_id === COLLECTION.id && body.group_by?.field === field) return grouped(field, rows);
+      if (path === '/items:query' && body?.scope?.container_id === COLLECTION.id && body.group_by?.field === field) return grouped(field, rows, week);
+      if (path === '/custom-fields' && method === 'GET' && query.get('collection_id') === COLLECTION.id) return { json: [ROOM] };
       if (path === '/entry-types' && method === 'GET') {
         return { json: { data: ['task', 'bug'].map((key) => ({ key, name: key === 'task' ? 'Task' : 'Bug', level: 'TASK', archived: false })) } };
       }
@@ -75,6 +97,8 @@ async function board(t, field) {
         if (body.field === 'labels') row.label_ids = [...row.label_ids.filter((id) => id !== body.from), body.to];
         if (body.field === 'due_bucket') row.due = body.to;
         if (body.field === 'entry_type') row.entry_type = body.to;
+        if (body.field === 'custom_fields.room') row.custom_fields = { ...row.custom_fields, room: body.to };
+        if (body.field === 'parent') row.parent_id = body.to;
         row.version += 1;
         return { json: row };
       }
@@ -108,7 +132,8 @@ const card = (page, title) => page.locator('[data-card]').filter({ hasText: titl
 /** One drop: the card carried onto the column, the request it wrote, and where it then stands. */
 async function dropOnto(t, field, title, to, wanted) {
   const { page, written, errors } = await board(t, field);
-  await column(page, to).waitFor({ timeout: 5_000 });
+  await card(page, title).waitFor({ timeout: 5_000 });
+  assert.equal(await column(page, to).count(), 1, `the board has a column ${to}: ${await page.getByRole('region').evaluateAll((all) => all.map((each) => each.getAttribute('aria-label')))}`);
   await carry(page, card(page, title), column(page, to));
   await column(page, to).getByRole('link', { name: title, exact: true }).waitFor({ timeout: 5_000 });
   const drop = written.find((each) => each.path.endsWith(':drop-on-group'));
@@ -134,6 +159,27 @@ test('chromium: grouped by due date, a card dropped on Today gets today (UC-WRK-
 
 test('chromium: grouped by type, a card dropped on Bug becomes one (UC-WRK-50 check 3)', async (t) => {
   await dropOnto(t, 'entry_type', 'Order the tiles', 'Bug', { field: 'entry_type', from: 'task', to: 'bug' });
+});
+
+test('chromium: grouped by a choice field, a card dropped on another choice gets it (UC-WRK-50 check 3)', async (t) => {
+  await dropOnto(t, 'custom_fields.room', 'Order the tiles', 'Hall', { field: 'custom_fields.room', from: 'Kitchen', to: 'Hall' });
+});
+
+test('chromium: grouped by the parent, the columns are the parents by title and a drop re-parents (UC-WRK-50 check 3)', async (t) => {
+  await dropOnto(t, 'parent', 'Order the tiles', HALL.title, { field: 'parent', from: KITCHEN.id, to: HALL.id });
+});
+
+test('chromium: grouped by due date, the board says whose calendar ends This week (UC-WRK-50 check 3)', async (t) => {
+  for (const [by, said] of [
+    ['WORKSPACE', /^This week ends on Friday,? (27 November|November 27): this hub keeps no calendar of its own, so the workspace's working hours decide\. A hub with its own calendar ends the week on its own last working day\.$/],
+    ['HUB', /^This week ends on Thursday,? (26 November|November 26), the last working day of this hub's own calendar\.$/],
+  ]) {
+    const { page, close } = await board(t, 'due_bucket', { week: { ends_on: by === 'HUB' ? '2026-11-26' : '2026-11-27', by } });
+    await column(page, 'This week').waitFor({ timeout: 5_000 });
+    const notes = await page.getByRole('note').allInnerTexts();
+    assert.ok(notes.some((text) => said.test(text.trim())), `the board says which calendar ends the week (${by}): ${JSON.stringify(notes)}`);
+    await close();
+  }
 });
 
 test('chromium: Overdue and Later take no card and say why, and nothing is written (UC-WRK-50 check 3)', async (t) => {

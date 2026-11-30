@@ -353,6 +353,12 @@ class Items {
     return state?.status === 'ready' ? (state.data.groups ?? []) : [];
   }
 
+  /** Grouped by due date, the week the board's groups were cut by; undefined for any other board. */
+  boardWeek(containerId: string): ItemQueryResult['week'] {
+    const state = this.#levels[`board:${containerId}`];
+    return state?.status === 'ready' ? state.data.week : undefined;
+  }
+
   /**
    * How far a collection's list has been read: the rows held, the total where the answer counted
    * them, and whether a next page exists. A list that stopped at its first page without saying so

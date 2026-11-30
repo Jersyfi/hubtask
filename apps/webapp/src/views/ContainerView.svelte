@@ -1271,6 +1271,8 @@
   );
   const fieldLabel = (field: string) => {
     if (field.startsWith('custom_fields.')) return customNames[field.slice('custom_fields.'.length)] ?? field;
+    // The parent as the board groups by it; the reader's key `parent` names the tree's parent_id.
+    if (field === 'parent') return t('app.qkey.parent');
     const key = Object.entries(READER_KEYS).find(([, name]) => name === field)?.[0];
     return key && messages.has(`app.qkey.${key.replaceAll('.', '_')}`) ? t(`app.qkey.${key.replaceAll('.', '_')}`) : field;
   };

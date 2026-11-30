@@ -26,6 +26,7 @@
     EmptyState,
     GroupHead,
     ParentChip,
+    Avatar,
     IconButton,
     Icon,
     LabelChip,
@@ -86,6 +87,7 @@
   import { anchorFor } from '../data/rank.ts';
   import { viewport } from '../frame/viewport.svelte.ts';
   import { messages, t } from '../i18n/i18n.svelte.ts';
+  import { formatToday } from '../i18n/datetime.ts';
   import PeopleMarks from '../people/PeopleMarks.svelte';
   import { renderProblem } from '../problem.ts';
 
@@ -266,6 +268,8 @@
   });
 
   const groups = $derived(items.boardGroups(collectionId));
+  /** Grouped by due date, the week This week ends on and whose calendar decided it. */
+  const week = $derived(query?.group?.field === 'due_bucket' ? items.boardWeek(collectionId) : undefined);
 
   /**
    * The card whose menu should hold focus again once the board has been read back. A card that
@@ -318,14 +322,17 @@
         ? stateColumns(stateField)
         : // A column per value the result came back grouped by, named by the value itself: the
         // grouping field is the installation's and this client has no vocabulary for its values -
-        // except a type, whose key the workspace names (S-03), as the list names it.
+        // except a type, whose key the workspace names (S-03), as the list names it, and a parent,
+        // which the group's head names.
         groups
           .filter((group) => group.key !== null)
           .map((group) => ({
             id: group.key as string,
             name: query?.group?.field === 'entry_type'
               ? typeNameOf(entryTypes.all, group.key as string, (level) => t('app.entry_types.level', { level }))
-              : (columnName?.(group.key as string) ?? (group.key as string)),
+              : group.key === UNAVAILABLE && query?.group?.field === 'parent'
+                ? t('app.view.not_available')
+                : (group.head?.title ?? columnName?.(group.key as string) ?? (group.key as string)),
             wip_limit: null,
             is_done_bucket: false,
             version: 0,
@@ -408,7 +415,13 @@
   );
   const isOneColumn = $derived(viewport.isCompact);
   /** The entries no column shows stand in *Ohne Spalte*, last and folded (build-plan §5). */
-  const noColumnName = $derived(t('app.board.unmapped'));
+  /** The column of the entries without a value: by the grouping's own words (#s10c 3). */
+  const NO_VALUE: Record<string, string> = {
+    assignee_id: 'app.board.no_one', labels: 'app.view.no_label', entry_type: 'app.list.type_none', parent: 'app.view.no_parent',
+  };
+  const noColumnName = $derived(
+    isBucketBoard ? t('app.board.unmapped') : t(NO_VALUE[query?.group?.field ?? ''] ?? 'app.board.lane_none'),
+  );
 
   function showColumn(key: string) {
     shownColumn = key === 'none' ? null : key;
@@ -508,7 +521,8 @@
   }
 
   /** Heads once above rows of cells: in lanes, and on a board of another level (#s5, #s6e). */
-  const isSplit = $derived(Boolean(lanesBy) || (columnsCarry !== undefined && stateField !== undefined));
+  /** Lanes, and a board grouped by a field, draw the heads once above one row of cells (#s5, #s6e, #s10c). */
+  const isSplit = $derived(Boolean(lanesBy) || !isBucketBoard);
   /** The columns drawn: every bucket, the column-less one once a card has no column; on a phone the one the strip chose. */
   const shownBuckets = $derived(
     [...columns, null].filter((bucket) => (bucket !== null || cardsOf(null).length > 0 || unmapped.length > 0) && (!isOneColumn || (bucket?.id ?? NO_COLUMN) === shownKey)),
@@ -1220,7 +1234,7 @@
        so the columns cannot cover it. -->
   <div class="frame" data-more-start={edges.start ? '' : undefined} data-more-end={edges.end ? '' : undefined}>
   <!-- design-system-lint-ignore: the gap is the carried card's measured height, not a design value. -->
-  <div class="board" data-one-column={isOneColumn ? '' : undefined} data-lanes={isSplit ? '' : undefined} bind:this={board} onscroll={measureEdges} style:--drag-gap={dragGap}>
+  <div class="board" data-one-column={isOneColumn ? '' : undefined} data-lanes={isSplit ? '' : undefined} data-one-row={isSplit && !lanesBy ? '' : undefined} bind:this={board} onscroll={measureEdges} style:--drag-gap={dragGap}>
     {#if isSplit}
       <!-- In lanes the columns' heads stand once above the lanes, and each lane holds only cells
            (scene #s5); the grid gives every column an equal share, so a head stands over its cells. -->
@@ -1271,6 +1285,7 @@
               refusal={refusal ? (refusals.has(key) ? t(refusal) : refusal) : undefined}
             >
               {@render columnCards(bucket, zone, cards)}
+              {#if cards.length === 0 && !isBucketBoard && CLOSED_GROUPS.has(key)}<p class="no-drop">{t('app.board.takes_no_drop')}</p>{/if}
             </BucketColumn>
           {:else}
           <BucketColumn
@@ -1378,6 +1393,13 @@
     {/if}
   </div>
   </div>
+  {#if !columnsCarry && stateField === 'is_completed' && buckets.stateOf(collectionId)?.status === 'ready' && buckets.of(collectionId).length === 0}
+    <!-- A list without columns groups its board by done, and says it keeps none (#s10c 2, B-1). -->
+    <p class="aside" role="note">{t('app.board.no_columns_done')}</p>
+  {:else if week?.ends_on}
+    <!-- Whose calendar ends This week, as the server cut the groups (#s10c 4). -->
+    <p class="aside" role="note">{t(week.by === 'HUB' ? 'app.view.due_this_week_hub' : 'app.view.due_this_week_workspace', { day: formatToday(messages.locale, 'UTC', Date.parse(`${week.ends_on}T00:00:00Z`)) })}</p>
+  {/if}
   {#if columnsCarry && stateField}
     <!-- The collection's columns carry one level; a board of another says why it groups by state (#s6e, L-6). -->
     <p class="carry" role="note"><Icon name="columns-3" size="sm" /><span>{t(stateField === 'status' ? 'app.board.carry_status' : 'app.board.carry_done', { level: columnsCarry })}</span></p>
@@ -1433,8 +1455,10 @@
 {/if}
 
 {#snippet columnTitle(bucket: (typeof columns)[number] | null)}
-  <!-- Grouped by state, a column is headed by its state's lozenge, as #s6e draws it. -->
-  {#if stateField && bucket}<StateLozenge shape="round" label={bucket.name} tone={stateTone(bucket.id)} />{:else}{bucket?.name ?? noColumnName}{/if}
+  <!-- On a board of another level a column is headed by its state's lozenge, as #s6e draws it; a
+       plain list's board names Open and Done plainly, as #s10c does. -->
+  {#if stateField && columnsCarry && bucket}<StateLozenge shape="round" label={bucket.name} tone={stateTone(bucket.id)} />
+  {:else if query?.group?.field === 'assignee_id' && bucket}<span class="person" aria-hidden="true"><Avatar name={bucket.name} size="sm" /></span>{bucket.name}{:else}{bucket?.name ?? noColumnName}{/if}
 {/snippet}
 
 {#snippet columnActions(bucket: (typeof columns)[number] | null)}
@@ -1667,8 +1691,9 @@
   }
 
   /* The lane of cards nobody has put in a column is not a column: dashed and open, as the
-     concept draws it, so it reads as a place to sort out rather than a stage of the work. */
-  .zone[data-column-zone='none'] > :global(.column) {
+     concept draws it, so it reads as a place to sort out rather than a stage of the work. Grouped
+     by a field, the entries without a value are a group like the others (#s10c 3). */
+  .board:not([data-one-row]) .zone[data-column-zone='none'] > :global(.column) {
     background: transparent;
     outline: var(--bw-hairline) dashed var(--border-default);
     outline-offset: calc(-1 * var(--bw-hairline));
@@ -1757,6 +1782,7 @@
   .lane-row,
   .lane-columns { display: contents; }
   .board[data-lanes] { flex-direction: column; align-items: stretch; }
+  .board[data-one-row] { gap: var(--sp-100); }
   .board[data-lanes] .lane-row { display: flex; flex-direction: column; gap: var(--sp-100); }
   .lanes-head,
   .board[data-lanes] .lane-columns { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: var(--sp-100); align-items: start; }
@@ -1838,5 +1864,9 @@
   .strip :global(.switcher) { flex-wrap: nowrap; }
 
   .carry { display: flex; box-sizing: border-box; inline-size: 100%; align-self: stretch; align-items: flex-start; gap: var(--sp-100); margin: var(--sp-150) 0 0; padding: var(--sp-100) var(--sp-150); border-radius: var(--r-md); font-size: var(--fs-075); color: var(--status-neutral-text); background: var(--status-neutral-surface); }
+  .person { display: inline-flex; vertical-align: middle; margin-inline-end: var(--sp-050); }
+  .no-drop { margin: 0; font-size: var(--fs-075); color: var(--text-subtle); }
+  /* The board's own padding below stands between it and the line (#s10c). */
+  .aside { margin: 0; font-size: var(--fs-075); color: var(--text-subtle); }
   .failure { margin: 0; color: var(--text-danger); font-size: var(--fs-075); max-width: 64ch; }
 </style>
