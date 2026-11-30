@@ -13,7 +13,6 @@
   import { HandleSet, type HandleId, type HandleKind } from '@hubtask/design-system/components';
   import { TURNING, bounds, endsOf, isKnownKind, localBox, pointAlong, routeOf, turnOf, type Element, type Point, type Viewport } from '@hubtask/whiteboard';
 
-  import { viewport } from '../../../frame/viewport.svelte.ts';
   import type { LineHandle } from '../../tools/router.ts';
 
   interface Props {
@@ -47,12 +46,12 @@
   const one = $derived(boxed.length === 1 ? boxed[0] : undefined);
   const handles = $derived<HandleKind[]>(
     !isWritable || boxed.some((e) => e.locked) || (one && !isKnownKind(one.kind)) ? []
-    // The quick handles put a note's, a shape's, a text's or a card's next object (§5.8); another
-    // kind has none, and a phone none, where they would lie on the neighbours (scene select draws none there).
+    // The quick handles put a note's, a shape's, a text's or a card's next object (§5.8), on a phone
+    // too; another kind has none.
     : [
       'corners', 'sides',
       ...(boxed.some((e) => TURNING.has(e.kind)) ? ['rotate' as const] : []),
-      ...(one && QUICK.has(one.kind) && !viewport.isCompact ? ['quick' as const] : []),
+      ...(one && QUICK.has(one.kind) ? ['quick' as const] : []),
     ],
   );
   // Drawn in the screen's pixels: the group turns the view's origin and zoom back.

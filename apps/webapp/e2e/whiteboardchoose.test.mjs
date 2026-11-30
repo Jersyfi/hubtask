@@ -557,11 +557,13 @@ test('chromium 390 px: on a phone the bar\'s line says how full the board is, an
     const at = await island.boundingBox();
     if (at && at.height > 0) assert.ok(box.y >= at.y + at.height, `the banner covers an island: ${JSON.stringify([box, at])}`);
   }
-  // A chosen note has its grips and no quick handle on a phone (scene select).
+  // A chosen note has its grips and its three quick handles on a phone too, each a thumb's press (§5.8, §13 2.5.8).
   const on = await screenOf(page, 80, 100);
   await page.mouse.click(on.x, on.y);
   await page.getByRole('application').locator('[data-handle-set]').waitFor({ timeout: 5_000 });
-  assert.equal(await page.getByRole('application').locator('[data-handle^=quick]').count(), 0, 'a phone draws quick handles');
+  assert.deepEqual(await page.getByRole('application').locator('[data-handle^=quick]').evaluateAll((all) => all.map((e) => e.dataset.handle)), ['quick-e', 'quick-s', 'quick-w'], 'a phone draws no quick handles');
+  const press = await page.locator('[data-handle="quick-e"] .hit').boundingBox();
+  assert.ok(press && press.width >= 44 - 0.5, `a quick handle's press is ${press?.width} px wide on a phone`);
   assert.deepEqual(failures, []);
 });
 
