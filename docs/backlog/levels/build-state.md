@@ -77,7 +77,8 @@ Never two full verification runs at once; nothing runs beside `make gate-selftes
 | S13 Coherence pass | open | | |
 | S14 Presentation | open | | |
 
-**Next step (S9):** P1 of [`stages/s9.md`](./stages/s9.md), *Administration → Products*.
+**Next step (S9):** remove the unused `app.modules.title` and `app.modules.intro`, then P2 of
+[`stages/s9.md`](./stages/s9.md), a hub's *Settings → Products*.
 R15 of S3 moves to S13.
 
 ## Decisions
