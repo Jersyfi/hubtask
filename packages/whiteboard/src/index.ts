@@ -37,7 +37,7 @@ export { Facilitation, MAX_TIMER, MAX_VOTES_PER_PERSON } from './facilitation.ts
 export type { Timer, Voting } from './facilitation.ts';
 export { pdfOfJpeg } from './pdf.ts';
 export {
-  CONNECTOR_REACH, MAX_ZOOM, MIN_ZOOM, bounds, box, center, connectorPath, connectorPoints, corners, culled, pointsBox, ends, fit, hit, inside, labelPoint, localBox, outline, snap, toBoard,
+  CONNECTOR_REACH, CONNECTOR_REACH_COARSE, MAX_ZOOM, MIN_ZOOM, bounds, box, center, connectorPath, connectorPoints, corners, culled, pointsBox, ends, fit, hit, inside, labelPoint, localBox, outline, snap, toBoard,
   visibleBox, withinFrame, zoomAt,
 } from './geometry.ts';
 export type { Box, Point, Viewport } from './geometry.ts';

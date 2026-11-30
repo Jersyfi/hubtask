@@ -140,15 +140,17 @@ export function connectorPoints(connector: Element, byId: ReadonlyMap<string, El
   return routeOf(connector, byId).points;
 }
 
-/** How near a point must come to a connector's line to take it: a thin line, a finger's reach. */
+/** How near a press must come to a connector's line to take it, in screen pixels: a fine pointer's and a finger's (§6.5). */
 export const CONNECTOR_REACH = 8;
+export const CONNECTOR_REACH_COARSE = 22;
 
 /**
- * The top-most object under a point; else a connector whose line the point lies on, so an object
- * keeps its edge where a connector leaves it; a frame only where nothing else is.
+ * The top-most object under a point; else a connector whose line the point lies within `reach`
+ * board units of, so an object keeps its edge where a connector leaves it; a frame only where
+ * nothing else is. The caller gives the reach as `CONNECTOR_REACH` screen pixels at its zoom.
  */
 export function hit(
-  elements: readonly Element[], point: Point, byId: ReadonlyMap<string, Element> = new Map(elements.map((each) => [each.id, each])),
+  elements: readonly Element[], point: Point, byId: ReadonlyMap<string, Element> = new Map(elements.map((each) => [each.id, each])), reach = CONNECTOR_REACH,
 ): Element | undefined {
   const object = objectAt(elements, point);
   if (object && object.kind !== 'FRAME') return object;
@@ -157,7 +159,7 @@ export function hit(
     if (e?.kind !== 'CONNECTOR') continue;
     const line = connectorPoints(e, byId);
     for (let k = 1; k < line.length; k++) {
-      if (toSegment(point, line[k - 1] as Point, line[k] as Point) <= CONNECTOR_REACH) return e;
+      if (toSegment(point, line[k - 1] as Point, line[k] as Point) <= reach) return e;
     }
   }
   return object;

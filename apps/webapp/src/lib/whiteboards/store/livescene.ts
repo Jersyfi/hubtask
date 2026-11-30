@@ -119,9 +119,12 @@ export class LiveScene {
     for (const id of placed) this.#place(id);
   }
 
-  /** The object a press at a board point hits: the same answer `hit` gives over every object. */
-  hitAt(point: Point): Element | undefined {
-    return hit(this.#ranked(this.#grid.at(point, REACH)), point, this.byId);
+  /**
+   * The object a press at a board point hits, a connector within `reach` board units: the same
+   * answer `hit` gives over every object.
+   */
+  hitAt(point: Point, reach = CONNECTOR_REACH): Element | undefined {
+    return hit(this.#ranked(this.#grid.at(point, Math.max(REACH, reach))), point, this.byId, reach);
   }
 
   /** The objects a viewport shows with a margin around it: the same answer `culled` gives over every object. */

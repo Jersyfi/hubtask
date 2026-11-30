@@ -21,7 +21,7 @@ import {
   zoomAt, ends, FAILURES_BEFORE_SILENCE, LEAVE_SAVE_MS, TURNING, WRITES, WRITES_FIELD, alignBoxes, bounds, box, copy, distribute, elementId, fit, isKnownKind, nestedFrameZ,
   isSaver, normalTurn, owesSave, paste, tidyGrid, tidyTree, turnOf, waitFor, template, withGroups,
   MAX_TEXT_RUNES, SIZED_KINDS, docOfText, grownHeight, layoutOf, plainOf, runeCount, storedText, textOfDoc, wholeSize,
-  placeOfEnds,
+  CONNECTOR_REACH, CONNECTOR_REACH_COARSE, placeOfEnds,
   type Align, type Box, type Chip, type Element, type ElementKind, type Measurer, type Moves, type Order, type Point, type Shape, type Side, type TemplateName, type TextAlign, type TextLayout, type TreeDirection, type Viewport,
 } from '@hubtask/whiteboard';
 
@@ -261,8 +261,10 @@ export class BoardStore {
     return this.scene.shown(view, margin);
   }
 
+  /** What a press hits; a connector within `CONNECTOR_REACH` screen pixels, a finger's farther (§6.5). */
   hitAt(point: Point): Element | undefined {
-    return this.scene.hitAt(point);
+    const coarse = globalThis.matchMedia?.('(pointer: coarse)').matches ?? false;
+    return this.scene.hitAt(point, (coarse ? CONNECTOR_REACH_COARSE : CONNECTOR_REACH) / this.view.zoom);
   }
 
   /**
@@ -1290,7 +1292,10 @@ export class BoardStore {
     this.#step(() => { for (const e of all) if (!e.locked) this.model.update(e.id, patch); });
   }
 
-  /** A connector's ends swapped, with their sides and free points, as one step; its heads stay where they are drawn. */
+  /**
+   * A connector's ends swapped, with their sides and free points, as one step: the line runs the
+   * other way, and its heads, which belong to its start and its end, now point at the other object.
+   */
   swapEnds(c: Element): void {
     if (c.locked) { this.refuse(); return; }
     const [a, b] = ends(c, this.byId);

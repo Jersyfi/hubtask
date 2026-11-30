@@ -163,6 +163,31 @@ test('an angled or curved route never runs through its own end objects, at any g
   }
 });
 
+test('a long curve is hit wherever it is drawn; the reach is the screen\'s at any zoom (§6.5)', () => {
+  const a = shape('a', 0, 0);
+  const b = shape('b', 5_000, 1_700);
+  const c = line({ route: 'CURVED', from_side: 'BOTTOM', to_side: 'TOP' });
+  const all = [a, b, c];
+  const path = routeOf(c, byId(a, b));
+  const [s, e] = [path.points[0] as Point, path.points.at(-1) as Point];
+  // The drawn cubic, from the control points §6.2 gives.
+  const k = Math.max(40, Math.hypot(e.x - s.x, e.y - s.y) / 2);
+  const c1 = { x: s.x, y: s.y + k };
+  const c2 = { x: e.x, y: e.y - k };
+  for (let i = 1; i < 100; i++) {
+    const t = i / 100;
+    const u = 1 - t;
+    const p = { x: u ** 3 * s.x + 3 * u * u * t * c1.x + 3 * u * t * t * c2.x + t ** 3 * e.x, y: u ** 3 * s.y + 3 * u * u * t * c1.y + 3 * u * t * t * c2.y + t ** 3 * e.y };
+    if (within(a, p) || within(b, p)) continue;
+    assert.equal(hit(all, p)?.id, 'c', `the press at ${t} of the curve`);
+  }
+  // Eight screen pixels: at a tenth of the size, 80 units; at four times, 2.
+  const off = { x: 300, y: 30 + 60 };
+  const straight = [shape('a', 0, 0), shape('b', 600, 0), line()];
+  assert.equal(hit(straight, off, undefined, 80)?.id, 'c');
+  assert.equal(hit(straight, off, undefined, 2)?.id, undefined);
+});
+
 test('twenty outlines, each a closed path; the straight-edged ones have their corners', () => {
   assert.equal(OUTLINES.length, 20);
   for (const outline of OUTLINES) {
