@@ -77,11 +77,12 @@ Never two full verification runs at once; nothing runs beside `make gate-selftes
 | S13 Coherence pass | open | | |
 | S14 Presentation | open | | |
 
-**Next step (S9):** P5 of [`stages/s9.md`](./stages/s9.md), a bundle on an existing hub
-(#s10i): `add_only` on a hub's first take, the plan's `adds` and `relevel` shown before *Add*,
-`ModuleState.bundle` on each product card, the walk `bundleexisting`; then P7, Insight's screens.
-For the owner: premise 376, whether D-2 yields to #s10j's one *Customise* panel. The walk
-`kompassfit` fails on R-9, the sidebar's scrollbar gutter, not yet traced. R15 of S3 moves to S13.
+**Next step (S9):** P7 of [`stages/s9.md`](./stages/s9.md), Insight's screens (UC-WRK-50 check
+15, its dashboards line): the route `hub-goals-dashboards` and the create kind `dashboard` ask
+`INSIGHT`, not `GOALS`; the hub's dashboards and the workspace's leave Goals' tab for Insight's own
+place, with `goalswalk` changed as clients.md §6 says. Then P8 (check first what P1 to P3 built of
+Lists and Notes *Always on*), then P9, the replica's `setting` record with options. For the owner:
+premise 376, whether D-2 yields to #s10j's one *Customise* panel.
 
 ## Decisions
 
