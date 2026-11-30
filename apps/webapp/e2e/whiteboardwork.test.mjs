@@ -94,9 +94,11 @@ async function open(browser, { width = 1280, height = 860, elements = ELEMENTS, 
   // The board draws its saved scene before its live document connects: a walk that talks to the socket waits for it.
   let connected;
   const connection = new Promise((resolve) => { connected = resolve; });
+  // What the page sends on the socket, from its first message on.
+  const sent = [];
   await context.routeWebSocket(/\/realtime\/documents\/whiteboard\//, (ws) => {
     connected(ws);
-    ws.onMessage(() => {});
+    ws.onMessage((message) => { sent.push(message); });
     for (const message of [drawing].flat()) ws.send(message);
   });
   const saved = [];
@@ -117,7 +119,7 @@ async function open(browser, { width = 1280, height = 860, elements = ELEMENTS, 
     return stub(route);
   });
   await page.goto(`${served.origin}${path}`);
-  return { page, context, failures, saved, connection };
+  return { page, context, failures, saved, connection, sent };
 }
 
 const box = (locator) => locator.boundingBox();
@@ -312,26 +314,30 @@ for (const isSaver of [true, false]) {
   test(`chromium: ${isSaver ? 'the saver' : 'a writer that is not the saver'} leaving the board within the pause saves its change and closes the live socket (specification-client §3.5)`, async (t) => {
     const browser = await sharedChromium(t);
     const elements = ELEMENTS.filter((e) => e.kind !== 'CARD');
-    const { page, context, failures, saved, connection } = await open(browser, { elements, drawing: drawingOf(elements), clock: true });
+    const { page, context, failures, saved, connection, sent } = await open(browser, { elements, drawing: drawingOf(elements), clock: true });
     t.after(() => context.close());
     const canvas = page.getByRole('application');
     await canvas.locator('g.object.sticky').first().waitFor({ timeout: 20_000 });
     const socket = await connection;
-    // What this device tells the others: its awareness, as another device reads it from the relay.
-    const heard = new Awareness(new Y.Doc());
-    heard.setLocalState(null);
-    t.after(() => heard.destroy());
+    /** How many devices another device sees here: this one's awareness, as the relay hands it on. */
+    const seen = () => {
+      const heard = new Awareness(new Y.Doc());
+      heard.setLocalState(null);
+      for (const message of sent) {
+        const bytes = typeof message === 'string' ? Buffer.from(message) : message;
+        if (bytes[0] !== 1) continue;
+        let at = 1;
+        let length = 0;
+        for (let shift = 0; ; shift += 7) { const byte = bytes[at++]; length += (byte & 0x7f) * 2 ** shift; if (byte < 0x80) break; }
+        applyAwarenessUpdate(heard, bytes.subarray(at, at + length), 'relay');
+      }
+      const count = heard.getStates().size;
+      heard.destroy();
+      return count;
+    };
     let isClosed = false;
-    let wasHeardAtClose = false;
-    socket.onMessage((message) => {
-      const bytes = typeof message === 'string' ? Buffer.from(message) : message;
-      if (bytes[0] !== 1) return;
-      let at = 1;
-      let length = 0;
-      for (let shift = 0; ; shift += 7) { const byte = bytes[at++]; length += (byte & 0x7f) * 2 ** shift; if (byte < 0x80) break; }
-      applyAwarenessUpdate(heard, bytes.subarray(at, at + length), 'relay');
-    });
-    socket.onClose(() => { isClosed = true; wasHeardAtClose = heard.getStates().size > 0; });
+    let seenAtClose = 0;
+    socket.onClose(() => { isClosed = true; seenAtClose = seen(); });
     if (!isSaver) {
       // Client identifier 0 is lower than any this page draws: that writer is the saver.
       socket.send(awarenessOf(0, { name: 'Ada', writes: 2 }, 1));
@@ -344,7 +350,7 @@ for (const isSaver of [true, false]) {
     // Within the pause: no save yet, and the person leaves for the hub's boards.
     await page.clock.runFor(200);
     assert.equal(saved.length, 0, 'the board saved before its pause');
-    assert.ok(heard.getStates().size > 0, 'this device told the others nothing');
+    assert.ok(seen() > 0, 'this device told the others nothing');
     const leaving = page.waitForRequest((request) => request.method() === 'PATCH' && request.url().endsWith(`/whiteboards/${BOARD_ID}`), { timeout: 5_000 });
     await page.getByRole('button', { name: 'Back to the boards' }).click();
     await canvas.waitFor({ state: 'detached', timeout: 5_000 });
@@ -353,7 +359,7 @@ for (const isSaver of [true, false]) {
     assert.ok(!saved[0].elements.some((e) => e.id === 's1'), 'the save is not the board as it was left');
     await page.clock.runFor(1_000);
     assert.ok(isClosed, 'the live socket stayed open after leaving');
-    assert.equal(wasHeardAtClose, false, 'the others still see this device after it left');
+    assert.equal(seenAtClose, 0, 'the others still see this device after it left');
     assert.deepEqual(failures, []);
   });
 }
