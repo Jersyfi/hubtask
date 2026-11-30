@@ -570,16 +570,18 @@
   /*
    * The titles take the room the chart leaves: the widest step at which the chart still does not
    * scroll, never narrower than the default, until the reader sets the column. Measured by drawing
-   * each step, as the grip does, because only the layout knows the steps' pixels.
+   * each step, as the grip does, because only the layout knows the steps' pixels. A numbered tree
+   * opens at the widest step, as scene #s9's entry column: its number, twist and indent would
+   * otherwise leave a title a few letters, and the chart scrolls instead.
    */
   $effect(() => {
-    void [placed.length, undated.length, from, to, scale];
+    void [placed.length, undated.length, from, to, scale, isNumbered];
     const root = section;
     if (!root || isTitleSet) return;
     const scroller = root.querySelector<HTMLElement>('.scroller');
     if (!scroller) return;
-    let fitting = 1;
-    for (let step = TITLE_STEPS - 1; step > 1; step -= 1) {
+    let fitting = isNumbered ? TITLE_STEPS - 1 : 1;
+    for (let step = TITLE_STEPS - 1; step > fitting; step -= 1) {
       root.dataset.title = String(step);
       if (scroller.scrollWidth <= scroller.clientWidth) {
         fitting = step;
@@ -1104,7 +1106,7 @@
       background: var(--bg-surface);
     }
     .row[data-kind='summary'] .action { background: var(--bg-surface-sunken); }
-    .row:not(:hover, :focus-within, :has([aria-expanded='true'])) .action:not(:has(button:not([aria-haspopup]))) {
+    .row:not(:hover, :focus-within, :has(.action [aria-expanded='true'])) .action:not(:has(button:not([aria-haspopup]))) {
       inline-size: var(--sp-025);
       block-size: var(--sp-025);
       padding: 0;
@@ -1164,8 +1166,12 @@
   }
   .fold:hover { background: var(--bg-surface-hover); color: var(--text-primary); }
   .fold:focus-visible { outline: var(--bw-ring) solid var(--focus-ring); outline-offset: var(--sp-025); }
+  /* A tag gives way before the title: it grows from nothing up to its own width into what the
+     title leaves. */
+  .title:has(+ .tag) { flex: 0 1 auto; }
   .tag {
-    flex: 0 1 auto;
+    flex: 1 1 0;
+    max-inline-size: max-content;
     min-inline-size: 0;
     overflow: hidden;
     text-overflow: ellipsis;

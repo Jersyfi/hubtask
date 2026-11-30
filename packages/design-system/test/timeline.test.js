@@ -58,7 +58,9 @@ test('on a phone a numbered tree keeps its number narrow and drops the indent th
 test('a numbered tree widens each title step by the number and the twist, and a tag gives way before the title', () => {
   assert.match(markup, /data-numbered=\{isNumbered \? '' : undefined\} bind:this=\{section\}/);
   assert.match(style, /\.timeline\[data-numbered\]\[data-title='1'\] \{ --title: calc\(var\(--sp-1600\) \+ var\(--layout-level-number\) \+ var\(--sp-300\)\); \}/);
-  assert.match(style, /\.tag \{\n    flex: 0 1 auto;\n    min-inline-size: 0;\n    overflow: hidden;\n    text-overflow: ellipsis;/);
+  // The tag grows from nothing up to its own width into what the title leaves, so it gives way first.
+  assert.match(style, /\.tag \{\n    flex: 1 1 0;\n    max-inline-size: max-content;\n    min-inline-size: 0;\n    overflow: hidden;\n    text-overflow: ellipsis;/);
+  assert.match(style, /\.title:has\(\+ \.tag\) \{ flex: 0 1 auto; \}/);
 });
 
 test('in the light look a dated bar is filled in its level colour, its end marks drawn only under the pointer', () => {
@@ -73,4 +75,13 @@ test('in the light look a date alone is a ring in its level colour, and only the
   assert.match(style, /\.timeline\[data-look='light'\] \.cell\[data-filled\]\[data-first\]\[data-last\]\[data-color\]\[data-point\]\[data-done\] \{ background: var\(--bar-fg\); box-shadow: none; \}/);
   assert.match(style, /\.timeline\[data-look='gantt'\] \.row\[data-kind='summary'\] \{ background: var\(--bg-surface-sunken\);/);
   assert.doesNotMatch(style, /\n  \.row\[data-kind='summary'\] \{ background/);
+});
+
+test('a row\'s menu shows for its own open menu, not for a row whose parts are open', () => {
+  assert.match(style, /\.row:not\(:hover, :focus-within, :has\(\.action \[aria-expanded='true'\]\)\) \.action:not\(:has\(button:not\(\[aria-haspopup\]\)\)\) \{/);
+});
+
+test('a numbered tree opens at its widest title step, as the scene\'s entry column, and the chart scrolls', () => {
+  assert.match(source, /let fitting = isNumbered \? TITLE_STEPS - 1 : 1;/);
+  assert.match(source, /for \(let step = TITLE_STEPS - 1; step > fitting; step -= 1\) \{/);
 });
