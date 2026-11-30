@@ -39,7 +39,7 @@ Each principle has a stable identifier a screen, a test or a review cites.
 |---|---|---|
 | UX-1 | **One home per product, one place in a hub** | Every product that is switched on has exactly one row under *Products* and one workspace-wide home showing it across the hubs; inside a hub it has one place on the hub's level of the sidebar — a tool, a collection's mark or the content tree — always in the same place, never a tab (§2.4, [ADR-0100](../adr/ADR-0100-a-hub-level-in-the-navigation-and-one-content-tree.md)). A product is never a page action, never in an overflow menu and never behind the avatar |
 | UX-2 | **One anatomy** | A product home, a list, a detail, a create dialog, an empty state and a settings page look and behave the same in every product (§5). A person who learned one product has learned where things are in all of them |
-| UX-3 | **Start from something that works** | The first start, a new hub and every product's first screen offer a template with sample content, and a product works from its shipped defaults (P-17). A blank form is never the only way in |
+| UX-3 | **Start from something that works** | The first start, a new hub and every product's first screen offer a template with sample content. Every hub has Lists and Notes, the base; a product is allowed per workspace and added per hub with the workspace's standard set of its options, and works from its shipped defaults (P-17). A blank form is never the only way in |
 | UX-4 | **Disclose by need** | What is needed now is shown; advanced controls fold on the same page (A8 of `configuration/ui.md`), never on a second page. A newcomer meets few choices; nothing is taken away from the expert |
 | UX-5 | **Always a next step** | Every empty state, refusal and failure says what happened in plain words and offers the one act that moves on, or names who can. No raw code, key, identifier or English fallback reaches a person |
 | UX-6 | **Lively, calm, through tokens** | Things arrive, move and leave visibly — lists, panels, cards, figures — in the motion roles (§6). Figures are live where the reader looks. Motion stays short and honours reduced motion |
@@ -229,26 +229,44 @@ Plain, conventional nouns, translated in every catalogue. The identifiers stay.
 locales test fails when a navigation word is the same in `en` and `de` without being on a short
 allowlist of brand words (*Hubtask*).
 
-### 2.8 When a module is switched on or off
+### 2.8 When a product is added or switched off
 
-* **Switched on**, the switch (on *Modules* and in the starter) answers with a card under it, not
-  a toast alone: *Find it here* (the product's row, which carries a quiet *new* mark until its home
-  is first visited), *Start with…* (the templates that need this module, one press each) and the
-  one or two settings it still needs (the desk's intake address, its business calendar). The same
-  card for every module.
-* **Switched on at the workspace where hubs exist**, the switch on *Modules* first asks *Switch on
-  in which existing hubs?* in a dialog: the hubs the person may shape, none chosen, *Switch on* as
-  its one primary (UC-INS-21 check 13). The card follows the answer; without a hub to choose the
-  switch asks nothing. The switch waits, drawn busy, until the hub list and the person's roles on
-  its private hubs have answered, so that it never goes through unasked on a list still being
-  read. The question offers the hubs of the hub list, which is one page: the first 200 hubs that
-  are not archived. A hub beyond it, and an archived one, is switched on in its own settings. A
-  product's page while it is off asks the same question from each of its ways to switch on, and a
-  template taken for an existing hub asks none: its products go on in that hub, at the hub where
-  the workspace has them on, else at the workspace naming the hub.
-* **At a hub**, the switch is free while the workspace has the product on, and locked with its
-  reason while the workspace has it off - read from the workspace's set, whatever the hub stores
-  itself. *Reset* beside "Set here" hands the hub back to the workspace.
+Lists and Notes are the base: every hub has them, no switch reaches them, and every products
+screen shows them first with *Always on* ([UC-WRK-50](../usecases/work/UC-WRK-50-start-with-lists-and-notes-and-add-the-products-we-need.md)
+check 18). The eleven products stand on three screens as one card each - its mark, its name, one
+line, *Core: …* and its options: *Administration → Products*, a hub's *Settings → Products* and
+the hub's ＋ Add.
+
+* **The product's card after it is added** answers in place, not with a toast alone: *Added* on
+  the card, then a note with *Find it here* (the product's row in the hub, or its home, which
+  carries a quiet *new* mark until it is first visited), *Start with…* (the templates that use the
+  product, one press each) and the one or two settings it still needs (the desk's intake address,
+  its working hours). The same card for every product, after ＋ Add in a hub and after a switch
+  on *Administration → Products* or in the starter.
+* **Added from the hub's ＋ Add**, the last row of the hub's level for whoever may shape the hub:
+  the products not yet in use and allowed, *Most used* first, each with what it adds to the
+  sidebar and what it also adds (*Also adds Workflows* on the Service desk), said before *Add*
+  acts. The hub gets the workspace's standard set of the product's options.
+* **On *Administration → Products***, a product is allowed or not for the workspace, at once;
+  *Options* unfolds each option's own *Allowed* switch and the block *Standard set for new hubs*,
+  which saves on its own. What the installation or a plan locks says the level that decided it.
+  A product switched on at the workspace where hubs exist first asks *Switch on in which existing
+  hubs?* in a dialog: the hubs the person may shape, none chosen, *Switch on* as its one primary
+  (UC-INS-21 check 13). The card follows the answer; without a hub to choose the switch asks
+  nothing. The switch waits, drawn busy, until the hub list and the person's roles on its private
+  hubs have answered, so that it never goes through unasked on a list still being read. The
+  question offers the hubs of the hub list, which is one page: the first 200 hubs that are not
+  archived. A hub beyond it, and an archived one, is switched on in its own settings. A product's
+  page while it is off asks the same question from each of its ways to switch on, and a template
+  taken for an existing hub asks none: its products go on in that hub, at the hub where the
+  workspace has them on, else at the workspace naming the hub.
+* **In a hub's *Settings → Products***, *On in this hub* is free while the workspace allows the
+  product, and locked with its reason while it does not. Each option is a switch; one the
+  workspace does not allow stays greyed with its reason, a need is said before the switch acts
+  (*Sprints also adds Estimates*), and *Back to the standard set* hands the options back. *Reset*
+  beside "Set here" hands the hub back to the workspace.
+* **Switched off**, a product or an option hides what it held and deletes nothing; where people
+  use it, *Hide <option>?* first names what it holds.
 * **Off, reached by a link**: the module-off problem carries the place (hub or workspace) and
   whether the reader holds `STRUCTURE` there. The screen is a neutral `EmptyState` (kind
   `unused`), never a danger banner: it says what the product does in one line, and offers *Switch
@@ -393,7 +411,7 @@ written as the whole list through `PATCH /accounts/{id}/preferences` (a null cle
 visit of a product's home, once the starter and the base tour are behind the person, opens that
 product's tour at its first step, the create act: the page head's primary, or the empty home's
 where the head leaves it to the empty state. Its next steps are the product's row in the column
-and its switch on *Modules*, which links the product's own settings. Ending it, walked or with
+and its card on *Products*, which links the product's own settings. Ending it, walked or with
 *Got it*, writes the product (`apps/webapp/src/lib/product/producttour*.ts`,
 `ProductTourGuide.svelte`). *Help* offers *Show me around <product>* on a product's home, and so
 does the product's first empty state above phone width (on a phone the head's pinned primary sits
@@ -1346,7 +1364,7 @@ unread ones (§3.3); a person follows a hub's posts from its *Posts*.
 
 The administration's first screen (UC-ID-24) opens with **Getting started**: a checklist of only
 what this workspace still needs, each step one press to its screen, each ticked by the state it
-checks — *Invite people*, *Choose your products* (the starter's dialog or *Modules*), *Connect mail*,
+checks — *Invite people*, *Choose your products* (the starter's dialog or *Products*), *Connect mail*,
 *Set up sign-in*, *Back up every night*, *Add a support contact*. It disappears when done and can
 be reopened from the overview's menu. Under it, what needs attention (UC-ID-24 check 1), each
 degraded thing rendered as §8.4's banner and list.
@@ -1358,7 +1376,7 @@ The six groups of `configuration/ui.md` §1 stay. Inside them:
 * **A product's settings live at its home** (§5.1, *Settings* tab): the service desk's, the CMDB's,
   time's and the agents' screens move from the administration column to their product home's
   last tab, their old addresses replaced by the tab (`movedTo`). *How we work* keeps *Templates*,
-  *Modules* (each module's switch, its card of §2.8, and *Settings* linking to the product's tab),
+  *Products* (each product's card of §2.8 and *Settings* linking to the product's tab),
   *Types & workflows*, *Calendars & SLAs* where shared by several products, *Rules*. The level
   editor, *Levels*, stands after *Workflows* where Workflows' option *Own levels* is in use
   (UC-WRK-47); a hub's own levels are a section of the hub's settings.
