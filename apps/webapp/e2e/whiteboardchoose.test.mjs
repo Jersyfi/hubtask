@@ -584,11 +584,11 @@ test('chromium: the bar holds each kind\'s row in the concept\'s order, the lock
   };
   const rows = [
     ['a note', 80, 70, 'Sticky note', ['colour', 'text.size', 'text.bold', 'text.italic', 'text.list', 'text.align', 'comment', 'lock', 'task.make', 'more']],
-    ['a shape', 320, 50, 'Shape', ['shape.outline', 'shape.fill', 'text.size', 'text.bold', 'text.italic', 'text.align', 'comment', 'lock', 'task.make', 'more']],
+    ['a shape', 320, 50, 'Shape', ['shape.outline', 'shape.fill', 'line.style', 'text.size', 'text.bold', 'text.italic', 'text.align', 'comment', 'lock', 'task.make', 'more']],
     ['a text', 580, 20, 'Text', ['text.size', 'text.bold', 'text.italic', 'text.list', 'text.align', 'colour', 'comment', 'lock', 'more']],
-    ['a connector', 200, 60, 'Connector', ['connector.route', 'comment', 'lock', 'more']],
-    ['a frame by its name', 1100, -12, 'Frame', ['colour', 'task.make', 'comment', 'lock', 'more']],
-    ['a stroke', 100, 300, 'Drawing', ['colour', 'comment', 'lock', 'more']],
+    ['a connector', 200, 60, 'Connector', ['line.style', 'connector.route', 'connector.head.start', 'connector.head.end', 'connector.label', 'comment', 'lock', 'more']],
+    ['a frame by its name', 1100, -12, 'Frame', ['colour', 'line.style', 'task.make', 'comment', 'lock', 'more']],
+    ['a stroke', 100, 300, 'Drawing', ['colour', 'line.style', 'comment', 'lock', 'more']],
     ['a picture', 320, 320, 'Picture', ['comment', 'lock', 'more']],
     ['a file', 580, 320, 'File', ['file.open', 'comment', 'lock', 'more']],
     ['a card', 120, 530, 'Card', ['card.open', 'comment', 'lock', 'more']],
@@ -648,7 +648,9 @@ test('chromium: the bar holds each kind\'s row in the concept\'s order, the lock
   }
   await page.keyboard.press('Escape');
   await click(580, 20);
-  assert.equal(await canvas.locator('[data-handle^=quick]').count(), 0, 'a text has quick handles');
+  // A text turns: three quick handles, its top side's middle the turn's (§5.8).
+  assert.equal(await canvas.locator('[data-handle^=quick]').count(), 3, 'a text has not its three quick handles');
+  assert.equal(await canvas.locator('[data-handle="quick-n"]').count(), 0, 'a text\'s top quick handle stands on its turn');
   await page.keyboard.press('Escape');
   await click(640, 520);
   assert.equal(await canvas.locator('[data-handle]').count(), 0, 'an object from a newer Hubtask has handles');
@@ -698,8 +700,9 @@ test('chromium: the bar holds each kind\'s row in the concept\'s order, the lock
     assert.ok(lineBar.y + lineBar.height <= a.y || lineBar.y >= b.y || lineBar.x + lineBar.width <= a.x || lineBar.x >= b.x, `the connector's bar covers an end at ${x0},${y0}`);
   }
   const line = canvas.locator('g.connector.chosen path').first();
-  assert.equal(await line.getAttribute('marker-end'), 'url(#wb-arrow-chosen)');
-  assert.equal(await canvas.locator('#wb-arrow-chosen path').evaluate((p) => getComputedStyle(p).fill), await line.evaluate((p) => getComputedStyle(p).stroke), 'the head is not drawn in the line\'s accent');
+  // One marker per head kind and colour (§6.3): the chosen arrow's, an open head drawn by its line.
+  assert.equal(await line.getAttribute('marker-end'), 'url(#wb-head-arrow-chosen)');
+  assert.equal(await canvas.locator('#wb-head-arrow-chosen path').evaluate((p) => getComputedStyle(p).stroke), await line.evaluate((p) => getComputedStyle(p).stroke), 'the head is not drawn in the line\'s accent');
   // The route item carries a caret and its menu marks the route that holds.
   await page.locator('[data-bar="connector.route"] button').click();
   const routes = page.getByRole('menu', { name: 'Route' });

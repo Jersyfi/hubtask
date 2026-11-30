@@ -192,7 +192,7 @@ test('chromium: Help and shortcuts lists the board\'s keys by where they act, fr
     ['One layer forward', ']'], ['One layer back', '['], ['To the very front', 'Shift ]'], ['To the very back', 'Shift ['],
     ['Group', '⌘ G Ctrl G'], ['Undo the group', '⌘ Shift G Ctrl Shift G'],
     ['New line', 'Enter'], ['Done, the object stays chosen', 'Esc'], ['Bold', '⌘ B Ctrl B'], ['Italic', '⌘ I Ctrl I'], ['Strike through', '⌘ Shift S Ctrl Shift S'],
-    ['Bulleted list', '⌘ Shift 8 Ctrl Shift 8'], ['Numbered list', '⌘ Shift 7 Ctrl Shift 7'], ['Link', '⌘ K Ctrl K'], ['Done, and a note beside it, in a note or a shape', 'Tab'],
+    ['Bulleted list', '⌘ Shift 8 Ctrl Shift 8'], ['Numbered list', '⌘ Shift 7 Ctrl Shift 7'], ['Link', '⌘ K Ctrl K'], ['Done, and a connected child, in a note or a shape', 'Tab'], ['Done, and a connected sibling, in a note or a shape', '⌘ Enter Ctrl Enter'],
     ['Frame up', 'Alt ↑'], ['Frame down', 'Alt ↓'],
   ]);
   assert.ok((await dialog.locator('[data-help-board]').textContent()).includes('On a whiteboard, C is the comment tool.'));
@@ -385,31 +385,45 @@ test('chromium: the keys of a chosen object and of the board do their acts, and 
   await page.keyboard.press('Enter');
   await field.waitFor({ timeout: 5_000 });
   assert.equal(await linesOf(field), 'One\ntwo', 'Enter did not open the chosen note\'s words');
-  // Tab in a note's field commits and puts a note beside it, its words open.
+  // Tab in a note's field commits and puts a connected child, its words open (§5.6).
   await field.focus();
   await page.keyboard.press('Tab');
-  assert.equal(await objects(), 4, 'Tab in a note\'s field did not put a note beside it');
+  assert.equal(await objects(), 4, 'Tab in a note\'s field did not put a child');
+  assert.equal(await canvas.locator('g.connector').count(), 1, 'Tab in a note\'s field did not connect the child');
   await field.waitFor({ timeout: 5_000 });
   assert.equal(await linesOf(field), '', 'the field open after Tab is not the new note\'s');
   await field.focus();
   await page.keyboard.type('Next');
+  // Ctrl/⌘ Enter in the child's field puts a connected sibling under the same parent.
+  await page.keyboard.press('ControlOrMeta+Enter');
+  assert.equal(await objects(), 5, 'Ctrl/⌘ Enter in a note\'s field did not put a sibling');
+  assert.equal(await canvas.locator('g.connector').count(), 2, 'Ctrl/⌘ Enter in a note\'s field did not connect the sibling');
+  await field.waitFor({ timeout: 5_000 });
+  assert.equal(await linesOf(field), '', 'the field open after Ctrl/⌘ Enter is not the new note\'s');
+  await field.focus();
+  await page.keyboard.type('Sibling');
   await page.keyboard.press('Escape');
   await field.waitFor({ state: 'detached', timeout: 5_000 });
 
   // The board saves what the keys did. Each save that leaves is read until the last one carries
-  // the board as the keys left it: the note and the text it opened with, the note N put and its neighbour.
+  // the board as the keys left it: the note and the text it opened with, the note N put, its child and sibling.
   const last = () => saved.at(-1)?.elements ?? [];
   const notes = () => last().filter((e) => e.kind === 'STICKY').map((e) => e.text ?? '').sort();
-  const asLeft = () => last().length === 4 && notes().join('|') === ['Next', 'One\ntwo', 'Pairing worked'].join('|');
+  const asLeft = () => last().length === 7 && notes().join('|') === ['Next', 'One\ntwo', 'Pairing worked', 'Sibling'].join('|');
   for (let more = 0; more < 5 && !asLeft(); more += 1) {
     await page.waitForRequest((request) => request.method() === 'PATCH' && request.url().endsWith(BOARD_ID), { timeout: 10_000 });
     await page.waitForResponse((response) => response.request().method() === 'PATCH', { timeout: 10_000 }).catch(() => undefined);
   }
   await page.waitForFunction(() => document.querySelector('[data-board-status]')?.textContent.includes('Saved'), null, { timeout: 10_000 });
   const ids = last().map((e) => e.id);
-  assert.equal(new Set(ids).size, 4, `the last save carries ${ids.length} objects, ${new Set(ids).size} of them apart`);
+  assert.equal(new Set(ids).size, 7, `the last save carries ${ids.length} objects, ${new Set(ids).size} of them apart`);
   assert.ok(ids.includes('s1') && ids.includes('t1'), `the last save lost an object the board opened with: ${ids.join(', ')}`);
-  assert.deepEqual(notes(), ['Next', 'One\ntwo', 'Pairing worked'], 'the last save does not carry the notes as the keys left them');
+  assert.deepEqual(notes(), ['Next', 'One\ntwo', 'Pairing worked', 'Sibling'], 'the last save does not carry the notes as the keys left them');
+  const lines = last().filter((e) => e.kind === 'CONNECTOR');
+  const textOf = (id) => last().find((e) => e.id === id)?.text;
+  assert.equal(new Set(lines.map((e) => e.from)).size, 1, 'the child and the sibling do not hang from one parent');
+  assert.deepEqual(lines.map((e) => textOf(e.to)).sort(), ['Next', 'Sibling'], 'the connectors do not lead to the child and the sibling');
+  assert.ok(lines.every((e) => e.route === 'ELBOW' && (e.end ?? 'ARROW') === 'ARROW'), 'a tree\'s connector is not angled with an arrow');
   assert.deepEqual(failures, []);
 });
 

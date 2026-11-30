@@ -18,10 +18,10 @@ import type {
   ReferenceTarget, WhiteboardBacklinkList, WhiteboardComment, WhiteboardRead, WhiteboardVersion,
 } from '@hubtask/sync-engine';
 import {
-  zoomAt, FAILURES_BEFORE_SILENCE, LEAVE_SAVE_MS, TURNING, WRITES, WRITES_FIELD, alignBoxes, bounds, box, copy, distribute, elementId, fit, isKnownKind, nestedFrameZ,
-  isSaver, normalTurn, owesSave, paste, tidyGrid, turnOf, waitFor, template, withGroups,
+  zoomAt, ends, FAILURES_BEFORE_SILENCE, LEAVE_SAVE_MS, TURNING, WRITES, WRITES_FIELD, alignBoxes, bounds, box, copy, distribute, elementId, fit, isKnownKind, nestedFrameZ,
+  isSaver, normalTurn, owesSave, paste, tidyGrid, tidyTree, turnOf, waitFor, template, withGroups,
   MAX_TEXT_RUNES, SIZED_KINDS, docOfText, grownHeight, layoutOf, plainOf, runeCount, storedText, textOfDoc, wholeSize,
-  type Align, type Box, type Chip, type Element, type ElementKind, type Measurer, type Moves, type Order, type Point, type Shape, type TemplateName, type TextAlign, type TextLayout, type Viewport,
+  type Align, type Box, type Chip, type Element, type ElementKind, type Measurer, type Moves, type Order, type Point, type Shape, type Side, type TemplateName, type TextAlign, type TextLayout, type TreeDirection, type Viewport,
 } from '@hubtask/whiteboard';
 
 import { announcer } from '../../announce.svelte.ts';
@@ -47,7 +47,8 @@ import { messages, t } from '../../i18n/i18n.svelte.ts';
 import { renderProblem } from '../../problem.ts';
 import { keyboardTool } from '../keys.ts';
 import { frameOrder, readingOrder } from '../list.ts';
-import { afterUse, neighbourOf } from '../dock.ts';
+import { afterUse } from '../dock.ts';
+import { childPlace, siblingPlace, treeSide } from '../growing.ts';
 import { keepThenReplace } from '../restore.ts';
 import { sceneKey } from '../scene.ts';
 import type { BoardStart } from '../BoardTemplates.svelte';
@@ -856,7 +857,8 @@ export class BoardStore {
     const e = this.#wordedNow(id);
     if (this.writable && e?.locked) { this.refuse(); return; }
     // An object from a newer Hubtask is never changed here: its words may be members this client does not know.
-    if (!this.writable || !e || !isKnownKind(e.kind) || e.kind === 'CARD' || e.kind === 'CONNECTOR' || e.kind === 'STROKE' || e.kind === 'LINK' || e.locked) return;
+    // A connector's words are its label, edited at its place (§6.4).
+    if (!this.writable || !e || !isKnownKind(e.kind) || e.kind === 'CARD' || e.kind === 'STROKE' || e.kind === 'LINK' || e.locked) return;
     this.editing = id;
     this.draft = e.text ?? '';
   }
@@ -966,10 +968,54 @@ export class BoardStore {
     toast.show({ text: t('app.whiteboards.text_full', { maximum: String(MAX_TEXT_RUNES) }), tone: 'warning' });
   }
 
-  /** A quick handle beside a note, or Tab while writing in it: the next note on that side, the same colour, and its words. */
-  addNeighbour(of: Element, side: 'right' | 'below' | 'left' | 'above' = 'right'): void {
-    const id = this.put(of.kind === 'SHAPE' ? 'SHAPE' : 'STICKY', neighbourOf(of, side), { color_token: of.color_token, width: of.width, height: of.height });
-    if (id) this.edit(id);
+  /**
+   * The next object of a tree from `of`, connected and its field open, as one step (§5.6, §5.8): a
+   * child on the tree's side, a sibling after it under the same parent (a child where it has none),
+   * or a copy beyond a side a quick handle names. The copy keeps the kind, colour, size and outline,
+   * not the words; the connector is angled with an arrow at its end and automatic sides. A locked
+   * object is not grown from (W-10).
+   */
+  grow(of: Element, how: 'child' | 'sibling' | Side): void {
+    if (!this.writable) return;
+    if (of.locked) { this.refuse(); return; }
+    const all = this.elements;
+    const childrenOf = (e: Element) => all.filter((c) => c.kind === 'CONNECTOR' && c.from === e.id && c.to).map((c) => this.byId.get(c.to ?? '')).filter((k): k is Element => !!k && k.kind !== 'CONNECTOR');
+    const others = all.filter((e) => e.kind !== 'CONNECTOR' && e.kind !== 'FRAME').map((e) => box(e));
+    const size = { x: 0, y: 0, width: of.width, height: of.height };
+    const above = how === 'sibling' ? all.find((c) => c.kind === 'CONNECTOR' && c.to === of.id && c.from && this.byId.has(c.from)) : undefined;
+    const parent = above ? this.byId.get(above.from ?? '') : undefined;
+    let from = of;
+    let at: Point;
+    if (parent && !parent.locked) {
+      from = parent;
+      at = siblingPlace(of, treeSide(parent, childrenOf(parent)), size, others);
+    } else if (how === 'child' || how === 'sibling') {
+      const kids = childrenOf(of);
+      at = childPlace(of, kids, treeSide(of, kids), size, others);
+    } else at = childPlace(of, [], how, size, others);
+    const kind: ElementKind = of.kind === 'SHAPE' || of.kind === 'TEXT' ? of.kind : 'STICKY';
+    const next: Element = {
+      id: elementId(), kind, x: at.x, y: at.y, width: of.width, height: of.height,
+      ...(of.color_token && kind !== 'TEXT' ? { color_token: of.color_token } : {}), ...(kind === 'SHAPE' && of.shape ? { shape: of.shape } : {}),
+      ...(of.text_size !== undefined && kind === of.kind ? { text_size: of.text_size } : {}),
+    };
+    const line: Element = { id: elementId(), kind: 'CONNECTOR', from: from.id, to: next.id, route: 'ELBOW', start: 'NONE', end: 'ARROW', x: 0, y: 0, width: 0, height: 0 };
+    const { history } = this;
+    history.stopCapturing();
+    const added = this.model.addAll([next, line], actor.account?.id);
+    history.stopCapturing();
+    if (!added) { toast.show({ text: t('whiteboards.too_many_elements', { maximum: '5000' }), tone: 'danger' }); return; }
+    this.choose([next.id]);
+    this.edit(next.id);
+  }
+
+  /** Lays out everything connected to the chosen object as a tree in a direction, as one step; a locked object stays (§5.6). */
+  tidyTree(direction: TreeDirection): void {
+    const root = this.chosen;
+    if (!root) return;
+    const moves = tidyTree(root.id, this.elements, direction);
+    for (const id of moves.keys()) if (this.byId.get(id)?.locked) moves.delete(id);
+    this.#arrange(moves);
   }
 
   // --- The tools ---------------------------------------------------------------------------------
@@ -1100,10 +1146,12 @@ export class BoardStore {
   }
 
   /** Draws a connector between two objects, as dragging from one to the other does. */
-  connectTo(from: string, to: string): void {
+  connectTo(from: string, to: string, announce = true): void {
     if (!to || to === from) return;
+    // A connector to a locked object would change what the lock holds still (W-10).
+    if (this.byId.get(from)?.locked || this.byId.get(to)?.locked) { this.refuse(); return; }
     this.model.add({ id: elementId(), kind: 'CONNECTOR', from, to, route: 'STRAIGHT', start: 'NONE', end: 'ARROW', x: 0, y: 0, width: 0, height: 0 });
-    announcer.say(t('app.whiteboards.connected'));
+    if (announce) announcer.say(t('app.whiteboards.connected'));
   }
 
   /** The objects a picker offers: every one but connectors, strokes and those left out. */
@@ -1145,6 +1193,27 @@ export class BoardStore {
   colourAll(chosen: readonly Element[], colour: (typeof BOARD_COLOURS)[number]): void {
     if (chosen.every((e) => e.locked)) { this.refuse(); return; }
     for (const e of chosen) if (!e.locked) this.model.update(e.id, { color_token: colour });
+  }
+
+  /**
+   * Changes the look of the chosen objects as one step - an outline, a route, a head, a line's
+   * colour, width or style, a fill, the sides: a locked one stays, and where all are locked the
+   * toast says so (W-10).
+   */
+  restyle(patch: Partial<Omit<Element, 'id' | 'kind'>>): void {
+    const all = this.chosenAll();
+    if (all.length > 0 && all.every((e) => e.locked)) { this.refuse(); return; }
+    this.#step(() => { for (const e of all) if (!e.locked) this.model.update(e.id, patch); });
+  }
+
+  /** A connector's ends swapped, with their sides and free points, as one step; its heads stay where they are drawn. */
+  swapEnds(c: Element): void {
+    if (c.locked) { this.refuse(); return; }
+    const [a, b] = ends(c, this.byId);
+    this.#step(() => this.model.update(c.id, {
+      from: c.to ?? null, to: c.from ?? null, from_side: c.to_side ?? null, to_side: c.from_side ?? null,
+      x: b.x, y: b.y, width: a.x - b.x, height: a.y - b.y,
+    }));
   }
 
   lockAll(chosen: readonly Element[]): void {

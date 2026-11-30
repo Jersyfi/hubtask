@@ -151,8 +151,9 @@
         });
         break;
       case 'neighbour.put': {
-        const of = store.model.get(effect.args.of);
-        if (of && (of.kind === 'STICKY' || of.kind === 'SHAPE')) store.addNeighbour(of, ({ n: 'above', e: 'right', s: 'below', w: 'left' } as const)[effect.args.side]);
+        // Decided on the object drawn (§5.8): a connected copy beyond the handle's side.
+        const of = store.byId.get(effect.args.of);
+        if (of && QUICK_KINDS.has(of.kind)) store.grow(of, ({ n: 'TOP', e: 'RIGHT', s: 'BOTTOM', w: 'LEFT' } as const)[effect.args.side]);
         break;
       }
       case 'choice.copy': {
@@ -171,8 +172,7 @@
         break;
       }
       case 'connector.add':
-        if (effect.args.announce) store.connectTo(effect.args.from, effect.args.to);
-        else store.model.add({ id: elementId(), kind: 'CONNECTOR', from: effect.args.from, to: effect.args.to, route: 'STRAIGHT', start: 'NONE', end: 'ARROW', x: 0, y: 0, width: 0, height: 0 });
+        store.connectTo(effect.args.from, effect.args.to, effect.args.announce);
         break;
       case 'strokes.add': {
         const strokes = strokesOf(effect.args.points, pen, () => elementId(), pen === 'HIGHLIGHTER' ? 'amber' : undefined);
@@ -351,6 +351,9 @@
     const failed = await placeCarried(next, (id) => whiteboards.placeMedia(store.board.id, id));
     if (failed.length > 0) toast.show({ text: t('app.whiteboards.carried_unplaced', { count: String(failed.length) }), tone: 'warning' });
   }
+
+  /** The kinds a quick handle grows a connected copy from (§5.8). */
+  const QUICK_KINDS: ReadonlySet<string> = new Set(['STICKY', 'SHAPE', 'TEXT', 'CARD']);
 
   // --- What the renderers read --------------------------------------------------------------------
 

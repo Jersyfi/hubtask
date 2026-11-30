@@ -9,7 +9,7 @@
   // asks for it.
   import { untrack } from 'svelte';
   import { Button, FloatingToolbar, Icon, IconButton, Menu, Popover, SwatchGroup, type MenuItem } from '@hubtask/design-system/components';
-  import { ALIGNS, ROUTES, SHAPES, SIZED_KINDS, TEXT_ALIGNS, bounds, connectorPoints, isKnownKind, textAlignOf, textSizeOf, type Element, type Shape, type TextAlign } from '@hubtask/whiteboard';
+  import { ALIGNS, HEADS, ROUTES, SIZED_KINDS, TEXT_ALIGNS, bounds, connectorPoints, isKnownKind, outlineName, textAlignOf, textSizeOf, type Element, type Head, type TextAlign } from '@hubtask/whiteboard';
 
   import { entryTypes } from '../../data/entrytypes.svelte.ts';
   import { SWATCH_COLOURS } from '../../data/whiteboards.svelte.ts';
@@ -20,6 +20,7 @@
   import { FRAME_NAME } from '../tools/select.ts';
   import type { BoardStore } from '../store/BoardStore.svelte.ts';
   import TaskDialog from './dialogs/TaskDialog.svelte';
+  import OutlinePicker from './OutlinePicker.svelte';
   import TextSize from './TextSize.svelte';
   import { ALIGN_GLYPHS } from './textbar.ts';
   import { hasMark } from '../store/marks.ts';
@@ -38,6 +39,10 @@
   const view = $derived(store.view);
 
   let isColouring = $state(false);
+  let isOutlining = $state(false);
+  let isLining = $state(false);
+  const LINE_WIDTHS = ['THIN', 'MEDIUM', 'THICK'] as const;
+  const LINE_STYLES = ['SOLID', 'DASHED', 'DOTTED'] as const;
   let isSizing = $state(false);
   /** Align's popover and distribute's: one panel with both, as scene arrange draws it under align. */
   let isAligning = $state(false);
@@ -98,7 +103,7 @@
     const name = chosenAll.some((e) => e.kind === 'FRAME' && e.y === area.top) ? FRAME_NAME : 0;
     // A note's or a shape's quick handles stand beside its sides, and a text's turn handle above it;
     // the bar keeps clear of them too.
-    const reach = chosenAll.length === 1 && !allLocked && (chosen?.kind === 'STICKY' || chosen?.kind === 'SHAPE' || chosen?.kind === 'TEXT') ? quickReach() : 0;
+    const reach = chosenAll.length === 1 && !allLocked && (chosen?.kind === 'STICKY' || chosen?.kind === 'SHAPE' || chosen?.kind === 'TEXT' || chosen?.kind === 'CARD') ? quickReach() : 0;
     return {
       // design-system-lint-ignore: a box in the window, as getBoundingClientRect answers it.
       left: surface.left + (area.left - view.x) * view.zoom,
@@ -136,7 +141,8 @@
   }
   const LABELS: Record<string, string> = {
     colour: 'app.whiteboards.colour', 'shape.fill': 'app.whiteboards.colour', 'text.size': 'app.whiteboards.size', 'shape.outline': 'app.whiteboards.shape',
-    'connector.route': 'app.whiteboards.route', 'task.make': 'app.whiteboards.make_entry', 'file.open': 'app.whiteboards.file_open_button',
+    'connector.route': 'app.whiteboards.route', 'line.style': 'app.whiteboards.line', 'connector.head.start': 'app.whiteboards.connector_head_start',
+    'connector.head.end': 'app.whiteboards.connector_head_end', 'connector.label': 'app.whiteboards.connector_label_edit', 'task.make': 'app.whiteboards.make_entry', 'file.open': 'app.whiteboards.file_open_button',
     'link.address': 'app.whiteboards.link_address', 'card.open': 'app.whiteboards.card_open_entry', 'arrange.align': 'app.whiteboards.align',
     'arrange.distribute': 'app.whiteboards.distribute',
     group: 'app.whiteboards.group', comment: 'app.whiteboards.comment_here', lock: 'app.whiteboards.lock', 'several.count': 'app.whiteboards.several',
@@ -149,6 +155,9 @@
     else if (act === 'arrange.distribute') isDistributing = true;
     else if (act === 'task.make') store.isMakingTask = true;
     else if (act === 'text.size') isSizing = true;
+    else if (act === 'shape.outline') isOutlining = true;
+    else if (act === 'line.style') isLining = true;
+    else if (act === 'connector.label' && chosen) store.edit(chosen.id);
     else if (act === 'text.align') store.alignWords(store.selected, TEXT_ALIGNS[(TEXT_ALIGNS.indexOf(alignNow) + 1) % TEXT_ALIGNS.length] ?? 'LEFT');
     else if (act === 'text.bold' || act === 'text.italic' || act === 'text.list') store.markWords(store.selected, act.slice(5) as 'bold' | 'italic' | 'list');
     else run(act);
@@ -204,9 +213,16 @@
         {/snippet}
         <div class="colours" data-board-colours>
           <p class="colours-head" aria-hidden="true">{t('app.whiteboards.colour')} <span>{t(`app.colour.${colourNow}`)}</span></p>
-          <SwatchGroup label={t('app.whiteboards.colour')} value={chosen?.color_token ?? undefined}
-            options={SWATCH_COLOURS.map((each) => ({ value: each, label: t(`app.colour.${each}`), token: each }))}
-            onchange={(next) => store.colourAll(chosenAll, next as (typeof SWATCH_COLOURS)[number])} />
+          {#if id === 'shape.fill'}
+            <!-- A shape's fill: a label colour, paper or none (the concept's §5.1). -->
+            <SwatchGroup label={t('app.whiteboards.fill')} value={chosen?.fill === 'NONE' ? 'none' : chosen?.color_token ?? 'paper'}
+              options={[{ value: 'paper', label: t('app.colour.paper'), token: 'paper' }, { value: 'none', label: t('app.whiteboards.fill_none'), token: 'none' }, ...SWATCH_COLOURS.map((each) => ({ value: each, label: t(`app.colour.${each}`), token: each }))]}
+              onchange={(next) => store.restyle(next === 'none' ? { fill: 'NONE' } : { fill: null, color_token: next === 'paper' ? null : next })} />
+          {:else}
+            <SwatchGroup label={t('app.whiteboards.colour')} value={chosen?.color_token ?? undefined}
+              options={SWATCH_COLOURS.map((each) => ({ value: each, label: t(`app.colour.${each}`), token: each }))}
+              onchange={(next) => store.colourAll(chosenAll, next as (typeof SWATCH_COLOURS)[number])} />
+          {/if}
         </div>
       </Popover>
     {:else if id === 'text.size'}
@@ -219,11 +235,44 @@
         {#snippet trigger(props)}<IconButton size="sm" icon={ALIGN_GLYPHS[alignNow]} label={`${t('app.whiteboards.text_align')}: ${t(`app.whiteboards.text_align_${alignNow.toLowerCase()}`)}`} {...props} />{/snippet}
       </Menu>
     {:else if id === 'shape.outline' && chosen}
-      <Menu label={t('app.whiteboards.shape')} items={SHAPES.map((each) => ({ id: each, label: t(`app.whiteboards.shape_${each.toLowerCase()}`), isChecked: each === (chosen.shape ?? 'RECTANGLE') }))} onselect={(next: string) => store.model.update(chosen.id, { shape: next as Shape })} placement={{ side: 'block-start', align: 'start' }}>
-        {#snippet trigger(props)}{#if isFoot}<IconButton size="sm" icon="shapes" label={t('app.whiteboards.shape')} {...props} />{:else}<Button size="sm" tone="subtle" icon="shapes" aria-label={t('app.whiteboards.shape')} {...props}>{@render caret()}</Button>{/if}{/snippet}
+      <Popover label={t('app.whiteboards.shape')} bind:isOpen={isOutlining} placement={{ side: 'block-start', align: 'start' }}>
+        {#snippet trigger(props)}{#if isFoot}<IconButton size="sm" icon="shapes" label={t('app.whiteboards.shape')} {...props} />{:else}<Button size="sm" tone="subtle" icon="shapes" aria-label={`${t('app.whiteboards.shape')}: ${t(`app.whiteboards.outline_${outlineName(chosen.shape ?? 'RECTANGLE', 'basic')}`)}`} {...props}>{@render caret()}</Button>{/if}{/snippet}
+        <OutlinePicker heading={t('app.whiteboards.shape')} value={chosen.shape ?? 'RECTANGLE'} onpick={(next) => { isOutlining = false; store.restyle({ shape: next }); }} />
+      </Popover>
+    {:else if id === 'line.style' && chosen}
+      {@const width = chosen.stroke_width ?? (chosen.kind === 'CONNECTOR' || chosen.kind === 'STROKE' ? 'MEDIUM' : 'THIN')}
+      {@const style = chosen.stroke_style ?? 'SOLID'}
+      <Popover label={t('app.whiteboards.line')} bind:isOpen={isLining} placement={{ side: 'block-start', align: 'start' }}>
+        {#snippet trigger(props)}<IconButton size="sm" icon="minus" label={`${t('app.whiteboards.line')}: ${t(`app.whiteboards.line_width_${width.toLowerCase()}`)}, ${t(`app.whiteboards.line_style_${style.toLowerCase()}`)}`} {...props} />{/snippet}
+        <div class="line-pop" data-board-line>
+          {#if chosen.kind === 'SHAPE' || chosen.kind === 'CONNECTOR'}
+            {@const field = chosen.kind === 'SHAPE' ? 'stroke_token' : 'color_token'}
+            <p class="colours-head">{t('app.whiteboards.line_colour')}</p>
+            <SwatchGroup label={t('app.whiteboards.line_colour')} value={chosen[field] ?? 'ink'}
+              options={[{ value: 'ink', label: t('app.colour.ink'), token: 'paper' }, ...SWATCH_COLOURS.map((each) => ({ value: each, label: t(`app.colour.${each}`), token: each }))]}
+              onchange={(next) => store.restyle({ [field]: next === 'ink' ? null : next })} />
+          {/if}
+          <p class="colours-head" id="board-line-width">{t('app.whiteboards.line_width')}</p>
+          <div class="line-row" role="group" aria-labelledby="board-line-width">
+            {#each LINE_WIDTHS as each (each)}<Button size="sm" tone="subtle" aria-pressed={each === width} onclick={() => store.restyle({ stroke_width: each })}>{t(`app.whiteboards.line_width_${each.toLowerCase()}`)}</Button>{/each}
+          </div>
+          <p class="colours-head" id="board-line-style">{t('app.whiteboards.line_style')}</p>
+          <div class="line-row" role="group" aria-labelledby="board-line-style">
+            {#each LINE_STYLES as each (each)}<Button size="sm" tone="subtle" aria-pressed={each === style} onclick={() => store.restyle({ stroke_style: each })}>{t(`app.whiteboards.line_style_${each.toLowerCase()}`)}</Button>{/each}
+          </div>
+        </div>
+      </Popover>
+    {:else if (id === 'connector.head.start' || id === 'connector.head.end') && chosen}
+      {@const end = id === 'connector.head.start' ? 'start' : 'end'}
+      {@const now = (end === 'start' ? chosen.start ?? 'NONE' : chosen.end ?? 'ARROW')}
+      {@const name = t(`app.whiteboards.connector_head_${end}`)}
+      <Menu label={name} items={HEADS.map((each) => ({ id: each, label: t(`app.whiteboards.connector_head_${each.toLowerCase()}`), isChecked: each === now }))} onselect={(next: string) => store.restyle({ [end]: next as Head })} placement={{ side: 'block-start', align: 'start' }}>
+        {#snippet trigger(props)}<Button size="sm" tone="subtle" aria-label={`${name}: ${t(`app.whiteboards.connector_head_${now.toLowerCase()}`)}`} {...props}>{t(`app.whiteboards.connector_head_${now.toLowerCase()}`)}{@render caret()}</Button>{/snippet}
       </Menu>
+    {:else if id === 'connector.label' && chosen}
+      <IconButton size="sm" icon="type" label={t('app.whiteboards.connector_label_edit')} onclick={() => store.edit(chosen.id)} />
     {:else if id === 'connector.route' && chosen}
-      <Menu label={t('app.whiteboards.route')} items={ROUTES.map((each) => ({ id: each, label: t(`app.whiteboards.route_${each.toLowerCase()}`), isChecked: each === (chosen.route ?? 'STRAIGHT') }))} onselect={(next: string) => store.model.update(chosen.id, { route: next as Element['route'] })} placement={{ side: 'block-start', align: 'start' }}>
+      <Menu label={t('app.whiteboards.route')} items={ROUTES.map((each) => ({ id: each, label: t(`app.whiteboards.route_${each.toLowerCase()}`), isChecked: each === (chosen.route ?? 'STRAIGHT') }))} onselect={(next: string) => store.restyle({ route: next as Element['route'] })} placement={{ side: 'block-start', align: 'start' }}>
         {#snippet trigger(props)}{#if isFoot}<IconButton size="sm" icon="move-up-right" label={`${t('app.whiteboards.route')}: ${t(`app.whiteboards.route_${(chosen.route ?? 'STRAIGHT').toLowerCase()}`)}`} {...props} />{:else}<Button size="sm" tone="subtle" icon="move-up-right" {...props}>{t(`app.whiteboards.route_${(chosen.route ?? 'STRAIGHT').toLowerCase()}`)}{@render caret()}</Button>{/if}{/snippet}
       </Menu>
     {:else if id === 'task.make' && isFoot}
@@ -331,6 +380,8 @@
   .arrange :global(.icon-button:focus-visible) { background: var(--accent-primary-subtle); color: var(--text-brand); outline-offset: var(--sp-025); }
   .colours-head { margin: 0; font-size: var(--fs-090); font-weight: var(--fw-semibold); }
   .colours-head span { color: var(--text-secondary); font-weight: var(--fw-regular); }
+  .line-pop { display: flex; flex-direction: column; gap: var(--sp-100); }
+  .line-row { display: flex; gap: var(--sp-050); }
   .swatch { all: unset; display: inline-grid; place-items: center; inline-size: var(--density-control-sm-min); block-size: var(--density-control-sm-min); border-radius: var(--r-md); cursor: pointer; }
   .swatch i { inline-size: var(--fs-300); block-size: var(--fs-300); border-radius: var(--r-full); background: var(--swatch); box-shadow: inset 0 0 0 var(--bw-hairline) var(--border-default); }
   .swatch.square i { border-radius: var(--r-xs); }

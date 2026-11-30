@@ -64,10 +64,10 @@ export interface Element {
   /** A shape's outline colour, a label token; absent, the ink. */
   stroke_token?: string | null;
   /** The line of a shape, a connector, a stroke and a frame; absent, the kind's own. */
-  stroke_width?: StrokeWidth;
-  stroke_style?: StrokeStyle;
+  stroke_width?: StrokeWidth | null;
+  stroke_style?: StrokeStyle | null;
   /** A shape's fill: its colour, or none. */
-  fill?: 'SOLID' | 'NONE';
+  fill?: 'SOLID' | 'NONE' | null;
   /** What a card draws; an anchor names a frame of a board. */
   target?: { kind: string; id: string; anchor?: string };
   locked?: boolean;

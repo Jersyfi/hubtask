@@ -8,7 +8,7 @@
  */
 
 import type { MenuItem } from '@hubtask/design-system/components';
-import { ALIGNS, ROUTES, SHAPES, TURNING, copy, isKnownKind, type Align, type Element, type Order, type Shape } from '@hubtask/whiteboard';
+import { ALIGNS, ROUTES, SHAPES, TURNING, copy, isKnownKind, type Align, type Element, type Order, type Shape, type TreeDirection } from '@hubtask/whiteboard';
 
 import { announcer } from '../announce.svelte.ts';
 import { notesInFrame } from '../data/whiteboards.ts';
@@ -73,12 +73,20 @@ export function actsOf(store: BoardStore): MenuItem[] {
       { id: 'add', label: t('app.whiteboards.add_to_selection'), icon: 'plus' },
     ],
     [
-      ...(chosen && chosen.kind !== 'CARD' && chosen.kind !== 'CONNECTOR' && chosen.kind !== 'STROKE' && chosen.kind !== 'LINK' && isKnown(chosen) ? [{ id: 'edit', label: t('app.whiteboards.edit_words'), icon: 'pencil' as const, shortcut: keys('edit') }] : []),
+      ...(chosen && chosen.kind !== 'CARD' && chosen.kind !== 'STROKE' && chosen.kind !== 'LINK' && isKnown(chosen)
+        ? [{ id: 'edit', label: t(chosen.kind === 'CONNECTOR' ? 'app.whiteboards.connector_label_edit' : 'app.whiteboards.edit_words'), icon: 'pencil' as const, shortcut: keys('edit') }] : []),
       ...(chosen?.kind === 'CARD' && store.cardOf(chosen)?.available ? [{ id: 'open', label: t('app.whiteboards.card_open_entry'), icon: 'external-link' as const, shortcut: keys('edit') }] : []),
       ...(chosen?.kind === 'FILE' ? [{ id: 'file', label: t('app.whiteboards.file_open_button'), icon: 'external-link' as const, shortcut: keys('edit') }] : []),
       ...(chosen?.kind === 'LINK' ? [{ id: 'address', label: t('app.whiteboards.link_address'), icon: 'link' as const }] : []),
-      ...(chosen?.kind === 'SHAPE' ? SHAPES.map((each) => ({ id: `shape:${each}`, label: t(`app.whiteboards.shape_${each.toLowerCase()}`), icon: 'shapes' as const })) : []),
+      ...(chosen?.kind === 'SHAPE' ? SHAPES.map((each) => ({ id: `shape:${each}`, label: t(`app.whiteboards.outline_${each.toLowerCase()}`), icon: 'shapes' as const })) : []),
       ...(chosen?.kind === 'CONNECTOR' ? ROUTES.map((each) => ({ id: `route:${each}`, label: t(`app.whiteboards.route_${each.toLowerCase()}`), icon: 'move-up-right' as const })) : []),
+      ...(chosen?.kind === 'CONNECTOR' ? [
+        { id: 'sides.auto', label: t('app.whiteboards.connector_sides_auto'), icon: 'move-up-right' as const },
+        { id: 'swap', label: t('app.whiteboards.connector_swap'), icon: 'move-up-right' as const },
+      ] : []),
+      // Tidy as tree, in three directions, where the object holds a tree (§5.6); it has no key.
+      ...(chosen && chosen.kind !== 'CONNECTOR' && isKnown(chosen) && store.elements.some((e) => e.kind === 'CONNECTOR' && (e.from === chosen.id || e.to === chosen.id))
+        ? TREE_DIRECTIONS.map((how) => ({ id: `tree:${how}`, label: t(`app.whiteboards.tree_${how.toLowerCase()}`), icon: 'git-branch' as const })) : []),
       ...(laidOut > 1 ? ALIGNS.map((how) => ({ id: `align:${how}`, label: t(`app.whiteboards.align_${how}`), icon: ALIGN_ICONS[how] })) : []),
       ...(laidOut > 2 ? (['x', 'y'] as const).map((axis) => ({ id: `distribute:${axis}`, label: t(`app.whiteboards.distribute_${axis}`), icon: DISTRIBUTE_ICONS[axis] })) : []),
       ...(all.length > 1 ? [{ id: 'grid', label: t('app.whiteboards.arrange'), icon: 'layout-grid' as const }] : []),
@@ -103,6 +111,9 @@ export function taskWords(store: BoardStore): string {
 
 const isKnown = (e: Element) => isKnownKind(e.kind);
 
+/** *Tidy as tree*'s three directions, in the scene's order. */
+const TREE_DIRECTIONS: readonly TreeDirection[] = ['RIGHT', 'DOWN', 'BOTH'];
+
 /** The order acts in the scene's order: one layer at a time first, then to either end. */
 const ORDERS: readonly Order[] = ['forward', 'backward', 'front', 'back'];
 
@@ -116,7 +127,6 @@ export const DISTRIBUTE_ICONS = { x: 'align-horizontal-distribute-center', y: 'a
 /** Runs an act of the list on what is chosen. */
 export function runAct(store: BoardStore, id: string): void {
   const one = store.chosen;
-  const { model } = store;
   if (id === 'copy') {
     const text = JSON.stringify(copy(store.elements, store.selected));
     void navigator.clipboard?.writeText(text).then(() => announcer.say(t('app.whiteboards.copied', { count: String(store.selected.length) })));
@@ -125,8 +135,11 @@ export function runAct(store: BoardStore, id: string): void {
   else if (id === 'edit' && one) store.edit(one.id);
   else if (id === 'open' && one) store.openCard(one);
   else if (id === 'file' && one) void store.openFile(one.media_id);
-  else if (id.startsWith('shape:') && one) model.update(one.id, { shape: id.slice(6) as Shape });
-  else if (id.startsWith('route:') && one) model.update(one.id, { route: id.slice(6) as Element['route'] });
+  else if (id.startsWith('shape:') && one) store.restyle({ shape: id.slice(6) as Shape });
+  else if (id.startsWith('route:') && one) store.restyle({ route: id.slice(6) as Element['route'] });
+  else if (id === 'sides.auto') store.restyle({ from_side: null, to_side: null });
+  else if (id === 'swap' && one) store.swapEnds(one);
+  else if (id.startsWith('tree:')) store.tidyTree(id.slice(5) as TreeDirection);
   else if (id === 'connect' || id === 'add' || id === 'address') { store.picking = id; store.pickedId = id === 'address' ? one?.url ?? '' : ''; }
   else if (id === 'group') store.group();
   else if (id === 'grid') store.tidyGrid();

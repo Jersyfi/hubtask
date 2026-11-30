@@ -5,7 +5,6 @@
   // with its key, and *Insert*; on a phone the way to the selection's bar; the shapes in a fan
   // at their tool.
   import { Button, Dock, FloatingBar, IconButton, Menu, type DockGroup, type MenuItem } from '@hubtask/design-system/components';
-  import { SHAPES } from '@hubtask/whiteboard';
 
   import { viewport } from '../../frame/viewport.svelte.ts';
   import { t } from '../../i18n/i18n.svelte.ts';
@@ -15,6 +14,7 @@
   import type { Tool } from '../tools/types.ts';
   import { palette } from '../../palette/palette.svelte.ts';
   import { boardRows, menuActs } from '../commands.ts';
+  import OutlinePicker from './OutlinePicker.svelte';
 
   const { store }: { store: BoardStore } = $props();
   const writable = $derived(store.writable);
@@ -87,11 +87,9 @@
   <Dock label={t('app.whiteboards.tools')} {groups} bind:element={store.parts.tools} end={writable ? insert : undefined} onpick={(id, how) => command(toolCommand(id as DockTool)).run(store, how)} />
 </div>
 {#if store.tool === 'SHAPE'}
-  <!-- The shapes in a fan at their tool (W-2). -->
-  <FloatingBar class="fan" role="radiogroup" aria-label={t('app.whiteboards.shape')} data-board-fan>
-    {#each SHAPES as each (each)}
-      <button type="button" role="radio" class="fan-shape" aria-checked={store.shape === each} onclick={() => (store.shape = each)}>{t(`app.whiteboards.shape_${each.toLowerCase()}`)}</button>
-    {/each}
+  <!-- The twenty outlines as pictures in a popover at their tool (W-2, L-8; scene dock). -->
+  <FloatingBar class="fan" role="group" aria-label={t('app.whiteboards.shape')} data-board-fan>
+    <OutlinePicker heading={t('app.whiteboards.kind_shape')} keys={['R']} value={store.shape} onpick={(next) => (store.shape = next)} />
   </FloatingBar>
 {/if}
 
@@ -112,9 +110,6 @@
     margin-inline: auto;
     inline-size: fit-content;
   }
-  .fan-shape { all: unset; padding: var(--sp-050) var(--sp-100); border-radius: var(--r-sm); font-size: var(--fs-075); cursor: pointer; }
-  .fan-shape[aria-checked='true'] { background: var(--accent-primary-subtle); color: var(--text-brand); font-weight: var(--fw-semibold); }
-  .fan-shape:focus-visible { outline: var(--bw-ring) solid var(--focus-ring); outline-offset: var(--sp-025); }
 
   /* design-system-lint-ignore: `primitive.breakpoint.medium` (600px); a media query cannot read a custom property. */
   @media (width < 600px) {

@@ -103,7 +103,8 @@ export const BOARD_SHORTCUTS: readonly Shortcut[] = [
   board('field.bullets', 'writing', ['⌘ Shift 8', 'Ctrl Shift 8'], ['Meta+Shift+8', 'Control+Shift+8']),
   board('field.numbers', 'writing', ['⌘ Shift 7', 'Ctrl Shift 7'], ['Meta+Shift+7', 'Control+Shift+7']),
   board('field.link', 'writing', ['⌘ K', 'Ctrl K'], ['Meta+K', 'Control+K']),
-  board('field.neighbour', 'writing', ['Tab'], ['Tab']),
+  board('field.child', 'writing', ['Tab'], ['Tab']),
+  board('field.sibling', 'writing', ['⌘ Enter', 'Ctrl Enter'], ['Meta+Enter', 'Control+Enter']),
   board('frames.up', 'frames', ['Alt ↑'], ['Alt+ArrowUp']),
   board('frames.down', 'frames', ['Alt ↓'], ['Alt+ArrowDown']),
 ];

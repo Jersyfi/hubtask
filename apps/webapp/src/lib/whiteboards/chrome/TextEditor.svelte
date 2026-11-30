@@ -11,7 +11,7 @@
   import { FloatingToolbar, IconButton, Input, Menu, Popover, Tooltip, type MenuItem } from '@hubtask/design-system/components';
   import { createTextEditor, type Editor } from '@hubtask/editor';
   import {
-    CHIP_INSET, CHIP_ROUND, LINE_HEIGHT, LIST_INDENT, MAX_TEXT_RUNES, TEXT_ALIGNS, docOfText, runeCount, storedText, textAlignOf, textOfDoc, textSizeOf, toWorld, turnOf, wordsBox, type TextAlign,
+    CHIP_INSET, CHIP_ROUND, LINE_HEIGHT, NOTE_PADDING, labelBox, labelPoint, LIST_INDENT, MAX_TEXT_RUNES, TEXT_ALIGNS, docOfText, runeCount, storedText, textAlignOf, textOfDoc, textSizeOf, toWorld, turnOf, wordsBox, type TextAlign,
   } from '@hubtask/whiteboard';
 
   import { t } from '../../i18n/i18n.svelte.ts';
@@ -25,7 +25,15 @@
   import TextSize from './TextSize.svelte';
 
   const { store }: { store: BoardStore } = $props();
-  const editing = $derived(store.editing ? store.byId.get(store.editing) : undefined);
+  /** The object whose words are edited; a connector's label as the box it is laid out in, at its place (§6.4). */
+  const editing = $derived.by(() => {
+    const e = store.editing ? store.byId.get(store.editing) : undefined;
+    if (e?.kind !== 'CONNECTOR') return e;
+    const at = labelPoint(e, store.byId);
+    const field = labelBox(e);
+    const lineHeight = LINE_HEIGHT * textSizeOf(e) + 2 * NOTE_PADDING;
+    return { ...field, x: at.x - field.width / 2, y: at.y - lineHeight / 2, height: lineHeight };
+  });
   const size = $derived(editing ? textSizeOf(editing) : 14);
   const align = $derived<TextAlign>(editing ? textAlignOf(editing) : 'LEFT');
 
@@ -83,9 +91,12 @@
       listIndent: (marker) => Math.max(LIST_INDENT * size, measurer.width(marker, { size }) + 0.5 * size),
       keys: {
         Escape: () => { done(); store.parts.surface?.focus(); return true; },
-        // In a note or a shape Tab writes the words and starts the next beside; in a text it is the
-        // browser's, and the focus leaving writes them.
-        ...(from && (from.kind === 'STICKY' || from.kind === 'SHAPE') ? { Tab: () => { done(); store.addNeighbour(store.byId.get(from.id) ?? from); return true; } } : {}),
+        // In a note's or a shape's field Tab writes the words and puts a connected child, Ctrl/⌘ Enter a
+        // connected sibling (§5.6); in a text's Tab is the browser's, and the focus leaving writes them.
+        ...(from && (from.kind === 'STICKY' || from.kind === 'SHAPE') ? {
+          Tab: () => { done(); store.grow(store.byId.get(from.id) ?? from, 'child'); return true; },
+          'Mod-Enter': () => { done(); store.grow(store.byId.get(from.id) ?? from, 'sibling'); return true; },
+        } : {}),
         'Mod-k': () => { linkAsked(); return true; },
       },
     });
