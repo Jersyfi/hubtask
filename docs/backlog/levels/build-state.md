@@ -69,7 +69,7 @@ Never two full verification runs at once; nothing runs beside `make gate-selftes
 | S5 Design-system foundation | closed (checkpoint green, review fixed) | in the record | The design-system foundation, cut into P1-P11; the record is [`stages/s5.md`](./stages/s5.md). |
 | S6 Family: structure | closed (checkpoint green, review fixed) | in the record | The structure family, scenes #s3 and #s4, cut into P1-P9; the record is [`stages/s6.md`](./stages/s6.md). |
 | S7 Family: views | closed (checkpoint green, review fixed) | in the record | The views family, scenes #s5, #s6, #s6c, #s6d, #s6e, #s9, #s10c and #s10d, cut into P1-P14; the record is [`stages/s7.md`](./stages/s7.md). |
-| S8 Family: parents across places | in progress | in the record | Parents across places, scenes #s7 and #s8, cut into P1-P9; the record is [`stages/s8.md`](./stages/s8.md). |
+| S8 Family: parents across places | closed (checkpoint green, review fixed) | in the record | Parents across places, scenes #s7 and #s8, cut into P1-P9; the record is [`stages/s8.md`](./stages/s8.md). |
 | S9 Family: products and options | open | | S9 draws *Drafts* and *Verification* as two options, by decision #251, where the mockups still show one switch. |
 | S10 Family: the base and the start | open | | |
 | S11 Templates | open | | |
@@ -77,7 +77,8 @@ Never two full verification runs at once; nothing runs beside `make gate-selftes
 | S13 Coherence pass | open | | |
 | S14 Presentation | open | | |
 
-**Next step (S8):** the S8 checkpoint, which the steering session runs itself.
+**Next step (S9):** S9, Family: products and options, as
+[`specification/build.md`](./specification/build.md) §3 "S9" cuts it.
 R15 of S3 moves to S13.
 
 ## Decisions
