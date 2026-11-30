@@ -336,6 +336,11 @@ test('chromium: a quick handle\'s drag let go on the empty board opens the small
   await menu.waitFor({ timeout: 5_000 });
   assert.deepEqual((await menu.getByRole('menuitem').locator('.label').allTextContents()).map((each) => each.trim()), ['Note', 'Shape', 'Text', 'Copy of this', 'Just the line']);
   assert.equal(await canvas.locator('[data-board-draft]').count(), 1, 'the line is not drawn while the menu asks');
+  // While the menu asks, the line stands as it will be drawn, solid with its arrow and its ends marked (scene connect).
+  assert.equal(await canvas.locator('[data-board-draft]').getAttribute('data-board-draft'), 'set', 'the waiting line is drawn as the dashed draft');
+  assert.equal(await canvas.locator('[data-board-draft]').evaluate((path) => getComputedStyle(path).strokeDasharray), 'none', 'the waiting line is dashed');
+  assert.equal(await canvas.locator('[data-board-draft-head]').count(), 1, 'the waiting line has no arrow');
+  assert.equal(await canvas.locator('[data-board-draft-end]').count(), 2, 'the waiting line\'s ends are not marked');
   const put = saveWhere(page, (elements) => elements.filter((e) => e.kind === 'STICKY').length === 2);
   await page.keyboard.press('Enter');
   await page.getByRole('textbox', { name: 'Words' }).waitFor({ timeout: 5_000 });

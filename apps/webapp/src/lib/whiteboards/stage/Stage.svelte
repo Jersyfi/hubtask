@@ -86,7 +86,12 @@
     const draft = draftOf(gesture, store.dropping, byId);
     if (!draft) return undefined;
     const from = gesture?.kind === 'connect' && draft.line.from ? byId.get(draft.line.from) : undefined;
-    return { d: routeOf(draft.line, byId).d, from, fromSide: draft.line.from_side, ring: draft.ring, side: draft.side };
+    const route = routeOf(draft.line, byId);
+    // Let go on the empty board, the line waits for the small menu as it will stand: its ends and its arrow.
+    const ends = store.dropping ? [route.points[0], route.points.at(-2), route.points.at(-1)] : [];
+    const [start, before, end] = ends;
+    const set = start && before && end ? { start, end, angle: (Math.atan2(end.y - before.y, end.x - before.x) * 180) / Math.PI } : undefined;
+    return { d: route.d, from, fromSide: draft.line.from_side, ring: draft.ring, side: draft.side, set };
   });
 
   function screenOf(event: PointerEvent | WheelEvent | MouseEvent): Point {

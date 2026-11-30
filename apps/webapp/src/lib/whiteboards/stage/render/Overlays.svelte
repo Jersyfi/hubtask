@@ -7,7 +7,7 @@
   import { tokens } from '@hubtask/design-system';
   import { Icon, tokenLength } from '@hubtask/design-system/components';
   import type { WhiteboardComment } from '@hubtask/sync-engine';
-  import { PEN_WIDTH, SIDES, anchorOf, turnTransform, type Element, type Gap, type Guide, type Pen, type Point, type Side } from '@hubtask/whiteboard';
+  import { HEAD_SHAPES, PEN_WIDTH, SIDES, anchorOf, turnTransform, type Element, type Gap, type Guide, type Pen, type Point, type Side } from '@hubtask/whiteboard';
 
   import { peerColour } from '../../../data/whiteboards.svelte.ts';
   import { t } from '../../../i18n/i18n.svelte.ts';
@@ -26,9 +26,10 @@
     pen: Pen;
     /**
      * The line a gesture draws (§5.8, §6.5): its path; the object it leaves and that side; the
-     * object it would attach to, ringed, and the side it would keep (scene connect).
+     * object it would attach to, ringed, and the side it would keep (scene connect); `set` where it
+     * waits for the small menu, drawn as it will stand.
      */
-    connecting: { d: string; from?: Element; fromSide?: Side | null; ring?: Element; side?: Side } | undefined;
+    connecting: { d: string; from?: Element; fromSide?: Side | null; ring?: Element; side?: Side; set?: { start: Point; end: Point; angle: number } } | undefined;
     pins: readonly Pin[];
     openThread: string | undefined;
     onpin: (thread: string) => void;
@@ -81,7 +82,12 @@
   <polyline class="stroke" class:highlighter={pen === 'HIGHLIGHTER'} points={drafting.map((p) => `${p.x},${p.y}`).join(' ')} style:stroke-width={String(PEN_WIDTH[pen])} />
 {/if}
 {#if connecting}
-  <path class="line-draft" d={connecting.d} data-board-draft />
+  <path class="line-draft" class:set={!!connecting.set} d={connecting.d} data-board-draft={connecting.set ? 'set' : ''} />
+  {#if connecting.set}
+    {@const set = connecting.set}
+    <g transform={`translate(${set.end.x} ${set.end.y}) rotate(${set.angle}) scale(${1 / zoom})`} data-board-draft-head><path class="draft-head" d={HEAD_SHAPES.ARROW.d} /></g>
+    {#each [set.start, set.end] as at, i (i)}<circle class="draft-end" cx={at.x} cy={at.y} r={DOT / zoom} data-board-draft-end />{/each}
+  {/if}
   {#if connecting.from}
     {#each SIDES as side (side)}
       {@const at = anchorOf(connecting.from, side).at}
@@ -134,6 +140,9 @@
 
 <style>
   .line-draft { fill: none; stroke: var(--accent-primary); stroke-width: var(--bw-ring); stroke-dasharray: calc(var(--sp-050) + var(--sp-025)) var(--sp-050); vector-effect: non-scaling-stroke; pointer-events: none; }
+  .line-draft.set { stroke-dasharray: none; }
+  .draft-head { fill: none; stroke: var(--accent-primary); stroke-width: var(--layout-line-medium); stroke-linecap: round; stroke-linejoin: round; pointer-events: none; }
+  .draft-end { fill: var(--bg-surface); stroke: var(--accent-primary); stroke-width: var(--bw-ring); vector-effect: non-scaling-stroke; pointer-events: none; }
   .ring { fill: none; stroke: var(--accent-primary); stroke-width: var(--bw-ring); vector-effect: non-scaling-stroke; pointer-events: none; }
   .side-dot { fill: var(--bg-surface); stroke: var(--accent-primary); stroke-width: var(--bw-ring); vector-effect: non-scaling-stroke; pointer-events: none; }
   .side-dot.on { fill: var(--accent-primary); }
