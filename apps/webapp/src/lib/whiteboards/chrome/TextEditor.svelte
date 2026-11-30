@@ -1,48 +1,228 @@
 <!-- SPDX-License-Identifier: Apache-2.0
      Copyright (c) 2026 Jérôme Bastian Winkel -->
 <script lang="ts">
-  // The field the words of one object are written in, laid over it at its place and size. Escape
-  // ends it and returns to the board; Tab in a note or a shape ends it and starts the next beside.
+  // The field an object's words are written in, in place (specification-client.md §4.5): laid out
+  // at one board unit per pixel - the words' size, line height, width, padding, font and
+  // alignment as the board draws them - and then turned and scaled with the object, so its lines
+  // are the drawing's at every zoom and turn. The small format bar above it offers the size, the
+  // marks, the list, the alignment, a link and an emoji. Escape, Tab, a press on the board and the
+  // field losing the focus write the words once, as one step.
+  import { tick, untrack } from 'svelte';
+  import { FloatingToolbar, IconButton, Input, Menu, Popover } from '@hubtask/design-system/components';
+  import { createTextEditor, type Editor } from '@hubtask/editor';
+  import {
+    LINE_HEIGHT, LIST_INDENT, MAX_TEXT_RUNES, TEXT_ALIGNS, docOfText, runeCount, textAlignOf, textOfDoc, textSizeOf, toWorld, turnOf, wordsBox, type TextAlign,
+  } from '@hubtask/whiteboard';
+
   import { t } from '../../i18n/i18n.svelte.ts';
+  import EmojiPicker from '../../pages/EmojiPicker.svelte';
   import type { BoardStore } from '../store/BoardStore.svelte.ts';
+  import { ALIGN_GLYPHS } from './textbar.ts';
+  import TextSize from './TextSize.svelte';
 
   const { store }: { store: BoardStore } = $props();
   const editing = $derived(store.editing ? store.byId.get(store.editing) : undefined);
+  const size = $derived(editing ? textSizeOf(editing) : 14);
+  const align = $derived<TextAlign>(editing ? textAlignOf(editing) : 'LEFT');
+
+  let host = $state<HTMLElement | null>(null);
+  let field = $state<HTMLElement | null>(null);
+  let bar = $state<HTMLElement | null>(null);
+  let editor: Editor | undefined;
+  /** Rises with every change of the field, so the marks' toggles read the selection. */
+  let version = $state(0);
+  let isFull = $state(false);
+  let isLinking = $state(false);
+  let address = $state('');
+  let isPickingEmoji = $state(false);
+  let isSizing = $state(false);
+
+  // One editor per opening: a new object opened (Tab's neighbour) builds a new one.
+  $effect(() => {
+    const id = store.editing;
+    const element = host;
+    if (!id || !element) return;
+    untrack(() => open(element));
+    return () => { editor?.destroy(); editor = undefined; isFull = false; isLinking = false; };
+  });
+
+  /** The object this field was opened for: a focus that leaves late never writes another's. */
+  let openedFor: string | undefined;
+
+  function open(element: HTMLElement) {
+    const from = editing;
+    openedFor = store.editing;
+    editor = createTextEditor({
+      element,
+      doc: docOfText(store.draft),
+      label: t('app.whiteboards.words'),
+      onChange: (doc) => { store.draft = textOfDoc(doc); isFull = false; },
+      accepts: (doc) => runeCount(textOfDoc(doc)) <= MAX_TEXT_RUNES,
+      onRefused: () => { isFull = true; },
+      keys: {
+        Escape: () => { done(); store.parts.surface?.focus(); return true; },
+        // In a note or a shape Tab writes the words and starts the next beside; in a text it is the
+        // browser's, and the focus leaving writes them.
+        ...(from && (from.kind === 'STICKY' || from.kind === 'SHAPE') ? { Tab: () => { done(); store.addNeighbour(store.byId.get(from.id) ?? from); return true; } } : {}),
+        'Mod-k': () => { linkAsked(); return true; },
+      },
+    });
+    // A transaction can come while the field is taken down: the toggles read it after.
+    editor.on('transaction', () => queueMicrotask(() => { version += 1; }));
+    store.parts.editor = editor.view.dom as HTMLElement;
+    // Focused once drawn: N, Enter, a double click and Tab's neighbour all type into it at once.
+    void tick().then(() => editor?.commands.focus('end'));
+  }
+
+  function done() {
+    if (store.editing) store.commitEdit();
+  }
+
+  /** The words written after the event that ended the field, never while the screen is drawn. */
+  function doneLater(id: string) {
+    queueMicrotask(() => { if (store.editing === id) store.commitEdit(); });
+  }
+
+  /** The focus left the field: its words are written, unless it went to the format bar or one of its popovers. */
+  function left(event: FocusEvent) {
+    const to = event.relatedTarget as Node | null;
+    if (to && (host?.contains(to) || bar?.contains(to) || (to instanceof Element && to.closest('[data-board-format]')))) return;
+    if (isLinking || isPickingEmoji || isSizing) return;
+    // The field taken away by a press on the board or another object opened: that wrote it already.
+    const id = openedFor;
+    if (!id || store.editing !== id) return;
+    // A composition under way (IME) ends before its words are written.
+    if (editor?.view.composing) {
+      editor.view.dom.addEventListener('compositionend', () => doneLater(id), { once: true });
+      return;
+    }
+    doneLater(id);
+  }
+
+  const active = (mark: string) => { void version; return editor?.isActive(mark) ?? false; };
+  const run = (act: (e: Editor) => void) => { if (editor) act(editor); };
+
+  function linkAsked() {
+    address = editor ? String(editor.getAttributes('link')['href'] ?? '') : '';
+    isLinking = true;
+  }
+
+  function linked() {
+    const href = address.trim();
+    isLinking = false;
+    if (!editor) return;
+    if (href === '') editor.chain().focus().extendMarkRange('link').unsetLink().run();
+    else if (/^https?:\/\/\S+$/iu.test(href)) editor.chain().focus().extendMarkRange('link').setLink({ href }).run();
+    else editor.commands.focus();
+  }
+
+  /** Where the field stands on the screen: the words' box's corner turned with the object, then the zoom. */
+  const placed = $derived.by(() => {
+    const e = editing;
+    if (!e) return undefined;
+    const box = wordsBox(e);
+    // A shape's field is its inner box, the words centred in it as the drawing centres them.
+    const corner = toWorld(e, { x: box.left, y: box.top });
+    const { view } = store;
+    return {
+      transform: `translate(${(corner.x - view.x) * view.zoom}px, ${(corner.y - view.y) * view.zoom}px) rotate(${turnOf(e)}deg) scale(${view.zoom})`,
+      width: `${box.width}px`,
+      padding: `${box.padding}px`,
+      minHeight: `${box.height}px`,
+    };
+  });
+
+  /** The field's box in the window, which the format bar stands above. */
+  const fieldBox = $derived.by(() => {
+    void version; void store.view.x; void store.view.y; void store.view.zoom; void editing;
+    const r = field?.getBoundingClientRect();
+    // design-system-lint-ignore: a box in the window, as getBoundingClientRect answers it.
+    return r ? { left: r.left, top: r.top, width: r.width, height: r.height } : undefined;
+  });
+
+  function sized(next: number) {
+    if (editing) store.sizeWords([editing.id], next);
+    editor?.commands.focus();
+  }
 </script>
 
-{#if editing}
-  <textarea
-    class="editor"
-    bind:this={store.parts.editor}
-    aria-label={t('app.whiteboards.words')}
-    style:inset-inline-start={`${(editing.x - store.view.x) * store.view.zoom}px`}
-    style:inset-block-start={`${(editing.y - store.view.y) * store.view.zoom}px`}
-    style:inline-size={`${editing.width * store.view.zoom}px`}
-    style:block-size={`${editing.height * store.view.zoom}px`}
-    bind:value={store.draft}
-    onblur={() => store.commitEdit()}
-    onkeydown={(event) => {
-      if (event.key === 'Escape') { event.preventDefault(); store.commitEdit(); store.parts.surface?.focus(); }
-      else if (event.key === 'Tab' && !event.shiftKey && (editing.kind === 'STICKY' || editing.kind === 'SHAPE')) {
-        event.preventDefault();
-        const from = editing;
-        store.commitEdit();
-        store.addNeighbour(store.model.get(from.id) ?? from);
-      }
-    }}
-    maxlength="2000"
-  ></textarea>
+{#if editing && placed}
+  <!-- Before the field: Shift+Tab reaches the format bar, Tab leaves the field and writes its words (§4.5). -->
+  <FloatingToolbar label={t('app.whiteboards.format')} box={fieldBox} data-board-format>
+    <span data-toolbar-item="size" bind:this={bar}><TextSize {size} bind:isOpen={isSizing} onpick={sized} /></span>
+    <span data-toolbar-item="bold"><IconButton size="sm" icon="bold" tone="subtle" aria-pressed={active('bold')} aria-keyshortcuts="Meta+B Control+B" label={t('app.whiteboards.text_bold')} onclick={() => run((e) => e.chain().focus().toggleBold().run())} /></span>
+    <span data-toolbar-item="italic"><IconButton size="sm" icon="italic" tone="subtle" aria-pressed={active('italic')} aria-keyshortcuts="Meta+I Control+I" label={t('app.whiteboards.text_italic')} onclick={() => run((e) => e.chain().focus().toggleItalic().run())} /></span>
+    <span data-toolbar-item="strike"><IconButton size="sm" icon="strikethrough" tone="subtle" aria-pressed={active('strike')} aria-keyshortcuts="Meta+Shift+S Control+Shift+S" label={t('app.whiteboards.text_strike')} onclick={() => run((e) => e.chain().focus().toggleStrike().run())} /></span>
+    <span class="seam" aria-hidden="true" data-toolbar-item="seam1"></span>
+    <span data-toolbar-item="list"><IconButton size="sm" icon="list" tone="subtle" aria-pressed={active('bulletList')} aria-keyshortcuts="Meta+Shift+8 Control+Shift+8" label={t('app.whiteboards.text_list')} onclick={() => run((e) => e.chain().focus().toggleBulletList().run())} /></span>
+    <span data-toolbar-item="numbers"><IconButton size="sm" icon="list-ordered" tone="subtle" aria-pressed={active('orderedList')} aria-keyshortcuts="Meta+Shift+7 Control+Shift+7" label={t('app.whiteboards.text_numbers')} onclick={() => run((e) => e.chain().focus().toggleOrderedList().run())} /></span>
+    <span data-toolbar-item="align">
+      <Menu label={t('app.whiteboards.text_align')} items={TEXT_ALIGNS.map((each) => ({ id: each, label: t(`app.whiteboards.text_align_${each.toLowerCase()}`), icon: ALIGN_GLYPHS[each], isChecked: each === align }))} onselect={(next: string) => { if (editing) store.alignWords([editing.id], next as TextAlign); editor?.commands.focus(); }} placement={{ side: 'block-start', align: 'center' }}>
+        {#snippet trigger(props)}<IconButton size="sm" icon={ALIGN_GLYPHS[align]} label={`${t('app.whiteboards.text_align')}: ${t(`app.whiteboards.text_align_${align.toLowerCase()}`)}`} {...props} />{/snippet}
+      </Menu>
+    </span>
+    <span class="seam" aria-hidden="true" data-toolbar-item="seam2"></span>
+    <span data-toolbar-item="link">
+      <Popover label={t('app.whiteboards.text_link')} bind:isOpen={isLinking} placement={{ side: 'block-start', align: 'center' }}>
+        {#snippet trigger(props)}<IconButton size="sm" icon="link" tone="subtle" aria-pressed={active('link')} aria-keyshortcuts="Meta+K Control+K" label={t('app.whiteboards.text_link')} {...props} onclick={linkAsked} />{/snippet}
+        <form class="address" data-board-format onsubmit={(event) => { event.preventDefault(); linked(); }}>
+          <Input label={t('app.whiteboards.link_address')} bind:value={address} type="url" />
+        </form>
+      </Popover>
+    </span>
+    <span data-toolbar-item="emoji">
+      <Popover label={t('app.whiteboards.text_emoji')} bind:isOpen={isPickingEmoji} placement={{ side: 'block-start', align: 'center' }}>
+        {#snippet trigger(props)}<IconButton size="sm" icon="smile-plus" tone="subtle" label={t('app.whiteboards.text_emoji')} {...props} />{/snippet}
+        <div data-board-format><EmojiPicker onpick={(emoji) => { isPickingEmoji = false; editor?.chain().focus().insertContent(emoji).run(); }} /></div>
+      </Popover>
+    </span>
+  </FloatingToolbar>
+  <!-- A field per object: the next one opened at once (Tab, a held tool) builds its own. -->
+  {#key editing.id}
+  <div
+    class="field"
+    class:shape={editing.kind === 'SHAPE'}
+    bind:this={field}
+    style:transform={placed.transform}
+    style:inline-size={placed.width}
+    style:min-block-size={placed.minHeight}
+    style:padding={placed.padding}
+    style:font-size={`${size}px`}
+    style:line-height={String(LINE_HEIGHT)}
+    style:--list-indent={`${LIST_INDENT * size}px`}
+    style:text-align={align.toLowerCase()}
+    style:color={editing.kind === 'TEXT' && editing.color_token ? `var(--label-${editing.color_token}-fg)` : undefined}
+    data-board-field
+  >
+    <div class="editor" bind:this={host} onfocusout={left}></div>
+    {#if isFull}<p class="full" role="status">{t('app.whiteboards.text_full', { maximum: String(MAX_TEXT_RUNES) })}</p>{/if}
+  </div>
+  {/key}
 {/if}
 
 <style>
-  .editor {
+  /* One board unit per pixel, turned and scaled as the object (§4.5): the font, line height and
+     wrapping are the drawing's (`stage/measure.ts`, §4.3). */
+  .field {
     position: absolute;
+    inset-block-start: 0;
+    inset-inline-start: 0;
     box-sizing: border-box;
-    padding: var(--sp-100);
-    border: var(--bw-hairline) solid var(--accent-primary);
-    background: var(--bg-raised);
+    transform-origin: 0 0;
+    font-family: var(--font-ui);
+    font-weight: var(--fw-text);
     color: var(--text-primary);
-    font: inherit;
-    resize: none;
+    outline: var(--bw-ring) solid var(--accent-primary);
+    outline-offset: var(--bw-ring);
+    z-index: var(--z-raised);
   }
+  .field.shape { display: flex; flex-direction: column; justify-content: center; }
+  .field :global(.board-field) { outline: none; white-space: pre-wrap; overflow-wrap: anywhere; }
+  .field :global(.board-field p) { margin: 0; }
+  .field :global(.board-field strong) { font-weight: var(--fw-semibold); }
+  .field :global(.board-field a) { color: var(--text-brand); }
+  .field :global(.board-field :is(ul, ol)) { margin: 0; padding-inline-start: var(--list-indent); }
+  .full { margin: 0; padding-block-start: var(--sp-050); color: var(--text-danger); font-size: var(--fs-075); line-height: normal; }
+  .seam { align-self: stretch; inline-size: var(--bw-hairline); margin-inline: var(--sp-050); background: var(--border-subtle); }
+  .address { display: grid; inline-size: var(--layout-arrange-width); }
 </style>

@@ -9,7 +9,7 @@
   // asks for it.
   import { untrack } from 'svelte';
   import { Button, FloatingToolbar, Icon, IconButton, Menu, Popover, SwatchGroup, type MenuItem } from '@hubtask/design-system/components';
-  import { ALIGNS, DEFAULT_SIZE, ROUTES, SHAPES, bounds, connectorPoints, isKnownKind, type Element, type Shape } from '@hubtask/whiteboard';
+  import { ALIGNS, ROUTES, SHAPES, SIZED_KINDS, TEXT_ALIGNS, bounds, connectorPoints, docOfText, isKnownKind, textAlignOf, textSizeOf, type Element, type Shape, type TextAlign } from '@hubtask/whiteboard';
 
   import { entryTypes } from '../../data/entrytypes.svelte.ts';
   import { SWATCH_COLOURS } from '../../data/whiteboards.svelte.ts';
@@ -18,8 +18,10 @@
   import { barKind, barOf } from '../bars.ts';
   import { ALIGN_ICONS, DISTRIBUTE_ICONS, actsOf, keys, runAct, taskNotes, taskWords } from '../objectacts.ts';
   import { FRAME_NAME } from '../tools/select.ts';
-  import type { BoardStore, Size } from '../store/BoardStore.svelte.ts';
+  import type { BoardStore } from '../store/BoardStore.svelte.ts';
   import TaskDialog from './dialogs/TaskDialog.svelte';
+  import TextSize from './TextSize.svelte';
+  import { ALIGN_GLYPHS, marked } from './textbar.ts';
 
   interface Props {
     store: BoardStore;
@@ -35,6 +37,7 @@
   const view = $derived(store.view);
 
   let isColouring = $state(false);
+  let isSizing = $state(false);
   /** Align's popover and distribute's: one panel with both, as scene arrange draws it under align. */
   let isAligning = $state(false);
   let isDistributing = $state(false);
@@ -60,10 +63,11 @@
   const laidOut = $derived(chosenAll.filter((e) => e.kind !== 'CONNECTOR'));
   // A text's colour is its words' (`specification.md` §2.3, `color_token`; `specification-client.md` §11.3's row).
   const colourable = $derived(chosenAll.length > 0 && chosenAll.every((e) => e.kind === 'STICKY' || e.kind === 'SHAPE' || e.kind === 'STROKE' || e.kind === 'TEXT' || e.kind === 'FRAME'));
-  const sizeable = $derived(chosen && (chosen.kind === 'STICKY' || chosen.kind === 'SHAPE' || chosen.kind === 'TEXT'));
+  const sizeable = $derived(!!chosen && SIZED_KINDS.has(chosen.kind));
   const row = $derived(kind ? barOf(kind, (id) => {
     if (id === 'colour' || id === 'shape.fill') return colourable;
-    if (id === 'text.size') return !!sizeable;
+    if (id === 'text.size' || id === 'text.align') return sizeable;
+    if (id === 'text.bold' || id === 'text.italic' || id === 'text.list') return sizeable && !!chosen?.text;
     if (id === 'task.make') return notesToTurn.length > 0;
     if (id === 'card.open') return !!(chosen && store.cardOf(chosen)?.available);
     if (id === 'arrange.align') return laidOut.length > 1 && laidOut.some((e) => !e.locked);
@@ -106,11 +110,12 @@
     return ['--sp-300', '--sp-025', '--sp-150'].reduce((sum, name) => sum + (Number.parseFloat(style.getPropertyValue(name)) || 0), 0);
   }
 
-  const sizeNow = $derived.by<Size>(() => {
-    if (!chosen) return 'M';
-    const base = DEFAULT_SIZE[chosen.kind].width || 1;
-    const ratio = chosen.width / base;
-    return ratio < 0.875 ? 'S' : ratio > 1.25 ? 'L' : 'M';
+  const sizeNow = $derived(chosen ? textSizeOf(chosen) : 14);
+  const alignNow = $derived<TextAlign>(chosen ? textAlignOf(chosen) : 'LEFT');
+  /** Whether every word of the chosen object carries the mark: the bar's toggle is pressed. */
+  const markedNow = $derived.by(() => {
+    const doc = docOfText(chosen?.text ?? '');
+    return { bold: marked(doc, 'bold'), italic: marked(doc, 'italic'), list: (doc.content ?? []).length > 0 && (doc.content ?? []).every((n) => n.type === 'bulletList') };
   });
   /** The swatch shows the choice's colour; a text without one is drawn in ink, the words' own; a frame without one in slate, square, as the scene draws it. */
   const colourNow = $derived(chosenAll.find((e) => e.color_token)?.color_token ?? (chosenAll.every((e) => e.kind === 'TEXT') ? 'ink' : chosenAll.every((e) => e.kind === 'FRAME') ? 'slate' : 'amber'));
@@ -139,7 +144,9 @@
     else if (act === 'arrange.align') isAligning = true;
     else if (act === 'arrange.distribute') isDistributing = true;
     else if (act === 'task.make') store.isMakingTask = true;
-    else if (act === 'text.size') store.sizeTo(sizeNow === 'L' ? 'S' : sizeNow === 'M' ? 'L' : 'M');
+    else if (act === 'text.size') isSizing = true;
+    else if (act === 'text.align') store.alignWords(store.selected, TEXT_ALIGNS[(TEXT_ALIGNS.indexOf(alignNow) + 1) % TEXT_ALIGNS.length] ?? 'LEFT');
+    else if (act === 'text.bold' || act === 'text.italic' || act === 'text.list') store.markWords(store.selected, act.slice(5) as 'bold' | 'italic' | 'list');
     else run(act);
   }
   /** The arrows walk the panel's eight controls, Home and End go to either end, as a toolbar's do. */
@@ -199,8 +206,13 @@
         </div>
       </Popover>
     {:else if id === 'text.size'}
-      <Menu label={t('app.whiteboards.size')} items={(['S', 'M', 'L'] as const).map((each) => ({ id: each, label: t(`app.whiteboards.size_${each.toLowerCase()}`), isChecked: each === sizeNow }))} onselect={(next: string) => store.sizeTo(next as Size)} placement={{ side: 'block-start', align: 'center' }}>
-        {#snippet trigger(props)}{#if isFoot}<IconButton size="sm" icon="a-large-small" label={`${t('app.whiteboards.size')}: ${sizeNow}`} {...props} />{:else}<Button size="sm" tone="subtle" icon="a-large-small" aria-label={`${t('app.whiteboards.size')}: ${sizeNow}`} {...props}>{sizeNow}{@render caret()}</Button>{/if}{/snippet}
+      <TextSize size={sizeNow} {isFoot} bind:isOpen={isSizing} onpick={(next) => store.sizeWords(store.selected, next)} />
+    {:else if id === 'text.bold' || id === 'text.italic' || id === 'text.list'}
+      {@const mark = id.slice(5) as 'bold' | 'italic' | 'list'}
+      <IconButton size="sm" icon={mark === 'bold' ? 'bold' : mark === 'italic' ? 'italic' : 'list'} tone="subtle" aria-pressed={markedNow[mark]} label={t(LABELS[id] ?? '')} onclick={() => store.markWords(store.selected, mark)} />
+    {:else if id === 'text.align'}
+      <Menu label={t('app.whiteboards.text_align')} items={TEXT_ALIGNS.map((each) => ({ id: each, label: t(`app.whiteboards.text_align_${each.toLowerCase()}`), icon: ALIGN_GLYPHS[each], isChecked: each === alignNow }))} onselect={(next: string) => store.alignWords(store.selected, next as TextAlign)} placement={{ side: 'block-start', align: 'center' }}>
+        {#snippet trigger(props)}<IconButton size="sm" icon={ALIGN_GLYPHS[alignNow]} label={`${t('app.whiteboards.text_align')}: ${t(`app.whiteboards.text_align_${alignNow.toLowerCase()}`)}`} {...props} />{/snippet}
       </Menu>
     {:else if id === 'shape.outline' && chosen}
       <Menu label={t('app.whiteboards.shape')} items={SHAPES.map((each) => ({ id: each, label: t(`app.whiteboards.shape_${each.toLowerCase()}`), isChecked: each === (chosen.shape ?? 'RECTANGLE') }))} onselect={(next: string) => store.model.update(chosen.id, { shape: next as Shape })} placement={{ side: 'block-start', align: 'start' }}>

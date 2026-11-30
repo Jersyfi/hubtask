@@ -8,7 +8,7 @@
  */
 
 import type { MediaObject, ReferenceTarget } from '@hubtask/sync-engine';
-import type { Element } from '@hubtask/whiteboard';
+import type { Element, TextLayout } from '@hubtask/whiteboard';
 
 import type { FirstPage } from '../../../files/firstPage.ts';
 
@@ -25,6 +25,10 @@ export interface RenderContext {
   makerName(e: Element): string;
   makerOf(id: string): string | undefined;
   wordsOf(e: Element): string;
+  /** An object's words laid out in its box (`specification-client.md` §4.2), kept per object. */
+  layout(e: Element): TextLayout;
+  /** How words of a size on an object whose shorter side is `side` are drawn at the zoom (§4.7). */
+  detail(size: number, side: number): 'words' | 'bars' | 'none';
   card(e: Element): ReferenceTarget | undefined;
   personName(account: string): string;
   cover(mediaId: string | undefined): string | undefined;

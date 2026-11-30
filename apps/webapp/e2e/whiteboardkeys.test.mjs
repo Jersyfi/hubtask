@@ -69,6 +69,9 @@ const focused = (page) => page.evaluate(() => {
 });
 const tool = (page, id) => page.getByRole('toolbar', { name: 'Drawing tools' }).locator(`[data-tool=${id}]`);
 
+/** The editing field's words, a line per paragraph, as the board stores them. */
+const linesOf = (field) => field.evaluate((el) => [...el.querySelectorAll('p')].map((p) => p.textContent).join('\n'));
+
 test('chromium: the dock is one stop, the arrows walk it, and each tool names its key apart from its name (§11.1)', async (t) => {
   const browser = await sharedChromium(t);
   const { page, context, failures } = await open(browser);
@@ -188,7 +191,8 @@ test('chromium: Help and shortcuts lists the board\'s keys by where they act, fr
     ['Resize by 10', 'Alt ←↑↓→'], ['Resize by 50', 'Alt Shift ←↑↓→'], ['Lock or unlock', '⌘ Shift L Ctrl Shift L'], ['The object\'s menu', 'Shift F10 Menu'],
     ['One layer forward', ']'], ['One layer back', '['], ['To the very front', 'Shift ]'], ['To the very back', 'Shift ['],
     ['Group', '⌘ G Ctrl G'], ['Undo the group', '⌘ Shift G Ctrl Shift G'],
-    ['New line', 'Enter'], ['Done, the object stays chosen', 'Esc'], ['Done, and a note beside it, in a note or a shape', 'Tab'],
+    ['New line', 'Enter'], ['Done, the object stays chosen', 'Esc'], ['Bold', '⌘ B Ctrl B'], ['Italic', '⌘ I Ctrl I'], ['Strike through', '⌘ Shift S Ctrl Shift S'],
+    ['Bulleted list', '⌘ Shift 8 Ctrl Shift 8'], ['Numbered list', '⌘ Shift 7 Ctrl Shift 7'], ['Link', '⌘ K Ctrl K'], ['Done, and a note beside it, in a note or a shape', 'Tab'],
     ['Frame up', 'Alt ↑'], ['Frame down', 'Alt ↓'],
   ]);
   assert.ok((await dialog.locator('[data-help-board]').textContent()).includes('On a whiteboard, C is the comment tool.'));
@@ -369,7 +373,7 @@ test('chromium: the keys of a chosen object and of the board do their acts, and 
   await page.keyboard.type('One');
   await page.keyboard.press('Enter');
   await page.keyboard.type('two');
-  assert.equal(await field.inputValue(), 'One\ntwo', 'Enter in the field did not start a new line');
+  assert.equal(await linesOf(field), 'One\ntwo', 'Enter in the field did not start a new line');
   // Escape commits the words, leaves the field and keeps the note chosen, the board focused.
   await page.keyboard.press('Escape');
   await field.waitFor({ state: 'detached', timeout: 5_000 });
@@ -380,13 +384,13 @@ test('chromium: the keys of a chosen object and of the board do their acts, and 
   // Enter on the chosen note opens its words.
   await page.keyboard.press('Enter');
   await field.waitFor({ timeout: 5_000 });
-  assert.equal(await field.inputValue(), 'One\ntwo', 'Enter did not open the chosen note\'s words');
+  assert.equal(await linesOf(field), 'One\ntwo', 'Enter did not open the chosen note\'s words');
   // Tab in a note's field commits and puts a note beside it, its words open.
   await field.focus();
   await page.keyboard.press('Tab');
   assert.equal(await objects(), 4, 'Tab in a note\'s field did not put a note beside it');
   await field.waitFor({ timeout: 5_000 });
-  assert.equal(await field.inputValue(), '', 'the field open after Tab is not the new note\'s');
+  assert.equal(await linesOf(field), '', 'the field open after Tab is not the new note\'s');
   await field.focus();
   await page.keyboard.type('Next');
   await page.keyboard.press('Escape');

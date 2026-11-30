@@ -10,12 +10,12 @@
  */
 
 import {
-  TURNING, TURN_STEP, align, bounds, box, connectorPoints, equalGaps, localBox, normalTurn, snap, turnOf, turned, type Box, type Element, type Point,
+  SIZED_KINDS, TURNING, TURN_STEP, align, bounds, box, connectorPoints, equalGaps, localBox, normalTurn, scaledSize, snap, textSizeOf, turnOf, turned, type Box, type Element, type Point,
 } from '@hubtask/whiteboard';
 
 import { GRID } from '../store/placing.ts';
 import { panFrom } from './hand.ts';
-import { command, type Effect, type Gesture, type Grip, type PointerInfo, type Step, type Turning, type World } from './types.ts';
+import { command, type Effect, type Gesture, type Grip, type Placed, type PointerInfo, type Step, type Turning, type World } from './types.ts';
 
 /** How near another object's edge or centre a moved choice lines up with it, in screen pixels. */
 const ALIGN_REACH = 6;
@@ -194,6 +194,7 @@ export function resizeFrom(grip: Grip, chosen: readonly Element[]): Gesture | un
   const sized = chosen.filter((e) => e.kind !== 'CONNECTOR' && !e.locked);
   const items = sized.map((e) => ({
     id: e.id, x: e.x, y: e.y, width: e.width, height: e.height, ...(e.kind === 'STROKE' && e.points ? { points: e.points } : {}), ...(turnOf(e) !== 0 ? { isTurned: true as const } : {}),
+    ...(SIZED_KINDS.has(e.kind) ? { text_size: textSizeOf(e) } : {}),
   }));
   const [one] = sized;
   if (one && sized.length === 1 && turnOf(one) !== 0) return { kind: 'resize', grip, area: localBox(one), items, turn: turnOf(one) };
@@ -219,11 +220,19 @@ function resizedTurned(g: Extract<Gesture, { kind: 'resize' }>, at: Point): read
   if (grip.includes('w')) left = Math.min(right - LEAST_SIDE, p.x);
   if (grip.includes('s')) bottom = Math.max(top + LEAST_SIDE, p.y);
   if (grip.includes('n')) top = Math.min(bottom - LEAST_SIDE, p.y);
+  // A corner scales the object and its words by one factor (§4.4), held where the size stops.
+  const words = grip.length === 2 && e.text_size !== undefined ? scaledSize(e.text_size, Math.max((right - left) / (area.right - area.left), (bottom - top) / (area.bottom - area.top))) : undefined;
+  if (words) {
+    const w = (area.right - area.left) * words.factor;
+    const h = (area.bottom - area.top) * words.factor;
+    if (grip.includes('w')) left = right - w; else right = left + w;
+    if (grip.includes('n')) top = bottom - h; else bottom = top + h;
+  }
   const width = Math.round(right - left);
   const height = Math.round(bottom - top);
   const middle = turned({ x: (left + right) / 2, y: (top + bottom) / 2 }, g.turn);
   const tenth = (v: number) => Math.round(v * 10) / 10 + 0;
-  return [command('resize.boxes', { boxes: [{ id: e.id, x: tenth(c.x + middle.x - width / 2), y: tenth(c.y + middle.y - height / 2), width, height }] })];
+  return [command('resize.boxes', { boxes: [{ id: e.id, x: tenth(c.x + middle.x - width / 2), y: tenth(c.y + middle.y - height / 2), width, height, ...(words ? { text_size: words.size } : {}) }] })];
 }
 
 /**
@@ -301,8 +310,23 @@ export function resized(g: Extract<Gesture, { kind: 'resize' }>, at: Point, worl
   if (grip.includes('w')) left = Math.min(right - least, step(at.x));
   if (grip.includes('s')) bottom = Math.max(top + least, step(at.y));
   if (grip.includes('n')) top = Math.min(bottom - least, step(at.y));
-  const sx = (right - left) / Math.max(1, area.right - area.left);
-  const sy = (bottom - top) / Math.max(1, area.bottom - area.top);
+  let sx = (right - left) / Math.max(1, area.right - area.left);
+  let sy = (bottom - top) / Math.max(1, area.bottom - area.top);
+  // A corner scales words with their boxes (§4.4, W-9): one object by one factor, the larger of
+  // the two, held where its size stops; several by the smaller, each box from the common corner.
+  const isCorner = grip.length === 2;
+  const [only] = g.items;
+  if (isCorner && g.items.length === 1 && only?.text_size !== undefined) {
+    const { factor } = scaledSize(only.text_size, Math.max(sx, sy));
+    sx = factor;
+    sy = factor;
+    const w = (area.right - area.left) * factor;
+    const h = (area.bottom - area.top) * factor;
+    if (grip.includes('w')) left = right - w; else right = left + w;
+    if (grip.includes('n')) top = bottom - h; else bottom = top + h;
+  }
+  const wordsBy = isCorner ? Math.min(sx, sy) : 1;
+  const sizeOf = (e: Placed) => (e.text_size !== undefined && isCorner ? { text_size: scaledSize(e.text_size, g.items.length === 1 ? sx : wordsBy).size } : {});
   const holdX = grip.includes('w') ? area.right : area.left;
   const holdY = grip.includes('n') ? area.bottom : area.top;
   const fromX = grip.includes('w') ? right : left;
@@ -316,12 +340,12 @@ export function resized(g: Extract<Gesture, { kind: 'resize' }>, at: Point, worl
       const height = Math.max(1, Math.round(e.height * even));
       const cx = fromX + (e.x + e.width / 2 - holdX) * sx;
       const cy = fromY + (e.y + e.height / 2 - holdY) * sy;
-      return { id: e.id, x: Math.round(cx - width / 2), y: Math.round(cy - height / 2), width, height };
+      return { id: e.id, x: Math.round(cx - width / 2), y: Math.round(cy - height / 2), width, height, ...sizeOf(e) };
     }
     // Scaled from the held side: the far edge of each box keeps its share of the common box.
     const x = Math.round(fromX + (e.x - holdX) * sx);
     const y = Math.round(fromY + (e.y - holdY) * sy);
-    const box = { id: e.id, x, y, width: Math.max(1, Math.round(e.width * sx)), height: Math.max(1, Math.round(e.height * sy)) };
+    const box = { id: e.id, x, y, width: Math.max(1, Math.round(e.width * sx)), height: Math.max(1, Math.round(e.height * sy)), ...sizeOf(e) };
     // A stroke's points stand relative to its box: they scale as it does.
     return e.points ? { ...box, points: scaledPoints(e.points, e, box) } : box;
   });

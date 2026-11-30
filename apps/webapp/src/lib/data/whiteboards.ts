@@ -94,9 +94,15 @@ export function linkAddress(typed: string): string | undefined {
   }
 }
 
-/** The entries a board's cards draw, once each. */
+/** A reference to an entry inside a board's words, drawn as its chip (`specification.md` §2.4). */
+const ENTRY_REFERENCE = /\(hubtask:entry\/([0-9a-fA-F-]{36})(?:#[A-Za-z0-9_-]{1,64})?\)/gu;
+
+/** The entries a board draws, once each: its cards' and those its words name as chips. */
 export function cardEntries(elements: readonly Element[]): string[] {
-  return [...new Set(elements.flatMap((e) => (e.kind === 'CARD' && e.target ? [e.target.id] : [])))];
+  return [...new Set(elements.flatMap((e) => [
+    ...(e.kind === 'CARD' && e.target ? [e.target.id] : []),
+    ...(e.text?.includes('hubtask:entry/') ? [...e.text.matchAll(ENTRY_REFERENCE)].map((match) => (match[1] ?? '').toLowerCase()) : []),
+  ]))];
 }
 
 /**

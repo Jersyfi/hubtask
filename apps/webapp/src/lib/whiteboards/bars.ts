@@ -37,11 +37,10 @@ export const BARS: Record<BarKind, readonly BarItem[]> = {
 export const VOTING: readonly BarItem[] = ['vote.give', 'vote.take'];
 
 /**
- * The commands the board has today. The others come with their stage: the words' formats with
- * text, line and heads with connectors, the table's with tables, a picture's with media.
+ * The commands the board has today. The others come with their stage: line and heads with connectors, the table's with tables, a picture's with media.
  */
 export const BUILT: ReadonlySet<BarItem> = new Set([
-  'colour', 'text.size', 'shape.outline', 'shape.fill', 'connector.route', 'task.make', 'file.open', 'link.address', 'card.open',
+  'colour', 'text.size', 'text.bold', 'text.italic', 'text.list', 'text.align', 'shape.outline', 'shape.fill', 'connector.route', 'task.make', 'file.open', 'link.address', 'card.open',
   'several.count', 'arrange.align', 'arrange.distribute', 'group', 'comment', 'lock', 'more',
 ]);
 

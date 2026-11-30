@@ -150,7 +150,9 @@ test('a turned object sized by a grip keeps its opposite corner where it stood (
   const args = commandOf(resized(g, { x: 150 - 120, y: -50 + 250 }, world()))?.args as { boxes: { x: number; y: number; width: number; height: number }[] };
   const [after] = args.boxes;
   assert.ok(after);
-  assert.deepEqual([after.width, after.height], [250, 120]);
+  // A corner scales the note and its words by one factor (§4.4): the larger, 250 / 200.
+  assert.deepEqual([after.width, after.height], [250, 125]);
+  assert.equal((after as { text_size?: number }).text_size, 18);
   assert.deepEqual(corner(after), { x: 150, y: -50 }, 'the opposite corner moved');
 });
 

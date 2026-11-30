@@ -18,10 +18,12 @@ import type {
   ReferenceTarget, WhiteboardBacklinkList, WhiteboardComment, WhiteboardRead, WhiteboardVersion,
 } from '@hubtask/sync-engine';
 import {
-  zoomAt, FAILURES_BEFORE_SILENCE, LEAVE_SAVE_MS, TURNING, WRITES, WRITES_FIELD, DEFAULT_SIZE, alignBoxes, bounds, box, copy, distribute, elementId, fit, isKnownKind, nestedFrameZ,
+  zoomAt, FAILURES_BEFORE_SILENCE, LEAVE_SAVE_MS, TURNING, WRITES, WRITES_FIELD, alignBoxes, bounds, box, copy, distribute, elementId, fit, isKnownKind, nestedFrameZ,
   isSaver, normalTurn, owesSave, paste, tidyGrid, turnOf, waitFor, template, withGroups,
-  type Align, type Box, type Element, type ElementKind, type Moves, type Order, type Point, type Shape, type TemplateName, type Viewport,
+  SIZED_KINDS, docOfText, grownHeight, layoutOf, plainOf, storedText, textOfDoc, wholeSize,
+  type Align, type Box, type Element, type ElementKind, type Measurer, type Moves, type Order, type Point, type Shape, type TemplateName, type TextAlign, type Viewport,
 } from '@hubtask/whiteboard';
+import type { ReferenceAttrs } from '@hubtask/editor';
 
 import { announcer } from '../../announce.svelte.ts';
 import { actor } from '../../data/account.svelte.ts';
@@ -60,10 +62,6 @@ const PICTURES = new Set(['image/png', 'image/jpeg', 'image/gif', 'image/webp', 
 
 /** The one-time hint (scene `wbfiles`): what happens to a dropped file, once per device. */
 const FILE_HINT = 'hubtask.board.file-hint';
-
-/** The sizes the bar offers, as factors of the kind's default size. */
-export const SIZES = { S: 0.75, M: 1, L: 1.5 } as const;
-export type Size = keyof typeof SIZES;
 
 /** An entry type a note is made an entry of. */
 type EntryKind = Parameters<typeof entryOfNote>[2];
@@ -189,7 +187,11 @@ export class BoardStore {
   backlinks = $state<WhiteboardBacklinkList['data'] | undefined>(undefined);
 
   /** The elements the screen's parts are placed by or hand the focus to. */
-  parts = $state<{ surface?: SVGSVGElement; tools: HTMLElement | null; zoombar: HTMLElement | null; editor?: HTMLTextAreaElement }>({ tools: null, zoombar: null });
+  parts = $state<{ surface?: SVGSVGElement; tools: HTMLElement | null; zoombar: HTMLElement | null; editor?: HTMLElement }>({ tools: null, zoombar: null });
+  /** What a layout measures with: the screen's measurer, which the export shares (§4.2). */
+  readonly #measure: Measurer;
+  /** Rises when a chip's name may have changed: the resolved entries came. */
+  namesEpoch = $state(0);
 
   connection: LiveDocument | undefined;
   #timer: ReturnType<typeof setTimeout> | undefined;
@@ -207,8 +209,9 @@ export class BoardStore {
   /** When the first change the server has not had was taken in: no change waits more than the longest wait. */
   #firstUnsaved: number | undefined;
 
-  constructor(board: WhiteboardRead, navigate: (path: string) => void) {
+  constructor(board: WhiteboardRead, navigate: (path: string) => void, measure: Measurer) {
     this.board = board;
+    this.#measure = measure;
     this.#navigate = navigate;
     this.writable = board.writable;
     this.#saved = (board.elements ?? []) as Element[];
@@ -632,7 +635,18 @@ export class BoardStore {
     if (e.kind === 'CARD') return this.cardOf(e)?.title ?? t('app.whiteboards.card_unavailable');
     if (e.kind === 'LINK') return e.url ?? '';
     if (e.kind === 'IMAGE' || e.kind === 'FILE') return e.text || media.fileNameOf(e.media_id) || '';
-    return e.text ?? '';
+    return SIZED_KINDS.has(e.kind) ? plainOf(e.text ?? '') : e.text ?? '';
+  }
+
+  /** A chip's name (§4.3): a person's, an entry's as the reader may see it, else the words for one out of reach. */
+  chipName(ref: ReferenceAttrs): string {
+    if (ref.kind === 'person') {
+      const name = accounts.nameOf(ref.id);
+      if (name) return `@${name}`;
+    }
+    const target = this.cards.get(ref.id.toLowerCase());
+    if (target?.available) return target.key ?? target.title ?? '';
+    return t('app.whiteboards.card_unavailable');
   }
 
   // --- Cards, resolved for the reader --------------------------------------------------------------
@@ -646,6 +660,7 @@ export class BoardStore {
     const state = await engine.refresh<{ data: ReferenceTarget[] }>(resolveRequest(ids.map((id) => ({ kind: 'ENTRY' as const, id }))));
     if (mine !== this.#resolving || state.status !== 'ready') return;
     this.cards = new Map(state.data.data.map((target) => [target.id.toLowerCase(), target]));
+    this.namesEpoch += 1;
     accounts.resolve(state.data.data.map((target) => target.assignee_id));
   }
 
@@ -839,7 +854,9 @@ export class BoardStore {
   // --- Words, edited in their field ---------------------------------------------------------------
 
   edit(id: string): void {
-    const e = this.model.get(id);
+    // The object as drawn - a reader's live document may hold it before the scene is seeded - or,
+    // for a writer, the one just put, which is drawn with the next frame.
+    const e = this.#wordedNow(id);
     if (this.writable && e?.locked) { this.refuse(); return; }
     // An object from a newer Hubtask is never changed here: its words may be members this client does not know.
     if (!this.writable || !e || !isKnownKind(e.kind) || e.kind === 'CARD' || e.kind === 'CONNECTOR' || e.kind === 'STROKE' || e.kind === 'LINK' || e.locked) return;
@@ -847,9 +864,79 @@ export class BoardStore {
     this.draft = e.text ?? '';
   }
 
+  /**
+   * Writes the field's words as one step (§4.5): as the server stores them, the object grown to
+   * every line (W-8). Words left as they were write nothing; a locked object refuses its words.
+   */
   commitEdit(): void {
-    if (this.editing) this.model.update(this.editing, { text: this.draft });
+    const id = this.editing;
     this.editing = undefined;
+    const e = id ? this.#wordedNow(id) : undefined;
+    if (!e) return;
+    const text = storedText(this.draft);
+    if (text === (e.text ?? '') || textOfDoc(docOfText(text)) === textOfDoc(docOfText(e.text ?? ''))) return;
+    if (e.locked) { this.refuse(); return; }
+    this.#step(() => this.#write(e, { text }));
+  }
+
+  #wordedNow(id: string): Element | undefined {
+    return this.byId.get(id) ?? (this.writable ? this.model.get(id) : undefined);
+  }
+
+  /** Writes words, a size or an alignment, and the height that holds every line then. */
+  #write(e: Element, patch: Pick<Partial<Element>, 'text' | 'text_size' | 'text_align' | 'width'>): void {
+    const next = { ...e, ...patch };
+    const height = SIZED_KINDS.has(e.kind) ? grownHeight(next, layoutOf(next, this.#measure, (ref) => this.chipName(ref)), e.kind === 'STICKY' && !!this.makerName(e)) : e.height;
+    this.model.update(e.id, { ...patch, ...(height !== e.height ? { height } : {}) });
+  }
+
+  /**
+   * A grip's boxes, written at once (one write a frame): a corner's words at their scaled size, and
+   * each worded object as tall as its lines (§4.4, W-8) - a text exactly, the others at least.
+   */
+  placeBoxes(boxes: readonly { id: string; x: number; y: number; width: number; height: number; points?: number[]; text_size?: number }[]): void {
+    this.model.doc.transact(() => {
+      for (const { id, text_size: size, ...placed } of boxes) {
+        const e = this.byId.get(id);
+        const patch = { ...placed, ...(size !== undefined ? { text_size: size === 14 ? undefined : size } : {}) };
+        if (!e || !SIZED_KINDS.has(e.kind) || !e.text) { this.model.update(id, patch); continue; }
+        const next = { ...e, ...patch };
+        const layout = layoutOf(next, this.#measure, (ref) => this.chipName(ref));
+        const reflows = e.kind === 'TEXT' && (placed.width !== e.width || size !== undefined);
+        this.model.update(id, { ...patch, height: grownHeight(reflows ? { ...next, height: 0 } : next, layout, e.kind === 'STICKY' && !!this.makerName(e)) });
+      }
+    });
+  }
+
+  /** The chosen objects whose words have a size and an alignment, as drawn. */
+  #worded(ids: readonly string[]): Element[] {
+    return ids.map((id) => this.byId.get(id)).filter((e): e is Element => !!e && SIZED_KINDS.has(e.kind));
+  }
+
+  /** Sets the words' size of objects as one step, keeping their width; each grows to its lines (§4.4). */
+  sizeWords(ids: readonly string[], size: number): void {
+    const all = this.#worded(ids);
+    if (all.length > 0 && all.every((e) => e.locked)) { this.refuse(); return; }
+    const whole = wholeSize(size);
+    this.#step(() => { for (const e of all) if (!e.locked) this.#write(e, { text_size: whole === 14 ? undefined : whole }); });
+  }
+
+  /** Sets how the words of objects stand, as one step. */
+  alignWords(ids: readonly string[], align: TextAlign): void {
+    const all = this.#worded(ids);
+    if (all.length > 0 && all.every((e) => e.locked)) { this.refuse(); return; }
+    this.#step(() => { for (const e of all) if (!e.locked) this.model.update(e.id, { text_align: align === (e.kind === 'SHAPE' ? 'CENTER' : 'LEFT') ? undefined : align }); });
+  }
+
+  /**
+   * The bar's bold, italic and list on a chosen object (§11.3): every word takes the mark, or loses
+   * it where every word has it; every line becomes a bulleted item, or a plain line again.
+   */
+  markWords(ids: readonly string[], mark: 'bold' | 'italic' | 'list'): void {
+    const all = this.#worded(ids).filter((e) => !!e.text);
+    if (all.length > 0 && all.every((e) => e.locked)) { this.refuse(); return; }
+    const on = !all.every((e) => hasMark(e.text ?? '', mark));
+    this.#step(() => { for (const e of all) if (!e.locked) this.#write(e, { text: storedText(withMark(e.text ?? '', mark, on)) }); });
   }
 
   /** A quick handle beside a note, or Tab while writing in it: the next note on that side, the same colour, and its words. */
@@ -1028,13 +1115,6 @@ export class BoardStore {
     announcer.say(t('app.whiteboards.ungrouped'));
   }
 
-  sizeTo(size: Size): void {
-    const { chosen } = this;
-    if (!chosen) return;
-    const base = DEFAULT_SIZE[chosen.kind];
-    this.model.update(chosen.id, { width: Math.round(base.width * SIZES[size]), height: Math.round(base.height * SIZES[size]) });
-  }
-
   colourAll(chosen: readonly Element[], colour: (typeof BOARD_COLOURS)[number]): void {
     if (chosen.every((e) => e.locked)) { this.refuse(); return; }
     for (const e of chosen) if (!e.locked) this.model.update(e.id, { color_token: colour });
@@ -1111,4 +1191,30 @@ export class BoardStore {
     this.isPickingEntry = false;
     if (entry) this.put('CARD', this.landing(), { target: { kind: 'ENTRY', id: entry.id } }, true);
   }
+}
+
+/** Whether every line or every word of a text carries a mark. */
+function hasMark(text: string, mark: 'bold' | 'italic' | 'list'): boolean {
+  const doc = docOfText(text);
+  if (mark === 'list') return (doc.content ?? []).every((node) => node.type === 'bulletList');
+  const words = (doc.content ?? []).flatMap(function texts(node): { marks?: { type: string }[]; text?: string }[] {
+    return node.type === 'text' ? [node] : (node.content ?? []).flatMap(texts);
+  });
+  return words.length > 0 && words.every((node) => (node.marks ?? []).some((each) => each.type === mark));
+}
+
+/** A text with a mark given to, or taken from, every word; or every line made an item, or plain. */
+function withMark(text: string, mark: 'bold' | 'italic' | 'list', on: boolean): string {
+  if (mark === 'list') {
+    const lines = text.split('\n');
+    return lines.map((line) => (on ? `- ${line.replace(/^ *(- |\d+\. )/u, '')}` : line.replace(/^ *- /u, ''))).join('\n');
+  }
+  const doc = docOfText(text);
+  const marked = (node: ReturnType<typeof docOfText>): ReturnType<typeof docOfText> => {
+    if (node.type !== 'text') return { ...node, ...(node.content ? { content: node.content.map(marked) } : {}) };
+    const rest = (node.marks ?? []).filter((each) => each.type !== mark);
+    const marks = on ? [...rest, { type: mark }] : rest;
+    return { type: 'text', text: node.text ?? '', ...(marks.length > 0 ? { marks } : {}) };
+  };
+  return textOfDoc(marked(doc));
 }

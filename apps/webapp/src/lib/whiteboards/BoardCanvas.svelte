@@ -53,6 +53,7 @@
   import PeopleIsland from './chrome/PeopleIsland.svelte';
   import TitleIsland from './chrome/TitleIsland.svelte';
   import TextEditor from './chrome/TextEditor.svelte';
+  import { measurer } from './stage/measure.ts';
   import TouchHint from './chrome/TouchHint.svelte';
   import { actor } from '../data/account.svelte.ts';
   import { accounts } from '../data/accounts.svelte.ts';
@@ -82,7 +83,7 @@
 
   const { board, collections, onnavigate, heading, back, boardMenu, isNew = false, onbegin, thread }: Props = $props();
 
-  const store = new BoardStore(untrack(() => board), (path) => onnavigate(path));
+  const store = new BoardStore(untrack(() => board), (path) => onnavigate(path), measurer);
   // One pane open at a time beside the canvas, closed until its control opens it; a thread asked for opens the comments.
   if (untrack(() => thread)) store.pane = 'comments';
   store.openThread = untrack(() => thread);

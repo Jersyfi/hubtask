@@ -77,11 +77,19 @@ test('a quick handle draws a connector that says it connected, or puts the neigh
   assert.deepEqual(up.effects.at(-1), { kind: 'command', id: 'connector.add', args: { from: 'n1', to: 'n2', announce: true } });
   assert.deepEqual(pointerUp(connecting.state, pointer({ x: 102, y: 51 }), world('select')).effects.at(-1), { kind: 'command', id: 'neighbour.put', args: { of: 'n1', side: 'e' } });
   const sizing = handleDown(IDLE, pointer({ x: 100, y: 100 }), 'se', [NOTE]);
-  assert.deepEqual(pointerMove(sizing.state, pointer({ x: 10, y: 133.4 }), world('select')).effects, [{ kind: 'command', id: 'resize.boxes', args: { boxes: [{ id: 'n1', x: 0, y: 0, width: 24, height: 133 }] } }]);
-  assert.deepEqual(pointerMove(sizing.state, pointer({ x: 131, y: 109 }), world('select', { isGridOn: true })).effects, [{ kind: 'command', id: 'resize.boxes', args: { boxes: [{ id: 'n1', x: 0, y: 0, width: 140, height: 100 }] } }]);
+  // A corner scales a note and its words by one factor, the larger of the two (§4.4, W-9).
+  assert.deepEqual(pointerMove(sizing.state, pointer({ x: 10, y: 133.4 }), world('select')).effects, [{ kind: 'command', id: 'resize.boxes', args: { boxes: [{ id: 'n1', x: 0, y: 0, width: 133, height: 133, text_size: 19 }] } }]);
+  assert.deepEqual(pointerMove(sizing.state, pointer({ x: 131, y: 109 }), world('select', { isGridOn: true })).effects, [{ kind: 'command', id: 'resize.boxes', args: { boxes: [{ id: 'n1', x: 0, y: 0, width: 140, height: 140, text_size: 20 }] } }]);
   // The top start grip holds the bottom end corner.
   const fromNw = handleDown(IDLE, pointer({ x: 0, y: 0 }), 'nw', [NOTE]);
-  assert.deepEqual(pointerMove(fromNw.state, pointer({ x: -50, y: 20 }), world('select')).effects, [{ kind: 'command', id: 'resize.boxes', args: { boxes: [{ id: 'n1', x: -50, y: 20, width: 150, height: 80 }] } }]);
+  assert.deepEqual(pointerMove(fromNw.state, pointer({ x: -50, y: 20 }), world('select')).effects, [{ kind: 'command', id: 'resize.boxes', args: { boxes: [{ id: 'n1', x: -50, y: -50, width: 150, height: 150, text_size: 21 }] } }]);
+  // A side changes the width alone; the words keep their size.
+  const fromE = handleDown(IDLE, pointer({ x: 100, y: 50 }), 'e', [NOTE]);
+  assert.deepEqual(pointerMove(fromE.state, pointer({ x: 160, y: 80 }), world('select')).effects, [{ kind: 'command', id: 'resize.boxes', args: { boxes: [{ id: 'n1', x: 0, y: 0, width: 160, height: 100 }] } }]);
+  // The size stops at 144, and the box with it.
+  const huge = pointerMove(sizing.state, pointer({ x: 5000, y: 5000 }), world('select')).effects[0];
+  assert.ok(huge?.kind === 'command' && huge.id === 'resize.boxes');
+  assert.deepEqual((huge.args as { boxes: unknown[] }).boxes[0], { id: 'n1', x: 0, y: 0, width: Math.round(100 * 144 / 14), height: Math.round(100 * 144 / 14), text_size: 144 });
 });
 
 test('a grip sizes several together from the common opposite side; a locked one stays (§5.2, W-10)', () => {

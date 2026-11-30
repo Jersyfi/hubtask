@@ -128,10 +128,10 @@ async function screenOf(page, x, y) {
 }
 /** The words of the note just placed, once its editor stands open. */
 async function write(page, words) {
-  const editor = page.locator('textarea.editor');
+  const editor = page.getByRole('textbox', { name: 'Words' });
   await editor.waitFor({ timeout: 5_000 });
   // Typed, not filled: the note just placed holds the focus, so the words go into it.
-  await page.waitForFunction(() => document.activeElement?.classList.contains('editor'), null, { timeout: 5_000 });
+  await page.waitForFunction(() => !!document.activeElement?.closest('.editor'), null, { timeout: 5_000 });
   await page.keyboard.type(words);
 }
 const toolOf = (page, tool) => page.locator(`[data-tool=${tool}]`);
@@ -161,7 +161,7 @@ test('chromium: a chosen note carries the bar above it in its order, and the car
   await bar.waitFor({ timeout: 5_000 });
   // §11.3's note bar, as far as its commands are built: the words' formats come with the text.
   const order = await bar.locator('[data-bar]').evaluateAll((parts) => parts.map((part) => part.getAttribute('data-bar')));
-  assert.deepEqual(order, ['colour', 'text.size', 'comment', 'lock', 'task.make', 'more'], 'the bar is not in its order');
+  assert.deepEqual(order, ['colour', 'text.size', 'text.bold', 'text.italic', 'text.list', 'text.align', 'comment', 'lock', 'task.make', 'more'], 'the bar is not in its order');
   const above = await box(bar);
   // Above the note, or below it where the room above cannot hold the bar clear of its quick handles.
   const chosenBox = await box(page.getByRole('application').locator('g.chosen'));

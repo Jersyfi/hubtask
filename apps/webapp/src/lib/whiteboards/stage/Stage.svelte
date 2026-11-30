@@ -9,11 +9,11 @@
   // arrows move the chosen one, N puts a sticky note in the middle, Enter edits its words, V votes,
   // Ctrl or ⌘ with C, X, V and D copy, cut, paste and duplicate, Delete takes it off; the choice is
   // announced.
-  import { onDestroy, tick as settled, untrack } from 'svelte';
+  import { onDestroy, untrack } from 'svelte';
   import { tokens } from '@hubtask/design-system';
   import { VisuallyHidden, type HandleId } from '@hubtask/design-system/components';
   import {
-    MEMBER_DEFAULTS, bounds, box, copy, elementId, fit, paste, readCopied, strokesOf, toBoard,
+    BOX_ONLY_PX, FAR_OUT_PX, MAX_TEXT_SIZE, MEMBER_DEFAULTS, MIN_TEXT_SIZE, bounds, box, copy, elementId, fit, paste, readCopied, strokesOf, toBoard,
     type Element, type Pen, type Point,
   } from '@hubtask/whiteboard';
 
@@ -36,6 +36,7 @@
   import { IDLE, doubleClicked, handleDown, held, longPressed, pointerCancel, pointerDown, pointerMove, pointerUp, type RouterState } from '../tools/router.ts';
   import type { CommandEffect, PointerInfo, Step, World } from '../tools/types.ts';
   import BoardSvg from './BoardSvg.svelte';
+  import { Layouts, measurer } from './measure.ts';
   import type { RenderContext } from './render/context.ts';
 
   const { store, presence, sessionState }: { store: BoardStore; presence: Presence; sessionState: SessionState } = $props();
@@ -68,8 +69,6 @@
 
   let router: RouterState = IDLE;
   const gesture = $derived(store.gesture);
-  /** Words under this many screen pixels are drawn far out (specification-client.md §4.7). */
-  const FAR_OUT_PX = 6;
   /**
    * Notes are drawn flat below the zoom at which a note's words at the kind's default size fall
    * under the far-out size: there a shadow on thousands of notes costs frames. One zoom for the
@@ -145,11 +144,7 @@
       case 'select.set': store.selected = [...effect.args.ids]; break;
       case 'move.by': store.model.move(effect.args.ids, effect.args.dx, effect.args.dy); break;
       case 'locked.refused': store.refuse(); break;
-      case 'resize.boxes': {
-        const { boxes } = effect.args;
-        store.model.doc.transact(() => { for (const { id, ...placed } of boxes) store.model.update(id, placed); });
-        break;
-      }
+      case 'resize.boxes': store.placeBoxes(effect.args.boxes.map(({ isTurned: _, ...placed }) => placed)); break;
       case 'rotate.to':
         store.model.doc.transact(() => {
           for (const { id, rotation, ...at } of effect.args.boxes) store.model.update(id, rotation === undefined ? at : { ...at, rotation: rotation === 0 ? undefined : rotation });
@@ -172,7 +167,6 @@
         const id = store.put(effect.args.kind, effect.args.at, effect.args.box ?? {});
         if (id && (store.model.get(id)?.kind ?? '') !== 'FRAME') {
           store.edit(id);
-          void settled().then(() => store.parts.editor?.focus());
         }
         break;
       }
@@ -370,6 +364,21 @@
       ? tokens.label[e.color_token as (typeof BOARD_COLOURS)[number]].fg
       : tokens.text.primary;
 
+  // Far out (§4.7): words of a size under `wordsFrom` are drawn as bars, an object whose shorter side
+  // is under `boxFrom` as its box. Whole numbers, so a zoom changes what a renderer reads only where
+  // it crosses one.
+  const wordsFrom = $derived(Math.min(MAX_TEXT_SIZE + 1, Math.max(MIN_TEXT_SIZE, Math.ceil(FAR_OUT_PX / store.view.zoom))));
+  const boxFrom = $derived(Math.ceil(BOX_ONLY_PX / store.view.zoom));
+  const layouts = new Layouts();
+  // The fonts arrive after the first drawing: every layout is laid out again with them (§4.2).
+  let fontEpoch = $state(measurer.epoch);
+  $effect(() => {
+    const again = () => { fontEpoch = measurer.epoch; };
+    document.fonts.addEventListener('loadingdone', again);
+    void document.fonts.ready.then(again);
+    return () => document.fonts.removeEventListener('loadingdone', again);
+  });
+
   // One object whose members read the board as it stands.
   const chosenSet = $derived(new Set(store.selected));
   const ctx: RenderContext = {
@@ -382,6 +391,8 @@
     makerName: (e) => store.makerName(e),
     makerOf: (id) => store.makers.get(id),
     wordsOf: (e) => store.wordsOf(e),
+    layout: (e) => { void fontEpoch; return layouts.layout(e, (ref) => store.chipName(ref), store.namesEpoch); },
+    detail: (size, side) => (side < boxFrom ? 'none' : size < wordsFrom ? 'bars' : 'words'),
     card: (e) => store.cardOf(e),
     personName: (account) => accounts.nameOf(account) ?? '',
     cover: (id) => media.coverUrl(id, Date.now()),

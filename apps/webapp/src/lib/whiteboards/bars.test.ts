@@ -9,8 +9,9 @@ import { BARS, barKind, barOf } from './bars.ts';
 const all = () => true;
 
 test('each kind\'s bar is §11.3\'s row, in its order, as far as its commands are built', () => {
-  assert.deepEqual(barOf('STICKY', all), ['colour', 'text.size', '|', 'comment', 'lock', 'task.make', 'more']);
-  assert.deepEqual(barOf('SHAPE', all), ['shape.outline', 'shape.fill', 'text.size', '|', 'comment', 'lock', 'task.make', 'more']);
+  assert.deepEqual(barOf('STICKY', all), ['colour', 'text.size', 'text.bold', 'text.italic', 'text.list', 'text.align', '|', 'comment', 'lock', 'task.make', 'more']);
+  assert.deepEqual(barOf('SHAPE', all), ['shape.outline', 'shape.fill', 'text.size', 'text.bold', 'text.italic', 'text.align', '|', 'comment', 'lock', 'task.make', 'more']);
+  assert.deepEqual(barOf('TEXT', all), ['text.size', 'text.bold', 'text.italic', 'text.list', 'text.align', 'colour', '|', 'comment', 'lock', 'more']);
   assert.deepEqual(barOf('CONNECTOR', all), ['connector.route', '|', 'comment', 'lock', 'more']);
   assert.deepEqual(barOf('SEVERAL', all), ['several.count', 'colour', 'arrange.align', 'arrange.distribute', 'group', 'task.make', '|', 'comment', 'lock', 'more']);
   assert.deepEqual(barOf('IMAGE', all), ['comment', 'lock', 'more'], 'a seam stands before nothing');
@@ -18,7 +19,7 @@ test('each kind\'s bar is §11.3\'s row, in its order, as far as its commands ar
 });
 
 test('what does not apply is left out, and seams only stand between items', () => {
-  assert.deepEqual(barOf('STICKY', (id) => id !== 'task.make' && id !== 'colour' && id !== 'text.size'), ['comment', 'lock', 'more']);
+  assert.deepEqual(barOf('STICKY', (id) => id !== 'task.make' && id !== 'colour' && !id.startsWith('text.')), ['comment', 'lock', 'more']);
 });
 
 test('the locked bar replaces a kind\'s when every chosen object is locked; an unknown kind has lock and ⋯ (W-10, A-10)', () => {

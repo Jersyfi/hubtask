@@ -12,7 +12,8 @@
   import { LiveDocument, type LiveSocket } from '@hubtask/editor';
   import type { ReferenceTarget, WhiteboardRead } from '@hubtask/sync-engine';
   import {
-    Board, Doc, bounds, connectorPath, drawingOrder, isKnownKind, lines, linkHost, outlinePath, penWidth, strokePath, turnTransform, withinFrame, type Element,
+    Board, Doc, SIZED_KINDS, bounds, connectorPath, drawingOrder, isKnownKind, layoutOf, linkHost, outlinePath, penWidth, plainOf, strokePath, turnTransform, withinFrame, wordsBox, wordsTop,
+    type Element,
   } from '@hubtask/whiteboard';
 
   import { engine } from '../data/engine.ts';
@@ -21,7 +22,9 @@
   import { BOARD_COLOURS, boardInWords, boardPath, cardEntries, whiteboards } from '../data/whiteboards.svelte.ts';
   import { messages, t } from '../i18n/i18n.svelte.ts';
   import { renderProblem } from '../problem.ts';
+  import { measurer } from './stage/measure.ts';
   import Unknown from './stage/render/Unknown.svelte';
+  import Words from './stage/render/Words.svelte';
 
   interface Props {
     boardId: string;
@@ -94,7 +97,7 @@
       return (target?.available ? target.title : undefined) ?? t('app.whiteboards.card_unavailable');
     }
     if (e.kind === 'LINK') return linkHost(e.url ?? '');
-    return e.text ?? '';
+    return SIZED_KINDS.has(e.kind) ? plainOf(e.text ?? '') : e.text ?? '';
   };
   const said = $derived(boardInWords(elements, wordsOf));
   const wordsId = $derived(`board-words-${boardId}${frameElement ? `-${frameElement.id}` : ''}`);
@@ -139,9 +142,11 @@
             </text>
           {:else}
             {#if e.kind !== 'TEXT'}<path class={`object ${e.kind.toLowerCase()}`} d={outlinePath(e)} style:fill={colour(e, 'bg')} />{/if}
-            {#each lines(e.text ?? '', e.width - 24, 14).slice(0, Math.max(1, Math.floor((e.height - 12) / 18))) as row, i (i)}
-              <text x={e.x + 12} y={e.y + 24 + i * 18} class="words">{row}</text>
-            {/each}
+            <!-- The board's own lines, from the measurer it draws with (§4.2). -->
+            {#if e.text}
+              {@const laid = layoutOf(e, measurer)}
+              <Words layout={laid} originX={wordsBox(e).left} originY={wordsTop(e, laid)} detail="words" isLive />
+            {/if}
           {/if}
           </g>
         {/each}
@@ -177,6 +182,12 @@
   .object.shape { stroke: var(--text-primary); stroke-width: 1.5; }
   .card { fill: var(--bg-raised); stroke: var(--border-default); }
   .words { fill: var(--text-primary); font-size: var(--fs-100); }
+  .picture :global(.laid) { fill: var(--text-primary); font-family: var(--font-ui); font-weight: var(--fw-text); white-space: pre; }
+  .picture :global(.laid .bold) { font-weight: var(--fw-semibold); }
+  .picture :global(.laid .italic) { font-style: italic; }
+  .picture :global(.laid .strike) { text-decoration: line-through; }
+  .picture :global(.laid .link) { fill: var(--text-brand); text-decoration: underline; }
+  .picture :global(.chip) { fill: var(--bg-surface-sunken); }
   .said { font-size: var(--fs-075); color: var(--text-secondary); }
   .said summary { cursor: pointer; }
   .part { margin: var(--sp-100) 0 0; font-size: var(--fs-075); font-weight: var(--fw-semibold); color: var(--text-primary); }

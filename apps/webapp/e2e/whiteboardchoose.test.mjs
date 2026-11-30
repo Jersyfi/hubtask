@@ -329,9 +329,9 @@ test('chromium: a note put by its key lands where the pointer last was, and a se
   for (const words of ['One', 'Two']) {
     await canvas.focus();
     await page.keyboard.press('n');
-    await page.locator('textarea.editor').fill(words);
+    await page.getByRole('textbox', { name: 'Words' }).fill(words);
     await page.keyboard.press('Escape');
-    await page.locator('textarea.editor').waitFor({ state: 'detached', timeout: 5_000 });
+    await page.getByRole('textbox', { name: 'Words' }).waitFor({ state: 'detached', timeout: 5_000 });
   }
   await page.waitForFunction((n) => document.querySelectorAll('svg[role=application] g.object.sticky').length === n, before + 2, { timeout: 5_000 });
   await page.waitForResponse((response) => response.request().method() === 'PATCH' && response.url().endsWith(BOARD_ID), { timeout: 10_000 });
@@ -350,9 +350,9 @@ test('chromium: a note put by its key lands where the pointer last was, and a se
   for (let i = 0; i < 3; i += 1) {
     await canvas.focus();
     await page.keyboard.press('n');
-    await page.locator('textarea.editor').fill(`Edge ${i + 1}`);
+    await page.getByRole('textbox', { name: 'Words' }).fill(`Edge ${i + 1}`);
     await page.keyboard.press('Escape');
-    await page.locator('textarea.editor').waitFor({ state: 'detached', timeout: 5_000 });
+    await page.getByRole('textbox', { name: 'Words' }).waitFor({ state: 'detached', timeout: 5_000 });
     const note = await canvas.locator('g.object.sticky.chosen').boundingBox();
     assert.ok(note.x >= svg.x && note.x + note.width <= svg.x + svg.width + 1 && note.y + note.height <= dock.y, `note ${i + 1} landed out of the visible room: ${JSON.stringify(note)}`);
   }
@@ -459,7 +459,7 @@ test('chromium: Alt and a drag put a copy and move it, the original stays; a dou
   // A double click on the empty board: a note at that point, its field open.
   const at = await screenOf(page, 600, 500);
   await page.mouse.dblclick(at.x, at.y);
-  const field = page.locator('textarea.editor');
+  const field = page.getByRole('textbox', { name: 'Words' });
   await field.waitFor({ timeout: 5_000 });
   await field.fill('Double');
   await page.keyboard.press('Escape');
@@ -483,7 +483,7 @@ test('chromium: a double click on a file card opens the viewer on its file, befo
   const viewer = page.getByRole('dialog', { name: 'File viewer' });
   await viewer.waitFor({ timeout: 5_000 });
   assert.equal((await viewer.getByRole('heading', { level: 2 }).textContent()).trim(), 'survey.dwg');
-  assert.equal(await page.locator('textarea.editor').count(), 0, 'the double click put a note as well');
+  assert.equal(await page.getByRole('textbox', { name: 'Words' }).count(), 0, 'the double click put a note as well');
   assert.deepEqual(failures, []);
 });
 
@@ -576,9 +576,9 @@ test('chromium: the bar holds each kind\'s row in the concept\'s order, the lock
     await page.locator('[data-board-bar]').waitFor({ timeout: 5_000 }).catch(() => assert.fail(`${what}: no bar after the click at ${x},${y}`));
   };
   const rows = [
-    ['a note', 80, 70, 'Sticky note', ['colour', 'text.size', 'comment', 'lock', 'task.make', 'more']],
-    ['a shape', 320, 50, 'Shape', ['shape.outline', 'shape.fill', 'text.size', 'comment', 'lock', 'task.make', 'more']],
-    ['a text', 580, 20, 'Text', ['text.size', 'colour', 'comment', 'lock', 'more']],
+    ['a note', 80, 70, 'Sticky note', ['colour', 'text.size', 'text.bold', 'text.italic', 'text.list', 'text.align', 'comment', 'lock', 'task.make', 'more']],
+    ['a shape', 320, 50, 'Shape', ['shape.outline', 'shape.fill', 'text.size', 'text.bold', 'text.italic', 'text.align', 'comment', 'lock', 'task.make', 'more']],
+    ['a text', 580, 20, 'Text', ['text.size', 'text.bold', 'text.italic', 'text.list', 'text.align', 'colour', 'comment', 'lock', 'more']],
     ['a connector', 200, 60, 'Connector', ['connector.route', 'comment', 'lock', 'more']],
     ['a frame by its name', 1100, -12, 'Frame', ['colour', 'task.make', 'comment', 'lock', 'more']],
     ['a stroke', 100, 300, 'Drawing', ['colour', 'comment', 'lock', 'more']],
@@ -600,7 +600,8 @@ test('chromium: the bar holds each kind\'s row in the concept\'s order, the lock
   // scene draws the size control and the newer kind's ⋯ (scene select).
   const openLook = async (control) => {
     await control.click();
-    await page.getByRole('menu').first().waitFor({ timeout: 5_000 });
+    // A menu (⋯) or a popover (the size control's, with its samples) stands open.
+    await page.waitForFunction((button) => button.getAttribute('aria-expanded') === 'true', await control.elementHandle(), { timeout: 5_000 });
     const look = await control.evaluate((button) => {
       const probe = document.createElement('i');
       button.after(probe);
@@ -709,15 +710,20 @@ test('chromium: the bar holds each kind\'s row in the concept\'s order, the lock
   await colours.getByRole('radio', { name: 'Blue' }).click();
   await page.waitForFunction(() => document.querySelector('[role=application] g.text.chosen .words')?.style.fill.includes('label-blue'), null, { timeout: 5_000 });
   await page.keyboard.press('Escape');
-  // The size item carries a caret, and its menu marks the size that holds.
+  // The size item carries a caret; its popover draws S, M, L and XL with their samples, the title
+  // steps, Larger and Smaller, and marks the size that holds (scene select, panel 14).
   await page.keyboard.press('Escape');
   await click(80, 70);
   assert.equal(await page.locator('[data-bar="text.size"] .caret').count(), 1, 'the size item has no caret');
   await page.locator('[data-bar="text.size"] button').click();
-  const sizes = page.getByRole('menu', { name: 'Size' });
+  const sizes = page.locator('[data-board-sizes]');
   await sizes.waitFor({ timeout: 5_000 });
-  assert.deepEqual(await sizes.getByRole('menuitemradio').evaluateAll((all) => all.map((item) => item.textContent.trim())), ['S · small', 'M · normal', 'L · large'], 'the size menu\'s rows (scene select)');
-  assert.equal(await sizes.getByRole('menuitemradio', { name: 'M · normal' }).getAttribute('aria-checked'), 'true', 'the size menu does not mark the size that holds');
+  assert.deepEqual(await sizes.locator('.named button').evaluateAll((all) => all.map((item) => item.textContent.trim())), ['Aa S · small', 'Aa M · normal', 'Aa L · large', 'Aa XL · title'], 'the size rows (scene select)');
+  assert.deepEqual(await sizes.locator('.titles button').evaluateAll((all) => all.map((item) => item.textContent.trim())), ['32', '48', '64', '96', '144'], 'the title steps');
+  assert.deepEqual(await sizes.locator('.steps button').evaluateAll((all) => all.map((item) => item.textContent.trim())), ['Larger', 'Smaller']);
+  assert.equal(await sizes.locator('[data-size="14"]').getAttribute('aria-pressed'), 'true', 'the size that holds is not marked');
+  const samples = await sizes.locator('.sample').evaluateAll((all) => all.map((each) => Number.parseFloat(getComputedStyle(each).fontSize)));
+  assert.ok(samples.every((each, i) => i === 0 || each > (samples[i - 1] ?? 0)), `each sample is drawn larger than the one before: ${samples}`);
   await page.keyboard.press('Escape');
   // The newer kind's ⋯ holds Remove alone.
   await page.keyboard.press('Escape');
@@ -840,7 +846,7 @@ test('chromium: a locked note is not taken off, dragged or moved by key, and say
   assert.equal(await flaky.count(), 1, 'Cut took the locked note off');
   // Its words are not opened to change.
   await page.mouse.dblclick(at.x, at.y);
-  assert.equal(await page.locator('textarea.editor').count(), 0, 'a double click opened the locked note\'s words');
+  assert.equal(await page.getByRole('textbox', { name: 'Words' }).count(), 0, 'a double click opened the locked note\'s words');
   await page.keyboard.press('ArrowRight');
   assert.deepEqual(await place(), [0, 320], 'an arrow moved the locked note');
   const release = await drag(page, { x: 80, y: 390 }, { x: 300, y: 500 });

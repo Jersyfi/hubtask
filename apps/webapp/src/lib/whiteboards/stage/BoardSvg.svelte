@@ -151,6 +151,16 @@
     .object > path { stroke: none; }
     .object.shape > path { fill: var(--bg-raised); stroke: var(--text-primary); stroke-width: 1.5; }
     .words { fill: var(--text-primary); font-size: var(--fs-100); }
+    /* A laid-out text's size is its object's own; its face is the measurer's (§4.2). */
+    .laid { font-family: var(--font-ui); font-weight: var(--fw-text); white-space: pre; }
+    .words .bold { font-weight: var(--fw-semibold); }
+    .words .italic { font-style: italic; }
+    .words .strike { text-decoration: line-through; }
+    .words .link { fill: var(--text-brand); text-decoration: underline; }
+    .words .chip-name { fill: var(--text-primary); }
+    .chip { fill: var(--bg-surface-sunken); }
+    /* Far out, a line is a bar at its place (§4.7). */
+    .bar { fill: var(--text-primary); fill-opacity: 0.35; }
     .maker { fill: var(--text-secondary); font-size: var(--fs-065); }
     .card path { fill: var(--bg-raised); stroke: var(--border-default); }
     .card path.pending { stroke-dasharray: 4 4; }

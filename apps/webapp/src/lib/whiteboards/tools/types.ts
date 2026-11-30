@@ -18,8 +18,11 @@ export type Grip = 'nw' | 'n' | 'ne' | 'e' | 'se' | 's' | 'sw' | 'w';
 /** A side of an object, where a quick handle stands. */
 export type Side = 'n' | 'e' | 's' | 'w';
 /** A box put; a stroke's points with it, scaled as its box is. */
-/** `isTurned`: held at the press for a turned object, which several scaled together scale evenly (§5.2). */
-export interface Placed { id: string; x: number; y: number; width: number; height: number; points?: number[]; isTurned?: true }
+/**
+ * `isTurned`: held at the press for a turned object, which several scaled together scale evenly (§5.2).
+ * `text_size`: a note's, a shape's or a text's words at the press, which a corner scales with the box (§4.4).
+ */
+export interface Placed { id: string; x: number; y: number; width: number; height: number; points?: number[]; isTurned?: true; text_size?: number }
 
 /** An object as a turn moves it: its centre, its size and its own turn at the press; `turns` where its kind turns. */
 export interface Turning { id: string; cx: number; cy: number; width: number; height: number; rotation: number; turns: boolean }
