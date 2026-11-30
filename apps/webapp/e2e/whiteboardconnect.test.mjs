@@ -332,7 +332,7 @@ test('chromium: a quick handle\'s drag let go on the empty board opens the small
   await dragTo(page, await middleOf(page.locator('[data-handle="quick-e"]')), 500, 360);
   const menu = page.getByRole('menu', { name: 'Put here' });
   await menu.waitFor({ timeout: 5_000 });
-  assert.deepEqual((await menu.getByRole('menuitem').allTextContents()).map((each) => each.trim()), ['Note', 'Shape', 'Text', 'Copy of this', 'Just the line']);
+  assert.deepEqual((await menu.getByRole('menuitem').locator('.label').allTextContents()).map((each) => each.trim()), ['Note', 'Shape', 'Text', 'Copy of this', 'Just the line']);
   assert.equal(await canvas.locator('[data-board-draft]').count(), 1, 'the line is not drawn while the menu asks');
   const put = saveWhere(page, (elements) => elements.filter((e) => e.kind === 'STICKY').length === 2);
   await page.keyboard.press('Enter');
