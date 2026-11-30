@@ -258,6 +258,10 @@ export const DECLARED = {
     'text-align-start': 'text-align-start',
     'text-align-center': 'text-align-center',
     'text-align-end': 'text-align-end',
+    // A line's look, a connector's route and its label on the selection bar (scenes select, connect).
+    'pen-line': 'pen-line',
+    'spline': 'spline',
+    'captions': 'captions',
     'list-ordered': 'list-ordered',
     smile: 'face-slightly-smiling',
   },
