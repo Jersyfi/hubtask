@@ -1174,6 +1174,9 @@
   /** The level the collection's columns carry, named for the board that has none of its own. */
   const columnsCarry = $derived(boardColumns.ownsColumns ? undefined : looks.get((container?.structure?.settings.ladder ?? []).find((rung) => rung.board)?.key ?? '')?.plural);
   /** A grouping's words: the client's own, the parent by its level, a level further up by its name. */
+  /** Lanes by the parent or a level further up (UC-WRK-49 check 2), and that level where the shown one has it above. */
+  const isLaneByLevel = $derived(lanesBy === 'parent' || lanesBy.startsWith('ancestor.'));
+  const laneLevel = $derived(isLaneByLevel ? aboveShown.find((key) => key === groupingLevel(lanesBy, aboveShown)) : undefined);
   function groupingLabel(grouping: ListGrouping): string {
     if (!isParentGrouping(grouping)) return t(`app.list.group_${grouping}`);
     const named = looks.get(groupingLevel(grouping, aboveShown) ?? '')?.name ?? '';
@@ -1787,9 +1790,9 @@
               workflow={boardShape}
               {levelOfType}
               showsKey={arrangement?.fields.includes('key') ?? false}
-              lanesBy={lanesBy === 'parent' && aboveShown.length === 0 ? undefined : lanesBy || undefined}
+              lanesBy={isLaneByLevel && !laneLevel ? undefined : lanesBy || undefined}
               laneName={(value) => laneName(lanesBy, value)}
-              parentLanes={lanesBy === 'parent' && aboveShown.length > 0 ? { parentLook: looks.get(aboveShown[0] ?? ''), shownLook: shownKey ? looks.get(shownKey) : undefined, lookOf: (key) => looks.get(key) } : undefined}
+              parentLanes={laneLevel ? { parentLook: looks.get(laneLevel), shownLook: shownKey ? looks.get(shownKey) : undefined, ...(lanesBy === 'parent' ? {} : { betweenLook: looks.get(aboveShown[0] ?? '') }), lookOf: (key) => looks.get(key) } : undefined}
               {showsLimits}
               {columnsCarry}
               columnName={(value) => laneName(boardColumns.field, value)}
@@ -1881,7 +1884,7 @@
       sortFields={sortFields.map((field) => ({ value: field, label: fieldLabel(field) }))}
       fields={listOffer ? offeredFields(listOffer).map((each) => ({ value: each, label: columnLabel(each), isNew: each === 'requester' || each === 'priority' || each === 'sla' || each.startsWith('cf.') })) : []}
       boardFields={boardFields}
-      laneParents={aboveShown.length > 0 ? [{ value: 'parent', label: t('app.view.group_parent', { level: looks.get(aboveShown[0] ?? '')?.name ?? '' }) }] : []}
+      laneParents={aboveShown.map((key, at) => (at === 0 ? { value: 'parent', label: groupingLabel('parent') } : { value: `ancestor.${key}`, label: groupingLabel(`ancestor.${key}`) }))}
       dateFields={dateFields}
       keys={queryKeys}
       total={lineCount}

@@ -7,7 +7,8 @@
 // the parent with its state and progress, *Not available* before *Without Epic*. A drop on another
 // lane writes `:drop-on-group` with `field: parent`, by the pointer and by the keyboard; a lane that
 // takes no card and a refusal of the server say why, naming the level. A card carries its parent's
-// chip and its children's progress (scenes #s5 and #s6e).
+// chip and its children's progress (scenes #s5 and #s6e). Laned by a level further up
+// (`ancestor.<key>`), a drop across the lanes writes no parent and says why.
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -41,6 +42,12 @@ const stories = () => [
   entry('14', 'Wording of the store page', 'story', { parent_id: HIDDEN, depth: 1, progress: { done: 0, total: 0 } }),
   entry('15', 'Update the store screenshots', 'story', { progress: { done: 1, total: 2 } }),
 ];
+// Sub-tasks below the stories, for lanes by a level further up: their epic is their story's.
+const subTasks = () => [
+  entry('21', 'Card form validation', 'sub_task', { type: 'WORK_PACKAGE', parent_id: stories()[0].id, depth: 2 }),
+  entry('22', 'Retry queue on reconnect', 'sub_task', { type: 'WORK_PACKAGE', parent_id: stories()[2].id, depth: 2 }),
+  entry('23', 'New screenshot sizes', 'sub_task', { type: 'WORK_PACKAGE', parent_id: stories()[4].id, depth: 1 }),
+];
 const head = (parent, done, total) => ({
   id: parent.id, available: true, title: parent.title, collection_id: APP.id, type: parent.type, level: parent.level,
   status: null, is_completed: false, progress: { done, total },
@@ -57,6 +64,18 @@ function lanes(rows) {
   const hidden = rows.filter((row) => row.parent_id === HIDDEN);
   if (hidden.length > 0) groups.push(group('UNAVAILABLE', hidden));
   const without = rows.filter((row) => row.parent_id === null);
+  if (without.length > 0) groups.push(group(null, without));
+  return { json: { data: [], groups, groups_page: done, page: done, total: null } };
+}
+/** The server's lanes by `ancestor.epic`: each sub-task under its story's epic, then Without Epic. */
+function epicLanes(rows) {
+  const epicOf = (row) => stories().find((story) => story.id === row.parent_id)?.parent_id ?? null;
+  const groups = [];
+  for (const [epic, progress] of [[CHECKOUT, [5, 8]], [OFFLINE, [2, 6]]]) {
+    const held = rows.filter((row) => epicOf(row) === epic.id);
+    if (held.length > 0) groups.push(group(epic.id, held, head(epic, ...progress)));
+  }
+  const without = rows.filter((row) => epicOf(row) === null);
   if (without.length > 0) groups.push(group(null, without));
   return { json: { data: [], groups, groups_page: done, page: done, total: null } };
 }
@@ -80,6 +99,7 @@ async function board(t, { width = 1440, height = 900, isMobile = false, refuse, 
   const browser = await sharedChromium(t);
   const reads = [];
   const rows = empty ? [] : stories();
+  const parts = empty ? [] : subTasks();
   const walk = await productWalk(browser, {
     modules: ['WORKFLOWS'], width, height, isMobile,
     // The fields a board of another level groups by, as the server's catalogue declares them.
@@ -91,9 +111,10 @@ async function board(t, { width = 1440, height = 900, isMobile = false, refuse, 
       if (path === '/items:query' && body?.scope?.container_id === APP.id) {
         reads.push(body);
         const level = levelOf(body.filter);
-        const shown = level === 'story' ? rows : level === 'epic' ? (empty ? [] : [CHECKOUT, OFFLINE]) : [CHECKOUT, OFFLINE, ...rows.filter((row) => row.parent_id === null)];
+        const shown = level === 'sub_task' ? parts : level === 'story' ? rows : level === 'epic' ? (empty ? [] : [CHECKOUT, OFFLINE]) : [CHECKOUT, OFFLINE, ...rows.filter((row) => row.parent_id === null)];
         if (body.group_by?.field === 'is_completed') return byDone(shown);
         if (body.group_by?.field === 'parent') return lanes(shown);
+        if (body.group_by?.field === 'ancestor.epic') return epicLanes(shown);
         if (body.group_by?.field === 'bucket_id') return columns(shown);
         return page(shown);
       }
@@ -182,6 +203,29 @@ test('chromium: stories laned by their epic, each head the epic with its state a
   assert.equal(await laneOfCard(page, 'Split payment between two cards'), 'Checkout redesign', 'in its own column of the lane');
   assert.equal(await laneOfCard(page, 'Wording of the store page'), 'Not available');
   assert.equal(await laneOfCard(page, 'Update the store screenshots'), 'Without Epic');
+  assert.deepEqual(errors(), []);
+});
+
+test('chromium: sub-tasks laned by their epic, a level further up; a drop across those lanes writes no parent and says why (UC-WRK-49 check 2)', async (t) => {
+  const { page, reads, written, errors } = await board(t, { height: 1600, show: 'Sub-tasks', lanes: false });
+  const lanesBy = page.getByLabel('Lanes by');
+  const offered = await lanesBy.locator('option').allTextContents();
+  assert.ok(offered.includes('Parent (Story)') && offered.includes('Epic'), `Lanes offers the parent and the level above it: ${offered}`);
+  await lanesBy.selectOption({ label: 'Epic' });
+  await page.getByRole('heading', { name: /Without Epic/ }).waitFor({ timeout: 5_000 });
+  const asked = reads.find((body) => body.group_by?.field === 'ancestor.epic');
+  assert.ok(asked, `the lanes are a read grouped by the epic: ${JSON.stringify(reads.map((body) => body.group_by))}`);
+  assert.equal(asked.group_by.limit_per_group, 200);
+  assert.equal(levelOf(asked.filter), 'sub_task', 'of the board\'s filter');
+  assert.deepEqual(await laneTitles(page), ['Checkout redesign', 'Offline mode', 'Without Epic'], 'the epics in the server\'s order, then Without Epic');
+  assert.equal(await laneOfCard(page, 'Card form validation'), 'Checkout redesign', 'a sub-task stands under its story\'s epic');
+  assert.equal(await laneOfCard(page, 'Retry queue on reconnect'), 'Offline mode');
+
+  const card = page.locator('[data-card]').filter({ hasText: 'Card form validation' });
+  await carry(page, card, zone(page, 'Offline mode', 'false'));
+  await page.getByRole('alert').filter({ hasText: 'The Sub-task stays under its Story' }).waitFor({ timeout: 5_000 });
+  assert.equal(written.filter((each) => each.path.endsWith(':drop-on-group')).length, 0, 'no parent is written');
+  assert.equal(await laneOfCard(page, 'Card form validation'), 'Checkout redesign', 'the card stays');
   assert.deepEqual(errors(), []);
 });
 

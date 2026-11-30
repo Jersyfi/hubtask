@@ -6822,6 +6822,7 @@
   "app.board.lane_cell": "{column} in {lane}",
   "app.board.lane_none": "Ohne Wert",
   "app.board.lane_unavailable": "{level} kann nicht unter einen Eintrag gelegt werden, den du nicht lesen darfst.",
+  "app.board.lane_ancestor": "Bahnen nach {lanes} ändern kein übergeordnetes Element: {level} bleibt unter {parent}. Öffne den Eintrag, um ein anderes zu wählen.",
   "app.board.lane_refused": "{level} kann nicht in {lane} gelegt werden. {reason}",
   "app.board.moved_to_lane": "{title} nach {lane} verschoben.",
   "app.calendar.label": "Kalender, {month}",

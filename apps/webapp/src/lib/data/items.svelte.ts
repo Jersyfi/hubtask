@@ -392,11 +392,12 @@ class Items {
   }
 
   /**
-   * A board's lanes by parent (UC-WRK-49 check 2): a second read of the board's filter, grouped by
-   * `parent` with each head's progress; the board's columns keep their own read.
+   * A board's lanes by parent or a level further up (UC-WRK-49 check 2): a second read of the
+   * board's filter, grouped by `parent` or `ancestor.<key>` with each head's progress; the board's
+   * columns keep their own read.
    */
-  openLanes(containerId: string, query: ItemsQuery = {}): () => void {
-    return this.#open(`lanes:${containerId}`, level({ container_id: containerId }, { ...query, group: { field: 'parent', limit_per_group: 200 } }));
+  openLanes(containerId: string, field: string, query: ItemsQuery = {}): () => void {
+    return this.#open(`lanes:${containerId}`, level({ container_id: containerId }, { ...query, group: { field, limit_per_group: 200 } }));
   }
 
   /**

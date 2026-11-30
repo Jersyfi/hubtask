@@ -6822,6 +6822,7 @@
   "app.board.lane_cell": "{column} in {lane}",
   "app.board.lane_none": "Without a value",
   "app.board.lane_unavailable": "The {level} cannot be put under an entry you may not read.",
+  "app.board.lane_ancestor": "The {level} stays under its {parent}: lanes by {lanes} change no parent. Open it to choose another {parent}.",
   "app.board.lane_refused": "The {level} cannot be put in {lane}. {reason}",
   "app.board.moved_to_lane": "{title} moved to {lane}.",
   "app.calendar.label": "Calendar, {month}",

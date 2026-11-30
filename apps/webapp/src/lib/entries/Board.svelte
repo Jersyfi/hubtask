@@ -136,10 +136,11 @@
     /** A column's value as it reads, grouped by a field other than the buckets: a person, a label. */
     columnName?: (value: string) => string | undefined;
     /**
-     * Laned by `parent` (UC-WRK-49 check 2): the lanes are the server's groups of a second read,
-     * each head the parent. The parents' level, the level the cards are, and every level's look.
+     * Laned by `parent` or `ancestor.<key>` (UC-WRK-49 check 2): the lanes are the server's groups
+     * of a second read, each head the parent or the ancestor. The lanes' level, the level the cards
+     * are, by an ancestor the level between, and every level's look.
      */
-    parentLanes?: { readonly parentLook?: LevelLook; readonly shownLook?: LevelLook; readonly lookOf: (key: string) => LevelLook | undefined };
+    parentLanes?: { readonly parentLook?: LevelLook; readonly shownLook?: LevelLook; readonly betweenLook?: LevelLook; readonly lookOf: (key: string) => LevelLook | undefined };
     /**
      * A board of a level other than the board's (scene #s6e): the plural of the level the
      * collection's columns carry. The board then groups by status or by done and says so under it.
@@ -247,10 +248,11 @@
   $effect(() => {
     const wanted = collectionId;
     const asked = query;
+    const field = lanesBy ?? 'parent';
     if (!byParent) return;
     return untrack(() => {
       const stops = [
-        items.openLanes(wanted, { ...(asked?.filter ? { filter: asked.filter } : {}), ...(asked?.sort ? { sort: asked.sort } : {}) }),
+        items.openLanes(wanted, field, { ...(asked?.filter ? { filter: asked.filter } : {}), ...(asked?.sort ? { sort: asked.sort } : {}) }),
       ];
       return () => {
         for (const stop of stops) stop();
@@ -263,7 +265,7 @@
   $effect(() => {
     const wanted = collectionId;
     const asked = query;
-    if (!withParents || byParent) return;
+    if (!withParents || (byParent && !byAncestor)) return;
     return untrack(() => items.openParents(wanted, { ...(asked?.filter ? { filter: asked.filter } : {}), ...(asked?.sort ? { sort: asked.sort } : {}) }));
   });
 
@@ -461,11 +463,13 @@
     };
   });
   /** Laned by parent: the lanes are the server's groups, not values read off the cards. */
-  const byParent = $derived(lanesBy === 'parent' && parentLanes !== undefined);
+  const byParent = $derived((lanesBy === 'parent' || (lanesBy?.startsWith('ancestor.') ?? false)) && parentLanes !== undefined);
+  /** Laned by a level further up: a card's parent is not its lane's head, and no drop writes one. */
+  const byAncestor = $derived(byParent && parentLanes?.betweenLook !== undefined);
   const laneGroups = $derived(byParent ? items.boardLanes(collectionId) : []);
   const parentHeads = $derived(
     !withParents ? undefined
-      : byParent ? { groups: laneGroups, isComplete: items.boardLanesComplete(collectionId) }
+      : byParent && !byAncestor ? { groups: laneGroups, isComplete: items.boardLanesComplete(collectionId) }
         : items.boardParents(collectionId),
   );
   /** A card's children done and in all, where it has children and the board draws them. */
@@ -474,7 +478,7 @@
   const laneByCard = $derived(new Map(laneGroups.flatMap((group) => group.data.map((row) => [row.id, group.key ?? ''] as const))));
   /** A card's lane: the group it was answered in, else its parent; a value of the lanes' field otherwise. */
   function laneOfCard(card: WorkItem): string {
-    if (byParent) return laneByCard.get(card.id) ?? card.parent_id ?? '';
+    if (byParent) return laneByCard.get(card.id) ?? (byAncestor ? '' : (card.parent_id ?? ''));
     return lanesBy ? laneOf(card, lanesBy) : '';
   }
   /** The lanes in the server's order by parent, else in the order their first card stands, the cards without a value last. */
@@ -577,7 +581,8 @@
   }
   /** Why a carried card may not enter a lane by parent: one whose parent the reader may not read. */
   const laneRefusal = (lane: string) =>
-    byParent && lane === UNAVAILABLE ? t('app.board.lane_unavailable', { level: parentLanes?.shownLook?.name ?? '' }) : undefined;
+    byAncestor ? t('app.board.lane_ancestor', { level: parentLanes?.shownLook?.name ?? '', parent: parentLanes?.betweenLook?.name ?? '', lanes: parentLanes?.parentLook?.name ?? '' })
+      : byParent && lane === UNAVAILABLE ? t('app.board.lane_unavailable', { level: parentLanes?.shownLook?.name ?? '' }) : undefined;
   let carriedLane = $state<string | undefined>(undefined);
 
   /**
