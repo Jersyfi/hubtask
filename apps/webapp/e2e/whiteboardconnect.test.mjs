@@ -432,6 +432,10 @@ test('chromium: a shape, a connector, a stroke and a frame take a line width and
   await lineOf('p1', undefined, 'Thick', 'Dashed');
   await stroked;
   assert.ok(await canvas.locator('path.stroke.style-dashed').count() === 1, 'the stroke is not drawn dashed');
+  // No longer chosen, the connector's head at its end is drawn by the marker of its kind and its colour (§6.3).
+  assert.equal(await line.getAttribute('marker-end'), 'url(#wb-head-arrow-red)', 'the head is not at the end that carries it, in the line\'s colour');
+  const [ink, head] = await line.evaluate((path) => [getComputedStyle(path).stroke, getComputedStyle(document.querySelector('#wb-head-arrow-red path')).stroke]);
+  assert.equal(head, ink, 'the head is not drawn in the line\'s colour');
 
   await clickAt(page, 610, 290);
   const framed = savedAs('f1', (e) => e.stroke_width === 'THICK' && e.stroke_style === 'DOTTED');
