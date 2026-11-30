@@ -38,12 +38,15 @@
   let list = $state<HTMLElement | null>(null);
   let active = $state(0);
   let opener: Element | null = null;
+  /** Opened by a pointer, its first item takes the focus without the keyboard's ring, until a key moves it. */
+  let isPointed = false;
   const labels = $derived(items.map((item) => item.label));
   const isSheet = $derived(isOpen && isCompactWidth() && closeName() !== undefined);
 
   $effect(() => {
     if (!isOpen) return;
     opener = document.activeElement;
+    isPointed = !(opener instanceof HTMLElement || opener instanceof SVGElement) || !opener.matches(':focus-visible');
     active = 0;
   });
 
@@ -65,13 +68,14 @@
     }
     const next = rovingIndex(event.key, active, items.length) ?? typeAheadIndex(event.key, active, labels);
     if (next === null) return;
+    isPointed = false;
     active = next;
     event.preventDefault();
   }
 
   $effect(() => {
     if (!isOpen || isSheet || !list) return;
-    list.querySelectorAll<HTMLElement>('[role="menuitem"]')[active]?.focus();
+    list.querySelectorAll<HTMLElement>('[role="menuitem"]')[active]?.focus(isPointed ? { focusVisible: false } : undefined);
   });
 
   $effect(() => {
