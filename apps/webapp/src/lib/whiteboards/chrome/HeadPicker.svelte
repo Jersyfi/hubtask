@@ -41,7 +41,7 @@
       </button>
     {/each}
   </div>
-  <div class="heads-foot"><Button size="sm" tone="subtle" icon="arrow-right-left" onclick={onswap}>{t('app.whiteboards.connector_swap')}</Button></div>
+  <div><Button size="sm" tone="subtle" icon="arrow-right-left" onclick={onswap}>{t('app.whiteboards.connector_swap')}</Button></div>
 </div>
 
 <style>
@@ -60,5 +60,4 @@
   .stem { fill: none; stroke: currentColor; stroke-width: var(--layout-line-medium); }
   .tip { fill: currentColor; }
   .tip.open { fill: none; stroke: currentColor; stroke-width: var(--layout-line-medium); stroke-linecap: round; stroke-linejoin: round; }
-  .heads-foot { border-block-start: var(--bw-hairline) solid var(--border-subtle); padding-block-start: var(--sp-050); }
 </style>
