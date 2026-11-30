@@ -224,6 +224,10 @@ Icon · Button · IconButton · Input · CodeField · Textarea · Select · Chec
 Tooltip · HelpTip · Menu · Popover · Dialog · Toast · Banner · Avatar · AvatarGroup · Badge · Spinner ·
 ProgressBar · Kbd
 
+`Button` carries an icon before its label (`icon`) and, where the press unfolds or opens what it
+controls, one after it (`iconEnd`): the chevron after *Options*. Both are decoration; the label says
+what happens and `aria-expanded` says whether it is open.
+
 `Radio` is one of a few answers, all visible, as a fieldset of native radios of one name. Its
 legend asks the question; where a panel already asks it as a section heading, `labelledBy` names
 the group by that heading and no legend is drawn, so the panel keeps one heading style. An answer

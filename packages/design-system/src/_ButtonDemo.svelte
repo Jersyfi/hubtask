@@ -7,11 +7,12 @@
   import Stack from './Stack.svelte';
 
   interface Props {
-    mode?: 'tones' | 'busy' | 'unavailable' | 'row' | 'table' | 'busy-in-place';
+    mode?: 'tones' | 'busy' | 'unavailable' | 'row' | 'table' | 'busy-in-place' | 'icon-end';
     isLong?: boolean;
   }
 
   const { mode = 'tones', isLong = false }: Props = $props();
+  let isOpen = $state(false);
 
   const labels = $derived(
     isLong
@@ -33,6 +34,11 @@
       <Button tone="secondary" icon="check" isBusy={isOn} busyLabel="Saving" {onclick}>Save changes</Button>
     {/snippet}
   </InContext>
+{:else if mode === 'icon-end'}
+  <Inline gap="150" align="center">
+    <Button tone="secondary" size="sm" iconEnd={isOpen ? 'chevron-up' : 'chevron-down'} aria-expanded={isOpen} onclick={() => (isOpen = !isOpen)}>Options</Button>
+    <Button tone="subtle" iconEnd="chevron-down">More</Button>
+  </Inline>
 {:else if mode === 'busy'}
   <Inline gap="150" align="center">
     <Button tone="primary" isBusy busyLabel="Creating">Creating…</Button>

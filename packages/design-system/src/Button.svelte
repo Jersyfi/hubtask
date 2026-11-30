@@ -24,6 +24,11 @@
     /** An icon before the label. Decoration: the label already says what happens. */
     icon?: IconName;
     /**
+     * An icon after the label: where the press leads - a chevron that unfolds what the button
+     * controls (#s10h, *Options*). Decoration as well; `aria-expanded` says the state.
+     */
+    iconEnd?: IconName;
+    /**
      * What the button says while it is working. `voice-and-tone.md` §2.4: the present participle of
      * its own verb, and the button keeps its width - rule 6 forbids animating layout.
      */
@@ -55,6 +60,7 @@
     tone = 'secondary',
     size = 'md',
     icon,
+    iconEnd,
     isBusy = false,
     busyLabel,
     disabledReason,
@@ -116,6 +122,7 @@
     <span class="lead">{@render lead()}</span>
   {/if}
   <span class="label">{@render children?.()}</span>
+  {#if iconEnd}<Icon name={iconEnd} size="sm" />{/if}
   {#if isBusy && busyLabel}
     <VisuallyHidden>{busyLabel}</VisuallyHidden>
   {/if}
