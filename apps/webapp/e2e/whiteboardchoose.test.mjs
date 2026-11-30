@@ -847,7 +847,7 @@ test('chromium: a locked note is not taken off, dragged or moved by key, and say
   await page.keyboard.up('Shift');
   await canvas.focus();
   await page.keyboard.press('Delete');
-  await page.getByText('1 locked stayed on the board.').first().waitFor({ timeout: 5_000 });
+  await page.getByText('1 locked object stayed on the board.').first().waitFor({ timeout: 5_000 });
   await patched(page);
   const ids = saved.at(-1).elements.map((e) => e.id);
   assert.ok(ids.includes('n4') && !ids.includes('n3'), `the save holds ${ids.join(', ')}`);
@@ -956,7 +956,7 @@ test('chromium: the frames pane presents the frames in order and reorders them b
   assert.equal(await page.locator('#board-sheet-title').textContent(), 'Frames · 3');
   const names = () => pane.locator('.row-name').allTextContents();
   assert.deepEqual(await names(), ['Alpha', 'Beta', 'Gamma'], 'without slides the frames are not in reading order');
-  assert.ok((await pane.locator('[data-board-frame-row=fb]').textContent()).includes('1 objects'), 'a row does not count what its frame holds');
+  assert.ok((await pane.locator('[data-board-frame-row=fb]').textContent()).trim().endsWith('1 object'), 'a row does not count what its frame holds, in the singular');
 
   await pane.getByRole('button', { name: 'More for Gamma' }).click();
   // The open row's ⋯ is pressed, in the accent (scene frames).
