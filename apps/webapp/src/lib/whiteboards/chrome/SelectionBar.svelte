@@ -255,7 +255,7 @@
       </FloatingToolbar>
     </div>
   {:else}
-    <div class="room" bind:this={room} data-board-room>
+    <div class="room" bind:this={room} data-board-room data-beside-pane={store.pane === undefined ? undefined : ''}>
       <FloatingToolbar {label} {room} {box} isHidden={isGesturing} data-board-bar>
         {#each items as id, i (`${id}${i}`)}{#if id === '|'}<span class="seam" aria-hidden="true" data-toolbar-item={`seam${i}`}></span>{:else}{@render item(id)}{/if}{/each}
         {#snippet overflow(folded)}{@render row_(folded.filter((id) => !id.startsWith('seam')))}{/snippet}
@@ -274,6 +274,8 @@
     inset-block: calc(var(--sp-200) + var(--density-control-md-min));
     pointer-events: none;
   }
+  /* An open pane ends the room at its start, as `store.room()` ends it (2.4.11): the bar is never cut under it. */
+  .room[data-beside-pane] { inset-inline-end: calc(var(--sp-200) + min(var(--layout-pane-width), 100% - 2 * var(--sp-200)) + var(--sp-100)); }
   .room :global([data-floating-toolbar]) { pointer-events: auto; z-index: var(--z-raised); }
   /* A control whose menu is open takes the pressed look, the accent's tint and edge (scene select):
      the design system draws only a pressed toggle so, and a menu's trigger is no toggle. */

@@ -996,6 +996,31 @@ test('chromium: renaming a locked frame in the frames pane offers no field and s
   assert.deepEqual(failures, []);
 });
 
+test('chromium: with the frames pane open the bar of a frame beside it ends where the pane starts, never under it (§11.2, 2.4.11)', async (t) => {
+  const browser = await sharedChromium(t);
+  const frames = [
+    { id: 'fa', kind: 'FRAME', x: 0, y: 0, width: 400, height: 300, text: 'Alpha' },
+    { id: 'fc', kind: 'FRAME', x: 1200, y: 0, width: 900, height: 300, text: 'Gamma', locked: true },
+    { id: 'in-a', kind: 'STICKY', x: 40, y: 40, width: 160, height: 140, text: 'In Alpha', color_token: 'green' },
+  ];
+  const { page, context, failures } = await open(browser, { elements: frames });
+  t.after(() => context.close());
+  await page.locator('[data-board-sheet=frames]').click();
+  const pane = page.locator('[data-board-side]');
+  await pane.waitFor({ timeout: 5_000 });
+  const side = await pane.boundingBox();
+  // Gamma's name, left of the pane; the frame runs on under it.
+  const at = await screenOf(page, 1210, -12);
+  assert.ok(at.x < side.x, `Gamma's name stands under the pane: ${JSON.stringify([at, side])}`);
+  await page.mouse.click(at.x, at.y);
+  const bar = page.locator('[data-board-bar]');
+  await bar.waitFor({ timeout: 5_000 });
+  const b = await bar.boundingBox();
+  assert.ok(b.x + b.width <= side.x, `the bar runs under the pane: ${JSON.stringify([b, side])}`);
+  assert.equal(await bar.getByRole('button', { name: 'Unlock' }).count(), 1, 'the locked frame\'s bar lost its Unlock');
+  assert.deepEqual(failures, []);
+});
+
 test('chromium: several are distributed and aligned from the bar\'s popover; a dragged note snaps to equal gaps and shows them (UC-CNV-04 check 8)', async (t) => {
   const browser = await sharedChromium(t);
   const { page, context, failures, saved } = await open(browser);
