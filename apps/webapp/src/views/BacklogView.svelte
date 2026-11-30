@@ -14,7 +14,7 @@
 
   import FailureNote from '../lib/frame/FailureNote.svelte';
   import {
-    Button, Icon, IconButton, Inline, Input, ProgressBar, Select, Skeleton, Textarea,
+    Button, GroupHead, Icon, IconButton, Inline, Input, ProgressBar, Select, Skeleton, Textarea,
     hasLeftTheHandle, rankIntent, WorkPage,
   } from '@hubtask/design-system/components';
   import type { Estimate, Sprint, SprintBacklog, SprintDetail, SprintList, Velocity, WorkItem } from '@hubtask/sync-engine';
@@ -45,6 +45,10 @@
   import CollectionHead from '../lib/workspace/CollectionHead.svelte';
   import CreateDialog from '../lib/product/CreateDialog.svelte';
   import { createPlaces } from '../lib/product/places.svelte.ts';
+  import { levelRows } from '../lib/data/levelrows.svelte.ts';
+  import { levelColour } from '../lib/data/levelorder.ts';
+  import { levelLooks } from '../lib/entries/viewshow.ts';
+  import { labelTokens } from '@hubtask/design-system';
 
   interface Props {
     /** The collection the backlog belongs to. */
@@ -76,6 +80,7 @@
 
   let list = $state<Sprint[] | undefined>(undefined);
   let backlog = $state<SprintBacklog['data']>([]);
+  let groups = $state<NonNullable<SprintBacklog['groups']>>([]);
   let velocity = $state<Velocity | undefined>(undefined);
   let refusal = $state<string | undefined>(undefined);
   $effect(() => {
@@ -86,7 +91,7 @@
           if (next.status === 'ready') { list = next.data.data; refusal = undefined; }
           if (next.status === 'failed') refusal = renderProblem(next.error, messages).message;
         }),
-        engine.subscribe<SprintBacklog>({ path: paths[1] }, (next) => { if (next.status === 'ready') backlog = next.data.data; }),
+        engine.subscribe<SprintBacklog>({ path: paths[1] }, (next) => { if (next.status === 'ready') { backlog = next.data.data; groups = next.data.groups ?? []; } }),
         engine.subscribe<Velocity>({ path: paths[2] }, (next) => { if (next.status === 'ready') velocity = next.data; }),
       ];
       return () => stops.forEach((stop) => stop());
@@ -174,6 +179,40 @@
     return !wanted || entry.title.toLocaleLowerCase().includes(wanted) || (ticketKeyOf(place, item?.number) ?? '').toLocaleLowerCase().includes(wanted);
   }
   const shownBacklog = $derived(isFiltered ? backlog.filter(isKept) : backlog);
+
+  // The board's level grouped by parent (scene #s6d, UC-WRK-49 check 6): where the ladder has a
+  // level above the board's, the backlog stands in the server's groups, each headed by its parent,
+  // then the entries without one. A row keeps its place in the whole backlog for the rank.
+  const ladder = $derived(place?.structure?.settings.ladder ?? []);
+  $effect(() => {
+    if (place?.type !== 'COLLECTION') return;
+    const at = place.parent_id ?? undefined;
+    return untrack(() => levelRows.open(at));
+  });
+  const looks = $derived(levelLooks(
+    ladder, levelRows.inUse, messages.locale, t,
+    (level) => levelColour(level, entryTypes.all.filter((type) => !type.archived && (type.level_key ?? type.level) === (level.system ? level.shape : level.key)), labelTokens),
+  ));
+  const boardAt = $derived(ladder.findIndex((rung) => rung.board));
+  const boardLook = $derived(boardAt >= 0 ? looks.get(ladder[boardAt]?.key ?? '') : undefined);
+  const aboveLook = $derived(boardAt > 0 ? looks.get(ladder[boardAt - 1]?.key ?? '') : undefined);
+  const isGrouped = $derived(boardAt > 0);
+  const sections = $derived.by(() => {
+    if (!isGrouped) return [];
+    const known = new Set(groups.map((group) => group.key));
+    const served = groups.map((group) => ({ key: group.key, head: group.head, entries: shownBacklog.filter((entry) => entry.group === group.key) }));
+    const without = { key: null, head: undefined, entries: shownBacklog.filter((entry) => !entry.group || !known.has(entry.group)) };
+    return [...served, without].filter((section) => section.entries.length > 0);
+  });
+  let folded = $state<readonly (string | null)[]>([]);
+  const toggleFold = (key: string | null) => (folded = folded.includes(key) ? folded.filter((each) => each !== key) : [...folded, key]);
+  /** *1 Story · 8 pt*: the group's count by the board level's name, its estimate strong. */
+  function groupFigure(entries: readonly { estimate: Estimate | null | undefined }[]): readonly [string, string, string] {
+    const name = (entries.length === 1 ? boardLook?.name : boardLook?.plural) ?? '';
+    const marker = '\u0001';
+    const [before = '', after = ''] = t('app.sprints.group_figure', { count: String(entries.length), name, value: marker, unit: unitShortLabel }).split(marker);
+    return [before, String(valueOf(entries, unit)), after];
+  }
 
   function planIn(itemId: string) {
     const sprint = target;
@@ -303,6 +342,22 @@
   <span class="person">{#if item?.assignee_id}<PeopleMarks assigneeId={item.assignee_id} />{/if}</span>
 {/snippet}
 
+{#snippet backlogRow(entry: SprintBacklog['data'][number], index: number)}
+  <li class="row" data-backlog-row={entry.item_id} data-card={entry.item_id}
+    data-dragging={dragging?.id === entry.item_id ? '' : undefined}
+    data-before={over?.before === entry.item_id && dragging?.from === 'backlog' && dragging.id !== entry.item_id ? '' : undefined}
+    onpointerdown={mayWrite ? (event) => beginDrag(event, entry.item_id, 'backlog') : undefined}>
+    {#if mayWrite}
+      <button type="button" class="handle" data-handle aria-label={t('app.sprints.rank_of', { title: entry.title })}
+        onkeydown={(event) => onHandleKey(event, entry.item_id, index)}><Icon name="grip-vertical" size="sm" /></button>
+    {/if}
+    {@render rowParts(entry)}
+    {#if mayWrite && target}
+      <IconButton size="sm" icon="arrow-up" label={t('app.sprints.into_planned_of', { title: entry.title, sprint: target.name })} onclick={() => planIn(entry.item_id)} />
+    {/if}
+  </li>
+{/snippet}
+
 <WorkPage>
   {#snippet top()}
   <CollectionHead {collectionId} current="backlog" {onnavigate} />
@@ -412,23 +467,48 @@
       {:else if shownBacklog.length === 0}
         <p class="quiet empty">{t('app.sprints.filtered_empty')}</p>
       {:else}
-        <ol class="rows" aria-labelledby="backlog-heading">
-          {#each shownBacklog as entry, index (entry.item_id)}
-            <li class="row" data-backlog-row={entry.item_id} data-card={entry.item_id}
-              data-dragging={dragging?.id === entry.item_id ? '' : undefined}
-              data-before={over?.before === entry.item_id && dragging?.from === 'backlog' && dragging.id !== entry.item_id ? '' : undefined}
-              onpointerdown={mayWrite ? (event) => beginDrag(event, entry.item_id, 'backlog') : undefined}>
-              {#if mayWrite}
-                <button type="button" class="handle" data-handle aria-label={t('app.sprints.rank_of', { title: entry.title })}
-                  onkeydown={(event) => onHandleKey(event, entry.item_id, index)}><Icon name="grip-vertical" size="sm" /></button>
-              {/if}
-              {@render rowParts(entry)}
-              {#if mayWrite && target}
-                <IconButton size="sm" icon="arrow-up" label={t('app.sprints.into_planned_of', { title: entry.title, sprint: target.name })} onclick={() => planIn(entry.item_id)} />
-              {/if}
-            </li>
+        {#if isGrouped}
+          {#each sections as section (section.key)}
+            {@const parent = section.head?.available ? section.head : undefined}
+            {@const look = parent?.level ? looks.get(parent.level) : undefined}
+            {@const title = parent?.title ?? (section.key === 'UNAVAILABLE' ? t('app.view.not_available') : t('app.view.without_level', { level: aboveLook?.name ?? '' }))}
+            {@const isOpen = !folded.includes(section.key)}
+            <div role="heading" aria-level="3" data-backlog-group={section.key ?? ''}>
+              <GroupHead
+                {title}
+                variant={parent ? 'parent' : section.key === 'UNAVAILABLE' ? 'not-available' : 'none'}
+                icon={look?.icon}
+                colorToken={look?.colorToken}
+                href={parent?.id ? `/items/${parent.id}` : undefined}
+                onOpen={parent?.id ? () => onnavigate(`/items/${parent.id}`) : undefined}
+                done={parent?.progress?.done}
+                total={parent?.progress?.total}
+                progressLabel={parent?.progress ? t('app.view.progress', { done: String(parent.progress.done), total: String(parent.progress.total) }) : undefined}
+                isExpanded={isOpen}
+                toggleLabel={t(isOpen ? 'app.list.fold_group' : 'app.list.unfold_group', { group: title })}
+                onToggle={() => toggleFold(section.key)}
+              >
+                {#snippet summary()}
+                  {@const [before, value, after] = groupFigure(section.entries)}
+                  <span>{before}<b class="figure">{value}</b>{after}</span>
+                {/snippet}
+              </GroupHead>
+            </div>
+            {#if isOpen}
+              <ol class="rows">
+                {#each section.entries as entry (entry.item_id)}
+                  {@render backlogRow(entry, backlog.findIndex((each) => each.item_id === entry.item_id))}
+                {/each}
+              </ol>
+            {/if}
           {/each}
-        </ol>
+        {:else}
+          <ol class="rows" aria-labelledby="backlog-heading">
+            {#each shownBacklog as entry, index (entry.item_id)}
+              {@render backlogRow(entry, index)}
+            {/each}
+          </ol>
+        {/if}
       {/if}
       {#if mayWrite}
         <div class="capture" data-backlog-capture>
@@ -498,6 +578,7 @@
   .empty { padding: var(--sp-100) var(--sp-200) var(--sp-150); }
   .capture { padding: var(--sp-100) var(--sp-200) var(--sp-150); border-block-start: var(--bw-hairline) solid var(--border-subtle); }
   .quiet { margin: 0; color: var(--text-secondary); font-size: var(--fs-075); }
+  .figure { color: var(--text-primary); font-weight: var(--fw-semibold); }
   .failure { margin: 0; color: var(--text-danger); font-size: var(--fs-075); }
   /* design-system-lint-ignore: `primitive.breakpoint.medium` (600px); a media query cannot read a custom property. */
   @media (width < 600px) {

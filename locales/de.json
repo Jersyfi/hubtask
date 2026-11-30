@@ -14041,6 +14041,7 @@
   "app.sprints.planned_empty": "Noch nichts eingeplant: hol Einträge aus dem Backlog herein.",
   "app.sprints.no_planned": "Kein Sprint ist geplant. Plane den nächsten, um ihn aus dem Backlog zu füllen.",
   "app.sprints.backlog_figure": "{count, plural, one {# Eintrag} other {# Einträge}} · {value} {unit} geschätzt · {unestimated} ohne Schätzung",
+  "app.sprints.group_figure": "{count} {name} · {value} {unit}",
   "app.sprints.backlog_hint": "Ziehen ordnet und plant ein · Rangfolge oben = zuerst",
   "app.sprints.rank_of": "Rang von {title}: Alt mit den Pfeiltasten",
   "app.sprints.ranked": "{title} steht jetzt an {position} von {count}.",

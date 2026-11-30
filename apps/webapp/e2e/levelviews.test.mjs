@@ -1,10 +1,11 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 Jérôme Bastian Winkel
 
-// A view of one level, and everything as a tree (scenes #s5 and #s6): UC-WRK-49 checks 1, 2 and 3
-// and the filter chip of UC-WRK-47 check 7. The panel's *Show* offers the collection's ladder by the
-// levels' plural names and *Everything as a tree*; a level chosen is the query's `level` leaf,
-// sent as such and named by the chip over the list; the tree is the line without one, opened.
+// A view of one level, and everything as a tree (scenes #s5, #s6 and #s6d): UC-WRK-49 checks 1, 2,
+// 3 and 6 and the filter chip of UC-WRK-47 check 7. The panel's *Show* offers the collection's
+// ladder by the levels' plural names and *Everything as a tree*; a level chosen is the query's
+// `level` leaf, sent as such and named by the chip over the list; the tree is the line without one,
+// opened; the sprint backlog stands in the parents' groups.
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -263,5 +264,96 @@ test('chromium: everything as a tree with a filter keeps the matches\' ancestors
   assert.notEqual(await colour('Card picker sheet'), subtle, 'a match reads as a match');
   assert.equal(await page.locator('[data-row][data-ancestor]').count(), 4);
   assert.equal((await page.getByRole('status').filter({ hasText: 'match' }).textContent()).trim(), '2 entries match. The ancestors of the matches are kept, shown dimmed.');
+  assert.deepEqual(errors(), []);
+});
+
+// The sprint backlog by parent (scene #s6d, UC-WRK-49 check 6): the board's level, the stories,
+// grouped by the epic each hangs under, in the server's groups. The backlog keeps its rank: a row
+// ranked by the keyboard is placed by its place in the whole backlog, not in its group.
+const SPRINT = {
+  id: '01a0e2e0-0000-7000-8000-0000000049f1', collection_id: APP.id, name: 'Sprint 14', goal: '', start_on: '2026-02-02', end_on: '2026-02-13',
+  state: 'PLANNED', unit: 'POINTS', committed_value: 0, committed_count: 0, completed_value: 0, completed_count: 0, started_at: null, closed_at: null, version: 1,
+};
+const IN_BACKLOG = [
+  [entry('31', 'Split payment between two cards', 'story', { parent_id: CHECKOUT.id, depth: 1 }), CHECKOUT.id, 8],
+  [entry('32', 'App icon is blurry on tablets', 'story'), null, 1],
+  [entry('33', 'Show what is waiting to sync', 'story', { parent_id: OFFLINE.id, depth: 1 }), OFFLINE.id, 5],
+  [HIDDEN_PARENT, 'UNAVAILABLE', 2],
+  [entry('34', 'Download a list for the trip', 'story', { parent_id: OFFLINE.id, depth: 1 }), OFFLINE.id, 5],
+  [entry('35', 'Update the store screenshots', 'story'), null, 3],
+];
+
+async function sprintBacklog(t, { isEmpty = false, width = 1440, height = 900, isMobile = false } = {}) {
+  const browser = await sharedChromium(t);
+  const rows = isEmpty ? [] : IN_BACKLOG;
+  const walk = await productWalk(browser, {
+    modules: ['WORKFLOWS', 'PLANNING'], width, height, isMobile,
+    answer: (method, path, query, body) => {
+      if (path === '/levels' && method === 'GET') return { json: { data: LEVELS, release_waiting: false } };
+      if (path === `/containers/${APP.id}` && method === 'GET') return { json: APP };
+      if (path === '/containers' && query.get('parent_id') === APP.parent_id) return { json: { data: [APP], items: [], page: { next_cursor: null, has_more: false } } };
+      if (path === '/items:query' && body?.scope?.container_id === APP.id) return page([CHECKOUT, OFFLINE, ...rows.map(([row]) => row)]);
+      if (path === `/collections/${APP.id}/sprints` && method === 'GET') return { json: { data: [SPRINT], runs_sprints: true } };
+      if (path === `/collections/${APP.id}/sprint-backlog` && method === 'GET') {
+        return {
+          json: {
+            data: rows.map(([row, key, value]) => ({ item_id: row.id, title: row.title, estimate: { unit: 'POINTS', value, size: null }, group: key })),
+            groups: isEmpty ? [] : [{ key: CHECKOUT.id, head: head(CHECKOUT, 5, 8) }, { key: OFFLINE.id, head: head(OFFLINE, 2, 6) }, { key: 'UNAVAILABLE' }],
+          },
+        };
+      }
+      if (path === `/collections/${APP.id}/velocity` && method === 'GET') return { json: { unit: 'POINTS', average: 18, sprints: [] } };
+      if (path === `/sprints/${SPRINT.id}` && method === 'GET') return { json: { sprint: SPRINT, entries: [], burndown: [] } };
+      const ranked = /^\/items\/([^/:]+):reorder$/.exec(path);
+      if (ranked && method === 'POST') return { json: { ...rows.find(([row]) => row.id === ranked[1])[0], version: 2 } };
+      return undefined;
+    },
+  });
+  t.after(walk.close);
+  await walk.page.goto(`${served.origin}/collections/${APP.id}/backlog`);
+  await walk.page.locator('[data-backlog-figure]').waitFor({ timeout: 10_000 });
+  return walk;
+}
+
+test('chromium: the sprint backlog offers the stories grouped by their epic, Not available without a link, Without Epic last, and keeps its rank (UC-WRK-49 check 6)', async (t) => {
+  const { page, written, errors } = await sprintBacklog(t);
+  const backlog = page.locator('[data-backlog]');
+  await backlog.getByRole('link', { name: 'Split payment between two cards', exact: true }).waitFor({ timeout: 5_000 });
+  const heads = backlog.getByRole('heading', { level: 3 });
+  const names = await heads.evaluateAll((all) => all.map((each) => each.querySelector('.title')?.textContent.trim()));
+  assert.deepEqual(names, ['Checkout redesign', 'Offline mode', 'Not available', 'Without Epic'], 'the server\'s groups in their order, then the stories without an epic');
+  const checkout = heads.filter({ hasText: 'Checkout redesign' });
+  assert.equal(await checkout.getByRole('link', { name: 'Checkout redesign', exact: true }).getAttribute('href'), `/items/${CHECKOUT.id}`, 'the head opens the epic');
+  assert.equal(await checkout.getByRole('progressbar').count(), 1, 'its progress as a bar');
+  assert.match(await checkout.textContent(), /5 of 8/, 'and in words');
+  assert.match(await checkout.textContent(), /1 Story · 8 pt/, 'what the group holds, by the board level\'s name, and its estimate');
+  assert.match(await heads.filter({ hasText: 'Offline mode' }).textContent(), /2 Stories · 10 pt/);
+  const unavailable = heads.filter({ hasText: 'Not available' });
+  assert.equal(await unavailable.getByRole('link').count(), 0, 'a parent the reader may not read opens nothing (P-05)');
+  assert.match(await heads.filter({ hasText: 'Without Epic' }).textContent(), /2 Stories · 4 pt/);
+
+  const order = await backlog.getByRole('link').evaluateAll((links) => links.map((link) => link.textContent.trim()));
+  const at = (title) => order.indexOf(title);
+  assert.ok(at('Split payment between two cards') < at('Offline mode'), 'a story under its epic');
+  assert.ok(at('Show what is waiting to sync') < at('Download a list for the trip') && at('Download a list for the trip') < at('Wording of the store page'), 'the epic\'s stories together, in the backlog\'s rank');
+  assert.ok(at('App icon is blurry on tablets') > at('Wording of the store page'), 'a story without an epic under Without Epic, last');
+
+  // Alt and the down arrow rank a row one place down the whole backlog: before the entry two
+  // places further on, since the next one, the hidden epic's story, is passed.
+  await backlog.getByRole('button', { name: 'Rank of Show what is waiting to sync: Alt with the arrow keys' }).focus();
+  const sent = page.waitForRequest((request) => request.url().endsWith(':reorder'), { timeout: 5_000 });
+  await page.keyboard.press('Alt+ArrowDown');
+  await sent;
+  const ranked = written.find((each) => each.path.endsWith(':reorder'));
+  assert.equal(ranked.path, `/items/${IN_BACKLOG[2][0].id}:reorder`);
+  assert.equal(ranked.body.before_item_id, IN_BACKLOG[4][0].id, 'the rank is the backlog\'s, not the group\'s');
+  assert.deepEqual(errors(), []);
+});
+
+test('chromium: an empty sprint backlog says so and draws no group (UC-WRK-49 check 6)', async (t) => {
+  const { page, errors } = await sprintBacklog(t, { isEmpty: true });
+  const backlog = page.locator('[data-backlog]');
+  await backlog.getByText('Every open entry is in a sprint.', { exact: true }).waitFor({ timeout: 5_000 });
+  assert.equal(await backlog.getByRole('heading', { level: 3 }).count(), 0, 'no group without entries');
   assert.deepEqual(errors(), []);
 });

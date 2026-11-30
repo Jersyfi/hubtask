@@ -14041,6 +14041,7 @@
   "app.sprints.planned_empty": "Nothing planned in yet: move entries in from the backlog.",
   "app.sprints.no_planned": "No sprint is planned. Plan the next one to fill it from the backlog.",
   "app.sprints.backlog_figure": "{count, plural, one {# entry} other {# entries}} · {value} {unit} estimated · {unestimated} without estimate",
+  "app.sprints.group_figure": "{count} {name} · {value} {unit}",
   "app.sprints.backlog_hint": "Dragging ranks and plans in · the top of the ranking comes first",
   "app.sprints.rank_of": "Rank of {title}: Alt with the arrow keys",
   "app.sprints.ranked": "{title} is now {position} of {count}.",
