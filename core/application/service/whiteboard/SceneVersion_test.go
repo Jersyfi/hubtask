@@ -198,6 +198,45 @@ func savedByThePreviousRelease(t *testing.T, scene []any, want string) {
 	}
 }
 
+// Specification §2.10: a board whose only content of version 2 is a table refuses an older save -
+// one that leaves the table out by the version's rule (409), one that carries the table stripped of
+// its grid by the table's own rule (422) - and stores nothing either way.
+func TestABoardHoldingATableRefusesASaveWithoutVersionTwo(t *testing.T) {
+	table := map[string]any{"id": "t1", "kind": "TABLE", "y": 900.0, "width": 320.0, "height": 80.0, "rows": 2.0, "cols": 2.0,
+		"cells": []any{[]any{"Risk", "Owner"}, []any{"Late", "Jana"}}}
+	stripped := map[string]any{"id": "t1", "kind": "TABLE", "y": 900.0, "width": 320.0, "height": 80.0}
+	for _, c := range []struct {
+		name     string
+		elements []any
+		want     string
+	}{
+		{"the table left out", sent(), "whiteboards.scene_version_old"},
+		{"the table without its grid", append(sent(), stripped), "whiteboards.table_shape_invalid"},
+		{"the table as it is", append(sent(), table), "whiteboards.scene_version_old"},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			s, boards, sink := studio(gate{})
+			registry, ctx := versionRegistry(t, s), context.Background()
+			made, err := registry.Invoke(ctx, CreateWhiteboardName, actor(anna), usecase.Input{
+				"hub_id": hub.String(), "title": "Plan", "elements": append(sent(), table), "scene_version": 2,
+			})
+			if err != nil || made["scene_version"] != 2 {
+				t.Fatalf("the board with a table was made as %v (%v), want scene_version 2", made["scene_version"], err)
+			}
+			id := shared.ID(made["id"].(string))
+			before, entries := boards.boards[id], len(sink.entries)
+			_, err = registry.Invoke(ctx, UpdateWhiteboardName, actor(bert), usecase.Input{"whiteboard_id": id.String(), "elements": c.elements})
+			if detail(err) != c.want {
+				t.Fatalf("the save answered %v, want %s", err, c.want)
+			}
+			after := boards.boards[id]
+			if !after.Scene.Equal(before.Scene) || after.Version != before.Version || len(sink.entries) != entries {
+				t.Fatalf("a refused save wrote: version %d -> %d, %d audit entries more", before.Version, after.Version, len(sink.entries)-entries)
+			}
+		})
+	}
+}
+
 // UC-CNV-01 check 18: a table of 21 columns is refused through the registry, at its path.
 func TestATableOfTwentyOneColumnsIsRefused(t *testing.T) {
 	s, _, _ := studio(gate{})
