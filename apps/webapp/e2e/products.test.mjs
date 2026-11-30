@@ -357,10 +357,11 @@ function addBackend() {
   return { states, answer };
 }
 
-async function addSheet(browser, { role = 'OWNER' } = {}) {
+async function addSheet(browser, { role = 'OWNER', width } = {}) {
   const backend = addBackend();
   const walk = await productWalk(browser, {
     modules: WORKSPACE_ON,
+    ...(width ? { width } : {}),
     placeModules: () => backend.states.filter((each) => each.on).map((each) => each.module),
     answer: (method, path, query, body) => {
       if (path === '/memberships' && role !== 'OWNER') {
@@ -384,13 +385,18 @@ const addRow = (page) => page.locator('[data-add-product]').getByRole('button', 
 const isShown = (locator) => locator.waitFor({ timeout: 5_000 }).then(() => true, () => false);
 
 test('chromium: the hub\'s ＋ Add lists the products it does not use and may add, Most used first, without Lists and Notes (UC-WRK-50 checks 6, 9 and 18)', async (t) => {
-  const walk = await addSheet(await sharedChromium(t));
+  const walk = await addSheet(await sharedChromium(t), { width: 1440 });
   t.after(walk.close);
   const { page } = walk;
   assert.equal(await isShown(addRow(page)), true, 'the hub\'s last row offers no ＋ Add');
   await addRow(page).click();
-  const sheet = page.getByRole('dialog', { name: 'Add to House' });
+  // A panel over the main area beside a sidebar that stays usable (#s10e), not a dialog over a scrim.
+  const sheet = page.getByRole('region', { name: 'Add to House' });
+  assert.equal(await isShown(sheet), true, 'the ＋ Add is not a panel over the main area');
+  assert.equal(await page.getByRole('dialog').count(), 0, 'the ＋ Add opens a dialog');
   await sheet.getByRole('heading', { name: 'Most used' }).waitFor({ timeout: 5_000 });
+  assert.equal(await addRow(page).getAttribute('aria-current'), 'page', 'the row does not say the panel is open');
+  assert.equal(await sheet.getByRole('searchbox', { name: 'Search products' }).evaluate((field) => field === document.activeElement), true, 'the search is not focused when the panel opens');
   const names = await sheet.getByRole('article').getByRole('heading').allTextContents();
   assert.deepEqual(names, ['Posts', 'Planning', 'Workflows', 'Service desk'], 'the sheet offers a product in use, a locked one, one the workspace has off, or the base');
   await sheet.getByText('Lists and Notes are already in every hub.', { exact: true }).waitFor();
@@ -398,6 +404,9 @@ test('chromium: the hub\'s ＋ Add lists the products it does not use and may ad
   assert.equal(await card('Service desk').getByText('Also adds Workflows', { exact: true }).count(), 1, 'the desk does not say it also adds Workflows');
   assert.equal(await card('Posts').getByText('Needs nothing more', { exact: true }).count(), 1, 'the focal card does not say it needs nothing more');
   assert.match(await card('Posts').locator('footer').innerText(), /Adds to the sidebar:\s+Posts/);
+  // At the panel's width a card of More products keeps Add beside its sidebar line (#s10e).
+  const [line, add] = await Promise.all([card('Service desk').locator('footer').getByText('Adds to the sidebar:').boundingBox(), card('Service desk').getByRole('button', { name: 'Add', exact: true }).boundingBox()]);
+  assert.ok(Math.abs((line.y + line.height / 2) - (add.y + add.height / 2)) < add.height / 2, 'Add stands under the sidebar line');
   const edges = await Promise.all(['Posts', 'Planning'].map((name) => card(name).evaluate((each) => getComputedStyle(each).borderTopColor)));
   assert.notEqual(edges[0], edges[1], 'Posts is not the focal card');
   await sheet.getByRole('searchbox', { name: 'Search products' }).fill('desk');
@@ -413,7 +422,8 @@ test('chromium: Add switches the product on in this hub, by the keyboard, and sa
   assert.equal(await isShown(addRow(page)), true, 'the hub\'s last row offers no ＋ Add');
   await addRow(page).focus();
   await page.keyboard.press('Enter');
-  const sheet = page.getByRole('dialog', { name: 'Add to House' });
+  const sheet = page.getByRole('region', { name: 'Add to House' });
+  assert.equal(await isShown(sheet), true, 'the ＋ Add is not a panel over the main area');
   const desk = sheet.getByRole('article').filter({ has: page.getByRole('heading', { name: 'Service desk', exact: true }) });
   await desk.getByRole('button', { name: 'Add', exact: true }).focus();
   await page.keyboard.press('Enter');
@@ -422,6 +432,10 @@ test('chromium: Add switches the product on in this hub, by the keyboard, and sa
   assert.match(await sheet.locator('[data-product-added]').innerText(), /Service desk is in House\./);
   // What it brought along is in use now and no longer offered.
   assert.equal(await sheet.getByRole('article').filter({ has: page.getByRole('heading', { name: 'Workflows', exact: true }) }).count(), 0, 'Workflows is still offered');
+  // Escape leaves the panel, and the focus goes back to the row that opened it.
+  await page.keyboard.press('Escape');
+  assert.equal(await sheet.count(), 0, 'Escape does not close the panel');
+  assert.equal(await addRow(page).evaluate((row) => row === document.activeElement), true, 'the focus does not go back to ＋ Add');
   assert.deepEqual(walk.errors(), []);
 });
 

@@ -9,7 +9,7 @@
   // to find it and what to start with (user-experience.md §2.8).
   import { untrack } from 'svelte';
 
-  import { Callout, Dialog, ProductCard, SearchField, Spinner } from '@hubtask/design-system/components';
+  import { Callout, MainPanel, ProductCard, SearchField, Spinner } from '@hubtask/design-system/components';
   import type { ConfigTemplate, ConfigTemplateList, ModuleList, ModuleState, ResourceState } from '@hubtask/sync-engine';
 
   import FailureNote from '../frame/FailureNote.svelte';
@@ -28,11 +28,11 @@
   interface Props {
     hubId: string;
     hubName: string;
-    isOpen?: boolean;
+    onclose: () => void;
     onnavigate: (path: string) => void;
   }
 
-  let { hubId, hubName, isOpen = $bindable(false), onnavigate }: Props = $props();
+  const { hubId, hubName, onclose, onnavigate }: Props = $props();
 
   let reading = $state<ResourceState<ModuleList>>({ status: 'idle' });
   $effect(() => {
@@ -81,12 +81,12 @@
   }
 
   function go(path: string) {
-    isOpen = false;
+    onclose();
     onnavigate(path);
   }
 </script>
 
-<Dialog size="l" bind:isOpen title={t('app.products.add.title', { hub: hubName })} dismissLabel={t('app.dismiss')}>
+<MainPanel title={t('app.products.add.title', { hub: hubName })} dismissLabel={t('app.dismiss')} onClose={onclose}>
   <div class="sheet" data-add-products>
     {#if reading.status === 'loading' || reading.status === 'idle'}
       <p class="quiet"><Spinner label={t('app.products.reading')} /><span>{t('app.products.reading')}</span></p>
@@ -147,16 +147,25 @@
       {/each}
     {/if}
   </div>
-</Dialog>
+</MainPanel>
 
 <style>
   .sheet { display: grid; gap: var(--sp-150); }
   .quiet { display: flex; align-items: center; gap: var(--sp-100); margin: 0; color: var(--text-secondary); font-size: var(--fs-075); }
   .refusal { margin: 0; color: var(--text-danger); }
   .group { display: grid; gap: var(--sp-100); }
-  .label { margin: var(--sp-050) 0 0; color: var(--text-subtle); font-size: var(--fs-075); font-weight: var(--fw-semibold); }
-  /* Most used in three columns, the others in four, as #s10e draws them; narrower, fewer. */
-  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, var(--layout-gallery-card)), 1fr)); gap: var(--sp-100); align-items: stretch; }
-  .grid[data-group='more'] { grid-template-columns: repeat(auto-fill, minmax(min(100%, calc(var(--layout-field-sm) - var(--sp-200))), 1fr)); }
+  /* The scenes' small capitals over a group, as the ladder's and the views' menus draw them. */
+  .label { margin: var(--sp-050) 0 0; color: var(--text-subtle); font-size: var(--fs-065); font-weight: var(--fw-semibold); text-transform: uppercase; }
+  /* Most used in three columns, the others in four, as #s10e draws them; narrower, fewer. The
+     larger of the card's least width and a share of the row caps how many stand side by side. */
+  .grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(max(min(100%, var(--layout-gallery-card)), calc((100% - 2 * var(--sp-150)) / 3)), 1fr));
+    gap: var(--sp-150);
+    align-items: stretch;
+  }
+  .grid[data-group='more'] {
+    grid-template-columns: repeat(auto-fill, minmax(max(min(100%, calc(var(--layout-field-sm) - var(--sp-200))), calc((100% - 3 * var(--sp-150)) / 4)), 1fr));
+  }
   .starts { display: block; margin-block-start: var(--sp-050); }
 </style>
