@@ -175,7 +175,7 @@ test('chromium: Help and shortcuts lists the board\'s keys by where they act, fr
   const section = dialog.getByRole('region', { name: 'On a whiteboard' }).or(dialog.locator('[data-help-board]'));
   await section.first().waitFor();
   const headings = await dialog.locator('[data-help-board] h4').allTextContents();
-  assert.deepEqual(headings, ['Tools', 'On the board', 'Chosen objects', 'While writing', 'In the frames pane']);
+  assert.deepEqual(headings, ['Tools', 'On the board', 'Chosen objects', 'A chosen table cell', 'While writing', 'In the frames pane']);
   // Every key of today, in the order of the places they act; the keys of each row a key at a time.
   const rows = await dialog.locator('[data-help-board] .row').evaluateAll((all) => all.map((row) => [
     row.querySelector('dt').textContent.trim(), [...row.querySelectorAll('dd kbd')].map((key) => key.textContent.trim()).join(' '),
@@ -187,10 +187,13 @@ test('chromium: Help and shortcuts lists the board\'s keys by where they act, fr
     ['Paste', '⌘ V Ctrl V'], ['Duplicate', '⌘ D Ctrl D'], ['Undo', '⌘ Z Ctrl Z'], ['Redo', '⌘ Shift Z Ctrl Shift Z ⌘ Y Ctrl Y'],
     ['Zoom in', '⌘ + Ctrl +'], ['Zoom out', '⌘ − Ctrl −'], ['Zoom to 100 %', '⌘ 0 Ctrl 0'], ['Fit the board', 'Shift 1'], ['Fit the chosen objects', 'Shift 2'],
     ['With nothing chosen, move the board by 50 or 250 pixels', '←↑↓→ Shift ←↑↓→'],
-    ['Edit the words, open a card or a file', 'Enter'], ['Delete', 'Delete Backspace'], ['Move by 10', '←↑↓→'], ['Move by 50', 'Shift ←↑↓→'],
+    ['Edit the words, open a card or a file, a table\'s first cell', 'Enter'], ['Delete', 'Delete Backspace'], ['Move by 10', '←↑↓→'], ['Move by 50', 'Shift ←↑↓→'],
     ['Resize by 10', 'Alt ←↑↓→'], ['Resize by 50', 'Alt Shift ←↑↓→'], ['Lock or unlock', '⌘ Shift L Ctrl Shift L'], ['The object\'s menu', 'Shift F10 Menu'],
     ['One layer forward', ']'], ['One layer back', '['], ['To the very front', 'Shift ]'], ['To the very back', 'Shift ['],
     ['Group', '⌘ G Ctrl G'], ['Undo the group', '⌘ Shift G Ctrl Shift G'],
+    ['The next cell', '←↑↓→'], ['A range of cells', 'Shift ←↑↓→'], ['The next or the previous cell, from its field too; in the last, a new row', 'Tab Shift Tab'],
+    ['Edit the cell; typing does too', 'Enter'], ['Empty the chosen cells', 'Delete Backspace'], ['Back to the table', 'Esc'],
+    ['The cell\'s column narrower or wider, by 8 or with Shift by 40', 'Alt ← Alt → Alt Shift ← Alt Shift →'],
     ['New line', 'Enter'], ['Done, the object stays chosen', 'Esc'], ['Bold', '⌘ B Ctrl B'], ['Italic', '⌘ I Ctrl I'], ['Strike through', '⌘ Shift S Ctrl Shift S'],
     ['Bulleted list', '⌘ Shift 8 Ctrl Shift 8'], ['Numbered list', '⌘ Shift 7 Ctrl Shift 7'], ['Link', '⌘ K Ctrl K'], ['Done, and a connected child, in a note or a shape', 'Tab'], ['Done, and a connected sibling, in a note or a shape', '⌘ Enter Ctrl Enter'],
     ['Frame up', 'Alt ↑'], ['Frame down', 'Alt ↓'],
@@ -521,6 +524,73 @@ test('chromium: no key outside the table acts on the board (§11.4)', async (t) 
     assert.equal(await page.getByRole('dialog').count(), 0, `${key} opened a dialog`);
   }
   assert.deepEqual({ view: await canvas.getAttribute('viewBox'), objects: await canvas.locator('g.object').count(), chosen: await canvas.locator('g.object.chosen').count(), note: await note() }, before);
+  assert.deepEqual(failures, []);
+});
+
+// A table's cell keys (§7.3, §11.4): Enter on the chosen table chooses its first cell; the arrows
+// go to the next, Shift stretches a range, Delete empties it, Enter and a typed character edit, Tab
+// writes and goes on, Escape goes back; Alt with ← or → sizes the column by 8, with Shift by 40,
+// Alt with ↑ or ↓ does nothing; no other key acts on a chosen cell.
+const TABLE = {
+  id: 'tb', kind: 'TABLE', x: 0, y: 220, width: 480, height: 103, rows: 3, cols: 3, col_widths: [160, 160, 160],
+  cells: [['Was', 'Wer', 'Bis'], ['Review', 'Jana', 'Fr'], ['', '', '']],
+};
+test('chromium: the keys of a chosen table cell do their acts and no other key acts on it (§7.3, §11.4)', async (t) => {
+  const browser = await sharedChromium(t);
+  const { page, context, failures } = await open(browser, { elements: [ELEMENTS[0], TABLE] });
+  t.after(() => context.close());
+  const canvas = page.getByRole('application');
+  const cells = () => canvas.locator('[data-board-cells]').getAttribute('data-board-cells', { timeout: 5_000 });
+  const tableSaved = (accepts) => page.waitForRequest((request) => request.method() === 'PATCH' && request.url().endsWith(BOARD_ID)
+    && accepts((request.postDataJSON().elements ?? []).find((e) => e.id === 'tb')), { timeout: 15_000 });
+  await canvas.focus();
+  await page.keyboard.press('Tab');
+  await page.keyboard.press('Tab');
+  assert.equal(await canvas.locator('g.object.chosen').getAttribute('data-id'), 'tb');
+  await page.keyboard.press('Enter');
+  assert.equal(await cells(), '0:0-0:0', 'Enter on a chosen table does not choose its first cell');
+  await page.keyboard.press('ArrowRight');
+  await page.keyboard.press('ArrowDown');
+  assert.equal(await cells(), '1:1-1:1');
+  await page.keyboard.press('Shift+ArrowRight');
+  assert.equal(await cells(), '1:1-1:2', 'Shift+→ does not stretch the range');
+  let saving = tableSaved((tb) => tb?.cells?.[1]?.[1] === '' && tb.cells[1][2] === '');
+  await page.keyboard.press('Delete');
+  assert.equal((await saving).postDataJSON().elements.find((e) => e.id === 'tb').cells[1][0], 'Review', 'Delete emptied more than the range');
+  // An arrow ends the range at the cell the keys moved; a typed character opens the field with it,
+  // Tab writes it and goes to the next cell's field.
+  await page.keyboard.press('ArrowLeft');
+  assert.equal(await cells(), '1:1-1:1');
+  saving = tableSaved((tb) => tb?.cells?.[1]?.[1] === 'Ole' && tb.cells[1][2] === 'Mo');
+  await page.keyboard.type('Ole', { delay: 0 });
+  await page.keyboard.press('Tab');
+  await page.keyboard.type('Mo', { delay: 0 });
+  await page.keyboard.press('Escape');
+  await saving;
+  assert.equal(await cells(), '1:2-1:2', 'Escape in the field does not choose its cell');
+  // Shift+Tab goes back; Escape returns to the table.
+  await page.keyboard.press('Shift+Tab');
+  assert.equal(await cells(), '1:1-1:1');
+  // The column's width: Alt+→ by 8, Alt+Shift+← by 40.
+  saving = tableSaved((tb) => tb?.col_widths?.[1] === 168);
+  await page.keyboard.press('Alt+ArrowRight');
+  await saving;
+  saving = tableSaved((tb) => tb?.col_widths?.[1] === 128);
+  await page.keyboard.press('Alt+Shift+ArrowLeft');
+  const narrowed = (await saving).postDataJSON().elements.find((e) => e.id === 'tb');
+  assert.equal(narrowed.width, 160 + 128 + 160);
+  // Alt with ↑ or ↓ and every key the cell's row does not hold change nothing and leave the cell chosen.
+  const look = () => canvas.locator('g.object.table[data-id="tb"] .table-ground').evaluate((r) => `${r.getAttribute('x')} ${r.getAttribute('y')} ${r.getAttribute('width')} ${r.getAttribute('height')}`);
+  const before = { look: await look(), view: await canvas.getAttribute('viewBox'), cells: await cells(), objects: await canvas.locator('g.object').count() };
+  for (const key of ['Alt+ArrowUp', 'Alt+ArrowDown', 'Alt+Shift+ArrowUp', 'Alt+Shift+ArrowDown', 'Home', 'End', 'PageDown', 'ControlOrMeta+ArrowRight', 'ControlOrMeta+Shift+a']) {
+    await page.keyboard.press(key);
+    assert.equal(await page.locator('[data-board-field]').count(), 0, `${key} opened the cell's field`);
+    assert.equal(await page.getByRole('menu').count(), 0, `${key} opened a menu`);
+  }
+  assert.deepEqual({ look: await look(), view: await canvas.getAttribute('viewBox'), cells: await cells(), objects: await canvas.locator('g.object').count() }, before);
+  await page.keyboard.press('Escape');
+  assert.equal(await canvas.locator('[data-board-cells]').count(), 0, 'Escape does not go back to the table');
+  assert.equal(await canvas.locator('g.object.chosen').getAttribute('data-id'), 'tb');
   assert.deepEqual(failures, []);
 });
 

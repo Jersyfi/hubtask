@@ -292,6 +292,7 @@
       case 'cell.clear': store.clearCells(); break;
       case 'cell.leave': store.leaveCells(); store.choose([id]); break;
       case 'cell.width': store.widenBy(id, act.by); break;
+      case 'cell.none': break;
     }
   }
 

@@ -179,15 +179,22 @@ test('a chosen cell: the arrows go to the next cell and with Shift stretch a ran
   assert.deepEqual(press('Delete'), { id: 'cell.clear' });
   assert.deepEqual(press('Backspace'), { id: 'cell.clear' });
   assert.deepEqual(press('Escape'), { id: 'cell.leave' });
-  // Alt with ← or → narrows or widens the column by its step (§7.4); with ↑ or ↓ it does nothing on a cell.
+  // Alt with ← or → narrows or widens the column by its step (§7.4), with Shift by five steps, as the
+  // board's resize goes by 10 and by 50; with ↑ or ↓ it does nothing on a cell, nor resizes the table.
   assert.deepEqual(press('ArrowLeft', { alt: true }), { id: 'cell.width', by: -1 });
   assert.deepEqual(press('ArrowRight', { alt: true }), { id: 'cell.width', by: 1 });
-  assert.equal(press('ArrowUp', { alt: true }), undefined);
+  assert.deepEqual(press('ArrowLeft', { alt: true, shift: true }), { id: 'cell.width', by: -5 });
+  assert.deepEqual(press('ArrowRight', { alt: true, shift: true }), { id: 'cell.width', by: 5 });
+  for (const shift of [false, true]) {
+    assert.deepEqual(press('ArrowUp', { alt: true, shift }), { id: 'cell.none' }, 'Alt+↑ on a cell is the table\'s, and does nothing');
+    assert.deepEqual(press('ArrowDown', { alt: true, shift }), { id: 'cell.none' });
+  }
   // Ctrl or ⌘ with a letter is the board's: copy, cut, paste and undo go on as they do.
   for (const letter of ['c', 'x', 'v', 'z']) assert.equal(press(letter, { meta: true }), undefined, letter);
   // A reader looks: moves and ranges, never edits, clears or widens.
   assert.deepEqual(press('ArrowDown', {}, false), { id: 'cell.move', dRow: 1, dCol: 0, extend: false });
-  for (const [key, mods] of [['Enter', {}], ['x', {}], ['Delete', {}], ['ArrowLeft', { alt: true }]] as const) assert.equal(press(key, mods, false), undefined, key);
+  for (const [key, mods] of [['Enter', {}], ['x', {}], ['Delete', {}]] as const) assert.equal(press(key, mods, false), undefined, key);
+  assert.deepEqual(press('ArrowLeft', { alt: true }, false), { id: 'cell.none' }, 'a reader\'s Alt+← widens nothing and resizes nothing');
 });
 
 test('Enter on a chosen table chooses its first cell, by the board\'s edit (§11.4)', () => {

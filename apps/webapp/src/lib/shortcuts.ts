@@ -101,7 +101,7 @@ export const BOARD_SHORTCUTS: readonly Shortcut[] = [
   board('cell.edit', 'cell', ['Enter'], ['Enter']),
   board('cell.clear', 'cell', ['Delete', 'Backspace'], ['Delete', 'Backspace']),
   board('cell.leave', 'cell', ['Esc'], ['Escape']),
-  board('cell.width', 'cell', ['Alt ←', 'Alt →'], ['Alt+ArrowLeft', 'Alt+ArrowRight']),
+  board('cell.width', 'cell', ['Alt ←', 'Alt →', 'Alt Shift ←', 'Alt Shift →'], ['Alt+ArrowLeft', 'Alt+ArrowRight', 'Alt+Shift+ArrowLeft', 'Alt+Shift+ArrowRight']),
   board('field.line', 'writing', ['Enter'], ['Enter']),
   board('field.done', 'writing', ['Esc'], ['Escape']),
   board('field.bold', 'writing', ['⌘ B', 'Ctrl B'], ['Meta+B', 'Control+B']),
