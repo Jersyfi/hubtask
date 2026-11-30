@@ -367,6 +367,29 @@
   const levelOf = $derived(new Map(items.onTimeline(planId).map((each) => [each.id, each.level])));
   const isNumbered = $derived(setup.groupBy === 'outline' && ladder.some((rung) => (rung.nests ?? 0) > 0));
   const numbers = $derived(isNumbered ? outlineNumbers(shownRows) : new Map<string, string>());
+  // The tree by level folds (scene #s9): a row with parts among those shown has a twist, and a
+  // folded row hides everything below it. The numbers are counted before, so they stay put.
+  const isFoldable = $derived(isEntriesOnly && ladder.length > 0 && setup.groupBy === 'outline');
+  let folded = $state<readonly string[]>([]);
+  const withParts = $derived(new Set(isFoldable ? shownRows.map((row) => row.entry.parent_id).filter((id): id is string => typeof id === 'string') : []));
+  const openRows = $derived.by(() => {
+    if (!isFoldable || folded.length === 0) return shownRows;
+    const hidden = new Set<string>();
+    for (const row of shownRows) {
+      const parent = row.entry.parent_id ?? undefined;
+      if (parent !== undefined && (folded.includes(parent) || hidden.has(parent))) hidden.add(row.id);
+    }
+    return shownRows.filter((row) => !hidden.has(row.id));
+  });
+  const fold = (id: string) => (folded = folded.includes(id) ? folded.filter((each) => each !== id) : [...folded, id]);
+  /** A row on its parent's own level is tagged so, as #s9 tags a phase in a phase. */
+  function tagOf(row: (typeof rows)[number]): string | undefined {
+    const level = levelOf.get(row.id);
+    const parent = row.entry.parent_id ?? undefined;
+    if (ladder.length === 0 || level === undefined || parent === undefined || levelOf.get(parent) !== level) return undefined;
+    const name = looks.get(level)?.name;
+    return name ? t('app.planview.tag_nested', { level: name }) : undefined;
+  }
   /** Whether a light timeline draws a parent spanning what is below, which the legend then names. */
   const hasSpans = $derived(isEntriesOnly && ladder.length > 0 && shownRows.some((row) => row.entry.summary));
   const lookOf = (id: string) => (ladder.length > 0 ? looks.get(levelOf.get(id) ?? '') : undefined);
@@ -385,6 +408,12 @@
     if (setup.bars.slack && row.entry.total_float_days > 0 && row.kind === undefined && !row.entry.done) return t('app.planning.note_slack', { days: String(row.entry.total_float_days) });
     return undefined;
   }
+  /**
+   * A span without dates of its own says where it comes from, as #s9 writes it after the band; a
+   * row its tag already marks carries the tag alone, as the scene draws it.
+   */
+  const spanNoteOf = (row: (typeof rows)[number]) =>
+    isEntriesOnly && ladder.length > 0 && row.entry.summary && tagOf(row) === undefined ? t('app.planview.span_note') : undefined;
   const initialsOf = (id: string | undefined) => (accounts.nameOf(id ?? '') ?? '').split(/\s+/u).filter(Boolean).slice(0, 2).map((part) => part[0]?.toUpperCase()).join('');
   const outline = $derived<TimelineColumn[]>(
     isGantt
@@ -409,7 +438,7 @@
   const undated = $derived(schedule?.undated ?? []);
   const undatedIds = $derived(new Set(undated.map((each) => each.item_id)));
   const timelineRows = $derived([
-    ...shownRows.map((row) => ({
+    ...openRows.map((row) => ({
       id: row.id,
       title: row.title,
       start: row.entry.due_only ? undefined : row.start,
@@ -422,12 +451,15 @@
       isLocked: !mayChange(row.id) || row.entry.external || row.entry.summary || row.entry.done,
       isDone: setup.bars.progress && row.entry.done,
       slack: isGantt && setup.bars.slack && !row.isCritical && !row.entry.done && row.kind === undefined ? slackEnd(row.due, row.entry.total_float_days) : undefined,
-      note: noteOf(row),
+      note: noteOf(row) ?? spanNoteOf(row),
       tone: toneOf(row),
       outlineNumber: numbers.get(row.id),
       icon: lookOf(row.id)?.icon,
       colorToken: lookOf(row.id)?.colorToken,
       hasStrongTitle: ladder.length > 0 && levelOf.get(row.id) === ladder[0]?.key,
+      tag: tagOf(row),
+      isOpen: withParts.has(row.id) ? !folded.includes(row.id) : undefined,
+      foldLabel: withParts.has(row.id) ? t('app.planview.fold_parts', { title: row.title }) : undefined,
     })),
     ...undated.map((each) => ({ id: each.item_id, title: each.title, isLocked: !mayChange(each.item_id) })),
   ]);
@@ -925,6 +957,7 @@
           look={isGantt ? 'gantt' : 'light'}
           titleHead={t(isGantt ? 'app.planview.head_task' : 'app.planview.head_entry')}
           numberHead={t('app.planview.head_number')}
+          onFold={isFoldable ? fold : undefined}
           {outline}
           {outlineCell}
           hasWeekends={setup.bars.weekends}

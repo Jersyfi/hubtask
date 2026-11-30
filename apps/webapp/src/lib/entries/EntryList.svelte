@@ -231,6 +231,11 @@
     shownLook?: LevelLook;
     /** A level's look by its key: a group head's symbol and colour. */
     lookOf?: (key: string) => LevelLook | undefined;
+    /**
+     * The tree is numbered (scene #s9): each row its outline number by its place among its
+     * siblings, where the caller's ladder has a level that nests and the list shows no one level.
+     */
+    isNumbered?: boolean;
   }
 
   const {
@@ -272,6 +277,7 @@
     groupLook,
     shownLook,
     lookOf,
+    isNumbered = false,
   }: Props = $props();
 
   // A column chip reads the board's columns (an engine subscription, shared with the board's own).
@@ -600,6 +606,8 @@
     readonly archival: Archival;
     /** In the simple arrangement, the section the row is drawn in; ranking stays within it. */
     readonly section?: 'open' | 'done' | 'recently';
+    /** Its outline number, "1.2.1", where the tree is numbered. */
+    readonly outlineNumber?: string;
   }
 
   /**
@@ -636,15 +644,19 @@
   /** How many entries of the tree the filter keeps; the rest are their ancestors (UC-WRK-49 check 3). */
   const treeMatches = $derived(isTree ? items.inCollection(collectionId).filter((item) => item.matched !== false).length : 0);
 
+  /** Numbered only as the collection's own tree: a subtree and the simple list are not the outline. */
+  const numbersRows = $derived(isNumbered && !root && !isSimple);
   /** The visible rows, in the order the eye walks them. */
   function flatten(
     parents: readonly WorkItem[],
     depth: number,
     parentId: string | null,
     isUnderArchive: boolean,
+    prefix = '',
   ): Row[] {
     const rows: Row[] = [];
     parents.forEach((item, index) => {
+      const outlineNumber = numbersRows ? (prefix === '' ? String(index + 1) : `${prefix}.${index + 1}`) : undefined;
       const archival = archivalOfItem(item, isUnderArchive);
       // Whether it *may* hold children is the collection's answer; whether it *does* is what the
       // row's counts say, or its children once read - a twist that opens onto nothing is a promise
@@ -659,12 +671,13 @@
         index,
         parentId,
         archival,
+        outlineNumber,
       });
       if (expanded.includes(item.id)) {
         // Only an archived collection reaches the rows under an entry - `isReadOnly` here. An
         // archived entry freezes itself, not its children (lifecycle.ts, `isBelowArchived`).
         rows.push(
-          ...flatten(childrenHeld(item.id), depth + 1, item.id, isBelowArchived(archival, isReadOnly)),
+          ...flatten(childrenHeld(item.id), depth + 1, item.id, isBelowArchived(archival, isReadOnly), outlineNumber ?? ''),
         );
       }
     });
@@ -2087,6 +2100,7 @@
         type={row.item.type}
         title={row.item.amount && !fields.includes('amount') ? t('app.entries.amount_title', { amount: row.item.amount, title: row.item.title }) : row.item.title}
         depth={row.depth}
+        outlineNumber={row.outlineNumber}
         hasTwist={!isSimple}
         href={`/items/${row.item.id}`}
         onOpen={onopen ? () => onopen(row.item.id) : undefined}

@@ -457,6 +457,7 @@ const MOVE_PLAN = {
     ...SCRUM_APP.structure,
     settings: {
       ...SCRUM_APP.structure.settings,
+      levels: [{ type: 'TASK', name: null }, { type: 'WORK_PACKAGE', name: null }, { type: 'ACTIVITY', name: null }],
       views: { offered: ['LIST_COLLAPSED', 'LIST_EXPANDED', 'TIMELINE'], default: 'LIST_EXPANDED' },
       ladder: [
         { key: 'phase', shape: 'TASK', name: null, standalone: true, nests: 3, board: true },
@@ -555,4 +556,65 @@ test('chromium: 1440 px — an empty tree by level draws no numbers and no legen
   assert.equal(reads.at(-1)?.scope?.include_descendants, true, 'the timeline reads its entries at every depth');
   assert.equal(await page.locator('.timeline .number').count(), 0);
   assert.equal(await page.getByRole('list', { name: 'What the bars say' }).count(), 0);
+});
+
+test('chromium: 1440 px — a phase folds its parts by its twist and by the keyboard, a phase in a phase is tagged, and a span says it comes from its parts (UC-WRK-49 check 5)', async (t) => {
+  const { page, errors } = await classicTimeline(t);
+  await page.locator('.timeline .row', { hasText: 'Collect the signatures' }).waitFor({ timeout: 15_000 });
+  const titles = () => page.locator('.timeline .rows > .row .title').allTextContents().then((all) => all.map((each) => each.trim()));
+
+  // The phase in a phase carries its tag; the top phase spans and says so after its band.
+  const lease = page.locator('.timeline .rows > .row', { hasText: 'Lease and layout' });
+  assert.deepEqual((await lease.locator('.tag').allTextContents()).map((each) => each.trim()), ['Phase in a Phase'], 'a phase in a phase is tagged');
+  assert.deepEqual((await page.locator('.timeline .rows > .row', { hasText: 'Preparation' }).locator('[data-note]').allTextContents()).map((each) => each.trim()), ['from its parts'], 'a span says it comes from its parts');
+
+  // A row with parts has a twist that says whether it is open; a leaf has none.
+  const twist = page.getByRole('button', { name: 'Parts of Lease and layout' });
+  assert.equal(await twist.getAttribute('aria-expanded'), 'true', 'an open row says so');
+  assert.equal(await page.getByRole('button', { name: 'Parts of Collect the signatures' }).count(), 0, 'a leaf has no twist');
+  await twist.click();
+  assert.deepEqual(await titles(), ['Preparation', 'Lease and layout', 'Order the furniture', 'The move'], 'a folded row hides what is below it');
+  assert.equal(await twist.getAttribute('aria-expanded'), 'false');
+  // The numbers stay where the tree put them.
+  assert.equal((await page.locator('.timeline .rows > .row', { hasText: 'Order the furniture' }).locator('.number').textContent())?.trim(), '1.2');
+
+  // The keyboard: the arrow towards the reading direction opens, the one against it folds.
+  await page.getByRole('button', { name: 'Lease and layout', exact: true }).focus();
+  await page.keyboard.press('ArrowRight');
+  assert.deepEqual(await titles(), ['Preparation', 'Lease and layout', 'Sign the lease', 'Collect the signatures', 'Order the furniture', 'The move'], 'ArrowRight opens it');
+  await page.getByRole('button', { name: 'Preparation', exact: true }).focus();
+  await page.keyboard.press('ArrowLeft');
+  assert.deepEqual(await titles(), ['Preparation', 'The move'], 'ArrowLeft folds it');
+  assert.deepEqual(errors(), []);
+});
+
+test('chromium: 1440 px — the list tree is numbered where a level nests, as the timeline is (scene #s9)', async (t) => {
+  const browser = await sharedChromium(t);
+  const walk = await productWalk(browser, {
+    modules: ['WORKFLOWS'], width: 1440, height: 900,
+    answer: (method, path, query, body) => {
+      if (path === '/levels' && method === 'GET') return { json: { data: CLASSIC_LEVELS, release_waiting: false } };
+      if (path === `/containers/${MOVE_PLAN.id}` && method === 'GET') return { json: MOVE_PLAN };
+      if (path === '/containers' && query.get('parent_id') === MOVE_PLAN.parent_id) return { json: { data: [MOVE_PLAN], items: [], page: PAGE.page } };
+      if (path === '/items:query' && body?.scope?.container_id === MOVE_PLAN.id) {
+        // A tree a filter narrows arrives whole, with the ancestors of what it keeps.
+        const rows = body.with_ancestors ? CLASSIC : CLASSIC.filter((row) => row.parent_id === null);
+        return { json: { data: rows, groups: [], page: PAGE.page, total: rows.length } };
+      }
+      return undefined;
+    },
+  });
+  t.after(walk.close);
+  const { page } = walk;
+  await page.goto(`${served.origin}/collections/${MOVE_PLAN.id}`);
+  await page.locator('[data-opener="view"]:visible').click();
+  await page.locator('[data-view-panel]').getByRole('combobox', { name: 'What is seen' }).click();
+  await page.keyboard.type('is: open ');
+  await page.keyboard.press('Escape');
+  await page.getByRole('link', { name: 'Collect the signatures', exact: true }).waitFor({ timeout: 10_000 });
+  const rows = await page.locator('.task-row').evaluateAll((all) => all.map((row) => `${row.querySelector('.number')?.textContent?.trim()} ${row.querySelector('a')?.textContent?.trim()}`));
+  assert.deepEqual(rows, [
+    '1 Preparation', '1.1 Lease and layout', '1.1.1 Sign the lease', '1.1.1.1 Collect the signatures', '1.2 Order the furniture', '2 The move',
+  ], 'each row its outline number by its place among its siblings');
+  assert.deepEqual(walk.errors(), []);
 });
