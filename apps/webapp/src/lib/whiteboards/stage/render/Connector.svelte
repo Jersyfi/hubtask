@@ -4,7 +4,7 @@
   // A connector: its route between its ends (§6.2), in its colour, width and style, a head at
   // each end by the marker of its kind and colour (§6.3), and its label half way along on a pill
   // of the canvas's colour, so the line does not cross the words (§6.4).
-  import { NOTE_PADDING, headId, labelBox, pointAlong, routeOf, type Element, type Head } from '@hubtask/whiteboard';
+  import { NOTE_PADDING, headId, labelBox, pointAlong, routeOf, textSizeOf, type Element, type Head } from '@hubtask/whiteboard';
 
   import type { RenderContext } from './context.ts';
   import Words from './Words.svelte';
@@ -15,7 +15,9 @@
   /** Chosen, the line and its heads stand in the accent. */
   const colour = $derived(headColour(e, isChosen));
   const marker = (head: Head | undefined) => (head && head !== 'NONE' ? `url(#${headId(head, colour)})` : undefined);
-  const label = $derived(e.text && ctx.editing !== e.id ? ctx.layout(labelBox(e), 'words') : undefined);
+  /** Far out its words are bars, as every object's (§4.7): a board of labels lays none out there. */
+  const detail = $derived(ctx.detail(textSizeOf(e), Number.POSITIVE_INFINITY) === 'bars' ? 'bars' : 'words');
+  const label = $derived(e.text && ctx.editing !== e.id ? ctx.layout(labelBox(e), detail) : undefined);
   const at = $derived(pointAlong(path, 0.5));
   const wide = $derived(label ? Math.max(0, ...label.lines.map((line) => line.x + line.width)) - Math.min(...label.lines.map((line) => line.x)) : 0);
 </script>
@@ -40,7 +42,7 @@
     {@const first = Math.min(...label.lines.map((line) => line.x))}
     {@const inner = label.height - 2 * NOTE_PADDING}
     <rect class="label-pill" x={left + first - label.size / 2} y={at.y - inner / 2 - label.size / 4} width={wide + label.size} height={inner + label.size / 2} rx={label.size / 2} data-board-label />
-    <Words layout={label} originX={left} originY={at.y - label.height / 2} detail="words" isLive needsModifier={ctx.isWritable} />
+    <Words layout={label} originX={left} originY={at.y - label.height / 2} {detail} isLive needsModifier={ctx.isWritable} />
   {/if}
 </g>
 
