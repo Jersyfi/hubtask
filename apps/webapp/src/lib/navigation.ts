@@ -193,7 +193,7 @@ export const PRODUCTS: readonly ProductRow[] = [
   { id: 'time', module: 'TIME', icon: 'clock', code: 'app.nav.time', words: 'app.nav.words_time', path: '/time', routes: ['time', 'time-home-settings', 'time-home-settings-section'], color: 'lime' },
   { id: 'goals', module: 'GOALS', icon: 'flag', code: 'app.nav.goals', words: 'app.nav.words_goals', path: '/goals', routes: ['goals', 'goal', 'goal-results', 'portfolio'], color: 'green' },
   // The dashboards are Insight's own place, so a workspace without Goals reports (UC-WRK-50 check 15).
-  { id: 'insight', module: 'INSIGHT', icon: 'gauge', code: 'app.nav.insight', words: 'app.nav.words_insight', path: '/insight', routes: ['insight', 'dashboard'], color: 'teal' },
+  { id: 'insight', module: 'INSIGHT', icon: 'gauge', code: 'app.nav.insight', words: 'app.nav.words_insight', path: '/insight', routes: ['insight', 'dashboard'], color: 'blue' },
   { id: 'agents', module: 'AGENTS', icon: 'zap', code: 'app.nav.agents', words: 'app.nav.words_agents', path: '/agents', routes: ['agents-home', 'agents-settings', 'agents-settings-section', 'agent'], color: 'violet' },
 ];
 

@@ -10,6 +10,8 @@
  * post exists yet, and a kind that cannot be made is no offer.
  */
 
+import { markOf } from '../product/catalogue.ts';
+
 export type CreateKind = 'entry' | 'page' | 'whiteboard' | 'goal' | 'dashboard' | 'asset' | 'time' | 'collection';
 
 /** The letter beside each kind, which jumps to it while *Erstellen* is open (C-5). */
@@ -25,7 +27,7 @@ export const TILES: Readonly<Record<CreateKind, { readonly icon: string; readonl
   whiteboard: { icon: 'layout-template', product: 'whiteboards' },
   goal: { icon: 'flag', product: 'goals' },
   // Insight has no product colour of its own; its label colour, as its card draws it.
-  dashboard: { icon: 'gauge', color: 'teal' },
+  dashboard: { icon: 'gauge', color: markOf('INSIGHT').colorToken },
   asset: { icon: 'shield', product: 'assets' },
   time: { icon: 'clock', product: 'time' },
   collection: { icon: 'copy' },

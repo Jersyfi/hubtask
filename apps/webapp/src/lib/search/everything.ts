@@ -15,6 +15,7 @@ import type { WorkflowList } from '@hubtask/sync-engine';
 
 import { boardShapeIn, statusCode, statusLabel } from '../data/workflows.ts';
 import { statusTone } from '../workflows/summary.ts';
+import { markOf } from '../product/catalogue.ts';
 
 /** The kinds `/search:all` answers, as the contract names them. */
 export type Kind = 'ENTRY' | 'TICKET' | 'PAGE' | 'POST' | 'WHITEBOARD' | 'GOAL' | 'DASHBOARD' | 'ASSET' | 'PERSON' | 'FILE' | 'COMMENT' | 'PORTFOLIO' | 'RELEASE' | 'SPRINT';
@@ -256,7 +257,7 @@ export function tileOf(hit: Pick<Hit, 'kind' | 'state' | 'on'>): { readonly icon
     case 'GOAL':
       return { icon: 'flag', product: 'goals' };
     case 'DASHBOARD':
-      return { icon: 'gauge', color: 'teal' };
+      return { icon: 'gauge', color: markOf('INSIGHT').colorToken };
     case 'PORTFOLIO':
       return { icon: 'briefcase', product: 'goals' };
     case 'RELEASE':

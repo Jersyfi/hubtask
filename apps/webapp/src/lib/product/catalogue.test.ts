@@ -6,7 +6,8 @@ import assert from 'node:assert/strict';
 
 import type { ModuleOption } from '@hubtask/sync-engine';
 
-import { allowedWrite, isAllowed, lockOf, needsOf, standardSetBody, standardSetOf, workspaceOptions } from './catalogue.ts';
+import { SOURCE } from '../i18n/source.ts';
+import { BASE, allowedWrite, isAllowed, lockOf, markOf, needsOf, productCodes, standardSetBody, standardSetOf, workspaceOptions } from './catalogue.ts';
 
 const option = (key: string, value: ModuleOption['value'], extra: Partial<ModuleOption> = {}): ModuleOption => ({
   module: 'PLANNING', option: key, setting: `module.planning.${key}`, kind: 'CHOICE', collection: false,
@@ -47,4 +48,14 @@ test('a lock above the workspace names its level as a tag and a reason; none wit
 
 test('a need is named as the reader knows it: an option by its name, a product by its own', () => {
   assert.deepEqual(needsOf({ needs: ['planning.estimates', 'SERVICE_DESK'] }, (code) => code), ['app.products.planning.estimates', 'app.products.service_desk.name']);
+});
+
+// #s10g, the catalogue the three products screens draw from (UC-WRK-50 check 18): the base's marks,
+// and each product's core as the catalogue words it.
+test('the cards carry the catalogue\'s marks and cores (#s10g)', () => {
+  assert.deepEqual(BASE.map((each) => [each.key, each.mark.icon, each.mark.colorToken]), [['lists', 'list', 'slate'], ['notes', 'file-text', 'slate']]);
+  assert.equal(markOf('INSIGHT').colorToken, 'lime', 'Insight takes the catalogue\'s lime');
+  const core = (key: string) => SOURCE[productCodes(key).core];
+  assert.equal(core('POSTS'), 'The product whole — posts, replies, reactions, read confirmations, scheduling; discussion and confirmation chosen per post');
+  assert.equal(core('WHITEBOARD'), 'Boards — the live canvas, drawing together, templates, entry cards; history, export, files, backlinks');
 });

@@ -21,7 +21,7 @@ export interface ProductMark {
 /** The base: in every hub, never switched, first on every products screen (UC-WRK-50 check 18). */
 export const BASE = [
   { key: 'lists', mark: { icon: 'list', colorToken: 'slate' } },
-  { key: 'notes', mark: { icon: 'sticky-note', colorToken: 'amber' } },
+  { key: 'notes', mark: { icon: 'file-text', colorToken: 'slate' } },
 ] as const satisfies readonly { key: string; mark: ProductMark }[];
 
 const MARKS: Readonly<Record<ModuleState['module'], ProductMark>> = {
@@ -34,7 +34,7 @@ const MARKS: Readonly<Record<ModuleState['module'], ProductMark>> = {
   ASSETS: { icon: 'shield', product: 'assets' },
   TIME: { icon: 'timer', product: 'time' },
   GOALS: { icon: 'flag', product: 'goals' },
-  INSIGHT: { icon: 'gauge', colorToken: 'teal' },
+  INSIGHT: { icon: 'gauge', colorToken: 'lime' },
   AGENTS: { icon: 'zap', product: 'agents' },
 };
 
