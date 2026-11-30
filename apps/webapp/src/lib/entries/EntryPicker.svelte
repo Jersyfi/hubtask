@@ -9,6 +9,8 @@
   // content and never travel in a URL. A later answer wins over an earlier one by generation, for
   // the reason the search screen gives - typing narrows several times a second.
 
+  import { untrack } from 'svelte';
+
   import { Input, Spinner } from '@hubtask/design-system/components';
   import type { WorkItem } from '@hubtask/sync-engine';
 
@@ -18,18 +20,30 @@
   interface Props {
     /** Entries not to offer: the entry itself, and what it is already linked to. */
     excluded?: ReadonlySet<string>;
+    /**
+     * What narrows the search, in the item query's grammar. With one, the candidates are offered
+     * before a word is typed - a filtered search without words is a work list.
+     */
+    filter?: unknown;
+    /** Whether a hit may be offered at all, beyond `excluded`. */
+    offers?: (item: WorkItem) => boolean;
+    /** The field's name and hint, where the picker looks for something narrower than any entry. */
+    label?: string;
+    hint?: string;
     /** The entry chosen, or none while nothing is. */
     chosen?: WorkItem;
     onchoose: (item: WorkItem | undefined) => void;
   }
 
-  const { excluded = new Set(), chosen, onchoose }: Props = $props();
+  const { excluded = new Set(), filter, offers = () => true, label, hint, chosen, onchoose }: Props = $props();
 
   const LIMIT = 8;
 
   let term = $state('');
   let hits = $state<readonly WorkItem[]>([]);
   let isSearching = $state(false);
+  /** Whether an answer arrived: a narrowed picker says *nothing found* only after one. */
+  let hasAnswered = $state(false);
   let generation = 0;
 
   async function ask(value: string) {
@@ -37,28 +51,33 @@
     onchoose(undefined);
     generation += 1;
     const mine = generation;
-    if (value.trim() === '') {
+    if (value.trim() === '' && filter === undefined) {
       hits = [];
       isSearching = false;
       return;
     }
     isSearching = true;
     try {
-      const found = await search.peek({ q: value }, LIMIT + excluded.size);
+      const found = await search.peek({ q: value, ...(filter === undefined ? {} : { filter }) }, LIMIT + excluded.size);
       if (mine !== generation) return;
-      hits = found.filter((hit) => !excluded.has(hit.id)).slice(0, LIMIT);
+      hits = found.filter((hit) => !excluded.has(hit.id) && offers(hit)).slice(0, LIMIT);
+      hasAnswered = true;
     } catch {
       if (mine === generation) hits = [];
     } finally {
       if (mine === generation) isSearching = false;
     }
   }
+  // A narrowed picker offers its candidates at once; the plain one waits for words.
+  $effect(() => {
+    if (filter !== undefined) untrack(() => void ask(''));
+  });
 </script>
 
 <div class="picker">
   <Input
-    label={t('app.links.search')}
-    hint={t('app.links.search_hint')}
+    label={label ?? t('app.links.search')}
+    hint={hint ?? t('app.links.search_hint')}
     value={term}
     oninput={(event) => void ask((event.currentTarget as HTMLInputElement).value)}
   />
@@ -66,9 +85,11 @@
     <p class="quiet"><Spinner label={t('app.links.searching')} /> {t('app.links.searching')}</p>
   {:else if term.trim() !== '' && hits.length === 0}
     <p class="quiet" role="status">{t('app.links.no_hits')}</p>
+  {:else if filter !== undefined && hasAnswered && hits.length === 0}
+    <p class="quiet" role="status">{t('app.links.no_hits')}</p>
   {/if}
   {#if hits.length > 0}
-    <ul class="hits" aria-label={t('app.links.search')}>
+    <ul class="hits" aria-label={label ?? t('app.links.search')}>
       {#each hits as hit (hit.id)}
         <li>
           <button

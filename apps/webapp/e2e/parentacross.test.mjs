@@ -1,11 +1,14 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 Jérôme Bastian Winkel
 
-// A parent in another place, opened (scene #s7): UC-WRK-48 checks 1, 2 and 4. The field *Parent* is
-// one field for the tree parent and the parent in another place; the second names its hub and
+// A parent in another place, opened (scene #s7): UC-WRK-48 checks 1, 2, 4 and 5. The field *Parent*
+// is one field for the tree parent and the parent in another place; the second names its hub and
 // collection and opens the parent; a parent the reader may not read is *Not available*, with no
-// link and no id; a trashed parent reads as trashed, one on a hidden level with the hidden mark.
-// The server's halves are proven by `test/integration/part_of_doors_test.go`. *Change level* (UC-WRK-47 check 11) offers the other
+// link and no id; a trashed parent reads as trashed, one on a hidden level with the hidden mark. An
+// entry without a parent takes one from the field, among the entries on a level above its own in
+// other places; one is removed from the field; a refusal names the level; an entry with a parent in
+// its list is offered none (check 5). The server's halves are proven by
+// `test/integration/part_of_doors_test.go`. *Change level* (UC-WRK-47 check 11) offers the other
 // levels of the entry's shape, writes the one chosen, says a refusal by the levels' names, and
 // offline is disabled with its reason beside it; the server's half is `ChangeEntryLevel_test.go`.
 
@@ -50,14 +53,24 @@ const STORY = entry('11', 'Pay with a saved card', 'story', { parent_id: CHECKOU
 const VEILED = entry('05', 'Veiled checkout', 'epic', {
   part_of: { id: INITIATIVE_ID, available: true, title: 'Faster checkout everywhere', collection_id: INITIATIVES.id, hub_id: PORTFOLIO.id, type: 'TASK', level: 'initiative', trashed: false, hidden: true },
 });
-const ENTRIES = [CHECKOUT, PAYMENT, OLD, STORY, VEILED];
+const LONE = entry('06', 'Lone epic', 'epic');
+const INITIATIVE = {
+  id: INITIATIVE_ID, type: 'TASK', level: 'initiative', title: 'Faster checkout everywhere', collection_id: INITIATIVES.id, parent_id: null, depth: 0,
+  order_key: 'a0', version: 1, number: 1, completion: { is_completed: false }, labels: [], label_ids: [],
+};
+/** An initiative in the epic's own collection: search finds it, the picker never offers it. */
+const NEARBY = { ...INITIATIVE, id: '01a0e2e0-0000-7000-8000-000000004a12', title: 'Faster checkout nearby', collection_id: APP.id };
+const ENTRIES = [CHECKOUT, PAYMENT, OLD, STORY, VEILED, LONE];
 
-async function opened(t, entryId, { onLevel } = {}) {
+async function opened(t, entryId, { onLevel, onPartOf } = {}) {
   const walk = await productWalk(await sharedChromium(t), {
     modules: ['WORKFLOWS'],
     answer: (method, path, query, body) => {
       const moved = /^\/items\/([^/]+)\/level$/.exec(path);
       if (moved && method === 'PUT' && onLevel) return onLevel(ENTRIES.find((each) => each.id === moved[1]), body);
+      const parted = /^\/items\/([^/]+)\/part-of$/.exec(path);
+      if (parted && onPartOf) return onPartOf(method, ENTRIES.find((each) => each.id === parted[1]), body);
+      if (path === '/search' && method === 'POST') return { json: { data: [INITIATIVE, NEARBY], page: { next_cursor: null, has_more: false } } };
       if (method !== 'GET') return undefined;
       if (path === '/levels') return { json: { data: LEVELS, release_waiting: false } };
       if (path === `/containers/${APP.id}`) return { json: APP };
@@ -188,5 +201,89 @@ test('chromium: offline Change level is disabled and says why beside it; nothing
   await page.keyboard.press('Enter');
   assert.equal(await page.getByRole('menu').count(), 0, 'no menu opens');
   assert.deepEqual(written.filter((each) => each.path.endsWith('/level')), []);
+  await page.context().setOffline(false);
+});
+
+/** The field Parent's editor of an entry without a parent, opened from *More fields*. */
+async function openedPicker(page) {
+  await page.getByRole('button', { name: /^Unfold More fields, \d+$/ }).click();
+  const row = page.locator('[data-more-fields] [data-detail="parent"]');
+  await row.waitFor({ timeout: 5_000 }).catch(() => {});
+  assert.equal(await row.count(), 1, 'an entry without a parent offers the field Parent');
+  await row.click();
+  return page.getByRole('dialog');
+}
+
+test('chromium: an epic without a parent takes an initiative in another place from the field (UC-WRK-48 check 1, scene #s7)', async (t) => {
+  const lone = { ...LONE };
+  ENTRIES[5] = lone;
+  t.after(() => { ENTRIES[5] = LONE; });
+  const { page, written, errors } = await opened(t, LONE.id, {
+    onPartOf: (method, entry, body) => {
+      Object.assign(entry, { version: entry.version + 1, part_of: { id: body.parent_id, available: true, title: INITIATIVE.title, collection_id: INITIATIVES.id, hub_id: PORTFOLIO.id, type: 'TASK', level: 'initiative', trashed: false, hidden: false } });
+      return { json: entry };
+    },
+  });
+  const dialog = await openedPicker(page);
+  await dialog.getByRole('button', { name: 'Choose Faster checkout everywhere' }).waitFor({ timeout: 5_000 }).catch(() => {});
+  const asked = written.filter((each) => each.path === '/search');
+  assert.deepEqual(asked.at(-1)?.body?.filter, { op: 'IN', field: 'level', value: ['initiative'] }, 'only the levels above the epic are asked for');
+  assert.deepEqual((await dialog.getByRole('button', { name: /^Choose / }).allTextContents()).map((each) => each.trim()), ['Faster checkout everywhere'], 'nothing in its own collection is offered');
+  await dialog.getByRole('button', { name: 'Choose Faster checkout everywhere' }).press('Enter');
+  await page.locator('[data-details]:not([data-more-fields]) [data-detail="parent"]').getByText('Portfolio › Initiatives 2027').waitFor({ timeout: 5_000 }).catch(() => {});
+  assert.deepEqual(written.filter((each) => each.path.endsWith('/part-of')), [{ method: 'PUT', path: `/items/${LONE.id}/part-of`, body: { parent_id: INITIATIVE_ID } }], 'the write names the parent');
+  assert.match(await page.locator('[data-detail="parent"]').first().textContent(), /Faster checkout everywhere/, 'the screen shows the new parent');
+  assert.deepEqual(errors(), []);
+});
+
+test('chromium: a refused parent says which level it has to rank above, by its name (UC-WRK-48 check 1)', async (t) => {
+  const { page } = await opened(t, LONE.id, {
+    onPartOf: () => ({ status: 422, contentType: 'application/problem+json', json: { status: 422, code: 'validation_failed', detail_code: 'links.part_of_level', params: { level: 'epic' } } }),
+  });
+  const dialog = await openedPicker(page);
+  await dialog.getByRole('button', { name: 'Choose Faster checkout everywhere' }).click();
+  const alert = page.getByRole('alert').filter({ hasText: 'rank above' });
+  await alert.waitFor({ timeout: 5_000 }).catch(() => {});
+  assert.equal((await alert.textContent().catch(() => '')).trim(), 'A parent in another place has to rank above Epic.', 'the refusal in the level\'s name');
+});
+
+test('chromium: a parent in another place is removed from the field (UC-WRK-48 check 1, scene #s7)', async (t) => {
+  const checkout = { ...CHECKOUT };
+  ENTRIES[0] = checkout;
+  t.after(() => { ENTRIES[0] = CHECKOUT; });
+  const { page, written, errors } = await opened(t, CHECKOUT.id, {
+    onPartOf: (method, entry) => {
+      Object.assign(entry, { version: entry.version + 1, part_of: null });
+      return { json: entry };
+    },
+  });
+  await drawnRow(page);
+  const pencil = page.getByRole('button', { name: 'Change the parent of “Checkout redesign”' });
+  await pencil.waitFor({ timeout: 5_000 }).catch(() => {});
+  assert.equal(await pencil.count(), 1, 'a writer may change the parent from the field');
+  await pencil.click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Remove parent' }).click();
+  await page.waitForFunction(() => !document.querySelector('[data-details]:not([data-more-fields]) [data-detail="parent"]'), null, { timeout: 5_000 }).catch(() => {});
+  assert.deepEqual(written.filter((each) => each.path.endsWith('/part-of')), [{ method: 'DELETE', path: `/items/${CHECKOUT.id}/part-of`, body: null }], 'the parent is cleared');
+  assert.equal(await page.locator('[data-details]:not([data-more-fields]) [data-detail="parent"]').count(), 0, 'the field no longer names it');
+  assert.deepEqual(errors(), []);
+});
+
+test('chromium: an entry with a parent in its list is offered no parent in another place (UC-WRK-48 check 5, P-05)', async (t) => {
+  const { page } = await opened(t, STORY.id);
+  await drawnRow(page);
+  assert.equal(await page.getByRole('button', { name: /^Change the parent of/ }).count(), 0, 'no editor beside a tree parent');
+  assert.equal(await page.locator('[data-more-fields] [data-detail="parent"]').count(), 0, 'and none among the empty fields');
+});
+
+test('chromium: offline the field Parent says why and offers nothing; nothing is sent (UC-WRK-48 check 1)', async (t) => {
+  const { page, written } = await opened(t, LONE.id, { onPartOf: () => ({ json: LONE }) });
+  await page.context().setOffline(true);
+  const dialog = await openedPicker(page);
+  const why = dialog.getByText('Changing a parent needs a connection.', { exact: false });
+  await why.waitFor({ timeout: 10_000 }).catch(() => {});
+  assert.equal((await why.textContent().catch(() => '')).trim(), 'Changing a parent needs a connection. Nothing changed — try again once you are back online.', 'the reason as text');
+  assert.equal(await dialog.getByRole('textbox').count(), 0, 'no search offered');
+  assert.deepEqual(written.filter((each) => each.path.endsWith('/part-of')), []);
   await page.context().setOffline(false);
 });

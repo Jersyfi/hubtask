@@ -605,6 +605,22 @@ class Items {
    * the version the server holds now and not the one that lost - and nothing else. Never a merge
    * of the two texts, and never an automatic retry: the person chose this.
    */
+  /** Gives an entry a parent in another place (UC-WRK-48 check 1). Online only: never queued. */
+  async setPartOf(id: string, parentId: string, version: number): Promise<WorkItem> {
+    return engine.mutate<WorkItem>('PUT', `/items/${id}/part-of`, { parent_id: parentId }, {
+      ifMatch: etagFor(version),
+      invalidates: touchesOf(id),
+    });
+  }
+
+  /** Removes an entry's parent in another place. Online only: never queued. */
+  async clearPartOf(id: string, version: number): Promise<WorkItem> {
+    return engine.mutate<WorkItem>('DELETE', `/items/${id}/part-of`, undefined, {
+      ifMatch: etagFor(version),
+      invalidates: touchesOf(id),
+    });
+  }
+
   async rewriteNotes(id: string, notes: string): Promise<WorkItem> {
     const current = await engine.refresh<WorkItem>({ path: `/items/${id}` });
     // Unread, there is no version to write against: nothing is written over a text nobody saw.

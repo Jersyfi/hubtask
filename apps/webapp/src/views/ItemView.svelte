@@ -166,6 +166,8 @@
   import { levelLooks, shapeIcon } from '../lib/entries/viewshow.ts';
   import { parentFieldOf } from '../lib/entries/parentfield.ts';
   import LevelField from '../lib/entries/LevelField.svelte';
+  import ParentEditor from '../lib/entries/ParentEditor.svelte';
+  import ParentPanel from '../lib/entries/ParentPanel.svelte';
   import { live } from '../lib/data/live.svelte.ts';
   import { withLevelNames } from '../lib/data/levels.ts';
   import { messages, t } from '../lib/i18n/i18n.svelte.ts';
@@ -354,6 +356,27 @@
       announcer.say(t('app.level.changed', { level: levelLooksHere.get(key)?.name ?? key }));
     } catch (error) {
       levelFailure = renderProblem(withLevelNames(error as never, (level: string) => levelLooksHere.get(level)?.name), messages).message;
+    }
+  }
+  /*
+   * Giving and removing a parent in another place (UC-WRK-48 checks 1 and 5): for whoever may write
+   * an entry without a parent in its own list, among the entries on a level ranked above its own.
+   * Online only, as *Change level*; a refusal names the level.
+   */
+  const levelsAbove = $derived.by(() => {
+    const at = levelRows.inUse.findIndex((level) => level.key === item?.level);
+    return at > 0 ? levelRows.inUse.slice(0, at).map((level) => level.key) : [];
+  });
+  const partOfOffline = $derived(live.state === 'offline' ? t('app.level.parent_offline') : undefined);
+  let partOfFailure = $state<string | undefined>(undefined);
+  async function writePartOf(write: () => Promise<unknown>, said: string) {
+    if (partOfOffline) return;
+    partOfFailure = undefined;
+    try {
+      await write();
+      announcer.say(said);
+    } catch (error) {
+      partOfFailure = renderProblem(withLevelNames(error as never, (level: string) => levelLooksHere.get(level)?.name), messages).message;
     }
   }
   /** The entry's ticket key, `EINKAUF-42` (ADR-0094): what a mail subject quotes to reach it. */
@@ -1055,6 +1078,8 @@
   const readOnlyReason = $derived(roleReason ?? frozenReason);
   /** Whether anything on this entry may be written: the role allows it and nothing is archived. */
   const isWritable = $derived(isChangeable && frozenReason === undefined);
+  /** Whether the reader may give or remove a parent in another place: an entry without a tree parent. */
+  const mayTakePartOf = $derived(item !== undefined && isWritable && !item.parent_id);
   const instanceId = $props.id();
   const readOnlyNoticeId = `item-${instanceId}-read-only`;
   const pausedNoticeId = `item-${instanceId}-paused`;
@@ -1182,7 +1207,7 @@
   );
   const emptyCustomRows = $derived(customShown.filter((row) => !isCustomSet(row) && isWritable && !row.readOnly));
   const setCount = $derived(baseRows.filter((row) => row.isSet).length + customShown.filter(isFieldSet).length + (parentField ? 1 : 0) + (levelLook ? 1 : 0));
-  const emptyCount = $derived(baseRows.filter((row) => !row.isSet && !row.isReadOnly).length + emptyCustomRows.length);
+  const emptyCount = $derived(baseRows.filter((row) => !row.isSet && !row.isReadOnly).length + emptyCustomRows.length + (mayTakePartOf && !item?.part_of ? 1 : 0));
   /** Whether *Details* holds a row: a value set there - or, while the type is unknown, why there are none. */
   const holdsDetails = $derived(
     item !== undefined && (!(isTypeKnown && isTypeOffered) || parentField !== undefined || levelLook !== undefined || baseRows.some((row) => standsIn('set', row.id)) || customShown.some((row) => !formSectionOf.has(row.key) && isCustomSet(row))),
@@ -1980,6 +2005,32 @@
     {#if levelFailure}<p class="failure" role="alert">{levelFailure}</p>{/if}
   {/if}
 {/snippet}
+{#snippet parentPanel()}
+  {#if item}
+    {@const current = item.part_of?.available ? (item.part_of.title ?? '') : undefined}
+    <ParentPanel
+      levelName={levelLooksHere.get(item.level ?? '')?.name ?? item.level ?? ''}
+      above={levelsAbove}
+      entryId={item.id}
+      collectionId={item.collection_id ?? ''}
+      {current}
+      offline={partOfOffline}
+      failure={partOfFailure}
+      onset={(parent) => { const id = item?.id; const version = item?.version; if (id && version !== undefined) void writePartOf(() => items.setPartOf(id, parent.id, version), t('app.level.parent_given', { title: parent.title })); }}
+      onclear={() => { const id = item?.id; const version = item?.version; if (id && version !== undefined) void writePartOf(() => items.clearPartOf(id, version), t('app.level.parent_cleared')); }}
+    />
+  {/if}
+{/snippet}
+{#snippet parentValue()}
+  <!-- #s7's chip whole, and for whoever may change a parent in another place the pencil after it,
+       on a line of its own where the rail is narrow. -->
+  <span class="parent-value">
+    {@render parentChip()}
+    {#if item && mayTakePartOf && item.part_of?.available}
+      <ParentEditor label={t('app.level.parent_change_of', { title: item.title })} title={t('app.level.parent')}>{@render parentPanel()}</ParentEditor>
+    {/if}
+  </span>
+{/snippet}
 {#snippet parentChip()}
   {#if parentField?.variant === 'parent'}
     {@const look = parentField.level ? levelLooksHere.get(parentField.level) : undefined}
@@ -2010,9 +2061,12 @@
 {#snippet detailRows(which: 'set' | 'empty')}
   {#if item}
             {#if which === 'set' && parentField}
-              <DetailRow id="parent" label={t('app.level.parent')} value={parentField.variant === 'parent' ? (parentField.place ? t('app.level.parent_elsewhere', { title: parentField.title, place: parentField.place }) : parentField.title) : t('app.level.not_available')} shown={parentChip} isReadOnly>
+              <DetailRow id="parent" label={t('app.level.parent')} value={parentField.variant === 'parent' ? (parentField.place ? t('app.level.parent_elsewhere', { title: parentField.title, place: parentField.place }) : parentField.title) : t('app.level.not_available')} shown={parentValue} isReadOnly>
                 {#snippet children()}{/snippet}
               </DetailRow>
+            {/if}
+            {#if which === 'empty' && mayTakePartOf && !item.part_of}
+              <DetailRow id="parent" label={t('app.level.parent')}>{@render parentPanel()}</DetailRow>
             {/if}
             {#if which === 'set' && item.level && levelLook}
               <DetailRow id="level" label={t('app.level.level')} value={levelLook.name} shown={levelField} isReadOnly>
@@ -2214,6 +2268,7 @@
   }
 
   .failure { margin: 0; color: var(--text-danger); font-size: var(--fs-075); max-width: 64ch; }
+  .parent-value { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-050); min-inline-size: 0; }
 
   /* What is missing and why, where the rows would be. Inside the fold's padding, because it
      stands in for the rows rather than beside them. */

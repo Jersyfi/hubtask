@@ -369,3 +369,29 @@ func TestAParentOnAHiddenLevelReadsWithTheHiddenMark(t *testing.T) {
 		t.Errorf("another workspace read the part: %d %s", foreign.Code, foreign.Body)
 	}
 }
+
+// UC-WRK-48 check 5 at the server, through REST against the database: an entry with a parent in
+// its own list is refused a parent in another place, and nothing is stored.
+func TestAnEntryWithATreeParentIsRefusedAParentInAnotherPlace(t *testing.T) {
+	ctx := context.Background()
+	seedMemberships(ctx, t)
+	home := collectionFor(ctx, t, tenantB, authorB)
+	away := collectionFor(ctx, t, tenantB, authorB)
+	own := epicLadder(ctx, t, home)
+	registry := partOfCatalogueFor(ctx, t)
+
+	epic := createdID(t, overREST(ctx, t, registry, http.MethodPost, "/items",
+		`{"type":"TASK","collection_id":"`+home.String()+`","level":"`+own+`","title":"Epic"}`).Body.String())
+	task := createdID(t, overREST(ctx, t, registry, http.MethodPost, "/items",
+		`{"type":"TASK","collection_id":"`+away.String()+`","title":"Task"}`).Body.String())
+	child := createdID(t, overREST(ctx, t, registry, http.MethodPost, "/items",
+		`{"type":"WORK_PACKAGE","collection_id":"`+away.String()+`","parent_id":"`+task+`","title":"Part"}`).Body.String())
+
+	refused := overREST(ctx, t, registry, http.MethodPut, "/items/"+child+"/part-of", `{"parent_id":"`+epic+`"}`)
+	if refused.Code != http.StatusConflict || problemOf(t, refused).DetailCode != "links.part_of_has_parent" {
+		t.Errorf("a parent in another place beside a tree parent answered %d: %s", refused.Code, refused.Body)
+	}
+	if item := placed(ctx, t, child); !item.PartOf.IsZero() {
+		t.Errorf("the refused parent was stored: %s", item.PartOf)
+	}
+}
