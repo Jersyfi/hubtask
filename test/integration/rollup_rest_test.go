@@ -7,6 +7,7 @@ package integration
 
 import (
 	"context"
+	"encoding/json"
 	"net/http"
 	"strings"
 	"testing"
@@ -176,5 +177,93 @@ func TestARollupOverAHiddenFieldIsRefusedThroughREST(t *testing.T) {
 	answered := overREST(ctx, t, registry, http.MethodPost, "/items:query", body)
 	if answered.Code != http.StatusOK || !strings.Contains(answered.Body.String(), `"SUM:custom_fields.`+key+`":"4200"`) {
 		t.Errorf("the field's reader was answered %d: %s", answered.Code, answered.Body.String())
+	}
+}
+
+// UC-WRK-49 check 7 against the database: grouped by the parent, each group's head carries the
+// sum over everything below it - the epic its story's 3 and the sub-task's 4 - and an actor of
+// another tenant asking for the same groups is answered neither the head nor a figure.
+func TestAGroupHeadCarriesItsRollupThroughREST(t *testing.T) {
+	ctx := context.Background()
+	seedMemberships(ctx, t)
+	home := collectionFor(ctx, t, tenantB, authorB)
+	key := "points_" + shortSuffix(t)
+	points, err := domain.NewCustomFieldDefinition(domain.NewCustomFieldInput{
+		ID: freshID(t), TenantID: tenantB, CollectionID: home, Key: key, Kind: domain.CustomFieldNumber,
+		AppliesTo: []domain.ItemType{domain.ItemTask, domain.ItemWorkPackage, domain.ItemActivity}, Now: created,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	epicID, storyID, subID := freshID(t), freshID(t), freshID(t)
+	epic := taskIn(tenantB, authorB, home, epicID, "Epic", "a0")
+	story := taskIn(tenantB, authorB, home, storyID, "Story", "b0")
+	story.Type, story.ParentID, story.Path, story.Depth = domain.ItemWorkPackage, epicID, epic.ChildPath(storyID), 2
+	sub := taskIn(tenantB, authorB, home, subID, "Sub-task", "c0")
+	sub.Type, sub.ParentID, sub.Path, sub.Depth = domain.ItemActivity, storyID, story.ChildPath(subID), 3
+	if err := write(ctx, t, tenantB, func(ctx context.Context) error {
+		if err := fieldRepo().Insert(ctx, points); err != nil {
+			return err
+		}
+		for _, item := range []domain.WorkItem{epic, story, sub} {
+			if _, err := itemRepo().Insert(ctx, item); err != nil {
+				return err
+			}
+		}
+		return nil
+	}); err != nil {
+		t.Fatalf("writing the field and the entries: %v", err)
+	}
+	setKey(ctx, t, tenantB, storyID, key, 3)
+	setKey(ctx, t, tenantB, subID, key, 4)
+
+	queries := parentQueries(ctx, t)
+	queries.Fields = postgres.NewCustomFieldRepository()
+	queries.Parts.Figures = itemRepo()
+	registry, err := usecase.NewRegistry(nil, queries.Descriptor())
+	if err != nil {
+		t.Fatalf("building the catalogue: %v", err)
+	}
+	body := `{"scope": {"container_id": "` + home.String() + `"},
+		"group_by": {"field": "parent"},
+		"rollup": [{"function": "SUM", "field": "custom_fields.` + key + `"}]}`
+
+	answered := overREST(ctx, t, registry, http.MethodPost, "/items:query", body)
+	if answered.Code != http.StatusOK {
+		t.Fatalf("queryItems answered %d: %s", answered.Code, answered.Body.String())
+	}
+	var page struct {
+		Groups []struct {
+			Key  *string `json:"key"`
+			Head *struct {
+				ID        string             `json:"id"`
+				Rollup    map[string]*string `json:"rollup"`
+				Truncated *bool              `json:"rollup_truncated"`
+			} `json:"head"`
+		} `json:"groups"`
+	}
+	if err := json.Unmarshal(answered.Body.Bytes(), &page); err != nil {
+		t.Fatal(err)
+	}
+	sums := map[string]string{}
+	for _, group := range page.Groups {
+		if group.Head == nil {
+			continue
+		}
+		if group.Head.Truncated == nil || *group.Head.Truncated {
+			t.Errorf("the head %s says rollup_truncated %v", group.Head.ID, group.Head.Truncated)
+		}
+		if sum := group.Head.Rollup["SUM:custom_fields."+key]; sum != nil {
+			sums[group.Head.ID] = *sum
+		}
+	}
+	if sums[epicID.String()] != "7" || sums[storyID.String()] != "4" {
+		t.Errorf("the heads' sums %v, want the epic 7 and the story 4: %s", sums, answered.Body.String())
+	}
+
+	foreign := overRESTAs(ctx, t, registry, levelWriter(tenantA, authorA), http.MethodPost, "/items:query", body)
+	if foreign.Code == http.StatusOK || strings.Contains(foreign.Body.String(), epicID.String()) ||
+		strings.Contains(foreign.Body.String(), `"SUM:custom_fields.`+key) {
+		t.Errorf("another tenant's actor was answered %d: %s", foreign.Code, foreign.Body.String())
 	}
 }

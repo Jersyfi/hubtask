@@ -284,7 +284,7 @@ func TestAQueryWithoutCountsLeavesThemOut(t *testing.T) {
 }
 
 // Contract §5: grouped by parent, a group answers its head as the reader may see it, with its
-// progress; a group without one answers no head.
+// progress and the figures asked of what lies below it; a group without one answers no head.
 func TestAGroupByParentAnswersItsHeadWithProgress(t *testing.T) {
 	head := "0192f000-0000-7000-8000-000000000401"
 	groups := []usecase.Output{
@@ -294,7 +294,9 @@ func TestAGroupByParentAnswersItsHeadWithProgress(t *testing.T) {
 			"head": usecase.Output{
 				"available": true, "id": head, "title": "Epic", "collection_id": sampleContainerID,
 				"type": "TASK", "level": "task", "is_completed": false, "trashed": false,
-				"progress": map[string]any{"done": 1, "total": 3},
+				"progress":         map[string]any{"done": 1, "total": 3},
+				"rollup":           map[string]any{"SUM:custom_fields.points": "34", "MIN:due_at": nil},
+				"rollup_truncated": true,
 			},
 		},
 		{"key": nil, "data": []usecase.Output{}, "head": nil,
@@ -314,6 +316,10 @@ func TestAGroupByParentAnswersItsHeadWithProgress(t *testing.T) {
 	progress, _ := ref["progress"].(map[string]any)
 	if ref["id"] != head || ref["title"] != "Epic" || progress["done"] != float64(1) || progress["total"] != float64(3) {
 		t.Errorf("the head reads %v", first["head"])
+	}
+	figures, _ := ref["rollup"].(map[string]any)
+	if figures["SUM:custom_fields.points"] != "34" || figures["MIN:due_at"] != nil || ref["rollup_truncated"] != true {
+		t.Errorf("the head's figures read %v, truncated %v", ref["rollup"], ref["rollup_truncated"])
 	}
 	second, _ := rendered[1].(map[string]any)
 	if second["head"] != nil {

@@ -489,19 +489,22 @@ func (r PartsReading) permitted(
 // AddsUp reports whether `rollup` can be answered.
 func (r PartsReading) AddsUp() bool { return r.Wired() && r.Figures != nil }
 
-// Rollups gives the rows of a page the figures asked over what lies below each (contract §5,
-// data.md §8.2): the reader's bound per collection of the page as progress counts it
+// Rollups gives the rows of a page and its groups' heads the figures asked over what lies below
+// each (contract §5, data.md §8.2): the reader's bound per collection as progress counts it
 // (readableChildren), and one statement per custom key asked - one for the dates alone.
 func (r PartsReading) Rollups(
 	ctx context.Context, actor appshared.ActorContext, rollups []view.Rollup, items []domain.WorkItem, out usecase.Output,
 ) (usecase.Output, error) {
-	if len(rollups) == 0 || len(items) == 0 {
+	heads := headsAnswered(out)
+	if len(rollups) == 0 || len(items)+len(heads) == 0 {
 		return out, nil
 	}
 	var whole, readable []shared.ID
-	ids := make([]shared.ID, 0, len(items))
+	ids := make([]shared.ID, 0, len(items)+len(heads))
 	bounded := map[shared.ID]bool{}
-	for _, item := range items {
+	anchors := make([]domain.WorkItem, 0, len(items)+len(heads))
+	anchors = append(append(anchors, items...), heads...)
+	for _, item := range anchors {
 		ids = append(ids, item.ID)
 		if bounded[item.CollectionID] {
 			continue
@@ -559,9 +562,35 @@ func (r PartsReading) Rollups(
 			if rows, ok := group["data"].([]usecase.Output); ok {
 				stamp(rows)
 			}
+			if head, ok := group["head"].(usecase.Output); ok && head["available"] == true {
+				stamp([]usecase.Output{head})
+			}
 		}
 	}
 	return out, nil
+}
+
+// headsAnswered are the available heads of a page's groups, each as far as its figures need it:
+// its id and its collection.
+func headsAnswered(out usecase.Output) []domain.WorkItem {
+	groups, _ := out["groups"].([]usecase.Output)
+	heads := make([]domain.WorkItem, 0, len(groups))
+	for _, group := range groups {
+		head, ok := group["head"].(usecase.Output)
+		if !ok || head["available"] != true {
+			continue
+		}
+		id, err := shared.ParseID(head.String("id"))
+		if err != nil {
+			continue
+		}
+		collection, err := shared.ParseID(head.String("collection_id"))
+		if err != nil {
+			continue
+		}
+		heads = append(heads, domain.WorkItem{ID: id, CollectionID: collection})
+	}
+	return heads
 }
 
 func customFigure(figure repository.DescendantFigure, function view.RollupFunction) any {

@@ -364,3 +364,48 @@ func TestTheHeadsReadEachCollectionOnce(t *testing.T) {
 		t.Errorf("%d collections read, want the two heads' and the hidden one of a part", len(counted.finds))
 	}
 }
+
+// UC-WRK-49 check 7, scene #s6 a: grouped by the parent, the group's head carries the figures
+// asked over what lies below it, for this reader alone, as a row of the parent would.
+func TestAGroupHeadCarriesTheRollupOfWhatLiesBelowIt(t *testing.T) {
+	h, _, handler := rollupHarness()
+	handler.Parts.Batch = itemBatch{items: h.items}
+	story := h.items.stored[storyTaskID]
+	h.items.result = repository.ItemQueryResult{Groups: []repository.ItemGroup{
+		{Key: epicID.String(), Items: []domain.WorkItem{story}},
+	}}
+	in := rollupInput(
+		map[string]any{"function": "SUM", "field": "custom_fields.estimate"},
+		map[string]any{"function": "MAX", "field": "due_at"},
+	)
+	in["group_by"] = map[string]any{"field": "parent_id"}
+	for _, tc := range []struct {
+		name   string
+		shares []shared.ID
+		sum    string
+		due    time.Time
+	}{
+		{name: "a reader of the collection", sum: "8", due: now.Add(48 * time.Hour)},
+		{name: "a guest of the epic and one task", shares: []shared.ID{epicID, storyTaskID}, sum: "3", due: now.Add(24 * time.Hour)},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			h.authorizer.shares = tc.shares
+			out, err := handler.invoke(t.Context(), actor(), in)
+			if err != nil {
+				t.Fatal(err)
+			}
+			groups, _ := out["groups"].([]usecase.Output)
+			if len(groups) != 1 {
+				t.Fatalf("%d groups, want the epic's", len(groups))
+			}
+			head, _ := groups[0]["head"].(usecase.Output)
+			rollup, _ := head["rollup"].(map[string]any)
+			if rollup["SUM:custom_fields.estimate"] != tc.sum || rollup["MAX:due_at"] != tc.due {
+				t.Errorf("the epic's head carries %v, want %v and %v", rollup, tc.sum, tc.due)
+			}
+			if head["rollup_truncated"] != false {
+				t.Errorf("the head's rollup_truncated %v", head["rollup_truncated"])
+			}
+		})
+	}
+}

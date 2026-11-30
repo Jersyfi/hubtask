@@ -293,6 +293,11 @@ func entryParentRefResponse(ref usecase.Output) *openapi.EntryParentRef {
 		total, _ := progress["total"].(int)
 		out.Progress = &openapi.EntryProgress{Done: done, Total: total}
 	}
+	if figures, held := ref["rollup"].(map[string]any); held {
+		out.Rollup = rollupResponse(figures)
+		truncated, _ := ref["rollup_truncated"].(bool)
+		out.RollupTruncated = &truncated
+	}
 	return out
 }
 
