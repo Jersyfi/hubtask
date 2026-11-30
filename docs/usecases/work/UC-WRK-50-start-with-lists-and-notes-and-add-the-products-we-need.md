@@ -98,7 +98,7 @@ are there.
 ## Today
 
 * Check 5: not met — the web app still offers posts only where Knowledge is on, stage S10.
-* Check 11: not met — the screens of products and views for a person who may not shape, stages S7 and S9.
+* Check 11: not met — no walk yet shows a person who may not shape a hub's *Settings → Products* and a collection's *From this hub's products* without a switch, stage S13.
 * Check 13: not met — the web app's screens of the inventory keeping every control, stages S6 to S10.
 * Check 14: not met — the shipped templates as bundles, stage S11.
 * Check 18: not met — the base functions of every object in the web app, stage S10.

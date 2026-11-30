@@ -77,12 +77,7 @@ Never two full verification runs at once; nothing runs beside `make gate-selftes
 | S13 Coherence pass | open | | |
 | S14 Presentation | open | | |
 
-**Next step (S9):** P7 of [`stages/s9.md`](./stages/s9.md), Insight's screens (UC-WRK-50 check
-15, its dashboards line): the route `hub-goals-dashboards` and the create kind `dashboard` ask
-`INSIGHT`, not `GOALS`; the hub's dashboards and the workspace's leave Goals' tab for Insight's own
-place, with `goalswalk` changed as clients.md §6 says. Then P8 (check first what P1 to P3 built of
-Lists and Notes *Always on*), then P9, the replica's `setting` record with options. For the owner:
-premise 376, whether D-2 yields to #s10j's one *Customise* panel.
+**Next step (S9):** the S9 checkpoint, which the steering session runs itself.
 
 ## Decisions
 
