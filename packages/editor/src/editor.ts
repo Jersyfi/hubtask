@@ -14,7 +14,7 @@
 import { Editor, Extension, Node, mergeAttributes, type JSONContent } from '@tiptap/core';
 import Collaboration from '@tiptap/extension-collaboration';
 import CollaborationCaret from '@tiptap/extension-collaboration-caret';
-import { TaskItem, TaskList } from '@tiptap/extension-list';
+import { ListItem, TaskItem, TaskList } from '@tiptap/extension-list';
 import { TableKit } from '@tiptap/extension-table';
 import { Plugin, PluginKey } from '@tiptap/pm/state';
 import StarterKit from '@tiptap/starter-kit';
@@ -703,3 +703,80 @@ export function actOnLine(editor: Editor, start: number, act: 'up' | 'down' | 'r
 }
 
 export type { Editor };
+
+/** What the field of a whiteboard's object is built with (`createTextEditor`). */
+export interface TextEditorOptions {
+  readonly element: HTMLElement;
+  /** The words' first document: one paragraph per line, the one level of list. */
+  readonly doc: DocNode;
+  /** The text box's accessible name, resolved by the application. */
+  readonly label?: string;
+  /** Called after each change of the words, with the document. */
+  readonly onChange?: (doc: DocNode) => void;
+  /** Whether a changed document may stand; a change it refuses is not made, and `onRefused` is told. */
+  readonly accepts?: (doc: DocNode) => boolean;
+  readonly onRefused?: () => void;
+  /**
+   * The field's own keys, by TipTap's names (`Escape`, `Tab`, `Mod-Enter`, `Mod-k`): each answers
+   * whether it acted. None acts while a composition is under way (IME).
+   */
+  readonly keys?: Readonly<Record<string, () => boolean>>;
+}
+
+/**
+ * The field a whiteboard's object is written in (`specification-client.md` §4.5): the board's
+ * marks - bold, italic, strike, link - and one level of list, with the field's own undo; no
+ * headings, quotes, code or rules, which the board draws as their characters. Nothing is shared
+ * while typing: the board writes the words once, when the field closes.
+ */
+export function createTextEditor(options: TextEditorOptions): Editor {
+  let made: Editor | undefined;
+  const composing = () => made?.view.composing === true;
+  const own: Record<string, () => boolean> = Object.fromEntries(Object.entries(options.keys ?? {}).map(([key, act]) => [key, () => !composing() && act()]));
+  const extensions = [
+    SelectionFirst,
+    StarterKit.configure({
+      heading: false,
+      codeBlock: false,
+      blockquote: false,
+      horizontalRule: false,
+      code: false,
+      underline: false,
+      // A board's words end where they end: no empty line added after a list.
+      trailingNode: false,
+      link: { openOnClick: false, autolink: false, protocols: [] },
+      listItem: false,
+    }),
+    // A board's list has one level: an item splits on Enter and never nests or lifts on Tab.
+    ListItem.extend({ addKeyboardShortcuts() { return { Enter: () => this.editor.commands.splitListItem(this.name) }; } }),
+    Reference.configure({ fallback: '…' }),
+    EmojiShortcodes,
+    Extension.create({
+      name: 'boardKeys',
+      priority: 1_000,
+      addKeyboardShortcuts: () => own,
+    }),
+    Extension.create({
+      name: 'boardLimit',
+      addProseMirrorPlugins: () => [new Plugin({
+        key: new PluginKey('boardLimit'),
+        filterTransaction: (transaction) => {
+          if (!transaction.docChanged || !options.accepts) return true;
+          const fits = options.accepts(transaction.doc.toJSON() as DocNode);
+          if (!fits) options.onRefused?.();
+          return fits;
+        },
+      })],
+    }),
+  ];
+  const editor = new Editor({
+    element: options.element,
+    injectCSS: false,
+    extensions,
+    content: options.doc as JSONContent,
+    editorProps: { attributes: { class: 'board-field', role: 'textbox', 'aria-multiline': 'true', ...(options.label ? { 'aria-label': options.label } : {}) } },
+    onUpdate: ({ editor: current }) => options.onChange?.(current.getJSON() as DocNode),
+  });
+  made = editor;
+  return editor;
+}
