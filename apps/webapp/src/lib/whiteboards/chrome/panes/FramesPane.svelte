@@ -49,7 +49,9 @@
   }
 
   function chose(frame: Element, id: string) {
-    if (id === 'rename') { renaming = frame.id; draft = frame.text ?? ''; }
+    // A locked frame's name is not changed (W-10): the field is not offered, the refusal said.
+    if (id === 'rename' && frame.locked) store.refuse();
+    else if (id === 'rename') { renaming = frame.id; draft = frame.text ?? ''; }
     else void move(frame, id === 'up' ? -1 : 1);
   }
 
