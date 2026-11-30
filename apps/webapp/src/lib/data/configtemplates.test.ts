@@ -7,7 +7,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
-import { SECTIONS, answersOf, asksWorkspaceFirst, startsWithWorkspace, byOrigin, changeWords, galleryScope, modulesToSwitchOn, offerOf, offersSamples, refusalWords, takenFirst } from './configtemplates.ts';
+import { SECTIONS, addsOnly, answersOf, asksWorkspaceFirst, startsWithWorkspace, byOrigin, changeWords, galleryScope, modulesToSwitchOn, offerOf, offersSamples, refusalWords, takenFirst } from './configtemplates.ts';
 
 test('the gallery draws the four origins in order and leaves an empty one out', () => {
   const groups = byOrigin([
@@ -22,6 +22,14 @@ test('a template not taken is offered, a taken one only when a newer version exi
   assert.equal(offerOf({ origin: 'HUBTASK', taken_version: null, update_available: false }), 'TAKE');
   assert.equal(offerOf({ origin: 'WORKSPACE', taken_version: 2, update_available: true }), 'UPDATE');
   assert.equal(offerOf({ origin: 'WORKSPACE', taken_version: 3, update_available: false }), 'IN_USE');
+});
+
+test('a hub taking a template for the first time adds only what it lacks; an upgrade, a collection and the workspace plan whole (UC-WRK-50 check 12)', () => {
+  const fresh = { origin: 'WORKSPACE' as const, taken_version: null, update_available: false };
+  assert.equal(addsOnly(fresh, 'hub'), true);
+  assert.equal(addsOnly({ ...fresh, taken_version: 1, update_available: true }, 'hub'), false);
+  assert.equal(addsOnly(fresh, 'hub', 'collection'), false);
+  assert.equal(addsOnly(fresh, undefined), false);
 });
 
 test('an upgrade takes what only the template changed and leaves every conflict and what it kept', () => {

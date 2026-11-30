@@ -30,6 +30,15 @@ export function offerOf(template: Offered): 'TAKE' | 'UPDATE' | 'IN_USE' {
   return template.update_available ? 'UPDATE' : 'IN_USE';
 }
 
+/**
+ * Whether the plan adds only what the place lacks (`add_only`, UC-WRK-50 check 12): a hub taking a
+ * template for the first time, as a bundle. An upgrade keeps its three-way plan; a collection's and
+ * the workspace's take are planned whole.
+ */
+export function addsOnly(template: Offered, hubId: string | undefined, collectionId?: string): boolean {
+  return hubId !== undefined && collectionId === undefined && offerOf(template) === 'TAKE';
+}
+
 /** The upgrade's changes taken before the person chooses: every TAKE, no CONFLICT. */
 export function takenFirst(upgrade: readonly { readonly path: string; readonly state: 'TAKE' | 'CONFLICT' | 'KEPT' }[]): string[] {
   return upgrade.filter((change) => change.state === 'TAKE').map((change) => change.path);

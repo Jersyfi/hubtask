@@ -30,6 +30,7 @@
   import ProductOptionsHub from './ProductOptionsHub.svelte';
   import { BASE, lockOf, markOf, productCodes, workspaceOptions } from '../product/catalogue.ts';
   import { changesOf, isChangedHere, startedFrom } from '../product/hub.ts';
+  import { bundleFrom } from '../product/bundle.ts';
   import ValueSource from './ValueSource.svelte';
   import ViewAsFile from '../settings/ViewAsFile.svelte';
   import SectionFindings from '../settings/SectionFindings.svelte';
@@ -284,6 +285,11 @@
   });
   const onHere = $derived(all.filter((state) => state.on).map((state) => state.module));
   const started = $derived(hubId ? startedFrom(hubTemplates, all) : undefined);
+  /** The bundle a product in use came from (`ModuleState.bundle`, UC-WRK-50 check 12), as its foot says. */
+  const bundleNote = (state: ModuleState): string | undefined => {
+    const name = state.on ? bundleFrom(state.bundle, hubTemplates, templateName) : undefined;
+    return name ? t('app.products.bundle_from', { template: name }) : undefined;
+  };
   const hubChanges = $derived(all.filter((state) => state.on).reduce((sum, state) => sum + changesOf(state.options), 0));
 
   /** *Back to the standard set*: each option the hub stored is handed back; asked first where one in use may hide. */
@@ -624,7 +630,7 @@
       onclick={() => askBack(state)}>{t('app.products.back_to_standard')}</Button>
   {/snippet}
   <div class="module" data-module={state.module} data-setting={`module.${state.module.toLowerCase()}`}>
-    <ProductCard level={3} name={t(codes.name)} line={t(codes.about)} {...markOf(state.module)} footAct={changes > 0 ? backAct : undefined}>
+    <ProductCard level={3} name={t(codes.name)} line={t(codes.about)} {...markOf(state.module)} footNote={bundleNote(state)} footAct={changes > 0 ? backAct : undefined}>
       {#snippet status()}
         {#if state.on && changes > 0}<StateLozenge label={t('app.products.changes', { count: changes })} tone="warning" shape="tag" />
         {:else if state.on && (state.options?.length ?? 0) > 0}<StateLozenge label={t('app.products.standard_set')} tone="success" shape="tag" />{/if}

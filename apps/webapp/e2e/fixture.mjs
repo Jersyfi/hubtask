@@ -1055,6 +1055,8 @@ export function stub(route) {
   // standing alone; a walk of levels answers its own.
   if (path.endsWith('/api/v1/levels') && request.method() === 'GET') return route.fulfill({ json: { data: [], release_waiting: false } });
   if (path.endsWith('/api/v1/tenant/modules/WORKFLOWS/options') && request.method() === 'GET') return route.fulfill({ json: { data: [] } });
+  // A hub's sample entries: none, as a hub that took no template's samples answers.
+  if (/\/api\/v1\/hubs\/[^/]+\/sample-entries$/.test(path) && request.method() === 'GET') return route.fulfill({ json: { samples: [] } });
   // A place's modules are the workspace's: a walk of the fixture switches none off below it.
   if (/\/api\/v1\/containers\/[^/]+\/modules$/.test(path) && request.method() === 'GET') {
     return route.fulfill({ json: { modules_on: MANIFEST.modules_on ?? [] } });

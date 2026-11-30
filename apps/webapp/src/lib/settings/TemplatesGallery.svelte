@@ -97,7 +97,11 @@
   const productsOf = (template: ConfigTemplate): string[] =>
     switchedOn(template).map((module) => t(`app.modules.name_${module.toLowerCase()}`));
 
-  /** The template opened in its dialog, and the one whose plan is being asked. */
+  /** A hub's bundles: the templates it may take for the first time, to choose among in the sheet. */
+  const choices = $derived(
+    scope !== 'hub' || list?.status !== 'ready' ? [] : list.data.data.filter((each) => offerOf(each) === 'TAKE' && !isAskedOf(each)),
+  );
+    /** The template opened in its dialog, and the one whose plan is being asked. */
   let opened = $state<ConfigTemplate>();
   /** The template whose content is shown, from the row's menu. */
   let previewed = $state<ConfigTemplate>();
@@ -152,6 +156,7 @@
         group={(template) => t(`app.templates.origin.${template.origin}`)}
         menu={(template) => ({ label: t('app.page.more_for', { name: nameOf(template) }), items: [{ id: 'preview', label: t('app.templates.preview') }] })}
         onmenu={(template) => (previewed = template)}
+        onopen={(template) => (isAskedOf(template) ? (previewed = template) : (opened = template))}
         actionsLabel={t('app.page.row_actions')}
         sheetDismissLabel={t('app.page.sheet_close')}
         sheetGrabLabel={t('app.page.sheet_grab')}
@@ -189,7 +194,7 @@
   {/if}
 </TableSection>
 
-<TemplateDialog template={opened} {hubId} {collectionId} {onnavigate} bind:pending onClose={() => (opened = undefined)} />
+<TemplateDialog template={opened} {hubId} {collectionId} {onnavigate} {choices} bind:pending onClose={() => (opened = undefined)} />
 
 {#if previewed}
   <Dialog size="m" isOpen title={nameOf(previewed)} dismissLabel={t('app.page.close')} onClose={() => (previewed = undefined)}>

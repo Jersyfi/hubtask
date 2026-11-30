@@ -6,7 +6,8 @@
   // update listing each change the template made, a change the workspace made itself unticked
   // until the person ticks it - applied exactly as shown, recording `template@version`
   // (configuration.md §6). A template already in use, or one the reader may not take,
-  // opens as its preview alone.
+  // opens as its preview alone. A hub's first take of a template is a bundle (#s10i): it adds only
+  // what the hub lacks (`add_only`) and lists that before *Add*.
 
   import { untrack } from 'svelte';
   import { Banner, Button, Checkbox, Dialog, Input, Select, Spinner, Stack, type DialogAction } from '@hubtask/design-system/components';
@@ -15,12 +16,14 @@
   import FailureNote from '../frame/FailureNote.svelte';
   import TemplateCreates from './TemplateCreates.svelte';
   import PlanReach from './PlanReach.svelte';
+  import BundlePlan from './BundlePlan.svelte';
+  import { levelRows } from '../data/levelrows.svelte.ts';
   import { config, needsAcknowledge } from '../data/config.svelte.ts';
   import { actor } from '../data/account.svelte.ts';
   import { holds, holdsHere, roleOrder } from '../data/capability.svelte.ts';
   import { containers } from '../data/containers.svelte.ts';
   import { people } from '../data/people.svelte.ts';
-  import { answersOf, asksWorkspaceFirst, changeWords, modulesToSwitchOn, offerOf, offersSamples, refusalWords, startsWithWorkspace, takenFirst } from '../data/configtemplates.ts';
+  import { addsOnly, answersOf, asksWorkspaceFirst, changeWords, modulesToSwitchOn, offerOf, offersSamples, refusalWords, startsWithWorkspace, takenFirst } from '../data/configtemplates.ts';
   import { manifest } from '../data/capabilities.svelte.ts';
   import { modules, switchOnFor } from '../data/modules.svelte.ts';
   import { groups as workspaceGroups } from '../data/groups.svelte.ts';
@@ -45,9 +48,11 @@
     onClose: () => void;
     /** The template whose plan is being asked, before the dialog opens. */
     pending?: string;
+    /** The templates a hub may take now, offered beside a bundle's plan to choose another. */
+    choices?: readonly ConfigTemplate[];
   }
 
-  let { template, hubId, collectionId, isPreviewOnly = false, onnavigate, onClose, pending = $bindable() }: Props = $props();
+  let { template, hubId, collectionId, isPreviewOnly = false, onnavigate, onClose, pending = $bindable(), choices = [] }: Props = $props();
 
   /**
    * The hub whose products the place needs: the hub, or the collection's hub - a collection's
@@ -82,6 +87,13 @@
   // which keeps the answers given (user-experience.md §5.10).
   let dialogFailure = $state<string>();
 
+  /** Whether the place's own plan adds only what it lacks: read when the plan is asked. */
+  const adding = (each: ConfigTemplate): boolean => !isWorkspaceFirst && addsOnly(each, hubId, collectionId);
+  const isBundle = $derived(chosen !== undefined && !isPreviewOnly && adding(chosen));
+  $effect(() => {
+    if (!isBundle) return;
+    return untrack(() => levelRows.open());
+  });
   const samplesOffered = $derived(offersSamples(chosen, hubId));
   const asksGroup = $derived(chosen?.questions?.some((question) => question.kind === 'GROUP') ?? false);
   $effect(() => {
@@ -121,7 +133,7 @@
     const mayChangeWorkspace = holdsHere('STRUCTURE') === true;
     isWorkspaceFirst = startsWithWorkspace(next, hubId ?? collectionId, mayChangeWorkspace);
     try {
-      plan = await config.planTemplate(next.key, undefined, isWorkspaceFirst ? undefined : hubId, answersOf(next.questions, answers), false, isWorkspaceFirst ? undefined : collectionId);
+      plan = await config.planTemplate(next.key, undefined, isWorkspaceFirst ? undefined : hubId, answersOf(next.questions, answers), false, isWorkspaceFirst ? undefined : collectionId, adding(next));
       take = takenFirst(plan.upgrade);
     } catch (error) {
       // The list was read before the workspace's part moved: the refusal says so instead.
@@ -146,7 +158,7 @@
     if (!chosen) return;
     dialogFailure = undefined;
     try {
-      plan = await config.planTemplate(chosen.key, take, isWorkspaceFirst ? undefined : hubId, answersOf(chosen.questions, answers), !isWorkspaceFirst && withSamples, isWorkspaceFirst ? undefined : collectionId);
+      plan = await config.planTemplate(chosen.key, take, isWorkspaceFirst ? undefined : hubId, answersOf(chosen.questions, answers), !isWorkspaceFirst && withSamples, isWorkspaceFirst ? undefined : collectionId, adding(chosen));
     } catch (error) {
       dialogFailure = renderProblem(error as never, messages).message;
     }
@@ -201,7 +213,7 @@
         // The workspace's part is in force: the place's own is planned now, the answers kept.
         isWorkspaceFirst = false;
         acknowledged = false;
-        plan = await config.planTemplate(chosen.key, undefined, hubId, answersOf(chosen.questions, answers), false, collectionId);
+        plan = await config.planTemplate(chosen.key, undefined, hubId, answersOf(chosen.questions, answers), false, collectionId, adding(chosen));
         take = takenFirst(plan.upgrade);
         return;
       }
@@ -274,7 +286,7 @@
     }
     if (!plan.plan_hash) return undefined;
     return {
-      label: t(plan.from_version ? 'app.templates.update_template' : 'app.templates.take_template'),
+      label: t(isBundle ? 'app.bundles.apply' : plan.from_version ? 'app.templates.update_template' : 'app.templates.take_template'),
       isBusy: busy === 'apply',
       disabledReason: needsAcknowledge(plan.flags) && !acknowledged ? t('app.changes.acknowledge_first') : undefined,
       onclick: () => void apply(),
@@ -283,7 +295,7 @@
 </script>
 
 {#if chosen}
-  <Dialog size="l" bind:isOpen title={nameOf(chosen)} dismissLabel={t(plan ? 'app.changes.cancel' : 'app.page.close')} {onClose} {primary}>
+  <Dialog size={isBundle ? 'm' : 'l'} bind:isOpen title={isBundle ? t('app.bundles.title') : nameOf(chosen)} dismissLabel={t(plan ? 'app.changes.cancel' : 'app.page.close')} {onClose} {primary}>
     <div data-template-dialog={chosen.key}>
       <Stack gap="300">
         {#if isWorkspaceFirst}
@@ -292,14 +304,16 @@
           </Banner>
         {/if}
         <div class="beside" data-columns={hasAnswers ? 'two' : 'one'}>
-          <section class="group" aria-label={t('app.templates.creates_title')}>
-            <h3>{t('app.templates.creates_title')}</h3>
-            {#if summaryOf(chosen)}<p class="quiet">{summaryOf(chosen)}</p>{/if}
-            {#if creates.length > 0}<TemplateCreates template={chosen} />{/if}
-            {#if offerOf(chosen) === 'IN_USE'}
-              <p class="quiet" data-template-note>{t('app.templates.in_use', { version: chosen.version })}</p>
-            {/if}
-          </section>
+          {#if !isBundle}
+            <section class="group" aria-label={t('app.templates.creates_title')}>
+              <h3>{t('app.templates.creates_title')}</h3>
+              {#if summaryOf(chosen)}<p class="quiet">{summaryOf(chosen)}</p>{/if}
+              {#if creates.length > 0}<TemplateCreates template={chosen} />{/if}
+              {#if offerOf(chosen) === 'IN_USE'}
+                <p class="quiet" data-template-note>{t('app.templates.in_use', { version: chosen.version })}</p>
+              {/if}
+            </section>
+          {/if}
           {#if plan && hasAnswers}
             <section class="group" aria-label={t('app.templates.answers_title')}>
               <h3>{t('app.templates.answers_title')}</h3>
@@ -346,7 +360,14 @@
         {#if !plan && pending === chosen.key}
           <p class="quiet busy"><Spinner label={t('app.templates.planning')} /> <span>{t('app.templates.planning')}</span></p>
         {/if}
-        {#if plan}
+        {#if plan && isBundle && hubId && needed.length === 0 && plan.refusals.length === 0}
+          <BundlePlan {hubId} {plan} {chosen} {choices} levels={levelRows.inUse} {nameOf} onchoose={(next) => void start(next)} />
+          <PlanReach reach={plan.reach} />
+          {#if needsAcknowledge(plan.flags)}
+            <Checkbox label={t('app.changes.acknowledge')} checked={acknowledged}
+              onchange={(event: Event) => (acknowledged = (event.currentTarget as HTMLInputElement).checked)} />
+          {/if}
+        {:else if plan}
           <section class="group" aria-label={t('app.templates.changes_title')} data-template-plan>
             <h3>{t('app.templates.changes_title')}</h3>
             {#if plan.from_version}
@@ -400,6 +421,7 @@
       </Stack>
     </div>
     {#snippet actions()}
+      {#if isBundle && plan && chosen}<span class="from" data-bundle-from>{t('app.bundles.from', { template: nameOf(chosen) })}</span>{/if}
       <Button tone="subtle" onclick={() => (isOpen = false)}>{t(plan ? 'app.changes.cancel' : 'app.page.close')}</Button>
     {/snippet}
   </Dialog>
@@ -411,6 +433,7 @@
   .group { display: grid; gap: var(--sp-100); min-inline-size: 0; }
   .group h3 { margin: 0; font-size: var(--fs-100); font-weight: var(--fw-semibold); }
   .quiet { margin: 0; color: var(--text-secondary); max-width: 64ch; }
+  .from { margin-inline-end: auto; align-self: center; color: var(--text-subtle); font-size: var(--fs-075); }
   .busy { display: flex; gap: var(--sp-100); align-items: center; }
   .questions { display: grid; gap: var(--sp-100); }
   .create-group { display: flex; flex-wrap: wrap; align-items: end; gap: var(--sp-100); }

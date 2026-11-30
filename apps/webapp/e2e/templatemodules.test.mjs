@@ -190,7 +190,6 @@ function hubTemplate({ workspaceOn, hubOff, workspaceTook }) {
   const answer = (method, path, query, body) => {
     if (path === '/containers' && method === 'GET') return { json: { ...PAGE, data: query.get('type') === 'HUB' ? hubs : [] } };
     if (path === '/config/templates' && method === 'GET') return { json: { data: [{ ...PROJECT, workspace_first: !took }] } };
-    if (path === `/hubs/${HUB.id}/sample-entries` && method === 'GET') return { json: { samples: [] } };
     if (path === `/config/templates/${PROJECT.key}:plan` && method === 'POST') {
       const hubId = body?.hub_id ?? null;
       const collectionId = body?.collection_id ?? null;
@@ -245,7 +244,9 @@ async function openForHub(browser, t, state, { isCollection = false, locale = 'e
   } else {
     await walk.page.goto(`${served.origin}/hubs/${HUB.id}/settings/template?template=${PROJECT.key}`);
   }
-  const dialog = walk.page.getByRole('dialog', { name });
+  // A hub's own part is a bundle (UC-WRK-50 check 12), titled *Add a bundle to this hub* once the
+  // workspace's part is in force: the hub's dialog is the one dialog, whatever its title.
+  const dialog = isCollection ? walk.page.getByRole('dialog', { name }) : walk.page.getByRole('dialog');
   await dialog.waitFor({ timeout: 15_000 });
   return { ...walk, dialog, hubHas: shared.hubHas, switches: () => walk.written.filter((each) => each.method === 'PUT').map((each) => ({ path: each.path, body: each.body })) };
 }
@@ -262,7 +263,7 @@ test('chromium: a template taken for a hub names that hub in the workspace part\
   assert.deepEqual(applies()[0].module_hub_ids, [HUB.id], 'the workspace part left without the hub it was taken for');
   assert.equal(applies()[0].hub_id, undefined);
   assert.equal(await dialog.locator('[data-template-needs-modules]').count(), 0, 'the hub was left without the product its template switches on');
-  await dialog.getByRole('button', { name: 'Take template' }).click();
+  await dialog.getByRole('button', { name: 'Add', exact: true }).click();
   await dialog.waitFor({ state: 'hidden', timeout: 10_000 });
   assert.deepEqual(applies().map((each) => each.hub_id ?? ''), ['', HUB.id]);
   assert.equal(applies()[1].module_hub_ids, undefined, 'the hub\'s own part names hubs');
@@ -295,7 +296,7 @@ for (const [workspaceOn, expected, words, said] of [
     assert.deepEqual(switches(), [{ path: '/tenant/modules/PLANNING', body: { switch: 'ON', ...expected } }]);
     assert.equal(hubHas(HUB.id), true, 'the hub still lacks the product');
     assert.equal(hubHas(GARDEN.id), garden, 'a hub nobody chose changed');
-    await dialog.getByRole('button', { name: 'Take template' }).click();
+    await dialog.getByRole('button', { name: 'Add', exact: true }).click();
     await dialog.waitFor({ state: 'hidden', timeout: 10_000 });
     assert.deepEqual(errors(), []);
   });
@@ -329,7 +330,7 @@ test('chromium: a hub owner who may not shape the workspace switches the product
   await dialog.getByText('Adds the workflow “scrum”').waitFor({ timeout: 10_000 });
   assert.deepEqual(switches(), [{ path: '/tenant/modules/PLANNING', body: { switch: 'ON', hub_id: HUB.id } }]);
   assert.equal(hubHas(HUB.id), true);
-  await dialog.getByRole('button', { name: 'Take template' }).click();
+  await dialog.getByRole('button', { name: 'Add', exact: true }).click();
   await dialog.waitFor({ state: 'hidden', timeout: 10_000 });
   assert.deepEqual(errors(), []);
 });
