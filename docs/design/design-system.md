@@ -614,7 +614,8 @@ Every routed view renders exactly one page kind; the kinds take compositions in 
   `ResourceGrid` and `ResourceCard` (items flat on the canvas), `SettingsSection` and `SettingRow`
   (one region of rows, the control at its `layout.field.*` width; the only section of a page keeps
   its heading for assistive technology alone, `isTitleHidden`, so the page's title is not said
-  twice), `BlockList` (one line per
+  twice; a section of cards that carry their own hairline, `content="cards"`, sets them on the
+  canvas with no frame around them), `BlockList` (one line per
   block, a block opens its dialog), `FormLayout` and `FormSection` (one column in a dialog, regions
   of `SettingRow`s on a page), `RecordHead`, `DangerZone` and `SummaryCard`.
 * **L4 page kinds** — `ListPage`, `RecordPage`, `SettingsLayout`, `EditorPage`, `OverviewPage`,

@@ -2,11 +2,11 @@
 // Copyright (c) 2026 Jérôme Bastian Winkel
 
 import type { Story, StoryMeta } from '../workbench/lib/story.ts';
-import SignInSection from './_SignInSection.svelte';
+import SettingsSectionDemo from './_SettingsSectionDemo.svelte';
 
 export default {
   title: 'Wave 6 · Compositions/SettingsSection',
-  component: SignInSection,
+  component: SettingsSectionDemo,
   status: 'draft',
   axes: ['theme', 'dir', 'text', 'density', 'zoom'],
 } satisfies StoryMeta;
@@ -29,4 +29,11 @@ export const titleHidden: Story = {
   about:
     'Where the page’s own title already names the section, its heading is read by assistive technology only and the sentence stands first; the outline keeps the heading, so the regions below stay third-level.',
   args: { isTitleHidden: true },
+};
+
+export const cards: Story = {
+  name: 'Cards on the canvas',
+  about:
+    'A hub’s Settings → Products (scene #s10f): the section holds product cards, each with its own hairline, so the region draws no frame around them and they stand on the canvas under the heading (`content="cards"`).',
+  args: { content: 'cards' },
 };

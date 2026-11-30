@@ -8,7 +8,7 @@
 
   import { untrack } from 'svelte';
 
-  import { EmptyState, ReadOnlyNotice, Skeleton } from '@hubtask/design-system/components';
+  import { EmptyState, ReadOnlyNotice, SettingsSection, Skeleton } from '@hubtask/design-system/components';
   import type { PageHead } from '@hubtask/design-system/components';
   import type { DeskLogo } from '@hubtask/sync-engine';
 
@@ -184,7 +184,10 @@
     <LazyView load={settingsParts.PlacePolicies} props={{ container, path: containerPath, role: structureRole }} />
   {/snippet}
   {#snippet modulesTab()}
-    <LazyView load={settingsParts.ModuleSwitches} props={{ hubId: container.id, onnavigate }} />
+    <!-- The products as cards on the canvas under the section's heading (#s10f). -->
+    <SettingsSection title={t('app.settings.section_products')} content="cards">
+      <LazyView load={settingsParts.ModuleSwitches} props={{ hubId: container.id, onnavigate }} />
+    </SettingsSection>
   {/snippet}
   {#snippet calendarsTab()}
     <LazyView load={settingsParts.HubCalendars} props={{ hubId: container.id, mayShape }} />

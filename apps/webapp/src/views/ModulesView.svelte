@@ -46,8 +46,11 @@
   back={{ label: t('app.admin.title'), onback: () => onnavigate?.('/administration') }}
 >
   <!-- Switches that act at once, so no save bar (PS-10). The page's title names its one section. -->
-  <SettingsSection {title} isTitleHidden description={t('app.products.intro')}>
+  <SettingsSection {title} isTitleHidden content="cards" description={t('app.products.intro')}>
     <ModuleSwitches {onnavigate} bind:isFileOpen isTriggerHidden={fileAction !== undefined} />
-    {#if isModuleOn('PLANNING', manifest.value?.modules_on)}<WorkspaceTolerance />{/if}
   </SettingsSection>
+  <!-- A setting row, not a card: it keeps the region's frame in a section of its own. -->
+  {#if isModuleOn('PLANNING', manifest.value?.modules_on)}
+    <SettingsSection title={t('app.products.planning.name')}><WorkspaceTolerance /></SettingsSection>
+  {/if}
 </SettingsLayout>

@@ -64,6 +64,10 @@ function productsBackend() {
   };
 }
 
+/** The region a product's card stands in: its frame and its surface (SettingsSection, `content="cards"`). */
+const regionOf = (page, name) => page.getByRole('article').filter({ has: page.getByRole('heading', { name, exact: true }) }).first()
+  .evaluate((card) => { const region = card.closest('[data-content]'); const style = region ? getComputedStyle(region) : undefined; return { border: style?.borderTopWidth, background: style?.backgroundColor }; });
+
 async function products(browser) {
   const walk = await productWalk(browser, { modules: ['WORKFLOWS', 'PLANNING', 'TIME'], answer: productsBackend() });
   await walk.page.goto(`${served.origin}/administration/modules`);
@@ -85,6 +89,8 @@ test('chromium: Administration → Products shows Lists and Notes first, Always 
   const drawn = await page.getByRole('heading', { name: 'Products', exact: true }).evaluateAll((all) => all.filter((each) => each.getBoundingClientRect().width > 1).length);
   assert.equal(drawn, 1, 'the page says Products twice on screen');
   assert.equal(await page.getByRole('heading', { level: 2, name: 'Products', exact: true }).count(), 1, 'the section lost its heading');
+  // The cards stand on the canvas: the section draws no frame around them (#s10h).
+  assert.deepEqual(await regionOf(page, 'Lists'), { border: '0px', background: 'rgba(0, 0, 0, 0)' }, 'the cards stand in a framed region');
   // The chevron stands after the word Options (#s10h).
   const last = await page.locator('[data-module="PLANNING"]').getByRole('button', { name: 'Options', exact: true }).evaluate((button) => button.lastElementChild?.tagName.toLowerCase());
   assert.equal(last, 'svg', 'the chevron does not stand after Options');
@@ -217,6 +223,9 @@ test('chromium: a hub\'s Settings → Products says where it started, Lists and 
   t.after(walk.close);
   const { page } = walk;
   await page.locator('[data-started-from]').getByText('Started from: Kanban team · 2 changes since').waitFor({ timeout: 5_000 });
+  // The section's heading names it, and the cards stand on the canvas without a frame (#s10f).
+  assert.equal(await page.getByRole('heading', { level: 2, name: 'Products', exact: true }).count(), 1, 'the section has no heading');
+  assert.deepEqual(await regionOf(page, 'Lists'), { border: '0px', background: 'rgba(0, 0, 0, 0)' }, 'the cards stand in a framed region');
   const names = await page.getByRole('article').getByRole('heading', { level: 3 }).allTextContents();
   assert.deepEqual(names.slice(0, 5), ['Lists', 'Notes', 'Workflows', 'Planning', 'Wiki'], 'the base does not stand first, or a product not in use stands among those in use');
   const base = page.locator('[data-base]');

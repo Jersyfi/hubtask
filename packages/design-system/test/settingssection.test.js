@@ -29,3 +29,12 @@ test('the section hands the question to its heading, and its acts only when it h
   assert.match(markupOf(section), /acts=\{viewAsFile \? file : undefined\}/,
     'an empty acts snippet would keep a line under a hidden title');
 });
+
+test('cards on the canvas stand in the region without its frame', () => {
+  const section = read('SettingsSection.svelte');
+  assert.match(section, /content\?: 'rows' \| 'cards'/);
+  assert.match(markupOf(section), /<div class="region" data-content=\{content\}>/);
+  const style = section.slice(section.indexOf('<style>'));
+  assert.match(style, /\.region\[data-content='cards'\] \{[^}]*border: 0;[^}]*background: none;[^}]*overflow: visible;/,
+    'the cards carry their own hairline; a frame around them would draw a second one');
+});
