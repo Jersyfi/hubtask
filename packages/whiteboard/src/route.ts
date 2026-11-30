@@ -26,8 +26,11 @@ export interface Path {
 /** How far an angled route runs straight out of a side before it turns (`L`). */
 export const STUB = 24;
 
-/** The samples of a curve, for hitting it and for its label's place. */
+/** The fewest and the most samples of a curve, for hitting it and for its label's place. */
 const CURVE_SAMPLES = 16;
+const MAX_CURVE_SAMPLES = 1024;
+/** The samples of a rounded corner. */
+const CORNER_SAMPLES = 6;
 
 const pointBox = (p: Point): Box => ({ left: p.x, top: p.y, right: p.x, bottom: p.y });
 
@@ -115,6 +118,94 @@ function across(aLow: number, aHigh: number, bLow: number, bHigh: number, forwar
   return forward ? Math.max(aHigh, bHigh) + STUB : Math.min(aLow, bLow) - STUB;
 }
 
+/**
+ * Whether the segment from p to q runs through the inside of a box (its edge not counted): the
+ * slab test, the box drawn in by half a unit so a route along an edge or from an end on it passes.
+ */
+function crossesInside(p: Point, q: Point, b: Box): boolean {
+  const left = b.left + 0.5;
+  const right = b.right - 0.5;
+  const top = b.top + 0.5;
+  const bottom = b.bottom - 0.5;
+  if (left >= right || top >= bottom) return false;
+  let t0 = 0;
+  let t1 = 1;
+  const dx = q.x - p.x;
+  const dy = q.y - p.y;
+  for (const [d, low, high, at] of [[dx, left, right, p.x], [dy, top, bottom, p.y]] as const) {
+    if (d === 0) {
+      if (at <= low || at >= high) return false;
+      continue;
+    }
+    const a = (low - at) / d;
+    const b2 = (high - at) / d;
+    t0 = Math.max(t0, Math.min(a, b2));
+    t1 = Math.min(t1, Math.max(a, b2));
+    if (t0 >= t1) return false;
+  }
+  return t1 - t0 > 1e-9;
+}
+
+/** Whether a line through points runs through the inside of either end object. */
+function entersEnds(points: readonly Point[], s: End, e: End): boolean {
+  for (let k = 1; k < points.length; k++) {
+    const p = points[k - 1] as Point;
+    const q = points[k] as Point;
+    if (crossesInside(p, q, s.box) || crossesInside(p, q, e.box)) return true;
+  }
+  return false;
+}
+
+/** Whether an end stands on an object rather than free, so the route must leave it along its normal. */
+const isHeld = (end: End) => end.box.right > end.box.left || end.box.bottom > end.box.top;
+
+/** Whether a route leaves its start along the start's normal and comes into its end against the end's. */
+function leavesAndEnters(points: readonly Point[], s: End, e: End): boolean {
+  const way = (p: Point, q: Point) => axis({ x: q.x - p.x, y: q.y - p.y });
+  const first = way(points[0] as Point, points[1] as Point);
+  const last = way(points.at(-2) as Point, points.at(-1) as Point);
+  const ns = axis(s.normal);
+  const ne = axis(e.normal);
+  return (!isHeld(s) || (first.x === ns.x && first.y === ns.y)) && (!isHeld(e) || (last.x === -ne.x && last.y === -ne.y));
+}
+
+/**
+ * The angled route (§6.2): the table's row, where it keeps out of both end objects; else the
+ * shortest of the routes at right angles, with up to three bends between the stubs, that leave and
+ * enter along the ends' normals and keep out of them, a bend counting as a stub's length. Where none does (objects that overlap), the row.
+ */
+function elbowRoute(s: End, e: End): Point[] {
+  const row = tidied(elbowPoints(s, e));
+  if (!entersEnds(row, s, e)) return row;
+  const ns = axis(s.normal);
+  const ne = axis(e.normal);
+  const a = s.at;
+  const b = e.at;
+  const s1 = plus(a, ns, STUB);
+  const e1 = plus(b, ne, STUB);
+  const between = (low1: number, high1: number, low2: number, high2: number) =>
+    (high1 <= low2 ? [(high1 + low2) / 2] : high2 <= low1 ? [(high2 + low1) / 2] : []);
+  const xs = [s1.x, e1.x, (a.x + b.x) / 2, ...between(s.box.left, s.box.right, e.box.left, e.box.right),
+    Math.min(s.box.left, e.box.left) - STUB, Math.max(s.box.right, e.box.right) + STUB];
+  const ys = [s1.y, e1.y, (a.y + b.y) / 2, ...between(s.box.top, s.box.bottom, e.box.top, e.box.bottom),
+    Math.min(s.box.top, e.box.top) - STUB, Math.max(s.box.bottom, e.box.bottom) + STUB];
+  let best: { points: Point[]; score: number } | undefined;
+  for (const from of [s1, a]) {
+    for (const to of [e1, b]) {
+      const joins: Point[][] = [[{ x: from.x, y: to.y }], [{ x: to.x, y: from.y }],
+        ...xs.map((x) => [{ x, y: from.y }, { x, y: to.y }]), ...ys.map((y) => [{ x: from.x, y }, { x: to.x, y }]),
+        ...xs.flatMap((x) => ys.flatMap((y) => [[{ x: from.x, y }, { x, y }, { x, y: to.y }], [{ x, y: from.y }, { x, y }, { x: to.x, y }]]))];
+      for (const join of joins) {
+        const points = tidied([a, ...(from === a ? [] : [from]), ...join, ...(to === b ? [] : [to]), b]);
+        if (points.length < 2 || entersEnds(points, s, e) || !leavesAndEnters(points, s, e)) continue;
+        const score = lengthOf(points) + STUB * (points.length - 2);
+        if (!best || score < best.score - 1e-9) best = { points, score };
+      }
+    }
+  }
+  return best?.points ?? row;
+}
+
 /** Points in a row on one line merged, and steps shorter than half a unit dropped. */
 export function tidied(points: readonly Point[]): Point[] {
   const out: Point[] = [];
@@ -160,29 +251,76 @@ function routed(c: Element, byId: ReadonlyMap<string, Element>): Path {
   const [s, e] = endsOf(c, byId);
   switch (c.route) {
     case 'ELBOW': {
-      const points = tidied(elbowPoints(s, e));
+      const points = elbowRoute(s, e);
       return { d: `M ${points.map((p) => `${r1(p.x)} ${r1(p.y)}`).join(' L ')}`, points, length: lengthOf(points) };
     }
     case 'CURVED': {
-      const k = Math.max(40, Math.hypot(e.at.x - s.at.x, e.at.y - s.at.y) / 2);
-      const c1 = plus(s.at, s.normal, k);
-      const c2 = plus(e.at, e.normal, k);
-      const points = Array.from({ length: CURVE_SAMPLES + 1 }, (_, i) => {
-        const t = i / CURVE_SAMPLES;
-        const u = 1 - t;
-        return {
-          x: u ** 3 * s.at.x + 3 * u * u * t * c1.x + 3 * u * t * t * c2.x + t ** 3 * e.at.x,
-          y: u ** 3 * s.at.y + 3 * u * u * t * c1.y + 3 * u * t * t * c2.y + t ** 3 * e.at.y,
-        };
-      });
-      const d = `M ${r1(s.at.x)} ${r1(s.at.y)} C ${r1(c1.x)} ${r1(c1.y)} ${r1(c2.x)} ${r1(c2.y)} ${r1(e.at.x)} ${r1(e.at.y)}`;
-      return { d, points, length: lengthOf(points) };
+      const curve = cubic(s, e);
+      return entersEnds(curve.points, s, e) ? rounded(elbowRoute(s, e)) : curve;
     }
     default: {
       const points = [s.at, e.at];
       return { d: `M ${r1(s.at.x)} ${r1(s.at.y)} L ${r1(e.at.x)} ${r1(e.at.y)}`, points, length: lengthOf(points) };
     }
   }
+}
+
+/** The longest step between a curve's samples, in board units: a press on the drawn curve lands within reach of them. */
+const CURVE_STEP = 8;
+
+/**
+ * The curved route's cubic (§6.2): control points `k` beyond each end along its normal. It is
+ * sampled at most `CURVE_STEP` apart along its control polygon, which is never shorter than the
+ * curve, so hitting it and its label's place follow the curve drawn at any length.
+ */
+function cubic(s: End, e: End): Path {
+  const k = Math.max(40, Math.hypot(e.at.x - s.at.x, e.at.y - s.at.y) / 2);
+  const c1 = plus(s.at, s.normal, k);
+  const c2 = plus(e.at, e.normal, k);
+  const hull = lengthOf([s.at, c1, c2, e.at]);
+  const n = Math.max(CURVE_SAMPLES, Math.min(MAX_CURVE_SAMPLES, Math.ceil(hull / CURVE_STEP)));
+  const points = Array.from({ length: n + 1 }, (_, i) => {
+    const t = i / n;
+    const u = 1 - t;
+    return {
+      x: u ** 3 * s.at.x + 3 * u * u * t * c1.x + 3 * u * t * t * c2.x + t ** 3 * e.at.x,
+      y: u ** 3 * s.at.y + 3 * u * u * t * c1.y + 3 * u * t * t * c2.y + t ** 3 * e.at.y,
+    };
+  });
+  const d = `M ${r1(s.at.x)} ${r1(s.at.y)} C ${r1(c1.x)} ${r1(c1.y)} ${r1(c2.x)} ${r1(c2.y)} ${r1(e.at.x)} ${r1(e.at.y)}`;
+  return { d, points, length: lengthOf(points) };
+}
+
+/**
+ * A curve that would run through one of its end objects (sides that face away from each other)
+ * follows the angled route instead, its corners rounded: it leaves and enters along the sides'
+ * normals and bends round the objects, never through them.
+ */
+function rounded(corners: readonly Point[]): Path {
+  const first = corners[0] as Point;
+  const points: Point[] = [first];
+  let d = `M ${r1(first.x)} ${r1(first.y)}`;
+  for (let k = 1; k < corners.length - 1; k++) {
+    const before = corners[k - 1] as Point;
+    const at = corners[k] as Point;
+    const after = corners[k + 1] as Point;
+    const into = Math.hypot(at.x - before.x, at.y - before.y);
+    const out = Math.hypot(after.x - at.x, after.y - at.y);
+    const r = Math.min(STUB, into / 2, out / 2);
+    const p = { x: at.x + ((before.x - at.x) * r) / into, y: at.y + ((before.y - at.y) * r) / into };
+    const q = { x: at.x + ((after.x - at.x) * r) / out, y: at.y + ((after.y - at.y) * r) / out };
+    d += ` L ${r1(p.x)} ${r1(p.y)} Q ${r1(at.x)} ${r1(at.y)} ${r1(q.x)} ${r1(q.y)}`;
+    points.push(p);
+    for (let i = 1; i <= CORNER_SAMPLES; i++) {
+      const t = i / CORNER_SAMPLES;
+      const u = 1 - t;
+      points.push({ x: u * u * p.x + 2 * u * t * at.x + t * t * q.x, y: u * u * p.y + 2 * u * t * at.y + t * t * q.y });
+    }
+  }
+  const last = corners.at(-1) as Point;
+  d += ` L ${r1(last.x)} ${r1(last.y)}`;
+  points.push(last);
+  return { d, points, length: lengthOf(points) };
 }
 
 /** The point a share of the way along a path; half way is where its label stands (§6.4). */

@@ -118,10 +118,48 @@ test('the router always ends, with finite points and a bounded count, for any ob
       x: coordinate(), y: coordinate(), width: (random() - 0.5) * 2 * MAX_SIZE, height: (random() - 0.5) * 2 * MAX_SIZE,
     });
     const path = routeOf(c, byId(a, b));
-    assert.ok(path.points.length >= 2 && path.points.length <= 17, `case ${k}: ${path.points.length} points`);
+    assert.ok(path.points.length >= 2 && path.points.length <= 1025, `case ${k}: ${path.points.length} points`);
     for (const p of path.points) assert.ok(Number.isFinite(p.x) && Number.isFinite(p.y), `case ${k}: ${JSON.stringify(c)}`);
     assert.ok(Number.isFinite(path.length) && !path.d.includes('NaN') && !path.d.includes('Infinity'), `case ${k}`);
     assert.equal(connectorPoints(c, byId(a, b)).length, path.points.length);
+  }
+});
+
+/** Whether a point lies inside a box by more than a unit, its edge not counted. */
+const within = (b: { x: number; y: number; width: number; height: number }, p: Point) =>
+  p.x > b.x + 1 && p.x < b.x + b.width - 1 && p.y > b.y + 1 && p.y < b.y + b.height - 1;
+
+/** The points along a route's line, a unit or less apart. */
+function along(points: readonly Point[]): Point[] {
+  const out: Point[] = [];
+  for (let k = 1; k < points.length; k++) {
+    const p = points[k - 1] as Point;
+    const q = points[k] as Point;
+    const n = Math.max(1, Math.ceil(Math.hypot(q.x - p.x, q.y - p.y)));
+    for (let i = 0; i <= n; i++) out.push({ x: p.x + ((q.x - p.x) * i) / n, y: p.y + ((q.y - p.y) * i) / n });
+  }
+  return out;
+}
+
+test('an angled or curved route never runs through its own end objects, at any gap and any sides (§6.2)', () => {
+  const random = seeded(11);
+  const sides: (Side | null)[] = [...SIDES, null];
+  for (let k = 0; k < 6_000; k++) {
+    const a = shape('a', 0, 0, { width: 40 + random() * 200, height: 40 + random() * 200 });
+    // Close gaps of 5, 15 and 30 units on each side, and anywhere around.
+    const gap = [5, 15, 30, random() * 400][k % 4] as number;
+    const w = 40 + random() * 200;
+    const h = 40 + random() * 200;
+    const across = (random() - 0.5) * 300;
+    const place = [
+      { x: a.width + gap, y: across }, { x: -w - gap, y: across }, { x: across, y: a.height + gap }, { x: across, y: -h - gap },
+    ][k % 4 === 3 ? Math.floor(random() * 4) : Math.floor(random() * 4)] as Point;
+    const b = shape('b', place.x, place.y, { width: w, height: h });
+    for (const route of ['ELBOW', 'CURVED'] as const) {
+      const c = line({ route, from_side: sides[Math.floor(random() * 5)] ?? null, to_side: sides[Math.floor(random() * 5)] ?? null });
+      const inside = along(routeOf(c, byId(a, b)).points).find((p) => within(a, p) || within(b, p));
+      assert.equal(inside, undefined, `case ${k}: ${route} ${c.from_side}→${c.to_side} ${JSON.stringify([a, b])}`);
+    }
   }
 });
 
