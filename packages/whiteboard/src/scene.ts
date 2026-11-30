@@ -17,6 +17,7 @@
 
 import * as Y from 'yjs';
 
+import { ends } from './geometry.ts';
 import { SceneIndex, type Ranked } from './sceneindex.ts';
 
 export type ElementKind = 'STICKY' | 'SHAPE' | 'TEXT' | 'CONNECTOR' | 'FRAME' | 'CARD' | 'STROKE' | 'LINK' | 'IMAGE' | 'FILE';
@@ -285,11 +286,16 @@ export class Board {
     return true;
   }
 
-  /** Changes some fields of an object; `null` clears one. */
-  update(id: string, patch: Partial<Omit<Element, 'id'>>): void {
+  /**
+   * Changes some fields of an object; `null` clears one. A locked object takes nothing but its
+   * lock (W-10): answers whether the change was written.
+   */
+  update(id: string, patch: Partial<Omit<Element, 'id'>>): boolean {
     const stored = this.#map.get(id);
-    if (!stored) return;
+    if (!stored) return false;
+    if (stored.get('locked') === true && Object.keys(patch).some((key) => key !== 'locked')) return false;
     this.doc.transact(() => write(stored, patch));
+    return true;
   }
 
   /** Puts several objects on top of the others in one change, in their order, made by `by` when named. */
@@ -308,12 +314,12 @@ export class Board {
     return true;
   }
 
-  /** Puts objects into one new group, or takes them out of theirs with `null`. */
+  /** Puts objects into one new group, or takes them out of theirs with `null`; a locked one keeps its group (W-10). */
   group(ids: readonly string[], group: string | null): void {
     this.doc.transact(() => {
       for (const id of ids) {
         const stored = this.#map.get(id);
-        if (!stored || stored.get('kind') === 'CONNECTOR') continue;
+        if (!stored || stored.get('kind') === 'CONNECTOR' || stored.get('locked') === true) continue;
         if (group) stored.set('group', group);
         else stored.delete('group');
       }
@@ -332,30 +338,55 @@ export class Board {
     });
   }
 
-  /** Takes objects off the board, and every connector attached to one of them. */
-  remove(ids: readonly string[]): void {
-    const gone = new Set(ids);
+  /**
+   * Takes objects off the board, and every connector attached to one of them; a locked object
+   * stays (W-10). A locked connector whose end goes keeps that end free at the point it last had
+   * (`specification-client.md` §5.4). Answers what was removed.
+   */
+  remove(ids: readonly string[]): string[] {
+    const gone = new Set(ids.filter((id) => this.#map.has(id) && this.#map.get(id)?.get('locked') !== true));
+    const byId = new Map(this.elements().map((e) => [e.id, e]));
     this.doc.transact(() => {
       this.#map.forEach((stored, id) => {
-        if (stored.get('kind') === 'CONNECTOR' && (gone.has(String(stored.get('from') ?? '')) || gone.has(String(stored.get('to') ?? '')))) {
-          gone.add(id);
-        }
+        if (stored.get('kind') !== 'CONNECTOR' || gone.has(id)) return;
+        const from = gone.has(String(stored.get('from') ?? ''));
+        const to = gone.has(String(stored.get('to') ?? ''));
+        if (!from && !to) return;
+        if (stored.get('locked') !== true) { gone.add(id); return; }
+        const line = byId.get(id);
+        if (!line) return;
+        // Free ends stand at (x, y) and (x + width, y + height); a held end keeps its object.
+        const [a, b] = ends(line, byId);
+        const start = from ? a : { x: Number(stored.get('x') ?? 0), y: Number(stored.get('y') ?? 0) };
+        const end = to ? b : { x: start.x + Number(stored.get('width') ?? 0), y: start.y + Number(stored.get('height') ?? 0) };
+        if (from) { stored.delete('from'); stored.set('x', start.x); stored.set('y', start.y); }
+        if (to) stored.delete('to');
+        stored.set('width', end.x - start.x);
+        stored.set('height', end.y - start.y);
       });
       for (const id of gone) this.#map.delete(id);
     });
+    return [...gone];
   }
 
+  /** On top of its layer: frames among frames, the rest among the rest (§3.3). */
   front(id: string): void {
     const stored = this.#map.get(id);
     if (stored) stored.set('z', this.#top() + 1);
   }
 
+  /** Under everything else of its layer. */
   back(id: string): void {
     const stored = this.#map.get(id);
     if (!stored) return;
     let low = 0;
     this.#map.forEach((other) => (low = Math.min(low, Number(other.get('z') ?? 0))));
     stored.set('z', low - 1);
+  }
+
+  /** Sets an object's place in the drawing order of its layer (`SceneIndex.zFor`). */
+  setZ(id: string, z: number): void {
+    this.#map.get(id)?.set('z', z);
   }
 
   /**

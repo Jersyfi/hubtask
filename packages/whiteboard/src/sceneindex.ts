@@ -3,17 +3,25 @@
 
 /**
  * A board's objects in drawing order, kept up to date by the objects that changed instead of a
- * full sort per change (`specification-client.md` §5.9, A-6). The order is the live document's:
- * by `z`, ties broken by identifier, the last on top - the order `Board.elements()` answers.
+ * full sort per change (`specification-client.md` §5.9, A-6). The order is two layers (§3.3):
+ * every frame, then every other object, each by `z`, ties broken by identifier, the last on top -
+ * the order `Board.elements()` answers. A frame so lies under what it holds whenever it is drawn.
  */
 
+import { box, type Box } from './geometry.ts';
 import type { Element } from './scene.ts';
 
 /** An object and its place in the order, as the live document holds it. */
 export interface Ranked { element: Element; z: number }
 
+/** The layer an object is drawn in: frames first. */
+const layerOf = (e: Element): number => (e.kind === 'FRAME' ? 0 : 1);
+
+/** Where an order command puts an object: on top of its layer, one step up, one down, under all. */
+export type Order = 'front' | 'forward' | 'backward' | 'back';
+
 function before(a: Ranked, b: Ranked): number {
-  return a.z - b.z || (a.element.id < b.element.id ? -1 : a.element.id > b.element.id ? 1 : 0);
+  return layerOf(a.element) - layerOf(b.element) || a.z - b.z || (a.element.id < b.element.id ? -1 : a.element.id > b.element.id ? 1 : 0);
 }
 
 export class SceneIndex {
@@ -40,7 +48,7 @@ export class SceneIndex {
     const inserts: Ranked[] = [];
     for (const [id, next] of changed) {
       const was = this.#byId.get(id);
-      if (next && was && next.z === was.z) {
+      if (next && was && next.z === was.z && layerOf(next.element) === layerOf(was.element)) {
         rows[this.#rankOf(id)] = next;
         this.#byId.set(id, next);
         continue;
@@ -109,6 +117,46 @@ export class SceneIndex {
       this.#attached = attached;
     }
     return this.#attached.get(id) ?? [];
+  }
+
+  /** The frames whose box wholly holds a box, in drawing order: the frames an object lies in (§5.5). */
+  framesHolding(area: Box): readonly Element[] {
+    const held: Element[] = [];
+    for (const { element } of this.#rows) {
+      if (element.kind !== 'FRAME') break;
+      const b = box(element);
+      if (area.left >= b.left && area.top >= b.top && area.right <= b.right && area.bottom <= b.bottom) held.push(element);
+    }
+    return held;
+  }
+
+  /**
+   * The `z` an order command gives an object, among the objects of its layer (§5.6); undefined
+   * where it already stands so. *Forward* puts it just above the next object above it whose box
+   * overlaps it, *Backward* just under the next one below.
+   */
+  zFor(id: string, how: Order): number | undefined {
+    const row = this.#byId.get(id);
+    if (!row) return undefined;
+    const layer = this.#rows.filter((each) => layerOf(each.element) === layerOf(row.element));
+    const at = layer.indexOf(row);
+    const top = layer.at(-1) as Ranked;
+    const low = layer[0] as Ranked;
+    if (how === 'front') return top === row ? undefined : top.z + 1;
+    if (how === 'back') return low === row ? undefined : low.z - 1;
+    const own = box(row.element);
+    const meets = (other: Ranked) => {
+      const b = box(other.element);
+      return b.left <= own.right && b.right >= own.left && b.top <= own.bottom && b.bottom >= own.top;
+    };
+    const step = how === 'forward' ? 1 : -1;
+    for (let k = at + step; k >= 0 && k < layer.length; k += step) {
+      const next = layer[k] as Ranked;
+      if (!meets(next)) continue;
+      const after = layer[k + step];
+      return after ? (next.z + after.z) / 2 : next.z + step;
+    }
+    return undefined;
   }
 
   #rankOf(id: string): number {

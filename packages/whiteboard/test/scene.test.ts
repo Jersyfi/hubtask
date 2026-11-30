@@ -241,7 +241,10 @@ test('keeps a kind it does not know with all its members, and never changes them
   board.move(['t'], 20, 0);
   board.update('t', { locked: true });
   assert.deepEqual(board.scene()[0], { ...newer.table, x: 20, locked: true });
-  board.remove(['t']);
+  // Locked, it stays (W-10); unlocked, it goes.
+  assert.deepEqual(board.remove(['t']), []);
+  board.update('t', { locked: false });
+  assert.deepEqual(board.remove(['t']), ['t']);
   assert.equal(board.size, 0);
 });
 
@@ -253,4 +256,25 @@ test('a change is reported as this device\'s own unless another writer made it o
   bert.add(sticky('b'));
   anna.add(sticky('a'));
   assert.deepEqual(seen, [false, true, false]);
+});
+
+test('refuses a locked object: update but its lock, remove, group leave it; a locked connector\'s end becomes free (W-10)', () => {
+  const board = new Board(new Y.Doc());
+  board.addAll([sticky('a'), { ...sticky('b', 400), locked: true }, sticky('c', 800)]);
+  board.add({ id: 'l', kind: 'CONNECTOR', from: 'a', to: 'c', x: 0, y: 0, width: 0, height: 0, locked: true });
+  assert.equal(board.update('b', { text: 'changed', rotation: 30 }), false);
+  assert.equal(board.get('b')?.text, 'b');
+  board.group(['a', 'b'], 'g1');
+  assert.equal(board.get('a')?.group, 'g1');
+  assert.equal(board.get('b')?.group, undefined, 'a locked object joined a group');
+  assert.deepEqual(board.remove(['a', 'b']), ['a'], 'the locked one went, or the locked line with its end');
+  assert.ok(board.get('b'));
+  const line = board.get('l');
+  // Its start was on the note's outline facing the other end: it stays there, free.
+  assert.equal(line?.from, undefined);
+  assert.equal(line?.to, 'c');
+  assert.deepEqual([line?.x, line?.y], [160, 80]);
+  assert.equal(board.update('b', { locked: false }), true);
+  assert.equal(board.update('b', { rotation: 30 }), true);
+  assert.equal(board.get('b')?.rotation, 30);
 });

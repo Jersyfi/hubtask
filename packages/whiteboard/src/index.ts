@@ -14,7 +14,7 @@ export {
 export type { Element, ElementKind, Head, Pen, Route, Shape } from './scene.ts';
 export { FAILURES_BEFORE_SILENCE, LEAVE_SAVE_MS, LONGEST_WAIT_MS, PAUSE_MS, WRITES, WRITES_FIELD, isSaver, owesSave, pauseFor, waitFor } from './saver.ts';
 export { SceneIndex } from './sceneindex.ts';
-export type { Ranked } from './sceneindex.ts';
+export type { Order, Ranked } from './sceneindex.ts';
 export { TURNING, TURN_STEP, cornersOf, normalTurn, toLocal, toWorld, turnOf, turnTransform, turned, worldBox } from './rotation.ts';
 export { GridIndex } from './spatial.ts';
 export { MAX_STROKE_POINTS, PEN_WIDTH, penWidth, simplify, strokePath, strokePoints, strokesOf, touches } from './draw.ts';

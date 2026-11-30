@@ -20,10 +20,12 @@ function seeded(seed: number): () => number {
   };
 }
 
+// Frames first, then the rest, each by z (§3.3).
+const layer = (row: Ranked) => (row.element.kind === 'FRAME' ? 0 : 1);
 const fullSort = (rows: Iterable<Ranked>) =>
-  [...rows].sort((a, b) => a.z - b.z || (a.element.id < b.element.id ? -1 : a.element.id > b.element.id ? 1 : 0)).map((row) => row.element.id);
+  [...rows].sort((a, b) => layer(a) - layer(b) || a.z - b.z || (a.element.id < b.element.id ? -1 : a.element.id > b.element.id ? 1 : 0)).map((row) => row.element.id);
 
-test('keeps drawing order incrementally: after random moves, adds, removals and z changes it equals a full sort', () => {
+test('keeps drawing order incrementally: after random moves, adds, removals and z changes it equals a full sort, frames first', () => {
   const random = seeded(7);
   const live = new Map<string, Ranked>();
   for (let i = 0; i < 300; i++) {
@@ -110,4 +112,34 @@ test('the board reports the objects each change touched, and the index follows i
   assert.deepEqual(seen.at(-1), { ids: ['b', 'l'], structural: true });
   assert.deepEqual(index.ordered.map((e) => e.id), board.elements().map((e) => e.id));
   assert.deepEqual(board.elements().map((e) => e.id), ['a']);
+});
+
+test('orders within a layer: to the front, forward past the next that overlaps, backward, to the back; a frame never over a note (§5.6)', () => {
+  const rows: Ranked[] = [
+    { element: frame('f'), z: 9 },
+    { element: note('a', 0), z: 1 },
+    { element: note('far', 5000), z: 2 },
+    { element: note('b', 100), z: 3 },
+    { element: note('c', 120), z: 4 },
+  ];
+  const index = new SceneIndex(rows);
+  assert.deepEqual(index.ordered.map((e) => e.id), ['f', 'a', 'far', 'b', 'c'], 'a frame of a higher z stands over the notes');
+  assert.equal(index.zFor('a', 'front'), 5);
+  assert.equal(index.zFor('c', 'front'), undefined, 'the top one moved to the top');
+  // `far` overlaps nothing: forward passes it for `b`, which `a` overlaps, and lands between `b` and `c`.
+  assert.equal(index.zFor('a', 'forward'), 3.5);
+  assert.equal(index.zFor('b', 'forward'), 5, 'past the top one it stands one above it');
+  assert.equal(index.zFor('c', 'backward'), 2.5);
+  assert.equal(index.zFor('a', 'backward'), undefined, 'nothing under it overlaps it');
+  assert.equal(index.zFor('c', 'back'), 0);
+  // The one frame is the whole of its layer.
+  assert.equal(index.zFor('f', 'back'), undefined);
+});
+
+test('names the frames that wholly hold a box, nested ones included', () => {
+  const outer: Element = { id: 'outer', kind: 'FRAME', x: 0, y: 0, width: 1000, height: 1000 };
+  const inner: Element = { id: 'inner', kind: 'FRAME', x: 100, y: 100, width: 400, height: 400 };
+  const index = new SceneIndex([{ element: outer, z: 1 }, { element: inner, z: 2 }, { element: note('n', 120), z: 3 }]);
+  assert.deepEqual(index.framesHolding({ left: 120, top: 120, right: 280, bottom: 280 }).map((e) => e.id), ['outer', 'inner']);
+  assert.deepEqual(index.framesHolding({ left: 450, top: 120, right: 610, bottom: 280 }).map((e) => e.id), ['outer'], 'a box across the inner frame\'s edge lies in it');
 });
