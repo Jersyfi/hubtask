@@ -2,7 +2,7 @@
 // Copyright (c) 2026 Jérôme Bastian Winkel
 
 // The products and their options as a person shapes them (scenes #s10h, #s10f and #s10e):
-// UC-WRK-50 checks 6, 8, 9, 10, 11 and 18. On *Administration → Products*: Lists and Notes first, *Always on*,
+// UC-WRK-50 checks 6, 7, 8, 9, 10, 11, 16 and 18. On *Administration → Products*: Lists and Notes first, *Always on*,
 // without a switch; each product with how many hubs use it and the lock above with its reason as
 // words; an option's own *Allowed* switch acting at once; the block *Standard set for new hubs*
 // saved with its own *Save*. In a hub's *Settings → Products*: where it started, the base first,
@@ -26,7 +26,7 @@ import { sharedChromium } from './browser.mjs';
 
 import { serve } from './serve.mjs';
 import { productWalk } from './productwalk.mjs';
-import { ACCOUNT, PAGE } from './fixture.mjs';
+import { ACCOUNT, HUB, PAGE } from './fixture.mjs';
 
 const DIST = join(dirname(fileURLToPath(import.meta.url)), '..', 'dist');
 const served = await serve(DIST);
@@ -472,9 +472,14 @@ test('chromium: at 390 px a hub with every product in use stands, and its step i
 
 // A collection's From this hub's products (scene #s10j): UC-WRK-50 checks 6, 7 and 16. House
 // uses Workflows with Types and forms and Planning with Estimates and Sprints, not Approvals;
-// Kitchen leaves Sprints out. The server's halves are config/CollectionOptions_test.go,
-// setting/ModuleOptions_test.go and test/integration/collection_options_test.go.
+// Kitchen leaves Sprints out and runs the hub's own Support flow. The server's halves are
+// config/CollectionOptions_test.go, setting/ModuleOptions_test.go,
+// test/integration/collection_options_test.go and, for the way back to columns,
+// test/integration/scheme_leaves_test.go.
 const KITCHEN = '01a0e2e0-0000-7000-8000-000000000003';
+const BUCKET_TODO = '01a0e2e0-0000-7000-8000-0000000000b1';
+const BUCKET_WAITING = '01a0e2e0-0000-7000-8000-0000000000b2';
+const BUCKET_DONE = '01a0e2e0-0000-7000-8000-0000000000b3';
 
 function collectionBackend() {
   const at = (module, key, on, source, extra = {}) => ({
@@ -490,8 +495,27 @@ function collectionBackend() {
     { module: 'PLANNING', on: true, source: 'HUB', options: here.PLANNING },
     { module: 'TIME', on: true, source: 'HUB', options: [] },
   ];
+  // Kitchen runs the hub's own Support flow; the hub runs none, so stopping it goes back to columns.
+  const shape = (statuses) => ({ statuses: statuses.map(([key, category]) => ({ key, name: null, category, color_token: 'label-blue' })), steps: [] });
+  const flows = [
+    { key: 'default', system: true, name: null, published: shape([['todo', 'TODO'], ['done', 'DONE']]), draft: null, published_at: null, version: 1 },
+    { key: 'support', system: false, name: 'Support flow', hub_id: HUB.id, published: shape([['new', 'TODO'], ['waiting', 'IN_PROGRESS'], ['solved', 'DONE']]), draft: null, published_at: null, version: 1 },
+  ];
+  const scheme = [{ container_id: KITCHEN, entry_type: null, workflow: 'support' }];
+  const column = (bucket_id, name, done) => ({ bucket_id, name, is_done_bucket: done, statuses: [], completes: done });
   return (method, path, query, body) => {
     if (path === '/tenant/modules' && method === 'GET') return { json: { modules: states } };
+    if (path === '/workflows' && method === 'GET') return { json: { data: flows, scheme } };
+    if (path === '/workflow-scheme:preview' && method === 'POST' && body?.container_id === KITCHEN && body.workflow === undefined) {
+      return { json: { moves: [], entries: 3, removed: [], columns_before: [], columns_after: [], boards: [{
+        collection_id: KITCHEN, level_before: 'WORKFLOW', level_after: 'COLUMNS', done_bucket_id: BUCKET_DONE, unmapped: [], moved: 1, column_only: 0,
+        columns: [column(BUCKET_TODO, 'To do', false), column(BUCKET_WAITING, 'Waiting for the customer', false), column(BUCKET_DONE, 'Done', true)],
+      }] } };
+    }
+    if (path === '/workflow-scheme' && method === 'PUT' && body?.container_id === KITCHEN && body.workflow === undefined) {
+      scheme.splice(0, scheme.length);
+      return { json: { container_id: KITCHEN, entry_type: null, workflow: null, entries_moved: 1 } };
+    }
     const read = /^\/tenant\/modules\/([A-Z_]+)\/options$/.exec(path);
     if (read && method === 'GET' && query.get('collection_id') === KITCHEN) return { json: { data: here[read[1]] ?? [] } };
     const one = /^\/tenant\/modules\/([A-Z_]+)\/options\/([a-z_]+)$/.exec(path);
@@ -566,5 +590,26 @@ test('chromium: leaving out Types and forms says first that every entry keeps it
   await section.getByRole('button', { name: 'Leave out' }).click();
   await section.locator('[data-option="WORKFLOWS.types_forms"]').getByText('Workflows · this list leaves it out; the hub keeps it').waitFor({ timeout: 5_000 });
   assert.deepEqual(walk.written.filter((each) => each.method === 'PUT').map((each) => [each.path, each.body]), [['/tenant/modules/WORKFLOWS/options/types_forms', { value: 'OFF', collection_id: KITCHEN }]]);
+  assert.deepEqual(walk.errors(), []);
+});
+
+test('chromium: the row Workflow names what runs here, and stopping it shows the way back to columns first, by the keyboard (UC-WRK-50 check 16)', async (t) => {
+  const walk = await collectionProducts(await sharedChromium(t));
+  t.after(walk.close);
+  const { page } = walk;
+  const row = productsSection(page).locator('[data-option="WORKFLOWS.workflow"]');
+  assert.equal(await isShown(row.getByText('Workflows · Support flow — statuses and steps')), true, 'the row Workflow does not name what runs here');
+  await row.getByRole('button', { name: 'Change' }).focus();
+  await page.keyboard.press('Enter');
+  const runs = row.getByRole('combobox', { name: 'Runs in this list' });
+  await runs.focus();
+  await runs.selectOption({ label: 'Columns, without a workflow' });
+  await row.getByText('Without a workflow the board keeps its columns: To do · Waiting for the customer · Done. Done means done. 1 entry changes column.').waitFor({ timeout: 5_000 });
+  const sent = () => walk.written.filter((each) => each.path.startsWith('/workflow-scheme')).map((each) => [each.method, each.path, each.body]);
+  assert.deepEqual(sent(), [['POST', '/workflow-scheme:preview', { container_id: KITCHEN }]], 'the workflow stopped before the way back was shown');
+  await row.getByRole('button', { name: 'Back to columns' }).focus();
+  await page.keyboard.press('Enter');
+  await row.getByText('Workflows · none runs here; the columns are the states').waitFor({ timeout: 5_000 });
+  assert.deepEqual(sent().slice(1), [['PUT', '/workflow-scheme', { container_id: KITCHEN, confirm: true }]]);
   assert.deepEqual(walk.errors(), []);
 });

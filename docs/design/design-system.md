@@ -1710,7 +1710,7 @@ links — draws no list: the section stands alone across the page, with no way b
 row, its name, source and help beside its control at the control's width (PS-11, PS-13). The sections are one list in one order
 (`user-experience.md` §5.7; `lib/workspace/placeSections.ts`, its test pinning the order per level):
 a collection's *General · Templates and presets · Types & forms · Fields · Labels · Entry templates · Workflow ·
-Views · Rules · People*, a hub's *General · Products · Templates and presets · Types & forms · Workflow · Views ·
+Views · From this hub's products · Rules · Policies · People*, a hub's *General · Products · Templates and presets · Types & forms · Workflow · Views ·
 Rules*, its working hours, code and chat, and *People*. *General* is the edit dialog's fields in
 place. The structure's preset and settings are spread over *Templates and presets* (the preset), *Types &
 forms* (levels, fields, entry types), *Workflow* (completion, a hub's workflows), *Views* (views,

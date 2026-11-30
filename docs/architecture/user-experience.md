@@ -699,7 +699,9 @@ and presets*, so a person looking for either word finds it. Entry templates are 
 so a template of entries means one thing. A collection's policies - whether completion rolls up,
 how new entries are handed out - are a section of their own after *Rules*, *Completion and
 assignment*: a document saved on its own, so each section keeps one save model (page-system PS-10).
-A test pins the section order per level.
+A collection's *From this hub's products* - the workflow it runs and the hub's options it may leave
+out - stands after *Views*, as the levels concept's *Customise* orders them. A test pins the
+section order per level.
 
 ### 5.8 Refusals and failures
 

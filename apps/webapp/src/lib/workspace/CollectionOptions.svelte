@@ -5,11 +5,13 @@
   // options marked *collection* its hub uses, each a switch this collection may leave out. What
   // taking one back needs is said before the switch acts, with *Add both*; leaving out *Types and
   // forms* says first that every entry keeps its type, marked hidden. An option the hub does not
-  // use is not listed.
+  // use is not listed. Where the hub uses Workflows, the row *Workflow* comes first: it names what
+  // runs here, and a change shows what it does before it acts - stopping the workflow the way back
+  // to columns (check 16).
   import { untrack } from 'svelte';
 
-  import { Button, Callout, OptionRow, SettingsSection, Spinner } from '@hubtask/design-system/components';
-  import type { ModuleList, ModuleOption, ModuleOptionList, ModuleState, ResourceState } from '@hubtask/sync-engine';
+  import { Button, Callout, OptionRow, Select, SettingsSection, Spinner } from '@hubtask/design-system/components';
+  import type { ModuleList, ModuleOption, ModuleOptionList, ModuleState, ResourceState, WorkflowPreview } from '@hubtask/sync-engine';
 
   import FailureNote from '../frame/FailureNote.svelte';
   import { toast } from '../frame/toasts.svelte.ts';
@@ -17,7 +19,9 @@
   import { messages, t } from '../i18n/i18n.svelte.ts';
   import { renderProblem } from '../problem.ts';
   import { optionNameCode, productCodes } from '../product/catalogue.ts';
-  import { collectionRows, collectionWrite, unmetHere } from '../product/collection.ts';
+  import { collectionRows, collectionWrite, unmetHere, wayBack, workflowChoices } from '../product/collection.ts';
+  import { workflows, workflowsIn } from '../data/workflows.svelte.ts';
+  import type { WayBack } from '../product/collection.ts';
 
   type Module = ModuleState['module'];
 
@@ -122,22 +126,135 @@
     await write(asked.option, true);
   }
 
+  // The row Workflow: read where the hub uses Workflows (the store asks nothing while it is off).
+  const usesWorkflows = $derived(hubReading.status === 'ready' && hubReading.data.modules.some((state) => state.module === 'WORKFLOWS' && state.on));
+  $effect(() => {
+    if (!usesWorkflows) return;
+    return untrack(() => workflows.open());
+  });
+  const flowName = (workflow: { name?: string | null }): string => workflow.name ?? t('workflows.default_name');
+  const runsHere = $derived(workflowsIn(workflows.list, collectionId, hubId));
+  const choices = $derived(workflowChoices(workflows.list, collectionId, hubId));
+  /** The chooser's value for no row of its own: the hub's workflow, or columns. */
+  const NONE = '';
+  const choiceOptions = $derived([
+    ...choices.usable.map((workflow) => ({ value: workflow.key, label: flowName(workflow) })),
+    { value: NONE, label: choices.hub ? t('app.products.collection.workflow_as_hub', { workflow: flowName(choices.hub) }) : t('app.products.collection.workflow_columns') },
+  ]);
+  let isChanging = $state(false);
+  let chosen = $state(NONE);
+  let flowBusy = $state(false);
+  let flowRefusal = $state<string | undefined>(undefined);
+  let pending = $state<{ key: string; preview: WorkflowPreview; back?: WayBack } | undefined>(undefined);
+
+  function startChange() {
+    isChanging = true;
+    chosen = choices.own ?? NONE;
+    pending = undefined;
+    flowRefusal = undefined;
+  }
+
+  /** What the choice would do, changing nothing; leaving shows the way back to columns first. */
+  async function preview(key: string) {
+    chosen = key;
+    pending = undefined;
+    flowRefusal = undefined;
+    if (key === (choices.own ?? NONE)) return;
+    flowBusy = true;
+    try {
+      const answer = await workflows.previewScheme({ container_id: collectionId, ...(key === NONE ? {} : { workflow: key }) });
+      const back = wayBack(answer, collectionId, key === NONE && !choices.hub);
+      pending = { key, preview: answer, ...(back ? { back } : {}) };
+    } catch (error) {
+      flowRefusal = renderProblem(error as never, messages).message;
+    } finally {
+      flowBusy = false;
+    }
+  }
+
+  async function applyFlow() {
+    const asked = pending;
+    if (!asked) return;
+    flowBusy = true;
+    flowRefusal = undefined;
+    try {
+      await workflows.setScheme({ container_id: collectionId, ...(asked.key === NONE ? {} : { workflow: asked.key }) });
+      const named = choices.usable.find((workflow) => workflow.key === asked.key) ?? (asked.key === NONE ? choices.hub : undefined);
+      toast.show({ text: asked.back ? t('app.products.collection.on_columns') : t('app.products.collection.workflow_runs', { workflow: named ? flowName(named) : '' }), tone: 'success' });
+      pending = undefined;
+      isChanging = false;
+    } catch (error) {
+      flowRefusal = renderProblem(error as never, messages).message;
+    } finally {
+      flowBusy = false;
+    }
+  }
+
+  function cancelFlow() {
+    pending = undefined;
+    isChanging = false;
+    flowRefusal = undefined;
+  }
+
   const needName = (need: string): string => {
     const [module, key] = need.split('.');
     return t(`app.products.${module}.${key}`);
   };
 </script>
 
+<div class="frame"><div class="duo">
 <SettingsSection title={t('app.products.collection.title')}>
   <div class="body" data-collection-options>
     {#if failed?.status === 'failed'}
       <FailureNote problem={renderProblem(failed.error, messages)} />
     {:else if isReading}
       <p class="quiet"><Spinner label={t('app.products.reading')} /><span>{t('app.products.reading')}</span></p>
-    {:else if rows.length === 0}
+    {:else if rows.length === 0 && !usesWorkflows}
       <p class="quiet" data-collection-none>{t('app.products.collection.none', { hub: hubName })}</p>
     {:else}
       <div class="list">
+        {#if usesWorkflows}
+          <div class="row" data-option="WORKFLOWS.workflow">
+            <div class="flow">
+              <div class="text">
+                <span class="name" id="collection-workflow">{t('app.products.collection.workflow')}</span>
+                <span class="line">{runsHere.length > 0
+                  ? t('app.products.collection.workflow_line', { product: t(productCodes('WORKFLOWS').name), workflow: runsHere.map(flowName).join(', ') })
+                  : t('app.products.collection.workflow_none', { product: t(productCodes('WORKFLOWS').name) })}</span>
+              </div>
+              {#if !isChanging}
+                <Button tone="secondary" size="sm" aria-describedby="collection-workflow" onclick={startChange}>{t('app.products.collection.workflow_change')}</Button>
+              {/if}
+            </div>
+            {#if isChanging}
+              <div class="asking" data-workflow-change>
+                <Select label={t('app.products.collection.workflow_choose')} options={choiceOptions} value={chosen} onchange={(event: Event) => void preview((event.currentTarget as HTMLSelectElement).value)} />
+                {#if flowBusy}<p class="quiet" role="status"><Spinner label={t('app.products.reading')} /><span>{t('app.products.reading')}</span></p>{/if}
+                {#if pending?.back}
+                  <Callout tone="neutral" icon="columns-3" title={t('app.products.collection.back_title')}>
+                    <span class="said">{pending.back.columns.length > 0
+                      ? t('app.products.collection.back_board', { columns: pending.back.columns.join(' · '), done: pending.back.done ?? '', count: pending.back.moved })
+                      : t('app.products.collection.back_list')}</span>
+                    <span class="acts">
+                      <Button tone="primary" size="sm" isBusy={flowBusy} onclick={() => void applyFlow()}>{t('app.products.collection.back_confirm')}</Button>
+                      <Button tone="secondary" size="sm" onclick={cancelFlow}>{t('app.products.add_cancel')}</Button>
+                    </span>
+                  </Callout>
+                {:else if pending}
+                  <Callout tone="info" icon="git-branch" title={t('app.products.collection.other_title', { count: pending.preview.entries })}>
+                    <span class="acts">
+                      <Button tone="primary" size="sm" isBusy={flowBusy} onclick={() => void applyFlow()}>{t('app.products.collection.use_it')}</Button>
+                      <Button tone="secondary" size="sm" onclick={cancelFlow}>{t('app.products.add_cancel')}</Button>
+                    </span>
+                  </Callout>
+                {:else if !flowBusy}
+                  <span class="acts"><Button tone="secondary" size="sm" onclick={cancelFlow}>{t('app.products.add_cancel')}</Button></span>
+                {/if}
+                {#if flowRefusal}<p class="refusal" role="alert">{flowRefusal}</p>{/if}
+              </div>
+            {/if}
+          </div>
+        {/if}
         {#each rows as row (keyOf(row.option))}
           {@const option = row.option}
           {@const key = keyOf(option)}
@@ -174,13 +291,37 @@
           </div>
         {/each}
       </div>
-      <p class="quiet">{t('app.products.collection.only_used', { hub: hubName })}</p>
-      <Callout tone="neutral" icon="repeat">{t('app.products.collection.hidden_note')}</Callout>
+      {#if rows.length > 0}<p class="quiet">{t('app.products.collection.only_used', { hub: hubName })}</p>{/if}
     {/if}
   </div>
 </SettingsSection>
+{#if rows.length > 0 && !isReading && failed === undefined}
+  <!-- Beside the section, as #s10j draws it beside the panel; under it where the row is narrow. -->
+  <aside class="note"><Callout tone="neutral" icon="repeat">{t('app.products.collection.hidden_note')}</Callout></aside>
+{/if}
+</div></div>
 
 <style>
+  /* The query reads the frame: a container never matches a query on its own size. */
+  .frame { container-type: inline-size; }
+  .duo { display: grid; gap: var(--sp-200); }
+  /* design-system-lint-ignore: `primitive.breakpoint.medium` (600px); a container query cannot read a custom property. */
+  @container (inline-size >= 600px) {
+    .duo { grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); align-items: start; }
+  }
+  .flow {
+    display: flex;
+    align-items: center;
+    gap: var(--sp-100);
+    min-block-size: var(--density-control-md-min);
+    padding-block: var(--sp-050);
+    border-block-end: var(--bw-hairline) solid var(--border-subtle);
+  }
+  .flow :global(button) { margin-inline-start: auto; }
+  .text { display: flex; flex: 1 1 auto; flex-direction: column; min-inline-size: 0; }
+  .name { color: var(--text-primary); font-size: var(--fs-090); font-weight: var(--fw-semibold); }
+  .line { color: var(--text-secondary); font-size: var(--fs-075); line-height: var(--lh-snug); }
+  .said { display: block; }
   .body { display: flex; flex-direction: column; gap: var(--sp-150); min-inline-size: 0; padding: var(--sp-150) var(--sp-200); }
   .list { display: flex; flex-direction: column; }
   .asking { padding-block: var(--sp-050) var(--sp-100); }
