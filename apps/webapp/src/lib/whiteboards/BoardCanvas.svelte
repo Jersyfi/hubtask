@@ -260,10 +260,12 @@
   }
   /* Clipped, not hidden: nothing in it - a tall field's caret - scrolls the board's frame away. */
   .stage { position: relative; block-size: 100%; min-block-size: 0; overflow: clip; background: var(--bg-canvas); }
+  /* Its foot is the dock's top, where the dock's fan stands (BoardDock): the dock is taller than a control. */
   .menu-room {
     position: absolute;
     inset-inline: var(--sp-100);
-    inset-block: calc(var(--sp-200) + var(--density-control-md-min));
+    inset-block-start: calc(var(--sp-200) + var(--density-control-md-min));
+    inset-block-end: calc(var(--sp-200) + var(--density-control-md-min) + var(--sp-300));
     pointer-events: none;
   }
   .menu-room[data-beside-pane] { inset-inline-end: calc(var(--sp-200) + min(var(--layout-pane-width), 100% - 2 * var(--sp-200)) + var(--sp-100)); }
