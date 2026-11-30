@@ -13,7 +13,10 @@
 <g class="object shape" class:chosen={ctx.chosen.has(e.id)} class:locked={e.locked} transform={turnTransform(e)} data-id={e.id}>
   <path d={outlinePath(e)} style:fill={e.color_token ? ctx.fillOf(e) : undefined} />
   {#if ctx.editing !== e.id && e.text}
-    {@const layout = ctx.layout(e)}
-    <Words {layout} originX={wordsBox(e).left} originY={wordsTop(e, layout)} detail={ctx.detail(textSizeOf(e), Math.min(e.width, e.height))} isLive={!ctx.isWritable} />
+    {@const detail = ctx.detail(textSizeOf(e), Math.min(e.width, e.height))}
+    {#if detail !== 'none'}
+      {@const layout = ctx.layout(e, detail)}
+      <Words {layout} originX={wordsBox(e).left} originY={wordsTop(e, layout)} {detail} isLive={!ctx.isWritable} />
+    {/if}
   {/if}
 </g>

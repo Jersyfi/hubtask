@@ -25,8 +25,8 @@ export interface RenderContext {
   makerName(e: Element): string;
   makerOf(id: string): string | undefined;
   wordsOf(e: Element): string;
-  /** An object's words laid out in its box (`specification-client.md` §4.2), kept per object. */
-  layout(e: Element): TextLayout;
+  /** An object's words laid out in its box (`specification-client.md` §4.2), kept per object; far out, estimated (§4.7). */
+  layout(e: Element, detail: 'words' | 'bars'): TextLayout;
   /** How words of a size on an object whose shorter side is `side` are drawn at the zoom (§4.7). */
   detail(size: number, side: number): 'words' | 'bars' | 'none';
   card(e: Element): ReferenceTarget | undefined;

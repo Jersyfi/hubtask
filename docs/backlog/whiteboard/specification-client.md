@@ -889,7 +889,11 @@ several by the smaller (§5.2). Thumbnails draw no words (`BoardThumb.svelte`), 
 marks — a reference or a mention, a code span, a date, a status, a picture, a link to another
 scheme, a `_` of a pair — as one piece that keeps the characters it was written with and shows the
 words the board draws, so editing the words around it never changes it; a mention whose person the
-reader's workspace does not name draws its own label.
+reader's workspace does not name draws its own label. Far out the bars' lines are laid out by an estimate,
+half a size a character, and nothing is measured for them, so a font that arrives lays out the
+words again and never the bars; an object under 4 screen pixels lays out nothing. The per-object
+cache is keyed by the words, size, alignment, inner width and padding, and the measurer's epoch
+for words only (`stage/measure.ts`).
 
 ### 4.8 What it costs
 

@@ -391,7 +391,7 @@
     makerName: (e) => store.makerName(e),
     makerOf: (id) => store.makers.get(id),
     wordsOf: (e) => store.wordsOf(e),
-    layout: (e) => { void fontEpoch; return layouts.layout(e, (ref) => store.chipName(ref), store.namesEpoch); },
+    layout: (e, detail) => { if (detail === 'words') void fontEpoch; return layouts.layout(e, detail, (ref) => store.chipName(ref), store.namesEpoch); },
     detail: (size, side) => (side < boxFrom ? 'none' : size < wordsFrom ? 'bars' : 'words'),
     card: (e) => store.cardOf(e),
     personName: (account) => accounts.nameOf(account) ?? '',

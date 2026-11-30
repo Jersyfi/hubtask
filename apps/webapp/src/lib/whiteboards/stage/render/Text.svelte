@@ -14,6 +14,7 @@
   <!-- A text has no fill to mark, so a chosen one shows its box (L-11). -->
   {#if ctx.chosen.has(e.id)}<rect class="text-box" x={e.x} y={e.y} width={e.width} height={e.height} data-text-box />{/if}
   {#if ctx.editing !== e.id && e.text}
-    <Words layout={ctx.layout(e)} originX={e.x} originY={e.y} detail={ctx.detail(textSizeOf(e), Math.min(e.width, e.height))} ink={e.color_token ? ctx.inkOf(e) : undefined} isLive={!ctx.isWritable} />
+    {@const detail = ctx.detail(textSizeOf(e), Math.min(e.width, e.height))}
+    {#if detail !== 'none'}<Words layout={ctx.layout(e, detail)} originX={e.x} originY={e.y} {detail} ink={e.color_token ? ctx.inkOf(e) : undefined} isLive={!ctx.isWritable} />{/if}
   {/if}
 </g>

@@ -9,7 +9,7 @@
  * epoch rises.
  */
 
-import { layoutOf, type ChipName, type Element, type FontKey, type Measurer, type TextLayout } from '@hubtask/whiteboard';
+import { layoutOf, textAlignOf, textSizeOf, wordsBox, type ChipName, type Element, type FontKey, type Measurer, type TextLayout } from '@hubtask/whiteboard';
 
 /** The size every word is measured at; any other is that width scaled. */
 const REFERENCE = 100;
@@ -71,18 +71,30 @@ if (typeof document !== 'undefined' && 'fonts' in document) {
 }
 
 /**
- * Each object's layout, kept until its words, size, alignment, width or the measurer's answers
- * change (§4.2): a moved object keeps its layout.
+ * Far out the words are bars (§4.7), under 6 screen pixels: their lines are laid out by an estimate,
+ * half a size a character, so nothing is measured for what is not drawn as words, and a font that
+ * arrives lays none of them out again.
+ */
+const ESTIMATE = 0.5;
+const estimate: Measurer = { epoch: 0, width: (text, font) => [...text].length * font.size * ESTIMATE };
+
+/**
+ * Each object's layout, kept until its words, size, alignment, inner width or the measurer's
+ * answers change (§4.2): a moved object keeps its layout.
  */
 export class Layouts {
   readonly #kept = new Map<string, { key: string; layout: TextLayout }>();
+  readonly #far = new Map<string, { key: string; layout: TextLayout }>();
 
-  layout(e: Element, chipName?: ChipName, names = 0): TextLayout {
-    const key = `${e.text ?? ''}\u0000${e.text_size ?? ''}\u0000${e.text_align ?? ''}\u0000${e.kind}\u0000${e.shape ?? ''}\u0000${e.width}\u0000${e.height}\u0000${measurer.epoch}\u0000${names}`;
-    const kept = this.#kept.get(e.id);
+  /** The layout an object's words are drawn by: measured for words, estimated for bars. */
+  layout(e: Element, detail: 'words' | 'bars', chipName?: ChipName, names = 0): TextLayout {
+    const isFar = detail === 'bars';
+    const box = wordsBox(e);
+    const key = `${e.text ?? ''}\u0000${textSizeOf(e)}\u0000${textAlignOf(e)}\u0000${box.width}\u0000${box.padding}\u0000${isFar ? '' : measurer.epoch}\u0000${names}`;
+    const kept = (isFar ? this.#far : this.#kept).get(e.id);
     if (kept?.key === key) return kept.layout;
-    const layout = layoutOf(e, measurer, chipName);
-    this.#kept.set(e.id, { key, layout });
+    const layout = layoutOf(e, isFar ? estimate : measurer, chipName);
+    (isFar ? this.#far : this.#kept).set(e.id, { key, layout });
     return layout;
   }
 }
