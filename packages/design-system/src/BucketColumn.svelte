@@ -30,6 +30,7 @@
 
   import type { Snippet } from 'svelte';
 
+  import Badge from './Badge.svelte';
   import Icon from './Icon.svelte';
   import VisuallyHidden from './VisuallyHidden.svelte';
   import { arrivals } from './motion.ts';
@@ -52,6 +53,8 @@
     /** Whether dropping here completes an entry, and the resolved sentence that says so. */
     isDoneBucket?: boolean;
     doneBucketLabel?: string;
+    /** The done column's mark as visible words (*means done*), a tag in the head in place of the icon. */
+    doneTag?: string;
     /** Under a workflow, the statuses the column shows, as one resolved line. */
     statusesLabel?: string;
     /** Drawn narrow: name and count only, and `unfoldLabel` on the head that opens it. */
@@ -78,6 +81,7 @@
     overLimitLabel,
     isDoneBucket = false,
     doneBucketLabel,
+    doneTag,
     statusesLabel,
     isFolded = false,
     unfoldLabel,
@@ -104,7 +108,7 @@
     <button type="button" class="unfold" aria-expanded="false" title={unfoldLabel} onclick={() => onunfold?.()}>
       <span class="name">{name}</span>
       {#if count !== null && count !== undefined}<span class="count">{count}</span>{/if}
-      {#if isDoneBucket}<span class="done" title={doneBucketLabel}><Icon name="circle-check" size="sm" /></span>{/if}
+      {#if isDoneBucket && doneTag}<Badge tone="success" size="sm">{doneTag}</Badge>{:else if isDoneBucket}<span class="done" title={doneBucketLabel}><Icon name="circle-check" size="sm" /></span>{/if}
     </button>
     {#if refusal}<p class="refusal">{refusal}</p>{/if}
     <div class="cards" hidden>{@render children?.()}</div>
@@ -120,7 +124,9 @@
         {count}{#if wipLimit !== null && wipLimit !== undefined}<span aria-hidden="true"> · </span>{limitLabel ?? `${count} / ${wipLimit}`}{/if}
       </span>
     {/if}
-    {#if isDoneBucket}
+    {#if isDoneBucket && doneTag}
+      <Badge tone="success" size="sm">{doneTag}</Badge>
+    {:else if isDoneBucket}
       <span class="done" title={doneBucketLabel}>
         <Icon name="circle-check" size="sm" />
       </span>

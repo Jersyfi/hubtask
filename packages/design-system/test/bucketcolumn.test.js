@@ -42,3 +42,9 @@ test('a head may draw its name as the caller does, and a reader still hears the 
   assert.match(source, /title\?: Snippet;/);
   assert.match(markup, /\{#if title\}<VisuallyHidden>\{name\}<\/VisuallyHidden><span aria-hidden="true">\{@render title\(\)\}<\/span>\{:else\}\{name\}\{\/if\}/);
 });
+
+test('the done column can say in words that it means done, in its head and folded', () => {
+  assert.match(source, /doneTag\?: string;/);
+  const tags = markup.match(/\{#if isDoneBucket && doneTag\}\s*<Badge tone="success" size="sm">\{doneTag\}<\/Badge>/g) ?? [];
+  assert.equal(tags.length, 2, 'the tag stands in the folded head and in the head');
+});
