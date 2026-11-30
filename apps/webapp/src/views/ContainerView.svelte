@@ -64,6 +64,7 @@
   import {
     isParentGrouping,
     offeredFields,
+    rollupsAsked,
     offeredGroupings,
     openingArrangement,
     rememberArrangement,
@@ -89,7 +90,8 @@
   import { feeds, views as savedViews } from '../lib/data/views.svelte.ts';
   import { queryOf } from '../lib/data/views.ts';
   import { captureRulesOf } from '../lib/entries/capture.ts';
-  import { queryFieldsFor } from '../lib/data/customfields.ts';
+  import { addsUp, queryFieldsFor } from '../lib/data/customfields.ts';
+  import { rolledColumn } from '../lib/entries/rollup.ts';
   import { people } from '../lib/data/people.svelte.ts';
   import { takeOver } from '../lib/data/listhandoff.ts';
   import { selection } from '../lib/data/selection.svelte.ts';
@@ -434,6 +436,8 @@
   const customFieldFilters = $derived(
     container?.type === 'COLLECTION' ? queryFieldsFor(customFields.of(container.id)) : [],
   );
+  /** The custom fields that hold a figure a view can add up below an entry (UC-WRK-49 check 7). */
+  const rollupKeys = $derived(container?.type === 'COLLECTION' ? customFields.of(container.id).filter((each) => addsUp(each.kind)).map((each) => each.key) : []);
 
   /**
    * What the last bulk did, per entry, until the reader dismisses it.
@@ -551,6 +555,7 @@
       runsWorkflow: stateMode === 'WORKFLOW' || workflowsHere.length > 0,
       customKeys: customFieldFilters.map((field) => field.field.slice('custom_fields.'.length)),
       levelsAbove: aboveShown,
+      rollupKeys,
     };
   });
   /** The arrangement in force: what the device kept for this collection, else the template's. */
@@ -1200,6 +1205,8 @@
   // A string, so a fresh arrangement with the same grouping does not read the list again.
   const listGroupedBy = $derived(arrangement !== undefined && isParentGrouping(arrangement.grouping) ? arrangement.grouping : undefined);
   const lineRead = $derived(readQuery(line, names, sortField ? { field: sortField, dir: sortDir } : undefined));
+  // The figures of what lies below, as a string so that the same figures do not read the list again.
+  const listRollup = $derived(isListLayout(layout) && arrangement ? JSON.stringify(rollupsAsked(arrangement.fields, arrangement.grouping, rollupKeys)) : '[]');
   // The read follows the line once it can be read; a line still being fixed leaves the list as it was.
   $effect(() => {
     const read = lineRead;
@@ -1207,12 +1214,13 @@
     const grouped = layout === 'KANBAN' ? groupOf(manifest.value, boardColumns.field, customFieldFilters) : byParent ? { field: byParent, limit_per_group: 200 } : undefined;
     const held = kept;
     const asTree = readsTree;
+    const rollup = JSON.parse(listRollup) as NonNullable<ItemsQuery['rollup']>;
     if (!read.ok) return;
     untrack(() => {
       const filter = bothOf(held, read.query.filter);
       // Everything as a tree with a filter keeps what the matches hang under (UC-WRK-49 check 3).
       const withAncestors = asTree && read.query.filter !== undefined;
-      query = { ...(filter ? { filter } : {}), ...(read.query.sort ? { sort: read.query.sort } : {}), ...(grouped ? { group: grouped } : {}), ...(withAncestors ? { withAncestors } : {}) };
+      query = { ...(filter ? { filter } : {}), ...(read.query.sort ? { sort: read.query.sort } : {}), ...(grouped ? { group: grouped } : {}), ...(withAncestors ? { withAncestors } : {}), ...(rollup.length > 0 ? { rollup } : {}) };
     });
   });
   /** The line's top-level pieces, drawn as chips over the list. */
@@ -1293,7 +1301,11 @@
     const key = Object.entries(READER_KEYS).find(([, name]) => name === field)?.[0];
     return key && messages.has(`app.qkey.${key.replaceAll('.', '_')}`) ? t(`app.qkey.${key.replaceAll('.', '_')}`) : field;
   };
-  const columnLabel = (field: string) => (field.startsWith('cf.') ? (customNames[field.slice(3)] ?? field.slice(3)) : t(`app.list.col_${field}`));
+  const columnLabel = (field: ListField) => {
+    const rolled = rolledColumn(field);
+    if (rolled) return t(rolled.code, rolled.key ? { field: customNames[rolled.key] ?? rolled.key } : {});
+    return field.startsWith('cf.') ? (customNames[field.slice(3)] ?? field.slice(3)) : t(`app.list.col_${field}`);
+  };
   const customNames = $derived<Record<string, string>>(
     container?.type === 'COLLECTION' ? Object.fromEntries(customFields.of(container.id).map((each) => [each.key, each.name ?? each.key])) : {},
   );

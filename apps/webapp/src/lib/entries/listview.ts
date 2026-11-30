@@ -20,8 +20,13 @@ import type { LayoutStore } from './layoutmemory.ts';
  * What can stand beside a title, in the order the columns are drawn. The key first: it is what a
  * person quotes, drawn as everywhere else (`ticket.ts`, user-experience.md §5.6).
  */
-/** `parent` is no field a person chooses: the column of each row's parent where the list groups by a level further up (#s6c). */
-export type ListField = 'key' | 'type' | 'requester' | 'priority' | 'sla' | 'amount' | 'column' | 'due' | 'people' | 'labels' | 'progress' | 'parent' | `cf.${string}`;
+/**
+ * `parent` is no field a person chooses: the column of each row's parent where the list groups by
+ * a level further up (#s6c). `sum.<key>`, `earliest` and `latest` are figures of what lies below a
+ * row (UC-WRK-49 check 7): the sum of a number field, the earliest and the latest due.
+ */
+export type ListField = 'key' | 'type' | 'requester' | 'priority' | 'sla' | 'amount' | 'column' | 'due' | 'people' | 'labels' | 'progress' | 'parent' | `cf.${string}` | RolledField;
+export type RolledField = `sum.${string}` | 'earliest' | 'latest';
 export const LIST_FIELDS: readonly ListField[] = ['key', 'type', 'requester', 'priority', 'sla', 'amount', 'column', 'due', 'people', 'labels', 'progress'];
 
 /**
@@ -67,6 +72,8 @@ export interface ListOffer {
   readonly customKeys?: readonly string[];
   /** The levels above the one the view shows, nearest first: its parent's, then each further up. */
   readonly levelsAbove?: readonly string[];
+  /** The custom fields in force that hold a number, an amount or a duration: what can be added up. */
+  readonly rollupKeys?: readonly string[];
 }
 
 /** The fields the collection offers, in column order. */
@@ -97,7 +104,10 @@ export function offeredFields(offer: ListOffer): readonly ListField[] {
         return false;
     }
   });
-  return [...own, ...(offer.customKeys ?? []).map((key): ListField => `cf.${key}`)];
+  const rolled: readonly ListField[] = offer.isLevelled
+    ? [...(offer.rollupKeys ?? []).map((key): ListField => `sum.${key}`), ...(offer.carriesDue ? (['earliest', 'latest'] as const) : [])]
+    : [];
+  return [...own, ...(offer.customKeys ?? []).map((key): ListField => `cf.${key}`), ...rolled];
 }
 
 /** The groupings the collection offers: a value it does not hold is not a way to group by. */
@@ -210,7 +220,44 @@ export function rememberArrangement(
 /** A field toggled on or off, the columns kept in their one order. */
 export function toggleField(fields: readonly ListField[], field: ListField): readonly ListField[] {
   const next = fields.includes(field) ? fields.filter((each) => each !== field) : [...fields, field];
-  return [...LIST_FIELDS.filter((each) => next.includes(each)), ...next.filter((each) => each.startsWith('cf.'))];
+  return [
+    ...LIST_FIELDS.filter((each) => next.includes(each)),
+    ...next.filter((each) => each.startsWith('cf.')),
+    ...next.filter((each) => each.startsWith('sum.')),
+    ...(['earliest', 'latest'] as const).filter((each) => next.includes(each)),
+  ];
+}
+
+/** One figure the list's read asks of what lies below each entry (`rollup`). */
+export interface RollupAsked {
+  readonly function: 'SUM' | 'MIN' | 'MAX';
+  readonly field: string;
+}
+
+/** The server answers at most four figures a read. */
+const ROLLUPS_PER_READ = 4;
+
+/** A figure as the answer keys it: `SUM:custom_fields.points`. */
+export const rollupName = (rollup: RollupAsked): string => `${rollup.function}:${rollup.field}`;
+
+/**
+ * The figures a list's read asks: each rolled-up column's, and - grouped by the parent or a level
+ * above - the head's sum of each number shown and the span of the due dates shown (#s6 a), in the
+ * order the columns stand, at most four. `numbers` are the keys that can be added up.
+ */
+export function rollupsAsked(fields: readonly ListField[], grouping: ListGrouping, numbers: readonly string[]): readonly RollupAsked[] {
+  const headed = isParentGrouping(grouping);
+  const asked: RollupAsked[] = [];
+  const ask = (rollup: RollupAsked) => {
+    if (!asked.some((each) => rollupName(each) === rollupName(rollup))) asked.push(rollup);
+  };
+  for (const field of fields) {
+    const key = field.startsWith('sum.') ? field.slice(4) : headed && field.startsWith('cf.') ? field.slice(3) : undefined;
+    if (key !== undefined && numbers.includes(key)) ask({ function: 'SUM', field: `custom_fields.${key}` });
+    if (field === 'earliest' || (headed && field === 'due')) ask({ function: 'MIN', field: 'due_at' });
+    if (field === 'latest' || (headed && field === 'due')) ask({ function: 'MAX', field: 'due_at' });
+  }
+  return asked.slice(0, ROLLUPS_PER_READ);
 }
 
 /** One group of a list: its key (null for the entries without the value), and what it holds. */

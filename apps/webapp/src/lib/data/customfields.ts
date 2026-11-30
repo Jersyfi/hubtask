@@ -141,6 +141,11 @@ function isListKind(kind: string): boolean {
 }
 
 /** The kinds that travel as a JSON number. */
+/** The kinds whose values a view adds up below an entry (`rollup`): a number, an amount, a duration. */
+export function addsUp(kind: string): boolean {
+  return kind === 'NUMBER' || kind === 'MONEY' || kind === 'DURATION';
+}
+
 function isNumberKind(kind: string): boolean {
   return kind === 'NUMBER' || kind === 'MONEY' || kind === 'DURATION' || kind === 'CALCULATED';
 }

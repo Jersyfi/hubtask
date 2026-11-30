@@ -94,6 +94,8 @@
   import { archivalOfItem, isBelowArchived } from '../data/lifecycle.ts';
   import { anchorFor } from '../data/rank.ts';
   import { messages, t } from '../i18n/i18n.svelte.ts';
+  import { formatShortMoment } from '../i18n/datetime.ts';
+  import { figureOf, groupFigures, headFigures, rolledColumn, type Figures } from './rollup.ts';
   import PeopleMarks from '../people/PeopleMarks.svelte';
   import { renderProblem } from '../problem.ts';
   import { viewport } from '../frame/viewport.svelte.ts';
@@ -386,7 +388,14 @@
   };
   /** One column set per collection kind (§6.2): a desk's list names its columns as its queue does. */
   const DESK_WORDS: Partial<Record<ListField, string>> = { key: 'app.desk_queues.col_key', requester: 'app.desk_queues.col_requester', people: 'app.desk_queues.col_assignee', type: 'app.desk_queues.col_type', priority: 'app.desk_queues.col_priority', sla: 'app.desk_queues.col_sla' };
-  const columnName = (field: ListField) => (field === 'parent' ? (parentLook?.name ?? '') : field.startsWith('cf.') ? (customNames?.[field.slice(3)] ?? field.slice(3)) : t((isKeyFirst ? DESK_WORDS[field] : undefined) ?? `app.list.col_${field}`));
+  const columnName = (field: ListField) => {
+    const rolled = rolledColumn(field);
+    if (rolled) return t(rolled.code, rolled.key ? { field: customNames?.[rolled.key] ?? rolled.key } : {});
+    return field === 'parent' ? (parentLook?.name ?? '') : field.startsWith('cf.') ? (customNames?.[field.slice(3)] ?? field.slice(3)) : t((isKeyFirst ? DESK_WORDS[field] : undefined) ?? `app.list.col_${field}`);
+  };
+  /** A figure of what lies below as the reader reads it: a sum the locale's way, a due its day. */
+  const figureText = (value: string, field: ListField) =>
+    field === 'earliest' || field === 'latest' ? formatShortMoment(value, messages.locale) : new Intl.NumberFormat(messages.locale).format(value as unknown as number);
   /** The sort key a field's column head orders by, where the installation can order by it. */
   const SORT_OF: Partial<Record<ListField | 'title', string>> = { title: 'title', due: 'due_at', amount: 'amount', people: 'assignee_id', column: 'bucket_id', sla: 'sla_due' };
   const sortOf = (field: ListField | 'title') => {
@@ -1747,7 +1756,7 @@
             {@const fold = `group:${group.key ?? ''}`}
             {@const isHeaded = arrangement !== undefined && arrangement.grouping !== 'none'}
             {#if isHeaded && arrangement && isParentGrouping(arrangement.grouping)}
-              {@render parentHead(group.key, group.rows.filter((row) => row.depth === 0).length, fold)}
+              {@render parentHead(group.key, group.rows.filter((row) => row.depth === 0), fold)}
             {:else if isHeaded}
               {@render groupHead(groupName(group.key), group.rows.filter((row) => row.depth === 0).length, fold, groupBadge(group.key))}
             {/if}
@@ -1847,12 +1856,19 @@
   {/if}
 </Stack>
 
-{#snippet parentHead(key: string | null, count: number, fold: string)}
+{#snippet parentHead(key: string | null, held: readonly Row[], fold: string)}
   <!-- The parent is the group's head (UC-WRK-49 check 2): its type, title, state and progress, and
        its title opens it; the entries without one and those whose parent is out of sight are
        groups too, named by the level (UC-WRK-47 check 7). -->
   {@const served = items.collectionGroups(collectionId).find((each) => (each.key ?? null) === key)}
   {@const parent = served?.head?.available ? served.head : undefined}
+  {@const count = held.length}
+  <!-- The sums and dates of what is below (#s6 a, UC-WRK-49 check 7): the server's for a parent,
+       added up from the rows for the entries without one while they are all here, none for a
+       parent out of sight. -->
+  {@const asked = query?.rollup ?? []}
+  {@const figures = parent ? headFigures(parent.rollup as Figures, asked) : key === null && !served?.page?.has_more ? headFigures(groupFigures(held.map((row) => row.item as never), asked), asked) : undefined}
+  {@const truncated = parent?.rollup_truncated === true || (key === null && held.some((row) => (row.item as { rollup_truncated?: boolean }).rollup_truncated === true))}
   {@const look = parent?.level ? lookOf?.(parent.level) : undefined}
   {@const title = parent?.title ?? (key === 'UNAVAILABLE' ? t('app.view.not_available') : t('app.view.without_level', { level: groupLook?.name ?? '' }))}
   <div class="parent-head" role="heading" aria-level="2" data-fold={fold}>
@@ -1880,6 +1896,19 @@
       {/snippet}
       {#snippet summary()}
         <span>{t('app.view.group_count', { count: String(count), name: (count === 1 ? shownLook?.name : shownLook?.plural) ?? '' })}</span>
+        {#if figures}
+          {#each figures.sums as sum (sum.key)}
+            {@const marker = '\u0001'}
+            {@const [before = '', after = ''] = t('app.view.rollup_head_sum', { sum: marker, field: customNames?.[sum.key] ?? sum.key }).split(marker)}
+            <span>{before}<b class="figure">{figureText(sum.value, `sum.${sum.key}`)}</b>{after}</span>
+          {/each}
+          {#if figures.earliest && figures.latest}
+            <span>{t('app.view.rollup_span', { from: figureText(figures.earliest, 'earliest'), to: figureText(figures.latest, 'latest') })}</span>
+          {:else if figures.earliest ?? figures.latest}
+            <span>{figureText((figures.earliest ?? figures.latest) as string, 'earliest')}</span>
+          {/if}
+          {#if truncated}<span class="rolled-cut">{t('app.view.rollup_truncated')}</span>{/if}
+        {/if}
       {/snippet}
     </GroupHead>
   </div>
@@ -1918,6 +1947,10 @@
     {#if priority}<PriorityMark level={priorityLevel(priority)} label={priority} />{/if}
   {:else if field === 'sla'}
     {#if withSla}{#key row.item.id}<SlaRemaining itemId={row.item.id} now={new Date(now)} />{/key}{/if}
+  {:else if rolledColumn(field)}
+    <!-- A figure of what lies below the row; where more than 10 000 lie below, it says so. -->
+    {@const figure = figureOf((row.item as { rollup?: Figures }).rollup, field)}
+    {#if figure !== null}<span class="rolled"><span class="custom">{figureText(figure, field)}</span>{#if (row.item as { rollup_truncated?: boolean }).rollup_truncated}<span class="rolled-cut">{t('app.view.rollup_truncated')}</span>{/if}</span>{/if}
   {:else if field.startsWith('cf.')}
     {@const value = row.item.custom_fields?.[field.slice(3)]}
     {#if value !== undefined && value !== null && value !== ''}<span class="custom">{String(value)}</span>{/if}
@@ -2379,6 +2412,9 @@
      width each, so a field stands under its head in every row. */
   .cells { display: inline-flex; flex-wrap: wrap; align-items: center; gap: var(--sp-050) var(--sp-100); }
   .cell { display: inline-flex; flex-wrap: wrap; align-items: center; gap: var(--sp-050); min-width: 0; }
+  .rolled { display: inline-flex; flex-direction: column; min-inline-size: 0; }
+  .rolled-cut { color: var(--text-secondary); font-size: var(--fs-075); white-space: normal; }
+  .parent-head .figure { color: var(--text-primary); font-weight: var(--fw-semibold); }
   .cell:empty { display: none; }
   .type-mark { display: inline-flex; align-items: center; gap: var(--sp-050); color: var(--text-secondary); }
   .type-word { display: inline-flex; align-items: center; gap: var(--sp-050); color: var(--text-secondary); font-size: var(--fs-075); white-space: nowrap; }
@@ -2418,6 +2454,8 @@
     :is(.fields-head, .level[data-columns]) .cell[data-field='progress'] { inline-size: var(--sp-600); }
     /* #s6c's parent column: room for a story's title in its chip, which loses its end beyond it. */
     :is(.fields-head, .level[data-columns]) .cell[data-field='parent'] { inline-size: calc(var(--sp-1000) * 3); }
+    /* The figures of what lies below, with room for the line that a figure counts the first 10 000. */
+    :is(.fields-head, .level[data-columns]) .cell:is([data-field^='sum.'], [data-field='earliest'], [data-field='latest']) { inline-size: calc(var(--sp-1000) * 2); flex-wrap: wrap; }
     /* A subtree's narrower columns, so its head and columns fit the main column beside the rail
        (the `task` scene's parts: title, kind, due, who, progress with its bar). */
     .columns[data-subtree] { gap: 0; }

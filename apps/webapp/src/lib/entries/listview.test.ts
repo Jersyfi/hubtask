@@ -13,6 +13,7 @@ import {
   offeredGroupings,
   openingArrangement,
   rememberArrangement,
+  rollupsAsked,
   toggleField,
   type ListOffer,
 } from './listview.ts';
@@ -33,7 +34,7 @@ test('a template brings its arrangement: a list its amount by category, done at 
 test('only what the collection carries is offered, as a field and as a grouping', () => {
   assert.deepEqual(offeredFields(shopping), ['amount', 'labels']);
   assert.deepEqual(offeredGroupings(shopping), ['none', 'category']);
-  assert.deepEqual(offeredFields(project), ['key', 'column', 'due', 'people', 'labels', 'progress']);
+  assert.deepEqual(offeredFields(project), ['key', 'column', 'due', 'people', 'labels', 'progress', 'earliest', 'latest']);
   assert.deepEqual(offeredGroupings(project), ['none', 'category', 'column', 'assignee', 'due']);
 });
 
@@ -96,7 +97,7 @@ test('a date falls in its band on the reader\'s day', () => {
 
 test('the entry type is a column and a grouping only where the workspace shows types (UC-FLW-01 check 6)', () => {
   const typed: ListOffer = { ...project, showsTypes: true };
-  assert.deepEqual(offeredFields(typed), ['key', 'type', 'column', 'due', 'people', 'labels', 'progress']);
+  assert.deepEqual(offeredFields(typed), ['key', 'type', 'column', 'due', 'people', 'labels', 'progress', 'earliest', 'latest']);
   assert.deepEqual(offeredGroupings(typed), ['none', 'type', 'category', 'column', 'assignee', 'due']);
   assert.equal(offeredFields(project).includes('type'), false);
   assert.equal(offeredGroupings(project).includes('type'), false);
@@ -138,4 +139,28 @@ test('a desk collection under a workflow opens grouped by status; status is offe
   assert.equal(defaultArrangement({ ...desk, runsWorkflow: false }).grouping, 'none');
   assert.ok(offeredGroupings({ ...desk, isDesk: false }).includes('status'));
   assert.ok(!offeredGroupings({ ...desk, runsWorkflow: false }).includes('status'));
+});
+
+test('a levelled list offers the sum of each number field and the earliest and latest due of what is below (UC-WRK-49 check 7)', () => {
+  const scrum: ListOffer = { ...project, customKeys: ['points', 'note'], rollupKeys: ['points'] };
+  const offered = offeredFields(scrum);
+  assert.deepEqual(offered.slice(-3), ['sum.points', 'earliest', 'latest'], 'after the fields, the rolled-up columns');
+  assert.ok(!offered.includes('sum.note'), 'a field that holds no number is not added up');
+  assert.ok(!offeredFields({ ...shopping, rollupKeys: ['points'] }).some((field) => field.startsWith('sum.') || field === 'earliest'), 'a list of one level has nothing below');
+  assert.deepEqual(toggleField(['due', 'latest'], 'sum.points'), ['due', 'sum.points', 'latest'], 'the rolled-up columns keep their order too');
+});
+
+test('the read asks the rolled-up columns, and grouped by the parent the heads\' sums and dates too, at most four', () => {
+  const keys = ['points', 'cost'];
+  assert.deepEqual(rollupsAsked(['sum.points', 'latest'], 'none', keys), [
+    { function: 'SUM', field: 'custom_fields.points' },
+    { function: 'MAX', field: 'due_at' },
+  ]);
+  assert.deepEqual(rollupsAsked(['due', 'cf.points', 'cf.note'], 'none', keys), [], 'a list\'s own fields ask nothing');
+  assert.deepEqual(rollupsAsked(['due', 'cf.points', 'cf.note'], 'parent', keys), [
+    { function: 'MIN', field: 'due_at' },
+    { function: 'MAX', field: 'due_at' },
+    { function: 'SUM', field: 'custom_fields.points' },
+  ], 'grouped by the parent, the head sums the number shown and spans the dates (#s6 a)');
+  assert.equal(rollupsAsked(['cf.points', 'cf.cost', 'sum.points', 'earliest', 'latest'], 'ancestor.epic', keys).length, 4, 'the server takes four');
 });

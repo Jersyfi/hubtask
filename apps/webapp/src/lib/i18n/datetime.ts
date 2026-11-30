@@ -80,6 +80,13 @@ export function formatWeekdayShort(date: string, locale: string): string {
   return new Intl.DateTimeFormat(locale, { weekday: 'short', timeZone: 'UTC' }).format(at).replace(/\.$/u, '');
 }
 
+/** An instant's day and month on the reader's clock - "12 Jan" - or the raw text. */
+export function formatShortMoment(iso: string, locale: string): string {
+  const at = Date.parse(iso);
+  if (Number.isNaN(at)) return iso;
+  return new Intl.DateTimeFormat(locale, { day: 'numeric', month: 'short' }).format(at);
+}
+
 export function formatShortDay(date: string, locale: string): string {
   const at = Date.parse(`${date}T00:00:00Z`);
   if (Number.isNaN(at)) return date;

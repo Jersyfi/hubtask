@@ -2,7 +2,7 @@
 // Copyright (c) 2026 Jérôme Bastian Winkel
 
 // A view of one level, and everything as a tree (scenes #s5, #s6 and #s6d): UC-WRK-49 checks 1, 2,
-// 3 and 6 and the filter chip of UC-WRK-47 check 7. The panel's *Show* offers the collection's
+// 3, 6 and 7 and the filter chip of UC-WRK-47 check 7. The panel's *Show* offers the collection's
 // ladder by the levels' plural names and *Everything as a tree*; a level chosen is the query's
 // `level` leaf, sent as such and named by the chip over the list; the tree is the line without one,
 // opened; the sprint backlog stands in the parents' groups.
@@ -83,15 +83,55 @@ const levelOf = (filter) => {
   return (filter.nodes ?? []).map(levelOf).find(Boolean);
 };
 
-async function collection(t, { width = 1440, height = 900, isMobile = false } = {}) {
+/** The stories' points, a number field the list can add up (#s6 a). */
+const POINTS = {
+  id: '01a0e2e0-0000-7000-8000-000000004970', collection_id: APP.id, key: 'points', name: 'Points', kind: 'NUMBER', options: [],
+  currency: null, is_required: false, applies_to: ['TASK', 'WORK_PACKAGE'], version: 1,
+};
+/** The collection of #s6 a, whose stories carry a due date. */
+const DATED_APP = {
+  ...APP,
+  structure: { ...APP.structure, settings: { ...APP.structure.settings, fields: { TASK: { capabilities: ['COMPLETION', 'DUE_DATE'] }, WORK_PACKAGE: { capabilities: ['COMPLETION', 'DUE_DATE'] } } } },
+};
+const noon = (day) => `${day}T12:00:00Z`;
+/** What lies below each entry, as the server adds it up: the figures asked of it, by name. */
+const BELOW = {
+  [CHECKOUT.id]: { 'SUM:custom_fields.points': '13', 'MIN:due_at': noon('2027-01-12'), 'MAX:due_at': noon('2027-02-27') },
+  [OFFLINE.id]: { 'SUM:custom_fields.points': '8', 'MIN:due_at': null, 'MAX:due_at': null },
+  [STORIES[0].id]: { 'SUM:custom_fields.points': '3', 'MIN:due_at': noon('2027-02-02'), 'MAX:due_at': noon('2027-02-13') },
+  [STORIES[1].id]: { 'SUM:custom_fields.points': '21', 'MIN:due_at': null, 'MAX:due_at': null },
+};
+/** More than 10 000 entries lie below the second story: its figures count the first 10 000. */
+const TRUNCATED = [STORIES[1].id];
+const OWN_POINTS = { [STORIES[0].id]: 5, [STORIES[1].id]: 8, [STORIES[2].id]: 2, [HIDDEN_PARENT.id]: 3 };
+/** An entry or a head with the figures a read asked, keyed as the server keys them. */
+const rolled = (entry, asked) => {
+  if (!entry || !asked?.length) return entry;
+  const rollup = Object.fromEntries(asked.map((each) => `${each.function}:${each.field}`).map((name) => [name, BELOW[entry.id]?.[name] ?? null]));
+  return { ...entry, rollup, rollup_truncated: TRUNCATED.includes(entry.id) };
+};
+const withFigures = (answer, asked) => {
+  const json = answer.json;
+  return { json: { ...json, data: json.data.map((row) => rolled(row, asked)), groups: json.groups.map((each) => ({ ...each, head: each.head ? rolled(each.head, asked) : null, data: each.data.map((row) => rolled(row, asked)) })) } };
+};
+
+async function collection(t, { width = 1440, height = 900, isMobile = false, points = false } = {}) {
   const browser = await sharedChromium(t);
   const reads = [];
   const walk = await productWalk(browser, {
     modules: ['WORKFLOWS'], width, height, isMobile,
     answer: (method, path, query, body) => {
       if (path === '/levels' && method === 'GET') return { json: { data: LEVELS, release_waiting: false } };
-      if (path === `/containers/${APP.id}` && method === 'GET') return { json: APP };
-      if (path === '/containers' && query.get('parent_id') === APP.parent_id) return { json: { data: [APP], items: [], page: { next_cursor: null, has_more: false } } };
+      if (path === `/containers/${APP.id}` && method === 'GET') return { json: points ? DATED_APP : APP };
+      if (path === '/containers' && query.get('parent_id') === APP.parent_id) return { json: { data: [points ? DATED_APP : APP], items: [], page: { next_cursor: null, has_more: false } } };
+      if (points && path === '/custom-fields' && query.get('collection_id') === APP.id) return { json: [POINTS] };
+      if (points && path === '/items:query' && body?.scope?.container_id === APP.id && body.group_by?.limit_per_group !== 1) {
+        reads.push(body);
+        const chosen = levelOf(body.filter);
+        const own = (row) => ({ ...row, custom_fields: OWN_POINTS[row.id] === undefined ? {} : { points: OWN_POINTS[row.id] } });
+        const rows = (chosen === 'story' ? [...STORIES, HIDDEN_PARENT] : [CHECKOUT, OFFLINE, STORIES[2]]).map(own);
+        return withFigures(body.group_by ? grouped(body.group_by.field, rows) : page(rows), body.rollup);
+      }
       if (path === '/items:query' && body?.scope?.container_id === APP.id) {
         reads.push(body);
         const chosen = levelOf(body.filter);
@@ -475,5 +515,48 @@ test('chromium: sub-tasks grouped by their epic name each one\'s story in a Stor
   const asked = reads.find((body) => body.group_by?.field === 'parent' && body.group_by.limit_per_group === 1);
   assert.ok(asked, 'one read of the parents\' heads');
   assert.deepEqual(asked.filter, { field: 'level', op: 'EQ', value: 'sub_task' }, 'of the list\'s filter');
+  assert.deepEqual(errors(), []);
+});
+
+test('chromium: the stories by epic, each head with the sum of the points and the span of the dates below it; the rolled-up columns, and a figure that counts the first 10 000 (UC-WRK-49 check 7, scene #s6 a)', async (t) => {
+  const { page, reads, errors } = await collection(t, { points: true });
+  await showLevel(page, 'Stories');
+  const groupings = page.getByRole('group', { name: 'Group by', exact: true });
+  await groupings.getByRole('radio', { name: 'Parent (Epic)' }).focus();
+  await page.keyboard.press('Space');
+  const fields = page.locator('[data-view-panel]').getByRole('group', { name: 'Fields', exact: true });
+  await fields.getByRole('checkbox', { name: 'Points', exact: true }).check();
+  const heads = page.getByRole('heading', { level: 2 }).filter({ has: page.locator('.title') });
+  const checkout = heads.filter({ hasText: 'Checkout redesign' });
+  const span = `${new Intl.DateTimeFormat('en', { day: 'numeric', month: 'short' }).format(Date.parse(noon('2027-01-12')))} – ${new Intl.DateTimeFormat('en', { day: 'numeric', month: 'short' }).format(Date.parse(noon('2027-02-27')))}`;
+  await checkout.filter({ hasText: '13 Points' }).waitFor({ timeout: 5_000 }).catch(() => undefined);
+  const asked = reads.filter((body) => body.group_by?.field === 'parent' && body.group_by.limit_per_group === 200).at(-1);
+  assert.ok(asked, 'the list asks the server for its groups');
+  assert.deepEqual(asked.rollup, [{ function: 'MIN', field: 'due_at' }, { function: 'MAX', field: 'due_at' }, { function: 'SUM', field: 'custom_fields.points' }], 'the heads\' figures of what is below: the span of the due dates and the sum of the points shown');
+  const checkoutHead = await checkout.textContent();
+  assert.match(checkoutHead, /13\s*Points/u, `the epic's head sums the points below it: ${checkoutHead}`);
+  assert.ok(checkoutHead.includes(span), `and spans the dates below it, ${span}: ${checkoutHead}`);
+  assert.match(checkoutHead, /5 of 8/u, 'beside its progress');
+  const offline = await heads.filter({ hasText: 'Offline mode' }).textContent();
+  assert.match(offline, /8\s*Points/u, `a head without dates below it sums its points: ${offline}`);
+  assert.doesNotMatch(offline, / – /u, 'and draws no span');
+  const without = await heads.filter({ hasText: 'Without Epic' }).textContent();
+  assert.match(without, /2\s*Points/u, `Without Epic adds up what it holds: ${without}`);
+
+  await fields.getByRole('checkbox', { name: 'Sum of Points', exact: true }).check();
+  await fields.getByRole('checkbox', { name: 'Latest due below', exact: true }).check();
+  const columns = (await page.locator('.fields-head .col-head').allTextContents()).map((each) => each.trim());
+  assert.ok(columns.includes('Sum of Points') && columns.includes('Latest due below'), `the rolled-up columns stand under their heads: ${columns}`);
+  const row = (title) => page.locator('[data-row]').filter({ has: page.getByRole('link', { name: title, exact: true }) });
+  const pay = row('Pay with a saved card');
+  await pay.locator('[data-field="sum.points"]').getByText('3', { exact: true }).waitFor({ timeout: 5_000 });
+  const latest = new Intl.DateTimeFormat('en', { day: 'numeric', month: 'short' }).format(Date.parse(noon('2027-02-13')));
+  assert.equal((await pay.locator('[data-field="latest"]').textContent()).trim(), latest, 'the latest due below the story');
+  const queue = (await row('Queue changes while offline').locator('[data-field="sum.points"]').textContent()).trim();
+  assert.match(queue, /^21/u, 'the sum of a story with more than 10 000 below');
+  assert.match(queue, /counts the first 10 000/iu, `says in words that it counts the first 10 000: ${queue}`);
+  assert.doesNotMatch((await pay.locator('[data-field="sum.points"]').textContent()), /10 000/u, 'a figure over everything below says nothing more');
+  const last = reads.filter((body) => body.group_by?.field === 'parent' && body.group_by.limit_per_group === 200).at(-1);
+  assert.deepEqual(last.rollup.map((each) => `${each.function}:${each.field}`), ['MIN:due_at', 'MAX:due_at', 'SUM:custom_fields.points'], 'at most four, each once');
   assert.deepEqual(errors(), []);
 });
