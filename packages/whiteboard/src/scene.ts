@@ -19,6 +19,7 @@ import * as Y from 'yjs';
 
 import { ends } from './geometry.ts';
 import { SceneIndex, type Ranked } from './sceneindex.ts';
+import type { Side } from './sides.ts';
 
 export type ElementKind = 'STICKY' | 'SHAPE' | 'TEXT' | 'CONNECTOR' | 'FRAME' | 'CARD' | 'STROKE' | 'LINK' | 'IMAGE' | 'FILE';
 
@@ -33,9 +34,13 @@ export function isKnownKind(kind: string): kind is ElementKind {
 /** The version of the scene this client writes (`scene_version`, specification §2.10). */
 export const SCENE_VERSION = 2;
 export type Pen = 'PEN' | 'HIGHLIGHTER';
-export type Shape = 'RECTANGLE' | 'ROUNDED' | 'ELLIPSE' | 'DIAMOND' | 'PARALLELOGRAM' | 'TRIANGLE';
+export type Shape =
+  | 'RECTANGLE' | 'ROUNDED' | 'ELLIPSE' | 'TRIANGLE' | 'DIAMOND' | 'PENTAGON' | 'HEXAGON' | 'OCTAGON' | 'STAR' | 'CROSS' | 'ARROW_RIGHT' | 'ARROW_LEFT'
+  | 'SPEECH_BUBBLE' | 'CLOUD' | 'PILL' | 'PARALLELOGRAM' | 'DOCUMENT' | 'CYLINDER' | 'TRAPEZOID' | 'SUBPROCESS';
 export type Route = 'STRAIGHT' | 'ELBOW' | 'CURVED';
-export type Head = 'NONE' | 'ARROW';
+export type Head = 'NONE' | 'ARROW' | 'TRIANGLE' | 'CIRCLE' | 'DIAMOND' | 'BAR';
+export type StrokeWidth = 'THIN' | 'MEDIUM' | 'THICK';
+export type StrokeStyle = 'SOLID' | 'DASHED' | 'DOTTED';
 
 /** One object, as the contract carries it (schema WhiteboardElement). */
 export interface Element {
@@ -53,6 +58,16 @@ export interface Element {
   route?: Route;
   start?: Head;
   end?: Head;
+  /** The sides an attached end keeps; absent, the route chooses (`specification-client.md` §6.1). */
+  from_side?: Side | null;
+  to_side?: Side | null;
+  /** A shape's outline colour, a label token; absent, the ink. */
+  stroke_token?: string | null;
+  /** The line of a shape, a connector, a stroke and a frame; absent, the kind's own. */
+  stroke_width?: StrokeWidth;
+  stroke_style?: StrokeStyle;
+  /** A shape's fill: its colour, or none. */
+  fill?: 'SOLID' | 'NONE';
   /** What a card draws; an anchor names a frame of a board. */
   target?: { kind: string; id: string; anchor?: string };
   locked?: boolean;
@@ -86,7 +101,7 @@ export const MAX_ELEMENTS = 5000;
 /** The largest width or height an object may have (`whiteboards.element_size_invalid`). */
 export const MAX_SIZE = 100_000;
 
-export const SHAPES: readonly Shape[] = ['RECTANGLE', 'ROUNDED', 'ELLIPSE', 'DIAMOND', 'PARALLELOGRAM', 'TRIANGLE'];
+export { OUTLINES as SHAPES } from './shapes.ts';
 export const ROUTES: readonly Route[] = ['STRAIGHT', 'ELBOW', 'CURVED'];
 
 /** The size an object takes when it is put on the board, in board units. */
@@ -137,7 +152,8 @@ export function isDefaultMember(kind: string, member: string, value: unknown): b
   return defaults !== undefined && Object.hasOwn(defaults, member) && defaults[member] === value;
 }
 
-const FIELDS = ['kind', 'x', 'y', 'width', 'height', 'text', 'color_token', 'shape', 'from', 'to', 'route', 'start', 'end', 'target', 'locked', 'points', 'pen', 'url', 'group', 'media_id', 'rotation', 'slide', 'text_size', 'text_align'] as const;
+const FIELDS = ['kind', 'x', 'y', 'width', 'height', 'text', 'color_token', 'shape', 'from', 'to', 'route', 'start', 'end', 'target', 'locked', 'points', 'pen', 'url', 'group', 'media_id', 'rotation', 'slide', 'text_size', 'text_align',
+  'from_side', 'to_side', 'stroke_token', 'stroke_width', 'stroke_style', 'fill'] as const;
 
 /** The keys of the live document alone, never in the saved scene: order, maker, private mode's cover. */
 const LIVE_ONLY: ReadonlySet<string> = new Set(['z', 'by', 'covered']);
@@ -545,7 +561,7 @@ function read(id: string, stored: Stored): Element {
     width: Number(stored.get('width') ?? 0),
     height: Number(stored.get('height') ?? 0),
   };
-  for (const field of ['text', 'color_token', 'shape', 'from', 'to', 'route', 'start', 'end', 'pen', 'url', 'group', 'media_id', 'text_align'] as const) {
+  for (const field of ['text', 'color_token', 'shape', 'from', 'to', 'route', 'start', 'end', 'pen', 'url', 'group', 'media_id', 'text_align', 'from_side', 'to_side', 'stroke_token', 'stroke_width', 'stroke_style', 'fill'] as const) {
     const value = stored.get(field);
     if (typeof value === 'string') (element as unknown as Record<string, unknown>)[field] = value;
   }

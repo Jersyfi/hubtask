@@ -17,7 +17,8 @@ test('a connector runs between the outlines of its objects and follows one that 
   const moved = { ...b, y: 200 };
   const [, end] = ends(link, new Map([a, moved].map((e) => [e.id, e])));
   assert.ok(end.y > 200 && end.y < 300 && end.x >= 300, `the end follows the shape: ${JSON.stringify(end)}`);
-  assert.match(connectorPath({ ...link, route: 'ELBOW' }, byId), /^M 100 50 H 200 V 50 H 300$/);
+  // Points in a row on one line are one segment (specification-client.md §6.2).
+  assert.equal(connectorPath({ ...link, route: 'ELBOW' }, byId), 'M 100 50 L 300 50');
   assert.match(connectorPath({ ...link, route: 'CURVED' }, byId), /^M 100 50 C /);
   const free: Element = { id: 'f', kind: 'CONNECTOR', x: 10, y: 10, width: -5, height: 20 };
   assert.deepEqual(ends(free, byId), [{ x: 10, y: 10 }, { x: 5, y: 30 }]);

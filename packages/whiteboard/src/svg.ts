@@ -11,37 +11,9 @@
 import { penWidth, strokePath } from './draw.ts';
 import { bounds, connectorPath, labelPoint } from './geometry.ts';
 import { turnTransform } from './rotation.ts';
+import { outlinePath } from './shapes.ts';
 import { isKnownKind, type Element } from './scene.ts';
 import { CHIP_INSET, CHIP_ROUND, layoutOf, wordsBox, wordsTop, type Measurer, type TextLayout } from './text.ts';
-
-/** The outline of a sticky note, a shape, a frame or a card, as an SVG path. */
-export function outlinePath(e: Element): string {
-  const { x, y, width: w, height: h } = e;
-  const n = (value: number) => Math.round(value * 10) / 10;
-  switch (e.kind === 'SHAPE' ? e.shape ?? 'RECTANGLE' : 'RECTANGLE') {
-    case 'ELLIPSE': {
-      const rx = w / 2;
-      const ry = h / 2;
-      return `M ${n(x)} ${n(y + ry)} A ${n(rx)} ${n(ry)} 0 1 0 ${n(x + w)} ${n(y + ry)} A ${n(rx)} ${n(ry)} 0 1 0 ${n(x)} ${n(y + ry)} Z`;
-    }
-    case 'DIAMOND':
-      return `M ${n(x + w / 2)} ${n(y)} L ${n(x + w)} ${n(y + h / 2)} L ${n(x + w / 2)} ${n(y + h)} L ${n(x)} ${n(y + h / 2)} Z`;
-    case 'PARALLELOGRAM': {
-      const slant = Math.min(w / 4, h / 2);
-      return `M ${n(x + slant)} ${n(y)} L ${n(x + w)} ${n(y)} L ${n(x + w - slant)} ${n(y + h)} L ${n(x)} ${n(y + h)} Z`;
-    }
-    case 'TRIANGLE':
-      return `M ${n(x + w / 2)} ${n(y)} L ${n(x + w)} ${n(y + h)} L ${n(x)} ${n(y + h)} Z`;
-    case 'ROUNDED': {
-      const r = Math.min(w, h) / 4;
-      return `M ${n(x + r)} ${n(y)} H ${n(x + w - r)} Q ${n(x + w)} ${n(y)} ${n(x + w)} ${n(y + r)} V ${n(y + h - r)} ` +
-        `Q ${n(x + w)} ${n(y + h)} ${n(x + w - r)} ${n(y + h)} H ${n(x + r)} Q ${n(x)} ${n(y + h)} ${n(x)} ${n(y + h - r)} ` +
-        `V ${n(y + r)} Q ${n(x)} ${n(y)} ${n(x + r)} ${n(y)} Z`;
-    }
-    default:
-      return `M ${n(x)} ${n(y)} H ${n(x + w)} V ${n(y + h)} H ${n(x)} Z`;
-  }
-}
 
 /** The colours a picture of the board is drawn in, from the design system's values. */
 export interface Colours {

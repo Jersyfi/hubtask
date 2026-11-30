@@ -9,6 +9,8 @@
 
 import { toSegment, touches } from './draw.ts';
 import { toLocal, toWorld, turnOf, worldBox } from './rotation.ts';
+import { endsOf, pointAlong, routeOf } from './route.ts';
+import { polygonOf } from './shapes.ts';
 import type { Element } from './scene.ts';
 
 export interface Point { x: number; y: number }
@@ -38,25 +40,9 @@ export function center(e: Element): Point {
   return { x: e.x + e.width / 2, y: e.y + e.height / 2 };
 }
 
-/**
- * The corners of a shape whose outline is straight-edged but not its box, in drawing order;
- * undefined for a box, a rounded box and an ellipse. The same corners `outlinePath` draws.
- */
+/** The corners of a straight-edged outline that is not its box (`polygonOf`); undefined for the rest. */
 export function corners(e: Element): Point[] | undefined {
-  if (e.kind !== 'SHAPE') return undefined;
-  const { x, y, width: w, height: h } = e;
-  switch (e.shape) {
-    case 'DIAMOND':
-      return [{ x: x + w / 2, y }, { x: x + w, y: y + h / 2 }, { x: x + w / 2, y: y + h }, { x, y: y + h / 2 }];
-    case 'TRIANGLE':
-      return [{ x: x + w / 2, y }, { x: x + w, y: y + h }, { x, y: y + h }];
-    case 'PARALLELOGRAM': {
-      const slant = Math.min(w / 4, h / 2);
-      return [{ x: x + slant, y }, { x: x + w, y }, { x: x + w - slant, y: y + h }, { x, y: y + h }];
-    }
-    default:
-      return undefined;
-  }
+  return polygonOf(e);
 }
 
 /**
@@ -99,42 +85,30 @@ export function outline(e: Element, toward: Point): Point {
 }
 
 /**
- * A connector's two ends: on the outline of the object each is attached to, facing the other
- * end, or the free point (x, y) and (x + width, y + height) where it is attached to nothing - or
- * to an object no longer on the board.
+ * A connector's two ends: on the outline or the side of the object each is attached to, or the
+ * free point (x, y) and (x + width, y + height) where it is attached to nothing - or to an object
+ * no longer on the board.
  */
 export function ends(connector: Element, byId: ReadonlyMap<string, Element>): [Point, Point] {
-  const from = connector.from ? byId.get(connector.from) : undefined;
-  const to = connector.to ? byId.get(connector.to) : undefined;
-  const freeStart = { x: connector.x, y: connector.y };
-  const freeEnd = { x: connector.x + connector.width, y: connector.y + connector.height };
-  const startAim = to ? center(to) : freeEnd;
-  const endAim = from ? center(from) : freeStart;
-  return [from ? outline(from, startAim) : freeStart, to ? outline(to, endAim) : freeEnd];
+  const [a, b] = endsOf(connector, byId);
+  return [a.at, b.at];
 }
 
 /** The SVG path a connector runs along. */
 export function connectorPath(connector: Element, byId: ReadonlyMap<string, Element>): string {
-  const [a, b] = ends(connector, byId);
-  const n = (value: number) => Math.round(value * 10) / 10;
-  switch (connector.route) {
-    case 'ELBOW': {
-      const midX = (a.x + b.x) / 2;
-      return `M ${n(a.x)} ${n(a.y)} H ${n(midX)} V ${n(b.y)} H ${n(b.x)}`;
-    }
-    case 'CURVED': {
-      const bend = Math.abs(b.x - a.x) / 2;
-      return `M ${n(a.x)} ${n(a.y)} C ${n(a.x + bend)} ${n(a.y)} ${n(b.x - bend)} ${n(b.y)} ${n(b.x)} ${n(b.y)}`;
-    }
-    default:
-      return `M ${n(a.x)} ${n(a.y)} L ${n(b.x)} ${n(b.y)}`;
-  }
+  return routeOf(connector, byId).d;
 }
 
-/** Where a connector's label stands: half way along. */
+/** Where a connector's label stands: half way along its path. */
 export function labelPoint(connector: Element, byId: ReadonlyMap<string, Element>): Point {
-  const [a, b] = ends(connector, byId);
-  return { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
+  return pointAlong(routeOf(connector, byId), 0.5);
+}
+
+/** The box round some points. */
+export function pointsBox(points: readonly Point[]): Box {
+  const xs = points.map((p) => p.x);
+  const ys = points.map((p) => p.y);
+  return { left: Math.min(...xs), top: Math.min(...ys), right: Math.max(...xs), bottom: Math.max(...ys) };
 }
 
 function overlaps(a: Box, b: Box): boolean {
@@ -157,35 +131,13 @@ export function culled(
   const area = { left: seen.left - margin, top: seen.top - margin, right: seen.right + margin, bottom: seen.bottom + margin };
   return elements.filter((e) => {
     if (e.kind !== 'CONNECTOR') return overlaps(box(e), area);
-    const [a, b] = ends(e, byId);
-    return overlaps({ left: Math.min(a.x, b.x), top: Math.min(a.y, b.y), right: Math.max(a.x, b.x), bottom: Math.max(a.y, b.y) }, area);
+    return overlaps(pointsBox(connectorPoints(e, byId)), area);
   });
 }
 
 /** The points a connector's line runs through: its route's corners, a curve sampled. */
 export function connectorPoints(connector: Element, byId: ReadonlyMap<string, Element>): Point[] {
-  const [a, b] = ends(connector, byId);
-  switch (connector.route) {
-    case 'ELBOW': {
-      const midX = (a.x + b.x) / 2;
-      return [a, { x: midX, y: a.y }, { x: midX, y: b.y }, b];
-    }
-    case 'CURVED': {
-      const bend = Math.abs(b.x - a.x) / 2;
-      const c1 = { x: a.x + bend, y: a.y };
-      const c2 = { x: b.x - bend, y: b.y };
-      return Array.from({ length: 17 }, (_, k) => {
-        const t = k / 16;
-        const u = 1 - t;
-        return {
-          x: u ** 3 * a.x + 3 * u * u * t * c1.x + 3 * u * t * t * c2.x + t ** 3 * b.x,
-          y: u ** 3 * a.y + 3 * u * u * t * c1.y + 3 * u * t * t * c2.y + t ** 3 * b.y,
-        };
-      });
-    }
-    default:
-      return [a, b];
-  }
+  return routeOf(connector, byId).points;
 }
 
 /** How near a point must come to a connector's line to take it: a thin line, a finger's reach. */
@@ -260,8 +212,7 @@ export function bounds(elements: readonly Element[]): Box | undefined {
   for (const e of elements) {
     let b = box(e);
     if (e.kind === 'CONNECTOR') {
-      const [p, q] = ends(e, byId);
-      b = { left: Math.min(p.x, q.x), top: Math.min(p.y, q.y), right: Math.max(p.x, q.x), bottom: Math.max(p.y, q.y) };
+      b = pointsBox(connectorPoints(e, byId));
     }
     out = out
       ? { left: Math.min(out.left, b.left), top: Math.min(out.top, b.top), right: Math.max(out.right, b.right), bottom: Math.max(out.bottom, b.bottom) }

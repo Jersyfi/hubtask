@@ -11,7 +11,12 @@ export { Doc } from 'yjs';
 export {
   Board, BoardHistory, DEFAULT_SIZE, KNOWN_KINDS, MAX_ELEMENTS, MAX_SIZE, MEMBER_DEFAULTS, ROUTES, SCENE_VERSION, SHAPES, elementId, isDefaultMember, isKnownKind, wire,
 } from './scene.ts';
-export type { Element, ElementKind, Head, Pen, Route, Shape } from './scene.ts';
+export type { Element, ElementKind, Head, Pen, Route, Shape, StrokeStyle, StrokeWidth } from './scene.ts';
+export { OUTLINES, OUTLINE_GROUPS, outlineName, outlinePath, polygonOf, shapeOf, shapePath } from './shapes.ts';
+export { SIDES, anchorOf, autoSides, facingSides, isSide, nearestSide } from './sides.ts';
+export type { Side } from './sides.ts';
+export { HEADS, HEAD_SHAPES, HEAD_VIEW, STUB, elbowPoints, endsOf, freeVector, headId, pointAlong, routeOf, tidied } from './route.ts';
+export type { End, Path } from './route.ts';
 export { FAILURES_BEFORE_SILENCE, LEAVE_SAVE_MS, LONGEST_WAIT_MS, PAUSE_MS, WRITES, WRITES_FIELD, isSaver, owesSave, pauseFor, waitFor } from './saver.ts';
 export { SceneIndex, drawingOrder, nestedFrameZ } from './sceneindex.ts';
 export type { Order, Ranked } from './sceneindex.ts';
@@ -30,14 +35,16 @@ export { Facilitation, MAX_TIMER, MAX_VOTES_PER_PERSON } from './facilitation.ts
 export type { Timer, Voting } from './facilitation.ts';
 export { pdfOfJpeg } from './pdf.ts';
 export {
-  CONNECTOR_REACH, MAX_ZOOM, MIN_ZOOM, bounds, box, center, connectorPath, connectorPoints, corners, culled, ends, fit, hit, inside, labelPoint, localBox, outline, snap, toBoard,
+  CONNECTOR_REACH, MAX_ZOOM, MIN_ZOOM, bounds, box, center, connectorPath, connectorPoints, corners, culled, pointsBox, ends, fit, hit, inside, labelPoint, localBox, outline, snap, toBoard,
   visibleBox, withinFrame, zoomAt,
 } from './geometry.ts';
 export type { Box, Point, Viewport } from './geometry.ts';
-export { linkHost, lines, outlinePath, toSvg } from './svg.ts';
+export { linkHost, lines, toSvg } from './svg.ts';
 export {
   BOX_ONLY_PX, CHIP_INSET, CHIP_ROUND, DEFAULT_TEXT_SIZE, LEAST_BOX, FAR_OUT_PX, LINE_HEIGHT, LIST_INDENT, MAKER_LINE, MAX_TEXT_SIZE, MIN_TEXT_SIZE, NOTE_PADDING, SIZED_KINDS, SIZE_NAMES, TEXT_ALIGNS, TEXT_PADDING, TEXT_SIZES,
   MAX_TEXT_RUNES, detailOf, docOfText, grownHeight, layoutOf, layoutText, nearestStep, plainOf, runeCount, runsOf, scaledSize, storedText, shapeInner, stepped, textAlignOf, textOfDoc, textSizeOf, wholeSize, wordsBox, wordsTop,
 } from './text.ts';
 export type { Chip, ChipName, FontKey, Measurer, Paragraph, PlacedRun, Run, TextAlign, TextBox, TextLayout, TextLine, WordsBox } from './text.ts';
 export type { CardWords, Colours, PictureOptions } from './svg.ts';
+export { LEVEL_GAP, SIBLING_GAP, tidyTree } from './tree.ts';
+export type { TreeDirection } from './tree.ts';
