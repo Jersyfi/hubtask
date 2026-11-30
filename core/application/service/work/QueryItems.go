@@ -6,6 +6,7 @@ package work
 import (
 	"context"
 	"errors"
+	"time"
 
 	repository "github.com/Jersyfi/hubtask/core/application/repository/work"
 	"github.com/Jersyfi/hubtask/core/application/service/access"
@@ -97,6 +98,10 @@ func (h QueryItems) Execute(
 	}
 	if result.Ancestors, err = h.ancestorsOf(ctx, actor, resolved, anchor, result); err != nil {
 		return repository.ItemQueryResult{}, err
+	}
+	if resolved.GroupBy.Field.Name == view.FieldDueBucket {
+		week := resolved.GroupBy.Due.Week
+		result.Week = &week
 	}
 	return h.narrowed(ctx, lens, result)
 }
@@ -846,11 +851,28 @@ func queryOutput(
 	if spec.GroupBy.Paged() {
 		out["groups_page"] = pageOutput(nil, result.GroupsInfo)["page"]
 	}
+	if result.Week != nil {
+		out["week"] = weekOutput(*result.Week)
+	}
 	out["total"] = nil
 	if spec.Count == view.CountExact && !result.Uncounted {
 		out["total"] = result.Total
 	}
 	return out
+}
+
+// weekOutput is the week a grouping by due_bucket is cut by: its last working day and whose
+// calendar decided it.
+func weekOutput(week view.DueWeek) usecase.Output {
+	by := "WORKSPACE"
+	if week.ByHub {
+		by = "HUB"
+	}
+	var ends any
+	if week.Worked {
+		ends = time.Date(week.Last.Year, week.Last.Month, week.Last.Day, 0, 0, 0, 0, time.UTC).Format(time.DateOnly)
+	}
+	return usecase.Output{"ends_on": ends, "by": by}
 }
 
 func groupsOf(

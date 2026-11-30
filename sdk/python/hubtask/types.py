@@ -5266,6 +5266,7 @@ class ItemQueryResult(TypedDict, total=False):
     data: Required[list["WorkItem"]]
     groups: Required[list["ItemQueryGroup"]]
     groups_page: "PageInfo"
+    week: dict[str, Any]
     page: Required["PageInfo"]
     total: Required[int | None]
 

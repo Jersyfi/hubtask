@@ -30,6 +30,16 @@ type DueMoments struct {
 	Tomorrow time.Time
 	// WeekEnd is the midnight after the week's last working day, never before Tomorrow.
 	WeekEnd time.Time
+	// Week is the day WeekEnd was cut by and whose calendar decided it, for the answer to say.
+	Week DueWeek
+}
+
+// DueWeek is the week's last working day and whether the hub's own calendar decided it rather
+// than the workspace's; without Worked the week has no working day.
+type DueWeek struct {
+	Last   calendar.Date
+	Worked bool
+	ByHub  bool
 }
 
 // DueMomentsOf answers the moments of now in the reader's zone; weekEnd is the week's last working
@@ -37,7 +47,7 @@ type DueMoments struct {
 func DueMomentsOf(now time.Time, location *time.Location, weekEnd calendar.Date, worked bool) DueMoments {
 	local := now.In(location)
 	today := time.Date(local.Year(), local.Month(), local.Day(), 0, 0, 0, 0, location)
-	moments := DueMoments{Today: today, Tomorrow: today.AddDate(0, 0, 1)}
+	moments := DueMoments{Today: today, Tomorrow: today.AddDate(0, 0, 1), Week: DueWeek{Last: weekEnd, Worked: worked}}
 	moments.WeekEnd = moments.Tomorrow
 	if worked {
 		end := time.Date(weekEnd.Year, weekEnd.Month, weekEnd.Day, 0, 0, 0, 0, location).AddDate(0, 0, 1)

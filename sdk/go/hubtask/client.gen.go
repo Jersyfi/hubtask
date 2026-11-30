@@ -6580,6 +6580,24 @@ func (e ItemQueryRollupFunction) Valid() bool {
 	}
 }
 
+// Defines values for ItemQueryResultWeekBy.
+const (
+	ItemQueryResultWeekByHUB       ItemQueryResultWeekBy = "HUB"
+	ItemQueryResultWeekByWORKSPACE ItemQueryResultWeekBy = "WORKSPACE"
+)
+
+// Valid indicates whether the value is a known member of the ItemQueryResultWeekBy enum.
+func (e ItemQueryResultWeekBy) Valid() bool {
+	switch e {
+	case ItemQueryResultWeekByHUB:
+		return true
+	case ItemQueryResultWeekByWORKSPACE:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for ItemType.
 const (
 	ItemTypeACTIVITY    ItemType = "ACTIVITY"
@@ -20883,7 +20901,19 @@ type ItemQueryResult struct {
 
 	// Total The size of the whole result with `count=exact`, null otherwise. Also null when counting took longer than its bound (two seconds): the rows are answered without it rather than the read failing.
 	Total *int `json:"total"`
+
+	// Week Grouped by `due_bucket` alone: the week's last working day, which `THIS_WEEK` ends on, and whose calendar decided it.
+	Week *struct {
+		// By `HUB` where the hub keeps its own calendar; `WORKSPACE` where the workspace's calendar decides, or Monday to Friday where it keeps none.
+		By ItemQueryResultWeekBy `json:"by"`
+
+		// EndsOn The week's last working day in the reader's zone; null for a week without one.
+		EndsOn *openapi_types.Date `json:"ends_on"`
+	} `json:"week,omitempty"`
 }
+
+// ItemQueryResultWeekBy `HUB` where the hub keeps its own calendar; `WORKSPACE` where the workspace's calendar decides, or Monday to Friday where it keeps none.
+type ItemQueryResultWeekBy string
 
 // ItemSearchPage One page of a search: the hits in rank order, and which of them were found by meaning alone.
 type ItemSearchPage struct {

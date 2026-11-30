@@ -48,7 +48,9 @@ func answerDue(
 	local := now.In(location)
 	end, worked := calendar.WeekEnd(calendar.Date{Year: local.Year(), Month: local.Month(), Day: local.Day()},
 		view.WeekStartOf(actor.WeekStart), calendars...)
-	return spec.AnswerDue(view.DueMomentsOf(now, location, end, worked)), nil
+	moments := view.DueMomentsOf(now, location, end, worked)
+	moments.Week.ByHub = len(calendars) > 0 && !calendars[0].IsZero()
+	return spec.AnswerDue(moments), nil
 }
 
 // actorLocation is the reader's zone; one the installation cannot resolve is UTC (resolveFilter).

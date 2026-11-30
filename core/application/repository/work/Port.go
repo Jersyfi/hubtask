@@ -456,6 +456,8 @@ type ItemQueryResult struct {
 	// GroupsInfo is the walk over the groups themselves where they come in pages
 	// (view.GroupBy.Paged); zero for every other result.
 	GroupsInfo PageInfo
+	// Week is the week a grouping by due_bucket is cut by; nil for every other result.
+	Week *view.DueWeek
 	// Total is the size of the whole result, and is meaningful only when the query asked for an
 	// exact count.
 	Total int

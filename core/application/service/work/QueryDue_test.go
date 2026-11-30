@@ -5,6 +5,7 @@ package work
 
 import (
 	"context"
+	"reflect"
 	"testing"
 	"time"
 
@@ -81,6 +82,59 @@ func TestADueBucketIsAnsweredWithTheReadersMoments(t *testing.T) {
 			}
 			if c.weeks != nil && len(c.weeks.asked) != 1 {
 				t.Errorf("the calendars were asked %v", c.weeks.asked)
+			}
+		})
+	}
+}
+
+// A query grouped by due_bucket answers the day This week ends on and whose calendar decided it:
+// the hub's own where it keeps one, else the workspace's - its calendar or, without one, Monday to
+// Friday (UC-WRK-50 check 3, scene #s10c 4).
+func TestAGroupingByDueSaysWhichCalendarEndsTheWeek(t *testing.T) {
+	var week calendar.Week
+	for day := time.Monday; day <= time.Friday; day++ {
+		week[day] = []calendar.Span{{From: 9 * 60, To: 17 * 60}}
+	}
+	own, err := calendar.New(calendar.Spec{Zone: "UTC", Week: week,
+		Holidays: []calendar.Date{{Year: 2026, Month: time.November, Day: 27}}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	actor := actorFixture()
+	actor.TimeZone = "UTC"
+	// Tuesday 24 November 2026.
+	at := time.Date(2026, 11, 24, 10, 0, 0, 0, time.UTC)
+	grouped := usecase.Input{"scope_container_id": readCollectionID.String(), "group_by": map[string]any{"field": "due_bucket"}}
+
+	for _, c := range []struct {
+		name  string
+		weeks *weekCalendars
+		input usecase.Input
+		want  any
+	}{
+		{"the hub's own calendar", &weekCalendars{own: own}, grouped, usecase.Output{"ends_on": "2026-11-26", "by": "HUB"}},
+		{"the workspace's calendar", &weekCalendars{workspace: own}, grouped, usecase.Output{"ends_on": "2026-11-26", "by": "WORKSPACE"}},
+		{"no calendar at all", &weekCalendars{}, grouped, usecase.Output{"ends_on": "2026-11-27", "by": "WORKSPACE"}},
+		{"not grouped by due", &weekCalendars{own: own}, usecase.Input{"scope_container_id": readCollectionID.String()}, nil},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			store, containerStore, uow := queryFixture()
+			handler := queryHandler(store, containerStore, uow, &authorizer{})
+			handler.Clock = clock.Fixed(at)
+			handler.Weeks = c.weeks
+			out, err := handler.invoke(t.Context(), actor, c.input)
+			if err != nil {
+				t.Fatal(err)
+			}
+			got, present := out["week"]
+			if c.want == nil {
+				if present {
+					t.Errorf("an answer not grouped by due says a week: %v", got)
+				}
+				return
+			}
+			if !reflect.DeepEqual(got, c.want) {
+				t.Errorf("the week %#v, want %#v", got, c.want)
 			}
 		})
 	}

@@ -69084,6 +69084,32 @@
             "$ref": "#/components/schemas/PageInfo",
             "description": "The walk over the groups themselves. Grouped by `parent`, `parent_id`, `ancestor.<key>` or `labels`, its `next_cursor` is sent as `group_by.groups_cursor` for the next groups; the groups without a parent or a label come on the page whose `next_cursor` is null. No snapshot is promised between two pages.\n"
           },
+          "week": {
+            "type": "object",
+            "required": [
+              "ends_on",
+              "by"
+            ],
+            "description": "Grouped by `due_bucket` alone: the week's last working day, which `THIS_WEEK` ends on, and whose calendar decided it.\n",
+            "properties": {
+              "ends_on": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "format": "date",
+                "description": "The week's last working day in the reader's zone; null for a week without one."
+              },
+              "by": {
+                "type": "string",
+                "enum": [
+                  "HUB",
+                  "WORKSPACE"
+                ],
+                "description": "`HUB` where the hub keeps its own calendar; `WORKSPACE` where the workspace's calendar decides, or Monday to Friday where it keeps none.\n"
+              }
+            }
+          },
           "page": {
             "$ref": "#/components/schemas/PageInfo"
           },
