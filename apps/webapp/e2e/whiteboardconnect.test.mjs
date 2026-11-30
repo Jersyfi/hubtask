@@ -367,7 +367,7 @@ test('chromium: a locked connector has no end handles; an end let go on a locked
   // Its end object removed, the locked line keeps a free end, and the toast says so (§5.4).
   await clickAt(first.page, 480, 50);
   await first.page.keyboard.press('Delete');
-  await first.page.getByText('1 locked connector keeps a free end where its object was.').waitFor({ timeout: 5_000 });
+  await first.page.getByRole('paragraph').filter({ hasText: '1 locked connector keeps a free end where its object was.' }).waitFor({ timeout: 5_000 });
   assert.deepEqual(first.failures, []);
 
   const lockedNote = ELEMENTS.map((e) => (e.id === 'n1' ? { ...e, locked: true } : e));
