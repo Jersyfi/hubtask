@@ -95,7 +95,7 @@ const levelOf = (filter) => {
 };
 
 /** The collection's board, its stories laned by their epic through the view panel. */
-async function board(t, { width = 1440, height = 900, isMobile = false, refuse, empty = false, show = 'Stories', lanes: laned = true } = {}) {
+async function board(t, { width = 1440, height = 900, isMobile = false, refuse, empty = false, show = 'Stories', lanes: laned = true, pagedParents = false } = {}) {
   const browser = await sharedChromium(t);
   const reads = [];
   const rows = empty ? [] : stories();
@@ -113,6 +113,13 @@ async function board(t, { width = 1440, height = 900, isMobile = false, refuse, 
         const level = levelOf(body.filter);
         const shown = level === 'sub_task' ? parts : level === 'story' ? rows : level === 'epic' ? (empty ? [] : [CHECKOUT, OFFLINE]) : [CHECKOUT, OFFLINE, ...rows.filter((row) => row.parent_id === null)];
         if (body.group_by?.field === 'is_completed') return byDone(shown);
+        // The parents' heads a page of one group at a time, as past 200 parents the server pages them.
+        if (pagedParents && body.group_by?.field === 'parent' && body.group_by.limit_per_group === 1) {
+          const all = lanes(shown).json.groups;
+          const at = Number(body.group_by.groups_cursor ?? 0);
+          const next = at + 1 < all.length ? String(at + 1) : null;
+          return { json: { data: [], groups: all.slice(at, at + 1), groups_page: { next_cursor: next, has_more: next !== null }, page: done, total: null } };
+        }
         if (body.group_by?.field === 'parent') return lanes(shown);
         if (body.group_by?.field === 'ancestor.epic') return epicLanes(shown);
         if (body.group_by?.field === 'bucket_id') return columns(shown);
@@ -363,6 +370,16 @@ test('chromium: not laned, a card names its epic from one read of the parents (U
   assert.deepEqual(await chipOf(page, 'Pay with a saved card'), ['Checkout redesign', `/items/${CHECKOUT.id}`]);
   assert.deepEqual(await chipOf(page, 'Wording of the store page'), ['Not available', null]);
   assert.deepEqual(await chipOf(page, 'Update the store screenshots'), ['No parent', null]);
+  assert.deepEqual(errors(), []);
+});
+
+test('chromium: not laned, the parents\' read continues past its first page, so a card on a later page still names its epic (UC-WRK-49 check 4)', async (t) => {
+  const { page, reads, errors } = await board(t, { lanes: false, pagedParents: true });
+  await cardOf(page, 'Queue changes while offline').locator('.parent-chip', { hasText: 'Offline mode' }).waitFor({ timeout: 5_000 }).catch(() => undefined);
+  const pages = reads.filter((body) => body.group_by?.field === 'parent' && body.group_by.limit_per_group === 1).map((body) => body.group_by.groups_cursor ?? null);
+  assert.deepEqual(pages.filter((cursor) => cursor !== null), ['1', '2', '3'], `every page of the parents is read, each after the one before: ${pages}`);
+  assert.deepEqual(await chipOf(page, 'Queue changes while offline'), ['Offline mode', `/items/${OFFLINE.id}`], 'a parent of the second page names its card');
+  assert.deepEqual(await chipOf(page, 'Update the store screenshots'), ['No parent', null], 'and the last page says which have none');
   assert.deepEqual(errors(), []);
 });
 

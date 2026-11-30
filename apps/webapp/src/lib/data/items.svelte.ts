@@ -406,7 +406,24 @@ class Items {
    * `parent`, one row a group, for the heads alone (choice 542 of S7).
    */
   openParents(containerId: string, query: ItemsQuery = {}): () => void {
-    return this.#open(`parents:${containerId}`, level({ container_id: containerId }, { ...query, group: { field: 'parent', limit_per_group: 1 } }));
+    const key = `parents:${containerId}`;
+    return this.#open(key, level({ container_id: containerId }, { ...query, group: { field: 'parent', limit_per_group: 1 } }), () => void this.#readEveryGroup(key));
+  }
+
+  /** Keys whose further groups are being read, so that a page read twice is not read twice at once. */
+  #readingGroups = new Set<string>();
+
+  /** Reads a grouping's further pages one after another until none is left (the parents' heads). */
+  async #readEveryGroup(key: string): Promise<void> {
+    if (this.#readingGroups.has(key)) return;
+    this.#readingGroups.add(key);
+    try {
+      while (this.#nextGroups(key) !== undefined) await this.#loadMoreGroupsOf(key);
+    } catch {
+      // A page that failed leaves the heads it holds; the chips of the rest stay unknown.
+    } finally {
+      this.#readingGroups.delete(key);
+    }
   }
 
   /** The heads of a board's parents, and whether every group of them is read. */
@@ -488,7 +505,7 @@ class Items {
   /** The request each level was opened with, which its next page continues. */
   #requests: Record<string, { path: string; body: unknown }> = {};
 
-  #open(key: string, request: { path: string; body: unknown }): () => void {
+  #open(key: string, request: { path: string; body: unknown }, onReady?: () => void): () => void {
     this.#requests[key] = request;
     if (this.#groupStops[key] || this.#groupPages[key]) {
       for (const stop of this.#groupStops[key] ?? []) stop();
@@ -498,6 +515,7 @@ class Items {
     }
     return engine.subscribe<ItemQueryResult>(request, (next) => {
       this.#levels = { ...this.#levels, [key]: next };
+      if (next.status === 'ready') onReady?.();
     });
   }
 
