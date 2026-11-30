@@ -49,6 +49,7 @@
   import Icon from './Icon.svelte';
   import Toolbar from './Toolbar.svelte';
   import Tooltip from './Tooltip.svelte';
+  import { dismissBubble } from './reason.ts';
 
   interface Props {
     /** What the tools are called: the toolbar's name. */
@@ -62,6 +63,10 @@
   }
 
   let { label, groups, onpick, end, element = $bindable(null) }: Props = $props();
+
+  // A tool's fan opens above it, where its tooltip stands: the fan takes the place (scene dock).
+  const isFanOpen = $derived(groups.some((group) => group.tools.some((tool) => tool.hasFan && tool.isPressed)));
+  $effect(() => { if (isFanOpen) queueMicrotask(dismissBubble); });
 
   function pick(event: MouseEvent, id: string) {
     // A click the keyboard made has no pointer detail; a second click of a double click holds.

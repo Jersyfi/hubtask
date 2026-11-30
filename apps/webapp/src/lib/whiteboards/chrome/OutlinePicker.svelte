@@ -16,9 +16,11 @@
     /** The heading's words, with the tool's key where the dock opens it. */
     heading: string;
     keys?: readonly string[];
+    /** Whether the foot names the outline the shape tool puts next: the dock's fan, not a shape's own bar (scene dock). */
+    isTool?: boolean;
   }
 
-  const { value, onpick, heading, keys = [] }: Props = $props();
+  const { value, onpick, heading, keys = [], isTool = false }: Props = $props();
   const GROUPS = ['basic', 'flowchart'] as const;
   /** The picture's box, in the picture's own units. */
   const PICTURE = { x: 1, y: 1, width: 22, height: 16 };
@@ -38,7 +40,7 @@
       {/each}
     </div>
   {/each}
-  <p class="outlines-last"><span>{t(`app.whiteboards.outline_${outlineName(value, 'basic')}`)}</span> · {t('app.whiteboards.outline_last')}</p>
+  {#if isTool}<p class="outlines-last"><span>{t(`app.whiteboards.outline_${outlineName(value, 'basic')}`)}</span> · {t('app.whiteboards.outline_last')}</p>{/if}
 </div>
 
 <style>

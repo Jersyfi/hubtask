@@ -89,7 +89,7 @@
 {#if store.tool === 'SHAPE'}
   <!-- The twenty outlines as pictures in a popover at their tool (W-2, L-8; scene dock). -->
   <FloatingBar class="fan" role="group" aria-label={t('app.whiteboards.shape')} data-board-fan>
-    <OutlinePicker heading={t('app.whiteboards.kind_shape')} keys={['R']} value={store.shape} onpick={(next) => (store.shape = next)} />
+    <OutlinePicker heading={t('app.whiteboards.kind_shape')} keys={['R']} value={store.shape} onpick={(next) => (store.shape = next)} isTool />
   </FloatingBar>
 {/if}
 
@@ -103,7 +103,10 @@
     inline-size: fit-content;
     max-inline-size: calc(100% - 2 * var(--sp-200));
   }
+  /* As scene dock's popover: a space step and a half round the outlines. */
   :global(.floating-bar.fan) {
+    padding: var(--sp-150);
+    border-radius: var(--r-lg);
     position: absolute;
     inset-block-end: calc(var(--sp-200) + var(--density-control-md-min) + var(--sp-300));
     inset-inline: 0;

@@ -133,6 +133,11 @@ export function claimBubble(hide: () => void): void {
   showing = hide;
 }
 
+/** Hides the bubble that shows, if one does: what opened over it (a dock's fan) takes the place. */
+export function dismissBubble(): void {
+  showing?.();
+}
+
 /** Called by a bubble that hid: it no longer holds the place, and the moment is kept. */
 export function releaseBubble(hide: () => void): void {
   if (showing !== hide) return;
