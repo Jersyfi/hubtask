@@ -208,9 +208,11 @@ A workspace's switch records no hub it wrote nothing into, also where the hub's 
 it: a hub that stores on is off under a workspace switched off and on again when the workspace
 is, and neither turn records the hub. A hub's record in a device's copy is therefore what the hub
 resolved to when it was written or walked, not what it resolves to now, and a client never derives
-a hub's modules from it: on any `setting` record it re-reads every place's modules. The web app
-does, with the workspace's switches and the manifest, and answers no module read from the copy
-(`apps/webapp/src/lib/data/replica.ts` maps none). The
+a hub's modules from it while the server answers: on any `setting` record it re-reads every
+place's modules. The web app does, with the workspace's switches and the manifest. While the
+server is away, the web app answers a place's modules and options in use from the copy
+(`apps/webapp/src/lib/data/replica.ts`, `GET /containers/{id}/modules`): the hub's record as last
+written or walked, narrowed at a collection by the options its own record leaves out. The
 switch of a module that narrows the replica still advances the epoch (§8): the record tells the
 screens, the epoch moves the copy. A
 mid-walk page cursor names the kind and key it resumes after; the pull continues it, the stream

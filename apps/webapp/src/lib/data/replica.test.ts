@@ -1112,3 +1112,37 @@ test('offline, an entry answers its parent in another place and its progress fro
   const lone = (await storeFor({ path: '/items/s-2' }, storage)) as Read;
   assert.deepEqual(lone.progress, { done: 0, total: 0 });
 });
+
+// UC-WRK-50 checks 6 and 7, offline: a place's modules and the options in use there are answered
+// from the `setting` records the copy holds (offline-sync.md §3.1). A hub's record carries every
+// module with its options; a collection's names its hub and only the options it may leave out.
+test('a place\'s modules and options in use are answered from its setting records', async () => {
+  const storage = await workspace();
+  await storage.put('setting', HUB, record({
+    id: HUB, hub_id: HUB, collection_id: null, modules: [
+      { module: 'WORKFLOWS', on: true, options: [{ option: 'types_forms', on: true }, { option: 'approvals', on: false }, { option: 'own_levels', on: true }] },
+      { module: 'PLANNING', on: true, options: [{ option: 'estimates', on: true }, { option: 'sprints', on: true }, { option: 'releases', on: false }] },
+      { module: 'GOALS', on: false, options: [{ option: 'portfolios', on: false }] },
+    ],
+  }));
+  await storage.put('setting', COLLECTION, record({
+    id: COLLECTION, hub_id: HUB, collection_id: COLLECTION, modules: [
+      { module: 'WORKFLOWS', on: true, options: [{ option: 'types_forms', on: true }, { option: 'approvals', on: false }] },
+      { module: 'PLANNING', on: true, options: [{ option: 'estimates', on: true }, { option: 'sprints', on: false }] },
+      { module: 'GOALS', on: false, options: [] },
+    ],
+  }));
+  const at = (id: string) => storeFor({ path: `/containers/${id}/modules` }, storage);
+  assert.deepEqual(await at(HUB), {
+    modules_on: ['WORKFLOWS', 'PLANNING'],
+    options_on: ['workflows.types_forms', 'workflows.own_levels', 'planning.estimates', 'planning.sprints'],
+  });
+  assert.deepEqual(await at(COLLECTION), {
+    modules_on: ['WORKFLOWS', 'PLANNING'],
+    options_on: ['workflows.types_forms', 'workflows.own_levels', 'planning.estimates'],
+  }, 'the collection leaves out Sprints and keeps what it may not decide as its hub');
+  assert.deepEqual(await at(OTHER), await at(HUB), 'a collection without a record of its own answers as its hub');
+  await storage.delete('setting', HUB);
+  assert.equal(await at(HUB), undefined, 'without the hub\'s record the server decides');
+  assert.equal(await at('nope'), undefined);
+});

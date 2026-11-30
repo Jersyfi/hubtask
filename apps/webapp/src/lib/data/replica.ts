@@ -221,6 +221,34 @@ function withSets(record: StoredRecord<Document>): Document {
   };
 }
 
+/** A `setting` record's rows (offline-sync.md §3.1): each module, on or not, and its options in use. */
+type SwitchRows = readonly { readonly module: string; readonly on: boolean; readonly options?: readonly { readonly option: string; readonly on: boolean }[] }[];
+
+const rowsOf = (record: Document | undefined): SwitchRows | undefined =>
+  Array.isArray(record?.modules) ? (record.modules as SwitchRows) : undefined;
+
+/**
+ * What `GET /containers/{id}/modules` answers while the server is away (UC-WRK-50 checks 6 and 7):
+ * the hub's `setting` record as it was last written or walked - its modules on and their options
+ * in use, as `module.option` -, narrowed at a collection by the options its own record leaves out.
+ * Without the hub's record the server decides.
+ */
+async function modulesHeld(storage: Storage, containerId: string): Promise<unknown> {
+  const container = await one(storage, 'containers', containerId);
+  if (!container) return undefined;
+  const hubId = container.type === 'HUB' ? containerId : String(container.parent_id ?? '');
+  const hub = rowsOf(await one(storage, 'setting', hubId));
+  if (!hub) return undefined;
+  const leftOut = new Set((rowsOf(container.type === 'HUB' ? undefined : await one(storage, 'setting', containerId)) ?? [])
+    .flatMap((row) => (row.options ?? []).filter((option) => !option.on).map((option) => `${row.module.toLowerCase()}.${option.option}`)));
+  const on = hub.filter((row) => row.on);
+  return {
+    modules_on: on.map((row) => row.module),
+    options_on: on.flatMap((row) => (row.options ?? []).filter((option) => option.on).map((option) => `${row.module.toLowerCase()}.${option.option}`))
+      .filter((name) => !leftOut.has(name)),
+  };
+}
+
 async function one(storage: Storage, collection: string, id: string): Promise<Document | undefined> {
   const record = await storage.get<StoredRecord<Document>>(collection, id);
   if (!record) return undefined;
@@ -563,6 +591,9 @@ export async function storeFor(request: ResourceRequest, storage: Storage): Prom
 
   let match = /^\/containers\/([^/]+)$/.exec(pathname);
   if (match?.[1]) return one(storage, 'containers', match[1]);
+
+  match = /^\/containers\/([^/]+)\/modules$/.exec(pathname);
+  if (match?.[1]) return modulesHeld(storage, match[1]);
 
   match = /^\/containers\/([^/]+)\/(buckets|labels)$/.exec(pathname);
   if (match?.[1] && match[2]) {
