@@ -77,8 +77,9 @@ Never two full verification runs at once; nothing runs beside `make gate-selftes
 | S13 Coherence pass | open | | |
 | S14 Presentation | open | | |
 
-**Next step (S9):** P4 of [`stages/s9.md`](./stages/s9.md), a collection's *Customise → From
-this hub's products*; then P5, a bundle on an existing hub.
+**Next step (S9):** P4's open part of [`stages/s9.md`](./stages/s9.md), the row *Workflow*
+with the way back to columns and #s10j's one *Customise* panel; then P5, a bundle on an existing
+hub, with the walk `bundleexisting`; then P6, approvals without the desk.
 R15 of S3 moves to S13.
 
 ## Decisions
