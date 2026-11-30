@@ -1128,8 +1128,10 @@ test('chromium: a note dragged beside two others snaps to the gap between them a
   t.after(() => context.close());
   // Dropped 3 past a gap of 24 after Two, and 2 below the row: it snaps to x 248.
   const release = await drag(page, { x: 450, y: 240 }, { x: 301, y: 42 });
-  // The moving note is lifted (scene arrange).
-  assert.notEqual(await canvas.locator('[data-board-carried] path').first().evaluate((p) => getComputedStyle(p).filter), 'none', 'the moving note is not lifted');
+  // The moving note is lifted, higher than the resting notes (scene arrange).
+  const moving = await canvas.locator('[data-board-carried] path').first().evaluate((p) => getComputedStyle(p).filter);
+  assert.notEqual(moving, 'none', 'the moving note is not lifted');
+  assert.notEqual(moving, await canvas.locator('g.sticky > path').first().evaluate((p) => getComputedStyle(p).filter), 'the moving note is lifted no higher than a resting one');
   const marks = await canvas.locator('[data-board-gap]').evaluateAll((all) => all.map((g) => g.getAttribute('data-board-gap')));
   assert.deepEqual(marks, ['24', '24'], 'the equal gaps are not drawn while moving');
   await release();

@@ -197,6 +197,7 @@
      shape takes. A filter on thousands of shapes costs frames, so it is drawn only where the
      words are (§4.7). */
   .layers.lifted :global(.sticky > path:first-child) { filter: drop-shadow(var(--shadow-lift-near)) drop-shadow(var(--shadow-lift-far)); }
-  /* What a drag moves is lifted at any zoom: only those few objects take the filter. */
-  .layers :global(.carried > :is(.object, .frame, .card) > path:first-child) { filter: drop-shadow(var(--shadow-lift-near)) drop-shadow(var(--shadow-lift-far)); }
+  /* What a drag moves is lifted higher than a resting note, at any zoom, as the scenes draw it:
+     only those few objects take the larger filter. */
+  .layers :global(.carried > :is(.object, .frame, .card) > path:first-child) { filter: drop-shadow(var(--shadow-lift-near)) drop-shadow(var(--shadow-lift-carried)); }
 </style>
