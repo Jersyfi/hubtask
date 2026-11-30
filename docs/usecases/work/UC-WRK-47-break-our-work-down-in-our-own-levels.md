@@ -7,7 +7,7 @@ deployments: [D1, D2, D3, D4, D5, D6, D7]
 serves: [P-03, P-05, P-06, P-07, P-08, P-12, P-17]
 state: specified
 tasks: []
-checked_by: [apps/webapp/e2e/levelviews.test.mjs, apps/webapp/e2e/ladder.test.mjs, core/application/service/work/ExportItems_test.go, presentation/rest/ExportController_test.go]
+checked_by: [apps/webapp/e2e/levelviews.test.mjs, apps/webapp/e2e/ladder.test.mjs, core/application/service/work/ExportItems_test.go, presentation/rest/ExportController_test.go, apps/webapp/e2e/parentacross.test.mjs, test/integration/entry_level_doors_test.go]
 ---
 
 # Break our work down in our own levels
@@ -103,7 +103,6 @@ an epic through the API by its key.
 * Check 8: not met — the roll-up twelve levels up, stage S1.
 * Check 9: not met — the lock and the bounds, stages S1 and S6.
 * Check 10: not met — every door on any level, stage S1.
-* Check 11: not met — *Change level*, stages S1 and S8.
 * Check 12: not met — the default level on create, stage S1.
 * Check 13: not met — the board's level on a ladder, stages S1 and S6.
 * Check 14: not met — an entry without a type on an own level, stage S1.

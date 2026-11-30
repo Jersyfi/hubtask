@@ -5,7 +5,9 @@
 // one field for the tree parent and the parent in another place; the second names its hub and
 // collection and opens the parent; a parent the reader may not read is *Not available*, with no
 // link and no id; a trashed parent reads as trashed. The server's halves are proven by
-// `test/integration/part_of_doors_test.go`.
+// `test/integration/part_of_doors_test.go`. *Change level* (UC-WRK-47 check 11) offers the other
+// levels of the entry's shape, writes the one chosen, says a refusal by the levels' names, and
+// offline is disabled with its reason beside it; the server's half is `ChangeEntryLevel_test.go`.
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -47,13 +49,16 @@ const OLD = entry('03', 'Old checkout', 'epic', {
 const STORY = entry('11', 'Pay with a saved card', 'story', { parent_id: CHECKOUT.id, depth: 1 });
 const ENTRIES = [CHECKOUT, PAYMENT, OLD, STORY];
 
-async function opened(t, entryId) {
+async function opened(t, entryId, { onLevel } = {}) {
   const walk = await productWalk(await sharedChromium(t), {
     modules: ['WORKFLOWS'],
-    answer: (method, path) => {
+    answer: (method, path, query, body) => {
+      const moved = /^\/items\/([^/]+)\/level$/.exec(path);
+      if (moved && method === 'PUT' && onLevel) return onLevel(ENTRIES.find((each) => each.id === moved[1]), body);
       if (method !== 'GET') return undefined;
       if (path === '/levels') return { json: { data: LEVELS, release_waiting: false } };
       if (path === `/containers/${APP.id}`) return { json: APP };
+      if (path === '/containers' && query.get('parent_id') === APP.parent_id) return { json: { data: [APP], items: [], page: { next_cursor: null, has_more: false } } };
       if (path === `/containers/${MOBILE.id}`) return { json: MOBILE };
       if (path === `/containers/${PORTFOLIO.id}`) return { json: PORTFOLIO };
       if (path === `/containers/${INITIATIVES.id}`) return { json: INITIATIVES };
@@ -112,4 +117,64 @@ test('chromium: a trashed parent in another place reads as trashed (UC-WRK-48 ch
   await row.getByRole('link', { name: /Faster checkout everywhere/ }).waitFor({ timeout: 5_000 });
   assert.match(await row.textContent(), /in the trash/, 'said in words');
   assert.deepEqual(errors(), []);
+});
+
+/** The level's row, asserted drawn. */
+async function levelRow(page) {
+  const row = page.locator('[data-detail="level"]');
+  await row.waitFor({ timeout: 5_000 }).catch(() => {});
+  assert.equal(await row.count(), 1, 'the entry shows its level');
+  return row;
+}
+
+test('chromium: Change level offers the other levels of its shape and writes the one chosen (UC-WRK-47 check 11, scene #s7)', async (t) => {
+  const story = { ...STORY };
+  ENTRIES[3] = story;
+  t.after(() => { ENTRIES[3] = STORY; });
+  const { page, written, errors } = await opened(t, STORY.id, {
+    onLevel: (entry, body) => {
+      Object.assign(entry, { level: body.level, version: entry.version + 1 });
+      return { json: entry };
+    },
+  });
+  const row = await levelRow(page);
+  assert.match(await row.textContent(), /^Level\s*Story/, 'the level by its name');
+  await row.getByRole('button', { name: 'Change level' }).click();
+  const menu = page.getByRole('menu');
+  assert.deepEqual((await menu.getByRole('menuitem').allTextContents()).map((each) => each.trim()), ['Epic'], 'the other level of its shape on the ladder, no Sub-task');
+  await page.keyboard.press('Enter');
+  await page.waitForFunction(() => document.querySelector('[data-detail="level"]')?.textContent?.includes('Epic'), null, { timeout: 5_000 }).catch(() => {});
+  assert.deepEqual(written.filter((each) => each.path.endsWith('/level')), [{ method: 'PUT', path: `/items/${STORY.id}/level`, body: { level: 'epic' } }], 'the write names the level by its key');
+  assert.match(await row.textContent(), /Epic/, 'the screen shows the new level');
+  assert.deepEqual(errors(), []);
+});
+
+test('chromium: a level change refused names the levels, not their keys (UC-WRK-47 check 11)', async (t) => {
+  const { page } = await opened(t, STORY.id, {
+    onLevel: () => ({ status: 422, contentType: 'application/problem+json', json: { status: 422, code: 'validation_failed', detail_code: 'items.level_refuses_children', params: { level: 'epic', child_level: 'sub_task' } } }),
+  });
+  const row = await levelRow(page);
+  await row.getByRole('button', { name: 'Change level' }).click();
+  await page.getByRole('menuitem', { name: 'Epic' }).click();
+  const alert = page.getByRole('alert').filter({ hasText: 'below it' });
+  await alert.waitFor({ timeout: 5_000 }).catch(() => {});
+  assert.match(await alert.textContent().catch(() => ''), /^Epic does not allow Sub-task below it/, 'the refusal in the levels\' names');
+});
+
+test('chromium: offline Change level is disabled and says why beside it; nothing is sent (UC-WRK-47 check 11, scene #s7)', async (t) => {
+  const { page, written } = await opened(t, STORY.id, { onLevel: () => ({ json: STORY }) });
+  const row = await levelRow(page);
+  await page.context().setOffline(true);
+  const why = row.getByText('Changing a level needs a connection.', { exact: false });
+  await why.waitFor({ timeout: 10_000 }).catch(() => {});
+  assert.equal((await why.textContent().catch(() => '')).trim(), 'Changing a level needs a connection. Nothing changed — try again once you are back online.', 'the reason as text beside it');
+  const button = row.getByRole('button', { name: 'Change level' });
+  assert.equal(await button.getAttribute('aria-disabled'), 'true');
+  const described = await button.evaluate((each) => document.getElementById(each.getAttribute('aria-describedby') ?? '')?.textContent?.trim());
+  assert.equal(described, 'Changing a level needs a connection. Nothing changed — try again once you are back online.', 'the button is described by that text');
+  await button.focus();
+  await page.keyboard.press('Enter');
+  assert.equal(await page.getByRole('menu').count(), 0, 'no menu opens');
+  assert.deepEqual(written.filter((each) => each.path.endsWith('/level')), []);
+  await page.context().setOffline(false);
 });

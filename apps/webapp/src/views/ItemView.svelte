@@ -165,6 +165,9 @@
   import { levelColour } from '../lib/data/levelorder.ts';
   import { levelLooks, shapeIcon } from '../lib/entries/viewshow.ts';
   import { parentFieldOf } from '../lib/entries/parentfield.ts';
+  import LevelField from '../lib/entries/LevelField.svelte';
+  import { live } from '../lib/data/live.svelte.ts';
+  import { withLevelNames } from '../lib/data/levels.ts';
   import { messages, t } from '../lib/i18n/i18n.svelte.ts';
   import { languageName } from '../lib/i18n/locale.ts';
   import { renderProblem, type RenderedProblem } from '../lib/problem.ts';
@@ -331,6 +334,28 @@
     const ladder = levelLooks(collection?.structure?.settings.ladder ?? [], levelRows.inUse, messages.locale, t, colour);
     return new Map([...everyLevel, ...ladder]);
   });
+  /*
+   * The level and *Change level* (UC-WRK-47 check 11): the other levels of its shape on this
+   * place's ladder; online only, so offline it says why beside the button. A refusal names the
+   * levels by the reader's names.
+   */
+  // Only in a place with a ladder: a plain list draws no levels, as its rows draw none (scene #s6).
+  const levelLook = $derived(item?.level && (collection?.structure?.settings.ladder ?? []).length > 0 ? levelLooksHere.get(item.level) : undefined);
+  const levelChoices = $derived(
+    item ? (collection?.structure?.settings.ladder ?? []).filter((rung) => rung.shape === item?.type && rung.key !== item?.level).map((rung) => ({ id: rung.key, label: levelLooksHere.get(rung.key)?.name ?? rung.key })) : [],
+  );
+  const levelOffline = $derived(live.state === 'offline' ? t('app.level.change_offline') : undefined);
+  let levelFailure = $state<string | undefined>(undefined);
+  async function changeLevel(key: string) {
+    if (!item || levelOffline) return;
+    levelFailure = undefined;
+    try {
+      await items.setLevel(item.id, key, item.version);
+      announcer.say(t('app.level.changed', { level: levelLooksHere.get(key)?.name ?? key }));
+    } catch (error) {
+      levelFailure = renderProblem(withLevelNames(error as never, (level: string) => levelLooksHere.get(level)?.name), messages).message;
+    }
+  }
   /** The entry's ticket key, `EINKAUF-42` (ADR-0094): what a mail subject quotes to reach it. */
   const ticketKey = $derived(ticketKeyOf(collection, item?.number));
 
@@ -1156,11 +1181,11 @@
       .filter((group) => group.rows.length > 0),
   );
   const emptyCustomRows = $derived(customShown.filter((row) => !isCustomSet(row) && isWritable && !row.readOnly));
-  const setCount = $derived(baseRows.filter((row) => row.isSet).length + customShown.filter(isFieldSet).length + (parentField ? 1 : 0));
+  const setCount = $derived(baseRows.filter((row) => row.isSet).length + customShown.filter(isFieldSet).length + (parentField ? 1 : 0) + (levelLook ? 1 : 0));
   const emptyCount = $derived(baseRows.filter((row) => !row.isSet && !row.isReadOnly).length + emptyCustomRows.length);
   /** Whether *Details* holds a row: a value set there - or, while the type is unknown, why there are none. */
   const holdsDetails = $derived(
-    item !== undefined && (!(isTypeKnown && isTypeOffered) || parentField !== undefined || baseRows.some((row) => standsIn('set', row.id)) || customShown.some((row) => !formSectionOf.has(row.key) && isCustomSet(row))),
+    item !== undefined && (!(isTypeKnown && isTypeOffered) || parentField !== undefined || levelLook !== undefined || baseRows.some((row) => standsIn('set', row.id)) || customShown.some((row) => !formSectionOf.has(row.key) && isCustomSet(row))),
   );
   /** The translation, open under the head once *Read in another language* was chosen. */
   let isTranslating = $state(false);
@@ -1949,6 +1974,12 @@
 {#snippet labelsAsk()}
   {#if item}<AiAsk {item} place="labels" mayChange={isWritable} choices={aiChoices} standing={standingAt('labels')} />{/if}
 {/snippet}
+{#snippet levelField()}
+  {#if item && levelLook}
+    <LevelField name={levelLook.name} shape={item.type} colorToken={levelLook.colorToken} title={item.title} choices={isWritable ? levelChoices : []} offline={levelOffline} onchange={(key) => void changeLevel(key)} />
+    {#if levelFailure}<p class="failure" role="alert">{levelFailure}</p>{/if}
+  {/if}
+{/snippet}
 {#snippet parentChip()}
   {#if parentField?.variant === 'parent'}
     {@const look = parentField.level ? levelLooksHere.get(parentField.level) : undefined}
@@ -1980,6 +2011,11 @@
   {#if item}
             {#if which === 'set' && parentField}
               <DetailRow id="parent" label={t('app.level.parent')} value={parentField.variant === 'parent' ? (parentField.place ? t('app.level.parent_elsewhere', { title: parentField.title, place: parentField.place }) : parentField.title) : t('app.level.not_available')} shown={parentChip} isReadOnly>
+                {#snippet children()}{/snippet}
+              </DetailRow>
+            {/if}
+            {#if which === 'set' && item.level && levelLook}
+              <DetailRow id="level" label={t('app.level.level')} value={levelLook.name} shown={levelField} isReadOnly>
                 {#snippet children()}{/snippet}
               </DetailRow>
             {/if}

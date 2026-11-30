@@ -591,6 +591,14 @@ class Items {
     });
   }
 
+  /** Moves an entry to another level of its shape (UC-WRK-47 check 11). Online only: never queued. */
+  async setLevel(id: string, level: string, version: number): Promise<WorkItem> {
+    return engine.mutate<WorkItem>('PUT', `/items/${id}/level`, { level }, {
+      ifMatch: etagFor(version),
+      invalidates: touchesOf(id),
+    });
+  }
+
   /**
    * "Write mine again" after a conflict on the notes (offline-sync.md §5): an ordinary
    * PATCH of the one field from the entry's current version - read first, so the write states
