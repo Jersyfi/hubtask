@@ -140,3 +140,16 @@ test('twenty outlines, each a closed path; the straight-edged ones have their co
   assert.equal(outlinePath(shape('s', 0, 0, { shape: 'PARALLELOGRAM' })), 'M 25 0 L 100 0 L 75 60 L 0 60 Z');
   assert.equal(HEADS.length, 6);
 });
+
+test('a connector keeps its path until one of its end objects changes', () => {
+  const a: Element = { id: 'a', kind: 'SHAPE', x: 0, y: 0, width: 100, height: 60 };
+  const b: Element = { id: 'b', kind: 'SHAPE', x: 400, y: 200, width: 100, height: 60 };
+  const c: Element = { id: 'c', kind: 'CONNECTOR', from: 'a', to: 'b', route: 'ELBOW', x: 0, y: 0, width: 0, height: 0 };
+  const first = routeOf(c, new Map([a, b, c].map((e) => [e.id, e])));
+  assert.equal(routeOf(c, new Map([a, b, c].map((e) => [e.id, e]))), first, 'the same ends route again');
+  const moved = { ...b, y: 300 };
+  const again = routeOf(c, new Map([a, moved, c].map((e) => [e.id, e])));
+  assert.notEqual(again, first);
+  assert.deepEqual(again.points.at(-1), { x: 400, y: 330 }, 'the path does not follow the moved end');
+  assert.deepEqual(routeOf({ ...c, route: 'CURVED' }, new Map([a, moved, c].map((e) => [e.id, e]))).d.includes(' C '), true, 'a changed connector routes anew');
+});

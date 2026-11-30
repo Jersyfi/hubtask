@@ -136,8 +136,26 @@ function lengthOf(points: readonly Point[]): number {
   return total;
 }
 
+/**
+ * The paths worked out, by connector, with the end objects they were worked out for: the culling,
+ * the hit test and the drawing ask for the same path, and a connector whose ends did not change
+ * keeps its path, so a move routes only the connectors of what moved (§5.9). The objects are
+ * replaced, never changed, when they change.
+ */
+const routes = new WeakMap<Element, { from: Element | undefined; to: Element | undefined; path: Path }>();
+
 /** The path a connector runs along between its ends, by its route. */
 export function routeOf(c: Element, byId: ReadonlyMap<string, Element>): Path {
+  const from = c.from ? byId.get(c.from) : undefined;
+  const to = c.to ? byId.get(c.to) : undefined;
+  const known = routes.get(c);
+  if (known && known.from === from && known.to === to) return known.path;
+  const path = routed(c, byId);
+  routes.set(c, { from, to, path });
+  return path;
+}
+
+function routed(c: Element, byId: ReadonlyMap<string, Element>): Path {
   const [s, e] = endsOf(c, byId);
   switch (c.route) {
     case 'ELBOW': {
