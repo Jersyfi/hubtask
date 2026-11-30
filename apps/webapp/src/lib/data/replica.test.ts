@@ -1071,3 +1071,44 @@ test('offline the ladder decides where an entry is made: outside it, or where it
   await create('story', story.id);
   assert.equal(engine.queueState.count, 3, 'a story under its epic, and one under a story where the level nests');
 });
+
+test('offline, an entry answers its parent in another place and its progress from the rows the copy holds (UC-WRK-48 checks 2 and 3)', async () => {
+  const storage = new MemoryStorage();
+  const PORTFOLIO = 'h-port';
+  const INITIATIVES = 'c-init';
+  await storage.put('containers', HUB, record({ id: HUB, type: 'HUB', name: 'Mobile app', parent_id: null, order_key: 'a0' }));
+  await storage.put('containers', COLLECTION, record({ id: COLLECTION, type: 'COLLECTION', name: 'App development', parent_id: HUB, order_key: 'a0' }));
+  await storage.put('containers', PORTFOLIO, record({ id: PORTFOLIO, type: 'HUB', name: 'Portfolio', parent_id: null, order_key: 'a1' }));
+  await storage.put('containers', INITIATIVES, record({ id: INITIATIVES, type: 'COLLECTION', name: 'Initiatives 2027', parent_id: PORTFOLIO, order_key: 'a0' }));
+  const entry = (id: string, extra: Record<string, unknown>) =>
+    record({ id, type: 'TASK', collection_id: COLLECTION, parent_id: null, order_key: id, completion: { is_completed: false }, ...extra });
+  await storage.put('items', 'init', entry('init', { title: 'Faster checkout everywhere', level: 'initiative', collection_id: INITIATIVES }));
+  await storage.put('items', 'epic', entry('epic', { title: 'Checkout redesign', level: 'epic', part_of_id: 'init' }));
+  await storage.put('items', 'epic-2', entry('epic-2', { title: 'One-page checkout', level: 'epic', part_of_id: 'init', completion: { is_completed: true } }));
+  await storage.put('items', 'epic-gone', entry('epic-gone', { title: 'Old checkout', level: 'epic', part_of_id: 'init', deleted_at: '2026-11-01T00:00:00Z' }));
+  await storage.put('items', 'veiled', entry('veiled', { title: 'Payment service v2', level: 'epic', part_of: { available: false } }));
+  await storage.put('items', 'far', entry('far', { title: 'Far epic', level: 'epic', part_of_id: 'not-held' }));
+  await storage.put('items', 's-1', entry('s-1', { title: 'Card picker sheet', level: 'story', parent_id: 'epic', completion: { is_completed: true } }));
+  await storage.put('items', 's-2', entry('s-2', { title: 'Store the card token', level: 'story', parent_id: 'epic' }));
+
+  type Read = { part_of?: Record<string, unknown>; progress?: { done: number; total: number } };
+  const epic = (await storeFor({ path: '/items/epic?expand=labels' }, storage)) as Read;
+  assert.deepEqual(epic.part_of, {
+    available: true, id: 'init', title: 'Faster checkout everywhere', collection_id: INITIATIVES, hub_id: PORTFOLIO,
+    type: 'TASK', level: 'initiative', is_completed: false, trashed: false,
+  }, 'the parent in another place, read from the copy with its place');
+  assert.deepEqual(epic.progress, { done: 1, total: 2 }, 'the children the copy holds');
+
+  const init = (await storeFor({ path: '/items/init' }, storage)) as Read;
+  assert.deepEqual(init.progress, { done: 1, total: 2 }, 'the parts the copy holds, the trashed one left out');
+  const parts = (await storeFor({ path: '/items/init/parts' }, storage)) as { data: (Read & { id: string })[]; page: unknown };
+  assert.deepEqual(ids(parts.data), ['epic', 'epic-2'], 'the parts the copy holds, in order');
+  assert.deepEqual(parts.data[0]?.progress, { done: 1, total: 2 }, 'each part with its own progress');
+
+  const veiled = (await storeFor({ path: '/items/veiled' }, storage)) as Read;
+  assert.deepEqual(veiled.part_of, { available: false }, 'a parent the account may not read stays not available');
+  const far = (await storeFor({ path: '/items/far' }, storage)) as Read;
+  assert.equal(far.part_of, undefined, 'a parent the copy does not hold is not claimed out of reach');
+  const lone = (await storeFor({ path: '/items/s-2' }, storage)) as Read;
+  assert.deepEqual(lone.progress, { done: 0, total: 0 });
+});

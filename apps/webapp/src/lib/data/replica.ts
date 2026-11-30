@@ -351,6 +351,39 @@ async function level(storage: Storage, scope: { container_id?: string; item_id?:
   return own.sort(byOrderKey);
 }
 
+/** An entry the server would count in a progress: neither trashed nor archived. */
+const isCounted = (item: Document): boolean => !item.deleted_at && !item.trashed_at && !item.archived_at;
+
+/**
+ * An entry as a read of one answers it, offline (clients.md §5): its parent in another place from
+ * the copy, with its place, and its progress over the children and parts the copy holds. The copy
+ * holds only what the account may read, so the figures count as the server counts for this reader,
+ * but only what reached this device: nothing is added for rows the copy does not hold. A parent the
+ * copy does not hold is left out rather than said to be out of reach (P-05).
+ */
+async function withParentAndProgress(storage: Storage, entry: Document, held?: readonly Document[]): Promise<Document> {
+  const items = held ?? (await documents(storage, 'items'));
+  const below = items.filter((item) => isCounted(item) && (item.parent_id === entry.id || item.part_of_id === entry.id));
+  const isDone = (item: Document) => (item.completion as { is_completed?: boolean } | undefined)?.is_completed === true;
+  const progress = { done: below.filter(isDone).length, total: below.length };
+  if (typeof entry.part_of_id !== 'string' || entry.part_of_id === '') return { ...entry, progress };
+  const rest: Document = { ...entry, progress };
+  delete rest.part_of;
+  const parent = items.find((item) => item.id === entry.part_of_id);
+  if (!parent) return rest;
+  const collection = await one(storage, 'containers', String(parent.collection_id));
+  return {
+    ...rest,
+    part_of: {
+      available: true, id: parent.id, title: parent.title, collection_id: parent.collection_id,
+      ...(typeof collection?.parent_id === 'string' ? { hub_id: collection.parent_id } : {}),
+      type: parent.type, ...(typeof parent.level === 'string' ? { level: parent.level } : {}),
+      is_completed: isDone(parent), trashed: Boolean(parent.deleted_at || parent.trashed_at),
+      ...((parent.hidden as { level?: boolean } | undefined)?.level ? { hidden: true } : {}),
+    },
+  };
+}
+
 /** The board: the same entries by column, the entries with no column last, as the API orders them. */
 async function board(storage: Storage, containerId: string): Promise<unknown> {
   const rows = await level(storage, { container_id: containerId });
@@ -539,7 +572,19 @@ export async function storeFor(request: ResourceRequest, storage: Storage): Prom
   }
 
   match = /^\/items\/([^/]+)$/.exec(pathname);
-  if (match?.[1]) return one(storage, 'items', match[1]);
+  if (match?.[1]) {
+    const found = await one(storage, 'items', match[1]);
+    return found && withParentAndProgress(storage, found);
+  }
+
+  match = /^\/items\/([^/]+)\/parts$/.exec(pathname);
+  if (match?.[1]) {
+    const partOf = match[1];
+    const items = await documents(storage, 'items');
+    const parts = items.filter((item) => item.part_of_id === partOf && isCounted(item));
+    const byPlace = (a: Document, b: Document) => String(a.collection_id).localeCompare(String(b.collection_id)) || byOrderKey(a, b);
+    return page(await Promise.all(parts.sort(byPlace).map((part) => withParentAndProgress(storage, part, items))));
+  }
 
   match = /^\/items\/([^/]+)\/comments$/.exec(pathname);
   if (match?.[1]) {
