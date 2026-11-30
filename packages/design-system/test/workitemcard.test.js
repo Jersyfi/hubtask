@@ -14,8 +14,9 @@ const sourceDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..
 const style = fs.readFileSync(path.join(sourceDir, 'WorkItemCard.svelte'), 'utf8').split('<style>')[1];
 
 test('a card\'s progress track stands apart from the card in both themes, at none done too', () => {
-  // `bg-recess` is the raised card's own colour in dark; the hairline's colour is not.
-  assert.match(style, /\.meter :global\(\.bar\) \{ block-size: calc\(var\(--sp-050\) \+ var\(--sp-025\)\); background: var\(--border-subtle\); \}/);
-  assert.match(style, /\.meter :global\(progress\.bar::-webkit-progress-bar\) \{ background: var\(--border-subtle\); \}/);
+  // Against the raised card `bg-recess` measures 1.16:1 in dark and the hairline 1.15:1; the sunken
+  // surface 1.43:1, and 1.25:1 in light.
+  assert.match(style, /\.meter :global\(\.bar\) \{ block-size: calc\(var\(--sp-050\) \+ var\(--sp-025\)\); background: var\(--bg-surface-sunken\); \}/);
+  assert.match(style, /\.meter :global\(progress\.bar::-webkit-progress-bar\) \{ background: var\(--bg-surface-sunken\); \}/);
   assert.doesNotMatch(style, /\.meter[^}]*--bg-recess/);
 });

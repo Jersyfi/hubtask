@@ -285,12 +285,12 @@
   }
 
   /* The scene's short bar, the success accent once every child is done - the count beside it says
-     the same in words (rule 3). The track wears the hairline's colour: `bg-recess` is the raised
-     card's own colour in dark, and a track at none done vanished. */
+     the same in words (rule 3). The track is set in, the sunken surface: `bg-recess` nearly is the
+     raised card's colour in dark, and a track at none done vanished. */
   .meter { display: inline-flex; flex: none; inline-size: var(--layout-level-cardbar); }
   .meter :global(.progress) { flex: 1 1 auto; }
-  .meter :global(.bar) { block-size: calc(var(--sp-050) + var(--sp-025)); background: var(--border-subtle); }
-  .meter :global(progress.bar::-webkit-progress-bar) { background: var(--border-subtle); }
+  .meter :global(.bar) { block-size: calc(var(--sp-050) + var(--sp-025)); background: var(--bg-surface-sunken); }
+  .meter :global(progress.bar::-webkit-progress-bar) { background: var(--bg-surface-sunken); }
   .meter[data-done] :global(.bar::-webkit-progress-value) { background: var(--status-success-accent); }
   .meter[data-done] :global(.bar::-moz-progress-bar) { background: var(--status-success-accent); }
 
