@@ -21,7 +21,7 @@
 
   const { onnavigate }: Props = $props();
 
-  const title = $derived(t('app.modules.title'));
+  const title = $derived(t('app.products.title'));
   let isFileOpen = $state(false);
   const fileAction = $derived(viewAsFileAction(() => (isFileOpen = true)));
 
@@ -46,7 +46,7 @@
   back={{ label: t('app.admin.title'), onback: () => onnavigate?.('/administration') }}
 >
   <!-- Switches that act at once, so no save bar (PS-10). -->
-  <SettingsSection {title} description={t('app.modules.intro')}>
+  <SettingsSection {title} description={t('app.products.intro')}>
     <ModuleSwitches {onnavigate} bind:isFileOpen isTriggerHidden={fileAction !== undefined} />
     {#if isModuleOn('PLANNING', manifest.value?.modules_on)}<WorkspaceTolerance />{/if}
   </SettingsSection>

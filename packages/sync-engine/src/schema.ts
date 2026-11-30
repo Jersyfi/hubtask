@@ -247,6 +247,12 @@ export type ModuleState = components['schemas']['ModuleState'];
 export type ModuleSwitch = components['schemas']['ModuleSwitch'];
 /** One option of a product at a place: whether it is on, where that comes from, what locks it. */
 export type ModuleOption = components['schemas']['ModuleOption'];
+/** Every option of a product at a place, as an option's write and the standard set answer. */
+export type ModuleOptionList = components['schemas']['ModuleOptionList'];
+/** An option's write: its value at the workspace, a hub or a collection, or INHERIT. */
+export type ModuleOptionSwitch = components['schemas']['ModuleOptionSwitch'];
+/** The product's standard set at the workspace, saved in one write. */
+export type ModuleStandardSet = components['schemas']['ModuleStandardSet'];
 /**
  * A place's modules as the `setting` change record carries them (contract §16): each module with
  * its options. `collection_id` is null at the workspace and a hub; a collection's record holds

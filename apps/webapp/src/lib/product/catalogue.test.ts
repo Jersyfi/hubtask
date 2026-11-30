@@ -1,0 +1,50 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright (c) 2026 Jérôme Bastian Winkel
+
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+
+import type { ModuleOption } from '@hubtask/sync-engine';
+
+import { allowedWrite, isAllowed, lockOf, needsOf, standardSetBody, standardSetOf, workspaceOptions } from './catalogue.ts';
+
+const option = (key: string, value: ModuleOption['value'], extra: Partial<ModuleOption> = {}): ModuleOption => ({
+  module: 'PLANNING', option: key, setting: `module.planning.${key}`, kind: 'CHOICE', collection: false,
+  standard: false, needs: [], value, on: false, source: 'WORKSPACE', ...extra,
+});
+
+test('the administration does not list an option each hub decides alone (setModuleOption: Drafts)', () => {
+  const drafts = option('drafts', false, { module: 'KNOWLEDGE', kind: 'FLAG' });
+  const comments = option('comments', 'ON', { module: 'KNOWLEDGE' });
+  assert.deepEqual(workspaceOptions([drafts, comments]).map((each) => each.option), ['comments']);
+});
+
+test('an option is allowed while it is ON or AVAILABLE, or a flag that is true (UC-WRK-50 check 9)', () => {
+  assert.equal(isAllowed(option('a', 'ON')), true);
+  assert.equal(isAllowed(option('a', 'AVAILABLE')), true);
+  assert.equal(isAllowed(option('a', 'OFF')), false);
+  assert.equal(isAllowed(option('a', true, { kind: 'FLAG' })), true);
+  assert.equal(isAllowed(option('a', false, { kind: 'FLAG' })), false);
+});
+
+test('allowing an option puts it outside the standard set; a flag is switched as itself', () => {
+  assert.equal(allowedWrite({ kind: 'CHOICE' }, true), 'AVAILABLE');
+  assert.equal(allowedWrite({ kind: 'CHOICE' }, false), 'OFF');
+  assert.equal(allowedWrite({ kind: 'FLAG' }, true), 'ON');
+});
+
+test('the standard set holds the allowed choices held ON, and saving names every allowed choice (check 10)', () => {
+  const options = [option('estimates', 'ON'), option('sprints', 'AVAILABLE'), option('baselines', 'OFF'), option('public', true, { kind: 'FLAG' })];
+  assert.deepEqual(standardSetOf(options), ['estimates']);
+  assert.deepEqual(standardSetBody(options, ['sprints']), { options: { estimates: 'AVAILABLE', sprints: 'ON' } });
+});
+
+test('a lock above the workspace names its level as a tag and a reason; none without a lock', () => {
+  assert.deepEqual(lockOf({ locked_by: 'PLAN' }), { tag: 'app.products.locked_plan', reason: 'app.products.locked_plan_reason' });
+  assert.equal(lockOf({ locked_by: 'INSTANCE' })?.tag, 'app.products.locked_installation');
+  assert.equal(lockOf({}), undefined);
+});
+
+test('a need is named as the reader knows it: an option by its name, a product by its own', () => {
+  assert.deepEqual(needsOf({ needs: ['planning.estimates', 'SERVICE_DESK'] }, (code) => code), ['app.products.planning.estimates', 'app.products.service_desk.name']);
+});

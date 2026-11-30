@@ -70,7 +70,7 @@ const WORKSPACE: Readonly<Record<string, Screen>> = {
   ai: { path: '/administration/ai', code: 'app.admin.ai' },
   // The default preset and the locks are the workspace screen's *New hubs* (page-system §9.1).
   structure: { path: '/administration/workspace', code: 'app.admin.workspace' },
-  module: { path: '/administration/modules', code: 'app.modules.title' },
+  module: { path: '/administration/modules', code: 'app.products.title' },
   knowledge: { path: '/administration/workspace', code: 'app.admin.workspace' },
   // A collection's public form is switched beside a page's public link (PublicFormsSwitch).
   servicedesk: { path: '/administration/workspace', code: 'app.admin.workspace' },
@@ -79,7 +79,7 @@ const WORKSPACE: Readonly<Record<string, Screen>> = {
   config: { path: '/administration/changes', code: 'app.changes.title' },
   agents: { path: '/agents/settings', code: 'app.agents.title' },
   // The workspace's tolerance is drawn beside the modules it belongs to (WorkspaceTolerance).
-  planning: { path: '/administration/modules', code: 'app.modules.title' },
+  planning: { path: '/administration/modules', code: 'app.products.title' },
   time: { path: '/time/settings', code: 'app.time_settings.title' },
 };
 
@@ -88,11 +88,11 @@ export const workspaceScreens = (): Readonly<Record<string, Screen>> => WORKSPAC
 
 /** Where an area is drawn on a hub's or a collection's own pages, below the place's address. */
 const PLACE: Readonly<Record<string, Screen>> = {
-  module: { path: 'settings/modules', code: 'app.modules.title' },
+  module: { path: 'settings/modules', code: 'app.products.title' },
   // The desk's public forms, a flag option, are chosen at a hub with its products' options.
-  servicedesk: { path: 'settings/modules', code: 'app.modules.title' },
+  servicedesk: { path: 'settings/modules', code: 'app.products.title' },
   // So are Goals' public roadmaps, a flag option a hub only narrows.
-  goals: { path: 'settings/modules', code: 'app.modules.title' },
+  goals: { path: 'settings/modules', code: 'app.products.title' },
   planning: { path: 'plan', code: 'app.planning.title' },
   // A space's drafts are switched beside its tree (UC-DOC-15).
   knowledge: { path: 'pages', code: 'app.pages.title' },

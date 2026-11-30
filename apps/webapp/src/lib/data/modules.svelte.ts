@@ -8,7 +8,7 @@
  * every other screen asks.
  */
 
-import type { ModuleList, ModuleReach, ModulesOn, ModuleState, ModuleSwitch, ResourceState } from '@hubtask/sync-engine';
+import type { ModuleList, ModuleOptionList, ModuleOptionSwitch, ModuleReach, ModulesOn, ModuleStandardSet, ModuleState, ModuleSwitch, ResourceState } from '@hubtask/sync-engine';
 
 import { engine, INTENT } from './engine.ts';
 import { switchBody } from './modules.ts';
@@ -53,6 +53,25 @@ class Modules {
     return engine.mutate<ModuleList>('PUT', `${PATH}/${encodeURIComponent(module)}`, switchBody(to, hubId, inHubs), {
       idempotencyKey: INTENT,
       invalidates: [PATH, CAPABILITIES, PLACES],
+    });
+  }
+
+  /**
+   * Writes one option of a product at the workspace, a hub or a collection (UC-WRK-50 checks 6, 7
+   * and 9). The answer is every option there; the modules' read carries them too, so it is read
+   * again rather than patched.
+   */
+  async setOption(module: ModuleState['module'], option: string, body: ModuleOptionSwitch): Promise<ModuleOptionList> {
+    return engine.mutate<ModuleOptionList>('PUT', `${PATH}/${encodeURIComponent(module)}/options/${encodeURIComponent(option)}`, body, {
+      idempotencyKey: INTENT,
+      invalidates: [PATH, CAPABILITIES, PLACES],
+    });
+  }
+
+  /** Saves the product's standard set at the workspace in one write (check 10); no hub changes. */
+  async setStandardSet(module: ModuleState['module'], body: ModuleStandardSet): Promise<ModuleOptionList> {
+    return engine.mutate<ModuleOptionList>('PUT', `${PATH}/${encodeURIComponent(module)}/standard-set`, body, {
+      invalidates: [PATH],
     });
   }
 }

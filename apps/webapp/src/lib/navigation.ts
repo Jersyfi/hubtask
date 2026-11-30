@@ -291,7 +291,7 @@ export const ADMINISTRATION: readonly SectionGroup[] = [
       // The main address, and who may change it (UC-INS-19 check 3).
       { id: 'address', icon: 'globe', code: 'app.address.title', path: '/administration/address', routes: ['workspace-address'] },
       { id: 'templates', icon: 'sliders-horizontal', code: 'app.presets.title', path: '/administration/templates', routes: ['templates'] },
-      { id: 'modules', icon: 'layout-template', code: 'app.modules.title', path: '/administration/modules', routes: ['modules'] },
+      { id: 'modules', icon: 'layout-template', code: 'app.products.title', path: '/administration/modules', routes: ['modules'] },
       { id: 'entry-types', icon: 'tag', code: 'app.entry_types.title', path: '/administration/types', routes: ['entry-types', 'entry-type'], module: 'WORKFLOWS' },
       { id: 'workflows', icon: 'git-branch', code: 'app.workflow_designer.title', path: '/administration/workflows', routes: ['workflows', 'workflow'], module: 'WORKFLOWS' },
       { id: 'levels', icon: 'layers', code: 'app.levels.title', path: '/administration/levels', routes: ['levels'], module: 'WORKFLOWS', option: 'workflows.own_levels' },

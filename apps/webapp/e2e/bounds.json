@@ -123,7 +123,6 @@
     "tourstarter.test.mjs": 1
   },
   "no_check_cited": [
-    "admingates.test.mjs",
     "adminmore.test.mjs",
     "admintabs.test.mjs",
     "archive.test.mjs",
