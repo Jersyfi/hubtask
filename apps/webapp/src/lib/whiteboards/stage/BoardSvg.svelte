@@ -148,7 +148,8 @@
     :is(.frame > path, .stroke).style-dotted { stroke-dasharray: 0 calc(3 * var(--layout-line-medium)); stroke-linecap: round; }
     .stroke { fill: none; stroke: var(--text-primary); stroke-linecap: round; stroke-linejoin: round; }
     .stroke.highlighter { stroke-opacity: 0.4; }
-    .object > path { stroke: none; }
+    /* A shape draws its own outline (`render/Shape.svelte`). */
+    .object:not(.shape) > path { stroke: none; }
     .words { fill: var(--text-primary); font-size: var(--fs-100); }
     /* A laid-out text's size is its object's own; its face is the measurer's (§4.2). */
     .laid { font-family: var(--font-ui); font-weight: var(--fw-text); white-space: pre; }

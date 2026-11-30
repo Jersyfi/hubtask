@@ -419,6 +419,10 @@ test('chromium: a shape, a connector, a stroke and a frame take a line width and
   const shapePath = canvas.locator('g.object.shape[data-id="s1"] > path');
   assert.deepEqual(await shapePath.evaluate((path) => [...path.classList].filter((c) => /^(width|style)-|unfilled/u.test(c)).sort()), ['style-dashed', 'unfilled', 'width-thick']);
   assert.equal(await shapePath.evaluate((path) => getComputedStyle(path).fill), 'none', 'a shape of no fill is filled');
+  assert.equal(await shapePath.evaluate((path) => getComputedStyle(path).strokeWidth), '3px', 'a thick outline is not drawn thick');
+  const plain = await canvas.locator('g.object.shape[data-id="s2"] > path').evaluate((path) => [getComputedStyle(path).stroke, getComputedStyle(path).strokeWidth]);
+  assert.notEqual(plain[0], 'none', 'a shape of its own line draws no outline');
+  assert.equal(plain[1], '1.5px', 'a shape\'s own line is not thin');
 
   await clickAt(page, 280, 50);
   const lined = savedAs('c1', (e) => e.color_token === 'red' && e.stroke_width === 'THIN' && e.stroke_style === 'DOTTED');
