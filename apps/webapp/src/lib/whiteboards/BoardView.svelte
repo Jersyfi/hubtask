@@ -114,7 +114,8 @@
    * is chosen, edited or opened; every word is drawn.
    */
   // Two embeds of one board may stand on one page; each names its own markers.
-  const markerScope = `-${$props.id()}`;
+  const instance = $props.id();
+  const markerScope = `-${instance}`;
   const ctx: RenderContext = {
     get byId() { return byId; },
     markerScope,
