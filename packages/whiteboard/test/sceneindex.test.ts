@@ -160,3 +160,21 @@ test('a frame drawn between an outer and an inner frame lies over the outer and 
   // Round the outer frame it goes under all.
   assert.equal(nestedFrameZ({ left: -10, top: -10, right: 1100, bottom: 1100 }, board.entries()), 0);
 });
+
+test('forward and backward change the drawn order between objects of equal z (§5.6)', () => {
+  // Reported: three at the same z, Forward on the first wrote a z that changed nothing.
+  const board = new Board(new Y.Doc());
+  for (const id of ['a', 'b', 'c']) board.add(note(id));
+  for (const id of ['a', 'b', 'c']) board.setZ(id, 5);
+  const order = () => board.elements().map((e) => e.id).join('');
+  assert.equal(order(), 'abc');
+  const up = new SceneIndex(board.entries()).zFor('a', 'forward');
+  assert.ok(up !== undefined && up > 5, `forward wrote ${up}`);
+  board.setZ('a', up);
+  assert.equal(order(), 'bca', 'forward did not move a past its tied neighbours');
+  const down = new SceneIndex(board.entries()).zFor('a', 'backward');
+  assert.ok(down !== undefined);
+  board.setZ('a', down);
+  assert.equal(order(), 'abc', 'backward did not move a under its tied neighbours');
+  assert.equal(new SceneIndex(board.entries()).zFor('a', 'backward'), undefined, 'the lowest one is given a z');
+});

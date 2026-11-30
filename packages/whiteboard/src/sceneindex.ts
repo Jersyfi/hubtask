@@ -153,7 +153,8 @@ export class SceneIndex {
   /**
    * The `z` an order command gives an object, among the objects of its layer (§5.6); undefined
    * where it already stands so. *Forward* puts it just above the next object above it whose box
-   * overlaps it, *Backward* just under the next one below.
+   * overlaps it, *Backward* just under the next one below; objects with that one's `z` are passed
+   * with it, as no `z` lies between equal ones.
    */
   zFor(id: string, how: Order): number | undefined {
     const row = this.#byId.get(id);
@@ -173,7 +174,10 @@ export class SceneIndex {
     for (let k = at + step; k >= 0 && k < layer.length; k += step) {
       const next = layer[k] as Ranked;
       if (!meets(next)) continue;
-      const after = layer[k + step];
+      // Past the next one and the objects tied with it: between equal `z` no value lies.
+      let j = k + step;
+      while (j >= 0 && j < layer.length && (layer[j] as Ranked).z === next.z) j += step;
+      const after = layer[j];
       return after ? (next.z + after.z) / 2 : next.z + step;
     }
     return undefined;
