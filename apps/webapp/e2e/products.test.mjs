@@ -469,3 +469,102 @@ test('chromium: at 390 px a hub with every product in use stands, and its step i
   assert.equal(await page.getByText('This screen stopped working').count(), 0, 'the phone\'s hub step stopped working');
   assert.deepEqual(walk.errors(), []);
 });
+
+// A collection's From this hub's products (scene #s10j): UC-WRK-50 checks 6, 7 and 16. House
+// uses Workflows with Types and forms and Planning with Estimates and Sprints, not Approvals;
+// Kitchen leaves Sprints out. The server's halves are config/CollectionOptions_test.go,
+// setting/ModuleOptions_test.go and test/integration/collection_options_test.go.
+const KITCHEN = '01a0e2e0-0000-7000-8000-000000000003';
+
+function collectionBackend() {
+  const at = (module, key, on, source, extra = {}) => ({
+    module, option: key, setting: `module.${module.toLowerCase()}.${key}`, kind: 'CHOICE', collection: true,
+    standard: false, needs: [], value: on ? 'ON' : 'OFF', on, source, ...extra,
+  });
+  const here = {
+    WORKFLOWS: [at('WORKFLOWS', 'types_forms', true, 'HUB'), at('WORKFLOWS', 'approvals', false, 'HUB')],
+    PLANNING: [at('PLANNING', 'estimates', true, 'HUB'), at('PLANNING', 'sprints', false, 'COLLECTION', { needs: ['planning.estimates'] }), at('PLANNING', 'releases', true, 'HUB', { collection: false })],
+  };
+  const states = [
+    { module: 'WORKFLOWS', on: true, source: 'HUB', options: here.WORKFLOWS },
+    { module: 'PLANNING', on: true, source: 'HUB', options: here.PLANNING },
+    { module: 'TIME', on: true, source: 'HUB', options: [] },
+  ];
+  return (method, path, query, body) => {
+    if (path === '/tenant/modules' && method === 'GET') return { json: { modules: states } };
+    const read = /^\/tenant\/modules\/([A-Z_]+)\/options$/.exec(path);
+    if (read && method === 'GET' && query.get('collection_id') === KITCHEN) return { json: { data: here[read[1]] ?? [] } };
+    const one = /^\/tenant\/modules\/([A-Z_]+)\/options\/([a-z_]+)$/.exec(path);
+    if (one && method === 'PUT' && body?.collection_id === KITCHEN) {
+      const held = here[one[1]].find((each) => each.option === one[2]);
+      const on = body.value !== 'OFF';
+      Object.assign(held, { on, value: on ? 'ON' : 'OFF', source: on ? 'HUB' : 'COLLECTION' });
+      return { json: { data: here[one[1]] } };
+    }
+    return undefined;
+  };
+}
+
+async function collectionProducts(browser) {
+  const walk = await productWalk(browser, { modules: ['WORKFLOWS', 'PLANNING', 'TIME'], answer: collectionBackend() });
+  await walk.page.goto(`${served.origin}/collections/${KITCHEN}/settings/products`);
+  return walk;
+}
+
+// The section has no role of its own; its rows are found by their switches' names.
+const productsSection = (page) => page.locator('[data-collection-options]');
+
+test('chromium: a collection lists the options marked collection its hub uses, Sprints left out here, Approvals not at all (UC-WRK-50 check 7)', async (t) => {
+  const walk = await collectionProducts(await sharedChromium(t));
+  t.after(walk.close);
+  const { page } = walk;
+  const section = productsSection(page);
+  assert.equal(await isShown(section.getByRole('switch', { name: 'Estimates' })), true, 'the collection does not list its hub\'s options');
+  assert.deepEqual(await section.getByRole('switch').evaluateAll((all) => all.map((each) => [each.closest('[data-option]')?.getAttribute('data-option'), each.checked])),
+    [['WORKFLOWS.types_forms', true], ['PLANNING.estimates', true], ['PLANNING.sprints', false]]);
+  await section.getByText('Planning · this list leaves it out; the hub keeps it').waitFor({ timeout: 5_000 });
+  await section.getByText('Only the options House uses are listed here.').waitFor();
+  assert.deepEqual(walk.errors(), []);
+});
+
+test('chromium: taking Sprints back says it also adds Estimates first; Add both writes both at the collection, by the keyboard (UC-WRK-50 checks 6 and 7)', async (t) => {
+  const walk = await collectionProducts(await sharedChromium(t));
+  t.after(walk.close);
+  const { page } = walk;
+  const section = productsSection(page);
+  const estimates = section.getByRole('switch', { name: 'Estimates' });
+  assert.equal(await isShown(estimates), true, 'the collection does not list its hub\'s options');
+  // Estimates left out first, so that Sprints needs it.
+  await estimates.focus();
+  await page.keyboard.press('Space');
+  await section.locator('[data-option="PLANNING.estimates"]').getByText('Planning · this list leaves it out; the hub keeps it').waitFor({ timeout: 5_000 });
+  await section.getByRole('switch', { name: 'Sprints' }).focus();
+  await page.keyboard.press('Space');
+  await section.getByText('Sprints also adds Estimates.').waitFor({ timeout: 5_000 });
+  const puts = () => walk.written.filter((each) => each.method === 'PUT').map((each) => [each.path, each.body]);
+  assert.deepEqual(puts(), [['/tenant/modules/PLANNING/options/estimates', { value: 'OFF', collection_id: KITCHEN }]], 'Sprints was written before the answer');
+  await section.getByRole('button', { name: 'Add both' }).focus();
+  await page.keyboard.press('Enter');
+  await section.locator('[data-option="PLANNING.sprints"]').getByText('Planning', { exact: true }).waitFor({ timeout: 5_000 });
+  assert.deepEqual(puts().slice(1), [
+    ['/tenant/modules/PLANNING/options/estimates', { value: 'INHERIT', collection_id: KITCHEN }],
+    ['/tenant/modules/PLANNING/options/sprints', { value: 'INHERIT', collection_id: KITCHEN }],
+  ]);
+  assert.deepEqual(walk.errors(), []);
+});
+
+test('chromium: leaving out Types and forms says first that every entry keeps its type, marked hidden (UC-WRK-50 check 16)', async (t) => {
+  const walk = await collectionProducts(await sharedChromium(t));
+  t.after(walk.close);
+  const { page } = walk;
+  const section = productsSection(page);
+  const types = section.getByRole('switch', { name: 'Types and forms' });
+  assert.equal(await isShown(types), true, 'the collection does not list Types and forms');
+  await types.click();
+  await section.getByText('Left out here, every entry keeps its type, marked hidden, and new entries take the system type.').waitFor({ timeout: 5_000 });
+  assert.deepEqual(walk.written.filter((each) => each.method === 'PUT'), [], 'Types and forms was left out before the answer');
+  await section.getByRole('button', { name: 'Leave out' }).click();
+  await section.locator('[data-option="WORKFLOWS.types_forms"]').getByText('Workflows · this list leaves it out; the hub keeps it').waitFor({ timeout: 5_000 });
+  assert.deepEqual(walk.written.filter((each) => each.method === 'PUT').map((each) => [each.path, each.body]), [['/tenant/modules/WORKFLOWS/options/types_forms', { value: 'OFF', collection_id: KITCHEN }]]);
+  assert.deepEqual(walk.errors(), []);
+});

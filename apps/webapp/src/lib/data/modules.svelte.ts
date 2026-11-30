@@ -31,6 +31,11 @@ class Modules {
     return engine.subscribe<ModuleList>({ path: pathAt(hubId) }, onNext);
   }
 
+  /** Reads one product's options at a collection, as it uses them (UC-WRK-50 check 7). **From `untrack`**. */
+  optionsAtCollection(module: ModuleState['module'], collectionId: string, onNext: (state: ResourceState<ModuleOptionList>) => void): () => void {
+    return engine.subscribe<ModuleOptionList>({ path: `${PATH}/${encodeURIComponent(module)}/options?collection_id=${encodeURIComponent(collectionId)}` }, onNext);
+  }
+
   /**
    * Reads the modules on at a hub, or at the hub a collection is in, for anybody who may read the
    * place: what its screens are drawn for. **From `untrack`**.

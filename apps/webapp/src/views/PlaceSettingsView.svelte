@@ -189,6 +189,10 @@
       <LazyView load={settingsParts.ModuleSwitches} props={{ hubId: container.id, onnavigate }} />
     </SettingsSection>
   {/snippet}
+  {#snippet collectionProductsTab()}
+    <!-- The hub's options a collection may leave out (#s10j). -->
+    {#if hub}<LazyView load={settingsParts.CollectionOptions} props={{ collectionId: container.id, hubId: hub.id, hubName: hub.name }} />{/if}
+  {/snippet}
   {#snippet calendarsTab()}
     <LazyView load={settingsParts.HubCalendars} props={{ hubId: container.id, mayShape }} />
     <LazyView load={settingsParts.HubSlaPolicies} props={{ hubId: container.id, mayShape }} />
@@ -224,6 +228,7 @@
           { id: 'templates', label: t('app.settings.section_entry_templates'), body: templatesTab },
           // Its own section beside *Rules*: a document of its own, saved on its own (PS-10).
           { id: 'policies', label: t('app.settings.section_policies'), body: policiesTab },
+          { id: 'products', label: t('app.products.collection.title'), body: collectionProductsTab },
           { id: 'people', label: t('app.structure.tab_people'), body: peopleTab, status: peopleStatus },
         ]
       : [
