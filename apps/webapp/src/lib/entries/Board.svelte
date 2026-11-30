@@ -134,6 +134,11 @@
      * each head the parent. The parents' level, the level the cards are, and every level's look.
      */
     parentLanes?: { readonly parentLook?: LevelLook; readonly shownLook?: LevelLook; readonly lookOf: (key: string) => LevelLook | undefined };
+    /**
+     * A board of a level other than the board's (scene #s6e): the plural of the level the
+     * collection's columns carry. The board then groups by status or by done and says so under it.
+     */
+    columnsCarry?: string;
     /** Whether the columns show their WIP limits (the panel's *Limits je Spalte*). */
     showsLimits?: boolean;
     /**
@@ -182,6 +187,7 @@
     laneName,
     parentLanes,
     showsLimits = true,
+    columnsCarry,
   }: Props = $props();
   // The collection the cards' keys are read from (ticket.ts).
   const keyedCollection = $derived(containers.find(collectionId));
@@ -268,10 +274,25 @@
   const isBucketBoard = $derived((query?.group?.field ?? 'bucket_id') === 'bucket_id');
   const isWorkflow = $derived(level === 'WORKFLOW');
 
+  /** Grouped by state, a column per status of the workflow or Open and Done, each drawn even when empty. */
+  const stateField = $derived(query?.group?.field === 'status' && workflow ? 'status' : query?.group?.field === 'is_completed' ? 'is_completed' : undefined);
+  const stateColumns = (field: 'status' | 'is_completed') =>
+    (field === 'status' ? (workflow?.statuses ?? []).map((status) => ({ id: status.key, name: statusName(status.key) })) : [
+      { id: 'false', name: t('app.view.open') },
+      { id: 'true', name: t('app.view.done') },
+    ]).map((each) => ({ ...each, wip_limit: null, is_done_bucket: false, version: 0, statuses: [] as string[] }));
+  /** A state column's tone: the status's category, else Open as information and Done as success. */
+  function stateTone(key: string) {
+    if (stateField === 'is_completed') return key === 'true' ? 'success' : 'info';
+    return groupTone(workflow?.statuses.find((each) => each.key === key)?.category) ?? 'neutral';
+  }
+
   const columns = $derived(
     isBucketBoard
       ? buckets.of(collectionId)
-      : // A column per value the result came back grouped by, named by the value itself: the
+      : stateField
+        ? stateColumns(stateField)
+        : // A column per value the result came back grouped by, named by the value itself: the
         // grouping field is the installation's and this client has no vocabulary for its values -
         // except a type, whose key the workspace names (S-03), as the list names it.
         groups
@@ -421,6 +442,8 @@
     const found = lanesOf(all, lanesBy);
     return found.length > 0 ? found : [''];
   });
+  /** Heads once above rows of cells: in lanes, and on a board of another level (#s5, #s6e). */
+  const isSplit = $derived(Boolean(lanesBy) || (columnsCarry !== undefined && stateField !== undefined));
   /** The columns drawn: every bucket, the column-less one once a card has no column; on a phone the one the strip chose. */
   const shownBuckets = $derived(
     [...columns, null].filter((bucket) => (bucket !== null || cardsOf(null).length > 0 || unmapped.length > 0) && (!isOneColumn || (bucket?.id ?? NO_COLUMN) === shownKey)),
@@ -1115,8 +1138,8 @@
        so the columns cannot cover it. -->
   <div class="frame" data-more-start={edges.start ? '' : undefined} data-more-end={edges.end ? '' : undefined}>
   <!-- design-system-lint-ignore: the gap is the carried card's measured height, not a design value. -->
-  <div class="board" data-one-column={isOneColumn ? '' : undefined} data-lanes={lanesBy ? '' : undefined} bind:this={board} onscroll={measureEdges} style:--drag-gap={dragGap}>
-    {#if lanesBy}
+  <div class="board" data-one-column={isOneColumn ? '' : undefined} data-lanes={isSplit ? '' : undefined} bind:this={board} onscroll={measureEdges} style:--drag-gap={dragGap}>
+    {#if isSplit}
       <!-- In lanes the columns' heads stand once above the lanes, and each lane holds only cells
            (scene #s5); the grid gives every column an equal share, so a head stands over its cells. -->
       <div class="lanes-head">
@@ -1135,6 +1158,7 @@
             statusesLabel={isWorkflow && shown.length > 0 && !(shown.length === 1 && statusName(shown[0] ?? "") === bucket?.name) ? shown.map(statusName).join(' · ') : undefined}
           >
             {#snippet actions()}{@render columnActions(bucket)}{/snippet}
+            {#snippet title()}{@render columnTitle(bucket)}{/snippet}
           </BucketColumn>
         {/each}
       </div>
@@ -1158,10 +1182,10 @@
              across the board, which is why it is the whole column rather than the list of cards:
              an empty column is a destination too. -->
         <div class="zone" data-column-zone={zone} data-over={drag.id !== null && drag.levelKey === zone ? '' : undefined}>
-          {#if lanesBy}
+          {#if isSplit}
             <BucketColumn
               part="cell"
-              name={t('app.board.lane_cell', { column: bucket?.name ?? noColumnName, lane: laneTitle(lane) })}
+              name={lanesBy ? t('app.board.lane_cell', { column: bucket?.name ?? noColumnName, lane: laneTitle(lane) }) : (bucket?.name ?? noColumnName)}
               refusal={refusal ? (refusals.has(key) ? t(refusal) : refusal) : undefined}
             >
               {@render columnCards(bucket, zone, cards)}
@@ -1182,6 +1206,7 @@
             refusal={refusal ? (refusals.has(key) ? t(refusal) : refusal) : undefined}
           >
             {#snippet actions()}{@render columnActions(bucket)}{/snippet}
+            {#snippet title()}{@render columnTitle(bucket)}{/snippet}
             {@render columnCards(bucket, zone, cards)}
             <!-- A grouped read draws a column's first 50 cards; the rest are said and offered,
                  never silently left out. -->
@@ -1211,7 +1236,7 @@
     {/if}
     </div>
     {/each}
-    {#if lanesBy && shownBuckets.some((bucket) => items.columnHasMore(collectionId, bucket?.id ?? null))}
+    {#if isSplit && shownBuckets.some((bucket) => items.columnHasMore(collectionId, bucket?.id ?? null))}
       <!-- A grouped read draws a column's first 50 cards; in lanes the rest are offered once, under
            the last lane, each beneath its column. -->
       <div class="lanes-head">
@@ -1271,6 +1296,10 @@
     {/if}
   </div>
   </div>
+  {#if columnsCarry && stateField}
+    <!-- The collection's columns carry one level; a board of another says why it groups by state (#s6e, L-6). -->
+    <p class="carry" role="note"><Icon name="columns-3" size="sm" /><span>{t(stateField === 'status' ? 'app.board.carry_status' : 'app.board.carry_done', { level: columnsCarry })}</span></p>
+  {/if}
 {/if}
 
 <BucketDialog bind:isOpen={isEditingColumn} {collectionId} bucket={editing} />
@@ -1320,6 +1349,11 @@
     {/snippet}
   </Dialog>
 {/if}
+
+{#snippet columnTitle(bucket: (typeof columns)[number] | null)}
+  <!-- Grouped by state, a column is headed by its state's lozenge, as #s6e draws it. -->
+  {#if stateField && bucket}<StateLozenge shape="round" label={bucket.name} tone={stateTone(bucket.id)} />{:else}{bucket?.name ?? noColumnName}{/if}
+{/snippet}
 
 {#snippet columnActions(bucket: (typeof columns)[number] | null)}
               <!-- A column's own actions are a **bucket's**: renaming it, its limit, deleting it.
@@ -1706,5 +1740,6 @@
   /* One row that scrolls sideways, as scene board 4 draws it: never wrapped onto a second line. */
   .strip :global(.switcher) { flex-wrap: nowrap; }
 
+  .carry { display: flex; box-sizing: border-box; inline-size: 100%; align-self: stretch; align-items: flex-start; gap: var(--sp-100); margin: var(--sp-150) 0 0; padding: var(--sp-100) var(--sp-150); border-radius: var(--r-md); font-size: var(--fs-075); color: var(--status-neutral-text); background: var(--status-neutral-surface); }
   .failure { margin: 0; color: var(--text-danger); font-size: var(--fs-075); max-width: 64ch; }
 </style>

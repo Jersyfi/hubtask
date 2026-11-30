@@ -6814,6 +6814,8 @@
   "app.view.KANBAN": "Board",
   "app.view.TIMELINE": "Timeline",
   "app.view.CALENDAR": "Calendar",
+  "app.board.carry_done": "Grouped by open and done. This board has no columns of its own: the collection's columns carry the {level}.",
+  "app.board.carry_status": "Grouped by status. This board has no columns of its own: the collection's columns carry the {level}.",
   "app.board.lane_cell": "{column} in {lane}",
   "app.board.lane_none": "Without a value",
   "app.board.lane_unavailable": "The {level} cannot be put under an entry you may not read.",

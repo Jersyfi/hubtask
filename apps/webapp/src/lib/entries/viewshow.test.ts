@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 
 import type { LadderLevel, Level } from '@hubtask/sync-engine';
 
-import { groupingLevel, holdsLevel, levelLooks, levelsAbove, showChoices, showLine, shownLevel } from './viewshow.ts';
+import { boardColumnsBy, groupingLevel, holdsLevel, levelLooks, levelsAbove, showChoices, showLine, shownLevel } from './viewshow.ts';
 
 const t = (code: string, params?: Record<string, string>) => `${code}${params ? JSON.stringify(params) : ''}`;
 const rung = (key: string, shape: LadderLevel['shape'], extra: Partial<LadderLevel> = {}): LadderLevel => ({ key, shape, ...extra });
@@ -80,3 +80,13 @@ test('a level is drawn by the place\'s name, its own symbol, or its shape\'s', (
   assert.equal(looks.get('sub_task')?.icon, 'work-package');
 });
 
+
+test('a board of a level other than the board\'s groups by status, or by done without a workflow', () => {
+  const ladder = [rung('epic', 'TASK'), rung('story', 'TASK', { board: true }), rung('sub_task', 'WORK_PACKAGE')];
+  assert.deepEqual(boardColumnsBy(ladder, 'epic', 'bucket_id', true), { field: 'status', ownsColumns: false });
+  assert.deepEqual(boardColumnsBy(ladder, 'sub_task', 'bucket_id', false), { field: 'is_completed', ownsColumns: false });
+  assert.deepEqual(boardColumnsBy(ladder, 'epic', 'assignee_id', true), { field: 'assignee_id', ownsColumns: false }, 'a grouping the reader chose stays');
+  assert.deepEqual(boardColumnsBy(ladder, 'story', 'bucket_id', true), { field: 'bucket_id', ownsColumns: true }, 'the board\'s level keeps its columns');
+  assert.deepEqual(boardColumnsBy(ladder, undefined, 'bucket_id', true), { field: 'bucket_id', ownsColumns: true }, 'everything keeps the columns');
+  assert.deepEqual(boardColumnsBy([rung('task', 'TASK')], 'task', 'bucket_id', false), { field: 'bucket_id', ownsColumns: true }, 'a ladder without a board level keeps them');
+});

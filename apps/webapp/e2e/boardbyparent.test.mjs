@@ -14,7 +14,7 @@ import { join, dirname } from 'node:path';
 
 import { sharedChromium } from './browser.mjs';
 import { serve } from './serve.mjs';
-import { BUCKETS, SCRUM_APP, SCRUM_LEVELS } from './fixture.mjs';
+import { BUCKETS, MANIFEST, SCRUM_APP, SCRUM_LEVELS } from './fixture.mjs';
 import { productWalk } from './productwalk.mjs';
 
 const DIST = join(dirname(fileURLToPath(import.meta.url)), '..', 'dist');
@@ -61,6 +61,10 @@ function lanes(rows) {
 const columns = (rows) => ({
   json: { data: [], groups: BUCKETS.map((bucket) => group(bucket.id, rows.filter((row) => row.bucket_id === bucket.id))), page: done, total: rows.length },
 });
+/** A board of another level, grouped by done: Open and Done, each counted. */
+const byDone = (rows) => ({
+  json: { data: [], groups: ['false', 'true'].map((key) => group(key, rows.filter((row) => String(row.completion.is_completed) === key))), page: done, total: rows.length },
+});
 const page = (data) => ({ json: { data, groups: [], page: done, total: data.length } });
 const levelOf = (filter) => {
   if (!filter) return undefined;
@@ -69,19 +73,23 @@ const levelOf = (filter) => {
 };
 
 /** The collection's board, its stories laned by their epic through the view panel. */
-async function board(t, { width = 1440, height = 900, isMobile = false, refuse, empty = false } = {}) {
+async function board(t, { width = 1440, height = 900, isMobile = false, refuse, empty = false, show = 'Stories', lanes: laned = true } = {}) {
   const browser = await sharedChromium(t);
   const reads = [];
   const rows = empty ? [] : stories();
   const walk = await productWalk(browser, {
     modules: ['WORKFLOWS'], width, height, isMobile,
+    // The fields a board of another level groups by, as the server's catalogue declares them.
+    manifest: { query_fields: [...MANIFEST.query_fields, { field: 'is_completed', operators: ['EQ'], sortable: false, groupable: true, nullable: false }, { field: 'status', operators: ['EQ', 'IN'], sortable: false, groupable: true, nullable: true }] },
     answer: (method, path, query, body) => {
       if (path === '/levels' && method === 'GET') return { json: { data: SCRUM_LEVELS, release_waiting: false } };
       if (path === `/containers/${APP.id}` && method === 'GET') return { json: APP };
       if (path === '/containers' && query.get('parent_id') === APP.parent_id) return { json: { data: [APP], items: [], page: done } };
       if (path === '/items:query' && body?.scope?.container_id === APP.id) {
         reads.push(body);
-        const shown = levelOf(body.filter) === 'story' ? rows : [CHECKOUT, OFFLINE, ...rows.filter((row) => row.parent_id === null)];
+        const level = levelOf(body.filter);
+        const shown = level === 'story' ? rows : level === 'epic' ? (empty ? [] : [CHECKOUT, OFFLINE]) : [CHECKOUT, OFFLINE, ...rows.filter((row) => row.parent_id === null)];
+        if (body.group_by?.field === 'is_completed') return byDone(shown);
         if (body.group_by?.field === 'parent') return lanes(shown);
         if (body.group_by?.field === 'bucket_id') return columns(shown);
         return page(shown);
@@ -115,7 +123,11 @@ async function board(t, { width = 1440, height = 900, isMobile = false, refuse, 
   await turnTo('layout');
   await walk.page.locator('[data-layout="KANBAN"]').click();
   await turnTo('show');
-  await walk.page.getByRole('radio', { name: 'Stories' }).check();
+  await walk.page.getByRole('radio', { name: show }).check();
+  if (!laned) {
+    if (isMobile) await walk.page.keyboard.press('Escape');
+    return { ...walk, reads, rows };
+  }
   await turnTo('board');
   const lanesBy = walk.page.getByLabel('Lanes by');
   assert.ok((await lanesBy.locator('option').allTextContents()).includes('Parent (Epic)'), 'Lanes offers the stories\' parent');
@@ -236,4 +248,31 @@ test('chromium: 390 × 844 — the lanes stand one under the other, each head th
   assert.deepEqual(await laneTitles(page), ['Checkout redesign', 'Offline mode', 'Not available', 'Without Epic']);
   const widths = await page.locator('[data-lane]').evaluateAll((lanes) => lanes.map((lane) => lane.getBoundingClientRect().width));
   assert.ok(widths.every((width) => width <= 390), `a lane fits the phone: ${widths}`);
+});
+
+test('chromium: a board of epics has no columns of its own: grouped by open and done, and it says so (UC-WRK-49 check 1)', async (t) => {
+  OFFLINE.completion = { is_completed: true };
+  t.after(() => { OFFLINE.completion = { is_completed: false }; });
+  const { page, reads, errors } = await board(t, { show: 'Epics', lanes: false });
+  await page.locator('.board').getByRole('link', { name: 'Offline mode', exact: true }).waitFor({ timeout: 5_000 });
+  const asked = reads.findLast((body) => levelOf(body.filter) === 'epic');
+  assert.equal(asked?.group_by?.field, 'is_completed', `without a workflow the epics are grouped by done: ${JSON.stringify(asked?.group_by)}`);
+  assert.equal(await page.getByRole('note').filter({ hasText: 'no columns of its own' }).textContent(), 'Grouped by open and done. This board has no columns of its own: the collection\'s columns carry the Stories.');
+  for (const state of ['Open', 'Done']) {
+    const head = page.locator('.board').getByRole('heading', { name: state, exact: true });
+    assert.equal(await head.count(), 1, `a column for ${state}`);
+    assert.equal(await head.locator('[data-shape="round"], [data-tone]').count() > 0, true, `${state} is drawn as its state's lozenge`);
+  }
+  assert.equal(await page.getByRole('region', { name: 'Open' }).getByRole('link', { name: 'Checkout redesign', exact: true }).count(), 1);
+  assert.equal(await page.getByRole('region', { name: 'Done' }).getByRole('link', { name: 'Offline mode', exact: true }).count(), 1);
+  assert.equal(await page.getByRole('button', { name: 'Create column' }).count(), 0, 'no column of its own to create');
+  assert.equal(await page.getByRole('button', { name: /^Actions for (Open|Done)$/ }).count(), 0, 'no column actions');
+  assert.deepEqual(errors(), []);
+});
+
+test('chromium: the board of the board\'s own level keeps its columns and says nothing (UC-WRK-49 check 1)', async (t) => {
+  const { page, reads } = await board(t, { lanes: false });
+  await page.getByRole('heading', { name: 'To do', exact: true }).waitFor({ timeout: 5_000 });
+  assert.equal(reads.findLast((body) => levelOf(body.filter) === 'story')?.group_by?.field, 'bucket_id');
+  assert.equal(await page.getByRole('note').filter({ hasText: 'no columns of its own' }).count(), 0);
 });

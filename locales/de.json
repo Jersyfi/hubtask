@@ -6814,6 +6814,8 @@
   "app.view.KANBAN": "Board",
   "app.view.TIMELINE": "Zeitleiste",
   "app.view.CALENDAR": "Kalender",
+  "app.board.carry_done": "Nach offen und erledigt gruppiert. Dieses Board hat keine eigenen Spalten: Die Spalten der Sammlung tragen die {level}.",
+  "app.board.carry_status": "Nach Status gruppiert. Dieses Board hat keine eigenen Spalten: Die Spalten der Sammlung tragen die {level}.",
   "app.board.lane_cell": "{column} in {lane}",
   "app.board.lane_none": "Ohne Wert",
   "app.board.lane_unavailable": "{level} kann nicht unter einen Eintrag gelegt werden, den du nicht lesen darfst.",

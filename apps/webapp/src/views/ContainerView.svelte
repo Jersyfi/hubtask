@@ -145,7 +145,7 @@
   import { renderProblem } from '../lib/problem.ts';
   import BoardPlacing from '../lib/levels/BoardPlacing.svelte';
   import { levelRows } from '../lib/data/levelrows.svelte.ts';
-  import { groupingLevel, levelLooks, levelsAbove, showChoices, shownLevel } from '../lib/entries/viewshow.ts';
+  import { boardColumnsBy, groupingLevel, levelLooks, levelsAbove, showChoices, shownLevel } from '../lib/entries/viewshow.ts';
   import { levelColour } from '../lib/data/levelorder.ts';
   import { labelTokens } from '@hubtask/design-system';
 
@@ -1146,6 +1146,10 @@
   /** The level the view shows and those above it, nearest first: what a list may be grouped by. */
   const shownKey = $derived(shownLevel(line));
   const aboveShown = $derived(levelsAbove(container?.structure?.settings.ladder ?? [], shownKey));
+  /** A board of a level other than the board's has no columns of its own (scene #s6e). */
+  const boardColumns = $derived(boardColumnsBy(container?.structure?.settings.ladder ?? [], shownKey, columnsBy, stateMode === 'WORKFLOW' && boardShape !== undefined));
+  /** The level the collection's columns carry, named for the board that has none of its own. */
+  const columnsCarry = $derived(boardColumns.ownsColumns ? undefined : looks.get((container?.structure?.settings.ladder ?? []).find((rung) => rung.board)?.key ?? '')?.plural);
   /** A grouping's words: the client's own, the parent by its level, a level further up by its name. */
   function groupingLabel(grouping: ListGrouping): string {
     if (!isParentGrouping(grouping)) return t(`app.list.group_${grouping}`);
@@ -1182,7 +1186,7 @@
   $effect(() => {
     const read = lineRead;
     const byParent = listGroupedBy;
-    const grouped = layout === 'KANBAN' ? groupOf(manifest.value, columnsBy, customFieldFilters) : byParent ? { field: byParent, limit_per_group: 200 } : undefined;
+    const grouped = layout === 'KANBAN' ? groupOf(manifest.value, boardColumns.field, customFieldFilters) : byParent ? { field: byParent, limit_per_group: 200 } : undefined;
     const held = kept;
     const asTree = readsTree;
     if (!read.ok) return;
@@ -1725,6 +1729,7 @@
               laneName={(value) => laneName(lanesBy, value)}
               parentLanes={lanesBy === 'parent' && aboveShown.length > 0 ? { parentLook: looks.get(aboveShown[0] ?? ''), shownLook: shownKey ? looks.get(shownKey) : undefined, lookOf: (key) => looks.get(key) } : undefined}
               {showsLimits}
+              {columnsCarry}
             />
           {:else}
             <!-- Read-only follows the container: an archived collection's entries are read-only with
