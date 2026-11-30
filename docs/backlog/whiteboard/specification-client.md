@@ -909,7 +909,10 @@ will be stored, and a change that adds nothing always stands. An object whose st
 less than its words need — a script's save, a long list in a small note — is drawn, hit and
 chosen at the height its words need, measured for the objects in view as §4.8 lays them out;
 nothing is written by opening the board, and the first change of it stores that height (§4.4
-says nothing of an object that arrives too small). The format bar stands in the selection bar's room (§11.2) above the
+says nothing of an object that arrives too small). A link in an object's words is a link wherever the object is not being
+edited: a reader follows it with a click; a writer's click chooses the object, and Ctrl/⌘ and a
+click follow the link (§4.3 names no way for a writer; the address is named on hover). An emoji
+alone from *Insert* at size 48 (§4.5) is not built; it comes with stage E.1's *Insert*. The format bar stands in the selection bar's room (§11.2) above the
 field, each mark's tooltip with its key; on a phone's width what does not fit folds under ⋯, the
 link's and the emoji's pickers then opening as sheets.
 
