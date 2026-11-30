@@ -359,3 +359,27 @@ func TestAQueryCarriesItsRollupBothWays(t *testing.T) {
 		t.Errorf("a figure nothing holds renders %v", figures["MAX:due_at"])
 	}
 }
+
+// UC-WRK-50/3: a board by due date says which day ends the week and whose calendar decided it;
+// the answer the use case gives is the answer the client reads.
+func TestAQueryByDueDateCarriesItsWeek(t *testing.T) {
+	out := queryResult(nil, []usecase.Output{}, nil)
+	out["week"] = usecase.Output{"ends_on": "2026-12-04", "by": "HUB"}
+	body := decodeQueryResult(t, query(t, &catalogue{out: out}, `{
+		"scope": {"container_id": "`+sampleContainerID+`"}, "group_by": {"field": "due_bucket"}
+	}`))
+	week, _ := body["week"].(map[string]any)
+	if week["ends_on"] != "2026-12-04" || week["by"] != "HUB" {
+		t.Errorf("the week renders as %v", body["week"])
+	}
+
+	open := queryResult(nil, []usecase.Output{}, nil)
+	open["week"] = usecase.Output{"ends_on": nil, "by": "WORKSPACE"}
+	body = decodeQueryResult(t, query(t, &catalogue{out: open}, `{
+		"scope": {"container_id": "`+sampleContainerID+`"}, "group_by": {"field": "due_bucket"}
+	}`))
+	week, _ = body["week"].(map[string]any)
+	if value, held := week["ends_on"]; !held || value != nil || week["by"] != "WORKSPACE" {
+		t.Errorf("a week without a working day renders as %v", body["week"])
+	}
+}

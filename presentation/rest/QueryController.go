@@ -4,6 +4,10 @@
 package rest
 
 import (
+	"time"
+
+	openapi_types "github.com/oapi-codegen/runtime/types"
+
 	"github.com/Jersyfi/hubtask/core/application/usecase"
 	"github.com/Jersyfi/hubtask/presentation/openapi"
 )
@@ -28,6 +32,9 @@ func queryResponse(out usecase.Output) openapi.ItemQueryResult {
 		info := pageResponse(usecase.Output{"page": walk})
 		result.GroupsPage = &info
 	}
+	if week, held := out["week"].(usecase.Output); held {
+		result.Week = weekResponse(week)
+	}
 	groups, _ := out["groups"].([]usecase.Output)
 	for _, group := range groups {
 		rendered := openapi.ItemQueryGroup{
@@ -47,6 +54,25 @@ func queryResponse(out usecase.Output) openapi.ItemQueryResult {
 		result.Groups = append(result.Groups, rendered)
 	}
 	return result
+}
+
+// weekResponse renders the week a grouping by due_bucket is cut by; `ends_on` is null for a week
+// without a working day.
+func weekResponse(week usecase.Output) *struct {
+	By     openapi.ItemQueryResultWeekBy `json:"by"`
+	EndsOn *openapi_types.Date           `json:"ends_on"`
+} {
+	by, _ := week["by"].(string)
+	rendered := &struct {
+		By     openapi.ItemQueryResultWeekBy `json:"by"`
+		EndsOn *openapi_types.Date           `json:"ends_on"`
+	}{By: openapi.ItemQueryResultWeekBy(by)}
+	if ends, ok := week["ends_on"].(string); ok {
+		if day, err := time.Parse(time.DateOnly, ends); err == nil {
+			rendered.EndsOn = &openapi_types.Date{Time: day}
+		}
+	}
+	return rendered
 }
 
 // optionalCount renders a total that was asked for, and an explicit null for one that was not. The
