@@ -19,12 +19,13 @@ export const LETTERS: Readonly<Partial<Record<CreateKind, string>>> = { entry: '
 export const AT_ONCE: ReadonlySet<CreateKind> = new Set(['page', 'whiteboard', 'dashboard']);
 
 /** The tile each kind shows: its product's, which identifies and means nothing (WB-2). */
-export const TILES: Readonly<Record<CreateKind, { readonly icon: string; readonly product?: 'pages' | 'whiteboards' | 'goals' | 'assets' | 'time' }>> = {
+export const TILES: Readonly<Record<CreateKind, { readonly icon: string; readonly product?: 'pages' | 'whiteboards' | 'goals' | 'assets' | 'time'; readonly color?: string }>> = {
   entry: { icon: 'square-check' },
   page: { icon: 'book-open', product: 'pages' },
   whiteboard: { icon: 'layout-template', product: 'whiteboards' },
   goal: { icon: 'flag', product: 'goals' },
-  dashboard: { icon: 'layout-grid', product: 'goals' },
+  // Insight has no product colour of its own; its label colour, as its card draws it.
+  dashboard: { icon: 'gauge', color: 'teal' },
   asset: { icon: 'shield', product: 'assets' },
   time: { icon: 'clock', product: 'time' },
   collection: { icon: 'copy' },
@@ -51,7 +52,8 @@ export function kindsHere(here: Here): CreateKind[] {
     ...(here.mayCapture ? ['entry' as const] : []),
     ...(inHub && on('KNOWLEDGE') ? ['page' as const] : []),
     ...(inHub && on('WHITEBOARD') ? ['whiteboard' as const] : []),
-    ...(inHub && on('GOALS') ? ['goal' as const, 'dashboard' as const] : []),
+    ...(inHub && on('GOALS') ? ['goal' as const] : []),
+    ...(inHub && on('INSIGHT') ? ['dashboard' as const] : []),
     ...(inHub && on('ASSETS') ? ['asset' as const] : []),
     ...(on('TIME') && here.mayCapture ? ['time' as const] : []),
     ...(here.hubId !== undefined && here.mayShape ? ['collection' as const] : []),

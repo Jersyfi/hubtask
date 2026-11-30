@@ -186,10 +186,11 @@ test('the agents\' home opens with its product band and figures line, as every p
   assert.match(view, /<ListPage \{head\} top=\{isProductHome \? band : undefined\}/u);
 });
 
-test('every tab of the goals\' home starts with its figures, the dashboards\' and portfolios\' too (H-4, WB-5)', () => {
+test('every tab of the goals\' home starts with its figures, the portfolios\' too, and Insight\'s dashboards (H-4, WB-5)', () => {
   const view = sources.find(({ path }) => path === 'views/GoalsView.svelte')?.text ?? '';
   assert.match(view, /current === 'portfolios' \? \(portfolioList \? \[t\('app\.goals\.figure_portfolios'/u);
-  assert.match(view, /current === 'dashboards' \? \(dashboardList \? \[t\('app\.goals\.figure_dashboards'/u);
+  const insight = sources.find(({ path }) => path === 'views/InsightView.svelte')?.text ?? '';
+  assert.match(insight, /dashboardList\s*\? \[t\('app\.goals\.figure_dashboards'/u);
 });
 
 test('the portal\'s titles take the two sizes every head has: a page head\'s and a band\'s (H-5)', () => {
@@ -275,7 +276,7 @@ test('a switched-off product is its start page: its glyph, its name, its sentenc
   assert.match(off, /module === 'TIME' \? timeWays\(starts\.cards/u);
   const time = sources.find(({ path }) => path === 'views/TimeView.svelte')?.text ?? '';
   assert.match(time, /timeWays\(starts\.cards/u, 'time\'s start page draws other cards');
-  assert.match(off, /GOALS: \{ code: 'app\.goals\.empty_side_dashboard'/u);
+  assert.doesNotMatch(off, /GOALS: \{ code: 'app\.goals\.empty_side_dashboard'/u, 'the dashboards are Insight\'s, not a way of Goals\' start');
   const cards = sources.find(({ path }) => path === 'lib/product/TemplateCards.svelte')?.text ?? '';
   assert.match(cards, /\.cards\[data-shape='row'\] \{ grid-template-columns: repeat\(var\(--cards\), minmax\(0, 1fr\)\); \}/u);
 });

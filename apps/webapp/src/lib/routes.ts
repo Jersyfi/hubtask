@@ -247,6 +247,8 @@ export const ROUTES: readonly Route[] = [
   { name: 'portfolio', pattern: '/portfolios/:id' },
   // A portfolio's roadmap (M2): a lane per hub, a bar per top-level entry.
   { name: 'portfolio-roadmap', pattern: '/portfolios/:id/roadmap' },
+  // Insight (UC-WRK-50 check 15): the workspace's dashboards; one opens by itself.
+  { name: 'insight', pattern: '/insight' },
   { name: 'dashboard', pattern: '/dashboards/:id' },
   { name: 'trash', pattern: '/trash' },
   { name: 'archive', pattern: '/archive' },
@@ -312,9 +314,11 @@ export const ROUTES: readonly Route[] = [
   { name: 'hub-time-workload', pattern: '/hubs/:id/time/workload' },
   { name: 'hub-time-budget', pattern: '/hubs/:id/time/budget' },
   { name: 'collection-time', pattern: '/collections/:id/time' },
-  // The tool *Goals*: the hub's goals and its dashboards.
+  // The tool *Goals*, the hub's goals, and the tool *Insight*, its dashboards; the dashboards' former
+  // address under Goals is kept for its links.
   { name: 'hub-goals', pattern: '/hubs/:id/goals' },
   { name: 'hub-goals-dashboards', pattern: '/hubs/:id/goals/dashboards' },
+  { name: 'hub-insight', pattern: '/hubs/:id/insight' },
   // Who has room in a hub or a collection, people by weeks (M7, UC-TIM-06 check 7).
   { name: 'hub-workload', pattern: '/hubs/:id/workload' },
   { name: 'collection-workload', pattern: '/collections/:id/workload' },
@@ -406,7 +410,10 @@ const MOVED: Readonly<Record<string, (params: Params, query: Params) => string |
   'hub-actuals': (params) => `/hubs/${params['id']}/time`,
   'hub-workload': (params) => `/hubs/${params['id']}/time/workload`,
   'hub-whiteboards': (params, query) => `/hubs/${params['id']}/contents?kind=whiteboards${query['new'] ? '&new=1' : ''}`,
-  goals: (_params, query) => (query['hub'] ? `/hubs/${query['hub']}/goals${query['tab'] === 'dashboards' ? '/dashboards' : ''}` : undefined),
+  // The dashboards left Goals for Insight (UC-WRK-50 check 15).
+  goals: (_params, query) =>
+    query['tab'] === 'dashboards' ? (query['hub'] ? `/hubs/${query['hub']}/insight` : '/insight') : query['hub'] ? `/hubs/${query['hub']}/goals` : undefined,
+  'hub-goals-dashboards': (params) => `/hubs/${params['id']}/insight`,
   // A collection's *Plan* is its *Timeline* view, its sprints its *Sprint* view, its actuals its *Time* view.
   'collection-plan': (params) => `/collections/${params['id']}/timeline`,
   'collection-sprints': (params, query) => `/collections/${params['id']}/sprint${query['new'] ? '?new=1' : ''}`,

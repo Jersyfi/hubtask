@@ -21,6 +21,10 @@ test('a module page whose module is off says so before it reads anything', () =>
   assert.equal(offModuleOf('hub-posts', ['KNOWLEDGE']), 'POSTS');
   assert.equal(offModuleOf('hub-posts', ['POSTS']), 'KNOWLEDGE');
   assert.equal(offModuleOf('hub-posts', ['KNOWLEDGE', 'POSTS']), undefined);
+  // UC-WRK-50 check 15: a hub's dashboards are Insight's and need no Goals.
+  assert.equal(offModuleOf('hub-insight', ['GOALS']), 'INSIGHT');
+  assert.equal(offModuleOf('hub-insight', ['INSIGHT']), undefined);
+  assert.equal(offModuleOf('insight', ['INSIGHT']), undefined);
 });
 
 test('a module section is drawn only once the module is known to be on', () => {

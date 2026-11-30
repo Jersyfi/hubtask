@@ -31,7 +31,7 @@ test.after(() => served.close());
 
 const MADE = '01a0e2e0-0000-7000-8000-0000000046a1';
 /** Every product whose kind *Create* offers in a hub. */
-const ALL_ON = ['KNOWLEDGE', 'WHITEBOARD', 'GOALS', 'ASSETS', 'TIME'];
+const ALL_ON = ['KNOWLEDGE', 'WHITEBOARD', 'GOALS', 'INSIGHT', 'ASSETS', 'TIME'];
 
 const createOf = (page) => page.getByRole('group', { name: 'Create' });
 const lineOf = (page) => page.getByRole('textbox', { name: 'A new entry in one sentence' });

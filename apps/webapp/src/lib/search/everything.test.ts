@@ -15,14 +15,16 @@ const hit = (kind: Hit['kind'], id: string, extra: Partial<Hit> = {}): Hit => ({
 test('a kind whose module is off is never asked (P-17)', () => {
   assert.deepEqual(kindsOn(BAR_KINDS, []), ['ENTRY', 'PERSON', 'FILE']);
   assert.deepEqual(kindsOn(BAR_KINDS, ['KNOWLEDGE', 'POSTS', 'WHITEBOARD', 'ASSETS']), ['ENTRY', 'PAGE', 'POST', 'WHITEBOARD', 'PERSON', 'FILE', 'ASSET']);
-  assert.deepEqual(kindsOn(BAR_KINDS, ['SERVICE_DESK', 'KNOWLEDGE', 'POSTS', 'WHITEBOARD', 'ASSETS', 'GOALS', 'PLANNING']), [...BAR_KINDS]);
+  assert.deepEqual(kindsOn(BAR_KINDS, ['SERVICE_DESK', 'KNOWLEDGE', 'POSTS', 'WHITEBOARD', 'ASSETS', 'GOALS', 'INSIGHT', 'PLANNING']), [...BAR_KINDS]);
 });
 
 // UC-WRK-18 check 9. The header search asks what the search page asks; only comments, which its
 // scopes do not name (§6.11), are the page's alone.
 test('the header search asks every kind the search page asks, comments aside', () => {
   assert.deepEqual([...BAR_KINDS].sort(), PAGE_KINDS.filter((kind) => kind !== 'COMMENT').sort());
-  assert.deepEqual(kindsOn(BAR_KINDS, ['GOALS']).filter((kind) => kind === 'GOAL' || kind === 'DASHBOARD'), ['GOAL', 'DASHBOARD']);
+  // UC-WRK-50 check 15: a dashboard is Insight's, so a workspace without Goals finds its dashboards.
+  assert.deepEqual(kindsOn(BAR_KINDS, ['GOALS']).filter((kind) => kind === 'GOAL' || kind === 'DASHBOARD'), ['GOAL']);
+  assert.deepEqual(kindsOn(BAR_KINDS, ['INSIGHT']).filter((kind) => kind === 'GOAL' || kind === 'DASHBOARD'), ['DASHBOARD']);
 });
 
 test('the line travels in the body, whole; nothing is asked without it (Q-5)', () => {
@@ -66,6 +68,7 @@ test('a portfolio, a release and a sprint are asked where their module is on, an
   assert.equal(tileOf(hit('RELEASE', 'r')).product, 'plans');
   assert.equal(tileOf(hit('SPRINT', 's')).product, 'plans');
   assert.equal(tileOf(hit('PORTFOLIO', 'p')).product, 'goals');
+  assert.deepEqual(tileOf(hit('DASHBOARD', 'd')), { icon: 'gauge', color: 'teal' }, 'a dashboard carries Insight\'s mark');
   assert.deepEqual(['PORTFOLIO', 'RELEASE', 'SPRINT', 'FILE', 'COMMENT', 'ENTRY', 'GOAL'].map((kind) => saysItsKind(kind as Hit['kind'])), [true, true, true, true, true, false, false]);
 });
 

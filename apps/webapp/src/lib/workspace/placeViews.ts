@@ -30,7 +30,7 @@ export interface ToolInput {
  * A hub tool's own tabs (§2.4): *Plan* the schedule, its table, its dependencies, the releases and
  * the sprints; *Inventory* its
  * tabs are its own (`inventoryPlace`: Stock, Map, Health, Alerts, Upkeep); *Time* the actuals,
- * the workload and, for whoever manages costs, the budget; *Goals* the goals and the dashboards.
+ * the workload and, for whoever manages costs, the budget; *Goals* and *Insight* none of their own.
  */
 export function toolViews(hubId: string, tool: string, input: ToolInput = {}): readonly PlaceView[] {
   const base = `/hubs/${hubId}`;
@@ -50,10 +50,7 @@ export function toolViews(hubId: string, tool: string, input: ToolInput = {}): r
         ...(input.mayCost ? [{ id: 'budget', code: 'app.nav.view_budget', icon: 'gauge' as const, href: `${base}/time/budget` }] : []),
       ];
     case 'goals':
-      return [
-        { id: 'goals', code: 'app.goals.tab_goals', icon: 'flag', href: `${base}/goals` },
-        { id: 'dashboards', code: 'app.goals.tab_dashboards', icon: 'gauge', href: `${base}/goals/dashboards` },
-      ];
+      return [{ id: 'goals', code: 'app.goals.tab_goals', icon: 'flag', href: `${base}/goals` }];
     default:
       return [];
   }

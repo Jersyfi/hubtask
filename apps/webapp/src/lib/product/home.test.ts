@@ -36,7 +36,8 @@ test('every product home draws the shared vocabulary of tabs, For you first and 
   assert.deepEqual(ids('SERVICE_DESK'), ['foryou', 'desks', 'reports', 'settings']);
   assert.deepEqual(ids('ASSETS'), ['inventory', 'classes', 'sources', 'settings']);
   assert.deepEqual(ids('TIME'), ['week', 'approvals', 'report', 'absences', 'capacity', 'settings']);
-  assert.deepEqual(ids('GOALS'), ['goals', 'portfolios', 'dashboards']);
+  assert.deepEqual(ids('GOALS'), ['goals', 'portfolios']);
+  assert.deepEqual(ids('INSIGHT'), ['dashboards']);
   assert.deepEqual(ids('AGENTS'), ['agents', 'requests', 'runs', 'settings']);
   assert.deepEqual(ids('WORKFLOWS'), []);
   for (const row of PRODUCTS) {
@@ -54,7 +55,7 @@ test('My notes keeps its own address, and the assets their settings at the home'
 // user-experience.md §3.3: the switched-off products are offered to whoever may switch one on, and
 // to nobody else; nothing while the manifest is unread.
 test('More in Hubtask lists the products that are off, for a holder of STRUCTURE only', () => {
-  assert.deepEqual(moreInHubtask({ modulesOn: ['KNOWLEDGE', 'TIME'], mayShape: true }).map((row) => row.module), ['PLANNING', 'POSTS', 'WHITEBOARD', 'SERVICE_DESK', 'ASSETS', 'GOALS', 'AGENTS']);
+  assert.deepEqual(moreInHubtask({ modulesOn: ['KNOWLEDGE', 'TIME'], mayShape: true }).map((row) => row.module), ['PLANNING', 'POSTS', 'WHITEBOARD', 'SERVICE_DESK', 'ASSETS', 'GOALS', 'INSIGHT', 'AGENTS']);
   assert.deepEqual(moreInHubtask({ modulesOn: [], mayShape: false }), []);
   assert.deepEqual(moreInHubtask({ modulesOn: undefined, mayShape: true }), []);
   assert.deepEqual(moreInHubtask({ modulesOn: PRODUCTS.map((row) => row.module), mayShape: true }), []);
@@ -151,6 +152,7 @@ test('every product home carries its primary create act', () => {
     SERVICE_DESK: 'DeskHome words its own',
     TIME: 'time records on its own page (TimeView, Record time)',
     GOALS: 'goals create on their own page',
+    INSIGHT: 'InsightView is the home, New dashboard in its head',
     AGENTS: 'AgentsView is the home, Add an agent in its head',
   };
   const id = '01a0e2e0-0000-7000-8000-000000000002';

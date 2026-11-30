@@ -63,7 +63,7 @@ test('nothing is in two bands, and nothing is outside one', () => {
 // user-experience.md §2.1: for every module with a home, on draws exactly one products row in the
 // column, the drawer and the phone's *More* (all three draw `products`), off draws none.
 test('a product is one row of the products band where its module is on, and none where it is off', () => {
-  const keys = ['WORKFLOWS', 'PLANNING', 'KNOWLEDGE', 'POSTS', 'WHITEBOARD', 'SERVICE_DESK', 'ASSETS', 'TIME', 'GOALS', 'AGENTS'];
+  const keys = ['WORKFLOWS', 'PLANNING', 'KNOWLEDGE', 'POSTS', 'WHITEBOARD', 'SERVICE_DESK', 'ASSETS', 'TIME', 'GOALS', 'INSIGHT', 'AGENTS'];
   assert.deepEqual(PRODUCTS.map((row) => row.module), keys.filter((key) => key !== 'WORKFLOWS'), 'the band is not in Module.Keys() order');
   assert.deepEqual(products({ modulesOn: [] }), [], 'a household with nothing on sees a products row');
   assert.deepEqual(products({}), []);
@@ -155,8 +155,12 @@ test('the account menu holds only what is about the person', () => {
   assert.equal(rows().includes('entry-types'), false);
   assert.equal(rows(['WORKFLOWS']).includes('entry-types'), true);
   // UC-GOL-01 check 9: the goals row stays current on each of their pages.
-  for (const name of ['goals', 'goal', 'goal-results', 'portfolio', 'dashboard']) {
+  for (const name of ['goals', 'goal', 'goal-results', 'portfolio']) {
     assert.equal(currentDestination({ name, area: 'end-user' }), 'goals');
+  }
+  // UC-WRK-50 check 15: the dashboards are Insight's, not Goals'.
+  for (const name of ['insight', 'dashboard']) {
+    assert.equal(currentDestination({ name, area: 'end-user' }), 'insight');
   }
 });
 
@@ -433,7 +437,7 @@ const level = (name: string, params: Record<string, string> = {}, query: Record<
   levelOf({ name, params, query }, (each) => LEVEL_HUBS[each], located, held);
 
 test('anything of a hub shows its hub\'s level; everything else the workspace level (§2.4, §6.1)', () => {
-  for (const name of ['hub', 'hub-plan', 'hub-plan-table', 'hub-plan-dependencies', 'hub-plan-releases', 'hub-plan-sprints', 'hub-desk', 'hub-inventory', 'hub-inventory-section', 'hub-time', 'hub-time-workload', 'hub-time-budget', 'hub-goals', 'hub-goals-dashboards', 'hub-pages', 'hub-contents', 'hub-settings']) {
+  for (const name of ['hub', 'hub-plan', 'hub-plan-table', 'hub-plan-dependencies', 'hub-plan-releases', 'hub-plan-sprints', 'hub-desk', 'hub-inventory', 'hub-inventory-section', 'hub-time', 'hub-time-workload', 'hub-time-budget', 'hub-goals', 'hub-insight', 'hub-pages', 'hub-contents', 'hub-settings']) {
     assert.deepEqual(level(name, { id: 'h' }), { kind: 'hub', hubId: 'h' }, name);
   }
   for (const name of ['collection', 'collection-timeline', 'collection-sprint', 'collection-time', 'collection-workload', 'collection-settings']) {
@@ -476,13 +480,13 @@ test('the foot is Administration where reached, then Archive and Trash (§2.5)',
 });
 
 test('the hub tools stand in one fixed order, each only where its module is on, Queues only with a desk (UC-INS-21 check 11)', () => {
-  const all = ['SERVICE_DESK', 'PLANNING', 'ASSETS', 'TIME', 'GOALS', 'KNOWLEDGE', 'AGENTS'];
-  assert.deepEqual(hubTools({ modulesOn: all, hasDesk: true }).map((tool) => tool.id), ['queues', 'plan', 'inventory', 'time', 'goals']);
-  assert.deepEqual(hubTools({ modulesOn: all, hasDesk: false }).map((tool) => tool.id), ['plan', 'inventory', 'time', 'goals']);
+  const all = ['SERVICE_DESK', 'PLANNING', 'ASSETS', 'TIME', 'GOALS', 'INSIGHT', 'KNOWLEDGE', 'AGENTS'];
+  assert.deepEqual(hubTools({ modulesOn: all, hasDesk: true }).map((tool) => tool.id), ['queues', 'plan', 'inventory', 'time', 'goals', 'insight']);
+  assert.deepEqual(hubTools({ modulesOn: all, hasDesk: false }).map((tool) => tool.id), ['plan', 'inventory', 'time', 'goals', 'insight']);
   for (const tool of HUB_TOOLS) {
     const without = hubTools({ modulesOn: all.filter((each) => each !== tool.module), hasDesk: true }).map((each) => each.id);
     assert.ok(!without.includes(tool.id), `${tool.module} off keeps ${tool.id}`);
-    assert.equal(without.length, 4, `${tool.module} off takes more than its tool`);
+    assert.equal(without.length, 5, `${tool.module} off takes more than its tool`);
   }
   assert.deepEqual(hubTools({ modulesOn: [], hasDesk: true }), [], 'a household sees no tool (D1)');
 });
@@ -494,12 +498,14 @@ test('every tool opens a route that names it current, and the switch keeps the t
     '/hubs/h/inventory': { name: 'hub-inventory', params: {}, query: {} },
     '/hubs/h/time': { name: 'hub-time', params: {}, query: {} },
     '/hubs/h/goals': { name: 'hub-goals', params: {}, query: {} },
+    '/hubs/h/insight': { name: 'hub-insight', params: {}, query: {} },
   };
   for (const tool of HUB_TOOLS) assert.equal(toolOf(routeOf[toolPath('h', tool.id)]!), tool.id, tool.id);
   assert.equal(toolOf({ name: 'hub', query: {} }), 'overview');
   assert.equal(toolOf({ name: 'goals', query: {} }), undefined, 'the workspace\'s goals are no hub tool');
   assert.equal(toolOf({ name: 'goal', query: {} }), 'goals', 'a goal opened at its hub marks Goals');
-  assert.equal(toolOf({ name: 'dashboard', query: {} }), 'goals', 'a dashboard opened at its hub marks Goals');
+  assert.equal(toolOf({ name: 'dashboard', query: {} }), 'insight', 'a dashboard opened at its hub marks Insight');
+  assert.equal(toolOf({ name: 'insight', query: {} }), undefined, 'the workspace\'s Insight is no hub tool');
   const planOnly = hubTools({ modulesOn: ['PLANNING'], hasDesk: false });
   assert.equal(switchPath('x', 'plan', planOnly), '/hubs/x/plan');
   assert.equal(switchPath('x', 'time', planOnly), '/hubs/x');

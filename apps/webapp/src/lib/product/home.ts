@@ -81,8 +81,9 @@ export function homeTabs(module: string): readonly HomeTab[] {
       return [
         { id: 'goals', code: 'app.goals.tab_goals', path: '/goals' },
         { id: 'portfolios', code: 'app.goals.tab_portfolios', path: '/goals?tab=portfolios' },
-        { id: 'dashboards', code: 'app.goals.tab_dashboards', path: '/goals?tab=dashboards' },
       ];
+    case 'INSIGHT':
+      return [{ id: 'dashboards', code: 'app.goals.tab_dashboards', path: '/insight' }];
     case 'AGENTS':
       // The agents' one screen (§7.8): the cards, their held acts, their runs, then their settings.
       return [

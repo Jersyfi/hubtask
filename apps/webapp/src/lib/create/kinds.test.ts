@@ -6,10 +6,16 @@ import assert from 'node:assert/strict';
 
 import { AT_ONCE, kindOfLetter, kindsHere, lastHere, noteLast } from './kinds.ts';
 
-const all = ['KNOWLEDGE', 'WHITEBOARD', 'GOALS', 'ASSETS', 'TIME'];
+const all = ['KNOWLEDGE', 'WHITEBOARD', 'GOALS', 'INSIGHT', 'ASSETS', 'TIME'];
 
 test('in a hub one writes and shapes, every kind whose module is on (C-1)', () => {
   assert.deepEqual(kindsHere({ mayCapture: true, hubId: 'h', modulesOn: all, mayWrite: true, mayShape: true }), ['entry', 'page', 'whiteboard', 'goal', 'dashboard', 'asset', 'time', 'collection']);
+});
+
+test('a dashboard is Insight\'s, a goal Goals\' (UC-WRK-50 check 15)', () => {
+  const at = (modulesOn: string[]) => kindsHere({ mayCapture: false, hubId: 'h', modulesOn, mayWrite: true, mayShape: false });
+  assert.deepEqual(at(['INSIGHT']), ['dashboard']);
+  assert.deepEqual(at(['GOALS']), ['goal']);
 });
 
 test('a kind one may not create here is absent, not grey (C-2, P-05)', () => {

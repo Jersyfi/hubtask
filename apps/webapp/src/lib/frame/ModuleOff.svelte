@@ -48,7 +48,6 @@
   });
   /** The side way beside the switch, where the product's start page draws one: it switches on and goes there. */
   const SIDE: Readonly<Record<string, { code: string; path: string }>> = {
-    GOALS: { code: 'app.goals.empty_side_dashboard', path: '/goals?tab=dashboards' },
     TIME: { code: 'app.time.empty_side_kinds', path: '/time/settings' },
   };
   const side = $derived(SIDE[module]);

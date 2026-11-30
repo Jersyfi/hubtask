@@ -347,7 +347,7 @@ test('chromium 1280 px: Today offers the products that are off, and hides them f
   const more = page.getByRole('region', { name: 'More in Hubtask' });
   await more.waitFor({ timeout: 10_000 });
   const names = (await more.locator('.offer-name').allTextContents()).map((name) => name.trim());
-  assert.deepEqual(names, ['Plans', 'Posts', 'Whiteboards', 'Service desk', 'Inventory', 'Time', 'Goals', 'Agents'], JSON.stringify(names));
+  assert.deepEqual(names, ['Plans', 'Posts', 'Whiteboards', 'Service desk', 'Inventory', 'Time', 'Goals', 'Insight', 'Agents'], JSON.stringify(names));
   await more.getByRole('listitem').filter({ hasText: 'Whiteboards' }).getByRole('button', { name: /Try it/u }).click();
   await page.waitForFunction(() => location.pathname === '/whiteboards', null, { timeout: 5_000 });
   await page.getByRole('button', { name: 'Switch Whiteboards on' }).waitFor({ timeout: 5_000 });
@@ -912,7 +912,7 @@ test('chromium 1280 px: a home\'s rows arrive, and nothing moves under reduced m
 // and by the header search, from the one search over every kind, each hit opening where it lives.
 test('chromium 1280 px: the search and the palette find goals, configuration items and dashboards', async (t) => {
   const browser = await sharedChromium(t);
-  const { page, failures, close } = await open(browser, { width: 1280, path: '/search', modulesOn: ['WHITEBOARD', 'GOALS', 'ASSETS'] });
+  const { page, failures, close } = await open(browser, { width: 1280, path: '/search', modulesOn: ['WHITEBOARD', 'GOALS', 'INSIGHT', 'ASSETS'] });
   t.after(close);
   for (const [words, kind, href] of [
     ['kundinnen', 'GOAL', `/goals/${GOAL_ROWS[0].id}`],

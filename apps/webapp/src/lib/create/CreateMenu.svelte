@@ -200,7 +200,7 @@
   {@const tile = TILES[kind]}
   {@const letter = LETTERS[kind]}
   <button type="button" class="kind" data-kind={kind} disabled={isBusy} aria-keyshortcuts={letter} onclick={() => void choose(kind)}>
-    <ProductTile icon={tile.icon as IconName} product={tile.product} color={tile.product ? undefined : 'brand'} size="sm" />
+    <ProductTile icon={tile.icon as IconName} product={tile.product} color={tile.product ? undefined : (tile.color ?? 'brand')} size="sm" />
     <span class="words">
       <span class="name">{t('app.create.kind', { kind })}</span>
       <span class="sub">{isLast ? (placeName ?? '') : t('app.create.kind_sub', { kind })}</span>
@@ -243,7 +243,7 @@
       <div class="grid phone" role="group" aria-label={t('app.create.kinds')}>
         {#each kinds as kind (kind)}
           <button type="button" class="tilebutton" data-kind={kind} disabled={isBusy} onclick={() => void choose(kind)}>
-            <ProductTile icon={TILES[kind].icon as IconName} product={TILES[kind].product} color={TILES[kind].product ? undefined : 'brand'} size="lg" />
+            <ProductTile icon={TILES[kind].icon as IconName} product={TILES[kind].product} color={TILES[kind].product ? undefined : (TILES[kind].color ?? 'brand')} size="lg" />
             <span>{t('app.create.kind', { kind })}</span>
           </button>
         {/each}

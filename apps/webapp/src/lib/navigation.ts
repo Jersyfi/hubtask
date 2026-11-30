@@ -191,7 +191,9 @@ export const PRODUCTS: readonly ProductRow[] = [
   { id: 'desk', module: 'SERVICE_DESK', icon: 'inbox', code: 'app.nav.desk', words: 'app.nav.words_desk', path: '/desk', routes: ['desk-home', 'desk-desks', 'desk-reports', 'desk-settings', 'desk-settings-section'], color: 'magenta' },
   { id: 'assets', module: 'ASSETS', icon: 'shield', code: 'app.nav.assets', words: 'app.nav.words_assets', path: '/assets', routes: ['assets-home', 'assets-classes', 'assets-class', 'assets-sources', 'assets-settings', 'assets-settings-section'], color: 'slate' },
   { id: 'time', module: 'TIME', icon: 'clock', code: 'app.nav.time', words: 'app.nav.words_time', path: '/time', routes: ['time', 'time-home-settings', 'time-home-settings-section'], color: 'lime' },
-  { id: 'goals', module: 'GOALS', icon: 'flag', code: 'app.nav.goals', words: 'app.nav.words_goals', path: '/goals', routes: ['goals', 'goal', 'goal-results', 'portfolio', 'dashboard'], color: 'green' },
+  { id: 'goals', module: 'GOALS', icon: 'flag', code: 'app.nav.goals', words: 'app.nav.words_goals', path: '/goals', routes: ['goals', 'goal', 'goal-results', 'portfolio'], color: 'green' },
+  // The dashboards are Insight's own place, so a workspace without Goals reports (UC-WRK-50 check 15).
+  { id: 'insight', module: 'INSIGHT', icon: 'gauge', code: 'app.nav.insight', words: 'app.nav.words_insight', path: '/insight', routes: ['insight', 'dashboard'], color: 'teal' },
   { id: 'agents', module: 'AGENTS', icon: 'zap', code: 'app.nav.agents', words: 'app.nav.words_agents', path: '/agents', routes: ['agents-home', 'agents-settings', 'agents-settings-section', 'agent'], color: 'violet' },
 ];
 
@@ -726,7 +728,7 @@ export function leftToWebApp(id: string, areas: readonly Area[] | undefined): Ar
 
 /** A hub tool (§2.4 part 1): one row per product switched on at the hub, in one fixed order. */
 export interface HubTool {
-  readonly id: 'queues' | 'plan' | 'inventory' | 'time' | 'goals';
+  readonly id: 'queues' | 'plan' | 'inventory' | 'time' | 'goals' | 'insight';
   readonly module: string;
   readonly icon: IconName;
   readonly code: string;
@@ -739,6 +741,7 @@ export const HUB_TOOLS: readonly HubTool[] = [
   { id: 'inventory', module: 'ASSETS', icon: 'shield', code: 'app.nav.tool_inventory' },
   { id: 'time', module: 'TIME', icon: 'clock', code: 'app.nav.tool_time' },
   { id: 'goals', module: 'GOALS', icon: 'flag', code: 'app.nav.tool_goals' },
+  { id: 'insight', module: 'INSIGHT', icon: 'gauge', code: 'app.nav.tool_insight' },
 ];
 
 /**
@@ -757,6 +760,7 @@ export function toolPath(hubId: string, tool: HubTool['id']): string {
     case 'inventory': return `/hubs/${hubId}/inventory`;
     case 'time': return `/hubs/${hubId}/time`;
     case 'goals': return `/hubs/${hubId}/goals`;
+    case 'insight': return `/hubs/${hubId}/insight`;
   }
 }
 
@@ -777,9 +781,9 @@ export function toolOf(route: { readonly name: string | null; readonly query: Re
     case 'hub-time-workload':
     case 'hub-time-budget': return 'time';
     case 'hub-goals':
-    case 'hub-goals-dashboards':
-    case 'goal':
-    case 'dashboard': return 'goals';
+    case 'goal': return 'goals';
+    case 'hub-insight':
+    case 'dashboard': return 'insight';
     default: return undefined;
   }
 }

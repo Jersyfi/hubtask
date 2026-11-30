@@ -37,7 +37,7 @@ const ROUTE_MODULES: Readonly<Record<string, string>> = {
   'hub-time-workload': 'TIME',
   'hub-time-budget': 'TIME',
   'hub-goals': 'GOALS',
-  'hub-goals-dashboards': 'GOALS',
+  'hub-insight': 'INSIGHT',
 };
 
 /** The module the route's page belongs to, or none. */
@@ -58,6 +58,7 @@ export const PRODUCT_HOMES: Readonly<Record<string, string>> = {
 const OWN_HOMES: Readonly<Record<string, string>> = {
   time: 'TIME',
   goals: 'GOALS',
+  insight: 'INSIGHT',
 };
 
 // A product's home reached by a link while its module is off draws the neutral screen with its way

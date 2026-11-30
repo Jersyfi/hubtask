@@ -102,6 +102,7 @@
     PostView: () => import('./views/PostView.svelte'),
     NotesView: () => import('./views/NotesView.svelte'),
     ProductHomeView: () => import('./views/ProductHomeView.svelte'),
+    InsightView: () => import('./views/InsightView.svelte'),
     DeskReportsView: () => import('./views/DeskReportsView.svelte'),
     AssetClassesView: () => import('./views/AssetClassesView.svelte'),
     AssetClassView: () => import('./views/AssetClassView.svelte'),
@@ -706,10 +707,16 @@
     <LazyView load={views.TimeSettingsView} props={{ section: route.params.section, onreplace: (path: string) => router.replace(path), onnavigate: (path: string) => router.navigate(path) }} />
   {:else if route.name === 'time'}
     <LazyView load={views.TimeView} props={{ tab: route.query['tab'], week: route.query['week'], onnavigate: (path: string) => router.replace(path) }} />
-  {:else if route.name === 'hub-goals' || route.name === 'hub-goals-dashboards'}
+  {:else if route.name === 'hub-goals'}
     {#key route.params.id}
-      <LazyView load={views.GoalsView} props={{ tab: route.name === 'hub-goals-dashboards' ? 'dashboards' : 'goals', period: route.query['period'], hub: route.params.id, onnavigate: (path: string) => router.replace(path) }} />
+      <LazyView load={views.GoalsView} props={{ tab: 'goals', period: route.query['period'], hub: route.params.id, onnavigate: (path: string) => router.replace(path) }} />
     {/key}
+  {:else if route.name === 'hub-insight'}
+    {#key route.params.id}
+      <LazyView load={views.InsightView} props={{ hub: route.params.id, onnavigate: (path: string) => router.navigate(path) }} />
+    {/key}
+  {:else if route.name === 'insight'}
+    <LazyView load={views.InsightView} props={{ onnavigate: (path: string) => router.navigate(path) }} />
   {:else if route.name === 'goals'}
     <LazyView load={views.GoalsView} props={{ tab: route.query['tab'], period: route.query['period'], hub: route.query['hub'], onnavigate: (path: string) => router.replace(path) }} />
   {:else if route.name === 'goal-results'}

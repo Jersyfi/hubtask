@@ -3,7 +3,8 @@
 
 // Goals clicked through from an empty workspace (UC-GOL-01, UC-GOL-02, UC-GOL-04): the first
 // period, the first goal in it, its page, a check-in, its title changed, and the first dashboard -
-// with no console error and no refused or failed answer on the way.
+// with no console error and no refused or failed answer on the way. The dashboards are Insight's,
+// so a hub without Goals reports (UC-WRK-50 check 15).
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -102,7 +103,7 @@ function goalsBackend({ seed } = {}) {
 
 test('chromium: goals from nothing - a period, a goal, a check-in, a change, a dashboard - without an error', async (t) => {
   const browser = await sharedChromium(t);
-  const walk = await productWalk(browser, { modules: ['GOALS'], answer: goalsBackend() });
+  const walk = await productWalk(browser, { modules: ['GOALS', 'INSIGHT'], answer: goalsBackend() });
   t.after(walk.close);
   const { page } = walk;
 
@@ -174,8 +175,8 @@ test('chromium: goals from nothing - a period, a goal, a check-in, a change, a d
   }
   await page.emulateMedia({ colorScheme: 'light' });
 
-  await page.goto(`${served.origin}/goals?tab=dashboards`);
-  await page.getByRole('heading', { level: 1, name: 'Dashboards' }).waitFor({ timeout: 5_000 });
+  await page.goto(`${served.origin}/insight`);
+  await page.getByRole('heading', { level: 1, name: 'Insight' }).waitFor({ timeout: 5_000 });
   await page.getByText('No dashboard yet.').waitFor({ timeout: 5_000 });
   await page.getByRole('button', { name: 'New dashboard' }).first().click();
   const boardDialog = page.getByRole('dialog', { name: 'New dashboard' });
@@ -194,6 +195,62 @@ test('chromium: goals from nothing - a period, a goal, a check-in, a change, a d
   }
   assert.deepEqual(walk.errors(), []);
   assert.deepEqual(walk.unstubbed(), []);
+});
+
+// UC-WRK-50 check 15: a hub without Goals reports. Insight is the hub's own row and the workspace's
+// own product; its dashboards are no longer a tab of Goals, and their old addresses lead there.
+test('chromium: a hub without Goals finds its dashboards under Insight, makes one there, and the old addresses lead there', async (t) => {
+  const browser = await sharedChromium(t);
+  const board = { id: '01a0e2e0-0000-7000-8000-00000000c501', name: 'Release health', hub_id: HUB.id, owner_id: ACCOUNT.id, sharing: 'SCOPE', group_ids: [], filter: '', widgets: [], version: 1 };
+  const walk = await productWalk(browser, { modules: ['INSIGHT'], answer: goalsBackend({ seed: { dashboards: [board] } }) });
+  t.after(walk.close);
+  const { page } = walk;
+  await page.goto(`${served.origin}/hubs/${HUB.id}`);
+  await page.getByRole('link', { name: 'Overview', exact: true }).first().waitFor({ timeout: 10_000 });
+  const insightRow = page.getByRole('link', { name: 'Insight', exact: true }).first();
+  assert.equal(await insightRow.waitFor({ timeout: 5_000 }).then(() => true, () => false), true, 'the hub without Goals draws no Insight row');
+  assert.equal(await page.getByRole('link', { name: 'Goals', exact: true }).count(), 0, 'Goals is drawn while it is off');
+  await insightRow.click();
+  await page.waitForURL(new RegExp(`/hubs/${HUB.id}/insight$`), { timeout: 5_000 });
+  await page.getByRole('heading', { level: 1, name: 'Insight' }).waitFor({ timeout: 5_000 });
+  const list = page.getByRole('list', { name: 'Dashboards' });
+  await list.waitFor({ timeout: 5_000 });
+  assert.deepEqual(await list.getByRole('link').allInnerTexts().then((texts) => texts.map((each) => each.split('\n')[0])), ['Release health']);
+  await page.getByRole('button', { name: 'New dashboard' }).first().click();
+  const dialog = page.getByRole('dialog', { name: 'New dashboard' });
+  await dialog.getByLabel('Name').fill('Sprint review');
+  assert.equal(await dialog.getByLabel('Place').inputValue(), HUB.id, 'the hub\'s Insight does not make the dashboard in the hub');
+  await dialog.getByRole('button', { name: 'Create' }).click();
+  await page.waitForURL(/\/dashboards\/[0-9a-f-]+$/u, { timeout: 5_000 });
+  const made = walk.written.find((each) => each.method === 'POST' && each.path === '/dashboards');
+  assert.equal(made?.body?.hub_id, HUB.id, 'the dashboard is not made in the hub');
+  await page.getByRole('heading', { name: 'Sprint review' }).first().waitFor({ timeout: 5_000 });
+  // The dashboard's trail leads back to its place's Insight.
+  await page.getByRole('navigation', { name: 'Where you are' }).getByRole('link', { name: 'Insight' }).click();
+  await page.waitForURL(new RegExp(`/hubs/${HUB.id}/insight$`), { timeout: 5_000 });
+  // The old addresses of the dashboards under Goals lead to Insight.
+  await page.goto(`${served.origin}/hubs/${HUB.id}/goals/dashboards`);
+  await page.waitForURL(new RegExp(`/hubs/${HUB.id}/insight$`), { timeout: 5_000 });
+  await page.goto(`${served.origin}/goals?tab=dashboards`);
+  await page.waitForURL(/\/insight$/u, { timeout: 5_000 });
+  await page.getByRole('heading', { level: 1, name: 'Insight' }).waitFor({ timeout: 5_000 });
+  assert.deepEqual(walk.errors(), []);
+});
+
+test('chromium: Goals without Insight draws no dashboards - no tab, no way to them', async (t) => {
+  const browser = await sharedChromium(t);
+  const walk = await productWalk(browser, { modules: ['GOALS'], answer: goalsBackend({ seed: { periods: [PERIOD] } }) });
+  t.after(walk.close);
+  const { page } = walk;
+  await page.goto(`${served.origin}/goals`);
+  await page.getByRole('heading', { level: 1, name: 'Goals' }).waitFor({ timeout: 10_000 });
+  await page.getByRole('link', { name: 'Portfolios' }).first().waitFor({ timeout: 5_000 });
+  assert.equal(await page.getByRole('link', { name: 'Dashboards' }).count(), 0, 'Goals still draws a Dashboards tab');
+  assert.equal(await page.getByRole('link', { name: 'Insight', exact: true }).count(), 0, 'Insight is drawn while it is off');
+  await page.goto(`${served.origin}/hubs/${HUB.id}/goals`);
+  await page.getByRole('heading', { level: 1, name: 'Goals' }).waitFor({ timeout: 10_000 });
+  assert.equal(await page.getByRole('link', { name: 'Dashboards' }).count(), 0, 'the hub\'s Goals still draws a Dashboards tab');
+  assert.deepEqual(walk.errors(), []);
 });
 
 const PERIOD = { id: '01a0e2e0-0000-7000-8000-00000000a001', name: '2026 Q4', start_on: '2026-10-01', end_on: '2026-12-31', state: 'OPEN', version: 1 };
@@ -215,7 +272,7 @@ const GOALS = [
 for (const width of [1280, 375]) {
   test(`chromium: ${width} px - each goal is a card with its key results as bars and numbers, the head says what needs a look`, async (t) => {
     const browser = await sharedChromium(t);
-    const walk = await productWalk(browser, { modules: ['GOALS'], answer: goalsBackend({ seed: { periods: [PERIOD], goals: GOALS } }), width, height: 900 });
+    const walk = await productWalk(browser, { modules: ['GOALS', 'INSIGHT'], answer: goalsBackend({ seed: { periods: [PERIOD], goals: GOALS } }), width, height: 900 });
     t.after(walk.close);
     const { page } = walk;
 
@@ -248,7 +305,7 @@ test('chromium: a widget with nothing to show names why, by its source', async (
     id: '01a0e2e0-0000-7000-8000-00000000a401', name: 'Delivery', hub_id: null, owner_id: ACCOUNT.id, sharing: 'PRIVATE', group_ids: [], version: 1,
     widgets: [widget(1, 'Our goals', 'GOALS', { chart: 'PROGRESS' }), widget(2, 'Chosen goals', 'GOALS', { chart: 'PROGRESS', goal_ids: ['01a0e2e0-0000-7000-8000-00000000a999'] }), widget(3, 'Open by status', 'QUERY', { query: { aggregate: { count: true } } })],
   };
-  const walk = await productWalk(browser, { modules: ['GOALS'], answer: goalsBackend({ seed: { dashboards: [board] } }) });
+  const walk = await productWalk(browser, { modules: ['GOALS', 'INSIGHT'], answer: goalsBackend({ seed: { dashboards: [board] } }) });
   t.after(walk.close);
   const { page } = walk;
 
@@ -274,7 +331,7 @@ test('chromium: a widget names its groups and periods, and every chart draws som
   const type = (key, name) => ({ key, name, level: 'TASK', icon: null, color_token: 'blue', hub_id: null });
   // The types' names are Workflows' to answer, read only while it is on.
   const walk = await productWalk(browser, {
-    modules: ['GOALS', 'WORKFLOWS'],
+    modules: ['GOALS', 'INSIGHT', 'WORKFLOWS'],
     answer: goalsBackend({ seed: {
       dashboards: [board],
       types: [type('bug', 'Bug'), type('change_request', 'Change request')],
@@ -324,7 +381,7 @@ test('chromium: a widget grouped by person names the people beside one grouped b
   const byState = widget(2, 'Open and done', 'PIE', 'is_completed');
   const board = { id: '01a0e2e0-0000-7000-8000-00000000a720', name: 'Desk', hub_id: null, owner_id: ACCOUNT.id, sharing: 'PRIVATE', group_ids: [], version: 1, widgets: [byPerson, byState] };
   const walk = await productWalk(browser, {
-    modules: ['GOALS'],
+    modules: ['GOALS', 'INSIGHT'],
     answer: goalsBackend({ seed: {
       dashboards: [board],
       figures: {
@@ -374,7 +431,7 @@ test('chromium: a widget grouped by status names the statuses as the workflows d
     figures: { [byStatus.id]: [{ group: 'approved', period: null, count: 1, value: null }, { group: 'known_error', period: null, count: 2, value: null }, { group: 'in_progress', period: null, count: 4, value: null }] },
   } });
   const walk = await productWalk(browser, {
-    modules: ['GOALS', 'WORKFLOWS'],
+    modules: ['GOALS', 'INSIGHT', 'WORKFLOWS'],
     answer: (method, path, query, body) => (path === '/workflows' && method === 'GET'
       ? { json: { data: [{ key: 'problems', system: false, name: 'Problems', published: shape, draft: null, published_at: '2026-10-30T09:00:00Z', version: 1 }], scheme: [] } }
       : goals(method, path, query, body)),
@@ -401,7 +458,7 @@ test('chromium: a table widget longer than its box starts with its head at the b
   };
   const board = { id: '01a0e2e0-0000-7000-8000-00000000a742', name: 'Desk', hub_id: null, owner_id: ACCOUNT.id, sharing: 'PRIVATE', group_ids: [], version: 1, widgets: [long] };
   const groups = Array.from({ length: 14 }, (_, i) => ({ group: `group-${String(i + 1).padStart(2, '0')}`, period: null, count: 20 - i, value: null }));
-  const walk = await productWalk(browser, { modules: ['GOALS'], answer: goalsBackend({ seed: { dashboards: [board], figures: { [long.id]: groups } } }) });
+  const walk = await productWalk(browser, { modules: ['GOALS', 'INSIGHT'], answer: goalsBackend({ seed: { dashboards: [board], figures: { [long.id]: groups } } }) });
   t.after(walk.close);
   const { page } = walk;
 
@@ -429,7 +486,7 @@ test('chromium: 375 px - a portfolio names its projects\' days in words and stac
   const full = folio(1, [{ container_id: COLLECTION.id, kind: 'COLLECTION', name: 'Kitchen', archived: false, start_on: '2027-01-04', end_on: '2027-03-26', status: 'AT_RISK', entries: 12, done: 5, progress: 0.42 }]);
   const empty = folio(2, []);
   const update = { id: '01a0e2e0-0000-7000-8000-00000000a601', portfolio_id: full.id, author_id: ACCOUNT.id, status: 'AT_RISK', summary: 'Kitchen slips a week.', created_at: '2026-11-02T09:00:00Z' };
-  const walk = await productWalk(browser, { modules: ['GOALS'], answer: goalsBackend({ seed: { portfolios: [full, empty], updates: { [full.id]: [update] } } }), width: 375, height: 812 });
+  const walk = await productWalk(browser, { modules: ['GOALS', 'INSIGHT'], answer: goalsBackend({ seed: { portfolios: [full, empty], updates: { [full.id]: [update] } } }), width: 375, height: 812 });
   t.after(walk.close);
   const { page } = walk;
 
@@ -470,7 +527,7 @@ test('chromium: an address naming no goal is a not-found state with a way back',
   const asked = [];
   const answer = goalsBackend();
   const walk = await productWalk(browser, {
-    modules: ['GOALS'],
+    modules: ['GOALS', 'INSIGHT'],
     answer: (method, path, ...rest) => {
       if (/^\/goals\/[^/]+$/u.test(path)) asked.push(path);
       if (path === '/goals/01a0e2e0-0000-7000-8000-00000000a9f0') return { status: 404, json: { type: 'about:blank', title: 'not_found', status: 404, code: 'not_found' } };
@@ -500,7 +557,7 @@ test('chromium: in German the dashboard\'s line names its keys in German', async
   const board = { id: '01a0e2e0-0000-7000-8000-00000000a742', name: 'Desk', hub_id: null, owner_id: ACCOUNT.id, sharing: 'PRIVATE', group_ids: [], filter: 'is: open due: <today', version: 1, widgets: [] };
   const backend = goalsBackend({ seed: { dashboards: [board] } });
   const walk = await productWalk(browser, {
-    modules: ['GOALS'],
+    modules: ['GOALS', 'INSIGHT'],
     answer: (method, path, ...rest) => (path === '/accounts/me' && method === 'GET' ? { json: { ...ACCOUNT, locale: 'de' } } : backend(method, path, ...rest)),
   });
   t.after(walk.close);
@@ -522,7 +579,7 @@ test('chromium: in German a goal\'s head names its place in a sentence that read
   const hubGoal = seeded(2, 'Das Haus ist bezogen', { hub_id: HUB.id, status: 'AT_RISK' });
   const backend = goalsBackend({ seed: { periods: [PERIOD], goals: [workspaceGoal, hubGoal] } });
   const walk = await productWalk(browser, {
-    modules: ['GOALS'],
+    modules: ['GOALS', 'INSIGHT'],
     answer: (method, path, ...rest) => (path === '/accounts/me' && method === 'GET' ? { json: { ...ACCOUNT, locale: 'de' } } : backend(method, path, ...rest)),
   });
   t.after(walk.close);
@@ -554,7 +611,7 @@ test('chromium: a goal\'s and a portfolio\'s head draw their status in the statu
   const browser = await sharedChromium(t);
   const goal = seeded(1, 'Customers renew', { status: 'AT_RISK' });
   const folio = { id: '01a0e2e0-0000-7000-8000-00000000a509', parent_id: null, name: 'Programme', description: '', owner_id: ACCOUNT.id, status: 'ON_TRACK', items: [], progress: null, version: 1 };
-  const walk = await productWalk(browser, { modules: ['GOALS'], answer: goalsBackend({ seed: { periods: [PERIOD], goals: [goal], portfolios: [folio] } }) });
+  const walk = await productWalk(browser, { modules: ['GOALS', 'INSIGHT'], answer: goalsBackend({ seed: { periods: [PERIOD], goals: [goal], portfolios: [folio] } }) });
   t.after(walk.close);
   const { page } = walk;
   await page.goto(`${served.origin}/goals/${goal.id}`);
@@ -581,7 +638,7 @@ test('chromium: 1280 px - a portfolio\'s project rows change the project, and no
   const backend = goalsBackend({ seed: { portfolios: [folio] } });
   // In German, whose words run longest.
   const walk = await productWalk(browser, {
-    modules: ['GOALS'], width: 1280, height: 900,
+    modules: ['GOALS', 'INSIGHT'], width: 1280, height: 900,
     answer: (method, path, ...rest) => (path === '/accounts/me' && method === 'GET' ? { json: { ...ACCOUNT, locale: 'de' } } : backend(method, path, ...rest)),
   });
   t.after(walk.close);
@@ -626,7 +683,7 @@ test('chromium: a dashboard is laid out by its handles and the keyboard, undone,
   });
   const board = { id: '01a0e2e0-0000-7000-8000-00000000a602', name: 'Desk', hub_id: null, owner_id: ACCOUNT.id, sharing: 'PRIVATE', group_ids: [], filter: '', version: 1, widgets: [widget(1, 'Open', 0), widget(2, 'Late', 3)] };
   const puts = [];
-  const walk = await productWalk(browser, { modules: ['GOALS'], answer: goalsBackend({ seed: { dashboards: [board], puts, preview: true, figures: { [board.widgets[0].id]: [{ group: null, period: null, count: 38, value: null }] } } }) });
+  const walk = await productWalk(browser, { modules: ['GOALS', 'INSIGHT'], answer: goalsBackend({ seed: { dashboards: [board], puts, preview: true, figures: { [board.widgets[0].id]: [{ group: null, period: null, count: 38, value: null }] } } }) });
   t.after(walk.close);
   const { page } = walk;
 
@@ -699,7 +756,7 @@ test('chromium: a widget opens its collection\'s list with its line, which stays
     goal_ids: [], compare: null, cumulative: false, text: '', column: '', released: [], x: 0, y: 0, w: 4, h: 2,
   };
   const board = { id: '01a0e2e0-0000-7000-8000-00000000a632', name: 'Desk', hub_id: null, owner_id: ACCOUNT.id, sharing: 'PRIVATE', group_ids: [], filter: 'is: open', version: 1, widgets: [widget] };
-  const walk = await productWalk(browser, { modules: ['GOALS'], answer: goalsBackend({ seed: { dashboards: [board], figures: { [widget.id]: [{ group: null, period: null, count: 12, value: null }] } } }) });
+  const walk = await productWalk(browser, { modules: ['GOALS', 'INSIGHT'], answer: goalsBackend({ seed: { dashboards: [board], figures: { [widget.id]: [{ group: null, period: null, count: 12, value: null }] } } }) });
   t.after(walk.close);
   const { page } = walk;
 
@@ -726,7 +783,7 @@ test('chromium: the widget editor releases an inherited filter and names its fie
   };
   const board = { id: '01a0e2e0-0000-7000-8000-00000000a642', name: 'Desk', hub_id: null, owner_id: ACCOUNT.id, sharing: 'PRIVATE', group_ids: [], filter: 'is: open', version: 1, widgets: [widget] };
   const puts = [];
-  const walk = await productWalk(browser, { modules: ['GOALS'], answer: goalsBackend({ seed: { dashboards: [board], puts, figures: { [widget.id]: [{ group: 'todo', period: null, count: 3, value: null }] } } }) });
+  const walk = await productWalk(browser, { modules: ['GOALS', 'INSIGHT'], answer: goalsBackend({ seed: { dashboards: [board], puts, figures: { [widget.id]: [{ group: 'todo', period: null, count: 3, value: null }] } } }) });
   t.after(walk.close);
   const { page } = walk;
 
@@ -755,7 +812,7 @@ test('chromium 390 phone: the widget editor stands above the grid, the phone\'s 
     goal_ids: [], compare: null, cumulative: false, text: '', column: '', released: [], x: 0, y: 0, w: 6, h: 2,
   };
   const board = { id: '01a0e2e0-0000-7000-8000-00000000a662', name: 'Desk', hub_id: null, owner_id: ACCOUNT.id, sharing: 'PRIVATE', group_ids: [], filter: '', version: 1, widgets: [widget] };
-  const walk = await productWalk(browser, { modules: ['GOALS'], width: 390, height: 844, isMobile: true, answer: goalsBackend({ seed: { dashboards: [board], puts: [], figures: { [widget.id]: [{ group: 'todo', period: null, count: 3, value: null }] } } }) });
+  const walk = await productWalk(browser, { modules: ['GOALS', 'INSIGHT'], width: 390, height: 844, isMobile: true, answer: goalsBackend({ seed: { dashboards: [board], puts: [], figures: { [widget.id]: [{ group: 'todo', period: null, count: 3, value: null }] } } }) });
   t.after(walk.close);
   const { page } = walk;
 
@@ -786,7 +843,7 @@ test('chromium: the widget editor draws the edited widget live, and its line is 
   const board = { id: '01a0e2e0-0000-7000-8000-00000000a652', name: 'Desk', hub_id: null, owner_id: ACCOUNT.id, sharing: 'PRIVATE', group_ids: [], filter: 'is: open', version: 1, widgets: [widget] };
   const puts = [];
   const drafts = [];
-  const walk = await productWalk(browser, { modules: ['GOALS'], answer: goalsBackend({ seed: { dashboards: [board], puts, drafts, figures: { [widget.id]: [{ group: null, period: null, count: 3, value: null }] } } }) });
+  const walk = await productWalk(browser, { modules: ['GOALS', 'INSIGHT'], answer: goalsBackend({ seed: { dashboards: [board], puts, drafts, figures: { [widget.id]: [{ group: null, period: null, count: 3, value: null }] } } }) });
   t.after(walk.close);
   const { page } = walk;
 
@@ -830,7 +887,7 @@ test('chromium: a widget counting the workspace opens the search with its line, 
     goal_ids: [], compare: null, cumulative: false, text: '', column: '', released: [], x: 0, y: 0, w: 4, h: 2,
   };
   const board = { id: '01a0e2e0-0000-7000-8000-00000000a662', name: 'Desk', hub_id: null, owner_id: ACCOUNT.id, sharing: 'PRIVATE', group_ids: [], filter: 'is: open', version: 1, widgets: [widget] };
-  const walk = await productWalk(browser, { modules: ['GOALS'], answer: goalsBackend({ seed: { dashboards: [board], figures: { [widget.id]: [{ group: null, period: null, count: 12, value: null }] } } }) });
+  const walk = await productWalk(browser, { modules: ['GOALS', 'INSIGHT'], answer: goalsBackend({ seed: { dashboards: [board], figures: { [widget.id]: [{ group: null, period: null, count: 12, value: null }] } } }) });
   t.after(walk.close);
   const { page } = walk;
 
@@ -864,14 +921,14 @@ for (const locale of ['en', 'de']) {
       if (path === '/groups' && method === 'GET') return { json: { data: SIX_GROUPS, page: { next_cursor: null, has_more: false } } };
       return backend(method, path, query, body);
     };
-    const walk = await productWalk(browser, { modules: ['GOALS'], answer });
+    const walk = await productWalk(browser, { modules: ['GOALS', 'INSIGHT'], answer });
     t.after(walk.close);
     const { page } = walk;
     const words = locale === 'de'
       ? { tab: 'Dashboards', new: 'Neues Dashboard', name: 'Name', who: 'Wer es sieht', groups: 'Gruppen', needed: 'Wähle mindestens eine Gruppe.', create: 'Anlegen' }
       : { tab: 'Dashboards', new: 'New dashboard', name: 'Name', who: 'Who sees it', groups: 'Groups', needed: 'Choose at least one group.', create: 'Create' };
 
-    await page.goto(`${served.origin}/goals?tab=dashboards`);
+    await page.goto(`${served.origin}/insight`);
     if (locale === 'de') await page.waitForFunction(() => document.documentElement.lang === 'de', null, { timeout: 15_000 });
     await page.getByRole('button', { name: words.new }).first().click({ timeout: 15_000 });
     const dialog = page.getByRole('dialog', { name: words.new });

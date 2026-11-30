@@ -26,7 +26,7 @@ export interface LevelRoute {
 /** Routes whose `:id` is a hub. */
 const HUB_ROUTES = new Set([
   'hub', 'hub-pages', 'hub-posts', 'hub-contents', 'hub-desk', 'hub-plan', 'hub-plan-table', 'hub-plan-dependencies', 'hub-plan-releases', 'hub-plan-sprints', 'hub-inventory', 'hub-inventory-section',
-  'hub-time', 'hub-time-workload', 'hub-time-budget', 'hub-goals', 'hub-goals-dashboards', 'hub-settings', 'hub-settings-section',
+  'hub-time', 'hub-time-workload', 'hub-time-budget', 'hub-goals', 'hub-insight', 'hub-settings', 'hub-settings-section',
 ]);
 /** Routes whose `:id` is a collection. */
 const COLLECTION_ROUTES = new Set(['collection', 'collection-timeline', 'collection-sprint', 'collection-backlog', 'collection-time', 'collection-workload', 'collection-settings', 'collection-settings-section']);

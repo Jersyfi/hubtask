@@ -1,16 +1,16 @@
 <!-- SPDX-License-Identifier: Apache-2.0
      Copyright (c) 2026 Jérôme Bastian Winkel -->
 <script lang="ts">
-  // *Goals* (M8, user-experience.md §7.7): a period's goals, the portfolios and the dashboards, as
-  // tabs under one head that names the tab it is on. The current quarter is offered in one press
-  // where no period is set yet (§4); each goal is a card with its key results as bars and numbers.
+  // *Goals* (M8, user-experience.md §7.7): a period's goals and the portfolios, as tabs under one
+  // head that names the tab it is on; the dashboards are Insight's (`InsightView`). The current
+  // quarter is offered in one press where no period is set yet (§4); each goal is a card with its
+  // key results as bars and numbers.
   //
   // **Goals** (UC-GOL-01 check 9): a period's goals as an alignment tree - each goal under the goal
   // it serves, with its place, status, confidence and progress; a period defined and closed by
   // whoever holds STRUCTURE at the workspace, a goal set at the workspace or in a hub.
   //
-  // **Portfolios** (UC-GOL-03 check 8) and **Dashboards** (UC-GOL-04 check 8): the lists, each row
-  // opening its own page.
+  // **Portfolios** (UC-GOL-03 check 8): the list, each row opening its own page.
   //
   // **The server computes every number**: progress is what it answers for this reader (P-05), and
   // a refusal is said where it happened, in its words.
@@ -20,22 +20,23 @@
 
   import FailureNote from '../lib/frame/FailureNote.svelte';
   import {
-    Badge, Button, Dialog, Icon, Input, PageHeader, ProductBand, ProgressBar, StateLozenge, Select, Skeleton, Stack, Textarea, ViewBar, WorkPage,
+    Badge, Button, Dialog, Input, PageHeader, ProductBand, ProgressBar, StateLozenge, Select, Skeleton, Stack, Textarea, ViewBar, WorkPage,
     DataTable, type DataColumn, type ViewLink,
   } from '@hubtask/design-system/components';
   import ProductEmpty from '../lib/product/ProductEmpty.svelte';
   import TemplateDialog from '../lib/settings/TemplateDialog.svelte';
   import { WorkspaceStarts } from '../lib/product/workspaceStarts.svelte.ts';
-  import type { DashboardList, Goal, GoalList, GoalPeriod, GoalPeriodList, KeyResult, PortfolioList } from '@hubtask/sync-engine';
+  import type { Goal, GoalList, GoalPeriod, GoalPeriodList, KeyResult, PortfolioList } from '@hubtask/sync-engine';
 
   import { actor } from '../lib/data/account.svelte.ts';
 
   import { accounts } from '../lib/data/accounts.svelte.ts';
   import { holdsHere } from '../lib/data/capability.svelte.ts';
+  import { manifest } from '../lib/data/capabilities.svelte.ts';
   import { containers } from '../lib/data/containers.svelte.ts';
   import { engine } from '../lib/data/engine.ts';
   import {
-    PERIODS, PORTFOLIOS, alignmentTree, dashboardsPath, goals, goalsPath, hubOf, percentOf, percentText,
+    PERIODS, PORTFOLIOS, alignmentTree, goals, goalsPath, hubOf, percentOf, percentText,
   } from '../lib/data/goals.svelte.ts';
   import { currentQuarter, needingALook } from '../lib/data/goals.ts';
   import { todayIn } from '../lib/i18n/zone.ts';
@@ -45,7 +46,6 @@
   import { formatPlainDay } from '../lib/i18n/datetime.ts';
   import { messages, t } from '../lib/i18n/i18n.svelte.ts';
   import { renderProblem } from '../lib/problem.ts';
-  import SharingPicker, { type Sharing } from '../lib/goals/SharingPicker.svelte';
   import { goalState, goalTone } from '../lib/goals/tone.ts';
   import ToolHead from '../lib/workspace/ToolHead.svelte';
 
@@ -54,7 +54,7 @@
     tab?: string;
     /** The period to open (`?period=`); the latest open one without. */
     period?: string;
-    /** Only this hub's goals and dashboards (`?hub=`). */
+    /** Only this hub's goals (`?hub=`). */
     hub?: string;
     onnavigate: (path: string) => void;
   }
@@ -64,7 +64,6 @@
   const TABS = [
     { id: 'goals', code: 'app.goals.tab_goals' },
     { id: 'portfolios', code: 'app.goals.tab_portfolios' },
-    { id: 'dashboards', code: 'app.goals.tab_dashboards' },
   ] as const;
   const current = $derived(TABS.some((each) => each.id === tab) ? (tab as string) : 'goals');
   const hubName = $derived(hub ? containers.find(hub)?.name : undefined);
@@ -75,24 +74,21 @@
     const nextPeriod = next.period ?? period;
     if (nextPeriod && nextTab === 'goals') query.set('period', nextPeriod);
     const text = query.toString();
-    // A hub's goals are its tool *Goals* (the navigation concept §2.4): the goals and the dashboards.
+    // A hub's goals are its tool *Goals* (the navigation concept §2.4).
     if (hub) {
       query.delete('tab');
       const rest = query.toString();
-      return `/hubs/${hub}/goals${nextTab === 'dashboards' ? '/dashboards' : ''}${rest === '' ? '' : `?${rest}`}`;
+      return `/hubs/${hub}/goals${rest === '' ? '' : `?${rest}`}`;
     }
     return text === '' ? '/goals' : `/goals?${text}`;
   }
 
   const homeViews = $derived<ViewLink[]>(TABS.map((each) => ({ id: each.id, label: t(each.code), href: address({ tab: each.id }) })));
-  /** Each tab names itself (§7.7): *Dashboards*, never *Goals of …*. */
-  const heading = $derived(
-    hub ? t('app.nav.tool_goals')
-      : current === 'portfolios' ? t('app.goals.tab_portfolios')
-        : current === 'dashboards' ? t('app.goals.tab_dashboards')
-          : t('app.goals.title'),
-  );
-  $effect(() => frame.entitle(hubName ? (current === 'dashboards' ? t('app.dashboards.title_of', { place: hubName }) : t('app.goals.title_of', { place: hubName })) : heading));
+  /** Each tab names itself (§7.7): *Portfolios*, never *Goals of …*. */
+  const heading = $derived(hub ? t('app.nav.tool_goals') : current === 'portfolios' ? t('app.goals.tab_portfolios') : t('app.goals.title'));
+  $effect(() => frame.entitle(hubName ? t('app.goals.title_of', { place: hubName }) : heading));
+  // The dashboards are Insight's: the way to them stands only where Insight is on (P-05).
+  const hasInsight = $derived(manifest.value?.modules_on?.includes('INSIGHT') === true);
 
   let failure = $state<string | undefined>(undefined);
   async function act(run: () => Promise<unknown>, done?: string): Promise<boolean> {
@@ -172,10 +168,9 @@
   const firstGoal = $derived(mayStructure ? { label: t('app.goals.first_goal'), icon: 'plus' as const, onclick: () => void setFirstGoal() } : undefined);
   // The workspace's goals before their first use: the start page in place of the band and tabs.
   const isStart = $derived(!hub && current === 'goals' && periods?.length === 0);
-  // Every tab of the home starts with its figures (WB-5): the goals', the portfolios', the dashboards'.
+  // Every tab of the home starts with its figures (WB-5): the goals', the portfolios'.
   const figureParts = $derived.by(() =>
     current === 'portfolios' ? (portfolioList ? [t('app.goals.figure_portfolios', { count: portfolioList.length })] : [])
-    : current === 'dashboards' ? (dashboardList ? [t('app.goals.figure_dashboards', { count: dashboardList.length }), t('app.goals.figure_dashboards_shared', { count: dashboardList.filter((each) => each.sharing !== 'PRIVATE').length })] : [])
     : current !== 'goals' || !chosen || !goalList
       ? []
       : [
@@ -270,31 +265,9 @@
     if (ok) isGathering = false;
   }
 
-  // --- Dashboards -------------------------------------------------------------------------------
-
-  let dashboardList = $state<DashboardList['data'] | undefined>(undefined);
-  let dashboardsRefusal = $state<string | undefined>(undefined);
-  follow<DashboardList>(() => (current === 'dashboards' ? dashboardsPath(hub) : undefined), (data) => (dashboardList = data?.data), (m) => (dashboardsRefusal = m));
-
-  let isBuilding = $state(false);
-  const dashboardDraft = $state({ name: '', place: '', sharing: 'PRIVATE' as Sharing, groupIds: [] as string[] });
-  async function createDashboard() {
-    const ok = await act(async () => {
-      const made = await goals.createDashboard({
-        name: dashboardDraft.name.trim(),
-        sharing: dashboardDraft.sharing,
-        ...(dashboardDraft.sharing === 'GROUPS' ? { group_ids: dashboardDraft.groupIds } : {}),
-        ...(dashboardDraft.place ? { hub_id: dashboardDraft.place } : {}),
-      });
-      onnavigate(`/dashboards/${made.id}`);
-    }, t('app.dashboards.created'));
-    if (ok) isBuilding = false;
-  }
-
   const primary = $derived.by(() => {
     if (current === 'goals' && chosen?.state === 'OPEN' && placeChoices.length > 0) return { label: t('app.goals.new_goal'), icon: 'plus' as const, onclick: openSetting };
     if (current === 'portfolios' && holdsHere('WRITE_ITEMS') === true) return { label: t('app.portfolios.new'), icon: 'plus' as const, onclick: () => { portfolioDraft.name = ''; portfolioDraft.description = ''; portfolioDraft.parent = ''; isGathering = true; } };
-    if (current === 'dashboards') return { label: t('app.dashboards.new'), icon: 'plus' as const, onclick: () => { dashboardDraft.name = ''; dashboardDraft.place = hub ?? ''; dashboardDraft.sharing = 'PRIVATE'; dashboardDraft.groupIds = []; isBuilding = true; } };
     return undefined;
   });
 </script>
@@ -340,7 +313,7 @@
       <ProductEmpty product="GOALS" kind="unused" icon="flag" title={t('app.nav.goals')} description={t('app.product_empty.sentence_goals')}
         create={firstGoal} isInHead
         isStart templates={starts.cards} templateShape="row"
-        side={mayStructure ? { label: t('app.goals.empty_side_dashboard'), onclick: () => onnavigate('/goals?tab=dashboards') } : undefined}
+        side={mayStructure && hasInsight ? { label: t('app.goals.empty_side_dashboard'), onclick: () => onnavigate('/insight') } : undefined}
         whoCan={t('app.goals.who_starts_periods')} />
     {:else}
       <div class="controls">
@@ -361,7 +334,7 @@
       {:else if tree.length === 0}
         <ProductEmpty product="GOALS" place={{ type: 'TENANT' }} kind={chosen?.state === 'OPEN' ? 'unused' : 'settled'} icon="flag" title={t('app.goals.empty')}
           description={chosen?.state === 'OPEN' ? t('app.goals.empty_body') : undefined} create={primary} isProductHome
-          side={{ label: t('app.goals.empty_side'), onclick: () => onnavigate('/goals?tab=dashboards') }} />
+          side={hasInsight ? { label: t('app.goals.empty_side'), onclick: () => onnavigate(hub ? `/hubs/${hub}/insight` : '/insight') } : undefined} />
       {:else}
         <ul class="goals" aria-label={t('app.goals.tree', { period: chosen?.name ?? '' })}>
           {#each tree as { goal, depth } (goal.id)}
@@ -423,30 +396,6 @@
       </DataTable>
     {/if}
 
-  {:else}
-    {#if dashboardsRefusal}
-      <FailureNote problem={dashboardsRefusal} />
-    {:else if !dashboardList}
-      <div aria-busy="true"><Skeleton lines={4} /></div>
-    {:else if dashboardList.length === 0}
-      <ProductEmpty product="GOALS" place={{ type: 'TENANT' }} kind="unused" icon="gauge" title={t('app.dashboards.empty')} description={t('app.dashboards.empty_body')} create={primary} />
-    {:else}
-      <ul class="cards" aria-label={heading}>
-        {#each dashboardList as each (each.id)}
-          <li>
-            <a class="card" href={`/dashboards/${each.id}`}>
-              <span class="card-mark" aria-hidden="true"><Icon name="gauge" size="md" /></span>
-              <span class="card-name">{each.name}</span>
-              <span class="meta">
-                <span>{placeName(each)}</span>
-                <span>{t(`app.dashboards.sharing_${each.sharing}`)}</span>
-                <span>{t('app.dashboards.widget_count', { count: each.widgets.length })}</span>
-              </span>
-            </a>
-          </li>
-        {/each}
-      </ul>
-    {/if}
   {/if}
 </WorkPage>
 
@@ -508,28 +457,13 @@
   </Dialog>
 {/if}
 
-{#if isBuilding}
-  <Dialog size="m" bind:isOpen={isBuilding} title={t('app.dashboards.new')} dismissLabel={t('app.links.cancel')}
-    primary={{ label: t('app.dashboards.create'), disabledReason: dashboardDraft.name.trim() === '' ? t('app.dashboards.name_needed') : dashboardDraft.sharing === 'GROUPS' && dashboardDraft.groupIds.length === 0 ? t('app.dashboards.groups_needed') : undefined, onclick: () => void createDashboard() }}>
-    <Stack gap="150">
-      <Input label={t('app.dashboards.col_name')} bind:value={dashboardDraft.name} maxlength={200} />
-      <Select label={t('app.goals.col_place')} bind:value={dashboardDraft.place}
-        options={[{ value: '', label: t('app.goals.workspace') }, ...containers.hubs.map((each) => ({ value: each.id, label: each.name }))]} />
-      <SharingPicker bind:sharing={dashboardDraft.sharing} bind:groupIds={dashboardDraft.groupIds} />
-    </Stack>
-    {#snippet actions()}
-      <Button tone="secondary" onclick={() => (isBuilding = false)}>{t('app.links.cancel')}</Button>
-    {/snippet}
-  </Dialog>
-{/if}
-
 <style>
   .controls { display: flex; flex-wrap: wrap; align-items: end; gap: var(--sp-100); }
   .figure { color: var(--text-secondary); font-variant-numeric: tabular-nums; }
   .quiet { margin: 0; color: var(--text-secondary); font-size: var(--fs-075); }
   .failure { margin: 0; color: var(--text-danger); font-size: var(--fs-075); }
   .number { text-align: end; font-variant-numeric: tabular-nums; white-space: nowrap; }
-  .goals, .results, .cards { display: grid; gap: var(--sp-100); margin: 0; padding: 0; list-style: none; }
+  .goals, .results { display: grid; gap: var(--sp-100); margin: 0; padding: 0; list-style: none; }
   .goal {
     display: flex; flex-direction: column; gap: var(--sp-100); min-width: 0;
     margin-inline-start: calc(var(--depth) * var(--sp-300)); padding: var(--sp-200);
@@ -546,16 +480,6 @@
   .results { gap: var(--sp-100); padding-block-start: var(--sp-100); border-block-start: var(--bw-hairline) solid var(--border-subtle); }
   .result { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr); align-items: center; gap: var(--sp-150); }
   .result-title { overflow-wrap: anywhere; font-size: var(--fs-075); }
-  .cards { grid-template-columns: repeat(auto-fill, minmax(min(100%, var(--layout-board-column)), 1fr)); }
-  .card {
-    display: flex; flex-direction: column; gap: var(--sp-100); block-size: 100%; padding: var(--sp-200);
-    border: var(--bw-hairline) solid var(--border-subtle); border-radius: var(--r-lg); background: var(--bg-surface);
-    color: var(--text-primary); text-decoration: none;
-  }
-  .card:hover { border-color: var(--border-strong); }
-  .card:focus-visible { outline: var(--bw-ring) solid var(--focus-ring); outline-offset: var(--bw-ring); }
-  .card-mark { color: var(--accent-primary); }
-  .card-name { font-weight: var(--fw-semibold); overflow-wrap: anywhere; }
   /* design-system-lint-ignore: `primitive.breakpoint.medium` (600px); a media query cannot read a custom property. */
   @media (width < 600px) {
     .goal { margin-inline-start: calc(var(--depth) * var(--sp-100)); padding: var(--sp-150); }

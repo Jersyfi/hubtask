@@ -72,7 +72,8 @@ test('a hub tool with tabs of its own holds them in one bar; a hub itself has no
   assert.deepEqual(ids(toolViews('h', 'plan', { runsSprints: true })), ['schedule', 'table', 'dependencies', 'releases', 'sprints']);
   assert.deepEqual(ids(toolViews('h', 'time')), ['actuals', 'workload']);
   assert.deepEqual(ids(toolViews('h', 'time', { mayCost: true })), ['actuals', 'workload', 'budget']);
-  assert.deepEqual(ids(toolViews('h', 'goals')), ['goals', 'dashboards']);
+  assert.deepEqual(ids(toolViews('h', 'goals')), ['goals'], 'the dashboards are Insight\'s');
+  assert.deepEqual(ids(toolViews('h', 'insight')), []);
   assert.deepEqual(toolViews('h', 'plan', { runsSprints: true }).map((view) => view.href), ['/hubs/h/plan', '/hubs/h/plan/table', '/hubs/h/plan/dependencies', '/hubs/h/plan/releases', '/hubs/h/plan/sprints']);
   assert.deepEqual(ids(toolViews('h', 'overview')), []);
 });
@@ -84,6 +85,7 @@ test('the palette reaches a hub\'s tools and contents only where their module is
   assert.equal(hubPlaceOf('h', 'KNOWLEDGE')?.href, '/hubs/h/contents');
   assert.equal(hubPlaceOf('h', 'POSTS')?.href, '/hubs/h/posts');
   assert.equal(hubPlaceOf('h', 'AGENTS'), undefined, 'agents are the workspace\'s only');
+  assert.equal(hubPlaceOf('h', 'INSIGHT')?.href, '/hubs/h/insight', 'Insight adds its row (#s10e)');
 });
 
 test('no product appears in the place menu: it holds only verbs on the place', () => {

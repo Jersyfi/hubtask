@@ -81,12 +81,11 @@ test('UC-WRK-36 check 9: each hub tool draws one view bar of its own tabs, never
   await main(page).locator('[data-running-sprint]').first().waitFor({ timeout: 10_000 });
   assert.equal(await main(page).locator('[data-running-sprint]').count(), 2, 'the hub\'s two running sprints');
   assert.equal(await side(page).getByRole('link', { name: 'Plan' }).getAttribute('aria-current'), 'page');
-  // Goals: the hub's goals and its dashboards.
+  // Goals: the hub's goals, one tab and so no bar; the dashboards are Insight's tool.
   await side(page).getByRole('link', { name: 'Goals' }).click();
   await at(page, `/hubs/${PD.id}/goals`);
-  const goals = main(page).getByRole('navigation', { name: PD.name });
-  await goals.getByRole('link', { name: 'Dashboards' }).waitFor({ timeout: 10_000 });
-  assert.deepEqual(await texts(goals.getByRole('link')), ['Goals', 'Dashboards']);
+  await main(page).getByRole('heading', { level: 1, name: 'Goals' }).waitFor({ timeout: 10_000 });
+  assert.equal(await main(page).getByRole('navigation', { name: PD.name }).count(), 0, 'Goals draws a bar for its one tab');
   // Inventory: its five tabs in one bar, the operator's former sections under *Upkeep* (work-surface §6.10).
   await page.goto(`${served.origin}/hubs/${IT.id}/inventory`);
   const sections = main(page).getByRole('navigation', { name: 'Parts of the inventory' });
