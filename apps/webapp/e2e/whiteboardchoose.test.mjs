@@ -65,8 +65,10 @@ const FILE_RECORD = {
 };
 
 /** `isLive: false`: the live document never answers, so the board stays drawn from the scene the server saved. */
-async function open(browser, { elements = ELEMENTS, limits = {}, width = 1440, height = 900, refuses = false, isLive = true } = {}) {
+async function open(browser, { elements = ELEMENTS, limits = {}, width = 1440, height = 900, refuses = false, isLive = true, clock = false } = {}) {
   const { page, context, failures } = await signedIn(browser, width, height);
+  // The page's clock, where a walk waits out the save's pause: it runs the pause, not the wall clock.
+  if (clock) await page.clock.install();
   const saved = [];
   // An empty drawing, then an empty state vector, which a writer answers and so turns live: the board seeds its saved objects.
   // The live document's socket; `isDown` keeps it closed, as a lost network would.
@@ -489,12 +491,15 @@ test('chromium: a double click on a file card opens the viewer on its file, befo
 
 test('chromium: a save the server refuses as too large is said on the screen, and the board keeps the change (UC-CNV-01 check 24)', async (t) => {
   const browser = await sharedChromium(t);
-  const { page, context, failures, saved, canvas } = await open(browser, { refuses: true });
+  const { page, context, failures, saved, canvas } = await open(browser, { refuses: true, clock: true });
   t.after(() => context.close());
   await canvas.focus();
   await page.keyboard.press('Tab');
+  const answered = page.waitForResponse((response) => response.request().method() === 'PATCH' && response.url().endsWith(BOARD_ID), { timeout: 5_000 });
   await page.keyboard.press('Delete');
-  const refused = await page.waitForResponse((response) => response.request().method() === 'PATCH' && response.url().endsWith(BOARD_ID), { timeout: 10_000 });
+  // The save leaves after its pause, run on the page's clock.
+  await page.clock.runFor(2_000);
+  const refused = await answered;
   assert.equal(refused.status(), 422);
   assert.equal(saved.at(-1).elements.length, ELEMENTS.length - 1, 'the save did not carry the change');
   assert.equal(await canvas.locator('g.object').count(), ELEMENTS.length - 1, 'the board lost the change the server refused');
