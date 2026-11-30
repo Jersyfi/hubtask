@@ -77,10 +77,10 @@ Never two full verification runs at once; nothing runs beside `make gate-selftes
 | S13 Coherence pass | open | | |
 | S14 Presentation | open | | |
 
-**Next step (S7):** P13 of [`stages/s7.md`](./stages/s7.md), the rolled-up columns (UC-WRK-49
-check 7), as its *Next step* describes; then P14, the stage's own check. P1 to P12, #s6d's layout
-and its sprint columns, #s6c's *Story* column, P6's differences against #s9, premise 283 and the
-390 px list's two faults are done.
+**Next step (S7):** the rest of P14 of [`stages/s7.md`](./stages/s7.md), as its *Next step*
+describes: the full `pnpm -r` chain, `make gate-integration` and the screenshot pass over P1 to
+P12's screens; then the S7 checkpoint, which the steering session runs itself. P1 to P13 and
+P14's CSV, walks and use cases are done.
 The owner's open items stand under [*Decisions*](#decisions). S3's R15 moves to S13.
 
 ## Decisions

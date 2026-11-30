@@ -7,7 +7,7 @@ deployments: [D1, D2, D3, D4, D5, D6, D7]
 serves: [P-03, P-05, P-06, P-07, P-08, P-12, P-17]
 state: specified
 tasks: []
-checked_by: []
+checked_by: [apps/webapp/e2e/levelviews.test.mjs, apps/webapp/e2e/ladder.test.mjs, core/application/service/work/ExportItems_test.go, presentation/rest/ExportController_test.go]
 ---
 
 # Break our work down in our own levels
@@ -99,7 +99,7 @@ an epic through the API by its key.
 * Check 4: not met — the ladder decides placement and the refusals carry the level, stages S1 and S6.
 * Check 5: not met — a ladder per hub or collection, stages S1 and S6.
 * Check 6: not met — the preview with *Hide* and *Move to*, stages S1 and S6.
-* Check 7: not met — the level's name in the web app's group heads, filter chips, refusals and history lines, stage S7.
+* Check 7: not met — the level's name in the web app's history line, S7 premise 302.
 * Check 8: not met — the roll-up twelve levels up, stage S1.
 * Check 9: not met — the lock and the bounds, stages S1 and S6.
 * Check 10: not met — every door on any level, stage S1.

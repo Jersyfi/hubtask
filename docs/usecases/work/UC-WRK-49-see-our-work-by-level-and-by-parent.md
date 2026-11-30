@@ -5,9 +5,9 @@ context: work
 actors: [PE-member, PE-planner, PE-person, PE-agent, PE-scripter]
 deployments: [D1, D2, D3, D4, D5, D6, D7]
 serves: [P-05, P-08, P-12, P-13, P-19]
-state: specified
+state: partial
 tasks: []
-checked_by: []
+checked_by: [apps/webapp/e2e/levelviews.test.mjs, apps/webapp/e2e/boardbyparent.test.mjs, apps/webapp/e2e/timeline.test.mjs, test/integration/levels_doors_test.go, test/integration/rollup_rest_test.go, core/application/service/work/progress_reader_test.go, core/application/service/planning/Sprints_test.go]
 ---
 
 # See our work by level and by parent
@@ -57,11 +57,4 @@ for scaled agile brought these views with the hub; she set nothing up.
 
 ## Today
 
-* Check 1: not met — a view of one level and the tree in the web app, stage S7.
-* Check 2: not met — grouping and lanes by parent and by a level above in the web app, stage S7.
-* Check 3: not met — the tree with its ancestors and a grouping in the web app, stage S7.
-* Check 4: not met — the parent chip and progress on a card, stages S5 and S7.
-* Check 5: not met — the timeline by level, stage S7.
-* Check 6: not met — the web app's sprint backlog on the board's level grouped by parent, stage S7.
-* Check 7: not met — a view's columns with the sums and dates of what is below, stage S7.
 * Check 8: not met — the templates as ladders with views, stage S11.
