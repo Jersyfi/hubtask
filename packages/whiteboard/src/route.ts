@@ -24,7 +24,7 @@ export interface Path {
 }
 
 /** How far an angled route runs straight out of a side before it turns (`L`). */
-export const STUB = 24;
+const STUB = 24;
 
 /** The fewest and the most samples of a curve, for hitting it and for its label's place. */
 const CURVE_SAMPLES = 16;
@@ -395,7 +395,7 @@ export function freedEnds(c: Element, byId: ReadonlyMap<string, Element>, free: 
 }
 
 /** The widest a connector's label is laid out (§6.4). */
-export const LABEL_WIDTH = 240;
+const LABEL_WIDTH = 240;
 
 /** A connector as its label is laid out: centred in a box of the label's width, at its own size. */
 export function labelBox(c: Element): Element {

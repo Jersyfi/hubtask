@@ -1261,8 +1261,7 @@ export class BoardStore {
       ...(of.text_size !== undefined && kind === of.kind ? { text_size: of.text_size } : {}),
     } : {};
     const size = what === 'COPY' ? { width: of.width, height: of.height } : undefined;
-    const centre = size ? { x: drop.at.x, y: drop.at.y } : drop.at;
-    const next = placed(kind, centre, { shape: this.shape, isGridOn: false, frameName: '' }, copyOf);
+    const next = placed(kind, drop.at, { shape: this.shape, isGridOn: false, frameName: '' }, copyOf);
     if (size) { next.x = Math.round(drop.at.x - size.width / 2); next.y = Math.round(drop.at.y - size.height / 2); }
     if (this.addLine(line, next) === undefined) return;
     this.choose([next.id]);

@@ -5,9 +5,10 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 
 import {
-  HEADS, MAX_SIZE, OUTLINES, SIDES, anchorOf, outline, autoSides, connectorPoints, elbowPoints, hit, placeOfEnds, nearestSide, outlinePath, pointAlong, polygonOf, routeOf, tidied,
+  HEADS, MAX_SIZE, OUTLINES, SIDES, anchorOf, outline, autoSides, connectorPoints, hit, placeOfEnds, nearestSide, outlinePath, pointAlong, polygonOf, routeOf,
   type Element, type End, type Point, type Side,
 } from '../src/index.ts';
+import { elbowPoints, tidied } from '../src/route.ts';
 
 const shape = (id: string, x: number, y: number, extra: Partial<Element> = {}): Element => ({ id, kind: 'SHAPE', x, y, width: 100, height: 60, ...extra });
 const line = (extra: Partial<Element> = {}): Element => ({ id: 'c', kind: 'CONNECTOR', from: 'a', to: 'b', x: 0, y: 0, width: 0, height: 0, ...extra });

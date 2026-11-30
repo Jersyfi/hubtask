@@ -17,7 +17,7 @@ export type { Members } from './normal.ts';
 export { OUTLINES, OUTLINE_GROUPS, edgeOf, innerBox, outlineName, outlinePath, polygonOf, shapeOf, shapePath } from './shapes.ts';
 export { SIDES, anchorOf, autoSides, facingSides, isSide, nearestSide } from './sides.ts';
 export type { Side } from './sides.ts';
-export { HEADS, HEAD_SHAPES, HEAD_VIEW, LABEL_WIDTH, STUB, labelBox, elbowPoints, endsOf, freedEnds, headId, placeOfEnds, pointAlong, routeOf, tidied } from './route.ts';
+export { HEADS, HEAD_SHAPES, HEAD_VIEW, labelBox, endsOf, freedEnds, headId, placeOfEnds, pointAlong, routeOf } from './route.ts';
 export type { End, Path } from './route.ts';
 export { FAILURES_BEFORE_SILENCE, LEAVE_SAVE_MS, LONGEST_WAIT_MS, PAUSE_MS, WRITES, WRITES_FIELD, isSaver, owesSave, pauseFor, waitFor } from './saver.ts';
 export { SceneIndex, drawingOrder, nestedFrameZ } from './sceneindex.ts';
