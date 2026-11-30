@@ -29,6 +29,8 @@
     tool?: string;
     /** The view the screen is. */
     current: string;
+    /** The list's own name where it is not *List*: #s8's *Initiatives with progress*. */
+    listName?: string;
     /** The current view is changed and not saved: what its dot says (scene viewcfg 1). */
     changed?: string;
     onnavigate: (path: string) => void;
@@ -37,7 +39,7 @@
     /** *Filter* and the like, at the bar's end. */
     tools?: Snippet;
   }
-  const { placeId, tool, current, changed, onnavigate, add, tools }: Props = $props();
+  const { placeId, tool, current, listName, changed, onnavigate, add, tools }: Props = $props();
 
   const place = $derived(containers.find(placeId));
   let placeModules = $state<readonly string[] | undefined>(undefined);
@@ -103,7 +105,7 @@
           })
         : toolViews(placeId, tool ?? '', { mayCost, runsSprints: hubRunsSprints || current === 'sprints' }),
   );
-  const views = $derived(entries.map((entry) => ({ id: entry.id, label: 'code' in entry && entry.code ? t(entry.code) : ('name' in entry ? (entry.name ?? '') : ''), href: entry.href, icon: entry.icon, ...(changed && entry.id === current ? { changed } : {}) })));
+  const views = $derived(entries.map((entry) => ({ id: entry.id, label: entry.id === 'list' && listName ? listName : 'code' in entry && entry.code ? t(entry.code) : ('name' in entry ? (entry.name ?? '') : ''), href: entry.href, icon: entry.icon, ...(changed && entry.id === current ? { changed } : {}) })));
 </script>
 
 {#if place && (views.length > 1 || add || tools)}

@@ -1650,6 +1650,7 @@
     <CollectionHead
       collectionId={container.id}
       current={barCurrent}
+      listName={portfolioLevel ? t('app.level.portfolio_view', { levels: looks.get(portfolioLevel)?.plural ?? '' }) : undefined}
       changed={viewChanged > 0 ? t('app.viewcfg.tab_changed', { count: String(viewChanged) }) : undefined}
       onnavigate={(path) => onnavigate(keepingOpen(path))}
       figure={container.figure || hasAi || hasMilestone ? collectionFigure : undefined}

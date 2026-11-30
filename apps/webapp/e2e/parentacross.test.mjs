@@ -441,6 +441,15 @@ test('chromium: an initiative unfolds into its parts with their place, by keyboa
   assert.deepEqual(errors(), []);
 });
 
+test('chromium: the view of a list of initiatives is named Initiatives with progress (scene #s8)', async (t) => {
+  const { page, errors } = await portfolio(t, [ROW, QUIET]);
+  const view = page.getByRole('main').getByRole('link', { name: 'Initiatives with progress' });
+  await view.waitFor({ timeout: 5_000 }).catch(() => {});
+  assert.equal(await view.count(), 1, 'the view is named by its level and its progress');
+  assert.equal(await view.getAttribute('aria-current'), 'page', 'and is the view shown');
+  assert.deepEqual(errors(), []);
+});
+
 test('chromium: a list of initiatives offers no selection, density or View, which it does not take (scene #s8)', async (t) => {
   const { page, errors } = await portfolio(t, [ROW, QUIET]);
   const main = page.getByRole('main');

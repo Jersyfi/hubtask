@@ -9633,6 +9633,7 @@
   "app.level.portfolio_others": "{count, plural, one {und # Hub, den du nicht öffnen kannst} other {und # Hubs, die du nicht öffnen kannst}}",
   "app.level.portfolio_empty": "In dieser Liste steht noch nichts.",
   "app.level.portfolio_more": "Mehr zeigen",
+  "app.level.portfolio_view": "{levels} mit Fortschritt",
   "app.level.parent_elsewhere": "{title}, in {place}",
   "app.level.not_available": "Nicht verfügbar",
   "app.level.parent_trashed": "im Papierkorb",
