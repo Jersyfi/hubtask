@@ -52,6 +52,7 @@
   import FailureState from './FailureState.svelte';
   import ReplicaMark from './ReplicaMark.svelte';
   import CreateCollectionDialog from '../workspace/CreateCollectionDialog.svelte';
+  import AddProducts from '../workspace/AddProducts.svelte';
   import { createHubPath } from '../workspace/createHub.ts';
   import { DEFAULT_TILE, chosenSymbol, markOf } from '../workspace/look.ts';
   import { placeActions } from '../workspace/placeActions.ts';
@@ -1068,6 +1069,8 @@
     movingCollection = containers.find(id);
   };
   let isCreatingCollection = $state(false);
+  /** The hub's ＋ Add sheet (scene #s10e), offered to whoever may shape the hub (P-05). */
+  let isAddingProduct = $state(false);
   let collectionHubId = $state<string | undefined>(undefined);
 
   // ＋ on *Contents* creates at the top, ＋ on a page under it (§5.2): *Page · Whiteboard*; a
@@ -1491,6 +1494,11 @@
         {@render firstOne('touch', t('app.posts.create_first'), () => void writePost())}
       </NavGroup>
     {/if}
+    {#if mayStructure && !reordering}
+      <ul class="card-list" data-add-product>
+        <NavItem label={t('app.products.add.row')} icon="plus" tone="link" size="touch" onnavigate={() => (isAddingProduct = true)} />
+      </ul>
+    {/if}
   {:else if hub && step.kind === 'queues'}
     <ul class="card-list" aria-label={t('app.nav.queues_of', { hub: hub.name })}>
       {#each queueList as row (row.id)}
@@ -1799,6 +1807,11 @@
           {@render firstOne('md', t('app.posts.create_first'), () => void writePost())}
         </NavGroup>
       {/if}
+      {#if mayStructure}
+        <ul class="plain" data-add-product>
+          <NavItem label={t('app.products.add.row')} icon="plus" tone="link" onnavigate={() => (isAddingProduct = true)} />
+        </ul>
+      {/if}
     </NavLevel>
   {:else}
     <NavLevel levelKey="workspace" label={t('app.nav.workspace_band')}>
@@ -1931,6 +1944,9 @@
       <Button tone="primary" onclick={() => { const { entryId, collection } = move; entryMove = undefined; void moveEntry(entryId, collection); }}>{t('app.move.confirm')}</Button>
     {/snippet}
   </Dialog>
+{/if}
+{#if hub && isAddingProduct}
+  <AddProducts hubId={hub.id} hubName={hub.name} bind:isOpen={isAddingProduct} {onnavigate} />
 {/if}
 {#if collectionHubId}
   <CreateCollectionDialog bind:isOpen={isCreatingCollection} parentId={collectionHubId} oncreated={(id, landing) => onnavigate(landing ?? `/collections/${id}`)} />
