@@ -24,12 +24,14 @@
     Checkbox,
     Dialog,
     EmptyState,
+    GroupHead,
     IconButton,
     Icon,
     LabelChip,
     LoadMore,
     Menu,
     Skeleton,
+    StateLozenge,
     ViewSwitcher,
     VisuallyHidden,
     WorkItemCard,
@@ -56,6 +58,8 @@
   import { isSwipe, swipeThreshold } from './swipe.ts';
   import { goesOverLimit } from './wip.ts';
   import { laneOf, lanesOf } from '../data/viewquery.ts';
+  import { groupTone } from '../servicedesk/queues.ts';
+  import type { LevelLook } from './viewshow.ts';
   import { NO_COLUMN, columnRefusals, unmappedStatuses } from './boardlevel.ts';
   import StateChip from './StateChip.svelte';
   import EntryMark from './EntryMark.svelte';
@@ -125,6 +129,11 @@
     lanesBy?: string;
     /** A lane's value as it reads: a person's or a label's name. */
     laneName?: (value: string) => string | undefined;
+    /**
+     * Laned by `parent` (UC-WRK-49 check 2): the lanes are the server's groups of a second read,
+     * each head the parent. The parents' level, the level the cards are, and every level's look.
+     */
+    parentLanes?: { readonly parentLook?: LevelLook; readonly shownLook?: LevelLook; readonly lookOf: (key: string) => LevelLook | undefined };
     /** Whether the columns show their WIP limits (the panel's *Limits je Spalte*). */
     showsLimits?: boolean;
     /**
@@ -171,6 +180,7 @@
     showsKey = false,
     lanesBy,
     laneName,
+    parentLanes,
     showsLimits = true,
   }: Props = $props();
   // The collection the cards' keys are read from (ticket.ts).
@@ -204,6 +214,20 @@
         labels.open(wanted),
         // A board grouped by type heads its columns by the types' names, so it reads them.
         ...(asked?.group?.field === 'entry_type' ? [entryTypes.open()] : []),
+      ];
+      return () => {
+        for (const stop of stops) stop();
+      };
+    });
+  });
+  // The lanes by parent are a read of their own, of the same filter (choice 509 of S7).
+  $effect(() => {
+    const wanted = collectionId;
+    const asked = query;
+    if (!byParent) return;
+    return untrack(() => {
+      const stops = [
+        items.openLanes(wanted, { ...(asked?.filter ? { filter: asked.filter } : {}), ...(asked?.sort ? { sort: asked.sort } : {}) }),
       ];
       return () => {
         for (const stop of stops) stop();
@@ -378,9 +402,20 @@
       element.removeEventListener('touchend', onSwipeEnd);
     };
   });
-  /** The lanes in the order their first card stands, the cards without a value last. */
+  /** Laned by parent: the lanes are the server's groups, not values read off the cards. */
+  const byParent = $derived(lanesBy === 'parent' && parentLanes !== undefined);
+  const laneGroups = $derived(byParent ? items.boardLanes(collectionId) : []);
+  /** The lane each card was answered in; '' is the lane without a parent. */
+  const laneByCard = $derived(new Map(laneGroups.flatMap((group) => group.data.map((row) => [row.id, group.key ?? ''] as const))));
+  /** A card's lane: the group it was answered in, else its parent; a value of the lanes' field otherwise. */
+  function laneOfCard(card: WorkItem): string {
+    if (byParent) return laneByCard.get(card.id) ?? card.parent_id ?? '';
+    return lanesBy ? laneOf(card, lanesBy) : '';
+  }
+  /** The lanes in the server's order by parent, else in the order their first card stands, the cards without a value last. */
   const laneKeys = $derived.by(() => {
     if (!lanesBy) return [''];
+    if (byParent) return laneGroups.length > 0 ? laneGroups.map((group) => group.key ?? '') : [''];
     void groups;
     const all = [null, ...columns].flatMap((bucket) => items.columnCards(collectionId, bucket?.id ?? null));
     const found = lanesOf(all, lanesBy);
@@ -388,8 +423,75 @@
   });
   function entriesOfLane(lane: string): number {
     if (!lanesBy) return 0;
-    const field = lanesBy;
-    return [null, ...columns].flatMap((bucket) => cardsOf(bucket?.id ?? null)).filter((card) => laneOf(card, field) === lane).length;
+    return [null, ...columns].flatMap((bucket) => cardsOf(bucket?.id ?? null)).filter((card) => laneOfCard(card) === lane).length;
+  }
+  let isLoadingLanes = $state(false);
+  let lanesFailed = $state(false);
+  async function loadMoreLanes() {
+    if (isLoadingLanes) return;
+    isLoadingLanes = true;
+    lanesFailed = false;
+    try {
+      await items.loadMoreLanes(collectionId);
+    } catch {
+      lanesFailed = true;
+    } finally {
+      isLoadingLanes = false;
+    }
+  }
+  /** The lanes the reader folded, by key. */
+  let foldedLanes = $state<Record<string, boolean>>({});
+  /** The name a lane by parent goes by: the parent's title, *Not available* or *Without <level>*. */
+  function parentLaneName(lane: string): string {
+    const head = laneGroups.find((group) => (group.key ?? '') === lane)?.head;
+    if (head?.available && head.title) return head.title;
+    return lane === UNAVAILABLE ? t('app.view.not_available') : t('app.view.without_level', { level: parentLanes?.parentLook?.name ?? '' });
+  }
+  const UNAVAILABLE = 'UNAVAILABLE';
+  /**
+   * A drop zone is a column, in lanes a column of one lane: `column|lane`. A card's `data-zone`
+   * names the zone it stands in, so a drag measures and ranks among the cards of that lane.
+   */
+  const SEP = '|';
+  const zoneOf = (column: string, lane: string) => (lanesBy ? `${column}${SEP}${lane}` : column);
+  function partsOf(zone: string): { column: string; lane: string } {
+    const at = zone.indexOf(SEP);
+    return at < 0 ? { column: zone, lane: '' } : { column: zone.slice(0, at), lane: zone.slice(at + 1) };
+  }
+  /** The cards of one zone in drawn order. */
+  function zoneCards(zone: string): readonly WorkItem[] {
+    const { column, lane } = partsOf(zone);
+    const cards = cardsOf(column === NO_COLUMN ? null : column);
+    return lanesBy ? cards.filter((card) => laneOfCard(card) === lane) : cards;
+  }
+  /** Why a carried card may not enter a lane by parent: one whose parent the reader may not read. */
+  const laneRefusal = (lane: string) =>
+    byParent && lane === UNAVAILABLE ? t('app.board.lane_unavailable', { level: parentLanes?.shownLook?.name ?? '' }) : undefined;
+  let carriedLane = $state<string | undefined>(undefined);
+
+  /**
+   * Puts a card under another lane's parent (`:drop-on-group`, `field: parent`), then into the
+   * column it was dropped in where that differs too. A refusal names the level and the lane.
+   */
+  async function moveToLane(card: WorkItem, from: string, to: string, bucketId: string | null | undefined): Promise<WorkItem | undefined> {
+    writeFailure = undefined;
+    const refused = laneRefusal(to);
+    if (refused) {
+      writeFailure = { message: refused } as ReturnType<typeof renderProblem>;
+      return undefined;
+    }
+    let moved: WorkItem;
+    try {
+      moved = await items.dropOnGroup(card.id, 'parent', from === '' ? null : from, to === '' ? null : to, card.version);
+    } catch (error) {
+      const reason = renderProblem(error as never, messages).message;
+      writeFailure = { message: t('app.board.lane_refused', { level: parentLanes?.shownLook?.name ?? '', lane: parentLaneName(to), reason }) } as ReturnType<typeof renderProblem>;
+      return undefined;
+    }
+    announcer.say(t('app.board.moved_to_lane', { title: card.title, lane: parentLaneName(to) }));
+    refocusId = card.id;
+    if (bucketId !== undefined) return moveTo(moved, bucketId);
+    return moved;
   }
 
   function cardsOf(bucketId: string | null): readonly WorkItem[] {
@@ -685,13 +787,14 @@
     start: (grip) => {
       const held = grip.closest('[data-card]');
       const cardId = held?.getAttribute('data-card');
-      const key = held?.getAttribute('data-column') ?? 'none';
-      const cards = cardsOf(key === 'none' ? null : key);
+      const zone = held?.getAttribute('data-zone') ?? 'none';
+      const cards = zoneCards(zone);
       const index = cards.findIndex((each) => each.id === cardId);
       const card = cards[index];
       if (!cardId || index < 0 || !card || !isMovable(card)) return null;
-      carry(card, key);
-      return { id: cardId, index, level: { key, elements: elementsOf(key) } };
+      carry(card, partsOf(zone).column);
+      carriedLane = partsOf(zone).lane;
+      return { id: cardId, index, level: { key: zone, elements: elementsOf(zone) } };
     },
     // Which column the pointer is over. `elementFromPoint` rather than a rectangle kept from the
     // start of the gesture: a board scrolls sideways while a card is being carried across it.
@@ -701,23 +804,28 @@
       return key === null || key === undefined ? null : { key, elements: elementsOf(key) };
     },
     ondrop: ({ id, to, levelKey }) => {
-      const from = board?.querySelector(`[data-card="${id}"]`)?.getAttribute('data-column') ?? 'none';
-      const card = cardsOf(from === 'none' ? null : from).find((each) => each.id === id);
+      const from = board?.querySelector(`[data-card="${id}"]`)?.getAttribute('data-zone') ?? 'none';
+      const card = zoneCards(from).find((each) => each.id === id);
+      const source = partsOf(from);
+      const target = partsOf(levelKey);
       // Read before the carry ends: ending it empties the refusals.
-      const refused = from === levelKey ? undefined : refusals.get(levelKey);
+      const refused = source.column === target.column ? undefined : refusals.get(target.column);
       carry(undefined, NO_COLUMN);
+      carriedLane = undefined;
       if (card) void drop(card, from, levelKey, to, refused);
     },
     // A finger held still on a card and lifted asks for its menu (ADR-0088); one that moves drags.
     onhold: (id) => menus[id]?.open(0),
   });
 
-  /** The card elements of one column, in drawn order, for the measuring. */
-  function elementsOf(key: string): HTMLElement[] {
-    return [...(board?.querySelectorAll<HTMLElement>(`[data-column="${key}"]`) ?? [])];
+  /** The card elements of one zone, in drawn order, for the measuring. */
+  function elementsOf(zone: string): HTMLElement[] {
+    return [...(board?.querySelectorAll<HTMLElement>(`[data-zone="${zone}"]`) ?? [])];
   }
 
-  async function drop(card: WorkItem, from: string, to: string, position: number, refused: string | undefined) {
+  async function drop(card: WorkItem, fromZone: string, toZone: string, position: number, refused: string | undefined) {
+    const { column: from, lane: fromLane } = partsOf(fromZone);
+    const { column: to, lane: toLane } = partsOf(toZone);
     // Across columns is a column change only where a column is a bucket. On any other grouping the
     // drag ranks within the column it was dropped in and changes nothing else, because the value
     // it was grouped by is not a place an entry can be put.
@@ -726,15 +834,24 @@
       writeFailure = { message: t(refused) } as ReturnType<typeof renderProblem>;
       return;
     }
+    // Another lane by parent puts the card under that lane's parent first (UC-WRK-50 check 3).
+    if (byParent && fromLane !== toLane) {
+      const cards = zoneCards(toZone);
+      const moved = await moveToLane(card, fromLane, toLane, isBucketBoard && from !== to ? (to === 'none' ? null : to) : undefined);
+      if (!moved) return;
+      await items.reorder(card.id, anchorFor(cards, card.id, position), moved.version, crypto.randomUUID());
+      return;
+    }
     if (!isBucketBoard) {
-      await rankTo(card, cardsOf(to === 'none' ? null : to), position);
+      await rankTo(card, byParent ? zoneCards(toZone) : cardsOf(to === 'none' ? null : to), position);
       return;
     }
     const bucketId = to === 'none' ? null : to;
     // The destination's cards **as the reader saw them**, taken before anything is written. The
     // board re-reads after a write, and reading it again afterwards would rank the card against a
-    // list that arrived later than the gesture it is answering.
-    const cards = cardsOf(bucketId);
+    // list that arrived later than the gesture it is answering. Laned by parent, a card ranks
+    // among its lane's: its siblings.
+    const cards = byParent ? zoneCards(toZone) : cardsOf(bucketId);
 
     if (from === to) {
       await rankTo(card, cards, position);
@@ -912,7 +1029,8 @@
       const cardId = held?.getAttribute('data-card');
       if (!cardId) return;
       const column = held?.getAttribute('data-column') ?? null;
-      const cards = cardsOf(column === 'none' ? null : column);
+      const zone = held?.getAttribute('data-zone') ?? 'none';
+      const cards = byParent ? zoneCards(zone) : cardsOf(column === 'none' ? null : column);
       const index = cards.findIndex((each) => each.id === cardId);
       const card = cards[index];
       if (!card || !isMovable(card)) return;
@@ -926,6 +1044,17 @@
         const order: (string | null)[] = [...columns.map((each) => each.id), ...(isWorkflow ? [null] : [])];
         const next = order[order.indexOf(column === NO_COLUMN ? null : column) + (forward ? 1 : -1)];
         if (next !== undefined) void moveTo(card, next);
+        return;
+      }
+
+      // Laned by parent, Alt with an arrow across the lanes carries the card past its lane's first
+      // or last card into the lane before or after - over *Not available*, which takes no card.
+      if (byParent && event.altKey && !event.shiftKey && !event.ctrlKey && !event.metaKey && (event.key === 'ArrowUp' || event.key === 'ArrowDown') && rankIntent(event, index, cards.length) === null) {
+        event.preventDefault();
+        const lane = partsOf(zone).lane;
+        const writable = laneKeys.filter((each) => each === lane || laneRefusal(each) === undefined);
+        const next = writable[writable.indexOf(lane) + (event.key === 'ArrowDown' ? 1 : -1)];
+        if (next !== undefined) void moveToLane(card, lane, next, undefined);
         return;
       }
 
@@ -980,26 +1109,29 @@
   <div class="board" data-one-column={isOneColumn ? '' : undefined} data-lanes={lanesBy ? '' : undefined} bind:this={board} onscroll={measureEdges} style:--drag-gap={dragGap}>
     {#each laneKeys as lane (lane)}
     <div class="lane-row" data-lane={lanesBy ? lane : undefined}>
-    {#if lanesBy}<p class="lane-head"><b>{lane === '' ? t('app.board.lane_none') : (laneName?.(lane) ?? lane)}</b> <span>{entriesOfLane(lane)}</span></p>{/if}
+    {#if byParent}{#if laneGroups.length > 0}{@render parentHead(lane)}{/if}
+    {:else if lanesBy}<p class="lane-head"><b>{lane === '' ? t('app.board.lane_none') : (laneName?.(lane) ?? lane)}</b> <span>{entriesOfLane(lane)}</span></p>{/if}
+    {#if !(byParent && foldedLanes[lane])}
     <div class="lane-columns">
     {#each [...columns, null] as bucket (bucket?.id ?? 'none')}
       {@const bucketId = bucket?.id ?? null}
-      {@const cards = lanesBy ? cardsOf(bucketId).filter((card) => laneOf(card, lanesBy) === lane) : cardsOf(bucketId)}
+      {@const zone = zoneOf(bucket?.id ?? 'none', lane)}
+      {@const cards = zoneCards(zone)}
       <!-- The entries no column shows stand in *Ohne Spalte*, last and folded, never hidden
            (build-plan §5). On a phone only the column the strip chose is drawn. -->
       {@const key = bucket?.id ?? NO_COLUMN}
       {@const shown = bucket ? (bucket.statuses ?? []) : unmapped}
-      {@const refusal = refusals.get(key)}
+      {@const refusal = refusals.get(key) ?? (drag.id !== null && carriedLane !== lane ? laneRefusal(lane) : undefined)}
       <!-- In lanes the column-less column stands in every lane once any card has no column, so the
            columns keep one position across the lanes. -->
       {#if (bucket !== null || cardsOf(null).length > 0 || unmapped.length > 0) && (!isOneColumn || key === shownKey)}
         <!-- The column as a drop zone. `elementFromPoint` reads this while a card is being carried
              across the board, which is why it is the whole column rather than the list of cards:
              an empty column is a destination too. -->
-        <div class="zone" data-column-zone={bucket?.id ?? 'none'} data-over={drag.id !== null && drag.levelKey === (bucket?.id ?? 'none') ? '' : undefined}>
+        <div class="zone" data-column-zone={zone} data-over={drag.id !== null && drag.levelKey === zone ? '' : undefined}>
           <BucketColumn
             name={bucket?.name ?? noColumnName}
-            count={countOf(bucketId) ?? cards.length}
+            count={lanesBy ? cards.length : (countOf(bucketId) ?? cards.length)}
             wipLimit={showsLimits ? (bucket?.wip_limit ?? null) : null}
             limitLabel={showsLimits && bucket?.wip_limit ? t('app.board.wip', { count: String(countOf(bucketId) ?? cards.length), limit: String(bucket.wip_limit) }) : undefined}
             overLimitLabel={t('app.board.over_limit')}
@@ -1009,7 +1141,7 @@
             isFolded={isFoldedColumn(key, bucket?.is_done_bucket ?? false) && drag.id === null}
             unfoldLabel={t('app.board.unfold', { name: bucket?.name ?? noColumnName })}
             onunfold={() => (unfolded = { ...unfolded, [key]: true })}
-            refusal={refusal ? t(refusal) : undefined}
+            refusal={refusal ? (refusals.has(key) ? t(refusal) : refusal) : undefined}
           >
             {#snippet actions()}
               <!-- A column's own actions are a **bucket's**: renaming it, its limit, deleting it.
@@ -1044,9 +1176,10 @@
                 animate:flip
                 data-card={card.id}
                 data-column={bucket?.id ?? 'none'}
+                data-zone={zone}
                 data-celebrating={moment && moment.item.id === card.id ? '' : undefined}
                 data-dragging={drag.id === card.id ? '' : undefined}
-                data-shift={shiftOf(card, bucket?.id ?? 'none', cards)}
+                data-shift={shiftOf(card, zone, cards)}
               >
                 <!-- The same pick the list has, and deliberately the same code behind it: one
                      selection across both layouts, drawn only while somebody is selecting, and
@@ -1160,8 +1293,19 @@
       {/if}
     {/each}
     </div>
+    {/if}
     </div>
     {/each}
+    {#if byParent && items.boardHasMoreLanes(collectionId)}
+      <LoadMore
+        label={t('app.view.groups_more', { shown: String(laneGroups.length) })}
+        busyLabel={t('app.entries.loading_more')}
+        hasMore
+        isBusy={isLoadingLanes}
+        {...(lanesFailed ? { failedLabel: t('app.entries.load_more_failed') } : {})}
+        onLoadMore={() => void loadMoreLanes()}
+      />
+    {/if}
 
     <!-- After the columns rather than above them: a new column is added at the end, and the dashed
          column sits where it will appear, as the concept draws it. -->
@@ -1236,6 +1380,47 @@
     {/snippet}
   </Dialog>
 {/if}
+
+{#snippet parentHead(lane: string)}
+  <!-- The lane's head is its parent (UC-WRK-49 check 2): its type, title, state and progress, the
+       title opening it; *Not available* and *Without <level>* are lanes too, named by the level. -->
+  {@const served = laneGroups.find((each) => (each.key ?? '') === lane)}
+  {@const parent = served?.head?.available ? served.head : undefined}
+  {@const look = parent?.level ? parentLanes?.lookOf(parent.level) : undefined}
+  {@const title = parentLaneName(lane)}
+  {@const count = entriesOfLane(lane)}
+  <div class="parent-lane" role="heading" aria-level="2">
+    <GroupHead
+      {title}
+      variant={parent ? 'parent' : lane === UNAVAILABLE ? 'not-available' : 'none'}
+      icon={look?.icon}
+      colorToken={look?.colorToken}
+      href={parent?.id ? `/items/${parent.id}` : undefined}
+      onOpen={parent?.id && onnavigate ? () => onnavigate(`/items/${parent.id}`) : undefined}
+      done={parent?.progress?.done}
+      total={parent?.progress?.total}
+      progressLabel={parent?.progress ? t('app.view.progress', { done: String(parent.progress.done), total: String(parent.progress.total) }) : undefined}
+      isExpanded={!foldedLanes[lane]}
+      toggleLabel={t(foldedLanes[lane] ? 'app.list.unfold_group' : 'app.list.fold_group', { group: title })}
+      onToggle={() => (foldedLanes = { ...foldedLanes, [lane]: !foldedLanes[lane] })}
+    >
+      {#snippet status()}
+        {#if parent}
+          {@const category = parent.status ? workflow?.statuses.find((each) => each.key === parent.status)?.category : undefined}
+          <StateLozenge
+            shape="round"
+            label={parent.status ? statusName(parent.status) : t(parent.is_completed ? 'app.view.done' : 'app.view.open')}
+            tone={parent.status ? (groupTone(category) ?? 'neutral') : parent.is_completed ? 'success' : 'info'}
+          />
+        {/if}
+      {/snippet}
+      {#snippet summary()}
+        <!-- A parent's lane says its progress; the lanes without one say what they hold (#s5). -->
+        {#if !parent}<span>{t('app.view.group_count', { count: String(count), name: (count === 1 ? parentLanes?.shownLook?.name : parentLanes?.shownLook?.plural) ?? '' })}</span>{/if}
+      {/snippet}
+    </GroupHead>
+  </div>
+{/snippet}
 
 <style>
 
@@ -1375,6 +1560,8 @@
   .board[data-lanes] { flex-direction: column; align-items: flex-start; }
   .board[data-lanes] .lane-row { display: flex; flex-direction: column; gap: var(--sp-100); inline-size: max-content; min-inline-size: 100%; box-sizing: border-box; padding-block-end: var(--sp-200); border-block-end: var(--bw-hairline) solid var(--border-subtle); }
   .board[data-lanes] .lane-columns { display: flex; gap: var(--sp-200); align-items: start; }
+  /* A lane by parent is headed across the whole lane, its parent in a box (scene #s5). */
+  .parent-lane { align-self: stretch; border: var(--bw-hairline) solid var(--border-subtle); border-radius: var(--r-md); overflow: hidden; }
   .lane-head { position: sticky; inset-inline-start: 0; align-self: flex-start; margin: 0; font-size: var(--fs-075); color: var(--text-secondary); }
   .lane-head b { color: var(--text-primary); font-weight: var(--fw-semibold); }
   .board {

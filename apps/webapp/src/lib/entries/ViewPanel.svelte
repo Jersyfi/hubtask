@@ -40,6 +40,8 @@
     sortFields: readonly Option[];
     fields: readonly Option[];
     boardFields: readonly Option[];
+    /** The parent a board may be laned by, where the level it shows has one above (UC-WRK-49 check 2). */
+    laneParents?: readonly Option[];
     dateFields: readonly Option[];
     keys: readonly QueryKey[];
     /** How many entries the line keeps, counted by the server for the reader (Q-4, Q-5). */
@@ -76,6 +78,7 @@
     sortFields,
     fields,
     boardFields,
+    laneParents = [],
     dateFields,
     keys,
     total,
@@ -308,8 +311,9 @@
     {#if isBoard && shows('board')}
       <section aria-labelledby="viewcfg-board">
         <h3 id="viewcfg-board">{t('app.viewcfg.board')}</h3>
+        <!-- Lanes before columns, as #s5 draws them: the lanes are what the board is cut by first. -->
+        <Select label={t('app.viewcfg.lanes_by')} options={[{ value: '', label: t('app.viewcfg.no_lanes') }, ...laneParents, ...boardFields]} value={setup.lanesBy} data-lanes-by onchange={(event) => (setup = { ...setup, lanesBy: (event.currentTarget as HTMLSelectElement).value })} />
         <Select label={t('app.viewcfg.columns_by')} options={boardFields} value={setup.columnsBy} onchange={(event) => (setup = { ...setup, columnsBy: (event.currentTarget as HTMLSelectElement).value })} />
-        <Select label={t('app.viewcfg.lanes_by')} options={[{ value: '', label: t('app.viewcfg.no_lanes') }, ...boardFields]} value={setup.lanesBy} data-lanes-by onchange={(event) => (setup = { ...setup, lanesBy: (event.currentTarget as HTMLSelectElement).value })} />
         <Switch label={t('app.viewcfg.limits')} checked={setup.limits} onchange={(event) => (setup = { ...setup, limits: (event.currentTarget as HTMLInputElement).checked })} />
       </section>
     {/if}

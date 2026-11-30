@@ -1,0 +1,214 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright (c) 2026 Jérôme Bastian Winkel
+
+// The board laned by parent (scene #s5): UC-WRK-49 check 2 and, for the parent, UC-WRK-50 check 3.
+// The lanes are the groups of a second read of the board's filter, grouped by `parent`; each head is
+// the parent with its state and progress, *Not available* before *Without Epic*. A drop on another
+// lane writes `:drop-on-group` with `field: parent`, by the pointer and by the keyboard; a lane that
+// takes no card and a refusal of the server say why, naming the level.
+
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { fileURLToPath } from 'node:url';
+import { join, dirname } from 'node:path';
+
+import { sharedChromium } from './browser.mjs';
+import { serve } from './serve.mjs';
+import { BUCKETS, SCRUM_APP, SCRUM_LEVELS } from './fixture.mjs';
+import { productWalk } from './productwalk.mjs';
+
+const DIST = join(dirname(fileURLToPath(import.meta.url)), '..', 'dist');
+const served = await serve(DIST);
+test.after(() => served.close());
+
+const APP = SCRUM_APP;
+const [TODO, DOING] = BUCKETS;
+const entry = (n, title, levelKey, extra = {}) => ({
+  id: `01a0e2e0-0000-7000-8000-0000000059${n}`, type: 'TASK', level: levelKey, title, collection_id: APP.id,
+  parent_id: null, depth: 0, order_key: `a${n}`, version: 1, number: Number(n), completion: { is_completed: false },
+  labels: [], label_ids: [], bucket_id: TODO.id, ...extra,
+});
+const CHECKOUT = entry('01', 'Checkout redesign', 'epic');
+const OFFLINE = entry('02', 'Offline mode', 'epic');
+const HIDDEN = '01a0e2e0-0000-7000-8000-000000005999';
+const stories = () => [
+  entry('11', 'Pay with a saved card', 'story', { parent_id: CHECKOUT.id, depth: 1 }),
+  entry('12', 'Split payment between two cards', 'story', { parent_id: CHECKOUT.id, depth: 1, bucket_id: DOING.id }),
+  entry('13', 'Queue changes while offline', 'story', { parent_id: OFFLINE.id, depth: 1 }),
+  entry('14', 'Wording of the store page', 'story', { parent_id: HIDDEN, depth: 1 }),
+  entry('15', 'Update the store screenshots', 'story'),
+];
+const head = (parent, done, total) => ({
+  id: parent.id, available: true, title: parent.title, collection_id: APP.id, type: parent.type, level: parent.level,
+  status: null, is_completed: false, progress: { done, total },
+});
+const done = { next_cursor: null, has_more: false };
+const group = (key, rows, parentHead = null) => ({ key, head: parentHead, count: rows.length, data: rows, page: done });
+/** The server's lanes: the epics in its order, then Not available, then Without Epic. */
+function lanes(rows) {
+  const groups = [];
+  for (const [epic, progress] of [[CHECKOUT, [5, 8]], [OFFLINE, [2, 6]]]) {
+    const held = rows.filter((row) => row.parent_id === epic.id);
+    if (held.length > 0) groups.push(group(epic.id, held, head(epic, ...progress)));
+  }
+  const hidden = rows.filter((row) => row.parent_id === HIDDEN);
+  if (hidden.length > 0) groups.push(group('UNAVAILABLE', hidden));
+  const without = rows.filter((row) => row.parent_id === null);
+  if (without.length > 0) groups.push(group(null, without));
+  return { json: { data: [], groups, groups_page: done, page: done, total: null } };
+}
+/** The board's columns: one group per bucket, counted. */
+const columns = (rows) => ({
+  json: { data: [], groups: BUCKETS.map((bucket) => group(bucket.id, rows.filter((row) => row.bucket_id === bucket.id))), page: done, total: rows.length },
+});
+const page = (data) => ({ json: { data, groups: [], page: done, total: data.length } });
+const levelOf = (filter) => {
+  if (!filter) return undefined;
+  if (filter.field === 'level') return filter.value;
+  return (filter.nodes ?? []).map(levelOf).find(Boolean);
+};
+
+/** The collection's board, its stories laned by their epic through the view panel. */
+async function board(t, { width = 1440, height = 900, isMobile = false, refuse, empty = false } = {}) {
+  const browser = await sharedChromium(t);
+  const reads = [];
+  const rows = empty ? [] : stories();
+  const walk = await productWalk(browser, {
+    modules: ['WORKFLOWS'], width, height, isMobile,
+    answer: (method, path, query, body) => {
+      if (path === '/levels' && method === 'GET') return { json: { data: SCRUM_LEVELS, release_waiting: false } };
+      if (path === `/containers/${APP.id}` && method === 'GET') return { json: APP };
+      if (path === '/containers' && query.get('parent_id') === APP.parent_id) return { json: { data: [APP], items: [], page: done } };
+      if (path === '/items:query' && body?.scope?.container_id === APP.id) {
+        reads.push(body);
+        const shown = levelOf(body.filter) === 'story' ? rows : [CHECKOUT, OFFLINE, ...rows.filter((row) => row.parent_id === null)];
+        if (body.group_by?.field === 'parent') return lanes(shown);
+        if (body.group_by?.field === 'bucket_id') return columns(shown);
+        return page(shown);
+      }
+      const dropped = /^\/items\/([^/]+):drop-on-group$/.exec(path);
+      if (dropped && method === 'POST') {
+        const row = rows.find((each) => each.id === dropped[1]);
+        if (refuse?.(body)) {
+          return { status: 422, contentType: 'application/problem+json', json: { status: 422, code: 'validation_failed', detail_code: 'items.parent_item_required', params: { item_type: 'TASK', level: 'story' } } };
+        }
+        row.parent_id = body.to === null ? null : body.to;
+        row.depth = body.to === null ? 0 : 1;
+        row.version += 1;
+        return { json: row };
+      }
+      return undefined;
+    },
+  });
+  t.after(walk.close);
+  await walk.page.goto(`${served.origin}/collections/${APP.id}`);
+  await walk.page.getByText('Checkout redesign').first().waitFor({ timeout: 10_000 });
+  // A phone's panel is a sheet of pages, each opened from its first page and left by *Back*.
+  const turnTo = async (id) => {
+    if (!isMobile) return;
+    const back = walk.page.getByRole('button', { name: 'Back', exact: true });
+    if (await back.isVisible()) await back.click();
+    await walk.page.locator(`[data-view-page="${id}"]`).click();
+  };
+  if (isMobile) await walk.page.locator('[data-opener="filter"]').click();
+  await walk.page.locator('[data-opener="view"]:visible').click();
+  await turnTo('layout');
+  await walk.page.locator('[data-layout="KANBAN"]').click();
+  await turnTo('show');
+  await walk.page.getByRole('radio', { name: 'Stories' }).check();
+  await turnTo('board');
+  const lanesBy = walk.page.getByLabel('Lanes by');
+  assert.ok((await lanesBy.locator('option').allTextContents()).includes('Parent (Epic)'), 'Lanes offers the stories\' parent');
+  await lanesBy.selectOption({ label: 'Parent (Epic)' });
+  if (isMobile) await walk.page.keyboard.press('Escape');
+  if (!empty) await walk.page.getByRole('heading', { name: /Without Epic/ }).waitFor({ timeout: 5_000 });
+  return { ...walk, reads, rows };
+}
+
+/** The lanes' heads by their titles, in drawn order. */
+const laneTitles = (page) => page.locator('[data-lane]').evaluateAll((lanes) => lanes.map((lane) => lane.querySelector('[role="heading"] .title')?.textContent.trim()));
+/** The lane a card stands in, by its head's title. */
+const laneOfCard = (page, title) => page.locator('[data-lane]').filter({ has: page.getByRole('link', { name: title, exact: true }) }).locator('[role="heading"] .title').textContent();
+/**
+ * A pointer carried from the middle of one element to the middle of another, as a hand would. The
+ * target is measured once the carry began: a carry unfolds the folded columns.
+ */
+async function carry(page, from, to) {
+  await from.scrollIntoViewIfNeeded();
+  const a = await from.boundingBox();
+  await page.mouse.move(a.x + a.width / 2, a.y + a.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(a.x + a.width / 2, a.y + a.height / 2 + 24, { steps: 4 });
+  const b = await to.boundingBox();
+  await page.mouse.move(b.x + b.width / 2, b.y + b.height / 2, { steps: 12 });
+  await page.mouse.up();
+}
+const zone = (page, laneTitle, column) => page.locator('[data-lane]').filter({ hasText: laneTitle }).locator(`[data-column-zone^="${column}|"]`);
+
+test('chromium: stories laned by their epic, each head the epic with its state and progress, Not available before Without Epic (UC-WRK-49 check 2)', async (t) => {
+  const { page, reads, errors } = await board(t);
+  const asked = reads.find((body) => body.group_by?.field === 'parent');
+  assert.ok(asked, 'the lanes are a read grouped by parent');
+  assert.equal(asked.group_by.limit_per_group, 200);
+  assert.deepEqual(asked.filter, { field: 'level', op: 'EQ', value: 'story' }, 'of the board\'s filter');
+  assert.deepEqual(asked.expand.filter((each) => each === 'progress' || each === 'part_of'), ['progress', 'part_of'], 'the heads carry progress');
+  assert.ok(reads.some((body) => body.group_by?.field === 'bucket_id' && levelOf(body.filter) === 'story'), 'the columns keep their own read');
+
+  assert.deepEqual(await laneTitles(page), ['Checkout redesign', 'Offline mode', 'Not available', 'Without Epic'], 'the epics in the server\'s order, Not available before Without, which names the level');
+  const checkout = page.getByRole('heading').filter({ hasText: 'Checkout redesign' });
+  assert.equal(await checkout.getByRole('link', { name: 'Checkout redesign', exact: true }).getAttribute('href'), `/items/${CHECKOUT.id}`, 'the head opens the epic');
+  assert.match(await checkout.textContent(), /5 of 8/, 'its progress in words');
+  assert.equal(await checkout.getByRole('progressbar').count(), 1, 'and as a bar');
+  assert.match(await checkout.textContent(), /Open/, 'its state as text');
+  assert.doesNotMatch(await checkout.textContent(), /Stor/, 'a parent\'s lane says its progress, not a count');
+  assert.match(await page.getByRole('heading').filter({ hasText: 'Without Epic' }).textContent(), /1 Story/, 'the lane without one says what it holds by the level');
+  assert.equal(await laneOfCard(page, 'Pay with a saved card'), 'Checkout redesign');
+  assert.equal(await laneOfCard(page, 'Split payment between two cards'), 'Checkout redesign', 'in its own column of the lane');
+  assert.equal(await laneOfCard(page, 'Wording of the store page'), 'Not available');
+  assert.equal(await laneOfCard(page, 'Update the store screenshots'), 'Without Epic');
+  assert.deepEqual(errors(), []);
+});
+
+test('chromium: a card dropped on another lane is put under that lane\'s epic (UC-WRK-50 check 3, the parent)', async (t) => {
+  const { page, written, errors } = await board(t, { height: 1600 });
+  const card = page.locator('[data-card]').filter({ hasText: 'Update the store screenshots' });
+  await carry(page, card, zone(page, 'Offline mode', DOING.id));
+  await page.getByRole('link', { name: 'Update the store screenshots', exact: true }).locator('xpath=ancestor::*[@data-lane]').filter({ hasText: 'Offline mode' }).waitFor({ timeout: 5_000 });
+  const drop = written.find((each) => each.path.endsWith(':drop-on-group'));
+  assert.ok(drop, `a drop on another lane writes: ${JSON.stringify(written)}`);
+  assert.deepEqual(drop.body, { field: 'parent', from: null, to: OFFLINE.id });
+  assert.ok(written.some((each) => each.method === 'PATCH' && each.body?.bucket_id === DOING.id), 'and the column it was dropped in');
+  assert.equal(await laneOfCard(page, 'Update the store screenshots'), 'Offline mode', 'the card stands in its new lane');
+  assert.deepEqual(errors(), []);
+});
+
+test('chromium: by the keyboard, Alt with the arrow past a lane\'s last card carries it into the next lane, over Not available (UC-WRK-50 check 3)', async (t) => {
+  const { page, written, errors } = await board(t);
+  await page.getByRole('link', { name: 'Queue changes while offline', exact: true }).focus();
+  await page.keyboard.press('Alt+ArrowDown');
+  await page.getByRole('link', { name: 'Queue changes while offline', exact: true }).locator('xpath=ancestor::*[@data-lane]').filter({ hasText: 'Without Epic' }).waitFor({ timeout: 5_000 });
+  const drop = written.find((each) => each.path.endsWith(':drop-on-group'));
+  assert.deepEqual(drop?.body, { field: 'parent', from: OFFLINE.id, to: null }, 'Without Epic, past Not available');
+  assert.equal(await laneOfCard(page, 'Queue changes while offline'), 'Without Epic');
+  assert.deepEqual(errors(), []);
+});
+
+test('chromium: Not available takes no card, and a refusal of the server names the level (UC-WRK-50 check 3)', async (t) => {
+  const { page, written } = await board(t, { height: 1600, refuse: (body) => body.to === null });
+  const card = page.locator('[data-card]').filter({ hasText: 'Pay with a saved card' });
+  await carry(page, card, zone(page, 'Not available', TODO.id));
+  await page.getByRole('alert').filter({ hasText: 'The Story cannot be put under an entry you may not read.' }).waitFor({ timeout: 5_000 });
+  assert.equal(written.filter((each) => each.path.endsWith(':drop-on-group')).length, 0, 'nothing is written');
+
+  await carry(page, card, zone(page, 'Without Epic', TODO.id));
+  await page.getByRole('alert').filter({ hasText: 'The Story cannot be put in Without Epic.' }).waitFor({ timeout: 5_000 });
+  assert.match(await page.getByRole('alert').textContent(), /has to sit inside another entry/, 'with the server\'s reason');
+  assert.equal(await laneOfCard(page, 'Pay with a saved card'), 'Checkout redesign', 'the card stays');
+});
+
+test('chromium: 390 × 844 — the lanes stand one under the other, each head the epic (UC-WRK-49 check 2)', async (t) => {
+  const { page } = await board(t, { width: 390, height: 844, isMobile: true });
+  assert.deepEqual(await laneTitles(page), ['Checkout redesign', 'Offline mode', 'Not available', 'Without Epic']);
+  const widths = await page.locator('[data-lane]').evaluateAll((lanes) => lanes.map((lane) => lane.getBoundingClientRect().width));
+  assert.ok(widths.every((width) => width <= 390), `a lane fits the phone: ${widths}`);
+});

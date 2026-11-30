@@ -1721,8 +1721,9 @@
               workflow={boardShape}
               {levelOfType}
               showsKey={arrangement?.fields.includes('key') ?? false}
-              lanesBy={lanesBy || undefined}
+              lanesBy={lanesBy === 'parent' && aboveShown.length === 0 ? undefined : lanesBy || undefined}
               laneName={(value) => laneName(lanesBy, value)}
+              parentLanes={lanesBy === 'parent' && aboveShown.length > 0 ? { parentLook: looks.get(aboveShown[0] ?? ''), shownLook: shownKey ? looks.get(shownKey) : undefined, lookOf: (key) => looks.get(key) } : undefined}
               {showsLimits}
             />
           {:else}
@@ -1809,6 +1810,7 @@
       sortFields={sortFields.map((field) => ({ value: field, label: fieldLabel(field) }))}
       fields={listOffer ? offeredFields(listOffer).map((each) => ({ value: each, label: columnLabel(each), isNew: each === 'requester' || each === 'priority' || each === 'sla' || each.startsWith('cf.') })) : []}
       boardFields={boardFields}
+      laneParents={aboveShown.length > 0 ? [{ value: 'parent', label: t('app.view.group_parent', { level: looks.get(aboveShown[0] ?? '')?.name ?? '' }) }] : []}
       dateFields={dateFields}
       keys={queryKeys}
       total={lineCount}

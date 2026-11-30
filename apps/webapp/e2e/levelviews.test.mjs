@@ -13,39 +13,15 @@ import { join, dirname } from 'node:path';
 
 import { sharedChromium } from './browser.mjs';
 import { serve } from './serve.mjs';
-import { COLLECTION } from './fixture.mjs';
+import { SCRUM_APP, SCRUM_LEVELS } from './fixture.mjs';
 import { productWalk } from './productwalk.mjs';
 
 const DIST = join(dirname(fileURLToPath(import.meta.url)), '..', 'dist');
 const served = await serve(DIST);
 test.after(() => served.close());
 
-const level = (key, shape, name, plural, extra = {}) => ({
-  key, shape, system: false, name, plural_name: plural, translations: {}, icon: 'flag', rank: 0,
-  children: [], standalone: false, nests: 0, board: false, hub_id: null, archived: false, version: 1, ...extra,
-});
-const LEVELS = [
-  level('epic', 'TASK', 'Epic', 'Epics', { standalone: true, children: ['story'] }),
-  level('story', 'TASK', 'Story', 'Stories', { standalone: true, children: ['sub_task'], board: true }),
-  level('sub_task', 'WORK_PACKAGE', 'Sub-task', 'Sub-tasks'),
-].map((each, rank) => ({ ...each, rank }));
-const LADDER = [
-  { key: 'epic', shape: 'TASK', name: null, standalone: true, nests: 0, board: false },
-  { key: 'story', shape: 'TASK', name: null, standalone: true, nests: 0, board: true },
-  { key: 'sub_task', shape: 'WORK_PACKAGE', name: null, standalone: false, nests: 0, board: false },
-];
-const APP = {
-  ...COLLECTION, name: 'App development',
-  structure: {
-    preset: null,
-    settings: {
-      levels: [{ type: 'TASK', name: null }, { type: 'WORK_PACKAGE', name: null }], fields: { TASK: { capabilities: ['COMPLETION'] }, WORK_PACKAGE: { capabilities: ['COMPLETION'] } },
-      ladder: LADDER, views: { offered: ['LIST_COLLAPSED', 'LIST_EXPANDED', 'KANBAN'], default: 'LIST_COLLAPSED' }, counts: { figure: 'OPEN', field_key: null },
-      completion: 'MANUAL', capture: [], celebration: 'ALL', automation: [],
-    },
-    sources: { levels: 'COLLECTION' }, locks: {}, counts_clipped: null,
-  },
-};
+const LEVELS = SCRUM_LEVELS;
+const APP = SCRUM_APP;
 const entry = (n, title, levelKey, extra = {}) => ({
   id: `01a0e2e0-0000-7000-8000-0000000049${n}`, type: levelKey === 'sub_task' ? 'WORK_PACKAGE' : 'TASK', level: levelKey, title,
   collection_id: APP.id, parent_id: null, depth: 0, order_key: `a${n}`, version: 1, number: Number(n), completion: { is_completed: false },

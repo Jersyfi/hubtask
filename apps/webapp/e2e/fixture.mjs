@@ -60,6 +60,35 @@ export const BUCKETS = [
   { id: '01a0e2e0-0000-7000-8000-000000000022', collection_id: COLLECTION.id, name: 'Doing', order_key: 'a1', wip_limit: 2, is_done_bucket: false, version: 1 },
   { id: '01a0e2e0-0000-7000-8000-000000000023', collection_id: COLLECTION.id, name: 'Done', order_key: 'a2', wip_limit: null, is_done_bucket: true, version: 1 },
 ];
+const scrumLevel = (key, shape, name, plural, extra = {}) => ({
+  key, shape, system: false, name, plural_name: plural, translations: {}, icon: 'flag', rank: 0,
+  children: [], standalone: false, nests: 0, board: false, hub_id: null, archived: false, version: 1, ...extra,
+});
+/** A Scrum collection's levels, Epic → Story → Sub-task, the story the board's (scenes #s5, #s6). */
+export const SCRUM_LEVELS = [
+  scrumLevel('epic', 'TASK', 'Epic', 'Epics', { standalone: true, children: ['story'] }),
+  scrumLevel('story', 'TASK', 'Story', 'Stories', { standalone: true, children: ['sub_task'], board: true }),
+  scrumLevel('sub_task', 'WORK_PACKAGE', 'Sub-task', 'Sub-tasks'),
+].map((each, rank) => ({ ...each, rank }));
+const SCRUM_LADDER = [
+  { key: 'epic', shape: 'TASK', name: null, standalone: true, nests: 0, board: false },
+  { key: 'story', shape: 'TASK', name: null, standalone: true, nests: 0, board: true },
+  { key: 'sub_task', shape: 'WORK_PACKAGE', name: null, standalone: false, nests: 0, board: false },
+];
+/** The collection of `COLLECTION`'s id with that ladder. */
+export const SCRUM_APP = {
+  ...COLLECTION, name: 'App development',
+  structure: {
+    preset: null,
+    settings: {
+      levels: [{ type: 'TASK', name: null }, { type: 'WORK_PACKAGE', name: null }], fields: { TASK: { capabilities: ['COMPLETION'] }, WORK_PACKAGE: { capabilities: ['COMPLETION'] } },
+      ladder: SCRUM_LADDER, views: { offered: ['LIST_COLLAPSED', 'LIST_EXPANDED', 'KANBAN'], default: 'LIST_COLLAPSED' }, counts: { figure: 'OPEN', field_key: null },
+      completion: 'MANUAL', capture: [], celebration: 'ALL', automation: [],
+    },
+    sources: { levels: 'COLLECTION' }, locks: {}, counts_clipped: null,
+  },
+};
+
 const item = (n, title, extra = {}) => ({ id: `01a0e2e0-0000-7000-8000-0000000000${n}`, type: 'TASK', title, collection_id: COLLECTION.id, parent_id: null, depth: 0, order_key: `a${n}`, version: 1, number: Number(n), completion: { is_completed: false }, labels: [], label_ids: [], ...extra });
 
 /**
@@ -1022,6 +1051,10 @@ export function stub(route) {
   if (figured) return figured;
   const celebrated = celebrationRoute(route, request, url, path);
   if (celebrated) return celebrated;
+  // The workspace's own levels and the workflows' options: none, the three levels Hubtask ships
+  // standing alone; a walk of levels answers its own.
+  if (path.endsWith('/api/v1/levels') && request.method() === 'GET') return route.fulfill({ json: { data: [], release_waiting: false } });
+  if (path.endsWith('/api/v1/tenant/modules/WORKFLOWS/options') && request.method() === 'GET') return route.fulfill({ json: { data: [] } });
   // A place's modules are the workspace's: a walk of the fixture switches none off below it.
   if (/\/api\/v1\/containers\/[^/]+\/modules$/.test(path) && request.method() === 'GET') {
     return route.fulfill({ json: { modules_on: MANIFEST.modules_on ?? [] } });

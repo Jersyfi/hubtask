@@ -366,24 +366,55 @@ class Items {
    * first's. Empty for a list grouped on the client or not at all.
    */
   collectionGroups(containerId: string): readonly ItemGroup[] {
-    const first = this.#levels[`container:${containerId}`];
-    const firstGroups = first?.status === 'ready' ? (first.data.groups ?? []) : [];
-    return [...firstGroups, ...(this.#groupPages[containerId] ?? []).flatMap((each) => each.groups ?? [])];
+    return this.#groupsOf(`container:${containerId}`);
   }
 
   /** Whether a list grouped by a parent has groups after the ones it holds. */
   collectionHasMoreGroups(containerId: string): boolean {
-    return this.#nextGroups(containerId) !== undefined;
+    return this.#nextGroups(`container:${containerId}`) !== undefined;
   }
 
   /** Reads the next groups of a list grouped by a parent and appends them (`groups_page`). */
-  async loadMoreGroups(containerId: string): Promise<void> {
-    const cursor = this.#nextGroups(containerId);
-    const request = this.#requests[`container:${containerId}`];
+  loadMoreGroups(containerId: string): Promise<void> {
+    return this.#loadMoreGroupsOf(`container:${containerId}`);
+  }
+
+  /**
+   * A board's lanes by parent (UC-WRK-49 check 2): a second read of the board's filter, grouped by
+   * `parent` with each head's progress; the board's columns keep their own read.
+   */
+  openLanes(containerId: string, query: ItemsQuery = {}): () => void {
+    return this.#open(`lanes:${containerId}`, level({ container_id: containerId }, { ...query, group: { field: 'parent', limit_per_group: 200 } }));
+  }
+
+  /** The board's lanes in the server's order, the next pages' after the first's. */
+  boardLanes(containerId: string): readonly ItemGroup[] {
+    return this.#groupsOf(`lanes:${containerId}`);
+  }
+
+  /** Whether a board has lanes after the ones it holds. */
+  boardHasMoreLanes(containerId: string): boolean {
+    return this.#nextGroups(`lanes:${containerId}`) !== undefined;
+  }
+
+  /** Reads a board's next lanes and appends them. */
+  loadMoreLanes(containerId: string): Promise<void> {
+    return this.#loadMoreGroupsOf(`lanes:${containerId}`);
+  }
+
+  #groupsOf(key: string): readonly ItemGroup[] {
+    const first = this.#levels[key];
+    const firstGroups = first?.status === 'ready' ? (first.data.groups ?? []) : [];
+    return [...firstGroups, ...(this.#groupPages[key] ?? []).flatMap((each) => each.groups ?? [])];
+  }
+
+  async #loadMoreGroupsOf(key: string): Promise<void> {
+    const cursor = this.#nextGroups(key);
+    const request = this.#requests[key];
     if (!cursor || !request) return;
     const body = request.body as { group_by: Record<string, unknown> };
     const next = { path: request.path, body: { ...body, group_by: { ...body.group_by, groups_cursor: cursor } } };
-    const at = (this.#groupPages[containerId] ?? []).length;
+    const at = (this.#groupPages[key] ?? []).length;
     await new Promise<void>((resolve, reject) => {
       let arrived = false;
       const stop = engine.subscribe<ItemQueryResult>(next, (state) => {
@@ -393,24 +424,24 @@ class Items {
           return;
         }
         if (state.status !== 'ready') return;
-        const pages = [...(this.#groupPages[containerId] ?? [])];
+        const pages = [...(this.#groupPages[key] ?? [])];
         pages[at] = state.data;
-        this.#groupPages = { ...this.#groupPages, [containerId]: pages };
+        this.#groupPages = { ...this.#groupPages, [key]: pages };
         arrived = true;
         resolve();
       });
-      this.#groupStops[containerId] = [...(this.#groupStops[containerId] ?? []), stop];
+      this.#groupStops[key] = [...(this.#groupStops[key] ?? []), stop];
     });
   }
 
-  /** The groups read after a grouped list's first answer, per collection, and how to stop them. */
+  /** The groups read after a grouped read's first answer, by the read's key, and how to stop them. */
   #groupPages = $state<Record<string, readonly ItemQueryResult[]>>({});
   #groupStops: Record<string, (() => void)[]> = {};
 
-  #nextGroups(containerId: string): string | undefined {
-    const first = this.#levels[`container:${containerId}`];
+  #nextGroups(key: string): string | undefined {
+    const first = this.#levels[key];
     if (first?.status !== 'ready' || (first.data.groups ?? []).length === 0) return undefined;
-    const last = this.#groupPages[containerId]?.at(-1) ?? first.data;
+    const last = this.#groupPages[key]?.at(-1) ?? first.data;
     return last.groups_page?.next_cursor ?? undefined;
   }
 
@@ -425,11 +456,10 @@ class Items {
 
   #open(key: string, request: { path: string; body: unknown }): () => void {
     this.#requests[key] = request;
-    if (key.startsWith('container:')) {
-      const containerId = key.slice('container:'.length);
-      for (const stop of this.#groupStops[containerId] ?? []) stop();
-      delete this.#groupStops[containerId];
-      const { [containerId]: _gone, ...rest } = this.#groupPages;
+    if (this.#groupStops[key] || this.#groupPages[key]) {
+      for (const stop of this.#groupStops[key] ?? []) stop();
+      delete this.#groupStops[key];
+      const { [key]: _gone, ...rest } = this.#groupPages;
       this.#groupPages = rest;
     }
     return engine.subscribe<ItemQueryResult>(request, (next) => {
@@ -551,6 +581,20 @@ class Items {
       'POST',
       `/items/${id}:drop`,
       { ...(bucketId ? { bucket_id: bucketId } : {}), ...(step ? { step } : {}) },
+      { ifMatch: etagFor(version), idempotencyKey: crypto.randomUUID(), invalidates: [...touchesOf(id), '/items'] },
+    );
+  }
+
+  /**
+   * Drops an entry onto a group of a board (`:drop-on-group`, UC-WRK-50 check 3): the server writes
+   * the grouped field through the entry's own operation and refuses with that operation's code.
+   * `to` null is the group without a value.
+   */
+  async dropOnGroup(id: string, field: string, from: string | null, to: string | null, version: number): Promise<WorkItem> {
+    return engine.mutate<WorkItem>(
+      'POST',
+      `/items/${id}:drop-on-group`,
+      { field, from, to },
       { ifMatch: etagFor(version), idempotencyKey: crypto.randomUUID(), invalidates: [...touchesOf(id), '/items'] },
     );
   }
