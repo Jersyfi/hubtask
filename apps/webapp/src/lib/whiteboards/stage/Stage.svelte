@@ -421,6 +421,7 @@
     view={store.view}
     isLifted={store.view.zoom >= LIFTED_FROM}
     isGridOn={store.isGridOn}
+    isMoving={gesture?.kind === 'move' && !gesture.isStill}
     {shown}
     {ctx}
     votes={results.counts}

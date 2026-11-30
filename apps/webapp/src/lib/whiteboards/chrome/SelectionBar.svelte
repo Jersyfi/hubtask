@@ -215,12 +215,12 @@
       {@const icon = isAlign ? ALIGN_ICONS[ALIGNS[0] ?? "top"] : DISTRIBUTE_ICONS.x}
       {@const name = t(isAlign ? 'app.whiteboards.align' : 'app.whiteboards.distribute')}
       {#if isAlign}
-        <Popover label={name} bind:isOpen={isAligning} placement={{ side: 'block-start', align: 'start' }}>
+        <Popover label={name} bind:isOpen={isAligning} placement={{ side: 'block-end', align: 'start' }}>
           {#snippet trigger(props)}{#if isFoot}<IconButton size="sm" {icon} label={name} {...props} />{:else}<Button size="sm" tone="subtle" {icon} aria-label={name} {...props}>{@render caret()}</Button>{/if}{/snippet}
           {@render arranging()}
         </Popover>
       {:else}
-        <Popover label={name} bind:isOpen={isDistributing} placement={{ side: 'block-start', align: 'start' }}>
+        <Popover label={name} bind:isOpen={isDistributing} placement={{ side: 'block-end', align: 'start' }}>
           {#snippet trigger(props)}{#if isFoot}<IconButton size="sm" {icon} label={name} {...props} />{:else}<Button size="sm" tone="subtle" {icon} aria-label={name} {...props}>{@render caret()}</Button>{/if}{/snippet}
           {@render arranging()}
         </Popover>
@@ -292,7 +292,8 @@
   .caret :global(svg) { inline-size: var(--fs-075); block-size: var(--fs-075); }
   .colours { display: grid; gap: var(--sp-100); }
   .arrange { display: grid; gap: var(--sp-050); }
-  .arrange-head { margin: 0; color: var(--text-secondary); font-size: var(--fs-075); font-weight: var(--fw-semibold); }
+  /* Below the bar, over the choice, as scene arrange draws it; the headings as the colour popover's. */
+  .arrange-head { margin: 0; font-size: var(--fs-090); font-weight: var(--fw-semibold); }
   .arrange-row { display: flex; gap: var(--sp-025); }
   .colours-head { margin: 0; font-size: var(--fs-090); font-weight: var(--fw-semibold); }
   .colours-head span { color: var(--text-secondary); font-weight: var(--fw-regular); }

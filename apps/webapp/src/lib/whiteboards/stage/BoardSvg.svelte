@@ -40,6 +40,8 @@
     /** Where an object's vote count stands: aside from a pin at the same corner. */
     voteX: (e: Element) => number;
     guides: readonly Guide[];
+    /** A choice is being moved: a chosen frame keeps its edge, which the hidden selection box drew. */
+    isMoving: boolean;
     /** The equal gaps a moving choice stands at, with their measure (§5.7). */
     gaps: readonly Gap[];
     /** A frame being drawn by dragging, its two corners on the board. */
@@ -60,7 +62,7 @@
   }
 
   const {
-    view, isLifted, isGridOn, shown, ctx, votes, voteX, guides, gaps, framing, drafting, marquee, pen, connecting, handled, isWritable, onhandle, pins, openThread, onpin, peers,
+    view, isLifted, isGridOn, isMoving, shown, ctx, votes, voteX, guides, gaps, framing, drafting, marquee, pen, connecting, handled, isWritable, onhandle, pins, openThread, onpin, peers,
   }: Props = $props();
 
   const RENDERERS: Record<ElementKind, Component<{ element: Element; ctx: RenderContext }>> = {
@@ -68,7 +70,7 @@
   };
 </script>
 
-<g class="layers" class:lifted={isLifted}>
+<g class="layers" class:lifted={isLifted} class:moving={isMoving}>
   <defs>
     <marker id="wb-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
       <path d="M 0 0 L 10 5 L 0 10 z" class="head" />
@@ -118,6 +120,7 @@
     .frame-name { fill: var(--text-secondary); font-size: var(--fs-100); font-weight: var(--fw-semibold); }
     /* Chosen, the selection's outline is the frame's one line and its name stands in the accent (scene select). */
     .frame.chosen > path { stroke: none; }
+    .moving .frame.chosen > path { stroke: var(--accent-primary); stroke-width: 1.5; vector-effect: non-scaling-stroke; }
     .frame.chosen .frame-name { fill: var(--accent-primary); }
     .frame-glyph { color: var(--text-secondary); stroke-width: var(--bw-ring); }
     .frame.chosen .frame-glyph { color: var(--accent-primary); }

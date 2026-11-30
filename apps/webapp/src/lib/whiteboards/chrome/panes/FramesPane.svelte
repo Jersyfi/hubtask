@@ -7,7 +7,7 @@
   // Alt+↑ and Alt+↓ on the focused row, a list's rank keys (§10.3, WCAG 2.5.7), which write every
   // frame's `slide`.
   import { tick } from 'svelte';
-  import { IconButton, Input, Menu, type MenuItem } from '@hubtask/design-system/components';
+  import { IconButton, Input, Kbd, Menu, type MenuItem } from '@hubtask/design-system/components';
   import { box, fit, withinFrame, type Element } from '@hubtask/whiteboard';
 
   import { t } from '../../../i18n/i18n.svelte.ts';
@@ -22,6 +22,9 @@
   let renaming = $state<string | undefined>(undefined);
   let draft = $state('');
 
+  /** The lead's words around its keys, each key drawn as a key (scene frames). */
+  const MARK = '\u0000';
+  const lead = $derived(t('app.whiteboards.frames_order', { keys: MARK }).split(MARK));
   const nameOf = (frame: Element) => frame.text || t('app.whiteboards.kind_frame');
 
   function actsOf(at: number): MenuItem[] {
@@ -64,7 +67,9 @@
 </script>
 
 {#if frames.length > 0 && store.writable}
-  <p class="quiet small lead">{t('app.whiteboards.frames_order', { keys: `${keys('frames.up')?.drawn.join(' ')} ${keys('frames.down')?.drawn.join(' ')}` })}</p>
+  <p class="quiet small lead">
+    {lead[0]}<Kbd size="sm">{keys('frames.up')?.drawn.join(' ')}</Kbd> <Kbd size="sm">{keys('frames.down')?.drawn.join(' ')}</Kbd>{lead[1] ?? ''}
+  </p>
 {/if}
 <ol class="rows" aria-label={t('app.whiteboards.frames')}>
   {#each frames as frame, at (frame.id)}
@@ -112,6 +117,7 @@
   .row.choice { border: 0; background: none; font: inherit; text-align: start; cursor: pointer; }
   .row.choice:hover { background: var(--bg-surface-hover); }
   .row.choice:focus-visible { outline: var(--bw-ring) solid var(--focus-ring); outline-offset: calc(-1 * var(--bw-ring)); }
-  .number { display: inline-grid; place-items: center; inline-size: var(--sp-300); block-size: var(--sp-300); border-radius: var(--r-md); background: var(--bg-surface-sunken); color: var(--text-primary); font-size: var(--fs-075); font-weight: var(--fw-semibold); font-variant-numeric: tabular-nums; }
+  /* The place stands plain in the secondary tone, as scene frames draws it. */
+  .number { min-inline-size: var(--sp-150); color: var(--text-secondary); font-family: var(--font-mono); font-size: var(--fs-075); text-align: end; font-variant-numeric: tabular-nums; }
   .item:has(.number + :global(*)) > .number { margin-inline-start: var(--sp-100); }
 </style>
