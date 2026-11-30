@@ -53,6 +53,8 @@ export interface ItemsQuery {
   readonly group?: { readonly field: string; readonly limit_per_group: number; readonly groups_cursor?: string };
   /** The tree a filter narrows: every level at once, with the ancestors of what it keeps (UC-WRK-49 check 3). */
   readonly withAncestors?: boolean;
+  /** A board's cards with their children's progress and their parent in another place (UC-WRK-49 check 4). */
+  readonly withParents?: boolean;
 }
 
 /** A list grouped by the server: by the parent or a level above (UC-WRK-49 check 2). */
@@ -125,7 +127,7 @@ function board(containerId: string, query: ItemsQuery): { path: string; body: un
       ...(query.group ? { group_by: query.group } : {}),
       sort: query.sort ?? MANUAL,
       ...(query.filter ? { filter: query.filter } : {}),
-      expand: ['labels', 'counts'],
+      expand: query.withParents ? ['labels', 'counts', 'progress', 'part_of'] : ['labels', 'counts'],
       count: 'exact',
     },
   };
@@ -386,6 +388,27 @@ class Items {
    */
   openLanes(containerId: string, query: ItemsQuery = {}): () => void {
     return this.#open(`lanes:${containerId}`, level({ container_id: containerId }, { ...query, group: { field: 'parent', limit_per_group: 200 } }));
+  }
+
+  /**
+   * The parents of a board's cards where it has no lanes by parent (UC-WRK-49 check 4): a card
+   * carries its parent's id, not its title, so the board's filter is read once more grouped by
+   * `parent`, one row a group, for the heads alone (choice 542 of S7).
+   */
+  openParents(containerId: string, query: ItemsQuery = {}): () => void {
+    return this.#open(`parents:${containerId}`, level({ container_id: containerId }, { ...query, group: { field: 'parent', limit_per_group: 1 } }));
+  }
+
+  /** The heads of a board's parents, and whether every group of them is read. */
+  boardParents(containerId: string): { readonly groups: readonly ItemGroup[]; readonly isComplete: boolean } {
+    const key = `parents:${containerId}`;
+    return { groups: this.#groupsOf(key), isComplete: this.#levels[key]?.status === 'ready' && this.#nextGroups(key) === undefined };
+  }
+
+  /** Whether a board laned by parent has read every lane. */
+  boardLanesComplete(containerId: string): boolean {
+    const key = `lanes:${containerId}`;
+    return this.#levels[key]?.status === 'ready' && this.#nextGroups(key) === undefined;
   }
 
   /** The board's lanes in the server's order, the next pages' after the first's. */

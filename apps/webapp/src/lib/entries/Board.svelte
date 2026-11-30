@@ -25,6 +25,7 @@
     Dialog,
     EmptyState,
     GroupHead,
+    ParentChip,
     IconButton,
     Icon,
     LabelChip,
@@ -59,7 +60,8 @@
   import { goesOverLimit } from './wip.ts';
   import { laneOf, lanesOf } from '../data/viewquery.ts';
   import { groupTone } from '../servicedesk/queues.ts';
-  import type { LevelLook } from './viewshow.ts';
+  import { shapeIcon, type LevelLook } from './viewshow.ts';
+  import { cardParentOf } from './cardparent.ts';
   import { NO_COLUMN, columnRefusals, unmappedStatuses } from './boardlevel.ts';
   import StateChip from './StateChip.svelte';
   import EntryMark from './EntryMark.svelte';
@@ -144,6 +146,11 @@
     /** Whether the columns show their WIP limits (the panel's *Limits je Spalte*). */
     showsLimits?: boolean;
     /**
+     * In a place with levels (scene #s5, UC-WRK-49 check 4): each level's look, by key. A card then
+     * carries its level's tile, its parent's chip and its children's progress.
+     */
+    cardLook?: (key: string) => LevelLook | undefined;
+    /**
      * Why the reader's role may not change this card, or nothing where it may (UC-WRK-22 checks
      * 1, 2): such a card is not carried, ranked or moved between columns, and its menu offers only
      * a copy where the reader may create one.
@@ -191,7 +198,12 @@
     showsLimits = true,
     columnsCarry,
     columnName,
+    cardLook,
   }: Props = $props();
+  /** Whether the cards carry their parent and progress: in a place with levels. */
+  const withParents = $derived(cardLook !== undefined);
+  /** The board's read: with each card's progress and parent in another place where it draws them. */
+  const boardQuery = $derived(withParents ? { ...query, withParents: true } : query);
   // The collection the cards' keys are read from (ticket.ts).
   const keyedCollection = $derived(containers.find(collectionId));
 
@@ -215,7 +227,7 @@
 
   $effect(() => {
     const wanted = collectionId;
-    const asked = query;
+    const asked = boardQuery;
     return untrack(() => {
       const stops = [
         buckets.open(wanted),
@@ -242,6 +254,15 @@
         for (const stop of stops) stop();
       };
     });
+  });
+
+  // Without lanes by parent, a card's parent is named from one read of the parents' heads, of
+  // the same filter (choice 542 of S7); laned by parent, from the lanes' own heads.
+  $effect(() => {
+    const wanted = collectionId;
+    const asked = query;
+    if (!withParents || byParent) return;
+    return untrack(() => items.openParents(wanted, { ...(asked?.filter ? { filter: asked.filter } : {}), ...(asked?.sort ? { sort: asked.sort } : {}) }));
   });
 
   const groups = $derived(items.boardGroups(collectionId));
@@ -429,6 +450,13 @@
   /** Laned by parent: the lanes are the server's groups, not values read off the cards. */
   const byParent = $derived(lanesBy === 'parent' && parentLanes !== undefined);
   const laneGroups = $derived(byParent ? items.boardLanes(collectionId) : []);
+  const parentHeads = $derived(
+    !withParents ? undefined
+      : byParent ? { groups: laneGroups, isComplete: items.boardLanesComplete(collectionId) }
+        : items.boardParents(collectionId),
+  );
+  /** A card's children done and in all, where it has children and the board draws them. */
+  const progressOf = (card: WorkItem) => (withParents && card.progress && card.progress.total > 0 ? card.progress : undefined);
   /** The lane each card was answered in; '' is the lane without a parent. */
   const laneByCard = $derived(new Map(laneGroups.flatMap((group) => group.data.map((row) => [row.id, group.key ?? ''] as const))));
   /** A card's lane: the group it was answered in, else its parent; a value of the lanes' field otherwise. */
@@ -1161,7 +1189,7 @@
 {#if boardState === undefined || boardState.status === 'loading' || boardState.status === 'idle'}
   <div aria-busy="true"><Skeleton lines={3} shape="block" /></div>
 {:else if failure}
-  <FailureState problem={failure} onRetry={() => items.openBoard(collectionId, query)()} />
+  <FailureState problem={failure} onRetry={() => items.openBoard(collectionId, boardQuery)()} />
 {:else if columns.length === 0 && cardsOf(null).length === 0}
   <ReplicaMark state={boardState} />
   <!-- §4.1: say what this place is for, and offer the one action. A board with no columns that
@@ -1472,9 +1500,24 @@
                 {#if moment && moment.item.id === card.id}
                   <CelebrationSlot current={moment} />
                 {/if}
+                {#snippet cardParent()}
+                  {@const named = parentHeads ? cardParentOf(card, parentHeads.groups, parentHeads.isComplete) : undefined}
+                  {#if named?.variant === 'parent'}
+                    {@const parentLook = named.level ? cardLook?.(named.level) : undefined}
+                    <ParentChip title={named.title} icon={parentLook?.icon ?? shapeIcon(named.type)} colorToken={parentLook?.colorToken} href={`/items/${named.id}`} onOpen={onnavigate ? () => onnavigate(`/items/${named.id}`) : undefined} />
+                  {:else if named}
+                    <ParentChip variant={named.variant} title={t(named.variant === 'none' ? 'app.view.no_parent' : 'app.view.not_available')} />
+                  {/if}
+                {/snippet}
                 <WorkItemCard
                   title={card.title}
                   href={`/items/${card.id}`}
+                  levelIcon={card.level ? cardLook?.(card.level)?.icon : undefined}
+                  levelColorToken={card.level ? cardLook?.(card.level)?.colorToken : undefined}
+                  done={progressOf(card)?.done}
+                  total={progressOf(card)?.total}
+                  progressLabel={progressOf(card) ? t('app.view.progress', { done: String(progressOf(card)?.done), total: String(progressOf(card)?.total) }) : undefined}
+                  parent={parentHeads ? cardParent : undefined}
                   onOpen={onopen ? () => onopen(card.id) : undefined}
                   isCurrent={currentId === card.id}
                   pendingLabel={queue.isPending(card.id) ? t('app.sync.pending_entry') : undefined}
@@ -1504,7 +1547,7 @@
                     {#if cardChip}<StateChip bind:this={chips[card.id]} item={card} chip={cardChip} disabledReason={stateRefusal(card)} onfailure={(message) => (writeFailure = { message } as never)} />{/if}
                     {#if showsKey}<EntryKey collection={keyedCollection} number={card.number} />{/if}
                     <DueMark item={card} />
-                    {#if card.counts && card.counts.parts > 0}
+                    {#if !withParents && card.counts && card.counts.parts > 0}
                       <span class="count"><Icon name="square-check" size="sm" /><span aria-hidden="true">{card.counts.parts_done}/{card.counts.parts}</span><VisuallyHidden>{t('app.board.parts_done', { done: String(card.counts.parts_done), count: String(card.counts.parts) })}</VisuallyHidden></span>
                     {/if}
                     {#if card.counts && card.counts.comments > 0}

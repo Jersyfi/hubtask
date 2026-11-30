@@ -1,11 +1,13 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 Jérôme Bastian Winkel
 
-// The board laned by parent (scene #s5): UC-WRK-49 check 2 and, for the parent, UC-WRK-50 check 3.
+// The board laned by parent (scene #s5): UC-WRK-49 checks 2 and 4 and, for the parent, UC-WRK-50
+// check 3.
 // The lanes are the groups of a second read of the board's filter, grouped by `parent`; each head is
 // the parent with its state and progress, *Not available* before *Without Epic*. A drop on another
 // lane writes `:drop-on-group` with `field: parent`, by the pointer and by the keyboard; a lane that
-// takes no card and a refusal of the server say why, naming the level.
+// takes no card and a refusal of the server say why, naming the level. A card carries its parent's
+// chip and its children's progress (scenes #s5 and #s6e).
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -31,12 +33,13 @@ const entry = (n, title, levelKey, extra = {}) => ({
 const CHECKOUT = entry('01', 'Checkout redesign', 'epic');
 const OFFLINE = entry('02', 'Offline mode', 'epic');
 const HIDDEN = '01a0e2e0-0000-7000-8000-000000005999';
+// What `expand: [progress, part_of]` answers on a card: its children done and in all.
 const stories = () => [
-  entry('11', 'Pay with a saved card', 'story', { parent_id: CHECKOUT.id, depth: 1 }),
-  entry('12', 'Split payment between two cards', 'story', { parent_id: CHECKOUT.id, depth: 1, bucket_id: DOING.id }),
-  entry('13', 'Queue changes while offline', 'story', { parent_id: OFFLINE.id, depth: 1 }),
-  entry('14', 'Wording of the store page', 'story', { parent_id: HIDDEN, depth: 1 }),
-  entry('15', 'Update the store screenshots', 'story'),
+  entry('11', 'Pay with a saved card', 'story', { parent_id: CHECKOUT.id, depth: 1, progress: { done: 2, total: 3 } }),
+  entry('12', 'Split payment between two cards', 'story', { parent_id: CHECKOUT.id, depth: 1, bucket_id: DOING.id, progress: { done: 0, total: 2 } }),
+  entry('13', 'Queue changes while offline', 'story', { parent_id: OFFLINE.id, depth: 1, progress: { done: 1, total: 4 } }),
+  entry('14', 'Wording of the store page', 'story', { parent_id: HIDDEN, depth: 1, progress: { done: 0, total: 0 } }),
+  entry('15', 'Update the store screenshots', 'story', { progress: { done: 1, total: 2 } }),
 ];
 const head = (parent, done, total) => ({
   id: parent.id, available: true, title: parent.title, collection_id: APP.id, type: parent.type, level: parent.level,
@@ -159,7 +162,8 @@ const zone = (page, laneTitle, column) => page.locator('[data-lane]').filter({ h
 
 test('chromium: stories laned by their epic, each head the epic with its state and progress, Not available before Without Epic (UC-WRK-49 check 2)', async (t) => {
   const { page, reads, errors } = await board(t);
-  const asked = reads.find((body) => body.group_by?.field === 'parent');
+  // Before the lanes, the cards' parents were read for their heads alone (choice 542 of S7).
+  const asked = reads.find((body) => body.group_by?.field === 'parent' && body.group_by.limit_per_group !== 1);
   assert.ok(asked, 'the lanes are a read grouped by parent');
   assert.equal(asked.group_by.limit_per_group, 200);
   assert.deepEqual(asked.filter, { field: 'level', op: 'EQ', value: 'story' }, 'of the board\'s filter');
@@ -255,7 +259,7 @@ test('chromium: a board of epics has no columns of its own: grouped by open and 
   t.after(() => { OFFLINE.completion = { is_completed: false }; });
   const { page, reads, errors } = await board(t, { show: 'Epics', lanes: false });
   await page.locator('.board').getByRole('link', { name: 'Offline mode', exact: true }).waitFor({ timeout: 5_000 });
-  const asked = reads.findLast((body) => levelOf(body.filter) === 'epic');
+  const asked = reads.findLast((body) => levelOf(body.filter) === 'epic' && body.group_by?.field !== 'parent');
   assert.equal(asked?.group_by?.field, 'is_completed', `without a workflow the epics are grouped by done: ${JSON.stringify(asked?.group_by)}`);
   assert.equal(await page.getByRole('note').filter({ hasText: 'no columns of its own' }).textContent(), 'Grouped by open and done. This board has no columns of its own: the collection\'s columns carry the Stories.');
   for (const state of ['Open', 'Done']) {
@@ -273,6 +277,59 @@ test('chromium: a board of epics has no columns of its own: grouped by open and 
 test('chromium: the board of the board\'s own level keeps its columns and says nothing (UC-WRK-49 check 1)', async (t) => {
   const { page, reads } = await board(t, { lanes: false });
   await page.getByRole('heading', { name: 'To do', exact: true }).waitFor({ timeout: 5_000 });
-  assert.equal(reads.findLast((body) => levelOf(body.filter) === 'story')?.group_by?.field, 'bucket_id');
+  assert.equal(reads.findLast((body) => levelOf(body.filter) === 'story' && body.group_by?.field !== 'parent')?.group_by?.field, 'bucket_id');
   assert.equal(await page.getByRole('note').filter({ hasText: 'no columns of its own' }).count(), 0);
+});
+
+/** A card on the board, by its title. */
+const cardOf = (page, title) => page.getByRole('article').filter({ has: page.getByRole('link', { name: title, exact: true }) });
+/** A card's parent chip: its words, and where it leads, or null where it leads nowhere. */
+const chipOf = async (page, title) => {
+  const chip = cardOf(page, title).locator('.parent-chip');
+  if ((await chip.count()) !== 1) return [`${await chip.count()} chips`, null];
+  return [(await chip.textContent()).trim(), await chip.getAttribute('href')];
+};
+
+test('chromium: laned by epic, a card shows its epic from the lane\'s head and its children done, Not available without a link (UC-WRK-49 check 4)', async (t) => {
+  const { page, reads, errors } = await board(t);
+  const asked = reads.findLast((body) => body.group_by?.field === 'bucket_id');
+  assert.deepEqual(asked.expand.filter((each) => each === 'progress' || each === 'part_of'), ['progress', 'part_of'], 'the board\'s read carries each card\'s progress and parent');
+  await cardOf(page, 'Pay with a saved card').waitFor({ timeout: 5_000 });
+  assert.deepEqual(await chipOf(page, 'Pay with a saved card'), ['Checkout redesign', `/items/${CHECKOUT.id}`], 'the card names its epic and leads to it');
+  assert.deepEqual(await chipOf(page, 'Queue changes while offline'), ['Offline mode', `/items/${OFFLINE.id}`]);
+  assert.deepEqual(await chipOf(page, 'Wording of the store page'), ['Not available', null], 'an epic the reader may not read: no link, no id (P-05)');
+  assert.deepEqual(await chipOf(page, 'Update the store screenshots'), ['No parent', null], 'a story without an epic says so');
+  const pay = cardOf(page, 'Pay with a saved card');
+  assert.match(await pay.textContent(), /2 of 3/, 'its children done, in words');
+  assert.equal(await pay.getByRole('progressbar', { name: '2 of 3' }).count(), 1, 'and as a bar');
+  assert.equal(await cardOf(page, 'Wording of the store page').getByRole('progressbar').count(), 0, 'no bar without children');
+  assert.equal(await pay.locator('.footer .count svg').count(), 0, 'the progress, not the parts\' count a second time');
+  assert.deepEqual(errors(), []);
+});
+
+test('chromium: not laned, a card names its epic from one read of the parents (UC-WRK-49 check 4)', async (t) => {
+  const { page, reads, errors } = await board(t, { lanes: false });
+  await cardOf(page, 'Pay with a saved card').waitFor({ timeout: 5_000 });
+  await cardOf(page, 'Pay with a saved card').locator('.parent-chip', { hasText: 'Checkout redesign' }).waitFor({ timeout: 5_000 }).catch(() => undefined);
+  const parents = reads.filter((body) => body.group_by?.field === 'parent' && levelOf(body.filter) === 'story');
+  assert.equal(parents.length, 1, 'one read of the stories\' parents');
+  assert.equal(parents[0].group_by.limit_per_group, 1, 'which asks for the heads, not the cards');
+  assert.deepEqual(parents[0].filter, { field: 'level', op: 'EQ', value: 'story' }, 'of the board\'s filter');
+  assert.deepEqual(await chipOf(page, 'Pay with a saved card'), ['Checkout redesign', `/items/${CHECKOUT.id}`]);
+  assert.deepEqual(await chipOf(page, 'Wording of the store page'), ['Not available', null]);
+  assert.deepEqual(await chipOf(page, 'Update the store screenshots'), ['No parent', null]);
+  assert.deepEqual(errors(), []);
+});
+
+test('chromium: a board of epics shows each epic\'s parent in another place, or No parent (UC-WRK-49 check 4, scene #s6e)', async (t) => {
+  CHECKOUT.part_of = { id: '01a0e2e0-0000-7000-8000-0000000059a1', available: true, title: 'Faster checkout everywhere', collection_id: '01a0e2e0-0000-7000-8000-0000000059a2', type: 'TASK', level: 'initiative' };
+  CHECKOUT.progress = { done: 5, total: 8 };
+  t.after(() => { delete CHECKOUT.part_of; delete CHECKOUT.progress; });
+  const { page, errors } = await board(t, { show: 'Epics', lanes: false });
+  await cardOf(page, 'Checkout redesign').waitFor({ timeout: 5_000 });
+  await cardOf(page, 'Offline mode').locator('.parent-chip').waitFor({ timeout: 5_000 }).catch(() => undefined);
+  assert.deepEqual(await chipOf(page, 'Checkout redesign'), ['Faster checkout everywhere', '/items/01a0e2e0-0000-7000-8000-0000000059a1'], 'the parent in another place, by its title');
+  assert.deepEqual(await chipOf(page, 'Offline mode'), ['No parent', null]);
+  assert.match(await cardOf(page, 'Checkout redesign').textContent(), /5 of 8/);
+  assert.deepEqual(errors(), []);
 });

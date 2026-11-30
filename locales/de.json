@@ -6943,6 +6943,7 @@
   "app.view.level_above": "eine Ebene darüber",
   "app.view.tree_matches": "{count, plural, one {# Eintrag passt} other {# Einträge passen}}. Die Vorfahren der Treffer bleiben stehen, abgeschwächt.",
   "app.view.without_level": "Ohne {level}",
+  "app.view.no_parent": "Kein übergeordneter Eintrag",
   "app.view.not_available": "Nicht verfügbar",
   "app.view.open": "Offen",
   "app.view.done": "Erledigt",

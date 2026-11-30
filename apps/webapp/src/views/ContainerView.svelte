@@ -1143,6 +1143,8 @@
     container?.structure?.settings.ladder ?? [], levelRows.inUse, messages.locale, t,
     (level) => levelColour(level, entryTypes.all.filter((type) => !type.archived && (type.level_key ?? type.level) === (level.system ? level.shape : level.key)), labelTokens),
   ));
+  /** A level's look by key, for the cards of a place with levels (UC-WRK-49 check 4). */
+  const lookOfLevel = (key: string) => looks.get(key);
   /** The level the view shows and those above it, nearest first: what a list may be grouped by. */
   const shownKey = $derived(shownLevel(line));
   const aboveShown = $derived(levelsAbove(container?.structure?.settings.ladder ?? [], shownKey));
@@ -1735,6 +1737,7 @@
               {showsLimits}
               {columnsCarry}
               columnName={(value) => laneName(boardColumns.field, value)}
+              cardLook={(container.structure?.settings.ladder ?? []).length > 0 ? lookOfLevel : undefined}
             />
           {:else}
             <!-- Read-only follows the container: an archived collection's entries are read-only with

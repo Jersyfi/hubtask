@@ -6943,6 +6943,7 @@
   "app.view.level_above": "a level above",
   "app.view.tree_matches": "{count, plural, one {# entry matches} other {# entries match}}. The ancestors of the matches are kept, shown dimmed.",
   "app.view.without_level": "Without {level}",
+  "app.view.no_parent": "No parent",
   "app.view.not_available": "Not available",
   "app.view.open": "Open",
   "app.view.done": "Done",

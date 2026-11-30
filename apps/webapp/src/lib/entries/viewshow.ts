@@ -65,6 +65,9 @@ export interface LevelLook {
 
 const SHAPE_ICONS: Readonly<Record<string, IconName>> = { TASK: 'task', WORK_PACKAGE: 'work-package', ACTIVITY: 'activity' };
 
+/** The symbol of a level's shape: for a level this place's ladder does not hold. */
+export const shapeIcon = (shape: string | undefined): IconName => SHAPE_ICONS[shape ?? ''] ?? 'tag';
+
 /** Each ladder level's look, by key: the place's own name first, as *Show* names it. */
 export function levelLooks(
   ladder: readonly LadderLevel[],
