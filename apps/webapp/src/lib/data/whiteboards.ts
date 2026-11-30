@@ -85,8 +85,12 @@ const MAX_URL_LENGTH = 2048;
  * the server refuses would stop every later save of the board.
  */
 export function linkAddress(typed: string): string | undefined {
+  const text = typed.trim();
+  // A host without a scheme, `example.org/plan`, is taken as an https address; a word without a dot is no address.
+  const hasScheme = /^[a-z][a-z0-9+.-]*:/iu.test(text);
+  if (!hasScheme && (/\s/u.test(text) || !/^[^/]+\.[^/.]+/u.test(text))) return undefined;
   try {
-    const url = new URL(typed.trim());
+    const url = new URL(hasScheme ? text : `https://${text}`);
     if ((url.protocol !== 'https:' && url.protocol !== 'http:') || !url.host) return undefined;
     return url.href.length <= MAX_URL_LENGTH ? url.href : undefined;
   } catch {

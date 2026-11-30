@@ -147,11 +147,16 @@ test('pictures and files carried onto a board - pasted from another or imported 
   assert.deepEqual(failed, ['m2']);
 });
 
-test('a web link is kept as an address the server takes: a space in it encoded, anything but http(s) or too long refused', () => {
+test('a web link is kept as an address the server takes: a space in it encoded, anything but http(s) or too long refused; a host alone taken as https', () => {
   assert.equal(linkAddress(' https://example.com/our plan '), 'https://example.com/our%20plan');
   assert.equal(linkAddress('http://example.com'), 'http://example.com/');
   assert.equal(linkAddress('javascript:alert(1)'), undefined);
-  assert.equal(linkAddress('example.com'), undefined);
+  // An address without a scheme is a web address (as the sign-in takes a workspace's); words are none.
+  assert.equal(linkAddress('example.org'), 'https://example.org/');
+  assert.equal(linkAddress('de.wikipedia.org/wiki/Kafka_(Begriffsklärung)'), 'https://de.wikipedia.org/wiki/Kafka_(Begriffskl%C3%A4rung)');
+  assert.equal(linkAddress('kein link'), undefined);
+  assert.equal(linkAddress('localhost'), undefined);
+  assert.equal(linkAddress('mailto:a@example.org'), undefined);
   assert.equal(linkAddress(''), undefined);
   assert.equal(linkAddress(`https://example.com/${'a'.repeat(2048)}`), undefined);
 });
