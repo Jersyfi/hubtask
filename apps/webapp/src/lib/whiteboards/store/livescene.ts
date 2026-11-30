@@ -11,7 +11,7 @@
 
 import {
   Board, CONNECTOR_REACH, Doc, Facilitation, GridIndex, PEN_WIDTH, SceneIndex, box, connectorPoints, culled, hit, visibleBox,
-  type Box, type Element, type Point, type Ranked, type Viewport,
+  type Box, type Element, type Order, type Point, type Ranked, type Viewport,
 } from '@hubtask/whiteboard';
 
 /** How far from its box a press may still hit an object: a stroke's reach or a connector's. */
@@ -88,6 +88,40 @@ export class LiveScene {
     const seen = visibleBox(view);
     const area = { left: seen.left - margin, top: seen.top - margin, right: seen.right + margin, bottom: seen.bottom + margin };
     return culled(this.#ranked(this.#grid.within(area)), view, margin, this.byId);
+  }
+
+  /** The `z` an order command gives an object within its layer (§5.6). */
+  zFor(id: string, how: Order): number | undefined {
+    return this.#index.zFor(id, how);
+  }
+
+  /**
+   * What moves with objects (§5.5): each of them, and what a frame among them holds - every
+   * object whose box lies wholly in it, nested frames and theirs included, and a connector with
+   * a free end there whose other end is held or free there too.
+   */
+  carried(ids: readonly string[]): string[] {
+    const out = new Set(ids);
+    for (const id of ids) {
+      const frame = this.#index.get(id);
+      if (frame?.kind !== 'FRAME') continue;
+      const area = box(frame);
+      const lines: Element[] = [];
+      for (const each of this.#grid.within(area)) {
+        const e = this.#index.get(each);
+        if (!e || out.has(each)) continue;
+        if (e.kind === 'CONNECTOR') lines.push(e);
+        else if (this.#index.framesHolding(box(e)).includes(frame)) out.add(each);
+      }
+      const inArea = (x: number, y: number) => x >= area.left && x <= area.right && y >= area.top && y <= area.bottom;
+      for (const line of lines) {
+        const start = line.from ? out.has(line.from) : inArea(line.x, line.y);
+        const end = line.to ? out.has(line.to) : inArea(line.x + line.width, line.y + line.height);
+        // A line attached at both ends follows its objects without being moved itself.
+        if (start && end && (!line.from || !line.to)) out.add(line.id);
+      }
+    }
+    return [...out];
   }
 
   #ranked(ids: readonly string[]): Element[] {

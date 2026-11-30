@@ -9,14 +9,14 @@
   // asks for it.
   import { untrack } from 'svelte';
   import { Button, FloatingToolbar, Icon, IconButton, Menu, Popover, SwatchGroup, type MenuItem } from '@hubtask/design-system/components';
-  import { DEFAULT_SIZE, ROUTES, SHAPES, bounds, connectorPoints, isKnownKind, type Element, type Shape } from '@hubtask/whiteboard';
+  import { ALIGNS, DEFAULT_SIZE, ROUTES, SHAPES, bounds, connectorPoints, isKnownKind, type Element, type Shape } from '@hubtask/whiteboard';
 
   import { entryTypes } from '../../data/entrytypes.svelte.ts';
   import { SWATCH_COLOURS } from '../../data/whiteboards.svelte.ts';
   import { viewport } from '../../frame/viewport.svelte.ts';
   import { t } from '../../i18n/i18n.svelte.ts';
   import { barKind, barOf } from '../bars.ts';
-  import { actsOf, keys, runAct, taskNotes, taskWords } from '../objectacts.ts';
+  import { ALIGN_ICONS, DISTRIBUTE_ICONS, actsOf, keys, runAct, taskNotes, taskWords } from '../objectacts.ts';
   import { FRAME_NAME } from '../tools/select.ts';
   import type { BoardStore, Size } from '../store/BoardStore.svelte.ts';
   import TaskDialog from './dialogs/TaskDialog.svelte';
@@ -29,12 +29,16 @@
 
   const { store, collections }: Props = $props();
   /** A move or a resize is under way: the bar steps out of its way. */
-  const isGesturing = $derived((store.gesture?.kind === 'move' && !store.gesture.isStill) || store.gesture?.kind === 'resize');
+  const isGesturing = $derived((store.gesture?.kind === 'move' && !store.gesture.isStill) || store.gesture?.kind === 'resize' || store.gesture?.kind === 'rotate');
   const chosen = $derived(store.chosen);
   const byId = $derived(store.byId);
   const view = $derived(store.view);
 
   let isColouring = $state(false);
+  /** Align's popover and distribute's: one panel with both, as scene arrange draws it under align. */
+  let isAligning = $state(false);
+  let isDistributing = $state(false);
+  const AXES = ['x', 'y'] as const;
   let room = $state<HTMLElement | null>(null);
   let foot = $state<HTMLElement | null>(null);
   /** On a phone the bar's box is the foot's own lower edge: the bar stands on it, inside the foot. */
@@ -53,6 +57,7 @@
   const chosenAll = $derived(store.selected.map((id) => byId.get(id)).filter((e): e is Element => !!e));
   const kind = $derived(barKind(chosenAll));
   const allLocked = $derived(chosenAll.length > 0 && chosenAll.every((e) => e.locked));
+  const laidOut = $derived(chosenAll.filter((e) => e.kind !== 'CONNECTOR'));
   // A text's colour is its words' (`specification.md` §2.3, `color_token`; `specification-client.md` §11.3's row).
   const colourable = $derived(chosenAll.length > 0 && chosenAll.every((e) => e.kind === 'STICKY' || e.kind === 'SHAPE' || e.kind === 'STROKE' || e.kind === 'TEXT' || e.kind === 'FRAME'));
   const sizeable = $derived(chosen && (chosen.kind === 'STICKY' || chosen.kind === 'SHAPE' || chosen.kind === 'TEXT'));
@@ -61,7 +66,8 @@
     if (id === 'text.size') return !!sizeable;
     if (id === 'task.make') return notesToTurn.length > 0;
     if (id === 'card.open') return !!(chosen && store.cardOf(chosen)?.available);
-    if (id === 'arrange.align') return chosenAll.some((e) => !e.locked);
+    if (id === 'arrange.align') return laidOut.length > 1 && laidOut.some((e) => !e.locked);
+    if (id === 'arrange.distribute') return laidOut.length > 2 && laidOut.some((e) => !e.locked);
     return true;
   }) : []);
   const items = $derived(row.filter((id) => id !== 'more'));
@@ -121,13 +127,16 @@
   const LABELS: Record<string, string> = {
     colour: 'app.whiteboards.colour', 'shape.fill': 'app.whiteboards.colour', 'text.size': 'app.whiteboards.size', 'shape.outline': 'app.whiteboards.shape',
     'connector.route': 'app.whiteboards.route', 'task.make': 'app.whiteboards.make_entry', 'file.open': 'app.whiteboards.file_open_button',
-    'link.address': 'app.whiteboards.link_address', 'card.open': 'app.whiteboards.card_open_entry', 'arrange.align': 'app.whiteboards.align_top',
+    'link.address': 'app.whiteboards.link_address', 'card.open': 'app.whiteboards.card_open_entry', 'arrange.align': 'app.whiteboards.align',
+    'arrange.distribute': 'app.whiteboards.distribute',
     group: 'app.whiteboards.group', comment: 'app.whiteboards.comment_here', lock: 'app.whiteboards.lock', 'several.count': 'app.whiteboards.several',
   };
   function chose(id: string) {
     if (!id.startsWith('bar:')) { runAct(store, id); return; }
     const act = id.slice(4);
     if (act === 'colour' || act === 'shape.fill') isColouring = true;
+    else if (act === 'arrange.align') isAligning = true;
+    else if (act === 'arrange.distribute') isDistributing = true;
     else if (act === 'task.make') store.isMakingTask = true;
     else if (act === 'text.size') store.sizeTo(sizeNow === 'L' ? 'S' : sizeNow === 'M' ? 'L' : 'M');
     else run(act);
@@ -139,10 +148,24 @@
     else if (act === 'file.open' && chosen) void store.openFile(chosen.media_id);
     else if (act === 'link.address') runAct(store, 'address');
     else if (act === 'card.open' && chosen) store.openCard(chosen);
-    else if (act === 'arrange.align') store.alignTop(chosenAll);
     else if (act === 'group') runAct(store, chosenAll.some((e) => !!e.group) ? 'ungroup' : 'group');
   }
 </script>
+
+{#snippet arranging()}
+  <div class="arrange" data-board-arrange>
+    <p class="arrange-head" id="board-align-head">{t('app.whiteboards.align')}</p>
+    <div class="arrange-row" role="group" aria-labelledby="board-align-head">
+      {#each ALIGNS as how (how)}<IconButton size="sm" icon={ALIGN_ICONS[how]} label={t(`app.whiteboards.align_${how}`)} onclick={() => { isAligning = false; store.align(how); }} />{/each}
+    </div>
+    {#if laidOut.length > 2}
+      <p class="arrange-head" id="board-distribute-head">{t('app.whiteboards.distribute')}</p>
+      <div class="arrange-row" role="group" aria-labelledby="board-distribute-head">
+        {#each AXES as axis (axis)}<IconButton size="sm" icon={DISTRIBUTE_ICONS[axis]} label={t(`app.whiteboards.distribute_${axis}`)} onclick={() => { isDistributing = false; isAligning = false; store.distributeAll(axis); }} />{/each}
+      </div>
+    {/if}
+  </div>
+{/snippet}
 
 {#snippet caret()}<span class="caret"><Icon name="chevron-down" size="sm" /></span>{/snippet}
 
@@ -187,8 +210,21 @@
       <IconButton size="sm" icon="link" label={t('app.whiteboards.link_address')} onclick={() => run(id)} />
     {:else if id === 'link.address'}
       <Button size="sm" tone="subtle" icon="link" onclick={() => run(id)}>{t('app.whiteboards.link_address')}</Button>
-    {:else if id === 'arrange.align'}
-      <IconButton size="sm" icon="align-start-vertical" label={t('app.whiteboards.align_top')} onclick={() => run(id)} />
+    {:else if id === 'arrange.align' || id === 'arrange.distribute'}
+      {@const isAlign = id === 'arrange.align'}
+      {@const icon = isAlign ? ALIGN_ICONS[ALIGNS[0] ?? "top"] : DISTRIBUTE_ICONS.x}
+      {@const name = t(isAlign ? 'app.whiteboards.align' : 'app.whiteboards.distribute')}
+      {#if isAlign}
+        <Popover label={name} bind:isOpen={isAligning} placement={{ side: 'block-start', align: 'start' }}>
+          {#snippet trigger(props)}{#if isFoot}<IconButton size="sm" {icon} label={name} {...props} />{:else}<Button size="sm" tone="subtle" {icon} aria-label={name} {...props}>{@render caret()}</Button>{/if}{/snippet}
+          {@render arranging()}
+        </Popover>
+      {:else}
+        <Popover label={name} bind:isOpen={isDistributing} placement={{ side: 'block-start', align: 'start' }}>
+          {#snippet trigger(props)}{#if isFoot}<IconButton size="sm" {icon} label={name} {...props} />{:else}<Button size="sm" tone="subtle" {icon} aria-label={name} {...props}>{@render caret()}</Button>{/if}{/snippet}
+          {@render arranging()}
+        </Popover>
+      {/if}
     {:else if id === 'group'}
       <IconButton size="sm" icon="group" label={t(chosenAll.some((e) => !!e.group) ? 'app.whiteboards.ungroup' : 'app.whiteboards.group')} onclick={() => run(id)} />
     {:else if id === 'comment'}
@@ -255,6 +291,9 @@
   .caret { display: inline-flex; margin-inline-start: var(--sp-025); }
   .caret :global(svg) { inline-size: var(--fs-075); block-size: var(--fs-075); }
   .colours { display: grid; gap: var(--sp-100); }
+  .arrange { display: grid; gap: var(--sp-050); }
+  .arrange-head { margin: 0; color: var(--text-secondary); font-size: var(--fs-075); font-weight: var(--fw-semibold); }
+  .arrange-row { display: flex; gap: var(--sp-025); }
   .colours-head { margin: 0; font-size: var(--fs-090); font-weight: var(--fw-semibold); }
   .colours-head span { color: var(--text-secondary); font-weight: var(--fw-regular); }
   .swatch { all: unset; display: inline-grid; place-items: center; inline-size: var(--density-control-sm-min); block-size: var(--density-control-sm-min); border-radius: var(--r-md); cursor: pointer; }

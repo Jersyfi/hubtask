@@ -7,12 +7,13 @@
  * end; Escape leads back; the space bar is the hand; Ctrl or ⌘ with A, Z, Y and D choose all, undo,
  * redo and duplicate, with + − 0 zoom; Shift+1 and Shift+2 fit the board and the choice; the
  * arrows move the choice, with Alt they resize it, and with nothing chosen they move the board;
- * Shift+F10 opens the object's menu; Delete takes it off; Enter edits or opens; V votes, N puts a
- * note, and a tool's letter chooses it. A reader's keys only look: choose all, open, the view,
+ * Shift+F10 opens the object's menu; `]` and `[` order the choice, with Shift to the front and the
+ * back; Ctrl or ⌘ with G groups, with Shift+G ungroups; Delete takes it off; Enter edits or opens;
+ * V votes, N puts a note, and a tool's letter chooses it. A reader's keys only look: choose all, open, the view,
  * and the select and hand tools.
  */
 
-import type { ElementKind } from '@hubtask/whiteboard';
+import type { ElementKind, Order } from '@hubtask/whiteboard';
 
 import { toolOfKey, type DockTool } from './dock.ts';
 import { tabTarget } from './keys.ts';
@@ -58,6 +59,9 @@ export type KeyAct =
   | { id: 'card.tick' }
   | { id: 'duplicate' }
   | { id: 'lock' }
+  | { id: 'order'; how: Order }
+  | { id: 'group' }
+  | { id: 'ungroup' }
   | { id: 'move.by'; dx: number; dy: number }
   | { id: 'resize.by'; dw: number; dh: number }
   | { id: 'view.pan'; dx: number; dy: number }
@@ -118,6 +122,13 @@ export function keyAct(key: KeyInfo, s: KeyContext): { act: KeyAct; prevents: bo
   if (key.key === ' ' && s.chosen === 'CARD') return does({ id: 'card.tick' });
   if (command('d') && s.selected.length > 0) return does({ id: 'duplicate' });
   if (command('l', true) && s.selected.length > 0) return does({ id: 'lock' });
+  if (command('g') && s.selected.length > 1) return does({ id: 'group' });
+  if (command('g', true) && s.selected.length > 0) return does({ id: 'ungroup' });
+  // By the key's place: Shift's character differs by layout, and Ctrl [ is the sidebar's (§11.4).
+  const bracket = key.code === 'BracketRight' ? 'up' : key.code === 'BracketLeft' ? 'down' : undefined;
+  if (bracket && !mod && !key.alt && s.selected.length > 0) {
+    return does({ id: 'order', how: bracket === 'up' ? (key.shift ? 'front' : 'forward') : key.shift ? 'back' : 'backward' });
+  }
   const step = key.shift ? NUDGE * 5 : NUDGE;
   // Alt with the arrows resizes: the handles' keyboard way (WCAG 2.5.7).
   if (arrow && !mod && key.alt && s.selected.length > 0) return does({ id: 'resize.by', dw: arrow[0] * step, dh: arrow[1] * step });

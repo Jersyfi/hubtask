@@ -19,7 +19,7 @@ function world(tool: Tool, extra: Partial<World> = {}): World {
   const byId = new Map(ELEMENTS.map((e) => [e.id, e]));
   return {
     tool, isWritable: true, spaceHeld: false, isGridOn: false, view: { x: 0, y: 0, zoom: 1, width: 800, height: 600 }, selected: [], shown: ELEMENTS,
-    hitAt: (p) => hit(ELEMENTS, p, byId), get: (id) => byId.get(id), all: () => ELEMENTS, ...extra,
+    hitAt: (p) => hit(ELEMENTS, p, byId), get: (id) => byId.get(id), all: () => ELEMENTS, carried: (ids) => ids, ...extra,
   };
 }
 const pointer = (at: Point, extra: Partial<PointerInfo> = {}): PointerInfo => ({ id: 1, type: 'mouse', client: at, screen: at, at, shift: false, ctrl: false, alt: false, button: 0, time: 0, ...extra });

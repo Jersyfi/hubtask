@@ -12,7 +12,7 @@ test('each kind\'s bar is §11.3\'s row, in its order, as far as its commands ar
   assert.deepEqual(barOf('STICKY', all), ['colour', 'text.size', '|', 'comment', 'lock', 'task.make', 'more']);
   assert.deepEqual(barOf('SHAPE', all), ['shape.outline', 'shape.fill', 'text.size', '|', 'comment', 'lock', 'task.make', 'more']);
   assert.deepEqual(barOf('CONNECTOR', all), ['connector.route', '|', 'comment', 'lock', 'more']);
-  assert.deepEqual(barOf('SEVERAL', all), ['several.count', 'colour', 'arrange.align', 'group', 'task.make', '|', 'comment', 'lock', 'more']);
+  assert.deepEqual(barOf('SEVERAL', all), ['several.count', 'colour', 'arrange.align', 'arrange.distribute', 'group', 'task.make', '|', 'comment', 'lock', 'more']);
   assert.deepEqual(barOf('IMAGE', all), ['comment', 'lock', 'more'], 'a seam stands before nothing');
   for (const row of Object.values(BARS)) assert.equal(row.at(-1), 'more', 'a bar does not end with ⋯');
 });

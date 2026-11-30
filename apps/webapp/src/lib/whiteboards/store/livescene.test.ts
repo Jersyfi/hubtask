@@ -81,3 +81,21 @@ test('a writer\'s board is the live document\'s from the first change, the saved
   assert.deepEqual(scene.elements, []);
   scene.destroy();
 });
+
+test('a frame carries what lies wholly in it, nested frames and theirs, and a line with a free end there; not what only crosses its edge (§5.5)', () => {
+  const scene = new LiveScene([
+    { id: 'outer', kind: 'FRAME', x: 0, y: 0, width: 1000, height: 800 },
+    { id: 'inner', kind: 'FRAME', x: 600, y: 400, width: 300, height: 300 },
+    { id: 'in', kind: 'STICKY', x: 40, y: 40, width: 160, height: 120 },
+    { id: 'deep', kind: 'STICKY', x: 650, y: 450, width: 100, height: 100 },
+    { id: 'across', kind: 'STICKY', x: 950, y: 40, width: 160, height: 120 },
+    { id: 'turned', kind: 'STICKY', x: 40, y: 680, width: 200, height: 100, rotation: 90 },
+    { id: 'free', kind: 'CONNECTOR', from: 'in', x: 0, y: 0, width: 300, height: 300 },
+    { id: 'joined', kind: 'CONNECTOR', from: 'in', to: 'deep', x: 0, y: 0, width: 0, height: 0 },
+    { id: 'away', kind: 'CONNECTOR', from: 'in', x: 0, y: 0, width: 3000, height: 0 },
+  ], false);
+  // Unturned the note lies in the frame; turned it stands 200 tall about (140, 730) and reaches below its foot.
+  assert.deepEqual(scene.carried(['outer']).sort(), ['deep', 'free', 'in', 'inner', 'outer']);
+  assert.deepEqual(scene.carried(['in']), ['in'], 'a note carried what it does not hold');
+  scene.destroy();
+});

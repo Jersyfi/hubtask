@@ -7,7 +7,7 @@
  * stage carries out come out, so every gesture is a node test.
  */
 
-import type { Box, Element, ElementKind, Guide, Point, Viewport } from '@hubtask/whiteboard';
+import type { Box, Element, ElementKind, Gap, Guide, Point, Viewport } from '@hubtask/whiteboard';
 
 import type { DockTool } from '../dock.ts';
 
@@ -21,6 +21,9 @@ export type Side = 'n' | 'e' | 's' | 'w';
 /** A box put; a stroke's points with it, scaled as its box is. */
 export interface Placed { id: string; x: number; y: number; width: number; height: number; points?: number[] }
 
+/** An object as a turn moves it: its centre, its size and its own turn at the press; `turns` where its kind turns. */
+export interface Turning { id: string; cx: number; cy: number; width: number; height: number; rotation: number; turns: boolean }
+
 /** The gesture a pointer is in, between its press and its release. */
 export type Gesture =
   /** `still`: a finger on the empty board that has not moved yet, which a long press turns into a box. */
@@ -31,10 +34,23 @@ export type Gesture =
   | { kind: 'box'; from: Point; to: Point; base: readonly string[] }
   /** Two fingers: the board point under their start midpoint stays under their midpoint. */
   | { kind: 'pinch'; ids: readonly [number, number]; distance: number; mid: Point; view: Viewport }
-  /** `copies`: pressed with Alt, the first drag past the still reach puts a copy of the choice, which then moves (§5.3). */
-  | { kind: 'move'; startX: number; startY: number; anchor: string; originX: number; originY: number; guides: readonly Guide[]; copies?: true; isStill?: true }
-  /** A grip dragged: the chosen boxes at the press and their common box, which the grip's opposite side holds. */
-  | { kind: 'resize'; grip: Grip; area: Box; items: readonly Placed[] }
+  /**
+   * `copies`: pressed with Alt, the first drag past the still reach puts a copy of the choice, which then moves (§5.3).
+   * `ids`: what moves, taken when the drag starts - the choice and what its frames hold (§5.5). `gaps`: the equal gaps drawn.
+   */
+  | {
+    kind: 'move'; startX: number; startY: number; anchor: string; originX: number; originY: number; guides: readonly Guide[]; copies?: true; isStill?: true;
+    ids?: readonly string[]; gaps?: readonly Gap[];
+  }
+  /**
+   * A grip dragged: the chosen boxes at the press and their common box, which the grip's opposite side holds.
+   * `turn`: one turned object, sized in its own frame; `area` is then its box unturned.
+   */
+  | { kind: 'resize'; grip: Grip; area: Box; items: readonly Placed[]; turn?: number }
+  /** The turn dragged: the angle from the centre to the press, and each chosen object's centre and turn at the press. */
+  | { kind: 'rotate'; centre: Point; start: number; items: readonly Turning[] }
+  /** A frame drawn by dragging with its tool, from the press to the pointer (L-6). */
+  | { kind: 'size'; from: Point; to: Point; startX: number; startY: number }
   /** `side`: drawn from a quick handle, whose press without a drag puts the neighbour there. */
   | { kind: 'connect'; from: string; endX: number; endY: number; byHandle?: boolean; side?: Side; startX?: number; startY?: number }
   | { kind: 'draw'; points: Point[] }
@@ -74,6 +90,8 @@ export interface World {
   get(id: string): Element | undefined;
   /** Every object, in drawing order: what a selection box chooses from. */
   all(): readonly Element[];
+  /** What moves with objects: a frame among them carries what it holds (§5.5). */
+  carried(ids: readonly string[]): readonly string[];
 }
 
 /** What the board's store is asked to do. */
@@ -85,6 +103,8 @@ export interface CommandArgs {
   'move.by': { ids: readonly string[]; dx: number; dy: number };
   /** The chosen objects' boxes after a grip's drag, written as one step. */
   'resize.boxes': { boxes: readonly Placed[] };
+  /** The chosen objects' places and turns after the turn's drag; no `rotation` where an object does not turn. */
+  'rotate.to': { boxes: readonly { id: string; x: number; y: number; rotation?: number }[] };
   /** A quick handle pressed and let go: the object's neighbour on that side. */
   'neighbour.put': { of: string; side: Side };
   /** The choice copied where it stands, the copies chosen; the move under way then carries them. */
@@ -93,8 +113,8 @@ export interface CommandArgs {
   'file.open': { mediaId: string };
   /** A double click on any other object: its words edited. */
   'object.edit': { id: string };
-  /** An object of a kind put at a board point, its words then edited. */
-  'object.put': { kind: ElementKind; at: Point };
+  /** An object of a kind put at a board point, its words then edited; `box` where it was drawn by dragging. */
+  'object.put': { kind: ElementKind; at: Point; box?: { x: number; y: number; width: number; height: number } };
   /** A connector the tool drew; `announce` where it came from a handle's drag. */
   'connector.add': { from: string; to: string; announce: boolean };
   'strokes.add': { points: readonly Point[] };

@@ -77,6 +77,8 @@
    */
   const LIFTED_FROM = FAR_OUT_PX / Number(MEMBER_DEFAULTS.STICKY?.text_size);
   const guides = $derived(gesture?.kind === 'move' ? gesture.guides : []);
+  const gaps = $derived(gesture?.kind === 'move' ? gesture.gaps ?? [] : []);
+  const framing = $derived(gesture?.kind === 'size' ? gesture : undefined);
   const drafting = $derived(gesture?.kind === 'draw' ? gesture.points : undefined);
   const marquee = $derived(gesture?.kind === 'box' ? gesture : undefined);
   const connecting = $derived.by(() => {
@@ -102,7 +104,7 @@
 
   const world = (): World => ({
     tool: store.tool, isWritable: store.writable, spaceHeld: store.spaceHeld, isGridOn: store.isGridOn, view: store.view, selected: store.selected, shown,
-    hitAt: (at) => store.hitAt(at), get: (id) => store.model.get(id), all: () => store.elements,
+    hitAt: (at) => store.hitAt(at), get: (id) => store.model.get(id), all: () => store.elements, carried: (ids) => store.carried(ids),
   });
 
   // A finger held still: after the hold a drag moves the choice, after the long press the box starts or the menu opens.
@@ -147,6 +149,11 @@
         store.model.doc.transact(() => { for (const { id, ...placed } of boxes) store.model.update(id, placed); });
         break;
       }
+      case 'rotate.to':
+        store.model.doc.transact(() => {
+          for (const { id, rotation, ...at } of effect.args.boxes) store.model.update(id, rotation === undefined ? at : { ...at, rotation: rotation === 0 ? undefined : rotation });
+        });
+        break;
       case 'neighbour.put': {
         const of = store.model.get(effect.args.of);
         if (of && (of.kind === 'STICKY' || of.kind === 'SHAPE')) store.addNeighbour(of, ({ n: 'above', e: 'right', s: 'below', w: 'left' } as const)[effect.args.side]);
@@ -161,7 +168,7 @@
       case 'file.open': store.openFile(effect.args.mediaId); break;
       case 'object.edit': store.edit(effect.args.id); break;
       case 'object.put': {
-        const id = store.put(effect.args.kind, effect.args.at);
+        const id = store.put(effect.args.kind, effect.args.at, effect.args.box ?? {});
         if (id && (store.model.get(id)?.kind ?? '') !== 'FRAME') {
           store.edit(id);
           void settled().then(() => store.parts.editor?.focus());
@@ -239,7 +246,6 @@
 
   /** A handle of the selection's box pressed: a grip sizes the choice, a quick handle draws an arrow or puts a neighbour. */
   function handleStart(event: PointerEvent, handle: HandleId) {
-    if (handle === 'rotate') return;
     const chosenAll = store.selected.map((id) => store.model.get(id)).filter((e): e is Element => !!e);
     run(handleDown(router, pointerOf(event), handle, chosenAll), event);
   }
@@ -289,7 +295,10 @@
       case 'card.tick': if (chosen) void store.tick(chosen); break;
       case 'duplicate': store.duplicate(); break;
       case 'lock': store.lockAll(store.selected.map((id) => store.byId.get(id)).filter((e): e is Element => !!e)); break;
-      case 'move.by': store.model.move(store.selected, act.dx, act.dy); break;
+      case 'order': store.order(act.how); break;
+      case 'group': store.group(); break;
+      case 'ungroup': store.ungroup(); break;
+      case 'move.by': store.moveChoice(act.dx, act.dy); break;
       case 'resize.by': store.resizeBy(act.dw, act.dh); break;
       case 'view.pan': store.panBy(act.dx, act.dy); break;
       case 'view.zoom_in': store.zoomBy(ZOOM_STEP); break;
@@ -348,7 +357,7 @@
   const pins = $derived(store.pins);
   /** The objects a comment is pinned to: their vote count steps aside from the pin at the same corner. */
   const pinned = $derived(new Set(pins.map((pin) => pin.thread.element_id).filter((id): id is string => !!id)));
-  const voteX = (e: { id: string; x: number; width: number }) => e.x + e.width - (pinned.has(e.id) ? 36 / store.view.zoom : 0);
+  const voteX = (e: Element) => box(e).right - (pinned.has(e.id) ? 36 / store.view.zoom : 0);
 
   const fillOf = (e: Element) =>
     e.color_token && (BOARD_COLOURS as readonly string[]).includes(e.color_token)
@@ -417,6 +426,8 @@
     votes={results.counts}
     {voteX}
     {guides}
+    {gaps}
+    {framing}
     {drafting}
     {marquee}
     {pen}

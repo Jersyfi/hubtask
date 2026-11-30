@@ -38,12 +38,11 @@ export const VOTING: readonly BarItem[] = ['vote.give', 'vote.take'];
 
 /**
  * The commands the board has today. The others come with their stage: the words' formats with
- * text, line and heads with connectors, the table's with tables, a picture's with media,
- * distribute with arranging.
+ * text, line and heads with connectors, the table's with tables, a picture's with media.
  */
 export const BUILT: ReadonlySet<BarItem> = new Set([
   'colour', 'text.size', 'shape.outline', 'shape.fill', 'connector.route', 'task.make', 'file.open', 'link.address', 'card.open',
-  'several.count', 'arrange.align', 'group', 'comment', 'lock', 'more',
+  'several.count', 'arrange.align', 'arrange.distribute', 'group', 'comment', 'lock', 'more',
 ]);
 
 /** Which bar a choice draws: one kind's, several, all locked, or an object from a newer Hubtask. */

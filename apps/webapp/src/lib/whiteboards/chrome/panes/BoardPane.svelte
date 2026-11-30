@@ -22,7 +22,7 @@
 </script>
 
 <CanvasPane
-  title={store.pane ? t(`app.whiteboards.sheet_${store.pane}`) : ''}
+  title={store.pane === 'frames' ? t('app.whiteboards.frames_count', { count: String(store.frames.length) }) : store.pane ? t(`app.whiteboards.sheet_${store.pane}`) : ''}
   closeLabel={t('app.whiteboards.sheet_close')}
   isOpen={store.pane !== undefined}
   onClose={() => store.closePane()}

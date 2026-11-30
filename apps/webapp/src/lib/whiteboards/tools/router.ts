@@ -100,7 +100,7 @@ export function pointerMove(s0: RouterState, pointer: PointerInfo, world: World)
       const target = world.get(g.target);
       // Armed by the hold, the finger moves the choice; before it, the board.
       if (g.isArmed && target && world.isWritable && target.kind !== 'CONNECTOR') {
-        const moving: Gesture = { kind: 'move', startX: g.at.x, startY: g.at.y, anchor: target.id, originX: target.x, originY: target.y, guides: [] };
+        const moving: Gesture = { kind: 'move', startX: g.at.x, startY: g.at.y, anchor: target.id, originX: target.x, originY: target.y, guides: [], ids: world.carried(world.selected) };
         const step = select.moved(moving, at, world);
         return { state: { ...s, gesture: step.state }, effects: step.effects };
       }
@@ -112,9 +112,11 @@ export function pointerMove(s0: RouterState, pointer: PointerInfo, world: World)
     case 'move': {
       if (g.isStill) {
         if (Math.hypot(at.x - g.startX, at.y - g.startY) * world.view.zoom <= select.STILL_REACH) return { state: s, effects: [] };
-        const { copies, isStill: _, ...moving } = g;
+        const { copies, isStill: _, ...still } = g;
         // Alt held: the first drag puts the copy, which the gesture moves from here on.
-        if (copies) return { state: { ...s, gesture: moving }, effects: [command('choice.copy', { ids: world.selected })] };
+        if (copies) return { state: { ...s, gesture: still }, effects: [command('choice.copy', { ids: world.selected })] };
+        // What moves is taken now: the choice, and what its frames hold (§5.5).
+        const moving = { ...still, ids: world.carried(world.selected) };
         const step = select.moved(moving, at, world);
         return { state: { ...s, gesture: step.state }, effects: step.effects };
       }
@@ -123,6 +125,10 @@ export function pointerMove(s0: RouterState, pointer: PointerInfo, world: World)
     }
     case 'resize':
       return { state: s, effects: select.resized(g, at, world) };
+    case 'rotate':
+      return { state: s, effects: select.rotated(g, at, pointer.shift) };
+    case 'size':
+      return { state: { ...s, gesture: { ...g, to: at } }, effects: [] };
     case 'draw':
       return { state: { ...s, gesture: draw.drawn(g, at) }, effects: [] };
     case 'erase':
@@ -197,6 +203,7 @@ export function pointerUp(s: RouterState, pointer: PointerInfo, world: World): S
     effects.push(...connect.up(g, world.hitAt(pointer.at), still));
   }
   else if (g?.kind === 'box') effects.push(...select.boxed({ ...g, to: pointer.at }, pointer.ctrl, world));
+  else if (g?.kind === 'size') effects.push(...place.sized(g, pointer));
   return { state: { ...s, touches, gesture: undefined }, effects };
 }
 
@@ -205,11 +212,12 @@ export function pointerUp(s: RouterState, pointer: PointerInfo, world: World): S
  * quick handle beside a side draws a connector from the one chosen, or puts its neighbour there
  * when let go without a drag.
  */
-export function handleDown(s: RouterState, pointer: PointerInfo, handle: Grip | `quick-${Side}`, chosen: readonly Element[]): Step<RouterState> {
+export function handleDown(s: RouterState, pointer: PointerInfo, handle: Grip | `quick-${Side}` | 'rotate', chosen: readonly Element[]): Step<RouterState> {
   const one = chosen[0];
-  const gesture = handle.startsWith('quick-')
-    ? one && connect.fromHandle(pointer, one, handle.slice(6) as Side)
-    : select.resizeFrom(handle as Grip, chosen);
+  const gesture = handle === 'rotate' ? select.rotateFrom(chosen, pointer.at)
+    : handle.startsWith('quick-')
+      ? one && connect.fromHandle(pointer, one, handle.slice(6) as Side)
+      : select.resizeFrom(handle as Grip, chosen);
   if (!gesture) return { state: s, effects: [] };
   return { state: { ...s, gesture }, effects: [{ kind: 'capture', pointer: pointer.id, isTried: false }] };
 }

@@ -2,14 +2,14 @@
      Copyright (c) 2026 Jérôme Bastian Winkel -->
 <script lang="ts">
   // A sticky note: its fill, its words and the first name of who put it there.
-  import { lines, outlinePath, type Element } from '@hubtask/whiteboard';
+  import { lines, outlinePath, turnTransform, type Element } from '@hubtask/whiteboard';
 
   import type { RenderContext } from './context.ts';
 
   const { element: e, ctx }: { element: Element; ctx: RenderContext } = $props();
 </script>
 
-<g class="object sticky" class:chosen={ctx.chosen.has(e.id)} class:locked={e.locked}>
+<g class="object sticky" class:chosen={ctx.chosen.has(e.id)} class:locked={e.locked} transform={turnTransform(e)}>
   <path d={outlinePath(e)} style:fill={ctx.fillOf(e)} />
   {#if ctx.editing !== e.id}
     {@const by = ctx.makerName(e)}

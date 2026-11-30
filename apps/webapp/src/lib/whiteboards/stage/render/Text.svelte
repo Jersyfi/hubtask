@@ -2,14 +2,14 @@
      Copyright (c) 2026 Jérôme Bastian Winkel -->
 <script lang="ts">
   // Words on the board, with no box of their own.
-  import { lines, type Element } from '@hubtask/whiteboard';
+  import { lines, turnTransform, type Element } from '@hubtask/whiteboard';
 
   import type { RenderContext } from './context.ts';
 
   const { element: e, ctx }: { element: Element; ctx: RenderContext } = $props();
 </script>
 
-<g class="object text" class:chosen={ctx.chosen.has(e.id)} class:locked={e.locked}>
+<g class="object text" class:chosen={ctx.chosen.has(e.id)} class:locked={e.locked} transform={turnTransform(e)}>
   <!-- A text has no fill to mark, so a chosen one shows its box (L-11). -->
   {#if ctx.chosen.has(e.id)}<rect class="text-box" x={e.x} y={e.y} width={e.width} height={e.height} data-text-box />{/if}
   {#if ctx.editing !== e.id}

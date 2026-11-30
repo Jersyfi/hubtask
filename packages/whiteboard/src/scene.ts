@@ -288,12 +288,13 @@ export class Board {
 
   /**
    * Changes some fields of an object; `null` clears one. A locked object takes nothing but its
-   * lock (W-10): answers whether the change was written.
+   * lock and a frame's place among the slides, which orders the presentation and changes nothing
+   * drawn (W-10): answers whether the change was written.
    */
   update(id: string, patch: Partial<Omit<Element, 'id'>>): boolean {
     const stored = this.#map.get(id);
     if (!stored) return false;
-    if (stored.get('locked') === true && Object.keys(patch).some((key) => key !== 'locked')) return false;
+    if (stored.get('locked') === true && Object.keys(patch).some((key) => key !== 'locked' && key !== 'slide')) return false;
     this.doc.transact(() => write(stored, patch));
     return true;
   }

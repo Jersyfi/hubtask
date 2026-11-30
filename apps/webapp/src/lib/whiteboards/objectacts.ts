@@ -8,7 +8,7 @@
  */
 
 import type { MenuItem } from '@hubtask/design-system/components';
-import { ROUTES, SHAPES, copy, isKnownKind, type Element, type Shape } from '@hubtask/whiteboard';
+import { ALIGNS, ROUTES, SHAPES, TURNING, copy, isKnownKind, type Align, type Element, type Order, type Shape } from '@hubtask/whiteboard';
 
 import { announcer } from '../announce.svelte.ts';
 import { notesInFrame } from '../data/whiteboards.ts';
@@ -47,6 +47,8 @@ export function actsOf(store: BoardStore): MenuItem[] {
   const all = store.selected.map((id) => byId.get(id)).filter((e): e is Element => !!e);
   const isGrouped = all.some((e) => !!e.group);
   const allLocked = all.length > 0 && all.every((e) => e.locked);
+  /** What align and distribute lay out: the chosen apart from connectors, which follow their ends. */
+  const laidOut = all.filter((e) => e.kind !== 'CONNECTOR').length;
   if (allLocked) {
     return [
       { id: 'lock', label: t('app.whiteboards.unlock'), icon: 'lock-open' as const, shortcut: keys('lock') },
@@ -56,7 +58,7 @@ export function actsOf(store: BoardStore): MenuItem[] {
     ];
   }
   if (all.length === 1 && chosen && !isKnown(chosen)) return [{ id: 'remove', label: t('app.whiteboards.remove_unknown'), icon: 'trash', isDestructive: true }];
-  // The scene's order (`arrange`): copy, duplicate | task, comment, connect | order, lock | delete.
+  // The scene's order (`arrange`): copy, duplicate | task, comment, connect | order, turn, lock | delete.
   // Add to the choice (§5.2's alternative) closes the second group; the kind's own acts, which the
   // scene's note does not have, stand in a group of their own before the order.
   const groups: MenuItem[][] = [
@@ -77,11 +79,15 @@ export function actsOf(store: BoardStore): MenuItem[] {
       ...(chosen?.kind === 'LINK' ? [{ id: 'address', label: t('app.whiteboards.link_address'), icon: 'link' as const }] : []),
       ...(chosen?.kind === 'SHAPE' ? SHAPES.map((each) => ({ id: `shape:${each}`, label: t(`app.whiteboards.shape_${each.toLowerCase()}`), icon: 'shapes' as const })) : []),
       ...(chosen?.kind === 'CONNECTOR' ? ROUTES.map((each) => ({ id: `route:${each}`, label: t(`app.whiteboards.route_${each.toLowerCase()}`), icon: 'move-up-right' as const })) : []),
+      ...(laidOut > 1 ? ALIGNS.map((how) => ({ id: `align:${how}`, label: t(`app.whiteboards.align_${how}`), icon: ALIGN_ICONS[how] })) : []),
+      ...(laidOut > 2 ? (['x', 'y'] as const).map((axis) => ({ id: `distribute:${axis}`, label: t(`app.whiteboards.distribute_${axis}`), icon: DISTRIBUTE_ICONS[axis] })) : []),
       ...(all.length > 1 ? [{ id: 'grid', label: t('app.whiteboards.arrange'), icon: 'layout-grid' as const }] : []),
-      ...(isGrouped ? [{ id: 'ungroup', label: t('app.whiteboards.ungroup'), icon: 'group' as const }] : all.length > 1 ? [{ id: 'group', label: t('app.whiteboards.group'), icon: 'group' as const }] : []),
+      ...(isGrouped ? [{ id: 'ungroup', label: t('app.whiteboards.ungroup'), icon: 'group' as const, shortcut: keys('ungroup') }]
+        : all.length > 1 ? [{ id: 'group', label: t('app.whiteboards.group'), icon: 'group' as const, shortcut: keys('group') }] : []),
     ],
     [
-      ...(chosen ? [{ id: 'front', label: t('app.whiteboards.front'), icon: 'layers' as const }, { id: 'back', label: t('app.whiteboards.back'), icon: 'layers' as const }] : []),
+      ...ORDERS.map((how) => ({ id: `order:${how}`, label: t(`app.whiteboards.order_${how}`), icon: 'layers' as const, shortcut: keys(`order.${how}`) })),
+      ...(all.some((e) => TURNING.has(e.kind)) ? [{ id: 'rotate', label: t('app.whiteboards.rotate_90'), icon: 'rotate-cw' as const }] : []),
       { id: 'lock', label: t('app.whiteboards.lock'), icon: 'lock', shortcut: keys('lock') },
     ],
     [{ id: 'remove', label: t('app.whiteboards.remove'), icon: 'trash', isDestructive: true, shortcut: keys('remove') }],
@@ -96,6 +102,16 @@ export function taskWords(store: BoardStore): string {
 }
 
 const isKnown = (e: Element) => isKnownKind(e.kind);
+
+/** The order acts in the scene's order: one layer at a time first, then to either end. */
+const ORDERS: readonly Order[] = ['forward', 'backward', 'front', 'back'];
+
+/** Each way to align by the glyph that draws it (scene arrange). */
+export const ALIGN_ICONS = {
+  left: 'align-start-vertical', center: 'align-center-vertical', right: 'align-end-vertical',
+  top: 'align-start-horizontal', middle: 'align-center-horizontal', bottom: 'align-end-horizontal',
+} as const satisfies Record<Align, string>;
+export const DISTRIBUTE_ICONS = { x: 'align-horizontal-distribute-center', y: 'align-vertical-distribute-center' } as const;
 
 /** Runs an act of the list on what is chosen. */
 export function runAct(store: BoardStore, id: string): void {
@@ -113,10 +129,12 @@ export function runAct(store: BoardStore, id: string): void {
   else if (id.startsWith('route:') && one) model.update(one.id, { route: id.slice(6) as Element['route'] });
   else if (id === 'connect' || id === 'add' || id === 'address') { store.picking = id; store.pickedId = id === 'address' ? one?.url ?? '' : ''; }
   else if (id === 'group') store.group();
-  else if (id === 'grid') store.arrangeGrid(store.selected.map((each) => store.byId.get(each)).filter((e): e is Element => !!e));
+  else if (id === 'grid') store.tidyGrid();
+  else if (id.startsWith('align:')) store.align(id.slice(6) as Align);
+  else if (id.startsWith('distribute:')) store.distributeAll(id.slice(11) as 'x' | 'y');
+  else if (id.startsWith('order:')) store.order(id.slice(6) as Order);
+  else if (id === 'rotate') store.turnBy(90);
   else if (id === 'ungroup') store.ungroup();
   else if (id === 'duplicate') store.duplicate();
-  else if (id === 'front' && one) model.front(one.id);
-  else if (id === 'back' && one) model.back(one.id);
   else if (id === 'remove') store.remove();
 }

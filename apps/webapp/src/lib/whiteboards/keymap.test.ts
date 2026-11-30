@@ -142,3 +142,24 @@ test('the guard on a letter with a modifier refuses letters only, never another 
   assert.equal(isModifiedLetter(key('?', { shift: true })), false);
   assert.equal(isModifiedLetter(key('ArrowLeft', { alt: true })), false, 'a named key is no letter');
 });
+
+test('] and [ order the choice by the key\'s place, with Shift to the front and the back; never with Ctrl, which is the sidebar\'s (§11.4)', () => {
+  assert.deepEqual(act(key(']', { code: 'BracketRight' })), { id: 'order', how: 'forward' });
+  assert.deepEqual(act(key('[', { code: 'BracketLeft' })), { id: 'order', how: 'backward' });
+  assert.deepEqual(act(key('}', { code: 'BracketRight', shift: true })), { id: 'order', how: 'front' });
+  assert.deepEqual(act(key('{', { code: 'BracketLeft', shift: true })), { id: 'order', how: 'back' });
+  // On a German keyboard the key at BracketRight types +: it still orders.
+  assert.deepEqual(act(key('+', { code: 'BracketRight' })), { id: 'order', how: 'forward' });
+  assert.equal(act(key('[', { code: 'BracketLeft', ctrl: true })), undefined, 'Ctrl [ ordered on the board');
+  assert.equal(act(key(']', { code: 'BracketRight' }), board({ selected: [] })), undefined, 'nothing chosen was ordered');
+  assert.equal(act(key(']', { code: 'BracketRight' }), board({ isWritable: false })), undefined, 'a reader ordered');
+});
+
+test('Ctrl or ⌘ G groups several, with Shift ungroups; a reader does neither (§11.4)', () => {
+  const two = board({ selected: ['a', 'b'], chosen: undefined });
+  assert.deepEqual(act(key('g', { ctrl: true }), two), { id: 'group' });
+  assert.deepEqual(act(key('G', { meta: true, shift: true }), two), { id: 'ungroup' });
+  assert.equal(act(key('g', { ctrl: true })), undefined, 'one object grouped with itself');
+  assert.equal(act(key('g', { ctrl: true }), board({ selected: ['a', 'b'], isWritable: false })), undefined);
+  assert.equal(act(key('g', { ctrl: true, alt: true }), two), undefined);
+});

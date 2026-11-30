@@ -9,11 +9,13 @@
  * corner handle sizes the chosen object.
  */
 
-import { align, bounds, box, connectorPoints, snap, type Box, type Element, type Point } from '@hubtask/whiteboard';
+import {
+  TURNING, TURN_STEP, align, bounds, box, connectorPoints, equalGaps, localBox, normalTurn, snap, turnOf, turned, type Box, type Element, type Point,
+} from '@hubtask/whiteboard';
 
 import { GRID } from '../store/placing.ts';
 import { panFrom } from './hand.ts';
-import { command, type Effect, type Gesture, type Grip, type PointerInfo, type Step, type World } from './types.ts';
+import { command, type Effect, type Gesture, type Grip, type PointerInfo, type Step, type Turning, type World } from './types.ts';
 
 /** How near another object's edge or centre a moved choice lines up with it, in screen pixels. */
 const ALIGN_REACH = 6;
@@ -128,33 +130,40 @@ function segmentsMeet(a: Point, b: Point, c: Point, d: Point): boolean {
 export function moved(g: Extract<Gesture, { kind: 'move' }>, at: Point, world: World): Step<Gesture> {
   const anchor = world.get(g.anchor);
   if (!anchor) return { state: g, effects: [] };
+  const ids = g.ids ?? world.selected;
   let x = Math.round(g.originX + at.x - g.startX);
   let y = Math.round(g.originY + at.y - g.startY);
-  let { guides } = g;
+  let { guides, gaps } = g;
   if (world.isGridOn) {
     x = snap(x, GRID);
     y = snap(y, GRID);
     guides = [];
+    gaps = undefined;
   } else {
-    const moving = new Set(world.selected);
+    const moving = new Set(ids);
+    // The choice's box: what a frame carries lies inside it.
     const all = world.selected.map((id) => world.get(id)).filter((e): e is Element => !!e && e.kind !== 'CONNECTOR');
     const area = bounds(all);
     if (area) {
       const dx = x - anchor.x;
       const dy = y - anchor.y;
-      const aligned = align(
-        // design-system-lint-ignore: a box on the board, not a side of the page.
-        { left: area.left + dx, top: area.top + dy, right: area.right + dx, bottom: area.bottom + dy },
-        world.shown.filter((e) => !moving.has(e.id) && e.kind !== 'FRAME' && e.kind !== 'STROKE'),
-        ALIGN_REACH / world.view.zoom,
-      );
-      x += Math.round(aligned.dx);
-      y += Math.round(aligned.dy);
-      guides = aligned.guides;
+      const reach = ALIGN_REACH / world.view.zoom;
+      const others = world.shown.filter((e) => !moving.has(e.id) && e.kind !== 'FRAME' && e.kind !== 'STROKE' && e.kind !== 'CONNECTOR');
+      // design-system-lint-ignore: a box on the board, not a side of the page.
+      const shifted = (by: Point): Box => ({ left: area.left + by.x, top: area.top + by.y, right: area.right + by.x, bottom: area.bottom + by.y });
+      const aligned = align(shifted({ x: dx, y: dy }), others, reach);
+      // Equal gaps between three objects win over an edge's guide on their axis (§5.7).
+      const spaced = equalGaps(shifted({ x: dx + aligned.dx, y: dy + aligned.dy }), others.map((e) => box(e)), reach);
+      const acrossX = spaced.gaps.some((each) => each.axis === 'x');
+      const acrossY = spaced.gaps.some((each) => each.axis === 'y');
+      x += Math.round(aligned.dx + spaced.dx);
+      y += Math.round(aligned.dy + spaced.dy);
+      guides = aligned.guides.filter((each) => !(each.axis === 'x' && acrossX) && !(each.axis === 'y' && acrossY));
+      gaps = spaced.gaps.length > 0 ? spaced.gaps : undefined;
     }
   }
-  const effects = x !== anchor.x || y !== anchor.y ? [command('move.by', { ids: world.selected, dx: x - anchor.x, dy: y - anchor.y })] : [];
-  return { state: guides === g.guides ? g : { ...g, guides }, effects };
+  const effects = x !== anchor.x || y !== anchor.y ? [command('move.by', { ids, dx: x - anchor.x, dy: y - anchor.y })] : [];
+  return { state: guides === g.guides && gaps === g.gaps ? g : { ...g, guides, gaps }, effects };
 }
 
 /**
@@ -174,12 +183,75 @@ export function scaledPoints(points: readonly number[], from: Side, to: Side): n
 
 type Side = { readonly width: number; readonly height: number };
 
-/** A grip pressed on the chosen objects: their boxes and their common box are held for the drag. */
+/**
+ * A grip pressed on the chosen objects: their boxes and their common box are held for the drag. One
+ * turned object is sized in its own frame: its box unturned is held, and its turn (§5.1).
+ */
 export function resizeFrom(grip: Grip, chosen: readonly Element[]): Gesture | undefined {
-  const items = chosen.filter((e) => e.kind !== 'CONNECTOR' && !e.locked)
-    .map(({ id, kind, x, y, width, height, points }) => ({ id, x, y, width, height, ...(kind === 'STROKE' && points ? { points } : {}) }));
-  const area = bounds(chosen.filter((e) => items.some((each) => each.id === e.id)));
+  const sized = chosen.filter((e) => e.kind !== 'CONNECTOR' && !e.locked);
+  const items = sized.map(({ id, kind, x, y, width, height, points }) => ({ id, x, y, width, height, ...(kind === 'STROKE' && points ? { points } : {}) }));
+  const [one] = sized;
+  if (one && sized.length === 1 && turnOf(one) !== 0) return { kind: 'resize', grip, area: localBox(one), items, turn: turnOf(one) };
+  const area = bounds(sized);
   return area ? { kind: 'resize', grip, area, items } : undefined;
+}
+
+/**
+ * A turned object sized by a grip (§5.1): the pointer is turned into the object's frame, the new
+ * box there keeps the opposite side, and its centre is turned back onto the board.
+ */
+function resizedTurned(g: Extract<Gesture, { kind: 'resize' }>, at: Point): readonly Effect[] {
+  const [e] = g.items;
+  if (!e || g.turn === undefined) return [];
+  const { area, grip } = g;
+  const c = { x: (area.left + area.right) / 2, y: (area.top + area.bottom) / 2 };
+  const p = turned({ x: at.x - c.x, y: at.y - c.y }, -g.turn);
+  let left = area.left - c.x;
+  let right = area.right - c.x;
+  let top = area.top - c.y;
+  let bottom = area.bottom - c.y;
+  if (grip.includes('e')) right = Math.max(left + LEAST_SIDE, p.x);
+  if (grip.includes('w')) left = Math.min(right - LEAST_SIDE, p.x);
+  if (grip.includes('s')) bottom = Math.max(top + LEAST_SIDE, p.y);
+  if (grip.includes('n')) top = Math.min(bottom - LEAST_SIDE, p.y);
+  const width = Math.round(right - left);
+  const height = Math.round(bottom - top);
+  const middle = turned({ x: (left + right) / 2, y: (top + bottom) / 2 }, g.turn);
+  const tenth = (v: number) => Math.round(v * 10) / 10 + 0;
+  return [command('resize.boxes', { boxes: [{ id: e.id, x: tenth(c.x + middle.x - width / 2), y: tenth(c.y + middle.y - height / 2), width, height }] })];
+}
+
+/**
+ * The turn pressed (§5.1, §5.2): one object turns about its centre; several turn about their
+ * common box's centre, each one that turns turned with them, the others only carried round.
+ */
+export function rotateFrom(chosen: readonly Element[], at: Point): Gesture | undefined {
+  const all = chosen.filter((e) => e.kind !== 'CONNECTOR' && !e.locked);
+  const area = all.length === 1 && all[0] ? box(all[0]) : bounds(all);
+  if (!area || !all.some((e) => TURNING.has(e.kind))) return undefined;
+  const centre = { x: (area.left + area.right) / 2, y: (area.top + area.bottom) / 2 };
+  const items: Turning[] = all.map((e) => ({
+    id: e.id, cx: e.x + e.width / 2, cy: e.y + e.height / 2, width: e.width, height: e.height, rotation: turnOf(e), turns: TURNING.has(e.kind),
+  }));
+  return { kind: 'rotate', centre, start: angleOf(centre, at), items };
+}
+
+const angleOf = (centre: Point, at: Point) => (Math.atan2(at.y - centre.y, at.x - centre.x) * 180) / Math.PI;
+
+/** The turn dragged: the angle the pointer went round the centre since the press, with Shift in steps of 15°. */
+export function rotated(g: Extract<Gesture, { kind: 'rotate' }>, at: Point, shift: boolean): readonly Effect[] {
+  const by = angleOf(g.centre, at) - g.start;
+  const [one] = g.items;
+  const single = g.items.length === 1 && one;
+  // One object snaps its own turn to the step; several snap the turn they share.
+  const delta = shift ? (single ? Math.round((one.rotation + by) / TURN_STEP) * TURN_STEP - one.rotation : Math.round(by / TURN_STEP) * TURN_STEP) : by;
+  const tenth = (v: number) => Math.round(v * 10) / 10 + 0;
+  const boxes = g.items.map((e) => {
+    const c = turned({ x: e.cx - g.centre.x, y: e.cy - g.centre.y }, delta);
+    const place = { id: e.id, x: tenth(g.centre.x + c.x - e.width / 2), y: tenth(g.centre.y + c.y - e.height / 2) };
+    return e.turns ? { ...place, rotation: normalTurn(e.rotation + delta) } : place;
+  });
+  return [command('rotate.to', { boxes })];
 }
 
 /**
@@ -188,6 +260,7 @@ export function resizeFrom(grip: Grip, chosen: readonly Element[]): Gesture | un
  * within their common box. No side falls under a handle's side.
  */
 export function resized(g: Extract<Gesture, { kind: 'resize' }>, at: Point, world: World): readonly Effect[] {
+  if (g.turn !== undefined) return resizedTurned(g, at);
   const { area, grip } = g;
   const step = (v: number) => (world.isGridOn ? snap(v, GRID) : v);
   const least = world.isGridOn ? Math.max(GRID, LEAST_SIDE) : LEAST_SIDE;

@@ -6,7 +6,8 @@ import assert from 'node:assert/strict';
 
 import type { Element, Point } from '@hubtask/whiteboard';
 
-import { boxed, down, moved, resized, resizeFrom, scaledPoints, takesFrame } from './select.ts';
+import { boxed, down, moved, resized, resizeFrom, rotateFrom, rotated, scaledPoints, takesFrame } from './select.ts';
+import { sized } from './place.ts';
 import type { PointerInfo, World } from './types.ts';
 
 const NOTE: Element = { id: 'n1', kind: 'STICKY', x: 0, y: 0, width: 100, height: 100 };
@@ -18,7 +19,7 @@ const byId = new Map([NOTE, NEAR, LINE, FRAME].map((e) => [e.id, e]));
 function world(extra: Partial<World> = {}): World {
   return {
     tool: 'select', isWritable: true, spaceHeld: false, isGridOn: false, view: { x: 0, y: 0, zoom: 1, width: 800, height: 600 }, selected: [], shown: [FRAME, NOTE, NEAR],
-    hitAt: () => undefined, get: (id) => byId.get(id), all: () => [...byId.values()], ...extra,
+    hitAt: () => undefined, get: (id) => byId.get(id), all: () => [...byId.values()], carried: (ids) => ids, ...extra,
   };
 }
 const pointer = (at: Point, shift = false): PointerInfo => ({ id: 1, type: 'mouse', client: at, screen: at, at, shift, ctrl: false, alt: false, button: 0, time: 0 });
@@ -104,4 +105,72 @@ test('a resized stroke keeps every point inside its box, as the server asks', ()
       (b.points ?? []).forEach((v, i) => assert.ok(v >= 0 && v <= (i % 2 === 0 ? b.width : b.height), `point ${v} lies in ${b.width}×${b.height}`));
     }
   }
+});
+
+const commandOf = (effects: readonly { kind: string }[]) => effects.find((e) => e.kind === 'command') as { id: string; args: Record<string, unknown> } | undefined;
+
+test('the turn drags one object round its centre, with Shift in steps of 15°, and writes an angle the server keeps (§5.1)', () => {
+  const g = rotateFrom([NOTE], { x: 50, y: -50 });
+  assert.ok(g?.kind === 'rotate');
+  // From straight above the centre (50, 50) to its end side: a quarter turn.
+  let args = commandOf(rotated(g, { x: 150, y: 50 }, false))?.args as { boxes: { id: string; x: number; y: number; rotation: number }[] };
+  assert.deepEqual(args.boxes, [{ id: 'n1', x: 0, y: 0, rotation: 90 }]);
+  // 20° past the start: free, then with Shift the nearest step, 15°.
+  const twenty = { x: 50 + 100 * Math.sin(Math.PI / 9), y: 50 - 100 * Math.cos(Math.PI / 9) };
+  args = commandOf(rotated(g, twenty, false))?.args as typeof args;
+  assert.equal(args.boxes[0]?.rotation, 20);
+  args = commandOf(rotated(g, twenty, true))?.args as typeof args;
+  assert.equal(args.boxes[0]?.rotation, 15);
+  // Back past the start: a value in [0, 360), never a negative one.
+  args = commandOf(rotated(g, { x: -50, y: 50 }, false))?.args as typeof args;
+  assert.equal(args.boxes[0]?.rotation, 270);
+  assert.equal(rotateFrom([FRAME], { x: 0, y: -100 }), undefined, 'a frame alone turned');
+  assert.equal(rotateFrom([{ ...NOTE, locked: true }], { x: 0, y: -100 }), undefined, 'a locked note turned');
+});
+
+test('several turn about their common box\'s centre: a frame among them is carried round, not turned', () => {
+  const g = rotateFrom([NOTE, { ...FRAME, x: 200, y: 0, width: 100, height: 100 }], { x: 150, y: -100 });
+  assert.ok(g?.kind === 'rotate');
+  // A half turn about (150, 50): the note goes to x 200, the frame to x 0.
+  const args = commandOf(rotated(g, { x: 150, y: 200 }, false))?.args as { boxes: { id: string; x: number; y: number; rotation?: number }[] };
+  assert.deepEqual(args.boxes.map((b) => [b.id, Math.round(b.x), Math.round(b.y), b.rotation]), [['n1', 200, 0, 180], ['f1', 0, 0, undefined]]);
+});
+
+test('a turned object sized by a grip keeps its opposite corner where it stood (§5.1)', () => {
+  const turned: Element = { ...NOTE, width: 200, height: 100, rotation: 90 };
+  const g = resizeFrom('se', [turned]);
+  assert.ok(g?.kind === 'resize' && g.turn === 90);
+  // Turned a quarter, the start corner nw stands at the world point (150, -50); it must stay there.
+  const corner = (e: { x: number; y: number; width: number; height: number }) => {
+    const c = { x: e.x + e.width / 2, y: e.y + e.height / 2 };
+    return { x: Math.round(c.x + e.height / 2), y: Math.round(c.y - e.width / 2) };
+  };
+  assert.deepEqual(corner(turned), { x: 150, y: -50 });
+  // The pointer at the world point the se grip reaches after growing by 50 across and 20 down in the object's frame.
+  const args = commandOf(resized(g, { x: 150 - 120, y: -50 + 250 }, world()))?.args as { boxes: { x: number; y: number; width: number; height: number }[] };
+  const [after] = args.boxes;
+  assert.ok(after);
+  assert.deepEqual([after.width, after.height], [250, 120]);
+  assert.deepEqual(corner(after), { x: 150, y: -50 }, 'the opposite corner moved');
+});
+
+test('a drag carries what moves with the choice, and equal gaps snap and are drawn (§5.5, §5.7)', () => {
+  const a: Element = { id: 'a', kind: 'STICKY', x: 0, y: 0, width: 100, height: 80 };
+  const b: Element = { id: 'b', kind: 'STICKY', x: 124, y: 0, width: 100, height: 80 };
+  const m: Element = { id: 'm', kind: 'STICKY', x: 400, y: 0, width: 100, height: 80 };
+  const byKey = new Map([a, b, m].map((e) => [e.id, e]));
+  const here = world({ selected: ['m'], shown: [a, b, m], get: (id) => byKey.get(id), carried: (ids) => [...ids, 'held'] });
+  const g = { kind: 'move' as const, startX: 450, startY: 40, anchor: 'm', originX: 400, originY: 0, guides: [], ids: here.carried(['m']) };
+  // Dropped 3 short of a 24 gap after b (at 251): it snaps to 248 and draws both gaps.
+  const step = moved(g, { x: 301, y: 40 }, here);
+  assert.deepEqual(commandOf(step.effects)?.args, { ids: ['m', 'held'], dx: -152, dy: 0 });
+  assert.ok(step.state.kind === 'move');
+  assert.deepEqual(step.state.gaps?.map((each) => each.to - each.from), [24, 24]);
+});
+
+test('a frame is drawn by dragging with its tool and keeps the size it was drawn to; a press puts the default (L-6)', () => {
+  const g = { kind: 'size' as const, from: { x: 10, y: 20 }, to: { x: 10, y: 20 }, startX: 10, startY: 20 };
+  const drawn = commandOf(sized(g, pointer({ x: 410, y: 320 })))?.args;
+  assert.deepEqual(drawn, { kind: 'FRAME', at: { x: 10, y: 20 }, box: { x: 10, y: 20, width: 400, height: 300 } });
+  assert.deepEqual(commandOf(sized(g, pointer({ x: 12, y: 21 })))?.args, { kind: 'FRAME', at: { x: 10, y: 20 } });
 });

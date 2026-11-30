@@ -1,12 +1,12 @@
 <!-- SPDX-License-Identifier: Apache-2.0
      Copyright (c) 2026 Jérôme Bastian Winkel -->
 <script lang="ts">
-  // What lies over the objects: the guides of a move, the stroke and the connector being drawn,
+  // What lies over the objects: the guides and equal gaps of a move, the stroke and the connector being drawn,
   // then `children` (the handles), then the comments' pins and the others' cursors on top.
   import type { Snippet } from 'svelte';
   import { tokens } from '@hubtask/design-system';
   import type { WhiteboardComment } from '@hubtask/sync-engine';
-  import { PEN_WIDTH, type Element, type Guide, type Pen, type Point } from '@hubtask/whiteboard';
+  import { PEN_WIDTH, type Element, type Gap, type Guide, type Pen, type Point } from '@hubtask/whiteboard';
 
   import { peerColour } from '../../../data/whiteboards.svelte.ts';
   import { t } from '../../../i18n/i18n.svelte.ts';
@@ -17,6 +17,8 @@
   interface Props {
     zoom: number;
     guides: readonly Guide[];
+    /** Equal gaps between three objects, each with its measure (§5.7, scene arrange). */
+    gaps: readonly Gap[];
     /** The stroke being drawn, with the pen drawing it. */
     drafting: readonly Point[] | undefined;
     marquee: { from: Point; to: Point } | undefined;
@@ -30,12 +32,26 @@
     children?: Snippet;
   }
 
-  const { zoom, guides, drafting, marquee, pen, connecting, pins, openThread, onpin, peers, children }: Props = $props();
+  const { zoom, guides, gaps, drafting, marquee, pen, connecting, pins, openThread, onpin, peers, children }: Props = $props();
 </script>
 
 {#if marquee}
   <rect class="marquee" x={Math.min(marquee.from.x, marquee.to.x)} y={Math.min(marquee.from.y, marquee.to.y)} width={Math.abs(marquee.to.x - marquee.from.x)} height={Math.abs(marquee.to.y - marquee.from.y)} data-board-marquee />
 {/if}
+{#each gaps as gap, i (i)}
+  {@const size = String(Math.round(gap.to - gap.from))}
+  <g class="gap" data-board-gap={size}>
+    {#if gap.axis === 'x'}
+      <line x1={gap.from} x2={gap.to} y1={gap.at} y2={gap.at} />
+    {:else}
+      <line y1={gap.from} y2={gap.to} x1={gap.at} x2={gap.at} />
+    {/if}
+    <!-- The measure at the screen's size, under the gap's middle, on the signature's pill. -->
+    <g transform={`translate(${gap.axis === 'x' ? (gap.from + gap.to) / 2 : gap.at} ${gap.axis === 'x' ? gap.at : (gap.from + gap.to) / 2}) scale(${1 / zoom})`}>
+      <text class="gap-mark" text-anchor="middle" dominant-baseline="central" aria-label={t('app.whiteboards.gap', { size })}>{size}</text>
+    </g>
+  </g>
+{/each}
 {#each guides as guide, i (i)}
   {#if guide.axis === 'x'}
     <line class="guide" x1={guide.at} x2={guide.at} y1={guide.from} y2={guide.to} />
@@ -77,3 +93,20 @@
     </g>
   {/if}
 {/each}
+
+<style>
+  .gap { pointer-events: none; }
+  .gap line { stroke: var(--accent-signature); stroke-width: var(--bw-ring); vector-effect: non-scaling-stroke; }
+  /* The pill is the text's own wide stroke, drawn under its fill: no box to measure. */
+  .gap-mark {
+    fill: var(--text-inverse);
+    font-family: var(--font-mono);
+    font-size: var(--fs-050);
+    font-weight: var(--fw-semibold);
+    stroke: var(--accent-signature);
+    stroke-width: var(--sp-150);
+    stroke-linejoin: round;
+    paint-order: stroke;
+    transform: translateY(var(--sp-150));
+  }
+</style>

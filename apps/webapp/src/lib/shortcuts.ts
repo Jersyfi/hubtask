@@ -28,7 +28,7 @@ export type Scope = 'everywhere' | 'palette' | 'list' | 'selection' | 'board';
  * Where on a board a key acts (`specification-client.md` §11.4, its *Where* column): the headings
  * of the board's part of *Help and shortcuts*.
  */
-export type BoardPlace = 'tools' | 'board' | 'chosen' | 'writing';
+export type BoardPlace = 'tools' | 'board' | 'chosen' | 'writing' | 'frames';
 
 export interface Shortcut {
   readonly id: string;
@@ -89,9 +89,17 @@ export const BOARD_SHORTCUTS: readonly Shortcut[] = [
   board('resize.far', 'chosen', ['Alt Shift ←↑↓→'], ['Alt+Shift+ArrowLeft', 'Alt+Shift+ArrowUp', 'Alt+Shift+ArrowRight', 'Alt+Shift+ArrowDown']),
   board('lock', 'chosen', ['⌘ Shift L', 'Ctrl Shift L'], ['Meta+Shift+L', 'Control+Shift+L']),
   board('menu.open', 'chosen', ['Shift F10', 'Menu'], ['Shift+F10', 'ContextMenu']),
+  board('order.forward', 'chosen', [']'], [']']),
+  board('order.backward', 'chosen', ['['], ['[']),
+  board('order.front', 'chosen', ['Shift ]'], ['Shift+]']),
+  board('order.back', 'chosen', ['Shift ['], ['Shift+[']),
+  board('group', 'chosen', ['⌘ G', 'Ctrl G'], ['Meta+G', 'Control+G']),
+  board('ungroup', 'chosen', ['⌘ Shift G', 'Ctrl Shift G'], ['Meta+Shift+G', 'Control+Shift+G']),
   board('field.line', 'writing', ['Enter'], ['Enter']),
   board('field.done', 'writing', ['Esc'], ['Escape']),
   board('field.neighbour', 'writing', ['Tab'], ['Tab']),
+  board('frames.up', 'frames', ['Alt ↑'], ['Alt+ArrowUp']),
+  board('frames.down', 'frames', ['Alt ↓'], ['Alt+ArrowDown']),
 ];
 
 export const SHORTCUTS: readonly Shortcut[] = [

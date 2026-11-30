@@ -29,6 +29,14 @@ export function readingOrder(items: readonly Element[]): Element[] {
   return rows.flatMap((row) => row.sort((a, b) => a.x - b.x));
 }
 
+/** The frames as they are presented: those with a `slide` by its number, then the rest in reading order (§10.3). */
+export function frameOrder(frames: readonly Element[]): Element[] {
+  const read = readingOrder(frames);
+  const place = new Map(read.map((e, i) => [e.id, i]));
+  const numbered = read.filter((e) => typeof e.slide === 'number').sort((a, b) => (a.slide as number) - (b.slide as number) || (place.get(a.id) ?? 0) - (place.get(b.id) ?? 0));
+  return [...numbered, ...read.filter((e) => typeof e.slide !== 'number')];
+}
+
 export function listOfBoard(elements: readonly Element[], frames: readonly Element[]): ListGroup[] {
   const ordered = readingOrder(frames);
   const placed = new Set<string>();

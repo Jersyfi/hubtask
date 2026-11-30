@@ -7,7 +7,7 @@
   import type { Component } from 'svelte';
   import type { HandleId } from '@hubtask/design-system/components';
   import type { WhiteboardComment } from '@hubtask/sync-engine';
-  import type { Element, ElementKind, Guide, Pen, Point, Viewport } from '@hubtask/whiteboard';
+  import { box, type Element, type ElementKind, type Gap, type Guide, type Pen, type Point, type Viewport } from '@hubtask/whiteboard';
 
   import { t } from '../../i18n/i18n.svelte.ts';
   import type { Peer } from '../peers.ts';
@@ -40,6 +40,10 @@
     /** Where an object's vote count stands: aside from a pin at the same corner. */
     voteX: (e: Element) => number;
     guides: readonly Guide[];
+    /** The equal gaps a moving choice stands at, with their measure (§5.7). */
+    gaps: readonly Gap[];
+    /** A frame being drawn by dragging, its two corners on the board. */
+    framing: { from: Point; to: Point } | undefined;
     drafting: readonly Point[] | undefined;
     /** The selection box being drawn, its two corners on the board. */
     marquee: { from: Point; to: Point } | undefined;
@@ -56,7 +60,7 @@
   }
 
   const {
-    view, isLifted, isGridOn, shown, ctx, votes, voteX, guides, drafting, marquee, pen, connecting, handled, isWritable, onhandle, pins, openThread, onpin, peers,
+    view, isLifted, isGridOn, shown, ctx, votes, voteX, guides, gaps, framing, drafting, marquee, pen, connecting, handled, isWritable, onhandle, pins, openThread, onpin, peers,
   }: Props = $props();
 
   const RENDERERS: Record<ElementKind, Component<{ element: Element; ctx: RenderContext }>> = {
@@ -89,12 +93,15 @@
     {#if e.locked && e.kind !== 'CONNECTOR'}<LockMark element={e} zoom={view.zoom} />{/if}
     {#if votes.get(e.id)}
       <g class="votes" aria-label={t('app.whiteboards.votes_on', { count: String(votes.get(e.id)) })}>
-        <circle cx={voteX(e)} cy={e.y} r={14 / view.zoom} />
-        <text x={voteX(e)} y={e.y + 5 / view.zoom} text-anchor="middle" font-size={13 / view.zoom}>{votes.get(e.id)}</text>
+        <circle cx={voteX(e)} cy={box(e).top} r={14 / view.zoom} />
+        <text x={voteX(e)} y={box(e).top + 5 / view.zoom} text-anchor="middle" font-size={13 / view.zoom}>{votes.get(e.id)}</text>
       </g>
     {/if}
   {/each}
-  <Overlays zoom={view.zoom} {guides} {drafting} {marquee} {pen} {connecting} {pins} {openThread} {onpin} {peers}>
+  {#if framing}
+    <rect class="drafting framing" x={Math.min(framing.from.x, framing.to.x)} y={Math.min(framing.from.y, framing.to.y)} width={Math.abs(framing.to.x - framing.from.x)} height={Math.abs(framing.to.y - framing.from.y)} data-board-framing />
+  {/if}
+  <Overlays zoom={view.zoom} {guides} {gaps} {drafting} {marquee} {pen} {connecting} {pins} {openThread} {onpin} {peers}>
     {#if handled}
       <Handles chosen={handled.map((id) => ctx.byId.get(id)).filter((e): e is Element => !!e)} {view} {isWritable} {onhandle} />
     {/if}
@@ -145,6 +152,7 @@
     .marquee { fill: none; stroke: var(--accent-primary); stroke-width: 1; stroke-dasharray: 4 3; vector-effect: non-scaling-stroke; }
     .drafting { fill: none; stroke: var(--accent-primary); stroke-dasharray: 4 4; stroke-width: 2; }
     .guide { stroke: var(--accent-primary); stroke-width: 1; stroke-dasharray: 4 3; pointer-events: none; }
+    .framing { fill: var(--accent-primary-subtle); fill-opacity: 0.3; vector-effect: non-scaling-stroke; pointer-events: none; }
 
     .card-top { fill: var(--accent-primary); }
     .state rect { fill: var(--bg-surface-sunken); stroke: var(--border-default); }

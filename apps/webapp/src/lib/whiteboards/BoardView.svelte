@@ -12,7 +12,7 @@
   import { LiveDocument, type LiveSocket } from '@hubtask/editor';
   import type { ReferenceTarget, WhiteboardRead } from '@hubtask/sync-engine';
   import {
-    Board, Doc, bounds, connectorPath, isKnownKind, lines, linkHost, outlinePath, penWidth, strokePath, withinFrame, type Element,
+    Board, Doc, bounds, connectorPath, isKnownKind, lines, linkHost, outlinePath, penWidth, strokePath, turnTransform, withinFrame, type Element,
   } from '@hubtask/whiteboard';
 
   import { engine } from '../data/engine.ts';
@@ -119,6 +119,8 @@
           </marker>
         </defs>
         {#each elements as e (e.id)}
+          <!-- A turned object turned about its centre, as the board draws it (§5.1). -->
+          <g transform={turnTransform(e)}>
           {#if !isKnownKind(e.kind)}
             <Unknown element={e} ctx={NONE_CHOSEN} />
           {:else if e.kind === 'FRAME'}
@@ -140,6 +142,7 @@
               <text x={e.x + 12} y={e.y + 24 + i * 18} class="words">{row}</text>
             {/each}
           {/if}
+          </g>
         {/each}
       </svg>
       {#if said.length > 0}

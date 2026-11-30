@@ -18,7 +18,9 @@ import type {
   ReferenceTarget, WhiteboardBacklinkList, WhiteboardComment, WhiteboardRead, WhiteboardVersion,
 } from '@hubtask/sync-engine';
 import {
-  zoomAt, FAILURES_BEFORE_SILENCE, LEAVE_SAVE_MS, WRITES, WRITES_FIELD, DEFAULT_SIZE, bounds, box, copy, elementId, fit, isKnownKind, isSaver, owesSave, paste, waitFor, template, withGroups, type Box, type Element, type ElementKind, type Point, type Shape, type TemplateName, type Viewport,
+  zoomAt, FAILURES_BEFORE_SILENCE, LEAVE_SAVE_MS, TURNING, WRITES, WRITES_FIELD, DEFAULT_SIZE, alignBoxes, bounds, box, copy, distribute, elementId, fit, inside, isKnownKind,
+  isSaver, normalTurn, owesSave, paste, tidyGrid, turnOf, waitFor, template, withGroups,
+  type Align, type Box, type Element, type ElementKind, type Moves, type Order, type Point, type Shape, type TemplateName, type Viewport,
 } from '@hubtask/whiteboard';
 
 import { announcer } from '../../announce.svelte.ts';
@@ -42,6 +44,7 @@ import { formatDateTime } from '../../i18n/datetime.ts';
 import { messages, t } from '../../i18n/i18n.svelte.ts';
 import { renderProblem } from '../../problem.ts';
 import { keyboardTool } from '../keys.ts';
+import { frameOrder, readingOrder } from '../list.ts';
 import { afterUse, neighbourOf } from '../dock.ts';
 import { keepThenReplace } from '../restore.ts';
 import { sceneKey } from '../scene.ts';
@@ -159,7 +162,8 @@ export class BoardStore {
 
   /** The one object chosen, where exactly one is. */
   chosen = $derived(this.selected.length === 1 ? this.byId.get(this.selected[0] ?? '') : undefined);
-  frames = $derived(this.elements.filter((e) => e.kind === 'FRAME'));
+  /** The frames in the order they are presented and paged: by `slide`, then in reading order (§10.3). */
+  frames = $derived(frameOrder(this.elements.filter((e) => e.kind === 'FRAME')));
 
   /** The entries the cards name, resolved for the reader (P-19), by lower-case identifier. */
   cards = $state<Map<string, ReferenceTarget>>(new Map());
@@ -455,6 +459,10 @@ export class BoardStore {
       toast.show({ text: t('whiteboards.too_many_elements', { maximum: '5000' }), tone: 'danger' });
       return undefined;
     }
+    // A frame drawn round other frames lies under them, so an inner frame stays over the outer (§3.3).
+    const held = kind === 'FRAME' ? inside(this.elements.filter((e) => e.kind === 'FRAME' && e.id !== element.id), box(element)) : [];
+    const low = Math.min(...held.map((e) => this.model.entry(e.id)?.z ?? Number.POSITIVE_INFINITY));
+    if (Number.isFinite(low)) this.model.setZ(element.id, low - 1);
     this.choose([element.id]);
     return element.id;
   }
@@ -480,15 +488,129 @@ export class BoardStore {
     if (one) announcer.say(t('app.whiteboards.chosen', { kind: t(`app.whiteboards.kind_${one.kind.toLowerCase()}`), text: this.wordsOf(one) }));
   }
 
-  /** Takes the chosen objects off the board as one step, and offers the way back. */
+  /** Takes the chosen objects off the board as one step, and offers the way back; a locked one stays, and the toast says how many (W-10). */
   remove(): void {
     const { history } = this;
+    const stayed = this.selected.filter((id) => this.byId.get(id)?.locked).length;
+    if (stayed > 0 && stayed === this.selected.length) { this.#refused(); return; }
     history.stopCapturing();
     this.model.remove(this.selected);
     history.stopCapturing();
-    this.selected = [];
+    this.selected = this.selected.filter((id) => this.byId.get(id)?.locked);
     // Everyone drawing sees it gone at once, so the way back is offered where it happened.
-    toast.show({ text: t('app.whiteboards.removed'), tone: 'info', undo: () => this.undo() });
+    const removed = t('app.whiteboards.removed');
+    toast.show({ text: stayed > 0 ? `${removed} ${t('app.whiteboards.locked_stayed', { count: String(stayed) })}` : removed, tone: 'info', undo: () => this.undo() });
+  }
+
+  /** What the person asked for leaves a locked object as it is (W-10, §5.4). */
+  #refused(): void {
+    toast.show({ text: t('app.whiteboards.locked_refused'), tone: 'warning' });
+  }
+
+  /** The chosen objects as drawn. */
+  chosenAll(): Element[] {
+    return this.selected.map((id) => this.byId.get(id)).filter((e): e is Element => !!e);
+  }
+
+  /** What moves with the given objects: a frame carries what lies in it (§5.5). */
+  carried(ids: readonly string[]): string[] {
+    return this.scene.carried(ids);
+  }
+
+  /** Moves the choice by a distance, as one step, a chosen frame with what it holds; a locked one stays. */
+  moveChoice(dx: number, dy: number): void {
+    if (this.selected.length > 0 && this.chosenAll().every((e) => e.locked)) { this.#refused(); return; }
+    this.model.move(this.carried(this.selected), dx, dy);
+  }
+
+  /** Turns the chosen notes, shapes, texts and pictures by degrees about their centres, as one step (§5.1). */
+  turnBy(degrees: number): void {
+    const turning = this.chosenAll().filter((e) => TURNING.has(e.kind));
+    if (turning.length > 0 && turning.every((e) => e.locked)) { this.#refused(); return; }
+    this.#step(() => {
+      for (const e of turning) {
+        const r = normalTurn(turnOf(e) + degrees);
+        this.model.update(e.id, { rotation: r === 0 ? undefined : r });
+      }
+    });
+  }
+
+  /** Orders the choice within its layer (§5.6): each in turn, so several keep their order among them. */
+  order(how: Order): void {
+    const all = this.chosenAll();
+    if (all.length > 0 && all.every((e) => e.locked)) { this.#refused(); return; }
+    const rank = (e: Element) => this.elements.indexOf(e);
+    // The one nearest the end it goes to moves first, so the others pass it one by one.
+    const up = how === 'front' || how === 'forward';
+    const moving = all.filter((e) => !e.locked).sort((a, b) => (up ? rank(b) - rank(a) : rank(a) - rank(b)));
+    if (how === 'front' || how === 'back') moving.reverse();
+    const { history } = this;
+    history.stopCapturing();
+    for (const e of moving) {
+      const z = this.scene.zFor(e.id, how);
+      if (z !== undefined) this.model.setZ(e.id, z);
+    }
+    history.stopCapturing();
+  }
+
+  /** Writes as one undoable step. */
+  #step(change: () => void): void {
+    const { history } = this;
+    history.stopCapturing();
+    this.model.doc.transact(change);
+    history.stopCapturing();
+  }
+
+  /** Moves objects by a layout's distances as one step, and says how many moved. */
+  #arrange(moves: Moves): void {
+    if (moves.size === 0) return;
+    this.#step(() => { for (const [id, by] of moves) this.model.move([id], by.x, by.y); });
+    announcer.say(t('app.whiteboards.arranged', { count: String(moves.size) }));
+  }
+
+  /** The chosen objects by their world boxes, connectors aside: what align and distribute lay out. */
+  #items(): { id: string; box: Box; locked: boolean }[] {
+    return this.chosenAll().filter((e) => e.kind !== 'CONNECTOR').map((e) => ({ id: e.id, box: box(e), locked: !!e.locked }));
+  }
+
+  /** Aligns the chosen to one edge or centre of the choice's box; a locked one stays and still counts in the box (§5.7). */
+  align(how: Align): void {
+    const items = this.#items();
+    if (items.length > 0 && items.every((e) => e.locked)) { this.#refused(); return; }
+    const moves = alignBoxes(items, how);
+    for (const e of items) if (e.locked) moves.delete(e.id);
+    this.#arrange(moves);
+  }
+
+  /** Lays the chosen out with equal gaps across or down; the first and the last stay. */
+  distributeAll(axis: 'x' | 'y'): void {
+    const items = this.#items();
+    if (items.length > 0 && items.every((e) => e.locked)) { this.#refused(); return; }
+    const moves = distribute(items, axis);
+    for (const e of items) if (e.locked) moves.delete(e.id);
+    this.#arrange(moves);
+  }
+
+  /** Lays the chosen out in a grid, in reading order, a gap of 24 between (§5.7); frames and locked ones stay. */
+  tidyGrid(): void {
+    const notes = readingOrder(this.chosenAll().filter((e) => e.kind !== 'CONNECTOR' && e.kind !== 'FRAME' && !e.locked));
+    this.#arrange(tidyGrid(notes.map((e) => ({ id: e.id, box: box(e) })), 24));
+  }
+
+  /**
+   * Moves a frame one place up or down in the frames' order, and writes every frame's `slide` as
+   * its place, as one step (§10.3): whole numbers from 1, as the server keeps them.
+   */
+  moveFrame(id: string, step: -1 | 1): void {
+    const order = this.frames.slice();
+    const at = order.findIndex((e) => e.id === id);
+    const to = at + step;
+    const frame = order[at];
+    if (!frame || to < 0 || to >= order.length) return;
+    order.splice(at, 1);
+    order.splice(to, 0, frame);
+    this.#step(() => order.forEach((e, i) => { if (e.slide !== i + 1) this.model.update(e.id, { slide: i + 1 }); }));
+    announcer.say(t('app.whiteboards.frame_moved', { name: frame.text || t('app.whiteboards.kind_frame'), at: String(to + 1), count: String(order.length) }));
   }
 
   /** Takes back this device's last change, for everyone drawing. */
@@ -590,6 +712,7 @@ export class BoardStore {
     const { history, model } = this;
     history.stopCapturing();
     model.doc.transact(() => {
+      if (this.chosenAll().every((e) => e.locked)) { this.#refused(); return; }
       for (const id of this.selected) {
         const e = model.get(id);
         if (!e || e.locked || e.kind === 'CONNECTOR') continue;
@@ -715,6 +838,7 @@ export class BoardStore {
 
   edit(id: string): void {
     const e = this.model.get(id);
+    if (this.writable && e?.locked) { this.#refused(); return; }
     // An object from a newer Hubtask is never changed here: its words may be members this client does not know.
     if (!this.writable || !e || !isKnownKind(e.kind) || e.kind === 'CARD' || e.kind === 'CONNECTOR' || e.kind === 'STROKE' || e.kind === 'LINK' || e.locked) return;
     this.editing = id;
@@ -892,6 +1016,7 @@ export class BoardStore {
   }
 
   group(): void {
+    if (this.chosenAll().every((e) => e.locked)) { this.#refused(); return; }
     this.model.group(this.selected, elementId());
     announcer.say(t('app.whiteboards.grouped', { count: String(this.selected.length) }));
   }
@@ -909,6 +1034,7 @@ export class BoardStore {
   }
 
   colourAll(chosen: readonly Element[], colour: (typeof BOARD_COLOURS)[number]): void {
+    if (chosen.every((e) => e.locked)) { this.#refused(); return; }
     for (const e of chosen) if (!e.locked) this.model.update(e.id, { color_token: colour });
   }
 
@@ -918,23 +1044,6 @@ export class BoardStore {
     announcer.say(t(locking ? 'app.whiteboards.locked' : 'app.whiteboards.unlocked'));
   }
 
-  /** Lines the chosen objects up along the first one's top edge. */
-  alignTop(chosen: readonly Element[]): void {
-    const top = Math.min(...chosen.map((e) => e.y));
-    for (const e of chosen) if (!e.locked && e.y !== top) this.model.move([e.id], 0, top - e.y);
-  }
-
-  /** Lays the chosen notes out in rows, a gap between, from where the first stands. */
-  arrangeGrid(chosen: readonly Element[]): void {
-    const notes = chosen.filter((e) => e.kind !== 'CONNECTOR' && e.kind !== 'FRAME' && !e.locked);
-    if (notes.length < 2) return;
-    const columns = Math.ceil(Math.sqrt(notes.length));
-    const left = Math.min(...notes.map((e) => e.x));
-    const top = Math.min(...notes.map((e) => e.y));
-    const w = Math.max(...notes.map((e) => e.width)) + 20;
-    const h = Math.max(...notes.map((e) => e.height)) + 20;
-    notes.forEach((e, i) => this.model.move([e.id], left + (i % columns) * w - e.x, top + Math.floor(i / columns) * h - e.y));
-  }
 
   /** What the ⋯'s dialog picked: the object to connect to or add, or the link's address. */
   picked(): void {

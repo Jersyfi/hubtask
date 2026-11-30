@@ -6,7 +6,7 @@
   // so it stays legible at any size and is hidden from a screen reader as decoration.
 
   import { tokens } from '@hubtask/design-system';
-  import { bounds, connectorPath, outlinePath, strokePath, type Element } from '@hubtask/whiteboard';
+  import { bounds, connectorPath, outlinePath, strokePath, turnTransform, type Element } from '@hubtask/whiteboard';
 
   import { BOARD_COLOURS } from '../data/whiteboards.svelte.ts';
 
@@ -33,7 +33,7 @@
     {:else if e.kind === 'STROKE'}
       <path class="line" d={strokePath(e)} vector-effect="non-scaling-stroke" />
     {:else if e.kind !== 'TEXT'}
-      <path class={`object ${e.kind.toLowerCase()}`} d={outlinePath(e)} style:fill={colour(e, 'bg')} vector-effect="non-scaling-stroke" />
+      <path class={`object ${e.kind.toLowerCase()}`} d={outlinePath(e)} style:fill={colour(e, 'bg')} vector-effect="non-scaling-stroke" transform={turnTransform(e)} />
     {/if}
   {/each}
 </svg>

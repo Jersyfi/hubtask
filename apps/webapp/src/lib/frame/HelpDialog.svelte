@@ -35,11 +35,11 @@
   const SCOPES: readonly Scope[] = ['everywhere', 'palette', 'list', 'selection'];
   /**
    * The board's keys under the places they act, in the columns the `keys` scene draws them (W-12):
-   * the tools and the board, the chosen objects, the writing field. The dialog is an L (the
+   * the tools and the board, the chosen objects, the writing field and the frames pane. The dialog is an L (the
    * dialog ladder ends there), too narrow for three: two stand side by side where two fit, the
    * third under the first, and one under another below that.
    */
-  const COLUMNS: readonly (readonly BoardPlace[])[] = [['tools', 'board'], ['chosen'], ['writing']];
+  const COLUMNS: readonly (readonly BoardPlace[])[] = [['tools', 'board'], ['chosen'], ['writing', 'frames']];
   /** A line under a place's heading, where the scene draws one. */
   const PLACE_NOTE: Partial<Record<BoardPlace, string>> = { tools: 'app.shortcuts.board_c_note', writing: 'app.shortcuts.board_writing_note' };
 

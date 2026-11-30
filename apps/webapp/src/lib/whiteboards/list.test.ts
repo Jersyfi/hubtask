@@ -4,7 +4,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import type { Element } from '@hubtask/whiteboard';
 
-import { listOfBoard } from './list.ts';
+import { frameOrder, listOfBoard } from './list.ts';
 
 const at = (id: string, kind: Element['kind'], x: number, y: number, width = 100, height = 100): Element => ({ id, kind, x, y, width, height });
 
@@ -18,4 +18,12 @@ test('reads each frame in reading order, then the loose objects, and leaves arro
   const groups = listOfBoard(elements, frames);
   assert.deepEqual(groups.map((g) => g.frame?.id), ['left', 'right', undefined]);
   assert.deepEqual(groups.map((g) => g.items.map((e) => e.id)), [['a', 'b', 'c'], ['d'], ['loose']]);
+});
+
+test('presents the frames by their slide, equal slides in reading order, then the frames without one in reading order (§10.3)', () => {
+  const frames = [
+    at('late', 'FRAME', 0, 0), at('first', 'FRAME', 900, 900), { ...at('two-b', 'FRAME', 600, 0), slide: 2 },
+    { ...at('one', 'FRAME', 900, 0), slide: 1 }, { ...at('two-a', 'FRAME', 300, 0), slide: 2 },
+  ];
+  assert.deepEqual(frameOrder(frames).map((e) => e.id), ['one', 'two-a', 'two-b', 'late', 'first']);
 });
