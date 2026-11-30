@@ -150,9 +150,21 @@ test('chromium: the standard set for new hubs is saved with its own Save (UC-WRK
   await block.getByRole('checkbox', { name: 'Estimates' }).waitFor();
   assert.equal(await block.getByRole('switch').count(), 0, 'the block holds a switch');
   await block.getByText('Baselines and tolerances — not allowed', { exact: true }).waitFor();
+  // #s10h: the options stand in a framed table under a small-capitals head; the block is a dashed
+  // frame of stacked boxes, and an option not allowed is a box that cannot be ticked.
+  const table = await planning.getByRole('group', { name: /^Option/u }).evaluate((each) => {
+    const head = getComputedStyle(each.firstElementChild);
+    return { frame: getComputedStyle(each).borderTopStyle, head: head.textTransform };
+  });
+  assert.deepEqual(table, { frame: 'solid', head: 'uppercase' }, 'the options are not a framed table under small capitals');
+  assert.equal(await block.evaluate((each) => getComputedStyle(each).borderTopStyle), 'dashed', 'the standard set is not a dashed frame');
+  const [first, second] = await Promise.all(['Estimates', /^Sprints/u].map((name) => block.getByRole('checkbox', { name }).boundingBox()));
+  assert.ok(second.y > first.y + first.height, 'the boxes do not stand one under another');
+  assert.equal(await block.getByRole('checkbox', { name: /^Baselines and tolerances/u }).getAttribute('aria-disabled'), 'true', 'an option not allowed is not a box that cannot be ticked');
   assert.equal(await block.getByRole('button', { name: 'Save', exact: true }).count(), 0, 'Save is offered before a change');
   await block.getByRole('checkbox', { name: /^Sprints/u }).check();
   await block.getByText('Changed', { exact: true }).waitFor();
+  assert.equal(await block.getByText('Changed', { exact: true }).evaluate((tag) => getComputedStyle(tag).textTransform), 'uppercase', 'Changed is not a tag');
   await block.getByRole('button', { name: 'Save', exact: true }).click();
   await page.getByText('The standard set of Planning is saved.').first().waitFor({ timeout: 5_000 });
   const saves = walk.written.filter((each) => each.path.endsWith('/standard-set'));

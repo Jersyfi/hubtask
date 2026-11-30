@@ -8,7 +8,7 @@
   // A reader who may not shape the workspace reads each option's state as words and is offered no
   // switch and no box (P-05); a lock above the workspace stands as a tag with its reason in words.
 
-  import { Button, CheckboxGroup, OptionRow } from '@hubtask/design-system/components';
+  import { Button, Checkbox, OptionRow, StateLozenge } from '@hubtask/design-system/components';
   import type { ModuleOption, ModuleState } from '@hubtask/sync-engine';
 
   import { modules } from '../data/modules.svelte.ts';
@@ -120,18 +120,27 @@
 
     {#if candidates.length > 0 || outside.length > 0}
       <section class="standard" aria-label={t('app.products.standard_set_heading')} data-standard-set={moduleState.module}>
-        <!-- Whom may shape reads the heading as the boxes' legend; whom may not, as a line. -->
+        <!-- Whom may shape reads the heading as the boxes' legend, the boxes stacked, a change
+             tagged and an option not allowed a box that cannot be ticked (#s10h); whom may not,
+             the heading as a line. -->
         {#if shapes}
-          <CheckboxGroup
-            label={t('app.products.standard_set_heading')}
-            options={candidates.map((option) => ({
-              value: option.option,
-              label: nameOf(option),
-              ...(changed.includes(option.option) ? { hint: t('app.products.standard_changed') } : {}),
-            }))}
-            selected={chosen}
-            onChange={(next) => (chosen = next)}
-          />
+          <fieldset class="boxes">
+            <legend class="label">{t('app.products.standard_set_heading')}</legend>
+            {#each candidates as option (option.option)}
+              <span class="box">
+                <Checkbox
+                  label={nameOf(option)}
+                  bind:checked={() => chosen.includes(option.option), (on) => (chosen = on ? [...chosen, option.option] : chosen.filter((each) => each !== option.option))}
+                />
+                {#if changed.includes(option.option)}<StateLozenge label={t('app.products.standard_changed')} tone="warning" shape="tag" />{/if}
+              </span>
+            {/each}
+            {#each outside as option (option.option)}
+              <span class="box" data-outside>
+                <Checkbox label={t('app.products.standard_not_allowed', { option: nameOf(option) })} disabledReason={t('app.products.not_allowed_hint')} />
+              </span>
+            {/each}
+          </fieldset>
         {:else}
           <p class="label">{t('app.products.standard_set_heading')}</p>
           <ul class="set">
@@ -139,10 +148,10 @@
               <li>{nameOf(option)} — {t(saved.includes(option.option) ? 'app.products.option.ON' : 'app.products.option.AVAILABLE')}</li>
             {/each}
           </ul>
+          {#each outside as option (option.option)}
+            <p class="quiet" data-outside>{t('app.products.standard_not_allowed', { option: nameOf(option) })}</p>
+          {/each}
         {/if}
-        {#each outside as option (option.option)}
-          <p class="quiet" data-outside>{t('app.products.standard_not_allowed', { option: nameOf(option) })}</p>
-        {/each}
         <div class="foot">
           <span class="quiet">{t('app.products.standard_set_hint', { product })}</span>
           {#if shapes && changed.length > 0}
@@ -163,18 +172,30 @@
   .core { margin: 0; color: var(--text-secondary); font-size: var(--fs-075); }
   .core b { color: var(--text-primary); }
 
-  /* The scene's table of options: a head row of two words, a hairline under each row. */
-  .table { display: flex; flex-direction: column; margin-block-start: var(--sp-050); }
+  /* The scene's table of options: a frame on the surface, a head row of two words in small
+     capitals on the hover tint, a hairline under each row (#s10h). */
+  .table {
+    display: flex;
+    flex-direction: column;
+    margin-block-start: var(--sp-050);
+    overflow: hidden;
+    background: var(--bg-surface);
+    border: var(--bw-hairline) solid var(--border-subtle);
+    border-radius: var(--r-lg);
+  }
   .th {
     display: flex;
     justify-content: space-between;
-    padding-block: var(--sp-050);
+    padding: var(--sp-100) var(--sp-150);
     border-block-end: var(--bw-hairline) solid var(--border-subtle);
+    background: var(--bg-surface-hover);
     color: var(--text-subtle);
-    font-size: var(--fs-075);
+    font-size: var(--fs-065);
     font-weight: var(--fw-semibold);
+    letter-spacing: var(--ls-caps);
+    text-transform: uppercase;
   }
-  .tr { border-block-end: var(--bw-hairline) solid var(--border-subtle); }
+  .tr { padding-inline: var(--sp-150); border-block-end: var(--bw-hairline) solid var(--border-subtle); }
   .tr:last-child { border-block-end: 0; }
   .read { display: flex; justify-content: space-between; gap: var(--sp-100); margin: 0; padding-block: var(--sp-100); font-size: var(--fs-090); }
   .name { font-weight: var(--fw-semibold); }
@@ -183,18 +204,27 @@
   .quiet { margin: 0; color: var(--text-secondary); font-size: var(--fs-075); }
   .refusal { margin: 0; color: var(--text-danger); }
 
-  /* The block sits apart from the switches: a sunken panel, as the scene's kit draws it. */
+  /* The block sits apart from the switches: the scene's kit, a dashed frame on the card. */
   .standard {
     display: flex;
     flex-direction: column;
     gap: var(--sp-100);
     margin-block-start: var(--sp-150);
     padding: var(--sp-150);
-    border: var(--bw-hairline) solid var(--border-subtle);
-    border-radius: var(--r-md);
-    background: var(--bg-surface-sunken);
+    border: var(--bw-thick) dashed var(--border-strong);
+    border-radius: var(--r-xl);
   }
-  .label { margin: 0; color: var(--text-subtle); font-size: var(--fs-075); font-weight: var(--fw-semibold); }
+  .label {
+    margin: 0 0 var(--sp-100);
+    padding: 0;
+    color: var(--text-subtle);
+    font-size: var(--fs-065);
+    font-weight: var(--fw-semibold);
+    letter-spacing: var(--ls-caps);
+    text-transform: uppercase;
+  }
+  .boxes { display: flex; flex-direction: column; gap: var(--sp-100); min-inline-size: 0; margin: 0; padding: 0; border: 0; }
+  .box { display: flex; align-items: center; gap: var(--sp-100); }
   .set { margin: 0; padding-inline-start: var(--sp-250); font-size: var(--fs-090); }
   .foot { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-100); margin-block-start: var(--sp-050); }
   .foot .quiet { flex: 1 1 20ch; }
