@@ -86,7 +86,9 @@
   }
 </script>
 
-<MainPanel title={t('app.products.add.title', { hub: hubName })} dismissLabel={t('app.dismiss')} onClose={onclose}>
+<!-- On a phone the panel stands in for the Browse step that held ＋ Add: closed, the focus goes to
+     the row drawn again in its place. -->
+<MainPanel title={t('app.products.add.title', { hub: hubName })} dismissLabel={t('app.dismiss')} onClose={onclose} returnTo="[data-add-product] :is(a[href], button)">
   <div class="sheet" data-add-products>
     {#if reading.status === 'loading' || reading.status === 'idle'}
       <p class="quiet"><Spinner label={t('app.products.reading')} /><span>{t('app.products.reading')}</span></p>

@@ -459,6 +459,40 @@ test('chromium: Add switches the product on in this hub, by the keyboard, and sa
   assert.deepEqual(walk.errors(), []);
 });
 
+/** The hub's step of the phone's Browse, at 390×844, which ends in ＋ Add. */
+async function addSheetOnPhone(browser) {
+  const backend = addBackend();
+  const walk = await productWalk(browser, {
+    modules: WORKSPACE_ON, width: 390, height: 844, isMobile: true,
+    placeModules: () => backend.states.filter((each) => each.on).map((each) => each.module),
+    answer: backend.answer,
+  });
+  await walk.page.goto(`${served.origin}/hubs/${HOUSE}`);
+  await walk.page.getByRole('link', { name: 'Browse', exact: true }).click();
+  await walk.page.getByRole('link', { name: 'House', exact: true }).last().click();
+  return walk;
+}
+
+const isFocused = (locator) => locator.evaluate((element) => element === document.activeElement);
+
+test('chromium: at 390×844 the focus moves into the ＋ Add panel, and back to ＋ Add once it closes (UC-WRK-50 check 6)', async (t) => {
+  const walk = await addSheetOnPhone(await sharedChromium(t));
+  t.after(walk.close);
+  const { page } = walk;
+  assert.equal(await isShown(addRow(page)), true, 'the phone\'s hub step does not end in ＋ Add');
+  await addRow(page).focus();
+  await page.keyboard.press('Enter');
+  const sheet = page.getByRole('region', { name: 'Add to House' });
+  const search = sheet.getByRole('searchbox', { name: 'Search products' });
+  assert.equal(await isShown(search), true, 'the panel offers no search');
+  assert.equal(await isFocused(search), true, 'the focus does not move into the panel when it opens');
+  await page.keyboard.press('Escape');
+  assert.equal(await sheet.count(), 0, 'Escape does not close the panel');
+  assert.equal(await isShown(addRow(page)), true, 'the hub\'s step is not back after the panel');
+  assert.equal(await isFocused(addRow(page)), true, 'the focus is lost when the panel closes');
+  assert.deepEqual(walk.errors(), []);
+});
+
 test('chromium: a person who may not shape the hub sees no ＋ Add (UC-WRK-50 check 11)', async (t) => {
   const walk = await addSheet(await sharedChromium(t), { role: 'MEMBER' });
   t.after(walk.close);
