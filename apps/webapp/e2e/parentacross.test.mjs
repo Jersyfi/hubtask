@@ -153,6 +153,15 @@ test('chromium: at 1440 the rail shows a parent in another place whole (UC-WRK-4
   assert.equal(await place.evaluate((each) => each.scrollWidth > each.clientWidth), false, 'nor does its place');
 });
 
+test('chromium: an entry\'s head shows its level\'s symbol before the title, not the badge of its shape (scene #s7)', async (t) => {
+  const { page } = await opened(t, CHECKOUT.id);
+  const title = page.getByRole('heading', { name: CHECKOUT.title, level: 1 });
+  // The symbol has no role: the level is said by the field Level, so the mark is found by its attribute.
+  await title.locator('[data-title-mark]').waitFor({ timeout: 5_000 }).catch(() => {});
+  assert.equal(await title.locator('[data-title-mark]').count(), 1, 'the level\'s symbol stands before the title');
+  assert.equal(await page.locator('[data-tour="entry"]').getByText('Task', { exact: true }).count(), 0, 'the head draws no badge of the shape');
+});
+
 test('chromium: a parent the reader may not read is Not available, with no link and no id (UC-WRK-48 check 2, P-05)', async (t) => {
   const { page, errors } = await opened(t, PAYMENT.id);
   const row = await drawnRow(page);

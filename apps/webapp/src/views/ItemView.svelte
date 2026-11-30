@@ -1673,7 +1673,9 @@
         <Banner tone="info" icon="pause" title={t('app.entries.workflow_paused_title')}>{t('app.entries.workflow_paused_text')}</Banner>
       </div>
     {/if}
-    <!-- `data-tour`: where the tour points for "what an entry carries". -->
+    <!-- `data-tour`: where the tour points for "what an entry carries". In a place with levels the
+         level's symbol stands before the title (#s7), and a shape's name beside the key would say
+         less than it; a type of the workspace's own still stands there. -->
     <div class="head" data-tour="entry" data-celebrating={moment && moment.item.id === item.id ? '' : undefined}>
       {#if moment && moment.item.id === item.id}
         <CelebrationSlot current={moment} />
@@ -1687,7 +1689,8 @@
       {/if}
       <ObjectHead
         objectKey={{ label: ticketKey ?? typeName(item.type), icon: isDeskEntry ? 'inbox' : 'square-check', product: isDeskEntry ? 'desk' : undefined, color: isDeskEntry ? undefined : 'brand' }}
-        type={{ label: itemType?.name ?? typeName(item.type) }}
+        type={levelLook && !(itemType && !itemType.system) ? undefined : { label: itemType?.name ?? typeName(item.type) }}
+        mark={levelLook ? { icon: levelLook.icon, color: levelLook.colorToken } : undefined}
         meta={headMeta}
         title={item.title}
         {unsavedTitle}
