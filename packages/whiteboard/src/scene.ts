@@ -346,7 +346,6 @@ export class Board {
    */
   remove(ids: readonly string[]): string[] {
     const gone = new Set(ids.filter((id) => this.#map.has(id) && this.#map.get(id)?.get('locked') !== true));
-    const byId = new Map(this.elements().map((e) => [e.id, e]));
     this.doc.transact(() => {
       this.#map.forEach((stored, id) => {
         if (stored.get('kind') !== 'CONNECTOR' || gone.has(id)) return;
@@ -354,8 +353,10 @@ export class Board {
         const to = gone.has(String(stored.get('to') ?? ''));
         if (!from && !to) return;
         if (stored.get('locked') !== true) { gone.add(id); return; }
-        const line = byId.get(id);
+        // Only a locked line that loses an end reads its ends: the eraser removes on every move.
+        const line = this.get(id);
         if (!line) return;
+        const byId = new Map([line.from, line.to].map((end) => (end ? this.get(end) : undefined)).filter((e): e is Element => !!e).map((e) => [e.id, e]));
         // Free ends stand at (x, y) and (x + width, y + height); a held end keeps its object.
         const [a, b] = ends(line, byId);
         const start = from ? a : { x: Number(stored.get('x') ?? 0), y: Number(stored.get('y') ?? 0) };
