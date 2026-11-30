@@ -6,7 +6,7 @@ import test from 'node:test';
 
 import * as Y from 'yjs';
 
-import { Board, SceneIndex, box, nestedFrameZ, type Element, type Ranked } from '../src/index.ts';
+import { Board, SceneIndex, box, drawingOrder, nestedFrameZ, type Element, type Ranked } from '../src/index.ts';
 
 const note = (id: string, x = 0): Element => ({ id, kind: 'STICKY', x, y: 0, width: 160, height: 160, text: id });
 const frame = (id: string): Element => ({ id, kind: 'FRAME', x: 0, y: 0, width: 800, height: 560, text: id });
@@ -177,4 +177,13 @@ test('forward and backward change the drawn order between objects of equal z (§
   board.setZ('a', down);
   assert.equal(order(), 'abc', 'backward did not move a under its tied neighbours');
   assert.equal(new SceneIndex(board.entries()).zFor('a', 'backward'), undefined, 'the lowest one is given a z');
+});
+
+test('a saved scene is drawn as the board draws it: frames first, the rest in their saved order (§3.3)', () => {
+  // Reported: the embed and the thumbnails drew a frame saved after its notes over them.
+  const saved = [note('b'), note('a'), frame('f'), note('c')];
+  assert.deepEqual(drawingOrder(saved).map((e) => e.id), ['f', 'b', 'a', 'c']);
+  const board = new Board(new Y.Doc());
+  board.seed(saved);
+  assert.deepEqual(board.elements().map((e) => e.id), drawingOrder(saved).map((e) => e.id), 'the board and a picture of it draw in different orders');
 });

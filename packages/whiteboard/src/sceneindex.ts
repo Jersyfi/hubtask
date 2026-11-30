@@ -24,6 +24,15 @@ function before(a: Ranked, b: Ranked): number {
   return layerOf(a.element) - layerOf(b.element) || a.z - b.z || (a.element.id < b.element.id ? -1 : a.element.id > b.element.id ? 1 : 0);
 }
 
+/**
+ * A saved scene's objects in the order the board draws them: its array order is their `z`, as
+ * `Board.seed` takes it, so frames come first and the rest keep their order. The embed and every
+ * picture of a board draw by this, so none draws a frame over what it holds.
+ */
+export function drawingOrder(elements: readonly Element[]): readonly Element[] {
+  return new SceneIndex(elements.map((element, z) => ({ element, z }))).ordered;
+}
+
 const holds = (outer: Box, inner: Box) => inner.left >= outer.left && inner.top >= outer.top && inner.right <= outer.right && inner.bottom <= outer.bottom;
 
 /**

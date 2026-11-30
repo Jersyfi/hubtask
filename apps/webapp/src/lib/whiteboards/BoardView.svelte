@@ -12,7 +12,7 @@
   import { LiveDocument, type LiveSocket } from '@hubtask/editor';
   import type { ReferenceTarget, WhiteboardRead } from '@hubtask/sync-engine';
   import {
-    Board, Doc, bounds, connectorPath, isKnownKind, lines, linkHost, outlinePath, penWidth, strokePath, turnTransform, withinFrame, type Element,
+    Board, Doc, bounds, connectorPath, drawingOrder, isKnownKind, lines, linkHost, outlinePath, penWidth, strokePath, turnTransform, withinFrame, type Element,
   } from '@hubtask/whiteboard';
 
   import { engine } from '../data/engine.ts';
@@ -64,7 +64,8 @@
   });
   $effect(() => () => doc.destroy());
 
-  const all = $derived(live ?? ((board?.elements ?? []) as Element[]));
+  // The saved scene drawn as the board draws it: frames first (§3.3, §8.6).
+  const all = $derived(live ?? drawingOrder((board?.elements ?? []) as Element[]));
   const frameElement = $derived(frame ? all.find((e) => e.id === frame && e.kind === 'FRAME') : undefined);
   const elements = $derived(frameElement ? withinFrame(all, frameElement) : all);
   const byId = $derived(new Map(elements.map((e) => [e.id, e])));

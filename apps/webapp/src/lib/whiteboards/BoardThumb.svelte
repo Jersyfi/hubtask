@@ -6,7 +6,7 @@
   // so it stays legible at any size and is hidden from a screen reader as decoration.
 
   import { tokens } from '@hubtask/design-system';
-  import { bounds, connectorPath, outlinePath, strokePath, turnTransform, type Element } from '@hubtask/whiteboard';
+  import { bounds, connectorPath, drawingOrder, outlinePath, strokePath, turnTransform, type Element } from '@hubtask/whiteboard';
 
   import { BOARD_COLOURS } from '../data/whiteboards.svelte.ts';
 
@@ -16,6 +16,8 @@
 
   const { elements }: Props = $props();
 
+  // In the board's order, frames first, however the saved array holds them (§3.3).
+  const drawn = $derived(drawingOrder(elements));
   const byId = $derived(new Map(elements.map((e) => [e.id, e])));
   const area = $derived(bounds(elements));
   const pad = $derived(area ? Math.max(24, (area.right - area.left) * 0.04) : 0);
@@ -25,7 +27,7 @@
 </script>
 
 <svg class="thumb" {viewBox} preserveAspectRatio="xMidYMid meet" aria-hidden="true" focusable="false">
-  {#each elements as e (e.id)}
+  {#each drawn as e (e.id)}
     {#if e.kind === 'FRAME'}
       <path class="frame" d={outlinePath(e)} style:stroke={colour(e, 'fg')} vector-effect="non-scaling-stroke" />
     {:else if e.kind === 'CONNECTOR'}
