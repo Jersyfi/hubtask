@@ -45,8 +45,8 @@
   view="detail"
   back={{ label: t('app.admin.title'), onback: () => onnavigate?.('/administration') }}
 >
-  <!-- Switches that act at once, so no save bar (PS-10). -->
-  <SettingsSection {title} description={t('app.products.intro')}>
+  <!-- Switches that act at once, so no save bar (PS-10). The page's title names its one section. -->
+  <SettingsSection {title} isTitleHidden description={t('app.products.intro')}>
     <ModuleSwitches {onnavigate} bind:isFileOpen isTriggerHidden={fileAction !== undefined} />
     {#if isModuleOn('PLANNING', manifest.value?.modules_on)}<WorkspaceTolerance />{/if}
   </SettingsSection>

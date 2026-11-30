@@ -561,7 +561,7 @@
       {/snippet}
       {#snippet footAct()}
         {#if hasOptions}
-          <Button tone="secondary" size="sm" icon={isOpen ? 'chevron-up' : 'chevron-down'} aria-expanded={isOpen} aria-controls={`options-${state.module}`}
+          <Button tone="secondary" size="sm" iconEnd={isOpen ? 'chevron-up' : 'chevron-down'} aria-expanded={isOpen} aria-controls={`options-${state.module}`}
             onclick={() => (unfolded = isOpen ? undefined : state.module)}>{t('app.products.options')}</Button>
         {/if}
       {/snippet}
@@ -605,7 +605,8 @@
      one card across its whole width. */
   .grid { display: grid; gap: var(--sp-150); align-items: start; }
   .grid.base { grid-template-columns: repeat(auto-fill, minmax(min(100%, var(--layout-field-lg)), 1fr)); }
-  .grid.products { grid-template-columns: repeat(auto-fill, minmax(min(100%, var(--layout-board-column)), 1fr)); }
+  /* Dense, so the cards after an unfolded one fill the row it left, as #s10h draws Planning. */
+  .grid.products { grid-template-columns: repeat(auto-fill, minmax(min(100%, var(--layout-board-column)), 1fr)); grid-auto-flow: row dense; }
   .grid .module + .module { border-block-start: 0; }
   .grid .wide { grid-column: 1 / -1; }
   .allowed { display: flex; flex-direction: column; gap: var(--sp-050); }

@@ -75,6 +75,13 @@ test('chromium: Administration → Products shows Lists and Notes first, Always 
   assert.equal(await base.getByText('Always on', { exact: true }).count(), 2);
   assert.equal(await base.getByText('In every hub', { exact: true }).count(), 2);
   assert.equal(await base.getByRole('switch').count(), 0, 'the base offers a switch');
+  // The page's title names it once on screen; the section keeps its heading for assistive technology (#s10h).
+  const drawn = await page.getByRole('heading', { name: 'Products', exact: true }).evaluateAll((all) => all.filter((each) => each.getBoundingClientRect().width > 1).length);
+  assert.equal(drawn, 1, 'the page says Products twice on screen');
+  assert.equal(await page.getByRole('heading', { level: 2, name: 'Products', exact: true }).count(), 1, 'the section lost its heading');
+  // The chevron stands after the word Options (#s10h).
+  const last = await page.locator('[data-module="PLANNING"]').getByRole('button', { name: 'Options', exact: true }).evaluate((button) => button.lastElementChild?.tagName.toLowerCase());
+  assert.equal(last, 'svg', 'the chevron does not stand after Options');
   assert.deepEqual(walk.errors(), []);
 });
 
