@@ -142,6 +142,17 @@
     else if (act === 'text.size') store.sizeTo(sizeNow === 'L' ? 'S' : sizeNow === 'M' ? 'L' : 'M');
     else run(act);
   }
+  /** The arrows walk the panel's eight controls, Home and End go to either end, as a toolbar's do. */
+  function arrangeKey(event: KeyboardEvent) {
+    const step = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[event.key];
+    if (step === undefined && event.key !== 'Home' && event.key !== 'End') return;
+    const all = [...(event.currentTarget as HTMLElement).querySelectorAll<HTMLElement>('button')];
+    const at = all.indexOf(document.activeElement as HTMLElement);
+    const next = event.key === 'Home' ? 0 : event.key === 'End' ? all.length - 1 : (at + (step ?? 0) + all.length) % all.length;
+    event.preventDefault();
+    all[next]?.focus();
+  }
+
   function run(act: string) {
     if (act === 'comment') store.commentHere();
     else if (act === 'lock') store.lockAll(chosenAll);
@@ -154,7 +165,8 @@
 </script>
 
 {#snippet arranging()}
-  <div class="arrange" data-board-arrange>
+  <!-- svelte-ignore a11y_no_static_element_interactions -->
+  <div class="arrange" data-board-arrange onkeydown={arrangeKey}>
     <p class="arrange-head" id="board-align-head">{t('app.whiteboards.align')}</p>
     <div class="arrange-row" role="group" aria-labelledby="board-align-head">
       {#each ALIGNS as how (how)}<IconButton size="sm" icon={ALIGN_ICONS[how]} label={t(`app.whiteboards.align_${how}`)} onclick={() => { isAligning = false; store.align(how); }} />{/each}
@@ -298,6 +310,8 @@
   /* Below the bar, over the choice, as scene arrange draws it; the headings as the colour popover's. */
   .arrange-head { margin: 0; font-size: var(--fs-090); font-weight: var(--fw-semibold); }
   .arrange-row { display: flex; gap: var(--sp-025); }
+  /* The focused control as scene arrange draws it: pressed in the accent, its ring a step outside. */
+  .arrange :global(.icon-button:focus-visible) { background: var(--accent-primary-subtle); color: var(--text-brand); outline-offset: var(--sp-025); }
   .colours-head { margin: 0; font-size: var(--fs-090); font-weight: var(--fw-semibold); }
   .colours-head span { color: var(--text-secondary); font-weight: var(--fw-regular); }
   .swatch { all: unset; display: inline-grid; place-items: center; inline-size: var(--density-control-sm-min); block-size: var(--density-control-sm-min); border-radius: var(--r-md); cursor: pointer; }

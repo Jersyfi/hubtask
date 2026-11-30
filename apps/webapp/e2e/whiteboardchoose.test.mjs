@@ -1096,6 +1096,14 @@ test('chromium: several are distributed and aligned from the bar\'s popover; a d
   assert.deepEqual(await panel.getByRole('button').evaluateAll((all) => all.map((each) => each.getAttribute('aria-label') ?? each.textContent.trim())), [
     'Align left', 'Align centres', 'Align right', 'Align top', 'Align middles', 'Align bottom', 'Distribute across', 'Distribute down',
   ]);
+  // The arrows walk the eight controls, as a toolbar's do.
+  await panel.getByRole('button', { name: 'Align left' }).focus();
+  await page.keyboard.press('ArrowRight');
+  assert.equal(await page.evaluate(() => document.activeElement?.getAttribute('title')), 'Align centres');
+  await page.keyboard.press('End');
+  assert.equal(await page.evaluate(() => document.activeElement?.getAttribute('title')), 'Distribute down');
+  await page.keyboard.press('ArrowRight');
+  assert.equal(await page.evaluate(() => document.activeElement?.getAttribute('title')), 'Align left', 'the arrows do not wrap');
   await panel.getByRole('button', { name: 'Distribute across' }).click();
   await patched(page);
   assert.equal(savedOf(saved).n2.x, 320, 'the middle note does not stand with equal gaps between the first and the last');
