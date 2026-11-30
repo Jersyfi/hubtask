@@ -542,7 +542,8 @@
     wordsOf: (e) => store.wordsOf(e),
     layout: (e, detail) => { if (detail === 'words') void fontEpoch; return layouts.layout(e, detail, (ref) => store.chipName(ref), store.namesEpoch); },
     tableLayout: (e, detail) => { if (detail === 'words') void fontEpoch; return layouts.table(e, detail); },
-    seen: () => { const at = visibleBox(store.view); const margin = 200 / store.view.zoom; return { left: at.left - margin, top: at.top - margin, right: at.right + margin, bottom: at.bottom + margin }; },
+    // The view and 200 screen pixels round it, as `shown` draws the objects.
+    seen: () => { const v = store.view; return visibleBox({ ...v, x: v.x - 200 / v.zoom, y: v.y - 200 / v.zoom, width: v.width + 400, height: v.height + 400 }); },
     cells: (id) => { const at = store.chosenCells; return at && at.id === id && !store.editing ? { from: at.from, to: at.to, focus: at.focus } : undefined; },
     get editingCell() { return store.editingCell; },
     detail: (size, side) => (side < boxFrom ? 'none' : size < wordsFrom ? 'bars' : 'words'),
