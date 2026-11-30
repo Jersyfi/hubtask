@@ -46,6 +46,6 @@ export function parentFieldOf(
   return {
     variant: 'parent', id: other.id, title: other.title, level: other.level, type: other.type,
     ...(place ? { place } : {}),
-    isTrashed: other.trashed === true, isHidden: false,
+    isTrashed: other.trashed === true, isHidden: other.hidden === true,
   };
 }

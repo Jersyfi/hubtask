@@ -49,3 +49,8 @@ test('a tree parent in the trash or on a hidden level says so', () => {
 test('an entry without a parent has no field', () => {
   assert.equal(parentFieldOf({ parent_id: null, part_of: null }, undefined, placeOf), undefined);
 });
+
+test('a parent in another place on a hidden level reads with the hidden mark', () => {
+  const part_of = { id: 'i1', available: true, title: 'Faster checkout everywhere', collection_id: 'c9', hub_id: 'h9', trashed: false, hidden: true };
+  assert.deepEqual(marks(parentFieldOf({ part_of }, undefined, placeOf)), { isTrashed: false, isHidden: true });
+});

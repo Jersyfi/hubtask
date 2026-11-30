@@ -4,8 +4,8 @@
 // A parent in another place, opened (scene #s7): UC-WRK-48 checks 1, 2 and 4. The field *Parent* is
 // one field for the tree parent and the parent in another place; the second names its hub and
 // collection and opens the parent; a parent the reader may not read is *Not available*, with no
-// link and no id; a trashed parent reads as trashed. The server's halves are proven by
-// `test/integration/part_of_doors_test.go`. *Change level* (UC-WRK-47 check 11) offers the other
+// link and no id; a trashed parent reads as trashed, one on a hidden level with the hidden mark.
+// The server's halves are proven by `test/integration/part_of_doors_test.go`. *Change level* (UC-WRK-47 check 11) offers the other
 // levels of the entry's shape, writes the one chosen, says a refusal by the levels' names, and
 // offline is disabled with its reason beside it; the server's half is `ChangeEntryLevel_test.go`.
 
@@ -47,7 +47,10 @@ const OLD = entry('03', 'Old checkout', 'epic', {
   part_of: { id: INITIATIVE_ID, available: true, title: 'Faster checkout everywhere', collection_id: INITIATIVES.id, hub_id: PORTFOLIO.id, type: 'TASK', level: 'initiative', trashed: true },
 });
 const STORY = entry('11', 'Pay with a saved card', 'story', { parent_id: CHECKOUT.id, depth: 1 });
-const ENTRIES = [CHECKOUT, PAYMENT, OLD, STORY];
+const VEILED = entry('05', 'Veiled checkout', 'epic', {
+  part_of: { id: INITIATIVE_ID, available: true, title: 'Faster checkout everywhere', collection_id: INITIATIVES.id, hub_id: PORTFOLIO.id, type: 'TASK', level: 'initiative', trashed: false, hidden: true },
+});
+const ENTRIES = [CHECKOUT, PAYMENT, OLD, STORY, VEILED];
 
 async function opened(t, entryId, { onLevel } = {}) {
   const walk = await productWalk(await sharedChromium(t), {
@@ -116,6 +119,15 @@ test('chromium: a trashed parent in another place reads as trashed (UC-WRK-48 ch
   const row = await drawnRow(page);
   await row.getByRole('link', { name: /Faster checkout everywhere/ }).waitFor({ timeout: 5_000 });
   assert.match(await row.textContent(), /in the trash/, 'said in words');
+  assert.deepEqual(errors(), []);
+});
+
+test('chromium: a parent in another place on a hidden level reads with the hidden mark (UC-WRK-48 check 4)', async (t) => {
+  const { page, errors } = await opened(t, VEILED.id);
+  const row = await drawnRow(page);
+  await row.getByRole('link', { name: /Faster checkout everywhere/ }).waitFor({ timeout: 5_000 });
+  assert.match(await row.textContent(), /hidden here/, 'said in words');
+  assert.doesNotMatch(await row.textContent(), /in the trash/, 'and nothing else');
   assert.deepEqual(errors(), []);
 });
 
