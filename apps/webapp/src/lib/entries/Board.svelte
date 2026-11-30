@@ -1542,9 +1542,17 @@
                     <ParentChip variant={named.variant} title={t(named.variant === 'none' ? 'app.view.no_parent' : 'app.view.not_available')} />
                   {/if}
                 {/snippet}
+                {#snippet cardMark()}
+                  {@const own = card.entry_type ? levelOfType?.(card.entry_type) : undefined}
+                  <EntryMark item={card} mark={markOf(own?.mode ?? level, card, isWorkflowPaused ? 'paused' : own?.workflow ?? workflow, chipNames.stepName)} stateLabel={card.status ? statusName(card.status) : ''} isPaused={isWorkflowPaused} disabledReason={stateRefusal(card)} onfailure={(message) => (writeFailure = { message } as never)} />
+                {/snippet}
+                <!-- On a board grouped by a field a card starts with its round mark, as its row does
+                     (#s10c); one with its level's tile draws none (#s5, #s6e), and the columns'
+                     own cards keep the mark beside their state in the footer. -->
                 <WorkItemCard
                   title={card.title}
                   href={`/items/${card.id}`}
+                  state={!isBucketBoard && !(card.level && cardLook?.(card.level)) ? cardMark : undefined}
                   levelIcon={card.level ? cardLook?.(card.level)?.icon : undefined}
                   levelColorToken={card.level ? cardLook?.(card.level)?.colorToken : undefined}
                   done={progressOf(card)?.done}

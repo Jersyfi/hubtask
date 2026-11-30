@@ -89,6 +89,13 @@ async function board(t, field, { week = { ends_on: '2026-11-27', by: 'WORKSPACE'
       if (path === '/entry-types' && method === 'GET') {
         return { json: { data: ['task', 'bug'].map((key) => ({ key, name: key === 'task' ? 'Task' : 'Bug', level: 'TASK', archived: false })) } };
       }
+      const ticked = /^\/items\/([^/]+):(complete|reopen)$/.exec(path);
+      const own = ticked && rows.find((each) => each.id === ticked[1]);
+      if (own && method === 'POST') {
+        own.completion = { is_completed: ticked[2] === 'complete' };
+        own.version += 1;
+        return { json: own };
+      }
       const dropped = /^\/items\/([^/]+):drop-on-group$/.exec(path);
       if (dropped && method === 'POST') {
         const row = rows.find((each) => each.id === dropped[1]);
@@ -143,6 +150,23 @@ async function dropOnto(t, field, title, to, wanted) {
 
 test('chromium: grouped by done, a card dropped on Done is completed (UC-WRK-50 check 3)', async (t) => {
   await dropOnto(t, 'is_completed', 'Order the tiles', 'Done', { field: 'is_completed', from: 'false', to: 'true' });
+});
+
+test('chromium: grouped by a field, each card starts with its round mark, and a press completes the entry (#s10c, UC-WRK-50 check 3)', async (t) => {
+  const { page, written, errors } = await board(t, 'is_completed');
+  const tiles = card(page, 'Order the tiles');
+  const mark = tiles.getByRole('checkbox', { name: 'Mark Order the tiles as done' });
+  await mark.waitFor({ timeout: 5_000 }).catch(() => undefined);
+  assert.equal(await mark.count(), 1, 'the open card draws its round mark');
+  const [box, title] = [await mark.boundingBox(), await tiles.getByRole('link', { name: 'Order the tiles', exact: true }).boundingBox()];
+  assert.ok(box.x < title.x && box.y < title.y + title.height, `the mark stands before the title, on its line: ${JSON.stringify({ box, title })}`);
+  assert.equal(await card(page, 'Measure the wall').getByRole('checkbox', { name: 'Mark Measure the wall as not done' }).isChecked(), true, 'a done card\'s mark is ticked');
+  const completed = page.waitForResponse((response) => response.url().endsWith('/items/01a0e2e0-0000-7000-8000-000000006001:complete'));
+  await mark.click();
+  await completed;
+  assert.equal(written.filter((each) => each.path === '/items/01a0e2e0-0000-7000-8000-000000006001:complete').length, 1, 'the press completes the entry');
+  await page.getByRole('checkbox', { name: 'Mark Order the tiles as not done' }).waitFor({ timeout: 5_000 });
+  assert.deepEqual(errors(), []);
 });
 
 test('chromium: grouped by person, a card dropped on another person is assigned to them (UC-WRK-50 check 3)', async (t) => {
