@@ -1544,7 +1544,7 @@
   const jumpMarks = $derived.by(() => {
     const marks = [
     ...(!isTypeKnown || carries('NOTES') ? [{ id: 'entry-description', label: t('app.entry.mark_description') }] : []),
-    ...(takesChildren ? [{ id: 'entry-parts', label: t('app.entry.mark_parts'), count: children.length > 0 ? `${children.filter((child) => child.completion?.is_completed).length}/${children.length}` : undefined }] : []),
+    ...(takesChildren ? [{ id: 'entry-parts', label: t('app.entry.mark_parts'), count: subtreeProgress ? t('app.view.progress', { done: String(subtreeProgress.done), total: String(subtreeProgress.total) }) : undefined }] : []),
     { id: 'entry-links', label: t('app.entry.mark_links'), count: linkCount ? String(linkCount) : undefined },
     ...(modulesOn.includes('ASSETS') ? [{ id: 'entry-affected', label: t('app.entry.mark_affected'), count: affectedCount ? String(affectedCount) : undefined }] : []),
     { id: 'entry-files', label: t('app.entry.mark_files'), count: attachmentCount ? String(attachmentCount) : undefined },

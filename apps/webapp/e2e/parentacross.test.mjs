@@ -318,6 +318,8 @@ test('chromium: an epic\'s stories stand under their level\'s name with a bar an
   assert.equal(await section.getByRole('heading', { name: 'Stories' }).count(), 1, 'headed by the child level\'s plural');
   assert.equal(await section.getByRole('progressbar', { name: '2 of 3' }).count(), 1, 'the bar, named by the count');
   assert.match(await section.locator('header').first().textContent(), /Stories\s*2 of 3/, 'the count in words');
+  const mark = page.getByRole('navigation', { name: /^Sections of / }).getByRole('link', { name: /^Parts/ });
+  assert.match((await mark.textContent()).replace(/\s+/g, ' ').trim(), /^Parts\s*2 of 3$/, 'the jump mark counts as the heading does');
   await section.getByRole('link', { name: 'Store the card token safely' }).waitFor({ timeout: 5_000 });
   assert.deepEqual(errors(), []);
 });
