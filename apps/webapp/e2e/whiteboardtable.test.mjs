@@ -218,6 +218,28 @@ test('chromium: rows and columns added at the end and in the middle, removed, th
   await page.getByRole('button', { name: 'Head row' }).click();
   await saving;
   assert.equal(await table.locator('.table-head').count(), 0, 'the head row is still drawn');
+  // The table's text size from the bar's size control: stored as a whole number, every cell drawn at it,
+  // the rows as tall as the larger words (UC-CNV-01 check 19).
+  const drawnSize = () => table.locator('text').first().evaluate((words) => getComputedStyle(words).fontSize);
+  assert.equal(await drawnSize(), '14px');
+  saving = saveWhere(page, (elements) => tableIn(elements, 't1')?.text_size === 18);
+  await page.getByRole('button', { name: 'Size: M' }).click();
+  await page.locator('[data-board-sizes] [data-size="18"]').click();
+  const larger = tableIn((await saving).postDataJSON().elements, 't1');
+  assert.equal(await drawnSize(), '18px', 'the cells are not drawn at the table\'s size');
+  assert.ok(larger.height >= larger.rows * (16 + 1.3 * 18) - 1, `the rows did not grow with the size: ${larger.height} for ${larger.rows} rows`);
+  // A cell's words bold by the field's key, stored as Markdown (UC-CNV-01 check 19).
+  const cellAt = await cellPoint(page, 't1', 4, 1);
+  await page.mouse.click(cellAt.x, cellAt.y);
+  await page.locator('[data-board-cells="4:1-4:1"]').waitFor({ timeout: 5_000 });
+  saving = saveWhere(page, (elements) => tableIn(elements, 't1')?.cells?.[4]?.[1] === '**Fett**');
+  await page.keyboard.press('Enter');
+  await page.locator('[data-board-field]').waitFor({ timeout: 5_000 });
+  await page.keyboard.press('ControlOrMeta+b');
+  await page.keyboard.type('Fett', { delay: 0 });
+  await page.keyboard.press('Escape');
+  await saving;
+  assert.equal(await table.locator('tspan.bold', { hasText: 'Fett' }).count(), 1, 'the bold word is not drawn bold');
   assert.deepEqual(failures, []);
 });
 
