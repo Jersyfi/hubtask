@@ -41518,7 +41518,7 @@
               "array",
               "null"
             ],
-            "maxItems": 9,
+            "maxItems": 11,
             "uniqueItems": true,
             "description": "The products whose first-visit mark the person has seen, written by the client as the whole list. `null` or an empty list clears it, which shows each product's mark again.\n",
             "items": {
@@ -41530,7 +41530,7 @@
               "array",
               "null"
             ],
-            "maxItems": 9,
+            "maxItems": 11,
             "uniqueItems": true,
             "description": "The order of the products in the sidebar, written by the client as the whole list. `null` or an empty list clears it, which gives back the product's own order.\n",
             "items": {
@@ -41542,7 +41542,7 @@
               "array",
               "null"
             ],
-            "maxItems": 9,
+            "maxItems": 11,
             "uniqueItems": true,
             "description": "The products shown behind *More* in the sidebar, the whole list. `null` or an empty list clears it, which shows every product again.\n",
             "items": {

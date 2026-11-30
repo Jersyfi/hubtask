@@ -28811,7 +28811,7 @@ components:
             is how the tour is asked for again.
         products_seen:
           type: [array, "null"]
-          maxItems: 9
+          maxItems: 11
           uniqueItems: true
           description: >
             The products whose first-visit mark the person has seen, written by the client as the
@@ -28819,7 +28819,7 @@ components:
           items: { $ref: "#/components/schemas/Module" }
         nav_products:
           type: [array, "null"]
-          maxItems: 9
+          maxItems: 11
           uniqueItems: true
           description: >
             The order of the products in the sidebar, written by the client as the whole list.
@@ -28827,7 +28827,7 @@ components:
           items: { $ref: "#/components/schemas/Module" }
         nav_products_hidden:
           type: [array, "null"]
-          maxItems: 9
+          maxItems: 11
           uniqueItems: true
           description: >
             The products shown behind *More* in the sidebar, the whole list. `null` or an empty
