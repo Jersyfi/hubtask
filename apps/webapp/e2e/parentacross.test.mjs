@@ -263,12 +263,22 @@ test('chromium: an epic without a parent takes an initiative in another place fr
   await dialog.getByRole('button', { name: 'Choose Faster checkout everywhere' }).waitFor({ timeout: 5_000 }).catch(() => {});
   const asked = written.filter((each) => each.path === '/search');
   assert.deepEqual(asked.at(-1)?.body?.filter, { op: 'IN', field: 'level', value: ['initiative'] }, 'only the levels above the epic are asked for');
-  assert.deepEqual((await dialog.getByRole('button', { name: /^Choose / }).allTextContents()).map((each) => each.trim()), ['Faster checkout everywhere'], 'nothing in its own collection is offered');
+  assert.deepEqual(await dialog.getByRole('button', { name: /^Choose / }).evaluateAll((each) => each.map((hit) => hit.getAttribute('aria-label'))), ['Choose Faster checkout everywhere'], 'nothing in its own collection is offered');
   await dialog.getByRole('button', { name: 'Choose Faster checkout everywhere' }).press('Enter');
   await page.locator('[data-details]:not([data-more-fields]) [data-detail="parent"]').getByText('Portfolio › Initiatives 2027').waitFor({ timeout: 5_000 }).catch(() => {});
   assert.deepEqual(written.filter((each) => each.path.endsWith('/part-of')), [{ method: 'PUT', path: `/items/${LONE.id}/part-of`, body: { parent_id: INITIATIVE_ID } }], 'the write names the parent');
   assert.match(await page.locator('[data-detail="parent"]').first().textContent(), /Faster checkout everywhere/, 'the screen shows the new parent');
   assert.deepEqual(errors(), []);
+});
+
+test('chromium: the parent picker names each candidate\'s hub and collection (UC-WRK-48 check 1, scene #s7)', async (t) => {
+  const { page } = await opened(t, LONE.id);
+  const dialog = await openedPicker(page);
+  const choice = dialog.getByRole('button', { name: 'Choose Faster checkout everywhere' });
+  await choice.getByText('Portfolio › Initiatives 2027').waitFor({ timeout: 5_000 }).catch(() => {});
+  assert.equal(await choice.getByText('Portfolio › Initiatives 2027').count(), 1, 'the candidate names its place');
+  const described = await choice.evaluate((each) => (each.getAttribute('aria-describedby') ?? '').split(' ').map((id) => document.getElementById(id)?.textContent?.trim()).join(' '));
+  assert.equal(described, 'Portfolio › Initiatives 2027', 'and is described by it');
 });
 
 test('chromium: a refused parent says which level it has to rank above, by its name (UC-WRK-48 check 1)', async (t) => {

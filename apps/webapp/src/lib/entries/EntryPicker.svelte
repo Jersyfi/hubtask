@@ -14,6 +14,7 @@
   import { Input, Spinner } from '@hubtask/design-system/components';
   import type { WorkItem } from '@hubtask/sync-engine';
 
+  import { containers } from '../data/containers.svelte.ts';
   import { search } from '../data/search.svelte.ts';
   import { t } from '../i18n/i18n.svelte.ts';
 
@@ -32,10 +33,13 @@
     hint?: string;
     /** The entry chosen, or none while nothing is. */
     chosen?: WorkItem;
+    /** Each candidate names its *Hub › Collection*: where same titles stand in several places. */
+    showsPlace?: boolean;
     onchoose: (item: WorkItem | undefined) => void;
   }
 
-  const { excluded = new Set(), filter, offers = () => true, label, hint, chosen, onchoose }: Props = $props();
+  const { excluded = new Set(), filter, offers = () => true, label, hint, chosen, showsPlace = false, onchoose }: Props = $props();
+  const uid = $props.id();
 
   const LIMIT = 8;
 
@@ -68,6 +72,24 @@
       if (mine === generation) isSearching = false;
     }
   }
+  // The candidates' places, read as the trail reads its own; keyed by the ids as text, so a read
+  // that arrives does not subscribe again.
+  const collectionKey = $derived(showsPlace ? [...new Set(hits.map((hit) => hit.collection_id ?? ''))].filter(Boolean).sort().join(' ') : '');
+  $effect(() => openEach(collectionKey));
+  const hubKey = $derived(
+    [...new Set(collectionKey.split(' ').map((id) => (id ? (containers.find(id)?.parent_id ?? '') : '')))].filter(Boolean).sort().join(' '),
+  );
+  $effect(() => openEach(hubKey));
+  function openEach(key: string): () => void {
+    const closers = untrack(() => key.split(' ').filter(Boolean).map((id) => containers.openSingle(id)));
+    return () => closers.forEach((close) => close());
+  }
+  function placeOf(hit: WorkItem): string | undefined {
+    const collection = hit.collection_id ? containers.find(hit.collection_id) : undefined;
+    const hub = collection?.parent_id ? containers.find(collection.parent_id) : undefined;
+    return collection && hub ? `${hub.name} › ${collection.name}` : collection?.name;
+  }
+
   // A narrowed picker offers its candidates at once; the plain one waits for words.
   $effect(() => {
     if (filter !== undefined) untrack(() => void ask(''));
@@ -91,6 +113,7 @@
   {#if hits.length > 0}
     <ul class="hits" aria-label={label ?? t('app.links.search')}>
       {#each hits as hit (hit.id)}
+        {@const place = showsPlace ? placeOf(hit) : undefined}
         <li>
           <button
             type="button"
@@ -98,9 +121,11 @@
             data-hit={hit.id}
             aria-pressed={chosen?.id === hit.id}
             aria-label={t('app.links.choose', { name: hit.title })}
+            aria-describedby={place ? `${uid}-${hit.id}` : undefined}
             onclick={() => onchoose(hit)}
           >
             <span class="title">{hit.title}</span>
+            {#if place}<span class="place" id={`${uid}-${hit.id}`}>{place}</span>{/if}
           </button>
         </li>
       {/each}
@@ -136,4 +161,6 @@
   .hit:focus-visible { outline: var(--bw-ring) solid var(--focus-ring); outline-offset: var(--sp-025); }
 
   .title { min-inline-size: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .hit:has(.place) { flex-direction: column; gap: 0; }
+  .place { color: var(--text-subtle); font-size: var(--fs-075); }
 </style>

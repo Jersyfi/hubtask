@@ -47,6 +47,7 @@
       hint={t('app.level.parent_search_hint', { level: levelName })}
       {filter}
       offers={(hit) => hit.id !== entryId && hit.collection_id !== collectionId}
+      showsPlace
       onchoose={(hit) => { if (hit) onset(hit); }}
     />
   {:else}
