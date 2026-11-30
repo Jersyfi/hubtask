@@ -77,9 +77,13 @@ Never two full verification runs at once; nothing runs beside `make gate-selftes
 | S13 Coherence pass | open | | |
 | S14 Presentation | open | | |
 
-**Next step (S8):** P5 of [`stages/s8.md`](./stages/s8.md), #s8's list of initiatives in
-`ContainerView`, with the two open points its *Next step* names; then P6 to P9. P1 to P4, the
-hidden mark (premise 323) and the server's test of check 4 (premise 329) are done. The owner's open items stand under [*Decisions*](#decisions).
+**Next step (S8):** P6 of [`stages/s8.md`](./stages/s8.md), the import dialog's epic and its
+issues: first `planOf` for premise 325 (a row `imports.row_relevelled` landed, so it is not counted
+among those that did not land), test first; then the walk `importinto` with an issue tracker's file
+whose epic and issues arrive as parent and children. Then P7 (the replica's `part_of_id` and
+progress offline, replica test first), P8 and P9. P1 to P5, the hidden mark (premise 323) and the
+server's test of check 4 (premise 329) are done. The owner's open items stand under
+[*Decisions*](#decisions).
 R15 of S3 moves to S13.
 
 ## Decisions
