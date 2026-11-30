@@ -7,7 +7,7 @@ deployments: [D1, D2, D3, D4, D5, D6, D7]
 serves: [P-01, P-05, P-18]
 state: partial
 tasks: []
-checked_by: [packages/whiteboard/test/tools.test.ts, core/application/service/whiteboard/Boards_test.go, apps/webapp/e2e/whiteboardtemplate.test.mjs, apps/webapp/e2e/whiteboardwork.test.mjs, apps/webapp/e2e/whiteboardchoose.test.mjs, packages/whiteboard/test/arrange.test.ts, packages/whiteboard/test/scene.test.ts, apps/webapp/src/lib/whiteboards/store/livescene.test.ts, apps/webapp/e2e/whiteboardconnect.test.mjs, apps/webapp/e2e/whiteboardkeys.test.mjs, packages/whiteboard/test/tree.test.ts]
+checked_by: [packages/whiteboard/test/tools.test.ts, core/application/service/whiteboard/Boards_test.go, apps/webapp/e2e/whiteboardtemplate.test.mjs, apps/webapp/e2e/whiteboardwork.test.mjs, apps/webapp/e2e/whiteboardchoose.test.mjs, packages/whiteboard/test/arrange.test.ts, packages/whiteboard/test/scene.test.ts, apps/webapp/src/lib/whiteboards/store/livescene.test.ts, apps/webapp/e2e/whiteboardconnect.test.mjs, apps/webapp/e2e/whiteboardkeys.test.mjs, packages/whiteboard/test/tree.test.ts, apps/webapp/e2e/whiteboardtouch.test.mjs]
 ---
 
 # Arrange a whiteboard quickly
@@ -50,6 +50,5 @@ Anna starts the team's retro from the "Start, stop, continue" template, circles 
 
 ## Today
 
-* Check 9: not met — a right click, a long press and Shift+F10 open the object's menu with its keys (`whiteboardchoose`, `whiteboardtouch`), and the bar's ⋯ opens the same list; the bar's rows of `specification-client.md` §11.3 it must also hold that are not built yet — a table's rows — come with the whiteboard concept's stage D (`docs/backlog/whiteboard/build-plan.md` §4).
 * Check 13: not met — the eight templates are not shipped; the whiteboard concept builds it in stage I (`docs/backlog/whiteboard/build-plan.md` §4).
 * Check 14: not met — a workspace keeps no templates of its own; the whiteboard concept builds it in stage I (`docs/backlog/whiteboard/build-plan.md` §4).
