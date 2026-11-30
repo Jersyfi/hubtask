@@ -52,6 +52,7 @@
 
   import { HOLD_MS, columnAt, hasLeftTheHandle } from './reorder.ts';
   import VisuallyHidden from './VisuallyHidden.svelte';
+  import Icon from './Icon.svelte';
   import ProductTile from './ProductTile.svelte';
   import { rovingIndex } from './focus.ts';
   import type { IconName } from './icons/index.ts';
@@ -101,6 +102,15 @@
     readonly colorToken?: string;
     /** A title drawn bold, as #s9 draws a phase's. */
     readonly hasStrongTitle?: boolean;
+    /**
+     * Whether the row's parts are shown under it. Absent, the row has no parts and draws no twist;
+     * the caller hides the folded rows, since it knows the tree.
+     */
+    readonly isOpen?: boolean;
+    /** The twist's name, already worded: *Parts of Preparation*. */
+    readonly foldLabel?: string;
+    /** A few words after the title, as #s9 marks a phase in a phase. Already worded. */
+    readonly tag?: string;
   }
 
   /** One outline column left of the axis (a Gantt's start, end, duration): its id and its head. */
@@ -214,6 +224,11 @@
     titleHead?: string;
     /** The head over the outline numbers (*No.*), where the rows carry them. */
     numberHead?: string;
+    /**
+     * A twist pressed, or the arrow key that opens or folds pressed on the row's title, on a row
+     * with `isOpen`. Without it no twist is drawn.
+     */
+    onFold?: (id: string) => void;
     /** Outline columns between the titles and the axis; their cells are `outlineCell`'s. */
     outline?: readonly TimelineColumn[];
     outlineCell?: Snippet<[string, string]>;
@@ -250,6 +265,7 @@
     look = 'gantt',
     titleHead,
     numberHead,
+    onFold,
     outline = [],
     outlineCell,
     hasWeekends = false,
@@ -317,6 +333,8 @@
 
   /** A tree numbered anywhere is numbered in a column on every row, so the titles line up. */
   const isNumbered = $derived(rows.some((row) => row.outlineNumber !== undefined));
+  /** A tree with a twist anywhere keeps the twist's place on every row, so the titles line up. */
+  const hasTwists = $derived(onFold !== undefined && rows.some((row) => row.isOpen !== undefined));
   /** The indent step a depth is drawn at; deeper than four is drawn as four. */
   const depthOf = (row: TimelineRow) => String(Math.min(4, Math.max(0, row.depth ?? 0)));
 
@@ -435,6 +453,19 @@
   // On the rows themselves rather than on the list: a `<ul>` is not interactive, and a keyboard
   // listener on one is a control a screen reader never announces as such.
   function onKeydown(event: KeyboardEvent) {
+    // The tree's keys on a title (WAI-ARIA's tree pattern): the arrow towards the reading
+    // direction opens a folded row, the one against it folds an open one.
+    const row = placed[active]?.row;
+    if (onFold && row?.isOpen !== undefined && event.currentTarget instanceof HTMLElement) {
+      const isRtl = getComputedStyle(event.currentTarget).direction === 'rtl';
+      const opens = isRtl ? 'ArrowLeft' : 'ArrowRight';
+      const folds = isRtl ? 'ArrowRight' : 'ArrowLeft';
+      if (event.key === opens ? row.isOpen === false : event.key === folds && row.isOpen === true) {
+        event.preventDefault();
+        onFold(row.id);
+        return;
+      }
+    }
     const next = rovingIndex(event.key, active, placed.length, { orientation: 'vertical' });
     if (next === null) return;
     event.preventDefault();
@@ -761,6 +792,7 @@
           >
             <span class="lead" data-depth={depthOf(entry.row)} data-numbered={isNumbered ? '' : undefined}>
               {#if isNumbered}<span class="number" title={entry.row.outlineNumber}>{entry.row.outlineNumber ?? ''}</span>{/if}
+              {#if hasTwists}<span class="twist">{#if entry.row.isOpen !== undefined}<button type="button" class="fold" tabindex="-1" aria-label={entry.row.foldLabel} aria-expanded={entry.row.isOpen} onclick={() => onFold?.(entry.row.id)}><Icon name={entry.row.isOpen ? 'chevron-down' : 'chevron-right'} size="sm" /></button>{/if}</span>{/if}
               {#if entry.row.icon}<span class="tile" aria-hidden="true"><ProductTile icon={entry.row.icon} color={entry.row.colorToken} size="sm" /></span>{/if}
               <button
                 type="button"
@@ -780,6 +812,7 @@
               >
                 {entry.row.title}{#if entry.row.isCritical && criticalLabel}<VisuallyHidden>, {criticalLabel}</VisuallyHidden>{/if}
               </button>
+              {#if entry.row.tag}<span class="tag">{entry.row.tag}</span>{/if}
               {#if rowAction}<span class="action" data-action>{@render rowAction(entry.row.id)}</span>{/if}
             </span>
             {#if outline.length > 0}
@@ -1104,6 +1137,37 @@
   .lead[data-numbered][data-depth='3'] .number { margin-inline-end: var(--sp-400); }
   .lead[data-numbered][data-depth='4'] .number { margin-inline-end: var(--sp-500); }
   .tile { display: inline-flex; flex: none; }
+  /* The twist's place, kept on a row without parts. Out of the tab order: the title's arrow keys
+     are the keyboard's way, so a tree of many rows is not a tab stop per row twice. */
+  .twist { display: inline-flex; flex: none; inline-size: var(--sp-300); justify-content: center; }
+  .fold {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    inline-size: var(--sp-300);
+    block-size: var(--sp-300);
+    padding: 0;
+    border: 0;
+    border-radius: var(--r-sm);
+    background: transparent;
+    color: var(--text-subtle);
+    font: inherit;
+    cursor: pointer;
+  }
+  .fold:hover { background: var(--bg-surface-hover); color: var(--text-primary); }
+  .fold:focus-visible { outline: var(--bw-ring) solid var(--focus-ring); outline-offset: var(--sp-025); }
+  .tag {
+    flex: none;
+    padding-inline: var(--sp-050);
+    border-radius: var(--r-xs);
+    background: var(--status-neutral-surface);
+    color: var(--status-neutral-text);
+    font-family: var(--font-mono);
+    font-size: var(--fs-050);
+    font-weight: var(--fw-medium);
+    text-transform: uppercase;
+    white-space: nowrap;
+  }
   .title[data-strong] { font-weight: var(--fw-semibold); }
 
   .lanes { display: flex; flex-direction: column; }
@@ -1535,5 +1599,15 @@
     }
     .lanes { flex: none; }
     .grip { display: none; }
+    /* The title stands on its own line here: a number of a fixed width and the indent would leave
+       a deep title a few letters. A numbered row says its depth by its number, so it drops the
+       indent; an unnumbered one is indented by smaller steps. */
+    .lead[data-numbered] .number { inline-size: auto; margin-inline-end: var(--sp-100); }
+    .lead[data-depth='1'] { padding-inline-start: var(--sp-100); }
+    .lead[data-depth='2'] { padding-inline-start: var(--sp-150); }
+    .lead[data-depth='3'] { padding-inline-start: var(--sp-200); }
+    .lead[data-depth='4'] { padding-inline-start: var(--sp-300); }
+    .lead[data-numbered][data-depth] { padding-inline-start: 0; }
+    .lead[data-numbered][data-depth] .number { margin-inline-end: var(--sp-100); }
   }
 </style>

@@ -35,3 +35,22 @@ test('in the light look a bar takes its level colour, and a span without dates i
   assert.match(style, /\.cell\[data-color='amber'\] \{ --bar-bg: var\(--label-amber-bg\); --bar-fg: var\(--label-amber-fg\); \}/);
   assert.match(style, /\.cell\[data-filled\]\[data-summary\]\[data-color\] \{[^}]*repeating-linear-gradient\(135deg[^}]*border-block: var\(--bw-thick\) dashed var\(--bar-fg\);/);
 });
+
+test('a row with parts folds by its twist and by the arrow keys on its title', () => {
+  assert.match(source, /readonly isOpen\?: boolean;/);
+  assert.match(source, /readonly foldLabel\?: string;/);
+  assert.match(source, /onFold\?: \(id: string\) => void;/);
+  assert.match(markup, /<button type="button" class="fold" tabindex="-1" aria-label=\{entry\.row\.foldLabel\} aria-expanded=\{entry\.row\.isOpen\}/);
+  assert.match(source, /event\.key === opens \? row\.isOpen === false : event\.key === folds && row\.isOpen === true/);
+});
+
+test('a row may carry a tag after its title', () => {
+  assert.match(source, /readonly tag\?: string;/);
+  assert.match(markup, /\{#if entry\.row\.tag\}<span class="tag">\{entry\.row\.tag\}<\/span>\{\/if\}/);
+});
+
+test('on a phone a numbered tree keeps its number narrow and drops the indent the number already says', () => {
+  const phone = style.slice(style.lastIndexOf('@media (width < 600px)'));
+  assert.match(phone, /\.lead\[data-numbered\] \.number \{ inline-size: auto; margin-inline-end: var\(--sp-100\); \}/);
+  assert.match(phone, /\.lead\[data-depth='4'\] \{ padding-inline-start: var\(--sp-300\); \}/);
+});
