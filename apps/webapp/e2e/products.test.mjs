@@ -433,3 +433,25 @@ test('chromium: a person who may not shape the hub sees no ＋ Add (UC-WRK-50 ch
   assert.equal(await addRow(page).count(), 0, 'a member is offered ＋ Add');
   assert.deepEqual(walk.errors(), []);
 });
+
+test('chromium: at 390 px a hub with every product in use stands, and its step in Browse ends in ＋ Add (UC-WRK-50 check 6)', async (t) => {
+  const every = ['WORKFLOWS', 'PLANNING', 'KNOWLEDGE', 'POSTS', 'WHITEBOARD', 'SERVICE_DESK', 'ASSETS', 'TIME', 'GOALS', 'INSIGHT', 'AGENTS'];
+  const states = every.map((module) => ({ module, on: true, source: 'HUB', options: [] }));
+  const walk = await productWalk(await sharedChromium(t), {
+    modules: every, width: 390, height: 844, isMobile: true,
+    answer: (method, path) => (path === '/tenant/modules' && method === 'GET' ? { json: { modules: states } } : undefined),
+  });
+  t.after(walk.close);
+  const { page } = walk;
+  // The hub's figures arrive after its rows: the walk looks once the inventory's has been read.
+  const figures = page.waitForResponse((response) => response.url().includes(`/hubs/${HOUSE}/cmdb-health`));
+  await page.goto(`${served.origin}/hubs/${HOUSE}`);
+  await figures;
+  await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => done(undefined))));
+  assert.equal(await page.getByText('This screen stopped working').count(), 0, 'the hub stopped working');
+  await page.getByRole('link', { name: 'Browse', exact: true }).click();
+  await page.getByRole('link', { name: 'House', exact: true }).last().click();
+  assert.equal(await isShown(addRow(page)), true, 'the phone\'s hub step does not end in ＋ Add');
+  assert.equal(await page.getByText('This screen stopped working').count(), 0, 'the phone\'s hub step stopped working');
+  assert.deepEqual(walk.errors(), []);
+});

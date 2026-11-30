@@ -1290,6 +1290,11 @@ export function fallback(route, request, path) {
   // The sidebar's own reads (the navigation concept): nobody starred anything, no hub has a queue.
   if (/^\/accounts\/[^/]+\/stars$/.test(read)) return route.fulfill({ json: { stars: [], version: 0 } });
   if (/^\/hubs\/[^/]+\/queues$/.test(read)) return route.fulfill({ json: { data: [] } });
+  // A hub with Assets in use reads its inventory's health for the overview and the sidebar's
+  // figure; a page there leaves `problems` undefined and the hub stops working.
+  if (/^\/hubs\/[^/]+\/cmdb-health$/.test(read)) {
+    return route.fulfill({ json: { total: 0, completeness: 1, correctness: 1, stale: 0, orphans: 0, duplicates: 0, without_owner: 0, review_overdue: 0, classes: [], problems: [], stale_relations: 0, services: [], sources: [] } });
+  }
 
   // Bringing a container back, which is what the archive is for. Answered with the container it
   // makes rather than with a page: a guess here would be a guess in the very walk whose subject
