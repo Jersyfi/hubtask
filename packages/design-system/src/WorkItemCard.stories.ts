@@ -48,7 +48,7 @@ export const withParent: Story = {
 export const withChildren: Story = {
   name: 'With children',
   about:
-    'The children done of all as the server counted them for this reader, “2 of 3” and a short bar, in the success accent once every child is done. An entry without children draws neither - no “0 of 0” on a card (`cardProgressOf`).',
+    'The children done of all as the server counted them for this reader, “2 of 3” and a short bar, in the success accent once every child is done. The track wears the hairline’s colour, so a card at “0 of 2” still shows its bar in dark, where the card’s own colour would hide it. An entry without children draws neither - no “0 of 0” on a card (`cardProgressOf`).',
   args: { mode: 'withChildren' },
 };
 
