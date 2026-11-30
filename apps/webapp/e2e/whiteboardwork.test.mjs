@@ -91,9 +91,11 @@ function drawingOf(elements) {
 async function open(browser, { width = 1280, height = 860, elements = ELEMENTS, path = `/whiteboards/${BOARD_ID}`, hasTouch = false, comments = [], boards, drawing = EMPTY_DRAWING, clock = false, title = 'Retro' } = {}) {
   const { page, context, failures } = await signedIn(browser, width, height, { hasTouch });
   if (clock) await page.clock.install();
-  const sockets = [];
+  // The board draws its saved scene before its live document connects: a walk that talks to the socket waits for it.
+  let connected;
+  const connection = new Promise((resolve) => { connected = resolve; });
   await context.routeWebSocket(/\/realtime\/documents\/whiteboard\//, (ws) => {
-    sockets.push(ws);
+    connected(ws);
     ws.onMessage(() => {});
     for (const message of [drawing].flat()) ws.send(message);
   });
@@ -115,7 +117,7 @@ async function open(browser, { width = 1280, height = 860, elements = ELEMENTS, 
     return stub(route);
   });
   await page.goto(`${served.origin}${path}`);
-  return { page, context, failures, saved, sockets };
+  return { page, context, failures, saved, connection };
 }
 
 const box = (locator) => locator.boundingBox();
@@ -267,12 +269,13 @@ test('chromium: opening a board whose live document holds the scene the server a
 test('chromium: a writer with a lower live identifier saves the board, so this one sends no save; once it leaves, this one saves what is unsaved, then each change', async (t) => {
   const browser = await sharedChromium(t);
   const elements = ELEMENTS.filter((e) => e.kind !== 'CARD');
-  const { page, context, failures, saved, sockets } = await open(browser, { elements, drawing: drawingOf(elements), clock: true });
+  const { page, context, failures, saved, connection } = await open(browser, { elements, drawing: drawingOf(elements), clock: true });
   t.after(() => context.close());
   const canvas = page.getByRole('application');
   await canvas.locator('g.object.sticky').first().waitFor({ timeout: 20_000 });
   // Client identifier 0 is lower than any this page draws; `writes: 2` is how a writer announces itself.
-  sockets[0].send(awarenessOf(0, { name: 'Ada', writes: 2 }, 1));
+  const socket = await connection;
+  socket.send(awarenessOf(0, { name: 'Ada', writes: 2 }, 1));
   await page.locator('[data-board-here]').waitFor({ timeout: 5_000 });
   const note = await screenOf(page, 110, 105);
   await page.mouse.click(note.x, note.y);
@@ -284,7 +287,7 @@ test('chromium: a writer with a lower live identifier saves the board, so this o
   // The saver leaves before it saved the removal: this one is the saver now and saves it after the
   // pause, without a change of its own.
   const unsaved = page.waitForResponse((response) => response.request().method() === 'PATCH' && response.url().endsWith(`/whiteboards/${BOARD_ID}`), { timeout: 10_000 });
-  sockets[0].send(awarenessOf(0, null, 2));
+  socket.send(awarenessOf(0, null, 2));
   await page.locator('[data-board-here]').waitFor({ state: 'detached', timeout: 5_000 });
   await page.clock.runFor(5_000);
   await unsaved;
