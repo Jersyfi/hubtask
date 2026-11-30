@@ -62,7 +62,8 @@
 </Popover>
 
 <style>
-  .caret { display: inline-flex; margin-inline-start: var(--sp-025); }
+  /* Centred on the size's letter, not standing on its baseline (scene text). */
+  .caret { display: inline-flex; margin-inline-start: var(--sp-025); vertical-align: middle; }
   .caret :global(svg) { inline-size: var(--fs-075); block-size: var(--fs-075); }
   .sizes { display: grid; gap: var(--sp-050); inline-size: var(--layout-arrange-width); max-inline-size: 100%; }
   .named, .steps { display: grid; }

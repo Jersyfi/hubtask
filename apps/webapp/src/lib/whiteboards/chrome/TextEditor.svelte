@@ -337,6 +337,8 @@
   }
   .room :global([data-floating-toolbar]) { pointer-events: auto; z-index: var(--z-raised); }
   .room :global(.floating-bar[data-floating-toolbar][data-contained]) { margin-block: var(--sp-250); }
+  /* The format bar's controls side by side at the bar's own gap, as scene text draws them. */
+  .room :global([data-floating-toolbar] [role='toolbar']) { gap: var(--sp-025); }
   .seam { align-self: stretch; inline-size: var(--bw-hairline); margin-inline: var(--sp-050); background: var(--border-subtle); }
   .address { display: grid; inline-size: var(--layout-arrange-width); }
 </style>

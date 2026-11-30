@@ -146,6 +146,37 @@ async function choose(page, canvas, id) {
   assert.fail(`Tab did not reach ${id}`);
 }
 
+test('chromium: the format bar sets its controls at the bar\'s gap, its size\'s chevron level with the letter, and a tooltip\'s keys at its end (scene text)', async (t) => {
+  const { page, canvas, failures } = await open(await sharedChromium(t));
+  await choose(page, canvas, 't1');
+  await page.keyboard.press('Enter');
+  await page.waitForFunction(() => !!document.activeElement?.closest('.editor'), null, { timeout: 5_000 });
+  const bar = page.getByRole('toolbar', { name: 'Format the words' });
+  const [bold, italic, gap] = await bar.evaluate((toolbar) => {
+    const at = (item) => toolbar.querySelector(`[data-toolbar-item="${item}"]`).getBoundingClientRect();
+    return [at('bold'), at('italic'), getComputedStyle(toolbar.closest('[data-floating-toolbar]')).gap].map((each) => (typeof each === 'string' ? parseFloat(each) : { left: each.left, right: each.right }));
+  });
+  assert.equal(Math.round(italic.left - bold.right), gap, 'the controls stand further apart than the bar\'s gap');
+  const [letter, chevron] = await page.getByRole('button', { name: 'Size: M' }).evaluate((button) => {
+    const centre = (element) => { const r = element.getBoundingClientRect(); return r.top + r.height / 2; };
+    const caret = button.querySelector('svg:last-of-type, .caret svg');
+    const range = document.createRange();
+    range.selectNodeContents(button.querySelector('.caret').previousSibling ?? button);
+    return [centre(range), centre(caret)];
+  });
+  assert.ok(Math.abs(letter - chevron) <= 1, `the chevron stands ${letter - chevron}px above the size's letter`);
+  await page.getByRole('button', { name: 'Bold' }).hover();
+  const tip = page.getByRole('tooltip', { name: /Bold/u });
+  await tip.waitFor({ timeout: 5_000 });
+  const [name, keys, bubble] = await tip.evaluate((element) => [element.querySelector('.text').firstChild, element.querySelector('.keys'), element].map((each) => {
+    if (each.nodeType === Node.TEXT_NODE) { const range = document.createRange(); range.selectNodeContents(each); return range.getBoundingClientRect().right; }
+    return each.getBoundingClientRect();
+  }));
+  assert.ok(keys.left - name > keys.width, 'the keys stand right after the name, not at the tooltip\'s end');
+  assert.ok(bubble.right - keys.right < keys.width, 'the keys do not stand at the tooltip\'s end');
+  assert.deepEqual(failures, []);
+});
+
 test('chromium: a text has its own size — L by the bar keeps the width, a corner doubles it, a side re-wraps it (UC-CNV-01 checks 19 and 20)', async (t) => {
   const { page, canvas, failures, saved } = await open(await sharedChromium(t));
   await choose(page, canvas, 't1');

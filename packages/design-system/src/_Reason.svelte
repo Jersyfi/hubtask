@@ -272,7 +272,9 @@
 
   /* A tooltip with keys or a detail: the name and its keys on one line, the detail quieter under it. */
   .text:has(> .keys), .text[data-named] { display: flex; align-items: center; gap: var(--sp-100); }
-  .text[data-named] { font-weight: var(--fw-semibold); }
+  .text:has(> .keys), .text[data-named] { font-weight: var(--fw-semibold); }
+  /* Keys at the bubble's end, apart from the name, however short the name (scene text). */
+  .text:has(> .keys) { min-inline-size: var(--layout-tooltip-keyed); }
   .keys { display: inline-flex; gap: var(--sp-025); margin-inline-start: auto; }
   .detail { display: block; margin-block-start: var(--sp-025); opacity: 0.85; }
 
