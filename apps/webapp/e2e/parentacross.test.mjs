@@ -420,6 +420,17 @@ test('chromium: an initiative unfolds into its parts with their place, by keyboa
   assert.deepEqual(errors(), []);
 });
 
+test('chromium: a list of initiatives offers no selection, density or View, which it does not take (scene #s8)', async (t) => {
+  const { page, errors } = await portfolio(t, [ROW, QUIET]);
+  const main = page.getByRole('main');
+  await main.getByRole('progressbar', { name: '0 of 3' }).waitFor({ timeout: 5_000 }).catch(() => {});
+  assert.equal(await main.getByRole('progressbar', { name: '0 of 3' }).count(), 1, 'the list is #s8\'s');
+  assert.equal(await main.getByRole('button', { name: 'Select entries' }).count(), 0, 'nothing in it is selectable, so selecting is not offered');
+  assert.equal(await main.getByLabel('Density').count(), 0, 'its rows take no density');
+  assert.equal(await main.getByRole('button', { name: 'View', exact: true }).count(), 0, 'it takes no View panel');
+  assert.deepEqual(errors(), []);
+});
+
 test('chromium: an empty list of initiatives says so (UC-WRK-48 check 3, scene #s8)', async (t) => {
   const { page, errors } = await portfolio(t, []);
   const main = page.getByRole('main');

@@ -1215,6 +1215,8 @@
     const key = ladder[0]?.key ?? '';
     return (levelRows.inUse.find((each) => each.key === key)?.children?.length ?? 0) > 0 ? key : undefined;
   });
+  /** #s8's list is drawn: it selects nothing and takes neither density nor the *View* panel, so neither is offered. */
+  const isPortfolioList = $derived(portfolioLevel !== undefined && layout !== 'CALENDAR' && layout !== 'KANBAN');
   /** A list of a place with levels that shows none: everything, as a tree. */
   const readsTree = $derived(levelChoices.length > 0 && shownKey === undefined && isListLayout(layout));
   // A string, so a fresh arrangement with the same grouping does not read the list again.
@@ -1450,7 +1452,7 @@
   /** The filter's words: how many conditions hold, or the plain verb. */
   const filterLabel = $derived(viewChanged > 0 ? t('app.viewcfg.button_changed', { count: String(viewChanged) }) : t('app.viewcfg.button'));
   /** Whether the toolbar offers the selection mode, where a screen's verbs are (ADR-0063 decision 8). */
-  const maySelect = $derived(container?.type === 'COLLECTION' && mayChangeSome);
+  const maySelect = $derived(container?.type === 'COLLECTION' && mayChangeSome && !isPortfolioList);
   /** Whether the head offers the ⚙ to the place's settings: to whom the shape belongs (UC-WRK-23 checks 1, 9). */
   const showsSettings = $derived(mayShape && Boolean(container?.structure));
   /**
@@ -1458,7 +1460,7 @@
    * screen offers (UC-WRK-27 check 2), wherever on the screen it stands.
    */
   const toolActs = $derived<readonly Act[]>([
-    ...(container?.type === 'COLLECTION' ? [{ id: 'page:filter', label: filterLabel, icon: 'sliders-horizontal' as const, run: () => (isFilterOpen = !isFilterOpen) }] : []),
+    ...(container?.type === 'COLLECTION' && !isPortfolioList ? [{ id: 'page:filter', label: filterLabel, icon: 'sliders-horizontal' as const, run: () => (isFilterOpen = !isFilterOpen) }] : []),
     ...(maySelect ? [{ id: 'page:menu-select', label: t('app.bulk.select_mode'), icon: 'square-check' as const, run: () => selection.start() }] : []),
     ...(showsSettings && !readOnlyReason ? [{ id: 'page:menu-structure', label: t('app.settings.open', { name: container?.name ?? '' }), icon: 'settings' as const, run: () => openStructure() }] : []),
   ]);
@@ -1570,7 +1572,7 @@
     {#if hasMilestone && container.milestone}<ContainerMilestone milestone={container.milestone} />{/if}
   {/snippet}
   {#snippet entryTools()}
-    {#if isListLayout(layout) && !viewport.isBelowExpanded}
+    {#if isListLayout(layout) && !viewport.isBelowExpanded && !isPortfolioList}
       <DensitySwitch label={t('app.list.density')} comfortableLabel={t('app.list.density_comfortable')} compactLabel={t('app.list.density_compact')} list="collection" bind:density={listDensity} />
     {/if}
     {#if maySelect && !viewport.isCompact}
@@ -1622,13 +1624,13 @@
       {#if isDesk && modulesOn.includes('SERVICE_DESK')}<Button size="sm" tone="subtle" icon="external-link" onclick={() => onnavigate(`/portal/${container.id}`)}>{t('app.nav.open_portal')}</Button>{/if}
     {/snippet}
     {#snippet filterTool()}
-      <Button size="sm" tone="secondary" icon="sliders-horizontal" data-opener="view" aria-expanded={isFilterOpen} onclick={() => (isFilterOpen = !isFilterOpen)}>{filterLabel}</Button>
+      {#if !isPortfolioList}<Button size="sm" tone="secondary" icon="sliders-horizontal" data-opener="view" aria-expanded={isFilterOpen} onclick={() => (isFilterOpen = !isFilterOpen)}>{filterLabel}</Button>{/if}
     {/snippet}
     {#snippet compactTools()}
       {@render insideToggle()}
       <!-- A phone (scene board 4): *Filter* on the chip's line opens the strip's sheet, and *View*
            is reached from there; selecting is in ⋯. -->
-      {#if container.type === 'COLLECTION'}
+      {#if container.type === 'COLLECTION' && !isPortfolioList}
         <Button size="sm" tone="secondary" icon="funnel" data-opener="filter" aria-expanded={isPhoneFilterOpen} onclick={() => (isPhoneFilterOpen = true)}>{t('app.viewcfg.phone_filter', { count: String(queryPieces.length) })}</Button>
       {/if}
     {/snippet}
