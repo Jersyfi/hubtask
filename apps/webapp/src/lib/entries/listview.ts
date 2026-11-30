@@ -20,7 +20,8 @@ import type { LayoutStore } from './layoutmemory.ts';
  * What can stand beside a title, in the order the columns are drawn. The key first: it is what a
  * person quotes, drawn as everywhere else (`ticket.ts`, user-experience.md §5.6).
  */
-export type ListField = 'key' | 'type' | 'requester' | 'priority' | 'sla' | 'amount' | 'column' | 'due' | 'people' | 'labels' | 'progress' | `cf.${string}`;
+/** `parent` is no field a person chooses: the column of each row's parent where the list groups by a level further up (#s6c). */
+export type ListField = 'key' | 'type' | 'requester' | 'priority' | 'sla' | 'amount' | 'column' | 'due' | 'people' | 'labels' | 'progress' | 'parent' | `cf.${string}`;
 export const LIST_FIELDS: readonly ListField[] = ['key', 'type', 'requester', 'priority', 'sla', 'amount', 'column', 'due', 'people', 'labels', 'progress'];
 
 /**

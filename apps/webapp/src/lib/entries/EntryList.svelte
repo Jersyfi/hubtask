@@ -32,6 +32,7 @@
     LabelChip,
     LabelPicker,
     LoadMore,
+    ParentChip,
     Popover,
     ProgressBar,
     Sheet,
@@ -51,7 +52,8 @@
 
   import { partition, type Sections } from './simplelist.ts';
   import { DUE_BANDS, dueBandOf, groupRows, isParentGrouping, type ListArrangement, type ListField } from './listview.ts';
-  import type { LevelLook } from './viewshow.ts';
+  import { shapeIcon, type LevelLook } from './viewshow.ts';
+  import { cardParentOf } from './cardparent.ts';
   import { buckets } from '../data/buckets.svelte.ts';
   import { statusLabel } from '../data/workflows.ts';
   import StateChip from './StateChip.svelte';
@@ -232,6 +234,11 @@
     /** A level's look by its key: a group head's symbol and colour. */
     lookOf?: (key: string) => LevelLook | undefined;
     /**
+     * Grouped by a level further up (#s6c): the level of each row's parent, whose chip stands in a
+     * column of its own, named by the level.
+     */
+    parentLook?: LevelLook;
+    /**
      * The tree is numbered (scene #s9): each row its outline number by its place among its
      * siblings, where the caller's ladder has a level that nests and the list shows no one level.
      */
@@ -277,6 +284,7 @@
     groupLook,
     shownLook,
     lookOf,
+    parentLook,
     isNumbered = false,
   }: Props = $props();
 
@@ -378,7 +386,7 @@
   };
   /** One column set per collection kind (§6.2): a desk's list names its columns as its queue does. */
   const DESK_WORDS: Partial<Record<ListField, string>> = { key: 'app.desk_queues.col_key', requester: 'app.desk_queues.col_requester', people: 'app.desk_queues.col_assignee', type: 'app.desk_queues.col_type', priority: 'app.desk_queues.col_priority', sla: 'app.desk_queues.col_sla' };
-  const columnName = (field: ListField) => (field.startsWith('cf.') ? (customNames?.[field.slice(3)] ?? field.slice(3)) : t((isKeyFirst ? DESK_WORDS[field] : undefined) ?? `app.list.col_${field}`));
+  const columnName = (field: ListField) => (field === 'parent' ? (parentLook?.name ?? '') : field.startsWith('cf.') ? (customNames?.[field.slice(3)] ?? field.slice(3)) : t((isKeyFirst ? DESK_WORDS[field] : undefined) ?? `app.list.col_${field}`));
   /** The sort key a field's column head orders by, where the installation can order by it. */
   const SORT_OF: Partial<Record<ListField | 'title', string>> = { title: 'title', due: 'due_at', amount: 'amount', people: 'assignee_id', column: 'bucket_id', sla: 'sla_due' };
   const sortOf = (field: ListField | 'title') => {
@@ -492,6 +500,7 @@
    * them - a mark beside the title outside every column pushed the columns out of line (WB-4).
    */
   const cellFields = $derived<readonly ListField[]>([
+    ...(parentLook && !root ? ['parent' as const] : []),
     ...(showsTypes && !root && !fields.includes('type') ? ['type' as const] : []),
     ...(isKeyFirst ? fields.filter((field) => field !== 'key') : fields),
   ]);
@@ -499,6 +508,15 @@
     if (!showsTypes) return;
     return untrack(() => entryTypes.open());
   });
+  // The parents' column (#s6c): a row carries its parent's id, not its title, so the list's filter
+  // is read once more grouped by `parent`, one row a group, for the heads alone (choice 542).
+  $effect(() => {
+    const wanted = collectionId;
+    const asked = query;
+    if (!parentLook || root) return;
+    return untrack(() => items.openParents(wanted, asked?.filter ? { filter: asked.filter } : {}));
+  });
+  const parentHeads = $derived(parentLook && !root ? items.boardParents(collectionId) : undefined);
 
   $effect(() => {
     const wanted = collectionId;
@@ -1642,7 +1660,7 @@
       <!-- One region with hairlines (WB-4): the heads, the groups with their counts and adds, the
            rows ruled apart, and the foot that continues the list. -->
       <div class="columns" data-subtree={root ? '' : undefined} data-desk={isKeyFirst && !root ? '' : undefined} role={root ? undefined : 'region'} aria-label={root ? undefined : t('app.entries.region', { name: keyedCollection?.name ?? '' })} data-table={root ? undefined : ''}>
-      {#if (arrangement || root) && fields.length > 0}
+      {#if (arrangement || root) && (fields.length > 0 || cellFields.includes('parent'))}
         <div class="fields-head" bind:this={fieldsHead} data-simple={isSimple ? '' : undefined} data-columns={hasColumns ? '' : undefined} data-state={hasStateColumn ? '' : undefined} aria-hidden={onsort && hasColumns ? undefined : 'true'}>
           {#if isKeyFirst}<span class="col-head key-head">{columnName('key')}</span>{/if}
           {#if hasStateColumn}<span class="col-head state-head">{t('app.list.col_status')}</span>{/if}
@@ -1874,7 +1892,16 @@
 {/snippet}
 
 {#snippet fieldValue(row: Row, field: ListField)}
-  {#if field === 'key'}
+  {#if field === 'parent'}
+    <!-- The row's parent as a card names it (#s6c, UC-WRK-49 check 4): Not available has no link. -->
+    {@const named = parentHeads ? cardParentOf(row.item, parentHeads.groups, parentHeads.isComplete) : undefined}
+    {#if named?.variant === 'parent'}
+      {@const look = named.level ? lookOf?.(named.level) : undefined}
+      <ParentChip title={named.title} icon={look?.icon ?? shapeIcon(named.type)} colorToken={look?.colorToken} href={`/items/${named.id}`} onOpen={onnavigate ? () => onnavigate(`/items/${named.id}`) : undefined} />
+    {:else if named}
+      <ParentChip variant={named.variant} title={t(named.variant === 'none' ? 'app.view.no_parent' : 'app.view.not_available')} />
+    {/if}
+  {:else if field === 'key'}
     <EntryKey collection={keyedCollection} number={row.item.number} />
   {:else if field === 'type'}
     <!-- The type as a column (S-03): every row's, the level's own included, so the
@@ -2389,6 +2416,8 @@
     :is(.fields-head, .level[data-columns]) .cell[data-field='people'] { inline-size: var(--sp-1000); }
     :is(.fields-head, .level[data-columns]) .cell[data-field='labels'] { inline-size: calc(var(--sp-1000) * 2.25); }
     :is(.fields-head, .level[data-columns]) .cell[data-field='progress'] { inline-size: var(--sp-600); }
+    /* #s6c's parent column: room for a story's title in its chip, which loses its end beyond it. */
+    :is(.fields-head, .level[data-columns]) .cell[data-field='parent'] { inline-size: calc(var(--sp-1000) * 3); }
     /* A subtree's narrower columns, so its head and columns fit the main column beside the rail
        (the `task` scene's parts: title, kind, due, who, progress with its bar). */
     .columns[data-subtree] { gap: 0; }

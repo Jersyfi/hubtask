@@ -56,6 +56,11 @@ const grouped = (field, rows) => {
     const held = rows.filter((row) => (field === 'parent' ? row.parent_id === epic.id : epicOf(row) === epic));
     if (held.length > 0) groups.push(group(epic.id, held, head(epic, epic === CHECKOUT ? 5 : 2, epic === CHECKOUT ? 8 : 6)));
   }
+  // Grouped by the parent, a sub-task's group is its story.
+  for (const story of field === 'parent' ? STORIES : []) {
+    const held = rows.filter((row) => row.parent_id === story.id);
+    if (held.length > 0) groups.push(group(story.id, held, head(story, 1, 3)));
+  }
   const hidden = rows.filter((row) => row.parent_id === HIDDEN_PARENT.parent_id);
   if (hidden.length > 0) groups.push(group('UNAVAILABLE', hidden));
   const without = rows.filter((row) => !groups.some((each) => each.data.includes(row)));
@@ -221,7 +226,8 @@ test('chromium: sub-tasks grouped by the epic two levels up, a level above (UC-W
   await page.keyboard.press('Space');
   const heads = page.getByRole('heading', { level: 2 }).filter({ has: page.locator('.title') });
   await heads.filter({ hasText: 'Without Epic' }).waitFor({ timeout: 5_000 });
-  const asked = reads.slice(before).find((body) => body.group_by);
+  // The list's own read, past the one read of the parents' heads for the Story column.
+  const asked = reads.slice(before).find((body) => body.group_by && body.group_by.limit_per_group !== 1);
   assert.equal(asked?.group_by.field, 'ancestor.epic', 'grouped by the epic above, read from each entry\'s path');
   assert.deepEqual(asked.expand.filter((each) => each === 'progress' || each === 'part_of'), ['progress', 'part_of']);
   const names = (await heads.evaluateAll((all) => all.map((each) => each.querySelector('.title')?.textContent.trim())));
@@ -437,5 +443,31 @@ test('chromium: 390 × 844 — the backlog and then the sprint, one above the ot
   assert.ok(backlogBox.y + backlogBox.height <= sprintBox.y, 'the sprint under the backlog, in the reading order of the wide page');
   assert.ok(Math.abs(backlogBox.width - sprintBox.width) < 2, 'one column, each the page\'s width');
   assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), true, 'nothing wider than the phone');
+  assert.deepEqual(errors(), []);
+});
+
+test('chromium: sub-tasks grouped by their epic name each one\'s story in a Story column, from one read of the parents (UC-WRK-49 checks 2 and 4, scene #s6c)', async (t) => {
+  const { page, reads, errors } = await collection(t);
+  await showLevel(page, 'Sub-tasks');
+  const groupings = page.getByRole('group', { name: 'Group by', exact: true });
+  await groupings.getByRole('radio', { name: 'Epic', exact: true }).focus();
+  await page.keyboard.press('Space');
+  const heads = page.getByRole('heading', { level: 2 }).filter({ has: page.locator('.title') });
+  await heads.filter({ hasText: 'Without Epic' }).waitFor({ timeout: 5_000 });
+  await page.locator('[data-row] .parent-chip').first().waitFor({ timeout: 5_000 }).catch(() => undefined);
+  const column = await page.locator('.fields-head .col-head[data-field="parent"]').allTextContents();
+  assert.deepEqual(column.map((each) => each.trim()), ['Story'], 'the column is named by the level above the sub-tasks');
+  const chips = await page.locator('[data-row]').evaluateAll((rows) => rows.map((row) => {
+    const chip = row.querySelector('.parent-chip');
+    return [row.querySelector('a')?.textContent.trim(), chip?.textContent.trim() ?? null, chip?.getAttribute('href') ?? null];
+  }));
+  assert.deepEqual(chips, [
+    ['Card picker sheet', 'Pay with a saved card', `/items/${STORIES[0].id}`],
+    ['Retry with a growing pause', 'Queue changes while offline', `/items/${STORIES[1].id}`],
+    ['Retake the tablet screenshots', 'Update the store screenshots', `/items/${STORIES[2].id}`],
+  ], 'each sub-task its story, as a card names its parent');
+  const asked = reads.find((body) => body.group_by?.field === 'parent' && body.group_by.limit_per_group === 1);
+  assert.ok(asked, 'one read of the parents\' heads');
+  assert.deepEqual(asked.filter, { field: 'level', op: 'EQ', value: 'sub_task' }, 'of the list\'s filter');
   assert.deepEqual(errors(), []);
 });

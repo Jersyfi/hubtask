@@ -1781,6 +1781,7 @@
               groupLook={arrangement && isParentGrouping(arrangement.grouping) ? looks.get(groupingLevel(arrangement.grouping, aboveShown) ?? '') : undefined}
               shownLook={shownKey ? looks.get(shownKey) : undefined}
               lookOf={(key) => looks.get(key)}
+              parentLook={arrangement?.grouping.startsWith('ancestor.') ? looks.get(aboveShown[0] ?? '') : undefined}
               isNumbered={!shownKey && (container.structure?.settings.ladder ?? []).some((rung) => (rung.nests ?? 0) > 0)}
             />
             </div>
