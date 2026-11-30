@@ -54,3 +54,9 @@ test('on a phone a numbered tree keeps its number narrow and drops the indent th
   assert.match(phone, /\.lead\[data-numbered\] \.number \{ inline-size: auto; margin-inline-end: var\(--sp-100\); \}/);
   assert.match(phone, /\.lead\[data-depth='4'\] \{ padding-inline-start: var\(--sp-300\); \}/);
 });
+
+test('a numbered tree widens each title step by the number and the twist, and a tag gives way before the title', () => {
+  assert.match(markup, /data-numbered=\{isNumbered \? '' : undefined\} bind:this=\{section\}/);
+  assert.match(style, /\.timeline\[data-numbered\]\[data-title='1'\] \{ --title: calc\(var\(--sp-1600\) \+ var\(--layout-level-number\) \+ var\(--sp-300\)\); \}/);
+  assert.match(style, /\.tag \{\n    flex: 0 1 auto;\n    min-inline-size: 0;\n    overflow: hidden;\n    text-overflow: ellipsis;/);
+});

@@ -707,7 +707,7 @@
   }
 </script>
 
-<section class="timeline" aria-label={label} data-scale={scale} data-title={String(titleStep)} data-look={look} data-wide={String(wide)} data-narrow={String(narrow)} bind:this={section} {@attach attach}>
+<section class="timeline" aria-label={label} data-scale={scale} data-title={String(titleStep)} data-look={look} data-wide={String(wide)} data-narrow={String(narrow)} data-numbered={isNumbered ? '' : undefined} bind:this={section} {@attach attach}>
   {#if placed.length === 0 && undated.length === 0}
     <p class="empty">{emptyLabel}</p>
   {:else}
@@ -957,6 +957,12 @@
   .timeline[data-title='1'] { --title: var(--sp-1600); }
   .timeline[data-title='2'] { --title: calc(var(--sp-1600) + var(--sp-800)); }
   .timeline[data-title='3'] { --title: calc(var(--sp-1600) + var(--sp-1600)); }
+  /* A numbered tree (scene #s9) keeps each step's room for the title: the number's column and the
+     twist come on top, as the scene's wide entry column holds them. */
+  .timeline[data-numbered][data-title='0'] { --title: calc(var(--sp-1000) + var(--layout-level-number) + var(--sp-300)); }
+  .timeline[data-numbered][data-title='1'] { --title: calc(var(--sp-1600) + var(--layout-level-number) + var(--sp-300)); }
+  .timeline[data-numbered][data-title='2'] { --title: calc(var(--sp-1600) + var(--sp-800) + var(--layout-level-number) + var(--sp-300)); }
+  .timeline[data-numbered][data-title='3'] { --title: calc(var(--sp-1600) + var(--sp-1600) + var(--layout-level-number) + var(--sp-300)); }
 
   .timeline[data-scale='day'] { --column: var(--sp-300); }
   .timeline[data-scale='week'] { --column: var(--sp-100); }
@@ -1159,7 +1165,10 @@
   .fold:hover { background: var(--bg-surface-hover); color: var(--text-primary); }
   .fold:focus-visible { outline: var(--bw-ring) solid var(--focus-ring); outline-offset: var(--sp-025); }
   .tag {
-    flex: none;
+    flex: 0 1 auto;
+    min-inline-size: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
     padding-inline: var(--sp-050);
     border-radius: var(--r-xs);
     background: var(--status-neutral-surface);
