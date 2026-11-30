@@ -450,7 +450,7 @@
   .details { padding: var(--sp-300); background: var(--stage-raised); border-inline-start: var(--bw-hairline) solid var(--stage-border); overflow: auto; }
   .details h3 { margin: var(--sp-200) 0 var(--sp-050); font-size: var(--fs-075);
     /* design-system-lint-ignore: tracking in em follows the type step it spaces */
-    letter-spacing: 0.08em; text-transform: uppercase; opacity: 0.75; }
+    letter-spacing: var(--ls-caps); text-transform: uppercase; opacity: 0.75; }
   .details h3:first-child { margin-block-start: 0; }
   .details p, .details h3, .where, .keys { color: var(--stage-ink-subtle); }
   .details p { margin: 0; }

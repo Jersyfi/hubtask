@@ -1112,7 +1112,7 @@
     font-size: var(--fs-065);
     font-weight: var(--fw-semibold);
     /* design-system-lint-ignore: tracking in em follows the type step it spaces */
-    letter-spacing: 0.08em;
+    letter-spacing: var(--ls-caps);
     text-transform: uppercase;
   }
   .which { display: inline-flex; gap: var(--sp-050); font-size: var(--fs-075); }

@@ -257,7 +257,7 @@
     font-size: var(--fs-065);
     font-weight: var(--fw-semibold);
     /* design-system-lint-ignore: tracking in em follows the type step it spaces */
-    letter-spacing: 0.08em;
+    letter-spacing: var(--ls-caps);
     text-transform: uppercase;
   }
   .who-confirmed { display: flex; flex-wrap: wrap; gap: var(--sp-100) var(--sp-200); margin: 0; padding: 0; list-style: none; }
