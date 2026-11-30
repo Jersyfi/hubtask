@@ -249,7 +249,7 @@
             {@const field = chosen.kind === 'SHAPE' ? 'stroke_token' : 'color_token'}
             <p class="colours-head">{t('app.whiteboards.line_colour')}</p>
             <SwatchGroup label={t('app.whiteboards.line_colour')} value={chosen[field] ?? 'ink'}
-              options={[{ value: 'ink', label: t('app.colour.ink'), token: 'paper' }, ...SWATCH_COLOURS.map((each) => ({ value: each, label: t(`app.colour.${each}`), token: each }))]}
+              options={[{ value: 'ink', label: t('app.colour.ink'), token: 'ink' }, ...SWATCH_COLOURS.map((each) => ({ value: each, label: t(`app.colour.${each}`), token: each }))]}
               onchange={(next) => store.restyle({ [field]: next === 'ink' ? null : next })} />
           {/if}
           <p class="colours-head" id="board-line-width">{t('app.whiteboards.line_width')}</p>

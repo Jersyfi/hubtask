@@ -21,3 +21,9 @@ export const paperAndNone: Story = {
   about: 'The ten labels, then paper (the raised surface) and none (drawn with a cross), as a fill offers them.',
   args: { withPaper: true },
 };
+
+export const ink: Story = {
+  name: 'Ink and the labels',
+  about: 'A line\'s colour: ink, its own colour, drawn as the primary text colour, then the ten labels, as the line popover offers them. The tick on ink stands in the inverse text colour.',
+  args: { withInk: true },
+};

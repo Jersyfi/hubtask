@@ -1,9 +1,10 @@
 <!-- SPDX-License-Identifier: Apache-2.0
      Copyright (c) 2026 Jérôme Bastian Winkel -->
 <script lang="ts">
+  import { untrack } from 'svelte';
   import SwatchGroup, { type Swatch } from './SwatchGroup.svelte';
 
-  const { withPaper = false }: { withPaper?: boolean } = $props();
+  const { withPaper = false, withInk = false }: { withPaper?: boolean; withInk?: boolean } = $props();
   const LABELS: Swatch[] = [
     { value: 'amber', label: 'Amber', token: 'amber' }, { value: 'orange', label: 'Orange', token: 'orange' },
     { value: 'red', label: 'Red', token: 'red' }, { value: 'magenta', label: 'Magenta', token: 'magenta' },
@@ -11,8 +12,9 @@
     { value: 'teal', label: 'Teal', token: 'teal' }, { value: 'green', label: 'Green', token: 'green' },
     { value: 'lime', label: 'Lime', token: 'lime' }, { value: 'slate', label: 'Slate', token: 'slate' },
   ];
-  const options = $derived(withPaper ? [...LABELS, { value: 'paper', label: 'Paper', token: 'paper' as const }, { value: 'none', label: 'None', token: 'none' as const }] : LABELS);
-  let value = $state('amber');
+  const options = $derived(withInk ? [{ value: 'ink', label: 'Ink', token: 'ink' as const }, ...LABELS]
+    : withPaper ? [...LABELS, { value: 'paper', label: 'Paper', token: 'paper' as const }, { value: 'none', label: 'None', token: 'none' as const }] : LABELS);
+  let value = $state(untrack(() => (withInk ? 'ink' : 'amber')));
 </script>
 
 <div class="frame">

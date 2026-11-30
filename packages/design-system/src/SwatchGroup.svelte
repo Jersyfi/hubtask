@@ -3,8 +3,8 @@
 <script lang="ts" module>
   import type { LabelToken } from '../dist/tokens.ts';
 
-  /** A swatch's colour: one of the ten labels, paper (the raised surface), or none. */
-  export type SwatchColour = LabelToken | 'paper' | 'none';
+  /** A swatch's colour: one of the ten labels, paper (the raised surface), ink (a line's own colour), or none. */
+  export type SwatchColour = LabelToken | 'paper' | 'ink' | 'none';
 
   export interface Swatch {
     readonly value: string;
@@ -104,7 +104,7 @@
     .ring { inline-size: var(--layout-target); block-size: var(--layout-target); }
   }
 
-  /* The ten, paper and none, written out: a custom property name cannot be built from a value. */
+  /* The ten, paper, ink and none, written out: a custom property name cannot be built from a value. */
   .swatch[data-token='slate'] { --swatch-bg: var(--label-slate-bg); --swatch-fg: var(--label-slate-fg); }
   .swatch[data-token='blue'] { --swatch-bg: var(--label-blue-bg); --swatch-fg: var(--label-blue-fg); }
   .swatch[data-token='teal'] { --swatch-bg: var(--label-teal-bg); --swatch-fg: var(--label-teal-fg); }
@@ -116,5 +116,6 @@
   .swatch[data-token='magenta'] { --swatch-bg: var(--label-magenta-bg); --swatch-fg: var(--label-magenta-fg); }
   .swatch[data-token='violet'] { --swatch-bg: var(--label-violet-bg); --swatch-fg: var(--label-violet-fg); }
   .swatch[data-token='paper'] { --swatch-bg: var(--bg-raised); --swatch-fg: var(--text-primary); }
+  .swatch[data-token='ink'] { --swatch-bg: var(--text-primary); --swatch-fg: var(--text-inverse); }
   .swatch[data-token='none'] { --swatch-bg: var(--bg-surface); --swatch-fg: var(--text-secondary); }
 </style>
