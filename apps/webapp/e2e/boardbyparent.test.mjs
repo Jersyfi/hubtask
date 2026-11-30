@@ -169,6 +169,31 @@ test('chromium: stories laned by their epic, each head the epic with its state a
   assert.deepEqual(errors(), []);
 });
 
+test('chromium: the columns\' heads stand once above the lanes, each lane only cells, every column an equal share (scene #s5)', async (t) => {
+  const { page, errors } = await board(t);
+  for (const bucket of BUCKETS) {
+    assert.equal(await page.getByRole('heading', { name: bucket.name, exact: true }).count(), 1, `${bucket.name} is headed once`);
+  }
+  const placed = await page.evaluate(() => {
+    const box = (element) => { const rect = element.getBoundingClientRect(); return { x: Math.round(rect.x), width: Math.round(rect.width) }; };
+    return {
+      heads: [...document.querySelectorAll('.lanes-head h3')].map((each) => box(each.closest('.column'))),
+      lanes: [...document.querySelectorAll('[data-lane]')].map((lane) => ({
+        headed: lane.querySelectorAll('h3').length,
+        cells: [...lane.querySelectorAll('[data-column-zone] > section')].map((cell) => ({ ...box(cell), name: cell.getAttribute('aria-label') })),
+      })),
+    };
+  });
+  assert.equal(placed.heads.length, BUCKETS.length, 'one head per column');
+  assert.equal(new Set(placed.heads.map((each) => each.width)).size, 1, `the columns are equal shares: ${JSON.stringify(placed.heads)}`);
+  for (const lane of placed.lanes) {
+    assert.equal(lane.headed, 0, 'a lane repeats no column head');
+    assert.deepEqual(lane.cells.map(({ x, width }) => ({ x, width })), placed.heads, 'each cell stands under its column\'s head');
+  }
+  assert.equal(placed.lanes[0].cells[0].name, `${BUCKETS[0].name} in Checkout redesign`, 'a cell is named by its column and its lane');
+  assert.deepEqual(errors(), []);
+});
+
 test('chromium: a card dropped on another lane is put under that lane\'s epic (UC-WRK-50 check 3, the parent)', async (t) => {
   const { page, written, errors } = await board(t, { height: 1600 });
   const card = page.locator('[data-card]').filter({ hasText: 'Update the store screenshots' });

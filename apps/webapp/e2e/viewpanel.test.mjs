@@ -236,7 +236,8 @@ test('chromium 1280: a board in lanes by a custom field, each lane a row of the 
   // every lane, never wrapped under each other.
   const placed = await board.locator('.lane-row').evaluateAll((lanes) => lanes.map((lane) => [...lane.querySelectorAll('[data-column-zone]')].map((zone) => {
     const box = zone.getBoundingClientRect();
-    return { zone: zone.dataset.columnZone, x: Math.round(box.left), y: Math.round(box.top) };
+    // A zone is `column|lane`; the column is what stands at one position in every lane.
+    return { zone: zone.dataset.columnZone.split('|')[0], x: Math.round(box.left), y: Math.round(box.top) };
   })));
   for (const lane of placed) {
     assert.equal(new Set(lane.map((each) => each.y)).size, 1, `a lane wraps its columns: ${JSON.stringify(lane)}`);

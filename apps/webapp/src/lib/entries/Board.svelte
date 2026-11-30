@@ -421,6 +421,15 @@
     const found = lanesOf(all, lanesBy);
     return found.length > 0 ? found : [''];
   });
+  /** The columns drawn: every bucket, the column-less one once a card has no column; on a phone the one the strip chose. */
+  const shownBuckets = $derived(
+    [...columns, null].filter((bucket) => (bucket !== null || cardsOf(null).length > 0 || unmapped.length > 0) && (!isOneColumn || (bucket?.id ?? NO_COLUMN) === shownKey)),
+  );
+  /** A lane as it reads: its parent, *Not available* and *Without <level>*, else its value's name. */
+  function laneTitle(lane: string): string {
+    if (byParent) return parentLaneName(lane);
+    return lane === '' ? t('app.board.lane_none') : (laneName?.(lane) ?? lane);
+  }
   function entriesOfLane(lane: string): number {
     if (!lanesBy) return 0;
     return [null, ...columns].flatMap((bucket) => cardsOf(bucket?.id ?? null)).filter((card) => laneOfCard(card) === lane).length;
@@ -1107,13 +1116,36 @@
   <div class="frame" data-more-start={edges.start ? '' : undefined} data-more-end={edges.end ? '' : undefined}>
   <!-- design-system-lint-ignore: the gap is the carried card's measured height, not a design value. -->
   <div class="board" data-one-column={isOneColumn ? '' : undefined} data-lanes={lanesBy ? '' : undefined} bind:this={board} onscroll={measureEdges} style:--drag-gap={dragGap}>
+    {#if lanesBy}
+      <!-- In lanes the columns' heads stand once above the lanes, and each lane holds only cells
+           (scene #s5); the grid gives every column an equal share, so a head stands over its cells. -->
+      <div class="lanes-head">
+        {#each shownBuckets as bucket (bucket?.id ?? 'none')}
+          {@const bucketId = bucket?.id ?? null}
+          {@const shown = bucket ? (bucket.statuses ?? []) : unmapped}
+          <BucketColumn
+            part="head"
+            name={bucket?.name ?? noColumnName}
+            count={countOf(bucketId) ?? cardsOf(bucketId).length}
+            wipLimit={showsLimits ? (bucket?.wip_limit ?? null) : null}
+            limitLabel={showsLimits && bucket?.wip_limit ? t('app.board.wip', { count: String(countOf(bucketId) ?? cardsOf(bucketId).length), limit: String(bucket.wip_limit) }) : undefined}
+            overLimitLabel={t('app.board.over_limit')}
+            isDoneBucket={bucket?.is_done_bucket ?? false}
+            doneBucketLabel={t('app.board.done_bucket')}
+            statusesLabel={isWorkflow && shown.length > 0 && !(shown.length === 1 && statusName(shown[0] ?? "") === bucket?.name) ? shown.map(statusName).join(' · ') : undefined}
+          >
+            {#snippet actions()}{@render columnActions(bucket)}{/snippet}
+          </BucketColumn>
+        {/each}
+      </div>
+    {/if}
     {#each laneKeys as lane (lane)}
     <div class="lane-row" data-lane={lanesBy ? lane : undefined}>
     {#if byParent}{#if laneGroups.length > 0}{@render parentHead(lane)}{/if}
-    {:else if lanesBy}<p class="lane-head"><b>{lane === '' ? t('app.board.lane_none') : (laneName?.(lane) ?? lane)}</b> <span>{entriesOfLane(lane)}</span></p>{/if}
+    {:else if lanesBy}<p class="lane-head"><b>{laneTitle(lane)}</b> <span>{entriesOfLane(lane)}</span></p>{/if}
     {#if !(byParent && foldedLanes[lane])}
     <div class="lane-columns">
-    {#each [...columns, null] as bucket (bucket?.id ?? 'none')}
+    {#each shownBuckets as bucket (bucket?.id ?? 'none')}
       {@const bucketId = bucket?.id ?? null}
       {@const zone = zoneOf(bucket?.id ?? 'none', lane)}
       {@const cards = zoneCards(zone)}
@@ -1122,16 +1154,22 @@
       {@const key = bucket?.id ?? NO_COLUMN}
       {@const shown = bucket ? (bucket.statuses ?? []) : unmapped}
       {@const refusal = refusals.get(key) ?? (drag.id !== null && carriedLane !== lane ? laneRefusal(lane) : undefined)}
-      <!-- In lanes the column-less column stands in every lane once any card has no column, so the
-           columns keep one position across the lanes. -->
-      {#if (bucket !== null || cardsOf(null).length > 0 || unmapped.length > 0) && (!isOneColumn || key === shownKey)}
         <!-- The column as a drop zone. `elementFromPoint` reads this while a card is being carried
              across the board, which is why it is the whole column rather than the list of cards:
              an empty column is a destination too. -->
         <div class="zone" data-column-zone={zone} data-over={drag.id !== null && drag.levelKey === zone ? '' : undefined}>
+          {#if lanesBy}
+            <BucketColumn
+              part="cell"
+              name={t('app.board.lane_cell', { column: bucket?.name ?? noColumnName, lane: laneTitle(lane) })}
+              refusal={refusal ? (refusals.has(key) ? t(refusal) : refusal) : undefined}
+            >
+              {@render columnCards(bucket, zone, cards)}
+            </BucketColumn>
+          {:else}
           <BucketColumn
             name={bucket?.name ?? noColumnName}
-            count={lanesBy ? cards.length : (countOf(bucketId) ?? cards.length)}
+            count={countOf(bucketId) ?? cards.length}
             wipLimit={showsLimits ? (bucket?.wip_limit ?? null) : null}
             limitLabel={showsLimits && bucket?.wip_limit ? t('app.board.wip', { count: String(countOf(bucketId) ?? cards.length), limit: String(bucket.wip_limit) }) : undefined}
             overLimitLabel={t('app.board.over_limit')}
@@ -1143,7 +1181,147 @@
             onunfold={() => (unfolded = { ...unfolded, [key]: true })}
             refusal={refusal ? (refusals.has(key) ? t(refusal) : refusal) : undefined}
           >
-            {#snippet actions()}
+            {#snippet actions()}{@render columnActions(bucket)}{/snippet}
+            {@render columnCards(bucket, zone, cards)}
+            <!-- A grouped read draws a column's first 50 cards; the rest are said and offered,
+                 never silently left out. -->
+            {#if items.columnHasMore(collectionId, bucketId)}
+              {@const total = countOf(bucketId)}
+              <LoadMore
+                label={total === null
+                  ? t('app.entries.load_more', { shown: String(cards.length) })
+                  : t('app.entries.load_more_of', { shown: String(cards.length), total: String(total) })}
+                busyLabel={t('app.entries.loading_more')}
+                hasMore
+                isBusy={columnsLoading[bucketId ?? 'none'] ?? false}
+                {...(columnsFailed[bucketId ?? 'none'] ? { failedLabel: t('app.entries.load_more_failed') } : {})}
+                onLoadMore={() => void loadMoreOf(bucketId)}
+              />
+            {/if}
+            <!-- The column's own door to capture: pointed at this column, so an entry lands where it
+                 is added (design-system.md §11.8). The same field as everywhere else. -->
+            {#if mayCreate && !isReadOnly && isBucketBoard}
+              <AddRow label={t('app.entries.add_in', { group: bucket?.name ?? noColumnName })} onclick={() => captureField.open({ collectionId, bucketId: bucket?.id })} />
+            {/if}
+          </BucketColumn>
+          {/if}
+        </div>
+    {/each}
+    </div>
+    {/if}
+    </div>
+    {/each}
+    {#if lanesBy && shownBuckets.some((bucket) => items.columnHasMore(collectionId, bucket?.id ?? null))}
+      <!-- A grouped read draws a column's first 50 cards; in lanes the rest are offered once, under
+           the last lane, each beneath its column. -->
+      <div class="lanes-head">
+        {#each shownBuckets as bucket (bucket?.id ?? 'none')}
+          {@const bucketId = bucket?.id ?? null}
+          <div>
+            {#if items.columnHasMore(collectionId, bucketId)}
+              {@const total = countOf(bucketId)}
+              {@const cards = cardsOf(bucketId)}
+              <LoadMore
+                label={total === null
+                  ? t('app.entries.load_more', { shown: String(cards.length) })
+                  : t('app.entries.load_more_of', { shown: String(cards.length), total: String(total) })}
+                busyLabel={t('app.entries.loading_more')}
+                hasMore
+                isBusy={columnsLoading[bucketId ?? 'none'] ?? false}
+                {...(columnsFailed[bucketId ?? 'none'] ? { failedLabel: t('app.entries.load_more_failed') } : {})}
+                onLoadMore={() => void loadMoreOf(bucketId)}
+              />
+            {/if}
+          </div>
+        {/each}
+      </div>
+    {/if}
+    {#if byParent && items.boardHasMoreLanes(collectionId)}
+      <LoadMore
+        label={t('app.view.groups_more', { shown: String(laneGroups.length) })}
+        busyLabel={t('app.entries.loading_more')}
+        hasMore
+        isBusy={isLoadingLanes}
+        {...(lanesFailed ? { failedLabel: t('app.entries.load_more_failed') } : {})}
+        onLoadMore={() => void loadMoreLanes()}
+      />
+    {/if}
+
+    <!-- After the columns rather than above them: a new column is added at the end, and the dashed
+         column sits where it will appear, as the concept draws it. -->
+    {#if isBucketBoard && !isReadOnly && mayShape}
+      <button type="button" class="add-column" onclick={() => editColumn(undefined)}>
+        <Icon name="plus" size="sm" />{t('app.board.create_column')}
+      </button>
+    {/if}
+
+    {#if ghost}
+      <!-- design-system-lint-ignore: where the card was picked up and how far it travelled are measured, not designed. -->
+      <div
+        class="ghost"
+        aria-hidden="true"
+        style:--ghost-start={ghost.start}
+        style:--ghost-top={ghost.top}
+        style:--ghost-width={ghost.width}
+        style:--drag-offset={drag.offset}
+        style:--drag-offset-inline={drag.offsetInline}
+      >
+        <WorkItemCard title={ghost.card.title} isCompleted={ghost.card.completion?.is_completed ?? false} />
+      </div>
+    {/if}
+  </div>
+  </div>
+{/if}
+
+<BucketDialog bind:isOpen={isEditingColumn} {collectionId} bucket={editing} />
+
+{#if choosing}
+  {@const asked = choosing}
+  <!-- Several steps reach the column (build-plan §5, `CHOOSE`): nothing is written until one is
+       chosen; closing writes nothing. -->
+  <Dialog size="s" isOpen={true} onClose={() => (choosing = undefined)}
+    title={t('app.board.choose_step', { title: asked.item.title })}
+    dismissLabel={t('app.workspace.cancel')}
+  >
+    <ul class="steps">
+      {#each asked.steps as step (step.key)}
+        <li><Button tone="secondary" onclick={() => void chooseStep(step.key)}>{step.name ?? statusName(step.to)}<span class="to">→ {statusName(step.to)}</span></Button></li>
+      {/each}
+    </ul>
+    {#snippet actions()}
+      <Button tone="secondary" onclick={() => (choosing = undefined)}>{t('app.workspace.cancel')}</Button>
+    {/snippet}
+  </Dialog>
+{/if}
+
+{#if deleting}
+  {@const column = deleting}
+  <!-- Confirmed, and the confirmation says the one thing a reader would otherwise have to guess:
+       the entries are not deleted with the column. -->
+  <Dialog size="s"
+    bind:isOpen={isDeletingColumn}
+    title={t('app.board.delete_column')}
+    dismissLabel={t('app.workspace.cancel')}
+    primary={{ label: t('app.board.column_actions', { name: column.name }), onclick: deleteColumn, tone: 'danger' }}
+  >
+    <p class="notice">{t('app.board.delete_confirm')}</p>
+    {#if successor !== undefined}
+      <fieldset class="successor">
+        <legend>{t('app.board.done_successor')}</legend>
+        {#each columns.filter((each) => each.id !== column.id) as other (other.id)}
+          <label class="choice"><input type="radio" name="done-successor" value={other.id} bind:group={successor} />{other.name}</label>
+        {/each}
+      </fieldset>
+    {/if}
+    {#snippet actions()}
+      <Button tone="secondary" onclick={() => (isDeletingColumn = false)}>
+        {t('app.workspace.cancel')}
+      </Button>
+    {/snippet}
+  </Dialog>
+{/if}
+
+{#snippet columnActions(bucket: (typeof columns)[number] | null)}
               <!-- A column's own actions are a **bucket's**: renaming it, its limit, deleting it.
                    Grouped by anything else the column is a value rather than a place, and there is
                    nothing to act on — so the control is absent rather than dead. Present and
@@ -1165,8 +1343,9 @@
                   {/snippet}
                 </Menu>
               {/if}
-            {/snippet}
+{/snippet}
 
+{#snippet columnCards(bucket: (typeof columns)[number] | null, zone: string, cards: readonly WorkItem[])}
             {#each cards as card (card.id)}
               <!-- `data-card` is how a key press finds its way back from the focused control to the
                    card, and `data-column` says which column's cards it is ranked among. -->
@@ -1268,118 +1447,7 @@
                 {/if}
               </div>
             {/each}
-            <!-- A grouped read draws a column's first 50 cards; the rest are said and offered,
-                 never silently left out. -->
-            {#if items.columnHasMore(collectionId, bucketId)}
-              {@const total = countOf(bucketId)}
-              <LoadMore
-                label={total === null
-                  ? t('app.entries.load_more', { shown: String(cards.length) })
-                  : t('app.entries.load_more_of', { shown: String(cards.length), total: String(total) })}
-                busyLabel={t('app.entries.loading_more')}
-                hasMore
-                isBusy={columnsLoading[bucketId ?? 'none'] ?? false}
-                {...(columnsFailed[bucketId ?? 'none'] ? { failedLabel: t('app.entries.load_more_failed') } : {})}
-                onLoadMore={() => void loadMoreOf(bucketId)}
-              />
-            {/if}
-            <!-- The column's own door to capture: pointed at this column, so an entry lands where it
-                 is added (design-system.md §11.8). The same field as everywhere else. -->
-            {#if mayCreate && !isReadOnly && isBucketBoard}
-              <AddRow label={t('app.entries.add_in', { group: bucket?.name ?? noColumnName })} onclick={() => captureField.open({ collectionId, bucketId: bucket?.id })} />
-            {/if}
-          </BucketColumn>
-        </div>
-      {/if}
-    {/each}
-    </div>
-    {/if}
-    </div>
-    {/each}
-    {#if byParent && items.boardHasMoreLanes(collectionId)}
-      <LoadMore
-        label={t('app.view.groups_more', { shown: String(laneGroups.length) })}
-        busyLabel={t('app.entries.loading_more')}
-        hasMore
-        isBusy={isLoadingLanes}
-        {...(lanesFailed ? { failedLabel: t('app.entries.load_more_failed') } : {})}
-        onLoadMore={() => void loadMoreLanes()}
-      />
-    {/if}
-
-    <!-- After the columns rather than above them: a new column is added at the end, and the dashed
-         column sits where it will appear, as the concept draws it. -->
-    {#if isBucketBoard && !isReadOnly && mayShape}
-      <button type="button" class="add-column" onclick={() => editColumn(undefined)}>
-        <Icon name="plus" size="sm" />{t('app.board.create_column')}
-      </button>
-    {/if}
-
-    {#if ghost}
-      <!-- design-system-lint-ignore: where the card was picked up and how far it travelled are measured, not designed. -->
-      <div
-        class="ghost"
-        aria-hidden="true"
-        style:--ghost-start={ghost.start}
-        style:--ghost-top={ghost.top}
-        style:--ghost-width={ghost.width}
-        style:--drag-offset={drag.offset}
-        style:--drag-offset-inline={drag.offsetInline}
-      >
-        <WorkItemCard title={ghost.card.title} isCompleted={ghost.card.completion?.is_completed ?? false} />
-      </div>
-    {/if}
-  </div>
-  </div>
-{/if}
-
-<BucketDialog bind:isOpen={isEditingColumn} {collectionId} bucket={editing} />
-
-{#if choosing}
-  {@const asked = choosing}
-  <!-- Several steps reach the column (build-plan §5, `CHOOSE`): nothing is written until one is
-       chosen; closing writes nothing. -->
-  <Dialog size="s" isOpen={true} onClose={() => (choosing = undefined)}
-    title={t('app.board.choose_step', { title: asked.item.title })}
-    dismissLabel={t('app.workspace.cancel')}
-  >
-    <ul class="steps">
-      {#each asked.steps as step (step.key)}
-        <li><Button tone="secondary" onclick={() => void chooseStep(step.key)}>{step.name ?? statusName(step.to)}<span class="to">→ {statusName(step.to)}</span></Button></li>
-      {/each}
-    </ul>
-    {#snippet actions()}
-      <Button tone="secondary" onclick={() => (choosing = undefined)}>{t('app.workspace.cancel')}</Button>
-    {/snippet}
-  </Dialog>
-{/if}
-
-{#if deleting}
-  {@const column = deleting}
-  <!-- Confirmed, and the confirmation says the one thing a reader would otherwise have to guess:
-       the entries are not deleted with the column. -->
-  <Dialog size="s"
-    bind:isOpen={isDeletingColumn}
-    title={t('app.board.delete_column')}
-    dismissLabel={t('app.workspace.cancel')}
-    primary={{ label: t('app.board.column_actions', { name: column.name }), onclick: deleteColumn, tone: 'danger' }}
-  >
-    <p class="notice">{t('app.board.delete_confirm')}</p>
-    {#if successor !== undefined}
-      <fieldset class="successor">
-        <legend>{t('app.board.done_successor')}</legend>
-        {#each columns.filter((each) => each.id !== column.id) as other (other.id)}
-          <label class="choice"><input type="radio" name="done-successor" value={other.id} bind:group={successor} />{other.name}</label>
-        {/each}
-      </fieldset>
-    {/if}
-    {#snippet actions()}
-      <Button tone="secondary" onclick={() => (isDeletingColumn = false)}>
-        {t('app.workspace.cancel')}
-      </Button>
-    {/snippet}
-  </Dialog>
-{/if}
+{/snippet}
 
 {#snippet parentHead(lane: string)}
   <!-- The lane's head is its parent (UC-WRK-49 check 2): its type, title, state and progress, the
@@ -1552,17 +1620,21 @@
      what it scrolls: a card's checkbox hides its input the visually-hidden way, absolutely, and
      an absolute box inside an unpositioned scroller overflows the scroller's ancestor - which is
      how a board widens the page by four hundred pixels on a tablet. */
-  /* Without lanes a row is no box: the columns stand in the board's own row. In lanes every lane
-     is as wide as its columns and the board scrolls them sideways together, so a column stands at
-     one position in every lane (scene viewcfg); the lane's name stays at the start while it does. */
+  /* Without lanes a row is no box: the columns stand in the board's own row. In lanes the heads
+     stand once above the lanes and every lane is a row of cells on the same grid, each column an
+     equal share of the width, so a column stands at one position in every lane (scene #s5). */
   .lane-row,
   .lane-columns { display: contents; }
-  .board[data-lanes] { flex-direction: column; align-items: flex-start; }
-  .board[data-lanes] .lane-row { display: flex; flex-direction: column; gap: var(--sp-100); inline-size: max-content; min-inline-size: 100%; box-sizing: border-box; padding-block-end: var(--sp-200); border-block-end: var(--bw-hairline) solid var(--border-subtle); }
-  .board[data-lanes] .lane-columns { display: flex; gap: var(--sp-200); align-items: start; }
+  .board[data-lanes] { flex-direction: column; align-items: stretch; }
+  .board[data-lanes] .lane-row { display: flex; flex-direction: column; gap: var(--sp-100); }
+  .lanes-head,
+  .board[data-lanes] .lane-columns { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: var(--sp-100); align-items: start; }
+  .board[data-lanes] .lane-columns { align-items: stretch; }
+  .board[data-lanes] .zone > :global(.column) { flex: 1; block-size: 100%; box-sizing: border-box; }
+  .board[data-lanes] .add-column { align-self: flex-start; }
   /* A lane by parent is headed across the whole lane, its parent in a box (scene #s5). */
   .parent-lane { align-self: stretch; border: var(--bw-hairline) solid var(--border-subtle); border-radius: var(--r-md); overflow: hidden; }
-  .lane-head { position: sticky; inset-inline-start: 0; align-self: flex-start; margin: 0; font-size: var(--fs-075); color: var(--text-secondary); }
+  .lane-head { align-self: flex-start; margin: 0; font-size: var(--fs-075); color: var(--text-secondary); }
   .lane-head b { color: var(--text-primary); font-weight: var(--fw-semibold); }
   .board {
     position: relative;
@@ -1630,11 +1702,6 @@
 
   .board[data-one-column] .zone,
   .board[data-one-column] .zone > :global(*) { box-sizing: border-box; inline-size: 100%; }
-  /* In lanes too: a lane is as wide as the phone, never as wide as its longest card's line. */
-  .board[data-one-column][data-lanes] { align-items: stretch; }
-  .board[data-one-column][data-lanes] .lane-row { inline-size: auto; min-inline-size: 0; }
-  .board[data-one-column][data-lanes] .lane-columns { flex-direction: column; min-inline-size: 0; }
-
   .strip { overflow-x: auto; padding-block-end: var(--sp-050); }
   /* One row that scrolls sideways, as scene board 4 draws it: never wrapped onto a second line. */
   .strip :global(.switcher) { flex-wrap: nowrap; }

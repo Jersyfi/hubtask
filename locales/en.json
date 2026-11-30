@@ -6814,6 +6814,7 @@
   "app.view.KANBAN": "Board",
   "app.view.TIMELINE": "Timeline",
   "app.view.CALENDAR": "Calendar",
+  "app.board.lane_cell": "{column} in {lane}",
   "app.board.lane_none": "Without a value",
   "app.board.lane_unavailable": "The {level} cannot be put under an entry you may not read.",
   "app.board.lane_refused": "The {level} cannot be put in {lane}. {reason}",
