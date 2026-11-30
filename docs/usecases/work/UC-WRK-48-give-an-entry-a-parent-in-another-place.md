@@ -5,9 +5,9 @@ context: work
 actors: [PE-planner, PE-member, PE-guest, PE-agent, PE-scripter, PE-integrator]
 deployments: [D1, D2, D3, D4, D5, D6, D7]
 serves: [P-01, P-03, P-05, P-08, P-12, P-19]
-state: partial
+state: built
 tasks: []
-checked_by: [infrastructure/importer/IssueTracker_test.go, test/integration/import_tracker_test.go, test/integration/part_of_doors_test.go, test/integration/part_of_test.go, apps/webapp/e2e/parentacross.test.mjs]
+checked_by: [infrastructure/importer/IssueTracker_test.go, test/integration/import_tracker_test.go, test/integration/part_of_doors_test.go, test/integration/part_of_test.go, apps/webapp/e2e/parentacross.test.mjs, apps/webapp/e2e/importinto.test.mjs, apps/webapp/src/lib/data/replica.test.ts]
 ---
 
 # Give an entry a parent in another place
@@ -53,9 +53,3 @@ read the portfolio hub sees "Not available" where the epic's parent stands, and 
   place, and access to a part is decided by the part's own hub.
 * Progress is computed for the reader when it is read; nothing is stored that a second reader could
   read.
-
-## Today
-
-* Check 2: not met — offline, the replica answers no parent in another place (stage S8, P7).
-* Check 3: not met — offline, the replica answers no progress (stage S8, P7).
-* Check 6: not met — the import dialog's walk of an epic and its issues (stage S8, P6).
