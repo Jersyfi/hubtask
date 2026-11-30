@@ -129,6 +129,8 @@
     lanesBy?: string;
     /** A lane's value as it reads: a person's or a label's name. */
     laneName?: (value: string) => string | undefined;
+    /** A column's value as it reads, grouped by a field other than the buckets: a person, a label. */
+    columnName?: (value: string) => string | undefined;
     /**
      * Laned by `parent` (UC-WRK-49 check 2): the lanes are the server's groups of a second read,
      * each head the parent. The parents' level, the level the cards are, and every level's look.
@@ -188,6 +190,7 @@
     parentLanes,
     showsLimits = true,
     columnsCarry,
+    columnName,
   }: Props = $props();
   // The collection the cards' keys are read from (ticket.ts).
   const keyedCollection = $derived(containers.find(collectionId));
@@ -301,7 +304,7 @@
             id: group.key as string,
             name: query?.group?.field === 'entry_type'
               ? typeNameOf(entryTypes.all, group.key as string, (level) => t('app.entry_types.level', { level }))
-              : (group.key as string),
+              : (columnName?.(group.key as string) ?? (group.key as string)),
             wip_limit: null,
             is_done_bucket: false,
             version: 0,
@@ -442,6 +445,40 @@
     const found = lanesOf(all, lanesBy);
     return found.length > 0 ? found : [''];
   });
+  /**
+   * The field a drop on another column writes (`:drop-on-group`, UC-WRK-50 check 3), or nothing
+   * where the board's grouping is one no drop writes.
+   */
+  const dropField = $derived.by(() => {
+    const field = query?.group?.field;
+    if (isBucketBoard || field === undefined) return undefined;
+    return ['is_completed', 'assignee_id', 'labels', 'due_bucket', 'entry_type', 'parent'].includes(field) || field.startsWith('custom_fields.') ? field : undefined;
+  });
+  /** Groups no card can be dropped on, whatever the grouping (`board.drop_not_writable`). */
+  const CLOSED_GROUPS = new Set(['OVERDUE', 'LATER', 'UNAVAILABLE']);
+  /** Why a carried card may not enter a column of a grouping other than the buckets, in words. */
+  function groupRefusal(column: string): string | undefined {
+    if (isBucketBoard || carriedFrom === undefined || carriedFrom === column) return undefined;
+    if (dropField !== undefined && !CLOSED_GROUPS.has(column)) return undefined;
+    return t('board.drop_not_writable', { group: CLOSED_GROUPS.has(column) ? column : 'other' });
+  }
+  /**
+   * Writes the group a card was dropped on through the entry's own operation; the server's
+   * refusal stands over the board in its words.
+   */
+  async function moveToGroup(card: WorkItem, from: string, to: string): Promise<WorkItem | undefined> {
+    writeFailure = undefined;
+    if (dropField === undefined) return undefined;
+    try {
+      const moved = await items.dropOnGroup(card.id, dropField, from === 'none' ? null : from, to === 'none' ? null : to, card.version);
+      announcer.say(t('app.board.moved_to_lane', { title: card.title, lane: columns.find((each) => each.id === to)?.name ?? noColumnName }));
+      return moved;
+    } catch (error) {
+      writeFailure = renderProblem(error as never, messages);
+      return undefined;
+    }
+  }
+
   /** Heads once above rows of cells: in lanes, and on a board of another level (#s5, #s6e). */
   const isSplit = $derived(Boolean(lanesBy) || (columnsCarry !== undefined && stateField !== undefined));
   /** The columns drawn: every bucket, the column-less one once a card has no column; on a phone the one the strip chose. */
@@ -757,7 +794,11 @@
         // *Move to* every other column - the keyboard's and the long press's way across the board
         // (WCAG 2.5.7). *Ohne Spalte* only where it is a place: at L2, or where the card has no
         // column yet; at L1 an entry stands in a column (`board.column_required`).
-        extras: isBucketBoard
+        extras: dropField !== undefined
+          ? [...columns, ...(cardsOf(null).length > 0 ? [null] : [])]
+              .filter((target) => !CLOSED_GROUPS.has(target?.id ?? '') && !cardsOf(target?.id ?? null).some((each) => each.id === card.id))
+              .map((target) => ({ id: `group:${target?.id ?? 'none'}`, label: t('app.board.move_to', { title: card.title, name: target?.name ?? noColumnName }) }))
+          : isBucketBoard
           ? [...columns, ...(isWorkflow ? [null] : [])]
               .filter((target) => (target?.id ?? null) !== (card.bucket_id ?? null))
               .map((target) => ({
@@ -788,6 +829,11 @@
     // Ranked within the column, which is a position in the level the reader can see.
     if (id === 'up' || id === 'down' || id === 'top' || id === 'bottom') {
       void rank(card, cards, id);
+      return;
+    }
+    if (id.startsWith('group:')) {
+      const from = [...columns.map((each) => each.id), 'none'].find((key) => cardsOf(key === 'none' ? null : key).some((each) => each.id === card.id)) ?? 'none';
+      void moveToGroup(card, from, id.slice('group:'.length));
       return;
     }
     if (id.startsWith('bucket:')) {
@@ -841,7 +887,7 @@
       const source = partsOf(from);
       const target = partsOf(levelKey);
       // Read before the carry ends: ending it empties the refusals.
-      const refused = source.column === target.column ? undefined : refusals.get(target.column);
+      const refused = source.column === target.column ? undefined : (refusals.has(target.column) ? t(refusals.get(target.column) ?? '') : groupRefusal(target.column));
       carry(undefined, NO_COLUMN);
       carriedLane = undefined;
       if (card) void drop(card, from, levelKey, to, refused);
@@ -863,13 +909,21 @@
     // it was grouped by is not a place an entry can be put.
     // A column that refuses says so while the card is carried, and nothing is written.
     if (refused) {
-      writeFailure = { message: t(refused) } as ReturnType<typeof renderProblem>;
+      writeFailure = { message: refused } as ReturnType<typeof renderProblem>;
       return;
     }
     // Another lane by parent puts the card under that lane's parent first (UC-WRK-50 check 3).
     if (byParent && fromLane !== toLane) {
       const cards = zoneCards(toZone);
       const moved = await moveToLane(card, fromLane, toLane, isBucketBoard && from !== to ? (to === 'none' ? null : to) : undefined);
+      if (!moved) return;
+      await items.reorder(card.id, anchorFor(cards, card.id, position), moved.version, crypto.randomUUID());
+      return;
+    }
+    // Another group of a field a drop writes takes the card there first (UC-WRK-50 check 3).
+    if (!isBucketBoard && dropField !== undefined && from !== to) {
+      const cards = cardsOf(to === 'none' ? null : to);
+      const moved = await moveToGroup(card, from, to);
       if (!moved) return;
       await items.reorder(card.id, anchorFor(cards, card.id, position), moved.version, crypto.randomUUID());
       return;
@@ -1177,7 +1231,7 @@
            (build-plan §5). On a phone only the column the strip chose is drawn. -->
       {@const key = bucket?.id ?? NO_COLUMN}
       {@const shown = bucket ? (bucket.statuses ?? []) : unmapped}
-      {@const refusal = refusals.get(key) ?? (drag.id !== null && carriedLane !== lane ? laneRefusal(lane) : undefined)}
+      {@const refusal = refusals.get(key) ?? (drag.id !== null ? groupRefusal(key) : undefined) ?? (drag.id !== null && carriedLane !== lane ? laneRefusal(lane) : undefined)}
         <!-- The column as a drop zone. `elementFromPoint` reads this while a card is being carried
              across the board, which is why it is the whole column rather than the list of cards:
              an empty column is a destination too. -->

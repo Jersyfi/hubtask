@@ -1285,9 +1285,13 @@
     ((manifest.value as { query_keys?: readonly QueryKey[] } | undefined)?.query_keys ?? []).filter((key) => !['asset', 'page', 'goal'].includes(key.product ?? '')),
   );
   /** A lane's value as it reads: a person, a label or a column by name. */
+  /** The due groups the server answers, by the list's words for them. */
+  const DUE_WORDS = { OVERDUE: 'app.list.due_overdue', TODAY: 'app.list.due_today', THIS_WEEK: 'app.list.due_week', LATER: 'app.list.due_later', NONE: 'app.list.due_none' } as const;
   function laneName(field: string, value: string): string | undefined {
     if (field === 'assignee_id' || field === 'created_by') return accounts.nameOf(value);
     if (field === 'bucket_id') return buckets.of(id).find((each) => each.id === value)?.name;
+    if (field === 'labels') return labelStore.of(id).find((each) => each.id === value)?.name;
+    if (field === 'due_bucket' && value in DUE_WORDS) return t(DUE_WORDS[value as keyof typeof DUE_WORDS]);
     return undefined;
   }
 
@@ -1730,6 +1734,7 @@
               parentLanes={lanesBy === 'parent' && aboveShown.length > 0 ? { parentLook: looks.get(aboveShown[0] ?? ''), shownLook: shownKey ? looks.get(shownKey) : undefined, lookOf: (key) => looks.get(key) } : undefined}
               {showsLimits}
               {columnsCarry}
+              columnName={(value) => laneName(boardColumns.field, value)}
             />
           {:else}
             <!-- Read-only follows the container: an archived collection's entries are read-only with

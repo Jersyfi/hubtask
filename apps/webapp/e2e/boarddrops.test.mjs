@@ -1,0 +1,158 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright (c) 2026 Jérôme Bastian Winkel
+
+// The writing drop (scene #s10c): UC-WRK-50 check 3. A board grouped by done, by person, by label,
+// by due date or by type writes the group a card is dropped on through `:drop-on-group`, by the
+// pointer and by the card's menu; Overdue and Later take no card and say why before anything is
+// written. The parent's drop is walked in boardbyparent.
+
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { fileURLToPath } from 'node:url';
+import { join, dirname } from 'node:path';
+
+import { sharedChromium } from './browser.mjs';
+import { serve } from './serve.mjs';
+import { ACCOUNT, COLLECTION, LABELS, MANIFEST, OTHER } from './fixture.mjs';
+import { productWalk } from './productwalk.mjs';
+
+const DIST = join(dirname(fileURLToPath(import.meta.url)), '..', 'dist');
+const served = await serve(DIST);
+test.after(() => served.close());
+
+const [MATERIALS, URGENT] = LABELS;
+const entry = (n, title, extra = {}) => ({
+  id: `01a0e2e0-0000-7000-8000-0000000060${n}`, type: 'TASK', title, collection_id: COLLECTION.id,
+  parent_id: null, depth: 0, order_key: `a${n}`, version: 1, number: Number(n), completion: { is_completed: false },
+  labels: [], label_ids: [], bucket_id: null, ...extra,
+});
+const DUE = { OVERDUE: 'Fix the leak', TODAY: 'Order the tiles', THIS_WEEK: 'Book the electrician', LATER: 'Paint the hall', NONE: 'Measure the wall' };
+const rowsOf = () => [
+  entry('01', 'Order the tiles', { assignee_id: ACCOUNT.id, label_ids: [MATERIALS.id], entry_type: 'task', due: 'TODAY' }),
+  entry('02', 'Book the electrician', { assignee_id: OTHER.id, label_ids: [URGENT.id], entry_type: 'bug', due: 'THIS_WEEK' }),
+  entry('03', 'Fix the leak', { due: 'OVERDUE', entry_type: 'task' }),
+  entry('04', 'Paint the hall', { due: 'LATER', entry_type: 'task' }),
+  entry('05', 'Measure the wall', { due: 'NONE', entry_type: 'task', completion: { is_completed: true } }),
+];
+const done = { next_cursor: null, has_more: false };
+/** The groups the server answers for a field: one per value held, in the order given. */
+const KEYS = {
+  is_completed: (row) => [String(row.completion.is_completed)],
+  assignee_id: (row) => [row.assignee_id ?? null],
+  labels: (row) => (row.label_ids.length > 0 ? row.label_ids : [null]),
+  due_bucket: (row) => [row.due],
+  entry_type: (row) => [row.entry_type],
+};
+const ORDER = { due_bucket: ['OVERDUE', 'TODAY', 'THIS_WEEK', 'LATER', 'NONE'], is_completed: ['false', 'true'] };
+function grouped(field, rows) {
+  const keys = ORDER[field] ?? [...new Set(rows.flatMap(KEYS[field]))];
+  const groups = keys.map((key) => {
+    const held = rows.filter((row) => KEYS[field](row).includes(key));
+    return { key, head: null, count: held.length, data: held, page: done };
+  });
+  return { json: { data: [], groups, page: done, total: rows.length } };
+}
+const groupable = (field) => ({ field, operators: ['EQ'], sortable: false, groupable: true, nullable: true });
+
+/** The board of a plain collection, its columns by the field given through the view panel. */
+async function board(t, field) {
+  const browser = await sharedChromium(t);
+  const rows = rowsOf();
+  const walk = await productWalk(browser, {
+    // The types are read where Workflows is on (entrytypes.svelte.ts); the place runs no workflow.
+    modules: ['WORKFLOWS'], width: 1440, height: 1000,
+    manifest: { query_fields: [...MANIFEST.query_fields, ...Object.keys(KEYS).map(groupable)] },
+    answer: (method, path, query, body) => {
+      if (path === '/items:query' && body?.scope?.container_id === COLLECTION.id && body.group_by?.field === field) return grouped(field, rows);
+      if (path === '/entry-types' && method === 'GET') {
+        return { json: { data: ['task', 'bug'].map((key) => ({ key, name: key === 'task' ? 'Task' : 'Bug', level: 'TASK', archived: false })) } };
+      }
+      const dropped = /^\/items\/([^/]+):drop-on-group$/.exec(path);
+      if (dropped && method === 'POST') {
+        const row = rows.find((each) => each.id === dropped[1]);
+        if (body.field === 'is_completed') row.completion = { is_completed: body.to === 'true' };
+        if (body.field === 'assignee_id') row.assignee_id = body.to;
+        if (body.field === 'labels') row.label_ids = [...row.label_ids.filter((id) => id !== body.from), body.to];
+        if (body.field === 'due_bucket') row.due = body.to;
+        if (body.field === 'entry_type') row.entry_type = body.to;
+        row.version += 1;
+        return { json: row };
+      }
+      return undefined;
+    },
+  });
+  t.after(walk.close);
+  await walk.page.goto(`${served.origin}/collections/${COLLECTION.id}`);
+  await walk.page.getByText('Order the tiles').first().waitFor({ timeout: 10_000 });
+  await walk.page.locator('[data-opener="view"]:visible').click();
+  await walk.page.locator('[data-layout="KANBAN"]').click();
+  await walk.page.getByLabel('Columns by').selectOption(field);
+  await walk.page.locator('[data-opener="view"]:visible').click();
+  return { ...walk, rows };
+}
+
+/** A pointer carried from one element to another, as a hand would. */
+async function carry(page, from, to) {
+  await from.scrollIntoViewIfNeeded();
+  const a = await from.boundingBox();
+  await page.mouse.move(a.x + a.width / 2, a.y + a.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(a.x + a.width / 2, a.y + a.height / 2 + 24, { steps: 4 });
+  const b = await to.boundingBox();
+  await page.mouse.move(b.x + b.width / 2, b.y + b.height / 2, { steps: 12 });
+  await page.mouse.up();
+}
+const column = (page, name) => page.getByRole('region', { name, exact: true });
+const card = (page, title) => page.locator('[data-card]').filter({ hasText: title });
+
+/** One drop: the card carried onto the column, the request it wrote, and where it then stands. */
+async function dropOnto(t, field, title, to, wanted) {
+  const { page, written, errors } = await board(t, field);
+  await column(page, to).waitFor({ timeout: 5_000 });
+  await carry(page, card(page, title), column(page, to));
+  await column(page, to).getByRole('link', { name: title, exact: true }).waitFor({ timeout: 5_000 });
+  const drop = written.find((each) => each.path.endsWith(':drop-on-group'));
+  assert.deepEqual(drop?.body, wanted, `the drop writes the group: ${JSON.stringify(written)}`);
+  assert.deepEqual(errors(), []);
+}
+
+test('chromium: grouped by done, a card dropped on Done is completed (UC-WRK-50 check 3)', async (t) => {
+  await dropOnto(t, 'is_completed', 'Order the tiles', 'Done', { field: 'is_completed', from: 'false', to: 'true' });
+});
+
+test('chromium: grouped by person, a card dropped on another person is assigned to them (UC-WRK-50 check 3)', async (t) => {
+  await dropOnto(t, 'assignee_id', 'Order the tiles', OTHER.display_name, { field: 'assignee_id', from: ACCOUNT.id, to: OTHER.id });
+});
+
+test('chromium: grouped by label, a drop adds the target\'s label and removes the source\'s (UC-WRK-50 check 3)', async (t) => {
+  await dropOnto(t, 'labels', 'Order the tiles', URGENT.name, { field: 'labels', from: MATERIALS.id, to: URGENT.id });
+});
+
+test('chromium: grouped by due date, a card dropped on Today gets today (UC-WRK-50 check 3)', async (t) => {
+  await dropOnto(t, 'due_bucket', DUE.NONE, 'Today', { field: 'due_bucket', from: 'NONE', to: 'TODAY' });
+});
+
+test('chromium: grouped by type, a card dropped on Bug becomes one (UC-WRK-50 check 3)', async (t) => {
+  await dropOnto(t, 'entry_type', 'Order the tiles', 'Bug', { field: 'entry_type', from: 'task', to: 'bug' });
+});
+
+test('chromium: Overdue and Later take no card and say why, and nothing is written (UC-WRK-50 check 3)', async (t) => {
+  const { page, written } = await board(t, 'due_bucket');
+  await column(page, 'Overdue').waitFor({ timeout: 5_000 });
+  for (const [name, said] of [['Overdue', 'A card cannot be placed in Overdue.'], ['Later', 'A card cannot be placed in Later.']]) {
+    await carry(page, card(page, DUE.TODAY), column(page, name));
+    await page.getByRole('alert').filter({ hasText: said }).waitFor({ timeout: 5_000 });
+    assert.equal(await column(page, 'Today').getByRole('link', { name: DUE.TODAY, exact: true }).count(), 1, 'the card stays');
+  }
+  assert.equal(written.filter((each) => each.path.endsWith(':drop-on-group')).length, 0, 'nothing is written');
+});
+
+test('chromium: by the keyboard, the card\'s menu moves it to another group (UC-WRK-50 check 3)', async (t) => {
+  const { page, written } = await board(t, 'is_completed');
+  await column(page, 'Done').waitFor({ timeout: 5_000 });
+  await card(page, 'Order the tiles').getByRole('button', { name: /Order the tiles/ }).first().focus();
+  await page.keyboard.press('Enter');
+  await page.getByRole('menuitem', { name: 'Move Order the tiles to Done' }).click();
+  await column(page, 'Done').getByRole('link', { name: 'Order the tiles', exact: true }).waitFor({ timeout: 5_000 });
+  assert.deepEqual(written.find((each) => each.path.endsWith(':drop-on-group'))?.body, { field: 'is_completed', from: 'false', to: 'true' });
+});
