@@ -12,10 +12,12 @@ export {
   Board, BoardHistory, DEFAULT_SIZE, KNOWN_KINDS, MAX_ELEMENTS, MAX_SIZE, MEMBER_DEFAULTS, ROUTES, SCENE_VERSION, SHAPES, elementId, isDefaultMember, isKnownKind, wire,
 } from './scene.ts';
 export type { Element, ElementKind, Head, Pen, Route, Shape, StrokeStyle, StrokeWidth } from './scene.ts';
+export { normalised, normaliseMembers } from './normal.ts';
+export type { Members } from './normal.ts';
 export { OUTLINES, OUTLINE_GROUPS, outlineName, outlinePath, polygonOf, shapeOf, shapePath } from './shapes.ts';
 export { SIDES, anchorOf, autoSides, facingSides, isSide, nearestSide } from './sides.ts';
 export type { Side } from './sides.ts';
-export { HEADS, HEAD_SHAPES, HEAD_VIEW, LABEL_WIDTH, STUB, labelBox, elbowPoints, endsOf, freeVector, headId, pointAlong, routeOf, tidied } from './route.ts';
+export { HEADS, HEAD_SHAPES, HEAD_VIEW, LABEL_WIDTH, STUB, labelBox, elbowPoints, endsOf, freedEnds, headId, placeOfEnds, pointAlong, routeOf, tidied } from './route.ts';
 export type { End, Path } from './route.ts';
 export { FAILURES_BEFORE_SILENCE, LEAVE_SAVE_MS, LONGEST_WAIT_MS, PAUSE_MS, WRITES, WRITES_FIELD, isSaver, owesSave, pauseFor, waitFor } from './saver.ts';
 export { SceneIndex, drawingOrder, nestedFrameZ } from './sceneindex.ts';

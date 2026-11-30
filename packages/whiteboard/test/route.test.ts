@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 
 import {
-  HEADS, MAX_SIZE, OUTLINES, SIDES, anchorOf, autoSides, connectorPoints, elbowPoints, freeVector, hit, nearestSide, outlinePath, pointAlong, polygonOf, routeOf, tidied,
+  HEADS, MAX_SIZE, OUTLINES, SIDES, anchorOf, autoSides, connectorPoints, elbowPoints, hit, placeOfEnds, nearestSide, outlinePath, pointAlong, polygonOf, routeOf, tidied,
   type Element, type End, type Point, type Side,
 } from '../src/index.ts';
 
@@ -86,7 +86,7 @@ test('a free end faces the other end; its vector stays within what the server ke
   const free = line({ to: null, route: 'ELBOW', x: 0, y: 0, width: 400, height: 200 });
   const points = routeOf(free, byId(a)).points;
   assert.deepEqual(points.at(-1), { x: 400, y: 200 });
-  assert.deepEqual(freeVector({ x: 0, y: 0 }, { x: 250_000, y: Number.NaN }, MAX_SIZE), { width: MAX_SIZE, height: 0 });
+  assert.deepEqual(placeOfEnds({ x: 0, y: 0 }, { x: 250_000, y: Number.NaN }), { x: 0, y: 0, width: MAX_SIZE, height: 0 });
 });
 
 test('a connector is hit along its route, and its label point lies on it', () => {

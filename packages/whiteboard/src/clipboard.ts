@@ -10,6 +10,8 @@
 
 import { bounds, type Point } from './geometry.ts';
 import { MAX_STROKE_POINTS } from './draw.ts';
+import { normalised } from './normal.ts';
+import { freedEnds } from './route.ts';
 import { MAX_ELEMENTS, MAX_SIZE, wire, type Element } from './scene.ts';
 import { MAX_TEXT_RUNES, runeCount } from './text.ts';
 
@@ -44,13 +46,27 @@ export function withGroups(elements: readonly Element[], ids: readonly string[])
   return elements.filter((e) => chosen.has(e.id) || (e.group && groups.has(e.group))).map((e) => e.id);
 }
 
-/** The chosen objects as copied: themselves and the connectors between two of them, in drawing order. */
+/**
+ * The chosen objects as copied: themselves and the connectors between two of them, in drawing
+ * order. A chosen connector's end whose object is not copied is copied free, at the point it is
+ * drawn at.
+ */
 export function copy(elements: readonly Element[], ids: readonly string[]): Copied {
   const chosen = new Set(withGroups(elements, ids));
   const out = elements.filter((e) =>
     e.kind === 'CONNECTOR' ? chosen.has(e.id) || (chosen.has(e.from ?? '') && chosen.has(e.to ?? '')) : chosen.has(e.id),
   );
-  return { format: CLIPBOARD_FORMAT, version: 2, elements: out.map((e) => structuredClone(wire(e))) };
+  const copied = new Set(out.map((e) => e.id));
+  const byId = new Map(elements.map((e) => [e.id, e]));
+  return {
+    format: CLIPBOARD_FORMAT, version: 2, elements: out.map((e) => {
+      const free = { from: !!e.from && !copied.has(e.from), to: !!e.to && !copied.has(e.to) };
+      if (e.kind !== 'CONNECTOR' || (!free.from && !free.to)) return structuredClone(wire(e));
+      const loose = normalised({ ...wire(e), ...freedEnds(e, byId, free) });
+      for (const key of ['from', 'to'] as const) if (loose[key] === null) delete loose[key];
+      return structuredClone(loose);
+    }),
+  };
 }
 
 /**

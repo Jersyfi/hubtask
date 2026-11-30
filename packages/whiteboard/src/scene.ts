@@ -17,7 +17,8 @@
 
 import * as Y from 'yjs';
 
-import { ends } from './geometry.ts';
+import { normalised, normaliseMembers } from './normal.ts';
+import { freedEnds } from './route.ts';
 import { SceneIndex, type Ranked } from './sceneindex.ts';
 import type { Side } from './sides.ts';
 
@@ -98,8 +99,7 @@ export interface Element {
 /** The first release's hard limit of one board (`whiteboards.too_many_elements`). */
 export const MAX_ELEMENTS = 5000;
 
-/** The largest width or height an object may have (`whiteboards.element_size_invalid`). */
-export const MAX_SIZE = 100_000;
+export { MAX_SIZE } from './normal.ts';
 
 export { OUTLINES as SHAPES } from './shapes.ts';
 export const ROUTES: readonly Route[] = ['STRAIGHT', 'ELBOW', 'CURVED'];
@@ -377,14 +377,7 @@ export class Board {
         const line = this.get(id);
         if (!line) return;
         const byId = new Map([line.from, line.to].map((end) => (end ? this.get(end) : undefined)).filter((e): e is Element => !!e).map((e) => [e.id, e]));
-        // Free ends stand at (x, y) and (x + width, y + height); a held end keeps its object.
-        const [a, b] = ends(line, byId);
-        const start = from ? a : { x: Number(stored.get('x') ?? 0), y: Number(stored.get('y') ?? 0) };
-        const end = to ? b : { x: start.x + Number(stored.get('width') ?? 0), y: start.y + Number(stored.get('height') ?? 0) };
-        if (from) { stored.delete('from'); stored.set('x', start.x); stored.set('y', start.y); }
-        if (to) stored.delete('to');
-        stored.set('width', end.x - start.x);
-        stored.set('height', end.y - start.y);
+        write(stored, freedEnds(line, byId, { from, to }));
       });
       for (const id of gone) this.#map.delete(id);
     });
@@ -412,6 +405,7 @@ export class Board {
       const size = DEFAULT_SIZE.CARD;
       stored.set('width', Math.max(Number(stored.get('width') ?? 0), size.width));
       stored.set('height', size.height);
+      normaliseMembers(stored);
     });
     return true;
   }
@@ -525,7 +519,13 @@ export class Board {
   }
 }
 
-function write(stored: Stored, fields: Partial<Element>): void {
+/**
+ * Writes members into an object's map, brought to their stored form: a whole new object before it
+ * enters the document (whose map reads nothing yet), a patch's object after.
+ */
+function write(stored: Stored, patch: Partial<Element>): void {
+  const isNew = stored.doc === null;
+  const fields = isNew ? normalised(patch) : patch;
   for (const field of FIELDS) {
     if (!(field in fields)) continue;
     const value = fields[field];
@@ -543,6 +543,7 @@ function write(stored: Stored, fields: Partial<Element>): void {
     if (value === undefined) stored.delete(key);
     else stored.set(key, value);
   }
+  if (!isNew) normaliseMembers(stored);
 }
 
 /** An object as the contract carries it: the members this client does not know beside the others. */

@@ -9,6 +9,7 @@
 
 import { box, center, outline, type Box, type Point } from './geometry.ts';
 import { anchorOf, autoSides, facingSides, type Side } from './sides.ts';
+import { MAX_SIZE } from './normal.ts';
 import type { Element, Head } from './scene.ts';
 
 /** A connector's end as the route takes it: its point, the way it leaves, and the box of what it is attached to. */
@@ -225,9 +226,34 @@ export function headId(head: Head, colour: string): string {
  * A free end's place as the server keeps it: the vector to the other end within the largest size
  * the server takes (`whiteboards.element_size_invalid`), and finite.
  */
-export function freeVector(from: Point, to: Point, max: number): { width: number; height: number } {
-  const clamp = (v: number) => (Number.isFinite(v) ? Math.max(-max, Math.min(max, v)) : 0);
+function freeVector(from: Point, to: Point): { width: number; height: number } {
+  const clamp = (v: number) => (Number.isFinite(v) ? Math.max(-MAX_SIZE, Math.min(MAX_SIZE, v)) : 0);
   return { width: clamp(to.x - from.x), height: clamp(to.y - from.y) };
+}
+
+const tenth = (v: number) => Math.round(v * 10) / 10 + 0;
+
+/**
+ * Where a connector stands, from its two drawn ends: (x, y) the start, the vector to the end, to a
+ * tenth of a unit. Every writer of a connector's place takes it from here.
+ */
+export function placeOfEnds(start: Point, end: Point): { x: number; y: number; width: number; height: number } {
+  const vector = freeVector(start, end);
+  return { x: tenth(start.x), y: tenth(start.y), width: tenth(vector.width), height: tenth(vector.height) };
+}
+
+/**
+ * A connector's ends let go of their objects, each free at the point it is drawn at, the other
+ * kept: what stays of a locked line whose end object is removed, and of a copied line whose end
+ * was not copied (§5.4).
+ */
+export function freedEnds(c: Element, byId: ReadonlyMap<string, Element>, free: { from: boolean; to: boolean }): Partial<Element> {
+  const [s, e] = endsOf(c, byId);
+  return {
+    ...(free.from ? { from: null, from_side: null } : {}),
+    ...(free.to ? { to: null, to_side: null } : {}),
+    ...placeOfEnds(s.at, e.at),
+  };
 }
 
 /** The widest a connector's label is laid out (§6.4). */

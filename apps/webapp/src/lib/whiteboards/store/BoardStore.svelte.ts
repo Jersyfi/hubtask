@@ -21,7 +21,7 @@ import {
   zoomAt, ends, FAILURES_BEFORE_SILENCE, LEAVE_SAVE_MS, TURNING, WRITES, WRITES_FIELD, alignBoxes, bounds, box, copy, distribute, elementId, fit, isKnownKind, nestedFrameZ,
   isSaver, normalTurn, owesSave, paste, tidyGrid, tidyTree, turnOf, waitFor, template, withGroups,
   MAX_TEXT_RUNES, SIZED_KINDS, docOfText, grownHeight, layoutOf, plainOf, runeCount, storedText, textOfDoc, wholeSize,
-  MAX_SIZE, freeVector,
+  placeOfEnds,
   type Align, type Box, type Chip, type Element, type ElementKind, type Measurer, type Moves, type Order, type Point, type Shape, type Side, type TemplateName, type TextAlign, type TextLayout, type TreeDirection, type Viewport,
 } from '@hubtask/whiteboard';
 
@@ -376,8 +376,18 @@ export class BoardStore {
       await this.keep();
     } catch (error) {
       const rendered = renderProblem(error as never, messages);
-      this.saveFailedReason = rendered.isServerFault ? '' : rendered.sentence ?? rendered.message;
+      const reason = rendered.isServerFault ? '' : rendered.sentence ?? rendered.message;
+      const refused = [...rendered.fields.keys()].map((path) => /elements\/(\d+)/u.exec(path)?.[1]).find((at) => at !== undefined);
+      const object = refused === undefined ? undefined : this.model.scene()[Number(refused)];
+      this.saveFailedReason = object && reason ? `${reason} ${t('app.whiteboards.save_failed_object', { name: this.nameOf(object) })}` : reason;
     }
+  }
+
+  /** An object as a sentence names it: its kind, and its words where it has any. */
+  nameOf(e: Element): string {
+    const kind = t(`app.whiteboards.kind_${e.kind.toLowerCase()}`);
+    const words = this.wordsOf(e);
+    return words ? `${kind}: ${words}` : kind;
   }
 
   /** Saves the scene where it differs from what the server holds; a failure is the caller's. */
@@ -1173,13 +1183,11 @@ export class BoardStore {
     const from = line.from ? this.byId.get(line.from) : undefined;
     const to = line.to ? this.byId.get(line.to) : undefined;
     if (from?.locked || to?.locked) { this.refuse(); return undefined; }
-    const tenth = (v: number) => Math.round(v * 10) / 10 + 0;
-    const vector = freeVector(line.fromAt, line.toAt, MAX_SIZE);
     const id = elementId();
     const connector: Element = {
       id, kind: 'CONNECTOR', from: from ? from.id : null, to: to || then ? (to ?? then)?.id ?? null : null, route: 'STRAIGHT', start: 'NONE', end: 'ARROW',
       ...(from && line.fromSide ? { from_side: line.fromSide } : {}), ...(to && line.toSide ? { to_side: line.toSide } : {}),
-      x: tenth(line.fromAt.x), y: tenth(line.fromAt.y), width: tenth(vector.width), height: tenth(vector.height),
+      ...placeOfEnds(line.fromAt, line.toAt),
     };
     const { history } = this;
     history.stopCapturing();
@@ -1287,8 +1295,7 @@ export class BoardStore {
     if (c.locked) { this.refuse(); return; }
     const [a, b] = ends(c, this.byId);
     this.#step(() => this.model.update(c.id, {
-      from: c.to ?? null, to: c.from ?? null, from_side: c.to_side ?? null, to_side: c.from_side ?? null,
-      x: b.x, y: b.y, width: a.x - b.x, height: a.y - b.y,
+      from: c.to ?? null, to: c.from ?? null, from_side: c.to_side ?? null, to_side: c.from_side ?? null, ...placeOfEnds(b, a),
     }));
   }
 

@@ -29,7 +29,7 @@
     {#if isFailed}
       <div class="note" data-board-save-failed>
         <Banner tone="danger">
-          <strong>{t('app.whiteboards.save_failed_title')}</strong> {#if store.saveFailedReason}{store.saveFailedReason} {/if}{t('app.whiteboards.save_failed_detail')}
+          <strong>{t('app.whiteboards.save_failed_title')}</strong> {store.saveFailedReason ? `${store.saveFailedReason} ` : ''}{t('app.whiteboards.save_failed_detail')}
           {#snippet action()}<Button size="sm" tone="secondary" onclick={() => void store.save()}>{t('app.whiteboards.save_retry')}</Button>{/snippet}
         </Banner>
       </div>

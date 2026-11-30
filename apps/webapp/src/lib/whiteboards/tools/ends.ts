@@ -9,7 +9,7 @@
  * looks for a target serves the line tool and a quick handle's drag too (§5.8).
  */
 
-import { MAX_SIZE, SIDES, endsOf, freeVector, localBox, nearestSide, toLocal, type Element, type Point, type Side } from '@hubtask/whiteboard';
+import { SIDES, endsOf, localBox, placeOfEnds, nearestSide, toLocal, type Element, type Point, type Side } from '@hubtask/whiteboard';
 
 import { moved, takesFrame, STILL_REACH } from './select.ts';
 import { command, type Effect, type Gesture, type PointerInfo, type Side as HandleSide, type Step, type World } from './types.ts';
@@ -98,10 +98,8 @@ export function withEnd(c: Element, end: 'from' | 'to', to: string | null, side:
   const [s1, e1] = endsOf({ ...patched, ...(end === 'from' ? { x: at.x, y: at.y, width: e0.at.x - at.x, height: e0.at.y - at.y } : { x: s0.at.x, y: s0.at.y, width: at.x - s0.at.x, height: at.y - s0.at.y }) }, byId);
   const start = end === 'from' ? s1.at : s0.at;
   const finish = end === 'to' ? e1.at : e0.at;
-  const tenth = (v: number) => Math.round(v * 10) / 10 + 0;
-  const vector = freeVector(start, finish, MAX_SIZE);
   const ends = end === 'from' ? { from: to, from_side: to ? side : null } : { to, to_side: to ? side : null };
-  return { ...ends, x: tenth(start.x), y: tenth(start.y), width: tenth(vector.width), height: tenth(vector.height) };
+  return { ...ends, ...placeOfEnds(start, finish) };
 }
 
 /** Whether neither end of a connector holds an object on the board: such a line is dragged by its middle (§6.5). */

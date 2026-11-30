@@ -74,3 +74,111 @@ test('a member away from its kind\'s default, a member no kind knows and a kind 
     assert.notEqual(sceneKey([{ id: 'o', ...one }]), sceneKey([{ id: 'o', ...other }]), JSON.stringify(one));
   }
 });
+
+/**
+ * What the server answers for an object, read off `core/domain/model/whiteboard/Scene.go` kind by
+ * kind, to hold the client's normal form against: `checkElement` keeps `shape` on a SHAPE only
+ * (RECTANGLE when absent); `from`, `to`, `route`, `start`, `end` on a CONNECTOR only (STRAIGHT, NONE,
+ * ARROW when absent); `points` and `pen` on a STROKE only, whose text it clears; `url` on a LINK;
+ * `media_id` on an IMAGE or a FILE; `target` on a CARD, its anchor on a board's only. `checkSecond`
+ * keeps `rotation` on STICKY, SHAPE, TEXT, IMAGE; `text_size` on STICKY, SHAPE, TEXT, CONNECTOR,
+ * FRAME, TABLE; `text_align` on STICKY, SHAPE, TEXT, TABLE; `stroke_width` and `stroke_style` on
+ * SHAPE, CONNECTOR, STROKE, FRAME; `stroke_token` and `fill` on SHAPE; `from_side` and `to_side` on
+ * a CONNECTOR whose end is attached; `slide` on a FRAME. `checkTable` keeps the grid on a TABLE and
+ * clears its text. `checkElement` refuses a width or height past 100,000. The answer
+ * (`ElementsOutput`) writes every member the kind carries, at its default where absent.
+ */
+function serverAnswer(e: Record<string, unknown>): Record<string, unknown> {
+  const kind = e.kind as string;
+  const of = (...kinds: string[]) => kinds.includes(kind);
+  assert.ok(Math.abs(e.width as number) <= 100_000 && Math.abs(e.height as number) <= 100_000, `the server refuses ${JSON.stringify(e)}`);
+  const out: Record<string, unknown> = {
+    id: e.id, kind, x: e.x, y: e.y, width: e.width, height: e.height, text: of('STROKE', 'TABLE') ? '' : e.text ?? '',
+    color_token: e.color_token ?? null, locked: e.locked ?? false, ...(e.group ? { group: e.group } : {}),
+  };
+  const keep = (member: string, fallback: unknown, ...kinds: string[]) => {
+    if (of(...kinds)) out[member] = e[member] ?? fallback;
+  };
+  keep('shape', 'RECTANGLE', 'SHAPE');
+  for (const [member, fallback] of [['from', null], ['to', null], ['route', 'STRAIGHT'], ['start', 'NONE'], ['end', 'ARROW']] as const) keep(member, fallback, 'CONNECTOR');
+  keep('points', undefined, 'STROKE');
+  keep('pen', 'PEN', 'STROKE');
+  keep('url', undefined, 'LINK');
+  keep('media_id', undefined, 'IMAGE', 'FILE');
+  if (of('CARD')) {
+    const target = e.target as { kind: string; id: string; anchor?: string };
+    out.target = target.kind === 'WHITEBOARD' || target.anchor === undefined ? target : { kind: target.kind, id: target.id };
+  }
+  keep('rotation', 0, 'STICKY', 'SHAPE', 'TEXT', 'IMAGE');
+  keep('text_size', 14, 'STICKY', 'SHAPE', 'TEXT', 'CONNECTOR', 'FRAME', 'TABLE');
+  keep('text_align', kind === 'SHAPE' ? 'CENTER' : 'LEFT', 'STICKY', 'SHAPE', 'TEXT', 'TABLE');
+  keep('stroke_width', of('CONNECTOR', 'STROKE') ? 'MEDIUM' : 'THIN', 'SHAPE', 'CONNECTOR', 'STROKE', 'FRAME');
+  keep('stroke_style', 'SOLID', 'SHAPE', 'CONNECTOR', 'STROKE', 'FRAME');
+  keep('stroke_token', null, 'SHAPE');
+  keep('fill', 'SOLID', 'SHAPE');
+  if (of('CONNECTOR')) {
+    out.from_side = e.from ? e.from_side ?? null : null;
+    out.to_side = e.to ? e.to_side ?? null : null;
+  }
+  for (const member of ['rows', 'cols', 'cells']) keep(member, undefined, 'TABLE');
+  keep('head', true, 'TABLE');
+  keep('col_widths', null, 'TABLE');
+  keep('slide', null, 'FRAME');
+  return out;
+}
+
+/** Every member a client may write, each with a value the server takes. */
+const MEMBERS: Record<string, (r: () => number) => unknown> = {
+  text: (r) => (r() < 0.5 ? '' : 'Angebot'),
+  color_token: (r) => (r() < 0.5 ? null : 'amber'),
+  locked: (r) => r() < 0.5,
+  group: () => 'g1',
+  shape: (r) => (r() < 0.5 ? 'RECTANGLE' : 'STAR'),
+  from: (r) => (r() < 0.5 ? null : 'a'),
+  to: (r) => (r() < 0.5 ? null : 'b'),
+  route: (r) => (r() < 0.5 ? 'ELBOW' : 'STRAIGHT'),
+  start: (r) => (r() < 0.5 ? 'NONE' : 'CIRCLE'),
+  end: (r) => (r() < 0.5 ? 'ARROW' : 'BAR'),
+  from_side: (r) => (r() < 0.5 ? null : 'TOP'),
+  to_side: (r) => (r() < 0.5 ? null : 'LEFT'),
+  stroke_token: (r) => (r() < 0.5 ? null : 'red'),
+  stroke_width: (r) => (r() < 0.5 ? 'THIN' : 'THICK'),
+  stroke_style: (r) => (r() < 0.5 ? 'SOLID' : 'DASHED'),
+  fill: (r) => (r() < 0.5 ? 'SOLID' : 'NONE'),
+  rotation: (r) => (r() < 0.5 ? 0 : 45),
+  text_size: (r) => (r() < 0.5 ? 14 : 24),
+  text_align: (r) => (r() < 0.5 ? 'LEFT' : 'RIGHT'),
+  slide: (r) => (r() < 0.5 ? null : 2),
+  points: () => [0, 0, 10, 10],
+  pen: (r) => (r() < 0.5 ? 'PEN' : 'HIGHLIGHTER'),
+  url: () => 'https://example.org/',
+  media_id: () => 'm1',
+  target: (r) => (r() < 0.5 ? { kind: 'ENTRY', id: 'e1', anchor: 'f1' } : { kind: 'WHITEBOARD', id: 'w1', anchor: 'f1' }),
+  rows: () => 1, cols: () => 1, cells: () => [['Risk']], head: (r) => r() < 0.5, col_widths: () => [80],
+};
+
+test('every object the client writes, of every kind with any members set, is the object the server answers', async () => {
+  const { Board, Doc, normalised } = await import('@hubtask/whiteboard');
+  let seed = 7;
+  const r = () => ((seed = (seed * 1103515245 + 12345) % 2 ** 31) / 2 ** 31);
+  const kinds = ['STICKY', 'SHAPE', 'TEXT', 'CONNECTOR', 'FRAME', 'CARD', 'STROKE', 'LINK', 'IMAGE', 'FILE', 'TABLE'];
+  for (let n = 0; n < 2000; n++) {
+    const kind = kinds[n % kinds.length] as string;
+    const span = kind === 'CONNECTOR' ? 400_000 : 1000;
+    const element: Record<string, unknown> = { id: 'o', kind, x: Math.round(r() * 1000), y: 5, width: Math.round(r() * span - (kind === 'CONNECTOR' ? span / 2 : 0)), height: 40 };
+    for (const [member, value] of Object.entries(MEMBERS)) if (r() < 0.4) element[member] = value(r);
+    if (kind === 'CARD') element.target ??= { kind: 'ENTRY', id: 'e1' };
+    if (kind === 'STROKE') element.points ??= [0, 0, 1, 1];
+    if (kind === 'LINK') element.url ??= 'https://example.org/';
+    if (kind === 'IMAGE' || kind === 'FILE') element.media_id ??= 'm1';
+    if (kind === 'TABLE') Object.assign(element, { rows: 1, cols: 1, cells: [['Risk']] });
+    const written = normalised(element);
+    assert.equal(sceneKey([written]), sceneKey([serverAnswer(written)]), JSON.stringify(element));
+    // The same through the live document, where the ends must stand on the board.
+    const board = new Board(new Doc());
+    board.addAll([{ id: 'a', kind: 'STICKY', x: 0, y: 0, width: 10, height: 10 }, { id: 'b', kind: 'STICKY', x: 50, y: 0, width: 10, height: 10 }]);
+    board.add(element as never);
+    const live = board.scene().find((e) => e.id === 'o') as unknown as Record<string, unknown>;
+    assert.equal(sceneKey([live]), sceneKey([serverAnswer(live)]), JSON.stringify(element));
+  }
+});

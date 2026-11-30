@@ -12265,6 +12265,7 @@
   "app.whiteboards.scene_too_large": "Die Objekte eines Whiteboards dürfen höchstens {maximum} belegen; diese belegen {over} mehr.",
   "app.whiteboards.save_failed_title": "Speichern ist fehlgeschlagen.",
   "app.whiteboards.save_failed_detail": "Deine Änderungen bleiben auf diesem Gerät, und die nächste Änderung versucht es erneut.",
+  "app.whiteboards.save_failed_object": "Es betrifft {name}.",
   "app.whiteboards.save_retry": "Erneut versuchen",
   "app.whiteboards.several": "Mehrere gewählt · {count}",
   "app.whiteboards.several_count": "{count} gewählt",
