@@ -712,7 +712,8 @@ The grammar is `specification.md` §2.4; this section reads it and adds nothing.
 1. Split into lines at `\n`. A line starting with `- ` is a bulleted item; one starting with
    `<n>. ` a numbered item (its number kept). There is one level: leading spaces before `- ` or
    `<n>. ` are read as that one level.
-2. Each line's rest goes through `parseInline` from `@hubtask/editor/markdown` (§1.4). A `text`
+2. Each line's rest goes through `parseInline` from `@hubtask/editor/markdown` (§1.4; the package's
+   subpath for its pure Markdown module, added with this section). A `text`
    node becomes a run with its marks `bold`, `italic`, `strike` and `link`; a `code` mark, and
    bold or italic written with `_` or `__`, are dropped and their words drawn plain
    (`specification.md` §2.4); a `reference` becomes a chip run (`{ chip: ref }`); a `hardBreak`
@@ -755,8 +756,9 @@ steps to 144"). M is the default. The line height is `1.3 × size` (as `PKG/svg.
    a whole line is broken between graphemes (`Intl.Segmenter` with `granularity: 'grapheme'`).
    Trailing spaces do not count towards the fit.
 3. A chip is one token: its width is the measured name plus `size × 0.8` of padding; the name is
-   the reference's resolved title (`resolveRequest`, as cards do, `CANVAS:323-329`), else
-   `app.whiteboards.reference_unavailable`.
+   the reference's resolved key or title (`resolveRequest`, as cards do, `CANVAS:323-329`), a
+   person's name after `@`, else `app.whiteboards.card_unavailable`, the words a card out of reach
+   already draws.
 4. Each line gets `x` by `align`: left at `padding + indent`, centre at `(width − lineWidth) / 2`,
    right at `width − padding − lineWidth`. Its baseline is `padding + size + i × 1.3 × size`.
 5. The result:
@@ -807,10 +809,13 @@ width; the height follows the layout.
 ### 4.5 Editing in place
 
 * **The component** is `chrome/TextEditor.svelte` over a new export of `@hubtask/editor`:
-  `createTextEditor(element, { markdown, size, align, onChange?, words })` — TipTap with
+  `createTextEditor({ element, doc, label?, onChange?, accepts?, onRefused?, keys? })` — TipTap with
   `StarterKit` (headings, code blocks, quotes and rules off; lists, bold, italic, strike, link on;
-  its own undo while the field is open), `Reference`, `EmojiShortcodes`; no collaboration. It
-  seeds with `fromMarkdown(markdown)` and answers `markdownOf()` (`packages/editor/src/editor.ts:566`).
+  its own undo while the field is open), `Reference`, `EmojiShortcodes`; no collaboration. A
+  page's `fromMarkdown` and `markdownOf` read a newline as a soft break and separate blocks by an
+  empty line, which a board's grammar does not (§2.4 of `specification.md`: a line break is `\n`),
+  so the field seeds with `docOfText(markdown)` and the board reads it back with `textOfDoc(doc)`,
+  both in `packages/whiteboard/src/text.ts`; `accepts` refuses a change past the 2,000 characters.
 * **Placed to match the drawing:** the field is laid out at **one board unit per CSS pixel** —
   `font-size: <size>px`, `line-height: 1.3`, its width the object's inner width, the same padding
   and font — and then transformed: `transform: translate(screen x, screen y) rotate(r) scale(zoom)`
@@ -868,6 +873,19 @@ pixels. The thresholds are in screen pixels, `size × zoom`:
 Pictures: below 96 screen pixels of width, `render/Picture.svelte` draws a small copy made once per
 picture (a 128 px wide bitmap from `createImageBitmap(blob, { resizeWidth: 128 })`, kept as a
 `blob:` address); at or above it, the picture itself.
+
+**As B built it.** `stage/measure.ts` holds the one measurer and `Layouts`, the per-object cache;
+the store is handed the measurer when it is made (`BoardCanvas`), since `store/` imports nothing of
+`stage/`, and grows an object to its lines on each commit, size change and grip (`commitEdit`,
+`sizeWords`, `placeBoxes`). `render/Words.svelte` draws a layout; the read-only view draws it too
+(`BoardView`), and the export takes the same layout through `toSvg`'s `layout` (the font faces in
+the SVG, §4.6's last sentence, come with the export's stage E.2: the picture is drawn in the page's
+font family meanwhile, and every run stands at its measured place, so the lines are the same). The
+format bar stands before the field in the page's order, so Tab leaves a text's field and Shift+Tab
+reaches the bar; beside the list it holds the numbered list, which §11.4 binds a key to. Tab in a
+note's or a shape's field puts today's neighbour; the connected child is §5.6's, stage C's. A
+corner scales one object and its words by the larger factor, held where the size stops, and
+several by the smaller (§5.2). Thumbnails draw no words (`BoardThumb.svelte`), as before.
 
 ### 4.8 What it costs
 

@@ -267,6 +267,9 @@ overrule each; a worker does not add one without a reason a rule gives.
 | `arrange` | The align and distribute panel holds its controls a space step 200 from its edge; the scene draws 150. Its width, 260 with its border, is the scene's | The panel is the design system's `Popover`, whose padding is its own for every popover (§7: shared looks are fixed in the design system) |
 | `frames` | A row's disabled *Nach unten* (the last row) shows the design system's ⓘ with its reason instead of its key | `MenuItem` draws `disabledReason` so (`design-system.md` §4: what cannot be done now says why) |
 | `states` | The fullness and failed-save notes are the design system's `Banner`, with its border and its padding; the scene draws a borderless banner | Shared looks are fixed in the design system, not on the board (§7) |
+| `text` | The format bar holds a numbered list beside the bulleted one | `specification-client.md` §11.4 binds Ctrl/⌘ Shift+7 to numbers in the field; every act with a key is also in a bar or a menu (W-12) |
+| `text` | At 390 px the format bar stands above the field, as at every width; the scene puts it above the keyboard | `specification-client.md` §4.5 anchors the format bar to the field's box (`FloatingToolbar`) and names no other place |
+| `select` | The size control is a popover with buttons (the samples drawn at their sizes); the scene draws it as a menu | The design system's `MenuItem` draws no sample of its own size; a popover holds them without a change to a shared component (§7) |
 
 ## 9. Use-case wordings corrected during the build
 
