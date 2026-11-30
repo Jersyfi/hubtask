@@ -170,9 +170,13 @@ export function toSvg(elements: readonly Element[], options: PictureOptions): st
   const parts: string[] = [];
   for (const e of elements) {
     if (!isKnownKind(e.kind)) {
-      // An object from a newer Hubtask: its place, never its members (specification-client.md §3.4).
-      parts.push(`<path d="${outlinePath(e)}" fill="none" stroke="${colours.line}" stroke-dasharray="4 4"/>`);
-      if (options.unknown) parts.push(words(options.unknown, e.x + 12, e.y + 4, e.width - 24, 12, colours.line));
+      // An object from a newer Hubtask: its place, never its members (specification-client.md §3.4),
+      // filled, its words in the middle, as the board draws it (scene select).
+      parts.push(`<rect x="${e.x}" y="${e.y}" width="${Math.max(0, e.width)}" height="${Math.max(0, e.height)}" rx="8" fill="${colours.surface}" stroke="${colours.line}" stroke-width="1.5"/>`);
+      if (options.unknown) {
+        const rows = lines(options.unknown, e.width - 24, 12).length;
+        parts.push(words(options.unknown, e.x + e.width / 2, e.y + (e.height - rows * 12 * 1.25) / 2, e.width - 24, 12, colours.line, 'middle'));
+      }
       continue;
     }
     const fill = (e.color_token && colours.label(e.color_token)) || colours.surface;

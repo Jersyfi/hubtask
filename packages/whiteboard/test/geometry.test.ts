@@ -92,13 +92,15 @@ test('a picture is drawn from its upload, a file as its name, and one out of rea
   assert.match(svg, /Not available/);
 });
 
-test('an object of a kind this client does not know is drawn as its dashed place with its words, never its members (specification-client §3.4)', () => {
+test('an object of a kind this client does not know is drawn as its filled place with its words centred, never its members (specification-client §3.4)', () => {
   const table = { id: 't', kind: 'TABLE', x: 10, y: 20, width: 300, height: 80, color_token: 'amber', text: 'Hidden', cells: [['Risk']] } as unknown as Element;
   const svg = toSvg([table], {
     title: 'Grid', colours: { paper: 'paper', ink: 'ink', line: 'line', surface: 'surface', label: () => 'amber-colour' }, unavailable: '-', unknown: 'An object from a newer Hubtask', margin: 0,
   });
-  assert.match(svg, /<path d="M 10 20 H 310 V 100 H 10 Z" fill="none" stroke="line" stroke-dasharray="4 4"\/>/);
-  assert.match(svg, /An object from a newer Hubtask/);
+  // Scene select: a filled surface with a solid edge, its words in the middle.
+  assert.match(svg, /<rect x="10" y="20" width="300" height="80" rx="8" fill="surface" stroke="line" stroke-width="1.5"\/>/);
+  assert.match(svg, /<text x="160" y="[\d.]+" font-size="12" fill="line" text-anchor="middle">An object from a newer Hubtask<\/text>/);
+  assert.doesNotMatch(svg, /stroke-dasharray="4 4"/);
   assert.doesNotMatch(svg, /amber-colour|Hidden|Risk/);
 });
 

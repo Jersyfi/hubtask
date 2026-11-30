@@ -190,20 +190,36 @@ test('chromium: an object of a kind the board does not know is drawn as its plac
   const place = canvas.locator('g.unknown[data-unknown-kind=TABLE]');
   await place.waitFor({ timeout: 20_000 });
   assert.equal(await place.locator('text').textContent(), 'An object from a newer Hubtask');
-  // The board draws the place's words in the primary tone; only the read-only embed quiets them.
-  const tone = await place.locator('text').evaluate((text) => {
-    const probe = document.createElementNS('http://www.w3.org/2000/svg', 'text');
-    text.after(probe);
-    const fillOf = (value) => {
-      probe.style.fill = value;
-      return getComputedStyle(probe).fill;
+  // The place as scene select draws it: a sunken surface, the info glyph over words centred in it,
+  // the words in the secondary tone.
+  const look = await place.evaluate((g) => {
+    const probe = document.createElementNS('http://www.w3.org/2000/svg', 'rect');
+    g.append(probe);
+    const as = (property, value) => {
+      probe.style[property] = value;
+      return getComputedStyle(probe)[property];
     };
-    const tones = { drawn: getComputedStyle(text).fill, primary: fillOf('var(--text-primary)'), secondary: fillOf('var(--text-secondary)') };
+    const text = g.querySelector('text');
+    const rect = g.querySelector('rect.place');
+    const box = rect.getBoundingClientRect();
+    const words = text.getBoundingClientRect();
+    const glyph = g.querySelector('[data-drawn-icon=info]')?.getBoundingClientRect();
+    const out = {
+      fill: getComputedStyle(rect).fill, sunken: as('fill', 'var(--bg-surface-sunken)'),
+      dashed: getComputedStyle(rect).strokeDasharray,
+      words: getComputedStyle(text).fill, primary: as('fill', 'var(--text-primary)'), secondary: as('fill', 'var(--text-secondary)'),
+      off: Math.abs(words.x + words.width / 2 - (box.x + box.width / 2)),
+      glyph: glyph ? { above: glyph.y + glyph.height <= words.y, off: Math.abs(glyph.x + glyph.width / 2 - (box.x + box.width / 2)), inside: glyph.y >= box.y } : undefined,
+    };
     probe.remove();
-    return tones;
+    return out;
   });
-  assert.notEqual(tone.primary, tone.secondary);
-  assert.equal(tone.drawn, tone.primary, 'the place\'s words on the board are not in the primary tone');
+  assert.equal(look.fill, look.sunken, 'the place is not filled with the sunken surface');
+  assert.equal(look.dashed, 'none', 'the place\'s edge is dashed');
+  assert.notEqual(look.primary, look.secondary);
+  assert.equal(look.words, look.secondary, 'the place\'s words are not in the secondary tone');
+  assert.ok(look.off < 2, `the place's words are not centred: ${look.off}`);
+  assert.ok(look.glyph && look.glyph.above && look.glyph.inside && look.glyph.off < 2, `the info glyph does not stand centred above the words: ${JSON.stringify(look.glyph)}`);
   assert.equal(await canvas.getByText('Risk').count(), 0, 'the place draws a member of the object');
   assert.deepEqual(failures, []);
 });
