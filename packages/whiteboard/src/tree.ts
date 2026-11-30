@@ -75,6 +75,10 @@ function spans(root: Node, down: boolean): Map<Node, number> {
   return room;
 }
 
+/** Whether two boxes come closer than a sibling's gap. */
+const covers = (a: Box, b: Box) =>
+  a.left < b.right + SIBLING_GAP && b.left < a.right + SIBLING_GAP && a.top < b.bottom + SIBLING_GAP && b.top < a.bottom + SIBLING_GAP;
+
 /** What a layout carries down the tree: the direction, the subtrees' room, the locked objects. */
 interface Layout { down: boolean; sign: 1 | -1; room: Map<Node, number>; isLocked: (id: string) => boolean; out: Map<string, { x: number; y: number }> }
 
@@ -96,12 +100,29 @@ function place(parent: Node, children: readonly Node[], at: { x: number; y: numb
     const parentCross = down ? fromAt.x : fromAt.y;
     const centre = parentCross + across(from.box, down) / 2;
     const level = sign > 0 ? parentAlong + along(from.box, down) + LEVEL_GAP : parentAlong - LEVEL_GAP;
+    // A locked sibling stays; the others step past it where their place would cover it.
+    const held = ordered.filter((child) => isLocked(child.id)).map((child) => child.box);
     let cursor = centre - total / 2;
     for (const child of ordered) {
       const own = room.get(child) ?? 0;
-      const cross = cursor + (own - across(child.box, down)) / 2;
+      if (isLocked(child.id)) {
+        const placed = { x: child.box.left, y: child.box.top };
+        out.set(child.id, placed);
+        pending.push([child, child.children, placed]);
+        continue;
+      }
       const alongAt = sign > 0 ? level : level - along(child.box, down);
-      const placed = isLocked(child.id) ? { x: child.box.left, y: child.box.top } : down ? { x: cross, y: alongAt } : { x: alongAt, y: cross };
+      const slot = (from: number): Box => {
+        const cross = from + (own - across(child.box, down)) / 2;
+        return down
+          ? { left: cross, top: alongAt, right: cross + across(child.box, down), bottom: alongAt + along(child.box, down) }
+          : { left: alongAt, top: cross, right: alongAt + along(child.box, down), bottom: cross + across(child.box, down) };
+      };
+      for (let hit = held.find((b) => covers(slot(cursor), b)); hit; hit = held.find((b) => covers(slot(cursor), b))) {
+        cursor = (down ? hit.right : hit.bottom) + SIBLING_GAP;
+      }
+      const box = slot(cursor);
+      const placed = { x: box.left, y: box.top };
       out.set(child.id, placed);
       pending.push([child, child.children, placed]);
       cursor += own + SIBLING_GAP;

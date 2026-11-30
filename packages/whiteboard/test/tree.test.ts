@@ -55,6 +55,24 @@ test('a locked object stays where it stands, and its children are laid out from 
   assert.deepEqual([30 + (k?.x ?? 0), 600 + (k?.y ?? 0)], [500 + 96 + 80, 700], 'its child is not placed a level beyond where it stands');
 });
 
+test('a locked sibling stays, and the others are not laid on top of it', () => {
+  // Four children of r; the second one is locked just where the fourth would go.
+  const elements = [node('r', 0, 0), node('a', 300, -500), node('b', 176, 54), node('c', 300, 500), node('d', 300, 900),
+    link('r', 'a'), link('r', 'b'), link('r', 'c'), link('r', 'd')];
+  const moves = tidyTree('r', elements, 'RIGHT', (id) => id === 'b');
+  assert.equal(moves.get('b'), undefined);
+  const boxes = ['a', 'b', 'c', 'd'].map((id) => {
+    const e = elements.find((each) => each.id === id) as Element;
+    const m = moves.get(id) ?? { x: 0, y: 0 };
+    return { id, top: e.y + m.y, bottom: e.y + m.y + e.height, left: e.x + m.x, right: e.x + m.x + e.width };
+  });
+  for (const p of boxes) for (const q of boxes) {
+    if (p.id >= q.id) continue;
+    const apart = p.right <= q.left || q.right <= p.left || p.bottom <= q.top || q.bottom <= p.top;
+    assert.ok(apart, `${p.id} and ${q.id} overlap: ${JSON.stringify([p, q])}`);
+  }
+});
+
 test('a chain of 2,500 objects is laid out in linear time', () => {
   const elements: Element[] = [node('n0', 0, 0)];
   for (let i = 1; i < 2_500; i++) elements.push(node(`n${i}`, i * 3, i * 7), link(`n${i - 1}`, `n${i}`));
