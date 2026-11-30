@@ -96,8 +96,9 @@
     if (!area) return undefined;
     // A frame's name stands above its box; the bar keeps clear of it.
     const name = chosenAll.some((e) => e.kind === 'FRAME' && e.y === area.top) ? FRAME_NAME : 0;
-    // A note's or a shape's quick handles stand beside its sides; the bar keeps clear of them too.
-    const reach = chosenAll.length === 1 && !allLocked && (chosen?.kind === 'STICKY' || chosen?.kind === 'SHAPE') ? quickReach() : 0;
+    // A note's or a shape's quick handles stand beside its sides, and a text's turn handle above it;
+    // the bar keeps clear of them too.
+    const reach = chosenAll.length === 1 && !allLocked && (chosen?.kind === 'STICKY' || chosen?.kind === 'SHAPE' || chosen?.kind === 'TEXT') ? quickReach() : 0;
     return {
       // design-system-lint-ignore: a box in the window, as getBoundingClientRect answers it.
       left: surface.left + (area.left - view.x) * view.zoom,
