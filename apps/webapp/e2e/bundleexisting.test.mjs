@@ -107,6 +107,9 @@ test('chromium: a bundle on an existing hub lists what it adds, adds only what i
   await adds.getByText('4 views').waitFor();
   await adds.getByText('Board by epic · Backlog by epic · Epics as a roadmap · Sprint board').waitFor();
   assert.equal(await adds.getByRole('checkbox').count(), 0, 'a row the take cannot leave out is drawn as a checkbox');
+  // The tick is a mark, not a box: no filled square that reads as a ticked checkbox (choice 688).
+  const tick = await adds.locator('[data-bundle-product] [data-tick]').first().evaluate((mark) => getComputedStyle(mark).backgroundColor);
+  assert.equal(tick, 'rgba(0, 0, 0, 0)', 'the tick looks like a ticked checkbox');
 
   const here = dialog.getByRole('region', { name: 'Already here' });
   assert.deepEqual(await here.getByRole('listitem').allInnerTexts(), ['Lists', 'Notes', 'Time']);

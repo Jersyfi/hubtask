@@ -72,14 +72,14 @@
         {#each sheet.products as product (product.module)}
           {@const mark = markOf(product.module)}
           <li class="row" data-bundle-product={product.module}>
-            <span class="mark" aria-hidden="true"><Icon name="check" size="sm" /></span>
+            <span class="mark" aria-hidden="true" data-tick><Icon name="check" size="sm" /></span>
             {#if mark}<ProductTile icon={mark.icon} product={mark.product} color={mark.colorToken} size="sm" />{/if}
             <span class="words"><b>{t(productCodes(product.module).name)}</b>{#if product.options.length > 0}<small>{optionNames(product.module, product.options)}</small>{/if}</span>
           </li>
         {/each}
         {#if sheet.ladder.length > 0}
           <li class="row" data-bundle-ladder>
-            <span class="mark" aria-hidden="true"><Icon name="check" size="sm" /></span>
+            <span class="mark" aria-hidden="true" data-tick><Icon name="check" size="sm" /></span>
             <span class="ladder"><b>{t('app.bundles.levels')}</b>
               {#each sheet.ladder as key, index (key)}
                 {#if index > 0}<span class="dim" aria-hidden="true"><Icon name="arrow-right" size="sm" /></span>{/if}
@@ -97,13 +97,13 @@
         {/if}
         {#if sheet.views.length > 0}
           <li class="row" data-bundle-views>
-            <span class="mark" aria-hidden="true"><Icon name="check" size="sm" /></span>
+            <span class="mark" aria-hidden="true" data-tick><Icon name="check" size="sm" /></span>
             <span class="words"><b>{t('app.bundles.views', { count: sheet.views.length })}</b><small>{sheet.views.join(' · ')}</small></span>
           </li>
         {/if}
         {#each sheet.others as change (change.path)}
           <li class="row">
-            <span class="mark" aria-hidden="true"><Icon name="check" size="sm" /></span>
+            <span class="mark" aria-hidden="true" data-tick><Icon name="check" size="sm" /></span>
             <span>{otherText(change)}</span>
           </li>
         {/each}
@@ -153,15 +153,14 @@
   .row:last-child { border-block-end: 0; }
   .row small { color: var(--text-secondary); font-size: var(--fs-075); }
   .row.sub { padding-inline-start: calc(var(--sp-250) + var(--sp-100)); color: var(--text-secondary); font-size: var(--fs-075); }
+  /* A tick, not a box: a filled square would read as a checkbox the take cannot honour. */
   .mark {
     display: inline-grid;
     place-items: center;
     flex: none;
     inline-size: var(--sp-200);
     block-size: var(--sp-200);
-    border-radius: var(--r-xs);
-    background: var(--accent-primary);
-    color: var(--text-inverse);
+    color: var(--accent-primary);
   }
   .ladder { display: inline-flex; flex-wrap: wrap; align-items: center; gap: var(--sp-050); }
   .words { display: inline-flex; flex-wrap: wrap; align-items: baseline; column-gap: var(--sp-050); }
