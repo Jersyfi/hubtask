@@ -80,9 +80,10 @@ const LEVEL_STEP = {
 };
 const ENTRIES = [CHECKOUT, PAYMENT, OLD, STORY, VEILED, LONE, OPENED_INITIATIVE, COUNTED];
 
-async function opened(t, entryId, { onLevel, onPartOf } = {}) {
+async function opened(t, entryId, { onLevel, onPartOf, width } = {}) {
   const walk = await productWalk(await sharedChromium(t), {
     modules: ['WORKFLOWS'],
+    ...(width ? { width } : {}),
     answer: (method, path, query, body) => {
       const moved = /^\/items\/([^/]+)\/level$/.exec(path);
       if (moved && method === 'PUT' && onLevel) return onLevel(ENTRIES.find((each) => each.id === moved[1]), body);
@@ -139,6 +140,17 @@ test('chromium: an epic names its initiative in another place with its hub and c
   assert.equal(await link.getAttribute('href'), `/items/${INITIATIVE_ID}`, 'the parent in another place opens');
   await row.getByText('Portfolio › Initiatives 2027').waitFor({ timeout: 5_000 });
   assert.deepEqual(errors(), []);
+});
+
+test('chromium: at 1440 the rail shows a parent in another place whole (UC-WRK-48 check 1, scene #s7)', async (t) => {
+  const { page } = await opened(t, CHECKOUT.id, { width: 1440 });
+  const row = await drawnRow(page);
+  const title = row.getByText('Faster checkout everywhere', { exact: true });
+  await title.waitFor({ timeout: 5_000 }).catch(() => {});
+  const cut = await title.evaluate((each) => each.scrollWidth > each.clientWidth);
+  assert.equal(cut, false, 'the title loses no letter');
+  const place = row.getByText('Portfolio › Initiatives 2027', { exact: true });
+  assert.equal(await place.evaluate((each) => each.scrollWidth > each.clientWidth), false, 'nor does its place');
 });
 
 test('chromium: a parent the reader may not read is Not available, with no link and no id (UC-WRK-48 check 2, P-05)', async (t) => {

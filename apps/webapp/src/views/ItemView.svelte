@@ -2095,7 +2095,7 @@
 {#snippet detailRows(which: 'set' | 'empty')}
   {#if item}
             {#if which === 'set' && parentField}
-              <DetailRow id="parent" label={t('app.level.parent')} value={parentField.variant === 'parent' ? (parentField.place ? t('app.level.parent_elsewhere', { title: parentField.title, place: parentField.place }) : parentField.title) : t('app.level.not_available')} shown={parentValue} isReadOnly>
+              <DetailRow id="parent" label={t('app.level.parent')} isWideValue value={parentField.variant === 'parent' ? (parentField.place ? t('app.level.parent_elsewhere', { title: parentField.title, place: parentField.place }) : parentField.title) : t('app.level.not_available')} shown={parentValue} isReadOnly>
                 {#snippet children()}{/snippet}
               </DetailRow>
             {/if}
