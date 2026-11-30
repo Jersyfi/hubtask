@@ -8,10 +8,11 @@
   import LabelChip from './LabelChip.svelte';
   import ParentChip from './ParentChip.svelte';
   import StateLozenge from './StateLozenge.svelte';
+  import StateMark from './StateMark.svelte';
   import ViewSwitcher, { type View } from './ViewSwitcher.svelte';
   import WorkItemCard from './WorkItemCard.svelte';
 
-  const { mode = 'board' }: { mode?: 'board' | 'overLimit' | 'covers' | 'long' | 'phone' | 'beside' | 'zones' | 'withParent' | 'withChildren' | 'both' | 'neither' | 'lanes' | 'states' | 'givenColumns' } = $props();
+  const { mode = 'board' }: { mode?: 'board' | 'overLimit' | 'covers' | 'long' | 'phone' | 'beside' | 'zones' | 'withParent' | 'withChildren' | 'both' | 'neither' | 'lanes' | 'states' | 'givenColumns' | 'withMark' } = $props();
 
   // The card open beside the board: a plain press on a title opens it here rather than following
   // the link; a press with a modifier still opens the link in a new tab.
@@ -48,6 +49,16 @@
   const withParent = levelColumn(scrum.map(({ children: _children, ...card }) => card));
   const withChildren = levelColumn(scrum.map(({ parent: _parent, ...card }) => card));
   const neither = levelColumn(scrum.map(({ parent: _parent, children: _children, ...card }) => card));
+
+  // Scene #s10c: a plain list's board grouped by open and done, each card with its round mark.
+  const plain: Column[] = [
+    { id: 'open', name: 'Open', cards: [
+      { id: 'p1', title: 'Call the plumber about the kitchen tap', due: 'Tomorrow', people: ['SA'] },
+      { id: 'p2', title: 'Plan Lena’s birthday', due: 'Sat 5 Dec', people: ['LS'] },
+      { id: 'p3', title: 'Renew the parking permit', due: 'Fri 27 Nov' },
+    ] },
+    { id: 'done', name: 'Done', cards: [{ id: 'p4', title: 'Buy oat milk', isDone: true }] },
+  ];
 
   // The card's zones, sparse and full side by side: a title alone, a date and a person, everything.
   const zones: Column[] = [
@@ -145,7 +156,7 @@
 
   const all = $derived(
     mode === 'overLimit' ? overLimit : mode === 'covers' ? covers : mode === 'long' ? long : mode === 'zones' ? zones :
-    mode === 'withParent' ? withParent : mode === 'withChildren' ? withChildren : mode === 'both' ? levelColumn(scrum) : mode === 'neither' ? neither : columns,
+    mode === 'withParent' ? withParent : mode === 'withChildren' ? withChildren : mode === 'both' ? levelColumn(scrum) : mode === 'neither' ? neither : mode === 'withMark' ? plain : columns,
   );
 
   // On a phone the board is one column at a time (ADR-0061 decision 4): the strip above says which
@@ -222,7 +233,11 @@
             <ParentChip title={card.parent ?? ''} icon="zap" colorToken="violet" href="#epic" />
           {/if}
         {/snippet}
+        {#snippet mark()}
+          <StateMark label={`Mark ${card.title} as ${card.isDone ? 'not done' : 'done'}`} checked={card.isDone ?? false} />
+        {/snippet}
         <WorkItemCard
+          state={mode === 'withMark' ? mark : undefined}
           levelIcon={card.level ? LEVEL_LOOK[card.level].icon : undefined}
           levelColorToken={card.level ? LEVEL_LOOK[card.level].token : undefined}
           parent={card.parent ? parentChip : undefined}

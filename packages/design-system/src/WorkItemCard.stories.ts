@@ -63,3 +63,10 @@ export const neither: Story = {
   about: 'Neither a parent nor children: the tile and the title, and the people where there are any - the footer line goes where nothing is in it.',
   args: { mode: 'neither' },
 };
+
+export const withMark: Story = {
+  name: 'With its mark',
+  about:
+    'Scene #s10c: on a board grouped by a field, a plain list’s card starts with the entry’s round mark (`state`), the same `StateMark` as its row, a checkbox to a screen reader; the title follows on its line. A card with its level’s tile draws no mark (#s5, #s6e).',
+  args: { mode: 'withMark' },
+};

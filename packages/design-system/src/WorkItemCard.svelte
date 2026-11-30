@@ -56,6 +56,11 @@
     /** The entry's level: its symbol and one of the ten label tokens, a tile before the title. */
     levelIcon?: IconName;
     levelColorToken?: string;
+    /**
+     * The entry's state mark, a `StateMark` or the application's door to it, before the title on
+     * its first line (scene #s10c). A card that carries its level's tile draws none (#s5, #s6e).
+     */
+    state?: Snippet;
     /** The entry's parent, a `ParentChip`, first in the footer line (scene #s5). */
     parent?: Snippet;
     /**
@@ -84,6 +89,7 @@
     children,
     levelIcon,
     levelColorToken,
+    state,
     parent,
     done,
     total,
@@ -111,6 +117,7 @@
   <div class="body">
     {#if labels}<div class="labels">{@render labels()}</div>{/if}
     <div class="head">
+    {#if state}<span class="state">{@render state()}</span>{/if}
     {#if levelIcon}<ProductTile icon={levelIcon} color={levelColorToken ?? 'slate'} size="sm" />{/if}
     {#if href}
       <a
@@ -270,6 +277,7 @@
   /* The level's tile before the title, on its first line (scene #s5). */
   .head { display: flex; align-items: flex-start; gap: calc(var(--sp-050) + var(--sp-025)); min-inline-size: 0; }
   .head :global(.tile) { margin-block-start: var(--sp-025); }
+  .state { display: inline-flex; flex: none; }
 
   /* The parent gives way first: its title loses its end before the count and the bar move. */
   .parent { display: inline-flex; flex: 0 1 auto; min-inline-size: 0; max-inline-size: 100%; }

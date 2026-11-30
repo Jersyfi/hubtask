@@ -20,3 +20,10 @@ test('a card\'s progress track stands apart from the card in both themes, at non
   assert.match(style, /\.meter :global\(progress\.bar::-webkit-progress-bar\) \{ background: var\(--bg-surface-sunken\); \}/);
   assert.doesNotMatch(style, /\.meter[^}]*--bg-recess/);
 });
+
+test('a card draws the entry\'s state mark before its title, on the title\'s line (scene #s10c)', () => {
+  const source = fs.readFileSync(path.join(sourceDir, 'WorkItemCard.svelte'), 'utf8');
+  const head = source.split('<div class="head">')[1]?.split('</div>')[0] ?? '';
+  assert.match(head, /\{#if state\}<span class="state">\{@render state\(\)\}<\/span>\{\/if\}/, 'the mark stands in the head');
+  assert.ok(head.indexOf('render state()') < head.indexOf('class="title"'), 'before the title');
+});
