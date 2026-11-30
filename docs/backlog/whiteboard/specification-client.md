@@ -885,7 +885,11 @@ format bar stands before the field in the page's order, so Tab leaves a text's f
 reaches the bar; beside the list it holds the numbered list, which §11.4 binds a key to. Tab in a
 note's or a shape's field puts today's neighbour; the connected child is §5.6's, stage C's. A
 corner scales one object and its words by the larger factor, held where the size stops, and
-several by the smaller (§5.2). Thumbnails draw no words (`BoardThumb.svelte`), as before.
+several by the smaller (§5.2). Thumbnails draw no words (`BoardThumb.svelte`), as before. The field holds what it does not edit as
+marks — a reference or a mention, a code span, a date, a status, a picture, a link to another
+scheme, a `_` of a pair — as one piece that keeps the characters it was written with and shows the
+words the board draws, so editing the words around it never changes it; a mention whose person the
+reader's workspace does not name draws its own label.
 
 ### 4.8 What it costs
 

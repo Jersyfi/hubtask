@@ -11,7 +11,7 @@
   import { FloatingToolbar, IconButton, Input, Menu, Popover } from '@hubtask/design-system/components';
   import { createTextEditor, type Editor } from '@hubtask/editor';
   import {
-    LINE_HEIGHT, LIST_INDENT, MAX_TEXT_RUNES, TEXT_ALIGNS, docOfText, runeCount, textAlignOf, textOfDoc, textSizeOf, toWorld, turnOf, wordsBox, type TextAlign,
+    CHIP_INSET, CHIP_ROUND, LINE_HEIGHT, LIST_INDENT, MAX_TEXT_RUNES, TEXT_ALIGNS, docOfText, runeCount, textAlignOf, textOfDoc, textSizeOf, toWorld, turnOf, wordsBox, type TextAlign,
   } from '@hubtask/whiteboard';
 
   import { t } from '../../i18n/i18n.svelte.ts';
@@ -54,7 +54,7 @@
     openedFor = store.editing;
     editor = createTextEditor({
       element,
-      doc: docOfText(store.draft),
+      doc: docOfText(store.draft, (ref) => store.chipName(ref)),
       label: t('app.whiteboards.words'),
       onChange: (doc) => { store.draft = textOfDoc(doc); isFull = false; },
       accepts: (doc) => runeCount(textOfDoc(doc)) <= MAX_TEXT_RUNES,
@@ -190,6 +190,8 @@
     style:font-size={`${size}px`}
     style:line-height={String(LINE_HEIGHT)}
     style:--list-indent={`${LIST_INDENT * size}px`}
+    style:--chip-inset={`${CHIP_INSET * size}px`}
+    style:--chip-round={`${CHIP_ROUND * size}px`}
     style:text-align={align.toLowerCase()}
     style:color={editing.kind === 'TEXT' && editing.color_token ? `var(--label-${editing.color_token}-fg)` : undefined}
     data-board-field
@@ -221,6 +223,8 @@
   .field :global(.board-field p) { margin: 0; }
   .field :global(.board-field strong) { font-weight: var(--fw-semibold); }
   .field :global(.board-field a) { color: var(--text-brand); }
+  /* A chip as the board draws it (`render/Words.svelte`): its name on a sunken pill. */
+  .field :global(.board-field [data-chip]) { padding-inline: var(--chip-inset); border-radius: var(--chip-round); background: var(--bg-surface-sunken); }
   .field :global(.board-field :is(ul, ol)) { margin: 0; padding-inline-start: var(--list-indent); }
   .full { margin: 0; padding-block-start: var(--sp-050); color: var(--text-danger); font-size: var(--fs-075); line-height: normal; }
   .seam { align-self: stretch; inline-size: var(--bw-hairline); margin-inline: var(--sp-050); background: var(--border-subtle); }

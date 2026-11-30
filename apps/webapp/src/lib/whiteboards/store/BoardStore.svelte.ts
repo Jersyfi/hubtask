@@ -21,9 +21,8 @@ import {
   zoomAt, FAILURES_BEFORE_SILENCE, LEAVE_SAVE_MS, TURNING, WRITES, WRITES_FIELD, alignBoxes, bounds, box, copy, distribute, elementId, fit, isKnownKind, nestedFrameZ,
   isSaver, normalTurn, owesSave, paste, tidyGrid, turnOf, waitFor, template, withGroups,
   SIZED_KINDS, docOfText, grownHeight, layoutOf, plainOf, storedText, textOfDoc, wholeSize,
-  type Align, type Box, type Element, type ElementKind, type Measurer, type Moves, type Order, type Point, type Shape, type TemplateName, type TextAlign, type Viewport,
+  type Align, type Box, type Chip, type Element, type ElementKind, type Measurer, type Moves, type Order, type Point, type Shape, type TemplateName, type TextAlign, type Viewport,
 } from '@hubtask/whiteboard';
-import type { ReferenceAttrs } from '@hubtask/editor';
 
 import { announcer } from '../../announce.svelte.ts';
 import { actor } from '../../data/account.svelte.ts';
@@ -638,11 +637,15 @@ export class BoardStore {
     return SIZED_KINDS.has(e.kind) ? plainOf(e.text ?? '') : e.text ?? '';
   }
 
-  /** A chip's name (§4.3): a person's, an entry's as the reader may see it, else the words for one out of reach. */
-  chipName(ref: ReferenceAttrs): string {
+  /**
+   * A chip's name (§4.3): a person's, else the mention's own label; an entry's as the reader may
+   * see it, else the words for one out of reach.
+   */
+  chipName(ref: Chip): string {
     if (ref.kind === 'person') {
       const name = accounts.nameOf(ref.id);
       if (name) return `@${name}`;
+      if (ref.label?.startsWith('@')) return ref.label;
     }
     const target = this.cards.get(ref.id.toLowerCase());
     if (target?.available) return target.key ?? target.title ?? '';
@@ -1211,10 +1214,11 @@ function withMark(text: string, mark: 'bold' | 'italic' | 'list', on: boolean): 
   }
   const doc = docOfText(text);
   const marked = (node: ReturnType<typeof docOfText>): ReturnType<typeof docOfText> => {
-    if (node.type !== 'text') return { ...node, ...(node.content ? { content: node.content.map(marked) } : {}) };
+    if (node.type !== 'text' && node.type !== 'source') return { ...node, ...(node.content ? { content: node.content.map(marked) } : {}) };
     const rest = (node.marks ?? []).filter((each) => each.type !== mark);
     const marks = on ? [...rest, { type: mark }] : rest;
-    return { type: 'text', text: node.text ?? '', ...(marks.length > 0 ? { marks } : {}) };
+    const { marks: _old, ...own } = node;
+    return { ...own, ...(marks.length > 0 ? { marks } : {}) };
   };
   return textOfDoc(marked(doc));
 }

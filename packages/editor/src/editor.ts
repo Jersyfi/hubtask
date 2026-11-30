@@ -724,6 +724,30 @@ export interface TextEditorOptions {
 }
 
 /**
+ * What a whiteboard's words hold that the field does not edit as marks - a reference or a mention,
+ * a code span, a date, a status, a picture, a link to another scheme: one piece that keeps the
+ * characters it was written with (`source`) and shows the words the board draws (`words`), so
+ * editing the words around it never changes it.
+ */
+const BoardSource = Node.create({
+  name: 'source',
+  group: 'inline',
+  inline: true,
+  atom: true,
+  selectable: true,
+  addAttributes: () => ({ source: { default: '' }, words: { default: '' }, chip: { default: false } }),
+  parseHTML: () => [{
+    tag: 'span[data-board-source]',
+    getAttrs: (dom: HTMLElement) => ({ source: dom.dataset['boardSource'] ?? '', words: dom.textContent ?? '', chip: dom.hasAttribute('data-chip') }),
+  }],
+  renderHTML: ({ node }) => [
+    'span',
+    { 'data-board-source': String(node.attrs['source']), ...(node.attrs['chip'] ? { 'data-chip': '' } : {}), contenteditable: 'false' },
+    String(node.attrs['words']),
+  ],
+});
+
+/**
  * The field a whiteboard's object is written in (`specification-client.md` §4.5): the board's
  * marks - bold, italic, strike, link - and one level of list, with the field's own undo; no
  * headings, quotes, code or rules, which the board draws as their characters. Nothing is shared
@@ -750,6 +774,7 @@ export function createTextEditor(options: TextEditorOptions): Editor {
     // A board's list has one level: an item splits on Enter and never nests or lifts on Tab.
     ListItem.extend({ addKeyboardShortcuts() { return { Enter: () => this.editor.commands.splitListItem(this.name) }; } }),
     Reference.configure({ fallback: '…' }),
+    BoardSource,
     EmojiShortcodes,
     Extension.create({
       name: 'boardKeys',

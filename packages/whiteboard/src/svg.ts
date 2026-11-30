@@ -12,7 +12,7 @@ import { penWidth, strokePath } from './draw.ts';
 import { bounds, connectorPath, labelPoint } from './geometry.ts';
 import { turnTransform } from './rotation.ts';
 import { isKnownKind, type Element } from './scene.ts';
-import { layoutOf, wordsBox, wordsTop, type Measurer, type TextLayout } from './text.ts';
+import { CHIP_INSET, CHIP_ROUND, layoutOf, wordsBox, wordsTop, type Measurer, type TextLayout } from './text.ts';
 
 /** The outline of a sticky note, a shape, a frame or a card, as an SVG path. */
 export function outlinePath(e: Element): string {
@@ -123,14 +123,14 @@ function laidOut(layout: TextLayout, left: number, top: number, ink: string, sun
     const y = top + line.baseline;
     if (line.marker !== undefined && line.markerX !== undefined) out.push(`<text x="${n1(left + line.markerX)}" y="${n1(y)}" font-size="${size}" fill="${ink}">${escape(line.marker)}</text>`);
     for (const run of line.runs) {
-      if (run.run.chip) out.push(`<rect x="${n1(left + run.x)}" y="${n1(y - 0.95 * size)}" width="${n1(run.width)}" height="${n1(1.25 * size)}" rx="${n1(0.3 * size)}" fill="${sunken}"/>`);
+      if (run.run.chip) out.push(`<rect x="${n1(left + run.x)}" y="${n1(y - 0.95 * size)}" width="${n1(run.width)}" height="${n1(1.25 * size)}" rx="${n1(CHIP_ROUND * size)}" fill="${sunken}"/>`);
     }
     const spans = line.runs.map((run) => {
       const marks = [
         run.run.bold ? ' font-weight="600"' : '', run.run.italic ? ' font-style="italic"' : '',
         run.run.strike || run.run.href ? ` text-decoration="${run.run.strike ? 'line-through' : 'underline'}"` : '',
       ].join('');
-      return `<tspan x="${n1(left + run.x + (run.run.chip ? 0.4 * size : 0))}"${marks}>${escape(run.text)}</tspan>`;
+      return `<tspan x="${n1(left + run.x + (run.run.chip ? CHIP_INSET * size : 0))}"${marks}>${escape(run.text)}</tspan>`;
     }).join('');
     if (spans) out.push(`<text y="${n1(y)}" font-size="${size}" fill="${ink}" xml:space="preserve">${spans}</text>`);
   }

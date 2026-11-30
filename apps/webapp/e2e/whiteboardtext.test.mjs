@@ -5,7 +5,8 @@
 // A text has its own size, set by the bar's size control and by dragging its corner, a whole
 // number within 12–144; dragging its side re-wraps it at the same size; the editing field draws
 // its lines where the board draws them, at 50 % and 200 % and on a turned note; Ctrl+B makes the
-// words bold (Ctrl or ⌘, as the platform has it); a note grows with its words; Tab in a text's field leaves it with the words kept.
+// words bold (Ctrl or ⌘, as the platform has it); a note grows with its words; Tab in a text's field leaves it with the words kept;
+// editing a note's words keeps a mention and a link it held.
 // Chromium.
 
 import { test } from 'node:test';
@@ -23,10 +24,13 @@ test.after(() => served.close());
 
 const BOARD_ID = '01a0e2e0-0000-7000-8000-00000000b0fb';
 const LONG = 'Mittwoch ohne Termine ab Sprint 25 ausprobieren und nach zwei Wochen gemeinsam prüfen';
+/** Words holding a mention and a link: editing another word keeps both as they were written. */
+const HELD = `Bitte [@Mara Lind](hubtask:person/${OTHER.id}) fragen, siehe [die Retro](https://example.org/retro_2026)`;
 const ELEMENTS = [
   { id: 's1', kind: 'STICKY', x: 0, y: 0, width: 200, height: 160, text: LONG, color_token: 'amber' },
   { id: 't1', kind: 'TEXT', x: 320, y: 0, width: 240, height: 48, text: 'Was lief gut?' },
   { id: 's2', kind: 'STICKY', x: 0, y: 300, width: 200, height: 200, text: LONG, rotation: 30 },
+  { id: 's3', kind: 'STICKY', x: 640, y: 0, width: 240, height: 200, text: HELD },
 ];
 const board = { id: BOARD_ID, hub_id: HUB.id, title: 'Words', element_count: ELEMENTS.length, elements: ELEMENTS, writable: true, trashed_at: null,
   scene_bytes: JSON.stringify(ELEMENTS).length, file_count: 0, created_by: ACCOUNT.id, created_at: '2026-11-30T09:00:00Z', updated_by: OTHER.id, updated_at: '2026-11-30T09:00:00Z', version: 1 };
@@ -234,6 +238,24 @@ test('chromium: Ctrl+B makes the chosen words bold, a note grows with its words,
   const kept = await savedOf(page, saved, 't1', (e) => (e.text ?? '').endsWith('Viel'));
   assert.equal(kept.text, 'Was lief gut? Viel');
   assert.equal(await page.evaluate(() => !!document.activeElement?.closest('.editor')), false, 'Tab left the focus in the text\'s field');
+  assert.deepEqual(failures, []);
+  await page.close();
+});
+
+test('chromium: editing other words keeps a mention and a link (UC-CNV-01 check 19)', async (t) => {
+  const { page, canvas, failures, saved } = await open(await sharedChromium(t));
+  await choose(page, canvas, 's3');
+  await page.keyboard.press('Enter');
+  const field = page.locator('.editor [contenteditable="true"]');
+  await field.waitFor({ timeout: 5_000 });
+  await page.waitForFunction(() => !!document.activeElement?.closest('.editor'), null, { timeout: 5_000 });
+  // The field shows the mention by the name the board draws.
+  assert.equal(await field.locator('[data-chip]').textContent(), '@Mara Lind');
+  await page.keyboard.type(' heute');
+  await page.keyboard.press('Escape');
+  const kept = await savedOf(page, saved, 's3', (e) => (e.text ?? '').endsWith('heute'));
+  assert.equal(kept.text, `${HELD} heute`, 'editing another word changed the mention or the link');
+  assert.equal(await canvas.locator('g.object[data-id="s3"] tspan.link').first().textContent(), 'die Retro');
   assert.deepEqual(failures, []);
   await page.close();
 });

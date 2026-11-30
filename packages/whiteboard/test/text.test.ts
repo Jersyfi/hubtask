@@ -183,6 +183,45 @@ test('one level of list and the board\'s marks only: the field\'s document and t
   assert.deepEqual(runsOf('**a*b*c**')[0]?.runs, [{ text: 'a', bold: true }, { text: 'b', bold: true, italic: true }, { text: 'c', bold: true }]);
 });
 
+const PERSON = 'hubtask:person/7d3f0c2a-5b1e-4c9a-8f6d-2e4b1a9c0d3e';
+const ENTRY = 'hubtask:entry/0b6f6c3c-2a7e-4b8e-9d55-4c1f0f3f1a2b';
+
+/** The field's document with one word of its text nodes changed, as a person typing would. */
+function edited(doc: ReturnType<typeof docOfText>, from: string, to: string): ReturnType<typeof docOfText> {
+  const walk = (node: ReturnType<typeof docOfText>): ReturnType<typeof docOfText> => ({
+    ...node,
+    ...(node.type === 'text' ? { text: (node.text ?? '').replace(from, to) } : {}),
+    ...(node.content ? { content: node.content.map(walk) } : {}),
+  });
+  return walk(doc);
+}
+
+test('editing keeps everything the words held: a mention\'s and a chip\'s label, a link, and what the board does not know', () => {
+  const texts = [
+    `[@Clara Neumann](${PERSON}) fragt nach`,
+    `[TAMA-31](${ENTRY}) und [](${ENTRY}#abschnitt)`,
+    'Siehe [die Retro](https://example.org/retro_2026) heute',
+    '`code` und __zwei__ und _eins_ und a\\_b',
+    '**fett mit `code` drin** und [*kursiv* verlinkt](https://example.org)',
+    ':date[2026-12-01] und :status[In Arbeit]{info}',
+    '[x](ftp://host) und ![Bild](https://example.org/b.png) und [y](mailto:a@example.org)',
+    '# Titel\n> Zitat\n<b>html</b>',
+    `- [@Clara](${PERSON}) prüft\n2. ein ￼ Zeichen`,
+  ];
+  for (const text of texts) assert.equal(textOfDoc(docOfText(text)), text, text);
+  // A character the grammar reads as itself may come back escaped, and draws the same.
+  for (const text of ['a_b', '2 * 3 ~ 4']) assert.deepEqual(runsOf(textOfDoc(docOfText(text))), runsOf(text), text);
+  // One other word changed: the mention, the link and the code span stand as they were.
+  const note = `[@Clara Neumann](${PERSON}) fragt nach [der Retro](https://example.org/retro_2026) und \`code\``;
+  assert.equal(textOfDoc(edited(docOfText(note), 'fragt', 'bittet')), note.replace('fragt', 'bittet'));
+  // The field shows a chip by the name the board draws, and the words of what it cannot edit.
+  const field = docOfText(`[@Clara](${PERSON}) :date[2026-12-01]`, () => '@Clara Neumann');
+  assert.deepEqual(field.content?.[0]?.content?.map((node) => node.attrs?.['words']), ['@Clara Neumann', undefined, '2026-12-01']);
+  // The drawing: a link's address keeps its underscores; a picture is drawn as its characters (`specification.md` §2.4).
+  assert.deepEqual(runsOf('[Retro](https://example.org/retro_2026)')[0]?.runs, [{ text: 'Retro', href: 'https://example.org/retro_2026' }]);
+  assert.deepEqual(runsOf('![Bild](https://example.org/b.png)')[0]?.runs, [{ text: '![Bild](https://example.org/b.png)' }]);
+});
+
 test('words as the server stores them: normal form, LF, no NUL, counted in characters', () => {
   assert.equal(storedText('Café\r\nzwei\u0000'), 'Café\nzwei');
   assert.equal(runeCount('Café👩‍👩‍👧‍👦'), 4 + 7);

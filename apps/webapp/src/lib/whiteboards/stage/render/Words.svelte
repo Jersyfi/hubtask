@@ -5,7 +5,7 @@
   // baseline, one span per run at its measured place, so the lines are the layout's whatever the
   // browser would break. Far out each line is a bar (§4.7). A link is a link where the board can
   // follow one; a chip is its name on a sunken pill.
-  import type { TextLayout } from '@hubtask/whiteboard';
+  import { CHIP_INSET, CHIP_ROUND, type TextLayout } from '@hubtask/whiteboard';
 
   interface Props {
     layout: TextLayout;
@@ -34,7 +34,7 @@
     {/if}
     {#each line.runs as run, k (k)}
       {#if run.run.chip}
-        <rect class="chip" x={left + run.x} y={top + line.baseline - 0.95 * size} width={run.width} height={1.25 * size} rx={0.3 * size} />
+        <rect class="chip" x={left + run.x} y={top + line.baseline - 0.95 * size} width={run.width} height={1.25 * size} rx={CHIP_ROUND * size} />
       {/if}
     {/each}
     <text class="words laid" y={top + line.baseline} style:font-size={`${size}px`} style:fill={ink}>
@@ -43,7 +43,7 @@
           <a href={run.run.href} target="_blank" rel="noopener noreferrer"><tspan x={left + run.x} class="link" class:bold={run.run.bold} class:italic={run.run.italic} class:strike={run.run.strike}>{run.text}</tspan></a>
         {:else}
           <tspan
-            x={left + run.x + (run.run.chip ? 0.4 * size : 0)}
+            x={left + run.x + (run.run.chip ? CHIP_INSET * size : 0)}
             class:bold={run.run.bold}
             class:italic={run.run.italic}
             class:strike={run.run.strike}
