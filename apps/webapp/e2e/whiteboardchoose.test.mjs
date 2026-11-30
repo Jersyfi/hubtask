@@ -959,13 +959,23 @@ test('chromium: the frames pane presents the frames in order and reorders them b
   assert.ok((await pane.locator('[data-board-frame-row=fb]').textContent()).includes('1 objects'), 'a row does not count what its frame holds');
 
   await pane.getByRole('button', { name: 'More for Gamma' }).click();
+  // The open row's ⋯ is pressed, in the accent (scene frames).
+  const more = pane.getByRole('button', { name: 'More for Gamma' });
+  assert.notEqual(await more.evaluate((b) => getComputedStyle(b).backgroundColor), await pane.getByRole('button', { name: 'More for Alpha' }).evaluate((b) => getComputedStyle(b).backgroundColor), 'the open row\'s ⋯ is not pressed');
   await page.getByRole('menuitem', { name: /^Move up/u }).click();
   await patched(page);
   assert.deepEqual(await names(), ['Alpha', 'Gamma', 'Beta']);
   let byId = savedOf(saved);
   assert.deepEqual([byId.fa.slide, byId.fc.slide, byId.fb.slide], [1, 2, 3], 'Move up did not write the slides');
 
-  await pane.locator('[data-board-frame-row=fa]').focus();
+  // By the keyboard, as a ring is drawn for it: from the pane's heading past its close button.
+  await page.locator('#board-sheet-title').focus();
+  await page.keyboard.press('Tab');
+  await page.keyboard.press('Tab');
+  assert.equal(await page.evaluate(() => document.activeElement?.getAttribute('data-board-frame-row')), 'fa');
+  // The ring rounds the whole row, its ⋯ included; the numbers stand in one column.
+  assert.notEqual(await pane.locator('li', { has: page.locator('[data-board-frame-row=fa]') }).evaluate((li) => getComputedStyle(li).outlineStyle), 'none', 'the focused row\'s ring does not round the row');
+  assert.equal(new Set(await pane.locator('.number').evaluateAll((all) => all.map((n) => n.getBoundingClientRect().width))).size, 1, 'the numbers differ in width');
   await page.keyboard.press('Alt+ArrowDown');
   await page.waitForFunction(() => document.querySelector('[data-board-part=frames] .row-name')?.textContent === 'Gamma', null, { timeout: 5_000 });
   assert.deepEqual(await names(), ['Gamma', 'Alpha', 'Beta']);

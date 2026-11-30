@@ -110,7 +110,7 @@
 
 {#if frames.length > 0 && store.writable}
   <p class="quiet small lead">
-    {lead[0]}<Kbd size="sm">{keys('frames.up')?.drawn.join(' ')}</Kbd> <Kbd size="sm">{keys('frames.down')?.drawn.join(' ')}</Kbd>{lead[1] ?? ''}
+    {lead[0]}<span class="caps"><Kbd size="sm">{keys('frames.up')?.drawn.join(' ')}</Kbd> <Kbd size="sm">{keys('frames.down')?.drawn.join(' ')}</Kbd></span>{lead[1] ?? ''}
   </p>
 {/if}
 <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
@@ -181,8 +181,14 @@
   .none { padding: var(--sp-200) 0; text-align: center; }
   .row.choice { border: 0; background: none; font: inherit; text-align: start; cursor: pointer; }
   .row.choice:hover { background: var(--bg-surface-hover); }
-  .row.choice:focus-visible { outline: var(--bw-ring) solid var(--focus-ring); outline-offset: calc(-1 * var(--bw-ring)); }
+  /* The ring rounds the whole row, its ⋯ included, as scene frames draws a focused row. */
+  .row.choice:focus-visible { outline: none; }
+  .item:has(> .row.choice:focus-visible) { outline: var(--bw-ring) solid var(--focus-ring); outline-offset: var(--bw-hairline); }
+  /* The open row's ⋯ takes the pressed look, as the bar's menu triggers do (scene frames). */
+  .item :global(.icon-button[aria-expanded='true']) { border-color: var(--accent-primary); background: var(--accent-primary-subtle); color: var(--text-brand); }
+  /* The two keys stay together on one line. */
+  .caps { white-space: nowrap; }
   /* The place stands plain in the secondary tone, as scene frames draws it. */
-  .number { min-inline-size: var(--sp-150); color: var(--text-secondary); font-family: var(--font-mono); font-size: var(--fs-075); text-align: end; font-variant-numeric: tabular-nums; }
+  .number { inline-size: var(--sp-300); color: var(--text-secondary); font-family: var(--font-mono); font-size: var(--fs-075); text-align: end; font-variant-numeric: tabular-nums; }
   .item:has(.number + :global(*)) > .number { margin-inline-start: var(--sp-100); }
 </style>
