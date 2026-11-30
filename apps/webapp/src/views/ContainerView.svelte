@@ -1532,7 +1532,7 @@
     {/if}
   {/snippet}
   {#snippet addViewMenu({ close }: { close: () => void })}
-    <AddViewMenu isCompact={viewport.isCompact} onchoose={(layout, sharing) => { close(); void addView(layout, sharing); }} />
+    <AddViewMenu mayShare={mayShape} isCompact={viewport.isCompact} onchoose={(layout, sharing) => { close(); void addView(layout, sharing); }} />
   {/snippet}
   {#snippet headNotices()}
     <!-- The two archive states say different things and offer different controls, which is the

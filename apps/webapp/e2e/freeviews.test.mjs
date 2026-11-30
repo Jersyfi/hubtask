@@ -79,11 +79,14 @@ async function openAdd(page, bar) {
   return menu;
 }
 
-test('chromium: the ＋ of a plain list offers every layout and adds a board grouped by open and done (UC-WRK-50 check 2)', async (t) => {
+test('chromium: the ＋ of a plain list offers every layout and adds a board grouped by open and done, for me (UC-WRK-50 check 2)', async (t) => {
   const { page, bar, written, errors } = await plainList(t);
   const menu = await openAdd(page, bar);
   const layouts = await menu.locator('[data-layout]').evaluateAll((rows) => rows.map((row) => row.textContent.trim()));
   assert.deepEqual(layouts, ['List', 'Board', 'Timeline', 'Calendar', 'Tree'], 'the ＋ offers every layout in the scene\'s order');
+  const forMe = menu.getByRole('radio', { name: 'For me' });
+  assert.equal(await forMe.count(), 1, 'the ＋ asks for whom the view is');
+  assert.equal(await forMe.getAttribute('aria-checked'), 'true', 'For me is the first answer');
 
   await menu.getByRole('button', { name: 'Board' }).click();
   await page.waitForURL(/\?view=/, { timeout: 5_000 }).catch(() => {});
@@ -104,5 +107,34 @@ test('chromium: the ＋ of a plain list offers every layout and adds a board gro
   assert.equal(await bar.getByRole('link', { name: 'List' }).count(), 1, 'the list stays in the bar');
   for (const name of ['Open', 'Done']) await page.getByRole('region', { name, exact: true }).waitFor({ timeout: 5_000 });
   assert.equal(written.filter((each) => each.path.includes('buckets') || each.path.includes('columns')).length, 0, 'the list gets no columns');
+  assert.deepEqual(errors(), []);
+});
+
+test('chromium: with the right to shape, For everyone adds a timeline the place shares (UC-WRK-50 check 2)', async (t) => {
+  const { page, bar, written, errors } = await plainList(t);
+  const menu = await openAdd(page, bar);
+  const everyone = menu.getByRole('radio', { name: 'For everyone' });
+  assert.equal(await everyone.count(), 1, 'a reader who shapes the place is offered For everyone');
+  await everyone.click();
+  await menu.getByRole('button', { name: 'Timeline' }).click();
+  await page.waitForURL(/\/timeline/, { timeout: 5_000 }).catch(() => {});
+  const created = written.find((each) => each.method === 'POST' && each.path === '/views');
+  assert.ok(created, `no view was written: ${JSON.stringify(written)}`);
+  assert.deepEqual([created.body.name, created.body.layout, created.body.sharing], ['Timeline', 'TIMELINE', 'SCOPE']);
+  assert.match(page.url(), new RegExp(`/collections/${GROCERIES.id}/timeline\\?view=`), 'the timeline opens');
+  assert.deepEqual(errors(), []);
+});
+
+test('chromium: a reader who may not shape the place sees no For everyone and adds for themselves (UC-WRK-50 checks 2 and 11)', async (t) => {
+  const { page, bar, written, errors } = await plainList(t, { role: 'MEMBER' });
+  const menu = await openAdd(page, bar);
+  assert.equal(await menu.getByRole('button', { name: 'Tree' }).count(), 1, 'every layout is offered to a member');
+  assert.equal(await menu.getByRole('radio', { name: 'For everyone' }).count(), 0, 'no For everyone without the right to shape');
+  assert.equal(await menu.getByText('Only you see the views you add here.').count(), 1, 'the menu says for whom the view is');
+  await menu.getByRole('button', { name: 'Tree' }).click();
+  await bar.getByRole('link', { name: 'Tree' }).waitFor({ timeout: 5_000 }).catch(() => {});
+  const created = written.find((each) => each.method === 'POST' && each.path === '/views');
+  assert.ok(created, `no view was written: ${JSON.stringify(written)}`);
+  assert.deepEqual([created.body.name, created.body.layout, created.body.sharing], ['Tree', 'LIST_EXPANDED', 'PRIVATE']);
   assert.deepEqual(errors(), []);
 });

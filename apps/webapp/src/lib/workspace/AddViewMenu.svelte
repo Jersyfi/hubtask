@@ -4,17 +4,23 @@
   // The view bar's ＋ on a collection (scene #s10c 1, UC-WRK-50 check 2): every layout, whatever
   // the collection offers, each choice writing a saved view of it. Drawn by `ViewBar` in its
   // popover at the ＋. The arrows move between the layouts as in a menu; Tab reaches the rest.
-  import { Icon } from '@hubtask/design-system/components';
+  // *For everyone* stands only where the reader may shape the place (P-05); without it the menu
+  // says that the view is the reader's own.
+  import { Icon, ViewSwitcher } from '@hubtask/design-system/components';
 
   import { t } from '../i18n/i18n.svelte.ts';
   import { ADDABLE_LAYOUTS } from './placeViews.ts';
 
   interface Props {
     onchoose: (layout: string, sharing: 'PRIVATE' | 'SCOPE') => void;
+    /** Whether the reader may shape the place, and so share a view with everyone who reads it. */
+    mayShare: boolean;
     /** On a phone the menu is a sheet, whose title names it; its rows reach a thumb's target. */
     isCompact?: boolean;
   }
-  const { onchoose, isCompact = false }: Props = $props();
+  const { onchoose, mayShare, isCompact = false }: Props = $props();
+
+  let sharing = $state<'PRIVATE' | 'SCOPE'>('PRIVATE');
 
   const headId = $props.id();
   let list = $state<HTMLElement | null>(null);
@@ -41,13 +47,25 @@
   <ul aria-labelledby={`add-view-${headId}`} bind:this={list} onkeydown={walk}>
     {#each ADDABLE_LAYOUTS as each (each.layout)}
       <li>
-        <button type="button" data-layout={each.layout} onclick={() => onchoose(each.layout, 'PRIVATE')}>
+        <button type="button" data-layout={each.layout} onclick={() => onchoose(each.layout, mayShare ? sharing : 'PRIVATE')}>
           <Icon name={each.icon} size="sm" />
           <span>{t(each.code)}</span>
         </button>
       </li>
     {/each}
   </ul>
+  <hr />
+  {#if mayShare}
+    <div class="whom">
+      <ViewSwitcher
+        label={t('app.views.sharing')}
+        views={[{ id: 'PRIVATE', label: t('app.views.add_for_me') }, { id: 'SCOPE', label: t('app.views.add_for_everyone') }]}
+        bind:selected={sharing}
+      />
+    </div>
+  {:else}
+    <p class="whom note">{t('app.views.add_only_me')}</p>
+  {/if}
 </div>
 
 <style>
@@ -62,6 +80,10 @@
     font-weight: var(--fw-semibold);
     text-transform: uppercase;
   }
+
+  hr { inline-size: 100%; margin: var(--sp-050) 0; border: 0; border-block-start: var(--bw-hairline) solid var(--border-subtle); }
+  .whom { padding: var(--sp-050) var(--sp-100); }
+  .note { margin: 0; max-inline-size: calc(var(--sp-1000) * 2 + var(--sp-500)); color: var(--text-secondary); font-size: var(--fs-075); }
 
   ul { display: flex; flex-direction: column; margin: 0; padding: 0; list-style: none; }
 
