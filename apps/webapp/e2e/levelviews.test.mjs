@@ -560,3 +560,41 @@ test('chromium: the stories by epic, each head with the sum of the points and th
   assert.deepEqual(last.rollup.map((each) => `${each.function}:${each.field}`), ['MIN:due_at', 'MAX:due_at', 'SUM:custom_fields.points'], 'at most four, each once');
   assert.deepEqual(errors(), []);
 });
+
+test('chromium: everything as a tree is exported as CSV at every depth, each row named by its level; one level shown, that level (UC-WRK-47 check 7, the CSV)', async (t) => {
+  const { page, errors } = await collection(t);
+  const exported = [];
+  // The level's name is the server's last column (S2's export); the walk hands the file over as answered.
+  const csv = 'id,title,level_name\n1,Checkout redesign,Epic\n2,Pay with a saved card,Story\n3,Card picker sheet,Sub-task\n';
+  await page.route('**/api/v1/items:export', (route) => {
+    exported.push(route.request().postDataJSON());
+    return route.fulfill({ status: 200, headers: { 'Content-Type': 'text/csv; charset=utf-8', 'Content-Disposition': 'attachment; filename="app.csv"' }, body: csv });
+  });
+  const exportList = async () => {
+    await page.locator('[data-opener="view"]:visible').click();
+    await page.locator('[data-view-panel]').getByRole('button', { name: 'Export this list…' }).click();
+    const dialog = page.getByRole('dialog', { name: 'Export this list' });
+    await dialog.waitFor({ timeout: 5_000 });
+    const download = page.waitForEvent('download', { timeout: 5_000 });
+    await dialog.getByRole('button', { name: 'Export' }).click();
+    const file = await download;
+    await dialog.getByText('app.csv was saved.').waitFor({ timeout: 5_000 });
+    await page.keyboard.press('Escape');
+    await dialog.waitFor({ state: 'hidden', timeout: 5_000 });
+    return file;
+  };
+  const tree = await exportList();
+  assert.equal(exported.length, 1);
+  assert.equal(exported[0].format, 'CSV');
+  assert.deepEqual(exported[0].query.scope, { container_id: APP.id, include_descendants: true }, 'the tree is exported at every depth');
+  const { readFile } = await import('node:fs/promises');
+  assert.equal(await readFile(await tree.path(), 'utf8'), csv, 'the file is the server\'s, each row with its level\'s name');
+
+  await showLevel(page, 'Stories');
+  await page.keyboard.press('Escape');
+  await page.getByText('Pay with a saved card').first().waitFor({ timeout: 5_000 });
+  await exportList();
+  assert.deepEqual(exported[1].query.scope, { container_id: APP.id, include_descendants: false }, 'one level is the level the list reads');
+  assert.deepEqual(exported[1].query.filter, { field: 'level', op: 'EQ', value: 'story' }, 'the stories, by the level the line names');
+  assert.deepEqual(errors(), []);
+});

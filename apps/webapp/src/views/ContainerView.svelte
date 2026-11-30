@@ -1954,7 +1954,7 @@
   />
   <ExportDialog view={exporting} onclose={() => (exporting = undefined)} />
   <ExportDialog
-    filtered={isExportingFiltered ? { collectionId: container.id, name: container.name, query } : undefined}
+    filtered={isExportingFiltered ? { collectionId: container.id, name: container.name, query, isTree: readsTree } : undefined}
     onclose={() => (isExportingFiltered = false)}
   />
   <FeedsDialog bind:isOpen={isManagingFeeds} view={subscribing} collectionId={container.id} />

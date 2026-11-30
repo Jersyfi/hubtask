@@ -141,6 +141,13 @@ test('an export without a view asks the question a view saved here would store',
   });
 });
 
+test('everything as a tree is exported at every depth, so the file holds each level (UC-WRK-47 check 7)', () => {
+  assert.deepEqual(itemExportOf({ filter: { op: 'EQ', field: 'is_completed', value: false } as never }, 'c-1', 'CSV', undefined, true).query.scope, {
+    container_id: 'c-1', include_descendants: true,
+  });
+  assert.deepEqual(itemExportOf(undefined, 'c-1', 'CSV', undefined, false).query.scope, { container_id: 'c-1', include_descendants: false });
+});
+
 test('a view living in a page reads its own question at its own scope, a page of rows at most', () => {
   const stored = { scope_container_id: 'c1', include_descendants: false, filter: { field: 'status', op: 'eq', value: 'todo' }, sort: [{ field: 'due_at', dir: 'ASC' }] };
   assert.deepEqual(liveViewReadOf(stored, 5), {
