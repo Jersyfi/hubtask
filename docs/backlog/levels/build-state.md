@@ -77,12 +77,11 @@ Never two full verification runs at once; nothing runs beside `make gate-selftes
 | S13 Coherence pass | open | | |
 | S14 Presentation | open | | |
 
-**Next step (S7):** P11's rest of [`stages/s7.md`](./stages/s7.md), the writing drop beside #s10c 2
-to 4 (the line under a board without columns, the *This week* sentence, a choice field and the
-parent in `boarddrops`), then P12, columns as structure, with the walk `freeviews` grown by
-UC-WRK-50 check 4, as its *Next step* describes; P1 to P10, P11's drop, #s6d's layout and its sprint
-columns, #s6c's *Story* column, P6's differences against #s9, premise 283 and the 390 px list's two
-faults are done.
+**Next step (S7):** P12 of [`stages/s7.md`](./stages/s7.md), columns as structure (#s10d), its
+first move decided by premise 298 (`columns:add` takes no stages), with the walk `freeviews` grown
+by UC-WRK-50 check 4, as its *Next step* describes; then P13, the rolled-up columns, and P14. P1 to
+P11, #s6d's layout and its sprint columns, #s6c's *Story* column, P6's differences against #s9,
+premise 283 and the 390 px list's two faults are done.
 The owner's open items stand under [*Decisions*](#decisions). S3's R15 moves to S13.
 
 ## Decisions
