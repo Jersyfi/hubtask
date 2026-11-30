@@ -1288,6 +1288,8 @@
     if (field.startsWith('custom_fields.')) return customNames[field.slice('custom_fields.'.length)] ?? field;
     // The parent as the board groups by it; the reader's key `parent` names the tree's parent_id.
     if (field === 'parent') return t('app.qkey.parent');
+    // Done has no reader key; the scene's *Group by* names it as the list names its group.
+    if (field === 'is_completed') return t('app.view.done');
     const key = Object.entries(READER_KEYS).find(([, name]) => name === field)?.[0];
     return key && messages.has(`app.qkey.${key.replaceAll('.', '_')}`) ? t(`app.qkey.${key.replaceAll('.', '_')}`) : field;
   };
