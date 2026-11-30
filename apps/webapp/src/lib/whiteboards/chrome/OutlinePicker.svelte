@@ -6,6 +6,8 @@
   // picture is the path the board draws, at a small size.
   import { OUTLINE_GROUPS, outlineName, shapePath, type Shape } from '@hubtask/whiteboard';
 
+  import { Kbd } from '@hubtask/design-system/components';
+
   import { t } from '../../i18n/i18n.svelte.ts';
 
   interface Props {
@@ -23,13 +25,14 @@
 </script>
 
 <div class="outlines" data-board-outlines>
-  <p class="outlines-head">{heading}{#each keys as key (key)}<kbd>{key}</kbd>{/each}</p>
+  <p class="outlines-head">{heading}{#each keys as key (key)}<Kbd size="sm">{key}</Kbd>{/each}</p>
   {#each GROUPS as group (group)}
     <p class="outlines-group" id={`board-outlines-${group}`}>{t(`app.whiteboards.outline_group_${group}`, { count: String(OUTLINE_GROUPS[group].length) })}</p>
     <div class="outlines-grid" role="group" aria-labelledby={`board-outlines-${group}`}>
       {#each OUTLINE_GROUPS[group] as shape (shape)}
         {@const name = t(`app.whiteboards.outline_${outlineName(shape, group)}`)}
-        <button type="button" class="outline" aria-pressed={shape === value} aria-label={name} title={name} data-outline={shape} onclick={() => onpick(shape)}>
+        <!-- An outline in both groups is marked where it stands first, as the scene marks it once. -->
+        <button type="button" class="outline" aria-pressed={shape === value && (group === 'basic' || !OUTLINE_GROUPS.basic.includes(shape))} aria-label={name} title={name} data-outline={shape} onclick={() => onpick(shape)}>
           <svg viewBox="0 0 24 18" aria-hidden="true"><path d={shapePath(shape, PICTURE)} /></svg>
         </button>
       {/each}
@@ -41,8 +44,12 @@
 <style>
   .outlines { display: flex; flex-direction: column; gap: var(--sp-100); }
   .outlines-head { display: flex; align-items: center; gap: var(--sp-100); font-weight: var(--fw-semibold); }
-  .outlines-head kbd { font-family: var(--font-mono); font-size: var(--fs-075); color: var(--text-secondary); }
-  .outlines-group { font-size: var(--fs-075); color: var(--text-secondary); }
+  /* A group's head as a menu's section is set: small, spaced capitals in the subtle tone (scene dock). */
+  .outlines-group {
+    margin: 0; color: var(--text-subtle); font-size: var(--fs-065); font-weight: var(--fw-semibold);
+    /* design-system-lint-ignore: tracking in em follows the type step it spaces */
+    letter-spacing: 0.08em; text-transform: uppercase;
+  }
   .outlines-grid { display: grid; grid-template-columns: repeat(8, calc(var(--sp-400) + var(--sp-050))); gap: var(--sp-050); }
   .outline {
     inline-size: calc(var(--sp-400) + var(--sp-050)); block-size: calc(var(--sp-400) + var(--sp-050));
