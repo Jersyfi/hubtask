@@ -77,10 +77,11 @@ Never two full verification runs at once; nothing runs beside `make gate-selftes
 | S13 Coherence pass | open | | |
 | S14 Presentation | open | | |
 
-**Next step (S7):** the rest of P14 of [`stages/s7.md`](./stages/s7.md), as its *Next step*
-describes: the full `pnpm -r` chain, `make gate-integration` and the screenshot pass over P1 to
-P12's screens; then the S7 checkpoint, which the steering session runs itself. P1 to P13 and
-P14's CSV, walks and use cases are done.
+**Next step (S7):** the review's open findings R8 to R11 and then the checkpoint's gates, as the
+*Next step* of [`stages/s7.md`](./stages/s7.md) describes; R1 to R7 and R12 to R15 are fixed or
+answered there. With every gate green, S7's row reads "closed (checkpoint green, review fixed)"
+and the next step is S8, [`specification/build.md`](./specification/build.md) §3 "S8", which also
+carries the history line of UC-WRK-47 check 7 (premise 302).
 The owner's open items stand under [*Decisions*](#decisions). S3's R15 moves to S13.
 
 ## Decisions
