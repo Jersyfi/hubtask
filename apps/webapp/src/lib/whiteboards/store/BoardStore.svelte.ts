@@ -734,7 +734,7 @@ export class BoardStore {
 
   /** The chosen objects in the view, with their room around them. */
   fitChosen(): void {
-    const area = bounds(this.selected.map((id) => this.byId.get(id)).filter((e): e is Element => !!e));
+    const area = bounds(this.selected.map((id) => this.byId.get(id)).filter((e): e is Element => !!e), this.byId);
     if (area) this.view = fit(this.view, area);
   }
 

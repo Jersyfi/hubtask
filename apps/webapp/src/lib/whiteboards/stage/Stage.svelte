@@ -318,7 +318,7 @@
       case 'view.fit_chosen': store.fitChosen(); break;
       case 'menu.open': {
         // At the choice's top end corner, as the pointer is not where the keyboard acts.
-        const area = bounds(store.selected.map((id) => byId.get(id)).filter((e): e is Element => !!e));
+        const area = bounds(store.selected.map((id) => byId.get(id)).filter((e): e is Element => !!e), byId);
         const rect = store.parts.surface?.getBoundingClientRect();
         if (area && rect) openMenu({ x: rect.x + (area.right - store.view.x) * store.view.zoom, y: rect.y + (area.top - store.view.y) * store.view.zoom });
         break;

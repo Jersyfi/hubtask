@@ -205,9 +205,11 @@ export function withinFrame(elements: readonly Element[], frame: Element): Eleme
   );
 }
 
-/** The box around objects, connectors' ends included; undefined for none. */
-export function bounds(elements: readonly Element[]): Box | undefined {
-  const byId = new Map(elements.map((e) => [e.id, e]));
+/**
+ * The box around objects, a connector by the route it is drawn along; undefined for none. `byId`
+ * holds the board's objects, where a connector's end objects are not among those asked about.
+ */
+export function bounds(elements: readonly Element[], byId: ReadonlyMap<string, Element> = new Map(elements.map((e) => [e.id, e]))): Box | undefined {
   let out: Box | undefined;
   for (const e of elements) {
     let b = box(e);

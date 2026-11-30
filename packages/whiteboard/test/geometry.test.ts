@@ -182,3 +182,12 @@ test('the export draws a connector\'s width, style, heads and labelled pill, and
   assert.match(svg, /<rect x="[\d.]+" y="[\d.]+" width="[\d.]+" height="[\d.]+" rx="7" fill="paper"\/><text[^>]*><tspan[^>]*>yes</u, 'the label stands on no pill, or not at its size');
   assert.match(svg, /<path d="[^"]+" fill="none" stroke="teal-ink" stroke-width="3" stroke-dasharray="0 5.3" stroke-linecap="round"\/>/u, 'the shape\'s line is not drawn');
 });
+
+test('a connector chosen alone has the box of the route it is drawn along, not its stored place at the origin', async () => {
+  const { bounds } = await import('../src/index.ts');
+  const a: Element = { id: 'a', kind: 'SHAPE', x: 1000, y: 2000, width: 160, height: 100 };
+  const b: Element = { id: 'b', kind: 'SHAPE', x: 1600, y: 2000, width: 160, height: 100 };
+  const c: Element = { id: 'c', kind: 'CONNECTOR', from: 'a', to: 'b', x: 0, y: 0, width: 0, height: 0 };
+  const area = bounds([c], new Map([a, b, c].map((e) => [e.id, e])));
+  assert.deepEqual(area, { left: 1160, top: 2050, right: 1600, bottom: 2050 });
+});

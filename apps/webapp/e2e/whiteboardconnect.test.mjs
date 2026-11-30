@@ -43,7 +43,7 @@ const boardOf = (elements, writable = true) => ({
   updated_by: OTHER.id, updated_at: '2026-11-30T09:00:00Z', version: 1, scene_version: 2,
 });
 
-async function open(browser, elements = ELEMENTS, writable = true) {
+async function open(browser, elements = ELEMENTS, writable = true, drawn = true) {
   const { page, context, failures } = await signedIn(browser, 1440, 900);
   const saved = [];
   await context.routeWebSocket(/\/realtime\/documents\/whiteboard\//, (ws) => {
@@ -65,7 +65,8 @@ async function open(browser, elements = ELEMENTS, writable = true) {
   });
   await page.goto(`${served.origin}/whiteboards/${BOARD_ID}`);
   const canvas = page.getByRole('application');
-  await canvas.locator('g.object').first().waitFor({ timeout: 20_000 });
+  // A board whose objects lie far apart may open on none of them.
+  await (drawn ? canvas.locator('g.object').first() : canvas).waitFor({ timeout: 20_000 });
   const state = writable ? 'Saved' : 'Read only';
   await page.waitForFunction((word) => document.querySelector('[data-board-status]')?.textContent.includes(word), state, { timeout: 10_000 });
   return { page, context, failures, saved, canvas };
@@ -464,5 +465,32 @@ test('chromium: the shape tool offers twenty outlines in two groups as pictures,
   await clickAt(page, 700, 200);
   await put;
   assert.equal(await canvas.locator('g.object.shape').count(), 3);
+  assert.deepEqual(failures, []);
+});
+
+test('chromium: Swap ends between objects far apart saves a line the server takes; Shift+2 on a connector fits its drawn line', async (t) => {
+  const browser = await sharedChromium(t);
+  const far = [
+    { id: 's1', kind: 'SHAPE', shape: 'RECTANGLE', x: 0, y: 0, width: 160, height: 100, text: 'Start' },
+    { id: 's2', kind: 'SHAPE', shape: 'RECTANGLE', x: 152_552, y: 0, width: 160, height: 100, text: 'Far' },
+    { id: 'c1', kind: 'CONNECTOR', from: 's1', to: 's2', route: 'STRAIGHT', start: 'NONE', end: 'ARROW', x: 0, y: 0, width: 0, height: 0 },
+  ];
+  const { page, context, failures } = await open(browser, far, true, false);
+  t.after(() => context.close());
+  // The board opens on the middle of the two, at its least zoom: the line runs across the view.
+  await clickAt(page, 76_356, 50);
+  await page.locator('[data-board-bar]').getByRole('button', { name: 'More' }).click();
+  const swapped = saveWhere(page, (elements) => elements.some((e) => e.id === 'c1' && e.from === 's2'));
+  await page.getByRole('menuitem', { name: 'Swap ends' }).click();
+  const line = (await swapped).postDataJSON().elements.find((e) => e.id === 'c1');
+  assert.ok(Math.abs(line.width) <= 100_000 && Math.abs(line.height) <= 100_000, `the saved vector passes the server's bound: ${line.width}`);
+  assert.equal(line.to, 's1', 'the arrow does not point at the other object');
+  // The line chosen, Shift+2 shows its drawn length, not the board's origin at the largest zoom.
+  await page.getByRole('application').focus();
+  await page.keyboard.press('Shift+2');
+  await page.waitForFunction(() => {
+    const [x, , width] = document.querySelector('[role="application"]').getAttribute('viewBox').split(/\s+/u).map(Number);
+    return Math.abs(x + width / 2 - 76_356) < 1000;
+  }, undefined, { timeout: 5_000 });
   assert.deepEqual(failures, []);
 });
