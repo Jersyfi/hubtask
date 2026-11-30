@@ -7,7 +7,7 @@
   // Alt+↑ and Alt+↓ on the focused row, a list's rank keys (§10.3, WCAG 2.5.7), which write every
   // frame's `slide`.
   import { tick } from 'svelte';
-  import { IconButton, Input, Kbd, Menu, type MenuItem } from '@hubtask/design-system/components';
+  import { IconButton, Input, Kbd, Menu, handleEscape, type MenuItem } from '@hubtask/design-system/components';
   import { box, fit, withinFrame, type Element } from '@hubtask/whiteboard';
 
   import { t } from '../../../i18n/i18n.svelte.ts';
@@ -62,9 +62,22 @@
     void move(frame, event.key === 'ArrowUp' ? -1 : 1);
   }
 
-  function renamed(frame: Element, keeps: boolean) {
+  /** The rename ends; by Enter or Escape the focus goes back to the row, a blur leaves it where it went. */
+  async function renamed(frame: Element, keeps: boolean, byKey = false) {
+    if (renaming !== frame.id) return;
     if (keeps && draft.trim() !== (frame.text ?? '')) store.model.update(frame.id, { text: draft.trim() });
     renaming = undefined;
+    if (!byKey) return;
+    await tick();
+    document.querySelector<HTMLElement>(`[data-board-frame-row="${frame.id}"]`)?.focus();
+  }
+
+  /** Escape closes one layer: an open row menu first, the pane only after (design-system.md §6). */
+  function listKey(event: KeyboardEvent) {
+    if (event.key === 'Escape' && handleEscape(event.key)) {
+      event.preventDefault();
+      event.stopPropagation();
+    }
   }
 </script>
 
@@ -73,15 +86,16 @@
     {lead[0]}<Kbd size="sm">{keys('frames.up')?.drawn.join(' ')}</Kbd> <Kbd size="sm">{keys('frames.down')?.drawn.join(' ')}</Kbd>{lead[1] ?? ''}
   </p>
 {/if}
-<ol class="rows" aria-label={t('app.whiteboards.frames')}>
+<!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
+<ol class="rows" aria-label={t('app.whiteboards.frames')} onkeydown={listKey}>
   {#each frames as frame, at (frame.id)}
     <li class="item" class:current={store.selected.includes(frame.id)}>
       {#if renaming === frame.id}
         <span class="number">{at + 1}</span>
         <!-- svelte-ignore a11y_autofocus -->
         <Input size="sm" label={t('app.whiteboards.frame_title')} bind:value={draft} maxlength={200} autofocus
-          onkeydown={(event: KeyboardEvent) => { if (event.key === 'Enter') renamed(frame, true); else if (event.key === 'Escape') { event.stopPropagation(); renamed(frame, false); } }}
-          onblur={() => renamed(frame, true)} />
+          onkeydown={(event: KeyboardEvent) => { if (event.key === 'Enter') void renamed(frame, true, true); else if (event.key === 'Escape') { event.stopPropagation(); void renamed(frame, false, true); } }}
+          onblur={() => void renamed(frame, true)} />
       {:else}
         <button type="button" class="row choice" data-board-frame-row={frame.id} aria-keyshortcuts={store.writable ? 'Alt+ArrowUp Alt+ArrowDown' : undefined}
           onclick={() => { store.view = fit(store.view, box(frame)); store.choose([frame.id]); }} onkeydown={(event) => rowKey(event, frame)}>

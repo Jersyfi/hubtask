@@ -951,14 +951,14 @@ test('chromium: the frames pane presents the frames in order and reorders them b
   assert.deepEqual(failures, []);
 });
 
-test('chromium: renaming a locked frame in the frames pane offers no field and says the lock refuses it (W-10)', async (t) => {
+test('chromium: renaming a locked frame in the frames pane offers no field and says the lock refuses it; a rename gives the focus back to its row, and Escape closes one layer (W-10)', async (t) => {
   const browser = await sharedChromium(t);
   const frames = [
     { id: 'fa', kind: 'FRAME', x: 0, y: 0, width: 400, height: 300, text: 'Alpha', locked: true },
     { id: 'fb', kind: 'FRAME', x: 600, y: 0, width: 400, height: 300, text: 'Beta' },
     { id: 'in-b', kind: 'STICKY', x: 640, y: 40, width: 160, height: 140, text: 'In Beta', color_token: 'green' },
   ];
-  const { page, context, failures } = await open(browser, { elements: frames });
+  const { page, context, failures, saved } = await open(browser, { elements: frames });
   t.after(() => context.close());
   await page.locator('[data-board-sheet=frames]').click();
   const pane = page.locator('[data-board-part=frames]');
@@ -971,6 +971,19 @@ test('chromium: renaming a locked frame in the frames pane offers no field and s
   await pane.getByRole('button', { name: 'More for Beta' }).click();
   await page.getByRole('menuitem', { name: /^Rename/u }).click();
   await pane.getByRole('textbox').waitFor({ timeout: 5_000 });
+  await pane.getByRole('textbox').fill('Gamma');
+  await page.keyboard.press('Enter');
+  await patched(page);
+  assert.equal(savedOf(saved).fb.text, 'Gamma', 'the new name was not saved');
+  assert.equal(await page.evaluate(() => document.activeElement?.getAttribute('data-board-frame-row')), 'fb', 'the focus did not go back to the renamed row');
+  // One Escape closes the open row menu and leaves the pane open; the next closes the pane.
+  await pane.getByRole('button', { name: 'More for Gamma' }).click();
+  await page.getByRole('menuitem', { name: /^Rename/u }).waitFor({ timeout: 5_000 });
+  await page.keyboard.press('Escape');
+  await page.getByRole('menuitem', { name: /^Rename/u }).waitFor({ state: 'detached', timeout: 5_000 });
+  assert.equal(await pane.count(), 1, 'Escape on the row menu closed the pane too');
+  await page.keyboard.press('Escape');
+  await pane.waitFor({ state: 'detached', timeout: 5_000 });
   assert.deepEqual(failures, []);
 });
 

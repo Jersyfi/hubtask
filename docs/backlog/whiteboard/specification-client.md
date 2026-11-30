@@ -1035,7 +1035,8 @@ keyboard way, move the side of a turned object that faces the arrow on the scree
 object's own axis nearest the arrow's, and the opposite side stays (`sizedByKey`). `Board.update` takes a locked frame's `slide` beside its lock:
 the frames' order changes nothing drawn, and a locked frame would otherwise stop the pane from
 numbering the frames. Dragging a row of the frames pane is not built; *Move up*, *Move down* and
-Alt+↑/↓ are.
+Alt+↑/↓ are. Undo and redo are the board's keys (§11.4 gives them *the board*): pressed in the
+frames pane they do nothing; after a rename by Enter or Escape the focus is back on the row.
 
 ### 5.8 Making the next object from the chosen one
 
