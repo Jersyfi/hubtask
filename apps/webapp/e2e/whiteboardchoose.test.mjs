@@ -860,7 +860,25 @@ test('chromium: a frame dragged by its name carries what lies wholly in it; a fr
   t.after(() => context.close());
   // The frame's name stands above its box at -40, -60.
   const release = await drag(page, { x: 0, y: -72 }, { x: 100, y: -22 });
+  // While dragged (scene frames): the frame drawn at its new place with its edge, it and its notes
+  // lifted, its old place dashed.
+  const moving = await canvas.evaluate((svg) => {
+    const carried = [...svg.querySelectorAll('[data-board-carried]')];
+    const frame = carried.map((g) => g.querySelector('g.frame > path')).find(Boolean);
+    const left = svg.querySelector('[data-board-left-place]');
+    return {
+      edge: frame ? getComputedStyle(frame).stroke : 'none',
+      lifted: carried.map((g) => getComputedStyle(g.querySelector('path')).filter).filter((f) => f && f !== 'none').length,
+      count: carried.length,
+      left: left ? [Number(left.getAttribute('x')), Number(left.getAttribute('y')), Number(left.getAttribute('width'))] : undefined,
+    };
+  });
+  assert.notEqual(moving.edge, 'none', 'the dragged frame draws no edge');
+  assert.equal(moving.count, 3, 'the frame and its two notes are not drawn as carried');
+  assert.equal(moving.lifted, 3, 'what the frame carries is not lifted');
+  assert.deepEqual(moving.left, [-40, -60, 520], 'the frame\'s old place is not drawn dashed');
   await release();
+  assert.equal(await canvas.locator('[data-board-left-place]').count(), 0, 'the old place stayed after the drop');
   await patched(page);
   let byId = savedOf(saved);
   assert.deepEqual([byId.f1.x, byId.f1.y], [60, -10], 'the frame did not move with its name');
@@ -1058,6 +1076,8 @@ test('chromium: a note dragged beside two others snaps to the gap between them a
   t.after(() => context.close());
   // Dropped 3 past a gap of 24 after Two, and 2 below the row: it snaps to x 248.
   const release = await drag(page, { x: 450, y: 240 }, { x: 301, y: 42 });
+  // The moving note is lifted (scene arrange).
+  assert.notEqual(await canvas.locator('[data-board-carried] path').first().evaluate((p) => getComputedStyle(p).filter), 'none', 'the moving note is not lifted');
   const marks = await canvas.locator('[data-board-gap]').evaluateAll((all) => all.map((g) => g.getAttribute('data-board-gap')));
   assert.deepEqual(marks, ['24', '24'], 'the equal gaps are not drawn while moving');
   await release();

@@ -423,7 +423,7 @@
     view={store.view}
     isLifted={store.view.zoom >= LIFTED_FROM}
     isGridOn={store.isGridOn}
-    isMoving={gesture?.kind === 'move' && !gesture.isStill}
+    moving={gesture?.kind === 'move' && !gesture.isStill ? { ids: new Set(gesture.ids ?? store.selected), by: gesture.sent ?? { x: 0, y: 0 } } : undefined}
     {shown}
     {ctx}
     votes={results.counts}

@@ -40,8 +40,11 @@
     /** Where an object's vote count stands: aside from a pin at the same corner. */
     voteX: (e: Element) => number;
     guides: readonly Guide[];
-    /** A choice is being moved: a chosen frame keeps its edge, which the hidden selection box drew. */
-    isMoving: boolean;
+    /**
+     * A choice being moved, with what it carries, and how far it went: what moves is drawn lifted,
+     * a moved frame keeps its edge and its old place is drawn dashed (scene frames, S-7).
+     */
+    moving: { ids: ReadonlySet<string>; by: Point } | undefined;
     /** The equal gaps a moving choice stands at, with their measure (§5.7). */
     gaps: readonly Gap[];
     /** A frame being drawn by dragging, its two corners on the board. */
@@ -62,7 +65,7 @@
   }
 
   const {
-    view, isLifted, isGridOn, isMoving, shown, ctx, votes, voteX, guides, gaps, framing, drafting, marquee, pen, connecting, handled, isWritable, onhandle, pins, openThread, onpin, peers,
+    view, isLifted, isGridOn, moving, shown, ctx, votes, voteX, guides, gaps, framing, drafting, marquee, pen, connecting, handled, isWritable, onhandle, pins, openThread, onpin, peers,
   }: Props = $props();
 
   const RENDERERS: Record<ElementKind, Component<{ element: Element; ctx: RenderContext }>> = {
@@ -70,7 +73,7 @@
   };
 </script>
 
-<g class="layers" class:lifted={isLifted} class:moving={isMoving}>
+<g class="layers" class:lifted={isLifted} class:moving={!!moving}>
   <defs>
     <marker id="wb-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
       <path d="M 0 0 L 10 5 L 0 10 z" class="head" />
@@ -89,9 +92,18 @@
   {#if marquee}
     <rect class="marquee-tint" x={Math.min(marquee.from.x, marquee.to.x)} y={Math.min(marquee.from.y, marquee.to.y)} width={Math.abs(marquee.to.x - marquee.from.x)} height={Math.abs(marquee.to.y - marquee.from.y)} />
   {/if}
+  {#if moving}
+    {#each shown.filter((e) => e.kind === 'FRAME' && moving.ids.has(e.id)) as e (e.id)}
+      <rect class="left-place" x={e.x - moving.by.x} y={e.y - moving.by.y} width={e.width} height={e.height} data-board-left-place />
+    {/each}
+  {/if}
   {#each shown as e (e.id)}
     {@const Renderer = rendererOf(e.kind, RENDERERS, Unknown)}
-    <Renderer element={e} {ctx} />
+    {#if moving?.ids.has(e.id)}
+      <g class="carried" data-board-carried><Renderer element={e} {ctx} /></g>
+    {:else}
+      <Renderer element={e} {ctx} />
+    {/if}
     {#if e.locked && e.kind !== 'CONNECTOR'}<LockMark element={e} zoom={view.zoom} />{/if}
     {#if votes.get(e.id)}
       <g class="votes" aria-label={t('app.whiteboards.votes_on', { count: String(votes.get(e.id)) })}>
@@ -120,7 +132,10 @@
     .frame-name { fill: var(--text-secondary); font-size: var(--fs-100); font-weight: var(--fw-semibold); }
     /* Chosen, the selection's outline is the frame's one line and its name stands in the accent (scene select). */
     .frame.chosen > path { stroke: none; }
-    .moving .frame.chosen > path { stroke: var(--accent-primary); stroke-width: 1.5; vector-effect: non-scaling-stroke; }
+    /* Moved, a frame keeps its own edge; the selection's box that drew it is hidden. */
+    .carried > .frame.chosen > path { stroke: var(--border-strong); }
+    /* Where a moved frame stood, dashed (scene frames). */
+    .left-place { fill: none; stroke: var(--border-strong); stroke-dasharray: 6 5; vector-effect: non-scaling-stroke; pointer-events: none; }
     .frame.chosen .frame-name { fill: var(--accent-primary); }
     .frame-glyph { color: var(--text-secondary); stroke-width: var(--bw-ring); }
     .frame.chosen .frame-glyph { color: var(--accent-primary); }
@@ -179,4 +194,6 @@
      shape takes. A filter on thousands of shapes costs frames, so it is drawn only where the
      words are (§4.7). */
   .layers.lifted :global(.sticky > path:first-child) { filter: drop-shadow(var(--shadow-lift-near)) drop-shadow(var(--shadow-lift-far)); }
+  /* What a drag moves is lifted at any zoom: only those few objects take the filter. */
+  .layers :global(.carried > :is(.object, .frame, .card) > path:first-child) { filter: drop-shadow(var(--shadow-lift-near)) drop-shadow(var(--shadow-lift-far)); }
 </style>
