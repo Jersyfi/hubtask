@@ -269,8 +269,6 @@ func retentionStateResponse(value any) *openapi.RetentionState {
 	return state
 }
 
-// entryParentRefResponse draws a parent in another place or a group's head: an unavailable one
-// carries nothing but that it is unavailable.
 // partsInHub is one hub of EntryPartsIn, which the generator declares inline.
 type partsInHub = struct {
 	ColorToken *string            `json:"color_token,omitempty"`
@@ -299,6 +297,8 @@ func entryPartsInResponse(in usecase.Output) *openapi.EntryPartsIn {
 	return out
 }
 
+// entryParentRefResponse draws a parent in another place or a group's head: an unavailable one
+// carries nothing but that it is unavailable.
 func entryParentRefResponse(ref usecase.Output) *openapi.EntryParentRef {
 	available, _ := ref["available"].(bool)
 	out := &openapi.EntryParentRef{Available: available}
