@@ -4,7 +4,8 @@
   // An object's words as laid out (specification-client.md §4.3): one text per line at its
   // baseline, one span per run at its measured place, so the lines are the layout's whatever the
   // browser would break. Far out each line is a bar (§4.7). A link is a link where the board can
-  // follow one; a chip is its name on a sunken pill.
+  // follow one - a reader with a click, a writer with Ctrl/⌘ and a click - and names its address;
+  // a chip is its name on a sunken pill.
   import { CHIP_INSET, CHIP_ROUND, type TextLayout } from '@hubtask/whiteboard';
 
   interface Props {
@@ -17,9 +18,12 @@
     ink?: string | undefined;
     /** Links can be followed: not in a picture of the board. */
     isLive?: boolean;
+    /** A writer's click chooses the object: only Ctrl/⌘ and a click follow the link (§4.3). */
+    needsModifier?: boolean;
   }
 
-  const { layout, originX: left, originY: top, detail, ink, isLive = false }: Props = $props();
+  const { layout, originX: left, originY: top, detail, ink, isLive = false, needsModifier = false }: Props = $props();
+  const follow = (event: MouseEvent) => { if (needsModifier && !event.ctrlKey && !event.metaKey) event.preventDefault(); };
   const size = $derived(layout.size);
 </script>
 
@@ -40,7 +44,7 @@
     <text class="words laid" y={top + line.baseline} style:font-size={`${size}px`} style:fill={ink}>
       {#each line.runs as run, k (k)}
         {#if run.run.href && isLive}
-          <a href={run.run.href} target="_blank" rel="noopener noreferrer"><tspan x={left + run.x} class="link" class:bold={run.run.bold} class:italic={run.run.italic} class:strike={run.run.strike}>{run.text}</tspan></a>
+          <a href={run.run.href} target="_blank" rel="noopener noreferrer" onclick={follow}><title>{run.run.href}</title><tspan x={left + run.x} class="link" class:bold={run.run.bold} class:italic={run.run.italic} class:strike={run.run.strike}>{run.text}</tspan></a>
         {:else}
           <tspan
             x={left + run.x + (run.run.chip ? CHIP_INSET * size : 0)}

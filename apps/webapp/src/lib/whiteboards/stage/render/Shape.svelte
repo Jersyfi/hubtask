@@ -16,7 +16,7 @@
     {@const detail = ctx.detail(textSizeOf(e), Math.min(e.width, e.height))}
     {#if detail !== 'none'}
       {@const layout = ctx.layout(e, detail)}
-      <Words {layout} originX={wordsBox(e).left} originY={wordsTop(e, layout)} {detail} isLive={!ctx.isWritable} />
+      <Words {layout} originX={wordsBox(e).left} originY={wordsTop(e, layout)} {detail} isLive needsModifier={ctx.isWritable} />
     {/if}
   {/if}
 </g>

@@ -15,7 +15,7 @@
   {#if ctx.editing !== e.id}
     {@const by = ctx.makerName(e)}
     {@const detail = ctx.detail(textSizeOf(e), Math.min(e.width, e.height))}
-    {#if e.text && detail !== 'none'}<Words layout={ctx.layout(e, detail)} originX={e.x} originY={e.y} {detail} isLive={!ctx.isWritable} />{/if}
+    {#if e.text && detail !== 'none'}<Words layout={ctx.layout(e, detail)} originX={e.x} originY={e.y} {detail} isLive needsModifier={ctx.isWritable} />{/if}
     {#if by && detail === 'words'}<text x={e.x + 12} y={e.y + e.height - 12} class="maker" data-note-maker={ctx.makerOf(e.id)}>{by}</text>{/if}
   {/if}
 </g>

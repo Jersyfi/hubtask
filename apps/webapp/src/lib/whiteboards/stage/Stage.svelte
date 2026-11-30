@@ -192,6 +192,10 @@
   }
 
   function down(event: PointerEvent) {
+    // A link in an object's words (§4.3): a reader follows it with a click, a writer with Ctrl/⌘ and a
+    // click, which chooses nothing; the board does not take the pointer, so the link gets its click.
+    const link = event.target instanceof Element ? event.target.closest('a[href]') : null;
+    if (link && event.button === 0 && (!store.writable || event.ctrlKey || event.metaKey)) return;
     if (event.pointerType !== 'mouse') store.hasTouched = true;
     if (store.editing) store.commitEdit();
     if (presence.following !== undefined) presence.following = undefined;
