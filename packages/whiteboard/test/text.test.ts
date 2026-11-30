@@ -189,3 +189,17 @@ test('words as the server stores them: normal form, LF, no NUL, counted in chara
   assert.equal(MAX_TEXT_RUNES, 2000);
   assert.equal(runeCount('é'.repeat(2000)), 2000, 'a combining mark counts after the normal form joins it');
 });
+
+test('the export draws the lines the screen draws: the same words on the same lines at the same places', async () => {
+  const { toSvg } = await import('../src/index.ts');
+  const note: Element = { id: 'n', kind: 'STICKY', x: 40, y: 60, width: 200, height: 160, text: 'Mittwoch ohne Termine – **ab Sprint 25** ausprobieren und nach zwei Wochen prüfen\n- eins\n- zwei', text_size: 18, text_align: 'CENTER' };
+  const screen = layoutOf(note, fixed);
+  const svg = toSvg([note], { title: 't', unavailable: '-', colours: { paper: 'p', ink: 'i', line: 'l', surface: 's', label: () => undefined }, layout: (e) => layoutOf(e, fixed) });
+  const exported = [...svg.matchAll(/<text y="([\d.]+)" font-size="18"[^>]*>(.*?)<\/text>/gu)].map((m) => ({ y: Number(m[1]), words: [...(m[2] ?? '').matchAll(/<tspan x="([\d.]+)"[^>]*>(.*?)<\/tspan>/gu)].map((s) => [Number(s[1]), s[2]]) }));
+  assert.equal(exported.length, screen.lines.length);
+  screen.lines.forEach((line, i) => {
+    assert.equal(exported[i]?.y, Math.round((60 + line.baseline) * 10) / 10);
+    assert.deepEqual(exported[i]?.words, line.runs.map((run) => [Math.round((40 + run.x) * 10) / 10, run.text]));
+  });
+  assert.match(svg, /<tspan x="[\d.]+" font-weight="600">Sprint 25/u, 'bold is drawn bold');
+});

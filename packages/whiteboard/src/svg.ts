@@ -12,6 +12,7 @@ import { penWidth, strokePath } from './draw.ts';
 import { bounds, connectorPath, labelPoint } from './geometry.ts';
 import { turnTransform } from './rotation.ts';
 import { isKnownKind, type Element } from './scene.ts';
+import { layoutOf, wordsBox, wordsTop, type Measurer, type TextLayout } from './text.ts';
 
 /** The outline of a sticky note, a shape, a frame or a card, as an SVG path. */
 export function outlinePath(e: Element): string {
@@ -72,6 +73,14 @@ export interface PictureOptions {
   media?: (mediaId: string) => { href?: string; name?: string } | undefined;
   /** The words an object of a kind this client does not know is drawn with, in its place. */
   unknown?: string;
+  /**
+   * A note's, a shape's and a text's words laid out as the screen lays them out
+   * (`specification-client.md` §4.6): the same lines at the same size. Without it, a measurer
+   * that counts characters lays them out.
+   */
+  layout?: (e: Element) => TextLayout;
+  /** The font family the words are drawn in, the screen's. */
+  fontFamily?: string;
   margin?: number;
 }
 
@@ -149,6 +158,33 @@ function words(text: string, x: number, y: number, width: number, size: number, 
     .join('');
 }
 
+/** Counts characters, for a picture made where nothing measures. */
+const COUNTED: Measurer = { epoch: 0, width: (text, font) => [...text].length * font.size * (font.bold ? 0.6 : 0.55) };
+
+/** A laid-out text as SVG: one text per line, one span per run at its measured place (§4.6). */
+function laidOut(layout: TextLayout, left: number, top: number, ink: string, sunken: string): string {
+  const out: string[] = [];
+  const size = layout.size;
+  for (const line of layout.lines) {
+    const y = top + line.baseline;
+    if (line.marker !== undefined && line.markerX !== undefined) out.push(`<text x="${n1(left + line.markerX)}" y="${n1(y)}" font-size="${size}" fill="${ink}">${escape(line.marker)}</text>`);
+    for (const run of line.runs) {
+      if (run.run.chip) out.push(`<rect x="${n1(left + run.x)}" y="${n1(y - 0.95 * size)}" width="${n1(run.width)}" height="${n1(1.25 * size)}" rx="${n1(0.3 * size)}" fill="${sunken}"/>`);
+    }
+    const spans = line.runs.map((run) => {
+      const marks = [
+        run.run.bold ? ' font-weight="600"' : '', run.run.italic ? ' font-style="italic"' : '',
+        run.run.strike || run.run.href ? ` text-decoration="${run.run.strike ? 'line-through' : 'underline'}"` : '',
+      ].join('');
+      return `<tspan x="${n1(left + run.x + (run.run.chip ? 0.4 * size : 0))}"${marks}>${escape(run.text)}</tspan>`;
+    }).join('');
+    if (spans) out.push(`<text y="${n1(y)}" font-size="${size}" fill="${ink}" xml:space="preserve">${spans}</text>`);
+  }
+  return out.join('');
+}
+
+const n1 = (value: number) => Math.round(value * 10) / 10;
+
 /** A web link's host, what its card is headed by; the address itself where it has none. */
 export function linkHost(address: string): string {
   try {
@@ -169,6 +205,12 @@ export function toSvg(elements: readonly Element[], options: PictureOptions): st
   const height = area.bottom - area.top + 2 * margin;
   const byId = new Map(elements.map((e) => [e.id, e]));
   const parts: string[] = [];
+  const layout = options.layout ?? ((e: Element) => layoutOf(e, COUNTED));
+  const ownWords = (e: Element, ink: string) => {
+    if (!e.text) return;
+    const laid = layout(e);
+    parts.push(laidOut(laid, wordsBox(e).left, wordsTop(e, laid), ink, colours.surface));
+  };
   for (const e of elements) {
     const from = parts.length;
     drawn(e);
@@ -205,7 +247,7 @@ export function toSvg(elements: readonly Element[], options: PictureOptions): st
         break;
       }
       case 'TEXT':
-        parts.push(words(e.text ?? '', e.x, e.y, e.width, 16, colours.ink));
+        ownWords(e, (e.color_token && colours.labelInk?.(e.color_token)) || colours.ink);
         break;
       case 'CARD': {
         const shown = e.target ? options.card?.(e.target.id) : undefined;
@@ -248,19 +290,14 @@ export function toSvg(elements: readonly Element[], options: PictureOptions): st
       }
       default:
         parts.push(`<path d="${outlinePath(e)}" fill="${fill}" stroke="${e.kind === 'SHAPE' ? colours.ink : 'none'}"/>`);
-        if (e.text && e.kind === 'SHAPE') {
-          const placed = shapeWords(e, e.text, 14);
-          for (const row of placed.rows) {
-            parts.push(`<text x="${placed.x}" y="${row.y}" font-size="14" fill="${colours.ink}" text-anchor="middle">${escape(row.text)}</text>`);
-          }
-        } else if (e.text) parts.push(words(e.text, e.x + 12, e.y + 4, e.width - 24, 14, colours.ink));
+        ownWords(e, colours.ink);
     }
   }
   const arrow = (id: string, orient: string) =>
     `<marker id="${id}" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="${orient}">` +
     `<path d="M 0 0 L 10 5 L 0 10 z" fill="${colours.line}"/></marker>`;
   return (
-    `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${left} ${top} ${width} ${height}" width="${Math.ceil(width)}" height="${Math.ceil(height)}" font-family="sans-serif">` +
+    `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${left} ${top} ${width} ${height}" width="${Math.ceil(width)}" height="${Math.ceil(height)}" font-family="${escape(options.fontFamily ?? 'sans-serif')}">` +
     `<title>${escape(options.title)}</title><defs>${arrow('arrow', 'auto')}${arrow('arrow-start', 'auto-start-reverse')}</defs>` +
     `<rect x="${left}" y="${top}" width="${width}" height="${height}" fill="${colours.paper}"/>${parts.join('')}</svg>`
   );

@@ -31,6 +31,8 @@ export const SIZE_NAMES: Readonly<Record<number, 'S' | 'M' | 'L' | 'XL'>> = { 12
 
 /** A line's height as a share of the size (as the export always drew it). */
 export const LINE_HEIGHT = 1.3;
+/** A list item's words stand this many sizes in from the line's start, after its marker. */
+export const LIST_INDENT = 1.5;
 
 /** Words drawn smaller than this many screen pixels are drawn as bars (§4.7). */
 export const FAR_OUT_PX = 6;
@@ -269,7 +271,7 @@ export function layoutText(markdown: string, box: TextBox, measure: Measurer, ch
   for (const paragraph of runsOf(markdown)) {
     const marker = paragraph.list ? (paragraph.list.kind === 'bullet' ? '•' : `${paragraph.list.n}.`) : undefined;
     const markerWidth = marker ? measure.width(marker, { size }) : 0;
-    const indent = marker ? Math.max(1.5 * size, markerWidth + 0.5 * size) : 0;
+    const indent = marker ? Math.max(LIST_INDENT * size, markerWidth + 0.5 * size) : 0;
     const room = Math.max(size, box.width - 2 * padding - indent);
     const words: Piece[][] = [];
     let word: Piece[] = [];

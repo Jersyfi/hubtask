@@ -4,7 +4,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-import { CONNECTOR_REACH, connectorPath, connectorPoints, culled, ends, fit, hit, shapeWords, toSvg, withinFrame, zoomAt, type Element } from '../src/index.ts';
+import { CONNECTOR_REACH, connectorPath, connectorPoints, culled, ends, fit, hit, layoutOf, toSvg, withinFrame, wordsBox, wordsTop, zoomAt, type Element, type Measurer } from '../src/index.ts';
 
 const a: Element = { id: 'a', kind: 'STICKY', x: 0, y: 0, width: 100, height: 100 };
 const b: Element = { id: 'b', kind: 'SHAPE', x: 300, y: 0, width: 100, height: 100 };
@@ -68,7 +68,7 @@ test('a board, a frame or a selection is drawn as an SVG document with its words
     unavailable: 'Not available',
   });
   assert.match(svg, /^<svg xmlns="http:\/\/www.w3.org\/2000\/svg"/);
-  assert.match(svg, />Fish &amp;<\/text>.*>&lt;chips&gt;</);
+  assert.match(svg, />Fish &amp; <\/tspan><\/text>.*>&lt;chips&gt;</, 'each line is its own text, its runs spans');
   assert.match(svg, /fill="amber-colour"/);
   assert.match(svg, /Book the train/);
   assert.match(svg, /trv-12 ✓/);
@@ -130,22 +130,23 @@ test('a connector leaves an ellipse or a diamond at its outline, not at its box'
   assert.ok(Math.abs(onEllipse.x - (60 + 60 / Math.SQRT2)) < 0.01 && Math.abs(onEllipse.y - onEllipse.x) < 0.01, JSON.stringify(onEllipse));
 });
 
-test('a shape\'s words stand centred inside its outline', () => {
-  const diamond: Element = { id: 'd', kind: 'SHAPE', shape: 'DIAMOND', x: 0, y: 0, width: 220, height: 140 };
-  const placed = shapeWords(diamond, 'Passkey vorhanden?', 14);
-  assert.equal(placed.x, 110, 'centred across');
-  assert.ok(placed.width <= 110, `inside the diamond's middle: ${placed.width}`);
-  for (const row of placed.rows) assert.ok(row.text.length * 14 * 0.55 <= placed.width, `"${row.text}" fits ${placed.width}`);
-  const first = placed.rows[0]?.y ?? 0;
-  const last = placed.rows.at(-1)?.y ?? 0;
-  assert.ok(first > 40 && last < 100, `centred down: ${first}..${last}`);
-  const ellipse: Element = { id: 'e', kind: 'SHAPE', shape: 'ELLIPSE', x: 0, y: -360, width: 180, height: 90 };
-  const begin = shapeWords(ellipse, 'Kunde öffnet App', 14);
-  assert.equal(begin.x, 90);
-  assert.ok(begin.width <= 180 / Math.SQRT2, `${begin.width}`);
-  assert.ok(begin.rows.length >= 1 && begin.rows.every((r) => r.y > -360 + 20 && r.y < -360 + 80), JSON.stringify(begin.rows));
-  const svg = toSvg([{ ...ellipse, text: 'Kunde öffnet App' }], { title: 't', colours: { paper: 'p', ink: 'i', line: 'l', surface: 's', label: () => undefined }, unavailable: '-', margin: 0 });
-  assert.match(svg, /text-anchor="middle">Kunde/);
+test('a shape\'s words stand centred inside its outline, on the screen and in the export alike', () => {
+  const counted: Measurer = { epoch: 0, width: (text, font) => [...text].length * font.size * 0.55 };
+  const diamond: Element = { id: 'd', kind: 'SHAPE', shape: 'DIAMOND', x: 0, y: 0, width: 220, height: 140, text: 'Passkey vorhanden?' };
+  const inner = wordsBox(diamond);
+  assert.ok(inner.left >= 55 && inner.left + inner.width <= 165, `inside the diamond's middle: ${inner.left}..${inner.left + inner.width}`);
+  const laid = layoutOf(diamond, counted);
+  for (const line of laid.lines) {
+    assert.ok(line.width <= inner.width, `a line fits ${inner.width}`);
+    assert.ok(Math.abs(inner.left + line.x + line.width / 2 - 110) < 0.01, 'centred across');
+  }
+  const top = wordsTop(diamond, laid);
+  assert.ok(top + laid.lines[0]!.baseline > 40 && top + laid.lines.at(-1)!.baseline < 100, 'centred down');
+  const ellipse: Element = { id: 'e', kind: 'SHAPE', shape: 'ELLIPSE', x: 0, y: -360, width: 180, height: 90, text: 'Kunde öffnet App' };
+  const svg = toSvg([ellipse], { title: 't', colours: { paper: 'p', ink: 'i', line: 'l', surface: 's', label: () => undefined }, unavailable: '-', margin: 0, layout: (e) => layoutOf(e, counted) });
+  const ellipseLaid = layoutOf(ellipse, counted);
+  const first = ellipseLaid.lines[0]!;
+  assert.match(svg, new RegExp(`<text y="${Math.round((wordsTop(ellipse, ellipseLaid) + first.baseline) * 10) / 10}" font-size="14"[^>]*><tspan x="${Math.round((wordsBox(ellipse).left + first.x) * 10) / 10}">Kunde`), 'the export draws the layout\'s lines where the screen draws them');
 });
 
 // A click on a connector inside a frame chose the frame behind it: connectors were never hit.
