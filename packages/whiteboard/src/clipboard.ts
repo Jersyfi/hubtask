@@ -78,7 +78,8 @@ export function readCopied(text: string): Copied | undefined {
 /**
  * The copied objects as new objects centred at a point: new identifiers, a connector attached to
  * the copies of its ends (an end not copied is left a free point where it was), a group made new
- * so the copy does not join the original's.
+ * so the copy does not join the original's. A copy is not locked: the lock guards the original,
+ * and a locked copy would stay on top of it while the rest of the copy moves (§5.4).
  */
 export function paste(copied: Copied, at: Point, newId: () => string): Element[] {
   const area = bounds(copied.elements);
@@ -93,6 +94,7 @@ export function paste(copied: Copied, at: Point, newId: () => string): Element[]
   };
   return copied.elements.map((e) => {
     const next: Element = { ...structuredClone(e), id: ids.get(e.id) as string, x: e.x + dx, y: e.y + dy };
+    delete next.locked;
     if (e.group) next.group = groupOf(e.group);
     if (e.kind === 'CONNECTOR') {
       next.from = e.from && ids.has(e.from) ? ids.get(e.from) : null;

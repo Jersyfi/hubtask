@@ -217,3 +217,10 @@ test('pasted words holding an object the board cannot keep leave that object out
   });
   assert.deepEqual(readCopied(text)?.elements.map((e) => e.id), ['a', 'ok-line']);
 });
+
+test('a copy of a locked object is not locked, so it moves with the rest of the copy (§5.4)', () => {
+  const copied = copy([{ id: 'a', kind: 'STICKY', x: 0, y: 0, width: 100, height: 100, locked: true }, { id: 'b', kind: 'STICKY', x: 200, y: 0, width: 100, height: 100 }], ['a', 'b']);
+  const pasted = paste(copied, { x: 150, y: 50 }, (() => { let n = 0; return () => `n${(n += 1)}`; })());
+  assert.deepEqual(pasted.map((e) => [e.id, e.locked]), [['n1', undefined], ['n2', undefined]]);
+  assert.equal(copied.elements[0]?.locked, true, 'the copied words lost the original\'s lock');
+});
