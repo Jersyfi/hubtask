@@ -16781,7 +16781,7 @@
   "app.whiteboards.distribute_y": "Senkrecht verteilen",
   "app.whiteboards.arranged": "{count} Objekte geordnet.",
   "app.whiteboards.frames_count": "Rahmen · {count}",
-  "app.whiteboards.frames_order": "In dieser Reihenfolge präsentiert. ⋯ ordnet um, ebenso {keys} auf einer Zeile.",
+  "app.whiteboards.frames_order": "In dieser Reihenfolge präsentiert. Ziehen ordnet um, ebenso ⋯ und {keys} auf einer Zeile.",
   "app.whiteboards.frame_rename": "Umbenennen",
   "app.whiteboards.frame_up": "Nach oben",
   "app.whiteboards.frame_down": "Nach unten",

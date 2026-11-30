@@ -4,10 +4,10 @@
   // The frames' part of the pane (the concept's §6.6, scene frames): the frames in the order they
   // are presented, each with its number, its picture, its name and how many objects it holds; a
   // press fits one. A writer renames one in place and moves it up or down by its row's ⋯ or by
-  // Alt+↑ and Alt+↓ on the focused row, a list's rank keys (§10.3, WCAG 2.5.7), which write every
-  // frame's `slide`.
+  // Alt+↑ and Alt+↓ on the focused row, a list's rank keys (§10.3, WCAG 2.5.7), or drags a row by
+  // its grip, with a mouse, a pen or a finger; each writes every frame's `slide` as one step.
   import { tick } from 'svelte';
-  import { IconButton, Input, Kbd, Menu, handleEscape, type MenuItem } from '@hubtask/design-system/components';
+  import { Icon, IconButton, Input, Kbd, Menu, boundariesOf, dropIndex, handleEscape, hasLeftTheHandle, type MenuItem } from '@hubtask/design-system/components';
   import { box, fit, withinFrame, type Element } from '@hubtask/whiteboard';
 
   import { t } from '../../../i18n/i18n.svelte.ts';
@@ -72,6 +72,33 @@
     document.querySelector<HTMLElement>(`[data-board-frame-row="${frame.id}"]`)?.focus();
   }
 
+  /** A row dragged by its grip: where it was pressed, how far it went, and where it would land. */
+  let dragging = $state<{ id: string; pointer: number; startY: number; by: number; to: number; isAway: boolean } | undefined>(undefined);
+  let list = $state<HTMLOListElement | null>(null);
+
+  function gripDown(event: PointerEvent, frame: Element, at: number) {
+    if (!store.writable || event.button !== 0) return;
+    event.preventDefault();
+    (event.currentTarget as HTMLElement).setPointerCapture(event.pointerId);
+    dragging = { id: frame.id, pointer: event.pointerId, startY: event.clientY, by: 0, to: at, isAway: false };
+  }
+
+  function gripMove(event: PointerEvent) {
+    if (!dragging || event.pointerId !== dragging.pointer) return;
+    const isAway = dragging.isAway || hasLeftTheHandle({ x: 0, y: dragging.startY }, { x: 0, y: event.clientY });
+    // The rows as they stand: the dragged one is only drawn moved, so the places stay put.
+    const rows = [...(list?.querySelectorAll<HTMLElement>(':scope > li') ?? [])].map((row) => row.getBoundingClientRect());
+    const extents = rows.map((r) => ({ start: r.top, end: r.bottom }));
+    dragging = { ...dragging, isAway, by: event.clientY - dragging.startY, to: dropIndex(event.clientY, boundariesOf(extents)) };
+  }
+
+  function gripUp(event: PointerEvent) {
+    if (!dragging || event.pointerId !== dragging.pointer) return;
+    const { id, to, isAway } = dragging;
+    dragging = undefined;
+    if (isAway) store.placeFrame(id, to);
+  }
+
   /** Escape closes one layer: an open row menu first, the pane only after (design-system.md §6). */
   function listKey(event: KeyboardEvent) {
     if (event.key === 'Escape' && handleEscape(event.key)) {
@@ -87,9 +114,17 @@
   </p>
 {/if}
 <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
-<ol class="rows" aria-label={t('app.whiteboards.frames')} onkeydown={listKey}>
+<ol class="rows" aria-label={t('app.whiteboards.frames')} onkeydown={listKey} bind:this={list}>
   {#each frames as frame, at (frame.id)}
-    <li class="item" class:current={store.selected.includes(frame.id)}>
+    {@const isDragged = dragging?.id === frame.id && dragging.isAway}
+    <li class="item" class:current={store.selected.includes(frame.id)} class:dragged={isDragged} class:drop-before={!!dragging?.isAway && !isDragged && dragging.to === at && dragging.to < frames.findIndex((e) => e.id === dragging?.id)}
+      class:drop-after={!!dragging?.isAway && !isDragged && dragging.to === at && dragging.to > frames.findIndex((e) => e.id === dragging?.id)}
+      style:translate={isDragged ? `0 ${dragging?.by ?? 0}px` : undefined}>
+      {#if store.writable}
+        <!-- The grip is the pointer's way; the keys and ⋯ are the others (WCAG 2.5.7). -->
+        <span class="grip" aria-hidden="true" data-board-frame-grip={frame.id}
+          onpointerdown={(event) => gripDown(event, frame, at)} onpointermove={gripMove} onpointerup={gripUp} onpointercancel={() => (dragging = undefined)}><Icon name="grip-vertical" size="sm" /></span>
+      {/if}
       {#if renaming === frame.id}
         <span class="number">{at + 1}</span>
         <!-- svelte-ignore a11y_autofocus -->
@@ -123,6 +158,12 @@
   .rows { display: grid; gap: var(--sp-050); margin: 0; padding: 0; list-style: none; }
   .item { display: flex; align-items: center; gap: var(--sp-050); padding-inline-end: var(--sp-050); border: var(--bw-hairline) solid var(--border-subtle); border-radius: var(--r-md); background: var(--bg-surface); }
   .item.current { border-color: var(--accent-primary); background: var(--accent-primary-subtle); }
+  /* A row being dragged is lifted and offset, as scene frames draws it; the place it lands is marked. */
+  .item.dragged { position: relative; z-index: var(--z-raised); border-color: var(--accent-primary); box-shadow: var(--shadow-overlay); }
+  .item.drop-before { box-shadow: 0 calc(-1 * var(--bw-ring)) 0 var(--accent-primary); }
+  .item.drop-after { box-shadow: 0 var(--bw-ring) 0 var(--accent-primary); }
+  .grip { display: inline-flex; flex: none; margin-inline-start: var(--sp-050); color: var(--text-subtle); cursor: grab; touch-action: none; }
+  .item.dragged .grip { cursor: grabbing; }
   .row { display: grid; flex: 1 1 auto; grid-template-columns: auto auto 1fr; align-items: center; gap: var(--sp-100); min-inline-size: 0; padding: var(--sp-100); border-radius: var(--r-md); color: var(--text-secondary); }
   .picture { display: block; inline-size: var(--sp-1000); block-size: var(--sp-600); overflow: hidden; border: var(--bw-hairline) solid var(--border-subtle); border-radius: var(--r-sm); background: var(--bg-canvas); }
   .row-text { display: grid; min-inline-size: 0; }

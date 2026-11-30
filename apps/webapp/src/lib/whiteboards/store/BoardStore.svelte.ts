@@ -601,11 +601,15 @@ export class BoardStore {
    * its place, as one step (§10.3): whole numbers from 1, as the server keeps them.
    */
   moveFrame(id: string, step: -1 | 1): void {
+    this.placeFrame(id, this.frames.findIndex((e) => e.id === id) + step);
+  }
+
+  /** Puts a frame at a place in the frames' order, as a dragged row does: every `slide` in one step. */
+  placeFrame(id: string, to: number): void {
     const order = this.frames.slice();
     const at = order.findIndex((e) => e.id === id);
-    const to = at + step;
     const frame = order[at];
-    if (!frame || to < 0 || to >= order.length) return;
+    if (!frame || to < 0 || to >= order.length || to === at) return;
     order.splice(at, 1);
     order.splice(to, 0, frame);
     this.#step(() => order.forEach((e, i) => { if (e.slide !== i + 1) this.model.update(e.id, { slide: i + 1 }); }));

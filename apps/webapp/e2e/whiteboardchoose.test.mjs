@@ -940,7 +940,7 @@ test('chromium: a locked frame dragged by its name moves nothing, not the notes 
   assert.deepEqual(failures, []);
 });
 
-test('chromium: the frames pane presents the frames in order and reorders them by Move up and by Alt+↓ on a row, writing each slide (§10.3)', async (t) => {
+test('chromium: the frames pane presents the frames in order and reorders them by Move up, by Alt+↓ on a row and by dragging a row\'s grip, writing each slide (§10.3)', async (t) => {
   const browser = await sharedChromium(t);
   const frames = [
     { id: 'fa', kind: 'FRAME', x: 0, y: 0, width: 400, height: 300, text: 'Alpha' },
@@ -975,6 +975,25 @@ test('chromium: the frames pane presents the frames in order and reorders them b
   assert.deepEqual([byId.fc.slide, byId.fa.slide, byId.fb.slide], [1, 2, 3], 'Alt+↓ did not write the slides');
   // Alt with an arrow in the pane resizes nothing on the board.
   assert.deepEqual([byId.fa.width, byId.fa.height], [400, 300]);
+
+  // Beta's row dragged by its grip above Gamma's: one step that writes every slide.
+  const grip = await pane.locator('[data-board-frame-grip=fb]').boundingBox();
+  const first = await pane.locator('li').first().boundingBox();
+  await page.mouse.move(grip.x + grip.width / 2, grip.y + grip.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(grip.x + grip.width / 2, first.y + 4, { steps: 8 });
+  assert.equal(await pane.locator('li.dragged').count(), 1, 'the dragged row is not drawn lifted');
+  await page.mouse.up();
+  await page.waitForFunction(() => document.querySelector('[data-board-part=frames] .row-name')?.textContent === 'Beta', null, { timeout: 5_000 });
+  assert.deepEqual(await names(), ['Beta', 'Gamma', 'Alpha']);
+  await patched(page);
+  byId = savedOf(saved);
+  assert.deepEqual([byId.fb.slide, byId.fc.slide, byId.fa.slide], [1, 2, 3], 'the drag did not write the slides');
+  // One undo on the board takes the whole drag back.
+  await page.getByRole('application').focus();
+  await page.keyboard.press('ControlOrMeta+z');
+  await page.waitForFunction(() => document.querySelector('[data-board-part=frames] .row-name')?.textContent === 'Gamma', null, { timeout: 5_000 });
+  assert.deepEqual(await names(), ['Gamma', 'Alpha', 'Beta']);
   assert.deepEqual(failures, []);
 });
 

@@ -16781,7 +16781,7 @@
   "app.whiteboards.distribute_y": "Distribute down",
   "app.whiteboards.arranged": "{count} objects arranged.",
   "app.whiteboards.frames_count": "Frames · {count}",
-  "app.whiteboards.frames_order": "Presented in this order. Move a frame with ⋯ or with {keys} on its row.",
+  "app.whiteboards.frames_order": "Presented in this order. Drag a row to reorder, or use ⋯ or {keys} on a row.",
   "app.whiteboards.frame_rename": "Rename",
   "app.whiteboards.frame_up": "Move up",
   "app.whiteboards.frame_down": "Move down",
