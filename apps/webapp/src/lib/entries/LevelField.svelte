@@ -45,7 +45,10 @@
 </span>
 
 <style>
-  /* #s7: the chip, the button beside it, and offline the reason after them, wrapping as one line. */
+  /*
+   * #s7: the chip, the button beside it, and offline the reason after them where the field leaves
+   * it room; a narrow field puts the reason on a line of its own.
+   */
   .level-field {
     display: flex;
     flex-wrap: wrap;
@@ -54,7 +57,7 @@
   }
 
   .why {
-    flex: 1 1 auto;
+    flex: 1 1 var(--layout-field-sm);
     min-inline-size: 0;
     color: var(--text-secondary);
     font-size: var(--fs-075);
