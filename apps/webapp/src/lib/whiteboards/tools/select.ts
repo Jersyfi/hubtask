@@ -192,7 +192,9 @@ type Side = { readonly width: number; readonly height: number };
  */
 export function resizeFrom(grip: Grip, chosen: readonly Element[]): Gesture | undefined {
   const sized = chosen.filter((e) => e.kind !== 'CONNECTOR' && !e.locked);
-  const items = sized.map(({ id, kind, x, y, width, height, points }) => ({ id, x, y, width, height, ...(kind === 'STROKE' && points ? { points } : {}) }));
+  const items = sized.map((e) => ({
+    id: e.id, x: e.x, y: e.y, width: e.width, height: e.height, ...(e.kind === 'STROKE' && e.points ? { points: e.points } : {}), ...(turnOf(e) !== 0 ? { isTurned: true as const } : {}),
+  }));
   const [one] = sized;
   if (one && sized.length === 1 && turnOf(one) !== 0) return { kind: 'resize', grip, area: localBox(one), items, turn: turnOf(one) };
   const area = bounds(sized);
@@ -279,6 +281,16 @@ export function resized(g: Extract<Gesture, { kind: 'resize' }>, at: Point, worl
   const fromX = grip.includes('w') ? right : left;
   const fromY = grip.includes('n') ? bottom : top;
   const boxes = g.items.map((e) => {
+    if (e.isTurned) {
+      // A turned box pulled unevenly would stop being its rectangle: its centre keeps its share of
+      // the common box, and it scales evenly by the smaller factor, so it stays inside the box.
+      const even = Math.min(sx, sy);
+      const width = Math.max(1, Math.round(e.width * even));
+      const height = Math.max(1, Math.round(e.height * even));
+      const cx = fromX + (e.x + e.width / 2 - holdX) * sx;
+      const cy = fromY + (e.y + e.height / 2 - holdY) * sy;
+      return { id: e.id, x: Math.round(cx - width / 2), y: Math.round(cy - height / 2), width, height };
+    }
     // Scaled from the held side: the far edge of each box keeps its share of the common box.
     const x = Math.round(fromX + (e.x - holdX) * sx);
     const y = Math.round(fromY + (e.y - holdY) * sy);

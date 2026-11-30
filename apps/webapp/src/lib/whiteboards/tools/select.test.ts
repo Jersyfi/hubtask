@@ -4,7 +4,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
-import type { Element, Point } from '@hubtask/whiteboard';
+import { box, type Element, type Point } from '@hubtask/whiteboard';
 
 import { boxed, down, moved, resized, resizeFrom, rotateFrom, rotated, scaledPoints, takesFrame } from './select.ts';
 import { sized } from './place.ts';
@@ -191,4 +191,27 @@ test('a drag sends the pointer\'s distance since the press, however the pressed 
   assert.deepEqual(sent, [40, 40, 40, 40, 40]);
   assert.equal(sent.reduce((a, b) => a + b, 0), 200, 'the moves add up to the pointer\'s way');
   assert.deepEqual(moved(g, { x: 210, y: 10 }, here).effects, [], 'a pointer that stays sends nothing more');
+});
+
+test('several scaled together: a turned one scales evenly by the smaller factor and stays in the common box (§5.2)', () => {
+  // Reported: a note turned 90° among others, pulled across, grew along its own length and out of the box.
+  const other: Element = { id: 'o', kind: 'STICKY', x: 300, y: -50, width: 100, height: 200 };
+  for (const rotation of [0, 30, 90]) {
+    const t: Element = { id: 't', kind: 'STICKY', x: 0, y: 0, width: 200, height: 100, ...(rotation ? { rotation } : {}) };
+    const g = resizeFrom('e', [t, other]);
+    assert.ok(g?.kind === 'resize' && g.turn === undefined);
+    const wide = g.area.right - g.area.left;
+    // The end side pulled to twice the width: across doubled, down unchanged.
+    const args = commandOf(resized(g, { x: g.area.left + 2 * wide, y: 0 }, world()))?.args as { boxes: { id: string; x: number; y: number; width: number; height: number }[] };
+    const after = args.boxes.find((b) => b.id === 't');
+    assert.ok(after);
+    const drawn = box({ ...t, ...after });
+    const room = { left: g.area.left, right: g.area.left + 2 * wide, top: g.area.top, bottom: g.area.bottom };
+    if (rotation === 0) assert.deepEqual([after.width, after.height], [400, 100], 'an unturned note is not stretched across');
+    else assert.deepEqual([after.width, after.height], [200, 100], `turned ${rotation}°, the note was not scaled evenly by the smaller factor`);
+    assert.ok(drawn.left >= room.left - 1 && drawn.right <= room.right + 1 && drawn.top >= room.top - 1 && drawn.bottom <= room.bottom + 1, `turned ${rotation}°, the note left the common box: ${JSON.stringify([drawn, room])}`);
+    // Its centre keeps its share of the common box across.
+    const share = (t.x + t.width / 2 - g.area.left) / wide;
+    assert.ok(Math.abs((after.x + after.width / 2 - g.area.left) / (2 * wide) - share) < 0.01, `turned ${rotation}°, the centre lost its share`);
+  }
 });

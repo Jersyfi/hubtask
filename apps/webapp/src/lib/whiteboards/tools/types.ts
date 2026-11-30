@@ -17,9 +17,9 @@ export type Tool = DockTool | 'LINK';
 export type Grip = 'nw' | 'n' | 'ne' | 'e' | 'se' | 's' | 'sw' | 'w';
 /** A side of an object, where a quick handle stands. */
 export type Side = 'n' | 'e' | 's' | 'w';
-/** An object's box as a resize writes it. */
 /** A box put; a stroke's points with it, scaled as its box is. */
-export interface Placed { id: string; x: number; y: number; width: number; height: number; points?: number[] }
+/** `isTurned`: held at the press for a turned object, which several scaled together scale evenly (§5.2). */
+export interface Placed { id: string; x: number; y: number; width: number; height: number; points?: number[]; isTurned?: true }
 
 /** An object as a turn moves it: its centre, its size and its own turn at the press; `turns` where its kind turns. */
 export interface Turning { id: string; cx: number; cy: number; width: number; height: number; rotation: number; turns: boolean }

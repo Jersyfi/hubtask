@@ -1026,7 +1026,9 @@ today (§4.5). This is the only way the keys can mean both a walk and a tree; th
 object stays and still counts in the choice's box. `SceneIndex.zFor` gives the order commands'
 `z`, and `LiveScene.carried` gives what a frame carries by `SceneIndex.framesHolding`. Several
 turned together turn about their common box's centre, and an object of a kind that does not turn
-is carried round without turning. `Board.update` takes a locked frame's `slide` beside its lock:
+is carried round without turning. Several scaled together, a turned one among them keeps its
+centre's share of the common box and scales evenly by the smaller of the two factors: pulled
+unevenly it would no longer be its rectangle, and so it stays inside the box. `Board.update` takes a locked frame's `slide` beside its lock:
 the frames' order changes nothing drawn, and a locked frame would otherwise stop the pane from
 numbering the frames. Dragging a row of the frames pane is not built; *Move up*, *Move down* and
 Alt+↑/↓ are.
