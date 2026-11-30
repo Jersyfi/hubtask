@@ -10,7 +10,7 @@
 
 import { values } from '@hubtask/design-system';
 import type { WhiteboardChange } from '@hubtask/sync-engine';
-import { SCENE_VERSION, box, withinFrame, type Colours, type Element } from '@hubtask/whiteboard';
+import { SCENE_VERSION, box, withinFrame, type Chip, type Colours, type Element } from '@hubtask/whiteboard';
 
 export const liveBoardPath = (boardId: string) => `/realtime/documents/whiteboard/${encodeURIComponent(boardId)}`;
 
@@ -97,6 +97,22 @@ export function linkAddress(typed: string): string | undefined {
   } catch {
     return undefined;
   }
+}
+
+/**
+ * A chip's name (`specification-client.md` §4.3): a person's, else the mention's own label; an
+ * entry's key or title as the reader may see it, else the words for one out of reach. The board,
+ * its read-only view and what a screen reader hears name a chip so.
+ */
+export function chipLabel(ref: Chip, entry: (id: string) => { available?: boolean; key?: string | null; title?: string | null } | undefined, personName: (id: string) => string | undefined, unavailable: string): string {
+  if (ref.kind === 'person') {
+    const name = personName(ref.id);
+    if (name) return `@${name}`;
+    if (ref.label?.startsWith('@')) return ref.label;
+  }
+  const target = entry(ref.id.toLowerCase());
+  if (target?.available) return target.key ?? target.title ?? '';
+  return unavailable;
 }
 
 /** A reference to an entry inside a board's words, drawn as its chip (`specification.md` §2.4). */

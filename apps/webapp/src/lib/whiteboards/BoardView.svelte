@@ -12,17 +12,18 @@
   import { LiveDocument, type LiveSocket } from '@hubtask/editor';
   import type { ReferenceTarget, WhiteboardRead } from '@hubtask/sync-engine';
   import {
-    Board, Doc, SIZED_KINDS, bounds, connectorPath, drawingOrder, isKnownKind, layoutOf, linkHost, outlinePath, penWidth, plainOf, strokePath, turnTransform, withinFrame, wordsBox, wordsTop,
-    type Element,
+    Board, Doc, SIZED_KINDS, bounds, connectorPath, drawingOrder, isKnownKind, linkHost, outlinePath, penWidth, plainOf, strokePath, turnTransform, withinFrame, wordsBox, wordsTop,
+    type Chip, type Element,
   } from '@hubtask/whiteboard';
 
+  import { accounts } from '../data/accounts.svelte.ts';
   import { engine } from '../data/engine.ts';
   import { resolveRequest } from '../data/links.svelte.ts';
   import { resource } from '../data/resource.svelte.ts';
-  import { BOARD_COLOURS, boardInWords, boardPath, cardEntries, whiteboards } from '../data/whiteboards.svelte.ts';
+  import { BOARD_COLOURS, boardInWords, boardPath, cardEntries, chipLabel, whiteboards } from '../data/whiteboards.svelte.ts';
   import { messages, t } from '../i18n/i18n.svelte.ts';
   import { renderProblem } from '../problem.ts';
-  import { measurer } from './stage/measure.ts';
+  import { Layouts, measurer } from './stage/measure.ts';
   import Unknown from './stage/render/Unknown.svelte';
   import Words from './stage/render/Words.svelte';
 
@@ -85,6 +86,24 @@
     });
   });
 
+  // The board's layout service (§4.2): kept per object, named chips, laid out again when the fonts arrive.
+  const layouts = new Layouts();
+  let fontEpoch = $state(measurer.epoch);
+  $effect(() => {
+    const again = () => { fontEpoch = measurer.epoch; };
+    document.fonts.addEventListener('loadingdone', again);
+    void document.fonts.ready.then(again);
+    return () => document.fonts.removeEventListener('loadingdone', again);
+  });
+  /** Rises when the cards' names arrive, so a chip is laid out with its name. */
+  const namesEpoch = $derived(cards.size);
+  const chipName = (ref: Chip) => chipLabel(ref, (id) => cards.get(id), (id) => accounts.nameOf(id), t('app.whiteboards.card_unavailable'));
+  const laidOut = (e: Element) => { void fontEpoch; return layouts.layout(e, 'words', chipName, namesEpoch); };
+  $effect(() => {
+    const present = byId;
+    untrack(() => layouts.prune((id) => present.has(id)));
+  });
+
   const colour = (e: Element, part: 'bg' | 'fg') =>
     e.color_token && (BOARD_COLOURS as readonly string[]).includes(e.color_token) ? tokens.label[e.color_token as (typeof BOARD_COLOURS)[number]][part] : undefined;
   const path = $derived(frameElement ? `/whiteboards/${boardId}#${frameElement.id}` : `/whiteboards/${boardId}`);
@@ -97,7 +116,7 @@
       return (target?.available ? target.title : undefined) ?? t('app.whiteboards.card_unavailable');
     }
     if (e.kind === 'LINK') return linkHost(e.url ?? '');
-    return SIZED_KINDS.has(e.kind) ? plainOf(e.text ?? '') : e.text ?? '';
+    return SIZED_KINDS.has(e.kind) ? plainOf(e.text ?? '', chipName) : e.text ?? '';
   };
   const said = $derived(boardInWords(elements, wordsOf));
   const wordsId = $derived(`board-words-${boardId}${frameElement ? `-${frameElement.id}` : ''}`);
@@ -144,7 +163,7 @@
             {#if e.kind !== 'TEXT'}<path class={`object ${e.kind.toLowerCase()}`} d={outlinePath(e)} style:fill={colour(e, 'bg')} />{/if}
             <!-- The board's own lines, from the measurer it draws with (§4.2). -->
             {#if e.text}
-              {@const laid = layoutOf(e, measurer)}
+              {@const laid = laidOut(e)}
               <Words layout={laid} originX={wordsBox(e).left} originY={wordsTop(e, laid)} detail="words" isLive />
             {/if}
           {/if}

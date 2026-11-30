@@ -34,7 +34,7 @@ import { media } from '../../data/media.svelte.ts';
 import { unsentDocuments } from '../../data/unsentdocs.ts';
 import { liveKeeper } from '../../data/unsentkeeper.ts';
 import { manifest } from '../../data/capabilities.svelte.ts';
-import { BOARD_COLOURS, cardEntries, entryOfNote, linkAddress, pinOf, threadsOf, whiteboards } from '../../data/whiteboards.svelte.ts';
+import { BOARD_COLOURS, cardEntries, chipLabel, entryOfNote, linkAddress, pinOf, threadsOf, whiteboards } from '../../data/whiteboards.svelte.ts';
 import { toast } from '../../frame/toasts.svelte.ts';
 import { hasMark, withMark } from './marks.ts';
 import { viewport } from '../../frame/viewport.svelte.ts';
@@ -637,7 +637,7 @@ export class BoardStore {
     if (e.kind === 'CARD') return this.cardOf(e)?.title ?? t('app.whiteboards.card_unavailable');
     if (e.kind === 'LINK') return e.url ?? '';
     if (e.kind === 'IMAGE' || e.kind === 'FILE') return e.text || media.fileNameOf(e.media_id) || '';
-    return SIZED_KINDS.has(e.kind) ? plainOf(e.text ?? '') : e.text ?? '';
+    return SIZED_KINDS.has(e.kind) ? plainOf(e.text ?? '', (ref) => this.chipName(ref)) : e.text ?? '';
   }
 
   /**
@@ -645,14 +645,7 @@ export class BoardStore {
    * see it, else the words for one out of reach.
    */
   chipName(ref: Chip): string {
-    if (ref.kind === 'person') {
-      const name = accounts.nameOf(ref.id);
-      if (name) return `@${name}`;
-      if (ref.label?.startsWith('@')) return ref.label;
-    }
-    const target = this.cards.get(ref.id.toLowerCase());
-    if (target?.available) return target.key ?? target.title ?? '';
-    return t('app.whiteboards.card_unavailable');
+    return chipLabel(ref, (id) => this.cards.get(id), (id) => accounts.nameOf(id), t('app.whiteboards.card_unavailable'));
   }
 
   // --- Cards, resolved for the reader --------------------------------------------------------------

@@ -7,7 +7,7 @@ import { test } from 'node:test';
 import {
   BOARD_COLOURS,
   SWATCH_COLOURS,
-  backlinkHref, linkAddress, placeCarried, boardFileName, boardInWords, cardEntries, clockOf, commentParts, entryOfNote, liveBoardPath, mentionOf, notesInFrame, peerColour, pictureColours, pinOf, readNative,
+  backlinkHref, chipLabel, linkAddress, placeCarried, boardFileName, boardInWords, cardEntries, clockOf, commentParts, entryOfNote, liveBoardPath, mentionOf, notesInFrame, peerColour, pictureColours, pinOf, readNative,
   openToYou, sceneChange, threadsOf, voterKey,
 } from './whiteboards.ts';
 
@@ -183,4 +183,14 @@ test('the home lists the open threads in which someone else names you, the newes
 test('the colour popover lays out the ten label colours once each, warm to cool, slate last (scene select)', () => {
   assert.deepEqual([...SWATCH_COLOURS].sort(), [...BOARD_COLOURS].sort());
   assert.deepEqual(SWATCH_COLOURS, ['amber', 'orange', 'red', 'magenta', 'violet', 'blue', 'teal', 'green', 'lime', 'slate']);
+});
+
+test('a chip is named by the person, the mention\'s label, the entry\'s key or title, else as out of reach', () => {
+  const entries = new Map([['e1', { available: true, key: 'TAMA-31', title: 'Retro' }], ['e2', { available: true, key: null, title: 'Plan' }], ['e3', { available: false }]]);
+  const name = (ref: Parameters<typeof chipLabel>[0]) => chipLabel(ref, (id) => entries.get(id), (id) => (id === 'p1' ? 'Clara Neumann' : undefined), '–');
+  assert.equal(name({ kind: 'person', id: 'p1', anchor: null }), '@Clara Neumann');
+  assert.equal(name({ kind: 'person', id: 'p2', anchor: null, label: '@Clara' }), '@Clara');
+  assert.equal(name({ kind: 'entry', id: 'E1', anchor: null }), 'TAMA-31');
+  assert.equal(name({ kind: 'entry', id: 'e2', anchor: null }), 'Plan');
+  assert.equal(name({ kind: 'entry', id: 'e3', anchor: null }), '–');
 });
