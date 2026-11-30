@@ -16873,5 +16873,8 @@
   "app.whiteboards.side_top": "Oben",
   "app.whiteboards.side_right": "Rechts",
   "app.whiteboards.side_bottom": "Unten",
-  "app.whiteboards.side_left": "Links"
+  "app.whiteboards.side_left": "Links",
+  "app.whiteboards.connector_head_pick_start": "Spitze am Anfang",
+  "app.whiteboards.connector_head_pick_end": "Spitze am Ende",
+  "app.whiteboards.line_of_shape": "Umrandung einer Form"
 }

@@ -70,7 +70,7 @@
   <polyline class="stroke" class:highlighter={pen === 'HIGHLIGHTER'} points={drafting.map((p) => `${p.x},${p.y}`).join(' ')} style:stroke-width={String(PEN_WIDTH[pen])} />
 {/if}
 {#if connecting}
-  <path class="drafting line-draft" d={connecting.d} data-board-draft />
+  <path class="line-draft" d={connecting.d} data-board-draft />
   {#if connecting.from}
     {#each SIDES as side (side)}
       {@const at = anchorOf(connecting.from, side).at}
@@ -122,7 +122,7 @@
 {/each}
 
 <style>
-  .line-draft { stroke-dasharray: 6 4; pointer-events: none; }
+  .line-draft { fill: none; stroke: var(--accent-primary); stroke-width: var(--bw-ring); stroke-dasharray: calc(var(--sp-050) + var(--sp-025)) var(--sp-050); vector-effect: non-scaling-stroke; pointer-events: none; }
   .ring { fill: none; stroke: var(--accent-primary); stroke-width: var(--bw-ring); vector-effect: non-scaling-stroke; pointer-events: none; }
   .side-dot { fill: var(--bg-surface); stroke: var(--accent-primary); stroke-width: var(--bw-ring); vector-effect: non-scaling-stroke; pointer-events: none; }
   .side-dot.on { fill: var(--accent-primary); }

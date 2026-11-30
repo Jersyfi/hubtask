@@ -17,7 +17,7 @@
     { id: 'SHAPE', label: t('app.whiteboards.drop_shape'), icon: 'shapes', description: t('app.whiteboards.drop_shape_last', { outline: t(`app.whiteboards.outline_${outlineName(store.shape, 'basic')}`) }) },
     { id: 'TEXT', label: t('app.whiteboards.drop_text'), icon: 'type' },
     { id: 'COPY', label: t('app.whiteboards.drop_copy'), icon: 'copy' },
-    { id: 'LINE', label: t('app.whiteboards.drop_line'), icon: 'move-up-right', description: t('app.whiteboards.drop_line_hint'), hasSeparatorBefore: true },
+    { id: 'LINE', label: t('app.whiteboards.drop_line'), icon: 'pen-line', description: t('app.whiteboards.drop_line_hint'), hasSeparatorBefore: true },
   ]);
 </script>
 

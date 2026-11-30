@@ -175,7 +175,7 @@ test('chromium: a double click on a connector edits its label in place; the bar 
   const bar = page.locator('[data-board-bar]');
   const ended = saveWhere(page, (elements) => elements.some((e) => e.id === 'c1' && e.end === 'TRIANGLE'));
   await bar.getByRole('button', { name: /^End: / }).click();
-  await page.getByRole('menuitemradio', { name: 'Triangle' }).or(page.getByRole('menuitem', { name: 'Triangle' })).click();
+  await page.locator('[data-board-heads]').getByRole('button', { name: 'Triangle' }).click();
   await ended;
   assert.equal(await canvas.locator('g.connector .line').getAttribute('marker-end'), 'url(#wb-head-triangle-chosen)', 'the head is not the triangle\'s marker');
 
