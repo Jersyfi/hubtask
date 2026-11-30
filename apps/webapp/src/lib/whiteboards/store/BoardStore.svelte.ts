@@ -209,15 +209,27 @@ export class BoardStore {
   #timer: ReturnType<typeof setTimeout> | undefined;
   /** Whether this device was the saver when the scene or the peers last changed. */
   #wasSaver = false;
-  /** The scene the server holds: a save of the same again is not sent, so opening and leaving a board write nothing. */
-  #held: string;
+  /**
+   * The scene the server holds: a save of the same again is not sent, so opening and leaving a board
+   * write nothing. Taken from the saved scene when a save first asks, so a reader never pays for it.
+   */
+  #heldKey: string | undefined;
+  get #held(): string {
+    return (this.#heldKey ??= sceneKey(this.#saved));
+  }
+  set #held(key: string) {
+    this.#heldKey = key;
+  }
   readonly #saved: readonly Element[];
   /** When this device's person last changed the board, for the save on leaving. */
   #ownAt = Number.NEGATIVE_INFINITY;
   /** Saves that failed in a row; at `FAILURES_BEFORE_SILENCE` this writer stops announcing that it writes. */
   #failures = 0;
-  /** The reasons of failed saves already said in a toast, until a save succeeds: each is said once (§3.5). */
-  readonly #size: SceneSize;
+  #sized: SceneSize | undefined;
+  /** The scene's size as a sum, measured when first asked: the server's measure serves the opening. */
+  get #size(): SceneSize {
+    return (this.#sized ??= new SceneSize(this.#saved));
+  }
   /** When the first change the server has not had was taken in: no change waits more than the longest wait. */
   #firstUnsaved: number | undefined;
 
@@ -227,10 +239,8 @@ export class BoardStore {
     this.#navigate = navigate;
     this.writable = board.writable;
     this.#saved = (board.elements ?? []) as Element[];
-    this.#held = sceneKey(this.#saved);
     this.scene = new LiveScene(this.#saved, !this.writable);
     this.elements = this.scene.elements;
-    this.#size = new SceneSize(this.#saved);
     this.sceneBytes = typeof board.scene_bytes === 'number' ? board.scene_bytes : this.#size.bytes;
   }
 
@@ -346,7 +356,8 @@ export class BoardStore {
     const was = this.#wasSaver;
     const now = this.writable && this.isLive && this.#isSaver();
     this.#wasSaver = now;
-    if (owesSave({ was, now, reconnected }, () => sceneKey(this.model.scene()), this.#held)) this.#schedule();
+    // Only a saver compares: the held scene's key is not taken for a reader.
+    if (now && owesSave({ was, now, reconnected }, () => sceneKey(this.model.scene()), this.#held)) this.#schedule();
   }
 
   #schedule(): void {
