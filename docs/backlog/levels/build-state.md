@@ -77,9 +77,10 @@ Never two full verification runs at once; nothing runs beside `make gate-selftes
 | S13 Coherence pass | open | | |
 | S14 Presentation | open | | |
 
-**Next step (S8):** P2 of [`stages/s8.md`](./stages/s8.md), giving and clearing a parent in
-another place, after the two differences of the details rail its record names; P1 and P3 are done.
-The owner's open items stand under [*Decisions*](#decisions). R15 of S3 moves to S13.
+**Next step (S8):** P4 of [`stages/s8.md`](./stages/s8.md), the children as a checklist and an
+entry's parts in other places, on `FoldingSection`'s new bar; then P5 to P9. P1, P2, P3 and the
+hidden mark (premise 323) are done. The owner's open items stand under [*Decisions*](#decisions).
+R15 of S3 moves to S13.
 
 ## Decisions
 
