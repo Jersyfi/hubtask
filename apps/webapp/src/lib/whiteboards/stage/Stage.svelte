@@ -13,7 +13,7 @@
   import { tokens } from '@hubtask/design-system';
   import { VisuallyHidden, type HandleId } from '@hubtask/design-system/components';
   import {
-    cellAt, htmlTableOf, stepCell, tsvOf,
+    cellAt, htmlTableOf, stepCell, tsvOf, visibleBox,
     BOX_ONLY_PX, FAR_OUT_PX, routeOf, turnOf, MAX_TEXT_SIZE, MEMBER_DEFAULTS, MIN_TEXT_SIZE, bounds, textSizeOf, box, copy, elementId, fit, paste, readCopied, strokesOf, toBoard,
     type Cell, type Element, type Pen, type Point,
   } from '@hubtask/whiteboard';
@@ -534,6 +534,7 @@
     wordsOf: (e) => store.wordsOf(e),
     layout: (e, detail) => { if (detail === 'words') void fontEpoch; return layouts.layout(e, detail, (ref) => store.chipName(ref), store.namesEpoch); },
     tableLayout: (e, detail) => { if (detail === 'words') void fontEpoch; return layouts.table(e, detail); },
+    seen: () => { const at = visibleBox(store.view); const margin = 200 / store.view.zoom; return { left: at.left - margin, top: at.top - margin, right: at.right + margin, bottom: at.bottom + margin }; },
     cells: (id) => { const at = store.chosenCells; return at && at.id === id && !store.editing ? { from: at.from, to: at.to, focus: at.focus } : undefined; },
     get editingCell() { return store.editingCell; },
     detail: (size, side) => (side < boxFrom ? 'none' : size < wordsFrom ? 'bars' : 'words'),

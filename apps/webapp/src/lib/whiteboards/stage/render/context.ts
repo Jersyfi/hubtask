@@ -8,7 +8,7 @@
  */
 
 import type { MediaObject, ReferenceTarget } from '@hubtask/sync-engine';
-import type { Cell, Element, TableLayout, TextLayout } from '@hubtask/whiteboard';
+import type { Box, Cell, Element, TableLayout, TextLayout } from '@hubtask/whiteboard';
 
 import type { FirstPage } from '../../../files/firstPage.ts';
 
@@ -33,6 +33,8 @@ export interface RenderContext {
   layout(e: Element, detail: 'words' | 'bars'): TextLayout;
   /** A table's grid laid out (§7.2), kept per table; far out, estimated (§4.7). */
   tableLayout(e: Element, detail: 'words' | 'bars'): TableLayout;
+  /** The board's area in view, with a margin: a table draws the cells within it. Absent where everything is drawn (the export, a thumbnail). */
+  seen?(): Box;
   /** The chosen cells of a table, from one corner to the other; the cell in the field where its words are edited. */
   cells(id: string): { from: Cell; to: Cell; focus: Cell } | undefined;
   readonly editingCell: Cell | undefined;

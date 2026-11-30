@@ -87,6 +87,9 @@ if (typeof document !== 'undefined' && 'fonts' in document) {
 const ESTIMATE = 0.5;
 const estimate: Measurer = { epoch: 0, width: (text, font) => [...text].length * font.size * ESTIMATE };
 
+/** A table's layout and its cells' layouts by their words, width and head, for the next change to reuse. */
+interface KeptTable { e: Element; key: string; layout: TableLayout; cells: Map<string, TextLayout> }
+
 /**
  * Each object's layout, kept until its words, size, alignment, inner width or the measurer's
  * answers change (§4.2): a moved object keeps its layout.
@@ -94,8 +97,8 @@ const estimate: Measurer = { epoch: 0, width: (text, font) => [...text].length *
 export class Layouts {
   readonly #kept = new Map<string, { key: string; layout: TextLayout }>();
   readonly #far = new Map<string, { key: string; layout: TextLayout }>();
-  readonly #tables = new Map<string, { e: Element; key: number; layout: TableLayout }>();
-  readonly #farTables = new Map<string, { e: Element; key: number; layout: TableLayout }>();
+  readonly #tables = new Map<string, KeptTable>();
+  readonly #farTables = new Map<string, KeptTable>();
 
   /** Forgets the layouts of objects no longer on the board. */
   prune(has: (id: string) => boolean): void {
@@ -104,16 +107,26 @@ export class Layouts {
 
   /**
    * A table's layout (§7.2): each cell laid out in its column, measured for words, estimated for
-   * bars; kept while the object is the same (a change reads it anew) and the measurer's answers stand.
+   * bars; kept while the object is the same and the measurer's answers stand. A change reads it
+   * anew, laying out again only the cells whose words, column width or head changed: a word typed
+   * into one cell of 2,000, or one column dragged, lays out that cell or that column.
    */
   table(e: Element, detail: 'words' | 'bars'): TableLayout {
     const isFar = detail === 'bars';
-    const key = isFar ? 0 : measurer.epoch;
-    const kept = (isFar ? this.#farTables : this.#tables).get(e.id);
+    const tables = isFar ? this.#farTables : this.#tables;
+    const key = `${textSizeOf(e)}\u0000${textAlignOf(e)}\u0000${isFar ? '' : measurer.epoch}`;
+    const kept = tables.get(e.id);
     if (kept?.e === e && kept.key === key) return kept.layout;
     const using = isFar ? estimate : measurer;
-    const layout = tableLayout(e, (text, width, isHead) => cellLayout(e, text, width, isHead, using));
-    (isFar ? this.#farTables : this.#tables).set(e.id, { e, key, layout });
+    const before = kept?.key === key ? kept.cells : undefined;
+    const cells = new Map<string, TextLayout>();
+    const layout = tableLayout(e, (text, width, isHead) => {
+      const at = `${isHead ? 'h' : 'b'}${width}\u0000${text}`;
+      const cell = cells.get(at) ?? before?.get(at) ?? cellLayout(e, text, width, isHead, using);
+      cells.set(at, cell);
+      return cell;
+    });
+    tables.set(e.id, { e, key, layout, cells });
     return layout;
   }
 

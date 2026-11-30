@@ -17,6 +17,16 @@
   const detail = $derived(ctx.detail(textSizeOf(e), Math.min(e.width, e.height)));
   const laid = $derived(ctx.tableLayout(e, detail === 'words' ? 'words' : 'bars'));
   const chosenCells = $derived(ctx.chosen.has(e.id) ? ctx.cells(e.id) : undefined);
+  // Only the cells in view are drawn (§7.1): on a table of 2,000 cells a pan mounts the rows and
+  // columns it brings in, and the rest stay out of the page. Whole numbers, so a pan within the same
+  // rows changes nothing.
+  const seen = $derived(ctx.seen?.());
+  const firstIn = (starts: readonly number[], from: number) => { const i = starts.findIndex((_, at) => at + 1 < starts.length && (starts[at + 1] ?? 0) > from); return i < 0 ? starts.length - 1 : i; };
+  const lastIn = (starts: readonly number[], to: number) => { let i = starts.length - 2; while (i > 0 && (starts[i] ?? 0) >= to) i -= 1; return i; };
+  const rowFrom = $derived(seen ? firstIn(laid.tops, seen.top - e.y) : 0);
+  const rowTo = $derived(seen ? lastIn(laid.tops, seen.bottom - e.y) : laid.cells.length - 1);
+  const colFrom = $derived(seen ? firstIn(laid.lefts, seen.left - e.x) : 0);
+  const colTo = $derived(seen ? lastIn(laid.lefts, seen.right - e.x) : laid.widths.length - 1);
   const inField = $derived(ctx.editing === e.id ? ctx.editingCell : undefined);
   /** The head row's shape: its top corners rounded as the table's are. */
   const head = $derived.by(() => {
@@ -45,8 +55,10 @@
     <rect class="cell-range" x={range.x} y={range.y} width={range.width} height={range.height} data-board-cells={`${chosenCells.from.row}:${chosenCells.from.col}-${chosenCells.to.row}:${chosenCells.to.col}`} />
   {/if}
   {#if detail !== 'none'}
-    {#each laid.cells as row, r (r)}
-      {#each row as cell, c (c)}
+    {#each laid.cells.slice(rowFrom, rowTo + 1) as row, i (rowFrom + i)}
+      {@const r = rowFrom + i}
+      {#each row.slice(colFrom, colTo + 1) as cell, j (colFrom + j)}
+        {@const c = colFrom + j}
         {#if cell.lines.length > 0 && !(inField && inField.row === r && inField.col === c)}
           <Words layout={cell} originX={e.x + (laid.lefts[c] ?? 0)} originY={e.y + (laid.tops[r] ?? 0)} {detail} isLive needsModifier={ctx.isWritable} />
         {/if}
