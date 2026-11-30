@@ -785,8 +785,8 @@ bar - at `r-lg` on `bg-raised`.
   `medium` the tools grow to `layout.target` and lose their keys. `CanvasIsland` is a group of
   controls in a corner of the canvas or at its top centre, named, placed by its corner and raised
   by the `raised` layer, never by a `z-index` at the call site. `CanvasPane` is the one pane beside
-  the canvas: a complementary region named by its heading, under the top islands, focus on the
-  heading when it opens, `Escape` inside it closing it; not modal, because the canvas beside it
+  the canvas: a complementary region named by its heading, the opening control's glyph before it,
+  under the top islands, focus on the heading when it opens, `Escape` inside it closing it; not modal, because the canvas beside it
   stays live; below `medium` a sheet from the foot with its grabber. A `MenuItem` with a
   `shortcut` draws its keys at its end and names them in `aria-keyshortcuts`. `BarSeam` is the
   hairline between the groups of a raised strip; `FloatingBar`'s thumb target leaves it a hairline

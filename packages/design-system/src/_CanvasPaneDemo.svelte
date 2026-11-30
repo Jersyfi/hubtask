@@ -4,15 +4,16 @@
   import { untrack } from 'svelte';
   import Button from './Button.svelte';
   import CanvasPane from './CanvasPane.svelte';
+  import type { IconName } from './icons/index.ts';
 
-  const { isShut = false }: { isShut?: boolean } = $props();
+  const { isShut = false, icon }: { isShut?: boolean; icon?: IconName } = $props();
   let isOpen = $state(untrack(() => !isShut));
   let opener = $state<HTMLElement | null>(null);
 </script>
 
 <div class="canvas">
   <div class="opener" bind:this={opener}><Button size="sm" onclick={() => (isOpen = !isOpen)}>Comments</Button></div>
-  <CanvasPane title="Comments" closeLabel="Close" {isOpen} onClose={() => { isOpen = false; opener?.querySelector('button')?.focus(); }}>
+  <CanvasPane title="Comments" {icon} closeLabel="Close" {isOpen} onClose={() => { isOpen = false; opener?.querySelector('button')?.focus(); }}>
     {#each ['Flaky tests cost half a day', 'Who books the room?', 'Move the review to Tuesday'] as thread (thread)}
       <p class="thread">{thread}</p>
     {/each}

@@ -15,11 +15,15 @@
   import { tick } from 'svelte';
   import type { HTMLAttributes } from 'svelte/elements';
 
+  import Icon from './Icon.svelte';
   import IconButton from './IconButton.svelte';
+  import type { IconName } from './icons/index.ts';
   import { scrollEdges } from './scrollEdges.ts';
 
   interface Props extends HTMLAttributes<HTMLElement> {
     title: string;
+    /** A glyph before the heading, the one the control that opens the pane carries. Decoration: the heading names the pane. */
+    icon?: IconName;
     closeLabel: string;
     isOpen: boolean;
     onClose: () => void;
@@ -31,7 +35,7 @@
   }
 
   const instanceId = $props.id();
-  const { title, closeLabel, isOpen, onClose, headingId = `canvas-pane-${instanceId}`, actions, children, ...rest }: Props = $props();
+  const { title, icon, closeLabel, isOpen, onClose, headingId = `canvas-pane-${instanceId}`, actions, children, ...rest }: Props = $props();
 
   let heading = $state<HTMLElement | null>(null);
 
@@ -52,6 +56,7 @@
   <aside class="canvas-pane" aria-labelledby={headingId} {onkeydown} {...rest}>
     <span class="grabber" aria-hidden="true"></span>
     <div class="head">
+      {#if icon}<span class="glyph"><Icon name={icon} /></span>{/if}
       <h2 class="title" id={headingId} tabindex="-1" bind:this={heading}>{title}</h2>
       {#if actions}{@render actions()}{/if}
       <IconButton size="sm" icon="x" label={closeLabel} onclick={onClose} />
@@ -80,6 +85,7 @@
   }
   .grabber { display: none; }
   .head { display: flex; align-items: center; gap: var(--sp-100); padding: var(--sp-200) var(--sp-200) var(--sp-150); }
+  .glyph { display: inline-flex; flex: none; color: var(--text-secondary); }
   .title { flex: 1 1 auto; margin: 0; font-size: var(--fs-200); font-weight: var(--fw-semibold); }
   .title:focus { outline: none; }
   .title:focus-visible { outline: var(--bw-ring) solid var(--focus-ring); outline-offset: var(--sp-025); }

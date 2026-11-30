@@ -15,3 +15,9 @@ export const beside: Story = {
   name: 'Beside the canvas, a sheet on a phone',
   about: 'A complementary region named by its heading, under the top islands, the canvas unmoved. Opening it moves focus to the heading; Escape inside it closes it and the caller hands focus back. At a phone\'s width it is a sheet from the foot with its grabber. Not modal: the canvas stays live beside it.',
 };
+
+export const withGlyph: Story = {
+  name: 'With a glyph before its heading',
+  about: 'The glyph the control that opens the pane carries stands before the heading, in the secondary tone. It is decoration: the heading alone names the pane.',
+  args: { icon: 'message-circle' },
+};
