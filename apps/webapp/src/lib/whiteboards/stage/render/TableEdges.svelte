@@ -17,12 +17,14 @@
     zoom: number;
     /** The board point the pointer hovers, where it is. */
     hover: Point | undefined;
+    /** The chosen cell, whose row and column keep their grips. */
+    focus: { row: number; col: number } | undefined;
     oninsert: (axis: 'row' | 'col', at: number) => void;
     onmenu: (axis: 'row' | 'col', index: number, client: Point) => void;
     onwidth: (col: number, phase: 'start' | 'move' | 'end', width: number) => void;
   }
 
-  const { table: e, laid, zoom, hover, oninsert, onmenu, onwidth }: Props = $props();
+  const { table: e, laid, zoom, hover, focus, oninsert, onmenu, onwidth }: Props = $props();
   /** How far from an inner edge the pointer stands for its "+": the drag handle's reach, in screen pixels. */
   const near = $derived(tokenLength('--sp-100') / zoom);
   /** How far outside the table the grips and the "+" stand, in screen pixels. */
@@ -45,6 +47,14 @@
     return undefined;
   });
 
+  // A row's and a column's grip stand where the pointer is and at the chosen cell, as scene table
+  // draws one at the hovered row, not a column of grips down every row.
+  const hoverRow = $derived(hover && hover.x >= e.x - out * 2 && hover.x <= e.x + laid.width ? laid.tops.findIndex((top, i) => i + 1 < laid.tops.length && hover.y - e.y >= top && hover.y - e.y < (laid.tops[i + 1] ?? 0)) : -1);
+  const hoverCol = $derived(hover && hover.y >= e.y - out * 2 && hover.y <= e.y + laid.height ? laid.lefts.findIndex((left, i) => i + 1 < laid.lefts.length && hover.x - e.x >= left && hover.x - e.x < (laid.lefts[i + 1] ?? 0)) : -1);
+  const gripRows = $derived([...new Set([hoverRow, focus?.row ?? -1].filter((i) => i >= 0 && i < laid.heights.length))]);
+  const gripCols = $derived([...new Set([hoverCol, focus?.col ?? -1].filter((i) => i >= 0 && i < laid.widths.length))]);
+  /** The words beside an end's "+", a space step past its disc. */
+  const wordAt = $derived(tokenLength('--sp-200'));
   const at = (x: number, y: number) => `translate(${x} ${y}) scale(${1 / zoom})`;
   const press = (event: PointerEvent, act: () => void) => { event.stopPropagation(); event.preventDefault(); act(); };
 
@@ -75,28 +85,28 @@
     <rect class="width-handle" x={e.x + left - near / 2} y={e.y} width={near} height={laid.height}
       onpointerdown={(event) => widthDown(event, col)} onpointermove={widthMove} onpointerup={widthUp} onpointercancel={widthUp} data-board-col-width={col} />
   {/each}
-  {#each laid.tops.slice(0, -1) as top, row (row)}
-    <g class="grip" transform={at(e.x - out, e.y + top + (laid.heights[row] ?? 0) / 2)} role="button" tabindex="-1" aria-label={t('app.whiteboards.table_row_menu', { n: String(row + 1) })}
+  {#each gripRows as row (row)}
+    <g class="grip" transform={at(e.x - out, e.y + (laid.tops[row] ?? 0) + (laid.heights[row] ?? 0) / 2)} role="button" tabindex="-1" aria-label={t('app.whiteboards.table_row_menu', { n: String(row + 1) })}
       onpointerdown={(event) => press(event, () => onmenu('row', row, { x: event.clientX, y: event.clientY }))} data-board-row-grip={row}>
       <circle class="disc" /><DrawnIcon name="grip-vertical" class="glyph" />
     </g>
   {/each}
-  {#each laid.lefts.slice(0, -1) as left, col (col)}
-    <g class="grip" transform={`${at(e.x + left + (laid.widths[col] ?? 0) / 2, e.y - out)} rotate(90)`} role="button" tabindex="-1" aria-label={t('app.whiteboards.table_col_menu', { n: String(col + 1) })}
+  {#each gripCols as col (col)}
+    <g class="grip" transform={`${at(e.x + (laid.lefts[col] ?? 0) + (laid.widths[col] ?? 0) / 2, e.y - out)} rotate(90)`} role="button" tabindex="-1" aria-label={t('app.whiteboards.table_col_menu', { n: String(col + 1) })}
       onpointerdown={(event) => press(event, () => onmenu('col', col, { x: event.clientX, y: event.clientY }))} data-board-col-grip={col}>
       <circle class="disc" /><DrawnIcon name="grip-vertical" class="glyph" />
     </g>
   {/each}
   {#if canCol}
-    <g class="plus" transform={at(e.x + laid.width + out, e.y + (laid.heights[0] ?? 0) / 2)} role="button" tabindex="-1" aria-label={t('app.whiteboards.table_col_add_hint')}
+    <g class="plus" transform={at(e.x + laid.width + out, e.y + laid.height / 2)} role="button" tabindex="-1" aria-label={t('app.whiteboards.table_col_add_hint')}
       onpointerdown={(event) => press(event, () => oninsert('col', laid.widths.length))} data-board-col-plus>
-      <circle class="disc" /><DrawnIcon name="plus" class="glyph" />
+      <circle class="disc" /><DrawnIcon name="plus" class="glyph" /><text class="word" x={wordAt} aria-hidden="true">{t('app.whiteboards.table_col_add')}</text>
     </g>
   {/if}
   {#if canRow}
-    <g class="plus" transform={at(e.x + (laid.widths[0] ?? 0) / 2, e.y + laid.height + out)} role="button" tabindex="-1" aria-label={t('app.whiteboards.table_row_add_hint')}
+    <g class="plus" transform={at(e.x + laid.width / 2, e.y + laid.height + out)} role="button" tabindex="-1" aria-label={t('app.whiteboards.table_row_add_hint')}
       onpointerdown={(event) => press(event, () => oninsert('row', laid.heights.length))} data-board-row-plus>
-      <circle class="disc" /><DrawnIcon name="plus" class="glyph" />
+      <circle class="disc" /><DrawnIcon name="plus" class="glyph" /><text class="word" x={wordAt} aria-hidden="true">{t('app.whiteboards.table_row_add')}</text>
     </g>
   {/if}
   {#if edge?.axis === 'row'}
@@ -122,4 +132,5 @@
   .grip :global(.glyph) { color: var(--text-secondary); stroke-width: var(--bw-ring); }
   .plus .disc { r: var(--sp-150); fill: var(--accent-primary-subtle); stroke: var(--accent-primary); stroke-width: var(--bw-hairline); }
   .plus :global(.glyph) { color: var(--text-brand); stroke-width: var(--bw-ring); }
+  .plus .word { fill: var(--text-secondary); font-family: var(--font-ui); font-size: var(--fs-090); dominant-baseline: central; }
 </style>

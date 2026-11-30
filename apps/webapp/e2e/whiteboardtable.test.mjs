@@ -211,7 +211,10 @@ test('chromium: rows and columns added at the end and in the middle, removed, th
   await page.getByRole('menuitem', { name: 'Insert row above' }).click();
   const middle = tableIn((await saving).postDataJSON().elements, 't1');
   assert.deepEqual(middle.cells.map((row) => row[0]), ['Was', '', 'Review', '', ''], 'the row was not put in the middle');
-  // The column's menu takes a column out.
+  // The column's menu takes a column out: its grip stands at the chosen cell's column.
+  const second = await cellPoint(page, 't1', 0, 1);
+  await page.mouse.click(second.x, second.y);
+  await page.locator('[data-board-cells="0:1-0:1"]').waitFor({ timeout: 5_000 });
   saving = saveWhere(page, (elements) => tableIn(elements, 't1')?.cols === 3);
   await page.locator('[data-board-col-grip="1"]').dispatchEvent('pointerdown', { button: 0, clientX: 0, clientY: 0 });
   await page.getByRole('menuitem', { name: 'Remove column' }).click();
@@ -365,9 +368,9 @@ test('chromium: the limits are said on the screen before anything is written: 10
   const above = page.getByRole('menuitem', { name: /Insert row above/u });
   assert.equal(await above.getAttribute('aria-disabled'), 'true', 'the row menu offers a row past the limit');
   await page.keyboard.press('Escape');
-  // A paste into a chosen cell that would grow the table past its limits pastes nothing and says so.
+  // A paste into the chosen cells - the row its menu chose - that would grow the table past its limits pastes nothing and says so.
   await canvas.focus();
-  await page.locator('[data-board-cells="0:0-0:0"]').waitFor({ timeout: 5_000 });
+  await page.locator('[data-board-cells="0:0-0:19"]').waitFor({ timeout: 5_000 });
   await pasteData(page, { 'text/plain': Array.from({ length: 101 }, (_, i) => `p${i}\tq`).join('\n') });
   await page.getByText('The values do not fit', { exact: false }).first().waitFor({ timeout: 5_000 });
   assert.equal(await table.getAttribute('data-rows'), '100');

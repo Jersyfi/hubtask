@@ -448,15 +448,23 @@
     if (failed.length > 0) toast.show({ text: t('app.whiteboards.carried_unplaced', { count: String(failed.length) }), tone: 'warning' });
   }
 
+  const laidOf = (table: Element) => layouts.table(table, 'words');
+
   /** A chosen table's edges (§7.4): a writer's, while it is chosen alone, unlocked and not being edited or moved. */
   const edges = $derived.by(() => {
     const table = chosen;
     // The held space bar's or the hand's drag moves the board, wherever it starts (§2.5): no edge stands in its way.
     if (!store.writable || table?.kind !== 'TABLE' || table.locked || store.editing || (gesture && gesture.kind !== 'press') || store.spaceHeld || store.tool === 'HAND') return undefined;
     return {
-      table, laid: layouts.table(table, 'words'), zoom: store.view.zoom, hover: store.lastPoint,
+      table, laid: layouts.table(table, 'words'), zoom: store.view.zoom, hover: store.lastPoint, focus: store.chosenCells?.id === table.id ? store.chosenCells.focus : undefined,
       oninsert: (axis: 'row' | 'col', at: number) => store.insertLine(table.id, axis, at),
-      onmenu: (axis: 'row' | 'col', index: number, client: Point) => { store.tableMenu = { id: table.id, axis, index, client }; },
+      onmenu: (axis: 'row' | 'col', index: number, client: Point) => {
+        // The row or column whose menu opens is chosen whole, tinted and ringed as scene table draws it.
+        const last = (axis === 'row' ? laidOf(table).widths.length : laidOf(table).heights.length) - 1;
+        store.chooseCell(table.id, axis === 'row' ? { row: index, col: 0 } : { row: 0, col: index });
+        store.chooseCell(table.id, axis === 'row' ? { row: index, col: last } : { row: last, col: index }, true);
+        store.tableMenu = { id: table.id, axis, index, client };
+      },
       onwidth: (col: number, phase: 'start' | 'move' | 'end', width: number) => {
         if (phase === 'start') store.history.stopCapturing();
         else store.dragWidth(table.id, col, width);

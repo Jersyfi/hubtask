@@ -48,8 +48,9 @@
     !isWritable || boxed.some((e) => e.locked) || (one && !isKnownKind(one.kind)) ? []
     // The quick handles put a note's, a shape's, a text's or a card's next object (§5.8), on a phone
     // too; another kind has none.
+    // A table alone has its corners only, as scene table draws it: its sides' middles are its rows' and columns' grips' places.
     : [
-      'corners', 'sides',
+      'corners', ...(one?.kind === 'TABLE' ? [] : ['sides' as const]),
       ...(boxed.some((e) => TURNING.has(e.kind)) ? ['rotate' as const] : []),
       ...(one && QUICK.has(one.kind) ? ['quick' as const] : []),
     ],
