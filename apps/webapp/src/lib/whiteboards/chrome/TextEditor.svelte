@@ -35,6 +35,8 @@
     return { ...field, x: at.x - field.width / 2, y: at.y - lineHeight / 2, height: lineHeight };
   });
   const size = $derived(editing ? textSizeOf(editing) : 14);
+  /** A connector's label is edited on its pill. */
+  const isLabel = $derived(!!store.editing && store.byId.get(store.editing)?.kind === 'CONNECTOR');
   const align = $derived<TextAlign>(editing ? textAlignOf(editing) : 'LEFT');
 
   let host = $state<HTMLElement | null>(null);
@@ -184,10 +186,21 @@
   const placed = $derived.by(() => {
     const e = editing;
     if (!e) return undefined;
+    const { view } = store;
+    if (isLabel) {
+      // A label's field is its pill (§6.4): as wide as its words, at most the label's width, centred
+      // half way along the line, over it, so the line does not cross the words while they are typed.
+      const at = { x: e.x + e.width / 2, y: e.y + e.height / 2 - (LINE_HEIGHT * size) / 2 - size / 4 };
+      return {
+        transform: `translate(${(at.x - view.x) * view.zoom}px, ${(at.y - view.y) * view.zoom}px) scale(${view.zoom}) translateX(-50%)`,
+        width: 'max-content',
+        padding: `${size / 4}px ${size / 2}px`,
+        minHeight: '0',
+      };
+    }
     const box = wordsBox(e);
     // A shape's field is its inner box, the words centred in it as the drawing centres them.
     const corner = toWorld(e, { x: box.left, y: box.top });
-    const { view } = store;
     return {
       transform: `translate(${(corner.x - view.x) * view.zoom}px, ${(corner.y - view.y) * view.zoom}px) rotate(${turnOf(e)}deg) scale(${view.zoom})`,
       width: `${box.width}px`,
@@ -289,6 +302,7 @@
   <div
     class="field"
     class:shape={editing.kind === 'SHAPE'}
+    class:label={isLabel}
     bind:this={field}
     style:transform={placed.transform}
     style:inline-size={placed.width}
@@ -326,6 +340,7 @@
     border-radius: var(--r-sm);
   }
   .field.shape { display: flex; flex-direction: column; justify-content: center; }
+  .field.label { background: var(--bg-surface); min-inline-size: var(--sp-400); max-inline-size: calc(var(--sp-1000) * 3); border-radius: var(--r-xs); }
   .field :global(.board-field) { outline: none; white-space: pre-wrap; overflow-wrap: anywhere; }
   /* The board's words' colour: a page paragraph's quieter tone would make the field lighter than the drawing. */
   .field :global(.board-field p) { margin: 0; color: inherit; }
