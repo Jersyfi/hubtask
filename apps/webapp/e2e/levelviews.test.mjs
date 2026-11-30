@@ -283,6 +283,23 @@ test('chromium: sub-tasks grouped by the epic two levels up, a level above (UC-W
   assert.deepEqual(errors(), []);
 });
 
+test('chromium: in a place with levels every row carries its level\'s tile, its symbol in its colour, the epic\'s in the tree too (scenes #s6 and #s6c)', async (t) => {
+  const { page, errors } = await collection(t);
+  const tileOf = (title) => page.locator('.task-row').filter({ has: page.getByRole('link', { name: title, exact: true }) }).locator('.tile[data-token]');
+  await showLevel(page, 'Stories');
+  await page.getByRole('link', { name: 'Pay with a saved card', exact: true }).waitFor({ timeout: 5_000 });
+  await page.keyboard.press('Escape');
+  assert.equal(await tileOf('Pay with a saved card').count(), 1, 'a story\'s row has its level\'s tile');
+  const story = await tileOf('Pay with a saved card').getAttribute('data-token');
+  await showLevel(page, 'Everything as a tree');
+  await page.getByRole('link', { name: 'Checkout redesign', exact: true }).waitFor({ timeout: 5_000 });
+  await page.keyboard.press('Escape');
+  assert.equal(await tileOf('Checkout redesign').count(), 1, 'the epic\'s row at the top has its tile');
+  const epic = await tileOf('Checkout redesign').getAttribute('data-token');
+  assert.ok(story && epic, 'each tile is in a label colour');
+  assert.deepEqual(errors(), []);
+});
+
 test('chromium: everything as a tree with a filter keeps the matches\' ancestors, nested and dimmed, and says how many match (UC-WRK-49 check 3)', async (t) => {
   const { page, reads, errors } = await collection(t);
   await page.locator('[data-opener="view"]:visible').click();

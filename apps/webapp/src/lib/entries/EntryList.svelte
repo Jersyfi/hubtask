@@ -2161,6 +2161,8 @@
         title={row.item.amount && !fields.includes('amount') ? t('app.entries.amount_title', { amount: row.item.amount, title: row.item.title }) : row.item.title}
         depth={row.depth}
         outlineNumber={row.outlineNumber}
+        colorToken={lookOf?.(row.item.level ?? '')?.colorToken}
+        icon={lookOf?.(row.item.level ?? '')?.icon}
         hasTwist={!isSimple}
         href={`/items/${row.item.id}`}
         onOpen={onopen ? () => onopen(row.item.id) : undefined}
