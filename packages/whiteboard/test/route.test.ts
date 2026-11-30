@@ -153,3 +153,12 @@ test('a connector keeps its path until one of its end objects changes', () => {
   assert.deepEqual(again.points.at(-1), { x: 400, y: 330 }, 'the path does not follow the moved end');
   assert.deepEqual(routeOf({ ...c, route: 'CURVED' }, new Map([a, moved, c].map((e) => [e.id, e]))).d.includes(' C '), true, 'a changed connector routes anew');
 });
+
+test('a straight line is one segment from outline to outline, whatever the objects\' places', () => {
+  const a = shape('a', 0, 0);
+  const b = shape('b', 300, 200);
+  const path = routeOf(line({ route: 'STRAIGHT' }), byId(a, b));
+  assert.equal(path.points.length, 2);
+  assert.match(path.d, /^M [\d.]+ [\d.]+ L [\d.]+ [\d.]+$/u);
+  assert.equal(routeOf(line(), byId(a, b)).points.length, 2, 'a line without a route is straight');
+});
