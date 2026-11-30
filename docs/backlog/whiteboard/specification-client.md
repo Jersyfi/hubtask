@@ -893,7 +893,9 @@ reader's workspace does not name draws its own label. Far out the bars' lines ar
 half a size a character, and nothing is measured for them, so a font that arrives lays out the
 words again and never the bars; an object under 4 screen pixels lays out nothing. The per-object
 cache is keyed by the words, size, alignment, inner width and padding, and the measurer's epoch
-for words only (`stage/measure.ts`).
+for words only (`stage/measure.ts`). The format bar stands in the selection bar's room (§11.2) above the
+field, each mark's tooltip with its key; on a phone's width what does not fit folds under ⋯, the
+link's and the emoji's pickers then opening as sheets.
 
 ### 4.8 What it costs
 

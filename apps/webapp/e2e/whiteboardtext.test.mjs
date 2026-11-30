@@ -5,7 +5,7 @@
 // A text has its own size, set by the bar's size control and by dragging its corner, a whole
 // number within 12–144; dragging its side re-wraps it at the same size; the editing field draws
 // its lines where the board draws them, at 50 % and 200 % and on a turned note; Ctrl+B makes the
-// words bold (Ctrl or ⌘, as the platform has it); a note grows with its words; Tab in a text's field leaves it with the words kept;
+// words bold (Ctrl or ⌘, as the platform has it), and the format bar stands above the field; a note grows with its words; Tab in a text's field leaves it with the words kept;
 // editing a note's words keeps a mention and a link it held; bold and italic on the same words are stored and drawn as both.
 // Chromium.
 
@@ -210,6 +210,13 @@ test('chromium: Ctrl+B makes the chosen words bold, a note grows with its words,
   const field = page.locator('.editor [contenteditable]');
   await field.waitFor({ timeout: 5_000 });
   await page.waitForFunction(() => !!document.activeElement?.closest('.editor'), null, { timeout: 5_000 }).catch(() => assert.fail('Enter opened the field without its focus'));
+  // The format bar stands above the field, in the window, without scrolling the page to it (§4.5).
+  const placed = await page.evaluate(() => {
+    const bar = document.querySelector('[data-board-format][data-floating-toolbar]')?.getBoundingClientRect();
+    const box = document.querySelector('[data-board-field]')?.getBoundingClientRect();
+    return bar && box ? { barBottom: bar.bottom, barTop: bar.top, fieldTop: box.top, overlaps: bar.left < box.right && bar.right > box.left, scrolled: document.scrollingElement?.scrollTop ?? 0 } : undefined;
+  });
+  assert.ok(placed && placed.barTop >= 0 && placed.barBottom <= placed.fieldTop && placed.overlaps && placed.scrolled === 0, `the format bar does not stand above the field: ${JSON.stringify(placed)}`);
   await page.keyboard.press('ControlOrMeta+A');
   await page.keyboard.press('ControlOrMeta+B');
   await page.keyboard.press('ArrowRight');

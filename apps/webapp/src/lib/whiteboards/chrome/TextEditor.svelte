@@ -8,7 +8,7 @@
   // marks, the list, the alignment, a link and an emoji. Escape, Tab, a press on the board and the
   // field losing the focus write the words once, as one step.
   import { tick, untrack } from 'svelte';
-  import { FloatingToolbar, IconButton, Input, Menu, Popover } from '@hubtask/design-system/components';
+  import { FloatingToolbar, IconButton, Input, Menu, Popover, Tooltip, type MenuItem } from '@hubtask/design-system/components';
   import { createTextEditor, type Editor } from '@hubtask/editor';
   import {
     CHIP_INSET, CHIP_ROUND, LINE_HEIGHT, LIST_INDENT, MAX_TEXT_RUNES, TEXT_ALIGNS, docOfText, runeCount, textAlignOf, textOfDoc, textSizeOf, toWorld, turnOf, wordsBox, type TextAlign,
@@ -17,6 +17,7 @@
   import { t } from '../../i18n/i18n.svelte.ts';
   import EmojiPicker from '../../pages/EmojiPicker.svelte';
   import type { BoardStore } from '../store/BoardStore.svelte.ts';
+  import { keys } from '../objectacts.ts';
   import { ALIGN_GLYPHS } from './textbar.ts';
   import TextSize from './TextSize.svelte';
 
@@ -28,6 +29,7 @@
   let host = $state<HTMLElement | null>(null);
   let field = $state<HTMLElement | null>(null);
   let bar = $state<HTMLElement | null>(null);
+  let room = $state<HTMLElement | null>(null);
   let editor: Editor | undefined;
   /** Rises with every change of the field, so the marks' toggles read the selection. */
   let version = $state(0);
@@ -140,6 +142,38 @@
     return r ? { left: r.left, top: r.top, width: r.width, height: r.height } : undefined;
   });
 
+  /** What a narrow bar folds under ⋯ (a phone's width), each act as its own row. */
+  function foldedItems(folded: readonly string[]): MenuItem[] {
+    void version;
+    const rows: Record<string, () => MenuItem[]> = {
+      bold: () => [{ id: 'bold', label: t('app.whiteboards.text_bold'), icon: 'bold', isChecked: active('bold') }],
+      italic: () => [{ id: 'italic', label: t('app.whiteboards.text_italic'), icon: 'italic', isChecked: active('italic') }],
+      strike: () => [{ id: 'strike', label: t('app.whiteboards.text_strike'), icon: 'strikethrough', isChecked: active('strike') }],
+      list: () => [{ id: 'list', label: t('app.whiteboards.text_list'), icon: 'list', isChecked: active('bulletList') }],
+      numbers: () => [{ id: 'numbers', label: t('app.whiteboards.text_numbers'), icon: 'list-ordered', isChecked: active('orderedList') }],
+      align: () => TEXT_ALIGNS.map((each) => ({ id: each, label: t(`app.whiteboards.text_align_${each.toLowerCase()}`), icon: ALIGN_GLYPHS[each], isChecked: each === align })),
+      link: () => [{ id: 'link', label: t('app.whiteboards.text_link'), icon: 'link' }],
+      emoji: () => [{ id: 'emoji', label: t('app.whiteboards.text_emoji'), icon: 'smile' }],
+    };
+    return folded.flatMap((id) => rows[id]?.() ?? []);
+  }
+
+  function foldedChosen(id: string) {
+    const acts: Record<string, () => void> = {
+      bold: () => run((e) => e.chain().focus().toggleBold().run()),
+      italic: () => run((e) => e.chain().focus().toggleItalic().run()),
+      strike: () => run((e) => e.chain().focus().toggleStrike().run()),
+      list: () => run((e) => e.chain().focus().toggleBulletList().run()),
+      numbers: () => run((e) => e.chain().focus().toggleOrderedList().run()),
+      link: () => linkAsked(),
+      emoji: () => { isPickingEmoji = true; },
+    };
+    if ((TEXT_ALIGNS as readonly string[]).includes(id)) {
+      if (editing) store.alignWords([editing.id], id as TextAlign);
+      editor?.commands.focus();
+    } else acts[id]?.();
+  }
+
   function sized(next: number) {
     if (editing) store.sizeWords([editing.id], next);
     editor?.commands.focus();
@@ -148,14 +182,17 @@
 
 {#if editing && placed}
   <!-- Before the field: Shift+Tab reaches the format bar, Tab leaves the field and writes its words (§4.5). -->
-  <FloatingToolbar label={t('app.whiteboards.format')} box={fieldBox} data-board-format>
+  <!-- The format bar's room is the selection bar's (§11.2): between the top islands and the dock. -->
+  <div class="room" bind:this={room} data-board-room>
+  <FloatingToolbar label={t('app.whiteboards.format')} {room} box={fieldBox} data-board-format>
     <span data-toolbar-item="size" bind:this={bar}><TextSize {size} bind:isOpen={isSizing} onpick={sized} /></span>
-    <span data-toolbar-item="bold"><IconButton size="sm" icon="bold" tone="subtle" aria-pressed={active('bold')} aria-keyshortcuts="Meta+B Control+B" label={t('app.whiteboards.text_bold')} onclick={() => run((e) => e.chain().focus().toggleBold().run())} /></span>
-    <span data-toolbar-item="italic"><IconButton size="sm" icon="italic" tone="subtle" aria-pressed={active('italic')} aria-keyshortcuts="Meta+I Control+I" label={t('app.whiteboards.text_italic')} onclick={() => run((e) => e.chain().focus().toggleItalic().run())} /></span>
-    <span data-toolbar-item="strike"><IconButton size="sm" icon="strikethrough" tone="subtle" aria-pressed={active('strike')} aria-keyshortcuts="Meta+Shift+S Control+Shift+S" label={t('app.whiteboards.text_strike')} onclick={() => run((e) => e.chain().focus().toggleStrike().run())} /></span>
+    <span class="seam" aria-hidden="true" data-toolbar-item="seam0"></span>
+    <span data-toolbar-item="bold"><Tooltip text={t('app.whiteboards.text_bold')} keys={keys('field.bold')?.drawn}><IconButton size="sm" icon="bold" tone="subtle" aria-pressed={active('bold')} aria-keyshortcuts={keys('field.bold')?.aria} label={t('app.whiteboards.text_bold')} onclick={() => run((e) => e.chain().focus().toggleBold().run())} /></Tooltip></span>
+    <span data-toolbar-item="italic"><Tooltip text={t('app.whiteboards.text_italic')} keys={keys('field.italic')?.drawn}><IconButton size="sm" icon="italic" tone="subtle" aria-pressed={active('italic')} aria-keyshortcuts={keys('field.italic')?.aria} label={t('app.whiteboards.text_italic')} onclick={() => run((e) => e.chain().focus().toggleItalic().run())} /></Tooltip></span>
+    <span data-toolbar-item="strike"><Tooltip text={t('app.whiteboards.text_strike')} keys={keys('field.strike')?.drawn}><IconButton size="sm" icon="strikethrough" tone="subtle" aria-pressed={active('strike')} aria-keyshortcuts={keys('field.strike')?.aria} label={t('app.whiteboards.text_strike')} onclick={() => run((e) => e.chain().focus().toggleStrike().run())} /></Tooltip></span>
     <span class="seam" aria-hidden="true" data-toolbar-item="seam1"></span>
-    <span data-toolbar-item="list"><IconButton size="sm" icon="list" tone="subtle" aria-pressed={active('bulletList')} aria-keyshortcuts="Meta+Shift+8 Control+Shift+8" label={t('app.whiteboards.text_list')} onclick={() => run((e) => e.chain().focus().toggleBulletList().run())} /></span>
-    <span data-toolbar-item="numbers"><IconButton size="sm" icon="list-ordered" tone="subtle" aria-pressed={active('orderedList')} aria-keyshortcuts="Meta+Shift+7 Control+Shift+7" label={t('app.whiteboards.text_numbers')} onclick={() => run((e) => e.chain().focus().toggleOrderedList().run())} /></span>
+    <span data-toolbar-item="list"><Tooltip text={t('app.whiteboards.text_list')} keys={keys('field.bullets')?.drawn}><IconButton size="sm" icon="list" tone="subtle" aria-pressed={active('bulletList')} aria-keyshortcuts={keys('field.bullets')?.aria} label={t('app.whiteboards.text_list')} onclick={() => run((e) => e.chain().focus().toggleBulletList().run())} /></Tooltip></span>
+    <span data-toolbar-item="numbers"><Tooltip text={t('app.whiteboards.text_numbers')} keys={keys('field.numbers')?.drawn}><IconButton size="sm" icon="list-ordered" tone="subtle" aria-pressed={active('orderedList')} aria-keyshortcuts={keys('field.numbers')?.aria} label={t('app.whiteboards.text_numbers')} onclick={() => run((e) => e.chain().focus().toggleOrderedList().run())} /></Tooltip></span>
     <span data-toolbar-item="align">
       <Menu label={t('app.whiteboards.text_align')} items={TEXT_ALIGNS.map((each) => ({ id: each, label: t(`app.whiteboards.text_align_${each.toLowerCase()}`), icon: ALIGN_GLYPHS[each], isChecked: each === align }))} onselect={(next: string) => { if (editing) store.alignWords([editing.id], next as TextAlign); editor?.commands.focus(); }} placement={{ side: 'block-start', align: 'center' }}>
         {#snippet trigger(props)}<IconButton size="sm" icon={ALIGN_GLYPHS[align]} label={`${t('app.whiteboards.text_align')}: ${t(`app.whiteboards.text_align_${align.toLowerCase()}`)}`} {...props} />{/snippet}
@@ -164,7 +201,7 @@
     <span class="seam" aria-hidden="true" data-toolbar-item="seam2"></span>
     <span data-toolbar-item="link">
       <Popover label={t('app.whiteboards.text_link')} bind:isOpen={isLinking} placement={{ side: 'block-start', align: 'center' }}>
-        {#snippet trigger(props)}<IconButton size="sm" icon="link" tone="subtle" aria-pressed={active('link')} aria-keyshortcuts="Meta+K Control+K" label={t('app.whiteboards.text_link')} {...props} onclick={linkAsked} />{/snippet}
+        {#snippet trigger(props)}<Tooltip text={t('app.whiteboards.text_link')} keys={keys('field.link')?.drawn}><IconButton size="sm" icon="link" tone="subtle" aria-pressed={active('link')} aria-keyshortcuts={keys('field.link')?.aria} label={t('app.whiteboards.text_link')} {...props} onclick={linkAsked} /></Tooltip>{/snippet}
         <form class="address" data-board-format onsubmit={(event) => { event.preventDefault(); linked(); }}>
           <Input label={t('app.whiteboards.link_address')} bind:value={address} type="url" />
         </form>
@@ -172,11 +209,19 @@
     </span>
     <span data-toolbar-item="emoji">
       <Popover label={t('app.whiteboards.text_emoji')} bind:isOpen={isPickingEmoji} placement={{ side: 'block-start', align: 'center' }}>
-        {#snippet trigger(props)}<IconButton size="sm" icon="smile-plus" tone="subtle" label={t('app.whiteboards.text_emoji')} {...props} />{/snippet}
+        {#snippet trigger(props)}<IconButton size="sm" icon="smile" tone="subtle" label={t('app.whiteboards.text_emoji')} {...props} />{/snippet}
         <div data-board-format><EmojiPicker onpick={(emoji) => { isPickingEmoji = false; editor?.chain().focus().insertContent(emoji).run(); }} /></div>
       </Popover>
     </span>
+    {#snippet overflow(folded)}
+      {#if folded.some((id) => !id.startsWith('seam'))}
+        <Menu label={t('app.whiteboards.more')} items={foldedItems(folded)} onselect={foldedChosen} placement={{ side: 'block-start', align: 'end' }}>
+          {#snippet trigger(props)}<IconButton size="sm" icon="ellipsis" label={t('app.whiteboards.more')} {...props} />{/snippet}
+        </Menu>
+      {/if}
+    {/snippet}
   </FloatingToolbar>
+  </div>
   <!-- A field per object: the next one opened at once (Tab, a held tool) builds its own. -->
   {#key editing.id}
   <div
@@ -216,6 +261,7 @@
     color: var(--text-primary);
     outline: var(--bw-ring) solid var(--accent-primary);
     outline-offset: var(--bw-ring);
+    border-radius: var(--r-sm);
     z-index: var(--z-raised);
   }
   .field.shape { display: flex; flex-direction: column; justify-content: center; }
@@ -227,6 +273,14 @@
   .field :global(.board-field [data-chip]) { padding-inline: var(--chip-inset); border-radius: var(--chip-round); background: var(--bg-surface-sunken); }
   .field :global(.board-field :is(ul, ol)) { margin: 0; padding-inline-start: var(--list-indent); }
   .full { margin: 0; padding-block-start: var(--sp-050); color: var(--text-danger); font-size: var(--fs-075); line-height: normal; }
+  .room {
+    position: absolute;
+    inset-inline: var(--sp-100);
+    inset-block: calc(var(--sp-200) + var(--density-control-md-min));
+    pointer-events: none;
+  }
+  .room :global([data-floating-toolbar]) { pointer-events: auto; z-index: var(--z-raised); }
+  .room :global(.floating-bar[data-floating-toolbar][data-contained]) { margin-block: var(--sp-250); }
   .seam { align-self: stretch; inline-size: var(--bw-hairline); margin-inline: var(--sp-050); background: var(--border-subtle); }
   .address { display: grid; inline-size: var(--layout-arrange-width); }
 </style>

@@ -259,7 +259,7 @@ export const DECLARED = {
     'text-align-center': 'text-align-center',
     'text-align-end': 'text-align-end',
     'list-ordered': 'list-ordered',
-    'smile-plus': 'face-slightly-smiling-plus',
+    smile: 'face-slightly-smiling',
   },
 };
 
