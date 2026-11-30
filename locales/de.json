@@ -16791,6 +16791,7 @@
   "app.whiteboards.locked_refused": "Gesperrt: erst entsperren, dann ändern.",
   "app.whiteboards.locked_stayed": "{count, plural, one {# gesperrtes Objekt blieb} other {# gesperrte Objekte blieben}} auf dem Whiteboard.",
   "app.whiteboards.locked_lines_freed": "{count, plural, one {# gesperrter Verbinder behält ein freies Ende} other {# gesperrte Verbinder behalten ein freies Ende}} an der Stelle des Objekts.",
+  "app.whiteboards.locked_stayed_in_place": "{count, plural, one {# gesperrtes Objekt blieb an seiner Stelle; was daran hängt, ist von dort aus geordnet.} other {# gesperrte Objekte blieben an ihrer Stelle; was daran hängt, ist von dort aus geordnet.}}",
   "app.whiteboards.align": "Ausrichten",
   "app.whiteboards.align_left": "Links ausrichten",
   "app.whiteboards.align_center": "Mittig ausrichten",

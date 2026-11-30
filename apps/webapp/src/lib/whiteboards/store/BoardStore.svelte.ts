@@ -1038,13 +1038,21 @@ export class BoardStore {
     this.edit(next.id);
   }
 
-  /** Lays out everything connected to the chosen object as a tree in a direction, as one step; a locked object stays (§5.6). */
+  /**
+   * Lays out everything connected to the chosen object as a tree in a direction, as one step: a
+   * locked object stays where it stands, what hangs from it is laid out from there, and the toast
+   * says how many stayed; where every object that would move is locked, nothing moves (§5.4, §5.6).
+   */
   tidyTree(direction: TreeDirection): void {
     const root = this.chosen;
     if (!root) return;
-    const moves = tidyTree(root.id, this.elements, direction);
-    for (const id of moves.keys()) if (this.byId.get(id)?.locked) moves.delete(id);
+    const isLocked = (id: string) => !!this.byId.get(id)?.locked;
+    const wanted = [...tidyTree(root.id, this.elements, direction).keys()];
+    const stayed = wanted.filter(isLocked).length;
+    if (stayed > 0 && stayed === wanted.length) { this.refuse(); return; }
+    const moves = tidyTree(root.id, this.elements, direction, isLocked);
     this.#arrange(moves);
+    if (stayed > 0) toast.show({ text: t('app.whiteboards.locked_stayed_in_place', { count: String(stayed) }), tone: 'info' });
   }
 
   // --- The tools ---------------------------------------------------------------------------------

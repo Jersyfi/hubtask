@@ -6,7 +6,8 @@
  * object laid out as a tree from it - to the right, downwards, or to both sides. The root stays;
  * each child stands a level's gap beyond its parent, the children of one parent one under another
  * a sibling's gap apart, centred on their parent. An object reached twice, or through a cycle, is
- * placed once, where it was first reached. Answers how far each object moves.
+ * placed once, where it was first reached. A locked object stays where it stands, and its children
+ * are laid out from there (§5.4). Answers how far each object moves.
  */
 
 import { box, type Box } from './geometry.ts';
@@ -56,53 +57,70 @@ function treeOf(root: string, elements: readonly Element[]): Node | undefined {
 const along = (b: Box, down: boolean) => (down ? b.bottom - b.top : b.right - b.left);
 const across = (b: Box, down: boolean) => (down ? b.right - b.left : b.bottom - b.top);
 
-/** How much room a subtree takes across the tree. */
-function span(node: Node, down: boolean): number {
-  const own = across(node.box, down);
-  if (node.children.length === 0) return own;
-  const kids = node.children.reduce((sum, child) => sum + span(child, down), 0) + SIBLING_GAP * (node.children.length - 1);
-  return Math.max(own, kids);
+/**
+ * How much room each subtree takes across the tree, worked out from the leaves up in one pass:
+ * a chain thousands of objects long takes neither quadratic time nor the call stack.
+ */
+function spans(root: Node, down: boolean): Map<Node, number> {
+  const order = [root];
+  for (let i = 0; i < order.length; i++) order.push(...(order[i] as Node).children);
+  const room = new Map<Node, number>();
+  for (let i = order.length - 1; i >= 0; i--) {
+    const node = order[i] as Node;
+    const kids = node.children.reduce((sum, child) => sum + (room.get(child) ?? 0), 0) + SIBLING_GAP * Math.max(0, node.children.length - 1);
+    room.set(node, Math.max(across(node.box, down), kids));
+  }
+  return room;
 }
+
+/** What a layout carries down the tree: the direction, the subtrees' room, the locked objects. */
+interface Layout { down: boolean; sign: 1 | -1; room: Map<Node, number>; isLocked: (id: string) => boolean; out: Map<string, { x: number; y: number }> }
 
 /**
  * Places a parent's children beside it, `sign` +1 to the right or downwards and −1 to the left,
- * in the order they stand across the tree now, and each child's own children after it.
+ * in the order they stand across the tree now, and each child's own children after it; a locked
+ * child stays where it stands and its children follow from there.
  */
-function place(parent: Node, children: readonly Node[], at: { x: number; y: number }, down: boolean, sign: 1 | -1, out: Map<string, { x: number; y: number }>): void {
-  if (children.length === 0) return;
+function place(parent: Node, children: readonly Node[], at: { x: number; y: number }, layout: Layout): void {
+  const { down, sign, room, isLocked, out } = layout;
   const crossOf = (n: Node) => (down ? n.box.left : n.box.top);
-  const ordered = [...children].sort((a, b) => crossOf(a) - crossOf(b));
-  const total = ordered.reduce((sum, child) => sum + span(child, down), 0) + SIBLING_GAP * (ordered.length - 1);
-  const parentAlong = down ? at.y : at.x;
-  const parentCross = down ? at.x : at.y;
-  const centre = parentCross + across(parent.box, down) / 2;
-  const level = sign > 0 ? parentAlong + along(parent.box, down) + LEVEL_GAP : parentAlong - LEVEL_GAP;
-  let cursor = centre - total / 2;
-  for (const child of ordered) {
-    const room = span(child, down);
-    const cross = cursor + (room - across(child.box, down)) / 2;
-    const alongAt = sign > 0 ? level : level - along(child.box, down);
-    const placed = down ? { x: cross, y: alongAt } : { x: alongAt, y: cross };
-    out.set(child.id, placed);
-    place(child, child.children, placed, down, sign, out);
-    cursor += room + SIBLING_GAP;
+  const pending: [Node, readonly Node[], { x: number; y: number }][] = [[parent, children, at]];
+  for (let next = pending.pop(); next; next = pending.pop()) {
+    const [from, kids, fromAt] = next;
+    if (kids.length === 0) continue;
+    const ordered = [...kids].sort((a, b) => crossOf(a) - crossOf(b));
+    const total = ordered.reduce((sum, child) => sum + (room.get(child) ?? 0), 0) + SIBLING_GAP * (ordered.length - 1);
+    const parentAlong = down ? fromAt.y : fromAt.x;
+    const parentCross = down ? fromAt.x : fromAt.y;
+    const centre = parentCross + across(from.box, down) / 2;
+    const level = sign > 0 ? parentAlong + along(from.box, down) + LEVEL_GAP : parentAlong - LEVEL_GAP;
+    let cursor = centre - total / 2;
+    for (const child of ordered) {
+      const own = room.get(child) ?? 0;
+      const cross = cursor + (own - across(child.box, down)) / 2;
+      const alongAt = sign > 0 ? level : level - along(child.box, down);
+      const placed = isLocked(child.id) ? { x: child.box.left, y: child.box.top } : down ? { x: cross, y: alongAt } : { x: alongAt, y: cross };
+      out.set(child.id, placed);
+      pending.push([child, child.children, placed]);
+      cursor += own + SIBLING_GAP;
+    }
   }
 }
 
 /** How far each object connected to the root moves for the tree to stand in the direction asked. */
-export function tidyTree(root: string, elements: readonly Element[], direction: TreeDirection): Moves {
+export function tidyTree(root: string, elements: readonly Element[], direction: TreeDirection, isLocked: (id: string) => boolean = () => false): Moves {
   const tree = treeOf(root, elements);
   const moves: Moves = new Map();
   if (!tree) return moves;
   const at = new Map<string, { x: number; y: number }>();
   const origin = { x: tree.box.left, y: tree.box.top };
-  const down = direction === 'DOWN';
+  const layout = (down: boolean, sign: 1 | -1): Layout => ({ down, sign, room: spans(tree, down), isLocked, out: at });
   if (direction === 'BOTH') {
     const half = Math.ceil(tree.children.length / 2);
     const byCross = [...tree.children].sort((a, b) => a.box.top - b.box.top);
-    place(tree, byCross.slice(0, half), origin, false, 1, at);
-    place(tree, byCross.slice(half), origin, false, -1, at);
-  } else place(tree, tree.children, origin, down, 1, at);
+    place(tree, byCross.slice(0, half), origin, layout(false, 1));
+    place(tree, byCross.slice(half), origin, layout(false, -1));
+  } else place(tree, tree.children, origin, layout(direction === 'DOWN', 1));
   const boxes = new Map<string, Box>();
   const walk = (n: Node) => { boxes.set(n.id, n.box); n.children.forEach(walk); };
   walk(tree);

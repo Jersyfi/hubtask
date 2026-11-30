@@ -16791,6 +16791,7 @@
   "app.whiteboards.locked_refused": "Locked: unlock it first to change it.",
   "app.whiteboards.locked_stayed": "{count, plural, one {# locked object} other {# locked objects}} stayed on the board.",
   "app.whiteboards.locked_lines_freed": "{count, plural, one {# locked connector keeps a free end} other {# locked connectors keep a free end}} where its object was.",
+  "app.whiteboards.locked_stayed_in_place": "{count, plural, one {# locked object stayed where it stands; what hangs from it is laid out from there.} other {# locked objects stayed where they stand; what hangs from them is laid out from there.}}",
   "app.whiteboards.align": "Align",
   "app.whiteboards.align_left": "Align left",
   "app.whiteboards.align_center": "Align centres",

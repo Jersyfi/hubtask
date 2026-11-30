@@ -46,3 +46,19 @@ test('a grandchild follows its parent; a cycle and an object reached twice are p
   assert.equal(at.g?.[0], 176, 'g is the root\'s child, reached first through the cycle');
   assert.equal(tidyTree('missing', elements, 'RIGHT').size, 0);
 });
+
+test('a locked object stays where it stands, and its children are laid out from there', () => {
+  const elements = [node('r', 0, 0), node('a', 500, 700), node('k', 30, 600), link('r', 'a'), link('a', 'k')];
+  const moves = tidyTree('r', elements, 'RIGHT', (id) => id === 'a');
+  assert.equal(moves.get('a'), undefined, 'the locked object moved');
+  const k = moves.get('k');
+  assert.deepEqual([30 + (k?.x ?? 0), 600 + (k?.y ?? 0)], [500 + 96 + 80, 700], 'its child is not placed a level beyond where it stands');
+});
+
+test('a chain of 2,500 objects is laid out in linear time', () => {
+  const elements: Element[] = [node('n0', 0, 0)];
+  for (let i = 1; i < 2_500; i++) elements.push(node(`n${i}`, i * 3, i * 7), link(`n${i - 1}`, `n${i}`));
+  const started = performance.now();
+  tidyTree('n0', elements, 'RIGHT');
+  assert.ok(performance.now() - started < 200, `${Math.round(performance.now() - started)} ms`);
+});
