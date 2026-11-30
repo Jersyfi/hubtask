@@ -31503,10 +31503,11 @@
         "x-hubtask-rest-expand": {
           "labels": "expand_labels",
           "progress": "expand_progress",
-          "part_of": "expand_part_of"
+          "part_of": "expand_part_of",
+          "parts_in": "expand_parts_in"
         },
         "x-hubtask-rest-answer": "workItemResponse",
-        "description": "The items of one level, in their manual order: the items directly in the collection when\n`parent_id` is omitted, and the children of that item when it is given. A whole subtree,\nand every other filter, is what `POST /items:query` is for. `expand=progress` and\n`expand=part_of` answer each entry's progress and its parent in another place as\n`GET /items/{itemId}` answers them for this reader, read for the whole page at once.\n",
+        "description": "The items of one level, in their manual order: the items directly in the collection when\n`parent_id` is omitted, and the children of that item when it is given. A whole subtree,\nand every other filter, is what `POST /items:query` is for. `expand=progress` and\n`expand=part_of` answer each entry's progress and its parent in another place as\n`GET /items/{itemId}` answers them for this reader, read for the whole page at once.\n`expand=parts_in` answers, for each entry with parts in other places, the hubs they stand\nin, for the whole page at once.\n",
         "parameters": [
           {
             "$ref": "#/components/parameters/CollectionId"
@@ -31723,7 +31724,8 @@
           "labels": "expand_labels",
           "counts": "expand_counts",
           "progress": "expand_progress",
-          "part_of": "expand_part_of"
+          "part_of": "expand_part_of",
+          "parts_in": "expand_parts_in"
         },
         "x-hubtask-rest-answer": "queryResponse",
         "x-hubtask-rest-list": "whole",
@@ -68071,6 +68073,9 @@
           "progress": {
             "$ref": "#/components/schemas/EntryProgress"
           },
+          "parts_in": {
+            "$ref": "#/components/schemas/EntryPartsIn"
+          },
           "matched": {
             "type": "boolean",
             "readOnly": true,
@@ -68162,6 +68167,54 @@
           "rollup_truncated": {
             "type": "boolean",
             "description": "On a group's head only, beside `rollup`: true where more than 10 000 entries lie below the head; `rollup` then covers the first 10 000 in tree order.\n"
+          }
+        }
+      },
+      "EntryPartsIn": {
+        "type": "object",
+        "readOnly": true,
+        "required": [
+          "hubs",
+          "others"
+        ],
+        "description": "The hubs an entry's parts in other places stand in, neither archived nor trashed, as the reader may see them. Only on a list or a query with `expand=parts_in`, and only on an entry that has parts; absent otherwise.\n",
+        "properties": {
+          "hubs": {
+            "type": "array",
+            "description": "Each hub holding a part in a collection the reader may read, once, ordered by name.\n",
+            "items": {
+              "type": "object",
+              "required": [
+                "id",
+                "name"
+              ],
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "icon": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "color_token": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                }
+              }
+            }
+          },
+          "others": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "How many further hubs hold parts only in collections the reader may not read: counted, never named.\n"
           }
         }
       },
@@ -68846,7 +68899,7 @@
           },
           "expand": {
             "type": "array",
-            "description": "Relations to include, as on `GET /items`. `labels`, `counts`, `progress` and `part_of` are served (`counts` here only: what each entry holds, counted for the whole page in one query; `progress` and `part_of` as a read of one entry answers them, for this reader, read for the whole page at once); anything else is `items.expand_not_supported`.\n",
+            "description": "Relations to include, as on `GET /items`. `labels`, `counts`, `progress`, `part_of` and `parts_in` are served (`counts` here only: what each entry holds, counted for the whole page in one query; `progress` and `part_of` as a read of one entry answers them, for this reader, read for the whole page at once; `parts_in` as on `GET /items`); anything else is `items.expand_not_supported`.\n",
             "items": {
               "type": "string"
             }

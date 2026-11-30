@@ -117,6 +117,9 @@ func workItemResponse(out usecase.Output) openapi.WorkItem {
 		total, _ := progress["total"].(int)
 		item.Progress = &openapi.EntryProgress{Done: done, Total: total}
 	}
+	if in, held := out["parts_in"].(usecase.Output); held {
+		item.PartsIn = entryPartsInResponse(in)
+	}
 	// Present exactly when automatic assignment ran: the outcome of an :auto-assign call,
 	// or of a create a policy applied to. Absent means it did not run, which is a different
 	// answer from "it ran and assigned nobody".
@@ -268,6 +271,34 @@ func retentionStateResponse(value any) *openapi.RetentionState {
 
 // entryParentRefResponse draws a parent in another place or a group's head: an unavailable one
 // carries nothing but that it is unavailable.
+// partsInHub is one hub of EntryPartsIn, which the generator declares inline.
+type partsInHub = struct {
+	ColorToken *string            `json:"color_token,omitempty"`
+	Icon       *string            `json:"icon,omitempty"`
+	Id         openapi_types.UUID `json:"id"` //nolint:revive // var-naming: the generated type's field
+	Name       string             `json:"name"`
+}
+
+// entryPartsInResponse is the hubs of an entry's parts as the read answered them (EntryPartsIn).
+func entryPartsInResponse(in usecase.Output) *openapi.EntryPartsIn {
+	out := &openapi.EntryPartsIn{Hubs: []partsInHub{}}
+	out.Others, _ = in["others"].(int)
+	hubs, _ := in["hubs"].([]map[string]any)
+	for _, hub := range hubs {
+		id, _ := hub["id"].(string)
+		row := partsInHub{Id: uuidValue(id)}
+		row.Name, _ = hub["name"].(string)
+		if icon, set := hub["icon"].(string); set {
+			row.Icon = &icon
+		}
+		if colour, set := hub["color_token"].(string); set {
+			row.ColorToken = &colour
+		}
+		out.Hubs = append(out.Hubs, row)
+	}
+	return out
+}
+
 func entryParentRefResponse(ref usecase.Output) *openapi.EntryParentRef {
 	available, _ := ref["available"].(bool)
 	out := &openapi.EntryParentRef{Available: available}

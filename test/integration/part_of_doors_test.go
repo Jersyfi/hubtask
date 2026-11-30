@@ -52,6 +52,8 @@ func partOfCatalogueFor(ctx context.Context, t *testing.T) *usecase.Registry {
 		Items: itemRepo(), Parts: itemRepo(), Containers: containerRepo(), Anchored: authorizer,
 		Reader: authorizer, Gate: gate, UnitOfWork: unitOfWork,
 	}
+	listing := reading
+	listing.Batch = itemRepo()
 	writer := work.PartOfWriter{
 		Items: itemRepo(), Parts: itemRepo(), Containers: containerRepo(), Profiles: profiles, Gate: gate,
 		Authorizer: authorizer, Permits: authorizer, Reading: reading, Events: outbox, Changes: changes,
@@ -83,6 +85,10 @@ func partOfCatalogueFor(ctx context.Context, t *testing.T) *usecase.Registry {
 		work.ListEntryParts{
 			Items: itemRepo(), Containers: containerRepo(), Authorizer: authorizer, Reading: reading,
 			UnitOfWork: unitOfWork,
+		}.Descriptor(),
+		work.ListWorkItems{
+			Items: itemRepo(), ItemLabels: postgres.NewItemLabelRepository(), Containers: containerRepo(),
+			Authorizer: authorizer, UnitOfWork: unitOfWork, Parts: listing,
 		}.Descriptor(),
 	)
 	if err != nil {
@@ -503,5 +509,75 @@ func TestAParentInAnotherPlaceSurvivesTrashRestoreAndMove(t *testing.T) {
 	if answer := overRESTAs(ctx, t, registry, foreign, http.MethodGet, "/items/"+task, ""); answer.Code != http.StatusNotFound ||
 		strings.Contains(answer.Body.String(), epic) {
 		t.Errorf("another workspace read the part: %d %s", answer.Code, answer.Body)
+	}
+}
+
+// UC-WRK-48 check 3 at the server, scene #s8, through REST against the database: a list asked with
+// expand=parts_in names, on the epic's row, the hub its part stands in for a reader of that hub; a
+// reader of the epic's hub alone reads the hub counted and not named; another workspace reads no
+// row of the list.
+func TestAListNamesTheHubsAnEntrysPartsStandIn(t *testing.T) {
+	ctx := context.Background()
+	registry := partOfCatalogueFor(ctx, t)
+	seeded := seedReadersOfAParent(ctx, t, registry)
+	var awayHub shared.ID
+	var awayName string
+	if err := read(ctx, t, tenantB, func(ctx context.Context) error {
+		found, err := containerRepo().Find(ctx, seeded.away)
+		if err != nil {
+			return err
+		}
+		awayHub = found.ParentID
+		hub, err := containerRepo().Find(ctx, awayHub)
+		awayName = hub.Name
+		return err
+	}); err != nil {
+		t.Fatalf("reading the part's hub: %v", err)
+	}
+	path := "/items?collection_id=" + seeded.home.String() + "&expand=parts_in"
+	type row struct {
+		ID      string `json:"id"`
+		PartsIn *struct {
+			Hubs   []struct{ ID, Name string } `json:"hubs"`
+			Others int                         `json:"others"`
+		} `json:"parts_in"`
+	}
+	rowsOf := func(actor appshared.ActorContext) (map[string]row, string) {
+		t.Helper()
+		answer := overRESTAs(ctx, t, registry, actor, http.MethodGet, path, "")
+		var page struct {
+			Data []row `json:"data"`
+		}
+		if answer.Code != http.StatusOK {
+			return nil, answer.Body.String()
+		}
+		if err := json.Unmarshal(answer.Body.Bytes(), &page); err != nil {
+			t.Fatalf("decoding: %v", err)
+		}
+		byID := map[string]row{}
+		for _, each := range page.Data {
+			byID[each.ID] = each
+		}
+		return byID, answer.Body.String()
+	}
+
+	owner, _ := rowsOf(levelWriter(tenantB, authorB))
+	in := owner[seeded.epic].PartsIn
+	if in == nil || len(in.Hubs) != 1 || in.Hubs[0].ID != awayHub.String() || in.Hubs[0].Name != awayName || in.Others != 0 {
+		t.Errorf("the owner reads parts_in %+v, want the part's hub %s named", in, awayName)
+	}
+
+	home, body := rowsOf(levelWriter(tenantB, seeded.homeReader))
+	in = home[seeded.epic].PartsIn
+	if in == nil || len(in.Hubs) != 0 || in.Others != 1 {
+		t.Errorf("the home reader reads parts_in %+v, want one hub counted and none named", in)
+	}
+	if strings.Contains(body, awayHub.String()) {
+		t.Errorf("the hub the home reader may not read reached them: %s", body)
+	}
+
+	foreign, body := rowsOf(levelWriter(tenantA, authorA))
+	if len(foreign) != 0 || strings.Contains(body, seeded.epic) {
+		t.Errorf("another workspace read the list: %s", body)
 	}
 }

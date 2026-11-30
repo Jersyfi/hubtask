@@ -286,3 +286,32 @@ func TestAParentInAnotherPlaceCarriesItsHiddenMark(t *testing.T) {
 		t.Errorf("an unavailable parent carried more than that: %s", recorder.Body)
 	}
 }
+
+// UC-WRK-48 check 3, scene #s8: the hubs of an entry's parts travel as the read answered them - the
+// named ones with their mark, the others as a count alone.
+func TestAnEntryCarriesTheHubsItsPartsStandIn(t *testing.T) {
+	answered := createdItem()
+	answered["parts_in"] = usecase.Output{
+		"hubs":   []map[string]any{{"id": "0192f000-0000-7000-8000-000000000302", "name": "Mobile app", "icon": nil, "color_token": "orange"}},
+		"others": 2,
+	}
+	recorder := postItem(t, &catalogue{out: answered}, `{"type":"TASK","collection_id":"`+collectionID+`","title":"Buy milk"}`)
+	var body struct {
+		PartsIn struct {
+			Hubs   []map[string]any `json:"hubs"`
+			Others int              `json:"others"`
+		} `json:"parts_in"`
+	}
+	if err := json.Unmarshal(recorder.Body.Bytes(), &body); err != nil {
+		t.Fatalf("the response is not JSON: %v", err)
+	}
+	if len(body.PartsIn.Hubs) != 1 || body.PartsIn.Hubs[0]["name"] != "Mobile app" || body.PartsIn.Hubs[0]["color_token"] != "orange" || body.PartsIn.Others != 2 {
+		t.Errorf("parts_in = %+v, want Mobile app and two others", body.PartsIn)
+	}
+
+	delete(answered, "parts_in")
+	recorder = postItem(t, &catalogue{out: answered}, `{"type":"TASK","collection_id":"`+collectionID+`","title":"Buy milk"}`)
+	if strings.Contains(recorder.Body.String(), `"parts_in"`) {
+		t.Errorf("parts_in answered where the read gave none: %s", recorder.Body)
+	}
+}

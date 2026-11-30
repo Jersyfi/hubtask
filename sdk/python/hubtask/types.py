@@ -5101,6 +5101,7 @@ class WorkItem(TypedDict, total=False):
     hidden: "EntryHidden"
     part_of: "EntryParentRef" | Any
     progress: "EntryProgress"
+    parts_in: "EntryPartsIn"
     matched: bool
     rollup: dict[str, Any]
     rollup_truncated: bool
@@ -5121,6 +5122,11 @@ class EntryParentRef(TypedDict, total=False):
     progress: "EntryProgress"
     rollup: dict[str, Any]
     rollup_truncated: bool
+
+class EntryPartsIn(TypedDict, total=False):
+    """The hubs an entry's parts in other places stand in, neither archived nor trashed, as the reader may see them. Only on a list or a query with `expand=parts_in`, and only on an entry that has parts; absent otherwise."""
+    hubs: Required[list[dict[str, Any]]]
+    others: Required[int]
 
 class EntryProgress(TypedDict, total=False):
     """How many of the entry's children in the tree and its parts in other places, one level down, neither archived nor trashed, are done - counting only those the reader may read. Computed at the read, never stored or synchronised. On a read of one entry and on the parts `listEntryParts` answers."""

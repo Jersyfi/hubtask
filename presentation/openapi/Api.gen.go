@@ -19034,6 +19034,20 @@ type EntryParentRef struct {
 	Type *ItemType `json:"type,omitempty"`
 }
 
+// EntryPartsIn The hubs an entry's parts in other places stand in, neither archived nor trashed, as the reader may see them. Only on a list or a query with `expand=parts_in`, and only on an entry that has parts; absent otherwise.
+type EntryPartsIn struct {
+	// Hubs Each hub holding a part in a collection the reader may read, once, ordered by name.
+	Hubs []struct {
+		ColorToken *string            `json:"color_token,omitempty"`
+		Icon       *string            `json:"icon,omitempty"`
+		Id         openapi_types.UUID `json:"id"`
+		Name       string             `json:"name"`
+	} `json:"hubs"`
+
+	// Others How many further hubs hold parts only in collections the reader may not read: counted, never named.
+	Others int `json:"others"`
+}
+
 // EntryProgress How many of the entry's children in the tree and its parts in other places, one level down, neither archived nor trashed, are done - counting only those the reader may read. Computed at the read, never stored or synchronised. On a read of one entry and on the parts `listEntryParts` answers.
 type EntryProgress struct {
 	Done  int `json:"done"`
@@ -20816,7 +20830,7 @@ type ItemQuery struct {
 	// Count `exact` counts the whole result with a second query and answers `total`; it is opt-in because it costs a second pass, and bounded: a count that takes longer than two seconds is left out (`total` and each group's `count` null) and the rows are answered. `estimated` is not served and is refused by name rather than answered with a null total.
 	Count *ItemQueryCount `json:"count,omitempty"`
 
-	// Expand Relations to include, as on `GET /items`. `labels`, `counts`, `progress` and `part_of` are served (`counts` here only: what each entry holds, counted for the whole page in one query; `progress` and `part_of` as a read of one entry answers them, for this reader, read for the whole page at once); anything else is `items.expand_not_supported`.
+	// Expand Relations to include, as on `GET /items`. `labels`, `counts`, `progress`, `part_of` and `parts_in` are served (`counts` here only: what each entry holds, counted for the whole page in one query; `progress` and `part_of` as a read of one entry answers them, for this reader, read for the whole page at once; `parts_in` as on `GET /items`); anything else is `items.expand_not_supported`.
 	Expand *[]string `json:"expand,omitempty"`
 
 	// Filter Either a leaf (`field`, `op`, `value`) or a combination (`op` of `AND`, `OR`, `NOT` with
@@ -29177,7 +29191,10 @@ type WorkItem struct {
 
 	// PartOf The parent in another place, as the reader may see it. Out of reach it carries `available: false` and nothing else - no id. Null where there is none. On a read of one entry, on the answer of `setEntryPartOf` and `clearEntryPartOf`, on the parts `listEntryParts` answers, and on a list or a query with `expand=part_of`.
 	PartOf *EntryParentRef `json:"part_of,omitempty"`
-	Path   *string         `json:"path,omitempty"`
+
+	// PartsIn The hubs an entry's parts in other places stand in, neither archived nor trashed, as the reader may see them. Only on a list or a query with `expand=parts_in`, and only on an entry that has parts; absent otherwise.
+	PartsIn *EntryPartsIn `json:"parts_in,omitempty"`
+	Path    *string       `json:"path,omitempty"`
 
 	// Progress How many of the entry's children in the tree and its parts in other places, one level down, neither archived nor trashed, are done - counting only those the reader may read. Computed at the read, never stored or synchronised. On a read of one entry and on the parts `listEntryParts` answers.
 	Progress *EntryProgress `json:"progress,omitempty"`

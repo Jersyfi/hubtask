@@ -5,6 +5,7 @@ package work
 
 import (
 	"context"
+	"fmt"
 	"slices"
 	"strconv"
 	"strings"
@@ -409,3 +410,61 @@ func TestAGroupHeadCarriesTheRollupOfWhatLiesBelowIt(t *testing.T) {
 		})
 	}
 }
+
+var (
+	awayHubID   = shared.MustParseID("0192f000-0000-7000-8000-000000000721")
+	hiddenHubID = shared.MustParseID("0192f000-0000-7000-8000-000000000722")
+)
+
+// UC-WRK-48 check 3, scene #s8: `expand: [parts_in]` answers, per row with parts, the hubs its parts
+// stand in that the reader reads them in, named, and the others counted without a name.
+func TestAListAnswersTheHubsItsRowsPartsStandIn(t *testing.T) {
+	h, page, _, _ := progressPage()
+	for id, hub := range map[shared.ID]shared.ID{awayID: awayHubID, hiddenID: hiddenHubID} {
+		c := h.containers.stored[id]
+		c.ParentID = hub
+		h.containers.stored[id] = c
+	}
+	h.containers.stored[awayHubID] = domain.Container{ID: awayHubID, Type: domain.ContainerHub, Name: "Mobile app", Icon: "phone", ColorToken: "orange"}
+	h.containers.stored[hiddenHubID] = domain.Container{ID: hiddenHubID, Type: domain.ContainerHub, Name: "Board room"}
+	h.items.page = repository.ItemPage{Items: page}
+	handler := ListWorkItems{
+		Items: h.items, ItemLabels: &itemLabels{}, Containers: h.containers, Authorizer: h.authorizer,
+		UnitOfWork: h.uow, Parts: h.reading,
+	}
+
+	out, err := handler.invoke(t.Context(), actor(), usecase.Input{"collection_id": collectionID.String(), "expand_parts_in": true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	rows := rowByID(t, out)
+	in, ok := rows[epicID.String()]["parts_in"].(usecase.Output)
+	if !ok {
+		t.Fatalf("the epic answers no parts_in: %v", rows[epicID.String()])
+	}
+	hubs, _ := in["hubs"].([]map[string]any)
+	if len(hubs) != 1 || hubs[0]["id"] != awayHubID.String() || hubs[0]["name"] != "Mobile app" || hubs[0]["color_token"] != "orange" {
+		t.Errorf("the named hubs %v, want Mobile app alone", in["hubs"])
+	}
+	if strings.Contains(strings.ToLower(fmtValue(in)), "board room") || in["others"] != 1 {
+		t.Errorf("the hub the reader cannot read %v, want counted and not named", in)
+	}
+	for _, id := range []shared.ID{awayTaskID, otherEpicID} {
+		if got, held := rows[id.String()]["parts_in"]; held {
+			t.Errorf("%s holds no parts and answers %v", id, got)
+		}
+	}
+	if _, held := rows[epicID.String()]["progress"]; held {
+		t.Error("progress answered unasked")
+	}
+
+	plain, err := handler.invoke(t.Context(), actor(), usecase.Input{"collection_id": collectionID.String()})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, held := rowByID(t, plain)[epicID.String()]["parts_in"]; held {
+		t.Errorf("parts_in answered unasked: %v", got)
+	}
+}
+
+func fmtValue(v any) string { return strings.TrimSpace(strings.ReplaceAll(fmt.Sprint(v), "\n", " ")) }

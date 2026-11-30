@@ -6,6 +6,8 @@ package work
 import (
 	"context"
 	"errors"
+	"slices"
+	"strings"
 	"time"
 
 	repository "github.com/Jersyfi/hubtask/core/application/repository/work"
@@ -379,11 +381,11 @@ func (r PartsReading) Permitted(ctx context.Context, actor appshared.ActorContex
 
 // Expansion is what a page asked of PartsReading.Page (contract §5): each member is answered only
 // where it was asked.
-type Expansion struct{ Parts, Progress bool }
+type Expansion struct{ Parts, Progress, PartsIn bool }
 
-// Expanded reads which of the two a read's input asked for.
+// Expanded reads which of the three a read's input asked for.
 func Expanded(in usecase.Input) Expansion {
-	return Expansion{Parts: in.Bool("expand_part_of"), Progress: in.Bool("expand_progress")}
+	return Expansion{Parts: in.Bool("expand_part_of"), Progress: in.Bool("expand_progress"), PartsIn: in.Bool("expand_parts_in")}
 }
 
 // Page gives the rows of a page their parent in another place and their progress, as decorate
@@ -393,8 +395,15 @@ func Expanded(in usecase.Input) Expansion {
 func (r PartsReading) Page(
 	ctx context.Context, actor appshared.ActorContext, asked Expansion, items []domain.WorkItem, out usecase.Output,
 ) (usecase.Output, error) {
-	if (!asked.Parts && !asked.Progress) || !r.Reads() || len(items) == 0 {
+	if (!asked.Parts && !asked.Progress && !asked.PartsIn) || !r.Reads() || len(items) == 0 {
 		return out, nil
+	}
+	var partsIn map[shared.ID]usecase.Output
+	if asked.PartsIn {
+		var err error
+		if partsIn, err = r.partsIn(ctx, actor, items); err != nil {
+			return nil, err
+		}
 	}
 	var refs map[shared.ID]usecase.Output
 	if asked.Parts {
@@ -445,6 +454,9 @@ func (r PartsReading) Page(
 			if asked.Progress {
 				row["progress"] = progressOutput(progress[shared.ID(id)])
 			}
+			if in, held := partsIn[shared.ID(id)]; held {
+				row["parts_in"] = in
+			}
 		}
 	}
 	if rows, ok := out["data"].([]usecase.Output); ok {
@@ -458,6 +470,116 @@ func (r PartsReading) Page(
 		}
 	}
 	return out, nil
+}
+
+// partsIn answers, for each of items with parts in other places, the hubs those parts stand in
+// (EntryPartsIn): a hub is named where the reader may read a collection there holding a part - the
+// parts its progress counts - and every other hub is counted without its name (UC-WRK-48 check 2).
+func (r PartsReading) partsIn(ctx context.Context, actor appshared.ActorContext, items []domain.WorkItem) (map[shared.ID]usecase.Output, error) {
+	ids := make([]shared.ID, 0, len(items))
+	for _, item := range items {
+		ids = append(ids, item.ID)
+	}
+	var counts []repository.PartCount
+	collections := map[shared.ID]domain.Container{}
+	hubs := map[shared.ID]domain.Container{}
+	if err := r.UnitOfWork.WithinReadOnly(ctx, actor.PersistenceScope(), func(ctx context.Context) error {
+		var err error
+		if counts, err = r.Parts.PartProgress(ctx, ids); err != nil {
+			return err
+		}
+		for _, c := range counts {
+			if _, read := collections[c.CollectionID]; read {
+				continue
+			}
+			collection, err := r.Containers.Find(ctx, c.CollectionID)
+			if errors.Is(err, shared.ErrNotFound) {
+				continue
+			}
+			if err != nil {
+				return err
+			}
+			collections[collection.ID] = collection
+		}
+		return nil
+	}); err != nil {
+		return nil, err
+	}
+	readableIDs := make([]shared.ID, 0, len(collections))
+	for id := range collections {
+		readableIDs = append(readableIDs, id)
+	}
+	readable, err := r.readableCollectionsIn(ctx, actor, readableIDs, collections)
+	if err != nil {
+		return nil, err
+	}
+	named := map[shared.ID]map[shared.ID]bool{}
+	unnamed := map[shared.ID]map[shared.ID]bool{}
+	for _, c := range counts {
+		collection, held := collections[c.CollectionID]
+		if !held {
+			continue
+		}
+		hub := collection.ParentID
+		if hub.IsZero() {
+			hub = collection.ID
+		}
+		into := unnamed
+		if readable[collection.ID] {
+			into = named
+		}
+		if into[c.PartOf] == nil {
+			into[c.PartOf] = map[shared.ID]bool{}
+		}
+		into[c.PartOf][hub] = true
+	}
+	if err := r.UnitOfWork.WithinReadOnly(ctx, actor.PersistenceScope(), func(ctx context.Context) error {
+		for _, of := range named {
+			for id := range of {
+				if _, read := hubs[id]; read {
+					continue
+				}
+				hub, err := r.Containers.Find(ctx, id)
+				if err != nil {
+					return err
+				}
+				hubs[id] = hub
+			}
+		}
+		return nil
+	}); err != nil {
+		return nil, err
+	}
+	answers := map[shared.ID]usecase.Output{}
+	for _, id := range ids {
+		if len(named[id]) == 0 && len(unnamed[id]) == 0 {
+			continue
+		}
+		shown := make([]domain.Container, 0, len(named[id]))
+		for hub := range named[id] {
+			shown = append(shown, hubs[hub])
+		}
+		slices.SortFunc(shown, func(a, b domain.Container) int {
+			if a.Name != b.Name {
+				return strings.Compare(a.Name, b.Name)
+			}
+			return strings.Compare(a.ID.String(), b.ID.String())
+		})
+		out := make([]map[string]any, 0, len(shown))
+		for _, hub := range shown {
+			out = append(out, map[string]any{
+				"id": hub.ID.String(), "name": hub.Name, "icon": stringOrNil(hub.Icon), "color_token": stringOrNil(hub.ColorToken),
+			})
+		}
+		others := 0
+		for hub := range unnamed[id] {
+			if !named[id][hub] {
+				others++
+			}
+		}
+		answers[id] = usecase.Output{"hubs": out, "others": others}
+	}
+	return answers, nil
 }
 
 // Reads reports whether Permitted and Heads answer; unwired, they answer none.

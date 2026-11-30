@@ -476,7 +476,7 @@ func (h QueryItems) Descriptor() usecase.Descriptor {
 					"comments, its attachments - counted for the whole result in one query. " +
 					"Omitted leaves the field out of the answer entirely.",
 			},
-			expandProgressField, expandPartOfField,
+			expandProgressField, expandPartOfField, expandPartsInField,
 			{
 				Name: "with_ancestors", Kind: usecase.KindBool,
 				Description: "The tree: also answers every ancestor of a kept entry within the " +

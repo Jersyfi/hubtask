@@ -247,7 +247,7 @@ type ListWorkItems struct {
 }
 
 // expandProgressField and expandPartOfField are the two expansions S1's members ride on a list
-// (contract §5, choice 50).
+// (contract §5, choice 50); expandPartsInField names the hubs of an entry's parts (#s8).
 var (
 	expandProgressField = usecase.Field{
 		Name: "expand_progress", Kind: usecase.KindBool,
@@ -258,6 +258,11 @@ var (
 		Name: "expand_part_of", Kind: usecase.KindBool,
 		Description: "Includes each entry's parent in another place as the reader may see it: " +
 			"without its id where the reader may not read it.",
+	}
+	expandPartsInField = usecase.Field{
+		Name: "expand_parts_in", Kind: usecase.KindBool,
+		Description: "Includes, for each entry with parts in other places, the hubs they stand in: " +
+			"named where the reader may read a collection holding them, else only counted.",
 	}
 )
 
@@ -389,7 +394,7 @@ func (h ListWorkItems) Descriptor() usecase.Descriptor {
 				Description: "Includes the labels each entry carries, read for the whole page in " +
 					"one query. Omitted leaves the field out of the answer entirely.",
 			},
-			expandProgressField, expandPartOfField,
+			expandProgressField, expandPartOfField, expandPartsInField,
 		},
 		Audit: usecase.AuditDeclaration{
 			Action: ItemReadAction, TargetType: itemTarget,
