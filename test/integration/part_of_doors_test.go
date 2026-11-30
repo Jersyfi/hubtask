@@ -246,7 +246,7 @@ func seedReadersOfAParent(ctx context.Context, t *testing.T, registry *usecase.R
 	return readersOfAParent{home: home, away: away, epic: epic, task: task, reader: reader, homeReader: homeReader}
 }
 
-// UC-WRK-48 check 4 at the server, through REST against the database: a reader of the part's
+// UC-WRK-48 checks 2 and 3 at the server, through REST against the database: a reader of the part's
 // collection alone, without the parent's, reads `part_of` as `{available: false}` with no id or
 // title, and the parent itself is not found for them; a reader of the parent's collection alone
 // reads its progress without the part they may not read.
