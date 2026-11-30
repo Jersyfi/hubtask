@@ -9,7 +9,7 @@
   import { headColour } from './Connector.svelte';
   import type { RenderContext } from './context.ts';
 
-  const { elements, ctx }: { elements: readonly Element[]; ctx: Pick<RenderContext, 'chosen' | 'tokenInk'> } = $props();
+  const { elements, ctx }: { elements: readonly Element[]; ctx: Pick<RenderContext, 'chosen' | 'tokenInk' | 'markerScope'> } = $props();
 
   const heads = $derived.by(() => {
     const out = new Map<string, { head: Exclude<Head, 'NONE'>; colour: string }>();
@@ -24,7 +24,7 @@
 
 {#each heads as m (headId(m.head, m.colour))}
   {@const drawn = HEAD_SHAPES[m.head]}
-  <marker id={headId(m.head, m.colour)} viewBox={HEAD_VIEW.box} refX="0" refY="0" markerWidth={HEAD_VIEW.size / HEAD_VIEW.width} markerHeight={HEAD_VIEW.size / HEAD_VIEW.width} markerUnits="strokeWidth" orient="auto-start-reverse">
+  <marker id={`${headId(m.head, m.colour)}${ctx.markerScope ?? ''}`} viewBox={HEAD_VIEW.box} refX="0" refY="0" markerWidth={HEAD_VIEW.size / HEAD_VIEW.width} markerHeight={HEAD_VIEW.size / HEAD_VIEW.width} markerUnits="strokeWidth" orient="auto-start-reverse">
     <path d={drawn.d} class="head" class:open={drawn.isOpen} class:bar={m.head === 'BAR'} class:chosen={m.colour === 'chosen'} style:color={ctx.tokenInk(m.colour)} />
   </marker>
 {/each}

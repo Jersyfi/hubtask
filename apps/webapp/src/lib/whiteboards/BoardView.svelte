@@ -113,8 +113,11 @@
    * embed draws their routes, heads, lines, labels and outlines as the board does (§8.6). Nothing
    * is chosen, edited or opened; every word is drawn.
    */
+  // Two embeds of one board may stand on one page; each names its own markers.
+  const markerScope = `-${$props.id()}`;
   const ctx: RenderContext = {
     get byId() { return byId; },
+    markerScope,
     chosen: NONE_CHOSEN.chosen,
     editing: undefined,
     isWritable: false,

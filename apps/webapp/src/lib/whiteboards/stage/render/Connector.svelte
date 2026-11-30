@@ -14,7 +14,7 @@
   const path = $derived(routeOf(e, ctx.byId));
   /** Chosen, the line and its heads stand in the accent. */
   const colour = $derived(headColour(e, isChosen));
-  const marker = (head: Head | undefined) => (head && head !== 'NONE' ? `url(#${headId(head, colour)})` : undefined);
+  const marker = (head: Head | undefined) => (head && head !== 'NONE' ? `url(#${headId(head, colour)}${ctx.markerScope ?? ''})` : undefined);
   /** Far out its words are bars, as every object's (§4.7): a board of labels lays none out there. */
   const detail = $derived(ctx.detail(textSizeOf(e), Number.POSITIVE_INFINITY) === 'bars' ? 'bars' : 'words');
   const label = $derived(e.text && ctx.editing !== e.id ? ctx.layout(labelBox(e), detail) : undefined);

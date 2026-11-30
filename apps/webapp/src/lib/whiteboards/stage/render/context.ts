@@ -14,6 +14,8 @@ import type { FirstPage } from '../../../files/firstPage.ts';
 
 export interface RenderContext {
   readonly byId: ReadonlyMap<string, Element>;
+  /** Added to every marker id the drawing defines, so two drawings on one page never share one; none on the board. */
+  readonly markerScope?: string;
   readonly chosen: ReadonlySet<string>;
   /** The object whose words stand in the editing field: it draws none of its own. */
   readonly editing: string | undefined;
