@@ -160,7 +160,9 @@ outgrows it is handed over at a commit, with the next step named in this file's 
 ## 5. A family's checkpoint
 
 1. `make check`.
-2. The family's walks: `make e2e SUITES="<the suites the stage names>"`.
+2. The family's walks: `make e2e SUITES="<the suites the stage names>"`. They always include
+   `fileviewer`, `livechanges`, `privatehubs`, `pageopen` and `create` beside the suites its row
+   names, because these walk a board too.
 3. The independent review of the family's diff (`.agents/skills/review-change/SKILL.md`), with
    each screen compared to its scene at 1440 px, and at 820 and 390 px where the scene is drawn
    there.
