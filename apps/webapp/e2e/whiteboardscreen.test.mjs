@@ -159,6 +159,14 @@ test('chromium: on a phone the name and star stand once, and the list, the histo
   }
   await page.getByRole('button', { name: 'Next frame' }).click();
   await page.locator('[data-board-pager]', { hasText: 'Later' }).waitFor({ timeout: 5_000 });
+  // The frame's name in the pager opens the frames' list as a sheet from the foot (scene frames).
+  await page.locator('[data-board-pager]').getByRole('button', { name: /Later/u }).click();
+  const sheet = page.locator('[data-board-part=frames]');
+  await sheet.waitFor({ timeout: 5_000 });
+  const sheetBox = await page.locator('[data-board-side]').boundingBox();
+  assert.ok(sheetBox.y + sheetBox.height >= page.viewportSize().height - 1, `the frames' list is no sheet from the foot: ${JSON.stringify(sheetBox)}`);
+  await page.keyboard.press('Escape');
+  await sheet.waitFor({ state: 'detached', timeout: 5_000 });
 
   const menu = async () => {
     await bar.locator('[data-opener="board-menu"]').click();
