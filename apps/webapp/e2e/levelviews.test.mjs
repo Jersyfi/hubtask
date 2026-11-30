@@ -554,11 +554,32 @@ test('chromium: the stories by epic, each head with the sum of the points and th
   assert.match(checkoutHead, /13\s*Points/u, `the epic's head sums the points below it: ${checkoutHead}`);
   assert.ok(checkoutHead.includes(span), `and spans the dates below it, ${span}: ${checkoutHead}`);
   assert.match(checkoutHead, /5 of 8/u, 'beside its progress');
+  assert.doesNotMatch(checkoutHead, /\bStor(y|ies)\b/u, `the parent's own head counts nothing more, its progress says how far (#s6 a): ${checkoutHead}`);
   const offline = await heads.filter({ hasText: 'Offline mode' }).textContent();
   assert.match(offline, /8\s*Points/u, `a head without dates below it sums its points: ${offline}`);
   assert.doesNotMatch(offline, / – /u, 'and draws no span');
   const without = await heads.filter({ hasText: 'Without Epic' }).textContent();
   assert.match(without, /2\s*Points/u, `Without Epic adds up what it holds: ${without}`);
+  // #s6 a: each figure stands in the list's columns, the sum under Points and the span under Due -
+  // with the panel closed, so the columns have the list's width.
+  await page.keyboard.press('Escape');
+  await page.locator('[data-view-panel]').waitFor({ state: 'hidden', timeout: 5_000 });
+  const columnHead = (name) => page.locator('.fields-head .col-head').filter({ hasText: new RegExp(`^${name}$`, 'u') });
+  const under = async (figure, name) => {
+    // The columns are measured again once the panel has gone; wait for that, then judge.
+    await figure.waitFor({ timeout: 5_000 });
+    const head = await columnHead(name).elementHandle();
+    await figure.evaluate((node, other) => new Promise((settled) => {
+      const inside = () => { const [a, b] = [node.getBoundingClientRect(), other.getBoundingClientRect()]; return a.left >= b.left - 1 && a.right <= b.right + 1; };
+      const look = (left) => (inside() || left === 0 ? settled(undefined) : requestAnimationFrame(() => look(left - 1)));
+      look(60);
+    }), head);
+    const [inner, outer] = [await figure.boundingBox(), await columnHead(name).boundingBox()];
+    return inner !== null && outer !== null && inner.x >= outer.x - 1 && inner.x + inner.width <= outer.x + outer.width + 1;
+  };
+  assert.ok(await under(checkout.getByText('13', { exact: true }), 'Points'), 'the head\'s sum stands under Points');
+  assert.ok(await under(checkout.getByText(span, { exact: true }), 'Due'), 'the head\'s span of dates stands under Due');
+  await page.locator('[data-opener="view"]:visible').click();
 
   await fields.getByRole('checkbox', { name: 'Sum of Points', exact: true }).check();
   await fields.getByRole('checkbox', { name: 'Latest due below', exact: true }).check();

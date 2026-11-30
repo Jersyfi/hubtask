@@ -95,7 +95,7 @@
   import { anchorFor } from '../data/rank.ts';
   import { messages, t } from '../i18n/i18n.svelte.ts';
   import { formatShortMoment } from '../i18n/datetime.ts';
-  import { figureOf, groupFigures, headFigures, rolledColumn, type Figures } from './rollup.ts';
+  import { figureOf, groupFigures, headFigures, rolledColumn, type Figures, type HeadFigures } from './rollup.ts';
   import PeopleMarks from '../people/PeopleMarks.svelte';
   import { renderProblem } from '../problem.ts';
   import { viewport } from '../frame/viewport.svelte.ts';
@@ -1895,23 +1895,40 @@
         />
       {/snippet}
       {#snippet summary()}
-        <span>{t('app.view.group_count', { count: String(count), name: (count === 1 ? shownLook?.name : shownLook?.plural) ?? '' })}</span>
+        <!-- Where the list stands in columns each figure stands in its own (#s6 a): a sum under
+             its field's column, else under its rolled-up one; the span of the dates under Due.
+             A figure without a column stays at the head's end. -->
+        {@const columned = hasColumns && fieldsHead ? columnFields : []}
+        {@const sumColumn = (key: string) => columned.find((field) => field === `cf.${key}`) ?? columned.find((field) => field === `sum.${key}`)}
+        {@const spanColumn = columned.includes('due') ? 'due' : undefined}
+        <!-- A parent's own head counts nothing more, its progress says how far (#s6 a); a head
+             further up (#s6c) and a head without a parent say what they hold. -->
+        {#if !parent || arrangement?.grouping !== 'parent'}<span>{t('app.view.group_count', { count: String(count), name: (count === 1 ? shownLook?.name : shownLook?.plural) ?? '' })}</span>{/if}
         {#if figures}
-          {#each figures.sums as sum (sum.key)}
-            {@const marker = '\u0001'}
-            {@const [before = '', after = ''] = t('app.view.rollup_head_sum', { sum: marker, field: customNames?.[sum.key] ?? sum.key }).split(marker)}
-            <span>{before}<b class="figure">{figureText(sum.value, `sum.${sum.key}`)}</b>{after}</span>
-          {/each}
-          {#if figures.earliest && figures.latest}
-            <span>{t('app.view.rollup_span', { from: figureText(figures.earliest, 'earliest'), to: figureText(figures.latest, 'latest') })}</span>
-          {:else if figures.earliest ?? figures.latest}
-            <span>{figureText((figures.earliest ?? figures.latest) as string, 'earliest')}</span>
-          {/if}
+          {#each figures.sums.filter((sum) => !sumColumn(sum.key)) as sum (sum.key)}{@render headSum(sum)}{/each}
+          {#if !spanColumn}{@render headSpan(figures)}{/if}
           {#if truncated}<span class="rolled-cut">{t('app.view.rollup_truncated')}</span>{/if}
+        {/if}
+        {#if columned.length > 0}
+          <span class="cells">{#each columned as field (field)}{@const sum = figures?.sums.find((each) => sumColumn(each.key) === field)}<span class="cell" data-field={field}>{#if sum}{@render headSum(sum)}{:else if figures && field === spanColumn}{@render headSpan(figures)}{/if}</span>{/each}</span>
         {/if}
       {/snippet}
     </GroupHead>
   </div>
+{/snippet}
+
+{#snippet headSum(sum: HeadFigures['sums'][number])}
+  {@const marker = '\u0001'}
+  {@const [before = '', after = ''] = t('app.view.rollup_head_sum', { sum: marker, field: customNames?.[sum.key] ?? sum.key }).split(marker)}
+  <span>{before}<b class="figure">{figureText(sum.value, `sum.${sum.key}`)}</b>{after}</span>
+{/snippet}
+
+{#snippet headSpan(figures: HeadFigures)}
+  {#if figures.earliest && figures.latest}
+    <span>{t('app.view.rollup_span', { from: figureText(figures.earliest, 'earliest'), to: figureText(figures.latest, 'latest') })}</span>
+  {:else if figures.earliest ?? figures.latest}
+    <span>{figureText((figures.earliest ?? figures.latest) as string, 'earliest')}</span>
+  {/if}
 {/snippet}
 
 {#snippet groupHead(name: string, count: number, fold: string, badge?: 'success' | 'info' | 'neutral')}
@@ -2456,6 +2473,9 @@
     :is(.fields-head, .level[data-columns]) .cell[data-field='progress'] { inline-size: var(--sp-600); }
     /* #s6c's parent column: room for a story's title in its chip, which loses its end beyond it. */
     :is(.fields-head, .level[data-columns]) .cell[data-field='parent'] { inline-size: calc(var(--sp-1000) * 3); }
+    /* A custom field's column is one width in every row and in a group's head, whose sum stands
+       under it (#s6 a); a content-wide cell moved the columns before it. */
+    :is(.fields-head, .level[data-columns]) .cell[data-field^='cf.'] { inline-size: calc(var(--sp-1000) * 1.5); }
     /* The figures of what lies below, with room for the line that a figure counts the first 10 000. */
     :is(.fields-head, .level[data-columns]) .cell:is([data-field^='sum.'], [data-field='earliest'], [data-field='latest']) { inline-size: calc(var(--sp-1000) * 2); flex-wrap: wrap; }
     /* A subtree's narrower columns, so its head and columns fit the main column beside the rail
