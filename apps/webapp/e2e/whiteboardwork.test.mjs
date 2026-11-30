@@ -88,7 +88,7 @@ function drawingOf(elements) {
   return [Buffer.from([0, 1, ...varUint(update.length), ...update]), Buffer.from([0, 0, ...varUint(vector.length), ...vector])];
 }
 
-async function open(browser, { width = 1280, height = 860, elements = ELEMENTS, path = `/whiteboards/${BOARD_ID}`, hasTouch = false, comments = [], boards, drawing = EMPTY_DRAWING, clock = false } = {}) {
+async function open(browser, { width = 1280, height = 860, elements = ELEMENTS, path = `/whiteboards/${BOARD_ID}`, hasTouch = false, comments = [], boards, drawing = EMPTY_DRAWING, clock = false, title = 'Retro' } = {}) {
   const { page, context, failures } = await signedIn(browser, width, height, { hasTouch });
   if (clock) await page.clock.install();
   const sockets = [];
@@ -104,11 +104,11 @@ async function open(browser, { width = 1280, height = 860, elements = ELEMENTS, 
     const at = new URL(request.url()).pathname;
     if (at.endsWith(`/whiteboards/${BOARD_ID}`) && request.method() === 'PATCH') {
       saved.push(request.postDataJSON());
-      return route.fulfill({ json: board(request.postDataJSON().elements ?? elements) });
+      return route.fulfill({ json: board(request.postDataJSON().elements ?? elements, { title }) });
     }
-    if (at.endsWith(`/whiteboards/${BOARD_ID}`)) return route.fulfill({ json: board(elements) });
+    if (at.endsWith(`/whiteboards/${BOARD_ID}`)) return route.fulfill({ json: board(elements, { title }) });
     if (at.endsWith(`/whiteboards/${BOARD_ID}/comments`)) return route.fulfill({ json: { data: comments } });
-    if (at.endsWith(`/hubs/${HUB.id}/whiteboards`)) return route.fulfill({ json: { data: boards ?? [board(elements)] } });
+    if (at.endsWith(`/hubs/${HUB.id}/whiteboards`)) return route.fulfill({ json: { data: boards ?? [board(elements, { title })] } });
     if (at.endsWith('/references:resolve')) return route.fulfill({ json: { data: [TARGET] } });
     if (at.endsWith('/meta/capabilities')) return route.fulfill({ json: { ...MANIFEST, modules_on: [...(MANIFEST.modules_on ?? []), 'WHITEBOARD'] } });
     if (/\/containers\/[^/]+\/modules$/.test(at)) return route.fulfill({ json: { modules_on: [...(MANIFEST.modules_on ?? []), 'WHITEBOARD'] } });
@@ -574,7 +574,8 @@ test('chromium: a picture or file from the insert menu opens the platform\'s cho
 
 test('chromium 820 px: on a tablet the board reaches the window\'s foot, the corner stands in the dock\'s row with the frames and Fit, and Insert is in reach (scene board)', async (t) => {
   const browser = await sharedChromium(t);
-  const { page, context, failures } = await open(browser, { width: 820, height: 1180, hasTouch: true });
+  // A long name, which gives way before the saving state does.
+  const { page, context, failures } = await open(browser, { width: 820, height: 1180, hasTouch: true, title: 'Retrospective of the second planning increment, team Atlas' });
   t.after(() => context.close());
   await page.getByRole('application').locator('g.object').first().waitFor({ timeout: 20_000 });
   const insert = page.locator('[data-board-insert]:visible');
@@ -615,6 +616,15 @@ test('chromium 820 px: on a tablet the board reaches the window\'s foot, the cor
   await page.getByRole('menuitem', { name: 'Map of the whiteboard' }).click();
   await page.locator('button[data-board-map]').waitFor({ state: 'detached', timeout: 5_000 });
   for (const seam of await page.locator('[data-bar-seam]').all()) assert.ok((await seam.boundingBox()).width <= 1, 'a seam is drawn wider than a hairline');
+  // The saving state is read whole: a long name gives way first.
+  const status = page.locator('[data-board-island=title] [data-board-status]').first();
+  assert.ok(await status.evaluate((element) => element.scrollWidth <= element.clientWidth), 'the title island cuts the saving state');
+  // A pane open beside the board: the hint waits, rather than stand under it.
+  await page.getByRole('button', { name: 'Frames' }).click();
+  await page.locator('[data-board-side]').waitFor({ timeout: 5_000 });
+  assert.equal(await page.locator('[data-board-touch-hint]').count(), 0, 'the pane covers the touch hint');
+  await page.keyboard.press('Escape');
+  await page.locator('[data-board-touch-hint]').waitFor({ timeout: 5_000 });
   // No bottom bar on a tablet, so the board reaches the window's foot.
   const stage = await box(page.locator('.stage'));
   assert.ok(Math.abs(stage.y + stage.height - 1180) <= 1, `the board ends ${1180 - (stage.y + stage.height)} px above the window's foot`);

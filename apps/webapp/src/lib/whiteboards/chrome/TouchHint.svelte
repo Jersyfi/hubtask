@@ -3,6 +3,7 @@
 <script lang="ts">
   // On a tablet the pen, the finger and the two-finger tap are said once above the dock, until the
   // board is first touched: an island like the board's others, raised and rounded as they are.
+  // While a pane is open beside the board it waits, as the pane would cover its end.
   import { CanvasIsland, Icon } from '@hubtask/design-system/components';
 
   import { viewport } from '../../frame/viewport.svelte.ts';
@@ -15,7 +16,7 @@
   const above = $derived(store.isCornerRaised ? (isMapShown ? 'map' : 'corner') : isMapShown ? 'map-low' : undefined);
 </script>
 
-{#if viewport.isCoarse && !viewport.isCompact && store.writable && store.mode === 'surface' && !store.hasTouched}
+{#if viewport.isCoarse && !viewport.isCompact && store.writable && store.mode === 'surface' && !store.hasTouched && store.pane === undefined}
   <CanvasIsland corner="top-center" class="touch-hint" label={t('app.whiteboards.touch_hint_label')} data-board-touch-hint data-above={above}>
     <Icon name="pencil" size="sm" /><span>{t('app.whiteboards.touch_hint')}</span>
   </CanvasIsland>
