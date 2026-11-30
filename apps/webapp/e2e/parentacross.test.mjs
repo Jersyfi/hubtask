@@ -289,6 +289,9 @@ test('chromium: a parent in another place is removed from the field (UC-WRK-48 c
   await page.waitForFunction(() => !document.querySelector('[data-details]:not([data-more-fields]) [data-detail="parent"]'), null, { timeout: 5_000 }).catch(() => {});
   assert.deepEqual(written.filter((each) => each.path.endsWith('/part-of')), [{ method: 'DELETE', path: `/items/${CHECKOUT.id}/part-of`, body: null }], 'the parent is cleared');
   assert.equal(await page.locator('[data-details]:not([data-more-fields]) [data-detail="parent"]').count(), 0, 'the field no longer names it');
+  // WCAG 2.4.3: the field went to *More fields*, folded, so focus goes to its head, not the body.
+  const focused = await page.evaluate(() => document.activeElement?.getAttribute('aria-label') ?? document.activeElement?.tagName);
+  assert.match(focused ?? '', /^Unfold More fields, \d+$/, `focus stays at the field, on ${focused}`);
   assert.deepEqual(errors(), []);
 });
 

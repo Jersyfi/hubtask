@@ -370,15 +370,29 @@
   });
   const partOfOffline = $derived(live.state === 'offline' ? t('app.level.parent_offline') : undefined);
   let partOfFailure = $state<string | undefined>(undefined);
-  async function writePartOf(write: () => Promise<unknown>, said: string) {
-    if (partOfOffline) return;
+  async function writePartOf(write: () => Promise<unknown>, said: string): Promise<boolean> {
+    if (partOfOffline) return false;
     partOfFailure = undefined;
     try {
       await write();
       announcer.say(said);
+      return true;
     } catch (error) {
       partOfFailure = renderProblem(withLevelNames(error as never, (level: string) => levelLooksHere.get(level)?.name), messages).message;
+      return false;
     }
+  }
+  /**
+   * Removed, the parent's row and its pencil are gone and the field stands under *More fields*:
+   * focus goes to its *Add* there, or to that section's head while it is folded (WCAG 2.4.3).
+   */
+  async function clearPartOf(id: string, version: number) {
+    if (!(await writePartOf(() => items.clearPartOf(id, version), t('app.level.parent_cleared')))) return;
+    await tick();
+    const shown = (each: Element | null): each is HTMLElement => each instanceof HTMLElement && each.checkVisibility();
+    const add = [...document.querySelectorAll('[data-more-fields] [data-detail="parent"]')].find(shown);
+    const head = [...document.querySelectorAll('button[aria-controls$="-more-fields"]')].find(shown);
+    (add ?? head)?.focus();
   }
   /** The entry's ticket key, `EINKAUF-42` (ADR-0094): what a mail subject quotes to reach it. */
   const ticketKey = $derived(ticketKeyOf(collection, item?.number));
@@ -2037,7 +2051,7 @@
       offline={partOfOffline}
       failure={partOfFailure}
       onset={(parent) => { const id = item?.id; const version = item?.version; if (id && version !== undefined) void writePartOf(() => items.setPartOf(id, parent.id, version), t('app.level.parent_given', { title: parent.title })); }}
-      onclear={() => { const id = item?.id; const version = item?.version; if (id && version !== undefined) void writePartOf(() => items.clearPartOf(id, version), t('app.level.parent_cleared')); }}
+      onclear={() => { const id = item?.id; const version = item?.version; if (id && version !== undefined) void clearPartOf(id, version); }}
     />
   {/if}
 {/snippet}
