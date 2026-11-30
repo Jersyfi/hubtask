@@ -5,7 +5,7 @@
   import ParentChip from './ParentChip.svelte';
   import Stack from './Stack.svelte';
 
-  const { mode = 'tree' }: { mode?: 'tree' | 'elsewhere' | 'unavailable' | 'trashed' | 'none' } = $props();
+  const { mode = 'tree' }: { mode?: 'tree' | 'elsewhere' | 'unavailable' | 'trashed' | 'rail' | 'none' } = $props();
 </script>
 
 {#if mode === 'tree'}
@@ -18,6 +18,11 @@
   </Stack>
 {:else if mode === 'elsewhere'}
   <ParentChip title="Faster checkout everywhere" icon="flag" colorToken="magenta" place="Portfolio › Initiatives 2027" href="#initiative" />
+{:else if mode === 'rail'}
+  <Stack gap="100">
+    <span class="narrow"><ParentChip title="Faster checkout everywhere" icon="flag" colorToken="magenta" place="Portfolio › Initiatives 2027" href="#initiative" /></span>
+    <span class="narrow"><ParentChip title="Make checkout faster on every device we ship to" icon="flag" colorToken="magenta" place="Portfolio › Initiatives 2027" href="#initiative" /></span>
+  </Stack>
 {:else if mode === 'unavailable'}
   <ParentChip title="Not available" variant="not-available" href="#never" />
 {:else if mode === 'trashed'}

@@ -51,20 +51,22 @@
 </script>
 
 {#snippet face()}
-  {#if variant === 'not-available'}
-    <span class="glyph" aria-hidden="true"><Icon name="eye-off" size="sm" /></span>
-  {:else if variant === 'parent' && icon}
-    <ProductTile {icon} color={colorToken ?? 'slate'} size="sm" />
-  {/if}
-  <span class="title">{title}</span>
-  {#if variant === 'parent' && isTrashed}
-    <span class="glyph" aria-hidden="true"><Icon name="trash" size="sm" /></span>
-    {#if trashedLabel}<VisuallyHidden>{trashedLabel}</VisuallyHidden>{/if}
-  {/if}
-  {#if variant === 'parent' && isHidden}
-    <span class="glyph" aria-hidden="true"><Icon name="eye-off" size="sm" /></span>
-    {#if hiddenLabel}<VisuallyHidden>{hiddenLabel}</VisuallyHidden>{/if}
-  {/if}
+  <span class="head">
+    {#if variant === 'not-available'}
+      <span class="glyph" aria-hidden="true"><Icon name="eye-off" size="sm" /></span>
+    {:else if variant === 'parent' && icon}
+      <ProductTile {icon} color={colorToken ?? 'slate'} size="sm" />
+    {/if}
+    <span class="title">{title}</span>
+    {#if variant === 'parent' && isTrashed}
+      <span class="glyph" aria-hidden="true"><Icon name="trash" size="sm" /></span>
+      {#if trashedLabel}<VisuallyHidden>{trashedLabel}</VisuallyHidden>{/if}
+    {/if}
+    {#if variant === 'parent' && isHidden}
+      <span class="glyph" aria-hidden="true"><Icon name="eye-off" size="sm" /></span>
+      {#if hiddenLabel}<VisuallyHidden>{hiddenLabel}</VisuallyHidden>{/if}
+    {/if}
+  </span>
   {#if variant === 'parent' && place}
     <span class="place"><span class="glyph" aria-hidden="true"><Icon name="link" size="sm" /></span><span class="place-name">{place}</span></span>
   {/if}
@@ -95,8 +97,9 @@
   /* The scenes' chip: squared off like a label, the type's tile at its start. */
   .parent-chip {
     display: inline-flex;
+    flex-wrap: wrap;
     align-items: center;
-    gap: calc(var(--sp-050) + var(--sp-025));
+    gap: 0 calc(var(--sp-050) + var(--sp-025));
     max-inline-size: 100%;
     min-inline-size: 0;
     padding-block: var(--bw-hairline);
@@ -107,7 +110,6 @@
     color: var(--text-primary);
     font-size: var(--fs-075);
     line-height: var(--sp-250);
-    white-space: nowrap;
     text-decoration: none;
     vertical-align: middle;
   }
@@ -118,6 +120,18 @@
     outline-offset: var(--sp-025);
   }
 
+  /*
+   * A narrow cell (a details rail, #s7) wraps the place onto a line of its own before either part
+   * loses letters; a title longer than the whole cell loses its end.
+   */
+  .head {
+    display: inline-flex;
+    flex: 0 1 auto;
+    align-items: center;
+    gap: calc(var(--sp-050) + var(--sp-025));
+    min-inline-size: 0;
+    white-space: nowrap;
+  }
   .title { min-inline-size: 0; overflow: hidden; text-overflow: ellipsis; }
   .glyph { display: inline-flex; flex: none; color: var(--text-subtle); }
   .glyph :global(.icon) { inline-size: var(--fs-075); block-size: var(--fs-075); }
@@ -125,9 +139,11 @@
   /* The other place, after a rule, quieter than the title it belongs to. */
   .place {
     display: inline-flex;
+    flex: 0 1 auto;
     align-items: center;
     gap: var(--sp-050);
     min-inline-size: 0;
+    white-space: nowrap;
     padding-inline-start: calc(var(--sp-050) + var(--sp-025));
     border-inline-start: var(--bw-hairline) solid var(--border-subtle);
     color: var(--text-subtle);

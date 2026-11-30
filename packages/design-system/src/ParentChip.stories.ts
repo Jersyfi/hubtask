@@ -24,6 +24,13 @@ export const elsewhere: Story = {
   args: { mode: 'elsewhere' },
 };
 
+export const rail: Story = {
+  name: 'A parent in another place, in a narrow field',
+  about:
+    'In a details rail the place wraps onto a line of its own before the title or the place loses a letter; a title longer than the whole field loses its end (scene #s7).',
+  args: { mode: 'rail' },
+};
+
 export const unavailable: Story = {
   name: 'Not available',
   about:
