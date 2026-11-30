@@ -8271,17 +8271,17 @@ CREATE POLICY tenant_isolation ON mail_undeliverable
 GRANT SELECT, INSERT, UPDATE, DELETE ON mail_undeliverable TO hubtask_app;
 ALTER TABLE agent_request ADD COLUMN performing boolean NOT NULL DEFAULT false;
 
--- Migration 0383: the products whose first-visit mark the person has seen.
+-- Migrations 0383 and 0466: the products whose first-visit mark the person has seen, one per module.
 ALTER TABLE account ADD COLUMN products_seen text[] NOT NULL DEFAULT '{}',
-  ADD CONSTRAINT account_products_seen_bound CHECK (cardinality(products_seen) <= 9);
+  ADD CONSTRAINT account_products_seen_modules CHECK (cardinality(products_seen) <= 11);
 
--- Migrations 0387, 0388: the sidebar's personal preferences.
+-- Migrations 0387, 0388 and 0466: the sidebar's personal preferences.
 ALTER TABLE account ADD COLUMN nav_products text[] NOT NULL DEFAULT '{}',
   ADD COLUMN nav_products_hidden text[] NOT NULL DEFAULT '{}',
   ADD COLUMN nav_hubs_order text,
   ADD COLUMN nav_contents_mode text,
-  ADD CONSTRAINT account_nav_bound CHECK (
-    cardinality(nav_products) <= 9 AND cardinality(nav_products_hidden) <= 9
+  ADD CONSTRAINT account_nav_modules CHECK (
+    cardinality(nav_products) <= 11 AND cardinality(nav_products_hidden) <= 11
     AND (nav_hubs_order IS NULL OR nav_hubs_order IN ('MANUAL', 'RECENT', 'NAME'))
     AND (nav_contents_mode IS NULL OR nav_contents_mode IN ('TREE', 'RECENT', 'NAME')));
 
