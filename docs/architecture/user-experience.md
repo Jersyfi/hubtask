@@ -113,7 +113,7 @@ By default in `Module.Keys()` order, so the section never reorders itself when a
 | ASSETS | *Inventory* | `/assets` | The inventory across hubs and its objects, with a health summary at the top |
 | TIME | *Time* | `/time` | The reader's week first (as today), the weeks they decide, the report |
 | GOALS | *Goals* | `/goals` | Goals of the current period, portfolios as a tab |
-| INSIGHT | *Insight* | `/goals` (the tab *Dashboards*, which leaves Goals for a home of its own) | The dashboards the reader may read, at the workspace and in hubs, with their digests |
+| INSIGHT | *Insight* | `/insight` | The dashboards the reader may read, at the workspace and in hubs, with their digests |
 | AGENTS | *Agents* | `/agents` | The agents working here that the reader may see, their held acts and their recent runs |
 
 **Each home shows its product across every hub**; what belongs to the workspace or the person
@@ -121,8 +121,8 @@ lives there and never in a hub, with the shared vocabulary of tabs of §5.1 (*Fo
 the product holds personal work, *Settings* last): Plans *For you · Sprints · Releases · Roadmaps*;
 Pages *For you · Spaces · My notes*; Posts *For you · All*; Whiteboards *For you · All · Templates*; Service desk *For you ·
 Desks · Reports · Settings*; Inventory *Inventory · Object types · Sources · Settings*; Time *My week · To
-decide · Report · Absences · Settings*; Goals *Goals · Portfolios*; Insight *Dashboards*; Agents *Agents ·
-Waiting · Runs · Settings*. The rows are ordered personally by drag or `Alt+↑/↓`, and a row's ⋯
+decide · Report · Absences · Settings*; Goals *Goals · Portfolios*; Insight none, its home is the
+list of dashboards; Agents *Agents · Waiting · Runs · Settings*. The rows are ordered personally by drag or `Alt+↑/↓`, and a row's ⋯
 (its long press on touch) hides it: hidden rows stand behind one *More* row below the shown ones,
 folded at first, which opens them in place, each with its tile and ⋯ → *Show*. Hiding moves no
 other row. A hub row's ⋯ hides a hub the same way. Both are kept on the account (§2.9); whether
@@ -136,7 +136,9 @@ row whose home would be empty for every reader of this role is still drawn for a
 **Dashboards are Insight's.** A dashboard, its digest and its figures belong to the product
 Insight (`INSIGHT`), not to Goals: where Insight is off, no dashboard is read and no digest is
 mailed; where Goals is off and Insight on, the dashboards stay and a goals widget alone says that
-Goals is off. The row says *Insight* and its home's tab says *Dashboards*.
+Goals is off. The row says *Insight*, its home `/insight` lists the dashboards without tabs, and a
+hub's tool *Insight* does the same at `/hubs/<id>/insight`. Goals' former tab *Dashboards* leads
+there.
 
 ### 2.3 The account menu
 
@@ -159,7 +161,7 @@ concept's §2.4 has the tables):
    queues with live counts, starred first; replaces the tab *Desk*), *Plan* (PLANNING; tabs
    *Schedule · Releases · Sprints*), *Inventory* (ASSETS; tabs *Stock · Map · Health · Alerts ·
    Upkeep*, the object-type tree inside *Stock*), *Time* (TIME; tabs *Actuals · Workload · Budget*),
-   *Goals* (GOALS; tab *Goals*), *Dashboards* (INSIGHT). A tool is switched off at the hub by a holder of
+   *Goals* (GOALS; tab *Goals*), *Insight* (INSIGHT; no tabs). A tool is switched off at the hub by a holder of
    `STRUCTURE`, never hidden by a person. Agents, portfolios, types and workflows, approvals, the
    person's own time and the portal are not on the hub level.
 3. ***Collections***, in their manual order, each with its kind's mark (desk, runs sprints) and its
@@ -1209,11 +1211,12 @@ opens it.
 
 Goals of the current period first, each with its key results as progress bars with their numbers,
 the next check-in in the head. The current quarter is there as the default period (§4). The
-*Portfolios* and *Dashboards* tabs carry their own heading (*Dashboards*, never *Goals of …*).
+*Portfolios* tab carries its own heading, never *Goals of …*; the dashboards are Insight's home,
+headed *Insight* (§2.2).
 **A dashboard from a template carries charts**, not a single number in a table; a widget's empty
 state names its real cause (*No capacities or hour estimates yet*, with a link).
 
-As built: the head names the tab it is on (*Goals*, *Portfolios*, *Dashboards*, or *… of <hub>*)
+As built: the head names the tab it is on (*Goals*, *Portfolios*, or *… of <hub>*)
 and, on the goals, the period's figure (*8 goals · 3 need a look · until Dec 31, 2026*); there is no
 check-in rhythm to name a next check-in by, so the head says the period's end instead. Each goal is
 a card under the goal it serves — its title, status, place, owner, confidence, the goals below, its
