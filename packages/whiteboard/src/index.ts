@@ -16,6 +16,8 @@ export { FAILURES_BEFORE_SILENCE, LEAVE_SAVE_MS, LONGEST_WAIT_MS, PAUSE_MS, WRIT
 export { SceneIndex } from './sceneindex.ts';
 export type { Order, Ranked } from './sceneindex.ts';
 export { TURNING, TURN_STEP, cornersOf, normalTurn, toLocal, toWorld, turnOf, turnTransform, turned, worldBox } from './rotation.ts';
+export { ALIGNS, alignBoxes, distribute, equalGaps, tidyGrid } from './arrange.ts';
+export type { Align, Gap, GapSnap, Item, Moves } from './arrange.ts';
 export { GridIndex } from './spatial.ts';
 export { MAX_STROKE_POINTS, PEN_WIDTH, penWidth, simplify, strokePath, strokePoints, strokesOf, touches } from './draw.ts';
 export { align, fromMinimap, minimap } from './guides.ts';
