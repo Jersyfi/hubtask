@@ -521,7 +521,8 @@ The first four are built, for the API reference `hubtask.eu/developers/api/` ren
 contract; the other four wait for the 1.0 site. `CodeBlock` has **no highlighter**, and the copy
 control appears only when the caller passes `copyLabel`, so a page without JavaScript gets no dead
 button. `Callout` is **not a `Banner`**: documentation, true whenever read, `role="note"`, never
-dismissed. `ParameterTable` is a **`Table` underneath**, with *required* as a word (rule 3) and a
+dismissed; beside the four status tones it takes `neutral`, a note that reports no status (what a
+change reaches, where a hub started from), on the neutral surface without a rule. `ParameterTable` is a **`Table` underneath**, with *required* as a word (rule 3) and a
 deprecated field marked and kept.
 
 ### Wave 5 — the shell (17)

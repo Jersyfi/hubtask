@@ -10,7 +10,7 @@
   and the level can be put back instead.
 -->
 <script lang="ts">
-  import { Button, Callout, Dialog, Icon, Inline, MoveCheck, Radio, Select, Stack, type MoveCheckItem } from '@hubtask/design-system/components';
+  import { Button, Callout, Dialog, Inline, MoveCheck, Radio, Select, Stack, type MoveCheckItem } from '@hubtask/design-system/components';
   import type { StructurePreview, StructureSettings } from '@hubtask/sync-engine';
 
   import { levelWords } from '../data/levels.ts';
@@ -124,9 +124,9 @@
         {@const name = relevel?.nameOf(row.from) ?? row.from}
         {@const targets = relevel?.targetsOf(row.from) ?? []}
         <section class="relevel" data-relevel={row.from} aria-label={name}>
-          <p class="reach"><Icon name="layers" size="sm" /><span><b>{t('app.structure.ladder.remove_reach', { count: row.entries, level: name })}</b>
+          <Callout tone="neutral" icon="layers"><b>{t('app.structure.ladder.remove_reach', { count: row.entries, level: name })}</b>
             {#if row.children > 0}{t('app.structure.ladder.remove_reach_children', { count: row.children })}{/if}
-            {t('app.structure.ladder.remove_choose')}</span></p>
+            {t('app.structure.ladder.remove_choose')}</Callout>
           <div class="choices" role="radiogroup" aria-label={t('app.structure.ladder.remove_choice', { level: name })}>
             <label class="choice" data-on={choiceOf(row.from) === 'HIDE' ? '' : undefined}>
               <input class="dot" type="radio" name={`relevel-${row.from}`} checked={choiceOf(row.from) === 'HIDE'} onchange={() => choose(row.from, 'HIDE')} />
@@ -158,9 +158,9 @@
       {/each}
       {#if board}
         <section class="board" data-board-change aria-label={t('app.structure.ladder.board_change_title')}>
-          <p class="reach"><Icon name="layout-grid" size="sm" /><span>
+          <Callout tone="neutral" icon="layout-grid">
             {#if board.leaving}<b>{t('app.structure.ladder.board_leaving', { level: board.leaving })}</b>{/if}
-            {t('app.structure.ladder.board_entering', { level: board.entering })}</span></p>
+            {t('app.structure.ladder.board_entering', { level: board.entering })}</Callout>
         </section>
       {/if}
       {#if removed.length > 0}
@@ -237,18 +237,6 @@
   /* The message and the choices one width, as in #s4; the way back stands at the start. */
   .relevel { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--sp-100); }
   .relevel > :global(button) { justify-self: start; }
-  /* The scene's neutral message: what the removal reaches, before the choice. */
-  .reach {
-    display: flex;
-    gap: var(--sp-100);
-    align-items: flex-start;
-    max-inline-size: none;
-    margin: 0;
-    padding: var(--sp-100) var(--sp-150);
-    border-radius: var(--r-md);
-    background: var(--status-neutral-surface);
-    color: var(--status-neutral-text);
-  }
   .choices { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--sp-100); }
   .choice {
     display: flex;

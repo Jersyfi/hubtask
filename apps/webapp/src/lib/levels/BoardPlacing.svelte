@@ -6,7 +6,7 @@
   // the workspace's level in the reader's language - rungs normally carry no name of their own.
   import { untrack } from 'svelte';
 
-  import { Icon } from '@hubtask/design-system/components';
+  import { Callout } from '@hubtask/design-system/components';
   import type { LadderLevel } from '@hubtask/sync-engine';
 
   import { levelLabel } from '../data/levelorder.ts';
@@ -36,21 +36,11 @@
   });
 </script>
 
-<p class="placing" data-board-placing role="status">
-  <Icon name="layout-grid" size="sm" />
-  <span><b>{name ? t('app.view.board_placing_named', { level: name }) : t('app.view.board_placing')}</b> {t('app.view.board_placing_rest')}</span>
-</p>
+<!-- A status while it lasts; the note inside is the scene's neutral message. -->
+<div class="placing" data-board-placing role="status">
+  <Callout tone="neutral" icon="layout-grid"><b>{name ? t('app.view.board_placing_named', { level: name }) : t('app.view.board_placing')}</b> {t('app.view.board_placing_rest')}</Callout>
+</div>
 
 <style>
-  .placing {
-    display: flex;
-    gap: var(--sp-100);
-    align-items: flex-start;
-    max-inline-size: none;
-    margin: 0 0 var(--sp-150);
-    padding: var(--sp-100) var(--sp-150);
-    border-radius: var(--r-md);
-    background: var(--status-neutral-surface);
-    color: var(--status-neutral-text);
-  }
+  .placing { margin: 0 0 var(--sp-150); }
 </style>

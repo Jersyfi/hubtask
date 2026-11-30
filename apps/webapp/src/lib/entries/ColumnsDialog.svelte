@@ -179,7 +179,7 @@
     </ul>
   {/if}
   <Callout tone="success" icon="check">{t('app.view.columns_views_stay')}</Callout>
-  {#if asked === 'give'}<Callout tone="info" icon="repeat">{t('app.view.columns_taken_back')}</Callout>{:else}<Callout tone="info" icon="repeat">{t('app.view.columns_done_kept')}</Callout>{/if}
+  {#if asked === 'give'}<Callout tone="neutral" icon="repeat">{t('app.view.columns_taken_back')}</Callout>{:else}<Callout tone="neutral" icon="repeat">{t('app.view.columns_done_kept')}</Callout>{/if}
   {#if failure}<p class="failure" role="alert">{failure}</p>{/if}
 </Dialog>
 

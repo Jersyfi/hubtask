@@ -223,6 +223,17 @@ test('chromium: a hub\'s Settings → Products says where it started, Lists and 
   t.after(walk.close);
   const { page } = walk;
   await page.locator('[data-started-from]').getByText('Started from: Kanban team · 2 changes since').waitFor({ timeout: 5_000 });
+  // Started from is the scene's neutral message: the neutral surface, no rule at its start (#s10f).
+  const started = await page.locator('[data-started-from]').getByRole('note').evaluate((note) => {
+    const probe = document.createElement('span');
+    probe.style.background = 'var(--status-neutral-surface)';
+    note.append(probe);
+    const want = getComputedStyle(probe).backgroundColor;
+    probe.remove();
+    const style = getComputedStyle(note);
+    return { isNeutral: style.backgroundColor === want, rule: style.borderInlineStartWidth };
+  });
+  assert.deepEqual(started, { isNeutral: true, rule: '0px' }, 'Started from is not the neutral message');
   // The section's heading names it, and the cards stand on the canvas without a frame (#s10f).
   assert.equal(await page.getByRole('heading', { level: 2, name: 'Products', exact: true }).count(), 1, 'the section has no heading');
   assert.deepEqual(await regionOf(page, 'Lists'), { border: '0px', background: 'rgba(0, 0, 0, 0)' }, 'the cards stand in a framed region');

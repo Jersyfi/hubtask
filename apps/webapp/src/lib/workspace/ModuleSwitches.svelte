@@ -387,7 +387,7 @@
            in use a card with its options, then those not in use, which the inventory switched here. -->
       {#if started}
         <div data-started-from>
-          <Callout tone="info" icon="layers">
+          <Callout tone="neutral" icon="layers">
             {t('app.products.started_from')} <b>{templateName(started)}</b> · {t('app.products.changes_since', { count: hubChanges })}
           </Callout>
         </div>
