@@ -419,14 +419,15 @@ test('chromium: several chosen have one box with eight grips; a grip sizes them 
 
 test('chromium: a stroke sized by a grip keeps its points inside its box, and the board saves it', async (t) => {
   const browser = await sharedChromium(t);
-  const stroke = { id: 's1', kind: 'STROKE', x: 0, y: 600, width: 100, height: 50, points: [0, 0, 33.3, 10, 100, 50], color_token: 'violet' };
+  const stroke = { id: 's1', kind: 'STROKE', x: 300, y: 520, width: 100, height: 50, points: [0, 0, 33.3, 10, 100, 50], color_token: 'violet' };
   const { page, context, failures, saved, canvas } = await open(browser, { elements: [...ELEMENTS, stroke] });
   t.after(() => context.close());
-  const on = await screenOf(page, 50, 625);
+  // Clear of the dock: a box this small keeps its corner grips outside it (U1).
+  const on = await screenOf(page, 350, 545);
   await page.mouse.click(on.x, on.y);
   const grip = await canvas.locator('[data-handle-set] [data-handle=se]').boundingBox();
   // A point between pixels: the box rounds to whole units, the points must stay inside it.
-  const to = await screenOf(page, 281.06, 740.4);
+  const to = await screenOf(page, 581.06, 660.4);
   await page.mouse.move(grip.x + grip.width / 2, grip.y + grip.height / 2);
   await page.mouse.down();
   await page.mouse.move(to.x + 0.37, to.y + 0.41, { steps: 6 });
@@ -688,10 +689,11 @@ test('chromium: the bar holds each kind\'s row in the concept\'s order, the lock
     const lock = svg.querySelector('[data-lock-mark]');
     return !!box && !!lock && !!(box.compareDocumentPosition(lock) & Node.DOCUMENT_POSITION_FOLLOWING);
   }), 'the chosen box\'s line runs over the lock mark');
-  // A stroke has its eight grips, and keeps its ink; a chosen connector draws its head in the accent, as its line.
+  // A flat stroke has its four corner grips outside its box (a box too small for eight keeps its corners, U1),
+  // and keeps its ink; a chosen connector draws its head in the accent, as its line.
   await page.keyboard.press('Escape');
   await click(100, 300);
-  assert.equal(await canvas.locator('[data-handle]').count(), 8, 'a stroke has no grips');
+  assert.deepEqual(await canvas.locator('[data-handle]').evaluateAll((all) => all.map((e) => e.dataset.handle)), ['nw', 'ne', 'se', 'sw'], 'a stroke has no grips');
   await page.keyboard.press('Escape');
   await click(200, 60);
   // The connector's bar stands clear of the objects it joins, over neither's words (scene select).
