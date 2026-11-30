@@ -422,13 +422,13 @@ function inPolygon(points: readonly { x: number; y: number }[], p: { x: number; 
 
 test('every outline keeps its words inside the line it draws, at two sizes, short and long, grown as it must', async () => {
   const { OUTLINES, edgeOf, wordsBox, wordsTop } = await import('../src/index.ts');
-  const sentences = ['Angebot prüfen', 'Das Angebot für den neuen Standort prüfen und bis Freitag mit dem Einkauf abstimmen'];
+  const sentences = ['Angebot prüfen', 'Das Angebot für den neuen Standort prüfen und bis Freitag mit dem Einkauf abstimmen', 'Die Abteilung Vertrieb prüft jedes eingehende Angebot gründlich, bevor es an den Kunden geht'];
   const out: string[] = [];
   for (const shape of OUTLINES) {
     for (const [width, height] of [[160, 100], [100, 64]] as const) {
       for (const text of sentences) {
         const first: Element = { id: 's', kind: 'SHAPE', shape, x: 0, y: 0, width, height, text };
-        const e: Element = { ...first, height: grownHeight(first, layoutOf(first, fixed), false) };
+        const e: Element = { ...first, height: grownHeight(first, (at) => layoutOf(at, fixed), false) };
         const layout = layoutOf(e, fixed);
         const area = wordsBox(e);
         const top = wordsTop(e, layout);

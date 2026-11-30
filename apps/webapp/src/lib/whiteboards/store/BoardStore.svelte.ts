@@ -920,7 +920,7 @@ export class BoardStore {
       if (!SIZED_KINDS.has(drawn.kind)) continue;
       const e = this.scene.stored(drawn.id);
       if (!e) continue;
-      const need = e.text ? grownHeight(e, layout(e), e.kind === 'STICKY' && !!this.makerName(e)) : e.height;
+      const need = e.text ? grownHeight(e, layout, e.kind === 'STICKY' && !!this.makerName(e)) : e.height;
       needs.set(e.id, need > e.height ? need : undefined);
     }
     if (!this.scene.fit(needs)) return;
@@ -935,7 +935,7 @@ export class BoardStore {
   /** Writes words, a size or an alignment, and the height that holds every line then. */
   #write(e: Element, patch: Pick<Partial<Element>, 'text' | 'text_size' | 'text_align' | 'width'>): void {
     const next = { ...e, ...patch };
-    const height = SIZED_KINDS.has(e.kind) ? grownHeight(next, layoutOf(next, this.#measure, (ref) => this.chipName(ref)), e.kind === 'STICKY' && !!this.makerName(e)) : e.height;
+    const height = SIZED_KINDS.has(e.kind) ? grownHeight(next, (at) => layoutOf(at, this.#measure, (ref) => this.chipName(ref)), e.kind === 'STICKY' && !!this.makerName(e)) : e.height;
     // Drawn taller than stored where its words need it (`fitWords`): the first change stores that height.
     const stored = this.scene.stored(e.id)?.height ?? e.height;
     this.model.update(e.id, { ...patch, ...(height !== stored ? { height } : {}) });
@@ -952,7 +952,7 @@ export class BoardStore {
         const patch = { ...placed, ...(size !== undefined ? { text_size: size === 14 ? undefined : size } : {}) };
         if (!e || !SIZED_KINDS.has(e.kind) || !e.text) { this.model.update(id, patch); continue; }
         const next = { ...e, ...patch };
-        const layout = layoutOf(next, this.#measure, (ref) => this.chipName(ref));
+        const layout = (at: Element) => layoutOf(at, this.#measure, (ref) => this.chipName(ref));
         const reflows = e.kind === 'TEXT' && (placed.width !== e.width || size !== undefined);
         this.model.update(id, { ...patch, height: grownHeight(reflows ? { ...next, height: 0 } : next, layout, e.kind === 'STICKY' && !!this.makerName(e)) });
       }

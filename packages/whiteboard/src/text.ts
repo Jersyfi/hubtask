@@ -543,17 +543,39 @@ export function wordsTop(e: Element, layout: TextLayout): number {
  * line, a shape's inner box round its words, a text's lines. Nothing shrinks by itself: the answer
  * is never below the height the object has.
  */
-export function grownHeight(e: Element, layout: TextLayout, hasMaker: boolean): number {
+export function grownHeight(e: Element, laidOut: TextLayout | ((e: Element) => TextLayout), hasMaker: boolean): number {
+  const layoutAt = typeof laidOut === 'function' ? laidOut : () => laidOut;
+  const layout = layoutAt(e);
   if (e.kind === 'STICKY') return Math.max(e.height, Math.ceil(layout.height + (hasMaker ? MAKER_LINE : 0)));
   if (e.kind === 'TEXT') return Math.max(e.height, Math.ceil(layout.height));
-  if (e.kind === 'SHAPE') {
-    // The inner box's height is linear in the outline's: a·h + b.
-    const at = (h: number) => shapeInner({ ...e, height: h }).height;
-    const a = (at(e.height + 100) - at(e.height)) / 100;
-    const b = at(e.height) - a * e.height;
-    return a > 0 ? Math.max(e.height, Math.ceil((layout.height - b) / a)) : e.height;
+  if (e.kind !== 'SHAPE') return e.height;
+  // A pill's or a rounded box's inner box narrows as it grows taller, so its lines are laid out
+  // again at each grown height until they fit.
+  let height = e.height;
+  let lines = layout;
+  for (let round = 0; round < GROW_ROUNDS; round++) {
+    const next = Math.max(height, shapeHeightFor({ ...e, height }, lines.height));
+    if (next === height && round > 0) break;
+    height = next;
+    lines = layoutAt({ ...e, height });
+    if (lines.height <= shapeInner({ ...e, height }).height + 0.5) break;
   }
-  return e.height;
+  return height;
+}
+
+/** How often a shape's lines are laid out again while it grows. */
+const GROW_ROUNDS = 6;
+
+/** The least height whose inner box holds words of a height, near a shape's height: the inner box's height is piecewise linear in the outline's. */
+function shapeHeightFor(e: Element, wordsHeight: number): number {
+  const at = (h: number) => shapeInner({ ...e, height: h }).height;
+  let h = e.height;
+  for (let step = 0; step < GROW_ROUNDS && at(h) < wordsHeight - 0.01; step++) {
+    const a = (at(h + 1) - at(h)) / 1;
+    if (a <= 0) return e.height;
+    h = Math.ceil(h + (wordsHeight - at(h)) / a);
+  }
+  return h;
 }
 
 /** How words are drawn at a zoom (§4.7): the words, bars where they fall under 6 px, nothing on a speck. */

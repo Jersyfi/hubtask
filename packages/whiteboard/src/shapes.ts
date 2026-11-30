@@ -238,7 +238,7 @@ const INNER: Partial<Record<Shape, Inner>> = {
   HEXAGON: { left: 0.2, top: 0.1, right: 0.8, bottom: 0.9 },
   OCTAGON: { left: 0.15, top: 0.15, right: 0.85, bottom: 0.85 },
   STAR: { left: 0.31, top: 0.375, right: 0.69, bottom: 0.62, margin: 1 },
-  CROSS: { left: 0, top: 0.35, right: 1, bottom: 0.65 },
+  CROSS: { left: 0.04, top: 0.35, right: 0.96, bottom: 0.65 },
   ARROW_RIGHT: { left: 0, top: 0.3, right: 0.84, bottom: 0.7 },
   ARROW_LEFT: { left: 0.16, top: 0.3, right: 1, bottom: 0.7 },
   TRAPEZOID: { left: 0.16, top: 0, right: 0.84, bottom: 1 },
