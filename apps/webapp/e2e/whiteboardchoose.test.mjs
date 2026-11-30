@@ -512,8 +512,10 @@ test('chromium: a save the server refuses as too large is said on the screen, an
   assert.match(await note.textContent(), /Saving failed\.\s*A whiteboard's objects may take at most 4\.2 MB; these take 6 kB more\.\s*Your changes stay on this device/u);
   assert.equal(await page.locator('.toast[data-tone=danger]').count(), 0, 'a toast says the failed save a second time');
   const asked = saved.length;
+  // Waited for before the press: the save leaves at once, and its answer can arrive before the click returns.
+  const retried = page.waitForResponse((response) => response.request().method() === 'PATCH' && response.url().endsWith(BOARD_ID), { timeout: 10_000 });
   await note.getByRole('button', { name: 'Try again' }).click();
-  await page.waitForResponse((response) => response.request().method() === 'PATCH' && response.url().endsWith(BOARD_ID), { timeout: 10_000 });
+  await retried;
   assert.equal(saved.length, asked + 1, 'Try again sent no save');
   await status.waitFor();
   assert.equal(await page.locator('.toast[data-tone=danger]').count(), 0, 'Try again\'s refusal was said as a toast');
