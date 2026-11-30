@@ -6,7 +6,13 @@ The rules are `docs/backlog/README.md`, "A concept built whole", and
 `.agents/skills/build-concept/SKILL.md`. This file holds what is particular to this concept.
 
 **State:** released by the owner on 2026-11-29 with D-1 to D-11 as proposed. F1, F2, F3 and F4
-are closed; the foundation stands. **A.1 is closed; next stage: A.2.** Closed last: the lock mark's bubble as the design system's `Tooltip` (L1); the unknown kind's place as scene select draws it, on the board, in the embed and in the export (L2); `DrawnIcon` for the glyphs inside the board's SVG, `HandleSet`'s turn and plus and a frame's glyph before its name (T4, L4); the phone's foot bar as wide as its targets and an open menu's control pressed (L8); the view's corner on a tablet and a phone as scene board draws it (L9); a refused save names the excess (D8); a frame's colour in the export, the thumbnail and the embed (L10). Built: the selection box on the empty board and a
+are closed; the foundation stands. A.1 is closed. **A.2 is built and awaits its review**
+(checkpoint §5, steps 3 and 4): turn, order and group keys, the lock's rules, frames that carry
+and are drawn by dragging, the frames pane's order by *Move up*, *Move down* and Alt+↑/↓, align,
+distribute, equal gaps, tidy in a grid; compared with scenes `arrange` and `frames` at 1440 and
+820 px, light and dark. Open from A.2: dragging a frames pane row; the moved notes lifted and a
+carried frame's old place dashed while dragging (scene frames); the moving note's lift in scene
+arrange's equal gaps. Closed last: the lock mark's bubble as the design system's `Tooltip` (L1); the unknown kind's place as scene select draws it, on the board, in the embed and in the export (L2); `DrawnIcon` for the glyphs inside the board's SVG, `HandleSet`'s turn and plus and a frame's glyph before its name (T4, L4); the phone's foot bar as wide as its targets and an open menu's control pressed (L8); the view's corner on a tablet and a phone as scene board draws it (L9); a refused save names the excess (D8); a frame's colour in the export, the thumbnail and the embed (L10). Built: the selection box on the empty board and a
 frame's body, a frame taken by its name or edge band, the middle button's pan, the touch rules of
 `C` §5.3 with Alt and a drag putting a copy and a double click on the empty board a note; the zoom,
 fit and view keys, Alt+arrows resizing and Shift+F10 of `C` §11.4; Tab keeping the chosen object
