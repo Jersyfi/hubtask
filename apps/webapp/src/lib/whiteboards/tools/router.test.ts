@@ -281,3 +281,13 @@ test('a drag on a locked object, a frame by its name included, moves nothing and
   const pressed = held(pointerDown(IDLE, pointer({ x: 50, y: 50 }, { type: 'touch' }), wn).state);
   assert.deepEqual(ids(pointerMove(pressed, pointer({ x: 90, y: 50 }, { type: 'touch' }), wn).effects), ['locked.refused']);
 });
+
+test('a finger on a frame\'s name pans when it drags at once, and moves the frame with what it holds after a hold of 300 ms (§5.3)', () => {
+  const touch = (at: Point) => pointer(at, { type: 'touch' });
+  const w = world('select', { hitAt: () => undefined, selected: ['f1'], carried: (each) => [...each, 'n1'] });
+  const down = pointerDown(IDLE, touch({ x: 10, y: -60 }), w);
+  assert.equal(down.state.gesture?.kind, 'press');
+  assert.deepEqual(ids(pointerMove(down.state, touch({ x: 60, y: -60 }), w).effects), ['view'], 'a drag at once did not pan');
+  const moved = pointerMove(held(down.state), touch({ x: 60, y: -60 }), w);
+  assert.deepEqual(moved.effects.find((e) => e.kind === 'command'), { kind: 'command', id: 'move.by', args: { ids: ['f1', 'n1'], dx: 50, dy: 0 } });
+});
